@@ -143,7 +143,8 @@ export class DevicesDriver {
     return Promise.all(
       all.map(async (row) => {
         const text = await row.innerText()
-        return { fingerprint: readFingerprint(text), isThis: text.includes(THIS_DEVICE), isRevoked: text.includes(REVOKED) }
+        const label = await row.getByRole('group').getAttribute('aria-label')
+        return { fingerprint: readFingerprint(label ?? ''), isThis: text.includes(THIS_DEVICE), isRevoked: text.includes(REVOKED) }
       }),
     )
   }
@@ -171,7 +172,8 @@ export class DevicesDriver {
 
   private async getRowOf(fingerprint: string): Promise<Locator> {
     const rows = this.getRows(await this.showPage())
-    return rows.filter({ hasText: fingerprint })
+    const group = this.scenario.page.getByRole('group', { name: fingerprint, exact: true })
+    return rows.filter({ has: group })
   }
 
   /** Revokes the device with this fingerprint and confirms the question the page asks. */
