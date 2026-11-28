@@ -12,7 +12,7 @@ const MORE_ACTIONS = 'More actions'
 const DELETE_CLOUD_DATA = 'Delete cloud data'
 const CANCEL = 'Cancel'
 const DELETED_BADGE = 'Deleted'
-const DELETED_TEXT = 'The cloud data of this identity is deleted.'
+const DELETED_TEXT = 'The cloud data of this identity is deleted. Syncing is stopped.'
 const EXPORT_ACCOUNT_DATA = 'Export identity data'
 const EXPORT_FILE = 'Numen Sync identity data.json'
 /** The plugin reads the identity when the card opens and every 3 seconds while a payment is awaited. */
@@ -38,6 +38,10 @@ export class AccountDriver {
     await this.scenario.page.getByRole('menuitem', { name: item }).click()
   }
 
+  private getDeleteQuestion(): Locator {
+    return this.scenario.page.getByRole('alertdialog', { name: DELETE_CLOUD_DATA, exact: true })
+  }
+
   /** Opens the question of the card and confirms the deletion of the cloud data. */
   async deleteCloudData(): Promise<void> {
     await this.openDeleteQuestion()
@@ -52,14 +56,16 @@ export class AccountDriver {
 
   /** Confirms the deletion in the open question of the card. */
   async confirmDeleteCloudData(): Promise<void> {
-    const dialog = (await this.getCard()).getByRole('alertdialog')
-    await dialog.getByRole('button', { name: DELETE_CLOUD_DATA }).click()
+    const dialog = this.getDeleteQuestion()
+    await dialog.getByRole('button', { name: DELETE_CLOUD_DATA, exact: true }).click()
+    await expect(dialog).toBeHidden({ timeout: ACCOUNT_LIMIT_MS })
   }
 
   /** Cancels the open question of the card. */
   async cancelDeleteCloudData(): Promise<void> {
-    const dialog = (await this.getCard()).getByRole('alertdialog')
-    await dialog.getByRole('button', { name: CANCEL }).click()
+    const dialog = this.getDeleteQuestion()
+    await dialog.getByRole('button', { name: CANCEL, exact: true }).click()
+    await expect(dialog).toBeHidden()
   }
 
   /** Expects the card to show that the cloud data is deleted and offer no way to restore it, or to keep its actions. */
@@ -68,7 +74,7 @@ export class AccountDriver {
     const badge = card.locator('header').getByText(DELETED_BADGE, { exact: true })
     if (isDeleted) {
       await expect(badge).toBeVisible({ timeout: ACCOUNT_LIMIT_MS })
-      await expect(card.getByText(DELETED_TEXT)).toBeVisible()
+      await expect(card.getByText(DELETED_TEXT, { exact: true })).toBeVisible()
       await expect(card.getByRole('button', { name: /restore/i })).toHaveCount(0)
     } else {
       await expect(badge).toHaveCount(0, { timeout: ACCOUNT_LIMIT_MS })
@@ -80,18 +86,16 @@ export class AccountDriver {
   async exportAccountData(): Promise<void> {
     const folder = path.join(this.scenario.getWorld().root, `account-export-${++this.downloads}`)
     fs.mkdirSync(folder, { recursive: true })
-    const card = await this.getCard()
-    const download = this.scenario.page.waitForEvent('download')
-    await this.chooseFromMenu(card, EXPORT_ACCOUNT_DATA)
-    const saved = await download
-    expect(saved.suggestedFilename()).toBe(EXPORT_FILE)
+    this.scenario.getServer().writeFolderChoice(folder)
     const target = path.join(folder, EXPORT_FILE)
-    await saved.saveAs(target)
+    const card = await this.getCard()
+    await this.chooseFromMenu(card, EXPORT_ACCOUNT_DATA)
+    await expect.poll(() => fs.existsSync(target), { message: `no account data was saved at ${target}`, timeout: ACCOUNT_LIMIT_MS }).toBe(true)
     this.exported = fs.readFileSync(target, 'utf8')
   }
 
   /** Expects the file the export saved to hold the identity fingerprint. */
   expectExportNamesAccount(): void {
-    expect(this.exported).toContain(this.identity.getAccountFingerprint())
+    expect(JSON.parse(this.exported) as unknown).toMatchObject({ account: this.identity.getAccountFingerprint() })
   }
 }
