@@ -4,6 +4,7 @@ package preview
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -43,18 +44,28 @@ func (u *PreviewConnect) Execute(ctx context.Context, in Input) (Preview, error)
 	if err != nil {
 		return Preview{}, err
 	}
-	local, err := listLocal(ctx, u.deps.Host.GetFiles(in.VaultID))
+	files := u.deps.Host.GetFiles(in.VaultID)
+	local, err := listLocal(ctx, files)
 	if err != nil {
 		return Preview{}, err
 	}
-	return matchHeads(local, heads), nil
+	return matchHeads(ctx, files, local, heads)
 }
 
-func matchHeads(local, remote []ports.Head) Preview {
+func matchHeads(ctx context.Context, files ports.Files, local, remote []ports.Head) (Preview, error) {
 	locals, remotes := index(local), index(remote)
 	var found Preview
 	for key, one := range locals {
-		switch note.GetMeeting(one.Hash, remotes[key].Hash) {
+		other, exists := remotes[key]
+		if !exists {
+			found.LocalOnly = append(found.LocalOnly, one.Path)
+			continue
+		}
+		meeting, err := compareHeads(ctx, files, one, other)
+		if err != nil {
+			return Preview{}, err
+		}
+		switch meeting {
 		case note.Same:
 			found.Same = append(found.Same, one.Path)
 		case note.LocalOnly:
@@ -62,6 +73,7 @@ func matchHeads(local, remote []ports.Head) Preview {
 		case note.Differ:
 			found.Differ = append(found.Differ, one.Path)
 		case note.RemoteOnly:
+			found.RemoteOnly = append(found.RemoteOnly, other.Path)
 		}
 	}
 	for key, one := range remotes {
@@ -72,7 +84,23 @@ func matchHeads(local, remote []ports.Head) Preview {
 	for _, paths := range [][]string{found.Same, found.LocalOnly, found.RemoteOnly, found.Differ} {
 		slices.Sort(paths)
 	}
-	return found
+	return found, nil
+}
+
+func compareHeads(ctx context.Context, files ports.Files, local, remote ports.Head) (note.PathRelation, error) {
+	if local.Hash != "" {
+		return note.GetMeeting(local.Hash, remote.Hash), nil
+	}
+	stat, err := files.StatFile(ctx, local.Path)
+	switch {
+	case errors.Is(err, host.ErrNotExist), errors.Is(err, host.ErrNotANote), errors.Is(err, host.ErrFileAbsent):
+		return note.RemoteOnly, nil
+	case err != nil:
+		return 0, fmt.Errorf("read the hash of %s: %w", local.Path, err)
+	case stat.Hash == "":
+		return 0, fmt.Errorf("no hash for %s", local.Path)
+	}
+	return note.GetMeeting(stat.Hash, remote.Hash), nil
 }
 
 func index(heads []ports.Head) map[string]ports.Head {

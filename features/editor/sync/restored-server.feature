@@ -85,10 +85,10 @@ Feature: Numen Sync after the server is restored from a backup
       And the operator makes a backup of the sync server
       And the person buys the plan "Basic"
       And the person opens the page "System"
-      When the operator restores the sync server from the backup
-      Then the page offers to buy the subscription
-      When the person opens the page "System"
-      And the operator binds the purchase to the restored account
+      And the operator restores the sync server from the backup
+      And the page offers to buy the subscription
+      And the person opens the page "System"
+      When the operator binds the purchase to the restored account
       Then the subscription is active
 
   Rule: A restore the computers are not told of changes nothing on them
