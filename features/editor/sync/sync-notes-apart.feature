@@ -21,4 +21,5 @@ Feature: Sync notes when the computers are apart
     @stand
     Scenario: Numen Sync warns while the server is away
       When the sync server stops
-      Then the person is told "Could not reach the sync server"
+      And the person writes the note "Shopping list" with the text "milk" in the vault "Test"
+      Then Numen Sync warns the person "Could not reach the sync server"

@@ -24,6 +24,13 @@ export class NoticeDriver {
     private readonly readers: SharedReaderDriver,
   ) {}
 
+  async expectSyncWarning(text: string): Promise<void> {
+    const scenario = this.computers.getScenario('first')
+    await expect
+      .poll(() => readSyncWarnings(scenario), { message: `Numen Sync warns the person "${text}"`, timeout: TOLD_LIMIT_MS })
+      .toContain(text)
+  }
+
   /** Expects the teller to see the words: in a warning of Numen Sync, or by any text the window shows, whatever its case. */
   async expectTold(teller: string, text: string): Promise<void> {
     if (teller === 'the reader') return this.readers.expectTold('reader', text)
