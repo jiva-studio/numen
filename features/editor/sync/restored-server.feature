@@ -31,6 +31,7 @@ Feature: Numen Sync after the server is restored from a backup
     @stand
     Scenario: A restored server does not bring back an old text
       Given the person writes the note "Shopping list" with the text "milk" in the vault "Test"
+      And the second computer has the note "Shopping list" with the text "milk" in its vault "Copy"
       And the operator makes a backup of the sync server
       And the person writes the note "Shopping list" with the text "bread" in the vault "Test"
       And the second computer has the note "Shopping list" with the text "bread" in its vault "Copy"
@@ -42,6 +43,7 @@ Feature: Numen Sync after the server is restored from a backup
     @stand
     Scenario: A note removed after the backup stays removed
       Given the person writes the note "Shopping list" with the text "milk" in the vault "Test"
+      And the second computer has the note "Shopping list" with the text "milk" in its vault "Copy"
       And the operator makes a backup of the sync server
       And the person removes the note "Shopping list" in the vault "Test"
       And the second computer does not have the file "Shopping list.md" in its vault "Copy"
@@ -91,9 +93,13 @@ Feature: Numen Sync after the server is restored from a backup
     Scenario: A computer waits until it is told of the restore
       Given the person buys the plan "Basic"
       And the person syncs the vault "Test"
+      And a second computer restores the identity from the recovery words
+      And the second computer connects its vault "Copy" to the synced vault "Test"
       And the person writes the note "Shopping list" with the text "bread" in the vault "Test"
+      And the second computer has the note "Shopping list" with the text "bread" in its vault "Copy"
       And the operator makes a backup of the sync server
       And the person writes the note "Shopping list" with the text "eggs" in the vault "Test"
+      And the second computer has the note "Shopping list" with the text "eggs" in its vault "Copy"
       When the operator restores the sync server from the backup without telling the computers
       Then the person is told "The sync server went back to an earlier state"
       And the vault "Test" has the note "Shopping list" with the text "eggs"
