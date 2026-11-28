@@ -179,12 +179,14 @@ func (r gatedAnswerRelay) WaitMessages(ctx context.Context, id []byte, side sync
 
 type retryCloseRelay struct {
 	ports.Relay
+	cancel   context.CancelFunc
 	calls    atomic.Int32
 	isClosed atomic.Bool
 }
 
 func (r *retryCloseRelay) CloseChannel(ctx context.Context, id []byte) error {
 	if r.calls.Add(1) == 1 {
+		r.cancel()
 		return syncprotocol.ErrUnreachable
 	}
 	err := r.Relay.CloseChannel(ctx, id)
@@ -194,7 +196,9 @@ func (r *retryCloseRelay) CloseChannel(ctx context.Context, id []byte) error {
 
 func TestApprove_RetriesClosingTheLinkAfterDeliveringTheAnswer(t *testing.T) {
 	w := newWorld(t)
-	relay := &retryCloseRelay{Relay: w.sharer.Relay}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	relay := &retryCloseRelay{Relay: w.sharer.Relay, cancel: cancel}
 	w.sharer.Relay = relay
 	_, first := w.newReader(t, "First")
 	_, second := w.newReader(t, "Second")
@@ -203,7 +207,7 @@ func TestApprove_RetriesClosingTheLinkAfterDeliveringTheAnswer(t *testing.T) {
 	waitPhase(t, first, id, shareinvite.PhaseWaiting)
 	request := w.waitRequest(t, 1)[0]
 
-	if err := shareinvite.NewApprove(w.sharer).Execute(t.Context(), request.ID, request.Fingerprint); err != nil {
+	if err := shareinvite.NewApprove(w.sharer).Execute(ctx, request.ID, request.Fingerprint); err != nil {
 		t.Fatal(err)
 	}
 	waitPhase(t, first, id, shareinvite.PhaseReceived)

@@ -90,7 +90,9 @@ func sendAnswer(ctx context.Context, deps Deps, o *offer, m domainshare.LinkMess
 		return err
 	}
 	if err := closeChannel(ctx, deps, o.id); err != nil {
-		return deps.Hub.add(ctx, func(run context.Context) { retryCloseChannel(run, deps, o) })
+		queueCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), retryAfter)
+		defer cancel()
+		_ = deps.Hub.add(queueCtx, func(run context.Context) { retryCloseChannel(run, deps, o) })
 	}
 	return nil
 }
