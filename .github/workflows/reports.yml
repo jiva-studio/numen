@@ -349,7 +349,7 @@ jobs:
 
   summary:
     name: Result
-    needs: [acceptance, e2e, live-sync, stand]
+    needs: [acceptance, e2e, live-sync, stand, build-macos, acceptance-live]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.head_ref == 'test/acceptance-nightly-groups' && github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

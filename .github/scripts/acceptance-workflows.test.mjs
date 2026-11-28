@@ -30,6 +30,12 @@ test('nightly release requires success from offline acceptance, E2E, live and st
   }
 })
 
+test('the run result includes the optional manual macOS jobs', () => {
+  const { jobs } = readWorkflow('reports')
+  assert.ok(jobs.summary.needs.includes('build-macos'))
+  assert.ok(jobs.summary.needs.includes('acceptance-live'))
+})
+
 test('real acceptance jobs download the build and publish separate reports on failure', () => {
   for (const [workflow, job] of [['live', 'live'], ['stand', 'stand']]) {
     const { jobs } = readWorkflow(workflow)
