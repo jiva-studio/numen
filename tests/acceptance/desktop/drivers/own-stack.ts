@@ -17,6 +17,12 @@ const GIB = 1024 ** 3
 const START_LIMIT_MS = 90_000
 const REMOVAL_LIMIT_MS = 20_000
 
+const getAccountIdExpression = (fingerprint: string): string => {
+  const account = fingerprint.replace(/ /g, '')
+  if (!/^[0-9a-f]{32}$/i.test(account)) throw new Error('the stand needs a valid account fingerprint')
+  return `decode('${account}', 'hex')`
+}
+
 const buildRemovalFilter = ({ vaultId, fileId }: RemovalTarget): string => {
   if (!isRemoteId(vaultId) || !isRemoteId(fileId)) throw new Error('a removal target has an invalid vault or file id')
   return "(vault_id = decode('" + vaultId + "', 'hex') AND file_id = decode('" + fileId + "', 'hex'))"
@@ -115,21 +121,42 @@ export class OwnStack {
   }
 
   async endSubscription(fingerprint: string, daysAgo: number): Promise<void> {
-    const account = fingerprint.replace(/ /g, '')
-    if (!/^[0-9a-f]{32}$/i.test(account)) throw new Error('the subscription needs a valid account fingerprint')
+    const account = getAccountIdExpression(fingerprint)
     if (!Number.isSafeInteger(daysAgo) || daysAgo < 1) throw new Error('the subscription period must end a whole number of days ago')
     const periodEnd = `now() - make_interval(days => ${daysAgo})`
     const affected = await this.runSQL(`
       WITH ended AS (
         UPDATE subscriptions SET current_period_end = ${periodEnd}
-        WHERE account_id = decode('${account}', 'hex')
+        WHERE account_id = ${account}
         RETURNING provider_id
       )
       UPDATE entitlements SET period_end = ${periodEnd}, ends_at = ${periodEnd} + grace_days * interval '1 day'
-      WHERE account_id = decode('${account}', 'hex') AND source_ref IN (SELECT provider_id FROM ended)
+      WHERE account_id = ${account} AND source_ref IN (SELECT provider_id FROM ended)
       RETURNING 1
     `)
     if (affected.trim() !== '1') throw new Error('the stand did not end the subscription of this account')
+  }
+
+  async grantTemporaryWrites(fingerprint: string): Promise<void> {
+    const until = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+    await this.compose(['exec', '-T', 'sync', '/numen-sync', 'admin', 'grant-entitlement', '--account', fingerprint, '--until', until])
+  }
+
+  async readExpiredPaidSubscription(fingerprint: string): Promise<string> {
+    const account = getAccountIdExpression(fingerprint)
+    return (await this.runSQL(`
+      SELECT source_ref FROM entitlements WHERE account_id = ${account}
+      AND source = 'provider' AND period_end < now() AND NOT is_trial
+    `)).trim()
+  }
+
+  async hasErasedVaults(fingerprint: string, since: Date): Promise<boolean> {
+    const account = getAccountIdExpression(fingerprint)
+    const output = await this.runSQL(`
+      SELECT EXISTS (SELECT 1 FROM account_erasures WHERE account_id = ${account} AND erased_at >= '${since.toISOString()}'::timestamptz)
+      AND NOT EXISTS (SELECT 1 FROM vaults WHERE account_id = ${account})
+    `)
+    return output.trim() === 't'
   }
 
   /** Sets the bytes the cloud holds for every account. */
