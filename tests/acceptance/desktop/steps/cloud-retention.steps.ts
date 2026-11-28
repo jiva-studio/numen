@@ -1,7 +1,7 @@
 import { Given, When } from '../support/bdd.js'
 
 Given('the person paid for a subscription that ended {int} days ago', async ({ person }, daysAgo: number) => {
-  await person.subscription.payForPastPeriod(daysAgo)
+  await person.subscription.startPastPurchase(daysAgo)
 })
 
 Given('the operator grants temporary writes to prepare the old vault', async ({ person }) => {
