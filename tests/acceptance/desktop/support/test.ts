@@ -12,7 +12,7 @@ export const test = bdd.extend<{ person: Person }>({
     const recorder = isVideoOn() ? createVideoRecorder(testInfo, viewport) : undefined
     const isStand = testInfo.tags.includes('@stand')
     const isLive = testInfo.tags.includes('@live')
-    const person = new Person(page, viewport, recorder?.videoRecording, isLive || isStand)
+    const person = new Person(page, viewport, recorder?.videoRecording, isLive)
     try {
       if (isStand) await person.sync.prepareStand()
       await use(person)
