@@ -55,7 +55,7 @@ func TestGetCodeAndGetText_DistinguishShareErrorsFromOtherErrors(t *testing.T) {
 		"a folder containing a share": {err: share.NestingError{Kind: share.ErrHoldsShare, Folder: "Home", Shared: "Home/Food"},
 			wantCode: server.CodeFailedPrecondition, wantText: "«Home» cannot be shared while its folder «Home/Food» is shared"},
 		"share ended":           {err: share.ErrEnded, wantCode: server.CodeFailedPrecondition, wantText: "The owner ended this share"},
-		"unavailable link":      {err: share.ErrLinkExpired, wantCode: server.CodeFailedPrecondition, wantText: "The link stopped working. Ask the owner for a new one."},
+		"unavailable link":      {err: share.ErrLinkExpired, wantCode: server.CodeFailedPrecondition, wantText: "The link stopped working."},
 		"not a code":            {err: fmt.Errorf("%w: base64", share.ErrBadCode), wantCode: server.CodeInvalidArgument, wantText: "This is not a reader code or an invitation."},
 		"no such share":         {err: share.ErrUnknownShare, wantCode: server.CodeNotFound, wantText: "This share does not exist or is not meant for you."},
 		"another error":         {err: errors.New("broken"), wantCode: server.CodeInternal, wantText: GenericText},

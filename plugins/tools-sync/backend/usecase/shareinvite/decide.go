@@ -89,7 +89,18 @@ func sendAnswer(ctx context.Context, deps Deps, o *offer, m domainshare.LinkMess
 	if _, err := deps.Relay.SendMessage(ctx, o.id, ports.LinkSideScanner, sealed); err != nil {
 		return err
 	}
-	return closeChannel(ctx, deps, o.id)
+	if err := closeChannel(ctx, deps, o.id); err != nil {
+		return deps.Hub.add(ctx, func(run context.Context) { retryCloseChannel(run, deps, o) })
+	}
+	return nil
+}
+
+func retryCloseChannel(ctx context.Context, deps Deps, o *offer) {
+	for _, delay := range []time.Duration{retryAfter, 2 * retryAfter, 4 * retryAfter} {
+		if deps.Clock.Wait(ctx, delay) != nil || closeChannel(ctx, deps, o.id) == nil {
+			return
+		}
+	}
 }
 
 func closeChannel(ctx context.Context, deps Deps, id []byte) error {
