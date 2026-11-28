@@ -64,16 +64,22 @@ export class ShareDriver {
     await expect(request).toContainText(fingerprint)
   }
 
-  /** Compares the code and the fingerprint of the device with the ones in the dialog, confirms the fingerprint, then allows the device and expects it among the devices that read. */
-  async allow(fingerprint: string, code: string): Promise<void> {
+  /** Confirms the device and returns any error the owner sees. */
+  async allow(fingerprint: string, code: string): Promise<string | undefined> {
     await this.expectRequest(fingerprint, code)
     const dialog = this.getDialog()
     await dialog.getByRole('checkbox', { name: 'The fingerprint is the same' }).check()
     await dialog.getByRole('button', { name: 'Approve', exact: true }).click()
     const devices = dialog.getByRole('region', { name: DEVICES_WITH_ACCESS })
     const reader = devices.getByRole('listitem').filter({ hasText: getShortFingerprint(fingerprint) })
-    await expect(reader).toBeVisible({ timeout: SHARE_LIMIT_MS })
+    const alert = dialog.getByRole('alert').and(dialog.locator('p'))
+    let error: string | undefined
+    await expect.poll(async () => {
+      error = (await alert.allTextContents())[0]?.trim()
+      return error !== undefined || (await reader.isVisible())
+    }, { timeout: SHARE_LIMIT_MS }).toBe(true)
     await this.close()
+    return error
   }
 
   async decline(fingerprint: string, code: string): Promise<void> {

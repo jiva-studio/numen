@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { expect, type Locator, type ViewportSize } from 'playwright/test'
 import { listVaults, openVault } from '../../../e2e/desktop/tests/support/vault.js'
+import { waitForWindow } from '../../../e2e/desktop/tests/support/workspace.js'
 import { ApplicationDriver } from './application.js'
 import { FileTreeDriver } from './file-tree.js'
 import { IdentityDriver } from './identity.js'
@@ -137,11 +138,16 @@ export class SharedReaderDriver {
 
   /** Pastes a link and presses Accept; the dialog shows why when the link does not work. */
   async tryAccept(name: ReaderName, link: string): Promise<void> {
-    const dialog = await this.openAccept(this.require(name))
+    const reader = this.require(name)
+    const dialog = await this.openAccept(reader)
     await dialog.getByRole('textbox', { name: LINK }).fill(link)
     const accept = dialog.getByRole('button', { name: 'Accept', exact: true })
-    await expect(accept.or(dialog.getByRole('alert'))).toBeVisible({ timeout: ARRIVAL_LIMIT_MS })
-    if (await accept.isEnabled()) await accept.click()
+    const alert = dialog.getByRole('alert')
+    await expect(accept.or(alert)).toBeVisible({ timeout: ARRIVAL_LIMIT_MS })
+    if (await accept.isVisible()) await accept.click()
+    const done = dialog.getByRole('button', { name: 'Done', exact: true })
+    await expect(done.or(alert)).toBeVisible({ timeout: ARRIVAL_LIMIT_MS })
+    reader.lastError = await (await alert.isVisible() ? alert : dialog.getByRole('status').last()).innerText()
   }
 
   private async findVaultFolder(reader: Reader, vault: string): Promise<string | undefined> {
@@ -203,7 +209,11 @@ export class SharedReaderDriver {
     const { page } = reader.scenario
     const found = (await listVaults(page.request)).find((one) => one.name === vault)
     if (found === undefined) throw new Error(`the ${name} has no vault "${vault}"`)
-    await openVault(page.request, found.id)
+    await Promise.all([
+      page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame()),
+      openVault(page.request, found.id),
+    ])
+    await waitForWindow(page)
     await expect(page.locator('[data-title]')).toContainText(vault)
     reader.lastError = undefined
     return reader
@@ -228,6 +238,13 @@ export class SharedReaderDriver {
     await reader.vaults.connectNew(vault)
   }
 
+  async expectNoSubscription(name: ReaderName, vault: string): Promise<void> {
+    const reader = await this.showVault(name, vault)
+    await reader.subscription.expectSubscription(
+      'Sync your vaults between your devices. Pick the storage you need, change it any time.',
+    )
+  }
+
   /** Expects the words the reader sees. A message for a vault comes from Sync health, and the vault must still be listed. */
   async expectTold(name: ReaderName, text: string, vault?: string): Promise<void> {
     const reader = this.require(name)
@@ -237,18 +254,11 @@ export class SharedReaderDriver {
       expect(await this.findVaultFolder(reader, vault)).toBeDefined()
       return
     }
-    const { page } = scenario
-    await expect
-      .poll(
-        async () => {
-          if (reader.lastError?.includes(text) === true) return true
-          if (await page.getByText(text).first().isVisible()) return true
-          if ((await page.getByRole('dialog').count()) > 0) return false
-          return reader.subscription.isShown(text)
-        },
-        { message: `the ${name} is told "${text}"`, timeout: ARRIVAL_LIMIT_MS },
-      )
-      .toBe(true)
+    if (reader.lastError !== undefined) {
+      expect(reader.lastError).toContain(text)
+      return
+    }
+    await expect(scenario.page.getByText(text, { exact: true })).toBeVisible({ timeout: ARRIVAL_LIMIT_MS })
   }
 
   async remove(): Promise<void> {
