@@ -136,7 +136,13 @@ func TestPullChanges_KeepsTheFileAndItsNeighborWhenTheParentNameIsAnAlias(t *tes
 }
 
 func TestPullChanges_KeepsAnAliasedFileClaimedByAnotherRecord(t *testing.T) {
-	const oldPath, newPath, content = "Report.md", "report.md", "report contents"
+	t.Run("equivalent target", func(t *testing.T) { checkAliasedPathClaim(t, "report.md") })
+	t.Run("different folder", func(t *testing.T) { checkAliasedPathClaim(t, "Archive/Report.md") })
+}
+
+func checkAliasedPathClaim(t *testing.T, newPath string) {
+	t.Helper()
+	const oldPath, content = "Report.md", "report contents"
 	p := newPair(t)
 	first := p.push(t, oldPath, content, nil)
 	p.pull(t, trustAll)

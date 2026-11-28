@@ -95,7 +95,7 @@ func TestMoveCheckedFile_KeepsTheBytesWhenBothSpellingsReachTheSameFile(t *testi
 	t.Errorf("the vault still has no entry spelled %q", to)
 }
 
-func TestMoveCheckedFile_LeavesTheSourceWhenTheDestinationBaselineIsMissing(t *testing.T) {
+func TestMoveCheckedFile_RequiresExistingAlias(t *testing.T) {
 	t.Parallel()
 	const from, to = "Report.md", "report.md"
 	const content = "---\ntitle: Report\n---\nreport\n"
