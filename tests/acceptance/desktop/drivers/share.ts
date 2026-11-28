@@ -10,6 +10,7 @@ const LINK = 'Invitation link'
 const PLUGIN_NAME = 'Numen Sync'
 const SYNC_TAB = 'Sync'
 const SHARED_BY_YOU = 'Shared by you'
+const DEVICES_WITH_ACCESS = 'Devices with access'
 const REMOVE = 'Remove access'
 /** The device asks within a few passes of the plugin on both computers. */
 const SHARE_LIMIT_MS = 30_000
@@ -69,9 +70,9 @@ export class ShareDriver {
     const dialog = this.getDialog()
     await dialog.getByRole('checkbox', { name: 'The fingerprint is the same' }).check()
     await dialog.getByRole('button', { name: 'Approve', exact: true }).click()
-    await expect(dialog.getByText(getShortFingerprint(fingerprint))).toBeVisible({
-      timeout: SHARE_LIMIT_MS,
-    })
+    const devices = dialog.getByRole('region', { name: DEVICES_WITH_ACCESS })
+    const reader = devices.getByRole('listitem').filter({ hasText: getShortFingerprint(fingerprint) })
+    await expect(reader).toBeVisible({ timeout: SHARE_LIMIT_MS })
     await this.close()
   }
 
