@@ -82,4 +82,4 @@ Feature: Sync a file changed on two computers
       And the person adds the file "Papers/Report.pdf" to the vault "Test"
       And the second computer has the same file "Papers/Report.pdf" in its vault "Copy"
       When the second computer adds the file "Papers/report.pdf" to its vault "Copy"
-      Then the person is told "1 file is not synced: its name matches another name"
+      Then Numen Sync warns the second computer "1 file is not synced: its name matches another name"

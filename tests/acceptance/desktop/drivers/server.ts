@@ -140,6 +140,15 @@ export class Server {
 
   /** The first message of a stream of the debug server: what the application holds when the call is made. */
   readStreamHead(method: string, request: object): Promise<JsonObject> {
+    return this.readStreamUntil(method, request, () => true)
+  }
+
+  readStreamUntil(
+    method: string,
+    request: object,
+    accepts: (message: JsonObject) => boolean,
+    signal?: AbortSignal,
+  ): Promise<JsonObject> {
     return new Promise((resolve, reject) => {
       const origin = new URL(this.baseURL)
       const json = Buffer.from(JSON.stringify(request))
@@ -153,6 +162,7 @@ export class Server {
           method: 'POST',
           ca: fs.readFileSync(path.join(this.state, 'cert.pem')),
           headers: { 'Content-Type': 'application/connect+json' },
+          signal,
         },
         (answer) => {
           if (answer.statusCode !== 200) {
@@ -160,18 +170,32 @@ export class Server {
             reject(new Error(`${method} answered ${answer.statusCode}`))
             return
           }
-          let received = Buffer.alloc(0)
+          let received: Buffer = Buffer.alloc(0)
           answer.on('data', (chunk: Buffer) => {
             received = Buffer.concat([received, chunk])
-            if (received.length < 5 || received.length < 5 + received.readUInt32BE(1)) return
-            call.destroy()
-            resolve(JSON.parse(received.subarray(5, 5 + received.readUInt32BE(1)).toString()) as JsonObject)
+            try {
+              while (received.length >= 5) {
+                const end = 5 + received.readUInt32BE(1)
+                if (received.length < end) break
+                if (received[0] !== 0) throw new Error(`${method} ended before a matching message`)
+                const message = JSON.parse(received.subarray(5, end).toString()) as JsonObject
+                if (accepts(message)) {
+                  resolve(message)
+                  call.destroy()
+                  return
+                }
+                received = received.subarray(end)
+              }
+            } catch (error) {
+              reject(error)
+              call.destroy()
+            }
           })
-          answer.on('end', () => reject(new Error(`${method} ended before its first message`)))
+          answer.on('end', () => reject(new Error(`${method} ended before a matching message`)))
           answer.on('error', reject)
         },
       )
-      call.setTimeout(10_000, () => call.destroy(new Error(`${method} gave no first message in 10 s`)))
+      call.setTimeout(10_000, () => call.destroy(new Error(`${method} gave no message in 10 s`)))
       call.on('error', reject)
       call.end(Buffer.concat([header, json]))
     })
