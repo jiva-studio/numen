@@ -1,14 +1,13 @@
 /** Configures the sync server for a scenario and drives the server and the sync processes in that scenario. */
 import { execFile } from 'node:child_process'
 import path from 'node:path'
-import { setTimeout as wait } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { expect, test } from 'playwright/test'
 import { removeSeed, makeSeed, type IdentitySeed } from './identity-seed.js'
 import type { IdentityDriver } from './identity.js'
 import { ENV_ROOT_KEY, expectTextNotStored, NO_STACK_MESSAGE, readDevices, readPlans, readStack, requireStack, sendExpiredSubscription, type SyncStack } from './sync-stack.js'
 import type { Scenario } from './scenario.js'
-import { readRemovalTarget, type RemovalTarget } from './syncRemoval.js'
+import { readRemoteVaultId, readRemovalTarget, type RemovalTarget } from './syncRemoval.js'
 import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
 
 export const SYNC_PLUGIN = 'md.numen.tools.sync'
@@ -24,8 +23,8 @@ const REMOVAL_DELAY_SECONDS = 1
 const SETTLE_MS = 6_000
 /** A device the plugin added to the chain, or a revoked one, shows on the server within a few passes. */
 const DEVICE_LIST_TIMEOUT_MS = 15_000
-/** Delay before the deferred computer's sync backend resumes. */
-const HOLD_MS = 6_000
+/** A pass commits a settled change after the sync server returns. */
+const COMMIT_LIMIT_MS = 30_000
 
 /** A number and a unit, as a scenario writes an interval. */
 const INTERVAL_PATTERN = /^(\d+) (second|minute|hour)s?$/
@@ -113,7 +112,7 @@ export class SyncDriver {
   private own: OwnStack | undefined
   private isStandChanged = false
   private isEagerDownload = false
-  private deferredScenario: Scenario | undefined
+  private deferred: { readonly scenario: Scenario; readonly vaultId: string; readonly before: bigint } | undefined
   private readonly paused = new Map<Scenario, Set<number>>()
   private readonly removalTargets: RemovalTarget[] = []
   private seeded: { readonly seed: IdentitySeed; readonly folder: string } | undefined
@@ -362,10 +361,11 @@ export class SyncDriver {
   }
 
   /** Stops the plugin of every computer but the lead; the server runs again first for the lead, and the others go on after it sent. */
-  async holdOther(other: Scenario): Promise<void> {
-    this.requireOwn('cut the other computers off from the server')
+  async holdOther(other: Scenario, vaultFolder: string): Promise<void> {
+    const stand = this.requireOwn('cut the other computers off from the server')
     await this.pausePlugin(other)
-    this.deferredScenario = other
+    const vaultId = readRemoteVaultId(path.join(vaultFolder, '.numen', SYNC_PLUGIN))
+    this.deferred = { scenario: other, vaultId, before: await stand.readVaultSequence(vaultId) }
   }
 
   async setReachable(scenario: Scenario, isReachable: boolean): Promise<void> {
@@ -393,10 +393,13 @@ export class SyncDriver {
   async resume(): Promise<void> {
     const own = this.requireOwn('run the server again')
     await own.startServer()
-    if (this.deferredScenario !== undefined) {
-      await wait(HOLD_MS)
-      await this.resumePlugin(this.deferredScenario)
-      this.deferredScenario = undefined
+    if (this.deferred !== undefined) {
+      const { scenario, vaultId, before } = this.deferred
+      await expect
+        .poll(() => own.readVaultSequence(vaultId), { message: 'the first computer to reach the server commits its change', timeout: COMMIT_LIMIT_MS })
+        .toBeGreaterThan(before)
+      await this.resumePlugin(scenario)
+      this.deferred = undefined
     }
   }
 
