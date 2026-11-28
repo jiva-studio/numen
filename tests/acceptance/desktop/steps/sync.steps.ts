@@ -185,6 +185,10 @@ Then('the page does not offer to change the plan to {string}', async ({ person }
   await person.subscription.expectChangeOffer(name, false)
 })
 
+Then('the page does not offer to change the plan', async ({ person }) => {
+  await person.subscription.expectNoChangeAction()
+})
+
 Given('the cloud holds {int} GB', async ({ person }, gigabytes: number) => {
   await person.sync.holdInCloud(gigabytes)
 })
