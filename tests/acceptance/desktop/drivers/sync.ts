@@ -336,7 +336,7 @@ export class SyncDriver {
   }
 
   async endSubscription(daysAgo: number): Promise<void> {
-    await this.controlStand('end the subscription of one account some days ago').endSubscriptions(daysAgo)
+    await this.controlStand('end the subscription of an account').endSubscription(this.identity.getAccountFingerprint(), daysAgo)
   }
 
   /** Stops the plugin of every computer but the lead; the server runs again first for the lead, and the others go on after it sent. */
