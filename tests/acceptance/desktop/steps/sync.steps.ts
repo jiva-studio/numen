@@ -7,7 +7,7 @@ Given('a sync server runs', async ({ person }) => {
 })
 
 Then('this device is {signed} to the sync server', async ({ person }, isSignedIn: boolean) => {
-  if (isSignedIn) await person.sync.expectSessionOfDevice(await person.devices.readThisFingerprint())
+  if (isSignedIn) await person.computers.expectSignedIn()
   else await person.sync.expectNotSignedIn()
 })
 

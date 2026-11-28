@@ -288,6 +288,11 @@ export class ComputerDriver {
     await this.owner.sync.expectNoSessionOfDevice(this.secondFingerprint)
   }
 
+  async expectSignedIn(): Promise<void> {
+    const fingerprint = await this.owner.devices.readThisFingerprint()
+    await this.owner.sync.expectSessionOfDevice(fingerprint)
+  }
+
   private resolveVault(computer: ComputerName, vault: string | undefined): string {
     const scenario = this.getScenario(computer)
     return scenario.getVault(vault ?? SECOND_VAULT)
@@ -411,7 +416,7 @@ export class ComputerDriver {
   }
 
   async expectNotAsked(computer: ComputerName): Promise<void> {
-    await this.getVaults(computer).expectNotAsked(this.getPlace(computer).vault)
+    await this.getVaults(computer).expectNotAsked(this.getPlace(computer, undefined).vault)
   }
 
   async stopSyncingVault(computer: ComputerName, vault: string): Promise<void> {
