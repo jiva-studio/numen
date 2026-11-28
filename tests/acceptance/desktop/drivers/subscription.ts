@@ -128,11 +128,17 @@ export class SubscriptionDriver {
     await expect(card.getByRole('button', { name: CHOOSE })).toHaveCount(0)
   }
 
-  private async openChangeItem(card: Locator, name: string): Promise<Locator> {
+  private async openChangeAction(card: Locator): Promise<Locator> {
     const more = card.getByRole('button', { name: MORE_ACTIONS, exact: true })
     await expect(more).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
     await more.click()
-    await this.scenario.page.getByRole('menuitem', { name: CHANGE_PLAN, exact: true }).click()
+    const menu = this.scenario.page.getByRole('menu', { name: MORE_ACTIONS, exact: true })
+    await expect(menu).toBeVisible()
+    return menu.getByRole('menuitem', { name: CHANGE_PLAN, exact: true })
+  }
+
+  private async openChangeItem(card: Locator, name: string): Promise<Locator> {
+    await (await this.openChangeAction(card)).click({ timeout: SUBSCRIPTION_LIMIT_MS })
     return this.scenario.page.getByRole('menuitemradio', { name: getPlanItemPattern(name) })
   }
 
@@ -141,7 +147,14 @@ export class SubscriptionDriver {
     const card = this.getCard(await this.showPage())
     const item = await this.openChangeItem(card, name)
     if (isOffered) await expect(item).toBeEnabled()
-    else await expect(item.and(this.scenario.page.locator(':enabled'))).toHaveCount(0)
+    else await expect(item).toBeDisabled()
+    await this.scenario.page.keyboard.press('Escape')
+  }
+
+  async expectNoChangeAction(): Promise<void> {
+    const card = this.getCard(await this.showPage())
+    const action = await this.openChangeAction(card)
+    await expect(action).toHaveCount(0)
     await this.scenario.page.keyboard.press('Escape')
   }
 
