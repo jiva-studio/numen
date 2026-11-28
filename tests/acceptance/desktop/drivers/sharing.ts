@@ -36,11 +36,16 @@ export class SharingDriver {
   }
 
   async shareFolder(vault: string, folder: string, reader: ReaderName): Promise<void> {
+    await this.tryShareFolder(vault, folder, reader)
+    expect(this.refusal).toBeUndefined()
+  }
+
+  async tryShareFolder(vault: string, folder: string, reader: ReaderName): Promise<void> {
     this.requireFolder(vault, folder)
     const code = await this.ask(folder, reader)
     if (code === undefined) return
-    await this.share.allow(this.getReaderFingerprint(), code)
-    await this.readers.expectReceived(reader)
+    this.refusal = await this.share.allow(this.getReaderFingerprint(), code)
+    if (this.refusal === undefined) await this.readers.expectReceived(reader)
   }
 
   async declineFolder(vault: string, folder: string, reader: ReaderName): Promise<void> {
