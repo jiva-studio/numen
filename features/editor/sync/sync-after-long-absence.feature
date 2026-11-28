@@ -20,6 +20,7 @@ Feature: Sync after a long absence
     Scenario: A note whose removal the server forgot is synced again
       Given the person removes the note "Shopping list" in the vault "Test"
       And the second computer was away longer than the sync server keeps removals
+      And the vault "Test" is without the note "Shopping list"
       When the second computer goes online
       Then the second computer has the note "Shopping list" with the text "milk" in its vault "Copy"
       And the vault "Test" has the note "Shopping list" with the text "milk"
