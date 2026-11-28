@@ -82,11 +82,21 @@ func end(hub *Hub, o *offer) {
 	hub.mu.Unlock()
 }
 
-func send(ctx context.Context, deps Deps, o *offer, m domainshare.LinkMessage) error {
+func sendAnswer(ctx context.Context, deps Deps, o *offer, m domainshare.LinkMessage) error {
 	deps.Hub.mu.Lock()
 	sealed := o.channel.Seal(domainshare.EncodeLinkMessage(m))
 	deps.Hub.mu.Unlock()
-	_, err := deps.Relay.SendMessage(ctx, o.id, ports.LinkSideScanner, sealed)
+	if _, err := deps.Relay.SendMessage(ctx, o.id, ports.LinkSideScanner, sealed); err != nil {
+		return err
+	}
+	return closeChannel(ctx, deps, o.id)
+}
+
+func closeChannel(ctx context.Context, deps Deps, id []byte) error {
+	err := deps.Relay.CloseChannel(ctx, id)
+	if errors.Is(err, syncprotocol.ErrChannelGone) {
+		return nil
+	}
 	return err
 }
 
@@ -116,7 +126,7 @@ func (u *Approve) Execute(ctx context.Context, id, fingerprint string) error {
 	}
 	end(u.deps.Hub, o)
 	reportWaiting(ctx, u.deps)
-	return send(ctx, u.deps, o, domainshare.LinkMessage{Kind: domainshare.MessageApproved, Chain: nil, Name: "", Invitation: invited})
+	return sendAnswer(ctx, u.deps, o, domainshare.LinkMessage{Kind: domainshare.MessageApproved, Chain: nil, Name: "", Invitation: invited})
 }
 
 func addReader(ctx context.Context, deps Deps, o *offer, p *pending) (string, error) {
@@ -143,7 +153,7 @@ func (u *Decline) Execute(ctx context.Context, id string) error {
 	}
 	end(u.deps.Hub, o)
 	reportWaiting(ctx, u.deps)
-	err = send(ctx, u.deps, o, domainshare.LinkMessage{Kind: domainshare.MessageDeclined, Chain: nil, Name: "", Invitation: ""})
+	err = sendAnswer(ctx, u.deps, o, domainshare.LinkMessage{Kind: domainshare.MessageDeclined, Chain: nil, Name: "", Invitation: ""})
 	release(u.deps.Hub, p)
 	return err
 }
@@ -165,11 +175,7 @@ func (u *Revoke) Execute(ctx context.Context, id string) error {
 	o.isDone = true
 	u.deps.Hub.mu.Unlock()
 	reportWaiting(ctx, u.deps)
-	err := u.deps.Relay.CloseChannel(ctx, o.id)
-	if err != nil && !errors.Is(err, syncprotocol.ErrChannelGone) {
-		return err
-	}
-	return nil
+	return closeChannel(ctx, u.deps, o.id)
 }
 
 func isSameFingerprint(confirmed, wanted string) bool {

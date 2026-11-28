@@ -138,6 +138,25 @@ func TestApprove_ShowsTheRequestAsAHealthItemUntilAnswered(t *testing.T) {
 	synctest.AwaitCondition(t, "the health item to go", func() bool { return !hasItem() })
 }
 
+func TestApprove_LetsOnlyTheFirstReaderUseTheLink(t *testing.T) {
+	w := newWorld(t)
+	_, first := w.newReader(t, "First")
+	_, second := w.newReader(t, "Second")
+	link := w.start(t).Link
+	id := join(t, first, link, "First laptop")
+	waitPhase(t, first, id, shareinvite.PhaseWaiting)
+	request := w.waitRequest(t, 1)[0]
+
+	if err := shareinvite.NewApprove(w.sharer).Execute(t.Context(), request.ID, request.Fingerprint); err != nil {
+		t.Fatal(err)
+	}
+	waitPhase(t, first, id, shareinvite.PhaseReceived)
+
+	if _, err := shareinvite.NewJoin(second).Execute(t.Context(), link, "Second laptop"); !errors.Is(err, domainshare.ErrLinkExpired) {
+		t.Errorf("second join error = %v, want ErrLinkExpired", err)
+	}
+}
+
 func TestDecline_TellsTheDeviceAndAddsNoReader(t *testing.T) {
 	w := newWorld(t)
 	_, readerDeps := w.newReader(t, "Reader")
