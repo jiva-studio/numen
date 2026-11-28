@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -138,10 +139,93 @@ func TestApprove_ShowsTheRequestAsAHealthItemUntilAnswered(t *testing.T) {
 	synctest.AwaitCondition(t, "the health item to go", func() bool { return !hasItem() })
 }
 
+func TestApprove_LetsOnlyTheFirstReaderUseTheLink(t *testing.T) {
+	w := newWorld(t)
+	_, first := w.newReader(t, "First")
+	_, second := w.newReader(t, "Second")
+	readAnswer := make(chan struct{})
+	first.Relay = gatedAnswerRelay{Relay: first.Relay, readAnswer: readAnswer}
+	link := w.start(t).Link
+	id := join(t, first, link, "First laptop")
+	waitPhase(t, first, id, shareinvite.PhaseWaiting)
+	request := w.waitRequest(t, 1)[0]
+
+	if err := shareinvite.NewApprove(w.sharer).Execute(t.Context(), request.ID, request.Fingerprint); err != nil {
+		t.Fatal(err)
+	}
+	close(readAnswer)
+	waitPhase(t, first, id, shareinvite.PhaseReceived)
+
+	if _, err := shareinvite.NewJoin(second).Execute(t.Context(), link, "Second laptop"); !errors.Is(err, domainshare.ErrLinkExpired) {
+		t.Errorf("second join error = %v, want ErrLinkExpired", err)
+	}
+}
+
+type gatedAnswerRelay struct {
+	ports.Relay
+	readAnswer <-chan struct{}
+}
+
+func (r gatedAnswerRelay) WaitMessages(ctx context.Context, id []byte, side syncclient.LinkSide, after uint32, wait time.Duration) (syncclient.LinkMessages, error) {
+	if after > 0 {
+		select {
+		case <-r.readAnswer:
+		case <-ctx.Done():
+			return syncclient.LinkMessages{}, ctx.Err()
+		}
+	}
+	return r.Relay.WaitMessages(ctx, id, side, after, wait)
+}
+
+type retryCloseRelay struct {
+	ports.Relay
+	cancel   context.CancelFunc
+	calls    atomic.Int32
+	isClosed atomic.Bool
+}
+
+func (r *retryCloseRelay) CloseChannel(ctx context.Context, id []byte) error {
+	if r.calls.Add(1) == 1 {
+		r.cancel()
+		return syncprotocol.ErrUnreachable
+	}
+	err := r.Relay.CloseChannel(ctx, id)
+	r.isClosed.Store(err == nil)
+	return err
+}
+
+func TestApprove_RetriesClosingTheLinkAfterDeliveringTheAnswer(t *testing.T) {
+	w := newWorld(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	relay := &retryCloseRelay{Relay: w.sharer.Relay, cancel: cancel}
+	w.sharer.Relay = relay
+	_, first := w.newReader(t, "First")
+	_, second := w.newReader(t, "Second")
+	link := w.start(t).Link
+	id := join(t, first, link, "First laptop")
+	waitPhase(t, first, id, shareinvite.PhaseWaiting)
+	request := w.waitRequest(t, 1)[0]
+
+	if err := shareinvite.NewApprove(w.sharer).Execute(ctx, request.ID, request.Fingerprint); err != nil {
+		t.Fatal(err)
+	}
+	waitPhase(t, first, id, shareinvite.PhaseReceived)
+	synctest.AwaitCondition(t, "the retry to close the link", func() bool {
+		w.clock.Advance(time.Second)
+		return relay.isClosed.Load()
+	})
+	if _, err := shareinvite.NewJoin(second).Execute(t.Context(), link, "Second laptop"); !errors.Is(err, domainshare.ErrLinkExpired) {
+		t.Errorf("second join error = %v, want ErrLinkExpired", err)
+	}
+}
+
 func TestDecline_TellsTheDeviceAndAddsNoReader(t *testing.T) {
 	w := newWorld(t)
 	_, readerDeps := w.newReader(t, "Reader")
-	id := join(t, readerDeps, w.start(t).Link, "Anna laptop")
+	_, second := w.newReader(t, "Second")
+	link := w.start(t).Link
+	id := join(t, readerDeps, link, "Anna laptop")
 	waitPhase(t, readerDeps, id, shareinvite.PhaseWaiting)
 	requests := w.waitRequest(t, 1)
 
@@ -150,6 +234,9 @@ func TestDecline_TellsTheDeviceAndAddsNoReader(t *testing.T) {
 	}
 
 	waitPhase(t, readerDeps, id, shareinvite.PhaseDeclined)
+	if _, err := shareinvite.NewJoin(second).Execute(t.Context(), link, "Second laptop"); !errors.Is(err, domainshare.ErrLinkExpired) {
+		t.Errorf("second join error = %v, want ErrLinkExpired", err)
+	}
 	overview, err := w.owner.GetShare(t.Context(), owned, folder)
 	if err != nil || len(overview.Readers) != 0 {
 		t.Errorf("readers = %+v, %v, want none", overview.Readers, err)

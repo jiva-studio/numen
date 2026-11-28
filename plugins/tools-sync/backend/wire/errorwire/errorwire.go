@@ -127,6 +127,7 @@ func getEntries() []entry {
 		{syncprotocol.ErrSamePlan, server.CodeAlreadyExists, "The account has this plan already."},
 		{syncprotocol.ErrUnknownPlan, server.CodeInvalidArgument, "The server does not sell this plan. Choose another plan."},
 		{share.ErrBadCode, server.CodeInvalidArgument, "This is not a reader code or an invitation."},
+		{share.ErrLinkExpired, server.CodeFailedPrecondition, "The link stopped working."},
 		{share.ErrUnknownShare, server.CodeNotFound, "This share does not exist or is not meant for you."},
 		{fetchfile.ErrBlobMissing, server.CodeNotFound, "The sync server does not hold this file any more."},
 		{host.ErrNotExist, server.CodeNotFound, "A file or a folder of the vault is gone. Check that the folder of the vault is there."},
@@ -154,7 +155,7 @@ func getRefusals() []error {
 		share.ErrReceivedNotSynced, share.ErrOwnIdentity, share.ErrAlreadyReader, share.ErrChangedIdentity, share.ErrReaderNotAdded,
 		share.ErrNotForThisAccount, share.ErrAlreadyReceived, share.ErrOwnerChanged, share.ErrEnded, share.ErrDamagedLog, share.ErrNotReady,
 		share.ErrReceivedStop, share.ErrNotReceived,
-		share.ErrUnknownReader, share.ErrNotShared, share.ErrRolledBack, share.ErrBadLink, share.ErrLinkExpired, share.ErrLinkOtherServer,
+		share.ErrUnknownReader, share.ErrNotShared, share.ErrRolledBack, share.ErrBadLink, share.ErrLinkOtherServer,
 		share.ErrLinkUsed, share.ErrUnknownRequest, share.ErrFingerprintNotConfirmed, share.ErrLinkDeclined, share.ErrLinkMismatch,
 	}
 }
