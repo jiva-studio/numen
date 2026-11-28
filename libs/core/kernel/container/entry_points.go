@@ -55,7 +55,7 @@ func connectWindow(
 	state := opened.session
 	access := opened.plugins
 	exec.Runtime.pluginBinding.SetVaultPath(state.GetCurrentVault().Path)
-	hooks := pluginVaultHooks{WriteWake: access.writeWake, Notes: &access.notes}
+	hooks := pluginVaultHooks{WriteWake: access.writeWake, ReportListed: state.ReportFilesListed, Notes: &access.notes}
 	if err := installPluginVault(install, vaultDeps, startup.ports, startup.db, state.GetShownVault, hooks); err != nil {
 		return nil, err
 	}
