@@ -114,11 +114,22 @@ export class OwnStack {
     return Number.parseInt(output, 10)
   }
 
-  /** Moves the end of the paid period of every account to the days ago; the grace the plan has stays after it. */
-  async endSubscriptions(daysAgo: number): Promise<void> {
-    await this.runSQL(
-      `UPDATE entitlements SET period_end = now() - interval '${daysAgo} days', ends_at = now() - interval '${daysAgo} days' + grace_days * interval '1 day'`,
-    )
+  async endSubscription(fingerprint: string, daysAgo: number): Promise<void> {
+    const account = fingerprint.replace(/ /g, '')
+    if (!/^[0-9a-f]{32}$/i.test(account)) throw new Error('the subscription needs a valid account fingerprint')
+    if (!Number.isSafeInteger(daysAgo) || daysAgo < 1) throw new Error('the subscription period must end a whole number of days ago')
+    const periodEnd = `now() - make_interval(days => ${daysAgo})`
+    const affected = await this.runSQL(`
+      WITH ended AS (
+        UPDATE subscriptions SET current_period_end = ${periodEnd}
+        WHERE account_id = decode('${account}', 'hex')
+        RETURNING provider_id
+      )
+      UPDATE entitlements SET period_end = ${periodEnd}, ends_at = ${periodEnd} + grace_days * interval '1 day'
+      WHERE account_id = decode('${account}', 'hex') AND source_ref IN (SELECT provider_id FROM ended)
+      RETURNING 1
+    `)
+    if (affected.trim() !== '1') throw new Error('the stand did not end the subscription of this account')
   }
 
   /** Sets the bytes the cloud holds for every account. */
