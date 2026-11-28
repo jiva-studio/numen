@@ -56,4 +56,4 @@ Feature: Share a folder with another person
       Given the second reader sets up an identity
       When the person shares the folder "Food" of the vault "Test" with the reader
       And the link is given to a second reader
-      Then the second reader is told "Someone used this link before. Ask the owner for a new one."
+      Then the second reader is told "The link stopped working. Ask the owner for a new one."
