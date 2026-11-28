@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { expect } from 'playwright/test'
 import { removeSeed, makeSeed, type IdentitySeed } from './identity-seed.js'
 import type { IdentityDriver } from './identity.js'
-import { ENV_ROOT_KEY, expectTextNotStored, NO_STACK_MESSAGE, readDevices, readPlans, readStack, requireStack, type SyncStack } from './sync-stack.js'
+import { ENV_ROOT_KEY, expectTextNotStored, NO_STACK_MESSAGE, readDevices, readPlans, readStack, requireStack, sendExpiredSubscription, type SyncStack } from './sync-stack.js'
 import type { Scenario } from './scenario.js'
 import { readRemovalTarget, type RemovalTarget } from './syncRemoval.js'
 import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
@@ -337,6 +337,21 @@ export class SyncDriver {
 
   async endSubscription(daysAgo: number): Promise<void> {
     await this.controlStand('end the subscription of an account').endSubscription(this.identity.getAccountFingerprint(), daysAgo)
+  }
+
+  async grantTemporaryWrites(): Promise<void> {
+    await this.controlStand('grant temporary writes').grantTemporaryWrites(this.identity.getAccountFingerprint())
+  }
+
+  async sweepExpiredSubscription(subscription: string): Promise<void> {
+    const stand = this.controlStand('sweep vaults with expired retention')
+    const account = this.identity.getAccountFingerprint()
+    await sendExpiredSubscription(this.requireStack(), subscription)
+    await expect.poll(() => stand.readExpiredPaidSubscription(account), { timeout: DEVICE_LIST_TIMEOUT_MS }).toBe(subscription)
+
+    const since = new Date()
+    await stand.restartServer()
+    await expect.poll(() => stand.hasErasedVaults(account, since), { timeout: DEVICE_LIST_TIMEOUT_MS }).toBe(true)
   }
 
   /** Stops the plugin of every computer but the lead; the server runs again first for the lead, and the others go on after it sent. */

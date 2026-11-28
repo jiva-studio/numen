@@ -84,9 +84,9 @@ export class SubscriptionDriver {
     return payment
   }
 
-  private async completePayment(payment: Page): Promise<void> {
+  private async completePayment(payment: Page, periodEnd?: number): Promise<void> {
     await payment.waitForURL(PAYMENT_ROUTE, { timeout: SUBSCRIPTION_LIMIT_MS })
-    this.purchasedSubscriptionId = await sendPayment(requireStack(), getCheckoutId(payment.url()))
+    this.purchasedSubscriptionId = await sendPayment(requireStack(), getCheckoutId(payment.url()), periodEnd)
     await payment.close()
   }
 
@@ -100,6 +100,15 @@ export class SubscriptionDriver {
   async startPurchase(): Promise<void> {
     await this.completePayment(await this.openPayment())
     await this.expectActive()
+  }
+
+  async payForPastPeriod(daysAgo: number): Promise<void> {
+    if (!Number.isSafeInteger(daysAgo) || daysAgo < 1) throw new Error('the paid period must end a whole number of days ago')
+    const periodEnd = Math.floor(Date.now() / 1000) - daysAgo * 24 * 3600
+    await this.completePayment(await this.openPayment(), periodEnd)
+    const card = this.getCard(await this.showPage())
+    await card.getByRole('button', { name: CANCEL, exact: true }).click({ timeout: SUBSCRIPTION_LIMIT_MS })
+    await this.expectSubscription('Deleted')
   }
 
   /** Expects the card to show an active subscription: the row with the day it renews. */
