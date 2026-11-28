@@ -114,8 +114,10 @@ export class DevicesDriver {
   async expectAccount(account: string): Promise<void> {
     await this.joinWhereAsked()
     const panel = await this.showPage()
-    const shown = panel.locator('dt', { hasText: ACCOUNT_FINGERPRINT }).locator('xpath=following-sibling::dd[1]')
-    await expect.poll(async () => (await shown.count()) > 0 && (await shown.innerText()).trim(), { timeout: STEP_LIMIT_MS }).toBe(account)
+    const shown = panel
+      .locator('.settings__row', { hasText: ACCOUNT_FINGERPRINT })
+      .getByRole('group', { name: account, exact: true })
+    await expect(shown).toBeVisible({ timeout: STEP_LIMIT_MS })
   }
 
   private async joinWhereAsked(): Promise<void> {
