@@ -18,6 +18,7 @@ import {
   WORDS_ON_SHEET,
 } from './identity-kit.js'
 import type { IdentityComputer, IdentitySeed } from './identity-seed.js'
+import { readFingerprint } from './link.js'
 import type { Scenario } from './scenario.js'
 import type { SettingsDriver } from './settings.js'
 
@@ -88,7 +89,7 @@ export class IdentityDriver {
       .locator('.settings__row', { hasText: ACCOUNT_FINGERPRINT })
       .locator('.settings__value')
     await expect(value).toBeVisible()
-    return (await value.innerText()).trim()
+    return readFingerprint(await value.innerText())
   }
 
   /** Gives this computer the keys of the identity of the scenario: the application finds them at its start and treats the person as one who set the identity up. */

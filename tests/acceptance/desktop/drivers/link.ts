@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 const DEVICE_LABEL = 'numen/v1/fingerprint/device'
 const FINGERPRINT_GROUPS = 8
 
-const FINGERPRINT_PATTERN = /\b(?:[0-9A-F]{4} ){7}[0-9A-F]{4}\b/
+const FINGERPRINT_PATTERN = /\b(?:[0-9A-F]{4}\s+){7}[0-9A-F]{4}\b/
 
 /** The fingerprint of a device as a page shows it, from the hexadecimal signing key a sync server lists in a session. */
 export const getDeviceFingerprint = (signKeyHex: string): string => {
@@ -23,6 +23,6 @@ export const getDeviceFingerprint = (signKeyHex: string): string => {
 export const readFingerprint = (text: string): string => {
   const found = FINGERPRINT_PATTERN.exec(text)
   if (found === null) throw new Error(`"${text}" holds no fingerprint`)
-  return found[0]
+  return found[0].replace(/\s+/g, ' ')
 }
 
