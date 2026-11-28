@@ -109,6 +109,11 @@ export class OwnStack {
     for (const account of accounts) await this.compose(['exec', '-T', 'sync', '/numen-sync', 'admin', 'revoke-sessions', '--account', account])
   }
 
+  async countSessionsSince(since: Date): Promise<number> {
+    const output = await this.runSQL(`SELECT count(*) FROM sessions WHERE created_at >= '${since.toISOString()}'::timestamptz`)
+    return Number.parseInt(output, 10)
+  }
+
   /** Moves the end of the paid period of every account to the days ago; the grace the plan has stays after it. */
   async endSubscriptions(daysAgo: number): Promise<void> {
     await this.runSQL(

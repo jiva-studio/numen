@@ -211,10 +211,11 @@ export class SyncDriver {
     await expect.poll(() => this.readDevices(), { timeout: DEVICE_LIST_TIMEOUT_MS }).not.toContain(fingerprint)
   }
 
-  /** Expects the server to know no account of the identity. The step before it names the warning the plugin shows when it does not sign in, so the plugin has tried by now. */
+  /** Expects the server to have issued no session since the scenario began. */
   async expectNotSignedIn(): Promise<void> {
     await this.expectSettled()
-    if (this.identity.hasWords()) expect(await this.readDevices()).toEqual([])
+    const count = await this.requireOwn('read the sessions of the stand').countSessionsSince(this.startedAt)
+    expect(count).toBe(0)
   }
 
   /** Waits so long that every computer ran passes of its own, twice over: the first round sends what the computers hold, the second brings it to the others. */
