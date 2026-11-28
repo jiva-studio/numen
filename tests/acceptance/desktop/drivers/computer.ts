@@ -279,6 +279,7 @@ export class ComputerDriver {
     await this.scan()
     await this.approve()
     await this.expectSecondHasAccount()
+    await this.owner.devices.finishLink()
   }
 
   async revokeSecond(): Promise<void> {

@@ -100,6 +100,12 @@ export class DevicesDriver {
     await this.getDialog().getByRole('button', { name: LINK_THIS, exact: true }).click({ timeout: STEP_LIMIT_MS })
   }
 
+  async finishLink(): Promise<void> {
+    const dialog = this.getDialog()
+    await dialog.getByRole('button', { name: DONE, exact: true }).click({ timeout: STEP_LIMIT_MS })
+    await expect(dialog).toBeHidden()
+  }
+
   async decline(): Promise<void> {
     await this.getDialog().getByRole('button', { name: DECLINE, exact: true }).click({ timeout: STEP_LIMIT_MS })
   }
