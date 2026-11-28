@@ -86,6 +86,7 @@ export interface ServerOptions {
   readonly programs: readonly string[]
   readonly isLive: boolean
   readonly pluginSettings: Readonly<Record<string, Readonly<Record<string, string>>>>
+  readonly hasPlaintextKeyFile: boolean
   readonly identity?: { readonly computer: IdentityComputer; readonly seed: IdentitySeed }
 }
 
@@ -291,7 +292,8 @@ export class Server {
           }
         : {}),
     }
-    fs.writeFileSync(path.join(folder, 'numen.json'), JSON.stringify({ ...settings, ...(this.options.identity === undefined ? {} : KEY_FILE_SETTINGS), ...this.options.pluginSettings }, null, 2))
+    const keyFile = this.options.hasPlaintextKeyFile || this.options.identity !== undefined ? KEY_FILE_SETTINGS : {}
+    fs.writeFileSync(path.join(folder, 'numen.json'), JSON.stringify({ ...settings, ...keyFile, ...this.options.pluginSettings }, null, 2))
   }
 
   private getLiveSettings() {

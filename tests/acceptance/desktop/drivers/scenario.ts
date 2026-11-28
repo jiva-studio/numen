@@ -47,6 +47,7 @@ export class Scenario {
   private readonly pluginSettings: Record<string, Record<string, string>> = {}
   private actionCount = 0
   private identity: { readonly computer: IdentityComputer; readonly seed: IdentitySeed } | undefined
+  private hasPlaintextKeyFile = false
 
   constructor(
     firstPage: Page,
@@ -101,6 +102,12 @@ export class Scenario {
     this.identity = { computer, seed }
   }
 
+  usePlaintextKeyFile(): void {
+    if (this.server !== undefined)
+      throw new Error('choose the credentials file before the application starts')
+    this.hasPlaintextKeyFile = true
+  }
+
   getServer(): Server {
     if (this.server === undefined)
       throw new Error('the application has not started: begin with the application "editor" starts')
@@ -149,6 +156,7 @@ export class Scenario {
         programs: this.programs,
         pluginSettings: this.pluginSettings,
         identity: this.identity,
+        hasPlaintextKeyFile: this.hasPlaintextKeyFile,
         isLive: this.isLive,
       })
       this.application = application

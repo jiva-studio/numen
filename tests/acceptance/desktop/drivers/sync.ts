@@ -160,6 +160,7 @@ export class SyncDriver {
   /** Tells the plugin of a scenario where the sync server is, which key vouches for its epochs and how often to ask it. */
   setPlugin(scenario: Scenario): void {
     const stack = this.requireStack()
+    scenario.usePlaintextKeyFile()
     scenario.setPluginSetting(SYNC_PLUGIN, SETTING_SERVER, stack.url)
     scenario.setPluginSetting(SYNC_PLUGIN, SETTING_ROOT_KEY, stack.rootKey)
     scenario.setPluginSetting(SYNC_PLUGIN, 'syncIntervalSeconds', SYNC_INTERVAL_SECONDS)
