@@ -10,11 +10,7 @@ Feature: Stop syncing a vault
   Rule: The files stay
 
     Scenario: The vault is not synced any more and keeps its notes
-      Given the empty vault "Test"
-      And a sync server runs
-      And the person has an identity
-      And the application "editor" starts
-      And the person syncs the vault "Test"
+      Given the person has the synced vault "Test"
       And the person writes the note "Food/Shopping list" with the text "milk" in the vault "Test"
       When the person stops syncing the vault "Test"
       Then the vault "Test" is not synced
