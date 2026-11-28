@@ -233,14 +233,28 @@ export class IdentityDriver {
     return this.scenario.page.getByRole('dialog', { name: title })
   }
 
+  private async submitRestore(dialog: Locator): Promise<void> {
+    const restore = dialog.getByRole('button', { name: 'Restore', exact: true })
+    if (!(await restore.isEnabled())) return
+    await restore.click()
+
+    const keyStorage = this.getRestoreDialog('Key storage')
+    const restoring = dialog.getByRole('button', { name: 'Restoring…', exact: true })
+    await expect.poll(async () => (await keyStorage.isVisible()) || !(await restoring.isVisible())).toBe(true)
+    if (!(await keyStorage.isVisible())) return
+
+    await keyStorage.getByRole('radio', { name: /^Save in a file/ }).check()
+    await keyStorage.getByRole('button', { name: 'Continue', exact: true }).click()
+    await expect(keyStorage).toBeHidden()
+  }
+
   private async restore(text: string): Promise<void> {
     const panel = await this.showPage()
     await panel.getByRole('button', { name: 'Restore', exact: true }).click()
     await panel.page().getByRole('menuitem', { name: 'Type the 12 words' }).click()
     const dialog = this.getRestoreDialog('Recovery words')
     await dialog.getByRole('textbox', { name: PROOF_FIELD, exact: true }).fill(text)
-    const restore = dialog.getByRole('button', { name: 'Restore', exact: true })
-    if (await restore.isEnabled()) await restore.click()
+    await this.submitRestore(dialog)
   }
 
   private async restoreSheets(texts: readonly string[]): Promise<void> {
@@ -251,8 +265,7 @@ export class IdentityDriver {
     for (const [index, text] of texts.entries()) {
       await dialog.getByRole('textbox', { name: `Sheet ${index + 1}`, exact: true }).fill(text)
     }
-    const restore = dialog.getByRole('button', { name: 'Restore', exact: true })
-    if (await restore.isEnabled()) await restore.click()
+    await this.submitRestore(dialog)
   }
 
   async restoreFromRecoveryWords(): Promise<void> {
