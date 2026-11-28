@@ -75,7 +75,7 @@ export class ShareDriver {
     const alert = dialog.getByRole('alert').and(dialog.locator('p'))
     let error: string | undefined
     await expect.poll(async () => {
-      error = (await alert.allTextContents())[0]?.trim()
+      error = (await alert.allTextContents()).at(0)?.trim()
       return error !== undefined || (await reader.isVisible())
     }, { timeout: SHARE_LIMIT_MS }).toBe(true)
     await this.close()
