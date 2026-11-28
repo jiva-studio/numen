@@ -3,6 +3,7 @@ package pull_test
 import (
 	"bytes"
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -14,9 +15,16 @@ import (
 )
 
 func TestPullChanges_KeepsTheFileWhenItsNewNameAliasesItsOldName(t *testing.T) {
-	const oldPath, newPath, content = "Report.md", "report.md", "report contents"
+	const firstContent = "---\ntitle: Report\n---\nreport contents"
+	t.Run("same plaintext", func(t *testing.T) { checkPullCaseRename(t, firstContent, firstContent) })
+	t.Run("changed plaintext", func(t *testing.T) { checkPullCaseRename(t, firstContent, firstContent+" with an edit") })
+}
+
+func checkPullCaseRename(t *testing.T, firstContent, content string) {
+	t.Helper()
+	const oldPath, newPath = "Report.md", "report.md"
 	p := newPair(t)
-	first := p.push(t, oldPath, content, nil)
+	first := p.push(t, oldPath, firstContent, nil)
 	p.pull(t, trustAll)
 	p.b.Host = &caseInsensitiveVault{
 		Host: p.b.Host, Files: p.b.Host.GetFiles(target), Transfers: p.b.Host.GetTransfers(target), filePath: oldPath,
@@ -34,11 +42,18 @@ func TestPullChanges_KeepsTheFileWhenItsNewNameAliasesItsOldName(t *testing.T) {
 	if _, isPresent := p.b.ReadNote(target, oldPath); isPresent {
 		t.Errorf("the file is still spelled %q on disk", oldPath)
 	}
-	record, isPresent := p.b.GetFileRow(t, target, newPath)
-	if !isPresent || !bytes.Equal(record.HeadRev, head.RevID) {
-		t.Errorf("head at %q = %x, want %x", newPath, record.HeadRev, head.RevID)
+	records, err := p.b.State.ReadRecords(t.Context(), target)
+	if err != nil {
+		t.Fatal(err)
 	}
+	if len(records) != 1 || records[0].Path != newPath || !bytes.Equal(records[0].HeadRev, head.RevID) {
+		t.Errorf("records = %+v, want only %q at head %x", records, newPath, head.RevID)
+	}
+	checkNextScan(t, p)
+}
 
+func checkNextScan(t *testing.T, p *pair) {
+	t.Helper()
 	p.b.Vaults.With(target).Reindex()
 	reserved := p.server.CountCalls(syncv1connect.BlobServiceReserveBlobsProcedure)
 	committed := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
@@ -72,6 +87,9 @@ func TestPullChanges_TrashesASeparateUnchangedFileAtTheOldSpelling(t *testing.T)
 	if _, isPresent := p.b.ReadNote(target, oldPath); isPresent {
 		t.Errorf("the separate old file is still at %q", oldPath)
 	}
+	if got := p.b.Vaults.With(target).Trashed(); !slices.Equal(got, []string{oldPath}) {
+		t.Errorf("trashed paths = %v, want only %q", got, oldPath)
+	}
 }
 
 // caseInsensitiveVault resolves either spelling to the same file and keeps its stored spelling in the change feed.
@@ -96,6 +114,10 @@ func (v *caseInsensitiveVault) StatFile(ctx context.Context, path string) (domai
 	stat, err := v.Files.StatFile(ctx, v.getPath(path))
 	stat.Path = path
 	return stat, err
+}
+
+func (v *caseInsensitiveVault) Write(ctx context.Context, path string, content []byte, baseline domain.FileStat) (domain.FileStat, error) {
+	return v.Files.Write(ctx, v.getPath(path), content, baseline)
 }
 
 func (v *caseInsensitiveVault) MoveFile(ctx context.Context, from, to string, baseline *domain.FileStat) (host.MoveFileResult, error) {
