@@ -18,7 +18,7 @@ import { SyncVaultsDriver } from './sync-vaults.js'
 
 const SYNC_PLUGIN = 'md.numen.tools.sync'
 const PLUGIN_NAME = 'Numen Sync'
-const SHARES = 'Shared folders'
+const SYNC_TAB = 'Sync'
 const ACCEPT = 'Accept a shared folder...'
 const LINK = 'Invitation link'
 /** The code the dialog shows while it waits for the owner: six digits in two groups. */
@@ -100,10 +100,7 @@ export class SharedReaderDriver {
   }
 
   private async showShares(reader: Reader): Promise<Locator> {
-    const panel = await reader.settings.showPage(PLUGIN_NAME)
-    const section = panel.getByRole('tab', { name: SHARES, exact: true })
-    if ((await section.count()) > 0) await section.click()
-    return panel
+    return reader.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
   }
 
   private async openAccept(reader: Reader): Promise<Locator> {

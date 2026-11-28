@@ -8,6 +8,7 @@ import type { Scenario } from './scenario.js'
 import type { SettingsDriver } from './settings.js'
 
 const PLUGIN_NAME = 'Numen Sync'
+const SYNC_TAB = 'Sync'
 const SECTION = 'Synced vaults'
 const SYNC = 'Sync this vault'
 const STOP_SYNCING = 'Stop syncing'
@@ -29,7 +30,7 @@ export class SyncVaultsDriver {
   ) {}
 
   private async show(): Promise<Locator> {
-    const panel = await this.settings.showPage(PLUGIN_NAME)
+    const panel = await this.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
     await expect(panel.getByText(SECTION, { exact: true }).first()).toBeVisible()
     return panel
   }
@@ -51,23 +52,30 @@ export class SyncVaultsDriver {
     await this.application.runCommand(SYNC)
   }
 
-  private async openCloud(panel: Locator): Promise<Locator> {
-    await panel.getByRole('button', { name: FROM_CLOUD, exact: true }).click({ timeout: SYNC_LIMIT_MS })
-    return this.scenario.page.getByRole('dialog')
+  private async openCloud(): Promise<Locator> {
+    await this.application.runCommand(FROM_CLOUD + '...')
+    return this.scenario.page.getByRole('dialog', { name: FROM_CLOUD, exact: true })
+  }
+
+  private async getVaultChoice(dialog: Locator, field: string, vault: string): Promise<Locator> {
+    await dialog.getByRole('button', { name: field, exact: true }).click({ timeout: SYNC_LIMIT_MS })
+    return this.scenario.page
+      .getByRole('listbox', { name: field, exact: true })
+      .getByRole('option', { name: vault, exact: true })
   }
 
   /** Opens the dialog "Get a vault from the cloud" and expects the vault of the identity in it, then closes it. */
   async expectCanConnectTo(vault: string, synced: string): Promise<void> {
-    const dialog = await this.openCloud(await this.show())
-    await expect(dialog.getByLabel(CLOUD_VAULT)).toContainText(synced, { timeout: SYNC_LIMIT_MS })
-    await expect(dialog.getByLabel(DEVICE_VAULT)).toContainText(vault)
+    const dialog = await this.openCloud()
+    await (await this.getVaultChoice(dialog, CLOUD_VAULT, synced)).click({ timeout: SYNC_LIMIT_MS })
+    await (await this.getVaultChoice(dialog, DEVICE_VAULT, vault)).click()
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   }
 
   async connectExisting(vault: string, synced: string): Promise<void> {
-    const dialog = await this.openCloud(await this.show())
-    await dialog.getByLabel(CLOUD_VAULT).selectOption({ label: synced })
-    await dialog.getByLabel(DEVICE_VAULT).selectOption({ label: vault })
+    const dialog = await this.openCloud()
+    await (await this.getVaultChoice(dialog, CLOUD_VAULT, synced)).click({ timeout: SYNC_LIMIT_MS })
+    await (await this.getVaultChoice(dialog, DEVICE_VAULT, vault)).click()
     await dialog.getByRole('button', { name: GET, exact: true }).click()
   }
 

@@ -38,6 +38,12 @@ export class SettingsDriver {
     return this.settings.showPage(plugin, windowPage)
   }
 
+  async showPluginSection(plugin: string, section: string): Promise<Locator> {
+    const page = await this.showPage(plugin)
+    await page.getByRole('tab', { name: section, exact: true }).click()
+    return page.getByRole('tabpanel', { name: section, exact: true })
+  }
+
   private async showPageOf(name: string, plugin?: string): Promise<Locator> {
     return this.showPage(plugin, APPEARANCE_SETTINGS.has(name) ? 'Appearance' : 'System')
   }

@@ -44,7 +44,7 @@ export class Scenario {
   private currentPage: Page
   private environment: EnvironmentSetting[] = []
   private readonly programs: string[] = []
-  private readonly pluginSettings: Record<string, Record<string, string>> = {}
+  private readonly pluginSettings: Record<string, Record<string, string | number>> = {}
   private actionCount = 0
   private identity: { readonly computer: IdentityComputer; readonly seed: IdentitySeed } | undefined
   private hasPlaintextKeyFile = false
@@ -89,7 +89,7 @@ export class Scenario {
   }
 
   /** Sets a setting of a plugin from the start of the application. */
-  setPluginSetting(pluginId: string, key: string, value: string): void {
+  setPluginSetting(pluginId: string, key: string, value: string | number): void {
     if (this.server !== undefined)
       throw new Error(`set the setting "${key}" of ${pluginId} before the application starts`)
     this.pluginSettings[pluginId] = { ...this.pluginSettings[pluginId], [key]: value }
