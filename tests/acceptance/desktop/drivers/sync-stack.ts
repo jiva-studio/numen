@@ -93,11 +93,14 @@ export const getCheckoutId = (address: string): string => {
   return found[1]
 }
 
-/** Pays the checkout at the control API of the payment stand-in, as a person does on its page; the subscription runs for 30 days. */
-export const sendPayment = async (stack: SyncStack, checkout: string): Promise<void> => {
+/** Pays the checkout for 30 days and returns the subscription ID from the payment stand-in. */
+export const sendPayment = async (stack: SyncStack, checkout: string): Promise<string> => {
   const periodEnd = Math.floor(Date.now() / 1000) + 30 * 24 * 3600
   const answer = await fetch(`${requirePayment(stack)}/pay?checkout=${encodeURIComponent(checkout)}&period_end=${periodEnd}`, { method: 'POST' })
   if (!answer.ok) throw new Error(`the control API of the payment stand-in answered ${answer.status} to the payment: ${await answer.text()}`)
+  const { subscription } = (await answer.json()) as { readonly subscription?: unknown }
+  if (typeof subscription !== 'string' || subscription === '') throw new Error('the payment stand-in did not return a subscription ID')
+  return subscription
 }
 
 /** The plans the stand-in sells, as the name and the size in GB a person reads. */

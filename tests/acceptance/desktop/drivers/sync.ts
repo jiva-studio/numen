@@ -359,6 +359,10 @@ export class SyncDriver {
     await this.controlStand('restore the whole server from a backup').restoreBackup(isTold)
   }
 
+  async bindSubscription(subscriptionId: string): Promise<void> {
+    await this.controlStand('bind a subscription to the restored account').bindSubscription(this.identity.getAccountFingerprint(), subscriptionId)
+  }
+
   async pause(): Promise<void> {
     await this.controlStand('stop the server').stopServer()
   }

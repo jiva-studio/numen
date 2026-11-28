@@ -163,6 +163,11 @@ export class OwnStack {
     await this.compose(['exec', '-T', 'postgres', 'pg_dump', '-U', 'postgres', '--format=custom', '--file', DUMP, DATABASE])
   }
 
+  /** Binds a provider subscription to an account in the stand. */
+  async bindSubscription(account: string, subscriptionId: string): Promise<void> {
+    await this.compose(['exec', '-T', 'sync', '/numen-sync', 'admin', 'bind-subscription', '--account', account, '--subscription', subscriptionId])
+  }
+
   /** Replaces the database with the backup, as an operator does, and tells the computers by a restore epoch when the step says so. */
   async restoreBackup(isTold: boolean): Promise<void> {
     await this.bucketTransfer.finish()

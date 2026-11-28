@@ -27,6 +27,8 @@ export const getPlanLinePattern = (name: string, gigabytes: number): RegExp => n
 export const getPlanItemPattern = (name: string): RegExp => new RegExp(`^${name}(?![A-Za-z])`)
 
 export class SubscriptionDriver {
+  private purchasedSubscriptionId: string | undefined
+
   constructor(
     private readonly scenario: Scenario,
     private readonly settings: SettingsDriver,
@@ -84,8 +86,14 @@ export class SubscriptionDriver {
 
   private async completePayment(payment: Page): Promise<void> {
     await payment.waitForURL(PAYMENT_ROUTE, { timeout: SUBSCRIPTION_LIMIT_MS })
-    await sendPayment(requireStack(), getCheckoutId(payment.url()))
+    this.purchasedSubscriptionId = await sendPayment(requireStack(), getCheckoutId(payment.url()))
     await payment.close()
+  }
+
+  /** The provider ID of the subscription purchased in this scenario. */
+  getPurchasedSubscriptionId(): string {
+    if (this.purchasedSubscriptionId === undefined) throw new Error('the person has not bought a subscription')
+    return this.purchasedSubscriptionId
   }
 
   /** Pays at the stand-in and waits until the card shows the subscription as active. */

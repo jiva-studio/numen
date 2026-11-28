@@ -201,6 +201,10 @@ When('the operator restores the sync server from the backup{telling}', async ({ 
   await person.sync.restoreFromBackup(isTold)
 })
 
+When('the operator binds the purchase to the restored account', async ({ person }) => {
+  await person.sync.bindSubscription(person.subscription.getPurchasedSubscriptionId())
+})
+
 When('{computer} goes offline', async ({ person }, computer: ComputerName) => {
   await person.computers.setOnline(computer, false)
 })

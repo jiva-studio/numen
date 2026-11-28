@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { ENV_ROOT_KEY, ENV_URL, getCheckoutId, isStackRequired, readStack } from './sync-stack.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ENV_ROOT_KEY, ENV_URL, getCheckoutId, isStackRequired, readStack, sendPayment } from './sync-stack.js'
 
 const ROOT = 'e0'.repeat(32)
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('readStack', () => {
   it('reads the address, the root key and the optional addresses of the stand-in and the bucket', () => {
@@ -37,5 +41,25 @@ describe('getCheckoutId', () => {
 
   it('refuses an address that is no payment page', () => {
     expect(() => getCheckoutId('http://127.0.0.1:8788/')).toThrow('not the address of a payment page')
+  })
+})
+
+describe('sendPayment', () => {
+  const stack = { url: 'http://127.0.0.1:8787', rootKey: ROOT, paymentUrl: 'http://127.0.0.1:8789', bucketUrl: undefined }
+
+  it('returns the subscription ID of the paid checkout', async () => {
+    const post = vi.fn().mockResolvedValue(Response.json({ subscription: 'sub_42', webhook_status: 200 }))
+    vi.stubGlobal('fetch', post)
+
+    await expect(sendPayment(stack, 'chk_17')).resolves.toBe('sub_42')
+    const [address, request] = post.mock.calls[0]
+    expect(new URL(address).searchParams.get('checkout')).toBe('chk_17')
+    expect(request).toEqual({ method: 'POST' })
+  })
+
+  it('refuses a payment response without a subscription ID', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ webhook_status: 200 })))
+
+    await expect(sendPayment(stack, 'chk_17')).rejects.toThrow('the payment stand-in did not return a subscription ID')
   })
 })

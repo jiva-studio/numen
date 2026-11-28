@@ -32,6 +32,18 @@ afterEach(() => {
 })
 
 describe('stand recovery', () => {
+  it('binds a purchase through the admin command in the sync service', async () => {
+    const compose = vi.fn().mockResolvedValue('subscription bound, phase active')
+    const stack = new OwnStack('test', compose)
+    const account = '0000 1111 2222 3333 4444 5555 6666 7777'
+
+    await stack.bindSubscription(account, 'sub_42')
+
+    expect(compose).toHaveBeenCalledExactlyOnceWith([
+      'exec', '-T', 'sync', '/numen-sync', 'admin', 'bind-subscription', '--account', account, '--subscription', 'sub_42',
+    ])
+  })
+
   it('restarts the bucket only after the transfer was interrupted', async () => {
     const traffic = createGate()
     const kill = createGate()
