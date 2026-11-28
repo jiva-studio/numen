@@ -411,7 +411,7 @@ export class ComputerDriver {
   }
 
   async expectNotAsked(computer: ComputerName): Promise<void> {
-    await this.getVaults(computer).expectNotAsked()
+    await this.getVaults(computer).expectNotAsked(this.getPlace(computer).vault)
   }
 
   async stopSyncingVault(computer: ComputerName, vault: string): Promise<void> {

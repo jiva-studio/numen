@@ -70,6 +70,7 @@ Feature: Numen Sync after the server is restored from a backup
       And the operator makes a backup of the sync server
       And the person runs the command "Create vault" with:
         | Folder | Work |
+      And the window has the vault "Work"
       And the person syncs the vault "Work"
       And the sync settings list the synced vault "Work"
       When the operator restores the sync server from the backup
