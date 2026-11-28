@@ -24,7 +24,7 @@ Feature: Read a shared folder
 
     Scenario: A reader without a subscription reads the folder
       Then the reader has the note "Shopping list" with the text "milk" in the shared vault "Food"
-      And the reader is told "Sync your vaults between your devices. Pick the storage you need, change it any time."
+      And the reader has no subscription while reading the shared vault "Food"
 
   Rule: The reader only reads
 
@@ -44,9 +44,9 @@ Feature: Read a shared folder
 
     Scenario: A folder inside a shared folder cannot be shared
       Given the person writes the note "Home/Food/Fruit/Apple" with the text "red" in the vault "Test"
-      When the person shares the folder "Home/Food/Fruit" of the vault "Test" with the second reader
-      Then the person is told "A folder inside a shared folder cannot be shared"
+      When the person tries to share the folder "Home/Food/Fruit" of the vault "Test" with the second reader
+      Then the person is told "«Home/Food/Fruit» is inside the shared folder «Home/Food»"
 
     Scenario: A folder that holds a shared folder cannot be shared
-      When the person shares the folder "Home" of the vault "Test" with the second reader
-      Then the person is told "A folder containing a shared folder cannot be shared"
+      When the person tries to share the folder "Home" of the vault "Test" with the second reader
+      Then the person is told "«Home» cannot be shared while its folder «Home/Food» is shared"
