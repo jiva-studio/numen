@@ -34,7 +34,7 @@ Feature: Numen Sync plan change
       Given the subscription ended 3 days ago
       When the person opens the page "Identity and licenses"
       Then the page offers to buy the plan "Plus" with 100 GB
-      And the page does not offer to change the plan to "Plus"
+      And the page does not offer to change the plan
 
   Rule: The person confirms the change
 
