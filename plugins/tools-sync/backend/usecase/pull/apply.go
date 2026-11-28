@@ -144,32 +144,95 @@ func (r *run) adopt(ctx context.Context, stored *syncv1.StoredRevision, meta not
 func (r *run) setContentRecord(ctx context.Context, record, previous transfer.FileRecord, isKnown bool) error {
 	if isKnown && previous.Path != record.Path &&
 		(previous.BaseHash != record.BaseHash || !bytes.Equal(previous.BlobID, record.BlobID)) {
-		if err := r.removePreviousPath(ctx, previous); err != nil {
+		localPath, err := r.replacePreviousPath(ctx, previous, record.Path)
+		if err != nil {
 			return err
 		}
+		record.Path = localPath
 	}
 	r.setRecord(record)
 	return nil
 }
 
-func (r *run) removePreviousPath(ctx context.Context, previous transfer.FileRecord) error {
-	for _, record := range r.records {
-		if record.Path == previous.Path && !bytes.Equal(record.FileID, previous.FileID) {
-			return nil
-		}
-	}
+func (r *run) replacePreviousPath(ctx context.Context, previous transfer.FileRecord, target string) (string, error) {
 	hash, stat, isListed, err := r.readLocal(ctx, previous.Path)
 	if errors.Is(err, host.ErrNotANote) {
-		return nil
+		return target, nil
 	}
-	if err != nil || isListed || hash == "" || hash != previous.BaseHash {
-		return err
+	if err != nil || isListed || hash == "" {
+		return target, err
 	}
-	_, err = r.moves.RemoveFile(ctx, previous.Path, &stat)
+	isEquivalent := note.GetPathKey(previous.Path) == note.GetPathKey(target)
+	isClaimed, err := r.hasPreviousPathClaim(ctx, previous, stat, target, isEquivalent)
+	if isClaimed || err != nil {
+		return target, err
+	}
+
+	if isEquivalent {
+		localPath, err := r.moveAlias(ctx, previous.Path, target)
+		if localPath != "" || err != nil {
+			return localPath, err
+		}
+	}
+	if hash != previous.BaseHash {
+		return target, nil
+	}
+	return target, r.removeFileAtBaseline(ctx, previous.Path, stat)
+}
+
+func (r *run) removeFileAtBaseline(ctx context.Context, path string, baseline domain.FileStat) error {
+	_, err := r.moves.RemoveFile(ctx, path, &baseline)
 	if errors.Is(err, host.ErrNotExist) || errors.Is(err, host.ErrNotANote) || errors.Is(err, host.ErrStale) {
 		return nil
 	}
 	return err
+}
+
+func (r *run) hasPreviousPathClaim(ctx context.Context, previous transfer.FileRecord, baseline domain.FileStat, target string, isEquivalent bool) (bool, error) {
+	pathKey := note.GetPathKey(previous.Path)
+	for _, record := range r.records {
+		if bytes.Equal(record.FileID, previous.FileID) || note.GetPathKey(record.Path) != pathKey {
+			continue
+		}
+		if record.Path == previous.Path || isEquivalent && record.Path == target {
+			return true, nil
+		}
+		isMatch, err := r.isPreviousFileMatch(ctx, record.Path, baseline)
+		if isMatch || err != nil {
+			return isMatch, err
+		}
+	}
+	return false, nil
+}
+
+func (r *run) isPreviousFileMatch(ctx context.Context, path string, baseline domain.FileStat) (bool, error) {
+	hash, stat, isListed, err := r.readLocal(ctx, path)
+	if errors.Is(err, host.ErrNotANote) {
+		return false, nil
+	}
+	return err == nil && !isListed && hash == baseline.Hash && stat.IsUnchanged(baseline), err
+}
+
+func (r *run) moveAlias(ctx context.Context, from, to string) (string, error) {
+	baseline, err := r.files.StatFile(ctx, to)
+	if errors.Is(err, host.ErrNotExist) || errors.Is(err, host.ErrFileAbsent) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	_, err = r.moves.MoveFile(ctx, from, to, &baseline)
+	switch {
+	case errors.Is(err, host.ErrAlreadyExists), errors.Is(err, host.ErrNotExist):
+		return "", nil
+	case errors.Is(err, host.ErrStale):
+		return from, nil
+	case errors.Is(err, host.ErrNotANote):
+		return to, nil
+	case err != nil:
+		return "", err
+	}
+	return path.Join(path.Dir(from), path.Base(to)), nil
 }
 
 func isMetadataOnly(rev *syncv1.Revision, record transfer.FileRecord, meta note.Meta) bool {

@@ -9,8 +9,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 )
 
-// MoveFile moves a file, or a folder with everything under it, as the window does: the notes that travel are filed
-// and the links to them repaired. It returns the count of files under to.
+// MoveFile moves a file or a folder and updates the index. A checked move between
+// two spellings of the same file preserves its bytes. It returns the count of files under to.
 func (w Writer) MoveFile(ctx context.Context, from, to string, baseline *domain.FileStat) (int, error) {
 	v, err := w.session.open()
 	if err != nil {

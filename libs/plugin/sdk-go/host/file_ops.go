@@ -29,6 +29,8 @@ type ByteRange struct {
 	Stat    domain.FileStat
 }
 
+// MoveFile moves a file with a source baseline. A destination baseline checks that
+// both spellings refer to the same file and changes its spelling without editing its bytes.
 func (c *Client) MoveFile(ctx context.Context, from, to string, baseline *domain.FileStat) (MoveFileResult, error) {
 	res, err := c.files.MoveFile(ctx, request(c, &v1.HostFileServiceMoveFileRequest{From: from, To: to, Baseline: writeFileStat(readBaseline(baseline))}))
 	if err != nil {
