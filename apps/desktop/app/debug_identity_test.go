@@ -94,7 +94,7 @@ func TestDebugHTTPDoesNotOpenIdentityFilesOutsideTheTemporaryProfile(t *testing.
 
 func TestDebugHTTPDoesNotOpenIdentityFilesFromASiblingProfile(t *testing.T) {
 	parent := t.TempDir()
-	home := filepath.Join(parent, "first")
+	home := filepath.Join(parent, "first", "home")
 	config := filepath.Join(parent, "second", "config")
 	setDebugProfilePaths(t, home, config)
 	folder := writeDebugProfile(t, settings.CredentialsFilePlaintext)
