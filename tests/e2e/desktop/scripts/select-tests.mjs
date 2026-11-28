@@ -74,9 +74,9 @@ export const PLUGIN_TESTS = {
 }
 
 /** The scenarios and the code that runs them. */
-const isAcceptanceInput = (file) =>
-  file === '.github/workflows/desktop-acceptance.yml' ||
-  (/^(features|tests\/acceptance)\//.test(file) && !isDocumentation(file))
+const ACCEPTANCE_INPUT = /^(features\/|tests\/acceptance\/|\.github\/workflows\/desktop-acceptance\.yml$)/
+
+const isAcceptanceInput = (file) => ACCEPTANCE_INPUT.test(file) && !isDocumentation(file)
 
 /** Paths the desktop window and its tests are built from; a change elsewhere runs no test. */
 const DESKTOP =
