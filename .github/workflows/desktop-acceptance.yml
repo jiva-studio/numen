@@ -76,6 +76,7 @@ jobs:
           read -ra features <<< "$FEATURES"
           args=()
           if [ "${#engines[@]}" -eq 1 ]; then args=("--project=${engines[0]}"); fi
+          if [ "${#features[@]}" -gt 0 ]; then args+=(--pass-with-no-tests); fi
           script=acceptance:test
           if [ "$SMOKE" = true ]; then script=acceptance:smoke; fi
           npm run "$script" -- "${args[@]}" "${features[@]}"

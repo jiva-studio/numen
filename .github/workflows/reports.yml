@@ -1,9 +1,6 @@
 name: Reports
 
 on:
-  pull_request:
-    branches: [integ/final]
-    types: [opened, synchronize, reopened]
   push:
     branches: [main]
   workflow_dispatch:
@@ -63,7 +60,7 @@ on:
         description: result of the end-to-end specs
         value: ${{ jobs.summary.outputs.e2e }}
       live:
-        description: result of shared real-server acceptance
+        description: result of acceptance using live services
         value: ${{ jobs.summary.outputs.live }}
       stand:
         description: result of acceptance on the isolated stand
@@ -79,7 +76,7 @@ permissions:
 jobs:
   build:
     name: Build
-    if: ${{ (github.event_name == 'pull_request' && github.head_ref == 'test/acceptance-nightly-groups' && github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]') || (github.event_name != 'pull_request' && (github.event_name == 'push' || inputs.environments != 'live')) }}
+    if: ${{ github.event_name == 'push' || inputs.environments != 'live' }}
     uses: ./.github/workflows/desktop-e2e-build.yml
     with:
       scope: all
@@ -96,13 +93,12 @@ jobs:
       video: true
 
   live-sync:
-    name: Real server
+    name: Live
     needs: [build]
-    if: ${{ github.event_name != 'push' && github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: ${{ github.event_name != 'push' && github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]' }}
     uses: ./.github/workflows/live.yml
     permissions:
       contents: read
-      packages: read
     with:
       artifact-name: ${{ needs.build.outputs.artifact-name }}
       features: ${{ inputs.features }}
@@ -110,9 +106,9 @@ jobs:
       NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY: ${{ secrets.NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY }}
 
   stand:
-    name: Isolated stand
+    name: Stand
     needs: [build]
-    if: ${{ github.event_name != 'push' && github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: ${{ github.event_name != 'push' && github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]' }}
     uses: ./.github/workflows/stand.yml
     permissions:
       contents: read
@@ -124,7 +120,7 @@ jobs:
   e2e:
     name: End-to-End
     needs: [build]
-    if: inputs.specs || github.event_name == 'pull_request'
+    if: inputs.specs
     uses: ./.github/workflows/desktop-e2e.yml
     with:
       scope: specs
@@ -238,6 +234,7 @@ jobs:
           read -ra features <<< "$FEATURES"
           projects=()
           for engine in "${engines[@]}"; do projects+=("--project=$engine"); done
+          if [ "${#features[@]}" -gt 0 ]; then projects+=(--pass-with-no-tests); fi
           npm run acceptance:live -- --workers=1 "${projects[@]}" "${features[@]}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -245,6 +242,7 @@ jobs:
         with:
           name: acceptance-blobs-live-${{ matrix.os }}
           path: tests/acceptance/desktop/acceptance-blobs/
+          if-no-files-found: ignore
           retention-days: 7
 
   report:
@@ -350,7 +348,7 @@ jobs:
   summary:
     name: Result
     needs: [acceptance, e2e, live-sync, stand, build-macos, acceptance-live]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.head_ref == 'test/acceptance-nightly-groups' && github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]') }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { load } from 'js-yaml'
 
 function readWorkflow(name) {
@@ -44,4 +48,44 @@ test('real acceptance jobs download the build and publish separate reports on fa
     const blob = steps.find((step) => step.with?.name === 'acceptance-blobs-' + workflow + '-linux')
     assert.match(blob?.if ?? '', /!cancelled\(\)/u)
   }
+})
+
+test('live acceptance runs without a stand and stand acceptance keeps both Go suites', () => {
+  const { jobs: live } = readWorkflow('live')
+  const { jobs: stand } = readWorkflow('stand')
+  const { on } = readWorkflow('reports')
+
+  assert.equal(live.stand, undefined)
+  assert.doesNotMatch(JSON.stringify(live.live.steps), /docker|sync_stack|syncaccount|setup-go/u)
+  assert.match(JSON.stringify(live.live.steps), /NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY/u)
+  assert.equal(on.pull_request, undefined)
+
+  const steps = stand.stand.steps
+  const shared = steps.find((step) => step.run?.includes('" ./...'))
+  const isolated = steps.find((step) => step.env?.NUMEN_SYNC_OWN_STACK_REQUIRED === '1')
+  assert.equal(shared?.['continue-on-error'], true)
+  assert.match(shared.run, /env -u NUMEN_SYNC_OWN_STACK/u)
+  assert.equal(isolated?.['continue-on-error'], true)
+  const gate = steps.find((step) => step.name === 'Check the Go test result')
+  assert.ok(gate?.if.includes('steps.' + shared.id + ".outcome == 'failure'"))
+  assert.ok(gate?.if.includes('steps.' + isolated.id + ".outcome == 'failure'"))
+})
+
+test('the live runner works without stand settings', (context) => {
+  const directory = mkdtempSync(join(tmpdir(), 'numen-live-runner-'))
+  context.after(() => rmSync(directory, { recursive: true, force: true }))
+  writeFileSync(join(directory, 'make'), '#!/usr/bin/env bash\nexit 92\n', { mode: 0o700 })
+  writeFileSync(join(directory, 'npm'), '#!/usr/bin/env bash\nprintf "%s\\n" "$@"\n', { mode: 0o700 })
+  const script = fileURLToPath(new URL('run-real-acceptance.sh', import.meta.url))
+  const run = spawnSync('bash', [script, 'acceptance:live'], {
+    encoding: 'utf8',
+    env: {
+      PATH: directory + ':' + process.env.PATH,
+      FEATURES: '',
+      GITHUB_WORKSPACE: directory,
+      PLAYWRIGHT_JSON_OUTPUT_NAME: join(directory, 'result.json'),
+    },
+  })
+  assert.equal(run.status, 0, run.stderr)
+  assert.match(run.stdout, /^run\nacceptance:live\n/u)
 })

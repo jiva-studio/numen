@@ -1,7 +1,6 @@
 name: Live
 
-# The shared suite runs on a real server with the production image and disposable data.
-# A manual run also starts the isolated stand. Report callers supply the common build.
+# Live scenarios connect to services that are already running. Report callers supply the common build.
 on:
   workflow_call:
     inputs:
@@ -25,7 +24,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
 
 jobs:
   build:
@@ -41,37 +39,11 @@ jobs:
     needs: [build]
     if: ${{ !cancelled() && (inputs.artifact-name || needs.build.result == 'success') && github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - uses: ./.github/actions/setup-go
-        with:
-          go-version-file: plugins/tools-sync/go.mod
-          cache-key: live
-
-      - name: Log in to the registry
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if ! docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"; then
-            echo "::error title=No access to the server images::The login to ghcr.io was denied. Add the repository jiva-studio/numen with Read in the package settings of both numen-sync and numen-sync-devtools (Packages, package settings, Manage Actions access)."
-            exit 1
-          fi
-
-      - name: Start the shared server
-        run: make sync_stack_up
-
-      - id: go-tests
-        name: Run the Go tests of the sync plugin
-        continue-on-error: true
-        env:
-          NUMEN_SYNC_TEST_REQUIRED: "1"
-        run: |
-          eval "$(make -s sync_stack_env)"
-          .github/scripts/live-go-tests.sh "Go tests of plugins/tools-sync against the real server" ./...
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -101,7 +73,6 @@ jobs:
         working-directory: tests/acceptance/desktop
         env:
           FEATURES: ${{ inputs.features }}
-          NUMEN_SYNC_TEST_REQUIRED: "1"
           PLAYWRIGHT_VIDEO: "1"
           PWTEST_BLOB_DO_NOT_REMOVE: "1"
           PLAYWRIGHT_BLOB_OUTPUT_DIR: ${{ github.workspace }}/tests/acceptance/desktop/acceptance-blobs
@@ -125,29 +96,3 @@ jobs:
           path: ${{ runner.temp }}/acceptance-live.json
           if-no-files-found: ignore
           retention-days: 7
-
-      - name: Check the Go test result
-        if: ${{ !cancelled() && steps.go-tests.outcome == 'failure' }}
-        run: exit 1
-
-      # Print only RPC lines from disposable test data on a public runner.
-      - name: Print the RPC lines of the server log
-        if: failure()
-        run: |
-          container=$(docker ps -aq --filter "label=com.docker.compose.project=numen-sync-test" --filter label=com.docker.compose.service=sync)
-          if [ -n "$container" ]; then
-            docker logs --tail 5000 "$container" 2>&1 | grep -iE '\bRPC\b' | tail -n 200 || true
-          fi
-
-      - name: Stop the server
-        if: always()
-        run: bash tests/server/stack.sh down numen-sync-test
-
-  stand:
-    name: Isolated stand
-    needs: [build]
-    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.artifact-name && github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    uses: ./.github/workflows/stand.yml
-    with:
-      artifact-name: ${{ needs.build.outputs.artifact-name }}
-      features: ${{ inputs.features }}
