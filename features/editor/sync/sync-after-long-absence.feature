@@ -4,7 +4,7 @@ Feature: Sync after a long absence
 
   As a person who uses Numen on more than one computer
   I want a computer that was away for a long time to catch up
-  So that removed notes do not come back and no change of mine is lost
+  So that a note is removed only when a device signed its removal
 
   Background:
     Given the person has the synced vault "Test" on two computers
@@ -14,22 +14,24 @@ Feature: Sync after a long absence
     And the second computer has the note "Plan" with the text "tea" in its vault "Copy"
     And the second computer goes offline
 
-  Rule: A note removed while a computer was away stays removed
+  Rule: A note without a signed removal stays
 
     @stand
-    Scenario: A removed note does not come back
+    Scenario: A note whose removal the server forgot is synced again
       Given the person removes the note "Shopping list" in the vault "Test"
       And the second computer was away longer than the sync server keeps removals
       When the second computer goes online
-      Then the vault "Test" is without the note "Shopping list"
-      And the second computer is without the note "Shopping list" in its vault "Copy"
+      Then the second computer has the note "Shopping list" with the text "milk" in its vault "Copy"
+      And the vault "Test" has the note "Shopping list" with the text "milk"
 
     @stand
     Scenario: A note that did not change stays
       Given the person removes the note "Shopping list" in the vault "Test"
       And the second computer was away longer than the sync server keeps removals
+      And the person writes the note "Ideas" with the text "eggs" in the vault "Test"
       When the second computer goes online
-      Then the second computer has the note "Plan" with the text "tea" in its vault "Copy"
+      Then the second computer has the note "Ideas" with the text "eggs" in its vault "Copy"
+      And the second computer has the note "Plan" with the text "tea" in its vault "Copy"
 
   Rule: A change made while a computer was away is kept
 
