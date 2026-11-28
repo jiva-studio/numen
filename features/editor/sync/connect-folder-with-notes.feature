@@ -9,9 +9,10 @@ Feature: Connect a folder that holds notes
 
   Background:
     Given the empty vault "Test"
-    And a sync server runs
+    And a sync server that sells subscriptions runs
     And the person has an identity
     And the application "editor" starts
+    And the person buys the plan "Basic"
     And the person writes the note "Shopping list" with the text "milk" in the vault "Test"
     And the person syncs the vault "Test"
     And a second computer restores the identity from the recovery words
