@@ -54,3 +54,36 @@ func TestRemoveCheckedFile_KeepsAnEditSavedWhileItLooksUpTheFile(t *testing.T) {
 		t.Errorf("stat of the trash path = %v, want no file", err)
 	}
 }
+
+func TestMoveCheckedFile_KeepsTheBytesWhenBothSpellingsReachTheSameFile(t *testing.T) {
+	t.Parallel()
+	const from, to = "Report.md", "report.md"
+	const content = "---\ntitle: Report\n---\n[[Report.md]]\n"
+	c := openChangeFixture(t, map[string]string{from: content})
+	_, err := os.Stat(filepath.Join(c.vault.Path, to))
+	if errors.Is(err, fs.ErrNotExist) {
+		t.Skip("the vault filesystem distinguishes the two spellings")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil, nil), vaultreader.Readers{})
+	baseline := domain.FileStat{Hash: domain.HashContent([]byte(content))}
+
+	if count, err := move.Execute(t.Context(), c.vault, from, to, &baseline); err != nil || count != 1 {
+		t.Fatalf("move returned count %d and error %v, want one file moved", count, err)
+	}
+	if got := c.read(t, to); got != content {
+		t.Errorf("file = %q, want the original bytes %q", got, content)
+	}
+	entries, err := os.ReadDir(c.vault.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.Name() == to {
+			return
+		}
+	}
+	t.Errorf("the vault still has no entry spelled %q", to)
+}
