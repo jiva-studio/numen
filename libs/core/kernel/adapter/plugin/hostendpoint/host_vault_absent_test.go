@@ -97,7 +97,7 @@ func newPhoneVault(t *testing.T, held map[string]string) phoneVault {
 			ReadFile:    file.NewReadFile(readers, writers),
 			RangeReader: file.Read{Readers: readers},
 		},
-		hostvault.Writer{Absent: hostvault.NewAbsent(file.NewAbsent(readers, registry, writers, noIndex), storeReaders)},
+		hostvault.Writer{Absent: hostvault.NewAbsent(file.NewAbsent(readers, registry, writers, noIndex, nil), storeReaders)},
 		hostvault.Lookups{}, hostvault.Arranger{}, hostvault.Stores{},
 	)
 	return phoneVault{client: openReadEndpoint(t, access), root: v.Path, store: store}

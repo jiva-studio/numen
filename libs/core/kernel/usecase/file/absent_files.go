@@ -42,12 +42,13 @@ type EvictWriters interface {
 // PutAbsentFiles lists files whose bytes are not on this device. It refuses a path that holds a file
 // of another hash.
 type PutAbsentFiles struct {
-	readers vaultport.VaultReaders
-	absent  vaultport.AbsentFiles
+	readers      vaultport.VaultReaders
+	absent       vaultport.AbsentFiles
+	reportListed func(domain.VaultID, []string)
 }
 
-func NewPutAbsentFiles(readers vaultport.VaultReaders, absent vaultport.AbsentFiles) *PutAbsentFiles {
-	return &PutAbsentFiles{readers: readers, absent: absent}
+func NewPutAbsentFiles(readers vaultport.VaultReaders, absent vaultport.AbsentFiles, reportListed func(domain.VaultID, []string)) *PutAbsentFiles {
+	return &PutAbsentFiles{readers: readers, absent: absent, reportListed: reportListed}
 }
 
 // Execute lists the files, or lists none and returns vault.ErrFilePresent when a path holds a file
@@ -67,7 +68,17 @@ func (u *PutAbsentFiles) Execute(ctx context.Context, v domain.Vault, files []va
 			listed = append(listed, entry)
 		}
 	}
-	return u.absent.PutAbsentFiles(ctx, v, listed)
+	if err := u.absent.PutAbsentFiles(ctx, v, listed); err != nil {
+		return err
+	}
+	if u.reportListed != nil && len(listed) > 0 {
+		paths := make([]string, len(listed))
+		for i, entry := range listed {
+			paths[i] = entry.Path
+		}
+		u.reportListed(v.ID, paths)
+	}
+	return nil
 }
 
 func checkHeld(ctx context.Context, reader vaultport.VaultReader, entry vault.AbsentFile) (bool, error) {
@@ -262,13 +273,13 @@ type Absent struct {
 
 // NewAbsent returns the use cases over the registry, or nil where there is no registry.
 func NewAbsent(
-	readers vaultport.VaultReaders, registry vaultport.AbsentFiles, writers AbsentWriters, index edit.IndexUpdater,
+	readers vaultport.VaultReaders, registry vaultport.AbsentFiles, writers AbsentWriters, index edit.IndexUpdater, reportListed func(domain.VaultID, []string),
 ) *Absent {
 	if registry == nil {
 		return nil
 	}
 	return &Absent{
-		Put:   NewPutAbsentFiles(readers, registry),
+		Put:   NewPutAbsentFiles(readers, registry, reportListed),
 		List:  NewListAbsentFiles(registry),
 		Evict: NewEvictFile(readers, registry, writers),
 		NewFill: func(store StoreFiles) *FillFile {

@@ -31,10 +31,11 @@ import (
 
 // pluginVaultHooks is what a window adds to the vault it lets the plugins work.
 type pluginVaultHooks struct {
-	WriteWake  indexing.WriteWake
-	IndexState func(ctx context.Context, v domain.Vault) (plugindomain.IndexState, error)
-	WatchMoves func(ctx context.Context) (<-chan struct{}, error)
-	Notes      *hostvault.NoteChanges
+	WriteWake    indexing.WriteWake
+	ReportListed func(domain.VaultID, []string)
+	IndexState   func(ctx context.Context, v domain.Vault) (plugindomain.IndexState, error)
+	WatchMoves   func(ctx context.Context) (<-chan struct{}, error)
+	Notes        *hostvault.NoteChanges
 }
 
 func getNoteChanges(notes noteUseCases) hostvault.NoteChanges {
@@ -68,7 +69,6 @@ func openPluginVault(install pluginInstall, vaultDeps vaultParts,
 		return err
 	}
 	useCases := createNoteUseCases(vaultDeps, db, index, noteViews{})
-	arranger := newArranger(useCases, db, hooks.Notes, current)
 	stores := derivedfile.PluginStores{Options: vaultconfig.Options{ServiceDir: install.ServiceDir}}
 	storeReaders := func(v domain.Vault, pluginID string) (pluginvault.StoreReader, error) {
 		return stores.Open(v, pluginID)
@@ -102,10 +102,10 @@ func openPluginVault(install pluginInstall, vaultDeps vaultParts,
 			Remove:       note.NewRemoveChecked(note.NewRemoveFile(&useCases.Place.Remove, nil), vaultDeps.Readers),
 			Place:        file.NewPlaceStaged(stat, scan, vaultDeps.Writers),
 			StoreReaders: storeReaders, StoreWriters: storeWriters,
-			Absent: hostvault.NewAbsent(file.NewAbsent(vaultDeps.Readers, vaultDeps.AbsentFiles, vaultDeps.Writers, index), storeReaders),
+			Absent: hostvault.NewAbsent(file.NewAbsent(vaultDeps.Readers, vaultDeps.AbsentFiles, vaultDeps.Writers, index, hooks.ReportListed), storeReaders),
 		},
 		getPluginLookups(db),
-		arranger,
+		newArranger(useCases, db, hooks.Notes, current),
 		hostvault.Stores{
 			StoreReaders: storeReaders,
 			StoreWriters: storeWriters,
