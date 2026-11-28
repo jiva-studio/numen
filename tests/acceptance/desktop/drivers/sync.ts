@@ -16,9 +16,9 @@ export const SYNC_PLUGIN = 'md.numen.tools.sync'
 const SETTING_SERVER = 'server'
 const SETTING_ROOT_KEY = 'epochRootKey'
 /** How often the plugin asks the server for changes, so a scenario waits seconds and not half a minute. */
-const SYNC_INTERVAL_SECONDS = '1'
+const SYNC_INTERVAL_SECONDS = 1
 /** How long the plugin watches a removed file before it sends the removal, so a scenario waits a second and not a minute. */
-const REMOVAL_DELAY_SECONDS = '1'
+const REMOVAL_DELAY_SECONDS = 1
 /** The plugin asks the server every second, so every computer ran several passes in this time; a note that has not arrived by then does not arrive. */
 const SETTLE_MS = 6_000
 /** A device the plugin added to the chain, or a revoked one, shows on the server within a few passes. */

@@ -8,7 +8,7 @@ import type { SettingsDriver } from './settings.js'
 const SHARE = 'Share...'
 const LINK = 'Invitation link'
 const PLUGIN_NAME = 'Numen Sync'
-const PAGE = 'Shared folders'
+const SYNC_TAB = 'Sync'
 const SHARED_BY_YOU = 'Shared by you'
 const REMOVE = 'Remove access'
 /** The device asks within a few passes of the plugin on both computers. */
@@ -82,10 +82,7 @@ export class ShareDriver {
   }
 
   private async showShared(): Promise<Locator> {
-    const panel = await this.settings.showPage(PLUGIN_NAME)
-    const section = panel.getByRole('tab', { name: PAGE, exact: true })
-    if ((await section.count()) > 0) await section.click()
-    return panel
+    return this.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
   }
 
   private async getDevice(folder: string, fingerprint: string): Promise<Locator> {
