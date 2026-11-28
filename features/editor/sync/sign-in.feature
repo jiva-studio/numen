@@ -21,6 +21,7 @@ Feature: Numen Sync signs in
     @stand
     Scenario: Numen Sync does not sign in without an identity
       When the application "editor" starts
+      And the person opens the page "Identity and licenses"
       Then the person is told "No identity on this device"
       And this device is not signed in to the sync server
 

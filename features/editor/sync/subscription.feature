@@ -39,4 +39,4 @@ Feature: Numen Sync subscription
     Scenario: The page tells when the server is away
       Given the sync server stops
       When the person opens the page "Identity and licenses"
-      Then the person is told "Offline"
+      Then the person is told "The sync server is not available."
