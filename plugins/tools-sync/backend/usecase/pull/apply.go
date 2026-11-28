@@ -144,7 +144,7 @@ func (r *run) adopt(ctx context.Context, stored *syncv1.StoredRevision, meta not
 func (r *run) setContentRecord(ctx context.Context, record, previous transfer.FileRecord, isKnown bool) error {
 	if isKnown && previous.Path != record.Path &&
 		(previous.BaseHash != record.BaseHash || !bytes.Equal(previous.BlobID, record.BlobID)) {
-		if err := r.removePreviousPath(ctx, previous); err != nil {
+		if err := r.removePreviousPath(ctx, previous, record.Path); err != nil {
 			return err
 		}
 	}
@@ -152,7 +152,7 @@ func (r *run) setContentRecord(ctx context.Context, record, previous transfer.Fi
 	return nil
 }
 
-func (r *run) removePreviousPath(ctx context.Context, previous transfer.FileRecord) error {
+func (r *run) removePreviousPath(ctx context.Context, previous transfer.FileRecord, target string) error {
 	for _, record := range r.records {
 		if record.Path == previous.Path && !bytes.Equal(record.FileID, previous.FileID) {
 			return nil
@@ -162,14 +162,41 @@ func (r *run) removePreviousPath(ctx context.Context, previous transfer.FileReco
 	if errors.Is(err, host.ErrNotANote) {
 		return nil
 	}
-	if err != nil || isListed || hash == "" || hash != previous.BaseHash {
+	if err != nil || isListed || hash == "" {
 		return err
+	}
+	if note.GetPathKey(previous.Path) == note.GetPathKey(target) {
+		isHandled, err := r.moveAlias(ctx, previous.Path, target, stat)
+		if isHandled || err != nil {
+			return err
+		}
+	}
+	if hash != previous.BaseHash {
+		return nil
 	}
 	_, err = r.moves.RemoveFile(ctx, previous.Path, &stat)
 	if errors.Is(err, host.ErrNotExist) || errors.Is(err, host.ErrNotANote) || errors.Is(err, host.ErrStale) {
 		return nil
 	}
 	return err
+}
+
+func (r *run) moveAlias(ctx context.Context, from, to string, baseline domain.FileStat) (bool, error) {
+	_, err := r.files.StatFile(ctx, to)
+	if errors.Is(err, host.ErrNotExist) || errors.Is(err, host.ErrFileAbsent) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	_, err = r.moves.MoveFile(ctx, from, to, &baseline)
+	if errors.Is(err, host.ErrAlreadyExists) {
+		return false, nil
+	}
+	if errors.Is(err, host.ErrNotExist) || errors.Is(err, host.ErrNotANote) {
+		return true, nil
+	}
+	return true, err
 }
 
 func isMetadataOnly(rev *syncv1.Revision, record transfer.FileRecord, meta note.Meta) bool {
