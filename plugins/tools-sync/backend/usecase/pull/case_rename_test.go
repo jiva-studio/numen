@@ -97,11 +97,11 @@ func TestPullChanges_KeepsTheFileAndItsNeighborWhenTheParentNameIsAnAlias(t *tes
 	const content = "report contents"
 	p := newPair(t)
 	first := p.push(t, oldPath, content, nil)
+	p.push(t, neighbor, "notes", nil)
 	p.pull(t, trustAll)
-	p.b.WriteNote(target, neighbor, "notes")
 	useCaseInsensitiveVault(p, oldPath)
 
-	p.push(t, newPath, content, &first)
+	head := p.push(t, newPath, content, &first)
 	p.pull(t, trustAll)
 
 	stat, err := p.b.Host.GetFiles(target).StatFile(t.Context(), newPath)
@@ -114,6 +114,13 @@ func TestPullChanges_KeepsTheFileAndItsNeighborWhenTheParentNameIsAnAlias(t *tes
 	if got := p.b.Vaults.With(target).Trashed(); len(got) != 0 {
 		t.Errorf("trashed paths = %v, want none", got)
 	}
+	checkNextScan(t, p)
+	p.push(t, newPath, content+" edited", &head)
+	p.pull(t, trustAll)
+	if got := p.readNote(t, oldPath); got != content+" edited" {
+		t.Errorf("file at %q = %q, want the remote edit", oldPath, got)
+	}
+	checkNextScan(t, p)
 }
 
 func TestPullChanges_KeepsAnAliasedFileClaimedByAnotherRecord(t *testing.T) {
@@ -124,7 +131,7 @@ func TestPullChanges_KeepsAnAliasedFileClaimedByAnotherRecord(t *testing.T) {
 	useCaseInsensitiveVault(p, oldPath)
 	claim := first.Record
 	claim.FileID = bytes.Repeat([]byte{0xca}, len(claim.FileID))
-	claim.Path = newPath
+	claim.Path = "REPORT.md"
 	if err := p.b.State.WriteRecords(t.Context(), target, []transfer.FileRecord{first.Record, claim}); err != nil {
 		t.Fatal(err)
 	}
@@ -140,10 +147,35 @@ func TestPullChanges_KeepsAnAliasedFileClaimedByAnotherRecord(t *testing.T) {
 	}
 }
 
-func useCaseInsensitiveVault(p *pair, filePath string) {
-	p.b.Host = &caseInsensitiveVault{
+func TestPullChanges_KeepsAnEditMadeAfterItWritesAFileThroughAnAlias(t *testing.T) {
+	const oldPath, newPath = "Report.md", "report.md"
+	p := newPair(t)
+	first := p.push(t, oldPath, "previous text", nil)
+	p.pull(t, trustAll)
+	vault := useCaseInsensitiveVault(p, oldPath)
+	vault.beforeMove = func() { p.b.WriteNote(target, oldPath, "local edit") }
+
+	head := p.push(t, newPath, "new remote text", &first)
+	p.pull(t, trustAll)
+
+	records, err := p.b.State.ReadRecords(t.Context(), target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 1 || !bytes.Equal(records[0].HeadRev, head.RevID) {
+		t.Errorf("records = %+v, want head %x", records, head.RevID)
+	}
+	if got := p.readNote(t, oldPath); got != "local edit" {
+		t.Errorf("file at %q = %q, want the local edit", oldPath, got)
+	}
+}
+
+func useCaseInsensitiveVault(p *pair, filePath string) *caseInsensitiveVault {
+	vault := &caseInsensitiveVault{
 		Host: p.b.Host, Files: p.b.Host.GetFiles(target), Transfers: p.b.Host.GetTransfers(target), filePath: filePath,
 	}
+	p.b.Host = vault
+	return vault
 }
 
 // caseInsensitiveVault resolves either spelling to the same file and keeps its stored spelling in the change feed.
@@ -151,7 +183,8 @@ type caseInsensitiveVault struct {
 	ports.Host
 	ports.Files
 	ports.Transfers
-	filePath string
+	filePath   string
+	beforeMove func()
 }
 
 func (v *caseInsensitiveVault) GetFiles(domain.VaultID) ports.Files         { return v }
@@ -175,6 +208,9 @@ func (v *caseInsensitiveVault) Write(ctx context.Context, path string, content [
 }
 
 func (v *caseInsensitiveVault) MoveFile(ctx context.Context, from, to string, baseline *domain.FileStat) (host.MoveFileResult, error) {
+	if v.beforeMove != nil {
+		v.beforeMove()
+	}
 	source := v.getPath(from)
 	if note.GetPathKey(path.Dir(source)) == note.GetPathKey(path.Dir(to)) {
 		to = path.Join(path.Dir(source), path.Base(to))
