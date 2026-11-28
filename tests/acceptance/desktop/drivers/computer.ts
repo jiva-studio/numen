@@ -351,7 +351,8 @@ export class ComputerDriver {
 
   /** Makes the other computer reach the sync server only after this one sent its changes. */
   async connectToServer(computer: ComputerName): Promise<void> {
-    await this.owner.sync.holdOther(this.getScenario(computer === 'first' ? 'second' : 'first'))
+    const { world, vault } = this.getPlace(computer, undefined)
+    await this.owner.sync.holdOther(this.getScenario(computer === 'first' ? 'second' : 'first'), world.getFolder(vault))
   }
 
   async expectNoFile(computer: ComputerName, filePath: string, vault: string): Promise<void> {

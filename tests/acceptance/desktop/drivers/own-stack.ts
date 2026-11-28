@@ -103,6 +103,13 @@ export class OwnStack {
     await this.startServer()
   }
 
+  async readVaultSequence(vaultId: string): Promise<bigint> {
+    if (!isRemoteId(vaultId)) throw new Error('the linked vault has an invalid remote id')
+    const sequence = (await this.runSQL(`SELECT seq FROM vaults WHERE id = decode('${vaultId}', 'hex');`)).trim()
+    if (!/^\d+$/.test(sequence)) throw new Error('the stand has no sequence for the linked vault')
+    return BigInt(sequence)
+  }
+
   /** Ends the sessions of every account of the stack. */
   async endSessions(): Promise<void> {
     const accounts = (await this.runSQL('SELECT encode(id, \'hex\') FROM accounts')).split('\n').filter((line) => line !== '')
