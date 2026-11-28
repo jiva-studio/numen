@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, type Locator, type ViewportSize } from 'playwright/test'
-import { callRPC, listVaults, openVault } from '../../../e2e/desktop/tests/support/vault.js'
+import { listVaults, openVault } from '../../../e2e/desktop/tests/support/vault.js'
 import { ApplicationDriver } from './application.js'
 import { FileTreeDriver } from './file-tree.js'
 import { IdentityDriver } from './identity.js'
@@ -197,33 +197,7 @@ export class SharedReaderDriver {
     expect(vaultNames).not.toContain(vault)
   }
 
-  /** Makes a note in the vault through the window, as the editor does; the core refuses the write and the reader receives that refusal. */
-  async createNote(name: ReaderName, vault: string, title: string): Promise<void> {
-    const reader = this.require(name)
-    const { request } = reader.scenario.page
-    const found = (await listVaults(request)).find((one) => one.name === vault)
-    if (found === undefined) throw new Error(`the ${name} has no vault "${vault}"`)
-    reader.lastError = undefined
-    try {
-      await callRPC(request, 'VaultsService/OpenVault', { id: found.id })
-      await callRPC(request, 'NoteService/CreateNote', { title })
-    } catch (error) {
-      reader.lastError = error instanceof Error ? error.message : String(error)
-    }
-  }
-
-  /** Tries to share the shared vault with another reader; the dialog or the page tells why it cannot. */
-  async shareVault(name: ReaderName, vault: string): Promise<void> {
-    const reader = this.require(name)
-    const found = (await listVaults(reader.scenario.page.request)).find((one) => one.name === vault)
-    if (found === undefined) throw new Error(`the ${name} has no vault "${vault}"`)
-    await callRPC(reader.scenario.page.request, 'VaultsService/OpenVault', { id: found.id })
-    const started = await reader.share.start('')
-    reader.lastError = 'refusal' in started ? started.refusal : undefined
-    await reader.share.close()
-  }
-
-  async connectVault(name: ReaderName, vault: string): Promise<void> {
+  private async showVault(name: ReaderName, vault: string): Promise<Reader> {
     const reader = this.require(name)
     const { page } = reader.scenario
     const found = (await listVaults(page.request)).find((one) => one.name === vault)
@@ -231,6 +205,25 @@ export class SharedReaderDriver {
     await openVault(page.request, found.id)
     await expect(page.locator('[data-title]')).toContainText(vault)
     reader.lastError = undefined
+    return reader
+  }
+
+  async createNote(name: ReaderName, vault: string, title: string): Promise<void> {
+    const reader = await this.showVault(name, vault)
+    await reader.application.runCommand('Create note')
+    await reader.application.enterText(title)
+  }
+
+  /** Tries to share the shared vault with another reader; the dialog or the page tells why it cannot. */
+  async shareVault(name: ReaderName, vault: string): Promise<void> {
+    const reader = await this.showVault(name, vault)
+    const started = await reader.share.start('')
+    reader.lastError = 'refusal' in started ? started.refusal : undefined
+    await reader.share.close()
+  }
+
+  async connectVault(name: ReaderName, vault: string): Promise<void> {
+    const reader = await this.showVault(name, vault)
     await reader.vaults.connectNew(vault)
   }
 
