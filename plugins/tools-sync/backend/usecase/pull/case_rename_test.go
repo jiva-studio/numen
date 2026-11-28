@@ -207,6 +207,49 @@ func TestPullChanges_KeepsAnEditMadeAfterItWritesAFileThroughAnAlias(t *testing.
 	}
 }
 
+func TestPullChanges_CleansUpWhenASeparateDestinationDisappears(t *testing.T) {
+	t.Run("unchanged old file", func(t *testing.T) { checkDisappearingDestination(t, "previous text", false) })
+	t.Run("edited old file", func(t *testing.T) { checkDisappearingDestination(t, "local edit", true) })
+}
+
+func checkDisappearingDestination(t *testing.T, local string, isKept bool) {
+	t.Helper()
+	const oldPath, newPath = "Report.md", "report.md"
+	p := newPair(t)
+	first := p.push(t, oldPath, "previous text", nil)
+	p.pull(t, trustAll)
+	p.b.WriteNote(target, oldPath, local)
+	p.b.WriteNote(target, newPath, "new remote text")
+	p.b.Host = &vaultWithMoveHook{
+		Host: p.b.Host, Transfers: p.b.Host.GetTransfers(target),
+		beforeMove: func() { p.b.Vaults.With(target).Remove(newPath) },
+	}
+
+	p.push(t, newPath, "new remote text", &first)
+	p.pull(t, trustAll)
+
+	if _, isPresent := p.b.ReadNote(target, newPath); isPresent {
+		t.Errorf("a file reappeared at %q", newPath)
+	}
+	got, isPresent := p.b.ReadNote(target, oldPath)
+	if isPresent != isKept || isKept && got != local {
+		t.Errorf("file at %q = %q (exists %v), want existence %v and any local edit", oldPath, got, isPresent, isKept)
+	}
+}
+
+type vaultWithMoveHook struct {
+	ports.Host
+	ports.Transfers
+	beforeMove func()
+}
+
+func (v *vaultWithMoveHook) GetTransfers(domain.VaultID) ports.Transfers { return v }
+
+func (v *vaultWithMoveHook) MoveFile(ctx context.Context, from, to string, baseline *domain.FileStat) (host.MoveFileResult, error) {
+	v.beforeMove()
+	return v.Transfers.MoveFile(ctx, from, to, baseline)
+}
+
 func useCaseInsensitiveVault(p *pair, filePath string) *caseInsensitiveVault {
 	vault := &caseInsensitiveVault{
 		Host: p.b.Host, Files: p.b.Host.GetFiles(target), Transfers: p.b.Host.GetTransfers(target), filePath: filePath,
