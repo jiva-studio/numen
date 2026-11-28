@@ -7,7 +7,7 @@ import { removeSeed, makeSeed, type IdentitySeed } from './identity-seed.js'
 import type { IdentityDriver } from './identity.js'
 import { ENV_ROOT_KEY, expectTextNotStored, NO_STACK_MESSAGE, readDevices, readPlans, readStack, requireStack, type SyncStack } from './sync-stack.js'
 import type { Scenario } from './scenario.js'
-import { readRemoteVaultId, readRemovalTarget, type RemovalTarget } from './syncRemoval.js'
+import { readFileTarget, readRemoteVaultId, type FileTarget } from './syncRemoval.js'
 import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
 
 export const SYNC_PLUGIN = 'md.numen.tools.sync'
@@ -114,7 +114,7 @@ export class SyncDriver {
   private isEagerDownload = false
   private deferred: { readonly scenario: Scenario; readonly vaultId: string; readonly before: bigint } | undefined
   private readonly paused = new Map<Scenario, Set<number>>()
-  private readonly removalTargets: RemovalTarget[] = []
+  private readonly removalTargets: FileTarget[] = []
   private seeded: { readonly seed: IdentitySeed; readonly folder: string } | undefined
 
   constructor(
@@ -219,11 +219,6 @@ export class SyncDriver {
   /** Waits so long that every computer ran passes of its own, twice over: the first round sends what the computers hold, the second brings it to the others. */
   async expectSettled(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
-  }
-
-  /** Waits so long that the stream of change hints of every computer is open again. */
-  async expectStreams(_count: number): Promise<void> {
-    await this.expectSettled()
   }
 
   async expectRunning(plugin: string, isRunning: boolean): Promise<void> {
@@ -396,8 +391,18 @@ export class SyncDriver {
     if (this.paused.size === 0) return
     const store = path.join(vaultFolder, '.numen', SYNC_PLUGIN)
     await expect(() => {
-      this.removalTargets.push(readRemovalTarget(store, filePath))
+      this.removalTargets.push(readFileTarget(store, filePath))
     }).toPass({ timeout: 20_000 })
+  }
+
+  async waitForCommitTime(vaultFolder: string, filePath: string): Promise<number> {
+    const store = path.join(vaultFolder, '.numen', SYNC_PLUGIN)
+    let target: FileTarget | undefined
+    await expect(() => {
+      target = readFileTarget(store, filePath)
+    }).toPass({ timeout: COMMIT_LIMIT_MS })
+    if (target === undefined) throw new Error('the sender has no committed record for the file')
+    return this.requireOwn('read the commit time of the file').readCommitTime(target)
   }
 
   async forgetRemovals(): Promise<void> {

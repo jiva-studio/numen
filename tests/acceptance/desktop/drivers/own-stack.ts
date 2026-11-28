@@ -4,7 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { BucketTransfer, type ComposeCommand, type ComposeOptions } from './bucketTransfer.js'
-import { isRemoteId, type RemovalTarget } from './syncRemoval.js'
+import { isRemoteId, type FileTarget } from './syncRemoval.js'
 
 const run = promisify(execFile)
 
@@ -17,8 +17,8 @@ const GIB = 1024 ** 3
 const START_LIMIT_MS = 90_000
 const REMOVAL_LIMIT_MS = 20_000
 
-const buildRemovalFilter = ({ vaultId, fileId }: RemovalTarget): string => {
-  if (!isRemoteId(vaultId) || !isRemoteId(fileId)) throw new Error('a removal target has an invalid vault or file id')
+const buildFileFilter = ({ vaultId, fileId }: FileTarget): string => {
+  if (!isRemoteId(vaultId) || !isRemoteId(fileId)) throw new Error('a file target has an invalid vault or file id')
   return "(vault_id = decode('" + vaultId + "', 'hex') AND file_id = decode('" + fileId + "', 'hex'))"
 }
 
@@ -110,6 +110,15 @@ export class OwnStack {
     return BigInt(sequence)
   }
 
+  async readCommitTime(target: FileTarget): Promise<number> {
+    const filter = buildFileFilter(target)
+    const committedAt = Number((await this.runSQL(
+      `SELECT floor(extract(epoch FROM committed_at) * 1000) FROM files WHERE NOT deleted AND ${filter};`,
+    )).trim())
+    if (!Number.isSafeInteger(committedAt) || committedAt <= 0) throw new Error('the stand has no commit time for the file')
+    return committedAt
+  }
+
   /** Ends the sessions of every account of the stack. */
   async endSessions(): Promise<void> {
     const accounts = (await this.runSQL('SELECT encode(id, \'hex\') FROM accounts')).split('\n').filter((line) => line !== '')
@@ -135,8 +144,8 @@ export class OwnStack {
   }
 
   /** Waits for the specified removals to reach the server and checks that pruning has retired them. */
-  async forgetRemovals(targets: readonly RemovalTarget[]): Promise<void> {
-    const filters = [...new Set(targets.map(buildRemovalFilter))]
+  async forgetRemovals(targets: readonly FileTarget[]): Promise<void> {
+    const filters = [...new Set(targets.map(buildFileFilter))]
     if (filters.length === 0) return
     const scope = '(' + filters.join(' OR ') + ')'
     await this.waitForRemovals(scope, filters.length)

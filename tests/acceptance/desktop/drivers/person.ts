@@ -112,7 +112,6 @@ export class Person {
       subscription: this.subscription,
       sync: this.sync,
       vaults: this.syncVaults,
-      settings: this.settings,
       devices: new DevicesDriver(this.scenario, this.settings),
     })
     this.notices = new NoticeDriver(this.computers, this.sharing, this.readers)
