@@ -72,20 +72,26 @@ func checkNextScan(t *testing.T, p *pair) {
 }
 
 func TestPullChanges_TrashesASeparateUnchangedFileAtTheOldSpelling(t *testing.T) {
+	t.Run("same plaintext", func(t *testing.T) { checkSeparateCasePaths(t, "report contents") })
+	t.Run("changed plaintext", func(t *testing.T) { checkSeparateCasePaths(t, "edited report") })
+}
+
+func checkSeparateCasePaths(t *testing.T, newContent string) {
+	t.Helper()
 	const oldPath, newPath, content = "Report.md", "report.md", "report contents"
 	p := newPair(t)
 	first := p.push(t, oldPath, content, nil)
 	p.pull(t, trustAll)
-	p.b.WriteNote(target, newPath, content)
+	p.b.WriteNote(target, newPath, newContent)
 	const thirdPath, thirdContent = "REPORT.md", "the third file"
 	p.b.WriteNote(target, thirdPath, thirdContent)
 	recordOtherPath(t, p, first, thirdPath)
 
-	p.push(t, newPath, content, &first)
+	p.push(t, newPath, newContent, &first)
 	p.pull(t, trustAll)
 
-	if got := p.readNote(t, newPath); got != content {
-		t.Errorf("file at %q = %q, want %q", newPath, got, content)
+	if got := p.readNote(t, newPath); got != newContent {
+		t.Errorf("file at %q = %q, want %q", newPath, got, newContent)
 	}
 	if _, isPresent := p.b.ReadNote(target, oldPath); isPresent {
 		t.Errorf("the separate old file is still at %q", oldPath)
@@ -237,6 +243,11 @@ func (v *caseInsensitiveVault) MoveFile(ctx context.Context, from, to string, ba
 		v.beforeMove()
 	}
 	source := v.getPath(from)
+	if baseline != nil && baseline.Path == to && source == v.getPath(to) {
+		observed := *baseline
+		observed.Path = source
+		baseline = &observed
+	}
 	if note.GetPathKey(path.Dir(source)) == note.GetPathKey(path.Dir(to)) {
 		to = path.Join(path.Dir(source), path.Base(to))
 	}

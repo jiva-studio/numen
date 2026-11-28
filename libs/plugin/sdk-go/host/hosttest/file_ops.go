@@ -22,6 +22,13 @@ func (v *Vault) MoveFile(ctx context.Context, from, to string, baseline *domain.
 	if err := errors.Join(v.check(ctx, from), v.check(ctx, to)); err != nil {
 		return host.MoveFileResult{}, err
 	}
+	if baseline != nil && baseline.Path == to && from != to {
+		_, err := v.files.stat(to)
+		if err != nil {
+			return host.MoveFileResult{}, err
+		}
+		return host.MoveFileResult{}, host.ErrAlreadyExists
+	}
 	sources, isFolder, err := v.listEntry(from)
 	if err != nil {
 		return host.MoveFileResult{}, err

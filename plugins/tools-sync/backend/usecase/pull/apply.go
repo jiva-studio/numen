@@ -197,7 +197,7 @@ func (r *run) hasPreviousPathClaim(ctx context.Context, previous transfer.FileRe
 		if record.Path == previous.Path || isEquivalent && record.Path == target {
 			return true, nil
 		}
-		isMatch, err := r.matchesPreviousFile(ctx, record.Path, baseline)
+		isMatch, err := r.isPreviousFileMatch(ctx, record.Path, baseline)
 		if isMatch || err != nil {
 			return isMatch, err
 		}
@@ -205,7 +205,7 @@ func (r *run) hasPreviousPathClaim(ctx context.Context, previous transfer.FileRe
 	return false, nil
 }
 
-func (r *run) matchesPreviousFile(ctx context.Context, path string, baseline domain.FileStat) (bool, error) {
+func (r *run) isPreviousFileMatch(ctx context.Context, path string, baseline domain.FileStat) (bool, error) {
 	hash, stat, isListed, err := r.readLocal(ctx, path)
 	if errors.Is(err, host.ErrNotANote) {
 		return false, nil
