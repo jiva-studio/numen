@@ -92,6 +92,8 @@ test('the live runner works without stand settings', (context) => {
 
 test('offline acceptance uploads its own failure results', () => {
   const { jobs } = readWorkflow('desktop-acceptance')
+  const config = readFileSync(new URL('../../tests/acceptance/desktop/playwright.config.ts', import.meta.url), 'utf8')
+  assert.match(config, /\boutputDir: 'test-results'/u)
   const artifact = jobs.acceptance.steps.find((step) => step.with?.name === 'playwright-report-acceptance')
   assert.equal(artifact?.if, 'failure()')
   assert.deepEqual(artifact.with.path.trim().split('\n'), [
