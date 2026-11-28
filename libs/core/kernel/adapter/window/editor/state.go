@@ -43,6 +43,13 @@ func (s *Session) GetShownVault() (domain.Vault, bool) {
 	return current, current.Path != ""
 }
 
+// ReportFilesListed publishes a listing change for the vault the window shows.
+func (s *Session) ReportFilesListed(id domain.VaultID, paths []string) {
+	if shown, isShowing := s.GetShownVault(); isShowing && shown.ID == id {
+		s.Notices.PublishChange(paths...)
+	}
+}
+
 // GetVaultState is what the window knows about the vault it shows: whether the first scan is done and
 // what stopped it.
 func (s *Session) GetVaultState() window.VaultState {
