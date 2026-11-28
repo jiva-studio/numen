@@ -22,6 +22,33 @@ const getSyncWarnings = (head: JsonObject): string[] => {
 const readSyncWarnings = async (scenario: Scenario): Promise<string[]> =>
   getSyncWarnings(await scenario.getServer().readStreamHead(WATCH_HEALTH, {}))
 
+const diagnostics = async (scenario: Scenario): Promise<string> => {
+  const server = scenario.getServer()
+  const [health, log] = await Promise.all([
+    server.readStreamHead(WATCH_HEALTH, {}),
+    server.readStreamHead('LogService/WatchLogs', {}),
+  ])
+  const items = (health['items'] ?? []) as { pluginId?: string; key?: string; detail?: string }[]
+  const entries = (log['entries'] ?? []) as { source?: string; message?: string; propertiesJson?: Record<string, string> }[]
+  const categories: readonly (readonly [string, RegExp])[] = [
+    ['unreachable', /unreachable/i], ['connection-refused', /connection refused/i],
+    ['connection-reset', /connection reset/i], ['eof', /\bEOF\b/i],
+    ['timeout', /time ?out|deadline/i], ['health-rejected', /(?:reporting|clearing) the health item/i],
+    ['invalid-argument', /invalid_argument/i], ['internal', /internal:/i],
+    ['unknown', /unknown:/i], ['canceled', /context cancel/i],
+    ['generic-detail', /something went wrong in sync/i], ['folder-missing', /folder.*missing/i],
+    ['host-missing', /a file or a folder of the vault is gone/i], ['stalled', /sync server stopped sending/i],
+    ['sync-pass', /a pass over a vault failed/i], ['transport', /failed to parse|malformed|protocol error/i],
+    ['request', /http request|connect|dial tcp/i], ['bad-status', /404|502|503/i],
+  ]
+  const plugin = entries.filter((entry) => entry.source === SYNC_PLUGIN)
+  const matches = (message: string) => categories.filter(([, pattern]) => pattern.test(message)).map(([name]) => name)
+  return JSON.stringify({
+    health: items.filter((item) => item.pluginId === SYNC_PLUGIN).map((item) => ({ key: item.key, detail: matches(item.detail ?? '') })),
+    logs: plugin.slice(-20).map((entry) => matches((entry.message ?? '') + ' ' + Object.values(entry.propertiesJson ?? {}).join(' '))),
+  })
+}
+
 export class NoticeDriver {
   constructor(
     private readonly computers: ComputerDriver,
@@ -31,9 +58,13 @@ export class NoticeDriver {
 
   async expectSyncWarning(computer: ComputerName, text: string): Promise<void> {
     const scenario = this.computers.getScenario(computer)
-    await expect
-      .poll(() => readSyncWarnings(scenario), { message: `Numen Sync reports "${text}" on the ${computer} computer`, timeout: TOLD_LIMIT_MS })
-      .toContain(text)
+    try {
+      await expect
+        .poll(() => readSyncWarnings(scenario), { message: `Numen Sync reports "${text}" on the ${computer} computer`, timeout: TOLD_LIMIT_MS })
+        .toContain(text)
+    } catch (error) {
+      throw new Error(`sync warning diagnostic ${await diagnostics(scenario)}`, { cause: error })
+    }
   }
 
   async expectSyncWarningDuring(computer: ComputerName, text: string, action: () => Promise<void>): Promise<void> {
@@ -50,6 +81,8 @@ export class NoticeDriver {
           return false
         }, signal).then(() => running).then(resolve, reject)
       })
+    } catch (error) {
+      throw new Error(`sync warning diagnostic ${await diagnostics(this.computers.getScenario(computer))}`, { cause: error })
     } finally {
       stop.abort()
     }
