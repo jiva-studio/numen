@@ -71,8 +71,8 @@ export class SettingsDriver {
     }
     const choice = this.settings.getChoice(row)
     if ((await choice.count()) === 0) {
-      const input = this.settings.getTextInput(row)
-      await expect(input, `the setting "${name}" is not a choice and not a text`).toHaveCount(1)
+      const input = this.settings.getValueInput(row)
+      await expect(input, `the setting "${name}" has an editable field`).toHaveCount(1)
       await input.fill(value)
       await input.press('Tab')
       return
@@ -92,7 +92,7 @@ export class SettingsDriver {
     }
     const choice = this.settings.getChoice(row)
     if ((await choice.count()) > 0) await expect(choice).toHaveText(value)
-    else await expect(this.settings.getTextInput(row)).toHaveValue(value)
+    else await expect(this.settings.getValueInput(row)).toHaveValue(value)
   }
 
   private async countOptions(row: Locator, option: string): Promise<number> {

@@ -63,8 +63,8 @@ export class SettingsPage {
     return row.getByRole('switch')
   }
 
-  getTextInput(row: Locator): Locator {
-    return row.locator('.settings__text-input')
+  getValueInput(row: Locator): Locator {
+    return row.locator('.settings__text-input').or(row.getByRole('spinbutton'))
   }
 
   getFixedValue(row: Locator): Locator {
