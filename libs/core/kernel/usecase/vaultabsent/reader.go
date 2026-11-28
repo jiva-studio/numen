@@ -15,7 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
-// reader is one vault's inner reader with the entries of its registry. A file whose bytes are held
+// reader is one vault's inner reader with the entries of its registry. A file present in the vault
 // wins over the entry of the same path.
 type reader struct {
 	inner  vaultport.VaultReader
@@ -24,9 +24,9 @@ type reader struct {
 }
 
 func (r reader) WalkFiles(ctx context.Context, fn func(domain.FileStat) error) error {
-	held := map[string]bool{}
+	presentPaths := map[string]bool{}
 	err := r.inner.WalkFiles(ctx, func(stat domain.FileStat) error {
-		held[stat.Path] = true
+		presentPaths[stat.Path] = true
 		return fn(stat)
 	})
 	if err != nil {
@@ -37,7 +37,7 @@ func (r reader) WalkFiles(ctx context.Context, fn func(domain.FileStat) error) e
 		return err
 	}
 	for _, entry := range entries {
-		if held[entry.Path] {
+		if presentPaths[entry.Path] {
 			continue
 		}
 		if err := fn(getStat(entry)); err != nil {

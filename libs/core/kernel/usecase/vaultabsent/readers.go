@@ -20,11 +20,16 @@ func NewReaders(inner vaultport.VaultReaders, absent vaultport.AbsentFiles) Read
 
 // Open returns the reader of the vault with its absent files.
 func (r Readers) Open(v domain.Vault) (vaultport.VaultReader, error) {
-	inner, err := r.inner.Open(v)
+	opened, err := r.openReader(v)
 	if err != nil {
 		return nil, err
 	}
-	return reader{inner: inner, absent: r.absent, vault: v}, nil
+	return opened, nil
+}
+
+func (r Readers) openReader(v domain.Vault) (reader, error) {
+	inner, err := r.inner.Open(v)
+	return reader{inner: inner, absent: r.absent, vault: v}, err
 }
 
 // Wrap returns the inner readers as they are where there is no registry, and the readers that list the
