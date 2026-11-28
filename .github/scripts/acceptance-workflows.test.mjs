@@ -89,3 +89,26 @@ test('the live runner works without stand settings', (context) => {
   assert.equal(run.status, 0, run.stderr)
   assert.match(run.stdout, /^run\nacceptance:live\n/u)
 })
+
+test('offline acceptance uploads its own failure results', () => {
+  const { jobs } = readWorkflow('desktop-acceptance')
+  const artifact = jobs.acceptance.steps.find((step) => step.with?.name === 'playwright-report-acceptance')
+  assert.equal(artifact?.if, 'failure()')
+  assert.deepEqual(artifact.with.path.trim().split('\n'), [
+    'tests/acceptance/desktop/playwright-report/',
+    'tests/acceptance/desktop/test-results/',
+  ])
+})
+
+test('stand saves the Go server diagnostics before resetting the stack', () => {
+  const { jobs } = readWorkflow('stand')
+  const steps = jobs.stand.steps
+  const reset = steps.findIndex((step) => step.name === 'Reset the stand for acceptance')
+  for (const [suite, next] of [['go-tests-shared', 'go-tests-own'], ['go-tests-own', undefined]]) {
+    const start = steps.findIndex((step) => step.id === suite)
+    const end = next === undefined ? reset : steps.findIndex((step) => step.id === next)
+    assert.ok(start >= 0 && end > start)
+    const log = steps.slice(start + 1, end).find((step) => step.run?.includes('print-sync-rpc-log.sh'))
+    assert.ok(log?.if.includes('steps.' + suite + ".outcome == 'failure'"))
+  }
+})
