@@ -213,6 +213,11 @@ export class IdentityDriver {
   }
 
   async expectIdentity(has: boolean): Promise<void> {
+    const checkingWords = this.scenario.page.getByRole('dialog', { name: 'Check the words', exact: true })
+    if (!has && (await checkingWords.isVisible())) {
+      await expect(this.scenario.page.getByText(NO_IDENTITY)).toBeVisible()
+      return
+    }
     const panel = await this.showPage()
     if (has)
       await expect(panel.locator('.settings__row', { hasText: ACCOUNT_FINGERPRINT })).toBeVisible()
