@@ -127,7 +127,7 @@ func getEntries() []entry {
 		{syncprotocol.ErrSamePlan, server.CodeAlreadyExists, "The account has this plan already."},
 		{syncprotocol.ErrUnknownPlan, server.CodeInvalidArgument, "The server does not sell this plan. Choose another plan."},
 		{share.ErrBadCode, server.CodeInvalidArgument, "This is not a reader code or an invitation."},
-		{share.ErrLinkExpired, server.CodeFailedPrecondition, "The link stopped working. Ask the owner for a new one."},
+		{share.ErrLinkExpired, server.CodeFailedPrecondition, "The link stopped working."},
 		{share.ErrUnknownShare, server.CodeNotFound, "This share does not exist or is not meant for you."},
 		{fetchfile.ErrBlobMissing, server.CodeNotFound, "The sync server does not hold this file any more."},
 		{host.ErrNotExist, server.CodeNotFound, "A file or a folder of the vault is gone. Check that the folder of the vault is there."},
