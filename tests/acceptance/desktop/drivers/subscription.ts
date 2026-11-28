@@ -102,7 +102,7 @@ export class SubscriptionDriver {
     await this.expectActive()
   }
 
-  async payForPastPeriod(daysAgo: number): Promise<void> {
+  async startPastPurchase(daysAgo: number): Promise<void> {
     if (!Number.isSafeInteger(daysAgo) || daysAgo < 1) throw new Error('the paid period must end a whole number of days ago')
     const periodEnd = Math.floor(Date.now() / 1000) - daysAgo * 24 * 3600
     await this.completePayment(await this.openPayment(), periodEnd)
