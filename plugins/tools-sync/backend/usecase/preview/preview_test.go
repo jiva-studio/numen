@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -100,13 +101,12 @@ func TestPreviewConnect_FindsNoDifferenceInAFolderWithEqualNotesOnly(t *testing.
 }
 
 func TestPreviewConnect_ReadsHashesMissingFromTheFileChangeFeed(t *testing.T) {
-	w := newWorld(t)
-	w.syncedNote(t, "Shopping list.md", "milk")
-	w.syncedNote(t, "Plan.md", "eggs")
-	w.b.WriteNote(target, "Shopping list.md", "bread")
-	w.b.WriteNote(target, "Plan.md", "tea")
-
-	got := w.previewUnhashedFiles(t, "")
+	local := map[string]string{"Shopping list.md": "bread", "Plan.md": "tea"}
+	remote := remoteHeads{
+		{Path: "Shopping list.md", Hash: domain.HashContent([]byte("milk"))},
+		{Path: "Plan.md", Hash: domain.HashContent([]byte("eggs"))},
+	}
+	got := previewUnhashedFiles(t, local, remote, "")
 
 	if !slices.Equal(got.Differ, []string{"Plan.md", "Shopping list.md"}) {
 		t.Errorf("different notes = %v, want both local notes", got.Differ)
@@ -114,22 +114,21 @@ func TestPreviewConnect_ReadsHashesMissingFromTheFileChangeFeed(t *testing.T) {
 }
 
 func TestPreviewConnect_TreatsANoteRemovedAfterEnumerationAsRemoteOnly(t *testing.T) {
-	w := newWorld(t)
-	w.syncedNote(t, "Plan.md", "eggs")
-	w.b.WriteNote(target, "Plan.md", "tea")
-
-	got := w.previewUnhashedFiles(t, "Plan.md")
+	local := map[string]string{"Plan.md": "tea"}
+	remote := remoteHeads{{Path: "Plan.md", Hash: domain.HashContent([]byte("eggs"))}}
+	got := previewUnhashedFiles(t, local, remote, "Plan.md")
 
 	if !slices.Equal(got.RemoteOnly, []string{"Plan.md"}) || len(got.Differ) != 0 {
 		t.Errorf("preview = %+v, want the note only on the server", got)
 	}
 }
 
-func (w *world) previewUnhashedFiles(t *testing.T, missingPath string) preview.Preview {
+func previewUnhashedFiles(t *testing.T, local map[string]string, remote remoteHeads, missingPath string) preview.Preview {
 	t.Helper()
-	deps := w.b.PreviewDeps()
-	deps.Host = hostWithUnhashedChanges{Host: deps.Host, missingPath: missingPath}
-	input := preview.Input{VaultID: target, RemoteID: w.remote}
+	vault := hosttest.CreateOnDisk(t, string(target), local)
+	files := filesWithUnhashedChanges{Files: vault, missingPath: missingPath}
+	deps := preview.Deps{Heads: remote, Host: previewHost{files: files}}
+	input := preview.Input{VaultID: target, RemoteID: "Test"}
 	got, err := preview.NewPreviewConnect(deps).Execute(t.Context(), input)
 	if err != nil {
 		t.Fatal(err)
@@ -137,14 +136,16 @@ func (w *world) previewUnhashedFiles(t *testing.T, missingPath string) preview.P
 	return got
 }
 
-type hostWithUnhashedChanges struct {
+type remoteHeads []ports.Head
+
+func (h remoteHeads) ListHeads(context.Context, string) ([]ports.Head, error) { return h, nil }
+
+type previewHost struct {
 	ports.Host
-	missingPath string
+	files ports.Files
 }
 
-func (h hostWithUnhashedChanges) GetFiles(id domain.VaultID) ports.Files {
-	return filesWithUnhashedChanges{Files: h.Host.GetFiles(id), missingPath: h.missingPath}
-}
+func (h previewHost) GetFiles(domain.VaultID) ports.Files { return h.files }
 
 type filesWithUnhashedChanges struct {
 	ports.Files
