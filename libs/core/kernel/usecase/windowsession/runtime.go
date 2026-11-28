@@ -19,8 +19,12 @@ type Runtime struct {
 	failure      reason
 	watchFailure reason
 
-	model  atomic.Value
-	recipe atomic.Value
+	model atomic.Pointer[modelRecipe]
+}
+
+type modelRecipe struct {
+	name   string
+	recipe string
 }
 
 // runningVault is what ends the passes behind one vault.
@@ -87,19 +91,13 @@ func (r *Runtime) SetWatchError(why string) { r.watchFailure.store(why) }
 
 // RecordModel sets the model the vault is read under and the recipe its vectors are made by.
 func (r *Runtime) RecordModel(name, recipe string) {
-	r.model.Store(name)
-	r.recipe.Store(recipe)
+	r.model.Store(&modelRecipe{name: name, recipe: recipe})
 }
 
 // GetModel is the model the vault is read under and its recipe, and nothing before one is recorded.
 func (r *Runtime) GetModel() (name, recipe string) {
-	return getText(&r.model), getText(&r.recipe)
-}
-
-func getText(v *atomic.Value) string {
-	text, isText := v.Load().(string)
-	if !isText {
-		return ""
+	if model := r.model.Load(); model != nil {
+		return model.name, model.recipe
 	}
-	return text
+	return "", ""
 }

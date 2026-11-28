@@ -64,10 +64,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultParts,
 		return nil, err
 	}
 	refresh := createRefresh(vaultDeps, db, db.Notes())
-	index := func(ctx context.Context, v domain.Vault, paths []string) error {
-		_, err := refresh.Execute(ctx, v, paths)
-		return err
-	}
+	index := indexing.NewUpdateIndex(func() indexing.Refresher { return refresh }).Execute
 	useCases := createNoteUseCases(vaultDeps, db, index, noteViews{})
 	arranger := newArranger(useCases, db, hooks.Notes, current)
 	stores := derivedfile.PluginStores{Options: vaultconfig.Options{ServiceDir: install.ServiceDir}}
