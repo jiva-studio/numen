@@ -158,7 +158,7 @@ func moveToTrash(ctx context.Context, writer vaultport.FileMover, path string, b
 	move := writer.Move
 	if baseline != nil {
 		move = func(ctx context.Context, from, to string) error {
-			return writer.MoveFileWithHash(ctx, from, to, baseline.Hash)
+			return writer.MoveFileWithHash(ctx, from, to, baseline.Hash, false)
 		}
 	}
 	target := pathpkg.Join(TrashDir, path)

@@ -67,10 +67,14 @@ func (u MoveFile) moveAlias(ctx context.Context, v domain.Vault, from, to, hash 
 	if err != nil {
 		return 0, err
 	}
-	if err := mover.MoveFileWithHash(ctx, from, to, hash); err != nil {
+	if err := mover.MoveFileWithHash(ctx, from, to, hash, true); err != nil {
 		return 0, err
 	}
-	err = u.notes.sources.MoveSources(ctx, v.ID, from, to)
+	target := pathpkg.Join(pathpkg.Dir(from), pathpkg.Base(to))
+	if target == from {
+		return 1, nil
+	}
+	err = u.notes.sources.MoveSources(ctx, v.ID, from, target)
 	if isIndexOutdated(u.follow, err) {
 		err = nil
 	}

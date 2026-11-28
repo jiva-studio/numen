@@ -98,15 +98,15 @@ func (w *VaultWriter) Write(ctx context.Context, path string, content []byte, st
 }
 
 func (w *VaultWriter) Move(ctx context.Context, from, to string) error {
-	return movePath(ctx, w, from, to, nil)
+	return movePath(ctx, w, from, to, nil, false)
 }
 
 // MoveFileWithHash compares the source hash and renames the file under one vault write lock.
-func (w *VaultWriter) MoveFileWithHash(ctx context.Context, from, to, hash string) error {
-	return movePath(ctx, w, from, to, &hash)
+func (w *VaultWriter) MoveFileWithHash(ctx context.Context, from, to, hash string, isAliasRequired bool) error {
+	return movePath(ctx, w, from, to, &hash, isAliasRequired)
 }
 
-func movePath(ctx context.Context, w *VaultWriter, from, to string, hash *string) (err error) {
+func movePath(ctx context.Context, w *VaultWriter, from, to string, hash *string, isAliasRequired bool) (err error) {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -120,7 +120,7 @@ func movePath(ctx context.Context, w *VaultWriter, from, to string, hash *string
 	if err != nil {
 		return err
 	}
-	if source == target {
+	if source == target && !isAliasRequired {
 		return nil
 	}
 	// A folder does not go inside itself: the destination is a place the folder
@@ -140,15 +140,25 @@ func movePath(ctx context.Context, w *VaultWriter, from, to string, hash *string
 		return err
 	}
 
-	if hash != nil {
-		if err := checkMoveHash(ctx, root, leaves, from, *hash); err != nil {
-			return err
-		}
-	}
-	if err := checkMoveTarget(root, leaves, arrives, from, to); err != nil {
+	if err := checkMove(ctx, root, leaves, arrives, hash, isAliasRequired); err != nil {
 		return err
 	}
 	return renameToTarget(ctx, root, leaves, arrives, to, hash != nil)
+}
+
+func checkMove(ctx context.Context, root *os.Root, from, to string, hash *string, isAliasRequired bool) error {
+	if isAliasRequired {
+		if err := checkMoveTarget(root, from, to, from, to, true); err != nil {
+			return err
+		}
+		return checkMoveHash(ctx, root, from, from, *hash)
+	}
+	if hash != nil {
+		if err := checkMoveHash(ctx, root, from, from, *hash); err != nil {
+			return err
+		}
+	}
+	return checkMoveTarget(root, from, to, from, to, false)
 }
 
 func renameToTarget(ctx context.Context, root *os.Root, leaves, arrives, to string, hasBaseline bool) error {
@@ -188,7 +198,7 @@ func (w *VaultWriter) CheckMoveTarget(ctx context.Context, from, to string) (err
 	if err != nil {
 		return err
 	}
-	return checkMoveTarget(root, leaves, arrives, from, to)
+	return checkMoveTarget(root, leaves, arrives, from, to, false)
 }
 
 func (w *VaultWriter) MakeFolder(ctx context.Context, path string) (err error) {

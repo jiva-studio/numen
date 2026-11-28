@@ -318,9 +318,9 @@ func checkMoveHash(ctx context.Context, root *os.Root, name, path, hash string) 
 	return nil
 }
 
-func checkMoveTarget(root *os.Root, leaves, arrives, from, to string) error {
+func checkMoveTarget(root *os.Root, leaves, arrives, from, to string, isAliasRequired bool) error {
 	there, err := root.Lstat(arrives)
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) && !isAliasRequired {
 		return nil
 	}
 	if err != nil {

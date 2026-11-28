@@ -75,7 +75,7 @@ func TestMoveCheckedFile_KeepsTheBytesWhenBothSpellingsReachTheSameFile(t *testi
 		t.Skip("the two spellings resolve to separate files")
 	}
 	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil, nil), vaultreader.Readers{})
-	baseline := domain.FileStat{Hash: domain.HashContent([]byte(content))}
+	baseline := domain.FileStat{Path: to, Hash: domain.HashContent([]byte(content))}
 
 	if count, err := move.Execute(t.Context(), c.vault, from, to, &baseline); err != nil || count != 1 {
 		t.Fatalf("move returned count %d and error %v, want one file moved", count, err)

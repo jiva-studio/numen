@@ -90,6 +90,18 @@ func TestTheClientMovesAFolderWithNoBaseline(t *testing.T) {
 	}
 }
 
+func TestMoveFileSendsTheDestinationBaseline(t *testing.T) {
+	h := &fileOpsHost{}
+	baseline := &domain.FileStat{Path: "report.md", Hash: "h1"}
+
+	if _, err := fileOpsClient(t, h).MoveFile(t.Context(), "Report.md", baseline.Path, baseline); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.moved.GetBaseline(); got.GetPath() != baseline.Path || got.GetHash() != baseline.Hash {
+		t.Errorf("baseline = %v, want the destination path and hash", got)
+	}
+}
+
 func TestTheClientRemovesAFileAndReturnsTheCount(t *testing.T) {
 	h := &fileOpsHost{}
 

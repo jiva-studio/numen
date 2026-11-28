@@ -77,6 +77,9 @@ func TestPullChanges_TrashesASeparateUnchangedFileAtTheOldSpelling(t *testing.T)
 	first := p.push(t, oldPath, content, nil)
 	p.pull(t, trustAll)
 	p.b.WriteNote(target, newPath, content)
+	const thirdPath, thirdContent = "REPORT.md", "the third file"
+	p.b.WriteNote(target, thirdPath, thirdContent)
+	recordOtherPath(t, p, first, thirdPath)
 
 	p.push(t, newPath, content, &first)
 	p.pull(t, trustAll)
@@ -89,6 +92,9 @@ func TestPullChanges_TrashesASeparateUnchangedFileAtTheOldSpelling(t *testing.T)
 	}
 	if got := p.b.Vaults.With(target).Trashed(); !slices.Equal(got, []string{oldPath}) {
 		t.Errorf("trashed paths = %v, want only %q", got, oldPath)
+	}
+	if got := p.readNote(t, thirdPath); got != thirdContent {
+		t.Errorf("file at %q = %q, want %q", thirdPath, got, thirdContent)
 	}
 }
 
@@ -129,12 +135,7 @@ func TestPullChanges_KeepsAnAliasedFileClaimedByAnotherRecord(t *testing.T) {
 	first := p.push(t, oldPath, content, nil)
 	p.pull(t, trustAll)
 	useCaseInsensitiveVault(p, oldPath)
-	claim := first.Record
-	claim.FileID = bytes.Repeat([]byte{0xca}, len(claim.FileID))
-	claim.Path = "REPORT.md"
-	if err := p.b.State.WriteRecords(t.Context(), target, []transfer.FileRecord{first.Record, claim}); err != nil {
-		t.Fatal(err)
-	}
+	recordOtherPath(t, p, first, "REPORT.md")
 
 	p.push(t, newPath, content, &first)
 	p.pull(t, trustAll)
@@ -144,6 +145,16 @@ func TestPullChanges_KeepsAnAliasedFileClaimedByAnotherRecord(t *testing.T) {
 	}
 	if got := p.b.Vaults.With(target).Trashed(); len(got) != 0 {
 		t.Errorf("trashed paths = %v, want none", got)
+	}
+}
+
+func recordOtherPath(t *testing.T, p *pair, first transfer.Outcome, otherPath string) {
+	t.Helper()
+	claim := first.Record
+	claim.FileID = bytes.Repeat([]byte{0xca}, len(claim.FileID))
+	claim.Path = otherPath
+	if err := p.b.State.WriteRecords(t.Context(), target, []transfer.FileRecord{first.Record, claim}); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -167,6 +178,20 @@ func TestPullChanges_KeepsAnEditMadeAfterItWritesAFileThroughAnAlias(t *testing.
 	}
 	if got := p.readNote(t, oldPath); got != "local edit" {
 		t.Errorf("file at %q = %q, want the local edit", oldPath, got)
+	}
+	p.b.Vaults.With(target).Reindex()
+	for range 2 {
+		if err := p.b.Sync(t.Context(), target); err != nil {
+			t.Fatal(err)
+		}
+		p.b.Clock.Advance(time.Minute)
+	}
+	records, err = p.b.State.ReadRecords(t.Context(), target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 1 || !bytes.Equal(records[0].FileID, head.FileID) || records[0].BaseHash != note.Hash([]byte("local edit")) {
+		t.Errorf("records = %+v, want the original file ID %x with the local edit", records, head.FileID)
 	}
 }
 

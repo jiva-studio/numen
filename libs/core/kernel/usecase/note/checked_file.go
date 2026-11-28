@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -91,14 +93,8 @@ func NewMoveChecked(move fileMove, readers vaultport.VaultReaders) MoveCheckedFi
 // Execute returns edit.ErrStale for a file that changed since the baseline, and edit.ErrNotExist for a path with
 // no file.
 func (u MoveCheckedFile) Execute(ctx context.Context, v domain.Vault, from, to string, baseline *domain.FileStat) (int, error) {
-	if baseline != nil && baseline.Hash != "" && from != to && domain.NormalizeName(from) == domain.NormalizeName(to) {
-		isPresent, err := u.hasTarget(ctx, v, to)
-		if err != nil {
-			return 0, err
-		}
-		if isPresent {
-			return u.move.moveAlias(ctx, v, from, to, baseline.Hash)
-		}
+	if isDestinationBaseline(from, to, baseline) {
+		return u.move.moveAlias(ctx, v, from, to, baseline.Hash)
 	}
 	count, err := countMatchingFiles(ctx, u.readers, v, from, baseline)
 	if err != nil {
@@ -114,16 +110,11 @@ func (u MoveCheckedFile) Execute(ctx context.Context, v domain.Vault, from, to s
 	return count, nil
 }
 
-func (u MoveCheckedFile) hasTarget(ctx context.Context, v domain.Vault, path string) (bool, error) {
-	reader, err := u.readers.Open(v)
-	if err != nil {
-		return false, err
+func isDestinationBaseline(from, to string, baseline *domain.FileStat) bool {
+	if baseline == nil || baseline.Hash == "" || baseline.Path == from {
+		return false
 	}
-	stat, err := reader.StatFile(ctx, path)
-	if edit.IsNoNote(err) {
-		return false, nil
-	}
-	return !stat.IsAbsent && err == nil, err
+	return norm.NFC.String(baseline.Path) == norm.NFC.String(to)
 }
 
 // RemoveCheckedFile moves a file matching the baseline to the trash. A nil baseline allows folders and returns
