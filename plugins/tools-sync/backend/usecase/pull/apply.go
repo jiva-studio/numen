@@ -223,11 +223,11 @@ func (r *run) moveAlias(ctx context.Context, from, to string) (string, error) {
 	}
 	_, err = r.moves.MoveFile(ctx, from, to, &baseline)
 	switch {
-	case errors.Is(err, host.ErrAlreadyExists):
+	case errors.Is(err, host.ErrAlreadyExists), errors.Is(err, host.ErrNotExist):
 		return "", nil
 	case errors.Is(err, host.ErrStale):
 		return from, nil
-	case errors.Is(err, host.ErrNotExist), errors.Is(err, host.ErrNotANote):
+	case errors.Is(err, host.ErrNotANote):
 		return to, nil
 	case err != nil:
 		return "", err
