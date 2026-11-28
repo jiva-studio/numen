@@ -1,7 +1,9 @@
 package syncprotocol
 
 import (
+	"context"
 	"errors"
+	"syscall"
 	"time"
 
 	"connectrpc.com/connect"
@@ -28,6 +30,9 @@ func ReadError(err error) error {
 	case connect.CodeOf(err) == connect.CodeUnauthenticated:
 		return ErrUnauthenticated
 	case connect.CodeOf(err) == connect.CodeUnavailable, connect.CodeOf(err) == connect.CodeDeadlineExceeded:
+		return ErrUnreachable
+	case connect.CodeOf(err) == connect.CodeCanceled && !errors.Is(err, context.Canceled) &&
+		(errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE)):
 		return ErrUnreachable
 	}
 	return err
