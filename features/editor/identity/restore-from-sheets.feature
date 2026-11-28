@@ -8,6 +8,7 @@ Feature: Restore an identity from two sheets
 
   Background:
     Given the empty vault "Test"
+    And a sync server runs
     And the application "editor" starts
     And the person creates an identity
 
