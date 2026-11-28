@@ -124,7 +124,10 @@ type PreviewConnectRequest struct {
 
 // PreviewConnectResponse is the number of notes that have another text on each side.
 type PreviewConnectResponse struct {
-	DifferCount int `json:"differCount"`
+	DifferCount     int `json:"differCount"`
+	SameCount       int `json:"sameCount,omitempty"`
+	LocalOnlyCount  int `json:"localOnlyCount,omitempty"`
+	RemoteOnlyCount int `json:"remoteOnlyCount,omitempty"`
 }
 
 // ConnectVaultResponse is the answer to a connection that went through.

@@ -211,7 +211,12 @@ func (v *Connections) GetConnectPreview(ctx context.Context, request api.Preview
 		Host:  v.deps.Host,
 	})
 	found, err := use.Execute(ctx, preview.Input{VaultID: domain.VaultID(request.VaultID), RemoteID: request.RemoteID})
-	return api.PreviewConnectResponse{DifferCount: len(found.Differ)}, err
+	return api.PreviewConnectResponse{
+		DifferCount:     len(found.Differ),
+		SameCount:       len(found.Same),
+		LocalOnlyCount:  len(found.LocalOnly),
+		RemoteOnlyCount: len(found.RemoteOnly),
+	}, err
 }
 
 // GetStatus returns whether this device has an identity, whether the server answers and what warns.

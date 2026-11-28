@@ -75,7 +75,25 @@ export class SyncVaultsDriver {
     const dialog = await this.openCloud()
     await (await this.getVaultChoice(dialog, CLOUD_VAULT, synced)).click({ timeout: SYNC_LIMIT_MS })
     await (await this.getVaultChoice(dialog, DEVICE_VAULT, vault)).click()
+    const preview = this.scenario.page.waitForResponse((response) => response.url().endsWith('/md.numen.tools.sync/PreviewConnect'))
     await dialog.getByRole('button', { name: GET, exact: true }).click()
+    const response = await preview
+    if (!response.ok()) {
+      console.log('[preview-debug] response', response.status())
+      return
+    }
+    const counts = await response.json() as {
+      differCount: number
+      sameCount?: number
+      localOnlyCount?: number
+      remoteOnlyCount?: number
+    }
+    console.log('[preview-debug] counts', {
+      differ: counts.differCount,
+      same: counts.sameCount ?? 0,
+      localOnly: counts.localOnlyCount ?? 0,
+      remoteOnly: counts.remoteOnlyCount ?? 0,
+    })
   }
 
   /** Answers the question of the dialog: "Connect" gets the vault, "Cancel" goes back. */
