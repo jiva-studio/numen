@@ -18,6 +18,7 @@ import { SettingsDriver } from './settings.js'
 import { getShortFingerprint, ShareDriver } from './share.js'
 import type { SyncDriver } from './sync.js'
 import { SyncVaultsDriver } from './sync-vaults.js'
+import { WindowDriver } from './window.js'
 
 const SYNC_PLUGIN = 'md.numen.tools.sync'
 const PLUGIN_NAME = 'Numen Sync'
@@ -258,7 +259,12 @@ export class SharedReaderDriver {
       expect(reader.lastError).toContain(text)
       return
     }
-    await expect(scenario.page.getByText(text, { exact: true })).toBeVisible({ timeout: ARRIVAL_LIMIT_MS })
+    const dialog = scenario.page.getByRole('dialog')
+    if (await dialog.isVisible()) {
+      await expect(dialog.getByText(text, { exact: true })).toBeVisible({ timeout: ARRIVAL_LIMIT_MS })
+      return
+    }
+    await new WindowDriver(scenario).expectMessage(text)
   }
 
   async remove(): Promise<void> {

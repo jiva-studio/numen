@@ -78,7 +78,7 @@ export class ShareDriver {
       error = (await alert.allTextContents()).at(0)?.trim()
       return error !== undefined || (await reader.isVisible())
     }, { timeout: SHARE_LIMIT_MS }).toBe(true)
-    await this.close()
+    if (error === undefined) await this.close()
     return error
   }
 
