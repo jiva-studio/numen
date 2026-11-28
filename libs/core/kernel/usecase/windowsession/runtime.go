@@ -2,15 +2,18 @@ package windowsession
 
 import (
 	"context"
+	"sync"
 	"sync/atomic"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Runtime is what every scenario of one window reads and writes: the vault shown, how far the passes
 // behind it got and the model the vault is read under. The zero value is a window that shows no vault.
 type Runtime struct {
-	vault atomic.Pointer[domain.Vault]
+	vaultMu sync.Mutex
+	vault   atomic.Pointer[domain.Vault]
 
 	isReady      atomic.Bool
 	failure      reason
@@ -49,7 +52,20 @@ func (r *Runtime) GetCurrentVault() domain.Vault {
 	return domain.Vault{}
 }
 
-func (r *Runtime) SetVault(v domain.Vault) { r.vault.Store(&v) }
+func (r *Runtime) SetVault(v domain.Vault) {
+	r.vaultMu.Lock()
+	defer r.vaultMu.Unlock()
+	r.vault.Store(&v)
+}
+
+// PublishVaultChange sends a change for the vault the window has open.
+func (r *Runtime) PublishVaultChange(id domain.VaultID, change window.Change, changes Changes) {
+	r.vaultMu.Lock()
+	defer r.vaultMu.Unlock()
+	if current := r.GetCurrentVault(); id != "" && current.Path != "" && current.ID == id {
+		changes.Publish(change)
+	}
+}
 
 // IsReady is whether the first read of the vault is done.
 func (r *Runtime) IsReady() bool { return r.isReady.Load() }
