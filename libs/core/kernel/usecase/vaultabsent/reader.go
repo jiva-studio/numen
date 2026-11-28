@@ -4,18 +4,18 @@ import (
 	"context"
 	"errors"
 	"io"
-	"io/fs"
 	pathpkg "path"
 	"slices"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
-// reader is one vault's inner reader with the entries of its registry. A file whose bytes are held
+// reader is one vault's inner reader with the entries of its registry. A file present in the vault
 // wins over the entry of the same path.
 type reader struct {
 	inner  vaultport.VaultReader
@@ -24,9 +24,9 @@ type reader struct {
 }
 
 func (r reader) WalkFiles(ctx context.Context, fn func(domain.FileStat) error) error {
-	held := map[string]bool{}
+	presentPaths := map[string]bool{}
 	err := r.inner.WalkFiles(ctx, func(stat domain.FileStat) error {
-		held[stat.Path] = true
+		presentPaths[stat.Path] = true
 		return fn(stat)
 	})
 	if err != nil {
@@ -37,7 +37,7 @@ func (r reader) WalkFiles(ctx context.Context, fn func(domain.FileStat) error) e
 		return err
 	}
 	for _, entry := range entries {
-		if held[entry.Path] {
+		if presentPaths[entry.Path] {
 			continue
 		}
 		if err := fn(getStat(entry)); err != nil {
@@ -49,7 +49,7 @@ func (r reader) WalkFiles(ctx context.Context, fn func(domain.FileStat) error) e
 
 func (r reader) List(ctx context.Context, folder string) ([]domain.Entry, error) {
 	entries, err := r.inner.List(ctx, folder)
-	isMissing := errors.Is(err, fs.ErrNotExist)
+	isMissing := errors.Is(err, edit.ErrNotExist)
 	if err != nil && !isMissing {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func (r reader) List(ctx context.Context, folder string) ([]domain.Entry, error)
 	}
 	merged := mergeFolder(entries, absent, folder)
 	if isMissing && len(merged) == 0 {
-		return nil, fs.ErrNotExist
+		return nil, edit.ErrNotExist
 	}
 	return merged, nil
 }
@@ -82,7 +82,7 @@ func (r reader) Open(ctx context.Context, path string) (io.ReadSeekCloser, error
 
 func (r reader) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
 	stat, err := r.inner.StatFile(ctx, path)
-	if !errors.Is(err, fs.ErrNotExist) {
+	if !errors.Is(err, edit.ErrNotExist) {
 		return stat, err
 	}
 	entry, isListed, lookupErr := r.absent.GetAbsentFile(ctx, r.vault, path)
@@ -96,7 +96,7 @@ func (r reader) StatFile(ctx context.Context, path string) (domain.FileStat, err
 }
 
 func (r reader) getReadError(ctx context.Context, path string, readErr error) error {
-	if !errors.Is(readErr, fs.ErrNotExist) {
+	if !errors.Is(readErr, edit.ErrNotExist) {
 		return readErr
 	}
 	_, isListed, err := r.absent.GetAbsentFile(ctx, r.vault, path)
