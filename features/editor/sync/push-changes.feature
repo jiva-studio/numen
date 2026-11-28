@@ -12,7 +12,7 @@ Feature: Receive changes within seconds
 
   Rule: A change reaches the other computer within seconds
 
-    @live
+    @stand
     Scenario: A new note appears on the second computer
       When the person writes the note "Shopping list" with the text "milk" in the vault "Test"
       Then the second computer has the note "Shopping list" with the text "milk" within "5" seconds

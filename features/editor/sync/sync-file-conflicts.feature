@@ -70,7 +70,7 @@ Feature: Sync a file changed on two computers
 
   Rule: Two names that differ only in letter case are not both synced
 
-    @live
+    @stand
     Scenario: A file whose name differs only in case is not synced
       Given the person adds the file "Papers/Report.pdf" to the vault "Test"
       And the second computer has the same file "Papers/Report.pdf" in its vault "Copy"

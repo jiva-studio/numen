@@ -16,13 +16,13 @@ Feature: Numen Sync plan change
 
   Rule: An active subscription changes its plan
 
-    @live
+    @stand
     Scenario: The subscription shows the smaller plan after the change
       Given the person changes the plan to "Pro"
       When the person changes the plan to "Plus"
       Then the subscription shows the plan "Plus" with 100 GB
 
-    @live
+    @stand
     Scenario: The plan that is bought is shown as current and is not offered
       When the person opens the page "Identity and licenses"
       Then the page offers to change the plan to "Plus"
@@ -38,19 +38,19 @@ Feature: Numen Sync plan change
 
   Rule: The person confirms the change
 
-    @live
+    @stand
     Scenario: The person is asked before the plan changes
       When the person wants to change the plan to "Pro"
       Then the person is told "Switch to Pro?"
       And the person is told "Charged now"
 
-    @live
+    @stand
     Scenario: The plan changes once the person confirms
       Given the person wants to change the plan to "Pro"
       When the person confirms the switch to "Pro"
       Then the subscription shows the plan "Pro" with 250 GB
 
-    @live
+    @stand
     Scenario: A cancelled change keeps the plan
       When the person wants to change the plan to "Pro"
       And the person cancels the switch

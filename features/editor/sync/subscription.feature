@@ -14,12 +14,12 @@ Feature: Numen Sync subscription
 
   Rule: The page "Identity and licenses" shows the subscription
 
-    @live
+    @stand
     Scenario: A new identity has no subscription
       When the person opens the page "Identity and licenses"
       Then the page offers to buy the subscription
 
-    @live
+    @stand
     Scenario: A payment that is not made leaves the identity without a subscription
       Given the person opens the page "Identity and licenses"
       When the person opens the payment page without paying
@@ -27,7 +27,7 @@ Feature: Numen Sync subscription
 
   Rule: The subscription needs an identity and a server that answers
 
-    @live
+    @stand
     Scenario: A subscription is not offered without an identity
       Given the person deletes the identity from this device
       When the person opens the page "Identity and licenses"

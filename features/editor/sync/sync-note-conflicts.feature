@@ -99,7 +99,7 @@ Feature: Sync a note changed on two computers
       And the second computer has the note "Groceries" with the text "eggs" in its vault "Copy"
       And the vault "Test" has no conflict copy of the note "Groceries"
 
-    @live
+    @stand
     Scenario: A note renamed on one computer makes no conflict on the other
       Given the person writes the note "Shopping list" with the text "milk" in the vault "Test"
       And the second computer has the note "Shopping list" with the text "milk" in its vault "Copy"

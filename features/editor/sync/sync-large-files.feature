@@ -11,7 +11,7 @@ Feature: Sync large files between computers
 
   Rule: A large file arrives whole
 
-    @live
+    @stand
     Scenario: A large file appears on the second computer
       When the person adds the file "Videos/Trip.mp4" of 70 MB to the vault "Test"
       Then the second computer has the same file "Videos/Trip.mp4" in its vault "Copy"
