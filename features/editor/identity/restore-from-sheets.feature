@@ -10,23 +10,37 @@ Feature: Restore an identity from two sheets
     Given the empty vault "Test"
     And the application "editor" starts
     And the person creates an identity
-    And the person downloads the recovery kit
-    And the person deletes the identity from this device
 
   Rule: Two sheets restore the same identity
 
     Scenario: Two sheets give back the same identity
+      Given the person downloads the recovery kit
+      And the person deletes the identity from this device
       When the person restores the identity from the sheets "2 and 3"
       Then this device has an identity
       And the identity fingerprint is the same as before
 
     Scenario: The sheets and the words give the same identity
-      Given the person restores the identity from the sheets "1 and 2"
+      Given the person downloads the recovery kit
+      And the person deletes the identity from this device
+      And the person restores the identity from the sheets "1 and 2"
       And the person deletes the identity from this device
       When the person restores the identity from its recovery words
       Then the identity fingerprint is the same as before
 
+    Scenario: Two sheets give back the same identity after enrollment
+      Given this device is signed in to the sync server
+      And the person downloads the recovery kit
+      And the person deletes the identity from this device
+      When the person restores the identity from the sheets "2 and 3"
+      Then this device has an identity
+      And the identity fingerprint is the same as before
+
   Rule: One sheet restores nothing
+
+    Background:
+      Given the person downloads the recovery kit
+      And the person deletes the identity from this device
 
     Scenario: One sheet is refused
       When the person restores the identity from the sheets "1"

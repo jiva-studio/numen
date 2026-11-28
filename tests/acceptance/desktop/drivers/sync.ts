@@ -203,6 +203,14 @@ export class SyncDriver {
     return readDevices(this.requireStack(), this.identity.getWords())
   }
 
+  async printRegistrationCount(): Promise<void> {
+    try {
+      console.log('[sheet-debug] registered devices', (await this.readDevices()).length)
+    } catch {
+      console.log('[sheet-debug] server registration read failed')
+    }
+  }
+
   async expectSessionOfDevice(fingerprint: string): Promise<void> {
     await expect.poll(() => this.readDevices(), { timeout: DEVICE_LIST_TIMEOUT_MS }).toContain(fingerprint)
   }

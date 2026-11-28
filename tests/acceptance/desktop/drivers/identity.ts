@@ -5,6 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, type Locator } from 'playwright/test'
+import { callRPC } from '../../../e2e/desktop/tests/support/vault.js'
 import {
   KIT_FILE,
   planAnswers,
@@ -236,7 +237,15 @@ export class IdentityDriver {
 
   async restoreFromSheets(numbers: string, mistakeSheet?: number): Promise<void> {
     const texts = planSheetTexts(this.sheets, readSheetNumbers(numbers), mistakeSheet)
-    await this.restoreSheets(texts)
+    try {
+      await this.restoreSheets(texts)
+    } finally {
+      const result = await callRPC(this.scenario.page.request, 'IdentityService/GetIdentity', {})
+      console.log('[sheet-debug] native GetIdentity', {
+        hasIdentity: result['identity'] !== undefined,
+        code: String(result['error'] ?? 'none'),
+      })
+    }
   }
 
   async expectIdentity(has: boolean): Promise<void> {

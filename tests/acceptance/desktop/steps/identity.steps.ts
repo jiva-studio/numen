@@ -61,6 +61,7 @@ Then('the identity fingerprint is the same as before', async ({ person }) => {
 
 When('the person downloads the recovery kit', async ({ person }) => {
   await person.identity.download()
+  if (person.sync.isStarted()) await person.sync.printRegistrationCount()
 })
 
 When('the person downloads the recovery kit again with the recovery words', async ({ person }) => {
