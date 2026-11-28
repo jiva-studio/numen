@@ -211,11 +211,6 @@ export class SyncDriver {
     await expect.poll(() => this.readDevices(), { timeout: DEVICE_LIST_TIMEOUT_MS }).not.toContain(fingerprint)
   }
 
-  /** Expects the account of the identity on the server: the first sign-in of a device makes it. */
-  async expectSignedIn(): Promise<void> {
-    await expect.poll(async () => (await this.readDevices()).length, { timeout: DEVICE_LIST_TIMEOUT_MS }).toBeGreaterThan(0)
-  }
-
   /** Expects the server to know no account of the identity. The step before it names the warning the plugin shows when it does not sign in, so the plugin has tried by now. */
   async expectNotSignedIn(): Promise<void> {
     await this.expectSettled()
