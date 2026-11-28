@@ -10,6 +10,7 @@ import { ApplicationDriver } from './application.js'
 import { FileTreeDriver } from './file-tree.js'
 import { IdentityDriver } from './identity.js'
 import { readSyncWarnings } from './notices.js'
+import { PaletteDriver } from './palette.js'
 import { SubscriptionDriver } from './subscription.js'
 import { Scenario } from './scenario.js'
 import { SettingsDriver } from './settings.js'
@@ -211,7 +212,7 @@ export class SharedReaderDriver {
   async createNote(name: ReaderName, vault: string, title: string): Promise<void> {
     const reader = await this.showVault(name, vault)
     await reader.application.runCommand('Create note')
-    await reader.application.enterText(title)
+    await new PaletteDriver(reader.scenario).answer([['Name', title]])
   }
 
   /** Tries to share the shared vault with another reader; the dialog or the page tells why it cannot. */
