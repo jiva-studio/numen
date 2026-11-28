@@ -54,6 +54,33 @@ func (u MoveFile) Execute(ctx context.Context, v domain.Vault, from, to string) 
 	return moved, false, err
 }
 
+func (u MoveFile) moveAlias(ctx context.Context, v domain.Vault, from, to, hash string) (int, error) {
+	if err := vaultport.CheckWrite(ctx, v); err != nil {
+		return 0, err
+	}
+	release, err := u.admission.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer release()
+	mover, err := u.notes.writers.OpenFileMover(v)
+	if err != nil {
+		return 0, err
+	}
+	if err := mover.MoveFileWithHash(ctx, from, to, hash, true); err != nil {
+		return 0, err
+	}
+	target := pathpkg.Join(pathpkg.Dir(from), pathpkg.Base(to))
+	if target == from {
+		return 1, nil
+	}
+	err = u.notes.sources.MoveSources(ctx, v.ID, from, target)
+	if isIndexOutdated(u.follow, err) {
+		err = nil
+	}
+	return 1, err
+}
+
 func (u MoveFile) move(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, error) {
 	res := domain.MoveResult{From: from, To: to}
 	if from == to {

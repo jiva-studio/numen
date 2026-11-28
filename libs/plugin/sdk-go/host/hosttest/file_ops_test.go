@@ -94,6 +94,31 @@ func TestMoveFileWithABaselineRefusesAFileThatChangedSinceAndMovesOneThatDidNot(
 	}
 }
 
+func TestMoveFileWithADestinationBaselineKeepsSeparateFiles(t *testing.T) {
+	v := hosttest.New("Documents")
+	const from, to = "Report.md", "report.md"
+	v.WriteFile(from, "source")
+	v.WriteFile(to, "destination")
+	baseline := statOf(t, v, to)
+
+	if _, err := v.MoveFile(t.Context(), from, to, &baseline); !errors.Is(err, host.ErrAlreadyExists) {
+		t.Errorf("error = %v, want ErrAlreadyExists", err)
+	}
+	if got, _ := v.ReadContent(to); got != "destination" {
+		t.Errorf("destination = %q, want its own contents", got)
+	}
+	v.Remove(to)
+	if _, err := v.MoveFile(t.Context(), from, to, &baseline); !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("error = %v, want ErrNotExist", err)
+	}
+	if got, _ := v.ReadContent(from); got != "source" {
+		t.Errorf("source = %q, want its own contents", got)
+	}
+	if _, isPresent := v.ReadContent(to); isPresent {
+		t.Error("the missing destination reappeared")
+	}
+}
+
 func TestRemoveFileMovesAFileToTheTrashAndDestroysNothing(t *testing.T) {
 	v := newDocuments()
 

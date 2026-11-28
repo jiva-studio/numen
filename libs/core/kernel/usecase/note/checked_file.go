@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -72,25 +74,28 @@ func hashFile(ctx context.Context, reader vaultport.VaultReader, path string) (_
 	return domain.HashReader(file)
 }
 
-// FileMove moves a file or a folder inside the vault.
-type FileMove interface {
+type fileMove interface {
 	Execute(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, bool, error)
+	moveAlias(ctx context.Context, v domain.Vault, from, to, hash string) (int, error)
 }
 
 // MoveCheckedFile moves a file, or a folder with everything under it, once the file matches the baseline the caller
 // read, and counts the files that moved.
 type MoveCheckedFile struct {
-	move    FileMove
+	move    fileMove
 	readers vaultport.VaultReaders
 }
 
-func NewMoveChecked(move FileMove, readers vaultport.VaultReaders) MoveCheckedFile {
+func NewMoveChecked(move fileMove, readers vaultport.VaultReaders) MoveCheckedFile {
 	return MoveCheckedFile{move: move, readers: readers}
 }
 
 // Execute returns edit.ErrStale for a file that changed since the baseline, and edit.ErrNotExist for a path with
 // no file.
 func (u MoveCheckedFile) Execute(ctx context.Context, v domain.Vault, from, to string, baseline *domain.FileStat) (int, error) {
+	if isDestinationBaseline(from, to, baseline) {
+		return u.move.moveAlias(ctx, v, from, to, baseline.Hash)
+	}
 	count, err := countMatchingFiles(ctx, u.readers, v, from, baseline)
 	if err != nil {
 		return 0, err
@@ -103,6 +108,13 @@ func (u MoveCheckedFile) Execute(ctx context.Context, v domain.Vault, from, to s
 		return 0, err
 	}
 	return count, nil
+}
+
+func isDestinationBaseline(from, to string, baseline *domain.FileStat) bool {
+	if baseline == nil || baseline.Hash == "" || baseline.Path == from {
+		return false
+	}
+	return norm.NFC.String(baseline.Path) == norm.NFC.String(to)
 }
 
 // RemoveCheckedFile moves a file matching the baseline to the trash. A nil baseline allows folders and returns

@@ -48,7 +48,7 @@ func TestMoveFileWithHashKeepsTheSourceWhenCanceled(t *testing.T) {
 			defer cancel()
 			canceling := &cancelAfterChecks{Context: ctx, cancel: cancel, cancelOnCheck: example.cancelOnCheck}
 
-			err := writer.MoveFileWithHash(canceling, "n.md", "next.md", domain.HashContent([]byte(example.content)))
+			err := writer.MoveFileWithHash(canceling, "n.md", "next.md", domain.HashContent([]byte(example.content)), false)
 
 			if !errors.Is(err, context.Canceled) {
 				t.Errorf("move returned %v, want context.Canceled", err)
