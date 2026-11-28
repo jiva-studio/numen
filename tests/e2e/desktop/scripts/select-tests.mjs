@@ -74,11 +74,13 @@ export const PLUGIN_TESTS = {
 }
 
 /** The scenarios and the code that runs them. */
-const isAcceptanceInput = (file) => /^(features|tests\/acceptance)\//.test(file) && !isDocumentation(file)
+const isAcceptanceInput = (file) =>
+  file === '.github/workflows/desktop-acceptance.yml' ||
+  (/^(features|tests\/acceptance)\//.test(file) && !isDocumentation(file))
 
 /** Paths the desktop window and its tests are built from; a change elsewhere runs no test. */
 const DESKTOP =
-  /^(apps\/desktop\/|libs\/|plugins\/|tests\/e2e\/desktop\/|tests\/vault\/|tools\/(build-plugin-index|shared)\/|\.github\/(workflows\/desktop-e2e\.yml$|actions\/(setup-playwright|setup-webkit|cache-apt|build-ui|fetch-e2e-build)\/|scripts\/(hash|run)-e2e-build\.sh$)|(Makefile|package\.json|package-lock\.json|go\.work(\.sum)?|\.node-version)$)/
+  /^(apps\/desktop\/|libs\/|plugins\/|tests\/e2e\/desktop\/|tests\/vault\/|tools\/(build-plugin-index|shared)\/|\.github\/(workflows\/desktop-e2e(-build)?\.yml$|actions\/(setup-playwright|setup-webkit|cache-apt|build-ui|fetch-e2e-build)\/|scripts\/(hash|run)-e2e-build\.sh$)|(Makefile|package\.json|package-lock\.json|go\.work(\.sum)?|\.node-version)$)/
 
 /** Unit tests, stories and linter or unit-test configs outside the e2e suite. */
 const NON_E2E_TEST_OR_CONFIG =
