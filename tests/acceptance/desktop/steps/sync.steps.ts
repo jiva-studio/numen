@@ -217,6 +217,18 @@ Then('the synced vault {string} does not hold the note {string}', async ({ perso
   await person.computers.expectHeld(synced, title, undefined)
 })
 
+Given('both computers download files as soon as they arrive', ({ person }) => {
+  person.sync.downloadFilesAtOnce()
+})
+
+Then('{computer} sees the file {string} in {owned} with its contents in the cloud', async ({ person }, computer: ComputerName, filePath: string, vault: string) => {
+  await person.files.expectFileInCloud(computer, filePath, vault)
+})
+
+When('{computer} opens the synced file {string}', async ({ person }, computer: ComputerName, filePath: string) => {
+  await person.files.openFile(computer, filePath)
+})
+
 Then('{holder} has the same file {string}{inside}', async ({ person }, holder: Holder, filePath: string, vault: string | undefined) => {
   await person.files.expectSameFile(holder, filePath, vault)
 })

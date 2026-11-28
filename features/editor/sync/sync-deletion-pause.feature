@@ -8,7 +8,8 @@ Feature: Pause the sync when many files are removed
   So that one slip does not empty both computers
 
   Background:
-    Given the person has the synced vault "Test" on two computers
+    Given both computers download files as soon as they arrive
+    And the person has the synced vault "Test" on two computers
 
   Rule: Numen Sync asks before it sends the removal of many files
 

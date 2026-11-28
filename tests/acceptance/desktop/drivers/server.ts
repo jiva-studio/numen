@@ -85,7 +85,7 @@ export interface ServerOptions {
   readonly environment: readonly EnvironmentSetting[]
   readonly programs: readonly string[]
   readonly isLive: boolean
-  readonly pluginSettings: Readonly<Record<string, Readonly<Record<string, string | number>>>>
+  readonly pluginSettings: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>
   readonly hasPlaintextKeyFile: boolean
   readonly identity?: { readonly computer: IdentityComputer; readonly seed: IdentitySeed }
 }

@@ -1,11 +1,12 @@
 /** Files of any kind and size on the two computers, the breaks of the connection while they travel, and the answer to a paused removal. */
 import path from 'node:path'
 import { expect } from 'playwright/test'
-import { callRPC } from '../../../e2e/desktop/tests/support/vault.js'
+import { callRPC, revealTreeRow } from '../../../e2e/desktop/tests/support/vault.js'
 import type { ComputerDriver, ComputerName, Holder, Place } from './computer.js'
 import { appendToFixture, buildFixture } from './file-fixtures.js'
 import type { SyncDriver } from './sync.js'
 import type { SyncVaultsDriver } from './sync-vaults.js'
+import { TabDriver } from './tabs.js'
 import { getSampleKind } from './vault-files.js'
 
 /** A file arrives within a few passes of the plugin on both computers; a big one takes longer. */
@@ -80,6 +81,19 @@ export class SyncedFilesDriver {
 
   async expectSameFileAsSecond(vault: string, filePath: string): Promise<void> {
     await this.expectSameBytes(this.computers.getPlace('first', vault), this.computers.getPlace('second', undefined), filePath)
+  }
+
+  async expectFileInCloud(computer: ComputerName, filePath: string, vault: string): Promise<void> {
+    const { world, vault: name } = this.computers.getPlace(computer, vault)
+    const scenario = this.computers.getScenario(computer)
+    await scenario.ensureWorkspace()
+    await scenario.closePalette()
+    await revealTreeRow(scenario.page, filePath)
+    expect(world.readBytes(name, filePath)).toBeUndefined()
+  }
+
+  async openFile(computer: ComputerName, filePath: string): Promise<void> {
+    await new TabDriver(this.computers.getScenario(computer)).openFile(filePath)
   }
 
   async expectFileCount(holder: Holder, count: number, folder: string, vault: string | undefined): Promise<void> {

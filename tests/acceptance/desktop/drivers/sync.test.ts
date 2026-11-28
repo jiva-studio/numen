@@ -122,9 +122,24 @@ describe('stand isolation', () => {
     for (const profile of [scenario, second]) {
       expect(profile.setPluginSetting).toHaveBeenCalledWith(SYNC_PLUGIN, 'server', 'http://127.0.0.1:18787')
       expect(profile.setPluginSetting).toHaveBeenCalledWith(SYNC_PLUGIN, 'epochRootKey', currentKey)
+      expect(profile.setPluginSetting).not.toHaveBeenCalledWith(SYNC_PLUGIN, 'downloadOnDemand', expect.anything())
       expect(profile.usePlaintextKeyFile).toHaveBeenCalledOnce()
     }
     expect(readRootKey).toHaveBeenCalledOnce()
+  })
+
+  it('downloads at once on both computers when the scenario asks for it', async () => {
+    vi.spyOn(OwnStack.prototype, 'readRootKey').mockResolvedValue(currentKey)
+    const { sync, scenario } = createDriver()
+    const second = { setPluginSetting: vi.fn(), usePlaintextKeyFile: vi.fn() }
+
+    await sync.prepareStand()
+    sync.downloadFilesAtOnce()
+    sync.setPlugin(second as unknown as Scenario)
+
+    for (const profile of [scenario, second]) {
+      expect(profile.setPluginSetting).toHaveBeenCalledWith(SYNC_PLUGIN, 'downloadOnDemand', false)
+    }
   })
 
   it('recreates the stand after a server control step fails', async () => {

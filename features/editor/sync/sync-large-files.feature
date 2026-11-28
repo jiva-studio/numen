@@ -7,7 +7,8 @@ Feature: Sync large files between computers
   So that I do not send it again from the start
 
   Background:
-    Given the person has the synced vault "Test" on two computers
+    Given both computers download files as soon as they arrive
+    And the person has the synced vault "Test" on two computers
 
   Rule: A large file arrives whole
 

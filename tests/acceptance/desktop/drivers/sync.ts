@@ -15,6 +15,7 @@ export const SYNC_PLUGIN = 'md.numen.tools.sync'
 /** The address the plugin signs in to is the one the server names as its own, and the key it trusts for the epochs of that server. */
 const SETTING_SERVER = 'server'
 const SETTING_ROOT_KEY = 'epochRootKey'
+const SETTING_ON_DEMAND = 'downloadOnDemand'
 /** How often the plugin asks the server for changes, so a scenario waits seconds and not half a minute. */
 const SYNC_INTERVAL_SECONDS = 1
 /** How long the plugin watches a removed file before it sends the removal, so a scenario waits a second and not a minute. */
@@ -111,6 +112,7 @@ export class SyncDriver {
   private startedAt = new Date()
   private own: OwnStack | undefined
   private isStandChanged = false
+  private isEagerDownload = false
   private deferredScenario: Scenario | undefined
   private readonly paused = new Map<Scenario, Set<number>>()
   private readonly removalTargets: RemovalTarget[] = []
@@ -172,10 +174,16 @@ export class SyncDriver {
     return this.seeded.seed
   }
 
+  downloadFilesAtOnce(): void {
+    this.scenario.setPluginSetting(SYNC_PLUGIN, SETTING_ON_DEMAND, false)
+    this.isEagerDownload = true
+  }
+
   /** Tells the plugin of a scenario where the sync server is, which key vouches for its epochs and how often to ask it. */
   setPlugin(scenario: Scenario): void {
     scenario.usePlaintextKeyFile()
     this.configurePlugin(scenario)
+    if (this.isEagerDownload) scenario.setPluginSetting(SYNC_PLUGIN, SETTING_ON_DEMAND, false)
   }
 
   private configurePlugin(scenario: Scenario): void {
