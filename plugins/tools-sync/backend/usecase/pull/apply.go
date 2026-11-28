@@ -173,10 +173,10 @@ func (r *run) removePreviousPath(ctx context.Context, previous transfer.FileReco
 	if hash != previous.BaseHash {
 		return nil
 	}
-	return r.trashPreviousFile(ctx, previous.Path, stat)
+	return r.removeFileAtBaseline(ctx, previous.Path, stat)
 }
 
-func (r *run) trashPreviousFile(ctx context.Context, path string, baseline domain.FileStat) error {
+func (r *run) removeFileAtBaseline(ctx context.Context, path string, baseline domain.FileStat) error {
 	_, err := r.moves.RemoveFile(ctx, path, &baseline)
 	if errors.Is(err, host.ErrNotExist) || errors.Is(err, host.ErrNotANote) || errors.Is(err, host.ErrStale) {
 		return nil
