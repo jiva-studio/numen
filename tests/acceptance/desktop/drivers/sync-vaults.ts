@@ -18,7 +18,6 @@ const FROM_CLOUD = 'Get a vault from the cloud'
 const CLOUD_VAULT = 'Vault in the cloud'
 const DEVICE_VAULT = 'Vault on this device'
 const GET = 'Get vault'
-const UP_TO_DATE = 'Up to date'
 /** The plugin reads the vaults when the card opens and asks the server every second: a vault is synced within this time. */
 const SYNC_LIMIT_MS = 20_000
 
@@ -89,10 +88,9 @@ export class SyncVaultsDriver {
     await expect(this.scenario.page.getByRole('dialog').getByText(text, { exact: true })).toBeVisible({ timeout: SYNC_LIMIT_MS })
   }
 
-  /** A vault that is got without a question shows as up to date, and no dialog is open. */
-  async expectNotAsked(): Promise<void> {
-    const panel = await this.show()
-    await expect(panel.getByText(UP_TO_DATE, { exact: true }).first()).toBeVisible({ timeout: SYNC_LIMIT_MS })
+  /** A vault connected without confirmation is listed and its dialog closes. */
+  async expectNotAsked(vault: string): Promise<void> {
+    await this.expectConnected(vault)
     await expect(this.scenario.page.getByRole('dialog')).toHaveCount(0)
   }
 

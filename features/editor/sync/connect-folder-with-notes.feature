@@ -48,6 +48,7 @@ Feature: Connect a folder that holds notes
       Given the second computer writes the note "Shopping list" with the text "bread" in its vault "Copy"
       And the second computer writes the note "Plan" with the text "tea" in its vault "Copy"
       And the person writes the note "Plan" with the text "eggs" in the vault "Test"
+      And the synced vault "Test" holds the note "Plan" with the text "eggs"
       When the second computer connects its vault "Copy" to the synced vault "Test"
       Then the second computer is asked to confirm "2 notes differ from the vault in the cloud. Get it anyway?"
 

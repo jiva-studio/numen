@@ -42,7 +42,7 @@ Feature: Connect a vault to Numen Sync
       Given the person syncs the vault "Test"
       And the sync settings list the synced vault "Test"
       When the person adds a copy of the vault "Test" as the vault "Copy"
-      Then the person is told "folder is a copy of a vault already added"
+      Then the window shows the message "folder is a copy of a vault already added"
 
   Rule: Numen Sync needs an identity to connect
 
