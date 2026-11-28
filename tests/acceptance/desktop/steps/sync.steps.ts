@@ -31,6 +31,10 @@ When('the sync server runs again', async ({ person }) => {
   await person.sync.resume()
 })
 
+Then('Numen Sync warns the person {string}', async ({ person }, text: string) => {
+  await person.notices.expectSyncWarning(text)
+})
+
 Then('the sync server holds no stored text {string}', async ({ person }, text: string) => {
   await person.sync.expectNoStoredText(text)
 })
