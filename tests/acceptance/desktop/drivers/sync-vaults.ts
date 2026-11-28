@@ -80,8 +80,14 @@ export class SyncVaultsDriver {
 
   /** Answers the question of the dialog: "Connect" gets the vault, "Cancel" goes back. */
   async answerConfirmation(answer: string): Promise<void> {
+    const dialog = this.scenario.page.getByRole('dialog', { name: FROM_CLOUD, exact: true })
     const name = answer === 'Connect' ? GET : answer
-    await this.scenario.page.getByRole('dialog').getByRole('button', { name, exact: true }).click({ timeout: SYNC_LIMIT_MS })
+    const button = dialog.getByRole('button', { name, exact: true })
+    await button.click({ timeout: SYNC_LIMIT_MS })
+    if (answer === 'Cancel') {
+      await expect(dialog.getByRole('button', { name: CLOUD_VAULT, exact: true })).toBeVisible()
+      await button.click()
+    }
   }
 
   async expectAskedToConfirm(text: string): Promise<void> {
