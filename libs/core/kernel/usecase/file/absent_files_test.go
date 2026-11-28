@@ -66,7 +66,7 @@ func getGuideEntry(content string) vault.AbsentFile {
 
 func (p phone) putEntry(t *testing.T, entry vault.AbsentFile) {
 	t.Helper()
-	if err := file.NewPutAbsentFiles(p.readers, p.absent).Execute(t.Context(), p.vault, []vault.AbsentFile{entry}); err != nil {
+	if err := file.NewPutAbsentFiles(p.readers, p.absent, nil).Execute(t.Context(), p.vault, []vault.AbsentFile{entry}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -102,9 +102,45 @@ func TestStoreAbsentFilesListsTheFileInTheRegistry(t *testing.T) {
 	}
 }
 
+func TestStoreAbsentFilesReportsTheListingAfterItIsVisible(t *testing.T) {
+	p := newPhone(t, nil)
+	reader, err := p.readers.Open(p.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := reader.List(t.Context(), "")
+	if err != nil || len(before) != 0 {
+		t.Fatalf("got %+v (%v), want the root to be empty before the listing", before, err)
+	}
+	reports := 0
+	put := file.NewPutAbsentFiles(p.readers, p.absent, func(id domain.VaultID, paths []string) {
+		reports++
+		if id != p.vault.ID || len(paths) != 1 || paths[0] != guidePath {
+			t.Errorf("reported vault %s and paths %v, want %s and %s", id, paths, p.vault.ID, guidePath)
+		}
+		root, err := reader.List(t.Context(), "")
+		if err != nil || len(root) != 1 || root[0].Path != "Books" || !root[0].IsFolder {
+			t.Errorf("got %+v (%v), want the folder visible when the change is reported", root, err)
+		}
+		books, err := reader.List(t.Context(), "Books")
+		if err != nil || len(books) != 1 || books[0].Path != guidePath || !books[0].IsAbsent {
+			t.Errorf("got %+v (%v), want the cloud file visible when the change is reported", books, err)
+		}
+	})
+	if err := put.Execute(t.Context(), p.vault, []vault.AbsentFile{getGuideEntry(guideContent)}); err != nil {
+		t.Fatal(err)
+	}
+	if reports != 1 {
+		t.Errorf("the window received %d changes, want 1", reports)
+	}
+	if p.hasBytes(guidePath) {
+		t.Fatal("the listed file already has local bytes")
+	}
+}
+
 func TestStoreAbsentFilesRefusesAPathWithAFileOfAnotherHash(t *testing.T) {
 	p := newPhone(t, map[string]string{guidePath: "my own notes in a file"})
-	err := file.NewPutAbsentFiles(p.readers, p.absent).Execute(t.Context(), p.vault, []vault.AbsentFile{getGuideEntry(guideContent)})
+	err := file.NewPutAbsentFiles(p.readers, p.absent, nil).Execute(t.Context(), p.vault, []vault.AbsentFile{getGuideEntry(guideContent)})
 	if !errors.Is(err, vault.ErrFilePresent) {
 		t.Fatalf("got %v, want ErrFilePresent", err)
 	}
