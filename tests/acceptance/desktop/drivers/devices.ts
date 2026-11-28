@@ -18,6 +18,7 @@ const USE_LINK = 'Use link'
 const LINK_THIS = 'Link device'
 const DECLINE = "Don't link"
 const JOIN = 'Use identity'
+const DONE = 'Done'
 const REVOKE = 'Remove'
 const THIS_DEVICE = 'This device'
 const REVOKED = 'Revoked'
@@ -122,15 +123,13 @@ export class DevicesDriver {
 
   private async joinWhereAsked(): Promise<void> {
     const dialog = this.getDialog()
+    if ((await dialog.count()) === 0) return
     const join = dialog.getByRole('button', { name: JOIN, exact: true })
-    try {
-      await expect
-        .poll(async () => ((await join.count()) > 0 ? 'asks' : (await dialog.count()) === 0 ? 'closed' : 'waiting'), { timeout: STEP_LIMIT_MS })
-        .not.toBe('waiting')
-    } catch {
-      return
-    }
-    if ((await join.count()) > 0) await join.click()
+    await join.click({ timeout: STEP_LIMIT_MS })
+    const done = dialog.getByRole('button', { name: DONE, exact: true })
+    await expect
+      .poll(async () => (await done.isVisible()) || (await dialog.count()) === 0, { timeout: STEP_LIMIT_MS })
+      .toBe(true)
   }
 
   private getRows(panel: Locator): Locator {
