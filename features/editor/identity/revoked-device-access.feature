@@ -17,6 +17,7 @@ Feature: A revoked device has no access
     Scenario: A revoked device does not get a new note
       Given the second computer connects its vault "Copy" to the synced vault "Test"
       When the person revokes the second computer
+      And the sync server no longer lets the second computer in
       And the person writes the note "List" with the text "eggs" in the vault "Test"
       Then the synced vault "Test" holds the note "List" with the text "eggs"
       And the second computer is without the note "List" in its vault "Copy"
@@ -24,6 +25,7 @@ Feature: A revoked device has no access
     Scenario: A revoked device does not write to the identity
       Given the second computer connects its vault "Copy" to the synced vault "Test"
       When the person revokes the second computer
+      And the sync server no longer lets the second computer in
       And the second computer writes the note "Bread" with the text "bread" in its vault "Copy"
       Then the synced vault "Test" does not hold the note "Bread"
       And the vault "Test" is without the note "Bread"
@@ -32,6 +34,7 @@ Feature: A revoked device has no access
       Given the person writes the note "Eggs" with the text "eggs" in the vault "Test"
       And the synced vault "Test" holds the note "Eggs" with the text "eggs"
       When the person revokes the second computer
+      And the sync server no longer lets the second computer in
       And the person writes the note "Milk" with the text "milk" in the vault "Test"
       And the second computer is linked to the identity of the person
       And the second computer connects its vault "Copy" to the synced vault "Test"
