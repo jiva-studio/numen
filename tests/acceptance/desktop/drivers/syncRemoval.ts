@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-export interface RemovalTarget {
+export interface FileTarget {
   readonly vaultId: string
   readonly fileId: string
 }
@@ -15,7 +15,7 @@ export function readRemoteVaultId(store: string): string {
   return link.remoteVaultId
 }
 
-export function readRemovalTarget(store: string, filePath: string): RemovalTarget {
+export function readFileTarget(store: string, filePath: string): FileTarget {
   const vaultId = readRemoteVaultId(store)
   const records = JSON.parse(fs.readFileSync(path.join(store, 'files.json'), 'utf8')) as {
     files?: readonly { readonly path: string; readonly fileId: string }[]

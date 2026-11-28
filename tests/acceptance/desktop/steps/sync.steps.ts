@@ -296,13 +296,20 @@ When('{computer} chooses {string}', async ({ person }, computer: ComputerName, a
   await person.computers.chooseSyncAction(computer, action)
 })
 
-When('the computers do not look for changes by themselves', async ({ person }) => {
-  await person.computers.stopLookingForChanges()
+When('the second computer waits for the server to tell it about changes', async ({ person }) => {
+  await person.computers.disableSecondPolling()
 })
 
 Given('the second computer goes offline for a moment', async ({ person }) => {
   await person.computers.dropConnection()
 })
+
+Then(
+  'the second computer receives {string} with text {string} within {int} seconds of the server storing it',
+  async ({ person }, title: string, text: string, seconds: number) => {
+    await person.computers.expectPushedNote(title, text, seconds)
+  },
+)
 
 Then(
   '{holder} has the note {string} with the text {string}{wait}',

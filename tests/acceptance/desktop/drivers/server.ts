@@ -250,12 +250,21 @@ export class Server {
     return isFirst ? [`-vault=${this.options.vault}`, ...common] : common
   }
 
+  private getSettingsFolder(): string {
+    return process.platform === 'darwin'
+      ? path.join(this.state, 'home', 'Library', 'Application Support', 'numen')
+      : path.join(this.state, 'config', 'numen')
+  }
+
+  readPluginSetting(pluginId: string, setting: string): unknown {
+    const saved = JSON.parse(fs.readFileSync(path.join(this.getSettingsFolder(), 'numen.json'), 'utf8')) as Partial<
+      Record<string, Record<string, unknown>>
+    >
+    return saved[pluginId]?.[setting]
+  }
+
   private writeSettings(standIns: Services['standIns']): void {
-    const home = path.join(this.state, 'home')
-    const folder =
-      process.platform === 'darwin'
-        ? path.join(home, 'Library', 'Application Support', 'numen')
-        : path.join(this.state, 'config', 'numen')
+    const folder = this.getSettingsFolder()
     fs.mkdirSync(folder, { recursive: true })
     if (this.options.identity !== undefined) writeSeedKeys(folder, this.options.identity.computer, this.options.identity.seed)
     const settings = standIns === undefined ? this.getLiveSettings() : {

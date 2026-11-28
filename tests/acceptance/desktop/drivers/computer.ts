@@ -11,7 +11,7 @@ import { SubscriptionDriver } from './subscription.js'
 import { DEFAULT_VAULT } from './rules.js'
 import { Scenario } from './scenario.js'
 import { SettingsDriver } from './settings.js'
-import { getIntervalSeconds, type SyncDriver } from './sync.js'
+import { getIntervalSeconds, SYNC_PLUGIN, type SyncDriver } from './sync.js'
 import type { World } from './world.js'
 import { SyncVaultsDriver } from './sync-vaults.js'
 
@@ -25,8 +25,6 @@ const CHECK_VAULT = 'Check'
 const SYNC_PLUGIN_NAME = 'Numen Sync'
 /** The setting that says how often a computer asks the sync server for changes. */
 const INTERVAL_SETTING = 'Sync interval'
-/** Both computers hold a stream open to the server once their plugin runs. */
-const STREAMS_OF_BOTH = 2
 /** An interval so long that a computer asks for changes only when the server tells it to. */
 const NO_LOOK_INTERVAL = '1 hour'
 const ADDRESS_PATTERN = /^(?:the|its) vault "([^"]+)"$/
@@ -97,7 +95,6 @@ interface FirstComputer {
   readonly subscription: SubscriptionDriver
   readonly sync: SyncDriver
   readonly vaults: SyncVaultsDriver
-  readonly settings: SettingsDriver
   readonly devices: DevicesDriver
 }
 
@@ -324,12 +321,13 @@ export class ComputerDriver {
     await expect.poll(() => world.readText(name, getNotePath(title))?.trimEnd(), { timeout }).toBe(text)
   }
 
-  /** Makes every computer ask for changes only when the server tells it to. */
-  async stopLookingForChanges(): Promise<void> {
-    const seconds = String(getIntervalSeconds(NO_LOOK_INTERVAL))
-    await this.owner.settings.set(INTERVAL_SETTING, seconds, SYNC_PLUGIN_NAME)
-    await this.requireSecond().settings.set(INTERVAL_SETTING, seconds, SYNC_PLUGIN_NAME)
-    await this.owner.sync.expectStreams(STREAMS_OF_BOTH)
+  /** Makes the second computer ask for changes only when the server tells it to. */
+  async disableSecondPolling(): Promise<void> {
+    const seconds = getIntervalSeconds(NO_LOOK_INTERVAL)
+    const second = this.requireSecond()
+    await second.settings.set(INTERVAL_SETTING, String(seconds), SYNC_PLUGIN_NAME)
+    await expect.poll(() => second.scenario.getServer().readPluginSetting(SYNC_PLUGIN, 'syncIntervalSeconds')).toBe(seconds)
+    await this.owner.sync.expectSettled()
   }
 
   /** Takes the second computer offline for a moment: the server ends its open connections and waits until none is open. */
@@ -341,6 +339,17 @@ export class ComputerDriver {
   async expectNoteWithin(holder: Holder, note: { title: string; text: string }, wait: Wait): Promise<void> {
     const timeout = wait.seconds === undefined ? ARRIVAL_LIMIT_MS : wait.seconds * 1000
     await this.expectNoteBy({ ...holder, vault: holder.vault ?? wait.vault }, note.title, note.text, timeout)
+  }
+
+  async expectPushedNote(title: string, text: string, seconds: number): Promise<void> {
+    const { world, vault } = this.getPlace('first', undefined)
+    const [committedAt, receivedAt] = await Promise.all([
+      this.owner.sync.waitForCommitTime(world.getFolder(vault), getNotePath(title)),
+      this.expectNoteBy({ computer: 'second', vault: undefined }, title, text, ARRIVAL_LIMIT_MS).then(() => Date.now()),
+    ])
+    const latency = receivedAt - committedAt
+    expect(latency, 'the recipient read the note after the stand committed it').toBeGreaterThanOrEqual(0)
+    expect(latency, 'time from the stand commit to the second computer reading the note').toBeLessThanOrEqual(seconds * 1000)
   }
 
   async expectConflictCopy(holder: Holder, title: string, text: string, vault: string | undefined): Promise<void> {
