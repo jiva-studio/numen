@@ -64,9 +64,11 @@ func openPluginVault(install pluginInstall, vaultDeps vaultParts,
 		return nil, err
 	}
 	refresh := createRefresh(vaultDeps, db, db.Notes())
-	index := indexing.NewUpdateIndex(func() indexing.Refresher { return refresh }).Execute
+	index := func(ctx context.Context, v domain.Vault, paths []string) error {
+		_, err := refresh.Execute(ctx, v, paths)
+		return err
+	}
 	useCases := createNoteUseCases(vaultDeps, db, index, noteViews{})
-	arranger := newArranger(useCases, db, hooks.Notes, current)
 	stores := derivedfile.PluginStores{Options: vaultconfig.Options{ServiceDir: install.ServiceDir}}
 	storeReaders := func(v domain.Vault, pluginID string) (pluginvault.StoreReader, error) {
 		return stores.Open(v, pluginID)
@@ -103,7 +105,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultParts,
 			Absent: hostvault.NewAbsent(file.NewAbsent(vaultDeps.Readers, vaultDeps.AbsentFiles, vaultDeps.Writers, index, hooks.ReportListed), storeReaders),
 		},
 		getPluginLookups(db),
-		arranger,
+		newArranger(useCases, db, hooks.Notes, current),
 		hostvault.Stores{
 			StoreReaders: storeReaders,
 			StoreWriters: storeWriters,
