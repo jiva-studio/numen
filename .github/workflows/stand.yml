@@ -54,7 +54,13 @@ jobs:
         run: |
           settings=$(bash tests/server/stack.sh fresh "$NUMEN_SYNC_OWN_STACK")
           eval "$settings"
-          .github/scripts/live-go-tests.sh "Go tests of plugins/tools-sync against a stack of their own" -p 1 -count=1 -timeout 10m             ./backend/internal/adapter/cloud/... ./backend/usecase/pull/... ./backend/usecase/restore/... ./backend/usecase/share/... ./backend/usecase/syncvault/...
+          .github/scripts/live-go-tests.sh "Go tests of plugins/tools-sync against a stack of their own" \
+            -p 1 -count=1 -timeout 10m \
+            ./backend/internal/adapter/cloud/... \
+            ./backend/usecase/pull/... \
+            ./backend/usecase/restore/... \
+            ./backend/usecase/share/... \
+            ./backend/usecase/syncvault/...
 
       - name: Reset the stand for acceptance
         run: bash tests/server/stack.sh fresh "$NUMEN_SYNC_OWN_STACK" > /dev/null
