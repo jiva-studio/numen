@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { expect } from 'playwright/test'
 import { removeSeed, makeSeed, type IdentitySeed } from './identity-seed.js'
 import type { IdentityDriver } from './identity.js'
-import { ENV_ROOT_KEY, expectTextNotStored, readDevices, readPlans, requireStack, type SyncStack } from './sync-stack.js'
+import { ENV_ROOT_KEY, expectTextNotStored, NO_STACK_MESSAGE, readDevices, readPlans, readStack, requireStack, type SyncStack } from './sync-stack.js'
 import type { Scenario } from './scenario.js'
 import { readRemovalTarget, type RemovalTarget } from './syncRemoval.js'
 import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
@@ -121,13 +121,25 @@ export class SyncDriver {
     private readonly identity: IdentityDriver,
   ) {}
 
-  /** Names the real sync server to the plugin, before the application starts. */
+  /** Routes the scenario to its disposable stack before any application starts. */
+  async prepareStand(): Promise<void> {
+    const stack = readStack()
+    if (stack === undefined) throw new Error(NO_STACK_MESSAGE)
+    await this.configureStack(stack)
+  }
+
+  /** Names the sync server and chooses the credentials file for the first computer. */
   async start(): Promise<void> {
-    const stack = requireStack()
+    if (!this.isStarted()) await this.configureStack(requireStack())
+    this.startedAt = new Date()
+    this.scenario.usePlaintextKeyFile()
+  }
+
+  private async configureStack(stack: SyncStack): Promise<void> {
     const rootKey = await this.getOwn()?.readRootKey()
     this.stack = rootKey === undefined ? stack : requireStack({ ...process.env, [ENV_ROOT_KEY]: rootKey })
     this.startedAt = new Date()
-    this.setPlugin(this.scenario)
+    this.configurePlugin(this.scenario)
   }
 
   isStarted(): boolean {
@@ -162,8 +174,12 @@ export class SyncDriver {
 
   /** Tells the plugin of a scenario where the sync server is, which key vouches for its epochs and how often to ask it. */
   setPlugin(scenario: Scenario): void {
-    const stack = this.requireStack()
     scenario.usePlaintextKeyFile()
+    this.configurePlugin(scenario)
+  }
+
+  private configurePlugin(scenario: Scenario): void {
+    const stack = this.requireStack()
     scenario.setPluginSetting(SYNC_PLUGIN, SETTING_SERVER, stack.url)
     scenario.setPluginSetting(SYNC_PLUGIN, SETTING_ROOT_KEY, stack.rootKey)
     scenario.setPluginSetting(SYNC_PLUGIN, 'syncIntervalSeconds', SYNC_INTERVAL_SECONDS)

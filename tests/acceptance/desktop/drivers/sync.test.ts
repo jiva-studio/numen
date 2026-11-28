@@ -3,7 +3,7 @@ import { BucketTransfer } from './bucketTransfer.js'
 import type { IdentityDriver } from './identity.js'
 import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
 import type { Scenario } from './scenario.js'
-import { ENV_ROOT_KEY, ENV_URL } from './sync-stack.js'
+import { ENV_ROOT_KEY, ENV_URL, NO_STACK_MESSAGE } from './sync-stack.js'
 import { findBackendPids, findChildBackendPids, getIntervalSeconds, parsePlans, SYNC_PLUGIN, SyncDriver } from './sync.js'
 
 const LISTING = [
@@ -99,6 +99,32 @@ describe('stand isolation', () => {
     expect(scenario.setPluginSetting).toHaveBeenCalledWith(SYNC_PLUGIN, 'epochRootKey', currentKey)
     expect(record).toHaveBeenCalledWith('file.pdf', 100)
     expect(reset).not.toHaveBeenCalled()
+  })
+
+  it('requires the disposable server before a stand application starts', async () => {
+    const { sync, scenario } = createDriver()
+    vi.stubEnv(ENV_URL, undefined)
+
+    await expect(sync.prepareStand()).rejects.toThrow(NO_STACK_MESSAGE)
+    expect(scenario.setPluginSetting).not.toHaveBeenCalled()
+  })
+
+  it('routes stand profiles before startup and lets the scenario choose storage', async () => {
+    const readRootKey = vi.spyOn(OwnStack.prototype, 'readRootKey').mockResolvedValue(currentKey)
+    const { sync, scenario } = createDriver()
+    const second = { setPluginSetting: vi.fn(), usePlaintextKeyFile: vi.fn() }
+
+    await sync.prepareStand()
+    expect(scenario.usePlaintextKeyFile).not.toHaveBeenCalled()
+    await sync.start()
+    sync.setPlugin(second as unknown as Scenario)
+
+    for (const profile of [scenario, second]) {
+      expect(profile.setPluginSetting).toHaveBeenCalledWith(SYNC_PLUGIN, 'server', 'http://127.0.0.1:18787')
+      expect(profile.setPluginSetting).toHaveBeenCalledWith(SYNC_PLUGIN, 'epochRootKey', currentKey)
+      expect(profile.usePlaintextKeyFile).toHaveBeenCalledOnce()
+    }
+    expect(readRootKey).toHaveBeenCalledOnce()
   })
 
   it('recreates the stand after a server control step fails', async () => {
