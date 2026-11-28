@@ -17,6 +17,11 @@ const GIB = 1024 ** 3
 const START_LIMIT_MS = 90_000
 const REMOVAL_LIMIT_MS = 20_000
 
+interface RetentionState {
+  readonly hasErasure: boolean
+  readonly vaultCount: number
+}
+
 const getAccountIdExpression = (fingerprint: string): string => {
   const account = fingerprint.replace(/ /g, '')
   if (!/^[0-9a-f]{32}$/i.test(account)) throw new Error('the stand needs a valid account fingerprint')
@@ -150,13 +155,20 @@ export class OwnStack {
     `)).trim()
   }
 
-  async hasErasedVaults(fingerprint: string, since: Date): Promise<boolean> {
+  async readRetentionState(fingerprint: string): Promise<RetentionState> {
     const account = getAccountIdExpression(fingerprint)
     const output = await this.runSQL(`
-      SELECT EXISTS (SELECT 1 FROM account_erasures WHERE account_id = ${account} AND erased_at >= '${since.toISOString()}'::timestamptz)
-      AND NOT EXISTS (SELECT 1 FROM vaults WHERE account_id = ${account})
+      SELECT json_build_object(
+        'hasErasure', EXISTS (SELECT 1 FROM account_erasures WHERE account_id = ${account}),
+        'vaultCount', (SELECT count(*) FROM vaults WHERE account_id = ${account})
+      )
     `)
-    return output.trim() === 't'
+    return JSON.parse(output) as RetentionState
+  }
+
+  async readRetentionLog(since: Date): Promise<string> {
+    const log = await this.compose(['logs', '--no-color', '--since', since.toISOString(), 'sync'])
+    return log.split('\n').filter((line) => line.includes('retention')).join('\n')
   }
 
   /** Sets the bytes the cloud holds for every account. */
