@@ -44,7 +44,10 @@ const diagnostics = async (scenario: Scenario): Promise<string> => {
   const plugin = entries.filter((entry) => entry.source === SYNC_PLUGIN)
   const matches = (message: string) => categories.filter(([, pattern]) => pattern.test(message)).map(([name]) => name)
   return JSON.stringify({
-    health: items.filter((item) => item.pluginId === SYNC_PLUGIN).map((item) => ({ key: item.key, detail: matches(item.detail ?? '') })),
+    health: items.filter((item) => item.pluginId === SYNC_PLUGIN).map((item) => ({
+      key: item.key,
+      detail: /^numen-diagnostic [a-z0-9*._,= -]+$/i.test(item.detail ?? '') ? item.detail : matches(item.detail ?? ''),
+    })),
     logs: plugin.slice(-20).map((entry) => matches((entry.message ?? '') + ' ' + Object.values(entry.propertiesJson ?? {}).join(' '))),
   })
 }

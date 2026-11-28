@@ -3,7 +3,12 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"strconv"
+	"strings"
+
+	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -150,7 +155,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	loop := syncvault.NewRunSync(syncvault.RunDeps{
 		Pass: pass, Host: p.vaults, State: p.state, Health: p.getHealth(), Clock: p.clock,
 		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloudSide, Health: p.getHealth()}),
-		Interval: r.interval.Get, Changed: r.wakes.WatchVaults(), Describe: errorwire.GetText, Report: logging.ReportPassFailure,
+		Interval: r.interval.Get, Changed: r.wakes.WatchVaults(), Describe: describeWarningProbe, Report: logging.ReportPassFailure,
 	})
 	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: cloudSide, Host: p.vaults, Links: p.state, Waker: r.wakes, Clock: p.clock, Jitter: jitter.NewSystem()})
 	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide}), p.clock)
@@ -206,3 +211,22 @@ func rotateDeps(deps syncvault.Deps) rotatevaultkeys.Deps {
 }
 
 func (p parts) getHealth() ports.Health { return besthealth.New(p.health, logging.Warn) }
+
+func describeWarningProbe(err error) string {
+	text := strings.ToLower(err.Error())
+	phase := "unspecified"
+	for _, candidate := range []string{"lock", "link", "crypto", "rename", "authors", "index", "shares", "wrap", "run"} {
+		if strings.HasPrefix(text, "probe "+candidate+":") {
+			phase = candidate
+			break
+		}
+	}
+	flag := "other"
+	for _, candidate := range []string{"connection refused", "connection reset", "unexpected eof", "eof", "context canceled", "deadline", "invalid content", "redirect", "protocol error", "non-200", "permission denied", "no such file", "not found", "unsupported", "no bearer", "unavailable", "internal", "unknown", "unauthenticated", "malformed", "read settings"} {
+		if strings.Contains(text, candidate) {
+			flag = strings.ReplaceAll(candidate, " ", "-")
+			break
+		}
+	}
+	return fmt.Sprintf("numen-diagnostic phase=%s code=%s reason=%s type=%T cause=%T unexpectedEOF=%t mapped=%t", phase, connect.CodeOf(err), flag, err, errors.Unwrap(err), errors.Is(err, io.ErrUnexpectedEOF), errorwire.GetText(err) != errorwire.GenericText)
+}

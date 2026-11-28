@@ -4,6 +4,7 @@ package syncvault
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -190,41 +191,47 @@ func NewSyncVault(deps Deps, steps Steps) *SyncVault {
 func (u *SyncVault) Execute(ctx context.Context, id domain.VaultID) error {
 	unlock, err := u.deps.Locker.LockVault(ctx, id)
 	if err != nil {
-		return err
+		return fmt.Errorf("probe lock: %w", err)
 	}
 	defer unlock()
 	link, err := u.deps.State.ReadLink(ctx, id)
 	if err != nil {
-		return err
+		return fmt.Errorf("probe link: %w", err)
 	}
 	if link.Kind == vaultlink.KindReceived {
 		return u.executeReceived(ctx, id)
 	}
 	if isForeign, err := ports.IsKeyForeign(ctx, u.deps.Crypto, link); isForeign || err != nil {
-		return u.dropForeign(ctx, id, isForeign, err)
+		if err := u.dropForeign(ctx, id, isForeign, err); err != nil {
+			return fmt.Errorf("probe crypto: %w", err)
+		}
+		return nil
 	}
 	if _, err := u.steps.Rename.Execute(ctx, id); err != nil {
-		return err
+		return fmt.Errorf("probe rename: %w", err)
 	}
 	authors, err := u.getAuthors(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("probe authors: %w", err)
 	}
 	if _, err := u.deps.Notes.GetNotes(id).EnsureIndexed(ctx); err != nil {
-		return err
+		return fmt.Errorf("probe index: %w", err)
 	}
 	shares, err := u.steps.Shares.Execute(ctx, id)
 	if err != nil {
-		return err
+		return fmt.Errorf("probe shares: %w", err)
 	}
 	p := &pass{
 		use: u, id: id, authors: authors, shares: shares, conflicts: nil, resolved: 0, clashes: nil, unverified: 0, verdict: restore.Same, epochID: nil,
 		isSent: false, isStaleEpoch: false,
 	}
 	if err := p.wrapKeysForShares(ctx); err != nil {
-		return err
+		return fmt.Errorf("probe wrap: %w", err)
 	}
-	return p.run(ctx)
+	if err := p.run(ctx); err != nil {
+		return fmt.Errorf("probe run: %w", err)
+	}
+	return nil
 }
 
 func (u *SyncVault) getAuthors(ctx context.Context) (trust.Authors, error) {
