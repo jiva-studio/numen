@@ -29,6 +29,8 @@ type Input struct {
 // Preview is the notes of both sides by how they meet, as sorted paths.
 type Preview struct {
 	Same, LocalOnly, RemoteOnly, Differ []string
+	LocalCount, RemoteCount             int
+	LocalEmpty, RemoteEmpty             int
 }
 
 // PreviewConnect reads both sides and sorts their notes.
@@ -47,7 +49,19 @@ func (u *PreviewConnect) Execute(ctx context.Context, in Input) (Preview, error)
 	if err != nil {
 		return Preview{}, err
 	}
-	return matchHeads(local, heads), nil
+	found := matchHeads(local, heads)
+	found.LocalCount, found.RemoteCount = len(local), len(heads)
+	for _, head := range local {
+		if head.Hash == "" {
+			found.LocalEmpty++
+		}
+	}
+	for _, head := range heads {
+		if head.Hash == "" {
+			found.RemoteEmpty++
+		}
+	}
+	return found, nil
 }
 
 func matchHeads(local, remote []ports.Head) Preview {

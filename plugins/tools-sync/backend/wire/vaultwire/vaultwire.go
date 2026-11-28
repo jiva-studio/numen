@@ -216,6 +216,10 @@ func (v *Connections) GetConnectPreview(ctx context.Context, request api.Preview
 		SameCount:       len(found.Same),
 		LocalOnlyCount:  len(found.LocalOnly),
 		RemoteOnlyCount: len(found.RemoteOnly),
+		LocalCount:      found.LocalCount,
+		RemoteCount:     found.RemoteCount,
+		LocalEmpty:      found.LocalEmpty,
+		RemoteEmpty:     found.RemoteEmpty,
 	}, err
 }
 

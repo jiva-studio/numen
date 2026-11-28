@@ -128,6 +128,10 @@ type PreviewConnectResponse struct {
 	SameCount       int `json:"sameCount,omitempty"`
 	LocalOnlyCount  int `json:"localOnlyCount,omitempty"`
 	RemoteOnlyCount int `json:"remoteOnlyCount,omitempty"`
+	LocalCount      int `json:"localCount,omitempty"`
+	RemoteCount     int `json:"remoteCount,omitempty"`
+	LocalEmpty      int `json:"localEmpty,omitempty"`
+	RemoteEmpty     int `json:"remoteEmpty,omitempty"`
 }
 
 // ConnectVaultResponse is the answer to a connection that went through.

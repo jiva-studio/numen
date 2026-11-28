@@ -72,28 +72,21 @@ export class SyncVaultsDriver {
   }
 
   async connectExisting(vault: string, synced: string): Promise<void> {
+    this.scenario.page.on('response', async (response) => {
+      if (!response.url().endsWith('/md.numen.tools.sync/PreviewConnect')) return
+      try {
+        const body = await response.json() as Record<string, unknown>
+        const keys = ['differCount', 'sameCount', 'localOnlyCount', 'remoteOnlyCount', 'localCount', 'remoteCount', 'localEmpty', 'remoteEmpty']
+        console.log('[preview-debug] result for', vault, synced, response.status(), Object.fromEntries(keys.map((key) => [key, Number(body[key] ?? 0)])))
+      } catch {
+        console.log('[preview-debug] response could not be read', response.status())
+      }
+    })
     const dialog = await this.openCloud()
     await (await this.getVaultChoice(dialog, CLOUD_VAULT, synced)).click({ timeout: SYNC_LIMIT_MS })
     await (await this.getVaultChoice(dialog, DEVICE_VAULT, vault)).click()
-    const preview = this.scenario.page.waitForResponse((response) => response.url().endsWith('/md.numen.tools.sync/PreviewConnect'))
+    console.log('[preview-debug] submit from', vault, synced)
     await dialog.getByRole('button', { name: GET, exact: true }).click()
-    const response = await preview
-    if (!response.ok()) {
-      console.log('[preview-debug] response', response.status())
-      return
-    }
-    const counts = await response.json() as {
-      differCount: number
-      sameCount?: number
-      localOnlyCount?: number
-      remoteOnlyCount?: number
-    }
-    console.log('[preview-debug] counts', {
-      differ: counts.differCount,
-      same: counts.sameCount ?? 0,
-      localOnly: counts.localOnlyCount ?? 0,
-      remoteOnly: counts.remoteOnlyCount ?? 0,
-    })
   }
 
   /** Answers the question of the dialog: "Connect" gets the vault, "Cancel" goes back. */
