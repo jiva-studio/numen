@@ -16,6 +16,6 @@ Feature: End the access to a shared folder
     And the reader has the note "Shopping list" with the text "milk" in the shared vault "Food"
     When the person removes the access of the device of the reader to the folder "Food"
     And the person writes the note "Food/Menu" with the text "soup" in the vault "Test"
-    Then the reader is told "The person stopped sharing this folder" in the shared vault "Food"
+    Then the reader is told "The owner ended this share" in the shared vault "Food"
     And the reader has the note "Shopping list" with the text "milk" in the shared vault "Food"
     And the reader does not have the file "Menu.md" in the shared vault "Food"
