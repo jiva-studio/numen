@@ -22,9 +22,18 @@ const buildRemovalFilter = ({ vaultId, fileId }: RemovalTarget): string => {
   return "(vault_id = decode('" + vaultId + "', 'hex') AND file_id = decode('" + fileId + "', 'hex'))"
 }
 
-const createCompose = (project: string): ComposeCommand =>
-  async (args: readonly string[], stdin?: string, options: ComposeOptions = {}): Promise<string> => {
+const createCompose = (project: string): ComposeCommand => {
+  const port = Number(process.env.NUMEN_SYNC_PORT_BASE ?? 8787)
+  const env = {
+    ...process.env,
+    NUMEN_SYNC_PORT_SERVER: String(port),
+    NUMEN_SYNC_PORT_PAYMENT: String(port + 1),
+    NUMEN_SYNC_PORT_CONTROL: String(port + 2),
+    NUMEN_SYNC_PORT_BUCKET: String(port + 3),
+  }
+  return async (args: readonly string[], stdin?: string, options: ComposeOptions = {}): Promise<string> => {
     const child = run('docker', ['compose', '-f', COMPOSE_FILE, '-p', project, ...args], {
+      env,
       timeout: options.timeout ?? 120_000,
       signal: options.signal,
       maxBuffer: 16 * 1024 * 1024,
@@ -32,6 +41,7 @@ const createCompose = (project: string): ComposeCommand =>
     child.child.stdin?.end(stdin)
     return (await child).stdout
   }
+}
 
 export class OwnStack {
   readonly bucketTransfer: BucketTransfer
@@ -68,10 +78,19 @@ export class OwnStack {
     await this.startServices()
   }
 
-  /** Returns the stand to a running state after a scenario. */
+  /** Recreates the stand after a scenario has changed its services or data. */
   async resetServer(): Promise<void> {
-    await this.bucketTransfer.reset()
-    await this.startServices()
+    try {
+      await this.bucketTransfer.reset()
+    } finally {
+      await this.compose(['down', '--volumes', '--remove-orphans'])
+      await this.compose(['up', '--detach', '--wait', '--pull', 'never'])
+    }
+  }
+
+  /** Reads the root key of the running stand, including after it was recreated. */
+  async readRootKey(): Promise<string> {
+    return (await this.compose(['run', '--rm', '--no-deps', '--entrypoint', 'cat', 'keys', '/keys/root-public.hex'])).trim()
   }
 
   private async startServices(): Promise<void> {

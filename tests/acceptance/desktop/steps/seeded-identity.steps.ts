@@ -8,7 +8,7 @@ const SYNCED_PLAN = 'prod_basic'
 
 const startFirstComputer = async (person: Person, vault: string): Promise<void> => {
   if (!person.scenario.hasWorld) person.vault.createEmptyVault(vault)
-  if (!person.sync.isStarted()) person.sync.start()
+  if (!person.sync.isStarted()) await person.sync.start()
   await person.computers.giveIdentity(SYNCED_PLAN)
   await person.application.startApplication('editor')
 }

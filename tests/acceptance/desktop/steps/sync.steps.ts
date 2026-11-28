@@ -2,9 +2,7 @@ import type { ComputerName, Holder, Wait } from '../drivers/computer.js'
 import type { PlanSpec } from '../drivers/sync.js'
 import { Given, Then, When } from '../support/bdd.js'
 
-Given('a sync server runs', ({ person }) => {
-  person.sync.start()
-})
+Given('a sync server runs', ({ person }) => person.sync.start())
 
 Then('this device is {signed} to the sync server', async ({ person }, isSignedIn: boolean) => {
   if (isSignedIn) await person.sync.expectSignedIn()
@@ -109,9 +107,7 @@ Then('{holder} has no conflict copy of the note {string}{inside}', async ({ pers
   await person.computers.expectNoConflictCopy(holder, title, vault)
 })
 
-Given('a sync server that sells subscriptions runs', ({ person }) => {
-  person.sync.startSellingSubscriptions()
-})
+Given('a sync server that sells subscriptions runs', ({ person }) => person.sync.startSellingSubscriptions())
 
 When('the subscription ended {int} days ago', async ({ person }, days: number) => {
   await person.sync.endSubscription(days)

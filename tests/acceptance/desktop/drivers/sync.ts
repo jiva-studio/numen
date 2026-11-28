@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { expect } from 'playwright/test'
 import { removeSeed, makeSeed, type IdentitySeed } from './identity-seed.js'
 import type { IdentityDriver } from './identity.js'
-import { expectTextNotStored, readDevices, readPlans, requireStack, type SyncStack } from './sync-stack.js'
+import { ENV_ROOT_KEY, expectTextNotStored, readDevices, readPlans, requireStack, type SyncStack } from './sync-stack.js'
 import type { Scenario } from './scenario.js'
 import { readRemovalTarget, type RemovalTarget } from './syncRemoval.js'
 import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
@@ -110,6 +110,7 @@ export class SyncDriver {
   private stack: SyncStack | undefined
   private startedAt = new Date()
   private own: OwnStack | undefined
+  private isStandChanged = false
   private deferredScenario: Scenario | undefined
   private readonly paused = new Map<Scenario, Set<number>>()
   private readonly removalTargets: RemovalTarget[] = []
@@ -121,8 +122,10 @@ export class SyncDriver {
   ) {}
 
   /** Names the real sync server to the plugin, before the application starts. */
-  start(): void {
-    this.stack = requireStack()
+  async start(): Promise<void> {
+    const stack = requireStack()
+    const rootKey = await this.getOwn()?.readRootKey()
+    this.stack = rootKey === undefined ? stack : requireStack({ ...process.env, [ENV_ROOT_KEY]: rootKey })
     this.startedAt = new Date()
     this.setPlugin(this.scenario)
   }
@@ -132,13 +135,13 @@ export class SyncDriver {
   }
 
   /** Names the server that sells subscriptions: the stand-in of the payment of the stack. */
-  startSellingSubscriptions(): void {
-    this.start()
+  async startSellingSubscriptions(): Promise<void> {
+    await this.start()
   }
 
   /** Names the server that sells the plans, and expects the stand-in of the payment to sell those, by name and size. */
   async startSellingPlans(plans: readonly PlanSpec[]): Promise<void> {
-    this.start()
+    await this.start()
     const sold = await readPlans(this.requireStack())
     for (const plan of plans) {
       expect(sold, `the stand-in sells the plan "${plan.name}" with ${plan.gigabytes} GB`).toContainEqual(plan)
@@ -228,18 +231,20 @@ export class SyncDriver {
       .toBe(true)
   }
 
-  /** Returns the stand and the computers to a running state and removes the seed files. */
+  /** Resumes suspended computers and removes their seed files. */
   async remove(): Promise<void> {
-    const tasks = await Promise.allSettled([
-      this.own?.resetServer(),
-      ...[...this.paused.keys()].map((scenario) => this.resumePlugin(scenario)),
-    ])
+    const tasks = await Promise.allSettled([...this.paused.keys()].map((scenario) => this.resumePlugin(scenario)))
     if (this.seeded !== undefined) {
       removeSeed(this.seeded.folder)
       this.seeded = undefined
     }
     const failures = tasks.flatMap((task) => (task.status === 'rejected' ? [task.reason as unknown] : []))
     if (failures.length > 0) throw new AggregateError(failures, 'the sync scenario cleanup failed')
+  }
+
+  /** Restores the scenario stand after its applications have closed. */
+  async resetStand(): Promise<void> {
+    if (this.isStandChanged) await this.own?.resetServer()
   }
 
   private requireStack(): SyncStack {
@@ -252,11 +257,22 @@ export class SyncDriver {
     return (head['processes'] ?? []) as ProcessRow[]
   }
 
-  private requireOwn(power: string): OwnStack {
+  private getOwn(): OwnStack | undefined {
     const project = process.env[ENV_OWN_STACK]
-    if (project === undefined || project === '') throw new Error(power + ': set ' + ENV_OWN_STACK + ' to the stand project for @stand')
-    this.own ??= new OwnStack(project)
+    if (project !== undefined && project !== '') this.own ??= new OwnStack(project)
     return this.own
+  }
+
+  private requireOwn(power: string): OwnStack {
+    const own = this.getOwn()
+    if (own === undefined) throw new Error(power + ': set ' + ENV_OWN_STACK + ' to the stand project for @stand')
+    return own
+  }
+
+  private controlStand(power: string): OwnStack {
+    const own = this.requireOwn(power)
+    this.isStandChanged = true
+    return own
   }
 
   private async findPluginPids(scenario: Scenario): Promise<number[]> {
@@ -292,15 +308,15 @@ export class SyncDriver {
   }
 
   async holdInCloud(gigabytes: number): Promise<void> {
-    await this.requireOwn('make the cloud hold gigabytes of notes').setUsage(gigabytes)
+    await this.controlStand('make the cloud hold gigabytes of notes').setUsage(gigabytes)
   }
 
   async deleteFromCloud(gigabytes: number): Promise<void> {
-    await this.requireOwn('delete gigabytes of notes from the cloud').addUsage(-gigabytes)
+    await this.controlStand('delete gigabytes of notes from the cloud').addUsage(-gigabytes)
   }
 
   async endSubscription(daysAgo: number): Promise<void> {
-    await this.requireOwn('end the subscription of one account some days ago').endSubscriptions(daysAgo)
+    await this.controlStand('end the subscription of one account some days ago').endSubscriptions(daysAgo)
   }
 
   /** Stops the plugin of every computer but the lead; the server runs again first for the lead, and the others go on after it sent. */
@@ -317,15 +333,15 @@ export class SyncDriver {
   }
 
   async makeBackup(): Promise<void> {
-    await this.requireOwn('make a backup of the whole server').makeBackup()
+    await this.controlStand('make a backup of the whole server').makeBackup()
   }
 
   async restoreFromBackup(isTold: boolean): Promise<void> {
-    await this.requireOwn('restore the whole server from a backup').restoreBackup(isTold)
+    await this.controlStand('restore the whole server from a backup').restoreBackup(isTold)
   }
 
   async pause(): Promise<void> {
-    await this.requireOwn('stop the server').stopServer()
+    await this.controlStand('stop the server').stopServer()
   }
 
   async resume(): Promise<void> {
@@ -339,13 +355,11 @@ export class SyncDriver {
   }
 
   async recordFileTransfer(filePath: string, fileBytes: number): Promise<void> {
-    const project = process.env[ENV_OWN_STACK]
-    if (project === undefined || project === '') return
-    await this.requireOwn('measure the file transfer').bucketTransfer.recordFile(filePath, fileBytes)
+    await this.getOwn()?.bucketTransfer.recordFile(filePath, fileBytes)
   }
 
   breakAfter(filePath: string, direction: 'received' | 'sent', bytes: number): void {
-    this.requireOwn('break the connection of the server after some bytes').bucketTransfer.breakAfter(filePath, direction, bytes)
+    this.controlStand('break the connection of the server after some bytes').bucketTransfer.breakAfter(filePath, direction, bytes)
   }
 
   async waitForInterruption(): Promise<void> {
@@ -361,15 +375,15 @@ export class SyncDriver {
   }
 
   async forgetRemovals(): Promise<void> {
-    await this.requireOwn('make the server drop the removals it keeps').forgetRemovals(this.removalTargets)
+    await this.controlStand('make the server drop the removals it keeps').forgetRemovals(this.removalTargets)
     this.removalTargets.length = 0
   }
 
   async dropStreams(): Promise<void> {
-    await this.requireOwn('end every stream of the server').restartServer()
+    await this.controlStand('end every stream of the server').restartServer()
   }
 
   async endSession(): Promise<void> {
-    await this.requireOwn('end the sessions of the server').endSessions()
+    await this.controlStand('end the sessions of the server').endSessions()
   }
 }

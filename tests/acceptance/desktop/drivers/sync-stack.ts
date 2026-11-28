@@ -46,10 +46,10 @@ const trimAddress = (text: string | undefined): string | undefined => (text === 
 export const isStackRequired = (env: Environment = process.env): boolean => env[ENV_REQUIRED] === '1'
 
 /** The stack the scenario runs against; without one the scenario skips, and fails when the run requires the stack. */
-export const requireStack = (): SyncStack => {
-  const stack = readStack()
+export const requireStack = (env: Environment = process.env): SyncStack => {
+  const stack = readStack(env)
   if (stack === undefined) {
-    test.skip(!isStackRequired(), NO_STACK_MESSAGE)
+    test.skip(!isStackRequired(env), NO_STACK_MESSAGE)
     throw new Error(NO_STACK_MESSAGE)
   }
   return stack

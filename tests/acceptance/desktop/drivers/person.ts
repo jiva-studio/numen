@@ -140,7 +140,11 @@ export class Person {
         await this.computers.remove()
         await this.readers.remove()
       } finally {
-        await this.removeFirstComputer()
+        try {
+          await this.removeFirstComputer()
+        } finally {
+          await this.sync.resetStand()
+        }
       }
     }
   }

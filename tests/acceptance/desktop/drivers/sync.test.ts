@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest'
-import { findBackendPids, findChildBackendPids, getIntervalSeconds, parsePlans } from './sync.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { BucketTransfer } from './bucketTransfer.js'
+import type { IdentityDriver } from './identity.js'
+import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
+import type { Scenario } from './scenario.js'
+import { ENV_ROOT_KEY, ENV_URL } from './sync-stack.js'
+import { findBackendPids, findChildBackendPids, getIntervalSeconds, parsePlans, SYNC_PLUGIN, SyncDriver } from './sync.js'
 
 const LISTING = [
   '    1 /sbin/init',
@@ -59,5 +64,53 @@ describe('getIntervalSeconds', () => {
 
   it('refuses a text that is not a number of a unit', () => {
     expect(() => getIntervalSeconds('often')).toThrow('does not name an interval')
+  })
+})
+
+describe('stand isolation', () => {
+  const initialKey = '1'.repeat(64)
+  const currentKey = '2'.repeat(64)
+
+  const createDriver = () => {
+    vi.stubEnv(ENV_OWN_STACK, 'test')
+    vi.stubEnv(ENV_URL, 'http://127.0.0.1:18787')
+    vi.stubEnv(ENV_ROOT_KEY, initialKey)
+    const scenario = { setPluginSetting: vi.fn(), usePlaintextKeyFile: vi.fn() }
+    const sync = new SyncDriver(scenario as unknown as Scenario, {} as IdentityDriver)
+    return { sync, scenario }
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  })
+
+  it('uses the current key and reuses the stand after observing a file transfer', async () => {
+    vi.spyOn(OwnStack.prototype, 'readRootKey').mockResolvedValue(currentKey)
+    const reset = vi.spyOn(OwnStack.prototype, 'resetServer').mockResolvedValue(undefined)
+    const record = vi.spyOn(BucketTransfer.prototype, 'recordFile').mockResolvedValue(undefined)
+    const { sync, scenario } = createDriver()
+
+    await sync.start()
+    await sync.recordFileTransfer('file.pdf', 100)
+    await sync.remove()
+    await sync.resetStand()
+
+    expect(scenario.setPluginSetting).toHaveBeenCalledWith(SYNC_PLUGIN, 'epochRootKey', currentKey)
+    expect(record).toHaveBeenCalledWith('file.pdf', 100)
+    expect(reset).not.toHaveBeenCalled()
+  })
+
+  it('recreates the stand after a server control step fails', async () => {
+    const reset = vi.spyOn(OwnStack.prototype, 'resetServer').mockResolvedValue(undefined)
+    vi.spyOn(OwnStack.prototype, 'stopServer').mockRejectedValue(new Error('the server did not stop'))
+    const { sync } = createDriver()
+
+    await expect(sync.pause()).rejects.toThrow('the server did not stop')
+    await sync.remove()
+    expect(reset).not.toHaveBeenCalled()
+    await sync.resetStand()
+
+    expect(reset).toHaveBeenCalledOnce()
   })
 })

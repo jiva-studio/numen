@@ -153,7 +153,29 @@ describe('stand recovery', () => {
     await stack.resetServer()
 
     expect(probe?.aborted).toBe(true)
-    expect(commands).toEqual(['start bucket sync', 'exec -T sync /numen-sync healthcheck'])
+    expect(commands).toEqual(['down --volumes --remove-orphans', 'up --detach --wait --pull never'])
+  })
+
+  it('reads the new root key after recreating the stand', async () => {
+    const commands: string[] = []
+    const oldKey = '1'.repeat(64)
+    const newKey = '2'.repeat(64)
+    let key = oldKey
+    const stack = new OwnStack('test', async (args) => {
+      commands.push(args.join(' '))
+      if (args[0] === 'up') key = newKey
+      return args[0] === 'run' ? key + '\n' : ''
+    })
+
+    expect(await stack.readRootKey()).toBe(oldKey)
+    await stack.resetServer()
+    expect(await stack.readRootKey()).toBe(newKey)
+    expect(commands).toEqual([
+      'run --rm --no-deps --entrypoint cat keys /keys/root-public.hex',
+      'down --volumes --remove-orphans',
+      'up --detach --wait --pull never',
+      'run --rm --no-deps --entrypoint cat keys /keys/root-public.hex',
+    ])
   })
 })
 
