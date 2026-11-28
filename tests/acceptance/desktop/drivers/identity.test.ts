@@ -216,6 +216,13 @@ describe('readPdfPages', () => {
       ['Kit \\(A1\\)', 'acne'],
     ])
   })
+
+  it('keeps a stream byte that matches the first byte of a line ending', () => {
+    const content = Buffer.from('BT (acid) Tj ET\n%\xae', 'latin1')
+    const compressed = zlib.deflateSync(content)
+    expect(compressed.at(-1)).toBe(0x0d)
+    expect(readPdfPages(writeStream(compressed))).toStrictEqual([['acid']])
+  })
 })
 
 describe('readKitSheets', () => {
