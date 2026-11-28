@@ -250,6 +250,7 @@ export class ComputerDriver {
     const second = this.requireSecond()
     await second.devices.closeDialog()
     if (this.isSecondRevoked) {
+      await second.scenario.startWorld('editor')
       await second.devices.deleteRevoked()
       await second.identity.expectIdentity(false)
       this.isSecondRevoked = false
