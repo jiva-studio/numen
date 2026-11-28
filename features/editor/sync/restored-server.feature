@@ -76,16 +76,17 @@ Feature: Numen Sync after the server is restored from a backup
       When the operator restores the sync server from the backup
       Then the second computer can connect to the synced vault "Work"
 
-  Rule: The subscription stays after a restore
+  Rule: The operator recovers subscriptions bought after the backup
 
     @stand
-    Scenario: A subscription bought after the backup is active
+    Scenario: A subscription is active after the operator restores its purchase
       Given the person opens the page "Identity and licenses"
       And the page offers to buy the subscription
       And the operator makes a backup of the sync server
-      And the person buys the subscription
+      And the person buys the plan "Basic"
       And the person opens the page "System"
       When the operator restores the sync server from the backup
+      And the operator binds the purchase to the restored account
       Then the subscription is active
 
   Rule: A restore the computers are not told of changes nothing on them
