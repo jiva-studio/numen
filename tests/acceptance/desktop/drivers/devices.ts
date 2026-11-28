@@ -181,7 +181,9 @@ export class DevicesDriver {
     const row = await this.getRowOf(fingerprint)
     await row.click({ button: 'right' })
     await this.scenario.page.getByRole('menuitem', { name: REVOKE, exact: true }).click()
-    await this.scenario.page.getByRole('alertdialog').getByRole('button', { name: REVOKE, exact: true }).click()
+    const dialog = this.scenario.page.getByRole('alertdialog')
+    await dialog.getByRole('button', { name: REVOKE, exact: true }).click()
+    await expect(dialog).toBeHidden({ timeout: STEP_LIMIT_MS })
   }
 
   async expectNoRevokeOnThisDevice(): Promise<void> {
@@ -192,22 +194,12 @@ export class DevicesDriver {
     await expect(this.scenario.page.getByRole('menuitem', { name: REVOKE })).toHaveCount(0)
   }
 
-  /** Expects the page of a revoked device: the notice and the way out. */
-  async expectRevoked(): Promise<void> {
-    await this.closeDialog()
-    const panel = await this.settings.showPage(PAGE)
-    await expect(panel.getByRole('button', { name: DELETE_REVOKED, exact: true })).toBeVisible({ timeout: STEP_LIMIT_MS })
-  }
-
   async deleteRevoked(): Promise<void> {
     const panel = await this.showPage()
-    await panel.getByRole('button', { name: DELETE_REVOKED, exact: true }).click()
-    await this.scenario.page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
-  }
-
-  async isRevoked(): Promise<boolean> {
-    const panel = await this.showPage()
-    return (await panel.getByRole('button', { name: DELETE_REVOKED, exact: true }).count()) > 0
+    await panel.getByRole('button', { name: DELETE_REVOKED, exact: true }).click({ timeout: STEP_LIMIT_MS })
+    const dialog = this.scenario.page.getByRole('alertdialog')
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(dialog).toBeHidden({ timeout: STEP_LIMIT_MS })
   }
 }
 

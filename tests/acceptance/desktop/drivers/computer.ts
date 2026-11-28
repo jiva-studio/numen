@@ -115,6 +115,7 @@ export class ComputerDriver {
   private checker: SecondComputer | undefined
   private shownQr: string | undefined
   private secondFingerprint: string | undefined
+  private isSecondRevoked = false
 
   constructor(
     private readonly first: Scenario,
@@ -248,7 +249,13 @@ export class ComputerDriver {
   async deleteSecondIdentity(): Promise<void> {
     const second = this.requireSecond()
     await second.devices.closeDialog()
-    await second.identity.delete()
+    if (this.isSecondRevoked) {
+      await second.devices.deleteRevoked()
+      await second.identity.expectIdentity(false)
+      this.isSecondRevoked = false
+    } else {
+      await second.identity.delete()
+    }
     this.secondFingerprint = undefined
   }
 
@@ -266,8 +273,8 @@ export class ComputerDriver {
 
   /** The second computer joins the identity of the person by the QR code of the person; a revoked identity of it is deleted first. */
   async linkSecond(): Promise<void> {
-    const second = await this.ensureSecond()
-    if (await second.devices.isRevoked()) await this.deleteSecondIdentity()
+    await this.ensureSecond()
+    if (this.isSecondRevoked) await this.deleteSecondIdentity()
     await this.showQrToLink()
     await this.scan()
     await this.approve()
@@ -277,6 +284,7 @@ export class ComputerDriver {
   async revokeSecond(): Promise<void> {
     if (this.secondFingerprint === undefined) throw new Error('the second computer has no device in the identity: begin with a step that links it')
     await this.owner.devices.revoke(this.secondFingerprint)
+    this.isSecondRevoked = true
   }
 
   async expectCannotRevokeThisDevice(): Promise<void> {
