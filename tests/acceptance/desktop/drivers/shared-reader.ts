@@ -5,10 +5,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, type Locator, type ViewportSize } from 'playwright/test'
-import { callRPC, listVaults } from '../../../e2e/desktop/tests/support/vault.js'
+import { callRPC, listVaults, openVault } from '../../../e2e/desktop/tests/support/vault.js'
 import { ApplicationDriver } from './application.js'
 import { FileTreeDriver } from './file-tree.js'
 import { IdentityDriver } from './identity.js'
+import { readSyncWarnings } from './notices.js'
 import { SubscriptionDriver } from './subscription.js'
 import { Scenario } from './scenario.js'
 import { SettingsDriver } from './settings.js'
@@ -178,9 +179,11 @@ export class SharedReaderDriver {
     const folder = await this.findVaultFolder(reader, vault)
     if (folder !== undefined) this.left.set(`${name}/${vault}`, folder)
     const panel = await this.showShares(reader)
-    await panel.getByRole('button', { name: `Actions for ${vault}` }).click()
+    const actions = panel.getByRole('button', { name: `Actions for ${vault}`, exact: true })
+    await actions.click()
     await reader.scenario.page.getByRole('menuitem', { name: 'Leave', exact: true }).click()
     await reader.scenario.page.getByRole('alertdialog').getByRole('button', { name: 'Leave', exact: true }).click()
+    await expect(actions).toHaveCount(0, { timeout: ARRIVAL_LIMIT_MS })
   }
 
   expectFolderKept(name: ReaderName, vault: string, filePath: string, text: string): void {
@@ -222,23 +225,31 @@ export class SharedReaderDriver {
 
   async connectVault(name: ReaderName, vault: string): Promise<void> {
     const reader = this.require(name)
+    const { page } = reader.scenario
+    const found = (await listVaults(page.request)).find((one) => one.name === vault)
+    if (found === undefined) throw new Error(`the ${name} has no vault "${vault}"`)
+    await openVault(page.request, found.id)
+    await expect(page.locator('[data-title]')).toContainText(vault)
     reader.lastError = undefined
     await reader.vaults.connectNew(vault)
   }
 
-  /** Expects the words in the answer of the core, in the open dialog, on the page "Shared folders" of the reader, or in the card of its subscription; with a vault, the reader must have that vault. */
+  /** Expects the words the reader sees. A message for a vault comes from Sync health, and the vault must still be listed. */
   async expectTold(name: ReaderName, text: string, vault?: string): Promise<void> {
     const reader = this.require(name)
-    const { page } = reader.scenario
-    const isShown = (panel: Locator): Promise<boolean> => panel.getByText(text).first().isVisible()
+    const { scenario } = reader
+    if (vault !== undefined) {
+      await expect.poll(() => readSyncWarnings(scenario), { timeout: ARRIVAL_LIMIT_MS }).toContain(text)
+      expect(await this.findVaultFolder(reader, vault)).toBeDefined()
+      return
+    }
+    const { page } = scenario
     await expect
       .poll(
         async () => {
-          if (vault !== undefined && (await this.findVaultFolder(reader, vault)) === undefined) return false
           if (reader.lastError?.includes(text) === true) return true
-          const dialog = page.getByRole('dialog')
-          if ((await dialog.count()) > 0) return isShown(dialog)
-          if (await isShown(await this.showShares(reader))) return true
+          if (await page.getByText(text).first().isVisible()) return true
+          if ((await page.getByRole('dialog').count()) > 0) return false
           return reader.subscription.isShown(text)
         },
         { message: `the ${name} is told "${text}"`, timeout: ARRIVAL_LIMIT_MS },
