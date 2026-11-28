@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, type Locator } from 'playwright/test'
-import { addVault, callRPC, listVaults } from '../../../e2e/desktop/tests/support/vault.js'
+import { callRPC, listVaults } from '../../../e2e/desktop/tests/support/vault.js'
 import type { ApplicationDriver } from './application.js'
 import type { Scenario } from './scenario.js'
 import type { SettingsDriver } from './settings.js'
@@ -124,12 +124,14 @@ export class SyncVaultsDriver {
     await callRPC(request, 'VaultsService/RenameVault', { id: found.id, name })
   }
 
-  /** Makes a folder that has everything of a vault, including what the plugin keeps in it, and adds it to the list of vaults. */
+  /** Offers a copy of a connected vault to the folder picker of the Create vault command. */
   async addCopy(vault: string, copy: string): Promise<void> {
     const world = this.scenario.getWorld()
     const from = world.getFolder(this.scenario.getVault(vault))
     world.addVault(copy)
-    fs.cpSync(from, world.getFolder(copy), { recursive: true })
-    await addVault(this.scenario.page.request, path.resolve(world.getFolder(copy)), copy)
+    const folder = path.resolve(world.getFolder(copy))
+    fs.cpSync(from, folder, { recursive: true })
+    this.scenario.getServer().writeFolderChoice(folder)
+    await this.application.runCommand('Create vault')
   }
 }
