@@ -60,12 +60,19 @@ func TestMoveCheckedFile_KeepsTheBytesWhenBothSpellingsReachTheSameFile(t *testi
 	const from, to = "Report.md", "report.md"
 	const content = "---\ntitle: Report\n---\n[[Report.md]]\n"
 	c := openChangeFixture(t, map[string]string{from: content})
-	_, err := os.Stat(filepath.Join(c.vault.Path, to))
+	target, err := os.Stat(filepath.Join(c.vault.Path, to))
 	if errors.Is(err, fs.ErrNotExist) {
 		t.Skip("the vault filesystem distinguishes the two spellings")
 	}
 	if err != nil {
 		t.Fatal(err)
+	}
+	source, err := os.Stat(filepath.Join(c.vault.Path, from))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(source, target) {
+		t.Skip("the two spellings resolve to separate files")
 	}
 	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil, nil), vaultreader.Readers{})
 	baseline := domain.FileStat{Hash: domain.HashContent([]byte(content))}

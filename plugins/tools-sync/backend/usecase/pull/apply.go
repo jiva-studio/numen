@@ -153,10 +153,9 @@ func (r *run) setContentRecord(ctx context.Context, record, previous transfer.Fi
 }
 
 func (r *run) removePreviousPath(ctx context.Context, previous transfer.FileRecord, target string) error {
-	for _, record := range r.records {
-		if record.Path == previous.Path && !bytes.Equal(record.FileID, previous.FileID) {
-			return nil
-		}
+	isEquivalent := note.GetPathKey(previous.Path) == note.GetPathKey(target)
+	if r.hasOtherRecord(previous.FileID, previous.Path) || isEquivalent && r.hasOtherRecord(previous.FileID, target) {
+		return nil
 	}
 	hash, stat, isListed, err := r.readLocal(ctx, previous.Path)
 	if errors.Is(err, host.ErrNotANote) {
@@ -165,7 +164,7 @@ func (r *run) removePreviousPath(ctx context.Context, previous transfer.FileReco
 	if err != nil || isListed || hash == "" {
 		return err
 	}
-	if note.GetPathKey(previous.Path) == note.GetPathKey(target) {
+	if isEquivalent {
 		isHandled, err := r.moveAlias(ctx, previous.Path, target, stat)
 		if isHandled || err != nil {
 			return err
@@ -179,6 +178,12 @@ func (r *run) removePreviousPath(ctx context.Context, previous transfer.FileReco
 		return nil
 	}
 	return err
+}
+
+func (r *run) hasOtherRecord(fileID []byte, path string) bool {
+	return slices.ContainsFunc(r.records, func(record transfer.FileRecord) bool {
+		return record.Path == path && !bytes.Equal(record.FileID, fileID)
+	})
 }
 
 func (r *run) moveAlias(ctx context.Context, from, to string, baseline domain.FileStat) (bool, error) {

@@ -70,7 +70,11 @@ func (u MoveFile) moveAlias(ctx context.Context, v domain.Vault, from, to, hash 
 	if err := mover.MoveFileWithHash(ctx, from, to, hash); err != nil {
 		return 0, err
 	}
-	return 1, u.notes.sources.MoveSources(ctx, v.ID, from, to)
+	err = u.notes.sources.MoveSources(ctx, v.ID, from, to)
+	if isIndexOutdated(u.follow, err) {
+		err = nil
+	}
+	return 1, err
 }
 
 func (u MoveFile) move(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, error) {

@@ -3,6 +3,7 @@ package pull_test
 import (
 	"bytes"
 	"context"
+	"path"
 	"slices"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -26,9 +28,7 @@ func checkPullCaseRename(t *testing.T, firstContent, content string) {
 	p := newPair(t)
 	first := p.push(t, oldPath, firstContent, nil)
 	p.pull(t, trustAll)
-	p.b.Host = &caseInsensitiveVault{
-		Host: p.b.Host, Files: p.b.Host.GetFiles(target), Transfers: p.b.Host.GetTransfers(target), filePath: oldPath,
-	}
+	useCaseInsensitiveVault(p, oldPath)
 
 	head := p.push(t, newPath, content, &first)
 	if bytes.Equal(first.Record.BlobID, head.Record.BlobID) {
@@ -92,6 +92,60 @@ func TestPullChanges_TrashesASeparateUnchangedFileAtTheOldSpelling(t *testing.T)
 	}
 }
 
+func TestPullChanges_KeepsTheFileAndItsNeighborWhenTheParentNameIsAnAlias(t *testing.T) {
+	const oldPath, newPath, neighbor = "Folder/Report.md", "folder/Report.md", "Folder/Notes.md"
+	const content = "report contents"
+	p := newPair(t)
+	first := p.push(t, oldPath, content, nil)
+	p.pull(t, trustAll)
+	p.b.WriteNote(target, neighbor, "notes")
+	useCaseInsensitiveVault(p, oldPath)
+
+	p.push(t, newPath, content, &first)
+	p.pull(t, trustAll)
+
+	stat, err := p.b.Host.GetFiles(target).StatFile(t.Context(), newPath)
+	if err != nil || stat.Hash != note.Hash([]byte(content)) {
+		t.Errorf("file at %q has stat %+v and error %v, want the report", newPath, stat, err)
+	}
+	if got := p.readNote(t, neighbor); got != "notes" {
+		t.Errorf("neighbor at %q = %q, want notes", neighbor, got)
+	}
+	if got := p.b.Vaults.With(target).Trashed(); len(got) != 0 {
+		t.Errorf("trashed paths = %v, want none", got)
+	}
+}
+
+func TestPullChanges_KeepsAnAliasedFileClaimedByAnotherRecord(t *testing.T) {
+	const oldPath, newPath, content = "Report.md", "report.md", "report contents"
+	p := newPair(t)
+	first := p.push(t, oldPath, content, nil)
+	p.pull(t, trustAll)
+	useCaseInsensitiveVault(p, oldPath)
+	claim := first.Record
+	claim.FileID = bytes.Repeat([]byte{0xca}, len(claim.FileID))
+	claim.Path = newPath
+	if err := p.b.State.WriteRecords(t.Context(), target, []transfer.FileRecord{first.Record, claim}); err != nil {
+		t.Fatal(err)
+	}
+
+	p.push(t, newPath, content, &first)
+	p.pull(t, trustAll)
+
+	if got := p.readNote(t, oldPath); got != content {
+		t.Errorf("file at %q = %q, want the claimed contents %q", oldPath, got, content)
+	}
+	if got := p.b.Vaults.With(target).Trashed(); len(got) != 0 {
+		t.Errorf("trashed paths = %v, want none", got)
+	}
+}
+
+func useCaseInsensitiveVault(p *pair, filePath string) {
+	p.b.Host = &caseInsensitiveVault{
+		Host: p.b.Host, Files: p.b.Host.GetFiles(target), Transfers: p.b.Host.GetTransfers(target), filePath: filePath,
+	}
+}
+
 // caseInsensitiveVault resolves either spelling to the same file and keeps its stored spelling in the change feed.
 type caseInsensitiveVault struct {
 	ports.Host
@@ -122,6 +176,9 @@ func (v *caseInsensitiveVault) Write(ctx context.Context, path string, content [
 
 func (v *caseInsensitiveVault) MoveFile(ctx context.Context, from, to string, baseline *domain.FileStat) (host.MoveFileResult, error) {
 	source := v.getPath(from)
+	if note.GetPathKey(path.Dir(source)) == note.GetPathKey(path.Dir(to)) {
+		to = path.Join(path.Dir(source), path.Base(to))
+	}
 	if source == to {
 		return host.MoveFileResult{Count: 1}, nil
 	}
