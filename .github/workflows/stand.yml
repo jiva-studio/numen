@@ -55,6 +55,10 @@ jobs:
           eval "$settings"
           env -u NUMEN_SYNC_OWN_STACK .github/scripts/live-go-tests.sh "Go tests of plugins/tools-sync against the real server" ./...
 
+      - name: Print RPC logs for the shared Go suite
+        if: ${{ !cancelled() && steps.go-tests-shared.outcome == 'failure' }}
+        run: bash .github/scripts/print-sync-rpc-log.sh "$NUMEN_SYNC_OWN_STACK"
+
       - id: go-tests-own
         name: Run the Go tests that control the stand data
         continue-on-error: true
@@ -71,6 +75,10 @@ jobs:
             ./backend/usecase/restore/... \
             ./backend/usecase/share/... \
             ./backend/usecase/syncvault/...
+
+      - name: Print RPC logs for the isolated Go suite
+        if: ${{ !cancelled() && steps.go-tests-own.outcome == 'failure' }}
+        run: bash .github/scripts/print-sync-rpc-log.sh "$NUMEN_SYNC_OWN_STACK"
 
       - name: Reset the stand for acceptance
         run: bash tests/server/stack.sh fresh "$NUMEN_SYNC_OWN_STACK" > /dev/null
@@ -130,18 +138,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Print the RPC lines of the server log
+        if: failure()
+        run: bash .github/scripts/print-sync-rpc-log.sh "$NUMEN_SYNC_OWN_STACK"
+
       - name: Check the Go test result
         if: ${{ !cancelled() && (steps.go-tests-shared.outcome == 'failure' || steps.go-tests-own.outcome == 'failure') }}
         run: exit 1
-
-      # Print only RPC lines from disposable test data on a public runner.
-      - name: Print the RPC lines of the server log
-        if: failure()
-        run: |
-          container=$(docker ps -aq --filter "label=com.docker.compose.project=$NUMEN_SYNC_OWN_STACK" --filter label=com.docker.compose.service=sync)
-          if [ -n "$container" ]; then
-            docker logs --tail 5000 "$container" 2>&1 | grep -iE '\bRPC\b' | tail -n 200 || true
-          fi
 
       - name: Stop the server
         if: always()
