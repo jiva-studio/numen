@@ -226,11 +226,12 @@ export class IdentityDriver {
     for (const sheet of this.sheets) expect(sheet).toHaveLength(WORDS_ON_SHEET)
   }
 
-  expectKitShowsAccount(): void {
-    expect(this.account, 'no identity was created before').not.toBe('')
+  expectKitShowsSheetNumbers(): void {
     const pages = readPdfPages(fs.readFileSync(this.kitFile))
     expect(pages).toHaveLength(SHEETS_IN_KIT)
-    for (const page of pages) expect(page).toContain(this.account)
+    for (const [index, page] of pages.entries()) {
+      expect(page).toContain(`Sheet ${index + 1} of ${SHEETS_IN_KIT}`)
+    }
   }
 
   async restoreFromSheets(numbers: string, mistakeSheet?: number): Promise<void> {

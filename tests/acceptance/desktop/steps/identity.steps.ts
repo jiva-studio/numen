@@ -78,8 +78,8 @@ Then('the recovery kit is saved as a PDF of {int} sheets', ({ person }, count: n
   person.identity.expectKitSaved(count)
 })
 
-Then('each sheet shows the identity fingerprint', ({ person }) => {
-  person.identity.expectKitShowsAccount()
+Then('each sheet shows its number', ({ person }) => {
+  person.identity.expectKitShowsSheetNumbers()
 })
 
 When(
