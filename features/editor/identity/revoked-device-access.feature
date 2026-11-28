@@ -26,7 +26,7 @@ Feature: A revoked device has no access
       When the person revokes the second computer
       And the second computer writes the note "Bread" with the text "bread" in its vault "Copy"
       Then the synced vault "Test" does not hold the note "Bread"
-      And the person is without the note "Bread" in the vault "Test"
+      And the vault "Test" is without the note "Bread"
 
     Scenario: A device linked after the revoke reads the notes of both periods
       Given the person writes the note "Eggs" with the text "eggs" in the vault "Test"

@@ -185,7 +185,7 @@ Then('the page does not offer to change the plan to {string}', async ({ person }
   await person.subscription.expectChangeOffer(name, false)
 })
 
-Then('the page does not offer to change the plan', async ({ person }) => {
+Then('plan changes are unavailable for the subscription', async ({ person }) => {
   await person.subscription.expectNoChangeAction()
 })
 
