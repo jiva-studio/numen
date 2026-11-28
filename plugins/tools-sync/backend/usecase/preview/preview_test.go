@@ -1,11 +1,14 @@
 package preview_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -95,6 +98,73 @@ func TestPreviewConnect_FindsNoDifferenceInAFolderWithEqualNotesOnly(t *testing.
 	if len(got.Differ) != 0 || len(got.LocalOnly) != 0 || len(got.RemoteOnly) != 0 || !slices.Equal(got.Same, []string{"Shopping list.md"}) {
 		t.Errorf("preview = %+v, want one equal note and no difference", got)
 	}
+}
+
+func TestPreviewConnect_ReadsHashesMissingFromTheFileChangeFeed(t *testing.T) {
+	local := map[string]string{"Shopping list.md": "bread", "Plan.md": "tea"}
+	remote := remoteHeads{
+		{Path: "Shopping list.md", Hash: domain.HashContent([]byte("milk"))},
+		{Path: "Plan.md", Hash: domain.HashContent([]byte("eggs"))},
+	}
+	got := previewUnhashedFiles(t, local, remote, "")
+
+	if !slices.Equal(got.Differ, []string{"Plan.md", "Shopping list.md"}) {
+		t.Errorf("different notes = %v, want both local notes", got.Differ)
+	}
+}
+
+func TestPreviewConnect_TreatsANoteRemovedAfterEnumerationAsRemoteOnly(t *testing.T) {
+	local := map[string]string{"Plan.md": "tea"}
+	remote := remoteHeads{{Path: "Plan.md", Hash: domain.HashContent([]byte("eggs"))}}
+	got := previewUnhashedFiles(t, local, remote, "Plan.md")
+
+	if !slices.Equal(got.RemoteOnly, []string{"Plan.md"}) || len(got.Differ) != 0 {
+		t.Errorf("preview = %+v, want the note only on the server", got)
+	}
+}
+
+func previewUnhashedFiles(t *testing.T, local map[string]string, remote remoteHeads, missingPath string) preview.Preview {
+	t.Helper()
+	vault := hosttest.CreateOnDisk(t, string(target), local)
+	files := filesWithUnhashedChanges{Files: vault, missingPath: missingPath}
+	deps := preview.Deps{Heads: remote, Host: previewHost{files: files}}
+	input := preview.Input{VaultID: target, RemoteID: "Test"}
+	got, err := preview.NewPreviewConnect(deps).Execute(t.Context(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+type remoteHeads []ports.Head
+
+func (h remoteHeads) ListHeads(context.Context, string) ([]ports.Head, error) { return h, nil }
+
+type previewHost struct {
+	ports.Host
+	files ports.Files
+}
+
+func (h previewHost) GetFiles(domain.VaultID) ports.Files { return h.files }
+
+type filesWithUnhashedChanges struct {
+	ports.Files
+	missingPath string
+}
+
+func (f filesWithUnhashedChanges) ListFileChanges(ctx context.Context, query host.FileChangeQuery) (host.FileChangePage, error) {
+	page, err := f.Files.ListFileChanges(ctx, query)
+	for at := range page.Changes {
+		page.Changes[at].Hash = ""
+	}
+	return page, err
+}
+
+func (f filesWithUnhashedChanges) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
+	if path == f.missingPath {
+		return domain.FileStat{}, host.ErrNotExist
+	}
+	return f.Files.StatFile(ctx, path)
 }
 
 func TestPreviewConnect_MatchesPathsThatDifferInUnicodeCompositionOnly(t *testing.T) {
