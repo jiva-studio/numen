@@ -31,11 +31,13 @@ Feature: Numen Sync plan and the notes in the cloud
     @stand
     Scenario: A plan smaller than the notes keeps them in the cloud
       Given the person writes the note "Archive" with the text "old" in the vault "Test"
+      And the second computer has the note "Archive" with the text "old" in its vault "Copy"
       And the person changes the plan to "Pro"
       And the cloud holds 20 GB
       When the person changes the plan to "Basic"
       Then the person is told "20 GB of 10 GB"
       And the second computer has the note "Archive" with the text "old" in its vault "Copy"
+      And the synced vault "Test" holds the note "Archive" with the text "old"
 
     @stand
     Scenario: Changes are sent again when the notes fit the plan
