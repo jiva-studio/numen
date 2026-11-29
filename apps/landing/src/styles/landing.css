@@ -1516,10 +1516,40 @@ h2 {
 }
 
 .pricing__plan {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 0.3rem 1rem;
+  margin: -0.7rem -0.9rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+
+.pricing__plan:hover {
+  background: color-mix(in srgb, var(--rust) 5%, transparent);
+}
+
+.pricing__plan:has(.pricing__choice:checked) {
+  background: color-mix(in srgb, var(--rust) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rust) 35%, transparent);
+}
+
+.pricing__plan:has(.pricing__choice:focus-visible) {
+  outline: 2px solid var(--rust);
+  outline-offset: 2px;
+}
+
+.pricing__choice {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pricing__price,
+.pricing__fits {
+  display: block;
 }
 
 .pricing__size {
