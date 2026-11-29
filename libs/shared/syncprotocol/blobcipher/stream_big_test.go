@@ -741,8 +741,8 @@ func TestOpenStream_SinkErrorSourceErrorAndPrefixBoundaries(t *testing.T) {
 	}
 
 	// An undersized chunk fails with ErrCannotOpen without writing to the stored sink.
-	shortChunk := append(buildHeader(t, l), make([]byte, 15)...)
-	rShort, err := blobcipher.OpenStream(l.revisionKey, l.fileID, bytes.NewReader(shortChunk))
+	undersizedChunk := append(buildHeader(t, l), make([]byte, 15)...)
+	rShort, err := blobcipher.OpenStream(l.revisionKey, l.fileID, bytes.NewReader(undersizedChunk))
 	if err != nil {
 		t.Fatal(err)
 	}
