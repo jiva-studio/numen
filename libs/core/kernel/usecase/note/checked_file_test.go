@@ -117,3 +117,63 @@ func TestMoveCheckedFile_RequiresExistingAlias(t *testing.T) {
 		t.Errorf("file = %q, want the original bytes %q", got, content)
 	}
 }
+
+func TestMoveCheckedFile_MovesAFolder(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"Food/Shopping list.md": "milk",
+		"Food/Drinks/Tea.md":    "green",
+	})
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil, nil), vaultreader.Readers{})
+
+	count, err := move.Execute(t.Context(), c.vault, "Food", "Meals", nil)
+
+	if err != nil || count != 2 {
+		t.Fatalf("move returned count %d and error %v, want two files moved", count, err)
+	}
+	if got := c.read(t, "Meals/Shopping list.md"); got != "milk" {
+		t.Errorf("shopping list = %q, want milk", got)
+	}
+	if got := c.read(t, "Meals/Drinks/Tea.md"); got != "green" {
+		t.Errorf("tea note = %q, want green", got)
+	}
+	if _, err := os.Stat(filepath.Join(c.vault.Path, "Food")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("stat of the old folder = %v, want no folder", err)
+	}
+}
+
+func TestMoveCheckedFile_RefusesAFolderForAFileBaseline(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"Food/Shopping list.md": "milk",
+		"Food/Drinks/Tea.md":    "green",
+	})
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil, nil), vaultreader.Readers{})
+	baseline := domain.FileStat{Path: "Food", Hash: domain.HashContent([]byte("original file"))}
+
+	count, err := move.Execute(t.Context(), c.vault, "Food", "Meals", &baseline)
+
+	if count != 0 || !errors.Is(err, edit.ErrNotANote) {
+		t.Fatalf("move returned count %d and error %v, want no move and ErrNotANote", count, err)
+	}
+	if got := c.read(t, "Food/Shopping list.md"); got != "milk" {
+		t.Errorf("shopping list = %q, want milk", got)
+	}
+}
+
+func TestRemoveCheckedFile_RefusesAFolder(t *testing.T) {
+	t.Parallel()
+	const path = "Food/Shopping list.md"
+	c := openChangeFixture(t, map[string]string{path: "milk"})
+	remove := c.remove()
+	checked := note.NewRemoveChecked(note.NewRemoveFile(&remove, nil), vaultreader.Readers{})
+
+	count, err := checked.Execute(t.Context(), c.vault, "Food", nil)
+
+	if count != 0 || !errors.Is(err, edit.ErrNotANote) {
+		t.Fatalf("remove returned count %d and error %v, want no removal and ErrNotANote", count, err)
+	}
+	if got := c.read(t, path); got != "milk" {
+		t.Errorf("shopping list = %q, want milk", got)
+	}
+}

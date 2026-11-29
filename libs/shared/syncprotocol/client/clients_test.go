@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -291,6 +293,7 @@ func TestTheClientsMapServerFailuresToTheErrorsOfThePackage(t *testing.T) {
 		"no vault":         {err: connect.NewError(connect.CodeNotFound, errors.New("no")), want: syncprotocol.ErrNoVault},
 		"vault exists":     {err: connect.NewError(connect.CodeAlreadyExists, errors.New("no")), want: syncprotocol.ErrVaultExists},
 		"invalid revision": {err: connect.NewError(connect.CodeInvalidArgument, errors.New("invalid revision")), want: nil},
+		"server canceled":  {err: connect.NewError(connect.CodeCanceled, errors.New("canceled")), want: nil},
 		"quota":            {err: withDetail(connect.CodeResourceExhausted, quotaDetail), want: syncprotocol.QuotaExceededError{Used: 7, Limit: 5}},
 		"blob not ready":   {err: withDetail(connect.CodeFailedPrecondition, notReadyDetail), want: syncprotocol.BlobNotReadyError{Index: 3}},
 	} {
@@ -450,6 +453,40 @@ func TestACallToAServerThatIsNotThereIsUnreachable(t *testing.T) {
 		t.Errorf("error = %v, want ErrUnreachable", err)
 	}
 }
+
+func TestACallOnABrokenConnectionIsUnreachable(t *testing.T) {
+	t.Parallel()
+	for _, cause := range []error{syscall.ECONNRESET, syscall.EPIPE} {
+		t.Run(cause.Error(), func(t *testing.T) {
+			networkFailure := &net.OpError{Op: "read", Net: "tcp", Source: nil, Addr: nil, Err: cause}
+			client := &http.Client{Transport: failingTransport{err: networkFailure}}
+			catalog := syncclient.NewCatalogClient("http://127.0.0.1", client, func() string { return "t" })
+
+			_, err := catalog.GetCatalog(t.Context(), 0)
+
+			if !errors.Is(err, syncprotocol.ErrUnreachable) {
+				t.Errorf("error = %v, want ErrUnreachable", err)
+			}
+		})
+	}
+}
+
+func TestCanceledCallKeepsItsCancellation(t *testing.T) {
+	t.Parallel()
+	canceled := errors.Join(context.Canceled, syscall.ECONNRESET)
+	client := &http.Client{Transport: failingTransport{err: canceled}}
+	catalog := syncclient.NewCatalogClient("http://127.0.0.1", client, func() string { return "t" })
+
+	_, err := catalog.GetCatalog(t.Context(), 0)
+
+	if !errors.Is(err, context.Canceled) || connect.CodeOf(err) != connect.CodeCanceled {
+		t.Errorf("error = %v, want a canceled call", err)
+	}
+}
+
+type failingTransport struct{ err error }
+
+func (r failingTransport) RoundTrip(*http.Request) (*http.Response, error) { return nil, r.err }
 
 type recordingTransport struct {
 	mu      sync.Mutex

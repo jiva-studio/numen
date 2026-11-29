@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -105,7 +106,10 @@ func findRefusal(err error) error {
 	return nil
 }
 
-func convertFirstToUpper(text string) string { return strings.ToUpper(text[:1]) + text[1:] }
+func convertFirstToUpper(text string) string {
+	_, size := utf8.DecodeRuneInString(text)
+	return strings.ToUpper(text[:size]) + text[size:]
+}
 
 type entry struct {
 	target error
