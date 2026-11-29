@@ -18,8 +18,8 @@ func (b *recordingBackend) RunCommand(_ context.Context, _ Instance, script, std
 	return "", nil
 }
 
-func TestShellQuoteKeepsASingleQuote(t *testing.T) {
-	if got, want := shellQuote("it's"), `'it'\''s'`; got != want {
+func TestQuoteShellTextKeepsASingleQuote(t *testing.T) {
+	if got, want := quoteShellText("it's"), `'it'\''s'`; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
 }
