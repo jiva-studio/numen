@@ -1528,6 +1528,8 @@ h2 {
 }
 
 .pricing__list svg {
+  grid-row: 1 / span 2;
+  align-self: center;
   width: 1.25rem;
   height: 1.25rem;
   fill: none;
@@ -1538,6 +1540,7 @@ h2 {
 }
 
 .pricing__list h3 {
+  grid-column: 2;
   margin: 0;
   font-size: 0.98rem;
   font-weight: 800;
