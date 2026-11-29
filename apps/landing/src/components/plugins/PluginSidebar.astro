@@ -6,6 +6,7 @@
 import numenIcon from '../../../../../tools/build-icons/icon.svg?url'
 import flashcardsIcon from '../../../../../tools/build-icons/flashcards.svg?url'
 import PluginIcon from './PluginIcon.astro'
+import PluginTile from './PluginTile.astro'
 import {
   type CatalogPlugin,
   getAvatarUrl,
@@ -144,9 +145,7 @@ const isInternal = plugin.source.kind === 'internal'
           {related.map((one) => (
             <li>
               <a class="plugin-entry" href={getPluginPath(one.id)}>
-                <span class="plugin-tile plugin-tile--small">
-                  <PluginIcon name={one.icon} />
-                </span>
+                <PluginTile class="plugin-tile--small" plugin={one} />
                 <span class="plugin-entry__text">
                   <span class="plugin-entry__name">{one.name}</span>
                   <span class="plugin-entry__description">{one.description}</span>

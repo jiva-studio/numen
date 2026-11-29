@@ -1,6 +1,6 @@
 ---
 /** The head of a plugin page: icon, name, description, who makes it, and the download button. */
-import PluginIcon from './PluginIcon.astro'
+import PluginTile from './PluginTile.astro'
 import { type CatalogPlugin } from './catalog'
 import { DOWNLOAD } from '../page/site'
 
@@ -13,7 +13,7 @@ const isInternal = plugin.source.kind === 'internal'
 ---
 
 <header class="plugin-head">
-  <span class="plugin-tile plugin-tile--large"><PluginIcon name={plugin.icon} /></span>
+  <PluginTile class="plugin-tile--large" plugin={plugin} />
   <div class="plugin-head__text">
     <h1>{plugin.name}</h1>
     <p class="plugin-head__lede">{plugin.description}</p>

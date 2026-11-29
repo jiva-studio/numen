@@ -108,6 +108,7 @@ body {
 }
 
 .brand {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 0.7rem;
@@ -139,6 +140,7 @@ body {
 }
 
 .brand-sub {
+  white-space: nowrap;
   font-family: var(--font-body);
   font-size: 0.6rem;
   font-weight: 700;
@@ -781,7 +783,10 @@ a.mega-card:hover {
 }
 
 .window-titlebar__title {
+  overflow: hidden;
   text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   letter-spacing: 0.02em;
   color: var(--muted);
 }
@@ -930,6 +935,7 @@ a.mega-card:hover {
 }
 
 .take-pill {
+  white-space: nowrap;
   display: inline-flex;
   align-items: baseline;
   gap: 0.45rem;
@@ -1232,10 +1238,10 @@ a.mega-card:hover {
 
 .plugin-wall__item {
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) auto;
-  grid-template-areas: "icon name category" "text text text";
+  grid-template-columns: 2rem minmax(0, 1fr);
+  grid-template-areas: "icon name" "icon category" "text text";
   align-items: center;
-  gap: 0.35rem 0.65rem;
+  gap: 0 0.65rem;
   height: 100%;
   padding: 0.9rem 1rem;
   border: 1px solid var(--border);
@@ -1250,18 +1256,14 @@ a.mega-card:hover {
   background: var(--paper);
 }
 
-.plugin-wall__icon {
+.plugin-wall .plugin-tile--wall {
   grid-area: icon;
-  display: grid;
-  place-items: center;
+  align-self: center;
   width: 2rem;
   height: 2rem;
-  border-radius: 0.5rem;
-  background: var(--chip);
-  color: var(--rust);
 }
 
-.plugin-wall__icon svg {
+.plugin-wall .plugin-tile--wall .plugin-icon {
   width: 1.05rem;
   height: 1.05rem;
 }
@@ -1284,6 +1286,7 @@ a.mega-card:hover {
 
 .plugin-wall__text {
   grid-area: text;
+  margin-top: 0.55rem;
   display: -webkit-box;
   overflow: hidden;
   font-size: 0.85rem;
@@ -1291,6 +1294,15 @@ a.mega-card:hover {
   color: var(--muted);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+.faq p {
+  text-wrap: pretty;
 }
 
 /* ------------------------------ FAQ ------------------------------ */
@@ -1588,14 +1600,25 @@ body > footer a:hover {
   }
   .feature,
   .feature--flip,
-  .trust-list,
-  .icon-cards,
   .faq,
-  .plans,
-  .plans-common,
   .mega__inner,
   .mega__grid {
     grid-template-columns: 1fr;
+  }
+  .faq {
+    gap: 1.75rem;
+  }
+  .plans-common {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .footer-links {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    gap: 1.5rem 2rem;
+  }
+  .footer-links div {
+    min-width: 0;
   }
   .feature--flip .feature__copy {
     order: 0;
@@ -1618,6 +1641,19 @@ body > footer a:hover {
   }
   .shelf-row {
     grid-template-columns: 1fr;
+  }
+  .trust-list,
+  .icon-cards,
+  .plans,
+  .plans-common {
+    grid-template-columns: 1fr;
+  }
+  .shelf-takes {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .take-pill {
+    justify-content: space-between;
   }
 }
 

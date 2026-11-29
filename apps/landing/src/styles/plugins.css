@@ -6,17 +6,33 @@
   outline-offset: 2px;
 }
 
+/* A tile is tinted by the category of its plugin: a pale ground and the icon in the category colour. */
 .plugin-tile {
+  --tone: #8a6a3b;
   display: grid;
   flex: none;
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  border: 1px solid var(--border-strong);
   border-radius: 24%;
-  background: var(--card-bg);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--tone) 14%, var(--card-bg));
+  color: var(--tone);
 }
+
+.plugin-tile[data-tone="agents"] { --tone: #7b4a6b; }
+.plugin-tile[data-tone="engines"] { --tone: #2f6b57; }
+.plugin-tile[data-tone="views"] { --tone: #b34d2b; }
+.plugin-tile[data-tone="tools"] { --tone: #3f5b7a; }
+.plugin-tile[data-tone="readers"] { --tone: #b97a1f; }
+.plugin-tile[data-tone="connections"] { --tone: #2d7a80; }
+
+:root[data-theme="dark"] .plugin-tile { --tone: #c9a874; }
+:root[data-theme="dark"] .plugin-tile[data-tone="agents"] { --tone: #c79bb8; }
+:root[data-theme="dark"] .plugin-tile[data-tone="engines"] { --tone: #7fc0a8; }
+:root[data-theme="dark"] .plugin-tile[data-tone="views"] { --tone: #e08a68; }
+:root[data-theme="dark"] .plugin-tile[data-tone="tools"] { --tone: #8fb0d6; }
+:root[data-theme="dark"] .plugin-tile[data-tone="readers"] { --tone: #e0b162; }
+:root[data-theme="dark"] .plugin-tile[data-tone="connections"] { --tone: #7dc3c9; }
 
 .plugin-icon {
   width: 1.3rem;
@@ -33,11 +49,6 @@
   height: 1.2rem;
 }
 
-.plugin-tile--filled {
-  border-color: transparent;
-  background: var(--chip);
-}
-
 .plugin-tile--filled .plugin-icon {
   width: 1.375rem;
   height: 1.375rem;
@@ -46,7 +57,6 @@
 .plugin-tile--large {
   width: 7rem;
   height: 7rem;
-  box-shadow: var(--offset-shadow);
 }
 
 .plugin-tile--large .plugin-icon {
@@ -309,11 +319,13 @@
 }
 
 .plugin-entry__description {
+  display: -webkit-box;
   overflow: hidden;
   color: var(--muted);
   font-size: 0.875rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .plugin-muted {
@@ -1080,9 +1092,6 @@ img.plugin-avatar {
 }
 
 @media (max-width: 60rem) {
-  .plugin-featured {
-    grid-template-columns: 1fr;
-  }
   .plugin-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1093,6 +1102,9 @@ img.plugin-avatar {
 }
 
 @media (max-width: 45rem) {
+  .plugin-featured {
+    grid-template-columns: 1fr;
+  }
   .plugin-hero {
     padding-top: 3rem;
   }

@@ -9,7 +9,7 @@ import SiteHeader from '../../components/page/SiteHeader.astro'
 import SiteFooter from '../../components/page/SiteFooter.astro'
 import PluginEntry from '../../components/plugins/PluginEntry.astro'
 import PluginFeature from '../../components/plugins/PluginFeature.astro'
-import PluginIcon from '../../components/plugins/PluginIcon.astro'
+import PluginTile from '../../components/plugins/PluginTile.astro'
 import {
   type CatalogPlugin,
   FEATURED_CARDS,
@@ -38,9 +38,7 @@ const description =
     <div class="plugin-hero__icons" aria-hidden="true">
       {
         featured.slice(0, HERO_ICONS).map((plugin) => (
-          <span class="plugin-tile plugin-hero__tile">
-            <PluginIcon name={plugin.icon} />
-          </span>
+          <PluginTile class="plugin-hero__tile" plugin={plugin} />
         ))
       }
     </div>

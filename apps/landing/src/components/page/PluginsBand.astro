@@ -4,7 +4,8 @@
  * ones first, the last row fading out, and a link to the whole catalog.
  */
 import { getCollection } from 'astro:content'
-import PluginIcon from '../plugins/PluginIcon.astro'
+import PluginTile from '../plugins/PluginTile.astro'
+import '../../styles/plugins.css'
 import { type CatalogPlugin, getCategoryName, listFeaturedPlugins } from '../plugins/catalog'
 
 const SHOWN = 16
@@ -36,9 +37,7 @@ const shown = [...featured, ...plugins.filter((one) => !featured.includes(one))]
         shown.map((plugin) => (
           <li>
             <a class="plugin-wall__item" href={`/plugins/${plugin.id}`}>
-              <span class="plugin-wall__icon">
-                <PluginIcon name={plugin.icon} />
-              </span>
+              <PluginTile class="plugin-tile--wall" plugin={plugin} />
               <span class="plugin-wall__name">{plugin.name}</span>
               <span class="plugin-wall__category">{getCategoryName(plugin.category)}</span>
               <span class="plugin-wall__text">{plugin.description}</span>

@@ -1,0 +1,16 @@
+---
+/** A plugin's icon on a tile tinted by its category: a pale ground, the icon in the category colour. */
+import PluginIcon from './PluginIcon.astro'
+import { getPluginGlyph, getPluginTone } from './catalog'
+
+interface Props {
+  plugin: { id: string; icon: string; category: string }
+  class?: string
+}
+
+const { plugin, class: className } = Astro.props
+---
+
+<span class:list={['plugin-tile', className]} data-tone={getPluginTone(plugin.category)}>
+  <PluginIcon name={getPluginGlyph(plugin)} />
+</span>
