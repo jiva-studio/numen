@@ -967,7 +967,7 @@ a.mega-card:hover {
   color: var(--ink);
   border: 1px solid var(--border-strong);
   border-radius: 0.5rem;
-  padding: 1.6rem 1.75rem;
+  padding: 0.6rem 1.75rem 1.1rem;
   box-shadow: var(--offset-shadow-dark);
 }
 
