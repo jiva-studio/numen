@@ -40,7 +40,7 @@ const { id, tone, head, rows } = Astro.props
             <h3>{row.title}</h3>
             <p>{row.text}</p>
             <ul class="feature__list">
-              {row.points.map((point, at) => (
+              {row.points.map((point) => (
                 <li>
                   <LucideIcon name="check" />
                   <span>{point}</span>

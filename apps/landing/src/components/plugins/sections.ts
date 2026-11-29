@@ -13,7 +13,7 @@ import {
 import type { PluginCheckStatus } from './registry.ts'
 
 /** A piece of text in a row, written as code or as words. */
-export type RowText = { text: string; isCode: boolean }
+type RowText = { text: string; isCode: boolean }
 
 /** One row: its name, its value as lines of text, and the status of a check. */
 type PluginRow = {
