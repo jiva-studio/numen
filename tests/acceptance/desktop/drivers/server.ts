@@ -4,7 +4,7 @@
  * e2e server has, so nothing reaches the network. Only the binary and the plugins are shared with
  * the other servers.
  */
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, X509Certificate } from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -17,12 +17,12 @@ import { STAND_IN_CONNECTION, STAND_IN_MODEL, startStandIns } from '../../../e2e
 import { freeFromRemoval, holdForRemoval } from './reaper.js'
 import { applyEnvironment, type EnvironmentSetting, type EnvironmentTargets } from './environment.js'
 import { KEY_FILE_SETTINGS, writeSeedKeys, type IdentityComputer, type IdentitySeed } from './identity-seed.js'
+import { EXECUTABLE_SUFFIX, getWindowsEnvironment, readApplicationLog, stopProcessTree } from './platform.js'
 import type { Application } from './rules.js'
 import type { JsonObject } from '../../../e2e/desktop/tests/support/json.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(here, '../../../..')
-const EXECUTABLE_SUFFIX = process.platform === 'win32' ? '.exe' : ''
 const BINARIES = {
   editor: path.join(REPO_ROOT, `apps/desktop/numen-debug${EXECUTABLE_SUFFIX}`),
   flashcards: path.join(REPO_ROOT, `apps/desktop/numen-flashcards-debug${EXECUTABLE_SUFFIX}`),
@@ -247,11 +247,7 @@ export class Server {
   }
 
   readLog(): string {
-    const serverLog = fs.readFileSync(path.join(this.state, 'server.log'), 'utf8')
-    const folder = path.join(this.getSettingsFolder(), 'logs')
-    if (!fs.existsSync(folder)) return serverLog
-    const files = fs.readdirSync(folder).filter((name) => name.endsWith('.jsonl')).sort()
-    return [serverLog, ...files.map((name) => `--- ${name}\n${fs.readFileSync(path.join(folder, name), 'utf8')}`)].join('\n')
+    return readApplicationLog(this.state, this.getSettingsFolder())
   }
 
   /** Ends the binary and starts it again over the same state, which opens the vault it had open. */
@@ -363,13 +359,7 @@ export class Server {
         XDG_DATA_HOME: path.join(this.state, 'data'),
         XDG_STATE_HOME: path.join(this.state, 'state'),
         HOME: path.join(this.state, 'home'),
-        ...(process.platform === 'win32'
-          ? {
-              APPDATA: path.join(this.state, 'config'),
-              LOCALAPPDATA: path.join(this.state, 'data'),
-              USERPROFILE: path.join(this.state, 'home'),
-            }
-          : {}),
+        ...getWindowsEnvironment(this.state),
         // The run has no session bus and no Secret Service, so the keys of its connections are kept in a file.
         XDG_RUNTIME_DIR: path.join(this.state, 'home', 'run'),
         DBUS_SESSION_BUS_ADDRESS: '',
@@ -408,15 +398,7 @@ export class Server {
     if (child === undefined || child.exitCode !== null) return
     child.removeAllListeners('exit')
     const ended = new Promise((resolve) => child.once('exit', resolve))
-    if (process.platform === 'win32' && child.pid !== undefined) {
-      try {
-        execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
-      } catch {
-        child.kill()
-      }
-    } else {
-      child.kill('SIGTERM')
-    }
+    stopProcessTree(child)
     await ended
     if (child.pid !== undefined) freeFromRemoval('pid', child.pid)
   }

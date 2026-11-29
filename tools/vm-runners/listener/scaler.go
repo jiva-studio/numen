@@ -14,7 +14,6 @@ import (
 
 type Scaler struct {
 	Client        *scaleset.Client
-	Session       listener.Client
 	ScaleSetID    int
 	MaxRunners    int
 	Image         string
@@ -32,38 +31,19 @@ type Scaler struct {
 
 var _ listener.Scaler = (*Scaler)(nil)
 
-func getTargetCount(assigned, running, max int) int {
-	wanted := min(assigned, max)
-	return max0(wanted - running)
+func getTargetCount(assigned, running, limit int) int {
+	return max(0, min(assigned, limit)-running)
 }
 
-func max0(value int) int {
-	if value < 0 {
-		return 0
-	}
-	return value
-}
+func (s *Scaler) HandleJobStarted(context.Context, *scaleset.JobStarted) error { return nil }
 
-func (s *Scaler) Scale(ctx context.Context, msg *scaleset.RunnerScaleSetMessage) error {
-	if msg == nil {
-		return nil
-	}
-	if len(msg.JobAvailableMessages) > 0 {
-		ids := make([]int64, 0, len(msg.JobAvailableMessages))
-		for _, job := range msg.JobAvailableMessages {
-			ids = append(ids, job.RunnerRequestID)
-		}
-		if _, err := s.Session.AcquireJobs(ctx, ids); err != nil {
-			return fmt.Errorf("acquire jobs: %w", err)
-		}
-	}
-	if msg.Statistics == nil {
-		return nil
-	}
+func (s *Scaler) HandleJobCompleted(context.Context, *scaleset.JobCompleted) error { return nil }
+
+func (s *Scaler) HandleDesiredRunnerCount(ctx context.Context, count int) (int, error) {
 	s.mutex.Lock()
 	running := len(s.active)
 	s.mutex.Unlock()
-	for range getTargetCount(msg.Statistics.TotalAssignedJobs, running, s.MaxRunners) {
+	for range getTargetCount(count, running, s.MaxRunners) {
 		name := fmt.Sprintf("numen-job-%d-%d", time.Now().Unix(), s.sequence.Add(1))
 		s.mutex.Lock()
 		s.active[name] = Instance{Name: name}
@@ -74,7 +54,9 @@ func (s *Scaler) Scale(ctx context.Context, msg *scaleset.RunnerScaleSetMessage)
 			s.runJob(context.WithoutCancel(ctx), name)
 		}()
 	}
-	return nil
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	return len(s.active), nil
 }
 
 func (s *Scaler) runJob(ctx context.Context, name string) {

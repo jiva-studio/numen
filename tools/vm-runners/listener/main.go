@@ -139,7 +139,7 @@ func serve(o options) error {
 		guest = WindowsGuest{RunnerDir: o.runnerDir, Home: o.guestHome, User: o.sshUser}
 	}
 	scaler := &Scaler{
-		Client: client, Session: session, ScaleSetID: set.ID, MaxRunners: o.maxRunners,
+		Client: client, ScaleSetID: set.ID, MaxRunners: o.maxRunners,
 		Image: o.image, ImagePrefix: o.imagePrefix,
 		Backend:       Parallels{SSHKey: o.sshKey, SSHUser: o.sshUser, BootWait: o.bootWait},
 		Guest:         guest,

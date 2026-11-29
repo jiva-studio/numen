@@ -1,0 +1,36 @@
+import { execFileSync, type ChildProcess } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+
+export const EXECUTABLE_SUFFIX = process.platform === 'win32' ? '.exe' : ''
+
+/** The places Windows programs look the home, the settings and the data of a user up in. */
+export function getWindowsEnvironment(state: string): Record<string, string> {
+  if (process.platform !== 'win32') return {}
+  return {
+    APPDATA: path.join(state, 'config'),
+    LOCALAPPDATA: path.join(state, 'data'),
+    USERPROFILE: path.join(state, 'home'),
+  }
+}
+
+/** A plugin of the application is a child of its process; Windows leaves the children alive when only the parent is killed. */
+export function stopProcessTree(child: ChildProcess): void {
+  if (process.platform !== 'win32' || child.pid === undefined) {
+    child.kill('SIGTERM')
+    return
+  }
+  try {
+    execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+  } catch {
+    child.kill()
+  }
+}
+
+export function readApplicationLog(state: string, settingsFolder: string): string {
+  const serverLog = fs.readFileSync(path.join(state, 'server.log'), 'utf8')
+  const folder = path.join(settingsFolder, 'logs')
+  if (!fs.existsSync(folder)) return serverLog
+  const files = fs.readdirSync(folder).filter((name) => name.endsWith('.jsonl')).sort()
+  return [serverLog, ...files.map((name) => `--- ${name}\n${fs.readFileSync(path.join(folder, name), 'utf8')}`)].join('\n')
+}
