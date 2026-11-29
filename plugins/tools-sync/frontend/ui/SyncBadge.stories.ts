@@ -106,17 +106,6 @@ export const OnAMac: Story = {
   },
 }
 
-/** The same vault on a Windows PC once it is in step. */
-export const OnWindows: Story = {
-  ...Synced,
-  tags: ['screenshot'],
-  parameters: {
-    frame: { place: 'title-status', notePath: 'Computation/Shannon entropy.md', platform: 'windows' },
-    screenshot: [{ name: 'sync-windows', preset: 'vscode' }],
-  },
-  render: InTheWindow.render,
-}
-
 /** The same note on a phone, where the vault is in step. */
 export const OnAPhone: Story = {
   ...Synced,

@@ -280,3 +280,21 @@ export const InTheWindow: Story = {
     await waitFor(() => expect(within(canvasElement).getAllByLabelText(/, focus$/)).toHaveLength(1))
   },
 }
+
+/** The plex of the note beside the note itself in the window of a Windows PC, shown on the Numen Sync page. */
+export const OnWindows: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    frame: {
+      place: 'tab',
+      tab: { title: 'Entropy', icon: 'plex' },
+      note: 'after',
+      share: 0.6,
+      selected: 'Physics/Entropy.md',
+      platform: 'windows',
+    },
+    screenshot: [{ name: 'sync-windows', plugin: 'tools-sync', preset: 'vscode' }],
+  },
+  render: InTheWindow.render,
+  play: InTheWindow.play,
+}
