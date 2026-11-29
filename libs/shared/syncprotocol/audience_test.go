@@ -35,7 +35,18 @@ func TestIsSameAddress_ComparesSchemeHostAndPortAfterNormalizing(t *testing.T) {
 
 func TestIsSameAddress_NeverMatchesAnAddressThatIsNotOne(t *testing.T) {
 	t.Parallel()
-	for _, bad := range []string{"", "sync.numen.md", "ftp://sync.numen.md", "https://", "https://user@sync.numen.md", "://x"} {
+	for _, bad := range []string{
+		"",
+		"sync.numen.md",
+		"ftp://sync.numen.md",
+		"https://",
+		"https://user@sync.numen.md",
+		"://x",
+		"https://sync.numen.md/path",
+		"https://sync.numen.md?query=1",
+		"https://sync.numen.md#frag",
+		"https:opaque",
+	} {
 		if syncprotocol.IsSameAddress(bad, bad) {
 			t.Errorf("IsSameAddress(%q, %q) = true, want false", bad, bad)
 		}
@@ -53,6 +64,8 @@ func TestNormalizeAddress_ReturnsSchemeHostAndPortInLowerCaseWithoutTheDefaultPo
 		"http://127.0.0.1:8080/":     "http://127.0.0.1:8080",
 		"http://sync.numen.md:80":    "http://sync.numen.md",
 		"https://sync.numen.md:8443": "https://sync.numen.md:8443",
+		"https://sync.numen.md:80":   "https://sync.numen.md:80",
+		"http://sync.numen.md:443":   "http://sync.numen.md:443",
 	} {
 		got, err := syncprotocol.NormalizeAddress(in)
 		if err != nil || got != want {

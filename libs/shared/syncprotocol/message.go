@@ -48,6 +48,7 @@ func getChallengeMessage(label string, challenge *syncv1.GetChallengeResponse, d
 
 func getScopedChallengeMessage(label string, challenge *syncv1.GetChallengeResponse, deviceSignKey, scope []byte, version uint32) []byte {
 	audience := challenge.GetAudience()
+	// gomutants:disable-next-line ARITHMETIC_BASE,INTEGER_DECREMENT,INTEGER_INCREMENT reason="slice capacity hint does not affect signed message bytes"
 	message := make([]byte, 0, len(label)+1+binary.MaxVarintLen64+len(audience)+len(challenge.GetNonce())+8+len(deviceSignKey)+4)
 	message = append(message, label...)
 	message = append(message, 0)

@@ -85,4 +85,14 @@ func TestGetPartSize_KeepsTheDefaultUpToItsLimitAndGrowsInMebibytesAbove(t *test
 	if got := syncprotocol.GetPartSize(int64(syncprotocol.DefaultPartSize)*syncprotocol.MaxParts + 1); got != syncprotocol.DefaultPartSize+1<<20 {
 		t.Errorf("above the default limit the part is %d, want the default plus 1 MiB", got)
 	}
+	const mib = 1 << 20
+	if got := syncprotocol.GetPartSize(17 * mib * syncprotocol.MaxParts); got != 17*mib {
+		t.Errorf("exact multiple of MaxParts and 1 MiB: got %d, want %d", got, 17*mib)
+	}
+	if got := syncprotocol.GetPartSize(syncprotocol.MaxMultipartSize + 1); got != syncprotocol.DefaultPartSize {
+		t.Errorf("above MaxMultipartSize: got %d, want DefaultPartSize (%d)", got, syncprotocol.DefaultPartSize)
+	}
+	if got := syncprotocol.GetPartSize(0); got != syncprotocol.DefaultPartSize {
+		t.Errorf("zero size: got %d, want DefaultPartSize (%d)", got, syncprotocol.DefaultPartSize)
+	}
 }

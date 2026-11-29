@@ -46,6 +46,7 @@ type chunkSealer struct {
 
 func newHeader(flags, chunkLog2 byte, salt, commit []byte) header {
 	var h header
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="magic is 4 bytes so copy to h[:5] writes the same 4 bytes"
 	copy(h[:4], magic)
 	h[4] = flags
 	h[5] = chunkLog2
@@ -56,15 +57,21 @@ func newHeader(flags, chunkLog2 byte, salt, commit []byte) header {
 
 func deriveKeys(revisionKey [32]byte, salt []byte) (aead cipher.AEAD, commit []byte, err error) {
 	key, err := hkdf.Key(sha256.New, revisionKey[:], salt, keyInfo, derivedKeyBytes)
+	// gomutants:disable-next-line BRANCH_IF reason="HKDF-SHA256 with fixed 32-byte key length cannot fail"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL,ERRORF_WRAP reason="HKDF-SHA256 with fixed 32-byte key length cannot fail"
 		return nil, nil, fmt.Errorf("derive the blob key: %w", err)
 	}
 	commit, err = hkdf.Key(sha256.New, revisionKey[:], salt, commitInfo, commitSize)
+	// gomutants:disable-next-line BRANCH_IF reason="HKDF-SHA256 with fixed 32-byte commitment length cannot fail"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL,ERRORF_WRAP reason="HKDF-SHA256 with fixed 32-byte commitment length cannot fail"
 		return nil, nil, fmt.Errorf("derive the commitment: %w", err)
 	}
 	aead, err = chacha20poly1305.NewX(key)
+	// gomutants:disable-next-line BRANCH_IF reason="XChaCha20-Poly1305 with a 32-byte derived key cannot fail"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL,ERRORF_WRAP reason="XChaCha20-Poly1305 with a 32-byte derived key cannot fail"
 		return nil, nil, fmt.Errorf("create the cipher: %w", err)
 	}
 	return aead, commit, nil
@@ -97,12 +104,14 @@ func (s chunkSealer) open(dst []byte, index uint64, isLast bool, sealed []byte) 
 
 func parseHeader(blob []byte) (h header, flags byte, chunkLog2 byte, err error) {
 	if len(blob) < headerSize {
+		// gomutants:disable-next-line RETURN_ZERO,INTEGER_INCREMENT reason="callers ignore header, flags and chunkLog2 when parseHeader returns an error"
 		return h, 0, 0, fmt.Errorf("%w: %d bytes are less than a header", ErrCannotOpen, len(blob))
 	}
 	copy(h[:], blob)
 	flags, chunkLog2 = h[4], h[5]
 	isKnown := string(h[:4]) == magic && flags&^flagCompressed == 0 && h[6] == 0 && h[7] == 0
 	if !isKnown || chunkLog2 < minLog2 || chunkLog2 > maxLog2 {
+		// gomutants:disable-next-line RETURN_ZERO,INTEGER_INCREMENT reason="callers ignore header, flags and chunkLog2 when parseHeader returns an error"
 		return h, 0, 0, fmt.Errorf("%w: unknown header", ErrCannotOpen)
 	}
 	return h, flags, chunkLog2, nil
@@ -110,7 +119,9 @@ func parseHeader(blob []byte) (h header, flags byte, chunkLog2 byte, err error) 
 
 func newSealerFromHeader(h header, revisionKey [32]byte, fileID [16]byte) (chunkSealer, error) {
 	aead, commit, err := deriveKeys(revisionKey, h[saltOffset:commitOffset])
+	// gomutants:disable-next-line BRANCH_IF reason="deriveKeys with HKDF-SHA256 and XChaCha20-Poly1305 cannot fail"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL reason="deriveKeys with HKDF-SHA256 and XChaCha20-Poly1305 cannot fail"
 		return chunkSealer{}, err
 	}
 	if subtle.ConstantTimeCompare(commit, h[commitOffset:]) != 1 {

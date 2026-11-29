@@ -13,6 +13,7 @@ func TestCheckPaymentAddress_AcceptsOnlyThePaymentProviderAndTheFamilyOfTheServe
 		name, server, address string
 		isAccepted            bool
 	}{
+		{"the provider root", "https://sync.numen.md", "https://creem.io/pay/1", true},
 		{"the provider", "https://sync.numen.md", "https://checkout.creem.io/pay/1", true},
 		{"a subdomain of the provider", "https://sync.numen.md", "https://test-checkout.creem.io/pay/1", true},
 		{"the server itself", "https://sync.numen.md", "https://sync.numen.md/portal/1", true},
@@ -24,13 +25,24 @@ func TestCheckPaymentAddress_AcceptsOnlyThePaymentProviderAndTheFamilyOfTheServe
 		{"plain http on a remote host", "https://sync.numen.md", "http://sync.numen.md/pay/1", false},
 		{"a development server sends its own page", "http://127.0.0.1:8080", "http://127.0.0.1:8080/checkout/1", true},
 		{"a development server sends any https page", "http://127.0.0.1:8080", "https://pay.example/checkout/1", true},
+		{"a development server sends plain http on a remote host", "http://127.0.0.1:8080", "http://pay.example/checkout/1", false},
+		{"a development server sends ftp on loopback", "http://127.0.0.1:8080", "ftp://127.0.0.1:8080/checkout/1", false},
 		{"a loopback page from a remote server", "https://sync.numen.md", "http://127.0.0.1:8080/checkout/1", false},
 		{"a localhost https page from a remote server", "https://sync.numen.md", "https://localhost/checkout/1", false},
+		{"a loopback ip matching a remote server suffix", "https://sub.127.0.0.1", "https://127.0.0.1/checkout/1", false},
 		{"a sibling under a two-part suffix", "https://sync.example.co.uk", "https://pay.example.co.uk/portal/1", true},
 		{"another site under the same two-part suffix", "https://sync.example.co.uk", "https://evil.co.uk/portal/1", false},
 		{"another tenant of a private suffix", "https://sync.alice.github.io", "https://bob.github.io/portal/1", false},
+		{"a public ip server sends its own page", "https://198.51.100.10", "https://198.51.100.10/portal/1", true},
+		{"a public ip server sends another ip", "https://198.51.100.10", "https://198.51.100.11/portal/1", false},
+		{"a public ip server sends a subdomain of its ip", "https://198.51.100.10", "https://sub.198.51.100.10/portal/1", false},
+		{"a single-label server sends its own page", "https://intranet", "https://intranet/portal/1", true},
+		{"a single-label server sends another host", "https://intranet", "https://other/portal/1", false},
+		{"unparseable server address allows provider", "://bad", "https://checkout.creem.io/pay/1", true},
+		{"empty server address rejects trailing-dot host", "", "https://evil.example./pay/1", false},
 		{"a file", "https://sync.numen.md", "file:///etc/passwd", false},
 		{"no host", "https://sync.numen.md", "https:///checkout", false},
+		{"unparseable address", "https://sync.numen.md", "://bad", false},
 		{"empty", "https://sync.numen.md", "", false},
 	} {
 		if err := syncprotocol.CheckPaymentAddress(one.server, one.address); (err == nil) != one.isAccepted {
@@ -45,5 +57,15 @@ func TestCheckPaymentAddress_NamesTheHostAndNeverThePathOrQuery(t *testing.T) {
 
 	if err == nil || !strings.Contains(err.Error(), "evil.example") || strings.Contains(err.Error(), "secret") {
 		t.Errorf("error = %v, want the host and no query", err)
+	}
+}
+
+func TestCheckPaymentAddress_ReportsReasonForMalformedAndPlainHTTP(t *testing.T) {
+	t.Parallel()
+	if err := syncprotocol.CheckPaymentAddress("https://sync.numen.md", "https:///checkout"); err == nil || !strings.Contains(err.Error(), "not an address") {
+		t.Errorf("empty host error = %v, want 'not an address'", err)
+	}
+	if err := syncprotocol.CheckPaymentAddress("https://sync.numen.md", "http://127.0.0.1:8080/checkout/1"); err == nil || !strings.Contains(err.Error(), "not https") {
+		t.Errorf("remote loopback http error = %v, want 'not https'", err)
 	}
 }
