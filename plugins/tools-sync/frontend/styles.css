@@ -72,7 +72,6 @@
 
 .sync-card {
   color: var(--numen-ink);
-  font-size: var(--numen-chrome-text-2);
   line-height: var(--numen-line-height);
 }
 
@@ -109,14 +108,12 @@
   --vault-row-icon: calc(2.5 * var(--numen-chrome-unit));
   --vault-row-tint: var(--numen-positive);
   --vault-row-name-height: calc(var(--numen-chrome-text-2) * var(--numen-line-height));
-  --vault-row-line-height: calc(var(--numen-chrome-text-1) * var(--numen-line-height));
+  --vault-row-line-height: var(--vault-row-name-height);
   --vault-row-glyph: calc(1.125 * var(--numen-chrome-unit));
   --vault-row-gap: var(--numen-chrome-unit);
   --vault-row-pad: calc(0.75 * var(--numen-chrome-unit));
   --vault-row-piece-gap: calc(0.25 * var(--numen-chrome-unit));
   --vault-row-label-gap: 0;
-  --vault-row-name-text: var(--numen-chrome-text-2);
-  --vault-row-line-text: var(--numen-chrome-text-1);
   --vault-row-radius: var(--numen-chrome-radius);
 
   display: grid;
@@ -178,7 +175,6 @@
 }
 
 .vault-row__name {
-  font-size: var(--vault-row-name-text);
   line-height: var(--numen-line-height);
   font-weight: 500;
   overflow-wrap: anywhere;
@@ -189,7 +185,6 @@
   flex-wrap: wrap;
   column-gap: var(--vault-row-piece-gap);
   color: var(--numen-hushed);
-  font-size: var(--vault-row-line-text);
   line-height: var(--numen-line-height);
 }
 
@@ -587,11 +582,7 @@
 }
 
 .sync-indicator__popover .vault-row {
-  --vault-row-name-text: var(--numen-text-2);
-  --vault-row-line-text: var(--numen-text-1);
-  --vault-row-icon: calc(
-    (var(--vault-row-name-text) + 2 * var(--vault-row-line-text)) * var(--numen-line-height)
-  );
+  --vault-row-icon: calc(3 * var(--numen-text-2) * var(--numen-line-height));
   --vault-row-glyph: var(--numen-text-3);
   --vault-row-gap: calc(2 * var(--numen-inset));
   --vault-row-pad: var(--numen-inset);
