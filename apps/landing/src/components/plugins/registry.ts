@@ -47,6 +47,8 @@ type PluginContributor = {
 
 type PluginLicense = { id: string; title: string; description: string }
 
+type PluginLegalDocument = { id: string; title: string; url: string }
+
 type PluginScreenshot = { name: string; light: string | null; dark: string | null }
 
 export type PluginChange = { version: string; date: string; changes?: string[]; notes?: string }
@@ -130,6 +132,7 @@ export type RegistryPlugin = {
   isOfficial: boolean
   isPaid: boolean
   licenses: PluginLicense[]
+  legal?: PluginLegalDocument[]
   permissions: PluginPermission[]
   permissionsAdded: string[]
   settings: PluginSetting[]

@@ -49,6 +49,7 @@ const people = plugin.contributors.map((person) => ({
   avatar: getAvatarUrl(person, 52),
   url: getContributorUrl(person),
 }))
+const legal = plugin.legal ?? []
 const isInternal = plugin.source.kind === 'internal'
 ---
 
@@ -160,6 +161,24 @@ const isInternal = plugin.source.kind === 'internal'
                   <span class="plugin-entry__name">{one.name}</span>
                   <span class="plugin-entry__description">{one.description}</span>
                 </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    legal.length > 0 && (
+      <section class="plugin-side__section">
+        <h2>Legal</h2>
+        <ul class="plugin-links">
+          {legal.map((document) => (
+            <li>
+              <a href={document.url} target="_blank" rel="noopener">
+                <PluginIcon name="file-text" />
+                <span>{document.title}</span>
               </a>
             </li>
           ))}

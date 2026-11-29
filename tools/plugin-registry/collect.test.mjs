@@ -105,6 +105,7 @@ test('an internal plugin takes its manifest, README, screenshots and license', a
     assert.equal(plugin.version, '1.1.0')
     assert.equal(plugin.isOfficial, false)
     assert.equal(plugin.isPaid, false)
+    assert.deepEqual(plugin.legal, [])
     assert.equal(plugin.license, 'AGPL-3.0')
     assert.equal(plugin.readme.intro, 'Writes notes.')
     assert.deepEqual(plugin.screenshots, [
@@ -778,6 +779,7 @@ const createRelease = () => ({
       id: 'org.someone.word-count',
       name: 'Word Count',
       contributes: { category: 'tools', licenses: [{ id: 'pro', title: 'Pro' }] },
+      legal: [{ id: 'terms', title: 'Terms', url: 'https://numen.md/word-count/terms' }],
     }),
   },
   [`https://raw.githubusercontent.com/${REPO}/v2.0.0/README.md`]: {
@@ -848,6 +850,7 @@ test('an external plugin is read from its latest release', async () => {
 
     assert.equal(entry.version, '2.0.0')
     assert.equal(entry.isPaid, true)
+    assert.deepEqual(entry.legal, [{ id: 'terms', title: 'Terms', url: 'https://numen.md/word-count/terms' }])
     assert.equal(entry.license, 'MIT')
     assert.equal(entry.author, 'Someone')
     assert.deepEqual(entry.contributors, [])

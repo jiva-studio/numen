@@ -143,6 +143,10 @@
       "isOfficial": true,
       "isPaid": true,
       "licenses": [{ "id": "sync", "title": "Numen Sync", "description": "Synchronizes your vaults across devices" }],
+      "legal": [
+        { "id": "terms", "title": "Terms", "url": "https://numen.md/sync/terms" },
+        { "id": "privacy", "title": "Privacy", "url": "https://numen.md/sync/privacy" }
+      ],
       "permissions": [],
       "permissionsAdded": [],
       "settings": [],

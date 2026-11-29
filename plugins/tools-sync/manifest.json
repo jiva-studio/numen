@@ -1,7 +1,7 @@
 {
   "id": "md.numen.tools.sync",
   "name": "Numen Sync",
-  "version": "2026.11.3",
+  "version": "2026.11.4",
   "protocol": 1,
   "description": "Synchronizes your vaults across devices",
   "targets": ["desktop.editor", "mobile.app"],
@@ -118,6 +118,12 @@
     { "id": "vaults", "title": "Synced vaults", "tab": "sync" },
     { "id": "shares", "title": "Shared folders", "tab": "sync" },
     { "id": "subscription", "title": "Subscription", "page": "identity" }
+  ],
+  "legal": [
+    { "id": "terms", "title": "Terms", "url": "https://numen.md/sync/terms" },
+    { "id": "privacy", "title": "Privacy", "url": "https://numen.md/sync/privacy" },
+    { "id": "refunds", "title": "Refunds", "url": "https://numen.md/sync/refunds" },
+    { "id": "support", "title": "Support", "url": "https://numen.md/sync/support" }
   ],
   "frontend": {}
 }

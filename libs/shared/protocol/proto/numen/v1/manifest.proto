@@ -42,6 +42,8 @@ message Manifest {
   bool is_off_by_default = 27;
   // Hardware controls honored by the backend.
   ManifestCompute compute = 30;
+  // legal are the legal documents of the plugin, kept on the web.
+  repeated ManifestLegalDocument legal = 31;
 }
 
 message ManifestCompute {
@@ -570,6 +572,15 @@ message ManifestSettingsView {
   string page = 3;
   // tab is the id of the tab the view is drawn in. Empty means the default tab "settings".
   string tab = 4;
+}
+
+// ManifestLegalDocument is the address of a legal document of the plugin, such as its terms or its privacy policy.
+message ManifestLegalDocument {
+  // id is lowercase words joined by hyphens, unique in the list.
+  string id = 1;
+  string title = 2;
+  // url is an https address.
+  string url = 3;
 }
 
 // ManifestSettingsTab is a tab of the plugin's settings page.

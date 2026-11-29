@@ -176,6 +176,8 @@ const getSearchFunctions = (searchFunctions) =>
 const getLicenses = (licenses = []) =>
   licenses.map((one) => ({ id: one.id, title: one.title ?? one.id, description: one.description ?? '' }))
 
+const getLegal = (legal = []) => legal.map((one) => ({ id: one.id, title: one.title, url: one.url }))
+
 /** A manifest message in the schema's JSON form. */
 export const toManifestJson = (manifest) => toJson(ManifestSchema, manifest)
 
@@ -201,6 +203,7 @@ export const describeManifest = (json, icons = {}) => {
     isOfficial: json.id.startsWith(OFFICIAL_PREFIX),
     isPaid: licenses.length > 0,
     licenses,
+    legal: getLegal(json.legal),
     permissions: (json.permissions ?? []).map((id) => ({ id, description: describePermission(id) })),
     settings: getSettings(json.settings),
     commands: getCommands(contributes.commands),
