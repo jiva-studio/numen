@@ -31,7 +31,15 @@ const APP_ICONS: Readonly<Record<string, string>> = {
   'desktop.editor': numenIcon,
   'desktop.flashcards': flashcardsIcon,
 }
-const apps = listApps(plugin.targets).map((app) => ({ ...app, icon: APP_ICONS[app.target] }))
+const APP_PAGES: Readonly<Record<string, string>> = {
+  'desktop.editor': '/',
+  'desktop.flashcards': '/flashcards',
+}
+const apps = listApps(plugin.targets).map((app) => ({
+  ...app,
+  icon: APP_ICONS[app.target],
+  href: APP_PAGES[app.target],
+}))
 const systems = plugin.platforms.map((platform) => ({
   name: getPlatformName(platform),
   icon: SYSTEM_ICONS[getPlatformSystem(platform)],
@@ -91,8 +99,10 @@ const isInternal = plugin.source.kind === 'internal'
           <ul>
             {apps.map((app) => (
               <li>
-                {app.icon && <img src={app.icon} width="20" height="20" alt="" />}
-                {app.name}
+                <a href={app.href}>
+                  {app.icon && <img src={app.icon} width="20" height="20" alt="" />}
+                  {app.name}
+                </a>
               </li>
             ))}
           </ul>
