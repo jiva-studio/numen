@@ -5,7 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -19,8 +18,8 @@ type failingCloud struct {
 	err error
 }
 
-func (f failingCloud) DeleteVault(context.Context, []byte, []byte, []byte) (*syncv1.DeleteVaultResponse, error) {
-	return nil, f.err
+func (f failingCloud) Delete(context.Context, []byte, []byte, []byte) error {
+	return f.err
 }
 
 func syncedWorld(t *testing.T) (*world, *service.Backend, api.RemoteVault) {

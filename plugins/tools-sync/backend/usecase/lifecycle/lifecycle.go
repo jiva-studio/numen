@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -35,12 +34,13 @@ type Stream interface {
 
 // Deps are what the use case needs.
 type Deps struct {
-	Pass   Pass
-	Loop   Loop
-	Stream Stream
-	Host   ports.Host
-	State  ports.Links
-	Clock  ports.Clock
+	Pass          Pass
+	Loop          Loop
+	Stream        Stream
+	Host          ports.Host
+	State         ports.Links
+	Clock         ports.Clock
+	IsUnreachable func(error) bool
 }
 
 // Lifecycle starts and stops the loops of the sync as the application comes to the screen and leaves it.
@@ -55,14 +55,15 @@ type Lifecycle struct {
 
 // activeLoop is the loop and the stream while the application is on the screen.
 type activeLoop struct {
-	stop   context.CancelFunc
-	done   sync.WaitGroup
-	mu     sync.Mutex
-	failed []error
+	stop      context.CancelFunc
+	done      sync.WaitGroup
+	mu        sync.Mutex
+	failed    []error
+	isIgnored func(error) bool
 }
 
 func (r *activeLoop) record(err error) {
-	if isIgnored(err) {
+	if r.isIgnored(err) {
 		return
 	}
 	r.mu.Lock()
@@ -84,7 +85,7 @@ func (u *Lifecycle) Resume(ctx context.Context) error {
 		return nil
 	}
 	runCtx, stop := context.WithCancel(context.WithoutCancel(ctx))
-	started := &activeLoop{stop: stop, done: sync.WaitGroup{}, mu: sync.Mutex{}, failed: nil}
+	started := &activeLoop{stop: stop, done: sync.WaitGroup{}, mu: sync.Mutex{}, failed: nil, isIgnored: u.isIgnored}
 	started.done.Add(2)
 	go func() {
 		defer started.done.Done()
@@ -163,19 +164,19 @@ func (u *Lifecycle) flush(ctx context.Context) error {
 	select {
 	case <-ended:
 		endGrace()
-		if err := <-graced; !isIgnored(err) {
+		if err := <-graced; !u.isIgnored(err) {
 			graceFailure = err
 		}
 	case err := <-graced:
 		endGrace()
-		if !isIgnored(err) {
+		if !u.isIgnored(err) {
 			graceFailure = err
 		}
 		cancel()
 		<-ended
 	}
 	close(failures)
-	return errors.Join(graceFailure, joinFailures(failures))
+	return errors.Join(graceFailure, u.joinFailures(failures))
 }
 
 func (u *Lifecycle) getConnectedIDs(ctx context.Context) ([]domain.VaultID, error) {
@@ -193,15 +194,15 @@ func (u *Lifecycle) getConnectedIDs(ctx context.Context) ([]domain.VaultID, erro
 	return ids, nil
 }
 
-func isIgnored(err error) bool {
-	return err == nil || errors.Is(err, context.Canceled) || errors.Is(err, syncprotocol.ErrUnreachable) ||
+func (u *Lifecycle) isIgnored(err error) bool {
+	return err == nil || errors.Is(err, context.Canceled) || u.deps.IsUnreachable(err) ||
 		errors.Is(err, sessiondomain.ErrUnreachable)
 }
 
-func joinFailures(failures <-chan error) error {
+func (u *Lifecycle) joinFailures(failures <-chan error) error {
 	var joined []error
 	for err := range failures {
-		if isIgnored(err) {
+		if u.isIgnored(err) {
 			continue
 		}
 		joined = append(joined, err)

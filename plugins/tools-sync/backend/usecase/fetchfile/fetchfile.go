@@ -15,8 +15,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -65,7 +63,9 @@ type SharesReader interface {
 // Deps are what the use case needs.
 type Deps struct {
 	Stage     Stager
-	Revisions ports.Revisions
+	Revisions ports.RevisionReader
+	Format    note.RevisionFormat
+	Opener    ports.BlobOpener
 	Blobs     ports.BlobReader
 	Crypto    ports.Crypto
 	Host      ports.Host
@@ -227,24 +227,24 @@ func (u *FetchFile) run(ctx context.Context, own *download, id domain.VaultID, p
 	if err != nil {
 		return err
 	}
-	if rev.GetBlobSize() > note.BigFileLimit {
+	if rev.BlobSize > note.BigFileLimit {
 		defer u.deps.Stage.Hold(id, note.GetStoredName(t.record.FileID))()
 		return u.runLarge(ctx, t, rev, meta)
 	}
-	defer u.deps.Stage.Hold(id, note.GetFetchPartName(rev.GetBlobId()))()
+	defer u.deps.Stage.Hold(id, note.GetFetchPartName(rev.BlobID))()
 	defer u.deps.Stage.Hold(id, note.GetFetchPlainName(t.record.FileID))()
 	blob, err := u.readBlob(ctx, t, rev)
 	if err != nil {
 		return err
 	}
-	plain, err := note.OpenBlob(meta, rev.GetFileId(), rev.GetBlobHash(), blob)
+	plain, err := note.OpenStoredBlob(meta, rev.FileID, rev.BlobHash, blob, u.deps.Opener.Open)
 	if err != nil {
 		return u.dropPart(ctx, t, rev, err)
 	}
 	return u.place(ctx, t, rev, plain)
 }
 
-func (u *FetchFile) place(ctx context.Context, t target, rev *syncv1.Revision, plain []byte) error {
+func (u *FetchFile) place(ctx context.Context, t target, rev *note.Revision, plain []byte) error {
 	store := u.deps.Host.Store(t.id)
 	name := note.GetFetchPlainName(t.record.FileID)
 	if err := store.Write(ctx, name, plain); err != nil {
@@ -258,11 +258,11 @@ func (u *FetchFile) place(ctx context.Context, t target, rev *syncv1.Revision, p
 	return err
 }
 
-func (u *FetchFile) runLarge(ctx context.Context, t target, rev *syncv1.Revision, meta note.Meta) error {
+func (u *FetchFile) runLarge(ctx context.Context, t target, rev *note.Revision, meta note.Meta) error {
 	t.own.staged.Store(true)
 	in := transfer.DownloadInput{
-		Vault: t.id, RemoteID: t.remote, FileID: t.record.FileID, Path: t.path, BlobID: rev.GetBlobId(), BlobHash: rev.GetBlobHash(),
-		BlobSize: rev.GetBlobSize(), Key: [32]byte(meta.Key), Hash: meta.Hash, Size: meta.Size, HeadRev: nil, Baseline: nil,
+		Vault: t.id, RemoteID: t.remote, FileID: t.record.FileID, Path: t.path, BlobID: rev.BlobID, BlobHash: rev.BlobHash,
+		BlobSize: rev.BlobSize, Key: [32]byte(meta.Key), Hash: meta.Hash, Size: meta.Size, HeadRev: nil, Baseline: nil,
 	}
 	name, err := u.deps.Stage.Execute(ctx, in)
 	if errors.Is(err, transfer.ErrIntegrity) {
@@ -307,37 +307,40 @@ func (u *FetchFile) open(ctx context.Context, id domain.VaultID, path string) (t
 	return target{id: id, path: path, remote: remote, record: records[recordAt], entry: listed[at], own: nil}, keys, nil
 }
 
-func (u *FetchFile) readHead(ctx context.Context, t target, keys []vaultlink.VaultKey) (*syncv1.Revision, note.Meta, error) {
+func (u *FetchFile) readHead(ctx context.Context, t target, keys []vaultlink.VaultKey) (*note.Revision, note.Meta, error) {
 	authors, err := u.getAuthors(ctx)
 	if err != nil {
 		return nil, note.Meta{}, err
 	}
 	var since uint64
 	for pages := 1; ; pages++ {
-		page, err := u.deps.Revisions.GetChanges(ctx, t.remote, since, 0)
+		page, err := u.deps.Revisions.GetPage(ctx, t.remote, since, 0)
 		if err != nil {
 			return nil, note.Meta{}, err
 		}
-		if rev, meta, isFound, err := u.findHead(ctx, t, keys, authors, page.GetChanges()); isFound || err != nil {
+		if rev, meta, isFound, err := u.findHead(ctx, t, keys, authors, page.Changes); isFound || err != nil {
 			return rev, meta, err
 		}
-		if !page.GetHasMore() {
+		if !page.HasMore {
 			return nil, note.Meta{}, fmt.Errorf("download %s: %w", t.path, ErrHeadChanged)
 		}
-		if err := syncprotocol.CheckPage(pages, since, page.GetNextSeq(), page.GetHasMore()); err != nil {
+		if err := u.deps.Format.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
 			return nil, note.Meta{}, err
 		}
-		since = page.GetNextSeq()
+		since = page.NextSeq
 	}
 }
 
-func (u *FetchFile) findHead(ctx context.Context, t target, keys []vaultlink.VaultKey, authors trust.Authors, changes []*syncv1.StoredRevision) (*syncv1.Revision, note.Meta, bool, error) {
+func (u *FetchFile) findHead(ctx context.Context, t target, keys []vaultlink.VaultKey, authors trust.Authors, changes []*note.StoredRevision) (*note.Revision, note.Meta, bool, error) {
 	for _, stored := range changes {
-		rev := stored.GetRevision()
-		if !bytes.Equal(rev.GetFileId(), t.record.FileID) || rev.GetDeleted() {
+		if stored == nil || stored.Revision == nil {
 			continue
 		}
-		if err := note.CheckRevision(stored, t.remote, authors.IsTrusted); err != nil {
+		rev := stored.Revision
+		if !bytes.Equal(rev.FileID, t.record.FileID) || rev.IsDeleted {
+			continue
+		}
+		if err := note.CheckStoredRevision(stored, t.remote, authors.IsTrusted, u.deps.Format); err != nil {
 			return nil, note.Meta{}, true, fmt.Errorf("download %s: %w", t.path, err)
 		}
 		meta, isOpen, err := u.openMeta(ctx, t.id, keys, rev)
@@ -364,7 +367,7 @@ func (u *FetchFile) getAuthors(ctx context.Context) (trust.Authors, error) {
 	return trust.NewAuthors(own.Chain, stored)
 }
 
-func (u *FetchFile) openSharedMeta(ctx context.Context, id domain.VaultID, rev *syncv1.Revision) (note.Meta, bool, error) {
+func (u *FetchFile) openSharedMeta(ctx context.Context, id domain.VaultID, rev *note.Revision) (note.Meta, bool, error) {
 	if u.deps.Shares == nil {
 		return note.Meta{}, false, nil
 	}
@@ -372,37 +375,37 @@ func (u *FetchFile) openSharedMeta(ctx context.Context, id domain.VaultID, rev *
 	if err != nil {
 		return note.Meta{}, false, err
 	}
-	root, isFound := share.FindRootByID(roots, rev.GetShareRootId())
+	root, isFound := share.FindRootByID(roots, rev.ShareRootID)
 	if !isFound {
 		return note.Meta{}, false, nil
 	}
-	key, isKnown := root.Keys.Get(rev.GetEpoch())
+	key, isKnown := root.Keys.Get(rev.Epoch)
 	if !isKnown {
 		return note.Meta{}, false, nil
 	}
-	meta, err := share.OpenMeta[note.Meta](key, root.ID, rev.GetFileId(), rev.GetEpoch(), rev.GetEncMeta())
+	meta, err := share.OpenMeta[note.Meta](key, root.ID, rev.FileID, rev.Epoch, rev.EncryptedMeta)
 	return meta, err == nil, nil
 }
 
-func (u *FetchFile) openMeta(ctx context.Context, id domain.VaultID, keys []vaultlink.VaultKey, rev *syncv1.Revision) (note.Meta, bool, error) {
-	if len(rev.GetShareRootId()) > 0 {
+func (u *FetchFile) openMeta(ctx context.Context, id domain.VaultID, keys []vaultlink.VaultKey, rev *note.Revision) (note.Meta, bool, error) {
+	if len(rev.ShareRootID) > 0 {
 		return u.openSharedMeta(ctx, id, rev)
 	}
-	at := slices.IndexFunc(keys, func(one vaultlink.VaultKey) bool { return one.Epoch == rev.GetEpoch() && len(one.Key) == 32 })
+	at := slices.IndexFunc(keys, func(one vaultlink.VaultKey) bool { return one.Epoch == rev.Epoch && len(one.Key) == 32 })
 	if at < 0 {
 		return note.Meta{}, false, nil
 	}
-	meta, err := note.OpenMeta([32]byte(keys[at].Key), rev.GetVaultId(), rev.GetFileId(), rev.GetEncMeta())
+	meta, err := note.OpenMeta([32]byte(keys[at].Key), rev.VaultID, rev.FileID, rev.EncryptedMeta)
 	return meta, err == nil, nil
 }
 
-func (u *FetchFile) readBlob(ctx context.Context, t target, rev *syncv1.Revision) ([]byte, error) {
-	size := int64(rev.GetBlobSize())
+func (u *FetchFile) readBlob(ctx context.Context, t target, rev *note.Revision) ([]byte, error) {
+	size := int64(rev.BlobSize)
 	if size <= 0 {
 		return nil, fmt.Errorf("download %s: the blob has a size of %d bytes: %w", t.path, size, note.ErrCorruptBlob)
 	}
 	store := u.deps.Host.Store(t.id)
-	name := note.GetFetchPartName(rev.GetBlobId())
+	name := note.GetFetchPartName(rev.BlobID)
 	part, err := store.Read(ctx, name)
 	if err != nil && !errors.Is(err, host.ErrNotExist) {
 		return nil, err
@@ -431,12 +434,12 @@ func (u *FetchFile) readBlob(ctx context.Context, t target, rev *syncv1.Revision
 	return part, nil
 }
 
-func (u *FetchFile) dropPart(ctx context.Context, t target, rev *syncv1.Revision, cause error) error {
-	return errors.Join(cause, u.deps.Host.Store(t.id).Delete(ctx, note.GetFetchPartName(rev.GetBlobId())))
+func (u *FetchFile) dropPart(ctx context.Context, t target, rev *note.Revision, cause error) error {
+	return errors.Join(cause, u.deps.Host.Store(t.id).Delete(ctx, note.GetFetchPartName(rev.BlobID)))
 }
 
-func (u *FetchFile) readRange(ctx context.Context, t target, rev *syncv1.Revision, from, length int64) ([]byte, error) {
-	body, err := u.deps.Blobs.OpenBlob(ctx, t.remote, rev.GetBlobId(), from)
+func (u *FetchFile) readRange(ctx context.Context, t target, rev *note.Revision, from, length int64) ([]byte, error) {
+	body, err := u.deps.Blobs.OpenBlob(ctx, t.remote, rev.BlobID, from)
 	if err != nil {
 		return nil, err
 	}
