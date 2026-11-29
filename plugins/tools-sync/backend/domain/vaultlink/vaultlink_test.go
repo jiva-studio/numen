@@ -238,7 +238,7 @@ func TestSealAndOpenKeys(t *testing.T) {
 	badLink := link
 	badLink.RemoteVaultID = "zz"
 	_, err = vaultlink.OpenKeys(t.Context(), sealer, badLink)
-	if _, ok := errors.AsType[hex.InvalidByteError](err); !ok {
+	if badByte, ok := errors.AsType[hex.InvalidByteError](err); !ok || badByte != 'z' {
 		t.Errorf("OpenKeys(bad hex) error = %v, want wrapped hex.InvalidByteError", err)
 	}
 

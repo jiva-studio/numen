@@ -420,7 +420,7 @@ func TestIsSystemTempDir(t *testing.T) {
 		t.Fatalf("expected nonexistent path outside temp not to be a temp dir")
 	}
 
-	tempParent := filepath.Dir(filepath.Clean(os.TempDir()))
+	tempParent := filepath.Dir(filepath.Dir(filepath.Clean(tempDir)))
 	if IsSystemTempDir(tempParent) {
 		t.Fatalf("expected temp parent %s not to be a temp dir", tempParent)
 	}

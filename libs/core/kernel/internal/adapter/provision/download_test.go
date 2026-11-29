@@ -97,9 +97,9 @@ func TestNewClientCheckRedirect(t *testing.T) {
 	})
 
 	t.Run("allows nine redirects and rejects ten", func(t *testing.T) {
-		via := make([]*http.Request, 9)
-		for i := range via {
-			via[i] = makeHTTPSRequest(t, "https://hop.example/start")
+		via := make([]*http.Request, 0, 10)
+		for range 9 {
+			via = append(via, makeHTTPSRequest(t, "https://hop.example/start"))
 		}
 		if err := client.CheckRedirect(makeHTTPSRequest(t, "https://hop.example/next"), via); err != nil {
 			t.Fatalf("expected 9 redirects to be allowed, got %v", err)

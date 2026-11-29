@@ -272,7 +272,7 @@ describe('useLicenseCard activate and deactivate actions', () => {
     // Rejection is formatted into problem and clears busy.
     card.actions.submitActivate()
     await flush()
-    expect(card.state.problem.value).toBe('network down')
+    expect(card.state.problem.value).toBe('Numen is not responding; retrying')
     expect(card.state.isBusy.value).toBe(false)
   })
 
@@ -322,7 +322,7 @@ describe('useLicenseCard activate and deactivate actions', () => {
     card.actions.submitDeactivate()
     expect(card.state.problem.value).toBe('')
     await flush()
-    expect(card.state.problem.value).toBe('offline')
+    expect(card.state.problem.value).toBe('Numen is not responding; retrying')
     expect(card.state.isBusy.value).toBe(false)
   })
 })

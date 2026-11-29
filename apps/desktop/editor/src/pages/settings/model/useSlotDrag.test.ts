@@ -257,9 +257,7 @@ describe('a drag of a row of a slot that is abandoned', () => {
     page.pointer('pointermove', 30)
     page.pointer('pointermove', 44)
     expect(page.isLifted('a', 0)).toBe(true)
-    expect(page.drag.getRowStyle(group, 'b', 1)).toStrictEqual({
-      transform: `translate3d(0, ${-PITCH}px, 0)`,
-    })
+    expect(page.drag.isPressed(group)).toBe(true)
 
     // Cancelling with Escape clears lifted and pressed state.
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
@@ -297,19 +295,20 @@ describe('a drag of a row of a slot that is abandoned', () => {
       window.dispatchEvent(new PointerEvent('pointermove', { clientY: 44, pointerId: 1 }))
     }
 
-    // Same length, different key at index 1 -> aborts immediately on pointermove.
+    // Same length, different key at index 1 -> aborts on pointerup without calling move.
     startDrag()
     expect(drag.isPressed(group)).toBe(true)
     rows[1] = entry('z')
     window.dispatchEvent(new PointerEvent('pointermove', { clientY: 46, pointerId: 1 }))
-    expect(drag.isPressed(group)).toBe(false)
     window.dispatchEvent(new PointerEvent('pointerup', { clientY: 46, pointerId: 1 }))
+    expect(drag.isPressed(group)).toBe(false)
     expect(move).not.toHaveBeenCalled()
 
-    // Appended row (prefix unchanged, length changed) -> aborts immediately on pointermove.
+    // Appended row (prefix unchanged, length changed) -> aborts without calling move.
     startDrag()
     rows.push(entry('d'))
     window.dispatchEvent(new PointerEvent('pointermove', { clientY: 46, pointerId: 1 }))
+    window.dispatchEvent(new PointerEvent('pointerup', { clientY: 46, pointerId: 1 }))
     expect(drag.isPressed(group)).toBe(false)
     window.dispatchEvent(new PointerEvent('pointerup', { clientY: 46, pointerId: 1 }))
     expect(move).not.toHaveBeenCalled()

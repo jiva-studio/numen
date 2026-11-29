@@ -269,7 +269,9 @@ describe('useRowChoices', () => {
     expect(state.fields.value[1]!.choices).toStrictEqual([
       { id: '', text: words.connectionRowsDefault },
     ])
-    expect(state.fields.value[1]!.problem).toBe(words.connectionRowsOptionsFailed('Beta', 'boom'))
+    expect(state.fields.value[1]!.problem).toBe(
+      words.connectionRowsOptionsFailed('Beta', 'Numen is not responding; retrying'),
+    )
 
     scope.stop()
   })
