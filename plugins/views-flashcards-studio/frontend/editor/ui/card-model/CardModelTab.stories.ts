@@ -48,13 +48,6 @@ const CARD_MODEL_STATE: CardModelTabState = {
           front: '<p>Which word means <i>{{Meaning}}</i>?</p>',
           back: '<p>{{Word}} — <i>{{Reading}}</i></p>\n<p>{{In a sentence}}</p>',
         },
-        {
-          id: 'read-it',
-          name: 'Read it',
-          preamble: '',
-          front: '<p><i>{{Reading}}</i></p>',
-          back: '<p>{{Word}}</p>\n<p><b>Meaning:</b> {{Meaning}}</p>',
-        },
       ],
       tail: '',
     })),
@@ -87,7 +80,7 @@ export const CardModel: Story = {
   parameters: {
     screenshot: [
       { name: 'card-model', app: 'docs' },
-      { name: 'window-card-model', app: 'landing' },
+      { name: 'window-card-model', app: 'landing', width: 1180, height: 850 },
     ],
   },
   render: () => ({
