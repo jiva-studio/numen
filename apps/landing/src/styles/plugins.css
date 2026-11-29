@@ -660,8 +660,7 @@ img.plugin-avatar {
 }
 
 .plugin-source:hover .plugin-source__repo {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  color: var(--rust);
 }
 
 /* --------------------------------- Lightbox -------------------------------- */
@@ -840,8 +839,7 @@ img.plugin-avatar {
 }
 
 .plugin-links a:hover span {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  color: var(--rust);
 }
 
 .plugin-links .plugin-icon {
