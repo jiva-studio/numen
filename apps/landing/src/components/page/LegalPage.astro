@@ -13,7 +13,7 @@ interface Props {
   title: string
   description: string
   updated: string
-  product?: ProductId
+  product?: ProductId | undefined
 }
 
 const { title, description, updated, product } = Astro.props
