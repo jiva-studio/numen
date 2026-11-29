@@ -181,32 +181,46 @@ func (p Parallels) cloneImage(ctx context.Context, image, name string) (err erro
 		return err
 	}
 	target := filepath.Join(filepath.Dir(home), name+filepath.Ext(home))
-	before, err := listMachineIDs(ctx)
-	if err != nil {
-		return err
-	}
-	if err := run(ctx, "cp", "-Rc", home, target); err != nil {
-		_ = os.RemoveAll(target)
-		return err
-	}
 	defer func() {
 		if err != nil {
 			_ = os.RemoveAll(target)
 		}
 	}()
+	if err := run(ctx, "cp", "-Rc", home, target); err != nil {
+		return err
+	}
+	if err := renameInConfig(filepath.Join(target, "config.pvs"), image, name); err != nil {
+		return err
+	}
 	if err := run(ctx, "prlctl", "register", target, "--regenerate-src-uuid"); err != nil {
 		return err
 	}
-	after, err := listMachineIDs(ctx)
+	return confirmRegistered(ctx, name)
+}
+
+func renameInConfig(path, oldName, newName string) error {
+	config, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	for id := range after {
-		if _, known := before[id]; !known {
-			return run(ctx, "prlctl", "set", id, "--name", name)
+	from := "<VmName>" + oldName + "</VmName>"
+	if !strings.Contains(string(config), from) {
+		return fmt.Errorf("%s does not name the machine %s", path, oldName)
+	}
+	return os.WriteFile(path, []byte(strings.Replace(string(config), from, "<VmName>"+newName+"</VmName>", 1)), 0o600)
+}
+
+func confirmRegistered(ctx context.Context, name string) error {
+	out, err := exec.CommandContext(ctx, "prlctl", "list", "-a", "-o", "name", "--no-header").Output()
+	if err != nil {
+		return fmt.Errorf("list the virtual machines: %w", err)
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.TrimSpace(line) == name {
+			return nil
 		}
 	}
-	return fmt.Errorf("the copy %s was not registered", target)
+	return fmt.Errorf("the copy %s was not registered", name)
 }
 
 func readHome(ctx context.Context, machine string) (string, error) {
@@ -220,18 +234,4 @@ func readHome(ctx context.Context, machine string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("%s has no home folder", machine)
-}
-
-func listMachineIDs(ctx context.Context) (map[string]struct{}, error) {
-	out, err := exec.CommandContext(ctx, "prlctl", "list", "-a", "-o", "uuid", "--no-header").Output()
-	if err != nil {
-		return nil, fmt.Errorf("list the virtual machines: %w", err)
-	}
-	ids := map[string]struct{}{}
-	for _, line := range strings.Split(string(out), "\n") {
-		if id := strings.TrimSpace(line); id != "" {
-			ids[id] = struct{}{}
-		}
-	}
-	return ids, nil
 }

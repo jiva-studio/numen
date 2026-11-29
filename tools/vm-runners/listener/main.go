@@ -150,7 +150,7 @@ func serve(o options) error {
 		Guest:         guest,
 		RunnerTimeout: o.runnerTimeout,
 		Logger:        logger,
-		NamePrefix:    "numen-job-" + o.name + "-",
+		NamePrefix:    "numen-job-" + o.name + "--",
 		Jobs:          jobs,
 		StopJobs:      stopJobs,
 		active:        map[string]Instance{},
