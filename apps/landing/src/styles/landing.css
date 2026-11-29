@@ -1628,6 +1628,12 @@ h2 {
   gap: 1rem 1.5rem;
 }
 
+.pricing__buy .button,
+.pricing__buy .button:hover {
+  box-shadow: none;
+  transform: none;
+}
+
 .pricing__buy p {
   margin: 0;
   color: var(--muted);
@@ -2054,11 +2060,11 @@ body > footer a:hover {
 .pricing__tax {
   margin: 0;
   color: var(--muted);
-  font-size: 0.85rem;
 }
 
 .pricing__tax a {
   color: var(--rust);
+  font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
