@@ -171,9 +171,10 @@ export class DevicesDriver {
 
   /** The fingerprint of this device in its own list. */
   async readThisFingerprint(): Promise<string> {
-    const own = (await this.readRows()).find((row) => row.isThis)
-    if (own === undefined) throw new Error('the list of devices has no row that says This device')
-    return own.fingerprint
+    const rows = this.getRows(await this.showPage())
+    const own = rows.filter({ has: this.scenario.page.getByText(THIS_DEVICE, { exact: true }) })
+    await expect(own, 'the device list shows the current device').toBeVisible({ timeout: STEP_LIMIT_MS })
+    return readFingerprint((await own.getByRole('group').getAttribute('aria-label')) ?? '')
   }
 
   private async getRowOf(fingerprint: string): Promise<Locator> {
