@@ -205,7 +205,7 @@ describe("the rule on the window chrome", () => {
   it("leaves the settings.css of a chrome plugin to the interface scale and keeps its other files", async () => {
     const css = "a { --h: 2rem; font-size: var(--numen-text-1); padding: calc(2 * var(--numen-inset)); }";
     assert.deepEqual(await lint("plugins/tools-sync/frontend/settings.css", css), []);
-    assert.deepEqual(await lint("plugins/tools-sync/frontend/styles.css", css), [...rejected, ...rejected]);
+    assert.deepEqual(await lint("plugins/tools-sync/frontend/styles.css", css), [...rejected, ...rejected, ...rejected]);
     assert.deepEqual(await lint("plugins/tools-sync/frontend/ui/Row.vue", "<template><p /></template>\n<style scoped>\np { --pad: 0.5rem; }\n</style>\n"), rejected);
   });
 
