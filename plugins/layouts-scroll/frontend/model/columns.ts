@@ -46,14 +46,21 @@ export function reconcile(
   return result
 }
 
-/** Puts a window under another one, in the column of that one. */
-export function stackUnder(columns: readonly Column[], id: string, under: string): Column[] {
-  if (id === under) return [...columns]
-  const rest = withoutWin(columns, id)
-  return rest.map((one) => {
-    const at = one.wins.findIndex((win) => win.id === under)
+export type Placement = 'before' | 'after'
+
+/** Puts a window above or under another one, in the column of that one. */
+export function stackAt(
+  columns: readonly Column[],
+  id: string,
+  target: string,
+  placement: Placement,
+): Column[] {
+  if (id === target) return [...columns]
+  return withoutWin(columns, id).map((one) => {
+    const at = one.wins.findIndex((win) => win.id === target)
     if (at < 0) return one
-    const wins = [...one.wins.slice(0, at + 1), { id, weight: 1 }, ...one.wins.slice(at + 1)]
+    const insert = placement === 'before' ? at : at + 1
+    const wins = [...one.wins.slice(0, insert), { id, weight: 1 }, ...one.wins.slice(insert)]
     return { ...one, wins }
   })
 }
