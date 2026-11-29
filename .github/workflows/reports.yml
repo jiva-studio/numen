@@ -18,7 +18,7 @@ on:
         type: string
         default: chromium webkit
       environments:
-        description: 'linux for GitHub runners or live for a manual macOS run'
+        description: 'linux for GitHub runners, live for the guests of mridanga, or both separated by a space'
         type: string
         default: linux
       live-guests:
@@ -129,7 +129,7 @@ jobs:
 
   build-macos:
     name: Build / macOS
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.environments == 'live' }}
+    if: ${{ contains(inputs.environments, 'live') && github.event_name != 'push' && github.event_name != 'pull_request' }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -196,7 +196,7 @@ jobs:
 
   build-windows:
     name: Build / Windows
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.environments == 'live' }}
+    if: ${{ contains(inputs.environments, 'live') && github.event_name != 'push' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -268,7 +268,7 @@ jobs:
   acceptance-live:
     name: Acceptance / Live / ${{ matrix.os }}
     needs: [build-macos, build-windows]
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.environments == 'live' }}
+    if: ${{ !cancelled() && contains(inputs.environments, 'live') && github.event_name != 'push' && github.event_name != 'pull_request' }}
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
