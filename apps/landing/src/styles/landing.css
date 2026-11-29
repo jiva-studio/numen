@@ -1084,18 +1084,22 @@ a.mega-card:hover {
   margin-top: 2.5rem;
 }
 
-/* The phone stands in the empty lower right corner of the window, below its text. */
+/* The window and the phone stand side by side on one baseline; the phone is lower than the window. */
 .sync-stage {
   --phone: 19cqw;
-  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2cqw;
   container-type: inline-size;
-  margin-bottom: calc(var(--phone) * 0.9 + 2rem);
+}
+
+.sync-stage > .feature__media:first-child {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .feature__media.sync-stage__phone {
-  position: absolute;
-  right: 4cqw;
-  bottom: calc(var(--phone) * -0.9);
+  flex: none;
   width: var(--phone);
   padding: 0.4rem;
   border: 1px solid var(--border-strong);
@@ -1110,24 +1114,18 @@ a.mega-card:hover {
   outline-offset: -1px;
 }
 
-@container (max-width: 52rem) {
-  .sync-stage {
-    --phone: 24cqw;
-  }
-}
-
 @container (max-width: 30rem) {
   .sync-stage {
-    --phone: 36cqw;
+    --phone: 26cqw;
   }
 
   .feature__media.sync-stage__phone {
-    padding: 0.3rem;
-    border-radius: 1.25rem;
+    padding: 0.25rem;
+    border-radius: 1.1rem;
   }
 
   .feature__media.sync-stage__phone img {
-    border-radius: 0.95rem;
+    border-radius: 0.85rem;
   }
 }
 
