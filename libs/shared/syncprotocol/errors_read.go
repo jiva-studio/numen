@@ -1,7 +1,9 @@
 package syncprotocol
 
 import (
+	"context"
 	"errors"
+	"syscall"
 	"time"
 
 	"connectrpc.com/connect"
@@ -29,8 +31,15 @@ func ReadError(err error) error {
 		return ErrUnauthenticated
 	case connect.CodeOf(err) == connect.CodeUnavailable, connect.CodeOf(err) == connect.CodeDeadlineExceeded:
 		return ErrUnreachable
+	case isCanceledSocketError(err):
+		return ErrUnreachable
 	}
 	return err
+}
+
+func isCanceledSocketError(err error) bool {
+	return connect.CodeOf(err) == connect.CodeCanceled && !errors.Is(err, context.Canceled) &&
+		(errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE))
 }
 
 // ReadCallError is ReadError for the calls of a session: it also maps the refusals of the server to ErrWriteNotAllowed,
