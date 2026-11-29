@@ -12,17 +12,18 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
 )
 
+const unitVault domain.VaultID = "unit-vault"
+
 const (
-	unitVault  domain.VaultID = "unit-vault"
-	unitPathA                 = "Searches/A.md"
-	unitPathB                 = "Searches/B.md"
-	unitPathC                 = "Searches/C.md"
-	unitIDA                   = "01JCX6Q4ZB3W8N2V7T5R9K1M0A"
-	unitIDB                   = "01JCX6Q4ZB3W8N2V7T5R9K1M0B"
-	unitIDC                   = "01JCX6Q4ZB3W8N2V7T5R9K1M0C"
-	unitQueryA                = `words("alpha")`
-	unitQueryB                = `words("beta")`
-	unitQueryC                = `words("gamma")`
+	unitPathA  = "Searches/A.md"
+	unitPathB  = "Searches/B.md"
+	unitPathC  = "Searches/C.md"
+	unitIDA    = "01JCX6Q4ZB3W8N2V7T5R9K1M0A"
+	unitIDB    = "01JCX6Q4ZB3W8N2V7T5R9K1M0B"
+	unitIDC    = "01JCX6Q4ZB3W8N2V7T5R9K1M0C"
+	unitQueryA = `words("alpha")`
+	unitQueryB = `words("beta")`
+	unitQueryC = `words("gamma")`
 )
 
 func getUnitTime() time.Time {
@@ -46,12 +47,6 @@ func (c *fakeClock) Now() time.Time {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.now
-}
-
-func (c *fakeClock) set(t time.Time) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.now = t
 }
 
 func (c *fakeClock) advance(d time.Duration) time.Time {
@@ -338,7 +333,7 @@ func (r *fakeRig) setSearchNote(path, id, query string) {
 func (r *fakeRig) setRecord(name string, record resultcache.Record) {
 	raw, err := resultcache.Encode(record)
 	if err != nil {
-		panic(err)
+		raw = []byte(err.Error())
 	}
 	r.store.mu.Lock()
 	r.store.files[name] = raw

@@ -254,7 +254,7 @@ describe('useLicenseCard activate and deactivate actions', () => {
     const card = useLicenseCard({
       getLicense: () => license.value,
       activate,
-      deactivate: vi.fn(async () => ({ ok: true, value: license.value })),
+      deactivate: vi.fn(async () => ({ ok: true as const, value: license.value })),
     })
 
     card.actions.setDraftKey('KEY-1')
@@ -291,7 +291,7 @@ describe('useLicenseCard activate and deactivate actions', () => {
       .mockRejectedValueOnce(new Error('offline'))
     const card = useLicenseCard({
       getLicense: () => license.value,
-      activate: vi.fn(async () => ({ ok: true, value: license.value })),
+      activate: vi.fn(async () => ({ ok: true as const, value: license.value })),
       deactivate,
     })
 

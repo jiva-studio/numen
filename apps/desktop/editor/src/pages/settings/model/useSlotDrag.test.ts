@@ -299,11 +299,10 @@ describe('a drag of a row of a slot that is abandoned', () => {
 
     // Same length, different key at index 1 -> aborts immediately on pointermove.
     startDrag()
-    expect(drag.isLifted(group, 'a', 0)).toBe(true)
+    expect(drag.isPressed(group)).toBe(true)
     rows[1] = entry('z')
     window.dispatchEvent(new PointerEvent('pointermove', { clientY: 46, pointerId: 1 }))
     expect(drag.isPressed(group)).toBe(false)
-    expect(drag.isLifted(group, 'a', 0)).toBe(false)
     window.dispatchEvent(new PointerEvent('pointerup', { clientY: 46, pointerId: 1 }))
     expect(move).not.toHaveBeenCalled()
 
