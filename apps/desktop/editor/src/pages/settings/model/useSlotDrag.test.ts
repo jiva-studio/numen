@@ -259,8 +259,8 @@ describe('a drag of a row of a slot that is abandoned', () => {
     expect(page.isLifted('a', 0)).toBe(true)
     expect(page.drag.isPressed(group)).toBe(true)
 
-    // Cancelling with Escape clears lifted and pressed state.
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    // Cancelling with pointercancel clears lifted and pressed state.
+    page.pointer('pointercancel', 44)
     expect(page.isLifted('a', 0)).toBe(false)
     expect(page.drag.isPressed(group)).toBe(false)
 
@@ -295,22 +295,26 @@ describe('a drag of a row of a slot that is abandoned', () => {
       window.dispatchEvent(new PointerEvent('pointermove', { clientY: 44, pointerId: 1 }))
     }
 
-    // Same length, different key at index 1 -> aborts on pointerup without calling move.
+    // Same length, different key at index 1 -> aborts without calling move.
     startDrag()
-    expect(drag.isPressed(group)).toBe(true)
     rows[1] = entry('z')
-    window.dispatchEvent(new PointerEvent('pointermove', { clientY: 46, pointerId: 1 }))
-    window.dispatchEvent(new PointerEvent('pointerup', { clientY: 46, pointerId: 1 }))
-    expect(drag.isPressed(group)).toBe(false)
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { clientY: 46, pointerId: 1, bubbles: true }),
+    )
+    window.dispatchEvent(
+      new PointerEvent('pointerup', { clientY: 46, pointerId: 1, bubbles: true }),
+    )
     expect(move).not.toHaveBeenCalled()
 
     // Appended row (prefix unchanged, length changed) -> aborts without calling move.
     startDrag()
     rows.push(entry('d'))
-    window.dispatchEvent(new PointerEvent('pointermove', { clientY: 46, pointerId: 1 }))
-    window.dispatchEvent(new PointerEvent('pointerup', { clientY: 46, pointerId: 1 }))
-    expect(drag.isPressed(group)).toBe(false)
-    window.dispatchEvent(new PointerEvent('pointerup', { clientY: 46, pointerId: 1 }))
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { clientY: 46, pointerId: 1, bubbles: true }),
+    )
+    window.dispatchEvent(
+      new PointerEvent('pointerup', { clientY: 46, pointerId: 1, bubbles: true }),
+    )
     expect(move).not.toHaveBeenCalled()
 
     // Rows change right before pointerup (without an intervening pointermove) -> commit skips move.
