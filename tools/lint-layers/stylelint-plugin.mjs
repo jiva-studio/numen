@@ -4,7 +4,8 @@
  * keeps a border on one side of a box from sharing a rule with a radius. A fifth keeps the lengths to the scale:
  * a `rem` or `em` literal may stand on a property, a custom property outside the token files holds only a
  * length the token files declare, and only a 1px hairline border is written in `px`. A sixth keeps the window
- * chrome at one size: its stylesheets write no `rem` and read neither scale nor a token that follows the root font size.
+ * chrome at one size: its stylesheets write no `rem` and read neither scale nor a token that follows the root font size,
+ * except a `settings.css`, which holds the settings pages of a plugin and follows the interface scale.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -289,6 +290,9 @@ const chromeFixedSizeMessages = ruleMessages(CHROME_FIXED_SIZE, {
   token: (name, prop) => `${name} in ${prop} follows the interface scale; the window chrome reads a --numen-chrome- token`,
 });
 
+/** The stylesheet of a plugin that holds the styles of its settings pages, not of a widget of a bar; it follows the interface scale. */
+const SETTINGS_STYLESHEET = "settings.css";
+
 const chromePlugins = new Map();
 
 /** True when the plugin the file belongs to draws a view in a slot of one of the bars, or draws a bar itself. */
@@ -346,7 +350,9 @@ const chromeFixedSize = (primary, secondary) => (root, result) => {
     },
   );
   if (!isValid) return;
-  if (!isChromePlugin(result.opts?.from ?? root.source?.input.file ?? "", secondary?.slots ?? [])) return;
+  const file = result.opts?.from ?? root.source?.input.file ?? "";
+  if (path.basename(file) === SETTINGS_STYLESHEET) return;
+  if (!isChromePlugin(file, secondary?.slots ?? [])) return;
   const scaled = findScaledTokens(readRootTokenValues(path.resolve(secondary?.root ?? process.cwd())));
   root.walkDecls((decl) => {
     if (isInPopover(decl)) return;

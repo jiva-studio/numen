@@ -172,6 +172,7 @@ const SLICED = [
   'plugins/a/frontend/words.ts',
   'plugins/a/frontend/types.ts',
   'plugins/a/frontend/styles.css',
+  'plugins/a/frontend/settings.css',
   'plugins/a/frontend/api/wire.ts',
   'plugins/a/frontend/ui/Tab.vue',
   'plugins/a/frontend/deck/index.ts',

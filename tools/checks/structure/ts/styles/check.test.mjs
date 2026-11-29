@@ -202,6 +202,13 @@ describe("the rule on the window chrome", () => {
     assert.deepEqual(await lint("plugins/tools-sync/frontend/a.css", css), []);
   });
 
+  it("leaves the settings.css of a chrome plugin to the interface scale and keeps its other files", async () => {
+    const css = "a { --h: 2rem; font-size: var(--numen-text-1); padding: calc(2 * var(--numen-inset)); }";
+    assert.deepEqual(await lint("plugins/tools-sync/frontend/settings.css", css), []);
+    assert.deepEqual(await lint("plugins/tools-sync/frontend/styles.css", css), [...rejected, ...rejected]);
+    assert.deepEqual(await lint("plugins/tools-sync/frontend/ui/Row.vue", "<template><p /></template>\n<style scoped>\np { --pad: 0.5rem; }\n</style>\n"), rejected);
+  });
+
   it("leaves a plugin outside the chrome alone", async () => {
     assert.deepEqual(await lint("plugins/notes/frontend/a.css", "a { --h: 2rem; font-size: var(--numen-text-1); }"), []);
   });
