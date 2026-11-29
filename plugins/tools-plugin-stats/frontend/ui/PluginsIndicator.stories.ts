@@ -108,7 +108,7 @@ const getRowOf = (popover: HTMLElement, name: string) =>
 
 /**
  * The item counts five plugins; the list gives each one line: a dot for in use or idle, the name,
- * the worst health item of an unhealthy plugin, and the time until an idle one stops.
+ * a severity icon of an unhealthy plugin, and the time until an idle one stops.
  */
 export const Open: Story = {
   play: async ({ canvasElement }) => {
@@ -136,12 +136,13 @@ export const Open: Story = {
       'org.example.ledger Running for 3h 00m',
     )
 
-    const maps = within(getRowOf(popover, 'Maps'))
-    const health = maps.getByText(
-      'The map server does not answer since the last restart of the tile service',
-    )
-    await expect(health).toBeVisible()
-    await expect(health).not.toHaveAttribute('title')
+    const mapsRow = getRowOf(popover, 'Maps')
+    const maps = within(mapsRow)
+    const message = 'The map server does not answer since the last restart of the tile service'
+    await expect(maps.getByRole('img', { name: 'Error' })).toBeVisible()
+    await expect(maps.queryByText(message)).toBeNull()
+    await userEvent.click(mapsRow)
+    await expect(maps.getByText(message)).toBeVisible()
 
     const words = getRowOf(popover, 'Words')
     await expect(within(words).getByText('in core')).toBeVisible()

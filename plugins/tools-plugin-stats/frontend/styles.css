@@ -171,8 +171,7 @@
   min-width: 0;
 }
 
-.plugin-popover .plugin-popover__name,
-.plugin-popover .plugin-popover__health {
+.plugin-popover .plugin-popover__name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -190,14 +189,23 @@
 }
 
 .plugin-popover .plugin-popover__health {
-  flex: 0 100 auto;
+  display: inline-flex;
+  flex: none;
+  align-self: center;
 }
 
-.plugin-popover .plugin-popover__health--warning {
+.plugin-popover .plugin-popover__health-icon {
+  width: var(--chevron-size);
+  height: var(--chevron-size);
+}
+
+.plugin-popover .plugin-popover__health--warning,
+.plugin-popover .plugin-popover__health-text--warning {
   color: var(--numen-caution-fg);
 }
 
-.plugin-popover .plugin-popover__health--error {
+.plugin-popover .plugin-popover__health--error,
+.plugin-popover .plugin-popover__health-text--error {
   color: var(--numen-alarm);
 }
 

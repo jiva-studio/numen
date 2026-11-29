@@ -64,19 +64,24 @@ describe('PluginRow', () => {
     expect(row.text()).not.toContain('Off')
   })
 
-  it('carries Stopped in its name for a plugin whose start failed, and draws no label', () => {
+  it('carries Failed to start in its name for a plugin whose start failed, and draws no label', () => {
     const row = mountRow({ health: [health('start', 'error')] }).get('button')
 
-    expect(row.attributes('aria-label')).toBe('Speech Engine, Stopped')
-    expect(row.text()).not.toContain('Stopped')
+    expect(row.attributes('aria-label')).toBe('Speech Engine, Failed to start')
+    expect(row.text()).not.toContain('Failed to start')
   })
 
-  it('labels the worst health item of a plugin that runs', () => {
-    expect(mountRow({ health: [health('quota', 'warning')] }).text()).toContain('Warning')
+  it('marks the worst health item of a plugin that runs by an icon named by its severity', () => {
+    const mark = (items: PluginHealth[]) => mountRow({ health: items }).find('[role="img"]')
+
+    expect(mark([health('quota', 'warning')]).attributes('aria-label')).toBe(
+      'Running with a warning',
+    )
     expect(
-      mountRow({ health: [health('quota', 'warning'), health('connection', 'error')] }).text(),
-    ).toContain('Error')
-    expect(mountRow({ health: [] }).text()).not.toMatch(/Warning|Error/)
+      mark([health('quota', 'warning'), health('connection', 'error')]).attributes('aria-label'),
+    ).toBe('Running with an error')
+    expect(mark([]).exists()).toBe(false)
+    expect(mountRow({ health: [health('quota', 'warning')] }).text()).not.toMatch(/Warning|warning/)
   })
 
   it('opens a menu on right click and emits toggle-enabled when Disable is chosen', async () => {
