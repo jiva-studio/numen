@@ -1795,18 +1795,13 @@ body > footer {
   min-width: 8rem;
 }
 
-.footer-links h2,
-.footer-links h3 {
+.footer-links h2 {
   margin: 0 0 0.25rem;
   color: var(--footer-muted);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.footer-links h3 {
-  margin-top: 0.75rem;
 }
 
 .footer-links a {
