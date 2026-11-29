@@ -1021,10 +1021,8 @@ a.mega-card:hover {
 
 .take-pill.take-pill--soon em {
   font-style: normal;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--rust);
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .take-pill[hidden] {
