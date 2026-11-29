@@ -75,7 +75,15 @@ func NewProxy(t *testing.T, backend http.Handler) *Server {
 	t.Helper()
 	s := newServer()
 	s.backend = backend
-	served := httptest.NewServer(http.HandlerFunc(s.serve))
+	served := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The proxy forwards the request and response bodies independently.
+		if err := http.NewResponseController(w).EnableFullDuplex(); err != nil {
+			t.Errorf("enable full duplex for the test proxy: %v", err)
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		s.serve(w, r)
+	}))
 	t.Cleanup(served.Close)
 	s.URL = served.URL
 	if parsed, err := url.Parse(served.URL); err == nil {
