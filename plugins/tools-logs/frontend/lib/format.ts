@@ -3,7 +3,7 @@
  * query pretty-printing, JSON property formatting, key extraction, and level/message filtering.
  */
 import type { JsonValue } from '@numen/plugin-sdk'
-import type { FormattedProperty, LevelFilter, LogEntry, LogRow } from '../types'
+import type { FormattedProperty, LevelSelection, LogEntry, LogRow } from '../types'
 import { tokenizeJson, tokenizeSql } from './tokenize'
 
 const padToTwo = (n: number): string => String(n).padStart(2, '0')
@@ -252,15 +252,15 @@ export function formatEntryProperties(
   return getPropertyKeys(properties).map((key) => formatProperty(key, properties[key] ?? ''))
 }
 
-/** Filters log rows by selected level (`'all'` or an exact level) and case-insensitive message query. */
+/** Filters log rows by the selected levels and a case-insensitive message or source query. */
 export function filterRows(
   rows: readonly LogRow[],
-  levelFilter: LevelFilter,
+  levels: LevelSelection,
   searchQuery: string,
 ): readonly LogRow[] {
   const needle = searchQuery.trim().toLowerCase()
   return rows.filter((row) => {
-    if (levelFilter !== 'all' && row.entry.level !== levelFilter) {
+    if (!levels.has(row.entry.level)) {
       return false
     }
     if (!needle) {

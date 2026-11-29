@@ -2,11 +2,9 @@
 /** User-facing strings of the Logs plugin. */
 export const WORDS = {
   title: 'Logs',
-  showLevelLabel: 'Show',
-  logLevelLabel: 'Record from',
+  levelsLabel: 'Show levels',
   searchPlaceholder: 'Filter by message…',
   searchLabel: 'Search log messages',
-  levelAll: 'All',
   levelDebug: 'Debug',
   levelInfo: 'Info',
   levelWarning: 'Warning',

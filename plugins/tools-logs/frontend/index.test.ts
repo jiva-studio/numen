@@ -105,19 +105,25 @@ describe('the Logs plugin', () => {
     )
     expect(rows[2]?.find('.log-row__token--key').text()).toBe('"vaultId"')
 
-    const levelGroups = wrapper.findAll('.logs-tab__levels')
-    await levelGroups[1]?.findAll('button')[0]?.trigger('click')
-    expect(state.logLevel.value).toBe('debug')
+    const levelButtons = () => wrapper.findAll('.logs-tab__level-btn')
+    const levelButton = (name: string) => levelButtons().find((btn) => btn.text() === name)
+    expect(levelButtons().map((btn) => btn.attributes('aria-pressed'))).toEqual([
+      'true',
+      'true',
+      'true',
+      'true',
+    ])
 
-    // Filter by Error level
-    const errorBtn = wrapper.findAll('.logs-tab__level-btn').find((btn) => btn.text() === 'Error')
-    await errorBtn?.trigger('click')
+    for (const name of ['Debug', 'Info', 'Warning']) {
+      await levelButton(name)?.trigger('click')
+      expect(levelButton(name)?.attributes('aria-pressed')).toBe('false')
+    }
     expect(wrapper.findAll('.log-row')).toHaveLength(1)
     expect(wrapper.find('.log-row__message').text()).toBe('Recognition failed')
 
-    // Switch back to All and filter by search query
-    const allBtn = wrapper.findAll('.logs-tab__level-btn').find((btn) => btn.text() === 'All')
-    await allBtn?.trigger('click')
+    for (const name of ['Debug', 'Info', 'Warning']) {
+      await levelButton(name)?.trigger('click')
+    }
     await wrapper.find('.logs-tab__search').setValue('CreateNote')
     expect(wrapper.findAll('.log-row')).toHaveLength(1)
     expect(wrapper.find('.log-row__message').text()).toBe('NoteService/CreateNote')
