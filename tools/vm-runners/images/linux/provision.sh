@@ -7,7 +7,7 @@ set -euo pipefail
 : "${RUNNER_SHA256:?RUNNER_SHA256 is not set}"
 
 src="$(cd "$(dirname "$0")" && pwd)"
-runner_user="${RUNNER_USER:-admin}"
+runner_user="${RUNNER_USER:-$(id -un)}"
 runner_home="$(getent passwd "$runner_user" | cut -d: -f6)"
 agent_clis="${AGENT_CLIS:-@anthropic-ai/claude-code @openai/codex @google/gemini-cli}"
 yt_dlp_version="${YT_DLP_VERSION:-latest}"
@@ -86,7 +86,12 @@ case "$node_arch" in
   arm64) yt_dlp_asset=yt-dlp_linux_aarch64 ;;
   x64) yt_dlp_asset=yt-dlp_linux ;;
 esac
-fetch -o "$work/yt-dlp" "https://github.com/yt-dlp/yt-dlp/releases/$yt_dlp_version/download/$yt_dlp_asset"
+if [ "$yt_dlp_version" = latest ]; then
+  yt_dlp_url="https://github.com/yt-dlp/yt-dlp/releases/latest/download/$yt_dlp_asset"
+else
+  yt_dlp_url="https://github.com/yt-dlp/yt-dlp/releases/download/$yt_dlp_version/$yt_dlp_asset"
+fi
+fetch -o "$work/yt-dlp" "$yt_dlp_url"
 sudo install -m 0755 "$work/yt-dlp" /usr/local/bin/yt-dlp
 
 log "installing playwright browsers"
@@ -104,8 +109,9 @@ runner_archive="actions-runner-linux-$runner_arch-$RUNNER_VERSION.tar.gz"
 fetch -o "$work/$runner_archive" "https://github.com/actions/runner/releases/download/v$RUNNER_VERSION/$runner_archive"
 printf '%s  %s\n' "$RUNNER_SHA256" "$work/$runner_archive" | sha256sum -c -
 sudo -u "$runner_user" rm -rf "$runner_home/actions-runner"
-sudo -u "$runner_user" mkdir -p "$runner_home/actions-runner"
-sudo -u "$runner_user" tar -C "$runner_home/actions-runner" -xzf "$work/$runner_archive"
+sudo mkdir -p "$runner_home/actions-runner"
+sudo tar -C "$runner_home/actions-runner" -xzf "$work/$runner_archive"
+sudo chown -R "$runner_user" "$runner_home/actions-runner"
 sudo -u "$runner_user" tee "$runner_home/actions-runner/.env" >/dev/null <<EOF
 PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 PLAYWRIGHT_BROWSERS_PATH=$browsers_path

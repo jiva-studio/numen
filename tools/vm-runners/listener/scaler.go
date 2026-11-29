@@ -22,6 +22,7 @@ type Scaler struct {
 	Guest         Guest
 	RunnerTimeout time.Duration
 	Logger        *slog.Logger
+	NamePrefix    string
 	Jobs          context.Context
 	StopJobs      context.CancelFunc
 
@@ -45,7 +46,7 @@ func (s *Scaler) HandleDesiredRunnerCount(_ context.Context, count int) (int, er
 	running := len(s.active)
 	s.mutex.Unlock()
 	for range getTargetCount(count, running, s.MaxRunners) {
-		name := newRunnerName()
+		name := newRunnerName(s.NamePrefix)
 		s.mutex.Lock()
 		s.active[name] = Instance{Name: name}
 		s.mutex.Unlock()
@@ -110,8 +111,8 @@ func (s *Scaler) Shutdown() {
 	s.group.Wait()
 }
 
-func newRunnerName() string {
+func newRunnerName(prefix string) string {
 	suffix := make([]byte, 6)
 	_, _ = rand.Read(suffix)
-	return "numen-job-" + hex.EncodeToString(suffix)
+	return prefix + hex.EncodeToString(suffix)
 }

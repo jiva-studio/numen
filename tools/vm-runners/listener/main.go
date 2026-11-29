@@ -150,11 +150,12 @@ func serve(o options) error {
 		Guest:         guest,
 		RunnerTimeout: o.runnerTimeout,
 		Logger:        logger,
+		NamePrefix:    "numen-job-" + o.name + "-",
 		Jobs:          jobs,
 		StopJobs:      stopJobs,
 		active:        map[string]Instance{},
 	}
-	if err := scaler.Backend.DestroyLeftovers(ctx, "numen-job-"); err != nil {
+	if err := scaler.Backend.DestroyLeftovers(ctx, scaler.NamePrefix); err != nil {
 		return fmt.Errorf("remove the leftovers of an earlier run: %w", err)
 	}
 	defer scaler.Shutdown()

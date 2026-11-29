@@ -37,7 +37,7 @@ const STAND_IN_AGENT_CONNECTION = 'c57a4d101'
  * presence is looked for.
  */
 const INSTALLED_PROGRAMS: Readonly<Record<string, { place: string; variable: string } | undefined>> = {
-  'Claude Code': { place: `.local/bin/claude${platform.EXECUTABLE_SUFFIX}`, variable: 'NUMEN_CLAUDE_COMMAND' },
+  'Claude Code': { place: '.local/bin/claude', variable: 'NUMEN_CLAUDE_COMMAND' },
 }
 /** The models and runtimes the application downloads; one folder for every live scenario, so they are fetched once. */
 const LIVE_MODELS_DIR = path.join(os.homedir(), '.cache', 'numen-acceptance', 'models')
@@ -224,10 +224,7 @@ export class Server {
     }
     if (this.options.isLive) {
       const command = path.basename(program.place)
-      const isFound = (process.env.PATH ?? '')
-        .split(path.delimiter)
-        .some((folder) => folder !== '' && fs.existsSync(path.join(folder, command)))
-      if (!isFound) throw new Error(`the program "${name}" is not installed on this computer: "${command}" is not on the PATH`)
+      if (!platform.isCommandOnPath(command)) throw new Error(`the program "${name}" is not installed on this computer: "${command}" is not on the PATH`)
       return
     }
     const target = path.join(this.state, 'home', program.place)

@@ -40,3 +40,12 @@ export function readApplicationLog(state: string): string {
   const files = fs.readdirSync(folder).filter((name) => name.endsWith('.jsonl')).sort()
   return [serverLog, ...files.map((name) => `--- ${name}\n${fs.readFileSync(path.join(folder, name), 'utf8')}`)].join('\n')
 }
+
+/** A command of npm is a .cmd shim on Windows, a program of its own is an .exe. */
+export function isCommandOnPath(command: string): boolean {
+  const base = path.basename(command, EXECUTABLE_SUFFIX)
+  const names = process.platform === 'win32' ? [`${base}.exe`, `${base}.cmd`, `${base}.bat`] : [base]
+  return (process.env.PATH ?? '')
+    .split(path.delimiter)
+    .some((folder) => folder !== '' && names.some((name) => fs.existsSync(path.join(folder, name))))
+}

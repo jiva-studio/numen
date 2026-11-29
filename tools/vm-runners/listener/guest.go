@@ -81,9 +81,9 @@ func (g PosixGuest) StartRunner(ctx context.Context, backend Backend, instance I
 	}
 	launch := fmt.Sprintf(`export ACTIONS_RUNNER_INPUT_JITCONFIG=$(cat /tmp/jit.txt); rm -f /tmp/jit.txt; cd %s && ./run.sh; touch /tmp/runner-done`, g.RunnerDir)
 	background := "nohup sh -c " + quoteShellText(launch) + " > /tmp/runner.log 2>&1 &"
-	script := "cat > /tmp/jit.txt && " + background
+	script := "cat > /tmp/jit.txt; " + background
 	if g.InSession {
-		script = "cat > /tmp/jit.txt && sudo launchctl asuser \"$(id -u)\" sudo -u \"$(id -un)\" -H sh -c " + quoteShellText(background)
+		script = "cat > /tmp/jit.txt; sudo launchctl asuser \"$(id -u)\" sudo -u \"$(id -un)\" -H sh -c " + quoteShellText(background)
 	}
 	if out, err := backend.RunCommand(ctx, instance, script, jitConfig); err != nil {
 		return fmt.Errorf("start the runner: %w: %s", err, strings.TrimSpace(out))
@@ -109,7 +109,7 @@ func waitForRunnerEnd(ctx context.Context, guest Guest, backend Backend, instanc
 			continue
 		case <-time.After(5 * time.Second):
 		}
-		done, err := guest.IsRunnerDone(ctx, backend, instance)
+		done, err := guest.IsRunnerDone(limited, backend, instance)
 		if err == nil && done {
 			return nil
 		}

@@ -36,10 +36,18 @@ prlctl start "$vm"
 
 # The installer asks for a key press to boot from the disc, and the setup stops at the licence page until it is accepted.
 for _ in $(seq 1 25); do prlctl send-key-event "$vm" -s 57 -e press -d 100 > /dev/null 2>&1 || true; sleep 1; done
+installed=0
 for _ in $(seq 1 90); do
-  if prlctl exec "$vm" cmd /c ver > /dev/null 2>&1; then break; fi
+  if prlctl exec "$vm" cmd /c ver > /dev/null 2>&1; then
+    installed=1
+    break
+  fi
   prlctl send-key-event "$vm" -s 28 -e press -d 100 > /dev/null 2>&1 || true
   sleep 20
 done
+if [ "$installed" != 1 ]; then
+  echo "$vm did not finish the installation in time" >&2
+  exit 1
+fi
 prlctl set "$vm" --shf-guest off --shf-guest-automount off --sh-app-guest-to-host off --sh-app-host-to-guest off
 echo "$vm is installed; run provision.ps1 in it"

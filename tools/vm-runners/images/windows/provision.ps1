@@ -57,13 +57,15 @@ Add-MachinePath $nodeHome
 Write-Log 'installing git'
 $gitUrl = Get-LatestAsset 'git-for-windows/git' '^Git-.*-arm64\.exe$'
 Get-File $gitUrl "$work\git-installer.exe"
-Start-Process -FilePath "$work\git-installer.exe" -ArgumentList '/VERYSILENT', '/NORESTART', '/SUPPRESSMSGBOXES' -Wait
+$git = Start-Process -FilePath "$work\git-installer.exe" -ArgumentList '/VERYSILENT', '/NORESTART', '/SUPPRESSMSGBOXES' -Wait -PassThru
+if ($git.ExitCode -ne 0) { throw "the git installer ended with $($git.ExitCode)" }
 Add-MachinePath 'C:\Program Files\Git\cmd'
 Add-MachinePath 'C:\Program Files\Git\bin'
 & 'C:\Program Files\Git\cmd\git.exe' config --system core.autocrlf false
 
 Write-Log 'installing the agent command line tools'
 & "$nodeHome\npm.cmd" install -g --no-fund --no-audit @agentClis
+if ($LASTEXITCODE -ne 0) { throw "npm install ended with $LASTEXITCODE" }
 Add-MachinePath (& "$nodeHome\npm.cmd" prefix -g)
 
 Write-Log 'installing yt-dlp'
@@ -81,6 +83,7 @@ Write-Log 'installing playwright browsers'
 [Environment]::SetEnvironmentVariable('PLAYWRIGHT_BROWSERS_PATH', $browsersPath, 'Machine')
 $env:PLAYWRIGHT_BROWSERS_PATH = $browsersPath
 & "$nodeHome\npx.cmd" --yes "playwright@$($env:PLAYWRIGHT_VERSION)" install chromium
+if ($LASTEXITCODE -ne 0) { throw "playwright install ended with $LASTEXITCODE" }
 
 Write-Log "installing the actions runner $($env:RUNNER_VERSION)"
 $runnerArchive = "actions-runner-win-arm64-$($env:RUNNER_VERSION).zip"

@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -50,13 +52,13 @@ func (p Parallels) CreateInstance(ctx context.Context, image, name string) (Inst
 	bootCtx, cancel := context.WithTimeout(ctx, p.BootWait)
 	defer cancel()
 	for bootCtx.Err() == nil {
-		host := p.readAddress(ctx, name)
+		host := p.readAddress(bootCtx, name)
 		if host == "" && p.NetworkPrefix != "" {
-			host = p.findAddressByMAC(ctx, name)
+			host = p.findAddressByMAC(bootCtx, name)
 		}
 		if host != "" {
 			instance.Host = host
-			if _, err := p.RunCommand(ctx, instance, "hostname", ""); err == nil {
+			if _, err := p.RunCommand(bootCtx, instance, "hostname", ""); err == nil {
 				return instance, nil
 			}
 		}
@@ -166,10 +168,14 @@ func (p Parallels) findAddressByMAC(ctx context.Context, name string) string {
 	return findAddressInTable(string(table), normalizeMAC(found[1]))
 }
 
-func (p Parallels) cloneImage(ctx context.Context, image, name string) error {
+var cloneMutex sync.Mutex
+
+func (p Parallels) cloneImage(ctx context.Context, image, name string) (err error) {
 	if !p.CopyOnWrite {
 		return run(ctx, "prlctl", "clone", image, "--name", name, "--linked")
 	}
+	cloneMutex.Lock()
+	defer cloneMutex.Unlock()
 	home, err := readHome(ctx, image)
 	if err != nil {
 		return err
@@ -180,8 +186,14 @@ func (p Parallels) cloneImage(ctx context.Context, image, name string) error {
 		return err
 	}
 	if err := run(ctx, "cp", "-Rc", home, target); err != nil {
+		_ = os.RemoveAll(target)
 		return err
 	}
+	defer func() {
+		if err != nil {
+			_ = os.RemoveAll(target)
+		}
+	}()
 	if err := run(ctx, "prlctl", "register", target, "--regenerate-src-uuid"); err != nil {
 		return err
 	}
