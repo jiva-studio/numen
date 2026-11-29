@@ -253,7 +253,7 @@ describe("the rule on the window chrome", () => {
     });
 
     it("rejects a stylesheet both the widget and the settings view import, one the entry imports and one nothing imports", async () => {
-      mount({ widget: "import './shared.css'", page: "import './shared.css'\nimport './card.css'", entry: "import './card.css'\n" });
+      mount({ widget: "import './shared.css'", page: "import './shared.css'\nimport './card.css'", entry: "import './ui/card.css'\n" });
       assert.deepEqual(await lintFile("plugins/p/frontend/ui/shared.css"), rejected);
       assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), rejected);
       assert.deepEqual(await lintFile("plugins/p/frontend/ui/settings.css"), rejected);
