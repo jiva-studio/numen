@@ -82,7 +82,8 @@ func NewSyncVaultReading(deps Deps, shares syncvault.SharesReader) *syncvault.Sy
 	}
 	recovery := restore.Deps{
 		Address: deps.Restore.Address, Epochs: deps.Restore.Epochs, Mirror: deps.Restore.Mirror,
-		Catalog: deps.Restore.Catalog, CatalogFormat: deps.Restore.CatalogFormat, Chain: deps.Chain, Identity: deps.Identity, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Blobs: deps.Restore.BlobLocations, Crypto: deps.Crypto, Host: deps.Host,
+		Catalog: deps.Restore.Catalog, CatalogFormat: deps.Restore.CatalogFormat, Chain: deps.Chain, Identity: deps.Identity,
+		Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Blobs: deps.Restore.BlobLocations, Crypto: deps.Crypto, Host: deps.Host,
 		State: deps.State, Commit: commit.NewCommitRevisions(commitDeps), Remove: commit.NewCommitRemovals(commitDeps), Clock: deps.Clock,
 	}
 	recoverAccount := restore.NewRecoverAccount(recovery)
