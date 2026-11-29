@@ -207,7 +207,7 @@ func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
 	}
 	stub.mu.Unlock()
 
-	before := time.Now().Add(subscribePeriod).Unix()
+	before := newClock().Now().Add(subscribePeriod).Unix()
 	if err := subscribe(t.Context(), payServer.Client(), client, payServer.URL+"/", "prod_basic"); err != nil {
 		t.Fatalf("subscribe polling = %v, want nil", err)
 	}
@@ -268,7 +268,8 @@ func TestRunSeed_SeedsAccountValidatesFlagsAndHandlesErrors(t *testing.T) {
 	stub.mu.Lock()
 	stub.challengeErr = connect.NewError(connect.CodeUnavailable, errors.New("no challenge"))
 	stub.mu.Unlock()
-	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL, "-out", t.TempDir()}, &out); err == nil || !strings.Contains(err.Error(), "sign in the first computer") || errors.Unwrap(err) == nil {
+	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL, "-out", t.TempDir()}, &out); err == nil ||
+		!strings.Contains(err.Error(), "sign in the first computer") || errors.Unwrap(err) == nil {
 		t.Errorf("runSeed challenge error = %v, want wrapped sign-in error", err)
 	}
 
@@ -284,7 +285,8 @@ func TestRunSeed_SeedsAccountValidatesFlagsAndHandlesErrors(t *testing.T) {
 	stub.signInErr = nil
 	stub.appendChainErr = connect.NewError(connect.CodeInternal, errors.New("append failed"))
 	stub.mu.Unlock()
-	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL, "-out", t.TempDir()}, &out); err == nil || !strings.Contains(err.Error(), "add the second and the third computer") || errors.Unwrap(err) == nil {
+	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL, "-out", t.TempDir()}, &out); err == nil ||
+		!strings.Contains(err.Error(), "add the second and the third computer") || errors.Unwrap(err) == nil {
 		t.Errorf("runSeed appendChain error = %v, want wrapped append error", err)
 	}
 
@@ -360,7 +362,7 @@ func TestRunAndExecute_DispatchCommandsAndCloseQuietly(t *testing.T) {
 	stub.chainByRoot = nil
 	stub.mu.Unlock()
 
-	made, err := makeIdentity("dispatch-test", time.Now())
+	made, err := makeIdentity("dispatch-test", time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}

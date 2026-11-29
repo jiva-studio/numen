@@ -240,7 +240,7 @@ func TestProgressResponseBody_ReadAndClose(t *testing.T) {
 	}
 }
 
-func TestProgressTransport_LeavesNoBodyUnwrappedAndCleansUpOnError(t *testing.T) {
+func TestProgressTransport_NoBodyAndErrorCleanup(t *testing.T) {
 	t.Parallel()
 	timers := &spyTimers{}
 	boom := errors.New("dial failed")
@@ -259,6 +259,9 @@ func TestProgressTransport_LeavesNoBodyUnwrappedAndCleansUpOnError(t *testing.T)
 		t.Fatal(err)
 	}
 	resp, err := pt.RoundTrip(req)
+	if resp != nil {
+		defer func() { _ = resp.Body.Close() }()
+	}
 	if resp != nil || !errors.Is(err, boom) {
 		t.Fatalf("RoundTrip = (%v, %v), want (nil, %v)", resp, err, boom)
 	}

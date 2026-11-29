@@ -32,7 +32,7 @@ func newStubClient(fn func(*http.Request) (*http.Response, error)) *http.Client 
 	return &http.Client{Transport: roundTripFunc(fn)}
 }
 
-func TestPutBlob_PrepareTransportAndCloseErrors(t *testing.T) {
+func TestUploadBlobErrors(t *testing.T) {
 	t.Parallel()
 
 	// Invalid URL wraps *url.Error.
@@ -133,7 +133,7 @@ func TestCheckTransferStatus_Boundaries(t *testing.T) {
 	}
 }
 
-func TestPutPart_PrepareTransportAndStatusBoundaries(t *testing.T) {
+func TestUploadPartErrorsAndStatus(t *testing.T) {
 	t.Parallel()
 
 	// Invalid URL wraps *url.Error.

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -118,7 +119,10 @@ func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 					return
 				}
 			}
-			writeText(t, w, `<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>page2</NextContinuationToken><Contents><Key>old</Key><LastModified>2020-01-01T00:00:00Z</LastModified></Contents><Contents><Key>first</Key><LastModified>2026-11-26T11:00:00Z</LastModified></Contents></ListBucketResult>`)
+			writeText(t, w,
+				`<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>page2</NextContinuationToken>`+
+					`<Contents><Key>old</Key><LastModified>2020-01-01T00:00:00Z</LastModified></Contents>`+
+					`<Contents><Key>first</Key><LastModified>2026-11-26T11:00:00Z</LastModified></Contents></ListBucketResult>`)
 			return
 		}
 		if r.URL.Path == "/numen-sync/second" && getMode == "err" {
@@ -189,8 +193,8 @@ func TestBucketFetch_HandlesURLContextTransportAndReadErrors(t *testing.T) {
 	}
 
 	valid := bucket{endpoint: "http://127.0.0.1:1", name: "n", client: http.DefaultClient}
-	//nolint:staticcheck // nil context exercises http.NewRequestWithContext error path
-	if _, err := valid.fetch(nil, "/n", nil); err == nil {
+	var nilCtx context.Context
+	if _, err := valid.fetch(nilCtx, "/n", nil); err == nil {
 		t.Error("fetch with nil context succeeded, want error")
 	}
 

@@ -145,7 +145,7 @@ func TestPlanRecovery_RecreatesWhenRecordHasEmptyHeadRevAndServerHasNoHead(t *te
 	wantAction(t, got, restore.Recreate, 1)
 }
 
-func TestPlanRecovery_SendsRatherThanAdoptsWhenHeadBlobIsMissing(t *testing.T) {
+func TestPlanRecovery_SendsWhenHeadBlobIsMissing(t *testing.T) {
 	t.Parallel()
 	bread := note.Hash([]byte("bread"))
 	records := []restore.SyncedFile{record(1, "a.md", bread, 8)}
@@ -195,7 +195,7 @@ func TestPlanRecovery_SendsWhenBothParentRevAndRecordedHeadRevAreEmpty(t *testin
 	wantAction(t, got, restore.Send, 1)
 }
 
-func TestPlanRecovery_TombstonesWhenRemovedLocallyAndServerHoldsRecordedRev(t *testing.T) {
+func TestPlanRecovery_DeletesWhenRemovedLocallyAtRecordedRev(t *testing.T) {
 	t.Parallel()
 	records := []restore.SyncedFile{record(1, "a.md", note.Hash([]byte("milk")), 7)}
 
@@ -219,7 +219,7 @@ func TestPlanRecovery_KeepsWithZeroParentVersionWhenDeletedAtRecordedRev(t *test
 	}
 }
 
-func TestPlanRecovery_SendsRatherThanAdoptsDeletedHeadWithMatchingHash(t *testing.T) {
+func TestPlanRecovery_SendsDeletedHeadWithMatchingHash(t *testing.T) {
 	t.Parallel()
 	bread := note.Hash([]byte("bread"))
 	records := []restore.SyncedFile{record(1, "a.md", bread, 8)}
@@ -231,7 +231,7 @@ func TestPlanRecovery_SendsRatherThanAdoptsDeletedHeadWithMatchingHash(t *testin
 	wantAction(t, got, restore.Send, 1)
 }
 
-func TestPlanRecovery_SendsRatherThanAdoptsWhenBothHashesAreEmpty(t *testing.T) {
+func TestPlanRecovery_SendsWhenBothHashesAreEmpty(t *testing.T) {
 	t.Parallel()
 	records := []restore.SyncedFile{record(1, "a.md", "", 8)}
 	other := head(1, "a.md", 7)

@@ -177,7 +177,6 @@ export const getRow = (
 
 export function useVaults(options: UseVaultsOptions) {
   const { client = vaultsClient, now, onConnected } = options
-  // Stryker disable next-line ArrayDeclaration: private vaults ref is only read via state-filtered computeds
   const vaults = shallowRef<readonly Vault[]>([])
   const remote = shallowRef<readonly RemoteVault[]>([])
   const status = ref<VaultsStatus>('loading')
@@ -214,7 +213,6 @@ export function useVaults(options: UseVaultsOptions) {
     const state = await client.getStatus()
     hasIdentity.value = state.hasIdentity
     isReachable.value = state.isReachable
-    // Stryker disable next-line ArrayDeclaration: private vaults ref is only read via state-filtered computeds
     vaults.value = state.hasIdentity ? (await client.listVaults()).vaults : []
     remote.value = state.hasIdentity && state.isReachable ? await readCloud() : []
   }

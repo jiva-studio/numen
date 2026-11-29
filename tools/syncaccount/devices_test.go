@@ -65,7 +65,7 @@ func (s *syncServerStub) GetChallenge(_ context.Context, _ *connect.Request[sync
 		ChallengeId: bytes.Repeat([]byte{0x11}, 16),
 		Nonce:       bytes.Repeat([]byte{0x22}, 32),
 		Audience:    audience,
-		ExpiresAt:   time.Now().Add(time.Minute).Unix(),
+		ExpiresAt:   newClock().Now().Add(time.Minute).Unix(),
 	}), nil
 }
 
@@ -79,7 +79,7 @@ func (s *syncServerStub) SignIn(_ context.Context, _ *connect.Request[syncv1.Sig
 	}
 	return connect.NewResponse(&syncv1.SignInResponse{
 		SessionToken: token,
-		ExpiresAt:    time.Now().Add(time.Hour).Unix(),
+		ExpiresAt:    newClock().Now().Add(time.Hour).Unix(),
 	}), nil
 }
 
@@ -157,7 +157,7 @@ func newSyncServerStub(t *testing.T) (*syncServerStub, string) {
 func TestRunListDevices_ValidatesFlagsListsDevicesAndHandlesErrors(t *testing.T) {
 	t.Parallel()
 	stub, serverURL := newSyncServerStub(t)
-	made, err := makeIdentity("devices-test", time.Now())
+	made, err := makeIdentity("devices-test", time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,8 @@ func TestRunListDevices_ValidatesFlagsListsDevicesAndHandlesErrors(t *testing.T)
 	stub.chainByRootErr = nil
 	stub.chainByRoot = []byte("corrupt-chain")
 	stub.mu.Unlock()
-	if err := runListDevices(t.Context(), []string{"-server", serverURL, "-words", wordsArg}, &out); err == nil || !strings.Contains(err.Error(), "read the chain the server holds") || errors.Unwrap(err) == nil {
+	err = runListDevices(t.Context(), []string{"-server", serverURL, "-words", wordsArg}, &out)
+	if err == nil || !strings.Contains(err.Error(), "read the chain the server holds") || errors.Unwrap(err) == nil {
 		t.Errorf("runListDevices corrupt chain = %v, want wrapped parse error", err)
 	}
 

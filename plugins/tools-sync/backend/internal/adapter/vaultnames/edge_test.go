@@ -253,7 +253,7 @@ func TestFiles_ApplySortsBySeqHandlesPlainAndRemovalAndStaleSourceCleanup(t *tes
 		step := 0
 		feed := &scriptedFeed{
 			Files: vault.With(vaultID),
-			handler: func(q host.FileChangeQuery) (host.FileChangePage, error) {
+			handler: func(host.FileChangeQuery) (host.FileChangePage, error) {
 				step++
 				if step == 1 {
 					return host.FileChangePage{Next: host.FileChangeCursor{FeedID: "f", Seq: 2}}, nil
@@ -268,8 +268,12 @@ func TestFiles_ApplySortsBySeqHandlesPlainAndRemovalAndStaleSourceCleanup(t *tes
 			},
 		}
 		files := vaultnames.New().GetFiles(vaultID, feed)
-		_, _ = files.ListFileChanges(t.Context(), host.FileChangeQuery{})
-		_, _ = files.ListFileChanges(t.Context(), host.FileChangeQuery{})
+		if _, err := files.ListFileChanges(t.Context(), host.FileChangeQuery{}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := files.ListFileChanges(t.Context(), host.FileChangeQuery{}); err != nil {
+			t.Fatal(err)
+		}
 
 		content, _, err := files.Read(t.Context(), composed)
 		if err != nil || string(content) != "composed" {
@@ -282,7 +286,7 @@ func TestFiles_ApplySortsBySeqHandlesPlainAndRemovalAndStaleSourceCleanup(t *tes
 		vault.WriteFile(decomposed, "from-decomposed")
 		feed := &scriptedFeed{
 			Files: vault.With(vaultID),
-			handler: func(q host.FileChangeQuery) (host.FileChangePage, error) {
+			handler: func(host.FileChangeQuery) (host.FileChangePage, error) {
 				return host.FileChangePage{
 					Changes: []host.FileChange{
 						{Seq: 1, Event: host.EventFileAdded, SourceID: 1, Path: plain},
@@ -298,7 +302,9 @@ func TestFiles_ApplySortsBySeqHandlesPlainAndRemovalAndStaleSourceCleanup(t *tes
 			},
 		}
 		files := vaultnames.New().GetFiles(vaultID, feed)
-		_, _ = files.ListFileChanges(t.Context(), host.FileChangeQuery{})
+		if _, err := files.ListFileChanges(t.Context(), host.FileChangeQuery{}); err != nil {
+			t.Fatal(err)
+		}
 
 		content, _, err := files.Read(t.Context(), composed)
 		if err != nil || string(content) != "from-decomposed" {
@@ -376,7 +382,7 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 		call := 0
 		feed := &scriptedFeed{
 			Files: vault.With(vaultID),
-			handler: func(q host.FileChangeQuery) (host.FileChangePage, error) {
+			handler: func(host.FileChangeQuery) (host.FileChangePage, error) {
 				call++
 				switch call {
 				case 1:
@@ -404,9 +410,13 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 			},
 		}
 		files := vaultnames.New().GetFiles(vaultID, feed)
-		_, _ = files.StatFile(t.Context(), composed)
+		if _, err := files.StatFile(t.Context(), composed); err != nil {
+			t.Fatal(err)
+		}
 		vault.Remove(decomposed)
-		_, _ = files.StatFile(t.Context(), composed)
+		if _, err := files.StatFile(t.Context(), composed); !errors.Is(err, host.ErrNotExist) {
+			t.Fatalf("StatFile after remove = %v, want ErrNotExist", err)
+		}
 		vault.WriteFile(decomposed, "v2")
 		if content, _, err := files.Read(t.Context(), composed); err != nil || string(content) != "v2" {
 			t.Fatalf("Read = %q, %v, want v2", content, err)
@@ -493,7 +503,9 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 			},
 		}
 		files := vaultnames.New().GetFiles(vaultID, feed)
-		_, _ = files.StatFile(t.Context(), composed)
+		if _, err := files.StatFile(t.Context(), composed); !errors.Is(err, host.ErrNotExist) {
+			t.Fatalf("initial StatFile = %v, want ErrNotExist", err)
+		}
 
 		if err := files.Create(t.Context(), composed, []byte("x")); !errors.Is(err, boom) {
 			t.Errorf("Create refresh err = %v, want %v", err, boom)

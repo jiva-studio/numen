@@ -504,7 +504,7 @@ func TestNewSealer_RejectsNegativeAndBoundarySizes(t *testing.T) {
 	}
 }
 
-func TestGenerateSalt_WrapsUnderlyingReaderError(t *testing.T) {
+func TestGenerateSalt_WrapsReaderError(t *testing.T) {
 	t.Parallel()
 	wantErr := errors.New("entropy failure")
 	_, err := blobcipher.GenerateSalt(&headerThenErrReader{err: wantErr})
@@ -620,7 +620,10 @@ func TestOpenStream_HeaderValidationAndReaderAccessors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(append(oneByte, rest...), plain) {
+	got := make([]byte, 0, 1+len(rest))
+	got = append(got, oneByte[0])
+	got = append(got, rest...)
+	if !bytes.Equal(got, plain) {
 		t.Errorf("payload mismatch")
 	}
 	if reader.ChunkIndex() != 3 || !reader.IsAtChunkBoundary() {

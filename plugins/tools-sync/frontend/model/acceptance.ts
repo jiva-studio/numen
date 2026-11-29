@@ -20,7 +20,6 @@ export type AcceptPhase = 'link' | RequestPhase
 
 const ENDED: readonly RequestPhase[] = ['received', 'declined', 'used', 'expired', 'failed']
 
-// Stryker disable next-line ConditionalExpression,StringLiteral: narrows AcceptPhase to RequestPhase; 'link' is not in ENDED
 const isEnded = (phase: AcceptPhase): boolean => phase !== 'link' && ENDED.includes(phase)
 
 /** What the dialog "Accept a shared folder" holds: the link pasted, what it offers and how the request stands. */
@@ -44,7 +43,6 @@ export function createAcceptanceView(options: AcceptanceViewOptions) {
 
   async function setLink(value: string): Promise<void> {
     text.value = value
-    // Stryker disable next-line UpdateOperator: seq is only compared for equality across calls
     const mine = ++seq
     preview.value = undefined
     previewError.value = ''
