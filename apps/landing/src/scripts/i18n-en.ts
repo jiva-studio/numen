@@ -174,8 +174,6 @@ export const EN: Record<string, string> = {
   plan_month: '/ month',
   plan_cta: 'Download Numen',
   download_soon: 'Soon',
-  download_ios: 'iPhone and iPad',
-  download_android: 'Phones and tablets',
   plans_storage: 'Storage',
   pricing_foot: 'Download Numen, then choose your plan in the app.',
   sync_path_1_t: 'Your device',

@@ -11,10 +11,7 @@ interface Props {
 const { title, lede } = Astro.props
 
 /** The phones the application is announced for. */
-const PHONES = [
-  { name: 'iOS', key: 'download_ios', text: 'iPhone and iPad' },
-  { name: 'Android', key: 'download_android', text: 'Phones and tablets' },
-]
+const PHONES = [{ name: 'iOS' }, { name: 'Android' }]
 ---
 
 <section class="evidence band" id="get">
@@ -55,7 +52,6 @@ const PHONES = [
               <div class="shelf-what">{phone.name}</div>
               <div class="shelf-takes">
                 <span class="take-pill take-pill--soon">
-                  <b data-i18n={phone.key}>{phone.text}</b>
                   <em data-i18n="download_soon">Soon</em>
                 </span>
               </div>

@@ -174,8 +174,6 @@ export const SR: Record<string, string> = {
   plan_month: '/ mesečno',
   plan_cta: 'Preuzmi Numen',
   download_soon: 'Uskoro',
-  download_ios: 'iPhone i iPad',
-  download_android: 'Telefoni i tableti',
   plans_storage: 'Prostor',
   pricing_foot: 'Preuzmite Numen i izaberite plan u aplikaciji.',
   sync_path_1_t: 'Vaš uređaj',
