@@ -1698,6 +1698,12 @@ h2 {
   opacity: 0.85;
 }
 
+.pricing__note {
+  display: grid;
+  flex: 1 1 22rem;
+  gap: 0.2rem;
+}
+
 .pricing__buy p {
   margin: 0;
   color: var(--muted);
