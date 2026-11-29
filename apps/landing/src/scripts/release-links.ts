@@ -1,4 +1,7 @@
-import { getShelfBase } from '../components/page/site'
+import { getShelfBase, type Shelf as Channel } from '../components/page/site'
+import { EN } from './i18n-en'
+import { RU } from './i18n-ru'
+import { SR } from './i18n-sr'
 
 interface Shelf {
   version?: string
@@ -8,14 +11,22 @@ interface Shelf {
   files?: readonly { name: string; url: string; size: number }[]
 }
 
-async function fetchShelf(): Promise<Shelf | null> {
-  try {
-    const base = getShelfBase(import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE)
-    const answer = await fetch(new URL('latest.json', `${base}/`), { cache: 'no-cache' })
-    return answer.ok ? ((await answer.json()) as Shelf) : null
-  } catch {
-    return null
-  }
+const answers = new Map<Channel, Promise<Shelf | null>>()
+
+function fetchShelf(channel: Channel): Promise<Shelf | null> {
+  const known = answers.get(channel)
+  if (known) return known
+  const answer = (async () => {
+    try {
+      const base = getShelfBase(import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE, channel)
+      const reply = await fetch(new URL('latest.json', `${base}/`), { cache: 'no-cache' })
+      return reply.ok ? ((await reply.json()) as Shelf) : null
+    } catch {
+      return null
+    }
+  })()
+  answers.set(channel, answer)
+  return answer
 }
 
 function describeVersion(shelf: Shelf & { version: string }): string {
@@ -28,27 +39,51 @@ function describeVersion(shelf: Shelf & { version: string }): string {
   return `Version ${shelf.version}${which}${when}`
 }
 
-function updateTake(take: HTMLAnchorElement, shelf: Shelf): void {
-  const file = shelf.files?.find((one) => one.name === take.dataset['file'])
-  if (!file?.url) {
-    take.hidden = true
-    return
-  }
-  take.href = file.url
-  const weight = take.querySelector('.take__weight')
+function getWords(): Readonly<Record<string, string>> {
+  const lang = document.documentElement.getAttribute('lang')
+  return lang === 'ru' ? RU : lang === 'sr' ? SR : EN
+}
+
+function updateRow(row: HTMLElement, shelf: Shelf): void {
+  const file = shelf.files?.find((one) => one.name === row.dataset['file'])
+  row.hidden = !file?.url
+  if (!file?.url) return
+  const link = row.querySelector<HTMLAnchorElement>('.builds__link')
+  if (link) link.href = file.url
+  const weight = row.querySelector('.builds__size')
   if (weight && file.size) weight.textContent = `${Math.round(file.size / 1e6)} MB`
 }
 
-/** Points the download links at the latest release and writes its version under them. */
-export async function initReleaseLinks(): Promise<void> {
-  const takes = [...document.querySelectorAll<HTMLAnchorElement>('.take-pill[data-file]')]
-  if (takes.length === 0) return
-  const shelf = await fetchShelf()
-  if (!shelf) return
-  for (const take of takes) updateTake(take, shelf)
+function writeNote(text: string): void {
   const note = document.querySelector('.version-note')
-  if (note && shelf.version) {
-    note.textContent = describeVersion({ ...shelf, version: shelf.version })
-    note.removeAttribute('hidden')
+  if (!note) return
+  note.textContent = text
+  note.toggleAttribute('hidden', text === '')
+}
+
+/** Points the download links at the shelf of a channel and writes its version under them. */
+async function showChannel(channel: Channel): Promise<void> {
+  for (const button of document.querySelectorAll<HTMLButtonElement>('.channels button')) {
+    button.setAttribute('aria-pressed', String(button.dataset['channel'] === channel))
   }
+  const rows = [...document.querySelectorAll<HTMLElement>('.builds tr[data-file]')]
+  const shelf = await fetchShelf(channel)
+  if (!shelf) {
+    for (const row of rows) row.hidden = channel === 'nightly'
+    writeNote(channel === 'nightly' ? (getWords()['download_no_nightly'] ?? '') : '')
+    return
+  }
+  for (const row of rows) updateRow(row, shelf)
+  writeNote(shelf.version ? describeVersion({ ...shelf, version: shelf.version }) : '')
+}
+
+/** Points the download links at the latest release, and at the newest nightly build when asked to. */
+export async function initReleaseLinks(): Promise<void> {
+  if (document.querySelector('.builds tr[data-file]') === null) return
+  for (const button of document.querySelectorAll<HTMLButtonElement>('.channels button')) {
+    button.addEventListener('click', () => {
+      void showChannel(button.dataset['channel'] === 'nightly' ? 'nightly' : 'latest')
+    })
+  }
+  await showChannel('latest')
 }

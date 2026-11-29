@@ -971,94 +971,150 @@ a.mega-card:hover {
   box-shadow: var(--offset-shadow-dark);
 }
 
-.shelf-row {
-  display: grid;
-  grid-template-columns: 7rem 1fr;
-  align-items: start;
-  gap: 1rem;
-  padding: 1rem 0;
+.builds {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.builds th,
+.builds td {
+  padding: 0.7rem 0.5rem;
   border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
 }
 
-.shelf-row:first-of-type {
-  padding-top: 0;
+.builds thead th {
   border-top: 0;
-}
-
-.shelf-what {
-  padding-top: 0.4rem;
-  font-family: var(--font-display);
-  font-size: 0.95rem;
+  font-size: 0.75rem;
   font-weight: 800;
-}
-
-.shelf-takes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.take-pill {
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.45rem;
-  padding: 0.45rem 0.75rem;
-  border: 1px solid var(--border-strong);
-  border-radius: 0.4rem;
-  background: var(--paper);
-  font-size: 0.8rem;
-  font-weight: 700;
-  transition: all 0.15s;
-}
-
-.take-pill--soon {
-  border-style: dashed;
-  background: transparent;
-  color: var(--muted);
-  cursor: default;
-}
-
-.take-pill.take-pill--soon em {
-  font-style: normal;
-  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
-.take-pill[hidden] {
+.builds th:first-child,
+.builds td:first-child {
+  padding-left: 0;
+}
+
+.builds th:last-child,
+.builds td:last-child {
+  padding-right: 0;
+}
+
+.builds tr[hidden] {
   display: none;
 }
 
-.take-pill:hover {
-  border-color: var(--forest);
-  background: var(--lime);
-  color: var(--btn-ink);
+.builds__os {
+  width: 28%;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
-.take-pill span {
-  font-size: 0.75rem;
-  font-weight: 500;
-  opacity: 0.72;
+.builds__os svg {
+  display: inline-block;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-right: 0.6rem;
+  vertical-align: -0.2rem;
+  fill: none;
+  stroke: var(--rust);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.take-pill em {
-  font-style: normal;
+.builds .builds__size {
+  text-align: right;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.builds thead .builds__size {
+  text-align: right;
   font-size: 0.75rem;
-  font-weight: 600;
+}
+
+.builds__link {
+  color: inherit;
+}
+
+.builds__link b {
+  font-weight: 800;
+}
+
+.builds__link span {
+  margin-left: 0.35rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.builds__link:hover b {
+  color: var(--rust);
+}
+
+.builds__soon {
+  font-weight: 400;
   color: var(--muted);
 }
 
-.take-pill:hover em {
-  color: var(--btn-ink);
+.builds__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .version-note {
   margin: 0;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 0.75rem;
   font-weight: 600;
+}
+
+.channels {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.channels button {
+  padding: 0.1rem 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.channels button[data-channel="nightly"] {
+  text-decoration: underline dashed;
+  text-decoration-color: var(--border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3rem;
+}
+
+.channels button[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.channels button:hover {
+  color: var(--ink);
+}
+
+.channels button:focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: 2px;
 }
 
 /* The facts of the product: two by two beside the buttons, behind a hairline. */
@@ -1931,9 +1987,6 @@ body > footer a:hover {
   .header-right {
     gap: 0.45rem;
   }
-  .shelf-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .trust-list,
   .icon-cards,
   .how__terms {
@@ -1962,12 +2015,12 @@ body > footer a:hover {
   .pricing__included {
     padding-inline: 1.25rem;
   }
-  .shelf-takes {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
+  .builds__os {
+    width: 4.5rem;
+    font-size: 0.9rem;
   }
-  .take-pill {
-    justify-content: space-between;
+  .builds__os svg {
+    display: none;
   }
 }
 

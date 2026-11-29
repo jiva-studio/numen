@@ -1,4 +1,5 @@
 ---
+import LucideIcon from './LucideIcon.astro'
 import { BUILDS, SHELF } from './site'
 
 type Text = { key: string; text: string }
@@ -9,6 +10,13 @@ interface Props {
 }
 
 const { title, lede } = Astro.props
+
+/** The icon of each platform: a screen for the systems with a window, a prompt for Linux. */
+const PLATFORM_ICONS: Readonly<Record<string, string>> = {
+  macos: 'monitor',
+  windows: 'monitor',
+  linux: 'terminal',
+}
 
 /** The phones the application is announced for. */
 const PHONES = [{ name: 'iOS' }, { name: 'Android' }]
@@ -24,42 +32,72 @@ const PHONES = [{ name: 'iOS' }, { name: 'Android' }]
       </div>
 
       <div class="resource-action">
-        {
-          BUILDS.map((build) => (
-            <div class="shelf-row">
-              <div class="shelf-what">{build.name}</div>
-              <div class="shelf-takes">
-                {build.takes.map((take) => (
-                  <a
-                    class="take-pill"
-                    href={`${SHELF}/${take.file}`}
-                    data-file={take.file}
-                    download
-                  >
-                    <b>{take.name}</b>
-                    <span>{take.note}</span>
-                    <em class="take__weight" />
-                  </a>
-                ))}
-              </div>
-            </div>
-          ))
-        }
+        <table class="builds">
+          <thead>
+            <tr>
+              <th data-i18n="download_platform">Platform</th>
+              <th data-i18n="download_file">File</th>
+              <th class="builds__size" data-i18n="download_size">Size</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              BUILDS.map((build) =>
+                build.takes.map((take, at) => (
+                  <tr class:list={{ 'builds__first': at === 0 }} data-file={take.file}>
+                    <th scope="row" class="builds__os">
+                      {at === 0 && (
+                        <>
+                          <LucideIcon name={PLATFORM_ICONS[build.id] ?? 'monitor'} />
+                          {build.name}
+                        </>
+                      )}
+                    </th>
+                    <td>
+                      <a class="builds__link" href={`${SHELF}/${take.file}`} download>
+                        <b>{take.name}</b>
+                        <span>{take.note}</span>
+                      </a>
+                    </td>
+                    <td class="builds__size" />
+                  </tr>
+                )),
+              )
+            }
+            {
+              PHONES.map((phone) => (
+                <tr class="builds__first">
+                  <th scope="row" class="builds__os">
+                    <LucideIcon name="smartphone" />
+                    {phone.name}
+                  </th>
+                  <td />
+                  <td class="builds__size">
+                    <span class="builds__soon" data-i18n="download_soon">Soon</span>
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
 
-        {
-          PHONES.map((phone) => (
-            <div class="shelf-row">
-              <div class="shelf-what">{phone.name}</div>
-              <div class="shelf-takes">
-                <span class="take-pill take-pill--soon">
-                  <em data-i18n="download_soon">Soon</em>
-                </span>
-              </div>
-            </div>
-          ))
-        }
-
-        <p class="version-note" hidden></p>
+        <div class="builds__foot">
+          <p class="version-note" hidden></p>
+          <div
+            class="channels"
+            role="group"
+            aria-label="Channel"
+            data-i18n-aria="aria_channel"
+          >
+            <button type="button" data-channel="latest" aria-pressed="true" data-i18n="channel_stable">
+              Stable
+            </button>
+            <span aria-hidden="true">·</span>
+            <button type="button" data-channel="nightly" aria-pressed="false" data-i18n="channel_nightly">
+              Nightly
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
