@@ -42,8 +42,18 @@ func TestChangeLineTicksAnOpenTask(t *testing.T) {
 		},
 		{
 			name: "a done: inside inline code or a wikilink is text",
-			line: "- [ ] see `done:2026-01-01` and [[done:2026-01-02]]",
-			want: "- [x] see `done:2026-01-01` and [[done:2026-01-02]] done:2026-11-14",
+			line: "- [ ] see `done:2026-01-01` and `x done:2026-01-03 y` and [[done:2026-01-02]]",
+			want: "- [x] see `done:2026-01-01` and `x done:2026-01-03 y` and [[done:2026-01-02]] done:2026-11-14",
+		},
+		{
+			name: "a bare caret or invalid block id is kept before done:",
+			line: "- [ ] buy milk ^",
+			want: "- [x] buy milk ^ done:2026-11-14",
+		},
+		{
+			name: "a caret with underscore is not a block id",
+			line: "- [ ] buy milk ^not_id",
+			want: "- [x] buy milk ^not_id done:2026-11-14",
 		},
 		{
 			name: "the quote prefix, the indentation, the number marker and the fields are kept",
@@ -121,9 +131,19 @@ func TestChangeLineUnticksATickedTask(t *testing.T) {
 			want: "- [ ] a done:2026-02-30",
 		},
 		{
-			name: "a recurring task keeps its due: and rec:",
-			line: "- [x] review due:2026-11-01 rec:1w",
-			want: "- [ ] review due:2026-11-01 rec:1w",
+			name: "a recurring task keeps its due:, rec:, and done:",
+			line: "- [x] review due:2026-11-01 rec:1w done:2026-11-01",
+			want: "- [ ] review due:2026-11-01 rec:1w done:2026-11-01",
+		},
+		{
+			name: "a task with an invalid recurrence keeps its done:",
+			line: "- [x] review rec:0d done:2026-11-01",
+			want: "- [ ] review rec:0d done:2026-11-01",
+		},
+		{
+			name: "a task with a multi-byte checkbox character is unticked cleanly",
+			line: "- [→] done:2026-11-01 a",
+			want: "- [ ] a",
 		},
 		{
 			name: "the quote prefix and the indentation are kept",
@@ -155,6 +175,7 @@ func TestChangeLineRefusesAChangeThatDoesNotFitTheTask(t *testing.T) {
 		{"a tick of a task done with an upper case X", "- [X] a", true, ErrNotOpen},
 		{"a tick of a canceled task", "- [-] a", true, ErrNotOpen},
 		{"a tick of a task with a character that is not ASCII", "- [→] a", true, ErrNotOpen},
+		{"a tick of a task with a valid recurrence", "- [ ] a rec:1w", true, ErrInvalidRecurrence},
 		{"a tick of a task with an invalid recurrence", "- [ ] a rec:0d", true, ErrInvalidRecurrence},
 		{"an untick of an open task", "- [ ] a", false, ErrNotDone},
 		{"a line with no checkbox", "- a", true, ErrNotTask},
@@ -163,9 +184,12 @@ func TestChangeLineRefusesAChangeThatDoesNotFitTheTask(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, _, err := ChangeLine(tc.line, tc.isDone, tickDay)
+			got, change, err := ChangeLine(tc.line, tc.isDone, tickDay)
 			if !errors.Is(err, tc.want) {
 				t.Errorf("ChangeLine(%q, %v) error = %v, want %v", tc.line, tc.isDone, err, tc.want)
+			}
+			if got != tc.line || change != "" {
+				t.Errorf("ChangeLine(%q, %v) = %q %q, want original line and empty change", tc.line, tc.isDone, got, change)
 			}
 		})
 	}
@@ -280,7 +304,10 @@ func TestReplaceTextKeepsEverythingBeforeTheText(t *testing.T) {
 		{"a done task", "- [x] old", "new due:2026-12-01", "- [x] new due:2026-12-01", nil},
 		{"an indented numbered task", "  1. [ ] old", "new", "  1. [ ] new", nil},
 		{"a quoted task", "> - [ ] old", "new", "> - [ ] new", nil},
+		{"a multi-byte checkbox", "- [→] old", "new", "- [→] new", nil},
 		{"not a task", "- plain", "new", "- plain", ErrNotTask},
+		{"a dash that would look valid if joined", "-", "[ ] valid", "-", ErrNotTask},
+		{"an empty line", "", "new", "", ErrNotTask},
 		{"an empty text", "- [ ] old", "", "- [ ] old", ErrNotTask},
 	}
 	for _, c := range cases {
@@ -291,6 +318,32 @@ func TestReplaceTextKeepsEverythingBeforeTheText(t *testing.T) {
 				t.Errorf("ReplaceText(%q, %q) = %q, %v, want %q, %v", c.line, c.text, got, err, c.want, c.err)
 			}
 		})
+	}
+}
+
+func TestChangeLineHelpersExactOffsets(t *testing.T) {
+	cut, err := cutTaskLine("- [→]   abc")
+	if err != nil {
+		t.Fatalf("cutTaskLine error = %v", err)
+	}
+	if cut.mark != 3 || cut.markSize != 3 || cut.textStart != 10 || cut.task.Line != 1 {
+		t.Errorf("cut = %+v, want mark=3 markSize=3 textStart=10 line=1", cut)
+	}
+	if start, end, found := cut.findDoneToken(); start != 0 || end != 0 || found {
+		t.Errorf("findDoneToken(none) = %d, %d, %v, want 0, 0, false", start, end, found)
+	}
+
+	badDone, err := cutTaskLine("- [ ] a done:2026-02-30")
+	if err != nil {
+		t.Fatalf("cutTaskLine error = %v", err)
+	}
+	if start, end, found := badDone.findDoneToken(); start != 0 || end != 0 || found {
+		t.Errorf("findDoneToken(invalid) = %d, %d, %v, want 0, 0, false", start, end, found)
+	}
+
+	empty := taskLine{line: "- [ ]   ", textStart: 5}
+	if got := empty.getAppendOffset(); got != 5 {
+		t.Errorf("getAppendOffset(no tokens) = %d, want 5", got)
 	}
 }
 

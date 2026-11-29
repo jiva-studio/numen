@@ -130,14 +130,24 @@ func TestParseNoteReadsWhichLinesAreTasks(t *testing.T) {
 }
 
 func TestParseNoteFindsATaskAtAnyDepth(t *testing.T) {
-	tasks := parse(t, lines("- [ ] top", "  - [ ] child", "    - [ ] grandchild", "      - [ ] great", "\t- [ ] tabbed"))
+	tasks := parse(t, lines(
+		"- [ ] top",
+		" - [ ] one space",
+		"  - [ ] child",
+		"    - [ ] grandchild",
+		"      - [ ] great",
+		"\t- [ ] tabbed",
+		"\t - [ ] tab and space",
+		"  \t- [ ] spaces and tab",
+	))
 
-	if len(tasks) != 5 {
-		t.Fatalf("got %d tasks, want 5", len(tasks))
+	wantDepths := []int{0, 0, 1, 2, 3, 2, 2, 3}
+	if len(tasks) != len(wantDepths) {
+		t.Fatalf("got %d tasks, want %d", len(tasks), len(wantDepths))
 	}
-	for line, depth := range map[int]int{1: 0, 2: 1, 3: 2, 4: 3} {
-		if tasks[line-1].Depth != depth {
-			t.Errorf("line %d depth = %d, want %d", line, tasks[line-1].Depth, depth)
+	for i, depth := range wantDepths {
+		if tasks[i].Depth != depth {
+			t.Errorf("line %d depth = %d, want %d", i+1, tasks[i].Depth, depth)
 		}
 	}
 }
@@ -461,7 +471,339 @@ func TestFrontmatterLinesCountsTheLinesAboveTheProse(t *testing.T) {
 			t.Errorf("%s: FrontmatterLines = %d, %v, want %d", name, got, err, tc.want)
 		}
 	}
-	if _, err := CountFrontmatterLines(lines("---", "a: b")); !errors.Is(err, ErrUnreadable) {
-		t.Errorf("unclosed frontmatter: error = %v, want ErrUnreadable", err)
+	if got, err := CountFrontmatterLines(lines("---", "a: b")); got != 0 || !errors.Is(err, ErrUnreadable) {
+		t.Errorf("unclosed frontmatter: got %d, error = %v, want 0 and ErrUnreadable", got, err)
+	}
+	if got, err := CountFrontmatterLines(lines("---", "a: [unclosed", "---", "- [ ] x")); got != 0 || !errors.Is(err, ErrUnreadable) {
+		t.Errorf("malformed frontmatter: got %d, error = %v, want 0 and ErrUnreadable", got, err)
+	} else if unwrapped, ok := err.(interface{ Unwrap() []error }); !ok || len(unwrapped.Unwrap()) != 2 {
+		t.Errorf("malformed frontmatter error %v does not wrap both ErrUnreadable and the parser error", err)
+	}
+}
+
+func TestParseNoteHandlesByteOrderMarkPlacement(t *testing.T) {
+	t.Run("BOM on first line without frontmatter is stripped for parsing and kept in Raw", func(t *testing.T) {
+		raw := []byte("\xef\xbb\xbf- [ ] first")
+		tasks := parse(t, raw)
+		want := []shown{{1, StatusOpen, "\xef\xbb\xbf- [ ] first", "first"}}
+		if got := show(tasks); !reflect.DeepEqual(got, want) {
+			t.Errorf("tasks = %+v, want %+v", got, want)
+		}
+	})
+
+	t.Run("BOM on a later line without frontmatter is not stripped", func(t *testing.T) {
+		tasks := parse(t, []byte("intro\n\xef\xbb\xbf- [ ] second"))
+		if len(tasks) != 0 {
+			t.Errorf("tasks = %+v, want none", tasks)
+		}
+	})
+
+	t.Run("BOM on first body line after frontmatter is not stripped", func(t *testing.T) {
+		tasks := parse(t, []byte("---\nk: v\n---\n\xef\xbb\xbf- [ ] after"))
+		if len(tasks) != 0 {
+			t.Errorf("tasks = %+v, want none", tasks)
+		}
+	})
+}
+
+func TestParseNoteHandlesIndentationAndListContinuationBoundaries(t *testing.T) {
+	cases := []struct {
+		name string
+		note []byte
+		want []shown
+	}{
+		{
+			name: "three spaces without an open list is still a task",
+			note: lines("   - [ ] three spaces"),
+			want: []shown{{1, StatusOpen, "   - [ ] three spaces", "three spaces"}},
+		},
+		{
+			name: "a tab without an open list is a code block",
+			note: lines("\t- [ ] tabbed code"),
+			want: []shown{},
+		},
+		{
+			name: "a blank line inside a list keeps the list open",
+			note: lines("- an item", "", "    - [ ] sub"),
+			want: []shown{{3, StatusOpen, "    - [ ] sub", "sub"}},
+		},
+		{
+			name: "an unindented non-list line closes the list",
+			note: lines("- an item", "paragraph", "    - [ ] code"),
+			want: []shown{},
+		},
+		{
+			name: "a one-space indented continuation keeps the list open",
+			note: lines("- an item", " continuation", "    - [ ] sub"),
+			want: []shown{{3, StatusOpen, "    - [ ] sub", "sub"}},
+		},
+		{
+			name: "an HTML comment inside a list keeps the list open",
+			note: lines("- an item", "<!-- comment -->", "    - [ ] sub"),
+			want: []shown{{3, StatusOpen, "    - [ ] sub", "sub"}},
+		},
+		{
+			name: "tab after checkbox separates task text",
+			note: lines("- [ ]\tbuy milk"),
+			want: []shown{{1, StatusOpen, "- [ ]\tbuy milk", "buy milk"}},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := show(parse(t, tc.note))
+			if len(got) == 0 && len(tc.want) == 0 {
+				return
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("tasks = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestParseNoteHandlesNumberedAndMalformedMarkers(t *testing.T) {
+	valid := lines("0. [ ] zero", "9. [ ] nine", "123456789. [ ] max digits")
+	wantValid := []shown{
+		{1, StatusOpen, "0. [ ] zero", "zero"},
+		{2, StatusOpen, "9. [ ] nine", "nine"},
+		{3, StatusOpen, "123456789. [ ] max digits", "max digits"},
+	}
+	if got := show(parse(t, valid)); !reflect.DeepEqual(got, wantValid) {
+		t.Errorf("valid numbered markers = %+v, want %+v", got, wantValid)
+	}
+
+	invalid := lines(
+		"1234567890. [ ] ten digits",
+		"a1. [ ] letter prefix",
+		"/. [ ] before zero",
+		":. [ ] after nine",
+		"123",
+		"1 [ ] no punct",
+		"1- [ ] wrong punct",
+		"- [",
+		"- []] text",
+	)
+	if got := parse(t, invalid); len(got) != 0 {
+		t.Errorf("invalid markers = %+v, want none", got)
+	}
+}
+
+func TestParseHelpersHandleDirectEdgeCases(t *testing.T) {
+	if width, rest := splitIndent("   "); width != 3 || rest != "" {
+		t.Errorf("splitIndent(spaces) = %d, %q, want 3, \"\"", width, rest)
+	}
+	if width, rest := splitIndent("\t  x"); width != 6 || rest != "x" {
+		t.Errorf("splitIndent(tab+spaces) = %d, %q, want 6, \"x\"", width, rest)
+	}
+	if got := getMarkerLength(""); got != 0 {
+		t.Errorf("getMarkerLength(empty) = %d, want 0", got)
+	}
+	if got := getMarkerLength(" [ ] x"); got != 0 {
+		t.Errorf("getMarkerLength(leading space) = %d, want 0", got)
+	}
+	task, ok := readTask("[ ] buy milk", "- [ ] buy milk", 5, 2)
+	if !ok || task.Line != 5 || task.ProseLine != 0 || task.Depth != 1 {
+		t.Errorf("readTask = %+v, %v", task, ok)
+	}
+}
+
+func TestParseNoteHandlesFieldBoundariesAndDuplicates(t *testing.T) {
+	t.Run("tab-separated tokens and consecutive spaces", func(t *testing.T) {
+		got := readFields(t, "- [ ] buy\tdue:2026-11-20  milk")
+		if got.Due != "2026-11-20" || got.Text != "buy milk" {
+			t.Errorf("fields = %+v, want due 2026-11-20 and text \"buy milk\"", got)
+		}
+	})
+
+	t.Run("bare plus and at stay as text while single-char names are parsed", func(t *testing.T) {
+		got := readFields(t, "- [ ] + @ +a @b")
+		if got.Text != "+ @" || !reflect.DeepEqual(got.Projects, []string{"a"}) || !reflect.DeepEqual(got.Contexts, []string{"b"}) {
+			t.Errorf("fields = %+v", got)
+		}
+	})
+
+	t.Run("leading priority boundaries", func(t *testing.T) {
+		cases := []struct {
+			line     string
+			priority string
+			text     string
+		}{
+			{"- [ ] (A) min letter", "A", "min letter"},
+			{"- [ ] (Z) max letter", "Z", "max letter"},
+			{"- [ ] (@) before A", "", "(@) before A"},
+			{"- [ ] ([) after Z", "", "([) after Z"},
+			{"- [ ] (AB) too long", "", "(AB) too long"},
+			{"- [ ] [A) wrong open", "", "[A) wrong open"},
+			{"- [ ] (A] wrong close", "", "(A] wrong close"},
+		}
+		for _, tc := range cases {
+			got := readFields(t, tc.line)
+			if got.Priority != tc.priority || got.Text != tc.text {
+				t.Errorf("%q: priority=%q text=%q, want %q %q", tc.line, got.Priority, got.Text, tc.priority, tc.text)
+			}
+		}
+	})
+
+	t.Run("priority field duplicates and invalid values", func(t *testing.T) {
+		dup := readFields(t, "- [ ] task pri:A pri:B")
+		if dup.Priority != "A" || dup.Text != "task pri:B" || len(dup.Issues) != 0 {
+			t.Errorf("duplicate pri: = %+v", dup)
+		}
+		zPri := readFields(t, "- [ ] task pri:Z")
+		if zPri.Priority != "Z" || zPri.Text != "task" || len(zPri.Issues) != 0 {
+			t.Errorf("pri:Z = %+v", zPri)
+		}
+		for _, line := range []string{
+			"- [ ] task pri:",
+			"- [ ] task pri:AB",
+			"- [ ] task pri:a",
+			"- [ ] task pri:@",
+			"- [ ] task pri:[",
+		} {
+			got := readFields(t, line)
+			if got.Priority != "" || !reflect.DeepEqual(got.Issues, []Issue{IssueInvalidPriority}) {
+				t.Errorf("%q: priority=%q issues=%v, want empty and [invalidPriority]", line, got.Priority, got.Issues)
+			}
+			if want := strings.TrimPrefix(line, "- [ ] "); got.Text != want {
+				t.Errorf("%q: text=%q, want %q", line, got.Text, want)
+			}
+		}
+	})
+
+	t.Run("recurrence boundaries, duplicates, and invalid forms", func(t *testing.T) {
+		dup := readFields(t, "- [ ] task rec:1w rec:2d")
+		if dup.Recurrence != "rec:1w" || dup.Text != "task rec:2d" || len(dup.Issues) != 0 {
+			t.Errorf("duplicate rec: = %+v", dup)
+		}
+		for _, tc := range []struct {
+			line string
+			want string
+		}{
+			{"- [ ] task rec:1d", "rec:1d"},
+			{"- [ ] task rec:999d", "rec:999d"},
+			{"- [ ] task rec:1y", "rec:1y"},
+		} {
+			got := readFields(t, tc.line)
+			if got.Recurrence != tc.want || len(got.Issues) != 0 {
+				t.Errorf("%q: rec=%q issues=%v, want %q", tc.line, got.Recurrence, got.Issues, tc.want)
+			}
+		}
+		for _, line := range []string{
+			"- [ ] task rec:",
+			"- [ ] task rec:d",
+			"- [ ] task rec:+1d",
+			"- [ ] task rec:-1d",
+			"- [ ] task rec:1ad",
+			"- [ ] task rec:99999999999999999999d",
+		} {
+			got := readFields(t, line)
+			if got.Recurrence != "" || !reflect.DeepEqual(got.Issues, []Issue{IssueInvalidRecurrence}) {
+				t.Errorf("%q: rec=%q issues=%v, want empty and [invalidRecurrence]", line, got.Recurrence, got.Issues)
+			}
+		}
+	})
+}
+
+func TestParseNoteMasksSpansWithInteriorFieldsAndUnclosedDelimiters(t *testing.T) {
+	t.Run("fields inside spans are ignored while fields after spans are read", func(t *testing.T) {
+		cases := []struct {
+			line    string
+			wantDue string
+		}{
+			{"- [ ] `x due:2026-11-20 y` due:2026-12-01", "2026-12-01"},
+			{"- [ ] see ``a ` b ``` c due:2026-11-20 d`` due:2026-12-01", "2026-12-01"},
+			{"- [ ] [[a due:2026-11-20 b]] due:2026-12-01", "2026-12-01"},
+			{"- [ ] [a due:2026-11-20 b](https://a.example) due:2026-12-01", "2026-12-01"},
+		}
+		for _, tc := range cases {
+			got := readFields(t, tc.line)
+			if got.Due != tc.wantDue || len(got.Issues) != 0 {
+				t.Errorf("%q: due=%q issues=%v, want %q", tc.line, got.Due, got.Issues, tc.wantDue)
+			}
+		}
+	})
+
+	t.Run("unclosed or broken spans do not mask following fields", func(t *testing.T) {
+		cases := []string{
+			"- [ ] see `unclosed due:2026-11-20",
+			"- [ ] see [[unclosed due:2026-11-20",
+			"- [ ] see [unclosed due:2026-11-20",
+			"- [ ] see [not a link] due:2026-11-20",
+			"- [ ] see [no close](url due:2026-11-20",
+		}
+		for _, line := range cases {
+			got := readFields(t, line)
+			if got.Due != "2026-11-20" {
+				t.Errorf("%q: due=%q, want 2026-11-20", line, got.Due)
+			}
+		}
+	})
+
+	t.Run("bracket at end of line does not panic", func(t *testing.T) {
+		got := readFields(t, "- [ ] due:2026-11-20 [end]")
+		if got.Due != "2026-11-20" || got.Text != "[end]" {
+			t.Errorf("fields = %+v", got)
+		}
+	})
+}
+
+func TestLineFieldHelpersExactBoundaries(t *testing.T) {
+	if got := splitTokens(" a  b\tc"); !reflect.DeepEqual(got, []token{
+		{text: "a", start: 1},
+		{text: "b", start: 4},
+		{text: "c", start: 6},
+	}) {
+		t.Errorf("splitTokens = %+v", got)
+	}
+	if got := splitTokens("   "); len(got) != 0 {
+		t.Errorf("splitTokens(spaces) = %+v, want empty", got)
+	}
+
+	if got := findCodeEnd("``a`b```c``d", 0); got != 11 {
+		t.Errorf("findCodeEnd(nested) = %d, want 11", got)
+	}
+	if got := findCodeEnd("`unclosed", 0); got != 0 {
+		t.Errorf("findCodeEnd(unclosed) = %d, want 0", got)
+	}
+	if got := findCodeEnd("x`a`", 1); got != 4 {
+		t.Errorf("findCodeEnd(offset 1) = %d, want 4", got)
+	}
+	if got := findCodeEnd("x`a", 1); got != 1 {
+		t.Errorf("findCodeEnd(unclosed offset 1) = %d, want 1", got)
+	}
+
+	if got := linkEnd("x[a](b)c", 1); got != 7 {
+		t.Errorf("linkEnd(valid) = %d, want 7", got)
+	}
+	if got := linkEnd("x[a]", 1); got != 1 {
+		t.Errorf("linkEnd(ends at bracket) = %d, want 1", got)
+	}
+	if got := linkEnd("x[a] b", 1); got != 1 {
+		t.Errorf("linkEnd(space after bracket) = %d, want 1", got)
+	}
+	if got := linkEnd("x[a](b", 1); got != 1 {
+		t.Errorf("linkEnd(unclosed paren) = %d, want 1", got)
+	}
+	if got := linkEnd("x[a", 1); got != 1 {
+		t.Errorf("linkEnd(unclosed bracket) = %d, want 1", got)
+	}
+
+	if got := findSpanEnd("x[[a]]y", 1); got != 6 {
+		t.Errorf("findSpanEnd(wikilink) = %d, want 6", got)
+	}
+	if got := findSpanEnd("x[[a", 1); got != 1 {
+		t.Errorf("findSpanEnd(unclosed wikilink) = %d, want 1", got)
+	}
+	if got := findSpanEnd("x[a](b)", 1); got != 7 {
+		t.Errorf("findSpanEnd(link) = %d, want 7", got)
+	}
+	if got := findSpanEnd("xyz", 1); got != 1 {
+		t.Errorf("findSpanEnd(plain) = %d, want 1", got)
+	}
+
+	masked := maskSpans("`a`b")
+	wantMasked := []bool{true, true, true, false, false}
+	if !reflect.DeepEqual(masked, wantMasked) {
+		t.Errorf("maskSpans = %v, want %v", masked, wantMasked)
 	}
 }
