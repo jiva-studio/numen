@@ -1503,13 +1503,14 @@ h2 {
 
 .pricing__plans {
   display: grid;
-  grid-auto-rows: auto;
+  grid-auto-rows: 1fr;
   border-right: 1px solid var(--border);
 }
 
 .pricing__plan {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
   align-items: baseline;
   gap: 0.3rem 1rem;
   padding: 1.6rem 0;
@@ -1517,7 +1518,6 @@ h2 {
 }
 
 .pricing__plan:first-child {
-  padding-top: 0;
   border-top: 0;
 }
 
