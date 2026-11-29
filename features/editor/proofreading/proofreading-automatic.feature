@@ -30,7 +30,7 @@ Feature: Automatic proofreading
 
     Scenario: A busy connection fails the proofreading
       Given the service "Busy service" is busy
-      And the following connections:
+      And the person has the following connections:
         | name | type                     | service      |
         | Busy | OpenAI-compatible server | Busy service |
       And the person sets the setting "Connections" of the plugin "LLM Proofreading" to the following rows:
