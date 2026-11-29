@@ -46,11 +46,18 @@ const CHANGE = {
 describe('following the results of a saved search', () => {
   it('reads nothing before the first change', async () => {
     const { service, tab, state } = setup()
+    const watchSpy = vi.spyOn(service, 'watchResults')
+
+    expect(state.failure.value).toBe('')
+    expect(state.isEditing.value).toBe(false)
+    expect(state.items.value).toStrictEqual([])
+    expect(state.queryProblems.value).toStrictEqual([])
 
     tab.follow()
     await settle()
 
     expect(service.calls).toStrictEqual(['watchResults'])
+    expect(watchSpy).toHaveBeenCalledWith({ path: NOTE_PATH }, expect.any(AbortSignal))
     expect(state.view.value).toBeNull()
   })
 
@@ -181,7 +188,7 @@ describe('following the results of a saved search', () => {
   })
 
   it('aborts the watch and the call when the tab closes', async () => {
-    const { service, tab } = setup()
+    const { service, tab, state } = setup()
     service.results.hold()
     tab.follow()
     service.watch.emit(COMPUTED)
@@ -192,6 +199,41 @@ describe('following the results of a saved search', () => {
 
     expect(service.signals.watches[0]?.aborted).toBe(true)
     expect(service.signals.reads[0]?.aborted).toBe(true)
+    expect(state.failure.value).toBe('')
+  })
+
+  it('disposes cleanly before following and refuses to follow afterwards', async () => {
+    const { service, tab } = setup()
+
+    tab.dispose()
+    tab.follow()
+    await settle()
+
+    expect(service.calls).toStrictEqual([])
+  })
+
+  it('ignores a getResults answer or watch failure that settles after dispose', async () => {
+    const { service, tab, state } = setup()
+    let resolveRead: (answer: typeof HARBOR) => void = () => undefined
+    service.getResults = async () =>
+      await new Promise((resolve) => {
+        resolveRead = resolve
+      })
+    service.watchResults = async function* (_request, signal) {
+      yield COMPUTED
+      await new Promise<void>((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('aborted watch')), { once: true })
+      })
+    }
+
+    tab.follow()
+    await settle()
+    tab.dispose()
+    resolveRead(HARBOR)
+    await settle()
+
+    expect(state.view.value).toBeNull()
+    expect(state.failure.value).toBe('')
   })
 })
 
@@ -211,6 +253,9 @@ describe('opening a result', () => {
 
   it('opens nothing for an index without a result', async () => {
     const { service, openAt, tab, state } = setup()
+    state.actions.openResult(0)
+    expect(openAt).not.toHaveBeenCalled()
+
     tab.follow()
     service.watch.emit(COMPUTED)
     await settle()
@@ -218,6 +263,23 @@ describe('opening a result', () => {
     state.actions.openResult(7)
 
     expect(openAt).not.toHaveBeenCalled()
+  })
+
+  it('opens a whole file at zero even when its stored range is non-zero', async () => {
+    const { service, openAt, tab, state } = setup()
+    const [first] = HARBOR.results
+    if (!first) throw new Error('the fixture has no result')
+    service.results.set({
+      ...HARBOR,
+      results: [{ ...first, isWholeFile: true, start: 100, length: 50 }],
+    })
+    tab.follow()
+    service.watch.emit(COMPUTED)
+    await settle()
+
+    state.actions.openResult(0)
+
+    expect(openAt).toHaveBeenCalledWith(first.path, [{ start: 0, end: 0 }])
   })
 })
 
@@ -296,6 +358,17 @@ describe('saving the query of the note', () => {
     await state.actions.saveSearch(CHANGE)
 
     expect(state.failure.value).toBe('the note changed while it was updated; try again')
+  })
+
+  it('records no failure when a save or catalog read fails after dispose', async () => {
+    const { tab, state } = setup()
+    tab.dispose()
+
+    await state.actions.saveSearch(CHANGE)
+    state.actions.setEditing(true)
+    await settle()
+
+    expect(state.failure.value).toBe('')
   })
 })
 
@@ -380,11 +453,27 @@ describe('the notice of a failed run', () => {
     service.results.set(MISSPELLED)
     service.watch.emit(LATER)
     await settle()
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(notify).toHaveBeenCalledWith('Harbor master: winter storms: the query has problems')
+
     service.watch.emit(LATER)
     await settle()
 
     expect(notify).toHaveBeenCalledTimes(1)
-    expect(notify).toHaveBeenCalledWith('Harbor master: winter storms: the query has problems')
+  })
+
+  it('shows no notice when a failed run recovers to a good run', async () => {
+    const { service, notify, tab } = setup()
+    service.results.set(MISSPELLED)
+    tab.follow()
+    service.watch.emit(COMPUTED)
+    await settle()
+
+    service.results.set(HARBOR)
+    service.watch.emit(LATER)
+    await settle()
+
+    expect(notify).not.toHaveBeenCalled()
   })
 })
 
@@ -550,6 +639,25 @@ describe('editing the query of a saved search', () => {
     await settle()
     service.results.fail('the index is closed')
     service.watch.emit(LATER)
+    await settle()
+    catalog = FUNCTIONS
+
+    state.actions.setEditing(true)
+    await settle()
+
+    expect(state.failure.value).toBe('the index is closed')
+  })
+
+  it('keeps a newer results failure when a previously failed catalog read later succeeds', async () => {
+    const { service, tab, state } = setup()
+    catalog = 'the catalog is not ready'
+    state.actions.setEditing(true)
+    await settle()
+    state.actions.setEditing(false)
+
+    tab.follow()
+    service.results.fail('the index is closed')
+    service.watch.emit(COMPUTED)
     await settle()
     catalog = FUNCTIONS
 
