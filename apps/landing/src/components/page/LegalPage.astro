@@ -17,7 +17,7 @@ const { title, description, updated } = Astro.props
 ---
 
 <Page title={`${title} — numen`} description={description}>
-  <SiteHeader product="sync" />
+  <SiteHeader />
 
   <main class="legal">
     <div class="container">
@@ -29,7 +29,7 @@ const { title, description, updated } = Astro.props
     </div>
   </main>
 
-  <SiteFooter product="sync" />
+  <SiteFooter />
 
   <script>
     import { initSiteControls } from '../../scripts/site-controls'
