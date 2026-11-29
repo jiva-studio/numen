@@ -1,6 +1,7 @@
 /** What a computer or a reader tells the person: the warnings of Numen Sync and the words the window shows. */
 import { expect } from 'playwright/test'
-import type { ComputerDriver, ComputerName } from './computer.js'
+import type { ComputerName } from '../support/syncArguments.js'
+import type { ComputerDriver } from './computer.js'
 import type { SharedReaderDriver } from './shared-reader.js'
 import type { SharingDriver } from './sharing.js'
 import type { Scenario } from './scenario.js'

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { findConflictCopies, getNotePath, parseComputer, parseHolder, parseInside, parseOwnedVault, parseWait } from './computer.js'
+import { parseComputer, parseHolder, parseInside, parseOwnedVault, parseWait } from '../support/syncArguments.js'
+import { findConflictCopies, getNotePath } from './computer.js'
 
 describe('parseComputer', () => {
   it('names the first computer by the person and the second by its words', () => {

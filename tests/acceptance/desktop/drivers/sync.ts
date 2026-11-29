@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { expect, test } from 'playwright/test'
+import type { PlanSpec } from '../support/syncArguments.js'
 import { removeSeed, makeSeed, type IdentitySeed } from './identity-seed.js'
 import type { IdentityDriver } from './identity.js'
 import { ENV_ROOT_KEY, expectTextNotStored, NO_STACK_MESSAGE, readDevices, readPlans, readStack, requireStack, sendExpiredSubscription, type SyncStack } from './sync-stack.js'
@@ -26,10 +27,6 @@ const DEVICE_LIST_TIMEOUT_MS = 15_000
 /** A pass commits a settled change after the sync server returns. */
 const COMMIT_LIMIT_MS = 30_000
 
-/** A number and a unit, as a scenario writes an interval. */
-const INTERVAL_PATTERN = /^(\d+) (second|minute|hour)s?$/
-const INTERVAL_UNITS = { second: 1, minute: 60, hour: 3600 } as const
-
 /** The plugins a scenario names, by the name a person reads: the id of the manifest and the file of the backend. */
 const PLUGINS: Readonly<Partial<Record<string, { readonly id: string; readonly backend: string }>>> = {
   'Numen Sync': { id: SYNC_PLUGIN, backend: 'tools-sync' },
@@ -47,28 +44,6 @@ const findPlugin = (name: string): { readonly id: string; readonly backend: stri
   if (found === undefined) throw new Error(`"${name}" is not a plugin the scenarios know: use ${Object.keys(PLUGINS).join(', ')}`)
   return found
 }
-
-/** The seconds a scenario names as an interval: "1 hour" is 3600 and "1 second" is 1. */
-export const getIntervalSeconds = (text: string): number => {
-  const found = INTERVAL_PATTERN.exec(text)
-  const unit = found?.[2]
-  if (found?.[1] === undefined || unit === undefined) {
-    throw new Error(`"${text}" does not name an interval: write a number and a unit, such as "1 hour"`)
-  }
-  return Number(found[1]) * INTERVAL_UNITS[unit as keyof typeof INTERVAL_UNITS]
-}
-
-/** A plan a scenario names: the name a person reads and its size in GB. */
-export interface PlanSpec {
-  readonly name: string
-  readonly gigabytes: number
-}
-
-const PLAN_PATTERN = /"([^"]+)" with (\d+) GB/g
-
-/** The plans a step names, such as `"Basic" with 10 GB, "Plus" with 100 GB and "Pro" with 250 GB`, in the order of the step. */
-export const parsePlans = (text: string): PlanSpec[] =>
-  [...text.matchAll(PLAN_PATTERN)].map((one) => ({ name: one[1], gigabytes: Number(one[2]) }))
 
 /** The ids of the processes whose program is the file of the backend of a plugin, as the system lists them. */
 export const findBackendPids = (processes: string, backend: string): number[] =>

@@ -1,5 +1,4 @@
 import { defineParameterType } from 'playwright-bdd'
-import { parsePlans } from '../drivers/sync.js'
 import { parseReader } from '../drivers/shared-reader.js'
 import {
   type ComputerName,
@@ -8,7 +7,8 @@ import {
   parseInside,
   parseWait,
   parseOwnedVault,
-} from '../drivers/computer.js'
+  parsePlans,
+} from './syncArguments.js'
 import {
   parseArrow,
   parseExtent,

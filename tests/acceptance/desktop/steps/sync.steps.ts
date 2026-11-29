@@ -1,5 +1,4 @@
-import type { ComputerName, Holder, Wait } from '../drivers/computer.js'
-import type { PlanSpec } from '../drivers/sync.js'
+import type { ComputerName, Holder, PlanSpec, Wait } from '../support/syncArguments.js'
 import { Given, Then, When } from '../support/bdd.js'
 
 Given('a sync server runs', async ({ person }) => {
