@@ -1678,6 +1678,18 @@ h2 {
   color: var(--ink);
 }
 
+.pricing__buy .button {
+  transition: background-color 0.15s;
+}
+
+.pricing__buy .pricing__subscribe:hover {
+  background: color-mix(in srgb, var(--lime) 86%, var(--btn-ink));
+}
+
+.pricing__buy .pricing__download:hover {
+  background: color-mix(in srgb, var(--chip) 84%, var(--ink));
+}
+
 .pricing__buy-text {
   display: grid;
   line-height: 1.2;
