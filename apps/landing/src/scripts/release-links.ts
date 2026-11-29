@@ -1,7 +1,5 @@
 import { getShelfBase, type Shelf as Channel } from '../components/page/site'
 import { EN } from './i18n-en'
-import { RU } from './i18n-ru'
-import { SR } from './i18n-sr'
 
 interface Shelf {
   version?: string
@@ -39,11 +37,6 @@ function describeVersion(shelf: Shelf & { version: string }): string {
   return `Version ${shelf.version}${which}${when}`
 }
 
-function getWords(): Readonly<Record<string, string>> {
-  const lang = document.documentElement.getAttribute('lang')
-  return lang === 'ru' ? RU : lang === 'sr' ? SR : EN
-}
-
 function updateRow(row: HTMLElement, shelf: Shelf): void {
   const file = shelf.files?.find((one) => one.name === row.dataset['file'])
   row.hidden = !file?.url
@@ -73,7 +66,7 @@ async function showChannel(channel: Channel): Promise<void> {
   if (shownChannel !== channel) return
   if (!shelf) {
     for (const row of rows) row.hidden = channel === 'nightly'
-    writeNote(channel === 'nightly' ? (getWords()['download_no_nightly'] ?? '') : '')
+    writeNote(channel === 'nightly' ? (EN['download_no_nightly'] ?? '') : '')
     return
   }
   for (const row of rows) updateRow(row, shelf)
