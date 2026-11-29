@@ -20,7 +20,7 @@ func countMatchingFiles(
 	if err != nil {
 		return 0, err
 	}
-	count, err := countFiles(ctx, reader, path)
+	count, err := countFiles(ctx, reader, path, baseline == nil)
 	if err != nil {
 		return 0, err
 	}
@@ -40,11 +40,13 @@ func countMatchingFiles(
 	return count, nil
 }
 
-func countFiles(ctx context.Context, reader vaultport.VaultReader, path string) (int, error) {
-	if _, err := reader.StatFile(ctx, path); err == nil {
+func countFiles(ctx context.Context, reader vaultport.VaultReader, path string, canCountFolder bool) (int, error) {
+	_, statErr := reader.StatFile(ctx, path)
+	if statErr == nil {
 		return 1, nil
-	} else if !errors.Is(err, edit.ErrNotExist) {
-		return 0, err
+	}
+	if !canCountFolder || !errors.Is(statErr, edit.ErrNotExist) && !errors.Is(statErr, edit.ErrNotANote) {
+		return 0, statErr
 	}
 	count := 0
 	err := reader.WalkFiles(ctx, func(stat domain.FileStat) error {
@@ -57,6 +59,9 @@ func countFiles(ctx context.Context, reader vaultport.VaultReader, path string) 
 		return 0, err
 	}
 	if count == 0 {
+		if errors.Is(statErr, edit.ErrNotANote) {
+			return 0, statErr
+		}
 		return 0, fmt.Errorf("%s: %w", path, edit.ErrNotExist)
 	}
 	return count, nil
