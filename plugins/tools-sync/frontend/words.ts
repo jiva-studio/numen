@@ -146,6 +146,7 @@ export const WORDS = {
   sharedByYouText: 'Devices with read access to your folders. They cannot change anything.',
   sharedWithYou: 'Shared with you',
   sharedWithYouText: 'Folders other people gave you to read. You cannot change them.',
+  sharedUnavailable: 'Shared folders are temporarily unavailable',
   noSharedTitle: 'No folder is shared yet',
   noSharedText:
     'Right-click a folder in the file tree and choose Share... to give someone read-only access.',

@@ -4,7 +4,7 @@
  * read them, and the folders other people share with this identity. It only lists; a folder is shared from the
  * file tree and a shared folder is accepted by a command.
  */
-import { FolderOpen } from '@lucide/vue'
+import { CloudOff, FolderOpen } from '@lucide/vue'
 import { Button, IslandCard, type MenuItem } from '@numen/ui'
 import type { DeviceRow, GivenRow, SharesView } from '../model/shares'
 import { WORDS as words } from '../words'
@@ -44,13 +44,14 @@ function onRemove(row: GivenRow, device: DeviceRow): void {
     <p v-if="view.error !== ''" class="sync-card__note sync-card__note--alarm" role="alert">
       {{ view.error }}
     </p>
+    <EmptyBlock v-if="view.isUnavailable" :icon="CloudOff" :title="words.sharedUnavailable" />
     <EmptyBlock
-      v-if="view.gives.length === 0 && view.receives.length === 0"
+      v-else-if="view.gives.length === 0 && view.receives.length === 0"
       :icon="FolderOpen"
       :title="words.noSharedTitle"
       :text="words.noSharedText"
     />
-    <template v-if="view.gives.length > 0">
+    <template v-if="!view.isUnavailable && view.gives.length > 0">
       <h3 class="sync-card__group">{{ words.sharedByYou }}</h3>
       <p class="sync-card__lead">{{ words.sharedByYouText }}</p>
       <ul class="sync-card__list" :aria-label="words.sharedByYou">
@@ -80,7 +81,7 @@ function onRemove(row: GivenRow, device: DeviceRow): void {
         </li>
       </ul>
     </template>
-    <template v-if="view.receives.length > 0">
+    <template v-if="!view.isUnavailable && view.receives.length > 0">
       <h3 class="sync-card__group">{{ words.sharedWithYou }}</h3>
       <p class="sync-card__lead">{{ words.sharedWithYouText }}</p>
       <ul class="sync-card__list" :aria-label="words.sharedWithYou">

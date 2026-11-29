@@ -114,7 +114,7 @@
   --vault-row-gap: var(--numen-chrome-unit);
   --vault-row-pad: calc(0.75 * var(--numen-chrome-unit));
   --vault-row-piece-gap: calc(0.25 * var(--numen-chrome-unit));
-  --vault-row-label-gap: calc(0.125 * var(--numen-chrome-unit));
+  --vault-row-label-gap: 0;
   --vault-row-name-text: var(--numen-chrome-text-2);
   --vault-row-line-text: var(--numen-chrome-text-1);
   --vault-row-radius: var(--numen-chrome-radius);
@@ -594,8 +594,8 @@
   );
   --vault-row-glyph: var(--numen-text-3);
   --vault-row-gap: calc(2 * var(--numen-inset));
-  --vault-row-pad: var(--numen-inset-wide);
-  --vault-row-label-gap: calc(var(--numen-inset) / 4);
+  --vault-row-pad: var(--numen-inset);
+  --vault-row-label-gap: 0;
   --vault-row-piece-gap: calc(var(--numen-inset) / 2);
   --vault-row-radius: var(--numen-radius);
 }
@@ -638,7 +638,7 @@
   display: flex;
   flex-direction: column;
   margin: 0;
-  padding: var(--popover-pad);
+  padding: 0 var(--numen-inset-wide);
   overflow-y: auto;
 }
 

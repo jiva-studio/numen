@@ -121,12 +121,17 @@ describe('the page of the shared folders', () => {
     expect(received.leaveShare).not.toHaveBeenCalled()
   })
 
-  it('shows the words of a failed list', async () => {
+  it('is unavailable, with no error text, when the list fails, and recovers on the next load', async () => {
     const { given, view } = createClients()
-    vi.mocked(given.listShares).mockRejectedValue(new ReportedError('No identity'))
+    vi.mocked(given.listShares).mockRejectedValueOnce(new ReportedError('No identity'))
 
     await view.load()
 
-    expect(view.error).toBe('No identity')
+    expect(view.isUnavailable).toBe(true)
+    expect(view.error).toBe('')
+
+    await view.load()
+
+    expect(view.isUnavailable).toBe(false)
   })
 })
