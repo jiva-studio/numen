@@ -30,7 +30,7 @@ export function reconcile(
   front: string | undefined,
 ): Column[] {
   const known = new Set(columns.flatMap((one) => one.wins.map((win) => win.id)))
-  let result = columns
+  let result: Column[] = columns
     .map((one) => ({ ...one, wins: one.wins.filter((win) => ids.includes(win.id)) }))
     .filter((one) => one.wins.length > 0)
   for (const id of ids.filter((one) => !known.has(one))) {
