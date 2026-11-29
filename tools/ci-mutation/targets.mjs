@@ -48,8 +48,6 @@ export const isGeneratedGoSource = (source) => {
 export const isMutatedGo = (path) =>
   /\.go$/.test(path) &&
   !/_test\.go$/.test(path) &&
-  !/\.pb\.go$/.test(path) &&
-  !/[._]connect\.go$/.test(path) &&
   !/(^|\/)testdata\//.test(path) &&
   !isTestSupport(path)
 

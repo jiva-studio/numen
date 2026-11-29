@@ -739,4 +739,19 @@ func TestOpenStream_SinkErrorSourceErrorAndPrefixBoundaries(t *testing.T) {
 	if _, err := rOver.Read(make([]byte, 1)); !errors.Is(err, blobcipher.ErrCannotOpen) {
 		t.Errorf("prefix == maxMultipartSize+1 first read: err=%v, want ErrCannotOpen", err)
 	}
+
+	// An undersized chunk fails with ErrCannotOpen without writing to the stored sink.
+	shortChunk := append(buildHeader(t, l), make([]byte, 15)...)
+	rShort, err := blobcipher.OpenStream(l.revisionKey, l.fileID, bytes.NewReader(shortChunk))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shortSink bytes.Buffer
+	rShort.SetStoredSink(&shortSink)
+	if _, err := rShort.Read(make([]byte, 1)); !errors.Is(err, blobcipher.ErrCannotOpen) {
+		t.Errorf("undersized chunk: err = %v, want ErrCannotOpen", err)
+	}
+	if shortSink.Len() != 0 {
+		t.Errorf("undersized chunk wrote %d bytes to stored sink, want 0", shortSink.Len())
+	}
 }

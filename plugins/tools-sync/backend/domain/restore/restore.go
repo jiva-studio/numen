@@ -208,11 +208,9 @@ func planRecord(record SyncedFile, head Head, isFound bool, hash string, isLocal
 }
 
 func planChange(action Action, head Head, record SyncedFile, isFound bool, hash string, isLocal bool) Action {
-	// gomutants:disable-next-line EXPRESSION_REMOVE reason="when isFound is false head is zero, so isSameContent and isNewer are both false"
 	isUsable := isFound && !head.IsBlobMissing
 	action.ParentVersion = head.Version
 	switch {
-	// gomutants:disable-next-line EXPRESSION_REMOVE reason="when isLocal is false hash is empty, so isSameContent is false"
 	case isUsable && isLocal && isSameContent(head, hash):
 		action.Kind, action.ParentRev = Adopt, head.Rev
 	case isLocal && !isFound:
@@ -228,7 +226,6 @@ func planChange(action Action, head Head, record SyncedFile, isFound bool, hash 
 }
 
 func isNewer(head Head, record SyncedFile) bool {
-	// gomutants:disable-next-line EXPRESSION_REMOVE,INTEGER_INCREMENT reason="isHeadKept already returns true when head.ParentRev equals record.HeadRev"
 	return head.Version > record.Version || (len(head.ParentRev) > 0 && bytes.Equal(head.ParentRev, record.HeadRev))
 }
 

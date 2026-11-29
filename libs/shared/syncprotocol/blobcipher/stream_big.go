@@ -80,7 +80,7 @@ func (s *Sealer) ReadStoredAt(p []byte, off int64, plain io.ReaderAt) (int, erro
 		return 0, fmt.Errorf("blobcipher: the offset %d is negative", off)
 	}
 	count := 0
-	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,EXPRESSION_REMOVE reason="total always exceeds headerSize and off == headerSize copies 0 bytes"
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="off == headerSize copies 0 bytes"
 	if off < headerSize && off < total {
 		count = copy(p, s.chunks.header[off:])
 		off += int64(count)
@@ -173,8 +173,15 @@ func OpenStream(revisionKey [32]byte, fileID [16]byte, stored io.Reader) (*Plain
 	if _, err := io.ReadFull(source, header[:]); err != nil {
 		return nil, fmt.Errorf("%w: the stream is shorter than a header", ErrCannotOpen)
 	}
-	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="plainSize is ignored when chunk index is 0"
-	return newPlainReader(revisionKey, fileID, header, 0, 0, source)
+	return newPlainReader(
+		revisionKey,
+		fileID,
+		header,
+		0,
+		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="plainSize is ignored when chunk index is 0"
+		0,
+		source,
+	)
 }
 
 // OpenStreamFrom resumes at a chunk boundary of a download with the header of the first request. plainSize is the
@@ -255,7 +262,6 @@ func (r *PlainReader) loadChunk() error {
 			r.isFinished = true
 		}
 	}
-	// gomutants:disable-next-line BRANCH_IF reason="r.chunks.open also rejects chunks shorter than tagSize with ErrCannotOpen"
 	if n < tagSize {
 		return fmt.Errorf("%w: a chunk is shorter than its tag", ErrCannotOpen)
 	}

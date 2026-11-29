@@ -91,7 +91,6 @@ func (b *progressResponseBody) Read(p []byte) (int, error) {
 	if n > 0 {
 		b.timer.touch()
 	}
-	// gomutants:disable-next-line EXPRESSION_REMOVE reason="readStall checks err != nil and returns nil when err is nil"
 	if err != nil && !errors.Is(err, io.EOF) {
 		err = readStall(b.ctx, err)
 	}

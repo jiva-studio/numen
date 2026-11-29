@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -88,15 +89,20 @@ func TestBucketSign_ComputesAWSV4Signature(t *testing.T) {
 
 func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 	t.Parallel()
+	var mu sync.Mutex
 	var listMode string
 	var getMode string
 	var sawToken bool
 	var sawHeaders bool
 
 	served := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		curListMode := listMode
+		curGetMode := getMode
 		if r.Header.Get("Authorization") != "" && r.Header.Get("X-Amz-Date") != "" && r.Header.Get("X-Amz-Content-Sha256") == emptyBodyHash {
 			sawHeaders = true
 		}
+		mu.Unlock()
 		if r.URL.Query().Get("list-type") == "2" {
 			if r.URL.Path != "/numen-sync" {
 				t.Errorf("list path = %q, want /numen-sync", r.URL.Path)
@@ -106,8 +112,10 @@ func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 			}
 			token := r.URL.Query().Get("continuation-token")
 			if token == "page2" {
+				mu.Lock()
 				sawToken = true
-				switch listMode {
+				mu.Unlock()
+				switch curListMode {
 				case "page2-err":
 					w.WriteHeader(http.StatusInternalServerError)
 					return
@@ -125,11 +133,11 @@ func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 					`<Contents><Key>first</Key><LastModified>2026-11-26T11:00:00Z</LastModified></Contents></ListBucketResult>`)
 			return
 		}
-		if r.URL.Path == "/numen-sync/second" && getMode == "err" {
+		if r.URL.Path == "/numen-sync/second" && curGetMode == "err" {
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
-		if r.URL.Path == "/numen-sync/first" && getMode == "match" {
+		if r.URL.Path == "/numen-sync/first" && curGetMode == "match" {
 			writeText(t, w, "contains secret needle")
 			return
 		}
@@ -147,36 +155,48 @@ func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 	if err != nil || read != 2 {
 		t.Fatalf("paginated findText = (%d, %v), want (2, nil)", read, err)
 	}
-	if !sawToken || !sawHeaders {
-		t.Errorf("sawToken=%v sawHeaders=%v, want both true", sawToken, sawHeaders)
+	mu.Lock()
+	gotToken, gotHeaders := sawToken, sawHeaders
+	mu.Unlock()
+	if !gotToken || !gotHeaders {
+		t.Errorf("sawToken=%v sawHeaders=%v, want both true", gotToken, gotHeaders)
 	}
 
+	mu.Lock()
 	getMode = "match"
+	mu.Unlock()
 	read, err = b.findText(t.Context(), []byte("needle"), since)
 	if err == nil || read != 1 {
 		t.Errorf("match findText = (%d, %v), want (1, non-nil)", read, err)
 	}
 
+	mu.Lock()
 	getMode = "err"
+	mu.Unlock()
 	read, err = b.findText(t.Context(), []byte("needle"), since)
 	if err == nil || read != 1 || !strings.Contains(err.Error(), "502") {
 		t.Errorf("get error findText = (%d, %v), want (1, 502 error)", read, err)
 	}
+	mu.Lock()
 	getMode = ""
-
 	listMode = "page2-err"
+	mu.Unlock()
 	read, err = b.findText(t.Context(), []byte("needle"), since)
 	if err == nil || read != 1 || !strings.Contains(err.Error(), "500") {
 		t.Errorf("page2 list error findText = (%d, %v), want (1, 500 error)", read, err)
 	}
 
+	mu.Lock()
 	listMode = "page2-badxml"
+	mu.Unlock()
 	read, err = b.findText(t.Context(), []byte("needle"), since)
 	var xmlErr *xml.SyntaxError
 	if !errors.As(err, &xmlErr) || read != 1 {
 		t.Errorf("page2 bad xml findText = (%d, %v), want (1, *xml.SyntaxError)", read, err)
 	}
+	mu.Lock()
 	listMode = ""
+	mu.Unlock()
 
 	read, err = b.findText(t.Context(), []byte("needle"), time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC))
 	if err == nil || read != 0 {

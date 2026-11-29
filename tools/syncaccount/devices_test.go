@@ -44,8 +44,9 @@ type syncServerStub struct {
 	checkoutErr  error
 	checkoutHits int
 
-	subResponses []subStep
-	subCalls     int
+	subResponses      []subStep
+	subCalls          int
+	onGetSubscription func()
 }
 
 type subStep struct {
@@ -128,7 +129,11 @@ func (s *syncServerStub) GetSubscription(_ context.Context, _ *connect.Request[s
 	} else if len(s.subResponses) > 0 {
 		step = s.subResponses[len(s.subResponses)-1]
 	}
+	hook := s.onGetSubscription
 	s.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 	if step.err != nil {
 		return nil, step.err
 	}

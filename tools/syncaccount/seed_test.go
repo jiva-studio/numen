@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -156,15 +157,20 @@ func TestSendPaymentRequest_ValidatesURLTransportReadAndStatus(t *testing.T) {
 func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
 	t.Parallel()
 	stub, serverURL := newSyncServerStub(t)
+	var payMu sync.Mutex
 	var payStatus int
 	var gotCheckout string
 	var gotPeriodEnd int64
 
 	payServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		parsedEnd, _ := strconv.ParseInt(r.URL.Query().Get("period_end"), 10, 64)
+		payMu.Lock()
 		gotCheckout = r.URL.Query().Get("checkout")
-		gotPeriodEnd, _ = strconv.ParseInt(r.URL.Query().Get("period_end"), 10, 64)
-		if payStatus != 0 {
-			w.WriteHeader(payStatus)
+		gotPeriodEnd = parsedEnd
+		status := payStatus
+		payMu.Unlock()
+		if status != 0 {
+			w.WriteHeader(status)
 			return
 		}
 		w.WriteHeader(http.StatusOK)
@@ -191,11 +197,15 @@ func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
 	stub.mu.Lock()
 	stub.checkoutURL = "https://pay.test/pay/chk-42"
 	stub.mu.Unlock()
+	payMu.Lock()
 	payStatus = http.StatusInternalServerError
+	payMu.Unlock()
 	if err := subscribe(t.Context(), payServer.Client(), client, payServer.URL, "prod_basic"); err == nil || !strings.Contains(err.Error(), "500") {
 		t.Errorf("subscribe payment 500 = %v, want 500 error", err)
 	}
+	payMu.Lock()
 	payStatus = 0
+	payMu.Unlock()
 
 	stub.mu.Lock()
 	stub.subCalls = 0
@@ -211,11 +221,15 @@ func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
 	if err := subscribe(t.Context(), payServer.Client(), client, payServer.URL+"/", "prod_basic"); err != nil {
 		t.Fatalf("subscribe polling = %v, want nil", err)
 	}
-	if gotCheckout != "chk-42" {
-		t.Errorf("checkout = %q, want chk-42", gotCheckout)
+	payMu.Lock()
+	checkout := gotCheckout
+	periodEnd := gotPeriodEnd
+	payMu.Unlock()
+	if checkout != "chk-42" {
+		t.Errorf("checkout = %q, want chk-42", checkout)
 	}
-	if gotPeriodEnd < before-5 || gotPeriodEnd > before+5 {
-		t.Errorf("period_end = %d, want near %d", gotPeriodEnd, before)
+	if periodEnd < before-5 || periodEnd > before+5 {
+		t.Errorf("period_end = %d, want near %d", periodEnd, before)
 	}
 	stub.mu.Lock()
 	calls := stub.subCalls
@@ -225,18 +239,23 @@ func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
 	}
 
 	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
 	stub.mu.Lock()
 	stub.subCalls = 0
 	stub.subResponses = []subStep{
 		{resp: &syncv1.GetSubscriptionResponse{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE}},
 	}
+	stub.onGetSubscription = cancel
 	stub.mu.Unlock()
-	go func() {
-		time.Sleep(50 * time.Millisecond)
-		cancel()
-	}()
 	if err := subscribe(ctx, payServer.Client(), client, payServer.URL, "prod_basic"); !errors.Is(err, context.Canceled) {
 		t.Errorf("subscribe canceled = %v, want context.Canceled", err)
+	}
+	stub.mu.Lock()
+	pollCalls := stub.subCalls
+	stub.onGetSubscription = nil
+	stub.mu.Unlock()
+	if pollCalls < 1 {
+		t.Errorf("GetSubscription calls on cancel = %d, want >= 1", pollCalls)
 	}
 }
 

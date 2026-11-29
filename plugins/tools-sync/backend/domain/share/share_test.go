@@ -387,10 +387,10 @@ func TestGetShareName_ReturnsEmptyForRoot(t *testing.T) {
 func TestCleanName_ReplacesSeparatorsAndFallbacks(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
-		"":         "Shared",
-		"   ":      "Shared",
-		".":        "Shared",
-		"..":       "Shared",
+		"":          "Shared",
+		"   ":       "Shared",
+		".":         "Shared",
+		"..":        "Shared",
 		" a/b\\c:d": "a_b_c_d",
 	} {
 		if got := share.CleanName(in); got != want {
