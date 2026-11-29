@@ -225,4 +225,189 @@ describe('a drag of a row of a slot that is abandoned', () => {
     expect(move).not.toHaveBeenCalled()
     scope.stop()
   })
+
+  it('tracks pressed state, row transform, sibling shift, and clears inline transform on commit or cancel', () => {
+    const otherGroup: SlotGroup = { slot: 'other.slot', title: 'Other', contributors: [] }
+    const page = setup([entry('a'), entry('b'), entry('c')])
+
+    expect(page.drag.isPressed(group)).toBe(false)
+    expect(page.drag.isPressed(otherGroup)).toBe(false)
+
+    // Non-primary button press is ignored.
+    const rightClickGrip = page.dom[0]!.grip
+    rightClickGrip.addEventListener(
+      'pointerdown',
+      (event) => page.drag.onGripPress(group, 0, event),
+      {
+        once: true,
+      },
+    )
+    rightClickGrip.dispatchEvent(
+      new PointerEvent('pointerdown', { clientY: 14, pointerId: 1, button: 2, bubbles: true }),
+    )
+    expect(page.drag.isPressed(group)).toBe(false)
+
+    // Primary press marks only the pressed group and does not lift before movement.
+    page.press(0, 14)
+    expect(page.drag.isPressed(group)).toBe(true)
+    expect(page.drag.isPressed(otherGroup)).toBe(false)
+    expect(page.isLifted('a', 0)).toBe(false)
+
+    // Dragging past threshold lifts the held row and shifts the sibling.
+    page.pointer('pointermove', 30)
+    page.pointer('pointermove', 44)
+    expect(page.isLifted('a', 0)).toBe(true)
+    expect(page.drag.isPressed(group)).toBe(true)
+
+    // Cancelling with pointercancel clears lifted immediately and pressed on the next frame.
+    page.pointer('pointercancel', 44)
+    expect(page.isLifted('a', 0)).toBe(false)
+    page.frame()
+    expect(page.drag.isPressed(group)).toBe(false)
+
+    // Committing clears lifted and pressed state after the settle frames.
+    page.press(0, 14)
+    page.pointer('pointermove', 30)
+    page.pointer('pointermove', 44)
+    expect(page.isLifted('a', 0)).toBe(true)
+    page.pointer('pointerup', 44)
+    page.frame()
+    page.frame()
+    expect(page.isLifted('a', 0)).toBe(false)
+    expect(page.drag.isPressed(group)).toBe(false)
+    page.scope.stop()
+  })
+
+  it('aborts during pointermove when a row key changes at the same length or list grows', () => {
+    const rows: SlotRow[] = [entry('a'), entry('b'), entry('c')]
+    const { clock, frame } = createClock()
+    const { rows: dom } = createList(3)
+    const move = vi.fn((): readonly SlotRow[] => rows)
+    const scope = effectScope()
+    const drag = scope.run(() => useSlotDrag({ getRows: () => rows, move }, clock))!
+
+    const startDrag = () => {
+      const grip = dom[0]!.grip
+      grip.addEventListener('pointerdown', (event) => drag.onGripPress(group, 0, event), {
+        once: true,
+      })
+      grip.dispatchEvent(
+        new PointerEvent('pointerdown', { clientY: 14, pointerId: 1, button: 0, bubbles: true }),
+      )
+      window.dispatchEvent(new PointerEvent('pointermove', { clientY: 30, pointerId: 1 }))
+      window.dispatchEvent(new PointerEvent('pointermove', { clientY: 44, pointerId: 1 }))
+    }
+
+    // Same length, different key at index 1 -> aborts during pointermove before pointerup.
+    startDrag()
+    rows[1] = entry('z')
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { clientY: 46, pointerId: 1, bubbles: true }),
+    )
+    expect(drag.getRowClass(group, 'a')['plugin-slots__row--lifted']).not.toBe(true)
+    frame()
+    expect(drag.isPressed(group)).toBe(false)
+    window.dispatchEvent(
+      new PointerEvent('pointerup', { clientY: 46, pointerId: 1, bubbles: true }),
+    )
+    expect(move).not.toHaveBeenCalled()
+
+    // Appended row (prefix unchanged, length changed) -> aborts during pointermove before pointerup.
+    startDrag()
+    rows.push(entry('d'))
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { clientY: 46, pointerId: 1, bubbles: true }),
+    )
+    expect(drag.getRowClass(group, 'a')['plugin-slots__row--lifted']).not.toBe(true)
+    frame()
+    expect(drag.isPressed(group)).toBe(false)
+    window.dispatchEvent(
+      new PointerEvent('pointerup', { clientY: 46, pointerId: 1, bubbles: true }),
+    )
+    expect(move).not.toHaveBeenCalled()
+
+    // Rows change right before pointerup (without an intervening pointermove) -> commit skips move.
+    startDrag()
+    rows[2] = entry('w')
+    window.dispatchEvent(new PointerEvent('pointerup', { clientY: 44, pointerId: 1 }))
+    expect(move).not.toHaveBeenCalled()
+
+    scope.stop()
+  })
+
+  it('uses landed index 0 when the row lands at 0, and falls back to drop target when absent', () => {
+    const initial: SlotRow[] = [entry('a'), entry('b'), entry('c')]
+    const { clock } = createClock()
+    const { rows: dom } = createList(3)
+    let moveResult: readonly SlotRow[] = initial
+    const scope = effectScope()
+    const drag = scope.run(() =>
+      useSlotDrag(
+        {
+          getRows: () => initial,
+          move: () => moveResult,
+        },
+        clock,
+      ),
+    )!
+
+    const dragZeroToTwo = () => {
+      const grip = dom[0]!.grip
+      grip.addEventListener('pointerdown', (event) => drag.onGripPress(group, 0, event), {
+        once: true,
+      })
+      grip.dispatchEvent(
+        new PointerEvent('pointerdown', { clientY: 14, pointerId: 1, button: 0, bubbles: true }),
+      )
+      window.dispatchEvent(new PointerEvent('pointermove', { clientY: 30, pointerId: 1 }))
+      window.dispatchEvent(new PointerEvent('pointermove', { clientY: 70, pointerId: 1 }))
+      window.dispatchEvent(new PointerEvent('pointerup', { clientY: 70, pointerId: 1 }))
+    }
+
+    // Row 'a' lands at index 0 even though dropped at index 2 -> shift is 0, offset is 56.
+    moveResult = [entry('a'), entry('b'), entry('c')]
+    dragZeroToTwo()
+    expect(drag.getRowStyle(group, 'a', 0)).toStrictEqual({
+      transform: `translate3d(0, ${2 * PITCH}px, 0)`,
+    })
+
+    // Row 'a' is absent from moved result (landed === -1) -> falls back to target index 2 -> shift is 56, offset is 0.
+    moveResult = [entry('b'), entry('c')]
+    dragZeroToTwo()
+    expect(drag.getRowStyle(group, 'a', 2)).toBeUndefined()
+
+    scope.stop()
+  })
+
+  it('handles a press without a DOM list or row, and out-of-range row index', () => {
+    const initial: SlotRow[] = [entry('a'), entry('b')]
+    const { clock } = createClock()
+    const move = vi.fn((): readonly SlotRow[] => initial)
+    const scope = effectScope()
+    const drag = scope.run(() => useSlotDrag({ getRows: () => initial, move }, clock))!
+
+    // currentTarget is null when onGripPress is invoked with a synthetic event directly.
+    drag.onGripPress(
+      group,
+      0,
+      new PointerEvent('pointerdown', { clientY: 14, pointerId: 1, button: 0 }),
+    )
+    window.dispatchEvent(new PointerEvent('pointermove', { clientY: 30, pointerId: 1 }))
+    window.dispatchEvent(new PointerEvent('pointermove', { clientY: 44, pointerId: 1 }))
+    window.dispatchEvent(new PointerEvent('pointerup', { clientY: 44, pointerId: 1 }))
+    expect(move).toHaveBeenCalledWith(group, 0, 0)
+
+    // Out-of-range index falls back to empty key ''.
+    drag.onGripPress(
+      group,
+      99,
+      new PointerEvent('pointerdown', { clientY: 14, pointerId: 1, button: 0 }),
+    )
+    window.dispatchEvent(new PointerEvent('pointermove', { clientY: 30, pointerId: 1 }))
+    expect(drag.getRowClass(group, '')['plugin-slots__row--lifted']).toBe(true)
+    expect(drag.getRowClass(group, 'Stryker was here!')['plugin-slots__row--lifted']).toBe(false)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+
+    scope.stop()
+  })
 })

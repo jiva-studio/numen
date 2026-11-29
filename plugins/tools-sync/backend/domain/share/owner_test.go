@@ -2,6 +2,7 @@ package share_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -113,5 +114,145 @@ func TestCleanName_RemovesSeparatorFromVaultName(t *testing.T) {
 		if got := share.CleanName(one.name); got != one.want {
 			t.Errorf("CleanName(%q) = %q, want %q", one.name, got, one.want)
 		}
+	}
+}
+
+func TestKeys_RejectsShortKeyAndRoundTripsJSON(t *testing.T) {
+	t.Parallel()
+	short := share.Keys{{Epoch: 0, Key: []byte{1, 2, 3}}}
+	if _, ok := short.Get(0); ok {
+		t.Error("Get(0) = ok for short key, want false")
+	}
+
+	keys := share.Keys{}.Add(0, newKey(1)).Add(2, newKey(4))
+	raw, err := keys.Encode()
+	if err != nil {
+		t.Fatalf("Encode() error = %v", err)
+	}
+	parsed, err := share.ParseKeys(raw)
+	if err != nil {
+		t.Fatalf("ParseKeys() error = %v", err)
+	}
+	if len(parsed) != 2 {
+		t.Fatalf("ParseKeys() len = %d, want 2", len(parsed))
+	}
+	if got, ok := parsed.Get(2); !ok || got != newKey(4) {
+		t.Errorf("parsed.Get(2) = (%x, %v), want key 4", got, ok)
+	}
+
+	_, err = share.ParseKeys([]byte("{bad"))
+	if syntaxErr, ok := errors.AsType[*json.SyntaxError](err); !ok || syntaxErr == nil {
+		t.Errorf("ParseKeys(invalid) error = %v, want wrapped *json.SyntaxError", err)
+	}
+}
+
+func TestOwnerBody_ParseErrorAndReaderStates(t *testing.T) {
+	t.Parallel()
+	_, err := share.ParseOwnerBody([]byte("{bad"))
+	if syntaxErr, ok := errors.AsType[*json.SyntaxError](err); !ok || syntaxErr == nil {
+		t.Errorf("ParseOwnerBody(invalid) error = %v, want wrapped *json.SyntaxError", err)
+	}
+
+	active := share.Reader{Label: "Anna"}
+	if got := active.GetState(); got != share.StateActive {
+		t.Errorf("active Reader.GetState() = %q, want %q", got, share.StateActive)
+	}
+	removed := share.Reader{Label: "Bo", RemovedAt: time.Date(2026, time.November, 24, 9, 0, 0, 0, time.UTC)}
+	if got := removed.GetState(); got != share.StateRemoved {
+		t.Errorf("removed Reader.GetState() = %q, want %q", got, share.StateRemoved)
+	}
+}
+
+func TestRoot_StateFingerprintHeadIDAndLookups(t *testing.T) {
+	t.Parallel()
+	if got := len(share.Root{}.HeadID); got != 32 {
+		t.Errorf("len(Root.HeadID) = %d, want 32", got)
+	}
+	if got := (share.Root{Phase: share.PhaseCreated}).GetState(); got != share.StateCreating {
+		t.Errorf("PhaseCreated GetState() = %q, want %q", got, share.StateCreating)
+	}
+	if got := (share.Root{Phase: share.PhaseActive}).GetState(); got != share.StateActive {
+		t.Errorf("PhaseActive GetState() = %q, want %q", got, share.StateActive)
+	}
+
+	removedAt := time.Date(2026, time.November, 24, 9, 0, 0, 0, time.UTC)
+	root := share.Root{
+		Readers: []share.Reader{
+			{Label: "Anna", Fingerprint: "FP-1", RemovedAt: removedAt},
+			{Label: "Bo", Fingerprint: "FP-2"},
+			{Label: "Cy", Fingerprint: "FP-3"},
+		},
+	}
+	if _, ok := root.FindReaderByFingerprint("FP-1"); ok {
+		t.Error("FindReaderByFingerprint(removed) = true, want false")
+	}
+	if got, ok := root.FindReaderByFingerprint("FP-2"); !ok || got.Label != "Bo" {
+		t.Errorf("FindReaderByFingerprint(FP-2) = (%+v, %v), want Bo", got, ok)
+	}
+	if _, ok := root.FindReaderByFingerprint("MISSING"); ok {
+		t.Error("FindReaderByFingerprint(missing) = true, want false")
+	}
+
+	roots := []share.Root{
+		{ID: []byte{1}, Folder: "Life/Plans"},
+		{ID: []byte{2}, Folder: "Food"},
+	}
+	if _, ok := share.FindRoot(roots, "Life"); ok {
+		t.Error("FindRoot(parent prefix) = true, want false")
+	}
+	if _, ok := share.FindRoot(roots, "Food/Sub"); ok {
+		t.Error("FindRoot(child path) = true, want false")
+	}
+	if _, ok := share.FindRoot(roots, "Other"); ok {
+		t.Error("FindRoot(unrelated same depth) = true, want false")
+	}
+	if _, ok := share.FindRootOf(roots, "Unrelated/Note.md"); ok {
+		t.Error("FindRootOf(unrelated) = true, want false")
+	}
+	if _, ok := share.FindRootByID(roots, []byte{99}); ok {
+		t.Error("FindRootByID(missing) = true, want false")
+	}
+}
+
+func TestSetReaderAndMarkRemoved(t *testing.T) {
+	t.Parallel()
+	anna := bytes.Repeat([]byte{1}, 32)
+	bo := bytes.Repeat([]byte{2}, 32)
+	cy := bytes.Repeat([]byte{3}, 32)
+	earlier := time.Date(2026, time.November, 20, 8, 0, 0, 0, time.UTC)
+	later := time.Date(2026, time.November, 24, 9, 0, 0, 0, time.UTC)
+
+	initial := []share.Reader{
+		{Root: anna, Label: "Anna"},
+		{Root: bo, Label: "Bo"},
+	}
+
+	replaced := share.SetReader(initial, share.Reader{Root: anna, Label: "AnnaUpdated"})
+	if len(replaced) != 2 || replaced[0].Label != "Bo" || replaced[1].Label != "AnnaUpdated" {
+		t.Errorf("SetReader(replace) = %+v, want [Bo, AnnaUpdated]", replaced)
+	}
+
+	added := share.SetReader(initial, share.Reader{Root: cy, Label: "Cy"})
+	if len(added) != 3 || added[2].Label != "Cy" {
+		t.Errorf("SetReader(add) = %+v, want 3 readers ending with Cy", added)
+	}
+
+	oneRemoved := share.MarkReaderRemoved(initial, bo, later)
+	if len(oneRemoved) != 2 || oneRemoved[0].Label != "Anna" || !oneRemoved[0].IsActive() ||
+		oneRemoved[1].Label != "Bo" || !oneRemoved[1].RemovedAt.Equal(later) {
+		t.Errorf("MarkReaderRemoved() = %+v, want Anna active and Bo removed at %v", oneRemoved, later)
+	}
+	if !initial[1].IsActive() {
+		t.Error("MarkReaderRemoved mutated input slice")
+	}
+
+	mixed := []share.Reader{
+		{Root: anna, Label: "Anna"},
+		{Root: bo, Label: "Bo", RemovedAt: earlier},
+	}
+	allRemoved := share.MarkAllRemoved(mixed, later)
+	if len(allRemoved) != 2 || allRemoved[0].Label != "Anna" || !allRemoved[0].RemovedAt.Equal(later) ||
+		allRemoved[1].Label != "Bo" || !allRemoved[1].RemovedAt.Equal(earlier) {
+		t.Errorf("MarkAllRemoved() = %+v, want Anna at %v and Bo kept at %v", allRemoved, later, earlier)
 	}
 }
