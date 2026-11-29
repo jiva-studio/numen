@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
@@ -253,7 +254,7 @@ func TestFetchFile_RefusesAHeadWithABadSignature(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
 	deps := w.Phone.FetchDeps()
-	deps.Revisions = synctest.ForgedSignatures{Revisions: deps.Revisions}
+	deps.Revisions = cloud.NewRevisions(synctest.ForgedSignatures{Revisions: w.Phone.Cloud})
 
 	err := fetchfile.NewFetchFile(deps).Execute(t.Context(), synctest.PhoneVault, guidePath)
 

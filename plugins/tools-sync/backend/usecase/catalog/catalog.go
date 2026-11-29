@@ -9,7 +9,6 @@ import (
 	"io"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -34,14 +33,14 @@ var (
 
 // Deps are what the use cases of the catalog need.
 type Deps struct {
-	Catalog    ports.Catalog
+	Catalog    ports.CatalogAccess
+	Format     vaultlink.CatalogFormat
 	Chain      ports.Chain
 	Crypto     ports.Crypto
 	Identity   ports.Identity
 	Host       ports.Host
 	State      ports.Links
 	Journals   ports.Journals
-	Cloud      ports.CloudVaults
 	Challenges ports.DeleteChallenges
 	Forget     ports.Forgetter
 	Health     ports.Health
@@ -51,13 +50,13 @@ type Deps struct {
 
 type remote struct {
 	vaultID []byte
-	last    *syncv1.CatalogEntry
+	last    *vaultlink.CatalogEntry
 	body    vaultlink.CatalogBody
 }
 
 type reader struct{ deps Deps }
 
-func (r reader) read(ctx context.Context) ([]*syncv1.CatalogEntry, error) {
+func (r reader) read(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
 	own, err := r.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return nil, err
@@ -70,26 +69,26 @@ func (r reader) read(ctx context.Context) ([]*syncv1.CatalogEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	entries, err := r.deps.Catalog.GetCatalog(ctx, 0)
+	entries, err := r.deps.Catalog.GetEntries(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := vaultlink.CheckEntries(entries, authors); err != nil {
+	if err := vaultlink.CheckCatalog(entries, authors, r.deps.Format); err != nil {
 		return nil, err
 	}
 	return entries, r.keep(ctx, entries)
 }
 
-func (r reader) mergeEntries(ctx context.Context, entries []*syncv1.CatalogEntry) ([]remote, error) {
+func (r reader) mergeEntries(ctx context.Context, entries []*vaultlink.CatalogEntry) ([]remote, error) {
 	var vaults []remote
 	positions := map[string]int{}
 	for _, entry := range entries {
-		key := string(entry.GetVaultId())
+		key := string(entry.VaultID)
 		at, known := positions[key]
 		if !known {
 			at = len(vaults)
 			positions[key] = at
-			vaults = append(vaults, remote{vaultID: entry.GetVaultId(), last: nil, body: vaultlink.CatalogBody{LocalID: "", Name: "", Key: nil, Keys: nil, Removed: false}})
+			vaults = append(vaults, remote{vaultID: entry.VaultID, last: nil, body: vaultlink.CatalogBody{LocalID: "", Name: "", Key: nil, Keys: nil, Removed: false}})
 		}
 		vaults[at].last = entry
 	}
@@ -103,10 +102,10 @@ func (r reader) mergeEntries(ctx context.Context, entries []*syncv1.CatalogEntry
 	return vaults, nil
 }
 
-func (r reader) openBody(ctx context.Context, entry *syncv1.CatalogEntry) (vaultlink.CatalogBody, error) {
-	plain, err := r.deps.Crypto.OpenData(ctx, vaultlink.GetCatalogContext(entry.GetVaultId(), entry.GetVersion()), entry.GetEncBody())
+func (r reader) openBody(ctx context.Context, entry *vaultlink.CatalogEntry) (vaultlink.CatalogBody, error) {
+	plain, err := r.deps.Crypto.OpenData(ctx, vaultlink.GetCatalogContext(entry.VaultID, entry.Version), entry.EncryptedBody)
 	if err != nil {
-		return vaultlink.CatalogBody{}, fmt.Errorf("open the body of catalog entry %d: %w", entry.GetVersion(), err)
+		return vaultlink.CatalogBody{}, fmt.Errorf("open the body of catalog entry %d: %w", entry.Version, err)
 	}
 	return vaultlink.ParseCatalogBody(plain)
 }
@@ -176,13 +175,13 @@ func (u *ListRemoteVaults) Execute(ctx context.Context) ([]vaultlink.RemoteVault
 }
 
 func (r reader) readUsage(ctx context.Context) (map[string]uint64, error) {
-	rows, err := r.deps.Cloud.GetVaultUsage(ctx)
+	rows, err := r.deps.Catalog.GetUsage(ctx)
 	if err != nil {
 		return nil, err
 	}
 	usage := make(map[string]uint64, len(rows))
 	for _, row := range rows {
-		usage[hex.EncodeToString(row.GetVaultId())] = row.GetUsedBytes()
+		usage[hex.EncodeToString(row.VaultID)] = row.UsedBytes
 	}
 	return usage, nil
 }

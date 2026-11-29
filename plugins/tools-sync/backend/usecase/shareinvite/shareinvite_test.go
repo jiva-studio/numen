@@ -10,7 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -166,12 +166,12 @@ type gatedAnswerRelay struct {
 	readAnswer <-chan struct{}
 }
 
-func (r gatedAnswerRelay) WaitMessages(ctx context.Context, id []byte, side syncclient.LinkSide, after uint32, wait time.Duration) (syncclient.LinkMessages, error) {
+func (r gatedAnswerRelay) WaitMessages(ctx context.Context, id []byte, side relay.Side, after uint32, wait time.Duration) (relay.Messages, error) {
 	if after > 0 {
 		select {
 		case <-r.readAnswer:
 		case <-ctx.Done():
-			return syncclient.LinkMessages{}, ctx.Err()
+			return relay.Messages{}, ctx.Err()
 		}
 	}
 	return r.Relay.WaitMessages(ctx, id, side, after, wait)
@@ -410,9 +410,9 @@ type markedRelay struct {
 	isMarked atomic.Bool
 }
 
-func (m *markedRelay) WaitMessages(ctx context.Context, channelID []byte, reader syncclient.LinkSide, afterSeq uint32, wait time.Duration) (syncclient.LinkMessages, error) {
-	if reader == ports.LinkSideScanner && m.isMarked.CompareAndSwap(false, true) {
-		return syncclient.LinkMessages{Messages: []syncclient.LinkMessage{{Seq: 0, Body: []byte("numen-share-used")}}, IsClosed: false}, nil
+func (m *markedRelay) WaitMessages(ctx context.Context, channelID []byte, reader relay.Side, afterSeq uint32, wait time.Duration) (relay.Messages, error) {
+	if reader == relay.Scanner && m.isMarked.CompareAndSwap(false, true) {
+		return relay.Messages{Messages: []relay.Message{{Seq: 0, Body: []byte("numen-share-used")}}, IsClosed: false}, nil
 	}
 	return m.Relay.WaitMessages(ctx, channelID, reader, afterSeq, wait)
 }

@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
 
@@ -101,9 +100,9 @@ func (u *RenameRemoteVault) dropRemoved(ctx context.Context, id domain.VaultID, 
 	return vaultlink.ErrNotConnected
 }
 
-func getLastEntry(entries []*syncv1.CatalogEntry, remoteID []byte) *syncv1.CatalogEntry {
+func getLastEntry(entries []*vaultlink.CatalogEntry, remoteID []byte) *vaultlink.CatalogEntry {
 	for _, entry := range slices.Backward(entries) {
-		if bytes.Equal(entry.GetVaultId(), remoteID) {
+		if bytes.Equal(entry.VaultID, remoteID) {
 			return entry
 		}
 	}

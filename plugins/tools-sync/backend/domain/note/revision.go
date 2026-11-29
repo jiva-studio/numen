@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
@@ -39,11 +40,16 @@ func OpenRevision(vaultKey [32]byte, stored *syncv1.StoredRevision, remoteID []b
 // CheckRevision checks the id and the signature of a stored revision, that it belongs to the remote vault, and that isTrusted names its author.
 func CheckRevision(stored *syncv1.StoredRevision, remoteID []byte, isTrusted func(deviceSignKey []byte) bool) error {
 	rev := stored.GetRevision()
-	id := syncprotocol.GetRevisionID(rev)
-	if !bytes.Equal(rev.GetVaultId(), remoteID) || syncprotocol.CheckRevision(rev) != nil || rev.GetFileVersion() < 1 || !bytes.Equal(stored.GetRevId(), id[:]) || len(rev.GetSignature()) != 64 ||
-		!identity.VerifyForPlugin(rev.GetAuthorDeviceSignKey(), syncprotocol.SignInPluginID, syncprotocol.GetRevisionMessage(rev), [64]byte(rev.GetSignature())) ||
-		!isTrusted(rev.GetAuthorDeviceSignKey()) {
+	if !bytes.Equal(rev.GetVaultId(), remoteID) || syncprotocol.CheckRevision(rev) != nil {
+		return ErrUnverified
+	}
+	proof := revisionProof{version: rev.GetFileVersion(), author: rev.GetAuthorDeviceSignKey(), signature: rev.GetSignature()}
+	if !verifyRevision(proof, stored.GetRevId(), syncprotocol.GetRevisionMessage(rev), isTrusted, verifyWireSignature) {
 		return ErrUnverified
 	}
 	return nil
+}
+
+func verifyWireSignature(key, signature, message []byte) bool {
+	return len(signature) == 64 && identity.VerifyForPlugin(key, syncprotocol.SignInPluginID, message, [64]byte(signature))
 }

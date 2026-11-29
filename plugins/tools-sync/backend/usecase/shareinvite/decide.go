@@ -7,9 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 const fingerprintTag = 6
@@ -86,7 +85,7 @@ func sendAnswer(ctx context.Context, deps Deps, o *offer, m domainshare.LinkMess
 	deps.Hub.mu.Lock()
 	sealed := o.channel.Seal(domainshare.EncodeLinkMessage(m))
 	deps.Hub.mu.Unlock()
-	if _, err := deps.Relay.SendMessage(ctx, o.id, ports.LinkSideScanner, sealed); err != nil {
+	if _, err := deps.Relay.SendMessage(ctx, o.id, relay.Scanner, sealed); err != nil {
 		return err
 	}
 	if err := closeChannel(ctx, deps, o.id); err != nil {
@@ -110,7 +109,7 @@ func retryCloseChannel(ctx context.Context, deps Deps, o *offer) {
 
 func closeChannel(ctx context.Context, deps Deps, id []byte) error {
 	err := deps.Relay.CloseChannel(ctx, id)
-	if errors.Is(err, syncprotocol.ErrChannelGone) {
+	if errors.Is(err, relay.ErrChannelGone) {
 		return nil
 	}
 	return err

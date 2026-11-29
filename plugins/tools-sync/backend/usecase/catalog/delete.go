@@ -61,7 +61,7 @@ func (u *DeleteCloudVault) ExecuteHeld(ctx context.Context, remoteID string, hel
 	if err := u.markRemoved(ctx, id); err != nil {
 		return err
 	}
-	if _, err := u.reader.deps.Cloud.DeleteVault(ctx, id, challenge.ID, signature); err != nil {
+	if err := u.reader.deps.Catalog.Delete(ctx, id, challenge.ID, signature); err != nil {
 		return err
 	}
 	for _, vault := range linked {

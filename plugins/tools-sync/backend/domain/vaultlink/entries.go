@@ -1,11 +1,11 @@
 package vaultlink
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
@@ -41,18 +41,10 @@ func checkEntry(entry *syncv1.CatalogEntry, version uint64, previous [32]byte, a
 	if err := syncprotocol.CheckCatalogEntry(entry); err != nil {
 		return err
 	}
-	if entry.GetVersion() != version {
-		return errWrongVersion
-	}
-	if version > 1 && !bytes.Equal(entry.GetPrevHash(), previous[:]) {
-		return errWrongPrevious
-	}
-	if len(entry.GetSignature()) != 64 || !identity.VerifyForPlugin(entry.GetAuthorDeviceSignKey(), syncprotocol.SignInPluginID,
-		syncprotocol.GetCatalogEntryMessage(entry), [64]byte(entry.GetSignature())) {
-		return errBadSignature
-	}
-	if !authors.IsTrusted(entry.GetAuthorDeviceSignKey()) {
-		return errUnknownAuthor
-	}
-	return nil
+	proof := entryProof{version: entry.GetVersion(), previous: entry.GetPrevHash(), author: entry.GetAuthorDeviceSignKey(), signature: entry.GetSignature(), message: syncprotocol.GetCatalogEntryMessage(entry)}
+	return checkEntryProof(proof, version, previous, authors, verifyWireSignature)
+}
+
+func verifyWireSignature(key, signature, message []byte) bool {
+	return len(signature) == 64 && identity.VerifyForPlugin(key, syncprotocol.SignInPluginID, message, [64]byte(signature))
 }

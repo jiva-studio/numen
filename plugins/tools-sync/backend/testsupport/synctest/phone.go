@@ -29,7 +29,7 @@ func NewPhone(t *testing.T, server *Server, clock *Clock, vault string, words []
 
 func (c *Computer) FetchDeps() fetchfile.Deps {
 	return fetchfile.Deps{
-		Stage: c.WireDeps().Downloads, Revisions: c.Cloud, Blobs: cloud.NewBlobs(c.Cloud), Crypto: c.Account, Host: c.Host, State: c.State,
+		Stage: c.WireDeps().Downloads, Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Opener: c.SyncDeps().BlobDecoder, Blobs: cloud.NewBlobs(c.Cloud), Crypto: c.Account, Host: c.Host, State: c.State,
 		Shares: share.NewReadShares(c.ShareDeps()), Identity: c.Account, Chain: c.Cloud,
 	}
 }
@@ -43,7 +43,7 @@ func (c *Computer) DropDeps() dropdownload.Deps {
 func (c *Computer) GetLifecycleDeps(interval time.Duration, stream lifecycle.Stream, changed <-chan domain.VaultID) lifecycle.Deps {
 	return lifecycle.Deps{
 		Pass: c.NewSyncVault(), Loop: syncRunner{c: c, interval: interval, changed: changed}, Stream: stream,
-		Host: c.Host, State: c.State, Clock: c.Clock,
+		Host: c.Host, State: c.State, Clock: c.Clock, IsUnreachable: cloud.IsUnreachable,
 	}
 }
 

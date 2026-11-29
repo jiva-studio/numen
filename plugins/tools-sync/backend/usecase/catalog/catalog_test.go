@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
@@ -84,6 +85,37 @@ func (r *tamperedCatalog) GetCatalog(ctx context.Context, since uint64) ([]*sync
 		cloned[i] = wiretest.CloneCatalogEntry(entry)
 	}
 	return r.change(cloned), nil
+}
+
+func TestListRemoteVaults_KeepsUnknownFieldsInTheCatalogJournal(t *testing.T) {
+	w := newWorld(t)
+	w.first.Connect(t, "Test")
+	second := w.newSecond(t)
+	var encoded []byte
+	source := &tamperedCatalog{Cloud: second.Cloud, change: func(entries []*syncv1.CatalogEntry) []*syncv1.CatalogEntry {
+		if len(entries) != 1 {
+			t.Fatalf("got %d entries, want 1", len(entries))
+		}
+		entries[0].ProtoReflect().SetUnknown([]byte{0xa2, 0x06, 0x01, 'v'})
+		var err error
+		encoded, err = syncprotocol.EncodeCatalogEntry(entries[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return entries
+	}}
+	deps := second.CatalogDeps()
+	deps.Catalog = cloud.NewCatalog(source, second.Cloud)
+	if _, err := catalog.NewListRemoteVaults(deps).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	journal, err := second.State.ReadJournal(t.Context(), restore.KindCatalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(journal.Entries) != 1 || !bytes.Equal(journal.Entries[0], encoded) {
+		t.Fatal("the catalog journal lost bytes from the server entry")
+	}
 }
 
 func TestConnectVault_AppendsTheCreatingEntryOfANewVault(t *testing.T) {
@@ -224,7 +256,7 @@ func TestConnectVault_ReadsTheCatalogAgainWhenAnotherDeviceAppendedFirst(t *test
 		second.Connect(t, "Other")
 	}
 	deps := w.first.CatalogDeps()
-	deps.Catalog = racing
+	deps.Catalog = cloud.NewCatalog(racing, w.first.Cloud)
 
 	if err := catalog.NewConnectVault(deps).Execute(t.Context(), catalog.ConnectInput{VaultID: "Test", Mode: catalog.ModeNew}); err != nil {
 		t.Fatal(err)
@@ -255,7 +287,7 @@ func TestConnectVault_FailsAfterThreeLostRaces(t *testing.T) {
 		second.Connect(t, domain.VaultID(name))
 	}
 	deps := w.first.CatalogDeps()
-	deps.Catalog = racing
+	deps.Catalog = cloud.NewCatalog(racing, w.first.Cloud)
 
 	err := catalog.NewConnectVault(deps).Execute(t.Context(), catalog.ConnectInput{VaultID: "Test", Mode: catalog.ModeNew})
 
@@ -389,7 +421,7 @@ func TestListRemoteVaults_RefusesACatalogThatIsNotValid(t *testing.T) {
 			w.first.Connect(t, "Test")
 			w.first.Connect(t, "Work")
 			deps := w.first.CatalogDeps()
-			deps.Catalog = &tamperedCatalog{Cloud: w.first.Cloud, change: func(entries []*syncv1.CatalogEntry) []*syncv1.CatalogEntry { return change(t, w, entries) }}
+			deps.Catalog = cloud.NewCatalog(&tamperedCatalog{Cloud: w.first.Cloud, change: func(entries []*syncv1.CatalogEntry) []*syncv1.CatalogEntry { return change(t, w, entries) }}, w.first.Cloud)
 
 			_, err := catalog.NewListRemoteVaults(deps).Execute(t.Context())
 
@@ -502,7 +534,7 @@ func newSpiedDelete(t *testing.T, spy *spyVaultDelete) (*synctest.Computer, erro
 	w.first.Connect(t, "Test")
 	remote := w.first.Link(t, "Test").RemoteVaultID
 	deps := w.first.CatalogDeps()
-	deps.Cloud, deps.Challenges = spy, spy
+	deps.Catalog, deps.Challenges = cloud.NewCatalog(w.first.Cloud, spy), spy
 	err := catalog.NewDeleteCloudVault(deps, noShares{}).Execute(t.Context(), remote)
 	return w.first, err
 }

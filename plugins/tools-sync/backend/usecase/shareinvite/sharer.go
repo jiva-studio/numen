@@ -7,9 +7,8 @@ import (
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 // HealthKey is the item the plugin reports while a person waits for the sharer to answer.
@@ -19,8 +18,8 @@ func watchOffer(ctx context.Context, deps Deps, o *offer) {
 	var after uint32
 	defer finishOffer(ctx, deps, o)
 	for ctx.Err() == nil && !deps.Clock.Now().After(o.expiresAt) && !isOfferDone(deps.Hub, o) {
-		answer, err := deps.Relay.WaitMessages(ctx, o.id, ports.LinkSideDisplayer, after, waitFor)
-		if errors.Is(err, syncprotocol.ErrChannelGone) {
+		answer, err := deps.Relay.WaitMessages(ctx, o.id, relay.Displayer, after, waitFor)
+		if errors.Is(err, relay.ErrChannelGone) {
 			return
 		}
 		if err != nil {
@@ -74,7 +73,7 @@ func bind(ctx context.Context, deps Deps, o *offer, first []byte) {
 	if err != nil {
 		return
 	}
-	if _, err := deps.Relay.SendMessage(ctx, o.id, ports.LinkSideScanner, reply); err != nil {
+	if _, err := deps.Relay.SendMessage(ctx, o.id, relay.Scanner, reply); err != nil {
 		return
 	}
 	deps.Hub.mu.Lock()

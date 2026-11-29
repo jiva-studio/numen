@@ -3,15 +3,14 @@ package catalog
 import (
 	"context"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
 
-func (r reader) keep(ctx context.Context, entries []*syncv1.CatalogEntry) error {
+func (r reader) keep(ctx context.Context, entries []*vaultlink.CatalogEntry) error {
 	server := restore.Journal{Kind: restore.KindCatalog, Entries: make([][]byte, len(entries))}
 	for i, entry := range entries {
-		raw, err := syncprotocol.EncodeCatalogEntry(entry)
+		raw, err := r.deps.Format.EncodeEntry(entry)
 		if err != nil {
 			return err
 		}

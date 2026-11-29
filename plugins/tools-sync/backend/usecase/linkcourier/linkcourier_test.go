@@ -10,6 +10,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/linkcourier"
@@ -79,7 +81,7 @@ func newRun(t *testing.T, serverURLOf func(*synctest.Server) string) *run {
 	deps.Clock = realClock{}
 	relay := syncclient.NewLinkClient(server.URL, http.DefaultClient)
 	if serverURLOf != nil {
-		deps.Relay = syncclient.NewLinkClient(serverURLOf(server), http.DefaultClient)
+		deps.Relay = cloud.NewRelay(serverURLOf(server), http.DefaultClient)
 	}
 	ctx, stop := context.WithCancel(t.Context())
 	done, finished := make(chan error, 1), make(chan struct{})
@@ -247,11 +249,11 @@ type lingeringRelay struct {
 	release chan struct{}
 }
 
-func (l lingeringRelay) WaitMessages(ctx context.Context, _ []byte, _ syncclient.LinkSide, _ uint32, _ time.Duration) (syncclient.LinkMessages, error) {
+func (l lingeringRelay) WaitMessages(ctx context.Context, _ []byte, _ relay.Side, _ uint32, _ time.Duration) (relay.Messages, error) {
 	close(l.waiting)
 	<-ctx.Done()
 	<-l.release
-	return syncclient.LinkMessages{}, ctx.Err()
+	return relay.Messages{}, ctx.Err()
 }
 
 func TestExecute_ReturnsOnlyAfterTheWaitForMessagesEnded(t *testing.T) {

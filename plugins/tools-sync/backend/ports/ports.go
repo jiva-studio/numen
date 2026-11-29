@@ -11,9 +11,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
@@ -305,16 +305,6 @@ type Waker interface {
 // LinkWork is what the core of this device wants carried for its pending link.
 type LinkWork = account.LinkWork
 
-// LinkSide is the end of a link channel a message goes to or is read by.
-type LinkSide = syncclient.LinkSide
-
-const (
-	// LinkSideDisplayer is the device that shows the QR code.
-	LinkSideDisplayer = syncclient.LinkSideDisplayer
-	// LinkSideScanner is the device that reads it.
-	LinkSideScanner = syncclient.LinkSideScanner
-)
-
 // LinkCore is the pending link of the core of this device, as a courier carries it.
 type LinkCore interface {
 	GetLinkWork(ctx context.Context, sinceVersion uint64, wait time.Duration) (account.LinkWork, error)
@@ -331,9 +321,9 @@ type ChainCore interface {
 
 // Relay is the link relay of the sync server.
 type Relay interface {
-	CreateChannel(ctx context.Context) (syncclient.LinkChannel, error)
-	SendMessage(ctx context.Context, channelID []byte, to syncclient.LinkSide, body []byte) (uint32, error)
-	WaitMessages(ctx context.Context, channelID []byte, reader syncclient.LinkSide, afterSeq uint32, wait time.Duration) (syncclient.LinkMessages, error)
+	CreateChannel(ctx context.Context) (relay.Channel, error)
+	SendMessage(ctx context.Context, channelID []byte, to relay.Side, body []byte) (uint32, error)
+	WaitMessages(ctx context.Context, channelID []byte, reader relay.Side, afterSeq uint32, wait time.Duration) (relay.Messages, error)
 	CloseChannel(ctx context.Context, channelID []byte) error
 }
 
