@@ -1632,25 +1632,30 @@ h2 {
 }
 
 .pricing__buy .button {
-  flex-direction: column;
-  gap: 0;
+  gap: 0.6rem;
   width: 11.2rem;
   padding: 0.6rem 0.5rem;
 }
 
-.pricing__buy .button b {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-weight: 800;
+.pricing__buy .button svg {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.pricing__buy-text {
+  display: grid;
   line-height: 1.2;
 }
 
-.pricing__buy .button span {
-  font-size: 0.72rem;
-  line-height: 1.2;
-  white-space: nowrap;
+.pricing__buy-text b {
+  font-weight: 800;
+}
+
+.pricing__buy-text span {
+  font-size: 0.68rem;
   font-weight: 600;
+  white-space: nowrap;
   opacity: 0.75;
 }
 
