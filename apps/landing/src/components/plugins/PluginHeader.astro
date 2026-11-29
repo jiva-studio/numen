@@ -25,7 +25,7 @@ const isInternal = plugin.source.kind === 'internal'
       <span class="plugin-head__rule" aria-hidden="true"></span>
       {
         isInternal ? (
-          <span data-i18n="plugin_built_in">Built into Numen</span>
+          <span>Built into Numen</span>
         ) : (
           <a href={plugin.source.url} target="_blank" rel="noopener">
             {plugin.source.repo}
@@ -34,5 +34,5 @@ const isInternal = plugin.source.kind === 'internal'
       }
     </p>
   </div>
-  <a class="button" href={DOWNLOAD} data-i18n="plugin_download">Download Numen</a>
+  <a class="button" href={DOWNLOAD}>Download Numen</a>
 </header>

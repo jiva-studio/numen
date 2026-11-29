@@ -57,7 +57,7 @@ const isInternal = plugin.source.kind === 'internal'
     plugin.contributors.length > 0 && (
       <section class="plugin-side__section">
         <h2>
-          <span data-i18n="plugin_contributors">Contributors</span>
+          <span>Contributors</span>
           <span class="plugin-count">{plugin.contributors.length}</span>
         </h2>
         <ul class="plugin-people">
@@ -91,11 +91,11 @@ const isInternal = plugin.source.kind === 'internal'
   }
 
   <section class="plugin-side__section">
-    <h2 data-i18n="plugin_compatibility">Compatibility</h2>
+    <h2>Compatibility</h2>
     {
       apps.length > 0 && (
         <div class="plugin-compat">
-          <h3 data-i18n="plugin_apps">Apps</h3>
+          <h3>Apps</h3>
           <ul>
             {apps.map((app) => (
               <li>
@@ -112,7 +112,7 @@ const isInternal = plugin.source.kind === 'internal'
     {
       systems.length > 0 && (
         <div class="plugin-compat">
-          <h3 data-i18n="plugin_systems">Systems</h3>
+          <h3>Systems</h3>
           <ul>
             {systems.map((system) => (
               <li>
@@ -131,7 +131,7 @@ const isInternal = plugin.source.kind === 'internal'
   </section>
 
   <section class="plugin-side__section">
-    <h2 data-i18n="plugin_source">Source code</h2>
+    <h2>Source code</h2>
     <a class="plugin-source" href={plugin.source.url} target="_blank" rel="noopener">
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path
@@ -150,7 +150,7 @@ const isInternal = plugin.source.kind === 'internal'
   {
     related.length > 0 && (
       <section class="plugin-side__section">
-        <h2 data-i18n="plugin_related">Works well with</h2>
+        <h2>Works well with</h2>
         <ul class="plugin-related">
           {related.map((one) => (
             <li>
@@ -169,18 +169,18 @@ const isInternal = plugin.source.kind === 'internal'
   }
 
   <section class="plugin-side__section">
-    <h2 data-i18n="plugin_links">Links</h2>
+    <h2>Links</h2>
     <ul class="plugin-links">
       <li>
         <a href={getBugReportUrl(plugin)} target="_blank" rel="noopener">
           <PluginIcon name="bug" />
-          <span data-i18n="plugin_report_bug">Report a bug</span>
+          <span>Report a bug</span>
         </a>
       </li>
       <li>
         <a href={getFeatureRequestUrl(plugin)} target="_blank" rel="noopener">
           <PluginIcon name="lightbulb" />
-          <span data-i18n="plugin_request_feature">Request a feature</span>
+          <span>Request a feature</span>
         </a>
       </li>
     </ul>

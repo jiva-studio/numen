@@ -42,9 +42,9 @@ const INCLUDED = [
 <section class="band band--cream" id="pricing">
   <div class="container">
     <div class="section-head">
-      <p class="section-kicker" data-i18n="pricing_kicker">Pricing</p>
-      <h2 data-i18n="pricing_title">One subscription, every vault.</h2>
-      <p data-i18n="pricing_lede">
+      <p class="section-kicker">Pricing</p>
+      <h2>One subscription, every vault.</h2>
+      <p>
         Plans differ only in storage, and every plan has everything listed below. Numen Sync has no
         account, so you choose and change a plan inside the Numen app, not on this page.
       </p>
@@ -52,7 +52,7 @@ const INCLUDED = [
 
     <div class="pricing">
       <div class="pricing__plans">
-        <p class="pricing__label" data-i18n="plans_storage">Storage</p>
+        <p class="pricing__label">Storage</p>
         {
           PLANS.map((plan) => (
             <div class="pricing__plan">
@@ -63,9 +63,9 @@ const INCLUDED = [
               </p>
               <p class="pricing__price">
                 <b>{plan.price}</b>
-                <span data-i18n="plan_month">/ month</span>
+                <span>/ month</span>
               </p>
-              <p class="pricing__fits" data-i18n={plan.key}>
+              <p class="pricing__fits">
                 {plan.fits}
               </p>
             </div>
@@ -74,14 +74,14 @@ const INCLUDED = [
       </div>
 
       <div class="pricing__included">
-        <p class="pricing__label" data-i18n="plans_included">Every plan includes</p>
+        <p class="pricing__label">Every plan includes</p>
         <ul class="pricing__list">
           {
             INCLUDED.map((item, index) => (
               <li>
                 <LucideIcon name={item.icon} />
-                <h3 data-i18n={`included_${index + 1}_t`}>{item.title}</h3>
-                <p data-i18n={`included_${index + 1}_p`}>{item.text}</p>
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
               </li>
             ))
           }
@@ -90,8 +90,8 @@ const INCLUDED = [
     </div>
 
     <div class="pricing__buy">
-      <p data-i18n="pricing_foot">Download Numen, then choose your plan in the app.</p>
-      <a class="button" href="#get" data-i18n="plan_cta">Download Numen</a>
+      <p>Download Numen, then choose your plan in the app.</p>
+      <a class="button" href="#get">Download Numen</a>
     </div>
   </div>
 </section>

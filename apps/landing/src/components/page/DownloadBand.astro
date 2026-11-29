@@ -26,18 +26,18 @@ const PHONES = [{ name: 'iOS' }, { name: 'Android' }]
   <div class="container">
     <div class="evidence-grid">
       <div class="evidence-copy">
-        <p class="section-kicker" data-i18n="nav_download">Download</p>
-        <h2 data-i18n={title.key}>{title.text}</h2>
-        <p data-i18n={lede.key}>{lede.text}</p>
+        <p class="section-kicker">Download</p>
+        <h2>{title.text}</h2>
+        <p>{lede.text}</p>
       </div>
 
       <div class="resource-action">
         <table class="builds">
           <thead>
             <tr>
-              <th data-i18n="download_platform">Platform</th>
-              <th data-i18n="download_file">File</th>
-              <th class="builds__size" data-i18n="download_size">Size</th>
+              <th>Platform</th>
+              <th>File</th>
+              <th class="builds__size">Size</th>
             </tr>
           </thead>
           <tbody>
@@ -73,7 +73,7 @@ const PHONES = [{ name: 'iOS' }, { name: 'Android' }]
                   </th>
                   <td />
                   <td class="builds__size">
-                    <span class="builds__soon" data-i18n="download_soon">Soon</span>
+                    <span class="builds__soon">Soon</span>
                   </td>
                 </tr>
               ))
@@ -87,13 +87,12 @@ const PHONES = [{ name: 'iOS' }, { name: 'Android' }]
             class="channels"
             role="group"
             aria-label="Channel"
-            data-i18n-aria="aria_channel"
           >
-            <button type="button" data-channel="latest" aria-pressed="true" data-i18n="channel_stable">
+            <button type="button" data-channel="latest" aria-pressed="true">
               Stable
             </button>
             <span aria-hidden="true">·</span>
-            <button type="button" data-channel="nightly" aria-pressed="false" data-i18n="channel_nightly">
+            <button type="button" data-channel="nightly" aria-pressed="false">
               Nightly
             </button>
           </div>

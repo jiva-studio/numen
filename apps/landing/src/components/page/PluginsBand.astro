@@ -20,14 +20,14 @@ const shown = [...featured, ...plugins.filter((one) => !featured.includes(one))]
 <section class="band band--cream" id="plugins">
   <div class="container">
     <div class="section-head">
-      <p class="section-kicker" data-i18n="nav_plugins">Plugins</p>
-      <h2 data-i18n="plugins_band_title">Make it yours.</h2>
+      <p class="section-kicker">Plugins</p>
+      <h2>Make it yours.</h2>
       <p>
-        <span data-i18n="plugins_band_lede">
+        <span>
           Everything in Numen is a plugin, from the editor to the map. Turn off what you do not need,
           and add what you do.
         </span>{' '}
-        <a class="text-link" href="/plugins" data-i18n="plugins_browse" data-i18n-count={plugins.length}>
+        <a class="text-link" href="/plugins">
           Browse all {plugins.length} plugins →
         </a>
       </p>

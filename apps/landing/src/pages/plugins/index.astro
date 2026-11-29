@@ -42,8 +42,8 @@ const description =
         ))
       }
     </div>
-    <h1 data-i18n="plugins_title">Plugins</h1>
-    <p class="plugin-hero__lede" data-i18n="plugins_lede">
+    <h1>Plugins</h1>
+    <p class="plugin-hero__lede">
       Everything Numen does is a plugin. See what each one does, what it can reach, and how well it is
       tested.
     </p>
@@ -58,8 +58,6 @@ const description =
         placeholder="Search plugins"
         aria-label="Search plugins"
         data-plugin-search
-        data-i18n-placeholder="plugins_search"
-        data-i18n-aria="plugins_search"
       />
     </label>
   </section>
@@ -68,7 +66,7 @@ const description =
     {
       featured.length > 0 && (
         <section aria-labelledby="plugins-featured" data-plugin-featured>
-          <h2 class="plugin-heading" id="plugins-featured" data-i18n="plugins_featured">
+          <h2 class="plugin-heading" id="plugins-featured">
             Featured
           </h2>
           <div class="plugin-featured">
@@ -82,9 +80,9 @@ const description =
 
     <section class="plugin-all" aria-labelledby="plugins-all">
       <div class="plugin-all__head">
-        <h2 class="plugin-heading" id="plugins-all" data-i18n="plugins_all">All plugins</h2>
-        <nav class="plugin-categories" aria-label="Categories" data-i18n-aria="plugins_categories">
-          <button type="button" data-plugin-category="" aria-pressed="true" data-i18n="plugins_category_all">
+        <h2 class="plugin-heading" id="plugins-all">All plugins</h2>
+        <nav class="plugin-categories" aria-label="Categories">
+          <button type="button" data-plugin-category="" aria-pressed="true">
             All
           </button>
           {
@@ -99,7 +97,7 @@ const description =
       <ul class="plugin-list">
         {plugins.map((plugin) => <PluginEntry plugin={plugin} />)}
       </ul>
-      <p class="plugin-muted" data-plugin-empty data-i18n="plugins_none" hidden>No plugin matches.</p>
+      <p class="plugin-muted" data-plugin-empty hidden>No plugin matches.</p>
     </section>
   </main>
 

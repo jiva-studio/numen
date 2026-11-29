@@ -12,8 +12,8 @@ import {
 } from './catalog.ts'
 import type { PluginCheckStatus } from './registry.ts'
 
-/** A piece of text in a row; `key` names its translation. */
-export type RowText = { text: string; key: string | null; isCode: boolean }
+/** A piece of text in a row, written as code or as words. */
+export type RowText = { text: string; isCode: boolean }
 
 /** One row: its name, its value as lines of text, and the status of a check. */
 type PluginRow = {
@@ -27,19 +27,17 @@ type PluginRow = {
 /** A titled list of rows, with an optional note under it. */
 export type PluginSection = {
   id: string
-  key: string
   title: string
   rows: PluginRow[]
   note: RowText | null
 }
 
-const createPlainText = (text: string): RowText => ({ text, key: null, isCode: false })
+const createPlainText = (text: string): RowText => ({ text, isCode: false })
 
-const createCodeText = (text: string): RowText => ({ text, key: null, isCode: true })
+const createCodeText = (text: string): RowText => ({ text, isCode: true })
 
 const createTranslatedText = (key: string, fallback: string): RowText => ({
   text: EN[key] ?? fallback,
-  key,
   isCode: false,
 })
 
@@ -65,7 +63,7 @@ const createSection = (
   note: RowText | null = null,
 ): PluginSection => {
   const key = `plugin_${id}`
-  return { id, key, title: EN[key] ?? id, rows, note }
+  return { id, title: EN[key] ?? id, rows, note }
 }
 
 function listShownSections(sections: readonly PluginSection[]): PluginSection[] {

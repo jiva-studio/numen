@@ -60,7 +60,6 @@ const tabs = [
             aria-selected={index === 0 ? 'true' : 'false'}
             tabindex={index === 0 ? 0 : -1}
             data-plugin-tab
-            data-i18n={tab.key}
           >
             {tab.text}
           </button>
@@ -73,7 +72,7 @@ const tabs = [
         <section class="plugin-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
           {
             plugin.isPaid && (
-              <p class="plugin-muted" data-i18n="plugin_paid_note">
+              <p class="plugin-muted">
                 This plugin is paid. You buy it in the Numen app.
               </p>
             )
@@ -86,7 +85,7 @@ const tabs = [
                 <Content />
               </div>
             ) : (
-              <p class="plugin-muted" data-i18n="plugin_no_readme">
+              <p class="plugin-muted">
                 This plugin has no README.
               </p>
             )

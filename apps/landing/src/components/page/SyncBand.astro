@@ -27,9 +27,9 @@ const TERMS = [
 <section class="band band--paper" id="sync">
   <div class="container">
     <div class="section-head">
-      <p class="section-kicker" data-i18n="how_kicker">How it works</p>
-      <h2 data-i18n="sync_how_title">Private by design.</h2>
-      <p data-i18n="sync_how_lede">
+      <p class="section-kicker">How it works</p>
+      <h2>Private by design.</h2>
+      <p>
         Your notes stay plain Markdown files on your disk. Sync carries only an encrypted copy from one
         device to the others.
       </p>
@@ -40,9 +40,9 @@ const TERMS = [
         <div class="how__copy">
           <h3>
             <LucideIcon name="lock" />
-            <span data-i18n="sync_f1_t">End-to-end encrypted</span>
+            <span>End-to-end encrypted</span>
           </h3>
-          <p data-i18n="sync_f1_p">
+          <p>
             Data is encrypted on your device before it leaves. The server sees only random ids, sizes and
             times, and the files on your disk stay plain.
           </p>
@@ -54,8 +54,8 @@ const TERMS = [
                 <span class="how__node">
                   <LucideIcon name={step.icon} />
                 </span>
-                <b data-i18n={`${step.key}_t`}>{step.title}</b>
-                <span data-i18n={`${step.key}_p`}>{step.text}</span>
+                <b>{step.title}</b>
+                <span>{step.text}</span>
               </li>
             ))
           }
@@ -68,9 +68,9 @@ const TERMS = [
             <article>
               <h3>
                 <LucideIcon name={term.icon} />
-                <span data-i18n={`${term.key}_t`}>{term.title}</span>
+                <span>{term.title}</span>
               </h3>
-              <p data-i18n={`${term.key}_p`}>{term.text}</p>
+              <p>{term.text}</p>
             </article>
           ))
         }
