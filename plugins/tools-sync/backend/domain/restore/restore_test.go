@@ -39,6 +39,10 @@ func TestGetVerdict(t *testing.T) {
 		{"same pinned key", restore.Memory{EpochID: id(1), PinnedKey: keyA}, restore.Look{EpochID: id(2), SignKey: keyA}, restore.Changed},
 		{"another pinned key", restore.Memory{EpochID: id(1), PinnedKey: keyA}, restore.Look{EpochID: id(2), SignKey: keyB}, restore.KeyChanged},
 		{"another key with the same epoch", restore.Memory{EpochID: id(1), PinnedKey: keyA}, restore.Look{EpochID: id(1), SignKey: keyB}, restore.KeyChanged},
+		{"pinned key with empty look key", restore.Memory{EpochID: id(1), PinnedKey: keyA}, restore.Look{EpochID: id(1)}, restore.Same},
+		{"one-byte differing keys", restore.Memory{PinnedKey: []byte{1}}, restore.Look{SignKey: []byte{2}}, restore.KeyChanged},
+		{"remembered epoch with empty look epoch", restore.Memory{EpochID: id(1), Cursor: 5}, restore.Look{HeadSeq: 5}, restore.Same},
+		{"one-byte look epoch", restore.Memory{Cursor: 5}, restore.Look{EpochID: []byte{1}, HeadSeq: 5}, restore.Changed},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -47,6 +51,25 @@ func TestGetVerdict(t *testing.T) {
 				t.Errorf("GetVerdict = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestEnumValuesArePositive(t *testing.T) {
+	t.Parallel()
+	for _, v := range []restore.Verdict{restore.Same, restore.Changed, restore.KeyChanged, restore.WentBack} {
+		if v <= 0 {
+			t.Errorf("Verdict %v must be positive", v)
+		}
+	}
+	for _, r := range []restore.Relation{restore.Equal, restore.ServerBehind, restore.ServerAhead, restore.Diverged} {
+		if r <= 0 {
+			t.Errorf("Relation %v must be positive", r)
+		}
+	}
+	for _, k := range []restore.ActionKind{restore.Keep, restore.Send, restore.Recreate, restore.Tombstone, restore.Pull, restore.Adopt} {
+		if k <= 0 {
+			t.Errorf("ActionKind %v must be positive", k)
+		}
 	}
 }
 
@@ -143,9 +166,7 @@ func wantAction(t *testing.T, got []restore.Action, kind restore.ActionKind, fil
 			return action
 		}
 	}
-	if kind != restore.Keep {
-		t.Fatalf("no action for file %d, want %v", file, kind)
-	}
+	t.Fatalf("no action for file %d, want %v", file, kind)
 	return restore.Action{}
 }
 
@@ -195,7 +216,13 @@ func TestPlanRecovery_KeepsAFileWhoseHeadIsTheOneThisDeviceRecorded(t *testing.T
 
 	got := restore.PlanRecovery(records, heads(head(1, "a.md", 7)), map[string]string{"a.md": milk})
 
-	wantAction(t, got, restore.Keep, 1)
+	if len(got) != 1 {
+		t.Fatalf("len(got) = %d, want 1", len(got))
+	}
+	action := wantAction(t, got, restore.Keep, 1)
+	if action.Path != "a.md" || action.ParentVersion != 0 || len(action.ParentRev) != 0 {
+		t.Errorf("action = %+v, want Keep with path a.md and zero parent", action)
+	}
 }
 
 func TestPlanRecovery_TombstonesAFileRemovedLocallyWhoseHeadIsLiveAndOlder(t *testing.T) {
@@ -247,9 +274,12 @@ func TestPlanRecovery_PullsAHeadThisDeviceNeverKnewWhenNoLocalNoteHasItsPath(t *
 
 	got := restore.PlanRecovery(nil, heads(head(2, "New.md", 5)), map[string]string{})
 
+	if len(got) != 1 {
+		t.Fatalf("len(got) = %d, want 1", len(got))
+	}
 	action := wantAction(t, got, restore.Pull, 2)
-	if action.Path != "New.md" {
-		t.Errorf("path = %q, want New.md", action.Path)
+	if action.Path != "New.md" || action.ParentVersion != 0 {
+		t.Errorf("action = %+v, want path New.md and zero parent version", action)
 	}
 }
 

@@ -60,6 +60,7 @@ func (s *State) WritePin(ctx context.Context, address string, key []byte) error 
 	if err != nil {
 		return err
 	}
+	// gomutants:disable-next-line INTEGER_DECREMENT,BRANCH_IF reason="when ids is empty the loop runs zero times and checkAnyKept(0) returns errNoVault"
 	if len(ids) == 0 {
 		return errNoVault
 	}
@@ -78,6 +79,7 @@ func (s *State) WritePin(ctx context.Context, address string, key []byte) error 
 			return err
 		}
 		if isKept {
+			// gomutants:disable-next-line INCREMENT_DECREMENT reason="checkAnyKept tests kept == 0, so decrementing from 0 behaves identically to incrementing"
 			kept++
 		}
 	}
@@ -89,6 +91,7 @@ func (s *State) writeCopy(ctx context.Context, id domain.VaultID, name string, v
 	if errors.Is(err, host.ErrNotExist) {
 		return false, nil
 	}
+	// gomutants:disable-next-line RETURN_TRUE reason="callers return on err != nil before reading the bool, and err == nil is already true otherwise"
 	return err == nil, err
 }
 
@@ -124,6 +127,7 @@ func (s *State) WriteJournal(ctx context.Context, journal restore.Journal) error
 	if err != nil {
 		return err
 	}
+	// gomutants:disable-next-line INTEGER_DECREMENT,BRANCH_IF reason="when ids is empty the loop runs zero times and checkAnyKept(0) returns errNoVault"
 	if len(ids) == 0 {
 		return errNoVault
 	}
@@ -134,6 +138,7 @@ func (s *State) WriteJournal(ctx context.Context, journal restore.Journal) error
 			return err
 		}
 		if isKept {
+			// gomutants:disable-next-line INCREMENT_DECREMENT reason="checkAnyKept tests kept == 0, so decrementing from 0 behaves identically to incrementing"
 			kept++
 		}
 	}
@@ -168,6 +173,7 @@ func (s *State) ReadEntrySightings(ctx context.Context) (map[string]int64, error
 			merged = map[string]int64{}
 		}
 		for entry, at := range document.Seen {
+			// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="when at == first assigning merged[entry] = at stores the same value"
 			if first, isKnown := merged[entry]; !isKnown || at < first {
 				merged[entry] = at
 			}
@@ -189,6 +195,7 @@ func (s *State) WriteEntrySightings(ctx context.Context, seen map[string]int64) 
 			return err
 		}
 		if isKept {
+			// gomutants:disable-next-line INCREMENT_DECREMENT reason="checkAnyKept tests kept == 0, so decrementing from 0 behaves identically to incrementing"
 			kept++
 		}
 	}

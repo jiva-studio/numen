@@ -57,6 +57,7 @@ type table struct {
 }
 
 func newTable(feed host.FileChangeLister) *table {
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="cursor is overwritten by load before isLoaded becomes true"
 	return &table{feed: feed, mu: sync.Mutex{}, cursor: host.FileChangeCursor{FeedID: "", Seq: 0}, isLoaded: false, byName: map[string]int64{}, bySource: map[int64]string{}}
 }
 
@@ -148,11 +149,13 @@ func run[T any](ctx context.Context, t *table, path string, call func(name strin
 		return out, err
 	}
 	if t.refresh(ctx) != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="out is already the zero value of T when err is host.ErrNotExist"
 		return out, err
 	}
 	if again := t.getName(path); again != name {
 		return call(again)
 	}
+	// gomutants:disable-next-line RETURN_ZERO reason="out is already the zero value of T when err is host.ErrNotExist"
 	return out, err
 }
 
@@ -160,6 +163,7 @@ func create[T any](ctx context.Context, t *table, path string, call func(name st
 	if !isInvariant(path) && t.getName(path) == path {
 		if err := t.refresh(ctx); err != nil {
 			var none T
+			// gomutants:disable-next-line RETURN_ZERO reason="none is the zero value of T"
 			return none, err
 		}
 	}

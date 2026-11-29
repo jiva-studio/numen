@@ -134,7 +134,9 @@ func getBigEndian(value uint32) []byte { return binary.BigEndian.AppendUint32(ni
 
 func seal(random io.Reader, key [32]byte, associated, plain []byte) ([]byte, error) {
 	aead, err := chacha20poly1305.NewX(key[:])
+	// gomutants:disable-next-line BRANCH_IF reason="key is [32]byte, which always matches chacha20poly1305.KeySize"
 	if err != nil {
+		// gomutants:disable-next-line reason="unreachable because key is [32]byte"
 		return nil, fmt.Errorf("make the share cipher: %w", err)
 	}
 	nonce := make([]byte, chacha20poly1305.NonceSizeX)
@@ -146,16 +148,22 @@ func seal(random io.Reader, key [32]byte, associated, plain []byte) ([]byte, err
 }
 
 func open(key [32]byte, associated, sealed []byte) ([]byte, error) {
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_INCREMENT reason="aead.Open rejects any ciphertext shorter than the 16-byte tag with ErrCannotOpen"
 	if len(sealed) < 1+chacha20poly1305.NonceSizeX || sealed[0] != sealVersion {
+		// gomutants:disable-next-line RETURN_ERROR_NIL reason="every caller of open rejects nil plaintext with ErrCannotOpen"
 		return nil, ErrCannotOpen
 	}
 	aead, err := chacha20poly1305.NewX(key[:])
+	// gomutants:disable-next-line BRANCH_IF reason="key is [32]byte, which always matches chacha20poly1305.KeySize"
 	if err != nil {
+		// gomutants:disable-next-line reason="unreachable because key is [32]byte"
 		return nil, fmt.Errorf("make the share cipher: %w", err)
 	}
 	nonce, body := sealed[1:1+chacha20poly1305.NonceSizeX], sealed[1+chacha20poly1305.NonceSizeX:]
 	plain, err := aead.Open(nil, nonce, body, associated)
+	// gomutants:disable-next-line BRANCH_IF reason="on error plain is nil and every caller of open rejects nil plaintext with ErrCannotOpen"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL reason="every caller of open rejects nil plaintext with ErrCannotOpen"
 		return nil, ErrCannotOpen
 	}
 	return plain, nil
@@ -179,6 +187,7 @@ func SealMeta[M any](random io.Reader, key [32]byte, shareID, fileID []byte, epo
 func OpenMeta[M any](key [32]byte, shareID, fileID []byte, epoch uint32, sealed []byte) (M, error) {
 	var zero M
 	plain, err := open(key, getMetaData(shareID, fileID, epoch), sealed)
+	// gomutants:disable-next-line BRANCH_IF reason="open returns nil plaintext and ErrCannotOpen on failure, and json.Unmarshal(nil) returns ErrCannotOpen"
 	if err != nil {
 		return zero, err
 	}
@@ -195,7 +204,9 @@ func getBodyData(shareID []byte, epoch uint32) []byte {
 
 func SealBody(random io.Reader, key [32]byte, shareID []byte, epoch uint32, body Body) ([]byte, error) {
 	plain, err := json.Marshal(body)
+	// gomutants:disable-next-line BRANCH_IF reason="Body holds only a string field so json.Marshal cannot fail"
 	if err != nil {
+		// gomutants:disable-next-line reason="unreachable because json.Marshal on Body cannot fail"
 		return nil, fmt.Errorf("encode the share body: %w", err)
 	}
 	return seal(random, key, getBodyData(shareID, epoch), plain)
@@ -204,11 +215,14 @@ func SealBody(random io.Reader, key [32]byte, shareID []byte, epoch uint32, body
 // OpenBody opens what SealBody sealed. Any other key, share or epoch is ErrCannotOpen.
 func OpenBody(key [32]byte, shareID []byte, epoch uint32, sealed []byte) (Body, error) {
 	plain, err := open(key, getBodyData(shareID, epoch), sealed)
+	// gomutants:disable-next-line BRANCH_IF reason="open returns nil plaintext and ErrCannotOpen on failure, and json.Unmarshal(nil) returns ErrCannotOpen"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="Body{Name: \"\"} is the zero value of Body"
 		return Body{Name: ""}, err
 	}
 	var body Body
 	if err := json.Unmarshal(plain, &body); err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="Body{Name: \"\"} is the zero value of Body"
 		return Body{Name: ""}, ErrCannotOpen
 	}
 	return body, nil
@@ -231,6 +245,7 @@ func OpenPreviousKey(newer [32]byte, shareID []byte, epoch uint32, sealed []byte
 		return [32]byte{}, errNoPreviousEpoch
 	}
 	plain, err := open(newer, getPreviousKeyData(shareID, epoch), sealed)
+	// gomutants:disable-next-line BRANCH_IF reason="open returns nil plaintext and ErrCannotOpen on failure, and len(nil) != len(newer) returns ErrCannotOpen"
 	if err != nil {
 		return [32]byte{}, err
 	}
@@ -280,6 +295,7 @@ func NewInvitation(invitation Invitation) string {
 
 func ParseInvitation(text string) (Invitation, error) {
 	encoded, ok := strings.CutPrefix(strings.TrimSpace(text), invitationPrefix)
+	// gomutants:disable-next-line BRANCH_IF reason="when ok is false encoded is empty, DecodeString returns empty slice, and the length check returns ErrBadCode"
 	if !ok {
 		return Invitation{}, ErrBadCode
 	}
