@@ -190,12 +190,20 @@ func TestFileProvisionerBinaryChmodAndDirPermissions(t *testing.T) {
 		t.Fatal(err)
 	}
 	if runtime.GOOS != windowsOS {
+		controlDir := filepath.Join(t.TempDir(), "control")
+		if err := os.MkdirAll(controlDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		controlInfo, err := os.Stat(controlDir)
+		if err != nil {
+			t.Fatal(err)
+		}
 		dirInfo, err := os.Stat(resolved.RootPath)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if dirInfo.Mode().Perm()&0o001 == 0 {
-			t.Fatalf("dependency dir mode %o missing world execute bit", dirInfo.Mode().Perm())
+		if dirInfo.Mode().Perm() != controlInfo.Mode().Perm() {
+			t.Fatalf("dependency dir mode = %o, want %o", dirInfo.Mode().Perm(), controlInfo.Mode().Perm())
 		}
 		binInfo, err := os.Stat(resolved.PrimaryPath)
 		if err != nil {

@@ -420,13 +420,20 @@ func TestIsSystemTempDir(t *testing.T) {
 		t.Fatalf("expected nonexistent path outside temp not to be a temp dir")
 	}
 
-	tempParent := filepath.Dir(filepath.Dir(filepath.Dir(filepath.Clean(tempDir))))
-	if IsSystemTempDir(tempParent) {
-		t.Fatalf("expected temp parent %s not to be a temp dir", tempParent)
+	controlledTemp := filepath.Join(outsideDir, "controlled-temp")
+	if err := os.MkdirAll(controlledTemp, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TEMP", controlledTemp)
+	if !IsSystemTempDir(controlledTemp) {
+		t.Fatalf("expected controlled temp %s to be recognized as temp dir", controlledTemp)
+	}
+	if IsSystemTempDir(outsideDir) {
+		t.Fatalf("expected parent %s of controlled temp dir not to be a temp dir", outsideDir)
 	}
 
 	linkToTemp := filepath.Join(outsideDir, "to-temp")
-	if err := os.Symlink(tempDir, linkToTemp); err != nil {
+	if err := os.Symlink(controlledTemp, linkToTemp); err != nil {
 		t.Fatal(err)
 	}
 	if !IsSystemTempDir(linkToTemp) {
@@ -434,11 +441,11 @@ func TestIsSystemTempDir(t *testing.T) {
 	}
 
 	linkToTempParent := filepath.Join(outsideDir, "to-temp-parent")
-	if err := os.Symlink(tempParent, linkToTempParent); err != nil {
+	if err := os.Symlink(outsideDir, linkToTempParent); err != nil {
 		t.Fatal(err)
 	}
 	if IsSystemTempDir(linkToTempParent) {
-		t.Fatalf("expected symlink to temp parent %s not to be a temp dir", tempParent)
+		t.Fatalf("expected symlink to temp parent %s not to be a temp dir", outsideDir)
 	}
 
 	customTemp := createPluginTestDir(t, "custom-temp-*")

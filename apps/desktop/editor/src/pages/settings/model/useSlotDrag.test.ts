@@ -259,17 +259,20 @@ describe('a drag of a row of a slot that is abandoned', () => {
     expect(page.isLifted('a', 0)).toBe(true)
     expect(page.drag.isPressed(group)).toBe(true)
 
-    // Cancelling with pointercancel clears lifted and pressed state.
+    // Cancelling with pointercancel clears lifted immediately and pressed on the next frame.
     page.pointer('pointercancel', 44)
     expect(page.isLifted('a', 0)).toBe(false)
+    page.frame()
     expect(page.drag.isPressed(group)).toBe(false)
 
-    // Committing also clears lifted and pressed state.
+    // Committing clears lifted and pressed state after the settle frames.
     page.press(0, 14)
     page.pointer('pointermove', 30)
     page.pointer('pointermove', 44)
     expect(page.isLifted('a', 0)).toBe(true)
     page.pointer('pointerup', 44)
+    page.frame()
+    page.frame()
     expect(page.isLifted('a', 0)).toBe(false)
     expect(page.drag.isPressed(group)).toBe(false)
     page.scope.stop()
@@ -277,7 +280,7 @@ describe('a drag of a row of a slot that is abandoned', () => {
 
   it('aborts during pointermove when a row key changes at the same length or list grows', () => {
     const rows: SlotRow[] = [entry('a'), entry('b'), entry('c')]
-    const { clock } = createClock()
+    const { clock, frame } = createClock()
     const { rows: dom } = createList(3)
     const move = vi.fn((): readonly SlotRow[] => rows)
     const scope = effectScope()
@@ -295,23 +298,29 @@ describe('a drag of a row of a slot that is abandoned', () => {
       window.dispatchEvent(new PointerEvent('pointermove', { clientY: 44, pointerId: 1 }))
     }
 
-    // Same length, different key at index 1 -> aborts without calling move.
+    // Same length, different key at index 1 -> aborts during pointermove before pointerup.
     startDrag()
     rows[1] = entry('z')
     window.dispatchEvent(
       new PointerEvent('pointermove', { clientY: 46, pointerId: 1, bubbles: true }),
     )
+    expect(drag.getRowClass(group, 'a')['plugin-slots__row--lifted']).not.toBe(true)
+    frame()
+    expect(drag.isPressed(group)).toBe(false)
     window.dispatchEvent(
       new PointerEvent('pointerup', { clientY: 46, pointerId: 1, bubbles: true }),
     )
     expect(move).not.toHaveBeenCalled()
 
-    // Appended row (prefix unchanged, length changed) -> aborts without calling move.
+    // Appended row (prefix unchanged, length changed) -> aborts during pointermove before pointerup.
     startDrag()
     rows.push(entry('d'))
     window.dispatchEvent(
       new PointerEvent('pointermove', { clientY: 46, pointerId: 1, bubbles: true }),
     )
+    expect(drag.getRowClass(group, 'a')['plugin-slots__row--lifted']).not.toBe(true)
+    frame()
+    expect(drag.isPressed(group)).toBe(false)
     window.dispatchEvent(
       new PointerEvent('pointerup', { clientY: 46, pointerId: 1, bubbles: true }),
     )

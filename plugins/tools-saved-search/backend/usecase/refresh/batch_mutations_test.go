@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -245,76 +246,78 @@ func TestListDueSearchesWatchedPriorityAndCheckDueSearchBranches(t *testing.T) {
 }
 
 func TestScheduleWakeAtSelectionAndTimerFires(t *testing.T) {
-	now := getUnitTime()
-	rig := newFakeRig(10)
-	defer rig.runner.timers.set(unitVault, 0, nil)
-	rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
-	rig.setSearchNote(unitPathB, unitIDB, unitQueryB)
+	synctest.Test(t, func(t *testing.T) {
+		now := getUnitTime()
+		rig := newFakeRig(10)
+		defer rig.runner.timers.set(unitVault, 0, nil)
+		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
+		rig.setSearchNote(unitPathB, unitIDB, unitQueryB)
 
-	// A is stale with 10m cooldown (runAt = now+10m); B is fresh (runAt = 0).
-	staleA := newEmptyRecord(unitPathA)
-	staleA.QueryHash = resultcache.HashText(unitQueryA)
-	staleA.ComputedAt = now
-	staleTime := now
-	staleA.StaleSince = &staleTime
-	rig.setRecord(unitIDA+".json", staleA)
+		// A is stale with 10m cooldown (runAt = now+10m); B is fresh (runAt = 0).
+		staleA := newEmptyRecord(unitPathA)
+		staleA.QueryHash = resultcache.HashText(unitQueryA)
+		staleA.ComputedAt = now
+		staleTime := now
+		staleA.StaleSince = &staleTime
+		rig.setRecord(unitIDA+".json", staleA)
 
-	freshB := newEmptyRecord(unitPathB)
-	freshB.QueryHash = resultcache.HashText(unitQueryB)
-	freshB.ComputedAt = now
-	rig.setRecord(unitIDB+".json", freshB)
+		freshB := newEmptyRecord(unitPathB)
+		freshB.QueryHash = resultcache.HashText(unitQueryB)
+		freshB.ComputedAt = now
+		rig.setRecord(unitIDB+".json", freshB)
 
-	if err := rig.runner.RunDue(t.Context(), unitVault); err != nil {
-		t.Fatal(err)
-	}
-	rig.runner.timers.mu.Lock()
-	hasTimer := rig.runner.timers.timers[unitVault] != nil
-	rig.runner.timers.mu.Unlock()
-	if !hasTimer {
-		t.Fatal("expected timer scheduled when stale search waits before fresh search")
-	}
+		if err := rig.runner.RunDue(t.Context(), unitVault); err != nil {
+			t.Fatal(err)
+		}
+		rig.runner.timers.mu.Lock()
+		hasTimer := rig.runner.timers.timers[unitVault] != nil
+		rig.runner.timers.mu.Unlock()
+		if !hasTimer {
+			t.Fatal("expected timer scheduled when stale search waits before fresh search")
+		}
 
-	// Clearing all waits stops the timer.
-	rig.runner.schedule(t.Context(), unitVault, time.Time{})
-	rig.runner.timers.mu.Lock()
-	stillHasTimer := rig.runner.timers.timers[unitVault] != nil
-	rig.runner.timers.mu.Unlock()
-	if stillHasTimer {
-		t.Fatal("expected timer cleared when wakeAt is zero")
-	}
+		// Clearing all waits stops the timer.
+		rig.runner.schedule(t.Context(), unitVault, time.Time{})
+		rig.runner.timers.mu.Lock()
+		stillHasTimer := rig.runner.timers.timers[unitVault] != nil
+		rig.runner.timers.mu.Unlock()
+		if stillHasTimer {
+			t.Fatal("expected timer cleared when wakeAt is zero")
+		}
 
-	// Now make B watched and stale at now-1s so B's runAt (now+1s) is earlier than A's (now+10m).
-	_, stopB := rig.runner.Watch(unitVault, unitPathB)
-	defer stopB()
-	staleBTime := now.Add(-time.Second)
-	freshB.ComputedAt = now.Add(-time.Minute)
-	freshB.StaleSince = &staleBTime
-	rig.setRecord(unitIDB+".json", freshB)
+		// Now make B watched and stale at now-1s so B's runAt (now+1s) is earlier than A's (now+10m).
+		_, stopB := rig.runner.Watch(unitVault, unitPathB)
+		defer stopB()
+		staleBTime := now.Add(-time.Second)
+		freshB.ComputedAt = now.Add(-time.Minute)
+		freshB.StaleSince = &staleBTime
+		rig.setRecord(unitIDB+".json", freshB)
 
-	logged := make(chan string, 1)
-	rig.log.onDebug = func(msg string) {
+		logged := make(chan string, 1)
+		rig.log.onDebug = func(msg string) {
+			select {
+			case logged <- msg:
+			default:
+			}
+		}
+
+		if err := rig.runner.RunDue(t.Context(), unitVault); err != nil {
+			t.Fatal(err)
+		}
+		// Cause the timer's RunDue call to fail so its debug log proves the callback ran.
+		rig.notes.mu.Lock()
+		rig.notes.listErr = errors.New("timer run failed")
+		rig.notes.mu.Unlock()
+
 		select {
-		case logged <- msg:
-		default:
+		case msg := <-logged:
+			if msg != "saved search: run the due searches at the end of the cooldown" {
+				t.Errorf("timer log = %q, want cooldown debug message", msg)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("timer did not fire for earlier watched wakeAt")
 		}
-	}
-
-	if err := rig.runner.RunDue(t.Context(), unitVault); err != nil {
-		t.Fatal(err)
-	}
-	// Cause the timer's RunDue call to fail so its debug log proves the callback ran.
-	rig.notes.mu.Lock()
-	rig.notes.listErr = errors.New("timer run failed")
-	rig.notes.mu.Unlock()
-
-	select {
-	case msg := <-logged:
-		if msg != "saved search: run the due searches at the end of the cooldown" {
-			t.Errorf("timer log = %q, want cooldown debug message", msg)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("timer did not fire for earlier watched wakeAt")
-	}
+	})
 }
 
 func TestRunBatchErrorsCancellationAndRunQueuedSearch(t *testing.T) {
