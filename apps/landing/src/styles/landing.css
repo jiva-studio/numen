@@ -1633,17 +1633,22 @@ h2 {
 
 .pricing__buy .button {
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0;
   width: 11.2rem;
   padding: 0.6rem 0.5rem;
 }
 
 .pricing__buy .button b {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
   font-weight: 800;
+  line-height: 1.2;
 }
 
 .pricing__buy .button span {
   font-size: 0.72rem;
+  line-height: 1.2;
   white-space: nowrap;
   font-weight: 600;
   opacity: 0.75;
