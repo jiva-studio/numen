@@ -197,6 +197,7 @@ export const createSettingsApi = (
           settingsTabs: p.settingsTabs.map((one) => ({ id: one.id, title: one.title })),
           settingGroups: p.settingGroups.map((one) => ({ id: one.id, title: one.title })),
           contributions: readContributions(p.contributions),
+          ...(p.compute && { compute: { accelerator: p.compute.accelerator, threads: p.compute.threads } }),
           isOffByDefault: p.isOffByDefault,
           settings: p.settings.map(readPluginSetting),
         })),

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * One plugin of the plugin list: a navigation row with the category icon, the name and the
- * description, a state label when the plugin is not installed or has an error or a warning, and a
- * context menu to enable, disable or open the plugin.
+ * description, a label when the plugin is not installed or an icon of its severity when it has an
+ * error or a warning, and a context menu to enable, disable or open the plugin.
  */
 import { computed, ref } from 'vue'
+import { TriangleAlert } from '@lucide/vue'
 import { Menu, type MenuItem } from '@numen/ui'
 import { getPluginCategory } from './filter'
 import NavigationRow from './NavigationRow.vue'
@@ -70,12 +71,15 @@ function onChooseMenuItem(id: string): void {
   >
     <template v-if="hasStateLabel(pluginState)" #trail>
       <span
-        v-if="hasStateLabel(pluginState)"
+        v-if="pluginState === 'warning' || pluginState === 'error'"
         class="plugin-row__state"
         :class="`plugin-row__state--${pluginState}`"
+        role="img"
+        :aria-label="words.pluginState[pluginState]"
       >
-        {{ words.pluginState[pluginState] }}
+        <TriangleAlert :size="16" :stroke-width="1.75" aria-hidden="true" />
       </span>
+      <span v-else class="plugin-row__state">{{ words.pluginState[pluginState] }}</span>
     </template>
   </NavigationRow>
   <Menu
@@ -91,6 +95,7 @@ function onChooseMenuItem(id: string): void {
 
 <style scoped>
 .plugin-row__state {
+  display: inline-flex;
   color: var(--numen-hushed);
 }
 
@@ -99,6 +104,6 @@ function onChooseMenuItem(id: string): void {
 }
 
 .plugin-row__state--warning {
-  color: var(--numen-ink);
+  color: var(--numen-caution-fg);
 }
 </style>

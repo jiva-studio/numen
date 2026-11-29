@@ -93,6 +93,7 @@ func (r *Registry) GetPluginInfos() []plugindomain.Info {
 			SettingGroups:  slices.Clone(p.Manifest.SettingGroups),
 			Contributions:  r.listContributions(p.Manifest),
 			IsOffByDefault: p.Manifest.IsOffByDefault,
+			Compute:        p.Manifest.Compute,
 		})
 	}
 	return result

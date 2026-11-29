@@ -25,6 +25,7 @@ const manifest = JSON.parse(
   readonly name: string
   readonly targets: readonly string[]
   readonly permissions: readonly string[]
+  readonly isOffByDefault?: boolean
   readonly activationEvents?: readonly string[]
   readonly backend?: unknown
   readonly frontend?: unknown
@@ -65,6 +66,10 @@ describe('the manifest', () => {
 
   it('asks only to read the vault', () => {
     expect(manifest.permissions).toStrictEqual(['vault:read'])
+  })
+
+  it('starts off by default', () => {
+    expect(manifest.isOffByDefault).toBe(true)
   })
 })
 

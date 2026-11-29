@@ -12,6 +12,7 @@
     "slots": [{ "slot": "plexGraph.node", "view": "headings", "title": "Headings list" }]
   },
   "permissions": ["vault:read"],
+  "isOffByDefault": true,
   "settings": [
     {
       "key": "headingLimit",

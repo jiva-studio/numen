@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package numen.v1;
 
+import "numen/v1/plugin.proto";
+
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
 
 // HostProcessService is the process of a plugin, as the plugin ends it. The host endpoint names the plugin by
@@ -12,8 +14,19 @@ service HostProcessService {
   // that holds a lease as soon as it returns the last. A lease taken after
   // the call cancels it. A plugin with no process answers success.
   rpc ReleaseProcess(ReleaseProcessRequest) returns (ReleaseProcessResponse);
+
+  // ReportModelProviders reports the providers of the process's currently open model stages.
+  rpc ReportModelProviders(ReportModelProvidersRequest) returns (ReportModelProvidersResponse);
 }
 
 message ReleaseProcessRequest {}
 
 message ReleaseProcessResponse {}
+
+message ReportModelProvidersRequest {
+  repeated ModelProvider providers = 1;
+  // Increases with each change to the open stages for this process.
+  uint64 revision = 2;
+}
+
+message ReportModelProvidersResponse {}

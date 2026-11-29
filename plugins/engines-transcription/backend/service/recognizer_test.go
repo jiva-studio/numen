@@ -15,7 +15,7 @@ func (c *closeErrors) ReportCloseError(err error) { c.errs = append(c.errs, err)
 
 func TestTheRecognizerTranscribesThroughTheEngine(t *testing.T) {
 	reported := &closeErrors{}
-	holder := model.NewHolder(settings.NewDefaultConfig(), newOpener(engine.NewRuntime(), true, nil), reported)
+	holder := model.NewHolder(settings.NewDefaultConfig(), newOpener(engine.NewRuntime(), true, nil, nil), reported)
 
 	recognizer, err := holder.GetRecognizer(t.Context())
 	if err != nil {

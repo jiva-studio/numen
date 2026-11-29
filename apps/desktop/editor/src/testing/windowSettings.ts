@@ -49,6 +49,7 @@ export function createWindowSettingsPart(deps: WindowSettingsDeps) {
       keyFile: configuration.keyFile,
       listFiles: api.vault.file.listFiles,
       listCatalog: api.plugins.listCatalog,
+      processes: api.plugins.processes,
       readReadme: api.plugins.readReadme,
       listRowOptions: configuration.connection.listRowOptions,
     },

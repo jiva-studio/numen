@@ -22,6 +22,7 @@ const PLUGINS: readonly PluginProcess[] = [
   {
     pluginId: 'org.example.atlas',
     pluginName: 'Atlas',
+    modelProviders: [],
     startTime: NOW - 42 * MINUTE,
     lastUseTime: NOW - 2_000,
     leaseCount: 2,
@@ -36,6 +37,7 @@ const PLUGINS: readonly PluginProcess[] = [
   {
     pluginId: 'org.example.gazette',
     pluginName: 'Gazette',
+    modelProviders: [],
     startTime: NOW - 5 * MINUTE,
     lastUseTime: NOW - 57_000,
     leaseCount: 0,
@@ -48,6 +50,7 @@ const PLUGINS: readonly PluginProcess[] = [
   {
     pluginId: 'org.example.ledger',
     pluginName: 'Ledger',
+    modelProviders: [],
     startTime: NOW - 3 * 60 * MINUTE,
     lastUseTime: NOW - 3 * MINUTE - 10_000,
     leaseCount: 0,
@@ -60,6 +63,7 @@ const PLUGINS: readonly PluginProcess[] = [
   {
     pluginId: 'org.example.maps',
     pluginName: 'Maps',
+    modelProviders: [],
     startTime: NOW - 20 * MINUTE,
     lastUseTime: NOW - 4_000,
     leaseCount: 1,
@@ -72,6 +76,7 @@ const PLUGINS: readonly PluginProcess[] = [
   {
     pluginId: 'org.example.words',
     pluginName: 'Words',
+    modelProviders: [],
     startTime: NOW - 3 * 60 * MINUTE,
     lastUseTime: NOW - 3 * 60 * MINUTE,
     leaseCount: 1,
@@ -108,7 +113,7 @@ const getRowOf = (popover: HTMLElement, name: string) =>
 
 /**
  * The item counts five plugins; the list gives each one line: a dot for in use or idle, the name,
- * the worst health item of an unhealthy plugin, and the time until an idle one stops.
+ * a severity icon of an unhealthy plugin, and the time until an idle one stops.
  */
 export const Open: Story = {
   play: async ({ canvasElement }) => {
@@ -136,12 +141,13 @@ export const Open: Story = {
       'org.example.ledger Running for 3h 00m',
     )
 
-    const maps = within(getRowOf(popover, 'Maps'))
-    const health = maps.getByText(
-      'The map server does not answer since the last restart of the tile service',
-    )
-    await expect(health).toBeVisible()
-    await expect(health).not.toHaveAttribute('title')
+    const mapsRow = getRowOf(popover, 'Maps')
+    const maps = within(mapsRow)
+    const message = 'The map server does not answer since the last restart of the tile service'
+    await expect(maps.getByRole('img', { name: 'Error' })).toBeVisible()
+    await expect(maps.queryByText(message)).toBeNull()
+    await userEvent.click(mapsRow)
+    await expect(maps.getByText(message)).toBeVisible()
 
     const words = getRowOf(popover, 'Words')
     await expect(within(words).getByText('in core')).toBeVisible()

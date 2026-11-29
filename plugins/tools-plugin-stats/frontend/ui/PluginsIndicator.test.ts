@@ -9,6 +9,7 @@ const NOW = 1_700_000_600_000
 const ATLAS: PluginProcess = {
   pluginId: 'org.example.atlas',
   pluginName: 'Atlas',
+  modelProviders: [],
   startTime: NOW - 600_000,
   lastUseTime: NOW - 65_000,
   leaseCount: 0,
@@ -91,7 +92,7 @@ describe('the running plugins indicator', () => {
     wrapper.unmount()
   })
 
-  it('writes the worst health item of an unhealthy plugin and nothing for a healthy one', async () => {
+  it('marks an unhealthy plugin by its severity and shows the health item in the expanded row', async () => {
     const sick = {
       ...ATLAS,
       pluginId: 'org.example.maps',
@@ -104,9 +105,13 @@ describe('the running plugins indicator', () => {
     const [atlas, maps] = wrapper.findAll('.plugin-popover__plugin')
 
     expect(atlas?.find('.plugin-popover__health').exists()).toBe(false)
-    const health = maps?.find('.plugin-popover__health')
-    expect(health?.text()).toBe('The map server does not answer')
-    expect(health?.attributes('title')).toBeUndefined()
+    const mark = maps?.find('.plugin-popover__health')
+    expect(mark?.attributes('aria-label')).toBe('Error')
+    expect(maps?.text()).not.toContain('The map server does not answer')
+    await maps?.trigger('click')
+    expect(maps?.find('.plugin-popover__holders').text()).toContain(
+      'The map server does not answer',
+    )
     wrapper.unmount()
   })
 

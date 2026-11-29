@@ -44,6 +44,7 @@ export function registerSettingsPage(deps: SettingsPageDeps): void {
       keyFile: api.configuration.keyFile,
       listFiles: api.vault.file.listFiles,
       listCatalog: api.plugins.listCatalog,
+      processes: api.plugins.processes,
       readReadme: api.plugins.readReadme,
       listRowOptions: api.configuration.connection.listRowOptions,
     },

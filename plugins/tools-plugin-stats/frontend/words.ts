@@ -18,6 +18,7 @@ export const WORDS = {
   stopsNowHint: 'Stops at the next check; the core looks for idle plugins every 30 seconds',
   inCore: 'in core',
   inCoreHint: 'Runs inside the core',
+  health: { ok: 'Healthy', warning: 'Warning', error: 'Error' },
   startedBy: 'Started by',
   heldBy: 'Held by',
   notHeld: 'Not held',

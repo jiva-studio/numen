@@ -32,4 +32,5 @@ type Info struct {
 	SettingGroups  []manifest.SettingGroup
 	Contributions  []Contribution
 	IsOffByDefault bool
+	Compute        *manifest.Compute
 }

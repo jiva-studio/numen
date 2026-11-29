@@ -38,6 +38,7 @@ Two things are not settings and are not in here: which files count as notes, and
 | | | |
 | --- | --- | --- |
 | `profile` | text | how much of the hardware indexing and models may use. One of `eco`, `low`, `balanced`, `high`, `maximum`. |
+| `provider` | text | auto keeps the default of each engine. A model-specific provider or NUMEN_ONNX_PROVIDER takes precedence. An open session keeps its provider until it closes. One of `auto`, `cpu`, `coreml`, `cuda`, `directml`, `rocm`. |
 | `disableDmabufRenderer` | yes or no | on Linux the webview can pass finished frames to the screen through GPU buffers (DMABUF, the fastest way) or through ordinary memory. With this on, ordinary memory is used, which avoids drawing faults some graphics drivers and webview versions show, such as flicker, stale frames and vanishing elements, at the cost of a little more processor time on large repaints. Applies after a restart; has effect on Linux only. |
 
 ### `app.editor`
@@ -221,6 +222,7 @@ The settings of the plugin LLM Proofreading.
 
 | | | |
 | --- | --- | --- |
+| `proofreadAutomatically` | yes or no | proofread every transcript and recognized text that has none. |
 | `connections` | text | services and agents, tried in order until one answers. |
 | `batchSize` | a number | lines per model request. From 1 to 500. |
 | `overlap` | a number | lines shared by neighboring batches. From 0 to 100. |

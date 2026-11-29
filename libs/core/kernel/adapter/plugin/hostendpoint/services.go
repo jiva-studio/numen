@@ -146,7 +146,7 @@ type Callers struct {
 	Lent         *Services
 	GetTools     func() PluginTools
 	Health       HealthCalls
-	Processes    ProcessRelease
+	Processes    ProcessCalls
 	Files        FileTypes
 	CallCancels  *searchcancel.Searches
 }
@@ -178,6 +178,37 @@ type FileTypes interface {
 // lease, and else once it holds none. A host without it answers that it does not stop plugins on request.
 type ProcessRelease interface {
 	ReleaseProcess(ctx context.Context, pluginID string)
+}
+
+// ModelProviderReport records the providers of the running model stages of a plugin process.
+type ModelProviderReport interface {
+	SetModelProviders(pluginID, token string, revision uint64, rows []plugin.ModelProvider) bool
+}
+
+// ProcessCalls is what a plugin reports about its own process. A host without them answers that it does
+// not manage plugin processes on request.
+type ProcessCalls interface {
+	ReleaseProcess(ctx context.Context, pluginID string)
+	ReportModelProviders(pluginID, token string, revision uint64, rows []plugin.ModelProvider) bool
+}
+
+// ProcessUseCases serves ProcessCalls with the host's process release and model provider store.
+type ProcessUseCases struct {
+	Release   ProcessRelease
+	Providers ModelProviderReport
+}
+
+func (p ProcessUseCases) ReleaseProcess(ctx context.Context, pluginID string) {
+	if p.Release != nil {
+		p.Release.ReleaseProcess(ctx, pluginID)
+	}
+}
+
+func (p ProcessUseCases) ReportModelProviders(pluginID, token string, revision uint64, rows []plugin.ModelProvider) bool {
+	if p.Providers == nil {
+		return false
+	}
+	return p.Providers.SetModelProviders(pluginID, token, revision, rows)
 }
 
 // HealthReport puts a health item in the list as the plugin's. It returns plugin.ErrInvalidHealth for an

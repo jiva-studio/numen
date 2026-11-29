@@ -66,7 +66,11 @@ func DefaultTitles() Titles {
 }
 
 func DefaultPerformance() Performance {
-	return Performance{Profile: getAppString(keyProfile), DisableDmabufRenderer: getAppBool(keyDisableDmabufRenderer)}
+	return Performance{
+		Profile:               getAppString(keyProfile),
+		Provider:              getAppString(keyProvider),
+		DisableDmabufRenderer: getAppBool(keyDisableDmabufRenderer),
+	}
 }
 
 // GetPath is where the settings live.
