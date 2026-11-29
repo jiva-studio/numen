@@ -297,7 +297,10 @@ jobs:
           path: ${{ runner.temp }}
 
       - name: Unpack the build
-        run: cd "$RUNNER_TEMP" && tar -xf e2e-build.tar -C "$GITHUB_WORKSPACE"
+        run: |
+          archive="$RUNNER_TEMP/e2e-build.tar"
+          if command -v cygpath > /dev/null; then archive=$(cygpath -u "$archive"); fi
+          tar -xf "$archive"
 
       - name: Record the screen of the system
         if: ${{ matrix.capture == 'gdigrab' }}
