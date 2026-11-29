@@ -22,8 +22,9 @@
 .sync-card__group {
   margin: 0;
   padding-block: var(--numen-inset-wide) 0;
-  font-size: var(--numen-font-size);
+  font-size: var(--numen-text-2);
   font-weight: 600;
+  color: var(--numen-ink);
 }
 
 .sync-card__list {
@@ -133,7 +134,7 @@
 
 .sync-row__detail {
   color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
+  font-size: var(--numen-text-2);
 }
 
 .sync-field {
