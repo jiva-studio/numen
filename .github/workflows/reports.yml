@@ -317,6 +317,7 @@ jobs:
         working-directory: tests/acceptance/desktop
         env:
           GUEST_ENGINES: ${{ matrix.engines }}
+          GUEST_CAPTURE: ${{ matrix.capture }}
           PLAYWRIGHT_VIDEO: '1'
           PWTEST_BLOB_DO_NOT_REMOVE: '1'
           NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY: ${{ secrets.NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY }}
@@ -325,6 +326,7 @@ jobs:
           read -ra features <<< "$FEATURES"
           projects=()
           for engine in "${engines[@]}"; do projects+=("--project=$engine"); done
+          if [ -n "${GUEST_CAPTURE:-}" ]; then projects+=(--headed); fi
           if [ "${#features[@]}" -gt 0 ]; then projects+=(--pass-with-no-tests); fi
           npm run acceptance:live -- --workers=1 "${projects[@]}" "${features[@]}"
 

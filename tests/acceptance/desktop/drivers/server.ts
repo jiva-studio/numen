@@ -4,7 +4,7 @@
  * e2e server has, so nothing reaches the network. Only the binary and the plugins are shared with
  * the other servers.
  */
-import { spawn, type ChildProcess } from 'node:child_process'
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { createHash, X509Certificate } from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -247,7 +247,11 @@ export class Server {
   }
 
   readLog(): string {
-    return fs.readFileSync(path.join(this.state, 'server.log'), 'utf8')
+    const serverLog = fs.readFileSync(path.join(this.state, 'server.log'), 'utf8')
+    const folder = path.join(this.getSettingsFolder(), 'logs')
+    if (!fs.existsSync(folder)) return serverLog
+    const files = fs.readdirSync(folder).filter((name) => name.endsWith('.jsonl')).sort()
+    return [serverLog, ...files.map((name) => `--- ${name}\n${fs.readFileSync(path.join(folder, name), 'utf8')}`)].join('\n')
   }
 
   /** Ends the binary and starts it again over the same state, which opens the vault it had open. */
@@ -404,7 +408,15 @@ export class Server {
     if (child === undefined || child.exitCode !== null) return
     child.removeAllListeners('exit')
     const ended = new Promise((resolve) => child.once('exit', resolve))
-    child.kill('SIGTERM')
+    if (process.platform === 'win32' && child.pid !== undefined) {
+      try {
+        execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+      } catch {
+        child.kill()
+      }
+    } else {
+      child.kill('SIGTERM')
+    }
     await ended
     if (child.pid !== undefined) freeFromRemoval('pid', child.pid)
   }
