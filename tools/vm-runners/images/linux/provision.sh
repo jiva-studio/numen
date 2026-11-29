@@ -93,7 +93,7 @@ log "installing playwright browsers"
 sudo mkdir -p "$browsers_path"
 sudo env PATH="$node_home/bin:$PATH" PLAYWRIGHT_BROWSERS_PATH="$browsers_path" \
   npx --yes "playwright@$PLAYWRIGHT_VERSION" install chromium
-sudo chmod -R a+rX "$browsers_path"
+sudo chown -R "$runner_user" "$browsers_path"
 
 log "installing the actions runner $RUNNER_VERSION"
 case "$node_arch" in

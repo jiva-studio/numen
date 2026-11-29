@@ -102,7 +102,7 @@ func (s *Scaler) runJob(ctx context.Context, name string) {
 		_ = s.Client.RemoveRunner(ctx, int64(jit.Runner.ID))
 		return
 	}
-	logger.Info("runner ended")
+	logger.Info("runner ended", "log", s.Guest.ReadRunnerLog(context.WithoutCancel(ctx), s.Backend, instance))
 }
 
 func (s *Scaler) Shutdown() {

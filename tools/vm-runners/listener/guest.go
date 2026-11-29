@@ -10,6 +10,7 @@ import (
 type Guest interface {
 	StartRunner(ctx context.Context, backend Backend, instance Instance, jitConfig string) error
 	IsRunnerDone(ctx context.Context, backend Backend, instance Instance) (bool, error)
+	ReadRunnerLog(ctx context.Context, backend Backend, instance Instance) string
 }
 
 type WindowsGuest struct {
@@ -44,11 +45,26 @@ func (g WindowsGuest) StartRunner(ctx context.Context, backend Backend, instance
 }
 
 func (g WindowsGuest) IsRunnerDone(ctx context.Context, backend Backend, instance Instance) (bool, error) {
-	out, err := backend.RunCommand(ctx, instance, fmt.Sprintf(`schtasks /query /tn %s /fo csv /nh`, windowsTask), "")
+	out, err := backend.RunCommand(ctx, instance, fmt.Sprintf(`schtasks /query /tn %s /v /fo list`, windowsTask), "")
 	if err != nil {
 		return false, err
 	}
-	return !strings.Contains(out, `"Running"`), nil
+	return hasTaskFinished(out), nil
+}
+
+const taskNeverRan = "267011"
+
+func hasTaskFinished(listing string) bool {
+	var status, lastResult string
+	for _, line := range strings.Split(listing, "\n") {
+		if value, found := strings.CutPrefix(strings.TrimSpace(line), "Status:"); found {
+			status = strings.TrimSpace(value)
+		}
+		if value, found := strings.CutPrefix(strings.TrimSpace(line), "Last Result:"); found {
+			lastResult = strings.TrimSpace(value)
+		}
+	}
+	return status == "Ready" && lastResult != "" && lastResult != taskNeverRan
 }
 
 type PosixGuest struct {
@@ -67,7 +83,7 @@ func (g PosixGuest) StartRunner(ctx context.Context, backend Backend, instance I
 	background := "nohup sh -c " + quoteShellText(launch) + " > /tmp/runner.log 2>&1 &"
 	script := "cat > /tmp/jit.txt && " + background
 	if g.InSession {
-		script = "cat > /tmp/jit.txt && sudo launchctl asuser \"$(id -u)\" sh -c " + quoteShellText(background)
+		script = "cat > /tmp/jit.txt && sudo launchctl asuser \"$(id -u)\" sudo -u \"$(id -un)\" -H sh -c " + quoteShellText(background)
 	}
 	if out, err := backend.RunCommand(ctx, instance, script, jitConfig); err != nil {
 		return fmt.Errorf("start the runner: %w: %s", err, strings.TrimSpace(out))
@@ -99,4 +115,15 @@ func waitForRunnerEnd(ctx context.Context, guest Guest, backend Backend, instanc
 		}
 	}
 	return fmt.Errorf("the runner did not end in %s", limit)
+}
+
+func (g WindowsGuest) ReadRunnerLog(ctx context.Context, backend Backend, instance Instance) string {
+	script := fmt.Sprintf(`Get-ChildItem '%s\_diag\Runner_*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Tail 20; schtasks /query /tn %s /v /fo list | Select-String 'Last Result|Status'`, g.RunnerDir, windowsTask)
+	out, _ := backend.RunCommand(ctx, instance, script, "")
+	return strings.TrimSpace(out)
+}
+
+func (g PosixGuest) ReadRunnerLog(ctx context.Context, backend Backend, instance Instance) string {
+	out, _ := backend.RunCommand(ctx, instance, "tail -n 20 /tmp/runner.log; ls "+g.RunnerDir+"/_diag 2>/dev/null | tail -3", "")
+	return strings.TrimSpace(out)
 }

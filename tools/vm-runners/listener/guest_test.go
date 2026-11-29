@@ -46,3 +46,21 @@ func TestMacGuestStartsTheRunnerInTheSessionOfTheUser(t *testing.T) {
 		t.Errorf("the configuration is not sent on the input: %q", backend.input[len(backend.input)-1])
 	}
 }
+
+func TestHasTaskFinishedWaitsForTheRunnerToRunAndEnd(t *testing.T) {
+	cases := []struct {
+		name, listing string
+		want          bool
+	}{
+		{"never ran", "Status:    Ready\r\nLast Result:    267011", false},
+		{"queued", "Status:    Queued\r\nLast Result:    0", false},
+		{"running", "Status:    Running\r\nLast Result:    267009", false},
+		{"ended", "Status:    Ready\r\nLast Result:    0", true},
+		{"no output", "", false},
+	}
+	for _, c := range cases {
+		if got := hasTaskFinished(c.listing); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
