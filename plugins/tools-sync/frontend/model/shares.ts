@@ -10,7 +10,9 @@ import { folderSharesClient, shareInboxClient } from '../api/wire'
 import { WORDS as words } from '../words'
 import { getShortFingerprint } from '../lib/fingerprint'
 import { createPoller } from './polling'
-import { getErrorMessage } from './vaults'
+import { getFailureCode } from '../api/subscription'
+import { REQUIREMENT_UNMET } from '../api/call'
+import { getErrorMessage, isServerAway } from './vaults'
 
 const REFRESH_MS = 2000
 
@@ -66,6 +68,19 @@ const getGivenRow = (share: SharedFolder): GivenRow => ({
     })),
 })
 
+export interface LoadFailure {
+  readonly kind: 'noIdentity' | 'unreachable' | 'other'
+  readonly text: string
+}
+
+const getLoadFailure = (failure: unknown): LoadFailure => {
+  if (getFailureCode(failure) === REQUIREMENT_UNMET) {
+    return { kind: 'noIdentity', text: words.noIdentity }
+  }
+  if (isServerAway(failure)) return { kind: 'unreachable', text: words.sharedServerUnreachable }
+  return { kind: 'other', text: getErrorMessage(failure) }
+}
+
 export interface SharesViewOptions {
   readonly given?: FolderSharesClient | undefined
   readonly received?: ReceivedSharesClient | undefined
@@ -78,7 +93,7 @@ export function createSharesView(options: SharesViewOptions = {}) {
   const gives = ref<readonly GivenRow[]>([])
   const receives = ref<readonly ReceivedRow[]>([])
   const error = ref('')
-  const isUnavailable = ref(false)
+  const loadFailure = ref<LoadFailure | null>(null)
   const pendingLeave = ref<ReceivedRow | null>(null)
   const poller = createPoller(options.refreshMs ?? REFRESH_MS, fail)
 
@@ -94,13 +109,13 @@ export function createSharesView(options: SharesViewOptions = {}) {
       gives.value = shared.map(getGivenRow)
       receives.value = taken.map(getReceivedRow)
       error.value = ''
-      isUnavailable.value = false
+      loadFailure.value = null
       const isBusy =
         shared.some((one) => one.state === 'creating') ||
         taken.some((one) => one.state === 'receiving')
       if (isBusy) poller.runAgain(load)
-    } catch {
-      isUnavailable.value = true
+    } catch (failure) {
+      loadFailure.value = getLoadFailure(failure)
     }
   }
 
@@ -117,7 +132,7 @@ export function createSharesView(options: SharesViewOptions = {}) {
     gives,
     receives,
     error,
-    isUnavailable,
+    loadFailure,
     load,
     fail,
     removeAccess: (row: GivenRow, device: DeviceRow): Promise<void> =>

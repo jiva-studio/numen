@@ -121,17 +121,26 @@ describe('the page of the shared folders', () => {
     expect(received.leaveShare).not.toHaveBeenCalled()
   })
 
-  it('is unavailable, with no error text, when the list fails, and recovers on the next load', async () => {
-    const { given, view } = createClients()
-    vi.mocked(given.listShares).mockRejectedValueOnce(new ReportedError('No identity'))
+  it.each([
+    ['requirement_unmet', 'noIdentity', 'No identity on this device'],
+    ['unavailable', 'unreachable', "Can't reach the sync server"],
+    ['internal', 'other', 'The vault index is damaged'],
+  ])(
+    'names the failure of code %s as %s, with no error text, and recovers on the next load',
+    async (code, kind, text) => {
+      const { given, view } = createClients()
+      vi.mocked(given.listShares).mockRejectedValueOnce(
+        Object.assign(new ReportedError('The vault index is damaged'), { code }),
+      )
 
-    await view.load()
+      await view.load()
 
-    expect(view.isUnavailable).toBe(true)
-    expect(view.error).toBe('')
+      expect(view.loadFailure).toEqual({ kind, text })
+      expect(view.error).toBe('')
 
-    await view.load()
+      await view.load()
 
-    expect(view.isUnavailable).toBe(false)
-  })
+      expect(view.loadFailure).toBeNull()
+    },
+  )
 })
