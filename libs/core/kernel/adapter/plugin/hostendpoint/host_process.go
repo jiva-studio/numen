@@ -47,7 +47,8 @@ func (e *processEndpoint) ReportModelProviders(_ context.Context, req *connect.R
 	if err != nil {
 		return nil, err
 	}
-	if e.endpoint.callers.ModelProviders == nil {
+	processes := e.endpoint.callers.Processes
+	if processes == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errNoProcesses)
 	}
 	providers := req.Msg.GetProviders()
@@ -71,7 +72,7 @@ func (e *processEndpoint) ReportModelProviders(_ context.Context, req *connect.R
 		seen[entry] = true
 		rows = append(rows, entry)
 	}
-	if !e.endpoint.callers.ModelProviders(id, strings.TrimPrefix(header, bearerPrefix), req.Msg.GetRevision(), rows) {
+	if !processes.ReportModelProviders(id, strings.TrimPrefix(header, bearerPrefix), req.Msg.GetRevision(), rows) {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errUnknownCaller)
 	}
 	return connect.NewResponse(&v1.ReportModelProvidersResponse{}), nil

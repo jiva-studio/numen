@@ -95,8 +95,7 @@ interface InstallationSettingsDeps {
 }
 
 interface InstallationPluginDeps {
-  processes: InstallationPlugin['processes']
-  api: Pick<SettingsPageApi, 'settings' | 'readReadme'>
+  api: Pick<SettingsPageApi, 'settings' | 'readReadme' | 'processes'>
   rest: SettingsStore
   retry: ReturnType<typeof createPluginRetry>
   getSettingsViews: InstallationPlugin['getSettingsViews']
@@ -194,17 +193,29 @@ function createInstallationSlots(deps: Pick<InstallationPluginDeps, 'rest' | 'ge
   }
 }
 
+function createInstallationPluginViews(
+  deps: Pick<InstallationPluginDeps, 'rest' | 'getSettingsViews'>,
+) {
+  const { rest, getSettingsViews } = deps
+  return {
+    getSettingsViews,
+    getIdentityViews: () => getIdentityViews(rest.state.plugins.value, getSettingsViews),
+  }
+}
+
 function createInstallationDeclared(deps: Pick<InstallationPluginDeps, 'rest'>) {
   const { app, appGroups } = deps.rest.state
   return { app, appGroups }
 }
 
-function createInstallationPlugin(deps: InstallationPluginDeps) {
-  const { api, rest, retry, getSettingsViews, catalogEntries, reportError } = deps
-  const { settings, readReadme } = api
+function createInstallationPlugin(
+  deps: Omit<InstallationPluginDeps, 'getSettingsViews' | 'getSlotGroups'>,
+) {
+  const { api, rest, retry, catalogEntries, reportError } = deps
+  const { settings, readReadme, processes } = api
   return {
     catalog: catalogEntries,
-    processes: deps.processes,
+    processes,
     health: createInstallationHealth(deps.health, reportError),
     retryPlugin: (pluginId: string) => retry.retryPlugin(pluginId),
     choosePath: async (pluginId: string, key: string): Promise<string> => {
@@ -220,8 +231,6 @@ function createInstallationPlugin(deps: InstallationPluginDeps) {
     },
     files: createInstallationPluginFiles(settings, readReadme),
     plugins: rest.state.plugins,
-    getSettingsViews,
-    getIdentityViews: () => getIdentityViews(rest.state.plugins.value, getSettingsViews),
   }
 }
 
@@ -290,6 +299,7 @@ function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
     plugin: {
       ...createInstallationPlugin(deps.plugin),
       ...createInstallationDeclared(deps.plugin),
+      ...createInstallationPluginViews(deps.plugin),
       ...createInstallationSlots(deps.plugin),
     },
     connections: createInstallationConnections(deps.connections, deps.api),
@@ -342,7 +352,6 @@ export function createSettingsPage({
       settings: { appearance, rest, getPlatform, reportError },
       plugin: {
         api,
-        processes: api.processes,
         rest,
         retry,
         getSettingsViews: plugins.getSettingsViews,

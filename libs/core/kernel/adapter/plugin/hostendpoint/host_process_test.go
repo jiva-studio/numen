@@ -38,7 +38,7 @@ func (r *releasedProcesses) list() []string {
 func newProcessClient(t *testing.T, released *releasedProcesses, token string) numenv1connect.HostProcessServiceClient {
 	t.Helper()
 	callers := newCallers().asCallers()
-	callers.Processes = released
+	callers.Processes = ProcessUseCases{Release: released}
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewHostProcessServiceHandler(&processEndpoint{endpoint: &Endpoint{callers: callers}}))
 	server := httptest.NewServer(mux)
@@ -71,16 +71,22 @@ func TestAnUnknownTokenReleasesNothing(t *testing.T) {
 	}
 }
 
+type modelProviderReportFunc func(id, token string, revision uint64, rows []plugin.ModelProvider) bool
+
+func (f modelProviderReportFunc) SetModelProviders(id, token string, revision uint64, rows []plugin.ModelProvider) bool {
+	return f(id, token, revision, rows)
+}
+
 func TestInvalidProviderReportsPreserveTheRunningStages(t *testing.T) {
 	callers := newCallers().asCallers()
 	var stages []plugin.ModelProvider
-	callers.ModelProviders = func(id, token string, _ uint64, rows []plugin.ModelProvider) bool {
+	callers.Processes = ProcessUseCases{Providers: modelProviderReportFunc(func(id, token string, _ uint64, rows []plugin.ModelProvider) bool {
 		if id != "md.numen.a" || token != "token-a" {
 			return false
 		}
 		stages = slices.Clone(rows)
 		return true
-	}
+	})}
 	endpoint := processEndpoint{endpoint: &Endpoint{callers: callers}}
 	report := func(rows ...*v1.ModelProvider) error {
 		req := connect.NewRequest(&v1.ReportModelProvidersRequest{Providers: rows, Revision: 1})

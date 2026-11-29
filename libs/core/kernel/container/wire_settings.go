@@ -119,10 +119,7 @@ func listThemes(c settingsParts) []themedomain.Theme {
 }
 
 func listAppSettings(c settingsParts) []plugindomain.Setting {
-	return settingsusecase.NewListAppSettings(
-		settingsadapter.JSONCodec{}, createSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{},
-		getThemeRegistry(c),
-	).Execute()
+	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, createSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, getThemeRegistry(c)).Execute()
 }
 
 func syncSetting(c settingsParts) naming.SyncSetting {
@@ -138,10 +135,7 @@ func syncSetting(c settingsParts) naming.SyncSetting {
 func writeLogLevel(c settingsParts) func(domainlogs.Level) error {
 	write := openWriteSettings(c)
 	return func(level domainlogs.Level) error {
-		return write.Execute([]settingsdomain.Setting{{
-			Path: []string{settingsdomain.AppOwner, "logging", "level"},
-			JSON: strconv.Quote(level.String()),
-		}})
+		return write.Execute([]settingsdomain.Setting{{Path: []string{settingsdomain.AppOwner, "logging", "level"}, JSON: strconv.Quote(level.String())}})
 	}
 }
 
@@ -166,11 +160,10 @@ func createSettingsStore(c settingsParts) *settingsadapter.Store {
 }
 
 func getFeed(c settingsParts) settingevents.Feed {
-	list := settingsusecase.NewListSettingValues(
-		settingsadapter.JSONCodec{}, createSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, cmp.Or[settingsusecase.PluginInfos](c.PluginInfos, none.PluginInfos{}),
-	)
+	infos := cmp.Or[settingsusecase.PluginInfos](c.PluginInfos, none.PluginInfos{})
+	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, createSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, infos)
 	return settingevents.Feed{
-		Events:  c.SettingEvents,
+		Events: c.SettingEvents, Hub: c.Watches.GetShared(), Report: c.HandleError,
 		GetPath: func() (string, error) { return getSettingsFile(c) },
 		Read: func() (settingsdomain.Values, error) {
 			values, err := list.Execute()
@@ -184,48 +177,38 @@ func getFeed(c settingsParts) settingevents.Feed {
 			}
 			return values
 		},
-		Report: func(err error) { c.HandleError(err) },
-		Hub:    c.Watches.GetShared(),
 	}
 }
 
 func openWriteSettings(c settingsParts) *settingsusecase.WriteSettings {
-	check := settingsusecase.NewCheckSettings(
-		settingsadapter.JSONCodec{}, getDeclarations(c), getRegistries(c), cmp.Or[settingsusecase.PluginSettings](c.Checks, none.PluginSettings{}),
-	)
+	check := settingsusecase.NewCheckSettings(settingsadapter.JSONCodec{}, getDeclarations(c), getRegistries(c), cmp.Or[settingsusecase.PluginSettings](c.Checks, none.PluginSettings{}))
 	return settingsusecase.NewWriteSettings(check, createSettingsStore(c), getFeed(c))
 }
 
 func notifyPlugins(c settingsParts, prefs *PluginPreferences) *settingsusecase.NotifyPlugins {
 	return settingsusecase.NewNotifyPlugins(settingsusecase.NotifyPluginsDeps{
 		Codec: settingsadapter.JSONCodec{}, Apply: prefs.ApplySetting, Config: prefs.Configuration,
+		Signal: c.PluginChanges.Signal, Report: c.HandleError,
 		ResolveProfile: func() (plugindomain.Performance, error) {
 			selected, err := createSettings(c)
 			if err != nil {
 				return plugindomain.Performance{}, err
 			}
-			compute := settingsusecase.NewResolveCompute(machineadapter.SpecsReader{}).Execute(selected.Performance.Profile)
-			return getPluginPerformance(compute, selected.Performance.Provider), nil
-		}, Signal: c.PluginChanges.Signal,
-		Report: func(err error) { c.HandleError(err) },
+			return getPluginPerformance(settingsusecase.NewResolveCompute(machineadapter.SpecsReader{}).Execute(selected.Performance.Profile), selected.Performance.Provider), nil
+		},
 	})
 }
 
 func createThemeService(c settingsParts, scales Scales, say func(string)) (*theme.Service, error) {
 	files, err := openThemeFiles(c)
 	sources := getThemeSources(c, files)
-	store := settingsadapter.NewAppearanceStore(
-		settingsusecase.NewReadAppearance(createSettingsStore(c)).Execute,
-		settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, openWriteSettings(c)).Execute,
-		say,
-	)
+	read := settingsusecase.NewReadAppearance(createSettingsStore(c)).Execute
+	write := settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, openWriteSettings(c)).Execute
+	store := settingsadapter.NewAppearanceStore(read, write, say)
 	sizes := themeusecase.NewScales(scales.InterfaceScale, scales.TextScale)
 	return theme.NewService(
-		themeusecase.NewGetThemes(sources, store, store, sizes,
-			themeusecase.Bounds(settingsadapter.GetInterfaceScaleBounds()),
-			themeusecase.Bounds(settingsadapter.GetTextScaleBounds())),
-		themeusecase.NewReadTheme(sources),
-		themeusecase.NewWriteAppearance(sources, store, store, sizes),
+		themeusecase.NewGetThemes(sources, store, store, sizes, themeusecase.Bounds(settingsadapter.GetInterfaceScaleBounds()), themeusecase.Bounds(settingsadapter.GetTextScaleBounds())),
+		themeusecase.NewReadTheme(sources), themeusecase.NewWriteAppearance(sources, store, store, sizes),
 		themeusecase.NewWatchThemes(sources, files, 0, getPluginChangeSubscriber(c)),
 	), err
 }
