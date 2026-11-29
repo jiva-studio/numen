@@ -1240,6 +1240,7 @@ a.mega-card:hover {
   display: grid;
   grid-template-columns: 2rem minmax(0, 1fr);
   grid-template-areas: "icon name" "icon category" "text text";
+  align-content: start;
   align-items: center;
   gap: 0 0.65rem;
   height: 100%;
@@ -1286,6 +1287,7 @@ a.mega-card:hover {
 
 .plugin-wall__text {
   grid-area: text;
+  min-height: calc(2 * 1.45em);
   margin-top: 0.55rem;
   display: -webkit-box;
   overflow: hidden;
