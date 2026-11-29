@@ -1683,11 +1683,11 @@ h2 {
 }
 
 .pricing__buy .pricing__subscribe:hover {
-  background: color-mix(in srgb, var(--lime) 86%, var(--btn-ink));
+  background: color-mix(in srgb, var(--lime) 86%, var(--on-accent));
 }
 
 .pricing__buy .pricing__download:hover {
-  background: color-mix(in srgb, var(--chip) 84%, var(--ink));
+  background: color-mix(in srgb, var(--chip) 92%, var(--ink));
 }
 
 .pricing__buy-text {
