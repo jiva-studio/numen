@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -482,6 +483,65 @@ func TestCanceledCallKeepsItsCancellation(t *testing.T) {
 	if !errors.Is(err, context.Canceled) || connect.CodeOf(err) != connect.CodeCanceled {
 		t.Errorf("error = %v, want a canceled call", err)
 	}
+}
+
+func TestCanceledCallKeepsItsCancellationWhenTheSocketBreaks(t *testing.T) {
+	t.Parallel()
+	const address = "http://127.0.0.1"
+	token := func() string { return "t" }
+	for _, call := range []struct {
+		name        string
+		contentType string
+		execute     func(context.Context, *http.Client) error
+	}{
+		{name: "catalog", contentType: "application/proto", execute: func(ctx context.Context, client *http.Client) error {
+			_, err := syncclient.NewCatalogClient(address, client, token).GetCatalog(ctx, 0)
+			return err
+		}},
+		{name: "watch", contentType: "application/connect+proto", execute: func(ctx context.Context, client *http.Client) error {
+			_, err := syncclient.NewWatchClient(address, client, token).WatchChanges(ctx)
+			return err
+		}},
+	} {
+		for _, cause := range []error{syscall.ECONNRESET, syscall.EPIPE} {
+			t.Run(call.name+"/"+cause.Error(), func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				networkFailure := &net.OpError{Op: "read", Net: "tcp", Source: nil, Addr: nil, Err: cause}
+				body := failingBody{cancel: cancel, err: networkFailure}
+				client := &http.Client{Transport: responseTransport{body: body, contentType: call.contentType}}
+
+				err := call.execute(ctx, client)
+
+				if !errors.Is(err, context.Canceled) || !errors.Is(err, cause) || connect.CodeOf(err) != connect.CodeCanceled {
+					t.Errorf("error = %v, want cancellation with the original socket failure", err)
+				}
+			})
+		}
+	}
+}
+
+type failingBody struct {
+	cancel context.CancelFunc
+	err    error
+}
+
+func (r failingBody) Read([]byte) (int, error) {
+	r.cancel()
+	return 0, r.err
+}
+
+func (failingBody) Close() error { return nil }
+
+type responseTransport struct {
+	body        io.ReadCloser
+	contentType string
+}
+
+func (r responseTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {r.contentType}}, Body: r.body,
+	}, nil
 }
 
 type failingTransport struct{ err error }

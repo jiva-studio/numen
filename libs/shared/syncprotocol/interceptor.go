@@ -13,14 +13,15 @@ import (
 type versionClientInterceptor struct{}
 
 // NewVersionInterceptor returns the client interceptor that sends Version in every request and turns the
-// answer of a server of another version into an error that wraps ErrUpdateRequired.
+// answer of a server of another version into an error that wraps ErrUpdateRequired. It keeps caller
+// cancellation when the response read also reports a broken socket.
 func NewVersionInterceptor() connect.Interceptor { return versionClientInterceptor{} }
 
 func (versionClientInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 		req.Header().Set(HeaderVersion, strconv.FormatUint(uint64(Version), 10))
 		response, err := next(ctx, req)
-		return response, readUpdateRequired(err)
+		return response, readResponseError(ctx, err)
 	}
 }
 
@@ -28,24 +29,34 @@ func (versionClientInterceptor) WrapStreamingClient(next connect.StreamingClient
 	return func(ctx context.Context, spec connect.Spec) connect.StreamingClientConn {
 		conn := next(ctx, spec)
 		conn.RequestHeader().Set(HeaderVersion, strconv.FormatUint(uint64(Version), 10))
-		return versionStreamConn{StreamingClientConn: conn}
+		return versionStreamConn{StreamingClientConn: conn, ctx: ctx}
 	}
 }
 
 // versionStreamConn reads the answer of a server of another version at the first Receive, where Connect reports
 // the refusal of a stream.
-type versionStreamConn struct{ connect.StreamingClientConn }
+type versionStreamConn struct {
+	connect.StreamingClientConn
+	ctx context.Context
+}
 
 func (c versionStreamConn) Receive(message any) error {
-	return readUpdateRequired(c.StreamingClientConn.Receive(message))
+	return readResponseError(c.ctx, c.StreamingClientConn.Receive(message))
 }
 
 func (c versionStreamConn) CloseResponse() error {
-	return readUpdateRequired(c.StreamingClientConn.CloseResponse())
+	return readResponseError(c.ctx, c.StreamingClientConn.CloseResponse())
 }
 
 func (versionClientInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return next
+}
+
+func readResponseError(ctx context.Context, err error) error {
+	if ctx.Err() == context.Canceled && isCanceledSocketError(err) {
+		return errors.Join(err, context.Canceled)
+	}
+	return readUpdateRequired(err)
 }
 
 func readUpdateRequired(err error) error {
