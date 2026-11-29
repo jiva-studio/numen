@@ -281,16 +281,17 @@ export const InTheWindow: Story = {
   },
 }
 
-/** The plex of the note beside the note itself in the window of a Windows PC, shown on the Numen Sync page. */
+/** The note and its plex side by side, without the file tree, in the window of a Windows PC on the Numen Sync page. */
 export const OnWindows: Story = {
   tags: ['screenshot'],
   parameters: {
     frame: {
       place: 'tab',
       tab: { title: 'Entropy', icon: 'plex' },
-      note: 'after',
-      share: 0.6,
-      selected: 'Physics/Entropy.md',
+      note: 'before',
+      share: 0.5,
+      files: false,
+      notePath: 'Physics/Entropy.md',
       platform: 'windows',
     },
     screenshot: [{ name: 'sync-windows', plugin: 'tools-sync', preset: 'vscode' }],
