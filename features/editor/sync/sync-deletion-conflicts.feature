@@ -6,14 +6,12 @@ Feature: Sync a file removed on one computer and changed on the other
   I want a removal never to destroy a change I made
   So that I lose a text only when I remove it myself
 
-  Background:
-    Given the person has the synced vault "Test" on two computers
-
   Rule: A change wins over a removal
 
     @stand
     Scenario: A note changed on one computer and removed on the other stays
-      Given the person writes the note "Shopping list" with the text "milk" in the vault "Test"
+      Given the person has the synced vault "Test" on two computers
+      And the person writes the note "Shopping list" with the text "milk" in the vault "Test"
       And the second computer has the note "Shopping list" with the text "milk" in its vault "Copy"
       And the sync server stops
       And the person writes the note "Shopping list" with the text "bread" in the vault "Test"
@@ -24,7 +22,8 @@ Feature: Sync a file removed on one computer and changed on the other
 
     @stand
     Scenario: A note removed on one computer and changed on the other stays
-      Given the person writes the note "Shopping list" with the text "milk" in the vault "Test"
+      Given the person has the synced vault "Test" on two computers
+      And the person writes the note "Shopping list" with the text "milk" in the vault "Test"
       And the second computer has the note "Shopping list" with the text "milk" in its vault "Copy"
       And the sync server stops
       And the person removes the file "Shopping list.md" in the vault "Test"
@@ -35,7 +34,9 @@ Feature: Sync a file removed on one computer and changed on the other
 
     @stand
     Scenario: A file changed on one computer and removed on the other stays
-      Given the person adds the file "Papers/Report.pdf" to the vault "Test"
+      Given both computers download files as soon as they arrive
+      And the person has the synced vault "Test" on two computers
+      And the person adds the file "Papers/Report.pdf" to the vault "Test"
       And the second computer has the same file "Papers/Report.pdf" in its vault "Copy"
       And the sync server stops
       And the person replaces the file "Papers/Report.pdf" with a new version in the vault "Test"
@@ -48,7 +49,9 @@ Feature: Sync a file removed on one computer and changed on the other
 
     @stand
     Scenario: A file removed on both computers is removed
-      Given the person adds the file "Papers/Report.pdf" to the vault "Test"
+      Given both computers download files as soon as they arrive
+      And the person has the synced vault "Test" on two computers
+      And the person adds the file "Papers/Report.pdf" to the vault "Test"
       And the second computer has the same file "Papers/Report.pdf" in its vault "Copy"
       And the sync server stops
       And the person removes the file "Papers/Report.pdf" in the vault "Test"

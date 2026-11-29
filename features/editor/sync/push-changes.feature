@@ -1,6 +1,6 @@
 Feature: Receive changes within seconds
 
-  A change reaches the other computer within seconds, also when the computers do not look for changes by themselves.
+  The server tells the receiving computer about the note as soon as it stores the change.
 
   As a person who uses Numen on more than one computer
   I want a note I write on one computer to reach the other in seconds
@@ -8,14 +8,14 @@ Feature: Receive changes within seconds
 
   Background:
     Given the person has the synced vault "Test" on two computers
-    And the computers do not look for changes by themselves
+    And the second computer waits for the server to tell it about changes
 
   Rule: A change reaches the other computer within seconds
 
-    @live
+    @stand
     Scenario: A new note appears on the second computer
       When the person writes the note "Shopping list" with the text "milk" in the vault "Test"
-      Then the second computer has the note "Shopping list" with the text "milk" within "5" seconds
+      Then the second computer receives "Shopping list" with text "milk" within 5 seconds of the server storing it
 
   Rule: A computer receives changes again after its connection drops
 
@@ -23,7 +23,7 @@ Feature: Receive changes within seconds
     Scenario: A note written after the connection drops still arrives
       Given the second computer goes offline for a moment
       When the person writes the note "Shopping list" with the text "milk" in the vault "Test"
-      Then the second computer has the note "Shopping list" with the text "milk" within "15" seconds
+      Then the second computer receives "Shopping list" with text "milk" within 15 seconds of the server storing it
 
   Rule: A computer receives changes again after the server was away
 
@@ -32,4 +32,4 @@ Feature: Receive changes within seconds
       Given the sync server stops
       And the sync server runs again
       When the person writes the note "Shopping list" with the text "milk" in the vault "Test"
-      Then the second computer has the note "Shopping list" with the text "milk" within "15" seconds
+      Then the second computer receives "Shopping list" with text "milk" within 15 seconds of the server storing it

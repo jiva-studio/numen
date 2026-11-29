@@ -44,9 +44,10 @@ export class Scenario {
   private currentPage: Page
   private environment: EnvironmentSetting[] = []
   private readonly programs: string[] = []
-  private readonly pluginSettings: Record<string, Record<string, string>> = {}
+  private readonly pluginSettings: Record<string, Record<string, string | number | boolean>> = {}
   private actionCount = 0
   private identity: { readonly computer: IdentityComputer; readonly seed: IdentitySeed } | undefined
+  private hasPlaintextKeyFile = false
 
   constructor(
     firstPage: Page,
@@ -88,7 +89,7 @@ export class Scenario {
   }
 
   /** Sets a setting of a plugin from the start of the application. */
-  setPluginSetting(pluginId: string, key: string, value: string): void {
+  setPluginSetting(pluginId: string, key: string, value: string | number | boolean): void {
     if (this.server !== undefined)
       throw new Error(`set the setting "${key}" of ${pluginId} before the application starts`)
     this.pluginSettings[pluginId] = { ...this.pluginSettings[pluginId], [key]: value }
@@ -99,6 +100,12 @@ export class Scenario {
     if (this.server !== undefined)
       throw new Error('give the identity before the application starts')
     this.identity = { computer, seed }
+  }
+
+  usePlaintextKeyFile(): void {
+    if (this.server !== undefined)
+      throw new Error('choose the credentials file before the application starts')
+    this.hasPlaintextKeyFile = true
   }
 
   getServer(): Server {
@@ -149,6 +156,7 @@ export class Scenario {
         programs: this.programs,
         pluginSettings: this.pluginSettings,
         identity: this.identity,
+        hasPlaintextKeyFile: this.hasPlaintextKeyFile,
         isLive: this.isLive,
       })
       this.application = application

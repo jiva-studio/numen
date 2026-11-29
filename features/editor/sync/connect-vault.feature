@@ -1,4 +1,4 @@
-@live
+@stand
 Feature: Connect a vault to Numen Sync
 
   A person connects a vault to their identity as a new synced vault, or to a synced vault that exists.
@@ -9,9 +9,10 @@ Feature: Connect a vault to Numen Sync
 
   Background:
     Given the empty vault "Test"
-    And a sync server runs
+    And a sync server that sells subscriptions runs
     And the person has an identity
     And the application "editor" starts
+    And the person buys the plan "Basic"
 
   Rule: A vault is connected as a new synced vault or to an existing one
 
@@ -35,13 +36,13 @@ Feature: Connect a vault to Numen Sync
       When the person renames the vault "Test" to "Work"
       Then the sync settings list the synced vault "Work"
 
-  Rule: A copy of a connected vault is not connected twice
+  Rule: A copy of a connected vault is not added twice
 
     Scenario: A copy of a connected folder is refused
       Given the person syncs the vault "Test"
-      And the person adds a copy of the vault "Test" as the vault "Copy"
-      When the person syncs the vault "Copy"
-      Then the person is told "a copy of a connected vault"
+      And the sync settings list the synced vault "Test"
+      When the person adds a copy of the vault "Test" as the vault "Copy"
+      Then the window shows the message "folder is a copy of a vault already added"
 
   Rule: Numen Sync needs an identity to connect
 

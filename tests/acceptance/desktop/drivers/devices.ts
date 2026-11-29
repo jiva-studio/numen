@@ -18,6 +18,7 @@ const USE_LINK = 'Use link'
 const LINK_THIS = 'Link device'
 const DECLINE = "Don't link"
 const JOIN = 'Use identity'
+const DONE = 'Done'
 const REVOKE = 'Remove'
 const THIS_DEVICE = 'This device'
 const REVOKED = 'Revoked'
@@ -99,6 +100,12 @@ export class DevicesDriver {
     await this.getDialog().getByRole('button', { name: LINK_THIS, exact: true }).click({ timeout: STEP_LIMIT_MS })
   }
 
+  async finishLink(): Promise<void> {
+    const dialog = this.getDialog()
+    await dialog.getByRole('button', { name: DONE, exact: true }).click({ timeout: STEP_LIMIT_MS })
+    await expect(dialog).toBeHidden()
+  }
+
   async decline(): Promise<void> {
     await this.getDialog().getByRole('button', { name: DECLINE, exact: true }).click({ timeout: STEP_LIMIT_MS })
   }
@@ -114,21 +121,21 @@ export class DevicesDriver {
   async expectAccount(account: string): Promise<void> {
     await this.joinWhereAsked()
     const panel = await this.showPage()
-    const shown = panel.locator('dt', { hasText: ACCOUNT_FINGERPRINT }).locator('xpath=following-sibling::dd[1]')
-    await expect.poll(async () => (await shown.count()) > 0 && (await shown.innerText()).trim(), { timeout: STEP_LIMIT_MS }).toBe(account)
+    const shown = panel
+      .locator('.settings__row', { hasText: ACCOUNT_FINGERPRINT })
+      .getByRole('group', { name: account, exact: true })
+    await expect(shown).toBeVisible({ timeout: STEP_LIMIT_MS })
   }
 
   private async joinWhereAsked(): Promise<void> {
     const dialog = this.getDialog()
+    if ((await dialog.count()) === 0) return
     const join = dialog.getByRole('button', { name: JOIN, exact: true })
-    try {
-      await expect
-        .poll(async () => ((await join.count()) > 0 ? 'asks' : (await dialog.count()) === 0 ? 'closed' : 'waiting'), { timeout: STEP_LIMIT_MS })
-        .not.toBe('waiting')
-    } catch {
-      return
-    }
-    if ((await join.count()) > 0) await join.click()
+    await join.click({ timeout: STEP_LIMIT_MS })
+    const done = dialog.getByRole('button', { name: DONE, exact: true })
+    await expect
+      .poll(async () => (await done.isVisible()) || (await dialog.count()) === 0, { timeout: STEP_LIMIT_MS })
+      .toBe(true)
   }
 
   private getRows(panel: Locator): Locator {
@@ -142,7 +149,8 @@ export class DevicesDriver {
     return Promise.all(
       all.map(async (row) => {
         const text = await row.innerText()
-        return { fingerprint: readFingerprint(text), isThis: text.includes(THIS_DEVICE), isRevoked: text.includes(REVOKED) }
+        const label = await row.getByRole('group').getAttribute('aria-label')
+        return { fingerprint: readFingerprint(label ?? ''), isThis: text.includes(THIS_DEVICE), isRevoked: text.includes(REVOKED) }
       }),
     )
   }
@@ -163,14 +171,16 @@ export class DevicesDriver {
 
   /** The fingerprint of this device in its own list. */
   async readThisFingerprint(): Promise<string> {
-    const own = (await this.readRows()).find((row) => row.isThis)
-    if (own === undefined) throw new Error('the list of devices has no row that says This device')
-    return own.fingerprint
+    const rows = this.getRows(await this.showPage())
+    const own = rows.filter({ has: this.scenario.page.getByText(THIS_DEVICE, { exact: true }) })
+    await expect(own, 'the device list shows the current device').toBeVisible({ timeout: STEP_LIMIT_MS })
+    return readFingerprint((await own.getByRole('group').getAttribute('aria-label')) ?? '')
   }
 
   private async getRowOf(fingerprint: string): Promise<Locator> {
     const rows = this.getRows(await this.showPage())
-    return rows.filter({ hasText: fingerprint })
+    const group = this.scenario.page.getByRole('group', { name: fingerprint, exact: true })
+    return rows.filter({ has: group })
   }
 
   /** Revokes the device with this fingerprint and confirms the question the page asks. */
@@ -178,7 +188,9 @@ export class DevicesDriver {
     const row = await this.getRowOf(fingerprint)
     await row.click({ button: 'right' })
     await this.scenario.page.getByRole('menuitem', { name: REVOKE, exact: true }).click()
-    await this.scenario.page.getByRole('alertdialog').getByRole('button', { name: REVOKE, exact: true }).click()
+    const dialog = this.scenario.page.getByRole('alertdialog')
+    await dialog.getByRole('button', { name: REVOKE, exact: true }).click()
+    await expect(dialog).toBeHidden({ timeout: STEP_LIMIT_MS })
   }
 
   async expectNoRevokeOnThisDevice(): Promise<void> {
@@ -189,22 +201,12 @@ export class DevicesDriver {
     await expect(this.scenario.page.getByRole('menuitem', { name: REVOKE })).toHaveCount(0)
   }
 
-  /** Expects the page of a revoked device: the notice and the way out. */
-  async expectRevoked(): Promise<void> {
-    await this.closeDialog()
-    const panel = await this.settings.showPage(PAGE)
-    await expect(panel.getByRole('button', { name: DELETE_REVOKED, exact: true })).toBeVisible({ timeout: STEP_LIMIT_MS })
-  }
-
   async deleteRevoked(): Promise<void> {
     const panel = await this.showPage()
-    await panel.getByRole('button', { name: DELETE_REVOKED, exact: true }).click()
-    await this.scenario.page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
-  }
-
-  async isRevoked(): Promise<boolean> {
-    const panel = await this.showPage()
-    return (await panel.getByRole('button', { name: DELETE_REVOKED, exact: true }).count()) > 0
+    await panel.getByRole('button', { name: DELETE_REVOKED, exact: true }).click({ timeout: STEP_LIMIT_MS })
+    const dialog = this.scenario.page.getByRole('alertdialog')
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(dialog).toBeHidden({ timeout: STEP_LIMIT_MS })
   }
 }
 

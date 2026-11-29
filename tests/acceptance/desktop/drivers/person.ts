@@ -112,11 +112,10 @@ export class Person {
       subscription: this.subscription,
       sync: this.sync,
       vaults: this.syncVaults,
-      settings: this.settings,
       devices: new DevicesDriver(this.scenario, this.settings),
     })
     this.notices = new NoticeDriver(this.computers, this.sharing, this.readers)
-    this.files = new SyncedFilesDriver(this.computers, this.sync, this.syncVaults)
+    this.files = new SyncedFilesDriver(this.computers, this.sync)
   }
 
   /** Sets the environment of the application; a release that comes out while the window is open is looked for again. */
@@ -140,7 +139,11 @@ export class Person {
         await this.computers.remove()
         await this.readers.remove()
       } finally {
-        await this.removeFirstComputer()
+        try {
+          await this.removeFirstComputer()
+        } finally {
+          await this.sync.resetStand()
+        }
       }
     }
   }

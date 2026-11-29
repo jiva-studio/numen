@@ -85,7 +85,8 @@ export interface ServerOptions {
   readonly environment: readonly EnvironmentSetting[]
   readonly programs: readonly string[]
   readonly isLive: boolean
-  readonly pluginSettings: Readonly<Record<string, Readonly<Record<string, string>>>>
+  readonly pluginSettings: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>
+  readonly hasPlaintextKeyFile: boolean
   readonly identity?: { readonly computer: IdentityComputer; readonly seed: IdentitySeed }
 }
 
@@ -139,6 +140,15 @@ export class Server {
 
   /** The first message of a stream of the debug server: what the application holds when the call is made. */
   readStreamHead(method: string, request: object): Promise<JsonObject> {
+    return this.readStreamUntil(method, request, () => true)
+  }
+
+  readStreamUntil(
+    method: string,
+    request: object,
+    accepts: (message: JsonObject) => boolean,
+    signal?: AbortSignal,
+  ): Promise<JsonObject> {
     return new Promise((resolve, reject) => {
       const origin = new URL(this.baseURL)
       const json = Buffer.from(JSON.stringify(request))
@@ -152,6 +162,7 @@ export class Server {
           method: 'POST',
           ca: fs.readFileSync(path.join(this.state, 'cert.pem')),
           headers: { 'Content-Type': 'application/connect+json' },
+          signal,
         },
         (answer) => {
           if (answer.statusCode !== 200) {
@@ -159,18 +170,32 @@ export class Server {
             reject(new Error(`${method} answered ${answer.statusCode}`))
             return
           }
-          let received = Buffer.alloc(0)
+          let received: Buffer = Buffer.alloc(0)
           answer.on('data', (chunk: Buffer) => {
             received = Buffer.concat([received, chunk])
-            if (received.length < 5 || received.length < 5 + received.readUInt32BE(1)) return
-            call.destroy()
-            resolve(JSON.parse(received.subarray(5, 5 + received.readUInt32BE(1)).toString()) as JsonObject)
+            try {
+              while (received.length >= 5) {
+                const end = 5 + received.readUInt32BE(1)
+                if (received.length < end) break
+                if (received[0] !== 0) throw new Error(`${method} ended before a matching message`)
+                const message = JSON.parse(received.subarray(5, end).toString()) as JsonObject
+                if (accepts(message)) {
+                  resolve(message)
+                  call.destroy()
+                  return
+                }
+                received = received.subarray(end)
+              }
+            } catch (error) {
+              reject(error)
+              call.destroy()
+            }
           })
-          answer.on('end', () => reject(new Error(`${method} ended before its first message`)))
+          answer.on('end', () => reject(new Error(`${method} ended before a matching message`)))
           answer.on('error', reject)
         },
       )
-      call.setTimeout(10_000, () => call.destroy(new Error(`${method} gave no first message in 10 s`)))
+      call.setTimeout(10_000, () => call.destroy(new Error(`${method} gave no message in 10 s`)))
       call.on('error', reject)
       call.end(Buffer.concat([header, json]))
     })
@@ -249,12 +274,21 @@ export class Server {
     return isFirst ? [`-vault=${this.options.vault}`, ...common] : common
   }
 
+  private getSettingsFolder(): string {
+    return process.platform === 'darwin'
+      ? path.join(this.state, 'home', 'Library', 'Application Support', 'numen')
+      : path.join(this.state, 'config', 'numen')
+  }
+
+  readPluginSetting(pluginId: string, setting: string): unknown {
+    const saved = JSON.parse(fs.readFileSync(path.join(this.getSettingsFolder(), 'numen.json'), 'utf8')) as Partial<
+      Record<string, Record<string, unknown>>
+    >
+    return saved[pluginId]?.[setting]
+  }
+
   private writeSettings(standIns: Services['standIns']): void {
-    const home = path.join(this.state, 'home')
-    const folder =
-      process.platform === 'darwin'
-        ? path.join(home, 'Library', 'Application Support', 'numen')
-        : path.join(this.state, 'config', 'numen')
+    const folder = this.getSettingsFolder()
     fs.mkdirSync(folder, { recursive: true })
     if (this.options.identity !== undefined) writeSeedKeys(folder, this.options.identity.computer, this.options.identity.seed)
     const settings = standIns === undefined ? this.getLiveSettings() : {
@@ -291,7 +325,8 @@ export class Server {
           }
         : {}),
     }
-    fs.writeFileSync(path.join(folder, 'numen.json'), JSON.stringify({ ...settings, ...(this.options.identity === undefined ? {} : KEY_FILE_SETTINGS), ...this.options.pluginSettings }, null, 2))
+    const keyFile = this.options.hasPlaintextKeyFile || this.options.identity !== undefined ? KEY_FILE_SETTINGS : {}
+    fs.writeFileSync(path.join(folder, 'numen.json'), JSON.stringify({ ...settings, ...keyFile, ...this.options.pluginSettings }, null, 2))
   }
 
   private getLiveSettings() {

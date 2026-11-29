@@ -1,4 +1,4 @@
-@live
+@stand
 Feature: Connect a folder that holds notes
 
   Numen Sync joins the notes of a folder with the notes of a synced vault and keeps every note.
@@ -9,11 +9,13 @@ Feature: Connect a folder that holds notes
 
   Background:
     Given the empty vault "Test"
-    And a sync server runs
+    And a sync server that sells subscriptions runs
     And the person has an identity
     And the application "editor" starts
+    And the person buys the plan "Basic"
     And the person writes the note "Shopping list" with the text "milk" in the vault "Test"
     And the person syncs the vault "Test"
+    And the synced vault "Test" holds the note "Shopping list" with the text "milk"
     And a second computer restores the identity from the recovery words
 
   Rule: A note with the same text on both sides stays one note
@@ -47,12 +49,14 @@ Feature: Connect a folder that holds notes
       Given the second computer writes the note "Shopping list" with the text "bread" in its vault "Copy"
       And the second computer writes the note "Plan" with the text "tea" in its vault "Copy"
       And the person writes the note "Plan" with the text "eggs" in the vault "Test"
+      And the synced vault "Test" holds the note "Plan" with the text "eggs"
       When the second computer connects its vault "Copy" to the synced vault "Test"
       Then the second computer is asked to confirm "2 notes differ from the vault in the cloud. Get it anyway?"
 
     Scenario: A confirmed note keeps both texts
       Given the second computer writes the note "Shopping list" with the text "bread" in its vault "Copy"
       When the second computer connects its vault "Copy" to the synced vault "Test"
+      And the second computer is asked to confirm "1 note differs from the vault in the cloud. Get it anyway?"
       And the second computer confirms the connection
       Then the second computer has the note "Shopping list" with the text "milk" in its vault "Copy"
       And the second computer has a conflict copy of the note "Shopping list" with the text "bread" in its vault "Copy"
@@ -60,6 +64,7 @@ Feature: Connect a folder that holds notes
     Scenario: A refused connection changes nothing
       Given the second computer writes the note "Shopping list" with the text "bread" in its vault "Copy"
       When the second computer connects its vault "Copy" to the synced vault "Test"
+      And the second computer is asked to confirm "1 note differs from the vault in the cloud. Get it anyway?"
       And the second computer cancels the connection
       Then the second computer has the note "Shopping list" with the text "bread" in its vault "Copy"
       And the sync settings of the second computer do not list the vault "Copy"

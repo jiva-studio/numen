@@ -6,14 +6,13 @@ Feature: Sync a file changed on two computers
   I want both computers to hold the same file after two changes
   So that a file is never different on two computers
 
-  Background:
-    Given the person has the synced vault "Test" on two computers
-
   Rule: The latest version of a file replaces the other version
 
     @stand
     Scenario: A file changed on two computers keeps the latest version
-      Given the person adds the file "Papers/Report.pdf" to the vault "Test"
+      Given both computers download files as soon as they arrive
+      And the person has the synced vault "Test" on two computers
+      And the person adds the file "Papers/Report.pdf" to the vault "Test"
       And the second computer has the same file "Papers/Report.pdf" in its vault "Copy"
       And the sync server stops
       And the person replaces the file "Papers/Report.pdf" with a new version in the vault "Test"
@@ -24,7 +23,9 @@ Feature: Sync a file changed on two computers
 
     @stand
     Scenario: A file changed on two computers has no copy
-      Given the person adds the file "Papers/Report.pdf" to the vault "Test"
+      Given both computers download files as soon as they arrive
+      And the person has the synced vault "Test" on two computers
+      And the person adds the file "Papers/Report.pdf" to the vault "Test"
       And the second computer has the same file "Papers/Report.pdf" in its vault "Copy"
       And the sync server stops
       And the person replaces the file "Papers/Report.pdf" with a new version in the vault "Test"
@@ -37,7 +38,9 @@ Feature: Sync a file changed on two computers
 
     @stand
     Scenario: A file renamed on one computer and changed on the other keeps the change
-      Given the person adds the file "Papers/Report.pdf" to the vault "Test"
+      Given both computers download files as soon as they arrive
+      And the person has the synced vault "Test" on two computers
+      And the person adds the file "Papers/Report.pdf" to the vault "Test"
       And the second computer has the same file "Papers/Report.pdf" in its vault "Copy"
       And the sync server stops
       And the person moves the file "Papers/Report.pdf" to "Papers/Summary.pdf" in the vault "Test"
@@ -50,7 +53,8 @@ Feature: Sync a file changed on two computers
 
     @stand
     Scenario: The same note made on two computers ends as one note
-      Given the sync server stops
+      Given the person has the synced vault "Test" on two computers
+      And the sync server stops
       And the person writes the note "Daily/Monday" with the text "tea" in the vault "Test"
       And the second computer writes the note "Daily/Monday" with the text "tea" in its vault "Copy"
       When the sync server runs again
@@ -60,7 +64,8 @@ Feature: Sync a file changed on two computers
 
     @stand
     Scenario: The same path with another text keeps both texts
-      Given the sync server stops
+      Given the person has the synced vault "Test" on two computers
+      And the sync server stops
       And the person writes the note "Daily/Monday" with the text "tea" in the vault "Test"
       And the second computer writes the note "Daily/Monday" with the text "rice" in its vault "Copy"
       And the second computer is the first to reach the sync server
@@ -70,9 +75,11 @@ Feature: Sync a file changed on two computers
 
   Rule: Two names that differ only in letter case are not both synced
 
-    @live
+    @stand
     Scenario: A file whose name differs only in case is not synced
-      Given the person adds the file "Papers/Report.pdf" to the vault "Test"
+      Given both computers download files as soon as they arrive
+      And the person has the synced vault "Test" on two computers
+      And the person adds the file "Papers/Report.pdf" to the vault "Test"
       And the second computer has the same file "Papers/Report.pdf" in its vault "Copy"
       When the second computer adds the file "Papers/report.pdf" to its vault "Copy"
-      Then the person is told "1 file is not synced: its name matches another name"
+      Then Numen Sync warns the second computer "1 file is not synced: its name matches another name"

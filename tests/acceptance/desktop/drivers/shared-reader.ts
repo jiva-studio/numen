@@ -5,20 +5,24 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, type Locator, type ViewportSize } from 'playwright/test'
-import { callRPC, listVaults } from '../../../e2e/desktop/tests/support/vault.js'
+import { callRPC, listVaults, openVault } from '../../../e2e/desktop/tests/support/vault.js'
+import { waitForWindow } from '../../../e2e/desktop/tests/support/workspace.js'
 import { ApplicationDriver } from './application.js'
 import { FileTreeDriver } from './file-tree.js'
 import { IdentityDriver } from './identity.js'
+import { readSyncWarnings } from './notices.js'
+import { PaletteDriver } from './palette.js'
 import { SubscriptionDriver } from './subscription.js'
 import { Scenario } from './scenario.js'
 import { SettingsDriver } from './settings.js'
 import { getShortFingerprint, ShareDriver } from './share.js'
 import type { SyncDriver } from './sync.js'
 import { SyncVaultsDriver } from './sync-vaults.js'
+import { WindowDriver } from './window.js'
 
 const SYNC_PLUGIN = 'md.numen.tools.sync'
 const PLUGIN_NAME = 'Numen Sync'
-const SHARES = 'Shared folders'
+const SYNC_TAB = 'Sync'
 const ACCEPT = 'Accept a shared folder...'
 const LINK = 'Invitation link'
 /** The code the dialog shows while it waits for the owner: six digits in two groups. */
@@ -100,10 +104,7 @@ export class SharedReaderDriver {
   }
 
   private async showShares(reader: Reader): Promise<Locator> {
-    const panel = await reader.settings.showPage(PLUGIN_NAME)
-    const section = panel.getByRole('tab', { name: SHARES, exact: true })
-    if ((await section.count()) > 0) await section.click()
-    return panel
+    return reader.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
   }
 
   private async openAccept(reader: Reader): Promise<Locator> {
@@ -138,11 +139,16 @@ export class SharedReaderDriver {
 
   /** Pastes a link and presses Accept; the dialog shows why when the link does not work. */
   async tryAccept(name: ReaderName, link: string): Promise<void> {
-    const dialog = await this.openAccept(this.require(name))
+    const reader = this.require(name)
+    const dialog = await this.openAccept(reader)
     await dialog.getByRole('textbox', { name: LINK }).fill(link)
     const accept = dialog.getByRole('button', { name: 'Accept', exact: true })
-    await expect(accept.or(dialog.getByRole('alert'))).toBeVisible({ timeout: ARRIVAL_LIMIT_MS })
-    if (await accept.isEnabled()) await accept.click()
+    const alert = dialog.getByRole('alert')
+    await expect(accept.or(alert)).toBeVisible({ timeout: ARRIVAL_LIMIT_MS })
+    if (await accept.isVisible()) await accept.click()
+    const done = dialog.getByRole('button', { name: 'Done', exact: true })
+    await expect(done.or(alert)).toBeVisible({ timeout: ARRIVAL_LIMIT_MS })
+    reader.lastError = await (await alert.isVisible() ? alert : dialog.getByRole('status').last()).innerText()
   }
 
   private async findVaultFolder(reader: Reader, vault: string): Promise<string | undefined> {
@@ -181,9 +187,11 @@ export class SharedReaderDriver {
     const folder = await this.findVaultFolder(reader, vault)
     if (folder !== undefined) this.left.set(`${name}/${vault}`, folder)
     const panel = await this.showShares(reader)
-    await panel.getByRole('button', { name: `Actions for ${vault}` }).click()
+    const actions = panel.getByRole('button', { name: `Actions for ${vault}`, exact: true })
+    await actions.click()
     await reader.scenario.page.getByRole('menuitem', { name: 'Leave', exact: true }).click()
     await reader.scenario.page.getByRole('alertdialog').getByRole('button', { name: 'Leave', exact: true }).click()
+    await expect(actions).toHaveCount(0, { timeout: ARRIVAL_LIMIT_MS })
   }
 
   expectFolderKept(name: ReaderName, vault: string, filePath: string, text: string): void {
@@ -197,56 +205,69 @@ export class SharedReaderDriver {
     expect(vaultNames).not.toContain(vault)
   }
 
-  /** Makes a note in the vault through the window, as the editor does; the core refuses the write and the reader receives that refusal. */
-  async createNote(name: ReaderName, vault: string, title: string): Promise<void> {
+  private async showVault(name: ReaderName, vault: string): Promise<Reader> {
     const reader = this.require(name)
-    const { request } = reader.scenario.page
-    const found = (await listVaults(request)).find((one) => one.name === vault)
+    const { page } = reader.scenario
+    const found = (await listVaults(page.request)).find((one) => one.name === vault)
     if (found === undefined) throw new Error(`the ${name} has no vault "${vault}"`)
-    reader.lastError = undefined
-    try {
-      await callRPC(request, 'VaultsService/OpenVault', { id: found.id })
-      await callRPC(request, 'NoteService/CreateNote', { title })
-    } catch (error) {
-      reader.lastError = error instanceof Error ? error.message : String(error)
+    const current = await callRPC(page.request, 'WindowService/GetCurrentVault', { windowId: 'editor' })
+    if (current['vaultId'] !== found.id) {
+      await Promise.all([
+        page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame()),
+        openVault(page.request, found.id),
+      ])
     }
+    await waitForWindow(page)
+    await expect(page.locator('[data-title]')).toContainText(vault)
+    reader.lastError = undefined
+    return reader
+  }
+
+  async createNote(name: ReaderName, vault: string, title: string): Promise<void> {
+    const reader = await this.showVault(name, vault)
+    await reader.application.runCommand('Create note')
+    await new PaletteDriver(reader.scenario).answer([['Name', title]])
   }
 
   /** Tries to share the shared vault with another reader; the dialog or the page tells why it cannot. */
   async shareVault(name: ReaderName, vault: string): Promise<void> {
-    const reader = this.require(name)
-    const found = (await listVaults(reader.scenario.page.request)).find((one) => one.name === vault)
-    if (found === undefined) throw new Error(`the ${name} has no vault "${vault}"`)
-    await callRPC(reader.scenario.page.request, 'VaultsService/OpenVault', { id: found.id })
+    const reader = await this.showVault(name, vault)
     const started = await reader.share.start('')
     reader.lastError = 'refusal' in started ? started.refusal : undefined
     await reader.share.close()
   }
 
   async connectVault(name: ReaderName, vault: string): Promise<void> {
-    const reader = this.require(name)
-    reader.lastError = undefined
+    const reader = await this.showVault(name, vault)
     await reader.vaults.connectNew(vault)
   }
 
-  /** Expects the words in the answer of the core, in the open dialog, on the page "Shared folders" of the reader, or in the card of its subscription; with a vault, the reader must have that vault. */
+  async expectNoSubscription(name: ReaderName, vault: string): Promise<void> {
+    const reader = await this.showVault(name, vault)
+    await reader.subscription.expectSubscription(
+      'Sync your vaults between your devices. Pick the storage you need, change it any time.',
+    )
+  }
+
+  /** Expects the words the reader sees. A message for a vault comes from Sync health, and the vault must still be listed. */
   async expectTold(name: ReaderName, text: string, vault?: string): Promise<void> {
     const reader = this.require(name)
-    const { page } = reader.scenario
-    const isShown = (panel: Locator): Promise<boolean> => panel.getByText(text).first().isVisible()
-    await expect
-      .poll(
-        async () => {
-          if (vault !== undefined && (await this.findVaultFolder(reader, vault)) === undefined) return false
-          if (reader.lastError?.includes(text) === true) return true
-          const dialog = page.getByRole('dialog')
-          if ((await dialog.count()) > 0) return isShown(dialog)
-          if (await isShown(await this.showShares(reader))) return true
-          return reader.subscription.isShown(text)
-        },
-        { message: `the ${name} is told "${text}"`, timeout: ARRIVAL_LIMIT_MS },
-      )
-      .toBe(true)
+    const { scenario } = reader
+    if (vault !== undefined) {
+      await expect.poll(() => readSyncWarnings(scenario), { timeout: ARRIVAL_LIMIT_MS }).toContain(text)
+      expect(await this.findVaultFolder(reader, vault)).toBeDefined()
+      return
+    }
+    if (reader.lastError !== undefined) {
+      expect(reader.lastError).toContain(text)
+      return
+    }
+    const dialog = scenario.page.getByRole('dialog')
+    if (await dialog.isVisible()) {
+      await expect(dialog.getByText(text, { exact: true })).toBeVisible({ timeout: ARRIVAL_LIMIT_MS })
+      return
+    }
+    await new WindowDriver(scenario).expectMessage(text)
   }
 
   async remove(): Promise<void> {

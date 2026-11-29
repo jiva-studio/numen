@@ -27,6 +27,8 @@ export const getPlanLinePattern = (name: string, gigabytes: number): RegExp => n
 export const getPlanItemPattern = (name: string): RegExp => new RegExp(`^${name}(?![A-Za-z])`)
 
 export class SubscriptionDriver {
+  private purchasedSubscriptionId: string | undefined
+
   constructor(
     private readonly scenario: Scenario,
     private readonly settings: SettingsDriver,
@@ -70,21 +72,43 @@ export class SubscriptionDriver {
 
   private async openPayment(): Promise<Page> {
     const card = this.getCard(await this.showPage())
-    const opened = this.scenario.page.waitForEvent('popup')
-    await card.getByRole('button', { name: CHOOSE }).first().click()
-    return opened
+    return this.openCheckout(card.getByRole('button', { name: CHOOSE }).first())
   }
 
-  private async completePayment(payment: Page): Promise<void> {
-    await payment.waitForURL(PAYMENT_ROUTE)
-    await sendPayment(requireStack(), getCheckoutId(payment.url()))
+  private async openCheckout(button: Locator): Promise<Page> {
+    await expect(button).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
+    const [payment] = await Promise.all([
+      this.scenario.page.waitForEvent('popup', { timeout: SUBSCRIPTION_LIMIT_MS }),
+      button.click({ timeout: SUBSCRIPTION_LIMIT_MS }),
+    ])
+    return payment
+  }
+
+  private async completePayment(payment: Page, periodEnd?: number): Promise<void> {
+    await payment.waitForURL(PAYMENT_ROUTE, { timeout: SUBSCRIPTION_LIMIT_MS })
+    this.purchasedSubscriptionId = await sendPayment(requireStack(), getCheckoutId(payment.url()), periodEnd)
     await payment.close()
+  }
+
+  /** The provider ID of the subscription purchased in this scenario. */
+  getPurchasedSubscriptionId(): string {
+    if (this.purchasedSubscriptionId === undefined) throw new Error('the person has not bought a subscription')
+    return this.purchasedSubscriptionId
   }
 
   /** Pays at the stand-in and waits until the card shows the subscription as active. */
   async startPurchase(): Promise<void> {
     await this.completePayment(await this.openPayment())
     await this.expectActive()
+  }
+
+  async startPastPurchase(daysAgo: number): Promise<void> {
+    if (!Number.isSafeInteger(daysAgo) || daysAgo < 1) throw new Error('the paid period must end a whole number of days ago')
+    const periodEnd = Math.floor(Date.now() / 1000) - daysAgo * 24 * 3600
+    await this.completePayment(await this.openPayment(), periodEnd)
+    const card = this.getCard(await this.showPage())
+    await card.getByRole('button', { name: CANCEL, exact: true }).click({ timeout: SUBSCRIPTION_LIMIT_MS })
+    await this.expectSubscription('Deleted')
   }
 
   /** Expects the card to show an active subscription: the row with the day it renews. */
@@ -95,9 +119,7 @@ export class SubscriptionDriver {
   /** Buys the plan of a name at the stand-in and waits until the card shows the subscription as active. */
   async choosePlan(name: string): Promise<void> {
     const card = this.getCard(await this.showPage())
-    const opened = this.scenario.page.waitForEvent('popup')
-    await card.getByRole('button', { name: getChoosePattern(name) }).click()
-    await this.completePayment(await opened)
+    await this.completePayment(await this.openCheckout(card.getByRole('button', { name: getChoosePattern(name) })))
     await this.expectActive()
   }
 
@@ -115,11 +137,17 @@ export class SubscriptionDriver {
     await expect(card.getByRole('button', { name: CHOOSE })).toHaveCount(0)
   }
 
-  private async openChangeItem(card: Locator, name: string): Promise<Locator> {
+  private async openChangeAction(card: Locator): Promise<Locator> {
     const more = card.getByRole('button', { name: MORE_ACTIONS, exact: true })
     await expect(more).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
     await more.click()
-    await this.scenario.page.getByRole('menuitem', { name: CHANGE_PLAN, exact: true }).click()
+    const menu = this.scenario.page.getByRole('menu', { name: MORE_ACTIONS, exact: true })
+    await expect(menu).toBeVisible()
+    return menu.getByRole('menuitem', { name: CHANGE_PLAN, exact: true })
+  }
+
+  private async openChangeItem(card: Locator, name: string): Promise<Locator> {
+    await (await this.openChangeAction(card)).click({ timeout: SUBSCRIPTION_LIMIT_MS })
     return this.scenario.page.getByRole('menuitemradio', { name: getPlanItemPattern(name) })
   }
 
@@ -128,7 +156,14 @@ export class SubscriptionDriver {
     const card = this.getCard(await this.showPage())
     const item = await this.openChangeItem(card, name)
     if (isOffered) await expect(item).toBeEnabled()
-    else await expect(item.and(this.scenario.page.locator(':enabled'))).toHaveCount(0)
+    else await expect(item).toBeDisabled()
+    await this.scenario.page.keyboard.press('Escape')
+  }
+
+  async expectNoChangeAction(): Promise<void> {
+    const card = this.getCard(await this.showPage())
+    const action = await this.openChangeAction(card)
+    await expect(action).toHaveCount(0)
     await this.scenario.page.keyboard.press('Escape')
   }
 

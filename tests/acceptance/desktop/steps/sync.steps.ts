@@ -1,13 +1,12 @@
-import type { ComputerName, Holder, Wait } from '../drivers/computer.js'
-import type { PlanSpec } from '../drivers/sync.js'
+import type { ComputerName, Holder, PlanSpec, Wait } from '../support/syncArguments.js'
 import { Given, Then, When } from '../support/bdd.js'
 
-Given('a sync server runs', ({ person }) => {
-  person.sync.start()
+Given('a sync server runs', async ({ person }) => {
+  await person.sync.start()
 })
 
 Then('this device is {signed} to the sync server', async ({ person }, isSignedIn: boolean) => {
-  if (isSignedIn) await person.sync.expectSignedIn()
+  if (isSignedIn) await person.computers.expectSignedIn()
   else await person.sync.expectNotSignedIn()
 })
 
@@ -29,6 +28,14 @@ When('the sync server stops', async ({ person }) => {
 
 When('the sync server runs again', async ({ person }) => {
   await person.sync.resume()
+})
+
+Then('Numen Sync warns {computer} {string}', async ({ person }, computer: ComputerName, text: string) => {
+  await person.notices.expectSyncWarning(computer, text)
+})
+
+Then('Numen Sync warns the person {string} when the sync server runs again', async ({ person }, text: string) => {
+  await person.notices.expectSyncWarningDuring('first', text, () => person.sync.resume())
 })
 
 Then('the sync server holds no stored text {string}', async ({ person }, text: string) => {
@@ -109,8 +116,8 @@ Then('{holder} has no conflict copy of the note {string}{inside}', async ({ pers
   await person.computers.expectNoConflictCopy(holder, title, vault)
 })
 
-Given('a sync server that sells subscriptions runs', ({ person }) => {
-  person.sync.startSellingSubscriptions()
+Given('a sync server that sells subscriptions runs', async ({ person }) => {
+  await person.sync.startSellingSubscriptions()
 })
 
 When('the subscription ended {int} days ago', async ({ person }, days: number) => {
@@ -185,6 +192,10 @@ Then('the page does not offer to change the plan to {string}', async ({ person }
   await person.subscription.expectChangeOffer(name, false)
 })
 
+Then('plan changes are unavailable for the subscription', async ({ person }) => {
+  await person.subscription.expectNoChangeAction()
+})
+
 Given('the cloud holds {int} GB', async ({ person }, gigabytes: number) => {
   await person.sync.holdInCloud(gigabytes)
 })
@@ -201,6 +212,10 @@ When('the operator restores the sync server from the backup{telling}', async ({ 
   await person.sync.restoreFromBackup(isTold)
 })
 
+When('the operator binds the purchase to the restored account', async ({ person }) => {
+  await person.sync.bindSubscription(person.subscription.getPurchasedSubscriptionId())
+})
+
 When('{computer} goes offline', async ({ person }, computer: ComputerName) => {
   await person.computers.setOnline(computer, false)
 })
@@ -215,6 +230,18 @@ Then('the synced vault {string} holds the note {string} with the text {string}',
 
 Then('the synced vault {string} does not hold the note {string}', async ({ person }, synced: string, title: string) => {
   await person.computers.expectHeld(synced, title, undefined)
+})
+
+Given('both computers download files as soon as they arrive', ({ person }) => {
+  person.sync.downloadFilesAtOnce()
+})
+
+Then('{computer} sees the file {string} in {owned} with its contents in the cloud', async ({ person }, computer: ComputerName, filePath: string, vault: string) => {
+  await person.files.expectFileInCloud(computer, filePath, vault)
+})
+
+When('{computer} opens the synced file {string}', async ({ person }, computer: ComputerName, filePath: string) => {
+  await person.files.openFile(computer, filePath)
 })
 
 Then('{holder} has the same file {string}{inside}', async ({ person }, holder: Holder, filePath: string, vault: string | undefined) => {
@@ -272,17 +299,24 @@ Given('the connection breaks while the second computer receives the file {string
   person.files.breakConnectionWhileReceiving(filePath)
 })
 
-When('the person chooses {string}', async ({ person }, action: string) => {
-  await person.files.choose(action)
+When('{computer} chooses {string}', async ({ person }, computer: ComputerName, action: string) => {
+  await person.computers.chooseSyncAction(computer, action)
 })
 
-When('the computers do not look for changes by themselves', async ({ person }) => {
-  await person.computers.stopLookingForChanges()
+When('the second computer waits for the server to tell it about changes', async ({ person }) => {
+  await person.computers.disableSecondPolling()
 })
 
 Given('the second computer goes offline for a moment', async ({ person }) => {
   await person.computers.dropConnection()
 })
+
+Then(
+  'the second computer receives {string} with text {string} within {int} seconds of the server storing it',
+  async ({ person }, title: string, text: string, seconds: number) => {
+    await person.computers.expectPushedNote(title, text, seconds)
+  },
+)
 
 Then(
   '{holder} has the note {string} with the text {string}{wait}',

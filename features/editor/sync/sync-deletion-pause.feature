@@ -1,4 +1,4 @@
-@live
+@stand
 Feature: Pause the sync when many files are removed
 
   Numen Sync asks before it sends the removal of many files.
@@ -8,7 +8,8 @@ Feature: Pause the sync when many files are removed
   So that one slip does not empty both computers
 
   Background:
-    Given the person has the synced vault "Test" on two computers
+    Given both computers download files as soon as they arrive
+    And the person has the synced vault "Test" on two computers
 
   Rule: Numen Sync asks before it sends the removal of many files
 
@@ -19,11 +20,12 @@ Feature: Pause the sync when many files are removed
       Then the person is told "Sync is paused: 10 of 10 files are removed"
       And the second computer has 10 files in its folder "Papers" in its vault "Copy"
 
-    Scenario: The person confirms the removal of many files
+    Scenario: The person confirms the removal of many files on both computers
       Given the person adds 10 files to the folder "Papers" in the vault "Test"
       And the second computer has 10 files in its folder "Papers" in its vault "Copy"
       And the person removes the folder "Papers" in the vault "Test"
       When the person chooses "Remove the files"
+      And the second computer chooses "Remove the files"
       Then the second computer has 0 files in its folder "Papers" in its vault "Copy"
 
     Scenario: The person keeps the files

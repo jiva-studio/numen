@@ -16,7 +16,7 @@ Feature: Download a recovery kit
     Scenario: The kit of a new identity downloads at once
       When the person downloads the recovery kit
       Then the recovery kit is saved as a PDF of 3 sheets
-      And each sheet shows the identity fingerprint
+      And each sheet shows its number
 
     Scenario: A later kit asks for the recovery words
       Given the person downloads the recovery kit

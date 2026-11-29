@@ -7,11 +7,12 @@ Feature: Sync large files between computers
   So that I do not send it again from the start
 
   Background:
-    Given the person has the synced vault "Test" on two computers
+    Given both computers download files as soon as they arrive
+    And the person has the synced vault "Test" on two computers
 
   Rule: A large file arrives whole
 
-    @live
+    @stand
     Scenario: A large file appears on the second computer
       When the person adds the file "Videos/Trip.mp4" of 70 MB to the vault "Test"
       Then the second computer has the same file "Videos/Trip.mp4" in its vault "Copy"

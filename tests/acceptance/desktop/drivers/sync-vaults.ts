@@ -2,12 +2,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, type Locator } from 'playwright/test'
-import { addVault, callRPC, listVaults } from '../../../e2e/desktop/tests/support/vault.js'
+import type { JsonObject } from '../../../e2e/desktop/tests/support/json.js'
+import { callRPC, listVaults } from '../../../e2e/desktop/tests/support/vault.js'
 import type { ApplicationDriver } from './application.js'
 import type { Scenario } from './scenario.js'
 import type { SettingsDriver } from './settings.js'
 
 const PLUGIN_NAME = 'Numen Sync'
+const SYNC_TAB = 'Sync'
 const SECTION = 'Synced vaults'
 const SYNC = 'Sync this vault'
 const STOP_SYNCING = 'Stop syncing'
@@ -17,7 +19,6 @@ const FROM_CLOUD = 'Get a vault from the cloud'
 const CLOUD_VAULT = 'Vault in the cloud'
 const DEVICE_VAULT = 'Vault on this device'
 const GET = 'Get vault'
-const UP_TO_DATE = 'Up to date'
 /** The plugin reads the vaults when the card opens and asks the server every second: a vault is synced within this time. */
 const SYNC_LIMIT_MS = 20_000
 
@@ -29,7 +30,7 @@ export class SyncVaultsDriver {
   ) {}
 
   private async show(): Promise<Locator> {
-    const panel = await this.settings.showPage(PLUGIN_NAME)
+    const panel = await this.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
     await expect(panel.getByText(SECTION, { exact: true }).first()).toBeVisible()
     return panel
   }
@@ -51,40 +52,67 @@ export class SyncVaultsDriver {
     await this.application.runCommand(SYNC)
   }
 
-  private async openCloud(panel: Locator): Promise<Locator> {
-    await panel.getByRole('button', { name: FROM_CLOUD, exact: true }).click({ timeout: SYNC_LIMIT_MS })
-    return this.scenario.page.getByRole('dialog')
+  private async openCloud(): Promise<Locator> {
+    await this.application.runCommand(FROM_CLOUD + '...')
+    return this.scenario.page.getByRole('dialog', { name: FROM_CLOUD, exact: true })
+  }
+
+  private async getVaultChoice(dialog: Locator, field: string, vault: string): Promise<Locator> {
+    await dialog.getByRole('button', { name: field, exact: true }).click({ timeout: SYNC_LIMIT_MS })
+    return this.scenario.page
+      .getByRole('listbox', { name: field, exact: true })
+      .getByRole('option', { name: vault, exact: true })
   }
 
   /** Opens the dialog "Get a vault from the cloud" and expects the vault of the identity in it, then closes it. */
   async expectCanConnectTo(vault: string, synced: string): Promise<void> {
-    const dialog = await this.openCloud(await this.show())
-    await expect(dialog.getByLabel(CLOUD_VAULT)).toContainText(synced, { timeout: SYNC_LIMIT_MS })
-    await expect(dialog.getByLabel(DEVICE_VAULT)).toContainText(vault)
+    // The dialog reads the catalog once when it opens.
+    await expect
+      .poll(
+        async () => {
+          const response = await this.scenario.page.request.post('/md.numen.tools.sync/ListRemoteVaults', {
+            data: {},
+            timeout: SYNC_LIMIT_MS,
+          })
+          return response.ok() ? ((await response.json()) as JsonObject) : null
+        },
+        { message: `the cloud catalog lists the vault "${synced}" for this computer`, timeout: SYNC_LIMIT_MS },
+      )
+      .toMatchObject({
+        vaults: expect.arrayContaining([expect.objectContaining({ name: synced, isConnected: false })]),
+      })
+    const dialog = await this.openCloud()
+    await (await this.getVaultChoice(dialog, CLOUD_VAULT, synced)).click({ timeout: SYNC_LIMIT_MS })
+    await (await this.getVaultChoice(dialog, DEVICE_VAULT, vault)).click()
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   }
 
   async connectExisting(vault: string, synced: string): Promise<void> {
-    const dialog = await this.openCloud(await this.show())
-    await dialog.getByLabel(CLOUD_VAULT).selectOption({ label: synced })
-    await dialog.getByLabel(DEVICE_VAULT).selectOption({ label: vault })
+    const dialog = await this.openCloud()
+    await (await this.getVaultChoice(dialog, CLOUD_VAULT, synced)).click({ timeout: SYNC_LIMIT_MS })
+    await (await this.getVaultChoice(dialog, DEVICE_VAULT, vault)).click()
     await dialog.getByRole('button', { name: GET, exact: true }).click()
   }
 
   /** Answers the question of the dialog: "Connect" gets the vault, "Cancel" goes back. */
   async answerConfirmation(answer: string): Promise<void> {
+    const dialog = this.scenario.page.getByRole('dialog', { name: FROM_CLOUD, exact: true })
     const name = answer === 'Connect' ? GET : answer
-    await this.scenario.page.getByRole('dialog').getByRole('button', { name, exact: true }).click({ timeout: SYNC_LIMIT_MS })
+    const button = dialog.getByRole('button', { name, exact: true })
+    await button.click({ timeout: SYNC_LIMIT_MS })
+    if (answer === 'Cancel') {
+      await expect(dialog.getByRole('button', { name: CLOUD_VAULT, exact: true })).toBeVisible()
+      await button.click()
+    }
   }
 
   async expectAskedToConfirm(text: string): Promise<void> {
     await expect(this.scenario.page.getByRole('dialog').getByText(text, { exact: true })).toBeVisible({ timeout: SYNC_LIMIT_MS })
   }
 
-  /** A vault that is got without a question shows as up to date, and no dialog is open. */
-  async expectNotAsked(): Promise<void> {
-    const panel = await this.show()
-    await expect(panel.getByText(UP_TO_DATE, { exact: true }).first()).toBeVisible({ timeout: SYNC_LIMIT_MS })
+  /** A vault connected without confirmation is listed and its dialog closes. */
+  async expectNotAsked(vault: string): Promise<void> {
+    await this.expectConnected(vault)
     await expect(this.scenario.page.getByRole('dialog')).toHaveCount(0)
   }
 
@@ -116,12 +144,14 @@ export class SyncVaultsDriver {
     await callRPC(request, 'VaultsService/RenameVault', { id: found.id, name })
   }
 
-  /** Makes a folder that has everything of a vault, including what the plugin keeps in it, and adds it to the list of vaults. */
+  /** Offers a copy of a connected vault to the folder picker of the Create vault command. */
   async addCopy(vault: string, copy: string): Promise<void> {
     const world = this.scenario.getWorld()
     const from = world.getFolder(this.scenario.getVault(vault))
     world.addVault(copy)
-    fs.cpSync(from, world.getFolder(copy), { recursive: true })
-    await addVault(this.scenario.page.request, path.resolve(world.getFolder(copy)), copy)
+    const folder = path.resolve(world.getFolder(copy))
+    fs.cpSync(from, folder, { recursive: true })
+    this.scenario.getServer().writeFolderChoice(folder)
+    await this.application.runCommand('Create vault')
   }
 }

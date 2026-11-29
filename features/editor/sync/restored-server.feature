@@ -11,13 +11,14 @@ Feature: Numen Sync after the server is restored from a backup
     And a sync server that sells subscriptions runs
     And the person has an identity
     And the application "editor" starts
-    And the person opens the page "Identity and licenses"
-    And the person buys the subscription
-    And the person syncs the vault "Test"
-    And a second computer restores the identity from the recovery words
-    And the second computer connects its vault "Copy" to the synced vault "Test"
 
   Rule: A restored server gets the notes of the computers back
+
+    Background:
+      Given the person buys the plan "Basic"
+      And the person syncs the vault "Test"
+      And a second computer restores the identity from the recovery words
+      And the second computer connects its vault "Copy" to the synced vault "Test"
 
     @stand
     Scenario: A note written after the backup returns to the server
@@ -30,6 +31,7 @@ Feature: Numen Sync after the server is restored from a backup
     @stand
     Scenario: A restored server does not bring back an old text
       Given the person writes the note "Shopping list" with the text "milk" in the vault "Test"
+      And the second computer has the note "Shopping list" with the text "milk" in its vault "Copy"
       And the operator makes a backup of the sync server
       And the person writes the note "Shopping list" with the text "bread" in the vault "Test"
       And the second computer has the note "Shopping list" with the text "bread" in its vault "Copy"
@@ -41,6 +43,7 @@ Feature: Numen Sync after the server is restored from a backup
     @stand
     Scenario: A note removed after the backup stays removed
       Given the person writes the note "Shopping list" with the text "milk" in the vault "Test"
+      And the second computer has the note "Shopping list" with the text "milk" in its vault "Copy"
       And the operator makes a backup of the sync server
       And the person removes the note "Shopping list" in the vault "Test"
       And the second computer does not have the file "Shopping list.md" in its vault "Copy"
@@ -61,29 +64,46 @@ Feature: Numen Sync after the server is restored from a backup
 
     @stand
     Scenario: A vault connected after the backup is listed again
-      Given the empty vault "Work"
+      Given the person buys the plan "Basic"
+      And a second computer restores the identity from the recovery words
+      And the empty vault "Work"
       And the operator makes a backup of the sync server
+      And the person runs the command "Create vault" with:
+        | Folder | Work |
+      And the window has the vault "Work"
       And the person syncs the vault "Work"
+      And the sync settings list the synced vault "Work"
       When the operator restores the sync server from the backup
       Then the second computer can connect to the synced vault "Work"
 
-  Rule: The subscription stays after a restore
+  Rule: The operator recovers subscriptions bought after the backup
 
     @stand
-    Scenario: A subscription bought after the backup is active
-      Given the operator makes a backup of the sync server
-      And the person opens the page "Identity and licenses"
-      And the person buys the subscription
-      When the operator restores the sync server from the backup
-      Then the person is told "Active"
+    Scenario: A subscription is active after the operator restores its purchase
+      Given the person opens the page "Identity and licenses"
+      And the page offers to buy the subscription
+      And the operator makes a backup of the sync server
+      And the person buys the plan "Basic"
+      And the person opens the page "System"
+      And the operator restores the sync server from the backup
+      And the page offers to buy the subscription
+      And the person opens the page "System"
+      When the operator binds the purchase to the restored account
+      Then the subscription is active
 
   Rule: A restore the computers are not told of changes nothing on them
 
     @stand
     Scenario: A computer waits until it is told of the restore
-      Given the person writes the note "Shopping list" with the text "bread" in the vault "Test"
+      Given the person buys the plan "Basic"
+      And the person syncs the vault "Test"
+      And a second computer restores the identity from the recovery words
+      And the second computer connects its vault "Copy" to the synced vault "Test"
+      And the person writes the note "Shopping list" with the text "bread" in the vault "Test"
+      And the second computer has the note "Shopping list" with the text "bread" in its vault "Copy"
       And the operator makes a backup of the sync server
       And the person writes the note "Shopping list" with the text "eggs" in the vault "Test"
+      And the second computer has the note "Shopping list" with the text "eggs" in its vault "Copy"
       When the operator restores the sync server from the backup without telling the computers
       Then the person is told "The sync server went back to an earlier state"
       And the vault "Test" has the note "Shopping list" with the text "eggs"

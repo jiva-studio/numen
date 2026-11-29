@@ -15,7 +15,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
-	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 	serveradapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/server"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -31,6 +30,7 @@ type setup struct {
 	serverSkew  time.Duration
 	leftItem    string
 	isIdle      bool
+	isDeleted   bool
 }
 
 type kit struct {
@@ -85,6 +85,9 @@ func newKit(t *testing.T, s setup) *kit {
 		Clock:    k.clock,
 		IsIdle:   func() bool { return s.isIdle },
 	})
+	if s.isDeleted {
+		keep.SetDeleted()
+	}
 	k.keep = keep
 	ctx, cancel := context.WithCancel(t.Context())
 	k.cancel = cancel
@@ -316,42 +319,49 @@ func TestKeep_StopsWhenItsContextEnds(t *testing.T) {
 	}
 }
 
-func TestKeep_RaisesTheDeletedItemAndClearsTheTokenOnTheDeviceThatDeletedTheAccount(t *testing.T) {
-	p := newDeletingPair(t)
-	ctx, cancel := context.WithCancel(t.Context())
-	t.Cleanup(cancel)
+func TestKeep_ReportsDeletedDataWhenTheServerRefusesSignIn(t *testing.T) {
+	k := newKit(t, setup{signAs: "md.numen.tools.link", isDeleted: true})
 
+	item := k.waitItem(t, "account-deleted")
+
+	if item.Text != "Your cloud data was deleted" {
+		t.Errorf("health item = %q, want the deletion notice", item.Text)
+	}
+	if !k.keep.IsDeleted() || k.keep.GetToken() != "" {
+		t.Error("the refused sign-in must keep the deletion mark and hold no session")
+	}
+}
+
+func TestKeep_ClearsTheDeletionMarkOnTheNextSuccessfulSignIn(t *testing.T) {
+	p := newDeletingPair(t)
+
+	if !p.keep.IsDeleted() || p.keep.GetToken() != "" {
+		t.Error("deletion must mark the deleting device and clear its session")
+	}
+	if p.second.HasSession(t) {
+		t.Error("another device still holds a live session after deletion")
+	}
+	item := health.Item{Key: "account-deleted", Severity: health.Warning, Text: "Your cloud data was deleted"}
+	if err := p.first.NewHealth().Report(t.Context(), item); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- p.keep.Execute(ctx) }()
 	t.Cleanup(func() {
 		cancel()
 		if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
-			t.Errorf("Execute returned %v after its context ended, want context.Canceled", err)
+			t.Errorf("execute after cancellation = %v, want context.Canceled", err)
 		}
 	})
-
-	eventually(t, "the item that says the cloud data was deleted", func() bool { return p.first.HasItemKey("account-deleted") })
-	if !p.keep.IsDeleted() {
-		t.Error("the sign-in does not know this device deleted the cloud data")
-	}
-	if p.keep.GetToken() != "" {
-		t.Error("the sign-in holds a token of a deleted account")
-	}
-}
-
-func TestKeep_AnotherDeviceOfADeletedAccountCannotSignIn(t *testing.T) {
-	p := newDeletingPair(t)
-	keep := session.NewKeep(session.Deps{
-		Identity: p.second.Account, Server: p.second.Sessions, Health: p.second.NewHealth(), Clock: p.second.Clock,
+	eventually(t, "the successful sign-in to clear the deletion notice", func() bool {
+		return p.keep.GetToken() != "" && !p.first.HasItemKey(item.Key)
 	})
-
-	err := keep.Refresh(t.Context())
-
-	if !errors.Is(err, sessiondomain.ErrUnauthenticated) {
-		t.Errorf("sign-in to a deleted account = %v, want ErrUnauthenticated", err)
+	if p.keep.IsDeleted() {
+		t.Error("the successful sign-in left the deletion mark set")
 	}
-	if keep.IsDeleted() || keep.GetToken() != "" {
-		t.Errorf("deleted = %v, token empty = %v, want a device that did not delete and holds no token", keep.IsDeleted(), keep.GetToken() == "")
+	if _, isLive := p.server.ReadSession(t, p.keep.GetToken()); !isLive {
+		t.Error("the successful sign-in did not keep a live session")
 	}
 }
 

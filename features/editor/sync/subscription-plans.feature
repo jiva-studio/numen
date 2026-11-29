@@ -14,28 +14,28 @@ Feature: Numen Sync plans
 
   Rule: The page "Identity and licenses" offers plans and shows the one bought
 
-    @live
+    @stand
     Scenario: A new identity is offered every plan with its size
       When the person opens the page "Identity and licenses"
       Then the page offers to buy the plan "Basic" with 10 GB
       And the page offers to buy the plan "Plus" with 100 GB
       And the page offers to buy the plan "Pro" with 250 GB
 
-    @live
+    @stand
     Scenario: The bought plan is shown with its size
       Given the person opens the page "Identity and licenses"
       When the person buys the plan "Plus"
       Then the subscription is active
       And the subscription shows the plan "Plus" with 100 GB
 
-    @live
+    @stand
     Scenario: A plan bought on one computer is shown on the other
       Given a second computer restores the identity from the recovery words
       And the person opens the page "Identity and licenses"
       When the person buys the plan "Plus"
       Then the subscription shows the plan "Plus" with 100 GB on the second computer
 
-    @live
+    @stand
     Scenario: An active subscription is not bought twice
       Given the person opens the page "Identity and licenses"
       When the person buys the plan "Basic"

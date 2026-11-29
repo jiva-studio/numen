@@ -8,8 +8,9 @@ import type { SettingsDriver } from './settings.js'
 const SHARE = 'Share...'
 const LINK = 'Invitation link'
 const PLUGIN_NAME = 'Numen Sync'
-const PAGE = 'Shared folders'
+const SYNC_TAB = 'Sync'
 const SHARED_BY_YOU = 'Shared by you'
+const DEVICES_WITH_ACCESS = 'Devices with access'
 const REMOVE = 'Remove access'
 /** The device asks within a few passes of the plugin on both computers. */
 const SHARE_LIMIT_MS = 30_000
@@ -63,16 +64,22 @@ export class ShareDriver {
     await expect(request).toContainText(fingerprint)
   }
 
-  /** Compares the code and the fingerprint of the device with the ones in the dialog, confirms the fingerprint, then allows the device and expects it among the devices that read. */
-  async allow(fingerprint: string, code: string): Promise<void> {
+  /** Confirms the device and returns any error the owner sees. */
+  async allow(fingerprint: string, code: string): Promise<string | undefined> {
     await this.expectRequest(fingerprint, code)
     const dialog = this.getDialog()
     await dialog.getByRole('checkbox', { name: 'The fingerprint is the same' }).check()
     await dialog.getByRole('button', { name: 'Approve', exact: true }).click()
-    await expect(dialog.getByText(getShortFingerprint(fingerprint))).toBeVisible({
-      timeout: SHARE_LIMIT_MS,
-    })
-    await this.close()
+    const devices = dialog.getByRole('region', { name: DEVICES_WITH_ACCESS })
+    const reader = devices.getByRole('listitem').filter({ hasText: getShortFingerprint(fingerprint) })
+    const alert = dialog.getByRole('alert').and(dialog.locator('p'))
+    let error: string | undefined
+    await expect.poll(async () => {
+      error = (await alert.allTextContents()).at(0)?.trim()
+      return error !== undefined || (await reader.isVisible())
+    }, { timeout: SHARE_LIMIT_MS }).toBe(true)
+    if (error === undefined) await this.close()
+    return error
   }
 
   async decline(fingerprint: string, code: string): Promise<void> {
@@ -82,10 +89,7 @@ export class ShareDriver {
   }
 
   private async showShared(): Promise<Locator> {
-    const panel = await this.settings.showPage(PLUGIN_NAME)
-    const section = panel.getByRole('tab', { name: PAGE, exact: true })
-    if ((await section.count()) > 0) await section.click()
-    return panel
+    return this.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
   }
 
   private async getDevice(folder: string, fingerprint: string): Promise<Locator> {

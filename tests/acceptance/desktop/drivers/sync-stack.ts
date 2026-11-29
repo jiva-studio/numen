@@ -46,10 +46,10 @@ const trimAddress = (text: string | undefined): string | undefined => (text === 
 export const isStackRequired = (env: Environment = process.env): boolean => env[ENV_REQUIRED] === '1'
 
 /** The stack the scenario runs against; without one the scenario skips, and fails when the run requires the stack. */
-export const requireStack = (): SyncStack => {
-  const stack = readStack()
+export const requireStack = (env: Environment = process.env): SyncStack => {
+  const stack = readStack(env)
   if (stack === undefined) {
-    test.skip(!isStackRequired(), NO_STACK_MESSAGE)
+    test.skip(!isStackRequired(env), NO_STACK_MESSAGE)
     throw new Error(NO_STACK_MESSAGE)
   }
   return stack
@@ -93,11 +93,24 @@ export const getCheckoutId = (address: string): string => {
   return found[1]
 }
 
-/** Pays the checkout at the control API of the payment stand-in, as a person does on its page; the subscription runs for 30 days. */
-export const sendPayment = async (stack: SyncStack, checkout: string): Promise<void> => {
-  const periodEnd = Math.floor(Date.now() / 1000) + 30 * 24 * 3600
+/** Pays the checkout and returns the subscription ID from the payment stand-in. */
+export const sendPayment = async (stack: SyncStack, checkout: string, periodEnd = Math.floor(Date.now() / 1000) + 30 * 24 * 3600): Promise<string> => {
   const answer = await fetch(`${requirePayment(stack)}/pay?checkout=${encodeURIComponent(checkout)}&period_end=${periodEnd}`, { method: 'POST' })
   if (!answer.ok) throw new Error(`the control API of the payment stand-in answered ${answer.status} to the payment: ${await answer.text()}`)
+  const { subscription } = (await answer.json()) as { readonly subscription?: unknown }
+  if (typeof subscription !== 'string' || subscription === '') throw new Error('the payment stand-in did not return a subscription ID')
+  return subscription
+}
+
+export const sendExpiredSubscription = async (stack: SyncStack, subscription: string): Promise<void> => {
+  const address = requirePayment(stack)
+  const id = encodeURIComponent(subscription)
+  const status = await fetch(`${address}/status?subscription=${id}&status=expired`, { method: 'POST' })
+  if (!status.ok) throw new Error(`the payment stand-in did not expire the subscription: ${status.status}`)
+  const event = await fetch(`${address}/event?subscription=${id}&type=subscription.expired`, { method: 'POST' })
+  if (!event.ok) throw new Error(`the payment stand-in did not send the expiry event: ${event.status}`)
+  const { webhook_status: webhookStatus } = (await event.json()) as { readonly webhook_status?: unknown }
+  if (webhookStatus !== 200) throw new Error(`the sync server did not accept the expiry event: ${String(webhookStatus)}`)
 }
 
 /** The plans the stand-in sells, as the name and the size in GB a person reads. */

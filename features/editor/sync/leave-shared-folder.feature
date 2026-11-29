@@ -1,4 +1,4 @@
-@live
+@stand
 Feature: Leave a shared folder
 
   A reader leaves a folder another person shares. It stops receiving changes and keeps the notes it has.
@@ -10,11 +10,7 @@ Feature: Leave a shared folder
   Rule: The files stay
 
     Scenario: The reader leaves and keeps the notes
-      Given the empty vault "Test"
-      And a sync server runs
-      And the person has an identity
-      And the application "editor" starts
-      And the person syncs the vault "Test"
+      Given the person has the synced vault "Test"
       And the person writes the note "Food/Shopping list" with the text "milk" in the vault "Test"
       And the reader sets up an identity
       And the person shares the folder "Food" of the vault "Test" with the reader

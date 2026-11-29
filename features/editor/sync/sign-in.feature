@@ -12,19 +12,20 @@ Feature: Numen Sync signs in
 
   Rule: Numen Sync signs in with the identity of this device
 
-    @live
+    @stand
     Scenario: Numen Sync signs in to the server
       Given the person creates an identity
       When the application "editor" starts
       Then this device is signed in to the sync server
 
-    @live
+    @stand
     Scenario: Numen Sync does not sign in without an identity
       When the application "editor" starts
-      Then the person is told "No identity on this device"
+      Then this device has no identity
       And this device is not signed in to the sync server
+      And Numen Sync does not work
 
-    @live
+    @stand
     Scenario: Numen Sync signs in after the identity is created
       Given the application "editor" starts
       When the person creates an identity

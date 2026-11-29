@@ -1,4 +1,4 @@
-@live
+@stand
 Feature: Link a device to the identity
 
   A device that has the identity links a new device with a QR code. The 12 recovery words are not typed.
@@ -25,6 +25,7 @@ Feature: Link a device to the identity
     Scenario: The new device shows the identity before it joins
       When the person shows the QR code to link a new device
       And the second computer scans the QR code
+      And the person approves the new device
       Then the second computer asks to join the identity of the person
 
     Scenario: The person declines the new device
@@ -38,6 +39,7 @@ Feature: Link a device to the identity
       Given the person shows the QR code to link a new device
       And the second computer scans the QR code
       And the person approves the new device
+      And the second computer has the identity of the person
       And the second computer deletes the identity from this device
       When the second computer scans the QR code
       Then the second computer holds no identity

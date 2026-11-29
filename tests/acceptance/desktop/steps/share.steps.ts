@@ -12,6 +12,13 @@ When(
   },
 )
 
+When(
+  'the person tries to share the folder {string} of the vault {string} with {reader}',
+  async ({ person }, folder: string, vault: string, reader: ReaderName) => {
+    await person.sharing.tryShareFolder(vault, folder, reader)
+  },
+)
+
 Then(
   '{reader} has the note {string} with the text {string} in the shared vault {string}',
   async ({ person }, reader: ReaderName, title: string, text: string, vault: string) => {
@@ -28,6 +35,10 @@ Then(
 
 Then('{reader} has no vault {string}', async ({ person }, reader: ReaderName, vault: string) => {
   await person.readers.expectNoVault(reader, vault)
+})
+
+Then('{reader} has no subscription while reading the shared vault {string}', async ({ person }, reader: ReaderName, vault: string) => {
+  await person.readers.expectNoSubscription(reader, vault)
 })
 
 Then('the sharing of the folder {string} lists the device of the reader with its identity fingerprint', async ({ person }, folder: string) => {

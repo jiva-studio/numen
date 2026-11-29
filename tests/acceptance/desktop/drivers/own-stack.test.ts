@@ -32,6 +32,18 @@ afterEach(() => {
 })
 
 describe('stand recovery', () => {
+  it('binds a purchase through the admin command in the sync service', async () => {
+    const compose = vi.fn().mockResolvedValue('subscription bound, phase active')
+    const stack = new OwnStack('test', compose)
+    const account = '0000 1111 2222 3333 4444 5555 6666 7777'
+
+    await stack.bindSubscription(account, 'sub_42')
+
+    expect(compose).toHaveBeenCalledExactlyOnceWith([
+      'exec', '-T', 'sync', '/numen-sync', 'admin', 'bind-subscription', '--account', account, '--subscription', 'sub_42',
+    ])
+  })
+
   it('restarts the bucket only after the transfer was interrupted', async () => {
     const traffic = createGate()
     const kill = createGate()
@@ -153,7 +165,29 @@ describe('stand recovery', () => {
     await stack.resetServer()
 
     expect(probe?.aborted).toBe(true)
-    expect(commands).toEqual(['start bucket sync', 'exec -T sync /numen-sync healthcheck'])
+    expect(commands).toEqual(['down --volumes --remove-orphans', 'up --detach --wait --pull never'])
+  })
+
+  it('reads the new root key after recreating the stand', async () => {
+    const commands: string[] = []
+    const oldKey = '1'.repeat(64)
+    const newKey = '2'.repeat(64)
+    let key = oldKey
+    const stack = new OwnStack('test', async (args) => {
+      commands.push(args.join(' '))
+      if (args[0] === 'up') key = newKey
+      return args[0] === 'run' ? key + '\n' : ''
+    })
+
+    expect(await stack.readRootKey()).toBe(oldKey)
+    await stack.resetServer()
+    expect(await stack.readRootKey()).toBe(newKey)
+    expect(commands).toEqual([
+      'run --rm --no-deps --entrypoint cat keys /keys/root-public.hex',
+      'down --volumes --remove-orphans',
+      'up --detach --wait --pull never',
+      'run --rm --no-deps --entrypoint cat keys /keys/root-public.hex',
+    ])
   })
 })
 

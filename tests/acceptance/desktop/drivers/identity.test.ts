@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import zlib from 'node:zlib'
+import type { Locator } from 'playwright/test'
 import {
   pickOtherWords,
   planAnswers,
@@ -9,9 +10,74 @@ import {
   readPosition,
   readSheetNumbers,
 } from './identity-kit.js'
+import { submitRestore } from './identity.js'
 import { getChoosePattern, getPlanItemPattern, getPlanLinePattern } from './subscription.js'
 
 const WORDS = ['zoo', 'zoo', 'cat', 'dog', 'zoo', 'fox', 'owl', 'hen', 'ant', 'bee', 'elk', 'yak']
+
+describe('submitRestore', () => {
+  const createRestore = () => {
+    const restore = { click: vi.fn(), isEnabled: vi.fn().mockResolvedValue(true) }
+    const problem = { isVisible: vi.fn().mockResolvedValue(false) }
+    const fingerprint = { isVisible: vi.fn().mockResolvedValue(false) }
+    const choose = vi.fn()
+    const proceed = vi.fn()
+    const getRestoreControl = (role: string, options?: { name: string }) =>
+      role === 'alert' ? problem : options?.name === 'Restoring…' ? { isVisible: async () => false } : restore
+    const dialog = { getByRole: getRestoreControl }
+    const keyStorage = {
+      isVisible: vi.fn().mockResolvedValue(false),
+      getByRole: (role: string) => {
+        if (role === 'radio') return { check: choose }
+        if (role === 'button') return { click: proceed }
+        return { isVisible: async () => false }
+      },
+    }
+    const submit = () =>
+      submitRestore(
+        dialog as unknown as Locator,
+        keyStorage as unknown as Locator,
+        fingerprint as unknown as Locator,
+      )
+    return { restore, problem, fingerprint, keyStorage, choose, proceed, submit }
+  }
+
+  it('answers a delayed key storage question and waits for the fingerprint', async () => {
+    const recovery = createRestore()
+    const { keyStorage, fingerprint, choose, proceed, submit } = recovery
+    keyStorage.isVisible
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false)
+      .mockImplementation(async () => proceed.mock.calls.length === 0)
+    fingerprint.isVisible.mockImplementation(async () => proceed.mock.calls.length > 0)
+
+    await submit()
+
+    expect(choose).toHaveBeenCalledOnce()
+    expect(proceed).toHaveBeenCalledOnce()
+    expect(fingerprint.isVisible).toHaveLastResolvedWith(true)
+  })
+
+  it('waits for the restore error without answering a key storage question', async () => {
+    const { problem, choose, submit } = createRestore()
+    problem.isVisible.mockResolvedValueOnce(false).mockResolvedValue(true)
+
+    await submit()
+
+    expect(problem.isVisible).toHaveLastResolvedWith(true)
+    expect(choose).not.toHaveBeenCalled()
+  })
+
+  it('leaves invalid input on the form when restore is disabled', async () => {
+    const { restore, keyStorage, submit } = createRestore()
+    restore.isEnabled.mockResolvedValue(false)
+
+    await submit()
+
+    expect(restore.click).not.toHaveBeenCalled()
+    expect(keyStorage.isVisible).not.toHaveBeenCalled()
+  })
+})
 
 describe('readPosition', () => {
   it('reads the place a confirmation asks for', () => {
@@ -149,6 +215,13 @@ describe('readPdfPages', () => {
       ['Sheet 1 of 3', 'acid'],
       ['Kit \\(A1\\)', 'acne'],
     ])
+  })
+
+  it('keeps a stream byte that matches the first byte of a line ending', () => {
+    const content = Buffer.from('BT (acid) Tj ET\n%\xae', 'latin1')
+    const compressed = zlib.deflateSync(content)
+    expect(compressed.at(-1)).toBe(0x0d)
+    expect(readPdfPages(writeStream(compressed))).toStrictEqual([['acid']])
   })
 })
 

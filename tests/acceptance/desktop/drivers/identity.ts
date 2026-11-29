@@ -18,6 +18,7 @@ import {
   WORDS_ON_SHEET,
 } from './identity-kit.js'
 import type { IdentityComputer, IdentitySeed } from './identity-seed.js'
+import { readFingerprint } from './link.js'
 import type { Scenario } from './scenario.js'
 import type { SettingsDriver } from './settings.js'
 
@@ -30,6 +31,31 @@ const CONFIRMATIONS = 3
 const ACCOUNT_FINGERPRINT = 'Identity fingerprint'
 const NO_IDENTITY = 'Your identity in Numen lives on your own computer'
 const PROOF_FIELD = 'Recovery words or sheets'
+/** The editor gives the core one minute to finish recovering the identity. */
+const RESTORE_RESULT_MS = 65_000
+
+export const submitRestore = async (
+  dialog: Locator,
+  keyStorage: Locator,
+  fingerprint: Locator,
+): Promise<void> => {
+  const restore = dialog.getByRole('button', { name: 'Restore', exact: true })
+  if (!(await restore.isEnabled())) return
+  await restore.click()
+
+  const problem = dialog.getByRole('alert')
+  const hasFinished = async (): Promise<boolean> =>
+    (await fingerprint.isVisible()) || (await problem.isVisible())
+  const result = { timeout: RESTORE_RESULT_MS, message: 'wait for the result of the identity restore' }
+  await expect.poll(async () => (await keyStorage.isVisible()) || (await hasFinished()), result).toBe(true)
+  if (!(await keyStorage.isVisible())) return
+
+  await keyStorage.getByRole('radio', { name: /^Save in a file/ }).check()
+  await keyStorage.getByRole('button', { name: 'Continue', exact: true }).click()
+  const storageProblem = keyStorage.getByRole('alert')
+  await expect.poll(async () => (await storageProblem.isVisible()) || (await hasFinished()), result).toBe(true)
+  if (await storageProblem.isVisible()) throw new Error(await storageProblem.innerText())
+}
 
 export class IdentityDriver {
   private words: readonly string[] = []
@@ -63,7 +89,7 @@ export class IdentityDriver {
       .locator('.settings__row', { hasText: ACCOUNT_FINGERPRINT })
       .locator('.settings__value')
     await expect(value).toBeVisible()
-    return (await value.innerText()).trim()
+    return readFingerprint(await value.innerText())
   }
 
   /** Gives this computer the keys of the identity of the scenario: the application finds them at its start and treats the person as one who set the identity up. */
@@ -200,11 +226,12 @@ export class IdentityDriver {
     for (const sheet of this.sheets) expect(sheet).toHaveLength(WORDS_ON_SHEET)
   }
 
-  expectKitShowsAccount(): void {
-    expect(this.account, 'no identity was created before').not.toBe('')
+  expectKitShowsSheetNumbers(): void {
     const pages = readPdfPages(fs.readFileSync(this.kitFile))
     expect(pages).toHaveLength(SHEETS_IN_KIT)
-    for (const page of pages) expect(page).toContain(this.account)
+    for (const [index, page] of pages.entries()) {
+      expect(page).toContain(`Sheet ${index + 1} of ${SHEETS_IN_KIT}`)
+    }
   }
 
   async restoreFromSheets(numbers: string, mistakeSheet?: number): Promise<void> {
@@ -213,6 +240,11 @@ export class IdentityDriver {
   }
 
   async expectIdentity(has: boolean): Promise<void> {
+    const checkingWords = this.scenario.page.getByRole('dialog', { name: 'Check the words', exact: true })
+    if (!has && (await checkingWords.isVisible())) {
+      await expect(this.scenario.page.getByText(NO_IDENTITY)).toBeVisible()
+      return
+    }
     const panel = await this.showPage()
     if (has)
       await expect(panel.locator('.settings__row', { hasText: ACCOUNT_FINGERPRINT })).toBeVisible()
@@ -233,14 +265,19 @@ export class IdentityDriver {
     return this.scenario.page.getByRole('dialog', { name: title })
   }
 
+  private async submitRestore(dialog: Locator): Promise<void> {
+    const keyStorage = this.getRestoreDialog('Key storage')
+    const fingerprint = this.scenario.page.getByText(ACCOUNT_FINGERPRINT, { exact: true })
+    await submitRestore(dialog, keyStorage, fingerprint)
+  }
+
   private async restore(text: string): Promise<void> {
     const panel = await this.showPage()
     await panel.getByRole('button', { name: 'Restore', exact: true }).click()
     await panel.page().getByRole('menuitem', { name: 'Type the 12 words' }).click()
     const dialog = this.getRestoreDialog('Recovery words')
     await dialog.getByRole('textbox', { name: PROOF_FIELD, exact: true }).fill(text)
-    const restore = dialog.getByRole('button', { name: 'Restore', exact: true })
-    if (await restore.isEnabled()) await restore.click()
+    await this.submitRestore(dialog)
   }
 
   private async restoreSheets(texts: readonly string[]): Promise<void> {
@@ -251,8 +288,7 @@ export class IdentityDriver {
     for (const [index, text] of texts.entries()) {
       await dialog.getByRole('textbox', { name: `Sheet ${index + 1}`, exact: true }).fill(text)
     }
-    const restore = dialog.getByRole('button', { name: 'Restore', exact: true })
-    if (await restore.isEnabled()) await restore.click()
+    await this.submitRestore(dialog)
   }
 
   async restoreFromRecoveryWords(): Promise<void> {

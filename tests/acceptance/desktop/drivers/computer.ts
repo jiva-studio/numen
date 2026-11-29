@@ -11,7 +11,8 @@ import { SubscriptionDriver } from './subscription.js'
 import { DEFAULT_VAULT } from './rules.js'
 import { Scenario } from './scenario.js'
 import { SettingsDriver } from './settings.js'
-import { getIntervalSeconds, type SyncDriver } from './sync.js'
+import { getIntervalSeconds, type ComputerName, type Holder, type Wait } from '../support/syncArguments.js'
+import { SYNC_PLUGIN, type SyncDriver } from './sync.js'
 import type { World } from './world.js'
 import { SyncVaultsDriver } from './sync-vaults.js'
 
@@ -25,59 +26,13 @@ const CHECK_VAULT = 'Check'
 const SYNC_PLUGIN_NAME = 'Numen Sync'
 /** The setting that says how often a computer asks the sync server for changes. */
 const INTERVAL_SETTING = 'Sync interval'
-/** Both computers hold a stream open to the server once their plugin runs. */
-const STREAMS_OF_BOTH = 2
 /** An interval so long that a computer asks for changes only when the server tells it to. */
 const NO_LOOK_INTERVAL = '1 hour'
-const ADDRESS_PATTERN = /^(?:the|its) vault "([^"]+)"$/
 
 /** The folders of a computer and the name of one vault in them. */
 export interface Place {
   readonly world: World
   readonly vault: string
-}
-
-export type ComputerName = 'first' | 'second'
-
-export interface Holder {
-  readonly computer: ComputerName
-  readonly vault: string | undefined
-}
-
-export const parseComputer = (text: string): ComputerName => {
-  if (text === 'the person') return 'first'
-  if (text === 'the second computer') return 'second'
-  throw new Error(`"${text}" does not name a computer: use the person or the second computer`)
-}
-
-/** The vault in "the vault "Name"" or "its vault "Name"". */
-export const parseOwnedVault = (text: string): string => {
-  const match = ADDRESS_PATTERN.exec(text)
-  if (match?.[1] === undefined) throw new Error(`"${text}" does not name a vault: write the vault "Name" or its vault "Name"`)
-  return match[1]
-}
-
-/** Who has a note: the second computer, or the vault of the person. */
-export const parseHolder = (text: string): Holder => {
-  if (text === 'the second computer') return { computer: 'second', vault: undefined }
-  return { computer: 'first', vault: parseOwnedVault(text) }
-}
-
-/** The vault after "in", or no vault where the step names none. */
-export const parseInside = (text: string): string | undefined => {
-  const trimmed = text.trim()
-  return trimmed === '' ? undefined : parseOwnedVault(trimmed.replace(/^in /, ''))
-}
-
-/** How long a step waits for a note, and the vault it names after the wait, if any. */
-export interface Wait {
-  readonly seconds: number | undefined
-  readonly vault: string | undefined
-}
-
-export const parseWait = (text: string): Wait => {
-  const match = /^(?: within "(\d+)" seconds)?(.*)$/.exec(text)
-  return { seconds: match?.[1] === undefined ? undefined : Number(match[1]), vault: parseInside(match?.[2] ?? text) }
 }
 
 /** The path of a note a scenario names by its title. */
@@ -97,7 +52,6 @@ interface FirstComputer {
   readonly subscription: SubscriptionDriver
   readonly sync: SyncDriver
   readonly vaults: SyncVaultsDriver
-  readonly settings: SettingsDriver
   readonly devices: DevicesDriver
 }
 
@@ -115,6 +69,7 @@ export class ComputerDriver {
   private checker: SecondComputer | undefined
   private shownQr: string | undefined
   private secondFingerprint: string | undefined
+  private isSecondRevoked = false
 
   constructor(
     private readonly first: Scenario,
@@ -248,7 +203,14 @@ export class ComputerDriver {
   async deleteSecondIdentity(): Promise<void> {
     const second = this.requireSecond()
     await second.devices.closeDialog()
-    await second.identity.delete()
+    if (this.isSecondRevoked) {
+      await second.scenario.startWorld('editor')
+      await second.devices.deleteRevoked()
+      await second.identity.expectIdentity(false)
+      this.isSecondRevoked = false
+    } else {
+      await second.identity.delete()
+    }
     this.secondFingerprint = undefined
   }
 
@@ -266,17 +228,19 @@ export class ComputerDriver {
 
   /** The second computer joins the identity of the person by the QR code of the person; a revoked identity of it is deleted first. */
   async linkSecond(): Promise<void> {
-    const second = await this.ensureSecond()
-    if (await second.devices.isRevoked()) await this.deleteSecondIdentity()
+    await this.ensureSecond()
+    if (this.isSecondRevoked) await this.deleteSecondIdentity()
     await this.showQrToLink()
     await this.scan()
     await this.approve()
     await this.expectSecondHasAccount()
+    await this.owner.devices.finishLink()
   }
 
   async revokeSecond(): Promise<void> {
     if (this.secondFingerprint === undefined) throw new Error('the second computer has no device in the identity: begin with a step that links it')
     await this.owner.devices.revoke(this.secondFingerprint)
+    this.isSecondRevoked = true
   }
 
   async expectCannotRevokeThisDevice(): Promise<void> {
@@ -286,6 +250,11 @@ export class ComputerDriver {
   async expectNoSessionOfSecond(): Promise<void> {
     if (this.secondFingerprint === undefined) throw new Error('the second computer has no device in the identity: begin with a step that links it')
     await this.owner.sync.expectNoSessionOfDevice(this.secondFingerprint)
+  }
+
+  async expectSignedIn(): Promise<void> {
+    const fingerprint = await this.owner.devices.readThisFingerprint()
+    await this.owner.sync.expectSessionOfDevice(fingerprint)
   }
 
   private resolveVault(computer: ComputerName, vault: string | undefined): string {
@@ -309,12 +278,13 @@ export class ComputerDriver {
     await expect.poll(() => world.readText(name, getNotePath(title))?.trimEnd(), { timeout }).toBe(text)
   }
 
-  /** Makes every computer ask for changes only when the server tells it to. */
-  async stopLookingForChanges(): Promise<void> {
-    const seconds = String(getIntervalSeconds(NO_LOOK_INTERVAL))
-    await this.owner.settings.set(INTERVAL_SETTING, seconds, SYNC_PLUGIN_NAME)
-    await this.requireSecond().settings.set(INTERVAL_SETTING, seconds, SYNC_PLUGIN_NAME)
-    await this.owner.sync.expectStreams(STREAMS_OF_BOTH)
+  /** Makes the second computer ask for changes only when the server tells it to. */
+  async disableSecondPolling(): Promise<void> {
+    const seconds = getIntervalSeconds(NO_LOOK_INTERVAL)
+    const second = this.requireSecond()
+    await second.settings.set(INTERVAL_SETTING, String(seconds), SYNC_PLUGIN_NAME)
+    await expect.poll(() => second.scenario.getServer().readPluginSetting(SYNC_PLUGIN, 'syncIntervalSeconds')).toBe(seconds)
+    await this.owner.sync.expectSettled()
   }
 
   /** Takes the second computer offline for a moment: the server ends its open connections and waits until none is open. */
@@ -326,6 +296,17 @@ export class ComputerDriver {
   async expectNoteWithin(holder: Holder, note: { title: string; text: string }, wait: Wait): Promise<void> {
     const timeout = wait.seconds === undefined ? ARRIVAL_LIMIT_MS : wait.seconds * 1000
     await this.expectNoteBy({ ...holder, vault: holder.vault ?? wait.vault }, note.title, note.text, timeout)
+  }
+
+  async expectPushedNote(title: string, text: string, seconds: number): Promise<void> {
+    const { world, vault } = this.getPlace('first', undefined)
+    const [committedAt, receivedAt] = await Promise.all([
+      this.owner.sync.waitForCommitTime(world.getFolder(vault), getNotePath(title)),
+      this.expectNoteBy({ computer: 'second', vault: undefined }, title, text, ARRIVAL_LIMIT_MS).then(() => Date.now()),
+    ])
+    const latency = receivedAt - committedAt
+    expect(latency, 'the recipient read the note after the stand committed it').toBeGreaterThanOrEqual(0)
+    expect(latency, 'time from the stand commit to the second computer reading the note').toBeLessThanOrEqual(seconds * 1000)
   }
 
   async expectConflictCopy(holder: Holder, title: string, text: string, vault: string | undefined): Promise<void> {
@@ -346,7 +327,8 @@ export class ComputerDriver {
 
   /** Makes the other computer reach the sync server only after this one sent its changes. */
   async connectToServer(computer: ComputerName): Promise<void> {
-    await this.owner.sync.holdOther(this.getScenario(computer === 'first' ? 'second' : 'first'))
+    const { world, vault } = this.getPlace(computer, undefined)
+    await this.owner.sync.holdOther(this.getScenario(computer === 'first' ? 'second' : 'first'), world.getFolder(vault))
   }
 
   async expectNoFile(computer: ComputerName, filePath: string, vault: string): Promise<void> {
@@ -411,11 +393,15 @@ export class ComputerDriver {
   }
 
   async expectNotAsked(computer: ComputerName): Promise<void> {
-    await this.getVaults(computer).expectNotAsked()
+    await this.getVaults(computer).expectNotAsked(this.getPlace(computer, undefined).vault)
   }
 
   async stopSyncingVault(computer: ComputerName, vault: string): Promise<void> {
     await this.getVaults(computer).stopSyncingVault(vault)
+  }
+
+  async chooseSyncAction(computer: ComputerName, action: string): Promise<void> {
+    await this.getVaults(computer).choose(action)
   }
 
   async expectNotConnected(computer: ComputerName, vault: string): Promise<void> {

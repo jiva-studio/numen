@@ -54,8 +54,11 @@ export const KIT_FILE = 'Numen recovery kit.pdf'
 export const readPdfPages = (pdf: Buffer): string[][] => {
   const pages: string[][] = []
   const text = pdf.toString('latin1')
-  for (const found of text.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
-    const raw = Buffer.from(found[1], 'latin1')
+  const stream = /\/Length\s+(\d+)\s*>>\r?\nstream\r?\n/g
+  for (let found = stream.exec(text); found !== null; found = stream.exec(text)) {
+    const end = stream.lastIndex + Number(found[1])
+    const raw = pdf.subarray(stream.lastIndex, end)
+    stream.lastIndex = end
     let content: string
     try {
       content = zlib.inflateSync(raw).toString('latin1')

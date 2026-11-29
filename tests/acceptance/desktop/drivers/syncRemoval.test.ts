@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, it } from 'vitest'
-import { readRemovalTarget } from './syncRemoval.js'
+import { readFileTarget } from './syncRemoval.js'
 
 it('finds the specific synced file id and its linked vault before removal', () => {
   const store = fs.mkdtempSync(path.join(os.tmpdir(), 'numen-removal-record-'))
@@ -17,8 +17,8 @@ it('finds the specific synced file id and its linked vault before removal', () =
       ],
     }))
 
-    expect(readRemovalTarget(store, 'Shopping list.md')).toEqual({ vaultId, fileId: target.toString('hex') })
-    expect(() => readRemovalTarget(store, 'Other.md')).toThrow('the file has no synced record')
+    expect(readFileTarget(store, 'Shopping list.md')).toEqual({ vaultId, fileId: target.toString('hex') })
+    expect(() => readFileTarget(store, 'Other.md')).toThrow('the file has no synced record')
   } finally {
     fs.rmSync(store, { recursive: true })
   }
