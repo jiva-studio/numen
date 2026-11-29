@@ -261,7 +261,7 @@ describe("the rule on the window chrome", () => {
     });
 
     it("judges every file when the component is a local binding wrapped by an imported function", async () => {
-      mount({ page: "import './card.css'" });
+      mount({ page: "import './card.css'", widgetStyle: "<style>\np { --pad: 0.5rem; }\n</style>\n" });
       write(
         "plugins/p/frontend/index.ts",
         "import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\nimport { wrap } from './ui/wrap.ts'\nexport const activate = (plugin) => {\n  const component = Widget\n  plugin.register.slotView({ id: 'bar', component: wrap(component) })\n  plugin.register.settingsView({ id: 'page', component: Page })\n}\n",
