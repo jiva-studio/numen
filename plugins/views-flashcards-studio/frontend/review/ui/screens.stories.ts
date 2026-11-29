@@ -242,10 +242,7 @@ type Story = StoryObj
 export const CardsDue: Story = {
   tags: ['screenshot'],
   parameters: {
-    screenshot: [
-      { name: 'decks', app: 'docs', width: 760, height: 540 },
-      { name: 'window-cards-due', app: 'landing', width: 760, height: 940 },
-    ],
+    screenshot: [{ name: 'decks', app: 'docs', width: 760, height: 540 }],
   },
   render: () =>
     frame(
@@ -265,10 +262,7 @@ export const CardsDue: Story = {
 export const Reviewing: Story = {
   tags: ['screenshot'],
   parameters: {
-    screenshot: [
-      { name: 'session', app: 'docs', width: 760, height: 540 },
-      { name: 'window-review', app: 'landing', width: 760, height: 940 },
-    ],
+    screenshot: [{ name: 'session', app: 'docs', width: 760, height: 540 }],
   },
   render: () =>
     frame(
@@ -295,4 +289,56 @@ export const ReviewingInTheWindow: Story = {
     },
     screenshot: [{ name: 'review' }],
   },
+}
+
+/** The first decks of the vault, the list the landing page shows whole. */
+const LANDING_VAULT: VaultCardsDue = { ...VAULT, decks: DECKS.slice(0, 7) }
+
+/** The decks as the landing page draws them: seven rows, so the window ends under the last one. */
+export const CardsDueOnTheLanding: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [{ name: 'window-cards-due', app: 'landing', width: 800, height: 600 }],
+  },
+  render: () =>
+    frame(
+      h(Decks, {
+        vault: LANDING_VAULT,
+        days: DAYS,
+        due: DUE,
+        presets: PRESETS,
+        byDeck: BY_DECK,
+        hasPresets: true,
+        today: TODAY,
+      }),
+    ),
+}
+
+/** The card with the forms of the root written out, so the window ends under the answer buttons. */
+const LONG_CARD: ReviewCard = {
+  ...CARD,
+  back:
+    CARD.back +
+    '\n<p><strong>Imperative:</strong> <em>gaccha</em></p>' +
+    '\n<p><strong>Participle:</strong> <em>gata</em></p>' +
+    '\n<p><strong>Causative:</strong> <em>gamayati</em></p>' +
+    '\n<p><strong>Desiderative:</strong> <em>jigāṃsati</em></p>',
+}
+
+/** The answered card as the landing page draws it. */
+export const ReviewingOnTheLanding: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [{ name: 'window-review', app: 'landing', width: 800, height: 600 }],
+  },
+  render: () =>
+    frame(
+      h(Session, {
+        card: LONG_CARD,
+        isShown: true,
+        left: 161,
+        canTakeBack: true,
+        at: 'here',
+      }),
+    ),
 }

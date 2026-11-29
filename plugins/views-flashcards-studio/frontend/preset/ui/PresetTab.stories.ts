@@ -160,7 +160,7 @@ export const APreset: Story = {
   parameters: {
     screenshot: [
       { name: 'preset', app: 'docs' },
-      { name: 'window-preset', app: 'landing' },
+      { name: 'window-preset', app: 'landing', width: 1180, height: 640 },
     ],
   },
 }
