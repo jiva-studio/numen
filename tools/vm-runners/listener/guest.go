@@ -118,7 +118,8 @@ func waitForRunnerEnd(ctx context.Context, guest Guest, backend Backend, instanc
 }
 
 func (g WindowsGuest) ReadRunnerLog(ctx context.Context, backend Backend, instance Instance) string {
-	script := fmt.Sprintf(`Get-ChildItem '%s\_diag\Runner_*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Tail 20; schtasks /query /tn %s /v /fo list | Select-String 'Last Result|Status'`, g.RunnerDir, windowsTask)
+	latest := fmt.Sprintf(`Get-ChildItem '%s\_diag\Runner_*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Tail 20`, g.RunnerDir)
+	script := latest + fmt.Sprintf(`; schtasks /query /tn %s /v /fo list | Select-String 'Last Result|Status'`, windowsTask)
 	out, _ := backend.RunCommand(ctx, instance, script, "")
 	return strings.TrimSpace(out)
 }
