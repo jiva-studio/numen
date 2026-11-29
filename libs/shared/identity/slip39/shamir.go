@@ -15,6 +15,7 @@ type rawShare struct {
 
 func computeGFProduct(a, b byte) byte {
 	var product byte
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="b is uint8 so after 8 right-shifts b is always 0 and extra iterations do not change product"
 	for range 8 {
 		if b&1 == 1 {
 			product ^= a
@@ -38,7 +39,9 @@ func invertGF(a byte) byte {
 }
 
 func interpolate(shares []rawShare, x byte) []byte {
+	// gomutants:disable-next-line RANGE_BREAK reason="the Lagrange loop below evaluates to share.data when share.x equals x"
 	for _, share := range shares {
+		// gomutants:disable-next-line BRANCH_IF reason="the Lagrange loop below evaluates to share.data when share.x equals x"
 		if share.x == x {
 			return slices.Clone(share.data)
 		}

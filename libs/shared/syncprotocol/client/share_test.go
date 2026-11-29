@@ -302,11 +302,62 @@ func TestShareClient_ReadsARefusedAddReaderWithoutSayingWhy(t *testing.T) {
 
 	_, err := newShareClient(address).AppendShareLogEntry(t.Context(), entry)
 
-	if !errors.Is(err, syncprotocol.ErrReaderRefused) {
-		t.Errorf("error = %v, want ErrReaderRefused", err)
+	if !errors.Is(err, syncprotocol.ErrReaderRefused) || connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("error = %v, want ErrReaderRefused wrapping CodeInvalidArgument", err)
 	}
 	entry.Kind = syncv1.ShareLogKind_SHARE_LOG_KIND_UPDATE
-	if _, err := newShareClient(address).AppendShareLogEntry(t.Context(), entry); errors.Is(err, syncprotocol.ErrReaderRefused) {
-		t.Errorf("an update that the server refused reads as a refused reader: %v", err)
+	if _, err := newShareClient(address).AppendShareLogEntry(t.Context(), entry); err == nil || errors.Is(err, syncprotocol.ErrReaderRefused) || connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("an update that the server refused reads as %v, want CodeInvalidArgument without ErrReaderRefused", err)
+	}
+	stub.fail = connect.NewError(connect.CodePermissionDenied, errors.New("denied"))
+	entry.Kind = syncv1.ShareLogKind_SHARE_LOG_KIND_ADD_READER
+	if _, err := newShareClient(address).AppendShareLogEntry(t.Context(), entry); !errors.Is(err, syncprotocol.ErrWriteNotAllowed) || errors.Is(err, syncprotocol.ErrReaderRefused) {
+		t.Errorf("denied add reader = %v, want ErrWriteNotAllowed without ErrReaderRefused", err)
+	}
+}
+
+func TestGetShareLog_HandlesErrorsSingleEntryPagesAndEmptyMorePage(t *testing.T) {
+	t.Parallel()
+	share := bytes.Repeat([]byte{1}, 16)
+
+	stubErr, addrErr := serveShareStub(t, syncprotocol.Version)
+	stubErr.fail = connect.NewError(connect.CodeNotFound, errors.New("missing"))
+	if _, _, err := newShareClient(addrErr).GetShareLog(t.Context(), share, 0); !errors.Is(err, syncprotocol.ErrNoShare) {
+		t.Errorf("GetShareLog error = %v, want ErrNoShare", err)
+	}
+
+	stubOne, addrOne := serveShareStub(t, syncprotocol.Version)
+	stubOne.pages = [][]*syncv1.ShareLogEntry{{newLogEntry(1)}, {newLogEntry(2)}}
+	entries, _, err := newShareClient(addrOne).GetShareLog(t.Context(), share, 0)
+	if err != nil || len(entries) != 2 || entries[0].GetVersion() != 1 || entries[1].GetVersion() != 2 {
+		t.Errorf("single-entry pages = %v, err=%v, want versions 1 and 2", entries, err)
+	}
+
+	stubEmpty, addrEmpty := serveShareStub(t, syncprotocol.Version)
+	stubEmpty.pages = [][]*syncv1.ShareLogEntry{{}, {newLogEntry(1)}}
+	if _, _, err := newShareClient(addrEmpty).GetShareLog(t.Context(), share, 5); err == nil {
+		t.Error("empty page with HasMore=true returned nil error, want error")
+	}
+}
+
+func TestAppendShareLogEntry_MapsCreateNotFoundToNoVaultOnly(t *testing.T) {
+	t.Parallel()
+	stub, address := serveShareStub(t, syncprotocol.Version)
+	client := newShareClient(address)
+
+	stub.fail = connect.NewError(connect.CodeNotFound, errors.New("missing"))
+	createEntry := &syncv1.ShareLogEntry{Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_CREATE}
+	if _, err := client.AppendShareLogEntry(t.Context(), createEntry); !errors.Is(err, syncprotocol.ErrNoVault) || !errors.Is(err, syncprotocol.ErrNoShare) {
+		t.Errorf("create not found = %v, want ErrNoVault wrapping ErrNoShare", err)
+	}
+
+	updateEntry := &syncv1.ShareLogEntry{Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_UPDATE}
+	if _, err := client.AppendShareLogEntry(t.Context(), updateEntry); !errors.Is(err, syncprotocol.ErrNoShare) || errors.Is(err, syncprotocol.ErrNoVault) {
+		t.Errorf("update not found = %v, want ErrNoShare without ErrNoVault", err)
+	}
+
+	stub.fail = connect.NewError(connect.CodeAlreadyExists, errors.New("exists"))
+	if _, err := client.AppendShareLogEntry(t.Context(), createEntry); !errors.Is(err, syncprotocol.ErrShareExists) || errors.Is(err, syncprotocol.ErrNoVault) {
+		t.Errorf("create already exists = %v, want ErrShareExists without ErrNoVault", err)
 	}
 }

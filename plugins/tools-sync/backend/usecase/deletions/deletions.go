@@ -91,6 +91,7 @@ func getPauseText(state transfer.PausedRemovals) string {
 
 func (u *GuardDeletions) takeAnswer(ctx context.Context, in transfer.GuardInput) (transfer.Verdict, bool, error) {
 	if u.deps.Approvals == nil {
+		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="caller ignores verdict when isAnswered is false and err is nil"
 		return 0, false, nil
 	}
 	approval, err := u.deps.Approvals.ReadApproval(ctx, in.Vault)
@@ -98,12 +99,14 @@ func (u *GuardDeletions) takeAnswer(ctx context.Context, in transfer.GuardInput)
 		return 0, false, fmt.Errorf("read the answer to the paused removals: %w", err)
 	}
 	if approval == nil || approval.Direction != in.Direction {
+		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="caller ignores verdict when isAnswered is false and err is nil"
 		return 0, false, nil
 	}
 	if err := u.deps.Approvals.DeleteApproval(ctx, in.Vault); err != nil {
 		return 0, false, fmt.Errorf("clear the answer to the paused removals: %w", err)
 	}
 	if !u.isCovered(*approval, in.Candidates) {
+		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="caller ignores verdict when isAnswered is false and err is nil"
 		return 0, false, nil
 	}
 	if approval.Choice == transfer.ChoiceKeep {

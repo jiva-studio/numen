@@ -54,9 +54,10 @@ describe('the client of the sharing methods', () => {
       state: 'ready',
       lastSyncedAt: '',
     }
-    const { received } = createClients(() => Response.json({ shares: [share] }))
+    const { received, sent } = createClients(() => Response.json({ shares: [share] }))
 
     expect(await received.listReceived()).toStrictEqual([share])
+    expect(sent.at(0)?.url).toMatch(/ListReceived$/)
   })
 
   it('leaves a received share by its vault', async () => {

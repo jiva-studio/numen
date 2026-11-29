@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -70,4 +71,225 @@ func TestLeave_RestoresTheLinkFromTheStartWhenTheHostKeepsTheVault(t *testing.T)
 	if link.ServerSeq != 0 {
 		t.Errorf("position on the server = %d, want 0: the records of the files were forgotten, so the pull starts over", link.ServerSeq)
 	}
+}
+
+type stubLocker struct {
+	ports.VaultLocker
+	err error
+}
+
+func (l stubLocker) LockVault(context.Context, domain.VaultID) (func(), error) {
+	if l.err != nil {
+		return nil, l.err
+	}
+	return func() {}, nil
+}
+
+type stubLinks struct {
+	ports.Links
+	link vaultlink.Link
+	err  error
+}
+
+func (l stubLinks) ReadLink(context.Context, domain.VaultID) (vaultlink.Link, error) {
+	return l.link, l.err
+}
+
+func (stubLinks) WriteLink(context.Context, domain.VaultID, vaultlink.Link) error {
+	return nil
+}
+
+type stubForgetter struct {
+	err    error
+	called bool
+}
+
+func (f *stubForgetter) ForgetVault(context.Context, domain.VaultID) error {
+	f.called = true
+	return f.err
+}
+
+type stubCloudDeleter struct {
+	err      error
+	remoteID string
+	held     domain.VaultID
+	called   bool
+}
+
+func (c *stubCloudDeleter) ExecuteHeld(_ context.Context, remoteID string, held domain.VaultID) error {
+	c.called = true
+	c.remoteID = remoteID
+	c.held = held
+	return c.err
+}
+
+type recordingVaults struct {
+	ports.VaultList
+	removed domain.VaultID
+	called  bool
+}
+
+func (v *recordingVaults) RemoveVault(_ context.Context, id domain.VaultID) (string, error) {
+	v.called = true
+	v.removed = id
+	return "", nil
+}
+
+func TestStopSync_ReturnsErrorOnLockReadReceivedAndForgetFailures(t *testing.T) {
+	id := domain.VaultID("v1")
+	lockErr := errors.New("lock failed")
+	readErr := errors.New("read failed")
+	forgetErr := errors.New("forget failed")
+	cloudErr := errors.New("cloud delete failed")
+
+	t.Run("lock error", func(t *testing.T) {
+		stop := unlink.NewStopSync(unlink.Deps{Locker: stubLocker{err: lockErr}})
+		if err := stop.Execute(t.Context(), id, false); !errors.Is(err, lockErr) {
+			t.Fatalf("err = %v, want %v", err, lockErr)
+		}
+	})
+
+	t.Run("not connected", func(t *testing.T) {
+		stop := unlink.NewStopSync(unlink.Deps{
+			Locker: stubLocker{},
+			Links:  stubLinks{err: vaultlink.ErrNotConnected},
+		})
+		if err := stop.Execute(t.Context(), id, false); !errors.Is(err, domainshare.ErrNotConnected) {
+			t.Fatalf("err = %v, want %v", err, domainshare.ErrNotConnected)
+		}
+	})
+
+	t.Run("read link error", func(t *testing.T) {
+		stop := unlink.NewStopSync(unlink.Deps{
+			Locker: stubLocker{},
+			Links:  stubLinks{err: readErr},
+		})
+		if err := stop.Execute(t.Context(), id, false); !errors.Is(err, readErr) {
+			t.Fatalf("err = %v, want %v", err, readErr)
+		}
+	})
+
+	t.Run("received vault cannot stop sync", func(t *testing.T) {
+		forget := &stubForgetter{}
+		stop := unlink.NewStopSync(unlink.Deps{
+			Locker: stubLocker{},
+			Links:  stubLinks{link: vaultlink.Link{RemoteVaultID: "r1", Kind: vaultlink.KindReceived}},
+			Forget: forget,
+		})
+		if err := stop.Execute(t.Context(), id, false); !errors.Is(err, domainshare.ErrReceivedStop) {
+			t.Fatalf("err = %v, want %v", err, domainshare.ErrReceivedStop)
+		}
+		if forget.called {
+			t.Fatal("ForgetVault should not be called for received vault")
+		}
+	})
+
+	t.Run("delete cloud copy delegates to cloud deleter", func(t *testing.T) {
+		cloud := &stubCloudDeleter{err: cloudErr}
+		forget := &stubForgetter{}
+		stop := unlink.NewStopSync(unlink.Deps{
+			Locker: stubLocker{},
+			Links:  stubLinks{link: vaultlink.Link{RemoteVaultID: "r1"}},
+			Cloud:  cloud,
+			Forget: forget,
+		})
+		if err := stop.Execute(t.Context(), id, true); !errors.Is(err, cloudErr) {
+			t.Fatalf("err = %v, want %v", err, cloudErr)
+		}
+		if !cloud.called || cloud.remoteID != "r1" || cloud.held != id {
+			t.Fatalf("cloud call = (%v, %q, %q), want (true, r1, v1)", cloud.called, cloud.remoteID, cloud.held)
+		}
+		if forget.called {
+			t.Fatal("ForgetVault should not be called when deleting cloud copy")
+		}
+	})
+
+	t.Run("forget error propagates", func(t *testing.T) {
+		forget := &stubForgetter{err: forgetErr}
+		stop := unlink.NewStopSync(unlink.Deps{
+			Locker: stubLocker{},
+			Links:  stubLinks{link: vaultlink.Link{RemoteVaultID: "r1"}},
+			Forget: forget,
+		})
+		if err := stop.Execute(t.Context(), id, false); !errors.Is(err, forgetErr) {
+			t.Fatalf("err = %v, want %v", err, forgetErr)
+		}
+	})
+}
+
+func TestLeave_ReturnsErrorsAndRemovesReceivedVault(t *testing.T) {
+	id := domain.VaultID("v1")
+	lockErr := errors.New("lock failed")
+	readErr := errors.New("read failed")
+	forgetErr := errors.New("forget failed")
+
+	t.Run("lock error", func(t *testing.T) {
+		leave := unlink.NewLeave(unlink.Deps{Locker: stubLocker{err: lockErr}})
+		if err := leave.Execute(t.Context(), id); !errors.Is(err, lockErr) {
+			t.Fatalf("err = %v, want %v", err, lockErr)
+		}
+	})
+
+	t.Run("read link error", func(t *testing.T) {
+		leave := unlink.NewLeave(unlink.Deps{
+			Locker: stubLocker{},
+			Links:  stubLinks{err: readErr},
+		})
+		if err := leave.Execute(t.Context(), id); !errors.Is(err, readErr) {
+			t.Fatalf("err = %v, want %v", err, readErr)
+		}
+	})
+
+	t.Run("not connected returns ErrNotReceived", func(t *testing.T) {
+		leave := unlink.NewLeave(unlink.Deps{
+			Locker: stubLocker{},
+			Links:  stubLinks{err: vaultlink.ErrNotConnected},
+		})
+		if err := leave.Execute(t.Context(), id); !errors.Is(err, domainshare.ErrNotReceived) {
+			t.Fatalf("err = %v, want %v", err, domainshare.ErrNotReceived)
+		}
+	})
+
+	t.Run("owned vault returns ErrNotReceived", func(t *testing.T) {
+		leave := unlink.NewLeave(unlink.Deps{
+			Locker: stubLocker{},
+			Links:  stubLinks{link: vaultlink.Link{RemoteVaultID: "r1"}},
+		})
+		if err := leave.Execute(t.Context(), id); !errors.Is(err, domainshare.ErrNotReceived) {
+			t.Fatalf("err = %v, want %v", err, domainshare.ErrNotReceived)
+		}
+	})
+
+	t.Run("forget error propagates without removing vault", func(t *testing.T) {
+		vaults := &recordingVaults{}
+		leave := unlink.NewLeave(unlink.Deps{
+			Locker: stubLocker{},
+			Links:  stubLinks{link: vaultlink.Link{RemoteVaultID: "r1", Kind: vaultlink.KindReceived}},
+			Forget: &stubForgetter{err: forgetErr},
+			Vaults: vaults,
+		})
+		if err := leave.Execute(t.Context(), id); !errors.Is(err, forgetErr) {
+			t.Fatalf("err = %v, want %v", err, forgetErr)
+		}
+		if vaults.called {
+			t.Fatal("RemoveVault should not be called when ForgetVault fails")
+		}
+	})
+
+	t.Run("received vault leaves cleanly", func(t *testing.T) {
+		forget := &stubForgetter{}
+		vaults := &recordingVaults{}
+		leave := unlink.NewLeave(unlink.Deps{
+			Locker: stubLocker{},
+			Links:  stubLinks{link: vaultlink.Link{RemoteVaultID: "r1", Kind: vaultlink.KindReceived}},
+			Forget: forget,
+			Vaults: vaults,
+		})
+		if err := leave.Execute(t.Context(), id); err != nil {
+			t.Fatalf("unexpected err: %v", err)
+		}
+		if !forget.called || !vaults.called || vaults.removed != id {
+			t.Fatalf("forget=%v vaults=(%v, %q), want true and (true, v1)", forget.called, vaults.called, vaults.removed)
+		}
+	})
 }

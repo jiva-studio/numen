@@ -135,6 +135,7 @@ func GetKeyHint(key string) string {
 // SelectError chooses the most specific error from a list of provider activation or validation failures.
 func SelectError(errs []error) error {
 	var best error
+	// gomutants:disable-next-line INTEGER_DECREMENT reason="all error ranks are at least 1 so -1 and 0 are equivalent initial sentinels"
 	bestRank := 0
 	for _, err := range errs {
 		if err == nil {
@@ -150,6 +151,7 @@ func SelectError(errs []error) error {
 }
 
 const (
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="shifting all positive ranks by +1 preserves relative ordering against bestRank 0"
 	rankUnknown = iota + 1
 	rankInvalidArgument
 	rankNotFound

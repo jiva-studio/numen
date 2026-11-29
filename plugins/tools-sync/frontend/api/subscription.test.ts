@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { createApi } from '@numen/plugin-sdk'
 import { SERVICE } from './vaults'
-import { createSubscriptionClient } from './subscription'
+import { createSubscriptionClient, getFailureCode } from './subscription'
 import type { SubscriptionClient } from './subscription'
 
 type SubscriptionResponse = Awaited<ReturnType<SubscriptionClient['getSubscription']>>
@@ -158,5 +158,38 @@ describe('the subscription client', () => {
       message: 'the account has an active subscription',
       code: 'already_exists',
     })
+  })
+
+  it('asks CreatePortalSession and answers the portal address', async () => {
+    const { client, sent } = createClient(() =>
+      Response.json({ portalUrl: 'https://pay.example/portal/abc' }),
+    )
+
+    const url = await client.createPortalSession()
+
+    expect(sent).toStrictEqual([{ url: `${ORIGIN}/${SERVICE}/CreatePortalSession`, body: {} }])
+    expect(url).toBe('https://pay.example/portal/abc')
+  })
+
+  it('throws requirement_unmet on calls without an identity fallback', async () => {
+    const { client } = createClient(() =>
+      Response.json({ code: 'requirement_unmet', message: 'needs identity' }, { status: 503 }),
+    )
+
+    await expect(client.listPlans()).rejects.toMatchObject({ code: 'requirement_unmet' })
+  })
+})
+
+describe('getFailureCode', () => {
+  it('returns the code of an Error carrying a code property', () => {
+    const failure = Object.assign(new Error('boom'), { code: 'already_exists' })
+
+    expect(getFailureCode(failure)).toBe('already_exists')
+  })
+
+  it('returns empty string for plain errors and non-errors', () => {
+    expect(getFailureCode(new Error('plain'))).toBe('')
+    expect(getFailureCode({ code: 'already_exists' })).toBe('')
+    expect(getFailureCode('nope')).toBe('')
   })
 })

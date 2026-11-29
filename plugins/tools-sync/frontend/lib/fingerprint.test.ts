@@ -9,4 +9,8 @@ describe('getShortFingerprint', () => {
   it('cuts a longer fingerprint after three groups and marks the cut', () => {
     expect(getShortFingerprint('AAAA BBBB CCCC DDDD EEEE')).toBe('AAAA BBBB CCCC…')
   })
+
+  it('trims surrounding spaces and collapses runs of whitespace', () => {
+    expect(getShortFingerprint('  AAAA   BBBB  CCCC  ')).toBe('AAAA BBBB CCCC')
+  })
 })

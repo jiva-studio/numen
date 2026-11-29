@@ -24,6 +24,7 @@ describe('formatLastSync', () => {
   })
 
   it('gives a date from a week on', () => {
+    expect(formatLastSync(new Date('2026-11-18T12:00:00Z'), NOW)).toBe('Nov 18, 2026')
     expect(formatLastSync(new Date('2026-11-10T12:00:00Z'), NOW)).toBe('Nov 10, 2026')
   })
 })

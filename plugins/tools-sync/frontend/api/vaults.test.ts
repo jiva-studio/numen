@@ -71,6 +71,28 @@ describe('the client of the vaults service', () => {
       ['DeleteCloudVault', { remoteId: 'aa11' }],
     ])
   })
+
+  it('resolves paused deletions for a vault', async () => {
+    const { client, sent } = createClient(() => Response.json({}))
+
+    await client.resolveDeletions({ vaultId: 'v1', choice: 'keep' })
+
+    expect(sent.map((one) => [one.url.split('/').at(-1), one.body])).toStrictEqual([
+      ['ResolveDeletions', { vaultId: 'v1', choice: 'keep' }],
+    ])
+  })
+
+  it('throws other failures from getStatus and requirement_unmet from listVaults', async () => {
+    const unavailable = createClient(() =>
+      Response.json({ code: 'unavailable', message: 'down' }, { status: 503 }),
+    )
+    const unmet = createClient(() =>
+      Response.json({ code: 'requirement_unmet', message: 'needs identity' }, { status: 503 }),
+    )
+
+    await expect(unavailable.client.getStatus()).rejects.toThrow('down')
+    await expect(unmet.client.listVaults()).rejects.toThrow('needs identity')
+  })
 })
 
 describe('the fixtures of the vaults service', () => {
