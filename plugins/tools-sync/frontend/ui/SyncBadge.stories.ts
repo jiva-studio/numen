@@ -99,6 +99,7 @@ export const InTheWindow: Story = {
 /** The same vault on a Mac while it syncs. */
 export const OnAMac: Story = {
   ...InTheWindow,
+  tags: ['screenshot'],
   parameters: {
     frame: { place: 'title-status', notePath: 'Computation/Shannon entropy.md', platform: 'mac' },
     screenshot: [{ name: 'sync-mac' }],
