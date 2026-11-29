@@ -252,6 +252,25 @@ describe("the rule on the window chrome", () => {
       assert.deepEqual(await lintFile("plugins/p/frontend/ui/shared.css"), rejected);
     });
 
+    it("follows an @import of a bare name and of url() of a bare name, and ignores an external one", async () => {
+      for (const rule of ["@import 'shared.css';", "@import url('shared.css');", "@import url(shared.css);"]) {
+        mount({ widget: "import './card.css'", page: "import './shared.css'" });
+        write("plugins/p/frontend/ui/card.css", `${rule}\n@import url('https://example.com/a.css');\n@import 'data:text/css,a{}';\n${css}`);
+        assert.deepEqual(await lintFile("plugins/p/frontend/ui/shared.css"), rejected, rule);
+      }
+    });
+
+    it("judges every file when the component is a local binding wrapped by an imported function", async () => {
+      mount({ page: "import './card.css'" });
+      write(
+        "plugins/p/frontend/index.ts",
+        "import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\nimport { wrap } from './ui/wrap.ts'\nexport const activate = (plugin) => {\n  const component = Widget\n  plugin.register.slotView({ id: 'bar', component: wrap(component) })\n  plugin.register.settingsView({ id: 'page', component: Page })\n}\n",
+      );
+      write("plugins/p/frontend/ui/wrap.ts", "export const wrap = (one) => one\n");
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), rejected);
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/Widget.vue"), rejected);
+    });
+
     it("rejects a stylesheet both the widget and the settings view import, one the entry imports and one nothing imports", async () => {
       mount({ widget: "import './shared.css'", page: "import './shared.css'\nimport './card.css'", entry: "import './ui/card.css'\n" });
       assert.deepEqual(await lintFile("plugins/p/frontend/ui/shared.css"), rejected);

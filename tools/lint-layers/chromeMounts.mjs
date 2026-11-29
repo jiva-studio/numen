@@ -34,6 +34,19 @@ function parseScript(file, text) {
   return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
 }
 
+/** Whether the specifier names a resource outside the plugin (`http:`, `data:`, `//host/...`), not a file. */
+function isExternalUrl(specifier) {
+  return specifier.startsWith("//") || URL.canParse(specifier);
+}
+
+/** A stylesheet reference resolves against the importing file first, a bare name included, as CSS does; a module request is the fallback. */
+function resolveStylesheet(from, specifier) {
+  if (isExternalUrl(specifier)) return undefined;
+  const exact = path.resolve(path.dirname(from), specifier);
+  if (fs.statSync(exact, { throwIfNoEntry: false })?.isFile()) return exact;
+  return ts.resolveModuleName(specifier, from, RESOLVER_OPTIONS, ts.sys).resolvedModule?.resolvedFileName;
+}
+
 /** The files a stylesheet, a component or a module imports, as the paths they resolve to. */
 function readImports(file) {
   let text;
@@ -43,11 +56,12 @@ function readImports(file) {
     return [];
   }
   const specifiers = [];
+  const stylesheets = [];
   const readCss = (css) => {
     postcss.parse(css).walkAtRules("import", (rule) => {
       const [first] = valueParser(rule.params).nodes;
-      if (first?.type === "string") specifiers.push(first.value);
-      else if (first?.type === "function" && first.value === "url" && first.nodes[0]) specifiers.push(first.nodes[0].value);
+      if (first?.type === "string") stylesheets.push(first.value);
+      else if (first?.type === "function" && first.value === "url" && first.nodes[0]) stylesheets.push(first.nodes[0].value);
     });
   };
   const readScript = (code) => {
@@ -67,14 +81,14 @@ function readImports(file) {
       const { descriptor } = parseVue(text, { filename: file });
       for (const block of [descriptor.script, descriptor.scriptSetup]) if (block) readScript(block.content);
       for (const block of descriptor.styles) {
-        if (block.src) specifiers.push(block.src);
+        if (block.src) stylesheets.push(block.src);
         else readCss(block.content);
       }
     } else readScript(text);
   } catch {
     return [];
   }
-  return specifiers.map((one) => resolveModule(file, one)).filter(Boolean);
+  return [...specifiers.map((one) => resolveModule(file, one)), ...stylesheets.map((one) => resolveStylesheet(file, one))].filter(Boolean);
 }
 
 /** The given modules and every module they import, directly or through other modules. */
@@ -104,14 +118,20 @@ function readStringValue(node, source) {
   return undefined;
 }
 
-/** The names the top level of the module declares itself, not by import. */
-function readOwnNames(source) {
+/** Every name the module binds itself, at any depth and not by import: variables, parameters, functions and classes, destructured names included. */
+function readBoundNames(source) {
   const names = new Set();
-  for (const statement of source.statements) {
-    if (ts.isVariableStatement(statement)) {
-      for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name)) names.add(declaration.name.text);
-    } else if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) names.add(statement.name.text);
-  }
+  const addName = (name) => {
+    if (ts.isIdentifier(name)) names.add(name.text);
+    else if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) {
+      for (const element of name.elements) if (ts.isBindingElement(element)) addName(element.name);
+    }
+  };
+  const visit = (node) => {
+    if ((ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isFunctionLike(node) || ts.isClassLike(node)) && node.name) addName(node.name);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
   return names;
 }
 
@@ -132,8 +152,8 @@ function readEntryImports(entry, source) {
   return { modules, stylesheets };
 }
 
-/** The `register.slotView({ id, component })` calls of the entry: the id, or undefined where it cannot be read, and the modules and own names the component expression names. */
-function readSlotViews(source, ownNames, modules) {
+/** The `register.slotView({ id, component })` calls of the entry: the id, or undefined where it cannot be read, and the modules the component expression names, and whether it names anything the entry binds itself. */
+function readSlotViews(source, boundNames, modules) {
   const found = [];
   const visit = (node) => {
     const callee = ts.isCallExpression(node) ? node.expression : undefined;
@@ -155,7 +175,7 @@ function readSlotViews(source, ownNames, modules) {
       found.push({
         id: properties.has("id") ? readStringValue(properties.get("id"), source) : undefined,
         modules: names.map((name) => modules.get(name)).filter(Boolean),
-        isOpaque: !properties.has("component") || names.some((name) => ownNames.has(name)),
+        isOpaque: !properties.has("component") || names.some((name) => boundNames.has(name)),
       });
     }
     ts.forEachChild(node, visit);
@@ -181,7 +201,7 @@ export function readUnmountedFiles(dir, views) {
   if (!entry || !fs.statSync(entry, { throwIfNoEntry: false })?.isFile()) return new Set();
   const source = parseScript(entry, fs.readFileSync(entry, "utf8"));
   const { modules, stylesheets } = readEntryImports(entry, source);
-  const slotViews = readSlotViews(source, readOwnNames(source), modules);
+  const slotViews = readSlotViews(source, readBoundNames(source), modules);
   const chromeRegistrations = slotViews.filter((one) => one.id === undefined || views.has(one.id));
   const isFollowable = chromeRegistrations.every((one) => !one.isOpaque && one.modules.length > 0) && [...views].every((view) => slotViews.some((one) => one.id === view));
   if (!isFollowable) return new Set();
