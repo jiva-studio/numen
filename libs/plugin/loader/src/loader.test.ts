@@ -1213,12 +1213,12 @@ describe('createPluginLoader lifecycle edge cases', () => {
     styles.register('styled.only', '/plugin/styled.only/dist/styles.css')
 
     let isSettled = false
-    void loader.status.waitForInterface().then(() => {
+    const waitPromise = loader.status.waitForInterface().then(() => {
       isSettled = true
     })
 
     await loader.close()
-    await Promise.resolve()
+    await waitPromise
 
     expect(isSettled).toBe(true)
     expect(styles.getUrl('styled.only')).toBeUndefined()

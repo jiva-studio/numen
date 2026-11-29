@@ -223,7 +223,7 @@ describe('useMarkdownDocument', () => {
     )
     const rejected = mountDocument({ filePath: 'offline.md' })
     await flushPromises()
-    expect(rejected.doc.displayErrorMessage.value).toBe('network offline')
+    expect(rejected.doc.displayErrorMessage.value).toBe('Numen is not responding; retrying')
     rejected.wrapper.unmount()
   })
 

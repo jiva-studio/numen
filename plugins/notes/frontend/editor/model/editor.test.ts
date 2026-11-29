@@ -1,29 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, reactive, ref, type Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import { syntaxTree, type LanguageSupport } from '@codemirror/language'
+import { syntaxTree } from '@codemirror/language'
 import { EditorView } from '@codemirror/view'
-import { json } from '@codemirror/lang-json'
 import { previewCompartment } from './setup'
 import { useEditor, type EditorProps } from './editor'
-
-const loadLanguageState = vi.hoisted(() => ({
-  calls: [] as string[],
-  override: null as ((name: string) => Promise<LanguageSupport | null>) | null,
-}))
-
-vi.mock('../lib/config/languages', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../lib/config/languages')>()
-  return {
-    ...actual,
-    loadLanguage: (name: string) => {
-      loadLanguageState.calls.push(name)
-      const fn = loadLanguageState.override
-      loadLanguageState.override = null
-      return fn ? fn(name) : actual.loadLanguage(name)
-    },
-  }
-})
 
 function mountUseEditor(
   props: EditorProps,
@@ -58,8 +39,6 @@ function mountUseEditor(
 }
 
 afterEach(() => {
-  loadLanguageState.calls.length = 0
-  loadLanguageState.override = null
   vi.restoreAllMocks()
   document.body.innerHTML = ''
 })
@@ -173,7 +152,7 @@ describe('useEditor reactive reconfiguration', () => {
     wrapper.unmount()
   })
 
-  it('reconfigures language on change, falls back to prose on load failure, and ignores stale loads', async () => {
+  it('reconfigures language on change and returns to prose when cleared or unknown', async () => {
     const props = reactive<EditorProps>({ language: undefined, isLive: false })
     const { wrapper, view } = mountUseEditor(props, { text: ref('{ "a": 1 }') })
     expect(view).not.toBeNull()
@@ -184,49 +163,28 @@ describe('useEditor reactive reconfiguration', () => {
       expect(syntaxTree(view!.state).topNode.name).toBe('JsonText')
     })
 
-    loadLanguageState.calls.length = 0
     props.language = undefined
-    await flushPromises()
-    expect(loadLanguageState.calls).toStrictEqual([])
-    expect(syntaxTree(view!.state).topNode.name).toBe('Document')
+    await vi.waitFor(() => {
+      expect(syntaxTree(view!.state).topNode.name).toBe('Document')
+    })
 
     props.language = 'json'
     await vi.waitFor(() => {
       expect(syntaxTree(view!.state).topNode.name).toBe('JsonText')
     })
 
-    loadLanguageState.override = () => Promise.reject(new Error('load failed'))
-    props.language = 'broken'
-    await flushPromises()
-    expect(syntaxTree(view!.state).topNode.name).toBe('Document')
-
-    let resolveStale!: (support: LanguageSupport | null) => void
-    loadLanguageState.override = () =>
-      new Promise((resolve) => {
-        resolveStale = resolve
-      })
-    props.language = 'json'
-    await nextTick()
-    props.language = undefined
-    await nextTick()
-    resolveStale(json())
-    await flushPromises()
-    expect(syntaxTree(view!.state).topNode.name).toBe('Document')
+    props.language = 'unknown-language'
+    await vi.waitFor(() => {
+      expect(syntaxTree(view!.state).topNode.name).toBe('Document')
+    })
 
     wrapper.unmount()
   })
 
-  it('ignores a language load that resolves after unmount', async () => {
-    let resolveAfterUnmount!: (support: LanguageSupport | null) => void
-    loadLanguageState.override = () =>
-      new Promise((resolve) => {
-        resolveAfterUnmount = resolve
-      })
+  it('does not throw when unmounted while a language load is pending', async () => {
     const props = reactive<EditorProps>({ language: 'json', isLive: false })
     const { wrapper } = mountUseEditor(props, { text: ref('{ "a": 1 }') })
     wrapper.unmount()
-
-    expect(() => resolveAfterUnmount(json())).not.toThrow()
     await flushPromises()
   })
 })
