@@ -50,9 +50,23 @@ describe('the client of the owner of a folder', () => {
       fingerprint: 'AAAA BBBB',
       code: '482913',
     }
-    const { owner } = createClients(() => Response.json({ requests: [request] }))
+    const { owner, sent } = createClients(() => Response.json({ requests: [request] }))
 
     expect(await owner.listShareRequests()).toStrictEqual([request])
+    expect(sent.at(0)?.url).toMatch(/ListShareRequests$/)
+  })
+
+  it('lists active invitations', async () => {
+    const invitation = {
+      id: 'i1',
+      vaultId: 'v1',
+      folder: 'Food',
+      expiresAt: '2026-11-25T12:00:00Z',
+    }
+    const { owner, sent } = createClients(() => Response.json({ invitations: [invitation] }))
+
+    expect(await owner.listShareInvitations()).toStrictEqual([invitation])
+    expect(sent.at(0)?.url).toMatch(/ListShareInvitations$/)
   })
 
   it('allows, declines and revokes by the id', async () => {

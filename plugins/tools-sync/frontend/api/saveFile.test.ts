@@ -31,10 +31,13 @@ describe('createSaveFile', () => {
 
   it('says why the file could not be written', async () => {
     const dialogs = createMockDialogHost()
-    dialogs.saveText = () => Promise.reject(new ReportedError('the disk is full'))
+    const cause = new ReportedError('the disk is full')
+    dialogs.saveText = () => Promise.reject(cause)
 
-    await expect(createSaveFile(dialogs)('data.json', '{}')).rejects.toThrow(
-      'Could not save the file: the disk is full',
-    )
+    const caught = await createSaveFile(dialogs)('data.json', '{}').catch((err: unknown) => err)
+
+    expect(caught).toBeInstanceOf(ReportedError)
+    expect((caught as Error).message).toBe('Could not save the file: the disk is full')
+    expect((caught as Error).cause).toBe(cause)
   })
 })

@@ -63,26 +63,47 @@ describe('getSubscriptionView', () => {
     getSubscriptionView({ status: 'ready', phase, dates: DATES })
 
   it('has no badge when there is no subscription, because the plans say it', () => {
-    expect(ready('none').badge).toBe('')
+    expect(ready('none')).toStrictEqual({
+      badge: '',
+      text: 'Sync your vaults between your devices. Pick the storage you need, change it any time.',
+      tone: 'neutral',
+    })
   })
 
   it('has no badge for an active subscription, because the plan row names the plan', () => {
-    expect(ready('active').badge).toBe('')
+    expect(ready('active')).toStrictEqual({ badge: '', text: '', tone: 'positive' })
   })
 
   it('badges an ended subscription with how it ended', () => {
-    expect(ready('grace').badge).toBe('Ended')
-    expect(ready('readOnly').badge).toBe('Read only')
-    expect(ready('deleted').badge).toBe('Deleted')
+    expect(ready('grace')).toMatchObject({ badge: 'Ended', tone: 'warning' })
+    expect(ready('readOnly')).toMatchObject({ badge: 'Read only', tone: 'warning' })
+    expect(ready('deleted')).toMatchObject({ badge: 'Deleted', tone: 'warning' })
+  })
+
+  it('shows a loading message before the first answer arrives', () => {
+    expect(getSubscriptionView({ status: 'loading', phase: '', dates: DATES })).toStrictEqual({
+      badge: '',
+      text: 'Loading the subscription…',
+      tone: 'neutral',
+    })
+  })
+
+  it('shows an empty neutral view when ready without a phase', () => {
+    expect(getSubscriptionView({ status: 'ready', phase: '', dates: DATES })).toStrictEqual({
+      badge: '',
+      text: '',
+      tone: 'neutral',
+    })
   })
 
   it('badges an identity without identity with the identity it needs', () => {
     const view = getSubscriptionView({ status: 'noIdentity', phase: '', dates: DATES })
 
-    expect(view.badge).toBe('Needs an identity')
-    expect(view.text).toBe(
-      'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them. Create an identity in the card above to start.',
-    )
+    expect(view).toStrictEqual({
+      badge: 'Needs an identity',
+      text: 'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them. Create an identity in the card above to start.',
+      tone: 'neutral',
+    })
   })
 
   it('says only that the server is not available, with no badge and no address', () => {
@@ -158,5 +179,10 @@ describe('getOfferLine', () => {
 
   it('leaves out the price of a plan with no price', () => {
     expect(getOfferLine({ ...PRO_OFFER, price: '' })).toBe('Pro, 250 GB')
+  })
+
+  it('leaves out an empty name or empty detail', () => {
+    expect(getOfferLine({ ...PRO_OFFER, name: '' })).toBe('250 GB, $30 / month')
+    expect(getOfferLine({ ...PRO_OFFER, size: '', price: '' })).toBe('Pro')
   })
 })

@@ -9,6 +9,7 @@ describe('the time a link still works', () => {
   })
 
   it('counts hours from an hour on', () => {
+    expect(getTimeLeftText('2026-11-25T13:00:00Z', NOW)).toBe('1 h')
     expect(getTimeLeftText('2026-11-25T14:00:00Z', NOW)).toBe('2 h')
   })
 
