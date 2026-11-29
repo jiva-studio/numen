@@ -185,10 +185,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	backend.SetLifecycle(life)
 	loopsOf := map[string]func(context.Context) error{
 		"sign-in": keep.Execute, "restore": watch.Execute,
-		"link": linkcourier.NewCourier(linkcourier.Deps{
-			Core: p.client, Relay: cloud.NewRelay(address, newHTTPClient()),
-			Health: p.getHealth(), Clock: p.clock, Server: address, IsSameAddress: cloud.IsSameAddress,
-		}).Execute,
+		"link": p.newLinkCourier(address).Execute,
 		"chain": chaincourier.NewLoop(chaincourier.Deps{
 			Identity: p.identity, Core: p.client, Chain: cloudSide, Health: p.getHealth(), Clock: p.clock, Sightings: p.state,
 			IsIdle:  isIdle,
@@ -204,6 +201,13 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		loopsOf["watch"] = push.Execute
 	}
 	return backend, loopsOf
+}
+
+func (p parts) newLinkCourier(address string) *linkcourier.Courier {
+	return linkcourier.NewCourier(linkcourier.Deps{
+		Core: p.client, Relay: cloud.NewRelay(address, newHTTPClient()),
+		Health: p.getHealth(), Clock: p.clock, Server: address, IsSameAddress: cloud.IsSameAddress,
+	})
 }
 
 func rotateDeps(deps syncvault.Deps) rotatevaultkeys.Deps {
