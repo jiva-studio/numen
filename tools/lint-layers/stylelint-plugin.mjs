@@ -4,7 +4,8 @@
  * keeps a border on one side of a box from sharing a rule with a radius. A fifth keeps the lengths to the scale:
  * a `rem` or `em` literal may stand on a property, a custom property outside the token files holds only a
  * length the token files declare, and only a 1px hairline border is written in `px`. A sixth keeps the window
- * chrome at one size: its stylesheets write no `rem` and read neither scale nor a token that follows the root font size.
+ * chrome at one size: its stylesheets write no `rem` and read neither scale nor a token that follows the root font size,
+ * except a file that no view of a bar mounts, such as the settings card of a plugin that also draws a widget in a bar.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -13,6 +14,7 @@ import postcss from "postcss";
 import selectorParser from "postcss-selector-parser";
 import valueParser from "postcss-value-parser";
 import stylelint from "stylelint";
+import { readChromeViews, readUnmountedFiles } from "./chromeMounts.mjs";
 
 const {
   createPlugin,
@@ -291,21 +293,25 @@ const chromeFixedSizeMessages = ruleMessages(CHROME_FIXED_SIZE, {
 
 const chromePlugins = new Map();
 
-/** True when the plugin the file belongs to draws a view in a slot of one of the bars, or draws a bar itself. */
-function isChromePlugin(file, bars) {
-  const dir = /^(.*[\\/]plugins[\\/][^\\/]+)[\\/]/.exec(file)?.[1];
+/** The plugin folder the file lies in: the nearest folder above it that holds a manifest. */
+function getPluginDir(file) {
+  for (let dir = path.dirname(path.resolve(file)); dir !== path.dirname(dir); dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, "manifest.json"))) return dir;
+  }
+  return undefined;
+}
+
+/** True when the plugin the file belongs to draws a view in a slot of one of the bars, or draws a bar itself, and no view outside the bars alone mounts the file. */
+function isChromeFile(file, bars) {
+  const dir = getPluginDir(file);
   if (!dir) return false;
   const key = `${dir}|${bars.join(",")}`;
   if (!chromePlugins.has(key)) {
-    let slots = [];
-    try {
-      slots = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")).contributes?.slots ?? [];
-    } catch {
-      slots = [];
-    }
-    chromePlugins.set(key, slots.some((one) => one.view && bars.some((bar) => one.slot === bar || one.slot?.startsWith(`${bar}.`))));
+    const views = readChromeViews(dir, bars);
+    chromePlugins.set(key, views.size === 0 ? undefined : readUnmountedFiles(dir, views));
   }
-  return chromePlugins.get(key);
+  const unmounted = chromePlugins.get(key);
+  return unmounted !== undefined && !unmounted.has(path.resolve(file));
 }
 
 const POPOVER_CLASS = /(?:^|[-_])popover(?:-container)?$/;
@@ -346,7 +352,7 @@ const chromeFixedSize = (primary, secondary) => (root, result) => {
     },
   );
   if (!isValid) return;
-  if (!isChromePlugin(result.opts?.from ?? root.source?.input.file ?? "", secondary?.slots ?? [])) return;
+  if (!isChromeFile(result.opts?.from ?? root.source?.input.file ?? "", secondary?.slots ?? [])) return;
   const scaled = findScaledTokens(readRootTokenValues(path.resolve(secondary?.root ?? process.cwd())));
   root.walkDecls((decl) => {
     if (isInPopover(decl)) return;

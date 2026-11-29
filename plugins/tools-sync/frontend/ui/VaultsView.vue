@@ -15,6 +15,7 @@ import EmptyBlock from './EmptyBlock.vue'
 import RowMenu from './RowMenu.vue'
 import VaultRow from './VaultRow.vue'
 import VaultRowSkeleton from './VaultRowSkeleton.vue'
+import './settings.css'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{

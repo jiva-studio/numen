@@ -11,32 +11,3 @@ defineProps<{ text: string; tone: 'ok' | 'warning' | 'alarm' }>()
     {{ text }}
   </span>
 </template>
-
-<style scoped>
-.sync-status {
-  display: inline-flex;
-  align-items: baseline;
-  gap: calc(0.375 * var(--numen-chrome-unit));
-  color: var(--numen-ink);
-}
-
-.sync-status__dot {
-  flex: none;
-  inline-size: calc(0.5 * var(--numen-chrome-unit));
-  block-size: calc(0.5 * var(--numen-chrome-unit));
-  border-radius: var(--numen-radius-pill);
-  background-color: var(--numen-positive);
-}
-
-.sync-status--warning .sync-status__dot {
-  background-color: var(--numen-caution-fg);
-}
-
-.sync-status--alarm {
-  color: var(--numen-alarm);
-}
-
-.sync-status--alarm .sync-status__dot {
-  background-color: var(--numen-alarm);
-}
-</style>

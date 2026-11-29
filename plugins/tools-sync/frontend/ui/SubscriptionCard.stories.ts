@@ -4,6 +4,7 @@ import { asValue } from '@numen/plugin-sdk'
 import type { SubscriptionClient } from '../api/subscription'
 import SubscriptionCard from './SubscriptionCard.vue'
 import '../styles.css'
+import './settings.css'
 
 type SubscriptionResponse = Awaited<ReturnType<SubscriptionClient['getSubscription']>>
 

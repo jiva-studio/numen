@@ -19,6 +19,7 @@ import EmptyBlock from './EmptyBlock.vue'
 import DeleteCloudDataDialog from './DeleteCloudDataDialog.vue'
 import SwitchPlanDialog from './SwitchPlanDialog.vue'
 import type { SubscriptionCardProps } from './SubscriptionCard.types'
+import './settings.css'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<SubscriptionCardProps>()

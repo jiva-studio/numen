@@ -13,6 +13,7 @@ import EmptyBlock from './EmptyBlock.vue'
 import RowMenu from './RowMenu.vue'
 import SyncRow from './SyncRow.vue'
 import SyncStatus from './SyncStatus.vue'
+import './settings.css'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ view: SharesView }>()

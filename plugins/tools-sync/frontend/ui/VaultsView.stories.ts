@@ -6,6 +6,7 @@ import { decorateWithFrame } from './testing/storyFrame'
 import VaultsView from './VaultsView.vue'
 import { NO_TRANSFER } from './testing/vaultFixture'
 import '../styles.css'
+import './settings.css'
 
 const NOW = new Date('2026-11-23T12:00:00Z')
 
