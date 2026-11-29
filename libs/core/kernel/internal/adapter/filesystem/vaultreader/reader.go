@@ -242,7 +242,8 @@ func readAll(r io.Reader, size int64) ([]byte, error) {
 	data := make([]byte, 0, capSize)
 	for {
 		if len(data) >= cap(data) {
-			data = append(data[:cap(data)], 0)
+			d := append(data[:cap(data)], 0)
+			data = d[:len(data)]
 		}
 		n, err := r.Read(data[len(data):cap(data)])
 		data = data[:len(data)+n]
