@@ -1,0 +1,87 @@
+package cloud
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"testing"
+
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+)
+
+func TestClassifyError_MapsWireSentinelsDetailsAndPassthrough(t *testing.T) {
+	t.Parallel()
+	if got := classifyError(nil); got != nil {
+		t.Fatalf("classifyError(nil) = %v, want nil", got)
+	}
+
+	unrelated := errors.New("unrelated")
+	sentinelCases := []struct {
+		wire   error
+		domain error
+	}{
+		{syncprotocol.ErrUnreachable, session.ErrUnreachable},
+		{syncprotocol.ErrUnauthenticated, session.ErrUnauthenticated},
+		{syncprotocol.ErrUpdateRequired, session.ErrUpdateRequired},
+		{syncprotocol.ErrInsecureAddress, session.ErrInsecureAddress},
+		{syncprotocol.ErrRateLimited, session.ErrRateLimited},
+		{syncprotocol.ErrNoVault, vaultlink.ErrNoVault},
+		{syncprotocol.ErrWriteNotAllowed, transfer.ErrWriteNotAllowed},
+		{syncclient.ErrTransferStalled, transfer.ErrTransferStalled},
+		{syncprotocol.ErrAlreadySubscribed, subscription.ErrAlreadySubscribed},
+		{syncprotocol.ErrBillingUnavailable, subscription.ErrBillingUnavailable},
+		{syncprotocol.ErrNoActiveSubscription, subscription.ErrNoActiveSubscription},
+		{syncprotocol.ErrSamePlan, subscription.ErrSamePlan},
+		{syncprotocol.ErrUnknownPlan, subscription.ErrUnknownPlan},
+	}
+	for _, tc := range sentinelCases {
+		wrapped := fmt.Errorf("rpc: %w", tc.wire)
+		got := classifyError(wrapped)
+		if !errors.Is(got, tc.domain) {
+			t.Errorf("classifyError(%v): errors.Is(%v) = false, want true", tc.wire, tc.domain)
+		}
+		if !errors.Is(got, tc.wire) {
+			t.Errorf("classifyError(%v): Unwrap lost original error", tc.wire)
+		}
+		if errors.Is(got, unrelated) {
+			t.Errorf("classifyError(%v): errors.Is(unrelated) = true, want false", tc.wire)
+		}
+	}
+
+	quotaWire := syncprotocol.QuotaExceededError{Used: 100, Limit: 200}
+	if q, ok := errors.AsType[transfer.QuotaExceededError](classifyError(quotaWire)); !ok || q.Used != 100 || q.Limit != 200 || !errors.Is(q.Cause, quotaWire) {
+		t.Errorf("classifyError(QuotaExceeded) = (%+v, %v), want Used=100 Limit=200", q, ok)
+	}
+
+	blobWire := syncprotocol.BlobNotReadyError{Index: 3}
+	if b, ok := errors.AsType[transfer.BlobNotReadyError](classifyError(blobWire)); !ok || b.Index != 3 || !errors.Is(b.Cause, blobWire) {
+		t.Errorf("classifyError(BlobNotReady) = (%+v, %v), want Index=3", b, ok)
+	}
+
+	staleWire := syncprotocol.ChainStaleError{Head: []byte{1, 2, 3}}
+	if s, ok := errors.AsType[session.ChainStaleError](classifyError(staleWire)); !ok || !bytes.Equal(s.Head, []byte{1, 2, 3}) {
+		t.Errorf("classifyError(ChainStale) = (%+v, %v), want Head=010203", s, ok)
+	} else if cause, ok := errors.AsType[syncprotocol.ChainStaleError](s.Cause); !ok || !bytes.Equal(cause.Head, staleWire.Head) {
+		t.Errorf("ChainStaleError.Cause = %v, want ChainStaleError with Head=010203", s.Cause)
+	}
+
+	plain := errors.New("plain error")
+	if got := classifyError(plain); !errors.Is(got, plain) {
+		t.Errorf("classifyError(plain) = %v, want %v", got, plain)
+	}
+}
+
+func TestCheckAddress_ClassifiesAddressErrors(t *testing.T) {
+	t.Parallel()
+	if err := CheckAddress("https://sync.example.com"); err != nil {
+		t.Errorf("CheckAddress(https) = %v, want nil", err)
+	}
+	if err := CheckAddress("http://sync.example.com"); !errors.Is(err, session.ErrInsecureAddress) {
+		t.Errorf("CheckAddress(http) = %v, want ErrInsecureAddress", err)
+	}
+}
