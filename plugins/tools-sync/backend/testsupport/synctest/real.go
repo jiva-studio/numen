@@ -6,11 +6,14 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -64,12 +67,18 @@ func NewRealServer(t *testing.T, stack *Stack) *Server {
 	}
 	proxy := httputil.NewSingleHostReverseProxy(target)
 	proxy.FlushInterval = -1
-	if os.Getenv("NUMEN_WATCH_DIAG_FRESH") == "1" {
-		stream := http.DefaultTransport.(*http.Transport).Clone()
-		stream.DisableKeepAlives = true
-		proxy.Transport = watchTestTransport{stream: stream}
-		t.Cleanup(stream.CloseIdleConnections)
+	stream := http.DefaultTransport.(*http.Transport).Clone()
+	stream.DisableKeepAlives = true
+	dial := stream.DialContext
+	stream.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		conn, err := dial(ctx, network, address)
+		if err != nil {
+			return nil, err
+		}
+		return &watchTestConn{Conn: conn, t: t}, nil
 	}
+	proxy.Transport = watchTestTransport{stream: stream, t: t}
+	t.Cleanup(stream.CloseIdleConnections)
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, failure error) {
 		if strings.HasSuffix(r.URL.Path, "/WatchChanges") {
 			t.Logf("watch relay error: %T: %v", failure, failure)
@@ -78,7 +87,7 @@ func NewRealServer(t *testing.T, stack *Stack) *Server {
 	}
 	proxy.ModifyResponse = func(response *http.Response) error {
 		if strings.HasSuffix(response.Request.URL.Path, "/WatchChanges") {
-			t.Logf("watch relay response: HTTP %d, protocol %s, length %d", response.StatusCode, response.Proto, response.ContentLength)
+			t.Logf("watch relay response: HTTP %d, protocol %s, length %d, request id %q", response.StatusCode, response.Proto, response.ContentLength, response.Header.Get("X-Request-ID"))
 			response.Body = &watchTestBody{ReadCloser: response.Body, ctx: response.Request.Context(), t: t}
 		}
 		return nil
@@ -94,13 +103,34 @@ func NewRealServer(t *testing.T, stack *Stack) *Server {
 
 type watchTestTransport struct {
 	stream *http.Transport
+	t      *testing.T
 }
 
 func (t watchTestTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	if strings.HasSuffix(request.URL.Path, "/WatchChanges") {
-		return t.stream.RoundTrip(request)
+		trace := &httptrace.ClientTrace{
+			GotConn: func(info httptrace.GotConnInfo) {
+				t.t.Logf("watch upstream dial: local=%s reused=%v", info.Conn.LocalAddr(), info.Reused)
+			},
+			WroteRequest: func(info httptrace.WroteRequestInfo) {
+				t.t.Logf("watch upstream wrote request: %v", info.Err)
+			},
+		}
+		return t.stream.RoundTrip(request.WithContext(httptrace.WithClientTrace(request.Context(), trace)))
 	}
 	return http.DefaultTransport.RoundTrip(request)
+}
+
+type watchTestConn struct {
+	net.Conn
+	t *testing.T
+}
+
+func (c *watchTestConn) Close() error {
+	stack := make([]byte, 4096)
+	read := runtime.Stack(stack, false)
+	c.t.Logf("watch upstream socket close: local=%s\n%s", c.LocalAddr(), stack[:read])
+	return c.Conn.Close()
 }
 
 type watchTestBody struct {
