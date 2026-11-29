@@ -50,8 +50,8 @@ test("a library that reaches an application or a plugin is reported", () => {
   assert.match(found[0].symbol, /outside libs/);
 });
 
-test("the plugin SDK family may reach the atomic file library, the notes library, the protocol and the rerank messages", () => {
-  assert.deepEqual(LIBRARY_DEPENDENCIES["libs/plugin/sdk-go"], ["libs/shared/atomicfile", "libs/shared/note", "libs/shared/protocol", "libs/shared/rerank"]);
+test("the plugin SDK family may reach the atomic file library, the identity library, the notes library, the protocol and the rerank messages", () => {
+  assert.deepEqual(LIBRARY_DEPENDENCIES["libs/plugin/sdk-go"], ["libs/shared/atomicfile", "libs/shared/identity", "libs/shared/note", "libs/shared/protocol", "libs/shared/rerank"]);
   const libraries = [
     library("libs/shared/note"),
     library("libs/shared/protocol"),

@@ -42,6 +42,7 @@ await test('a change to the window, the support code or the lock file selects ev
     'Makefile',
     'go.work',
     '.github/workflows/desktop-e2e.yml',
+    '.github/workflows/desktop-e2e-build.yml',
     '.github/actions/setup-playwright/action.yml',
     '.github/actions/cache-apt/archives.sh',
     '.github/actions/fetch-e2e-build/action.yml',
@@ -83,6 +84,7 @@ await test('a change outside the desktop window, or to its documentation, select
 await test('a change to a scenario or its steps selects the acceptance scenarios alone', () => {
   assert.equal(getScope(['features/notes/changes-on-disk.feature']), 'acceptance')
   assert.equal(getScope(['tests/acceptance/desktop/drivers/person.ts']), 'acceptance')
+  assert.equal(getScope(['.github/workflows/desktop-acceptance.yml']), 'acceptance')
   assert.deepEqual(getPlan('acceptance'), [
     'desktop=false',
     'paths=',
@@ -155,6 +157,8 @@ await test('the inputs of the e2e tests leave out documentation, unit tests and 
     'tests/e2e/desktop/tests/shell/lifecycle/chaos.spec.ts',
     'tests/vault/notes/Entropy.md',
     'features/notes.feature',
+    '.github/workflows/desktop-e2e-build.yml',
+    '.github/workflows/desktop-acceptance.yml',
   ]) {
     assert.equal(isE2eInput(file), true, file)
   }

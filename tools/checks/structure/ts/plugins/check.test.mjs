@@ -487,6 +487,52 @@ test('a use case imports its ports and domain, the listed standard and SDK packa
   )
 })
 
+test('a use case can import identity and cannot import the Sync protocol', () => {
+  const own = 'github.com/jiva-studio/numen/plugins/a/backend'
+  const shared = 'github.com/jiva-studio/numen/libs/shared'
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/usecase/cards/x.go', [
+      `${shared}/identity`,
+      `${shared}/syncprotocol`,
+      `${shared}/syncprotocol/blobcipher`,
+      `${shared}/syncprotocol/gen/numen/sync/v1`,
+      `${shared}/syncprotocol/client`,
+      `${shared}/syncprotocol/gen/numen/sync/v1/syncv1connect`,
+      `${shared}/onnx`,
+      `${own}/ports`,
+    ]),
+    [
+      `use case usecase/cards imports ${shared}/syncprotocol`,
+      `use case usecase/cards imports ${shared}/syncprotocol/blobcipher`,
+      `use case usecase/cards imports ${shared}/syncprotocol/gen/numen/sync/v1`,
+      `use case usecase/cards imports ${shared}/syncprotocol/client`,
+      `use case usecase/cards imports ${shared}/syncprotocol/gen/numen/sync/v1/syncv1connect`,
+      `use case usecase/cards imports ${shared}/onnx`,
+    ],
+  )
+})
+
+test('plugin domain packages refuse sync protocol clients and adapters accept them', () => {
+  const shared = 'github.com/jiva-studio/numen/libs/shared'
+  const clients = [
+    `${shared}/syncprotocol/client`,
+    `${shared}/syncprotocol/gen/numen/sync/v1/syncv1connect`,
+  ]
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/domain/catalog/x.go', [
+      `${shared}/identity`,
+      `${shared}/syncprotocol/gen/numen/sync/v1`,
+      ...clients,
+    ]),
+    clients.map((client) => `domain package domain/catalog imports ${client}`),
+  )
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/catalog/x.go', clients),
+    clients.map((client) => `domain package catalog imports ${client}`),
+  )
+  assert.deepEqual(refusedImports('plugins/a/backend/internal/adapter/cloud/x.go', clients), [])
+})
+
 test('a use case importing crypto/rand or runtime is refused: the entropy and the cores come through its inputs', () => {
   assert.deepEqual(
     refusedImports('plugins/a/backend/usecase/cards/x.go', ['crypto/rand', 'runtime']),

@@ -1,0 +1,69 @@
+package commit
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+)
+
+func (r *batchRun) executeBig(ctx context.Context, vaultID domain.VaultID, file transfer.File) (ports.CommitOutcome, error) {
+	path, err := note.NormalizePath(file.Path)
+	if err != nil {
+		return ports.CommitOutcome{}, fmt.Errorf("commit %s: %w", file.Path, err)
+	}
+	fileID := file.FileID
+	if len(fileID) == 0 {
+		if fileID, err = note.NewID(r.deps.Random, 16); err != nil {
+			return ports.CommitOutcome{}, err
+		}
+	}
+	sent, err := r.deps.Uploads.Execute(ctx, transfer.UploadInput{
+		Vault: vaultID, RemoteID: r.vault.ID, Path: path, Stat: *file.Stat, FileID: fileID, ParentRev: file.ParentRev,
+	})
+	if errors.Is(err, transfer.ErrBlobTooLarge) {
+		return ports.CommitOutcome{
+			Path: file.Path, Status: transfer.TooLarge, FileID: nil, RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord(),
+		}, nil
+	}
+	if err != nil {
+		return ports.CommitOutcome{}, err
+	}
+	kind := note.GetKind(path)
+	meta := note.Meta{Path: path, Size: file.Stat.Size, MTime: file.ModifiedAt, Hash: file.Stat.Hash, Key: sent.Key[:], Kind: kind}
+	sealed, err := r.sealMeta(path, fileID, meta)
+	if err != nil {
+		return ports.CommitOutcome{}, err
+	}
+	revision := &note.Revision{
+		VaultID: r.vault.ID, FileID: fileID, ParentID: file.ParentRev, BlobID: sent.BlobID, BlobHash: sent.BlobHash[:], BlobSize: sent.BlobSize,
+		EncryptedMeta: sealed.encoded, PathHash: note.HashPath(r.vault.Key, path), ShareRootID: sealed.shareID, Epoch: sealed.epoch,
+		IsDeleted: false, AuthorKey: r.author, Signature: nil, FileVersion: file.ParentVersion + 1,
+	}
+	if err := r.deps.signRevision(ctx, revision); err != nil {
+		return ports.CommitOutcome{}, err
+	}
+	sealedKey, err := r.deps.Crypto.SealData(ctx, note.GetRecordKeyContext(r.vault.ID, fileID), sent.Key[:])
+	if err != nil {
+		return ports.CommitOutcome{}, err
+	}
+	done, err := commitBatch(ctx, r.deps, r.vault, []*note.Revision{revision})
+	if err != nil {
+		return ports.CommitOutcome{}, err
+	}
+	outcome := done[0]
+	outcome.Path = file.Path
+	outcome = r.settleClash(outcome)
+	if outcome.Status == transfer.Committed {
+		outcome.Record = transfer.FileRecord{
+			FileID: fileID, Path: path, BaseHash: file.Stat.Hash, HeadRev: outcome.RevID, Size: file.Stat.Size, ModifiedAt: file.ModifiedAt, Kind: kind,
+			BlobID: sent.BlobID, BlobHash: sent.BlobHash[:], BlobSize: sent.BlobSize, SealedKey: sealedKey, Version: revision.FileVersion,
+		}
+		return outcome, r.deps.Uploads.Forget(ctx, vaultID, fileID)
+	}
+	return outcome, nil
+}
