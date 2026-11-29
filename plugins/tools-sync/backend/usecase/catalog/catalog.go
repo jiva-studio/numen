@@ -41,6 +41,7 @@ type Deps struct {
 	Host       ports.Host
 	State      ports.Links
 	Journals   ports.Journals
+	Cloud      ports.CloudVaults
 	Challenges ports.DeleteChallenges
 	Forget     ports.Forgetter
 	Health     ports.Health
@@ -175,7 +176,7 @@ func (u *ListRemoteVaults) Execute(ctx context.Context) ([]vaultlink.RemoteVault
 }
 
 func (r reader) readUsage(ctx context.Context) (map[string]uint64, error) {
-	rows, err := r.deps.Catalog.GetUsage(ctx)
+	rows, err := r.deps.Cloud.GetUsage(ctx)
 	if err != nil {
 		return nil, err
 	}

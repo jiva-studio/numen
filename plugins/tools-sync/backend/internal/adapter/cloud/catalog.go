@@ -12,11 +12,16 @@ import (
 // Catalog reads and writes the synced vaults of an account.
 type Catalog struct {
 	entries ports.Catalog
-	vaults  ports.CloudVaults
+	vaults  catalogVaults
+}
+
+type catalogVaults interface {
+	GetVaultUsage(ctx context.Context) ([]*syncv1.VaultUsage, error)
+	DeleteVault(ctx context.Context, vaultID, challengeID, signature []byte) (*syncv1.DeleteVaultResponse, error)
 }
 
 // NewCatalog returns the catalog over the cloud operations.
-func NewCatalog(entries ports.Catalog, vaults ports.CloudVaults) *Catalog {
+func NewCatalog(entries ports.Catalog, vaults catalogVaults) *Catalog {
 	return &Catalog{entries: entries, vaults: vaults}
 }
 

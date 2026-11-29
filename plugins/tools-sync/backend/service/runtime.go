@@ -133,11 +133,12 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Storage: syncclient.NewBlobHTTPClient(address, requestTimeout),
 		Roots:   roots, Now: p.clock.Now, Serials: cloud.NewSerials(p.state, address),
 	})
+	catalogSide := cloud.NewCatalog(cloudSide, cloudSide)
 	deps := syncvault.Deps{
-		Catalog: cloudSide, CatalogAccess: cloud.NewCatalog(cloudSide, cloudSide), CatalogFormat: cloud.CatalogFormat{}, Chain: cloudSide, Revisions: cloudSide, Blobs: cloudSide, BlobDecoder: blobseal.Cipher{}, Crypto: p.identity, Identity: p.identity,
+		Catalog: cloudSide, CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Chain: cloudSide, Revisions: cloudSide, Blobs: cloudSide, BlobDecoder: blobseal.Cipher{}, Crypto: p.identity, Identity: p.identity,
 		Host: p.vaults, Notes: p.vaults, State: p.state, Progress: p.state, Health: p.getHealth(), Clock: p.clock, Random: loops.NewRandom(),
 		Subscriptions: cloudSide, Shop: cloudSide, Pauses: p.state, Shares: cloudSide, ShareStates: p.state, Box: p.identity, Vaults: p.vaults,
-		Folders: folders.NewReceivedFolders(r.received.Get), Forget: p.state, Cloud: cloudSide, Challenges: serverSide, Locker: p.state,
+		Folders: folders.NewReceivedFolders(r.received.Get), Forget: p.state, Cloud: catalogSide, Challenges: serverSide, Locker: p.state,
 		Restore: syncvault.RestoreDeps{Address: address, Epochs: cloudSide, Mirror: p.state},
 	}
 	wired := syncwire.Deps{

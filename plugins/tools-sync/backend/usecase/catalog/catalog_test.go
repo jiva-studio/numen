@@ -523,9 +523,9 @@ func (s *spyVaultDelete) GetVaultDeleteChallenge(_ context.Context, deviceSignKe
 	return session.Challenge{ID: bytes.Repeat([]byte{7}, 16), Message: []byte("the bytes of the challenge")}, nil
 }
 
-func (s *spyVaultDelete) DeleteVault(_ context.Context, vaultID, challengeID, signature []byte) (*syncv1.DeleteVaultResponse, error) {
+func (s *spyVaultDelete) Delete(_ context.Context, vaultID, challengeID, signature []byte) error {
 	s.sent = [][]byte{vaultID, challengeID, signature}
-	return &syncv1.DeleteVaultResponse{Deleted: s.refusal == nil}, s.refusal
+	return s.refusal
 }
 
 func newSpiedDelete(t *testing.T, spy *spyVaultDelete) (*synctest.Computer, error) {
@@ -534,7 +534,7 @@ func newSpiedDelete(t *testing.T, spy *spyVaultDelete) (*synctest.Computer, erro
 	w.first.Connect(t, "Test")
 	remote := w.first.Link(t, "Test").RemoteVaultID
 	deps := w.first.CatalogDeps()
-	deps.Catalog, deps.Challenges = cloud.NewCatalog(w.first.Cloud, spy), spy
+	deps.Cloud, deps.Challenges = spy, spy
 	err := catalog.NewDeleteCloudVault(deps, noShares{}).Execute(t.Context(), remote)
 	return w.first, err
 }

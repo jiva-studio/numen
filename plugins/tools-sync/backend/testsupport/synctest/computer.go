@@ -261,9 +261,10 @@ func (c *Computer) NewHTTP() *http.Client { return &http.Client{Transport: c.net
 func (c *Computer) NewHealth() *health.Client { return health.NewClient(c.healthEndpoint) }
 
 func (c *Computer) CatalogDeps() catalog.Deps {
+	catalogSide := cloud.NewCatalog(c.Cloud, c.Cloud)
 	return catalog.Deps{
-		Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), Format: cloud.CatalogFormat{}, Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host, State: c.State, Journals: c.State,
-		Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State,
+		Catalog: catalogSide, Format: cloud.CatalogFormat{}, Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host, State: c.State, Journals: c.State,
+		Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State,
 	}
 }
 
@@ -306,11 +307,12 @@ func (c *Computer) JoinDeps() join.Deps {
 }
 
 func (c *Computer) SyncDeps() syncvault.Deps {
+	catalogSide := cloud.NewCatalog(c.Cloud, c.Cloud)
 	return syncvault.Deps{
-		Catalog: c.Cloud, CatalogAccess: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud, Revisions: c.Cloud, Blobs: c.Cloud, BlobDecoder: blobseal.Cipher{}, Crypto: c.Account, Identity: c.Account,
+		Catalog: c.Cloud, CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud, Revisions: c.Cloud, Blobs: c.Cloud, BlobDecoder: blobseal.Cipher{}, Crypto: c.Account, Identity: c.Account,
 		Host: c.Host, Notes: c.Notes, State: c.State, Progress: c.State, Health: c.NewHealth(), Clock: c.Clock, Random: rand.Reader, Subscriptions: c.getSubscriptions(), Shop: c.Cloud,
 		Pauses: c.State, Restore: syncvault.RestoreDeps{Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State},
-		Shares: c.Cloud, ShareStates: c.State, Box: c.Account, Vaults: c.Vaults, Folders: c.Folders, Forget: c.State, Cloud: c.Cloud, Challenges: c.Sessions, Locker: c.State,
+		Shares: c.Cloud, ShareStates: c.State, Box: c.Account, Vaults: c.Vaults, Folders: c.Folders, Forget: c.State, Cloud: catalogSide, Challenges: c.Sessions, Locker: c.State,
 	}
 }
 
