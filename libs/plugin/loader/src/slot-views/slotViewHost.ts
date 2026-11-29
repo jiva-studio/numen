@@ -48,11 +48,13 @@ export const SlotViewHost = defineComponent({
   props: {
     view: { type: Object as PropType<DeclaredSlotView | null>, default: null },
     styles: { type: Object as PropType<PluginStyles>, required: true },
+    /** What the window gives the view to draw; a view of a slot that draws one reads the state of the window from them. */
+    viewProps: { type: Object as PropType<Record<string, unknown>>, default: () => ({}) },
   },
   setup(props) {
     const views = computed(() => (props.view ? [props.view] : []))
     usePluginStyles(props.styles, () => views.value)
     return () =>
-      props.view ? h(props.view.registration.component, { key: props.view.pluginId }) : null
+      props.view ? h(props.view.registration.component, { key: props.view.pluginId, ...props.viewProps }) : null
   },
 })

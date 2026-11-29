@@ -8,6 +8,9 @@ const SlotTitleBar = "titleBar"
 // SlotStatusBar is the bar at the bottom of a window; it draws one view.
 const SlotStatusBar = "statusBar"
 
+// SlotLayout is the area between the bars, where the tabs of a window are laid out; it draws one view.
+const SlotLayout = "layout"
+
 // SlotTitleBarCommands is the buttons of the title bar.
 const SlotTitleBarCommands = "titleBar.commands"
 
@@ -30,12 +33,12 @@ const SlotPaletteSearchResult = "palette.searchResult"
 const SlotPaletteNote = "palette.note"
 
 // Slots are the slots of a window, in the order slots.json lists them.
-var Slots = []string{SlotTitleBar, SlotStatusBar, SlotTitleBarCommands, SlotTitleBarStatus, SlotStatusBarLeft, SlotStatusBarRight, SlotTabStripContext, SlotPaletteSearchResult, SlotPaletteNote}
+var Slots = []string{SlotTitleBar, SlotStatusBar, SlotLayout, SlotTitleBarCommands, SlotTitleBarStatus, SlotStatusBarLeft, SlotStatusBarRight, SlotTabStripContext, SlotPaletteSearchResult, SlotPaletteNote}
 
 // IsSlot reports whether the name is a slot of a window.
 func IsSlot(name string) bool {
 	switch name {
-	case SlotTitleBar, SlotStatusBar, SlotTitleBarCommands, SlotTitleBarStatus, SlotStatusBarLeft, SlotStatusBarRight, SlotTabStripContext, SlotPaletteSearchResult, SlotPaletteNote:
+	case SlotTitleBar, SlotStatusBar, SlotLayout, SlotTitleBarCommands, SlotTitleBarStatus, SlotStatusBarLeft, SlotStatusBarRight, SlotTabStripContext, SlotPaletteSearchResult, SlotPaletteNote:
 		return true
 	}
 	return false
@@ -43,5 +46,5 @@ func IsSlot(name string) bool {
 
 // IsWindowSlot reports whether the slot is one of the window itself, which draws one view.
 func IsWindowSlot(name string) bool {
-	return name == SlotTitleBar || name == SlotStatusBar
+	return name == SlotTitleBar || name == SlotStatusBar || name == SlotLayout
 }

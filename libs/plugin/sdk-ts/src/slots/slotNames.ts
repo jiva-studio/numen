@@ -6,6 +6,8 @@ export const SLOT = {
   titleBar: 'titleBar',
   // The bar at the bottom of a window; it draws one view.
   statusBar: 'statusBar',
+  // The area between the bars, where the tabs of a window are laid out; it draws one view.
+  layout: 'layout',
   // The buttons of the title bar.
   titleBarCommands: 'titleBar.commands',
   // The views of the title bar, after its title.

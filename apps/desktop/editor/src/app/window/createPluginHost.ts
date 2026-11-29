@@ -126,6 +126,7 @@ export function createWindowViews(deps: WindowViewsDeps) {
   return {
     pluginHost,
     titleBarView,
+    layoutView: pluginHost.slotViews.getSlotView(SLOT.layout),
     statusBarView: pluginHost.slotViews.getSlotView(SLOT.statusBar),
     windowEdge: computed(() => (titleBarView.value ? undefined : frame.windowEdge.value)),
   }

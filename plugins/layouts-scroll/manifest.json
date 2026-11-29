@@ -1,0 +1,13 @@
+{
+  "id": "md.numen.layouts.scroll",
+  "name": "Scroll layout",
+  "version": "2026.11.29",
+  "protocol": 1,
+  "description": "Lays the tabs of a window out as windows in columns on one scrolling pane",
+  "targets": ["desktop.editor"],
+  "contributes": {
+    "category": "layouts",
+    "slots": [{ "slot": "layout", "view": "layout", "title": "Scroll layout" }]
+  },
+  "frontend": {}
+}

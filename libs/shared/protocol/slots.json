@@ -12,6 +12,11 @@
       "about": "the bar at the bottom of a window; it draws one view"
     },
     {
+      "name": "layout",
+      "isWindow": true,
+      "about": "the area between the bars, where the tabs of a window are laid out; it draws one view"
+    },
+    {
       "name": "titleBar.commands",
       "about": "the buttons of the title bar"
     },

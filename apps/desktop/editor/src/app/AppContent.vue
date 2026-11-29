@@ -3,7 +3,9 @@
  * The content between the title bar and the status bar: the workspace layout with the tabs of the
  * window, and the screen shown when no tab is open.
  */
-import { WorkspaceLayout } from '@numen/workbench'
+import { computed, defineComponent, h, type Component } from 'vue'
+import { SlotViewHost } from '@numen/plugin-loader'
+import { WorkspaceLayout, findPane } from '@numen/workbench'
 import { TabLinkIndicator } from '@/features/tab-linking'
 import { WelcomeScreen } from '@/pages/welcome'
 import { BootstrapFailure } from '@/features/app-start'
@@ -27,13 +29,57 @@ const { commands, search } = palettes.palette
 const { runCommand } = palettes.palette.runs
 const { commandDeps } = palettes
 const { pluginWays } = palettes.pluginPalette
-const { windowEdge } = views
+const { windowEdge, layoutView, pluginHost } = views
 const { vaultList } = vault.vaults
 const { failure: bootstrapFailure, retry: retryBootstrap } = bootstrap
+
+/* ------------------------ A layout a plugin draws ------------------------- */
+/** The content of one tab, for a layout a plugin draws to put where it wants. */
+const TabContent = defineComponent({
+  name: 'TabContent',
+  props: { id: { type: String, required: true } },
+  setup: (tabProps) => () => {
+    const tab = windowTabs.tabs.getTab(tabProps.id)
+    return tab ? h(tab.kind.pane as Component, { state: tab.state }) : null
+  },
+})
+
+/** What the layout of a plugin is given: the tabs, the one in front, and the way to show and close a tab. */
+const layoutProps = computed(() => ({
+  tabs: windowTabs.tabs.tabs.value,
+  front: findPane(layout.value.root, layout.value.focus)?.active,
+  content: TabContent,
+  onShow: (id: string) => windowTabs.panes.show(id),
+  onClose: (id: string) => windowTabs.panes.closeTab(id),
+}))
 </script>
 
 <template>
+  <div v-if="layoutView" class="fill plugin-layout">
+    <SlotViewHost
+      v-if="windowTabs.tabs.tabs.value.length > 0"
+      :view="layoutView"
+      :styles="pluginHost.slotViews.styles"
+      :view-props="layoutProps"
+    />
+    <BootstrapFailure v-else-if="bootstrapFailure" :message="bootstrapFailure" @retry="retryBootstrap" />
+    <WelcomeScreen
+      v-else-if="isLayoutReady || !vaultList.showing"
+      :vault-list="vaultList"
+      :tabs="windowTabs.tabs.tabs.value"
+      :commands="commands"
+      :search="search"
+      :doing="commandDeps"
+      :get-target="getTarget"
+      :plugin-ways="pluginWays"
+      :run-command="runCommand"
+      :open-current-vault="openCurrentVault"
+      :agent="getUserAgent()"
+    />
+  </div>
+
   <WorkspaceLayout
+    v-else
     v-model="layout"
     class="fill"
     :tabs="windowTabs.tabs.tabs.value"
@@ -103,6 +149,11 @@ const { failure: bootstrapFailure, retry: retryBootstrap } = bootstrap
 .fill {
   flex: 1;
   min-height: 0;
+}
+
+.plugin-layout {
+  display: flex;
+  flex-direction: column;
 }
 
 .tab-menu-icon {
