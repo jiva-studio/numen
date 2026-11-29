@@ -1,0 +1,39 @@
+---
+/**
+ * The frame of a legal page: the site header, one column of text with its title and the date of
+ * the last change, and the footer. The pages are written in English only.
+ */
+import Page from '../../layouts/Page.astro'
+import SiteHeader from './SiteHeader.astro'
+import SiteFooter from './SiteFooter.astro'
+
+interface Props {
+  title: string
+  description: string
+  updated: string
+}
+
+const { title, description, updated } = Astro.props
+---
+
+<Page title={`${title} — numen`} description={description}>
+  <SiteHeader product="sync" />
+
+  <main class="legal">
+    <div class="container">
+      <article class="legal__text">
+        <h1>{title}</h1>
+        <p class="legal__updated">Last updated {updated}</p>
+        <slot />
+      </article>
+    </div>
+  </main>
+
+  <SiteFooter product="sync" />
+
+  <script>
+    import { initSiteControls } from '../../scripts/site-controls'
+
+    initSiteControls()
+  </script>
+</Page>

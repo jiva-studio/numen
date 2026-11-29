@@ -1,0 +1,19 @@
+---
+/**
+ * A legal document of the repository root `legal/`, in the frame of a legal page.
+ */
+import { getCollection, render } from 'astro:content'
+import LegalPage from '../components/page/LegalPage.astro'
+
+export async function getStaticPaths() {
+  const documents = await getCollection('legal')
+  return documents.map((entry) => ({ params: { doc: entry.id }, props: { entry } }))
+}
+
+const { entry } = Astro.props
+const { Content } = await render(entry)
+---
+
+<LegalPage title={entry.data.title} description={entry.data.title} updated={entry.data.updated}>
+  <Content />
+</LegalPage>
