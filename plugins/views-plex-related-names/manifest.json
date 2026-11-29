@@ -15,6 +15,7 @@
     ]
   },
   "permissions": ["vault:read"],
+  "isOffByDefault": true,
   "settings": [
     {
       "key": "namesPerNote",
