@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
- * The "..." action of the card header and the menu it opens: change the plan, manage the subscription, open a legal document, export
- * the identity data, and delete the cloud data, which is marked as dangerous. "Change plan" turns the menu into
+ * The "..." action of the card header and the menu it opens: change the plan, manage the subscription,
+ * open a legal document, export the identity data, and delete the cloud data, which is marked as dangerous. "Change plan" turns the menu into
  * the plans, every one with its size and price, the current one checked and not to be chosen. Choosing an item
  * emits it; nothing is done here.
  */
-import { computed, defineComponent, h, markRaw, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import {
   ArrowLeftRight,
   Check,
@@ -19,7 +19,7 @@ import { CardAction, Menu, measureRect, type MenuItem, type Position } from '@nu
 import type { LegalDocument } from '@numen/plugin-sdk'
 import type { PlanOffer } from '../lib/subscriptionView'
 import { WORDS as words } from '../words'
-import { getPlanItems } from './planItems'
+import { DANGER_ITEM, getLegalItems, getPlanItems } from './planItems'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -45,13 +45,6 @@ const getTrigger = (): HTMLElement | null => {
   return element instanceof HTMLElement ? element : null
 }
 
-const DANGER = markRaw(
-  defineComponent({
-    name: 'DeleteCloudDataItem',
-    setup: () => () => h('span', { class: 'subscription__danger' }, words.deleteCloudData),
-  }),
-)
-
 const isChoosingPlan = ref(false)
 let isKeptOpen = false
 const offers = computed(() => props.offers ?? [])
@@ -71,17 +64,14 @@ const accountActions = computed<readonly MenuItem[]>(() =>
           group: 'safe',
           isDisabled: props.isExporting === true,
         },
-        { id: 'delete', text: words.deleteCloudData, group: 'danger', component: DANGER },
+        { id: 'delete', text: words.deleteCloudData, group: 'danger', component: DANGER_ITEM },
       ]
     : [],
-)
-const legalActions = computed<readonly MenuItem[]>(() =>
-  props.legal.map((one) => ({ id: `legal:${one.id}`, text: one.title, group: 'legal' })),
 )
 const items = computed(() =>
   isChoosingPlan.value
     ? getPlanItems(offers.value, props.currentId ?? '')
-    : [...planActions.value, ...legalActions.value, ...accountActions.value],
+    : [...planActions.value, ...getLegalItems(props.legal), ...accountActions.value],
 )
 
 const anchor = ref<{ at: Position; wide: number } | null>(null)
