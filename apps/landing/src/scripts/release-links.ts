@@ -69,6 +69,15 @@ function writeNote(text: string): void {
   note.toggleAttribute('hidden', text === '')
 }
 
+function showMissingShelf(rows: readonly HTMLElement[], channel: Channel): void {
+  const isNightly = channel === 'nightly'
+  for (const row of rows) {
+    if (isNightly) row.hidden = true
+    else restoreRow(row)
+  }
+  writeNote(isNightly ? (EN['download_no_nightly'] ?? '') : '')
+}
+
 let shownChannel: Channel = 'latest'
 
 async function showChannel(channel: Channel): Promise<void> {
@@ -81,11 +90,7 @@ async function showChannel(channel: Channel): Promise<void> {
   const shelf = await fetchShelf(channel)
   if (shownChannel !== channel) return
   if (!shelf) {
-    for (const row of rows) {
-      if (channel === 'nightly') row.hidden = true
-      else restoreRow(row)
-    }
-    writeNote(channel === 'nightly' ? (EN['download_no_nightly'] ?? '') : '')
+    showMissingShelf(rows, channel)
     return
   }
   for (const row of rows) updateRow(row, shelf)
