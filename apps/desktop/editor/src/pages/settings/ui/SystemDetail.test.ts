@@ -399,7 +399,7 @@ describe('the page of the shell settings', () => {
     const DMABUF: PluginSettingInfo = {
       key: 'performance.disableDmabufRenderer',
       type: 'boolean',
-      title: 'Draw without GPU buffer sharing',
+      title: 'Disable GPU buffer sharing',
       description: '',
       default: true,
       group: 'performance',
