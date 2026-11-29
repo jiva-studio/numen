@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The header of a plugin page: the category icon, the name, the id, the version and the
- * description. The state and the enabled switch stand in the toolbar of the page.
+ * The header of a plugin page: the category icon, the name with its version and id, and the
+ * description. The enabled switch stands in the toolbar of the page.
  */
 import { computed } from 'vue'
 import { getCategoryIcon } from './categoryIcons'
@@ -29,11 +29,11 @@ const icon = computed(() => getCategoryIcon(getPluginCategory(props.plugin)))
     />
     <div class="plugin-header__heading">
       <h2 class="plugin-header__title">{{ props.plugin.name }}</h2>
+      <span v-if="props.plugin.version" class="plugin-header__version">
+        {{ words.pluginVersion(props.plugin.version) }}
+      </span>
       <code class="plugin-header__id">{{ props.plugin.id }}</code>
     </div>
-    <p v-if="props.plugin.version" class="plugin-header__meta">
-      {{ words.pluginVersion(props.plugin.version) }}
-    </p>
     <p v-if="props.plugin.description" class="plugin-header__description">
       {{ props.plugin.description }}
     </p>
@@ -50,7 +50,7 @@ const icon = computed(() => getCategoryIcon(getPluginCategory(props.plugin)))
 }
 
 .plugin-header__glyph {
-  grid-row: span 3;
+  grid-row: span 2;
   align-self: start;
   inline-size: var(--glyph-size);
   block-size: var(--glyph-size);
@@ -73,22 +73,25 @@ const icon = computed(() => getCategoryIcon(getPluginCategory(props.plugin)))
   line-height: 1.3;
 }
 
+.plugin-header__version,
 .plugin-header__id {
   color: var(--numen-hushed);
-  font-family: var(--numen-font-mono);
   font-size: var(--numen-text-1);
+  overflow-wrap: anywhere;
 }
 
-.plugin-header__meta,
+.plugin-header__version {
+  font-variant-numeric: tabular-nums;
+}
+
+.plugin-header__id {
+  font-family: var(--numen-font-mono);
+}
+
 .plugin-header__description {
   grid-column: 2;
   margin: 0;
   color: var(--numen-hushed);
-}
-
-.plugin-header__meta {
-  font-size: var(--numen-text-2);
-  font-variant-numeric: tabular-nums;
 }
 
 .plugin-header__description {
