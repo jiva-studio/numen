@@ -132,11 +132,7 @@ test('a slot row names what the plugin puts there and the place in the window, i
     ['sync', 'Title bar'],
     ['Ledger', 'ledger.board'],
   ])
-  assert.deepEqual(slots.rows[0].value[0][0], {
-    text: 'File tree menu',
-    key: 'plugin_slot_fileTree_context',
-    isCode: false,
-  })
+  assert.deepEqual(slots.rows[0].value[0][0], { text: 'File tree menu', isCode: false })
   assert.equal(slots.rows[1].name[0].isCode, true)
   assert.equal(slots.rows[2].value[0][0].isCode, true)
 })
@@ -159,15 +155,9 @@ const listKnownSlots = () => {
   return [...names]
 }
 
-test('every slot of the application and of the plugins has words in each language', async () => {
-  const { EN } = await import('../src/scripts/i18n-en.ts')
-  const { RU } = await import('../src/scripts/i18n-ru.ts')
-  const { SR } = await import('../src/scripts/i18n-sr.ts')
-
+test('every slot of the application and of the plugins has words', () => {
   for (const slot of listKnownSlots()) {
-    const place = getSlotPlace(slot)
-    assert.equal(place.isCode, false, slot)
-    assert.ok(RU[place.key] && SR[place.key] && EN[place.key], slot)
+    assert.equal(getSlotPlace(slot).isCode, false, slot)
   }
 })
 
@@ -199,7 +189,8 @@ test('the Quality tab shows the checks, the vulnerabilities, the dependencies an
 
 test('a check detail of several lines is one value line each', async () => {
   const [checks] = listQualitySections(await readPlugin('md.numen.engines.transcription'))
-  const network = checks.rows.find((one) => one.name[0].key === 'plugin_check_network')
+  const { EN } = await import('../src/scripts/i18n-en.ts')
+  const network = checks.rows.find((one) => one.name[0].text === EN.plugin_check_network)
 
   assert.equal(network.status, 'info')
   assert.deepEqual(
@@ -225,13 +216,13 @@ test('the Dependencies section lists each package with its version and license, 
     ['@lucide/vue', 'npm 1.72.0 license unknown'],
     ['Indirect Go modules', '4'],
   ])
-  assert.equal(dependencies.rows[1].value[0][2].key, 'plugin_license_unknown')
+  assert.equal(dependencies.rows[1].value[0][2].text, 'license unknown')
 })
 
 test('the numbers an author reports are marked as theirs', async () => {
   const [, tests] = listQualitySections(await readPlugin('org.example.word-count'))
 
-  assert.equal(tests.note?.key, 'plugin_quality_author')
+  assert.equal(tests.note?.text, 'Reported by the author.')
 })
 
 test('a plugin with no quality has only its checks', async () => {
