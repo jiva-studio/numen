@@ -31,7 +31,10 @@ type Backend struct {
 
 // NewBackend returns the backend over the dependencies of a pass.
 func NewBackend(deps syncvault.Deps) *Backend {
-	headsDeps := heads.Deps{Catalog: deps.Catalog, Chain: deps.Chain, Revisions: deps.Revisions, Crypto: deps.Crypto, Identity: deps.Identity}
+	headsDeps := heads.Deps{
+		Catalog: deps.CatalogAccess, CatalogFormat: deps.CatalogFormat, Chain: deps.Chain,
+		Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Crypto: deps.Crypto, Identity: deps.Identity,
+	}
 	return &Backend{
 		life: nil, Downloads: nil, Invites: nil,
 		Vaults:         vaultwire.New(deps, heads.New(headsDeps)),

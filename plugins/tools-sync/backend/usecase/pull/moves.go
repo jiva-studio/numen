@@ -9,12 +9,11 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 )
 
-func (r *run) applyMove(ctx context.Context, stored *syncv1.StoredRevision, meta note.Meta, record transfer.FileRecord, localAtNew string, newStat domain.FileStat) (bool, error) {
+func (r *run) applyMove(ctx context.Context, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, localAtNew string, newStat domain.FileStat) (bool, error) {
 	if localAtNew == meta.Hash {
 		return true, r.adopt(ctx, stored, meta, record, true)
 	}
@@ -27,7 +26,7 @@ func (r *run) applyMove(ctx context.Context, stored *syncv1.StoredRevision, meta
 	}
 	if _, err := r.moves.MoveFile(ctx, record.Path, meta.Path, getBaseline(oldStat, isListed)); err != nil {
 		if errors.Is(err, host.ErrStale) || errors.Is(err, host.ErrAlreadyExists) {
-			r.addConflict(meta.Path, stored.GetSeq())
+			r.addConflict(meta.Path, stored.Seq)
 			return true, nil
 		}
 		return true, err
@@ -36,7 +35,7 @@ func (r *run) applyMove(ctx context.Context, stored *syncv1.StoredRevision, meta
 	return true, r.adopt(ctx, stored, meta, record, true)
 }
 
-func (r *run) resolveTaken(ctx context.Context, stored *syncv1.StoredRevision, meta note.Meta, local string, stat domain.FileStat, from moveSource) error {
+func (r *run) resolveTaken(ctx context.Context, stored *note.StoredRevision, meta note.Meta, local string, stat domain.FileStat, from moveSource) error {
 	if err := r.resolve(ctx, stored, meta, local, stat); err != nil {
 		return err
 	}
@@ -57,13 +56,16 @@ type moveSource struct {
 
 type folderMove struct{ from, to string }
 
-func (r *run) applyFolderMoves(ctx context.Context, page []*syncv1.StoredRevision) error {
+func (r *run) applyFolderMoves(ctx context.Context, page []*note.StoredRevision) error {
 	groups := map[folderMove][]transfer.FileRecord{}
 	for _, stored := range page {
 		meta, checkErr := r.check(stored)
-		record, isKnown := r.getRecord(stored.GetRevision().GetFileId())
-		if checkErr != nil || !isKnown || stored.GetRevision().GetDeleted() || record.Path == meta.Path ||
-			!isMetadataOnly(stored.GetRevision(), record, meta) || r.isRegressed(stored.GetRevision(), record, true) {
+		if checkErr != nil {
+			continue
+		}
+		record, isKnown := r.getRecord(stored.Revision.FileID)
+		if !isKnown || stored.Revision.IsDeleted || record.Path == meta.Path ||
+			!isMetadataOnly(stored.Revision, record, meta) || r.isRegressed(stored.Revision, record, true) {
 			continue
 		}
 		group := getFolderMove(record.Path, meta.Path)

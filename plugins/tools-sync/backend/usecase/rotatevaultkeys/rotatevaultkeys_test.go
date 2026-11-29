@@ -173,7 +173,7 @@ func TestExecute_StoresNoKeyOfAnEntryASignerOutsideTheAccountForged(t *testing.T
 	outsider := synctest.NewFirstComputer(t, c.Server, c.Clock, "Other", synctest.NewWords(t))
 	before := c.Link(t, vault)
 	deps := c.RotateDeps()
-	deps.Catalog = &forgedCatalog{Cloud: c.Cloud, forge: func(entries []*syncv1.CatalogEntry) []*syncv1.CatalogEntry {
+	deps.Catalog = cloud.NewCatalog(&forgedCatalog{Cloud: c.Cloud, forge: func(entries []*syncv1.CatalogEntry) []*syncv1.CatalogEntry {
 		last := entries[len(entries)-1]
 		plain, err := vaultlink.CatalogBody{LocalID: "x", Name: "x", Keys: []vaultlink.VaultKey{{Epoch: 1, Key: bytes.Repeat([]byte{7}, 32)}}}.Encode()
 		if err != nil {
@@ -187,7 +187,7 @@ func TestExecute_StoresNoKeyOfAnEntryASignerOutsideTheAccountForged(t *testing.T
 		}
 		outsider.SignCatalogEntry(t, forged)
 		return append(entries, forged)
-	}}
+	}}, c.Cloud)
 
 	rotated, err := rotatevaultkeys.NewRotateVaultKeys(deps).Execute(t.Context())
 

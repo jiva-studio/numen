@@ -4,6 +4,7 @@ package transfer
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -295,3 +296,64 @@ type FileRecord struct {
 	SealedKey  []byte `json:"revKey"`
 	Version    uint64 `json:"version"`
 }
+
+// MaxBlobLocations bounds each lookup of the locations of stored blobs.
+const MaxBlobLocations = 100
+
+// BlobLocation records the availability, address, and expiration of a stored blob.
+type BlobLocation struct {
+	BlobID    []byte
+	IsFound   bool
+	URL       string
+	ExpiresAt time.Time
+}
+
+// LostBlobsError names blobs whose bodies are no longer in the server's store.
+type LostBlobsError struct {
+	IDs   [][]byte
+	Cause error
+}
+
+func (e LostBlobsError) Error() string {
+	if e.Cause != nil {
+		return e.Cause.Error()
+	}
+	return "the sync server lost the body of a file"
+}
+
+func (e LostBlobsError) Unwrap() error { return e.Cause }
+
+// ErrWriteNotAllowed means the sync server refused a write to the account.
+var ErrWriteNotAllowed = errors.New("the sync server does not allow this write")
+
+// ErrTransferStalled means the server stopped sending a file.
+var ErrTransferStalled = errors.New("the transfer of a blob stalled")
+
+// QuotaExceededError says how many bytes the account has used and how many its plan allows.
+type QuotaExceededError struct {
+	Used  uint64
+	Limit uint64
+	Cause error
+}
+
+func (e QuotaExceededError) Error() string {
+	if e.Cause != nil {
+		return e.Cause.Error()
+	}
+	return fmt.Sprintf("the sync quota is exceeded: %d of %d bytes used", e.Used, e.Limit)
+}
+func (e QuotaExceededError) Unwrap() error { return e.Cause }
+
+// BlobNotReadyError names the position of a revision in its batch whose blob is not yet stored.
+type BlobNotReadyError struct {
+	Index uint32
+	Cause error
+}
+
+func (e BlobNotReadyError) Error() string {
+	if e.Cause != nil {
+		return e.Cause.Error()
+	}
+	return fmt.Sprintf("the blob of revision %d is not uploaded", e.Index)
+}
+func (e BlobNotReadyError) Unwrap() error { return e.Cause }

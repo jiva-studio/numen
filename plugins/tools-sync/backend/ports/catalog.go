@@ -17,3 +17,9 @@ type CloudVaults interface {
 	GetUsage(ctx context.Context) ([]vaultlink.VaultUsage, error)
 	Delete(ctx context.Context, vaultID, challengeID, signature []byte) error
 }
+
+// CatalogReplay reads the current catalog and replays entries kept by the local journal.
+type CatalogReplay interface {
+	GetEntries(ctx context.Context) ([]*vaultlink.CatalogEntry, error)
+	ReplayEntry(ctx context.Context, stored []byte) (isCommitted bool, version uint64, err error)
+}

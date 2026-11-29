@@ -1,43 +1,40 @@
 package receive
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 )
 
-func (r *pullRun) download(ctx context.Context, stored *syncv1.StoredRevision, meta note.Meta, stat domain.FileStat, isAbsent bool) error {
-	rev := stored.GetRevision()
+func (r *pullRun) download(ctx context.Context, stored *note.StoredRevision, meta note.Meta, stat domain.FileStat, isAbsent bool) error {
+	rev := stored.Revision
 	plain, err := r.fetch(ctx, rev, meta)
-	if limited, isLimited := errors.AsType[syncprotocol.RateLimitedError](err); isLimited {
-		r.hold(stored.GetSeq())
+	if limited, isLimited := errors.AsType[share.RateLimitedError](err); isLimited {
+		r.hold(stored.Seq)
 		return fmt.Errorf("%w: retry after %s", errRateLimited, limited.RetryAfter)
 	}
 	if err != nil {
 		return err
 	}
-	previous, isKnown := r.getRecord(rev.GetFileId())
+	previous, isKnown := r.getRecord(rev.FileID)
 	if err := r.write(ctx, meta.Path, plain, stat, isAbsent); err != nil {
 		if errors.Is(err, host.ErrStale) || errors.Is(err, host.ErrAlreadyExists) {
-			r.addConflict(meta.Path, stored.GetSeq())
+			r.addConflict(meta.Path, stored.Seq)
 			return nil
 		}
 		return err
 	}
-	r.setRecord(newPulledRecord(rev.GetFileId(), meta.Path, meta.Hash, stored.GetRevId()))
+	r.setRecord(newPulledRecord(rev.FileID, meta.Path, meta.Hash, stored.ID))
 	if err := r.deps.Records.WriteRecords(ctx, r.id, r.records); err != nil {
 		return err
 	}
 	r.result.Applied = append(r.result.Applied, meta.Path)
-	return r.retire(ctx, previous, isKnown, meta.Path, stored.GetSeq())
+	return r.retire(ctx, previous, isKnown, meta.Path, stored.Seq)
 }
 
 func (r *pullRun) write(ctx context.Context, path string, plain []byte, stat domain.FileStat, isAbsent bool) error {
@@ -48,25 +45,10 @@ func (r *pullRun) write(ctx context.Context, path string, plain []byte, stat dom
 	return err
 }
 
-func (r *pullRun) fetch(ctx context.Context, rev *syncv1.Revision, meta note.Meta) ([]byte, error) {
-	downloads, err := r.deps.Shares.GetShareBlobUrls(ctx, r.shareID, [][]byte{rev.GetBlobId()})
+func (r *pullRun) fetch(ctx context.Context, rev *note.Revision, meta note.Meta) ([]byte, error) {
+	blob, err := r.deps.Shares.GetShareBlob(ctx, r.shareID, rev.BlobID)
 	if err != nil {
 		return nil, err
 	}
-	if len(downloads) != 1 || !downloads[0].GetFound() {
-		return nil, errBlobMissing
-	}
-	blob, err := r.deps.Blobs.GetBlob(ctx, downloads[0].GetUrl())
-	if err != nil {
-		return nil, err
-	}
-	sum := sha256.Sum256(blob)
-	if !bytes.Equal(sum[:], rev.GetBlobHash()) {
-		return nil, fmt.Errorf("%w: its hash differs", errCorruptBlob)
-	}
-	plain, err := r.deps.Opener.Open([32]byte(meta.Key), [16]byte(rev.GetFileId()), blob)
-	if err != nil || note.Hash(plain) != meta.Hash {
-		return nil, fmt.Errorf("%w: it does not open to the note", errCorruptBlob)
-	}
-	return plain, nil
+	return note.OpenStoredBlob(meta, rev.FileID, rev.BlobHash, blob, r.deps.Opener.Open)
 }

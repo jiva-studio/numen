@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
@@ -13,17 +13,17 @@ import (
 // racingShares is a server that lets another device of the owner append first: the call of the entry runs rival,
 // once, before the entry reaches the server.
 type racingShares struct {
-	ports.Shares
+	ports.ShareOwner
 	rival  func()
 	isDone bool
 }
 
-func (r *racingShares) AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogEntry) (*syncv1.AppendShareLogEntryResponse, error) {
+func (r *racingShares) AppendLogEntry(ctx context.Context, entry *share.LogEntry) (bool, error) {
 	if !r.isDone {
 		r.isDone = true
 		r.rival()
 	}
-	return r.Shares.AppendShareLogEntry(ctx, entry)
+	return r.ShareOwner.AppendLogEntry(ctx, entry)
 }
 
 func TestRemoveReader_LosingDeviceAdoptsWinnerKeyAndSealsNewKey(t *testing.T) {
@@ -54,7 +54,7 @@ func TestRemoveReader_LosingDeviceAdoptsWinnerKeyAndSealsNewKey(t *testing.T) {
 		winnerKey = readEpochKey(t, w, 1)
 	}
 	deps := first.ShareDeps()
-	deps.Shares = &racingShares{Shares: deps.Shares, rival: rival, isDone: false}
+	deps.Shares = &racingShares{ShareOwner: deps.Shares, rival: rival, isDone: false}
 
 	err = usecase.NewRemoveReader(deps).Execute(t.Context(), owned, folder, removedA.ReaderFingerprint)
 

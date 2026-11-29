@@ -10,22 +10,15 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
-
-// Catalog is the catalog of the vaults of the account on the server.
-type Catalog interface {
-	AppendCatalogEntry(ctx context.Context, entry *syncv1.CatalogEntry) (*syncv1.AppendCatalogEntryResponse, error)
-	GetCatalog(ctx context.Context, sinceVersion uint64) ([]*syncv1.CatalogEntry, error)
-}
 
 // Chain is the chain of devices of the account the server stores. SendAccountChain signs in again with the chain of this
 // device, which a server that lost devices of its chain takes over.
@@ -35,22 +28,10 @@ type Chain interface {
 	AppendChain(ctx context.Context, chain []byte) ([]byte, error)
 }
 
-// Revisions is the revisions of the notes of a vault on the server.
-type Revisions interface {
-	CommitRevisions(ctx context.Context, vaultID []byte, revisions []*syncv1.Revision) (*syncv1.CommitRevisionsResponse, error)
-	GetChanges(ctx context.Context, vaultID []byte, sinceSeq uint64, limit uint32) (*syncv1.GetChangesResponse, error)
-}
-
 // BlobUploader reserves room for blobs and uploads them.
 type BlobUploader interface {
 	ReserveBlobs(ctx context.Context, vaultID []byte, sizes []uint64) ([]transfer.BlobReservation, error)
 	PutBlob(ctx context.Context, url string, body []byte) error
-}
-
-// BlobDownloader finds blobs and downloads them.
-type BlobDownloader interface {
-	GetBlobUrls(ctx context.Context, vaultID []byte, blobIDs [][]byte) ([]*syncv1.BlobDownload, error)
-	GetBlob(ctx context.Context, url string) ([]byte, error)
 }
 
 // Crypto seals and opens data with the keys of the account.
@@ -179,10 +160,10 @@ type Jitter interface {
 
 // Subscriptions is the subscription of the account on the server.
 type Subscriptions interface {
-	GetSubscription(ctx context.Context) (syncprotocol.Subscription, error)
-	ListPlans(ctx context.Context) ([]syncprotocol.Plan, error)
+	GetSubscription(ctx context.Context) (subscription.State, error)
+	ListPlans(ctx context.Context) ([]subscription.Plan, error)
 	CreateCheckout(ctx context.Context, plan string) (string, error)
-	ChangePlan(ctx context.Context, plan string) (syncprotocol.Subscription, error)
+	ChangePlan(ctx context.Context, plan string) (subscription.State, error)
 }
 
 // Shop is the page where the person manages the subscription.
@@ -203,7 +184,7 @@ type Heads interface {
 
 // Epochs is the restore epoch of the server.
 type Epochs interface {
-	GetRestoreEpoch(ctx context.Context) (*syncv1.RestoreEpoch, []byte, error)
+	GetRestoreID(ctx context.Context) ([]byte, error)
 }
 
 // Pins keeps the key that signs the restore epochs of each server, by the address of the server.
@@ -319,21 +300,6 @@ type Relay interface {
 	SendMessage(ctx context.Context, channelID []byte, to relay.Side, body []byte) (uint32, error)
 	WaitMessages(ctx context.Context, channelID []byte, reader relay.Side, afterSeq uint32, wait time.Duration) (relay.Messages, error)
 	CloseChannel(ctx context.Context, channelID []byte) error
-}
-
-// Shares is the share service of the server: the signed log of the members of a share and the files it holds for
-// its readers.
-type Shares interface {
-	AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogEntry) (*syncv1.AppendShareLogEntryResponse, error)
-	ListShares(ctx context.Context) ([]*syncv1.ShareSummary, error)
-	GetShareLog(ctx context.Context, shareRootID []byte, sinceVersion uint64) ([]*syncv1.ShareLogEntry, []byte, error)
-	GetShareChanges(ctx context.Context, shareRootID []byte, sinceSeq uint64, limit uint32) (*syncv1.GetShareChangesResponse, error)
-	GetShareBlobUrls(ctx context.Context, shareRootID []byte, blobIDs [][]byte) ([]*syncv1.BlobDownload, error)
-}
-
-// BlobURLReader downloads a blob from the address of a download.
-type BlobURLReader interface {
-	GetBlob(ctx context.Context, url string) ([]byte, error)
 }
 
 // Box opens what was sealed to the account box key of this device.

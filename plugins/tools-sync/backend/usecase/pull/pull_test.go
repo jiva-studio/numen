@@ -11,7 +11,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
@@ -251,19 +250,16 @@ func TestPullChanges_ReportsSameWhenTheServerAnnouncedNoRestore(t *testing.T) {
 }
 
 type missingFirstBlob struct {
-	ports.BlobDownloader
+	ports.BlobReader
 	calls int
 }
 
-func (b *missingFirstBlob) GetBlobUrls(ctx context.Context, vaultID []byte, blobIDs [][]byte) ([]*syncv1.BlobDownload, error) {
-	downloads, err := b.BlobDownloader.GetBlobUrls(ctx, vaultID, blobIDs)
+func (b *missingFirstBlob) GetBlob(ctx context.Context, vaultID, blobID []byte) ([]byte, error) {
 	b.calls++
 	if b.calls == 1 {
-		for _, download := range downloads {
-			download.Found = false
-		}
+		return nil, transfer.ErrBlobMissing
 	}
-	return downloads, err
+	return b.BlobReader.GetBlob(ctx, vaultID, blobID)
 }
 
 type powerLossHost struct{ ports.Host }
@@ -296,7 +292,7 @@ func TestPullChanges_AppliesTheOtherNotesWhenOneBlobIsMissing(t *testing.T) {
 	p.push(t, "Plan.md", "tea", nil)
 	p.push(t, "Shopping list.md", "milk", nil)
 	deps := p.b.PullDeps()
-	deps.Blobs = &missingFirstBlob{BlobDownloader: deps.Blobs}
+	deps.Blobs = &missingFirstBlob{BlobReader: deps.Blobs}
 
 	_, err := pull.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 	if err == nil {

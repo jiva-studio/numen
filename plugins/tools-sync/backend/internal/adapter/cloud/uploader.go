@@ -83,7 +83,7 @@ func (u *Uploader) PutPart(ctx context.Context, up transfer.Upload, number int, 
 	if err != nil {
 		return err
 	}
-	return syncclient.PutPart(ctx, u.cloud.storage, url, body)
+	return classifyError(syncclient.PutPart(ctx, u.cloud.storage, url, body))
 }
 
 func (u *Uploader) getPartURL(ctx context.Context, up transfer.Upload, number int) (string, error) {
@@ -192,5 +192,34 @@ func (b *Blobs) OpenBlob(ctx context.Context, vault, blob []byte, from int64) (i
 	if err != nil {
 		return nil, err
 	}
-	return syncclient.GetBlobRange(ctx, b.cloud.storage, url, from)
+	body, err := syncclient.GetBlobRange(ctx, b.cloud.storage, url, from)
+	if err != nil {
+		return nil, classifyError(err)
+	}
+	return blobBody{ReadCloser: body}, nil
+}
+
+func (b *Blobs) GetBlobLocations(ctx context.Context, vaultID []byte, ids [][]byte) ([]transfer.BlobLocation, error) {
+	downloads, err := b.cloud.GetBlobUrls(ctx, vaultID, ids)
+	if gone, isGone := errors.AsType[syncprotocol.BlobMissingError](err); isGone {
+		return nil, transfer.LostBlobsError{IDs: gone.IDs, Cause: err}
+	}
+	if err != nil {
+		return nil, err
+	}
+	locations := make([]transfer.BlobLocation, len(downloads))
+	for i, download := range downloads {
+		locations[i] = transfer.BlobLocation{
+			BlobID: download.GetBlobId(), IsFound: download.GetFound(), URL: download.GetUrl(), ExpiresAt: time.Unix(download.GetExpiresAt(), 0),
+		}
+	}
+	return locations, nil
+}
+
+// blobBody classifies failures reported while reading the response body.
+type blobBody struct{ io.ReadCloser }
+
+func (b blobBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	return n, classifyError(err)
 }

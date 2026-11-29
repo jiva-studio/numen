@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
 
@@ -12,27 +11,27 @@ func (r *run) reconcile(ctx context.Context) error {
 	present := map[string]bool{}
 	r.isListing = true
 	for pages, since := 1, uint64(0); ; pages++ {
-		page, err := r.deps.Revisions.GetChanges(ctx, r.remote, since, 0)
+		page, err := r.deps.Revisions.GetPage(ctx, r.remote, since, 0)
 		if err != nil {
 			return err
 		}
-		for _, stored := range page.GetChanges() {
-			present[string(stored.GetRevision().GetFileId())] = true
+		for _, stored := range page.Changes {
+			present[string(stored.GetFileID())] = true
 		}
-		if err := r.applyPage(ctx, page.GetChanges()); err != nil {
+		if err := r.applyPage(ctx, page.Changes); err != nil {
 			return err
 		}
-		r.next = page.GetNextSeq()
+		r.next = page.NextSeq
 		if err := r.save(ctx); err != nil {
 			return err
 		}
-		if !page.GetHasMore() {
+		if !page.HasMore {
 			break
 		}
-		if err := syncprotocol.CheckPage(pages, since, page.GetNextSeq(), page.GetHasMore()); err != nil {
+		if err := r.deps.Format.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
 			return err
 		}
-		since = page.GetNextSeq()
+		since = page.NextSeq
 	}
 	r.isListing = false
 	r.forgetAbsent(present)

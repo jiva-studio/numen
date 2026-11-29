@@ -8,7 +8,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
@@ -142,7 +141,7 @@ func (u *RunSync) pick(ctx context.Context, failed []failure) *failure {
 }
 
 func isUnreachable(err error) bool {
-	return errors.Is(err, syncprotocol.ErrUnreachable) || errors.Is(err, sessiondomain.ErrUnreachable)
+	return errors.Is(err, sessiondomain.ErrUnreachable)
 }
 
 func (u *RunSync) pass(ctx context.Context, id domain.VaultID) (bool, error) {

@@ -4,11 +4,16 @@ import (
 	"context"
 
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
+// Revisions is the wire client used by revision fault fixtures.
+type Revisions interface {
+	CommitRevisions(ctx context.Context, vaultID []byte, revisions []*syncv1.Revision) (*syncv1.CommitRevisionsResponse, error)
+	GetChanges(ctx context.Context, vaultID []byte, sinceSeq uint64, limit uint32) (*syncv1.GetChangesResponse, error)
+}
+
 type ForgedSignatures struct {
-	ports.Revisions
+	Revisions
 }
 
 // GetChanges returns the changes of the server with one byte of each signature flipped. The server answers over the

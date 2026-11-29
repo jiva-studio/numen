@@ -303,11 +303,11 @@ func (u *RecoverVault) checkEpoch(ctx context.Context, claimed []byte) error {
 	if len(claimed) == 0 {
 		return nil
 	}
-	epoch, _, err := u.deps.Epochs.GetRestoreEpoch(ctx)
+	id, err := u.deps.Epochs.GetRestoreID(ctx)
 	if err != nil {
 		return err
 	}
-	if epoch == nil || !bytes.Equal(epoch.GetId(), claimed) {
+	if id == nil || !bytes.Equal(id, claimed) {
 		return fmt.Errorf("%w: the epoch id of the changes is not the one of the announcement", ErrEpochUntrusted)
 	}
 	return nil

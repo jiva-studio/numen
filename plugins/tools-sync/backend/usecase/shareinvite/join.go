@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 )
@@ -79,7 +78,7 @@ func checkLink(deps Deps, text string) (domainshare.LinkInvitation, error) {
 	if err != nil {
 		return domainshare.LinkInvitation{}, err
 	}
-	if !syncprotocol.IsSameAddress(invitation.Payload.Server, deps.Server) {
+	if !deps.IsSameAddress(invitation.Payload.Server, deps.Server) {
 		return domainshare.LinkInvitation{}, domainshare.ErrLinkOtherServer
 	}
 	if deps.Clock.Now().After(invitation.ExpiresAt) {

@@ -2,7 +2,11 @@ package note
 
 import (
 	"bytes"
+	"errors"
 )
+
+// ErrUnverified means the revision does not verify or its metadata cannot be opened.
+var ErrUnverified = errors.New("the revision does not verify")
 
 // Revision describes a signed change to a file or a removal.
 type Revision struct {
@@ -37,6 +41,14 @@ func (s *StoredRevision) GetID() []byte {
 	return s.ID
 }
 
+// GetFileID returns nil when the payload is absent.
+func (s *StoredRevision) GetFileID() []byte {
+	if s == nil || s.Revision == nil {
+		return nil
+	}
+	return s.Revision.FileID
+}
+
 // RevisionPage is a page of changes in a vault.
 type RevisionPage struct {
 	Changes        []*StoredRevision
@@ -68,11 +80,19 @@ type RevisionConflict struct {
 type ConflictKind int32
 
 const (
+	// ConflictParentMismatch means the revision uses a different parent from the vault head.
+	ConflictParentMismatch ConflictKind = 1
 	// ConflictPathTaken means another file has the requested path.
 	ConflictPathTaken ConflictKind = 2
 	// ConflictShareEpoch means the revision uses a different epoch from the share.
 	ConflictShareEpoch ConflictKind = 3
 )
+
+// ErrTooManyPages means a read exceeded the number of pages it can follow.
+var ErrTooManyPages = errors.New("the sync server sent more pages than a read follows")
+
+// ErrPageStuck means a page with more results did not advance the cursor.
+var ErrPageStuck = errors.New("the sync server sent a page that does not move past the position asked")
 
 // RevisionFormat describes the canonical, signed representation of a revision.
 type RevisionFormat interface {
@@ -109,4 +129,27 @@ type revisionProof struct {
 func verifyRevision(proof revisionProof, storedID, message []byte, isTrusted func([]byte) bool, verify func([]byte, []byte, []byte) bool) bool {
 	return proof.version > 0 && bytes.Equal(storedID, proof.id[:]) && len(proof.signature) == 64 &&
 		verify(proof.author, proof.signature, message) && isTrusted(proof.author)
+}
+
+// OpenStoredRevision checks the id and the signature of a stored revision, that it belongs to the remote vault, and that isTrusted names its author, and opens the
+// metadata of a live revision with the vault key. A removal has no metadata and gives an empty Meta.
+func OpenStoredRevision(vaultKey [32]byte, stored *StoredRevision, remoteID []byte, isTrusted func(deviceSignKey []byte) bool, format RevisionFormat) (Meta, error) {
+	if err := CheckStoredRevision(stored, remoteID, isTrusted, format); err != nil {
+		return Meta{}, err
+	}
+	rev := stored.Revision
+	if rev.IsDeleted {
+		return Meta{}, nil
+	}
+	meta, err := OpenMeta(vaultKey, rev.VaultID, rev.FileID, rev.EncryptedMeta)
+	if err != nil || len(meta.Key) != 32 {
+		return Meta{}, ErrUnverified
+	}
+	if meta.Path, err = NormalizePath(meta.Path); err != nil {
+		return Meta{}, ErrUnverified
+	}
+	if CheckRemotePath(meta.Path) != nil {
+		return Meta{}, ErrUnverified
+	}
+	return meta, nil
 }

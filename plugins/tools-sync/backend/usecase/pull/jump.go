@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -22,21 +21,21 @@ const (
 	maxVersionStep = 1 << 24
 )
 
-func isJump(rev *syncv1.Revision, floor uint64, record transfer.FileRecord, isKnown bool) bool {
+func isJump(rev *note.Revision, floor uint64, record transfer.FileRecord, isKnown bool) bool {
 	if isKnown {
 		floor = max(floor, record.Version)
 	}
-	return rev.GetFileVersion() > floor && rev.GetFileVersion()-floor > maxVersionStep
+	return rev.FileVersion > floor && rev.FileVersion-floor > maxVersionStep
 }
 
-func (r *run) skipJump(stored *syncv1.StoredRevision, meta note.Meta) error {
+func (r *run) skipJump(stored *note.StoredRevision, meta note.Meta) error {
 	if err := checkRoom(len(r.jumped)); err != nil {
 		return err
 	}
-	r.hold(stored.GetSeq())
+	r.hold(stored.Seq)
 	text := meta.Path
-	if stored.GetRevision().GetDeleted() {
-		text = fmt.Sprintf("%x", stored.GetRevision().GetFileId())
+	if stored.Revision.IsDeleted {
+		text = fmt.Sprintf("%x", stored.Revision.FileID)
 	}
 	if !slices.Contains(r.jumped, text) {
 		r.jumped = append(r.jumped, text)

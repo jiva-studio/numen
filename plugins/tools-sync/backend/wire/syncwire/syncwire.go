@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
@@ -26,8 +25,6 @@ import (
 // Deps configure a sync pass and its file transfers. Downloads can share staging with fetch on demand.
 type Deps struct {
 	syncvault.Deps
-	RevisionWriter  ports.RevisionWriter
-	RevisionFormat  note.RevisionFormat
 	BlobUploader    ports.BlobUploader
 	BlobEncoder     ports.BlobEncoder
 	Uploads         ports.Uploads
@@ -80,12 +77,13 @@ func NewSyncVaultReading(deps Deps, shares syncvault.SharesReader) *syncvault.Sy
 	})
 	guard := NewGuard(deps)
 	commitDeps := commit.Deps{
-		Revisions: deps.RevisionWriter, Format: deps.RevisionFormat, Blobs: deps.BlobUploader, Sealer: deps.BlobEncoder,
+		Revisions: deps.Revisions, Format: deps.RevisionFormat, Blobs: deps.BlobUploader, Sealer: deps.BlobEncoder,
 		Identity: deps.Identity, Crypto: deps.Crypto, Uploads: uploads, Random: deps.Random,
 	}
 	recovery := restore.Deps{
 		Address: deps.Restore.Address, Epochs: deps.Restore.Epochs, Mirror: deps.Restore.Mirror,
-		Catalog: deps.Catalog, Chain: deps.Chain, Identity: deps.Identity, Revisions: deps.Revisions, Blobs: deps.Blobs, Crypto: deps.Crypto, Host: deps.Host,
+		Catalog: deps.Restore.Catalog, CatalogFormat: deps.Restore.CatalogFormat, Chain: deps.Chain, Identity: deps.Identity,
+		Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Blobs: deps.Restore.BlobLocations, Crypto: deps.Crypto, Host: deps.Host,
 		State: deps.State, Commit: commit.NewCommitRevisions(commitDeps), Remove: commit.NewCommitRemovals(commitDeps), Clock: deps.Clock,
 	}
 	recoverAccount := restore.NewRecoverAccount(recovery)
@@ -101,7 +99,7 @@ func NewSyncVaultReading(deps Deps, shares syncvault.SharesReader) *syncvault.Sy
 		}),
 		Sweep: downloads,
 		Pull: pull.NewPullChanges(pull.Deps{
-			Revisions: deps.Revisions, Blobs: deps.Blobs, Crypto: deps.Crypto, Host: deps.Host, State: deps.State,
+			Revisions: deps.Revisions, Format: deps.RevisionFormat, Opener: deps.BlobDecoder, Blobs: deps.DownloadBlobs, Crypto: deps.Crypto, Host: deps.Host, State: deps.State,
 			Downloads: downloads, Guard: guard, Health: deps.Health,
 			Conflicts: deps.Conflicts, Clock: deps.Clock, LazyHeavy: deps.LazyHeavy, Retries: deps.Retries,
 		}),

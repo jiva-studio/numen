@@ -12,8 +12,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
@@ -27,8 +25,6 @@ var (
 	errNotReceived     = errors.New("the vault is not a received share")
 	errUnverified      = errors.New("the change does not verify")
 	errRateLimited     = errors.New("the server limits the downloads of the share")
-	errBlobMissing     = errors.New("the server has no blob for a revision")
-	errCorruptBlob     = errors.New("the blob of a revision is damaged")
 	errBadHead         = errors.New("the head of the share log kept in the link is not an entry id")
 	errChainRolledBack = errors.New("the server serves an owner chain shorter than the one stored")
 )
@@ -62,7 +58,7 @@ func (u *PullShare) Execute(ctx context.Context, id domain.VaultID) (restore.Pul
 		return restore.PullResult{}, err
 	}
 	err = r.execute(ctx)
-	if ended, isEnded := errors.AsType[syncprotocol.ShareEndedError](err); isEnded {
+	if ended, isEnded := errors.AsType[domainshare.EndedError](err); isEnded {
 		err = r.end(ctx, ended.Version)
 	}
 	return r.result, err
@@ -120,7 +116,7 @@ func (r *pullRun) execute(ctx context.Context) error {
 	}
 	since := r.link.ServerSeq
 	for pages := 1; ; pages++ {
-		page, err := r.deps.Shares.GetShareChanges(ctx, r.shareID, since, 0)
+		page, err := r.deps.Shares.GetSharePage(ctx, r.shareID, since, 0)
 		if err != nil {
 			return err
 		}
@@ -128,21 +124,21 @@ func (r *pullRun) execute(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if err := r.save(ctx, page.GetNextSeq()); err != nil {
+		if err := r.save(ctx, page.NextSeq); err != nil {
 			return err
 		}
-		if isStopped || !page.GetHasMore() {
+		if isStopped || !page.HasMore {
 			return nil
 		}
-		if err := syncprotocol.CheckPage(pages, since, page.GetNextSeq(), page.GetHasMore()); err != nil {
+		if err := r.deps.RevisionFormat.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
 			return err
 		}
-		since = page.GetNextSeq()
+		since = page.NextSeq
 	}
 }
 
-func (r *pullRun) applyPage(ctx context.Context, page *syncv1.GetShareChangesResponse) (bool, error) {
-	for _, change := range page.GetChanges() {
+func (r *pullRun) applyPage(ctx context.Context, page note.SharePage) (bool, error) {
+	for _, change := range page.Changes {
 		err := r.apply(ctx, change)
 		if errors.Is(err, errRateLimited) {
 			return true, nil
@@ -160,11 +156,11 @@ func (r *pullRun) followLog(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	entries, chain, err := r.deps.Shares.GetShareLog(ctx, r.shareID, received.ServerVersion-1)
+	entries, chain, err := r.deps.Shares.GetLog(ctx, r.shareID, received.ServerVersion-1)
 	if err != nil {
 		return err
 	}
-	if entries, err = domainshare.ListEntriesAfter(entries, received.ServerVersion, headID); err != nil {
+	if entries, err = domainshare.ListEntriesAfter(entries, received.ServerVersion, headID, r.deps.ShareFormat); err != nil {
 		return err
 	}
 	if err := refuseShorterChain(received.OwnerChain, chain); err != nil {
@@ -173,7 +169,7 @@ func (r *pullRun) followLog(ctx context.Context) error {
 	if r.authors, err = trust.NewAuthors(received.OwnerChain, chain); err != nil {
 		return err
 	}
-	rules := domainshare.Rules{ShareRootID: r.shareID, Reader: r.reader, Authors: r.authors, Open: r.deps.Box.OpenBox}
+	rules := domainshare.Rules{ShareRootID: r.shareID, Reader: r.reader, Authors: r.authors, Open: r.deps.Box.OpenBox, Format: r.deps.ShareFormat}
 	follower := domainshare.NewFollower(rules, domainshare.Position{
 		VaultID: received.VaultID, Version: received.ServerVersion, HeadID: headID, Epoch: received.Epoch, Keys: r.keys, Name: received.Name,
 		IsActive: true, IsEnded: false,
@@ -251,7 +247,7 @@ func (r *pullRun) addConflict(path string, seq uint64) {
 	r.hold(seq)
 }
 
-func (r *pullRun) apply(ctx context.Context, change *syncv1.ShareChange) error {
+func (r *pullRun) apply(ctx context.Context, change *note.SharedRevision) error {
 	if err := r.verify(change); err != nil {
 		if errors.Is(err, domainshare.ErrRolledBack) {
 			return err
@@ -259,70 +255,70 @@ func (r *pullRun) apply(ctx context.Context, change *syncv1.ShareChange) error {
 		r.result.Unverified++
 		return nil
 	}
-	stored := change.GetChange()
-	rev := stored.GetRevision()
-	if r.link.Received.IsRegressed(rev.GetFileId(), stored.GetRevId(), rev.GetFileVersion()) {
+	stored := change.Stored
+	rev := stored.Revision
+	if r.link.Received.IsRegressed(rev.FileID, stored.ID, rev.FileVersion) {
 		return fmt.Errorf("%w: a file is served at a revision older than the one this reader has seen", domainshare.ErrRolledBack)
 	}
-	r.link.Received.RecordRevision(rev.GetFileId(), stored.GetRevId(), rev.GetFileVersion())
-	if change.GetLeft() || rev.GetDeleted() {
-		return r.remove(ctx, rev.GetFileId(), stored.GetSeq())
+	r.link.Received.RecordRevision(rev.FileID, stored.ID, rev.FileVersion)
+	if change.HasLeft || rev.IsDeleted {
+		return r.remove(ctx, rev.FileID, stored.Seq)
 	}
 	return r.place(ctx, stored)
 }
 
-func (r *pullRun) verify(change *syncv1.ShareChange) error {
-	if err := syncprotocol.CheckShareRevision(change); err != nil {
+func (r *pullRun) verify(change *note.SharedRevision) error {
+	if err := r.deps.RevisionFormat.CheckShareRevision(change); err != nil {
 		return err
 	}
 	metaHash, err := getMetaHash(change)
 	if err != nil {
 		return err
 	}
-	if !r.isSigned(change.GetChange(), metaHash) {
+	if !r.isSigned(change.Stored, metaHash) {
 		return errUnverified
 	}
 	return r.checkMembership(change)
 }
 
-func getMetaHash(change *syncv1.ShareChange) ([32]byte, error) {
-	if len(change.GetEncMetaHash()) != len([32]byte{}) {
+func getMetaHash(change *note.SharedRevision) ([32]byte, error) {
+	if len(change.MetaHash) != len([32]byte{}) {
 		return [32]byte{}, errUnverified
 	}
-	metaHash := [32]byte(change.GetEncMetaHash())
-	if !change.GetLeft() && domainshare.GetMetaHash(change.GetChange().GetRevision().GetEncMeta()) != metaHash {
+	metaHash := [32]byte(change.MetaHash)
+	if !change.HasLeft && domainshare.GetMetaHash(change.Stored.Revision.EncryptedMeta) != metaHash {
 		return [32]byte{}, errUnverified
 	}
 	return metaHash, nil
 }
 
-func (r *pullRun) isSigned(stored *syncv1.StoredRevision, metaHash [32]byte) bool {
-	rev := stored.GetRevision()
-	id := syncprotocol.GetRevisionIDWithMetaHash(rev, metaHash)
-	author := rev.GetAuthorDeviceSignKey()
-	return len(rev.GetSignature()) == 64 && bytes.Equal(stored.GetRevId(), id[:]) && r.authors.IsTrusted(author) &&
-		bytes.Equal(rev.GetVaultId(), r.link.Received.VaultID) &&
-		identity.VerifyForPlugin(author, syncprotocol.SignInPluginID, syncprotocol.GetRevisionMessageWithMetaHash(rev, metaHash), [64]byte(rev.GetSignature()))
+func (r *pullRun) isSigned(stored *note.StoredRevision, metaHash [32]byte) bool {
+	rev := stored.Revision
+	id := r.deps.RevisionFormat.GetShareRevisionID(rev, metaHash)
+	author := rev.AuthorKey
+	return len(rev.Signature) == 64 && bytes.Equal(stored.ID, id[:]) && r.authors.IsTrusted(author) &&
+		bytes.Equal(rev.VaultID, r.link.Received.VaultID) &&
+		r.deps.RevisionFormat.VerifySignature(author, rev.Signature, r.deps.RevisionFormat.GetShareRevisionMessage(rev, metaHash))
 }
 
-func (r *pullRun) checkMembership(change *syncv1.ShareChange) error {
-	rev := change.GetChange().GetRevision()
-	isOfShare := bytes.Equal(rev.GetShareRootId(), r.shareID)
-	if change.GetLeft() == isOfShare {
+func (r *pullRun) checkMembership(change *note.SharedRevision) error {
+	rev := change.Stored.Revision
+	isOfShare := bytes.Equal(rev.ShareRootID, r.shareID)
+	if change.HasLeft == isOfShare {
 		return errUnverified
 	}
-	if isOfShare && rev.GetEpoch() > r.link.Received.Epoch {
-		return fmt.Errorf("%w: a revision has epoch %d and the share log held ends at epoch %d", domainshare.ErrRolledBack, rev.GetEpoch(), r.link.Received.Epoch)
+	if isOfShare && rev.Epoch > r.link.Received.Epoch {
+		return fmt.Errorf("%w: a revision has epoch %d and the share log held ends at epoch %d", domainshare.ErrRolledBack, rev.Epoch, r.link.Received.Epoch)
 	}
 	return nil
 }
 
-func (r *pullRun) openMeta(rev *syncv1.Revision) (note.Meta, bool) {
-	key, isKnown := r.keys.Get(rev.GetEpoch())
+func (r *pullRun) openMeta(rev *note.Revision) (note.Meta, bool) {
+	key, isKnown := r.keys.Get(rev.Epoch)
 	if !isKnown {
 		return note.Meta{}, false
 	}
-	meta, err := domainshare.OpenMeta[note.Meta](key, r.shareID, rev.GetFileId(), rev.GetEpoch(), rev.GetEncMeta())
+	meta, err := domainshare.OpenMeta[note.Meta](key, r.shareID, rev.FileID, rev.Epoch, rev.EncryptedMeta)
 	if err != nil || len(meta.Key) != len([32]byte{}) {
 		return note.Meta{}, false
 	}
@@ -335,8 +331,8 @@ func (r *pullRun) openMeta(rev *syncv1.Revision) (note.Meta, bool) {
 	return meta, true
 }
 
-func (r *pullRun) place(ctx context.Context, stored *syncv1.StoredRevision) error {
-	rev := stored.GetRevision()
+func (r *pullRun) place(ctx context.Context, stored *note.StoredRevision) error {
+	rev := stored.Revision
 	meta, isOpened := r.openMeta(rev)
 	if !isOpened {
 		r.result.Unverified++
@@ -346,16 +342,16 @@ func (r *pullRun) place(ctx context.Context, stored *syncv1.StoredRevision) erro
 	if err != nil {
 		return err
 	}
-	record, isKnown := r.getRecord(rev.GetFileId())
+	record, isKnown := r.getRecord(rev.FileID)
 	switch note.Decide(local, record.BaseHash, meta.Hash) {
 	case note.Adopt:
-		r.setRecord(newPulledRecord(rev.GetFileId(), meta.Path, meta.Hash, stored.GetRevId()))
-		return r.retire(ctx, record, isKnown, meta.Path, stored.GetSeq())
+		r.setRecord(newPulledRecord(rev.FileID, meta.Path, meta.Hash, stored.ID))
+		return r.retire(ctx, record, isKnown, meta.Path, stored.Seq)
 	case note.Download:
 		return r.download(ctx, stored, meta, stat, local == "")
 	case note.Conflict:
 	}
-	r.addConflict(meta.Path, stored.GetSeq())
+	r.addConflict(meta.Path, stored.Seq)
 	return nil
 }
 

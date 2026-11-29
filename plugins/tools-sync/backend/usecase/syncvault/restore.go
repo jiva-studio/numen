@@ -5,14 +5,14 @@ import (
 	"context"
 	"errors"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
 
 func (p *pass) pullOrRecover(ctx context.Context) (bool, error) {
 	err := p.pull(ctx)
 	switch {
-	case errors.Is(err, syncprotocol.ErrNoVault):
+	case errors.Is(err, vaultlink.ErrNoVault):
 		return p.recover(ctx)
 	case err != nil:
 		return false, err
@@ -25,8 +25,8 @@ func (p *pass) pullOrRecover(ctx context.Context) (bool, error) {
 }
 
 func (p *pass) recoverIfAnnounced(ctx context.Context) (bool, error) {
-	epoch, _, err := p.use.deps.Restore.Epochs.GetRestoreEpoch(ctx)
-	if err != nil || (epoch != nil && bytes.Equal(epoch.GetId(), p.epochID)) {
+	id, err := p.use.deps.Restore.Epochs.GetRestoreID(ctx)
+	if err != nil || (id != nil && bytes.Equal(id, p.epochID)) {
 		return p.recover(ctx)
 	}
 	return false, p.use.reports.raise(ctx, getKey(keyEpochUntrusted, p.id), textEpochMismatch)

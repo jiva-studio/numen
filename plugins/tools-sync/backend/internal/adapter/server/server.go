@@ -66,6 +66,10 @@ func readError(err error) error {
 		return session.ErrUnauthenticated
 	case errors.Is(err, syncprotocol.ErrUnreachable):
 		return session.ErrUnreachable
+	case errors.Is(err, syncprotocol.ErrInsecureAddress):
+		return session.ErrInsecureAddress
+	case errors.Is(err, syncprotocol.ErrRateLimited):
+		return session.ErrRateLimited
 	}
 	return err
 }

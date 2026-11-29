@@ -6,13 +6,17 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 // Catalog reads and writes the synced vaults of an account.
 type Catalog struct {
-	entries ports.Catalog
+	entries catalogEntries
 	vaults  catalogVaults
+}
+
+type catalogEntries interface {
+	AppendCatalogEntry(ctx context.Context, entry *syncv1.CatalogEntry) (*syncv1.AppendCatalogEntryResponse, error)
+	GetCatalog(ctx context.Context, sinceVersion uint64) ([]*syncv1.CatalogEntry, error)
 }
 
 type catalogVaults interface {
@@ -21,7 +25,7 @@ type catalogVaults interface {
 }
 
 // NewCatalog returns the catalog over the cloud operations.
-func NewCatalog(entries ports.Catalog, vaults catalogVaults) *Catalog {
+func NewCatalog(entries catalogEntries, vaults catalogVaults) *Catalog {
 	return &Catalog{entries: entries, vaults: vaults}
 }
 
@@ -48,10 +52,14 @@ func convertCatalogEntry(entry *syncv1.CatalogEntry) (*vaultlink.CatalogEntry, e
 	if err != nil {
 		return nil, err
 	}
+	return mapCatalogEntry(entry, stored), nil
+}
+
+func mapCatalogEntry(entry *syncv1.CatalogEntry, stored []byte) *vaultlink.CatalogEntry {
 	return &vaultlink.CatalogEntry{
 		Version: entry.GetVersion(), PrevHash: entry.GetPrevHash(), VaultID: entry.GetVaultId(), IsCreatingVault: entry.GetCreatesVault(),
 		AuthorKey: entry.GetAuthorDeviceSignKey(), Signature: entry.GetSignature(), EncryptedBody: entry.GetEncBody(), StoredBytes: stored,
-	}, nil
+	}
 }
 
 func convertWireEntry(entry *vaultlink.CatalogEntry) *syncv1.CatalogEntry {
@@ -110,4 +118,22 @@ func (CatalogFormat) EncodeEntry(entry *vaultlink.CatalogEntry) ([]byte, error) 
 
 func (CatalogFormat) VerifySignature(key, signature, message []byte) bool {
 	return verifySignature(key, signature, message)
+}
+
+// ReplayEntry appends the journal entry in its stored format.
+func (c *Catalog) ReplayEntry(ctx context.Context, stored []byte) (bool, uint64, error) {
+	entry, err := syncprotocol.DecodeCatalogEntry(stored)
+	if err != nil {
+		return false, 0, err
+	}
+	answer, err := c.entries.AppendCatalogEntry(ctx, entry)
+	return answer.GetCommitted(), entry.GetVersion(), err
+}
+
+func (CatalogFormat) DecodeEntry(stored []byte) (*vaultlink.CatalogEntry, error) {
+	entry, err := syncprotocol.DecodeCatalogEntry(stored)
+	if err != nil {
+		return nil, err
+	}
+	return mapCatalogEntry(entry, stored), nil
 }

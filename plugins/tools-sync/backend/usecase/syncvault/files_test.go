@@ -542,7 +542,7 @@ func TestSyncVault_AFileThatGrewPastTheSmallLimitAfterTheScanIsNotSentAsItsFirst
 }
 
 type failingSecondCommit struct {
-	ports.RevisionWriter
+	ports.RevisionHistory
 
 	calls int
 }
@@ -552,7 +552,7 @@ func (f *failingSecondCommit) Commit(ctx context.Context, vaultID []byte, revisi
 	if f.calls > 1 {
 		return note.CommitResult{}, errors.New("the server is gone")
 	}
-	return f.RevisionWriter.Commit(ctx, vaultID, revisions)
+	return f.RevisionHistory.Commit(ctx, vaultID, revisions)
 }
 
 func TestSyncVault_APassThatFailsAfterCommittingARemovalKeepsTheRecordsWithoutTheRemovedFile(t *testing.T) {
@@ -565,7 +565,7 @@ func TestSyncVault_APassThatFailsAfterCommittingARemovalKeepsTheRecordsWithoutTh
 	p.afterDelay()
 	p.a.WriteNote(source, "Papers/New.md", "new")
 	deps := p.a.WireDeps()
-	deps.RevisionWriter = &failingSecondCommit{RevisionWriter: deps.RevisionWriter}
+	deps.Revisions = &failingSecondCommit{RevisionHistory: deps.Revisions}
 
 	if err := syncwire.NewSyncVault(deps).Execute(t.Context(), source); err == nil {
 		t.Fatal("the pass succeeded, want the failure of the second commit")

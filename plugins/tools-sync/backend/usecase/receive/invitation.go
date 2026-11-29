@@ -9,7 +9,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
@@ -69,8 +68,8 @@ func (b base) findReceivedLink(ctx context.Context, shareID []byte) (domain.Vaul
 }
 
 func (b base) follow(ctx context.Context, o openedInvitation) (followedLog, error) {
-	entries, chain, err := b.deps.Shares.GetShareLog(ctx, o.invitation.ShareRootID, 0)
-	if errors.Is(err, syncprotocol.ErrNoShare) {
+	entries, chain, err := b.deps.Shares.GetLog(ctx, o.invitation.ShareRootID, 0)
+	if errors.Is(err, domainshare.ErrNoShare) {
 		return followedLog{}, domainshare.ErrUnknownShare
 	}
 	if err != nil {
@@ -83,7 +82,7 @@ func (b base) follow(ctx context.Context, o openedInvitation) (followedLog, erro
 	if err != nil {
 		return followedLog{}, err
 	}
-	rules := domainshare.Rules{ShareRootID: o.invitation.ShareRootID, Reader: o.reader.Root().Sign, Authors: authors, Open: b.deps.Box.OpenBox}
+	rules := domainshare.Rules{ShareRootID: o.invitation.ShareRootID, Reader: o.reader.Root().Sign, Authors: authors, Open: b.deps.Box.OpenBox, Format: b.deps.ShareFormat}
 	follower := domainshare.NewFollower(rules, domainshare.Position{
 		VaultID: nil, Version: 0, HeadID: [32]byte{}, Epoch: 0, Keys: nil, Name: "", IsActive: false, IsEnded: false,
 	})
@@ -203,7 +202,7 @@ func (u *AcceptInvitation) receive(ctx context.Context, o openedInvitation, read
 	if err != nil {
 		return AcceptedShare{}, err
 	}
-	vault, err := u.deps.Vaults.AddManagedVault(ctx, folder.Path, folder.Name, syncprotocol.SignInPluginID)
+	vault, err := u.deps.Vaults.AddManagedVault(ctx, folder.Path, folder.Name, domainshare.PluginID)
 	if err != nil {
 		return AcceptedShare{}, err
 	}
