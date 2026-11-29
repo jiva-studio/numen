@@ -261,16 +261,10 @@ export const USECASE_SDK_PACKAGES = [
 ]
 
 /**
- * The libraries of `libs/shared` a use case may import: they are value and crypto code that reach no file, process or
- * network. `identity` is the keys and the device chain, `syncprotocol` the messages, limits and errors of the sync
- * protocol and `syncprotocol/gen/numen/sync/v1` its generated messages. A use case reaches the server and the
- * blob cipher through ports.
+ * The shared libraries a use case may import. `identity` supplies keys and the device chain.
+ * A use case reaches the Sync server and blob cipher through ports.
  */
-export const USECASE_SHARED_PACKAGES = [
-  `${GO_MODULE_ROOT}libs/shared/identity`,
-  `${GO_MODULE_ROOT}libs/shared/syncprotocol`,
-  `${GO_MODULE_ROOT}libs/shared/syncprotocol/gen/numen/sync/v1`,
-]
+export const USECASE_SHARED_PACKAGES = [`${GO_MODULE_ROOT}libs/shared/identity`]
 
 /** Whether `value` is a standard library import: its first element names no host. */
 const isStandardImport = (value) => !value.split('/')[0].includes('.')
