@@ -1084,12 +1084,11 @@ a.mega-card:hover {
   margin-top: 2.5rem;
 }
 
-/* The window and the phone stand side by side on one baseline; the phone is lower than the window. */
+/* The phone is a little over nine tenths of the window high, stands on its baseline and covers the free margin at its right edge. */
 .sync-stage {
-  --phone: 19cqw;
+  --phone: 23cqw;
   display: flex;
   align-items: flex-end;
-  gap: 2cqw;
   container-type: inline-size;
 }
 
@@ -1099,8 +1098,11 @@ a.mega-card:hover {
 }
 
 .feature__media.sync-stage__phone {
+  position: relative;
+  z-index: 1;
   flex: none;
   width: var(--phone);
+  margin-left: -3cqw;
   padding: 0.4rem;
   border: 1px solid var(--border-strong);
   border-radius: 1.6rem;
@@ -1115,10 +1117,6 @@ a.mega-card:hover {
 }
 
 @container (max-width: 30rem) {
-  .sync-stage {
-    --phone: 26cqw;
-  }
-
   .feature__media.sync-stage__phone {
     padding: 0.25rem;
     border-radius: 1.1rem;
