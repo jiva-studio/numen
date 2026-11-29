@@ -120,13 +120,21 @@ func TestMoveCheckedFile_RequiresExistingAlias(t *testing.T) {
 
 func TestMoveCheckedFile_MovesAFolder(t *testing.T) {
 	t.Parallel()
+	for _, from := range []string{"Food", "Food/", "./Food"} {
+		t.Run(from, func(t *testing.T) { checkFolderMove(t, from) })
+	}
+}
+
+func checkFolderMove(t *testing.T, from string) {
+	t.Helper()
 	c := openChangeFixture(t, map[string]string{
 		"Food/Shopping list.md": "milk",
 		"Food/Drinks/Tea.md":    "green",
+		"Foods/Other.md":        "fruit",
 	})
 	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil, nil), vaultreader.Readers{})
 
-	count, err := move.Execute(t.Context(), c.vault, "Food", "Meals", nil)
+	count, err := move.Execute(t.Context(), c.vault, from, "Meals", nil)
 
 	if err != nil || count != 2 {
 		t.Fatalf("move returned count %d and error %v, want two files moved", count, err)
@@ -139,6 +147,29 @@ func TestMoveCheckedFile_MovesAFolder(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(c.vault.Path, "Food")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("stat of the old folder = %v, want no folder", err)
+	}
+	found, err := c.db.Sources().GetSourcesUnder(t.Context(), c.vault.ID, "Meals")
+	if err != nil || len(found) != 2 {
+		t.Errorf("indexed files at the destination = %v, %v, want two files", found, err)
+	}
+	if got := c.read(t, "Foods/Other.md"); got != "fruit" {
+		t.Errorf("other note = %q, want fruit", got)
+	}
+}
+
+func TestMoveCheckedFile_RefusesAnInvalidPath(t *testing.T) {
+	t.Parallel()
+	const original = "Food/Shopping list.md"
+	c := openChangeFixture(t, map[string]string{original: "milk"})
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil, nil), vaultreader.Readers{})
+
+	count, err := move.Execute(t.Context(), c.vault, "\x00/../Food", "Meals", nil)
+
+	if count != 0 || !errors.Is(err, edit.ErrNotExist) {
+		t.Fatalf("move returned count %d and error %v, want no move and ErrNotExist", count, err)
+	}
+	if got := c.read(t, original); got != "milk" {
+		t.Errorf("shopping list = %q, want milk", got)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	pathpkg "path"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -43,9 +44,13 @@ func countFiles(ctx context.Context, reader vaultport.VaultReader, path string, 
 	if !errors.Is(statErr, edit.ErrNotExist) && !(canCountFolder && errors.Is(statErr, edit.ErrNotANote)) {
 		return 0, statErr
 	}
+	prefix := path + "/"
+	if errors.Is(statErr, edit.ErrNotANote) {
+		prefix = pathpkg.Clean(path) + "/"
+	}
 	count := 0
 	err := reader.WalkFiles(ctx, func(stat domain.FileStat) error {
-		if strings.HasPrefix(stat.Path, path+"/") {
+		if strings.HasPrefix(stat.Path, prefix) {
 			count++
 		}
 		return nil
@@ -107,6 +112,9 @@ func (u MoveCheckedFile) Execute(ctx context.Context, v domain.Vault, from, to s
 	count, err := countMatchingFiles(ctx, reader, from, baseline)
 	if err != nil {
 		return 0, err
+	}
+	if baseline == nil {
+		from = pathpkg.Clean(from)
 	}
 	_, _, err = u.move.Execute(ctx, v, from, to)
 	if errors.Is(err, edit.ErrNoNote) {
