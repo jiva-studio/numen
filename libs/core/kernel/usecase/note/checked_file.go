@@ -14,18 +14,13 @@ import (
 )
 
 func countMatchingFiles(
-	ctx context.Context, readers vaultport.VaultReaders, v domain.Vault, path string, baseline *domain.FileStat,
+	ctx context.Context, reader vaultport.VaultReader, path string, baseline *domain.FileStat,
 ) (int, error) {
-	reader, err := readers.Open(v)
-	if err != nil {
-		return 0, err
+	if baseline == nil {
+		return countFiles(ctx, reader, path, true)
 	}
-	count, err := countFiles(ctx, reader, path, baseline == nil)
-	if err != nil {
+	if _, err := reader.StatFile(ctx, path); err != nil {
 		return 0, err
-	}
-	if count != 1 || baseline == nil {
-		return count, nil
 	}
 	hash, err := hashFile(ctx, reader, path)
 	if errors.Is(err, edit.ErrNotExist) {
@@ -37,7 +32,7 @@ func countMatchingFiles(
 	if hash != baseline.Hash {
 		return 0, fmt.Errorf("%s changed since it was read: %w", path, edit.ErrStale)
 	}
-	return count, nil
+	return 1, nil
 }
 
 func countFiles(ctx context.Context, reader vaultport.VaultReader, path string, canCountFolder bool) (int, error) {
@@ -45,7 +40,7 @@ func countFiles(ctx context.Context, reader vaultport.VaultReader, path string, 
 	if statErr == nil {
 		return 1, nil
 	}
-	if !canCountFolder || !errors.Is(statErr, edit.ErrNotExist) && !errors.Is(statErr, edit.ErrNotANote) {
+	if !errors.Is(statErr, edit.ErrNotExist) && !(canCountFolder && errors.Is(statErr, edit.ErrNotANote)) {
 		return 0, statErr
 	}
 	count := 0
@@ -101,7 +96,11 @@ func (u MoveCheckedFile) Execute(ctx context.Context, v domain.Vault, from, to s
 	if isDestinationBaseline(from, to, baseline) {
 		return u.move.moveAlias(ctx, v, from, to, baseline.Hash)
 	}
-	count, err := countMatchingFiles(ctx, u.readers, v, from, baseline)
+	reader, err := u.readers.Open(v)
+	if err != nil {
+		return 0, err
+	}
+	count, err := countMatchingFiles(ctx, reader, from, baseline)
 	if err != nil {
 		return 0, err
 	}
@@ -138,8 +137,11 @@ func NewRemoveChecked(remove RemoveFile, readers vaultport.VaultReaders) RemoveC
 func (u RemoveCheckedFile) Execute(ctx context.Context, v domain.Vault, path string, baseline *domain.FileStat) (int, error) {
 	count := 1
 	if baseline == nil {
-		var err error
-		count, err = countMatchingFiles(ctx, u.readers, v, path, nil)
+		reader, err := u.readers.Open(v)
+		if err != nil {
+			return 0, err
+		}
+		count, err = countFiles(ctx, reader, path, false)
 		if err != nil {
 			return 0, err
 		}
