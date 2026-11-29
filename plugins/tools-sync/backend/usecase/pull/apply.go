@@ -24,6 +24,8 @@ const KeyRollback = "rollback-detected"
 
 const maxHeldChanges = 100_000
 
+var errBlobMissing = errors.New("the server has no blob for a revision")
+
 type run struct {
 	deps    Deps
 	in      ports.PullInput
@@ -443,6 +445,9 @@ func (r *run) write(ctx context.Context, path string, plain []byte, baseline *do
 
 func (r *run) fetch(ctx context.Context, rev *note.Revision, meta note.Meta) ([]byte, error) {
 	blob, err := r.deps.Blobs.GetBlob(ctx, r.remote, rev.BlobID)
+	if errors.Is(err, transfer.ErrBlobMissing) {
+		return nil, errBlobMissing
+	}
 	if err != nil {
 		return nil, err
 	}

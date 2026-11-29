@@ -211,5 +211,5 @@ func (r *run) hold(seq uint64) {
 }
 
 func isBlobFailure(err error) bool {
-	return errors.Is(err, transfer.ErrBlobMissing) || errors.Is(err, ErrCorruptBlob)
+	return errors.Is(err, errBlobMissing) || errors.Is(err, ErrCorruptBlob)
 }

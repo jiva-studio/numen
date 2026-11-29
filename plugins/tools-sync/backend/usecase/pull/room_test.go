@@ -6,6 +6,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 )
 
 func TestCheckRoom_RefusesAListAtTheLimit(t *testing.T) {
@@ -30,5 +31,11 @@ func TestRecordRollback_FailsWhenTheListIsAtTheLimit(t *testing.T) {
 
 	if err := r.recordRollback(note.Meta{}, &note.Revision{}); !errors.Is(err, note.ErrTooManyPages) {
 		t.Errorf("list at the limit = %v, want ErrTooManyPages", err)
+	}
+}
+
+func TestIsBlobFailure_KeepsMissingStreamedBlobsFatal(t *testing.T) {
+	if isBlobFailure(transfer.ErrBlobMissing) {
+		t.Fatal("a failed streamed download allows the pull to continue")
 	}
 }
