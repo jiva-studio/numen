@@ -8,6 +8,8 @@ src="$(cd "$(dirname "$0")" && pwd)"
 
 home="$HOME"
 job_path="$home/.nix-profile/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+nix_installer_version="${NIX_INSTALLER_VERSION:-v3.24.3}"
+nix_installer_sha256="${NIX_INSTALLER_SHA256:-538c267c0bd419e02cb36f938fbf13683aa7046444d76306da2b5a72f4e340db}"
 
 log() {
   printf '%s provision.sh: %s\n' "$(date '+%H:%M:%S')" "$*"
@@ -15,7 +17,13 @@ log() {
 
 if [ ! -x /nix/var/nix/profiles/default/bin/nix ]; then
   log "installing nix"
-  curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | sh -s -- install --no-confirm
+  installer="$(mktemp)"
+  curl --proto '=https' --tlsv1.2 -fsSL -o "$installer" \
+    "https://github.com/DeterminateSystems/nix-installer/releases/download/$nix_installer_version/nix-installer-aarch64-darwin"
+  printf '%s  %s\n' "$nix_installer_sha256" "$installer" | shasum -a 256 -c -
+  chmod +x "$installer"
+  "$installer" install --no-confirm
+  rm -f "$installer"
 fi
 export PATH="$home/.nix-profile/bin:/nix/var/nix/profiles/default/bin:$PATH"
 

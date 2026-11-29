@@ -56,6 +56,9 @@ refactoring-plan.md
 # Build output of the profile normalizer; pgo.sh runs it with go run.
 /apps/desktop/build/pgonorm/pgonorm
 
+# Build output of the comment checker; check.mjs runs it with go run.
+/tools/checks/style/comments/comments
+
 # output of a local e2e run
 /e2e-merged.out
 
