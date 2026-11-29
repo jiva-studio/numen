@@ -27,7 +27,6 @@ func CheckPaymentAddress(serverAddress, address string) error {
 	}
 	host := strings.ToLower(parsed.Hostname())
 	serverHost := getServerHost(serverAddress)
-	// gomutants:disable-next-line EXPRESSION_REMOVE reason="IsLoopbackHost returns false for an empty host"
 	isDevelopment := serverHost != "" && IsLoopbackHost(serverHost)
 	isLoopback := IsLoopbackHost(host)
 	if parsed.Scheme != "https" && !(parsed.Scheme == "http" && isLoopback && isDevelopment) {

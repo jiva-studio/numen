@@ -43,10 +43,13 @@ describe('useSubscriptionSummary', () => {
 
     expect(summary.validity.value).toBeUndefined()
 
+    const expectedDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(
+      new Date('2026-12-23T12:00:00Z'),
+    )
     account.status.value = 'ready'
     expect(summary.validity.value).toStrictEqual({
       label: 'Renews',
-      date: 'December 23, 2026',
+      date: expectedDate,
     })
 
     account.phase.value = 'grace'

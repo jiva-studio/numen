@@ -27,7 +27,6 @@ func Split(random io.Reader, secret []byte, threshold, count int) ([]Share, erro
 		MemberThreshold:   uint8(threshold),
 	}
 	encrypted, err := applyFeistel(secret, nil, template, false)
-	// gomutants:disable-next-line BRANCH_IF reason="checkSplit guarantees valid secret length and splitExponent is 1 so applyFeistel cannot fail"
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +47,6 @@ func checkSplit(size, threshold, count int) error {
 	switch {
 	case size < minSecretBytes || size > maxSecretBytes || size%2 != 0:
 		return fmt.Errorf("%w: a secret of %d bytes", ErrInvalidShare, size)
-	// gomutants:disable-next-line EXPRESSION_REMOVE,INTEGER_DECREMENT reason="count < 1 is implied by threshold < 1 || threshold > count"
 	case count < 1 || count > maxShareCount || threshold < 1 || threshold > count:
 		return fmt.Errorf("%w: threshold %d of %d shares", ErrInvalidShare, threshold, count)
 	case threshold == 1 && count != 1:
@@ -102,7 +100,6 @@ func Combine(shares []Share, passphrase []byte) ([]byte, error) {
 	if len(shares) == 0 {
 		return nil, ErrNotEnoughShares
 	}
-	// gomutants:disable-next-line INTEGER_DECREMENT reason="isSameSet(shares[0], shares[0]) is always true so starting at 0 is equivalent"
 	for _, share := range shares[1:] {
 		if !isSameSet(shares[0], share) {
 			return nil, ErrMixedSets

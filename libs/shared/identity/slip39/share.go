@@ -61,7 +61,6 @@ func fromIndices(indices []int) int {
 }
 
 func encodeValueIndices(value []byte) []int {
-	// gomutants:disable-next-line INTEGER_INCREMENT reason="len(value)*8 is even so floor((8n+9)/10) equals floor((8n+8)/10) for every n"
 	count := (len(value)*8 + radixBits - 1) / radixBits
 	padding := count*radixBits - len(value)*8
 	out := make([]int, count)
@@ -112,7 +111,6 @@ func lookupWords(words []string) ([]int, error) {
 
 // ParseShare reads one mnemonic of whole words from the SLIP-39 list, each trimmed and lower-cased.
 func ParseShare(words []string) (Share, error) {
-	// gomutants:disable-next-line INTEGER_INCREMENT reason="computeValuePadding is always even so > 8 and > 9 are identical"
 	if len(words) < minMnemonicWords || computeValuePadding(len(words)) > 8 {
 		return Share{}, fmt.Errorf("%w: got %d", ErrWordCount, len(words))
 	}
@@ -142,7 +140,6 @@ func ParseShare(words []string) (Share, error) {
 	if err != nil {
 		return Share{}, err
 	}
-	// gomutants:disable-next-line INTEGER_DECREMENT,BRANCH_IF reason="decodeValue always returns an even byte count because total-padding is a multiple of 16"
 	if len(share.Value)%2 != 0 {
 		return Share{}, fmt.Errorf("%w: odd secret length", ErrInvalidShare)
 	}

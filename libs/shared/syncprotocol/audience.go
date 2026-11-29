@@ -19,7 +19,6 @@ func NormalizeAddress(address string) (string, error) {
 	}
 	scheme := strings.ToLower(parsed.Scheme)
 	host := strings.ToLower(parsed.Hostname())
-	// gomutants:disable-next-line EXPRESSION_REMOVE reason="url.Parse leaves Host empty whenever Opaque is non-empty so host == '' also rejects it"
 	hasExtra := parsed.User != nil || (parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.Opaque != ""
 	if (scheme != "http" && scheme != "https") || host == "" || hasExtra {
 		return "", fmt.Errorf("%w: %q", errBadAddress, address)
@@ -37,11 +36,9 @@ func NormalizeAddress(address string) (string, error) {
 // IsSameAddress reports whether both are addresses of a server and name the same scheme, host and port.
 func IsSameAddress(a, b string) bool {
 	left, err := NormalizeAddress(a)
-	// gomutants:disable-next-line BRANCH_IF reason="NormalizeAddress returns empty string on error and never empty on success"
 	if err != nil {
 		return false
 	}
 	right, err := NormalizeAddress(b)
-	// gomutants:disable-next-line EXPRESSION_REMOVE reason="NormalizeAddress returns empty string on error which cannot equal non-empty left"
 	return err == nil && left == right
 }

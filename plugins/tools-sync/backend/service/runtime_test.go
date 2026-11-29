@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -205,20 +206,23 @@ func TestRuntimeStart_WiresLifecycleAndBlocksDownloadsAndLifecycleUntilCanceled(
 
 	for _, name := range []string{"downloads", "lifecycle"} {
 		t.Run(name, func(t *testing.T) {
-			ctx, cancel := context.WithCancel(t.Context())
-			done := make(chan error, 1)
-			go func() {
-				done <- loopMap[name](ctx)
-			}()
-			select {
-			case err := <-done:
-				t.Fatalf("%s loop returned before cancel: %v", name, err)
-			case <-time.After(20 * time.Millisecond):
-			}
-			cancel()
-			if err := <-done; !errors.Is(err, context.Canceled) {
-				t.Fatalf("%s loop error = %v, want context.Canceled", name, err)
-			}
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				done := make(chan error, 1)
+				go func() {
+					done <- loopMap[name](ctx)
+				}()
+				synctest.Wait()
+				select {
+				case err := <-done:
+					t.Fatalf("%s loop returned before cancel: %v", name, err)
+				default:
+				}
+				cancel()
+				if err := <-done; !errors.Is(err, context.Canceled) {
+					t.Fatalf("%s loop error = %v, want context.Canceled", name, err)
+				}
+			})
 		})
 	}
 }
