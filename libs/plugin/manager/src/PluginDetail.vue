@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The page of one plugin: the toolbar with the path Settings, the category and the plugin and with
- * the state and the enabled switch or the install button, the header, the failure of a suspended
+ * the enabled switch or the install button, the header, the failure of a suspended
  * plugin or the bar of its worst health item, then the tabs Settings (only where the plugin has settings, then the tab the page opens on), Slots (only where views are placed in its slots), About,
  * Contributes and Data; the tabs the plugin contributes follow Settings and their panels are the `tab` slot. The application draws the card or the islands of the settings in the `settings` slot and the sections under them in `sections`;
  * Data is there only while the plugin keeps files in the vault or their deletion failed.
@@ -18,7 +18,7 @@ import PluginTabs from './PluginTabs.vue'
 import { isInstalled } from './plugins'
 import SettingsPage from './SettingsPage.vue'
 import { getReadmeText } from './readme'
-import { getPluginState, getStartItem, getWorstItem, hasConnectionSettings } from './state'
+import { getStartItem, getWorstItem, hasConnectionSettings } from './state'
 import {
   getFirstPluginTab,
   getPanelElementId,
@@ -63,9 +63,6 @@ const path = computed(() => [
 const hasConnections = computed(() => hasConnectionSettings(props.plugin.info))
 const contributions = computed(() => props.plugin.info?.contributions ?? [])
 const readmeText = computed(() => getReadmeText(props.readme))
-const state = computed(() =>
-  props.plugin.info ? getPluginState(props.isEnabled, props.health) : 'available',
-)
 const hasSettingsTab = computed(() => props.hasSettings || hasConnections.value)
 const tabs = computed(() =>
   getPluginTabs({
@@ -125,21 +122,15 @@ function onRunAction(key: string): void {
 <template>
   <SettingsPage :path="path" @back="onBack" @open="onOpen">
     <template #actions>
-      <span class="plugin-detail__state">
-        <span
-          class="plugin-detail__dot"
-          :class="`plugin-detail__dot--${state}`"
-          aria-hidden="true"
+      <template v-if="isInstalled(props.plugin)">
+        <span class="plugin-detail__enabled">{{ words.pluginEnabled }}</span>
+        <Switch
+          :model-value="props.isEnabled"
+          :is-busy="props.isPending ?? false"
+          :aria-label="words.pluginSwitch(props.plugin.name)"
+          @update:model-value="onToggleEnabled"
         />
-        {{ words.pluginState[state] }}
-      </span>
-      <Switch
-        v-if="isInstalled(props.plugin)"
-        :model-value="props.isEnabled"
-        :is-busy="props.isPending ?? false"
-        :aria-label="words.pluginSwitch(props.plugin.name)"
-        @update:model-value="onToggleEnabled"
-      />
+      </template>
       <Button v-else-if="props.canInstall" size="small" @click="onInstall">
         {{ words.pluginInstall }}
       </Button>
@@ -201,24 +192,9 @@ function onRunAction(key: string): void {
 </template>
 
 <style scoped>
-.plugin-detail__state {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
+.plugin-detail__enabled {
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
-}
-
-.plugin-detail__dot {
-  inline-size: 0.375rem;
-  block-size: 0.375rem;
-  border-radius: 50%;
-  background-color: var(--numen-hushed);
-}
-
-.plugin-detail__dot--stopped,
-.plugin-detail__dot--error {
-  background-color: var(--numen-alarm);
 }
 
 .plugin-detail__panel {

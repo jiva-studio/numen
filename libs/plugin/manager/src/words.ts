@@ -80,6 +80,7 @@ export const PLUGIN_WORDS = {
   pluginEnable: 'Enable',
   pluginInstall: 'Install',
   pluginActions: 'Plugin actions',
+  pluginEnabled: 'Enabled',
   pluginSwitch: (name: string) => `Enabled ${name}`,
   pluginVersion: (version: string) => `v${version}`,
   /** The state of a plugin, on its row and on its page. */

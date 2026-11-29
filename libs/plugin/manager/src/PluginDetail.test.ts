@@ -58,13 +58,12 @@ const health = (key: string, severity: PluginHealth['severity'], detail = ''): P
 })
 
 describe('PluginDetail', () => {
-  it('draws the name, the id, the version, the state and the description', () => {
+  it('draws the name, the id, the version and the description', () => {
     const wrapper = mountDetail()
 
     expect(wrapper.get('h2').text()).toBe('Notes')
     expect(wrapper.text()).toContain('sample.notes')
     expect(wrapper.text()).toContain('v2.1.0')
-    expect(wrapper.text()).toContain('Running')
     expect(wrapper.text()).toContain('Takes notes.')
   })
 
@@ -93,10 +92,11 @@ describe('PluginDetail', () => {
     expect(nav.get('[aria-current="page"]').text()).toBe('Notes')
   })
 
-  it('puts the state and the enabled switch in the toolbar', () => {
+  it('puts the Enabled label and the switch in the toolbar, with no running state', () => {
     const toolbar = mountDetail().get('.settings-toolbar')
 
-    expect(toolbar.text()).toContain('Running')
+    expect(toolbar.text()).toContain('Enabled')
+    expect(toolbar.text()).not.toContain('Running')
     expect(toolbar.find('[role="switch"]').exists()).toBe(true)
   })
 
@@ -204,6 +204,7 @@ describe('PluginDetail', () => {
 
     const text = wrapper.get('[role="tabpanel"]').text()
     expect(text).toContain('vault:read')
+    expect(text.indexOf('Read your notes, files and tabs.')).toBeLessThan(text.indexOf('vault:read'))
     expect(text).toContain('Read your notes, files and tabs.')
     expect(text).toContain('Call llm.chat through your connections.')
     expect(text).toContain('Access the app does not describe.')
@@ -225,7 +226,6 @@ describe('PluginDetail', () => {
     expect(card.text()).toContain('The start does not work')
     expect(card.text()).not.toContain('exec error')
     expect(wrapper.findAllComponents(PluginNotice)).toHaveLength(1)
-    expect(wrapper.text()).toContain('Stopped')
 
     const [retry, details] = card.findAll('button')
     await details?.trigger('click')
@@ -270,7 +270,7 @@ describe('PluginDetail for a plugin that is not installed', () => {
     })
 
     expect(wrapper.findComponent(Switch).exists()).toBe(false)
-    expect(wrapper.text()).toContain('Not installed')
+    expect(wrapper.text()).not.toContain('Enabled')
     await wrapper.getComponent(Button).trigger('click')
 
     expect(wrapper.emitted('install')).toHaveLength(1)
