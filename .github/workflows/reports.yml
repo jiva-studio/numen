@@ -274,7 +274,7 @@ jobs:
       run:
         shell: bash
     env:
-      NPM_CONFIG_SCRIPT_SHELL: ${{ runner.os == 'Windows' && 'C:\\Program Files\\Git\\bin\\bash.exe' || '' }}
+      NPM_CONFIG_SCRIPT_SHELL: ${{ matrix.os == 'Windows' && 'C:\Program Files\Git\bin\bash.exe' || '' }}
     strategy:
       fail-fast: false
       matrix:
