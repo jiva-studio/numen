@@ -11,10 +11,13 @@ import {
   FolderOpen,
   FolderTree,
   Layers,
+  Minus,
   ScrollText,
   Search,
   Settings,
+  Square,
   Waypoints,
+  X,
 } from '@lucide/vue'
 import { Prose, Tree } from '@numen/ui'
 import type { Frame, TabIcon } from './frame'
@@ -34,6 +37,7 @@ const TAB_ICONS: Record<TabIcon, typeof FileText> = {
   deck: Layers,
 }
 
+const isWindows = computed(() => props.frame.platform === 'windows')
 const hasFiles = computed(() => props.frame.files !== false)
 const isTab = computed(() => props.frame.place === 'tab')
 const hasNote = computed(() => !isTab.value || props.frame.note !== undefined)
@@ -65,8 +69,12 @@ const getRowIcon = (id: string, isOpen: boolean) => {
 <template>
   <div class="window-frame numen">
     <slot v-if="frame.place === 'title-bar'" />
-    <header v-else class="window-frame__title-bar">
-      <span class="window-frame__controls" aria-hidden="true">
+    <header
+      v-else
+      class="window-frame__title-bar"
+      :class="{ 'window-frame__title-bar--windows': isWindows }"
+    >
+      <span v-if="!isWindows" class="window-frame__controls" aria-hidden="true">
         <i class="window-frame__close" />
         <i class="window-frame__minimize" />
         <i class="window-frame__maximize" />
@@ -79,6 +87,11 @@ const getRowIcon = (id: string, isOpen: boolean) => {
       <span class="window-frame__title">{{ title }}</span>
       <span class="window-frame__status">
         <slot v-if="frame.place === 'title-status'" />
+      </span>
+      <span v-if="isWindows" class="window-frame__caption" aria-hidden="true">
+        <Minus :size="15" />
+        <Square :size="12" />
+        <X :size="16" />
       </span>
     </header>
 
@@ -189,6 +202,22 @@ const getRowIcon = (id: string, isOpen: boolean) => {
   border-block-end: 1px solid var(--numen-rule);
   font-size: var(--numen-chrome-text-2);
   user-select: none;
+}
+
+.window-frame__title-bar--windows {
+  grid-template-columns: auto 1fr auto auto;
+}
+
+.window-frame__caption {
+  display: flex;
+  align-items: center;
+  block-size: 100%;
+}
+
+.window-frame__caption > svg {
+  box-sizing: content-box;
+  padding-inline: calc(1.25 * var(--numen-chrome-unit));
+  stroke-width: 1.5;
 }
 
 .window-frame__controls {

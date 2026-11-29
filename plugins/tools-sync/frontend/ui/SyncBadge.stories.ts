@@ -95,3 +95,23 @@ export const InTheWindow: Story = {
     template: '<SyncBadge v-bind="args" />',
   }),
 }
+
+/** The same vault on a Mac while it syncs. */
+export const OnAMac: Story = {
+  ...InTheWindow,
+  parameters: {
+    frame: { place: 'title-status', notePath: 'Computation/Shannon entropy.md', platform: 'mac' },
+    screenshot: [{ name: 'sync-mac' }],
+  },
+}
+
+/** The same vault on a Windows PC once it is in step. */
+export const OnWindows: Story = {
+  ...Synced,
+  tags: ['screenshot'],
+  parameters: {
+    frame: { place: 'title-status', notePath: 'Computation/Shannon entropy.md', platform: 'windows' },
+    screenshot: [{ name: 'sync-windows' }],
+  },
+  render: InTheWindow.render,
+}

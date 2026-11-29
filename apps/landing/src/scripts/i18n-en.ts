@@ -152,6 +152,9 @@ export const EN: Record<string, string> = {
   sync_hero_title: 'Your vaults on <em>every device.</em>',
   sync_hero_lede:
     'Numen Sync keeps your vaults in step across your devices, desktop and phone. Everything is encrypted on your device before it leaves, and the files on your disk stay plain Markdown.',
+  sync_devices_title: 'The same vault on every device.',
+  sync_devices_lede:
+    'The same notes and the same folders on each one, and a note you edit shows up on the others within moments.',
   sync_how_title: 'Private by design.',
   sync_how_lede:
     'It is optional: without it everything works locally, and you can still sync the folder with Git, iCloud, Dropbox or Syncthing.',
