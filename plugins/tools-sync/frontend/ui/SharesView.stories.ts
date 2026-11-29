@@ -99,3 +99,22 @@ export const Ended: Story = {
     ).toBeVisible()
   },
 }
+
+export const Unavailable: Story = {
+  args: {
+    page: createSharesPage({
+      given: {
+        listShares: () => Promise.reject(new Error('offline')),
+        removeReader: () => Promise.resolve(),
+        stopShare: () => Promise.resolve(),
+      },
+      received: { listReceived: () => Promise.resolve([]), leaveShare: () => Promise.resolve() },
+      refreshMs: 1_000_000,
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement)
+    await expect(await card.findByText('Shared folders are temporarily unavailable')).toBeVisible()
+    await expect(card.queryByText('No folder is shared yet')).toBeNull()
+  },
+}

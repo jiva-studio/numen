@@ -78,6 +78,7 @@ export function createSharesView(options: SharesViewOptions = {}) {
   const gives = ref<readonly GivenRow[]>([])
   const receives = ref<readonly ReceivedRow[]>([])
   const error = ref('')
+  const isUnavailable = ref(false)
   const pendingLeave = ref<ReceivedRow | null>(null)
   const poller = createPoller(options.refreshMs ?? REFRESH_MS, fail)
 
@@ -93,12 +94,13 @@ export function createSharesView(options: SharesViewOptions = {}) {
       gives.value = shared.map(getGivenRow)
       receives.value = taken.map(getReceivedRow)
       error.value = ''
+      isUnavailable.value = false
       const isBusy =
         shared.some((one) => one.state === 'creating') ||
         taken.some((one) => one.state === 'receiving')
       if (isBusy) poller.runAgain(load)
-    } catch (failure) {
-      fail(failure)
+    } catch {
+      isUnavailable.value = true
     }
   }
 
@@ -115,6 +117,7 @@ export function createSharesView(options: SharesViewOptions = {}) {
     gives,
     receives,
     error,
+    isUnavailable,
     load,
     fail,
     removeAccess: (row: GivenRow, device: DeviceRow): Promise<void> =>
