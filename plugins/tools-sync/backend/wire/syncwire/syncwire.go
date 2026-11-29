@@ -27,6 +27,7 @@ import (
 type Deps struct {
 	syncvault.Deps
 	RevisionWriter  ports.RevisionWriter
+	RevisionReader  ports.RevisionReader
 	RevisionFormat  note.RevisionFormat
 	BlobUploader    ports.BlobUploader
 	BlobEncoder     ports.BlobEncoder
@@ -101,7 +102,7 @@ func NewSyncVaultReading(deps Deps, shares syncvault.SharesReader) *syncvault.Sy
 		}),
 		Sweep: downloads,
 		Pull: pull.NewPullChanges(pull.Deps{
-			Revisions: deps.Revisions, Blobs: deps.Blobs, Crypto: deps.Crypto, Host: deps.Host, State: deps.State,
+			Revisions: deps.RevisionReader, Format: deps.RevisionFormat, Opener: deps.BlobDecoder, Blobs: deps.DownloadBlobs, Crypto: deps.Crypto, Host: deps.Host, State: deps.State,
 			Downloads: downloads, Guard: guard, Health: deps.Health,
 			Conflicts: deps.Conflicts, Clock: deps.Clock, LazyHeavy: deps.LazyHeavy, Retries: deps.Retries,
 		}),

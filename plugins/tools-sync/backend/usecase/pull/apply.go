@@ -11,8 +11,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
@@ -24,7 +22,7 @@ import (
 // KeyRollback is the health item of a revision from the server that is older than the head this device holds.
 const KeyRollback = "rollback-detected"
 
-var errBlobMissing = errors.New("the server has no blob for a revision")
+const maxHeldChanges = 100_000
 
 type run struct {
 	deps    Deps
@@ -51,7 +49,7 @@ type run struct {
 	retries    *Retries
 }
 
-func (r *run) applyPage(ctx context.Context, page []*syncv1.StoredRevision) error {
+func (r *run) applyPage(ctx context.Context, page []*note.StoredRevision) error {
 	if err := r.applyFolderMoves(ctx, page); err != nil {
 		return err
 	}
@@ -73,29 +71,29 @@ func (r *run) applyPage(ctx context.Context, page []*syncv1.StoredRevision) erro
 		if err := checkRoom(len(r.failures)); err != nil {
 			return err
 		}
-		r.hold(stored.GetSeq())
+		r.hold(stored.Seq)
 		r.failures = append(r.failures, err)
 	}
 	return nil
 }
 
-func (r *run) apply(ctx context.Context, stored *syncv1.StoredRevision) error {
+func (r *run) apply(ctx context.Context, stored *note.StoredRevision) error {
 	meta, isVerified := r.verify(stored)
 	if !isVerified {
 		return nil
 	}
-	rev := stored.GetRevision()
-	record, isKnown := r.getRecord(rev.GetFileId())
-	if isKnown && bytes.Equal(record.HeadRev, stored.GetRevId()) {
+	rev := stored.Revision
+	record, isKnown := r.getRecord(rev.FileID)
+	if isKnown && bytes.Equal(record.HeadRev, stored.ID) {
 		return nil
 	}
-	if isJump(rev, r.link.GetFloor(rev.GetFileId()), record, isKnown) {
+	if isJump(rev, r.link.GetFloor(rev.FileID), record, isKnown) {
 		return r.skipJump(stored, meta)
 	}
-	if (isKnown || !rev.GetDeleted()) && r.isRegressed(rev, record, isKnown) {
+	if (isKnown || !rev.IsDeleted) && r.isRegressed(rev, record, isKnown) {
 		return r.recordRollback(meta, rev)
 	}
-	if rev.GetDeleted() {
+	if rev.IsDeleted {
 		return r.applyDeletion(ctx, stored, record, isKnown)
 	}
 	if r.isWaiting(stored) {
@@ -109,12 +107,12 @@ func (r *run) apply(ctx context.Context, stored *syncv1.StoredRevision) error {
 	return nil
 }
 
-func (r *run) applyContent(ctx context.Context, stored *syncv1.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) error {
+func (r *run) applyContent(ctx context.Context, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) error {
 	local, stat, isListed, err := r.readLocal(ctx, meta.Path)
 	if err != nil {
 		return err
 	}
-	if isKnown && record.Path != meta.Path && isMetadataOnly(stored.GetRevision(), record, meta) {
+	if isKnown && record.Path != meta.Path && isMetadataOnly(stored.Revision, record, meta) {
 		isHandled, err := r.applyMove(ctx, stored, meta, record, local, stat)
 		if isHandled || err != nil {
 			return err
@@ -133,7 +131,7 @@ func (r *run) applyContent(ctx context.Context, stored *syncv1.StoredRevision, m
 	return r.resolve(ctx, stored, meta, local, stat)
 }
 
-func (r *run) adopt(ctx context.Context, stored *syncv1.StoredRevision, meta note.Meta, previous transfer.FileRecord, isKnown bool) error {
+func (r *run) adopt(ctx context.Context, stored *note.StoredRevision, meta note.Meta, previous transfer.FileRecord, isKnown bool) error {
 	record, err := r.makeRecord(ctx, stored, meta, previous, isKnown)
 	if err != nil {
 		return err
@@ -235,8 +233,8 @@ func (r *run) moveAlias(ctx context.Context, from, to string) (string, error) {
 	return path.Join(path.Dir(from), path.Base(to)), nil
 }
 
-func isMetadataOnly(rev *syncv1.Revision, record transfer.FileRecord, meta note.Meta) bool {
-	return len(record.BlobID) > 0 && bytes.Equal(rev.GetBlobId(), record.BlobID) && meta.Hash == record.BaseHash
+func isMetadataOnly(rev *note.Revision, record transfer.FileRecord, meta note.Meta) bool {
+	return len(record.BlobID) > 0 && bytes.Equal(rev.BlobID, record.BlobID) && meta.Hash == record.BaseHash
 }
 
 func (r *run) addConflict(path string, seq uint64) {
@@ -246,10 +244,10 @@ func (r *run) addConflict(path string, seq uint64) {
 	r.hold(seq)
 }
 
-func (r *run) verify(stored *syncv1.StoredRevision) (note.Meta, bool) {
+func (r *run) verify(stored *note.StoredRevision) (note.Meta, bool) {
 	meta, err := r.check(stored)
 	if errors.Is(err, errUnknownShare) || errors.Is(err, errUnknownEpoch) {
-		r.hold(stored.GetSeq())
+		r.hold(stored.Seq)
 	}
 	if err != nil {
 		r.result.Unverified++
@@ -262,20 +260,20 @@ var errUnknownShare = errors.New("the revision belongs to a share this device do
 
 var errUnknownEpoch = errors.New("the revision is sealed with a key epoch this device has not fetched")
 
-func (r *run) checkSharedRevision(stored *syncv1.StoredRevision) (note.Meta, error) {
-	rev := stored.GetRevision()
-	root, isFound := share.FindRootByID(r.in.Shares, rev.GetShareRootId())
+func (r *run) checkSharedRevision(stored *note.StoredRevision) (note.Meta, error) {
+	rev := stored.Revision
+	root, isFound := share.FindRootByID(r.in.Shares, rev.ShareRootID)
 	if !isFound {
 		return note.Meta{}, errUnknownShare
 	}
-	if err := note.CheckRevision(stored, r.remote, r.in.IsAuthor); err != nil || rev.GetDeleted() {
+	if err := note.CheckStoredRevision(stored, r.remote, r.in.IsAuthor, r.deps.Format); err != nil || rev.IsDeleted {
 		return note.Meta{}, err
 	}
-	key, isKnown := root.Keys.Get(rev.GetEpoch())
+	key, isKnown := root.Keys.Get(rev.Epoch)
 	if !isKnown {
 		return note.Meta{}, errUnknownEpoch
 	}
-	meta, err := share.OpenMeta[note.Meta](key, root.ID, rev.GetFileId(), rev.GetEpoch(), rev.GetEncMeta())
+	meta, err := share.OpenMeta[note.Meta](key, root.ID, rev.FileID, rev.Epoch, rev.EncryptedMeta)
 	if err != nil || len(meta.Key) != 32 {
 		return note.Meta{}, note.ErrUnverified
 	}
@@ -289,16 +287,19 @@ func (r *run) checkSharedRevision(stored *syncv1.StoredRevision) (note.Meta, err
 	return meta, nil
 }
 
-func (r *run) check(stored *syncv1.StoredRevision) (note.Meta, error) {
-	rev := stored.GetRevision()
-	if len(rev.GetShareRootId()) > 0 {
+func (r *run) check(stored *note.StoredRevision) (note.Meta, error) {
+	if stored == nil || stored.Revision == nil {
+		return note.Meta{}, note.ErrUnverified
+	}
+	rev := stored.Revision
+	if len(rev.ShareRootID) > 0 {
 		return r.checkSharedRevision(stored)
 	}
-	key, isKnown := r.getKey(rev.GetEpoch())
-	if !isKnown && !rev.GetDeleted() {
+	key, isKnown := r.getKey(rev.Epoch)
+	if !isKnown && !rev.IsDeleted {
 		return note.Meta{}, errUnknownEpoch
 	}
-	return note.OpenRevision(key, stored, r.remote, r.in.IsAuthor)
+	return note.OpenStoredRevision(key, stored, r.remote, r.in.IsAuthor, r.deps.Format)
 }
 
 func (r *run) readLocal(ctx context.Context, path string) (hash string, stat domain.FileStat, isListed bool, err error) {
@@ -337,18 +338,18 @@ func (r *run) removeRecord(fileID []byte) {
 	r.records = slices.DeleteFunc(r.records, func(one transfer.FileRecord) bool { return bytes.Equal(one.FileID, fileID) })
 }
 
-func (r *run) makeRecord(ctx context.Context, stored *syncv1.StoredRevision, meta note.Meta, previous transfer.FileRecord, isKnown bool) (transfer.FileRecord, error) {
-	rev := stored.GetRevision()
+func (r *run) makeRecord(ctx context.Context, stored *note.StoredRevision, meta note.Meta, previous transfer.FileRecord, isKnown bool) (transfer.FileRecord, error) {
+	rev := stored.Revision
 	record := transfer.FileRecord{
-		FileID: rev.GetFileId(), Path: meta.Path, BaseHash: meta.Hash, HeadRev: stored.GetRevId(), Size: meta.Size, ModifiedAt: meta.MTime,
-		Kind: meta.Kind, BlobID: rev.GetBlobId(), BlobHash: rev.GetBlobHash(), BlobSize: rev.GetBlobSize(), SealedKey: nil,
-		Version: rev.GetFileVersion(),
+		FileID: rev.FileID, Path: meta.Path, BaseHash: meta.Hash, HeadRev: stored.ID, Size: meta.Size, ModifiedAt: meta.MTime,
+		Kind: meta.Kind, BlobID: rev.BlobID, BlobHash: rev.BlobHash, BlobSize: rev.BlobSize, SealedKey: nil,
+		Version: rev.FileVersion,
 	}
-	if isKnown && len(previous.SealedKey) > 0 && bytes.Equal(previous.BlobID, rev.GetBlobId()) {
+	if isKnown && len(previous.SealedKey) > 0 && bytes.Equal(previous.BlobID, rev.BlobID) {
 		record.SealedKey = previous.SealedKey
 		return record, nil
 	}
-	sealed, err := r.deps.Crypto.SealData(ctx, note.GetRecordKeyContext(r.remote, rev.GetFileId()), meta.Key)
+	sealed, err := r.deps.Crypto.SealData(ctx, note.GetRecordKeyContext(r.remote, rev.FileID), meta.Key)
 	if err != nil {
 		return transfer.FileRecord{}, fmt.Errorf("seal the key of a revision: %w", err)
 	}
@@ -360,8 +361,8 @@ func (r *run) makeRecord(ctx context.Context, stored *syncv1.StoredRevision, met
 // A nil baseline writes a file that is not there yet.
 type body func(ctx context.Context, baseline *domain.FileStat) error
 
-func (r *run) download(ctx context.Context, stored *syncv1.StoredRevision, meta note.Meta, stat domain.FileStat, isAbsent bool) error {
-	rev := stored.GetRevision()
+func (r *run) download(ctx context.Context, stored *note.StoredRevision, meta note.Meta, stat domain.FileStat, isAbsent bool) error {
+	rev := stored.Revision
 	write, err := r.prepare(ctx, stored, meta)
 	if err != nil {
 		return r.settleFailure(ctx, stored, meta, err)
@@ -370,7 +371,7 @@ func (r *run) download(ctx context.Context, stored *syncv1.StoredRevision, meta 
 	if !isAbsent {
 		baseline = &stat
 	}
-	previous, isKnown := r.getRecord(rev.GetFileId())
+	previous, isKnown := r.getRecord(rev.FileID)
 	record, err := r.makeRecord(ctx, stored, meta, previous, isKnown)
 	if err != nil {
 		return err
@@ -379,13 +380,13 @@ func (r *run) download(ctx context.Context, stored *syncv1.StoredRevision, meta 
 		return r.settleWrite(ctx, stored, meta, err)
 	}
 	if err := r.setContentRecord(ctx, record, previous, isKnown); err != nil {
-		return errors.Join(err, r.deps.Downloads.Forget(ctx, r.in.VaultID, rev.GetFileId()))
+		return errors.Join(err, r.deps.Downloads.Forget(ctx, r.in.VaultID, rev.FileID))
 	}
 	r.result.Applied = append(r.result.Applied, meta.Path)
-	return r.deps.Downloads.Forget(ctx, r.in.VaultID, rev.GetFileId())
+	return r.deps.Downloads.Forget(ctx, r.in.VaultID, rev.FileID)
 }
 
-func (r *run) settleWrite(ctx context.Context, stored *syncv1.StoredRevision, meta note.Meta, err error) error {
+func (r *run) settleWrite(ctx context.Context, stored *note.StoredRevision, meta note.Meta, err error) error {
 	settled := r.settleFailure(ctx, stored, meta, err)
 	if settled != nil && errors.Is(settled, err) && ctx.Err() == nil {
 		return &fileError{path: meta.Path, cause: err}
@@ -393,22 +394,22 @@ func (r *run) settleWrite(ctx context.Context, stored *syncv1.StoredRevision, me
 	return settled
 }
 
-func (r *run) settleFailure(ctx context.Context, stored *syncv1.StoredRevision, meta note.Meta, err error) error {
-	rev := stored.GetRevision()
+func (r *run) settleFailure(ctx context.Context, stored *note.StoredRevision, meta note.Meta, err error) error {
+	rev := stored.Revision
 	switch {
 	case errors.Is(err, host.ErrStale), errors.Is(err, host.ErrAlreadyExists):
 		return r.settleRace(ctx, stored, meta)
 	case errors.Is(err, host.ErrHashMismatch), errors.Is(err, transfer.ErrIntegrity):
-		r.hold(stored.GetSeq())
-		return errors.Join(r.deps.Downloads.Discard(ctx, r.in.VaultID, rev.GetFileId()), r.deps.Health.Report(ctx, health.Item{
+		r.hold(stored.Seq)
+		return errors.Join(r.deps.Downloads.Discard(ctx, r.in.VaultID, rev.FileID), r.deps.Health.Report(ctx, health.Item{
 			Key: KeyIntegrity, Severity: health.Error, Text: "A file from the sync server is damaged", Detail: meta.Path, Action: nil,
 		}))
 	}
 	return err
 }
 
-func (r *run) prepare(ctx context.Context, stored *syncv1.StoredRevision, meta note.Meta) (body, error) {
-	rev := stored.GetRevision()
+func (r *run) prepare(ctx context.Context, stored *note.StoredRevision, meta note.Meta) (body, error) {
+	rev := stored.Revision
 	if meta.Kind == note.KindMarkdown && meta.Size <= note.SmallFileLimit {
 		plain, err := r.fetch(ctx, rev, meta)
 		if err != nil {
@@ -419,8 +420,8 @@ func (r *run) prepare(ctx context.Context, stored *syncv1.StoredRevision, meta n
 		}, nil
 	}
 	in := transfer.DownloadInput{
-		Vault: r.in.VaultID, RemoteID: r.remote, FileID: rev.GetFileId(), Path: meta.Path, BlobID: rev.GetBlobId(), BlobHash: rev.GetBlobHash(),
-		BlobSize: rev.GetBlobSize(), Key: [32]byte(meta.Key), Hash: meta.Hash, Size: meta.Size, HeadRev: stored.GetRevId(), Baseline: nil,
+		Vault: r.in.VaultID, RemoteID: r.remote, FileID: rev.FileID, Path: meta.Path, BlobID: rev.BlobID, BlobHash: rev.BlobHash,
+		BlobSize: rev.BlobSize, Key: [32]byte(meta.Key), Hash: meta.Hash, Size: meta.Size, HeadRev: stored.ID, Baseline: nil,
 	}
 	name, err := r.deps.Downloads.Execute(ctx, in)
 	if err != nil {
@@ -440,19 +441,12 @@ func (r *run) write(ctx context.Context, path string, plain []byte, baseline *do
 	return err
 }
 
-func (r *run) fetch(ctx context.Context, rev *syncv1.Revision, meta note.Meta) ([]byte, error) {
-	downloads, err := r.deps.Blobs.GetBlobUrls(ctx, r.remote, [][]byte{rev.GetBlobId()})
+func (r *run) fetch(ctx context.Context, rev *note.Revision, meta note.Meta) ([]byte, error) {
+	blob, err := r.deps.Blobs.GetBlob(ctx, r.remote, rev.BlobID)
 	if err != nil {
 		return nil, err
 	}
-	if len(downloads) != 1 || !downloads[0].GetFound() {
-		return nil, errBlobMissing
-	}
-	blob, err := r.deps.Blobs.GetBlob(ctx, downloads[0].GetUrl())
-	if err != nil {
-		return nil, err
-	}
-	return note.OpenBlob(meta, rev.GetFileId(), rev.GetBlobHash(), blob)
+	return note.OpenStoredBlob(meta, rev.FileID, rev.BlobHash, blob, r.deps.Opener.Open)
 }
 
 func (r *run) getKey(epoch uint32) ([32]byte, bool) {
@@ -463,29 +457,29 @@ func (r *run) getKey(epoch uint32) ([32]byte, bool) {
 	return [32]byte(r.keys[at].Key), true
 }
 
-func (r *run) isRegressed(rev *syncv1.Revision, record transfer.FileRecord, isKnown bool) bool {
-	floor := r.link.GetFloor(rev.GetFileId())
+func (r *run) isRegressed(rev *note.Revision, record transfer.FileRecord, isKnown bool) bool {
+	floor := r.link.GetFloor(rev.FileID)
 	if isKnown {
 		floor = max(floor, record.Version)
 	}
-	return rev.GetFileVersion() <= floor
+	return rev.FileVersion <= floor
 }
 
-func (r *run) recordRollback(meta note.Meta, rev *syncv1.Revision) error {
+func (r *run) recordRollback(meta note.Meta, rev *note.Revision) error {
 	if err := checkRoom(len(r.rolledBack)); err != nil {
 		return err
 	}
 	text := meta.Path
-	if rev.GetDeleted() {
-		text = fmt.Sprintf("%x", rev.GetFileId())
+	if rev.IsDeleted {
+		text = fmt.Sprintf("%x", rev.FileID)
 	}
 	r.rolledBack = append(r.rolledBack, text)
 	return nil
 }
 
 func checkRoom(held int) error {
-	if held >= syncprotocol.MaxCatalogEntries {
-		return syncprotocol.ErrTooManyPages
+	if held >= maxHeldChanges {
+		return note.ErrTooManyPages
 	}
 	return nil
 }

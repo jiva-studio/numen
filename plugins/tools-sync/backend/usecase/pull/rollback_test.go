@@ -9,6 +9,7 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
 )
@@ -36,12 +37,12 @@ func (p *pair) pullServing(t *testing.T, changes ...*syncv1.StoredRevision) {
 		t.Fatal(err)
 	}
 	deps := p.b.PullDeps()
-	deps.Revisions = &serving{
-		Revisions: deps.Revisions,
+	deps.Revisions = cloud.NewRevisions(&serving{
+		Revisions: p.b.Cloud,
 		page: &syncv1.GetChangesResponse{
 			Changes: changes, NextSeq: live.GetHeadSeq() + 1, HeadSeq: live.GetHeadSeq() + 1, RestoreEpochId: live.GetRestoreEpochId(),
 		},
-	}
+	})
 	if _, err := pull.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
 		t.Fatal(err)
 	}

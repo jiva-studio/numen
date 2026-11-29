@@ -2,6 +2,7 @@ package note
 
 import (
 	"bytes"
+	"errors"
 )
 
 // Revision describes a signed change to a file or a removal.
@@ -74,6 +75,12 @@ const (
 	ConflictShareEpoch ConflictKind = 3
 )
 
+// ErrTooManyPages means a read exceeded the number of pages it can follow.
+var ErrTooManyPages = errors.New("the sync server sent more pages than a read follows")
+
+// ErrPageStuck means a page with more results did not advance the cursor.
+var ErrPageStuck = errors.New("the sync server sent a page that does not move past the position asked")
+
 // RevisionFormat describes the canonical, signed representation of a revision.
 type RevisionFormat interface {
 	CheckRevision(revision *Revision) error
@@ -109,4 +116,27 @@ type revisionProof struct {
 func verifyRevision(proof revisionProof, storedID, message []byte, isTrusted func([]byte) bool, verify func([]byte, []byte, []byte) bool) bool {
 	return proof.version > 0 && bytes.Equal(storedID, proof.id[:]) && len(proof.signature) == 64 &&
 		verify(proof.author, proof.signature, message) && isTrusted(proof.author)
+}
+
+// OpenStoredRevision checks the id and the signature of a stored revision, that it belongs to the remote vault, and that isTrusted names its author, and opens the
+// metadata of a live revision with the vault key. A removal has no metadata and gives an empty Meta.
+func OpenStoredRevision(vaultKey [32]byte, stored *StoredRevision, remoteID []byte, isTrusted func(deviceSignKey []byte) bool, format RevisionFormat) (Meta, error) {
+	if err := CheckStoredRevision(stored, remoteID, isTrusted, format); err != nil {
+		return Meta{}, err
+	}
+	rev := stored.Revision
+	if rev.IsDeleted {
+		return Meta{}, nil
+	}
+	meta, err := OpenMeta(vaultKey, rev.VaultID, rev.FileID, rev.EncryptedMeta)
+	if err != nil || len(meta.Key) != 32 {
+		return Meta{}, ErrUnverified
+	}
+	if meta.Path, err = NormalizePath(meta.Path); err != nil {
+		return Meta{}, ErrUnverified
+	}
+	if CheckRemotePath(meta.Path) != nil {
+		return Meta{}, ErrUnverified
+	}
+	return meta, nil
 }

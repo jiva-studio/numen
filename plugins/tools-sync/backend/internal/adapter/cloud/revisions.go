@@ -2,6 +2,7 @@ package cloud
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 
@@ -107,7 +108,15 @@ func (RevisionFormat) GetRevisionMessage(rev *note.Revision) []byte {
 }
 
 func (RevisionFormat) CheckPage(pages int, since, next uint64, hasMore bool) error {
-	return syncprotocol.CheckPage(pages, since, next, hasMore)
+	err := syncprotocol.CheckPage(pages, since, next, hasMore)
+	switch {
+	case errors.Is(err, syncprotocol.ErrPageStuck):
+		return note.ErrPageStuck
+	case errors.Is(err, syncprotocol.ErrTooManyPages):
+		return note.ErrTooManyPages
+	default:
+		return err
+	}
 }
 
 func (RevisionFormat) VerifySignature(key, signature, message []byte) bool {

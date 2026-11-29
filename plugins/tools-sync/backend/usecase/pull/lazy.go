@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/layer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -45,7 +44,7 @@ func (r *run) getListedHash(ctx context.Context, filePath string) (string, error
 }
 
 type listEntry struct {
-	stored   *syncv1.StoredRevision
+	stored   *note.StoredRevision
 	meta     note.Meta
 	previous transfer.FileRecord
 	local    string
@@ -58,12 +57,12 @@ func (r *run) list(ctx context.Context, item listEntry) error {
 	absent := r.deps.Host.GetAbsent(r.in.VaultID)
 	if local != "" && !isListed {
 		if err := absent.EvictFile(ctx, meta.Path, local); err != nil {
-			return r.holdOnRefusal(err, host.ErrChanged, meta.Path, stored.GetSeq())
+			return r.holdOnRefusal(err, host.ErrChanged, meta.Path, stored.Seq)
 		}
 	}
 	entry := host.AbsentFile{Path: meta.Path, Size: meta.Size, ModTime: time.Unix(0, meta.MTime), Hash: meta.Hash}
 	if err := absent.PutAbsentFiles(ctx, []host.AbsentFile{entry}); err != nil {
-		return r.holdOnRefusal(err, host.ErrFilePresent, meta.Path, stored.GetSeq())
+		return r.holdOnRefusal(err, host.ErrFilePresent, meta.Path, stored.Seq)
 	}
 	if r.listed != nil {
 		r.listed[meta.Path] = meta.Hash

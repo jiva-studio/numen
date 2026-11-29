@@ -143,7 +143,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Restore: syncvault.RestoreDeps{Address: address, Epochs: cloudSide, Mirror: p.state},
 	}
 	wired := syncwire.Deps{
-		Deps: deps, RevisionWriter: revisions, RevisionFormat: cloud.RevisionFormat{}, BlobUploader: cloudSide,
+		Deps: deps, RevisionWriter: revisions, RevisionReader: revisions, RevisionFormat: cloud.RevisionFormat{}, BlobUploader: cloudSide,
 		BlobEncoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(cloudSide, p.clock.Now), UploadEntries: p.state, DownloadBlobs: cloud.NewBlobs(cloudSide),
 		DownloadEntries: p.state, Pending: p.state, Approvals: p.state, Absences: p.state, RemovalDelay: r.removal.Get,
 		Digests: digest.Sha256{}, Conflicts: conflict.New(conflict.Deps{Host: p.vaults, Log: nil}), LazyHeavy: r.isOnDemand.IsOn(), Downloads: nil, Retries: nil,
