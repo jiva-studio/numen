@@ -39,11 +39,15 @@ const metaPadStep = 64
 // key, bound to the vault and the file. The JSON is padded with spaces to a multiple of 64 bytes.
 func SealMeta(random io.Reader, vaultKey [32]byte, vaultID, fileID []byte, meta Meta) ([]byte, error) {
 	aead, err := chacha20poly1305.NewX(vaultKey[:])
+	// gomutants:disable-next-line BRANCH_IF reason="vaultKey is [32]byte, which always matches chacha20poly1305.KeySize"
 	if err != nil {
+		// gomutants:disable-next-line reason="unreachable because vaultKey is [32]byte"
 		return nil, fmt.Errorf("make the metadata cipher: %w", err)
 	}
 	plain, err := json.Marshal(meta)
+	// gomutants:disable-next-line BRANCH_IF reason="Meta holds only string, int64, and []byte fields so json.Marshal cannot fail"
 	if err != nil {
+		// gomutants:disable-next-line reason="unreachable because json.Marshal on Meta cannot fail"
 		return nil, fmt.Errorf("encode the metadata: %w", err)
 	}
 	plain = append(plain, bytes.Repeat([]byte{' '}, (metaPadStep-len(plain)%metaPadStep)%metaPadStep)...)
@@ -56,11 +60,14 @@ func SealMeta(random io.Reader, vaultKey [32]byte, vaultID, fileID []byte, meta 
 }
 
 func OpenMeta(vaultKey [32]byte, vaultID, fileID, sealed []byte) (Meta, error) {
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_INCREMENT reason="aead.Open rejects any ciphertext shorter than the 16-byte tag with errCannotOpenMeta"
 	if len(sealed) < 1+chacha20poly1305.NonceSizeX || sealed[0] != metaVersion {
 		return Meta{}, errCannotOpenMeta
 	}
 	aead, err := chacha20poly1305.NewX(vaultKey[:])
+	// gomutants:disable-next-line BRANCH_IF reason="vaultKey is [32]byte, which always matches chacha20poly1305.KeySize"
 	if err != nil {
+		// gomutants:disable-next-line reason="unreachable because vaultKey is [32]byte"
 		return Meta{}, fmt.Errorf("make the metadata cipher: %w", err)
 	}
 	nonce, body := sealed[1:1+chacha20poly1305.NonceSizeX], sealed[1+chacha20poly1305.NonceSizeX:]

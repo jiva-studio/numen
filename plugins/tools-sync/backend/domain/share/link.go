@@ -12,9 +12,10 @@ import (
 )
 
 const (
-	linkPrefix   = "numen-share:"
-	linkVersion  = 1
-	checkSize    = 4
+	linkPrefix  = "numen-share:"
+	linkVersion = 1
+	checkSize   = 4
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="base64 RawURLEncoding never has length 2049 (1 mod 4), so DecodeString rejects it with ErrBadLink"
 	maxLinkSize  = 2048
 	maxNameBytes = 120
 )
@@ -44,7 +45,9 @@ func NewLink(invitation LinkInvitation) (string, error) {
 		Version: linkVersion, Payload: invitation.Payload.Text(), Folder: CleanName(invitation.Folder),
 		Fingerprint: invitation.Fingerprint, ExpiresAt: invitation.ExpiresAt.Unix(),
 	})
+	// gomutants:disable-next-line BRANCH_IF reason="linkBody holds only int, string, and int64 fields so json.Marshal cannot fail"
 	if err != nil {
+		// gomutants:disable-next-line reason="unreachable because json.Marshal on linkBody cannot fail"
 		return "", fmt.Errorf("write the link: %w", err)
 	}
 	digest := sha256.Sum256(raw)
@@ -59,6 +62,7 @@ func ParseLink(text string) (LinkInvitation, error) {
 		return LinkInvitation{}, ErrBadLink
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(encoded)
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="when len(raw) equals checkSize, body is empty and json.Unmarshal returns ErrBadLink"
 	if err != nil || len(raw) <= checkSize {
 		return LinkInvitation{}, ErrBadLink
 	}
@@ -72,6 +76,7 @@ func ParseLink(text string) (LinkInvitation, error) {
 		return LinkInvitation{}, ErrBadLink
 	}
 	payload, err := identity.ParseLinkPayload(parsed.Payload)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="identity.ParseLinkPayload returns a zero LinkPayload with empty Server on error"
 	if err != nil || payload.Server == "" {
 		return LinkInvitation{}, ErrBadLink
 	}
@@ -84,6 +89,7 @@ func ParseLink(text string) (LinkInvitation, error) {
 func CleanDeviceName(name string) string {
 	cleaned := strings.TrimSpace(strings.Map(func(r rune) rune {
 		if r < ' ' {
+			// gomutants:disable-next-line INTEGER_INCREMENT reason="strings.Map drops any negative rune value"
 			return -1
 		}
 		return r

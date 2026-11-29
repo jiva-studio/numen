@@ -69,6 +69,7 @@ func readEvent(message *syncv1.WatchChangesResponse) (ports.HintEvent, bool) {
 	if hint := message.GetHint(); hint != nil && len(hint.GetVaultId()) > 0 {
 		return ports.HintEvent{RemoteVaultID: hex.EncodeToString(hint.GetVaultId()), Seq: hint.GetSeq()}, true
 	}
+	// gomutants:disable-next-line RETURN_ZERO reason="ports.HintEvent{RemoteVaultID: \"\", Seq: 0} is the zero value of ports.HintEvent"
 	return ports.HintEvent{RemoteVaultID: "", Seq: 0}, message.GetHeartbeat() != nil
 }
 
@@ -78,15 +79,18 @@ func (w *watch) GetHeartbeat() time.Duration { return w.stream.Heartbeat() }
 // Receive returns the next hint or heartbeat, io.EOF at a clean end, or the error of ctx when it ends first.
 func (w *watch) Receive(ctx context.Context) (ports.HintEvent, error) {
 	if err := ctx.Err(); err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="ports.HintEvent{RemoteVaultID: \"\", Seq: 0} is the zero value of ports.HintEvent"
 		return ports.HintEvent{RemoteVaultID: "", Seq: 0}, fmt.Errorf("receive a hint: %w", err)
 	}
 	select {
 	case result, isOpen := <-w.events:
 		if !isOpen {
+			// gomutants:disable-next-line RETURN_ZERO reason="ports.HintEvent{RemoteVaultID: \"\", Seq: 0} is the zero value of ports.HintEvent"
 			return ports.HintEvent{RemoteVaultID: "", Seq: 0}, io.EOF
 		}
 		return result.event, result.err
 	case <-ctx.Done():
+		// gomutants:disable-next-line RETURN_ZERO reason="ports.HintEvent{RemoteVaultID: \"\", Seq: 0} is the zero value of ports.HintEvent"
 		return ports.HintEvent{RemoteVaultID: "", Seq: 0}, fmt.Errorf("receive a hint: %w", ctx.Err())
 	}
 }

@@ -6,10 +6,15 @@ import (
 	"maps"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/clock"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/loops"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/settingswire"
 )
 
@@ -109,5 +114,126 @@ func TestGetSessionOptions_DifferWhenOnDemandChanges(t *testing.T) {
 	}
 	if getSessionOptions(map[string]string{}) != on {
 		t.Error("a missing setting differs from true, want on by default")
+	}
+}
+
+func TestNewRuntime_SetsDefaultIntervalRemovalDelayAndWakeBuffer(t *testing.T) {
+	t.Parallel()
+	r := newRuntime(parts{clock: clock.System{}})
+	if got := r.interval.Get(); got != 30*time.Second {
+		t.Errorf("default interval = %v, want 30s", got)
+	}
+	if got := r.removal.Get(); got != 60*time.Second {
+		t.Errorf("default removal delay = %v, want 60s", got)
+	}
+	if got := cap(r.wakes.WatchVaults()); got != 16 {
+		t.Errorf("wake buffer cap = %d, want 16", got)
+	}
+}
+
+func TestRuntimeWake_DeliversVaultIDToChannel(t *testing.T) {
+	t.Parallel()
+	r := newRuntime(parts{clock: clock.System{}})
+	r.wake(domain.VaultID("v-1"))
+	select {
+	case got := <-r.wakes.WatchVaults():
+		if got != domain.VaultID("v-1") {
+			t.Fatalf("wake vault = %q, want v-1", got)
+		}
+	default:
+		t.Fatal("expected wake channel to receive vault ID")
+	}
+}
+
+func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing.T) {
+	t.Parallel()
+	r := newRuntime(parts{clock: clock.System{}})
+	stub := &Backend{}
+	r.session = loops.NewSupervisor(func(context.Context, string) (*Backend, map[string]func(context.Context) error) {
+		return stub, nil
+	})
+	t.Cleanup(r.stop)
+
+	r.configure(map[string]string{
+		settingForeground:             "true",
+		settingInterval:               "45",
+		settingRemovalDelay:           "90",
+		settingReceivedFolder:         "Inbox",
+		settingswire.SettingEpochRoot: "root-a",
+		settingswire.SettingServer:    "https://sync.example.test",
+	})
+
+	if !r.isForeground.IsOn() {
+		t.Error("isForeground = false, want true")
+	}
+	if got := r.interval.Get(); got != 45*time.Second {
+		t.Errorf("interval = %v, want 45s", got)
+	}
+	if got := r.removal.Get(); got != 90*time.Second {
+		t.Errorf("removal = %v, want 90s", got)
+	}
+	if got := r.received.Get(); got != "Inbox" {
+		t.Errorf("received = %q, want Inbox", got)
+	}
+	if got := r.epochRoot.Get(); got != "root-a" {
+		t.Errorf("epochRoot = %q, want root-a", got)
+	}
+	gotBackend, err := r.getBackend()
+	if err != nil || gotBackend != stub {
+		t.Fatalf("getBackend = (%v, %v), want (%v, nil)", gotBackend, err, stub)
+	}
+
+	r.configure(map[string]string{settingForeground: "false"})
+	if r.isForeground.IsOn() {
+		t.Error("isForeground = true, want false")
+	}
+
+	r.configure(map[string]string{settingswire.SettingServer: "https://sync.example.test"})
+	r.stop()
+	if _, err := r.getBackend(); !errors.Is(err, errNotConfigured) {
+		t.Fatalf("getBackend after stop = %v, want errNotConfigured", err)
+	}
+}
+
+func TestRuntimeStart_WiresLifecycleAndBlocksDownloadsAndLifecycleUntilCanceled(t *testing.T) {
+	t.Parallel()
+	r := newRuntime(parts{clock: clock.System{}})
+	backend, loopMap := r.start(t.Context(), "http://sync.example.test")
+	if backend.life == nil {
+		t.Fatal("expected backend.life to be set")
+	}
+
+	for _, name := range []string{"downloads", "lifecycle"} {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			done := make(chan error, 1)
+			go func() {
+				done <- loopMap[name](ctx)
+			}()
+			select {
+			case err := <-done:
+				t.Fatalf("%s loop returned before cancel: %v", name, err)
+			case <-time.After(20 * time.Millisecond):
+			}
+			cancel()
+			if err := <-done; !errors.Is(err, context.Canceled) {
+				t.Fatalf("%s loop error = %v, want context.Canceled", name, err)
+			}
+		})
+	}
+}
+
+func TestRuntimeHelpers_ConstructLinkCourierRotateDepsAndHealth(t *testing.T) {
+	t.Parallel()
+	p := parts{clock: clock.System{}}
+	if got := p.newLinkCourier("https://sync.example.test"); got == nil {
+		t.Error("newLinkCourier returned nil")
+	}
+	if got := p.getHealth(); got == nil {
+		t.Error("getHealth returned nil")
+	}
+	got := rotateDeps(syncvault.Deps{CatalogFormat: cloud.CatalogFormat{}, Random: loops.NewRandom()})
+	if got.Format == nil || got.Random == nil {
+		t.Errorf("rotateDeps returned zero fields: %+v", got)
 	}
 }
