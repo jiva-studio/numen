@@ -11,6 +11,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 )
 
 const (
@@ -61,6 +63,10 @@ func NewRealServer(t *testing.T, stack *Stack) *Server {
 	}
 	proxy := httputil.NewSingleHostReverseProxy(target)
 	proxy.FlushInterval = -1
+	watch := http.DefaultTransport.(*http.Transport).Clone()
+	watch.DisableKeepAlives = true
+	proxy.Transport = serverTransport{watch: watch}
+	t.Cleanup(watch.CloseIdleConnections)
 	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) { w.WriteHeader(http.StatusBadGateway) }
 	s := NewProxy(t, proxy)
 	s.URL, s.roots, s.origin, s.Stack = stack.URL, stack.Roots, target.Host, stack
@@ -69,6 +75,18 @@ func NewRealServer(t *testing.T, stack *Stack) *Server {
 		s.bucketHost = bucket.Host
 	}
 	return s
+}
+
+type serverTransport struct {
+	watch http.RoundTripper
+}
+
+// RoundTrip opens each watch on a fresh connection to the stand.
+func (t serverTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Path == syncv1connect.WatchServiceWatchChangesProcedure {
+		return t.watch.RoundTrip(r)
+	}
+	return http.DefaultTransport.RoundTrip(r)
 }
 
 func NewProxy(t *testing.T, backend http.Handler) *Server {

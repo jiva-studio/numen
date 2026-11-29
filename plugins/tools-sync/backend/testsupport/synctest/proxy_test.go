@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 )
 
@@ -89,5 +90,47 @@ func TestProxy_SendsTheRequestForThePublicAddressToItself(t *testing.T) {
 
 	if response.StatusCode != http.StatusAccepted || server.CountCalls("/a") != 1 {
 		t.Errorf("status = %d, calls counted by the proxy = %d; want 202 and 1", response.StatusCode, server.CountCalls("/a"))
+	}
+}
+
+func TestRealServer_OpensEachWatchOnAFreshConnection(t *testing.T) {
+	const connectionHeader = "X-Test-Backend-Connection"
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set(connectionHeader, r.RemoteAddr)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(backend.Close)
+	server := synctest.NewRealServer(t, &synctest.Stack{URL: backend.URL, PaymentURL: "", BucketURL: "", Roots: nil})
+	client := server.NewHTTP()
+	getConnection := func(path string) string {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := response.Body.Close(); err != nil {
+			t.Fatal(err)
+		}
+		address := response.Header.Get(connectionHeader)
+		if response.StatusCode != http.StatusNoContent || address == "" {
+			t.Fatalf("request for %s returned %d and address %q, want 204 and a connection", path, response.StatusCode, address)
+		}
+		return address
+	}
+
+	ordinary := getConnection("/ordinary")
+	first := getConnection(syncv1connect.WatchServiceWatchChangesProcedure)
+	second := getConnection(syncv1connect.WatchServiceWatchChangesProcedure)
+	again := getConnection("/ordinary")
+
+	if first == ordinary || second == ordinary || first == second {
+		t.Errorf("ordinary %s, first watch %s, second watch %s, want distinct connections", ordinary, first, second)
+	}
+	if again != ordinary {
+		t.Errorf("second ordinary connection = %s, want reuse of %s", again, ordinary)
 	}
 }
