@@ -112,7 +112,7 @@ export const OnWindows: Story = {
   tags: ['screenshot'],
   parameters: {
     frame: { place: 'title-status', notePath: 'Computation/Shannon entropy.md', platform: 'windows' },
-    screenshot: [{ name: 'sync-windows' }],
+    screenshot: [{ name: 'sync-windows', preset: 'vscode' }],
   },
   render: InTheWindow.render,
 }
