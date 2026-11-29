@@ -42,7 +42,7 @@ func newSetupOnPlan(t *testing.T, plan string) *setup {
 	return &setup{c: c, server: server, vault: transfer.Vault{ID: c.GetRemoteID(t, "Test"), Key: c.GetVaultKey(t, "Test")}}
 }
 
-func (s *setup) run(t *testing.T, files ...transfer.File) []transfer.Outcome {
+func (s *setup) run(t *testing.T, files ...transfer.File) []ports.CommitOutcome {
 	t.Helper()
 	outcomes, err := commit.NewCommitRevisions(s.c.CommitDeps()).Execute(t.Context(), ports.CommitInput{Vault: s.vault, Files: files})
 	if err != nil {
@@ -182,7 +182,7 @@ func TestCommitRevisions_ReportsAParentThatIsNotTheHead(t *testing.T) {
 
 	outcome := s.run(t, transfer.File{FileID: first.FileID, ParentRev: wrong, Path: "Shopping list.md", Content: []byte("bread")})[0]
 
-	if outcome.Status != transfer.ParentMismatch || outcome.Head == nil || !bytes.Equal(outcome.Head.GetRevId(), first.RevID) {
+	if outcome.Status != transfer.ParentMismatch || outcome.Head == nil || !bytes.Equal(outcome.Head.ID, first.RevID) {
 		t.Errorf("outcome = %+v, want ParentMismatch with the first revision as head", outcome)
 	}
 	if stored := s.read(t); len(stored) != 1 || !bytes.Equal(stored[0].GetRevId(), first.RevID) {
@@ -196,7 +196,7 @@ func TestCommitRevisions_ReportsAPathThatAnotherFileUses(t *testing.T) {
 
 	outcome := s.run(t, transfer.File{Path: "Plan.md", Content: []byte("coffee")})[0]
 
-	if outcome.Status != transfer.PathTaken || !bytes.Equal(outcome.ExistingFileID, first.FileID) || outcome.Head == nil || !bytes.Equal(outcome.Head.GetRevId(), first.RevID) {
+	if outcome.Status != transfer.PathTaken || !bytes.Equal(outcome.ExistingFileID, first.FileID) || outcome.Head == nil || !bytes.Equal(outcome.Head.ID, first.RevID) {
 		t.Errorf("outcome = %+v, want PathTaken by the first file, with its revision as head", outcome)
 	}
 }
@@ -291,19 +291,19 @@ func TestCommitRevisions_KeepsTheTextOfTheNoteOutOfTheError(t *testing.T) {
 }
 
 type nameless struct {
-	ports.Revisions
+	ports.RevisionWriter
 	calls int
 }
 
-func (n *nameless) CommitRevisions(context.Context, []byte, []*syncv1.Revision) (*syncv1.CommitRevisionsResponse, error) {
+func (n *nameless) Commit(context.Context, []byte, []*note.Revision) (note.CommitResult, error) {
 	n.calls++
-	return &syncv1.CommitRevisionsResponse{Conflicts: []*syncv1.Conflict{{FileId: []byte("not a file of the batch")}}}, nil
+	return note.CommitResult{Conflicts: []note.RevisionConflict{{FileID: []byte("unrelated file")}}}, nil
 }
 
 func TestCommitRevisions_StopsWhenTheConflictsNameNoFileOfTheBatch(t *testing.T) {
 	s := newSetup(t)
 	deps := s.c.CommitDeps()
-	server := &nameless{Revisions: deps.Revisions}
+	server := &nameless{RevisionWriter: deps.Revisions}
 	deps.Revisions = server
 
 	_, err := commit.NewCommitRevisions(deps).Execute(t.Context(), ports.CommitInput{Vault: s.vault, Files: []transfer.File{{Path: "Shopping list.md", Content: []byte("milk")}}})
@@ -313,12 +313,12 @@ func TestCommitRevisions_StopsWhenTheConflictsNameNoFileOfTheBatch(t *testing.T)
 	}
 }
 
-type shortAnswer struct{ ports.Revisions }
+type shortAnswer struct{ ports.RevisionWriter }
 
-func (s shortAnswer) CommitRevisions(ctx context.Context, vaultID []byte, revisions []*syncv1.Revision) (*syncv1.CommitRevisionsResponse, error) {
-	response, err := s.Revisions.CommitRevisions(ctx, vaultID, revisions)
+func (s shortAnswer) Commit(ctx context.Context, vaultID []byte, revisions []*note.Revision) (note.CommitResult, error) {
+	response, err := s.RevisionWriter.Commit(ctx, vaultID, revisions)
 	if err != nil {
-		return nil, err
+		return note.CommitResult{}, err
 	}
 	response.Revisions = nil
 	return response, nil
@@ -327,7 +327,7 @@ func (s shortAnswer) CommitRevisions(ctx context.Context, vaultID []byte, revisi
 func TestCommitRevisions_RefusesACommitThatAnswersFewerRevisionsThanItems(t *testing.T) {
 	s := newSetup(t)
 	deps := s.c.CommitDeps()
-	deps.Revisions = shortAnswer{Revisions: deps.Revisions}
+	deps.Revisions = shortAnswer{RevisionWriter: deps.Revisions}
 
 	_, err := commit.NewCommitRevisions(deps).Execute(t.Context(), ports.CommitInput{Vault: s.vault, Files: []transfer.File{{Path: "A.md", Content: []byte("a"), ModifiedAt: 1_700_000_005_000_000_000}}})
 
@@ -340,7 +340,7 @@ func TestCommitRemovals_RefusesACommitThatAnswersFewerRevisionsThanItems(t *test
 	s := newSetup(t)
 	first := s.run(t, transfer.File{Path: "A.md", Content: []byte("a"), ModifiedAt: 1_700_000_005_000_000_000})[0]
 	deps := s.c.CommitDeps()
-	deps.Revisions = shortAnswer{Revisions: deps.Revisions}
+	deps.Revisions = shortAnswer{RevisionWriter: deps.Revisions}
 
 	_, err := commit.NewCommitRemovals(deps).Execute(t.Context(), transfer.RemoveInput{Vault: s.vault, Records: []transfer.FileRecord{first.Record}})
 

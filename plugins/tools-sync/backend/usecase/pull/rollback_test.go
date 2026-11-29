@@ -91,7 +91,7 @@ func TestPullChanges_KeepsTheNoteWhenTheServerServesAnOlderRemovalAgain(t *testi
 	p.a.CommitRemoval(t, p.vault, "Plan.md", first)
 	removal := p.a.ReadChanges(t, p.vault.ID)
 	p.pull(t, trustAll)
-	revived := p.push(t, "Plan.md", "coffee", &transfer.Outcome{FileID: first.FileID, RevID: removal[0].GetRevId(), Record: transfer.FileRecord{Version: 2}})
+	revived := p.push(t, "Plan.md", "coffee", &ports.CommitOutcome{FileID: first.FileID, RevID: removal[0].GetRevId(), Record: transfer.FileRecord{Version: 2}})
 	p.pull(t, trustAll)
 	if text, _ := p.b.ReadNote(target, "Plan.md"); text != "coffee" || len(revived.RevID) == 0 {
 		t.Fatalf("note = %q, want coffee", text)

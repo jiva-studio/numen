@@ -22,12 +22,19 @@ type Uploader interface {
 // Deps are what the use case needs.
 type Deps struct {
 	Sealer    ports.BlobSealer
-	Revisions ports.Revisions
+	Revisions ports.RevisionWriter
+	Format    note.RevisionFormat
 	Blobs     ports.BlobUploader
 	Identity  ports.Identity
 	Crypto    ports.Crypto
 	Uploads   Uploader
 	Random    io.Reader
+}
+
+func (d Deps) signRevision(ctx context.Context, revision *note.Revision) error {
+	signature, err := d.Identity.SignAsDevice(ctx, d.Format.GetRevisionMessage(revision))
+	revision.Signature = signature
+	return err
 }
 
 // CommitRevisions commits files in batches of note.BatchFiles; a file too big to read whole goes alone.
@@ -38,14 +45,14 @@ func NewCommitRevisions(deps Deps) *CommitRevisions { return &CommitRevisions{de
 
 // Execute returns one outcome for each file, in the order of the input. A note under a folder of shares is sealed under
 // the key of that share.
-func (u *CommitRevisions) Execute(ctx context.Context, in ports.CommitInput) ([]transfer.Outcome, error) {
+func (u *CommitRevisions) Execute(ctx context.Context, in ports.CommitInput) ([]ports.CommitOutcome, error) {
 	author, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return nil, err
 	}
 	queue := &commitQueue{
 		run: &batchRun{deps: u.deps, vault: in.Vault, author: author.DeviceSignKey, shares: in.Shares}, vaultID: in.VaultID,
-		outcomes: make([]transfer.Outcome, 0, len(in.Files)), small: nil,
+		outcomes: make([]ports.CommitOutcome, 0, len(in.Files)), small: nil,
 	}
 	for _, file := range in.Files {
 		if err := queue.add(ctx, file); err != nil {
@@ -58,7 +65,7 @@ func (u *CommitRevisions) Execute(ctx context.Context, in ports.CommitInput) ([]
 type commitQueue struct {
 	run      *batchRun
 	vaultID  domain.VaultID
-	outcomes []transfer.Outcome
+	outcomes []ports.CommitOutcome
 	small    []transfer.File
 }
 

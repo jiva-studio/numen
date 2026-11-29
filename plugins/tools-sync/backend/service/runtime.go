@@ -133,7 +133,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Storage: syncclient.NewBlobHTTPClient(address, requestTimeout),
 		Roots:   roots, Now: p.clock.Now, Serials: cloud.NewSerials(p.state, address),
 	})
-	catalogSide := cloud.NewCatalog(cloudSide, cloudSide)
+	catalogSide, revisions := cloud.NewCatalog(cloudSide, cloudSide), cloud.NewRevisions(cloudSide)
 	deps := syncvault.Deps{
 		Catalog: cloudSide, CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{},
 		Chain: cloudSide, Revisions: cloudSide, Blobs: cloudSide, BlobDecoder: blobseal.Cipher{}, Crypto: p.identity, Identity: p.identity,
@@ -143,10 +143,10 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Restore: syncvault.RestoreDeps{Address: address, Epochs: cloudSide, Mirror: p.state},
 	}
 	wired := syncwire.Deps{
-		Deps: deps, BlobEncoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(cloudSide, p.clock.Now), UploadEntries: p.state, DownloadBlobs: cloud.NewBlobs(cloudSide),
+		Deps: deps, RevisionWriter: revisions, RevisionFormat: cloud.RevisionFormat{}, BlobUploader: cloudSide,
+		BlobEncoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(cloudSide, p.clock.Now), UploadEntries: p.state, DownloadBlobs: cloud.NewBlobs(cloudSide),
 		DownloadEntries: p.state, Pending: p.state, Approvals: p.state, Absences: p.state, RemovalDelay: r.removal.Get,
-		Digests: digest.Sha256{}, Conflicts: conflict.New(conflict.Deps{Host: p.vaults, Log: nil}), LazyHeavy: r.isOnDemand.IsOn(),
-		Downloads: nil, Retries: nil,
+		Digests: digest.Sha256{}, Conflicts: conflict.New(conflict.Deps{Host: p.vaults, Log: nil}), LazyHeavy: r.isOnDemand.IsOn(), Downloads: nil, Retries: nil,
 	}
 	wired.Downloads = syncwire.NewDownloads(wired)
 	pass := syncwire.NewSyncVault(wired)
@@ -159,7 +159,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide}), p.clock)
 	fetching := downloadwire.Deps{
 		Fetch: fetchfile.Deps{
-			Stage: wired.Downloads, Revisions: cloud.NewRevisions(cloudSide), Format: cloud.RevisionFormat{},
+			Stage: wired.Downloads, Revisions: revisions, Format: wired.RevisionFormat,
 			Opener: deps.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: p.identity, Host: p.vaults, State: p.state,
 			Shares: share.NewReadShares(sharewire.NewShareDeps(deps)), Identity: p.identity, Chain: cloudSide,
 		},
@@ -189,7 +189,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		"chain": chaincourier.NewLoop(chaincourier.Deps{
 			Identity: p.identity, Core: p.client, Chain: cloudSide, Health: p.getHealth(), Clock: p.clock, Sightings: p.state,
 			IsIdle:  isIdle,
-			Endorse: endorse.NewEndorse(endorse.Deps{Identity: p.identity, Host: p.vaults, State: p.state, Revisions: cloud.NewRevisions(cloudSide), Format: cloud.RevisionFormat{}}),
+			Endorse: endorse.NewEndorse(endorse.Deps{Identity: p.identity, Host: p.vaults, State: p.state, Revisions: revisions, Format: wired.RevisionFormat}),
 		}, p.clock).Execute,
 		"share-invite": shareinvite.NewCourier(hub).Execute,
 		"downloads":    func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },

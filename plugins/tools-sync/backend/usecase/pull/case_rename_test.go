@@ -160,7 +160,7 @@ func checkAliasedPathClaim(t *testing.T, newPath string) {
 	}
 }
 
-func recordOtherPath(t *testing.T, p *pair, first transfer.Outcome, otherPath string) {
+func recordOtherPath(t *testing.T, p *pair, first ports.CommitOutcome, otherPath string) {
 	t.Helper()
 	claim := first.Record
 	claim.FileID = bytes.Repeat([]byte{0xca}, len(claim.FileID))

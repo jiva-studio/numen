@@ -43,7 +43,7 @@ type Revisions interface {
 
 // BlobUploader reserves room for blobs and uploads them.
 type BlobUploader interface {
-	ReserveBlobs(ctx context.Context, vaultID []byte, sizes []uint64) ([]*syncv1.BlobUpload, error)
+	ReserveBlobs(ctx context.Context, vaultID []byte, sizes []uint64) ([]transfer.BlobReservation, error)
 	PutBlob(ctx context.Context, url string, body []byte) error
 }
 
@@ -395,6 +395,19 @@ type CommitInput struct {
 	Vault   transfer.Vault
 	Files   []transfer.File
 	Shares  []share.Root
+}
+
+// CommitOutcome is what became of one file. Head is the head of the file the server holds for ParentMismatch and for
+// PathTaken, and ExistingFileID is the file that has the path for PathTaken. Record is what this device keeps of a
+// Committed file.
+type CommitOutcome struct {
+	Path           string
+	Status         transfer.CommitStatus
+	FileID         []byte
+	RevID          []byte
+	Head           *note.StoredRevision
+	ExistingFileID []byte
+	Record         transfer.FileRecord
 }
 
 // MoveInput is the moves to commit to a vault, with the shares of the vault, whose folders seal the metadata of the files moved into or inside them.

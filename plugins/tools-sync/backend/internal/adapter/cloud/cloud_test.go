@@ -80,13 +80,13 @@ func TestCloud_ReservesABlobAndUploadsItsBodyToTheURL(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(uploads) != 1 || uploads[0].GetSize() != 4096 || uploads[0].GetUrl() == "" {
+	if len(uploads) != 1 || uploads[0].Size != 4096 || uploads[0].URL == "" {
 		t.Fatalf("uploads = %v, want one of 4096 bytes with a URL", uploads)
 	}
-	if err := c.Cloud.PutBlob(t.Context(), uploads[0].GetUrl(), make([]byte, 4096)); err != nil {
+	if err := c.Cloud.PutBlob(t.Context(), uploads[0].URL, make([]byte, 4096)); err != nil {
 		t.Errorf("PutBlob of the reserved size: %v", err)
 	}
-	if err := c.Cloud.PutBlob(t.Context(), uploads[0].GetUrl(), make([]byte, 10)); err == nil {
+	if err := c.Cloud.PutBlob(t.Context(), uploads[0].URL, make([]byte, 10)); err == nil {
 		t.Error("PutBlob of another size succeeded, want an error")
 	}
 }
