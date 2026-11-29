@@ -37,6 +37,21 @@ function describeVersion(shelf: Shelf & { version: string }): string {
   return `Version ${shelf.version}${which}${when}`
 }
 
+function rememberRow(row: HTMLElement): void {
+  const link = row.querySelector<HTMLAnchorElement>('.builds__link')
+  const weight = row.querySelector('.builds__size')
+  row.dataset['stableHref'] ??= link?.getAttribute('href') ?? ''
+  row.dataset['stableSize'] ??= weight?.textContent ?? ''
+}
+
+function restoreRow(row: HTMLElement): void {
+  const link = row.querySelector<HTMLAnchorElement>('.builds__link')
+  const weight = row.querySelector('.builds__size')
+  row.hidden = false
+  if (link) link.setAttribute('href', row.dataset['stableHref'] ?? '')
+  if (weight) weight.textContent = row.dataset['stableSize'] ?? ''
+}
+
 function updateRow(row: HTMLElement, shelf: Shelf): void {
   const file = shelf.files?.find((one) => one.name === row.dataset['file'])
   row.hidden = !file?.url
@@ -62,10 +77,14 @@ async function showChannel(channel: Channel): Promise<void> {
     button.setAttribute('aria-pressed', String(button.dataset['channel'] === channel))
   }
   const rows = [...document.querySelectorAll<HTMLElement>('.builds tr[data-file]')]
+  for (const row of rows) rememberRow(row)
   const shelf = await fetchShelf(channel)
   if (shownChannel !== channel) return
   if (!shelf) {
-    for (const row of rows) row.hidden = channel === 'nightly'
+    for (const row of rows) {
+      if (channel === 'nightly') row.hidden = true
+      else restoreRow(row)
+    }
     writeNote(channel === 'nightly' ? (EN['download_no_nightly'] ?? '') : '')
     return
   }
