@@ -14,6 +14,7 @@ type Verdict int
 
 const (
 	// Same means the server is where this device saw it last.
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="enum starts above zero; any positive base preserves distinct non-zero values"
 	Same Verdict = iota + 1
 	// Changed means the server announced a restore this device has not run yet.
 	Changed
@@ -72,6 +73,7 @@ type Relation int
 
 const (
 	// Equal means the server holds the same entries.
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="enum starts above zero; any positive base preserves distinct non-zero values"
 	Equal Relation = iota + 1
 	// ServerBehind means the server holds a strict prefix of the copy.
 	ServerBehind
@@ -128,6 +130,7 @@ type ActionKind int
 
 const (
 	// Keep does nothing for the note.
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="enum starts above zero; any positive base preserves distinct non-zero values"
 	Keep ActionKind = iota + 1
 	// Send commits the local content on top of the head the server holds.
 	Send

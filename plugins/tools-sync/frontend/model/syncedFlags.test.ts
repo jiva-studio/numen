@@ -48,4 +48,51 @@ describe('the isSynced flag of the vaults', () => {
 
     expect(set.mock.calls.map((one) => one[2])).toStrictEqual([false, false, false])
   })
+
+  it('clears partial connected flags if iterating vaults throws mid-way', async () => {
+    const broken = {
+      *[Symbol.iterator]() {
+        yield vault('sea', 'connected')
+        throw new Error('corrupt')
+      },
+    } as unknown as Listed[]
+    const { set, synced } = setup(() => Promise.resolve({ vaults: broken }))
+
+    await synced.refresh()
+
+    expect(set.mock.calls).toStrictEqual([
+      ['sea', 'isSynced', false],
+      ['hill', 'isSynced', false],
+      ['lake', 'isSynced', false],
+    ])
+  })
+
+  it('refreshes immediately on start, repeats on the configured interval, and stops on stop', async () => {
+    vi.useFakeTimers()
+    try {
+      const listVaults = vi.fn<VaultsClient['listVaults']>(() =>
+        Promise.resolve({ vaults: [vault('sea', 'connected')] }),
+      )
+      const setFlag = vi.fn()
+      const synced = createSyncedFlags({
+        client: { listVaults },
+        flags: { setFlag },
+        getVaultIds: () => ['sea'],
+        refreshEveryMs: 1000,
+      })
+
+      synced.start()
+      await Promise.resolve()
+      expect(listVaults).toHaveBeenCalledTimes(1)
+
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(listVaults).toHaveBeenCalledTimes(2)
+
+      synced.stop()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(listVaults).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

@@ -25,6 +25,7 @@ import {
   getTarget,
   getTargets,
   isMutatedGo,
+  isMutatedGoFile,
   isMutatedSource,
   pickShard,
   root,
@@ -43,7 +44,8 @@ export const findTarget = (targets, path) => {
 const parseArgs = (argv) => {
   if (argv[0] === '--file') {
     const file = relative(root, resolve(argv[1] ?? ''))
-    if (!isMutatedGo(file) && !isMutatedSource(file)) {
+    const isGo = isMutatedGo(file) && (!existsSync(join(root, file)) || isMutatedGoFile(file))
+    if (!isGo && !isMutatedSource(file)) {
       throw new Error(`${file} is not source a target mutates`)
     }
     return { target: findTarget(getTargets(), file), shard: [1, 1], file }
@@ -74,21 +76,47 @@ const run = (command, args, options) => {
 
 /* ---------------------------------- Go ------------------------------------ */
 
-/** The module's packages holding Go source, as `./path` patterns. */
-const listGoPackages = (target) => {
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const toExcludePattern = (path) => `^${escapeRegex(path)}$`
+
+/**
+ * Parses `go list` output into module packages holding mutated Go source,
+ * paired with the non-mutated files in each package to exclude.
+ */
+export const collectGoPackages = (targetAt, listed, isMutated = isMutatedGoFile) => {
+  const at = join(root, targetAt)
+  const entries = []
+  for (const line of listed.split('\n')) {
+    const [dir, ...files] = line.split(' ').filter(Boolean)
+    if (!dir || files.length === 0) continue
+    const relDir = relative(at, dir)
+    const pkg = dir === at ? '.' : `./${relDir}`
+    const excluded = []
+    let hasMutated = false
+    for (const file of files) {
+      const rel = relDir ? join(relDir, file) : file
+      if (isMutated(join(targetAt, rel))) hasMutated = true
+      else excluded.push(rel)
+    }
+    if (hasMutated) entries.push({ pkg, excluded })
+  }
+  return entries.sort((a, b) => (a.pkg < b.pkg ? -1 : a.pkg > b.pkg ? 1 : 0))
+}
+
+const getGoShard = (target, shard) => {
   const at = join(root, target.at)
   const listed = execTool('go', ['list', '-f', '{{.Dir}} {{join .GoFiles " "}}', './...'], {
     cwd: at,
     encoding: 'utf8',
   })
-  return listed
-    .split('\n')
-    .map((line) => line.split(' '))
-    .filter(
-      ([dir, ...files]) => dir && files.some((file) => isMutatedGo(join(relative(at, dir), file))),
-    )
-    .map(([dir]) => (dir === at ? '.' : `./${relative(at, dir)}`))
-    .sort()
+  const entries = collectGoPackages(target.at, listed)
+  const selected = new Set(pickShard(entries.map((one) => one.pkg), ...shard))
+  const kept = entries.filter((one) => selected.has(one.pkg))
+  return {
+    packages: kept.map((one) => one.pkg),
+    others: kept.flatMap((one) => one.excluded).map(toExcludePattern),
+  }
 }
 
 /** The package of one Go file, and patterns for the other files of that package. */
@@ -96,16 +124,14 @@ const getGoFile = (target, file) => {
   const own = relative(target.at, file)
   const dir = dirname(own)
   const others = readdirSync(join(root, target.at, dir))
-    .map((name) => join(dir, name))
-    .filter((path) => isMutatedGo(path) && path !== own)
-    .map((path) => `^${path.replaceAll('.', '\\.')}$`)
+    .map((name) => (dir === '.' ? name : join(dir, name)))
+    .filter((path) => /\.go$/.test(path) && !/_test\.go$/.test(path) && path !== own)
+    .map(toExcludePattern)
   return { packages: [dir === '.' ? '.' : `./${dir}`], others }
 }
 
 const runGo = (target, shard, { report, cache, result }, file) => {
-  const { packages, others } = file
-    ? getGoFile(target, file)
-    : { packages: pickShard(listGoPackages(target), ...shard), others: [] }
+  const { packages, others } = file ? getGoFile(target, file) : getGoShard(target, shard)
   if (packages.length === 0) return null
   // A mutant is cut off at twice its package's baseline test time.
   const args = ['run', GOMUTANTS, '-w', String(getWorkers()), '-q', '--timeout-coefficient', '2']

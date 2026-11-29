@@ -3,10 +3,15 @@ package share_test
 import (
 	"bytes"
 	"crypto/rand"
+	"encoding/base64"
+	"encoding/binary"
 	"errors"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
+
+	"golang.org/x/crypto/chacha20poly1305"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
@@ -280,9 +285,17 @@ func TestParseReaderCode_RefusesWhatIsNotACodeOfAVerifiedChain(t *testing.T) {
 		"a damaged chain": share.NewReaderCode(damaged),
 		"spaces around":   " " + share.NewReaderCode(chain.Bytes()) + " x",
 	} {
-		if _, err := share.ParseReaderCode(text); err == nil {
-			t.Errorf("%s: the text was accepted", name)
+		if _, err := share.ParseReaderCode(text); !errors.Is(err, share.ErrBadCode) {
+			t.Errorf("%s: error = %v, want ErrBadCode", name, err)
 		}
+	}
+	var corrupt base64.CorruptInputError
+	if _, err := share.ParseReaderCode("numen-reader-1.!!!"); !errors.As(err, &corrupt) {
+		t.Errorf("not base64: error = %v, want wrapped CorruptInputError", err)
+	}
+	var multi interface{ Unwrap() []error }
+	if _, err := share.ParseReaderCode("numen-reader-1.AAAA"); !errors.As(err, &multi) || len(multi.Unwrap()) != 2 {
+		t.Errorf("not a chain: error = %v, want ErrBadCode and wrapped parse error", err)
 	}
 }
 
@@ -311,10 +324,15 @@ func TestParseInvitation_RefusesATextThatIsNotAnInvitationOrIsTooShort(t *testin
 		"a reader code": share.NewReaderCode(newChain(t).Bytes()),
 		"not base64":    "numen-share-1.!!!",
 		"too short":     "numen-share-1.AAAA",
+		"empty chain":   "numen-share-1." + base64.RawURLEncoding.EncodeToString(make([]byte, 32)),
 	} {
 		if _, err := share.ParseInvitation(text); !errors.Is(err, share.ErrBadCode) {
 			t.Errorf("%s: error = %v, want ErrBadCode", name, err)
 		}
+	}
+	var corrupt base64.CorruptInputError
+	if _, err := share.ParseInvitation("numen-share-1.!!!"); !errors.As(err, &corrupt) {
+		t.Errorf("not base64: error = %v, want wrapped CorruptInputError", err)
 	}
 }
 
@@ -344,5 +362,105 @@ func TestCheckNesting_NamesTheShareInTheWay(t *testing.T) {
 		if err := share.CheckNesting(c.folder, c.shared); err == nil || err.Error() != c.want {
 			t.Errorf("%s: error = %v, want %q", name, err, c.want)
 		}
+	}
+}
+
+func sealRaw(t *testing.T, key [32]byte, associated, plain []byte) []byte {
+	t.Helper()
+	aead, err := chacha20poly1305.NewX(key[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	nonce := bytes.Repeat([]byte{5}, chacha20poly1305.NonceSizeX)
+	return aead.Seal(append([]byte{0x01}, nonce...), nonce, plain, associated)
+}
+
+func TestGetShareName_ReturnsEmptyForRoot(t *testing.T) {
+	t.Parallel()
+	for _, root := range []string{"", "/", "."} {
+		if got := share.GetShareName(root); got != "" {
+			t.Errorf("GetShareName(%q) = %q, want empty", root, got)
+		}
+	}
+}
+
+func TestCleanName_ReplacesSeparatorsAndFallbacks(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"":          "Shared",
+		"   ":       "Shared",
+		".":         "Shared",
+		"..":        "Shared",
+		" a/b\\c:d": "a_b_c_d",
+	} {
+		if got := share.CleanName(in); got != want {
+			t.Errorf("CleanName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestSealAndOpen_RejectsVersionByteShortInputBadRandomAndBadPlaintext(t *testing.T) {
+	t.Parallel()
+	key, shareID, fileID := newKey(1), bytes.Repeat([]byte{2}, 16), bytes.Repeat([]byte{3}, 16)
+	boom := errors.New("no randomness")
+	if _, err := share.SealMeta(iotest.ErrReader(boom), key, shareID, fileID, 1, newMeta()); !errors.Is(err, boom) {
+		t.Errorf("bad random err = %v, want %v", err, boom)
+	}
+	if _, err := share.SealMeta(rand.Reader, key, shareID, fileID, 1, func() {}); err == nil {
+		t.Error("unmarshalable meta must fail")
+	}
+
+	sealed, err := share.SealMeta(rand.Reader, key, shareID, fileID, 2, newMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sealed[0] != 0x01 {
+		t.Fatalf("seal version byte = %#x, want 0x01", sealed[0])
+	}
+	wrongVersion := append([]byte(nil), sealed...)
+	wrongVersion[0] = 0x02
+	if _, err := share.OpenMeta[note.Meta](key, shareID, fileID, 2, wrongVersion); !errors.Is(err, share.ErrCannotOpen) {
+		t.Errorf("wrong version err = %v, want ErrCannotOpen", err)
+	}
+	short := make([]byte, chacha20poly1305.NonceSizeX)
+	short[0] = 0x01
+	if _, err := share.OpenMeta[note.Meta](key, shareID, fileID, 2, short); !errors.Is(err, share.ErrCannotOpen) {
+		t.Errorf("short sealed err = %v, want ErrCannotOpen", err)
+	}
+
+	badMeta, err := share.SealMeta(rand.Reader, key, shareID, fileID, 2, "not-a-struct")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := share.OpenMeta[note.Meta](key, shareID, fileID, 2, badMeta); !errors.Is(err, share.ErrCannotOpen) {
+		t.Errorf("bad meta json err = %v, want ErrCannotOpen", err)
+	}
+
+	bodyAAD := bytes.Join([][]byte{[]byte("numen-sync/share-body/v1"), shareID, binary.BigEndian.AppendUint32(nil, 1)}, nil)
+	badBody := sealRaw(t, key, bodyAAD, []byte("{"))
+	if _, err := share.OpenBody(key, shareID, 1, badBody); !errors.Is(err, share.ErrCannotOpen) {
+		t.Errorf("bad body json err = %v, want ErrCannotOpen", err)
+	}
+}
+
+func TestPreviousKey_ChecksEpochZeroLengthAndFrozenAAD(t *testing.T) {
+	t.Parallel()
+	older, newer, shareID := newKey(1), newKey(2), bytes.Repeat([]byte{3}, 16)
+	if _, err := share.SealPreviousKey(rand.Reader, newer, older, shareID, 0); err == nil {
+		t.Error("SealPreviousKey epoch 0 must fail")
+	}
+	if _, err := share.OpenPreviousKey(newer, shareID, 0, nil); err == nil || errors.Is(err, share.ErrCannotOpen) {
+		t.Errorf("OpenPreviousKey epoch 0 err = %v, want non-ErrCannotOpen error", err)
+	}
+
+	aad := bytes.Join([][]byte{[]byte("numen-sync/share-prevkey/v1"), shareID, binary.BigEndian.AppendUint32(nil, 2)}, nil)
+	frozen := sealRaw(t, newer, aad, older[:])
+	got, err := share.OpenPreviousKey(newer, shareID, 3, frozen)
+	if err != nil || got != older {
+		t.Fatalf("OpenPreviousKey with frozen AAD = %x, %v, want %x", got, err, older)
+	}
+	shortKey := sealRaw(t, newer, aad, []byte("too-short"))
+	if _, err := share.OpenPreviousKey(newer, shareID, 3, shortKey); !errors.Is(err, share.ErrCannotOpen) {
+		t.Errorf("short previous key err = %v, want ErrCannotOpen", err)
 	}
 }

@@ -450,3 +450,65 @@ func TestSeal_RefusesATextBodyOverTheDecoderLimitThatCompressesBelowTheStoredLim
 		t.Errorf("a text body of %d bytes: sealed %d bytes, error = %v, want ErrTooLarge", len(over), len(sealed), err)
 	}
 }
+
+func TestSeal_AcceptsATextBodyAtTheExactDecoderLimit(t *testing.T) {
+	t.Parallel()
+	l := newLayout()
+	atLimit := make([]byte, 256<<20-8)
+
+	sealed, err := blobcipher.Seal(bytes.NewReader(l.salt[:]), l.revisionKey, l.fileID, atLimit, true)
+
+	if err != nil || len(sealed) == 0 {
+		t.Errorf("a text body at the 256 MiB limit: sealed %d bytes, error = %v, want success", len(sealed), err)
+	}
+}
+
+func TestSeal_WrapsRandomReaderError(t *testing.T) {
+	t.Parallel()
+	l := newLayout()
+	wantErr := errors.New("random failed")
+
+	_, err := blobcipher.Seal(&headerThenErrReader{err: wantErr}, l.revisionKey, l.fileID, []byte("hello"), false)
+
+	if !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+func TestOpen_AcceptsExactEightByteStreamAndRefusesOneByteInvalidCompressed(t *testing.T) {
+	t.Parallel()
+	l := newLayout()
+
+	if opened, err := openWith(l, buildBlobOfStream(t, l, make([]byte, 8))); err != nil || len(opened) != 0 {
+		t.Errorf("8-byte stream: len=%d err=%v, want 0 and nil", len(opened), err)
+	}
+
+	compressed := l
+	compressed.flags = flagCompressed
+	if _, err := openWith(compressed, buildBlob(t, compressed, []byte{0xFF})); !errors.Is(err, blobcipher.ErrCannotOpen) {
+		t.Errorf("1-byte invalid compressed body: err = %v, want ErrCannotOpen", err)
+	}
+}
+
+func TestOpen_RefusesCorruptedFirstChunkWhenSecondChunkIsZeroed(t *testing.T) {
+	t.Parallel()
+	l := newLayout()
+	// Two chunks where chunk 1 is all zeros (a valid 0-length prefix if chunk 0 were dropped).
+	blob := buildBlob(t, l, make([]byte, mebibyte))
+	blob[headerSize+10] ^= 1
+
+	if _, err := openWith(l, blob); !errors.Is(err, blobcipher.ErrCannotOpen) {
+		t.Errorf("corrupted chunk 0 with zeroed chunk 1: err = %v, want ErrCannotOpen", err)
+	}
+}
+
+func TestOpen_RefusesUnmarkedChunkFollowedByOneTrailingByte(t *testing.T) {
+	t.Parallel()
+	l := newLayout()
+	l.unmarkLast = true
+	blob := append(buildBlob(t, l, make([]byte, mebibyte-8)), 0x42)
+
+	if _, err := openWith(l, blob); !errors.Is(err, blobcipher.ErrCannotOpen) {
+		t.Errorf("unmarked chunk with 1-byte tail: err = %v, want ErrCannotOpen", err)
+	}
+}

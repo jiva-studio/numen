@@ -3,10 +3,13 @@
  * frontend. Each is checked against the interfaces of `lib/wire` and sent through the client.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as notesWire from '../lib/wire/notes'
+import * as scheduleWire from '../lib/wire/schedule'
+import * as reviewWire from '../lib/wire/review'
+import * as stopWire from '../lib/stop'
 import notesSource from '../lib/wire/notes.ts?raw'
 import scheduleSource from '../lib/wire/schedule.ts?raw'
 import reviewSource from '../lib/wire/review.ts?raw'
-import stopSource from '../lib/stop.ts?raw'
 
 const fixtureFiles = import.meta.glob('../../testdata/api/*.json', {
   eager: true,
@@ -20,13 +23,12 @@ interface Field {
   readonly isList: boolean
 }
 
-const parseTypes = (source: string) => {
+const parseInterfaces = (source: string) => {
   const interfaces = new Map<string, Map<string, Field>>()
-  const enums = new Map<string, readonly string[]>()
   for (const match of source.matchAll(/^(?:export )?interface (\w+) \{([^}]*)\}/gm)) {
     const fields = new Map<string, Field>()
     for (const line of (match[2] ?? '').split('\n')) {
-      const field = /^\s*(\w+)(\?)?: ([\w<>, ]+?)(\[\])?\s*$/.exec(line)
+      const field = /^\s*(\w+)(\?)?: ([\w<>, ]+?)(\[\])?;?\s*$/.exec(line)
       if (field) {
         fields.set(field[1] ?? '', {
           isOptional: field[2] === '?',
@@ -37,19 +39,26 @@ const parseTypes = (source: string) => {
     }
     interfaces.set(match[1] ?? '', fields)
   }
-  for (const match of source.matchAll(/export const (\w+) = \{([^}]*)\} as const/g)) {
-    enums.set(
-      match[1] ?? '',
-      [...(match[2] ?? '').matchAll(/: '([^']*)'/g)].map((value) => value[1] ?? ''),
-    )
-  }
   for (const match of source.matchAll(/export type (\w+) = Record<string, never>/g)) {
     interfaces.set(match[1] ?? '', new Map())
   }
-  return { interfaces, enums }
+  return interfaces
 }
 
-const { interfaces, enums } = parseTypes(notesSource + scheduleSource + reviewSource + stopSource)
+const readEnums = (...modules: Record<string, unknown>[]) => {
+  const enums = new Map<string, readonly string[]>()
+  for (const mod of modules) {
+    for (const [name, value] of Object.entries(mod)) {
+      if (typeof value === 'object' && value !== null) {
+        enums.set(name, Object.values(value as Record<string, string>))
+      }
+    }
+  }
+  return enums
+}
+
+const interfaces = parseInterfaces(notesSource + scheduleSource + reviewSource)
+const enums = readEnums(notesWire, scheduleWire, reviewWire, stopWire)
 
 const check = (value: unknown, typeName: string, path: string, isRequest: boolean): string[] => {
   if (typeName === 'string') return typeof value === 'string' ? [] : [`${path}: not a string`]

@@ -43,10 +43,22 @@ const createClient = (vaults: Vault[] = [createVault()]) => {
   return client
 }
 
+const createUnavailableError = (message = 'offline') =>
+  Object.assign(new ReportedError(message), { code: 'unavailable' })
+
 const createModel = (client: ReturnType<typeof createClient>) =>
   useVaults({ client, now: () => NOW })
 
 describe('useVaults', () => {
+  it('starts with empty state, no error, and reachable identity before loading', () => {
+    const model = createModel(createClient())
+
+    expect(model.state.cloudVaults.value).toStrictEqual([])
+    expect(model.state.error.value).toBe('')
+    expect(model.state.warning.value).toBe('')
+    expect(model.state.isReachable.value).toBe(true)
+  })
+
   it('lists the vaults that are synced, then the vaults of the cloud that this device does not sync', async () => {
     const client = createClient([
       createVault({ id: 'a', name: 'Plain', state: 'notConnected' }),
@@ -75,6 +87,7 @@ describe('useVaults', () => {
       tone: 'ok',
       kind: 'ok',
       qualifier: 'Last sync 5 minutes ago',
+      canResolve: false,
       facts: [],
     })
   })
@@ -147,7 +160,13 @@ describe('useVaults', () => {
 
     await model.actions.load()
 
-    expect(model.state.rows.value.at(0)).toMatchObject({ progress: 0.5, isTransferring: true })
+    expect(model.state.rows.value.at(0)).toMatchObject({
+      tone: 'warning',
+      kind: 'syncing',
+      canResolve: false,
+      progress: 0.5,
+      isTransferring: true,
+    })
   })
 
   it('reaches the full progress when everything meant to download is downloaded', async () => {
@@ -180,6 +199,15 @@ describe('useVaults', () => {
     ]
 
     expect(getSyncPercent(vaults)).toBe(50)
+  })
+
+  it('ignores non-syncing vaults and returns zero when syncing total is zero', () => {
+    expect(
+      getSyncPercent([
+        createVault({ id: 'a', syncing: false, syncedBytes: 500, totalBytes: 500 }),
+        createVault({ id: 'b', syncing: true, syncedBytes: 0, totalBytes: 0 }),
+      ]),
+    ).toBe(0)
   })
 
   it('says a minute in the singular and just now for a fresh sync', async () => {
@@ -216,6 +244,7 @@ describe('useVaults', () => {
       tone: 'alarm',
       kind: 'conflict',
       qualifier: '2 notes changed on two devices',
+      canResolve: false,
     })
   })
 
@@ -254,13 +283,27 @@ describe('useVaults', () => {
   })
 
   it('offers the vaults of the identity that this device does not hold', async () => {
-    const model = createModel(createClient([createVault({ id: 'a' })]))
+    const model = createModel(
+      createClient([
+        createVault({ id: 'a', state: 'notConnected' }),
+        createVault({ id: 'b', state: 'connected' }),
+      ]),
+    )
 
     await model.actions.load()
 
     expect(model.state.cloudVaults.value.map((one) => one.name)).toStrictEqual(['Work'])
     expect(model.state.freeVaults.value.map((one) => one.id)).toStrictEqual(['a'])
     expect(model.state.canGetFromCloud.value).toBe(true)
+    expect(model.state.rows.value.at(1)).toMatchObject({
+      name: 'Work',
+      tone: 'warning',
+      kind: 'off',
+      qualifier: '',
+      isTransferring: false,
+      canResolve: false,
+      progress: null,
+    })
   })
 
   it('offers nothing when every vault of the identity is on this device', async () => {
@@ -292,12 +335,14 @@ describe('useVaults', () => {
 
     await model.actions.connectExisting('Test', 'aa11')
 
+    expect(client.getConnectPreview).toHaveBeenCalledWith({ vaultId: 'Test', remoteId: 'aa11' })
     expect(client.connectVault).toHaveBeenCalledWith({
       vaultId: 'Test',
       mode: 'existing',
       remoteId: 'aa11',
     })
     expect(client.listVaults).toHaveBeenCalled()
+    expect(model.state.error.value).toBe('')
   })
 
   it('keeps the message of a connection the backend refuses', async () => {
@@ -385,15 +430,53 @@ describe('useVaults', () => {
         state: 'connected',
         pausedDeletions: { count: 3, tracked: 9, direction: 'apply' },
       }),
+      createVault({
+        id: 'c',
+        state: 'connected',
+        pausedDeletions: null,
+      }),
     ])
     const model = createModel(client)
 
     await model.actions.load()
 
-    expect(model.state.rows.value.map((row) => [row.status, row.canResolve])).toStrictEqual([
-      ['Paused', true],
-      ['Paused', true],
-      ['Not syncing', false],
+    expect(
+      model.state.rows.value.map((row) => ({
+        status: row.status,
+        tone: row.tone,
+        kind: row.kind,
+        qualifier: row.qualifier,
+        canResolve: row.canResolve,
+      })),
+    ).toStrictEqual([
+      {
+        status: 'Paused',
+        tone: 'warning',
+        kind: 'syncing',
+        qualifier: '5 of 10 files are removed here',
+        canResolve: true,
+      },
+      {
+        status: 'Paused',
+        tone: 'warning',
+        kind: 'syncing',
+        qualifier: '3 of 9 files were removed on another device',
+        canResolve: true,
+      },
+      {
+        status: '',
+        tone: 'ok',
+        kind: 'ok',
+        qualifier: '',
+        canResolve: false,
+      },
+      {
+        status: 'Not syncing',
+        tone: 'warning',
+        kind: 'off',
+        qualifier: '',
+        canResolve: false,
+      },
     ])
   })
 
@@ -490,5 +573,122 @@ describe('useVaults', () => {
 
     expect(model.state.error.value).not.toContain('10.0.0.1')
     expect(model.state.error.value).not.toBe('')
+  })
+
+  it('marks the server unreachable with an empty error on unavailable failures across actions', async () => {
+    const client = createClient([createVault({ id: 'a', state: 'connected' })])
+    const model = createModel(client)
+    await model.actions.load()
+    expect(model.state.canGetFromCloud.value).toBe(true)
+
+    client.getConnectPreview.mockRejectedValueOnce(createUnavailableError())
+    await model.actions.connectExisting('a', 'aa11')
+    expect(model.state.isReachable.value).toBe(false)
+    expect(model.state.error.value).toBe('')
+    expect(model.state.canGetFromCloud.value).toBe(false)
+
+    await model.actions.load()
+    expect(model.state.isReachable.value).toBe(true)
+
+    client.connectVault.mockRejectedValueOnce(createUnavailableError())
+    await model.actions.connectExisting('a', 'aa11')
+    expect(model.state.isReachable.value).toBe(false)
+    expect(model.state.error.value).toBe('')
+
+    await model.actions.load()
+    expect(model.state.isReachable.value).toBe(true)
+
+    client.listVaults.mockRejectedValueOnce(createUnavailableError())
+    await model.actions.load()
+    expect(model.state.isReachable.value).toBe(false)
+    expect(model.state.error.value).toBe('')
+  })
+
+  it('keeps reachable true on non-unavailable errors during load, preview, and connect', async () => {
+    const client = createClient()
+    const model = createModel(client)
+
+    client.listVaults.mockRejectedValueOnce(new ReportedError('bad list'))
+    await model.actions.load()
+    expect(model.state.isReachable.value).toBe(true)
+    expect(model.state.error.value).toBe('bad list')
+
+    client.getConnectPreview.mockRejectedValueOnce(new ReportedError('bad preview'))
+    await model.actions.connectExisting('Test', 'aa11')
+    expect(model.state.isReachable.value).toBe(true)
+    expect(model.state.error.value).toBe('bad preview')
+
+    client.connectVault.mockRejectedValueOnce(new ReportedError('bad connect'))
+    await model.actions.connectExisting('Test', 'aa11')
+    expect(model.state.isReachable.value).toBe(true)
+    expect(model.state.error.value).toBe('bad connect')
+  })
+
+  it('clears a previous error when load, connect, resolve, stop, or delete succeeds', async () => {
+    const client = createClient([createVault({ id: 'a', state: 'connected' })])
+    const model = createModel(client)
+    const setError = async () => {
+      client.resolveDeletions.mockRejectedValueOnce(new ReportedError('prior'))
+      await model.actions.resolveDeletions('a', 'keep')
+      expect(model.state.error.value).toBe('prior')
+    }
+
+    await setError()
+    await model.actions.load()
+    expect(model.state.error.value).toBe('')
+
+    await setError()
+    client.getConnectPreview.mockResolvedValueOnce({ differCount: 2 })
+    await model.actions.connectExisting('a', 'aa11')
+    expect(model.state.error.value).toBe('')
+
+    await setError()
+    await model.actions.confirmConnect()
+    expect(model.state.error.value).toBe('')
+
+    await setError()
+    await model.actions.resolveDeletions('a', 'keep')
+    expect(model.state.error.value).toBe('')
+
+    await setError()
+    model.actions.askStop(model.state.rows.value[0]!)
+    await model.actions.confirmStop(false)
+    expect(model.state.error.value).toBe('')
+
+    await setError()
+    model.actions.askDelete(model.state.rows.value[1]!)
+    await model.actions.confirmDelete()
+    expect(model.state.error.value).toBe('')
+  })
+
+  it('cancels a pending cloud delete and records delete errors', async () => {
+    const client = createClient()
+    const model = createModel(client)
+    await model.actions.load()
+
+    model.actions.askDelete(model.state.rows.value[0]!)
+    model.actions.cancelDelete()
+    expect(model.state.pendingDelete.value).toBeNull()
+    await model.actions.confirmDelete()
+    expect(client.deleteCloudVault).not.toHaveBeenCalled()
+
+    client.deleteCloudVault.mockRejectedValueOnce(new ReportedError('cannot delete'))
+    model.actions.askDelete(model.state.rows.value[0]!)
+    await model.actions.confirmDelete()
+    expect(model.state.error.value).toBe('cannot delete')
+  })
+
+  it('does nothing when confirming without a pending action', async () => {
+    const client = createClient()
+    const model = createModel(client)
+
+    await model.actions.confirmStop(false)
+    await model.actions.confirmDelete()
+    await model.actions.confirmConnect()
+
+    expect(client.stopSyncingVault).not.toHaveBeenCalled()
+    expect(client.deleteCloudVault).not.toHaveBeenCalled()
+    expect(client.connectVault).not.toHaveBeenCalled()
+    expect(model.state.error.value).toBe('')
   })
 })

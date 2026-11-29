@@ -36,12 +36,24 @@ export const isMutatedSource = (path) =>
   !/(^|\/)(index|types|main)\.ts$/.test(path) &&
   /\/(src|frontend)\//.test(path)
 
+const GENERATED_GO = /^\/\/ Code generated .* DO NOT EDIT\.\r?$/m
+
+/** Whether Go source carries the generated-code header before its package clause. */
+export const isGeneratedGoSource = (source) => {
+  const pkg = source.search(/^\s*package\s+/m)
+  return GENERATED_GO.test(pkg === -1 ? source : source.slice(0, pkg))
+}
+
 /** Whether a repository path is Go source gomutants mutates. */
 export const isMutatedGo = (path) =>
   /\.go$/.test(path) &&
   !/_test\.go$/.test(path) &&
   !/(^|\/)testdata\//.test(path) &&
   !isTestSupport(path)
+
+/** Whether a tracked Go file is source gomutants mutates. */
+export const isMutatedGoFile = (repoPath) =>
+  isMutatedGo(repoPath) && !isGeneratedGoSource(readFileSync(join(root, repoPath), 'utf8'))
 
 const hash = (text) => {
   let value = 2166136261
@@ -119,7 +131,7 @@ const findGoTargets = (tracked) => {
   return modules
     .map((at) => {
       const files = tracked.filter((path) => path.endsWith('.go') && getOwner(path) === at)
-      const sources = files.filter(isMutatedGo)
+      const sources = files.filter(isMutatedGoFile)
       return {
         kind: 'go',
         at,

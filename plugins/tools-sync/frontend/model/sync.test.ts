@@ -1,6 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { VaultsClient } from '../api/vaults'
+import type { Vault, VaultsClient } from '../api/vaults'
+import { NO_TRANSFER } from '../ui/testing/vaultFixture'
 import { createSyncState } from './sync'
+
+const createVault = (patch: Partial<Vault> = {}): Vault => ({
+  id: 'v1',
+  name: 'Notes',
+  path: '/vaults/Notes',
+  state: 'connected',
+  lastSyncedAt: '',
+  conflictCount: 0,
+  remoteId: 'r1',
+  ...NO_TRANSFER,
+  ...patch,
+})
 
 type GetStatusResponse = Awaited<ReturnType<VaultsClient['getStatus']>>
 
@@ -29,6 +42,7 @@ describe('createSyncState', () => {
     const state = createSyncState(createClient(() => Promise.resolve(createStatus())))
 
     expect(state.phase.value).toBe('hidden')
+    expect(state.rows.value).toStrictEqual([])
   })
 
   it('is syncing until the first status arrives and then synced', async () => {
@@ -148,5 +162,57 @@ describe('createSyncState when the status cannot be read', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(state.phase.value).toBe('synced')
     state.stop()
+  })
+
+  it('tracks connected rows and percent, clears them on missing identity or error, and does not reschedule if stopped mid-poll', async () => {
+    let status = createStatus()
+    let fail = false
+    const client = createClient(() =>
+      fail ? Promise.reject(new Error('down')) : Promise.resolve(status),
+    )
+    client.listVaults.mockResolvedValue({
+      vaults: [
+        createVault({
+          id: 'a',
+          state: 'connected',
+          syncing: true,
+          syncedBytes: 50,
+          totalBytes: 100,
+        }),
+        createVault({ id: 'b', state: 'notConnected', syncing: false }),
+      ],
+    })
+    const state = createSyncState(client, 1000)
+
+    state.start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(state.phase.value).toBe('syncing')
+    expect(state.percent.value).toBe(50)
+    expect(state.rows.value.map((r) => r.id)).toStrictEqual(['a'])
+
+    status = createStatus({ hasIdentity: false })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(state.percent.value).toBeNull()
+    expect(state.rows.value).toStrictEqual([])
+
+    status = createStatus()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(state.percent.value).toBe(50)
+    expect(state.rows.value).toHaveLength(1)
+
+    fail = true
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(state.percent.value).toBeNull()
+    expect(state.rows.value).toStrictEqual([])
+    state.stop()
+
+    let finish!: (s: GetStatusResponse) => void
+    const deferredClient = createClient(() => new Promise((resolve) => (finish = resolve)))
+    const state2 = createSyncState(deferredClient, 1000)
+    state2.start()
+    state2.stop()
+    finish(createStatus())
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(deferredClient.getStatus).toHaveBeenCalledTimes(1)
   })
 })
