@@ -20,7 +20,8 @@ const eventuallyLimit = 10 * time.Second
 func (c *Computer) NewInviteDeps(hub *shareinvite.Hub) shareinvite.Deps {
 	return shareinvite.Deps{
 		Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Identity: c.Account,
-		Device: device.Host{}, Sharing: sharewire.NewFolderSharer(c.ShareDeps()), Receiving: sharewire.NewInvitationReceiver(c.ReceiveDeps()), Random: rand.Reader, Server: c.Server.URL, IsSameAddress: cloud.IsSameAddress, Hub: hub,
+		Device: device.Host{}, Sharing: sharewire.NewFolderSharer(c.ShareDeps()), Receiving: sharewire.NewInvitationReceiver(c.ReceiveDeps()),
+		Random: rand.Reader, Server: c.Server.URL, IsSameAddress: cloud.IsSameAddress, Hub: hub,
 	}
 }
 

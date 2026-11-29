@@ -316,8 +316,12 @@ func (c *Computer) SyncDeps() syncvault.Deps {
 		CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{},
 		Chain: c.Cloud, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, BlobDecoder: blobseal.Cipher{}, Crypto: c.Account, Identity: c.Account,
 		Host: c.Host, Notes: c.Notes, State: c.State, Progress: c.State, Health: c.NewHealth(), Clock: c.Clock, Random: rand.Reader, Subscriptions: c.getSubscriptions(), Shop: c.Cloud,
-		Pauses: c.State, Restore: syncvault.RestoreDeps{Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud)},
-		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, ShareRevisionFormat: cloud.RevisionFormat{}, ShareStates: c.State, Box: c.Account, Vaults: c.Vaults, Folders: c.Folders, Forget: c.State, Cloud: catalogSide, Challenges: c.Sessions, Locker: c.State,
+		Pauses: c.State, Restore: syncvault.RestoreDeps{
+			Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide,
+			CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud),
+		},
+		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, ShareRevisionFormat: cloud.RevisionFormat{}, ShareStates: c.State,
+		Box: c.Account, Vaults: c.Vaults, Folders: c.Folders, Forget: c.State, Cloud: catalogSide, Challenges: c.Sessions, Locker: c.State,
 	}
 }
 
@@ -373,14 +377,18 @@ func (c *Computer) DeleteDeps() deletions.Deps {
 
 func (c *Computer) PreviewDeps() preview.Deps {
 	return preview.Deps{
-		Heads: heads.New(heads.Deps{Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Crypto: c.Account, Identity: c.Account}),
-		Host:  c.Host,
+		Heads: heads.New(heads.Deps{
+			Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud,
+			Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Crypto: c.Account, Identity: c.Account,
+		}),
+		Host: c.Host,
 	}
 }
 
 func (c *Computer) RestoreDeps() restore.Deps {
 	return restore.Deps{
-		Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud, Identity: c.Account, Revisions: cloud.NewRevisions(c.Cloud),
+		Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{},
+		Chain: c.Cloud, Identity: c.Account, Revisions: cloud.NewRevisions(c.Cloud),
 		RevisionFormat: cloud.RevisionFormat{}, Blobs: cloud.NewBlobs(c.Cloud), Crypto: c.Account, Host: c.Host, State: c.State, Commit: commit.NewCommitRevisions(c.CommitDeps()),
 		Remove: commit.NewCommitRemovals(c.CommitDeps()), Clock: c.Clock,
 	}
@@ -419,14 +427,16 @@ func (c *Computer) LinkDeps() linkcourier.Deps {
 
 func (c *Computer) ShareDeps() share.Deps {
 	return share.Deps{
-		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Links: c.State, States: c.State,
+		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{},
+		Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Links: c.State, States: c.State,
 		Clock: c.Clock, Random: rand.Reader,
 	}
 }
 
 func (c *Computer) ReceiveDeps() receive.Deps {
 	return receive.Deps{
-		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{}, Opener: blobseal.Cipher{}, Crypto: c.Account, Box: c.Account, Identity: c.Account, Host: c.Host, Notes: c.Notes, Links: c.State,
+		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{}, Opener: blobseal.Cipher{},
+		Crypto: c.Account, Box: c.Account, Identity: c.Account, Host: c.Host, Notes: c.Notes, Links: c.State,
 		Records: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
 	}
 }
