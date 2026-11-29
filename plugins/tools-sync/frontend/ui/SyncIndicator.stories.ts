@@ -6,7 +6,7 @@ import { WORDS } from '../words'
 import SyncIndicator from './SyncIndicator.vue'
 import { NO_TRANSFER } from './testing/vaultFixture'
 import '../styles.css'
-import '../settings.css'
+import './settings.css'
 
 const createClient = (
   vaults: Awaited<ReturnType<VaultsClient['listVaults']>>['vaults'],

@@ -5,7 +5,7 @@ import GetVaultDialog from './GetVaultDialog.vue'
 import { decorateWithFrame } from './testing/storyFrame'
 import { NO_TRANSFER } from './testing/vaultFixture'
 import '../styles.css'
-import '../settings.css'
+import './settings.css'
 
 const vault = (id: string, state: Vault['state']): Vault => ({
   id,

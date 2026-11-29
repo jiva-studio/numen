@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test'
 import EndSyncDialog from './EndSyncDialog.vue'
 import { decorateWithFrame } from './testing/storyFrame'
 import '../styles.css'
-import '../settings.css'
+import './settings.css'
 
 const meta = {
   title: 'NumenSync/EndSyncDialog',

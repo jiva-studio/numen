@@ -10,7 +10,7 @@ import type {
 import { createSharesPage } from './sharesPage'
 import { decorateWithFrame } from './testing/storyFrame'
 import '../styles.css'
-import '../settings.css'
+import './settings.css'
 
 const OWNER = 'EEEE FFFF GGGG HHHH IIII'
 

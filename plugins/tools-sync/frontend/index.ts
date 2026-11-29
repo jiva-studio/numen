@@ -30,7 +30,6 @@ import { createSyncView } from './ui/syncStatusView'
 import VaultsView from './ui/VaultsView.vue'
 import { WORDS as words } from './words'
 import './styles.css'
-import './settings.css'
 
 export const SYNC_VIEW = 'sync'
 export const VAULTS_VIEW = 'vaults'

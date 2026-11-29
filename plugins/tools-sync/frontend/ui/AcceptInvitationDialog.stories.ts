@@ -6,7 +6,7 @@ import { createAcceptanceView } from '../model/acceptance'
 import AcceptInvitationDialog from './AcceptInvitationDialog.vue'
 import { decorateWithFrame } from './testing/storyFrame'
 import '../styles.css'
-import '../settings.css'
+import './settings.css'
 
 const LINK = 'numen-share:eyJ2IjoxfQ'
 const PREVIEW = {

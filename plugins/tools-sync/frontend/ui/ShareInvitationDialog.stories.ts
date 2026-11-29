@@ -8,7 +8,7 @@ import { createInvitationView } from '../model/invitation'
 import ShareInvitationDialog from './ShareInvitationDialog.vue'
 import { decorateWithFrame } from './testing/storyFrame'
 import '../styles.css'
-import '../settings.css'
+import './settings.css'
 
 type Reader = SharedFolder['readers'][number]
 

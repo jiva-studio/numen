@@ -202,11 +202,68 @@ describe("the rule on the window chrome", () => {
     assert.deepEqual(await lint("plugins/tools-sync/frontend/a.css", css), []);
   });
 
-  it("leaves the settings.css of a chrome plugin to the interface scale and keeps its other files", async () => {
+  it("judges a stylesheet and the style block of a component of a chrome plugin that nothing mounts", async () => {
     const css = "a { --h: 2rem; font-size: var(--numen-text-1); padding: calc(2 * var(--numen-inset)); }";
-    assert.deepEqual(await lint("plugins/tools-sync/frontend/settings.css", css), []);
     assert.deepEqual(await lint("plugins/tools-sync/frontend/styles.css", css), [...rejected, ...rejected, ...rejected]);
+    assert.deepEqual(await lint("plugins/tools-sync/frontend/settings.css", css), [...rejected, ...rejected, ...rejected]);
     assert.deepEqual(await lint("plugins/tools-sync/frontend/ui/Row.vue", "<template><p /></template>\n<style scoped>\np { --pad: 0.5rem; }\n</style>\n"), rejected);
+  });
+
+  describe("a plugin that draws a bar widget and a settings view", () => {
+    let root;
+    const write = (name, text) => {
+      fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+      fs.writeFileSync(path.join(root, name), text);
+    };
+    const css = "a { font-size: var(--numen-text-1); }";
+    const lintFile = async (name) => {
+      const { results } = await stylelint.lint({
+        code: fs.readFileSync(path.join(root, name), "utf8"),
+        codeFilename: path.join(root, name),
+        configBasedir: REPO_ROOT,
+        config: { plugins: config.plugins, rules: { "numen/chrome-fixed-size": [true, { slots: ["titleBar", "statusBar"], root: REPO_ROOT }] } },
+      });
+      return results[0].warnings.map((one) => one.rule);
+    };
+    const mount = ({ widget = "", page = "", entry = "" }) => {
+      write("plugins/p/manifest.json", JSON.stringify({ contributes: { slots: [{ slot: "titleBar.status", view: "bar" }] } }));
+      write(
+        "plugins/p/frontend/index.ts",
+        `import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\n${entry}export const BAR = 'bar'\nexport const activate = (plugin) => {\n  plugin.register.slotView({ id: BAR, component: Widget })\n  plugin.register.settingsView({ id: 'page', component: Page })\n}\n`,
+      );
+      write("plugins/p/frontend/ui/Widget.vue", `<script setup lang="ts">\n${widget}\n</script>\n<template><p /></template>\n`);
+      write("plugins/p/frontend/ui/Page.vue", `<script setup lang="ts">\n${page}\n</script>\n<template><p /></template>\n`);
+      for (const name of ["card.css", "shared.css", "settings.css"]) write(`plugins/p/frontend/ui/${name}`, css);
+    };
+    before(() => {
+      root = fs.mkdtempSync(path.join(os.tmpdir(), "chrome-plugin-"));
+    });
+    after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+    it("leaves to the interface scale a stylesheet only the settings view imports, whatever its name", async () => {
+      mount({ page: "import './card.css'\nimport './settings.css'" });
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), []);
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/settings.css"), []);
+    });
+
+    it("rejects a stylesheet the widget imports, whatever its name", async () => {
+      mount({ widget: "import './settings.css'", page: "import './card.css'" });
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/settings.css"), rejected);
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), []);
+    });
+
+    it("rejects a stylesheet both the widget and the settings view import, one the entry imports and one nothing imports", async () => {
+      mount({ widget: "import './shared.css'", page: "import './shared.css'\nimport './card.css'", entry: "import './card.css'\n" });
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/shared.css"), rejected);
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), rejected);
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/settings.css"), rejected);
+    });
+
+    it("judges every file when the entry does not register the views of the bar in a way that can be followed", async () => {
+      mount({ page: "import './card.css'" });
+      write("plugins/p/frontend/index.ts", "export const activate = (plugin) => plugin.register.slotView(make())\n");
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), rejected);
+    });
   });
 
   it("leaves a plugin outside the chrome alone", async () => {
