@@ -1,3 +1,4 @@
+import { effectScope } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import type { FolderSharesClient, ReceivedSharesClient, SharedFolder } from '../api/shares'
 import { createSharesView } from './shares'
@@ -43,6 +44,15 @@ const createClients = (shared: SharedFolder[] = [FOOD]) => {
 }
 
 describe('the page of the shared folders', () => {
+  it('starts empty with no error before loading', () => {
+    const { view } = createClients()
+
+    expect(view.gives).toStrictEqual([])
+    expect(view.receives).toStrictEqual([])
+    expect(view.error).toBe('')
+    expect(view.loadFailure).toBeNull()
+  })
+
   it('lists the folders shared by this identity with the devices that read them', async () => {
     const { view } = createClients()
 
@@ -119,19 +129,126 @@ describe('the page of the shared folders', () => {
     await view.confirmLeave()
 
     expect(received.leaveShare).not.toHaveBeenCalled()
+    expect(view.error).toBe('')
   })
 
-  it('is unavailable, with no error text, when the list fails, and recovers on the next load', async () => {
+  it.each(['stopSharing', 'removeAccess'] as const)(
+    'says the server is unreachable when %s fails with code unavailable',
+    async (action) => {
+      const { given, view } = createClients()
+      await view.load()
+      const failure = Object.assign(new ReportedError('down'), { code: 'unavailable' })
+      vi.mocked(given.stopShare).mockRejectedValueOnce(failure)
+      vi.mocked(given.removeReader).mockRejectedValueOnce(failure)
+
+      if (action === 'stopSharing') await view.stopSharing(view.gives[0]!)
+      else await view.removeAccess(view.gives[0]!, view.gives[0]!.devices[0]!)
+
+      expect(view.error).toBe("Can't reach the sync server")
+    },
+  )
+
+  it.each([
+    ['requirement_unmet', 'noIdentity', 'No identity on this device'],
+    ['unavailable', 'unreachable', "Can't reach the sync server"],
+    ['internal', 'other', 'The vault index is damaged'],
+  ])(
+    'names the failure of code %s as %s, with no error text, and recovers on the next load',
+    async (code, kind, text) => {
+      const { given, view } = createClients()
+      vi.mocked(given.listShares).mockRejectedValueOnce(
+        Object.assign(new ReportedError('The vault index is damaged'), { code }),
+      )
+
+      await view.load()
+
+      expect(view.loadFailure).toEqual({ kind, text })
+      expect(view.error).toBe('')
+
+      await view.load()
+
+      expect(view.loadFailure).toBeNull()
+    },
+  )
+
+  it('records action errors and clears them on a subsequent successful load', async () => {
     const { given, view } = createClients()
-    vi.mocked(given.listShares).mockRejectedValueOnce(new ReportedError('No identity'))
-
     await view.load()
 
-    expect(view.isUnavailable).toBe(true)
+    vi.mocked(given.stopShare).mockRejectedValueOnce(new ReportedError('cannot stop'))
+    await view.stopSharing(view.gives[0]!)
+    expect(view.error).toBe('cannot stop')
+
+    await view.load()
     expect(view.error).toBe('')
+  })
 
-    await view.load()
+  it('polls again while a shared folder is creating, and stops when idle or scope is disposed', async () => {
+    vi.useFakeTimers()
+    try {
+      const { given, received } = createClients([
+        FOOD,
+        { vaultId: 'v2', folder: 'Draft', state: 'creating', readers: [] },
+      ])
+      const scope = effectScope()
+      const view = scope.run(() => createSharesView({ given, received, refreshMs: 500 }))!
 
-    expect(view.isUnavailable).toBe(false)
+      await view.load()
+      expect(view.gives[1]?.isCreating).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(500)
+      expect(vi.mocked(given.listShares).mock.calls.length).toBe(2)
+
+      scope.stop()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(vi.mocked(given.listShares).mock.calls.length).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('polls again while a received share is receiving, and does not poll when all shares are settled', async () => {
+    vi.useFakeTimers()
+    try {
+      const { given, received } = createClients([FOOD])
+      vi.mocked(received.listReceived).mockResolvedValue([
+        {
+          vaultId: 'r1',
+          name: 'Plans',
+          ownerFingerprint: 'AAAA BBBB CCCC DDDD',
+          state: 'ended',
+          lastSyncedAt: '',
+        },
+        {
+          vaultId: 'r2',
+          name: 'Incoming',
+          ownerFingerprint: '1111 2222 3333 4444',
+          state: 'receiving',
+          lastSyncedAt: '',
+        },
+      ])
+      const view = createSharesView({ given, received, refreshMs: 500 })
+
+      await view.load()
+      await vi.advanceTimersByTimeAsync(500)
+      expect(vi.mocked(received.listReceived).mock.calls.length).toBe(2)
+
+      vi.mocked(received.listReceived).mockResolvedValue([
+        {
+          vaultId: 'r1',
+          name: 'Plans',
+          ownerFingerprint: 'AAAA BBBB CCCC DDDD',
+          state: 'ready',
+          lastSyncedAt: '',
+        },
+      ])
+      await vi.advanceTimersByTimeAsync(500)
+      const settledCalls = vi.mocked(received.listReceived).mock.calls.length
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(vi.mocked(received.listReceived).mock.calls.length).toBe(settledCalls)
+      view.stop()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

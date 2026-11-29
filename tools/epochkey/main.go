@@ -102,6 +102,7 @@ func runSignCert(args []string, out io.Writer, now func() time.Time) error {
 	rootPath := flags.String("root", "", "file of the private root key")
 	epochHex := flags.String("epoch-key", "", "public epoch key of the server, hex")
 	serial := flags.Uint64("serial", 0, "serial of the certificate, 1 or more; a new certificate takes a higher one")
+	// gomutants:disable-next-line INTEGER_DECREMENT reason="default 0 and -1 both fail the <= 0 check with the same error"
 	days := flags.Int("days", 0, "validity in days from now")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -156,6 +157,7 @@ func runVerifyCert(args []string, out io.Writer, now func() time.Time) error {
 	if err := epochtrust.VerifyCert([]ed25519.PublicKey{root}, cert, now()); err != nil {
 		return err
 	}
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="RFC3339 formats whole seconds, so 0ns and 1ns produce identical output"
 	_, err = fmt.Fprintf(out, "ok: serial %d, valid until %s\n", cert.Serial, time.Unix(cert.NotAfter, 0).UTC().Format(time.RFC3339))
 	return err
 }

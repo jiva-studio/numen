@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, before, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import stylelint from "stylelint";
 import config from "../../../../../stylelint.config.mjs";
 import { findScaledTokens, isTokenFile, readDeclaredTokens } from "../../../../lint-layers/stylelint-plugin.mjs";
@@ -200,6 +200,124 @@ describe("the rule on the window chrome", () => {
   it("accepts the chrome tokens, em and the colors", async () => {
     const css = "a { --h: calc(1.25 * var(--numen-chrome-unit)); --gap: 0.5em; font-size: var(--numen-chrome-text-2); color: var(--numen-ink); border-radius: var(--numen-radius-pill); }";
     assert.deepEqual(await lint("plugins/tools-sync/frontend/a.css", css), []);
+  });
+
+  describe("a plugin that draws a bar widget and a settings view", () => {
+    let root;
+    const write = (name, text) => {
+      fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+      fs.writeFileSync(path.join(root, name), text);
+    };
+    const css = "a { font-size: var(--numen-text-1); }";
+    const lintFile = async (name) => {
+      const { results } = await stylelint.lint({
+        code: fs.readFileSync(path.join(root, name), "utf8"),
+        codeFilename: path.join(root, name),
+        configBasedir: REPO_ROOT,
+        config: { plugins: config.plugins, ...(name.endsWith(".vue") ? { customSyntax: "postcss-html" } : {}), rules: { "numen/chrome-fixed-size": [true, { slots: ["titleBar", "statusBar"], root: REPO_ROOT }] } },
+      });
+      return results[0].warnings.map((one) => one.rule);
+    };
+    const mount = ({ widget = "", page = "", entry = "", widgetStyle = "" }) => {
+      write("plugins/p/manifest.json", JSON.stringify({ contributes: { slots: [{ slot: "titleBar.status", view: "bar" }] } }));
+      write("plugins/p/package.json", JSON.stringify({ main: "./frontend/index.ts" }));
+      write(
+        "plugins/p/frontend/index.ts",
+        `import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\n${entry}export const BAR = 'bar'\nexport const activate = (plugin) => {\n  plugin.register.slotView({ id: BAR, component: Widget })\n  plugin.register.settingsView({ id: 'page', component: Page })\n}\n`,
+      );
+      write("plugins/p/frontend/ui/Widget.vue", `<script setup lang="ts">\n${widget}\n</script>\n<template><p /></template>\n${widgetStyle}`);
+      write("plugins/p/frontend/ui/Page.vue", `<script setup lang="ts">\n${page}\n</script>\n<template><p /></template>\n`);
+      for (const name of ["card.css", "shared.css", "settings.css"]) write(`plugins/p/frontend/ui/${name}`, css);
+    };
+    beforeEach(() => {
+      root = fs.mkdtempSync(path.join(os.tmpdir(), "chrome-plugin-"));
+    });
+    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+    it("leaves to the interface scale a stylesheet only the settings view imports, whatever its name", async () => {
+      mount({ page: "import './card.css'\nimport './settings.css'" });
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), []);
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/settings.css"), []);
+    });
+
+    it("rejects a stylesheet the widget imports, whatever its name", async () => {
+      mount({ widget: "import './settings.css'", page: "import './card.css'" });
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/settings.css"), rejected);
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), []);
+    });
+
+    it("rejects a stylesheet the widget reaches through another stylesheet", async () => {
+      mount({ widget: "import './card.css'", page: "import './settings.css'" });
+      write("plugins/p/frontend/ui/card.css", "@import './shared.css';\n" + css);
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/shared.css"), rejected);
+    });
+
+    it("follows an @import of a bare name and of url() of a bare name, and ignores an external one", async () => {
+      for (const rule of ["@import 'shared.css';", "@import url('shared.css');", "@import url(shared.css);"]) {
+        mount({ widget: "import './card.css'", page: "import './shared.css'" });
+        write("plugins/p/frontend/ui/card.css", `${rule}\n@import url('https://example.com/a.css');\n@import 'data:text/css,a{}';\n${css}`);
+        assert.deepEqual(await lintFile("plugins/p/frontend/ui/shared.css"), rejected, rule);
+      }
+    });
+
+    const registerWrapped = (declaration) => {
+      mount({ page: "import './card.css'", widgetStyle: "<style>\np { --pad: 0.5rem; }\n</style>\n" });
+      write(
+        "plugins/p/frontend/index.ts",
+        `import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\nimport { wrap } from './ui/wrap.ts'\nexport const activate = (plugin, extra) => {\n  ${declaration}\n  plugin.register.slotView({ id: 'bar', component: wrap(component) })\n  plugin.register.settingsView({ id: 'page', component: Page })\n}\n`,
+      );
+      write("plugins/p/frontend/ui/wrap.ts", "export const wrap = (one) => one\n");
+    };
+
+    it("follows a local binding of the component to the module it takes the widget from", async () => {
+      registerWrapped("const component = Widget");
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/Widget.vue"), rejected);
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), []);
+    });
+
+    it("judges every file when a local binding of the component cannot be followed to an import", async () => {
+      for (const declaration of ["const { component } = extra", "const component = extra", "let component\n  component = Widget"]) {
+        registerWrapped(declaration);
+        assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), rejected, declaration);
+      }
+    });
+
+    it("rejects a stylesheet both the widget and the settings view import, one the entry imports and one nothing imports", async () => {
+      mount({ widget: "import './shared.css'", page: "import './shared.css'\nimport './card.css'", entry: "import './ui/card.css'\n" });
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/shared.css"), rejected);
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), rejected);
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/settings.css"), rejected);
+    });
+
+    it("rejects the style block of the widget and leaves to the interface scale the style block of the settings view", async () => {
+      mount({ widgetStyle: "<style>\np { --pad: 0.5rem; }\n</style>\n" });
+      write("plugins/p/frontend/ui/Page.vue", "<template><p /></template>\n<style>\np { --pad: 0.5rem; }\n</style>\n");
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/Widget.vue"), rejected);
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/Page.vue"), []);
+    });
+
+    it("judges every file when the entry does not register the views of the bar in a way that can be followed", async () => {
+      mount({ page: "import './card.css'" });
+      write("plugins/p/frontend/index.ts", "export const activate = (plugin) => plugin.register.slotView(make())\n");
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), rejected);
+    });
+
+    it("judges every file when the options of a view can be overridden by a spread, a computed key or an accessor", async () => {
+      for (const options of ["id: 'bar', component: Placeholder, ...extra", "...extra, id: 'bar', component: Placeholder", "id: 'bar', component: Placeholder, ['component']: extra", "id: 'bar', component: Placeholder, get component() { return extra }", "id: 'other', component: Placeholder, ...extra"]) {
+        mount({ page: "import './card.css'", widgetStyle: "<style>\np { --pad: 0.5rem; }\n</style>\n" });
+        write(
+          "plugins/p/frontend/index.ts",
+          `import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\nconst Placeholder = {}\nexport const activate = (plugin, extra) => {\n  plugin.register.slotView({ ${options} })\n  plugin.register.slotView({ id: 'bar', component: Widget })\n  plugin.register.settingsView({ id: 'page', component: Page })\n}\n`,
+        );
+        for (const name of ["Widget.vue", "card.css"]) assert.deepEqual(await lintFile(`plugins/p/frontend/ui/${name}`), rejected, options);
+      }
+    });
+
+    it("judges every file when the package declares no entry", async () => {
+      mount({ page: "import './card.css'" });
+      write("plugins/p/package.json", "{}");
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), rejected);
+    });
   });
 
   it("leaves a plugin outside the chrome alone", async () => {

@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, effectScope, h } from 'vue'
 import { mount } from '@vue/test-utils'
 import { asFailure, asValue, ReportedError, type PluginContext } from '@numen/plugin-sdk'
 import type { SubscriptionClient } from '../api/subscription'
 import { useSubscription } from './subscription'
+import { useSubscriptionSession } from './subscriptionSession'
 
 type SubscriptionResponse = Awaited<ReturnType<SubscriptionClient['getSubscription']>>
 
@@ -837,5 +838,184 @@ describe('useSubscription summary', () => {
 
     expect(some.subscription.summary.usedPercent.value).toBe(2)
     expect(over.subscription.summary.usedPercent.value).toBe(100)
+  })
+})
+
+describe('useSubscriptionSession edge cases', () => {
+  it('initializes server and plansProblem from defaults or settings and handles empty plans', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    client.listPlans.mockResolvedValueOnce([])
+    const { subscription } = mountSubscription(client)
+
+    expect(subscription.session.server.value).toBe('')
+    expect(subscription.session.plansProblem.value).toBe('')
+
+    await subscription.session.load()
+    expect(subscription.session.plansProblem.value).not.toBe('')
+
+    const withSettings = mountSubscription(createClient([ACTIVE_ON_PLUS]), createOpen(), {
+      settings: {
+        get: () => 'https://sync.example' as never,
+        onChange: () => ({ dispose: vi.fn() }),
+      },
+    })
+    expect(withSettings.subscription.session.server.value).toBe('https://sync.example')
+  })
+
+  it('works without isPaused and clears problem only when recovering from unreachable', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    const scope = effectScope()
+    const session = scope.run(() =>
+      useSubscriptionSession({
+        client,
+        openExternal: createOpen(),
+        refreshMs: NEVER,
+      }),
+    )!
+
+    await session.load()
+    expect(session.account.status.value).toBe('ready')
+
+    client.createPortalSession.mockRejectedValueOnce(new ReportedError('portal down'))
+    await session.actions.manage()
+    expect(session.problem.value).toBe('portal down')
+
+    await session.load()
+    expect(session.problem.value).toBe('portal down')
+
+    client.getSubscription.mockRejectedValueOnce(new ReportedError('offline'))
+    await session.load()
+    expect(session.account.status.value).toBe('unreachable')
+
+    await session.load()
+    expect(session.account.status.value).toBe('ready')
+    expect(session.problem.value).toBe('')
+    scope.stop()
+  })
+
+  it('loads plans only when transitioning to ready or when plans are empty', async () => {
+    const client = createClient([createResponse({ hasIdentity: false })])
+    const { subscription } = mountSubscription(client)
+
+    await subscription.session.load()
+    expect(subscription.session.account.status.value).toBe('noIdentity')
+    expect(client.listPlans).not.toHaveBeenCalled()
+
+    client.getSubscription.mockResolvedValue(ACTIVE_ON_PLUS)
+    await subscription.session.load()
+    expect(client.listPlans).toHaveBeenCalledTimes(1)
+
+    await subscription.session.load()
+    expect(client.listPlans).toHaveBeenCalledTimes(1)
+
+    client.getSubscription.mockRejectedValueOnce(new ReportedError('away'))
+    await subscription.session.load()
+    await subscription.session.load()
+    expect(client.listPlans).toHaveBeenCalledTimes(2)
+  })
+
+  it('reports background load errors triggered by settings change', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    let onServerChange: ((address: string) => void) | undefined
+    const scope = effectScope()
+    const session = scope.run(() =>
+      useSubscriptionSession({
+        client,
+        openExternal: createOpen(),
+        refreshMs: NEVER,
+        isPaused: () => {
+          throw new ReportedError('paused failure')
+        },
+        settings: {
+          get: () => '' as never,
+          onChange: (_key, cb) => {
+            onServerChange = cb as (address: string) => void
+            return { dispose: vi.fn() }
+          },
+        },
+      }),
+    )!
+
+    onServerChange?.('https://new.example')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(session.problem.value).toBe('paused failure')
+    scope.stop()
+  })
+
+  it('cancels prior refresh timers, skips tick while waiting, uses noIdentity interval, and stops on dispose', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    const disposeSettings = vi.fn()
+    const { subscription, wrapper } = mountSubscription(client, createOpen(), {
+      refreshMs: { noIdentity: 200, ready: 1000, unreachable: 5000 },
+      settings: {
+        get: () => '' as never,
+        onChange: () => ({ dispose: disposeSettings }),
+      },
+    })
+
+    await subscription.session.load()
+    await subscription.session.load()
+    client.getSubscription.mockClear()
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(client.getSubscription).toHaveBeenCalledTimes(1)
+
+    subscription.session.waiting.value = true
+    client.getSubscription.mockClear()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(client.getSubscription).not.toHaveBeenCalled()
+
+    subscription.session.waiting.value = false
+    client.getSubscription.mockResolvedValue(createResponse({ hasIdentity: false }))
+    await subscription.session.load()
+    client.getSubscription.mockClear()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(client.getSubscription).toHaveBeenCalledTimes(1)
+
+    wrapper.unmount()
+    expect(disposeSettings).toHaveBeenCalledTimes(1)
+    client.getSubscription.mockClear()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(client.getSubscription).not.toHaveBeenCalled()
+  })
+
+  it('does not schedule a refresh if disposed while load is in flight', async () => {
+    let finish!: (res: SubscriptionResponse) => void
+    const client = createClient([ACTIVE_ON_PLUS])
+    client.getSubscription.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    )
+    const { subscription, wrapper } = mountSubscription(client, createOpen(), {
+      refreshMs: { noIdentity: 200, ready: 500, unreachable: 5000 },
+    })
+
+    const loading = subscription.session.load()
+    wrapper.unmount()
+    finish(ACTIVE_ON_PLUS)
+    await loading
+
+    client.getSubscription.mockClear()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(client.getSubscription).not.toHaveBeenCalled()
+  })
+
+  it('returns reachability from readIfReachable and handles change error codes and clearing', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    const { subscription } = mountSubscription(client)
+
+    expect(await subscription.session.readIfReachable()).toBe(true)
+
+    client.getSubscription.mockRejectedValueOnce(new ReportedError('offline'))
+    expect(await subscription.session.readIfReachable()).toBe(false)
+
+    client.getSubscription.mockClear()
+    client.changePlan.mockRejectedValueOnce(createFailure('internal', 'server error'))
+    await subscription.session.actions.change('pro')
+    expect(subscription.session.problem.value).toBe('server error')
+    expect(client.getSubscription).not.toHaveBeenCalled()
+
+    await subscription.session.actions.change('pro')
+    expect(subscription.session.problem.value).toBe('')
   })
 })

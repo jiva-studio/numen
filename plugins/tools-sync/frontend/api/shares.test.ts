@@ -76,4 +76,14 @@ describe('the client of the sharing methods', () => {
 
     await expect(folder.stopShare({ vaultId: 'v1', folder: 'Food' })).rejects.toThrow('No identity')
   })
+
+  it('carries the code of a failed call', async () => {
+    const { folder } = createClients(() =>
+      Response.json({ code: 'unavailable', message: 'offline' }, { status: 503 }),
+    )
+
+    await expect(folder.stopShare({ vaultId: 'v1', folder: 'Food' })).rejects.toMatchObject({
+      code: 'unavailable',
+    })
+  })
 })

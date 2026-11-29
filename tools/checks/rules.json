@@ -1442,8 +1442,12 @@
         "libs/**/*.vue",
         "package.json",
         "plugins/**/*.css",
+        "plugins/**/*.ts",
         "plugins/**/*.vue",
+        "plugins/**/manifest.json",
+        "plugins/**/package.json",
         "stylelint.config.mjs",
+        "tools/lint-layers/chromeMounts.mjs",
         "tools/lint-layers/stylelint-plugin.mjs"
       ],
       "tags": [
@@ -1784,6 +1788,7 @@
     {
       "name": "stylelint/style-declaration",
       "paths": [
+        "tools/lint-layers/chromeMounts.mjs",
         "tools/lint-layers/stylelint-plugin.mjs",
         "stylelint.config.mjs"
       ],
