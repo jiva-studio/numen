@@ -38,7 +38,7 @@ func parseOptions() options {
 	flag.StringVar(&o.keyFile, "app-private-key-file", "", "private key file of the GitHub App")
 	flag.StringVar(&o.image, "image", "", "virtual machine to clone for every job")
 	flag.StringVar(&o.imagePrefix, "image-prefix", "", "clone the last virtual machine whose name starts with this")
-	flag.StringVar(&o.guestOS, "guest-os", "posix", "windows or posix")
+	flag.StringVar(&o.guestOS, "guest-os", "posix", "windows, macos or posix")
 	flag.StringVar(&o.runnerDir, "runner-dir", "", "folder of the runner inside the guest")
 	flag.StringVar(&o.guestHome, "guest-home", "", "home folder of the user inside a Windows guest")
 	flag.StringVar(&o.sshKey, "ssh-key", "", "private key that opens the guest")
@@ -62,8 +62,8 @@ func (o options) validate() error {
 	if (o.image == "") == (o.imagePrefix == "") {
 		return fmt.Errorf("give exactly one of -image and -image-prefix")
 	}
-	if o.guestOS != "windows" && o.guestOS != "posix" {
-		return fmt.Errorf("-guest-os is windows or posix")
+	if o.guestOS != "windows" && o.guestOS != "posix" && o.guestOS != "macos" {
+		return fmt.Errorf("-guest-os is windows, macos or posix")
 	}
 	if o.guestOS == "windows" && o.guestHome == "" {
 		return fmt.Errorf("-guest-home is required for a Windows guest")
@@ -134,7 +134,7 @@ func serve(o options) error {
 	}
 	defer session.Close(context.WithoutCancel(ctx))
 
-	var guest Guest = PosixGuest{RunnerDir: o.runnerDir}
+	var guest Guest = PosixGuest{RunnerDir: o.runnerDir, InSession: o.guestOS == "macos"}
 	if o.guestOS == "windows" {
 		guest = WindowsGuest{RunnerDir: o.runnerDir, Home: o.guestHome, User: o.sshUser}
 	}

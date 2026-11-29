@@ -53,19 +53,24 @@ func (g WindowsGuest) IsRunnerDone(ctx context.Context, backend Backend, instanc
 
 type PosixGuest struct {
 	RunnerDir string
+	InSession bool
 }
 
 func (g PosixGuest) StartRunner(ctx context.Context, backend Backend, instance Instance, jitConfig string) error {
-	script := fmt.Sprintf(`cat > /tmp/jit.txt && nohup sh -c '
-		export ACTIONS_RUNNER_INPUT_JITCONFIG=$(cat /tmp/jit.txt)
-		rm -f /tmp/jit.txt
-		cd %s && ./run.sh
-		touch /tmp/runner-done
-	' > /tmp/runner.log 2>&1 &`, g.RunnerDir)
+	launch := fmt.Sprintf(`export ACTIONS_RUNNER_INPUT_JITCONFIG=$(cat /tmp/jit.txt); rm -f /tmp/jit.txt; cd %s && ./run.sh; touch /tmp/runner-done`, g.RunnerDir)
+	background := "nohup sh -c " + shellQuote(launch) + " > /tmp/runner.log 2>&1 &"
+	script := "cat > /tmp/jit.txt && " + background
+	if g.InSession {
+		script = "cat > /tmp/jit.txt && sudo launchctl asuser \"$(id -u)\" sh -c " + shellQuote(background)
+	}
 	if out, err := backend.RunCommand(ctx, instance, script, jitConfig); err != nil {
 		return fmt.Errorf("start the runner: %w: %s", err, strings.TrimSpace(out))
 	}
 	return nil
+}
+
+func shellQuote(text string) string {
+	return "'" + strings.ReplaceAll(text, "'", `'\''`) + "'"
 }
 
 func (g PosixGuest) IsRunnerDone(ctx context.Context, backend Backend, instance Instance) (bool, error) {
