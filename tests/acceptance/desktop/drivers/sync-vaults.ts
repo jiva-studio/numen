@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, type Locator } from 'playwright/test'
+import type { JsonObject } from '../../../e2e/desktop/tests/support/json.js'
 import { callRPC, listVaults } from '../../../e2e/desktop/tests/support/vault.js'
 import type { ApplicationDriver } from './application.js'
 import type { Scenario } from './scenario.js'
@@ -65,6 +66,21 @@ export class SyncVaultsDriver {
 
   /** Opens the dialog "Get a vault from the cloud" and expects the vault of the identity in it, then closes it. */
   async expectCanConnectTo(vault: string, synced: string): Promise<void> {
+    // The dialog reads the catalog once when it opens.
+    await expect
+      .poll(
+        async () => {
+          const response = await this.scenario.page.request.post('/md.numen.tools.sync/ListRemoteVaults', {
+            data: {},
+            timeout: SYNC_LIMIT_MS,
+          })
+          return response.ok() ? ((await response.json()) as JsonObject) : null
+        },
+        { message: `the cloud catalog lists the vault "${synced}" for this computer`, timeout: SYNC_LIMIT_MS },
+      )
+      .toMatchObject({
+        vaults: expect.arrayContaining([expect.objectContaining({ name: synced, isConnected: false })]),
+      })
     const dialog = await this.openCloud()
     await (await this.getVaultChoice(dialog, CLOUD_VAULT, synced)).click({ timeout: SYNC_LIMIT_MS })
     await (await this.getVaultChoice(dialog, DEVICE_VAULT, vault)).click()
