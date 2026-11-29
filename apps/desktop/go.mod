@@ -20,7 +20,7 @@ require (
 )
 
 require (
-	cel.dev/cel-go v0.33.2 // indirect
+	cel.dev/cel-go v0.33.4 // indirect
 	cel.dev/expr v0.25.1 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
 	github.com/coder/websocket v1.8.14 // indirect
@@ -29,7 +29,7 @@ require (
 	github.com/go-ole/go-ole v1.3.0 // indirect
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/jiva-studio/numen/libs/shared/protocol v0.0.0 // indirect
+	github.com/jiva-studio/numen/libs/shared/protocol v0.0.0
 	github.com/jiva-studio/numen/libs/shared/rerank v0.0.0 // indirect
 	github.com/kr/text v0.2.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
@@ -38,7 +38,7 @@ require (
 	go.yaml.in/yaml/v3 v3.0.4 // indirect
 	golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f // indirect
 	golang.org/x/sys v0.50.0
-	golang.org/x/term v0.46.0 // indirect
+	golang.org/x/term v0.48.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20240826202546-f6391c0de4c7 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20240826202546-f6391c0de4c7 // indirect
 	modernc.org/libc v1.80.1 // indirect
@@ -57,6 +57,12 @@ require (
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0
 	github.com/zalando/go-keyring v0.2.8
+)
+
+require (
+	github.com/go-pdf/fpdf v0.9.0 // indirect
+	github.com/jiva-studio/numen/libs/shared/licensing v0.0.0-20261127113406-6f5033c49490 // indirect
+	rsc.io/qr v0.2.0 // indirect
 )
 
 replace github.com/jiva-studio/numen/libs/plugin/catalog => ../../libs/plugin/catalog
