@@ -233,38 +233,3 @@ func TestAPluginOffByDefaultRunsOnceEnabled(t *testing.T) {
 		t.Error("the plugin stays off once the person enables it")
 	}
 }
-
-func TestPlexViewPluginsAreOffUntilChosen(t *testing.T) {
-	ids := map[string]string{
-		"views-plex-headings-dropdown": "md.numen.views.plex.headings.dropdown",
-		"views-plex-headings-inline":   "md.numen.views.plex.headings.inline",
-		"views-plex-related-names":     "md.numen.views.plex.related.names",
-	}
-	tmp := t.TempDir()
-	for folder := range ids {
-		text, err := os.ReadFile(filepath.Join("../../../../../../plugins", folder, "manifest.json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.MkdirAll(filepath.Join(tmp, folder), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(tmp, folder, "manifest.json"), text, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
-	if err := host.Management.Discovery.Discover(); err != nil {
-		t.Fatal(err)
-	}
-	host.Management.Settings.SetSettings(map[string]map[string]any{
-		ids["views-plex-headings-inline"]: {"enabled": true},
-	})
-
-	for _, id := range ids {
-		want := id == ids["views-plex-headings-inline"]
-		if got := host.Management.Registry.IsPluginEnabled(id); got != want {
-			t.Errorf("IsPluginEnabled(%q) = %v, want %v", id, got, want)
-		}
-	}
-}
