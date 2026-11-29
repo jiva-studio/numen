@@ -160,3 +160,20 @@ func TestMoveCheckedFile_RefusesAFolderForAFileBaseline(t *testing.T) {
 		t.Errorf("shopping list = %q, want milk", got)
 	}
 }
+
+func TestRemoveCheckedFile_RefusesAFolder(t *testing.T) {
+	t.Parallel()
+	const path = "Food/Shopping list.md"
+	c := openChangeFixture(t, map[string]string{path: "milk"})
+	remove := c.remove()
+	checked := note.NewRemoveChecked(note.NewRemoveFile(&remove, nil), vaultreader.Readers{})
+
+	count, err := checked.Execute(t.Context(), c.vault, "Food", nil)
+
+	if count != 0 || !errors.Is(err, edit.ErrNotANote) {
+		t.Fatalf("remove returned count %d and error %v, want no removal and ErrNotANote", count, err)
+	}
+	if got := c.read(t, path); got != "milk" {
+		t.Errorf("shopping list = %q, want milk", got)
+	}
+}
