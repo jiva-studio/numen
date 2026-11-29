@@ -288,14 +288,14 @@ const PHONE = createGraph([
   node('second-law', 'The second law', 'child'),
   node('heat-death', 'Heat death', 'child'),
   node('free-energy', 'Free energy', 'child'),
-  node('demon', "Maxwell's demon", 'jump'),
+  node('boltzmann', "Boltzmann's constant", 'child'),
 ])
 
 /** The plex of a note on a phone, shown on the Numen Sync page beside the window. */
 export const OnAPhone: Story = {
   tags: ['screenshot'],
   parameters: {
-    screenshot: [{ name: 'sync-phone', plugin: 'tools-sync', width: 390, height: 844 }],
+    screenshot: [{ name: 'sync-phone', plugin: 'tools-sync', width: 300, height: 640 }],
   },
   render: () => ({
     components: { Plex },
