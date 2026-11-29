@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
 
 // CommitStatus is how the server took a file.
@@ -83,19 +82,6 @@ type Move struct {
 type RemoveInput struct {
 	Vault   Vault
 	Records []FileRecord
-}
-
-// Outcome is what became of one file. Head is the head of the file the server holds for ParentMismatch and for
-// PathTaken, and ExistingFileID is the file that has the path for PathTaken. Record is what this device keeps of a
-// Committed file.
-type Outcome struct {
-	Path           string
-	Status         CommitStatus
-	FileID         []byte
-	RevID          []byte
-	Head           *syncv1.StoredRevision
-	ExistingFileID []byte
-	Record         FileRecord
 }
 
 // ScanInput is the vault, the hash each synced file had when both computers last agreed, by path, and the records.
@@ -225,6 +211,13 @@ type Approval struct {
 	Choice    Choice    `json:"choice"`
 	Files     []Removal `json:"files"`
 	GivenAt   time.Time `json:"givenAt"`
+}
+
+// BlobReservation identifies a blob and the URL for sending its body in one request.
+type BlobReservation struct {
+	ID   []byte
+	URL  string
+	Size uint64
 }
 
 // Upload is one reservation on the server: its blob, the size of its parts and the parts the server holds. URL is

@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -18,17 +16,17 @@ type CommitMoves struct{ deps Deps }
 // NewCommitMoves returns the use case over the dependencies.
 func NewCommitMoves(deps Deps) *CommitMoves { return &CommitMoves{deps: deps} }
 
-// Execute commits the moves in batches of note.MovedBatchFiles, each batch in one call, and returns one outcome for
+// Execute commits the moves in batches of note.MaxBatchRevisions, each batch in one call, and returns one outcome for
 // each move, in order.
-func (u *CommitMoves) Execute(ctx context.Context, in ports.MoveInput) ([]transfer.Outcome, error) {
+func (u *CommitMoves) Execute(ctx context.Context, in ports.MoveInput) ([]ports.CommitOutcome, error) {
 	author, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return nil, err
 	}
-	outcomes := make([]transfer.Outcome, 0, len(in.Moves))
-	for start := 0; start < len(in.Moves); start += note.MovedBatchFiles {
-		batch := in.Moves[start:min(start+note.MovedBatchFiles, len(in.Moves))]
-		revisions := make([]*syncv1.Revision, len(batch))
+	outcomes := make([]ports.CommitOutcome, 0, len(in.Moves))
+	for start := 0; start < len(in.Moves); start += note.MaxBatchRevisions {
+		batch := in.Moves[start:min(start+note.MaxBatchRevisions, len(in.Moves))]
+		revisions := make([]*note.Revision, len(batch))
 		for i, move := range batch {
 			if revisions[i], err = u.build(ctx, in, author.DeviceSignKey, move); err != nil {
 				return nil, err
@@ -50,7 +48,7 @@ func (u *CommitMoves) Execute(ctx context.Context, in ports.MoveInput) ([]transf
 	return outcomes, nil
 }
 
-func (u *CommitMoves) build(ctx context.Context, in ports.MoveInput, author []byte, move transfer.Move) (*syncv1.Revision, error) {
+func (u *CommitMoves) build(ctx context.Context, in ports.MoveInput, author []byte, move transfer.Move) (*note.Revision, error) {
 	vault := in.Vault
 	record := move.Record
 	key, err := u.deps.Crypto.OpenData(ctx, note.GetRecordKeyContext(vault.ID, record.FileID), record.SealedKey)
@@ -63,17 +61,12 @@ func (u *CommitMoves) build(ctx context.Context, in ports.MoveInput, author []by
 	if err != nil {
 		return nil, err
 	}
-	revision := &syncv1.Revision{
-		VaultId: vault.ID, FileId: record.FileID, ParentRev: record.HeadRev, BlobId: record.BlobID, BlobHash: record.BlobHash, BlobSize: record.BlobSize,
-		EncMeta: sealed.encoded, PathHash: note.HashPath(vault.Key, move.To), ShareRootId: sealed.shareID, AuthorDeviceSignKey: author, Epoch: sealed.epoch, FileVersion: record.Version + 1,
+	revision := &note.Revision{
+		VaultID: vault.ID, FileID: record.FileID, ParentID: record.HeadRev, BlobID: record.BlobID, BlobHash: record.BlobHash, BlobSize: record.BlobSize,
+		EncryptedMeta: sealed.encoded, PathHash: note.HashPath(vault.Key, move.To), ShareRootID: sealed.shareID,
+		IsDeleted: false, Epoch: sealed.epoch, AuthorKey: author, Signature: nil, FileVersion: record.Version + 1,
 	}
-	return revision, u.sign(ctx, revision)
-}
-
-func (u *CommitMoves) sign(ctx context.Context, revision *syncv1.Revision) error {
-	signature, err := u.deps.Identity.SignAsDevice(ctx, syncprotocol.GetRevisionMessage(revision))
-	revision.Signature = signature
-	return err
+	return revision, u.deps.signRevision(ctx, revision)
 }
 
 // CommitRemovals commits the removal of files as tombstones: no blob, no metadata.
@@ -82,26 +75,25 @@ type CommitRemovals struct{ deps Deps }
 // NewCommitRemovals returns the use case over the dependencies.
 func NewCommitRemovals(deps Deps) *CommitRemovals { return &CommitRemovals{deps: deps} }
 
-// Execute commits the removals in batches of syncprotocol.MaxBatchRevisions and returns one outcome for each.
-func (u *CommitRemovals) Execute(ctx context.Context, in transfer.RemoveInput) ([]transfer.Outcome, error) {
+// Execute commits the removals in batches of note.MaxBatchRevisions and returns one outcome for each.
+func (u *CommitRemovals) Execute(ctx context.Context, in transfer.RemoveInput) ([]ports.CommitOutcome, error) {
 	author, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return nil, err
 	}
-	outcomes := make([]transfer.Outcome, 0, len(in.Records))
-	for start := 0; start < len(in.Records); start += syncprotocol.MaxBatchRevisions {
-		batch := in.Records[start:min(start+syncprotocol.MaxBatchRevisions, len(in.Records))]
-		revisions := make([]*syncv1.Revision, len(batch))
+	outcomes := make([]ports.CommitOutcome, 0, len(in.Records))
+	for start := 0; start < len(in.Records); start += note.MaxBatchRevisions {
+		batch := in.Records[start:min(start+note.MaxBatchRevisions, len(in.Records))]
+		revisions := make([]*note.Revision, len(batch))
 		for i, record := range batch {
-			revisions[i] = &syncv1.Revision{
-				VaultId: in.Vault.ID, FileId: record.FileID, ParentRev: record.HeadRev, Deleted: true, FileVersion: record.Version + 1,
-				PathHash: note.HashPath(in.Vault.Key, record.Path), AuthorDeviceSignKey: author.DeviceSignKey,
+			revisions[i] = &note.Revision{
+				VaultID: in.Vault.ID, FileID: record.FileID, ParentID: record.HeadRev, BlobID: nil, BlobHash: nil, BlobSize: 0,
+				EncryptedMeta: nil, PathHash: note.HashPath(in.Vault.Key, record.Path), ShareRootID: nil,
+				IsDeleted: true, Epoch: 0, AuthorKey: author.DeviceSignKey, Signature: nil, FileVersion: record.Version + 1,
 			}
-			signature, err := u.deps.Identity.SignAsDevice(ctx, syncprotocol.GetRevisionMessage(revisions[i]))
-			if err != nil {
+			if err := u.deps.signRevision(ctx, revisions[i]); err != nil {
 				return nil, err
 			}
-			revisions[i].Signature = signature
 		}
 		done, err := commitBatch(ctx, u.deps, in.Vault, revisions)
 		if err != nil {
@@ -115,27 +107,27 @@ func (u *CommitRemovals) Execute(ctx context.Context, in transfer.RemoveInput) (
 	return outcomes, nil
 }
 
-func commitBatch(ctx context.Context, deps Deps, vault transfer.Vault, revisions []*syncv1.Revision) ([]transfer.Outcome, error) {
-	response, err := deps.Revisions.CommitRevisions(ctx, vault.ID, revisions)
+func commitBatch(ctx context.Context, deps Deps, vault transfer.Vault, revisions []*note.Revision) ([]ports.CommitOutcome, error) {
+	response, err := deps.Revisions.Commit(ctx, vault.ID, revisions)
 	if err != nil {
 		return nil, err
 	}
-	if response.GetCommitted() && len(response.GetRevisions()) != len(revisions) {
-		return nil, fmt.Errorf("%w: %d stored revisions for %d items", errUnexpectedAnswer, len(response.GetRevisions()), len(revisions))
+	if response.IsCommitted && len(response.Revisions) != len(revisions) {
+		return nil, fmt.Errorf("%w: %d stored revisions for %d items", errUnexpectedAnswer, len(response.Revisions), len(revisions))
 	}
-	outcomes := make([]transfer.Outcome, len(revisions))
+	outcomes := make([]ports.CommitOutcome, len(revisions))
 	for i, revision := range revisions {
-		outcomes[i] = transfer.Outcome{
-			Path: "", Status: transfer.Committed, FileID: revision.GetFileId(), RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord(),
+		outcomes[i] = ports.CommitOutcome{
+			Path: "", Status: transfer.Committed, FileID: revision.FileID, RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord(),
 		}
-		if response.GetCommitted() {
-			outcomes[i].RevID = response.GetRevisions()[i].GetRevId()
+		if response.IsCommitted {
+			outcomes[i].RevID = response.Revisions[i].GetID()
 			continue
 		}
 		outcomes[i].Status = transfer.ParentMismatch
-		if conflict := findConflict(response.GetConflicts(), revision.GetFileId()); conflict != nil {
-			outcomes[i].Head, outcomes[i].ExistingFileID = conflict.GetHead(), conflict.GetExistingFileId()
-			if conflict.GetKind() == syncv1.ConflictKind_CONFLICT_KIND_PATH_TAKEN {
+		if conflict := findConflict(response.Conflicts, revision.FileID); conflict != nil {
+			outcomes[i].Head, outcomes[i].ExistingFileID = conflict.Head, conflict.ExistingFileID
+			if conflict.Kind == note.ConflictPathTaken {
 				outcomes[i].Status = transfer.PathTaken
 			}
 		}

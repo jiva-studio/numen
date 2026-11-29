@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
@@ -22,9 +23,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/sharewire"
 )
 
-// Deps are the dependencies of a pass and what the transfers of files of any size need besides. Downloads is optional and, when set, the pass uses it instead of its own, so that a fetch on demand and the pass share its holds.
+// Deps configure a sync pass and its file transfers. Downloads can share staging with fetch on demand.
 type Deps struct {
 	syncvault.Deps
+	RevisionWriter  ports.RevisionWriter
+	RevisionFormat  note.RevisionFormat
+	BlobUploader    ports.BlobUploader
 	BlobEncoder     ports.BlobEncoder
 	Uploads         ports.Uploads
 	UploadEntries   ports.UploadEntries
@@ -76,7 +80,8 @@ func NewSyncVaultReading(deps Deps, shares syncvault.SharesReader) *syncvault.Sy
 	})
 	guard := NewGuard(deps)
 	commitDeps := commit.Deps{
-		Revisions: deps.Revisions, Blobs: deps.Blobs, Sealer: deps.BlobEncoder, Identity: deps.Identity, Crypto: deps.Crypto, Uploads: uploads, Random: deps.Random,
+		Revisions: deps.RevisionWriter, Format: deps.RevisionFormat, Blobs: deps.BlobUploader, Sealer: deps.BlobEncoder,
+		Identity: deps.Identity, Crypto: deps.Crypto, Uploads: uploads, Random: deps.Random,
 	}
 	recovery := restore.Deps{
 		Address: deps.Restore.Address, Epochs: deps.Restore.Epochs, Mirror: deps.Restore.Mirror,

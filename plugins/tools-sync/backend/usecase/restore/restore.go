@@ -26,12 +26,12 @@ var ErrForeignJournal = domain.ErrForeignJournal
 
 // Committer commits notes to the server.
 type Committer interface {
-	Execute(ctx context.Context, in ports.CommitInput) ([]transfer.Outcome, error)
+	Execute(ctx context.Context, in ports.CommitInput) ([]ports.CommitOutcome, error)
 }
 
 // Remover commits the removal of notes to the server.
 type Remover interface {
-	Execute(ctx context.Context, in transfer.RemoveInput) ([]transfer.Outcome, error)
+	Execute(ctx context.Context, in transfer.RemoveInput) ([]ports.CommitOutcome, error)
 }
 
 // Deps are what the use cases need. Address is the address of the server, the name its key is pinned under.

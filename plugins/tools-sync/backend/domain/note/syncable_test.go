@@ -88,7 +88,7 @@ func TestLimits_HaveTheValuesOfTheSpecification(t *testing.T) {
 		"MassDeleteRatio":    {note.MassDeleteRatio, 30},
 		"MassDeleteMinFiles": {note.MassDeleteMinFiles, 5},
 		"BatchFiles":         {note.BatchFiles, 100},
-		"MovedBatchFiles":    {note.MovedBatchFiles, 5000},
+		"MaxBatchRevisions":  {note.MaxBatchRevisions, 5000},
 	} {
 		if one[0] != one[1] {
 			t.Errorf("%s = %d, want %d", name, one[0], one[1])

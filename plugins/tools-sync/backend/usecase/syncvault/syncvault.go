@@ -31,12 +31,6 @@ type Progress interface {
 	ports.Sightings
 }
 
-// Blobs are the blobs on the server.
-type Blobs interface {
-	ports.BlobUploader
-	ports.BlobDownloader
-}
-
 // Deps are what a pass needs.
 type Deps struct {
 	Catalog       ports.Catalog
@@ -44,7 +38,7 @@ type Deps struct {
 	CatalogFormat vaultlink.CatalogFormat
 	Chain         ports.Chain
 	Revisions     ports.Revisions
-	Blobs         Blobs
+	Blobs         ports.BlobDownloader
 	BlobDecoder   ports.BlobDecoder
 	Crypto        ports.Crypto
 	Identity      ports.Identity
@@ -104,11 +98,11 @@ type Detector interface {
 }
 
 type MoveCommitter interface {
-	Execute(ctx context.Context, in ports.MoveInput) ([]transfer.Outcome, error)
+	Execute(ctx context.Context, in ports.MoveInput) ([]ports.CommitOutcome, error)
 }
 
 type RemovalCommitter interface {
-	Execute(ctx context.Context, in transfer.RemoveInput) ([]transfer.Outcome, error)
+	Execute(ctx context.Context, in transfer.RemoveInput) ([]ports.CommitOutcome, error)
 }
 
 // Guard reports whether a pass may send removals.
@@ -118,7 +112,7 @@ type Guard interface {
 
 // Committer commits files to the server.
 type Committer interface {
-	Execute(ctx context.Context, in ports.CommitInput) ([]transfer.Outcome, error)
+	Execute(ctx context.Context, in ports.CommitInput) ([]ports.CommitOutcome, error)
 }
 
 // SubscriptionReader reads the subscription of the account from the server.

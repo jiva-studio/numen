@@ -7,11 +7,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 type batchRun struct {
@@ -32,17 +31,17 @@ type sealedMeta struct {
 type sealedNote struct {
 	index    int
 	blob     []byte
-	revision *syncv1.Revision
+	revision *note.Revision
 	record   transfer.FileRecord
 }
 
-func (r *batchRun) execute(ctx context.Context, files []transfer.File) ([]transfer.Outcome, error) {
-	outcomes := make([]transfer.Outcome, len(files))
+func (r *batchRun) execute(ctx context.Context, files []transfer.File) ([]ports.CommitOutcome, error) {
+	outcomes := make([]ports.CommitOutcome, len(files))
 	var items []*sealedNote
 	for i, file := range files {
 		item, err := r.seal(ctx, file, i)
 		if errors.Is(err, transfer.ErrBlobTooLarge) {
-			outcomes[i] = transfer.Outcome{Path: file.Path, Status: transfer.TooLarge, FileID: nil, RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord()}
+			outcomes[i] = ports.CommitOutcome{Path: file.Path, Status: transfer.TooLarge, FileID: nil, RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord()}
 			continue
 		}
 		if err != nil {
@@ -88,10 +87,10 @@ func (r *batchRun) seal(ctx context.Context, file transfer.File, index int) (*se
 		return nil, err
 	}
 	hash := sha256.Sum256(blob)
-	revision := &syncv1.Revision{
-		VaultId: r.vault.ID, FileId: fileID, ParentRev: file.ParentRev, BlobHash: hash[:], BlobSize: uint64(len(blob)),
-		EncMeta: sealed.encoded, PathHash: note.HashPath(r.vault.Key, path), ShareRootId: sealed.shareID, Epoch: sealed.epoch,
-		AuthorDeviceSignKey: r.author, FileVersion: file.ParentVersion + 1,
+	revision := &note.Revision{
+		VaultID: r.vault.ID, FileID: fileID, ParentID: file.ParentRev, BlobID: nil, BlobHash: hash[:], BlobSize: uint64(len(blob)),
+		EncryptedMeta: sealed.encoded, PathHash: note.HashPath(r.vault.Key, path), ShareRootID: sealed.shareID, Epoch: sealed.epoch,
+		IsDeleted: false, AuthorKey: r.author, Signature: nil, FileVersion: file.ParentVersion + 1,
 	}
 	sealedKey, err := r.deps.Crypto.SealData(ctx, note.GetRecordKeyContext(r.vault.ID, fileID), key)
 	if err != nil {
@@ -99,7 +98,7 @@ func (r *batchRun) seal(ctx context.Context, file transfer.File, index int) (*se
 	}
 	record := transfer.FileRecord{
 		FileID: fileID, Path: path, BaseHash: meta.Hash, HeadRev: nil, Size: meta.Size, ModifiedAt: meta.MTime, Kind: kind,
-		BlobID: nil, BlobHash: hash[:], BlobSize: uint64(len(blob)), SealedKey: sealedKey, Version: revision.GetFileVersion(),
+		BlobID: nil, BlobHash: hash[:], BlobSize: uint64(len(blob)), SealedKey: sealedKey, Version: revision.FileVersion,
 	}
 	return &sealedNote{index: index, blob: blob, revision: revision, record: record}, nil
 }
@@ -117,38 +116,36 @@ func (r *batchRun) upload(ctx context.Context, items []*sealedNote) error {
 		return fmt.Errorf("reserve blobs: the server made %d reservations for %d blobs", len(uploads), len(items))
 	}
 	for i, item := range items {
-		item.revision.BlobId = uploads[i].GetBlobId()
-		if err := r.deps.Blobs.PutBlob(ctx, uploads[i].GetUrl(), item.blob); err != nil {
+		item.revision.BlobID = uploads[i].ID
+		if err := r.deps.Blobs.PutBlob(ctx, uploads[i].URL, item.blob); err != nil {
 			return err
 		}
-		signature, err := r.deps.Identity.SignAsDevice(ctx, syncprotocol.GetRevisionMessage(item.revision))
-		if err != nil {
+		if err := r.deps.signRevision(ctx, item.revision); err != nil {
 			return err
 		}
-		item.revision.Signature = signature
 	}
 	return nil
 }
 
-func (r *batchRun) commit(ctx context.Context, items []*sealedNote, files []transfer.File, outcomes []transfer.Outcome) error {
+func (r *batchRun) commit(ctx context.Context, items []*sealedNote, files []transfer.File, outcomes []ports.CommitOutcome) error {
 	for len(items) > 0 {
-		revisions := make([]*syncv1.Revision, len(items))
+		revisions := make([]*note.Revision, len(items))
 		for i, item := range items {
 			revisions[i] = item.revision
 		}
-		response, err := r.deps.Revisions.CommitRevisions(ctx, r.vault.ID, revisions)
+		response, err := r.deps.Revisions.Commit(ctx, r.vault.ID, revisions)
 		if err != nil {
 			return err
 		}
-		if response.GetCommitted() {
-			if len(response.GetRevisions()) != len(items) {
-				return fmt.Errorf("%w: %d stored revisions for %d items", errUnexpectedAnswer, len(response.GetRevisions()), len(items))
+		if response.IsCommitted {
+			if len(response.Revisions) != len(items) {
+				return fmt.Errorf("%w: %d stored revisions for %d items", errUnexpectedAnswer, len(response.Revisions), len(items))
 			}
-			r.recordCommitted(items, files, outcomes, response.GetRevisions())
+			r.recordCommitted(items, files, outcomes, response.Revisions)
 			return nil
 		}
 		var rest []*sealedNote
-		rest, err = r.recordConflicts(items, files, outcomes, response.GetConflicts())
+		rest, err = r.recordConflicts(items, files, outcomes, response.Conflicts)
 		if err != nil {
 			return err
 		}
@@ -160,66 +157,66 @@ func (r *batchRun) commit(ctx context.Context, items []*sealedNote, files []tran
 	return nil
 }
 
-func (r *batchRun) recordCommitted(items []*sealedNote, files []transfer.File, outcomes []transfer.Outcome, stored []*syncv1.StoredRevision) {
+func (r *batchRun) recordCommitted(items []*sealedNote, files []transfer.File, outcomes []ports.CommitOutcome, stored []*note.StoredRevision) {
 	for i, item := range items {
-		item.record.HeadRev, item.record.BlobID = stored[i].GetRevId(), item.revision.GetBlobId()
-		outcomes[item.index] = transfer.Outcome{
-			Path: files[item.index].Path, Status: transfer.Committed, FileID: item.revision.GetFileId(), RevID: stored[i].GetRevId(),
+		item.record.HeadRev, item.record.BlobID = stored[i].GetID(), item.revision.BlobID
+		outcomes[item.index] = ports.CommitOutcome{
+			Path: files[item.index].Path, Status: transfer.Committed, FileID: item.revision.FileID, RevID: stored[i].GetID(),
 			Head: nil, ExistingFileID: nil, Record: item.record,
 		}
 	}
 }
 
-func (r *batchRun) recordConflicts(items []*sealedNote, files []transfer.File, outcomes []transfer.Outcome, conflicts []*syncv1.Conflict) ([]*sealedNote, error) {
+func (r *batchRun) recordConflicts(items []*sealedNote, files []transfer.File, outcomes []ports.CommitOutcome, conflicts []note.RevisionConflict) ([]*sealedNote, error) {
 	if len(conflicts) == 0 {
 		return nil, errUnexpectedAnswer
 	}
 	var rest []*sealedNote
 	for _, item := range items {
-		conflict := findConflict(conflicts, item.revision.GetFileId())
+		conflict := findConflict(conflicts, item.revision.FileID)
 		if conflict == nil {
 			rest = append(rest, item)
 			continue
 		}
-		status := getStatus(conflict.GetKind())
-		outcomes[item.index] = r.settleClash(transfer.Outcome{
-			Path: files[item.index].Path, Status: status, FileID: item.revision.GetFileId(), RevID: nil,
-			Head: conflict.GetHead(), ExistingFileID: conflict.GetExistingFileId(), Record: transfer.NewEmptyRecord(),
+		status := getStatus(conflict.Kind)
+		outcomes[item.index] = r.settleClash(ports.CommitOutcome{
+			Path: files[item.index].Path, Status: status, FileID: item.revision.FileID, RevID: nil,
+			Head: conflict.Head, ExistingFileID: conflict.ExistingFileID, Record: transfer.NewEmptyRecord(),
 		})
 	}
 	return rest, nil
 }
 
-func (r *batchRun) settleClash(outcome transfer.Outcome) transfer.Outcome {
-	if outcome.Status != transfer.PathTaken || outcome.Head == nil {
+func (r *batchRun) settleClash(outcome ports.CommitOutcome) ports.CommitOutcome {
+	if outcome.Status != transfer.PathTaken || outcome.Head == nil || outcome.Head.Revision == nil {
 		return outcome
 	}
-	head := outcome.Head.GetRevision()
-	key, isKnown := r.vault.GetKey(head.GetEpoch())
+	head := outcome.Head.Revision
+	key, isKnown := r.vault.GetKey(head.Epoch)
 	if !isKnown {
 		return outcome
 	}
-	meta, err := note.OpenMeta(key, r.vault.ID, head.GetFileId(), head.GetEncMeta())
+	meta, err := note.OpenMeta(key, r.vault.ID, head.FileID, head.EncryptedMeta)
 	if err == nil && note.IsCaseClash(outcome.Path, meta.Path) {
 		outcome.Status = transfer.CaseClash
 	}
 	return outcome
 }
 
-func findConflict(conflicts []*syncv1.Conflict, fileID []byte) *syncv1.Conflict {
-	for _, conflict := range conflicts {
-		if bytes.Equal(conflict.GetFileId(), fileID) {
-			return conflict
+func findConflict(conflicts []note.RevisionConflict, fileID []byte) *note.RevisionConflict {
+	for i := range conflicts {
+		if bytes.Equal(conflicts[i].FileID, fileID) {
+			return &conflicts[i]
 		}
 	}
 	return nil
 }
 
-func getStatus(kind syncv1.ConflictKind) transfer.CommitStatus {
+func getStatus(kind note.ConflictKind) transfer.CommitStatus {
 	switch kind {
-	case syncv1.ConflictKind_CONFLICT_KIND_PATH_TAKEN:
+	case note.ConflictPathTaken:
 		return transfer.PathTaken
-	case syncv1.ConflictKind_CONFLICT_KIND_SHARE_EPOCH:
+	case note.ConflictShareEpoch:
 		return transfer.StaleEpoch
 	default:
 		return transfer.ParentMismatch
