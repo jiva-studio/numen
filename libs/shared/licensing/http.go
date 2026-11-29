@@ -59,6 +59,7 @@ func parseOptionalTime(raw string) (*time.Time, error) {
 	}
 	parsed, err := time.Parse(time.RFC3339, trimmed)
 	if err != nil {
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="RFC3339 already accepts fractional seconds in Go 1.20+ so err is unchanged"
 		parsed, err = time.Parse(time.RFC3339Nano, trimmed)
 		if err != nil {
 			return nil, err
