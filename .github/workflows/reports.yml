@@ -38,6 +38,11 @@ jobs:
               bash .github/scripts/print-sync-rpc-log.sh numen-watch-diag
             fi
           done
+          settings=$(bash tests/server/stack.sh fresh numen-watch-diag)
+          eval "$settings"
+          if ! .github/scripts/live-go-tests.sh "Isolated push samples" -count=30 -run '^TestPush_' ./backend/testsupport/synctest; then
+            baseline_status=1
+          fi
           exit "$baseline_status"
       - name: Stop the stand
         if: always()

@@ -23,12 +23,23 @@ func TestPush_ANoteOfTheFirstComputerReachesTheSecondWithoutTheIntervalPassing(t
 	b := synctest.NewSecondComputer(t, server, clock, string(target), words)
 	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
 	b.StartPush(t, time.Hour)
+	defer func() {
+		if t.Failed() {
+			t.Logf("push RPCs: watch=%d commit=%d read=%d; sender sequence=%d receiver sequence=%d",
+				server.CountCalls(syncv1connect.WatchServiceWatchChangesProcedure),
+				server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure),
+				server.CountCalls(syncv1connect.RevisionServiceGetChangesProcedure),
+				a.Link(t, source).ServerSeq, b.Link(t, target).ServerSeq)
+			t.Logf("push receiver health: %+v", b.Health.List())
+		}
+	}()
 	synctest.WaitUntil(t, "the open stream", func() bool { return server.CountCalls(syncv1connect.WatchServiceWatchChangesProcedure) == 1 })
 	a.WriteNote(source, "Shopping list.md", "milk")
 
 	if err := a.Sync(t.Context(), source); err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("push sender returned from sync; commit requests=%d", server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure))
 
 	synctest.WaitUntil(t, "the note on the second computer", func() bool {
 		text, isThere := b.ReadNote(target, "Shopping list.md")
