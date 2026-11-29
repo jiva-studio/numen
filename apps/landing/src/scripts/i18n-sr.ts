@@ -152,6 +152,9 @@ export const SR: Record<string, string> = {
   sync_hero_title: 'Vaše baze na <em>svim uređajima.</em>',
   sync_hero_lede:
     'Numen Sync sinhronizuje vaše baze između uređaja, računara i telefona. Sve se šifruje na uređaju pre slanja, a datoteke na disku ostaju obični Markdown.',
+  sync_devices_title: 'Ista baza na svakom uređaju.',
+  sync_devices_lede:
+    'Iste beleške i isti folderi na svakom, a izmenjena beleška se pojavljuje na ostalima za samo nekoliko trenutaka.',
   sync_how_title: 'Privatno od samog početka.',
   sync_how_lede:
     'Vaše beleške ostaju obične Markdown datoteke na disku. Sync između uređaja prenosi samo šifrovanu kopiju.',

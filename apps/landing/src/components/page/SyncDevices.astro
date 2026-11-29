@@ -1,0 +1,59 @@
+---
+/** The same vault on a Mac and on a Windows PC, side by side and overlapping a little. */
+import PluginShot from './PluginShot.astro'
+---
+
+<section class="band band--cream" id="devices">
+  <div class="container">
+    <div class="section-head">
+      <h2 data-i18n="sync_devices_title">The same vault on every device.</h2>
+      <p data-i18n="sync_devices_lede">
+        The same notes and the same folders on each one, and a note you edit shows up on the others
+        within moments.
+      </p>
+    </div>
+    <div class="sync-devices">
+      <div class="sync-devices__window sync-devices__window--mac">
+        <PluginShot path="plugins/tools-sync/screenshots/sync-mac" alt="Numen syncing the Physics vault on a Mac" />
+      </div>
+      <div class="sync-devices__window sync-devices__window--windows">
+        <PluginShot path="plugins/tools-sync/screenshots/sync-windows" alt="The Physics vault up to date on Windows" />
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .sync-devices {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    margin-top: 2.5rem;
+  }
+
+  .sync-devices__window {
+    grid-row: 1;
+  }
+
+  .sync-devices__window--mac {
+    grid-column: 1 / span 8;
+    position: relative;
+    z-index: 1;
+  }
+
+  .sync-devices__window--windows {
+    grid-column: 5 / span 8;
+    margin-top: 4rem;
+  }
+
+  @media (max-width: 48rem) {
+    .sync-devices {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .sync-devices__window--windows {
+      margin-top: 0;
+    }
+  }
+</style>
