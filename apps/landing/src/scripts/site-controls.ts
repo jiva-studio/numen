@@ -102,11 +102,39 @@ function bindProductsMenu(): void {
   })
 }
 
+function setMobileMenuOpen(isOpen: boolean): void {
+  document.getElementById('mobile-nav')?.toggleAttribute('hidden', !isOpen)
+  document.getElementById('menu-toggle')?.setAttribute('aria-expanded', String(isOpen))
+}
+
+function bindMobileMenu(): void {
+  const button = document.getElementById('menu-toggle')
+  const menu = document.getElementById('mobile-nav')
+  if (!button || !menu) return
+  button.addEventListener('click', (event) => {
+    event.stopPropagation()
+    closeLanguageMenu()
+    setMobileMenuOpen(menu.hasAttribute('hidden'))
+  })
+  menu.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('a')) setMobileMenuOpen(false)
+  })
+  document.addEventListener('click', (event) => {
+    if (event.target instanceof Node && !menu.contains(event.target)) setMobileMenuOpen(false)
+  })
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || menu.hasAttribute('hidden')) return
+    setMobileMenuOpen(false)
+    button.focus()
+  })
+}
+
 /** Wires the theme toggle, the language menu and the products menu, and applies the saved language. */
 export function initSiteControls(): void {
   document.getElementById('theme-toggle')?.addEventListener('click', toggleTheme)
   bindLanguageMenu()
   bindProductsMenu()
+  bindMobileMenu()
   const saved = readStorageValue('numen-lang')
   if (saved && I18N[saved]) setLanguage(saved)
 }

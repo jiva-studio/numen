@@ -5,7 +5,7 @@
  * catalog) shows Numen and downloads from the home page.
  */
 import ProductsMenu from './ProductsMenu.astro'
-import { getProduct, type ProductId } from './products'
+import { getProduct, PRODUCTS, type ProductId } from './products'
 import { DOCS, DOWNLOAD, FORUM, GITHUB, GITHUB_ICON } from './site'
 
 interface Props {
@@ -114,6 +114,28 @@ const download = current ? '#get' : DOWNLOAD
       </div>
     </div>
 
+    <button
+      type="button"
+      class="menu-toggle"
+      id="menu-toggle"
+      aria-label="Menu"
+      data-i18n-aria="aria_menu"
+      aria-expanded="false"
+      aria-controls="mobile-nav"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+    </button>
+
     <a class="button button-small" href={download} data-i18n="nav_download">Download</a>
+  </div>
+
+  <div class="mobile-nav" id="mobile-nav" role="navigation" aria-label="Menu" data-i18n-aria="aria_menu" hidden>
+    {PRODUCTS.map((one) => <a href={one.href}>{one.name}</a>)}
+    <hr />
+    <a href="/plugins" data-i18n="nav_plugins">Plugins</a>
+    <a href={DOCS} data-i18n="nav_docs">Docs</a>
+    <a href={FORUM} data-i18n="nav_forum">Forum</a>
+    <a href={GITHUB} target="_blank" rel="noopener">GitHub</a>
+    <a class="button" href={download} data-i18n="nav_download">Download</a>
   </div>
 </header>

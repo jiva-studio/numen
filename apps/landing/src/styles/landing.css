@@ -419,6 +419,70 @@ a.mega-card:hover {
   fill: currentColor;
 }
 
+.menu-toggle {
+  display: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.menu-toggle:hover {
+  background: var(--chip);
+}
+
+.menu-toggle svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.mobile-nav {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.75rem clamp(1.5rem, 5vw, 5rem) 1.25rem;
+  background: var(--paper);
+  border-bottom: 1px solid var(--header-border);
+  box-shadow: 0 1.25rem 2rem -1.5rem rgb(0 0 0 / 0.35);
+}
+
+.mobile-nav[hidden] {
+  display: none;
+}
+
+.mobile-nav a:not(.button) {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.mobile-nav hr {
+  width: 100%;
+  margin: 0.4rem 0;
+  border: 0;
+  border-top: 1px solid var(--header-border);
+}
+
+.mobile-nav .button {
+  margin-top: 0.75rem;
+}
+
 .header-right {
   display: flex;
   align-items: center;
@@ -1582,7 +1646,7 @@ body > footer a:hover {
   .hero-top,
   .problem-layout,
   .evidence-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2.5rem;
   }
   .flashcards-pair {
@@ -1631,18 +1695,27 @@ body > footer a:hover {
   }
 }
 
+@media (max-width: 53rem) {
+  .site-header > nav {
+    display: none;
+  }
+  .menu-toggle {
+    display: grid;
+  }
+}
+
 @media (max-width: 45rem) {
   .site-header {
     padding: 0 1rem;
   }
-  .site-header nav {
-    display: none;
+  .mobile-nav {
+    padding-inline: 1rem;
   }
   .header-right {
     gap: 0.45rem;
   }
   .shelf-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .trust-list,
   .icon-cards,
@@ -1652,7 +1725,7 @@ body > footer a:hover {
   }
   .shelf-takes {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .take-pill {
     justify-content: space-between;
@@ -1660,6 +1733,9 @@ body > footer a:hover {
 }
 
 @media (max-width: 30rem) {
+  .site-header .icon-link {
+    display: none;
+  }
   .hero-meta {
     grid-template-columns: 1fr;
   }
@@ -1673,6 +1749,12 @@ body > footer a:hover {
     display: none;
   }
   .site-header .button-small {
+    display: none;
+  }
+}
+
+@media (max-width: 23rem) {
+  .brand-sub {
     display: none;
   }
 }

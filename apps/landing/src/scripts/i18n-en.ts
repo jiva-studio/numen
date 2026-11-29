@@ -1,5 +1,6 @@
 export const EN: Record<string, string> = {
   aria_nav: 'Primary navigation',
+  aria_menu: 'Menu',
   aria_theme: 'Toggle theme',
   nav_products: 'Products',
   nav_docs: 'Docs',

@@ -1,5 +1,6 @@
 export const SR: Record<string, string> = {
   aria_nav: 'Glavna navigacija',
+  aria_menu: 'Meni',
   aria_theme: 'Promeni temu',
   nav_products: 'Proizvodi',
   nav_docs: 'Dokumentacija',
