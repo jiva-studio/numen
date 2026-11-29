@@ -1,18 +1,20 @@
 /**
  * One recording as its tab reads it.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { Ref } from 'vue'
 import { formatErrorMessage } from '@numen/plugin-sdk'
 import { useTranscript } from './transcript'
 import { CUES, TALK_URL, createPlayer, createRecordings, flush } from '../testing/fakes'
+import type { Cue } from '../types'
 import { WORDS } from '../words'
 
-const open = (setup = createRecordings()) => {
+const open = (setup = createRecordings(), idleMs = 1) => {
   const { player, seeks } = createPlayer()
   const tab = useTranscript(setup.recordings, 'talks/Ants.mp3', {
     audioPlayer: player,
     plays: () => true,
-    idleMs: 1,
+    idleMs,
   })
   return { tab, player, seeks, ...setup }
 }
@@ -241,5 +243,235 @@ describe('a line chosen by its time', () => {
     tab.navigation.goToLine(5)
 
     expect(seeks).toStrictEqual([])
+  })
+})
+
+describe('initial state and article detection', () => {
+  it('starts with empty cues, pageUrl, error, non-article, non-startable, and following enabled', async () => {
+    const setup = createRecordings([], true)
+    let rejectRead!: (err: Error) => void
+    setup.recordings.readTranscript = () =>
+      new Promise<readonly Cue[]>((_, reject) => {
+        rejectRead = reject
+      })
+    const { tab } = open(setup)
+
+    expect(tab.content.cues.value).toStrictEqual([])
+    expect(tab.content.isArticle.value).toBe(false)
+    expect(tab.content.pageUrl.value).toBe('')
+    expect(tab.content.error.value).toBe('')
+    expect(tab.content.following.value).toBe(true)
+
+    rejectRead(new Error('failed'))
+    await tab.content.firstRead
+    expect(tab.options.isStartable.value).toBe(false)
+  })
+
+  it('does not treat a recording with timed cues as an article even when article text exists', async () => {
+    const setup = createRecordings(CUES, false)
+    setup.state.article = 'Fallback prose.'
+    const { tab } = open(setup)
+    await tab.content.firstRead
+
+    expect(tab.content.isArticle.value).toBe(false)
+    expect(tab.draft.prose.value).toBe('The first thing said.\nThe second thing said.')
+  })
+
+  it('is not startable while transcription work is active', async () => {
+    const { tab, state } = open(createRecordings([], true))
+    await tab.content.firstRead
+    expect(tab.options.isStartable.value).toBe(true)
+
+    state.onWork?.(true)
+    await flush()
+
+    expect(tab.options.isStartable.value).toBe(false)
+  })
+})
+
+describe('overlapping reads and closed tabs', () => {
+  it('ignores stale read results, stale errors, and stale loading completion', async () => {
+    const setup = createRecordings()
+    const pending: {
+      resolve: (cues: readonly Cue[]) => void
+      reject: (err: Error) => void
+    }[] = []
+    setup.recordings.readTranscript = () =>
+      new Promise<readonly Cue[]>((resolve, reject) => {
+        pending.push({ resolve, reject })
+      })
+
+    const { tab } = open(setup)
+    tab.content.reload()
+    expect(pending).toHaveLength(2)
+
+    pending[0]!.resolve([CUES[0]!])
+    await flush()
+    expect(tab.content.isLoading.value).toBe(true)
+    expect(tab.content.cues.value).toStrictEqual([])
+
+    pending[1]!.resolve(CUES)
+    await flush()
+    expect(tab.content.isLoading.value).toBe(false)
+    expect(tab.content.cues.value).toStrictEqual(CUES)
+
+    tab.content.reload()
+    tab.content.reload()
+    expect(pending).toHaveLength(4)
+    pending[3]!.resolve(CUES)
+    await flush()
+    pending[2]!.reject(new Error('stale failure'))
+    await flush()
+    expect(tab.content.error.value).toBe('')
+  })
+
+  it('ignores in-flight read completion and errors after close', async () => {
+    const setup = createRecordings()
+    let resolveRead!: (cues: readonly Cue[]) => void
+    setup.recordings.readTranscript = () =>
+      new Promise<readonly Cue[]>((resolve) => {
+        resolveRead = resolve
+      })
+
+    const { tab } = open(setup)
+    tab.lifecycle.close()
+    resolveRead(CUES)
+    await tab.content.firstRead
+
+    expect(tab.content.cues.value).toStrictEqual([])
+    expect(tab.content.isLoading.value).toBe(true)
+
+    const errorSetup = createRecordings()
+    let rejectRead!: (err: Error) => void
+    errorSetup.recordings.readTranscript = () =>
+      new Promise<readonly Cue[]>((_, reject) => {
+        rejectRead = reject
+      })
+    const closed = open(errorSetup)
+    closed.tab.lifecycle.close()
+    rejectRead(new Error('late error'))
+    await closed.tab.content.firstRead
+    expect(closed.tab.content.error.value).toBe('')
+  })
+})
+
+describe('createText, seekToSpans, reload, following, and close lifecycle', () => {
+  it('ignores createText after close, drops pending edits on start, and suppresses errors after close', async () => {
+    const closed = open(createRecordings([], true))
+    await closed.tab.content.firstRead
+    closed.tab.lifecycle.close()
+    await closed.tab.options.start()
+    expect(closed.state.textRuns).toBe(0)
+
+    const setup = createRecordings(CUES, true)
+    const { tab, state } = open(setup, 50)
+    await tab.content.firstRead
+    tab.draft.setProse('Unsaved edit.\nSecond line.')
+    state.cues = [{ text: 'Fresh cue.', from: 0, to: 1_000 }]
+
+    await tab.options.start()
+    await new Promise((resolve) => setTimeout(resolve, 60))
+
+    expect(state.writes).toStrictEqual([])
+    expect(tab.draft.prose.value).toBe('Fresh cue.')
+
+    const failing = createRecordings([], true)
+    let rejectCreate!: (err: Error) => void
+    failing.recordings.createText = () =>
+      new Promise<void>((_, reject) => {
+        rejectCreate = reject
+      })
+    const failingTab = open(failing)
+    await failingTab.tab.content.firstRead
+    const run = failingTab.tab.options.start()
+    failingTab.tab.lifecycle.close()
+    rejectCreate(new Error('late create failure'))
+    await run
+    expect(failingTab.tab.content.error.value).toBe('')
+  })
+
+  it('handles empty spans, closed tab, and lookup errors in seekToSpans', async () => {
+    const setup = createRecordings()
+    const findCueTime = vi.fn(setup.recordings.findCueTime)
+    setup.recordings.findCueTime = findCueTime
+    const { tab } = open(setup)
+    await tab.content.firstRead
+
+    expect(await tab.navigation.seekToSpans()).toBeNull()
+    expect(findCueTime).not.toHaveBeenCalled()
+
+    setup.recordings.findCueTime = () => Promise.reject(new Error('lookup failed'))
+    expect(await tab.navigation.seekToSpans({ start: 1, end: 5 })).toBeNull()
+    expect(tab.content.error.value).toBe('Numen is not responding; retrying')
+
+    let rejectLookup!: (err: Error) => void
+    setup.recordings.findCueTime = () =>
+      new Promise<number | null>((_, reject) => {
+        rejectLookup = reject
+      })
+    tab.content.error.value = ''
+    const pendingSeek = tab.navigation.seekToSpans({ start: 1, end: 5 })
+    await flush()
+    tab.lifecycle.close()
+    rejectLookup(new Error('closed lookup failed'))
+    expect(await pendingSeek).toBeNull()
+    expect(tab.content.error.value).toBe('')
+
+    const afterCloseSpy = vi.fn(() => Promise.resolve(100))
+    setup.recordings.findCueTime = afterCloseSpy
+    expect(await tab.navigation.seekToSpans({ start: 1, end: 5 })).toBeNull()
+    expect(afterCloseSpy).not.toHaveBeenCalled()
+  })
+
+  it('updates following, reloads while dropping pending edits, and reports failure only while open', async () => {
+    const { tab, state } = open(createRecordings(), 50)
+    await tab.content.firstRead
+
+    tab.content.setFollowing(false)
+    expect(tab.content.following.value).toBe(false)
+    tab.content.setFollowing(true)
+    expect(tab.content.following.value).toBe(true)
+
+    tab.draft.setProse('Pending edit.\nLine two.')
+    state.cues = [{ text: 'Reloaded.', from: 0, to: 1_000 }]
+    tab.content.reload()
+    await flush()
+    await new Promise((resolve) => setTimeout(resolve, 60))
+
+    expect(state.writes).toStrictEqual([])
+    expect(tab.content.cues.value).toStrictEqual([{ text: 'Reloaded.', from: 0, to: 1_000 }])
+
+    tab.lifecycle.reportFailure(new Error('open error'))
+    expect(tab.content.error.value).toBe('Numen is not responding; retrying')
+
+    tab.content.error.value = ''
+    tab.lifecycle.close()
+    tab.lifecycle.reportFailure(new Error('closed error'))
+    expect(tab.content.error.value).toBe('')
+  })
+
+  it('flushes pending draft, pauses playback, stops change watching, and clears prose on close', async () => {
+    const { tab, state, player } = open(createRecordings(), 10_000)
+    await tab.content.firstRead
+    const pauseSpy = vi.spyOn(player, 'pause')
+    ;(player.state.isPlaying as Ref<boolean>).value = true
+    const savedOnChange = state.onChange!
+
+    tab.draft.setProse('The first thing said.\nEdited before close.')
+    const readsBefore = state.reads
+
+    tab.lifecycle.close()
+    await flush()
+
+    expect(state.writes).toStrictEqual([
+      [CUES[0], { text: 'Edited before close.', from: 83_000, to: 85_000 }],
+    ])
+    expect(pauseSpy).toHaveBeenCalledOnce()
+    expect(state.onChange).toBeNull()
+    expect(tab.draft.prose.value).toBe('')
+
+    savedOnChange()
+    await flush()
+    expect(state.reads).toBe(readsBefore)
   })
 })

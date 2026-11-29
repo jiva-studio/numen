@@ -126,6 +126,37 @@ describe('the state of the run', () => {
   it('keeps the results of the last good run when the last run failed', () => {
     expect(getResultsView(FAILED_LAST_RUN, WORDS, LOCALE).items).toHaveLength(3)
   })
+
+  it('reports a failed first run before any results were computed', () => {
+    const { status } = getResultsView(
+      { ...FAILED_LAST_RUN, computedAt: '', failedAt: NOON, results: [] },
+      WORDS,
+      LOCALE,
+    )
+
+    expect(status.state).toBe('failed')
+    expect(status.label).toBe('Failed')
+    expect(status.facts).toStrictEqual([failedFact(NOON)])
+    expect(status.errors).toStrictEqual([FAILURE_REASON])
+  })
+
+  it('treats a failure at the same timestamp as the last good run as failed', () => {
+    const { status } = getResultsView(
+      { ...FAILED_LAST_RUN, computedAt: NOON, failedAt: NOON },
+      WORDS,
+      LOCALE,
+    )
+
+    expect(status.state).toBe('failed')
+    expect(status.errors).toStrictEqual([FAILURE_REASON])
+  })
+
+  it('lists no error message when a failed run has an empty failure string', () => {
+    const { status } = getResultsView({ ...FAILED_LAST_RUN, failure: '' }, WORDS, LOCALE)
+
+    expect(status.state).toBe('failed')
+    expect(status.errors).toStrictEqual([])
+  })
 })
 
 describe('the query of the note', () => {
@@ -223,6 +254,45 @@ describe('the results', () => {
     expect(view.items[0]?.path).toBe('Logbooks/1911.pdf')
   })
 
+  it('hides the path when a file without extension or a dotfile matches its title', () => {
+    const [first] = HARBOR.results
+    if (!first) throw new Error('the fixture has no result')
+    const { text: _text, ...withoutText } = first
+    const view = getResultsView(
+      {
+        ...HARBOR,
+        results: [
+          { ...withoutText, path: 'Harbor/Makefile', title: 'Makefile' },
+          { ...first, path: 'Harbor/.gitignore', title: '.gitignore' },
+        ],
+      },
+      WORDS,
+      LOCALE,
+    )
+
+    expect(view.items[0]?.path).toBe('')
+    expect(view.items[0]?.text).toBe('')
+    expect(view.items[1]?.path).toBe('')
+  })
+
+  it('keeps the title of the first result for each source', () => {
+    const [first] = HARBOR.results
+    if (!first) throw new Error('the fixture has no result')
+    const view = getResultsView(
+      {
+        ...HARBOR,
+        results: [
+          { ...first, path: 'Logbooks/1911.pdf', title: 'First entry' },
+          { ...first, path: 'Logbooks/1911.pdf', title: 'Second entry' },
+        ],
+      },
+      WORDS,
+      LOCALE,
+    )
+
+    expect(view.sources).toStrictEqual([{ path: 'Logbooks/1911.pdf', title: 'First entry' }])
+  })
+
   it('lists each file the results come from once, in the order of its first result', () => {
     const view = getResultsView(HARBOR_TWO_LOGBOOK_PASSAGES, WORDS, LOCALE)
 
@@ -294,6 +364,17 @@ describe('the results the filter leaves out', () => {
 
   it('names the filter text no result holds and offers to clear it', () => {
     expect(getFilterEmpty(sources, new Set(), '  lighthouse ', WORDS)).toStrictEqual({
+      reason: 'filter',
+      text: 'No result matches “lighthouse”',
+      actionText: 'Clear filter',
+    })
+  })
+
+  it('reports a filter mismatch when only some sources are hidden', () => {
+    const first = sources[0]
+    if (!first) throw new Error('the fixture has no source')
+
+    expect(getFilterEmpty(sources, new Set([first.path]), 'lighthouse', WORDS)).toStrictEqual({
       reason: 'filter',
       text: 'No result matches “lighthouse”',
       actionText: 'Clear filter',

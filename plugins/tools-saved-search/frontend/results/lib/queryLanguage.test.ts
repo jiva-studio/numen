@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CompletionContext } from '@codemirror/autocomplete'
-import { ensureSyntaxTree } from '@codemirror/language'
+import { ensureSyntaxTree, HighlightStyle } from '@codemirror/language'
 import { EditorState, Text } from '@codemirror/state'
 import { highlightTree, tags as t } from '@lezer/highlight'
 import {
@@ -56,10 +56,33 @@ const CATALOG: readonly QueryFunction[] = [
   },
 ]
 
-const complete = (doc: string, explicit = false) => {
+const complete = (doc: string, explicit = false, pos = doc.length) => {
   const state = EditorState.create({ doc })
   const source = createQueryCompletion(() => CATALOG)
-  return source(new CompletionContext(state, doc.length, explicit))
+  return source(new CompletionContext(state, pos, explicit))
+}
+
+const PROBE_HIGHLIGHTING = HighlightStyle.define([
+  { tag: t.function(t.variableName), color: 'red' },
+  { tag: t.variableName, color: 'blue' },
+  { tag: t.propertyName, color: 'green' },
+  { tag: t.string, color: 'orange' },
+  { tag: t.number, color: 'purple' },
+  { tag: t.logicOperator, color: 'cyan' },
+  { tag: t.derefOperator, color: 'magenta' },
+  { tag: t.punctuation, color: 'gray' },
+  { tag: t.comment, color: 'brown' },
+])
+
+const getProbeStyles = (doc: string): Array<[string, string]> => {
+  const state = EditorState.create({ doc, extensions: queryLanguage })
+  const tree = ensureSyntaxTree(state, doc.length, 1000)
+  if (!tree) throw new Error('the query was not parsed')
+  const styles: Array<[string, string]> = []
+  highlightTree(tree, PROBE_HIGHLIGHTING, (from, to, classes) => {
+    styles.push([state.sliceDoc(from, to), classes])
+  })
+  return styles
 }
 
 const getStyles = (doc: string): Array<[string, string]> => {
@@ -152,6 +175,68 @@ describe('createQueryCompletion', () => {
   it('returns no completion after a space unless the completion is explicit', () => {
     expect(complete('words("spade") && ')).toBeNull()
     expect(complete('words("spade") && ', true)?.options).toHaveLength(3)
+  })
+
+  it('keeps completion valid for identifier characters only', () => {
+    const validFor = complete('wo')?.validFor
+    expect(validFor).toBeInstanceOf(RegExp)
+    if (!(validFor instanceof RegExp)) return
+
+    expect(validFor.test('')).toBe(true)
+    expect(validFor.test('abc_1')).toBe(true)
+    expect(validFor.test('a!')).toBe(false)
+    expect(validFor.test('!a')).toBe(false)
+  })
+
+  it('lists text methods after a string literal or a variable separated by spaces', () => {
+    expect(complete('"books/".')?.options.map((option) => option.label)).toStrictEqual([
+      'startsWith',
+    ])
+    expect(complete('path  .')?.options.map((option) => option.label)).toStrictEqual(['startsWith'])
+    expect(complete('path. ')?.options.map((option) => option.label)).toStrictEqual(['startsWith'])
+    expect(complete('a.b && path.')?.options.map((option) => option.label)).toStrictEqual([
+      'startsWith',
+    ])
+  })
+
+  it('lists stages after a call even when a variable or number appeared earlier', () => {
+    expect(complete('path && words("a").')?.options.map((option) => option.label)).toStrictEqual([
+      'rerank',
+      'top',
+      'sortBy',
+    ])
+    expect(complete('words.')?.options.map((option) => option.label)).toStrictEqual([
+      'rerank',
+      'top',
+      'sortBy',
+    ])
+    expect(complete('top(1.5).')?.options.map((option) => option.label)).toStrictEqual([
+      'rerank',
+      'top',
+      'sortBy',
+    ])
+    expect(complete('words("a").  ')?.options.map((option) => option.label)).toStrictEqual([
+      'rerank',
+      'top',
+      'sortBy',
+    ])
+  })
+
+  it('opens no list after a dot followed by space in a decimal or after a completed stage', () => {
+    expect(complete('top(1. ')).toBeNull()
+    expect(complete('words("a").top(5) && ')).toBeNull()
+  })
+
+  it('handles escaped quotes, escaped backslashes, empty strings, and single slashes', () => {
+    expect(complete('words("a\\"ta')).toBeNull()
+    expect(complete('words("a\\\\") && wo')?.options).toHaveLength(3)
+    expect(complete('words("") && wo')?.options).toHaveLength(3)
+    expect(complete('a / wo')?.options).toHaveLength(3)
+  })
+
+  it('offers completions before a trailing comment on the first or a later line', () => {
+    expect(complete('wo // note', false, 2)?.options).toHaveLength(3)
+    expect(complete('words("a")\nwo // note', false, 13)?.options).toHaveLength(3)
   })
 })
 
@@ -247,6 +332,59 @@ describe('getQueryDiagnostics', () => {
     expect(doc.sliceString(diagnostic!.from, diagnostic!.to)).toBe('e')
     expect(diagnostic!.message).toBe('Put this text in quotes: e')
   })
+
+  it('underlines the first name at offset zero when no end is given', () => {
+    const doc = Text.of(['words("a")'])
+
+    const [diagnostic] = getQueryDiagnostics(doc, [{ line: 1, column: 1, message: 'bad' }])
+
+    expect(doc.sliceString(diagnostic!.from, diagnostic!.to)).toBe('words')
+  })
+
+  it('underlines the first character on an empty line and stays in bounds on an empty query', () => {
+    const withEmptyFirst = Text.of(['', 'words("a")'])
+    const [firstDiag] = getQueryDiagnostics(withEmptyFirst, [
+      { line: 1, column: 1, message: 'empty' },
+    ])
+    expect(firstDiag).toMatchObject({ from: 0, to: 1 })
+
+    const empty = Text.of([''])
+    const [emptyDiag] = getQueryDiagnostics(empty, [{ line: 1, column: 1, message: 'empty' }])
+    expect(emptyDiag).toMatchObject({ from: 0, to: 0 })
+  })
+
+  it('honors a single-character end at line 1 column 1 and ignores incomplete ends', () => {
+    const doc = Text.of(['ab && c'])
+
+    const [exact] = getQueryDiagnostics(doc, [
+      { line: 1, column: 1, endLine: 1, endColumn: 1, message: 'first char' },
+    ])
+    expect(doc.sliceString(exact!.from, exact!.to)).toBe('a')
+
+    const [noCol] = getQueryDiagnostics(doc, [
+      { line: 1, column: 1, endLine: 1, message: 'no end col' },
+    ])
+    expect(doc.sliceString(noCol!.from, noCol!.to)).toBe('ab')
+
+    const [noLine] = getQueryDiagnostics(doc, [
+      { line: 1, column: 1, endColumn: 1, message: 'no end line' },
+    ])
+    expect(doc.sliceString(noLine!.from, noLine!.to)).toBe('ab')
+  })
+
+  it('clamps endLine past the document and endColumn past the end of its line', () => {
+    const doc = Text.of(['words("a")', 'b'])
+
+    const [pastDoc] = getQueryDiagnostics(doc, [
+      { line: 1, column: 1, endLine: 5, endColumn: 1, message: 'past doc' },
+    ])
+    expect(doc.sliceString(pastDoc!.from, pastDoc!.to)).toBe('words("a")\nb')
+
+    const [pastLine] = getQueryDiagnostics(doc, [
+      { line: 1, column: 7, endLine: 1, endColumn: 50, message: 'past line' },
+    ])
+    expect(doc.sliceString(pastLine!.from, pastLine!.to)).toBe('"a")\n')
+  })
 })
 
 describe('queryLanguage', () => {
@@ -274,5 +412,39 @@ describe('queryLanguage', () => {
     expect(commentStyle).toBeTruthy()
     expect(new Map(styles).get(comment)).toBe(commentStyle)
     expect(styles.filter(([text]) => text.includes('x'))).toStrictEqual([[comment, commentStyle]])
+  })
+
+  it('distinguishes functions, variables, properties, operators, dots, punctuation, and strings', () => {
+    const fnStyle = PROBE_HIGHLIGHTING.style([t.function(t.variableName)])
+    const varStyle = PROBE_HIGHLIGHTING.style([t.variableName])
+    const propStyle = PROBE_HIGHLIGHTING.style([t.propertyName])
+    const strStyle = PROBE_HIGHLIGHTING.style([t.string])
+    const logicStyle = PROBE_HIGHLIGHTING.style([t.logicOperator])
+    const derefStyle = PROBE_HIGHLIGHTING.style([t.derefOperator])
+    const punctStyle = PROBE_HIGHLIGHTING.style([t.punctuation])
+
+    const tokens = getProbeStyles(
+      'path && !words ("a\\"b") || hasTag(\'c\').top(5) && a.b c && ."x" d && .1 e && words("") && words("f\\\\")',
+    )
+
+    expect(tokens.some(([text]) => text.trim() === '')).toBe(false)
+    expect(tokens).toContainEqual(['path', varStyle])
+    expect(tokens).toContainEqual(['&&', logicStyle])
+    expect(tokens).toContainEqual(['!', logicStyle])
+    expect(tokens).toContainEqual(['||', logicStyle])
+    expect(tokens).toContainEqual(['words', fnStyle])
+    expect(tokens).toContainEqual(['hasTag', fnStyle])
+    expect(tokens).toContainEqual(['"a\\"b"', strStyle])
+    expect(tokens).toContainEqual(["'c'", strStyle])
+    expect(tokens).toContainEqual(['.', derefStyle])
+    expect(tokens).toContainEqual(['top', propStyle])
+    expect(tokens).toContainEqual(['(', punctStyle])
+    expect(tokens).toContainEqual([')', punctStyle])
+    expect(tokens).toContainEqual(['b', propStyle])
+    expect(tokens).toContainEqual(['c', varStyle])
+    expect(tokens).toContainEqual(['d', varStyle])
+    expect(tokens).toContainEqual(['e', varStyle])
+    expect(tokens).toContainEqual(['""', strStyle])
+    expect(tokens).toContainEqual(['"f\\\\"', strStyle])
   })
 })

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, shallowRef } from 'vue'
 import type { CommandTarget, SlotItem } from '@numen/plugin-sdk'
+import { createWhenReader } from '../when'
 import { createSlotRegistry, type DeclaredSlotEntry } from './slotRegistry'
 
 type SlotRegistryDeps = Parameters<typeof createSlotRegistry>[0]
@@ -568,5 +569,182 @@ describe('an entry drawn before its plugin has started', () => {
     registry.getEntries('fileTree.context')
 
     expect(requestPlugin.mock.calls).toStrictEqual([[HARBOR]])
+  })
+
+  it('does not start the plugin of a command placed directly in an exact window slot', () => {
+    const requestPlugin = vi.fn()
+    const { registry } = setup([{ pluginId: LEDGER, slot: 'titleBar', command: 'ledger.open' }], {
+      requestPlugin,
+    })
+
+    registry.getEntries('titleBar')
+
+    expect(requestPlugin).not.toHaveBeenCalled()
+  })
+})
+
+describe('slotRegistry edge cases and diagnostics', () => {
+  it('assigns separator keys formatted as <slot>/separator/<group>', () => {
+    const { registry } = setup([
+      { pluginId: LEDGER, slot: 'titleBar.commands', command: 'ledger.sum', group: '0-make' },
+      { pluginId: HARBOR, slot: 'titleBar.commands', command: 'harbor.open', group: '1-go' },
+      { pluginId: TIDE, slot: 'titleBar.commands', command: 'tide.open' },
+    ])
+
+    const separators = registry
+      .getEntries('titleBar.commands')
+      .filter((one) => one.kind === 'separator')
+      .map((one) => one.key)
+
+    expect(separators).toStrictEqual([
+      'titleBar.commands/separator/1-go',
+      'titleBar.commands/separator/',
+    ])
+  })
+
+  it('allows the same plugin to declare the same submenu twice without reporting an error', () => {
+    const { registry, reportIssue } = setup([
+      { pluginId: LEDGER, slot: 'fileTree.context', submenu: 'ledger.new', title: 'New' },
+      { pluginId: LEDGER, slot: 'titleBar.commands', submenu: 'ledger.new', title: 'New' },
+      { pluginId: HARBOR, slot: 'ledger.new', command: 'harbor.open' },
+    ])
+
+    registry.getEntries('fileTree.context')
+
+    expect(reportIssue).not.toHaveBeenCalled()
+  })
+
+  it('reports self-cycles, 3-node cycles in parent-to-child order, tails without duplicating, and distinct cycles with similar names', () => {
+    const { registry, reportIssue } = setup([
+      { pluginId: TIDE, slot: 'tide.self', submenu: 'tide.self', title: 'Self' },
+      { pluginId: TIDE, slot: 'tide.c', submenu: 'tide.a', title: 'A' },
+      { pluginId: TIDE, slot: 'tide.a', submenu: 'tide.b', title: 'B' },
+      { pluginId: TIDE, slot: 'tide.b', submenu: 'tide.c', title: 'C' },
+      { pluginId: TIDE, slot: 'tide.b', submenu: 'tide.tail', title: 'Tail' },
+      { pluginId: LEDGER, slot: 'bc', submenu: 'a', title: 'a' },
+      { pluginId: LEDGER, slot: 'a', submenu: 'bc', title: 'bc' },
+      { pluginId: HARBOR, slot: 'c', submenu: 'ab', title: 'ab' },
+      { pluginId: HARBOR, slot: 'ab', submenu: 'c', title: 'c' },
+    ])
+
+    registry.getEntries('fileTree.context')
+
+    expect(reportIssue.mock.calls).toStrictEqual([
+      [HARBOR, 'slots: the submenu "ab" holds itself through ab, c', 'error'],
+      [LEDGER, 'slots: the submenu "a" holds itself through a, bc', 'error'],
+      [TIDE, 'slots: the submenu "tide.self" holds itself through tide.self', 'error'],
+      [TIDE, 'slots: the submenu "tide.a" holds itself through tide.a, tide.b, tide.c', 'error'],
+    ])
+  })
+
+  it('reports empty id for nameless app entries in unknown places and nameless entries with malformed when', () => {
+    const { registry, reportIssue } = setup([
+      { pluginId: 'app', slot: 'nowhere' },
+      { pluginId: LEDGER, slot: 'fileTree.context', when: 'target.isRemote' },
+    ])
+
+    registry.getEntries('fileTree.context')
+
+    expect(reportIssue.mock.calls).toStrictEqual([
+      [
+        'app',
+        'slots: "" is placed in "nowhere", which is neither a slot of the window, a slot a plugin draws, nor a submenu a plugin declares',
+        'warning',
+      ],
+      [
+        LEDGER,
+        'slots: the condition "target.isRemote" of "" cannot be read: "target.isRemote" reads target.isRemote, which is no variable of when',
+        'error',
+      ],
+    ])
+  })
+
+  it('omits empty values on command items and handles submenu default title and optional icon', () => {
+    const icon = { name: 'folder' }
+    const { registry } = setup([
+      {
+        pluginId: LEDGER,
+        slot: 'titleBar.commands',
+        command: 'ledger.open',
+        values: {},
+      },
+      {
+        pluginId: LEDGER,
+        slot: 'fileTree.context',
+        submenu: 'ledger.withIcon',
+        icon,
+      },
+      {
+        pluginId: HARBOR,
+        slot: 'fileTree.context',
+        submenu: 'harbor.noIcon',
+        title: 'Plain',
+      },
+      { pluginId: LEDGER, slot: 'ledger.withIcon', command: 'ledger.open' },
+      { pluginId: HARBOR, slot: 'harbor.noIcon', command: 'harbor.open' },
+    ])
+
+    const [cmd] = registry.getEntries('titleBar.commands')
+    expect(cmd).not.toHaveProperty('values')
+
+    const items = registry.getEntries('fileTree.context')
+    const withIcon = items.find(
+      (one) => one.kind === 'submenu' && one.submenu === 'ledger.withIcon',
+    )
+    const noIcon = items.find((one) => one.kind === 'submenu' && one.submenu === 'harbor.noIcon')
+    expect(withIcon).toMatchObject({ title: '', icon })
+    expect(noIcon).toMatchObject({ title: 'Plain' })
+    expect(noIcon).not.toHaveProperty('icon')
+  })
+
+  it('deduplicates repeated issues across recomputations, distinguishes different issues, and tolerates missing reportIssue', () => {
+    const { registry, list, reportIssue } = setup([
+      { pluginId: 'app', slot: 'unknown.one', command: 'app:settings.open' },
+      { pluginId: 'app', slot: 'unknown.two', command: 'app:settings.open' },
+    ])
+
+    registry.getEntries('titleBar.commands')
+    list.value = [...(list.value ?? [])]
+    registry.getEntries('titleBar.commands')
+
+    expect(reportIssue).toHaveBeenCalledTimes(2)
+
+    const silent = createSlotRegistry({
+      getEntries: () => [{ pluginId: 'app', slot: 'unknown.three', command: 'app:settings.open' }],
+      findCommand: () => undefined,
+      findView: () => undefined,
+    })
+    expect(() => silent.getEntries('titleBar.commands')).not.toThrow()
+  })
+
+  it('falls back to target values when when.reader is given without when.getValues, and passes empty plugin id to getLayout for undrawn slots', () => {
+    const getLayout = vi.fn(() => undefined)
+    const { registry } = setup(
+      [
+        {
+          pluginId: LEDGER,
+          slot: 'fileTree.context',
+          command: 'ledger.open',
+          when: 'target.isFolder',
+        },
+      ],
+      {
+        when: { reader: createWhenReader() },
+        drawers: { getPoints: () => [], getLayout },
+      },
+    )
+
+    expect(
+      describeSlot(
+        registry.getEntries('fileTree.context', {
+          path: 'notes',
+          title: 'notes',
+          isFolder: true,
+          others: [],
+          tab: '',
+        }),
+      ),
+    ).toStrictEqual([`${LEDGER}:ledger.open`])
+    expect(getLayout).toHaveBeenCalledWith('')
   })
 })
