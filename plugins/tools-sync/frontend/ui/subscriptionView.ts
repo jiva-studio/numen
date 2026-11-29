@@ -6,7 +6,7 @@ import SubscriptionCard from './SubscriptionCard.vue'
 
 export function createSubscriptionView(
   plugin: Pick<PluginContext, 'settings'> & {
-    identity: Pick<PluginContext['identity'], 'openExternal'>
+    identity: Pick<PluginContext['identity'], 'openExternal' | 'legal'>
   },
   host: Pick<HostServices, 'ui'>,
   accountClient: AccountClient,
@@ -19,6 +19,7 @@ export function createSubscriptionView(
     setup: () => () =>
       h(SubscriptionCard, {
         openExternal: plugin.identity.openExternal,
+        legal: plugin.identity.legal,
         settings: plugin.settings,
         accountClient,
         saveFile,

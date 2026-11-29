@@ -4,6 +4,7 @@ import type {
   CommandRegistration,
   Disposable,
   HostServices,
+  LegalDocument,
   PluginContext,
   PluginEvents,
   PluginRegistrations,
@@ -84,6 +85,7 @@ export interface MockPluginContextInit {
   readonly pluginId?: string
   readonly target?: string
   readonly app?: AppInfo
+  readonly legal?: readonly LegalDocument[]
   readonly initialSettings?: Record<string, JsonValue>
   readonly initialEditorSettings?: EditorSettings
   readonly initialLicenses?: Record<
@@ -262,6 +264,7 @@ export function createMockPluginContext(initialValues?: MockPluginContextInit): 
       target: init.target ?? 'desktop.editor',
       subscriptions,
       app: init.app ?? DEFAULT_APP,
+      legal: init.legal ?? [],
       openExternal(url: string): Promise<Result<null, Failure<OpenExternalErrorCode>>> {
         if (!isWebAddress(url)) {
           return Promise.resolve(

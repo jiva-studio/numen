@@ -333,3 +333,38 @@ export const CancelWaiting: Story = {
     await expect(await canvas.findByRole('button', { name: CHOOSE_PLUS })).toBeVisible()
   },
 }
+
+const OPENED: string[] = []
+
+export const LegalDocuments: Story = {
+  args: {
+    ...createArgs(() =>
+      Promise.resolve(
+        createResponse({
+          phase: 'active',
+          periodEndAt: '2026-12-23T12:00:00Z',
+          plan: 'plus',
+          quotaBytes: 100 * GIB,
+        }),
+      ),
+    ),
+    openExternal: (url: string) => {
+      OPENED.push(url)
+      return Promise.resolve(asValue(null))
+    },
+    legal: [
+      { id: 'terms', title: 'Terms', url: 'https://numen.md/sync/terms' },
+      { id: 'privacy', title: 'Privacy', url: 'https://numen.md/sync/privacy' },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Plus, 100 GB, $15 / month')).toBeVisible()
+    await userEvent.click(await canvas.findByRole('button', { name: 'More actions' }))
+    const page = within(canvasElement.ownerDocument.body)
+    await expect(await page.findByRole('menuitem', { name: 'Manage subscription' })).toBeVisible()
+    await expect(await page.findByRole('menuitem', { name: 'Terms' })).toBeVisible()
+    await userEvent.click(await page.findByRole('menuitem', { name: 'Privacy' }))
+    await expect(OPENED).toEqual(['https://numen.md/sync/privacy'])
+  },
+}

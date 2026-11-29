@@ -12,6 +12,7 @@ import type {
   FileSelectEvent,
   HostServices,
   JsonValue,
+  LegalDocument,
   LogHost,
   PluginContext,
   PluginEvents,
@@ -248,6 +249,11 @@ interface PartsScope {
   readonly check: RequirePermission
 }
 
+function getLegal(manifest: PermissionTarget['manifest']): readonly LegalDocument[] {
+  if (manifest === undefined || !('legal' in manifest)) return []
+  return manifest.legal.map(({ id, title, url }) => ({ id, title, url }))
+}
+
 function createPluginContext(scope: PartsScope, host: PluginContextHost): PluginContext {
   const { target, add, check } = scope
   const { pluginId, manifest } = target
@@ -269,6 +275,7 @@ function createPluginContext(scope: PartsScope, host: PluginContextHost): Plugin
         { check },
       ).openExternal,
       subscriptions: scope.subscriptions.view,
+      legal: getLegal(manifest),
       hasPermission: (p: string) => manifest?.permissions?.includes(p) ?? false,
     },
     register: guardService(

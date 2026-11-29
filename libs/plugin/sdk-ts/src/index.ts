@@ -22,6 +22,7 @@ export type {
   FileSelectEvent,
   Subscriptions,
   OpenExternalErrorCode,
+  LegalDocument,
   PluginIdentity,
   PluginRegistrations,
   EditorSettings,
