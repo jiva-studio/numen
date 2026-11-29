@@ -52,7 +52,6 @@ const INCLUDED = [
 
     <div class="pricing">
       <div class="pricing__plans">
-        <p class="pricing__label">Storage</p>
         {
           PLANS.map((plan) => (
             <div class="pricing__plan">
@@ -74,7 +73,6 @@ const INCLUDED = [
       </div>
 
       <div class="pricing__included">
-        <p class="pricing__label">Every plan includes</p>
         <ul class="pricing__list">
           {
             INCLUDED.map((item) => (
@@ -90,12 +88,9 @@ const INCLUDED = [
 
       <div class="pricing__footer">
         <div class="pricing__buy">
-          <p>Download Numen, then choose your plan in the app.</p>
+          <p>Payments are processed by Creem.</p>
           <a class="button" href="#get">Download Numen</a>
         </div>
-        <p class="pricing__tax">
-          Prices include tax where it applies. Payments are processed by Creem, our merchant of record.
-        </p>
         <p class="pricing__tax">
           <a href="/sync/terms">Terms</a> · <a href="/sync/privacy">Privacy</a> · <a href="/sync/refunds">Refunds</a> · <a href="/sync/support">Support</a>
         </p>
