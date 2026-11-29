@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// CatalogEntry is one signed addition to the account's catalog.
+// CatalogEntry is one signed addition to the account's catalog. The journal keeps the server's encoding.
 type CatalogEntry struct {
 	Version         uint64
 	PrevHash        []byte
@@ -14,8 +14,7 @@ type CatalogEntry struct {
 	AuthorKey       []byte
 	Signature       []byte
 	EncryptedBody   []byte
-	// StoredBytes is the encoded entry read from the server.
-	StoredBytes []byte
+	StoredBytes     []byte
 }
 
 // CatalogFormat supplies the canonical representation of a signed catalog entry.
