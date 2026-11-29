@@ -21,16 +21,7 @@
  * row that is not complete changes nothing meanwhile.
  */
 import { computed, nextTick, useTemplateRef } from 'vue'
-import { Plus } from '@lucide/vue'
-import {
-  Button,
-  CardActions,
-  ConfirmDialog,
-  IslandCard,
-  Switch,
-  runInBackground,
-  type CardActionItem,
-} from '@numen/ui'
+import { Button, CardActions, ConfirmDialog, IslandCard, Switch, runInBackground } from '@numen/ui'
 import { getRowKey, readRows, type StoredRow } from '@/entities/connection'
 import type { PluginSettingInfo } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
@@ -42,6 +33,7 @@ import { useConnectionEntries } from '../../../model/useConnectionEntries'
 import { INDEXING_OPERATION, useIndexQuestion } from '../../../model/useIndexQuestion'
 import { useRowDrafts } from '../../../model/useRowDrafts'
 import { useRowOrder } from '../../../model/useRowOrder'
+import { getAddActions } from '../../../model/getAddActions'
 import { useAutomaticRows } from '../../../model/useAutomaticRows'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -98,21 +90,6 @@ const { isAutomatic } = useAutomaticRows({
   add,
 })
 
-const addActions = computed<readonly CardActionItem[]>(() =>
-  stored.value.length > 0 && (!isSingle.value || isAutomatic.value)
-    ? [
-        {
-          id: 'add',
-          label: words.connectionAdd,
-          icon: Plus,
-          isDisabled: drafts.value.length >= limit.value,
-          isPrimary: true,
-          isLabelKept: true,
-        },
-      ]
-    : [],
-)
-
 /* -------------------------------- Handlers -------------------------------- */
 function onAdd(): void {
   add()
@@ -155,8 +132,12 @@ function isIndexChange(rows: readonly StoredRow[]): boolean {
 <template>
   <section class="connection-rows">
     <IslandCard :title="setting.title">
-      <template v-if="addActions.length > 0" #aside>
-        <CardActions :items="addActions" :more-label="words.moreActions" @choose="onAdd" />
+      <template v-if="stored.length > 0 && (!isSingle || isAutomatic)" #aside>
+        <CardActions
+          :items="getAddActions(drafts.length >= limit)"
+          :more-label="words.moreActions"
+          @choose="onAdd"
+        />
       </template>
 
       <SettingRow
