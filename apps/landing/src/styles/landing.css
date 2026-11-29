@@ -1621,11 +1621,11 @@ h2 {
 
 .pricing__buy {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.9rem;
-  margin-top: 2.25rem;
-  text-align: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-top: 1.25rem;
 }
 
 .pricing__buy p {
