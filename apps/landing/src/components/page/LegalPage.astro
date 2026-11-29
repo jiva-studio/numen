@@ -6,18 +6,21 @@
 import Page from '../../layouts/Page.astro'
 import SiteHeader from './SiteHeader.astro'
 import SiteFooter from './SiteFooter.astro'
+import type { ProductId } from './products'
+import { DOWNLOAD } from './site'
 
 interface Props {
   title: string
   description: string
   updated: string
+  product?: ProductId | undefined
 }
 
-const { title, description, updated } = Astro.props
+const { title, description, updated, product } = Astro.props
 ---
 
 <Page title={`${title} — numen`} description={description}>
-  <SiteHeader />
+  <SiteHeader product={product} downloadHref={DOWNLOAD} />
 
   <main class="legal">
     <div class="container">

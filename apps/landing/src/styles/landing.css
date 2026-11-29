@@ -1503,17 +1503,16 @@ h2 {
 
 .pricing__plans {
   display: grid;
-  grid-auto-rows: auto;
+  grid-template-rows: repeat(2, auto 1fr) auto;
   border-right: 1px solid var(--border);
 }
 
-.pricing__label {
-  margin: 0 0 1rem;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
+.pricing__rule {
+  align-self: center;
+  width: 100%;
+  margin: 1.4rem 0;
+  border: 0;
+  border-top: 1px solid var(--border);
 }
 
 .pricing__plan {
@@ -1521,8 +1520,6 @@ h2 {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 0.3rem 1rem;
-  padding: 1.6rem 0;
-  border-top: 1px solid var(--border);
 }
 
 .pricing__size {
@@ -1538,16 +1535,6 @@ h2 {
 .pricing__size span {
   font-size: 1.1rem;
   color: var(--muted);
-}
-
-.pricing__size em {
-  margin-left: 0.5rem;
-  font-size: 0.8rem;
-  font-style: normal;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--rust);
 }
 
 .pricing__price {
@@ -1597,8 +1584,9 @@ h2 {
   height: 2.25rem;
   padding: 0.55rem;
   border-radius: 0.6rem;
-  background: var(--chip);
-  fill: none;
+  background: color-mix(in srgb, var(--rust) 13%, var(--card-bg));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rust) 30%, transparent);
+  fill: color-mix(in srgb, var(--rust) 22%, transparent);
   stroke: var(--rust);
   stroke-width: 2;
   stroke-linecap: round;
@@ -1626,9 +1614,39 @@ h2 {
   align-items: center;
   justify-content: space-between;
   gap: 1rem 1.5rem;
-  margin-top: 1.25rem;
-  /* the hard shadow of the button ends on the edge of the card above it */
-  padding-right: 0.3rem;
+}
+
+.pricing__buy .button,
+.pricing__buy .button:hover {
+  box-shadow: none;
+  transform: none;
+}
+
+.pricing__buy .button {
+  gap: 0.7rem;
+  padding: 0.7rem 1.2rem 0.7rem 1rem;
+}
+
+.pricing__buy .button svg {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.pricing__buy-text {
+  display: grid;
+  line-height: 1.2;
+}
+
+.pricing__buy-text b {
+  font-weight: 800;
+}
+
+.pricing__buy-text span {
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0.75;
 }
 
 .pricing__buy p {
@@ -2046,8 +2064,18 @@ body > footer a:hover {
   text-underline-offset: 0.15em;
 }
 
-.pricing__tax {
-  margin: 1rem 0 0;
-  color: var(--muted);
-  font-size: 0.85rem;
+.pricing__footer {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem 2rem;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 0.7rem 0.7rem;
+  background: var(--paper);
+}
+
+.pricing__buy a:not(.button) {
+  color: var(--rust);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
