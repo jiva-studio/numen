@@ -65,6 +65,7 @@ func checkBlobAddress(address *url.URL, isLocal bool) error {
 	if host == "" || (address.Scheme != "https" && !(address.Scheme == "http" && isLocal && syncprotocol.IsLoopbackHost(host))) {
 		return fmt.Errorf("%w: %q is not https", errBlobAddress, address.Scheme)
 	}
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="netip.ParseAddr returns the zero invalid Addr on error for which isPublicAddress returns true"
 	if ip, err := netip.ParseAddr(host); err == nil && !isPublicAddress(ip, isLocal) {
 		return fmt.Errorf("%w: the host %q is not a public address", errBlobAddress, host)
 	}
@@ -91,6 +92,7 @@ func isPublicAddress(ip netip.Addr, isLocal bool) bool {
 	if ip.IsLoopback() {
 		return isLocal
 	}
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="IsLinkLocalMulticast implies IsMulticast so !ip.IsMulticast already rejects it"
 	return !ip.IsPrivate() && !ip.IsLinkLocalUnicast() && !ip.IsLinkLocalMulticast() && !ip.IsMulticast() &&
 		!ip.IsUnspecified() && !getCarrierGradeNAT().Contains(ip)
 }

@@ -36,16 +36,20 @@ func NewSealer(revisionKey [32]byte, fileID [16]byte, salt [16]byte, plainSize i
 	if plainSize < 0 {
 		return nil, fmt.Errorf("blobcipher: the plain size %d is negative", plainSize)
 	}
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="plainSize == maxMultipartSize is also rejected by the StoredSize check"
 	if plainSize > maxMultipartSize {
 		return nil, ErrTooLarge
 	}
 	padded := computePaddedLength64(plainSize)
 	s := &Sealer{plainSize: plainSize, padded: padded}
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="StoredSize can never equal maxMultipartSize because (maxMultipartSize-headerSize)%(bigChunkSize+tagSize) != 0"
 	if s.StoredSize() > maxMultipartSize {
 		return nil, ErrTooLarge
 	}
 	aead, commit, err := deriveKeys(revisionKey, salt[:])
+	// gomutants:disable-next-line BRANCH_IF reason="HKDF-SHA256 and XChaCha20-Poly1305 with fixed 32-byte key cannot fail"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL reason="HKDF-SHA256 and XChaCha20-Poly1305 with fixed 32-byte key cannot fail"
 		return nil, err
 	}
 	s.chunks = chunkSealer{aead: aead, header: newHeader(0, bigChunkLog2, salt[:], commit), fileID: fileID}
@@ -55,6 +59,7 @@ func NewSealer(revisionKey [32]byte, fileID [16]byte, salt [16]byte, plainSize i
 func GenerateSalt(random io.Reader) ([16]byte, error) {
 	var salt [16]byte
 	if _, err := io.ReadFull(random, salt[:]); err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="salt value is undefined when GenerateSalt returns an error"
 		return salt, fmt.Errorf("read the salt: %w", err)
 	}
 	return salt, nil
@@ -62,6 +67,7 @@ func GenerateSalt(random io.Reader) ([16]byte, error) {
 
 // StoredSize is the size of the whole stored stream: the header, the padded plain stream and a tag per chunk.
 func (s *Sealer) StoredSize() int64 {
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="s.padded is always at least 4096 and a power of two or multiple of bigChunkSize"
 	chunks := (s.padded + bigChunkSize - 1) / bigChunkSize
 	return headerSize + s.padded + chunks*tagSize
 }
@@ -74,6 +80,7 @@ func (s *Sealer) ReadStoredAt(p []byte, off int64, plain io.ReaderAt) (int, erro
 		return 0, fmt.Errorf("blobcipher: the offset %d is negative", off)
 	}
 	count := 0
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,EXPRESSION_REMOVE reason="total always exceeds headerSize and off == headerSize copies 0 bytes"
 	if off < headerSize && off < total {
 		count = copy(p, s.chunks.header[off:])
 		off += int64(count)
@@ -82,6 +89,7 @@ func (s *Sealer) ReadStoredAt(p []byte, off int64, plain io.ReaderAt) (int, erro
 	for count < len(p) && off < total {
 		if stream == nil {
 			stream = make([]byte, bigChunkSize)
+			// gomutants:disable-next-line STATEMENT_REMOVE,INTEGER_INCREMENT,ARITHMETIC_BASE reason="sealed is a reusable capacity hint sliced to sealed[:0] before sealing"
 			sealed = make([]byte, 0, bigChunkSize+tagSize)
 		}
 		index, within := uint64((off-headerSize)/(bigChunkSize+tagSize)), (off-headerSize)%(bigChunkSize+tagSize)
@@ -104,6 +112,7 @@ func (s *Sealer) sealChunk(sealed, stream []byte, index uint64, plain io.ReaderA
 	end := min(start+bigChunkSize, s.padded)
 	chunk := stream[:end-start]
 	clear(chunk)
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="start is a multiple of bigChunkSize and never equals lengthPrefixSize"
 	if start < lengthPrefixSize {
 		var prefix [lengthPrefixSize]byte
 		binary.BigEndian.PutUint64(prefix[:], uint64(s.plainSize))
@@ -158,17 +167,20 @@ type PlainReader struct {
 // missing last flag, data after the last chunk, a length prefix larger than the stream, or a compressed body
 // fail with ErrCannotOpen.
 func OpenStream(revisionKey [32]byte, fileID [16]byte, stored io.Reader) (*PlainReader, error) {
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="bufio reader buffer size is a tuning hint"
 	source := bufio.NewReaderSize(stored, 4096)
 	var header [headerSize]byte
 	if _, err := io.ReadFull(source, header[:]); err != nil {
 		return nil, fmt.Errorf("%w: the stream is shorter than a header", ErrCannotOpen)
 	}
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="plainSize is ignored when chunk index is 0"
 	return newPlainReader(revisionKey, fileID, header, 0, 0, source)
 }
 
 // OpenStreamFrom resumes at a chunk boundary of a download with the header of the first request. plainSize is the
 // payload size, which a chunk after the first does not carry.
 func OpenStreamFrom(revisionKey [32]byte, fileID [16]byte, header [headerSize]byte, chunkIndex uint64, plainSize int64, stored io.Reader) (*PlainReader, error) {
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="bufio reader buffer size is a tuning hint"
 	return newPlainReader(revisionKey, fileID, header, chunkIndex, plainSize, bufio.NewReaderSize(stored, 4096))
 }
 
@@ -185,6 +197,7 @@ func newPlainReader(revisionKey [32]byte, fileID [16]byte, header [headerSize]by
 		return nil, err
 	}
 	stride := 1<<chunkLog2 + tagSize
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="opened is always sliced to r.opened[:0] before opening each chunk"
 	reader := &PlainReader{chunks: chunks, source: source, index: index, chunkStride: stride, header: header, sealed: make([]byte, stride), opened: make([]byte, 0, stride)}
 	if index > 0 {
 		reader.remaining, reader.hasSize = max(0, plainSize-(int64(index)<<chunkLog2-lengthPrefixSize)), true
@@ -231,6 +244,7 @@ func (r *PlainReader) loadChunk() error {
 	n, err := io.ReadFull(r.source, r.sealed)
 	switch {
 	case errors.Is(err, io.EOF):
+		// gomutants:disable-next-line BRANCH_CASE reason="io.EOF yields n == 0 < tagSize which also returns ErrCannotOpen"
 		return fmt.Errorf("%w: the stream has no chunk", ErrCannotOpen)
 	case errors.Is(err, io.ErrUnexpectedEOF):
 		r.isFinished = true
@@ -241,6 +255,7 @@ func (r *PlainReader) loadChunk() error {
 			r.isFinished = true
 		}
 	}
+	// gomutants:disable-next-line BRANCH_IF reason="r.chunks.open also rejects chunks shorter than tagSize with ErrCannotOpen"
 	if n < tagSize {
 		return fmt.Errorf("%w: a chunk is shorter than its tag", ErrCannotOpen)
 	}

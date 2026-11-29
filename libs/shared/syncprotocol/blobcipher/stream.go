@@ -24,6 +24,7 @@ func ComputePaddedLength(payloadLength int) int {
 
 func computePaddedLength64(payloadLength int64) int64 {
 	m := lengthPrefixSize + payloadLength
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="m == mebibyte produces mebibyte in both branches"
 	if m <= mebibyte {
 		padded := int64(minPaddedLength)
 		for padded < m {
@@ -59,23 +60,32 @@ func readPayload(stream []byte) ([]byte, error) {
 }
 
 func compress(plain []byte) ([]byte, error) {
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="zstd encoder concurrency setting does not affect compressed output validity"
 	encoder, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1))
+	// gomutants:disable-next-line BRANCH_IF reason="zstd.NewWriter with nil writer and valid constant options cannot fail"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL,ERRORF_WRAP reason="zstd.NewWriter with nil writer and valid constant options cannot fail"
 		return nil, fmt.Errorf("create the zstd encoder: %w", err)
 	}
 	compressed := encoder.EncodeAll(plain, nil)
+	// gomutants:disable-next-line BRANCH_IF reason="closing a nil-backed zstd encoder cannot fail"
 	if err := encoder.Close(); err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL,ERRORF_WRAP reason="closing a nil-backed zstd encoder cannot fail"
 		return nil, fmt.Errorf("close the zstd encoder: %w", err)
 	}
 	return compressed, nil
 }
 
 func decompress(compressed []byte) ([]byte, error) {
+	// gomutants:disable-next-line INTEGER_DECREMENT,BRANCH_IF reason="zstd.DecodeAll on empty input also returns nil, nil"
 	if len(compressed) == 0 {
 		return nil, nil
 	}
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="zstd decoder concurrency setting does not affect decoded output"
 	decoder, err := zstd.NewReader(nil, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(maxPlainSize))
+	// gomutants:disable-next-line BRANCH_IF reason="zstd.NewReader with nil reader and valid constant options cannot fail"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL,ERRORF_WRAP reason="zstd.NewReader with nil reader and valid constant options cannot fail"
 		return nil, fmt.Errorf("create the zstd decoder: %w", err)
 	}
 	defer decoder.Close()
@@ -95,6 +105,7 @@ func readSalt(random io.Reader) ([]byte, error) {
 }
 
 func sealStream(s chunkSealer, stream []byte, chunkSize int) []byte {
+	// gomutants:disable-next-line ARITHMETIC_BASE,INTEGER_DECREMENT,INTEGER_INCREMENT reason="slice capacity hint does not affect sealed bytes"
 	sealed := make([]byte, 0, len(stream)+(len(stream)/chunkSize+1)*tagSize)
 	for index, offset := uint64(0), 0; offset < len(stream); index, offset = index+1, offset+chunkSize {
 		end := min(offset+chunkSize, len(stream))
@@ -104,7 +115,9 @@ func sealStream(s chunkSealer, stream []byte, chunkSize int) []byte {
 }
 
 func openStream(s chunkSealer, body []byte, chunkSize int) ([]byte, error) {
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT,BRANCH_IF reason="body of 0 or 1 bytes also fails with ErrCannotOpen in readPayload or s.open"
 	if len(body) == 0 {
+		// gomutants:disable-next-line RETURN_ERROR_NIL reason="empty body also fails with ErrCannotOpen in readPayload"
 		return nil, fmt.Errorf("%w: the blob has no chunk", ErrCannotOpen)
 	}
 	stream := make([]byte, 0, len(body))
