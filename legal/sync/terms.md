@@ -43,7 +43,7 @@ updated: 29 November 2026
 
 **3.2** A Subscription covers one Identity. The storage limit of the Plan applies to all Cloud Data of the Identity together. The Identity may be used on any number of devices, subject to clause 9.
 
-**3.3** A Plan is purchased in the Numen application after the Identity has been created.
+**3.3** A Plan is purchased in the Numen application or on the website numen.md. A purchase made on the website is linked to an Identity with the license key that Creem issues with it.
 
 **3.4** Prices include value-added tax and similar sales taxes where they apply to your purchase.
 
