@@ -1084,25 +1084,48 @@ a.mega-card:hover {
   margin-top: 2.5rem;
 }
 
-/* The phone stands over the lower right corner of the window. */
+/* The phone stands in the empty lower right corner of the window, below its text. */
 .sync-stage {
+  --phone: 19cqw;
   position: relative;
-  margin-bottom: 3rem;
+  container-type: inline-size;
+  margin-bottom: calc(var(--phone) * 0.9 + 2rem);
 }
 
 .feature__media.sync-stage__phone {
   position: absolute;
-  right: 4%;
-  bottom: -3rem;
-  width: clamp(7.5rem, 19%, 15rem);
-  border: 0.4rem solid var(--ink);
-  border-radius: 1.6rem;
+  right: 4cqw;
+  bottom: calc(var(--phone) * -0.9);
+  width: var(--phone);
+  border: 0.35rem solid var(--ink);
+  border-radius: 1.75rem;
   background: var(--card-bg);
-  box-shadow: 0 1.2rem 2.4rem -0.8rem rgb(40 25 10 / 0.45);
+  box-shadow: 0.25rem 0.3rem 0 var(--border-strong);
 }
 
 .feature__media.sync-stage__phone img {
-  border-radius: 1.2rem;
+  border-radius: 1.4rem;
+}
+
+@container (max-width: 52rem) {
+  .sync-stage {
+    --phone: 24cqw;
+  }
+}
+
+@container (max-width: 30rem) {
+  .sync-stage {
+    --phone: 36cqw;
+  }
+
+  .feature__media.sync-stage__phone {
+    border-width: 0.25rem;
+    border-radius: 1.4rem;
+  }
+
+  .feature__media.sync-stage__phone img {
+    border-radius: 1.15rem;
+  }
 }
 
 /* ------------------------ Band backgrounds ------------------------ */
