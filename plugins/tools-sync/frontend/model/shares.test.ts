@@ -50,7 +50,7 @@ describe('the page of the shared folders', () => {
     expect(view.gives).toStrictEqual([])
     expect(view.receives).toStrictEqual([])
     expect(view.error).toBe('')
-    expect(view.isUnavailable).toBe(false)
+    expect(view.loadFailure).toBeNull()
   })
 
   it('lists the folders shared by this identity with the devices that read them', async () => {
