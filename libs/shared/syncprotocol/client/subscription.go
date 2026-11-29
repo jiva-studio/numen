@@ -111,3 +111,14 @@ func (c *SubscriptionClient) CreatePortalSession(ctx context.Context) (string, e
 	}
 	return address, nil
 }
+
+// LinkSubscription gives the subscription of the license key to the account of the session and returns the subscription
+// of the account. The refusals are ErrKeyNotFound, ErrKeyUsed, ErrAlreadySubscribed, ErrPaymentReversed,
+// RateLimitedError and ErrBillingUnavailable.
+func (c *SubscriptionClient) LinkSubscription(ctx context.Context, licenseKey string) (syncprotocol.Subscription, error) {
+	response, err := c.rpc.LinkSubscription(ctx, connect.NewRequest(&syncv1.LinkSubscriptionRequest{LicenseKey: licenseKey}))
+	if err != nil {
+		return syncprotocol.Subscription{}, syncprotocol.ReadLinkError(err)
+	}
+	return readSubscription(response.Msg.GetSubscription())
+}

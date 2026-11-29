@@ -31,7 +31,8 @@ export function useSubscriptionPayment(
     pollEveryMs = DEFAULT_POLL_EVERY_MS,
     pollLimitMs = DEFAULT_POLL_LIMIT_MS,
   } = options
-  const { account, waiting, problem, load, readIfReachable } = session
+  const { account, waiting, problem } = session
+  const { readIfReachable } = session.actions
   const starting = ref(false)
   let attempt = 0
   let pollTimer: ReturnType<typeof setTimeout> | undefined
@@ -90,7 +91,7 @@ export function useSubscriptionPayment(
       await openCheckout(offer, isCurrent)
     } catch (failure) {
       if (!isCurrent()) return
-      if (getFailureCode(failure) === 'already_exists') await load()
+      if (getFailureCode(failure) === 'already_exists') await session.actions.load()
       else problem.value = getMessage(failure)
     } finally {
       if (isCurrent()) starting.value = false

@@ -31,6 +31,12 @@ var (
 	ErrSamePlan = errors.New("the account has this plan already")
 	// ErrUnknownPlan means the server sells no plan with this id.
 	ErrUnknownPlan = errors.New("the sync server sells no such plan")
+	// ErrKeyNotFound means the server knows no subscription with this license key.
+	ErrKeyNotFound = errors.New("the sync server knows no such license key")
+	// ErrKeyUsed means another account uses the license key.
+	ErrKeyUsed = errors.New("the license key is used by another account")
+	// ErrPaymentReversed means the payment of the subscription of the key was refunded or disputed.
+	ErrPaymentReversed = errors.New("the payment of the subscription was refunded")
 )
 
 // QuotaExceededError means the account has no room for the bytes asked for.
@@ -115,13 +121,13 @@ func (e ShareEndedError) Error() string {
 	return fmt.Sprintf("the share ended at version %d", e.Version)
 }
 
-// RateLimitedError means the server refused download URLs of a share for now. RetryAfter is how long to wait.
+// RateLimitedError means the server refused download URLs of a share, or a license key, for now. RetryAfter is how long to wait.
 type RateLimitedError struct {
 	RetryAfter time.Duration
 }
 
 func (e RateLimitedError) Error() string {
-	return fmt.Sprintf("the share is rate limited for %s", e.RetryAfter)
+	return fmt.Sprintf("the sync server limits the calls for %s", e.RetryAfter)
 }
 
 // ErrPageStuck means a page the server sent, with more to come, ends at or before the position it was asked from.

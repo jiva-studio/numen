@@ -8,20 +8,27 @@ import {
   getValidity,
   type Validity,
 } from '../lib/subscriptionView'
+import { WORDS as words } from '../words'
 import type { SubscriptionAccount } from './subscriptionAccount'
 
 /** What the card tells of the identity: the badge and the text, the plan, the space used and how long it is paid for. */
-export function useSubscriptionSummary(account: SubscriptionAccount, server: Ref<string>) {
+export function useSubscriptionSummary(
+  account: SubscriptionAccount,
+  server: Ref<string>,
+  isPurchaseBlocked = false,
+) {
   const { status, phase, plan, quotaBytes, usedBytes } = account
   const knownPlan = computed(() => account.plans.value.find((one) => one.id === plan.value))
-  const view = computed(() =>
-    getSubscriptionView({
+  const view = computed(() => {
+    const shown = getSubscriptionView({
       status: status.value,
       phase: phase.value,
       dates: account.dates.value,
       server: server.value,
-    }),
-  )
+    })
+    const isKeyOnly = isPurchaseBlocked && status.value === 'ready' && phase.value === 'none'
+    return isKeyOnly ? { ...shown, text: words.keyOnlyText } : shown
+  })
   const planLine = computed(() => {
     if (plan.value === '') return ''
     if (knownPlan.value === undefined) return formatSize(quotaBytes.value)

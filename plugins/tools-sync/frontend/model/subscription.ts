@@ -13,6 +13,7 @@ export interface UseSubscriptionOptions {
   readonly accountClient?: AccountClient | undefined
   readonly saveFile?: SaveFile | undefined
   readonly openExternal: PluginContext['identity']['openExternal']
+  readonly isPurchaseBlocked?: boolean | undefined
   readonly now?: (() => Date) | undefined
   readonly pollEveryMs?: number | undefined
   readonly pollLimitMs?: number | undefined
@@ -35,12 +36,12 @@ export function useSubscription(options: UseSubscriptionOptions) {
     isPaused: () => accountData?.state.isDeleted.value === true,
   })
   const payment = useSubscriptionPayment(options, session)
-  const offers = useSubscriptionOffers(session.account)
-  const summary = useSubscriptionSummary(session.account, session.server)
+  const offers = useSubscriptionOffers(session.account, options.isPurchaseBlocked)
+  const summary = useSubscriptionSummary(session.account, session.server, options.isPurchaseBlocked)
 
   async function start(): Promise<void> {
     if (accountData !== undefined) await accountData.actions.load()
-    await session.load()
+    await session.actions.load()
   }
 
   return { session, payment, offers, summary, accountData, start }

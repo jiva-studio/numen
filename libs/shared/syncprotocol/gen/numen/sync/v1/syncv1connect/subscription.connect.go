@@ -54,6 +54,9 @@ const (
 	// SubscriptionServiceCreatePortalSessionProcedure is the fully-qualified name of the
 	// SubscriptionService's CreatePortalSession RPC.
 	SubscriptionServiceCreatePortalSessionProcedure = "/numen.sync.v1.SubscriptionService/CreatePortalSession"
+	// SubscriptionServiceLinkSubscriptionProcedure is the fully-qualified name of the
+	// SubscriptionService's LinkSubscription RPC.
+	SubscriptionServiceLinkSubscriptionProcedure = "/numen.sync.v1.SubscriptionService/LinkSubscription"
 )
 
 // SubscriptionServiceClient is a client for the numen.sync.v1.SubscriptionService service.
@@ -76,6 +79,13 @@ type SubscriptionServiceClient interface {
 	// CreatePortalSession returns the address of the customer portal of the payment provider, where the person manages the subscription.
 	// It is FAILED_PRECONDITION for an account that never paid by payment and UNAVAILABLE when the payment provider fails.
 	CreatePortalSession(context.Context, *connect.Request[v1.CreatePortalSessionRequest]) (*connect.Response[v1.CreatePortalSessionResponse], error)
+	// LinkSubscription gives the subscription that the license key was bought with to the account of the session and returns
+	// the subscription of the account. The same account sending its key again gets the subscription and nothing changes.
+	// It is NOT_FOUND for a key the server does not know (a purchase may take a minute to arrive), ALREADY_EXISTS for a key
+	// another account uses, FAILED_PRECONDITION with the detail LinkRefused when the account has an active subscription of the
+	// product or the payment of the subscription was refunded, RESOURCE_EXHAUSTED with the detail RateLimited after too many
+	// refused keys, UNAVAILABLE when the payment provider fails and UNIMPLEMENTED on a server that sells no subscriptions.
+	LinkSubscription(context.Context, *connect.Request[v1.LinkSubscriptionRequest]) (*connect.Response[v1.LinkSubscriptionResponse], error)
 }
 
 // NewSubscriptionServiceClient constructs a client for the numen.sync.v1.SubscriptionService
@@ -131,6 +141,12 @@ func NewSubscriptionServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(subscriptionServiceMethods.ByName("CreatePortalSession")),
 			connect.WithClientOptions(opts...),
 		),
+		linkSubscription: connect.NewClient[v1.LinkSubscriptionRequest, v1.LinkSubscriptionResponse](
+			httpClient,
+			baseURL+SubscriptionServiceLinkSubscriptionProcedure,
+			connect.WithSchema(subscriptionServiceMethods.ByName("LinkSubscription")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -143,6 +159,7 @@ type subscriptionServiceClient struct {
 	listProducts        *connect.Client[v1.ListProductsRequest, v1.ListProductsResponse]
 	getEntitlements     *connect.Client[v1.GetEntitlementsRequest, v1.GetEntitlementsResponse]
 	createPortalSession *connect.Client[v1.CreatePortalSessionRequest, v1.CreatePortalSessionResponse]
+	linkSubscription    *connect.Client[v1.LinkSubscriptionRequest, v1.LinkSubscriptionResponse]
 }
 
 // GetSubscription calls numen.sync.v1.SubscriptionService.GetSubscription.
@@ -180,6 +197,11 @@ func (c *subscriptionServiceClient) CreatePortalSession(ctx context.Context, req
 	return c.createPortalSession.CallUnary(ctx, req)
 }
 
+// LinkSubscription calls numen.sync.v1.SubscriptionService.LinkSubscription.
+func (c *subscriptionServiceClient) LinkSubscription(ctx context.Context, req *connect.Request[v1.LinkSubscriptionRequest]) (*connect.Response[v1.LinkSubscriptionResponse], error) {
+	return c.linkSubscription.CallUnary(ctx, req)
+}
+
 // SubscriptionServiceHandler is an implementation of the numen.sync.v1.SubscriptionService service.
 type SubscriptionServiceHandler interface {
 	// GetSubscription returns the phase of the subscription of the account of the session, its plan and its times.
@@ -200,6 +222,13 @@ type SubscriptionServiceHandler interface {
 	// CreatePortalSession returns the address of the customer portal of the payment provider, where the person manages the subscription.
 	// It is FAILED_PRECONDITION for an account that never paid by payment and UNAVAILABLE when the payment provider fails.
 	CreatePortalSession(context.Context, *connect.Request[v1.CreatePortalSessionRequest]) (*connect.Response[v1.CreatePortalSessionResponse], error)
+	// LinkSubscription gives the subscription that the license key was bought with to the account of the session and returns
+	// the subscription of the account. The same account sending its key again gets the subscription and nothing changes.
+	// It is NOT_FOUND for a key the server does not know (a purchase may take a minute to arrive), ALREADY_EXISTS for a key
+	// another account uses, FAILED_PRECONDITION with the detail LinkRefused when the account has an active subscription of the
+	// product or the payment of the subscription was refunded, RESOURCE_EXHAUSTED with the detail RateLimited after too many
+	// refused keys, UNAVAILABLE when the payment provider fails and UNIMPLEMENTED on a server that sells no subscriptions.
+	LinkSubscription(context.Context, *connect.Request[v1.LinkSubscriptionRequest]) (*connect.Response[v1.LinkSubscriptionResponse], error)
 }
 
 // NewSubscriptionServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -251,6 +280,12 @@ func NewSubscriptionServiceHandler(svc SubscriptionServiceHandler, opts ...conne
 		connect.WithSchema(subscriptionServiceMethods.ByName("CreatePortalSession")),
 		connect.WithHandlerOptions(opts...),
 	)
+	subscriptionServiceLinkSubscriptionHandler := connect.NewUnaryHandler(
+		SubscriptionServiceLinkSubscriptionProcedure,
+		svc.LinkSubscription,
+		connect.WithSchema(subscriptionServiceMethods.ByName("LinkSubscription")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.sync.v1.SubscriptionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SubscriptionServiceGetSubscriptionProcedure:
@@ -267,6 +302,8 @@ func NewSubscriptionServiceHandler(svc SubscriptionServiceHandler, opts ...conne
 			subscriptionServiceGetEntitlementsHandler.ServeHTTP(w, r)
 		case SubscriptionServiceCreatePortalSessionProcedure:
 			subscriptionServiceCreatePortalSessionHandler.ServeHTTP(w, r)
+		case SubscriptionServiceLinkSubscriptionProcedure:
+			subscriptionServiceLinkSubscriptionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -302,4 +339,8 @@ func (UnimplementedSubscriptionServiceHandler) GetEntitlements(context.Context, 
 
 func (UnimplementedSubscriptionServiceHandler) CreatePortalSession(context.Context, *connect.Request[v1.CreatePortalSessionRequest]) (*connect.Response[v1.CreatePortalSessionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.sync.v1.SubscriptionService.CreatePortalSession is not implemented"))
+}
+
+func (UnimplementedSubscriptionServiceHandler) LinkSubscription(context.Context, *connect.Request[v1.LinkSubscriptionRequest]) (*connect.Response[v1.LinkSubscriptionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.sync.v1.SubscriptionService.LinkSubscription is not implemented"))
 }

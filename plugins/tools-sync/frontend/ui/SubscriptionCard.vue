@@ -30,6 +30,7 @@ const { session, payment, offers, summary, accountData, start } = useSubscriptio
   client: props.client,
   accountClient: props.accountClient,
   saveFile: props.saveFile,
+  isPurchaseBlocked: props.isPurchaseBlocked,
   now: props.now,
   settings: props.settings,
   refreshMs: props.refreshMs,
@@ -38,9 +39,10 @@ const { problem, plansProblem } = session
 const { change, manage, openPage } = session.actions
 const { status } = session.account
 const { waiting, starting, startPurchase, cancel } = payment
-const { buyOffers, changeOffers, currentOffer, canManage } = offers
+const { buyOffers, canLinkKey, changeOffers, currentOffer, canManage } = offers
 const { view, planLine, usage, usedPercent, isFull, validity } = summary
 const { phase } = session.account
+const { typed: typedKey, problem: keyProblem, isLinking, submit: submitKey } = session.key
 
 const legal = computed(() => props.legal ?? [])
 const hasSettingsAction = computed(
@@ -81,6 +83,10 @@ function onConfirmSwitch(): void {
 
 function onCancelSwitch(): void {
   pendingOffer.value = undefined
+}
+
+function onLinkKey(): void {
+  submitKey().catch(onFailure)
 }
 
 function onManage(): void {
@@ -221,6 +227,28 @@ function onFailure(failure: unknown): void {
           <ChevronRight class="subscription__chevron" :size="16" aria-hidden="true" />
         </span>
       </button>
+      <form v-if="canLinkKey" class="subscription__key" @submit.prevent="onLinkKey">
+        <div class="sync-field">
+          <label class="sync-field__label" for="subscription-key">{{ words.haveKey }}</label>
+          <div class="sync-field__line">
+            <input
+              id="subscription-key"
+              v-model="typedKey"
+              class="sync-field__input sync-field__input--code"
+              type="text"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              :placeholder="words.keyPlaceholder"
+              :aria-invalid="keyProblem !== ''"
+            />
+            <Button type="submit" size="small" :disabled="isLinking || typedKey.trim() === ''">
+              {{ isLinking ? words.linkingKey : words.linkKey }}
+            </Button>
+          </div>
+        </div>
+        <p v-if="keyProblem !== ''" role="alert" class="subscription__problem">{{ keyProblem }}</p>
+      </form>
     </div>
     <div v-if="isPaying" class="subscription__waiting">
       <p role="status" class="subscription__waiting-text">

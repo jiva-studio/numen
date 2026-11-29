@@ -462,3 +462,90 @@ func TestChangePlan_ReportsAServerOfAnotherVersionAsUpdateRequired(t *testing.T)
 		t.Errorf("the server ran %d calls, want none", len(stub.headers))
 	}
 }
+
+func (s *subscriptionStub) LinkSubscription(_ context.Context, req *connect.Request[syncv1.LinkSubscriptionRequest]) (*connect.Response[syncv1.LinkSubscriptionResponse], error) {
+	if err := s.record(req.Header()); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	s.asked = append(s.asked, req.Msg.GetLicenseKey())
+	s.mu.Unlock()
+	return connect.NewResponse(&syncv1.LinkSubscriptionResponse{Subscription: s.state}), nil
+}
+
+func TestLinkSubscription_SendsTheKeyAndReturnsTheSubscription(t *testing.T) {
+	t.Parallel()
+	stub, address := serveSubscriptionStub(t, syncprotocol.Version)
+	stub.state = &syncv1.GetSubscriptionResponse{
+		Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PeriodEndAt: 1_700_000_000, Plan: "plus", QuotaBytes: 100 << 30,
+	}
+
+	got, err := newSubscriptionClient(address).LinkSubscription(t.Context(), "abcde-fghij")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stub.mu.Lock()
+	defer stub.mu.Unlock()
+	if !slices.Equal(stub.asked, []string{"abcde-fghij"}) {
+		t.Errorf("keys asked = %v, want the key as typed", stub.asked)
+	}
+	if got.Phase != syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE || got.PlanID != "plus" {
+		t.Errorf("subscription = %+v, want active on the plan plus", got)
+	}
+}
+
+func TestLinkSubscription_MapsServerFailuresToTheErrorsOfThePackage(t *testing.T) {
+	t.Parallel()
+	for name, one := range map[string]struct {
+		err  error
+		want error
+	}{
+		"unknown key": {err: connect.NewError(connect.CodeNotFound, errors.New("no")), want: syncprotocol.ErrKeyNotFound},
+		"used key":    {err: connect.NewError(connect.CodeAlreadyExists, errors.New("used")), want: syncprotocol.ErrKeyUsed},
+		"account subscribed": {
+			err:  newDetailedError(t, connect.CodeFailedPrecondition, &syncv1.LinkRefused{Reason: syncv1.LinkRefusal_LINK_REFUSAL_ALREADY_SUBSCRIBED}),
+			want: syncprotocol.ErrAlreadySubscribed,
+		},
+		"payment reversed": {
+			err:  newDetailedError(t, connect.CodeFailedPrecondition, &syncv1.LinkRefused{Reason: syncv1.LinkRefusal_LINK_REFUSAL_PAYMENT_REVERSED}),
+			want: syncprotocol.ErrPaymentReversed,
+		},
+		"unimplemented":   {err: connect.NewError(connect.CodeUnimplemented, errors.New("no billing")), want: syncprotocol.ErrBillingUnavailable},
+		"unauthenticated": {err: connect.NewError(connect.CodeUnauthenticated, errors.New("no")), want: syncprotocol.ErrUnauthenticated},
+		"unavailable":     {err: connect.NewError(connect.CodeUnavailable, errors.New("down")), want: syncprotocol.ErrUnreachable},
+	} {
+		stub, address := serveSubscriptionStub(t, syncprotocol.Version)
+		stub.fail = one.err
+
+		_, err := newSubscriptionClient(address).LinkSubscription(t.Context(), "key")
+
+		if !errors.Is(err, one.want) {
+			t.Errorf("LinkSubscription of %s: error = %v, want %v", name, err, one.want)
+		}
+	}
+}
+
+func TestLinkSubscription_ReadsTheWaitOfTheLimit(t *testing.T) {
+	t.Parallel()
+	stub, address := serveSubscriptionStub(t, syncprotocol.Version)
+	stub.fail = newDetailedError(t, connect.CodeResourceExhausted, &syncv1.RateLimited{RetryAfterSeconds: 90})
+
+	_, err := newSubscriptionClient(address).LinkSubscription(t.Context(), "key")
+
+	var limited syncprotocol.RateLimitedError
+	if !errors.As(err, &limited) || limited.RetryAfter != 90*time.Second {
+		t.Errorf("error = %v, want RateLimitedError after 90 seconds", err)
+	}
+}
+
+func TestLinkSubscription_KeepsAnUpdateRequiredApartFromARefusedLink(t *testing.T) {
+	t.Parallel()
+	_, address := serveSubscriptionStub(t, syncprotocol.Version+1)
+
+	_, err := newSubscriptionClient(address).LinkSubscription(t.Context(), "key")
+
+	if !errors.Is(err, syncprotocol.ErrUpdateRequired) || errors.Is(err, syncprotocol.ErrAlreadySubscribed) {
+		t.Errorf("error = %v, want ErrUpdateRequired only", err)
+	}
+}

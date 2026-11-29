@@ -44,6 +44,9 @@ func findErrorKind(err error) (error, bool) {
 		{syncprotocol.ErrNoActiveSubscription, subscription.ErrNoActiveSubscription},
 		{syncprotocol.ErrSamePlan, subscription.ErrSamePlan},
 		{syncprotocol.ErrUnknownPlan, subscription.ErrUnknownPlan},
+		{syncprotocol.ErrKeyNotFound, subscription.ErrNoSuchKey},
+		{syncprotocol.ErrKeyUsed, subscription.ErrKeyUsed},
+		{syncprotocol.ErrPaymentReversed, subscription.ErrPaymentReversed},
 	} {
 		if errors.Is(err, item.wire) {
 			return item.domain, true
