@@ -1,6 +1,8 @@
 import { resolve } from 'node:path'
 import { defineConfig } from 'astro/config'
 import rehypeSanitize from 'rehype-sanitize'
+import seller from './seller.json' with { type: 'json' }
+import { remarkSeller } from './src/plugins/remark-seller.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 
@@ -16,7 +18,7 @@ const root = resolve(import.meta.dirname, '../..')
  */
 export default defineConfig({
   site: 'https://numen.md',
-  markdown: { rehypePlugins: [rehypeSanitize] },
+  markdown: { remarkPlugins: [remarkSeller(seller)], rehypePlugins: [rehypeSanitize] },
   vite: {
     resolve: {
       alias: {

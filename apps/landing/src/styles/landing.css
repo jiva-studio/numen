@@ -1982,3 +1982,72 @@ body > footer a:hover {
     display: none;
   }
 }
+
+/* -------------------------------- Legal pages ------------------------------- */
+.legal {
+  padding: 4rem clamp(1.5rem, 5vw, 5rem) 6rem;
+}
+
+.legal__text {
+  max-width: 44rem;
+  margin: 0 auto;
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+
+.legal__text h1 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.legal__updated {
+  margin: 0 0 2rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.legal__text h2 {
+  margin: 2rem 0 0.6rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.legal__text p,
+.legal__text li {
+  margin: 0 0 0.6rem;
+}
+
+.legal__text p:has(> strong:first-child) {
+  padding-left: 3rem;
+  text-indent: -3rem;
+}
+
+.legal__text p > strong:first-child {
+  display: inline-block;
+  width: 3rem;
+  margin-right: -0.3em;
+  text-indent: 0;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.legal__text ul {
+  margin: 0 0 0.9rem 3rem;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+
+.legal__text a {
+  color: var(--rust);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.pricing__tax {
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}

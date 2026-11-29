@@ -1,0 +1,124 @@
+---
+title: Numen Sync Terms of Service
+updated: 29 November 2026
+---
+
+## 1. Parties and definitions
+
+**1.1** The Numen Sync service (the “Service”) is provided by {{seller.name}}, an entrepreneur (sole proprietor) registered in the Republic of Serbia, trading as {{seller.brand}}, registration number {{seller.registrationNumber}}, tax number {{seller.taxNumber}}, {{seller.address}} (“we”, “us”).
+
+**1.2** “You” means the individual who holds an Identity, or the legal entity on whose behalf an Identity is held. You must have the legal capacity to enter into a contract.
+
+**1.3** In these Terms:
+
+- “Identity” means the identity of a user of the Service, which is controlled by the Recovery Words and replaces an account with a name and a password;
+- “Recovery Words” means the twelve words that the Numen application generates on your device and from which the key of the Identity is derived;
+- “Cloud Data” means the data that you choose to synchronise, as stored by the Service in encrypted form;
+- “Plan” means a package of storage and price described in clause 3;
+- “Subscription” means your paid subscription to a Plan;
+- “Paid Period” means the period for which a payment has been made;
+- “Creem” means Creem, the merchant of record that sells Subscriptions and processes payments.
+
+**1.4** The Service is an optional paid addition to the Numen application. The Numen application is free software licensed under the AGPL-3.0 and is not governed by these Terms.
+
+**1.5** By creating an Identity you agree to these Terms. By purchasing a Subscription you also agree to the [buyer terms of Creem](https://www.creem.io/buyer-terms).
+
+## 2. Identity and Recovery Words
+
+**2.1** Access to an Identity is controlled by a cryptographic key derived from the Recovery Words.
+
+**2.2** The Service is designed so that Cloud Data is encrypted on your device before it is uploaded. We do not hold the Recovery Words or any key that decrypts Cloud Data, and we cannot decrypt or recover it. We can see technical information such as the number, size and times of change of the stored items.
+
+**2.3** You are responsible for keeping the Recovery Words. We cannot restore access to an Identity if they are lost, and we are not liable for the loss of Cloud Data that results.
+
+**2.4** You keep all rights in the Cloud Data. You grant us the limited right to store and transmit it as far as necessary to provide the Service.
+
+## 3. Plans, prices and payment
+
+**3.1** The following Plans are available, each at the stated price per month (1 GB means one billion bytes):
+
+- Basic: 10 GB of storage, USD 4;
+- Plus: 100 GB of storage, USD 8;
+- Pro: 250 GB of storage, USD 12.
+
+**3.2** A Subscription covers one Identity. The storage limit of the Plan applies to all Cloud Data of the Identity together. The Identity may be used on any number of devices, subject to clause 9.
+
+**3.3** A Plan is purchased in the Numen application after the Identity has been created.
+
+**3.4** Prices include value-added tax and similar sales taxes where they apply to your purchase.
+
+**3.5** Subscriptions are sold by Creem as merchant of record and reseller. We provide the Service. Creem collects the payment, remits the applicable taxes and issues the receipt. The buyer terms of Creem apply to the purchase.
+
+**3.6** A Subscription renews every month on the day of the first purchase, at the price then in force, and is charged to the payment method you provided, until you cancel it.
+
+**3.7** We may change the prices and the Plans on at least 30 days’ notice given in the Numen application. A change applies to the first renewal after the notice period. You may cancel before it applies. If you do not, you accept the change.
+
+## 4. Cancellation
+
+**4.1** You may cancel a Subscription at any time, in the Numen application, in the customer portal of Creem, or by writing to [{{seller.email}}](mailto:{{seller.email}}) and stating the email address used at checkout or the Creem order number.
+
+**4.2** A cancellation takes effect at the end of the Paid Period. Until then you continue to have access to the Service under your Plan.
+
+**4.3** A cancellation stops further charges. It does not entitle you to a refund of the Paid Period, except as provided in the [Refund Policy](/sync/refunds).
+
+## 5. End of the Subscription
+
+**5.1** When a Subscription ends for any reason, including cancellation, failed payment and refund, the following applies from the end of the Paid Period:
+
+- on days 1 to 7, you have read and write access to the Cloud Data;
+- on days 8 to 59, you have read-only access to the Cloud Data;
+- on day 60, we delete the Cloud Data.
+
+**5.2** You are responsible for ensuring, before the Cloud Data is deleted, that you hold a complete copy of your data. Copies on your devices are not affected by the deletion.
+
+**5.3** A new Subscription purchased before day 60 restores read and write access to the Cloud Data.
+
+## 6. Deleting the Identity
+
+**6.1** You may delete the Identity at any time in the Numen application. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel all Subscriptions of the Identity. Deleting the Identity does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
+
+## 7. Personal data
+
+**7.1** We process personal data as described in the [Privacy Policy](/sync/privacy).
+
+## 8. Notices
+
+**8.1** We give notices to you in the Numen application and, where you have written to us, to the email address you wrote from. You may write to us at [{{seller.email}}](mailto:{{seller.email}}).
+
+## 9. Use of the Service
+
+**9.1** You must not use the Service in breach of applicable law, to store unlawful content, to interfere with or circumvent its security, to resell it, or to place on it a load that is disproportionate to your Plan.
+
+**9.2** We may suspend or terminate access to an Identity that materially or repeatedly breaches clause 9.1, or where a court or the law requires it. We give notice where this is practicable.
+
+**9.3** We may discontinue the Service on at least 60 days’ notice. In that case we refund the unused part of the Paid Period.
+
+## 10. Quality of the Service and liability
+
+**10.1** We provide the Service with the care and skill that can reasonably be expected. We do not guarantee that it is available without interruption.
+
+**10.2** The Service synchronises data and is not a backup. A deletion or change made on one device is applied to your other devices. You are responsible for keeping backups.
+
+**10.3** To the extent the law allows, our total liability arising out of or in connection with the Service, whether in contract, tort or otherwise, is limited to the amount you paid for the Service in the 12 months before the event giving rise to the claim.
+
+**10.4** Nothing in these Terms excludes or limits liability for death or personal injury, for intent or gross negligence, or any liability that cannot be excluded or limited under mandatory consumer law.
+
+## 11. Changes to the Terms
+
+**11.1** We may change these Terms on at least 30 days’ notice given in the Numen application. If you continue to use the Service after the change applies, you accept it. If you do not agree, you may cancel before it applies.
+
+## 12. General
+
+**12.1** These Terms, the Refund Policy and the Privacy Policy are the whole agreement between you and us about the Service.
+
+**12.2** If a provision of these Terms is invalid, the other provisions remain in force.
+
+**12.3** We are not liable for a failure to perform that is caused by events beyond our reasonable control, including a failure of the providers of hosting, storage or payment services.
+
+## 13. Governing law and jurisdiction
+
+**13.1** These Terms are governed by the law of the Republic of Serbia. The courts in Belgrade have jurisdiction, except that a consumer may also bring a claim in the courts of the country where the consumer lives. The mandatory consumer protection rules of that country continue to apply.
+
+## 14. Contact
+
+**14.1** Questions about these Terms and notices to us may be sent to [{{seller.email}}](mailto:{{seller.email}}).

@@ -9,12 +9,14 @@ on:
   pull_request:
     paths:
       - "apps/landing/**"
+      - "legal/**"
       - "tools/plugin-registry/**"
       - ".github/workflows/site.yml"
   push:
     branches: [main]
     paths:
       - "apps/landing/**"
+      - "legal/**"
       - "tools/plugin-registry/**"
       - ".github/workflows/site.yml"
   workflow_dispatch:

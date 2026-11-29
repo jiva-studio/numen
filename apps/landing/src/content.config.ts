@@ -1,4 +1,6 @@
 import { defineCollection } from 'astro:content'
+import { glob } from 'astro/loaders'
+import { z } from 'astro/zod'
 import { readRegistry } from './components/plugins/registry'
 
 /**
@@ -36,4 +38,13 @@ const plugins = defineCollection({
   },
 })
 
-export const collections = { plugins }
+/**
+ * The legal documents of the repository root `legal/`: a document at `legal/<name>.md` is the page
+ * `/<name>`, and one at `legal/<product>/<name>.md` is the page `/<product>/<name>`.
+ */
+const legal = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: '../../legal' }),
+  schema: z.object({ title: z.string(), updated: z.string() }),
+})
+
+export const collections = { plugins, legal }
