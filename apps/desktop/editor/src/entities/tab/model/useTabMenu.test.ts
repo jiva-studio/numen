@@ -109,28 +109,84 @@ describe('the menu of a tab', () => {
 
     expect(menu.menu.value?.tab).toBe('reef')
     expect(menu.menu.value?.at).toStrictEqual({ x: 4, y: 8 })
-    expect(menu.menu.value?.items.map((one) => one.id)).toStrictEqual([
-      DETACH.key,
-      MOVE.key,
-      SHOW.key,
+    expect(menu.menu.value?.items.map((one) => ({ id: one.id, group: one.group }))).toStrictEqual([
+      { id: DETACH.key, group: '0' },
+      { id: MOVE.key, group: '0' },
+      { id: SHOW.key, group: '1' },
     ])
     expect(getEntries).toHaveBeenCalledWith(SLOT.tabStripContext, TARGETS.reef)
   })
 
+  it('drops leading, trailing, and consecutive separators while keeping valid ones', async () => {
+    const sep1: SlotItem = { kind: 'separator', key: 'separator/1' }
+    const sep2: SlotItem = { kind: 'separator', key: 'separator/2' }
+
+    const leading = setup([sep1, DETACH, SHOW])
+    leading.menu.open('reef', { x: 4, y: 8 })
+    await settle()
+    expect(
+      leading.menu.menu.value?.items.map((one) => ({ id: one.id, group: one.group })),
+    ).toStrictEqual([
+      { id: DETACH.key, group: '0' },
+      { id: SHOW.key, group: '0' },
+    ])
+
+    const consecutive = setup([DETACH, sep1, sep2, SHOW])
+    consecutive.menu.open('reef', { x: 4, y: 8 })
+    await settle()
+    expect(
+      consecutive.menu.menu.value?.items.map((one) => ({ id: one.id, group: one.group })),
+    ).toStrictEqual([
+      { id: DETACH.key, group: '0' },
+      { id: SHOW.key, group: '0' },
+    ])
+  })
+
   it('leaves out the entry of a command not offered over the tab, and the separators it strands', async () => {
     const unlink = command('app', 'tab.unlink', 'Unlink tab')
-    const slots = createSlots([DETACH, { kind: 'separator', key: 'separator/1' }, unlink])
+    const view: SlotItem = {
+      kind: 'view',
+      key: `${ATLAS}/view/tide`,
+      pluginId: ATLAS,
+      view: 'tide',
+      component: Pin,
+    }
+    const slots = createSlots([
+      DETACH,
+      { kind: 'separator', key: 'separator/1' },
+      unlink,
+      { kind: 'separator', key: 'separator/2' },
+      view,
+    ])
     const menu = useTabMenu({
       moveCommand: MOVE.command,
       slots,
       getTabTarget: (tab) => TARGETS[tab]!,
-      isOffered: (id) => id !== unlink.command,
+      isOffered: (id) => id === DETACH.command,
     })
 
     menu.open('reef', { x: 4, y: 8 })
     await settle()
 
-    expect(menu.menu.value?.items.map((one) => one.id)).toStrictEqual([DETACH.key])
+    expect(menu.menu.value?.items.map((one) => ({ id: one.id, group: one.group }))).toStrictEqual([
+      { id: DETACH.key, group: '0' },
+      { id: view.key, group: '0' },
+    ])
+
+    const withKeptSeparator = useTabMenu({
+      moveCommand: MOVE.command,
+      slots: createSlots([DETACH, { kind: 'separator', key: 'separator/1' }, view]),
+      getTabTarget: (tab) => TARGETS[tab]!,
+      isOffered: (id) => id === DETACH.command,
+    })
+    withKeptSeparator.open('reef', { x: 4, y: 8 })
+    await settle()
+    expect(
+      withKeptSeparator.menu.value?.items.map((one) => ({ id: one.id, group: one.group })),
+    ).toStrictEqual([
+      { id: DETACH.key, group: '0' },
+      { id: view.key, group: '1' },
+    ])
   })
 
   it('stays closed on a tab the slot holds no entry for', () => {
@@ -407,6 +463,8 @@ describe('an entry of the menu of a tab that offers items', () => {
 
     menu.highlight(firstRowId)
     menu.dismiss()
+    expect(onHighlight).toHaveBeenLastCalledWith('window-a', false)
+    expect(onHighlight).toHaveBeenCalledTimes(4)
 
     menu.open('reef', { x: 4, y: 8 })
     await settle()
@@ -430,23 +488,44 @@ describe('an entry of the menu of a tab that offers items', () => {
 
   it('works when optional callbacks and slots are omitted, and forwards errors when reportError is provided', async () => {
     const getTabTarget = (tab: string) => TARGETS[tab] ?? TARGETS.reef
+    const bareReportError = vi.fn()
     const bareMenu = useTabMenu({
       moveCommand: 'app:tab.moveToWindow',
       getTabTarget,
+      reportError: bareReportError,
     })
     bareMenu.open('reef', { x: 4, y: 8 })
     await settle()
     expect(bareMenu.menu.value).toBeNull()
+    expect(bareReportError).not.toHaveBeenCalled()
 
+    const noListError = vi.fn()
     const withoutCallbacks = useTabMenu({
       moveCommand: 'app:tab.moveToWindow',
       slots: createSlots([DETACH, MOVE]),
       getTabTarget,
+      reportError: noListError,
     })
     withoutCallbacks.open('reef', { x: 4, y: 8 })
     await settle()
+    expect(withoutCallbacks.menu.value?.items.map((one) => one.id)).toStrictEqual([DETACH.key])
+    expect(noListError).not.toHaveBeenCalled()
     withoutCallbacks.choose('reef', DETACH.key)
     await settle()
+
+    const withoutReportOnListError = useTabMenu({
+      moveCommand: 'app:tab.moveToWindow',
+      slots: createSlots([DETACH, MOVE]),
+      listItems: async () => {
+        throw new Error('list failed without reportError')
+      },
+      getTabTarget,
+    })
+    withoutReportOnListError.open('reef', { x: 4, y: 8 })
+    await settle()
+    expect(withoutReportOnListError.menu.value?.items.map((one) => one.id)).toStrictEqual([
+      DETACH.key,
+    ])
 
     const withoutHighlight = useTabMenu({
       moveCommand: 'app:tab.moveToWindow',
