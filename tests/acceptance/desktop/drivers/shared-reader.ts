@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, type Locator, type ViewportSize } from 'playwright/test'
-import { listVaults, openVault } from '../../../e2e/desktop/tests/support/vault.js'
+import { callRPC, listVaults, openVault } from '../../../e2e/desktop/tests/support/vault.js'
 import { waitForWindow } from '../../../e2e/desktop/tests/support/workspace.js'
 import { ApplicationDriver } from './application.js'
 import { FileTreeDriver } from './file-tree.js'
@@ -210,10 +210,13 @@ export class SharedReaderDriver {
     const { page } = reader.scenario
     const found = (await listVaults(page.request)).find((one) => one.name === vault)
     if (found === undefined) throw new Error(`the ${name} has no vault "${vault}"`)
-    await Promise.all([
-      page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame()),
-      openVault(page.request, found.id),
-    ])
+    const current = await callRPC(page.request, 'WindowService/GetCurrentVault', { windowId: 'editor' })
+    if (current['vaultId'] !== found.id) {
+      await Promise.all([
+        page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame()),
+        openVault(page.request, found.id),
+      ])
+    }
     await waitForWindow(page)
     await expect(page.locator('[data-title]')).toContainText(vault)
     reader.lastError = undefined
