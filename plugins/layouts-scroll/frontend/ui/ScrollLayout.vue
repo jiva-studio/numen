@@ -127,8 +127,9 @@ function finishDrop(): void {
   endDrag()
 }
 
-const isGhost = (id: string, placement: Placement): boolean =>
-  drop.value?.kind === 'stack' && drop.value.win === id && drop.value.placement === placement
+/** The half of a window a dragged one would be put next to: above it, or under it. */
+const getSide = (id: string): Placement | null =>
+  drop.value?.kind === 'stack' && drop.value.win === id ? drop.value.placement : null
 
 const isGap = (index: number): boolean =>
   drop.value?.kind === 'column' && drop.value.index === index
@@ -175,7 +176,7 @@ function sizeWin(column: Column, index: number, event: PointerEvent): void {
   >
     <div
       class="gap"
-      :class="{ open: dragging, active: isGap(0) }"
+      :class="{ active: isGap(0) }"
       @dragover.prevent.stop="overGap(0)"
       @drop.prevent.stop="finishDrop"
     >
@@ -184,7 +185,6 @@ function sizeWin(column: Column, index: number, event: PointerEvent): void {
     <template v-for="(column, at) in columns" :key="column.id">
       <section class="column" :style="{ width: `${column.width}px` }">
         <template v-for="(win, index) in column.wins" :key="win.id">
-          <div v-if="isGhost(win.id, 'before')" class="ghost-win" />
           <article
             class="win"
             :class="{ front: win.id === front, lifted: win.id === dragging }"
@@ -203,8 +203,8 @@ function sizeWin(column: Column, index: number, event: PointerEvent): void {
               <button type="button" aria-label="Close" @click.stop="emit('close', win.id)">×</button>
             </header>
             <div class="body"><component :is="content" :id="win.id" /></div>
+            <div v-if="getSide(win.id)" class="drop" :class="getSide(win.id)" />
           </article>
-          <div v-if="isGhost(win.id, 'after')" class="ghost-win" />
           <div
             v-if="index < column.wins.length - 1"
             class="row-handle"
@@ -215,7 +215,7 @@ function sizeWin(column: Column, index: number, event: PointerEvent): void {
       </section>
       <div
         class="gap"
-        :class="{ open: dragging, active: isGap(at + 1) }"
+        :class="{ active: isGap(at + 1) }"
         @dragover.prevent.stop="overGap(at + 1)"
         @drop.prevent.stop="finishDrop"
       >
@@ -237,47 +237,42 @@ function sizeWin(column: Column, index: number, event: PointerEvent): void {
   padding: 0.5rem;
 }
 
-/* The place between two columns. Closed it is a thin gutter; while a window is dragged it opens to a
-   line, and under the pointer it opens to the empty column the window would take. */
+/* The place between two columns stays as wide as it is: nothing moves while a window is dragged. The
+   drop is drawn over the windows, as a line in the gutter or a half of the window lit. */
 .gap {
-  display: flex;
+  position: relative;
   flex: none;
   inline-size: 0.5rem;
-  transition: inline-size 160ms cubic-bezier(0.2, 0, 0, 1);
 }
 
+/* The area that takes a drop between two columns reaches into the columns beside it, so the line is
+   easy to hit; it takes events only while a window is dragged. */
 .gap > span {
-  flex: 1;
-  margin-block: 0;
-  border: 2px dashed transparent;
-  border-radius: var(--scroll-radius);
-  background: transparent;
-  transition:
-    background-color 160ms,
-    border-color 160ms,
-    margin 160ms;
+  position: absolute;
+  inset-block: 0;
+  inset-inline: -0.75rem;
+  z-index: 2;
+  pointer-events: none;
 }
 
-.gap.open {
-  inline-size: 1.75rem;
+.strip.dragging .gap > span {
+  pointer-events: auto;
 }
 
-.gap.open > span {
-  margin-inline: calc(0.875rem - 1px);
-  border: 0;
-  border-radius: 1px;
-  background: color-mix(in srgb, var(--scroll-accent) 40%, transparent);
+.gap > span::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(50% - 2px);
+  border-radius: 2px;
+  background: var(--scroll-accent);
+  box-shadow: 0 0 0.75rem color-mix(in srgb, var(--scroll-accent) 60%, transparent);
+  opacity: 0;
+  transition: opacity 100ms;
 }
 
-.gap.open.active {
-  inline-size: 18rem;
-}
-
-.gap.open.active > span {
-  margin-inline: 0.25rem;
-  border: 2px dashed var(--scroll-accent);
-  border-radius: var(--scroll-radius);
-  background: color-mix(in srgb, var(--scroll-accent) 14%, transparent);
+.gap.active > span::after {
+  opacity: 1;
 }
 
 .column {
@@ -289,6 +284,7 @@ function sizeWin(column: Column, index: number, event: PointerEvent): void {
 }
 
 .win {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -296,9 +292,7 @@ function sizeWin(column: Column, index: number, event: PointerEvent): void {
   border: 1px solid var(--numen-rule);
   border-radius: var(--scroll-radius);
   background: var(--numen-surface);
-  transition:
-    opacity 140ms,
-    transform 140ms;
+  transition: opacity 120ms;
 }
 
 .win.front {
@@ -307,26 +301,27 @@ function sizeWin(column: Column, index: number, event: PointerEvent): void {
 
 /* The window in the hand: the place it left stays, dimmed, so the others do not jump. */
 .win.lifted {
-  opacity: 0.35;
-  transform: scale(0.985);
+  opacity: 0.4;
 }
 
-/* The empty window the dragged one would become, above or under the one the pointer is over. */
-.ghost-win {
-  flex: 0.6 1 0;
-  min-height: 4rem;
-  margin-block: 0.25rem;
-  border: 2px dashed var(--scroll-accent);
-  border-radius: var(--scroll-radius);
-  background: color-mix(in srgb, var(--scroll-accent) 14%, transparent);
-  animation: ghost-in 140ms cubic-bezier(0.2, 0, 0, 1);
+/* The half of the window the dragged one would be put next to, lit, with a line at the edge it joins. */
+.drop {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 2;
+  block-size: 50%;
+  background: color-mix(in srgb, var(--scroll-accent) 16%, transparent);
+  pointer-events: none;
 }
 
-@keyframes ghost-in {
-  from {
-    opacity: 0;
-    transform: scaleY(0.6);
-  }
+.drop.before {
+  inset-block-start: 0;
+  border-block-start: 4px solid var(--scroll-accent);
+}
+
+.drop.after {
+  inset-block-end: 0;
+  border-block-end: 4px solid var(--scroll-accent);
 }
 
 header {
