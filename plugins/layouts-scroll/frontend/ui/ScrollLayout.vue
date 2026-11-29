@@ -246,19 +246,6 @@ function sizeWin(column: Column, index: number, event: PointerEvent): void {
     </TransitionGroup>
   </div>
 </template>
-        <div class="col-handle" @pointerdown.prevent="sizeColumn(column, $event)" />
-      </section>
-      <div
-        class="gap"
-        :class="{ active: isGap(at + 1) }"
-        @dragover.prevent.stop="overGap(at + 1)"
-        @drop.prevent.stop="finishDrop"
-      >
-        <span />
-      </div>
-    </template>
-  </div>
-</template>
 
 <style scoped>
 .strip {
