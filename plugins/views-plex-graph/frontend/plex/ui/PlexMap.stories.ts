@@ -280,30 +280,3 @@ export const InTheWindow: Story = {
     await waitFor(() => expect(within(canvasElement).getAllByLabelText(/, focus$/)).toHaveLength(1))
   },
 }
-
-/** A phone's width: the plex of a note with fewer neighbours, drawn tall and narrow. */
-const PHONE = createGraph([
-  node('thermodynamics', 'Thermodynamics', 'parent'),
-  node('information', 'Information theory', 'parent'),
-  node('second-law', 'The second law', 'child'),
-  node('heat-death', 'Heat death', 'child'),
-  node('free-energy', 'Free energy', 'child'),
-  node('boltzmann', "Boltzmann's constant", 'child'),
-])
-
-/** The plex of a note on a phone, shown on the Numen Sync page beside the window. */
-export const OnAPhone: Story = {
-  tags: ['screenshot'],
-  parameters: {
-    screenshot: [{ name: 'sync-phone', plugin: 'tools-sync', width: 300, height: 640 }],
-  },
-  render: () => ({
-    components: { Plex },
-    setup: () => ({ graph: ref<PlexGraph>(PHONE) }),
-    template:
-      '<div style="height: 100vh"><Plex :graph="graph" :creatable="[]" :duration="0" /></div>',
-  }),
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(within(canvasElement).getAllByLabelText(/, focus$/)).toHaveLength(1))
-  },
-}

@@ -1,4 +1,5 @@
 import type { Decorator } from '@storybook/vue3-vite'
+import PhoneFrame from './PhoneFrame.vue'
 import WindowFrame from './WindowFrame.vue'
 import type { NotePath } from './vault'
 
@@ -25,7 +26,7 @@ export interface FrameTab {
  * when not given, and the folder of the chosen row is drawn open.
  */
 export interface Frame {
-  readonly place: 'tab' | 'files' | 'title-bar' | 'title-status' | 'status-bar'
+  readonly place: 'tab' | 'files' | 'title-bar' | 'title-status' | 'status-bar' | 'phone'
   readonly tab?: FrameTab
   readonly otherTabs?: readonly FrameTab[]
   readonly note?: 'before' | 'after'
@@ -40,6 +41,13 @@ export interface Frame {
 export const withWindowFrame: Decorator = (story, context) => {
   const frame = context.parameters['frame'] as Frame | undefined
   if (!frame) return { components: { story }, template: '<story />' }
+  if (frame.place === 'phone') {
+    return {
+      components: { story, PhoneFrame },
+      setup: () => ({ frame }),
+      template: '<PhoneFrame :frame="frame"><story /></PhoneFrame>',
+    }
+  }
   return {
     components: { story, WindowFrame },
     setup: () => ({ frame }),

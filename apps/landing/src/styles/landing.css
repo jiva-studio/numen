@@ -1448,7 +1448,7 @@ h2 {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   border: 1px solid var(--border-strong);
-  border-radius: 0.9rem;
+  border-radius: 0.75rem;
   background: var(--card-bg);
 }
 
@@ -1486,27 +1486,29 @@ h2 {
   border-top: 1px solid var(--border);
 }
 
-.pricing__plan--pick {
-  margin-inline: -1rem;
-  padding-inline: 1rem;
-  border-radius: 0.6rem;
-  border-top-color: transparent;
-  background: var(--paper);
-}
-
-.pricing__plan--pick + .pricing__plan {
-  border-top-color: transparent;
-}
-
-.pricing__name {
+.pricing__size {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 2rem;
   font-weight: 800;
+  line-height: 1.1;
 }
 
-.pricing__name span {
+.pricing__size span {
+  font-size: 1.1rem;
   color: var(--muted);
-  font-weight: 700;
+}
+
+.pricing__size em {
+  margin-left: 0.5rem;
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rust);
 }
 
 .pricing__price {
@@ -1575,20 +1577,15 @@ h2 {
   color: var(--muted);
 }
 
-.pricing__foot {
+.pricing__buy {
   display: flex;
   flex-wrap: wrap;
-  grid-column: 1 / -1;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.25rem 2rem;
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 0.9rem 0.9rem;
-  background: var(--paper);
+  gap: 1rem 1.25rem;
+  margin-top: 1.75rem;
 }
 
-.pricing__foot p {
+.pricing__buy p {
   margin: 0;
   color: var(--muted);
 }
@@ -1601,7 +1598,7 @@ h2 {
 .how__main,
 .how__terms article {
   border: 1px solid var(--border);
-  border-radius: 0.9rem;
+  border-radius: 0.75rem;
   background: var(--card-bg);
 }
 
@@ -1904,13 +1901,8 @@ body > footer a:hover {
     margin: 0;
   }
   .pricing__plans,
-  .pricing__included,
-  .pricing__foot {
+  .pricing__included {
     padding-inline: 1.25rem;
-  }
-  .pricing__plan--pick {
-    margin-inline: -0.6rem;
-    padding-inline: 0.6rem;
   }
   .shelf-takes {
     display: grid;

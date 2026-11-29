@@ -52,9 +52,11 @@ const INCLUDED = [
         <p class="pricing__label" data-i18n="plans_storage">Storage</p>
         {
           PLANS.map((plan) => (
-            <div class:list={['pricing__plan', { 'pricing__plan--pick': plan.isPicked }]}>
-              <p class="pricing__name">
-                {plan.name} <span>· {plan.gigabytes} GB</span>
+            <div class="pricing__plan">
+              <p class="pricing__size">
+                {plan.gigabytes}
+                <span>GB</span>
+                <em>{plan.name}</em>
               </p>
               <p class="pricing__price">
                 <b>{plan.price}</b>
@@ -82,11 +84,11 @@ const INCLUDED = [
           }
         </ul>
       </div>
+    </div>
 
-      <div class="pricing__foot">
-        <p data-i18n="pricing_foot">Choose or change plans inside Numen.</p>
-        <a class="button" href="#get" data-i18n="plan_cta">Download Numen</a>
-      </div>
+    <div class="pricing__buy">
+      <a class="button" href="#get" data-i18n="plan_cta">Download Numen</a>
+      <p data-i18n="pricing_foot">Choose or change plans inside Numen.</p>
     </div>
   </div>
 </section>

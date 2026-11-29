@@ -95,3 +95,14 @@ export const InTheWindow: Story = {
     template: '<SyncBadge v-bind="args" />',
   }),
 }
+
+/** The same note on a phone, where the vault is in step. */
+export const OnAPhone: Story = {
+  ...Synced,
+  tags: ['screenshot'],
+  parameters: {
+    frame: { place: 'phone', notePath: 'Computation/Shannon entropy.md' },
+    screenshot: [{ name: 'sync-phone', width: 320, height: 640 }],
+  },
+  render: InTheWindow.render,
+}
