@@ -81,7 +81,7 @@ function createFixtureParts() {
     getNull: () => null,
     getPrimitive: () => 'ok',
     getPlain: () => ({ dispose: 'not-a-fn' }),
-  } as TestParts['host']['ui']['commands']
+  } as unknown as TestParts['host']['ui']['commands']
   Object.defineProperty(commands, 'fixedFn', {
     value: fixedFn,
     configurable: false,

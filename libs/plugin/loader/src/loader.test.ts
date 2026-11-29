@@ -1147,7 +1147,7 @@ describe('createPluginLoader lifecycle edge cases', () => {
     const activateResult = await loader.activation.activatePlugin(
       'late',
       { activate: vi.fn() },
-      { signal: new AbortController().signal, stop },
+      { expired: new Promise<'expired'>(() => undefined), isPassed: () => false, stop },
     )
     const deactivateResult = await loader.activation.deactivatePlugin('late')
 

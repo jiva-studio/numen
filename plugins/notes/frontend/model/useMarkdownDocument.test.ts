@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, reactive, ref, type Ref } from 'vue'
+import { defineComponent, h, nextTick, ref, shallowReactive, type Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { EditorState, type Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
@@ -12,6 +12,8 @@ import {
   type DocumentOptions,
 } from './useMarkdownDocument'
 import { pluginExtensionEntries } from './pluginExtensions'
+
+type MutableDocumentOptions = { -readonly [K in keyof DocumentOptions]: DocumentOptions[K] }
 
 const createNoteState = (overrides: Partial<NoteTabState> = {}): NoteTabState => ({
   path: 'state.md',
@@ -83,11 +85,12 @@ describe('getEditorExtensions', () => {
 
     const combined = getEditorExtensions({ filePath: 'notes/a.md', extensions: own })
     expect(Array.isArray(combined)).toBe(true)
-    const combinedState = EditorState.create({ extensions: combined })
+    const combinedState = EditorState.create({ extensions: combined! })
     expect(combinedState.facet(editorNotePath)).toBe('notes/a.md')
 
     const withoutOwn = getEditorExtensions({})
-    const emptyPathState = EditorState.create({ extensions: withoutOwn })
+    expect(withoutOwn).toBeDefined()
+    const emptyPathState = EditorState.create({ extensions: withoutOwn! })
     expect(emptyPathState.facet(editorNotePath)).toBe('')
   })
 })
@@ -152,7 +155,10 @@ describe('useMarkdownDocument', () => {
   })
 
   it('keeps local content when non-host modelValue clears or echoes current content', async () => {
-    const props = reactive<DocumentOptions>({ modelValue: 'initial', filePath: 'a.md' })
+    const props = shallowReactive<MutableDocumentOptions>({
+      modelValue: 'initial',
+      filePath: 'a.md',
+    })
     const { wrapper, doc } = mountDocument(props)
 
     props.modelValue = ''
@@ -252,7 +258,7 @@ describe('useMarkdownDocument', () => {
     const fetched = vi.fn((url: string) => Promise.resolve(new Response(`loaded:${url}`)))
     vi.stubGlobal('fetch', fetched)
 
-    const props = reactive<DocumentOptions>({ filePath: 'first.md', modelValue: '' })
+    const props = shallowReactive<MutableDocumentOptions>({ filePath: 'first.md', modelValue: '' })
     const { wrapper, doc } = mountDocument(props)
     await flushPromises()
     expect(fetched).toHaveBeenCalledTimes(1)
@@ -277,7 +283,7 @@ describe('useMarkdownDocument', () => {
 
     wrapper.unmount()
 
-    const hostProps = reactive<DocumentOptions>({
+    const hostProps = shallowReactive<MutableDocumentOptions>({
       filePath: 'host-a.md',
       state: createNoteState({ body: ref('') }),
     })

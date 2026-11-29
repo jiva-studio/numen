@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, reactive, ref, type Ref } from 'vue'
+import { defineComponent, h, nextTick, ref, shallowReactive, type Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { syntaxTree } from '@codemirror/language'
 import { EditorView } from '@codemirror/view'
@@ -45,7 +45,7 @@ afterEach(() => {
 
 describe('useEditor without a mounted host', () => {
   it('safely ignores lifecycle methods and prop changes when host is null', async () => {
-    const props = reactive<EditorProps>({
+    const props = shallowReactive<EditorProps>({
       isLive: true,
       isReadonly: false,
       change: null,
@@ -120,7 +120,7 @@ describe('useEditor mounting, focus, reveal, and unmount', () => {
 
 describe('useEditor reactive reconfiguration', () => {
   it('reconfigures isLive, extensions, softWrap, and lineNumbers including undefined defaults', async () => {
-    const props = reactive<EditorProps>({
+    const props = shallowReactive<EditorProps>({
       isLive: true,
       extensions: EditorView.editorAttributes.of({ 'data-ext': 'yes' }),
       softWrap: false,
@@ -153,7 +153,7 @@ describe('useEditor reactive reconfiguration', () => {
   })
 
   it('reconfigures language on change and returns to prose when cleared or unknown', async () => {
-    const props = reactive<EditorProps>({ language: undefined, isLive: false })
+    const props = shallowReactive<EditorProps>({ language: undefined, isLive: false })
     const { wrapper, view } = mountUseEditor(props, { text: ref('{ "a": 1 }') })
     expect(view).not.toBeNull()
     expect(syntaxTree(view!.state).topNode.name).toBe('Document')
@@ -163,7 +163,7 @@ describe('useEditor reactive reconfiguration', () => {
       expect(syntaxTree(view!.state).topNode.name).toBe('JsonText')
     })
 
-    props.language = undefined
+    props.language = ''
     await vi.waitFor(() => {
       expect(syntaxTree(view!.state).topNode.name).toBe('Document')
     })
@@ -182,7 +182,7 @@ describe('useEditor reactive reconfiguration', () => {
   })
 
   it('does not throw when unmounted while a language load is pending', async () => {
-    const props = reactive<EditorProps>({ language: 'json', isLive: false })
+    const props = shallowReactive<EditorProps>({ language: 'json', isLive: false })
     const { wrapper } = mountUseEditor(props, { text: ref('{ "a": 1 }') })
     wrapper.unmount()
     await flushPromises()
