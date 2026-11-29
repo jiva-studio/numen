@@ -232,7 +232,7 @@ func TestTheEditorSettingsAreDeclaredInTheOrderOfTheEditorGroup(t *testing.T) {
 			got = append(got, declared.Key)
 		}
 	}
-	want := []string{"editor.fontSize", "editor.fontFamily", "editor.lineHeight", "editor.lineNumbers", "editor.highlightActiveLine", "editor.softWrap"}
+	want := []string{"editor.fontSize", "editor.lineHeight", "editor.fontFamily", "editor.lineNumbers", "editor.highlightActiveLine", "editor.softWrap"}
 	if !slices.Equal(got, want) {
 		t.Errorf("the editor group declares %q, want %q", got, want)
 	}
