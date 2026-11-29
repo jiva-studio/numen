@@ -294,7 +294,7 @@ export const OnWindows: Story = {
       notePath: 'Physics/Entropy.md',
       platform: 'windows',
     },
-    screenshot: [{ name: 'sync-plex-windows', plugin: 'tools-sync', preset: 'vscode' }],
+    screenshot: [{ name: 'sync-plex-windows', plugin: 'tools-sync' }],
   },
   render: InTheWindow.render,
   play: InTheWindow.play,
