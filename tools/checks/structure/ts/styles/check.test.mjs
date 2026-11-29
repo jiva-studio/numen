@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, before, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import stylelint from "stylelint";
 import config from "../../../../../stylelint.config.mjs";
 import { findScaledTokens, isTokenFile, readDeclaredTokens } from "../../../../lint-layers/stylelint-plugin.mjs";
@@ -235,10 +235,10 @@ describe("the rule on the window chrome", () => {
       write("plugins/p/frontend/ui/Page.vue", `<script setup lang="ts">\n${page}\n</script>\n<template><p /></template>\n`);
       for (const name of ["card.css", "shared.css", "settings.css"]) write(`plugins/p/frontend/ui/${name}`, css);
     };
-    before(() => {
+    beforeEach(() => {
       root = fs.mkdtempSync(path.join(os.tmpdir(), "chrome-plugin-"));
     });
-    after(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
     it("leaves to the interface scale a stylesheet only the settings view imports, whatever its name", async () => {
       mount({ page: "import './card.css'\nimport './settings.css'" });
