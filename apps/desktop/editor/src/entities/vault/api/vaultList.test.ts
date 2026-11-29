@@ -26,13 +26,13 @@ describe('the vault list', () => {
           ],
         }),
       },
-      windowService: { getCurrentVault: () => ({ vault: 'heat' }) },
+      windowService: { getCurrentVault: () => ({ vaultId: 'heat' }) },
     })
 
     expect(await getVaultList()).toStrictEqual({
       vaults: [
-        { id: 'physics', name: 'Physics', path: '/vaults/Physics', isMissing: false },
-        { id: 'heat', name: 'Heat', path: '/vaults/Heat', isMissing: true },
+        { id: 'physics', name: 'Physics', path: '/vaults/Physics', isMissing: false, isReadOnly: false },
+        { id: 'heat', name: 'Heat', path: '/vaults/Heat', isMissing: true, isReadOnly: false },
       ],
       showing: 'heat',
     })
@@ -40,7 +40,7 @@ describe('the vault list', () => {
 
   it('is not answered where the core does not list the vaults', async () => {
     const getVaultList = createAnsweredReader({
-      windowService: { getCurrentVault: () => ({ vault: 'heat' }) },
+      windowService: { getCurrentVault: () => ({ vaultId: 'heat' }) },
     })
 
     await expect(getVaultList()).rejects.toThrow()

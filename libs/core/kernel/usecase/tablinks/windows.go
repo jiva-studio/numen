@@ -8,7 +8,7 @@ import (
 
 // Windows tracks which windows watch the tab links and which tabs each reports.
 type Windows struct {
-	state shared
+	state stateHolder
 }
 
 // Watch subscribes a window to the tab links and cancels the pending removal
@@ -87,7 +87,7 @@ func (w *Windows) WriteTabs(window Window, tabs []tablink.Tab) {
 			claimed = append(claimed, one)
 		}
 	}
-	for _, id := range s.roster.tabIDsOf(windowID) {
+	for _, id := range s.roster.listTabIDs(windowID) {
 		if !slices.Contains(reported, id) {
 			s.forgetTab(id)
 		}

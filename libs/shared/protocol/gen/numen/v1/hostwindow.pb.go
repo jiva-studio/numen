@@ -21,58 +21,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// HostWindowErrorCode is the reason a window call was not served. UNSPECIFIED means success.
-type HostWindowErrorCode int32
-
-const (
-	HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_UNSPECIFIED HostWindowErrorCode = 0
-	// NO_WINDOW means the host has no window.
-	HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NO_WINDOW HostWindowErrorCode = 1
-	// NOT_FOUND means a path with no note or file in the vault, or a tab id with no tab in the window.
-	HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NOT_FOUND HostWindowErrorCode = 2
-)
-
-// Enum value maps for HostWindowErrorCode.
-var (
-	HostWindowErrorCode_name = map[int32]string{
-		0: "HOST_WINDOW_ERROR_CODE_UNSPECIFIED",
-		1: "HOST_WINDOW_ERROR_CODE_NO_WINDOW",
-		2: "HOST_WINDOW_ERROR_CODE_NOT_FOUND",
-	}
-	HostWindowErrorCode_value = map[string]int32{
-		"HOST_WINDOW_ERROR_CODE_UNSPECIFIED": 0,
-		"HOST_WINDOW_ERROR_CODE_NO_WINDOW":   1,
-		"HOST_WINDOW_ERROR_CODE_NOT_FOUND":   2,
-	}
-)
-
-func (x HostWindowErrorCode) Enum() *HostWindowErrorCode {
-	p := new(HostWindowErrorCode)
-	*p = x
-	return p
-}
-
-func (x HostWindowErrorCode) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (HostWindowErrorCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_numen_v1_hostwindow_proto_enumTypes[0].Descriptor()
-}
-
-func (HostWindowErrorCode) Type() protoreflect.EnumType {
-	return &file_numen_v1_hostwindow_proto_enumTypes[0]
-}
-
-func (x HostWindowErrorCode) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use HostWindowErrorCode.Descriptor instead.
-func (HostWindowErrorCode) EnumDescriptor() ([]byte, []int) {
-	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{0}
-}
-
 type FocusNoteRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
@@ -119,7 +67,7 @@ func (x *FocusNoteRequest) GetPath() string {
 
 type FocusNoteResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Error HostWindowErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostWindowErrorCode" json:"error,omitempty"`
+	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	Path  string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	Title string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
 	// Id is the note's stable identifier, empty for a note written outside the application.
@@ -158,11 +106,11 @@ func (*FocusNoteResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *FocusNoteResponse) GetError() HostWindowErrorCode {
+func (x *FocusNoteResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *FocusNoteResponse) GetPath() string {
@@ -186,70 +134,17 @@ func (x *FocusNoteResponse) GetId() string {
 	return ""
 }
 
-// A ByteSpan is a byte range in a file's text version, as a text search returns it.
-type ByteSpan struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Start         int32                  `protobuf:"varint,1,opt,name=start,proto3" json:"start,omitempty"`
-	Length        int32                  `protobuf:"varint,2,opt,name=length,proto3" json:"length,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ByteSpan) Reset() {
-	*x = ByteSpan{}
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ByteSpan) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ByteSpan) ProtoMessage() {}
-
-func (x *ByteSpan) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ByteSpan.ProtoReflect.Descriptor instead.
-func (*ByteSpan) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *ByteSpan) GetStart() int32 {
-	if x != nil {
-		return x.Start
-	}
-	return 0
-}
-
-func (x *ByteSpan) GetLength() int32 {
-	if x != nil {
-		return x.Length
-	}
-	return 0
-}
-
 type FocusFileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	Spans         []*ByteSpan            `protobuf:"bytes,2,rep,name=spans,proto3" json:"spans,omitempty"`
+	Spans         []*Range               `protobuf:"bytes,2,rep,name=spans,proto3" json:"spans,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FocusFileRequest) Reset() {
 	*x = FocusFileRequest{}
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[3]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -261,7 +156,7 @@ func (x *FocusFileRequest) String() string {
 func (*FocusFileRequest) ProtoMessage() {}
 
 func (x *FocusFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[3]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -274,7 +169,7 @@ func (x *FocusFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FocusFileRequest.ProtoReflect.Descriptor instead.
 func (*FocusFileRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{3}
+	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *FocusFileRequest) GetPath() string {
@@ -284,7 +179,7 @@ func (x *FocusFileRequest) GetPath() string {
 	return ""
 }
 
-func (x *FocusFileRequest) GetSpans() []*ByteSpan {
+func (x *FocusFileRequest) GetSpans() []*Range {
 	if x != nil {
 		return x.Spans
 	}
@@ -293,14 +188,14 @@ func (x *FocusFileRequest) GetSpans() []*ByteSpan {
 
 type FocusFileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         HostWindowErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostWindowErrorCode" json:"error,omitempty"`
+	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FocusFileResponse) Reset() {
 	*x = FocusFileResponse{}
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[4]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -312,7 +207,7 @@ func (x *FocusFileResponse) String() string {
 func (*FocusFileResponse) ProtoMessage() {}
 
 func (x *FocusFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[4]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -325,27 +220,25 @@ func (x *FocusFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FocusFileResponse.ProtoReflect.Descriptor instead.
 func (*FocusFileResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{4}
+	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *FocusFileResponse) GetError() HostWindowErrorCode {
+func (x *FocusFileResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 // An OpenTab is a tab of the window as a plugin reads it.
 type OpenTab struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Id is what the window calls this tab, which the active id names.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Kind is the registered name of the tab kind.
+	Id   string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Path is the file the tab holds, relative to the vault, and empty for a tab
 	// holding no file.
-	Path string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
-	// Title is what the tab is called, as the person reads it.
+	Path  string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
 	Title string `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
 	// Place is the JSON of the place the reader of the tab reported, as the window
 	// passed it on unread; empty for a tab whose kind reports none.
@@ -356,7 +249,7 @@ type OpenTab struct {
 
 func (x *OpenTab) Reset() {
 	*x = OpenTab{}
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[5]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -368,7 +261,7 @@ func (x *OpenTab) String() string {
 func (*OpenTab) ProtoMessage() {}
 
 func (x *OpenTab) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[5]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -381,7 +274,7 @@ func (x *OpenTab) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenTab.ProtoReflect.Descriptor instead.
 func (*OpenTab) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{5}
+	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *OpenTab) GetId() string {
@@ -427,7 +320,7 @@ type HostWindowServiceReadOpenTabsRequest struct {
 
 func (x *HostWindowServiceReadOpenTabsRequest) Reset() {
 	*x = HostWindowServiceReadOpenTabsRequest{}
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[6]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -439,7 +332,7 @@ func (x *HostWindowServiceReadOpenTabsRequest) String() string {
 func (*HostWindowServiceReadOpenTabsRequest) ProtoMessage() {}
 
 func (x *HostWindowServiceReadOpenTabsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[6]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -452,12 +345,12 @@ func (x *HostWindowServiceReadOpenTabsRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use HostWindowServiceReadOpenTabsRequest.ProtoReflect.Descriptor instead.
 func (*HostWindowServiceReadOpenTabsRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{6}
+	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{5}
 }
 
 type HostWindowServiceReadOpenTabsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         HostWindowErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostWindowErrorCode" json:"error,omitempty"`
+	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	Tabs          []*OpenTab             `protobuf:"bytes,2,rep,name=tabs,proto3" json:"tabs,omitempty"`
 	ActiveId      string                 `protobuf:"bytes,3,opt,name=active_id,json=activeId,proto3" json:"active_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -466,7 +359,7 @@ type HostWindowServiceReadOpenTabsResponse struct {
 
 func (x *HostWindowServiceReadOpenTabsResponse) Reset() {
 	*x = HostWindowServiceReadOpenTabsResponse{}
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[7]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -478,7 +371,7 @@ func (x *HostWindowServiceReadOpenTabsResponse) String() string {
 func (*HostWindowServiceReadOpenTabsResponse) ProtoMessage() {}
 
 func (x *HostWindowServiceReadOpenTabsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[7]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -491,14 +384,14 @@ func (x *HostWindowServiceReadOpenTabsResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use HostWindowServiceReadOpenTabsResponse.ProtoReflect.Descriptor instead.
 func (*HostWindowServiceReadOpenTabsResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{7}
+	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *HostWindowServiceReadOpenTabsResponse) GetError() HostWindowErrorCode {
+func (x *HostWindowServiceReadOpenTabsResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *HostWindowServiceReadOpenTabsResponse) GetTabs() []*OpenTab {
@@ -524,7 +417,7 @@ type ActivateTabRequest struct {
 
 func (x *ActivateTabRequest) Reset() {
 	*x = ActivateTabRequest{}
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[8]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -536,7 +429,7 @@ func (x *ActivateTabRequest) String() string {
 func (*ActivateTabRequest) ProtoMessage() {}
 
 func (x *ActivateTabRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[8]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -549,7 +442,7 @@ func (x *ActivateTabRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivateTabRequest.ProtoReflect.Descriptor instead.
 func (*ActivateTabRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{8}
+	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ActivateTabRequest) GetTabId() string {
@@ -561,7 +454,7 @@ func (x *ActivateTabRequest) GetTabId() string {
 
 type ActivateTabResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         HostWindowErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostWindowErrorCode" json:"error,omitempty"`
+	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	Tab           *OpenTab               `protobuf:"bytes,2,opt,name=tab,proto3" json:"tab,omitempty"`
 	ActiveId      string                 `protobuf:"bytes,3,opt,name=active_id,json=activeId,proto3" json:"active_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -570,7 +463,7 @@ type ActivateTabResponse struct {
 
 func (x *ActivateTabResponse) Reset() {
 	*x = ActivateTabResponse{}
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[9]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -582,7 +475,7 @@ func (x *ActivateTabResponse) String() string {
 func (*ActivateTabResponse) ProtoMessage() {}
 
 func (x *ActivateTabResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostwindow_proto_msgTypes[9]
+	mi := &file_numen_v1_hostwindow_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -595,14 +488,14 @@ func (x *ActivateTabResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivateTabResponse.ProtoReflect.Descriptor instead.
 func (*ActivateTabResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{9}
+	return file_numen_v1_hostwindow_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *ActivateTabResponse) GetError() HostWindowErrorCode {
+func (x *ActivateTabResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *ActivateTabResponse) GetTab() *OpenTab {
@@ -623,43 +516,36 @@ var File_numen_v1_hostwindow_proto protoreflect.FileDescriptor
 
 const file_numen_v1_hostwindow_proto_rawDesc = "" +
 	"\n" +
-	"\x19numen/v1/hostwindow.proto\x12\bnumen.v1\"&\n" +
+	"\x19numen/v1/hostwindow.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\"&\n" +
 	"\x10FocusNoteRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"\x82\x01\n" +
-	"\x11FocusNoteResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostWindowErrorCodeR\x05error\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"x\n" +
+	"\x11FocusNoteResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12\x0e\n" +
-	"\x02id\x18\x04 \x01(\tR\x02id\"8\n" +
-	"\bByteSpan\x12\x14\n" +
-	"\x05start\x18\x01 \x01(\x05R\x05start\x12\x16\n" +
-	"\x06length\x18\x02 \x01(\x05R\x06length\"P\n" +
+	"\x02id\x18\x04 \x01(\tR\x02id\"M\n" +
 	"\x10FocusFileRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12(\n" +
-	"\x05spans\x18\x02 \x03(\v2\x12.numen.v1.ByteSpanR\x05spans\"H\n" +
-	"\x11FocusFileResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostWindowErrorCodeR\x05error\"m\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12%\n" +
+	"\x05spans\x18\x02 \x03(\v2\x0f.numen.v1.RangeR\x05spans\">\n" +
+	"\x11FocusFileResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"m\n" +
 	"\aOpenTab\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04path\x18\x03 \x01(\tR\x04path\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12\x14\n" +
 	"\x05place\x18\x05 \x01(\tR\x05place\"&\n" +
-	"$HostWindowServiceReadOpenTabsRequest\"\xa0\x01\n" +
-	"%HostWindowServiceReadOpenTabsResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostWindowErrorCodeR\x05error\x12%\n" +
+	"$HostWindowServiceReadOpenTabsRequest\"\x96\x01\n" +
+	"%HostWindowServiceReadOpenTabsResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12%\n" +
 	"\x04tabs\x18\x02 \x03(\v2\x11.numen.v1.OpenTabR\x04tabs\x12\x1b\n" +
 	"\tactive_id\x18\x03 \x01(\tR\bactiveId\"+\n" +
 	"\x12ActivateTabRequest\x12\x15\n" +
-	"\x06tab_id\x18\x01 \x01(\tR\x05tabId\"\x8c\x01\n" +
-	"\x13ActivateTabResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostWindowErrorCodeR\x05error\x12#\n" +
+	"\x06tab_id\x18\x01 \x01(\tR\x05tabId\"\x82\x01\n" +
+	"\x13ActivateTabResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12#\n" +
 	"\x03tab\x18\x02 \x01(\v2\x11.numen.v1.OpenTabR\x03tab\x12\x1b\n" +
-	"\tactive_id\x18\x03 \x01(\tR\bactiveId*\x89\x01\n" +
-	"\x13HostWindowErrorCode\x12&\n" +
-	"\"HOST_WINDOW_ERROR_CODE_UNSPECIFIED\x10\x00\x12$\n" +
-	" HOST_WINDOW_ERROR_CODE_NO_WINDOW\x10\x01\x12$\n" +
-	" HOST_WINDOW_ERROR_CODE_NOT_FOUND\x10\x022\xdc\x02\n" +
+	"\tactive_id\x18\x03 \x01(\tR\bactiveId2\xdc\x02\n" +
 	"\x11HostWindowService\x12D\n" +
 	"\tFocusNote\x12\x1a.numen.v1.FocusNoteRequest\x1a\x1b.numen.v1.FocusNoteResponse\x12D\n" +
 	"\tFocusFile\x12\x1a.numen.v1.FocusFileRequest\x1a\x1b.numen.v1.FocusFileResponse\x12o\n" +
@@ -678,37 +564,36 @@ func file_numen_v1_hostwindow_proto_rawDescGZIP() []byte {
 	return file_numen_v1_hostwindow_proto_rawDescData
 }
 
-var file_numen_v1_hostwindow_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_v1_hostwindow_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_numen_v1_hostwindow_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_numen_v1_hostwindow_proto_goTypes = []any{
-	(HostWindowErrorCode)(0),                      // 0: numen.v1.HostWindowErrorCode
-	(*FocusNoteRequest)(nil),                      // 1: numen.v1.FocusNoteRequest
-	(*FocusNoteResponse)(nil),                     // 2: numen.v1.FocusNoteResponse
-	(*ByteSpan)(nil),                              // 3: numen.v1.ByteSpan
-	(*FocusFileRequest)(nil),                      // 4: numen.v1.FocusFileRequest
-	(*FocusFileResponse)(nil),                     // 5: numen.v1.FocusFileResponse
-	(*OpenTab)(nil),                               // 6: numen.v1.OpenTab
-	(*HostWindowServiceReadOpenTabsRequest)(nil),  // 7: numen.v1.HostWindowServiceReadOpenTabsRequest
-	(*HostWindowServiceReadOpenTabsResponse)(nil), // 8: numen.v1.HostWindowServiceReadOpenTabsResponse
-	(*ActivateTabRequest)(nil),                    // 9: numen.v1.ActivateTabRequest
-	(*ActivateTabResponse)(nil),                   // 10: numen.v1.ActivateTabResponse
+	(*FocusNoteRequest)(nil),                      // 0: numen.v1.FocusNoteRequest
+	(*FocusNoteResponse)(nil),                     // 1: numen.v1.FocusNoteResponse
+	(*FocusFileRequest)(nil),                      // 2: numen.v1.FocusFileRequest
+	(*FocusFileResponse)(nil),                     // 3: numen.v1.FocusFileResponse
+	(*OpenTab)(nil),                               // 4: numen.v1.OpenTab
+	(*HostWindowServiceReadOpenTabsRequest)(nil),  // 5: numen.v1.HostWindowServiceReadOpenTabsRequest
+	(*HostWindowServiceReadOpenTabsResponse)(nil), // 6: numen.v1.HostWindowServiceReadOpenTabsResponse
+	(*ActivateTabRequest)(nil),                    // 7: numen.v1.ActivateTabRequest
+	(*ActivateTabResponse)(nil),                   // 8: numen.v1.ActivateTabResponse
+	(ErrorCode)(0),                                // 9: numen.v1.ErrorCode
+	(*Range)(nil),                                 // 10: numen.v1.Range
 }
 var file_numen_v1_hostwindow_proto_depIdxs = []int32{
-	0,  // 0: numen.v1.FocusNoteResponse.error:type_name -> numen.v1.HostWindowErrorCode
-	3,  // 1: numen.v1.FocusFileRequest.spans:type_name -> numen.v1.ByteSpan
-	0,  // 2: numen.v1.FocusFileResponse.error:type_name -> numen.v1.HostWindowErrorCode
-	0,  // 3: numen.v1.HostWindowServiceReadOpenTabsResponse.error:type_name -> numen.v1.HostWindowErrorCode
-	6,  // 4: numen.v1.HostWindowServiceReadOpenTabsResponse.tabs:type_name -> numen.v1.OpenTab
-	0,  // 5: numen.v1.ActivateTabResponse.error:type_name -> numen.v1.HostWindowErrorCode
-	6,  // 6: numen.v1.ActivateTabResponse.tab:type_name -> numen.v1.OpenTab
-	1,  // 7: numen.v1.HostWindowService.FocusNote:input_type -> numen.v1.FocusNoteRequest
-	4,  // 8: numen.v1.HostWindowService.FocusFile:input_type -> numen.v1.FocusFileRequest
-	7,  // 9: numen.v1.HostWindowService.ReadOpenTabs:input_type -> numen.v1.HostWindowServiceReadOpenTabsRequest
-	9,  // 10: numen.v1.HostWindowService.ActivateTab:input_type -> numen.v1.ActivateTabRequest
-	2,  // 11: numen.v1.HostWindowService.FocusNote:output_type -> numen.v1.FocusNoteResponse
-	5,  // 12: numen.v1.HostWindowService.FocusFile:output_type -> numen.v1.FocusFileResponse
-	8,  // 13: numen.v1.HostWindowService.ReadOpenTabs:output_type -> numen.v1.HostWindowServiceReadOpenTabsResponse
-	10, // 14: numen.v1.HostWindowService.ActivateTab:output_type -> numen.v1.ActivateTabResponse
+	9,  // 0: numen.v1.FocusNoteResponse.error:type_name -> numen.v1.ErrorCode
+	10, // 1: numen.v1.FocusFileRequest.spans:type_name -> numen.v1.Range
+	9,  // 2: numen.v1.FocusFileResponse.error:type_name -> numen.v1.ErrorCode
+	9,  // 3: numen.v1.HostWindowServiceReadOpenTabsResponse.error:type_name -> numen.v1.ErrorCode
+	4,  // 4: numen.v1.HostWindowServiceReadOpenTabsResponse.tabs:type_name -> numen.v1.OpenTab
+	9,  // 5: numen.v1.ActivateTabResponse.error:type_name -> numen.v1.ErrorCode
+	4,  // 6: numen.v1.ActivateTabResponse.tab:type_name -> numen.v1.OpenTab
+	0,  // 7: numen.v1.HostWindowService.FocusNote:input_type -> numen.v1.FocusNoteRequest
+	2,  // 8: numen.v1.HostWindowService.FocusFile:input_type -> numen.v1.FocusFileRequest
+	5,  // 9: numen.v1.HostWindowService.ReadOpenTabs:input_type -> numen.v1.HostWindowServiceReadOpenTabsRequest
+	7,  // 10: numen.v1.HostWindowService.ActivateTab:input_type -> numen.v1.ActivateTabRequest
+	1,  // 11: numen.v1.HostWindowService.FocusNote:output_type -> numen.v1.FocusNoteResponse
+	3,  // 12: numen.v1.HostWindowService.FocusFile:output_type -> numen.v1.FocusFileResponse
+	6,  // 13: numen.v1.HostWindowService.ReadOpenTabs:output_type -> numen.v1.HostWindowServiceReadOpenTabsResponse
+	8,  // 14: numen.v1.HostWindowService.ActivateTab:output_type -> numen.v1.ActivateTabResponse
 	11, // [11:15] is the sub-list for method output_type
 	7,  // [7:11] is the sub-list for method input_type
 	7,  // [7:7] is the sub-list for extension type_name
@@ -721,19 +606,19 @@ func file_numen_v1_hostwindow_proto_init() {
 	if File_numen_v1_hostwindow_proto != nil {
 		return
 	}
+	file_numen_v1_shared_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_hostwindow_proto_rawDesc), len(file_numen_v1_hostwindow_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   10,
+			NumEnums:      0,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_numen_v1_hostwindow_proto_goTypes,
 		DependencyIndexes: file_numen_v1_hostwindow_proto_depIdxs,
-		EnumInfos:         file_numen_v1_hostwindow_proto_enumTypes,
 		MessageInfos:      file_numen_v1_hostwindow_proto_msgTypes,
 	}.Build()
 	File_numen_v1_hostwindow_proto = out.File

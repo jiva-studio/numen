@@ -23,17 +23,10 @@ type FrontmatterWrite struct {
 	Values   map[string]any
 }
 
-// FrontmatterWritten is the outcome of one write. Error is nil when the note was written, and FileStat
-// is then the note's current state.
-type FrontmatterWritten struct {
-	FileStat domain.FileStat
-	Error    error
-}
-
 // WriteFrontmatter sets, replaces and removes top-level frontmatter keys of notes.
 type WriteFrontmatter struct {
 	readers vaultport.VaultReaders
-	writers NoteWriting
+	writers NoteWriter
 	index   edit.IndexUpdater
 	now     machineport.Clock
 }
@@ -41,7 +34,7 @@ type WriteFrontmatter struct {
 // NewWriteFrontmatter returns the use case that writes frontmatter keys. It takes the vault readers
 // and writers, the index updater and the clock, as NewEditLinks does.
 func NewWriteFrontmatter(
-	readers vaultport.VaultReaders, writers NoteWriting, index edit.IndexUpdater, now machineport.Clock,
+	readers vaultport.VaultReaders, writers NoteWriter, index edit.IndexUpdater, now machineport.Clock,
 ) WriteFrontmatter {
 	return WriteFrontmatter{readers: readers, writers: writers, index: index, now: now}
 }
@@ -49,8 +42,8 @@ func NewWriteFrontmatter(
 // Execute writes the keys of each note and answers for each one, in the order given. A note that
 // cannot be written costs the others nothing. When ctx is canceled, every note not yet written gets
 // plugin.ErrNotAttempted, and the results are returned with a nil error.
-func (u WriteFrontmatter) Execute(ctx context.Context, v domain.Vault, writes []FrontmatterWrite) ([]FrontmatterWritten, error) {
-	results := make([]FrontmatterWritten, len(writes))
+func (u WriteFrontmatter) Execute(ctx context.Context, v domain.Vault, writes []FrontmatterWrite) ([]plugin.FrontmatterResult, error) {
+	results := make([]plugin.FrontmatterResult, len(writes))
 	for i, one := range writes {
 		var stat domain.FileStat
 		err := ctx.Err()
@@ -64,9 +57,9 @@ func (u WriteFrontmatter) Execute(ctx context.Context, v domain.Vault, writes []
 		if err != nil && ctx.Err() != nil && !errors.Is(err, edit.ErrIndexOutdated) {
 			err = fmt.Errorf("the call was canceled before the frontmatter of %s was written: %w", one.Path, plugin.ErrNotAttempted)
 		}
-		results[i].Error = err
+		results[i].Err = err
 		if err == nil {
-			results[i].FileStat = stat
+			results[i].Stat = stat
 		}
 	}
 	return results, nil
@@ -77,7 +70,7 @@ func setKeys(doc *markdown.Document, values map[string]any) error {
 		var err error
 		if value := values[key]; value == nil {
 			err = doc.Remove(key)
-		} else if names, isList := asNames(value); isList {
+		} else if names, isList := readNames(value); isList {
 			err = doc.SetList(key, names)
 		} else {
 			err = doc.SetValue(key, value)
@@ -89,7 +82,7 @@ func setKeys(doc *markdown.Document, values map[string]any) error {
 	return nil
 }
 
-func asNames(value any) ([]string, bool) {
+func readNames(value any) ([]string, bool) {
 	switch list := value.(type) {
 	case []string:
 		return list, true

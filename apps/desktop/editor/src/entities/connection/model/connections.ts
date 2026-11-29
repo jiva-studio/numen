@@ -4,7 +4,7 @@
  */
 import { shallowRef } from 'vue'
 import { createRequestGuard } from '@numen/ui'
-import type { Result } from '@/shared/lib/result'
+import type { Result } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { ConnectionApi } from '../api/connections'
@@ -59,7 +59,7 @@ export function createConnectionStore(api: ConnectionApi, notify: MessageWriter)
     try {
       const answer = await operation()
       if (!answer.ok) {
-        if (answer.error.errorCode === 'stale_revision') await load()
+        if (answer.error.error === 'staleRevision') await load()
         return { ok: false, error: CONNECTION_WORDS.describeFailure(answer.error) }
       }
       await load()

@@ -9,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -23,7 +22,7 @@ type similarChunk struct {
 
 type meaningSearch struct {
 	vectors  VectorQueries
-	source   searchsourceport.QuerySource
+	source   QuerySource
 	filter   scopeFilter
 	req      *searchquery.Evaluation
 	warnings *warnings
@@ -153,7 +152,7 @@ func (m *meaningSearch) keepSimilar(query []float32, stored []source.StoredVecto
 		if len(one.Vector) != len(query) {
 			continue
 		}
-		similarity := vector.SimilarityBytes(query, one.Vector)
+		similarity := vector.ComputeSimilarityBytes(query, one.Vector)
 		if similarity < m.req.Floor {
 			isPastFloor = true
 			continue

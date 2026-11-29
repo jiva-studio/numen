@@ -7,12 +7,11 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
-	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
-	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -22,7 +21,7 @@ type wiring struct {
 	reading readingParts
 }
 
-func newWiring(indexPath string, shouldRebuild bool, texts textdomain.Readers) wiring {
+func newWiring(indexPath string, shouldRebuild bool, texts textport.Readers) wiring {
 	return wiring{reading: newReadingParts(indexPath, shouldRebuild, texts)}
 }
 
@@ -36,13 +35,13 @@ func (w wiring) openIndex(t *testing.T) *testIndex {
 	return db
 }
 
-func (w wiring) readVault(db *testIndex) indexing.OpenReading {
+func (w wiring) readVault(db *testIndex) indexing.ReadWholeVaultOpener {
 	return testPasses{wiring: w, db: db}.ReadWholeVault
 }
 
 // sessionOptions is what a test changes about the session it starts.
 type sessionOptions struct {
-	embedding *indexing.Embedding
+	embedding *indexing.EmbeddingSetup
 	idle      time.Duration
 	rebuild   bool
 	out       io.Writer
@@ -50,7 +49,7 @@ type sessionOptions struct {
 
 type noRecord struct{}
 
-func (noRecord) Execute(domain.VaultID) error { return nil }
+func (noRecord) RecordOpened(domain.VaultID) error { return nil }
 
 type openDoor struct{}
 
@@ -58,16 +57,16 @@ func (openDoor) Close() {}
 
 func (w wiring) startSession(
 	t *testing.T, ctx context.Context, db *testIndex, state *testWindow, v domain.Vault,
-	readers vaultport.VaultReaders, watcher vaultport.VaultWatcher, opts sessionOptions,
+	readers vaultport.VaultReaders, watcher indexing.VaultWatcher, opts sessionOptions,
 ) (end func()) {
 	t.Helper()
 	embedding := opts.embedding
 	worker := indexing.NewWorker(indexing.Config{
 		Reading: w.readVault(db),
 		Source:  embedding.GetSource(),
-		VectorCounts: func(ctx context.Context, v domain.Vault) (held, embedded int64, err error) {
+		VectorCounts: func(ctx context.Context, v domain.Vault) (indexing.EmbeddingProgress, error) {
 			if !embedding.HasProgress() {
-				return 0, 0, indexing.ErrNoProgress
+				return indexing.EmbeddingProgress{}, indexing.ErrNoProgress
 			}
 			name, recipe := embedding.Describe()
 			state.Runtime.RecordModel(name, recipe)
@@ -76,7 +75,7 @@ func (w wiring) startSession(
 		IndexChanged: state.Events.EmitIndexChanged,
 		Events:       windowsession.NewIndexEvents(&state.Runtime, state.Window, opts.out),
 		Quiet:        opts.idle,
-		After:        time.After,
+		CreateTimer:  time.After,
 	})
 	state.writeReport.WriteWake = worker.WakeWrittenVault
 	passes := testPasses{wiring: w, db: db, readers: readers, watcher: watcher}
@@ -112,7 +111,7 @@ type testPasses struct {
 	wiring
 	db      *testIndex
 	readers vaultport.VaultReaders
-	watcher vaultport.VaultWatcher
+	watcher indexing.VaultWatcher
 }
 
 func (p testPasses) ReadWholeVault(
@@ -123,16 +122,16 @@ func (p testPasses) ReadWholeVault(
 
 func (p testPasses) StartVault(
 	ctx context.Context, v domain.Vault, rebuild bool, report windowsession.Reporters,
-) windowsession.Started {
+) windowsession.StartedPasses {
 	opening := p.reading.OpenVaultWith(p.db, p.readers, p.watcher)
 	opening.ShouldRebuild = rebuild
-	var changed func(vaults.VaultChanges)
-	if report.Changed != nil {
-		changed = func(m vaults.VaultChanges) { report.Changed(m.Paths, m.Assets, m.ShouldReload) }
+	var changed func(indexing.VaultChanges)
+	if report.NotifyChanged != nil {
+		changed = func(m indexing.VaultChanges) { report.NotifyChanged(m.Paths, m.Assets, m.ShouldReload) }
 	}
 
 	open := opening.Begin(ctx, v, changed, report.Failed)
-	return windowsession.Started{Read: open.Read, Run: open.Run, Unwatched: open.GetUnwatchedReason()}
+	return windowsession.StartedPasses{Read: open.Read, Run: open.Run, Unwatched: open.GetUnwatchedReason()}
 }
 
 // themeConfig is where the themes and the settings of an installation are kept.

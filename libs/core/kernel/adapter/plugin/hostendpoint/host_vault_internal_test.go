@@ -13,7 +13,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
@@ -50,24 +49,24 @@ func (b brokenVault) RenameNote(ctx context.Context, from, title string) (string
 	return b.fakeNoteVault.RenameNote(ctx, from, title)
 }
 
-func newBrokenClient(t *testing.T) (numenv1connect.HostVaultServiceClient, *fakeNoteVault) {
+func newBrokenClient(t *testing.T) (HostVaultClient, *fakeNoteVault) {
 	t.Helper()
 	vault := newFakeNoteVault()
 	hostCallers := newCallers()
 	hostCallers.vault = vaultOf(brokenVault{vault})
 	endpoint := &Endpoint{callers: hostCallers.over(nil, manifest.PermissionVaultWrite)}
 	mux := http.NewServeMux()
-	mux.Handle(vaultapi.NewHandler(endpoint, endpoint.callers.Lent))
+	vaultapi.Mount(mux, endpoint, endpoint.callers.Lent, endpoint.newPermissionOption())
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
-	client := numenv1connect.NewHostVaultServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.AuthInterceptor("token-a")))
+	client := NewHostVaultClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor("token-a")))
 	return client, vault
 }
 
 func TestMoveReturnsUncodedErrorAsInternalAndMovesTheOthers(t *testing.T) {
 	client, vault := newBrokenClient(t)
 
-	res, err := client.MoveNotes(t.Context(), connect.NewRequest(&v1.HostVaultServiceMoveNotesRequest{
+	res, err := client.MoveNotes(t.Context(), connect.NewRequest(&v1.HostNoteServiceMoveNotesRequest{
 		Paths: []string{"Danube.md", brokenPath, "Nowhere.md", "Rivers/Rhine.md"}, Folder: "Archive",
 	}))
 	if err != nil {
@@ -78,11 +77,11 @@ func TestMoveReturnsUncodedErrorAsInternalAndMovesTheOthers(t *testing.T) {
 	if res.Msg.GetError() != 0 || len(moves) != 4 {
 		t.Fatalf("the move returned error %v with %d entries, want 4 entries", res.Msg.GetError(), len(moves))
 	}
-	if m := moves[1]; m.GetMove().GetFrom() != brokenPath || m.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_INTERNAL ||
+	if m := moves[1]; m.GetMove().GetFrom() != brokenPath || m.GetError() != v1.ErrorCode_ERROR_CODE_INTERNAL ||
 		!strings.Contains(m.GetDetail(), diskFull) {
 		t.Errorf("the entry of %s is %v, want error INTERNAL with the detail %q", brokenPath, m, diskFull)
 	}
-	if m := moves[2]; m.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_NOT_FOUND || !strings.Contains(m.GetDetail(), "Nowhere.md") {
+	if m := moves[2]; m.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND || !strings.Contains(m.GetDetail(), "Nowhere.md") {
 		t.Errorf("the entry of Nowhere.md is %v, want error NOT_FOUND with the core's text", m)
 	}
 	for _, i := range []int{0, 3} {
@@ -100,7 +99,7 @@ func TestMoveReturnsUncodedErrorAsInternalAndMovesTheOthers(t *testing.T) {
 func TestRemovalReturnsUncodedErrorAsInternalAndRemovesOthers(t *testing.T) {
 	client, vault := newBrokenClient(t)
 
-	res, err := client.RemoveNotes(t.Context(), connect.NewRequest(&v1.HostVaultServiceRemoveNotesRequest{
+	res, err := client.RemoveNotes(t.Context(), connect.NewRequest(&v1.HostNoteServiceRemoveNotesRequest{
 		Paths: []string{"Danube.md", brokenPath, "Rivers"},
 	}))
 	if err != nil {
@@ -111,11 +110,11 @@ func TestRemovalReturnsUncodedErrorAsInternalAndRemovesOthers(t *testing.T) {
 	if res.Msg.GetError() != 0 || len(removals) != 3 {
 		t.Fatalf("the removal returned error %v with %d entries, want 3 entries", res.Msg.GetError(), len(removals))
 	}
-	if r := removals[1]; r.GetPath() != brokenPath || r.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_INTERNAL ||
+	if r := removals[1]; r.GetPath() != brokenPath || r.GetError() != v1.ErrorCode_ERROR_CODE_INTERNAL ||
 		!strings.Contains(r.GetDetail(), diskFull) {
 		t.Errorf("the entry of %s is %v, want error INTERNAL with the detail %q", brokenPath, r, diskFull)
 	}
-	if r := removals[2]; r.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_NOT_A_NOTE || r.GetDetail() == "" {
+	if r := removals[2]; r.GetError() != v1.ErrorCode_ERROR_CODE_NOT_A_NOTE || r.GetDetail() == "" {
 		t.Errorf("the entry of the folder is %v, want error NOT_A_NOTE with the core's text", r)
 	}
 	if r := removals[0]; r.GetError() != 0 || r.GetDetail() != "" || r.GetTrashPath() != ".trash/Danube.md" {
@@ -129,12 +128,12 @@ func TestRemovalReturnsUncodedErrorAsInternalAndRemovesOthers(t *testing.T) {
 func TestRenameReturnsUncodedErrorAsInternalWithTheDetail(t *testing.T) {
 	client, _ := newBrokenClient(t)
 
-	res, err := client.RenameNote(t.Context(), connect.NewRequest(&v1.HostVaultServiceRenameNoteRequest{Path: brokenPath, Title: "Mended"}))
+	res, err := client.RenameNote(t.Context(), connect.NewRequest(&v1.HostNoteServiceRenameNoteRequest{Path: brokenPath, Title: "Mended"}))
 	if err != nil {
 		t.Fatalf("the rename failed as a whole: %v", err)
 	}
 
-	if res.Msg.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_INTERNAL || !strings.Contains(res.Msg.GetDetail(), diskFull) {
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INTERNAL || !strings.Contains(res.Msg.GetDetail(), diskFull) {
 		t.Errorf("the rename returned %v, want error INTERNAL with the detail %q", res.Msg, diskFull)
 	}
 }
@@ -142,12 +141,12 @@ func TestRenameReturnsUncodedErrorAsInternalWithTheDetail(t *testing.T) {
 func TestRejectedRenameReturnsTheCoreTextInDetail(t *testing.T) {
 	client, _ := newBrokenClient(t)
 
-	res, err := client.RenameNote(t.Context(), connect.NewRequest(&v1.HostVaultServiceRenameNoteRequest{Path: "Nowhere.md", Title: "Elsewhere"}))
+	res, err := client.RenameNote(t.Context(), connect.NewRequest(&v1.HostNoteServiceRenameNoteRequest{Path: "Nowhere.md", Title: "Elsewhere"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if res.Msg.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_NOT_FOUND || !strings.Contains(res.Msg.GetDetail(), "Nowhere.md") {
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND || !strings.Contains(res.Msg.GetDetail(), "Nowhere.md") {
 		t.Errorf("the rename of Nowhere.md returned %v, want error NOT_FOUND with the core's text", res.Msg)
 	}
 }
@@ -155,7 +154,7 @@ func TestRejectedRenameReturnsTheCoreTextInDetail(t *testing.T) {
 func TestRenameThatSucceedsReturnsNoDetail(t *testing.T) {
 	client, _ := newBrokenClient(t)
 
-	res, err := client.RenameNote(t.Context(), connect.NewRequest(&v1.HostVaultServiceRenameNoteRequest{Path: "Danube.md", Title: "Donau"}))
+	res, err := client.RenameNote(t.Context(), connect.NewRequest(&v1.HostNoteServiceRenameNoteRequest{Path: "Danube.md", Title: "Donau"}))
 	if err != nil {
 		t.Fatal(err)
 	}

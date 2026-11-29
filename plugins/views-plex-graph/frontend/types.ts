@@ -14,9 +14,7 @@ import type {
   PathRename,
   PluginContext,
   VaultRelations,
-  Caught,
 } from '@numen/plugin-sdk'
-
 /** What a note is: a note, or a type a plugin declares. */
 export type NoteType = string
 
@@ -86,7 +84,7 @@ export interface LinkInspectorRequest {
 /** What a plex requests of the relationships between notes. */
 export type PlexEditor = Pick<
   VaultRelations,
-  'createRelated' | 'join' | 'getConnection' | 'saveConnection' | 'removeConnection'
+  'createRelated' | 'join' | 'getConnection' | 'saveConnection' | 'deleteConnection'
 >
 
 export interface OpenNoteOptions {
@@ -130,7 +128,7 @@ export interface PlexWidget {
 }
 
 /** The place of a node a slot of widgets is drawn in: over it, under it, or across the whole of it. */
-export type PlexWidgetSide = 'above' | 'below' | 'over'
+export type PlexWidgetSide = 'above' | 'below' | 'over' | 'boardTop' | 'boardBottom'
 
 /** What a plex tab requests for its menu. */
 export interface PlexMenuDeps {
@@ -155,6 +153,8 @@ export interface PlexLook {
   readonly references: Readonly<Ref<ReferenceMode>>
   readonly showPills: Readonly<Ref<boolean>>
   readonly highlightLinks: Readonly<Ref<boolean>>
+  readonly activateCreated: Readonly<Ref<boolean>>
+  readonly activateLinked: Readonly<Ref<boolean>>
   readonly pillPaddingSides: Readonly<Ref<number>>
   readonly pillPaddingEnds: Readonly<Ref<number>>
   readonly focusSize: Readonly<Ref<number>>
@@ -163,6 +163,7 @@ export interface PlexLook {
   readonly outlineThickness: Readonly<Ref<number>>
   readonly lineCurvature: Readonly<Ref<number>>
   readonly noteRoom: Readonly<Ref<number>>
+  readonly alignToGrid: Readonly<Ref<boolean>>
 }
 
 /** Dependencies for plex tab state. */
@@ -201,19 +202,31 @@ export interface PlexMenuState {
   openMenu(request: MenuRequest): void
   dismiss(): void
   chooseMenuItem(id: string): void
+  /** Creates a note in the vault root and shows it. */
+  makeNote(): Promise<void>
 }
 
-/** The widgets drawn over, under and across each node, and the path of the note of a node. */
+/** The widgets drawn over, under and across each node, the path of the note of a node, and the board the views of the board slots are given. */
 export interface PlexWidgetsState {
   readonly above: Readonly<Ref<readonly PlexWidget[]>>
   readonly below: Readonly<Ref<readonly PlexWidget[]>>
   readonly over: Readonly<Ref<readonly PlexWidget[]>>
+  readonly boardTop: Readonly<Ref<readonly PlexWidget[]>>
+  readonly boardBottom: Readonly<Ref<readonly PlexWidget[]>>
+  readonly board: PlexBoardContext
   getPath(node: string): string
+}
+
+/** The board a tab draws, as its slot views see it. */
+export interface PlexBoardContext {
+  readonly key: string
+  readonly here: Readonly<Ref<string>>
+  go(path: string): void
 }
 
 /** Shows the failure of an operation that runs in the background. */
 export interface PlexFailureReporter {
-  reportFailure(error: Caught): void
+  reportFailure(error: unknown): void
 }
 
 export interface PlexNodeActions {
@@ -228,7 +241,6 @@ export interface PlexNodeActions {
 
 export interface PlexQuickLinkState {
   readonly quickLink: Ref<QuickLinkRequest | null>
-  readonly isNavigatingOnCreate: Ref<boolean>
   openQuickLink(request: QuickLinkRequest): void
   dismissQuickLink(): void
   confirmQuickLink(titleOrPath: string, isExisting: boolean): Promise<void>

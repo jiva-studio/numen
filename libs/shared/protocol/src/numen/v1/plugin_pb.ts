@@ -8,13 +8,15 @@ import type { HealthSeverity } from "./health_pb.js";
 import { file_numen_v1_health } from "./health_pb.js";
 import type { ManifestCompute } from "./manifest_pb.js";
 import { file_numen_v1_manifest } from "./manifest_pb.js";
+import type { ErrorCode, Option } from "./shared_pb.js";
+import { file_numen_v1_shared } from "./shared_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file numen/v1/plugin.proto.
  */
 export const file_numen_v1_plugin: GenFile = /*@__PURE__*/
-  fileDesc("ChVudW1lbi92MS9wbHVnaW4ucHJvdG8SCG51bWVuLnYxIg0KC1BpbmdSZXF1ZXN0IjAKDFBpbmdSZXNwb25zZRIOCgZzdGF0dXMYASABKAkSEAoIcHJvdG9jb2wYAiABKAUiKgoPU2h1dGRvd25SZXF1ZXN0EhcKD3RpbWVvdXRfc2Vjb25kcxgBIAEoBSIjChBTaHV0ZG93blJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgiqAEKEENvbmZpZ3VyZVJlcXVlc3QSEQoJcGx1Z2luX2lkGAEgASgJEhoKEmNvbmZpZ3VyYXRpb25fanNvbhgCIAEoCRI2CgZ2YWx1ZXMYAyADKAsyJi5udW1lbi52MS5Db25maWd1cmVSZXF1ZXN0LlZhbHVlc0VudHJ5Gi0KC1ZhbHVlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiMwoRQ29uZmlndXJlUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBINCgVlcnJvchgCIAEoCSLMBAoNUGx1Z2luU2V0dGluZxILCgNrZXkYASABKAkSDAoEdHlwZRgCIAEoCRINCgV0aXRsZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIPCgdkZXRhaWxzGBkgASgJEhQKDGRlZmF1bHRfanNvbhgFIAEoCRIPCgdwYWxldHRlGAYgASgIEi4KB29wdGlvbnMYByADKAsyHS5udW1lbi52MS5QbHVnaW5TZXR0aW5nT3B0aW9uEhAKA21pbhgIIAEoAUgAiAEBEhAKA21heBgJIAEoAUgBiAEBEhEKBHN0ZXAYCiABKAFIAogBARI0CgpvcHRpb25zX2J5GAwgASgLMiAubnVtZW4udjEuUGx1Z2luU2V0dGluZ09wdGlvbnNCeRIuCgR3aGVuGA0gASgLMiAubnVtZW4udjEuUGx1Z2luU2V0dGluZ0NvbmRpdGlvbhIOCgZhY2NlcHQYDiADKAkSDAoEaWNvbhgPIAEoCRIQCghtdWx0aXBsZRgQIAEoCBIPCgdwcmV2aWV3GBEgASgIEhQKDG9wdGlvbnNfZnJvbRgSIAEoCRI1Cg5hY3RpdmVfb3B0aW9ucxgTIAMoCzIdLm51bWVuLnYxLlBsdWdpblNldHRpbmdPcHRpb24SEAoIaXNfc2hvd24YFCABKAgSEgoKdmFsdWVfanNvbhgVIAEoCRISCgpvcGVyYXRpb25zGBcgAygJEhAKCGRpc2NvdmVyGBggASgIQgYKBF9taW5CBgoEX21heEIHCgVfc3RlcEoECBYQFyJRChNQbHVnaW5TZXR0aW5nT3B0aW9uEg0KBXZhbHVlGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBmRldGFpbBgDIAEoCRIMCgR3aGVuGAQgASgJIkYKFFBsdWdpblNldHRpbmdPcHRpb25zEi4KB29wdGlvbnMYASADKAsyHS5udW1lbi52MS5QbHVnaW5TZXR0aW5nT3B0aW9uIrkBChZQbHVnaW5TZXR0aW5nT3B0aW9uc0J5Eg8KB3NldHRpbmcYASABKAkSPgoHb3B0aW9ucxgCIAMoCzItLm51bWVuLnYxLlBsdWdpblNldHRpbmdPcHRpb25zQnkuT3B0aW9uc0VudHJ5Gk4KDE9wdGlvbnNFbnRyeRILCgNrZXkYASABKAkSLQoFdmFsdWUYAiABKAsyHi5udW1lbi52MS5QbHVnaW5TZXR0aW5nT3B0aW9uczoCOAEiNQoWUGx1Z2luU2V0dGluZ0NvbmRpdGlvbhIPCgdzZXR0aW5nGAEgASgJEgoKAmlzGAIgAygJIsEDCgpQbHVnaW5JbmZvEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIUCgxjYXBhYmlsaXRpZXMYBSADKAkSKQoIc2V0dGluZ3MYBiADKAsyFy5udW1lbi52MS5QbHVnaW5TZXR0aW5nEhEKCWlzX2FjdGl2ZRgHIAEoCBITCgtwZXJtaXNzaW9ucxgIIAMoCRIUCgxoYXNfZnJvbnRlbmQYCyABKAgSJwoHcmVhZGVycxgMIAMoCzIWLm51bWVuLnYxLlBsdWdpblJlYWRlchI0Cg5zZXR0aW5nc192aWV3cxgNIAMoCzIcLm51bWVuLnYxLlBsdWdpblNldHRpbmdzVmlldxITCgtoYXNfYmFja2VuZBgOIAEoCBIzCg1jb250cmlidXRpb25zGA8gAygLMhwubnVtZW4udjEuUGx1Z2luQ29udHJpYnV0aW9uEhkKEWlzX29mZl9ieV9kZWZhdWx0GBAgASgIEioKB2NvbXB1dGUYESABKAsyGS5udW1lbi52MS5NYW5pZmVzdENvbXB1dGVKBAgKEAsidQoSUGx1Z2luQ29udHJpYnV0aW9uEi4KBGtpbmQYASABKA4yIC5udW1lbi52MS5QbHVnaW5Db250cmlidXRpb25LaW5kEi8KBWl0ZW1zGAIgAygLMiAubnVtZW4udjEuUGx1Z2luQ29udHJpYnV0aW9uSXRlbSJEChZQbHVnaW5Db250cmlidXRpb25JdGVtEgwKBHRleHQYASABKAkSDgoGZGV0YWlsGAIgASgJEgwKBGtleXMYAyABKAkiLwoSUGx1Z2luU2V0dGluZ3NWaWV3EgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJIi4KDFBsdWdpblJlYWRlchIKCgJpZBgBIAEoCRISCgpleHRlbnNpb25zGAIgAygJIhMKEUdldFBsdWdpbnNSZXF1ZXN0IjsKEkdldFBsdWdpbnNSZXNwb25zZRIlCgdwbHVnaW5zGAEgAygLMhQubnVtZW4udjEuUGx1Z2luSW5mbyIdChtXYXRjaFBsdWdpblByb2Nlc3Nlc1JlcXVlc3QiWwobUmVwb3J0TW9kZWxQcm92aWRlcnNSZXF1ZXN0EioKCXByb3ZpZGVycxgBIAMoCzIXLm51bWVuLnYxLk1vZGVsUHJvdmlkZXISEAoIcmV2aXNpb24YAiABKAQiHgocUmVwb3J0TW9kZWxQcm92aWRlcnNSZXNwb25zZSIXChVSZWxlYXNlUHJvY2Vzc1JlcXVlc3QiGAoWUmVsZWFzZVByb2Nlc3NSZXNwb25zZSJgChxXYXRjaFBsdWdpblByb2Nlc3Nlc1Jlc3BvbnNlEioKCXByb2Nlc3NlcxgBIAMoCzIXLm51bWVuLnYxLlBsdWdpblByb2Nlc3MSFAoMdGltZV91bml4X21zGAIgASgDIo4DCg1QbHVnaW5Qcm9jZXNzEhEKCXBsdWdpbl9pZBgBIAEoCRITCgtwbHVnaW5fbmFtZRgCIAEoCRIaChJzdGFydF90aW1lX3VuaXhfbXMYAyABKAMSHQoVbGFzdF91c2VfdGltZV91bml4X21zGAQgASgDEhMKC2xlYXNlX2NvdW50GAUgASgFEhUKDWlzX2luX3Byb2Nlc3MYBiABKAgSHgoWaWRsZV9zdG9wX3RpbWVfdW5peF9tcxgHIAEoAxIoCgZoZWFsdGgYCCABKA4yGC5udW1lbi52MS5IZWFsdGhTZXZlcml0eRITCgtoZWFsdGhfdGV4dBgJIAEoCRIvCgpzdGFydGVkX2J5GAogASgLMhsubnVtZW4udjEuUGx1Z2luTGVhc2VIb2xkZXISLAoHaG9sZGVycxgLIAMoCzIbLm51bWVuLnYxLlBsdWdpbkxlYXNlSG9sZGVyEjAKD21vZGVsX3Byb3ZpZGVycxgMIAMoCzIXLm51bWVuLnYxLk1vZGVsUHJvdmlkZXIiMAoNTW9kZWxQcm92aWRlchINCgVzdGFnZRgBIAEoCRIQCghwcm92aWRlchgCIAEoCSItChFQbHVnaW5MZWFzZUhvbGRlchILCgN3aG8YASABKAkSCwoDd2h5GAIgASgJIiQKE0RlbGl2ZXJFdmVudFJlcXVlc3QSDQoFZXZlbnQYASABKAkiVQoURGVsaXZlckV2ZW50UmVzcG9uc2USLQoFZXJyb3IYASABKA4yHi5udW1lbi52MS5QbHVnaW5FdmVudEVycm9yQ29kZRIOCgZyZWFzb24YAiABKAkq0AcKFlBsdWdpbkNvbnRyaWJ1dGlvbktpbmQSKAokUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASJQohUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX0NPTU1BTkRTEAESKAokUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX0tFWUJJTkRJTkdTEAISJgoiUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX1RBQl9LSU5EUxADEiQKIFBMVUdJTl9DT05UUklCVVRJT05fS0lORF9SRUFERVJTEAQSJQohUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX0hBTkRMRVJTEAUSJQohUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX1RSSUdHRVJTEAYSJwojUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX1RFWFRfS0lORFMQBxInCiNQTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfTk9URV9UWVBFUxAIEiMKH1BMVUdJTl9DT05UUklCVVRJT05fS0lORF9USEVNRVMQCRIiCh5QTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfU0xPVFMQChImCiJQTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfTElTVEVORVJTEAsSLgoqUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX1ZJRVdfQ0FQQUJJTElUSUVTEAwSKgomUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX0RST1BfSEFORExFUlMQDRIqCiZQTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfRlJBTUVfT1JJR0lOUxAOEi0KKVBMVUdJTl9DT05UUklCVVRJT05fS0lORF9DT05ORUNUSU9OX1RZUEVTEA8SJwojUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX09QRVJBVElPTlMQEBIlCiFQTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfTElDRU5TRVMQFhIoCiRQTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfUEVSTUlTU0lPTlMQERIpCiVQTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfREVQRU5ERU5DSUVTEBISJQohUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX1NFUlZJQ0VTEBMSKQolUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX0NBUEFCSUxJVElFUxAUEi4KKlBMVUdJTl9DT05UUklCVVRJT05fS0lORF9BQ1RJVkFUSU9OX0VWRU5UUxAVKmQKFFBsdWdpbkV2ZW50RXJyb3JDb2RlEicKI1BMVUdJTl9FVkVOVF9FUlJPUl9DT0RFX1VOU1BFQ0lGSUVEEAASIwofUExVR0lOX0VWRU5UX0VSUk9SX0NPREVfUkVGVVNFRBABMtgBChZQbHVnaW5MaWZlY3ljbGVTZXJ2aWNlEjUKBFBpbmcSFS5udW1lbi52MS5QaW5nUmVxdWVzdBoWLm51bWVuLnYxLlBpbmdSZXNwb25zZRJBCghTaHV0ZG93bhIZLm51bWVuLnYxLlNodXRkb3duUmVxdWVzdBoaLm51bWVuLnYxLlNodXRkb3duUmVzcG9uc2USRAoJQ29uZmlndXJlEhoubnVtZW4udjEuQ29uZmlndXJlUmVxdWVzdBobLm51bWVuLnYxLkNvbmZpZ3VyZVJlc3BvbnNlMv0CCg1QbHVnaW5TZXJ2aWNlEkcKCkdldFBsdWdpbnMSGy5udW1lbi52MS5HZXRQbHVnaW5zUmVxdWVzdBocLm51bWVuLnYxLkdldFBsdWdpbnNSZXNwb25zZRJnChRXYXRjaFBsdWdpblByb2Nlc3NlcxIlLm51bWVuLnYxLldhdGNoUGx1Z2luUHJvY2Vzc2VzUmVxdWVzdBomLm51bWVuLnYxLldhdGNoUGx1Z2luUHJvY2Vzc2VzUmVzcG9uc2UwARJlChRSZXBvcnRNb2RlbFByb3ZpZGVycxIlLm51bWVuLnYxLlJlcG9ydE1vZGVsUHJvdmlkZXJzUmVxdWVzdBomLm51bWVuLnYxLlJlcG9ydE1vZGVsUHJvdmlkZXJzUmVzcG9uc2USUwoOUmVsZWFzZVByb2Nlc3MSHy5udW1lbi52MS5SZWxlYXNlUHJvY2Vzc1JlcXVlc3QaIC5udW1lbi52MS5SZWxlYXNlUHJvY2Vzc1Jlc3BvbnNlMmMKElBsdWdpbkV2ZW50U2VydmljZRJNCgxEZWxpdmVyRXZlbnQSHS5udW1lbi52MS5EZWxpdmVyRXZlbnRSZXF1ZXN0Gh4ubnVtZW4udjEuRGVsaXZlckV2ZW50UmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_health, file_numen_v1_manifest]);
+  fileDesc("ChVudW1lbi92MS9wbHVnaW4ucHJvdG8SCG51bWVuLnYxIg0KC1BpbmdSZXF1ZXN0IiAKDFBpbmdSZXNwb25zZRIQCghwcm90b2NvbBgBIAEoBSIRCg9TaHV0ZG93blJlcXVlc3QiEgoQU2h1dGRvd25SZXNwb25zZSJ5ChBDb25maWd1cmVSZXF1ZXN0EjYKBnZhbHVlcxgBIAMoCzImLm51bWVuLnYxLkNvbmZpZ3VyZVJlcXVlc3QuVmFsdWVzRW50cnkaLQoLVmFsdWVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASITChFDb25maWd1cmVSZXNwb25zZSLHBAoNUGx1Z2luU2V0dGluZxILCgNrZXkYASABKAkSDAoEdHlwZRgCIAEoCRINCgV0aXRsZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIPCgdkZXRhaWxzGBkgASgJEhQKDGRlZmF1bHRfanNvbhgFIAEoCRISCgppc19wYWxldHRlGAYgASgIEiEKB29wdGlvbnMYByADKAsyEC5udW1lbi52MS5PcHRpb24SEAoDbWluGAggASgBSACIAQESEAoDbWF4GAkgASgBSAGIAQESEQoEc3RlcBgKIAEoAUgCiAEBEjQKCm9wdGlvbnNfYnkYDCABKAsyIC5udW1lbi52MS5QbHVnaW5TZXR0aW5nT3B0aW9uc0J5Ei4KBHdoZW4YDSABKAsyIC5udW1lbi52MS5QbHVnaW5TZXR0aW5nQ29uZGl0aW9uEg4KBmFjY2VwdBgOIAMoCRIMCgRpY29uGA8gASgJEhMKC2lzX211bHRpcGxlGBAgASgIEhIKCmlzX3ByZXZpZXcYESABKAgSFAoMb3B0aW9uc19mcm9tGBIgASgJEigKDmFjdGl2ZV9vcHRpb25zGBMgAygLMhAubnVtZW4udjEuT3B0aW9uEhAKCGlzX3Nob3duGBQgASgIEhIKCnZhbHVlX2pzb24YFSABKAkSEgoKb3BlcmF0aW9ucxgXIAMoCRITCgtpc19kaXNjb3ZlchgYIAEoCBINCgVncm91cBgaIAEoCUIGCgRfbWluQgYKBF9tYXhCBwoFX3N0ZXAiOQoUUGx1Z2luU2V0dGluZ09wdGlvbnMSIQoHb3B0aW9ucxgBIAMoCzIQLm51bWVuLnYxLk9wdGlvbiK5AQoWUGx1Z2luU2V0dGluZ09wdGlvbnNCeRIPCgdzZXR0aW5nGAEgASgJEj4KB29wdGlvbnMYAiADKAsyLS5udW1lbi52MS5QbHVnaW5TZXR0aW5nT3B0aW9uc0J5Lk9wdGlvbnNFbnRyeRpOCgxPcHRpb25zRW50cnkSCwoDa2V5GAEgASgJEi0KBXZhbHVlGAIgASgLMh4ubnVtZW4udjEuUGx1Z2luU2V0dGluZ09wdGlvbnM6AjgBIjUKFlBsdWdpblNldHRpbmdDb25kaXRpb24SDwoHc2V0dGluZxgBIAEoCRIKCgJpcxgCIAMoCSKlBAoKUGx1Z2luSW5mbxIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3ZlcnNpb24YAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSFAoMY2FwYWJpbGl0aWVzGAUgAygJEikKCHNldHRpbmdzGAYgAygLMhcubnVtZW4udjEuUGx1Z2luU2V0dGluZxIRCglpc19hY3RpdmUYByABKAgSEwoLcGVybWlzc2lvbnMYCCADKAkSFAoMaGFzX2Zyb250ZW5kGAsgASgIEicKB3JlYWRlcnMYDCADKAsyFi5udW1lbi52MS5QbHVnaW5SZWFkZXISNAoOc2V0dGluZ3Nfdmlld3MYDSADKAsyHC5udW1lbi52MS5QbHVnaW5TZXR0aW5nc1ZpZXcSMgoNc2V0dGluZ3NfdGFicxgSIAMoCzIbLm51bWVuLnYxLlBsdWdpblNldHRpbmdzVGFiEhMKC2hhc19iYWNrZW5kGA4gASgIEjMKDWNvbnRyaWJ1dGlvbnMYDyADKAsyHC5udW1lbi52MS5QbHVnaW5Db250cmlidXRpb24SGQoRaXNfb2ZmX2J5X2RlZmF1bHQYECABKAgSNAoOc2V0dGluZ19ncm91cHMYESADKAsyHC5udW1lbi52MS5QbHVnaW5TZXR0aW5nR3JvdXASKgoHY29tcHV0ZRgTIAEoCzIZLm51bWVuLnYxLk1hbmlmZXN0Q29tcHV0ZSJ1ChJQbHVnaW5Db250cmlidXRpb24SLgoEa2luZBgBIAEoDjIgLm51bWVuLnYxLlBsdWdpbkNvbnRyaWJ1dGlvbktpbmQSLwoFaXRlbXMYAiADKAsyIC5udW1lbi52MS5QbHVnaW5Db250cmlidXRpb25JdGVtIkQKFlBsdWdpbkNvbnRyaWJ1dGlvbkl0ZW0SDAoEdGV4dBgBIAEoCRIOCgZkZXRhaWwYAiABKAkSDAoEa2V5cxgDIAEoCSIvChJQbHVnaW5TZXR0aW5nR3JvdXASCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkiSgoSUGx1Z2luU2V0dGluZ3NWaWV3EgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEgwKBHBhZ2UYAyABKAkSCwoDdGFiGAQgASgJIi4KEVBsdWdpblNldHRpbmdzVGFiEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJIi4KDFBsdWdpblJlYWRlchIKCgJpZBgBIAEoCRISCgpleHRlbnNpb25zGAIgAygJIhQKEkxpc3RQbHVnaW5zUmVxdWVzdCI8ChNMaXN0UGx1Z2luc1Jlc3BvbnNlEiUKB3BsdWdpbnMYASADKAsyFC5udW1lbi52MS5QbHVnaW5JbmZvIh0KG1dhdGNoUGx1Z2luUHJvY2Vzc2VzUmVxdWVzdCInChJSZXRyeVBsdWdpblJlcXVlc3QSEQoJcGx1Z2luX2lkGAEgASgJIkkKE1JldHJ5UGx1Z2luUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAIgASgJImAKHFdhdGNoUGx1Z2luUHJvY2Vzc2VzUmVzcG9uc2USKgoJcHJvY2Vzc2VzGAEgAygLMhcubnVtZW4udjEuUGx1Z2luUHJvY2VzcxIUCgx0aW1lX3VuaXhfbXMYAiABKAMijgMKDVBsdWdpblByb2Nlc3MSEQoJcGx1Z2luX2lkGAEgASgJEhMKC3BsdWdpbl9uYW1lGAIgASgJEhoKEnN0YXJ0X3RpbWVfdW5peF9tcxgDIAEoAxIdChVsYXN0X3VzZV90aW1lX3VuaXhfbXMYBCABKAMSEwoLbGVhc2VfY291bnQYBSABKAUSFQoNaXNfaW5fcHJvY2VzcxgGIAEoCBIeChZpZGxlX3N0b3BfdGltZV91bml4X21zGAcgASgDEigKBmhlYWx0aBgIIAEoDjIYLm51bWVuLnYxLkhlYWx0aFNldmVyaXR5EhMKC2hlYWx0aF90ZXh0GAkgASgJEi8KCnN0YXJ0ZWRfYnkYCiABKAsyGy5udW1lbi52MS5QbHVnaW5MZWFzZUhvbGRlchIsCgdob2xkZXJzGAsgAygLMhsubnVtZW4udjEuUGx1Z2luTGVhc2VIb2xkZXISMAoPbW9kZWxfcHJvdmlkZXJzGAwgAygLMhcubnVtZW4udjEuTW9kZWxQcm92aWRlciIwCg1Nb2RlbFByb3ZpZGVyEg0KBXN0YWdlGAEgASgJEhAKCHByb3ZpZGVyGAIgASgJIjYKEVBsdWdpbkxlYXNlSG9sZGVyEhEKCXJlcXVlc3RlchgBIAEoCRIOCgZyZWFzb24YAiABKAkiJAoTRGVsaXZlckV2ZW50UmVxdWVzdBINCgVldmVudBgBIAEoCSJKChREZWxpdmVyRXZlbnRSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAiABKAkq0wgKFlBsdWdpbkNvbnRyaWJ1dGlvbktpbmQSKAokUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASJQohUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX0NPTU1BTkRTEAESKAokUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX0tFWUJJTkRJTkdTEAISJgoiUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX1RBQl9LSU5EUxADEiQKIFBMVUdJTl9DT05UUklCVVRJT05fS0lORF9SRUFERVJTEAQSJQohUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX0hBTkRMRVJTEAUSJQohUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX1RSSUdHRVJTEAYSJwojUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX1RFWFRfS0lORFMQBxInCiNQTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfTk9URV9UWVBFUxAIEiMKH1BMVUdJTl9DT05UUklCVVRJT05fS0lORF9USEVNRVMQCRIiCh5QTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfU0xPVFMQChImCiJQTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfTElTVEVORVJTEAsSLgoqUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX1ZJRVdfQ0FQQUJJTElUSUVTEAwSKgomUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX0RST1BfSEFORExFUlMQDRIqCiZQTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfRlJBTUVfT1JJR0lOUxAOEi0KKVBMVUdJTl9DT05UUklCVVRJT05fS0lORF9DT05ORUNUSU9OX1RZUEVTEA8SJwojUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX09QRVJBVElPTlMQEBIlCiFQTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfTElDRU5TRVMQFhIoCiRQTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfUEVSTUlTU0lPTlMQERIpCiVQTFVHSU5fQ09OVFJJQlVUSU9OX0tJTkRfREVQRU5ERU5DSUVTEBISJQohUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX1NFUlZJQ0VTEBMSKQolUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX0NBUEFCSUxJVElFUxAUEi4KKlBMVUdJTl9DT05UUklCVVRJT05fS0lORF9BQ1RJVkFUSU9OX0VWRU5UUxAVEi0KKVBMVUdJTl9DT05UUklCVVRJT05fS0lORF9TRUFSQ0hfRlVOQ1RJT05TEBcSIgoeUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX1RPT0xTEBgSLgoqUExVR0lOX0NPTlRSSUJVVElPTl9LSU5EX0VESVRPUl9FWFRFTlNJT05TEBky2AEKFlBsdWdpbkxpZmVjeWNsZVNlcnZpY2USNQoEUGluZxIVLm51bWVuLnYxLlBpbmdSZXF1ZXN0GhYubnVtZW4udjEuUGluZ1Jlc3BvbnNlEkEKCFNodXRkb3duEhkubnVtZW4udjEuU2h1dGRvd25SZXF1ZXN0GhoubnVtZW4udjEuU2h1dGRvd25SZXNwb25zZRJECglDb25maWd1cmUSGi5udW1lbi52MS5Db25maWd1cmVSZXF1ZXN0GhsubnVtZW4udjEuQ29uZmlndXJlUmVzcG9uc2UyWwoNUGx1Z2luU2VydmljZRJKCgtMaXN0UGx1Z2lucxIcLm51bWVuLnYxLkxpc3RQbHVnaW5zUmVxdWVzdBodLm51bWVuLnYxLkxpc3RQbHVnaW5zUmVzcG9uc2UyywEKFFBsdWdpblByb2Nlc3NTZXJ2aWNlEmcKFFdhdGNoUGx1Z2luUHJvY2Vzc2VzEiUubnVtZW4udjEuV2F0Y2hQbHVnaW5Qcm9jZXNzZXNSZXF1ZXN0GiYubnVtZW4udjEuV2F0Y2hQbHVnaW5Qcm9jZXNzZXNSZXNwb25zZTABEkoKC1JldHJ5UGx1Z2luEhwubnVtZW4udjEuUmV0cnlQbHVnaW5SZXF1ZXN0Gh0ubnVtZW4udjEuUmV0cnlQbHVnaW5SZXNwb25zZTJjChJQbHVnaW5FdmVudFNlcnZpY2USTQoMRGVsaXZlckV2ZW50Eh0ubnVtZW4udjEuRGVsaXZlckV2ZW50UmVxdWVzdBoeLm51bWVuLnYxLkRlbGl2ZXJFdmVudFJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_health, file_numen_v1_manifest, file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.PingRequest
@@ -34,12 +36,7 @@ export const PingRequestSchema: GenMessage<PingRequest> = /*@__PURE__*/
  */
 export type PingResponse = Message<"numen.v1.PingResponse"> & {
   /**
-   * @generated from field: string status = 1;
-   */
-  status: string;
-
-  /**
-   * @generated from field: int32 protocol = 2;
+   * @generated from field: int32 protocol = 1;
    */
   protocol: number;
 };
@@ -55,10 +52,6 @@ export const PingResponseSchema: GenMessage<PingResponse> = /*@__PURE__*/
  * @generated from message numen.v1.ShutdownRequest
  */
 export type ShutdownRequest = Message<"numen.v1.ShutdownRequest"> & {
-  /**
-   * @generated from field: int32 timeout_seconds = 1;
-   */
-  timeoutSeconds: number;
 };
 
 /**
@@ -72,10 +65,6 @@ export const ShutdownRequestSchema: GenMessage<ShutdownRequest> = /*@__PURE__*/
  * @generated from message numen.v1.ShutdownResponse
  */
 export type ShutdownResponse = Message<"numen.v1.ShutdownResponse"> & {
-  /**
-   * @generated from field: bool success = 1;
-   */
-  success: boolean;
 };
 
 /**
@@ -90,17 +79,7 @@ export const ShutdownResponseSchema: GenMessage<ShutdownResponse> = /*@__PURE__*
  */
 export type ConfigureRequest = Message<"numen.v1.ConfigureRequest"> & {
   /**
-   * @generated from field: string plugin_id = 1;
-   */
-  pluginId: string;
-
-  /**
-   * @generated from field: string configuration_json = 2;
-   */
-  configurationJson: string;
-
-  /**
-   * @generated from field: map<string, string> values = 3;
+   * @generated from field: map<string, string> values = 1;
    */
   values: { [key: string]: string };
 };
@@ -116,15 +95,6 @@ export const ConfigureRequestSchema: GenMessage<ConfigureRequest> = /*@__PURE__*
  * @generated from message numen.v1.ConfigureResponse
  */
 export type ConfigureResponse = Message<"numen.v1.ConfigureResponse"> & {
-  /**
-   * @generated from field: bool success = 1;
-   */
-  success: boolean;
-
-  /**
-   * @generated from field: string error = 2;
-   */
-  error: string;
 };
 
 /**
@@ -175,14 +145,14 @@ export type PluginSetting = Message<"numen.v1.PluginSetting"> & {
   defaultJson: string;
 
   /**
-   * @generated from field: bool palette = 6;
+   * @generated from field: bool is_palette = 6;
    */
-  palette: boolean;
+  isPalette: boolean;
 
   /**
-   * @generated from field: repeated numen.v1.PluginSettingOption options = 7;
+   * @generated from field: repeated numen.v1.Option options = 7;
    */
-  options: PluginSettingOption[];
+  options: Option[];
 
   /**
    * @generated from field: optional double min = 8;
@@ -231,17 +201,17 @@ export type PluginSetting = Message<"numen.v1.PluginSetting"> & {
   /**
    * Whether a setting of type file holds a list of paths, one per line.
    *
-   * @generated from field: bool multiple = 16;
+   * @generated from field: bool is_multiple = 16;
    */
-  multiple: boolean;
+  isMultiple: boolean;
 
   /**
    * Whether the window applies the value while its control is focused, and restores the saved value
    * on leaving.
    *
-   * @generated from field: bool preview = 17;
+   * @generated from field: bool is_preview = 17;
    */
-  preview: boolean;
+  isPreview: boolean;
 
   /**
    * The registry the options are listed from, such as the installed themes. Empty where the setting
@@ -255,9 +225,9 @@ export type PluginSetting = Message<"numen.v1.PluginSetting"> & {
    * The options in force under the values in force, resolved by the core. A window draws these and
    * follows no rule of options_by.
    *
-   * @generated from field: repeated numen.v1.PluginSettingOption active_options = 19;
+   * @generated from field: repeated numen.v1.Option active_options = 19;
    */
-  activeOptions: PluginSettingOption[];
+  activeOptions: Option[];
 
   /**
    * Whether the condition of the setting holds under the values in force, resolved by the core.
@@ -285,9 +255,16 @@ export type PluginSetting = Message<"numen.v1.PluginSetting"> & {
    * Whether the manifest lets a setting of type connections that holds no row use every connection
    * whose type serves the operation. The person's choice is in the plugin field "discover".
    *
-   * @generated from field: bool discover = 24;
+   * @generated from field: bool is_discover = 24;
    */
-  discover: boolean;
+  isDiscover: boolean;
+
+  /**
+   * The id of the group the setting is drawn under. Empty draws it in a card without a heading above the islands.
+   *
+   * @generated from field: string group = 26;
+   */
+  group: string;
 };
 
 /**
@@ -298,56 +275,13 @@ export const PluginSettingSchema: GenMessage<PluginSetting> = /*@__PURE__*/
   messageDesc(file_numen_v1_plugin, 6);
 
 /**
- * PluginSettingOption is one value an enum setting can hold.
- *
- * @generated from message numen.v1.PluginSettingOption
- */
-export type PluginSettingOption = Message<"numen.v1.PluginSettingOption"> & {
-  /**
-   * @generated from field: string value = 1;
-   */
-  value: string;
-
-  /**
-   * What a person reads for the value. Empty shows the value.
-   *
-   * @generated from field: string title = 2;
-   */
-  title: string;
-
-  /**
-   * What a person reads under the setting while the value is in force.
-   *
-   * @generated from field: string detail = 3;
-   */
-  detail: string;
-
-  /**
-   * The condition the option is offered under, as in the manifest. The window evaluates it; an
-   * option whose condition does not hold is shown and cannot be chosen. Empty offers it always.
-   *
-   * @generated from field: string when = 4;
-   */
-  when: string;
-};
-
-/**
- * Describes the message numen.v1.PluginSettingOption.
- * Use `create(PluginSettingOptionSchema)` to create a new message.
- */
-export const PluginSettingOptionSchema: GenMessage<PluginSettingOption> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 7);
-
-/**
- * PluginSettingOptions is one list of options.
- *
  * @generated from message numen.v1.PluginSettingOptions
  */
 export type PluginSettingOptions = Message<"numen.v1.PluginSettingOptions"> & {
   /**
-   * @generated from field: repeated numen.v1.PluginSettingOption options = 1;
+   * @generated from field: repeated numen.v1.Option options = 1;
    */
-  options: PluginSettingOption[];
+  options: Option[];
 };
 
 /**
@@ -355,7 +289,7 @@ export type PluginSettingOptions = Message<"numen.v1.PluginSettingOptions"> & {
  * Use `create(PluginSettingOptionsSchema)` to create a new message.
  */
 export const PluginSettingOptionsSchema: GenMessage<PluginSettingOptions> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 8);
+  messageDesc(file_numen_v1_plugin, 7);
 
 /**
  * PluginSettingOptionsBy gives a setting its options from the value of another setting.
@@ -381,7 +315,7 @@ export type PluginSettingOptionsBy = Message<"numen.v1.PluginSettingOptionsBy"> 
  * Use `create(PluginSettingOptionsBySchema)` to create a new message.
  */
 export const PluginSettingOptionsBySchema: GenMessage<PluginSettingOptionsBy> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 9);
+  messageDesc(file_numen_v1_plugin, 8);
 
 /**
  * PluginSettingCondition holds while a setting holds one of the values listed.
@@ -405,7 +339,7 @@ export type PluginSettingCondition = Message<"numen.v1.PluginSettingCondition"> 
  * Use `create(PluginSettingConditionSchema)` to create a new message.
  */
 export const PluginSettingConditionSchema: GenMessage<PluginSettingCondition> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 10);
+  messageDesc(file_numen_v1_plugin, 9);
 
 /**
  * PluginInfo describes a discovered plugin and its declarative settings.
@@ -477,6 +411,13 @@ export type PluginInfo = Message<"numen.v1.PluginInfo"> & {
   settingsViews: PluginSettingsView[];
 
   /**
+   * The tabs of the settings page besides the default tab "settings", in the order they are shown.
+   *
+   * @generated from field: repeated numen.v1.PluginSettingsTab settings_tabs = 18;
+   */
+  settingsTabs: PluginSettingsTab[];
+
+  /**
    * Whether the plugin declares a backend the host starts.
    *
    * @generated from field: bool has_backend = 14;
@@ -499,7 +440,14 @@ export type PluginInfo = Message<"numen.v1.PluginInfo"> & {
   isOffByDefault: boolean;
 
   /**
-   * @generated from field: numen.v1.ManifestCompute compute = 17;
+   * The islands the settings page draws the settings in, in the order they are shown.
+   *
+   * @generated from field: repeated numen.v1.PluginSettingGroup setting_groups = 17;
+   */
+  settingGroups: PluginSettingGroup[];
+
+  /**
+   * @generated from field: numen.v1.ManifestCompute compute = 19;
    */
   compute?: ManifestCompute | undefined;
 };
@@ -509,7 +457,7 @@ export type PluginInfo = Message<"numen.v1.PluginInfo"> & {
  * Use `create(PluginInfoSchema)` to create a new message.
  */
 export const PluginInfoSchema: GenMessage<PluginInfo> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 11);
+  messageDesc(file_numen_v1_plugin, 10);
 
 /**
  * PluginContribution is one section of a plugin's manifest and the entries it declares, in the
@@ -534,7 +482,7 @@ export type PluginContribution = Message<"numen.v1.PluginContribution"> & {
  * Use `create(PluginContributionSchema)` to create a new message.
  */
 export const PluginContributionSchema: GenMessage<PluginContribution> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 12);
+  messageDesc(file_numen_v1_plugin, 11);
 
 /**
  * PluginContributionItem is one entry of a section of a manifest.
@@ -570,6 +518,30 @@ export type PluginContributionItem = Message<"numen.v1.PluginContributionItem"> 
  * Use `create(PluginContributionItemSchema)` to create a new message.
  */
 export const PluginContributionItemSchema: GenMessage<PluginContributionItem> = /*@__PURE__*/
+  messageDesc(file_numen_v1_plugin, 12);
+
+/**
+ * PluginSettingGroup is an island of the settings page, with the heading over it.
+ *
+ * @generated from message numen.v1.PluginSettingGroup
+ */
+export type PluginSettingGroup = Message<"numen.v1.PluginSettingGroup"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+};
+
+/**
+ * Describes the message numen.v1.PluginSettingGroup.
+ * Use `create(PluginSettingGroupSchema)` to create a new message.
+ */
+export const PluginSettingGroupSchema: GenMessage<PluginSettingGroup> = /*@__PURE__*/
   messageDesc(file_numen_v1_plugin, 13);
 
 /**
@@ -586,11 +558,24 @@ export type PluginSettingsView = Message<"numen.v1.PluginSettingsView"> & {
   id: string;
 
   /**
-   * What the component is called.
-   *
    * @generated from field: string title = 2;
    */
   title: string;
+
+  /**
+   * Where the component is drawn: empty for the settings of the plugin, "identity" for the page "Identity and
+   * licenses".
+   *
+   * @generated from field: string page = 3;
+   */
+  page: string;
+
+  /**
+   * The id of the tab the component is drawn in. Empty means the default tab "settings".
+   *
+   * @generated from field: string tab = 4;
+   */
+  tab: string;
 };
 
 /**
@@ -599,6 +584,30 @@ export type PluginSettingsView = Message<"numen.v1.PluginSettingsView"> & {
  */
 export const PluginSettingsViewSchema: GenMessage<PluginSettingsView> = /*@__PURE__*/
   messageDesc(file_numen_v1_plugin, 14);
+
+/**
+ * PluginSettingsTab is a tab of a plugin's settings page.
+ *
+ * @generated from message numen.v1.PluginSettingsTab
+ */
+export type PluginSettingsTab = Message<"numen.v1.PluginSettingsTab"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+};
+
+/**
+ * Describes the message numen.v1.PluginSettingsTab.
+ * Use `create(PluginSettingsTabSchema)` to create a new message.
+ */
+export const PluginSettingsTabSchema: GenMessage<PluginSettingsTab> = /*@__PURE__*/
+  messageDesc(file_numen_v1_plugin, 15);
 
 /**
  * PluginReader is a tab of a plugin's frontend that opens files.
@@ -628,25 +637,25 @@ export type PluginReader = Message<"numen.v1.PluginReader"> & {
  * Use `create(PluginReaderSchema)` to create a new message.
  */
 export const PluginReaderSchema: GenMessage<PluginReader> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 15);
-
-/**
- * @generated from message numen.v1.GetPluginsRequest
- */
-export type GetPluginsRequest = Message<"numen.v1.GetPluginsRequest"> & {
-};
-
-/**
- * Describes the message numen.v1.GetPluginsRequest.
- * Use `create(GetPluginsRequestSchema)` to create a new message.
- */
-export const GetPluginsRequestSchema: GenMessage<GetPluginsRequest> = /*@__PURE__*/
   messageDesc(file_numen_v1_plugin, 16);
 
 /**
- * @generated from message numen.v1.GetPluginsResponse
+ * @generated from message numen.v1.ListPluginsRequest
  */
-export type GetPluginsResponse = Message<"numen.v1.GetPluginsResponse"> & {
+export type ListPluginsRequest = Message<"numen.v1.ListPluginsRequest"> & {
+};
+
+/**
+ * Describes the message numen.v1.ListPluginsRequest.
+ * Use `create(ListPluginsRequestSchema)` to create a new message.
+ */
+export const ListPluginsRequestSchema: GenMessage<ListPluginsRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_plugin, 17);
+
+/**
+ * @generated from message numen.v1.ListPluginsResponse
+ */
+export type ListPluginsResponse = Message<"numen.v1.ListPluginsResponse"> & {
   /**
    * @generated from field: repeated numen.v1.PluginInfo plugins = 1;
    */
@@ -654,11 +663,11 @@ export type GetPluginsResponse = Message<"numen.v1.GetPluginsResponse"> & {
 };
 
 /**
- * Describes the message numen.v1.GetPluginsResponse.
- * Use `create(GetPluginsResponseSchema)` to create a new message.
+ * Describes the message numen.v1.ListPluginsResponse.
+ * Use `create(ListPluginsResponseSchema)` to create a new message.
  */
-export const GetPluginsResponseSchema: GenMessage<GetPluginsResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 17);
+export const ListPluginsResponseSchema: GenMessage<ListPluginsResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_plugin, 18);
 
 /**
  * @generated from message numen.v1.WatchPluginProcessesRequest
@@ -671,70 +680,48 @@ export type WatchPluginProcessesRequest = Message<"numen.v1.WatchPluginProcesses
  * Use `create(WatchPluginProcessesRequestSchema)` to create a new message.
  */
 export const WatchPluginProcessesRequestSchema: GenMessage<WatchPluginProcessesRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 18);
-
-/**
- * @generated from message numen.v1.ReportModelProvidersRequest
- */
-export type ReportModelProvidersRequest = Message<"numen.v1.ReportModelProvidersRequest"> & {
-  /**
-   * @generated from field: repeated numen.v1.ModelProvider providers = 1;
-   */
-  providers: ModelProvider[];
-
-  /**
-   * Increases with each change to the open stages for this process.
-   *
-   * @generated from field: uint64 revision = 2;
-   */
-  revision: bigint;
-};
-
-/**
- * Describes the message numen.v1.ReportModelProvidersRequest.
- * Use `create(ReportModelProvidersRequestSchema)` to create a new message.
- */
-export const ReportModelProvidersRequestSchema: GenMessage<ReportModelProvidersRequest> = /*@__PURE__*/
   messageDesc(file_numen_v1_plugin, 19);
 
 /**
- * @generated from message numen.v1.ReportModelProvidersResponse
+ * @generated from message numen.v1.RetryPluginRequest
  */
-export type ReportModelProvidersResponse = Message<"numen.v1.ReportModelProvidersResponse"> & {
+export type RetryPluginRequest = Message<"numen.v1.RetryPluginRequest"> & {
+  /**
+   * @generated from field: string plugin_id = 1;
+   */
+  pluginId: string;
 };
 
 /**
- * Describes the message numen.v1.ReportModelProvidersResponse.
- * Use `create(ReportModelProvidersResponseSchema)` to create a new message.
+ * Describes the message numen.v1.RetryPluginRequest.
+ * Use `create(RetryPluginRequestSchema)` to create a new message.
  */
-export const ReportModelProvidersResponseSchema: GenMessage<ReportModelProvidersResponse> = /*@__PURE__*/
+export const RetryPluginRequestSchema: GenMessage<RetryPluginRequest> = /*@__PURE__*/
   messageDesc(file_numen_v1_plugin, 20);
 
 /**
- * @generated from message numen.v1.ReleaseProcessRequest
+ * @generated from message numen.v1.RetryPluginResponse
  */
-export type ReleaseProcessRequest = Message<"numen.v1.ReleaseProcessRequest"> & {
+export type RetryPluginResponse = Message<"numen.v1.RetryPluginResponse"> & {
+  /**
+   * Set when the plugin failed to start again; detail carries the reason.
+   *
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
+
+  /**
+   * @generated from field: string detail = 2;
+   */
+  detail: string;
 };
 
 /**
- * Describes the message numen.v1.ReleaseProcessRequest.
- * Use `create(ReleaseProcessRequestSchema)` to create a new message.
+ * Describes the message numen.v1.RetryPluginResponse.
+ * Use `create(RetryPluginResponseSchema)` to create a new message.
  */
-export const ReleaseProcessRequestSchema: GenMessage<ReleaseProcessRequest> = /*@__PURE__*/
+export const RetryPluginResponseSchema: GenMessage<RetryPluginResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_plugin, 21);
-
-/**
- * @generated from message numen.v1.ReleaseProcessResponse
- */
-export type ReleaseProcessResponse = Message<"numen.v1.ReleaseProcessResponse"> & {
-};
-
-/**
- * Describes the message numen.v1.ReleaseProcessResponse.
- * Use `create(ReleaseProcessResponseSchema)` to create a new message.
- */
-export const ReleaseProcessResponseSchema: GenMessage<ReleaseProcessResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 22);
 
 /**
  * @generated from message numen.v1.WatchPluginProcessesResponse
@@ -761,11 +748,9 @@ export type WatchPluginProcessesResponse = Message<"numen.v1.WatchPluginProcesse
  * Use `create(WatchPluginProcessesResponseSchema)` to create a new message.
  */
 export const WatchPluginProcessesResponseSchema: GenMessage<WatchPluginProcessesResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 23);
+  messageDesc(file_numen_v1_plugin, 22);
 
 /**
- * PluginProcess is the process of one plugin that runs.
- *
  * @generated from message numen.v1.PluginProcess
  */
 export type PluginProcess = Message<"numen.v1.PluginProcess"> & {
@@ -805,8 +790,7 @@ export type PluginProcess = Message<"numen.v1.PluginProcess"> & {
   leaseCount: number;
 
   /**
-   * Whether the plugin is served inside the core rather than by a process of
-   * its own.
+   * True when the plugin runs inside the core process.
    *
    * @generated from field: bool is_in_process = 6;
    */
@@ -861,7 +845,7 @@ export type PluginProcess = Message<"numen.v1.PluginProcess"> & {
  * Use `create(PluginProcessSchema)` to create a new message.
  */
 export const PluginProcessSchema: GenMessage<PluginProcess> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 24);
+  messageDesc(file_numen_v1_plugin, 23);
 
 /**
  * ModelProvider identifies the execution provider an open model stage uses.
@@ -885,7 +869,7 @@ export type ModelProvider = Message<"numen.v1.ModelProvider"> & {
  * Use `create(ModelProviderSchema)` to create a new message.
  */
 export const ModelProviderSchema: GenMessage<ModelProvider> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 25);
+  messageDesc(file_numen_v1_plugin, 24);
 
 /**
  * PluginLeaseHolder is who holds a lease on a plugin process and why.
@@ -897,16 +881,14 @@ export type PluginLeaseHolder = Message<"numen.v1.PluginLeaseHolder"> & {
    * Who took the lease: a part of Numen such as "Search" or "Indexing", or the
    * name of the plugin or of the connection that asked.
    *
-   * @generated from field: string who = 1;
+   * @generated from field: string requester = 1;
    */
-  who: string;
+  requester: string;
 
   /**
-   * What the lease is for, in a few plain words.
-   *
-   * @generated from field: string why = 2;
+   * @generated from field: string reason = 2;
    */
-  why: string;
+  reason: string;
 };
 
 /**
@@ -914,7 +896,7 @@ export type PluginLeaseHolder = Message<"numen.v1.PluginLeaseHolder"> & {
  * Use `create(PluginLeaseHolderSchema)` to create a new message.
  */
 export const PluginLeaseHolderSchema: GenMessage<PluginLeaseHolder> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 26);
+  messageDesc(file_numen_v1_plugin, 25);
 
 /**
  * @generated from message numen.v1.DeliverEventRequest
@@ -933,21 +915,21 @@ export type DeliverEventRequest = Message<"numen.v1.DeliverEventRequest"> & {
  * Use `create(DeliverEventRequestSchema)` to create a new message.
  */
 export const DeliverEventRequestSchema: GenMessage<DeliverEventRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 27);
+  messageDesc(file_numen_v1_plugin, 26);
 
 /**
  * @generated from message numen.v1.DeliverEventResponse
  */
 export type DeliverEventResponse = Message<"numen.v1.DeliverEventResponse"> & {
   /**
-   * @generated from field: numen.v1.PluginEventErrorCode error = 1;
+   * @generated from field: numen.v1.ErrorCode error = 1;
    */
-  error: PluginEventErrorCode;
+  error: ErrorCode;
 
   /**
-   * @generated from field: string reason = 2;
+   * @generated from field: string detail = 2;
    */
-  reason: string;
+  detail: string;
 };
 
 /**
@@ -955,7 +937,7 @@ export type DeliverEventResponse = Message<"numen.v1.DeliverEventResponse"> & {
  * Use `create(DeliverEventResponseSchema)` to create a new message.
  */
 export const DeliverEventResponseSchema: GenMessage<DeliverEventResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_plugin, 28);
+  messageDesc(file_numen_v1_plugin, 27);
 
 /**
  * PluginContributionKind is a section of a manifest, named after its key. The zero value means
@@ -1079,6 +1061,29 @@ export enum PluginContributionKind {
    * @generated from enum value: PLUGIN_CONTRIBUTION_KIND_ACTIVATION_EVENTS = 21;
    */
   ACTIVATION_EVENTS = 21,
+
+  /**
+   * SEARCH_FUNCTIONS lists the functions of contributes.searchFunctions, with the signature as the
+   * detail.
+   *
+   * @generated from enum value: PLUGIN_CONTRIBUTION_KIND_SEARCH_FUNCTIONS = 23;
+   */
+  SEARCH_FUNCTIONS = 23,
+
+  /**
+   * TOOLS lists the tools the plugin last offered an agent, which a manifest does not declare. It
+   * is absent until the host has listed them once.
+   *
+   * @generated from enum value: PLUGIN_CONTRIBUTION_KIND_TOOLS = 24;
+   */
+  TOOLS = 24,
+
+  /**
+   * EDITOR_EXTENSIONS lists the extensions of contributes.editor.extensions, with the id as the detail.
+   *
+   * @generated from enum value: PLUGIN_CONTRIBUTION_KIND_EDITOR_EXTENSIONS = 25;
+   */
+  EDITOR_EXTENSIONS = 25,
 }
 
 /**
@@ -1086,31 +1091,6 @@ export enum PluginContributionKind {
  */
 export const PluginContributionKindSchema: GenEnum<PluginContributionKind> = /*@__PURE__*/
   enumDesc(file_numen_v1_plugin, 0);
-
-/**
- * value means it did not.
- *
- * @generated from enum numen.v1.PluginEventErrorCode
- */
-export enum PluginEventErrorCode {
-  /**
-   * @generated from enum value: PLUGIN_EVENT_ERROR_CODE_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * The plugin's event handler answered an error, which reason carries.
-   *
-   * @generated from enum value: PLUGIN_EVENT_ERROR_CODE_REFUSED = 1;
-   */
-  REFUSED = 1,
-}
-
-/**
- * Describes the enum numen.v1.PluginEventErrorCode.
- */
-export const PluginEventErrorCodeSchema: GenEnum<PluginEventErrorCode> = /*@__PURE__*/
-  enumDesc(file_numen_v1_plugin, 1);
 
 /**
  * PluginLifecycleService handles lifecycle, ping, and graceful shutdown for all plugins.
@@ -1146,24 +1126,31 @@ export const PluginLifecycleService: GenService<{
   serviceDesc(file_numen_v1_plugin, 0);
 
 /**
- * PluginService allows querying discovered plugins and their settings schemas.
- *
  * @generated from service numen.v1.PluginService
  */
 export const PluginService: GenService<{
   /**
-   * @generated from rpc numen.v1.PluginService.GetPlugins
+   * @generated from rpc numen.v1.PluginService.ListPlugins
    */
-  getPlugins: {
+  listPlugins: {
     methodKind: "unary";
-    input: typeof GetPluginsRequestSchema;
-    output: typeof GetPluginsResponseSchema;
+    input: typeof ListPluginsRequestSchema;
+    output: typeof ListPluginsResponseSchema;
   },
+}> = /*@__PURE__*/
+  serviceDesc(file_numen_v1_plugin, 1);
+
+/**
+ * PluginProcessService is the processes of the plugins, as a window shows and starts them.
+ *
+ * @generated from service numen.v1.PluginProcessService
+ */
+export const PluginProcessService: GenService<{
   /**
    * WatchPluginProcesses sends the plugin processes that run at once and again
    * on every change, at most once a second, for as long as the caller listens.
    *
-   * @generated from rpc numen.v1.PluginService.WatchPluginProcesses
+   * @generated from rpc numen.v1.PluginProcessService.WatchPluginProcesses
    */
   watchPluginProcesses: {
     methodKind: "server_streaming";
@@ -1171,34 +1158,23 @@ export const PluginService: GenService<{
     output: typeof WatchPluginProcessesResponseSchema;
   },
   /**
-   * ReleaseProcess tells the core that the process of a plugin has finished
-   * its work. The core stops a process that holds no lease at once, and one
-   * that holds a lease as soon as it returns the last. A lease taken after
-   * the call cancels it. A plugin calls it through the host endpoint, which
-   * names the plugin by its token. A plugin with no process answers success.
-   * The process reports the providers of its currently open model stages.
+   * RetryPlugin forgets the failures of a plugin the host suspends, and starts
+   * it once. A plugin that fails again is suspended again, and the call answers
+   * the reason.
    *
-   * @generated from rpc numen.v1.PluginService.ReportModelProviders
+   * @generated from rpc numen.v1.PluginProcessService.RetryPlugin
    */
-  reportModelProviders: {
+  retryPlugin: {
     methodKind: "unary";
-    input: typeof ReportModelProvidersRequestSchema;
-    output: typeof ReportModelProvidersResponseSchema;
-  },
-  /**
-   * @generated from rpc numen.v1.PluginService.ReleaseProcess
-   */
-  releaseProcess: {
-    methodKind: "unary";
-    input: typeof ReleaseProcessRequestSchema;
-    output: typeof ReleaseProcessResponseSchema;
+    input: typeof RetryPluginRequestSchema;
+    output: typeof RetryPluginResponseSchema;
   },
 }> = /*@__PURE__*/
-  serviceDesc(file_numen_v1_plugin, 1);
+  serviceDesc(file_numen_v1_plugin, 2);
 
 /**
  * PluginEventService hands a running plugin an event its manifest's activationEvents subscribe to.
- * A plugin serves it only when it takes events. A plugin that takes the event and refuses it answers
+ * A plugin serves it only when it takes events. A plugin that rejects the event answers
  * with error set; a status code means the call was not served or failed.
  *
  * @generated from service numen.v1.PluginEventService
@@ -1213,5 +1189,5 @@ export const PluginEventService: GenService<{
     output: typeof DeliverEventResponseSchema;
   },
 }> = /*@__PURE__*/
-  serviceDesc(file_numen_v1_plugin, 2);
+  serviceDesc(file_numen_v1_plugin, 3);
 

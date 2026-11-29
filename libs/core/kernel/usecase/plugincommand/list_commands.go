@@ -2,6 +2,7 @@ package plugincommand
 
 import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/commandrun"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
 )
 
@@ -11,10 +12,11 @@ type ListedCommand struct {
 	HasItems bool
 }
 
-// Listing is everything a window shows of the commands the enabled plugins declare.
-type Listing struct {
+// CommandList is everything a window shows of the commands the enabled plugins declare.
+type CommandList struct {
 	Commands               []ListedCommand
 	Slots                  []plugin.SlotEntry
+	SlotPoints             []plugin.SlotPointEntry
 	Keybindings            []plugin.KeybindingEntry
 	Handlers               []ListedCommand
 	ContentTypeByExtension map[string]string
@@ -34,10 +36,11 @@ func NewListCommands(list List, types contenttypeport.ContentTypeTable) ListComm
 }
 
 // Execute lists every command whichever part of the plugin runs it.
-func (u ListCommands) Execute() Listing {
-	return Listing{
+func (u ListCommands) Execute() CommandList {
+	return CommandList{
 		Commands:               u.mark(u.list.ExecuteAll()),
 		Slots:                  u.list.ExecuteSlots(),
+		SlotPoints:             u.list.ExecuteSlotPoints(),
 		Keybindings:            u.list.ExecuteKeybindings(),
 		Handlers:               u.mark(u.list.ExecuteHandlers()),
 		ContentTypeByExtension: u.types.Execute(),
@@ -47,7 +50,7 @@ func (u ListCommands) Execute() Listing {
 func (u ListCommands) mark(entries []plugin.CommandEntry) []ListedCommand {
 	out := make([]ListedCommand, 0, len(entries))
 	for _, one := range entries {
-		out = append(out, ListedCommand{CommandEntry: one, HasItems: hasItems(u.list.conditions, one.Command)})
+		out = append(out, ListedCommand{CommandEntry: one, HasItems: commandrun.HasItems(u.list.conditions, one.Command)})
 	}
 	return out
 }

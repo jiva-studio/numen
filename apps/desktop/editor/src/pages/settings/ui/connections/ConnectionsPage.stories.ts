@@ -7,7 +7,8 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import { ref } from 'vue'
 import type { ConnectionFieldInfo, ConnectionInfo, ConnectionTypeInfo } from '@/entities/connection'
-import { asValue, createInstallation } from '@/pages/settings/testing/installation'
+import { createInstallation } from '@/pages/settings/testing/installation'
+import { asValue } from '@numen/result'
 import ConnectionsPage from './ConnectionsPage.vue'
 
 const field = (
@@ -160,7 +161,7 @@ type Story = StoryObj<typeof meta>
 /** A connection of a missing type says so, and an incomplete one is marked. */
 export const ListMarksUnusableConnections: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+    const canvas = within(canvasElement.ownerDocument.body)
     await expect(canvas.getByText('Type unavailable')).toBeVisible()
     await expect(canvas.getByText('Incomplete')).toBeVisible()
     await expect(canvas.getByText(/Plugins skip such a connection/)).toBeVisible()
@@ -171,7 +172,7 @@ export const ListMarksUnusableConnections: Story = {
 export const EmptyPage: Story = {
   render: render([], [SERVICE]),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+    const canvas = within(canvasElement.ownerDocument.body)
     await expect(canvas.getByText('No connections yet.')).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Add connection' })).toBeEnabled()
   },
@@ -181,7 +182,7 @@ export const EmptyPage: Story = {
 export const EmptyPageWithoutTypes: Story = {
   render: render([], []),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+    const canvas = within(canvasElement.ownerDocument.body)
     await expect(
       canvas.getByText('No installed plugin provides a kind of connection.'),
     ).toBeVisible()
@@ -190,7 +191,9 @@ export const EmptyPageWithoutTypes: Story = {
 }
 
 const openDialog = async (canvasElement: HTMLElement) => {
-  await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add connection' }))
+  await userEvent.click(
+    within(canvasElement.ownerDocument.body).getByRole('button', { name: 'Add connection' }),
+  )
   const dialog = within(document.body).getByRole('dialog', { name: 'Add connection' })
   await expect(dialog).toBeVisible()
   return within(dialog)
@@ -231,7 +234,7 @@ export const AddDialogOfAnAgent: Story = {
   },
 }
 
-/** Saving without a required value is refused in the dialog. */
+/** Saving without a required value is rejected in the dialog. */
 export const RequiredValueIsAsked: Story = {
   render: render([], [SERVICE]),
   play: async ({ canvasElement }) => {
@@ -244,7 +247,7 @@ export const RequiredValueIsAsked: Story = {
 /** Deleting asks first, over the page. */
 export const DeletionAsksFirst: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
+    const canvas = within(canvasElement.ownerDocument.body)
     await userEvent.click(canvas.getByRole('button', { name: 'Work' }))
     const edit = within(document.body).getByRole('dialog', { name: 'Edit connection' })
     await userEvent.click(within(edit).getByRole('button', { name: 'Delete' }))

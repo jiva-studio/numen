@@ -3,7 +3,6 @@
  * notes of the vault.
  */
 import {
-  SLOT,
   type CommandsHost,
   type SlotHost,
   type VaultNotes,
@@ -11,11 +10,14 @@ import {
   type WorkspaceHost,
 } from '@numen/plugin-sdk'
 import type { PlexLook, PlexTabDeps } from '../types'
+import { PLEX_SLOT } from './slotNames'
 
 const WIDGET_SLOTS = {
-  above: SLOT.plexGraphNodeAbove,
-  below: SLOT.plexGraphNodeBelow,
-  over: SLOT.plexGraphNode,
+  above: PLEX_SLOT.nodeAbove,
+  below: PLEX_SLOT.nodeBelow,
+  over: PLEX_SLOT.node,
+  boardTop: PLEX_SLOT.boardTop,
+  boardBottom: PLEX_SLOT.boardBottom,
 } as const
 
 /** The host services a plex tab is made from, and the plugin's settings. */
@@ -41,7 +43,7 @@ export function createPlexTabDeps(
       join: (from, to, side) => relations.join(from, to, side),
       getConnection: (first, second, type) => relations.getConnection(first, second, type),
       saveConnection: (connection) => relations.saveConnection(connection),
-      removeConnection: (first, second, type) => relations.removeConnection(first, second, type),
+      deleteConnection: (first, second, type) => relations.deleteConnection(first, second, type),
     },
     creatable: relations.roles,
     window: {
@@ -69,7 +71,7 @@ export function createPlexTabDeps(
       readOpeningPath: () => workspace.window.readOpeningPath(),
     },
     menu: {
-      getMenuEntries: (target) => slots?.getEntries(SLOT.plexGraphContext, target) ?? [],
+      getMenuEntries: (target) => slots?.getEntries(PLEX_SLOT.context, target) ?? [],
       listItems: (command, target) => commands?.listItems(command, target) ?? Promise.resolve([]),
       runCommand: (command, target, itemId, values) =>
         commands?.run(command, target, itemId, values) ?? Promise.resolve(''),

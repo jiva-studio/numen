@@ -45,47 +45,44 @@ func locateModel(explicitPath, fileName, dir string) (string, error) {
 	return "", fmt.Errorf("model %s not found", fileName)
 }
 
-// FetchModelFile resolves a pinned model through the host.
-type FetchModelFile func(context.Context, string, string) (string, error)
+// FetchDependency resolves a model that the manifest declares under an id through the host.
+type FetchDependency func(ctx context.Context, id string) (string, error)
 
 type modelFiles struct {
 	dir            string
 	shouldDownload bool
-	fetch          FetchModelFile
+	fetch          FetchDependency
 }
 
-func (files modelFiles) resolve(ctx context.Context, path, address, name string) (string, error) {
-	if address == settings.RecognizerCustom && path == "" {
+func (files modelFiles) resolve(ctx context.Context, path, id, name string) (string, error) {
+	if id == settings.RecognizerCustom && path == "" {
 		return "", fmt.Errorf("a custom recognizer needs a model path")
 	}
 	local, err := locateModel(path, name, files.dir)
 	if err == nil || path != "" || !files.shouldDownload {
 		return local, err
 	}
-	digest, ok := settings.FindModelDigest(address)
-	if !ok {
-		return "", fmt.Errorf("no SHA-256 pinned for model %q", address)
-	}
-	return files.fetch(ctx, address, digest)
+	return files.fetch(ctx, id)
 }
 
-func locateModels(ctx context.Context, library *onnx.Library, cfg settings.Config, fetch FetchModelFile) (*ort.Engine, string, paths, error) {
-	engine, pos, err := library.Open(ctx, onnx.ResolveLibrary(cfg.Runtime, cfg.Dir))
+func locateModels(ctx context.Context, library *onnx.Library, cfg settings.Config, fetch FetchDependency) (*ort.Engine, string, paths, error) {
+	opened, err := library.Open(ctx, onnx.ResolveLibrary(cfg.Runtime, cfg.Dir))
 	if err != nil {
 		return nil, "", paths{}, err
 	}
+	engine, pos := opened.Engine, opened.LibPath
 	files := modelFiles{dir: cfg.Dir, shouldDownload: cfg.ShouldDownload, fetch: fetch}
 	layout, err := files.resolve(ctx, cfg.Layout.Path, cfg.Layout.Name, "pp-doclayout.onnx")
 	if err != nil {
-		return nil, "", paths{}, fmt.Errorf("layout model: %w", err)
+		return nil, "", paths{}, newModelError("layout", cfg.Layout.Name, cfg.Layout.Path, err)
 	}
 	detect, err := files.resolve(ctx, cfg.Detect.Path, cfg.Detect.Name, "pp-ocr-det.onnx")
 	if err != nil {
-		return nil, "", paths{}, fmt.Errorf("detect model: %w", err)
+		return nil, "", paths{}, newModelError("detect", cfg.Detect.Name, cfg.Detect.Path, err)
 	}
 	recognize, err := files.resolve(ctx, cfg.Recognize.Path, cfg.Recognize.Name, "pp-ocr-rec.onnx")
 	if err != nil {
-		return nil, "", paths{}, fmt.Errorf("recognize model: %w", err)
+		return nil, "", paths{}, newModelError("recognize", cfg.Recognize.Name, cfg.Recognize.Path, err)
 	}
 
 	found := paths{
@@ -100,14 +97,22 @@ func locateModels(ctx context.Context, library *onnx.Library, cfg settings.Confi
 	return engine, pos, found, nil
 }
 
-func name(path string) string {
+func getModelName(path string) string {
 	return strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 }
 
 func getCacheRoot() string {
-	root, err := cache.GetSharedDirOrPluginDir()
+	root, err := cache.GetSharedDir()
 	if err != nil {
 		return ""
 	}
 	return root
+}
+
+func newModelError(role, id, path string, err error) error {
+	where := id
+	if path != "" {
+		where = path
+	}
+	return fmt.Errorf("the %s model %s is not available: %w; connect to the internet and run Recognize again", role, where, err)
 }

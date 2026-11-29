@@ -2,7 +2,6 @@ package settings
 
 import (
 	"context"
-	"errors"
 
 	"connectrpc.com/connect"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 )
 
 // PluginData is the folders plugins keep in a vault's store.
@@ -24,16 +24,22 @@ type VaultProvider interface {
 	GetCurrentVault() domain.Vault
 }
 
-var errNoVault = errors.New("the window shows no vault")
+// PluginFolders answers the calls about the folders plugins keep in the shown vault.
+type PluginFolders struct {
+	data   PluginData
+	vaults VaultProvider
+}
+
+// NewPluginFolders is the handler of PluginDataService over the folders of plugins in the shown vault.
+func NewPluginFolders(data PluginData, vaults VaultProvider) *PluginFolders {
+	return &PluginFolders{data: data, vaults: vaults}
+}
 
 // GetPluginData is the size of a plugin's folder in the shown vault. A window
 // showing no vault answers an empty folder.
 func (h *PluginFolders) GetPluginData(
 	ctx context.Context, r *connect.Request[v1.GetPluginDataRequest],
 ) (*connect.Response[v1.GetPluginDataResponse], error) {
-	if h.data == nil || h.vaults == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, errNoSettings)
-	}
 	v := h.vaults.GetCurrentVault()
 	if v.ID == "" {
 		return connect.NewResponse(&v1.GetPluginDataResponse{}), nil
@@ -52,15 +58,12 @@ func (h *PluginFolders) GetPluginData(
 func (h *PluginFolders) DeletePluginData(
 	ctx context.Context, r *connect.Request[v1.DeletePluginDataRequest],
 ) (*connect.Response[v1.DeletePluginDataResponse], error) {
-	if h.data == nil || h.vaults == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, errNoSettings)
-	}
 	v := h.vaults.GetCurrentVault()
 	if v.ID == "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errNoVault)
+		return nil, connect.NewError(connect.CodeFailedPrecondition, wire.ErrNoVault)
 	}
 	if err := h.data.DeletePluginData(ctx, v, r.Msg.GetPluginId()); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, wire.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.DeletePluginDataResponse{}), nil
 }

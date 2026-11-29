@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
-	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -48,12 +48,12 @@ func (u *ApplyStages) rerank(
 	if err != nil {
 		return searchquery.SearchResults{}, err
 	}
-	scores, report, err := u.reranker.score(ctx, rerankInput{query: s.Query, instruction: s.Instruction, texts: texts, priority: req.Priority})
+	res, err := u.reranker.score(ctx, rerankInput{query: s.Query, instruction: s.Instruction, texts: texts, priority: req.Priority})
 	if err != nil {
 		return searchquery.SearchResults{}, err
 	}
-	reranked := searchquery.ApplyRerank(r, window, units, scores)
-	reranked.Reranks = append(reranked.Reranks, report)
+	reranked := searchquery.ApplyRerank(r, window, units, res.scores)
+	reranked.Reranks = append(reranked.Reranks, res.report)
 	return reranked, nil
 }
 
@@ -92,7 +92,7 @@ func getWholeText(result searchquery.SearchResult, text fileText) string {
 // unitFiles reads the text of each file once.
 type unitFiles struct {
 	readFile func(ctx context.Context, path string) ([]byte, error)
-	texts    textdomain.Texts
+	texts    textport.Texts
 	cache    map[string]fileText
 }
 

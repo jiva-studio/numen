@@ -8,22 +8,22 @@ import { describe, expect, it, vi } from 'vitest'
 import { SLOT, type SlotCommand } from '@numen/plugin-loader'
 import { createNoticeQueue } from '@numen/workbench'
 import type { Task } from '@/entities/window'
-import { ReportedError } from '@/shared/api/errors'
+import { ReportedError } from '@numen/result'
 import { COMMAND } from '@/shared/model/command'
 import { createInvocation, PALETTE_WORDS } from '@/features/command-palette'
 import { createPluginNotes } from '@/features/plugin-host'
 import { createTestTransports } from '@/testing/coreAnswers'
 import {
-  cards,
+  listCards,
   createWindowTransport,
   getWindowParts,
   mountWindow,
   mountWindowWithPalette,
-  nameAnswer,
+  createNameAnswer,
   requests,
   settle,
   submitPalette,
-  typeInPalette,
+  enterPaletteText,
   vaultState,
 } from '@/testing/window'
 import { createPluginDeclarations } from './createPluginDeclarations'
@@ -50,7 +50,7 @@ describe('a command run through the palette of the window', () => {
 
     palette.runCommand(COMMAND.createNote, palette.getTarget())
     await settle()
-    await typeInPalette('Entropy')
+    await enterPaletteText('Entropy')
     await submitPalette()
 
     expect(requests.made).toStrictEqual(['Entropy'])
@@ -63,7 +63,7 @@ describe('a command run through the palette of the window', () => {
     palette.runCommand(COMMAND.openFile, { ...palette.getTarget(), path: '' })
     await settle()
 
-    expect(cards().join(' ')).toContain(PALETTE_WORDS.noNote)
+    expect(listCards().join(' ')).toContain(PALETTE_WORDS.noNote)
   })
 })
 
@@ -159,7 +159,7 @@ describe('the parts of the window wired together', () => {
     expect(api.plugins.pluginHost.getPluginTexts('p1')).toBeDefined()
     expect(
       await api.plugins.pluginHost
-        .getPluginConnections('p1', () => () => undefined)
+        .getPluginConnections('p1', () => ({ dispose: () => undefined }))
         .listRows?.('llm.complete'),
     ).toStrictEqual([])
 
@@ -233,7 +233,7 @@ describe('the parts of the window wired together', () => {
     expect(getWriterSpy).toHaveBeenCalledWith('command')
     vaultCheck.editing.notes.open('note-tab-1', 'notes/Entropy.md')
     expect(vaultCheck.editing.reached.getPath('note-tab-1')).toBe('notes/Entropy.md')
-    expect(await vaultCheck.itemLists.fileKinds(['notes/Entropy.md'])).toBeInstanceOf(Map)
+    expect(await vaultCheck.itemLists.readFileKinds(['notes/Entropy.md'])).toBeInstanceOf(Map)
 
     base.foundation.rest.state.app.value = [
       {
@@ -275,7 +275,7 @@ describe('the parts of the window wired together', () => {
       appCommands: base.appCommands,
       itemLists: {
         ...base.vault.itemLists,
-        fileKinds: vi.fn().mockRejectedValueOnce(new ReportedError('note-kind-failed')),
+        readFileKinds: vi.fn().mockRejectedValueOnce(new ReportedError('note-kind-failed')),
       },
       tabOpeners: { openFile: openFileSpy },
     })
@@ -290,13 +290,13 @@ describe('the parts of the window wired together', () => {
       ]),
     )
     await decl.declared.load()
-    expect(decl.hostParts[1]?.commands?.getHandlerDeclarations?.()).toStrictEqual([
+    expect(decl.hostParts[2]?.commands?.getHandlerDeclarations?.()).toStrictEqual([
       { pluginId: 'p1', command: 'cards:review', title: 'Review cards', hasItems: false },
     ])
-    expect(decl.hostParts[2]?.commands?.getCommandDeclarations?.()).toStrictEqual([
+    expect(decl.hostParts[3]?.commands?.getCommandDeclarations?.()).toStrictEqual([
       { pluginId: 'p1', id: 'cmd1', title: 'Cmd 1' },
     ])
-    await decl.hostParts[1]?.commands?.runBackendHandler?.({
+    await decl.hostParts[2]?.commands?.runBackendHandler?.({
       pluginId: 'p1',
       command: 'cards:review',
       target: { path: 'notes/a.md', title: 'A', isFolder: false, others: [], tab: '' },
@@ -315,6 +315,7 @@ describe('the parts of the window wired together', () => {
       windowSettings: base.windowSettings,
       getTarget: base.getTarget,
       appCommands: base.appCommands,
+      picker: base.picker,
     })
     const flushDisp = plugins.pluginHost.contextHost.vault
       .getBuffers()
@@ -467,7 +468,7 @@ describe('the parts of the window wired together', () => {
     vi.spyOn(plugins.pluginHost.slots, 'getEntries').mockImplementation((slot) =>
       slot === SLOT.paletteSearchResult ? [renameSlotEntry] : [],
     )
-    vaultState.names = [nameAnswer('notes/Entropy.md', 'Entropy')]
+    vaultState.names = [createNameAnswer('notes/Entropy.md', 'Entropy')]
     await palettes.palette.search.setTyped('Entropy')
     await vi.waitFor(() =>
       expect(
@@ -501,6 +502,7 @@ describe('the parts of the window wired together', () => {
     const tabMenuWriter = vi.fn()
     const customTabMenu = createWindowTabMenu({
       windowTabs: base.tabs.windowTabs,
+      tabLinks: base.tabs.tabLinks,
       moves: base.tabParts.moves,
       pluginHost: {
         slots: {

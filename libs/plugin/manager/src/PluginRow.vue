@@ -69,7 +69,11 @@ function onChooseMenuItem(id: string): void {
     @contextmenu.prevent="onContextMenu"
   >
     <template v-if="hasStateLabel(pluginState)" #trail>
-      <span class="plugin-row__state" :class="`plugin-row__state--${pluginState}`">
+      <span
+        v-if="hasStateLabel(pluginState)"
+        class="plugin-row__state"
+        :class="`plugin-row__state--${pluginState}`"
+      >
         {{ words.pluginState[pluginState] }}
       </span>
     </template>

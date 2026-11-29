@@ -4,15 +4,9 @@
 // 	protoc        (unknown)
 // source: numen/v1/settings.proto
 
-// What a client may ask about the file a person configures this installation
-// in.
-//
-// The settings belong to the installation and not to a vault: the same file
-//
-// They travel as the file's own text. Their sections belong to whichever
-// adapters an installation is composed of, so the core does not know the whole
-// shape and does not describe it, and a setting is written by naming the path
-// through the file. It is the only tree here that goes undescribed.
+// Installation-wide settings stored as JSON.
+// Sections are owned by app or plugin ids; individual settings are written by
+// key path.
 
 package numenv1
 
@@ -72,7 +66,7 @@ type GetSettingsResponse struct {
 	// Every setting currently, as JSON: what the file says, and what an
 	// installation without a configuration does under everything it does not. The first level is the
 	// version `v`, the owner `app` and one object per plugin id.
-	Written string `protobuf:"bytes,1,opt,name=written,proto3" json:"written,omitempty"`
+	SettingsJson string `protobuf:"bytes,1,opt,name=settings_json,json=settingsJson,proto3" json:"settings_json,omitempty"`
 	// The file itself, absolute on this machine.
 	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	// Active plugins and their declarative settings schema.
@@ -80,9 +74,11 @@ type GetSettingsResponse struct {
 	// The settings of the owner app, declared by the core in the format of a manifest setting. The
 	// window reads their defaults, bounds and options from here.
 	App []*PluginSetting `protobuf:"bytes,8,rep,name=app,proto3" json:"app,omitempty"`
-	// The version of the state `written` is read from. It grows with every write the core takes, so
+	// The version of the state `settings_json` is read from. It grows with every write the core takes, so
 	// an answer with a smaller version than one already taken is older than it and is dropped.
-	Version       uint64 `protobuf:"varint,10,opt,name=version,proto3" json:"version,omitempty"`
+	Version uint64 `protobuf:"varint,10,opt,name=version,proto3" json:"version,omitempty"`
+	// The groups of the settings of the owner app, in the order their islands are drawn.
+	AppGroups     []*PluginSettingGroup `protobuf:"bytes,11,rep,name=app_groups,json=appGroups,proto3" json:"app_groups,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -117,9 +113,9 @@ func (*GetSettingsResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_settings_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *GetSettingsResponse) GetWritten() string {
+func (x *GetSettingsResponse) GetSettingsJson() string {
 	if x != nil {
-		return x.Written
+		return x.SettingsJson
 	}
 	return ""
 }
@@ -152,13 +148,20 @@ func (x *GetSettingsResponse) GetVersion() uint64 {
 	return 0
 }
 
+func (x *GetSettingsResponse) GetAppGroups() []*PluginSettingGroup {
+	if x != nil {
+		return x.AppGroups
+	}
+	return nil
+}
+
 // Setting is one setting of the file and what to put there.
 type Setting struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The setting, as a path through the file. The first element is the owner, `app` or the id of a
 	// plugin, and the rest is the key path under it. A path is never joined, since ids contain dots.
-	At []string `protobuf:"bytes,1,rep,name=at,proto3" json:"at,omitempty"`
-	// What to write there, as JSON. A value the settings cannot be read out of
+	KeyPath []string `protobuf:"bytes,1,rep,name=key_path,json=keyPath,proto3" json:"key_path,omitempty"`
+	// What to write there, as JSON.
 	Value         string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -194,9 +197,9 @@ func (*Setting) Descriptor() ([]byte, []int) {
 	return file_numen_v1_settings_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *Setting) GetAt() []string {
+func (x *Setting) GetKeyPath() []string {
 	if x != nil {
-		return x.At
+		return x.KeyPath
 	}
 	return nil
 }
@@ -248,7 +251,7 @@ type WatchSettingsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The settings that changed together, with the value each now holds. A write of several settings
 	// arrives as one response.
-	Changed       []*Setting `protobuf:"bytes,1,rep,name=changed,proto3" json:"changed,omitempty"`
+	Settings      []*Setting `protobuf:"bytes,1,rep,name=settings,proto3" json:"settings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -283,9 +286,9 @@ func (*WatchSettingsResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_settings_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *WatchSettingsResponse) GetChanged() []*Setting {
+func (x *WatchSettingsResponse) GetSettings() []*Setting {
 	if x != nil {
-		return x.Changed
+		return x.Settings
 	}
 	return nil
 }
@@ -337,10 +340,10 @@ func (x *WriteSettingsRequest) GetSettings() []*Setting {
 
 type WriteSettingsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Every setting after the write, in the shape of GetSettingsResponse.written.
-	Written string `protobuf:"bytes,1,opt,name=written,proto3" json:"written,omitempty"`
-	// The version of the state `written` stands for, as in GetSettingsResponse.version. It is greater
-	// than the version of any answer the core gave before the write.
+	// Every setting after the write, in the shape of GetSettingsResponse.settings_json.
+	SettingsJson string `protobuf:"bytes,1,opt,name=settings_json,json=settingsJson,proto3" json:"settings_json,omitempty"`
+	// The version of the state `settings_json` describes, as in GetSettingsResponse.version. It is
+	// greater than the version of any answer the core gave before the write.
 	Version       uint64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -376,9 +379,9 @@ func (*WriteSettingsResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_settings_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *WriteSettingsResponse) GetWritten() string {
+func (x *WriteSettingsResponse) GetSettingsJson() string {
 	if x != nil {
-		return x.Written
+		return x.SettingsJson
 	}
 	return ""
 }
@@ -390,108 +393,17 @@ func (x *WriteSettingsResponse) GetVersion() uint64 {
 	return 0
 }
 
-type RetryPluginRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The plugin, by its id.
-	PluginId      string `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RetryPluginRequest) Reset() {
-	*x = RetryPluginRequest{}
-	mi := &file_numen_v1_settings_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RetryPluginRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RetryPluginRequest) ProtoMessage() {}
-
-func (x *RetryPluginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_settings_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RetryPluginRequest.ProtoReflect.Descriptor instead.
-func (*RetryPluginRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_settings_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *RetryPluginRequest) GetPluginId() string {
-	if x != nil {
-		return x.PluginId
-	}
-	return ""
-}
-
-type RetryPluginResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Set when the plugin failed to start again, in words a person reads.
-	Failure       string `protobuf:"bytes,1,opt,name=failure,proto3" json:"failure,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RetryPluginResponse) Reset() {
-	*x = RetryPluginResponse{}
-	mi := &file_numen_v1_settings_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RetryPluginResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RetryPluginResponse) ProtoMessage() {}
-
-func (x *RetryPluginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_settings_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RetryPluginResponse.ProtoReflect.Descriptor instead.
-func (*RetryPluginResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_settings_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *RetryPluginResponse) GetFailure() string {
-	if x != nil {
-		return x.Failure
-	}
-	return ""
-}
-
 type ChoosePluginPathRequest struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	PluginId string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
-	// The key of the setting.
-	Key           string `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PluginId      string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
+	Key           string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ChoosePluginPathRequest) Reset() {
 	*x = ChoosePluginPathRequest{}
-	mi := &file_numen_v1_settings_proto_msgTypes[9]
+	mi := &file_numen_v1_settings_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -503,7 +415,7 @@ func (x *ChoosePluginPathRequest) String() string {
 func (*ChoosePluginPathRequest) ProtoMessage() {}
 
 func (x *ChoosePluginPathRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_settings_proto_msgTypes[9]
+	mi := &file_numen_v1_settings_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -516,7 +428,7 @@ func (x *ChoosePluginPathRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChoosePluginPathRequest.ProtoReflect.Descriptor instead.
 func (*ChoosePluginPathRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_settings_proto_rawDescGZIP(), []int{9}
+	return file_numen_v1_settings_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ChoosePluginPathRequest) GetPluginId() string {
@@ -536,9 +448,8 @@ func (x *ChoosePluginPathRequest) GetKey() string {
 type ChoosePluginPathResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The path the person chose, empty when they chose none.
-	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// Set when the person chose a path.
-	IsChosen bool `protobuf:"varint,2,opt,name=is_chosen,json=isChosen,proto3" json:"is_chosen,omitempty"`
+	Path     string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	IsChosen bool   `protobuf:"varint,2,opt,name=is_chosen,json=isChosen,proto3" json:"is_chosen,omitempty"`
 	// Why the setting does not accept the path, in words a person reads. Empty where it was written.
 	Problem       string `protobuf:"bytes,3,opt,name=problem,proto3" json:"problem,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -547,7 +458,7 @@ type ChoosePluginPathResponse struct {
 
 func (x *ChoosePluginPathResponse) Reset() {
 	*x = ChoosePluginPathResponse{}
-	mi := &file_numen_v1_settings_proto_msgTypes[10]
+	mi := &file_numen_v1_settings_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -559,7 +470,7 @@ func (x *ChoosePluginPathResponse) String() string {
 func (*ChoosePluginPathResponse) ProtoMessage() {}
 
 func (x *ChoosePluginPathResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_settings_proto_msgTypes[10]
+	mi := &file_numen_v1_settings_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -572,7 +483,7 @@ func (x *ChoosePluginPathResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChoosePluginPathResponse.ProtoReflect.Descriptor instead.
 func (*ChoosePluginPathResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_settings_proto_rawDescGZIP(), []int{10}
+	return file_numen_v1_settings_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ChoosePluginPathResponse) GetPath() string {
@@ -596,182 +507,6 @@ func (x *ChoosePluginPathResponse) GetProblem() string {
 	return ""
 }
 
-type GetPluginDataRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PluginId      string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetPluginDataRequest) Reset() {
-	*x = GetPluginDataRequest{}
-	mi := &file_numen_v1_settings_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetPluginDataRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetPluginDataRequest) ProtoMessage() {}
-
-func (x *GetPluginDataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_settings_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetPluginDataRequest.ProtoReflect.Descriptor instead.
-func (*GetPluginDataRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_settings_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *GetPluginDataRequest) GetPluginId() string {
-	if x != nil {
-		return x.PluginId
-	}
-	return ""
-}
-
-type GetPluginDataResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	FileCount     int32                  `protobuf:"varint,1,opt,name=file_count,json=fileCount,proto3" json:"file_count,omitempty"`
-	ByteCount     int64                  `protobuf:"varint,2,opt,name=byte_count,json=byteCount,proto3" json:"byte_count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetPluginDataResponse) Reset() {
-	*x = GetPluginDataResponse{}
-	mi := &file_numen_v1_settings_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetPluginDataResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetPluginDataResponse) ProtoMessage() {}
-
-func (x *GetPluginDataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_settings_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetPluginDataResponse.ProtoReflect.Descriptor instead.
-func (*GetPluginDataResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_settings_proto_rawDescGZIP(), []int{12}
-}
-
-func (x *GetPluginDataResponse) GetFileCount() int32 {
-	if x != nil {
-		return x.FileCount
-	}
-	return 0
-}
-
-func (x *GetPluginDataResponse) GetByteCount() int64 {
-	if x != nil {
-		return x.ByteCount
-	}
-	return 0
-}
-
-type DeletePluginDataRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PluginId      string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DeletePluginDataRequest) Reset() {
-	*x = DeletePluginDataRequest{}
-	mi := &file_numen_v1_settings_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DeletePluginDataRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DeletePluginDataRequest) ProtoMessage() {}
-
-func (x *DeletePluginDataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_settings_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DeletePluginDataRequest.ProtoReflect.Descriptor instead.
-func (*DeletePluginDataRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_settings_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *DeletePluginDataRequest) GetPluginId() string {
-	if x != nil {
-		return x.PluginId
-	}
-	return ""
-}
-
-type DeletePluginDataResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DeletePluginDataResponse) Reset() {
-	*x = DeletePluginDataResponse{}
-	mi := &file_numen_v1_settings_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DeletePluginDataResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DeletePluginDataResponse) ProtoMessage() {}
-
-func (x *DeletePluginDataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_settings_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DeletePluginDataResponse.ProtoReflect.Descriptor instead.
-func (*DeletePluginDataResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_settings_proto_rawDescGZIP(), []int{14}
-}
-
 // OptionsRequest is the payload of an operation a row field of a connection type names in options_from.
 type OptionsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -785,7 +520,7 @@ type OptionsRequest struct {
 
 func (x *OptionsRequest) Reset() {
 	*x = OptionsRequest{}
-	mi := &file_numen_v1_settings_proto_msgTypes[15]
+	mi := &file_numen_v1_settings_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -797,7 +532,7 @@ func (x *OptionsRequest) String() string {
 func (*OptionsRequest) ProtoMessage() {}
 
 func (x *OptionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_settings_proto_msgTypes[15]
+	mi := &file_numen_v1_settings_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -810,7 +545,7 @@ func (x *OptionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OptionsRequest.ProtoReflect.Descriptor instead.
 func (*OptionsRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_settings_proto_rawDescGZIP(), []int{15}
+	return file_numen_v1_settings_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *OptionsRequest) GetOperations() []string {
@@ -840,7 +575,7 @@ type Options struct {
 
 func (x *Options) Reset() {
 	*x = Options{}
-	mi := &file_numen_v1_settings_proto_msgTypes[16]
+	mi := &file_numen_v1_settings_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -852,7 +587,7 @@ func (x *Options) String() string {
 func (*Options) ProtoMessage() {}
 
 func (x *Options) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_settings_proto_msgTypes[16]
+	mi := &file_numen_v1_settings_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -865,7 +600,7 @@ func (x *Options) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Options.ProtoReflect.Descriptor instead.
 func (*Options) Descriptor() ([]byte, []int) {
-	return file_numen_v1_settings_proto_rawDescGZIP(), []int{16}
+	return file_numen_v1_settings_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Options) GetOptions() []*Option {
@@ -882,115 +617,39 @@ func (x *Options) GetIsPartial() bool {
 	return false
 }
 
-// Option is one value of a field.
-type Option struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Value string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
-	// title is shown in place of the value; empty shows the value.
-	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// group is the heading the option is shown under; empty is no heading.
-	Group         string `protobuf:"bytes,3,opt,name=group,proto3" json:"group,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Option) Reset() {
-	*x = Option{}
-	mi := &file_numen_v1_settings_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Option) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Option) ProtoMessage() {}
-
-func (x *Option) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_settings_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Option.ProtoReflect.Descriptor instead.
-func (*Option) Descriptor() ([]byte, []int) {
-	return file_numen_v1_settings_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *Option) GetValue() string {
-	if x != nil {
-		return x.Value
-	}
-	return ""
-}
-
-func (x *Option) GetTitle() string {
-	if x != nil {
-		return x.Title
-	}
-	return ""
-}
-
-func (x *Option) GetGroup() string {
-	if x != nil {
-		return x.Group
-	}
-	return ""
-}
-
 var File_numen_v1_settings_proto protoreflect.FileDescriptor
 
 const file_numen_v1_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x17numen/v1/settings.proto\x12\bnumen.v1\x1a\x15numen/v1/plugin.proto\"\x14\n" +
-	"\x12GetSettingsRequest\"\xbe\x01\n" +
-	"\x13GetSettingsResponse\x12\x18\n" +
-	"\awritten\x18\x01 \x01(\tR\awritten\x12\x12\n" +
+	"\x17numen/v1/settings.proto\x12\bnumen.v1\x1a\x15numen/v1/plugin.proto\x1a\x15numen/v1/shared.proto\"\x14\n" +
+	"\x12GetSettingsRequest\"\x80\x02\n" +
+	"\x13GetSettingsResponse\x12#\n" +
+	"\rsettings_json\x18\x01 \x01(\tR\fsettingsJson\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12.\n" +
 	"\aplugins\x18\a \x03(\v2\x14.numen.v1.PluginInfoR\aplugins\x12)\n" +
 	"\x03app\x18\b \x03(\v2\x17.numen.v1.PluginSettingR\x03app\x12\x18\n" +
 	"\aversion\x18\n" +
-	" \x01(\x04R\aversionJ\x04\b\t\x10\n" +
-	"\"/\n" +
-	"\aSetting\x12\x0e\n" +
-	"\x02at\x18\x01 \x03(\tR\x02at\x12\x14\n" +
+	" \x01(\x04R\aversion\x12;\n" +
+	"\n" +
+	"app_groups\x18\v \x03(\v2\x1c.numen.v1.PluginSettingGroupR\tappGroups\":\n" +
+	"\aSetting\x12\x19\n" +
+	"\bkey_path\x18\x01 \x03(\tR\akeyPath\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\"\x16\n" +
-	"\x14WatchSettingsRequest\"D\n" +
-	"\x15WatchSettingsResponse\x12+\n" +
-	"\achanged\x18\x01 \x03(\v2\x11.numen.v1.SettingR\achanged\"E\n" +
+	"\x14WatchSettingsRequest\"F\n" +
+	"\x15WatchSettingsResponse\x12-\n" +
+	"\bsettings\x18\x01 \x03(\v2\x11.numen.v1.SettingR\bsettings\"E\n" +
 	"\x14WriteSettingsRequest\x12-\n" +
-	"\bsettings\x18\x01 \x03(\v2\x11.numen.v1.SettingR\bsettings\"K\n" +
-	"\x15WriteSettingsResponse\x12\x18\n" +
-	"\awritten\x18\x01 \x01(\tR\awritten\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\x04R\aversion\"1\n" +
-	"\x12RetryPluginRequest\x12\x1b\n" +
-	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\"/\n" +
-	"\x13RetryPluginResponse\x12\x18\n" +
-	"\afailure\x18\x01 \x01(\tR\afailure\"H\n" +
+	"\bsettings\x18\x01 \x03(\v2\x11.numen.v1.SettingR\bsettings\"V\n" +
+	"\x15WriteSettingsResponse\x12#\n" +
+	"\rsettings_json\x18\x01 \x01(\tR\fsettingsJson\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\x04R\aversion\"H\n" +
 	"\x17ChoosePluginPathRequest\x12\x1b\n" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\"e\n" +
 	"\x18ChoosePluginPathResponse\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1b\n" +
 	"\tis_chosen\x18\x02 \x01(\bR\bisChosen\x12\x18\n" +
-	"\aproblem\x18\x03 \x01(\tR\aproblem\"3\n" +
-	"\x14GetPluginDataRequest\x12\x1b\n" +
-	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\"U\n" +
-	"\x15GetPluginDataResponse\x12\x1d\n" +
-	"\n" +
-	"file_count\x18\x01 \x01(\x05R\tfileCount\x12\x1d\n" +
-	"\n" +
-	"byte_count\x18\x02 \x01(\x03R\tbyteCount\"6\n" +
-	"\x17DeletePluginDataRequest\x12\x1b\n" +
-	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\"\x1a\n" +
-	"\x18DeletePluginDataResponse\"K\n" +
+	"\aproblem\x18\x03 \x01(\tR\aproblem\"K\n" +
 	"\x0eOptionsRequest\x12\x1e\n" +
 	"\n" +
 	"operations\x18\x01 \x03(\tR\n" +
@@ -999,18 +658,11 @@ const file_numen_v1_settings_proto_rawDesc = "" +
 	"\aOptions\x12*\n" +
 	"\aoptions\x18\x01 \x03(\v2\x10.numen.v1.OptionR\aoptions\x12\x1d\n" +
 	"\n" +
-	"is_partial\x18\x02 \x01(\bR\tisPartial\"J\n" +
-	"\x06Option\x12\x14\n" +
-	"\x05value\x18\x01 \x01(\tR\x05value\x12\x14\n" +
-	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
-	"\x05group\x18\x03 \x01(\tR\x05group2\xd7\x04\n" +
+	"is_partial\x18\x02 \x01(\bR\tisPartial2\xde\x02\n" +
 	"\x0fSettingsService\x12J\n" +
 	"\vGetSettings\x12\x1c.numen.v1.GetSettingsRequest\x1a\x1d.numen.v1.GetSettingsResponse\x12P\n" +
-	"\rWriteSettings\x12\x1e.numen.v1.WriteSettingsRequest\x1a\x1f.numen.v1.WriteSettingsResponse\x12J\n" +
-	"\vRetryPlugin\x12\x1c.numen.v1.RetryPluginRequest\x1a\x1d.numen.v1.RetryPluginResponse\x12Y\n" +
-	"\x10ChoosePluginPath\x12!.numen.v1.ChoosePluginPathRequest\x1a\".numen.v1.ChoosePluginPathResponse\x12P\n" +
-	"\rGetPluginData\x12\x1e.numen.v1.GetPluginDataRequest\x1a\x1f.numen.v1.GetPluginDataResponse\x12Y\n" +
-	"\x10DeletePluginData\x12!.numen.v1.DeletePluginDataRequest\x1a\".numen.v1.DeletePluginDataResponse\x12R\n" +
+	"\rWriteSettings\x12\x1e.numen.v1.WriteSettingsRequest\x1a\x1f.numen.v1.WriteSettingsResponse\x12Y\n" +
+	"\x10ChoosePluginPath\x12!.numen.v1.ChoosePluginPathRequest\x1a\".numen.v1.ChoosePluginPathResponse\x12R\n" +
 	"\rWatchSettings\x12\x1e.numen.v1.WatchSettingsRequest\x1a\x1f.numen.v1.WatchSettingsResponse0\x01BHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
@@ -1025,7 +677,7 @@ func file_numen_v1_settings_proto_rawDescGZIP() []byte {
 	return file_numen_v1_settings_proto_rawDescData
 }
 
-var file_numen_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_numen_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_numen_v1_settings_proto_goTypes = []any{
 	(*GetSettingsRequest)(nil),       // 0: numen.v1.GetSettingsRequest
 	(*GetSettingsResponse)(nil),      // 1: numen.v1.GetSettingsResponse
@@ -1034,45 +686,35 @@ var file_numen_v1_settings_proto_goTypes = []any{
 	(*WatchSettingsResponse)(nil),    // 4: numen.v1.WatchSettingsResponse
 	(*WriteSettingsRequest)(nil),     // 5: numen.v1.WriteSettingsRequest
 	(*WriteSettingsResponse)(nil),    // 6: numen.v1.WriteSettingsResponse
-	(*RetryPluginRequest)(nil),       // 7: numen.v1.RetryPluginRequest
-	(*RetryPluginResponse)(nil),      // 8: numen.v1.RetryPluginResponse
-	(*ChoosePluginPathRequest)(nil),  // 9: numen.v1.ChoosePluginPathRequest
-	(*ChoosePluginPathResponse)(nil), // 10: numen.v1.ChoosePluginPathResponse
-	(*GetPluginDataRequest)(nil),     // 11: numen.v1.GetPluginDataRequest
-	(*GetPluginDataResponse)(nil),    // 12: numen.v1.GetPluginDataResponse
-	(*DeletePluginDataRequest)(nil),  // 13: numen.v1.DeletePluginDataRequest
-	(*DeletePluginDataResponse)(nil), // 14: numen.v1.DeletePluginDataResponse
-	(*OptionsRequest)(nil),           // 15: numen.v1.OptionsRequest
-	(*Options)(nil),                  // 16: numen.v1.Options
-	(*Option)(nil),                   // 17: numen.v1.Option
-	(*PluginInfo)(nil),               // 18: numen.v1.PluginInfo
-	(*PluginSetting)(nil),            // 19: numen.v1.PluginSetting
+	(*ChoosePluginPathRequest)(nil),  // 7: numen.v1.ChoosePluginPathRequest
+	(*ChoosePluginPathResponse)(nil), // 8: numen.v1.ChoosePluginPathResponse
+	(*OptionsRequest)(nil),           // 9: numen.v1.OptionsRequest
+	(*Options)(nil),                  // 10: numen.v1.Options
+	(*PluginInfo)(nil),               // 11: numen.v1.PluginInfo
+	(*PluginSetting)(nil),            // 12: numen.v1.PluginSetting
+	(*PluginSettingGroup)(nil),       // 13: numen.v1.PluginSettingGroup
+	(*Option)(nil),                   // 14: numen.v1.Option
 }
 var file_numen_v1_settings_proto_depIdxs = []int32{
-	18, // 0: numen.v1.GetSettingsResponse.plugins:type_name -> numen.v1.PluginInfo
-	19, // 1: numen.v1.GetSettingsResponse.app:type_name -> numen.v1.PluginSetting
-	2,  // 2: numen.v1.WatchSettingsResponse.changed:type_name -> numen.v1.Setting
-	2,  // 3: numen.v1.WriteSettingsRequest.settings:type_name -> numen.v1.Setting
-	17, // 4: numen.v1.Options.options:type_name -> numen.v1.Option
-	0,  // 5: numen.v1.SettingsService.GetSettings:input_type -> numen.v1.GetSettingsRequest
-	5,  // 6: numen.v1.SettingsService.WriteSettings:input_type -> numen.v1.WriteSettingsRequest
-	7,  // 7: numen.v1.SettingsService.RetryPlugin:input_type -> numen.v1.RetryPluginRequest
-	9,  // 8: numen.v1.SettingsService.ChoosePluginPath:input_type -> numen.v1.ChoosePluginPathRequest
-	11, // 9: numen.v1.SettingsService.GetPluginData:input_type -> numen.v1.GetPluginDataRequest
-	13, // 10: numen.v1.SettingsService.DeletePluginData:input_type -> numen.v1.DeletePluginDataRequest
-	3,  // 11: numen.v1.SettingsService.WatchSettings:input_type -> numen.v1.WatchSettingsRequest
-	1,  // 12: numen.v1.SettingsService.GetSettings:output_type -> numen.v1.GetSettingsResponse
-	6,  // 13: numen.v1.SettingsService.WriteSettings:output_type -> numen.v1.WriteSettingsResponse
-	8,  // 14: numen.v1.SettingsService.RetryPlugin:output_type -> numen.v1.RetryPluginResponse
-	10, // 15: numen.v1.SettingsService.ChoosePluginPath:output_type -> numen.v1.ChoosePluginPathResponse
-	12, // 16: numen.v1.SettingsService.GetPluginData:output_type -> numen.v1.GetPluginDataResponse
-	14, // 17: numen.v1.SettingsService.DeletePluginData:output_type -> numen.v1.DeletePluginDataResponse
-	4,  // 18: numen.v1.SettingsService.WatchSettings:output_type -> numen.v1.WatchSettingsResponse
-	12, // [12:19] is the sub-list for method output_type
-	5,  // [5:12] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	11, // 0: numen.v1.GetSettingsResponse.plugins:type_name -> numen.v1.PluginInfo
+	12, // 1: numen.v1.GetSettingsResponse.app:type_name -> numen.v1.PluginSetting
+	13, // 2: numen.v1.GetSettingsResponse.app_groups:type_name -> numen.v1.PluginSettingGroup
+	2,  // 3: numen.v1.WatchSettingsResponse.settings:type_name -> numen.v1.Setting
+	2,  // 4: numen.v1.WriteSettingsRequest.settings:type_name -> numen.v1.Setting
+	14, // 5: numen.v1.Options.options:type_name -> numen.v1.Option
+	0,  // 6: numen.v1.SettingsService.GetSettings:input_type -> numen.v1.GetSettingsRequest
+	5,  // 7: numen.v1.SettingsService.WriteSettings:input_type -> numen.v1.WriteSettingsRequest
+	7,  // 8: numen.v1.SettingsService.ChoosePluginPath:input_type -> numen.v1.ChoosePluginPathRequest
+	3,  // 9: numen.v1.SettingsService.WatchSettings:input_type -> numen.v1.WatchSettingsRequest
+	1,  // 10: numen.v1.SettingsService.GetSettings:output_type -> numen.v1.GetSettingsResponse
+	6,  // 11: numen.v1.SettingsService.WriteSettings:output_type -> numen.v1.WriteSettingsResponse
+	8,  // 12: numen.v1.SettingsService.ChoosePluginPath:output_type -> numen.v1.ChoosePluginPathResponse
+	4,  // 13: numen.v1.SettingsService.WatchSettings:output_type -> numen.v1.WatchSettingsResponse
+	10, // [10:14] is the sub-list for method output_type
+	6,  // [6:10] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_settings_proto_init() }
@@ -1081,13 +723,14 @@ func file_numen_v1_settings_proto_init() {
 		return
 	}
 	file_numen_v1_plugin_proto_init()
+	file_numen_v1_shared_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_settings_proto_rawDesc), len(file_numen_v1_settings_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

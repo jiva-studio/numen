@@ -39,8 +39,15 @@ func IsPluginSetting(path []string) bool {
 	return len(path) == 2 && path[0] != AppOwner
 }
 
-// Stored is the content of the settings file.
-type Stored interface {
+// Snapshot is the checked settings as JSON, the path of the file and the version of the state read.
+type Snapshot struct {
+	Content string
+	Path    string
+	Version uint64
+}
+
+// StoredSettings is the content of the settings file.
+type StoredSettings interface {
 	// GetValue returns the value in force at a path: the stored value, else the default its owner
 	// declares. The first element of the path is the owner.
 	GetValue(path ...string) (any, bool)

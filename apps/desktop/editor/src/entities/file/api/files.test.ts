@@ -20,7 +20,7 @@ const createApi = () => createFileApi(createHandledClients(request).files)
 describe('a file removed', () => {
   it('is moved to the trash, and rejected with error', async () => {
     const api = createApi()
-    request.removeFile.mockResolvedValue({ trashed: '.trash/a.md', dangling: ['b.md'] })
+    request.removeFile.mockResolvedValue({ trashPath: '.trash/a.md', danglingNotes: ['b.md'] })
     expect(await api.removeFile('a.md')).toEqual({
       ok: true,
       value: { trashed: '.trash/a.md', dangling: ['b.md'] },
@@ -33,7 +33,7 @@ describe('a file removed', () => {
 
   it('is counted by the paths the trash could not delete, when it is emptied', async () => {
     const api = createApi()
-    request.emptyTrash.mockResolvedValue({ undeleted: ['.trash/a.md', '.trash/b/c.md'] })
+    request.emptyTrash.mockResolvedValue({ failedPaths: ['.trash/a.md', '.trash/b/c.md'] })
 
     expect(await api.emptyTrash()).toBe(2)
     expect(request.emptyTrash.mock.lastCall?.[0]).toMatchObject({})
@@ -59,7 +59,9 @@ describe('a folder listed', () => {
 describe('a file moved', () => {
   it('is moved from one path to another, and rejected with error', async () => {
     const api = createApi()
-    request.moveFile.mockResolvedValue({ moved: { from: 'a.md', to: 'b.md', repaired: [] } })
+    request.moveFile.mockResolvedValue({
+      moveResult: { from: 'a.md', to: 'b.md', repairedNotes: [] },
+    })
     expect(await api.moveFile('a.md', 'b.md')).toEqual({
       ok: true,
       value: { from: 'a.md', to: 'b.md', repaired: [] },
@@ -127,5 +129,22 @@ describe('the kinds of files', () => {
       tabKind: 'links',
       properties: { media: 'plugin://x/a.mp4' },
     })
+  })
+})
+
+describe('a file not on this device', () => {
+  it('is listed with its provider, and a file that is here carries neither', async () => {
+    const api = createApi()
+    request.listFiles.mockResolvedValue({
+      entries: [
+        { path: 'a.mp4', name: 'a.mp4', isFolder: false, isAbsent: true, provider: 'p' },
+        { path: 'b.png', name: 'b.png', isFolder: false, isAbsent: false, provider: '' },
+      ],
+    })
+
+    const [absent, here] = await api.listFiles('')
+
+    expect(absent).toMatchObject({ isAbsent: true, provider: 'p' })
+    expect(here).not.toHaveProperty('isAbsent')
   })
 })

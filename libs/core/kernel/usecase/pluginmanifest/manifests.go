@@ -9,14 +9,18 @@ import (
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 )
+
+// PluginLookup finds the installed plugin by ID.
+type PluginLookup interface {
+	GetPlugin(id string) (manifest.DiscoveredPlugin, bool)
+}
 
 // Host provides the plugins, their manifests and whether the host holds one suspended.
 type Host interface {
 	GetPluginInfos() []plugindomain.Info
-	GetPlugin(id string) (manifest.Discovered, bool)
-	pluginport.PluginSuspensions
+	GetPlugin(id string) (manifest.DiscoveredPlugin, bool)
+	PluginSuspensions
 }
 
 // Manifests is the manifests of the plugins the host holds.
@@ -31,17 +35,17 @@ func New(host Host) Manifests {
 
 // Open creates manifest readers from the plugin host capabilities they need.
 func Open(
-	lister pluginport.PluginLister,
-	resolver pluginport.PluginResolver,
-	failures pluginport.PluginFailures,
+	lister PluginLister,
+	resolver PluginLookup,
+	failures PluginFailures,
 ) Manifests {
-	return New(host{PluginLister: lister, PluginResolver: resolver, PluginFailures: failures})
+	return New(host{PluginLister: lister, PluginLookup: resolver, PluginFailures: failures})
 }
 
 type host struct {
-	pluginport.PluginLister
-	pluginport.PluginResolver
-	pluginport.PluginFailures
+	PluginLister
+	PluginLookup
+	PluginFailures
 }
 
 // ListCommands lists the commands the manifests of the enabled plugins declare. No plugin is started.
@@ -74,8 +78,8 @@ func (m Manifests) ListTabKinds() []plugindomain.TabKindEntry {
 	return found
 }
 
-func (m Manifests) listUncontestedPlugins() []manifest.Discovered {
-	var enabled []manifest.Discovered
+func (m Manifests) listUncontestedPlugins() []manifest.DiscoveredPlugin {
+	var enabled []manifest.DiscoveredPlugin
 	for _, info := range m.host.GetPluginInfos() {
 		if plugin, isEnabled := m.host.GetPlugin(info.ID); isEnabled {
 			enabled = append(enabled, plugin)
@@ -85,7 +89,7 @@ func (m Manifests) listUncontestedPlugins() []manifest.Discovered {
 	for _, conflict := range manifest.ListContributionConflicts(enabled, manifest.CoreClaims{}) {
 		conflicting[conflict.PluginID] = true
 	}
-	return slices.DeleteFunc(enabled, func(plugin manifest.Discovered) bool { return conflicting[plugin.Manifest.ID] })
+	return slices.DeleteFunc(enabled, func(plugin manifest.DiscoveredPlugin) bool { return conflicting[plugin.Manifest.ID] })
 }
 
 // ListSlots lists the slot entries the manifests of the enabled plugins declare. No plugin is started.
@@ -98,6 +102,21 @@ func (m Manifests) ListSlots() []plugindomain.SlotEntry {
 		}
 		for _, entry := range plugin.Manifest.Contributes.Slots {
 			found = append(found, plugindomain.SlotEntry{PluginID: plugin.Manifest.ID, Entry: entry})
+		}
+	}
+	return found
+}
+
+// ListSlotPoints lists the slots the manifests of the enabled plugins draw. No plugin is started.
+func (m Manifests) ListSlotPoints() []plugindomain.SlotPointEntry {
+	var found []plugindomain.SlotPointEntry
+	for _, info := range m.host.GetPluginInfos() {
+		plugin, isEnabled := m.host.GetPlugin(info.ID)
+		if !isEnabled {
+			continue
+		}
+		for _, point := range plugin.Manifest.Contributes.SlotPoints {
+			found = append(found, plugindomain.SlotPointEntry{PluginID: plugin.Manifest.ID, Point: point})
 		}
 	}
 	return found
@@ -197,7 +216,7 @@ func (m Manifests) ListFrontendPluginIDs() []string {
 func (m Manifests) ListSearchFunctions() []searchquery.Function {
 	var found []searchquery.Function
 	for _, plugin := range m.listUncontestedPlugins() {
-		found = append(found, searchquery.ConvertManifestFunctions(plugin.Manifest.ID, plugin.Manifest.Contributes.SearchFunctions)...)
+		found = append(found, convertSearchFunctions(plugin.Manifest.ID, plugin.Manifest.Contributes.SearchFunctions)...)
 	}
 	return found
 }

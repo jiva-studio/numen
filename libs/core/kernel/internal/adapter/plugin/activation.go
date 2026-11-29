@@ -12,16 +12,21 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
+
+// PluginEnablement reports whether the settings of a plugin leave it enabled.
+type PluginEnablement interface {
+	// IsPluginEnabled reports whether the settings of the plugin leave it enabled.
+	IsPluginEnabled(pluginID string) bool
+}
 
 // activationPlugins is what an activation reads of the set of plugins: which one a start is for, how to launch it and the hold
 // against a scan of the folders.
 type activationPlugins interface {
-	getKnownPlugin(pluginID string) (manifest.Discovered, bool)
-	view() (setView, func())
-	getLaunch(p manifest.Discovered) supervision.Launch
+	getKnownPlugin(pluginID string) (manifest.DiscoveredPlugin, bool)
+	getView() (setView, func())
+	getLaunch(p manifest.DiscoveredPlugin) supervision.Launch
 }
 
 // hostState reports whether the host is shut down or in safe mode.
@@ -46,7 +51,7 @@ type configPusher interface {
 // hold it, and says which plugin a caller is.
 type Activation struct {
 	set        activationPlugins
-	enablement pluginport.PluginEnablement
+	enablement PluginEnablement
 	scan       startHold
 	mode       hostState
 	sups       *supervision.Supervisors
@@ -54,48 +59,50 @@ type Activation struct {
 	failures   *supervision.Failures
 	config     configPusher
 	clock      machineport.Clock
+	requires   *Requirements
 
-	startMu sync.Mutex
-	onStart func(pluginID string)
+	startMu     sync.Mutex
+	handleStart func(pluginID string)
 }
 
 // ActivationDeps are what an Activation starts a plugin from: the set of plugins, the answer whether a plugin is enabled,
 // the gate against a scan, the mode of the host, the supervisors and the processes of the plugins, their failures, the push
 // of the configuration and the clock.
 type ActivationDeps struct {
-	Set         activationPlugins
-	Enablement  pluginport.PluginEnablement
-	Scan        startHold
-	Mode        hostState
-	Supervisors *supervision.Supervisors
-	Processes   *supervision.Processes
-	Failures    *supervision.Failures
-	Config      configPusher
-	Clock       machineport.Clock
+	Set          activationPlugins
+	Enablement   PluginEnablement
+	Scan         startHold
+	Mode         hostState
+	Supervisors  *supervision.Supervisors
+	Processes    *supervision.Processes
+	Failures     *supervision.Failures
+	Config       configPusher
+	Clock        machineport.Clock
+	Requirements *Requirements
 }
 
 // NewActivation creates the activation of the plugins with none running.
 func NewActivation(d ActivationDeps) *Activation {
 	return &Activation{
 		set: d.Set, enablement: d.Enablement, scan: d.Scan, mode: d.Mode, sups: d.Supervisors, processes: d.Processes,
-		failures: d.Failures, config: d.Config, clock: d.Clock,
+		failures: d.Failures, config: d.Config, clock: d.Clock, requires: d.Requirements,
 	}
 }
 
 // SetOnStart sets what is called after the process of a plugin started and took its configuration; it returns at
 // once and does its work on a goroutine of its own. It replaces what was set before.
-func (a *Activation) SetOnStart(onStart func(pluginID string)) {
+func (a *Activation) SetOnStart(handleStart func(pluginID string)) {
 	a.startMu.Lock()
 	defer a.startMu.Unlock()
-	a.onStart = onStart
+	a.handleStart = handleStart
 }
 
 func (a *Activation) reportStart(pluginID string) {
 	a.startMu.Lock()
-	onStart := a.onStart
+	handleStart := a.handleStart
 	a.startMu.Unlock()
-	if onStart != nil {
-		onStart(pluginID)
+	if handleStart != nil {
+		handleStart(pluginID)
 	}
 }
 
@@ -155,9 +162,9 @@ func (a *Activation) ReleaseOwn(pluginID, token string, holder plugindomain.Hold
 func (a *Activation) AcquireRunningForQuestion(pluginID string, holder plugindomain.Holder) (transport.Endpoint, bool) {
 	sup, ok := a.sups.Get(pluginID)
 	if !ok {
-		return supervision.NoEndpoint(), false
+		return supervision.CreateNoEndpoint(), false
 	}
-	return a.sups.AcquireRunning(pluginID, sup, questionLease(holder), a.clock.Now())
+	return a.sups.AcquireRunning(pluginID, sup, createQuestionLease(holder), a.clock.Now())
 }
 
 // Release returns a use lease of the holder on the process of a plugin that runs under the token, the token of
@@ -169,28 +176,28 @@ func (a *Activation) Release(pluginID, token string, holder plugindomain.Holder)
 // ReleaseQuestion returns a question lease of the holder on the process of a plugin that runs under the token.
 // A process that holds no lease after it and was released or never used since it started is stopped at once.
 func (a *Activation) ReleaseQuestion(pluginID, token string, holder plugindomain.Holder) {
-	a.sups.Release(pluginID, token, questionLease(holder), a.clock.Now())
+	a.sups.Release(pluginID, token, createQuestionLease(holder), a.clock.Now())
 }
 
 func useLease(holder plugindomain.Holder) lifecycle.Lease {
 	return lifecycle.Lease{Kind: lifecycle.UseLease, Holder: holder}
 }
 
-func questionLease(holder plugindomain.Holder) lifecycle.Lease {
+func createQuestionLease(holder plugindomain.Holder) lifecycle.Lease {
 	return lifecycle.Lease{Kind: lifecycle.QuestionLease, Holder: holder}
 }
 
-func (a *Activation) prepareSupervisor(pluginID string) (manifest.Discovered, *lifecycle.Supervisor, error) {
+func (a *Activation) prepareSupervisor(ctx context.Context, pluginID string) (manifest.DiscoveredPlugin, *lifecycle.Supervisor, error) {
 	if a.mode.IsClosed() {
-		return manifest.Discovered{}, nil, errHostClosed
+		return manifest.DiscoveredPlugin{}, nil, errHostClosed
 	}
 	if a.mode.IsSafeMode() {
-		return manifest.Discovered{}, nil, &plugindomain.UnavailableError{PluginID: pluginID, Reason: plugindomain.Disabled, Err: ErrSafeModeActive}
+		return manifest.DiscoveredPlugin{}, nil, &plugindomain.UnavailableError{PluginID: pluginID, Reason: plugindomain.Disabled, Err: ErrSafeModeActive}
 	}
 
 	p, ok := a.set.getKnownPlugin(pluginID)
 	if !ok {
-		return manifest.Discovered{}, nil, &plugindomain.UnavailableError{
+		return manifest.DiscoveredPlugin{}, nil, &plugindomain.UnavailableError{
 			PluginID: pluginID, Reason: plugindomain.NotInstalled, Err: errPluginNotFound,
 		}
 	}
@@ -198,13 +205,18 @@ func (a *Activation) prepareSupervisor(pluginID string) (manifest.Discovered, *l
 	sup := a.sups.Register(p)
 
 	if !a.enablement.IsPluginEnabled(pluginID) {
-		return manifest.Discovered{}, nil, &plugindomain.UnavailableError{PluginID: pluginID, Reason: plugindomain.Disabled}
+		return manifest.DiscoveredPlugin{}, nil, &plugindomain.UnavailableError{PluginID: pluginID, Reason: plugindomain.Disabled}
 	}
-	v, release := a.set.view()
+	v, release := a.set.getView()
 	hasBackend := v.hasBackend(p)
 	release()
 	if !hasBackend {
-		return manifest.Discovered{}, nil, &plugindomain.UnavailableError{PluginID: pluginID, Reason: plugindomain.WithoutBackend}
+		return manifest.DiscoveredPlugin{}, nil, &plugindomain.UnavailableError{PluginID: pluginID, Reason: plugindomain.WithoutBackend}
+	}
+	if unmet := a.requires.GetUnmet(ctx, p.Manifest.Backend); unmet != "" {
+		return manifest.DiscoveredPlugin{}, nil, &plugindomain.UnavailableError{
+			PluginID: pluginID, Reason: plugindomain.RequirementUnmet, Err: fmt.Errorf("it requires %s", unmet),
+		}
 	}
 
 	return p, sup, nil
@@ -213,20 +225,20 @@ func (a *Activation) prepareSupervisor(pluginID string) (manifest.Discovered, *l
 func (a *Activation) awaitActivation(
 	ctx context.Context, pluginID string, sup *lifecycle.Supervisor, lease lifecycle.Lease,
 ) (transport.Endpoint, bool, error) {
-	waitCh := sup.ActivatingChan()
+	waitCh := sup.GetActivatingChan()
 	select {
 	case <-ctx.Done():
-		return supervision.NoEndpoint(), false, ctx.Err()
+		return supervision.CreateNoEndpoint(), false, ctx.Err()
 	case <-waitCh:
 	}
 
 	if endpoint, ok := a.sups.AcquireRunning(pluginID, sup, lease, a.clock.Now()); ok {
 		return endpoint, true, nil
 	}
-	if err := sup.ActivationError(); err != nil {
-		return supervision.NoEndpoint(), false, err
+	if err := sup.GetActivationError(); err != nil {
+		return supervision.CreateNoEndpoint(), false, err
 	}
-	return supervision.NoEndpoint(), false, nil
+	return supervision.CreateNoEndpoint(), false, nil
 }
 
 func (a *Activation) settlePluginInState(
@@ -239,15 +251,15 @@ func (a *Activation) settlePluginInState(
 	switch state {
 	case lifecycle.StateDeactivating:
 		err := sup.WaitWhileDeactivating(ctx)
-		return supervision.NoEndpoint(), err != nil, err
+		return supervision.CreateNoEndpoint(), err != nil, err
 	case lifecycle.StateActivating:
 		endpoint, ready, err := a.awaitActivation(ctx, pluginID, sup, lease)
 		return endpoint, ready || err != nil, err
 	default:
 		if err := sup.Teardown(ctx, 0, nil); err != nil && !errors.Is(err, lifecycle.ErrProcessNotRunning) {
-			return supervision.NoEndpoint(), true, fmt.Errorf("retire unreachable plugin %s: %w", pluginID, err)
+			return supervision.CreateNoEndpoint(), true, fmt.Errorf("retire unreachable plugin %s: %w", pluginID, err)
 		}
-		return supervision.NoEndpoint(), false, nil
+		return supervision.CreateNoEndpoint(), false, nil
 	}
 }
 
@@ -261,7 +273,7 @@ func (a *Activation) EnsureActive(ctx context.Context, pluginID string, holder p
 	}
 	if err := ensureProvisioned(ctx, a.set, a.processes, pluginID); err != nil {
 		a.Release(pluginID, endpoint.Token, holder)
-		return supervision.NoEndpoint(), err
+		return supervision.CreateNoEndpoint(), err
 	}
 	return endpoint, nil
 }
@@ -293,7 +305,7 @@ func ensureProvisioned(ctx context.Context, set activationPlugins, processes *su
 func (a *Activation) EnsureActiveForQuestion(
 	ctx context.Context, pluginID string, holder plugindomain.Holder,
 ) (transport.Endpoint, error) {
-	return a.ensureActiveDuringDiscovery(ctx, pluginID, questionLease(holder))
+	return a.ensureActiveDuringDiscovery(ctx, pluginID, createQuestionLease(holder))
 }
 
 func (a *Activation) ensureActiveDuringDiscovery(
@@ -303,9 +315,9 @@ func (a *Activation) ensureActiveDuringDiscovery(
 	defer a.scan.releaseStart()
 
 	for {
-		p, sup, err := a.prepareSupervisor(pluginID)
+		p, sup, err := a.prepareSupervisor(ctx, pluginID)
 		if err != nil {
-			return supervision.NoEndpoint(), err
+			return supervision.CreateNoEndpoint(), err
 		}
 
 		claim := a.sups.Begin(pluginID, sup, lease, a.clock.Now())
@@ -321,7 +333,7 @@ func (a *Activation) ensureActiveDuringDiscovery(
 		}
 		if a.mode.IsClosed() {
 			sup.SetDormant(errHostClosed)
-			return supervision.NoEndpoint(), errHostClosed
+			return supervision.CreateNoEndpoint(), errHostClosed
 		}
 
 		return a.runActivation(ctx, p, sup, lease)
@@ -329,7 +341,7 @@ func (a *Activation) ensureActiveDuringDiscovery(
 }
 
 func (a *Activation) runActivation(
-	ctx context.Context, p manifest.Discovered, sup *lifecycle.Supervisor, lease lifecycle.Lease,
+	ctx context.Context, p manifest.DiscoveredPlugin, sup *lifecycle.Supervisor, lease lifecycle.Lease,
 ) (transport.Endpoint, error) {
 	launch := a.set.getLaunch(p)
 	launch.Lease = lease
@@ -342,7 +354,7 @@ func (a *Activation) runActivation(
 	a.failures.Clear(p.Manifest.ID, sup)
 	if err := a.config.configureActivated(ctx, p.Manifest.ID); err != nil {
 		a.sups.Release(p.Manifest.ID, endpoint.Token, lease, a.clock.Now())
-		return supervision.NoEndpoint(), err
+		return supervision.CreateNoEndpoint(), err
 	}
 	a.reportStart(p.Manifest.ID)
 	return endpoint, nil

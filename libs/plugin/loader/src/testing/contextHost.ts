@@ -1,6 +1,8 @@
 import type { Disposable } from '@numen/plugin-sdk'
 import { createMockNoticeHost, createMockSlotHost } from '@numen/plugin-sdk/testing'
-import type { PluginContextHost } from '../hosting'
+import type { PluginHost } from '../hosting'
+
+type PluginContextHost = PluginHost['contextHost']
 
 /** The parts a test replaces; every other member of a part does nothing. */
 export interface ContextHostParts {
@@ -27,18 +29,20 @@ const IDLE: PluginContextHost = {
   views: {
     registerDropHandler: () => NOTHING,
     drops: { canDrop: () => false, drop: () => Promise.resolve([]) },
+    registerEditorExtension: () => NOTHING,
+    editorExtensions: { get: () => [], onChange: () => NOTHING, fail: () => undefined },
     registerView: () => NOTHING,
     registerSlotView: () => NOTHING,
     mountView: () => ({ focus: () => undefined, dispose: () => undefined }),
   },
   settings: {
     getSetting: () => undefined,
-    onSettingChange: () => NOTHING,
+    watchSetting: () => NOTHING,
     getEditorSettings: () => undefined,
-    onEditorSettingsChange: () => NOTHING,
+    watchEditorSettings: () => NOTHING,
     hasLicense: () => false,
     getLicenseKey: () => undefined,
-    onLicenseChange: () => NOTHING,
+    watchLicense: () => NOTHING,
   },
   events: {
     onVaultChange: () => NOTHING,
@@ -63,9 +67,9 @@ const IDLE: PluginContextHost = {
     getCommands: () => undefined,
     commandAccess: { isListed: () => false },
     getWindow: () => undefined,
+    forPlugin: { getVaultFlags: () => undefined, getNotices: () => createMockNoticeHost() },
     getSlots: () => createMockSlotHost(),
-    getNotices: () => createMockNoticeHost(),
-    getPicker: () => undefined,
+    prompts: { getPicker: () => undefined, getDialogs: () => undefined },
   },
   work: {
     getTasks: () => undefined,

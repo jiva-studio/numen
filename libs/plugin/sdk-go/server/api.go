@@ -59,7 +59,7 @@ func (e *APIError) Error() string {
 	return string(e.Code) + ": " + e.Message
 }
 
-func toAPIError(err error) *APIError {
+func createAPIError(err error) *APIError {
 	if failure, ok := errors.AsType[*APIError](err); ok {
 		return failure
 	}
@@ -113,7 +113,7 @@ func (a *API) mount(method string, handler http.Handler) {
 		a.err = fmt.Errorf("server: invalid API method name %q", method)
 		return
 	}
-	a.server.Register(http.MethodPost+" /"+a.service+"/"+method, a.server.interceptor.RequireToken(handler))
+	a.server.RegisterAuthenticated(http.MethodPost+" /"+a.service+"/"+method, handler)
 }
 
 // Handle mounts a method that reads one request and answers one response, both JSON. Unknown
@@ -128,7 +128,7 @@ func Handle[Req, Res any](a *API, method string, fn func(ctx context.Context, re
 		}
 		res, err := fn(withHeader(r.Context(), r.Header), req)
 		if err != nil {
-			writeFailure(w, toAPIError(err))
+			writeFailure(w, createAPIError(err))
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -157,7 +157,7 @@ func Stream[Req, Res any](a *API, method string, fn func(ctx context.Context, re
 		}
 		if err := fn(withHeader(r.Context(), r.Header), req, send); err != nil {
 			if r.Context().Err() == nil {
-				logWriteError(writeEvent(w, flusher, "error", toAPIError(err)))
+				logWriteError(writeEvent(w, flusher, "error", createAPIError(err)))
 			}
 			return
 		}

@@ -5,13 +5,12 @@
  */
 import {
   PLUGIN_CONTRIBUTION_KIND,
-  asFailure,
-  asValue,
+  WIRE_ERROR_CODE,
   type PluginContributionKindValue,
 } from '@numen/core-client'
+import { asFailure, asValue, type Result } from '@numen/result'
 import type { WindowClients } from '@/shared/api/clients'
 import type { JsonValue } from '@/shared/api/json'
-import type { Result } from '@/shared/lib/result'
 import type {
   Configuration,
   PluginContribution,
@@ -64,6 +63,9 @@ const CONTRIBUTION_KINDS: Readonly<ContributionKinds> = {
   [PLUGIN_CONTRIBUTION_KIND.SERVICES]: 'services',
   [PLUGIN_CONTRIBUTION_KIND.CAPABILITIES]: 'capabilities',
   [PLUGIN_CONTRIBUTION_KIND.ACTIVATION_EVENTS]: 'activationEvents',
+  [PLUGIN_CONTRIBUTION_KIND.SEARCH_FUNCTIONS]: 'searchFunctions',
+  [PLUGIN_CONTRIBUTION_KIND.TOOLS]: 'tools',
+  [PLUGIN_CONTRIBUTION_KIND.EDITOR_EXTENSIONS]: 'editorExtensions',
 }
 
 const readContributionItem = (item: ServedContribution['items'][number]) => ({
@@ -91,6 +93,12 @@ const readJson = (text: string): JsonValue | undefined => {
   /* Stryker restore BlockStatement */
 }
 
+const readLabels = (s: ServedSetting) => ({
+  ...(s.details ? { details: s.details } : {}),
+  ...(s.group ? { group: s.group } : {}),
+  ...(s.icon ? { icon: s.icon } : {}),
+})
+
 const readPluginSetting = (s: ServedSetting): PluginSettingInfo => {
   const defaultValue = readJson(s.defaultJson)
   return {
@@ -98,10 +106,9 @@ const readPluginSetting = (s: ServedSetting): PluginSettingInfo => {
     type: s.type as PluginSettingInfo['type'],
     title: s.title,
     description: s.description,
-    ...(s.details ? { details: s.details } : {}),
+    ...readLabels(s),
     default: defaultValue,
-    palette: s.palette,
-    ...(s.icon ? { icon: s.icon } : {}),
+    palette: s.isPalette,
     options: s.options.length > 0 ? s.options.map(readOption) : undefined,
     optionsBy: s.optionsBy
       ? {
@@ -116,11 +123,11 @@ const readPluginSetting = (s: ServedSetting): PluginSettingInfo => {
       : undefined,
     when: readCondition(s.when),
     accept: s.accept,
-    ...(s.multiple ? { multiple: true } : {}),
-    ...(s.preview ? { preview: true } : {}),
+    ...(s.isMultiple ? { multiple: true } : {}),
+    ...(s.isPreview ? { preview: true } : {}),
     ...(s.optionsFrom ? { optionsFrom: s.optionsFrom } : {}),
     ...(s.operations.length > 0 ? { operations: s.operations } : {}),
-    ...(s.discover ? { discover: true } : {}),
+    ...(s.isDiscover ? { discover: true } : {}),
     min: s.min,
     max: s.max,
     step: s.step,
@@ -144,7 +151,11 @@ export interface SettingsWritten {
 }
 
 /** The settings of the vault over `settingsService`. */
-export const createSettingsApi = (settingsService: WindowClients['settingsService']) => {
+export const createSettingsApi = (
+  settingsService: WindowClients['settingsService'],
+  pluginProcessService: WindowClients['pluginProcessService'],
+  pluginData: WindowClients['pluginData'],
+) => {
   /**
    * The settings that changed, until the signal aborts: a write by this window, another window, a
    * plugin or the palette, and an edit of the file by hand. Each batch holds the settings that
@@ -153,7 +164,7 @@ export const createSettingsApi = (settingsService: WindowClients['settingsServic
    */
   async function* watchSettings(signal: AbortSignal): AsyncGenerator<readonly SettingEdit[]> {
     for await (const update of settingsService.watchSettings({}, { signal })) {
-      yield update.changed.map((one) => ({ at: [...one.at], value: one.value }))
+      yield update.settings.map((one) => ({ at: [...one.keyPath], value: one.value }))
     }
   }
 
@@ -164,7 +175,7 @@ export const createSettingsApi = (settingsService: WindowClients['settingsServic
     getSettings: async (): Promise<Configuration> => {
       const answer = await settingsService.getSettings({})
       return {
-        written: answer.written,
+        written: answer.settingsJson,
         path: answer.path,
         version: answer.version,
         plugins: answer.plugins.map((p) => ({
@@ -177,22 +188,30 @@ export const createSettingsApi = (settingsService: WindowClients['settingsServic
           hasFrontend: p.hasFrontend,
           hasBackend: p.hasBackend,
           readers: p.readers.map((one) => ({ id: one.id, extensions: one.extensions })),
-          settingsViews: p.settingsViews.map((one) => ({ id: one.id, title: one.title })),
+          settingsViews: p.settingsViews.map((one) => ({
+            id: one.id,
+            title: one.title,
+            page: one.page,
+            tab: one.tab,
+          })),
+          settingsTabs: p.settingsTabs.map((one) => ({ id: one.id, title: one.title })),
+          settingGroups: p.settingGroups.map((one) => ({ id: one.id, title: one.title })),
           contributions: readContributions(p.contributions),
           ...(p.compute && { compute: { accelerator: p.compute.accelerator, threads: p.compute.threads } }),
           isOffByDefault: p.isOffByDefault,
           settings: p.settings.map(readPluginSetting),
         })),
         app: answer.app.map(readPluginSetting),
+        appGroups: answer.appGroups.map((one) => ({ id: one.id, title: one.title })),
       }
     },
 
     /** The settings written, answered with every setting after the write and its version. */
     updateSettings: async (edits: readonly SettingEdit[]): Promise<SettingsWritten> => {
       const answer = await settingsService.writeSettings({
-        settings: edits.map((one) => ({ at: [...one.at], value: one.value })),
+        settings: edits.map((one) => ({ keyPath: [...one.at], value: one.value })),
       })
-      return { written: answer.written, version: answer.version }
+      return { written: answer.settingsJson, version: answer.version }
     },
 
     /**
@@ -208,20 +227,20 @@ export const createSettingsApi = (settingsService: WindowClients['settingsServic
      * A plugin whose last start failed, started once more. A failure is why it failed again.
      */
     retryPlugin: async (pluginId: string): Promise<Result<null, string>> => {
-      const { failure } = await settingsService.retryPlugin({ pluginId })
-      return failure === '' ? asValue(null) : asFailure(failure)
+      const { error, detail } = await pluginProcessService.retryPlugin({ pluginId })
+      return error === WIRE_ERROR_CODE.UNSPECIFIED ? asValue(null) : asFailure(detail)
     },
 
     /** How many files the folder of a plugin holds in the shown vault, `.numen/<plugin id>/`. */
     getPluginData: async (pluginId: string): Promise<number> =>
-      (await settingsService.getPluginData({ pluginId })).fileCount,
+      (await pluginData.getPluginData({ pluginId })).fileCount,
 
     /**
      * The folder of a plugin in the shown vault deleted, with the text versions the plugin made
      * there.
      */
     deletePluginData: async (pluginId: string): Promise<void> => {
-      await settingsService.deletePluginData({ pluginId })
+      await pluginData.deletePluginData({ pluginId })
     },
   }
 }

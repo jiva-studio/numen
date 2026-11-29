@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"path"
 	"slices"
@@ -46,8 +47,12 @@ func (p pluginCommands) ListCommands() []plugin.CommandEntry {
 		}},
 		{PluginID: "org.example.sample", Command: manifest.Command{
 			ID: "print-sample", Title: "Print a sample", When: "target.contentType == 'text/markdown'",
+			Answers: &manifest.CommandAnswers{Keeps: "Keep", RetainedNotice: "Nothing changes", Action: "Print", Detail: "On"},
 		}},
-		{PluginID: "md.numen.cards", Command: manifest.Command{ID: "shuffle-deck", Title: "Shuffle a deck", When: "target.noteType == 'deck'"}},
+		{PluginID: "md.numen.cards", Command: manifest.Command{
+			ID: "shuffle-deck", Title: "Shuffle a deck", When: "target.noteType == 'deck'",
+			Warns: &manifest.CommandWarns{Action: "Shuffle", Detail: "Mixes it", Back: "Type the deck"},
+		}},
 	}
 }
 
@@ -61,15 +66,15 @@ func (p pluginCommands) RunCommand(context.Context, plugin.CommandCall) (plugin.
 
 func run(t *testing.T, commands pluginCommands, request *v1.RunPluginCommandRequest) *v1.RunPluginCommandResponse {
 	t.Helper()
-	res, err := newHandler(newUseCases(commands, commands, fileTypes{".md": "text/markdown"}, nil, nil)).RunPluginCommand(t.Context(), connect.NewRequest(request))
+	res, err := newHandler(newUseCases(commands, commands, fileTypes{".md": "text/markdown"}, nil)).RunPluginCommand(t.Context(), connect.NewRequest(request))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return res.Msg
 }
 
-func TestListCommands_ListsTheCommandsWithTheirConditionAndTheContentTypesByExtension(t *testing.T) {
-	res, err := newHandler(newUseCases(pluginCommands{}, pluginCommands{}, fileTypes{".md": "text/markdown", ".markdown": "text/markdown"}, nil, nil)).ListCommands(
+func TestListCommands_ListsTheCommandsWithTheirCondition(t *testing.T) {
+	res, err := newHandler(newUseCases(pluginCommands{}, pluginCommands{}, fileTypes{".md": "text/markdown", ".markdown": "text/markdown"}, nil)).ListCommands(
 		t.Context(), connect.NewRequest(&v1.ListCommandsRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -85,6 +90,15 @@ func TestListCommands_ListsTheCommandsWithTheirConditionAndTheContentTypesByExte
 		!argument.GetIsRequired() || len(one.GetArguments()) != 2 {
 		t.Errorf("got %v", one)
 	}
+}
+
+func TestListContentTypes_ListsTheContentTypesByExtension(t *testing.T) {
+	res, err := newHandler(newUseCases(pluginCommands{}, pluginCommands{}, fileTypes{".md": "text/markdown", ".markdown": "text/markdown"}, nil)).ListContentTypes(
+		t.Context(), connect.NewRequest(&v1.ListContentTypesRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	if types := res.Msg.GetContentTypeByExtension(); !maps.Equal(types, map[string]string{"md": "text/markdown", "markdown": "text/markdown"}) {
 		t.Errorf("the content types came out as %v", types)
 	}
@@ -97,27 +111,31 @@ func TestRunPluginCommand_ReturnsMessageAndErrorCode(t *testing.T) {
 	cases := map[string]struct {
 		commands pluginCommands
 		request  *v1.RunPluginCommandRequest
-		want     v1.CommandErrorCode
+		want     v1.ErrorCode
 		message  string
 	}{
 		"a command that ran": {
-			pluginCommands{result: plugin.CommandResult{Message: "made a.md", OpenedPath: "a.md"}}, valid, v1.CommandErrorCode_COMMAND_ERROR_CODE_UNSPECIFIED, "made a.md",
+			pluginCommands{result: plugin.CommandResult{Message: "made a.md", OpenedPath: "a.md"}}, valid, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, "made a.md",
 		},
 		"a command no plugin declares": {
 			pluginCommands{}, &v1.RunPluginCommandRequest{PluginId: "org.example.sample", Command: "shred"},
-			v1.CommandErrorCode_COMMAND_ERROR_CODE_UNKNOWN_COMMAND, "",
+			v1.ErrorCode_ERROR_CODE_NOT_FOUND, "",
 		},
 		"arguments that do not meet it": {
 			pluginCommands{}, &v1.RunPluginCommandRequest{PluginId: "org.example.sample", Command: "sample.create", Path: "a.md"},
-			v1.CommandErrorCode_COMMAND_ERROR_CODE_BAD_ARGUMENTS, "",
+			v1.ErrorCode_ERROR_CODE_INVALID, "",
 		},
 		"a command that failed": {
 			pluginCommands{err: &plugin.CommandFailedError{Message: "the disk is full"}}, valid,
-			v1.CommandErrorCode_COMMAND_ERROR_CODE_FAILED, "the disk is full",
+			v1.ErrorCode_ERROR_CODE_INTERNAL, "the disk is full",
 		},
 		"a plugin that cannot start": {
 			pluginCommands{err: &plugin.UnavailableError{PluginID: "org.example.sample", Reason: plugin.Failed}}, valid,
-			v1.CommandErrorCode_COMMAND_ERROR_CODE_UNAVAILABLE, "plugin org.example.sample failed to start",
+			v1.ErrorCode_ERROR_CODE_UNAVAILABLE, "plugin org.example.sample failed to start",
+		},
+		"a failure the core does not name": {
+			pluginCommands{err: errors.New("open /home/user/key: denied")}, valid,
+			v1.ErrorCode_ERROR_CODE_INTERNAL, "the command failed",
 		},
 	}
 	for name, one := range cases {
@@ -130,7 +148,7 @@ func TestRunPluginCommand_ReturnsMessageAndErrorCode(t *testing.T) {
 			if one.message != "" && res.GetMessage() != one.message {
 				t.Errorf("message = %q, want %q", res.GetMessage(), one.message)
 			}
-			if one.want == v1.CommandErrorCode_COMMAND_ERROR_CODE_UNSPECIFIED && res.GetOpenedPath() != "a.md" {
+			if one.want == v1.ErrorCode_ERROR_CODE_UNSPECIFIED && res.GetOpenedPath() != "a.md" {
 				t.Errorf("opened path = %q", res.GetOpenedPath())
 			}
 			if res.GetMessage() == "" {
@@ -153,7 +171,7 @@ func (f fileTypes) GetContentType(name string) domain.ContentType {
 func (f fileTypes) ListExtensions(mask domain.ContentType) []string {
 	var out []string
 	for extension, one := range f {
-		if mask.Matches(one) {
+		if mask.IsMatch(one) {
 			out = append(out, extension[1:])
 		}
 	}
@@ -161,7 +179,7 @@ func (f fileTypes) ListExtensions(mask domain.ContentType) []string {
 }
 
 func TestListCommands_CarriesEveryArgumentWithItsRequirement(t *testing.T) {
-	res, err := newHandler(newUseCases(pluginCommands{}, pluginCommands{}, fileTypes{".md": "text/markdown"}, nil, nil)).ListCommands(
+	res, err := newHandler(newUseCases(pluginCommands{}, pluginCommands{}, fileTypes{".md": "text/markdown"}, nil)).ListCommands(
 		t.Context(), connect.NewRequest(&v1.ListCommandsRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -178,5 +196,29 @@ func TestListCommands_CarriesEveryArgumentWithItsRequirement(t *testing.T) {
 	want := []carried{{"pages", true}, {"preview", false}}
 	if !slices.Equal(got, want) {
 		t.Errorf("the wire carries %v, want %v", got, want)
+	}
+}
+
+func TestListCommands_CarriesTheConfirmationAManifestDeclares(t *testing.T) {
+	res, err := newHandler(newUseCases(pluginCommands{}, pluginCommands{}, fileTypes{".md": "text/markdown"}, nil)).ListCommands(
+		t.Context(), connect.NewRequest(&v1.ListCommandsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	byID := map[string]*v1.PluginCommand{}
+	for _, one := range res.Msg.GetCommands() {
+		byID[one.GetId()] = one
+	}
+	answers := byID["print-sample"].GetAnswers()
+	if answers.GetKeeps() != "Keep" || answers.GetRetainedNotice() != "Nothing changes" || answers.GetAction() != "Print" || answers.GetDetail() != "On" {
+		t.Errorf("the answers came out as %v", answers)
+	}
+	warns := byID["shuffle-deck"].GetWarns()
+	if warns.GetAction() != "Shuffle" || warns.GetDetail() != "Mixes it" || warns.GetBack() != "Type the deck" {
+		t.Errorf("the warns came out as %v", warns)
+	}
+	if byID["sample.create"].GetAnswers() != nil || byID["sample.create"].GetWarns() != nil {
+		t.Error("a command that declares no confirmation carries one")
 	}
 }

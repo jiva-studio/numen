@@ -1,9 +1,8 @@
 import type { Component, Ref } from 'vue'
-import type { JsonValue, TextRange } from './types'
+import type { Disposable, JsonValue, TextRange } from './types'
 import type { Selector } from './texts'
 import type { Severity } from './notices'
-import type { ErrorCode } from './errors'
-import type { Result } from './result'
+import type { ErrorCode, Result } from '@numen/result'
 
 // NoteRef is one note of the vault: where it is filed, and what it is called.
 export interface NoteRef {
@@ -143,9 +142,13 @@ export interface VaultRelations {
   // Makes the records between two notes exactly the ones given, in both notes or in neither.
   saveConnection(connection: Connection): Promise<Result<void, RelationError>>
   // Removes the record one note writes about another and leaves the other note alone.
-  removeSide(from: string, to: string, type?: string): Promise<Result<void, RelationError>>
+  deleteConnectionSide(
+    from: string,
+    to: string,
+    type?: string,
+  ): Promise<Result<void, RelationError>>
   // Removes the records two notes write about each other.
-  removeConnection(
+  deleteConnection(
     first: string,
     second: string,
     type?: string,
@@ -241,6 +244,10 @@ export interface VaultEntry {
   readonly type: NoteType
   readonly tabKind?: string
   readonly modifiedAt?: number
+  readonly isAbsent?: boolean
+  readonly provider?: string
+  readonly isDownloading?: boolean
+  readonly downloadProgress?: number
 }
 
 // VaultFiles is what a plugin lists of the folders of the vault, and makes and moves in them.
@@ -250,6 +257,8 @@ export interface VaultFiles {
   createFolder(path: string): Promise<void>
   // Each answers with the path of what was made, and empty where nothing was.
   createNote(folder: string): Promise<string>
+  // Calls the handler with the paths whose download starts or ends; the files of those paths are listed again.
+  watchDownloads?(handler: (paths: readonly string[]) => void): Disposable
 }
 
 // PathRename is a file move: the previous path and the new path.

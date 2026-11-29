@@ -19,7 +19,7 @@ import (
 // because nothing here rewrites them. The user's YAML formatting is retained.
 type Write struct {
 	readers   vaultport.VaultReaders
-	writers   NoteWriting
+	writers   NoteWriter
 	index     edit.IndexUpdater
 	now       machineport.Clock
 	Bound     int
@@ -28,7 +28,7 @@ type Write struct {
 }
 
 func NewWrite(
-	readers vaultport.VaultReaders, writers NoteWriting, index edit.IndexUpdater, now machineport.Clock, admission vaultport.WriteAdmission,
+	readers vaultport.VaultReaders, writers NoteWriter, index edit.IndexUpdater, now machineport.Clock, admission vaultport.WriteAdmission,
 ) Write {
 	return Write{readers: readers, writers: writers, index: index, now: now, admission: admission}
 }
@@ -41,7 +41,7 @@ func NewWrite(
 func (u Write) Execute(
 	ctx context.Context, v domain.Vault, path, body string, stat domain.FileStat,
 ) (domain.FileStat, error) {
-	return writeUnder(u.admission, func() (domain.FileStat, error) { return u.replace(ctx, v, path, body, stat) })
+	return writeUnder(ctx, v, u.admission, func() (domain.FileStat, error) { return u.replace(ctx, v, path, body, stat) })
 }
 
 func (u Write) replace(
@@ -93,7 +93,7 @@ func (u Write) replace(
 func (u Write) Save(
 	ctx context.Context, v domain.Vault, path, body string, baseline *edit.Baseline,
 ) (domain.FileStat, error) {
-	return writeUnder(u.admission, func() (domain.FileStat, error) { return u.overwrite(ctx, v, path, body, baseline) })
+	return writeUnder(ctx, v, u.admission, func() (domain.FileStat, error) { return u.overwrite(ctx, v, path, body, baseline) })
 }
 
 func (u Write) overwrite(

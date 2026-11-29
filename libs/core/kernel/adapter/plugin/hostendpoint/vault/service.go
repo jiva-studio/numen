@@ -3,6 +3,8 @@ package vault
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -11,8 +13,8 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-// The calls of HostVaultService are answered by the groups below, each with its own state, and
-// NewHandler serves one procedure of the service from the group that answers it.
+// The calls of the host vault services are answered by the groups below, each with its own state, and
+// Mount serves one procedure of a service from the group that answers it.
 type (
 	filesCalls struct {
 		*calls
@@ -22,13 +24,28 @@ type (
 	lookupsCalls struct{ *calls }
 	arrangeCalls struct{ *calls }
 	vaultsCalls  struct{ *calls }
+	absentCalls  struct{ *calls }
 )
 
 // router serves the procedures of one service from the handler of each.
 type router struct {
+	name    string
 	routes  map[string]http.Handler
 	methods protoreflect.MethodDescriptors
 	options []connect.HandlerOption
+}
+
+func newRouter(file protoreflect.FileDescriptor, service string, options []connect.HandlerOption) *router {
+	return &router{
+		name:    service,
+		routes:  map[string]http.Handler{},
+		methods: file.Services().ByName(protoreflect.Name(strings.TrimPrefix(service, "numen.v1."))).Methods(),
+		options: options,
+	}
+}
+
+func (r *router) mount(mux *http.ServeMux) {
+	mux.Handle("/"+r.name+"/", r)
 }
 
 func addUnary[Q, R any](r *router, procedure, method string, call func(context.Context, *connect.Request[Q]) (*connect.Response[R], error)) {
@@ -49,52 +66,82 @@ func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	http.NotFound(w, req)
 }
 
-// NewHandler serves HostVaultService for the plugins that call the host, over the vault the source lends.
-func NewHandler(auth Authority, source Source, options ...connect.HandlerOption) (string, http.Handler) {
+// Mount serves the vault services for the plugins that call the host, over the vault the source lends: one
+// router for each service, each answering its procedures from the group that holds them.
+func Mount(mux *http.ServeMux, auth Authority, source Source, options ...connect.HandlerOption) {
+	options = append(slices.Clone(options), getCallerOption(auth))
 	base := &calls{auth: auth, source: source}
-	r := &router{
-		routes:  map[string]http.Handler{},
-		methods: v1.File_numen_v1_hostvault_proto.Services().ByName("HostVaultService").Methods(),
-		options: options,
-	}
 	files := &filesCalls{base}
 	watch, cache := &watchCalls{base}, &cacheCalls{base}
 	lookups, arrange := &lookupsCalls{base}, &arrangeCalls{base}
 	vaults := &vaultsCalls{base}
-	addUnary(r, numenv1connect.HostVaultServiceGetHostVaultProcedure, "GetHostVault", files.GetHostVault)
-	addUnary(r, numenv1connect.HostVaultServiceListHostVaultsProcedure, "ListHostVaults", files.ListHostVaults)
-	addUnary(r, numenv1connect.HostVaultServiceEnsureVaultIndexedProcedure, "EnsureVaultIndexed", files.EnsureVaultIndexed)
-	addStream(r, numenv1connect.HostVaultServiceWatchMovesProcedure, "WatchMoves", watch.WatchMoves)
-	addUnary(r, numenv1connect.HostVaultServiceStatFileProcedure, "StatFile", files.StatFile)
-	addUnary(r, numenv1connect.HostVaultServiceReadFileProcedure, "ReadFile", files.ReadFile)
-	addUnary(r, numenv1connect.HostVaultServiceWriteFileProcedure, "WriteFile", files.WriteFile)
-	addUnary(r, numenv1connect.HostVaultServiceCreateFileProcedure, "CreateFile", files.CreateFile)
-	addUnary(r, numenv1connect.HostVaultServiceLockVaultProcedure, "LockVault", files.LockVault)
-	addUnary(r, numenv1connect.HostVaultServiceUnlockVaultProcedure, "UnlockVault", files.UnlockVault)
-	addUnary(r, numenv1connect.HostVaultServiceScanFilesProcedure, "ScanFiles", files.ScanFiles)
-	addUnary(r, numenv1connect.HostVaultServiceGetNoteRefsProcedure, "GetNoteRefs", lookups.GetNoteRefs)
-	addUnary(r, numenv1connect.HostVaultServiceGetNoteTypesProcedure, "GetNoteTypes", lookups.GetNoteTypes)
-	addUnary(r, numenv1connect.HostVaultServiceGetNamedPathsProcedure, "GetNamedPaths", lookups.GetNamedPaths)
-	addUnary(r, numenv1connect.HostVaultServiceGetPathsOfTypeProcedure, "GetPathsOfType", lookups.GetPathsOfType)
-	addUnary(r, numenv1connect.HostVaultServiceReadFrontmatterProcedure, "ReadFrontmatter", lookups.ReadFrontmatter)
-	addUnary(r, numenv1connect.HostVaultServiceListFileChangesProcedure, "ListFileChanges", lookups.ListFileChanges)
-	addUnary(r, numenv1connect.HostVaultServiceGetLinksProcedure, "GetLinks", lookups.GetLinks)
-	addUnary(r, numenv1connect.HostVaultServiceGetBacklinksProcedure, "GetBacklinks", lookups.GetBacklinks)
-	addUnary(r, numenv1connect.HostVaultServiceResolveLinksProcedure, "ResolveLinks", lookups.ResolveLinks)
-	addUnary(r, numenv1connect.HostVaultServiceGetParseProblemsProcedure, "GetParseProblems", arrange.GetParseProblems)
-	addUnary(r, numenv1connect.HostVaultServiceReadCacheProcedure, "ReadCache", cache.ReadCache)
-	addUnary(r, numenv1connect.HostVaultServiceWriteCacheProcedure, "WriteCache", cache.WriteCache)
-	addUnary(r, numenv1connect.HostVaultServiceAddLinksProcedure, "AddLinks", arrange.AddLinks)
-	addUnary(r, numenv1connect.HostVaultServiceWriteFrontmatterProcedure, "WriteFrontmatter", arrange.WriteFrontmatter)
-	addUnary(r, numenv1connect.HostVaultServiceUpdateLinksProcedure, "UpdateLinks", arrange.UpdateLinks)
-	addUnary(r, numenv1connect.HostVaultServiceRemoveLinksProcedure, "RemoveLinks", arrange.RemoveLinks)
-	addUnary(r, numenv1connect.HostVaultServiceGetVaultProblemsProcedure, "GetVaultProblems", arrange.GetVaultProblems)
-	addUnary(r, numenv1connect.HostVaultServiceRenameNoteProcedure, "RenameNote", arrange.RenameNote)
-	addUnary(r, numenv1connect.HostVaultServiceMoveNotesProcedure, "MoveNotes", arrange.MoveNotes)
-	addUnary(r, numenv1connect.HostVaultServiceRemoveNotesProcedure, "RemoveNotes", arrange.RemoveNotes)
-	addUnary(r, numenv1connect.HostVaultServiceAddVaultProcedure, "AddVault", vaults.AddVault)
-	addUnary(r, numenv1connect.HostVaultServiceRenameVaultProcedure, "RenameVault", vaults.RenameVault)
-	addUnary(r, numenv1connect.HostVaultServiceRemoveVaultProcedure, "RemoveVault", vaults.RemoveVault)
-	addUnary(r, numenv1connect.HostVaultServiceOpenVaultProcedure, "OpenVault", vaults.OpenVault)
-	return "/" + numenv1connect.HostVaultServiceName + "/", r
+	absent := &absentCalls{base}
+
+	vault := newRouter(v1.File_numen_v1_hostvault_proto, numenv1connect.HostVaultServiceName, options)
+	addUnary(vault, numenv1connect.HostVaultServiceGetHostVaultProcedure, "GetHostVault", files.GetHostVault)
+	addUnary(vault, numenv1connect.HostVaultServiceIndexVaultProcedure, "IndexVault", files.IndexVault)
+	addStream(vault, numenv1connect.HostVaultServiceWatchIndexChangesProcedure, "WatchIndexChanges", watch.WatchIndexChanges)
+	addUnary(vault, numenv1connect.HostVaultServiceLockVaultProcedure, "LockVault", files.LockVault)
+	addUnary(vault, numenv1connect.HostVaultServiceUnlockVaultProcedure, "UnlockVault", files.UnlockVault)
+	addUnary(vault, numenv1connect.HostVaultServiceListParseProblemsProcedure, "ListParseProblems", arrange.ListParseProblems)
+	addUnary(vault, numenv1connect.HostVaultServiceListVaultProblemsProcedure, "ListVaultProblems", arrange.ListVaultProblems)
+	addUnary(vault, numenv1connect.HostVaultServicePutAbsentFilesProcedure, "PutAbsentFiles", absent.PutAbsentFiles)
+	addUnary(vault, numenv1connect.HostVaultServiceListAbsentFilesProcedure, "ListAbsentFiles", absent.ListAbsentFiles)
+	addUnary(vault, numenv1connect.HostVaultServiceFillFileProcedure, "FillFile", absent.FillFile)
+	addUnary(vault, numenv1connect.HostVaultServiceEvictFileProcedure, "EvictFile", absent.EvictFile)
+	vault.mount(mux)
+
+	list := newRouter(v1.File_numen_v1_vaults_proto, numenv1connect.VaultsServiceName, options)
+	addUnary(list, numenv1connect.VaultsServiceListVaultsProcedure, "ListVaults", vaults.ListVaults)
+	addUnary(list, numenv1connect.VaultsServiceAddVaultProcedure, "AddVault", vaults.AddVault)
+	addUnary(list, numenv1connect.VaultsServiceRenameVaultProcedure, "RenameVault", vaults.RenameVault)
+	addUnary(list, numenv1connect.VaultsServiceRemoveVaultProcedure, "RemoveVault", vaults.RemoveVault)
+	addUnary(list, numenv1connect.VaultsServiceOpenVaultProcedure, "OpenVault", vaults.OpenVault)
+	list.mount(mux)
+
+	mountDocuments(mux, options, files, lookups, arrange, cache)
+}
+
+func mountDocuments(
+	mux *http.ServeMux, options []connect.HandlerOption,
+	files *filesCalls, lookups *lookupsCalls, arrange *arrangeCalls, cache *cacheCalls,
+) {
+	file := newRouter(v1.File_numen_v1_hostfile_proto, numenv1connect.HostFileServiceName, options)
+	addUnary(file, numenv1connect.HostFileServiceStatFileProcedure, "StatFile", files.StatFile)
+	addUnary(file, numenv1connect.HostFileServiceReadFileProcedure, "ReadFile", files.ReadFile)
+	addUnary(file, numenv1connect.HostFileServiceWriteFileProcedure, "WriteFile", files.WriteFile)
+	addUnary(file, numenv1connect.HostFileServiceCreateFileProcedure, "CreateFile", files.CreateFile)
+	addUnary(file, numenv1connect.HostFileServiceScanFilesProcedure, "ScanFiles", files.ScanFiles)
+	addUnary(file, numenv1connect.HostFileServiceListFileChangesProcedure, "ListFileChanges", lookups.ListFileChanges)
+	addUnary(file, numenv1connect.HostFileServiceMoveFileProcedure, "MoveFile", files.MoveFile)
+	addUnary(file, numenv1connect.HostFileServiceRemoveFileProcedure, "RemoveFile", files.RemoveFile)
+	addUnary(file, numenv1connect.HostFileServiceReadFileRangeProcedure, "ReadFileRange", files.ReadFileRange)
+	addUnary(file, numenv1connect.HostFileServicePlaceFileProcedure, "PlaceFile", files.PlaceFile)
+	file.mount(mux)
+
+	note := newRouter(v1.File_numen_v1_hostnote_proto, numenv1connect.HostNoteServiceName, options)
+	addUnary(note, numenv1connect.HostNoteServiceListNoteRefsProcedure, "ListNoteRefs", lookups.ListNoteRefs)
+	addUnary(note, numenv1connect.HostNoteServiceListNoteTypesProcedure, "ListNoteTypes", lookups.ListNoteTypes)
+	addUnary(note, numenv1connect.HostNoteServiceListNamedPathsProcedure, "ListNamedPaths", lookups.ListNamedPaths)
+	addUnary(note, numenv1connect.HostNoteServiceListPathsOfTypeProcedure, "ListPathsOfType", lookups.ListPathsOfType)
+	addUnary(note, numenv1connect.HostNoteServiceReadFrontmatterProcedure, "ReadFrontmatter", lookups.ReadFrontmatter)
+	addUnary(note, numenv1connect.HostNoteServiceWriteFrontmatterProcedure, "WriteFrontmatter", arrange.WriteFrontmatter)
+	addUnary(note, numenv1connect.HostNoteServiceRenameNoteProcedure, "RenameNote", arrange.RenameNote)
+	addUnary(note, numenv1connect.HostNoteServiceMoveNotesProcedure, "MoveNotes", arrange.MoveNotes)
+	addUnary(note, numenv1connect.HostNoteServiceRemoveNotesProcedure, "RemoveNotes", arrange.RemoveNotes)
+	note.mount(mux)
+
+	link := newRouter(v1.File_numen_v1_hostlink_proto, numenv1connect.HostLinkServiceName, options)
+	addUnary(link, numenv1connect.HostLinkServiceListLinksProcedure, "ListLinks", lookups.ListLinks)
+	addUnary(link, numenv1connect.HostLinkServiceListBacklinksProcedure, "ListBacklinks", lookups.ListBacklinks)
+	addUnary(link, numenv1connect.HostLinkServiceResolveLinksProcedure, "ResolveLinks", lookups.ResolveLinks)
+	addUnary(link, numenv1connect.HostLinkServiceAddLinksProcedure, "AddLinks", arrange.AddLinks)
+	addUnary(link, numenv1connect.HostLinkServiceUpdateLinksProcedure, "UpdateLinks", arrange.UpdateLinks)
+	addUnary(link, numenv1connect.HostLinkServiceRemoveLinksProcedure, "RemoveLinks", arrange.RemoveLinks)
+	link.mount(mux)
+
+	cacheRouter := newRouter(v1.File_numen_v1_hostcache_proto, numenv1connect.HostCacheServiceName, options)
+	addUnary(cacheRouter, numenv1connect.HostCacheServiceReadCacheProcedure, "ReadCache", cache.ReadCache)
+	addUnary(cacheRouter, numenv1connect.HostCacheServiceWriteCacheProcedure, "WriteCache", cache.WriteCache)
+	cacheRouter.mount(mux)
 }

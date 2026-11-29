@@ -49,7 +49,7 @@ func TestALinkedHandlerAnswersWithTheTokenOfItsVariables(t *testing.T) {
 
 // A linked handler takes its token from its variables alone.
 func TestALinkedHandlerReadsNoTokenFromTheEnvironment(t *testing.T) {
-	t.Setenv(tokenVar, "process-token")
+	t.Setenv(hostcall.PluginTokenEnv, "process-token")
 	handler, err := NewLinkedHandler(map[string]string{}, func(*Server) error { return nil })
 	if err == nil || handler != nil {
 		t.Fatalf("NewLinkedHandler with no token = %v, %v; want empty auth token and nil handler", handler, err)
@@ -72,8 +72,8 @@ func TestALinkedHandlerWhoseMountFailsIsNotMade(t *testing.T) {
 func TestALinkedHandlerRunsItsClosersWhenTheHostShutsItDown(t *testing.T) {
 	var closed []string
 	handler, err := NewLinkedHandler(map[string]string{tokenVar: "linked-token"}, func(s *Server) error {
-		s.OnClose(func() error { closed = append(closed, "first"); return nil })
-		s.OnClose(func() error { closed = append(closed, "second"); return nil })
+		s.AddCloser(func() error { closed = append(closed, "first"); return nil })
+		s.AddCloser(func() error { closed = append(closed, "second"); return nil })
 		return nil
 	})
 	if err != nil {
@@ -98,7 +98,7 @@ func TestALinkedHandlerRunsItsClosersWhenTheHostShutsItDown(t *testing.T) {
 func TestALinkedHandlerWhoseMountFailsClosesWhatItAdded(t *testing.T) {
 	closed := false
 	_, err := NewLinkedHandler(map[string]string{tokenVar: "linked-token"}, func(s *Server) error {
-		s.OnClose(func() error { closed = true; return nil })
+		s.AddCloser(func() error { closed = true; return nil })
 		return errors.New("the backend cannot start")
 	})
 	if err == nil || !closed {
@@ -111,9 +111,9 @@ func TestALinkedHandlerWhoseMountFailsClosesWhatItAdded(t *testing.T) {
 func TestCloseJoinsTheErrorsOfItsClosers(t *testing.T) {
 	first, second := errors.New("first failed"), errors.New("second failed")
 	s := New(withPort(0), withToken("close-token"))
-	s.OnClose(func() error { return first })
-	s.OnClose(func() error { return nil })
-	s.OnClose(func() error { return second })
+	s.AddCloser(func() error { return first })
+	s.AddCloser(func() error { return nil })
+	s.AddCloser(func() error { return second })
 
 	err := s.Close()
 
@@ -130,7 +130,7 @@ func TestALinkedHandlerReturnsTheCloseErrorOfAFailedMount(t *testing.T) {
 	mountErr, closeErr := errors.New("mount failed"), errors.New("close failed")
 
 	_, err := NewLinkedHandler(map[string]string{tokenVar: "linked-token"}, func(s *Server) error {
-		s.OnClose(func() error { return closeErr })
+		s.AddCloser(func() error { return closeErr })
 		return mountErr
 	})
 
@@ -141,7 +141,7 @@ func TestALinkedHandlerReturnsTheCloseErrorOfAFailedMount(t *testing.T) {
 
 func TestLinkedHostEndpointsAreIsolatedFromTheProcess(t *testing.T) {
 	t.Setenv(hostcall.HostPortEnv, "8100")
-	t.Setenv(tokenVar, "process-token")
+	t.Setenv(hostcall.PluginTokenEnv, "process-token")
 	process := New()
 	linked := func(vars map[string]string) *Server {
 		t.Helper()

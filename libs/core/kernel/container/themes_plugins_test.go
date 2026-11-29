@@ -155,15 +155,15 @@ func TestAStoredThemeOfADisabledPluginFallsBackToTheDefault(t *testing.T) {
 	}
 	written, err := service.WriteAppearance(t.Context(),
 		connect.NewRequest(&v1.WriteAppearanceRequest{Name: name, Mode: v1.Mode_MODE_SYSTEM}))
-	if err != nil || written.Msg.GetError() != "" {
+	if err != nil || written.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("written: %v %v", written, err)
 	}
 	cfg.Preferences.Configuration.SetSettings(map[string]map[string]any{themesPluginID: {"enabled": false}})
 
 	answer, err := service.ListThemes(t.Context(), connect.NewRequest(&v1.ListThemesRequest{}))
 
-	if err != nil || answer.Msg.GetApplied() != "preset:numen" {
-		t.Errorf("applied = %q, error = %v", answer.Msg.GetApplied(), err)
+	if err != nil || answer.Msg.GetAppliedTheme() != "preset:numen" {
+		t.Errorf("applied = %q, error = %v", answer.Msg.GetAppliedTheme(), err)
 	}
 	if len(said) == 0 || !strings.Contains(said[len(said)-1], name) {
 		t.Errorf("said %v", said)

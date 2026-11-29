@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { LicenseClient } from '@numen/core-client'
-import type { Result } from '@/shared/lib/result'
+import type { Result } from '@numen/result'
 import type { LicenseFailure, LicenseInfo } from '../lib/types'
 import { createLicenseApi } from '../api/licenses'
 import { createLicenseStore } from './licenses'
@@ -36,8 +36,8 @@ const createSampleLicense = (overrides: Partial<LicenseInfo> = {}): LicenseInfo 
   keyHint: '',
   activeProvider: '',
   instanceName: '',
-  expiresAt: '',
-  verifiedAt: '',
+  expiresUnixMs: 0,
+  verifiedUnixMs: 0,
   ...overrides,
 })
 
@@ -97,8 +97,7 @@ describe('createLicenseStore', () => {
   it('translates activation refusals to user messages', async () => {
     const { store } = createStore(
       createClient({
-        activate: () =>
-          Promise.resolve(asFailure({ errorCode: 'invalid_key', detail: 'bad key' })),
+        activate: () => Promise.resolve(asFailure({ error: 'invalidKey', message: 'bad key' })),
       }),
     )
 

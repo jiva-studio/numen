@@ -12,18 +12,18 @@ import (
 	"sync"
 	"time"
 
+	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/security"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/storage"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 // Launcher is a function that spawns a plugin process and provides its stdout stream.
-type Launcher func(ctx context.Context, p manifest.Discovered, port int, token string) (*os.Process, io.ReadCloser, error)
+type Launcher func(ctx context.Context, p manifest.DiscoveredPlugin, port int, token string) (*os.Process, io.ReadCloser, error)
 
 // BuiltIn is what serves the backend of a plugin linked into the binary, from the variables a launched
 // process of it is given.
@@ -33,7 +33,7 @@ type BuiltIn struct {
 
 // Launch is what a start of a plugin needs to know of it, and the first lease on it.
 type Launch struct {
-	Plugin       manifest.Discovered
+	Plugin       manifest.DiscoveredPlugin
 	BuiltIn      *BuiltIn
 	Requirements []manifest.DependencyRequirement
 	VaultPath    string
@@ -54,13 +54,15 @@ type processTable interface {
 
 // launchServices is what a start of a process reads of the services the host gives the plugins.
 type launchServices interface {
-	GetDependencies() pluginport.DependencyRegistry
+	GetDependencies() Dependencies
 	OpenHostEndpoint(ctx context.Context) (int, error)
 }
 
 // Processes starts the process of a plugin, or the handler of a built-in one, and holds the pipes it
 // opened for the process until the process exits.
 type Processes struct {
+	Output OutputLog
+
 	sups     processTable
 	clock    machineport.Clock
 	report   func(error)
@@ -216,21 +218,21 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 	plug := launch.Plugin
 	token, err := transport.GenerateAuthToken()
 	if err != nil {
-		return NoEndpoint(), fmt.Errorf("generate token: %w", err)
+		return CreateNoEndpoint(), fmt.Errorf("generate token: %w", err)
 	}
 	if token == "" {
-		return NoEndpoint(), errors.New("empty auth token")
+		return CreateNoEndpoint(), errors.New("empty auth token")
 	}
 	launcher := p.getLauncher()
 	if launcher == nil {
-		launcher = func(ctx context.Context, _ manifest.Discovered, port int, token string) (*os.Process, io.ReadCloser, error) {
+		launcher = func(ctx context.Context, _ manifest.DiscoveredPlugin, port int, token string) (*os.Process, io.ReadCloser, error) {
 			return p.launchDefault(ctx, launch, port, token)
 		}
 	}
 
 	proc, stdout, err := launcher(ctx, plug, 0, token)
 	if err != nil {
-		return NoEndpoint(), fmt.Errorf("launch plugin %s: %w", plug.Manifest.ID, err)
+		return CreateNoEndpoint(), fmt.Errorf("launch plugin %s: %w", plug.Manifest.ID, err)
 	}
 
 	handshake, err := p.waitForReady(ctx, stdout)
@@ -239,13 +241,11 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 	}
 	if err != nil {
 		p.cleanupAbortedProcess(proc, stdout, plug.Manifest.ID)
-		return NoEndpoint(), fmt.Errorf("handshake plugin %s: %w", plug.Manifest.ID, err)
+		return CreateNoEndpoint(), fmt.Errorf("handshake plugin %s: %w", plug.Manifest.ID, err)
 	}
 
 	go func() {
-		if _, err := io.Copy(io.Discard, stdout); err != nil && !errors.Is(err, os.ErrClosed) {
-			p.report(fmt.Errorf("read output of plugin %s: %w", plug.Manifest.ID, err))
-		}
+		forwardOutput(stdout, p.Output.get(), plug.Manifest.ID, domainlogs.LevelInfo)
 		closeResource(p.report, "stdout of plugin "+plug.Manifest.ID, stdout)
 	}()
 
@@ -254,23 +254,23 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 	if err := transport.CheckPluginProtocol(ctx, p.sups.Clients().Get(endpoint), plug.Manifest, endpoint); err != nil {
 		p.sups.Clients().Remove(token)
 		p.cleanupAbortedProcess(proc, stdout, plug.Manifest.ID)
-		return NoEndpoint(), err
+		return CreateNoEndpoint(), err
 	}
 
 	err = p.sups.AttachProcess(ctx, ProcessAttachment{
 		PluginID: plug.Manifest.ID, Supervisor: sup, Process: proc, Endpoint: endpoint,
 		Listeners: handshake.Listeners, Now: p.clock.Now(),
-		OnExit: func() { p.CloseStdin(plug.Manifest.ID, proc.Pid) },
-		Lease:  launch.Lease,
+		HandleExit: func() { p.CloseStdin(plug.Manifest.ID, proc.Pid) },
+		Lease:      launch.Lease,
 	})
 	if err != nil {
 		p.cleanupAbortedProcess(proc, stdout, plug.Manifest.ID)
-		return NoEndpoint(), err
+		return CreateNoEndpoint(), err
 	}
 	return endpoint, nil
 }
 
-func resolvePluginBinary(plug manifest.Discovered) (string, error) {
+func resolvePluginBinary(plug manifest.DiscoveredPlugin) (string, error) {
 	if plug.Manifest.Backend.Entrypoint == "" {
 		return "", security.ErrEmptyEntrypoint
 	}
@@ -318,27 +318,28 @@ func (p *Processes) launchDefault(ctx context.Context, launch Launch, port int, 
 		return nil, nil, errors.Join(fmt.Errorf("pipe stdout: %w", err), stdin.Close())
 	}
 
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		return nil, nil, errors.Join(fmt.Errorf("pipe stderr: %w", err), stdin.Close(), stdout.Close())
+	}
+
 	if err := process.HideInheritedFiles(); err != nil {
-		return nil, nil, errors.Join(fmt.Errorf("hide inherited files: %w", err), stdin.Close(), stdout.Close())
+		return nil, nil, errors.Join(fmt.Errorf("hide inherited files: %w", err), stdin.Close(), stdout.Close(), stderr.Close())
 	}
 	// A failed Start has closed both pipes already.
 	if err := p.starter.Start(cmd); err != nil {
 		return nil, nil, fmt.Errorf("start %s: %w", binPath, err)
 	}
 
-	if err := process.SetNice(cmd.Process.Pid, p.getNice()); err != nil {
+	if err := process.SetNice(cmd.Process.Pid, p.getNice()); err != nil && !errors.Is(err, process.ErrNiceDenied) {
 		p.report(fmt.Errorf("set priority of %s: %w", plug.Manifest.ID, err))
 	}
-	if _, err := io.WriteString(stdin, token+"\n"); err != nil {
-		killProcess(p.report, cmd.Process, plug.Manifest.ID)
-		return nil, nil, errors.Join(fmt.Errorf("write token: %w", err), stdin.Close(), stdout.Close())
-	}
-
 	if err := process.ApplyLimits(cmd.Process.Pid, p.GetProcessLimits()); err != nil {
 		killProcess(p.report, cmd.Process, plug.Manifest.ID)
 		return nil, nil, errors.Join(fmt.Errorf("apply process limits: %w", err), stdin.Close(), stdout.Close())
 	}
 
+	go forwardOutput(stderr, p.Output.get(), plug.Manifest.ID, domainlogs.LevelWarning)
 	p.HoldStdin(plug.Manifest.ID, cmd.Process.Pid, stdin)
 	return cmd.Process, stdout, nil
 }

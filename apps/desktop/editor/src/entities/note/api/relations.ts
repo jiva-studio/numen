@@ -2,7 +2,8 @@
  * The calls of the note service that read and write connections between notes.
  */
 import type { VaultRelations } from '@numen/plugin-loader'
-import { findErrorCode, asFailure, asValue, type Result } from '@numen/core-client'
+import { findErrorCode } from '@numen/core-client'
+import { asFailure, asValue, type Result } from '@numen/result'
 import type { WindowClients } from '@/shared/api/clients'
 import type { LinkApi } from './notes'
 import {
@@ -40,14 +41,14 @@ export const createRelations = (
         await notes.saveConnection({ connection: mapConnectionToWire(connection) }),
       ),
     ),
-  removeSide: async (from, to, type = '') =>
-    toResult(findErrorCode(await notes.removeSide({ path: from, to, type }))),
-  removeConnection: async (first, second, type = '') =>
-    toResult(findErrorCode(await notes.removeConnection({ first, second, type }))),
+  deleteConnectionSide: async (from, to, type = '') =>
+    toResult(findErrorCode(await notes.deleteConnectionSide({ path: from, to, type }))),
+  deleteConnection: async (first, second, type = '') =>
+    toResult(findErrorCode(await notes.deleteConnection({ first, second, type }))),
   join: async (from, to, side) =>
     toResult(
       findRelationError(
-        await notes.joinNotes({
+        await notes.createConnectionSide({
           from,
           to,
           side: {

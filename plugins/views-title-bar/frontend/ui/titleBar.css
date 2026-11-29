@@ -1,18 +1,19 @@
-/* The bar keeps its size at every interface scale, like the native title bar beside it: each length is
-   divided by the scale, which the root font size multiplies back in. */
+/* The bar keeps its size at every interface scale, like the native title bar beside it: every length is
+   a window chrome token. */
 .title-bar {
-  --bar-height: calc(2rem / var(--numen-interface-scale));
-  --bar-text: calc(0.8125rem / var(--numen-interface-scale));
-  --group-gap: calc(0.5rem / var(--numen-interface-scale));
-  --button-width: calc(2rem / var(--numen-interface-scale));
-  --button-pad-inline: calc(0.5rem / var(--numen-interface-scale));
-  --title-pad-inline: calc(0.75rem / var(--numen-interface-scale));
-  --focus-ring-width: calc(0.0625rem / var(--numen-interface-scale));
+  --bar-height: calc(2 * var(--numen-chrome-unit));
+  --bar-text: var(--numen-chrome-text-2);
+  --group-gap: calc(0.5 * var(--numen-chrome-unit));
+  --button-width: calc(2 * var(--numen-chrome-unit));
+  --button-pad-inline: calc(0.5 * var(--numen-chrome-unit));
+  --title-pad-inline: calc(0.75 * var(--numen-chrome-unit));
+  --focus-ring-width: calc(0.0625 * var(--numen-chrome-unit));
   display: flex;
   align-items: stretch;
   box-sizing: border-box;
   height: var(--bar-height);
   min-height: var(--bar-height);
+  padding-top: var(--numen-window-edge);
   background: var(--numen-titlebar);
   border-bottom: 1px solid var(--numen-rule);
   color: var(--numen-ink);
@@ -32,7 +33,6 @@
    columns keep clear of them with padding. */
 .title-bar__start {
   position: relative;
-  top: var(--numen-window-edge);
   display: grid;
   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
@@ -147,4 +147,20 @@
 
 .title-bar__title--trigger:focus-visible {
   box-shadow: inset 0 0 0 var(--focus-ring-width) var(--numen-accent);
+}
+
+/* The mark before the name of a vault: a folder on this device, a cloud off it. */
+.title-bar__vault-icon {
+  --size: calc(1.25 * var(--numen-chrome-unit));
+  flex: none;
+  inline-size: var(--size);
+  block-size: var(--size);
+  color: var(--numen-hushed);
+}
+
+/* The size of a vault in the cloud, at the end of its row. */
+.title-bar__vault-size {
+  flex: none;
+  font-size: var(--numen-chrome-text-1);
+  color: var(--numen-hushed);
 }

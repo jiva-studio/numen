@@ -34,9 +34,9 @@ type Parts struct {
 	Repository connectionport.Repository
 	Types      connectionport.Types
 	Keys       pluginport.KeyStore
-	Uses       connectionport.Uses
-	Detected   connectionport.Detected
-	Titles     connectionport.OperationTitles
+	Uses       connection.Uses
+	Detected   connectionport.DetectedConnections
+	Titles     connection.OperationTitles
 }
 
 // New returns the use cases over the parts. newID makes the id of a new connection.

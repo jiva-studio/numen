@@ -24,30 +24,35 @@ const everyFieldManifest = `{
 	"id": "org.example.full", "name": "Full", "version": "1.2.3", "protocol": 1, "description": "d", "isOffByDefault": true,
 	"capabilities": ["tools"], "targets": ["desktop.editor"], "activationEvents": ["onIndexChanged"],
 	"permissions": ["vault:read"],
-	"dependencies": [{"id": "weights", "kind": "model", "version": "1", "sourceUrl": "https://example.org/w",
-		"checksumSha256": "0000000000000000000000000000000000000000000000000000000000000000", "metadata": {"k": "v"}},
-		{"id": "lib", "kind": "runtime", "sources": [{"platform": "linux/amd64", "sourceUrl": "https://example.org/l.tgz",
+	"dependencies": [{"id": "weights", "kind": "model", "version": "1", "sourceUrl": "https://example.org/w", "sourceUrls": ["https://example.org/w"],
+		"checksumSha256": "0000000000000000000000000000000000000000000000000000000000000000", "sizeBytes": 4096, "metadata": {"k": "v"}},
+		{"id": "lib", "kind": "runtime", "sources": [{"platform": "linux/amd64", "sourceUrl": "https://example.org/l.tgz", "sourceUrls": ["https://example.org/l.tgz"],
 			"checksumSha256": "1111111111111111111111111111111111111111111111111111111111111111", "archiveMember": "l.so", "memberSha256": "2222222222222222222222222222222222222222222222222222222222222222"}],
 			"environment": ["GPU_*", "LIB_PATH"], "search": ["/opt/l/l.so*"]}],
-	"backend": {"entrypoint": "bin/full", "idleStopSeconds": 600},
+	"backend": {"entrypoint": "bin/full", "idleStopSeconds": 600, "lifecycle": "onDemand", "requires": ["identity"]},
 	"frontend": {},
 	"settings": [
-		{"key": "mode", "type": "enum", "title": "Mode", "description": "d", "details": "dd", "default": "a", "palette": true, "icon": "gauge",
+		{"key": "mode", "type": "enum", "title": "Mode", "description": "d", "details": "dd", "group": "g", "default": "a", "palette": true, "icon": "gauge",
 			"options": ["a", {"value": "b", "title": "B", "detail": "d", "dependencies": ["weights"], "when": "app.platform != 'darwin'"}],
 			"min": 1, "max": 2, "step": 1, "accept": [".txt"], "multiple": true},
 		{"key": "sub", "type": "enum", "title": "Sub", "optionsBy": {"setting": "mode", "options": {"a": ["x"], "b": ["y"]}},
 			"when": {"setting": "mode", "is": ["a"]}},
 		{"key": "theme", "type": "enum", "title": "Theme", "optionsFrom": "themes", "preview": true},
 		{"key": "token", "type": "string", "title": "Token", "generate": "token"},
-		{"key": "rows", "type": "connections", "title": "Rows", "operations": ["llm.complete"], "max": 2, "discover": true}
+		{"key": "rows", "type": "connections", "title": "Rows", "operations": ["llm.complete"], "max": 2, "discover": true},
+		{"key": "folders", "type": "list", "title": "Folders", "default": ["templates", "archive/old"]}
 	],
 	"services": ["numen.v1.Full"],
-	"settingsViews": [{"id": "v", "title": "V"}],
+	"settingsTabs": [{"id": "t", "title": "T"}],
+	"settingsViews": [{"id": "v", "title": "V", "page": "identity", "tab": "t"}],
+	"settingGroups": [{"id": "g", "title": "G"}],
 	"contributes": {"commands": [{"id": "task.run", "title": "Run", "icon": "play",
 		"when": "target.contentType.startsWith('audio/')",
 		"permission": "vault:read",
 		"arguments": [{"name": "n", "title": "N", "type": "number", "required": false},
-			{"name": "m", "title": "M", "type": "number", "required": true}]}],
+			{"name": "m", "title": "M", "type": "number", "required": true}],
+		"answers": {"keeps": "Keep", "retainedNotice": "Nothing changes", "action": "Run it", "detail": "On"}},
+		{"id": "task.erase", "title": "Erase", "warns": {"action": "Erase", "detail": "For good", "back": "Type the name"}}],
 		"tabKinds": [{"kind": "full", "title": "Full", "icon": "gauge", "when": "target.noteType == 'full'", "rank": "alternate", "isNoteEditor": true}], "feature": "full tabs", "category": "views",
 		"themes": [{"id": "full-dark", "name": "Full Dark", "appearance": "dark", "file": "themes/full-dark.css"}],
 		"handlers": [{"command": "app:file.createText", "title": "Transcribe", "when": "target.contentType.startsWith('audio/')"}],
@@ -59,10 +64,12 @@ const everyFieldManifest = `{
 		"slots": [{"slot": "titleBar.commands", "command": "task.run", "group": "run", "order": 1, "values": {"n": "3"}},
 			{"slot": "titleBar", "view": "bar"},
 			{"slot": "fileTree.context", "submenu": "full.new", "title": "New", "icon": "plus", "when": "target.isFolder"}],
-		"listeners": [{"name": "mcp", "port": 3333, "protocol": "tcp"}, {"name": "console", "portSetting": "mode", "protocol": "tcp"}],
+		"slotPoints": [{"slot": "full.row", "title": "A row", "menu": true}],
+		"listeners": [{"name": "mcp", "port": 3333}, {"name": "console", "portSetting": "mode"}],
 		"keybindings": [{"key": "mod+shift+r", "command": "task.run", "values": {"n": "3"}, "when": "window.isVaultOpen"}],
 		"viewCapabilities": ["conversation"],
 		"dropHandlers": [{"types": ["text/uri-list"]}],
+		"editor": {"extensions": [{"id": "highlight", "title": "Highlight", "description": "Marks words in the note"}]},
 		"connectionTypes": [{"id": "svc", "title": "Service", "description": "d", "operations": ["llm.complete", "llm.models"], "rowFields": [
 			{"key": "model", "type": "enum", "title": "Model", "optionsFrom": "llm.models"}], "fields": [
 			{"key": "baseUrl", "type": "string", "title": "Address", "description": "d", "isAddress": true, "fixedValue": "https://svc.example/v1"},
@@ -161,8 +168,11 @@ func TestTheSampleManifestIsReadWithEveryFieldMapped(t *testing.T) {
 			t.Errorf("%s holds its zero value in every instance of the sample: a mapping for it is untested", name)
 		}
 	}
-	if len(m.Settings) != 5 || len(m.Settings[1].OptionsBy.Options["a"]) != 1 || m.Settings[1].OptionsBy.Options["a"][0].Value != "x" {
+	if len(m.Settings) != 6 || len(m.Settings[1].OptionsBy.Options["a"]) != 1 || m.Settings[1].OptionsBy.Options["a"][0].Value != "x" {
 		t.Errorf("optionsBy = %+v", m.Settings)
+	}
+	if !reflect.DeepEqual(m.Settings[5].Default, []any{"templates", "archive/old"}) {
+		t.Errorf("the default of the list setting = %#v", m.Settings[5].Default)
 	}
 	if len(m.Contributes.NoteTypes) != 1 || m.Contributes.NoteTypes[0].Headings == nil || !slices.Equal(*m.Contributes.NoteTypes[0].Headings, []int{1, 2}) ||
 		!slices.Equal(m.Contributes.NoteTypes[0].IDHeadingLevels, []int{3}) {

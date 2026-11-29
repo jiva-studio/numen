@@ -4,16 +4,7 @@
 // 	protoc        (unknown)
 // source: numen/v1/shared.proto
 
-// The types three or more services hold.
-//
-// A type enters only when three services already use it. Two holding one type
-// is a coincidence; three is a shape. Everything else stays in the file of the
-// service that answers with it, and the service that wants it imports that
-// file.
-//
-// Under any looser rule this fills with types nothing in particular owns, and a
-// type that arrives here early is one every service is written around
-// afterwards. It imports nothing, and it is what every other file imports.
+// Types shared by three or more services. Imports nothing.
 
 package numenv1
 
@@ -32,17 +23,13 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// ErrorCode is why a note could not be read or written.
-//
-// Every code is spelled in the window as the same word in camel case, and
-// three map differently: UNSPECIFIED is `unreadable` there, CONFLICT is
-// shown as a user prompt and not a message, and the window has one code of
-// its own for a core it could not connect to at all.
+// ErrorCode is why a served call did not succeed. The zero value means the call
+// succeeded.
 type ErrorCode int32
 
 const (
 	ErrorCode_ERROR_CODE_UNSPECIFIED ErrorCode = 0
-	// Nothing is at the path. A read says so; a write creates the file.
+	// The named resource, path, command, tool, search or entry does not exist.
 	ErrorCode_ERROR_CODE_NOT_FOUND ErrorCode = 1
 	// The file is in the vault and is not a note.
 	ErrorCode_ERROR_CODE_NOT_A_NOTE ErrorCode = 2
@@ -53,19 +40,119 @@ const (
 	// The prose opens with a frontmatter delimiter, so writing it would put a
 	// second block inside the first.
 	ErrorCode_ERROR_CODE_BODY_UNWRITABLE ErrorCode = 5
-	// The frontmatter cannot be read, so the note can be neither read nor written
-	// from here.
+	// The frontmatter or folder cannot be read.
 	ErrorCode_ERROR_CODE_UNREADABLE ErrorCode = 6
-	// A file is already where the note would go. Nothing is written there; a
-	// rename may already have written the note it was moving.
+	// A file, vault or connection with the same path or name already exists.
 	ErrorCode_ERROR_CODE_ALREADY_EXISTS ErrorCode = 7
 	// A note cannot be called this: the title leaves nothing a file can be named
 	// after, it is more than one line, or a heading would read it back as
 	// something else. Nothing is written.
 	ErrorCode_ERROR_CODE_INVALID_NAME ErrorCode = 8
-	// The file is no longer the one this caller read. Nothing was written, and
-	// the person chooses what happens to what they have.
-	ErrorCode_ERROR_CODE_CONFLICT ErrorCode = 13
+	// The resource changed since this caller read it.
+	ErrorCode_ERROR_CODE_CONFLICT ErrorCode = 9
+	// The host is showing no vault.
+	ErrorCode_ERROR_CODE_NO_VAULT ErrorCode = 10
+	// The path is outside the vault or the plugin's folder, or names no file.
+	ErrorCode_ERROR_CODE_OUTSIDE_VAULT ErrorCode = 11
+	// Another program holds the file.
+	ErrorCode_ERROR_CODE_LOCKED ErrorCode = 12
+	// The call failed for a reason with no code of its own; detail carries the
+	// error text.
+	ErrorCode_ERROR_CODE_INTERNAL ErrorCode = 13
+	// The call was cancelled before this note was changed: the note is as it was.
+	ErrorCode_ERROR_CODE_NOT_ATTEMPTED ErrorCode = 14
+	// An argument, field, key, version, floor, query or page token is invalid.
+	ErrorCode_ERROR_CODE_INVALID ErrorCode = 15
+	// The caller does not own the text version or tab.
+	ErrorCode_ERROR_CODE_NOT_OWNER ErrorCode = 16
+	// The plugin, provider or embedding model could not be started or reached.
+	ErrorCode_ERROR_CODE_UNAVAILABLE ErrorCode = 17
+	// The host has no window, or the target window is closed.
+	ErrorCode_ERROR_CODE_NO_WINDOW ErrorCode = 18
+	// The operation did not complete in time, or is no longer pending.
+	ErrorCode_ERROR_CODE_TIMEOUT ErrorCode = 19
+	// The operation was cancelled or superseded.
+	ErrorCode_ERROR_CODE_CANCELED ErrorCode = 20
+	// No connection row can serve the operation.
+	ErrorCode_ERROR_CODE_NO_CONNECTION ErrorCode = 21
+	// Every connection row failed or was set aside.
+	ErrorCode_ERROR_CODE_ALL_FAILED ErrorCode = 22
+	// The connection request is wrong in itself and stopped without trying
+	// another row.
+	ErrorCode_ERROR_CODE_STOPPED ErrorCode = 23
+	// The folder carries a vault identity already registered at another path.
+	ErrorCode_ERROR_CODE_VAULT_COPY ErrorCode = 24
+	// The folder lies inside a registered vault, or holds one.
+	ErrorCode_ERROR_CODE_VAULT_OVERLAPS ErrorCode = 25
+	// It is the only vault this installation holds.
+	ErrorCode_ERROR_CODE_LAST_VAULT ErrorCode = 26
+	// The vault is the one the window currently shows.
+	ErrorCode_ERROR_CODE_VAULT_CURRENT ErrorCode = 27
+	// This machine has no trash.
+	ErrorCode_ERROR_CODE_NO_TRASH ErrorCode = 28
+	// A tab has unsaved changes.
+	ErrorCode_ERROR_CODE_UNSAVED ErrorCode = 29
+	// The license key has used all of its machine slots.
+	ErrorCode_ERROR_CODE_ACTIVATION_LIMIT_REACHED ErrorCode = 30
+	// The license key has expired.
+	ErrorCode_ERROR_CODE_EXPIRED ErrorCode = 31
+	// The license key has been disabled or revoked by the provider.
+	ErrorCode_ERROR_CODE_DISABLED ErrorCode = 32
+	// The license key belongs to another product.
+	ErrorCode_ERROR_CODE_PRODUCT_MISMATCH ErrorCode = 33
+	// The key store failed or is absent on this machine.
+	ErrorCode_ERROR_CODE_KEY_STORE_FAILED ErrorCode = 34
+	// No installed and enabled plugin provides this connection type.
+	ErrorCode_ERROR_CODE_TYPE_UNAVAILABLE ErrorCode = 35
+	// The installation has no search model.
+	ErrorCode_ERROR_CODE_NO_MODEL ErrorCode = 36
+	// The recipe is not the one of the model in use.
+	ErrorCode_ERROR_CODE_RECIPE_MISMATCH ErrorCode = 37
+	// The call exceeds the allowed count or size limit.
+	ErrorCode_ERROR_CODE_LIMIT_EXCEEDED ErrorCode = 38
+	// The staged file does not have the hash the caller expected.
+	ErrorCode_ERROR_CODE_HASH_MISMATCH ErrorCode = 39
+	// A byte range is not one the file can give: a length outside 1 to 4194304 or a negative start.
+	ErrorCode_ERROR_CODE_INVALID_RANGE ErrorCode = 40
+	// The vault is read only for this caller: another plugin manages it. Nothing is written.
+	ErrorCode_ERROR_CODE_READ_ONLY ErrorCode = 41
+	// The file is listed and its bytes are not on this device.
+	ErrorCode_ERROR_CODE_FILE_ABSENT ErrorCode = 42
+	// A file with other content is already at the path of an absent file.
+	ErrorCode_ERROR_CODE_FILE_PRESENT ErrorCode = 43
+	// The file has changes that are not the content the call named. It is left as it is.
+	ErrorCode_ERROR_CODE_CHANGED ErrorCode = 44
+	// A set of words that is not 12 recovery words, or whose checksum fails.
+	ErrorCode_ERROR_CODE_INVALID_WORDS ErrorCode = 45
+	// A sheet with a wrong or unknown word, sheets of two kits, or one sheet entered twice.
+	ErrorCode_ERROR_CODE_INVALID_SHEETS ErrorCode = 46
+	// Fewer than two sheets.
+	ErrorCode_ERROR_CODE_NOT_ENOUGH_SHEETS ErrorCode = 47
+	// A proof that belongs to another account than this device.
+	ErrorCode_ERROR_CODE_OTHER_ACCOUNT ErrorCode = 48
+	// A device that holds no identity, or a call that needs one on a device with none.
+	ErrorCode_ERROR_CODE_NO_IDENTITY ErrorCode = 49
+	// A link already runs on this device.
+	ErrorCode_ERROR_CODE_LINK_ACTIVE ErrorCode = 50
+	// A call that needs a link finds none.
+	ErrorCode_ERROR_CODE_NO_LINK ErrorCode = 51
+	// A revoke that would leave the account with no device.
+	ErrorCode_ERROR_CODE_LAST_DEVICE ErrorCode = 52
+	// A revoke that was dropped because the device to revoke added a device.
+	ErrorCode_ERROR_CODE_REVOKE_RACED ErrorCode = 53
+	// A revoke of the device it was asked on.
+	ErrorCode_ERROR_CODE_NOT_ALLOWED_THIS_DEVICE ErrorCode = 54
+	// A call that the account does not allow a revoked device.
+	ErrorCode_ERROR_CODE_DEVICE_REVOKED ErrorCode = 55
+	// A restore that the server answered with a chain that does not contain the chain mark of the
+	// kit: older, or another history, or none. The restore is over; nothing was kept.
+	ErrorCode_ERROR_CODE_CHAIN_OUTDATED ErrorCode = 56
+	// A passphrase that does not open the key file.
+	ErrorCode_ERROR_CODE_WRONG_PASSPHRASE ErrorCode = 57
+	// A passphrase of no characters, or a choice of a passphrase that gives none.
+	ErrorCode_ERROR_CODE_EMPTY_PASSPHRASE ErrorCode = 58
+	// A text that is not the text of a QR code of a link.
+	ErrorCode_ERROR_CODE_LINK_TEXT_INVALID ErrorCode = 59
 )
 
 // Enum value maps for ErrorCode.
@@ -80,19 +167,119 @@ var (
 		6:  "ERROR_CODE_UNREADABLE",
 		7:  "ERROR_CODE_ALREADY_EXISTS",
 		8:  "ERROR_CODE_INVALID_NAME",
-		13: "ERROR_CODE_CONFLICT",
+		9:  "ERROR_CODE_CONFLICT",
+		10: "ERROR_CODE_NO_VAULT",
+		11: "ERROR_CODE_OUTSIDE_VAULT",
+		12: "ERROR_CODE_LOCKED",
+		13: "ERROR_CODE_INTERNAL",
+		14: "ERROR_CODE_NOT_ATTEMPTED",
+		15: "ERROR_CODE_INVALID",
+		16: "ERROR_CODE_NOT_OWNER",
+		17: "ERROR_CODE_UNAVAILABLE",
+		18: "ERROR_CODE_NO_WINDOW",
+		19: "ERROR_CODE_TIMEOUT",
+		20: "ERROR_CODE_CANCELED",
+		21: "ERROR_CODE_NO_CONNECTION",
+		22: "ERROR_CODE_ALL_FAILED",
+		23: "ERROR_CODE_STOPPED",
+		24: "ERROR_CODE_VAULT_COPY",
+		25: "ERROR_CODE_VAULT_OVERLAPS",
+		26: "ERROR_CODE_LAST_VAULT",
+		27: "ERROR_CODE_VAULT_CURRENT",
+		28: "ERROR_CODE_NO_TRASH",
+		29: "ERROR_CODE_UNSAVED",
+		30: "ERROR_CODE_ACTIVATION_LIMIT_REACHED",
+		31: "ERROR_CODE_EXPIRED",
+		32: "ERROR_CODE_DISABLED",
+		33: "ERROR_CODE_PRODUCT_MISMATCH",
+		34: "ERROR_CODE_KEY_STORE_FAILED",
+		35: "ERROR_CODE_TYPE_UNAVAILABLE",
+		36: "ERROR_CODE_NO_MODEL",
+		37: "ERROR_CODE_RECIPE_MISMATCH",
+		38: "ERROR_CODE_LIMIT_EXCEEDED",
+		39: "ERROR_CODE_HASH_MISMATCH",
+		40: "ERROR_CODE_INVALID_RANGE",
+		41: "ERROR_CODE_READ_ONLY",
+		42: "ERROR_CODE_FILE_ABSENT",
+		43: "ERROR_CODE_FILE_PRESENT",
+		44: "ERROR_CODE_CHANGED",
+		45: "ERROR_CODE_INVALID_WORDS",
+		46: "ERROR_CODE_INVALID_SHEETS",
+		47: "ERROR_CODE_NOT_ENOUGH_SHEETS",
+		48: "ERROR_CODE_OTHER_ACCOUNT",
+		49: "ERROR_CODE_NO_IDENTITY",
+		50: "ERROR_CODE_LINK_ACTIVE",
+		51: "ERROR_CODE_NO_LINK",
+		52: "ERROR_CODE_LAST_DEVICE",
+		53: "ERROR_CODE_REVOKE_RACED",
+		54: "ERROR_CODE_NOT_ALLOWED_THIS_DEVICE",
+		55: "ERROR_CODE_DEVICE_REVOKED",
+		56: "ERROR_CODE_CHAIN_OUTDATED",
+		57: "ERROR_CODE_WRONG_PASSPHRASE",
+		58: "ERROR_CODE_EMPTY_PASSPHRASE",
+		59: "ERROR_CODE_LINK_TEXT_INVALID",
 	}
 	ErrorCode_value = map[string]int32{
-		"ERROR_CODE_UNSPECIFIED":     0,
-		"ERROR_CODE_NOT_FOUND":       1,
-		"ERROR_CODE_NOT_A_NOTE":      2,
-		"ERROR_CODE_NOT_TEXT":        3,
-		"ERROR_CODE_TOO_LARGE":       4,
-		"ERROR_CODE_BODY_UNWRITABLE": 5,
-		"ERROR_CODE_UNREADABLE":      6,
-		"ERROR_CODE_ALREADY_EXISTS":  7,
-		"ERROR_CODE_INVALID_NAME":    8,
-		"ERROR_CODE_CONFLICT":        13,
+		"ERROR_CODE_UNSPECIFIED":              0,
+		"ERROR_CODE_NOT_FOUND":                1,
+		"ERROR_CODE_NOT_A_NOTE":               2,
+		"ERROR_CODE_NOT_TEXT":                 3,
+		"ERROR_CODE_TOO_LARGE":                4,
+		"ERROR_CODE_BODY_UNWRITABLE":          5,
+		"ERROR_CODE_UNREADABLE":               6,
+		"ERROR_CODE_ALREADY_EXISTS":           7,
+		"ERROR_CODE_INVALID_NAME":             8,
+		"ERROR_CODE_CONFLICT":                 9,
+		"ERROR_CODE_NO_VAULT":                 10,
+		"ERROR_CODE_OUTSIDE_VAULT":            11,
+		"ERROR_CODE_LOCKED":                   12,
+		"ERROR_CODE_INTERNAL":                 13,
+		"ERROR_CODE_NOT_ATTEMPTED":            14,
+		"ERROR_CODE_INVALID":                  15,
+		"ERROR_CODE_NOT_OWNER":                16,
+		"ERROR_CODE_UNAVAILABLE":              17,
+		"ERROR_CODE_NO_WINDOW":                18,
+		"ERROR_CODE_TIMEOUT":                  19,
+		"ERROR_CODE_CANCELED":                 20,
+		"ERROR_CODE_NO_CONNECTION":            21,
+		"ERROR_CODE_ALL_FAILED":               22,
+		"ERROR_CODE_STOPPED":                  23,
+		"ERROR_CODE_VAULT_COPY":               24,
+		"ERROR_CODE_VAULT_OVERLAPS":           25,
+		"ERROR_CODE_LAST_VAULT":               26,
+		"ERROR_CODE_VAULT_CURRENT":            27,
+		"ERROR_CODE_NO_TRASH":                 28,
+		"ERROR_CODE_UNSAVED":                  29,
+		"ERROR_CODE_ACTIVATION_LIMIT_REACHED": 30,
+		"ERROR_CODE_EXPIRED":                  31,
+		"ERROR_CODE_DISABLED":                 32,
+		"ERROR_CODE_PRODUCT_MISMATCH":         33,
+		"ERROR_CODE_KEY_STORE_FAILED":         34,
+		"ERROR_CODE_TYPE_UNAVAILABLE":         35,
+		"ERROR_CODE_NO_MODEL":                 36,
+		"ERROR_CODE_RECIPE_MISMATCH":          37,
+		"ERROR_CODE_LIMIT_EXCEEDED":           38,
+		"ERROR_CODE_HASH_MISMATCH":            39,
+		"ERROR_CODE_INVALID_RANGE":            40,
+		"ERROR_CODE_READ_ONLY":                41,
+		"ERROR_CODE_FILE_ABSENT":              42,
+		"ERROR_CODE_FILE_PRESENT":             43,
+		"ERROR_CODE_CHANGED":                  44,
+		"ERROR_CODE_INVALID_WORDS":            45,
+		"ERROR_CODE_INVALID_SHEETS":           46,
+		"ERROR_CODE_NOT_ENOUGH_SHEETS":        47,
+		"ERROR_CODE_OTHER_ACCOUNT":            48,
+		"ERROR_CODE_NO_IDENTITY":              49,
+		"ERROR_CODE_LINK_ACTIVE":              50,
+		"ERROR_CODE_NO_LINK":                  51,
+		"ERROR_CODE_LAST_DEVICE":              52,
+		"ERROR_CODE_REVOKE_RACED":             53,
+		"ERROR_CODE_NOT_ALLOWED_THIS_DEVICE":  54,
+		"ERROR_CODE_DEVICE_REVOKED":           55,
+		"ERROR_CODE_CHAIN_OUTDATED":           56,
+		"ERROR_CODE_WRONG_PASSPHRASE":         57,
+		"ERROR_CODE_EMPTY_PASSPHRASE":         58,
+		"ERROR_CODE_LINK_TEXT_INVALID":        59,
 	}
 )
 
@@ -136,6 +323,7 @@ type FileStat struct {
 	// The number of writes the vault had taken when the answer was made. Zero where the answer
 	// does not say.
 	Version       uint64 `protobuf:"varint,5,opt,name=version,proto3" json:"version,omitempty"`
+	IsNote        bool   `protobuf:"varint,6,opt,name=is_note,json=isNote,proto3" json:"is_note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -203,6 +391,13 @@ func (x *FileStat) GetVersion() uint64 {
 		return x.Version
 	}
 	return 0
+}
+
+func (x *FileStat) GetIsNote() bool {
+	if x != nil {
+		return x.IsNote
+	}
+	return false
 }
 
 // Range is a run of text, by where it begins and where it ends. What it counts
@@ -312,23 +507,111 @@ func (x *Bounds) GetMax() float64 {
 	return 0
 }
 
+// Option is one value a setting or connection field can take.
+type Option struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Value string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	// What a person reads for the value. Empty shows the value.
+	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// The heading the option is shown under. Empty is no heading.
+	Group string `protobuf:"bytes,3,opt,name=group,proto3" json:"group,omitempty"`
+	// What a person reads under the setting while the value is in force.
+	Detail string `protobuf:"bytes,4,opt,name=detail,proto3" json:"detail,omitempty"`
+	// The condition the option is offered under, as in the manifest. Empty offers it always.
+	When          string `protobuf:"bytes,5,opt,name=when,proto3" json:"when,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Option) Reset() {
+	*x = Option{}
+	mi := &file_numen_v1_shared_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Option) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Option) ProtoMessage() {}
+
+func (x *Option) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_shared_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Option.ProtoReflect.Descriptor instead.
+func (*Option) Descriptor() ([]byte, []int) {
+	return file_numen_v1_shared_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *Option) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *Option) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Option) GetGroup() string {
+	if x != nil {
+		return x.Group
+	}
+	return ""
+}
+
+func (x *Option) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *Option) GetWhen() string {
+	if x != nil {
+		return x.When
+	}
+	return ""
+}
+
 var File_numen_v1_shared_proto protoreflect.FileDescriptor
 
 const file_numen_v1_shared_proto_rawDesc = "" +
 	"\n" +
-	"\x15numen/v1/shared.proto\x12\bnumen.v1\"v\n" +
+	"\x15numen/v1/shared.proto\x12\bnumen.v1\"\x8f\x01\n" +
 	"\bFileStat\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x03R\x04size\x12\x14\n" +
 	"\x05mtime\x18\x03 \x01(\x03R\x05mtime\x12\x12\n" +
 	"\x04hash\x18\x04 \x01(\tR\x04hash\x12\x18\n" +
-	"\aversion\x18\x05 \x01(\x04R\aversion\"/\n" +
+	"\aversion\x18\x05 \x01(\x04R\aversion\x12\x17\n" +
+	"\ais_note\x18\x06 \x01(\bR\x06isNote\"/\n" +
 	"\x05Range\x12\x14\n" +
 	"\x05start\x18\x01 \x01(\x05R\x05start\x12\x10\n" +
 	"\x03end\x18\x02 \x01(\x05R\x03end\",\n" +
 	"\x06Bounds\x12\x10\n" +
 	"\x03min\x18\x01 \x01(\x01R\x03min\x12\x10\n" +
-	"\x03max\x18\x02 \x01(\x01R\x03max*\x9f\x02\n" +
+	"\x03max\x18\x02 \x01(\x01R\x03max\"v\n" +
+	"\x06Option\x12\x14\n" +
+	"\x05value\x18\x01 \x01(\tR\x05value\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
+	"\x05group\x18\x03 \x01(\tR\x05group\x12\x16\n" +
+	"\x06detail\x18\x04 \x01(\tR\x06detail\x12\x12\n" +
+	"\x04when\x18\x05 \x01(\tR\x04when*\xbe\r\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14ERROR_CODE_NOT_FOUND\x10\x01\x12\x19\n" +
@@ -339,7 +622,58 @@ const file_numen_v1_shared_proto_rawDesc = "" +
 	"\x15ERROR_CODE_UNREADABLE\x10\x06\x12\x1d\n" +
 	"\x19ERROR_CODE_ALREADY_EXISTS\x10\a\x12\x1b\n" +
 	"\x17ERROR_CODE_INVALID_NAME\x10\b\x12\x17\n" +
-	"\x13ERROR_CODE_CONFLICT\x10\rBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\x13ERROR_CODE_CONFLICT\x10\t\x12\x17\n" +
+	"\x13ERROR_CODE_NO_VAULT\x10\n" +
+	"\x12\x1c\n" +
+	"\x18ERROR_CODE_OUTSIDE_VAULT\x10\v\x12\x15\n" +
+	"\x11ERROR_CODE_LOCKED\x10\f\x12\x17\n" +
+	"\x13ERROR_CODE_INTERNAL\x10\r\x12\x1c\n" +
+	"\x18ERROR_CODE_NOT_ATTEMPTED\x10\x0e\x12\x16\n" +
+	"\x12ERROR_CODE_INVALID\x10\x0f\x12\x18\n" +
+	"\x14ERROR_CODE_NOT_OWNER\x10\x10\x12\x1a\n" +
+	"\x16ERROR_CODE_UNAVAILABLE\x10\x11\x12\x18\n" +
+	"\x14ERROR_CODE_NO_WINDOW\x10\x12\x12\x16\n" +
+	"\x12ERROR_CODE_TIMEOUT\x10\x13\x12\x17\n" +
+	"\x13ERROR_CODE_CANCELED\x10\x14\x12\x1c\n" +
+	"\x18ERROR_CODE_NO_CONNECTION\x10\x15\x12\x19\n" +
+	"\x15ERROR_CODE_ALL_FAILED\x10\x16\x12\x16\n" +
+	"\x12ERROR_CODE_STOPPED\x10\x17\x12\x19\n" +
+	"\x15ERROR_CODE_VAULT_COPY\x10\x18\x12\x1d\n" +
+	"\x19ERROR_CODE_VAULT_OVERLAPS\x10\x19\x12\x19\n" +
+	"\x15ERROR_CODE_LAST_VAULT\x10\x1a\x12\x1c\n" +
+	"\x18ERROR_CODE_VAULT_CURRENT\x10\x1b\x12\x17\n" +
+	"\x13ERROR_CODE_NO_TRASH\x10\x1c\x12\x16\n" +
+	"\x12ERROR_CODE_UNSAVED\x10\x1d\x12'\n" +
+	"#ERROR_CODE_ACTIVATION_LIMIT_REACHED\x10\x1e\x12\x16\n" +
+	"\x12ERROR_CODE_EXPIRED\x10\x1f\x12\x17\n" +
+	"\x13ERROR_CODE_DISABLED\x10 \x12\x1f\n" +
+	"\x1bERROR_CODE_PRODUCT_MISMATCH\x10!\x12\x1f\n" +
+	"\x1bERROR_CODE_KEY_STORE_FAILED\x10\"\x12\x1f\n" +
+	"\x1bERROR_CODE_TYPE_UNAVAILABLE\x10#\x12\x17\n" +
+	"\x13ERROR_CODE_NO_MODEL\x10$\x12\x1e\n" +
+	"\x1aERROR_CODE_RECIPE_MISMATCH\x10%\x12\x1d\n" +
+	"\x19ERROR_CODE_LIMIT_EXCEEDED\x10&\x12\x1c\n" +
+	"\x18ERROR_CODE_HASH_MISMATCH\x10'\x12\x1c\n" +
+	"\x18ERROR_CODE_INVALID_RANGE\x10(\x12\x18\n" +
+	"\x14ERROR_CODE_READ_ONLY\x10)\x12\x1a\n" +
+	"\x16ERROR_CODE_FILE_ABSENT\x10*\x12\x1b\n" +
+	"\x17ERROR_CODE_FILE_PRESENT\x10+\x12\x16\n" +
+	"\x12ERROR_CODE_CHANGED\x10,\x12\x1c\n" +
+	"\x18ERROR_CODE_INVALID_WORDS\x10-\x12\x1d\n" +
+	"\x19ERROR_CODE_INVALID_SHEETS\x10.\x12 \n" +
+	"\x1cERROR_CODE_NOT_ENOUGH_SHEETS\x10/\x12\x1c\n" +
+	"\x18ERROR_CODE_OTHER_ACCOUNT\x100\x12\x1a\n" +
+	"\x16ERROR_CODE_NO_IDENTITY\x101\x12\x1a\n" +
+	"\x16ERROR_CODE_LINK_ACTIVE\x102\x12\x16\n" +
+	"\x12ERROR_CODE_NO_LINK\x103\x12\x1a\n" +
+	"\x16ERROR_CODE_LAST_DEVICE\x104\x12\x1b\n" +
+	"\x17ERROR_CODE_REVOKE_RACED\x105\x12&\n" +
+	"\"ERROR_CODE_NOT_ALLOWED_THIS_DEVICE\x106\x12\x1d\n" +
+	"\x19ERROR_CODE_DEVICE_REVOKED\x107\x12\x1d\n" +
+	"\x19ERROR_CODE_CHAIN_OUTDATED\x108\x12\x1f\n" +
+	"\x1bERROR_CODE_WRONG_PASSPHRASE\x109\x12\x1f\n" +
+	"\x1bERROR_CODE_EMPTY_PASSPHRASE\x10:\x12 \n" +
+	"\x1cERROR_CODE_LINK_TEXT_INVALID\x10;BHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_shared_proto_rawDescOnce sync.Once
@@ -354,12 +688,13 @@ func file_numen_v1_shared_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_shared_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_v1_shared_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_numen_v1_shared_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_numen_v1_shared_proto_goTypes = []any{
 	(ErrorCode)(0),   // 0: numen.v1.ErrorCode
 	(*FileStat)(nil), // 1: numen.v1.FileStat
 	(*Range)(nil),    // 2: numen.v1.Range
 	(*Bounds)(nil),   // 3: numen.v1.Bounds
+	(*Option)(nil),   // 4: numen.v1.Option
 }
 var file_numen_v1_shared_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -380,7 +715,7 @@ func file_numen_v1_shared_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_shared_proto_rawDesc), len(file_numen_v1_shared_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

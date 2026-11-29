@@ -2,10 +2,9 @@
  * The calls of the file service: what a folder holds, which file is which, and what moves or
  * leaves the vault.
  */
-import { findErrorCode, asFailure, asValue } from '@numen/core-client'
+import { findErrorCode } from '@numen/core-client'
+import { asFailure, asValue, type ErrorCode, type Result } from '@numen/result'
 import type { WindowClients } from '@/shared/api/clients'
-import type { ErrorCode } from '@/shared/api/errors'
-import type { Result } from '@/shared/lib/result'
 import { mapMoveResult, mapNoteType } from '@/shared/api/wire'
 import type { Entry, FileKind, Movement, RemoveResult } from '@/shared/model/fileTypes'
 import { mapEntry } from './fileWords'
@@ -17,11 +16,16 @@ export const createFileApi = (files: WindowClients['files']) => ({
     const answer = await files.removeFile({ path })
     const error = findErrorCode(answer)
     if (error) return asFailure(error)
-    return asValue({ trashed: answer.trashed, dangling: answer.dangling })
+    return asValue({ trashed: answer.trashPath, dangling: answer.danglingNotes })
+  },
+
+  /** Takes the bytes of a downloaded file off this device; the file is listed as absent again. */
+  dropDownload: async (path: string): Promise<void> => {
+    await files.dropDownload({ path })
   },
 
   /** Deletes everything the vault's trash holds for good; how many paths could not be deleted. */
-  emptyTrash: async (): Promise<number> => (await files.emptyTrash({})).undeleted.length,
+  emptyTrash: async (): Promise<number> => (await files.emptyTrash({})).failedPaths.length,
 
   /**
    * What one folder of the vault holds, in the order to draw it: folders first and then files, each
@@ -39,7 +43,7 @@ export const createFileApi = (files: WindowClients['files']) => ({
     const answer = await files.moveFile({ from, to })
     const error = findErrorCode(answer)
     if (error) return asFailure(error)
-    return asValue(answer.moved ? mapMoveResult(answer.moved) : null)
+    return asValue(answer.moveResult ? mapMoveResult(answer.moveResult) : null)
   },
 
   /** An empty folder. The folders above it are made with it. */

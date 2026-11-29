@@ -6,7 +6,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/filechange"
@@ -15,7 +14,7 @@ import (
 func (e *lookupsCalls) ListFileChanges(
 	ctx context.Context, req *connect.Request[v1.ListFileChangesRequest],
 ) (*connect.Response[v1.ListFileChangesResponse], error) {
-	pluginID, vault, err := e.beginAs(req.Header(), manifest.PermissionVaultRead)
+	pluginID, vault, err := e.beginAs(req.Header())
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +39,9 @@ func (e *lookupsCalls) ListFileChanges(
 		if !e.auth.IsTakingFile(pluginID, one.Path, one.NoteTypes) {
 			continue
 		}
-		changes = append(changes, &v1.FileChange{SourceId: int64(one.SourceID), Path: one.Path, Event: one.Event, Seq: one.Seq})
+		changes = append(changes, &v1.FileChange{SourceId: int64(one.SourceID), Path: one.Path, Event: one.Event, Seq: one.Seq,
+			Hash: one.Hash, Size: one.Size, Mtime: one.ModifiedAt,
+		})
 	}
 	return connect.NewResponse(&v1.ListFileChangesResponse{
 		Changes: changes, Next: newCursorMessage(page.Next), IsReset: page.IsReset, HasMore: page.HasMore,

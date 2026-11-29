@@ -6,11 +6,12 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
 )
 
 func addWinterNote(f *fixture) {
-	f.vault.File("Harbor/Winter.md", "# Winter\n\n"+winterText+"\n")
+	f.vault.WriteFile("Harbor/Winter.md", "# Winter\n\n"+winterText+"\n")
 	f.searches.SetAnswer(stormsQuery, getStormsAnswer(mooringText, passage("Harbor/Winter.md", "Winter", winterText, 0.5)))
 }
 
@@ -98,7 +99,7 @@ func TestHandleEventReturnsBeforeTheBatchEnds(t *testing.T) {
 	defer release()
 
 	returned := make(chan error, 1)
-	go func() { returned <- f.app.HandleEvent(t.Context(), "onIndexChanged:"+testVault) }()
+	go func() { returned <- f.app.HandleEvent(t.Context(), hosttest.GetIndexChangedEvent(testVault)) }()
 
 	select {
 	case err := <-returned:

@@ -30,14 +30,14 @@ type FileChangeLookup interface {
 type NoteLookup interface {
 	GetNotes(ctx context.Context, paths []string) (map[string]domain.NoteRef, error)
 	GetTypes(ctx context.Context, paths []string) (map[string]domain.NoteType, error)
-	GetNamedPaths(ctx context.Context, name string) ([]string, error)
-	GetPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error)
+	ListNamedPaths(ctx context.Context, name string) ([]string, error)
+	ListPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error)
 }
 
 // LinkLookup reads the links between the notes of the vault.
 type LinkLookup interface {
-	GetLinks(ctx context.Context, from string) ([]domain.ResolvedLink, error)
-	GetBacklinks(ctx context.Context, to string) ([]domain.ResolvedLink, error)
+	ListLinks(ctx context.Context, from string) ([]domain.ResolvedLink, error)
+	ListBacklinks(ctx context.Context, to string) ([]domain.ResolvedLink, error)
 	ResolveLinks(ctx context.Context, from string, output []string) (map[string]domain.ResolvedLink, error)
 }
 
@@ -48,6 +48,25 @@ type FileReader interface {
 	// characters. A range that is not UTF-8 returns plugin.ErrNotText; a folder or a path not in the vault
 	// returns fs.ErrNotExist.
 	ReadRange(ctx context.Context, path string, start, length int) (plugin.FileRange, error)
+}
+
+// FileRanges reads bytes of any file as they are.
+type FileRanges interface {
+	// ReadFileRange returns at most length bytes of the file from start, with the file stat taken before the bytes
+	// are read. A start or length outside the limits returns plugin.ErrInvalidRange; a folder, fs.ErrNotExist.
+	ReadFileRange(ctx context.Context, path string, start, length int64) ([]byte, domain.FileStat, error)
+}
+
+// FileOperations files, trashes and places files of any kind. A baseline names the file as the caller last saw it:
+// the file changed since returns edit.ErrStale.
+type FileOperations interface {
+	// MoveFile moves a file, or a folder with everything under it, and returns the count of files under to.
+	MoveFile(ctx context.Context, from, to string, baseline *domain.FileStat) (int, error)
+	// RemoveFile moves a file, or a folder with everything under it, to the trash and returns the count of files.
+	RemoveFile(ctx context.Context, path string, baseline *domain.FileStat) (int, error)
+	// PlaceFile puts the staged file of the plugin in the vault at path, whole or not at all. A content that does
+	// not have expectedHash returns plugin.ErrHashMismatch. Without a baseline the path must be free.
+	PlaceFile(ctx context.Context, pluginID, name, path, expectedHash string, baseline *domain.FileStat) (domain.FileStat, error)
 }
 
 type FileWriter interface {
@@ -71,14 +90,14 @@ type Arranger interface {
 	// GetProblems runs the checks named, or every check that is not opt-in when none is named, and
 	// returns the names of the checks the result covers and the problems they found.
 	GetProblems(ctx context.Context, checks []domain.Check) (checkNames []domain.Check, problems []domain.VaultProblem, err error)
-	GetParseProblems(ctx context.Context) ([]domain.VaultProblem, error)
+	ListParseProblems(ctx context.Context) ([]domain.VaultProblem, error)
 }
 
 // LinkEditor edits the frontmatter of the notes of the vault: its links, and its other keys.
 type LinkEditor interface {
 	// AddLinks writes links into the frontmatter links of notes, grouped by note: the links of one
 	// note are one write against one file stat. The result has one entry per addition, in order.
-	AddLinks(ctx context.Context, additions []plugin.LinkAddition) ([]plugin.LinkAdded, error)
+	AddLinks(ctx context.Context, additions []plugin.LinkAddition) ([]plugin.LinkResult, error)
 	// UpdateLinks changes the role, type, label and note of the links the note at from has to the
 	// target, keeping the target. An empty field is kept.
 	UpdateLinks(ctx context.Context, from string, to domain.Address, change domain.Link, baseline domain.FileStat) (domain.FileStat, error)
@@ -88,12 +107,12 @@ type LinkEditor interface {
 	// WriteFrontmatter sets, replaces and removes top-level frontmatter keys of notes, one result per
 	// write in order. A note that fails costs the others nothing; the notes of a canceled call get
 	// plugin.ErrNotAttempted.
-	WriteFrontmatter(ctx context.Context, writes []plugin.FrontmatterWrite) ([]plugin.FrontmatterWritten, error)
+	WriteFrontmatter(ctx context.Context, writes []plugin.FrontmatterWrite) ([]plugin.FrontmatterResult, error)
 }
 
 // Watch tells of the moves in the vaults of the installation.
 type Watch interface {
-	WatchMoves(ctx context.Context) (<-chan struct{}, error)
+	WatchIndexChanges(ctx context.Context) (<-chan struct{}, error)
 }
 
 // Switch names the vault a call works and the vaults the installation lists.
@@ -133,6 +152,12 @@ type CacheStore interface {
 	WriteCache(ctx context.Context, pluginID, name string, content []byte) error
 }
 
+// Storage is what the host keeps for a plugin in the vault: its store folder and its cache.
+type Storage interface {
+	StoreOpener
+	CacheStore
+}
+
 // Access is the open vault as the host exposes it to a plugin: its files, the index data of its
 // notes and links, the plugin's folder in its store, and the cache the installation keeps for a plugin.
 // Each handler uses the capabilities it needs.
@@ -142,14 +167,16 @@ type Access struct {
 	FileChanges FileChangeLookup
 	Links       LinkLookup
 	Files       FileReader
+	Ranges      FileRanges
+	Ops         FileOperations
 	Writer      FileWriter
 	Arranger    Arranger
 	LinkEditor  LinkEditor
 	Watch       Watch
 	Switch      Switch
-	Stores      StoreOpener
-	Cache       CacheStore
+	Storage     Storage
 	Locks       Locks
+	Absent      AbsentFiles
 }
 
 // Locks holds the writers of a vault for a plugin, until the plugin releases them or the hold ends.
@@ -164,7 +191,8 @@ type Locks interface {
 // plugins that have vault:manage. The window provides it; a host with no window has none.
 type List interface {
 	// AddVault adds the folder at the absolute root. An empty name means the folder's name.
-	AddVault(ctx context.Context, root, name string) (domain.Vault, error)
+	// A managedBy that is not empty makes the vault one that only the plugin with that id writes.
+	AddVault(ctx context.Context, root, name, managedBy string) (domain.Vault, error)
 	RenameVault(ctx context.Context, id domain.VaultID, name string) (domain.Vault, error)
 	// RemoveVault removes the vault from the list and from the index. The folder stays.
 	RemoveVault(ctx context.Context, id domain.VaultID) error

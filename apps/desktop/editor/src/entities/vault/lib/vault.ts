@@ -2,7 +2,7 @@
  * The vaults an installation holds, and the operations on the list.
  */
 import type { PathRename } from '@/shared/lib/paths'
-import type { Result } from '@/shared/lib/result'
+import type { Result } from '@numen/result'
 
 /** One vault the installation holds, as the list has it. */
 export interface Vault {
@@ -10,6 +10,7 @@ export interface Vault {
   readonly name: string
   readonly path: string
   readonly isMissing: boolean
+  readonly isReadOnly: boolean
 }
 
 /** Every vault of the installation, and the id of the one a window shows. */

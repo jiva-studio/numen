@@ -4,7 +4,7 @@
  * player while there is no media, and whether its text can be created.
  */
 import { computed, ref, shallowRef } from 'vue'
-import { formatErrorMessage, type Caught } from '@numen/plugin-sdk'
+import { formatErrorMessage } from '@numen/plugin-sdk'
 import { findCueAt, getText } from '../lib/cues'
 import { useTranscriptDraft } from './draft'
 import { useTranscriptLines } from './lines'
@@ -64,7 +64,7 @@ export function useTranscript(
   const error = ref('')
   const following = ref(true)
   const isEditable = computed(() => !isWorking.value && !isArticle.value)
-  const requests = createRequestGuard()
+  const requestGuard = createRequestGuard()
 
   const playback = usePlayback(audioPlayer, plays, getOpenState)
   const draft = useTranscriptDraft({
@@ -78,7 +78,7 @@ export function useTranscript(
   const lines = useTranscriptLines(cues, draft.prose)
 
   const readRecording = async () => {
-    const mine = requests.begin()
+    const mine = requestGuard.begin()
     try {
       const [source, transcriptCues, article, isCreatable] = await Promise.all([
         recordings.getSource(path),
@@ -105,7 +105,7 @@ export function useTranscript(
   const firstRead = readRecording()
 
   /** Shows the failure of an operation that ran in the background. */
-  const reportFailure = (err: Caught) => {
+  const reportFailure = (err: unknown) => {
     if (isOpen) error.value = formatErrorMessage(err)
   }
 
@@ -178,7 +178,7 @@ export function useTranscript(
     playback.controls.pause()
     isOpen = false
     stopWatchingTranscript()
-    requests.close()
+    requestGuard.close()
     cues.value = []
     draft.stop()
   }

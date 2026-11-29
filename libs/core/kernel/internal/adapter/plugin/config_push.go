@@ -20,13 +20,14 @@ import (
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/delivery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 )
 
 // configPlugins is what the push reads of the set of plugins.
 type configPlugins interface {
-	getKnownPlugin(pluginID string) (manifest.Discovered, bool)
+	getKnownPlugin(pluginID string) (manifest.DiscoveredPlugin, bool)
 	listIDs() []string
 	getPluginSettings(pluginID string) map[string]any
 	isPluginEnabled(pluginID string) bool
@@ -122,7 +123,7 @@ func (c *ConfigPush) NotifyPluginConfig(ctx context.Context, pluginID string) er
 
 func (c *ConfigPush) configurePlugin(ctx context.Context, pluginID string) error {
 	if sup, ok := c.sups.Get(pluginID); ok {
-		if err := sup.Child.SetNice(c.GetProcessNice()); err != nil {
+		if err := sup.Child.SetNice(c.GetProcessNice()); err != nil && !errors.Is(err, process.ErrNiceDenied) {
 			c.report(fmt.Errorf("set priority of %s: %w", pluginID, err))
 		}
 	}
@@ -222,16 +223,11 @@ func (c *ConfigPush) GetSnapshot(pluginID string) (delivery.Snapshot, bool, erro
 		return delivery.Snapshot{}, false, nil
 	}
 	rawSettings := c.set.getPluginSettings(pluginID)
-	cfgJSON, err := json.Marshal(rawSettings)
-	if err != nil {
-		return delivery.Snapshot{}, true, fmt.Errorf("marshal plugin %s settings: %w", pluginID, err)
-	}
 	values := plugindomain.FormatSettingValues(rawSettings)
 	maps.Copy(values, performance.GetConfigValues())
 	return delivery.Snapshot{
-		PluginID:   pluginID,
-		Endpoint:   endpoint,
-		ConfigJSON: string(cfgJSON),
-		Values:     values,
+		PluginID: pluginID,
+		Endpoint: endpoint,
+		Values:   values,
 	}, true, nil
 }

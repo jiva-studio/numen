@@ -45,9 +45,12 @@ export function createWindowSettingsPart(deps: WindowSettingsDeps) {
     api: {
       settings: configuration.settings,
       license: configuration.license,
+      identity: configuration.identity,
+      keyFile: configuration.keyFile,
       listFiles: api.vault.file.listFiles,
       listCatalog: api.plugins.listCatalog,
       processes: api.plugins.processes,
+      readReadme: api.plugins.readReadme,
       listRowOptions: configuration.connection.listRowOptions,
     },
     rest,

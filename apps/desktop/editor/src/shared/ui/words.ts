@@ -6,7 +6,7 @@
  * palette, commands, status corner, and quit.
  */
 // Stryker disable StringLiteral: interface copy
-import { commandKeyChord } from '@numen/workbench'
+import { getCommandKeyChord } from '@numen/workbench'
 import { ERRORS } from '../api/errors'
 
 export { ERRORS }
@@ -41,10 +41,12 @@ export const WORDS = {
   unavailable: 'Unavailable: the plugin is disabled or stopped.',
   newNote: 'Create note',
   newFolder: 'Create folder',
+  downloadFile: 'Download',
+  dropDownload: 'Remove download',
   /** The note that points at a web address. */
   close: 'Close tab',
   settings: 'Settings',
-  findKeys: commandKeyChord(navigator.userAgent),
+  findKeys: getCommandKeyChord(navigator.userAgent),
   /** The commands, under the second of the two keystrokes the window keeps for itself. */
   commands: 'Show commands',
   goto: 'Go to note',
@@ -61,6 +63,7 @@ export const WORDS = {
   /** The vaults the installation holds, and why one of them cannot be chosen. */
   vaults: 'Vaults',
   gone: 'Missing',
+  readOnly: 'Read only',
   folder: 'Choose vault folder',
   /** The row a list of values opens on, which is the value in force. */
   current: 'Current',

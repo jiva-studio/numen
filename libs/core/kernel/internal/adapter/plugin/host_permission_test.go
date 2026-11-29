@@ -32,9 +32,9 @@ func createManifestedHost(t *testing.T, manifests map[string]string) *pluginhost
 	return newRunningTestHost(t, plugins)
 }
 
-func createRawVaultClient(t *testing.T, host *pluginhost.Host, token string) numenv1connect.HostVaultServiceClient {
+func createRawVaultClient(t *testing.T, host *pluginhost.Host, token string) hostVaultClient {
 	t.Helper()
-	endpoint, err := hostendpoint.Open(t.Context(), hostendpoint.Address, lentCallers(host))
+	endpoint, err := hostendpoint.Open(t.Context(), hostendpoint.Address, lentCallers(host), hostendpoint.AccountCalls{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,10 +43,10 @@ func createRawVaultClient(t *testing.T, host *pluginhost.Host, token string) num
 			t.Error(err)
 		}
 	})
-	return numenv1connect.NewHostVaultServiceClient(
+	return newHostVaultClient(
 		&http.Client{Timeout: 5 * time.Second},
 		"http://127.0.0.1:"+strconv.Itoa(endpoint.GetPort()),
-		connect.WithInterceptors(transport.AuthInterceptor(token)),
+		connect.WithInterceptors(transport.CreateAuthInterceptor(token)),
 	)
 }
 
@@ -86,7 +86,7 @@ func TestACallWithoutTheManifestPermissionIsRefusedByTheCore(t *testing.T) {
 
 func createRawSearchClient(t *testing.T, host *pluginhost.Host, token string) numenv1connect.HostSearchServiceClient {
 	t.Helper()
-	endpoint, err := hostendpoint.Open(t.Context(), hostendpoint.Address, lentCallers(host))
+	endpoint, err := hostendpoint.Open(t.Context(), hostendpoint.Address, lentCallers(host), hostendpoint.AccountCalls{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func createRawSearchClient(t *testing.T, host *pluginhost.Host, token string) nu
 	return numenv1connect.NewHostSearchServiceClient(
 		&http.Client{Timeout: 5 * time.Second},
 		"http://127.0.0.1:"+strconv.Itoa(endpoint.GetPort()),
-		connect.WithInterceptors(transport.AuthInterceptor(token)),
+		connect.WithInterceptors(transport.CreateAuthInterceptor(token)),
 	)
 }
 

@@ -115,6 +115,18 @@
   font-size: calc(16px * var(--numen-interface-scale));
 }
 
+/* The window chrome: the title bar, the status bar and the widgets in their slots keep their size at every
+   interface scale and text scale, so they are set in these lengths. The popups they open follow the
+   interface scale. How the rule tells them apart is in docs/typography.md. */
+:where(:root) {
+  --numen-chrome-unit: 16px;
+  --numen-chrome-text-1: 10px;
+  --numen-chrome-text-2: 13px;
+  --numen-chrome-inset: 8px;
+  --numen-chrome-radius: 6px;
+  --numen-chrome-radius-tight: 3px;
+}
+
 :where(:root) {
   --numen-font-sans:
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
@@ -155,6 +167,11 @@
 
   /* The air at the edge of a box, between its contents and the line round it. */
   --numen-box-air: 0.625rem;
+
+  /* The padding of a card of rows: the inset above the first row and below the last, and the
+     inset of the text and the dividers from the sides. */
+  --numen-card-inset: 0.25rem;
+  --numen-card-pad: 1rem;
 
   /* The corner of a box drawn in the page: a button, an item in a list, a
      block of code, the tab a gesture would drop where it is held. */

@@ -3,35 +3,39 @@ package container
 import (
 	"context"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginmanifest"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	pluginvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/trigger"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/hold"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
+
 	vaultregistry "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // pluginVaultHooks is what a window adds to the vault it lets the plugins work.
 type pluginVaultHooks struct {
-	WriteWake  indexing.WriteWake
-	IndexState func(ctx context.Context, v domain.Vault) (plugindomain.IndexState, error)
-	Moved      func(ctx context.Context) (<-chan struct{}, error)
-	Notes      *hostvault.NoteChanges
+	WriteWake    indexing.WriteWake
+	ReportListed func(domain.VaultID, []string)
+	IndexState   func(ctx context.Context, v domain.Vault) (plugindomain.IndexState, error)
+	WatchMoves   func(ctx context.Context) (<-chan struct{}, error)
+	Notes        *hostvault.NoteChanges
 }
 
 func getNoteChanges(notes noteUseCases) hostvault.NoteChanges {
@@ -41,62 +45,71 @@ func getNoteChanges(notes noteUseCases) hostvault.NoteChanges {
 	}
 }
 
-func installPluginVault(install pluginInstall, vaultDeps vaultWiring,
+func installPluginVault(install pluginInstall, vaultDeps vaultParts,
 	registry vaultregistry.Ports, db *vaultIndex, current func() (domain.Vault, bool), hooks pluginVaultHooks,
 ) error {
-	opened, err := pluginsOpenPluginVault(install, vaultDeps, registry, db, current, completeHooks(vaultDeps, db, hooks))
+	opened, err := openPluginVault(install, vaultDeps, registry, db, current, completeHooks(vaultDeps, db, hooks))
 	if err != nil {
 		return err
 	}
-	setPluginVault(install.Endpoints.Lender, opened)
+	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) { l.Vault = opened })
 	return nil
 }
 
-func pluginsOpenPluginVault(install pluginInstall, vaultDeps vaultWiring,
+func openPluginVault(install pluginInstall, vaultDeps vaultParts,
 	registry vaultregistry.Ports, db *vaultIndex, current func() (domain.Vault, bool), hooks pluginVaultHooks,
 ) (*pluginvault.Access, error) {
 	cache, err := appstate.OpenPluginCachesIn(install.PluginCachePath)
 	if err != nil {
 		return nil, err
 	}
-	refresh := vaultMakeRefresh(vaultDeps, db, db.Notes())
+	refresh := createRefresh(vaultDeps, db, db.Notes())
 	index := func(ctx context.Context, v domain.Vault, paths []string) error {
 		_, err := refresh.Execute(ctx, v, paths)
 		return err
 	}
-	useCases := vaultNotes(vaultDeps, db, index, noteViews{})
-	arranger := newArranger(useCases, db, hooks.Notes, current)
+	useCases := createNoteUseCases(vaultDeps, db, index, noteViews{})
 	stores := derivedfile.PluginStores{Options: vaultconfig.Options{ServiceDir: install.ServiceDir}}
+	storeReaders := func(v domain.Vault, pluginID string) (pluginvault.StoreReader, error) {
+		return stores.Open(v, pluginID)
+	}
+	storeWriters := func(v domain.Vault, pluginID string) (pluginvault.StoreWriter, error) {
+		return stores.OpenWriter(v, pluginID)
+	}
+	stat := file.NewHashFile(vaultDeps.Readers, vaultDeps.Writers)
+	scan := file.NewScanFiles(index)
 	return hostvault.NewAccess(
 		hostvault.Session{
-			Current:    current,
-			Vaults:     registry.Vaults.List,
+			GetCurrent: current,
+			ListVaults: registry.Vaults.List,
 			Find:       vaultregistry.NewFindByID(registry.Lookup).Execute,
 			IndexState: hooks.IndexState,
-			Moved:      hooks.Moved,
+			WatchMoves: hooks.WatchMoves,
 			WriteWake:  hooks.WriteWake,
 		},
 		hostvault.Files{
-			Stat:        file.NewHashFile(vaultDeps.Readers, vaultDeps.Writers),
+			Stat:        stat,
+			Bytes:       file.NewReadBytes(vaultDeps.Readers, stat),
 			ReadFile:    file.NewReadFile(vaultDeps.Readers, vaultDeps.Writers),
 			RangeReader: file.Read{Readers: vaultDeps.Readers},
 		},
 		hostvault.Writer{
-			Write:  file.NewWriteFile(vaultDeps.Writers, index),
-			Create: file.NewCreateFile(vaultDeps.Writers, index),
-			Index:  file.NewScanFiles(index),
-			Locks:  hold.NewLocks(vaultDeps.Writers, hold.LockHold),
+			Write:        file.NewWriteFile(vaultDeps.Writers, index),
+			Create:       file.NewCreateFile(vaultDeps.Writers, index),
+			Index:        scan,
+			Locks:        hold.NewLocks(vaultDeps.Writers, hold.LockHold),
+			Move:         note.NewMoveChecked(note.NewMoveFile(useCases.Place.Move, db.Sources(), nil, nil).WithAbsent(vaultDeps.AbsentFiles), vaultDeps.Readers),
+			Remove:       note.NewRemoveChecked(note.NewRemoveFile(&useCases.Place.Remove, nil), vaultDeps.Readers),
+			Place:        file.NewPlaceStaged(stat, scan, vaultDeps.Writers),
+			StoreReaders: storeReaders, StoreWriters: storeWriters,
+			Absent: hostvault.NewAbsent(file.NewAbsent(vaultDeps.Readers, vaultDeps.AbsentFiles, vaultDeps.Writers, index, hooks.ReportListed), storeReaders),
 		},
 		getPluginLookups(db),
-		arranger,
+		newArranger(useCases, db, hooks.Notes, current),
 		hostvault.Stores{
-			StoreReaders: func(v domain.Vault, pluginID string) (pluginvault.StoreReader, error) {
-				return stores.Open(v, pluginID)
-			},
-			StoreWriters: func(v domain.Vault, pluginID string) (pluginvault.StoreWriter, error) {
-				return stores.OpenWriter(v, pluginID)
-			},
-			Cache: cache,
+			StoreReaders: storeReaders,
+			StoreWriters: storeWriters,
+			Cache:        cache,
 		},
 	), nil
 }
@@ -107,30 +120,26 @@ func newArranger(
 	arranger := hostvault.Arranger{
 		Notes:       getNoteChanges(useCases),
 		Frontmatter: useCases.Properties.Frontmatter,
-		Checks:      getProblemChecks(getProblems(db.NoteProblems())),
-		Problems:    vault.NewGetParseProblems(db.NoteProblems()),
+		RunChecks:   getProblemChecks(getProblems(db.NoteProblems())),
+		Problems:    vault.NewListParseProblems(db.NoteProblems()),
 	}
 	if window != nil {
-		arranger.Window, arranger.WindowVault = *window, current
+		arranger.Window, arranger.GetWindowVault = *window, current
 	}
 	return arranger
 }
 
-func completeHooks(v vaultWiring, db *vaultIndex, hooks pluginVaultHooks) pluginVaultHooks {
+func completeHooks(v vaultParts, db *vaultIndex, hooks pluginVaultHooks) pluginVaultHooks {
 	if hooks.IndexState == nil {
 		hooks.IndexState = query.NewGetIndexState(db.NoteQueries()).Execute
 	}
-	if hooks.Moved == nil {
-		hooks.Moved = func(ctx context.Context) (<-chan struct{}, error) { return vaultMoves(ctx, v.IndexPath, v.Watcher) }
+	if hooks.WatchMoves == nil {
+		hooks.WatchMoves = func(ctx context.Context) (<-chan struct{}, error) { return watchMoves(ctx, v.IndexPath, v.Watcher) }
 	}
 	return hooks
 }
 
-func setPluginWindow(lender *hostendpoint.Lender, window hostendpoint.WindowControl) {
-	lender.Update(func(l *hostendpoint.Lent) { l.Window = window })
-}
-
-func openVersionItems(install pluginInstall, exec *PluginExecution, settingsDeps settingsWiring, vaultDeps vaultWiring) *textversion.VersionItems {
+func openVersionItems(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts) *textversion.VersionItems {
 	if vaultDeps.TextVersions == nil {
 		return nil
 	}
@@ -139,26 +148,22 @@ func openVersionItems(install pluginInstall, exec *PluginExecution, settingsDeps
 	return textversion.NewVersionItems(vaultDeps.TextVersions.Texts, vaultDeps.TextVersions.Versions, run, running.Watch.ContentTypeTable)
 }
 
-func openTriggers(install pluginInstall, exec *PluginExecution, settingsDeps settingsWiring, vaultDeps vaultWiring) *trigger.Triggers {
+func openTriggers(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts) *windowsession.Triggers {
 	if vaultDeps.TextVersions == nil {
 		return nil
 	}
 	running := getRunningExecution(exec, install.SafeMode)
 	config := getWhenConfig(settingsDeps, exec.Runtime.Listing)
-	return trigger.NewTriggers(trigger.TriggersDeps{
+	return windowsession.NewTriggers(windowsession.TriggersDeps{
 		Plugins: running.Runtime.Manifests, Run: newPluginCommands(config, vaultDeps, running, nil).Run, Readers: vaultDeps.Readers,
-		Notes: pluginsNewNoteReader(vaultDeps), Types: running.Watch.ContentTypeTable, Versions: vaultDeps.TextVersions.Texts, Config: config,
+		Types: running.Watch.ContentTypeTable, Versions: vaultDeps.TextVersions.Texts, Config: config,
 	})
 }
 
-func pluginsNewNoteReader(v vaultWiring) noteport.NoteReader {
-	return note.NewReadFrontmatter(v.Readers)
-}
-
-func getWhenConfig(settingsDeps settingsWiring, plugins pluginport.PluginLister) pluginport.WhenConfig {
+func getWhenConfig(settingsDeps settingsParts, plugins pluginmanifest.PluginLister) pluginport.WhenConfig {
 	return settingsadapter.WhenConfig{
-		App:     func() []plugindomain.Setting { return listAppSettings(settingsDeps) },
-		Plugins: plugins.GetPluginInfos,
+		ListAppSettings: func() []plugindomain.Setting { return listAppSettings(settingsDeps) },
+		ListPlugins:     plugins.GetPluginInfos,
 	}
 }
 
@@ -169,7 +174,7 @@ func getProblemChecks(u *vault.GetProblems) func(ctx context.Context, v domain.V
 	}
 }
 
-func getPluginDir(resolver pluginport.PluginResolver, id string) (string, bool) {
+func getPluginDir(resolver pluginResolver, id string) (string, bool) {
 	p, ok := resolver.GetPlugin(id)
 	return p.Dir, ok
 }

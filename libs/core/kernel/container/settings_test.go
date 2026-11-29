@@ -17,7 +17,7 @@ import (
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/port/settingsport"
+	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
 func writeSettings(t *testing.T, output string) (TestInstallation, string) {
@@ -34,7 +34,8 @@ func writeSettings(t *testing.T, output string) (TestInstallation, string) {
 func TestTheSettingsReadOutHoldWhatTheFilePreservesOut(t *testing.T) {
 	cfg, path := writeSettings(t, `{"app": {"appearance": {"theme": "mine:sea"}}}`)
 
-	content, response, _, err := readSettings(cfg.buildSettingsWiring())()
+	snapshot, err := createSettingsStore(cfg.buildSettingsWiring()).ReadJSON()
+	content, response := snapshot.Content, snapshot.Path
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,14 +172,14 @@ func TestSettings_AddNoticeAccumulatesNotices(t *testing.T) {
 	var target settings.File
 	target.AddNotice("first")
 	target.AddNotice("second")
-	if !slices.Equal(target.Notices, []string{"first", "second"}) {
-		t.Errorf("said %v", target.Notices)
+	if !slices.Equal(target.Header.Notices, []string{"first", "second"}) {
+		t.Errorf("said %v", target.Header.Notices)
 	}
 }
 
 // profileHost records the profiles the container gives the plugin host.
 type profileHost struct {
-	settingsport.PluginConfig
+	settingsusecase.PluginConfig
 	profiles []string
 }
 

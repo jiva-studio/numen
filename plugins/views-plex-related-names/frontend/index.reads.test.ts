@@ -13,6 +13,8 @@ import {
 } from '@numen/plugin-sdk/testing'
 import { activate } from './index'
 
+const reported = (text: string): Error => Object.assign(new Error(text), { name: 'ReportedError' })
+
 const SETTLE_MS = 5000
 
 const getTitle = (path: string) => path.replace(/^.*\//, '').replace(/\.md$/, '')
@@ -290,7 +292,7 @@ describe('the views of a node while the vault changes', () => {
 describe('the views when the read of a note fails', () => {
   it('shows one error for the two views of the node', async () => {
     const { show, fail, notices } = setupRig()
-    fail(new Error('the vault is closed'))
+    fail(reported('the vault is closed'))
 
     show('parents', LEAVES[0]!)
     show('related', LEAVES[0]!)
@@ -301,7 +303,7 @@ describe('the views when the read of a note fails', () => {
 
   it('shows one error for the nodes of the plex', async () => {
     const { show, fail, notices } = setupRig()
-    fail(new Error('the vault is closed'))
+    fail(reported('the vault is closed'))
 
     LEAVES.forEach((one) => {
       show('parents', one)
@@ -314,7 +316,7 @@ describe('the views when the read of a note fails', () => {
 
   it('reads the note again for a view that mounts after the failure', async () => {
     const { show, fail, getReads } = setupRig()
-    fail(new Error('the vault is closed'))
+    fail(reported('the vault is closed'))
     show('parents', LEAVES[0]!)
     await flushPromises()
 
@@ -322,5 +324,50 @@ describe('the views when the read of a note fails', () => {
     await flushPromises()
 
     expect(getReads()).toHaveLength(2)
+  })
+})
+
+describe('the notes the plex draws as nodes', () => {
+  it('are not named by the views of the other nodes', async () => {
+    const { show, links } = setupRig()
+    links['notes/Pear rows.md'] = {
+      'notes/Orchard plan.md': 'parent',
+      'notes/Rootstock list.md': 'child',
+      'notes/Compost.md': 'child',
+    }
+    const above = show('parents', 'notes/Pear rows.md')
+    const below = show('related', 'notes/Pear rows.md')
+    show('related', 'notes/Rootstock list.md')
+    await flushPromises()
+
+    expect(getNames(above)).toStrictEqual(['Orchard plan'])
+    expect(getNames(below)).toStrictEqual(['Compost'])
+  })
+
+  it('are named again once their node leaves the plex', async () => {
+    const { show, links } = setupRig()
+    links['notes/Pear rows.md'] = { 'notes/Rootstock list.md': 'child' }
+    const below = show('related', 'notes/Pear rows.md')
+    const other = show('related', 'notes/Rootstock list.md')
+    await flushPromises()
+    expect(getNames(below)).toStrictEqual([])
+
+    other.unmount()
+    await flushPromises()
+
+    expect(getNames(below)).toStrictEqual(['Rootstock list'])
+  })
+
+  it('keeps the names that still fit under the limit', async () => {
+    const { show, links } = setupRig({ namesPerNote: 1 })
+    links['notes/Pear rows.md'] = {
+      'notes/Rootstock list.md': 'child',
+      'notes/Compost.md': 'child',
+    }
+    const below = show('related', 'notes/Pear rows.md')
+    show('related', 'notes/Rootstock list.md')
+    await flushPromises()
+
+    expect(getNames(below)).toStrictEqual(['Compost'])
   })
 })

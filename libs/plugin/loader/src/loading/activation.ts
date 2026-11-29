@@ -2,11 +2,9 @@
  * One start of a plugin frontend: its module is read and activated with a context of its own within
  * the start limit, and a start that fails or passes the limit takes back what it registered.
  */
-import type { Caught } from '@numen/plugin-sdk'
 import type { LoaderHost } from '../host'
 import {
   parseLifecycleHooks,
-  removePluginStyles,
   resolveModule,
   type PluginModule,
   type ResolveModuleContext,
@@ -24,11 +22,11 @@ export interface ActivateContext extends ResolveModuleContext {
   readonly host: LoaderHost
   readonly activePlugins: { value: ReadonlyMap<string, ActivePluginEntry> }
   readonly failures: { value: ReadonlyMap<string, string> }
-  readonly reportError: (pluginId: string, error: Caught) => void
+  readonly reportError: (pluginId: string, error: unknown) => void
   readonly starts: Map<string, number>
 }
 
-function getFailureMessage(error: Caught): string {
+function getFailureMessage(error: unknown): string {
   return error instanceof Error ? error.message : `the plugin threw a ${typeof error}, not an Error`
 }
 
@@ -40,7 +38,7 @@ function setFailure(ctx: ActivateContext, pluginId: string, error: string | unde
 }
 
 function discardEntry(ctx: ActivateContext, pluginId: string): void {
-  removePluginStyles(pluginId)
+  ctx.styles.unregister(pluginId)
   ctx.host.disposePlugin(pluginId)
 }
 

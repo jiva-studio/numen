@@ -19,17 +19,20 @@ var appDeclaration []byte
 // The keys of the declaration that code reads by name. The declaration holds each one's type,
 // bounds and default.
 const (
-	keyTheme          = "appearance.theme"
-	keyMode           = "appearance.mode"
-	keyInterfaceScale = "appearance.interfaceScale"
-	keyTextScale      = "appearance.textScale"
-	keySyncNaming     = "naming.syncTitleAndFilename"
-	keyProfile        = "performance.profile"
-	keyProvider       = "performance.provider"
-	keyLogLevel       = "logging.level"
+	keyTheme                 = "appearance.theme"
+	keyMode                  = "appearance.mode"
+	keyInterfaceScale        = "appearance.interfaceScale"
+	keyTextScale             = "appearance.textScale"
+	keySyncNaming            = "naming.syncTitleAndFilename"
+	keyProfile               = "performance.profile"
+	keyProvider              = "performance.provider"
+	keyDisableDmabufRenderer = "performance.disableDmabufRenderer"
+	keyLogLevel              = "logging.level"
+	keyCredentialsFile       = "keys.credentialsFile"
+	keyVaultsFolder          = "vaults.folder"
 )
 
-func listDetectedConnectionIDs(detected connectionport.Detected) []string {
+func listDetectedConnectionIDs(detected connectionport.DetectedConnections) []string {
 	if detected == nil {
 		return nil
 	}
@@ -40,7 +43,7 @@ func listDetectedConnectionIDs(detected connectionport.Detected) []string {
 	return ids
 }
 
-func listPendingDetections(types connectionport.Types, detected connectionport.Detected) []string {
+func listPendingDetections(types connectionport.Types, detected connectionport.DetectedConnections) []string {
 	if types == nil || detected == nil {
 		return nil
 	}
@@ -55,7 +58,7 @@ func listPendingDetections(types connectionport.Types, detected connectionport.D
 
 // AddDetectedRegistries answers settingsdomain.RegistryDetectedConnections and settingsdomain.RegistryPendingDetections from the detection, and
 // every other name from registries. A nil detection lists none.
-func AddDetectedRegistries(registries settingsdomain.Registries, types connectionport.Types, detected connectionport.Detected) settingsdomain.Registries {
+func AddDetectedRegistries(registries settingsdomain.Registries, types connectionport.Types, detected connectionport.DetectedConnections) settingsdomain.Registries {
 	return func(name string) ([]string, bool) {
 		switch name {
 		case settingsdomain.RegistryDetectedConnections:
@@ -69,7 +72,7 @@ func AddDetectedRegistries(registries settingsdomain.Registries, types connectio
 
 // AddDetectedConnectionIDs adds to the values a window follows the ids of the connections the providers detected,
 // under settingsdomain.DetectedConnectionsKey, so that the window reads the connections again when they change.
-func AddDetectedConnectionIDs(values settingsdomain.Values, detected connectionport.Detected) {
+func AddDetectedConnectionIDs(values settingsdomain.Values, detected connectionport.DetectedConnections) {
 	ids := listDetectedConnectionIDs(detected)
 	if values == nil || len(ids) == 0 {
 		return
@@ -79,12 +82,21 @@ func AddDetectedConnectionIDs(values settingsdomain.Values, detected connectionp
 	}
 }
 
-func readAppDeclaration() []manifest.Setting {
+func readAppManifest() manifest.Manifest {
 	decoded, err := manifestjson.Decode(appDeclaration)
 	if err != nil {
-		return nil
+		return manifest.Manifest{}
 	}
-	return decoded.Settings
+	return decoded
+}
+
+func readAppDeclaration() []manifest.Setting {
+	return readAppManifest().Settings
+}
+
+// GetAppSettingGroups returns the groups the settings of the owner app name, in the order their islands are drawn.
+func GetAppSettingGroups() []manifest.SettingGroup {
+	return readAppManifest().SettingGroups
 }
 
 // GetAppDeclaration returns the settings of the owner app, declared in the format of a manifest
@@ -139,9 +151,9 @@ func getAppBounds(key string) settingsdomain.Bounds {
 	return bounds
 }
 
-// ThemeRegistry answers the registry of themes with the themes list returns, and every other registry
+// BuildThemeRegistry answers the registry of themes with the themes list returns, and every other registry
 // as unknown.
-func ThemeRegistry(list func() []themedomain.Theme) RegistryOptions {
+func BuildThemeRegistry(list func() []themedomain.Theme) RegistryOptions {
 	return func(name string) (manifest.SettingOptions, bool) {
 		if name != settingsdomain.RegistryThemes {
 			return nil, false

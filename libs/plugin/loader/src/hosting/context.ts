@@ -4,7 +4,9 @@
 import type {
   BufferHost,
   ConnectionHost,
+  DialogHost,
   Disposable,
+  EditorExtensionHost,
   EditorSettings,
   FileBuffers,
   FileSelectEvent,
@@ -27,13 +29,9 @@ import { createExternalOpener } from '../externalOpener'
 import { limitCommands } from './guards/commandRun'
 import { requireDeclaredLicense } from './guards/declarations'
 import { checkPermission, type PermissionTarget, type RequirePermission } from './guards/permission'
-import {
-  createMountView,
-  createRegistrations,
-  type RegistrationGuard,
-  type Track,
-} from './guards/registrations'
-import { guardService, SERVICE_RULES } from './guards/servicePermissions'
+import { createMountView, createRegistrations, type Track } from './guards/registrations'
+import { guardService } from './guards/guardService'
+import { SERVICE_RULES } from './guards/servicePermissions'
 import { createSubscriptionList, type SubscriptionList } from './guards/subscriptions'
 import { createSlotViewRegistration } from './guards/slotContext'
 import type { PluginParts } from '../host'
@@ -49,7 +47,7 @@ function trackSubscription(subscriptions: SubscriptionList, disposable: Disposab
   }
 }
 
-function nameUnsaved(pluginId: string, flush: () => Promise<void>): () => Promise<void> {
+function wrapUnsavedFlush(pluginId: string, flush: () => Promise<void>): () => Promise<void> {
   return async () => {
     try {
       await flush()
@@ -66,11 +64,11 @@ function createBuffers(pluginId: string, buffers: BufferHost, add: Track): Buffe
       add(
         buffers.track(
           Object.assign(Object.create(open) as FileBuffers, {
-            flush: nameUnsaved(pluginId, open.flush),
+            flush: wrapUnsavedFlush(pluginId, open.flush),
           }),
         ),
       ),
-    addFlushHandler: (handler) => add(buffers.addFlushHandler(nameUnsaved(pluginId, handler))),
+    addFlushHandler: (handler) => add(buffers.addFlushHandler(wrapUnsavedFlush(pluginId, handler))),
   }
 }
 
@@ -79,10 +77,10 @@ function createSettings(pluginId: string, host: PluginContextHost, add: Track): 
     get: <T extends JsonValue = JsonValue>(key: string) =>
       host.settings.getSetting<T>(pluginId, key),
     onChange: <T extends JsonValue = JsonValue>(key: string, h: (v: T) => void) =>
-      add(host.settings.onSettingChange<T>(pluginId, key, h)),
+      add(host.settings.watchSetting<T>(pluginId, key, h)),
     getEditor: () => host.settings.getEditorSettings(),
     onEditorChange: (h: (settings: EditorSettings) => void) =>
-      add(host.settings.onEditorSettingsChange(pluginId, h)),
+      add(host.settings.watchEditorSettings(pluginId, h)),
   }
 }
 
@@ -103,7 +101,7 @@ function createLicenses(
     },
     onChange: (licenseId: string, handler: (isActive: boolean) => void) => {
       requireDeclaredLicense(target, licenseId)
-      return add(host.settings.onLicenseChange(pluginId, licenseId, handler))
+      return add(host.settings.watchLicense(pluginId, licenseId, handler))
     },
   }
 }
@@ -149,16 +147,22 @@ function createVault(pluginId: string, host: PluginContextHost, add: Track): Plu
   })
 }
 
+function trackEditorExtensions(extensions: EditorExtensionHost, add: Track): EditorExtensionHost {
+  return { ...extensions, onChange: (handler) => add(extensions.onChange(handler)) }
+}
+
 function createUi(
   pluginId: string,
   host: PluginContextHost,
-  check: RequirePermission,
+  tracking: { check: RequirePermission; add: Track },
 ): Omit<PluginUi, 'mountView'> {
+  const { check, add } = tracking
   const { ui, views } = host
   const commands = ui.getCommands()
   return pickDefinedParts<Omit<PluginUi, 'mountView'>>({
     workspace: ui.getWorkspace(),
     window: ui.getWindow(),
+    vaultFlags: ui.forPlugin.getVaultFlags(pluginId),
     commands:
       commands &&
       limitCommands(commands, {
@@ -169,29 +173,34 @@ function createUi(
       }),
     drops: views.drops,
     slots: ui.getSlots(),
-    notices: ui.getNotices(pluginId),
-    picker: ui.getPicker(),
+    notices: ui.forPlugin.getNotices(pluginId),
+    picker: ui.prompts.getPicker(),
+    dialogs: trackDialogs(ui.prompts.getDialogs(), add),
   })
 }
 
 function createUiService(
   pluginId: string,
   host: PluginContextHost,
-  guards: { readonly guard: RegistrationGuard; readonly check: RequirePermission },
-): PluginUi {
-  const ui = guardService(createUi(pluginId, host, guards.check), SERVICE_RULES.ui, {
-    check: guards.check,
-  })
-  return pickDefinedParts<PluginUi>({
+  tracking: { check: RequirePermission; add: Track },
+): Omit<PluginUi, 'mountView'> {
+  const { check } = tracking
+  const ui = guardService(createUi(pluginId, host, tracking), SERVICE_RULES.ui, { check })
+  return pickDefinedParts<Omit<PluginUi, 'mountView'>>({
     workspace: ui.workspace,
     window: ui.window,
+    vaultFlags: ui.vaultFlags,
     commands: ui.commands,
     drops: ui.drops,
     slots: ui.slots,
     notices: ui.notices,
     picker: ui.picker,
-    mountView: createMountView(host, guards.guard),
+    dialogs: ui.dialogs,
   })
+}
+
+function addMountView(ui: Omit<PluginUi, 'mountView'>, mountView: PluginUi['mountView']): PluginUi {
+  return { ...ui, mountView }
 }
 
 function trackConnections(
@@ -201,6 +210,18 @@ function trackConnections(
   const onChange = connections?.onChange?.bind(connections)
   if (!connections || !onChange) return connections
   return { ...connections, onChange: (handler) => add(onChange(handler)) }
+}
+
+function trackDialogs(dialogs: DialogHost | undefined, add: Track): DialogHost | undefined {
+  if (!dialogs) return undefined
+  return {
+    ...dialogs,
+    open: (options) => {
+      const handle = dialogs.open(options)
+      const tracked = add({ dispose: () => handle.close() })
+      return { close: () => tracked.dispose() }
+    },
+  }
 }
 
 function trackLogs(logs: LogHost | undefined, add: Track): LogHost | undefined {
@@ -268,10 +289,18 @@ function createHostServices(scope: PartsScope, host: PluginContextHost): HostSer
   return {
     vault: guardService(createVault(pluginId, host, add), rules.vault, { check }),
     tabs: guardService(createTabs(host), rules.tabs, { check }),
-    ui: createUiService(pluginId, host, { guard: scope, check }),
+    ui: addMountView(createUiService(pluginId, host, { check, add }), createMountView(host, scope)),
     work: guardService(createWork(pluginId, host, add), rules.work, { check }),
     events: guardService(createEvents(pluginId, host, add), rules.events, { check }),
+    editor: guardService(trackEditorExtensions(host.views.editorExtensions, add), rules.editor, {
+      check,
+    }),
   }
+}
+
+/** The parts a plugin is given, with the list of its subscriptions that only the host reaches. */
+export interface HostedParts extends PluginParts {
+  readonly subscriptions: SubscriptionList
 }
 
 /**
@@ -286,7 +315,7 @@ export function createPluginParts(
   pluginId: string,
   host: PluginContextHost,
   manifest?: Manifest | { permissions?: readonly string[] },
-): PluginParts {
+): HostedParts {
   const subscriptions = createSubscriptionList()
   const target: PermissionTarget = { pluginId, manifest }
   const scope: PartsScope = {
@@ -295,5 +324,9 @@ export function createPluginParts(
     add: (d: Disposable) => trackSubscription(subscriptions, d),
     check: (p, op) => checkPermission(target, p, op),
   }
-  return { plugin: createPluginContext(scope, host), host: createHostServices(scope, host) }
+  return {
+    plugin: createPluginContext(scope, host),
+    host: createHostServices(scope, host),
+    subscriptions,
+  }
 }

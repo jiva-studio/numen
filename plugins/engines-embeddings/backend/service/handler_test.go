@@ -14,9 +14,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	hostdomain "github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/rpcerror"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/console"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/engine"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/sourcehealth"
 )
 
@@ -40,20 +40,20 @@ func noHealth() (*health.Client, error) { return nil, hostcall.ErrNoHost }
 func TestAModelThatHasNoProfileIsAFailedPrecondition(t *testing.T) {
 	t.Setenv("NUMEN_EMBEDDING_MODEL", "owner/model")
 	hostHealth := healthtest.NewHost(t)
-	for name, value := range hostHealth.Vars(linkedToken) {
+	for name, value := range hostHealth.BuildVars(linkedToken) {
 		t.Setenv(name, value)
 	}
-	h := newHandler(newServer(nil, nil, hosttest.NewQueue().EnqueueWork, nil), noPlaces, sourcehealth.New(health.NewClientFromEnv, console.Report))
+	h := newHandler(newServer(nil, engine.Fetch{}, hosttest.NewQueue().EnqueueWork, nil), noPlaces, sourcehealth.New(health.NewClientFromEnv, console.Report))
 
 	_, describeErr := h.Describe(t.Context())
-	if !hasCode(describeErr, rpcerror.FailedPrecondition) {
+	if !hasCode(describeErr, "failed_precondition") {
 		t.Fatalf("Describe error %v, want FailedPrecondition", describeErr)
 	}
 
 	_, indexErr := h.IndexTexts(t.Context(), searchsource.Place{}, []searchsource.Text{{ChunkID: "1", Text: "text"}})
 	_, searchErr := h.SearchChunks(t.Context(), searchsource.Place{VaultID: "V", Recipe: "r"}, searchsource.Query{Text: "q"})
 
-	if !hasCode(indexErr, rpcerror.FailedPrecondition) || !hasCode(searchErr, rpcerror.FailedPrecondition) {
+	if !hasCode(indexErr, "failed_precondition") || !hasCode(searchErr, "failed_precondition") {
 		t.Fatalf("IndexTexts error %v and SearchChunks error %v, want FailedPrecondition", indexErr, searchErr)
 	}
 	if items := hostHealth.List(); len(items) != 1 || items[0].Key != "source" {
@@ -61,13 +61,13 @@ func TestAModelThatHasNoProfileIsAFailedPrecondition(t *testing.T) {
 	}
 }
 
-func hasCode(err error, code rpcerror.Code) bool {
-	return err != nil && strings.HasPrefix(err.Error(), code.String()+": ")
+func hasCode(err error, code string) bool {
+	return err != nil && strings.HasPrefix(err.Error(), code+": ")
 }
 
 func TestTheHandlerDescribesAndIndexesWithTheModelTheEnvironmentNames(t *testing.T) {
 	t.Setenv("NUMEN_TEST_MOCK_ML", "true")
-	h := newHandler(newServer(nil, nil, hosttest.NewQueue().EnqueueWork, nil), noPlaces, sourcehealth.New(noHealth, console.Report))
+	h := newHandler(newServer(nil, engine.Fetch{}, hosttest.NewQueue().EnqueueWork, nil), noPlaces, sourcehealth.New(noHealth, console.Report))
 
 	described, err := h.Describe(t.Context())
 	if err != nil {
@@ -90,7 +90,7 @@ func TestASearchAsksThePlaceWithTheVectorOfTheQueryAndAnswersItsChunks(t *testin
 	t.Setenv("NUMEN_TEST_MOCK_ML", "true")
 	place := &nearestPlace{matches: []host.NearestMatch{{ChunkID: "41", Similarity: 0.8}, {ChunkID: "7", Similarity: 0.5}}}
 	var vaults []string
-	h := newHandler(newServer(nil, nil, hosttest.NewQueue().EnqueueWork, nil), func(vaultID string) (host.PlaceSearch, error) {
+	h := newHandler(newServer(nil, engine.Fetch{}, hosttest.NewQueue().EnqueueWork, nil), func(vaultID string) (host.PlaceSearch, error) {
 		vaults = append(vaults, vaultID)
 		return place, nil
 	}, sourcehealth.New(noHealth, console.Report))
@@ -121,7 +121,7 @@ func TestASearchAsksThePlaceWithTheVectorOfTheQueryAndAnswersItsChunks(t *testin
 	}
 
 	hNoPlace := newHandler(h.model, noPlaces, sourcehealth.New(noHealth, console.Report))
-	if _, err := hNoPlace.SearchChunks(t.Context(), searchsource.Place{VaultID: "01PHYSICS", Recipe: "mock|r"}, query); !hasCode(err, rpcerror.Unavailable) {
+	if _, err := hNoPlace.SearchChunks(t.Context(), searchsource.Place{VaultID: "01PHYSICS", Recipe: "mock|r"}, query); !hasCode(err, "unavailable") {
 		t.Fatalf("SearchChunks noPlaces error = %v, want Unavailable", err)
 	}
 }

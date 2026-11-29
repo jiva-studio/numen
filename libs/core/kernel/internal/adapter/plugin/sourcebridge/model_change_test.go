@@ -37,7 +37,7 @@ type configurable struct {
 func (configurable) Configure(
 	_ context.Context, _ *connect.Request[v1.ConfigureRequest],
 ) (*connect.Response[v1.ConfigureResponse], error) {
-	return connect.NewResponse(&v1.ConfigureResponse{Success: true}), nil
+	return connect.NewResponse(&v1.ConfigureResponse{}), nil
 }
 
 func openConfigurableEmbedder(t *testing.T) (*pluginhost.Host, *sourcebridge.Source, *mockSourceServer, *atomic.Int32) {
@@ -54,7 +54,7 @@ func openConfigurableEmbedder(t *testing.T) (*pluginhost.Host, *sourcebridge.Sou
 	t.Cleanup(func() { testsupport.Close(t, bridge) })
 
 	var announced atomic.Int32
-	bridge.OnDescriptionChange(func() { announced.Add(1) })
+	bridge.WatchDescription(func() { announced.Add(1) })
 	return host, bridge, mock, &announced
 }
 
@@ -84,7 +84,7 @@ func startConfigurableSource(t *testing.T, mock *mockSourceServer) *pluginhost.H
 		t.Fatal(err)
 	}
 	cmd := wiretest.StartSleepProcess(t)
-	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.Discovered, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		return cmd.Process, wiretest.GetReadyOutput(port), nil
 	})
 	return host

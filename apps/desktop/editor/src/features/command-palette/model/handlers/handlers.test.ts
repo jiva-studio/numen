@@ -1,7 +1,7 @@
 /** Command execution against a window double: the registry, the commands of the palette, and the settings. */
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createLostConnection } from '@numen/core-client/testing'
-import { ReportedError } from '@numen/core-client'
+import { ReportedError } from '@numen/result'
 import {
   createCommandRegistry,
   type CommandDeps,
@@ -39,7 +39,7 @@ const window = (override: Partial<CommandDeps> = {}) => {
     notes: {
       getTabAt: () => null,
       getPath: (id) => (id === 'member' ? 'physics/Being.md' : id),
-      asking: () => false,
+      isAsking: () => false,
       flushPending: async () => undefined,
       close: () => undefined,
       openFile: () => undefined,

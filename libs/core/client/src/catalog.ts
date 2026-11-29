@@ -4,15 +4,14 @@
  */
 import type { Client } from '@connectrpc/connect'
 import {
-  CatalogErrorCode,
+  ErrorCode,
   CatalogIncompatibility,
   type CatalogService,
   CatalogState,
   type CatalogEntry as CatalogEntryMessage,
   type CatalogSourceError as CatalogSourceErrorMessage,
 } from '@numen/protocol'
-import { formatErrorMessage, type Caught } from './errors'
-import { asFailure, asValue, type Result } from './result'
+import { asFailure, asValue, formatErrorMessage, type Failure, type Result } from '@numen/result'
 
 /** One plugin as the catalog knows it. */
 export type CatalogEntry = CatalogEntryMessage
@@ -25,12 +24,10 @@ export type CatalogStateValue = CatalogState
 export const CATALOG_INCOMPATIBILITY = CatalogIncompatibility
 export type CatalogIncompatibilityValue = CatalogIncompatibility
 
-export const CATALOG_ERROR_CODE = CatalogErrorCode
-
 /** The calls of CatalogService the catalog is read through. */
 export type CatalogClient = Pick<
   Client<typeof CatalogService>,
-  'listCatalog' | 'getCatalogEntry' | 'findCatalogEntryByTabKind'
+  'listCatalog' | 'getCatalogEntry' | 'findCatalogEntryByTabKind' | 'getCatalogReadme'
 >
 
 /** The entries of every source and the sources that could not be read in full. */
@@ -47,31 +44,37 @@ export interface CatalogMatch {
 
 /** Why no entry was returned: the catalog has none, or the call failed. */
 export type CatalogFailure =
-  | { readonly kind: 'not-found'; readonly sourceErrors: readonly CatalogSourceError[] }
-  | { readonly kind: 'unavailable'; readonly message: string }
+  | (Failure<'notFound'> & { readonly sourceErrors: readonly CatalogSourceError[] })
+  | Failure<'unavailable'>
 
 /** The plugin catalog of the application. */
 export interface PluginCatalog {
   list(): Promise<Result<CatalogListing, CatalogFailure>>
   get(id: string): Promise<Result<CatalogMatch, CatalogFailure>>
   findByTabKind(kind: string): Promise<Result<CatalogMatch, CatalogFailure>>
+  /** The README.md of an installed plugin, enabled or not; empty where the plugin has none. */
+  getReadme(id: string): Promise<Result<string, CatalogFailure>>
 }
 
 interface EntryAnswer {
-  readonly error: CatalogErrorCode
+  readonly error: ErrorCode
   readonly entry?: CatalogEntry | undefined
   readonly sourceErrors: CatalogSourceError[]
 }
 
 const readMatch = (answer: EntryAnswer): Result<CatalogMatch, CatalogFailure> => {
-  if (answer.error === CatalogErrorCode.NOT_FOUND || answer.entry === undefined) {
-    return asFailure({ kind: 'not-found', sourceErrors: answer.sourceErrors })
+  if (answer.error === ErrorCode.NOT_FOUND || answer.entry === undefined) {
+    return asFailure({
+      error: 'notFound',
+      message: 'not found',
+      sourceErrors: answer.sourceErrors,
+    })
   }
   return asValue({ entry: answer.entry, sourceErrors: answer.sourceErrors })
 }
 
-const readUnavailableFailure = (error: Caught): Result<never, CatalogFailure> =>
-  asFailure({ kind: 'unavailable', message: formatErrorMessage(error) })
+const readUnavailableFailure = (error: unknown): Result<never, CatalogFailure> =>
+  asFailure({ error: 'unavailable', message: formatErrorMessage(error) })
 
 /** The catalog read through a CatalogService client. */
 export const createPluginCatalog = (client: CatalogClient): PluginCatalog => ({
@@ -93,6 +96,13 @@ export const createPluginCatalog = (client: CatalogClient): PluginCatalog => ({
   findByTabKind: async (kind) => {
     try {
       return readMatch(await client.findCatalogEntryByTabKind({ kind }))
+    } catch (error) {
+      return readUnavailableFailure(error)
+    }
+  },
+  getReadme: async (id) => {
+    try {
+      return asValue((await client.getCatalogReadme({ id })).text)
     } catch (error) {
       return readUnavailableFailure(error)
     }

@@ -16,23 +16,22 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
-func openListEndpoint(t *testing.T, list vaultapi.List) (*Endpoint, numenv1connect.HostVaultServiceClient) {
+func openListEndpoint(t *testing.T, list vaultapi.List) (*Endpoint, HostVaultClient) {
 	t.Helper()
 	hostCallers := newCallers()
 	hostCallers.vault = vaultOf(newFakeNoteVault())
-	endpoint, err := Open(t.Context(), Address, hostCallers.over(list, manifest.PermissionVaultManage))
+	endpoint, err := Open(t.Context(), Address, hostCallers.over(list, manifest.PermissionVaultManage), AccountCalls{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	url := fmt.Sprintf("http://127.0.0.1:%d", endpoint.GetPort())
-	return endpoint, numenv1connect.NewHostVaultServiceClient(http.DefaultClient, url, connect.WithInterceptors(transport.AuthInterceptor("token-a")))
+	return endpoint, NewHostVaultClient(http.DefaultClient, url, connect.WithInterceptors(transport.CreateAuthInterceptor("token-a")))
 }
 
 func TestOpenVaultWithUnsavedChangesReturnsUnsavedWithTheDetail(t *testing.T) {
@@ -46,12 +45,12 @@ func TestOpenVaultWithUnsavedChangesReturnsUnsavedWithTheDetail(t *testing.T) {
 		}
 	})
 
-	res, err := client.OpenVault(t.Context(), connect.NewRequest(&v1.HostVaultServiceOpenVaultRequest{Id: "v2"}))
+	res, err := client.OpenVault(t.Context(), connect.NewRequest(&v1.OpenVaultRequest{Id: "v2"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if res.Msg.GetError() != v1.VaultsErrorCode_VAULTS_ERROR_CODE_UNSAVED {
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSAVED {
 		t.Errorf("OpenVault of a window with unsaved changes returned %v, want error UNSAVED", res.Msg)
 	}
 	const question = "the window has unsaved changes and is prompting the user; retry after the prompt closes"
@@ -69,7 +68,7 @@ func TestTwoOpenVaultCallsAtOnceBothReturnAndBothOpen(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 2 {
 		wg.Go(func() {
-			res, err := client.OpenVault(t.Context(), connect.NewRequest(&v1.HostVaultServiceOpenVaultRequest{Id: "v2"}))
+			res, err := client.OpenVault(t.Context(), connect.NewRequest(&v1.OpenVaultRequest{Id: "v2"}))
 			if err != nil || res.Msg.GetError() != 0 {
 				t.Errorf("OpenVault of v2 returned %v (%v)", res, err)
 			}
@@ -95,7 +94,7 @@ func TestOpenVaultWhileTheWindowFlushesIsUnavailable(t *testing.T) {
 		}
 	}()
 
-	_, err := client.OpenVault(t.Context(), connect.NewRequest(&v1.HostVaultServiceOpenVaultRequest{Id: "v2"}))
+	_, err := client.OpenVault(t.Context(), connect.NewRequest(&v1.OpenVaultRequest{Id: "v2"}))
 
 	var failure *connect.Error
 	if !errors.As(err, &failure) || failure.Code() != connect.CodeUnavailable {
@@ -115,7 +114,7 @@ func TestCloseWithCallRunningPastShutdownToleranceReturnsError(t *testing.T) {
 	endpoint, client := openListEndpoint(t, list)
 	callResult := make(chan error, 1)
 	go func() {
-		_, err := client.OpenVault(context.WithoutCancel(t.Context()), connect.NewRequest(&v1.HostVaultServiceOpenVaultRequest{Id: "v2"}))
+		_, err := client.OpenVault(context.WithoutCancel(t.Context()), connect.NewRequest(&v1.OpenVaultRequest{Id: "v2"}))
 		callResult <- err
 	}()
 	select {

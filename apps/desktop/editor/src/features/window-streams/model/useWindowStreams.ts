@@ -5,9 +5,9 @@ import type { HealthApi, PluginHealthItem } from '@/entities/plugin'
 import { isVaultSwapped, readShownVault, useShownVault, type VaultStateApi } from '@/entities/vault'
 import type { PathRename } from '@/shared/lib/paths'
 import type { TextRange } from '@/shared/lib/textRange'
-import { formatError, type Caught } from '@/shared/api/errors'
+import { formatError } from '@/shared/api/errors'
 import { runInBackground } from '@numen/ui'
-import { createFollower } from '@/shared/api/stream'
+import { createStreamReader } from '@/shared/api/stream'
 import {
   createEditStream,
   createFocusStream,
@@ -73,7 +73,7 @@ interface StartDeps {
 }
 
 function startStreams(streams: StreamRunners, health: CoreHealth): void {
-  const onError = (error: Caught) => {
+  const onError = (error: unknown) => {
     health.failure.value = formatError(error)
   }
   runInBackground(streams.follow(), onError)
@@ -114,7 +114,7 @@ function createStreamFollower(
   wait: (ms: number) => Promise<void>,
   isOpen: () => boolean,
 ) {
-  return createFollower({
+  return createStreamReader({
     isOpen,
     setLost: (response) => {
       health.lost.value = response
@@ -138,11 +138,11 @@ export function useWindowStreams(api: WindowStreamsApi, how: StreamHandlers = {}
 
   const ask = () => readShownVault(api.getVaultState, vault)
 
-  const follows = createStreamFollower(health, wait, () => open)
+  const follower = createStreamFollower(health, wait, () => open)
   const streams: StreamRunners = {
     follow: createVaultStream({
       watchVaultChanges: api.watchVaultChanges,
-      follows,
+      follower: follower,
       listening: abortController,
       opening,
       isVaultSwapped: () => isVaultSwapped(api.getVaultState, vault),
@@ -152,13 +152,13 @@ export function useWindowStreams(api: WindowStreamsApi, how: StreamHandlers = {}
     }),
     draw: createEditStream({
       watchEdits: api.watchEdits,
-      follows,
+      follower: follower,
       listening: abortController,
       reportChange: how.reportChange ?? (() => undefined),
     }),
     watch: createFocusStream({
       watchFocus: api.watchFocus,
-      follows,
+      follower: follower,
       listening: abortController,
       travelTo: how.travelTo ?? (() => undefined),
       openFileAt: how.openFileAt ?? (() => undefined),
@@ -166,14 +166,14 @@ export function useWindowStreams(api: WindowStreamsApi, how: StreamHandlers = {}
     }),
     followTasks: createTaskStream({
       watchTasks: api.watchTasks,
-      follows,
+      follower: follower,
       listening: abortController,
       tasks,
       ask,
     }),
     followHealth: createHealthStream({
       watchPluginHealth: api.watchPluginHealth,
-      follows,
+      follower: follower,
       listening: abortController,
       items: pluginHealth,
     }),

@@ -22,7 +22,7 @@ func (r *ConnectionRows) readAppRowSetting(operation string) (connection.RowSett
 		return connection.RowSetting{}, err
 	}
 	rows, err := r.readExistingRows(encodeAppRows(stored))
-	return connection.RowSetting{Rows: rows}, err
+	return connection.RowSetting{Rows: rows, IsDetectedOnly: true}, err
 }
 
 func encodeAppRows(stored File) string {
@@ -41,7 +41,7 @@ func (r *ConnectionRows) listAppUses(connectionID string) ([]connection.Use, err
 	if err != nil {
 		return nil, err
 	}
-	if !namesConnection(readRowsJSON(encodeAppRows(stored)), connectionID) {
+	if !hasConnection(readRowsJSON(encodeAppRows(stored)), connectionID) {
 		return nil, nil
 	}
 	return []connection.Use{{

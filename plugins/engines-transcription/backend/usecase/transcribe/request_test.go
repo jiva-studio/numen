@@ -165,11 +165,11 @@ func newRequestFixtureWithFiles(t *testing.T, wrap func(Files) Files) *requestFi
 	t.Helper()
 	s := &requestFixture{scene: newScene(t), ended: map[string]bool{}}
 	chemistry := hosttest.New("Chemistry")
-	s.vault.Beside(chemistry)
-	chemistry.File(chemistryLecture, chemistrySound)
+	s.vault.LinkBeside(chemistry)
+	chemistry.WriteFile(chemistryLecture, chemistrySound)
 	chemTexts := s.texts.With("Chemistry")
 	chemTexts.SetStore(PluginID, chemistry.Store())
-	chemTexts.File(chemistryLecture, []byte(chemistrySound))
+	chemTexts.WriteFile(chemistryLecture, []byte(chemistrySound))
 	s.chemistry = chemistry
 	s.chemTexts = chemTexts
 
@@ -453,7 +453,7 @@ func (s *requestFixture) putProofread(t *testing.T, source domain.TextVersion) d
 	if source != (domain.TextVersion{}) {
 		params.Source, params.InputHash = source.GetID(), source.TextHash
 	}
-	version, err := s.texts.As(proofreaderPluginID).PutVersion(t.Context(), params)
+	version, err := s.texts.UsePlugin(proofreaderPluginID).PutVersion(t.Context(), params)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -545,8 +545,8 @@ func TestTranscriptCreateTranscribesInTheNamedVault(t *testing.T) {
 
 func TestTranscriptCreateStartsRunsInTwoVaultsOnTheSamePath(t *testing.T) {
 	s := newRequestFixture(t)
-	s.chemistry.File(lecture, lectureSound)
-	s.chemTexts.File(lecture, []byte(lectureSound))
+	s.chemistry.WriteFile(lecture, lectureSound)
+	s.chemTexts.WriteFile(lecture, []byte(lectureSound))
 	s.putTranscript(t, false)
 	close(s.blocking.release)
 
@@ -683,7 +683,7 @@ func TestTranscriptCreateReportsAFailedReadInTheTask(t *testing.T) {
 
 func TestTranscriptCreateRejectsNonRecording(t *testing.T) {
 	s := newRequestFixture(t)
-	s.vault.File("notes/plan.md", "# Plan\nRecord the lecture on tides.\n")
+	s.vault.WriteFile("notes/plan.md", "# Plan\nRecord the lecture on tides.\n")
 
 	_, err := s.requestWithin(t, "Lectures", "notes/plan.md")
 
@@ -927,5 +927,70 @@ func TestRequestAndStartErrorBranches(t *testing.T) {
 	sFresh.transcriber.Close()
 	if _, err := sFresh.requests.Create(ctx, "Lectures", lecture); !errors.Is(err, errClosed) {
 		t.Fatalf("expected Create after Close to return errClosed, got %v", err)
+	}
+}
+
+func (s *requestFixture) runFailingInBackground(t *testing.T) {
+	t.Helper()
+	s.model.isBroken = true
+	close(s.blocking.release)
+	if _, err := s.transcriber.StartInBackground(t.Context(), "", lecture); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-s.finishing.failCh:
+	case <-time.After(workDeadline):
+		t.Fatalf("no task failed within %v", workDeadline)
+	}
+	s.transcriber.wg.Wait()
+	s.model.isBroken = false
+}
+
+func (s *requestFixture) getOpenedCount() int {
+	s.model.mu.Lock()
+	defer s.model.mu.Unlock()
+	return s.model.opened
+}
+
+func TestBackgroundStartSkipsUnchangedFailedRecording(t *testing.T) {
+	s := newRequestFixture(t)
+	s.runFailingInBackground(t)
+
+	if _, err := s.transcriber.StartInBackground(t.Context(), "", lecture); err != nil {
+		t.Fatal(err)
+	}
+	s.transcriber.wg.Wait()
+
+	if opened := s.getOpenedCount(); opened != 0 {
+		t.Errorf("the failed recording was opened %d times, want 0", opened)
+	}
+}
+
+func TestBackgroundStartRetriesChangedFailedRecording(t *testing.T) {
+	s := newRequestFixture(t)
+	s.runFailingInBackground(t)
+	s.vault.WriteFile(lecture, lectureSound+" edited")
+
+	if _, err := s.transcriber.StartInBackground(t.Context(), "", lecture); err != nil {
+		t.Fatal(err)
+	}
+	s.transcriber.wg.Wait()
+
+	if opened := s.getOpenedCount(); opened != 1 {
+		t.Errorf("the changed recording was opened %d times, want 1", opened)
+	}
+}
+
+func TestStartRetriesFailedRecording(t *testing.T) {
+	s := newRequestFixture(t)
+	s.runFailingInBackground(t)
+
+	if _, err := s.transcriber.Start(t.Context(), "", lecture); err != nil {
+		t.Fatal(err)
+	}
+	s.transcriber.wg.Wait()
+
+	if _, text := s.readLiveVersionAndText(t); text != "first words\nsecond words\n" {
+		t.Errorf("the retried transcript reads %q", text)
 	}
 }

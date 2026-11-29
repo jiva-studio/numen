@@ -1,4 +1,5 @@
 import type { DataTable } from 'playwright-bdd'
+import { parseTabKind } from '../drivers/rules.js'
 import { Then, When } from '../support/bdd.js'
 
 When('the person sets the setting {string} to {string}', async ({ person }, name: string, value: string) => {
@@ -64,16 +65,6 @@ Then('the setting {string} of the plugin {string} has no rows', async ({ person 
   await person.connections.expectRows(name, plugin, [])
 })
 
-When(
-  'the person removes every row of the setting {string} of the plugin {string}',
-  async ({ person }, name: string, plugin: string) => {
-    await person.connections.removeRows(name, plugin)
-  },
-)
-
-Then(
-  'the setting {string} of the plugin {string} shows {string}',
-  async ({ person }, name: string, plugin: string, text: string) => {
-    await person.connections.expectSettingText(name, plugin, text)
-  },
-)
+Then('the settings list the page {string}', async ({ person }, name: string) => {
+  await person.tab.expectHasText(parseTabKind('Settings tab'), 'titled', 'Settings', name)
+})

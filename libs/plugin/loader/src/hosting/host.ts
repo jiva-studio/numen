@@ -1,29 +1,24 @@
 /**
  * Plugin host managing dynamic registration of readers, tab kinds, and commands.
  */
-import type {
-  SettingsViewRegistration,
-  VaultChangeEvent,
-  DropRegistry,
-  JsonValue,
-  SlotHost,
-} from '@numen/plugin-sdk'
+import type { SettingsViewRegistration, VaultChangeEvent } from '@numen/plugin-sdk'
 import type { Manifest } from '@numen/core-client'
 import { formatCommandId } from '../commandId'
 import { createDropRegistry } from '../drops'
-import { createSlotRegistry, type DeclaredSlotEntry } from '../slots'
-import { createSlotViewRegistry, type SlotViewRegistry } from '../slot-views'
-import { createViewRegistry, type ViewRegistry } from '../views'
+import { createEditorExtensionRegistry } from '../editorExtensions'
+import { createSlotRegistry } from '../slots'
+import { createSlotViewRegistry } from '../slot-views'
+import { createPluginStyles, type PluginStyles } from '../styles'
+import { createViewRegistry } from '../views'
 import type { PluginParts } from '../host'
 import { createPluginParts } from './context'
 import { isNoteEditorKind } from './customTabBuffer'
-import { addListener, notifyListeners, requestPluginStart } from './events'
+import { addListener, notifyListeners, reportError, requestPluginStart } from './events'
 import { createCommandApi } from './commandApi'
 import { createWhenReader } from '../when'
 import { APP_KEYBINDINGS, isSharedCommand } from '@numen/plugin-sdk'
 import { APP_COMMAND_OWNER } from '../commandId'
 import { createKeybindingRegistry, type KeybindingSource } from '../keybindings'
-import { createPluginPaneWrapper } from './customTabKind'
 import { registerReaderEntry, registerTabKindEntry } from './entries'
 import {
   addEntry,
@@ -33,26 +28,16 @@ import {
   setStarting,
   type HostRegistry,
 } from './registry'
-import {
-  createLicenseServiceBridge,
-  createUiServiceBridge,
-  createVaultServiceBridge,
-  createWorkServiceBridge,
-} from './bridge/services'
+import type { KeybindingApi, PluginHost, PluginLifecycle, RegisteredApi } from './hostApi'
+import { createUiServiceBridge, createWorkServiceBridge } from './bridge/services'
+import { createSettingBridge, createViewBridge, type SharedRegistries } from './bridge/contextHosts'
 import type {
   ContextEventHost,
   ContextRegistrationHost,
-  ContextSettingHost,
-  ContextTabHost,
-  ContextViewHost,
   HostDeps,
-  HostPlugins,
-  HostSlots,
   PluginContextHost,
   PluginHostDeps,
 } from './types'
-
-export { createPluginPaneWrapper }
 
 function getEntryKey(pluginId: string, id: string): string {
   return `${pluginId}:${id}`
@@ -73,18 +58,20 @@ function createEventBridge(
 }
 
 function createRegistrationBridge(
-  deps: Pick<PluginHostDeps, 'window' | 'kinds' | 'tabs' | 'vault'>,
+  deps: Pick<HostDeps, 'window' | 'kinds' | 'tabs' | 'vault'>,
   registry: HostRegistry,
+  styles: PluginStyles,
 ): ContextRegistrationHost {
+  const entryDeps = { ...deps, styles }
   return {
     registerReader: (pluginId, registration) =>
-      registerReaderEntry(deps, registry.kinds, {
+      registerReaderEntry(entryDeps, registry.kinds, {
         pluginId,
         registration,
         getContext: () => registry.plugins.contexts.get(pluginId)?.plugin,
       }),
     registerTabKind: (pluginId, registration) =>
-      registerTabKindEntry(deps, registry.kinds, {
+      registerTabKindEntry(entryDeps, registry.kinds, {
         pluginId,
         registration,
         getContext: () => registry.plugins.contexts.get(pluginId)?.plugin,
@@ -109,83 +96,18 @@ function createRegistrationBridge(
   }
 }
 
-const NO_PLUGINS: HostPlugins = {}
-
-const NO_SLOTS: HostSlots = {}
-
-function createSettingBridge({
-  plugins = NO_PLUGINS,
-}: Pick<PluginHostDeps, 'plugins'>): ContextSettingHost {
-  const licenses = createLicenseServiceBridge({ plugins })
-  return {
-    getSetting: <T extends JsonValue = JsonValue>(pluginId: string, key: string) =>
-      plugins.getSetting ? (plugins.getSetting(pluginId, key) as T | undefined) : undefined,
-    onSettingChange: <T extends JsonValue = JsonValue>(
-      pluginId: string,
-      key: string,
-      handler: (value: T) => void | Promise<void>,
-    ) => {
-      // Without a host subscription there is nothing to unsubscribe.
-      if (!plugins.onSettingChange) return { dispose: () => undefined }
-      return {
-        dispose: plugins.onSettingChange(
-          pluginId,
-          key,
-          handler as (v: JsonValue | undefined) => void | Promise<void>,
-        ),
-      }
-    },
-    getEditorSettings: () => plugins.getEditorSettings?.(),
-    onEditorSettingsChange: (pluginId, handler) => {
-      if (!plugins.onEditorSettingsChange) return { dispose: () => undefined }
-      return { dispose: plugins.onEditorSettingsChange(pluginId, handler) }
-    },
-    hasLicense: licenses.hasLicense,
-    getLicenseKey: licenses.getLicenseKey,
-    onLicenseChange: licenses.onLicenseChange,
-  }
-}
-
-function createViewBridge(shared: SharedRegistries): ContextViewHost {
-  const { views, drops, slotViews } = shared
-  return {
-    registerSlotView: slotViews.registerSlotView,
-    registerView: views.registerView,
-    mountView: views.mountView,
-    registerDropHandler: drops.registerDropHandler,
-    drops: { canDrop: drops.canDrop, drop: drops.drop },
-  }
-}
-
-function createTabBridge({ tabs }: Pick<PluginHostDeps, 'tabs'>): ContextTabHost {
-  return {
-    openTab: (kind, target) => tabs?.openTab?.(kind, target),
-    navigateTab: (kind, target) => tabs?.navigateTab?.(kind, target),
-    closeTab: (id) => tabs?.closeTab?.(id),
-  }
-}
-
-/** The registries other than the host's own, which the context bridge delegates to. */
-interface SharedRegistries {
-  readonly views: ViewRegistry
-  readonly drops: DropRegistry
-  readonly slotViews: SlotViewRegistry
-  readonly slots: SlotHost
-  readonly readSlotEntries: () => readonly DeclaredSlotEntry[] | undefined
-}
-
 function createHostContextBridge(
   deps: PluginHostDeps,
   registry: HostRegistry,
   shared: SharedRegistries,
 ): PluginContextHost {
   return {
-    registration: createRegistrationBridge(deps, registry),
+    registration: createRegistrationBridge(deps, registry, shared.styles),
     views: createViewBridge(shared),
     settings: createSettingBridge(deps),
     events: createEventBridge(deps, registry),
-    tabs: createTabBridge(deps),
-    vault: createVaultServiceBridge(deps),
+    tabs: deps.tabs,
+    vault: deps.vault,
     ui: createUiServiceBridge(deps, {
       slots: shared.slots,
       manifests: registry.plugins.manifests,
@@ -210,13 +132,12 @@ const hasDeclaredSettingsViews = (
   { plugins }: Pick<PluginHostDeps, 'plugins'>,
   pluginId: string,
 ): boolean =>
-  (plugins?.findPluginsOf?.((one) => one.id === pluginId && one.settingsViews.length > 0) ?? [])
-    .length > 0
+  plugins.findPluginsOf((one) => one.id === pluginId && one.settingsViews.length > 0).length > 0
 
 function createRegisteredApi(
   deps: Pick<PluginHostDeps, 'plugins' | 'window'>,
   registry: HostRegistry,
-) {
+): RegisteredApi {
   return {
     /** The settings views a plugin registered, by view id; reactive. */
     getRegisteredSettingsViews: (pluginId: string) => readSettingsViews(registry, pluginId),
@@ -240,11 +161,11 @@ function createKeybindingApi({
   window,
   commands,
   slots,
-}: Pick<HostDeps, 'window' | 'commands' | 'slots'>) {
+}: Pick<HostDeps, 'window' | 'commands' | 'slots'>): KeybindingApi {
   const keybindings = createKeybindingRegistry({
-    isMac: () => window.app?.platform === 'darwin',
+    isMac: () => window.app.platform === 'darwin',
     whenReader: commands.whenReader,
-    report: (owner, message) => slots?.reportSlotIssue?.(owner, message, 'warning'),
+    report: (owner, message) => slots.reportSlotIssue(owner, message, 'warning'),
   })
   keybindings.register(APP_COMMAND_OWNER, APP_KEYBINDINGS)
   const owners = new Set<string>()
@@ -266,8 +187,6 @@ function createKeybindingApi({
   }
 }
 
-type KeybindingApi = ReturnType<typeof createKeybindingApi>
-
 type EntryParts = Parameters<typeof disposeAllEntries>[0]
 
 interface LifecycleParts {
@@ -277,7 +196,12 @@ interface LifecycleParts {
   readonly entries: EntryParts
 }
 
-function createLifecycleApi({ registry, contextHost, keybindings, entries }: LifecycleParts) {
+function createLifecycleApi({
+  registry,
+  contextHost,
+  keybindings,
+  entries,
+}: LifecycleParts): PluginLifecycle {
   return {
     createContext: (pluginId: string, manifest?: Manifest): PluginParts => {
       let parts = registry.plugins.contexts.get(pluginId)
@@ -315,41 +239,51 @@ function createLifecycleApi({ registry, contextHost, keybindings, entries }: Lif
       keybindings.unregisterAllKeybindings()
     },
     getSetting: contextHost.settings.getSetting,
-    onSettingChange: contextHost.settings.onSettingChange,
+    watchSetting: contextHost.settings.watchSetting,
   }
 }
 
-export function createPluginHost(windowDeps: PluginHostDeps) {
-  const whenReader = windowDeps.commands?.whenReader ?? createWhenReader()
+export function createPluginHost(windowDeps: PluginHostDeps): PluginHost {
+  const whenReader = windowDeps.commands.whenReader ?? createWhenReader()
+  const styles = createPluginStyles()
   const deps: HostDeps = { ...windowDeps, commands: { ...windowDeps.commands, whenReader } }
-  const { slots: slotDeps = NO_SLOTS } = deps
+  const { slots: slotDeps } = deps
   const registry = createHostRegistry()
-  const slotViews = createSlotViewRegistry(
-    slotDeps.reportViewIssue ? { reportIssue: slotDeps.reportViewIssue } : {},
-  )
+  const slotViews = createSlotViewRegistry({ reportIssue: slotDeps.reportViewIssue, styles })
   const keybindings = createKeybindingApi(deps)
   const commands = createCommandApi(deps, registry, keybindings.registry)
-  const findSlotCommand = slotDeps.createSlotCommandFinder?.({
+  const findSlotCommand = slotDeps.createSlotCommandFinder({
     getPluginCommands: commands.getPaletteCommands,
     hasPluginItems: commands.hasKnownItems,
   })
   const readSlotEntries = () =>
-    slotDeps.getSlotEntries?.(registry.plugins.contextManifests?.value ?? new Map())
+    slotDeps.getSlotEntries(registry.plugins.contextManifests?.value ?? new Map())
   const slots = createSlotRegistry({
     getKeyFor: keybindings.getKeyFor,
     getEntries: readSlotEntries,
-    findCommand: (command, target) => findSlotCommand?.(command, target),
+    drawers: {
+      getPoints: () =>
+        slotDeps.getSlotPoints(registry.plugins.contextManifests?.value ?? new Map()),
+      getLayout: slotDeps.getSlotLayout,
+    },
+    findCommand: findSlotCommand,
     findView: slotViews.findView,
-    ...(slotDeps.reportSlotIssue ? { reportIssue: slotDeps.reportSlotIssue } : {}),
-    ...(slotDeps.getSlotWhenValues ? { getWhenValues: slotDeps.getSlotWhenValues } : {}),
-    whenReader,
+    reportIssue: slotDeps.reportSlotIssue,
+    when: {
+      getValues: slotDeps.getSlotWhenValues,
+      reader: whenReader,
+    },
     requestPlugin: (pluginId) => requestPluginStart(deps, pluginId),
   })
   const contextHost = createHostContextBridge(deps, registry, {
-    views: createViewRegistry(deps.plugins),
+    views: createViewRegistry({ ...deps.plugins, styles }),
     drops: createDropRegistry(deps.plugins),
+    editorExtensions: createEditorExtensionRegistry({
+      reportError: (pluginId, error) => reportError(deps, pluginId, error),
+    }),
     slotViews,
     slots,
+    styles,
     readSlotEntries,
   })
   const entries = { registry, slotViews, deps }
@@ -368,5 +302,3 @@ export function createPluginHost(windowDeps: PluginHostDeps) {
       notifyListeners(registry.listeners.vault, event, deps),
   }
 }
-
-export type PluginHost = ReturnType<typeof createPluginHost>

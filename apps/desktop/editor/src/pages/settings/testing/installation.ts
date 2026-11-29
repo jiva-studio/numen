@@ -1,9 +1,27 @@
 import { fn } from 'storybook/test'
 import { ref } from 'vue'
-import type { Result } from '@/shared/lib/result'
+import { asFailure, asValue } from '@numen/result'
 import { createMockPluginInfo } from '@numen/plugin-manager/testing'
 import type { Installation, SettingsTabState } from '../types'
-import { readPluginReadme, type CatalogEntry } from '@/entities/plugin'
+import type { CatalogEntry } from '@/entities/plugin'
+import { createKeyFileStore } from '@/entities/key-file'
+
+export const createInertKeyFile = () =>
+  createKeyFileStore(
+    {
+      getState: () =>
+        Promise.resolve({
+          isInUse: false,
+          mode: 'unset',
+          isChoiceNeeded: false,
+          isLocked: false,
+          warning: '',
+        }),
+      choose: () => Promise.resolve(asValue(undefined)),
+      unlock: () => Promise.resolve(asValue(undefined)),
+    },
+    () => undefined,
+  )
 
 type Flat<T> = { [K in keyof T]: T[K] }
 
@@ -16,6 +34,7 @@ export type InstallationOverrides = Flat<
     Partial<Omit<Installation['connections'], 'edits'>> &
     Partial<Installation['connections']['edits']> & {
       readonly licenses?: Installation['licenses']
+      readonly identity?: Installation['identity']
     }
 >
 
@@ -31,11 +50,15 @@ const SETTINGS_KEYS = [
 ]
 const PLUGIN_KEYS = [
   'plugins',
+  'app',
+  'appGroups',
   'catalog',
   'processes',
   'retryPlugin',
   'choosePath',
   'getSettingsViews',
+  'getIdentityViews',
+  'getSlotGroups',
 ]
 const FILES_KEYS = ['getPluginData', 'deletePluginData', 'getReadme']
 const HEALTH_KEYS = ['items', 'canRunCommand', 'runCommand']
@@ -48,12 +71,6 @@ const CONNECTIONS_KEYS = [
   'listRowOptions',
   'countNotes',
 ]
-
-/** A call that failed, with the reason. */
-export const asFailure = <E>(error: E): Result<never, E> => ({ ok: false, error })
-
-/** A call that returned a value. */
-export const asValue = <T>(value: T): Result<T, never> => ({ ok: true, value })
 
 const pickOf = (source: object, keys: readonly string[]): object =>
   Object.fromEntries(Object.entries(source).filter(([key]) => keys.includes(key)))
@@ -76,6 +93,8 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
     processes: { watch: () => ({ dispose: fn() }) },
     choosePath: fn(() => Promise.resolve('')),
     plugins: ref([]),
+    app: ref([]),
+    appGroups: ref([]),
     catalog: ref([]),
     health: {
       items: ref([]),
@@ -84,10 +103,11 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
       ...pickOf(overrides, HEALTH_KEYS),
     },
     getSettingsViews: () => new Map(),
+    getIdentityViews: () => [],
     files: {
       getPluginData: () => Promise.resolve(0),
       deletePluginData: () => Promise.resolve(''),
-      getReadme: readPluginReadme,
+      getReadme: () => Promise.resolve(''),
       ...pickOf(overrides, FILES_KEYS),
     },
     ...pickOf(overrides, PLUGIN_KEYS),
@@ -106,6 +126,19 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
     listRowOptions: fn(() => Promise.resolve(asValue([]))),
     countNotes: fn(() => Promise.resolve(0)),
     ...pickOf(overrides, CONNECTIONS_KEYS),
+  },
+  identity: overrides.identity ?? {
+    keyFile: createInertKeyFile(),
+    identity: ref(undefined),
+    load: fn(() => Promise.resolve()),
+    create: fn(() => Promise.resolve(asFailure('Not kept.'))),
+    delete: fn(() => Promise.resolve(asFailure('Not deleted.'))),
+    recovery: {
+      generateWords: fn(() => Promise.resolve(asFailure('No words.'))),
+      restore: fn(() => Promise.resolve(asFailure('Not restored.'))),
+      saveKit: fn(() => Promise.resolve(asFailure('Not saved.'))),
+    },
+    devices: createInertDevices(),
   },
   licenses: overrides.licenses ?? {
     list: ref([]),
@@ -146,3 +179,20 @@ export const createSettingsState = (
   markedSetting: ref(null),
   ...overrides,
 })
+
+/** The devices and the link of an identity that does nothing: no device, and every call refused. */
+export function createInertDevices() {
+  const createRefusal = () => Promise.resolve(asFailure('Not done.'))
+  return {
+    list: ref([]),
+    load: fn(() => Promise.resolve()),
+    revoke: fn(createRefusal),
+    link: {
+      start: fn(createRefusal),
+      get: fn(createRefusal),
+      decide: fn(createRefusal),
+      confirmJoin: fn(createRefusal),
+      cancel: fn(createRefusal),
+    },
+  }
+}

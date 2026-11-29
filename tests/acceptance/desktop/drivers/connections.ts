@@ -1,9 +1,9 @@
 /** The person at the connections: the page "Connections", and the rows of connections on the page of a plugin. */
-import { expect, type Locator } from 'playwright/test'
+import { expect, test, type Locator } from 'playwright/test'
 import { ConnectionRows } from './components/ConnectionRows.js'
 import { ConnectionsPage } from './components/ConnectionsPage.js'
 import { Question } from './components/Question.js'
-import { Keys } from './keys.js'
+import { Keys, MissingKeyError } from './keys.js'
 import { escapeRegExp } from './rules.js'
 import type { Scenario } from './scenario.js'
 import type { ServiceDriver } from './services.js'
@@ -65,8 +65,14 @@ export class ConnectionsDriver {
     return new ConnectionRows(this.scenario.page)
   }
 
+  /** A key whose variable is not set on this machine skips the scenario that needs it. */
   declareKeys(table: readonly (readonly string[])[]): void {
-    this.keys.declare(table)
+    try {
+      this.keys.declare(table)
+    } catch (error) {
+      if (error instanceof MissingKeyError) test.skip(true, error.message)
+      throw error
+    }
   }
 
   /** A connection of a type with a fixed address names no service; a type that needs its key at once is given the name of a declared key. */
@@ -157,18 +163,6 @@ export class ConnectionsDriver {
         await expect(this.rows.getField(row, getFieldTitle(column))).toHaveText(value)
       }
     }
-  }
-
-  /** Removes the rows of the setting once they are shown. */
-  async removeRows(setting: string, plugin: string): Promise<void> {
-    const block = await this.showSetting(setting, plugin)
-    await expect(this.rows.getRows(block).or(this.rows.getNote(block)).first()).toBeVisible()
-    while ((await this.rows.getRows(block).count()) > 0) await this.rows.removeLast(block)
-  }
-
-  /** The setting names what it uses in place of rows, such as the connections it discovers. */
-  async expectSettingText(setting: string, plugin: string, text: string): Promise<void> {
-    await expect(await this.showSetting(setting, plugin)).toContainText(text, { timeout: PLUGIN_START_LIMIT_MS })
   }
 
   /** Puts a stand-in of the program where the plugin of the program looks for it. */

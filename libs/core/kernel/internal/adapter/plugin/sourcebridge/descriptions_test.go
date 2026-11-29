@@ -64,7 +64,7 @@ func startKeptSource(t *testing.T) keptSource {
 	// Each start takes the next of the processes started here.
 	processes := []*exec.Cmd{wiretest.StartSleepProcess(t), wiretest.StartSleepProcess(t), wiretest.StartSleepProcess(t), wiretest.StartSleepProcess(t)}
 	launches := &atomic.Int32{}
-	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.Discovered, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		next := int(launches.Add(1)) - 1
 		if next >= len(processes) {
 			return nil, nil, errors.New("no process is left to start")
@@ -121,7 +121,7 @@ func TestASettingChangedWhileThePluginIsStoppedIsReadAgain(t *testing.T) {
 	kept := sourcebridge.NewDescriptions(source.host.Supervision.Storage, source.host.Management.Config)
 	bridge := source.open(t, kept)
 	var announced atomic.Int32
-	bridge.OnDescriptionChange(func() { announced.Add(1) })
+	bridge.WatchDescription(func() { announced.Add(1) })
 	source.stop(t)
 
 	source.mock.modelName.Store("large")

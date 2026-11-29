@@ -3,7 +3,7 @@
  */
 import { CATALOG_STATE } from '@numen/core-client'
 import type { WindowClients } from '@/shared/api/clients'
-import type { Result } from '@/shared/lib/result'
+import type { Result } from '@numen/result'
 import type { CatalogListing } from '../lib/catalogEntry'
 
 /**
@@ -16,7 +16,7 @@ export const createCatalogReader =
     if (!answer.ok) {
       return {
         ok: false,
-        error: answer.error.kind === 'unavailable' ? answer.error.message : 'it lists nothing',
+        error: answer.error.error === 'unavailable' ? answer.error.message : 'it lists nothing',
       }
     }
     return {

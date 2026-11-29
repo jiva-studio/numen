@@ -20,7 +20,7 @@ import (
 // byte for byte.
 type EditLinks struct {
 	readers vaultport.VaultReaders
-	writers NoteWriting
+	writers NoteWriter
 	index   edit.IndexUpdater
 	now     machineport.Clock
 }
@@ -31,7 +31,7 @@ type EditLinks struct {
 // that is not indexed cannot be queried, and timestamps come from the injected
 // clock and not from the machine clock directly.
 func NewEditLinks(
-	readers vaultport.VaultReaders, writers NoteWriting, index edit.IndexUpdater, now machineport.Clock,
+	readers vaultport.VaultReaders, writers NoteWriter, index edit.IndexUpdater, now machineport.Clock,
 ) EditLinks {
 	return EditLinks{readers: readers, writers: writers, index: index, now: now}
 }
@@ -88,17 +88,17 @@ func (u EditLinks) Update(
 	})
 }
 
-// PointAt makes a note name one place under a link `type`, in one read and one
+// SetLink makes a note name one place under a link `type`, in one read and one
 // write. An empty address takes the entry out.
 // Its role, label and reason are kept, and every other entry of the block is
 // written back byte for byte. FileStat, when given, is what the caller believes
 // is on disk; a changed note is left alone and port.ErrStale is returned.
-func (u EditLinks) PointAt(
+func (u EditLinks) SetLink(
 	ctx context.Context, v domain.Vault, from string, p LinkPoint,
 ) (domain.FileStat, error) {
 	e := u.newEdit()
 	e.FileStat = p.Stat
-	return e.shared().PointAt(ctx, v, from, p.Of, p.To, p.Role)
+	return e.shared().SetLink(ctx, v, from, p.Of, p.To, p.Role)
 }
 
 // Remove takes a relationship out. The note at the other end is untouched: only

@@ -23,7 +23,7 @@ const (
 func (v *Vault) ReadFrontmatter(ctx context.Context, q host.FrontmatterQuery) (host.FrontmatterPage, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
-	if err := v.gate(ctx); err != nil {
+	if err := v.checkContext(ctx); err != nil {
 		return host.FrontmatterPage{}, err
 	}
 	switch {
@@ -35,7 +35,7 @@ func (v *Vault) ReadFrontmatter(ctx context.Context, q host.FrontmatterQuery) (h
 		limit = frontmatterPageSize
 	}
 	notes := v.parsed()
-	paths := sortedPaths(notes)
+	paths := listSortedPaths(notes)
 	if len(q.Paths) > 0 {
 		paths = slices.Compact(slices.Sorted(slices.Values(q.Paths)))
 	}
@@ -75,15 +75,15 @@ func pickValues(frontmatter map[string]any, keys []string) (map[string]any, erro
 
 // WriteFrontmatter sets, replaces and removes top-level keys of the notes, as the host does: a list of
 // text is written as a list, a nil value removes the key, a stale note fails alone with host.ErrStale.
-func (v *Vault) WriteFrontmatter(ctx context.Context, writes []host.FrontmatterWrite) ([]host.FrontmatterWritten, error) {
+func (v *Vault) WriteFrontmatter(ctx context.Context, writes []host.FrontmatterWrite) ([]host.FrontmatterResult, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
-	out := make([]host.FrontmatterWritten, len(writes))
+	out := make([]host.FrontmatterResult, len(writes))
 	for i, one := range writes {
 		stat, err := v.editLinks(ctx, one.Path, one.Baseline, func(doc *notesmarkdown.Document) error {
 			return setKeys(doc, one.Values)
 		})
-		out[i] = host.FrontmatterWritten{Stat: stat, Err: err}
+		out[i] = host.FrontmatterResult{Stat: stat, Err: err}
 	}
 	return out, nil
 }
@@ -97,7 +97,7 @@ func setKeys(doc *notesmarkdown.Document, values map[string]any) error {
 		case []string:
 			err = doc.SetList(key, value)
 		case []any:
-			if names, isText := asNames(value); isText {
+			if names, isText := convertNames(value); isText {
 				err = doc.SetList(key, names)
 			} else {
 				err = doc.SetValue(key, value)
@@ -112,7 +112,7 @@ func setKeys(doc *notesmarkdown.Document, values map[string]any) error {
 	return nil
 }
 
-func asNames(items []any) ([]string, bool) {
+func convertNames(items []any) ([]string, bool) {
 	names := make([]string, len(items))
 	for i, item := range items {
 		name, isText := item.(string)

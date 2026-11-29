@@ -36,12 +36,12 @@ func TestShippedProfilesPinTheFilesOfEveryLocalModel(t *testing.T) {
 		if p.Tier == "" {
 			t.Errorf("%s: unexpected curated profile Tier=%q", p.ID, p.Tier)
 		}
-		if len(p.Revision) != 40 {
-			t.Errorf("%s: revision %q is no commit", p.ID, p.Revision)
+		if p.Revision != "" || p.SHA256 != nil {
+			t.Errorf("%s: a shipped profile pins its files by address: %q %v", p.ID, p.Revision, p.SHA256)
 		}
 		for _, name := range []string{p.OnnxFile, TokenizerFile} {
-			if len(p.SHA256[name]) != 64 {
-				t.Errorf("%s: no sha256 for %s", p.ID, name)
+			if p.Dependencies[name] == "" {
+				t.Errorf("%s: no dependency for %s", p.ID, name)
 			}
 		}
 	}
@@ -149,7 +149,7 @@ func TestUserProfileOverridesTheFieldsItNamesAndKeepsTheRest(t *testing.T) {
 	if p.QueryPrefix != "search_query: " || p.DocumentPrefix != "search_document: " {
 		t.Errorf("prefixes = %q, %q", p.QueryPrefix, p.DocumentPrefix)
 	}
-	if p.Dimensions != 384 || p.Revision == "" || len(p.SHA256) == 0 {
+	if p.Dimensions != 384 || len(p.Dependencies) == 0 {
 		t.Errorf("an unnamed field was lost: %+v", p)
 	}
 	shipped, err := getShippedProfiles(t).GetLocal(DefaultModel)
@@ -174,7 +174,7 @@ func TestUserProfileThatChangesTheFileDropsThePins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.OnnxFile != "onnx/model_int8.onnx" || p.Revision != "" || p.SHA256 != nil {
+	if p.OnnxFile != "onnx/model_int8.onnx" || p.Revision != "" || p.SHA256 != nil || p.Dependencies != nil {
 		t.Errorf("pins of the old file kept: %+v", p)
 	}
 
@@ -186,7 +186,7 @@ func TestUserProfileThatChangesTheFileDropsThePins(t *testing.T) {
 		func(file string, err error) { t.Errorf("reported %s: %v", file, err) },
 	)
 	p2, err := tablePinned.GetLocal(DefaultModel)
-	if err != nil || p2.SHA256["onnx/model_int8.onnx"] != "abc" || p2.Revision == "" {
+	if err != nil || p2.SHA256["onnx/model_int8.onnx"] != "abc" || p2.Dependencies != nil {
 		t.Errorf("explicit sha256 pin lost: %+v, %v", p2, err)
 	}
 }
@@ -260,7 +260,7 @@ func TestGetTokensCapsALocalModelAtTheChunkLimit(t *testing.T) {
 }
 
 func TestHandlingApplyAddsTheRolePrefixInFrontOfEveryText(t *testing.T) {
-	h := Handling{QueryPrefix: "query: ", DocumentPrefix: "passage: "}
+	h := InputFormat{QueryPrefix: "query: ", DocumentPrefix: "passage: "}
 	texts := []string{"a", "b"}
 	cases := []struct {
 		role Role
@@ -277,7 +277,7 @@ func TestHandlingApplyAddsTheRolePrefixInFrontOfEveryText(t *testing.T) {
 	if !slices.Equal(texts, []string{"a", "b"}) {
 		t.Errorf("Apply changed its input: %q", texts)
 	}
-	if got := (Handling{}).Apply(RoleQuery, texts); !slices.Equal(got, texts) || &got[0] != &texts[0] {
+	if got := (InputFormat{}).Apply(RoleQuery, texts); !slices.Equal(got, texts) || &got[0] != &texts[0] {
 		t.Errorf("no prefix changed or reallocated the texts: %q", got)
 	}
 }
@@ -296,7 +296,7 @@ func TestEveryCuratedModelWithAQueryPrefixAppliesItToQueries(t *testing.T) {
 }
 
 func TestHandlingHashChangesWithWhatItCoversAndWithNothingElse(t *testing.T) {
-	base := Handling{QueryPrefix: "query: ", DocumentPrefix: "passage: ", File: "model.onnx", Normalize: true, Tokenizer: "1"}
+	base := InputFormat{QueryPrefix: "query: ", DocumentPrefix: "passage: ", File: "model.onnx", Normalize: true, Tokenizer: "1"}
 	want := base.Hash(512)
 	if len(want) != 8 {
 		t.Errorf("hash %q is not 8 characters", want)
@@ -323,10 +323,10 @@ func TestHandlingHashChangesWithWhatItCoversAndWithNothingElse(t *testing.T) {
 }
 
 func TestHandlingIsZeroOnlyWhenItChangesNothing(t *testing.T) {
-	if !(Handling{}).IsZero() {
+	if !(InputFormat{}).IsZero() {
 		t.Error("an empty handling is not zero")
 	}
-	for _, h := range []Handling{{QueryPrefix: "q"}, {DocumentPrefix: "d"}, {File: "f"}, {Normalize: true}, {ExtraInputs: []string{InputPositionIDs}}, {Tokenizer: "1"}} {
+	for _, h := range []InputFormat{{QueryPrefix: "q"}, {DocumentPrefix: "d"}, {File: "f"}, {Normalize: true}, {ExtraInputs: []string{InputPositionIDs}}, {Tokenizer: "1"}} {
 		if h.IsZero() {
 			t.Errorf("%+v is zero", h)
 		}
@@ -336,7 +336,7 @@ func TestHandlingIsZeroOnlyWhenItChangesNothing(t *testing.T) {
 // The hash of a handling with no tokenizer was recorded before the tokenizer joined the handling: a
 // connection and the mock model keep their recipe, so nothing they embedded is embedded again.
 func TestAHandlingWithoutATokenizerHashesAsBefore(t *testing.T) {
-	h := Handling{QueryPrefix: "query: ", DocumentPrefix: "passage: ", File: "model.onnx", Normalize: true}
+	h := InputFormat{QueryPrefix: "query: ", DocumentPrefix: "passage: ", File: "model.onnx", Normalize: true}
 	if got, want := h.Hash(512), "c69543d1"; got != want {
 		t.Errorf("hash = %s, want %s as before the tokenizer joined the handling", got, want)
 	}
@@ -418,13 +418,13 @@ func TestProfileNormalizeCloneAndErrorPaths(t *testing.T) {
 	}
 	m3.Aliases[0] = "changed"
 	m3.ExtraInputs[0] = "changed"
-	m3.SHA256[TokenizerFile] = "changed"
+	m3.Dependencies[TokenizerFile] = "changed"
 
 	m3Again, err := withExtra.GetLocal("Xenova/bge-m3")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m3Again.Aliases[0] == "changed" || m3Again.ExtraInputs[0] == "changed" || m3Again.SHA256[TokenizerFile] == "changed" {
+	if m3Again.Aliases[0] == "changed" || m3Again.ExtraInputs[0] == "changed" || m3Again.Dependencies[TokenizerFile] == "changed" {
 		t.Errorf("mutating returned Profile mutated table state: %+v", m3Again)
 	}
 }

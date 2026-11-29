@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/manifest.proto.
  */
 export const file_numen_v1_manifest: GenFile = /*@__PURE__*/
-  fileDesc("ChdudW1lbi92MS9tYW5pZmVzdC5wcm90bxIIbnVtZW4udjEiswQKCE1hbmlmZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRIQCghwcm90b2NvbBgEIAEoBRITCgtkZXNjcmlwdGlvbhgFIAEoCRIUCgxjYXBhYmlsaXRpZXMYBiADKAkSDwoHdGFyZ2V0cxgHIAMoCRIZChFhY3RpdmF0aW9uX2V2ZW50cxgIIAMoCRITCgtwZXJtaXNzaW9ucxgJIAMoCRIyCgxkZXBlbmRlbmNpZXMYCyADKAsyHC5udW1lbi52MS5NYW5pZmVzdERlcGVuZGVuY3kSKgoHYmFja2VuZBgNIAEoCzIZLm51bWVuLnYxLk1hbmlmZXN0QmFja2VuZBIsCghmcm9udGVuZBgOIAEoCzIaLm51bWVuLnYxLk1hbmlmZXN0RnJvbnRlbmQSKwoIc2V0dGluZ3MYDyADKAsyGS5udW1lbi52MS5NYW5pZmVzdFNldHRpbmcSEAoIc2VydmljZXMYESADKAkSNgoOc2V0dGluZ3Nfdmlld3MYGCADKAsyHi5udW1lbi52MS5NYW5pZmVzdFNldHRpbmdzVmlldxIyCgtjb250cmlidXRlcxgaIAEoCzIdLm51bWVuLnYxLk1hbmlmZXN0Q29udHJpYnV0ZXMSGQoRaXNfb2ZmX2J5X2RlZmF1bHQYGyABKAgSKgoHY29tcHV0ZRgcIAEoCzIZLm51bWVuLnYxLk1hbmlmZXN0Q29tcHV0ZSI3Cg9NYW5pZmVzdENvbXB1dGUSEwoLYWNjZWxlcmF0b3IYASABKAgSDwoHdGhyZWFkcxgCIAEoCCLuBgoTTWFuaWZlc3RDb250cmlidXRlcxIsCgl0YWJfa2luZHMYASADKAsyGS5udW1lbi52MS5NYW5pZmVzdFRhYktpbmQSDwoHZmVhdHVyZRgCIAEoCRIQCghjYXRlZ29yeRgDIAEoCRInCgZ0aGVtZXMYBSADKAsyFy5udW1lbi52MS5NYW5pZmVzdFRoZW1lEikKB3JlYWRlcnMYCSADKAsyGC5udW1lbi52MS5NYW5pZmVzdFJlYWRlchIuCgpub3RlX3R5cGVzGAogAygLMhoubnVtZW4udjEuTWFuaWZlc3ROb3RlVHlwZRIVCg1mcmFtZV9vcmlnaW5zGAsgAygJEisKCGNvbW1hbmRzGAwgAygLMhkubnVtZW4udjEuTWFuaWZlc3RDb21tYW5kEioKBXNsb3RzGA8gAygLMhsubnVtZW4udjEuTWFuaWZlc3RTbG90RW50cnkSKwoIaGFuZGxlcnMYECADKAsyGS5udW1lbi52MS5NYW5pZmVzdEhhbmRsZXISKwoIdHJpZ2dlcnMYESADKAsyGS5udW1lbi52MS5NYW5pZmVzdFRyaWdnZXISLgoKdGV4dF9raW5kcxgSIAMoCzIaLm51bWVuLnYxLk1hbmlmZXN0VGV4dEtpbmQSLQoJbGlzdGVuZXJzGA4gAygLMhoubnVtZW4udjEuTWFuaWZlc3RMaXN0ZW5lchI6ChBjb25uZWN0aW9uX3R5cGVzGBYgAygLMiAubnVtZW4udjEuTWFuaWZlc3RDb25uZWN0aW9uVHlwZRIvCgpvcGVyYXRpb25zGBcgAygLMhsubnVtZW4udjEuTWFuaWZlc3RPcGVyYXRpb24SMQoLa2V5YmluZGluZ3MYEyADKAsyHC5udW1lbi52MS5NYW5pZmVzdEtleWJpbmRpbmcSGQoRdmlld19jYXBhYmlsaXRpZXMYFCADKAkSNAoNZHJvcF9oYW5kbGVycxgVIAMoCzIdLm51bWVuLnYxLk1hbmlmZXN0RHJvcEhhbmRsZXISOwoQc2VhcmNoX2Z1bmN0aW9ucxgYIAEoCzIhLm51bWVuLnYxLk1hbmlmZXN0U2VhcmNoRnVuY3Rpb25zEisKCGxpY2Vuc2VzGBkgAygLMhkubnVtZW4udjEuTWFuaWZlc3RMaWNlbnNlIkwKF01hbmlmZXN0TGljZW5zZVByb3ZpZGVyEhAKCHByb3ZpZGVyGAEgASgJEhIKCnByb2R1Y3RfaWQYAiABKAkSCwoDdXJsGAMgASgJIq8BCg9NYW5pZmVzdExpY2Vuc2USCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSNAoJcHJvdmlkZXJzGAQgAygLMiEubnVtZW4udjEuTWFuaWZlc3RMaWNlbnNlUHJvdmlkZXISHwoSb2ZmbGluZV9ncmFjZV9kYXlzGAUgASgFSACIAQFCFQoTX29mZmxpbmVfZ3JhY2VfZGF5cyJfChdNYW5pZmVzdFNlYXJjaEZ1bmN0aW9ucxIPCgd2ZXJzaW9uGAEgASgFEjMKCWZ1bmN0aW9ucxgCIAMoCzIgLm51bWVuLnYxLk1hbmlmZXN0U2VhcmNoRnVuY3Rpb24ijgEKFk1hbmlmZXN0U2VhcmNoRnVuY3Rpb24SDAoEbmFtZRgBIAEoCRIxCgRhcmdzGAIgAygLMiMubnVtZW4udjEuTWFuaWZlc3RTZWFyY2hGdW5jdGlvbkFyZxINCgVsZXZlbBgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIPCgdleGFtcGxlGAUgASgJIjcKGU1hbmlmZXN0U2VhcmNoRnVuY3Rpb25BcmcSDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJIiQKE01hbmlmZXN0RHJvcEhhbmRsZXISDQoFdHlwZXMYASADKAkiqQEKEk1hbmlmZXN0S2V5YmluZGluZxILCgNrZXkYASABKAkSDwoHY29tbWFuZBgCIAEoCRI4CgZ2YWx1ZXMYAyADKAsyKC5udW1lbi52MS5NYW5pZmVzdEtleWJpbmRpbmcuVmFsdWVzRW50cnkSDAoEd2hlbhgEIAEoCRotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIsYBChZNYW5pZmVzdENvbm5lY3Rpb25UeXBlEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhIKCm9wZXJhdGlvbnMYBCADKAkSMQoGZmllbGRzGAUgAygLMiEubnVtZW4udjEuTWFuaWZlc3RDb25uZWN0aW9uRmllbGQSNQoKcm93X2ZpZWxkcxgGIAMoCzIhLm51bWVuLnYxLk1hbmlmZXN0Q29ubmVjdGlvbkZpZWxkIjAKEU1hbmlmZXN0T3BlcmF0aW9uEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAki8QIKF01hbmlmZXN0Q29ubmVjdGlvbkZpZWxkEgsKA2tleRgBIAEoCRIMCgR0eXBlGAIgASgJEg0KBXRpdGxlGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEicKB2RlZmF1bHQYBSABKAsyFi5nb29nbGUucHJvdG9idWYuVmFsdWUSGAoLZml4ZWRfdmFsdWUYBiABKAlIAIgBARIdCgtpc19yZXF1aXJlZBgHIAEoCFIIcmVxdWlyZWQSEgoKaXNfYWRkcmVzcxgIIAEoCBIrCgdvcHRpb25zGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLkxpc3RWYWx1ZRIQCgNtaW4YCiABKAFIAYgBARIQCgNtYXgYCyABKAFIAogBARIRCgRzdGVwGAwgASgBSAOIAQESFAoMb3B0aW9uc19mcm9tGA0gASgJQg4KDF9maXhlZF92YWx1ZUIGCgRfbWluQgYKBF9tYXhCBwoFX3N0ZXAiLwoQTWFuaWZlc3RUZXh0S2luZBIMCgRraW5kGAEgASgJEg0KBXRpdGxlGAIgASgJIlYKEE1hbmlmZXN0TGlzdGVuZXISDAoEbmFtZRgBIAEoCRIMCgRwb3J0GAIgASgFEhAKCHByb3RvY29sGAMgASgJEhQKDHBvcnRfc2V0dGluZxgEIAEoCSKhAgoRTWFuaWZlc3RTbG90RW50cnkSDAoEc2xvdBgBIAEoCRIRCgdjb21tYW5kGAIgASgJSAASDgoEdmlldxgDIAEoCUgAEhEKB3N1Ym1lbnUYBCABKAlIABINCgV0aXRsZRgFIAEoCRIMCgRpY29uGAYgASgJEg0KBWdyb3VwGAcgASgJEhIKBW9yZGVyGAggASgFSAGIAQESDAoEd2hlbhgJIAEoCRI3CgZ2YWx1ZXMYCiADKAsyJy5udW1lbi52MS5NYW5pZmVzdFNsb3RFbnRyeS5WYWx1ZXNFbnRyeRotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQggKBnBsYWNlZEIICgZfb3JkZXIiPwoPTWFuaWZlc3RIYW5kbGVyEg8KB2NvbW1hbmQYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEd2hlbhgDIAEoCSI/Cg9NYW5pZmVzdFRyaWdnZXISDQoFZXZlbnQYASABKAkSDwoHY29tbWFuZBgCIAEoCRIMCgR3aGVuGAMgASgJIksKDU1hbmlmZXN0VGhlbWUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgphcHBlYXJhbmNlGAMgASgJEgwKBGZpbGUYBCABKAkicAoPTWFuaWZlc3RUYWJLaW5kEgwKBGtpbmQYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEaWNvbhgDIAEoCRIMCgR3aGVuGAQgASgJEgwKBHJhbmsYBSABKAkSFgoOaXNfbm90ZV9lZGl0b3IYBiABKAgitQIKEk1hbmlmZXN0RGVwZW5kZW5jeRIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEg8KB3ZlcnNpb24YAyABKAkSEgoKc291cmNlX3VybBgEIAEoCRIXCg9jaGVja3N1bV9zaGEyNTYYBSABKAkSPAoIbWV0YWRhdGEYBiADKAsyKi5udW1lbi52MS5NYW5pZmVzdERlcGVuZGVuY3kuTWV0YWRhdGFFbnRyeRIzCgdzb3VyY2VzGAcgAygLMiIubnVtZW4udjEuTWFuaWZlc3REZXBlbmRlbmN5U291cmNlEhMKC2Vudmlyb25tZW50GAggAygJEg4KBnNlYXJjaBgJIAMoCRovCg1NZXRhZGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiiAEKGE1hbmlmZXN0RGVwZW5kZW5jeVNvdXJjZRIQCghwbGF0Zm9ybRgBIAEoCRISCgpzb3VyY2VfdXJsGAIgASgJEhcKD2NoZWNrc3VtX3NoYTI1NhgDIAEoCRIWCg5hcmNoaXZlX21lbWJlchgEIAEoCRIVCg1tZW1iZXJfc2hhMjU2GAUgASgJIkAKD01hbmlmZXN0QmFja2VuZBISCgplbnRyeXBvaW50GAIgASgJEhkKEWlkbGVfc3RvcF9zZWNvbmRzGAMgASgFIhIKEE1hbmlmZXN0RnJvbnRlbmQiaQoVTWFuaWZlc3RTZXR0aW5nT3B0aW9uEg0KBXZhbHVlGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBmRldGFpbBgDIAEoCRIUCgxkZXBlbmRlbmNpZXMYBCADKAkSDAoEd2hlbhgFIAEoCSKrAQoRTWFuaWZlc3RPcHRpb25zQnkSDwoHc2V0dGluZxgBIAEoCRI5CgdvcHRpb25zGAIgAygLMigubnVtZW4udjEuTWFuaWZlc3RPcHRpb25zQnkuT3B0aW9uc0VudHJ5GkoKDE9wdGlvbnNFbnRyeRILCgNrZXkYASABKAkSKQoFdmFsdWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuTGlzdFZhbHVlOgI4ASIwChFNYW5pZmVzdENvbmRpdGlvbhIPCgdzZXR0aW5nGAEgASgJEgoKAmlzGAIgAygJIokECg9NYW5pZmVzdFNldHRpbmcSCwoDa2V5GAEgASgJEgwKBHR5cGUYAiABKAkSDQoFdGl0bGUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSDwoHZGV0YWlscxgYIAEoCRInCgdkZWZhdWx0GAUgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlEg8KB3BhbGV0dGUYBiABKAgSDAoEaWNvbhgHIAEoCRIrCgdvcHRpb25zGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLkxpc3RWYWx1ZRIQCgNtaW4YCSABKAFIAIgBARIQCgNtYXgYCiABKAFIAYgBARIRCgRzdGVwGAsgASgBSAKIAQESLwoKb3B0aW9uc19ieRgOIAEoCzIbLm51bWVuLnYxLk1hbmlmZXN0T3B0aW9uc0J5EikKBHdoZW4YDyABKAsyGy5udW1lbi52MS5NYW5pZmVzdENvbmRpdGlvbhIOCgZhY2NlcHQYECADKAkSEAoIbXVsdGlwbGUYESABKAgSDwoHcHJldmlldxgSIAEoCBIUCgxvcHRpb25zX2Zyb20YEyABKAkSEAoIZ2VuZXJhdGUYFCABKAkSEgoKb3BlcmF0aW9ucxgWIAMoCRIQCghkaXNjb3ZlchgXIAEoCEIGCgRfbWluQgYKBF9tYXhCBwoFX3N0ZXBKBAgVEBYinQEKEE1hbmlmZXN0Tm90ZVR5cGUSDAoEdHlwZRgBIAEoCRITCgZjaHVua3MYAiABKAhIAIgBARIsCghoZWFkaW5ncxgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5MaXN0VmFsdWUSGQoRaWRfaGVhZGluZ19sZXZlbHMYBCADKAUSEgoKaWRfcGF0dGVybhgFIAEoCUIJCgdfY2h1bmtzImMKF01hbmlmZXN0Q29tbWFuZEFyZ3VtZW50EgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEdHlwZRgDIAEoCRIdCgtpc19yZXF1aXJlZBgEIAEoCFIIcmVxdWlyZWQimAEKD01hbmlmZXN0Q29tbWFuZBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgRpY29uGAMgASgJEjQKCWFyZ3VtZW50cxgHIAMoCzIhLm51bWVuLnYxLk1hbmlmZXN0Q29tbWFuZEFyZ3VtZW50EgwKBHdoZW4YCyABKAkSEgoKcGVybWlzc2lvbhgMIAEoCUoECAoQCyJBCg5NYW5pZmVzdFJlYWRlchIKCgJpZBgBIAEoCRIVCg1jb250ZW50X3R5cGVzGAIgAygJEgwKBHJhbmsYAyABKAkiMQoUTWFuaWZlc3RTZXR0aW5nc1ZpZXcSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAlCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_google_protobuf_struct]);
+  fileDesc("ChdudW1lbi92MS9tYW5pZmVzdC5wcm90bxIIbnVtZW4udjEioQUKCE1hbmlmZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRIQCghwcm90b2NvbBgEIAEoBRITCgtkZXNjcmlwdGlvbhgFIAEoCRIUCgxjYXBhYmlsaXRpZXMYBiADKAkSDwoHdGFyZ2V0cxgHIAMoCRIZChFhY3RpdmF0aW9uX2V2ZW50cxgIIAMoCRITCgtwZXJtaXNzaW9ucxgJIAMoCRIyCgxkZXBlbmRlbmNpZXMYCyADKAsyHC5udW1lbi52MS5NYW5pZmVzdERlcGVuZGVuY3kSKgoHYmFja2VuZBgNIAEoCzIZLm51bWVuLnYxLk1hbmlmZXN0QmFja2VuZBIsCghmcm9udGVuZBgOIAEoCzIaLm51bWVuLnYxLk1hbmlmZXN0RnJvbnRlbmQSKwoIc2V0dGluZ3MYDyADKAsyGS5udW1lbi52MS5NYW5pZmVzdFNldHRpbmcSEAoIc2VydmljZXMYESADKAkSNgoOc2V0dGluZ3Nfdmlld3MYGCADKAsyHi5udW1lbi52MS5NYW5pZmVzdFNldHRpbmdzVmlldxI0Cg1zZXR0aW5nc190YWJzGB0gAygLMh0ubnVtZW4udjEuTWFuaWZlc3RTZXR0aW5nc1RhYhI2Cg5zZXR0aW5nX2dyb3VwcxgcIAMoCzIeLm51bWVuLnYxLk1hbmlmZXN0U2V0dGluZ0dyb3VwEjIKC2NvbnRyaWJ1dGVzGBogASgLMh0ubnVtZW4udjEuTWFuaWZlc3RDb250cmlidXRlcxIZChFpc19vZmZfYnlfZGVmYXVsdBgbIAEoCBIqCgdjb21wdXRlGB4gASgLMhkubnVtZW4udjEuTWFuaWZlc3RDb21wdXRlIjcKD01hbmlmZXN0Q29tcHV0ZRITCgthY2NlbGVyYXRvchgBIAEoCBIPCgd0aHJlYWRzGAIgASgIIsoHChNNYW5pZmVzdENvbnRyaWJ1dGVzEiwKCXRhYl9raW5kcxgBIAMoCzIZLm51bWVuLnYxLk1hbmlmZXN0VGFiS2luZBIPCgdmZWF0dXJlGAIgASgJEhAKCGNhdGVnb3J5GAMgASgJEicKBnRoZW1lcxgFIAMoCzIXLm51bWVuLnYxLk1hbmlmZXN0VGhlbWUSKQoHcmVhZGVycxgJIAMoCzIYLm51bWVuLnYxLk1hbmlmZXN0UmVhZGVyEi4KCm5vdGVfdHlwZXMYCiADKAsyGi5udW1lbi52MS5NYW5pZmVzdE5vdGVUeXBlEhUKDWZyYW1lX29yaWdpbnMYCyADKAkSKwoIY29tbWFuZHMYDCADKAsyGS5udW1lbi52MS5NYW5pZmVzdENvbW1hbmQSKgoFc2xvdHMYDyADKAsyGy5udW1lbi52MS5NYW5pZmVzdFNsb3RFbnRyeRIwCgtzbG90X3BvaW50cxgaIAMoCzIbLm51bWVuLnYxLk1hbmlmZXN0U2xvdFBvaW50EisKCGhhbmRsZXJzGBAgAygLMhkubnVtZW4udjEuTWFuaWZlc3RIYW5kbGVyEisKCHRyaWdnZXJzGBEgAygLMhkubnVtZW4udjEuTWFuaWZlc3RUcmlnZ2VyEi4KCnRleHRfa2luZHMYEiADKAsyGi5udW1lbi52MS5NYW5pZmVzdFRleHRLaW5kEi0KCWxpc3RlbmVycxgOIAMoCzIaLm51bWVuLnYxLk1hbmlmZXN0TGlzdGVuZXISOgoQY29ubmVjdGlvbl90eXBlcxgWIAMoCzIgLm51bWVuLnYxLk1hbmlmZXN0Q29ubmVjdGlvblR5cGUSLwoKb3BlcmF0aW9ucxgXIAMoCzIbLm51bWVuLnYxLk1hbmlmZXN0T3BlcmF0aW9uEjEKC2tleWJpbmRpbmdzGBMgAygLMhwubnVtZW4udjEuTWFuaWZlc3RLZXliaW5kaW5nEhkKEXZpZXdfY2FwYWJpbGl0aWVzGBQgAygJEjQKDWRyb3BfaGFuZGxlcnMYFSADKAsyHS5udW1lbi52MS5NYW5pZmVzdERyb3BIYW5kbGVyEjsKEHNlYXJjaF9mdW5jdGlvbnMYGCABKAsyIS5udW1lbi52MS5NYW5pZmVzdFNlYXJjaEZ1bmN0aW9ucxIrCghsaWNlbnNlcxgZIAMoCzIZLm51bWVuLnYxLk1hbmlmZXN0TGljZW5zZRIoCgZlZGl0b3IYGyABKAsyGC5udW1lbi52MS5NYW5pZmVzdEVkaXRvciJHCg5NYW5pZmVzdEVkaXRvchI1CgpleHRlbnNpb25zGAEgAygLMiEubnVtZW4udjEuTWFuaWZlc3RFZGl0b3JFeHRlbnNpb24iSQoXTWFuaWZlc3RFZGl0b3JFeHRlbnNpb24SCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkiTAoXTWFuaWZlc3RMaWNlbnNlUHJvdmlkZXISEAoIcHJvdmlkZXIYASABKAkSEgoKcHJvZHVjdF9pZBgCIAEoCRILCgN1cmwYAyABKAkirwEKD01hbmlmZXN0TGljZW5zZRIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRI0Cglwcm92aWRlcnMYBCADKAsyIS5udW1lbi52MS5NYW5pZmVzdExpY2Vuc2VQcm92aWRlchIfChJvZmZsaW5lX2dyYWNlX2RheXMYBSABKAVIAIgBAUIVChNfb2ZmbGluZV9ncmFjZV9kYXlzIl8KF01hbmlmZXN0U2VhcmNoRnVuY3Rpb25zEg8KB3ZlcnNpb24YASABKAUSMwoJZnVuY3Rpb25zGAIgAygLMiAubnVtZW4udjEuTWFuaWZlc3RTZWFyY2hGdW5jdGlvbiKOAQoWTWFuaWZlc3RTZWFyY2hGdW5jdGlvbhIMCgRuYW1lGAEgASgJEjEKBGFyZ3MYAiADKAsyIy5udW1lbi52MS5NYW5pZmVzdFNlYXJjaEZ1bmN0aW9uQXJnEg0KBWxldmVsGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEg8KB2V4YW1wbGUYBSABKAkiNwoZTWFuaWZlc3RTZWFyY2hGdW5jdGlvbkFyZxIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkiJAoTTWFuaWZlc3REcm9wSGFuZGxlchINCgV0eXBlcxgBIAMoCSKpAQoSTWFuaWZlc3RLZXliaW5kaW5nEgsKA2tleRgBIAEoCRIPCgdjb21tYW5kGAIgASgJEjgKBnZhbHVlcxgDIAMoCzIoLm51bWVuLnYxLk1hbmlmZXN0S2V5YmluZGluZy5WYWx1ZXNFbnRyeRIMCgR3aGVuGAQgASgJGi0KC1ZhbHVlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEixgEKFk1hbmlmZXN0Q29ubmVjdGlvblR5cGUSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEgoKb3BlcmF0aW9ucxgEIAMoCRIxCgZmaWVsZHMYBSADKAsyIS5udW1lbi52MS5NYW5pZmVzdENvbm5lY3Rpb25GaWVsZBI1Cgpyb3dfZmllbGRzGAYgAygLMiEubnVtZW4udjEuTWFuaWZlc3RDb25uZWN0aW9uRmllbGQiMAoRTWFuaWZlc3RPcGVyYXRpb24SDAoEbmFtZRgBIAEoCRINCgV0aXRsZRgCIAEoCSLxAgoXTWFuaWZlc3RDb25uZWN0aW9uRmllbGQSCwoDa2V5GAEgASgJEgwKBHR5cGUYAiABKAkSDQoFdGl0bGUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSJwoHZGVmYXVsdBgFIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZRIYCgtmaXhlZF92YWx1ZRgGIAEoCUgAiAEBEh0KC2lzX3JlcXVpcmVkGAcgASgIUghyZXF1aXJlZBISCgppc19hZGRyZXNzGAggASgIEisKB29wdGlvbnMYCSABKAsyGi5nb29nbGUucHJvdG9idWYuTGlzdFZhbHVlEhAKA21pbhgKIAEoAUgBiAEBEhAKA21heBgLIAEoAUgCiAEBEhEKBHN0ZXAYDCABKAFIA4gBARIUCgxvcHRpb25zX2Zyb20YDSABKAlCDgoMX2ZpeGVkX3ZhbHVlQgYKBF9taW5CBgoEX21heEIHCgVfc3RlcCIvChBNYW5pZmVzdFRleHRLaW5kEgwKBGtpbmQYASABKAkSDQoFdGl0bGUYAiABKAkiRAoQTWFuaWZlc3RMaXN0ZW5lchIMCgRuYW1lGAEgASgJEgwKBHBvcnQYAiABKAUSFAoMcG9ydF9zZXR0aW5nGAQgASgJIkcKEU1hbmlmZXN0U2xvdFBvaW50EgwKBHNsb3QYASABKAkSDQoFdGl0bGUYAiABKAkSFQoHaXNfbWVudRgDIAEoCFIEbWVudSKhAgoRTWFuaWZlc3RTbG90RW50cnkSDAoEc2xvdBgBIAEoCRIRCgdjb21tYW5kGAIgASgJSAASDgoEdmlldxgDIAEoCUgAEhEKB3N1Ym1lbnUYBCABKAlIABINCgV0aXRsZRgFIAEoCRIMCgRpY29uGAYgASgJEg0KBWdyb3VwGAcgASgJEhIKBW9yZGVyGAggASgFSAGIAQESDAoEd2hlbhgJIAEoCRI3CgZ2YWx1ZXMYCiADKAsyJy5udW1lbi52MS5NYW5pZmVzdFNsb3RFbnRyeS5WYWx1ZXNFbnRyeRotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQggKBnBsYWNlZEIICgZfb3JkZXIiPwoPTWFuaWZlc3RIYW5kbGVyEg8KB2NvbW1hbmQYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEd2hlbhgDIAEoCSI/Cg9NYW5pZmVzdFRyaWdnZXISDQoFZXZlbnQYASABKAkSDwoHY29tbWFuZBgCIAEoCRIMCgR3aGVuGAMgASgJIksKDU1hbmlmZXN0VGhlbWUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgphcHBlYXJhbmNlGAMgASgJEgwKBGZpbGUYBCABKAkicAoPTWFuaWZlc3RUYWJLaW5kEgwKBGtpbmQYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEaWNvbhgDIAEoCRIMCgR3aGVuGAQgASgJEgwKBHJhbmsYBSABKAkSFgoOaXNfbm90ZV9lZGl0b3IYBiABKAgi3gIKEk1hbmlmZXN0RGVwZW5kZW5jeRIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEg8KB3ZlcnNpb24YAyABKAkSEgoKc291cmNlX3VybBgEIAEoCRIXCg9jaGVja3N1bV9zaGEyNTYYBSABKAkSPAoIbWV0YWRhdGEYBiADKAsyKi5udW1lbi52MS5NYW5pZmVzdERlcGVuZGVuY3kuTWV0YWRhdGFFbnRyeRIzCgdzb3VyY2VzGAcgAygLMiIubnVtZW4udjEuTWFuaWZlc3REZXBlbmRlbmN5U291cmNlEhMKC2Vudmlyb25tZW50GAggAygJEg4KBnNlYXJjaBgJIAMoCRITCgtzb3VyY2VfdXJscxgKIAMoCRISCgpzaXplX2J5dGVzGAsgASgDGi8KDU1ldGFkYXRhRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKdAQoYTWFuaWZlc3REZXBlbmRlbmN5U291cmNlEhAKCHBsYXRmb3JtGAEgASgJEhIKCnNvdXJjZV91cmwYAiABKAkSFwoPY2hlY2tzdW1fc2hhMjU2GAMgASgJEhYKDmFyY2hpdmVfbWVtYmVyGAQgASgJEhUKDW1lbWJlcl9zaGEyNTYYBSABKAkSEwoLc291cmNlX3VybHMYBiADKAkiZQoPTWFuaWZlc3RCYWNrZW5kEhIKCmVudHJ5cG9pbnQYAiABKAkSGQoRaWRsZV9zdG9wX3NlY29uZHMYAyABKAUSEQoJbGlmZWN5Y2xlGAQgASgJEhAKCHJlcXVpcmVzGAUgAygJIhIKEE1hbmlmZXN0RnJvbnRlbmQiaQoVTWFuaWZlc3RTZXR0aW5nT3B0aW9uEg0KBXZhbHVlGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBmRldGFpbBgDIAEoCRIUCgxkZXBlbmRlbmNpZXMYBCADKAkSDAoEd2hlbhgFIAEoCSKrAQoRTWFuaWZlc3RPcHRpb25zQnkSDwoHc2V0dGluZxgBIAEoCRI5CgdvcHRpb25zGAIgAygLMigubnVtZW4udjEuTWFuaWZlc3RPcHRpb25zQnkuT3B0aW9uc0VudHJ5GkoKDE9wdGlvbnNFbnRyeRILCgNrZXkYASABKAkSKQoFdmFsdWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuTGlzdFZhbHVlOgI4ASIwChFNYW5pZmVzdENvbmRpdGlvbhIPCgdzZXR0aW5nGAEgASgJEgoKAmlzGAIgAygJIsQECg9NYW5pZmVzdFNldHRpbmcSCwoDa2V5GAEgASgJEgwKBHR5cGUYAiABKAkSDQoFdGl0bGUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSDwoHZGV0YWlscxgYIAEoCRInCgdkZWZhdWx0GAUgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlEhsKCmlzX3BhbGV0dGUYBiABKAhSB3BhbGV0dGUSDAoEaWNvbhgHIAEoCRIrCgdvcHRpb25zGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLkxpc3RWYWx1ZRIQCgNtaW4YCSABKAFIAIgBARIQCgNtYXgYCiABKAFIAYgBARIRCgRzdGVwGAsgASgBSAKIAQESLwoKb3B0aW9uc19ieRgOIAEoCzIbLm51bWVuLnYxLk1hbmlmZXN0T3B0aW9uc0J5EikKBHdoZW4YDyABKAsyGy5udW1lbi52MS5NYW5pZmVzdENvbmRpdGlvbhIOCgZhY2NlcHQYECADKAkSHQoLaXNfbXVsdGlwbGUYESABKAhSCG11bHRpcGxlEhsKCmlzX3ByZXZpZXcYEiABKAhSB3ByZXZpZXcSFAoMb3B0aW9uc19mcm9tGBMgASgJEhAKCGdlbmVyYXRlGBQgASgJEhIKCm9wZXJhdGlvbnMYFiADKAkSHQoLaXNfZGlzY292ZXIYFyABKAhSCGRpc2NvdmVyEg0KBWdyb3VwGBkgASgJQgYKBF9taW5CBgoEX21heEIHCgVfc3RlcCKtAQoQTWFuaWZlc3ROb3RlVHlwZRIMCgR0eXBlGAEgASgJEh8KCmhhc19jaHVua3MYAiABKAhIAFIGY2h1bmtziAEBEiwKCGhlYWRpbmdzGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLkxpc3RWYWx1ZRIZChFpZF9oZWFkaW5nX2xldmVscxgEIAMoBRISCgppZF9wYXR0ZXJuGAUgASgJQg0KC19oYXNfY2h1bmtzImMKF01hbmlmZXN0Q29tbWFuZEFyZ3VtZW50EgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEdHlwZRgDIAEoCRIdCgtpc19yZXF1aXJlZBgEIAEoCFIIcmVxdWlyZWQiYAoWTWFuaWZlc3RDb21tYW5kQW5zd2VycxINCgVrZWVwcxgBIAEoCRIXCg9yZXRhaW5lZF9ub3RpY2UYAiABKAkSDgoGYWN0aW9uGAMgASgJEg4KBmRldGFpbBgEIAEoCSJEChRNYW5pZmVzdENvbW1hbmRXYXJucxIOCgZhY3Rpb24YASABKAkSDgoGZGV0YWlsGAIgASgJEgwKBGJhY2sYAyABKAki9AEKD01hbmlmZXN0Q29tbWFuZBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgRpY29uGAMgASgJEjQKCWFyZ3VtZW50cxgHIAMoCzIhLm51bWVuLnYxLk1hbmlmZXN0Q29tbWFuZEFyZ3VtZW50EgwKBHdoZW4YCyABKAkSEgoKcGVybWlzc2lvbhgMIAEoCRIxCgdhbnN3ZXJzGA0gASgLMiAubnVtZW4udjEuTWFuaWZlc3RDb21tYW5kQW5zd2VycxItCgV3YXJucxgOIAEoCzIeLm51bWVuLnYxLk1hbmlmZXN0Q29tbWFuZFdhcm5zIkEKDk1hbmlmZXN0UmVhZGVyEgoKAmlkGAEgASgJEhUKDWNvbnRlbnRfdHlwZXMYAiADKAkSDAoEcmFuaxgDIAEoCSIxChRNYW5pZmVzdFNldHRpbmdHcm91cBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCSJMChRNYW5pZmVzdFNldHRpbmdzVmlldxIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgRwYWdlGAMgASgJEgsKA3RhYhgEIAEoCSIwChNNYW5pZmVzdFNldHRpbmdzVGFiEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_google_protobuf_struct]);
 
 /**
  * Manifest is the schema of a plugin's manifest.json. The file is the proto3 JSON
@@ -108,6 +108,20 @@ export type Manifest = Message<"numen.v1.Manifest"> & {
   settingsViews: ManifestSettingsView[];
 
   /**
+   * settings_tabs are the tabs of the settings page besides the default tab "settings", in the order they are shown.
+   *
+   * @generated from field: repeated numen.v1.ManifestSettingsTab settings_tabs = 29;
+   */
+  settingsTabs: ManifestSettingsTab[];
+
+  /**
+   * setting_groups are the islands the settings page draws the settings in, in the order they are shown.
+   *
+   * @generated from field: repeated numen.v1.ManifestSettingGroup setting_groups = 28;
+   */
+  settingGroups: ManifestSettingGroup[];
+
+  /**
    * contributes is what the plugin adds to the application, known before its
    * frontend is loaded.
    *
@@ -125,7 +139,7 @@ export type Manifest = Message<"numen.v1.Manifest"> & {
   /**
    * Hardware controls honored by the backend.
    *
-   * @generated from field: numen.v1.ManifestCompute compute = 28;
+   * @generated from field: numen.v1.ManifestCompute compute = 30;
    */
   compute?: ManifestCompute | undefined;
 };
@@ -160,8 +174,6 @@ export const ManifestComputeSchema: GenMessage<ManifestCompute> = /*@__PURE__*/
   messageDesc(file_numen_v1_manifest, 1);
 
 /**
- * ManifestContributes lists the contributions a plugin makes to the application.
- *
  * @generated from message numen.v1.ManifestContributes
  */
 export type ManifestContributes = Message<"numen.v1.ManifestContributes"> & {
@@ -232,6 +244,15 @@ export type ManifestContributes = Message<"numen.v1.ManifestContributes"> & {
    * @generated from field: repeated numen.v1.ManifestSlotEntry slots = 15;
    */
   slots: ManifestSlotEntry[];
+
+  /**
+   * slot_points are the slots the plugin draws and lets a person order and hide the entries of: a name
+   * slots.json lists is a slot of the application the plugin draws, any other is a slot the plugin
+   * declares for other plugins to fill.
+   *
+   * @generated from field: repeated numen.v1.ManifestSlotPoint slot_points = 26;
+   */
+  slotPoints: ManifestSlotPoint[];
 
   /**
    * handlers are the plugin's handlers of shared commands, see commands.json for the list of shared
@@ -315,6 +336,13 @@ export type ManifestContributes = Message<"numen.v1.ManifestContributes"> & {
    * @generated from field: repeated numen.v1.ManifestLicense licenses = 25;
    */
   licenses: ManifestLicense[];
+
+  /**
+   * editor is what the plugin adds to the note editor.
+   *
+   * @generated from field: numen.v1.ManifestEditor editor = 27;
+   */
+  editor?: ManifestEditor | undefined;
 };
 
 /**
@@ -323,6 +351,61 @@ export type ManifestContributes = Message<"numen.v1.ManifestContributes"> & {
  */
 export const ManifestContributesSchema: GenMessage<ManifestContributes> = /*@__PURE__*/
   messageDesc(file_numen_v1_manifest, 2);
+
+/**
+ * @generated from message numen.v1.ManifestEditor
+ */
+export type ManifestEditor = Message<"numen.v1.ManifestEditor"> & {
+  /**
+   * extensions are the CodeMirror extensions the plugin's frontend registers. The frontend registers
+   * an extension only under an id listed here.
+   *
+   * @generated from field: repeated numen.v1.ManifestEditorExtension extensions = 1;
+   */
+  extensions: ManifestEditorExtension[];
+};
+
+/**
+ * Describes the message numen.v1.ManifestEditor.
+ * Use `create(ManifestEditorSchema)` to create a new message.
+ */
+export const ManifestEditorSchema: GenMessage<ManifestEditor> = /*@__PURE__*/
+  messageDesc(file_numen_v1_manifest, 3);
+
+/**
+ * ManifestEditorExtension is one CodeMirror extension a plugin adds to the note editor.
+ *
+ * @generated from message numen.v1.ManifestEditorExtension
+ */
+export type ManifestEditorExtension = Message<"numen.v1.ManifestEditorExtension"> & {
+  /**
+   * id names the extension in the plugin; a lowercase letter, then letters and digits in camelCase, declared once.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * title is what the extension does, in words a person reads.
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * description is one line that says what the person sees in the editor.
+   *
+   * @generated from field: string description = 3;
+   */
+  description: string;
+};
+
+/**
+ * Describes the message numen.v1.ManifestEditorExtension.
+ * Use `create(ManifestEditorExtensionSchema)` to create a new message.
+ */
+export const ManifestEditorExtensionSchema: GenMessage<ManifestEditorExtension> = /*@__PURE__*/
+  messageDesc(file_numen_v1_manifest, 4);
 
 /**
  * ManifestLicenseProvider is a service through which a license is bought and verified.
@@ -357,7 +440,7 @@ export type ManifestLicenseProvider = Message<"numen.v1.ManifestLicenseProvider"
  * Use `create(ManifestLicenseProviderSchema)` to create a new message.
  */
 export const ManifestLicenseProviderSchema: GenMessage<ManifestLicenseProvider> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 3);
+  messageDesc(file_numen_v1_manifest, 5);
 
 /**
  * ManifestLicense is one license a plugin contributes to. Several plugins may contribute to the same id.
@@ -406,7 +489,7 @@ export type ManifestLicense = Message<"numen.v1.ManifestLicense"> & {
  * Use `create(ManifestLicenseSchema)` to create a new message.
  */
 export const ManifestLicenseSchema: GenMessage<ManifestLicense> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 4);
+  messageDesc(file_numen_v1_manifest, 6);
 
 /**
  * ManifestSearchFunctions are the query functions of a plugin under a version of their schema.
@@ -432,7 +515,7 @@ export type ManifestSearchFunctions = Message<"numen.v1.ManifestSearchFunctions"
  * Use `create(ManifestSearchFunctionsSchema)` to create a new message.
  */
 export const ManifestSearchFunctionsSchema: GenMessage<ManifestSearchFunctions> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 5);
+  messageDesc(file_numen_v1_manifest, 7);
 
 /**
  * ManifestSearchFunction is one function of the query language a plugin answers.
@@ -455,7 +538,7 @@ export type ManifestSearchFunction = Message<"numen.v1.ManifestSearchFunction"> 
   args: ManifestSearchFunctionArg[];
 
   /**
-   * level is "document"; version 1 refuses "chunk".
+   * level is "document"; version 1 rejects "chunk".
    *
    * @generated from field: string level = 3;
    */
@@ -469,8 +552,6 @@ export type ManifestSearchFunction = Message<"numen.v1.ManifestSearchFunction"> 
   description: string;
 
   /**
-   * example is a query that uses the function.
-   *
    * @generated from field: string example = 5;
    */
   example: string;
@@ -481,7 +562,7 @@ export type ManifestSearchFunction = Message<"numen.v1.ManifestSearchFunction"> 
  * Use `create(ManifestSearchFunctionSchema)` to create a new message.
  */
 export const ManifestSearchFunctionSchema: GenMessage<ManifestSearchFunction> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 6);
+  messageDesc(file_numen_v1_manifest, 8);
 
 /**
  * ManifestSearchFunctionArg is one positional argument of a query function.
@@ -507,7 +588,7 @@ export type ManifestSearchFunctionArg = Message<"numen.v1.ManifestSearchFunction
  * Use `create(ManifestSearchFunctionArgSchema)` to create a new message.
  */
 export const ManifestSearchFunctionArgSchema: GenMessage<ManifestSearchFunctionArg> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 7);
+  messageDesc(file_numen_v1_manifest, 9);
 
 /**
  * ManifestDropHandler lists data types of a drag from outside the window, such as text/uri-list, that a
@@ -529,7 +610,7 @@ export type ManifestDropHandler = Message<"numen.v1.ManifestDropHandler"> & {
  * Use `create(ManifestDropHandlerSchema)` to create a new message.
  */
 export const ManifestDropHandlerSchema: GenMessage<ManifestDropHandler> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 8);
+  messageDesc(file_numen_v1_manifest, 10);
 
 /**
  * ManifestKeybinding binds a key to a command, optionally with values for its arguments, under a
@@ -575,7 +656,7 @@ export type ManifestKeybinding = Message<"numen.v1.ManifestKeybinding"> & {
  * Use `create(ManifestKeybindingSchema)` to create a new message.
  */
 export const ManifestKeybindingSchema: GenMessage<ManifestKeybinding> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 9);
+  messageDesc(file_numen_v1_manifest, 11);
 
 /**
  * ManifestConnectionType is a kind of connection a plugin provides: a service or a program the core
@@ -631,7 +712,7 @@ export type ManifestConnectionType = Message<"numen.v1.ManifestConnectionType"> 
  * Use `create(ManifestConnectionTypeSchema)` to create a new message.
  */
 export const ManifestConnectionTypeSchema: GenMessage<ManifestConnectionType> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 10);
+  messageDesc(file_numen_v1_manifest, 12);
 
 /**
  * ManifestOperation titles an operation a connection type serves.
@@ -659,7 +740,7 @@ export type ManifestOperation = Message<"numen.v1.ManifestOperation"> & {
  * Use `create(ManifestOperationSchema)` to create a new message.
  */
 export const ManifestOperationSchema: GenMessage<ManifestOperation> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 11);
+  messageDesc(file_numen_v1_manifest, 13);
 
 /**
  * ManifestConnectionField is one value a connection of a type holds.
@@ -753,7 +834,7 @@ export type ManifestConnectionField = Message<"numen.v1.ManifestConnectionField"
  * Use `create(ManifestConnectionFieldSchema)` to create a new message.
  */
 export const ManifestConnectionFieldSchema: GenMessage<ManifestConnectionField> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 12);
+  messageDesc(file_numen_v1_manifest, 14);
 
 /**
  * ManifestTextKind is the readable name of one kind of text version a plugin makes. The application
@@ -763,8 +844,6 @@ export const ManifestConnectionFieldSchema: GenMessage<ManifestConnectionField> 
  */
 export type ManifestTextKind = Message<"numen.v1.ManifestTextKind"> & {
   /**
-   * kind is the kind the plugin gives its text versions.
-   *
    * @generated from field: string kind = 1;
    */
   kind: string;
@@ -782,7 +861,7 @@ export type ManifestTextKind = Message<"numen.v1.ManifestTextKind"> & {
  * Use `create(ManifestTextKindSchema)` to create a new message.
  */
 export const ManifestTextKindSchema: GenMessage<ManifestTextKind> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 13);
+  messageDesc(file_numen_v1_manifest, 15);
 
 /**
  * ManifestListener is a TCP port on 127.0.0.1 the host binds for the plugin while the plugin is
@@ -807,13 +886,6 @@ export type ManifestListener = Message<"numen.v1.ManifestListener"> & {
   port: number;
 
   /**
-   * protocol is the transport, "tcp".
-   *
-   * @generated from field: string protocol = 3;
-   */
-  protocol: string;
-
-  /**
    * port_setting is the key of the plugin's number setting that stores the port the host binds; the
    * host binds again when the setting changes. Set exactly one of port and port_setting.
    *
@@ -827,7 +899,44 @@ export type ManifestListener = Message<"numen.v1.ManifestListener"> & {
  * Use `create(ManifestListenerSchema)` to create a new message.
  */
 export const ManifestListenerSchema: GenMessage<ManifestListener> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 14);
+  messageDesc(file_numen_v1_manifest, 16);
+
+/**
+ * ManifestSlotPoint names a slot the plugin draws. The plugin keeps the order and the visibility of the
+ * entries of the slot in its own settings, in the setting of the type slots.
+ *
+ * @generated from message numen.v1.ManifestSlotPoint
+ */
+export type ManifestSlotPoint = Message<"numen.v1.ManifestSlotPoint"> & {
+  /**
+   * slot is the name of the slot, words joined by dots, such as plexGraph.nodeBelow.
+   *
+   * @generated from field: string slot = 1;
+   */
+  slot: string;
+
+  /**
+   * title is what the settings page of the plugin calls the slot.
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * is_menu marks a slot that draws its entries as the rows of a context menu: the settings page does not
+   * list it, and its order comes from the manifests.
+   *
+   * @generated from field: bool is_menu = 3 [json_name = "menu"];
+   */
+  isMenu: boolean;
+};
+
+/**
+ * Describes the message numen.v1.ManifestSlotPoint.
+ * Use `create(ManifestSlotPointSchema)` to create a new message.
+ */
+export const ManifestSlotPointSchema: GenMessage<ManifestSlotPoint> = /*@__PURE__*/
+  messageDesc(file_numen_v1_manifest, 17);
 
 /**
  * ManifestSlotEntry places one thing in a slot of a window, or in a submenu a plugin declares. The
@@ -875,7 +984,8 @@ export type ManifestSlotEntry = Message<"numen.v1.ManifestSlotEntry"> & {
   } | { case: undefined; value?: undefined };
 
   /**
-   * title is the title of a submenu.
+   * title is the title of a submenu. On a view or a command it is the name the settings page of the plugin
+   * that draws the slot gives the entry; a command without one is named by its own title.
    *
    * @generated from field: string title = 5;
    */
@@ -928,7 +1038,7 @@ export type ManifestSlotEntry = Message<"numen.v1.ManifestSlotEntry"> & {
  * Use `create(ManifestSlotEntrySchema)` to create a new message.
  */
 export const ManifestSlotEntrySchema: GenMessage<ManifestSlotEntry> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 15);
+  messageDesc(file_numen_v1_manifest, 18);
 
 /**
  * ManifestHandler is the plugin's handler of a shared command of commands.json. The plugin's code
@@ -965,7 +1075,7 @@ export type ManifestHandler = Message<"numen.v1.ManifestHandler"> & {
  * Use `create(ManifestHandlerSchema)` to create a new message.
  */
 export const ManifestHandlerSchema: GenMessage<ManifestHandler> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 16);
+  messageDesc(file_numen_v1_manifest, 19);
 
 /**
  * ManifestTrigger runs the plugin's own handler of a shared command over the file of an event.
@@ -1001,11 +1111,9 @@ export type ManifestTrigger = Message<"numen.v1.ManifestTrigger"> & {
  * Use `create(ManifestTriggerSchema)` to create a new message.
  */
 export const ManifestTriggerSchema: GenMessage<ManifestTrigger> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 17);
+  messageDesc(file_numen_v1_manifest, 20);
 
 /**
- * ManifestTheme is a theme a plugin adds to the list of themes.
- *
  * @generated from message numen.v1.ManifestTheme
  */
 export type ManifestTheme = Message<"numen.v1.ManifestTheme"> & {
@@ -1017,8 +1125,6 @@ export type ManifestTheme = Message<"numen.v1.ManifestTheme"> & {
   id: string;
 
   /**
-   * name is the title the theme is listed with.
-   *
    * @generated from field: string name = 2;
    */
   name: string;
@@ -1044,11 +1150,9 @@ export type ManifestTheme = Message<"numen.v1.ManifestTheme"> & {
  * Use `create(ManifestThemeSchema)` to create a new message.
  */
 export const ManifestThemeSchema: GenMessage<ManifestTheme> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 18);
+  messageDesc(file_numen_v1_manifest, 21);
 
 /**
- * ManifestTabKind is a kind of tab the plugin registers.
- *
  * @generated from message numen.v1.ManifestTabKind
  */
 export type ManifestTabKind = Message<"numen.v1.ManifestTabKind"> & {
@@ -1101,7 +1205,7 @@ export type ManifestTabKind = Message<"numen.v1.ManifestTabKind"> & {
  * Use `create(ManifestTabKindSchema)` to create a new message.
  */
 export const ManifestTabKindSchema: GenMessage<ManifestTabKind> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 19);
+  messageDesc(file_numen_v1_manifest, 22);
 
 /**
  * @generated from message numen.v1.ManifestDependency
@@ -1141,7 +1245,7 @@ export type ManifestDependency = Message<"numen.v1.ManifestDependency"> & {
 
   /**
    * sources holds the file fetched on each platform, at most one per platform. A dependency
-   * declares sources or source_url, not both.
+   * declares sources or source_url/source_urls, not both.
    *
    * @generated from field: repeated numen.v1.ManifestDependencySource sources = 7;
    */
@@ -1165,6 +1269,20 @@ export type ManifestDependency = Message<"numen.v1.ManifestDependency"> & {
    * @generated from field: repeated string search = 9;
    */
   search: string[];
+
+  /**
+   * source_urls holds the primary URL and fallback mirror URLs tried in order.
+   *
+   * @generated from field: repeated string source_urls = 10;
+   */
+  sourceUrls: string[];
+
+  /**
+   * size_bytes is the size of the file fetched; it is required for a model with a source.
+   *
+   * @generated from field: int64 size_bytes = 11;
+   */
+  sizeBytes: bigint;
 };
 
 /**
@@ -1172,7 +1290,7 @@ export type ManifestDependency = Message<"numen.v1.ManifestDependency"> & {
  * Use `create(ManifestDependencySchema)` to create a new message.
  */
 export const ManifestDependencySchema: GenMessage<ManifestDependency> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 20);
+  messageDesc(file_numen_v1_manifest, 23);
 
 /**
  * ManifestDependencySource is the file a dependency is fetched from on one platform.
@@ -1212,6 +1330,13 @@ export type ManifestDependencySource = Message<"numen.v1.ManifestDependencySourc
    * @generated from field: string member_sha256 = 5;
    */
   memberSha256: string;
+
+  /**
+   * source_urls holds the primary URL and fallback mirror URLs tried in order.
+   *
+   * @generated from field: repeated string source_urls = 6;
+   */
+  sourceUrls: string[];
 };
 
 /**
@@ -1219,7 +1344,7 @@ export type ManifestDependencySource = Message<"numen.v1.ManifestDependencySourc
  * Use `create(ManifestDependencySourceSchema)` to create a new message.
  */
 export const ManifestDependencySourceSchema: GenMessage<ManifestDependencySource> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 21);
+  messageDesc(file_numen_v1_manifest, 24);
 
 /**
  * ManifestBackend declares that the plugin has a backend process.
@@ -1241,6 +1366,24 @@ export type ManifestBackend = Message<"numen.v1.ManifestBackend"> & {
    * @generated from field: int32 idle_stop_seconds = 3;
    */
   idleStopSeconds: number;
+
+  /**
+   * lifecycle is "onDemand", where the host starts the process when something uses the plugin and stops it
+   * after the idle limit, or "persistent", where the host keeps it running while the plugin is enabled and
+   * starts it again when it exits. Absent is "onDemand". A persistent backend sets no idle_stop_seconds.
+   *
+   * @generated from field: string lifecycle = 4;
+   */
+  lifecycle: string;
+
+  /**
+   * requires names host conditions the process runs under. The host starts the process only while every
+   * one holds, stops it when one stops holding, and answers a call that would start it with a failure of code
+   * requirement_unmet. "identity" holds while this device has an identity or is restoring or joining one.
+   *
+   * @generated from field: repeated string requires = 5;
+   */
+  requires: string[];
 };
 
 /**
@@ -1248,7 +1391,7 @@ export type ManifestBackend = Message<"numen.v1.ManifestBackend"> & {
  * Use `create(ManifestBackendSchema)` to create a new message.
  */
 export const ManifestBackendSchema: GenMessage<ManifestBackend> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 22);
+  messageDesc(file_numen_v1_manifest, 25);
 
 /**
  * ManifestFrontend declares that the plugin has a frontend. The bundle is dist/index.js and the
@@ -1264,7 +1407,7 @@ export type ManifestFrontend = Message<"numen.v1.ManifestFrontend"> & {
  * Use `create(ManifestFrontendSchema)` to create a new message.
  */
 export const ManifestFrontendSchema: GenMessage<ManifestFrontend> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 23);
+  messageDesc(file_numen_v1_manifest, 26);
 
 /**
  * ManifestSettingOption is one value an enum setting holds. A list of options
@@ -1308,7 +1451,7 @@ export type ManifestSettingOption = Message<"numen.v1.ManifestSettingOption"> & 
  * Use `create(ManifestSettingOptionSchema)` to create a new message.
  */
 export const ManifestSettingOptionSchema: GenMessage<ManifestSettingOption> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 24);
+  messageDesc(file_numen_v1_manifest, 27);
 
 /**
  * @generated from message numen.v1.ManifestOptionsBy
@@ -1333,7 +1476,7 @@ export type ManifestOptionsBy = Message<"numen.v1.ManifestOptionsBy"> & {
  * Use `create(ManifestOptionsBySchema)` to create a new message.
  */
 export const ManifestOptionsBySchema: GenMessage<ManifestOptionsBy> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 25);
+  messageDesc(file_numen_v1_manifest, 28);
 
 /**
  * @generated from message numen.v1.ManifestCondition
@@ -1355,7 +1498,7 @@ export type ManifestCondition = Message<"numen.v1.ManifestCondition"> & {
  * Use `create(ManifestConditionSchema)` to create a new message.
  */
 export const ManifestConditionSchema: GenMessage<ManifestCondition> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 26);
+  messageDesc(file_numen_v1_manifest, 29);
 
 /**
  * @generated from message numen.v1.ManifestSetting
@@ -1396,9 +1539,9 @@ export type ManifestSetting = Message<"numen.v1.ManifestSetting"> & {
   default?: Value | undefined;
 
   /**
-   * @generated from field: bool palette = 6;
+   * @generated from field: bool is_palette = 6 [json_name = "palette"];
    */
-  palette: boolean;
+  isPalette: boolean;
 
   /**
    * @generated from field: string icon = 7;
@@ -1443,19 +1586,19 @@ export type ManifestSetting = Message<"numen.v1.ManifestSetting"> & {
   accept: string[];
 
   /**
-   * multiple makes a file setting hold a list of paths, one per line.
+   * is_multiple makes a file setting hold a list of paths, one per line.
    *
-   * @generated from field: bool multiple = 17;
+   * @generated from field: bool is_multiple = 17 [json_name = "multiple"];
    */
-  multiple: boolean;
+  isMultiple: boolean;
 
   /**
-   * preview makes the window apply the value while its control is focused, and restore the saved
+   * is_preview makes the window apply the value while its control is focused, and restore the saved
    * value on leaving.
    *
-   * @generated from field: bool preview = 18;
+   * @generated from field: bool is_preview = 18 [json_name = "preview"];
    */
-  preview: boolean;
+  isPreview: boolean;
 
   /**
    * options_from names a registry the options are listed from, such as the installed themes.
@@ -1481,12 +1624,19 @@ export type ManifestSetting = Message<"numen.v1.ManifestSetting"> & {
   operations: string[];
 
   /**
-   * discover makes a setting of type connections that holds no row use every connection whose type
+   * is_discover makes a setting of type connections that holds no row use every connection whose type
    * serves the operation, in the order of the connections, while the person leaves it on.
    *
-   * @generated from field: bool discover = 23;
+   * @generated from field: bool is_discover = 23 [json_name = "discover"];
    */
-  discover: boolean;
+  isDiscover: boolean;
+
+  /**
+   * group is the id of the entry of the manifest's setting_groups the setting is drawn under. Empty draws it in a card without a heading above the islands.
+   *
+   * @generated from field: string group = 25;
+   */
+  group: string;
 };
 
 /**
@@ -1494,7 +1644,7 @@ export type ManifestSetting = Message<"numen.v1.ManifestSetting"> & {
  * Use `create(ManifestSettingSchema)` to create a new message.
  */
 export const ManifestSettingSchema: GenMessage<ManifestSetting> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 27);
+  messageDesc(file_numen_v1_manifest, 30);
 
 /**
  * @generated from message numen.v1.ManifestNoteType
@@ -1506,9 +1656,9 @@ export type ManifestNoteType = Message<"numen.v1.ManifestNoteType"> & {
   type: string;
 
   /**
-   * @generated from field: optional bool chunks = 2;
+   * @generated from field: optional bool has_chunks = 2 [json_name = "chunks"];
    */
-  chunks?: boolean | undefined;
+  hasChunks?: boolean | undefined;
 
   /**
    * headings is a JSON list of heading levels. Absent keeps every heading, and
@@ -1534,7 +1684,7 @@ export type ManifestNoteType = Message<"numen.v1.ManifestNoteType"> & {
  * Use `create(ManifestNoteTypeSchema)` to create a new message.
  */
 export const ManifestNoteTypeSchema: GenMessage<ManifestNoteType> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 28);
+  messageDesc(file_numen_v1_manifest, 31);
 
 /**
  * @generated from message numen.v1.ManifestCommandArgument
@@ -1566,7 +1716,74 @@ export type ManifestCommandArgument = Message<"numen.v1.ManifestCommandArgument"
  * Use `create(ManifestCommandArgumentSchema)` to create a new message.
  */
 export const ManifestCommandArgumentSchema: GenMessage<ManifestCommandArgument> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 29);
+  messageDesc(file_numen_v1_manifest, 32);
+
+/**
+ * ManifestCommandAnswers is the confirmation a command asks for before it runs: two answers, the
+ * first of which keeps things as they are and is the one offered first. The row of the second is
+ * the action followed by what it acts on; when the command offers items, that is the title of the
+ * item picked, and the detail is followed by the detail of the item.
+ *
+ * @generated from message numen.v1.ManifestCommandAnswers
+ */
+export type ManifestCommandAnswers = Message<"numen.v1.ManifestCommandAnswers"> & {
+  /**
+   * @generated from field: string keeps = 1;
+   */
+  keeps: string;
+
+  /**
+   * @generated from field: string retained_notice = 2;
+   */
+  retainedNotice: string;
+
+  /**
+   * @generated from field: string action = 3;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string detail = 4;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message numen.v1.ManifestCommandAnswers.
+ * Use `create(ManifestCommandAnswersSchema)` to create a new message.
+ */
+export const ManifestCommandAnswersSchema: GenMessage<ManifestCommandAnswers> = /*@__PURE__*/
+  messageDesc(file_numen_v1_manifest, 33);
+
+/**
+ * ManifestCommandWarns is the confirmation a command asks for by having the name of what it acts on
+ * typed again: the action, what it says under it, and the placeholder of the field.
+ *
+ * @generated from message numen.v1.ManifestCommandWarns
+ */
+export type ManifestCommandWarns = Message<"numen.v1.ManifestCommandWarns"> & {
+  /**
+   * @generated from field: string action = 1;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string detail = 2;
+   */
+  detail: string;
+
+  /**
+   * @generated from field: string back = 3;
+   */
+  back: string;
+};
+
+/**
+ * Describes the message numen.v1.ManifestCommandWarns.
+ * Use `create(ManifestCommandWarnsSchema)` to create a new message.
+ */
+export const ManifestCommandWarnsSchema: GenMessage<ManifestCommandWarns> = /*@__PURE__*/
+  messageDesc(file_numen_v1_manifest, 34);
 
 /**
  * @generated from message numen.v1.ManifestCommand
@@ -1605,6 +1822,21 @@ export type ManifestCommand = Message<"numen.v1.ManifestCommand"> & {
    * @generated from field: string permission = 12;
    */
   permission: string;
+
+  /**
+   * answers makes the palette ask for a yes or a no before the command runs; the safe answer is first.
+   * With items, the question follows the pick of the item and the run is given that item.
+   *
+   * @generated from field: numen.v1.ManifestCommandAnswers answers = 13;
+   */
+  answers?: ManifestCommandAnswers | undefined;
+
+  /**
+   * warns makes the palette ask for the name of the note typed again before the command runs.
+   *
+   * @generated from field: numen.v1.ManifestCommandWarns warns = 14;
+   */
+  warns?: ManifestCommandWarns | undefined;
 };
 
 /**
@@ -1612,7 +1844,7 @@ export type ManifestCommand = Message<"numen.v1.ManifestCommand"> & {
  * Use `create(ManifestCommandSchema)` to create a new message.
  */
 export const ManifestCommandSchema: GenMessage<ManifestCommand> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 30);
+  messageDesc(file_numen_v1_manifest, 35);
 
 /**
  * @generated from message numen.v1.ManifestReader
@@ -1639,7 +1871,31 @@ export type ManifestReader = Message<"numen.v1.ManifestReader"> & {
  * Use `create(ManifestReaderSchema)` to create a new message.
  */
 export const ManifestReaderSchema: GenMessage<ManifestReader> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 31);
+  messageDesc(file_numen_v1_manifest, 36);
+
+/**
+ * ManifestSettingGroup is an island of the settings page, with the heading over it.
+ *
+ * @generated from message numen.v1.ManifestSettingGroup
+ */
+export type ManifestSettingGroup = Message<"numen.v1.ManifestSettingGroup"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+};
+
+/**
+ * Describes the message numen.v1.ManifestSettingGroup.
+ * Use `create(ManifestSettingGroupSchema)` to create a new message.
+ */
+export const ManifestSettingGroupSchema: GenMessage<ManifestSettingGroup> = /*@__PURE__*/
+  messageDesc(file_numen_v1_manifest, 37);
 
 /**
  * @generated from message numen.v1.ManifestSettingsView
@@ -1654,6 +1910,20 @@ export type ManifestSettingsView = Message<"numen.v1.ManifestSettingsView"> & {
    * @generated from field: string title = 2;
    */
   title: string;
+
+  /**
+   * page is empty for the form of the plugin, or "identity" for the page "Identity and licenses".
+   *
+   * @generated from field: string page = 3;
+   */
+  page: string;
+
+  /**
+   * tab is the id of the tab the view is drawn in. Empty means the default tab "settings".
+   *
+   * @generated from field: string tab = 4;
+   */
+  tab: string;
 };
 
 /**
@@ -1661,5 +1931,29 @@ export type ManifestSettingsView = Message<"numen.v1.ManifestSettingsView"> & {
  * Use `create(ManifestSettingsViewSchema)` to create a new message.
  */
 export const ManifestSettingsViewSchema: GenMessage<ManifestSettingsView> = /*@__PURE__*/
-  messageDesc(file_numen_v1_manifest, 32);
+  messageDesc(file_numen_v1_manifest, 38);
+
+/**
+ * ManifestSettingsTab is a tab of the plugin's settings page.
+ *
+ * @generated from message numen.v1.ManifestSettingsTab
+ */
+export type ManifestSettingsTab = Message<"numen.v1.ManifestSettingsTab"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+};
+
+/**
+ * Describes the message numen.v1.ManifestSettingsTab.
+ * Use `create(ManifestSettingsTabSchema)` to create a new message.
+ */
+export const ManifestSettingsTabSchema: GenMessage<ManifestSettingsTab> = /*@__PURE__*/
+  messageDesc(file_numen_v1_manifest, 39);
 

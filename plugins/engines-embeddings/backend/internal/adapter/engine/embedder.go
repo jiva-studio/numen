@@ -42,7 +42,7 @@ type Embedder struct {
 	pooling      string
 	batchTexts   int
 	passes       int
-	encoder      tokenizer.Tokenizer
+	encoder      *tokenizer.Tokenizer
 	pad          int
 	output       string
 	isTyped      bool
@@ -55,7 +55,7 @@ type Embedder struct {
 
 // Open loads the model, fetching it first where this machine does not hold it.
 func Open(
-	ctx context.Context, library *onnx.Library, identity model.ModelInfo, cfg model.LocalModel, fetch onnx.FetchFile, queue host.InferenceQueue,
+	ctx context.Context, library *onnx.Library, identity model.ModelInfo, cfg model.LocalModel, fetch Fetch, queue host.InferenceQueue,
 ) (*Embedder, error) {
 	if err := model.CheckIdentity(identity, cfg.Name); err != nil {
 		return nil, err
@@ -73,10 +73,11 @@ func openModel(ctx context.Context, library *onnx.Library, identity model.ModelI
 		return nil, err
 	}
 	cacheRoot := getCacheRoot()
-	engine, _, err := library.Open(ctx, onnx.ResolveLibrary(cfg.Runtime, ""))
+	opened, err := library.Open(ctx, onnx.ResolveLibrary(cfg.Runtime, ""))
 	if err != nil {
 		return nil, err
 	}
+	engine := opened.Engine
 	options, provider, err := library.NewSessionOptions(engine, onnx.SessionSettings{
 		Provider:     getProvider(cfg),
 		Threads:      getThreads(cfg),
@@ -196,7 +197,7 @@ func (e *Embedder) GetModel() model.ModelInfo {
 		FloorHint:      0,
 		MinChunkLength: 0,
 		ChunkTokens:    0,
-		Handling:       model.Handling{QueryPrefix: "", DocumentPrefix: "", File: "", Normalize: e.isNormalized, ExtraInputs: nil, Tokenizer: e.encoder.GetVersion()},
+		Handling:       model.InputFormat{QueryPrefix: "", DocumentPrefix: "", File: "", Normalize: e.isNormalized, ExtraInputs: nil, Tokenizer: e.encoder.GetVersion()},
 	}
 }
 
@@ -370,7 +371,7 @@ func (e *Embedder) readVectors(target *ort.Value, rows, seq int, mask []int64) (
 	if want := rows * seq * e.dimensions; len(flat) != want {
 		return nil, fmt.Errorf("%s returned %d values for %v", e.name, len(flat), out)
 	}
-	return pool(e.pooling, tokenOutput{flat: flat, mask: mask, rows: rows, seq: seq, dimensions: e.dimensions}, e.isNormalized)
+	return computePool(e.pooling, tokenOutput{flat: flat, mask: mask, rows: rows, seq: seq, dimensions: e.dimensions}, e.isNormalized)
 }
 
 func splitRows(flat []float32, rows, dimensions int, isNormalized bool) ([][]float32, error) {

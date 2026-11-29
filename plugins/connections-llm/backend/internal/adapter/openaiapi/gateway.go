@@ -31,6 +31,7 @@ type Gateway struct {
 	clients       clients
 	clock         Clock
 	reportFailure func(context.Context, string, string, int)
+	tracer        Tracer
 }
 
 // SetFailureReporter sets the receiver of HTTP failure classifications.
@@ -48,7 +49,7 @@ var _ ports.Gateway = (*Gateway)(nil)
 
 // New returns a Gateway that reads a date of the services against clock.
 func New(clock Clock) *Gateway {
-	return &Gateway{clients: newClients(), clock: clock, reportFailure: nil}
+	return &Gateway{clients: newClients(), clock: clock, reportFailure: nil, tracer: nil}
 }
 
 // Close closes the idle connections.
@@ -58,18 +59,6 @@ func (g *Gateway) Close() {
 
 type reasoningBody struct {
 	Effort string `json:"effort"`
-}
-
-type chatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-}
-
-type chatBody struct {
-	Model       string        `json:"model"`
-	Messages    []chatMessage `json:"messages"`
-	Temperature *float64      `json:"temperature,omitempty"`
-	answerBounds
 }
 
 // answerBounds is the part of a request body that bounds the answer: its tokens and its reasoning, in the
@@ -88,33 +77,24 @@ func newAnswerBounds(call connection.Call, maxTokens int) answerBounds {
 	return bounds
 }
 
-type chatAnswer struct {
-	Choices []struct {
-		Message struct {
-			Content string `json:"content"`
-		} `json:"message"`
-	} `json:"choices"`
-}
-
-// Complete asks the chat completions endpoint of the service for an answer.
+// Complete asks the chat completions endpoint of the service for an answer. The answer is read as a
+// stream, so the limit is how long the service may stay silent, as for Chat.
 func (g *Gateway) Complete(ctx context.Context, call connection.Call, limit time.Duration, request *llm.CompleteRequest) (*llm.CompleteResult, error) {
-	messages := make([]chatMessage, len(request.GetMessages()))
+	messages := make([]*llm.ChatMessage, len(request.GetMessages()))
 	for i, message := range request.GetMessages() {
-		messages[i] = chatMessage{Role: message.GetRole(), Content: message.GetText()}
+		messages[i] = &llm.ChatMessage{Role: message.GetRole(), Text: message.GetText()}
 	}
-	body := chatBody{
-		Model: call.Options[llm.OptionModel], Messages: messages, Temperature: request.Temperature,
-		answerBounds: newAnswerBounds(call, int(request.GetMaxTokens())),
-	}
-
-	var answer chatAnswer
-	if err := g.send(ctx, call, limit, endpoint{http.MethodPost, "/chat/completions"}, body, &answer); err != nil {
+	var text strings.Builder
+	_, err := g.Chat(ctx, call, limit,
+		&llm.ChatRequest{Messages: messages, Temperature: request.Temperature, MaxTokens: request.GetMaxTokens()},
+		func(frame *llm.ChatFrame) error {
+			text.WriteString(frame.GetTextDelta())
+			return nil
+		})
+	if err != nil {
 		return nil, err
 	}
-	if len(answer.Choices) == 0 {
-		return nil, connection.NewStopError(connection.ReasonUnavailable)
-	}
-	return &llm.CompleteResult{Text: answer.Choices[0].Message.Content}, nil
+	return &llm.CompleteResult{Text: text.String()}, nil
 }
 
 func splitTokenLimit(typeID string, limit int) (maxTokens, maxCompletionTokens int) {
@@ -207,11 +187,11 @@ func getModelsQuery(typeID string, operations []string) (path string, isKept fun
 	}
 	switch {
 	case slices.Contains(operations, llm.OperationComplete) || slices.Contains(operations, llm.OperationChat):
-		return "/models", makesText, true
+		return "/models", canGenerateText, true
 	case slices.Contains(operations, llm.OperationEmbed):
 		return "/embeddings/models", isAnyModel, true
 	case slices.Contains(operations, llm.OperationRerank):
-		return "/models?output_modalities=rerank", makesRerank, true
+		return "/models?output_modalities=rerank", canRerank, true
 	default:
 		return "", nil, false
 	}
@@ -219,10 +199,10 @@ func getModelsQuery(typeID string, operations []string) (path string, isKept fun
 
 func isAnyModel([]string) bool { return true }
 
-func makesText(modalities []string) bool {
+func canGenerateText(modalities []string) bool {
 	return len(modalities) == 0 || slices.Contains(modalities, "text")
 }
 
-func makesRerank(modalities []string) bool {
+func canRerank(modalities []string) bool {
 	return slices.Contains(modalities, "rerank")
 }

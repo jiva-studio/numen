@@ -11,7 +11,6 @@ import {
   NOTE_TYPE,
   useSlotMenu,
   type CommandTarget,
-  type Caught,
 } from '@numen/plugin-sdk'
 import { convertNoteGraph, getNoteTypes, getTabKinds } from '../lib/picture'
 import { createNodeIdMap } from '../lib/nodeIdMap'
@@ -29,6 +28,7 @@ import type {
   PlexGraph,
   PlexRelation,
   PlexDestination,
+  PlexBoardContext,
   PlexWidget,
   PlexWidgetSide,
   PlexWidgetsState,
@@ -42,6 +42,7 @@ function usePlexPicture(
   view: PlexView,
   deps: PlexTabDeps,
   map: ReturnType<typeof createNodeIdMap>,
+  getName: (path: string) => string,
 ) {
   const picture = computed<PlexGraph | null>(() => {
     const noteGraph = view.noteGraph.value
@@ -63,7 +64,11 @@ function usePlexPicture(
     return deps.window.dragged.value.filter((path) => path !== here)
   })
 
-  const widgets = usePlexWidgets(deps, map)
+  const widgets = usePlexWidgets(deps, map, {
+    key: deps.tabId,
+    here: view.here,
+    go: (path) => moveFocus({ view, deps, getName }, path),
+  })
 
   return { view, picture, empty, dragged, creatable: deps.creatable, widgets }
 }
@@ -115,7 +120,7 @@ interface FocusMover {
 
 function moveFocus({ view, deps, getName }: FocusMover, path: string): void {
   if (!path) return
-  view.go(path).catch((error: Caught) => deps.window.showMessage(formatErrorMessage(error)))
+  view.go(path).catch((error: unknown) => deps.window.showMessage(formatErrorMessage(error)))
   deps.window.onSelectPath?.(path, getName(path))
 }
 
@@ -150,7 +155,7 @@ function createPlexNodeActions(options: {
     if (!one || !other || !role) return
     const joined = await deps.editor.join(one, other, { role })
     if (!joined.ok) return deps.window.showMessage(getRelationErrorWords(joined.error))
-    await view.go(one)
+    await view.go(deps.look.activateLinked.value ? other : one)
   }
 
   const dropNodes = async (nodes: readonly string[], relation: PlexRelation) => {
@@ -212,7 +217,7 @@ function usePlexMenu(options: {
   dismissOthers: () => void
 }) {
   const { map, tabDeps: deps, getName, getType, getTabKind, showCreated, dismissOthers } = options
-  const reportFailure = (error: Caught): void => deps.window.showMessage(formatErrorMessage(error))
+  const reportFailure = (error: unknown): void => deps.window.showMessage(formatErrorMessage(error))
   const nodeMenu = useSlotMenu<NodeMenuTarget>({
     listItems: (command, { target }) => deps.menu.listItems(command, target),
     words: MENU_WORDS,
@@ -277,14 +282,29 @@ function usePlexMenu(options: {
     return tabKind === undefined ? null : deps.window.getNoteIcon(tabKind)
   }
 
-  return { request, menuItems, getMenuIcon, getNodeIcon, openMenu, dismiss, chooseMenuItem }
+  const makeNote = async (): Promise<void> => {
+    const made = await deps.menu.runCommand(CREATE_NOTE, getCanvasTarget())
+    if (made) await showCreated(made)
+  }
+
+  return {
+    request,
+    menuItems,
+    getMenuIcon,
+    getNodeIcon,
+    openMenu,
+    dismiss,
+    chooseMenuItem,
+    makeNote,
+  }
 }
 
 function usePlexWidgets(
   deps: PlexTabDeps,
   map: ReturnType<typeof createNodeIdMap>,
+  board: PlexBoardContext,
 ): PlexWidgetsState {
-  const watching = (side: PlexWidgetSide) => {
+  const watchSide = (side: PlexWidgetSide) => {
     const entries = shallowRef<readonly PlexWidget[]>([])
     const handle = deps.watchWidgets?.(side, (items) => {
       entries.value = items.flatMap((item) =>
@@ -295,9 +315,12 @@ function usePlexWidgets(
     return entries
   }
   return {
-    above: watching('above'),
-    below: watching('below'),
-    over: watching('over'),
+    above: watchSide('above'),
+    below: watchSide('below'),
+    over: watchSide('over'),
+    boardTop: watchSide('boardTop'),
+    boardBottom: watchSide('boardBottom'),
+    board,
     getPath: map.getNodePath,
   }
 }
@@ -311,7 +334,7 @@ function getPlexNodeName(noteGraph: PlexView['noteGraph']['value'], path: string
 export function createPlexTab(view: PlexView, deps: PlexTabDeps): PlexTabState {
   const map = createNodeIdMap()
   const getName = (path: string): string => getPlexNodeName(view.noteGraph.value, path)
-  const canvas = usePlexPicture(view, deps, map)
+  const canvas = usePlexPicture(view, deps, map, getName)
   const { getType, getTabKind, followMoves } = usePlexNoteKinds(view, map)
 
   const quickLink = useQuickLink(view, deps, map)
@@ -336,14 +359,15 @@ export function createPlexTab(view: PlexView, deps: PlexTabDeps): PlexTabState {
     getName,
     getType,
     getTabKind,
-    showCreated: (path) => view.go(path),
+    showCreated: (path) =>
+      view.go(deps.look.activateCreated.value || !view.here.value ? path : view.here.value),
     dismissOthers: () => {
       quickLink.dismissQuickLink()
       inspector.dismissLinkInspector()
     },
   })
 
-  const reportFailure = (error: Caught): void => deps.window.showMessage(formatErrorMessage(error))
+  const reportFailure = (error: unknown): void => deps.window.showMessage(formatErrorMessage(error))
 
   return {
     reportFailure,

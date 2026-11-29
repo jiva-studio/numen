@@ -14,7 +14,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -40,9 +39,9 @@ func newVault(folder string) domain.Vault {
 func createSearchDeps(folder string, index fakeSearchIndex, words error) stubSession {
 	return stubSession{
 		Vaults: createVaultList(newVault(folder)),
-		Indexed: func(context.Context, cli.IndexOptions) (cli.Indexed, error) {
-			return cli.Indexed{Search: cli.Search{
-				Search: search.NewByName(registry.NewFind(singleVaultList{newVault(folder)}).Execute, preparing(search.New(index, vaultreader.Readers{}, nil, nil, nil, nil))),
+		Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
+			return cli.IndexRun{Search: cli.Search{
+				Search: search.NewByName(singleVaultList{newVault(folder)}, preparing(search.New(index, vaultreader.Readers{}, nil, nil, nil, nil))),
 				Words:  words,
 			}}, nil
 		},
@@ -71,16 +70,15 @@ func TestSearchReturnsWhatWentWrong(t *testing.T) {
 	folder := t.TempDir()
 	for name, provided := range map[string]stubSession{
 		"the list of vaults cannot be opened": {
-			Indexed: func(context.Context, cli.IndexOptions) (cli.Indexed, error) {
-				notFound := func(string) (domain.Vault, error) { return domain.Vault{}, errRefused }
+			Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
 				prepared := preparing(search.New(fakeSearchIndex{}, vaultreader.Readers{}, nil, nil, nil, nil))
-				return cli.Indexed{Search: cli.Search{Search: search.NewByName(notFound, prepared)}}, nil
+				return cli.IndexRun{Search: cli.Search{Search: search.NewByName(brokenVaultList{}, prepared)}}, nil
 			},
 		},
 		"the search cannot be opened": {
 			Vaults: createVaultList(newVault(folder)),
-			Indexed: func(context.Context, cli.IndexOptions) (cli.Indexed, error) {
-				return cli.Indexed{}, errRefused
+			Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
+				return cli.IndexRun{}, errRefused
 			},
 		},
 		"the index cannot answer": createSearchDeps(folder, fakeSearchIndex{err: errRefused}, nil),
@@ -123,7 +121,7 @@ func TestEachResultIsNamedByItsSourceAndItsPlace(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	folder := testsupport.TempDir(t)
+	folder := testsupport.CreateTempDir(t)
 	for name, body := range map[string]string{
 		"Bees.md":  "Bees fly\n\n   far",
 		"Hives.md": "Hives  hum",
@@ -165,7 +163,7 @@ func TestAHalfThatCannotRunIsReportedInTheAdjacentAnswer(t *testing.T) {
 	t.Parallel()
 	provided := createSearchDeps(t.TempDir(), fakeSearchIndex{}, nil)
 	open := provided.Indexed
-	provided.Indexed = func(ctx context.Context, options cli.IndexOptions) (cli.Indexed, error) {
+	provided.Indexed = func(ctx context.Context, options cli.IndexOptions) (cli.IndexRun, error) {
 		options.ErrorHandler(errRefused)
 		return open(ctx, options)
 	}

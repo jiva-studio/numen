@@ -163,9 +163,9 @@ type scene struct {
 func newScene(t *testing.T) *scene {
 	t.Helper()
 	vault := hosttest.New("Lectures")
-	vault.File(lecture, lectureSound)
+	vault.WriteFile(lecture, lectureSound)
 	texts := hosttest.NewTexts(vault.Vault().ID, PluginID)
-	texts.File(lecture, []byte(lectureSound))
+	texts.WriteFile(lecture, []byte(lectureSound))
 	s := &scene{
 		vault: vault, store: vault.Store(), texts: texts, queue: hosttest.NewQueue(),
 		model: &heardModel{
@@ -343,11 +343,11 @@ func TestTranscribeWaitsForQueueTurn(t *testing.T) {
 func TestTranscribeRecordsTheVersionInTheVaultTheRequestNames(t *testing.T) {
 	s := newScene(t)
 	chemistry := hosttest.New("Chemistry")
-	s.vault.Beside(chemistry)
-	chemistry.File(lecture, lectureSound)
+	s.vault.LinkBeside(chemistry)
+	chemistry.WriteFile(lecture, lectureSound)
 	other := s.texts.With("Chemistry")
 	other.SetStore(PluginID, chemistry.Store())
-	other.File(lecture, []byte(lectureSound))
+	other.WriteFile(lecture, []byte(lectureSound))
 
 	if err := transcribeNow(t.Context(), s.transcriber, "Chemistry", lecture); err != nil {
 		t.Fatal(err)
@@ -419,16 +419,16 @@ func (f *faultyStore) Rename(ctx context.Context, from, to string) error {
 
 type faultyTexts struct {
 	host.TextVersions
-	listRes  host.TextListing
+	listRes  host.TextVersionList
 	listErr  error
 	putErr   error
 	putErrFn func(req host.TextPut) error
 	puts     int
 }
 
-func (f *faultyTexts) ListVersions(ctx context.Context, path string) (host.TextListing, error) {
+func (f *faultyTexts) ListVersions(ctx context.Context, path string) (host.TextVersionList, error) {
 	if f.listErr != nil {
-		return host.TextListing{}, f.listErr
+		return host.TextVersionList{}, f.listErr
 	}
 	if len(f.listRes.Versions) > 0 {
 		return f.listRes, nil
@@ -655,7 +655,7 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 		t.Fatalf("expected listErr, got %v", err)
 	}
 	ft.listErr = nil
-	ft.listRes = host.TextListing{
+	ft.listRes = host.TextVersionList{
 		Versions: []domain.TextVersion{
 			{Key: "other", PluginID: PluginID, File: getFileName("other")},
 			{Key: "k1", PluginID: "other.plugin", File: getFileName("k1")},
@@ -665,7 +665,7 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 	if err := s.transcriber.putWholeVersion(ctx, j); err != nil || ft.puts != 0 {
 		t.Fatalf("expected existing matching version to skip PutVersion, puts=%d, err=%v", ft.puts, err)
 	}
-	ft.listRes = host.TextListing{
+	ft.listRes = host.TextVersionList{
 		Versions: []domain.TextVersion{
 			{Key: "other", PluginID: PluginID, File: getFileName("other")},
 			{Key: "k1", PluginID: "other.plugin", File: getFileName("k1")},
@@ -722,7 +722,7 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 	// hearSegments errors: readReachedPosition error, GetSegments error, Transcribe error, appendBatch error, putVersion error, yieldTurn error.
 	s2 := newScene(t)
 	s2.model.segmentErr = errBoom
-	if _, reached, err := hearBatch(ctx, s2.model, heardRecording{model: s2.model}, lecture, 500); !errors.Is(err, errBoom) || reached != 500 {
+	if _, reached, err := recognizeBatch(ctx, s2.model, heardRecording{model: s2.model}, lecture, 500); !errors.Is(err, errBoom) || reached != 500 {
 		t.Fatalf("expected (500, segmentErr), got (%d, %v)", reached, err)
 	}
 	if err := transcribeNow(ctx, s2.transcriber, s2.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
@@ -730,7 +730,7 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 	}
 	s2.model.segmentErr = nil
 	s2.model.transcribeErr = errBoom
-	if _, reached, err := hearBatch(ctx, s2.model, heardRecording{model: s2.model}, lecture, 500); !errors.Is(err, errBoom) || reached != 500 {
+	if _, reached, err := recognizeBatch(ctx, s2.model, heardRecording{model: s2.model}, lecture, 500); !errors.Is(err, errBoom) || reached != 500 {
 		t.Fatalf("expected (500, transcribeErr), got (%d, %v)", reached, err)
 	}
 	if err := transcribeNow(ctx, s2.transcriber, s2.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
@@ -837,7 +837,7 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 	// Self-referential source cycle in findLiveVersionOfWholeTranscript terminates with false.
 	ftCycle := &faultyTexts{
 		TextVersions: s2.texts,
-		listRes: host.TextListing{
+		listRes: host.TextVersionList{
 			Live: "other:cycle",
 			Versions: []domain.TextVersion{
 				{PluginID: "other", Key: "cycle", Source: "other:cycle"},

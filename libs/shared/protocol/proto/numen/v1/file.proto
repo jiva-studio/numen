@@ -1,10 +1,6 @@
 syntax = "proto3";
 
-// What a client may ask about the tree a vault is filed in.
-//
-// A path is what the vault calls a file or a folder, and what is here is the
-// moving one, removing one, making one. What is inside a note is note.proto,
-// and the bytes a file of the person's own holds are asset.proto.
+// File and folder operations on the vault tree.
 package numen.v1;
 
 import "google/protobuf/struct.proto";
@@ -41,6 +37,19 @@ service FileService {
 
   // CreateFolder makes an empty folder. The folders above it are made with it.
   rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse);
+
+  // FetchFile brings the bytes of an absent file onto this device, by the plugin that provides files. The
+  // call returns once the file is filled. A file no enabled plugin can fill is a failed call that says why.
+  rpc FetchFile(FetchFileRequest) returns (FetchFileResponse);
+
+  // DropDownload takes the bytes of a downloaded file off this device and lists the file as absent again,
+  // by the plugin that provides files. A file whose changes that plugin has not kept is a failed
+  // precondition that says so, and its bytes stay.
+  rpc DropDownload(DropDownloadRequest) returns (DropDownloadResponse);
+
+  // GetDownloadProgress says how much of the file at the path the provider has downloaded so far. It is
+  // not known when the provider runs no download of that path.
+  rpc GetDownloadProgress(GetDownloadProgressRequest) returns (GetDownloadProgressResponse);
 }
 
 message ListFilesRequest {
@@ -60,7 +69,7 @@ message Entry {
   // slashes.
   string path = 1;
 
-  // The last segment of the path, which is what the row shows.
+  // The last segment of the path.
   string name = 2;
 
   // Whether the entry holds other entries. A folder carries no source and
@@ -81,11 +90,17 @@ message Entry {
 
   // When the file or folder was last modified, in milliseconds since the Unix
   // epoch. 0 where the vault does not know it.
-  int64 modified_at_ms = 8;
+  int64 modified_unix_ms = 8;
+
+  // Whether the file is listed and its bytes are not on this device. Only a synced phone sets it.
+  bool is_absent = 9;
+
+  // The id of the plugin that can fill an absent file. Empty for a file that is not absent.
+  string provider = 10;
 }
 
 message ListFileKindsRequest {
-  // The paths to answer about, as the vault files them. More than the vault
+  // The paths to answer about, as the vault files them.
   repeated string paths = 1;
 }
 
@@ -97,7 +112,6 @@ message ListFileKindsResponse {
 message FileKind {
   string path = 1;
 
-  // Whether a note is at the path.
   bool is_note = 5;
 
   // The `type` key of the note's frontmatter, which says what the note is. Empty for an
@@ -115,47 +129,36 @@ message FileKind {
 }
 
 message MoveFileRequest {
-  // The file or folder to move, as the vault calls it.
   string from = 1;
-
-  // Where it is filed from now on. The last segment is what it is called.
   string to = 2;
 }
 
 message MoveFileResponse {
-  // What the file did. Absent when nothing was moved.
-  optional MoveResult moved = 1;
+  // Absent when nothing was moved.
+  optional MoveResult move_result = 1;
 
-  // Set when nothing was moved, and why.
-  optional ErrorCode error = 2;
+  ErrorCode error = 2;
 
   // Set when the move reached the vault and the index could not be updated for
-  // it. Search answers about these files as it read them last, until a walk
-  // goes past.
+  // it. Search answers about these files as it read them last, until the next
+  // index scan.
   bool is_index_outdated = 3;
 }
 
 // MoveResult is a file under a different name, and what that did to the links
 // written by the name it had.
 message MoveResult {
-  // Where the file was.
   string from = 1;
-
-  // Where it is now.
   string to = 2;
 
   // The notes whose link stopped resolving and was written again, by name.
-  repeated string repaired = 3;
+  repeated string repaired_notes = 3;
 
-  // The notes whose link stopped resolving and could not be written again, by
-  // name. Each of them still points at the name the file left, and nothing
-  // returns to it: a move that reports only what it repaired reports a
-  // vault it did not leave behind.
-  repeated string dangling = 4;
+  // The notes whose links stopped resolving and could not be updated, by name.
+  repeated string dangling_notes = 4;
 }
 
 message RemoveFileRequest {
-  // The file or folder to remove.
   string path = 1;
 }
 
@@ -163,21 +166,20 @@ message EmptyTrashRequest {}
 
 message EmptyTrashResponse {
   // The paths in the trash that could not be deleted. Empty when all went.
-  repeated string undeleted = 1;
+  repeated string failed_paths = 1;
 }
 
 message RemoveFileResponse {
-  // and when nothing was removed.
-  string trashed = 1;
+  // Path of the removed entry in the trash. Empty when nothing was removed.
+  string trash_path = 1;
 
   // The notes whose links pointed at what was removed and now reach nothing.
-  repeated string dangling = 2;
+  repeated string dangling_notes = 2;
 
-  // Set when nothing was removed, and why.
-  optional ErrorCode error = 3;
+  ErrorCode error = 3;
 
   // Set when the file no longer exists and the index could not be updated for it.
-  // Search answers about it as it read it last, until a walk goes past.
+  // Search answers about it as it read it last, until the next index scan.
   bool is_index_outdated = 4;
 }
 
@@ -188,6 +190,33 @@ message CreateFolderRequest {
 }
 
 message CreateFolderResponse {
-  // Set when nothing was made, and why.
-  optional ErrorCode error = 1;
+  ErrorCode error = 1;
+}
+
+message FetchFileRequest {
+  // The absent file to fill, as the vault calls it.
+  string path = 1;
+}
+
+message FetchFileResponse {}
+
+message DropDownloadRequest {
+  // The downloaded file to take off this device, as the vault calls it.
+  string path = 1;
+}
+
+message DropDownloadResponse {}
+
+message GetDownloadProgressRequest {
+  // The file whose download to ask about, as the vault calls it.
+  string path = 1;
+}
+
+message GetDownloadProgressResponse {
+  // False when no download of the file runs; the two sizes are then zero.
+  bool is_known = 1;
+  // The bytes of the file that are on this device so far.
+  int64 bytes_done = 2;
+  // The size of the whole file in bytes.
+  int64 bytes_total = 3;
 }

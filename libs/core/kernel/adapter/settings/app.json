@@ -1,4 +1,12 @@
 {
+  "settingGroups": [
+    { "id": "font", "title": "Font" },
+    { "id": "display", "title": "Display" },
+    { "id": "reranking", "title": "Reranking" },
+    { "id": "results", "title": "Results" },
+    { "id": "limits", "title": "Query limits" },
+    { "id": "performance", "title": "Performance" }
+  ],
   "settings": [
     {
       "key": "appearance.theme",
@@ -55,6 +63,7 @@
     },
     {
       "key": "editor.fontSize",
+      "group": "font",
       "type": "range",
       "title": "Font size",
       "description": "Size of editor text in px, whatever the interface size.",
@@ -67,6 +76,7 @@
     },
     {
       "key": "editor.fontFamily",
+      "group": "font",
       "type": "string",
       "title": "Font family",
       "description": "Choose a preset or enter an installed font family.",
@@ -82,6 +92,7 @@
     },
     {
       "key": "editor.lineHeight",
+      "group": "font",
       "type": "range",
       "title": "Line height",
       "description": "Height of a line of editor text as a multiple of the font size.",
@@ -94,6 +105,7 @@
     },
     {
       "key": "editor.lineNumbers",
+      "group": "display",
       "type": "boolean",
       "title": "Line numbers",
       "description": "Number the lines in editors.",
@@ -103,6 +115,7 @@
     },
     {
       "key": "editor.highlightActiveLine",
+      "group": "display",
       "type": "boolean",
       "title": "Highlight active line",
       "description": "Highlight the line containing the caret.",
@@ -112,6 +125,7 @@
     },
     {
       "key": "editor.softWrap",
+      "group": "display",
       "type": "boolean",
       "title": "Soft wrap",
       "description": "Wrap long lines in editors instead of scrolling sideways.",
@@ -130,6 +144,7 @@
     },
     {
       "key": "performance.profile",
+      "group": "performance",
       "type": "enum",
       "title": "Performance profile",
       "description": "How much of the hardware indexing and models may use.",
@@ -166,6 +181,7 @@
     },
     {
       "key": "performance.provider",
+      "group": "performance",
       "type": "enum",
       "title": "Model execution provider",
       "icon": "cpu",
@@ -201,16 +217,29 @@
       ]
     },
     {
+      "key": "performance.disableDmabufRenderer",
+      "group": "performance",
+      "type": "boolean",
+      "title": "Draw without GPU buffer sharing",
+      "description": "Draw without GPU buffers; applies after a restart.",
+      "details": "On Linux the webview can pass finished frames to the screen through GPU buffers (DMABUF, the fastest way) or through ordinary memory. With this on, ordinary memory is used, which avoids drawing faults some graphics drivers and webview versions show, such as flicker, stale frames and vanishing elements, at the cost of a little more processor time on large repaints. Applies after a restart; has effect on Linux only.",
+      "default": true,
+      "icon": "monitor",
+      "when": { "setting": "app.platform", "is": ["linux"] }
+    },
+    {
       "key": "search.reranking",
+      "group": "reranking",
       "type": "connections",
       "title": "Reranking",
       "description": "Services that order the results of a query, tried in order",
-      "details": "Services that order the results of a query with a rerank stage by relevance, tried in order until one answers. With an OpenRouter key, add an OpenRouter connection and choose the model mongodb/rerank-3: it ranks best and answers in a few seconds. Without one, choose the Local reranker, which runs on this machine and takes tens of seconds for each run.",
+      "details": "Services that order the results of a query with a rerank stage by relevance, tried in order until one answers. With an OpenRouter key, add an OpenRouter connection and choose the model mongodb/rerank-3: it ranks best and answers in a few seconds. Without one, the Local reranker, which runs on this machine and takes tens of seconds for each run, is used while no service is chosen here; choosing a service replaces it.",
       "operations": ["llm.rerank"],
       "max": 5
     },
     {
       "key": "search.rerankWindow",
+      "group": "reranking",
       "type": "number",
       "title": "Rerank window",
       "description": "Documents a rerank stage orders when the query names no window",
@@ -221,6 +250,7 @@
     },
     {
       "key": "search.maxReranked",
+      "group": "reranking",
       "type": "number",
       "title": "Most reranked passages",
       "description": "Most passages one rerank stage sends to the reranking service",
@@ -231,6 +261,7 @@
     },
     {
       "key": "search.maxRerankedBytes",
+      "group": "reranking",
       "type": "number",
       "title": "Longest reranked text",
       "description": "Most bytes of one passage sent to the reranking service",
@@ -241,6 +272,7 @@
     },
     {
       "key": "search.defaultLimit",
+      "group": "results",
       "type": "number",
       "title": "Default results",
       "description": "Results a query returns when it names no limit",
@@ -251,6 +283,7 @@
     },
     {
       "key": "search.maxLimit",
+      "group": "results",
       "type": "number",
       "title": "Most results",
       "description": "Most results one query returns",
@@ -261,6 +294,7 @@
     },
     {
       "key": "search.candidatesPerCondition",
+      "group": "limits",
       "type": "number",
       "title": "Passages per condition",
       "description": "Passages the index returns for each meaning and words condition",
@@ -271,6 +305,7 @@
     },
     {
       "key": "search.maxCandidates",
+      "group": "limits",
       "type": "number",
       "title": "Most passages scored",
       "description": "Most passages the query is applied to",
@@ -281,6 +316,7 @@
     },
     {
       "key": "search.maxPathPrefixes",
+      "group": "limits",
       "type": "number",
       "title": "Most folders",
       "description": "Most path.startsWith conditions one query joins",
@@ -291,6 +327,7 @@
     },
     {
       "key": "search.mergeGapBytes",
+      "group": "limits",
       "type": "number",
       "title": "Merge gap",
       "description": "Largest gap in bytes between passages of one file that join",
@@ -313,7 +350,29 @@
       ]
     },
     {
+      "key": "vaults.folder",
+      "type": "string",
+      "title": "Folder for new vaults",
+      "description": "Where new vaults get their folders; empty means Documents.",
+      "details": "A vault opened from the cloud gets a folder in it, named after the vault. Empty means the Documents folder of the system: the folder Documents in your home folder on macOS, the folder the system names for documents on Linux and the Documents known folder on Windows.",
+      "default": ""
+    },
+    {
+      "key": "keys.credentialsFile",
+      "type": "enum",
+      "title": "Where keys are kept without a system keychain",
+      "description": "How keys are kept in a file where there is no system keychain",
+      "details": "Without a reachable system keychain Numen keeps the keys in a file in its settings folder. Not chosen means Numen has not asked yet and will not store a key. Passphrase encrypts the file and asks for the passphrase at each start. Plain file leaves the keys readable by anyone who can read your files. Change it under Identity and licenses; a change applies after a restart.",
+      "default": "unset",
+      "options": [
+        { "value": "unset", "title": "Not chosen" },
+        { "value": "passphrase", "title": "Passphrase" },
+        { "value": "plaintext", "title": "Plain file" }
+      ]
+    },
+    {
       "key": "search.maxQueryBytes",
+      "group": "limits",
       "type": "number",
       "title": "Longest query",
       "description": "Most bytes of the text of one query",

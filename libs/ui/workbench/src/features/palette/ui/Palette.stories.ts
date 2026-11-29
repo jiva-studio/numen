@@ -10,7 +10,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { onMounted, onUnmounted, ref, type Component } from 'vue'
 import { AudioLines, BookOpen, FileText, Gauge, Layers, LayoutTemplate } from '@lucide/vue'
 import Palette from './Palette.vue'
-import { keyChord } from '@numen/ui'
+import { getKeyChord } from '@numen/ui'
 import type { PaletteGroup } from '../lib/item'
 import type { TextRange } from '@numen/ui'
 import { ARABIC, DEVANAGARI, GRAPHEMES, LONG, RUSSIAN } from '@/shared/fixtures/prose'
@@ -556,6 +556,11 @@ export const Unasked: Story = {
   args: { groups: [] },
 }
 
+/** A question over the field, outside the list, with no row to choose. */
+export const Heading: Story = {
+  args: { groups: [], heading: 'Name of the meeting', placeholder: 'Name of the meeting' },
+}
+
 /** One group, one item, one thing to do with it. */
 export const Alone: Story = {
   args: {
@@ -926,10 +931,10 @@ export const KeyHints: Story = {
         id: 'commands',
         title: 'Commands',
         items: [
-          { id: 'new', title: 'New note', keys: keyChord('n', APPLE), actions: RUN },
-          { id: 'plex', title: 'Show the plex', keys: keyChord('p', APPLE, true), actions: RUN },
-          { id: 'close', title: 'Close tab', keys: keyChord('w', OTHER, true), actions: RUN },
-          { id: 'goto', title: 'Go to a note', keys: keyChord('g', OTHER), actions: RUN },
+          { id: 'new', title: 'New note', keys: getKeyChord('n', APPLE), actions: RUN },
+          { id: 'plex', title: 'Show the plex', keys: getKeyChord('p', APPLE, true), actions: RUN },
+          { id: 'close', title: 'Close tab', keys: getKeyChord('w', OTHER, true), actions: RUN },
+          { id: 'goto', title: 'Go to a note', keys: getKeyChord('g', OTHER), actions: RUN },
           { id: 'run', title: 'Run it', keys: { icons: ['return'], letter: '' }, actions: RUN },
           {
             id: 'long',

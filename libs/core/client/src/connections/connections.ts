@@ -6,13 +6,13 @@ import type { Client } from '@connectrpc/connect'
 import { fromJson, toJson, type JsonValue } from '@bufbuild/protobuf'
 import { ValueSchema, type Value } from '@bufbuild/protobuf/wkt'
 import {
-  ProviderConnectionErrorCode,
+  ErrorCode as ProtoErrorCode,
   type ProviderConnectionService,
   type ManifestConnectionField,
   type ProviderConnection,
   type ProviderConnectionType,
 } from '@numen/protocol'
-import { asFailure, asValue, type Result } from '../result'
+import { asFailure, asValue, type Failure, type Result } from '@numen/result'
 
 /** A value a field of a connection holds. */
 export type ConnectionValue = string | number | boolean
@@ -112,19 +112,16 @@ export interface ConnectionChange extends Omit<ConnectionDraft, 'typeId'> {
 
 /** Why the core did not do what a call asked. */
 export type ConnectionErrorCode =
-  | 'not_found'
-  | 'name_taken'
-  | 'invalid_field'
-  | 'type_unavailable'
-  | 'key_store_failed'
-  | 'stale_revision'
-  | 'provider_unavailable'
+  | 'notFound'
+  | 'nameTaken'
+  | 'invalidField'
+  | 'typeUnavailable'
+  | 'keyStoreFailed'
+  | 'staleRevision'
+  | 'providerUnavailable'
 
 /** A served refusal with the reason the core gives. */
-export interface ConnectionFailure {
-  readonly errorCode: ConnectionErrorCode
-  readonly detail: string
-}
+export type ConnectionFailure = Failure<ConnectionErrorCode>
 
 /** The calls of ProviderConnectionService the connections are managed through. */
 export type ConnectionRpc = Pick<
@@ -262,44 +259,46 @@ const readConnection = (connection: ProviderConnection): ConnectionInfo => {
   }
 }
 
-const readErrorCode = (code: ProviderConnectionErrorCode): ConnectionErrorCode | undefined => {
+const readErrorCode = (code: ProtoErrorCode): ConnectionErrorCode | undefined => {
   switch (code) {
-    case ProviderConnectionErrorCode.UNSPECIFIED:
+    case ProtoErrorCode.UNSPECIFIED:
       return undefined
-    case ProviderConnectionErrorCode.NOT_FOUND:
-      return 'not_found'
-    case ProviderConnectionErrorCode.NAME_TAKEN:
-      return 'name_taken'
-    case ProviderConnectionErrorCode.INVALID_FIELD:
-      return 'invalid_field'
-    case ProviderConnectionErrorCode.TYPE_UNAVAILABLE:
-      return 'type_unavailable'
-    case ProviderConnectionErrorCode.KEY_STORE_FAILED:
-      return 'key_store_failed'
-    case ProviderConnectionErrorCode.STALE_REVISION:
-      return 'stale_revision'
-    case ProviderConnectionErrorCode.PROVIDER_UNAVAILABLE:
-      return 'provider_unavailable'
+    case ProtoErrorCode.NOT_FOUND:
+      return 'notFound'
+    case ProtoErrorCode.ALREADY_EXISTS:
+      return 'nameTaken'
+    case ProtoErrorCode.INVALID:
+      return 'invalidField'
+    case ProtoErrorCode.TYPE_UNAVAILABLE:
+      return 'typeUnavailable'
+    case ProtoErrorCode.KEY_STORE_FAILED:
+      return 'keyStoreFailed'
+    case ProtoErrorCode.CONFLICT:
+      return 'staleRevision'
+    case ProtoErrorCode.UNAVAILABLE:
+      return 'providerUnavailable'
+    default:
+      return undefined
   }
 }
 
 const readFailure = (
-  code: ProviderConnectionErrorCode,
+  code: ProtoErrorCode,
   detail: string,
 ): ConnectionFailure | undefined => {
-  const errorCode = readErrorCode(code)
-  return errorCode === undefined ? undefined : { errorCode, detail }
+  const error = readErrorCode(code)
+  return error === undefined ? undefined : { error, message: detail }
 }
 
 const readAnswer = (answer: {
-  error: ProviderConnectionErrorCode
+  error: ProtoErrorCode
   detail: string
   connection?: ProviderConnection | undefined
 }): Result<ConnectionInfo, ConnectionFailure> => {
   const failure = readFailure(answer.error, answer.detail)
   if (failure) return asFailure(failure)
   if (answer.connection === undefined) {
-    return asFailure({ errorCode: 'not_found', detail: 'The core returned no connection.' })
+    return asFailure({ error: 'notFound', message: 'The core returned no connection.' })
   }
   return asValue(readConnection(answer.connection))
 }

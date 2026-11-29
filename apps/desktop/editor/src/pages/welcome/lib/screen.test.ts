@@ -8,9 +8,9 @@
 import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { keyChord } from '@numen/ui'
+import { getKeyChord } from '@numen/ui'
 import type { VaultList, Vault } from '@/entities/vault'
-import { ReportedError } from '@/shared/api/errors'
+import { ReportedError } from '@numen/result'
 import {
   COMMAND,
   createRowKeys,
@@ -36,13 +36,14 @@ const LINUX = 'Linux x86_64'
 /** The screen's strings. Each word is its own value. */
 const words: Words = {
   find: 'find',
-  findKeys: keyChord('k', APPLE),
+  findKeys: getKeyChord('k', APPLE),
   commands: 'commands',
-  commandsKeys: keyChord('p', APPLE),
+  commandsKeys: getKeyChord('p', APPLE),
   newNote: 'new note',
   vaults: 'vaults',
   current: 'current',
   gone: 'gone',
+  readOnly: 'read only',
   settings: 'settings',
   newVault: 'new vault',
   newVaultDetail: 'choose a folder',
@@ -59,6 +60,7 @@ const vault = (id: string, name: string, isMissing = false): Vault => ({
   name,
   path: `/vaults/${name}`,
   isMissing: isMissing,
+  isReadOnly: false,
 })
 
 const createVaultList = (vaults: readonly Vault[], current: string): VaultList => ({
@@ -68,7 +70,7 @@ const createVaultList = (vaults: readonly Vault[], current: string): VaultList =
 
 /** The commands the plugins declare over the window, as the screen is handed them. */
 const CONTRIBUTED = [
-  { id: 'org.example.sample:graph.run', text: 'new graph', keys: keyChord('x', APPLE, true) },
+  { id: 'org.example.sample:graph.run', text: 'new graph', keys: getKeyChord('x', APPLE, true) },
   { id: 'org.example.sample:chat.run', text: 'new chat' },
 ]
 
@@ -204,6 +206,15 @@ describe('the vaults the screen lists', () => {
     })
   })
 
+  it('marks a vault another plugin manages as read only, besides the mark of the vault it is showing', () => {
+    const managed = { ...vault('a', 'Food'), isReadOnly: true }
+    const target = createVaultRows(createVaultList([managed, { ...managed, id: 'b' }], 'a'), words)
+    expect(target.map((one) => one.detail)).toStrictEqual([
+      `${words.current}, ${words.readOnly}`,
+      words.readOnly,
+    ])
+  })
+
   it('says nothing alongside a vault that is neither', () => {
     expect(createVaultRows(two, words)[1]).toStrictEqual({
       id: 'b',
@@ -234,7 +245,7 @@ describe('useWelcomeScreen', () => {
     notes: {
       getTabAt: () => null,
       getPath: () => '',
-      asking: () => false,
+      isAsking: () => false,
       flushPending: vi.fn(() => Promise.resolve()),
       close: vi.fn(),
       openFile: vi.fn(),
@@ -247,7 +258,7 @@ describe('useWelcomeScreen', () => {
     },
     runSupport: {
       canRun: () => true,
-      cannotRun: vi.fn(),
+      reportCannotRun: vi.fn(),
     },
     registry: {
       get: () => undefined,

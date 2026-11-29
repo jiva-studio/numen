@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { runInBackground } from '@numen/ui'
 import type { ConnectionFieldInfo, RowDraft, RowOption } from '@/entities/connection'
 import { formatError } from '@/shared/api/errors'
-import type { Result } from '@/shared/lib/result'
+import type { Result } from '@numen/result'
 import { WORDS as words } from '../words'
 import type { ListRowOptions, SelectChoice } from '../types'
 
@@ -41,10 +41,10 @@ async function readAnswer(
   }
 }
 
-const readChoice = (one: RowOption): SelectChoice => ({
+const readChoice = (one: RowOption, isEnum: boolean): SelectChoice => ({
   id: one.value,
   text: one.title || one.value,
-  ...(one.title === '' || one.title === one.value ? {} : { detail: one.value }),
+  ...(isEnum || one.title === '' || one.title === one.value ? {} : { detail: one.value }),
   ...(one.group === '' ? {} : { group: one.group }),
 })
 
@@ -86,7 +86,7 @@ export function useRowChoices(source: RowChoicesSource) {
         : field.options.map((one) => ({ ...one, group: '' }))
       const choices = [
         ...(field.isRequired ? [] : [{ id: '', text: words.connectionRowsDefault }]),
-        ...options.map(readChoice),
+        ...options.map((one) => readChoice(one, field.type === 'enum')),
       ]
       return {
         field,

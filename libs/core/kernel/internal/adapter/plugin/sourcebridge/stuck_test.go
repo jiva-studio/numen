@@ -63,7 +63,7 @@ func TestTheModelReadDoesNotWaitForAStuckPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := `{"id": "md.numen.embeddings", "name": "Vector Embeddings", "version": "1.0.0", "capabilities": ["search.source"],
-		"targets": ["desktop.editor"], "services": ["numen.v1.SearchSourceService"], "backend": {"entrypoint": "bin/embeddings"}}`
+		"targets": ["desktop.editor"], "backend": {"entrypoint": "bin/embeddings"}}`
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestTheModelReadDoesNotWaitForAStuckPlugin(t *testing.T) {
 		wiretest.ReapProcess(t, cmd.Process)
 	}()
 	port := wiretest.GetPort(t, server)
-	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.Discovered, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		return cmd.Process, io.NopCloser(strings.NewReader(fmt.Sprintf("NUMEN_READY port=%d\n", port))), nil
 	})
 

@@ -144,27 +144,6 @@ func TestSupervisorTeardownForceKill(t *testing.T) {
 	}
 }
 
-func TestSupervisorPermissionNormalization(t *testing.T) {
-	sup := New(nil)
-	sup.Permissions.Set([]string{manifest.PermissionVaultRead, "network"})
-
-	if !sup.Permissions.Has(manifest.PermissionVaultRead) {
-		t.Errorf("expected permission %s to be present", manifest.PermissionVaultRead)
-	}
-	if !sup.Permissions.Has(manifest.PermissionLinkOpen) {
-		t.Errorf("expected permission %s to be normalized and present", manifest.PermissionLinkOpen)
-	}
-	if !sup.Permissions.Has("network") {
-		t.Errorf("expected alias network to return true")
-	}
-	if err := sup.Permissions.Check(manifest.PermissionLinkOpen); err != nil {
-		t.Errorf("expected CheckPermission for %s to pass: %v", manifest.PermissionLinkOpen, err)
-	}
-	if sup.Permissions.Has(manifest.PermissionVaultWrite) {
-		t.Errorf("expected undeclared permission %s to be false", manifest.PermissionVaultWrite)
-	}
-}
-
 func TestSupervisorProcessCrashTriggersOnExit(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), "sleep", "1")
 	if err := cmd.Start(); err != nil {
@@ -204,7 +183,7 @@ func TestSupervisorActivationLifecycle(t *testing.T) {
 		t.Fatalf("expected StateDormant, got %v", sup.GetState())
 	}
 
-	closedCh := sup.ActivatingChan()
+	closedCh := sup.GetActivatingChan()
 	select {
 	case <-closedCh:
 	default:
@@ -215,7 +194,7 @@ func TestSupervisorActivationLifecycle(t *testing.T) {
 	if sup.GetState() != StateActivating {
 		t.Fatalf("expected StateActivating, got %v", sup.GetState())
 	}
-	ch2 := sup.ActivatingChan()
+	ch2 := sup.GetActivatingChan()
 
 	select {
 	case <-ch1:
@@ -228,8 +207,8 @@ func TestSupervisorActivationLifecycle(t *testing.T) {
 	if sup.GetState() != StateDormant {
 		t.Fatalf("expected StateDormant, got %v", sup.GetState())
 	}
-	if !errors.Is(sup.ActivationError(), expectedErr) {
-		t.Fatalf("expected %v, got %v", expectedErr, sup.ActivationError())
+	if !errors.Is(sup.GetActivationError(), expectedErr) {
+		t.Fatalf("expected %v, got %v", expectedErr, sup.GetActivationError())
 	}
 
 	select {
@@ -244,7 +223,7 @@ func TestSupervisorActivationLifecycle(t *testing.T) {
 	}
 
 	ch3 := sup.SetActivating(plugin.Holder{})
-	if sup.ActivationError() != nil {
+	if sup.GetActivationError() != nil {
 		t.Fatal("expected ActivationError to be cleared on new activation")
 	}
 	sup.FinishActivating()
@@ -488,3 +467,15 @@ func TestAStartedProcessCountsAsUnusedAgain(t *testing.T) {
 
 // testIdleLimit is the idle limit the tests of the countdown stop a used plugin after.
 const testIdleLimit = 3 * time.Minute
+
+func TestSupervisorPermissionsAreTheDeclaredOnes(t *testing.T) {
+	sup := New(nil)
+	sup.Permissions.Set([]string{manifest.PermissionVaultRead})
+
+	if !sup.Permissions.Has(manifest.PermissionVaultRead) {
+		t.Errorf("expected permission %s to be present", manifest.PermissionVaultRead)
+	}
+	if sup.Permissions.Has(manifest.PermissionVaultWrite) {
+		t.Errorf("expected undeclared permission %s to be false", manifest.PermissionVaultWrite)
+	}
+}

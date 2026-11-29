@@ -12,14 +12,24 @@
 import { isBefore } from '@numen/ui/testing'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor, within } from 'storybook/test'
-import { Book, BookOpen, Bot, FileText, Folder, FolderOpen, FolderTree } from '@lucide/vue'
+import {
+  Book,
+  BookOpen,
+  Bot,
+  FilePlus,
+  FileText,
+  Folder,
+  FolderOpen,
+  FolderTree,
+  Waypoints,
+} from '@lucide/vue'
 import { ref } from 'vue'
-import { Tree, keyChord } from '@numen/ui'
+import { Tree, getKeyChord } from '@numen/ui'
 import type { Keystroke, Row, TextRange } from '@numen/ui'
 import {
   WorkspaceLayout,
   branch,
-  pane,
+  createPane,
   type Tab,
   type Workspace as State,
 } from '@/features/workspace'
@@ -332,9 +342,9 @@ const OVER_WINDOW: PaletteGroup = {
   id: 'window',
   title: 'General',
   items: [
-    command('note', 'New note', keyChord('n', KEYBOARD)),
+    command('note', 'New note', getKeyChord('n', KEYBOARD)),
     command('plex', 'New plex'),
-    command('agent', 'New agent', keyChord('a', KEYBOARD, true)),
+    command('agent', 'New agent', getKeyChord('a', KEYBOARD, true)),
     command('appearance', 'Change theme'),
   ],
 }
@@ -344,7 +354,7 @@ const OVER_VAULT: PaletteGroup = {
   id: 'vault',
   title: 'Vault',
   items: [
-    command('goto', 'Go to a note', keyChord('g', KEYBOARD)),
+    command('goto', 'Go to a note', getKeyChord('g', KEYBOARD)),
     command('openVault', 'Open vault'),
   ],
 }
@@ -357,8 +367,8 @@ const COMMANDS: readonly PaletteGroup[] = [
     items: [
       command('read', 'Open note'),
       command('beside', 'Open beside'),
-      command('travel', 'Show in plex', keyChord('p', KEYBOARD, true)),
-      command('child', 'New child note', keyChord('c', KEYBOARD, true)),
+      command('travel', 'Show in plex', getKeyChord('p', KEYBOARD, true)),
+      command('child', 'New child note', getKeyChord('c', KEYBOARD, true)),
       command('parent', 'New parent note'),
       command('ask', 'Ask the agent'),
     ],
@@ -389,10 +399,34 @@ interface Screen {
   readonly panel?: 'search' | 'commands' | null
   readonly commands?: readonly PaletteGroup[]
   readonly selected?: readonly string[]
+  readonly hasBars?: boolean
 }
 
-const screen = ({ workspace, panel = null, commands = COMMANDS, selected = [] }: Screen) => ({
-  components: { WorkspaceLayout, Palette, Tree },
+/** The bars of the window drawn as stand-ins, with the lengths the bar plugins give them. */
+const BARS = {
+  root: 'height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr)',
+  title:
+    'display: grid; grid-template-columns: auto auto 1fr 7rem; align-items: center; ' +
+    'block-size: calc(2 * var(--numen-chrome-unit)); background: var(--numen-titlebar); ' +
+    'border-block-end: 1px solid var(--numen-rule); color: var(--numen-ink); ' +
+    'font-size: var(--numen-chrome-text-2)',
+  circles:
+    'display: flex; gap: calc(0.5 * var(--numen-chrome-unit)); ' +
+    'padding-inline: calc(0.75 * var(--numen-chrome-unit))',
+  circle: 'inline-size: 12px; block-size: 12px; border-radius: 50%',
+  commands:
+    'display: flex; gap: var(--numen-chrome-unit); padding-inline: calc(0.5 * var(--numen-chrome-unit))',
+  colors: ['var(--numen-alarm)', 'var(--numen-caution-fg)', 'var(--numen-positive)'],
+}
+
+const screen = ({
+  workspace,
+  panel = null,
+  commands = COMMANDS,
+  selected = [],
+  hasBars = false,
+}: Screen) => ({
+  components: { WorkspaceLayout, Palette, Tree, FolderTree, Waypoints, FilePlus },
   setup() {
     const target = ref<State>(workspace())
     const text = ref(MARKDOWN)
@@ -418,10 +452,18 @@ const screen = ({ workspace, panel = null, commands = COMMANDS, selected = [] }:
       OTHER_NOTE,
       AGENT,
       FILES,
+      hasBars,
+      BARS,
     }
   },
   template: `
-    <div style="height: 100vh">
+    <div :style="hasBars ? BARS.root : 'height: 100vh'">
+      <header v-if="hasBars" :style="BARS.title">
+        <span :style="BARS.circles"><i v-for="color in BARS.colors" :key="color" :style="[BARS.circle, { background: color }]" /></span>
+        <span :style="BARS.commands"><FolderTree :size="15" /><Waypoints :size="15" /><FilePlus :size="15" /></span>
+        <span style="text-align: center">numen — Physics</span>
+        <span />
+      </header>
       <WorkspaceLayout v-model="layout" :tabs="TABS">
         <!-- Lucide draws on a 24 grid, and the stroke is given in those units. -->
         <template #icon="{ id }">
@@ -438,6 +480,8 @@ const screen = ({ workspace, panel = null, commands = COMMANDS, selected = [] }:
           <section v-else-if="id === AGENT" class="h-full" aria-label="Agent" />
           <div
             v-else-if="id === BOOK"
+            role="region"
+            aria-label="Pages"
             style="block-size: 100%; overflow: auto; display: flex; justify-content: center; padding: 24px"
           >
             <img :src="book" alt="Page 373 of Boltzmann 1877" style="inline-size: 100%; max-inline-size: 612px; block-size: auto; align-self: flex-start" />
@@ -482,18 +526,31 @@ const getPane = (canvas: HTMLElement, id: string): HTMLElement => {
 }
 
 export const Writing: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [
+      { name: 'window', app: 'docs' },
+      { name: 'writing', app: 'docs' },
+      { name: 'theme-dracula', app: 'docs', preset: 'dracula' },
+      { name: 'theme-solarized', app: 'docs', preset: 'solarized' },
+      { name: 'window-editor', app: 'landing' },
+    ],
+  },
   render: () =>
     screen({
       workspace: () => ({
         root: branch(
           'root',
           [
-            pane('main', [FILES]),
+            createPane('main', [FILES]),
             // A branch inside a horizontal one is drawn the other way, so the
             // two notes stand one above the other.
             branch(
               'beside',
-              [pane('upper', [NOTE, BOOK], NOTE), pane('lower', [OTHER_NOTE], OTHER_NOTE)],
+              [
+                createPane('upper', [NOTE, BOOK], NOTE),
+                createPane('lower', [OTHER_NOTE], OTHER_NOTE),
+              ],
               [0.5, 0.5],
             ),
           ],
@@ -513,12 +570,19 @@ export const Writing: Story = {
 
 /** The palette, over everything the window holds. */
 export const Searching: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [
+      { name: 'searching', app: 'docs' },
+      { name: 'window-search', app: 'landing' },
+    ],
+  },
   render: () =>
     screen({
       workspace: () => ({
         root: branch(
           'root',
-          [pane('main', [FILES]), pane('middle', [NOTE, BOOK], NOTE)],
+          [createPane('main', [FILES]), createPane('middle', [NOTE, BOOK], NOTE)],
           [0.46, 0.54],
         ),
         axis: 'horizontal',
@@ -541,12 +605,16 @@ export const Searching: Story = {
 
 /** The commands, in the three groups they are drawn in. */
 export const Commanding: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [{ name: 'commands', app: 'docs' }],
+  },
   render: () =>
     screen({
       workspace: () => ({
         root: branch(
           'root',
-          [pane('main', [FILES]), pane('middle', [NOTE, BOOK], NOTE)],
+          [createPane('main', [FILES]), createPane('middle', [NOTE, BOOK], NOTE)],
           [0.46, 0.54],
         ),
         axis: 'horizontal',
@@ -570,12 +638,23 @@ export const Commanding: Story = {
 
 /** The agent next to the note it is being queried about. */
 export const Asking: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [
+      { name: 'asking', app: 'docs' },
+      { name: 'window-agent', app: 'landing' },
+    ],
+  },
   render: () =>
     screen({
       workspace: () => ({
         root: branch(
           'root',
-          [pane('source', [BOOK], BOOK), pane('middle', [NOTE], NOTE), pane('aside', [AGENT])],
+          [
+            createPane('source', [BOOK], BOOK),
+            createPane('middle', [NOTE], NOTE),
+            createPane('aside', [AGENT]),
+          ],
           [0.4, 0.3, 0.3],
         ),
         axis: 'horizontal',
@@ -601,12 +680,19 @@ export const Asking: Story = {
  * with the plugin that recognises text.
  */
 export const Recognising: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [
+      { name: 'recognise', app: 'docs' },
+      { name: 'window-ocr', app: 'landing' },
+    ],
+  },
   render: () =>
     screen({
       workspace: () => ({
         root: branch(
           'root',
-          [pane('aside', [FILES]), pane('main', [BOOK, NOTE], BOOK)],
+          [createPane('aside', [FILES]), createPane('main', [BOOK, NOTE], BOOK)],
           [0.26, 0.74],
         ),
         axis: 'horizontal',
@@ -634,20 +720,27 @@ export const Recognising: Story = {
 
 /** The folders of the vault, with rows chosen across two of them. */
 export const Filing: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [
+      { name: 'files', app: 'docs' },
+      { name: 'window-files', app: 'landing' },
+    ],
+  },
   render: () =>
     screen({
       workspace: () => ({
         root: branch(
           'root',
           [
-            pane('main', [FILES]),
+            createPane('main', [FILES]),
             // A branch inside a horizontal one is drawn the other way, so the
             branch(
               'middle',
-              [pane('map', [OTHER_NOTE]), pane('note', [NOTE, BOOK], NOTE)],
+              [createPane('map', [OTHER_NOTE]), createPane('note', [NOTE, BOOK], NOTE)],
               [0.52, 0.48],
             ),
-            pane('aside', [AGENT]),
+            createPane('aside', [AGENT]),
           ],
           [0.22, 0.5, 0.28],
         ),
@@ -675,4 +768,54 @@ export const Filing: Story = {
       await expect(rows.indexOf(folder)).toBeLessThan(rows.indexOf(selected[at]!))
     }
   },
+}
+
+/** The search over everything the window holds, with the title bar of the window above it. */
+export const SearchingInTheWindow: Story = {
+  ...Searching,
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [{ name: 'search', plugin: 'engines-embeddings' }],
+  },
+  render: () =>
+    screen({
+      workspace: () => ({
+        root: branch(
+          'root',
+          [createPane('main', [FILES]), createPane('middle', [NOTE, BOOK], BOOK)],
+          [0.3, 0.7],
+        ),
+        axis: 'horizontal',
+        focus: 'middle',
+      }),
+      panel: 'search',
+      hasBars: true,
+    }),
+}
+
+/** The commands over a scanned book, with the title bar of the window above it. */
+export const RecognisingInTheWindow: Story = {
+  ...Recognising,
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [
+      { name: 'recognise', plugin: 'engines-ocr' },
+      { name: 'proofread', plugin: 'tools-proofreading' },
+    ],
+  },
+  render: () =>
+    screen({
+      workspace: () => ({
+        root: branch(
+          'root',
+          [createPane('aside', [FILES]), createPane('main', [BOOK, NOTE], BOOK)],
+          [0.26, 0.74],
+        ),
+        axis: 'horizontal',
+        focus: 'main',
+      }),
+      panel: 'commands',
+      commands: FILE_COMMANDS,
+      hasBars: true,
+    }),
 }

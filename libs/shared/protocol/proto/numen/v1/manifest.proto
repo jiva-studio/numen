@@ -31,13 +31,17 @@ message Manifest {
   repeated ManifestSetting settings = 15;
   repeated string services = 17;
   repeated ManifestSettingsView settings_views = 24;
+  // settings_tabs are the tabs of the settings page besides the default tab "settings", in the order they are shown.
+  repeated ManifestSettingsTab settings_tabs = 29;
+  // setting_groups are the islands the settings page draws the settings in, in the order they are shown.
+  repeated ManifestSettingGroup setting_groups = 28;
   // contributes is what the plugin adds to the application, known before its
   // frontend is loaded.
   ManifestContributes contributes = 26;
   // is_off_by_default keeps the plugin off until the person enables it.
   bool is_off_by_default = 27;
   // Hardware controls honored by the backend.
-  ManifestCompute compute = 28;
+  ManifestCompute compute = 30;
 }
 
 message ManifestCompute {
@@ -45,7 +49,6 @@ message ManifestCompute {
   bool threads = 2;
 }
 
-// ManifestContributes lists the contributions a plugin makes to the application.
 message ManifestContributes {
   // tab_kinds are the kinds of tab the plugin's frontend registers.
   repeated ManifestTabKind tab_kinds = 1;
@@ -70,6 +73,10 @@ message ManifestContributes {
   // slots place the commands, views and submenus of the plugin in the slots of a window and in
   // submenus, see slots.json for the list of slots.
   repeated ManifestSlotEntry slots = 15;
+  // slot_points are the slots the plugin draws and lets a person order and hide the entries of: a name
+  // slots.json lists is a slot of the application the plugin draws, any other is a slot the plugin
+  // declares for other plugins to fill.
+  repeated ManifestSlotPoint slot_points = 26;
   // handlers are the plugin's handlers of shared commands, see commands.json for the list of shared
   // commands.
   repeated ManifestHandler handlers = 16;
@@ -98,6 +105,24 @@ message ManifestContributes {
   ManifestSearchFunctions search_functions = 24;
   // licenses are the licenses the plugin declares and the features it unlocks for each.
   repeated ManifestLicense licenses = 25;
+  // editor is what the plugin adds to the note editor.
+  ManifestEditor editor = 27;
+}
+
+message ManifestEditor {
+  // extensions are the CodeMirror extensions the plugin's frontend registers. The frontend registers
+  // an extension only under an id listed here.
+  repeated ManifestEditorExtension extensions = 1;
+}
+
+// ManifestEditorExtension is one CodeMirror extension a plugin adds to the note editor.
+message ManifestEditorExtension {
+  // id names the extension in the plugin; a lowercase letter, then letters and digits in camelCase, declared once.
+  string id = 1;
+  // title is what the extension does, in words a person reads.
+  string title = 2;
+  // description is one line that says what the person sees in the editor.
+  string description = 3;
 }
 
 // ManifestLicenseProvider is a service through which a license is bought and verified.
@@ -137,11 +162,10 @@ message ManifestSearchFunction {
   string name = 1;
   // args are the positional arguments of the function.
   repeated ManifestSearchFunctionArg args = 2;
-  // level is "document"; version 1 refuses "chunk".
+  // level is "document"; version 1 rejects "chunk".
   string level = 3;
   // description is one line an agent reads about the function.
   string description = 4;
-  // example is a query that uses the function.
   string example = 5;
 }
 
@@ -230,7 +254,6 @@ message ManifestConnectionField {
 // ManifestTextKind is the readable name of one kind of text version a plugin makes. The application
 // lists a version by this name and by the raw kind where the plugin declares none.
 message ManifestTextKind {
-  // kind is the kind the plugin gives its text versions.
   string kind = 1;
   // title is the name a person reads, such as "Recognized text".
   string title = 2;
@@ -244,11 +267,21 @@ message ManifestListener {
   string name = 1;
   // port is a fixed port the host binds, 1024 to 65535. Set exactly one of port and port_setting.
   int32 port = 2;
-  // protocol is the transport, "tcp".
-  string protocol = 3;
   // port_setting is the key of the plugin's number setting that stores the port the host binds; the
   // host binds again when the setting changes. Set exactly one of port and port_setting.
   string port_setting = 4;
+}
+
+// ManifestSlotPoint names a slot the plugin draws. The plugin keeps the order and the visibility of the
+// entries of the slot in its own settings, in the setting of the type slots.
+message ManifestSlotPoint {
+  // slot is the name of the slot, words joined by dots, such as plexGraph.nodeBelow.
+  string slot = 1;
+  // title is what the settings page of the plugin calls the slot.
+  string title = 2;
+  // is_menu marks a slot that draws its entries as the rows of a context menu: the settings page does not
+  // list it, and its order comes from the manifests.
+  bool is_menu = 3 [json_name = "menu"];
 }
 
 // ManifestSlotEntry places one thing in a slot of a window, or in a submenu a plugin declares. The
@@ -266,7 +299,8 @@ message ManifestSlotEntry {
     // submenu is the id of the submenu the entry declares. It is unique among all plugins.
     string submenu = 4;
   }
-  // title is the title of a submenu.
+  // title is the title of a submenu. On a view or a command it is the name the settings page of the plugin
+  // that draws the slot gives the entry; a command without one is named by its own title.
   string title = 5;
   // icon is the kebab-case icon name of a submenu. Empty for none.
   string icon = 6;
@@ -309,11 +343,9 @@ message ManifestTrigger {
   string when = 3;
 }
 
-// ManifestTheme is a theme a plugin adds to the list of themes.
 message ManifestTheme {
   // id is the slug the theme is named by inside the plugin.
   string id = 1;
-  // name is the title the theme is listed with.
   string name = 2;
   // appearance is light or dark when the theme sets one color scheme, and empty when it
   // follows the mode.
@@ -322,7 +354,6 @@ message ManifestTheme {
   string file = 4;
 }
 
-// ManifestTabKind is a kind of tab the plugin registers.
 message ManifestTabKind {
   // kind is the id the frontend registers the kind under.
   string kind = 1;
@@ -349,7 +380,7 @@ message ManifestDependency {
   string checksum_sha256 = 5;
   map<string, string> metadata = 6;
   // sources holds the file fetched on each platform, at most one per platform. A dependency
-  // declares sources or source_url, not both.
+  // declares sources or source_url/source_urls, not both.
   repeated ManifestDependencySource sources = 7;
   // environment names the variables of the host passed to the plugin process while the plugin
   // declares the dependency: a name, or a prefix followed by *. A variable whose name holds KEY,
@@ -360,6 +391,10 @@ message ManifestDependency {
   // variable NAME; a pattern that names an unset variable, or is no absolute path once expanded, is
   // skipped.
   repeated string search = 9;
+  // source_urls holds the primary URL and fallback mirror URLs tried in order.
+  repeated string source_urls = 10;
+  // size_bytes is the size of the file fetched; it is required for a model with a source.
+  int64 size_bytes = 11;
 }
 
 // ManifestDependencySource is the file a dependency is fetched from on one platform.
@@ -374,6 +409,8 @@ message ManifestDependencySource {
   string archive_member = 4;
   // member_sha256 is the sha256 the unpacked file holds; it is required with archive_member.
   string member_sha256 = 5;
+  // source_urls holds the primary URL and fallback mirror URLs tried in order.
+  repeated string source_urls = 6;
 }
 
 // ManifestBackend declares that the plugin has a backend process.
@@ -383,6 +420,14 @@ message ManifestBackend {
   // idle_stop_seconds is how long the process may run without a lease before the host stops it,
   // from 30 to 3600 seconds. Absent is 180.
   int32 idle_stop_seconds = 3;
+  // lifecycle is "onDemand", where the host starts the process when something uses the plugin and stops it
+  // after the idle limit, or "persistent", where the host keeps it running while the plugin is enabled and
+  // starts it again when it exits. Absent is "onDemand". A persistent backend sets no idle_stop_seconds.
+  string lifecycle = 4;
+  // requires names host conditions the process runs under. The host starts the process only while every
+  // one holds, stops it when one stops holding, and answers a call that would start it with a failure of code
+  // requirement_unmet. "identity" holds while this device has an identity or is restoring or joining one.
+  repeated string requires = 5;
 }
 
 // ManifestFrontend declares that the plugin has a frontend. The bundle is dist/index.js and the
@@ -423,7 +468,7 @@ message ManifestSetting {
   // details is the full text the info button beside the title opens. Empty shows no button.
   string details = 24;
   google.protobuf.Value default = 5;
-  bool palette = 6;
+  bool is_palette = 6 [json_name = "palette"];
   string icon = 7;
   // options is a JSON list of options.
   google.protobuf.ListValue options = 8;
@@ -433,11 +478,11 @@ message ManifestSetting {
   ManifestOptionsBy options_by = 14;
   ManifestCondition when = 15;
   repeated string accept = 16;
-  // multiple makes a file setting hold a list of paths, one per line.
-  bool multiple = 17;
-  // preview makes the window apply the value while its control is focused, and restore the saved
+  // is_multiple makes a file setting hold a list of paths, one per line.
+  bool is_multiple = 17 [json_name = "multiple"];
+  // is_preview makes the window apply the value while its control is focused, and restore the saved
   // value on leaving.
-  bool preview = 18;
+  bool is_preview = 18 [json_name = "preview"];
   // options_from names a registry the options are listed from, such as the installed themes.
   string options_from = 19;
   // generate makes the host fill an empty value; "token" is 32 random bytes in hex.
@@ -446,15 +491,16 @@ message ManifestSetting {
   // call of the plugin for one of them goes through the rows of the setting, and a plugin calls no
   // operation no setting names. max is the number of rows.
   repeated string operations = 22;
-  // discover makes a setting of type connections that holds no row use every connection whose type
+  // is_discover makes a setting of type connections that holds no row use every connection whose type
   // serves the operation, in the order of the connections, while the person leaves it on.
-  bool discover = 23;
-  reserved 21;
+  bool is_discover = 23 [json_name = "discover"];
+  // group is the id of the entry of the manifest's setting_groups the setting is drawn under. Empty draws it in a card without a heading above the islands.
+  string group = 25;
 }
 
 message ManifestNoteType {
   string type = 1;
-  optional bool chunks = 2;
+  optional bool has_chunks = 2 [json_name = "chunks"];
   // headings is a JSON list of heading levels. Absent keeps every heading, and
   // an empty list keeps none.
   google.protobuf.ListValue headings = 3;
@@ -469,6 +515,25 @@ message ManifestCommandArgument {
   bool is_required = 4 [json_name = "required"];
 }
 
+// ManifestCommandAnswers is the confirmation a command asks for before it runs: two answers, the
+// first of which keeps things as they are and is the one offered first. The row of the second is
+// the action followed by what it acts on; when the command offers items, that is the title of the
+// item picked, and the detail is followed by the detail of the item.
+message ManifestCommandAnswers {
+  string keeps = 1;
+  string retained_notice = 2;
+  string action = 3;
+  string detail = 4;
+}
+
+// ManifestCommandWarns is the confirmation a command asks for by having the name of what it acts on
+// typed again: the action, what it says under it, and the placeholder of the field.
+message ManifestCommandWarns {
+  string action = 1;
+  string detail = 2;
+  string back = 3;
+}
+
 message ManifestCommand {
   string id = 1;
   string title = 2;
@@ -479,7 +544,11 @@ message ManifestCommand {
   // names version.* offers one item per text version of a file for which it holds.
   string when = 11;
   string permission = 12;
-  reserved 10;
+  // answers makes the palette ask for a yes or a no before the command runs; the safe answer is first.
+  // With items, the question follows the pick of the item and the run is given that item.
+  ManifestCommandAnswers answers = 13;
+  // warns makes the palette ask for the name of the note typed again before the command runs.
+  ManifestCommandWarns warns = 14;
 }
 
 message ManifestReader {
@@ -488,7 +557,23 @@ message ManifestReader {
   string rank = 3;
 }
 
+// ManifestSettingGroup is an island of the settings page, with the heading over it.
+message ManifestSettingGroup {
+  string id = 1;
+  string title = 2;
+}
+
 message ManifestSettingsView {
+  string id = 1;
+  string title = 2;
+  // page is empty for the form of the plugin, or "identity" for the page "Identity and licenses".
+  string page = 3;
+  // tab is the id of the tab the view is drawn in. Empty means the default tab "settings".
+  string tab = 4;
+}
+
+// ManifestSettingsTab is a tab of the plugin's settings page.
+message ManifestSettingsTab {
   string id = 1;
   string title = 2;
 }

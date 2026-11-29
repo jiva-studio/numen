@@ -9,8 +9,6 @@ import { getCurrentDate } from '@numen/ui'
 import { ref } from 'vue'
 import { getStretch as getHeatmapStretch } from '../../lib/heatmap/grid'
 import type { Tally as HeatmapTally } from '../../lib/heatmap/tally'
-import type { Caught } from '@numen/plugin-sdk'
-
 /** What the application answers about a vault's days. */
 interface ReviewDaysClient {
   listReviewDays(request: { vault: string; from: string; to: string }): Promise<ReviewDays>
@@ -41,13 +39,13 @@ interface Day {
 
 export interface ReviewDaysDeps {
   cards: ReviewDaysClient
-  reportError(error: Caught): void
+  reportError(error: unknown): void
   /**
    * The widest the grid of days can be rendered, in pixels. The requested days
    * are the days a grid of that width displays, and a vault has an entry for
    * every day on which it has been reviewed.
    */
-  widest(): number
+  getWidest(): number
   /** What day it is. The machine's own, where a caller names none. */
   now?(): Date
 }
@@ -79,7 +77,10 @@ export function useReviewDays(deps: ReviewDaysDeps) {
     }
     of.value = vault
     try {
-      const { from, to } = getHeatmapStretch({ width: deps.widest(), cell: CELL, gap: GAP }, now())
+      const { from, to } = getHeatmapStretch(
+        { width: deps.getWidest(), cell: CELL, gap: GAP },
+        now(),
+      )
       const reviewData = await deps.cards.listReviewDays({ vault, from, to })
       // If the user switched to another vault while this request was pending, the
       // result belongs to the previous vault and is discarded.

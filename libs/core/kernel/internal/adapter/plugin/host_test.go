@@ -55,7 +55,7 @@ func newDiscoveredHostAt(t *testing.T, clock machineport.Clock, root string) *pl
 }
 
 func launchProcess(cmd *exec.Cmd, fallback int) supervision.Launcher {
-	return func(_ context.Context, _ manifest.Discovered, port int, _ string) (*os.Process, io.ReadCloser, error) {
+	return func(_ context.Context, _ manifest.DiscoveredPlugin, port int, _ string) (*os.Process, io.ReadCloser, error) {
 		if port == 0 {
 			port = fallback
 		}
@@ -64,7 +64,7 @@ func launchProcess(cmd *exec.Cmd, fallback int) supervision.Launcher {
 }
 
 func launchProcessAt(cmd *exec.Cmd, port int) supervision.Launcher {
-	return func(context.Context, manifest.Discovered, int, string) (*os.Process, io.ReadCloser, error) {
+	return func(context.Context, manifest.DiscoveredPlugin, int, string) (*os.Process, io.ReadCloser, error) {
 		return cmd.Process, wiretest.GetReadyOutput(port), nil
 	}
 }
@@ -108,7 +108,7 @@ func TestHostDiscoveryAndLookup(t *testing.T) {
 
 	host := newDiscoveredHostAt(t, testsupport.GetMachine(), tmp)
 
-	plugins := host.Management.Registry.GetPlugins()
+	plugins := host.Management.Registry.ListPlugins()
 	if len(plugins) != 1 {
 		t.Fatalf("expected 1 plugin, got %d", len(plugins))
 	}
@@ -294,7 +294,7 @@ func TestHostDrainsStdoutAfterPasseshake(t *testing.T) {
 		t.Fatalf("create pipe failed: %v", err)
 	}
 
-	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.Discovered, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		return cmd.Process, pr, nil
 	})
 
@@ -352,7 +352,7 @@ func TestHostEnsureActiveConcurrentSamePlugin(t *testing.T) {
 	allowHandshake := make(chan struct{})
 	var once sync.Once
 
-	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.Discovered, port int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, port int, _ string) (*os.Process, io.ReadCloser, error) {
 		launchCount.Add(1)
 		once.Do(func() {
 			close(launchStarted)
@@ -427,7 +427,7 @@ func TestHostEnsureActiveEliminatesHeadOfLineBlocking(t *testing.T) {
 	slowStarted := make(chan struct{})
 	slowAllowHandshake := make(chan struct{})
 
-	host.Supervision.Processes.SetLauncher(func(_ context.Context, p manifest.Discovered, port int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, p manifest.DiscoveredPlugin, port int, _ string) (*os.Process, io.ReadCloser, error) {
 		if p.Manifest.ID == "plugin.slow" {
 			close(slowStarted)
 			<-slowAllowHandshake
@@ -462,7 +462,7 @@ func TestHostEnsureActiveEliminatesHeadOfLineBlocking(t *testing.T) {
 		t.Fatalf("fast plugin expected port %d, got %d", fastPort, fastEndpoint.Port)
 	}
 
-	plugins := host.Management.Registry.GetPlugins()
+	plugins := host.Management.Registry.ListPlugins()
 	if len(plugins) != 2 {
 		t.Fatalf("expected 2 plugins, got %d", len(plugins))
 	}
@@ -499,7 +499,7 @@ func TestHostEnsureActiveConcurrentFailure(t *testing.T) {
 	var once sync.Once
 	failErr := errors.New("simulated launch failure")
 
-	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.Discovered, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		once.Do(func() {
 			close(launchStarted)
 		})
@@ -555,7 +555,7 @@ func TestHostEnsureActiveContextCanceledWhileActivating(t *testing.T) {
 	launchStarted := make(chan struct{})
 	allowHandshake := make(chan struct{})
 
-	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.Discovered, port int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, port int, _ string) (*os.Process, io.ReadCloser, error) {
 		close(launchStarted)
 		<-allowHandshake
 		actualPort := port
@@ -631,23 +631,21 @@ type testLifecycleHandler struct {
 	wiretest.PluginLifecycle
 	mu             sync.Mutex
 	shutdownCalled bool
-	timeoutSecs    int32
 	onShutdown     func()
 }
 
 func (h *testLifecycleHandler) Shutdown(
 	_ context.Context,
-	req *connect.Request[v1.ShutdownRequest],
+	_ *connect.Request[v1.ShutdownRequest],
 ) (*connect.Response[v1.ShutdownResponse], error) {
 	h.mu.Lock()
 	h.shutdownCalled = true
-	h.timeoutSecs = req.Msg.GetTimeoutSeconds()
 	onShutdown := h.onShutdown
 	h.mu.Unlock()
 	if onShutdown != nil {
 		onShutdown()
 	}
-	return connect.NewResponse(&v1.ShutdownResponse{Success: true}), nil
+	return connect.NewResponse(&v1.ShutdownResponse{}), nil
 }
 
 func (h *testLifecycleHandler) isShutdownCalled() bool {
@@ -817,7 +815,7 @@ func startSleepLauncher(t *testing.T, started *atomic.Int32, procs *[]*os.Proces
 	t.Helper()
 	pingPort := wiretest.ServeHostPing(t)
 	var mu sync.Mutex
-	return func(ctx context.Context, _ manifest.Discovered, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+	return func(ctx context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		cmd := wiretest.NewIdleCommand(context.WithoutCancel(ctx))
 		if err := cmd.Start(); err != nil {
 			return nil, nil, err
@@ -1067,7 +1065,7 @@ func newHostOfProviders(t *testing.T) *pluginhost.Host {
 		}
 	})
 	for _, id := range []string{"md.numen.provider-c", "md.numen.provider-a", "md.numen.provider-b"} {
-		setPlugin(host.Management, id, manifest.Discovered{Manifest: manifest.Manifest{
+		setPlugin(host.Management, id, manifest.DiscoveredPlugin{Manifest: manifest.Manifest{
 			ID:           id,
 			Capabilities: []string{bridge.CapabilitySearchSource},
 		}})
@@ -1097,7 +1095,7 @@ func TestHost_ListsPluginsInIDOrder(t *testing.T) {
 	want := []string{"md.numen.provider-a", "md.numen.provider-b", "md.numen.provider-c"}
 	for range 20 {
 		var items, infos, statuses []string
-		for _, p := range host.Management.Registry.GetPlugins() {
+		for _, p := range host.Management.Registry.ListPlugins() {
 			items = append(items, p.Manifest.ID)
 		}
 		for _, info := range host.Management.Registry.GetPluginInfos() {
@@ -1146,7 +1144,7 @@ func TestHostEvictIdleKeepsAPluginIdleForLessThanTheThreshold(t *testing.T) {
 }
 
 // TestHelperProcessIdles is the body of the child process the launcher starts; it does nothing in a normal run.
-func TestHelperProcessIdles(t *testing.T) { wiretest.IdleChild(t) }
+func TestHelperProcessIdles(t *testing.T) { wiretest.RunIdleChild(t) }
 
 // runningPlugin is a plugin that the test host treats as running.
 type runningPlugin struct {
@@ -1300,7 +1298,7 @@ func TestHost_EndpointBindsLoopbackOnly(t *testing.T) {
 		}
 	})
 	for _, address := range []string{":0", "0.0.0.0:0", "[::]:0", "localhost:0", "192.168.1.5:0", "127.0.0.1", ""} {
-		endpoint, err := hostendpoint.Open(t.Context(), address, lentCallers(host))
+		endpoint, err := hostendpoint.Open(t.Context(), address, lentCallers(host), hostendpoint.AccountCalls{})
 		if err == nil {
 			if closeErr := endpoint.Close(t.Context()); closeErr != nil {
 				t.Error(closeErr)
@@ -1316,7 +1314,7 @@ func TestHost_EndpointBindsLoopbackOnly(t *testing.T) {
 	if hostendpoint.Address != "127.0.0.1:0" {
 		t.Errorf("a host listens on %q by default", hostendpoint.Address)
 	}
-	endpoint, err := hostendpoint.Open(t.Context(), hostendpoint.Address, lentCallers(host))
+	endpoint, err := hostendpoint.Open(t.Context(), hostendpoint.Address, lentCallers(host), hostendpoint.AccountCalls{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -77,13 +77,12 @@ describe('PluginDetail', () => {
     expect(wrapper.emitted('back')).toHaveLength(2)
   })
 
-  it('opens the category of the plugin from its segment of the path', async () => {
+  it('goes back from the category segment of the path', async () => {
     const wrapper = mountDetail()
 
     await wrapper.findAll('nav button')[1]?.trigger('click')
 
-    expect(wrapper.emitted('open-category')).toStrictEqual([['other']])
-    expect(wrapper.emitted('back')).toBeUndefined()
+    expect(wrapper.emitted('back')).toHaveLength(1)
   })
 
   it('shows the path from Settings through the category to the plugin, the plugin as the current page', () => {
@@ -113,9 +112,16 @@ describe('PluginDetail', () => {
   })
 
   it('opens on Settings, followed by About and Contributes, and no Data without data', () => {
-    const tabs = mountDetail().findAll('[role="tab"]')
+    const tabs = mountDetail({ hasSettings: true }).findAll('[role="tab"]')
 
     expect(tabs.map((one) => one.text())).toStrictEqual(['Settings', 'About', 'Contributes'])
+    expect(tabs[0]?.attributes('aria-selected')).toBe('true')
+  })
+
+  it('has no Settings tab and opens on About where the plugin has no settings', () => {
+    const tabs = mountDetail().findAll('[role="tab"]')
+
+    expect(tabs.map((one) => one.text())).toStrictEqual(['About', 'Contributes'])
     expect(tabs[0]?.attributes('aria-selected')).toBe('true')
   })
 
@@ -135,7 +141,7 @@ describe('PluginDetail', () => {
   })
 
   it('moves between the tabs with the arrow keys, Home and End', async () => {
-    const wrapper = mountDetail()
+    const wrapper = mountDetail({ hasSettings: true })
     const selected = () => wrapper.get('[role="tab"][aria-selected="true"]').text()
 
     await wrapper.findAll('[role="tab"]')[0]?.trigger('keydown', { key: 'ArrowRight' })
@@ -177,6 +183,30 @@ describe('PluginDetail', () => {
       icons: ['command', 'shift'],
       letter: 'N',
     })
+  })
+
+  it('shows a meaning for each permission', async () => {
+    const wrapper = mountDetail({
+      plugin: createManagedPlugin('sample.perm', 'Perm', {
+        contributions: [
+          {
+            kind: 'permissions',
+            items: ['vault:read', 'connections:use:llm.chat', 'odd:thing'].map((text) => ({
+              text,
+              detail: '',
+              keys: '',
+            })),
+          },
+        ],
+      }),
+    })
+    await openTab(wrapper, 'Contributes')
+
+    const text = wrapper.get('[role="tabpanel"]').text()
+    expect(text).toContain('vault:read')
+    expect(text).toContain('Read your notes, files and tabs.')
+    expect(text).toContain('Call llm.chat through your connections.')
+    expect(text).toContain('Access the app does not describe.')
   })
 
   it('says the plugin contributes nothing where its manifest declares nothing', async () => {
@@ -228,7 +258,6 @@ describe('PluginDetail', () => {
 
   it('draws the settings slot only where the application says it has settings', () => {
     expect(mountDetail({}, true).find('.settings-stub').exists()).toBe(false)
-    expect(mountDetail({}, true).text()).toContain('This plugin has no settings.')
     expect(mountDetail({ hasSettings: true }, true).find('.settings-stub').exists()).toBe(true)
   })
 })
@@ -292,5 +321,65 @@ describe('PluginData', () => {
 
   it('shows why the data was not deleted', () => {
     expect(mountData(2, 'permission denied').get('[role="alert"]').text()).toBe('permission denied')
+  })
+})
+
+describe('PluginDetail with a contributed tab', () => {
+  const TabStub = defineComponent({
+    props: { id: { type: String, required: true } },
+    render() {
+      return h('div', { class: 'view', 'data-tab': this.id }, 'vaults')
+    },
+  })
+  const mountWithContributedTabs = (overrides: Partial<PluginDetailProps> = {}) =>
+    mount(PluginDetail, {
+      props: baseProps({
+        hasSettings: true,
+        contributedTabs: [{ id: 'sync', title: 'Sync' }],
+        ...overrides,
+      }),
+      slots: { settings: SettingsStub, tab: (slot: { id: string }) => h(TabStub, { id: slot.id }) },
+    })
+
+  it('lists the tab right after Settings', () => {
+    const tabs = mountWithContributedTabs().findAll('[role="tab"]')
+
+    expect(tabs.map((one) => one.text())).toStrictEqual([
+      'Settings',
+      'Sync',
+      'About',
+      'Contributes',
+    ])
+  })
+
+  it('draws the views of the tab with no card around them and not the settings', async () => {
+    const wrapper = mountWithContributedTabs()
+    await openTab(wrapper, 'Sync')
+
+    const view = wrapper.get('.view')
+
+    expect(view.attributes('data-tab')).toBe('sync')
+    expect(view.element.closest('.settings-card')).toBeNull()
+    expect(wrapper.find('.settings-stub').exists()).toBe(false)
+  })
+
+  it('moves through the tab with the arrow keys', async () => {
+    const wrapper = mountWithContributedTabs()
+    const selected = () => wrapper.get('[role="tab"][aria-selected="true"]').text()
+
+    await wrapper.findAll('[role="tab"]')[0]?.trigger('keydown', { key: 'ArrowRight' })
+    expect(selected()).toBe('Sync')
+    await wrapper.findAll('[role="tab"]')[1]?.trigger('keydown', { key: 'ArrowRight' })
+    expect(selected()).toBe('About')
+  })
+
+  it('ties the tab to its panel by id', async () => {
+    const wrapper = mountWithContributedTabs()
+    await openTab(wrapper, 'Sync')
+
+    const panel = wrapper.get('[role="tabpanel"]')
+
+    expect(getTab(wrapper, 'Sync')?.attributes('aria-controls')).toBe(panel.attributes('id'))
+    expect(panel.attributes('aria-labelledby')).toBe(getTab(wrapper, 'Sync')?.attributes('id'))
   })
 })

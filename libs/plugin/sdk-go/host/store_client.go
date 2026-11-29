@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/internal/transport"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -26,7 +27,7 @@ var (
 // NewStoreClientFromEnv connects to the host the process was started for. It returns hostcall.ErrNoHost
 // where the host named none.
 func NewStoreClientFromEnv() (*StoreClient, error) {
-	addr, err := hostcall.FromEnv()
+	addr, err := hostcall.ReadEnv()
 	if err != nil {
 		return nil, err
 	}
@@ -34,11 +35,11 @@ func NewStoreClientFromEnv() (*StoreClient, error) {
 }
 
 func NewStoreClient(endpoint hostcall.Endpoint) *StoreClient {
-	return NewStoreClientOver(hostcall.HTTPClient(), endpoint)
+	return newStoreClientOver(transport.GetHTTPClient(), endpoint)
 }
 
-func NewStoreClientOver(httpClient connect.HTTPClient, endpoint hostcall.Endpoint) *StoreClient {
-	return &StoreClient{rpc: numenv1connect.NewHostStoreServiceClient(httpClient, endpoint.BaseURL, endpoint.Options()...)}
+func newStoreClientOver(httpClient connect.HTTPClient, endpoint hostcall.Endpoint) *StoreClient {
+	return &StoreClient{rpc: numenv1connect.NewHostStoreServiceClient(httpClient, endpoint.BaseURL, transport.BuildOptions(endpoint)...)}
 }
 
 // With returns the folder in the vault with the given identity, used as the shown vault is. A call on
@@ -57,20 +58,21 @@ func newStoreRequest[T any](c *StoreClient, msg *T) *connect.Request[T] {
 	return req
 }
 
-func readStoreError(code v1.HostStoreErrorCode) error {
+func readStoreError(code v1.ErrorCode) error {
 	switch code {
-	case v1.HostStoreErrorCode_HOST_STORE_ERROR_CODE_UNSPECIFIED:
+	case v1.ErrorCode_ERROR_CODE_UNSPECIFIED:
 		return nil
-	case v1.HostStoreErrorCode_HOST_STORE_ERROR_CODE_NO_VAULT:
+	case v1.ErrorCode_ERROR_CODE_NO_VAULT:
 		return ErrNoVault
-	case v1.HostStoreErrorCode_HOST_STORE_ERROR_CODE_MISSING:
+	case v1.ErrorCode_ERROR_CODE_NOT_FOUND:
 		return ErrNotExist
-	case v1.HostStoreErrorCode_HOST_STORE_ERROR_CODE_OUTSIDE:
+	case v1.ErrorCode_ERROR_CODE_OUTSIDE_VAULT:
 		return ErrOutside
-	case v1.HostStoreErrorCode_HOST_STORE_ERROR_CODE_LOCKED_BY_ANOTHER:
+	case v1.ErrorCode_ERROR_CODE_LOCKED:
 		return ErrLockedByAnother
+	default:
+		return fmt.Errorf("host: rejected with code %s", code)
 	}
-	return fmt.Errorf("host: rejected with code %s", code)
 }
 
 func (c *StoreClient) Read(ctx context.Context, name string) ([]byte, error) {

@@ -9,8 +9,9 @@ import { NumberField, Select, Slider, Switch } from '@numen/ui'
 import SystemDetail from './SystemDetail.vue'
 import SettingRow from './setting-row/SettingRow.vue'
 import ConnectionRows from './plugins/connection-rows/ConnectionRows.vue'
+import { ListField } from './list-field'
 import { createInstallation } from '@/pages/settings/testing/installation'
-import type { PluginSettingInfo, SettingEdit } from '@/entities/settings'
+import type { PluginSettingGroupInfo, PluginSettingInfo, SettingEdit } from '@/entities/settings'
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -310,10 +311,12 @@ const DECLARATION: readonly PluginSettingInfo[] = [
 const createPage = (
   section: 'system' | 'appearance' | 'editor' | 'search',
   app: readonly PluginSettingInfo[] = DECLARATION,
+  appGroups: readonly PluginSettingGroupInfo[] = [],
 ) => {
   const writes: SettingEdit[] = []
   const installation = createInstallation({
     app: ref(app),
+    appGroups: ref(appGroups),
     write: (edits) => {
       writes.push(...edits)
     },
@@ -362,6 +365,79 @@ describe('the page of the shell settings', () => {
       ]
       for (const one of SEARCH) expect(drawn).not.toContain(one.title)
     }
+  })
+
+  it('draws the settings of a group in an island under its title and the others in the card above', () => {
+    const grouped = DECLARATION.map((one) =>
+      one.key === 'editor.fontSize' || one.key === 'editor.fontFamily'
+        ? { ...one, group: 'font' }
+        : one.key === 'editor.softWrap'
+          ? { ...one, group: 'display' }
+          : one,
+    )
+    const { wrapper } = createPage('editor', grouped, [
+      { id: 'font', title: 'Font' },
+      { id: 'display', title: 'Display' },
+      { id: 'unused', title: 'Unused' },
+    ])
+
+    const namesIn = (testId: string) => {
+      const island = wrapper.get(`[data-testid="${testId}"]`).element
+      return wrapper
+        .findAllComponents(SettingRow)
+        .filter((one) => island.contains(one.element))
+        .map((one) => one.props('name'))
+    }
+    expect(namesIn('setting-group-font')).toStrictEqual(['Font size', 'Font family'])
+    expect(namesIn('setting-group-display')).toStrictEqual(['Soft wrap'])
+    expect(wrapper.find('[data-testid="setting-group-unused"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Font')
+    expect(wrapper.findAllComponents(SettingRow)).toHaveLength(5)
+  })
+
+  describe('a setting the core hides because the platform is not the one it names', () => {
+    const DMABUF: PluginSettingInfo = {
+      key: 'performance.disableDmabufRenderer',
+      type: 'boolean',
+      title: 'Draw without GPU buffer sharing',
+      description: '',
+      default: true,
+      group: 'performance',
+      when: { setting: 'app.platform', is: ['linux'] },
+      isShown: false,
+      value: true,
+    }
+    const PROFILE = DECLARATION.find((one) => one.key === 'performance.profile')!
+    const groups = [{ id: 'performance', title: 'Performance' }]
+    const getTitles = (app: readonly PluginSettingInfo[]) =>
+      createPage('system', app, groups)
+        .wrapper.findAllComponents(SettingRow)
+        .map((one) => one.props('name'))
+
+    it('is not drawn', () => {
+      expect(getTitles([PROFILE, DMABUF])).not.toContain(DMABUF.title)
+    })
+
+    it('is drawn where the core shows it', () => {
+      expect(getTitles([PROFILE, { ...DMABUF, isShown: true }])).toContain(DMABUF.title)
+    })
+
+    it('leaves no island and no heading for a group whose settings are all hidden', () => {
+      const { wrapper } = createPage('system', [DMABUF], groups)
+
+      expect(wrapper.find('[data-testid="setting-group-performance"]').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('Performance')
+    })
+
+    it('leaves the island of a group that holds another setting', () => {
+      const { wrapper } = createPage(
+        'system',
+        [{ ...PROFILE, group: 'performance' }, DMABUF],
+        groups,
+      )
+
+      expect(wrapper.find('[data-testid="setting-group-performance"]').exists()).toBe(true)
+    })
   })
 
   it('draws no row where the core declares no setting for the shell', () => {
@@ -672,5 +748,35 @@ describe('the Editor page of the shell settings', () => {
     expect(getRowNames('system')).not.toContain('Font size')
     expect(getRowNames('system')).not.toContain('Soft wrap')
     expect(getRowNames('appearance')).not.toContain('Line height')
+  })
+})
+
+describe('a list setting of the shell', () => {
+  const FOLDERS: PluginSettingInfo = {
+    key: 'search.ignoredFolders',
+    type: 'list',
+    title: 'Ignored folders',
+    description: 'Folders whose notes are not searched.',
+    default: [],
+    isShown: true,
+    value: ['templates'],
+  }
+
+  it('draws a list setting of the app with the list control', () => {
+    const { wrapper } = createPage('search', [FOLDERS])
+
+    expect(
+      findRow(wrapper, 'Ignored folders').findComponent(ListField).props('items'),
+    ).toStrictEqual(['templates'])
+  })
+
+  it('writes the item added to a list setting of the app under the owner app', () => {
+    const { wrapper, writes } = createPage('search', [FOLDERS])
+
+    findRow(wrapper, 'Ignored folders').findComponent(ListField).vm.$emit('add', 'drafts')
+
+    expect(
+      writes.map((one) => ({ at: one.at, value: JSON.parse(one.value) as unknown })),
+    ).toStrictEqual([{ at: ['app', 'search', 'ignoredFolders'], value: ['templates', 'drafts'] }])
   })
 })

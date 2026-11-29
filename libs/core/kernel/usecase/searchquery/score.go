@@ -6,13 +6,12 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 type scorer struct {
-	places  sourceport.ChunkPlaces
-	matcher sourceport.WordMatching
+	places  ChunkPlaces
+	matcher WordMatcher
 	words   WordQueries
 	req     *searchquery.Evaluation
 }
@@ -91,7 +90,7 @@ func getBestSimilarity(query []float32, chunks []domain.ChunkID, vectors map[dom
 		if !found || len(stored) != len(query) {
 			continue
 		}
-		if similarity := vector.SimilarityBytes(query, stored); best == nil || similarity > *best {
+		if similarity := vector.ComputeSimilarityBytes(query, stored); best == nil || similarity > *best {
 			best = &similarity
 		}
 	}

@@ -26,7 +26,7 @@ type Host struct {
 }
 
 type service struct {
-	numenv1connect.UnimplementedPluginServiceHandler
+	numenv1connect.UnimplementedHostProcessServiceHandler
 
 	mu       sync.Mutex
 	released int
@@ -45,8 +45,8 @@ func (s *service) ReleaseProcess(
 func NewHost(t *testing.T) *Host {
 	t.Helper()
 	host := &Host{service: &service{}}
-	_, handler := numenv1connect.NewPluginServiceHandler(host.service, connect.WithInterceptors(server.NewAuthInterceptor(pluginToken)))
-	served := httptest.NewServer(handler)
+	_, handler := numenv1connect.NewHostProcessServiceHandler(host.service)
+	served := httptest.NewServer(server.RequireToken(pluginToken, handler))
 	t.Cleanup(served.Close)
 	address, err := url.Parse(served.URL)
 	if err != nil {
@@ -64,7 +64,7 @@ func (h *Host) GetLaunchVars() map[string]string {
 // NewClient returns a client of the plugin that releases its process on this host.
 func (h *Host) NewClient(t *testing.T) *process.Client {
 	t.Helper()
-	endpoint, err := hostcall.FromVars(h.GetLaunchVars())
+	endpoint, err := hostcall.ReadVars(h.GetLaunchVars())
 	if err != nil {
 		t.Fatal(err)
 	}

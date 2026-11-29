@@ -3,6 +3,7 @@ import {
   definePlugin,
   type HostServices,
   type PluginContext,
+  formatErrorMessage,
 } from '@numen/plugin-sdk'
 import { runInBackground } from '@numen/ui'
 import { useConversation } from './thread'
@@ -35,14 +36,16 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   }
   const agents = createAgentList(connections, WORDS)
   const reloadAgents = () =>
-    runInBackground(agents.reload(), (error) => host.ui.notices.show(String(error), 'error'))
+    runInBackground(agents.reload(), (error) =>
+      host.ui.notices.show(formatErrorMessage(error), 'error'),
+    )
   plugin.settings.onChange(AGENTS_SETTING, reloadAgents)
   // A host that tells of changes of the connections lists the agents now and again on each change; one
   // that does not lists them for each tab it opens.
   const hasChangeSignal = connections.onChange !== undefined
   connections.onChange?.(reloadAgents)
   if (hasChangeSignal) reloadAgents()
-  const chats = createAgentKind(
+  const agentKind = createAgentKind(
     {
       workspace,
       relations,
@@ -61,12 +64,12 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     },
     AgentTab,
   )
-  plugin.register.tabKind(chats.kind)
+  plugin.register.tabKind(agentKind.kind)
 
   plugin.register.command({
     id: 'chat.open',
     handler: async (note) => {
-      await host.tabs.navigate?.(AGENT, note.path)
+      await host.tabs.open?.(AGENT, note.path)
     },
   })
   /** A question about a note, written into the conversation the user was last in. */
@@ -74,7 +77,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     id: 'note.ask',
     handler: async (note) => {
       const id = await host.tabs.navigate?.(AGENT, note.path)
-      if (id) chats.setDraft(id, `${note.path} — `)
+      if (id) agentKind.setDraft(id, `${note.path} — `)
     },
   })
 }

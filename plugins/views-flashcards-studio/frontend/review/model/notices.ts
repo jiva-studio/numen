@@ -6,8 +6,7 @@
  * window itself cancelled shows nothing.
  */
 import { formatFailureMessage } from '../../api/failure'
-import type { NoticeHost, NoticeTask, Severity, Caught } from '@numen/plugin-sdk'
-
+import type { NoticeHost, NoticeTask, Severity } from '@numen/plugin-sdk'
 export function createNotices(host: NoticeHost) {
   const showNotice = (text: string, severity: Severity) => host.show(text, severity)
 
@@ -15,8 +14,8 @@ export function createNotices(host: NoticeHost) {
    * Shows a failure message. A call that the window itself cancelled has
    * nothing to report, and no notice is raised for it.
    */
-  const reportError = (error: Caught) => {
-    const text = sentence(formatFailureMessage(error))
+  const reportError = (error: unknown) => {
+    const text = createSentence(formatFailureMessage(error))
     if (text) showNotice(text, 'error')
   }
 
@@ -43,7 +42,7 @@ export function createNotices(host: NoticeHost) {
   return { showNotice, reportError, setTasks, setReloadLost }
 }
 
-const sentence = (text: string): string => {
+const createSentence = (text: string): string => {
   if (!text) return ''
   const ended = /[.!?]$/.test(text) ? text : `${text}.`
   return ended.charAt(0).toUpperCase() + ended.slice(1)

@@ -51,9 +51,6 @@ const (
 	// HostSearchServiceFindNearestChunksProcedure is the fully-qualified name of the
 	// HostSearchService's FindNearestChunks RPC.
 	HostSearchServiceFindNearestChunksProcedure = "/numen.v1.HostSearchService/FindNearestChunks"
-	// HostSearchServiceSearchTextProcedure is the fully-qualified name of the HostSearchService's
-	// SearchText RPC.
-	HostSearchServiceSearchTextProcedure = "/numen.v1.HostSearchService/SearchText"
 	// HostSearchServiceGetSearchFloorProcedure is the fully-qualified name of the HostSearchService's
 	// GetSearchFloor RPC.
 	HostSearchServiceGetSearchFloorProcedure = "/numen.v1.HostSearchService/GetSearchFloor"
@@ -66,9 +63,9 @@ const (
 	// HostSearchServiceGetSearchProcedure is the fully-qualified name of the HostSearchService's
 	// GetSearch RPC.
 	HostSearchServiceGetSearchProcedure = "/numen.v1.HostSearchService/GetSearch"
-	// HostSearchServiceRemoveSearchProcedure is the fully-qualified name of the HostSearchService's
-	// RemoveSearch RPC.
-	HostSearchServiceRemoveSearchProcedure = "/numen.v1.HostSearchService/RemoveSearch"
+	// HostSearchServiceDeleteSearchProcedure is the fully-qualified name of the HostSearchService's
+	// DeleteSearch RPC.
+	HostSearchServiceDeleteSearchProcedure = "/numen.v1.HostSearchService/DeleteSearch"
 	// HostSearchServiceListSearchFunctionsProcedure is the fully-qualified name of the
 	// HostSearchService's ListSearchFunctions RPC.
 	HostSearchServiceListSearchFunctionsProcedure = "/numen.v1.HostSearchService/ListSearchFunctions"
@@ -102,11 +99,6 @@ type HostSearchServiceClient interface {
 	// above the floor: the floor the request names, else the effective floor of the vault under the
 	// recipe. A search source answers a query with it. The vault is the one of the place.
 	FindNearestChunks(context.Context, *connect.Request[v1.FindNearestChunksRequest]) (*connect.Response[v1.FindNearestChunksResponse], error)
-	// SearchText returns search results matching the query, from the index of every
-	// source and every text version: by keywords, and by embedding when the
-	// installation has an embedding model. It is the search the window runs, with
-	// the window's similarity threshold.
-	SearchText(context.Context, *connect.Request[v1.HostSearchServiceSearchTextRequest]) (*connect.Response[v1.HostSearchServiceSearchTextResponse], error)
 	// GetSearchFloor is the floor a search by meaning applies to the vault under
 	// the recipe, and where it comes from.
 	GetSearchFloor(context.Context, *connect.Request[v1.GetSearchFloorRequest]) (*connect.Response[v1.GetSearchFloorResponse], error)
@@ -122,8 +114,8 @@ type HostSearchServiceClient interface {
 	// wait_ms for the search to stop; zero answers at once. A search is kept for 10 minutes after its last
 	// read, and at most 20 are kept. Only the plugin that started a search reads it.
 	GetSearch(context.Context, *connect.Request[v1.GetSearchRequest]) (*connect.Response[v1.GetSearchResponse], error)
-	// RemoveSearch cancels a running search and forgets it.
-	RemoveSearch(context.Context, *connect.Request[v1.RemoveSearchRequest]) (*connect.Response[v1.RemoveSearchResponse], error)
+	// DeleteSearch cancels a running search and forgets it.
+	DeleteSearch(context.Context, *connect.Request[v1.DeleteSearchRequest]) (*connect.Response[v1.DeleteSearchResponse], error)
 	// ListSearchFunctions is the functions, variables and stages of the search language.
 	ListSearchFunctions(context.Context, *connect.Request[v1.ListSearchFunctionsRequest]) (*connect.Response[v1.ListSearchFunctionsResponse], error)
 }
@@ -175,12 +167,6 @@ func NewHostSearchServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(hostSearchServiceMethods.ByName("FindNearestChunks")),
 			connect.WithClientOptions(opts...),
 		),
-		searchText: connect.NewClient[v1.HostSearchServiceSearchTextRequest, v1.HostSearchServiceSearchTextResponse](
-			httpClient,
-			baseURL+HostSearchServiceSearchTextProcedure,
-			connect.WithSchema(hostSearchServiceMethods.ByName("SearchText")),
-			connect.WithClientOptions(opts...),
-		),
 		getSearchFloor: connect.NewClient[v1.GetSearchFloorRequest, v1.GetSearchFloorResponse](
 			httpClient,
 			baseURL+HostSearchServiceGetSearchFloorProcedure,
@@ -205,10 +191,10 @@ func NewHostSearchServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(hostSearchServiceMethods.ByName("GetSearch")),
 			connect.WithClientOptions(opts...),
 		),
-		removeSearch: connect.NewClient[v1.RemoveSearchRequest, v1.RemoveSearchResponse](
+		deleteSearch: connect.NewClient[v1.DeleteSearchRequest, v1.DeleteSearchResponse](
 			httpClient,
-			baseURL+HostSearchServiceRemoveSearchProcedure,
-			connect.WithSchema(hostSearchServiceMethods.ByName("RemoveSearch")),
+			baseURL+HostSearchServiceDeleteSearchProcedure,
+			connect.WithSchema(hostSearchServiceMethods.ByName("DeleteSearch")),
 			connect.WithClientOptions(opts...),
 		),
 		listSearchFunctions: connect.NewClient[v1.ListSearchFunctionsRequest, v1.ListSearchFunctionsResponse](
@@ -228,12 +214,11 @@ type hostSearchServiceClient struct {
 	sampleSimilarities  *connect.Client[v1.SampleSimilaritiesRequest, v1.SampleSimilaritiesResponse]
 	getBestSimilarity   *connect.Client[v1.GetBestSimilarityRequest, v1.GetBestSimilarityResponse]
 	findNearestChunks   *connect.Client[v1.FindNearestChunksRequest, v1.FindNearestChunksResponse]
-	searchText          *connect.Client[v1.HostSearchServiceSearchTextRequest, v1.HostSearchServiceSearchTextResponse]
 	getSearchFloor      *connect.Client[v1.GetSearchFloorRequest, v1.GetSearchFloorResponse]
 	setSearchFloor      *connect.Client[v1.SetSearchFloorRequest, v1.SetSearchFloorResponse]
 	startSearch         *connect.Client[v1.StartSearchRequest, v1.StartSearchResponse]
 	getSearch           *connect.Client[v1.GetSearchRequest, v1.GetSearchResponse]
-	removeSearch        *connect.Client[v1.RemoveSearchRequest, v1.RemoveSearchResponse]
+	deleteSearch        *connect.Client[v1.DeleteSearchRequest, v1.DeleteSearchResponse]
 	listSearchFunctions *connect.Client[v1.ListSearchFunctionsRequest, v1.ListSearchFunctionsResponse]
 }
 
@@ -267,11 +252,6 @@ func (c *hostSearchServiceClient) FindNearestChunks(ctx context.Context, req *co
 	return c.findNearestChunks.CallUnary(ctx, req)
 }
 
-// SearchText calls numen.v1.HostSearchService.SearchText.
-func (c *hostSearchServiceClient) SearchText(ctx context.Context, req *connect.Request[v1.HostSearchServiceSearchTextRequest]) (*connect.Response[v1.HostSearchServiceSearchTextResponse], error) {
-	return c.searchText.CallUnary(ctx, req)
-}
-
 // GetSearchFloor calls numen.v1.HostSearchService.GetSearchFloor.
 func (c *hostSearchServiceClient) GetSearchFloor(ctx context.Context, req *connect.Request[v1.GetSearchFloorRequest]) (*connect.Response[v1.GetSearchFloorResponse], error) {
 	return c.getSearchFloor.CallUnary(ctx, req)
@@ -292,9 +272,9 @@ func (c *hostSearchServiceClient) GetSearch(ctx context.Context, req *connect.Re
 	return c.getSearch.CallUnary(ctx, req)
 }
 
-// RemoveSearch calls numen.v1.HostSearchService.RemoveSearch.
-func (c *hostSearchServiceClient) RemoveSearch(ctx context.Context, req *connect.Request[v1.RemoveSearchRequest]) (*connect.Response[v1.RemoveSearchResponse], error) {
-	return c.removeSearch.CallUnary(ctx, req)
+// DeleteSearch calls numen.v1.HostSearchService.DeleteSearch.
+func (c *hostSearchServiceClient) DeleteSearch(ctx context.Context, req *connect.Request[v1.DeleteSearchRequest]) (*connect.Response[v1.DeleteSearchResponse], error) {
+	return c.deleteSearch.CallUnary(ctx, req)
 }
 
 // ListSearchFunctions calls numen.v1.HostSearchService.ListSearchFunctions.
@@ -330,11 +310,6 @@ type HostSearchServiceHandler interface {
 	// above the floor: the floor the request names, else the effective floor of the vault under the
 	// recipe. A search source answers a query with it. The vault is the one of the place.
 	FindNearestChunks(context.Context, *connect.Request[v1.FindNearestChunksRequest]) (*connect.Response[v1.FindNearestChunksResponse], error)
-	// SearchText returns search results matching the query, from the index of every
-	// source and every text version: by keywords, and by embedding when the
-	// installation has an embedding model. It is the search the window runs, with
-	// the window's similarity threshold.
-	SearchText(context.Context, *connect.Request[v1.HostSearchServiceSearchTextRequest]) (*connect.Response[v1.HostSearchServiceSearchTextResponse], error)
 	// GetSearchFloor is the floor a search by meaning applies to the vault under
 	// the recipe, and where it comes from.
 	GetSearchFloor(context.Context, *connect.Request[v1.GetSearchFloorRequest]) (*connect.Response[v1.GetSearchFloorResponse], error)
@@ -350,8 +325,8 @@ type HostSearchServiceHandler interface {
 	// wait_ms for the search to stop; zero answers at once. A search is kept for 10 minutes after its last
 	// read, and at most 20 are kept. Only the plugin that started a search reads it.
 	GetSearch(context.Context, *connect.Request[v1.GetSearchRequest]) (*connect.Response[v1.GetSearchResponse], error)
-	// RemoveSearch cancels a running search and forgets it.
-	RemoveSearch(context.Context, *connect.Request[v1.RemoveSearchRequest]) (*connect.Response[v1.RemoveSearchResponse], error)
+	// DeleteSearch cancels a running search and forgets it.
+	DeleteSearch(context.Context, *connect.Request[v1.DeleteSearchRequest]) (*connect.Response[v1.DeleteSearchResponse], error)
 	// ListSearchFunctions is the functions, variables and stages of the search language.
 	ListSearchFunctions(context.Context, *connect.Request[v1.ListSearchFunctionsRequest]) (*connect.Response[v1.ListSearchFunctionsResponse], error)
 }
@@ -399,12 +374,6 @@ func NewHostSearchServiceHandler(svc HostSearchServiceHandler, opts ...connect.H
 		connect.WithSchema(hostSearchServiceMethods.ByName("FindNearestChunks")),
 		connect.WithHandlerOptions(opts...),
 	)
-	hostSearchServiceSearchTextHandler := connect.NewUnaryHandler(
-		HostSearchServiceSearchTextProcedure,
-		svc.SearchText,
-		connect.WithSchema(hostSearchServiceMethods.ByName("SearchText")),
-		connect.WithHandlerOptions(opts...),
-	)
 	hostSearchServiceGetSearchFloorHandler := connect.NewUnaryHandler(
 		HostSearchServiceGetSearchFloorProcedure,
 		svc.GetSearchFloor,
@@ -429,10 +398,10 @@ func NewHostSearchServiceHandler(svc HostSearchServiceHandler, opts ...connect.H
 		connect.WithSchema(hostSearchServiceMethods.ByName("GetSearch")),
 		connect.WithHandlerOptions(opts...),
 	)
-	hostSearchServiceRemoveSearchHandler := connect.NewUnaryHandler(
-		HostSearchServiceRemoveSearchProcedure,
-		svc.RemoveSearch,
-		connect.WithSchema(hostSearchServiceMethods.ByName("RemoveSearch")),
+	hostSearchServiceDeleteSearchHandler := connect.NewUnaryHandler(
+		HostSearchServiceDeleteSearchProcedure,
+		svc.DeleteSearch,
+		connect.WithSchema(hostSearchServiceMethods.ByName("DeleteSearch")),
 		connect.WithHandlerOptions(opts...),
 	)
 	hostSearchServiceListSearchFunctionsHandler := connect.NewUnaryHandler(
@@ -455,8 +424,6 @@ func NewHostSearchServiceHandler(svc HostSearchServiceHandler, opts ...connect.H
 			hostSearchServiceGetBestSimilarityHandler.ServeHTTP(w, r)
 		case HostSearchServiceFindNearestChunksProcedure:
 			hostSearchServiceFindNearestChunksHandler.ServeHTTP(w, r)
-		case HostSearchServiceSearchTextProcedure:
-			hostSearchServiceSearchTextHandler.ServeHTTP(w, r)
 		case HostSearchServiceGetSearchFloorProcedure:
 			hostSearchServiceGetSearchFloorHandler.ServeHTTP(w, r)
 		case HostSearchServiceSetSearchFloorProcedure:
@@ -465,8 +432,8 @@ func NewHostSearchServiceHandler(svc HostSearchServiceHandler, opts ...connect.H
 			hostSearchServiceStartSearchHandler.ServeHTTP(w, r)
 		case HostSearchServiceGetSearchProcedure:
 			hostSearchServiceGetSearchHandler.ServeHTTP(w, r)
-		case HostSearchServiceRemoveSearchProcedure:
-			hostSearchServiceRemoveSearchHandler.ServeHTTP(w, r)
+		case HostSearchServiceDeleteSearchProcedure:
+			hostSearchServiceDeleteSearchHandler.ServeHTTP(w, r)
 		case HostSearchServiceListSearchFunctionsProcedure:
 			hostSearchServiceListSearchFunctionsHandler.ServeHTTP(w, r)
 		default:
@@ -502,10 +469,6 @@ func (UnimplementedHostSearchServiceHandler) FindNearestChunks(context.Context, 
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostSearchService.FindNearestChunks is not implemented"))
 }
 
-func (UnimplementedHostSearchServiceHandler) SearchText(context.Context, *connect.Request[v1.HostSearchServiceSearchTextRequest]) (*connect.Response[v1.HostSearchServiceSearchTextResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostSearchService.SearchText is not implemented"))
-}
-
 func (UnimplementedHostSearchServiceHandler) GetSearchFloor(context.Context, *connect.Request[v1.GetSearchFloorRequest]) (*connect.Response[v1.GetSearchFloorResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostSearchService.GetSearchFloor is not implemented"))
 }
@@ -522,8 +485,8 @@ func (UnimplementedHostSearchServiceHandler) GetSearch(context.Context, *connect
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostSearchService.GetSearch is not implemented"))
 }
 
-func (UnimplementedHostSearchServiceHandler) RemoveSearch(context.Context, *connect.Request[v1.RemoveSearchRequest]) (*connect.Response[v1.RemoveSearchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostSearchService.RemoveSearch is not implemented"))
+func (UnimplementedHostSearchServiceHandler) DeleteSearch(context.Context, *connect.Request[v1.DeleteSearchRequest]) (*connect.Response[v1.DeleteSearchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostSearchService.DeleteSearch is not implemented"))
 }
 
 func (UnimplementedHostSearchServiceHandler) ListSearchFunctions(context.Context, *connect.Request[v1.ListSearchFunctionsRequest]) (*connect.Response[v1.ListSearchFunctionsResponse], error) {

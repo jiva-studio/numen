@@ -16,7 +16,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -39,7 +38,7 @@ func (f failingFileVault) CreateFile(context.Context, string, []byte) error {
 	return f.err
 }
 
-func newFailingFileClient(t *testing.T, err error) numenv1connect.HostVaultServiceClient {
+func newFailingFileClient(t *testing.T, err error) HostVaultClient {
 	t.Helper()
 	hosted := newCallers()
 	hosted.vault = vaultOf(failingFileVault{memoryVault: newMemoryVault(map[string]string{"Ganges.md": "# Ganges\n"}), err: err})
@@ -101,7 +100,7 @@ func TestCreateFileOverAnExistingFileReturnsAlreadyExists(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if res.Msg.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_ALREADY_EXISTS {
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS {
 		t.Errorf("CreateFile returned %v, want error ALREADY_EXISTS", res.Msg)
 	}
 }
@@ -123,12 +122,12 @@ func TestMoveNotesReturnsTooLargeForTheNoteThatIsTooLarge(t *testing.T) {
 	hostCallers.vault = vaultOf(tooLargeMoveVault{newFakeNoteVault()})
 	endpoint := &Endpoint{callers: hostCallers.over(nil, manifest.PermissionVaultWrite)}
 	mux := http.NewServeMux()
-	mux.Handle(vaultapi.NewHandler(endpoint, endpoint.callers.Lent))
+	vaultapi.Mount(mux, endpoint, endpoint.callers.Lent, endpoint.newPermissionOption())
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
-	client := numenv1connect.NewHostVaultServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.AuthInterceptor("token-a")))
+	client := NewHostVaultClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor("token-a")))
 
-	res, err := client.MoveNotes(t.Context(), connect.NewRequest(&v1.HostVaultServiceMoveNotesRequest{
+	res, err := client.MoveNotes(t.Context(), connect.NewRequest(&v1.HostNoteServiceMoveNotesRequest{
 		Paths: []string{tooLargePath, "Rivers/Rhine.md"}, Folder: "Archive",
 	}))
 	if err != nil {
@@ -139,7 +138,7 @@ func TestMoveNotesReturnsTooLargeForTheNoteThatIsTooLarge(t *testing.T) {
 	if res.Msg.GetError() != 0 || len(moves) != 2 {
 		t.Fatalf("the move returned error %v with %d entries, want 2 entries", res.Msg.GetError(), len(moves))
 	}
-	if m := moves[0]; m.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_TOO_LARGE {
+	if m := moves[0]; m.GetError() != v1.ErrorCode_ERROR_CODE_TOO_LARGE {
 		t.Errorf("the entry of %s is %v, want error TOO_LARGE", tooLargePath, m)
 	}
 	if m := moves[1]; m.GetError() != 0 || m.GetMove().GetTo() == "" {

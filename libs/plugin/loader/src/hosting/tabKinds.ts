@@ -1,6 +1,6 @@
 /** A tab kind: the state its tabs hold, and the operations a kind may request from the window. */
 import type { Component } from 'vue'
-import type { Result } from '@numen/core-client'
+import type { Result } from '@numen/result'
 import type { JsonValue, Selector, TabPlacement, TextRange } from '@numen/plugin-sdk'
 
 /**
@@ -17,7 +17,7 @@ export type SourceReader = (
  * The target of a command issued against one tab: the note the tab represents,
  * and the file a run is issued against. A kind with neither returns an empty target.
  */
-export interface TabTarget {
+interface TabTarget {
   readonly path?: string
   readonly title?: string
   readonly file?: string

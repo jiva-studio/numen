@@ -9,14 +9,16 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/internal/transport"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-// SearchClient works the search index and the search floor through HostSearchService.
+// SearchClient works the search index and the search floor through HostSearchService and SearchService.
 type SearchClient struct {
-	rpc   numenv1connect.HostSearchServiceClient
-	vault string
+	rpc        numenv1connect.HostSearchServiceClient
+	textSearch numenv1connect.SearchServiceClient
+	vault      string
 }
 
 var (
@@ -28,7 +30,7 @@ var (
 // NewSearchClientFromEnv connects to the host the process was started for. It returns hostcall.ErrNoHost
 // where the host named none.
 func NewSearchClientFromEnv() (*SearchClient, error) {
-	addr, err := hostcall.FromEnv()
+	addr, err := hostcall.ReadEnv()
 	if err != nil {
 		return nil, err
 	}
@@ -36,11 +38,15 @@ func NewSearchClientFromEnv() (*SearchClient, error) {
 }
 
 func NewSearchClient(endpoint hostcall.Endpoint) *SearchClient {
-	return NewSearchClientOver(hostcall.HTTPClient(), endpoint)
+	return newSearchClientOver(transport.GetHTTPClient(), endpoint)
 }
 
-func NewSearchClientOver(httpClient connect.HTTPClient, endpoint hostcall.Endpoint) *SearchClient {
-	return &SearchClient{rpc: numenv1connect.NewHostSearchServiceClient(httpClient, endpoint.BaseURL, endpoint.Options()...)}
+func newSearchClientOver(httpClient connect.HTTPClient, endpoint hostcall.Endpoint) *SearchClient {
+	opts := transport.BuildOptions(endpoint)
+	return &SearchClient{
+		rpc:        numenv1connect.NewHostSearchServiceClient(httpClient, endpoint.BaseURL, opts...),
+		textSearch: numenv1connect.NewSearchServiceClient(httpClient, endpoint.BaseURL, opts...),
+	}
 }
 
 // With returns the client for the vault with the given identity, used as the shown vault is. A call on
@@ -66,37 +72,24 @@ func readSearchCallError(err error) error {
 	return readError(err)
 }
 
-func readSearchError(code v1.HostSearchErrorCode) error {
+func readSearchError(code v1.ErrorCode) error {
 	switch code {
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED:
+	case v1.ErrorCode_ERROR_CODE_UNSPECIFIED:
 		return nil
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_VAULT:
+	case v1.ErrorCode_ERROR_CODE_NO_VAULT:
 		return ErrNoVault
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_MODEL:
+	case v1.ErrorCode_ERROR_CODE_NO_MODEL:
 		return ErrNoModel
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_RECIPE_MISMATCH:
+	case v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH:
 		return ErrRecipeMismatch
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_INVALID_FLOOR:
-		return ErrInvalidFloor
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_LIMIT_EXCEEDED:
+	case v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED:
 		return ErrLimitExceeded
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_EMBEDDING_FAILED:
+	case v1.ErrorCode_ERROR_CODE_UNAVAILABLE:
 		return ErrEmbeddingFailed
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_INVALID_QUERY:
+	case v1.ErrorCode_ERROR_CODE_INVALID:
 		return ErrInvalidQuery
-	default:
-		return readSearchRunError(code)
-	}
-}
-
-func readSearchRunError(code v1.HostSearchErrorCode) error {
-	switch code {
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_SEARCH_NOT_FOUND:
+	case v1.ErrorCode_ERROR_CODE_NOT_FOUND:
 		return ErrSearchNotFound
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_TOO_MANY_SEARCHES:
-		return ErrTooManySearches
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_INVALID_PAGE_TOKEN:
-		return ErrInvalidPageToken
 	default:
 		return fmt.Errorf("host: rejected with code %s", code)
 	}
@@ -200,7 +193,7 @@ func (c *SearchClient) SearchText(ctx context.Context, query SearchResultQuery) 
 	for i, kind := range query.Kinds {
 		kinds[i] = string(kind)
 	}
-	res, err := c.rpc.SearchText(ctx, newSearchRequest(c, &v1.HostSearchServiceSearchTextRequest{
+	res, err := c.textSearch.SearchText(ctx, newSearchRequest(c, &v1.SearchTextRequest{
 		Query: query.Query, Limit: clampInt32(query.Limit), ResultsPerSource: clampInt32(query.ResultsPerSource),
 		Kinds: kinds, PathPrefix: query.PathPrefix,
 	}))
@@ -284,6 +277,9 @@ func (c *SearchClient) SetSearchFloor(ctx context.Context, recipe string, floor 
 	res, err := c.rpc.SetSearchFloor(ctx, newSearchRequest(c, &v1.SetSearchFloorRequest{Recipe: recipe, Floor: floor}))
 	if err != nil {
 		return readSearchCallError(err)
+	}
+	if res.Msg.GetError() == v1.ErrorCode_ERROR_CODE_INVALID {
+		return ErrInvalidFloor
 	}
 	return readSearchError(res.Msg.GetError())
 }

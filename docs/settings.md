@@ -1,3 +1,4 @@
+| `disableDmabufRenderer` | Linux only: draw the window through ordinary memory instead of GPU buffers (DMABUF). On by default. It avoids drawing faults, such as flicker and stale frames, that some graphics drivers and webview versions show, at the cost of a little more processor time on large repaints. numen reads it before the webview starts, so a change applies after a restart. It sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` for the process; a value of that variable already in the environment stands. |
 # Settings
 
 Settings are stored in one JSON file named `numen.json` in the folder where this desktop keeps a person's configuration — `~/.config/numen/` on Linux, `~/Library/Application Support/numen/` on macOS, `%AppData%\numen\` on Windows. A run that finds no file writes one containing the settings that run is using, so the settings a person edits are the ones in effect.
@@ -54,7 +55,7 @@ A theme that sets `color-scheme` provides one variant, and `mode` has no effect 
 
 Choosing a theme, light or dark, or either size writes the matching field to this file — each is a separate command in the command palette. The file is read as an object, the named fields are set, and it is written back, so a key this build does not know is preserved. A file that does not parse is not written.
 
-How many headings of a note a node shows is `headingLimit` of the Plex Headings plugin, `md.numen.views.plex.headings`, stored in the object of that plugin. Which notes linked in the text the plex shows is `references` of the Plex Graph plugin: `off`, `outgoing`, `incoming` or `both`, `both` unless it names another. Whether every line that joins a note is highlighted while the pointer is over the note is `highlightLinks` of the same plugin, on unless it is set to false. How many notes related to the notes of the plex are named over and under them is `namesPerNote` of the plugin Plex Related Names, `md.numen.views.plex.related.names`; the names are shown while the plugin is enabled. Whether an arrow before each name shows how its note is related is `showRelationArrows` of the same plugin, on unless it is set to false.
+How many headings of a note a node shows is `headingLimit` of the Plex Headings Dropdown plugin, `md.numen.views.plex.headings.dropdown`, stored in the object of that plugin. Which notes linked in the text the plex shows is `references` of the Plex Graph plugin: `off`, `outgoing`, `incoming` or `both`, `both` unless it names another. Whether every line that joins a note is highlighted while the pointer is over the note is `highlightLinks` of the same plugin, on unless it is set to false. Whether a note made from the plex becomes the note in the middle is `activateCreated` of the same plugin, on unless it is set to false; whether a note linked from the plex does is `activateLinked`, off unless it is set to true. How many notes related to the notes of the plex are named over and under them is `namesPerNote` of the plugin Plex Related Names, `md.numen.views.plex.related.names`; the names are shown while the plugin is enabled. Whether an arrow before each name shows how its note is related is `showRelationArrows` of the same plugin, on unless it is set to false.
 
 ## Editor
 
@@ -134,6 +135,26 @@ Typing a new `# Heading` into a note does not rename its file. A save writes the
 
 `Sync title and filename` is a command in the palette, made from this declaration. Choosing `On` or `Off` writes this field, and the next rename uses the value written.
 
+## Where new vaults go
+
+`app.vaults.folder` is the folder in which the folder of a vault opened from the cloud is made, named after the vault.
+
+```json
+{
+  "app": {
+    "vaults": {
+      "folder": ""
+    }
+  }
+}
+```
+
+|          |                                                                                                                                                                         |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `folder` | an absolute path. Empty means the Documents folder of the system: `~/Documents` on macOS, the folder `XDG_DOCUMENTS_DIR` names in `user-dirs.dirs` on Linux (`~/Documents` without it) and the Documents known folder on Windows. |
+
+The window that adds a vault by hand does not start in this folder.
+
 ## Performance profiles
 
 `app.performance` sets how much of the machine the core's CPU-bound work and the Go runtime use. Settings of a plugin's own work, such as OCR or embedding, are that plugin's settings.
@@ -142,7 +163,8 @@ Typing a new `# Heading` into a note does not rename its file. A save writes the
 {
   "app": {
     "performance": {
-      "profile": "balanced"
+      "profile": "balanced",
+      "disableDmabufRenderer": true
     }
   }
 }
@@ -151,6 +173,7 @@ Typing a new `# Heading` into a note does not rename its file. A save writes the
 |           |                                                                                                                                                  |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `profile` | the workload profile: `eco`, `low`, `balanced` (default), `high` or `maximum`. Any other value is ignored, with a notice, and `balanced` stands. |
+| `disableDmabufRenderer` | Linux only: draw the window through ordinary memory instead of GPU buffers (DMABUF); `true` by default. It avoids drawing faults, such as flicker and stale frames, that some graphics drivers and webview versions show, at the cost of a little more processor time on large repaints. numen reads it before the webview starts, so a change applies after a restart. It sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` for the process; a value of that variable already in the environment stands. |
 
 ### Hardware adaptation
 
@@ -232,9 +255,13 @@ The plugin reaches a model through the rows of its setting `connections`: up to 
 
 How a link's address is fetched is set by the Media Importer plugin's settings, in the object `md.numen.tools.media.importer`: `ytDlp` and `ffmpeg`, the paths of the programs (empty is the one on `PATH`); `captions`, the languages captions are taken in, best first, separated by commas; `automaticCaptions`, whether captions a machine wrote are used where a site publishes none (on); and `copyMaxSizeMb`, the maximum size in megabytes of a copy of a video (500, and 0 is no limit). What is stored, and where, is [Importing an address](importing.md).
 
+## Templates
+
+The Templates plugin, `md.numen.tools.templates`, has one setting, `templates`, the masks of the paths that are templates, separated by commas (`Templates/**, **/*.template.md`). A mask with a `..` segment is ignored, and a value with no mask left is read as the default. How a template is written and used is [Templates](templates.md).
+
 ## Which agent answers
 
-The agent chat answers through connections, as every other plugin that needs a service. The page of the plugin `md.numen.views.agent.chat` has the setting `connections` with the operation `acp.task`: one row for each agent to try, in order. A row names a connection of an agent type: `md.numen.agents.claude/claude-code`, `md.numen.agents.codex/codex`, `md.numen.agents.antigravity/antigravity`, `md.numen.agents.acp/acp` (any program that implements the Agent Client Protocol, by its `program` field) or `md.numen.agents.numen/numen`, and the model and the reasoning level the program offers. With no row the chat says that no agent is set up and offers the page. The flashcard review has a setting of its own, `agentConnections`, for the agent it asks about a card. What an agent may request from a vault is in [Agents](agents.md).
+The agent chat answers through connections, as every other plugin that needs a service. The page of the plugin `md.numen.views.agent.chat` has the setting `connections` with the operation `acp.task`: one row for each agent to try, in order. A row names a connection of an agent type: `md.numen.agents.claude/claude-code`, `md.numen.agents.codex/codex`, `md.numen.agents.antigravity/antigravity`, `md.numen.agents.acp/acp` (any program that implements the Agent Client Protocol, by its `program` field) or `md.numen.agents.numen/numen`, and the model and the reasoning level the program offers. With no row the chat says that no agent is set up and offers the page. The flashcard review has no setting for agents: it asks about a card through the agents of the Connections page. What an agent may request from a vault is in [Agents](agents.md).
 
 ```json
 {

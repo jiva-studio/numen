@@ -4,6 +4,31 @@ import type { PluginState } from './state'
 // Stryker disable StringLiteral: interface copy
 const countFiles = (files: number): string => (files === 1 ? '1 file' : `${files} files`)
 
+const PERMISSION_MEANINGS: Readonly<Record<string, string>> = {
+  'vault:read': 'Read your notes, files and tabs.',
+  'vault:write': 'Change your notes and files, and act for you.',
+  'vault:manage': 'Add, rename, remove and open vaults, and add a vault only it writes to.',
+  'link:open': 'Open links in your browser.',
+  'index:read': 'Read the titles and the search index of your notes.',
+  'search:policy': 'Read and change how strict semantic search is.',
+  'window:focus': 'Bring a note or a file into view, and list the open tabs.',
+  'plugins:read': 'List the running plugins and their health.',
+  'logs:read': 'Read the application log.',
+  identity: 'Use the identity of this device to sign in to Numen services.',
+  'identity:link': 'Carry the link of a new device, the removal of a device and the restore of an identity between this device and the sync server.',
+}
+
+const CONNECTION_PERMISSION = 'connections:use:'
+
+/** What a plugin can do with a permission, in plain words. */
+export const describePermission = (permission: string): string => {
+  const known = PERMISSION_MEANINGS[permission]
+  if (known !== undefined) return known
+  if (permission.startsWith(CONNECTION_PERMISSION))
+    return `Call ${permission.slice(CONNECTION_PERMISSION.length)} through your connections.`
+  return 'Access the app does not describe.'
+}
+
 const PLUGIN_STATES: Readonly<Record<PluginState, string>> = {
   enabled: 'Running',
   disabled: 'Off',
@@ -27,6 +52,7 @@ const CONTRIBUTION_KINDS: Readonly<Record<PluginContributionKind, string>> = {
   listeners: 'Listeners',
   viewCapabilities: 'View capabilities',
   dropHandlers: 'Drop handlers',
+  editorExtensions: 'Editor extensions',
   frameOrigins: 'Frame origins',
   connectionTypes: 'Connection types',
   operations: 'Operations',
@@ -36,6 +62,8 @@ const CONTRIBUTION_KINDS: Readonly<Record<PluginContributionKind, string>> = {
   services: 'Services',
   capabilities: 'Capabilities',
   activationEvents: 'Activation events',
+  searchFunctions: 'Search functions',
+  tools: 'MCP tools',
 }
 
 /** UI copy of the plugin list and the plugin page. */
@@ -74,13 +102,18 @@ export const PLUGIN_WORDS = {
   searchSettingsDetail: 'Reranking, limits and results',
   connections: 'Connections',
   connectionsDetail: 'Services and programs for plugins',
-  licenses: 'Licenses',
-  licensesDetail: 'Subscriptions and license keys',
+  identityAndLicenses: 'Identity and licenses',
+  identityAndLicensesDetail: 'Identity, this device and license keys',
   /** The sections of a plugin page, in the order of its tabs. */
-  pluginTabs: { settings: 'Settings', about: 'About', contributions: 'Contributes', data: 'Data' },
+  pluginTabs: {
+    settings: 'Settings',
+    slots: 'Slots',
+    about: 'About',
+    contributions: 'Contributes',
+    data: 'Data',
+  },
   pluginSections: 'Sections',
   contributionKinds: CONTRIBUTION_KINDS,
-  noSettings: 'This plugin has no settings.',
   noContributions: 'Contributes nothing.',
   noPluginsMatch: (query: string) => `No plugins match “${query}”`,
   noPluginsHint: 'Search by name, description or category, such as agents or readers.',

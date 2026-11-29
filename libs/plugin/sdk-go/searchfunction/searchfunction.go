@@ -78,11 +78,11 @@ func (a Arguments) GetBool(name string) (bool, bool) {
 	return value.BoolValue, true
 }
 
-// Matched are the paths among those asked about for which the function holds. Warning is a text the query
+// MatchResult are the paths among those asked about for which the function holds. Warning is a text the query
 // shows with its results, such as an answer that may be out of date.
 //
 //numen:api
-type Matched struct {
+type MatchResult struct {
 	Paths   []string
 	Warning string
 }
@@ -101,7 +101,7 @@ type Found struct {
 //
 //numen:api
 type Function struct {
-	Match func(ctx context.Context, call Call, paths []string) (Matched, error)
+	Match func(ctx context.Context, call Call, paths []string) (MatchResult, error)
 	Find  func(ctx context.Context, call Call, limit int) (Found, error)
 }
 
@@ -136,7 +136,7 @@ func (r *Registry) Add(name string, f Function) error {
 
 // Mount registers the registry as SearchFunctionService on s.
 func (r *Registry) Mount(s *server.Server) {
-	s.Register(numenv1connect.NewSearchFunctionServiceHandler(handler{registry: r}, s.HandlerOptions()...))
+	s.RegisterAuthenticated(numenv1connect.NewSearchFunctionServiceHandler(handler{registry: r}))
 }
 
 type handler struct {

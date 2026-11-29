@@ -495,7 +495,7 @@ jobs:
         run: |
           # The builder hands what the desktop shows the window as to
           # appstream, which reads the drawing through a loader of its own.
-          .github/scripts/apt-retry.sh --update sudo apt-get install -y flatpak flatpak-builder appstream librsvg2-common
+          .github/scripts/apt-retry.sh --update sudo apt-get install -y --no-install-recommends flatpak flatpak-builder appstream librsvg2-common
           flatpak remote-add --user --if-not-exists \
             flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
@@ -509,7 +509,7 @@ jobs:
           mkdir -p "$staged"
 
           tar xzf "$RUNNER_TEMP"/built/numen_*_linux_amd64.tar.gz \
-            -C "$staged" numen numen-flashcards
+            -C "$staged" numen numen-flashcards plugins
           cp -r "$at/icons" "$staged/"
           cp "$at"/flatpak/* "$staged/"
 
@@ -589,6 +589,8 @@ jobs:
 
           tar xzf "$RUNNER_TEMP"/built/numen_*_linux_amd64.tar.gz -C "$staged"
           mv "$staged/numen" "$staged/numen-flashcards" "$staged/bin/"
+          mkdir -p "$staged/lib/numen"
+          mv "$staged/plugins" "$staged/lib/numen/plugins"
           printf '%s' "$VERSION" > "$staged/version"
 
           cp "$at/numen.desktop" "$at/numen-flashcards.desktop" \
@@ -721,7 +723,7 @@ jobs:
           SHA256: 17debf797a6c737959bc588236e897936ffac1af5f7e515e674ab32f9edfe719
         run: |
           set -euo pipefail
-          .github/scripts/apt-retry.sh --update sudo apt-get install -y nsis
+          .github/scripts/apt-retry.sh --update sudo apt-get install -y --no-install-recommends nsis
           curl --proto '=https' --tlsv1.2 -sfSL "$WEBVIEW2" -o "$RUNNER_TEMP/webview2.exe"
           echo "$SHA256  $RUNNER_TEMP/webview2.exe" | sha256sum -c -
 

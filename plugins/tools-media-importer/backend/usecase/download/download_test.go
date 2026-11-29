@@ -134,7 +134,7 @@ func TestEmptyDownloaderRejectsAllOperationsWithNoTool(t *testing.T) {
 	if _, err := empty.Download(t.Context(), "https://example.com", fetch.MediaVideo, io.Discard); !errors.Is(err, ErrNoTool) {
 		t.Errorf("Download error = %v, want ErrNoTool", err)
 	}
-	if _, err := empty.playerFor("https://example.com"); !errors.Is(err, ErrNoTool) {
+	if _, err := empty.findPlayer("https://example.com"); !errors.Is(err, ErrNoTool) {
 		t.Errorf("playerFor error = %v, want ErrNoTool", err)
 	}
 }
@@ -208,5 +208,21 @@ func TestPagesProviderGetsTheArticleText(t *testing.T) {
 	empty := fakeWeb{page: "<html><head><title>Empty</title></head><body>   </body></html>"}
 	if _, err := NewPages(empty).GetText(t.Context(), "https://example.com/post", fetch.PreferredCaptions{}); !errors.Is(err, fetch.ErrNothingDownloaded) {
 		t.Errorf("GetText(empty prose) = %v, want fetch.ErrNothingDownloaded", err)
+	}
+}
+
+type certificateRunner struct{ stubRunner }
+
+func (certificateRunner) Run(context.Context, []string, []string, io.Writer, ...string) ([]byte, string, error) {
+	return nil, "ERROR: [youtube] x: Unable to download webpage: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed", errors.New("exit status 1")
+}
+
+func TestRunNamesAnUntrustedCertificate(t *testing.T) {
+	_, err := run(t.Context(), &certificateRunner{}, program{command: []string{"yt-dlp"}}, nil)
+	if err == nil || !strings.Contains(err.Error(), "does not trust the certificate") || !strings.Contains(err.Error(), "CERTIFICATE_VERIFY_FAILED") {
+		t.Fatalf("error = %v", err)
+	}
+	if _, err := run(t.Context(), &stubRunner{runErr: errors.New("exit status 1")}, program{command: []string{"yt-dlp"}}, nil); err == nil || strings.Contains(err.Error(), "certificate") {
+		t.Fatalf("error = %v", err)
 	}
 }

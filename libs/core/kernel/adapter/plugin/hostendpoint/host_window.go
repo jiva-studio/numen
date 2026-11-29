@@ -3,12 +3,11 @@ package hostendpoint
 import (
 	"context"
 	"errors"
-	"fmt"
-	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"io/fs"
-	"math"
 	"net/http"
 	"slices"
+
+	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 
 	"connectrpc.com/connect"
 
@@ -18,7 +17,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 // windowEndpoint serves HostWindowService for the plugins that call the host.
@@ -29,20 +27,20 @@ type windowEndpoint struct {
 var _ numenv1connect.HostWindowServiceHandler = (*windowEndpoint)(nil)
 
 func (e *windowEndpoint) begin(header http.Header) (WindowControl, error) {
-	if _, err := e.endpoint.Authorize(header.Get("Authorization"), manifest.PermissionWindowFocus); err != nil {
+	if _, err := e.endpoint.Authenticate(header.Get("Authorization")); err != nil {
 		return nil, err
 	}
 	return e.endpoint.callers.Lent.GetPluginWindow(), nil
 }
 
-func mapWindowError(ctx context.Context, err error) (v1.HostWindowErrorCode, error) {
+func mapWindowError(ctx context.Context, err error) (v1.ErrorCode, error) {
 	switch {
 	case err == nil:
-		return v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_UNSPECIFIED, nil
+		return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
 	case errors.Is(err, plugin.ErrNoWindow):
-		return v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NO_WINDOW, nil
+		return v1.ErrorCode_ERROR_CODE_NO_WINDOW, nil
 	case errors.Is(err, fs.ErrNotExist):
-		return v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NOT_FOUND, nil
+		return v1.ErrorCode_ERROR_CODE_NOT_FOUND, nil
 	case errors.Is(err, plugin.ErrTabNotShown):
 		return 0, connect.NewError(connect.CodeDeadlineExceeded, err)
 	case errors.Is(err, plugin.ErrInvalidFocus):
@@ -61,7 +59,7 @@ func (e *windowEndpoint) FocusNote(
 		return nil, err
 	}
 	if window == nil {
-		return connect.NewResponse(&v1.FocusNoteResponse{Error: v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NO_WINDOW}), nil
+		return connect.NewResponse(&v1.FocusNoteResponse{Error: v1.ErrorCode_ERROR_CODE_NO_WINDOW}), nil
 	}
 	ref, err := window.FocusNote(ctx, req.Msg.GetPath())
 	code, err := mapWindowError(ctx, err)
@@ -79,17 +77,12 @@ func (e *windowEndpoint) FocusFile(
 		return nil, err
 	}
 	if window == nil {
-		return connect.NewResponse(&v1.FocusFileResponse{Error: v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NO_WINDOW}), nil
+		return connect.NewResponse(&v1.FocusFileResponse{Error: v1.ErrorCode_ERROR_CODE_NO_WINDOW}), nil
 	}
 	spans := req.Msg.GetSpans()
 	ranges := make([]domain.ByteRange, 0, len(spans))
 	for _, span := range spans {
-		start, end := int64(span.GetStart()), int64(span.GetStart())+int64(span.GetLength())
-		if end > math.MaxInt32 {
-			return nil, connect.NewError(connect.CodeInvalidArgument,
-				fmt.Errorf("the passage at %d with length %d exceeds the 32-bit offsets of the window", start, span.GetLength()))
-		}
-		ranges = append(ranges, domain.ByteRange{Start: int(start), End: int(end)})
+		ranges = append(ranges, domain.ByteRange{Start: int(span.GetStart()), End: int(span.GetEnd())})
 	}
 	code, err := mapWindowError(ctx, window.FocusFile(ctx, req.Msg.GetPath(), ranges))
 	return connect.NewResponse(&v1.FocusFileResponse{Error: code}), err
@@ -103,7 +96,7 @@ func (e *windowEndpoint) ReadOpenTabs(
 		return nil, err
 	}
 	if window == nil {
-		return connect.NewResponse(&v1.HostWindowServiceReadOpenTabsResponse{Error: v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NO_WINDOW}), nil
+		return connect.NewResponse(&v1.HostWindowServiceReadOpenTabsResponse{Error: v1.ErrorCode_ERROR_CODE_NO_WINDOW}), nil
 	}
 	open, err := window.ReadOpenTabs(ctx)
 	code, err := mapWindowError(ctx, err)
@@ -125,7 +118,7 @@ func (e *windowEndpoint) ActivateTab(
 		return nil, err
 	}
 	if window == nil {
-		return connect.NewResponse(&v1.ActivateTabResponse{Error: v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NO_WINDOW}), nil
+		return connect.NewResponse(&v1.ActivateTabResponse{Error: v1.ErrorCode_ERROR_CODE_NO_WINDOW}), nil
 	}
 	id := req.Msg.GetTabId()
 	open, err := window.ActivateTab(ctx, id)
@@ -135,7 +128,7 @@ func (e *windowEndpoint) ActivateTab(
 	}
 	index := slices.IndexFunc(open.Tabs, func(tab windowdomain.Tab) bool { return tab.ID == id })
 	if index < 0 {
-		return connect.NewResponse(&v1.ActivateTabResponse{Error: v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NOT_FOUND}), nil
+		return connect.NewResponse(&v1.ActivateTabResponse{Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND}), nil
 	}
 	return connect.NewResponse(&v1.ActivateTabResponse{
 		Tab:      convertTabToWire(open.Tabs[index]),

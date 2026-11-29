@@ -22,9 +22,35 @@ import {
 
 const CORE_MODULE = `${GO_MODULE_ROOT}libs/core/kernel`
 
+/** The file of the protocol library that declares the version of the plugin protocol. */
+const PROTOCOL_VERSION_FILE = path.join(REPO_ROOT, 'libs', 'shared', 'protocol', 'version.go')
+
+/** The plugin protocol version the Go source `text` declares as `PluginProtocolVersion`. */
+export function readPluginProtocolVersion(text) {
+  const match = /^const PluginProtocolVersion = (\d+)$/m.exec(text)
+  if (match === null) throw new Error('PluginProtocolVersion is not declared as a number')
+  return Number(match[1])
+}
+
+/** The plugins whose manifest names a protocol other than `expected`. */
+export function findProtocolMismatches(manifests, expected) {
+  return manifests
+    .filter((one) => one.manifest.protocol !== expected)
+    .map((one) => `${one.name}: protocol ${one.manifest.protocol}, want ${expected}`)
+}
+
 export function verifyPluginsStatic() {
   const pluginsDir = path.join(MODULES_DIR, 'plugins')
-  readPluginManifests(pluginsDir)
+  const manifests = readPluginManifests(pluginsDir)
+  const mismatches = findProtocolMismatches(
+    manifests,
+    readPluginProtocolVersion(fs.readFileSync(PROTOCOL_VERSION_FILE, 'utf8')),
+  )
+  if (mismatches.length > 0) {
+    throw new Error(
+      'Plugin manifest names another plugin protocol version:\n' + mismatches.join('\n'),
+    )
+  }
 
   const commandMismatches = findPluginCommandMismatches(pluginsDir)
   if (commandMismatches.length > 0) {
@@ -58,8 +84,8 @@ const PLUGIN_PACKAGES = [SDK_PACKAGE, '@numen/ui']
 /** A build configuration file, which may name the build entries a package declares. */
 const BUILD_CONFIGURATION = /\.config\.[cm]?[jt]s$/
 
-/** The entry a plugin file may not name: `testing` is the test entry a package declares, a stylesheet is an asset. */
-const TEST_ENTRY = './testing'
+/** The test entries a package declares; a plugin file may name them. */
+const TEST_ENTRIES = ['./testing', './contracts/testing']
 
 /**
  * The entry of the contracts between plugins. The main entry of the SDK may not re-export them (the
@@ -92,7 +118,7 @@ export function findPluginEntryViolations(files, exportsByPackage) {
       }
       const targetPath = typeof target === 'string' ? target : JSON.stringify(target)
       const isAllowed =
-        entry === TEST_ENTRY ||
+        TEST_ENTRIES.includes(entry) ||
         (entry === CONTRACTS_ENTRY && name === SDK_PACKAGE) ||
         /\.css\b/.test(targetPath) ||
         BUILD_CONFIGURATION.test(path.basename(file))
@@ -234,6 +260,12 @@ export const USECASE_SDK_PACKAGES = [
   'tools',
 ]
 
+/**
+ * The shared libraries a use case may import. `identity` supplies keys and the device chain.
+ * A use case reaches the Sync server and blob cipher through ports.
+ */
+export const USECASE_SHARED_PACKAGES = [`${GO_MODULE_ROOT}libs/shared/identity`]
+
 /** Whether `value` is a standard library import: its first element names no host. */
 const isStandardImport = (value) => !value.split('/')[0].includes('.')
 
@@ -249,6 +281,11 @@ function getOwnBackendPath(value, plugin) {
 /** Whether a backend path names a domain package: `domain/...` or a top-level package that is not a layer. */
 const isDomainPath = (inner) => !BACKEND_LAYER_PACKAGES.includes(inner.split('/')[0])
 
+const SYNC_PROTOCOL_MODULE = `${GO_MODULE_ROOT}libs/shared/syncprotocol`
+const isSyncProtocolClient = (value) =>
+  value === `${SYNC_PROTOCOL_MODULE}/client` ||
+  value === `${SYNC_PROTOCOL_MODULE}/gen/numen/sync/v1/syncv1connect`
+
 /** The technology folder of an adapter path (`internal/adapter/engine/onnx` gives `internal/adapter/engine/`). */
 const getAdapterTechnology = (inner) =>
   `${ADAPTER_FOLDER}${inner.slice(ADAPTER_FOLDER.length).split('/')[0]}/`
@@ -260,6 +297,7 @@ function isAllowedUseCaseImport(value, plugin) {
   const sdk = `${GO_MODULE_ROOT}${SDK_GO_DIR}/`
   if (value.startsWith(sdk))
     return USECASE_SDK_PACKAGES.includes(value.slice(sdk.length).split('/')[0])
+  if (USECASE_SHARED_PACKAGES.includes(value)) return true
   const inner = getOwnBackendPath(value, plugin)
   if (inner === undefined) return false
   return inner === 'ports' || inner.startsWith('ports/') || isDomainPath(inner)
@@ -281,11 +319,12 @@ function isAllowedAdapterImport(value, plugin, adapterPath) {
 /**
  * Finds the imports that run against the layers of a plugin backend. Each layer has an allow list:
  * - a use case (`backend/usecase/...`) imports its plugin's `ports` and domain packages, the standard library packages
- *   of `USECASE_STANDARD_IMPORTS`, the SDK packages of `USECASE_SDK_PACKAGES` and third-party modules; never another use
+ *   of `USECASE_STANDARD_IMPORTS`, the SDK packages of `USECASE_SDK_PACKAGES`, the shared libraries of `USECASE_SHARED_PACKAGES` and third-party modules; never another use
  *   case, `api`, `wire`, `service`, `engine` or an adapter;
  * - an adapter (`backend/internal/adapter/<technology>/...`) imports, of its own backend, the `ports`, the domain, the
  *   use case package that declares the interface it satisfies and the packages of its own technology folder; never
  *   `api`, `wire`, `service`, `engine` or another technology's adapter.
+ * Sync protocol clients belong in adapters. A domain package imports neither client package.
  * The other packages have a deny list: an inner package (below `service` and `wire`) imports no `service`, `engine` or
  * `wire`; a `wire` package imports no `service`, `engine` or adapter. `wire` is the layer between `service` and `api`,
  * the domain, the use cases and the ports: the service imports it, it imports them, nothing below imports it.
@@ -303,7 +342,7 @@ export function findPluginBackendLayerInversions(files) {
         if (!isAllowedUseCaseImport(value, plugin))
           refuse(
             line,
-            `use case ${dir} imports ${value} in plugins/${plugin}; a use case imports its plugin's ports and domain, the standard library that reaches no machine, the SDK's domain types and clients, and third-party modules`,
+            `use case ${dir} imports ${value} in plugins/${plugin}; a use case imports its plugin's ports and domain, the standard library that reaches no machine, the SDK's domain types and clients, the pure shared libraries and third-party modules`,
           )
       }
       continue
@@ -320,6 +359,7 @@ export function findPluginBackendLayerInversions(files) {
     }
     const isWire = subpkg === WIRE_BACKEND_PACKAGE
     if (!isWire && NON_INNER_BACKEND_PACKAGES.includes(subpkg)) continue
+    const isDomain = isDomainPath(subpkg)
     const forbidden = isWire
       ? (value) =>
           OUTER_BACKEND_PACKAGES.some((outer) => isBackendPackageImport(value, outer)) ||
@@ -329,7 +369,12 @@ export function findPluginBackendLayerInversions(files) {
             isBackendPackageImport(value, outer),
           )
     for (const { line, value } of imports) {
-      if (forbidden(value))
+      if (isDomain && isSyncProtocolClient(value))
+        refuse(
+          line,
+          `domain package ${dir} imports ${value} in plugins/${plugin}. Sync protocol clients belong in adapters`,
+        )
+      else if (forbidden(value))
         refuse(
           line,
           `${isWire ? 'wire' : 'inner'} package backend/${subpkg} imports ${value} in plugins/${plugin}, against the direction service, wire, then api, domain, usecase and ports`,
@@ -349,7 +394,7 @@ export function verifyPluginBackendInternalLayers() {
   requireMatches('plugin use case source files', countFiles('backend/usecase/'))
   requireMatches('plugin adapter source files', countFiles(`backend/${ADAPTER_FOLDER}`))
   failOnFindings(
-    'Plugin backend package imports against the layers: a use case or an adapter imports a package off its allow list; an inner package imports service, engine or wire; wire imports service, engine or an adapter',
+    'Plugin backend package imports against the layers: a use case or an adapter imports a package off its allow list; a domain package imports a Sync protocol client; an inner package imports service, engine or wire; wire imports service, engine or an adapter',
     findPluginBackendLayerInversions(files),
   )
 }

@@ -6,7 +6,7 @@ import { computed } from 'vue'
 import { X } from '@lucide/vue'
 import { Button, Tooltip, useTooltip } from '@numen/ui'
 import type { BackgroundTask } from '@numen/plugin-sdk'
-import { orderTasks } from '../lib/summary'
+import { sortTasks } from '../lib/summary'
 import { WORDS as words } from '../lib/words'
 import TaskItem from './TaskItem.vue'
 
@@ -26,7 +26,7 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const closeTip = useTooltip()
-const taskList = computed(() => orderTasks(props.tasks))
+const taskList = computed(() => sortTasks(props.tasks))
 </script>
 
 <template>
@@ -97,7 +97,7 @@ const taskList = computed(() => orderTasks(props.tasks))
   overflow: hidden;
 }
 
-.task-popover__header {
+.task-popover .task-popover__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -106,24 +106,24 @@ const taskList = computed(() => orderTasks(props.tasks))
   border-bottom: 1px solid var(--numen-rule);
 }
 
-.task-popover__title {
+.task-popover .task-popover__title {
   font-size: var(--numen-text-2);
   font-weight: 600;
   color: var(--numen-ink);
 }
 
-.task-popover__close-btn {
+.task-popover .task-popover__close-btn {
   width: var(--close-size);
   height: var(--close-size);
   padding: 0;
   color: var(--numen-hushed);
 }
 
-.task-popover__close-btn:hover {
+.task-popover .task-popover__close-btn:hover {
   color: var(--numen-ink);
 }
 
-.task-popover__body {
+.task-popover .task-popover__body {
   padding: var(--body-pad);
   overflow-y: auto;
   display: flex;
@@ -131,7 +131,7 @@ const taskList = computed(() => orderTasks(props.tasks))
   gap: var(--body-gap);
 }
 
-.task-popover__empty {
+.task-popover .task-popover__empty {
   padding: var(--empty-pad-block) var(--empty-pad-inline);
   text-align: center;
   font-size: var(--numen-text-2);

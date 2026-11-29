@@ -4,7 +4,7 @@ package numen.v1;
 
 import "google/protobuf/struct.proto";
 import "numen/v1/manifest.proto";
-import "numen/v1/settings.proto";
+import "numen/v1/shared.proto";
 
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
 
@@ -33,32 +33,6 @@ service ProviderConnectionService {
   rpc ListRowOptions(ListRowOptionsRequest) returns (ListRowOptionsResponse);
 }
 
-// ProviderConnectionErrorCode is the reason a served call did not succeed. The zero value is a call
-// that succeeded.
-enum ProviderConnectionErrorCode {
-  PROVIDER_CONNECTION_ERROR_CODE_UNSPECIFIED = 0;
-  // PROVIDER_CONNECTION_ERROR_CODE_NOT_FOUND is a connection that is not in the list.
-  PROVIDER_CONNECTION_ERROR_CODE_NOT_FOUND = 1;
-  // PROVIDER_CONNECTION_ERROR_CODE_NAME_TAKEN is a name another connection has, ignoring case.
-  PROVIDER_CONNECTION_ERROR_CODE_NAME_TAKEN = 2;
-  // PROVIDER_CONNECTION_ERROR_CODE_INVALID_FIELD is a name, a value or an address the type does not
-  // accept; the detail says which.
-  PROVIDER_CONNECTION_ERROR_CODE_INVALID_FIELD = 3;
-  // PROVIDER_CONNECTION_ERROR_CODE_TYPE_UNAVAILABLE is a type that no installed and enabled plugin
-  // provides.
-  PROVIDER_CONNECTION_ERROR_CODE_TYPE_UNAVAILABLE = 4;
-  // PROVIDER_CONNECTION_ERROR_CODE_KEY_STORE_FAILED is a key store that fails or that this machine
-  // does not have.
-  PROVIDER_CONNECTION_ERROR_CODE_KEY_STORE_FAILED = 5;
-  // PROVIDER_CONNECTION_ERROR_CODE_STALE_REVISION is an update that carries an older revision than
-  // the connection has, because another window changed it.
-  PROVIDER_CONNECTION_ERROR_CODE_STALE_REVISION = 6;
-  // PROVIDER_CONNECTION_ERROR_CODE_PROVIDER_UNAVAILABLE is a provider that cannot be started or that
-  // failed; the detail says why, for example that the key was rejected.
-  PROVIDER_CONNECTION_ERROR_CODE_PROVIDER_UNAVAILABLE = 7;
-}
-
-// ProviderConnectionType is a kind of connection one plugin provides.
 message ProviderConnectionType {
   // type_id is the plugin id, a slash and the id the plugin gives the type.
   string type_id = 1;
@@ -66,7 +40,6 @@ message ProviderConnectionType {
   string plugin_name = 3;
   string title = 4;
   string description = 5;
-  // operations are the names of the operations the type serves.
   repeated string operations = 6;
   repeated ManifestConnectionField fields = 7;
   // row_fields are the values a row that names a connection of the type holds besides the connection.
@@ -107,7 +80,6 @@ message ProviderConnectionUse {
   string plugin_name = 2;
   // operations are the operations the setting of rows is used for, such as "llm.chat".
   repeated string operations = 4;
-  reserved 3;
 }
 
 message ListProviderConnectionTypesRequest {}
@@ -136,7 +108,7 @@ message CreateProviderConnectionRequest {
 
 message CreateProviderConnectionResponse {
   ProviderConnection connection = 1;
-  ProviderConnectionErrorCode error = 2;
+  ErrorCode error = 2;
   string detail = 3;
 }
 
@@ -153,7 +125,7 @@ message UpdateProviderConnectionRequest {
 
 message UpdateProviderConnectionResponse {
   ProviderConnection connection = 1;
-  ProviderConnectionErrorCode error = 2;
+  ErrorCode error = 2;
   string detail = 3;
 }
 
@@ -162,7 +134,7 @@ message DeleteProviderConnectionRequest {
 }
 
 message DeleteProviderConnectionResponse {
-  ProviderConnectionErrorCode error = 1;
+  ErrorCode error = 1;
   string detail = 2;
   // removed_uses are the settings whose rows named the connection and were removed with it.
   repeated ProviderConnectionUse removed_uses = 3;
@@ -174,12 +146,11 @@ message ListRowOptionsRequest {
   string field = 2;
   // options are the values the row holds so far.
   map<string, string> options = 3;
-  // operations are the operations the setting of rows is used for.
   repeated string operations = 4;
 }
 
 message ListRowOptionsResponse {
   repeated Option options = 1;
-  ProviderConnectionErrorCode error = 2;
+  ErrorCode error = 2;
   string detail = 3;
 }

@@ -19,7 +19,7 @@ import (
 )
 
 type modelReports struct {
-	numenv1connect.UnimplementedPluginServiceHandler
+	numenv1connect.UnimplementedHostProcessServiceHandler
 	updates  chan []string
 	failNext atomic.Bool
 }
@@ -38,7 +38,7 @@ func (m *modelReports) ReportModelProviders(_ context.Context, req *connect.Requ
 
 func openTestModels(t *testing.T, service *modelReports) (*process.ModelSessions, *server.Server) {
 	t.Helper()
-	_, handler := numenv1connect.NewPluginServiceHandler(service)
+	_, handler := numenv1connect.NewHostProcessServiceHandler(service)
 	host := httptest.NewServer(handler)
 	t.Cleanup(host.Close)
 	address, err := url.Parse(host.URL)

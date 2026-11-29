@@ -2,23 +2,24 @@ package manifest
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
 // FileName is the name of the manifest file in the folder of a plugin.
 const FileName = "manifest.json"
 
-// Discovered is a validated plugin located on disk.
-type Discovered struct {
+// DiscoveredPlugin is a validated plugin located on disk.
+type DiscoveredPlugin struct {
 	Dir      string
 	Manifest Manifest
 }
 
 // FilterByTarget returns only plugins that can run in the target workspace.
-func FilterByTarget(plugins []Discovered, target string) []Discovered {
-	var matched []Discovered
+func FilterByTarget(plugins []DiscoveredPlugin, target string) []DiscoveredPlugin {
+	var matched []DiscoveredPlugin
 	for _, p := range plugins {
-		if p.Manifest.Supports(target) {
+		if p.Manifest.CanTarget(target) {
 			matched = append(matched, p)
 		}
 	}
@@ -51,18 +52,28 @@ const CoreOwnerID = "numen"
 // searchFunctionSpace is the space of the names of query functions.
 const searchFunctionSpace = "searchFunction"
 
+// viewCapabilitySpace is the space of the application view kinds: one plugin draws each.
+const viewCapabilitySpace = "viewCapability"
+
+// slotPointSpace and submenuSpace are the spaces of the names a slot goes by: a slot point and a submenu
+// share one, so no plugin gives a submenu the name of a slot point another declares.
+const (
+	slotPointSpace = "slotPoint"
+	submenuSpace   = "submenu"
+)
+
 // CoreClaims are the contributions the core makes itself: the names of its built-in query functions.
 type CoreClaims struct {
 	SearchFunctions []string
 }
 
-// ListContributionConflicts lists the declarations of tab kinds, readers, search functions and
+// ListContributionConflicts lists the declarations of tab kinds, readers, application view kinds, search functions and
 // license providers that a plugin makes after the core or an earlier plugin of the list already made
 // them. The reader of an id and the tab kind of the name the window gives that reader are one claim,
 // which one plugin may make as both. Two plugins may contribute to one license id unless they give
 // the same provider different productIds or urls. A plugin with a conflict owns nothing, because the
 // host refuses it.
-func ListContributionConflicts(plugins []Discovered, core CoreClaims) []DuplicateContributionError {
+func ListContributionConflicts(plugins []DiscoveredPlugin, core CoreClaims) []DuplicateContributionError {
 	owners := map[string]string{}
 	for _, name := range core.SearchFunctions {
 		owners[searchFunctionSpace+"\x00"+name] = CoreOwnerID
@@ -106,8 +117,28 @@ func collectPluginContributionClaims(
 	for _, reader := range c.Readers {
 		claim("reader", "tab", getReaderTabKind(reader.ID))
 	}
+	for _, capability := range listApplicationViewCapabilities(c.ViewCapabilities) {
+		claim("view capability", viewCapabilitySpace, capability)
+	}
 	for _, f := range c.SearchFunctions.Functions {
 		claim("search function", searchFunctionSpace, f.Name)
+	}
+	claimSlotName := func(what, space, id string, against ...string) {
+		for _, other := range against {
+			if owner, isOwned := owners[other+"\x00"+id]; isOwned {
+				conflicts = append(conflicts, DuplicateContributionError{PluginID: pluginID, OwnerID: owner, What: what, ID: id})
+				return
+			}
+		}
+		pending[space+"\x00"+id] = true
+	}
+	for _, point := range c.SlotPoints {
+		claimSlotName("slot point", slotPointSpace, point.Slot, slotPointSpace, submenuSpace)
+	}
+	for _, entry := range c.Slots {
+		if entry.Submenu != "" {
+			claimSlotName("submenu", submenuSpace, entry.Submenu, slotPointSpace)
+		}
 	}
 	return pending, conflicts
 }
@@ -175,4 +206,10 @@ func getReaderTabKind(id string) string {
 		return id
 	}
 	return readerTabKindPrefix + id
+}
+
+func listApplicationViewCapabilities(capabilities []string) []string {
+	return slices.DeleteFunc(slices.Clone(capabilities), func(capability string) bool {
+		return !slices.Contains(GetApplicationViewCapabilities(), capability)
+	})
 }

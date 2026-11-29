@@ -126,7 +126,7 @@ func hostOver(t *testing.T, plugins ...testPlugin) *pluginhost.Host {
 			"id": %q, "name": %q, "version": "1.0.0",
 			"capabilities": %s, "permissions": %s,
 			"targets": ["desktop.editor"],
-			"services": ["numen.v1.PluginToolService"], "backend": {"entrypoint": "bin/x"}
+			"backend": {"entrypoint": "bin/x"}
 		}`, one.id, one.id, capabilities, permissions)
 		if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
 			t.Fatal(err)
@@ -147,7 +147,7 @@ func hostOver(t *testing.T, plugins ...testPlugin) *pluginhost.Host {
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
-	host.Supervision.Processes.SetLauncher(func(ctx context.Context, p manifest.Discovered, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(ctx context.Context, p manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		port, isServed := ports[p.Manifest.ID]
 		if !isServed {
 			return nil, nil, errors.New("this plugin cannot be started")
@@ -223,7 +223,7 @@ func TestAPluginListsAndCallsTheToolsOfTheOthersThroughTheHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if denial.Msg.GetError() != v1.ToolErrorCode_TOOL_ERROR_CODE_UNKNOWN_TOOL || len(vault.getRequests()) != 1 {
+	if denial.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND || len(vault.getRequests()) != 1 {
 		t.Errorf("a tool the caller may not run answered %v", denial.Msg)
 	}
 }

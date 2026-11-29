@@ -41,14 +41,13 @@ type Endpoint struct {
 	callers     Callers
 	tasks       taskLeases
 	server      *http.Server
-	port        int
 	serveResult chan error
 	callCount   atomic.Int64
 }
 
 // Open starts serving the host service on the address, which is a
-// free loopback port by default.
-func Open(ctx context.Context, address string, callers Callers) (*Endpoint, error) {
+// free loopback port by default, with the identity calls of accounts.
+func Open(ctx context.Context, address string, callers Callers, accounts AccountCalls) (*Endpoint, error) {
 	if err := checkLoopback(address); err != nil {
 		return nil, err
 	}
@@ -60,21 +59,24 @@ func Open(ctx context.Context, address string, callers Callers) (*Endpoint, erro
 	if !ok {
 		return nil, errors.Join(fmt.Errorf("%w: %s", errNotTCP, listener.Addr()), listener.Close())
 	}
-	endpoint := &Endpoint{callers: callers, port: linked.Port, serveResult: make(chan error, 1)}
+	endpoint := &Endpoint{callers: callers, serveResult: make(chan error, 1)}
 
+	gate := endpoint.newPermissionOption()
 	mux := http.NewServeMux()
-	mux.Handle(numenv1connect.NewHostDependencyServiceHandler(&dependencyEndpoint{endpoint: endpoint}))
-	mux.Handle(numenv1connect.NewHostConnectionServiceHandler(&connectionEndpoint{endpoint: endpoint}))
-	mux.Handle(vault.NewHandler(endpoint, callers.Lent))
-	mux.Handle(numenv1connect.NewHostStoreServiceHandler(&storeEndpoint{endpoint: endpoint}))
-	mux.Handle(numenv1connect.NewHostTextServiceHandler(&textEndpoint{endpoint: endpoint}))
-	mux.Handle(numenv1connect.NewHostQueueServiceHandler(&queueEndpoint{endpoint: endpoint}))
-	mux.Handle(numenv1connect.NewHostSearchServiceHandler(&searchEndpoint{endpoint: endpoint}))
-	mux.Handle(numenv1connect.NewPluginToolServiceHandler(&toolEndpoint{endpoint: endpoint}))
-	mux.Handle(numenv1connect.NewHostWindowServiceHandler(&windowEndpoint{endpoint: endpoint}))
-	mux.Handle(numenv1connect.NewPluginHealthServiceHandler(&healthEndpoint{endpoint: endpoint}))
-	mux.Handle(numenv1connect.NewPluginServiceHandler(&processEndpoint{endpoint: endpoint}))
-	mux.Handle(numenv1connect.NewLogServiceHandler(&logsEndpoint{endpoint: endpoint}))
+	mux.Handle(numenv1connect.NewHostDependencyServiceHandler(&dependencyEndpoint{endpoint: endpoint}, gate))
+	mux.Handle(numenv1connect.NewConnectionCallServiceHandler(newConnectionCalls(endpoint, callers.CallCancels), gate))
+	vault.Mount(mux, endpoint, callers.Lent, gate)
+	mux.Handle(numenv1connect.NewHostAccountServiceHandler(&accountEndpoint{auth: endpoint, calls: accounts}, gate))
+	mux.Handle(numenv1connect.NewHostStoreServiceHandler(&storeEndpoint{endpoint: endpoint}, gate))
+	mux.Handle(numenv1connect.NewHostTextServiceHandler(&textEndpoint{endpoint: endpoint}, gate))
+	mux.Handle(numenv1connect.NewHostQueueServiceHandler(&queueEndpoint{endpoint: endpoint}, gate))
+	mux.Handle(numenv1connect.NewHostSearchServiceHandler(&searchEndpoint{endpoint: endpoint}, gate))
+	mux.Handle(numenv1connect.NewSearchServiceHandler(&searchTextEndpoint{searchEndpoint: searchEndpoint{endpoint: endpoint}}, gate))
+	mux.Handle(numenv1connect.NewPluginToolServiceHandler(&toolEndpoint{endpoint: endpoint}, gate))
+	mux.Handle(numenv1connect.NewHostWindowServiceHandler(&windowEndpoint{endpoint: endpoint}, gate))
+	mux.Handle(numenv1connect.NewPluginHealthServiceHandler(&healthEndpoint{endpoint: endpoint}, gate))
+	mux.Handle(numenv1connect.NewHostProcessServiceHandler(&processEndpoint{endpoint: endpoint}, gate))
+	mux.Handle(numenv1connect.NewLogServiceHandler(&logsEndpoint{endpoint: endpoint}, gate))
 	countingHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		endpoint.callCount.Add(1)
 		defer endpoint.callCount.Add(-1)
@@ -84,7 +86,7 @@ func Open(ctx context.Context, address string, callers Callers) (*Endpoint, erro
 		}
 		mux.ServeHTTP(w, r)
 	})
-	endpoint.server = &http.Server{Handler: countingHandler, ReadHeaderTimeout: hostEndpointHeaderTimeout}
+	endpoint.server = &http.Server{Addr: linked.String(), Handler: countingHandler, ReadHeaderTimeout: hostEndpointHeaderTimeout}
 	go func() {
 		defer close(endpoint.serveResult)
 		// Serve returns http.ErrServerClosed after Close.
@@ -97,7 +99,11 @@ func Open(ctx context.Context, address string, callers Callers) (*Endpoint, erro
 
 // GetPort returns the loopback port the endpoint serves on.
 func (e *Endpoint) GetPort() int {
-	return e.port
+	address, err := netip.ParseAddrPort(e.server.Addr)
+	if err != nil {
+		return 0
+	}
+	return int(address.Port())
 }
 
 // Close stops the endpoint and waits for the calls being served to end, up to
@@ -125,20 +131,9 @@ func (e *Endpoint) getVault(header http.Header) (*vault.Access, error) {
 
 func (e *Endpoint) Authenticate(header string) (string, error) {
 	token, found := strings.CutPrefix(header, bearerPrefix)
-	pluginID, recognized := e.callers.Identity.GetPluginIDByToken(token)
+	pluginID, recognized := e.callers.Activation.GetPluginIDByToken(token)
 	if !found || !recognized {
 		return "", connect.NewError(connect.CodeUnauthenticated, errUnknownCaller)
-	}
-	return pluginID, nil
-}
-
-func (e *Endpoint) Authorize(header, permission string) (string, error) {
-	pluginID, err := e.Authenticate(header)
-	if err != nil {
-		return "", err
-	}
-	if err := e.callers.Identity.CheckPluginPermission(pluginID, permission); err != nil {
-		return "", connect.NewError(connect.CodePermissionDenied, fmt.Errorf("plugin %s: %w", pluginID, err))
 	}
 	return pluginID, nil
 }

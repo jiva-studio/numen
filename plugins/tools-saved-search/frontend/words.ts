@@ -1,3 +1,4 @@
+// Stryker disable StringLiteral: interface copy
 /** Words of the saved search tab. */
 export const WORDS = {
   computing: 'Computing',
@@ -28,6 +29,7 @@ export const WORDS = {
   formatQueryHint: 'Format (Shift+Alt+F)',
   textMethods: [
     {
+      // Stryker restore next-line StringLiteral
       name: 'startsWith',
       summary: 'begins with this text',
       description:

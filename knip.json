@@ -70,6 +70,14 @@
         "@bufbuild/protoc-gen-es"
       ]
     },
+    "libs/shared/result": {
+      "entry": [
+        "src/**/*.test.ts"
+      ],
+      "project": [
+        "src/**/*.ts!"
+      ]
+    },
     "libs/core/client": {
       "entry": [
         "src/**/*.test.ts"
@@ -162,7 +170,7 @@
         "tools/*.mjs!"
       ],
       "project": [
-        "src/**/*.{ts,astro,vue}!",
+        "src/**/*.{ts,astro}!",
         "tools/**/*.mjs!"
       ]
     },
@@ -187,6 +195,7 @@
       ]
     },
     "tests/acceptance/desktop": {
+      "ignoreBinaries": ["go"],
       "ignoreDependencies": [
         "gplint",
         "@fontsource-variable/inter"

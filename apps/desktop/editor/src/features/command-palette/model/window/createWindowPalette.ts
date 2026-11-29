@@ -41,7 +41,7 @@ export interface WindowPaletteDeps {
   readonly plugin: PluginPaletteParts
   readonly searchRequests: ReturnType<typeof createSearchRequests>
   readonly searchOptions: Pick<SearchOptions, 'menu'>
-  readonly getVaultList: CommandsDeps['vaults']
+  readonly vaultLists: Pick<CommandsDeps, 'listVaults' | 'cloudVaults'>
 }
 
 export function createWindowPalette(deps: WindowPaletteDeps) {
@@ -50,9 +50,12 @@ export function createWindowPalette(deps: WindowPaletteDeps) {
   const words = { ...WORDS, ...PALETTE_WORDS }
   const search = useSearch(searchCore, words, { ...deps.searchOptions, getTarget })
   const commands = createCommandPalette({
-    core: { ...searchCore, vaults: deps.getVaultList },
+    core: {
+      ...searchCore,
+      ...deps.vaultLists,
+    },
     words,
-    at: getTarget,
+    getTarget: getTarget,
     knows: deps.knows,
     lists: lists.lists,
     runs: commandDeps.runSupport,

@@ -29,7 +29,7 @@ func NewStore(
 }
 
 // ReadChecked returns the settings in force, or the defaults where the file is not there.
-func (s *Store) ReadChecked() (settingsdomain.Stored, error) {
+func (s *Store) ReadChecked() (settingsdomain.StoredSettings, error) {
 	file, err := s.ReadCheckedFile()
 	if err != nil {
 		return nil, err
@@ -64,7 +64,7 @@ func (s *Store) ReadUncheckedFile() (File, error) {
 }
 
 // ReadUnchecked returns the settings as the file holds them.
-func (s *Store) ReadUnchecked() (settingsdomain.Stored, error) {
+func (s *Store) ReadUnchecked() (settingsdomain.StoredSettings, error) {
 	path, err := s.getPath()
 	if err != nil {
 		return nil, err
@@ -101,18 +101,19 @@ func (s *Store) ReadCheckedAt(path string) (File, error) {
 
 // ReadJSON returns the checked settings as JSON, the path of the file and the version of the state read.
 // The version is taken before the file is read, so it is never newer than the content.
-func (s *Store) ReadJSON() (content, path string, version uint64, err error) {
-	version = s.files.GetVersion()
-	path, err = s.getPath()
+func (s *Store) ReadJSON() (settingsdomain.Snapshot, error) {
+	snapshot := settingsdomain.Snapshot{Version: s.files.GetVersion()}
+	path, err := s.getPath()
 	if err != nil {
-		return "", "", version, err
+		return snapshot, err
 	}
+	snapshot.Path = path
 	target, err := s.ReadCheckedAt(path)
 	if err != nil {
-		return "", path, version, err
+		return snapshot, err
 	}
-	content, err = target.WriteJSON()
-	return content, path, version, err
+	snapshot.Content, err = target.WriteJSON()
+	return snapshot, err
 }
 
 // WriteJSON puts each setting at its path in the file and returns the checked settings as JSON that
@@ -123,7 +124,7 @@ func (s *Store) WriteJSON(entries []settingsdomain.Setting) (content string, ver
 		return "", 0, err
 	}
 	into := DefaultFile()
-	version, err = s.files.SaveVersioned(path, &into, toWrites(entries)...)
+	version, err = s.files.SaveVersioned(path, &into, convertWrites(entries)...)
 	if err != nil {
 		return "", 0, err
 	}
@@ -140,7 +141,7 @@ func (s *Store) WriteJSON(entries []settingsdomain.Setting) (content string, ver
 	return content, version, nil
 }
 
-func toWrites(entries []settingsdomain.Setting) []Setting {
+func convertWrites(entries []settingsdomain.Setting) []Setting {
 	writes := make([]Setting, 0, len(entries))
 	for _, one := range entries {
 		writes = append(writes, Setting{At: one.Path, Written: json.RawMessage(one.JSON)})
@@ -155,7 +156,7 @@ func (s *Store) Write(entries []settingsdomain.Setting) error {
 		return err
 	}
 	into := DefaultFile()
-	err = s.files.Save(path, &into, toWrites(entries)...)
+	err = s.files.Save(path, &into, convertWrites(entries)...)
 	if err == nil {
 		s.files.setLogLevel(into.LogLevel())
 	}
@@ -166,7 +167,7 @@ func (s *Store) Write(entries []settingsdomain.Setting) error {
 type Defaults struct{}
 
 // GetDefaults returns the settings of an unconfigured installation.
-func (Defaults) GetDefaults() settingsdomain.Stored {
+func (Defaults) GetDefaults() settingsdomain.StoredSettings {
 	file := DefaultFile()
 	return &file
 }

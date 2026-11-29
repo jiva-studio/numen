@@ -23,7 +23,7 @@ func newPlugin(t *testing.T, files map[string]string) plugin {
 	t.Helper()
 	v := hosttest.New("garden")
 	for path, content := range files {
-		v.File(path, content)
+		v.WriteFile(path, content)
 	}
 	app, err := service.NewApp(func(id domain.VaultID) tagcache.Vault {
 		return tagcache.Vault{Frontmatter: v.With(id), Feed: v.With(id), Store: v.Store().With(id)}
@@ -110,7 +110,7 @@ func TestAFilesChangedEventReadsTheChangedTagsWithoutATrigger(t *testing.T) {
 		t.Fatalf("the first event stored %s", stored)
 	}
 
-	p.vault.File("a.md", "---\ntags: lake\n---\n")
+	p.vault.WriteFile("a.md", "---\ntags: lake\n---\n")
 	p.deliver(t, "onFilesChanged:garden")
 
 	stored := readStoredTags(t, p)
@@ -121,7 +121,7 @@ func TestAFilesChangedEventReadsTheChangedTagsWithoutATrigger(t *testing.T) {
 
 func TestAnEventOfAnotherKindReadsNothing(t *testing.T) {
 	p := newPlugin(t, map[string]string{"a.md": "---\ntags: river\n---\n"})
-	p.deliver(t, "onIndexChanged:garden")
+	p.deliver(t, hosttest.GetIndexChangedEvent("garden"))
 	if _, err := p.vault.Store().With("garden").Read(t.Context(), tagcache.FileName); err == nil {
 		t.Error("an onIndexChanged event read the tags")
 	}

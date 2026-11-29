@@ -7,7 +7,7 @@
  * steps and does that.
  */
 import type { PaletteGroup, PaletteItem } from '@numen/workbench'
-import type { Vault } from '@/entities/vault'
+import { formatVaultSize, getCloudRowId, type CloudVault, type Vault } from '@/entities/vault'
 import { getPrompt, type PendingStep } from '../../lib/step/step'
 import type { StepRow } from '../../types'
 import type { Words } from '../../words'
@@ -40,15 +40,15 @@ function getArgumentGroup(step: PendingStep, text: string, words: Words): Palett
   const prompt = getPrompt(step)
   const value = text.trim()
   const title = prompt?.title ?? ''
-  const item = (itemTitle: string, action: string): PaletteItem => ({
+  const createItem = (itemTitle: string, action: string): PaletteItem => ({
     id: step.command.id,
     title: itemTitle,
     actions: [{ id: step.command.id, text: action }],
   })
   let items: PaletteItem[] = []
-  if (value) items = [item(`${title}: “${value}”`, words.givesIt)]
+  if (value) items = [createItem(`${title}: “${value}”`, words.givesIt)]
   else if (prompt && !prompt.isRequired)
-    items = [item(`${words.leavesOut} ${title}`, words.leavesOut)]
+    items = [createItem(`${words.leavesOut} ${title}`, words.leavesOut)]
   return { id: 'arguments', title, items, silence: title }
 }
 
@@ -70,9 +70,14 @@ function getRowItem(
 }
 
 function getVaultAside(one: Vault, showingId: string, words: Words): string {
-  if (one.isMissing) return words.gone
-  if (one.id === showingId) return words.current
-  return ''
+  const marks: string[] = []
+  if (one.isMissing) {
+    marks.push(words.gone)
+  } else if (one.id === showingId) {
+    marks.push(words.current)
+  }
+  if (one.isReadOnly) marks.push(words.readOnly)
+  return marks.join(', ')
 }
 
 function getConfirmGroup(
@@ -87,6 +92,9 @@ function getConfirmGroup(
     action = '',
     detail = '',
   }: Partial<ConfirmWords> = step.command.answers ?? {}
+  const { item } = step
+  const asked = item ? `${action} “${item.title}”` : `${action} ${label}`
+  const askedDetail = item?.detail ? `${detail} ${item.detail}`.trim() : detail
   const answers: readonly (readonly [string, PaletteItem])[] = [
     [
       keeps,
@@ -101,8 +109,8 @@ function getConfirmGroup(
       action,
       {
         id: step.command.id,
-        title: `${action} ${label}`,
-        detail,
+        title: asked,
+        detail: askedDetail,
         actions: [{ id: step.command.id, text: action }],
       },
     ],
@@ -198,7 +206,7 @@ export type StepGroupsState = Pick<ViewState, 'words' | 'lists' | 'getStepTitle'
 /** What the groups of the steps that choose a note or a vault read. */
 export type ChoiceGroupsState = Pick<
   ViewState,
-  'words' | 'found' | 'known' | 'showing' | 'isWorking' | 'failureMessage'
+  'words' | 'found' | 'known' | 'showing' | 'isWorking' | 'failureMessage' | 'getCloudVaults'
 >
 
 /** The groups of the steps that ask for a name, an argument, an item or a confirmation. */
@@ -230,7 +238,7 @@ export function createStepGroups(state: StepGroupsState) {
 
 /** The groups of the steps that choose a note or a vault, over what the search found. */
 export function createChoiceGroups(state: ChoiceGroupsState) {
-  const { words, found, known, showing, isWorking, failureMessage } = state
+  const { words, found, known, showing, isWorking, failureMessage, getCloudVaults } = state
 
   const findTabKind = (id: string): string | null => {
     const note = found.value.find((one) => one.path === id)
@@ -253,10 +261,31 @@ export function createChoiceGroups(state: ChoiceGroupsState) {
       failureMessage: failureMessage.value,
     })
 
+  const getCloudGroup = (text: string, step: PendingStep): PaletteGroup | null =>
+    createCloudGroup(getCloudVaults?.() ?? [], step, { text, words })
+
   return {
     getPickingGroup,
     getVaultsGroup,
+    getCloudGroup,
     findTabKind,
     getVaultAside: (one: Vault) => getVaultAside(one, showing.value, words),
   }
+}
+
+function createCloudGroup(
+  cloud: readonly CloudVault[],
+  step: PendingStep,
+  meta: { text: string; words: Words },
+): PaletteGroup | null {
+  const word = meta.text.trim().toLowerCase()
+  const items: PaletteItem[] = cloud
+    .filter((one) => one.name.toLowerCase().includes(word))
+    .map((one) => ({
+      id: getCloudRowId(one.remoteId),
+      title: one.name,
+      detail: formatVaultSize(one.sizeBytes),
+      actions: [{ id: step.command.id, text: step.command.text }],
+    }))
+  return items.length === 0 ? null : { id: 'cloud', title: meta.words.cloud, items }
 }

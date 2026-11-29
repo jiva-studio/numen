@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/jiva-studio/numen/libs/plugin/catalog/searchfunction"
+
 	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -41,6 +43,7 @@ func newContributes(wire *v1.ManifestContributes) (manifest.Contributes, error) 
 		FrameOrigins: wire.GetFrameOrigins(),
 		Commands:     newCommands(wire.GetCommands()),
 		Slots:        newSlots(wire.GetSlots()),
+		SlotPoints:   newSlotPoints(wire.GetSlotPoints()),
 		Handlers:     newHandlers(wire.GetHandlers()),
 		Triggers:     newTriggers(wire.GetTriggers()),
 		TextKinds:    newTextKinds(wire.GetTextKinds()),
@@ -53,6 +56,7 @@ func newContributes(wire *v1.ManifestContributes) (manifest.Contributes, error) 
 		Operations:       newOperations(wire.GetOperations()),
 		SearchFunctions:  newSearchFunctions(wire.GetSearchFunctions()),
 		Licenses:         newLicenses(wire.GetLicenses()),
+		Editor:           newEditor(wire.GetEditor()),
 	}, nil
 }
 
@@ -79,6 +83,14 @@ func newLicenses(wire []*v1.ManifestLicense) []manifest.License {
 			Providers:        providers,
 			OfflineGraceDays: graceDays,
 		})
+	}
+	return out
+}
+
+func newSlotPoints(wire []*v1.ManifestSlotPoint) []manifest.SlotPoint {
+	var out []manifest.SlotPoint
+	for _, one := range wire {
+		out = append(out, manifest.SlotPoint{Slot: one.GetSlot(), Title: one.GetTitle(), Menu: one.GetIsMenu()})
 	}
 	return out
 }
@@ -130,7 +142,7 @@ func newNoteTypes(wire []*v1.ManifestNoteType) ([]manifest.NoteType, error) {
 		}
 		out = append(out, manifest.NoteType{
 			Type:            one.GetType(),
-			Chunks:          one.Chunks,
+			Chunks:          one.HasChunks,
 			Headings:        headings,
 			IDHeadingLevels: levels,
 			IDPattern:       one.GetIdPattern(),
@@ -164,9 +176,30 @@ func newCommands(wire []*v1.ManifestCommand) []manifest.Command {
 			When:       one.GetWhen(),
 			Permission: one.GetPermission(),
 			Arguments:  newCommandArguments(one.GetArguments()),
+			Answers:    newCommandAnswers(one.GetAnswers()),
+			Warns:      newCommandWarns(one.GetWarns()),
 		})
 	}
 	return out
+}
+
+func newCommandAnswers(wire *v1.ManifestCommandAnswers) *manifest.CommandAnswers {
+	if wire == nil {
+		return nil
+	}
+	return &manifest.CommandAnswers{
+		Keeps:          wire.GetKeeps(),
+		RetainedNotice: wire.GetRetainedNotice(),
+		Action:         wire.GetAction(),
+		Detail:         wire.GetDetail(),
+	}
+}
+
+func newCommandWarns(wire *v1.ManifestCommandWarns) *manifest.CommandWarns {
+	if wire == nil {
+		return nil
+	}
+	return &manifest.CommandWarns{Action: wire.GetAction(), Detail: wire.GetDetail(), Back: wire.GetBack()}
 }
 
 func newCommandArguments(wire []*v1.ManifestCommandArgument) []manifest.CommandArgument {
@@ -221,7 +254,6 @@ func newListeners(wire []*v1.ManifestListener) []manifest.Listener {
 			Name:        one.GetName(),
 			Port:        int(one.GetPort()),
 			PortSetting: one.GetPortSetting(),
-			Protocol:    one.GetProtocol(),
 		})
 	}
 	return out
@@ -235,6 +267,14 @@ func newOperations(wire []*v1.ManifestOperation) []manifest.Operation {
 	return out
 }
 
+func newEditor(wire *v1.ManifestEditor) manifest.Editor {
+	var out manifest.Editor
+	for _, one := range wire.GetExtensions() {
+		out.Extensions = append(out.Extensions, manifest.EditorExtension{ID: one.GetId(), Title: one.GetTitle(), Description: one.GetDescription()})
+	}
+	return out
+}
+
 func newDropHandlers(wire []*v1.ManifestDropHandler) []manifest.DropHandler {
 	var out []manifest.DropHandler
 	for _, one := range wire {
@@ -243,15 +283,15 @@ func newDropHandlers(wire []*v1.ManifestDropHandler) []manifest.DropHandler {
 	return out
 }
 
-func newSearchFunctions(wire *v1.ManifestSearchFunctions) manifest.SearchFunctions {
-	out := manifest.SearchFunctions{Version: int(wire.GetVersion())}
+func newSearchFunctions(wire *v1.ManifestSearchFunctions) searchfunction.Set {
+	out := searchfunction.Set{Version: int(wire.GetVersion())}
 	for _, one := range wire.GetFunctions() {
-		var args []manifest.SearchFunctionArg
+		var args []searchfunction.Arg
 		for _, arg := range one.GetArgs() {
-			args = append(args, manifest.SearchFunctionArg{Name: arg.GetName(), Type: manifest.SearchFunctionArgType(arg.GetType())})
+			args = append(args, searchfunction.Arg{Name: arg.GetName(), Type: searchfunction.ArgType(arg.GetType())})
 		}
-		out.Functions = append(out.Functions, manifest.SearchFunction{
-			Name: one.GetName(), Args: args, Level: manifest.SearchFunctionLevel(one.GetLevel()),
+		out.Functions = append(out.Functions, searchfunction.Function{
+			Name: one.GetName(), Args: args, Level: searchfunction.Level(one.GetLevel()),
 			Description: one.GetDescription(), Example: one.GetExample(),
 		})
 	}

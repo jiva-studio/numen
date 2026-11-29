@@ -21,7 +21,7 @@ type FindNames struct {
 }
 
 // NewFindNames creates the search over the names of the index.
-func NewFindNames(matches noteport.NameMatches, tabKinds windowport.TabKinds) *FindNames {
+func NewFindNames(matches NameMatches, tabKinds windowport.TabKinds) *FindNames {
 	return &FindNames{matches: NewGetNameMatches(matches), tabKinds: tabKinds}
 }
 
@@ -49,7 +49,7 @@ func (u *FindNames) Execute(ctx context.Context, v domain.Vault, query string, l
 	for _, m := range found {
 		paths = append(paths, m.Path)
 	}
-	kinds, err := u.tabKinds.Execute(ctx, v, paths)
+	kinds, err := u.tabKinds.ListTabKinds(ctx, v, paths)
 	if err != nil {
 		return NameResults{}, err
 	}
@@ -60,6 +60,7 @@ func (u *FindNames) Execute(ctx context.Context, v domain.Vault, query string, l
 // and the kind of tab it opens in, by path. A source that is not a note is absent from the maps.
 type FindTextOutput struct {
 	Results  []domain.SearchResult
+	Snippets []Snippet
 	Notes    map[string]domain.NoteRef
 	Types    map[string]domain.NoteType
 	TabKinds map[string]string
@@ -67,7 +68,7 @@ type FindTextOutput struct {
 
 // FindText searches the text of a vault in one mode and resolves the notes the search results were read from.
 type FindText struct {
-	finds    resultFinding
+	finds    resultFinder
 	notes    noteport.NoteRefs
 	types    noteport.NoteTypes
 	tabKinds windowport.TabKinds
@@ -93,11 +94,11 @@ func (u *FindText) Execute(ctx context.Context, v domain.Vault, query string, mo
 	if err != nil {
 		return FindTextOutput{}, err
 	}
-	kinds, err := u.tabKinds.Execute(ctx, v, sources)
+	kinds, err := u.tabKinds.ListTabKinds(ctx, v, sources)
 	if err != nil {
 		return FindTextOutput{}, err
 	}
-	return FindTextOutput{Results: found, Notes: notes, Types: types, TabKinds: kinds}, nil
+	return FindTextOutput{Results: found, Snippets: cutSnippets(found, query), Notes: notes, Types: types, TabKinds: kinds}, nil
 }
 
 func getResultPaths(found []domain.SearchResult) []string {
@@ -113,7 +114,7 @@ func getResultPaths(found []domain.SearchResult) []string {
 	return out
 }
 
-// resultFinding searches the text of a vault.
-type resultFinding interface {
+// resultFinder searches the text of a vault.
+type resultFinder interface {
 	Execute(ctx context.Context, v domain.Vault, query string, p Parameters) ([]domain.SearchResult, error)
 }

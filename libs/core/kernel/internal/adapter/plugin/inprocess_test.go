@@ -54,7 +54,7 @@ func newBuiltInManifest(id string, runtimes ...string) []byte {
 		"targets": ["desktop.editor"],
 		"permissions": [],
 		%s
-		"services": ["numen.v1.PluginToolService"], "backend": {"entrypoint": "bin/example"},
+		"backend": {"entrypoint": "bin/example"},
 		"settings": [{"key": "model", "type": "string", "title": "Model", "default": "small-model"}]
 	}`, id, declared)
 }
@@ -256,7 +256,7 @@ func TestAPluginOnDiskThatIsNotBuiltInIsLaunched(t *testing.T) {
 		t.Fatalf("Discover: %v", err)
 	}
 	launched := make(chan string, 1)
-	host.Supervision.Processes.SetLauncher(func(_ context.Context, p manifest.Discovered, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, p manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		launched <- p.Manifest.ID
 		return nil, nil, errors.New("no process in this test")
 	})
@@ -390,7 +390,7 @@ func (newerProtocolLifecycle) Ping(
 	_ context.Context,
 	_ *connect.Request[v1.PingRequest],
 ) (*connect.Response[v1.PingResponse], error) {
-	return connect.NewResponse(&v1.PingResponse{Status: "ok", Protocol: manifest.ProtocolVersion + 1}), nil
+	return connect.NewResponse(&v1.PingResponse{Protocol: manifest.ProtocolVersion + 1}), nil
 }
 
 func TestABuiltInPluginThatUsesAnotherProtocolIsRefused(t *testing.T) {

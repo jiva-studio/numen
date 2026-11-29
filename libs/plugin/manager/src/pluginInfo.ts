@@ -18,7 +18,7 @@ interface SettingObject {
 
 /** Declarative setting value types exposed by a plugin. */
 export type PluginSettingType =
-  'boolean' | 'string' | 'number' | 'enum' | 'range' | 'file' | 'connections'
+  'boolean' | 'string' | 'number' | 'enum' | 'range' | 'file' | 'connections' | 'list' | 'slots'
 
 /** One value an enum setting can hold, with its display title. */
 export interface PluginSettingOption {
@@ -50,6 +50,7 @@ export interface PluginSettingInfo {
   readonly title: string
   readonly description: string
   readonly details?: string | undefined
+  readonly group?: string | undefined
   readonly default: SettingValue | undefined
   readonly palette?: boolean | undefined
   readonly icon?: string | undefined
@@ -96,6 +97,8 @@ export interface PluginInfo {
   readonly capabilities: readonly string[]
   readonly readers?: readonly PluginReader[]
   readonly settingsViews?: readonly PluginSettingsViewInfo[]
+  readonly settingsTabs?: readonly PluginSettingsTabInfo[]
+  readonly settingGroups?: readonly PluginSettingGroupInfo[]
   readonly contributions?: readonly PluginContribution[]
   readonly isOffByDefault?: boolean
 }
@@ -115,6 +118,7 @@ export type PluginContributionKind =
   | 'listeners'
   | 'viewCapabilities'
   | 'dropHandlers'
+  | 'editorExtensions'
   | 'frameOrigins'
   | 'connectionTypes'
   | 'operations'
@@ -124,6 +128,8 @@ export type PluginContributionKind =
   | 'services'
   | 'capabilities'
   | 'activationEvents'
+  | 'searchFunctions'
+  | 'tools'
 
 /** One section of a manifest with its entries, in the order the manifest declares them. */
 export interface PluginContribution {
@@ -141,8 +147,22 @@ export interface PluginContributionItem {
   readonly keys: string
 }
 
+/** An island of the settings page: the settings that name its id are drawn under its title. */
+export interface PluginSettingGroupInfo {
+  readonly id: string
+  readonly title: string
+}
+
 /** A view a plugin's frontend registers under `id` and the settings form mounts. */
 export interface PluginSettingsViewInfo {
+  readonly id: string
+  readonly title: string
+  readonly page?: string | undefined
+  readonly tab?: string | undefined
+}
+
+/** A tab of the settings page of a plugin besides the default tab "settings". */
+export interface PluginSettingsTabInfo {
   readonly id: string
   readonly title: string
 }

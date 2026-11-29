@@ -4,21 +4,34 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strconv"
 
+	indexnote "github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
+	pluginvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
+	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+	windowconnection "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
+	windowhealth "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/health"
+	windowlicense "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/license"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
+	windowvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/windowstate"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/vaultbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexgeneration"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/tabkind"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
+	vaultusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -26,19 +39,19 @@ import (
 
 // tabKinds are the use cases that name the kind of a file for the tabs of a window.
 type tabKinds struct {
-	files   *file.GetFileKinds
-	chooser file.TabKindChooser
-	list    *file.ListTabKinds
+	files  *file.GetFileKinds
+	choice *plugin.TabKindChoice
+	list   windowport.TabKinds
 }
 
 // OpenWindow opens the registry and the cache, builds the services of the editor window over
 // them, and opens the vault named, or the one shown last when none is named.
-func (c Config) OpenWindow(exec *PluginExecution, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources, ctx context.Context, opening WindowOpening) (*editor.Installation, error) {
+func (c Config) OpenWindow(exec *PluginExecution, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources, ctx context.Context, opening WindowRequest) (*editor.Installation, error) {
 	db, err := c.openIndex(res, ctx)
 	if err != nil {
 		return nil, err
 	}
-	ports, err := c.registry()
+	ports, err := openVaultRegistry(c.RegistryPath)
 	if err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
@@ -57,19 +70,24 @@ func (c Config) openWindow(exec *PluginExecution, prefs *PluginPreferences, endp
 		return nil, errors.Join(err, db.Close())
 	}
 	plugins := openWindowPlugins(install, exec, settingsDeps, vaultDeps, db, newSourceBinding(exec, c.SafeMode, install.Endpoints, res))
-	opened, launch := buildWindow(startup, ctx, plugins, searchDeps, vaultDeps)
+	themes := c.openThemes(settingsDeps, plugins.tasks)
+	pluginServices := servicebridge.Open(exec.Runtime.Activator, exec.Runtime.Resolver, exec.Runtime.Listing)
+	pluginDir := func(id string) (string, bool) { return getPluginDir(exec.Runtime.Resolver, id) }
+	opened, launch := buildWindow(startup, ctx, plugins, searchDeps, vaultDeps, editor.WithThemes(themes), editor.WithPlugins(pluginServices, pluginDir))
+	path, served := theme.NewRoute(themes, opened.page.Gate.CountQuestions())
+	opened.Installation.Mount(editor.NewRoute(path, served))
 	search := newTextSearch(searchDeps, c.machine.ResolvedCompute.Workers)
-	session := windowSearch{index: db, source: launch.source, tasks: plugins.tasks, generations: launch.generations, kinds: plugins.kinds.list}
+	session := windowSearch{index: db, source: launch.source, kinds: plugins.kinds.list}
 	status := editor.SearchTasks{Tasks: opened.page.Window}
 	query := newFindSearchResults(openQueryPorts(install, exec, settingsDeps, vaultDeps), settingsDeps, search, db, launch.source, status.ReportFloorError)
-	runs := newSearchRuns(session, query, exec.Runtime.Resolver, exec.Runtime.Manifests, vaultDeps.Clock)
+	runs := newSearchRuns(plugins.tasks, launch.generations, query, exec.Runtime.Resolver, exec.Runtime.Manifests, vaultDeps.Clock)
 	mountSearch(opened, session, search, install.Endpoints.Lender, vaultDeps.Clock, runs)
-	mountServices(opened, install, exec, settingsDeps, vaultDeps)
+	mountServices(opened, install, exec, settingsDeps, vaultDeps, editor.GetFrameDialog(startup.opening.Frame))
+	mountIdentity(opened, install, vaultDeps, res, editor.GetFrameDialog(startup.opening.Frame))
+	mountKeyFile(opened, res)
 	mountLogs(opened, getLogEntries(res), install, settingsDeps, vaultDeps)
-	if err := opened.Start(ctx, first, launch.server, launch.start, startup.opening.Out); err != nil {
-		return nil, errors.Join(err, launch.closeSource(), db.Close())
-	}
-	return connectWindow(install, exec, vaultDeps, opened, startup, launch.plugins)
+	opened.Start(ctx, first, launch.server, launch.start, startup.opening.Out)
+	return connectWindow(ctx, install, exec, vaultDeps, opened, startup)
 }
 
 func getWindowVersions(c Config, exec *PluginExecution, res *Resources, startup windowStartup) *textVersions {
@@ -80,8 +98,8 @@ func getWindowVersions(c Config, exec *PluginExecution, res *Resources, startup 
 	return newTextVersions(vaultconfig.Options{ServiceDir: c.ServiceDir}, running.Runtime.Listing, GetClock(res), startup.db)
 }
 
-// WindowOpening names the vault to show, the output and the optional editor frame.
-type WindowOpening struct {
+// WindowRequest names the vault to show, the output and the optional editor frame.
+type WindowRequest struct {
 	Named string
 	Out   io.Writer
 	Frame editor.Frame
@@ -91,12 +109,13 @@ type windowRoutes struct {
 	*editor.Installation
 	session *editor.Session
 	page    *editor.PageAccess
+	plugins windowPluginAccess
 }
 
 type windowPluginAccess struct {
 	writeWake indexing.WriteWake
 	notes     hostvault.NoteChanges
-	vaults    windowsession.PluginVaults
+	vaults    pluginvault.ListAccess
 	showTab   windowsession.ShowTab
 }
 
@@ -104,43 +123,48 @@ type windowLaunch struct {
 	start       windowsession.StartWindow
 	server      *editor.FileServer
 	closeSource func() error
-	plugins     windowPluginAccess
-	source      searchsourceport.WatchedSource
+	source      sourceAccess
 	generations *indexgeneration.Generations
 }
 type windowStartup struct {
 	isEditor bool
-	opening  WindowOpening
+	opening  WindowRequest
 	ports    registry.Ports
 	db       *vaultIndex
 }
 
 type windowPlugins struct {
-	source    sourcebridge.Binding
-	tasks     *run.Tasks
-	events    pluginport.PluginEventEmitter
-	vault     windowsession.PluginVaultPath
-	triggers  windowsession.TriggerSource
-	startFeed func(context.Context, domain.Vault) func()
-	kinds     tabKinds
+	source          sourcebridge.Binding
+	tasks           *run.Tasks
+	events          pluginEventEmitter
+	vault           windowsession.PluginVaultPath
+	triggers        windowsession.TriggerSource
+	startFeed       func(context.Context, domain.Vault) func()
+	kinds           tabKinds
+	files           file.FileProvider
+	remoteVaults    vaultusecase.RemoteVaultProvider
+	newVaultsFolder vaultusecase.NewVaultsFolder
 }
 
-func openWindowPlugins(install pluginInstall, exec *PluginExecution, settingsDeps settingsWiring, vaultDeps vaultWiring, db *vaultIndex, source sourcebridge.Binding) windowPlugins {
+func openWindowPlugins(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, db *vaultIndex, source sourcebridge.Binding) windowPlugins {
 	tasks := run.NewTasks()
 	exec.Runtime.SetOnFailureCleared(func(string) { settingsDeps.PluginChanges.Signal() })
-	reportDependencies(exec.Watch.DependencyReporter, tasks, vaultDeps.RecordLog)
-	pluginsOpenPluginWork(install, exec, tasks)
+	reportDependencies(exec.Watch.dependencyReporter, tasks, vaultDeps.RecordLog)
+	openPluginWork(install, exec, tasks)
 	setModelCalls(install, exec, settingsDeps, vaultDeps, run.NewConnectionNoticeTasks(tasks).Execute)
 	return windowPlugins{
 		source: source,
-		tasks:  tasks, events: exec.Runtime.PluginEventEmitter, vault: exec.Runtime.PluginBinding,
+		tasks:  tasks, events: exec.Runtime.pluginEventEmitter, vault: exec.Runtime.pluginBinding,
 		triggers:  getTriggerSource(install, exec, settingsDeps, vaultDeps, db.FrontmatterChanges()),
 		startFeed: getFeedStart(exec, settingsDeps, vaultDeps, db), kinds: newTabKinds(exec, settingsDeps, vaultDeps, db),
+		files:           filebridge.NewProvider(exec.Runtime.Activator, exec.Runtime.Resolver),
+		remoteVaults:    vaultbridge.NewProvider(exec.Runtime.Activator, exec.Runtime.Resolver),
+		newVaultsFolder: settingsadapter.NewNewVaultsFolderReader(func() (settingsadapter.File, error) { return createSettings(settingsDeps) }, settingsDeps.HandleError),
 	}
 }
 
 func buildWindow(
-	s windowStartup, ctx context.Context, plugins windowPlugins, searchDeps vaultIndexPlan, vaultDeps vaultWiring,
+	s windowStartup, ctx context.Context, plugins windowPlugins, searchDeps vaultIndexPlan, vaultDeps vaultParts, pages ...editor.Option,
 ) (*windowRoutes, windowLaunch) {
 	db, opening, ports := s.db, s.opening, s.ports
 	tasks := plugins.tasks
@@ -149,25 +173,25 @@ func buildWindow(
 	// yet is opened all the same: the search item of its plugin shows why, and the source joins search and
 	// indexing once a configuration of its plugin lets it describe itself.
 	embedder, closeEmbedder, why := plugins.source.OpenWatching(ctx)
-	embedding := indexing.NewEmbedding(embedder, embedder, db.ChunkVectors())
+	source := getSourceAccess(embedder)
+	embedding := indexing.NewEmbedding(source.searchSource, source.watcher, db.ChunkVectors())
 	state := editor.NewSession(opening.Frame)
 	page := editor.NewPageAccess(tasks, state)
 	events := &editor.Events{Emit: plugins.events.EmitEvent}
 	state.Runtime.RecordModel(embedding.Describe())
-	generations := newIndexGenerations(vaultDeps.Clock)
+	generations := indexgeneration.New(strconv.FormatInt(vaultDeps.Clock.Now().UnixNano(), 36))
 	indexer := s.newIndexWorker(searchDeps, vaultDeps, &state.Runtime, page.Window, embedding, emitIndexChanged(generations, events))
 	writeWake := indexing.WriteWake(indexer.WakeWrittenVault)
 
 	// A note saved by the user is refreshed in the index before the save returns,
 	// so the vault reflects its content without waiting for the watcher.
-	current := &vault.CurrentRefresh{Fallback: func() vault.Refreshing {
+	current := &indexing.CurrentRefresh{CreateFallback: func() indexing.Refresher {
 		v := vaultDeps
 		v.CutNotes = cutNotes(searchDeps.ChunkPolicy)
-		return vaultMakeRefresh(v, db, db.Notes())
+		return createRefresh(v, db, db.Notes())
 	}}
 	notes, pluginNotes := newWindowNotes(vaultDeps, db, state, noteViews{Admission: page.Writes.AdmitWrite, Follow: page.Writes}, current)
-	moves := vaultVaults(vaultDeps, ports, db, notes.Place.Move)
-	listing := vaultListing(vaultDeps.Readers, ports)
+	moves := createVaultUseCases(vaultDeps, ports, db)
 
 	diag := windowsession.NewDiagnostics(opening.Out, page.Window)
 	runner := windowsession.NewPassRunner(windowsession.PassRunnerConfig{
@@ -179,76 +203,78 @@ func buildWindow(
 	parts := windowParts{
 		shouldRebuild: searchDeps.ShouldRebuildIndex,
 		indexer:       indexer, embedding: embedding,
-		recordOpen: moves.RecordOpen, importFiles: moves.Tree.Import, diagnostics: diag,
+		recordOpen: ports.Recorder, lookup: ports.Lookup, importFiles: moves.Tree.Import, diagnostics: diag,
 		embedderError: why, closeEmbedder: closeEmbedder, closeIndex: db.Close,
 	}
 	session := newWindowSession(parts, plugins.vault, runner, vaultDeps, state, page)
+	openFile := file.NewOpenVaultFile(ports.Lookup, file.NewOpenFile(vaultDeps.Readers), openPluginFile(vaultDeps.Options), getMediaType())
 	inst := editor.NewInstallation(page, editor.Lifecycle{
 		Show:  session.cases.show,
 		Flush: session.cases.flush, Close: session.cases.close,
-	}, session.tools.importFiles, getMediaType())
+	}, session.tools.importFiles, openFile, pages...)
 
 	window := &windowRoutes{Installation: inst, session: state, page: page}
-	mountVault(window)
+	handler := windowvault.NewHandler(window.session, window.session.Notices)
+	window.Installation.Mount(editor.NewRoute(windowvault.NewRoute(handler, window.page.Gate.CountQuestions())))
 	mountWorkspace(window, db)
-	mountWindowState(window)
-	mountFile(window, vaultDeps, db, plugins.kinds, &moves.Tree.Move, &notes.Place)
+	window.Installation.Mount(editor.NewRoute(windowstate.NewRoute(window.page.Window, window.page.Gate.CountQuestions())))
+	mountFile(window, vaultDeps, db, plugins.kinds, &notes.Place, plugins.files)
 	mountNote(window, &notes, db, plugins.kinds.list, writeWake)
-	mountVaults(window, &listing, moves.Change, session.userSwitch)
+	mountVaults(window, ports, vaultDeps.Readers, moves.Change, session.open, editor.GetFrameDialog(opening.Frame))
+	mountRemoteVaults(window, ports, moves.Change.Add, plugins, vaultDeps.Clock)
+	window.plugins = windowPluginAccess{
+		writeWake: writeWake, notes: pluginNotes, vaults: newPluginVaultList(&state.Runtime, moves.Change, ports.Lookup, vaultDeps.Readers, session.cases.openPlugin), showTab: session.tools.showTab,
+	}
 	return window, windowLaunch{
 		start:  session.cases.start,
-		server: newFileServer(vaultDeps, &state.Runtime, page.Window, &listing.Find), closeSource: closeEmbedder, source: embedder, generations: generations,
-		plugins: windowPluginAccess{
-			writeWake: writeWake, notes: pluginNotes, vaults: newPluginVaultList(&state.Runtime, moves.Change, listing, session.cases.openPlugin), showTab: session.tools.showTab,
-		},
+		server: editor.NewFileServer(&state.Runtime, page.Window, openFile), closeSource: closeEmbedder, source: source, generations: generations,
 	}
 }
 
-func newWindowNotes(vaultDeps vaultWiring, db *vaultIndex, state *editor.Session, views noteViews, current *vault.CurrentRefresh) (noteUseCases, hostvault.NoteChanges) {
-	update := vault.NewUpdateIndex(current.Get).Execute
-	moves := note.NewTellMoveInShownVault(state.GetShownVault, windowView(state.Notices))
+func newWindowNotes(vaultDeps vaultParts, db *vaultIndex, state *editor.Session, views noteViews, current *indexing.CurrentRefresh) (noteUseCases, hostvault.NoteChanges) {
+	update := indexing.NewUpdateIndex(current.Get).Execute
+	moves := note.NewTellMoveInShownVault(state.GetShownVault, createWindowView(state.Notices))
 	views.Moves = moves
-	notes := vaultNotes(vaultDeps, db, update, views)
-	pluginNotes := vaultNotes(vaultDeps, db, update, noteViews{Moves: moves})
+	notes := createNoteUseCases(vaultDeps, db, update, views)
+	pluginNotes := createNoteUseCases(vaultDeps, db, update, noteViews{Moves: moves})
 	return notes, getNoteChanges(pluginNotes)
 }
 
-func newTabKinds(exec *PluginExecution, settingsDeps settingsWiring, vaultDeps vaultWiring, db *vaultIndex) tabKinds {
+func newTabKinds(exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, db *vaultIndex) tabKinds {
 	files := file.NewGetFileKinds(vaultDeps.Readers, db.NoteQueries())
-	chooser := tabkind.NewChoose(exec.Runtime.Manifests, exec.Watch.ContentTypeTable, getWhenConfig(settingsDeps, exec.Runtime.Listing))
-	return tabKinds{files: files, chooser: chooser, list: file.NewListTabKinds(db.NoteQueries(), chooser)}
-}
-
-func newFileServer(vaultDeps vaultWiring, runtime *windowsession.Runtime, tasks windowport.Tasks, find *registry.Find) *editor.FileServer {
-	return editor.NewFileServer(
-		runtime, tasks,
-		file.NewOpenVaultFile(
-			find, file.NewOpenFile(vaultDeps.Readers), openPluginFile(vaultDeps.Options), getMediaType(),
-		),
+	choice := plugin.NewTabKindChoice(
+		exec.Runtime.Manifests.ListTabKinds, exec.Watch.ContentTypeTable.GetContentType, getWhenConfig(settingsDeps, exec.Runtime.Listing).GetWhenConfig,
 	)
+	return tabKinds{files: files, choice: choice, list: indexnote.NewTabKinds(db.NoteQueries(), choice)}
 }
 
-func mountServices(w *windowRoutes, install pluginInstall, exec *PluginExecution, settingsDeps settingsWiring, vaultDeps vaultWiring) {
-	mountSettings(w, exec, settingsDeps, vaultDeps)
+func mountServices(w *windowRoutes, install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, dialog editor.PathDialog) {
+	mountPluginData(w, vaultDeps)
+	mountSettings(w, settingsDeps, dialog)
 	mountMedia(w, vaultDeps)
 	mountCommand(w, install, exec, settingsDeps, vaultDeps)
-	mountConnection(w, install, exec, settingsDeps, vaultDeps)
+	connectionHandler := windowconnection.NewService(openConnectionUseCases(install, exec, settingsDeps, vaultDeps))
+	w.Installation.Mount(editor.NewRoute(windowconnection.NewRoute(connectionHandler, w.page.Gate.CountQuestions())))
 	mountConnectionCall(w, install, exec, settingsDeps, vaultDeps)
-	mountLicense(w, install, settingsDeps, vaultDeps)
+	licenseHandler := windowlicense.NewService(openLicenseUseCases(install, settingsDeps, vaultDeps))
+	w.Installation.Mount(editor.NewRoute(windowlicense.NewRoute(licenseHandler, w.page.Gate.CountQuestions())))
 	mountText(w, vaultDeps)
 	mountPlugin(w, install, exec, settingsDeps, vaultDeps)
-	mountHealth(w, exec)
-	mountCatalog(w, install, settingsDeps)
+	healthHandler := windowhealth.NewHandler(
+		exec.Health, pluginhealth.NewReport(exec.Health, exec.Runtime.Resolver), pluginhealth.NewClear(exec.Health),
+	)
+	w.Installation.Mount(editor.NewRoute(windowhealth.NewRoute(healthHandler, w.page.Gate.CountQuestions())))
+	mountCatalog(w, install, exec, settingsDeps)
 }
 
-func windowView(notices *editor.Notices) windowsession.View {
+func createWindowView(notices *editor.Notices) windowsession.View {
 	return windowsession.NewView(&notices.Places, &notices.Edits, &notices.ChangeEvents)
 }
 
 // GetUnknownVaultName returns the name of the vault, named at start, that err says the registry does not
 // hold.
 func GetUnknownVaultName(err error) (string, bool) {
-	unknown, ok := errors.AsType[*registry.UnknownError](err)
+	unknown, ok := errors.AsType[*vaultdomain.UnknownError](err)
 	if !ok {
 		return "", false
 	}

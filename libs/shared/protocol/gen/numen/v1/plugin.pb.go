@@ -50,6 +50,14 @@ const (
 	PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_SERVICES          PluginContributionKind = 19
 	PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_CAPABILITIES      PluginContributionKind = 20
 	PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_ACTIVATION_EVENTS PluginContributionKind = 21
+	// SEARCH_FUNCTIONS lists the functions of contributes.searchFunctions, with the signature as the
+	// detail.
+	PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_SEARCH_FUNCTIONS PluginContributionKind = 23
+	// TOOLS lists the tools the plugin last offered an agent, which a manifest does not declare. It
+	// is absent until the host has listed them once.
+	PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_TOOLS PluginContributionKind = 24
+	// EDITOR_EXTENSIONS lists the extensions of contributes.editor.extensions, with the id as the detail.
+	PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_EDITOR_EXTENSIONS PluginContributionKind = 25
 )
 
 // Enum value maps for PluginContributionKind.
@@ -78,6 +86,9 @@ var (
 		19: "PLUGIN_CONTRIBUTION_KIND_SERVICES",
 		20: "PLUGIN_CONTRIBUTION_KIND_CAPABILITIES",
 		21: "PLUGIN_CONTRIBUTION_KIND_ACTIVATION_EVENTS",
+		23: "PLUGIN_CONTRIBUTION_KIND_SEARCH_FUNCTIONS",
+		24: "PLUGIN_CONTRIBUTION_KIND_TOOLS",
+		25: "PLUGIN_CONTRIBUTION_KIND_EDITOR_EXTENSIONS",
 	}
 	PluginContributionKind_value = map[string]int32{
 		"PLUGIN_CONTRIBUTION_KIND_UNSPECIFIED":       0,
@@ -103,6 +114,9 @@ var (
 		"PLUGIN_CONTRIBUTION_KIND_SERVICES":          19,
 		"PLUGIN_CONTRIBUTION_KIND_CAPABILITIES":      20,
 		"PLUGIN_CONTRIBUTION_KIND_ACTIVATION_EVENTS": 21,
+		"PLUGIN_CONTRIBUTION_KIND_SEARCH_FUNCTIONS":  23,
+		"PLUGIN_CONTRIBUTION_KIND_TOOLS":             24,
+		"PLUGIN_CONTRIBUTION_KIND_EDITOR_EXTENSIONS": 25,
 	}
 )
 
@@ -131,54 +145,6 @@ func (x PluginContributionKind) Number() protoreflect.EnumNumber {
 // Deprecated: Use PluginContributionKind.Descriptor instead.
 func (PluginContributionKind) EnumDescriptor() ([]byte, []int) {
 	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{0}
-}
-
-// value means it did not.
-type PluginEventErrorCode int32
-
-const (
-	PluginEventErrorCode_PLUGIN_EVENT_ERROR_CODE_UNSPECIFIED PluginEventErrorCode = 0
-	// The plugin's event handler answered an error, which reason carries.
-	PluginEventErrorCode_PLUGIN_EVENT_ERROR_CODE_REFUSED PluginEventErrorCode = 1
-)
-
-// Enum value maps for PluginEventErrorCode.
-var (
-	PluginEventErrorCode_name = map[int32]string{
-		0: "PLUGIN_EVENT_ERROR_CODE_UNSPECIFIED",
-		1: "PLUGIN_EVENT_ERROR_CODE_REFUSED",
-	}
-	PluginEventErrorCode_value = map[string]int32{
-		"PLUGIN_EVENT_ERROR_CODE_UNSPECIFIED": 0,
-		"PLUGIN_EVENT_ERROR_CODE_REFUSED":     1,
-	}
-)
-
-func (x PluginEventErrorCode) Enum() *PluginEventErrorCode {
-	p := new(PluginEventErrorCode)
-	*p = x
-	return p
-}
-
-func (x PluginEventErrorCode) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (PluginEventErrorCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_numen_v1_plugin_proto_enumTypes[1].Descriptor()
-}
-
-func (PluginEventErrorCode) Type() protoreflect.EnumType {
-	return &file_numen_v1_plugin_proto_enumTypes[1]
-}
-
-func (x PluginEventErrorCode) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use PluginEventErrorCode.Descriptor instead.
-func (PluginEventErrorCode) EnumDescriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{1}
 }
 
 type PingRequest struct {
@@ -219,8 +185,7 @@ func (*PingRequest) Descriptor() ([]byte, []int) {
 
 type PingResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	Protocol      int32                  `protobuf:"varint,2,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	Protocol      int32                  `protobuf:"varint,1,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -255,13 +220,6 @@ func (*PingResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *PingResponse) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
 func (x *PingResponse) GetProtocol() int32 {
 	if x != nil {
 		return x.Protocol
@@ -270,10 +228,9 @@ func (x *PingResponse) GetProtocol() int32 {
 }
 
 type ShutdownRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	TimeoutSeconds int32                  `protobuf:"varint,1,opt,name=timeout_seconds,json=timeoutSeconds,proto3" json:"timeout_seconds,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ShutdownRequest) Reset() {
@@ -306,16 +263,8 @@ func (*ShutdownRequest) Descriptor() ([]byte, []int) {
 	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *ShutdownRequest) GetTimeoutSeconds() int32 {
-	if x != nil {
-		return x.TimeoutSeconds
-	}
-	return 0
-}
-
 type ShutdownResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -350,20 +299,11 @@ func (*ShutdownResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *ShutdownResponse) GetSuccess() bool {
-	if x != nil {
-		return x.Success
-	}
-	return false
-}
-
 type ConfigureRequest struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	PluginId          string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
-	ConfigurationJson string                 `protobuf:"bytes,2,opt,name=configuration_json,json=configurationJson,proto3" json:"configuration_json,omitempty"`
-	Values            map[string]string      `protobuf:"bytes,3,rep,name=values,proto3" json:"values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        map[string]string      `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConfigureRequest) Reset() {
@@ -396,20 +336,6 @@ func (*ConfigureRequest) Descriptor() ([]byte, []int) {
 	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *ConfigureRequest) GetPluginId() string {
-	if x != nil {
-		return x.PluginId
-	}
-	return ""
-}
-
-func (x *ConfigureRequest) GetConfigurationJson() string {
-	if x != nil {
-		return x.ConfigurationJson
-	}
-	return ""
-}
-
 func (x *ConfigureRequest) GetValues() map[string]string {
 	if x != nil {
 		return x.Values
@@ -419,8 +345,6 @@ func (x *ConfigureRequest) GetValues() map[string]string {
 
 type ConfigureResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
-	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -455,20 +379,6 @@ func (*ConfigureResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *ConfigureResponse) GetSuccess() bool {
-	if x != nil {
-		return x.Success
-	}
-	return false
-}
-
-func (x *ConfigureResponse) GetError() string {
-	if x != nil {
-		return x.Error
-	}
-	return ""
-}
-
 // PluginSetting declares one setting in the plugin's declarative settings schema.
 type PluginSetting struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -478,13 +388,13 @@ type PluginSetting struct {
 	// The one line the settings row shows under the title.
 	Description string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	// The full text the info button beside the title opens. Empty shows no button.
-	Details     string                 `protobuf:"bytes,25,opt,name=details,proto3" json:"details,omitempty"`
-	DefaultJson string                 `protobuf:"bytes,5,opt,name=default_json,json=defaultJson,proto3" json:"default_json,omitempty"`
-	Palette     bool                   `protobuf:"varint,6,opt,name=palette,proto3" json:"palette,omitempty"`
-	Options     []*PluginSettingOption `protobuf:"bytes,7,rep,name=options,proto3" json:"options,omitempty"`
-	Min         *float64               `protobuf:"fixed64,8,opt,name=min,proto3,oneof" json:"min,omitempty"`
-	Max         *float64               `protobuf:"fixed64,9,opt,name=max,proto3,oneof" json:"max,omitempty"`
-	Step        *float64               `protobuf:"fixed64,10,opt,name=step,proto3,oneof" json:"step,omitempty"`
+	Details     string    `protobuf:"bytes,25,opt,name=details,proto3" json:"details,omitempty"`
+	DefaultJson string    `protobuf:"bytes,5,opt,name=default_json,json=defaultJson,proto3" json:"default_json,omitempty"`
+	IsPalette   bool      `protobuf:"varint,6,opt,name=is_palette,json=isPalette,proto3" json:"is_palette,omitempty"`
+	Options     []*Option `protobuf:"bytes,7,rep,name=options,proto3" json:"options,omitempty"`
+	Min         *float64  `protobuf:"fixed64,8,opt,name=min,proto3,oneof" json:"min,omitempty"`
+	Max         *float64  `protobuf:"fixed64,9,opt,name=max,proto3,oneof" json:"max,omitempty"`
+	Step        *float64  `protobuf:"fixed64,10,opt,name=step,proto3,oneof" json:"step,omitempty"`
 	// The options of an enum setting under each value of another setting. The first of a list is the
 	// default under that value.
 	OptionsBy *PluginSettingOptionsBy `protobuf:"bytes,12,opt,name=options_by,json=optionsBy,proto3" json:"options_by,omitempty"`
@@ -495,16 +405,16 @@ type PluginSetting struct {
 	// The icon the setting shows in the palette, by its Lucide name. Empty shows the default setting icon.
 	Icon string `protobuf:"bytes,15,opt,name=icon,proto3" json:"icon,omitempty"`
 	// Whether a setting of type file holds a list of paths, one per line.
-	Multiple bool `protobuf:"varint,16,opt,name=multiple,proto3" json:"multiple,omitempty"`
+	IsMultiple bool `protobuf:"varint,16,opt,name=is_multiple,json=isMultiple,proto3" json:"is_multiple,omitempty"`
 	// Whether the window applies the value while its control is focused, and restores the saved value
 	// on leaving.
-	Preview bool `protobuf:"varint,17,opt,name=preview,proto3" json:"preview,omitempty"`
+	IsPreview bool `protobuf:"varint,17,opt,name=is_preview,json=isPreview,proto3" json:"is_preview,omitempty"`
 	// The registry the options are listed from, such as the installed themes. Empty where the setting
 	// lists its own options.
 	OptionsFrom string `protobuf:"bytes,18,opt,name=options_from,json=optionsFrom,proto3" json:"options_from,omitempty"`
 	// The options in force under the values in force, resolved by the core. A window draws these and
 	// follows no rule of options_by.
-	ActiveOptions []*PluginSettingOption `protobuf:"bytes,19,rep,name=active_options,json=activeOptions,proto3" json:"active_options,omitempty"`
+	ActiveOptions []*Option `protobuf:"bytes,19,rep,name=active_options,json=activeOptions,proto3" json:"active_options,omitempty"`
 	// Whether the condition of the setting holds under the values in force, resolved by the core.
 	IsShown bool `protobuf:"varint,20,opt,name=is_shown,json=isShown,proto3" json:"is_shown,omitempty"`
 	// The value in force as JSON, resolved by the core: the stored value, else the default, else the
@@ -514,7 +424,9 @@ type PluginSetting struct {
 	Operations []string `protobuf:"bytes,23,rep,name=operations,proto3" json:"operations,omitempty"`
 	// Whether the manifest lets a setting of type connections that holds no row use every connection
 	// whose type serves the operation. The person's choice is in the plugin field "discover".
-	Discover      bool `protobuf:"varint,24,opt,name=discover,proto3" json:"discover,omitempty"`
+	IsDiscover bool `protobuf:"varint,24,opt,name=is_discover,json=isDiscover,proto3" json:"is_discover,omitempty"`
+	// The id of the group the setting is drawn under. Empty draws it in a card without a heading above the islands.
+	Group         string `protobuf:"bytes,26,opt,name=group,proto3" json:"group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -591,14 +503,14 @@ func (x *PluginSetting) GetDefaultJson() string {
 	return ""
 }
 
-func (x *PluginSetting) GetPalette() bool {
+func (x *PluginSetting) GetIsPalette() bool {
 	if x != nil {
-		return x.Palette
+		return x.IsPalette
 	}
 	return false
 }
 
-func (x *PluginSetting) GetOptions() []*PluginSettingOption {
+func (x *PluginSetting) GetOptions() []*Option {
 	if x != nil {
 		return x.Options
 	}
@@ -654,16 +566,16 @@ func (x *PluginSetting) GetIcon() string {
 	return ""
 }
 
-func (x *PluginSetting) GetMultiple() bool {
+func (x *PluginSetting) GetIsMultiple() bool {
 	if x != nil {
-		return x.Multiple
+		return x.IsMultiple
 	}
 	return false
 }
 
-func (x *PluginSetting) GetPreview() bool {
+func (x *PluginSetting) GetIsPreview() bool {
 	if x != nil {
-		return x.Preview
+		return x.IsPreview
 	}
 	return false
 }
@@ -675,7 +587,7 @@ func (x *PluginSetting) GetOptionsFrom() string {
 	return ""
 }
 
-func (x *PluginSetting) GetActiveOptions() []*PluginSettingOption {
+func (x *PluginSetting) GetActiveOptions() []*Option {
 	if x != nil {
 		return x.ActiveOptions
 	}
@@ -703,97 +615,30 @@ func (x *PluginSetting) GetOperations() []string {
 	return nil
 }
 
-func (x *PluginSetting) GetDiscover() bool {
+func (x *PluginSetting) GetIsDiscover() bool {
 	if x != nil {
-		return x.Discover
+		return x.IsDiscover
 	}
 	return false
 }
 
-// PluginSettingOption is one value an enum setting can hold.
-type PluginSettingOption struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Value string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
-	// What a person reads for the value. Empty shows the value.
-	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// What a person reads under the setting while the value is in force.
-	Detail string `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
-	// The condition the option is offered under, as in the manifest. The window evaluates it; an
-	// option whose condition does not hold is shown and cannot be chosen. Empty offers it always.
-	When          string `protobuf:"bytes,4,opt,name=when,proto3" json:"when,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PluginSettingOption) Reset() {
-	*x = PluginSettingOption{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PluginSettingOption) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PluginSettingOption) ProtoMessage() {}
-
-func (x *PluginSettingOption) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[7]
+func (x *PluginSetting) GetGroup() string {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PluginSettingOption.ProtoReflect.Descriptor instead.
-func (*PluginSettingOption) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *PluginSettingOption) GetValue() string {
-	if x != nil {
-		return x.Value
+		return x.Group
 	}
 	return ""
 }
 
-func (x *PluginSettingOption) GetTitle() string {
-	if x != nil {
-		return x.Title
-	}
-	return ""
-}
-
-func (x *PluginSettingOption) GetDetail() string {
-	if x != nil {
-		return x.Detail
-	}
-	return ""
-}
-
-func (x *PluginSettingOption) GetWhen() string {
-	if x != nil {
-		return x.When
-	}
-	return ""
-}
-
-// PluginSettingOptions is one list of options.
 type PluginSettingOptions struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Options       []*PluginSettingOption `protobuf:"bytes,1,rep,name=options,proto3" json:"options,omitempty"`
+	Options       []*Option              `protobuf:"bytes,1,rep,name=options,proto3" json:"options,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PluginSettingOptions) Reset() {
 	*x = PluginSettingOptions{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[8]
+	mi := &file_numen_v1_plugin_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -805,7 +650,7 @@ func (x *PluginSettingOptions) String() string {
 func (*PluginSettingOptions) ProtoMessage() {}
 
 func (x *PluginSettingOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[8]
+	mi := &file_numen_v1_plugin_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -818,10 +663,10 @@ func (x *PluginSettingOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginSettingOptions.ProtoReflect.Descriptor instead.
 func (*PluginSettingOptions) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{8}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *PluginSettingOptions) GetOptions() []*PluginSettingOption {
+func (x *PluginSettingOptions) GetOptions() []*Option {
 	if x != nil {
 		return x.Options
 	}
@@ -840,7 +685,7 @@ type PluginSettingOptionsBy struct {
 
 func (x *PluginSettingOptionsBy) Reset() {
 	*x = PluginSettingOptionsBy{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[9]
+	mi := &file_numen_v1_plugin_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -852,7 +697,7 @@ func (x *PluginSettingOptionsBy) String() string {
 func (*PluginSettingOptionsBy) ProtoMessage() {}
 
 func (x *PluginSettingOptionsBy) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[9]
+	mi := &file_numen_v1_plugin_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -865,7 +710,7 @@ func (x *PluginSettingOptionsBy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginSettingOptionsBy.ProtoReflect.Descriptor instead.
 func (*PluginSettingOptionsBy) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{9}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PluginSettingOptionsBy) GetSetting() string {
@@ -893,7 +738,7 @@ type PluginSettingCondition struct {
 
 func (x *PluginSettingCondition) Reset() {
 	*x = PluginSettingCondition{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[10]
+	mi := &file_numen_v1_plugin_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -905,7 +750,7 @@ func (x *PluginSettingCondition) String() string {
 func (*PluginSettingCondition) ProtoMessage() {}
 
 func (x *PluginSettingCondition) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[10]
+	mi := &file_numen_v1_plugin_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -918,7 +763,7 @@ func (x *PluginSettingCondition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginSettingCondition.ProtoReflect.Descriptor instead.
 func (*PluginSettingCondition) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{10}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PluginSettingCondition) GetSetting() string {
@@ -953,21 +798,25 @@ type PluginInfo struct {
 	Readers []*PluginReader `protobuf:"bytes,12,rep,name=readers,proto3" json:"readers,omitempty"`
 	// The components the frontend draws inside the plugin's settings.
 	SettingsViews []*PluginSettingsView `protobuf:"bytes,13,rep,name=settings_views,json=settingsViews,proto3" json:"settings_views,omitempty"`
+	// The tabs of the settings page besides the default tab "settings", in the order they are shown.
+	SettingsTabs []*PluginSettingsTab `protobuf:"bytes,18,rep,name=settings_tabs,json=settingsTabs,proto3" json:"settings_tabs,omitempty"`
 	// Whether the plugin declares a backend the host starts.
 	HasBackend bool `protobuf:"varint,14,opt,name=has_backend,json=hasBackend,proto3" json:"has_backend,omitempty"`
 	// What the manifest declares, one entry per section that declares anything, in the order of
 	// PluginContributionKind.
 	Contributions []*PluginContribution `protobuf:"bytes,15,rep,name=contributions,proto3" json:"contributions,omitempty"`
 	// Whether the plugin stays off until the person enables it, when its settings hold no enabled value.
-	IsOffByDefault bool             `protobuf:"varint,16,opt,name=is_off_by_default,json=isOffByDefault,proto3" json:"is_off_by_default,omitempty"`
-	Compute        *ManifestCompute `protobuf:"bytes,17,opt,name=compute,proto3" json:"compute,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	IsOffByDefault bool `protobuf:"varint,16,opt,name=is_off_by_default,json=isOffByDefault,proto3" json:"is_off_by_default,omitempty"`
+	// The islands the settings page draws the settings in, in the order they are shown.
+	SettingGroups []*PluginSettingGroup `protobuf:"bytes,17,rep,name=setting_groups,json=settingGroups,proto3" json:"setting_groups,omitempty"`
+	Compute       *ManifestCompute      `protobuf:"bytes,19,opt,name=compute,proto3" json:"compute,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PluginInfo) Reset() {
 	*x = PluginInfo{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[11]
+	mi := &file_numen_v1_plugin_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -979,7 +828,7 @@ func (x *PluginInfo) String() string {
 func (*PluginInfo) ProtoMessage() {}
 
 func (x *PluginInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[11]
+	mi := &file_numen_v1_plugin_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -992,7 +841,7 @@ func (x *PluginInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginInfo.ProtoReflect.Descriptor instead.
 func (*PluginInfo) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{11}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PluginInfo) GetId() string {
@@ -1072,6 +921,13 @@ func (x *PluginInfo) GetSettingsViews() []*PluginSettingsView {
 	return nil
 }
 
+func (x *PluginInfo) GetSettingsTabs() []*PluginSettingsTab {
+	if x != nil {
+		return x.SettingsTabs
+	}
+	return nil
+}
+
 func (x *PluginInfo) GetHasBackend() bool {
 	if x != nil {
 		return x.HasBackend
@@ -1093,6 +949,13 @@ func (x *PluginInfo) GetIsOffByDefault() bool {
 	return false
 }
 
+func (x *PluginInfo) GetSettingGroups() []*PluginSettingGroup {
+	if x != nil {
+		return x.SettingGroups
+	}
+	return nil
+}
+
 func (x *PluginInfo) GetCompute() *ManifestCompute {
 	if x != nil {
 		return x.Compute
@@ -1112,7 +975,7 @@ type PluginContribution struct {
 
 func (x *PluginContribution) Reset() {
 	*x = PluginContribution{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[12]
+	mi := &file_numen_v1_plugin_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1124,7 +987,7 @@ func (x *PluginContribution) String() string {
 func (*PluginContribution) ProtoMessage() {}
 
 func (x *PluginContribution) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[12]
+	mi := &file_numen_v1_plugin_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1137,7 +1000,7 @@ func (x *PluginContribution) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginContribution.ProtoReflect.Descriptor instead.
 func (*PluginContribution) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{12}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PluginContribution) GetKind() PluginContributionKind {
@@ -1170,7 +1033,7 @@ type PluginContributionItem struct {
 
 func (x *PluginContributionItem) Reset() {
 	*x = PluginContributionItem{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[13]
+	mi := &file_numen_v1_plugin_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1182,7 +1045,7 @@ func (x *PluginContributionItem) String() string {
 func (*PluginContributionItem) ProtoMessage() {}
 
 func (x *PluginContributionItem) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[13]
+	mi := &file_numen_v1_plugin_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1195,7 +1058,7 @@ func (x *PluginContributionItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginContributionItem.ProtoReflect.Descriptor instead.
 func (*PluginContributionItem) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{13}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PluginContributionItem) GetText() string {
@@ -1219,13 +1082,70 @@ func (x *PluginContributionItem) GetKeys() string {
 	return ""
 }
 
+// PluginSettingGroup is an island of the settings page, with the heading over it.
+type PluginSettingGroup struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PluginSettingGroup) Reset() {
+	*x = PluginSettingGroup{}
+	mi := &file_numen_v1_plugin_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PluginSettingGroup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PluginSettingGroup) ProtoMessage() {}
+
+func (x *PluginSettingGroup) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_plugin_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PluginSettingGroup.ProtoReflect.Descriptor instead.
+func (*PluginSettingGroup) Descriptor() ([]byte, []int) {
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *PluginSettingGroup) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PluginSettingGroup) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
 // PluginSettingsView is a component of a plugin's frontend drawn among its settings.
 type PluginSettingsView struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The id the frontend registers the component under.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// What the component is called.
-	Title         string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Id    string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// Where the component is drawn: empty for the settings of the plugin, "identity" for the page "Identity and
+	// licenses".
+	Page string `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
+	// The id of the tab the component is drawn in. Empty means the default tab "settings".
+	Tab           string `protobuf:"bytes,4,opt,name=tab,proto3" json:"tab,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1274,6 +1194,73 @@ func (x *PluginSettingsView) GetTitle() string {
 	return ""
 }
 
+func (x *PluginSettingsView) GetPage() string {
+	if x != nil {
+		return x.Page
+	}
+	return ""
+}
+
+func (x *PluginSettingsView) GetTab() string {
+	if x != nil {
+		return x.Tab
+	}
+	return ""
+}
+
+// PluginSettingsTab is a tab of a plugin's settings page.
+type PluginSettingsTab struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PluginSettingsTab) Reset() {
+	*x = PluginSettingsTab{}
+	mi := &file_numen_v1_plugin_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PluginSettingsTab) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PluginSettingsTab) ProtoMessage() {}
+
+func (x *PluginSettingsTab) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_plugin_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PluginSettingsTab.ProtoReflect.Descriptor instead.
+func (*PluginSettingsTab) Descriptor() ([]byte, []int) {
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *PluginSettingsTab) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PluginSettingsTab) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
 // PluginReader is a tab of a plugin's frontend that opens files.
 type PluginReader struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1289,7 +1276,7 @@ type PluginReader struct {
 
 func (x *PluginReader) Reset() {
 	*x = PluginReader{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[15]
+	mi := &file_numen_v1_plugin_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1301,7 +1288,7 @@ func (x *PluginReader) String() string {
 func (*PluginReader) ProtoMessage() {}
 
 func (x *PluginReader) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[15]
+	mi := &file_numen_v1_plugin_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1314,7 +1301,7 @@ func (x *PluginReader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginReader.ProtoReflect.Descriptor instead.
 func (*PluginReader) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{15}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PluginReader) GetId() string {
@@ -1331,27 +1318,27 @@ func (x *PluginReader) GetExtensions() []string {
 	return nil
 }
 
-type GetPluginsRequest struct {
+type ListPluginsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetPluginsRequest) Reset() {
-	*x = GetPluginsRequest{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[16]
+func (x *ListPluginsRequest) Reset() {
+	*x = ListPluginsRequest{}
+	mi := &file_numen_v1_plugin_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetPluginsRequest) String() string {
+func (x *ListPluginsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetPluginsRequest) ProtoMessage() {}
+func (*ListPluginsRequest) ProtoMessage() {}
 
-func (x *GetPluginsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[16]
+func (x *ListPluginsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_plugin_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1362,33 +1349,33 @@ func (x *GetPluginsRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetPluginsRequest.ProtoReflect.Descriptor instead.
-func (*GetPluginsRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{16}
+// Deprecated: Use ListPluginsRequest.ProtoReflect.Descriptor instead.
+func (*ListPluginsRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{17}
 }
 
-type GetPluginsResponse struct {
+type ListPluginsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Plugins       []*PluginInfo          `protobuf:"bytes,1,rep,name=plugins,proto3" json:"plugins,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetPluginsResponse) Reset() {
-	*x = GetPluginsResponse{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[17]
+func (x *ListPluginsResponse) Reset() {
+	*x = ListPluginsResponse{}
+	mi := &file_numen_v1_plugin_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetPluginsResponse) String() string {
+func (x *ListPluginsResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetPluginsResponse) ProtoMessage() {}
+func (*ListPluginsResponse) ProtoMessage() {}
 
-func (x *GetPluginsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[17]
+func (x *ListPluginsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_plugin_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1399,12 +1386,12 @@ func (x *GetPluginsResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetPluginsResponse.ProtoReflect.Descriptor instead.
-func (*GetPluginsResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{17}
+// Deprecated: Use ListPluginsResponse.ProtoReflect.Descriptor instead.
+func (*ListPluginsResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{18}
 }
 
-func (x *GetPluginsResponse) GetPlugins() []*PluginInfo {
+func (x *ListPluginsResponse) GetPlugins() []*PluginInfo {
 	if x != nil {
 		return x.Plugins
 	}
@@ -1419,7 +1406,7 @@ type WatchPluginProcessesRequest struct {
 
 func (x *WatchPluginProcessesRequest) Reset() {
 	*x = WatchPluginProcessesRequest{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[18]
+	mi := &file_numen_v1_plugin_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1431,7 +1418,7 @@ func (x *WatchPluginProcessesRequest) String() string {
 func (*WatchPluginProcessesRequest) ProtoMessage() {}
 
 func (x *WatchPluginProcessesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[18]
+	mi := &file_numen_v1_plugin_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1444,82 +1431,30 @@ func (x *WatchPluginProcessesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchPluginProcessesRequest.ProtoReflect.Descriptor instead.
 func (*WatchPluginProcessesRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{18}
-}
-
-type ReportModelProvidersRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	Providers []*ModelProvider       `protobuf:"bytes,1,rep,name=providers,proto3" json:"providers,omitempty"`
-	// Increases with each change to the open stages for this process.
-	Revision      uint64 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ReportModelProvidersRequest) Reset() {
-	*x = ReportModelProvidersRequest{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[19]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ReportModelProvidersRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ReportModelProvidersRequest) ProtoMessage() {}
-
-func (x *ReportModelProvidersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[19]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ReportModelProvidersRequest.ProtoReflect.Descriptor instead.
-func (*ReportModelProvidersRequest) Descriptor() ([]byte, []int) {
 	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{19}
 }
 
-func (x *ReportModelProvidersRequest) GetProviders() []*ModelProvider {
-	if x != nil {
-		return x.Providers
-	}
-	return nil
-}
-
-func (x *ReportModelProvidersRequest) GetRevision() uint64 {
-	if x != nil {
-		return x.Revision
-	}
-	return 0
-}
-
-type ReportModelProvidersResponse struct {
+type RetryPluginRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	PluginId      string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ReportModelProvidersResponse) Reset() {
-	*x = ReportModelProvidersResponse{}
+func (x *RetryPluginRequest) Reset() {
+	*x = RetryPluginRequest{}
 	mi := &file_numen_v1_plugin_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ReportModelProvidersResponse) String() string {
+func (x *RetryPluginRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ReportModelProvidersResponse) ProtoMessage() {}
+func (*RetryPluginRequest) ProtoMessage() {}
 
-func (x *ReportModelProvidersResponse) ProtoReflect() protoreflect.Message {
+func (x *RetryPluginRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_plugin_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1531,31 +1466,41 @@ func (x *ReportModelProvidersResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ReportModelProvidersResponse.ProtoReflect.Descriptor instead.
-func (*ReportModelProvidersResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use RetryPluginRequest.ProtoReflect.Descriptor instead.
+func (*RetryPluginRequest) Descriptor() ([]byte, []int) {
 	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{20}
 }
 
-type ReleaseProcessRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+func (x *RetryPluginRequest) GetPluginId() string {
+	if x != nil {
+		return x.PluginId
+	}
+	return ""
+}
+
+type RetryPluginResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Set when the plugin failed to start again; detail carries the reason.
+	Error         ErrorCode `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	Detail        string    `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ReleaseProcessRequest) Reset() {
-	*x = ReleaseProcessRequest{}
+func (x *RetryPluginResponse) Reset() {
+	*x = RetryPluginResponse{}
 	mi := &file_numen_v1_plugin_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ReleaseProcessRequest) String() string {
+func (x *RetryPluginResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ReleaseProcessRequest) ProtoMessage() {}
+func (*RetryPluginResponse) ProtoMessage() {}
 
-func (x *ReleaseProcessRequest) ProtoReflect() protoreflect.Message {
+func (x *RetryPluginResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_plugin_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1567,45 +1512,23 @@ func (x *ReleaseProcessRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ReleaseProcessRequest.ProtoReflect.Descriptor instead.
-func (*ReleaseProcessRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use RetryPluginResponse.ProtoReflect.Descriptor instead.
+func (*RetryPluginResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{21}
 }
 
-type ReleaseProcessResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ReleaseProcessResponse) Reset() {
-	*x = ReleaseProcessResponse{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[22]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ReleaseProcessResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ReleaseProcessResponse) ProtoMessage() {}
-
-func (x *ReleaseProcessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[22]
+func (x *RetryPluginResponse) GetError() ErrorCode {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
+		return x.Error
 	}
-	return mi.MessageOf(x)
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
-// Deprecated: Use ReleaseProcessResponse.ProtoReflect.Descriptor instead.
-func (*ReleaseProcessResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{22}
+func (x *RetryPluginResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
 }
 
 type WatchPluginProcessesResponse struct {
@@ -1621,7 +1544,7 @@ type WatchPluginProcessesResponse struct {
 
 func (x *WatchPluginProcessesResponse) Reset() {
 	*x = WatchPluginProcessesResponse{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[23]
+	mi := &file_numen_v1_plugin_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1633,7 +1556,7 @@ func (x *WatchPluginProcessesResponse) String() string {
 func (*WatchPluginProcessesResponse) ProtoMessage() {}
 
 func (x *WatchPluginProcessesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[23]
+	mi := &file_numen_v1_plugin_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1646,7 +1569,7 @@ func (x *WatchPluginProcessesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchPluginProcessesResponse.ProtoReflect.Descriptor instead.
 func (*WatchPluginProcessesResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{23}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *WatchPluginProcessesResponse) GetProcesses() []*PluginProcess {
@@ -1663,7 +1586,6 @@ func (x *WatchPluginProcessesResponse) GetTimeUnixMs() int64 {
 	return 0
 }
 
-// PluginProcess is the process of one plugin that runs.
 type PluginProcess struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	PluginId string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
@@ -1677,8 +1599,7 @@ type PluginProcess struct {
 	LastUseTimeUnixMs int64 `protobuf:"varint,4,opt,name=last_use_time_unix_ms,json=lastUseTimeUnixMs,proto3" json:"last_use_time_unix_ms,omitempty"`
 	// The leases the process holds: open calls, open streams and reported work.
 	LeaseCount int32 `protobuf:"varint,5,opt,name=lease_count,json=leaseCount,proto3" json:"lease_count,omitempty"`
-	// Whether the plugin is served inside the core rather than by a process of
-	// its own.
+	// True when the plugin runs inside the core process.
 	IsInProcess bool `protobuf:"varint,6,opt,name=is_in_process,json=isInProcess,proto3" json:"is_in_process,omitempty"`
 	// From when the core stops the process for idleness, in milliseconds since
 	// the Unix epoch; the core checks every 30 seconds. Zero while the process
@@ -1700,7 +1621,7 @@ type PluginProcess struct {
 
 func (x *PluginProcess) Reset() {
 	*x = PluginProcess{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[24]
+	mi := &file_numen_v1_plugin_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1712,7 +1633,7 @@ func (x *PluginProcess) String() string {
 func (*PluginProcess) ProtoMessage() {}
 
 func (x *PluginProcess) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[24]
+	mi := &file_numen_v1_plugin_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1725,7 +1646,7 @@ func (x *PluginProcess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginProcess.ProtoReflect.Descriptor instead.
 func (*PluginProcess) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{24}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *PluginProcess) GetPluginId() string {
@@ -1823,7 +1744,7 @@ type ModelProvider struct {
 
 func (x *ModelProvider) Reset() {
 	*x = ModelProvider{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[25]
+	mi := &file_numen_v1_plugin_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1835,7 +1756,7 @@ func (x *ModelProvider) String() string {
 func (*ModelProvider) ProtoMessage() {}
 
 func (x *ModelProvider) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[25]
+	mi := &file_numen_v1_plugin_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1848,7 +1769,7 @@ func (x *ModelProvider) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelProvider.ProtoReflect.Descriptor instead.
 func (*ModelProvider) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{25}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ModelProvider) GetStage() string {
@@ -1870,16 +1791,15 @@ type PluginLeaseHolder struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Who took the lease: a part of Numen such as "Search" or "Indexing", or the
 	// name of the plugin or of the connection that asked.
-	Who string `protobuf:"bytes,1,opt,name=who,proto3" json:"who,omitempty"`
-	// What the lease is for, in a few plain words.
-	Why           string `protobuf:"bytes,2,opt,name=why,proto3" json:"why,omitempty"`
+	Requester     string `protobuf:"bytes,1,opt,name=requester,proto3" json:"requester,omitempty"`
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PluginLeaseHolder) Reset() {
 	*x = PluginLeaseHolder{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[26]
+	mi := &file_numen_v1_plugin_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1891,7 +1811,7 @@ func (x *PluginLeaseHolder) String() string {
 func (*PluginLeaseHolder) ProtoMessage() {}
 
 func (x *PluginLeaseHolder) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[26]
+	mi := &file_numen_v1_plugin_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1904,19 +1824,19 @@ func (x *PluginLeaseHolder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginLeaseHolder.ProtoReflect.Descriptor instead.
 func (*PluginLeaseHolder) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{26}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{25}
 }
 
-func (x *PluginLeaseHolder) GetWho() string {
+func (x *PluginLeaseHolder) GetRequester() string {
 	if x != nil {
-		return x.Who
+		return x.Requester
 	}
 	return ""
 }
 
-func (x *PluginLeaseHolder) GetWhy() string {
+func (x *PluginLeaseHolder) GetReason() string {
 	if x != nil {
-		return x.Why
+		return x.Reason
 	}
 	return ""
 }
@@ -1931,7 +1851,7 @@ type DeliverEventRequest struct {
 
 func (x *DeliverEventRequest) Reset() {
 	*x = DeliverEventRequest{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[27]
+	mi := &file_numen_v1_plugin_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1943,7 +1863,7 @@ func (x *DeliverEventRequest) String() string {
 func (*DeliverEventRequest) ProtoMessage() {}
 
 func (x *DeliverEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[27]
+	mi := &file_numen_v1_plugin_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1956,7 +1876,7 @@ func (x *DeliverEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliverEventRequest.ProtoReflect.Descriptor instead.
 func (*DeliverEventRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{27}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DeliverEventRequest) GetEvent() string {
@@ -1968,15 +1888,15 @@ func (x *DeliverEventRequest) GetEvent() string {
 
 type DeliverEventResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         PluginEventErrorCode   `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.PluginEventErrorCode" json:"error,omitempty"`
-	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	Detail        string                 `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeliverEventResponse) Reset() {
 	*x = DeliverEventResponse{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[28]
+	mi := &file_numen_v1_plugin_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1988,7 +1908,7 @@ func (x *DeliverEventResponse) String() string {
 func (*DeliverEventResponse) ProtoMessage() {}
 
 func (x *DeliverEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[28]
+	mi := &file_numen_v1_plugin_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2001,19 +1921,19 @@ func (x *DeliverEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliverEventResponse.ProtoReflect.Descriptor instead.
 func (*DeliverEventResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{28}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{27}
 }
 
-func (x *DeliverEventResponse) GetError() PluginEventErrorCode {
+func (x *DeliverEventResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return PluginEventErrorCode_PLUGIN_EVENT_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
-func (x *DeliverEventResponse) GetReason() string {
+func (x *DeliverEventResponse) GetDetail() string {
 	if x != nil {
-		return x.Reason
+		return x.Detail
 	}
 	return ""
 }
@@ -2022,34 +1942,28 @@ var File_numen_v1_plugin_proto protoreflect.FileDescriptor
 
 const file_numen_v1_plugin_proto_rawDesc = "" +
 	"\n" +
-	"\x15numen/v1/plugin.proto\x12\bnumen.v1\x1a\x15numen/v1/health.proto\x1a\x17numen/v1/manifest.proto\"\r\n" +
-	"\vPingRequest\"B\n" +
-	"\fPingResponse\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06status\x12\x1a\n" +
-	"\bprotocol\x18\x02 \x01(\x05R\bprotocol\":\n" +
-	"\x0fShutdownRequest\x12'\n" +
-	"\x0ftimeout_seconds\x18\x01 \x01(\x05R\x0etimeoutSeconds\",\n" +
-	"\x10ShutdownResponse\x12\x18\n" +
-	"\asuccess\x18\x01 \x01(\bR\asuccess\"\xd9\x01\n" +
-	"\x10ConfigureRequest\x12\x1b\n" +
-	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12-\n" +
-	"\x12configuration_json\x18\x02 \x01(\tR\x11configurationJson\x12>\n" +
-	"\x06values\x18\x03 \x03(\v2&.numen.v1.ConfigureRequest.ValuesEntryR\x06values\x1a9\n" +
+	"\x15numen/v1/plugin.proto\x12\bnumen.v1\x1a\x15numen/v1/health.proto\x1a\x17numen/v1/manifest.proto\x1a\x15numen/v1/shared.proto\"\r\n" +
+	"\vPingRequest\"*\n" +
+	"\fPingResponse\x12\x1a\n" +
+	"\bprotocol\x18\x01 \x01(\x05R\bprotocol\"\x11\n" +
+	"\x0fShutdownRequest\"\x12\n" +
+	"\x10ShutdownResponse\"\x8d\x01\n" +
+	"\x10ConfigureRequest\x12>\n" +
+	"\x06values\x18\x01 \x03(\v2&.numen.v1.ConfigureRequest.ValuesEntryR\x06values\x1a9\n" +
 	"\vValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"C\n" +
-	"\x11ConfigureResponse\x12\x18\n" +
-	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\"\x9b\x06\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x13\n" +
+	"\x11ConfigureResponse\"\xa5\x06\n" +
 	"\rPluginSetting\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x18\n" +
 	"\adetails\x18\x19 \x01(\tR\adetails\x12!\n" +
-	"\fdefault_json\x18\x05 \x01(\tR\vdefaultJson\x12\x18\n" +
-	"\apalette\x18\x06 \x01(\bR\apalette\x127\n" +
-	"\aoptions\x18\a \x03(\v2\x1d.numen.v1.PluginSettingOptionR\aoptions\x12\x15\n" +
+	"\fdefault_json\x18\x05 \x01(\tR\vdefaultJson\x12\x1d\n" +
+	"\n" +
+	"is_palette\x18\x06 \x01(\bR\tisPalette\x12*\n" +
+	"\aoptions\x18\a \x03(\v2\x10.numen.v1.OptionR\aoptions\x12\x15\n" +
 	"\x03min\x18\b \x01(\x01H\x00R\x03min\x88\x01\x01\x12\x15\n" +
 	"\x03max\x18\t \x01(\x01H\x01R\x03max\x88\x01\x01\x12\x17\n" +
 	"\x04step\x18\n" +
@@ -2058,28 +1972,27 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"options_by\x18\f \x01(\v2 .numen.v1.PluginSettingOptionsByR\toptionsBy\x124\n" +
 	"\x04when\x18\r \x01(\v2 .numen.v1.PluginSettingConditionR\x04when\x12\x16\n" +
 	"\x06accept\x18\x0e \x03(\tR\x06accept\x12\x12\n" +
-	"\x04icon\x18\x0f \x01(\tR\x04icon\x12\x1a\n" +
-	"\bmultiple\x18\x10 \x01(\bR\bmultiple\x12\x18\n" +
-	"\apreview\x18\x11 \x01(\bR\apreview\x12!\n" +
-	"\foptions_from\x18\x12 \x01(\tR\voptionsFrom\x12D\n" +
-	"\x0eactive_options\x18\x13 \x03(\v2\x1d.numen.v1.PluginSettingOptionR\ractiveOptions\x12\x19\n" +
+	"\x04icon\x18\x0f \x01(\tR\x04icon\x12\x1f\n" +
+	"\vis_multiple\x18\x10 \x01(\bR\n" +
+	"isMultiple\x12\x1d\n" +
+	"\n" +
+	"is_preview\x18\x11 \x01(\bR\tisPreview\x12!\n" +
+	"\foptions_from\x18\x12 \x01(\tR\voptionsFrom\x127\n" +
+	"\x0eactive_options\x18\x13 \x03(\v2\x10.numen.v1.OptionR\ractiveOptions\x12\x19\n" +
 	"\bis_shown\x18\x14 \x01(\bR\aisShown\x12\x1d\n" +
 	"\n" +
 	"value_json\x18\x15 \x01(\tR\tvalueJson\x12\x1e\n" +
 	"\n" +
 	"operations\x18\x17 \x03(\tR\n" +
-	"operations\x12\x1a\n" +
-	"\bdiscover\x18\x18 \x01(\bR\bdiscoverB\x06\n" +
+	"operations\x12\x1f\n" +
+	"\vis_discover\x18\x18 \x01(\bR\n" +
+	"isDiscover\x12\x14\n" +
+	"\x05group\x18\x1a \x01(\tR\x05groupB\x06\n" +
 	"\x04_minB\x06\n" +
 	"\x04_maxB\a\n" +
-	"\x05_stepJ\x04\b\x16\x10\x17\"m\n" +
-	"\x13PluginSettingOption\x12\x14\n" +
-	"\x05value\x18\x01 \x01(\tR\x05value\x12\x14\n" +
-	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail\x12\x12\n" +
-	"\x04when\x18\x04 \x01(\tR\x04when\"O\n" +
-	"\x14PluginSettingOptions\x127\n" +
-	"\aoptions\x18\x01 \x03(\v2\x1d.numen.v1.PluginSettingOptionR\aoptions\"\xd7\x01\n" +
+	"\x05_step\"B\n" +
+	"\x14PluginSettingOptions\x12*\n" +
+	"\aoptions\x18\x01 \x03(\v2\x10.numen.v1.OptionR\aoptions\"\xd7\x01\n" +
 	"\x16PluginSettingOptionsBy\x12\x18\n" +
 	"\asetting\x18\x01 \x01(\tR\asetting\x12G\n" +
 	"\aoptions\x18\x02 \x03(\v2-.numen.v1.PluginSettingOptionsBy.OptionsEntryR\aoptions\x1aZ\n" +
@@ -2088,7 +2001,7 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x1e.numen.v1.PluginSettingOptionsR\x05value:\x028\x01\"B\n" +
 	"\x16PluginSettingCondition\x12\x18\n" +
 	"\asetting\x18\x01 \x01(\tR\asetting\x12\x0e\n" +
-	"\x02is\x18\x02 \x03(\tR\x02is\"\xe9\x04\n" +
+	"\x02is\x18\x02 \x03(\tR\x02is\"\xea\x05\n" +
 	"\n" +
 	"PluginInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -2101,13 +2014,14 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"\vpermissions\x18\b \x03(\tR\vpermissions\x12!\n" +
 	"\fhas_frontend\x18\v \x01(\bR\vhasFrontend\x120\n" +
 	"\areaders\x18\f \x03(\v2\x16.numen.v1.PluginReaderR\areaders\x12C\n" +
-	"\x0esettings_views\x18\r \x03(\v2\x1c.numen.v1.PluginSettingsViewR\rsettingsViews\x12\x1f\n" +
+	"\x0esettings_views\x18\r \x03(\v2\x1c.numen.v1.PluginSettingsViewR\rsettingsViews\x12@\n" +
+	"\rsettings_tabs\x18\x12 \x03(\v2\x1b.numen.v1.PluginSettingsTabR\fsettingsTabs\x12\x1f\n" +
 	"\vhas_backend\x18\x0e \x01(\bR\n" +
 	"hasBackend\x12B\n" +
 	"\rcontributions\x18\x0f \x03(\v2\x1c.numen.v1.PluginContributionR\rcontributions\x12)\n" +
-	"\x11is_off_by_default\x18\x10 \x01(\bR\x0eisOffByDefault\x123\n" +
-	"\acompute\x18\x11 \x01(\v2\x19.numen.v1.ManifestComputeR\acomputeJ\x04\b\n" +
-	"\x10\v\"\x82\x01\n" +
+	"\x11is_off_by_default\x18\x10 \x01(\bR\x0eisOffByDefault\x12C\n" +
+	"\x0esetting_groups\x18\x11 \x03(\v2\x1c.numen.v1.PluginSettingGroupR\rsettingGroups\x123\n" +
+	"\acompute\x18\x13 \x01(\v2\x19.numen.v1.ManifestComputeR\acompute\"\x82\x01\n" +
 	"\x12PluginContribution\x124\n" +
 	"\x04kind\x18\x01 \x01(\x0e2 .numen.v1.PluginContributionKindR\x04kind\x126\n" +
 	"\x05items\x18\x02 \x03(\v2 .numen.v1.PluginContributionItemR\x05items\"X\n" +
@@ -2115,24 +2029,31 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\x12\x12\n" +
 	"\x04keys\x18\x03 \x01(\tR\x04keys\":\n" +
+	"\x12PluginSettingGroup\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\"`\n" +
 	"\x12PluginSettingsView\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\tR\x04page\x12\x10\n" +
+	"\x03tab\x18\x04 \x01(\tR\x03tab\"9\n" +
+	"\x11PluginSettingsTab\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\">\n" +
 	"\fPluginReader\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
 	"\n" +
 	"extensions\x18\x02 \x03(\tR\n" +
-	"extensions\"\x13\n" +
-	"\x11GetPluginsRequest\"D\n" +
-	"\x12GetPluginsResponse\x12.\n" +
+	"extensions\"\x14\n" +
+	"\x12ListPluginsRequest\"E\n" +
+	"\x13ListPluginsResponse\x12.\n" +
 	"\aplugins\x18\x01 \x03(\v2\x14.numen.v1.PluginInfoR\aplugins\"\x1d\n" +
-	"\x1bWatchPluginProcessesRequest\"p\n" +
-	"\x1bReportModelProvidersRequest\x125\n" +
-	"\tproviders\x18\x01 \x03(\v2\x17.numen.v1.ModelProviderR\tproviders\x12\x1a\n" +
-	"\brevision\x18\x02 \x01(\x04R\brevision\"\x1e\n" +
-	"\x1cReportModelProvidersResponse\"\x17\n" +
-	"\x15ReleaseProcessRequest\"\x18\n" +
-	"\x16ReleaseProcessResponse\"w\n" +
+	"\x1bWatchPluginProcessesRequest\"1\n" +
+	"\x12RetryPluginRequest\x12\x1b\n" +
+	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\"X\n" +
+	"\x13RetryPluginResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail\"w\n" +
 	"\x1cWatchPluginProcessesResponse\x125\n" +
 	"\tprocesses\x18\x01 \x03(\v2\x17.numen.v1.PluginProcessR\tprocesses\x12 \n" +
 	"\ftime_unix_ms\x18\x02 \x01(\x03R\n" +
@@ -2157,15 +2078,15 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"\x0fmodel_providers\x18\f \x03(\v2\x17.numen.v1.ModelProviderR\x0emodelProviders\"A\n" +
 	"\rModelProvider\x12\x14\n" +
 	"\x05stage\x18\x01 \x01(\tR\x05stage\x12\x1a\n" +
-	"\bprovider\x18\x02 \x01(\tR\bprovider\"7\n" +
-	"\x11PluginLeaseHolder\x12\x10\n" +
-	"\x03who\x18\x01 \x01(\tR\x03who\x12\x10\n" +
-	"\x03why\x18\x02 \x01(\tR\x03why\"+\n" +
+	"\bprovider\x18\x02 \x01(\tR\bprovider\"I\n" +
+	"\x11PluginLeaseHolder\x12\x1c\n" +
+	"\trequester\x18\x01 \x01(\tR\trequester\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"+\n" +
 	"\x13DeliverEventRequest\x12\x14\n" +
-	"\x05event\x18\x01 \x01(\tR\x05event\"d\n" +
-	"\x14DeliverEventResponse\x124\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1e.numen.v1.PluginEventErrorCodeR\x05error\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason*\xd0\a\n" +
+	"\x05event\x18\x01 \x01(\tR\x05event\"Y\n" +
+	"\x14DeliverEventResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail*\xd3\b\n" +
 	"\x16PluginContributionKind\x12(\n" +
 	"$PLUGIN_CONTRIBUTION_KIND_UNSPECIFIED\x10\x00\x12%\n" +
 	"!PLUGIN_CONTRIBUTION_KIND_COMMANDS\x10\x01\x12(\n" +
@@ -2190,20 +2111,19 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"%PLUGIN_CONTRIBUTION_KIND_DEPENDENCIES\x10\x12\x12%\n" +
 	"!PLUGIN_CONTRIBUTION_KIND_SERVICES\x10\x13\x12)\n" +
 	"%PLUGIN_CONTRIBUTION_KIND_CAPABILITIES\x10\x14\x12.\n" +
-	"*PLUGIN_CONTRIBUTION_KIND_ACTIVATION_EVENTS\x10\x15*d\n" +
-	"\x14PluginEventErrorCode\x12'\n" +
-	"#PLUGIN_EVENT_ERROR_CODE_UNSPECIFIED\x10\x00\x12#\n" +
-	"\x1fPLUGIN_EVENT_ERROR_CODE_REFUSED\x10\x012\xd8\x01\n" +
+	"*PLUGIN_CONTRIBUTION_KIND_ACTIVATION_EVENTS\x10\x15\x12-\n" +
+	")PLUGIN_CONTRIBUTION_KIND_SEARCH_FUNCTIONS\x10\x17\x12\"\n" +
+	"\x1ePLUGIN_CONTRIBUTION_KIND_TOOLS\x10\x18\x12.\n" +
+	"*PLUGIN_CONTRIBUTION_KIND_EDITOR_EXTENSIONS\x10\x192\xd8\x01\n" +
 	"\x16PluginLifecycleService\x125\n" +
 	"\x04Ping\x12\x15.numen.v1.PingRequest\x1a\x16.numen.v1.PingResponse\x12A\n" +
 	"\bShutdown\x12\x19.numen.v1.ShutdownRequest\x1a\x1a.numen.v1.ShutdownResponse\x12D\n" +
-	"\tConfigure\x12\x1a.numen.v1.ConfigureRequest\x1a\x1b.numen.v1.ConfigureResponse2\xfd\x02\n" +
-	"\rPluginService\x12G\n" +
-	"\n" +
-	"GetPlugins\x12\x1b.numen.v1.GetPluginsRequest\x1a\x1c.numen.v1.GetPluginsResponse\x12g\n" +
-	"\x14WatchPluginProcesses\x12%.numen.v1.WatchPluginProcessesRequest\x1a&.numen.v1.WatchPluginProcessesResponse0\x01\x12e\n" +
-	"\x14ReportModelProviders\x12%.numen.v1.ReportModelProvidersRequest\x1a&.numen.v1.ReportModelProvidersResponse\x12S\n" +
-	"\x0eReleaseProcess\x12\x1f.numen.v1.ReleaseProcessRequest\x1a .numen.v1.ReleaseProcessResponse2c\n" +
+	"\tConfigure\x12\x1a.numen.v1.ConfigureRequest\x1a\x1b.numen.v1.ConfigureResponse2[\n" +
+	"\rPluginService\x12J\n" +
+	"\vListPlugins\x12\x1c.numen.v1.ListPluginsRequest\x1a\x1d.numen.v1.ListPluginsResponse2\xcb\x01\n" +
+	"\x14PluginProcessService\x12g\n" +
+	"\x14WatchPluginProcesses\x12%.numen.v1.WatchPluginProcessesRequest\x1a&.numen.v1.WatchPluginProcessesResponse0\x01\x12J\n" +
+	"\vRetryPlugin\x12\x1c.numen.v1.RetryPluginRequest\x1a\x1d.numen.v1.RetryPluginResponse2c\n" +
 	"\x12PluginEventService\x12M\n" +
 	"\fDeliverEvent\x12\x1d.numen.v1.DeliverEventRequest\x1a\x1e.numen.v1.DeliverEventResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
@@ -2219,90 +2139,90 @@ func file_numen_v1_plugin_proto_rawDescGZIP() []byte {
 	return file_numen_v1_plugin_proto_rawDescData
 }
 
-var file_numen_v1_plugin_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_numen_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_numen_v1_plugin_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_numen_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_numen_v1_plugin_proto_goTypes = []any{
 	(PluginContributionKind)(0),          // 0: numen.v1.PluginContributionKind
-	(PluginEventErrorCode)(0),            // 1: numen.v1.PluginEventErrorCode
-	(*PingRequest)(nil),                  // 2: numen.v1.PingRequest
-	(*PingResponse)(nil),                 // 3: numen.v1.PingResponse
-	(*ShutdownRequest)(nil),              // 4: numen.v1.ShutdownRequest
-	(*ShutdownResponse)(nil),             // 5: numen.v1.ShutdownResponse
-	(*ConfigureRequest)(nil),             // 6: numen.v1.ConfigureRequest
-	(*ConfigureResponse)(nil),            // 7: numen.v1.ConfigureResponse
-	(*PluginSetting)(nil),                // 8: numen.v1.PluginSetting
-	(*PluginSettingOption)(nil),          // 9: numen.v1.PluginSettingOption
-	(*PluginSettingOptions)(nil),         // 10: numen.v1.PluginSettingOptions
-	(*PluginSettingOptionsBy)(nil),       // 11: numen.v1.PluginSettingOptionsBy
-	(*PluginSettingCondition)(nil),       // 12: numen.v1.PluginSettingCondition
-	(*PluginInfo)(nil),                   // 13: numen.v1.PluginInfo
-	(*PluginContribution)(nil),           // 14: numen.v1.PluginContribution
-	(*PluginContributionItem)(nil),       // 15: numen.v1.PluginContributionItem
-	(*PluginSettingsView)(nil),           // 16: numen.v1.PluginSettingsView
+	(*PingRequest)(nil),                  // 1: numen.v1.PingRequest
+	(*PingResponse)(nil),                 // 2: numen.v1.PingResponse
+	(*ShutdownRequest)(nil),              // 3: numen.v1.ShutdownRequest
+	(*ShutdownResponse)(nil),             // 4: numen.v1.ShutdownResponse
+	(*ConfigureRequest)(nil),             // 5: numen.v1.ConfigureRequest
+	(*ConfigureResponse)(nil),            // 6: numen.v1.ConfigureResponse
+	(*PluginSetting)(nil),                // 7: numen.v1.PluginSetting
+	(*PluginSettingOptions)(nil),         // 8: numen.v1.PluginSettingOptions
+	(*PluginSettingOptionsBy)(nil),       // 9: numen.v1.PluginSettingOptionsBy
+	(*PluginSettingCondition)(nil),       // 10: numen.v1.PluginSettingCondition
+	(*PluginInfo)(nil),                   // 11: numen.v1.PluginInfo
+	(*PluginContribution)(nil),           // 12: numen.v1.PluginContribution
+	(*PluginContributionItem)(nil),       // 13: numen.v1.PluginContributionItem
+	(*PluginSettingGroup)(nil),           // 14: numen.v1.PluginSettingGroup
+	(*PluginSettingsView)(nil),           // 15: numen.v1.PluginSettingsView
+	(*PluginSettingsTab)(nil),            // 16: numen.v1.PluginSettingsTab
 	(*PluginReader)(nil),                 // 17: numen.v1.PluginReader
-	(*GetPluginsRequest)(nil),            // 18: numen.v1.GetPluginsRequest
-	(*GetPluginsResponse)(nil),           // 19: numen.v1.GetPluginsResponse
+	(*ListPluginsRequest)(nil),           // 18: numen.v1.ListPluginsRequest
+	(*ListPluginsResponse)(nil),          // 19: numen.v1.ListPluginsResponse
 	(*WatchPluginProcessesRequest)(nil),  // 20: numen.v1.WatchPluginProcessesRequest
-	(*ReportModelProvidersRequest)(nil),  // 21: numen.v1.ReportModelProvidersRequest
-	(*ReportModelProvidersResponse)(nil), // 22: numen.v1.ReportModelProvidersResponse
-	(*ReleaseProcessRequest)(nil),        // 23: numen.v1.ReleaseProcessRequest
-	(*ReleaseProcessResponse)(nil),       // 24: numen.v1.ReleaseProcessResponse
-	(*WatchPluginProcessesResponse)(nil), // 25: numen.v1.WatchPluginProcessesResponse
-	(*PluginProcess)(nil),                // 26: numen.v1.PluginProcess
-	(*ModelProvider)(nil),                // 27: numen.v1.ModelProvider
-	(*PluginLeaseHolder)(nil),            // 28: numen.v1.PluginLeaseHolder
-	(*DeliverEventRequest)(nil),          // 29: numen.v1.DeliverEventRequest
-	(*DeliverEventResponse)(nil),         // 30: numen.v1.DeliverEventResponse
-	nil,                                  // 31: numen.v1.ConfigureRequest.ValuesEntry
-	nil,                                  // 32: numen.v1.PluginSettingOptionsBy.OptionsEntry
-	(*ManifestCompute)(nil),              // 33: numen.v1.ManifestCompute
+	(*RetryPluginRequest)(nil),           // 21: numen.v1.RetryPluginRequest
+	(*RetryPluginResponse)(nil),          // 22: numen.v1.RetryPluginResponse
+	(*WatchPluginProcessesResponse)(nil), // 23: numen.v1.WatchPluginProcessesResponse
+	(*PluginProcess)(nil),                // 24: numen.v1.PluginProcess
+	(*ModelProvider)(nil),                // 25: numen.v1.ModelProvider
+	(*PluginLeaseHolder)(nil),            // 26: numen.v1.PluginLeaseHolder
+	(*DeliverEventRequest)(nil),          // 27: numen.v1.DeliverEventRequest
+	(*DeliverEventResponse)(nil),         // 28: numen.v1.DeliverEventResponse
+	nil,                                  // 29: numen.v1.ConfigureRequest.ValuesEntry
+	nil,                                  // 30: numen.v1.PluginSettingOptionsBy.OptionsEntry
+	(*Option)(nil),                       // 31: numen.v1.Option
+	(*ManifestCompute)(nil),              // 32: numen.v1.ManifestCompute
+	(ErrorCode)(0),                       // 33: numen.v1.ErrorCode
 	(HealthSeverity)(0),                  // 34: numen.v1.HealthSeverity
 }
 var file_numen_v1_plugin_proto_depIdxs = []int32{
-	31, // 0: numen.v1.ConfigureRequest.values:type_name -> numen.v1.ConfigureRequest.ValuesEntry
-	9,  // 1: numen.v1.PluginSetting.options:type_name -> numen.v1.PluginSettingOption
-	11, // 2: numen.v1.PluginSetting.options_by:type_name -> numen.v1.PluginSettingOptionsBy
-	12, // 3: numen.v1.PluginSetting.when:type_name -> numen.v1.PluginSettingCondition
-	9,  // 4: numen.v1.PluginSetting.active_options:type_name -> numen.v1.PluginSettingOption
-	9,  // 5: numen.v1.PluginSettingOptions.options:type_name -> numen.v1.PluginSettingOption
-	32, // 6: numen.v1.PluginSettingOptionsBy.options:type_name -> numen.v1.PluginSettingOptionsBy.OptionsEntry
-	8,  // 7: numen.v1.PluginInfo.settings:type_name -> numen.v1.PluginSetting
+	29, // 0: numen.v1.ConfigureRequest.values:type_name -> numen.v1.ConfigureRequest.ValuesEntry
+	31, // 1: numen.v1.PluginSetting.options:type_name -> numen.v1.Option
+	9,  // 2: numen.v1.PluginSetting.options_by:type_name -> numen.v1.PluginSettingOptionsBy
+	10, // 3: numen.v1.PluginSetting.when:type_name -> numen.v1.PluginSettingCondition
+	31, // 4: numen.v1.PluginSetting.active_options:type_name -> numen.v1.Option
+	31, // 5: numen.v1.PluginSettingOptions.options:type_name -> numen.v1.Option
+	30, // 6: numen.v1.PluginSettingOptionsBy.options:type_name -> numen.v1.PluginSettingOptionsBy.OptionsEntry
+	7,  // 7: numen.v1.PluginInfo.settings:type_name -> numen.v1.PluginSetting
 	17, // 8: numen.v1.PluginInfo.readers:type_name -> numen.v1.PluginReader
-	16, // 9: numen.v1.PluginInfo.settings_views:type_name -> numen.v1.PluginSettingsView
-	14, // 10: numen.v1.PluginInfo.contributions:type_name -> numen.v1.PluginContribution
-	33, // 11: numen.v1.PluginInfo.compute:type_name -> numen.v1.ManifestCompute
-	0,  // 12: numen.v1.PluginContribution.kind:type_name -> numen.v1.PluginContributionKind
-	15, // 13: numen.v1.PluginContribution.items:type_name -> numen.v1.PluginContributionItem
-	13, // 14: numen.v1.GetPluginsResponse.plugins:type_name -> numen.v1.PluginInfo
-	27, // 15: numen.v1.ReportModelProvidersRequest.providers:type_name -> numen.v1.ModelProvider
-	26, // 16: numen.v1.WatchPluginProcessesResponse.processes:type_name -> numen.v1.PluginProcess
-	34, // 17: numen.v1.PluginProcess.health:type_name -> numen.v1.HealthSeverity
-	28, // 18: numen.v1.PluginProcess.started_by:type_name -> numen.v1.PluginLeaseHolder
-	28, // 19: numen.v1.PluginProcess.holders:type_name -> numen.v1.PluginLeaseHolder
-	27, // 20: numen.v1.PluginProcess.model_providers:type_name -> numen.v1.ModelProvider
-	1,  // 21: numen.v1.DeliverEventResponse.error:type_name -> numen.v1.PluginEventErrorCode
-	10, // 22: numen.v1.PluginSettingOptionsBy.OptionsEntry.value:type_name -> numen.v1.PluginSettingOptions
-	2,  // 23: numen.v1.PluginLifecycleService.Ping:input_type -> numen.v1.PingRequest
-	4,  // 24: numen.v1.PluginLifecycleService.Shutdown:input_type -> numen.v1.ShutdownRequest
-	6,  // 25: numen.v1.PluginLifecycleService.Configure:input_type -> numen.v1.ConfigureRequest
-	18, // 26: numen.v1.PluginService.GetPlugins:input_type -> numen.v1.GetPluginsRequest
-	20, // 27: numen.v1.PluginService.WatchPluginProcesses:input_type -> numen.v1.WatchPluginProcessesRequest
-	21, // 28: numen.v1.PluginService.ReportModelProviders:input_type -> numen.v1.ReportModelProvidersRequest
-	23, // 29: numen.v1.PluginService.ReleaseProcess:input_type -> numen.v1.ReleaseProcessRequest
-	29, // 30: numen.v1.PluginEventService.DeliverEvent:input_type -> numen.v1.DeliverEventRequest
-	3,  // 31: numen.v1.PluginLifecycleService.Ping:output_type -> numen.v1.PingResponse
-	5,  // 32: numen.v1.PluginLifecycleService.Shutdown:output_type -> numen.v1.ShutdownResponse
-	7,  // 33: numen.v1.PluginLifecycleService.Configure:output_type -> numen.v1.ConfigureResponse
-	19, // 34: numen.v1.PluginService.GetPlugins:output_type -> numen.v1.GetPluginsResponse
-	25, // 35: numen.v1.PluginService.WatchPluginProcesses:output_type -> numen.v1.WatchPluginProcessesResponse
-	22, // 36: numen.v1.PluginService.ReportModelProviders:output_type -> numen.v1.ReportModelProvidersResponse
-	24, // 37: numen.v1.PluginService.ReleaseProcess:output_type -> numen.v1.ReleaseProcessResponse
-	30, // 38: numen.v1.PluginEventService.DeliverEvent:output_type -> numen.v1.DeliverEventResponse
-	31, // [31:39] is the sub-list for method output_type
-	23, // [23:31] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	15, // 9: numen.v1.PluginInfo.settings_views:type_name -> numen.v1.PluginSettingsView
+	16, // 10: numen.v1.PluginInfo.settings_tabs:type_name -> numen.v1.PluginSettingsTab
+	12, // 11: numen.v1.PluginInfo.contributions:type_name -> numen.v1.PluginContribution
+	14, // 12: numen.v1.PluginInfo.setting_groups:type_name -> numen.v1.PluginSettingGroup
+	32, // 13: numen.v1.PluginInfo.compute:type_name -> numen.v1.ManifestCompute
+	0,  // 14: numen.v1.PluginContribution.kind:type_name -> numen.v1.PluginContributionKind
+	13, // 15: numen.v1.PluginContribution.items:type_name -> numen.v1.PluginContributionItem
+	11, // 16: numen.v1.ListPluginsResponse.plugins:type_name -> numen.v1.PluginInfo
+	33, // 17: numen.v1.RetryPluginResponse.error:type_name -> numen.v1.ErrorCode
+	24, // 18: numen.v1.WatchPluginProcessesResponse.processes:type_name -> numen.v1.PluginProcess
+	34, // 19: numen.v1.PluginProcess.health:type_name -> numen.v1.HealthSeverity
+	26, // 20: numen.v1.PluginProcess.started_by:type_name -> numen.v1.PluginLeaseHolder
+	26, // 21: numen.v1.PluginProcess.holders:type_name -> numen.v1.PluginLeaseHolder
+	25, // 22: numen.v1.PluginProcess.model_providers:type_name -> numen.v1.ModelProvider
+	33, // 23: numen.v1.DeliverEventResponse.error:type_name -> numen.v1.ErrorCode
+	8,  // 24: numen.v1.PluginSettingOptionsBy.OptionsEntry.value:type_name -> numen.v1.PluginSettingOptions
+	1,  // 25: numen.v1.PluginLifecycleService.Ping:input_type -> numen.v1.PingRequest
+	3,  // 26: numen.v1.PluginLifecycleService.Shutdown:input_type -> numen.v1.ShutdownRequest
+	5,  // 27: numen.v1.PluginLifecycleService.Configure:input_type -> numen.v1.ConfigureRequest
+	18, // 28: numen.v1.PluginService.ListPlugins:input_type -> numen.v1.ListPluginsRequest
+	20, // 29: numen.v1.PluginProcessService.WatchPluginProcesses:input_type -> numen.v1.WatchPluginProcessesRequest
+	21, // 30: numen.v1.PluginProcessService.RetryPlugin:input_type -> numen.v1.RetryPluginRequest
+	27, // 31: numen.v1.PluginEventService.DeliverEvent:input_type -> numen.v1.DeliverEventRequest
+	2,  // 32: numen.v1.PluginLifecycleService.Ping:output_type -> numen.v1.PingResponse
+	4,  // 33: numen.v1.PluginLifecycleService.Shutdown:output_type -> numen.v1.ShutdownResponse
+	6,  // 34: numen.v1.PluginLifecycleService.Configure:output_type -> numen.v1.ConfigureResponse
+	19, // 35: numen.v1.PluginService.ListPlugins:output_type -> numen.v1.ListPluginsResponse
+	23, // 36: numen.v1.PluginProcessService.WatchPluginProcesses:output_type -> numen.v1.WatchPluginProcessesResponse
+	22, // 37: numen.v1.PluginProcessService.RetryPlugin:output_type -> numen.v1.RetryPluginResponse
+	28, // 38: numen.v1.PluginEventService.DeliverEvent:output_type -> numen.v1.DeliverEventResponse
+	32, // [32:39] is the sub-list for method output_type
+	25, // [25:32] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_plugin_proto_init() }
@@ -2312,16 +2232,17 @@ func file_numen_v1_plugin_proto_init() {
 	}
 	file_numen_v1_health_proto_init()
 	file_numen_v1_manifest_proto_init()
+	file_numen_v1_shared_proto_init()
 	file_numen_v1_plugin_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_plugin_proto_rawDesc), len(file_numen_v1_plugin_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   31,
+			NumEnums:      1,
+			NumMessages:   30,
 			NumExtensions: 0,
-			NumServices:   3,
+			NumServices:   4,
 		},
 		GoTypes:           file_numen_v1_plugin_proto_goTypes,
 		DependencyIndexes: file_numen_v1_plugin_proto_depIdxs,

@@ -38,7 +38,7 @@ func (d *DerivedStore) ClaimName(_ context.Context, name string) (func() error, 
 
 // List returns the files directly under a name, as names of this store,
 // sorted. Folders are omitted because the store contains only files.
-func (d *DerivedStore) List(_ context.Context, name string) ([]Listed, error) {
+func (d *DerivedStore) List(_ context.Context, name string) ([]StoreFile, error) {
 	target, err := d.getPath(name)
 	if err != nil {
 		return nil, err
@@ -54,7 +54,7 @@ func (d *DerivedStore) List(_ context.Context, name string) ([]Listed, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Listed, 0, len(entries))
+	out := make([]StoreFile, 0, len(entries))
 	for _, e := range entries {
 		if e.IsDir() {
 			continue
@@ -65,9 +65,9 @@ func (d *DerivedStore) List(_ context.Context, name string) ([]Listed, error) {
 		if err != nil {
 			continue
 		}
-		out = append(out, Listed{Name: clean + "/" + e.Name(), Size: int(info.Size())})
+		out = append(out, StoreFile{Name: clean + "/" + e.Name(), Size: int(info.Size())})
 	}
-	slices.SortFunc(out, func(a, b Listed) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(out, func(a, b StoreFile) int { return strings.Compare(a.Name, b.Name) })
 	return out, nil
 }
 
@@ -116,7 +116,7 @@ func (d *DerivedStore) RemoveAll(_ context.Context, name string) (err error) {
 }
 
 func (d *DerivedStore) checkVaultIdentity() error {
-	if now, err := os.Stat(vaultconfig.ConfigAt(d.vault, d.service)); err == nil && d.last.Load().isSameFile(now) {
+	if now, err := os.Stat(vaultconfig.GetConfigPath(d.vault, d.service)); err == nil && d.last.Load().isSameFile(now) {
 		return nil
 	}
 	id, was, err := readIdentity(d.vault, d.service)
@@ -147,7 +147,7 @@ func readIdentity(root, serviceDir string) (string, *fileInfo, error) {
 		serviceDir = vaultconfig.DefaultServiceDir
 	}
 	var was *fileInfo
-	if info, err := os.Stat(vaultconfig.ConfigAt(root, serviceDir)); err == nil {
+	if info, err := os.Stat(vaultconfig.GetConfigPath(root, serviceDir)); err == nil {
 		was = &fileInfo{stat: info}
 	}
 	cfg, err := vaultconfig.ReadConfig(root, serviceDir)
@@ -229,9 +229,9 @@ func (d *DerivedStore) isEnclosedBy(resolved, area string) (bool, error) {
 	return where.isInside(resolved, area), nil
 }
 
-// Listed is a file a folder of the store holds: its name in the store, and how
+// StoreFile is a file a folder of the store holds: its name in the store, and how
 // many bytes are under it.
-type Listed struct {
+type StoreFile struct {
 	Name string
 	Size int
 }

@@ -78,7 +78,11 @@ func (g *Gateway) Chat(
 			g.report(ctx, "/chat/completions", "stream", response.StatusCode)
 			return nil, failure.err
 		}
-		g.report(ctx, "/chat/completions", "stream", response.StatusCode)
+		if errors.Is(err, errSilent) {
+			g.report(ctx, "/chat/completions", "timeout", response.StatusCode)
+		} else {
+			g.report(ctx, "/chat/completions", "stream", response.StatusCode)
+		}
 		return nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
 	}
 	return finish, nil
@@ -140,7 +144,7 @@ func (g *Gateway) openStream(
 		cancel()
 		failure := getTransportFailure(err)
 		if ctx.Err() == nil && opening.Err() != nil {
-			failure = "timeout"
+			failure = failureTimeout
 		}
 		g.report(ctx, "/chat/completions", failure, 0)
 		if ctx.Err() == nil && opening.Err() != nil {
@@ -154,7 +158,7 @@ func (g *Gateway) openStream(
 		if ctx.Err() != nil {
 			return nil, nil, nil, ctx.Err()
 		}
-		g.report(ctx, "/chat/completions", "timeout", 0)
+		g.report(ctx, "/chat/completions", failureTimeout, 0)
 		return nil, nil, nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
 	}
 	return response, requestCtx, cancel, nil

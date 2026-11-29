@@ -8,15 +8,17 @@
 // the identity that folder carries. What is inside one is vault.proto, which
 // answers about the vault a client is looking at.
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ErrorCode } from "./shared_pb.js";
+import { file_numen_v1_shared } from "./shared_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file numen/v1/vaults.proto.
  */
 export const file_numen_v1_vaults: GenFile = /*@__PURE__*/
-  fileDesc("ChVudW1lbi92MS92YXVsdHMucHJvdG8SCG51bWVuLnYxIkMKBVZhdWx0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEcGF0aBgDIAEoCRISCgppc19taXNzaW5nGAQgASgIIhMKEUxpc3RWYXVsdHNSZXF1ZXN0IjUKEkxpc3RWYXVsdHNSZXNwb25zZRIfCgZ2YXVsdHMYASADKAsyDy5udW1lbi52MS5WYXVsdCI5ChNDaG9vc2VGb2xkZXJSZXF1ZXN0Eg0KBXRpdGxlGAEgASgJEhMKC3N0YXJ0aW5nX2F0GAIgASgJIjcKFENob29zZUZvbGRlclJlc3BvbnNlEgwKBHBhdGgYASABKAkSEQoJaXNfY2hvc2VuGAIgASgIIi0KD0FkZFZhdWx0UmVxdWVzdBIMCgRwYXRoGAEgASgJEgwKBG5hbWUYAiABKAkiegoQQWRkVmF1bHRSZXNwb25zZRIjCgV2YXVsdBgBIAEoCzIPLm51bWVuLnYxLlZhdWx0SACIAQESLQoFZXJyb3IYAiABKA4yGS5udW1lbi52MS5WYXVsdHNFcnJvckNvZGVIAYgBAUIICgZfdmF1bHRCCAoGX2Vycm9yIi4KElJlbmFtZVZhdWx0UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJIn0KE1JlbmFtZVZhdWx0UmVzcG9uc2USIwoFdmF1bHQYASABKAsyDy5udW1lbi52MS5WYXVsdEgAiAEBEi0KBWVycm9yGAIgASgOMhkubnVtZW4udjEuVmF1bHRzRXJyb3JDb2RlSAGIAQFCCAoGX3ZhdWx0QggKBl9lcnJvciIvChJSZW1vdmVWYXVsdFJlcXVlc3QSCgoCaWQYASABKAkSDQoFdHJhc2gYAiABKAgiTgoTUmVtb3ZlVmF1bHRSZXNwb25zZRItCgVlcnJvchgBIAEoDjIZLm51bWVuLnYxLlZhdWx0c0Vycm9yQ29kZUgAiAEBQggKBl9lcnJvciIeChBPcGVuVmF1bHRSZXF1ZXN0EgoKAmlkGAEgASgJIkwKEU9wZW5WYXVsdFJlc3BvbnNlEi0KBWVycm9yGAEgASgOMhkubnVtZW4udjEuVmF1bHRzRXJyb3JDb2RlSACIAQFCCAoGX2Vycm9yKtUCCg9WYXVsdHNFcnJvckNvZGUSIQodVkFVTFRTX0VSUk9SX0NPREVfVU5TUEVDSUZJRUQQABIgChxWQVVMVFNfRVJST1JfQ09ERV9VTlJFQURBQkxFEAESGgoWVkFVTFRTX0VSUk9SX0NPREVfQ09QWRACEh4KGlZBVUxUU19FUlJPUl9DT0RFX09WRVJMQVBTEAMSIAocVkFVTFRTX0VSUk9SX0NPREVfTkFNRV9UQUtFThAEEiAKHFZBVUxUU19FUlJPUl9DT0RFX0xBU1RfVkFVTFQQBRIdChlWQVVMVFNfRVJST1JfQ09ERV9DVVJSRU5UEAYSHwobVkFVTFRTX0VSUk9SX0NPREVfTk9UX0ZPVU5EEAcSHgoaVkFVTFRTX0VSUk9SX0NPREVfTk9fVFJBU0gQCBIdChlWQVVMVFNfRVJST1JfQ09ERV9VTlNBVkVEEAkyyAMKDVZhdWx0c1NlcnZpY2USRwoKTGlzdFZhdWx0cxIbLm51bWVuLnYxLkxpc3RWYXVsdHNSZXF1ZXN0GhwubnVtZW4udjEuTGlzdFZhdWx0c1Jlc3BvbnNlEk0KDENob29zZUZvbGRlchIdLm51bWVuLnYxLkNob29zZUZvbGRlclJlcXVlc3QaHi5udW1lbi52MS5DaG9vc2VGb2xkZXJSZXNwb25zZRJBCghBZGRWYXVsdBIZLm51bWVuLnYxLkFkZFZhdWx0UmVxdWVzdBoaLm51bWVuLnYxLkFkZFZhdWx0UmVzcG9uc2USSgoLUmVuYW1lVmF1bHQSHC5udW1lbi52MS5SZW5hbWVWYXVsdFJlcXVlc3QaHS5udW1lbi52MS5SZW5hbWVWYXVsdFJlc3BvbnNlEkoKC1JlbW92ZVZhdWx0EhwubnVtZW4udjEuUmVtb3ZlVmF1bHRSZXF1ZXN0Gh0ubnVtZW4udjEuUmVtb3ZlVmF1bHRSZXNwb25zZRJECglPcGVuVmF1bHQSGi5udW1lbi52MS5PcGVuVmF1bHRSZXF1ZXN0GhsubnVtZW4udjEuT3BlblZhdWx0UmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z");
+  fileDesc("ChVudW1lbi92MS92YXVsdHMucHJvdG8SCG51bWVuLnYxIlcKBVZhdWx0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEcGF0aBgDIAEoCRISCgppc19taXNzaW5nGAQgASgIEhIKCm1hbmFnZWRfYnkYBSABKAkiEwoRTGlzdFZhdWx0c1JlcXVlc3QiNQoSTGlzdFZhdWx0c1Jlc3BvbnNlEh8KBnZhdWx0cxgBIAMoCzIPLm51bWVuLnYxLlZhdWx0IkEKD0FkZFZhdWx0UmVxdWVzdBIMCgRwYXRoGAEgASgJEgwKBG5hbWUYAiABKAkSEgoKbWFuYWdlZF9ieRgDIAEoCSJ1ChBBZGRWYXVsdFJlc3BvbnNlEiMKBXZhdWx0GAEgASgLMg8ubnVtZW4udjEuVmF1bHRIAIgBARIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAyABKAlCCAoGX3ZhdWx0Ii4KElJlbmFtZVZhdWx0UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJIngKE1JlbmFtZVZhdWx0UmVzcG9uc2USIwoFdmF1bHQYASABKAsyDy5udW1lbi52MS5WYXVsdEgAiAEBEiIKBWVycm9yGAIgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg4KBmRldGFpbBgDIAEoCUIICgZfdmF1bHQiOwoSUmVtb3ZlVmF1bHRSZXF1ZXN0EgoKAmlkGAEgASgJEhkKEWlzX2ZvbGRlcl90cmFzaGVkGAIgASgIIlcKE1JlbW92ZVZhdWx0UmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAIgASgJEgwKBHBhdGgYAyABKAkiHgoQT3BlblZhdWx0UmVxdWVzdBIKCgJpZBgBIAEoCSJHChFPcGVuVmF1bHRSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAiABKAky+QIKDVZhdWx0c1NlcnZpY2USRwoKTGlzdFZhdWx0cxIbLm51bWVuLnYxLkxpc3RWYXVsdHNSZXF1ZXN0GhwubnVtZW4udjEuTGlzdFZhdWx0c1Jlc3BvbnNlEkEKCEFkZFZhdWx0EhkubnVtZW4udjEuQWRkVmF1bHRSZXF1ZXN0GhoubnVtZW4udjEuQWRkVmF1bHRSZXNwb25zZRJKCgtSZW5hbWVWYXVsdBIcLm51bWVuLnYxLlJlbmFtZVZhdWx0UmVxdWVzdBodLm51bWVuLnYxLlJlbmFtZVZhdWx0UmVzcG9uc2USSgoLUmVtb3ZlVmF1bHQSHC5udW1lbi52MS5SZW1vdmVWYXVsdFJlcXVlc3QaHS5udW1lbi52MS5SZW1vdmVWYXVsdFJlc3BvbnNlEkQKCU9wZW5WYXVsdBIaLm51bWVuLnYxLk9wZW5WYXVsdFJlcXVlc3QaGy5udW1lbi52MS5PcGVuVmF1bHRSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared]);
 
 /**
  * Vault is one vault the installation holds, as the list has it.
@@ -54,6 +56,13 @@ export type Vault = Message<"numen.v1.Vault"> & {
    * @generated from field: bool is_missing = 4;
    */
   isMissing: boolean;
+
+  /**
+   * managed_by is the id of the plugin that alone writes this vault; empty for a vault anyone may write.
+   *
+   * @generated from field: string managed_by = 5;
+   */
+  managedBy: string;
 };
 
 /**
@@ -83,8 +92,6 @@ export const ListVaultsRequestSchema: GenMessage<ListVaultsRequest> = /*@__PURE_
  */
 export type ListVaultsResponse = Message<"numen.v1.ListVaultsResponse"> & {
   /**
-   * Every vault the installation holds.
-   *
    * @generated from field: repeated numen.v1.Vault vaults = 1;
    */
   vaults: Vault[];
@@ -96,60 +103,6 @@ export type ListVaultsResponse = Message<"numen.v1.ListVaultsResponse"> & {
  */
 export const ListVaultsResponseSchema: GenMessage<ListVaultsResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_vaults, 2);
-
-/**
- * @generated from message numen.v1.ChooseFolderRequest
- */
-export type ChooseFolderRequest = Message<"numen.v1.ChooseFolderRequest"> & {
-  /**
-   * What the dialog is titled. Empty takes the words the application chooses.
-   *
-   * @generated from field: string title = 1;
-   */
-  title: string;
-
-  /**
-   * The folder the dialog opens in. Empty opens wherever this machine opens a
-   * dialog that received nothing.
-   *
-   * @generated from field: string starting_at = 2;
-   */
-  startingAt: string;
-};
-
-/**
- * Describes the message numen.v1.ChooseFolderRequest.
- * Use `create(ChooseFolderRequestSchema)` to create a new message.
- */
-export const ChooseFolderRequestSchema: GenMessage<ChooseFolderRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_vaults, 3);
-
-/**
- * @generated from message numen.v1.ChooseFolderResponse
- */
-export type ChooseFolderResponse = Message<"numen.v1.ChooseFolderResponse"> & {
-  /**
-   * The folder that was chosen, empty when none was.
-   *
-   * @generated from field: string path = 1;
-   */
-  path: string;
-
-  /**
-   * Set when the person chose a folder. False is a dialog they closed, which
-   * is an ordinary answer.
-   *
-   * @generated from field: bool is_chosen = 2;
-   */
-  isChosen: boolean;
-};
-
-/**
- * Describes the message numen.v1.ChooseFolderResponse.
- * Use `create(ChooseFolderResponseSchema)` to create a new message.
- */
-export const ChooseFolderResponseSchema: GenMessage<ChooseFolderResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_vaults, 4);
 
 /**
  * @generated from message numen.v1.AddVaultRequest
@@ -169,6 +122,14 @@ export type AddVaultRequest = Message<"numen.v1.AddVaultRequest"> & {
    * @generated from field: string name = 2;
    */
   name: string;
+
+  /**
+   * managed_by makes the vault one that only the plugin with this id writes. It is honored on the host endpoint only,
+   * where it must equal the id of the plugin of the token and the plugin needs vault:manage; a window request ignores it.
+   *
+   * @generated from field: string managed_by = 3;
+   */
+  managedBy: string;
 };
 
 /**
@@ -176,7 +137,7 @@ export type AddVaultRequest = Message<"numen.v1.AddVaultRequest"> & {
  * Use `create(AddVaultRequestSchema)` to create a new message.
  */
 export const AddVaultRequestSchema: GenMessage<AddVaultRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_vaults, 5);
+  messageDesc(file_numen_v1_vaults, 3);
 
 /**
  * @generated from message numen.v1.AddVaultResponse
@@ -190,11 +151,16 @@ export type AddVaultResponse = Message<"numen.v1.AddVaultResponse"> & {
   vault?: Vault | undefined;
 
   /**
-   * Set when nothing was added, and why.
-   *
-   * @generated from field: optional numen.v1.VaultsErrorCode error = 2;
+   * @generated from field: numen.v1.ErrorCode error = 2;
    */
-  error?: VaultsErrorCode | undefined;
+  error: ErrorCode;
+
+  /**
+   * The core's error text of a rejected call, set on the host endpoint; empty on success and in a window.
+   *
+   * @generated from field: string detail = 3;
+   */
+  detail: string;
 };
 
 /**
@@ -202,22 +168,18 @@ export type AddVaultResponse = Message<"numen.v1.AddVaultResponse"> & {
  * Use `create(AddVaultResponseSchema)` to create a new message.
  */
 export const AddVaultResponseSchema: GenMessage<AddVaultResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_vaults, 6);
+  messageDesc(file_numen_v1_vaults, 4);
 
 /**
  * @generated from message numen.v1.RenameVaultRequest
  */
 export type RenameVaultRequest = Message<"numen.v1.RenameVaultRequest"> & {
   /**
-   * The vault to rename, by its identity.
-   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * What the vault is called from now on.
-   *
    * @generated from field: string name = 2;
    */
   name: string;
@@ -228,7 +190,7 @@ export type RenameVaultRequest = Message<"numen.v1.RenameVaultRequest"> & {
  * Use `create(RenameVaultRequestSchema)` to create a new message.
  */
 export const RenameVaultRequestSchema: GenMessage<RenameVaultRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_vaults, 7);
+  messageDesc(file_numen_v1_vaults, 5);
 
 /**
  * @generated from message numen.v1.RenameVaultResponse
@@ -236,18 +198,23 @@ export const RenameVaultRequestSchema: GenMessage<RenameVaultRequest> = /*@__PUR
 export type RenameVaultResponse = Message<"numen.v1.RenameVaultResponse"> & {
   /**
    * The vault under its new name. Absent when it was not renamed. The name a
-   * vault already has is not a change and answers with the vault currently.
+   * vault already has is not a change and answers with the unchanged vault.
    *
    * @generated from field: optional numen.v1.Vault vault = 1;
    */
   vault?: Vault | undefined;
 
   /**
-   * Set when the vault was not renamed, and why.
-   *
-   * @generated from field: optional numen.v1.VaultsErrorCode error = 2;
+   * @generated from field: numen.v1.ErrorCode error = 2;
    */
-  error?: VaultsErrorCode | undefined;
+  error: ErrorCode;
+
+  /**
+   * The core's error text of a rejected call, set on the host endpoint; empty on success and in a window.
+   *
+   * @generated from field: string detail = 3;
+   */
+  detail: string;
 };
 
 /**
@@ -255,27 +222,24 @@ export type RenameVaultResponse = Message<"numen.v1.RenameVaultResponse"> & {
  * Use `create(RenameVaultResponseSchema)` to create a new message.
  */
 export const RenameVaultResponseSchema: GenMessage<RenameVaultResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_vaults, 8);
+  messageDesc(file_numen_v1_vaults, 6);
 
 /**
  * @generated from message numen.v1.RemoveVaultRequest
  */
 export type RemoveVaultRequest = Message<"numen.v1.RemoveVaultRequest"> & {
   /**
-   * The vault to remove, by its identity.
-   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * Trash sends the folder to the trash of this machine, where a person
-   * deleted. A folder no longer carrying this vault's identity stays where it
-   * is and the vault stays on the list.
+   * Moves the vault folder to the system trash. A folder no longer carrying
+   * this vault's identity is left untouched and the vault stays on the list.
    *
-   * @generated from field: bool trash = 2;
+   * @generated from field: bool is_folder_trashed = 2;
    */
-  trash: boolean;
+  isFolderTrashed: boolean;
 };
 
 /**
@@ -283,7 +247,7 @@ export type RemoveVaultRequest = Message<"numen.v1.RemoveVaultRequest"> & {
  * Use `create(RemoveVaultRequestSchema)` to create a new message.
  */
 export const RemoveVaultRequestSchema: GenMessage<RemoveVaultRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_vaults, 9);
+  messageDesc(file_numen_v1_vaults, 7);
 
 /**
  * @generated from message numen.v1.RemoveVaultResponse
@@ -293,9 +257,23 @@ export type RemoveVaultResponse = Message<"numen.v1.RemoveVaultResponse"> & {
    * Set when the vault is still on the list, and why. The folder is where it
    * was.
    *
-   * @generated from field: optional numen.v1.VaultsErrorCode error = 1;
+   * @generated from field: numen.v1.ErrorCode error = 1;
    */
-  error?: VaultsErrorCode | undefined;
+  error: ErrorCode;
+
+  /**
+   * The core's error text of a rejected call, set on the host endpoint; empty on success and in a window.
+   *
+   * @generated from field: string detail = 2;
+   */
+  detail: string;
+
+  /**
+   * The folder of the vault, which stays on the disk; set on the host endpoint.
+   *
+   * @generated from field: string path = 3;
+   */
+  path: string;
 };
 
 /**
@@ -303,15 +281,13 @@ export type RemoveVaultResponse = Message<"numen.v1.RemoveVaultResponse"> & {
  * Use `create(RemoveVaultResponseSchema)` to create a new message.
  */
 export const RemoveVaultResponseSchema: GenMessage<RemoveVaultResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_vaults, 10);
+  messageDesc(file_numen_v1_vaults, 8);
 
 /**
  * @generated from message numen.v1.OpenVaultRequest
  */
 export type OpenVaultRequest = Message<"numen.v1.OpenVaultRequest"> & {
   /**
-   * The vault to show, by its identity.
-   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -322,16 +298,23 @@ export type OpenVaultRequest = Message<"numen.v1.OpenVaultRequest"> & {
  * Use `create(OpenVaultRequestSchema)` to create a new message.
  */
 export const OpenVaultRequestSchema: GenMessage<OpenVaultRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_vaults, 11);
+  messageDesc(file_numen_v1_vaults, 9);
 
 /**
  * @generated from message numen.v1.OpenVaultResponse
  */
 export type OpenVaultResponse = Message<"numen.v1.OpenVaultResponse"> & {
   /**
-   * @generated from field: optional numen.v1.VaultsErrorCode error = 1;
+   * @generated from field: numen.v1.ErrorCode error = 1;
    */
-  error?: VaultsErrorCode | undefined;
+  error: ErrorCode;
+
+  /**
+   * The core's error text of a rejected call, set on the host endpoint; empty on success and in a window.
+   *
+   * @generated from field: string detail = 2;
+   */
+  detail: string;
 };
 
 /**
@@ -339,96 +322,14 @@ export type OpenVaultResponse = Message<"numen.v1.OpenVaultResponse"> & {
  * Use `create(OpenVaultResponseSchema)` to create a new message.
  */
 export const OpenVaultResponseSchema: GenMessage<OpenVaultResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_vaults, 12);
-
-/**
- * VaultsErrorCode is why the list is as it was, or why the window is still
- * showing the vault it was showing.
- *
- * @generated from enum numen.v1.VaultsErrorCode
- */
-export enum VaultsErrorCode {
-  /**
-   * @generated from enum value: VAULTS_ERROR_CODE_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * The path is not a folder, or cannot be read.
-   *
-   * @generated from enum value: VAULTS_ERROR_CODE_UNREADABLE = 1;
-   */
-  UNREADABLE = 1,
-
-  /**
-   * The folder carries an identity registered at another path, and that path
-   * still carries it: the two are copies of one vault, and one index cannot
-   * hold both.
-   *
-   * @generated from enum value: VAULTS_ERROR_CODE_COPY = 2;
-   */
-  COPY = 2,
-
-  /**
-   * The folder lies inside a vault that is on the list, or holds one.
-   *
-   * @generated from enum value: VAULTS_ERROR_CODE_OVERLAPS = 3;
-   */
-  OVERLAPS = 3,
-
-  /**
-   * Another vault is called this. It reaches RenameVault; AddVault appends a
-   * number to a taken name.
-   *
-   * @generated from enum value: VAULTS_ERROR_CODE_NAME_TAKEN = 4;
-   */
-  NAME_TAKEN = 4,
-
-  /**
-   * It is the only vault this installation has.
-   *
-   * @generated from enum value: VAULTS_ERROR_CODE_LAST_VAULT = 5;
-   */
-  LAST_VAULT = 5,
-
-  /**
-   * The vault is the one the window shows.
-   *
-   * @generated from enum value: VAULTS_ERROR_CODE_CURRENT = 6;
-   */
-  CURRENT = 6,
-
-  /**
-   * No vault of that identity is on the list.
-   *
-   * @generated from enum value: VAULTS_ERROR_CODE_NOT_FOUND = 7;
-   */
-  NOT_FOUND = 7,
-
-  /**
-   * This machine has no trash, so the folder stays where
-   * it is and the vault stays on the list.
-   *
-   * @generated from enum value: VAULTS_ERROR_CODE_NO_TRASH = 8;
-   */
-  NO_TRASH = 8,
-
-  /**
-   * A tab has unsaved changes, so the window keeps the vault it shows.
-   *
-   * @generated from enum value: VAULTS_ERROR_CODE_UNSAVED = 9;
-   */
-  UNSAVED = 9,
-}
-
-/**
- * Describes the enum numen.v1.VaultsErrorCode.
- */
-export const VaultsErrorCodeSchema: GenEnum<VaultsErrorCode> = /*@__PURE__*/
-  enumDesc(file_numen_v1_vaults, 0);
+  messageDesc(file_numen_v1_vaults, 10);
 
 /**
  * VaultsService answers about the vaults this installation holds, and changes
+ * the list. The window serves it, and so does the host endpoint to the plugins
+ * that call it: there a call needs vault:read to list and vault:manage to
+ * change, the request names no window, and a call that asks to trash the
+ * folder of a vault is an error.
  *
  * @generated from service numen.v1.VaultsService
  */
@@ -443,18 +344,6 @@ export const VaultsService: GenService<{
     methodKind: "unary";
     input: typeof ListVaultsRequestSchema;
     output: typeof ListVaultsResponseSchema;
-  },
-  /**
-   * ChooseFolder puts this machine's own folder dialog in front of the person
-   * and answers with the folder they chose. A person who closes the dialog has
-   * chosen nothing, and the answer says so.
-   *
-   * @generated from rpc numen.v1.VaultsService.ChooseFolder
-   */
-  chooseFolder: {
-    methodKind: "unary";
-    input: typeof ChooseFolderRequestSchema;
-    output: typeof ChooseFolderResponseSchema;
   },
   /**
    * AddVault turns a folder into a vault and puts it on the list. The folder is
@@ -493,8 +382,7 @@ export const VaultsService: GenService<{
   },
   /**
    * OpenVault shows another vault in this window. What the window was showing
-   * is release, and everything a client asked about it is asked again of the
-   * vault that arrives.
+   * is released, and callers re-query the new vault.
    *
    * @generated from rpc numen.v1.VaultsService.OpenVault
    */

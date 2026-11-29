@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ReportedError } from '@/shared/api/errors'
+import { ReportedError } from '@numen/result'
 import { createTabPluginStarts } from './tabPluginStarts'
 
 const PLUGINS = [
@@ -24,7 +24,7 @@ const createStarts = () => {
         }
       },
     },
-    getPlugins: () => PLUGINS,
+    listPlugins: () => PLUGINS,
     writeMessage,
   })
   return { starts, started, startedTabKinds, writeMessage }

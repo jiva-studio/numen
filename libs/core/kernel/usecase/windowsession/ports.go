@@ -6,7 +6,6 @@ import (
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -21,7 +20,7 @@ type Pages interface {
 
 // Writes is the writes taken and not yet finished.
 type Writes interface {
-	windowport.WriteGate
+	WriteGate
 	// Seal refuses new writes and answers with what closes once the writes taken have finished.
 	Seal() <-chan struct{}
 	// Open accepts writes again.
@@ -31,16 +30,6 @@ type Writes interface {
 // Changes tells the views drawing the vault what changed.
 type Changes interface {
 	Publish(change window.Change)
-}
-
-// IdentityCheck refuses a vault whose folder does not carry its identity.
-type IdentityCheck interface {
-	Execute(v domain.Vault) error
-}
-
-// OpenRecord remembers the vault the window opened last.
-type OpenRecord interface {
-	Execute(id domain.VaultID) error
 }
 
 // TabFront asks the clients to bring a tab to the front.
@@ -59,7 +48,7 @@ type CloseFunc func(ctx context.Context) error
 // ModelSource is the embedder of the window: the model it reads under and its announcements.
 type ModelSource interface {
 	Describe() (name, recipe string)
-	OnModelChange(fn func(isChunkSizeChanged bool))
+	SubscribeModelChange(fn func(isChunkSizeChanged bool))
 }
 
 // IndexWake wakes the worker that indexes the vaults of the window.
@@ -88,13 +77,13 @@ type TextVersions interface {
 
 // Reporters are what the passes behind a vault call back.
 type Reporters struct {
-	Changed func(paths, assets []string, reload bool)
-	Failed  window.ErrorHandler
+	NotifyChanged func(paths, assets []string, reload bool)
+	Failed        window.ErrorHandler
 }
 
-// Started is the passes behind one vault. Publish makes the refresh of this run the one requests
+// StartedPasses is the passes behind one vault. Publish makes the refresh of this run the one requests
 // use, and Retire ends it.
-type Started struct {
+type StartedPasses struct {
 	Read      ReadNotes
 	Run       func(ctx context.Context)
 	Unwatched error
@@ -104,13 +93,13 @@ type Started struct {
 
 // VaultPasses starts the walk and the watch of one vault.
 type VaultPasses interface {
-	Start(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) Started
+	Start(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) StartedPasses
 }
 
-type VaultPassesFunc func(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) Started
+type VaultPassesFunc func(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) StartedPasses
 
 // Start calls f.
-func (f VaultPassesFunc) Start(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) Started {
+func (f VaultPassesFunc) Start(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) StartedPasses {
 	return f(ctx, v, rebuild, report)
 }
 

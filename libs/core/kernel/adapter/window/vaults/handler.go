@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"sync/atomic"
 
 	"connectrpc.com/connect"
 
@@ -16,9 +15,10 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/picker"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultlist"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -37,29 +37,32 @@ type FolderChooser interface {
 	Execute(ctx context.Context, title, startingAt string) (picker.PickedFolder, error)
 }
 
-// Dialog answers the request for the machine's native folder dialog, once the application has one.
+// TextSaver opens the native save dialog and writes a text to the file the person chose.
+type TextSaver interface {
+	Execute(ctx context.Context, file picker.TextFile) (picker.SavedFile, error)
+}
+
+// Dialog answers the requests for the machine's native folder and save dialogs.
 type Dialog struct {
-	chooseFolder atomic.Pointer[FolderChooser]
+	chooseFolder FolderChooser
+	saveText     TextSaver
 }
 
 // Handler answers about the vaults this installation holds.
 type Handler struct {
-	*Dialog
 	window Window
-	list   *vaultlist.ListVaults
-	add    *vaultlist.AddVault
-	rename *vaultlist.RenameVault
-	open   *vaultlist.OpenVault
+	list   *vaults.ListVaults
+	add    *vaults.AddVault
+	rename *vaults.RenameVault
+	open   *windowsession.OpenVault
 	remove Remover
 }
 
-// NewHandler is the handler of the vaults service of one window. The folder dialog is set after,
-// when the application has one.
 func NewHandler(
-	current Window, list *vaultlist.ListVaults, add *vaultlist.AddVault, rename *vaultlist.RenameVault,
-	open *vaultlist.OpenVault, remove Remover,
+	current Window, list *vaults.ListVaults, add *vaults.AddVault, rename *vaults.RenameVault,
+	open *windowsession.OpenVault, remove Remover,
 ) *Handler {
-	return &Handler{Dialog: &Dialog{}, window: current, list: list, add: add, rename: rename, open: open, remove: remove}
+	return &Handler{window: current, list: list, add: add, rename: rename, open: open, remove: remove}
 }
 
 // NewRoute is where the vaults service answers: its path and the handler of its calls. Each call
@@ -68,8 +71,11 @@ func NewRoute(handler *Handler, counted connect.HandlerOption) (string, http.Han
 	return numenv1connect.NewVaultsServiceHandler(handler, counted)
 }
 
-// SetFolderChooser sets the native folder dialog a client may ask for.
-func (s *Dialog) SetFolderChooser(choose FolderChooser) { s.chooseFolder.Store(&choose) }
+// NewDialogRoute is where the folder dialog service answers: its path and the handler of its calls. Each call
+// goes through counted. A build with no native folder dialog does not mount it, and a client gets Unimplemented.
+func NewDialogRoute(choose FolderChooser, save TextSaver, counted connect.HandlerOption) (string, http.Handler) {
+	return numenv1connect.NewFolderDialogServiceHandler(&Dialog{chooseFolder: choose, saveText: save}, counted)
+}
 
 // ListVaults returns every vault of the installation. The active vault is
 // queried from the window.
@@ -79,7 +85,7 @@ func (s *Handler) ListVaults(
 ) (*connect.Response[v1.ListVaultsResponse], error) {
 	target, err := s.list.Execute()
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, wire.NewInternalError(err)
 	}
 	out := &v1.ListVaultsResponse{Vaults: make([]*v1.Vault, 0, len(target))}
 	for _, v := range target {
@@ -93,23 +99,33 @@ func (s *Dialog) ChooseFolder(
 	ctx context.Context,
 	r *connect.Request[v1.ChooseFolderRequest],
 ) (*connect.Response[v1.ChooseFolderResponse], error) {
-	choose := s.chooseFolder.Load()
-	if choose == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, errNoDialog)
-	}
-	selected, err := (*choose).Execute(ctx, r.Msg.GetTitle(), r.Msg.GetStartingAt())
+	selected, err := s.chooseFolder.Execute(ctx, r.Msg.GetTitle(), r.Msg.GetStartFolder())
 	if picker.IsFolderDialogUnavailable(err) {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, wire.NewInternalError(err)
 	}
 	// A closed dialog is a valid response with IsChosen false.
 	return connect.NewResponse(&v1.ChooseFolderResponse{Path: selected.Path, IsChosen: selected.IsChosen}), nil
 }
 
-// errNoDialog is what a build with no native folder dialog answers.
-var errNoDialog = errors.New("this build has no folder dialog")
+// SaveTextFile opens this machine's native save dialog and writes the text to the file the person chose.
+func (s *Dialog) SaveTextFile(
+	ctx context.Context,
+	r *connect.Request[v1.SaveTextFileRequest],
+) (*connect.Response[v1.SaveTextFileResponse], error) {
+	saved, err := s.saveText.Execute(ctx, picker.TextFile{
+		Title: r.Msg.GetTitle(), Name: r.Msg.GetFileName(), Extension: r.Msg.GetExtension(), Content: r.Msg.GetContent(),
+	})
+	if picker.IsFolderDialogUnavailable(err) {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+	if err != nil {
+		return nil, wire.NewInternalError(err)
+	}
+	return connect.NewResponse(&v1.SaveTextFileResponse{Path: saved.Path, IsSaved: saved.IsSaved}), nil
+}
 
 // AddVault turns a folder into a vault on the list. A name another vault has
 // gets a number appended, and is not an error here.
@@ -121,9 +137,9 @@ func (s *Handler) AddVault(
 	if err != nil {
 		reason, ok := getErrorCode(err)
 		if !ok {
-			return nil, connect.NewError(connect.CodeInternal, err)
+			return nil, wire.NewInternalError(err)
 		}
-		return connect.NewResponse(&v1.AddVaultResponse{Error: &reason}), nil
+		return connect.NewResponse(&v1.AddVaultResponse{Error: reason}), nil
 	}
 	return connect.NewResponse(&v1.AddVaultResponse{Vault: convertVaultToWire(added)}), nil
 }
@@ -138,9 +154,9 @@ func (s *Handler) RenameVault(
 	if err != nil {
 		reason, ok := getErrorCode(err)
 		if !ok {
-			return nil, connect.NewError(connect.CodeInternal, err)
+			return nil, wire.NewInternalError(err)
 		}
-		return connect.NewResponse(&v1.RenameVaultResponse{Error: &reason}), nil
+		return connect.NewResponse(&v1.RenameVaultResponse{Error: reason}), nil
 	}
 	return connect.NewResponse(&v1.RenameVaultResponse{Vault: convertVaultToWire(renamed)}), nil
 }
@@ -151,13 +167,13 @@ func (s *Handler) RemoveVault(
 	ctx context.Context,
 	r *connect.Request[v1.RemoveVaultRequest],
 ) (*connect.Response[v1.RemoveVaultResponse], error) {
-	err := s.remove.Execute(ctx, r.Msg.GetId(), s.window.GetCurrentVault().ID, r.Msg.GetTrash())
+	err := s.remove.Execute(ctx, r.Msg.GetId(), s.window.GetCurrentVault().ID, r.Msg.GetIsFolderTrashed())
 	if err != nil {
 		reason, ok := getErrorCode(err)
 		if !ok {
-			return nil, connect.NewError(connect.CodeInternal, err)
+			return nil, wire.NewInternalError(err)
 		}
-		return connect.NewResponse(&v1.RemoveVaultResponse{Error: &reason}), nil
+		return connect.NewResponse(&v1.RemoveVaultResponse{Error: reason}), nil
 	}
 	return connect.NewResponse(&v1.RemoveVaultResponse{}), nil
 }
@@ -178,39 +194,39 @@ func (s *Handler) OpenVault(
 	}
 	reason, ok := getErrorCode(err)
 	if !ok {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, wire.NewInternalError(err)
 	}
-	return connect.NewResponse(&v1.OpenVaultResponse{Error: &reason}), nil
+	return connect.NewResponse(&v1.OpenVaultResponse{Error: reason}), nil
 }
 
-func convertVaultToWire(v vaultlist.Listed) *v1.Vault {
+func convertVaultToWire(v vaults.ListedVault) *v1.Vault {
 	return &v1.Vault{
 		Id: string(v.ID), Name: v.Name, Path: v.Path,
-		IsMissing: v.IsMissing,
+		IsMissing: v.IsMissing, ManagedBy: v.ManagedBy,
 	}
 }
 
-func getErrorCode(err error) (v1.VaultsErrorCode, bool) {
+func getErrorCode(err error) (v1.ErrorCode, bool) {
 	switch {
 	case errors.Is(err, vaultdomain.ErrUnreadable):
-		return v1.VaultsErrorCode_VAULTS_ERROR_CODE_UNREADABLE, true
+		return v1.ErrorCode_ERROR_CODE_UNREADABLE, true
 	case errors.Is(err, vaultdomain.ErrCopy):
-		return v1.VaultsErrorCode_VAULTS_ERROR_CODE_COPY, true
+		return v1.ErrorCode_ERROR_CODE_VAULT_COPY, true
 	case errors.Is(err, domain.ErrOverlaps):
-		return v1.VaultsErrorCode_VAULTS_ERROR_CODE_OVERLAPS, true
+		return v1.ErrorCode_ERROR_CODE_VAULT_OVERLAPS, true
 	case errors.Is(err, vaultdomain.ErrNameTaken):
-		return v1.VaultsErrorCode_VAULTS_ERROR_CODE_NAME_TAKEN, true
+		return v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS, true
 	case errors.Is(err, vaultdomain.ErrLastVault):
-		return v1.VaultsErrorCode_VAULTS_ERROR_CODE_LAST_VAULT, true
+		return v1.ErrorCode_ERROR_CODE_LAST_VAULT, true
 	case errors.Is(err, vaultdomain.ErrShowing):
-		return v1.VaultsErrorCode_VAULTS_ERROR_CODE_CURRENT, true
-	case errors.Is(err, registry.ErrUnknown), errors.Is(err, registry.ErrNoName):
-		return v1.VaultsErrorCode_VAULTS_ERROR_CODE_NOT_FOUND, true
+		return v1.ErrorCode_ERROR_CODE_VAULT_CURRENT, true
+	case errors.Is(err, vaultdomain.ErrUnknown), errors.Is(err, vaultdomain.ErrNoName):
+		return v1.ErrorCode_ERROR_CODE_NOT_FOUND, true
 	case errors.Is(err, machine.ErrNoTrash):
-		return v1.VaultsErrorCode_VAULTS_ERROR_CODE_NO_TRASH, true
+		return v1.ErrorCode_ERROR_CODE_NO_TRASH, true
 	case errors.Is(err, window.ErrAnswerPending):
-		return v1.VaultsErrorCode_VAULTS_ERROR_CODE_UNSAVED, true
+		return v1.ErrorCode_ERROR_CODE_UNSAVED, true
 	default:
-		return v1.VaultsErrorCode_VAULTS_ERROR_CODE_UNSPECIFIED, false
+		return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, false
 	}
 }

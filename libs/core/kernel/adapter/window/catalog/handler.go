@@ -5,30 +5,62 @@ package catalog
 import (
 	"context"
 	"errors"
+	"os"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 // Catalog is the plugins the application lists and finds.
 type Catalog interface {
-	List(ctx context.Context) (catalog.Listing, error)
+	List(ctx context.Context) (catalog.EntryList, error)
 	Get(ctx context.Context, id string) (catalog.Entry, error)
 	FindByTabKind(ctx context.Context, kind string) (catalog.Entry, error)
 }
 
-// Handler answers CatalogService over a catalog.
+// InstalledPlugins lists the installed plugins, enabled or not.
+type InstalledPlugins func() []manifest.DiscoveredPlugin
+
+// Handler answers CatalogService over a catalog and the installed plugins.
 type Handler struct {
-	plugins Catalog
+	plugins   Catalog
+	installed InstalledPlugins
 }
 
-// NewHandler returns the handler over the catalog.
-func NewHandler(plugins Catalog) *Handler {
-	return &Handler{plugins: plugins}
+// NewHandler returns the handler over the catalog and the installed plugins. An installation with no plugin
+// folders passes a list that is empty.
+func NewHandler(plugins Catalog, installed InstalledPlugins) *Handler {
+	return &Handler{plugins: plugins, installed: installed}
+}
+
+// readmeName is the file of a plugin's folder that describes the plugin.
+const readmeName = "README.md"
+
+// GetCatalogReadme returns the README.md of an installed plugin. A plugin with no folder, or whose folder holds
+// no README.md, has an empty text; no plugin is started.
+func (h *Handler) GetCatalogReadme(
+	ctx context.Context, r *connect.Request[v1.GetCatalogReadmeRequest],
+) (*connect.Response[v1.GetCatalogReadmeResponse], error) {
+	dir, isInstalled := h.getPluginDir(r.Msg.GetId())
+	if !isInstalled {
+		return connect.NewResponse(&v1.GetCatalogReadmeResponse{}), nil
+	}
+	text, err := wire.ReadPluginFile(ctx, dir, readmeName)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, connect.NewError(connect.CodeCanceled, ctxErr)
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		return connect.NewResponse(&v1.GetCatalogReadmeResponse{}), nil
+	}
+	if err != nil {
+		return nil, wire.NewInternalError(err)
+	}
+	return connect.NewResponse(&v1.GetCatalogReadmeResponse{Text: string(text)}), nil
 }
 
 // ListCatalog lists the entries after the merge. A source that failed is listed in source_errors and
@@ -41,7 +73,7 @@ func (h *Handler) ListCatalog(
 		return nil, connect.NewError(connect.CodeCanceled, ctxErr)
 	}
 	if err != nil && len(listing.Errors) == 0 {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, wire.NewInternalError(err)
 	}
 	entries := make([]*v1.CatalogEntry, 0, len(listing.Entries))
 	for _, one := range listing.Entries {
@@ -58,12 +90,12 @@ func (h *Handler) GetCatalogEntry(
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, connect.NewError(connect.CodeCanceled, ctxErr)
 	}
-	sourceErrors := newWireSourceErrors(catalog.SourceErrors(err))
+	sourceErrors := newWireSourceErrors(catalog.FindSourceErrors(err))
 	if errors.Is(err, catalog.ErrNotFound) {
 		return connect.NewResponse(&v1.GetCatalogEntryResponse{Error: newWireErrorCode(err), SourceErrors: sourceErrors}), nil
 	}
 	if err != nil && len(sourceErrors) == 0 {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, wire.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.GetCatalogEntryResponse{Entry: newWireEntry(entry), SourceErrors: sourceErrors}), nil
 }
@@ -77,12 +109,12 @@ func (h *Handler) FindCatalogEntryByTabKind(
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, connect.NewError(connect.CodeCanceled, ctxErr)
 	}
-	sourceErrors := newWireSourceErrors(catalog.SourceErrors(err))
+	sourceErrors := newWireSourceErrors(catalog.FindSourceErrors(err))
 	if errors.Is(err, catalog.ErrNotFound) {
 		return connect.NewResponse(&v1.FindCatalogEntryByTabKindResponse{Error: newWireErrorCode(err), SourceErrors: sourceErrors}), nil
 	}
 	if err != nil && len(sourceErrors) == 0 {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, wire.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.FindCatalogEntryByTabKindResponse{Entry: newWireEntry(entry), SourceErrors: sourceErrors}), nil
 }
@@ -146,9 +178,18 @@ func newWireIncompatibility(reason manifest.IncompatibleReason) v1.CatalogIncomp
 	return v1.CatalogIncompatibility_CATALOG_INCOMPATIBILITY_UNSPECIFIED
 }
 
-func newWireErrorCode(err error) v1.CatalogErrorCode {
+func newWireErrorCode(err error) v1.ErrorCode {
 	if errors.Is(err, catalog.ErrNotFound) {
-		return v1.CatalogErrorCode_CATALOG_ERROR_CODE_NOT_FOUND
+		return v1.ErrorCode_ERROR_CODE_NOT_FOUND
 	}
-	return v1.CatalogErrorCode_CATALOG_ERROR_CODE_UNSPECIFIED
+	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (h *Handler) getPluginDir(id string) (string, bool) {
+	for _, one := range h.installed() {
+		if one.Manifest.ID == id {
+			return one.Dir, true
+		}
+	}
+	return "", false
 }

@@ -1,13 +1,15 @@
 {
   "id": "md.numen.tools.plugin.stats",
   "name": "Running plugins",
-  "version": "2026.11.5",
+  "version": "2026.11.6",
   "protocol": 1,
   "description": "Shows in the title bar which plugins run, for how long, and when each stops for idleness",
   "targets": ["desktop.editor"],
   "contributes": {
     "category": "tools",
-    "slots": [{ "slot": "titleBar.status", "view": "plugins", "order": 30 }]
+    "slots": [
+      { "slot": "titleBar.status", "view": "plugins", "title": "Plugin statistics", "order": 30 }
+    ]
   },
   "permissions": ["plugins:read"],
   "frontend": {},

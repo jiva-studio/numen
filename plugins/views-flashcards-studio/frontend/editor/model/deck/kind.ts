@@ -3,8 +3,8 @@
  */
 import { Layers } from '@lucide/vue'
 import type { Component } from 'vue'
-import type { TabKindRegistration, Caught } from '@numen/plugin-sdk'
-import { getMarkOf } from '../../lib/buffer/words'
+import type { TabKindRegistration } from '@numen/plugin-sdk'
+import { getMarkOf } from '../../lib/buffer/state'
 import type { Cards } from '../../../types'
 import type { ConflictWords } from '../../lib/buffer/types'
 import type { DeckTabState } from './tabState'
@@ -27,14 +27,14 @@ export interface DeckTabsInside {
     open(id: string, path?: string): void
     getPath(id: string): string
     getOpenIds(): readonly string[]
-    stale(id: string): ConflictWords | null
+    findConflict(id: string): ConflictWords | null
     flushPending(id: string): Promise<void>
   }
   readonly vaultAnswers: { getTitle(path: string): string }
   readonly createDeck: Cards['createDeck']
   readonly lists: DeckTabLists
   /** Shows the failure of an operation that runs in the background. */
-  reportFailure(error: Caught): void
+  reportFailure(error: unknown): void
   createDeckTabState(id: string): DeckTabState
   readonly component: Component
 }
@@ -81,7 +81,7 @@ export function createDeckKind({
     },
     // The tab state holds no resource beyond the buffer store.
     onDestroy: () => undefined,
-    isAsking: (one) => store.stale(one.id) !== null,
+    isAsking: (one) => store.findConflict(one.id) !== null,
     flushPending: (one) => store.flushPending(one.id),
     createFile: (folder, name) => createDeck(name, folder),
   }

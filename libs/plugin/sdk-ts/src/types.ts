@@ -2,7 +2,9 @@ import type { Component, Ref } from 'vue'
 import type { FileConflict } from './buffers'
 import type { BufferHost } from './buffers'
 import type { DropHost, DropRegistration } from './drops'
+import type { EditorExtensionHost, EditorExtensionRegistration } from './editorExtensions'
 import type { NoticeHost } from './notices'
+import type { DialogHost } from './dialogs'
 import type { PickerHost } from './picker'
 import type { TaskHost } from './tasks'
 import type { ProcessHost } from './processes'
@@ -11,6 +13,7 @@ import type { BackgroundTaskHost } from './backgroundTasks'
 import type { HealthHost } from './health'
 import type { CommandItem, CommandsHost, CommandTarget } from './commands'
 import type { SlotHost } from './slots'
+import type { VaultFlagsHost } from './vaultFlags'
 import type { VaultsHost, WindowHost } from './window'
 import type { Selector, VaultTexts } from './texts'
 import type { ConnectionHost } from './connections'
@@ -29,8 +32,7 @@ export interface TextRange {
 }
 
 // Result is the discriminated outcome of a fallible operation.
-import type { Result } from './result'
-export type { Result } from './result'
+import type { Failure, Result } from '@numen/result'
 
 // ReaderRegistration registers a viewer component for files. The manifest declares, under
 // `contributes.readers` with the same id, the content types it opens. The component gets a ReaderTabState as
@@ -215,6 +217,10 @@ export interface Subscriptions {
   readonly length: number
 }
 
+// OpenExternalErrorCode is why an address was not opened: it is not an http or https address, the window
+// could not open it, or the plugin lacks the permission link:open.
+export type OpenExternalErrorCode = 'notWebAddress' | 'openFailed' | 'permissionDenied'
+
 // PluginIdentity is who the plugin is and where it runs.
 export interface PluginIdentity {
   readonly id: string
@@ -224,7 +230,7 @@ export interface PluginIdentity {
   // Opens an http or https address in the system browser. Any other address fails; a plugin without
   // the permission link:open (consent to open external links; it does not restrict requests the
   // plugin makes itself) is refused.
-  openExternal(url: string): Promise<Result<null>>
+  openExternal(url: string): Promise<Result<null, Failure<OpenExternalErrorCode>>>
   hasPermission?(permission: string): boolean
 }
 
@@ -243,6 +249,10 @@ export interface PluginRegistrations {
   view(registration: ViewRegistration): Disposable
   // Declares the data dragged in from outside the window the plugin takes, where the host offers drops.
   dropHandler?(registration: DropRegistration): Disposable
+  // Adds the CodeMirror extension the manifest declares under the same id in
+  // `contributes.editor.extensions` to the note editor, where the host offers one. An id the manifest
+  // does not declare throws.
+  editorExtension?(registration: EditorExtensionRegistration): Disposable
 }
 
 // EditorSettings are the settings every editor of a plugin follows. They belong to the application, not to the plugin.
@@ -293,14 +303,16 @@ export interface PluginVault {
   readonly vaults?: VaultsHost
 }
 
-// PluginUi is the window a plugin draws in. The picker is left out where the window offers no list to pick from.
+// PluginUi is the window a plugin draws in. The picker and the dialogs are left out where the window offers none.
 export interface PluginUi {
   readonly workspace?: WorkspaceHost
   readonly window?: WindowHost
+  readonly vaultFlags?: VaultFlagsHost
   readonly commands?: CommandsHost
   readonly slots: SlotHost
   readonly notices: NoticeHost
   readonly picker?: PickerHost
+  readonly dialogs?: DialogHost
   readonly drops?: DropHost
   // Draws the view a plugin declares for `capability` into `element`, passed `context`. While no
   // plugin declares one the element stays empty, and the view is drawn once one does.
@@ -338,6 +350,7 @@ export interface HostServices {
   readonly ui: PluginUi
   readonly work: PluginWork
   readonly events: PluginEvents
+  readonly editor?: EditorExtensionHost
 }
 
 // JsonValue is a value that survives JSON.stringify and JSON.parse unchanged: the shape of a setting,
@@ -369,6 +382,7 @@ export interface NoteTabState {
   readonly isLoading: Readonly<Ref<boolean>>
   readonly errorMessage: Readonly<Ref<string>>
   readonly fileConflict?: Readonly<Ref<FileConflict>>
+  readonly isReadOnly?: Readonly<Ref<boolean>>
   readonly wikilinks?: {
     search(query: string): Promise<readonly WikilinkChoice[]>
     headings(noteTitle: string): Promise<readonly string[]>

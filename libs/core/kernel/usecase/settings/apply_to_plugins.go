@@ -5,30 +5,29 @@ import (
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/settingsport"
 )
 
 // ApplyToPlugins gives the plugin host the settings, lets it save the settings a plugin changes
 // itself, and has it follow every later change.
 type ApplyToPlugins struct {
-	codec     settingsport.ValueCodec
-	config    settingsport.PluginConfig
-	write     settingsWriting
-	notify    pluginNotifying
-	subscribe settingsport.ChangeSubscriber
-	hosts     hostSubscribing
+	codec     ValueCodec
+	config    PluginConfig
+	write     settingsWriter
+	notify    pluginNotifier
+	subscribe ChangeSubscriber
+	hosts     hostSubscriber
 }
 
 // ApplyToPluginsDeps is what ApplyToPlugins is made of. The host is identified by Config, which every
 // capability of the host is built from.
 // Subscribe is nil where the changes are not followed.
 type ApplyToPluginsDeps struct {
-	Codec     settingsport.ValueCodec
-	Config    settingsport.PluginConfig
-	Write     settingsWriting
-	Notify    pluginNotifying
-	Subscribe settingsport.ChangeSubscriber
-	Hosts     hostSubscribing
+	Codec     ValueCodec
+	Config    PluginConfig
+	Write     settingsWriter
+	Notify    pluginNotifier
+	Subscribe ChangeSubscriber
+	Hosts     hostSubscriber
 }
 
 // NewApplyToPlugins makes the use case.
@@ -62,23 +61,23 @@ func (u *ApplyToPlugins) persist(pluginID, key string, value any) error {
 	return u.write.Execute([]settingsdomain.Setting{{Path: []string{pluginID, key}, JSON: raw}})
 }
 
-// settingsWriting saves settings.
-type settingsWriting interface {
+// settingsWriter saves settings.
+type settingsWriter interface {
 	Execute(entries []settingsdomain.Setting) error
 }
 
-// pluginNotifying delivers a batch of setting changes to the plugins that watch them.
-type pluginNotifying interface {
+// pluginNotifier delivers a batch of setting changes to the plugins that watch them.
+type pluginNotifier interface {
 	Execute(batch []settingsdomain.Setting)
 }
 
-// hostSubscribing delivers the setting changes to a host once.
-type hostSubscribing interface {
-	Subscribe(host any, subscribe settingsport.ChangeSubscriber, deliver func([]settingsdomain.Setting))
+// hostSubscriber delivers the setting changes to a host once.
+type hostSubscriber interface {
+	Subscribe(host any, subscribe ChangeSubscriber, deliver func([]settingsdomain.Setting))
 }
 
 // ignoredSubscriptions follows no setting changes.
 type ignoredSubscriptions struct{}
 
-func (ignoredSubscriptions) Subscribe(any, settingsport.ChangeSubscriber, func([]settingsdomain.Setting)) {
+func (ignoredSubscriptions) Subscribe(any, ChangeSubscriber, func([]settingsdomain.Setting)) {
 }

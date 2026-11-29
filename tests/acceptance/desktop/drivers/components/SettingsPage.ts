@@ -34,6 +34,8 @@ export class SettingsPage {
     const panel = this.getPanel()
     await expect(panel).toBeVisible()
     const entry = plugin === undefined ? new RegExp(`^${windowPage}`) : new RegExp(escapeRegExp(plugin), 'i')
+    const current = panel.getByRole('navigation', { name: 'Path', exact: true }).locator('[aria-current="page"]')
+    if (await current.filter({ hasText: entry }).isVisible()) return panel
     const button = this.getPageButton(panel, entry).first()
     // A page of one plugin hides the list of the pages: the way to another is back to the list.
     if (!(await button.isVisible())) await panel.getByRole('button', { name: BACK }).click()
@@ -61,8 +63,8 @@ export class SettingsPage {
     return row.getByRole('switch')
   }
 
-  getTextInput(row: Locator): Locator {
-    return row.locator('.settings__text-input')
+  getValueInput(row: Locator): Locator {
+    return row.locator('.settings__text-input').or(row.getByRole('spinbutton'))
   }
 
   getFixedValue(row: Locator): Locator {

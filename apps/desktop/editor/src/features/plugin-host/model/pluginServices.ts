@@ -19,7 +19,7 @@ import type {
 import type { FileOpeners } from '@/entities/tab'
 import type { NoteApi, NoteCreator } from '@/entities/note'
 import type { FileApi } from '@/entities/file'
-import { formatError, type Caught } from '@/shared/api/errors'
+import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { Task } from '@/entities/window'
 import type { PluginNotes } from './pluginNotes'
@@ -58,12 +58,12 @@ export function createWorkspaceFiles(deps: WorkspaceFilesDeps): WorkspaceFiles {
           ...(options?.line === undefined ? {} : { line: options.line }),
           ...(options?.selector ? { selector: options.selector } : {}),
         })
-        .catch((error: Caught) => writeMessage(formatError(error), 'error'))
+        .catch((error: unknown) => writeMessage(formatError(error), 'error'))
     },
     openAt: (path, spans) => {
       tabOpeners
         .openFileAt(path, spans)
-        .catch((error: Caught) => writeMessage(formatError(error), 'error'))
+        .catch((error: unknown) => writeMessage(formatError(error), 'error'))
     },
     syncPath: (tabId, path, title) => deps.tabSync?.syncPathFromTab(tabId, path, title) ?? false,
   }
@@ -94,7 +94,7 @@ export interface WorkspaceHostDeps {
   readonly icons: WorkspaceIcons
   readonly messages: WorkspaceHost['messages']
   readonly getNoteInFocus: () => NoteRef
-  readonly today: () => string
+  readonly getToday: () => string
 }
 
 export function createWorkspaceHost(deps: WorkspaceHostDeps): WorkspaceHost {
@@ -104,7 +104,7 @@ export function createWorkspaceHost(deps: WorkspaceHostDeps): WorkspaceHost {
       isReady: computed(() => !window.health.failure.value),
       openingPath: window.opening.path,
       readOpeningPath: () => window.opening.read(),
-      getToday: () => deps.today(),
+      getToday: () => deps.getToday(),
     },
     dragged: {
       paths: dragged,
@@ -124,7 +124,7 @@ export interface VaultNotesDeps {
   readonly notes: Pick<NoteApi, 'listRelatedNotes' | 'listHeadings'>
   readonly getFileKinds: FileApi['getFileKinds']
   readonly search: {
-    readonly names: (
+    readonly searchNames: (
       query: string,
       limit: number,
     ) => Promise<readonly { path: string; title: string }[]>
@@ -194,7 +194,7 @@ export function createVaultNotes(deps: VaultNotesDeps): CachedVaultNotes {
     },
     getHeadings: (paths) => notes.listHeadings(paths),
     findNotes: async (query, limit = FOUND_LIMIT) =>
-      (await search.names(query, limit)).map(({ path, title }) => ({ path, title })),
+      (await search.searchNames(query, limit)).map(({ path, title }) => ({ path, title })),
     createUntitledNote: () => making.createUntitledNote(''),
     read: (path) => pluginNotes.readNote(path),
     write: pluginNotes.write,

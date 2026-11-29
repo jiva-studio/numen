@@ -2,15 +2,17 @@
 // @generated from file numen/v1/hostwindow.proto (package numen.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ErrorCode, Range } from "./shared_pb.js";
+import { file_numen_v1_shared } from "./shared_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file numen/v1/hostwindow.proto.
  */
 export const file_numen_v1_hostwindow: GenFile = /*@__PURE__*/
-  fileDesc("ChludW1lbi92MS9ob3N0d2luZG93LnByb3RvEghudW1lbi52MSIgChBGb2N1c05vdGVSZXF1ZXN0EgwKBHBhdGgYASABKAkiagoRRm9jdXNOb3RlUmVzcG9uc2USLAoFZXJyb3IYASABKA4yHS5udW1lbi52MS5Ib3N0V2luZG93RXJyb3JDb2RlEgwKBHBhdGgYAiABKAkSDQoFdGl0bGUYAyABKAkSCgoCaWQYBCABKAkiKQoIQnl0ZVNwYW4SDQoFc3RhcnQYASABKAUSDgoGbGVuZ3RoGAIgASgFIkMKEEZvY3VzRmlsZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRIhCgVzcGFucxgCIAMoCzISLm51bWVuLnYxLkJ5dGVTcGFuIkEKEUZvY3VzRmlsZVJlc3BvbnNlEiwKBWVycm9yGAEgASgOMh0ubnVtZW4udjEuSG9zdFdpbmRvd0Vycm9yQ29kZSJPCgdPcGVuVGFiEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSDAoEcGF0aBgDIAEoCRINCgV0aXRsZRgEIAEoCRINCgVwbGFjZRgFIAEoCSImCiRIb3N0V2luZG93U2VydmljZVJlYWRPcGVuVGFic1JlcXVlc3QiiQEKJUhvc3RXaW5kb3dTZXJ2aWNlUmVhZE9wZW5UYWJzUmVzcG9uc2USLAoFZXJyb3IYASABKA4yHS5udW1lbi52MS5Ib3N0V2luZG93RXJyb3JDb2RlEh8KBHRhYnMYAiADKAsyES5udW1lbi52MS5PcGVuVGFiEhEKCWFjdGl2ZV9pZBgDIAEoCSIkChJBY3RpdmF0ZVRhYlJlcXVlc3QSDgoGdGFiX2lkGAEgASgJInYKE0FjdGl2YXRlVGFiUmVzcG9uc2USLAoFZXJyb3IYASABKA4yHS5udW1lbi52MS5Ib3N0V2luZG93RXJyb3JDb2RlEh4KA3RhYhgCIAEoCzIRLm51bWVuLnYxLk9wZW5UYWISEQoJYWN0aXZlX2lkGAMgASgJKokBChNIb3N0V2luZG93RXJyb3JDb2RlEiYKIkhPU1RfV0lORE9XX0VSUk9SX0NPREVfVU5TUEVDSUZJRUQQABIkCiBIT1NUX1dJTkRPV19FUlJPUl9DT0RFX05PX1dJTkRPVxABEiQKIEhPU1RfV0lORE9XX0VSUk9SX0NPREVfTk9UX0ZPVU5EEAIy3AIKEUhvc3RXaW5kb3dTZXJ2aWNlEkQKCUZvY3VzTm90ZRIaLm51bWVuLnYxLkZvY3VzTm90ZVJlcXVlc3QaGy5udW1lbi52MS5Gb2N1c05vdGVSZXNwb25zZRJECglGb2N1c0ZpbGUSGi5udW1lbi52MS5Gb2N1c0ZpbGVSZXF1ZXN0GhsubnVtZW4udjEuRm9jdXNGaWxlUmVzcG9uc2USbwoMUmVhZE9wZW5UYWJzEi4ubnVtZW4udjEuSG9zdFdpbmRvd1NlcnZpY2VSZWFkT3BlblRhYnNSZXF1ZXN0Gi8ubnVtZW4udjEuSG9zdFdpbmRvd1NlcnZpY2VSZWFkT3BlblRhYnNSZXNwb25zZRJKCgtBY3RpdmF0ZVRhYhIcLm51bWVuLnYxLkFjdGl2YXRlVGFiUmVxdWVzdBodLm51bWVuLnYxLkFjdGl2YXRlVGFiUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z");
+  fileDesc("ChludW1lbi92MS9ob3N0d2luZG93LnByb3RvEghudW1lbi52MSIgChBGb2N1c05vdGVSZXF1ZXN0EgwKBHBhdGgYASABKAkiYAoRRm9jdXNOb3RlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDAoEcGF0aBgCIAEoCRINCgV0aXRsZRgDIAEoCRIKCgJpZBgEIAEoCSJAChBGb2N1c0ZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkSHgoFc3BhbnMYAiADKAsyDy5udW1lbi52MS5SYW5nZSI3ChFGb2N1c0ZpbGVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSJPCgdPcGVuVGFiEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSDAoEcGF0aBgDIAEoCRINCgV0aXRsZRgEIAEoCRINCgVwbGFjZRgFIAEoCSImCiRIb3N0V2luZG93U2VydmljZVJlYWRPcGVuVGFic1JlcXVlc3QifwolSG9zdFdpbmRvd1NlcnZpY2VSZWFkT3BlblRhYnNSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIfCgR0YWJzGAIgAygLMhEubnVtZW4udjEuT3BlblRhYhIRCglhY3RpdmVfaWQYAyABKAkiJAoSQWN0aXZhdGVUYWJSZXF1ZXN0Eg4KBnRhYl9pZBgBIAEoCSJsChNBY3RpdmF0ZVRhYlJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEh4KA3RhYhgCIAEoCzIRLm51bWVuLnYxLk9wZW5UYWISEQoJYWN0aXZlX2lkGAMgASgJMtwCChFIb3N0V2luZG93U2VydmljZRJECglGb2N1c05vdGUSGi5udW1lbi52MS5Gb2N1c05vdGVSZXF1ZXN0GhsubnVtZW4udjEuRm9jdXNOb3RlUmVzcG9uc2USRAoJRm9jdXNGaWxlEhoubnVtZW4udjEuRm9jdXNGaWxlUmVxdWVzdBobLm51bWVuLnYxLkZvY3VzRmlsZVJlc3BvbnNlEm8KDFJlYWRPcGVuVGFicxIuLm51bWVuLnYxLkhvc3RXaW5kb3dTZXJ2aWNlUmVhZE9wZW5UYWJzUmVxdWVzdBovLm51bWVuLnYxLkhvc3RXaW5kb3dTZXJ2aWNlUmVhZE9wZW5UYWJzUmVzcG9uc2USSgoLQWN0aXZhdGVUYWISHC5udW1lbi52MS5BY3RpdmF0ZVRhYlJlcXVlc3QaHS5udW1lbi52MS5BY3RpdmF0ZVRhYlJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.FocusNoteRequest
@@ -34,9 +36,9 @@ export const FocusNoteRequestSchema: GenMessage<FocusNoteRequest> = /*@__PURE__*
  */
 export type FocusNoteResponse = Message<"numen.v1.FocusNoteResponse"> & {
   /**
-   * @generated from field: numen.v1.HostWindowErrorCode error = 1;
+   * @generated from field: numen.v1.ErrorCode error = 1;
    */
-  error: HostWindowErrorCode;
+  error: ErrorCode;
 
   /**
    * @generated from field: string path = 2;
@@ -64,30 +66,6 @@ export const FocusNoteResponseSchema: GenMessage<FocusNoteResponse> = /*@__PURE_
   messageDesc(file_numen_v1_hostwindow, 1);
 
 /**
- * A ByteSpan is a byte range in a file's text version, as a text search returns it.
- *
- * @generated from message numen.v1.ByteSpan
- */
-export type ByteSpan = Message<"numen.v1.ByteSpan"> & {
-  /**
-   * @generated from field: int32 start = 1;
-   */
-  start: number;
-
-  /**
-   * @generated from field: int32 length = 2;
-   */
-  length: number;
-};
-
-/**
- * Describes the message numen.v1.ByteSpan.
- * Use `create(ByteSpanSchema)` to create a new message.
- */
-export const ByteSpanSchema: GenMessage<ByteSpan> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostwindow, 2);
-
-/**
  * @generated from message numen.v1.FocusFileRequest
  */
 export type FocusFileRequest = Message<"numen.v1.FocusFileRequest"> & {
@@ -97,9 +75,9 @@ export type FocusFileRequest = Message<"numen.v1.FocusFileRequest"> & {
   path: string;
 
   /**
-   * @generated from field: repeated numen.v1.ByteSpan spans = 2;
+   * @generated from field: repeated numen.v1.Range spans = 2;
    */
-  spans: ByteSpan[];
+  spans: Range[];
 };
 
 /**
@@ -107,16 +85,16 @@ export type FocusFileRequest = Message<"numen.v1.FocusFileRequest"> & {
  * Use `create(FocusFileRequestSchema)` to create a new message.
  */
 export const FocusFileRequestSchema: GenMessage<FocusFileRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostwindow, 3);
+  messageDesc(file_numen_v1_hostwindow, 2);
 
 /**
  * @generated from message numen.v1.FocusFileResponse
  */
 export type FocusFileResponse = Message<"numen.v1.FocusFileResponse"> & {
   /**
-   * @generated from field: numen.v1.HostWindowErrorCode error = 1;
+   * @generated from field: numen.v1.ErrorCode error = 1;
    */
-  error: HostWindowErrorCode;
+  error: ErrorCode;
 };
 
 /**
@@ -124,7 +102,7 @@ export type FocusFileResponse = Message<"numen.v1.FocusFileResponse"> & {
  * Use `create(FocusFileResponseSchema)` to create a new message.
  */
 export const FocusFileResponseSchema: GenMessage<FocusFileResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostwindow, 4);
+  messageDesc(file_numen_v1_hostwindow, 3);
 
 /**
  * An OpenTab is a tab of the window as a plugin reads it.
@@ -140,8 +118,6 @@ export type OpenTab = Message<"numen.v1.OpenTab"> & {
   id: string;
 
   /**
-   * Kind is the registered name of the tab kind.
-   *
    * @generated from field: string kind = 2;
    */
   kind: string;
@@ -155,8 +131,6 @@ export type OpenTab = Message<"numen.v1.OpenTab"> & {
   path: string;
 
   /**
-   * Title is what the tab is called, as the person reads it.
-   *
    * @generated from field: string title = 4;
    */
   title: string;
@@ -175,7 +149,7 @@ export type OpenTab = Message<"numen.v1.OpenTab"> & {
  * Use `create(OpenTabSchema)` to create a new message.
  */
 export const OpenTabSchema: GenMessage<OpenTab> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostwindow, 5);
+  messageDesc(file_numen_v1_hostwindow, 4);
 
 /**
  * @generated from message numen.v1.HostWindowServiceReadOpenTabsRequest
@@ -188,16 +162,16 @@ export type HostWindowServiceReadOpenTabsRequest = Message<"numen.v1.HostWindowS
  * Use `create(HostWindowServiceReadOpenTabsRequestSchema)` to create a new message.
  */
 export const HostWindowServiceReadOpenTabsRequestSchema: GenMessage<HostWindowServiceReadOpenTabsRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostwindow, 6);
+  messageDesc(file_numen_v1_hostwindow, 5);
 
 /**
  * @generated from message numen.v1.HostWindowServiceReadOpenTabsResponse
  */
 export type HostWindowServiceReadOpenTabsResponse = Message<"numen.v1.HostWindowServiceReadOpenTabsResponse"> & {
   /**
-   * @generated from field: numen.v1.HostWindowErrorCode error = 1;
+   * @generated from field: numen.v1.ErrorCode error = 1;
    */
-  error: HostWindowErrorCode;
+  error: ErrorCode;
 
   /**
    * @generated from field: repeated numen.v1.OpenTab tabs = 2;
@@ -215,7 +189,7 @@ export type HostWindowServiceReadOpenTabsResponse = Message<"numen.v1.HostWindow
  * Use `create(HostWindowServiceReadOpenTabsResponseSchema)` to create a new message.
  */
 export const HostWindowServiceReadOpenTabsResponseSchema: GenMessage<HostWindowServiceReadOpenTabsResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostwindow, 7);
+  messageDesc(file_numen_v1_hostwindow, 6);
 
 /**
  * @generated from message numen.v1.ActivateTabRequest
@@ -232,16 +206,16 @@ export type ActivateTabRequest = Message<"numen.v1.ActivateTabRequest"> & {
  * Use `create(ActivateTabRequestSchema)` to create a new message.
  */
 export const ActivateTabRequestSchema: GenMessage<ActivateTabRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostwindow, 8);
+  messageDesc(file_numen_v1_hostwindow, 7);
 
 /**
  * @generated from message numen.v1.ActivateTabResponse
  */
 export type ActivateTabResponse = Message<"numen.v1.ActivateTabResponse"> & {
   /**
-   * @generated from field: numen.v1.HostWindowErrorCode error = 1;
+   * @generated from field: numen.v1.ErrorCode error = 1;
    */
-  error: HostWindowErrorCode;
+  error: ErrorCode;
 
   /**
    * @generated from field: numen.v1.OpenTab tab = 2;
@@ -259,43 +233,11 @@ export type ActivateTabResponse = Message<"numen.v1.ActivateTabResponse"> & {
  * Use `create(ActivateTabResponseSchema)` to create a new message.
  */
 export const ActivateTabResponseSchema: GenMessage<ActivateTabResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostwindow, 9);
-
-/**
- * HostWindowErrorCode is the reason a window call was not served. UNSPECIFIED means success.
- *
- * @generated from enum numen.v1.HostWindowErrorCode
- */
-export enum HostWindowErrorCode {
-  /**
-   * @generated from enum value: HOST_WINDOW_ERROR_CODE_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * NO_WINDOW means the host has no window.
-   *
-   * @generated from enum value: HOST_WINDOW_ERROR_CODE_NO_WINDOW = 1;
-   */
-  NO_WINDOW = 1,
-
-  /**
-   * NOT_FOUND means a path with no note or file in the vault, or a tab id with no tab in the window.
-   *
-   * @generated from enum value: HOST_WINDOW_ERROR_CODE_NOT_FOUND = 2;
-   */
-  NOT_FOUND = 2,
-}
-
-/**
- * Describes the enum numen.v1.HostWindowErrorCode.
- */
-export const HostWindowErrorCodeSchema: GenEnum<HostWindowErrorCode> = /*@__PURE__*/
-  enumDesc(file_numen_v1_hostwindow, 0);
+  messageDesc(file_numen_v1_hostwindow, 8);
 
 /**
  * HostWindowService exposes the main window of the plugin's vault to plugins.
- * Every call needs window:focus. A host with no window returns HOST_WINDOW_ERROR_CODE_NO_WINDOW.
+ * Every call needs window:focus. A host with no window returns ERROR_CODE_NO_WINDOW.
  * With several windows, the main window of the vault is used.
  *
  * @generated from service numen.v1.HostWindowService

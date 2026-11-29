@@ -101,7 +101,7 @@ func TestThePermissionsTheGuideListsAreTheValidators(t *testing.T) {
 		t.Fatal("the guide lists no permissions: a rule checked against nothing")
 	}
 	grant := manifest.FormatConnectionsUse("<operation>")
-	valid := append(manifest.PluginPermissions(), manifest.PermissionNetworkAlias, grant)
+	valid := append(manifest.ListPluginPermissions(), grant)
 	for _, difference := range listPermissionDifferences(documented, valid) {
 		t.Error(difference)
 	}
@@ -116,14 +116,14 @@ func TestThePermissionsTheGuideListsAreTheValidators(t *testing.T) {
 }
 
 func TestPermissionRule_ReportsPermissionDifferences(t *testing.T) {
-	valid := []string{"vault:read", "link:open", "network"}
-	if got := listPermissionDifferences([]string{"vault:read", "link:open", "network"}, valid); len(got) != 0 {
+	valid := []string{"vault:read", "link:open", "index:read"}
+	if got := listPermissionDifferences([]string{"vault:read", "link:open", "index:read"}, valid); len(got) != 0 {
 		t.Errorf("equal lists differ: %v", got)
 	}
 	if got := listPermissionDifferences([]string{"vault:read", "link:open"}, valid); len(got) != 1 {
 		t.Errorf("a permission left out of the guide is found %d times: %v", len(got), got)
 	}
-	if got := listPermissionDifferences([]string{"vault:read", "link:open", "network", "root"}, valid); len(got) != 1 {
+	if got := listPermissionDifferences([]string{"vault:read", "link:open", "index:read", "root"}, valid); len(got) != 1 {
 		t.Errorf("a permission only the guide names is found %d times: %v", len(got), got)
 	}
 	line := "- **`permissions`**: Whitelisted: `vault:read` and `index:read`. Any other value, such as `root`, is rejected."
@@ -195,7 +195,7 @@ func TestTheCapabilitiesTheGuideListsAreTheValidators(t *testing.T) {
 	if len(documented) == 0 {
 		t.Fatal("the guide lists no capabilities: a rule checked against nothing")
 	}
-	valid := manifest.PluginCapabilities()
+	valid := manifest.ListPluginCapabilities()
 	for _, difference := range listDifferences(documented, valid, "capability") {
 		t.Error(difference)
 	}
@@ -218,7 +218,7 @@ func TestTheActivationEventsTheGuideListsAreTheValidators(t *testing.T) {
 	if len(documented) == 0 {
 		t.Fatal("the guide lists no activation events: a rule checked against nothing")
 	}
-	valid := manifest.PluginActivationEvents()
+	valid := manifest.ListPluginActivationEvents()
 	for _, difference := range listDifferences(documented, valid, "activation event") {
 		t.Error(difference)
 	}
@@ -392,7 +392,7 @@ func isReadByCondition(manifest manifest.Manifest, key string) bool {
 func listUnreadSettings(declaring manifest.Manifest, sources []string) []string {
 	var unread []string
 	for _, setting := range declaring.Settings {
-		if setting.Type == manifest.SettingTypeConnections {
+		if setting.Type == manifest.SettingTypeConnections || setting.Type == manifest.SettingTypeSlots {
 			continue
 		}
 		if isReadByCondition(declaring, setting.Key) {
@@ -454,8 +454,8 @@ func TestSettingRule_ReportsUnreadSettings(t *testing.T) {
 
 // The capabilities a manifest may declare are those the adapters of the core resolve a plugin by.
 func TestTheCapabilitiesAManifestMayDeclareAreTheOnesTheHostResolves(t *testing.T) {
-	want := []string{bridge.CapabilitySearchSource, bridge.CapabilityTools}
-	got := slices.Sorted(slices.Values(manifest.PluginCapabilities()))
+	want := []string{bridge.CapabilityFilesProvider, bridge.CapabilitySearchSource, bridge.CapabilityTools, bridge.CapabilityVaultProvider}
+	got := slices.Sorted(slices.Values(manifest.ListPluginCapabilities()))
 	if !slices.Equal(got, want) {
 		t.Errorf("PluginCapabilities = %v, want %v", got, want)
 	}
@@ -484,7 +484,7 @@ func listValidPluginKinds() []string {
 }
 
 func listDomainPlugins() []string {
-	return []string{"notes"}
+	return []string{"notes", "todos"}
 }
 
 func getKebabName(id string) string {

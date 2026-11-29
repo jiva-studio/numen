@@ -21,66 +21,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// CommandErrorCode is why a command was served and did not succeed.
-type CommandErrorCode int32
-
-const (
-	CommandErrorCode_COMMAND_ERROR_CODE_UNSPECIFIED CommandErrorCode = 0
-	// No plugin declares a command of that id.
-	CommandErrorCode_COMMAND_ERROR_CODE_UNKNOWN_COMMAND CommandErrorCode = 1
-	// The arguments or the file do not meet the declaration.
-	CommandErrorCode_COMMAND_ERROR_CODE_BAD_ARGUMENTS CommandErrorCode = 2
-	// The command ran and failed.
-	CommandErrorCode_COMMAND_ERROR_CODE_FAILED CommandErrorCode = 3
-	// The plugin that declares the command cannot be started or reached.
-	CommandErrorCode_COMMAND_ERROR_CODE_UNAVAILABLE CommandErrorCode = 4
-)
-
-// Enum value maps for CommandErrorCode.
-var (
-	CommandErrorCode_name = map[int32]string{
-		0: "COMMAND_ERROR_CODE_UNSPECIFIED",
-		1: "COMMAND_ERROR_CODE_UNKNOWN_COMMAND",
-		2: "COMMAND_ERROR_CODE_BAD_ARGUMENTS",
-		3: "COMMAND_ERROR_CODE_FAILED",
-		4: "COMMAND_ERROR_CODE_UNAVAILABLE",
-	}
-	CommandErrorCode_value = map[string]int32{
-		"COMMAND_ERROR_CODE_UNSPECIFIED":     0,
-		"COMMAND_ERROR_CODE_UNKNOWN_COMMAND": 1,
-		"COMMAND_ERROR_CODE_BAD_ARGUMENTS":   2,
-		"COMMAND_ERROR_CODE_FAILED":          3,
-		"COMMAND_ERROR_CODE_UNAVAILABLE":     4,
-	}
-)
-
-func (x CommandErrorCode) Enum() *CommandErrorCode {
-	p := new(CommandErrorCode)
-	*p = x
-	return p
-}
-
-func (x CommandErrorCode) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (CommandErrorCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_numen_v1_plugincommand_proto_enumTypes[0].Descriptor()
-}
-
-func (CommandErrorCode) Type() protoreflect.EnumType {
-	return &file_numen_v1_plugincommand_proto_enumTypes[0]
-}
-
-func (x CommandErrorCode) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use CommandErrorCode.Descriptor instead.
-func (CommandErrorCode) EnumDescriptor() ([]byte, []int) {
-	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{0}
-}
-
 type RunCommandRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The id the manifest declares the command under.
@@ -172,7 +112,7 @@ type RunCommandResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Set when the command was served and did not run, or ran and failed. The
 	// message then says why.
-	Error CommandErrorCode `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.CommandErrorCode" json:"error,omitempty"`
+	Error ErrorCode `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	// What a person reads about the outcome.
 	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	// The file a window opens once the command ran, as a path relative to the
@@ -212,11 +152,11 @@ func (*RunCommandResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *RunCommandResponse) GetError() CommandErrorCode {
+func (x *RunCommandResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return CommandErrorCode_COMMAND_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *RunCommandResponse) GetMessage() string {
@@ -270,20 +210,8 @@ func (*ListCommandsRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListCommandsResponse struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Commands []*PluginCommand       `protobuf:"bytes,1,rep,name=commands,proto3" json:"commands,omitempty"`
-	// The slot entries of every enabled plugin, in the order of the plugins' ids and then of each
-	// manifest.
-	Slots []*PluginSlotEntry `protobuf:"bytes,2,rep,name=slots,proto3" json:"slots,omitempty"`
-	// The content type of a file by its extension, lowercase and without the dot, for every extension
-	// the core knows a type of. The window derives target.contentType from it.
-	ContentTypeByExtension map[string]string `protobuf:"bytes,3,rep,name=content_type_by_extension,json=contentTypeByExtension,proto3" json:"content_type_by_extension,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// The handlers of shared commands of every enabled plugin, in the order of the plugins' ids and
-	// then of each manifest.
-	Handlers []*PluginHandler `protobuf:"bytes,4,rep,name=handlers,proto3" json:"handlers,omitempty"`
-	// The keybindings of every enabled plugin, in the order of the plugins' ids and then of each
-	// manifest. They work before a plugin starts.
-	Keybindings   []*PluginKeybinding `protobuf:"bytes,5,rep,name=keybindings,proto3" json:"keybindings,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Commands      []*PluginCommand       `protobuf:"bytes,1,rep,name=commands,proto3" json:"commands,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -325,212 +253,12 @@ func (x *ListCommandsResponse) GetCommands() []*PluginCommand {
 	return nil
 }
 
-func (x *ListCommandsResponse) GetSlots() []*PluginSlotEntry {
-	if x != nil {
-		return x.Slots
-	}
-	return nil
-}
-
-func (x *ListCommandsResponse) GetContentTypeByExtension() map[string]string {
-	if x != nil {
-		return x.ContentTypeByExtension
-	}
-	return nil
-}
-
-func (x *ListCommandsResponse) GetHandlers() []*PluginHandler {
-	if x != nil {
-		return x.Handlers
-	}
-	return nil
-}
-
-func (x *ListCommandsResponse) GetKeybindings() []*PluginKeybinding {
-	if x != nil {
-		return x.Keybindings
-	}
-	return nil
-}
-
-// PluginKeybinding is one entry of contributes.keybindings of a plugin.
-type PluginKeybinding struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PluginId      string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
-	Keybinding    *ManifestKeybinding    `protobuf:"bytes,2,opt,name=keybinding,proto3" json:"keybinding,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PluginKeybinding) Reset() {
-	*x = PluginKeybinding{}
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PluginKeybinding) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PluginKeybinding) ProtoMessage() {}
-
-func (x *PluginKeybinding) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PluginKeybinding.ProtoReflect.Descriptor instead.
-func (*PluginKeybinding) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *PluginKeybinding) GetPluginId() string {
-	if x != nil {
-		return x.PluginId
-	}
-	return ""
-}
-
-func (x *PluginKeybinding) GetKeybinding() *ManifestKeybinding {
-	if x != nil {
-		return x.Keybinding
-	}
-	return nil
-}
-
-// PluginHandler is one entry of contributes.handlers of a plugin. A handler runs with
-// RunPluginCommand under the full id of its shared command, and lists its items with
-// ListCommandItems.
-type PluginHandler struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	PluginId string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
-	Handler  *ManifestHandler       `protobuf:"bytes,2,opt,name=handler,proto3" json:"handler,omitempty"`
-	// has_items is set for a handler whose when names version.*: it offers the text versions of the
-	// file over which it holds.
-	HasItems      bool `protobuf:"varint,3,opt,name=has_items,json=hasItems,proto3" json:"has_items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PluginHandler) Reset() {
-	*x = PluginHandler{}
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PluginHandler) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PluginHandler) ProtoMessage() {}
-
-func (x *PluginHandler) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PluginHandler.ProtoReflect.Descriptor instead.
-func (*PluginHandler) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *PluginHandler) GetPluginId() string {
-	if x != nil {
-		return x.PluginId
-	}
-	return ""
-}
-
-func (x *PluginHandler) GetHandler() *ManifestHandler {
-	if x != nil {
-		return x.Handler
-	}
-	return nil
-}
-
-func (x *PluginHandler) GetHasItems() bool {
-	if x != nil {
-		return x.HasItems
-	}
-	return false
-}
-
-// PluginSlotEntry is one entry of contributes.slots of a plugin.
-type PluginSlotEntry struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PluginId      string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
-	Entry         *ManifestSlotEntry     `protobuf:"bytes,2,opt,name=entry,proto3" json:"entry,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PluginSlotEntry) Reset() {
-	*x = PluginSlotEntry{}
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PluginSlotEntry) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PluginSlotEntry) ProtoMessage() {}
-
-func (x *PluginSlotEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PluginSlotEntry.ProtoReflect.Descriptor instead.
-func (*PluginSlotEntry) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *PluginSlotEntry) GetPluginId() string {
-	if x != nil {
-		return x.PluginId
-	}
-	return ""
-}
-
-func (x *PluginSlotEntry) GetEntry() *ManifestSlotEntry {
-	if x != nil {
-		return x.Entry
-	}
-	return nil
-}
-
 // PluginCommand is one command as a manifest declares it.
 type PluginCommand struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	PluginId string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
 	// The id the manifest declares the command under, unique within the plugin.
-	Id string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
-	// What a person reads the command as.
+	Id    string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	Title string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
 	// The arguments, in the order a person is asked for them.
 	Arguments []*CommandArgument `protobuf:"bytes,5,rep,name=arguments,proto3" json:"arguments,omitempty"`
@@ -542,14 +270,17 @@ type PluginCommand struct {
 	// has_items is set for a command that offers items, which a place reads
 	// with ListCommandItems and runs with the id of the one picked as the
 	// item_id of RunPluginCommand.
-	HasItems      bool `protobuf:"varint,11,opt,name=has_items,json=hasItems,proto3" json:"has_items,omitempty"`
+	HasItems bool `protobuf:"varint,11,opt,name=has_items,json=hasItems,proto3" json:"has_items,omitempty"`
+	// answers and warns are the confirmation the manifest declares for the command; empty for none.
+	Answers       *ManifestCommandAnswers `protobuf:"bytes,12,opt,name=answers,proto3" json:"answers,omitempty"`
+	Warns         *ManifestCommandWarns   `protobuf:"bytes,13,opt,name=warns,proto3" json:"warns,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PluginCommand) Reset() {
 	*x = PluginCommand{}
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[7]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -561,7 +292,7 @@ func (x *PluginCommand) String() string {
 func (*PluginCommand) ProtoMessage() {}
 
 func (x *PluginCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[7]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -574,7 +305,7 @@ func (x *PluginCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginCommand.ProtoReflect.Descriptor instead.
 func (*PluginCommand) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{7}
+	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PluginCommand) GetPluginId() string {
@@ -626,20 +357,32 @@ func (x *PluginCommand) GetHasItems() bool {
 	return false
 }
 
-// CommandArgument is one argument a command takes.
+func (x *PluginCommand) GetAnswers() *ManifestCommandAnswers {
+	if x != nil {
+		return x.Answers
+	}
+	return nil
+}
+
+func (x *PluginCommand) GetWarns() *ManifestCommandWarns {
+	if x != nil {
+		return x.Warns
+	}
+	return nil
+}
+
 type CommandArgument struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// What a person is asked for.
-	Title         string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	IsRequired    bool   `protobuf:"varint,3,opt,name=is_required,json=isRequired,proto3" json:"is_required,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	IsRequired    bool                   `protobuf:"varint,3,opt,name=is_required,json=isRequired,proto3" json:"is_required,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CommandArgument) Reset() {
 	*x = CommandArgument{}
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[8]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -651,7 +394,7 @@ func (x *CommandArgument) String() string {
 func (*CommandArgument) ProtoMessage() {}
 
 func (x *CommandArgument) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[8]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -664,7 +407,7 @@ func (x *CommandArgument) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandArgument.ProtoReflect.Descriptor instead.
 func (*CommandArgument) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{8}
+	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CommandArgument) GetName() string {
@@ -689,10 +432,7 @@ func (x *CommandArgument) GetIsRequired() bool {
 }
 
 // RunPluginCommandRequest runs a command of a plugin or a plugin's handler of a
-// shared command. With no plugin_id it runs the application command
-// app:version.delete, which the core serves: it deletes the text version
-// item_id names, its record and its file, and reports the file in
-// WatchVaultChangesResponse.version_paths.
+// shared command.
 type RunPluginCommandRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	PluginId string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
@@ -709,7 +449,7 @@ type RunPluginCommandRequest struct {
 
 func (x *RunPluginCommandRequest) Reset() {
 	*x = RunPluginCommandRequest{}
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[9]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -721,7 +461,7 @@ func (x *RunPluginCommandRequest) String() string {
 func (*RunPluginCommandRequest) ProtoMessage() {}
 
 func (x *RunPluginCommandRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[9]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -734,7 +474,7 @@ func (x *RunPluginCommandRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunPluginCommandRequest.ProtoReflect.Descriptor instead.
 func (*RunPluginCommandRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{9}
+	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RunPluginCommandRequest) GetPluginId() string {
@@ -784,7 +524,7 @@ type ListCommandItemsRequest struct {
 
 func (x *ListCommandItemsRequest) Reset() {
 	*x = ListCommandItemsRequest{}
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[10]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -796,7 +536,7 @@ func (x *ListCommandItemsRequest) String() string {
 func (*ListCommandItemsRequest) ProtoMessage() {}
 
 func (x *ListCommandItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[10]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -809,7 +549,7 @@ func (x *ListCommandItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommandItemsRequest.ProtoReflect.Descriptor instead.
 func (*ListCommandItemsRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{10}
+	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListCommandItemsRequest) GetPath() string {
@@ -827,8 +567,7 @@ func (x *ListCommandItemsRequest) GetCommands() []*PluginCommandId {
 }
 
 // PluginCommandId is one command of a plugin: a command it declares, or its
-// handler of a shared command. With no plugin_id it is the application command
-// app:version.delete, whose items are every text version of the file.
+// handler of a shared command.
 type PluginCommandId struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PluginId      string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
@@ -839,7 +578,7 @@ type PluginCommandId struct {
 
 func (x *PluginCommandId) Reset() {
 	*x = PluginCommandId{}
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[11]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -851,7 +590,7 @@ func (x *PluginCommandId) String() string {
 func (*PluginCommandId) ProtoMessage() {}
 
 func (x *PluginCommandId) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[11]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -864,7 +603,7 @@ func (x *PluginCommandId) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginCommandId.ProtoReflect.Descriptor instead.
 func (*PluginCommandId) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{11}
+	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PluginCommandId) GetPluginId() string {
@@ -891,7 +630,7 @@ type ListCommandItemsResponse struct {
 
 func (x *ListCommandItemsResponse) Reset() {
 	*x = ListCommandItemsResponse{}
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[12]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -903,7 +642,7 @@ func (x *ListCommandItemsResponse) String() string {
 func (*ListCommandItemsResponse) ProtoMessage() {}
 
 func (x *ListCommandItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[12]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -916,7 +655,7 @@ func (x *ListCommandItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommandItemsResponse.ProtoReflect.Descriptor instead.
 func (*ListCommandItemsResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{12}
+	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListCommandItemsResponse) GetLists() []*CommandItemList {
@@ -926,23 +665,21 @@ func (x *ListCommandItemsResponse) GetLists() []*CommandItemList {
 	return nil
 }
 
-// CommandItemList is the items one command offers over the path of the
-// request.
 type CommandItemList struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	PluginId string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
 	Command  string                 `protobuf:"bytes,2,opt,name=command,proto3" json:"command,omitempty"`
 	Items    []*CommandItem         `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
 	// Set when the items could not be listed; the message then says why.
-	Error         CommandErrorCode `protobuf:"varint,4,opt,name=error,proto3,enum=numen.v1.CommandErrorCode" json:"error,omitempty"`
-	Message       string           `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
+	Error         ErrorCode `protobuf:"varint,4,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	Message       string    `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CommandItemList) Reset() {
 	*x = CommandItemList{}
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[13]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -954,7 +691,7 @@ func (x *CommandItemList) String() string {
 func (*CommandItemList) ProtoMessage() {}
 
 func (x *CommandItemList) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[13]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -967,7 +704,7 @@ func (x *CommandItemList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandItemList.ProtoReflect.Descriptor instead.
 func (*CommandItemList) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{13}
+	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CommandItemList) GetPluginId() string {
@@ -991,11 +728,11 @@ func (x *CommandItemList) GetItems() []*CommandItem {
 	return nil
 }
 
-func (x *CommandItemList) GetError() CommandErrorCode {
+func (x *CommandItemList) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return CommandErrorCode_COMMAND_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *CommandItemList) GetMessage() string {
@@ -1019,7 +756,7 @@ type CommandItem struct {
 
 func (x *CommandItem) Reset() {
 	*x = CommandItem{}
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[14]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1031,7 +768,7 @@ func (x *CommandItem) String() string {
 func (*CommandItem) ProtoMessage() {}
 
 func (x *CommandItem) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[14]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1044,7 +781,7 @@ func (x *CommandItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandItem.ProtoReflect.Descriptor instead.
 func (*CommandItem) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{14}
+	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CommandItem) GetId() string {
@@ -1070,7 +807,7 @@ func (x *CommandItem) GetDetail() string {
 
 type RunPluginCommandResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Error CommandErrorCode       `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.CommandErrorCode" json:"error,omitempty"`
+	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	// What a person reads about the outcome.
 	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	// The file the window opens once the command ran. Empty for none.
@@ -1081,7 +818,7 @@ type RunPluginCommandResponse struct {
 
 func (x *RunPluginCommandResponse) Reset() {
 	*x = RunPluginCommandResponse{}
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[15]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1093,7 +830,7 @@ func (x *RunPluginCommandResponse) String() string {
 func (*RunPluginCommandResponse) ProtoMessage() {}
 
 func (x *RunPluginCommandResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugincommand_proto_msgTypes[15]
+	mi := &file_numen_v1_plugincommand_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1106,14 +843,14 @@ func (x *RunPluginCommandResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunPluginCommandResponse.ProtoReflect.Descriptor instead.
 func (*RunPluginCommandResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{15}
+	return file_numen_v1_plugincommand_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *RunPluginCommandResponse) GetError() CommandErrorCode {
+func (x *RunPluginCommandResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return CommandErrorCode_COMMAND_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *RunPluginCommandResponse) GetMessage() string {
@@ -1134,7 +871,7 @@ var File_numen_v1_plugincommand_proto protoreflect.FileDescriptor
 
 const file_numen_v1_plugincommand_proto_rawDesc = "" +
 	"\n" +
-	"\x1cnumen/v1/plugincommand.proto\x12\bnumen.v1\x1a\x17numen/v1/manifest.proto\"\xf8\x01\n" +
+	"\x1cnumen/v1/plugincommand.proto\x12\bnumen.v1\x1a\x17numen/v1/manifest.proto\x1a\x15numen/v1/shared.proto\"\xf8\x01\n" +
 	"\x11RunCommandRequest\x12\x18\n" +
 	"\acommand\x18\x01 \x01(\tR\acommand\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12H\n" +
@@ -1143,34 +880,15 @@ const file_numen_v1_plugincommand_proto_rawDesc = "" +
 	"\x05paths\x18\x05 \x03(\tR\x05paths\x1a<\n" +
 	"\x0eArgumentsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x81\x01\n" +
-	"\x12RunCommandResponse\x120\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1a.numen.v1.CommandErrorCodeR\x05error\x12\x18\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"z\n" +
+	"\x12RunCommandResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x1f\n" +
 	"\vopened_path\x18\x03 \x01(\tR\n" +
 	"openedPath\"\x15\n" +
-	"\x13ListCommandsRequest\"\xb1\x03\n" +
+	"\x13ListCommandsRequest\"K\n" +
 	"\x14ListCommandsResponse\x123\n" +
-	"\bcommands\x18\x01 \x03(\v2\x17.numen.v1.PluginCommandR\bcommands\x12/\n" +
-	"\x05slots\x18\x02 \x03(\v2\x19.numen.v1.PluginSlotEntryR\x05slots\x12u\n" +
-	"\x19content_type_by_extension\x18\x03 \x03(\v2:.numen.v1.ListCommandsResponse.ContentTypeByExtensionEntryR\x16contentTypeByExtension\x123\n" +
-	"\bhandlers\x18\x04 \x03(\v2\x17.numen.v1.PluginHandlerR\bhandlers\x12<\n" +
-	"\vkeybindings\x18\x05 \x03(\v2\x1a.numen.v1.PluginKeybindingR\vkeybindings\x1aI\n" +
-	"\x1bContentTypeByExtensionEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"m\n" +
-	"\x10PluginKeybinding\x12\x1b\n" +
-	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12<\n" +
-	"\n" +
-	"keybinding\x18\x02 \x01(\v2\x1c.numen.v1.ManifestKeybindingR\n" +
-	"keybinding\"~\n" +
-	"\rPluginHandler\x12\x1b\n" +
-	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x123\n" +
-	"\ahandler\x18\x02 \x01(\v2\x19.numen.v1.ManifestHandlerR\ahandler\x12\x1b\n" +
-	"\thas_items\x18\x03 \x01(\bR\bhasItems\"a\n" +
-	"\x0fPluginSlotEntry\x12\x1b\n" +
-	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x121\n" +
-	"\x05entry\x18\x02 \x01(\v2\x1b.numen.v1.ManifestSlotEntryR\x05entry\"\xd6\x01\n" +
+	"\bcommands\x18\x01 \x03(\v2\x17.numen.v1.PluginCommandR\bcommands\"\xc2\x02\n" +
 	"\rPluginCommand\x12\x1b\n" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x14\n" +
@@ -1179,8 +897,9 @@ const file_numen_v1_plugincommand_proto_rawDesc = "" +
 	"\x04icon\x18\a \x01(\tR\x04icon\x12\x12\n" +
 	"\x04when\x18\n" +
 	" \x01(\tR\x04when\x12\x1b\n" +
-	"\thas_items\x18\v \x01(\bR\bhasItemsJ\x04\b\t\x10\n" +
-	"\"\\\n" +
+	"\thas_items\x18\v \x01(\bR\bhasItems\x12:\n" +
+	"\aanswers\x18\f \x01(\v2 .numen.v1.ManifestCommandAnswersR\aanswers\x124\n" +
+	"\x05warns\x18\r \x01(\v2\x1e.numen.v1.ManifestCommandWarnsR\x05warns\"\\\n" +
 	"\x0fCommandArgument\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1f\n" +
@@ -1202,28 +921,22 @@ const file_numen_v1_plugincommand_proto_rawDesc = "" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12\x18\n" +
 	"\acommand\x18\x02 \x01(\tR\acommand\"K\n" +
 	"\x18ListCommandItemsResponse\x12/\n" +
-	"\x05lists\x18\x01 \x03(\v2\x19.numen.v1.CommandItemListR\x05lists\"\xc1\x01\n" +
+	"\x05lists\x18\x01 \x03(\v2\x19.numen.v1.CommandItemListR\x05lists\"\xba\x01\n" +
 	"\x0fCommandItemList\x12\x1b\n" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12\x18\n" +
 	"\acommand\x18\x02 \x01(\tR\acommand\x12+\n" +
-	"\x05items\x18\x03 \x03(\v2\x15.numen.v1.CommandItemR\x05items\x120\n" +
-	"\x05error\x18\x04 \x01(\x0e2\x1a.numen.v1.CommandErrorCodeR\x05error\x12\x18\n" +
+	"\x05items\x18\x03 \x03(\v2\x15.numen.v1.CommandItemR\x05items\x12)\n" +
+	"\x05error\x18\x04 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x18\n" +
 	"\amessage\x18\x05 \x01(\tR\amessage\"K\n" +
 	"\vCommandItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail\"\x87\x01\n" +
-	"\x18RunPluginCommandResponse\x120\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1a.numen.v1.CommandErrorCodeR\x05error\x12\x18\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"\x80\x01\n" +
+	"\x18RunPluginCommandResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x1f\n" +
 	"\vopened_path\x18\x03 \x01(\tR\n" +
-	"openedPath*\xc7\x01\n" +
-	"\x10CommandErrorCode\x12\"\n" +
-	"\x1eCOMMAND_ERROR_CODE_UNSPECIFIED\x10\x00\x12&\n" +
-	"\"COMMAND_ERROR_CODE_UNKNOWN_COMMAND\x10\x01\x12$\n" +
-	" COMMAND_ERROR_CODE_BAD_ARGUMENTS\x10\x02\x12\x1d\n" +
-	"\x19COMMAND_ERROR_CODE_FAILED\x10\x03\x12\"\n" +
-	"\x1eCOMMAND_ERROR_CODE_UNAVAILABLE\x10\x042_\n" +
+	"openedPath2_\n" +
 	"\x14PluginCommandService\x12G\n" +
 	"\n" +
 	"RunCommand\x12\x1b.numen.v1.RunCommandRequest\x1a\x1c.numen.v1.RunCommandResponse2\x95\x02\n" +
@@ -1244,64 +957,53 @@ func file_numen_v1_plugincommand_proto_rawDescGZIP() []byte {
 	return file_numen_v1_plugincommand_proto_rawDescData
 }
 
-var file_numen_v1_plugincommand_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_v1_plugincommand_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_numen_v1_plugincommand_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_numen_v1_plugincommand_proto_goTypes = []any{
-	(CommandErrorCode)(0),            // 0: numen.v1.CommandErrorCode
-	(*RunCommandRequest)(nil),        // 1: numen.v1.RunCommandRequest
-	(*RunCommandResponse)(nil),       // 2: numen.v1.RunCommandResponse
-	(*ListCommandsRequest)(nil),      // 3: numen.v1.ListCommandsRequest
-	(*ListCommandsResponse)(nil),     // 4: numen.v1.ListCommandsResponse
-	(*PluginKeybinding)(nil),         // 5: numen.v1.PluginKeybinding
-	(*PluginHandler)(nil),            // 6: numen.v1.PluginHandler
-	(*PluginSlotEntry)(nil),          // 7: numen.v1.PluginSlotEntry
-	(*PluginCommand)(nil),            // 8: numen.v1.PluginCommand
-	(*CommandArgument)(nil),          // 9: numen.v1.CommandArgument
-	(*RunPluginCommandRequest)(nil),  // 10: numen.v1.RunPluginCommandRequest
-	(*ListCommandItemsRequest)(nil),  // 11: numen.v1.ListCommandItemsRequest
-	(*PluginCommandId)(nil),          // 12: numen.v1.PluginCommandId
-	(*ListCommandItemsResponse)(nil), // 13: numen.v1.ListCommandItemsResponse
-	(*CommandItemList)(nil),          // 14: numen.v1.CommandItemList
-	(*CommandItem)(nil),              // 15: numen.v1.CommandItem
-	(*RunPluginCommandResponse)(nil), // 16: numen.v1.RunPluginCommandResponse
-	nil,                              // 17: numen.v1.RunCommandRequest.ArgumentsEntry
-	nil,                              // 18: numen.v1.ListCommandsResponse.ContentTypeByExtensionEntry
-	nil,                              // 19: numen.v1.RunPluginCommandRequest.ArgumentsEntry
-	(*ManifestKeybinding)(nil),       // 20: numen.v1.ManifestKeybinding
-	(*ManifestHandler)(nil),          // 21: numen.v1.ManifestHandler
-	(*ManifestSlotEntry)(nil),        // 22: numen.v1.ManifestSlotEntry
+	(*RunCommandRequest)(nil),        // 0: numen.v1.RunCommandRequest
+	(*RunCommandResponse)(nil),       // 1: numen.v1.RunCommandResponse
+	(*ListCommandsRequest)(nil),      // 2: numen.v1.ListCommandsRequest
+	(*ListCommandsResponse)(nil),     // 3: numen.v1.ListCommandsResponse
+	(*PluginCommand)(nil),            // 4: numen.v1.PluginCommand
+	(*CommandArgument)(nil),          // 5: numen.v1.CommandArgument
+	(*RunPluginCommandRequest)(nil),  // 6: numen.v1.RunPluginCommandRequest
+	(*ListCommandItemsRequest)(nil),  // 7: numen.v1.ListCommandItemsRequest
+	(*PluginCommandId)(nil),          // 8: numen.v1.PluginCommandId
+	(*ListCommandItemsResponse)(nil), // 9: numen.v1.ListCommandItemsResponse
+	(*CommandItemList)(nil),          // 10: numen.v1.CommandItemList
+	(*CommandItem)(nil),              // 11: numen.v1.CommandItem
+	(*RunPluginCommandResponse)(nil), // 12: numen.v1.RunPluginCommandResponse
+	nil,                              // 13: numen.v1.RunCommandRequest.ArgumentsEntry
+	nil,                              // 14: numen.v1.RunPluginCommandRequest.ArgumentsEntry
+	(ErrorCode)(0),                   // 15: numen.v1.ErrorCode
+	(*ManifestCommandAnswers)(nil),   // 16: numen.v1.ManifestCommandAnswers
+	(*ManifestCommandWarns)(nil),     // 17: numen.v1.ManifestCommandWarns
 }
 var file_numen_v1_plugincommand_proto_depIdxs = []int32{
-	17, // 0: numen.v1.RunCommandRequest.arguments:type_name -> numen.v1.RunCommandRequest.ArgumentsEntry
-	0,  // 1: numen.v1.RunCommandResponse.error:type_name -> numen.v1.CommandErrorCode
-	8,  // 2: numen.v1.ListCommandsResponse.commands:type_name -> numen.v1.PluginCommand
-	7,  // 3: numen.v1.ListCommandsResponse.slots:type_name -> numen.v1.PluginSlotEntry
-	18, // 4: numen.v1.ListCommandsResponse.content_type_by_extension:type_name -> numen.v1.ListCommandsResponse.ContentTypeByExtensionEntry
-	6,  // 5: numen.v1.ListCommandsResponse.handlers:type_name -> numen.v1.PluginHandler
-	5,  // 6: numen.v1.ListCommandsResponse.keybindings:type_name -> numen.v1.PluginKeybinding
-	20, // 7: numen.v1.PluginKeybinding.keybinding:type_name -> numen.v1.ManifestKeybinding
-	21, // 8: numen.v1.PluginHandler.handler:type_name -> numen.v1.ManifestHandler
-	22, // 9: numen.v1.PluginSlotEntry.entry:type_name -> numen.v1.ManifestSlotEntry
-	9,  // 10: numen.v1.PluginCommand.arguments:type_name -> numen.v1.CommandArgument
-	19, // 11: numen.v1.RunPluginCommandRequest.arguments:type_name -> numen.v1.RunPluginCommandRequest.ArgumentsEntry
-	12, // 12: numen.v1.ListCommandItemsRequest.commands:type_name -> numen.v1.PluginCommandId
-	14, // 13: numen.v1.ListCommandItemsResponse.lists:type_name -> numen.v1.CommandItemList
-	15, // 14: numen.v1.CommandItemList.items:type_name -> numen.v1.CommandItem
-	0,  // 15: numen.v1.CommandItemList.error:type_name -> numen.v1.CommandErrorCode
-	0,  // 16: numen.v1.RunPluginCommandResponse.error:type_name -> numen.v1.CommandErrorCode
-	1,  // 17: numen.v1.PluginCommandService.RunCommand:input_type -> numen.v1.RunCommandRequest
-	3,  // 18: numen.v1.CommandService.ListCommands:input_type -> numen.v1.ListCommandsRequest
-	10, // 19: numen.v1.CommandService.RunPluginCommand:input_type -> numen.v1.RunPluginCommandRequest
-	11, // 20: numen.v1.CommandService.ListCommandItems:input_type -> numen.v1.ListCommandItemsRequest
-	2,  // 21: numen.v1.PluginCommandService.RunCommand:output_type -> numen.v1.RunCommandResponse
-	4,  // 22: numen.v1.CommandService.ListCommands:output_type -> numen.v1.ListCommandsResponse
-	16, // 23: numen.v1.CommandService.RunPluginCommand:output_type -> numen.v1.RunPluginCommandResponse
-	13, // 24: numen.v1.CommandService.ListCommandItems:output_type -> numen.v1.ListCommandItemsResponse
-	21, // [21:25] is the sub-list for method output_type
-	17, // [17:21] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	13, // 0: numen.v1.RunCommandRequest.arguments:type_name -> numen.v1.RunCommandRequest.ArgumentsEntry
+	15, // 1: numen.v1.RunCommandResponse.error:type_name -> numen.v1.ErrorCode
+	4,  // 2: numen.v1.ListCommandsResponse.commands:type_name -> numen.v1.PluginCommand
+	5,  // 3: numen.v1.PluginCommand.arguments:type_name -> numen.v1.CommandArgument
+	16, // 4: numen.v1.PluginCommand.answers:type_name -> numen.v1.ManifestCommandAnswers
+	17, // 5: numen.v1.PluginCommand.warns:type_name -> numen.v1.ManifestCommandWarns
+	14, // 6: numen.v1.RunPluginCommandRequest.arguments:type_name -> numen.v1.RunPluginCommandRequest.ArgumentsEntry
+	8,  // 7: numen.v1.ListCommandItemsRequest.commands:type_name -> numen.v1.PluginCommandId
+	10, // 8: numen.v1.ListCommandItemsResponse.lists:type_name -> numen.v1.CommandItemList
+	11, // 9: numen.v1.CommandItemList.items:type_name -> numen.v1.CommandItem
+	15, // 10: numen.v1.CommandItemList.error:type_name -> numen.v1.ErrorCode
+	15, // 11: numen.v1.RunPluginCommandResponse.error:type_name -> numen.v1.ErrorCode
+	0,  // 12: numen.v1.PluginCommandService.RunCommand:input_type -> numen.v1.RunCommandRequest
+	2,  // 13: numen.v1.CommandService.ListCommands:input_type -> numen.v1.ListCommandsRequest
+	6,  // 14: numen.v1.CommandService.RunPluginCommand:input_type -> numen.v1.RunPluginCommandRequest
+	7,  // 15: numen.v1.CommandService.ListCommandItems:input_type -> numen.v1.ListCommandItemsRequest
+	1,  // 16: numen.v1.PluginCommandService.RunCommand:output_type -> numen.v1.RunCommandResponse
+	3,  // 17: numen.v1.CommandService.ListCommands:output_type -> numen.v1.ListCommandsResponse
+	12, // 18: numen.v1.CommandService.RunPluginCommand:output_type -> numen.v1.RunPluginCommandResponse
+	9,  // 19: numen.v1.CommandService.ListCommandItems:output_type -> numen.v1.ListCommandItemsResponse
+	16, // [16:20] is the sub-list for method output_type
+	12, // [12:16] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_plugincommand_proto_init() }
@@ -1310,19 +1012,19 @@ func file_numen_v1_plugincommand_proto_init() {
 		return
 	}
 	file_numen_v1_manifest_proto_init()
+	file_numen_v1_shared_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_plugincommand_proto_rawDesc), len(file_numen_v1_plugincommand_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   19,
+			NumEnums:      0,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   2,
 		},
 		GoTypes:           file_numen_v1_plugincommand_proto_goTypes,
 		DependencyIndexes: file_numen_v1_plugincommand_proto_depIdxs,
-		EnumInfos:         file_numen_v1_plugincommand_proto_enumTypes,
 		MessageInfos:      file_numen_v1_plugincommand_proto_msgTypes,
 	}.Build()
 	File_numen_v1_plugincommand_proto = out.File

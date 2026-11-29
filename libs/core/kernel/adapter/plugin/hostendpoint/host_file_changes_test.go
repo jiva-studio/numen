@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/filechange"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/frontmatter"
@@ -76,7 +75,7 @@ func (s readingStored) ListFrontmatter(ctx context.Context, id domain.VaultID, q
 	return s.storedFrontmatter.ListFrontmatter(ctx, id, q)
 }
 
-func newFeedClient(t *testing.T, token string, feed *memoryFeed, stored storedFrontmatter) numenv1connect.HostVaultServiceClient {
+func newFeedClient(t *testing.T, token string, feed *memoryFeed, stored storedFrontmatter) HostVaultClient {
 	t.Helper()
 	hosted := newCallers()
 	during := func() {
@@ -91,7 +90,7 @@ func newFeedClient(t *testing.T, token string, feed *memoryFeed, stored storedFr
 	return newVaultClient(t, hosted, token)
 }
 
-func listFileChanges(t *testing.T, client numenv1connect.HostVaultServiceClient, request *v1.ListFileChangesRequest) *v1.ListFileChangesResponse {
+func listFileChanges(t *testing.T, client HostVaultClient, request *v1.ListFileChangesRequest) *v1.ListFileChangesResponse {
 	t.Helper()
 	res, err := client.ListFileChanges(t.Context(), connect.NewRequest(request))
 	if err != nil {
@@ -202,5 +201,30 @@ func TestReadFrontmatterReturnsTheCursorTakenBeforeTheRead(t *testing.T) {
 	})
 	if got := getChangePaths(res.GetChanges()); !slices.Equal(got, []string{"b.md"}) {
 		t.Errorf("the feed after the cursor holds %v, want the change made during the read", got)
+	}
+}
+
+func TestListFileChangesReturnsTheHashSizeAndModificationTimeOfEachChange(t *testing.T) {
+	feed := &memoryFeed{feedID: "feed-1"}
+	feed.add(manifest.EventFileChanged, "a.md")
+	feed.changes[0].Hash = domain.HashContent([]byte("A"))
+	feed.changes[0].Size = 1
+	feed.changes[0].ModifiedAt = 1_700_000_000_000_000_123
+	feed.add(manifest.EventFileRemoved, "b.md")
+	client := newFeedClient(t, "token-a", feed, storedFrontmatter{})
+
+	res := listFileChanges(t, client, &v1.ListFileChangesRequest{
+		Since: &v1.FileChangeCursor{FeedId: "feed-1"}, Events: []string{manifest.EventFileChanged, manifest.EventFileRemoved},
+	})
+
+	if len(res.GetChanges()) != 2 {
+		t.Fatalf("the read returned %v, want two changes", res.GetChanges())
+	}
+	changed, removed := res.GetChanges()[0], res.GetChanges()[1]
+	if changed.GetHash() != domain.HashContent([]byte("A")) || changed.GetSize() != 1 || changed.GetMtime() != 1_700_000_000_000_000_123 {
+		t.Errorf("the change of a.md has hash %q, size %d, mtime %d", changed.GetHash(), changed.GetSize(), changed.GetMtime())
+	}
+	if removed.GetHash() != "" || removed.GetSize() != 0 || removed.GetMtime() != 0 {
+		t.Errorf("the removal of b.md has hash %q, size %d, mtime %d, want empty values", removed.GetHash(), removed.GetSize(), removed.GetMtime())
 	}
 }

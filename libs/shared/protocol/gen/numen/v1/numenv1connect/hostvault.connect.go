@@ -36,108 +36,36 @@ const (
 	// HostVaultServiceGetHostVaultProcedure is the fully-qualified name of the HostVaultService's
 	// GetHostVault RPC.
 	HostVaultServiceGetHostVaultProcedure = "/numen.v1.HostVaultService/GetHostVault"
-	// HostVaultServiceListHostVaultsProcedure is the fully-qualified name of the HostVaultService's
-	// ListHostVaults RPC.
-	HostVaultServiceListHostVaultsProcedure = "/numen.v1.HostVaultService/ListHostVaults"
-	// HostVaultServiceEnsureVaultIndexedProcedure is the fully-qualified name of the HostVaultService's
-	// EnsureVaultIndexed RPC.
-	HostVaultServiceEnsureVaultIndexedProcedure = "/numen.v1.HostVaultService/EnsureVaultIndexed"
-	// HostVaultServiceStatFileProcedure is the fully-qualified name of the HostVaultService's StatFile
-	// RPC.
-	HostVaultServiceStatFileProcedure = "/numen.v1.HostVaultService/StatFile"
-	// HostVaultServiceReadFileProcedure is the fully-qualified name of the HostVaultService's ReadFile
-	// RPC.
-	HostVaultServiceReadFileProcedure = "/numen.v1.HostVaultService/ReadFile"
-	// HostVaultServiceWriteFileProcedure is the fully-qualified name of the HostVaultService's
-	// WriteFile RPC.
-	HostVaultServiceWriteFileProcedure = "/numen.v1.HostVaultService/WriteFile"
-	// HostVaultServiceCreateFileProcedure is the fully-qualified name of the HostVaultService's
-	// CreateFile RPC.
-	HostVaultServiceCreateFileProcedure = "/numen.v1.HostVaultService/CreateFile"
+	// HostVaultServiceIndexVaultProcedure is the fully-qualified name of the HostVaultService's
+	// IndexVault RPC.
+	HostVaultServiceIndexVaultProcedure = "/numen.v1.HostVaultService/IndexVault"
 	// HostVaultServiceLockVaultProcedure is the fully-qualified name of the HostVaultService's
 	// LockVault RPC.
 	HostVaultServiceLockVaultProcedure = "/numen.v1.HostVaultService/LockVault"
 	// HostVaultServiceUnlockVaultProcedure is the fully-qualified name of the HostVaultService's
 	// UnlockVault RPC.
 	HostVaultServiceUnlockVaultProcedure = "/numen.v1.HostVaultService/UnlockVault"
-	// HostVaultServiceScanFilesProcedure is the fully-qualified name of the HostVaultService's
-	// ScanFiles RPC.
-	HostVaultServiceScanFilesProcedure = "/numen.v1.HostVaultService/ScanFiles"
-	// HostVaultServiceGetNoteRefsProcedure is the fully-qualified name of the HostVaultService's
-	// GetNoteRefs RPC.
-	HostVaultServiceGetNoteRefsProcedure = "/numen.v1.HostVaultService/GetNoteRefs"
-	// HostVaultServiceGetNoteTypesProcedure is the fully-qualified name of the HostVaultService's
-	// GetNoteTypes RPC.
-	HostVaultServiceGetNoteTypesProcedure = "/numen.v1.HostVaultService/GetNoteTypes"
-	// HostVaultServiceGetNamedPathsProcedure is the fully-qualified name of the HostVaultService's
-	// GetNamedPaths RPC.
-	HostVaultServiceGetNamedPathsProcedure = "/numen.v1.HostVaultService/GetNamedPaths"
-	// HostVaultServiceGetPathsOfTypeProcedure is the fully-qualified name of the HostVaultService's
-	// GetPathsOfType RPC.
-	HostVaultServiceGetPathsOfTypeProcedure = "/numen.v1.HostVaultService/GetPathsOfType"
-	// HostVaultServiceReadFrontmatterProcedure is the fully-qualified name of the HostVaultService's
-	// ReadFrontmatter RPC.
-	HostVaultServiceReadFrontmatterProcedure = "/numen.v1.HostVaultService/ReadFrontmatter"
-	// HostVaultServiceWriteFrontmatterProcedure is the fully-qualified name of the HostVaultService's
-	// WriteFrontmatter RPC.
-	HostVaultServiceWriteFrontmatterProcedure = "/numen.v1.HostVaultService/WriteFrontmatter"
-	// HostVaultServiceListFileChangesProcedure is the fully-qualified name of the HostVaultService's
-	// ListFileChanges RPC.
-	HostVaultServiceListFileChangesProcedure = "/numen.v1.HostVaultService/ListFileChanges"
-	// HostVaultServiceGetLinksProcedure is the fully-qualified name of the HostVaultService's GetLinks
+	// HostVaultServiceListParseProblemsProcedure is the fully-qualified name of the HostVaultService's
+	// ListParseProblems RPC.
+	HostVaultServiceListParseProblemsProcedure = "/numen.v1.HostVaultService/ListParseProblems"
+	// HostVaultServiceListVaultProblemsProcedure is the fully-qualified name of the HostVaultService's
+	// ListVaultProblems RPC.
+	HostVaultServiceListVaultProblemsProcedure = "/numen.v1.HostVaultService/ListVaultProblems"
+	// HostVaultServiceWatchIndexChangesProcedure is the fully-qualified name of the HostVaultService's
+	// WatchIndexChanges RPC.
+	HostVaultServiceWatchIndexChangesProcedure = "/numen.v1.HostVaultService/WatchIndexChanges"
+	// HostVaultServicePutAbsentFilesProcedure is the fully-qualified name of the HostVaultService's
+	// PutAbsentFiles RPC.
+	HostVaultServicePutAbsentFilesProcedure = "/numen.v1.HostVaultService/PutAbsentFiles"
+	// HostVaultServiceListAbsentFilesProcedure is the fully-qualified name of the HostVaultService's
+	// ListAbsentFiles RPC.
+	HostVaultServiceListAbsentFilesProcedure = "/numen.v1.HostVaultService/ListAbsentFiles"
+	// HostVaultServiceFillFileProcedure is the fully-qualified name of the HostVaultService's FillFile
 	// RPC.
-	HostVaultServiceGetLinksProcedure = "/numen.v1.HostVaultService/GetLinks"
-	// HostVaultServiceGetBacklinksProcedure is the fully-qualified name of the HostVaultService's
-	// GetBacklinks RPC.
-	HostVaultServiceGetBacklinksProcedure = "/numen.v1.HostVaultService/GetBacklinks"
-	// HostVaultServiceResolveLinksProcedure is the fully-qualified name of the HostVaultService's
-	// ResolveLinks RPC.
-	HostVaultServiceResolveLinksProcedure = "/numen.v1.HostVaultService/ResolveLinks"
-	// HostVaultServiceGetParseProblemsProcedure is the fully-qualified name of the HostVaultService's
-	// GetParseProblems RPC.
-	HostVaultServiceGetParseProblemsProcedure = "/numen.v1.HostVaultService/GetParseProblems"
-	// HostVaultServiceGetVaultProblemsProcedure is the fully-qualified name of the HostVaultService's
-	// GetVaultProblems RPC.
-	HostVaultServiceGetVaultProblemsProcedure = "/numen.v1.HostVaultService/GetVaultProblems"
-	// HostVaultServiceRenameNoteProcedure is the fully-qualified name of the HostVaultService's
-	// RenameNote RPC.
-	HostVaultServiceRenameNoteProcedure = "/numen.v1.HostVaultService/RenameNote"
-	// HostVaultServiceMoveNotesProcedure is the fully-qualified name of the HostVaultService's
-	// MoveNotes RPC.
-	HostVaultServiceMoveNotesProcedure = "/numen.v1.HostVaultService/MoveNotes"
-	// HostVaultServiceRemoveNotesProcedure is the fully-qualified name of the HostVaultService's
-	// RemoveNotes RPC.
-	HostVaultServiceRemoveNotesProcedure = "/numen.v1.HostVaultService/RemoveNotes"
-	// HostVaultServiceAddLinksProcedure is the fully-qualified name of the HostVaultService's AddLinks
-	// RPC.
-	HostVaultServiceAddLinksProcedure = "/numen.v1.HostVaultService/AddLinks"
-	// HostVaultServiceUpdateLinksProcedure is the fully-qualified name of the HostVaultService's
-	// UpdateLinks RPC.
-	HostVaultServiceUpdateLinksProcedure = "/numen.v1.HostVaultService/UpdateLinks"
-	// HostVaultServiceRemoveLinksProcedure is the fully-qualified name of the HostVaultService's
-	// RemoveLinks RPC.
-	HostVaultServiceRemoveLinksProcedure = "/numen.v1.HostVaultService/RemoveLinks"
-	// HostVaultServiceAddVaultProcedure is the fully-qualified name of the HostVaultService's AddVault
-	// RPC.
-	HostVaultServiceAddVaultProcedure = "/numen.v1.HostVaultService/AddVault"
-	// HostVaultServiceRenameVaultProcedure is the fully-qualified name of the HostVaultService's
-	// RenameVault RPC.
-	HostVaultServiceRenameVaultProcedure = "/numen.v1.HostVaultService/RenameVault"
-	// HostVaultServiceRemoveVaultProcedure is the fully-qualified name of the HostVaultService's
-	// RemoveVault RPC.
-	HostVaultServiceRemoveVaultProcedure = "/numen.v1.HostVaultService/RemoveVault"
-	// HostVaultServiceOpenVaultProcedure is the fully-qualified name of the HostVaultService's
-	// OpenVault RPC.
-	HostVaultServiceOpenVaultProcedure = "/numen.v1.HostVaultService/OpenVault"
-	// HostVaultServiceReadCacheProcedure is the fully-qualified name of the HostVaultService's
-	// ReadCache RPC.
-	HostVaultServiceReadCacheProcedure = "/numen.v1.HostVaultService/ReadCache"
-	// HostVaultServiceWriteCacheProcedure is the fully-qualified name of the HostVaultService's
-	// WriteCache RPC.
-	HostVaultServiceWriteCacheProcedure = "/numen.v1.HostVaultService/WriteCache"
-	// HostVaultServiceWatchMovesProcedure is the fully-qualified name of the HostVaultService's
-	// WatchMoves RPC.
-	HostVaultServiceWatchMovesProcedure = "/numen.v1.HostVaultService/WatchMoves"
+	HostVaultServiceFillFileProcedure = "/numen.v1.HostVaultService/FillFile"
+	// HostVaultServiceEvictFileProcedure is the fully-qualified name of the HostVaultService's
+	// EvictFile RPC.
+	HostVaultServiceEvictFileProcedure = "/numen.v1.HostVaultService/EvictFile"
 )
 
 // HostVaultServiceClient is a client for the numen.v1.HostVaultService service.
@@ -145,105 +73,38 @@ type HostVaultServiceClient interface {
 	// GetHostVault names the vault the host is showing. A host showing none answers
 	// with the vault unset.
 	GetHostVault(context.Context, *connect.Request[v1.GetHostVaultRequest]) (*connect.Response[v1.GetHostVaultResponse], error)
-	// ListHostVaults lists every vault the installation knows.
-	ListHostVaults(context.Context, *connect.Request[v1.ListHostVaultsRequest]) (*connect.Response[v1.ListHostVaultsResponse], error)
-	// EnsureVaultIndexed brings the vault into the index when it is not there yet,
-	// and says where that stands. The work goes on after the call returns, and the
-	// caller asks again once WatchMoves tells it something moved.
-	EnsureVaultIndexed(context.Context, *connect.Request[v1.EnsureVaultIndexedRequest]) (*connect.Response[v1.EnsureVaultIndexedResponse], error)
-	// StatFile says what a file is now. A file that is not there is
-	// returns the error code NOT_FOUND.
-	StatFile(context.Context, *connect.Request[v1.StatFileRequest]) (*connect.Response[v1.StatFileResponse], error)
-	// ReadFile reads a whole file, with the file stat it had when it was read.
-	ReadFile(context.Context, *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error)
-	// WriteFile replaces a file that has not changed since the file stat given.
-	// A file changed since returns the error code CONFLICT and
-	// nothing is written.
-	WriteFile(context.Context, *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error)
-	// CreateFile makes a file that is not there yet. A file that is there is
-	// answered with the error code ALREADY_EXISTS.
-	CreateFile(context.Context, *connect.Request[v1.CreateFileRequest]) (*connect.Response[v1.CreateFileResponse], error)
+	// IndexVault starts indexing the vault when it is not indexed yet, and returns the
+	// indexing state. Indexing continues after the call returns; the caller calls
+	// again after WatchIndexChanges reports a change.
+	IndexVault(context.Context, *connect.Request[v1.IndexVaultRequest]) (*connect.Response[v1.IndexVaultResponse], error)
 	// LockVault holds the vault's writers to one caller until UnlockVault, or
 	// until the plugin stops. A caller that finds it held waits for it.
 	LockVault(context.Context, *connect.Request[v1.LockVaultRequest]) (*connect.Response[v1.LockVaultResponse], error)
-	// UnlockVault lets the writers go.
 	UnlockVault(context.Context, *connect.Request[v1.UnlockVaultRequest]) (*connect.Response[v1.UnlockVaultResponse], error)
-	// ScanFiles updates the index for the files named, after the plugin
-	// changed them.
-	ScanFiles(context.Context, *connect.Request[v1.ScanFilesRequest]) (*connect.Response[v1.ScanFilesResponse], error)
-	// GetNoteRefs names the notes at the paths given, and leaves out a path with
-	// no note.
-	GetNoteRefs(context.Context, *connect.Request[v1.GetNoteRefsRequest]) (*connect.Response[v1.GetNoteRefsResponse], error)
-	// GetNoteTypes says what type each note at the paths given is.
-	GetNoteTypes(context.Context, *connect.Request[v1.GetNoteTypesRequest]) (*connect.Response[v1.GetNoteTypesResponse], error)
-	// GetNamedPaths lists the notes filed under a name.
-	GetNamedPaths(context.Context, *connect.Request[v1.GetNamedPathsRequest]) (*connect.Response[v1.GetNamedPathsResponse], error)
-	// GetPathsOfType lists the notes of a type.
-	GetPathsOfType(context.Context, *connect.Request[v1.GetPathsOfTypeRequest]) (*connect.Response[v1.GetPathsOfTypeResponse], error)
-	// ReadFrontmatter returns the frontmatter of notes as the index holds it, in
-	// pages ordered by path. It needs vault:read.
-	ReadFrontmatter(context.Context, *connect.Request[v1.ReadFrontmatterRequest]) (*connect.Response[v1.ReadFrontmatterResponse], error)
-	// WriteFrontmatter sets, replaces or removes top-level frontmatter keys of
-	// notes, keeps the other keys and the body. It needs vault:write. At most
-	// 1000 notes per call.
-	WriteFrontmatter(context.Context, *connect.Request[v1.WriteFrontmatterRequest]) (*connect.Response[v1.WriteFrontmatterResponse], error)
-	// ListFileChanges returns the file change feed of the vault after a cursor:
-	// the latest event of each kind of each file, in the order the index stored
-	// them. It needs vault:read.
-	ListFileChanges(context.Context, *connect.Request[v1.ListFileChangesRequest]) (*connect.Response[v1.ListFileChangesResponse], error)
-	// GetLinks lists the links written in a note, with what each reaches now.
-	GetLinks(context.Context, *connect.Request[v1.GetLinksRequest]) (*connect.Response[v1.GetLinksResponse], error)
-	// GetBacklinks lists the links that reach a note.
-	GetBacklinks(context.Context, *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error)
-	// ResolveLinks says what each link written in a note reaches now.
-	ResolveLinks(context.Context, *connect.Request[v1.ResolveLinksRequest]) (*connect.Response[v1.ResolveLinksResponse], error)
-	// GetParseProblems lists what parsing each file of the vault turned up.
-	GetParseProblems(context.Context, *connect.Request[v1.GetParseProblemsRequest]) (*connect.Response[v1.GetParseProblemsResponse], error)
-	// GetVaultProblems runs the named checks of the vault (parse, frontmatter,
+	// ListParseProblems lists what parsing each file of the vault turned up.
+	ListParseProblems(context.Context, *connect.Request[v1.ListParseProblemsRequest]) (*connect.Response[v1.ListParseProblemsResponse], error)
+	// ListVaultProblems runs the named checks of the vault (parse, frontmatter,
 	// ambiguous, dangling), or every check that is not opt-in when none is named.
 	// It needs vault:read.
-	GetVaultProblems(context.Context, *connect.Request[v1.GetVaultProblemsRequest]) (*connect.Response[v1.GetVaultProblemsResponse], error)
-	// RenameNote renames a note and moves its file to the filename of
-	// that title, repairing the links that stop resolving. It needs vault:write.
-	RenameNote(context.Context, *connect.Request[v1.HostVaultServiceRenameNoteRequest]) (*connect.Response[v1.HostVaultServiceRenameNoteResponse], error)
-	// MoveNotes moves notes to another folder, keeping their filenames, and
-	// repairs the links that stop resolving. It needs vault:write.
-	MoveNotes(context.Context, *connect.Request[v1.HostVaultServiceMoveNotesRequest]) (*connect.Response[v1.HostVaultServiceMoveNotesResponse], error)
-	// RemoveNotes moves notes to the vault's trash. A folder returns
-	// NOT_A_NOTE. It needs vault:write.
-	RemoveNotes(context.Context, *connect.Request[v1.HostVaultServiceRemoveNotesRequest]) (*connect.Response[v1.HostVaultServiceRemoveNotesResponse], error)
-	// AddLinks writes links into the frontmatter links of notes. The links of one
-	// note are one write against one file stat, and succeed or fail together. At
-	// most 50 links. It needs vault:write.
-	AddLinks(context.Context, *connect.Request[v1.HostVaultServiceAddLinksRequest]) (*connect.Response[v1.HostVaultServiceAddLinksResponse], error)
-	// UpdateLinks changes the role, type, label and note of the links a note has
-	// to a target, keeping the target. An empty field is kept. It needs
-	// vault:write.
-	UpdateLinks(context.Context, *connect.Request[v1.HostVaultServiceUpdateLinksRequest]) (*connect.Response[v1.HostVaultServiceUpdateLinksResponse], error)
-	// RemoveLinks removes the frontmatter links a note has to a target, of every
-	// type, or only those of one role. The note at the other end is unchanged. It
-	// needs vault:write.
-	RemoveLinks(context.Context, *connect.Request[v1.HostVaultServiceRemoveLinksRequest]) (*connect.Response[v1.HostVaultServiceRemoveLinksResponse], error)
-	// AddVault adds a folder to the installation's list of vaults. It needs
-	// vault:manage.
-	AddVault(context.Context, *connect.Request[v1.HostVaultServiceAddVaultRequest]) (*connect.Response[v1.HostVaultServiceAddVaultResponse], error)
-	// RenameVault changes the name of a vault on the list. It needs vault:manage.
-	RenameVault(context.Context, *connect.Request[v1.HostVaultServiceRenameVaultRequest]) (*connect.Response[v1.HostVaultServiceRenameVaultResponse], error)
-	// RemoveVault removes a vault from the list and from the index. The folder
-	// stays. It needs vault:manage.
-	RemoveVault(context.Context, *connect.Request[v1.HostVaultServiceRemoveVaultRequest]) (*connect.Response[v1.HostVaultServiceRemoveVaultResponse], error)
-	// OpenVault makes the window show another vault. It returns before the window
-	// changes vault. It needs vault:manage.
-	OpenVault(context.Context, *connect.Request[v1.HostVaultServiceOpenVaultRequest]) (*connect.Response[v1.HostVaultServiceOpenVaultResponse], error)
-	// ReadCache reads what the plugin kept for this vault under a name. The cache
-	// belongs to the installation and not to the vault, and can be made again.
-	ReadCache(context.Context, *connect.Request[v1.ReadCacheRequest]) (*connect.Response[v1.ReadCacheResponse], error)
-	// WriteCache replaces what the plugin keeps for this vault under a name.
-	WriteCache(context.Context, *connect.Request[v1.WriteCacheRequest]) (*connect.Response[v1.WriteCacheResponse], error)
-	// WatchMoves tells that something moved in some vault of the installation,
-	// until the caller disconnects. It says nothing of what moved. The first message is
-	// sent at once, so that the caller knows the watch is on.
-	WatchMoves(context.Context, *connect.Request[v1.WatchMovesRequest]) (*connect.ServerStreamForClient[v1.WatchMovesResponse], error)
+	ListVaultProblems(context.Context, *connect.Request[v1.ListVaultProblemsRequest]) (*connect.Response[v1.ListVaultProblemsResponse], error)
+	// WatchIndexChanges streams a message when any vault of the installation changes,
+	// until the caller disconnects. A message does not say what changed. The first
+	// message is sent at once, to confirm the watch is active.
+	WatchIndexChanges(context.Context, *connect.Request[v1.WatchIndexChangesRequest]) (*connect.ServerStreamForClient[v1.WatchIndexChangesResponse], error)
+	// PutAbsentFiles lists files whose bytes are not on this device, replacing the entry of each path.
+	// The tree shows them and a read of one fails with FILE_ABSENT. A path with a file of another
+	// content hash is refused. It needs vault:write.
+	PutAbsentFiles(context.Context, *connect.Request[v1.PutAbsentFilesRequest]) (*connect.Response[v1.PutAbsentFilesResponse], error)
+	// ListAbsentFiles lists the files put absent in the vault. It needs vault:read.
+	ListAbsentFiles(context.Context, *connect.Request[v1.ListAbsentFilesRequest]) (*connect.Response[v1.ListAbsentFilesResponse], error)
+	// FillFile places the bytes of a file of the plugin's store folder at an absent path, once their
+	// SHA-256 equals the hash of the entry. It writes no file change event the plugin would upload.
+	// It needs vault:write.
+	FillFile(context.Context, *connect.Request[v1.FillFileRequest]) (*connect.Response[v1.FillFileResponse], error)
+	// EvictFile deletes the bytes of a file whose SHA-256 equals the expected hash and lists the file as
+	// absent. It writes no removal event and no trash entry. A file of another hash is refused with
+	// CHANGED. It needs vault:write.
+	EvictFile(context.Context, *connect.Request[v1.EvictFileRequest]) (*connect.Response[v1.EvictFileResponse], error)
 }
 
 // NewHostVaultServiceClient constructs a client for the numen.v1.HostVaultService service. By
@@ -263,40 +124,10 @@ func NewHostVaultServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(hostVaultServiceMethods.ByName("GetHostVault")),
 			connect.WithClientOptions(opts...),
 		),
-		listHostVaults: connect.NewClient[v1.ListHostVaultsRequest, v1.ListHostVaultsResponse](
+		indexVault: connect.NewClient[v1.IndexVaultRequest, v1.IndexVaultResponse](
 			httpClient,
-			baseURL+HostVaultServiceListHostVaultsProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("ListHostVaults")),
-			connect.WithClientOptions(opts...),
-		),
-		ensureVaultIndexed: connect.NewClient[v1.EnsureVaultIndexedRequest, v1.EnsureVaultIndexedResponse](
-			httpClient,
-			baseURL+HostVaultServiceEnsureVaultIndexedProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("EnsureVaultIndexed")),
-			connect.WithClientOptions(opts...),
-		),
-		statFile: connect.NewClient[v1.StatFileRequest, v1.StatFileResponse](
-			httpClient,
-			baseURL+HostVaultServiceStatFileProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("StatFile")),
-			connect.WithClientOptions(opts...),
-		),
-		readFile: connect.NewClient[v1.ReadFileRequest, v1.ReadFileResponse](
-			httpClient,
-			baseURL+HostVaultServiceReadFileProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("ReadFile")),
-			connect.WithClientOptions(opts...),
-		),
-		writeFile: connect.NewClient[v1.WriteFileRequest, v1.WriteFileResponse](
-			httpClient,
-			baseURL+HostVaultServiceWriteFileProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("WriteFile")),
-			connect.WithClientOptions(opts...),
-		),
-		createFile: connect.NewClient[v1.CreateFileRequest, v1.CreateFileResponse](
-			httpClient,
-			baseURL+HostVaultServiceCreateFileProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("CreateFile")),
+			baseURL+HostVaultServiceIndexVaultProcedure,
+			connect.WithSchema(hostVaultServiceMethods.ByName("IndexVault")),
 			connect.WithClientOptions(opts...),
 		),
 		lockVault: connect.NewClient[v1.LockVaultRequest, v1.LockVaultResponse](
@@ -311,160 +142,46 @@ func NewHostVaultServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(hostVaultServiceMethods.ByName("UnlockVault")),
 			connect.WithClientOptions(opts...),
 		),
-		scanFiles: connect.NewClient[v1.ScanFilesRequest, v1.ScanFilesResponse](
+		listParseProblems: connect.NewClient[v1.ListParseProblemsRequest, v1.ListParseProblemsResponse](
 			httpClient,
-			baseURL+HostVaultServiceScanFilesProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("ScanFiles")),
+			baseURL+HostVaultServiceListParseProblemsProcedure,
+			connect.WithSchema(hostVaultServiceMethods.ByName("ListParseProblems")),
 			connect.WithClientOptions(opts...),
 		),
-		getNoteRefs: connect.NewClient[v1.GetNoteRefsRequest, v1.GetNoteRefsResponse](
+		listVaultProblems: connect.NewClient[v1.ListVaultProblemsRequest, v1.ListVaultProblemsResponse](
 			httpClient,
-			baseURL+HostVaultServiceGetNoteRefsProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("GetNoteRefs")),
+			baseURL+HostVaultServiceListVaultProblemsProcedure,
+			connect.WithSchema(hostVaultServiceMethods.ByName("ListVaultProblems")),
 			connect.WithClientOptions(opts...),
 		),
-		getNoteTypes: connect.NewClient[v1.GetNoteTypesRequest, v1.GetNoteTypesResponse](
+		watchIndexChanges: connect.NewClient[v1.WatchIndexChangesRequest, v1.WatchIndexChangesResponse](
 			httpClient,
-			baseURL+HostVaultServiceGetNoteTypesProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("GetNoteTypes")),
+			baseURL+HostVaultServiceWatchIndexChangesProcedure,
+			connect.WithSchema(hostVaultServiceMethods.ByName("WatchIndexChanges")),
 			connect.WithClientOptions(opts...),
 		),
-		getNamedPaths: connect.NewClient[v1.GetNamedPathsRequest, v1.GetNamedPathsResponse](
+		putAbsentFiles: connect.NewClient[v1.PutAbsentFilesRequest, v1.PutAbsentFilesResponse](
 			httpClient,
-			baseURL+HostVaultServiceGetNamedPathsProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("GetNamedPaths")),
+			baseURL+HostVaultServicePutAbsentFilesProcedure,
+			connect.WithSchema(hostVaultServiceMethods.ByName("PutAbsentFiles")),
 			connect.WithClientOptions(opts...),
 		),
-		getPathsOfType: connect.NewClient[v1.GetPathsOfTypeRequest, v1.GetPathsOfTypeResponse](
+		listAbsentFiles: connect.NewClient[v1.ListAbsentFilesRequest, v1.ListAbsentFilesResponse](
 			httpClient,
-			baseURL+HostVaultServiceGetPathsOfTypeProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("GetPathsOfType")),
+			baseURL+HostVaultServiceListAbsentFilesProcedure,
+			connect.WithSchema(hostVaultServiceMethods.ByName("ListAbsentFiles")),
 			connect.WithClientOptions(opts...),
 		),
-		readFrontmatter: connect.NewClient[v1.ReadFrontmatterRequest, v1.ReadFrontmatterResponse](
+		fillFile: connect.NewClient[v1.FillFileRequest, v1.FillFileResponse](
 			httpClient,
-			baseURL+HostVaultServiceReadFrontmatterProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("ReadFrontmatter")),
+			baseURL+HostVaultServiceFillFileProcedure,
+			connect.WithSchema(hostVaultServiceMethods.ByName("FillFile")),
 			connect.WithClientOptions(opts...),
 		),
-		writeFrontmatter: connect.NewClient[v1.WriteFrontmatterRequest, v1.WriteFrontmatterResponse](
+		evictFile: connect.NewClient[v1.EvictFileRequest, v1.EvictFileResponse](
 			httpClient,
-			baseURL+HostVaultServiceWriteFrontmatterProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("WriteFrontmatter")),
-			connect.WithClientOptions(opts...),
-		),
-		listFileChanges: connect.NewClient[v1.ListFileChangesRequest, v1.ListFileChangesResponse](
-			httpClient,
-			baseURL+HostVaultServiceListFileChangesProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("ListFileChanges")),
-			connect.WithClientOptions(opts...),
-		),
-		getLinks: connect.NewClient[v1.GetLinksRequest, v1.GetLinksResponse](
-			httpClient,
-			baseURL+HostVaultServiceGetLinksProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("GetLinks")),
-			connect.WithClientOptions(opts...),
-		),
-		getBacklinks: connect.NewClient[v1.GetBacklinksRequest, v1.GetBacklinksResponse](
-			httpClient,
-			baseURL+HostVaultServiceGetBacklinksProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("GetBacklinks")),
-			connect.WithClientOptions(opts...),
-		),
-		resolveLinks: connect.NewClient[v1.ResolveLinksRequest, v1.ResolveLinksResponse](
-			httpClient,
-			baseURL+HostVaultServiceResolveLinksProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("ResolveLinks")),
-			connect.WithClientOptions(opts...),
-		),
-		getParseProblems: connect.NewClient[v1.GetParseProblemsRequest, v1.GetParseProblemsResponse](
-			httpClient,
-			baseURL+HostVaultServiceGetParseProblemsProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("GetParseProblems")),
-			connect.WithClientOptions(opts...),
-		),
-		getVaultProblems: connect.NewClient[v1.GetVaultProblemsRequest, v1.GetVaultProblemsResponse](
-			httpClient,
-			baseURL+HostVaultServiceGetVaultProblemsProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("GetVaultProblems")),
-			connect.WithClientOptions(opts...),
-		),
-		renameNote: connect.NewClient[v1.HostVaultServiceRenameNoteRequest, v1.HostVaultServiceRenameNoteResponse](
-			httpClient,
-			baseURL+HostVaultServiceRenameNoteProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("RenameNote")),
-			connect.WithClientOptions(opts...),
-		),
-		moveNotes: connect.NewClient[v1.HostVaultServiceMoveNotesRequest, v1.HostVaultServiceMoveNotesResponse](
-			httpClient,
-			baseURL+HostVaultServiceMoveNotesProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("MoveNotes")),
-			connect.WithClientOptions(opts...),
-		),
-		removeNotes: connect.NewClient[v1.HostVaultServiceRemoveNotesRequest, v1.HostVaultServiceRemoveNotesResponse](
-			httpClient,
-			baseURL+HostVaultServiceRemoveNotesProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("RemoveNotes")),
-			connect.WithClientOptions(opts...),
-		),
-		addLinks: connect.NewClient[v1.HostVaultServiceAddLinksRequest, v1.HostVaultServiceAddLinksResponse](
-			httpClient,
-			baseURL+HostVaultServiceAddLinksProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("AddLinks")),
-			connect.WithClientOptions(opts...),
-		),
-		updateLinks: connect.NewClient[v1.HostVaultServiceUpdateLinksRequest, v1.HostVaultServiceUpdateLinksResponse](
-			httpClient,
-			baseURL+HostVaultServiceUpdateLinksProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("UpdateLinks")),
-			connect.WithClientOptions(opts...),
-		),
-		removeLinks: connect.NewClient[v1.HostVaultServiceRemoveLinksRequest, v1.HostVaultServiceRemoveLinksResponse](
-			httpClient,
-			baseURL+HostVaultServiceRemoveLinksProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("RemoveLinks")),
-			connect.WithClientOptions(opts...),
-		),
-		addVault: connect.NewClient[v1.HostVaultServiceAddVaultRequest, v1.HostVaultServiceAddVaultResponse](
-			httpClient,
-			baseURL+HostVaultServiceAddVaultProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("AddVault")),
-			connect.WithClientOptions(opts...),
-		),
-		renameVault: connect.NewClient[v1.HostVaultServiceRenameVaultRequest, v1.HostVaultServiceRenameVaultResponse](
-			httpClient,
-			baseURL+HostVaultServiceRenameVaultProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("RenameVault")),
-			connect.WithClientOptions(opts...),
-		),
-		removeVault: connect.NewClient[v1.HostVaultServiceRemoveVaultRequest, v1.HostVaultServiceRemoveVaultResponse](
-			httpClient,
-			baseURL+HostVaultServiceRemoveVaultProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("RemoveVault")),
-			connect.WithClientOptions(opts...),
-		),
-		openVault: connect.NewClient[v1.HostVaultServiceOpenVaultRequest, v1.HostVaultServiceOpenVaultResponse](
-			httpClient,
-			baseURL+HostVaultServiceOpenVaultProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("OpenVault")),
-			connect.WithClientOptions(opts...),
-		),
-		readCache: connect.NewClient[v1.ReadCacheRequest, v1.ReadCacheResponse](
-			httpClient,
-			baseURL+HostVaultServiceReadCacheProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("ReadCache")),
-			connect.WithClientOptions(opts...),
-		),
-		writeCache: connect.NewClient[v1.WriteCacheRequest, v1.WriteCacheResponse](
-			httpClient,
-			baseURL+HostVaultServiceWriteCacheProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("WriteCache")),
-			connect.WithClientOptions(opts...),
-		),
-		watchMoves: connect.NewClient[v1.WatchMovesRequest, v1.WatchMovesResponse](
-			httpClient,
-			baseURL+HostVaultServiceWatchMovesProcedure,
-			connect.WithSchema(hostVaultServiceMethods.ByName("WatchMoves")),
+			baseURL+HostVaultServiceEvictFileProcedure,
+			connect.WithSchema(hostVaultServiceMethods.ByName("EvictFile")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -472,41 +189,17 @@ func NewHostVaultServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // hostVaultServiceClient implements HostVaultServiceClient.
 type hostVaultServiceClient struct {
-	getHostVault       *connect.Client[v1.GetHostVaultRequest, v1.GetHostVaultResponse]
-	listHostVaults     *connect.Client[v1.ListHostVaultsRequest, v1.ListHostVaultsResponse]
-	ensureVaultIndexed *connect.Client[v1.EnsureVaultIndexedRequest, v1.EnsureVaultIndexedResponse]
-	statFile           *connect.Client[v1.StatFileRequest, v1.StatFileResponse]
-	readFile           *connect.Client[v1.ReadFileRequest, v1.ReadFileResponse]
-	writeFile          *connect.Client[v1.WriteFileRequest, v1.WriteFileResponse]
-	createFile         *connect.Client[v1.CreateFileRequest, v1.CreateFileResponse]
-	lockVault          *connect.Client[v1.LockVaultRequest, v1.LockVaultResponse]
-	unlockVault        *connect.Client[v1.UnlockVaultRequest, v1.UnlockVaultResponse]
-	scanFiles          *connect.Client[v1.ScanFilesRequest, v1.ScanFilesResponse]
-	getNoteRefs        *connect.Client[v1.GetNoteRefsRequest, v1.GetNoteRefsResponse]
-	getNoteTypes       *connect.Client[v1.GetNoteTypesRequest, v1.GetNoteTypesResponse]
-	getNamedPaths      *connect.Client[v1.GetNamedPathsRequest, v1.GetNamedPathsResponse]
-	getPathsOfType     *connect.Client[v1.GetPathsOfTypeRequest, v1.GetPathsOfTypeResponse]
-	readFrontmatter    *connect.Client[v1.ReadFrontmatterRequest, v1.ReadFrontmatterResponse]
-	writeFrontmatter   *connect.Client[v1.WriteFrontmatterRequest, v1.WriteFrontmatterResponse]
-	listFileChanges    *connect.Client[v1.ListFileChangesRequest, v1.ListFileChangesResponse]
-	getLinks           *connect.Client[v1.GetLinksRequest, v1.GetLinksResponse]
-	getBacklinks       *connect.Client[v1.GetBacklinksRequest, v1.GetBacklinksResponse]
-	resolveLinks       *connect.Client[v1.ResolveLinksRequest, v1.ResolveLinksResponse]
-	getParseProblems   *connect.Client[v1.GetParseProblemsRequest, v1.GetParseProblemsResponse]
-	getVaultProblems   *connect.Client[v1.GetVaultProblemsRequest, v1.GetVaultProblemsResponse]
-	renameNote         *connect.Client[v1.HostVaultServiceRenameNoteRequest, v1.HostVaultServiceRenameNoteResponse]
-	moveNotes          *connect.Client[v1.HostVaultServiceMoveNotesRequest, v1.HostVaultServiceMoveNotesResponse]
-	removeNotes        *connect.Client[v1.HostVaultServiceRemoveNotesRequest, v1.HostVaultServiceRemoveNotesResponse]
-	addLinks           *connect.Client[v1.HostVaultServiceAddLinksRequest, v1.HostVaultServiceAddLinksResponse]
-	updateLinks        *connect.Client[v1.HostVaultServiceUpdateLinksRequest, v1.HostVaultServiceUpdateLinksResponse]
-	removeLinks        *connect.Client[v1.HostVaultServiceRemoveLinksRequest, v1.HostVaultServiceRemoveLinksResponse]
-	addVault           *connect.Client[v1.HostVaultServiceAddVaultRequest, v1.HostVaultServiceAddVaultResponse]
-	renameVault        *connect.Client[v1.HostVaultServiceRenameVaultRequest, v1.HostVaultServiceRenameVaultResponse]
-	removeVault        *connect.Client[v1.HostVaultServiceRemoveVaultRequest, v1.HostVaultServiceRemoveVaultResponse]
-	openVault          *connect.Client[v1.HostVaultServiceOpenVaultRequest, v1.HostVaultServiceOpenVaultResponse]
-	readCache          *connect.Client[v1.ReadCacheRequest, v1.ReadCacheResponse]
-	writeCache         *connect.Client[v1.WriteCacheRequest, v1.WriteCacheResponse]
-	watchMoves         *connect.Client[v1.WatchMovesRequest, v1.WatchMovesResponse]
+	getHostVault      *connect.Client[v1.GetHostVaultRequest, v1.GetHostVaultResponse]
+	indexVault        *connect.Client[v1.IndexVaultRequest, v1.IndexVaultResponse]
+	lockVault         *connect.Client[v1.LockVaultRequest, v1.LockVaultResponse]
+	unlockVault       *connect.Client[v1.UnlockVaultRequest, v1.UnlockVaultResponse]
+	listParseProblems *connect.Client[v1.ListParseProblemsRequest, v1.ListParseProblemsResponse]
+	listVaultProblems *connect.Client[v1.ListVaultProblemsRequest, v1.ListVaultProblemsResponse]
+	watchIndexChanges *connect.Client[v1.WatchIndexChangesRequest, v1.WatchIndexChangesResponse]
+	putAbsentFiles    *connect.Client[v1.PutAbsentFilesRequest, v1.PutAbsentFilesResponse]
+	listAbsentFiles   *connect.Client[v1.ListAbsentFilesRequest, v1.ListAbsentFilesResponse]
+	fillFile          *connect.Client[v1.FillFileRequest, v1.FillFileResponse]
+	evictFile         *connect.Client[v1.EvictFileRequest, v1.EvictFileResponse]
 }
 
 // GetHostVault calls numen.v1.HostVaultService.GetHostVault.
@@ -514,34 +207,9 @@ func (c *hostVaultServiceClient) GetHostVault(ctx context.Context, req *connect.
 	return c.getHostVault.CallUnary(ctx, req)
 }
 
-// ListHostVaults calls numen.v1.HostVaultService.ListHostVaults.
-func (c *hostVaultServiceClient) ListHostVaults(ctx context.Context, req *connect.Request[v1.ListHostVaultsRequest]) (*connect.Response[v1.ListHostVaultsResponse], error) {
-	return c.listHostVaults.CallUnary(ctx, req)
-}
-
-// EnsureVaultIndexed calls numen.v1.HostVaultService.EnsureVaultIndexed.
-func (c *hostVaultServiceClient) EnsureVaultIndexed(ctx context.Context, req *connect.Request[v1.EnsureVaultIndexedRequest]) (*connect.Response[v1.EnsureVaultIndexedResponse], error) {
-	return c.ensureVaultIndexed.CallUnary(ctx, req)
-}
-
-// StatFile calls numen.v1.HostVaultService.StatFile.
-func (c *hostVaultServiceClient) StatFile(ctx context.Context, req *connect.Request[v1.StatFileRequest]) (*connect.Response[v1.StatFileResponse], error) {
-	return c.statFile.CallUnary(ctx, req)
-}
-
-// ReadFile calls numen.v1.HostVaultService.ReadFile.
-func (c *hostVaultServiceClient) ReadFile(ctx context.Context, req *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error) {
-	return c.readFile.CallUnary(ctx, req)
-}
-
-// WriteFile calls numen.v1.HostVaultService.WriteFile.
-func (c *hostVaultServiceClient) WriteFile(ctx context.Context, req *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error) {
-	return c.writeFile.CallUnary(ctx, req)
-}
-
-// CreateFile calls numen.v1.HostVaultService.CreateFile.
-func (c *hostVaultServiceClient) CreateFile(ctx context.Context, req *connect.Request[v1.CreateFileRequest]) (*connect.Response[v1.CreateFileResponse], error) {
-	return c.createFile.CallUnary(ctx, req)
+// IndexVault calls numen.v1.HostVaultService.IndexVault.
+func (c *hostVaultServiceClient) IndexVault(ctx context.Context, req *connect.Request[v1.IndexVaultRequest]) (*connect.Response[v1.IndexVaultResponse], error) {
+	return c.indexVault.CallUnary(ctx, req)
 }
 
 // LockVault calls numen.v1.HostVaultService.LockVault.
@@ -554,134 +222,39 @@ func (c *hostVaultServiceClient) UnlockVault(ctx context.Context, req *connect.R
 	return c.unlockVault.CallUnary(ctx, req)
 }
 
-// ScanFiles calls numen.v1.HostVaultService.ScanFiles.
-func (c *hostVaultServiceClient) ScanFiles(ctx context.Context, req *connect.Request[v1.ScanFilesRequest]) (*connect.Response[v1.ScanFilesResponse], error) {
-	return c.scanFiles.CallUnary(ctx, req)
+// ListParseProblems calls numen.v1.HostVaultService.ListParseProblems.
+func (c *hostVaultServiceClient) ListParseProblems(ctx context.Context, req *connect.Request[v1.ListParseProblemsRequest]) (*connect.Response[v1.ListParseProblemsResponse], error) {
+	return c.listParseProblems.CallUnary(ctx, req)
 }
 
-// GetNoteRefs calls numen.v1.HostVaultService.GetNoteRefs.
-func (c *hostVaultServiceClient) GetNoteRefs(ctx context.Context, req *connect.Request[v1.GetNoteRefsRequest]) (*connect.Response[v1.GetNoteRefsResponse], error) {
-	return c.getNoteRefs.CallUnary(ctx, req)
+// ListVaultProblems calls numen.v1.HostVaultService.ListVaultProblems.
+func (c *hostVaultServiceClient) ListVaultProblems(ctx context.Context, req *connect.Request[v1.ListVaultProblemsRequest]) (*connect.Response[v1.ListVaultProblemsResponse], error) {
+	return c.listVaultProblems.CallUnary(ctx, req)
 }
 
-// GetNoteTypes calls numen.v1.HostVaultService.GetNoteTypes.
-func (c *hostVaultServiceClient) GetNoteTypes(ctx context.Context, req *connect.Request[v1.GetNoteTypesRequest]) (*connect.Response[v1.GetNoteTypesResponse], error) {
-	return c.getNoteTypes.CallUnary(ctx, req)
+// WatchIndexChanges calls numen.v1.HostVaultService.WatchIndexChanges.
+func (c *hostVaultServiceClient) WatchIndexChanges(ctx context.Context, req *connect.Request[v1.WatchIndexChangesRequest]) (*connect.ServerStreamForClient[v1.WatchIndexChangesResponse], error) {
+	return c.watchIndexChanges.CallServerStream(ctx, req)
 }
 
-// GetNamedPaths calls numen.v1.HostVaultService.GetNamedPaths.
-func (c *hostVaultServiceClient) GetNamedPaths(ctx context.Context, req *connect.Request[v1.GetNamedPathsRequest]) (*connect.Response[v1.GetNamedPathsResponse], error) {
-	return c.getNamedPaths.CallUnary(ctx, req)
+// PutAbsentFiles calls numen.v1.HostVaultService.PutAbsentFiles.
+func (c *hostVaultServiceClient) PutAbsentFiles(ctx context.Context, req *connect.Request[v1.PutAbsentFilesRequest]) (*connect.Response[v1.PutAbsentFilesResponse], error) {
+	return c.putAbsentFiles.CallUnary(ctx, req)
 }
 
-// GetPathsOfType calls numen.v1.HostVaultService.GetPathsOfType.
-func (c *hostVaultServiceClient) GetPathsOfType(ctx context.Context, req *connect.Request[v1.GetPathsOfTypeRequest]) (*connect.Response[v1.GetPathsOfTypeResponse], error) {
-	return c.getPathsOfType.CallUnary(ctx, req)
+// ListAbsentFiles calls numen.v1.HostVaultService.ListAbsentFiles.
+func (c *hostVaultServiceClient) ListAbsentFiles(ctx context.Context, req *connect.Request[v1.ListAbsentFilesRequest]) (*connect.Response[v1.ListAbsentFilesResponse], error) {
+	return c.listAbsentFiles.CallUnary(ctx, req)
 }
 
-// ReadFrontmatter calls numen.v1.HostVaultService.ReadFrontmatter.
-func (c *hostVaultServiceClient) ReadFrontmatter(ctx context.Context, req *connect.Request[v1.ReadFrontmatterRequest]) (*connect.Response[v1.ReadFrontmatterResponse], error) {
-	return c.readFrontmatter.CallUnary(ctx, req)
+// FillFile calls numen.v1.HostVaultService.FillFile.
+func (c *hostVaultServiceClient) FillFile(ctx context.Context, req *connect.Request[v1.FillFileRequest]) (*connect.Response[v1.FillFileResponse], error) {
+	return c.fillFile.CallUnary(ctx, req)
 }
 
-// WriteFrontmatter calls numen.v1.HostVaultService.WriteFrontmatter.
-func (c *hostVaultServiceClient) WriteFrontmatter(ctx context.Context, req *connect.Request[v1.WriteFrontmatterRequest]) (*connect.Response[v1.WriteFrontmatterResponse], error) {
-	return c.writeFrontmatter.CallUnary(ctx, req)
-}
-
-// ListFileChanges calls numen.v1.HostVaultService.ListFileChanges.
-func (c *hostVaultServiceClient) ListFileChanges(ctx context.Context, req *connect.Request[v1.ListFileChangesRequest]) (*connect.Response[v1.ListFileChangesResponse], error) {
-	return c.listFileChanges.CallUnary(ctx, req)
-}
-
-// GetLinks calls numen.v1.HostVaultService.GetLinks.
-func (c *hostVaultServiceClient) GetLinks(ctx context.Context, req *connect.Request[v1.GetLinksRequest]) (*connect.Response[v1.GetLinksResponse], error) {
-	return c.getLinks.CallUnary(ctx, req)
-}
-
-// GetBacklinks calls numen.v1.HostVaultService.GetBacklinks.
-func (c *hostVaultServiceClient) GetBacklinks(ctx context.Context, req *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error) {
-	return c.getBacklinks.CallUnary(ctx, req)
-}
-
-// ResolveLinks calls numen.v1.HostVaultService.ResolveLinks.
-func (c *hostVaultServiceClient) ResolveLinks(ctx context.Context, req *connect.Request[v1.ResolveLinksRequest]) (*connect.Response[v1.ResolveLinksResponse], error) {
-	return c.resolveLinks.CallUnary(ctx, req)
-}
-
-// GetParseProblems calls numen.v1.HostVaultService.GetParseProblems.
-func (c *hostVaultServiceClient) GetParseProblems(ctx context.Context, req *connect.Request[v1.GetParseProblemsRequest]) (*connect.Response[v1.GetParseProblemsResponse], error) {
-	return c.getParseProblems.CallUnary(ctx, req)
-}
-
-// GetVaultProblems calls numen.v1.HostVaultService.GetVaultProblems.
-func (c *hostVaultServiceClient) GetVaultProblems(ctx context.Context, req *connect.Request[v1.GetVaultProblemsRequest]) (*connect.Response[v1.GetVaultProblemsResponse], error) {
-	return c.getVaultProblems.CallUnary(ctx, req)
-}
-
-// RenameNote calls numen.v1.HostVaultService.RenameNote.
-func (c *hostVaultServiceClient) RenameNote(ctx context.Context, req *connect.Request[v1.HostVaultServiceRenameNoteRequest]) (*connect.Response[v1.HostVaultServiceRenameNoteResponse], error) {
-	return c.renameNote.CallUnary(ctx, req)
-}
-
-// MoveNotes calls numen.v1.HostVaultService.MoveNotes.
-func (c *hostVaultServiceClient) MoveNotes(ctx context.Context, req *connect.Request[v1.HostVaultServiceMoveNotesRequest]) (*connect.Response[v1.HostVaultServiceMoveNotesResponse], error) {
-	return c.moveNotes.CallUnary(ctx, req)
-}
-
-// RemoveNotes calls numen.v1.HostVaultService.RemoveNotes.
-func (c *hostVaultServiceClient) RemoveNotes(ctx context.Context, req *connect.Request[v1.HostVaultServiceRemoveNotesRequest]) (*connect.Response[v1.HostVaultServiceRemoveNotesResponse], error) {
-	return c.removeNotes.CallUnary(ctx, req)
-}
-
-// AddLinks calls numen.v1.HostVaultService.AddLinks.
-func (c *hostVaultServiceClient) AddLinks(ctx context.Context, req *connect.Request[v1.HostVaultServiceAddLinksRequest]) (*connect.Response[v1.HostVaultServiceAddLinksResponse], error) {
-	return c.addLinks.CallUnary(ctx, req)
-}
-
-// UpdateLinks calls numen.v1.HostVaultService.UpdateLinks.
-func (c *hostVaultServiceClient) UpdateLinks(ctx context.Context, req *connect.Request[v1.HostVaultServiceUpdateLinksRequest]) (*connect.Response[v1.HostVaultServiceUpdateLinksResponse], error) {
-	return c.updateLinks.CallUnary(ctx, req)
-}
-
-// RemoveLinks calls numen.v1.HostVaultService.RemoveLinks.
-func (c *hostVaultServiceClient) RemoveLinks(ctx context.Context, req *connect.Request[v1.HostVaultServiceRemoveLinksRequest]) (*connect.Response[v1.HostVaultServiceRemoveLinksResponse], error) {
-	return c.removeLinks.CallUnary(ctx, req)
-}
-
-// AddVault calls numen.v1.HostVaultService.AddVault.
-func (c *hostVaultServiceClient) AddVault(ctx context.Context, req *connect.Request[v1.HostVaultServiceAddVaultRequest]) (*connect.Response[v1.HostVaultServiceAddVaultResponse], error) {
-	return c.addVault.CallUnary(ctx, req)
-}
-
-// RenameVault calls numen.v1.HostVaultService.RenameVault.
-func (c *hostVaultServiceClient) RenameVault(ctx context.Context, req *connect.Request[v1.HostVaultServiceRenameVaultRequest]) (*connect.Response[v1.HostVaultServiceRenameVaultResponse], error) {
-	return c.renameVault.CallUnary(ctx, req)
-}
-
-// RemoveVault calls numen.v1.HostVaultService.RemoveVault.
-func (c *hostVaultServiceClient) RemoveVault(ctx context.Context, req *connect.Request[v1.HostVaultServiceRemoveVaultRequest]) (*connect.Response[v1.HostVaultServiceRemoveVaultResponse], error) {
-	return c.removeVault.CallUnary(ctx, req)
-}
-
-// OpenVault calls numen.v1.HostVaultService.OpenVault.
-func (c *hostVaultServiceClient) OpenVault(ctx context.Context, req *connect.Request[v1.HostVaultServiceOpenVaultRequest]) (*connect.Response[v1.HostVaultServiceOpenVaultResponse], error) {
-	return c.openVault.CallUnary(ctx, req)
-}
-
-// ReadCache calls numen.v1.HostVaultService.ReadCache.
-func (c *hostVaultServiceClient) ReadCache(ctx context.Context, req *connect.Request[v1.ReadCacheRequest]) (*connect.Response[v1.ReadCacheResponse], error) {
-	return c.readCache.CallUnary(ctx, req)
-}
-
-// WriteCache calls numen.v1.HostVaultService.WriteCache.
-func (c *hostVaultServiceClient) WriteCache(ctx context.Context, req *connect.Request[v1.WriteCacheRequest]) (*connect.Response[v1.WriteCacheResponse], error) {
-	return c.writeCache.CallUnary(ctx, req)
-}
-
-// WatchMoves calls numen.v1.HostVaultService.WatchMoves.
-func (c *hostVaultServiceClient) WatchMoves(ctx context.Context, req *connect.Request[v1.WatchMovesRequest]) (*connect.ServerStreamForClient[v1.WatchMovesResponse], error) {
-	return c.watchMoves.CallServerStream(ctx, req)
+// EvictFile calls numen.v1.HostVaultService.EvictFile.
+func (c *hostVaultServiceClient) EvictFile(ctx context.Context, req *connect.Request[v1.EvictFileRequest]) (*connect.Response[v1.EvictFileResponse], error) {
+	return c.evictFile.CallUnary(ctx, req)
 }
 
 // HostVaultServiceHandler is an implementation of the numen.v1.HostVaultService service.
@@ -689,105 +262,38 @@ type HostVaultServiceHandler interface {
 	// GetHostVault names the vault the host is showing. A host showing none answers
 	// with the vault unset.
 	GetHostVault(context.Context, *connect.Request[v1.GetHostVaultRequest]) (*connect.Response[v1.GetHostVaultResponse], error)
-	// ListHostVaults lists every vault the installation knows.
-	ListHostVaults(context.Context, *connect.Request[v1.ListHostVaultsRequest]) (*connect.Response[v1.ListHostVaultsResponse], error)
-	// EnsureVaultIndexed brings the vault into the index when it is not there yet,
-	// and says where that stands. The work goes on after the call returns, and the
-	// caller asks again once WatchMoves tells it something moved.
-	EnsureVaultIndexed(context.Context, *connect.Request[v1.EnsureVaultIndexedRequest]) (*connect.Response[v1.EnsureVaultIndexedResponse], error)
-	// StatFile says what a file is now. A file that is not there is
-	// returns the error code NOT_FOUND.
-	StatFile(context.Context, *connect.Request[v1.StatFileRequest]) (*connect.Response[v1.StatFileResponse], error)
-	// ReadFile reads a whole file, with the file stat it had when it was read.
-	ReadFile(context.Context, *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error)
-	// WriteFile replaces a file that has not changed since the file stat given.
-	// A file changed since returns the error code CONFLICT and
-	// nothing is written.
-	WriteFile(context.Context, *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error)
-	// CreateFile makes a file that is not there yet. A file that is there is
-	// answered with the error code ALREADY_EXISTS.
-	CreateFile(context.Context, *connect.Request[v1.CreateFileRequest]) (*connect.Response[v1.CreateFileResponse], error)
+	// IndexVault starts indexing the vault when it is not indexed yet, and returns the
+	// indexing state. Indexing continues after the call returns; the caller calls
+	// again after WatchIndexChanges reports a change.
+	IndexVault(context.Context, *connect.Request[v1.IndexVaultRequest]) (*connect.Response[v1.IndexVaultResponse], error)
 	// LockVault holds the vault's writers to one caller until UnlockVault, or
 	// until the plugin stops. A caller that finds it held waits for it.
 	LockVault(context.Context, *connect.Request[v1.LockVaultRequest]) (*connect.Response[v1.LockVaultResponse], error)
-	// UnlockVault lets the writers go.
 	UnlockVault(context.Context, *connect.Request[v1.UnlockVaultRequest]) (*connect.Response[v1.UnlockVaultResponse], error)
-	// ScanFiles updates the index for the files named, after the plugin
-	// changed them.
-	ScanFiles(context.Context, *connect.Request[v1.ScanFilesRequest]) (*connect.Response[v1.ScanFilesResponse], error)
-	// GetNoteRefs names the notes at the paths given, and leaves out a path with
-	// no note.
-	GetNoteRefs(context.Context, *connect.Request[v1.GetNoteRefsRequest]) (*connect.Response[v1.GetNoteRefsResponse], error)
-	// GetNoteTypes says what type each note at the paths given is.
-	GetNoteTypes(context.Context, *connect.Request[v1.GetNoteTypesRequest]) (*connect.Response[v1.GetNoteTypesResponse], error)
-	// GetNamedPaths lists the notes filed under a name.
-	GetNamedPaths(context.Context, *connect.Request[v1.GetNamedPathsRequest]) (*connect.Response[v1.GetNamedPathsResponse], error)
-	// GetPathsOfType lists the notes of a type.
-	GetPathsOfType(context.Context, *connect.Request[v1.GetPathsOfTypeRequest]) (*connect.Response[v1.GetPathsOfTypeResponse], error)
-	// ReadFrontmatter returns the frontmatter of notes as the index holds it, in
-	// pages ordered by path. It needs vault:read.
-	ReadFrontmatter(context.Context, *connect.Request[v1.ReadFrontmatterRequest]) (*connect.Response[v1.ReadFrontmatterResponse], error)
-	// WriteFrontmatter sets, replaces or removes top-level frontmatter keys of
-	// notes, keeps the other keys and the body. It needs vault:write. At most
-	// 1000 notes per call.
-	WriteFrontmatter(context.Context, *connect.Request[v1.WriteFrontmatterRequest]) (*connect.Response[v1.WriteFrontmatterResponse], error)
-	// ListFileChanges returns the file change feed of the vault after a cursor:
-	// the latest event of each kind of each file, in the order the index stored
-	// them. It needs vault:read.
-	ListFileChanges(context.Context, *connect.Request[v1.ListFileChangesRequest]) (*connect.Response[v1.ListFileChangesResponse], error)
-	// GetLinks lists the links written in a note, with what each reaches now.
-	GetLinks(context.Context, *connect.Request[v1.GetLinksRequest]) (*connect.Response[v1.GetLinksResponse], error)
-	// GetBacklinks lists the links that reach a note.
-	GetBacklinks(context.Context, *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error)
-	// ResolveLinks says what each link written in a note reaches now.
-	ResolveLinks(context.Context, *connect.Request[v1.ResolveLinksRequest]) (*connect.Response[v1.ResolveLinksResponse], error)
-	// GetParseProblems lists what parsing each file of the vault turned up.
-	GetParseProblems(context.Context, *connect.Request[v1.GetParseProblemsRequest]) (*connect.Response[v1.GetParseProblemsResponse], error)
-	// GetVaultProblems runs the named checks of the vault (parse, frontmatter,
+	// ListParseProblems lists what parsing each file of the vault turned up.
+	ListParseProblems(context.Context, *connect.Request[v1.ListParseProblemsRequest]) (*connect.Response[v1.ListParseProblemsResponse], error)
+	// ListVaultProblems runs the named checks of the vault (parse, frontmatter,
 	// ambiguous, dangling), or every check that is not opt-in when none is named.
 	// It needs vault:read.
-	GetVaultProblems(context.Context, *connect.Request[v1.GetVaultProblemsRequest]) (*connect.Response[v1.GetVaultProblemsResponse], error)
-	// RenameNote renames a note and moves its file to the filename of
-	// that title, repairing the links that stop resolving. It needs vault:write.
-	RenameNote(context.Context, *connect.Request[v1.HostVaultServiceRenameNoteRequest]) (*connect.Response[v1.HostVaultServiceRenameNoteResponse], error)
-	// MoveNotes moves notes to another folder, keeping their filenames, and
-	// repairs the links that stop resolving. It needs vault:write.
-	MoveNotes(context.Context, *connect.Request[v1.HostVaultServiceMoveNotesRequest]) (*connect.Response[v1.HostVaultServiceMoveNotesResponse], error)
-	// RemoveNotes moves notes to the vault's trash. A folder returns
-	// NOT_A_NOTE. It needs vault:write.
-	RemoveNotes(context.Context, *connect.Request[v1.HostVaultServiceRemoveNotesRequest]) (*connect.Response[v1.HostVaultServiceRemoveNotesResponse], error)
-	// AddLinks writes links into the frontmatter links of notes. The links of one
-	// note are one write against one file stat, and succeed or fail together. At
-	// most 50 links. It needs vault:write.
-	AddLinks(context.Context, *connect.Request[v1.HostVaultServiceAddLinksRequest]) (*connect.Response[v1.HostVaultServiceAddLinksResponse], error)
-	// UpdateLinks changes the role, type, label and note of the links a note has
-	// to a target, keeping the target. An empty field is kept. It needs
-	// vault:write.
-	UpdateLinks(context.Context, *connect.Request[v1.HostVaultServiceUpdateLinksRequest]) (*connect.Response[v1.HostVaultServiceUpdateLinksResponse], error)
-	// RemoveLinks removes the frontmatter links a note has to a target, of every
-	// type, or only those of one role. The note at the other end is unchanged. It
-	// needs vault:write.
-	RemoveLinks(context.Context, *connect.Request[v1.HostVaultServiceRemoveLinksRequest]) (*connect.Response[v1.HostVaultServiceRemoveLinksResponse], error)
-	// AddVault adds a folder to the installation's list of vaults. It needs
-	// vault:manage.
-	AddVault(context.Context, *connect.Request[v1.HostVaultServiceAddVaultRequest]) (*connect.Response[v1.HostVaultServiceAddVaultResponse], error)
-	// RenameVault changes the name of a vault on the list. It needs vault:manage.
-	RenameVault(context.Context, *connect.Request[v1.HostVaultServiceRenameVaultRequest]) (*connect.Response[v1.HostVaultServiceRenameVaultResponse], error)
-	// RemoveVault removes a vault from the list and from the index. The folder
-	// stays. It needs vault:manage.
-	RemoveVault(context.Context, *connect.Request[v1.HostVaultServiceRemoveVaultRequest]) (*connect.Response[v1.HostVaultServiceRemoveVaultResponse], error)
-	// OpenVault makes the window show another vault. It returns before the window
-	// changes vault. It needs vault:manage.
-	OpenVault(context.Context, *connect.Request[v1.HostVaultServiceOpenVaultRequest]) (*connect.Response[v1.HostVaultServiceOpenVaultResponse], error)
-	// ReadCache reads what the plugin kept for this vault under a name. The cache
-	// belongs to the installation and not to the vault, and can be made again.
-	ReadCache(context.Context, *connect.Request[v1.ReadCacheRequest]) (*connect.Response[v1.ReadCacheResponse], error)
-	// WriteCache replaces what the plugin keeps for this vault under a name.
-	WriteCache(context.Context, *connect.Request[v1.WriteCacheRequest]) (*connect.Response[v1.WriteCacheResponse], error)
-	// WatchMoves tells that something moved in some vault of the installation,
-	// until the caller disconnects. It says nothing of what moved. The first message is
-	// sent at once, so that the caller knows the watch is on.
-	WatchMoves(context.Context, *connect.Request[v1.WatchMovesRequest], *connect.ServerStream[v1.WatchMovesResponse]) error
+	ListVaultProblems(context.Context, *connect.Request[v1.ListVaultProblemsRequest]) (*connect.Response[v1.ListVaultProblemsResponse], error)
+	// WatchIndexChanges streams a message when any vault of the installation changes,
+	// until the caller disconnects. A message does not say what changed. The first
+	// message is sent at once, to confirm the watch is active.
+	WatchIndexChanges(context.Context, *connect.Request[v1.WatchIndexChangesRequest], *connect.ServerStream[v1.WatchIndexChangesResponse]) error
+	// PutAbsentFiles lists files whose bytes are not on this device, replacing the entry of each path.
+	// The tree shows them and a read of one fails with FILE_ABSENT. A path with a file of another
+	// content hash is refused. It needs vault:write.
+	PutAbsentFiles(context.Context, *connect.Request[v1.PutAbsentFilesRequest]) (*connect.Response[v1.PutAbsentFilesResponse], error)
+	// ListAbsentFiles lists the files put absent in the vault. It needs vault:read.
+	ListAbsentFiles(context.Context, *connect.Request[v1.ListAbsentFilesRequest]) (*connect.Response[v1.ListAbsentFilesResponse], error)
+	// FillFile places the bytes of a file of the plugin's store folder at an absent path, once their
+	// SHA-256 equals the hash of the entry. It writes no file change event the plugin would upload.
+	// It needs vault:write.
+	FillFile(context.Context, *connect.Request[v1.FillFileRequest]) (*connect.Response[v1.FillFileResponse], error)
+	// EvictFile deletes the bytes of a file whose SHA-256 equals the expected hash and lists the file as
+	// absent. It writes no removal event and no trash entry. A file of another hash is refused with
+	// CHANGED. It needs vault:write.
+	EvictFile(context.Context, *connect.Request[v1.EvictFileRequest]) (*connect.Response[v1.EvictFileResponse], error)
 }
 
 // NewHostVaultServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -803,40 +309,10 @@ func NewHostVaultServiceHandler(svc HostVaultServiceHandler, opts ...connect.Han
 		connect.WithSchema(hostVaultServiceMethods.ByName("GetHostVault")),
 		connect.WithHandlerOptions(opts...),
 	)
-	hostVaultServiceListHostVaultsHandler := connect.NewUnaryHandler(
-		HostVaultServiceListHostVaultsProcedure,
-		svc.ListHostVaults,
-		connect.WithSchema(hostVaultServiceMethods.ByName("ListHostVaults")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceEnsureVaultIndexedHandler := connect.NewUnaryHandler(
-		HostVaultServiceEnsureVaultIndexedProcedure,
-		svc.EnsureVaultIndexed,
-		connect.WithSchema(hostVaultServiceMethods.ByName("EnsureVaultIndexed")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceStatFileHandler := connect.NewUnaryHandler(
-		HostVaultServiceStatFileProcedure,
-		svc.StatFile,
-		connect.WithSchema(hostVaultServiceMethods.ByName("StatFile")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceReadFileHandler := connect.NewUnaryHandler(
-		HostVaultServiceReadFileProcedure,
-		svc.ReadFile,
-		connect.WithSchema(hostVaultServiceMethods.ByName("ReadFile")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceWriteFileHandler := connect.NewUnaryHandler(
-		HostVaultServiceWriteFileProcedure,
-		svc.WriteFile,
-		connect.WithSchema(hostVaultServiceMethods.ByName("WriteFile")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceCreateFileHandler := connect.NewUnaryHandler(
-		HostVaultServiceCreateFileProcedure,
-		svc.CreateFile,
-		connect.WithSchema(hostVaultServiceMethods.ByName("CreateFile")),
+	hostVaultServiceIndexVaultHandler := connect.NewUnaryHandler(
+		HostVaultServiceIndexVaultProcedure,
+		svc.IndexVault,
+		connect.WithSchema(hostVaultServiceMethods.ByName("IndexVault")),
 		connect.WithHandlerOptions(opts...),
 	)
 	hostVaultServiceLockVaultHandler := connect.NewUnaryHandler(
@@ -851,234 +327,72 @@ func NewHostVaultServiceHandler(svc HostVaultServiceHandler, opts ...connect.Han
 		connect.WithSchema(hostVaultServiceMethods.ByName("UnlockVault")),
 		connect.WithHandlerOptions(opts...),
 	)
-	hostVaultServiceScanFilesHandler := connect.NewUnaryHandler(
-		HostVaultServiceScanFilesProcedure,
-		svc.ScanFiles,
-		connect.WithSchema(hostVaultServiceMethods.ByName("ScanFiles")),
+	hostVaultServiceListParseProblemsHandler := connect.NewUnaryHandler(
+		HostVaultServiceListParseProblemsProcedure,
+		svc.ListParseProblems,
+		connect.WithSchema(hostVaultServiceMethods.ByName("ListParseProblems")),
 		connect.WithHandlerOptions(opts...),
 	)
-	hostVaultServiceGetNoteRefsHandler := connect.NewUnaryHandler(
-		HostVaultServiceGetNoteRefsProcedure,
-		svc.GetNoteRefs,
-		connect.WithSchema(hostVaultServiceMethods.ByName("GetNoteRefs")),
+	hostVaultServiceListVaultProblemsHandler := connect.NewUnaryHandler(
+		HostVaultServiceListVaultProblemsProcedure,
+		svc.ListVaultProblems,
+		connect.WithSchema(hostVaultServiceMethods.ByName("ListVaultProblems")),
 		connect.WithHandlerOptions(opts...),
 	)
-	hostVaultServiceGetNoteTypesHandler := connect.NewUnaryHandler(
-		HostVaultServiceGetNoteTypesProcedure,
-		svc.GetNoteTypes,
-		connect.WithSchema(hostVaultServiceMethods.ByName("GetNoteTypes")),
+	hostVaultServiceWatchIndexChangesHandler := connect.NewServerStreamHandler(
+		HostVaultServiceWatchIndexChangesProcedure,
+		svc.WatchIndexChanges,
+		connect.WithSchema(hostVaultServiceMethods.ByName("WatchIndexChanges")),
 		connect.WithHandlerOptions(opts...),
 	)
-	hostVaultServiceGetNamedPathsHandler := connect.NewUnaryHandler(
-		HostVaultServiceGetNamedPathsProcedure,
-		svc.GetNamedPaths,
-		connect.WithSchema(hostVaultServiceMethods.ByName("GetNamedPaths")),
+	hostVaultServicePutAbsentFilesHandler := connect.NewUnaryHandler(
+		HostVaultServicePutAbsentFilesProcedure,
+		svc.PutAbsentFiles,
+		connect.WithSchema(hostVaultServiceMethods.ByName("PutAbsentFiles")),
 		connect.WithHandlerOptions(opts...),
 	)
-	hostVaultServiceGetPathsOfTypeHandler := connect.NewUnaryHandler(
-		HostVaultServiceGetPathsOfTypeProcedure,
-		svc.GetPathsOfType,
-		connect.WithSchema(hostVaultServiceMethods.ByName("GetPathsOfType")),
+	hostVaultServiceListAbsentFilesHandler := connect.NewUnaryHandler(
+		HostVaultServiceListAbsentFilesProcedure,
+		svc.ListAbsentFiles,
+		connect.WithSchema(hostVaultServiceMethods.ByName("ListAbsentFiles")),
 		connect.WithHandlerOptions(opts...),
 	)
-	hostVaultServiceReadFrontmatterHandler := connect.NewUnaryHandler(
-		HostVaultServiceReadFrontmatterProcedure,
-		svc.ReadFrontmatter,
-		connect.WithSchema(hostVaultServiceMethods.ByName("ReadFrontmatter")),
+	hostVaultServiceFillFileHandler := connect.NewUnaryHandler(
+		HostVaultServiceFillFileProcedure,
+		svc.FillFile,
+		connect.WithSchema(hostVaultServiceMethods.ByName("FillFile")),
 		connect.WithHandlerOptions(opts...),
 	)
-	hostVaultServiceWriteFrontmatterHandler := connect.NewUnaryHandler(
-		HostVaultServiceWriteFrontmatterProcedure,
-		svc.WriteFrontmatter,
-		connect.WithSchema(hostVaultServiceMethods.ByName("WriteFrontmatter")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceListFileChangesHandler := connect.NewUnaryHandler(
-		HostVaultServiceListFileChangesProcedure,
-		svc.ListFileChanges,
-		connect.WithSchema(hostVaultServiceMethods.ByName("ListFileChanges")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceGetLinksHandler := connect.NewUnaryHandler(
-		HostVaultServiceGetLinksProcedure,
-		svc.GetLinks,
-		connect.WithSchema(hostVaultServiceMethods.ByName("GetLinks")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceGetBacklinksHandler := connect.NewUnaryHandler(
-		HostVaultServiceGetBacklinksProcedure,
-		svc.GetBacklinks,
-		connect.WithSchema(hostVaultServiceMethods.ByName("GetBacklinks")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceResolveLinksHandler := connect.NewUnaryHandler(
-		HostVaultServiceResolveLinksProcedure,
-		svc.ResolveLinks,
-		connect.WithSchema(hostVaultServiceMethods.ByName("ResolveLinks")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceGetParseProblemsHandler := connect.NewUnaryHandler(
-		HostVaultServiceGetParseProblemsProcedure,
-		svc.GetParseProblems,
-		connect.WithSchema(hostVaultServiceMethods.ByName("GetParseProblems")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceGetVaultProblemsHandler := connect.NewUnaryHandler(
-		HostVaultServiceGetVaultProblemsProcedure,
-		svc.GetVaultProblems,
-		connect.WithSchema(hostVaultServiceMethods.ByName("GetVaultProblems")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceRenameNoteHandler := connect.NewUnaryHandler(
-		HostVaultServiceRenameNoteProcedure,
-		svc.RenameNote,
-		connect.WithSchema(hostVaultServiceMethods.ByName("RenameNote")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceMoveNotesHandler := connect.NewUnaryHandler(
-		HostVaultServiceMoveNotesProcedure,
-		svc.MoveNotes,
-		connect.WithSchema(hostVaultServiceMethods.ByName("MoveNotes")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceRemoveNotesHandler := connect.NewUnaryHandler(
-		HostVaultServiceRemoveNotesProcedure,
-		svc.RemoveNotes,
-		connect.WithSchema(hostVaultServiceMethods.ByName("RemoveNotes")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceAddLinksHandler := connect.NewUnaryHandler(
-		HostVaultServiceAddLinksProcedure,
-		svc.AddLinks,
-		connect.WithSchema(hostVaultServiceMethods.ByName("AddLinks")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceUpdateLinksHandler := connect.NewUnaryHandler(
-		HostVaultServiceUpdateLinksProcedure,
-		svc.UpdateLinks,
-		connect.WithSchema(hostVaultServiceMethods.ByName("UpdateLinks")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceRemoveLinksHandler := connect.NewUnaryHandler(
-		HostVaultServiceRemoveLinksProcedure,
-		svc.RemoveLinks,
-		connect.WithSchema(hostVaultServiceMethods.ByName("RemoveLinks")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceAddVaultHandler := connect.NewUnaryHandler(
-		HostVaultServiceAddVaultProcedure,
-		svc.AddVault,
-		connect.WithSchema(hostVaultServiceMethods.ByName("AddVault")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceRenameVaultHandler := connect.NewUnaryHandler(
-		HostVaultServiceRenameVaultProcedure,
-		svc.RenameVault,
-		connect.WithSchema(hostVaultServiceMethods.ByName("RenameVault")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceRemoveVaultHandler := connect.NewUnaryHandler(
-		HostVaultServiceRemoveVaultProcedure,
-		svc.RemoveVault,
-		connect.WithSchema(hostVaultServiceMethods.ByName("RemoveVault")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceOpenVaultHandler := connect.NewUnaryHandler(
-		HostVaultServiceOpenVaultProcedure,
-		svc.OpenVault,
-		connect.WithSchema(hostVaultServiceMethods.ByName("OpenVault")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceReadCacheHandler := connect.NewUnaryHandler(
-		HostVaultServiceReadCacheProcedure,
-		svc.ReadCache,
-		connect.WithSchema(hostVaultServiceMethods.ByName("ReadCache")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceWriteCacheHandler := connect.NewUnaryHandler(
-		HostVaultServiceWriteCacheProcedure,
-		svc.WriteCache,
-		connect.WithSchema(hostVaultServiceMethods.ByName("WriteCache")),
-		connect.WithHandlerOptions(opts...),
-	)
-	hostVaultServiceWatchMovesHandler := connect.NewServerStreamHandler(
-		HostVaultServiceWatchMovesProcedure,
-		svc.WatchMoves,
-		connect.WithSchema(hostVaultServiceMethods.ByName("WatchMoves")),
+	hostVaultServiceEvictFileHandler := connect.NewUnaryHandler(
+		HostVaultServiceEvictFileProcedure,
+		svc.EvictFile,
+		connect.WithSchema(hostVaultServiceMethods.ByName("EvictFile")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/numen.v1.HostVaultService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HostVaultServiceGetHostVaultProcedure:
 			hostVaultServiceGetHostVaultHandler.ServeHTTP(w, r)
-		case HostVaultServiceListHostVaultsProcedure:
-			hostVaultServiceListHostVaultsHandler.ServeHTTP(w, r)
-		case HostVaultServiceEnsureVaultIndexedProcedure:
-			hostVaultServiceEnsureVaultIndexedHandler.ServeHTTP(w, r)
-		case HostVaultServiceStatFileProcedure:
-			hostVaultServiceStatFileHandler.ServeHTTP(w, r)
-		case HostVaultServiceReadFileProcedure:
-			hostVaultServiceReadFileHandler.ServeHTTP(w, r)
-		case HostVaultServiceWriteFileProcedure:
-			hostVaultServiceWriteFileHandler.ServeHTTP(w, r)
-		case HostVaultServiceCreateFileProcedure:
-			hostVaultServiceCreateFileHandler.ServeHTTP(w, r)
+		case HostVaultServiceIndexVaultProcedure:
+			hostVaultServiceIndexVaultHandler.ServeHTTP(w, r)
 		case HostVaultServiceLockVaultProcedure:
 			hostVaultServiceLockVaultHandler.ServeHTTP(w, r)
 		case HostVaultServiceUnlockVaultProcedure:
 			hostVaultServiceUnlockVaultHandler.ServeHTTP(w, r)
-		case HostVaultServiceScanFilesProcedure:
-			hostVaultServiceScanFilesHandler.ServeHTTP(w, r)
-		case HostVaultServiceGetNoteRefsProcedure:
-			hostVaultServiceGetNoteRefsHandler.ServeHTTP(w, r)
-		case HostVaultServiceGetNoteTypesProcedure:
-			hostVaultServiceGetNoteTypesHandler.ServeHTTP(w, r)
-		case HostVaultServiceGetNamedPathsProcedure:
-			hostVaultServiceGetNamedPathsHandler.ServeHTTP(w, r)
-		case HostVaultServiceGetPathsOfTypeProcedure:
-			hostVaultServiceGetPathsOfTypeHandler.ServeHTTP(w, r)
-		case HostVaultServiceReadFrontmatterProcedure:
-			hostVaultServiceReadFrontmatterHandler.ServeHTTP(w, r)
-		case HostVaultServiceWriteFrontmatterProcedure:
-			hostVaultServiceWriteFrontmatterHandler.ServeHTTP(w, r)
-		case HostVaultServiceListFileChangesProcedure:
-			hostVaultServiceListFileChangesHandler.ServeHTTP(w, r)
-		case HostVaultServiceGetLinksProcedure:
-			hostVaultServiceGetLinksHandler.ServeHTTP(w, r)
-		case HostVaultServiceGetBacklinksProcedure:
-			hostVaultServiceGetBacklinksHandler.ServeHTTP(w, r)
-		case HostVaultServiceResolveLinksProcedure:
-			hostVaultServiceResolveLinksHandler.ServeHTTP(w, r)
-		case HostVaultServiceGetParseProblemsProcedure:
-			hostVaultServiceGetParseProblemsHandler.ServeHTTP(w, r)
-		case HostVaultServiceGetVaultProblemsProcedure:
-			hostVaultServiceGetVaultProblemsHandler.ServeHTTP(w, r)
-		case HostVaultServiceRenameNoteProcedure:
-			hostVaultServiceRenameNoteHandler.ServeHTTP(w, r)
-		case HostVaultServiceMoveNotesProcedure:
-			hostVaultServiceMoveNotesHandler.ServeHTTP(w, r)
-		case HostVaultServiceRemoveNotesProcedure:
-			hostVaultServiceRemoveNotesHandler.ServeHTTP(w, r)
-		case HostVaultServiceAddLinksProcedure:
-			hostVaultServiceAddLinksHandler.ServeHTTP(w, r)
-		case HostVaultServiceUpdateLinksProcedure:
-			hostVaultServiceUpdateLinksHandler.ServeHTTP(w, r)
-		case HostVaultServiceRemoveLinksProcedure:
-			hostVaultServiceRemoveLinksHandler.ServeHTTP(w, r)
-		case HostVaultServiceAddVaultProcedure:
-			hostVaultServiceAddVaultHandler.ServeHTTP(w, r)
-		case HostVaultServiceRenameVaultProcedure:
-			hostVaultServiceRenameVaultHandler.ServeHTTP(w, r)
-		case HostVaultServiceRemoveVaultProcedure:
-			hostVaultServiceRemoveVaultHandler.ServeHTTP(w, r)
-		case HostVaultServiceOpenVaultProcedure:
-			hostVaultServiceOpenVaultHandler.ServeHTTP(w, r)
-		case HostVaultServiceReadCacheProcedure:
-			hostVaultServiceReadCacheHandler.ServeHTTP(w, r)
-		case HostVaultServiceWriteCacheProcedure:
-			hostVaultServiceWriteCacheHandler.ServeHTTP(w, r)
-		case HostVaultServiceWatchMovesProcedure:
-			hostVaultServiceWatchMovesHandler.ServeHTTP(w, r)
+		case HostVaultServiceListParseProblemsProcedure:
+			hostVaultServiceListParseProblemsHandler.ServeHTTP(w, r)
+		case HostVaultServiceListVaultProblemsProcedure:
+			hostVaultServiceListVaultProblemsHandler.ServeHTTP(w, r)
+		case HostVaultServiceWatchIndexChangesProcedure:
+			hostVaultServiceWatchIndexChangesHandler.ServeHTTP(w, r)
+		case HostVaultServicePutAbsentFilesProcedure:
+			hostVaultServicePutAbsentFilesHandler.ServeHTTP(w, r)
+		case HostVaultServiceListAbsentFilesProcedure:
+			hostVaultServiceListAbsentFilesHandler.ServeHTTP(w, r)
+		case HostVaultServiceFillFileProcedure:
+			hostVaultServiceFillFileHandler.ServeHTTP(w, r)
+		case HostVaultServiceEvictFileProcedure:
+			hostVaultServiceEvictFileHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1092,28 +406,8 @@ func (UnimplementedHostVaultServiceHandler) GetHostVault(context.Context, *conne
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.GetHostVault is not implemented"))
 }
 
-func (UnimplementedHostVaultServiceHandler) ListHostVaults(context.Context, *connect.Request[v1.ListHostVaultsRequest]) (*connect.Response[v1.ListHostVaultsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.ListHostVaults is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) EnsureVaultIndexed(context.Context, *connect.Request[v1.EnsureVaultIndexedRequest]) (*connect.Response[v1.EnsureVaultIndexedResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.EnsureVaultIndexed is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) StatFile(context.Context, *connect.Request[v1.StatFileRequest]) (*connect.Response[v1.StatFileResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.StatFile is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) ReadFile(context.Context, *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.ReadFile is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) WriteFile(context.Context, *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.WriteFile is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) CreateFile(context.Context, *connect.Request[v1.CreateFileRequest]) (*connect.Response[v1.CreateFileResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.CreateFile is not implemented"))
+func (UnimplementedHostVaultServiceHandler) IndexVault(context.Context, *connect.Request[v1.IndexVaultRequest]) (*connect.Response[v1.IndexVaultResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.IndexVault is not implemented"))
 }
 
 func (UnimplementedHostVaultServiceHandler) LockVault(context.Context, *connect.Request[v1.LockVaultRequest]) (*connect.Response[v1.LockVaultResponse], error) {
@@ -1124,106 +418,30 @@ func (UnimplementedHostVaultServiceHandler) UnlockVault(context.Context, *connec
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.UnlockVault is not implemented"))
 }
 
-func (UnimplementedHostVaultServiceHandler) ScanFiles(context.Context, *connect.Request[v1.ScanFilesRequest]) (*connect.Response[v1.ScanFilesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.ScanFiles is not implemented"))
+func (UnimplementedHostVaultServiceHandler) ListParseProblems(context.Context, *connect.Request[v1.ListParseProblemsRequest]) (*connect.Response[v1.ListParseProblemsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.ListParseProblems is not implemented"))
 }
 
-func (UnimplementedHostVaultServiceHandler) GetNoteRefs(context.Context, *connect.Request[v1.GetNoteRefsRequest]) (*connect.Response[v1.GetNoteRefsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.GetNoteRefs is not implemented"))
+func (UnimplementedHostVaultServiceHandler) ListVaultProblems(context.Context, *connect.Request[v1.ListVaultProblemsRequest]) (*connect.Response[v1.ListVaultProblemsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.ListVaultProblems is not implemented"))
 }
 
-func (UnimplementedHostVaultServiceHandler) GetNoteTypes(context.Context, *connect.Request[v1.GetNoteTypesRequest]) (*connect.Response[v1.GetNoteTypesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.GetNoteTypes is not implemented"))
+func (UnimplementedHostVaultServiceHandler) WatchIndexChanges(context.Context, *connect.Request[v1.WatchIndexChangesRequest], *connect.ServerStream[v1.WatchIndexChangesResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.WatchIndexChanges is not implemented"))
 }
 
-func (UnimplementedHostVaultServiceHandler) GetNamedPaths(context.Context, *connect.Request[v1.GetNamedPathsRequest]) (*connect.Response[v1.GetNamedPathsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.GetNamedPaths is not implemented"))
+func (UnimplementedHostVaultServiceHandler) PutAbsentFiles(context.Context, *connect.Request[v1.PutAbsentFilesRequest]) (*connect.Response[v1.PutAbsentFilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.PutAbsentFiles is not implemented"))
 }
 
-func (UnimplementedHostVaultServiceHandler) GetPathsOfType(context.Context, *connect.Request[v1.GetPathsOfTypeRequest]) (*connect.Response[v1.GetPathsOfTypeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.GetPathsOfType is not implemented"))
+func (UnimplementedHostVaultServiceHandler) ListAbsentFiles(context.Context, *connect.Request[v1.ListAbsentFilesRequest]) (*connect.Response[v1.ListAbsentFilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.ListAbsentFiles is not implemented"))
 }
 
-func (UnimplementedHostVaultServiceHandler) ReadFrontmatter(context.Context, *connect.Request[v1.ReadFrontmatterRequest]) (*connect.Response[v1.ReadFrontmatterResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.ReadFrontmatter is not implemented"))
+func (UnimplementedHostVaultServiceHandler) FillFile(context.Context, *connect.Request[v1.FillFileRequest]) (*connect.Response[v1.FillFileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.FillFile is not implemented"))
 }
 
-func (UnimplementedHostVaultServiceHandler) WriteFrontmatter(context.Context, *connect.Request[v1.WriteFrontmatterRequest]) (*connect.Response[v1.WriteFrontmatterResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.WriteFrontmatter is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) ListFileChanges(context.Context, *connect.Request[v1.ListFileChangesRequest]) (*connect.Response[v1.ListFileChangesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.ListFileChanges is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) GetLinks(context.Context, *connect.Request[v1.GetLinksRequest]) (*connect.Response[v1.GetLinksResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.GetLinks is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) GetBacklinks(context.Context, *connect.Request[v1.GetBacklinksRequest]) (*connect.Response[v1.GetBacklinksResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.GetBacklinks is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) ResolveLinks(context.Context, *connect.Request[v1.ResolveLinksRequest]) (*connect.Response[v1.ResolveLinksResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.ResolveLinks is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) GetParseProblems(context.Context, *connect.Request[v1.GetParseProblemsRequest]) (*connect.Response[v1.GetParseProblemsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.GetParseProblems is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) GetVaultProblems(context.Context, *connect.Request[v1.GetVaultProblemsRequest]) (*connect.Response[v1.GetVaultProblemsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.GetVaultProblems is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) RenameNote(context.Context, *connect.Request[v1.HostVaultServiceRenameNoteRequest]) (*connect.Response[v1.HostVaultServiceRenameNoteResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.RenameNote is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) MoveNotes(context.Context, *connect.Request[v1.HostVaultServiceMoveNotesRequest]) (*connect.Response[v1.HostVaultServiceMoveNotesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.MoveNotes is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) RemoveNotes(context.Context, *connect.Request[v1.HostVaultServiceRemoveNotesRequest]) (*connect.Response[v1.HostVaultServiceRemoveNotesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.RemoveNotes is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) AddLinks(context.Context, *connect.Request[v1.HostVaultServiceAddLinksRequest]) (*connect.Response[v1.HostVaultServiceAddLinksResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.AddLinks is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) UpdateLinks(context.Context, *connect.Request[v1.HostVaultServiceUpdateLinksRequest]) (*connect.Response[v1.HostVaultServiceUpdateLinksResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.UpdateLinks is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) RemoveLinks(context.Context, *connect.Request[v1.HostVaultServiceRemoveLinksRequest]) (*connect.Response[v1.HostVaultServiceRemoveLinksResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.RemoveLinks is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) AddVault(context.Context, *connect.Request[v1.HostVaultServiceAddVaultRequest]) (*connect.Response[v1.HostVaultServiceAddVaultResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.AddVault is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) RenameVault(context.Context, *connect.Request[v1.HostVaultServiceRenameVaultRequest]) (*connect.Response[v1.HostVaultServiceRenameVaultResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.RenameVault is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) RemoveVault(context.Context, *connect.Request[v1.HostVaultServiceRemoveVaultRequest]) (*connect.Response[v1.HostVaultServiceRemoveVaultResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.RemoveVault is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) OpenVault(context.Context, *connect.Request[v1.HostVaultServiceOpenVaultRequest]) (*connect.Response[v1.HostVaultServiceOpenVaultResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.OpenVault is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) ReadCache(context.Context, *connect.Request[v1.ReadCacheRequest]) (*connect.Response[v1.ReadCacheResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.ReadCache is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) WriteCache(context.Context, *connect.Request[v1.WriteCacheRequest]) (*connect.Response[v1.WriteCacheResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.WriteCache is not implemented"))
-}
-
-func (UnimplementedHostVaultServiceHandler) WatchMoves(context.Context, *connect.Request[v1.WatchMovesRequest], *connect.ServerStream[v1.WatchMovesResponse]) error {
-	return connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.WatchMoves is not implemented"))
+func (UnimplementedHostVaultServiceHandler) EvictFile(context.Context, *connect.Request[v1.EvictFileRequest]) (*connect.Response[v1.EvictFileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.EvictFile is not implemented"))
 }

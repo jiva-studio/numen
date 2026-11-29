@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package numen.v1;
 
+import "numen/v1/shared.proto";
+
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
 
 // LicenseService manages the license keys that plugins declare: listing their status, activating a
@@ -25,7 +27,6 @@ service LicenseService {
   rpc WatchLicenses(WatchLicensesRequest) returns (stream WatchLicensesResponse);
 }
 
-// LicenseStatus is the state of a license on this machine.
 enum LicenseStatus {
   LICENSE_STATUS_UNSPECIFIED = 0;
   // LICENSE_STATUS_INACTIVE is a license with no key activated on this machine.
@@ -37,30 +38,6 @@ enum LicenseStatus {
   // LICENSE_STATUS_UNVERIFIED is a stored key that could not be verified within the offline grace
   // window or after a clock rollback, or whose provider disabled it.
   LICENSE_STATUS_UNVERIFIED = 4;
-}
-
-// LicenseErrorCode is why an activation or deactivation call was refused. The zero value is a call
-// that succeeded.
-enum LicenseErrorCode {
-  LICENSE_ERROR_CODE_UNSPECIFIED = 0;
-  // LICENSE_ERROR_CODE_NOT_FOUND is a license id that no plugin declares, or a key that no provider
-  // recognizes.
-  LICENSE_ERROR_CODE_NOT_FOUND = 1;
-  // LICENSE_ERROR_CODE_INVALID_KEY is an empty or malformed license key.
-  LICENSE_ERROR_CODE_INVALID_KEY = 2;
-  // LICENSE_ERROR_CODE_ACTIVATION_LIMIT_REACHED is a key that has used all of its machine slots.
-  LICENSE_ERROR_CODE_ACTIVATION_LIMIT_REACHED = 3;
-  // LICENSE_ERROR_CODE_EXPIRED is a key whose subscription or validity period has expired.
-  LICENSE_ERROR_CODE_EXPIRED = 4;
-  // LICENSE_ERROR_CODE_DISABLED is a key that the provider has disabled or revoked.
-  LICENSE_ERROR_CODE_DISABLED = 5;
-  // LICENSE_ERROR_CODE_PRODUCT_MISMATCH is a key that belongs to another product.
-  LICENSE_ERROR_CODE_PRODUCT_MISMATCH = 6;
-  // LICENSE_ERROR_CODE_PROVIDER_UNAVAILABLE is a provider that could not be reached or returned a
-  // transient error.
-  LICENSE_ERROR_CODE_PROVIDER_UNAVAILABLE = 7;
-  // LICENSE_ERROR_CODE_KEY_STORE_FAILED is a key store that failed or is absent on this machine.
-  LICENSE_ERROR_CODE_KEY_STORE_FAILED = 8;
 }
 
 // LicenseContributor is one plugin that declares a license and what it unlocks when the license is
@@ -101,11 +78,11 @@ message LicenseInfo {
   string active_provider = 9;
   // instance_name is the machine name recorded when the key was activated.
   string instance_name = 10;
-  // expires_at is the RFC 3339 UTC timestamp when the current period ends, or empty when the provider
+  // expires_unix_ms is the Unix time in milliseconds when the current period ends, or zero when the provider
   // does not report one.
-  string expires_at = 11;
-  // verified_at is the RFC 3339 UTC timestamp when the key was last verified online.
-  string verified_at = 12;
+  int64 expires_unix_ms = 11;
+  // verified_unix_ms is the Unix time in milliseconds when the key was last verified online, or zero when never.
+  int64 verified_unix_ms = 12;
 }
 
 message ListLicensesRequest {}
@@ -121,7 +98,7 @@ message ActivateLicenseRequest {
 
 message ActivateLicenseResponse {
   LicenseInfo license = 1;
-  LicenseErrorCode error = 2;
+  ErrorCode error = 2;
   string detail = 3;
 }
 
@@ -131,7 +108,7 @@ message DeactivateLicenseRequest {
 
 message DeactivateLicenseResponse {
   LicenseInfo license = 1;
-  LicenseErrorCode error = 2;
+  ErrorCode error = 2;
   string detail = 3;
 }
 

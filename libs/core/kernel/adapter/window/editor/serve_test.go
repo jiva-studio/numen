@@ -20,32 +20,32 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	adapterSettings "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+
 	windowvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // noTabKinds gives no note a kind of tab.
 type noTabKinds struct{}
 
-func (noTabKinds) Execute(context.Context, domain.Vault, []string) (map[string]string, error) {
+func (noTabKinds) ListTabKinds(context.Context, domain.Vault, []string) (map[string]string, error) {
 	return map[string]string{}, nil
 }
 
@@ -175,7 +175,7 @@ type behind struct {
 	recordedVal <-chan window.Change
 }
 
-func opening(t *testing.T, notes map[string]string, watcher vaultport.VaultWatcher, readers vaultport.VaultReaders) *behind {
+func opening(t *testing.T, notes map[string]string, watcher indexing.VaultWatcher, readers vaultport.VaultReaders) *behind {
 	t.Helper()
 	return openingWith(t, notes, watcher, readers, nil, indexing.QuietPeriod)
 }
@@ -183,7 +183,7 @@ func opening(t *testing.T, notes map[string]string, watcher vaultport.VaultWatch
 func openingWith(
 	t *testing.T,
 	notes map[string]string,
-	watcher vaultport.VaultWatcher,
+	watcher indexing.VaultWatcher,
 	readers vaultport.VaultReaders,
 	embedder sourcefake.Embedder,
 	idleDuration time.Duration,
@@ -565,12 +565,12 @@ func TestAStreamWhoseClientWentAwayEnds(t *testing.T) {
 		},
 		"quitting": func(ctx context.Context, http connect.HTTPClient, targetPath string) error {
 			_, err := numenv1connect.NewWindowServiceClient(http, targetPath).
-				WatchQuit(ctx, connect.NewRequest(&v1.WatchQuitRequest{Window: wire.Editor}))
+				WatchWindowClose(ctx, connect.NewRequest(&v1.WatchWindowCloseRequest{WindowId: wire.Editor}))
 			return err
 		},
 		"tasks": func(ctx context.Context, http connect.HTTPClient, targetOffset string) error {
 			_, err := numenv1connect.NewWindowServiceClient(http, targetOffset).
-				WatchTasks(ctx, connect.NewRequest(&v1.WatchTasksRequest{Window: wire.Editor}))
+				WatchTasks(ctx, connect.NewRequest(&v1.WatchTasksRequest{WindowId: wire.Editor}))
 			return err
 		},
 	}
@@ -642,15 +642,15 @@ func TestTheWindowAsksTheSameHandlerAboutItsThemes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if answer.Msg.GetApplied() != adapterSettings.DefaultTheme {
-		t.Errorf("applied %q", answer.Msg.GetApplied())
+	if answer.Msg.GetAppliedTheme() != adapterSettings.DefaultTheme {
+		t.Errorf("applied %q", answer.Msg.GetAppliedTheme())
 	}
 	if len(answer.Msg.GetThemes()) == 0 {
 		t.Error("no themes")
 	}
 
 	text, err := client.ReadTheme(t.Context(),
-		connect.NewRequest(&v1.ReadThemeRequest{Name: answer.Msg.GetApplied()}))
+		connect.NewRequest(&v1.ReadThemeRequest{Name: answer.Msg.GetAppliedTheme()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -676,8 +676,8 @@ func TestAThemeChosenInTheWindowIsSavedIntoTheSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reason := selected.Msg.GetError(); reason != "" {
-		t.Fatalf("failed: %s", reason)
+	if selected.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Fatalf("failed: %v %s", selected.Msg.GetError(), selected.Msg.GetDetail())
 	}
 
 	response := adapterSettings.DefaultFile()
@@ -700,8 +700,8 @@ func TestAThemeChosenInTheWindowIsSavedIntoTheSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if answer.Msg.GetApplied() != "mine:nord" || answer.Msg.GetMode() != v1.Mode_MODE_DARK {
-		t.Errorf("applied %q, read as %v", answer.Msg.GetApplied(), answer.Msg.GetMode())
+	if answer.Msg.GetAppliedTheme() != "mine:nord" || answer.Msg.GetMode() != v1.Mode_MODE_DARK {
+		t.Errorf("applied %q, read as %v", answer.Msg.GetAppliedTheme(), answer.Msg.GetMode())
 	}
 }
 
@@ -720,8 +720,8 @@ func TestASizeChosenInTheWindowIsSavedIntoTheSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reason := selected.Msg.GetError(); reason != "" {
-		t.Fatalf("failed: %s", reason)
+	if selected.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Fatalf("failed: %v %s", selected.Msg.GetError(), selected.Msg.GetDetail())
 	}
 
 	response := adapterSettings.DefaultFile()
@@ -760,8 +760,8 @@ func TestASizeOutsideWhatItGoesToIsRefusedAndNothingIsSaved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reason := selected.Msg.GetError(); !strings.Contains(reason, "appearance.textScale") {
-		t.Errorf("failed with %q", reason)
+	if selected.Msg.GetError() == v1.ErrorCode_ERROR_CODE_UNSPECIFIED || !strings.Contains(selected.Msg.GetDetail(), "appearance.textScale") {
+		t.Errorf("failed with %v %q", selected.Msg.GetError(), selected.Msg.GetDetail())
 	}
 
 	target, err := os.ReadFile(file)
@@ -834,7 +834,7 @@ func (p *routedPlugins) ListFrameOrigins() []string {
 
 func (p *routedPlugins) GetFrameOrigins(pluginID string) []string { return p.frames[pluginID] }
 
-func (p *routedPlugins) Serves(string) bool { return false }
+func (p *routedPlugins) CanServe(string) bool { return false }
 
 func (p *routedPlugins) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	http.Error(w, "no plugin serves this service", http.StatusNotFound)
@@ -921,5 +921,45 @@ func TestPluginRouteServesAFolderFileAndForwardsTheRest(t *testing.T) {
 	}
 	if !slices.Equal(plugins.routed, []string{"/plugin/org.example.reader/pages/2"}) {
 		t.Errorf("forwarded %q", plugins.routed)
+	}
+}
+
+type servingPlugins struct{ routedPlugins }
+
+func (p *servingPlugins) CanServe(string) bool { return true }
+
+func (p *servingPlugins) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
+	if _, err := io.WriteString(w, "served by the plugin"); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func TestNarrowBuildServesTheServiceOfAPluginItNames(t *testing.T) {
+	services := newBareServices()
+	services.PluginServices = &servingPlugins{}
+	server := httptest.NewServer(services.NewHandler(http.NotFoundHandler(), numenv1connect.NoteServiceName, "md.numen.tools.sync"))
+	t.Cleanup(server.Close)
+
+	named := fetch(t, server.Client(), server.URL+"/md.numen.tools.sync/FetchFile")
+	other := fetch(t, server.Client(), server.URL+"/md.numen.other/Call")
+
+	if named.StatusCode != http.StatusOK || string(named.Body) != "served by the plugin" {
+		t.Errorf("the named service answered %d %q", named.StatusCode, named.Body)
+	}
+	if other.StatusCode == http.StatusOK {
+		t.Errorf("a service the build does not name answered %d", other.StatusCode)
+	}
+}
+
+func TestNarrowBuildServesEveryPluginServiceWhenItNamesAllPluginServices(t *testing.T) {
+	services := newBareServices()
+	services.PluginServices = &servingPlugins{}
+	server := httptest.NewServer(services.NewHandler(http.NotFoundHandler(), numenv1connect.NoteServiceName, AllPluginServices))
+	t.Cleanup(server.Close)
+
+	answer := fetch(t, server.Client(), server.URL+"/md.numen.any/Call")
+
+	if answer.StatusCode != http.StatusOK || string(answer.Body) != "served by the plugin" {
+		t.Errorf("a plugin service answered %d %q", answer.StatusCode, answer.Body)
 	}
 }

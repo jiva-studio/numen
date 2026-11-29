@@ -27,7 +27,7 @@ func (Process) IsMockML() bool {
 
 // GetConfig returns the default configuration with the folder and the runtime the environment names.
 func (Process) GetConfig() settings.Config {
-	cfg := settings.Defaults()
+	cfg := settings.NewDefaultConfig()
 	if dir := os.Getenv(envModelsDir); dir != "" {
 		cfg.Dir = dir
 	}
@@ -35,6 +35,11 @@ func (Process) GetConfig() settings.Config {
 		cfg.Runtime = runtime
 	}
 	return cfg
+}
+
+// ReportCloseError writes the failure to close the model to standard error.
+func (Process) ReportCloseError(err error) {
+	fmt.Fprintln(os.Stderr, "engines-transcription: close the model:", err)
 }
 
 // ReportError writes a background failure of the plugin to standard error.

@@ -11,18 +11,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/fitindex"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/indexport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func getBeforeNames() []string {
@@ -71,12 +70,16 @@ func newPass(
 	worker := NewWorker(Config{
 		Reading: made.ReadWholeVault,
 		Source:  source,
-		VectorCounts: func(ctx context.Context, v domain.Vault) (int64, int64, error) {
-			return db.Progress.GetProgress(ctx, v.ID, recipe)
+		VectorCounts: func(ctx context.Context, v domain.Vault) (EmbeddingProgress, error) {
+			total, embedded, err := db.Progress.GetProgress(ctx, v.ID, recipe)
+			if err != nil {
+				return EmbeddingProgress{}, err
+			}
+			return EmbeddingProgress{TotalCount: total, EmbeddedCount: embedded}, nil
 		},
-		Events: events,
-		Quiet:  time.Hour,
-		After:  time.After,
+		Events:      events,
+		Quiet:       time.Hour,
+		CreateTimer: time.After,
 	})
 	session := worker.NewSession(v)
 	return &testPass{pass: worker.newPass(session, false), worker: worker, session: session}
@@ -85,7 +88,7 @@ func newPass(
 func cut(t *testing.T, made reading, db *WorkerIndex, v domain.Vault) {
 	t.Helper()
 
-	scan := vault.NewScan(made.GetVaultReaders(), db.Vaults, db.Notes, db.FileStats, db.Maintenance, noBacklog{})
+	scan := NewScan(made.GetVaultReaders(), db.Vaults, db.Notes, db.FileStats, db.Maintenance, noBacklog{})
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +241,7 @@ func testBooksThatCouldNotBeReadStayInTheList(t *testing.T, openReading openFunc
 		t.Fatal(err)
 	}
 
-	newPass(made, db, events, nil, "", v).indexTexts(t.Context(), false)
+	newPass(made, db, events, nil, "", v).indexTexts(t.Context())
 
 	pos := findTask(t, events, work.IndexingTexts)
 	if pos == nil {
@@ -459,7 +462,7 @@ func TestAWakeForNotesIsLeftOnceWhateverTheNumberOfChanges(t *testing.T) {
 }
 
 func TestVersionChangeRequestsExtractionOfTheFileAgain(t *testing.T) {
-	worker := NewWorker(Config{Quiet: time.Hour, After: time.After})
+	worker := NewWorker(Config{Quiet: time.Hour, CreateTimer: time.After})
 	v := domain.Vault{ID: "v1"}
 	session := worker.NewSession(v)
 
@@ -599,12 +602,12 @@ func testCancelingTheVectorTaskEndsTheEmbedCall(t *testing.T, openReading openFu
 
 // WorkerIndex is the part of an open index the tests of the worker read and write.
 type WorkerIndex struct {
-	Vaults      vaultport.VaultRepository
+	Vaults      indexport.VaultRepository
 	Notes       noteport.NoteRepository
-	FileStats   noteport.FileStats
-	Maintenance indexport.IndexMaintenance
-	Progress    indexport.IndexProgress
-	Vectors     searchsourceport.VectorIndex
+	FileStats   FileStats
+	Maintenance IndexMaintenance
+	Progress    IndexProgress
+	Vectors     fitindex.VectorIndex
 	Closer      io.Closer
 }
 

@@ -32,6 +32,7 @@ playwright-report/
 # where a nix build puts what it made
 /result
 /result-*
+!/libs/shared/result/
 
 # The case a property test failed on, written where it ran so the next run
 # replays it. It is one machine's, and the fix is the commit.
@@ -57,7 +58,12 @@ refactoring-plan.md
 
 # output of a local e2e run
 /e2e-merged.out
+
+# The helper of the acceptance scenarios that works on the accounts of a real sync server.
+/tools/syncaccount/bin/
 # Scenarios of features/ as Playwright tests, written by bddgen.
 tests/acceptance/desktop/.features-gen/
 tests/acceptance/desktop/acceptance-report/
 tests/acceptance/desktop/acceptance-blobs/
+/.coverage-quality/
+/.registry/

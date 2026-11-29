@@ -13,9 +13,10 @@ type VaultID string
 // Vault is a folder the user has added to the application. Its identity is a
 // ULID carried inside the vault itself.
 type Vault struct {
-	ID   VaultID
-	Name string
-	Path string
+	ID        VaultID
+	Name      string
+	Path      string
+	ManagedBy string
 }
 
 // VaultSummary is how much of a vault the index holds. A read model, shown to
@@ -86,7 +87,7 @@ func (vs Vaults) CheckOverlap(path string) error {
 // name typed at a command line match despite differing composition and case.
 func (vs Vaults) FindByName(name string, self VaultID) (Vault, bool) {
 	for _, v := range vs {
-		if v.ID != self && FoldName(v.Name) == FoldName(name) {
+		if v.ID != self && NormalizeName(v.Name) == NormalizeName(name) {
 			return v, true
 		}
 	}
@@ -119,7 +120,7 @@ func IsAbsPath(path string) bool {
 	return filepath.IsAbs(path)
 }
 
-// BasePath returns the last element of path.
-func BasePath(path string) string {
+// GetBasePath returns the last element of path.
+func GetBasePath(path string) string {
 	return filepath.Base(path)
 }

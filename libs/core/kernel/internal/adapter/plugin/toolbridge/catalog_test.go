@@ -259,7 +259,7 @@ func TestADisabledPluginsToolsAreNotListed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.GetError() != v1.ToolErrorCode_TOOL_ERROR_CODE_UNKNOWN_TOOL {
+	if res.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 		t.Errorf("a call to a tool of a disabled plugin answered %v", res)
 	}
 }
@@ -323,7 +323,7 @@ func TestAToolIsOfferedOnlyToACallerWithThePermissionsOfItsEffect(t *testing.T) 
 		}
 		res, err := catalog.CallTool(t.Context(), callerPlugin, &v1.CallToolRequest{Name: "bed_plant"})
 		isOffered := slices.Contains(c.want, "bed_plant")
-		if err != nil || isOffered != (res.GetError() != v1.ToolErrorCode_TOOL_ERROR_CODE_UNKNOWN_TOOL) {
+		if err != nil || isOffered != (res.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND) {
 			t.Errorf("a caller with %v calling bed_plant was answered %v (%v)", c.permissions, res, err)
 		}
 	}
@@ -372,5 +372,34 @@ func TestTheListingsAreAskedAgainWhenTheRevisionOfTheRunningCatalogChanges(t *te
 	catalog.ListTools(t.Context(), callerPlugin)
 	if starts := host.takeStarts(); len(starts) != 2 {
 		t.Errorf("a changed revision started %v, want both plugins", starts)
+	}
+}
+
+func TestToolListingFile(t *testing.T) {
+	files := filesIn(t, t.TempDir())
+	files.WriteToolListing(gardenPlugin, []byte(`{"version":"1.0.0+","listing":{"tools":[{"name":"water","effect":"TOOL_EFFECT_READ_ONLY"}]}}`))
+
+	kept := toolbridge.ListKeptTools(files, gardenPlugin)
+
+	if len(kept) != 1 || kept[0].GetName() != "water" {
+		t.Errorf("kept tools = %v", kept)
+	}
+	if got := toolbridge.ListKeptTools(files, orchardPlugin); got != nil {
+		t.Errorf("tools of a plugin that listed none = %v", got)
+	}
+}
+
+func TestListItems_Labels(t *testing.T) {
+	files := filesIn(t, t.TempDir())
+	files.WriteToolListing(gardenPlugin, []byte(`{"version":"1.0.0+","listing":{"tools":[{"name":"water","title":"Water the beds"},{"name":"weed"}]}}`))
+
+	items := toolbridge.ListKeptItems(files)(gardenPlugin)
+
+	want := []plugin.ContributionItem{{Text: "Water the beds", Detail: "water"}, {Text: "weed", Detail: "weed"}}
+	if !slices.Equal(items, want) {
+		t.Errorf("items = %v, want %v", items, want)
+	}
+	if got := toolbridge.ListKeptItems(files)(orchardPlugin); len(got) != 0 {
+		t.Errorf("items of a plugin that listed none = %v", got)
 	}
 }

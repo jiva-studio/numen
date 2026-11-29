@@ -17,12 +17,12 @@ type TrashedVersions interface {
 
 // EmptyTrash deletes everything the vault's trash holds, with the text versions of it.
 type EmptyTrash struct {
-	writers   vaultport.TrashEmptiers
+	writers   TrashEmptiers
 	versions  TrashedVersions
 	admission vaultport.WriteAdmission
 }
 
-func NewEmptyTrash(writers vaultport.TrashEmptiers, versions TrashedVersions, admission vaultport.WriteAdmission) EmptyTrash {
+func NewEmptyTrash(writers TrashEmptiers, versions TrashedVersions, admission vaultport.WriteAdmission) EmptyTrash {
 	return EmptyTrash{writers: writers, versions: versions, admission: admission}
 }
 
@@ -30,6 +30,9 @@ func NewEmptyTrash(writers vaultport.TrashEmptiers, versions TrashedVersions, ad
 // not delete. The trash is not indexed, so the index is left as it is. The
 // versions of the paths it could not delete stay with them.
 func (u EmptyTrash) Execute(ctx context.Context, v domain.Vault) ([]string, error) {
+	if err := vaultport.CheckWrite(ctx, v); err != nil {
+		return nil, err
+	}
 	release, err := u.admission.Begin()
 	if err != nil {
 		return nil, err
@@ -39,7 +42,7 @@ func (u EmptyTrash) Execute(ctx context.Context, v domain.Vault) ([]string, erro
 	if err != nil {
 		return nil, err
 	}
-	undeleted, err := writer.EmptyTrash(ctx)
+	undeleted, err := writer.ClearTrash(ctx)
 	if err != nil {
 		return undeleted, err
 	}

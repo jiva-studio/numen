@@ -110,7 +110,7 @@ func newWindowClient(t *testing.T, window WindowControl, token string) (numenv1c
 	t.Helper()
 	fakeCallers := newCallers()
 	fakeCallers.window = window
-	endpoint, err := Open(t.Context(), Address, fakeCallers.asCallers())
+	endpoint, err := Open(t.Context(), Address, fakeCallers.asCallers(), AccountCalls{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func newWindowClient(t *testing.T, window WindowControl, token string) (numenv1c
 		}
 	})
 	url := fmt.Sprintf("http://127.0.0.1:%d", endpoint.GetPort())
-	return numenv1connect.NewHostWindowServiceClient(http.DefaultClient, url, connect.WithInterceptors(transport.AuthInterceptor(token))), fakeCallers
+	return numenv1connect.NewHostWindowServiceClient(http.DefaultClient, url, connect.WithInterceptors(transport.CreateAuthInterceptor(token))), fakeCallers
 }
 
 func TestHostWindowFocusesANoteAndChecksThePermission(t *testing.T) {
@@ -131,7 +131,7 @@ func TestHostWindowFocusesANoteAndChecksThePermission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Msg.GetError() != v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_UNSPECIFIED || got.Msg.GetPath() != "notes/Heron.md" ||
+	if got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || got.Msg.GetPath() != "notes/Heron.md" ||
 		got.Msg.GetTitle() != "Gray Heron" || got.Msg.GetId() != "01J8HERON0000000000000000" {
 		t.Errorf("returned %v", got.Msg)
 	}
@@ -149,12 +149,12 @@ func TestHostWindowFocusesTheSpansInTheirOrder(t *testing.T) {
 
 	got, err := client.FocusFile(t.Context(), connect.NewRequest(&v1.FocusFileRequest{
 		Path:  "library/Birds.pdf",
-		Spans: []*v1.ByteSpan{{Start: 1500, Length: 80}, {Start: 400, Length: 700}},
+		Spans: []*v1.Range{{Start: 1500, End: 1580}, {Start: 400, End: 1100}},
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Msg.GetError() != v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_UNSPECIFIED {
+	if got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Errorf("returned %v", got.Msg)
 	}
 	want := []domain.Place{{Path: "library/Birds.pdf", Ranges: []domain.ByteRange{{Start: 1500, End: 1580}, {Start: 400, End: 1100}}}}
@@ -187,7 +187,7 @@ func TestHostWindowReturnsOpenTabsWithPlacesAndNoState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Msg.GetError() != v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_UNSPECIFIED || got.Msg.GetActiveId() != "tab-2" {
+	if got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || got.Msg.GetActiveId() != "tab-2" {
 		t.Fatalf("returned %v", got.Msg)
 	}
 	tabs := got.Msg.GetTabs()
@@ -236,7 +236,7 @@ func TestHostWindowWithoutAWindowReturnsNoWindow(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			client, _ := newWindowClient(t, window, "token-a")
 			ctx := t.Context()
-			const noWindow = v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NO_WINDOW
+			const noWindow = v1.ErrorCode_ERROR_CODE_NO_WINDOW
 
 			if got := readWindowCode(client.FocusNote(ctx, connect.NewRequest(&v1.FocusNoteRequest{Path: "notes/Heron.md"}))); got != noWindow.String() {
 				t.Errorf("FocusNote returned %s, want no window", got)
@@ -255,7 +255,7 @@ func TestHostWindowReturnsNotFoundForPathNotInVault(t *testing.T) {
 	window := &recordingWindow{err: fmt.Errorf("this vault contains nothing at library/Gone.pdf: %w", fs.ErrNotExist)}
 	client, _ := newWindowClient(t, window, "token-a")
 	ctx := t.Context()
-	const notFound = v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NOT_FOUND
+	const notFound = v1.ErrorCode_ERROR_CODE_NOT_FOUND
 
 	if got := readWindowCode(client.FocusNote(ctx, connect.NewRequest(&v1.FocusNoteRequest{Path: "notes/Gone.md"}))); got != notFound.String() {
 		t.Errorf("FocusNote returned %s, want not found", got)
@@ -272,7 +272,7 @@ func TestHostWindowReturnsUseCaseRejectionAsInvalidArgument(t *testing.T) {
 
 	_, noteErr := client.FocusNote(ctx, connect.NewRequest(&v1.FocusNoteRequest{}))
 	_, fileErr := client.FocusFile(ctx, connect.NewRequest(&v1.FocusFileRequest{
-		Path: "library/Birds.pdf", Spans: []*v1.ByteSpan{{Start: -1, Length: 4}},
+		Path: "library/Birds.pdf", Spans: []*v1.Range{{Start: -1, End: 3}},
 	}))
 	for name, err := range map[string]error{"FocusNote": noteErr, "FocusFile": fileErr} {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "highlight at most 8 places") {
@@ -293,7 +293,7 @@ func TestHostWindowReportsAnyOtherFailureAsInternal(t *testing.T) {
 
 func readWindowCode[T any, M interface {
 	*T
-	GetError() v1.HostWindowErrorCode
+	GetError() v1.ErrorCode
 }](res *connect.Response[T], err error) string {
 	if err != nil {
 		return err.Error()
@@ -333,29 +333,13 @@ func TestHostWindowReturnsThePlaceEachReaderReportedUnread(t *testing.T) {
 	}
 }
 
-func TestHostWindowRejectsSpanPast32BitsBeforeCallingWindow(t *testing.T) {
-	window := &recordingWindow{}
-	client, _ := newWindowClient(t, window, "token-a")
-
-	_, err := client.FocusFile(t.Context(), connect.NewRequest(&v1.FocusFileRequest{
-		Path:  "library/Birds.pdf",
-		Spans: []*v1.ByteSpan{{Start: 400, Length: 80}, {Start: math.MaxInt32 - 10, Length: 20}},
-	}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("a passage past the 32-bit range got %v, want invalid argument", err)
-	}
-	if _, places, _ := window.getRequests(); len(places) != 0 {
-		t.Errorf("the window received %+v for a passage past the 32-bit range", places)
-	}
-}
-
 func TestHostWindowFocusesASpanThatEndsAtThe32BitLimit(t *testing.T) {
 	window := &recordingWindow{}
 	client, _ := newWindowClient(t, window, "token-a")
 
 	if _, err := client.FocusFile(t.Context(), connect.NewRequest(&v1.FocusFileRequest{
 		Path:  "library/Birds.pdf",
-		Spans: []*v1.ByteSpan{{Start: math.MaxInt32 - 10, Length: 10}},
+		Spans: []*v1.Range{{Start: math.MaxInt32 - 10, End: math.MaxInt32}},
 	})); err != nil {
 		t.Fatal(err)
 	}

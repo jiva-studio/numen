@@ -216,7 +216,7 @@ func TestASearchPatternFindsTheDependencyOnThisMachine(t *testing.T) {
 	req.Search = []string{"relative/lib/libsample.so*", "$SAMPLE_UNSET/lib/libsample.so*", "$SAMPLE_ROOT/lib/libsample.so*"}
 	provisioner := newTestProvisioner(t, false)
 	provisioner.cfg.Client = server.Client()
-	provisioner.cfg.Getenv = func(name string) string {
+	provisioner.cfg.GetEnv = func(name string) string {
 		if name == "SAMPLE_ROOT" {
 			return root
 		}
@@ -232,5 +232,82 @@ func TestASearchPatternFindsTheDependencyOnThisMachine(t *testing.T) {
 	}
 	if requests.Load() != 0 {
 		t.Errorf("%d requests for a dependency the machine holds", requests.Load())
+	}
+}
+
+func TestAFallbackSourceURLIsTriedWhenAnEarlierSourceFails(t *testing.T) {
+	here := []byte("library from mirror")
+	server, _ := serveFiles(t, map[string][]byte{
+		"/tampered.so": []byte("wrong bytes"),
+		"/mirror.so":   here,
+	})
+	req := newRuntimeRequirement([]manifest.DependencySource{{
+		Platform: getPlatform(),
+		SourceURLs: []string{
+			server.URL + "/missing.so",
+			server.URL + "/tampered.so",
+			server.URL + "/mirror.so",
+		},
+		ChecksumSHA256: sumOf(here),
+	}})
+	provisioner := newTestProvisioner(t, false)
+	provisioner.cfg.Client = server.Client()
+
+	resolved, err := provisioner.Provision(t.Context(), req, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(resolved.PrimaryPath)
+	if err != nil || !bytes.Equal(got, here) {
+		t.Errorf("the library holds %q, %v; want %q", got, err, here)
+	}
+}
+
+func TestEverySourceURLFailingReportsEveryError(t *testing.T) {
+	server, _ := serveFiles(t, nil)
+	req := manifest.DependencyRequirement{
+		ID:             "whisper",
+		Kind:           manifest.DependencyKindModel,
+		Version:        "1",
+		SourceURLs:     []string{server.URL + "/primary.bin", server.URL + "/mirror.bin"},
+		ChecksumSHA256: sumOf([]byte("model")),
+	}
+	provisioner := newTestProvisioner(t, false)
+	provisioner.cfg.Client = server.Client()
+
+	_, err := provisioner.Provision(t.Context(), req, nil)
+	if err == nil || !strings.Contains(err.Error(), "/primary.bin") || !strings.Contains(err.Error(), "/mirror.bin") {
+		t.Errorf("error = %v, want both failed URLs", err)
+	}
+}
+
+func TestAFetchedBinaryIsAProgramThatCanRun(t *testing.T) {
+	program := []byte("program of this platform")
+	server, _ := serveFiles(t, map[string][]byte{"/tool-platform": program})
+	req := manifest.DependencyRequirement{
+		ID: "tool", Kind: manifest.DependencyKindBinary, Version: "1.0.0",
+		Metadata: map[string]string{"fileName": "tool"},
+		Sources:  []manifest.DependencySource{{Platform: getPlatform(), SourceURL: server.URL + "/tool-platform", ChecksumSHA256: sumOf(program)}},
+	}
+	provisioner := newTestProvisioner(t, false)
+	provisioner.cfg.Client = server.Client()
+
+	resolved, err := provisioner.Provision(t.Context(), req, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(resolved.PrimaryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != windowsOS && info.Mode().Perm()&0o100 == 0 {
+		t.Errorf("mode = %v, want an executable file", info.Mode())
+	}
+	want := "tool"
+	if runtime.GOOS == windowsOS {
+		want = "tool.exe"
+	}
+	if got := filepath.Base(resolved.PrimaryPath); got != want {
+		t.Errorf("file = %s, want %s", got, want)
 	}
 }

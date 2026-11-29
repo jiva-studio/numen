@@ -59,22 +59,28 @@ export const PLUGIN_TESTS = {
   'tools-media-importer': [ACCEPTANCE],
   'tools-proofreading': [ACCEPTANCE],
   'tools-saved-search': [ACCEPTANCE],
+  'tools-sync': [ACCEPTANCE],
+  'tools-templates': [ACCEPTANCE],
   'tools-updater': [ACCEPTANCE],
   'views-agent-chat': ['agents.chat', ACCEPTANCE],
   'views-flashcards-studio': [FLASHCARDS, ACCEPTANCE],
   'views-media-viewer': [ACCEPTANCE],
   'views-plex-graph': [ACCEPTANCE],
-  'views-plex-headings': [ACCEPTANCE],
+  'views-plex-headings-dropdown': [ACCEPTANCE],
+  'views-plex-headings-inline': [ACCEPTANCE],
+  'views-plex-navigation': [ACCEPTANCE],
   'views-plex-related-names': [ACCEPTANCE],
   'views-status-bar': [ACCEPTANCE],
 }
 
 /** The scenarios and the code that runs them. */
-const isAcceptanceInput = (file) => /^(features|tests\/acceptance)\//.test(file) && !isDocumentation(file)
+const ACCEPTANCE_INPUT = /^(features\/|tests\/acceptance\/|\.github\/workflows\/desktop-acceptance\.yml$)/
+
+const isAcceptanceInput = (file) => ACCEPTANCE_INPUT.test(file) && !isDocumentation(file)
 
 /** Paths the desktop window and its tests are built from; a change elsewhere runs no test. */
 const DESKTOP =
-  /^(apps\/desktop\/|libs\/|plugins\/|tests\/e2e\/desktop\/|tests\/vault\/|tools\/(build-plugin-index|shared)\/|\.github\/(workflows\/desktop-e2e\.yml$|actions\/(setup-playwright|setup-webkit|build-ui|fetch-e2e-build)\/|scripts\/(hash|run)-e2e-build\.sh$)|(Makefile|package\.json|package-lock\.json|go\.work(\.sum)?|\.node-version)$)/
+  /^(apps\/desktop\/|libs\/|plugins\/|tests\/e2e\/desktop\/|tests\/vault\/|tools\/(build-plugin-index|shared)\/|\.github\/(workflows\/desktop-e2e(-build)?\.yml$|actions\/(setup-playwright|setup-webkit|cache-apt|build-ui|fetch-e2e-build)\/|scripts\/(hash|run)-e2e-build\.sh$)|(Makefile|package\.json|package-lock\.json|go\.work(\.sum)?|\.node-version)$)/
 
 /** Unit tests, stories and linter or unit-test configs outside the e2e suite. */
 const NON_E2E_TEST_OR_CONFIG =

@@ -24,7 +24,7 @@ import (
 // none afterwards, because moving is not editing.
 type Move struct {
 	readers vaultport.VaultReaders
-	writers MoveWriting
+	writers MoveWriter
 	links   noteport.LinkQueries
 	names   edit.NameQueries
 	sources sourceport.SourceRepository
@@ -39,7 +39,7 @@ type Move struct {
 // move when set, and Sync reports whether a title and a filename are kept as one name.
 type MoveDeps struct {
 	Readers vaultport.VaultReaders
-	Writers MoveWriting
+	Writers MoveWriter
 	Links   noteport.LinkQueries
 	Names   edit.NameQueries
 	Sources sourceport.SourceRepository
@@ -58,6 +58,9 @@ func NewMove(d MoveDeps) Move {
 }
 
 func (u Move) Execute(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, error) {
+	if err := vaultport.CheckWrite(ctx, v); err != nil {
+		return domain.MoveResult{From: from, To: to}, err
+	}
 	res := domain.MoveResult{From: from, To: to}
 	if from == to {
 		return res, nil
@@ -68,7 +71,7 @@ func (u Move) Execute(ctx context.Context, v domain.Vault, from, to string) (dom
 
 	// Backlinks are read before the move; afterwards nothing points at the old
 	// path.
-	pointing, err := u.links.GetBacklinks(ctx, v.ID, from)
+	pointing, err := u.links.ListBacklinks(ctx, v.ID, from)
 	if err != nil {
 		return res, err
 	}
@@ -172,7 +175,7 @@ func (u Move) getAddress(ctx context.Context, v domain.Vault, path string) (stri
 }
 
 func (u Move) getLandingPath(ctx context.Context, v domain.Vault, was domain.ResolvedLink) (lands string, exists bool, err error) {
-	links, err := u.links.GetLinks(ctx, v.ID, was.From)
+	links, err := u.links.ListLinks(ctx, v.ID, was.From)
 	if err != nil {
 		return "", false, err
 	}

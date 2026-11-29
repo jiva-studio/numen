@@ -43,6 +43,11 @@ func (s *Session) GetShownVault() (domain.Vault, bool) {
 	return current, current.Path != ""
 }
 
+// ReportFilesListed publishes a listing change for the vault the window shows.
+func (s *Session) ReportFilesListed(id domain.VaultID, paths []string) {
+	s.Runtime.PublishVaultChange(id, window.Change{Paths: paths}, &s.Notices.ChangeEvents)
+}
+
 // GetVaultState is what the window knows about the vault it shows: whether the first scan is done and
 // what stopped it.
 func (s *Session) GetVaultState() window.VaultState {
@@ -71,3 +76,11 @@ func (s *Session) OpenTabWindow(ctx context.Context, tab window.DetachedTab) err
 
 // GetOpenTabs returns the last tab report from the window.
 func (s *Session) GetOpenTabs() window.OpenTabs { return s.Tabs.GetOpenTabs() }
+
+// GetFrameDialog returns the native dialog of the frame, and nothing when the frame has none.
+func GetFrameDialog(frame Frame) PathDialog {
+	if dialog, ok := frame.(PathDialog); ok {
+		return dialog
+	}
+	return nil
+}

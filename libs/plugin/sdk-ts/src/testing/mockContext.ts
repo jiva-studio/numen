@@ -19,16 +19,19 @@ import type {
   FileSelectEvent,
   JsonValue,
   VaultChangeEvent,
+  OpenExternalErrorCode,
 } from '../types'
 import type { BufferHost } from '../buffers'
 import type { NoticeHost } from '../notices'
+import type { DialogHost } from '../dialogs'
 import type { PickerHost } from '../picker'
 import type { VaultTexts } from '../texts'
 import type { VaultFiles, VaultNotes, VaultRelations, WorkspaceHost } from '../workspace'
-import { asFailure, asValue, type Result } from '../result'
+import { asFailure, asValue, type Failure, type Result } from '@numen/result'
+import { isWebAddress } from '../webAddress'
 import type { MountedView, ViewCapability, ViewContexts, ViewRegistration } from '../views'
-import type { Caught } from '../errors'
 import type { DropRegistration } from '../drops'
+import type { EditorExtensionRegistration } from '../editorExtensions'
 import { createMockNoticeHost } from './mockNotices'
 import {
   createMockBackgroundTaskHost,
@@ -99,6 +102,7 @@ export interface MockHostServicesInit {
   readonly texts?: VaultTexts
   readonly notices?: NoticeHost
   readonly picker?: PickerHost
+  readonly dialogs?: DialogHost
   readonly openTab?: PluginTabs['open']
   readonly navigateTab?: PluginTabs['navigate']
   readonly closeTab?: PluginTabs['close']
@@ -115,6 +119,7 @@ export interface MockPluginContext extends PluginContext {
   getRegisteredCommands(): CommandRegistration[]
   getRegisteredViews(): ViewRegistration[]
   getRegisteredDropHandlers(): DropRegistration[]
+  getRegisteredEditorExtensions(): EditorExtensionRegistration[]
   triggerCommand(
     commandId: string,
     note?: CommandNote,
@@ -163,7 +168,7 @@ function addSetListener<T>(listeners: Set<T>, handler: T, subscriptions: Disposa
 }
 
 function notifyListener<T>(listener: (event: T) => void | Promise<void>, event: T): void {
-  Promise.resolve(listener(event)).catch((error: Caught) => {
+  Promise.resolve(listener(event)).catch((error: unknown) => {
     queueMicrotask(() => {
       throw error
     })
@@ -179,15 +184,6 @@ const EMPTY_NOTE: CommandNote = {
   isFolder: false,
   others: [],
   tab: '',
-}
-
-function isWebAddress(url: string): boolean {
-  try {
-    const { protocol } = new URL(url)
-    return protocol === 'http:' || protocol === 'https:'
-  } catch {
-    return false
-  }
 }
 
 function pickDefinedParts<T extends object>(parts: { [K in keyof T]: T[K] | undefined }): T {
@@ -210,6 +206,7 @@ export function createMockPluginContext(initialValues?: MockPluginContextInit): 
   const commands: CommandRegistration[] = []
   const views: ViewRegistration[] = []
   const drops: DropRegistration[] = []
+  const editorExtensions: EditorExtensionRegistration[] = []
   const settings = new Map<string, JsonValue>(Object.entries(init.initialSettings ?? {}))
   const settingListeners = new Map<string, Set<(val: JsonValue) => void>>()
   const licenses = new Map<string, { isActive: boolean; key?: string | undefined }>(
@@ -230,6 +227,8 @@ export function createMockPluginContext(initialValues?: MockPluginContextInit): 
       registerInList(tabKinds, registration, subscriptions),
     command: (registration) => registerInList(commands, registration, subscriptions),
     dropHandler: (registration) => registerInList(drops, registration, subscriptions),
+    editorExtension: (registration) =>
+      registerInList(editorExtensions, registration, subscriptions),
     view: (registration) => registerInList(views, registration, subscriptions),
   }
 
@@ -263,8 +262,12 @@ export function createMockPluginContext(initialValues?: MockPluginContextInit): 
       target: init.target ?? 'desktop.editor',
       subscriptions,
       app: init.app ?? DEFAULT_APP,
-      openExternal(url: string): Promise<Result<null>> {
-        if (!isWebAddress(url)) return Promise.resolve(asFailure(`not a web address: ${url}`))
+      openExternal(url: string): Promise<Result<null, Failure<OpenExternalErrorCode>>> {
+        if (!isWebAddress(url)) {
+          return Promise.resolve(
+            asFailure({ error: 'notWebAddress', message: `not a web address: ${url}` }),
+          )
+        }
         openedAddresses.push(url)
         return Promise.resolve(asValue(null))
       },
@@ -341,6 +344,10 @@ export function createMockPluginContext(initialValues?: MockPluginContextInit): 
 
     getRegisteredDropHandlers(): DropRegistration[] {
       return [...drops]
+    },
+
+    getRegisteredEditorExtensions(): EditorExtensionRegistration[] {
+      return [...editorExtensions]
     },
 
     async triggerCommand(
@@ -440,14 +447,16 @@ export function createMockHostServices(initialValues?: MockHostServicesInit): Mo
     },
     tabs: createMockTabs(init),
     ui: {
-      ...pickDefinedParts<Pick<PluginUi, 'workspace' | 'picker'>>({
+      ...pickDefinedParts<Pick<PluginUi, 'workspace' | 'picker' | 'dialogs'>>({
         workspace: init.workspace,
         picker: init.picker,
+        dialogs: init.dialogs,
       }),
       notices: init.notices ?? createMockNoticeHost(),
       commands: createMockCommandsHost(),
       slots: createMockSlotHost(),
       window: createMockWindowHost(),
+      vaultFlags: { setFlag: () => undefined },
       mountView: createMockMountView(mounted),
     },
     work: {

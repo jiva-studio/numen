@@ -91,7 +91,7 @@ func (u CountCardsDue) readInputs(ctx context.Context, v domain.Vault) (dueInput
 	now := u.now.Now()
 	day, err := getBudgets(ctx, v, budgetInputs{
 		reads: reads, day: u.day, reviewCards: reviewCards, schedules: schedules, log: log,
-		delta: u.schedules.scheduler, pos: u.schedules.getScheduler, now: now,
+		delta: u.schedules.scheduler, getScheduler: u.schedules.getScheduler, now: now,
 	})
 	// gomutants:disable-next-line BRANCH_IF reason="PresetReads cache is already populated for all reviewCard decks by getAssignmentFrom."
 	if err != nil {
@@ -129,7 +129,7 @@ func (r deckRows) countCards(in dueInputs) {
 }
 
 func (r deckRows) countDueAndNew(
-	day *budgets, holds asking, out *review.CardsDue,
+	day *budgets, holds cardSelection, out *review.CardsDue,
 ) (due, newCards map[string]int) {
 	due, newCards = make(map[string]int), make(map[string]int)
 	for _, one := range holds.dueCards {
@@ -165,7 +165,7 @@ func (u CountCardsDue) getPresets(
 		return out, nil
 	}
 
-	decks, err := u.reviewCards.notes.GetPathsOfType(ctx, v.ID, format.TypeDeck)
+	decks, err := u.reviewCards.notes.ListPathsOfType(ctx, v.ID, format.TypeDeck)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +184,7 @@ func (u CountCardsDue) getPresets(
 		pointed[out[item].Preset] = true
 	}
 
-	paths, err := u.reviewCards.notes.GetPathsOfType(ctx, v.ID, format.TypePreset)
+	paths, err := u.reviewCards.notes.ListPathsOfType(ctx, v.ID, format.TypePreset)
 	if err != nil {
 		return nil, err
 	}

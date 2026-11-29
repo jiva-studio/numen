@@ -54,7 +54,13 @@ describe('the manifest', () => {
   it('places the view of the plugin in the status slot of the title bar while a vault is open', () => {
     expect(manifest.id).toBe('md.numen.views.tasks')
     expect(manifest.contributes.slots).toStrictEqual([
-      { slot: 'titleBar.status', view: TASKS_VIEW, order: 20, when: 'window.isVaultOpen' },
+      {
+        slot: 'titleBar.status',
+        view: TASKS_VIEW,
+        title: 'Background tasks',
+        order: 20,
+        when: 'window.isVaultOpen',
+      },
     ])
   })
 
@@ -356,6 +362,8 @@ describe('the actions of a task', () => {
     await openList(wrapper)
 
     expect(wrapper.find('button[aria-label="Retry task"]').exists()).toBe(false)
+    expect(wrapper.find('[data-task-id="a"] .circular-progress').exists()).toBe(false)
+    expect(wrapper.find('[data-task-id="a"] .task-item__slot--swaps').exists()).toBe(false)
     await wrapper.find('button[aria-label="Dismiss"]').trigger('click')
 
     expect(host.work.backgroundTasks.getActions()).toStrictEqual([{ action: 'dismiss', id: 'a' }])

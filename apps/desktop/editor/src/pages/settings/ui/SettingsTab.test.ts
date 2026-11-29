@@ -17,12 +17,11 @@ import type { PluginInfo, PluginSettingInfo, SettingEdit } from '@/entities/sett
 import type { LicenseInfo } from '@/entities/license'
 import { getSettingAt as at } from '@/pages/settings/testing/settingAt'
 import {
-  asFailure,
-  asValue,
   createInstallation,
   createSettingsState,
   type InstallationOverrides,
 } from '@/pages/settings/testing/installation'
+import { asFailure, asValue } from '@numen/result'
 import SettingsTab from './SettingsTab.vue'
 import SettingRow from './setting-row/SettingRow.vue'
 import type { Installation } from '../types'
@@ -239,7 +238,7 @@ describe('the settings tab', () => {
     expect(system.text()).toContain(words.systemSettingsDetail)
   })
 
-  it('draws the Appearance, Editor, Search, Connections and Licenses tiles after System and the plugin rows below them', () => {
+  it('draws the Appearance, Editor, Search, Connections and Identity and licenses tiles after System and the plugin rows below them', () => {
     const samplePlugin: PluginInfo = {
       id: 'test.transcription',
       name: 'Transcription Plugin',
@@ -258,7 +257,7 @@ describe('the settings tab', () => {
       'Editor',
       'Search',
       'Connections',
-      'Licenses',
+      'Identity and licenses',
       'Transcription Plugin',
     ])
   })
@@ -546,7 +545,7 @@ describe('the settings tab', () => {
       expect(getToolbar(tab).find('.settings-toolbar__actions').exists()).toBe(false)
     })
 
-    it('opens the Licenses page, shows Buy providers, activates a key and deactivates it', async () => {
+    it('opens the Identity and licenses page, shows Buy providers, activates a key and deactivates it', async () => {
       const sync: LicenseInfo = {
         id: 'numen.sync',
         title: 'Numen Sync',
@@ -579,8 +578,8 @@ describe('the settings tab', () => {
         keyHint: '',
         activeProvider: '',
         instanceName: '',
-        expiresAt: '',
-        verifiedAt: '',
+        expiresUnixMs: 0,
+        verifiedUnixMs: 0,
       }
       const list = ref<readonly LicenseInfo[]>([sync])
       const activate = vi.fn(async (licenseId: string, key: string) => {
@@ -612,10 +611,10 @@ describe('the settings tab', () => {
         },
       })
 
-      await openPlugin(tab, 'Licenses')
+      await openPlugin(tab, 'Identity and licenses')
 
       expect(getSegments(tab)).toStrictEqual(['Settings'])
-      expect(getCurrent(tab)).toBe(words.licenses)
+      expect(getCurrent(tab)).toBe(words.identityAndLicenses)
       expect(tab.text()).toContain('Numen Sync')
       expect(tab.text()).toContain('Agent Chat')
       expect(tab.text()).toContain('Multi-agent conversations and background tasks')
@@ -684,19 +683,18 @@ describe('the settings tab', () => {
       expect(isList(tab)).toBe(true)
     })
 
-    it('opens the list searched for the category of a plugin from its segment', async () => {
+    it('returns to the list with the search kept from the category segment', async () => {
       const { tab, initialSearchQuery } = createTab({}, [OCR])
+      initialSearchQuery.value = 'reader'
+      await nextTick()
       await openPlugin(tab, 'Page Reader')
 
       await getPath(tab).findAll('button')[1]?.trigger('click')
       await nextTick()
 
       expect(isList(tab)).toBe(true)
-      expect(initialSearchQuery.value).toBe('category:other')
-      expect((tab.get('input[type="search"]').element as HTMLInputElement).value).toBe(
-        'category:other',
-      )
-      expect(tab.find('button[aria-label="Page Reader"]').exists()).toBe(true)
+      expect(initialSearchQuery.value).toBe('reader')
+      expect((tab.get('input[type="search"]').element as HTMLInputElement).value).toBe('reader')
     })
   })
 })

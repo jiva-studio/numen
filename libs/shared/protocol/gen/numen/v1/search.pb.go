@@ -4,10 +4,7 @@
 // 	protoc        (unknown)
 // source: numen/v1/search.proto
 
-// What a client may ask of a vault by typing into it.
-//
-// things: SearchNames answers with names, and SearchText with the search
-// results of text a vault holds. A client drawing them apart asks each of them.
+// SearchService answers name queries (SearchNames) and text queries (SearchText).
 
 package numenv1
 
@@ -28,9 +25,6 @@ const (
 
 // SearchMode is how a search is asked. Each mode is an order of its own, and a
 // hybrid search fuses them into one.
-//
-// The theme's `Mode` already holds that name in this package, so the search's
-// own carries what it is a mode of.
 type SearchMode int32
 
 const (
@@ -161,7 +155,7 @@ type SearchNamesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The names that matched, best first, with a note's own title before a
 	// heading inside one.
-	Found         []*NameMatch `protobuf:"bytes,1,rep,name=found,proto3" json:"found,omitempty"`
+	Matches       []*NameMatch `protobuf:"bytes,1,rep,name=matches,proto3" json:"matches,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -196,15 +190,15 @@ func (*SearchNamesResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_search_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *SearchNamesResponse) GetFound() []*NameMatch {
+func (x *SearchNamesResponse) GetMatches() []*NameMatch {
 	if x != nil {
-		return x.Found
+		return x.Matches
 	}
 	return nil
 }
 
-// NameMatch is one name that matched, and the note it stands for. A note's own
-// title matched when there is no heading here; otherwise the note is what the
+// NameMatch is one name that matched, and the note it stands for. When no
+// heading is set, the note's own title matched.
 type NameMatch struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Note  *Note                  `protobuf:"bytes,1,opt,name=note,proto3" json:"note,omitempty"`
@@ -296,9 +290,18 @@ type SearchTextRequest struct {
 	Mode  SearchMode `protobuf:"varint,3,opt,name=mode,proto3,enum=numen.v1.SearchMode" json:"mode,omitempty"`
 	// The id CancelSearch names this call by, chosen by the client and unique
 	// among its calls. Empty when the call cannot be cancelled.
-	SearchId      string `protobuf:"bytes,4,opt,name=search_id,json=searchId,proto3" json:"search_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SearchId string `protobuf:"bytes,4,opt,name=search_id,json=searchId,proto3" json:"search_id,omitempty"`
+	// The kinds of source to search, "note" or "file". Empty means every kind.
+	Kinds []string `protobuf:"bytes,5,rep,name=kinds,proto3" json:"kinds,omitempty"`
+	// Limits the search to the sources whose path starts with it, relative to the
+	// vault, in either Unicode form (NFC or NFD). The index applies it, so the
+	// limit counts search results under the prefix. Empty means the whole vault.
+	PathPrefix string `protobuf:"bytes,6,opt,name=path_prefix,json=pathPrefix,proto3" json:"path_prefix,omitempty"`
+	// Maximum search results of one source. Zero or less takes the endpoint default;
+	// above the limit means the limit.
+	ResultsPerSource int32 `protobuf:"varint,7,opt,name=results_per_source,json=resultsPerSource,proto3" json:"results_per_source,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SearchTextRequest) Reset() {
@@ -357,6 +360,27 @@ func (x *SearchTextRequest) GetSearchId() string {
 		return x.SearchId
 	}
 	return ""
+}
+
+func (x *SearchTextRequest) GetKinds() []string {
+	if x != nil {
+		return x.Kinds
+	}
+	return nil
+}
+
+func (x *SearchTextRequest) GetPathPrefix() string {
+	if x != nil {
+		return x.PathPrefix
+	}
+	return ""
+}
+
+func (x *SearchTextRequest) GetResultsPerSource() int32 {
+	if x != nil {
+		return x.ResultsPerSource
+	}
+	return 0
 }
 
 type CancelSearchRequest struct {
@@ -441,8 +465,9 @@ func (*CancelSearchResponse) Descriptor() ([]byte, []int) {
 
 type SearchTextResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The search results that answer, best first, one per source.
-	Found         []*SearchResult `protobuf:"bytes,1,rep,name=found,proto3" json:"found,omitempty"`
+	// The search results that answer, best first.
+	Results       []*SearchResult `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	Error         ErrorCode       `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -477,11 +502,18 @@ func (*SearchTextResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_search_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *SearchTextResponse) GetFound() []*SearchResult {
+func (x *SearchTextResponse) GetResults() []*SearchResult {
 	if x != nil {
-		return x.Found
+		return x.Results
 	}
 	return nil
+}
+
+func (x *SearchTextResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 // SearchResult is what a search returns: the text around a hit, and where it came
@@ -502,8 +534,8 @@ type SearchResult struct {
 	// What the source's own numbering calls the place, empty when the format
 	// offered none.
 	PlaceLabel string `protobuf:"bytes,5,opt,name=place_label,json=placeLabel,proto3" json:"place_label,omitempty"`
-	// counted in bytes. With the path above it is the place this opens, and a hit
-	// in a note carries it as every other hit does.
+	// Byte range of the match in the source. Together with path, it identifies
+	// the target location.
 	ByteRange *Range `protobuf:"bytes,6,opt,name=byte_range,json=byteRange,proto3" json:"byte_range,omitempty"`
 	// Where the chunk that matched stands, counted from the first line of the
 	// source's prose. It is the line a note opens on, and the caret stands there.
@@ -667,9 +699,9 @@ const file_numen_v1_search_proto_rawDesc = "" +
 	"\x12SearchNamesRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x1b\n" +
-	"\tsearch_id\x18\x03 \x01(\tR\bsearchId\"@\n" +
-	"\x13SearchNamesResponse\x12)\n" +
-	"\x05found\x18\x01 \x03(\v2\x13.numen.v1.NameMatchR\x05found\"\xc5\x01\n" +
+	"\tsearch_id\x18\x03 \x01(\tR\bsearchId\"D\n" +
+	"\x13SearchNamesResponse\x12-\n" +
+	"\amatches\x18\x01 \x03(\v2\x13.numen.v1.NameMatchR\amatches\"\xc5\x01\n" +
 	"\tNameMatch\x12\"\n" +
 	"\x04note\x18\x01 \x01(\v2\x0e.numen.v1.NoteR\x04note\x120\n" +
 	"\aheading\x18\x02 \x01(\v2\x11.numen.v1.HeadingH\x00R\aheading\x88\x01\x01\x12'\n" +
@@ -677,17 +709,22 @@ const file_numen_v1_search_proto_rawDesc = "" +
 	"\x04type\x18\x04 \x01(\tR\x04type\x12\x19\n" +
 	"\btab_kind\x18\x05 \x01(\tR\atabKindB\n" +
 	"\n" +
-	"\b_heading\"\x86\x01\n" +
+	"\b_heading\"\xeb\x01\n" +
 	"\x11SearchTextRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12(\n" +
 	"\x04mode\x18\x03 \x01(\x0e2\x14.numen.v1.SearchModeR\x04mode\x12\x1b\n" +
-	"\tsearch_id\x18\x04 \x01(\tR\bsearchId\"2\n" +
+	"\tsearch_id\x18\x04 \x01(\tR\bsearchId\x12\x14\n" +
+	"\x05kinds\x18\x05 \x03(\tR\x05kinds\x12\x1f\n" +
+	"\vpath_prefix\x18\x06 \x01(\tR\n" +
+	"pathPrefix\x12,\n" +
+	"\x12results_per_source\x18\a \x01(\x05R\x10resultsPerSource\"2\n" +
 	"\x13CancelSearchRequest\x12\x1b\n" +
 	"\tsearch_id\x18\x01 \x01(\tR\bsearchId\"\x16\n" +
-	"\x14CancelSearchResponse\"B\n" +
-	"\x12SearchTextResponse\x12,\n" +
-	"\x05found\x18\x01 \x03(\v2\x16.numen.v1.SearchResultR\x05found\"\x90\x04\n" +
+	"\x14CancelSearchResponse\"q\n" +
+	"\x12SearchTextResponse\x120\n" +
+	"\aresults\x18\x01 \x03(\v2\x16.numen.v1.SearchResultR\aresults\x12)\n" +
+	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"\xca\x03\n" +
 	"\fSearchResult\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12'\n" +
 	"\x04note\x18\x02 \x01(\v2\x0e.numen.v1.NoteH\x00R\x04note\x88\x01\x01\x12\x12\n" +
@@ -708,10 +745,7 @@ const file_numen_v1_search_proto_rawDesc = "" +
 	"\x05score\x18\x12 \x01(\x01H\x01R\x05score\x88\x01\x01\x12\"\n" +
 	"\ris_whole_file\x18\x13 \x01(\bR\visWholeFileB\a\n" +
 	"\x05_noteB\b\n" +
-	"\x06_scoreJ\x04\b\f\x10\rJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fJ\x04\b\x0f\x10\x10R\bchunk_idR\n" +
-	"similarityR\n" +
-	"word_scoreR\n" +
-	"whole_text*\x88\x01\n" +
+	"\x06_score*\x88\x01\n" +
 	"\n" +
 	"SearchMode\x12\x1b\n" +
 	"\x17SEARCH_MODE_UNSPECIFIED\x10\x00\x12\x15\n" +
@@ -752,28 +786,30 @@ var file_numen_v1_search_proto_goTypes = []any{
 	(*Note)(nil),                 // 9: numen.v1.Note
 	(*Heading)(nil),              // 10: numen.v1.Heading
 	(*Range)(nil),                // 11: numen.v1.Range
+	(ErrorCode)(0),               // 12: numen.v1.ErrorCode
 }
 var file_numen_v1_search_proto_depIdxs = []int32{
-	3,  // 0: numen.v1.SearchNamesResponse.found:type_name -> numen.v1.NameMatch
+	3,  // 0: numen.v1.SearchNamesResponse.matches:type_name -> numen.v1.NameMatch
 	9,  // 1: numen.v1.NameMatch.note:type_name -> numen.v1.Note
 	10, // 2: numen.v1.NameMatch.heading:type_name -> numen.v1.Heading
 	11, // 3: numen.v1.NameMatch.ranges:type_name -> numen.v1.Range
 	0,  // 4: numen.v1.SearchTextRequest.mode:type_name -> numen.v1.SearchMode
-	8,  // 5: numen.v1.SearchTextResponse.found:type_name -> numen.v1.SearchResult
-	9,  // 6: numen.v1.SearchResult.note:type_name -> numen.v1.Note
-	11, // 7: numen.v1.SearchResult.match_ranges:type_name -> numen.v1.Range
-	11, // 8: numen.v1.SearchResult.byte_range:type_name -> numen.v1.Range
-	1,  // 9: numen.v1.SearchService.SearchNames:input_type -> numen.v1.SearchNamesRequest
-	4,  // 10: numen.v1.SearchService.SearchText:input_type -> numen.v1.SearchTextRequest
-	5,  // 11: numen.v1.SearchService.CancelSearch:input_type -> numen.v1.CancelSearchRequest
-	2,  // 12: numen.v1.SearchService.SearchNames:output_type -> numen.v1.SearchNamesResponse
-	7,  // 13: numen.v1.SearchService.SearchText:output_type -> numen.v1.SearchTextResponse
-	6,  // 14: numen.v1.SearchService.CancelSearch:output_type -> numen.v1.CancelSearchResponse
-	12, // [12:15] is the sub-list for method output_type
-	9,  // [9:12] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	8,  // 5: numen.v1.SearchTextResponse.results:type_name -> numen.v1.SearchResult
+	12, // 6: numen.v1.SearchTextResponse.error:type_name -> numen.v1.ErrorCode
+	9,  // 7: numen.v1.SearchResult.note:type_name -> numen.v1.Note
+	11, // 8: numen.v1.SearchResult.match_ranges:type_name -> numen.v1.Range
+	11, // 9: numen.v1.SearchResult.byte_range:type_name -> numen.v1.Range
+	1,  // 10: numen.v1.SearchService.SearchNames:input_type -> numen.v1.SearchNamesRequest
+	4,  // 11: numen.v1.SearchService.SearchText:input_type -> numen.v1.SearchTextRequest
+	5,  // 12: numen.v1.SearchService.CancelSearch:input_type -> numen.v1.CancelSearchRequest
+	2,  // 13: numen.v1.SearchService.SearchNames:output_type -> numen.v1.SearchNamesResponse
+	7,  // 14: numen.v1.SearchService.SearchText:output_type -> numen.v1.SearchTextResponse
+	6,  // 15: numen.v1.SearchService.CancelSearch:output_type -> numen.v1.CancelSearchResponse
+	13, // [13:16] is the sub-list for method output_type
+	10, // [10:13] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_search_proto_init() }

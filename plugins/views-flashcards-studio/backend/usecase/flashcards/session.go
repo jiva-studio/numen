@@ -87,7 +87,7 @@ func (u Session) Execute(
 	now := u.now.Now()
 	day, err := getBudgets(ctx, v, budgetInputs{
 		reads: reads, day: u.day, reviewCards: reviewCards, schedules: schedules, log: target,
-		delta: u.schedules.scheduler, pos: u.schedules.getScheduler, now: now,
+		delta: u.schedules.scheduler, getScheduler: u.schedules.getScheduler, now: now,
 	})
 	// gomutants:disable-next-line BRANCH_IF reason="PresetReads cache is already populated for all reviewCard decks by getAssignmentFrom."
 	if err != nil {
@@ -109,7 +109,7 @@ func (u Session) Execute(
 }
 
 func queueCards(
-	holds asking, schedules map[review.CardID]review.Schedule, policy review.Assignment,
+	holds cardSelection, schedules map[review.CardID]review.Schedule, policy review.Assignment,
 	dueTable *review.DueByDay, now time.Time,
 ) []QueuedReviewCard {
 	queue := make([]QueuedReviewCard, 0, len(holds.dueCards)+len(holds.newCards))

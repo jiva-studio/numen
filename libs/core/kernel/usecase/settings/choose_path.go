@@ -8,7 +8,6 @@ import (
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -23,17 +22,17 @@ type ChosenPath struct {
 // ChoosePluginPath opens the machine's native file picker for a setting of
 // type file, and writes the chosen path.
 type ChoosePluginPath struct {
-	dialog  machineport.PathDialog
-	plugins func() []plugindomain.Info
-	write   func(settings []settingsdomain.Setting) error
+	dialog      PathDialog
+	listPlugins func() []plugindomain.Info
+	write       func(settings []settingsdomain.Setting) error
 }
 
 // NewChoosePluginPath makes the use case over the picker and the plugins:
 // write writes settings as Write does.
 func NewChoosePluginPath(
-	dialog machineport.PathDialog, plugins func() []plugindomain.Info, write func(settings []settingsdomain.Setting) error,
+	dialog PathDialog, plugins func() []plugindomain.Info, write func(settings []settingsdomain.Setting) error,
 ) *ChoosePluginPath {
-	return &ChoosePluginPath{dialog: dialog, plugins: plugins, write: write}
+	return &ChoosePluginPath{dialog: dialog, listPlugins: plugins, write: write}
 }
 
 // Execute prompts for the path and writes it. A path the setting does not accept
@@ -52,7 +51,7 @@ func (u *ChoosePluginPath) Execute(ctx context.Context, pluginID, key string) (C
 }
 
 func (u *ChoosePluginPath) findSetting(pluginID, key string) (plugindomain.Setting, error) {
-	for _, plugin := range u.plugins() {
+	for _, plugin := range u.listPlugins() {
 		if plugin.ID != pluginID {
 			continue
 		}

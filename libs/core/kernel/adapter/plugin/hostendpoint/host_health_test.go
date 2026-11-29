@@ -18,17 +18,19 @@ import (
 // noPlugins is a host with no plugin enabled, whose commands an action could name.
 type noPlugins struct{}
 
-func (noPlugins) GetPlugin(string) (manifest.Discovered, bool) { return manifest.Discovered{}, false }
+func (noPlugins) GetPlugin(string) (manifest.DiscoveredPlugin, bool) {
+	return manifest.DiscoveredPlugin{}, false
+}
 
 func newHealthClient(t *testing.T, items *pluginhealth.Items, token string) numenv1connect.PluginHealthServiceClient {
 	t.Helper()
 	callers := newCallers().asCallers()
-	callers.Health = HealthCalls{Report: pluginhealth.NewReport(items, noPlugins{}), Clear: pluginhealth.NewClear(items)}
+	callers.Health = HealthUseCases{Report: pluginhealth.NewReport(items, noPlugins{}), Clear: pluginhealth.NewClear(items)}
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewPluginHealthServiceHandler(&healthEndpoint{endpoint: &Endpoint{callers: callers}}))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
-	return numenv1connect.NewPluginHealthServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.AuthInterceptor(token)))
+	return numenv1connect.NewPluginHealthServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor(token)))
 }
 
 // A plugin reports and clears items of its own: the token names the plugin, whatever the request says.

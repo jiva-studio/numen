@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/internal/transport"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/performance"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -34,7 +35,7 @@ type modelProvider struct{ stage, provider string }
 // NewModelSessions returns the model stages of the process served at endpoint.
 func NewModelSessions(s *server.Server, report func(string, error)) *ModelSessions {
 	m := &ModelSessions{counts: make(map[modelProvider]int), server: s, report: report}
-	s.OnClose(m.close)
+	s.AddCloser(m.close)
 	return m
 }
 
@@ -131,7 +132,7 @@ func (m *ModelSessions) publish(ctx context.Context) error {
 		}
 		return cmp.Compare(a.GetProvider(), b.GetProvider())
 	})
-	rpc := numenv1connect.NewPluginServiceClient(hostcall.HTTPClient(), endpoint.BaseURL, endpoint.Options()...)
+	rpc := numenv1connect.NewHostProcessServiceClient(transport.GetHTTPClient(), endpoint.BaseURL, transport.BuildOptions(endpoint)...)
 	ctx, cancel := context.WithTimeout(ctx, reportTimeout)
 	defer cancel()
 	_, err = rpc.ReportModelProviders(ctx, connect.NewRequest(&v1.ReportModelProvidersRequest{Providers: rows, Revision: m.revision}))

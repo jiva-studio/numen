@@ -1,10 +1,10 @@
 .tasks-status {
-  --popover-offset: 0.25rem;
+  --popover-offset: calc(0.25 * var(--numen-chrome-unit));
   position: relative;
   display: inline-flex;
   align-items: center;
   height: 100%;
-  padding-inline: calc(var(--numen-inset) / 4);
+  padding-inline: calc(var(--numen-chrome-inset) / 4);
   color: var(--numen-ink);
   user-select: none;
 }
@@ -13,10 +13,10 @@
    same in the three title bar chips; only the width follows the content. The text cell reserves
    the width of "10 of 10" so a growing count does not move the neighbours. */
 .tasks-status__trigger {
-  --chip-height: 1.25rem;
-  --chip-text: 0.75rem;
-  --chip-pad: 0.5rem;
-  --chip-mark: 0.75rem;
+  --chip-height: calc(1.25 * var(--numen-chrome-unit));
+  --chip-text: var(--numen-chrome-text-2);
+  --chip-pad: calc(0.5 * var(--numen-chrome-unit));
+  --chip-mark: calc(0.75 * var(--numen-chrome-unit));
   --summary-min-width: 4.8em;
   display: inline-flex;
   align-items: center;
@@ -26,7 +26,7 @@
   padding: 0 var(--chip-pad);
   background: var(--numen-surface);
   border: none;
-  border-radius: var(--numen-radius);
+  border-radius: var(--numen-chrome-radius);
   outline: none;
   color: var(--numen-ink);
   font: inherit;
@@ -83,7 +83,7 @@
 }
 
 /* -------------------------------- Task Item -------------------------------- */
-.task-item {
+.tasks-status__popover-container .task-item {
   --item-gap: 0.625rem;
   --item-pad-block: 0.375rem;
   --item-pad-inline: 0.5rem;
@@ -103,11 +103,11 @@
   line-height: 1.25;
 }
 
-.task-item--hovered {
+.tasks-status__popover-container .task-item--hovered {
   background: var(--numen-selection-away);
 }
 
-.task-item__content {
+.tasks-status__popover-container .task-item__content {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -115,7 +115,7 @@
   gap: var(--content-gap);
 }
 
-.task-item__label {
+.tasks-status__popover-container .task-item__label {
   font-weight: 500;
   color: var(--numen-ink);
   overflow: hidden;
@@ -123,12 +123,12 @@
   white-space: nowrap;
 }
 
-.task-item__label--wrapped {
+.tasks-status__popover-container .task-item__label--wrapped {
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.task-item__detail {
+.tasks-status__popover-container .task-item__detail {
   font-size: var(--numen-text-1);
   color: var(--numen-hushed);
   overflow: hidden;
@@ -136,7 +136,7 @@
   white-space: nowrap;
 }
 
-.task-item__detail--wrapped {
+.tasks-status__popover-container .task-item__detail--wrapped {
   overflow: visible;
   overflow-wrap: anywhere;
   text-overflow: clip;
@@ -146,9 +146,9 @@
 /*
  * The ring and the action button are stacked in one grid cell of one size. The row decides which
  * one shows, and only their opacity changes, so the hit area under the pointer never moves.
- * The slot keeps its size at every interface scale because the ring is an SVG drawn in pixels.
+ * The slot is 20px at every interface scale because the ring is an SVG drawn at 20 pixels.
  */
-.task-item__slot {
+.tasks-status__popover-container .task-item__slot {
   display: grid;
   place-items: center;
   width: var(--slot-size);
@@ -156,47 +156,51 @@
   flex-shrink: 0;
 }
 
-.task-item__slot > * {
+.tasks-status__popover-container .task-item__slot > * {
   grid-area: 1 / 1;
 }
 
-.task-item__indicator {
+.tasks-status__popover-container .task-item__indicator {
   /* While the button shows, the transparent ring is painted above it and would take its clicks. */
   pointer-events: none;
   opacity: 1;
-  transition: opacity 0.15s ease;
 }
 
-.task-item__btn {
+.tasks-status__popover-container .task-item__btn {
   width: 100%;
   height: 100%;
   padding: 0;
   color: var(--numen-hushed);
   opacity: 0;
-  transition: opacity 0.15s ease;
 }
 
-.task-item__btn--visible {
+.tasks-status__popover-container .task-item__btn--visible {
   opacity: 1;
 }
 
-.task-item__btn:hover {
+.tasks-status__popover-container .task-item__btn:hover {
   color: var(--numen-ink);
 }
 
-.task-item--hovered .task-item__slot--swaps .task-item__indicator,
-.task-item:focus-within .task-item__slot--swaps .task-item__indicator,
-.task-item--cancelling .task-item__slot--swaps .task-item__indicator {
+.tasks-status__popover-container .task-item--hovered .task-item__slot--swaps .task-item__indicator,
+.tasks-status__popover-container
+  .task-item:focus-within
+  .task-item__slot--swaps
+  .task-item__indicator,
+.tasks-status__popover-container
+  .task-item--cancelling
+  .task-item__slot--swaps
+  .task-item__indicator {
   opacity: 0;
 }
 
-.task-item--hovered .task-item__btn,
-.task-item:focus-within .task-item__btn,
-.task-item--cancelling .task-item__btn {
+.tasks-status__popover-container .task-item--hovered .task-item__btn,
+.tasks-status__popover-container .task-item:focus-within .task-item__btn,
+.tasks-status__popover-container .task-item--cancelling .task-item__btn {
   opacity: 1;
 }
 
-.task-item--cancelling .task-item__btn:disabled {
+.tasks-status__popover-container .task-item--cancelling .task-item__btn:disabled {
   opacity: 0.5;
 }
 
@@ -204,13 +208,13 @@
   color: var(--numen-alarm);
 }
 
-.task-item__failure-row {
+.tasks-status__popover-container .task-item__failure-row {
   display: flex;
   align-items: center;
   margin-block-start: var(--failure-row-offset);
 }
 
-.task-item__action-link {
+.tasks-status__popover-container .task-item__action-link {
   display: inline-flex;
   align-items: center;
   gap: var(--action-link-gap);
@@ -228,7 +232,7 @@
     color 0.15s ease;
 }
 
-.task-item__action-link:hover {
+.tasks-status__popover-container .task-item__action-link:hover {
   background: var(--numen-raised);
   color: var(--numen-ink);
 }

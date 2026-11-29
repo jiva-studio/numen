@@ -56,6 +56,12 @@ shared_go_lib: &shared_go_lib
   - libs/shared/**
 rerank_lib: &rerank_lib
   - libs/shared/rerank/**
+identity_lib: &identity_lib
+  - libs/shared/identity/**
+syncprotocol_lib: &syncprotocol_lib
+  - libs/shared/syncprotocol/**
+result_lib: &result_lib
+  - libs/shared/result/**
 sdk_ts_lib: &sdk_ts_lib
   - libs/plugin/sdk-ts/**
 ui_lib: &ui_lib
@@ -75,6 +81,7 @@ go_base: &go_base
   - *go_rules
   - *protocol_lib
   - *rerank_lib
+  - *identity_lib
   - *atomicfile_lib
   - *notes_lib
   - *core_lib
@@ -124,6 +131,7 @@ protocol:
   - *node_lock
   - *protocol_lib
   - *rerank_lib
+  - *syncprotocol_lib
   - .github/workflows/go.yml
   - '!**/*.md'
 sdk_go:
@@ -132,6 +140,7 @@ sdk_go:
   - *go_rules
   - *protocol_lib
   - *rerank_lib
+  - *identity_lib
   - *atomicfile_lib
   - *notes_lib
   - *sdk_go_lib
@@ -182,6 +191,7 @@ desktop_fe:
   - *node_lock
   - *ts_config
   - *protocol_lib
+  - *result_lib
   - *sdk_ts_lib
   - *ui_lib
   - *shell_lib
@@ -201,6 +211,7 @@ mobile_fe:
   - *node_lock
   - *ts_config
   - *protocol_lib
+  - *result_lib
   - *ui_lib
   - *client_lib
   - .github/actions/build-ui/**
@@ -223,6 +234,7 @@ plugin_stories:
   - *node_lock
   - tsconfig.base.json
   - *protocol_lib
+  - *result_lib
   - *sdk_ts_lib
   - *ui_lib
   - .github/actions/build-ui/**
@@ -259,7 +271,7 @@ docs:
   - *docs_sources
   - .github/actions/deploy-bunny/**
   - .github/workflows/docs.yml
-# The story names the manual and the landing page hold, and the trees they are held against.
+# The manual's generated pages, and the screenshots the stories declare with the files they write.
 references:
   - *ci_router
   - *node_lock
@@ -268,9 +280,11 @@ references:
   - libs/ui/components/src/**
   - libs/ui/workbench/src/**
   - apps/desktop/flashcards/src/**
+  - apps/landing/src/assets/**
+  - plugins/*/screenshots/**
   - plugins/themes-presets/themes/**
   - tools/ci-stories/**
-  - apps/landing/tools/**
+  - tools/shoot/**
 
 # ---------------------------------------------------------------- Repository
 
@@ -329,7 +343,10 @@ mutation_tool:
   - *ci_router
   - .github/workflows/checks.yml
   - tools/ci-mutation/**
+  - tools/ci-coverage/**
+  - tools/shared/plugin-quality.mjs
   - .github/workflows/mutation.yml
+  - .github/workflows/coverage.yml
 
 # Every changed file, for the end-to-end selection.
 files:

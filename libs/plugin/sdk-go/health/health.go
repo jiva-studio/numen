@@ -15,8 +15,15 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/internal/transport"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+)
+
+// MaxTextLength is the most characters the host accepts in the text of an item; MaxDetailLength the most in its detail.
+const (
+	MaxTextLength   = 120
+	MaxDetailLength = 500
 )
 
 // Severity is how bad an item is.
@@ -73,20 +80,19 @@ type Client struct {
 	rpc numenv1connect.PluginHealthServiceClient
 }
 
-// NewClient returns the client of the host at the endpoint, sending its calls with hostcall.HTTPClient.
+// NewClient returns the client of the host at the endpoint, sending its calls with the default HTTP client.
 func NewClient(endpoint hostcall.Endpoint) *Client {
-	return NewClientOver(hostcall.HTTPClient(), endpoint)
+	return newClientOver(transport.GetHTTPClient(), endpoint)
 }
 
-// NewClientOver returns the client of the host at the endpoint, sending its calls with httpClient.
-func NewClientOver(httpClient connect.HTTPClient, endpoint hostcall.Endpoint) *Client {
-	return &Client{rpc: numenv1connect.NewPluginHealthServiceClient(httpClient, endpoint.BaseURL, endpoint.Options()...)}
+func newClientOver(httpClient connect.HTTPClient, endpoint hostcall.Endpoint) *Client {
+	return &Client{rpc: numenv1connect.NewPluginHealthServiceClient(httpClient, endpoint.BaseURL, transport.BuildOptions(endpoint)...)}
 }
 
 // NewClientFromEnv returns the client of the host the process was started for. It returns
 // hostcall.ErrNoHost where the environment names none.
 func NewClientFromEnv() (*Client, error) {
-	endpoint, err := hostcall.FromEnv()
+	endpoint, err := hostcall.ReadEnv()
 	if err != nil {
 		return nil, err
 	}

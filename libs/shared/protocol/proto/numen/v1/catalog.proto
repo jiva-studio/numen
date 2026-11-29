@@ -3,6 +3,7 @@ syntax = "proto3";
 package numen.v1;
 
 import "numen/v1/manifest.proto";
+import "numen/v1/shared.proto";
 
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
 
@@ -11,10 +12,12 @@ option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen
 service CatalogService {
   // ListCatalog lists the entries of every source, one for each plugin id.
   rpc ListCatalog(ListCatalogRequest) returns (ListCatalogResponse);
-  // GetCatalogEntry returns the entry of one plugin.
   rpc GetCatalogEntry(GetCatalogEntryRequest) returns (GetCatalogEntryResponse);
-  // FindCatalogEntryByTabKind returns the entry of the plugin that provides a kind of tab.
   rpc FindCatalogEntryByTabKind(FindCatalogEntryByTabKindRequest) returns (FindCatalogEntryByTabKindResponse);
+  // GetCatalogReadme returns the README.md that the folder of an installed plugin holds, whether the plugin is
+  // enabled or not. A plugin that is not installed, or whose folder holds none, answers an empty text. No plugin
+  // is started.
+  rpc GetCatalogReadme(GetCatalogReadmeRequest) returns (GetCatalogReadmeResponse);
 }
 
 // CatalogState is the status of a plugin in the application.
@@ -45,7 +48,6 @@ message CatalogEntry {
   string description = 4;
   string category = 5;
   ManifestContributes contributes = 6;
-  // source names the source the entry comes from.
   string source = 7;
   CatalogState state = 8;
   // incompatibility is why the application cannot run the plugin, and detail states the
@@ -73,10 +75,18 @@ message GetCatalogEntryRequest {
 }
 
 message GetCatalogEntryResponse {
-  // error is set when no entry is returned.
-  CatalogErrorCode error = 1;
+  ErrorCode error = 1;
   CatalogEntry entry = 2;
   repeated CatalogSourceError source_errors = 3;
+}
+
+message GetCatalogReadmeRequest {
+  string id = 1;
+}
+
+message GetCatalogReadmeResponse {
+  // The text of README.md, empty where there is none.
+  string text = 1;
 }
 
 message FindCatalogEntryByTabKindRequest {
@@ -84,16 +94,7 @@ message FindCatalogEntryByTabKindRequest {
 }
 
 message FindCatalogEntryByTabKindResponse {
-  // error is set when no entry is returned.
-  CatalogErrorCode error = 1;
+  ErrorCode error = 1;
   CatalogEntry entry = 2;
   repeated CatalogSourceError source_errors = 3;
-}
-
-// CatalogErrorCode is why a call was served without an entry.
-enum CatalogErrorCode {
-  // CATALOG_ERROR_CODE_UNSPECIFIED is a call that was served in full.
-  CATALOG_ERROR_CODE_UNSPECIFIED = 0;
-  // CATALOG_ERROR_CODE_NOT_FOUND is no plugin of the id, or none providing the kind of tab.
-  CATALOG_ERROR_CODE_NOT_FOUND = 1;
 }

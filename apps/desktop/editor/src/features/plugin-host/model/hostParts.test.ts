@@ -1,6 +1,6 @@
 /** The small parts the window makes the host of its plugins from. */
 import { describe, expect, it, vi } from 'vitest'
-import { ReportedError } from '@/shared/api/errors'
+import { ReportedError } from '@numen/result'
 import { ref } from 'vue'
 import { SLOT, type ProcessHost } from '@numen/plugin-loader'
 import type { Command } from '@/entities/command'
@@ -19,7 +19,7 @@ import {
 import { createHostPort } from './hostPort'
 import {
   createPluginSettingsAccessor,
-  createRowChangeSubscriber,
+  createRowChangeWatcher,
   createWindowPluginStatus,
 } from './pluginSettings'
 import { createNoteKindReader } from './window/createNoteKindReader'
@@ -147,6 +147,7 @@ describe('the facts of the window the conditions read', () => {
         appCommands: [],
         getTarget: () => one,
         isPaletteOpen: () => isPaletteOpen,
+        getVaultFlags: () => ({}),
       }).getValues()
 
     expect(read(target({}), true)).toStrictEqual({
@@ -155,6 +156,7 @@ describe('the facts of the window the conditions read', () => {
       'window.isTabOpen': true,
       'window.isFieldFocused': false,
       'window.isPaletteOpen': true,
+      'vault.flags': {},
     })
     expect(
       read(target({ vault: { id: '', name: '' }, tab: '', isReady: false }), false),
@@ -169,7 +171,7 @@ describe('the facts of the window the conditions read', () => {
 describe('the kind of the note at a path', () => {
   it('is its type and properties, and no type where the vault files none', async () => {
     const read = createNoteKindReader({
-      fileKinds: (paths: readonly string[]) =>
+      readFileKinds: (paths: readonly string[]) =>
         Promise.resolve(
           new Map(
             paths.includes('talk.md')
@@ -317,7 +319,7 @@ describe('the search menu, host parts, host port and row change subscriber', () 
     expect(status.state.isEnabled('md.on')).toBe(true)
 
     const onRowChange = vi.fn()
-    createRowChangeSubscriber(rest as never)(onRowChange)
+    createRowChangeWatcher(rest as never)(onRowChange)
     const accessor = createPluginSettingsAccessor(rest as never, vi.fn())
     expect(accessor.getSetting('md.off', 'enabled')).toBe(false)
 

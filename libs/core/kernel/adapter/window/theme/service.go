@@ -4,7 +4,6 @@ package theme
 import (
 	"context"
 	"errors"
-	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -57,7 +56,7 @@ func (s *Service) ListThemes(
 	}
 	return connect.NewResponse(&v1.ListThemesResponse{
 		Themes:               items,
-		Applied:              answer.Applied,
+		AppliedTheme:         answer.Applied,
 		Mode:                 wire.ConvertModeToWire(answer.Appearance.Mode),
 		InterfaceScale:       answer.Appearance.InterfaceScale,
 		TextScale:            answer.Appearance.TextScale,
@@ -78,7 +77,7 @@ func (s *Service) ReadTheme(
 ) (*connect.Response[v1.ReadThemeResponse], error) {
 	text, err := s.readTheme.Execute(req.Msg.GetName())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, wire.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.ReadThemeResponse{Css: text}), nil
 }
@@ -89,13 +88,13 @@ func (s *Service) WriteAppearance(
 	_ context.Context,
 	req *connect.Request[v1.WriteAppearanceRequest],
 ) (*connect.Response[v1.WriteAppearanceResponse], error) {
-	respond := func(reason string) (*connect.Response[v1.WriteAppearanceResponse], error) {
-		return connect.NewResponse(&v1.WriteAppearanceResponse{Error: reason}), nil
+	respond := func(code v1.ErrorCode, reason string) (*connect.Response[v1.WriteAppearanceResponse], error) {
+		return connect.NewResponse(&v1.WriteAppearanceResponse{Error: code, Detail: reason}), nil
 	}
 
 	name := req.Msg.GetName()
 	if req.Msg.GetMode() == v1.Mode_MODE_UNSPECIFIED {
-		return respond(name + ": which half of a pair to read was not said")
+		return respond(v1.ErrorCode_ERROR_CODE_INVALID, name+": which half of a pair to read was not said")
 	}
 	selected := themedomain.Appearance{
 		ThemeName:      name,
@@ -104,7 +103,7 @@ func (s *Service) WriteAppearance(
 		TextScale:      req.Msg.GetTextScale(),
 	}
 	if err := s.writeAppearance.Execute(selected); err != nil {
-		return respond(err.Error())
+		return respond(v1.ErrorCode_ERROR_CODE_INTERNAL, err.Error())
 	}
 	return connect.NewResponse(&v1.WriteAppearanceResponse{}), nil
 }
@@ -119,54 +118,11 @@ func (s *Service) WatchThemes(
 	_ *connect.Request[v1.WatchThemesRequest],
 	stream *connect.ServerStream[v1.WatchThemesResponse],
 ) error {
-	// The request context belongs to the process and does not reflect whether the page that opened the
-	// stream is still open. A failed write of an empty report is how a gone client is detected.
-	watching, stop := context.WithCancel(ctx)
-	var (
-		sending sync.Mutex
-		isOver  bool
-		keeping sync.WaitGroup
-		gone    = make(chan error, 1)
-	)
-	// A write to the stream after this handler returned panics inside net/http. The stream is
-	// closed to writes and the keepalive has ended before the handler returns.
-	defer func() {
-		stop()
-		sending.Lock()
-		isOver = true
-		sending.Unlock()
-		keeping.Wait()
-	}()
-	send := func(names []string) error {
-		sending.Lock()
-		defer sending.Unlock()
-		if isOver {
-			return context.Canceled
-		}
-		return stream.Send(&v1.WatchThemesResponse{Names: names})
-	}
-	keeping.Go(func() {
-		repeat := time.NewTicker(s.keepalive)
-		defer repeat.Stop()
-		for {
-			select {
-			case <-watching.Done():
-				return
-			case <-repeat.C:
-				if err := send(nil); err != nil {
-					gone <- err
-					stop()
-					return
-				}
-			}
-		}
+	err := wire.RunWatch(ctx, stream, s.keepalive, nil, func(ctx context.Context, send func(*v1.WatchThemesResponse) error) error {
+		return s.watchThemes.Execute(ctx, func(names []string) error {
+			return send(&v1.WatchThemesResponse{Names: names})
+		})
 	})
-	err := s.watchThemes.Execute(watching, send)
-	select {
-	case failed := <-gone:
-		return failed
-	default:
-	}
 	if errors.Is(err, themeusecase.ErrWatchUnavailable) {
 		return connect.NewError(connect.CodeUnavailable, err)
 	}

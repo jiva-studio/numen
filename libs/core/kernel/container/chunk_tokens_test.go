@@ -14,7 +14,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 
 	"connectrpc.com/connect"
 
@@ -42,7 +41,7 @@ type chunkingPlugin struct {
 func (*chunkingPlugin) Configure(
 	_ context.Context, _ *connect.Request[v1.ConfigureRequest],
 ) (*connect.Response[v1.ConfigureResponse], error) {
-	return connect.NewResponse(&v1.ConfigureResponse{Success: true}), nil
+	return connect.NewResponse(&v1.ConfigureResponse{}), nil
 }
 
 func (p *chunkingPlugin) DescribeSearchSource(
@@ -90,7 +89,7 @@ func openChunkingConfig(t *testing.T, tokens int32) (container.TestInstallation,
 		t.Fatal(err)
 	}
 	cmd := wiretest.StartSleepProcess(t)
-	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.Discovered, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		return cmd.Process, wiretest.GetReadyOutput(port), nil
 	})
 	return container.NewTestInstallation(container.Config{
@@ -243,9 +242,9 @@ func TestEverySiteThatChunksNotesUsesTheSizeThePluginReports(t *testing.T) {
 	if got := opener.GetScan().Cut.Sizes.Limit; got != limit {
 		t.Errorf("the scan of VaultOpenerWith cuts at %d characters, want %d", got, limit)
 	}
-	refresh, isRefresh := opener.GetRefresh().(vault.Refresh)
+	refresh, isRefresh := opener.GetRefresh().(indexing.Refresh)
 	if !isRefresh {
-		t.Fatalf("the opener refreshes through %T, want vault.Refresh", opener.GetRefresh())
+		t.Fatalf("the opener refreshes through %T, want indexing.Refresh", opener.GetRefresh())
 	}
 	if got := refresh.Cut.Sizes.Limit; got != limit {
 		t.Errorf("the refresh of VaultOpenerWith cuts at %d characters, want %d", got, limit)
@@ -276,7 +275,7 @@ func TestTheNotesUpdateIndexAndReadWholeVaultSaveAreRecordedAtTheSizeThePluginRe
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := read.Execute(t.Context(), v, indexing.Reporting{}); err != nil {
+	if _, err := read.Execute(t.Context(), v, indexing.ReadCallbacks{}); err != nil {
 		t.Fatal(err)
 	}
 

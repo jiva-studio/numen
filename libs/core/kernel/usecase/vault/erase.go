@@ -9,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
@@ -23,14 +22,14 @@ type EraseConfirmation interface {
 // vault's identity.
 type Erase struct {
 	identity   vaultport.VaultIdentity
-	trash      machineport.Trash
+	trash      Trash
 	unregister Unregister
 }
 
 // NewErase creates an Erase from the vault identity reader, the trash, and the
 // Unregister that removes the vault from the list, the same one used for every
 // other vault unregistration.
-func NewErase(identity vaultport.VaultIdentity, trash machineport.Trash, unregister Unregister) Erase {
+func NewErase(identity vaultport.VaultIdentity, trash Trash, unregister Unregister) Erase {
 	return Erase{identity: identity, trash: trash, unregister: unregister}
 }
 
@@ -42,18 +41,18 @@ type EraseResult struct {
 }
 
 type EraseByName struct {
-	find  VaultFinding
-	erase Erase
+	lookup vaultport.VaultLookup
+	erase  Erase
 }
 
 // NewEraseByName creates the use case that resolves the vault with find and erases it with erase.
-func NewEraseByName(find VaultFinding, erase Erase) EraseByName {
-	return EraseByName{find: find, erase: erase}
+func NewEraseByName(lookup vaultport.VaultLookup, erase Erase) EraseByName {
+	return EraseByName{lookup: lookup, erase: erase}
 }
 
 // ExecuteByName resolves the vault, asks for confirmation when confirm is non-nil, and erases the vault.
 func (u EraseByName) ExecuteByName(ctx context.Context, nameOrPath string, confirm EraseConfirmation) (EraseResult, error) {
-	v, err := u.find(nameOrPath)
+	v, err := vaultdomain.FindByName(nameOrPath, u.lookup.FindVault)
 	if err != nil {
 		return EraseResult{}, err
 	}
@@ -95,7 +94,7 @@ func (u Erase) Execute(ctx context.Context, v domain.Vault) (EraseResult, error)
 		return EraseResult{}, domain.NewDetailError(fmt.Sprintf("%s is no longer the vault %s; the folder is not moved to the trash", v.Path, v.Name), vaultdomain.ErrUnreadable)
 	}
 
-	if err := u.trash.Trash(v.Path); err != nil {
+	if err := u.trash.MoveToTrash(v.Path); err != nil {
 		return EraseResult{}, fmt.Errorf("%s cannot be moved to the trash: %w", v.Path, err)
 	}
 	return EraseResult{IsTrashed: true}, u.unregister.Execute(ctx, v)

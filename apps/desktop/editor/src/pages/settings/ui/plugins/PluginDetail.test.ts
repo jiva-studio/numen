@@ -2,7 +2,7 @@ import type { Component } from 'vue'
 import type { JsonObject } from '@/shared/api/json'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type DOMWrapper } from '@vue/test-utils'
 import { NumberField, Select, Slider, Switch } from '@numen/ui'
 import PluginDetail from './PluginDetail.vue'
 import SettingRow from '../setting-row/SettingRow.vue'
@@ -35,6 +35,7 @@ const createDetail = (
   platform?: string,
   attachTo?: HTMLElement,
   health: readonly PluginHealthItem[] = [],
+  getReadme?: (pluginId: string) => Promise<string>,
 ) => {
   const recordedWrites: SettingEdit[] = []
   const retryPlugin = vi.fn()
@@ -49,6 +50,7 @@ const createDetail = (
     retryPlugin,
     plugins: ref([plugin]),
     ...(platform ? { getPlatform: () => platform } : {}),
+    ...(getReadme ? { getReadme } : {}),
   })
   const wrapper = mount(PluginDetail, {
     props: {
@@ -269,13 +271,16 @@ describe('PluginDetail', () => {
     ])
   })
 
-  it('says there is nothing to set up for a plugin without settings, and keeps its switch', () => {
+  it('opens a plugin without settings on About, with no Settings tab, and keeps its switch', () => {
     const plugin = createPluginInfo('test.empty', 'Empty Plugin')
     const { wrapper } = createDetail(plugin)
 
     expect(wrapper.get('h2').text()).toBe('Empty Plugin')
     expect(wrapper.findComponent(Switch).exists()).toBe(true)
-    expect(wrapper.get('[role="tabpanel"]').text()).toBe(words.noSettings)
+    expect(wrapper.findAll('[role="tab"]').map((one) => one.text())).not.toContain(
+      words.pluginTabs.settings,
+    )
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe(words.pluginTabs.about)
   })
 
   it('puts the back button first, above the title', () => {
@@ -285,17 +290,17 @@ describe('PluginDetail', () => {
   })
 
   it('opens on Settings and draws the README on About without its title and comments', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        headers: { get: () => 'text/markdown' },
-        text: async () =>
-          '# Super Engine\n\nShort summary line.\n\n<!-- more -->\n\nDetailed documentation body.',
-      })),
-    )
     const { wrapper } = createDetail(
-      createPluginInfo('a', 'Super Engine', { description: 'Fallback' }),
+      createPluginInfo('a', 'Super Engine', {
+        description: 'Fallback',
+        settings: [{ key: 'zoom', type: 'number', title: 'Zoom', description: '', default: 3 }],
+      }),
+      {},
+      undefined,
+      undefined,
+      [],
+      async () =>
+        '# Super Engine\n\nShort summary line.\n\n<!-- more -->\n\nDetailed documentation body.',
     )
     await flushPromises()
 
@@ -760,6 +765,48 @@ describe('the settings views of a plugin', () => {
   })
 })
 
+describe('the tab a plugin contributes to its page', () => {
+  const Card = defineComponent({ template: '<section class="view-card">Vaults card</section>' })
+  const mountSync = () => {
+    const plugin = createPluginInfo('sync.plugin', 'Sync', {
+      settings: [{ key: 'on', type: 'boolean', title: 'Switched', description: '', default: true }],
+      settingsTabs: [{ id: 'sync', title: 'Sync' }],
+      settingsViews: [{ id: 'vaults', title: 'Vaults', tab: 'sync' }],
+    })
+    const installation = createInstallation({
+      getSettingsViews: () => new Map([['vaults', { component: Card }]]),
+      plugins: ref([plugin]),
+    })
+    return mount(PluginDetail, {
+      props: {
+        settings: installation.settings,
+        manager: installation.plugin,
+        connections: installation.connections,
+        plugin,
+      },
+    })
+  }
+
+  it('is listed right after Settings on the plugin page tab strip', () => {
+    const labels = mountSync()
+      .findAll('[role="tab"]')
+      .map((one) => one.text())
+
+    expect(labels.slice(0, 2)).toStrictEqual(['Settings', 'Sync'])
+  })
+
+  it('draws its views with no card around them and not the rows', async () => {
+    const wrapper = mountSync()
+    expect(wrapper.find('.view-card').exists()).toBe(false)
+
+    await wrapper.findAll('[role="tab"]')[1]?.trigger('click')
+
+    const card = wrapper.get('.view-card')
+    expect(card.element.closest('.settings-card')).toBeNull()
+    expect(wrapper.text()).not.toContain('Switched')
+  })
+})
+
 describe('the data of a plugin', () => {
   const TRANSCRIBER = createPluginInfo('test.transcriber', 'Transcriber')
 
@@ -995,5 +1042,107 @@ describe('the choice to discover the connections of a plugin', () => {
     expect(recordedWrites.map((one) => [one.at, JSON.parse(one.value)])).toStrictEqual([
       [['org.example.chat', 'discover'], { agents: true }],
     ])
+  })
+})
+
+describe('PluginDetail setting groups', () => {
+  const toggle = (key: string, group?: string): PluginSettingInfo => ({
+    key,
+    type: 'boolean',
+    title: key,
+    description: '',
+    default: false,
+    ...(group ? { group } : {}),
+  })
+  const namesIn = (root: Pick<DOMWrapper<Element>, 'findAllComponents'> | undefined): string[] =>
+    (root?.findAllComponents(SettingRow) ?? []).map((one: { props(key: string): unknown }) =>
+      String(one.props('name')),
+    )
+  const settingGroups = [
+    { id: 'look', title: 'Look' },
+    { id: 'feel', title: 'Feel' },
+  ]
+
+  it('draws each group as an island under its title, in the order of the groups', () => {
+    const plugin = createPluginInfo('test.plugin', 'Super Engine', {
+      settingGroups,
+      settings: [toggle('a', 'feel'), toggle('b', 'look'), toggle('c', 'feel')],
+    })
+    const { wrapper } = createDetail(plugin)
+
+    const islands = wrapper.findAll('section.island-card')
+    expect(islands.map((one) => one.get('h3').text())).toStrictEqual(['Look', 'Feel'])
+    expect(namesIn(islands[0])).toStrictEqual(['b'])
+    expect(namesIn(islands[1])).toStrictEqual(['a', 'c'])
+  })
+
+  it('keeps the settings of no group in a card without a heading above the islands', () => {
+    const plugin = createPluginInfo('test.plugin', 'Super Engine', {
+      settingGroups,
+      settings: [toggle('a', 'look'), toggle('plain')],
+    })
+    const { wrapper } = createDetail(plugin)
+
+    const card = wrapper.get('.settings-card')
+    expect(namesIn(card)).toStrictEqual(['plain'])
+    expect(card.find('h3').exists()).toBe(false)
+    expect(card.element.compareDocumentPosition(wrapper.get('section.island-card').element)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+
+  it('draws no card when every setting names a group', () => {
+    const plugin = createPluginInfo('test.plugin', 'Super Engine', {
+      settingGroups,
+      settings: [toggle('a', 'look')],
+    })
+    const { wrapper } = createDetail(plugin)
+
+    expect(wrapper.find('.settings-card').exists()).toBe(false)
+    expect(wrapper.findAll('section.island-card')).toHaveLength(1)
+  })
+
+  it('draws no card when the only ungrouped setting is the slots', () => {
+    const slots: PluginSettingInfo = {
+      key: 'slots',
+      type: 'slots',
+      title: 'Slots',
+      description: '',
+      default: [],
+    }
+    const plugin = createPluginInfo('test.plugin', 'Super Engine', {
+      settingGroups,
+      settings: [slots, toggle('a', 'look')],
+    })
+    const { wrapper } = createDetail(plugin)
+
+    expect(wrapper.find('.settings-card').exists()).toBe(false)
+    expect(wrapper.findAll('section.island-card')).toHaveLength(1)
+  })
+
+  it('draws no island for a group whose settings are all hidden', () => {
+    const hidden: PluginSettingInfo = {
+      ...toggle('a', 'look'),
+      isShown: false,
+    }
+    const plugin = createPluginInfo('test.plugin', 'Super Engine', {
+      settingGroups,
+      settings: [hidden, toggle('b', 'feel')],
+    })
+    const { wrapper } = createDetail(plugin)
+
+    expect(wrapper.findAll('section.island-card h3').map((one) => one.text())).toStrictEqual([
+      'Feel',
+    ])
+  })
+
+  it('draws no island when the plugin declares no group', () => {
+    const plugin = createPluginInfo('test.plugin', 'Super Engine', {
+      settings: [toggle('a'), toggle('b')],
+    })
+    const { wrapper } = createDetail(plugin)
+
+    expect(wrapper.find('section.island-card').exists()).toBe(false)
+    expect(wrapper.get('.settings-card').findAllComponents(SettingRow)).toHaveLength(2)
   })
 })

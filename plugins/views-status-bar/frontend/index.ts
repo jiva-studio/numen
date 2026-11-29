@@ -8,7 +8,7 @@ import {
   SLOT,
   type HostServices,
   type PluginContext,
-  type Caught,
+  formatErrorMessage,
 } from '@numen/plugin-sdk'
 import { runInBackground } from '@numen/ui'
 import { useSlotEntries } from './model/useSlotEntries'
@@ -19,8 +19,8 @@ export const STATUS_BAR_VIEW = 'bar'
 
 function createStatusBarView(host: Pick<HostServices, 'ui'>) {
   const { slots, commands } = host.ui
-  const reportError = (error: Caught): void =>
-    host.ui.notices.show(error instanceof Error ? error.message : String(error), 'error')
+  const reportError = (error: unknown): void =>
+    host.ui.notices.show(formatErrorMessage(error), 'error')
   return defineComponent({
     name: 'StatusBarView',
     setup: () => {

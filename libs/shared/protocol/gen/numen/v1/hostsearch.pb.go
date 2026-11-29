@@ -21,91 +21,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// HostSearchErrorCode is why a call on the search index was refused. The zero
-// value means it was not.
-type HostSearchErrorCode int32
-
-const (
-	HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED HostSearchErrorCode = 0
-	// The host is showing no vault.
-	HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_VAULT HostSearchErrorCode = 1
-	// The installation has no search source.
-	HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_MODEL HostSearchErrorCode = 2
-	// The recipe is not the one of the model in use.
-	HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_RECIPE_MISMATCH HostSearchErrorCode = 3
-	// The floor is not a cosine similarity above zero and at most one.
-	HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_INVALID_FLOOR HostSearchErrorCode = 4
-	// The call names more texts, or longer ones, than one call embeds.
-	HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_LIMIT_EXCEEDED HostSearchErrorCode = 5
-	// The embedding model could not answer.
-	HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_EMBEDDING_FAILED HostSearchErrorCode = 6
-	// A query vector has a dimension count other than the one of the vectors in the index.
-	HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_INVALID_QUERY HostSearchErrorCode = 7
-	// The plugin started no search with the id, or it was removed or expired.
-	HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_SEARCH_NOT_FOUND HostSearchErrorCode = 10
-	// The most searches kept are all running.
-	HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_TOO_MANY_SEARCHES HostSearchErrorCode = 11
-	// The page token is not one of this search.
-	HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_INVALID_PAGE_TOKEN HostSearchErrorCode = 12
-)
-
-// Enum value maps for HostSearchErrorCode.
-var (
-	HostSearchErrorCode_name = map[int32]string{
-		0:  "HOST_SEARCH_ERROR_CODE_UNSPECIFIED",
-		1:  "HOST_SEARCH_ERROR_CODE_NO_VAULT",
-		2:  "HOST_SEARCH_ERROR_CODE_NO_MODEL",
-		3:  "HOST_SEARCH_ERROR_CODE_RECIPE_MISMATCH",
-		4:  "HOST_SEARCH_ERROR_CODE_INVALID_FLOOR",
-		5:  "HOST_SEARCH_ERROR_CODE_LIMIT_EXCEEDED",
-		6:  "HOST_SEARCH_ERROR_CODE_EMBEDDING_FAILED",
-		7:  "HOST_SEARCH_ERROR_CODE_INVALID_QUERY",
-		10: "HOST_SEARCH_ERROR_CODE_SEARCH_NOT_FOUND",
-		11: "HOST_SEARCH_ERROR_CODE_TOO_MANY_SEARCHES",
-		12: "HOST_SEARCH_ERROR_CODE_INVALID_PAGE_TOKEN",
-	}
-	HostSearchErrorCode_value = map[string]int32{
-		"HOST_SEARCH_ERROR_CODE_UNSPECIFIED":        0,
-		"HOST_SEARCH_ERROR_CODE_NO_VAULT":           1,
-		"HOST_SEARCH_ERROR_CODE_NO_MODEL":           2,
-		"HOST_SEARCH_ERROR_CODE_RECIPE_MISMATCH":    3,
-		"HOST_SEARCH_ERROR_CODE_INVALID_FLOOR":      4,
-		"HOST_SEARCH_ERROR_CODE_LIMIT_EXCEEDED":     5,
-		"HOST_SEARCH_ERROR_CODE_EMBEDDING_FAILED":   6,
-		"HOST_SEARCH_ERROR_CODE_INVALID_QUERY":      7,
-		"HOST_SEARCH_ERROR_CODE_SEARCH_NOT_FOUND":   10,
-		"HOST_SEARCH_ERROR_CODE_TOO_MANY_SEARCHES":  11,
-		"HOST_SEARCH_ERROR_CODE_INVALID_PAGE_TOKEN": 12,
-	}
-)
-
-func (x HostSearchErrorCode) Enum() *HostSearchErrorCode {
-	p := new(HostSearchErrorCode)
-	*p = x
-	return p
-}
-
-func (x HostSearchErrorCode) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (HostSearchErrorCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_numen_v1_hostsearch_proto_enumTypes[0].Descriptor()
-}
-
-func (HostSearchErrorCode) Type() protoreflect.EnumType {
-	return &file_numen_v1_hostsearch_proto_enumTypes[0]
-}
-
-func (x HostSearchErrorCode) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use HostSearchErrorCode.Descriptor instead.
-func (HostSearchErrorCode) EnumDescriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{0}
-}
-
 // SearchFloorSource is where the floor a search applies comes from.
 type SearchFloorSource int32
 
@@ -146,11 +61,11 @@ func (x SearchFloorSource) String() string {
 }
 
 func (SearchFloorSource) Descriptor() protoreflect.EnumDescriptor {
-	return file_numen_v1_hostsearch_proto_enumTypes[1].Descriptor()
+	return file_numen_v1_hostsearch_proto_enumTypes[0].Descriptor()
 }
 
 func (SearchFloorSource) Type() protoreflect.EnumType {
-	return &file_numen_v1_hostsearch_proto_enumTypes[1]
+	return &file_numen_v1_hostsearch_proto_enumTypes[0]
 }
 
 func (x SearchFloorSource) Number() protoreflect.EnumNumber {
@@ -159,7 +74,7 @@ func (x SearchFloorSource) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SearchFloorSource.Descriptor instead.
 func (SearchFloorSource) EnumDescriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{1}
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{0}
 }
 
 type GetEmbeddingStateRequest struct {
@@ -200,12 +115,11 @@ func (*GetEmbeddingStateRequest) Descriptor() ([]byte, []int) {
 
 type GetEmbeddingStateResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Error HostSearchErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostSearchErrorCode" json:"error,omitempty"`
+	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	// The recipe of the model in use. Every vector the host returns, and every
 	// floor it stores, is kept under it.
 	Recipe string `protobuf:"bytes,2,opt,name=recipe,proto3" json:"recipe,omitempty"`
-	// The name of the model in use.
-	Model string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	Model  string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
 	// The starting floor the plugin of the model reports, zero when it has none.
 	FloorHint float64 `protobuf:"fixed64,4,opt,name=floor_hint,json=floorHint,proto3" json:"floor_hint,omitempty"`
 	// How many chunks of the vault can carry a vector, and how many of them do
@@ -248,11 +162,11 @@ func (*GetEmbeddingStateResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *GetEmbeddingStateResponse) GetError() HostSearchErrorCode {
+func (x *GetEmbeddingStateResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *GetEmbeddingStateResponse) GetRecipe() string {
@@ -337,9 +251,8 @@ func (*GetIndexStatsRequest) Descriptor() ([]byte, []int) {
 type ExtensionStats struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The extension in lower case, without the dot. Empty for a file with none.
-	Extension string `protobuf:"bytes,1,opt,name=extension,proto3" json:"extension,omitempty"`
-	// How many sources have the extension.
-	SourceCount int64 `protobuf:"varint,2,opt,name=source_count,json=sourceCount,proto3" json:"source_count,omitempty"`
+	Extension   string `protobuf:"bytes,1,opt,name=extension,proto3" json:"extension,omitempty"`
+	SourceCount int64  `protobuf:"varint,2,opt,name=source_count,json=sourceCount,proto3" json:"source_count,omitempty"`
 	// How many chunks that can carry a vector belong to those sources.
 	ChunkCount    int64 `protobuf:"varint,3,opt,name=chunk_count,json=chunkCount,proto3" json:"chunk_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -399,7 +312,7 @@ func (x *ExtensionStats) GetChunkCount() int64 {
 
 type GetIndexStatsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Error HostSearchErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostSearchErrorCode" json:"error,omitempty"`
+	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	// The recipe, the name and the dimension count of the model in use.
 	Recipe     string `protobuf:"bytes,2,opt,name=recipe,proto3" json:"recipe,omitempty"`
 	Model      string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
@@ -450,11 +363,11 @@ func (*GetIndexStatsResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *GetIndexStatsResponse) GetError() HostSearchErrorCode {
+func (x *GetIndexStatsResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *GetIndexStatsResponse) GetRecipe() string {
@@ -566,7 +479,7 @@ func (x *EmbedTextsRequest) GetTexts() []string {
 
 type EmbedTextsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Error HostSearchErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostSearchErrorCode" json:"error,omitempty"`
+	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	// The recipe of the model that made the vectors.
 	Recipe string `protobuf:"bytes,2,opt,name=recipe,proto3" json:"recipe,omitempty"`
 	// One vector per text, in the order the texts arrived.
@@ -605,11 +518,11 @@ func (*EmbedTextsResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *EmbedTextsResponse) GetError() HostSearchErrorCode {
+func (x *EmbedTextsResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *EmbedTextsResponse) GetRecipe() string {
@@ -782,7 +695,7 @@ func (x *SimilarityRow) GetValues() []float64 {
 
 type SampleSimilaritiesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Error HostSearchErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostSearchErrorCode" json:"error,omitempty"`
+	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	// How many chunks the host sampled, and how many sources they come from.
 	ChunkCount  int32 `protobuf:"varint,2,opt,name=chunk_count,json=chunkCount,proto3" json:"chunk_count,omitempty"`
 	SourceCount int32 `protobuf:"varint,3,opt,name=source_count,json=sourceCount,proto3" json:"source_count,omitempty"`
@@ -822,11 +735,11 @@ func (*SampleSimilaritiesResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{10}
 }
 
-func (x *SampleSimilaritiesResponse) GetError() HostSearchErrorCode {
+func (x *SampleSimilaritiesResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *SampleSimilaritiesResponse) GetChunkCount() int32 {
@@ -904,7 +817,7 @@ func (x *GetBestSimilarityRequest) GetQuery() []float32 {
 
 type GetBestSimilarityResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         HostSearchErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostSearchErrorCode" json:"error,omitempty"`
+	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	Similarity    float64                `protobuf:"fixed64,2,opt,name=similarity,proto3" json:"similarity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -940,11 +853,11 @@ func (*GetBestSimilarityResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *GetBestSimilarityResponse) GetError() HostSearchErrorCode {
+func (x *GetBestSimilarityResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *GetBestSimilarityResponse) GetSimilarity() float64 {
@@ -958,8 +871,7 @@ type FindNearestChunksRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Place  *SearchPlace           `protobuf:"bytes,1,opt,name=place,proto3" json:"place,omitempty"`
 	Vector []float32              `protobuf:"fixed32,2,rep,packed,name=vector,proto3" json:"vector,omitempty"`
-	// The most chunks to answer.
-	Limit int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	Limit  int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	// The kinds of source to search, "note" or "file". Empty means every kind.
 	Kinds []string `protobuf:"bytes,4,rep,name=kinds,proto3" json:"kinds,omitempty"`
 	// Limits the search to the sources whose path starts with it, relative to the vault.
@@ -1044,7 +956,7 @@ func (x *FindNearestChunksRequest) GetFloor() float64 {
 
 type FindNearestChunksResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Error HostSearchErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostSearchErrorCode" json:"error,omitempty"`
+	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	// Nearest first. The score is the cosine similarity.
 	Matches       []*ChunkMatch `protobuf:"bytes,2,rep,name=matches,proto3" json:"matches,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1081,11 +993,11 @@ func (*FindNearestChunksResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{14}
 }
 
-func (x *FindNearestChunksResponse) GetError() HostSearchErrorCode {
+func (x *FindNearestChunksResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *FindNearestChunksResponse) GetMatches() []*ChunkMatch {
@@ -1141,7 +1053,7 @@ func (x *GetSearchFloorRequest) GetRecipe() string {
 
 type GetSearchFloorResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Error HostSearchErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostSearchErrorCode" json:"error,omitempty"`
+	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	// The floor a search applies when its query names none.
 	Floor  float64           `protobuf:"fixed64,2,opt,name=floor,proto3" json:"floor,omitempty"`
 	Source SearchFloorSource `protobuf:"varint,3,opt,name=source,proto3,enum=numen.v1.SearchFloorSource" json:"source,omitempty"`
@@ -1185,11 +1097,11 @@ func (*GetSearchFloorResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{16}
 }
 
-func (x *GetSearchFloorResponse) GetError() HostSearchErrorCode {
+func (x *GetSearchFloorResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *GetSearchFloorResponse) GetFloor() float64 {
@@ -1283,7 +1195,7 @@ func (x *SetSearchFloorRequest) GetFloor() float64 {
 
 type SetSearchFloorResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         HostSearchErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostSearchErrorCode" json:"error,omitempty"`
+	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1318,149 +1230,11 @@ func (*SetSearchFloorResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{18}
 }
 
-func (x *SetSearchFloorResponse) GetError() HostSearchErrorCode {
+func (x *SetSearchFloorResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
-}
-
-type HostSearchServiceSearchTextRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Query string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
-	// Maximum search results to return. Zero means the number the host chooses.
-	Limit int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
-	// The kinds of source to search, "note" or "file". Empty means every kind.
-	Kinds []string `protobuf:"bytes,3,rep,name=kinds,proto3" json:"kinds,omitempty"`
-	// Limits the search to the sources whose path starts with it, relative to the
-	// vault, in either Unicode form (NFC or NFD). The index applies it, so the
-	// limit counts search results under the prefix.
-	// Empty means the whole vault.
-	PathPrefix string `protobuf:"bytes,4,opt,name=path_prefix,json=pathPrefix,proto3" json:"path_prefix,omitempty"`
-	// Maximum search results of one source. Zero or less means three; above
-	// the limit means the limit.
-	ResultsPerSource int32 `protobuf:"varint,5,opt,name=results_per_source,json=resultsPerSource,proto3" json:"results_per_source,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *HostSearchServiceSearchTextRequest) Reset() {
-	*x = HostSearchServiceSearchTextRequest{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[19]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HostSearchServiceSearchTextRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HostSearchServiceSearchTextRequest) ProtoMessage() {}
-
-func (x *HostSearchServiceSearchTextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[19]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use HostSearchServiceSearchTextRequest.ProtoReflect.Descriptor instead.
-func (*HostSearchServiceSearchTextRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{19}
-}
-
-func (x *HostSearchServiceSearchTextRequest) GetQuery() string {
-	if x != nil {
-		return x.Query
-	}
-	return ""
-}
-
-func (x *HostSearchServiceSearchTextRequest) GetLimit() int32 {
-	if x != nil {
-		return x.Limit
-	}
-	return 0
-}
-
-func (x *HostSearchServiceSearchTextRequest) GetKinds() []string {
-	if x != nil {
-		return x.Kinds
-	}
-	return nil
-}
-
-func (x *HostSearchServiceSearchTextRequest) GetPathPrefix() string {
-	if x != nil {
-		return x.PathPrefix
-	}
-	return ""
-}
-
-func (x *HostSearchServiceSearchTextRequest) GetResultsPerSource() int32 {
-	if x != nil {
-		return x.ResultsPerSource
-	}
-	return 0
-}
-
-type HostSearchServiceSearchTextResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Error HostSearchErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostSearchErrorCode" json:"error,omitempty"`
-	// Matching search results, best first, at most results_per_source of one
-	// source.
-	Results       []*SearchResult `protobuf:"bytes,2,rep,name=results,proto3" json:"results,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *HostSearchServiceSearchTextResponse) Reset() {
-	*x = HostSearchServiceSearchTextResponse{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[20]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HostSearchServiceSearchTextResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HostSearchServiceSearchTextResponse) ProtoMessage() {}
-
-func (x *HostSearchServiceSearchTextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[20]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use HostSearchServiceSearchTextResponse.ProtoReflect.Descriptor instead.
-func (*HostSearchServiceSearchTextResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{20}
-}
-
-func (x *HostSearchServiceSearchTextResponse) GetError() HostSearchErrorCode {
-	if x != nil {
-		return x.Error
-	}
-	return HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
-}
-
-func (x *HostSearchServiceSearchTextResponse) GetResults() []*SearchResult {
-	if x != nil {
-		return x.Results
-	}
-	return nil
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 type StartSearchRequest struct {
@@ -1477,7 +1251,7 @@ type StartSearchRequest struct {
 
 func (x *StartSearchRequest) Reset() {
 	*x = StartSearchRequest{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[21]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1489,7 +1263,7 @@ func (x *StartSearchRequest) String() string {
 func (*StartSearchRequest) ProtoMessage() {}
 
 func (x *StartSearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[21]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1502,7 +1276,7 @@ func (x *StartSearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartSearchRequest.ProtoReflect.Descriptor instead.
 func (*StartSearchRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{21}
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *StartSearchRequest) GetQuery() string {
@@ -1528,7 +1302,7 @@ func (x *StartSearchRequest) GetIsBackground() bool {
 
 type StartSearchResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         HostSearchErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostSearchErrorCode" json:"error,omitempty"`
+	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1536,7 +1310,7 @@ type StartSearchResponse struct {
 
 func (x *StartSearchResponse) Reset() {
 	*x = StartSearchResponse{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[22]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1548,7 +1322,7 @@ func (x *StartSearchResponse) String() string {
 func (*StartSearchResponse) ProtoMessage() {}
 
 func (x *StartSearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[22]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1561,14 +1335,14 @@ func (x *StartSearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartSearchResponse.ProtoReflect.Descriptor instead.
 func (*StartSearchResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{22}
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{20}
 }
 
-func (x *StartSearchResponse) GetError() HostSearchErrorCode {
+func (x *StartSearchResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *StartSearchResponse) GetId() string {
@@ -1592,7 +1366,7 @@ type GetSearchRequest struct {
 
 func (x *GetSearchRequest) Reset() {
 	*x = GetSearchRequest{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[23]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1604,7 +1378,7 @@ func (x *GetSearchRequest) String() string {
 func (*GetSearchRequest) ProtoMessage() {}
 
 func (x *GetSearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[23]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1617,7 +1391,7 @@ func (x *GetSearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSearchRequest.ProtoReflect.Descriptor instead.
 func (*GetSearchRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{23}
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetSearchRequest) GetId() string {
@@ -1650,7 +1424,7 @@ func (x *GetSearchRequest) GetPageToken() string {
 
 type GetSearchResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         HostSearchErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostSearchErrorCode" json:"error,omitempty"`
+	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	Search        *SearchState           `protobuf:"bytes,2,opt,name=search,proto3" json:"search,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1658,7 +1432,7 @@ type GetSearchResponse struct {
 
 func (x *GetSearchResponse) Reset() {
 	*x = GetSearchResponse{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[24]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1670,7 +1444,7 @@ func (x *GetSearchResponse) String() string {
 func (*GetSearchResponse) ProtoMessage() {}
 
 func (x *GetSearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[24]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1683,14 +1457,14 @@ func (x *GetSearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSearchResponse.ProtoReflect.Descriptor instead.
 func (*GetSearchResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{24}
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{22}
 }
 
-func (x *GetSearchResponse) GetError() HostSearchErrorCode {
+func (x *GetSearchResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *GetSearchResponse) GetSearch() *SearchState {
@@ -1719,9 +1493,8 @@ type SearchState struct {
 	// One for each rerank stage that ran.
 	Reranks []*SearchRerank `protobuf:"bytes,11,rep,name=reranks,proto3" json:"reranks,omitempty"`
 	// How the scores were made: none, meaning, words, fused or rerank.
-	ScoreKind string `protobuf:"bytes,12,opt,name=score_kind,json=scoreKind,proto3" json:"score_kind,omitempty"`
-	// The similarity floor the search used.
-	Floor float64 `protobuf:"fixed64,13,opt,name=floor,proto3" json:"floor,omitempty"`
+	ScoreKind string  `protobuf:"bytes,12,opt,name=score_kind,json=scoreKind,proto3" json:"score_kind,omitempty"`
+	Floor     float64 `protobuf:"fixed64,13,opt,name=floor,proto3" json:"floor,omitempty"`
 	// The generation of the index of the vault when the search started; opaque.
 	IndexGeneration string `protobuf:"bytes,14,opt,name=index_generation,json=indexGeneration,proto3" json:"index_generation,omitempty"`
 	unknownFields   protoimpl.UnknownFields
@@ -1730,7 +1503,7 @@ type SearchState struct {
 
 func (x *SearchState) Reset() {
 	*x = SearchState{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[25]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1742,7 +1515,7 @@ func (x *SearchState) String() string {
 func (*SearchState) ProtoMessage() {}
 
 func (x *SearchState) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[25]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1755,7 +1528,7 @@ func (x *SearchState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchState.ProtoReflect.Descriptor instead.
 func (*SearchState) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{25}
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SearchState) GetId() string {
@@ -1866,7 +1639,7 @@ type SearchProgress struct {
 
 func (x *SearchProgress) Reset() {
 	*x = SearchProgress{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[26]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1878,7 +1651,7 @@ func (x *SearchProgress) String() string {
 func (*SearchProgress) ProtoMessage() {}
 
 func (x *SearchProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[26]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1891,7 +1664,7 @@ func (x *SearchProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchProgress.ProtoReflect.Descriptor instead.
 func (*SearchProgress) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{26}
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SearchProgress) GetStep() string {
@@ -1918,7 +1691,7 @@ type SearchProblem struct {
 
 func (x *SearchProblem) Reset() {
 	*x = SearchProblem{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[27]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1930,7 +1703,7 @@ func (x *SearchProblem) String() string {
 func (*SearchProblem) ProtoMessage() {}
 
 func (x *SearchProblem) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[27]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1943,7 +1716,7 @@ func (x *SearchProblem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchProblem.ProtoReflect.Descriptor instead.
 func (*SearchProblem) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{27}
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SearchProblem) GetLine() int32 {
@@ -1999,7 +1772,7 @@ type SearchRerank struct {
 
 func (x *SearchRerank) Reset() {
 	*x = SearchRerank{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[28]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2011,7 +1784,7 @@ func (x *SearchRerank) String() string {
 func (*SearchRerank) ProtoMessage() {}
 
 func (x *SearchRerank) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[28]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2024,7 +1797,7 @@ func (x *SearchRerank) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchRerank.ProtoReflect.Descriptor instead.
 func (*SearchRerank) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{28}
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SearchRerank) GetConnectionName() string {
@@ -2048,28 +1821,28 @@ func (x *SearchRerank) GetReusedCount() int32 {
 	return 0
 }
 
-type RemoveSearchRequest struct {
+type DeleteSearchRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *RemoveSearchRequest) Reset() {
-	*x = RemoveSearchRequest{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[29]
+func (x *DeleteSearchRequest) Reset() {
+	*x = DeleteSearchRequest{}
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *RemoveSearchRequest) String() string {
+func (x *DeleteSearchRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*RemoveSearchRequest) ProtoMessage() {}
+func (*DeleteSearchRequest) ProtoMessage() {}
 
-func (x *RemoveSearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[29]
+func (x *DeleteSearchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2080,40 +1853,40 @@ func (x *RemoveSearchRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use RemoveSearchRequest.ProtoReflect.Descriptor instead.
-func (*RemoveSearchRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{29}
+// Deprecated: Use DeleteSearchRequest.ProtoReflect.Descriptor instead.
+func (*DeleteSearchRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{27}
 }
 
-func (x *RemoveSearchRequest) GetId() string {
+func (x *DeleteSearchRequest) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-type RemoveSearchResponse struct {
+type DeleteSearchResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         HostSearchErrorCode    `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.HostSearchErrorCode" json:"error,omitempty"`
+	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *RemoveSearchResponse) Reset() {
-	*x = RemoveSearchResponse{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[30]
+func (x *DeleteSearchResponse) Reset() {
+	*x = DeleteSearchResponse{}
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *RemoveSearchResponse) String() string {
+func (x *DeleteSearchResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*RemoveSearchResponse) ProtoMessage() {}
+func (*DeleteSearchResponse) ProtoMessage() {}
 
-func (x *RemoveSearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[30]
+func (x *DeleteSearchResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2124,16 +1897,16 @@ func (x *RemoveSearchResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use RemoveSearchResponse.ProtoReflect.Descriptor instead.
-func (*RemoveSearchResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{30}
+// Deprecated: Use DeleteSearchResponse.ProtoReflect.Descriptor instead.
+func (*DeleteSearchResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{28}
 }
 
-func (x *RemoveSearchResponse) GetError() HostSearchErrorCode {
+func (x *DeleteSearchResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 type ListSearchFunctionsRequest struct {
@@ -2144,7 +1917,7 @@ type ListSearchFunctionsRequest struct {
 
 func (x *ListSearchFunctionsRequest) Reset() {
 	*x = ListSearchFunctionsRequest{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[31]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2156,7 +1929,7 @@ func (x *ListSearchFunctionsRequest) String() string {
 func (*ListSearchFunctionsRequest) ProtoMessage() {}
 
 func (x *ListSearchFunctionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[31]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2169,12 +1942,12 @@ func (x *ListSearchFunctionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSearchFunctionsRequest.ProtoReflect.Descriptor instead.
 func (*ListSearchFunctionsRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{31}
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{29}
 }
 
 type ListSearchFunctionsResponse struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
-	Error     HostSearchErrorCode    `protobuf:"varint,3,opt,name=error,proto3,enum=numen.v1.HostSearchErrorCode" json:"error,omitempty"`
+	Error     ErrorCode              `protobuf:"varint,3,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	Functions []*SearchFunction      `protobuf:"bytes,1,rep,name=functions,proto3" json:"functions,omitempty"`
 	// Changes whenever the list changes.
 	Revision      string `protobuf:"bytes,2,opt,name=revision,proto3" json:"revision,omitempty"`
@@ -2184,7 +1957,7 @@ type ListSearchFunctionsResponse struct {
 
 func (x *ListSearchFunctionsResponse) Reset() {
 	*x = ListSearchFunctionsResponse{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[32]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2196,7 +1969,7 @@ func (x *ListSearchFunctionsResponse) String() string {
 func (*ListSearchFunctionsResponse) ProtoMessage() {}
 
 func (x *ListSearchFunctionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[32]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2209,14 +1982,14 @@ func (x *ListSearchFunctionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSearchFunctionsResponse.ProtoReflect.Descriptor instead.
 func (*ListSearchFunctionsResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{32}
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{30}
 }
 
-func (x *ListSearchFunctionsResponse) GetError() HostSearchErrorCode {
+func (x *ListSearchFunctionsResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
-	return HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (x *ListSearchFunctionsResponse) GetFunctions() []*SearchFunction {
@@ -2252,7 +2025,7 @@ type SearchFunction struct {
 
 func (x *SearchFunction) Reset() {
 	*x = SearchFunction{}
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[33]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2264,7 +2037,7 @@ func (x *SearchFunction) String() string {
 func (*SearchFunction) ProtoMessage() {}
 
 func (x *SearchFunction) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearch_proto_msgTypes[33]
+	mi := &file_numen_v1_hostsearch_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2277,7 +2050,7 @@ func (x *SearchFunction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchFunction.ProtoReflect.Descriptor instead.
 func (*SearchFunction) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{33}
+	return file_numen_v1_hostsearch_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SearchFunction) GetName() string {
@@ -2333,10 +2106,10 @@ var File_numen_v1_hostsearch_proto protoreflect.FileDescriptor
 
 const file_numen_v1_hostsearch_proto_rawDesc = "" +
 	"\n" +
-	"\x19numen/v1/hostsearch.proto\x12\bnumen.v1\x1a\x18numen/v1/embedding.proto\x1a\x17numen/v1/provider.proto\x1a\x15numen/v1/search.proto\x1a\x1cnumen/v1/search_source.proto\"\x1a\n" +
-	"\x18GetEmbeddingStateRequest\"\x80\x02\n" +
-	"\x19GetEmbeddingStateResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostSearchErrorCodeR\x05error\x12\x16\n" +
+	"\x19numen/v1/hostsearch.proto\x12\bnumen.v1\x1a\x18numen/v1/embedding.proto\x1a\x17numen/v1/provider.proto\x1a\x15numen/v1/search.proto\x1a\x1cnumen/v1/search_source.proto\x1a\x15numen/v1/shared.proto\"\x1a\n" +
+	"\x18GetEmbeddingStateRequest\"\xf6\x01\n" +
+	"\x19GetEmbeddingStateResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
 	"\x06recipe\x18\x02 \x01(\tR\x06recipe\x12\x14\n" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x1d\n" +
 	"\n" +
@@ -2350,9 +2123,9 @@ const file_numen_v1_hostsearch_proto_rawDesc = "" +
 	"\textension\x18\x01 \x01(\tR\textension\x12!\n" +
 	"\fsource_count\x18\x02 \x01(\x03R\vsourceCount\x12\x1f\n" +
 	"\vchunk_count\x18\x03 \x01(\x03R\n" +
-	"chunkCount\"\x85\x03\n" +
-	"\x15GetIndexStatsResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostSearchErrorCodeR\x05error\x12\x16\n" +
+	"chunkCount\"\xfb\x02\n" +
+	"\x15GetIndexStatsResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
 	"\x06recipe\x18\x02 \x01(\tR\x06recipe\x12\x14\n" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x1e\n" +
 	"\n" +
@@ -2369,9 +2142,9 @@ const file_numen_v1_hostsearch_proto_rawDesc = "" +
 	"\fvector_bytes\x18\n" +
 	" \x01(\x03R\vvectorBytes\")\n" +
 	"\x11EmbedTextsRequest\x12\x14\n" +
-	"\x05texts\x18\x01 \x03(\tR\x05texts\"\x92\x01\n" +
-	"\x12EmbedTextsResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostSearchErrorCodeR\x05error\x12\x16\n" +
+	"\x05texts\x18\x01 \x03(\tR\x05texts\"\x88\x01\n" +
+	"\x12EmbedTextsResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
 	"\x06recipe\x18\x02 \x01(\tR\x06recipe\x12/\n" +
 	"\avectors\x18\x03 \x03(\v2\x15.numen.v1.FloatVectorR\avectors\"T\n" +
 	"\x0fSimilarityQuery\x12-\n" +
@@ -2381,18 +2154,18 @@ const file_numen_v1_hostsearch_proto_rawDesc = "" +
 	"\x06recipe\x18\x01 \x01(\tR\x06recipe\x123\n" +
 	"\aqueries\x18\x02 \x03(\v2\x19.numen.v1.SimilarityQueryR\aqueries\"'\n" +
 	"\rSimilarityRow\x12\x16\n" +
-	"\x06values\x18\x01 \x03(\x01R\x06values\"\xc2\x01\n" +
-	"\x1aSampleSimilaritiesResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostSearchErrorCodeR\x05error\x12\x1f\n" +
+	"\x06values\x18\x01 \x03(\x01R\x06values\"\xb8\x01\n" +
+	"\x1aSampleSimilaritiesResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x1f\n" +
 	"\vchunk_count\x18\x02 \x01(\x05R\n" +
 	"chunkCount\x12!\n" +
 	"\fsource_count\x18\x03 \x01(\x05R\vsourceCount\x12+\n" +
 	"\x04rows\x18\x04 \x03(\v2\x17.numen.v1.SimilarityRowR\x04rows\"H\n" +
 	"\x18GetBestSimilarityRequest\x12\x16\n" +
 	"\x06recipe\x18\x01 \x01(\tR\x06recipe\x12\x14\n" +
-	"\x05query\x18\x02 \x03(\x02R\x05query\"p\n" +
-	"\x19GetBestSimilarityResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostSearchErrorCodeR\x05error\x12\x1e\n" +
+	"\x05query\x18\x02 \x03(\x02R\x05query\"f\n" +
+	"\x19GetBestSimilarityResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x1e\n" +
 	"\n" +
 	"similarity\x18\x02 \x01(\x01R\n" +
 	"similarity\"\xc2\x01\n" +
@@ -2403,14 +2176,14 @@ const file_numen_v1_hostsearch_proto_rawDesc = "" +
 	"\x05kinds\x18\x04 \x03(\tR\x05kinds\x12\x1f\n" +
 	"\vpath_prefix\x18\x05 \x01(\tR\n" +
 	"pathPrefix\x12\x14\n" +
-	"\x05floor\x18\x06 \x01(\x01R\x05floor\"\x80\x01\n" +
-	"\x19FindNearestChunksResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostSearchErrorCodeR\x05error\x12.\n" +
+	"\x05floor\x18\x06 \x01(\x01R\x05floor\"v\n" +
+	"\x19FindNearestChunksResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12.\n" +
 	"\amatches\x18\x02 \x03(\v2\x14.numen.v1.ChunkMatchR\amatches\"/\n" +
 	"\x15GetSearchFloorRequest\x12\x16\n" +
-	"\x06recipe\x18\x01 \x01(\tR\x06recipe\"\xff\x01\n" +
-	"\x16GetSearchFloorResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostSearchErrorCodeR\x05error\x12\x14\n" +
+	"\x06recipe\x18\x01 \x01(\tR\x06recipe\"\xf5\x01\n" +
+	"\x16GetSearchFloorResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x14\n" +
 	"\x05floor\x18\x02 \x01(\x01R\x05floor\x123\n" +
 	"\x06source\x18\x03 \x01(\x0e2\x1b.numen.v1.SearchFloorSourceR\x06source\x12!\n" +
 	"\fstored_floor\x18\x04 \x01(\x01R\vstoredFloor\x12\x1d\n" +
@@ -2419,34 +2192,24 @@ const file_numen_v1_hostsearch_proto_rawDesc = "" +
 	"\rdefault_floor\x18\x06 \x01(\x01R\fdefaultFloor\"E\n" +
 	"\x15SetSearchFloorRequest\x12\x16\n" +
 	"\x06recipe\x18\x01 \x01(\tR\x06recipe\x12\x14\n" +
-	"\x05floor\x18\x02 \x01(\x01R\x05floor\"M\n" +
-	"\x16SetSearchFloorResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostSearchErrorCodeR\x05error\"\xea\x01\n" +
-	"\"HostSearchServiceSearchTextRequest\x12\x14\n" +
-	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
-	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x14\n" +
-	"\x05kinds\x18\x03 \x03(\tR\x05kinds\x12\x1f\n" +
-	"\vpath_prefix\x18\x04 \x01(\tR\n" +
-	"pathPrefix\x12,\n" +
-	"\x12results_per_source\x18\x05 \x01(\x05R\x10resultsPerSourceJ\x04\b\x06\x10\aJ\x04\b\a\x10\bJ\x04\b\b\x10\tR\x04modeR\fis_raw_wordsR\ris_whole_text\"\x8c\x01\n" +
-	"#HostSearchServiceSearchTextResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostSearchErrorCodeR\x05error\x120\n" +
-	"\aresults\x18\x02 \x03(\v2\x16.numen.v1.SearchResultR\aresults\"\x7f\n" +
+	"\x05floor\x18\x02 \x01(\x01R\x05floor\"C\n" +
+	"\x16SetSearchFloorResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"\x7f\n" +
 	"\x12StartSearchRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12.\n" +
 	"\bpriority\x18\x02 \x01(\x0e2\x12.numen.v1.PriorityR\bpriority\x12#\n" +
-	"\ris_background\x18\x03 \x01(\bR\fisBackground\"Z\n" +
-	"\x13StartSearchResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostSearchErrorCodeR\x05error\x12\x0e\n" +
+	"\ris_background\x18\x03 \x01(\bR\fisBackground\"P\n" +
+	"\x13StartSearchResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"w\n" +
 	"\x10GetSearchRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\await_ms\x18\x02 \x01(\x03R\x06waitMs\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x04 \x01(\tR\tpageToken\"w\n" +
-	"\x11GetSearchResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostSearchErrorCodeR\x05error\x12-\n" +
+	"page_token\x18\x04 \x01(\tR\tpageToken\"m\n" +
+	"\x11GetSearchResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12-\n" +
 	"\x06search\x18\x02 \x01(\v2\x15.numen.v1.SearchStateR\x06search\"\x8a\x04\n" +
 	"\vSearchState\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
@@ -2484,13 +2247,13 @@ const file_numen_v1_hostsearch_proto_rawDesc = "" +
 	"\n" +
 	"sent_count\x18\x02 \x01(\x05R\tsentCount\x12!\n" +
 	"\freused_count\x18\x03 \x01(\x05R\vreusedCount\"%\n" +
-	"\x13RemoveSearchRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"K\n" +
-	"\x14RemoveSearchResponse\x123\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x1d.numen.v1.HostSearchErrorCodeR\x05error\"\x1c\n" +
-	"\x1aListSearchFunctionsRequest\"\xa6\x01\n" +
-	"\x1bListSearchFunctionsResponse\x123\n" +
-	"\x05error\x18\x03 \x01(\x0e2\x1d.numen.v1.HostSearchErrorCodeR\x05error\x126\n" +
+	"\x13DeleteSearchRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"A\n" +
+	"\x14DeleteSearchResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"\x1c\n" +
+	"\x1aListSearchFunctionsRequest\"\x9c\x01\n" +
+	"\x1bListSearchFunctionsResponse\x12)\n" +
+	"\x05error\x18\x03 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x126\n" +
 	"\tfunctions\x18\x01 \x03(\v2\x18.numen.v1.SearchFunctionR\tfunctions\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\tR\brevision\"\xc4\x01\n" +
 	"\x0eSearchFunction\x12\x12\n" +
@@ -2502,25 +2265,12 @@ const file_numen_v1_hostsearch_proto_rawDesc = "" +
 	"signatures\x12 \n" +
 	"\vdescription\x18\x05 \x01(\tR\vdescription\x12\x18\n" +
 	"\aexample\x18\x06 \x01(\tR\aexample\x12\x18\n" +
-	"\asummary\x18\a \x01(\tR\asummary*\xc5\x04\n" +
-	"\x13HostSearchErrorCode\x12&\n" +
-	"\"HOST_SEARCH_ERROR_CODE_UNSPECIFIED\x10\x00\x12#\n" +
-	"\x1fHOST_SEARCH_ERROR_CODE_NO_VAULT\x10\x01\x12#\n" +
-	"\x1fHOST_SEARCH_ERROR_CODE_NO_MODEL\x10\x02\x12*\n" +
-	"&HOST_SEARCH_ERROR_CODE_RECIPE_MISMATCH\x10\x03\x12(\n" +
-	"$HOST_SEARCH_ERROR_CODE_INVALID_FLOOR\x10\x04\x12)\n" +
-	"%HOST_SEARCH_ERROR_CODE_LIMIT_EXCEEDED\x10\x05\x12+\n" +
-	"'HOST_SEARCH_ERROR_CODE_EMBEDDING_FAILED\x10\x06\x12(\n" +
-	"$HOST_SEARCH_ERROR_CODE_INVALID_QUERY\x10\a\x12+\n" +
-	"'HOST_SEARCH_ERROR_CODE_SEARCH_NOT_FOUND\x10\n" +
-	"\x12,\n" +
-	"(HOST_SEARCH_ERROR_CODE_TOO_MANY_SEARCHES\x10\v\x12-\n" +
-	")HOST_SEARCH_ERROR_CODE_INVALID_PAGE_TOKEN\x10\f\"\x04\b\b\x10\b\"\x04\b\t\x10\t*(HOST_SEARCH_ERROR_CODE_INVALID_CONDITION*$HOST_SEARCH_ERROR_CODE_INVALID_WORDS*\x9d\x01\n" +
+	"\asummary\x18\a \x01(\tR\asummary*\x9d\x01\n" +
 	"\x11SearchFloorSource\x12#\n" +
 	"\x1fSEARCH_FLOOR_SOURCE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aSEARCH_FLOOR_SOURCE_STORED\x10\x01\x12\"\n" +
 	"\x1eSEARCH_FLOOR_SOURCE_MODEL_HINT\x10\x02\x12\x1f\n" +
-	"\x1bSEARCH_FLOOR_SOURCE_DEFAULT\x10\x032\x83\t\n" +
+	"\x1bSEARCH_FLOOR_SOURCE_DEFAULT\x10\x032\x98\b\n" +
 	"\x11HostSearchService\x12\\\n" +
 	"\x11GetEmbeddingState\x12\".numen.v1.GetEmbeddingStateRequest\x1a#.numen.v1.GetEmbeddingStateResponse\x12P\n" +
 	"\rGetIndexStats\x12\x1e.numen.v1.GetIndexStatsRequest\x1a\x1f.numen.v1.GetIndexStatsResponse\x12G\n" +
@@ -2528,14 +2278,12 @@ const file_numen_v1_hostsearch_proto_rawDesc = "" +
 	"EmbedTexts\x12\x1b.numen.v1.EmbedTextsRequest\x1a\x1c.numen.v1.EmbedTextsResponse\x12_\n" +
 	"\x12SampleSimilarities\x12#.numen.v1.SampleSimilaritiesRequest\x1a$.numen.v1.SampleSimilaritiesResponse\x12\\\n" +
 	"\x11GetBestSimilarity\x12\".numen.v1.GetBestSimilarityRequest\x1a#.numen.v1.GetBestSimilarityResponse\x12\\\n" +
-	"\x11FindNearestChunks\x12\".numen.v1.FindNearestChunksRequest\x1a#.numen.v1.FindNearestChunksResponse\x12i\n" +
-	"\n" +
-	"SearchText\x12,.numen.v1.HostSearchServiceSearchTextRequest\x1a-.numen.v1.HostSearchServiceSearchTextResponse\x12S\n" +
+	"\x11FindNearestChunks\x12\".numen.v1.FindNearestChunksRequest\x1a#.numen.v1.FindNearestChunksResponse\x12S\n" +
 	"\x0eGetSearchFloor\x12\x1f.numen.v1.GetSearchFloorRequest\x1a .numen.v1.GetSearchFloorResponse\x12S\n" +
 	"\x0eSetSearchFloor\x12\x1f.numen.v1.SetSearchFloorRequest\x1a .numen.v1.SetSearchFloorResponse\x12J\n" +
 	"\vStartSearch\x12\x1c.numen.v1.StartSearchRequest\x1a\x1d.numen.v1.StartSearchResponse\x12D\n" +
 	"\tGetSearch\x12\x1a.numen.v1.GetSearchRequest\x1a\x1b.numen.v1.GetSearchResponse\x12M\n" +
-	"\fRemoveSearch\x12\x1d.numen.v1.RemoveSearchRequest\x1a\x1e.numen.v1.RemoveSearchResponse\x12b\n" +
+	"\fDeleteSearch\x12\x1d.numen.v1.DeleteSearchRequest\x1a\x1e.numen.v1.DeleteSearchResponse\x12b\n" +
 	"\x13ListSearchFunctions\x12$.numen.v1.ListSearchFunctionsRequest\x1a%.numen.v1.ListSearchFunctionsResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
@@ -2550,112 +2298,106 @@ func file_numen_v1_hostsearch_proto_rawDescGZIP() []byte {
 	return file_numen_v1_hostsearch_proto_rawDescData
 }
 
-var file_numen_v1_hostsearch_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_numen_v1_hostsearch_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_numen_v1_hostsearch_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_numen_v1_hostsearch_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_numen_v1_hostsearch_proto_goTypes = []any{
-	(HostSearchErrorCode)(0),                    // 0: numen.v1.HostSearchErrorCode
-	(SearchFloorSource)(0),                      // 1: numen.v1.SearchFloorSource
-	(*GetEmbeddingStateRequest)(nil),            // 2: numen.v1.GetEmbeddingStateRequest
-	(*GetEmbeddingStateResponse)(nil),           // 3: numen.v1.GetEmbeddingStateResponse
-	(*GetIndexStatsRequest)(nil),                // 4: numen.v1.GetIndexStatsRequest
-	(*ExtensionStats)(nil),                      // 5: numen.v1.ExtensionStats
-	(*GetIndexStatsResponse)(nil),               // 6: numen.v1.GetIndexStatsResponse
-	(*EmbedTextsRequest)(nil),                   // 7: numen.v1.EmbedTextsRequest
-	(*EmbedTextsResponse)(nil),                  // 8: numen.v1.EmbedTextsResponse
-	(*SimilarityQuery)(nil),                     // 9: numen.v1.SimilarityQuery
-	(*SampleSimilaritiesRequest)(nil),           // 10: numen.v1.SampleSimilaritiesRequest
-	(*SimilarityRow)(nil),                       // 11: numen.v1.SimilarityRow
-	(*SampleSimilaritiesResponse)(nil),          // 12: numen.v1.SampleSimilaritiesResponse
-	(*GetBestSimilarityRequest)(nil),            // 13: numen.v1.GetBestSimilarityRequest
-	(*GetBestSimilarityResponse)(nil),           // 14: numen.v1.GetBestSimilarityResponse
-	(*FindNearestChunksRequest)(nil),            // 15: numen.v1.FindNearestChunksRequest
-	(*FindNearestChunksResponse)(nil),           // 16: numen.v1.FindNearestChunksResponse
-	(*GetSearchFloorRequest)(nil),               // 17: numen.v1.GetSearchFloorRequest
-	(*GetSearchFloorResponse)(nil),              // 18: numen.v1.GetSearchFloorResponse
-	(*SetSearchFloorRequest)(nil),               // 19: numen.v1.SetSearchFloorRequest
-	(*SetSearchFloorResponse)(nil),              // 20: numen.v1.SetSearchFloorResponse
-	(*HostSearchServiceSearchTextRequest)(nil),  // 21: numen.v1.HostSearchServiceSearchTextRequest
-	(*HostSearchServiceSearchTextResponse)(nil), // 22: numen.v1.HostSearchServiceSearchTextResponse
-	(*StartSearchRequest)(nil),                  // 23: numen.v1.StartSearchRequest
-	(*StartSearchResponse)(nil),                 // 24: numen.v1.StartSearchResponse
-	(*GetSearchRequest)(nil),                    // 25: numen.v1.GetSearchRequest
-	(*GetSearchResponse)(nil),                   // 26: numen.v1.GetSearchResponse
-	(*SearchState)(nil),                         // 27: numen.v1.SearchState
-	(*SearchProgress)(nil),                      // 28: numen.v1.SearchProgress
-	(*SearchProblem)(nil),                       // 29: numen.v1.SearchProblem
-	(*SearchRerank)(nil),                        // 30: numen.v1.SearchRerank
-	(*RemoveSearchRequest)(nil),                 // 31: numen.v1.RemoveSearchRequest
-	(*RemoveSearchResponse)(nil),                // 32: numen.v1.RemoveSearchResponse
-	(*ListSearchFunctionsRequest)(nil),          // 33: numen.v1.ListSearchFunctionsRequest
-	(*ListSearchFunctionsResponse)(nil),         // 34: numen.v1.ListSearchFunctionsResponse
-	(*SearchFunction)(nil),                      // 35: numen.v1.SearchFunction
-	(*FloatVector)(nil),                         // 36: numen.v1.FloatVector
-	(*SearchPlace)(nil),                         // 37: numen.v1.SearchPlace
-	(*ChunkMatch)(nil),                          // 38: numen.v1.ChunkMatch
-	(*SearchResult)(nil),                        // 39: numen.v1.SearchResult
-	(Priority)(0),                               // 40: numen.v1.Priority
+	(SearchFloorSource)(0),              // 0: numen.v1.SearchFloorSource
+	(*GetEmbeddingStateRequest)(nil),    // 1: numen.v1.GetEmbeddingStateRequest
+	(*GetEmbeddingStateResponse)(nil),   // 2: numen.v1.GetEmbeddingStateResponse
+	(*GetIndexStatsRequest)(nil),        // 3: numen.v1.GetIndexStatsRequest
+	(*ExtensionStats)(nil),              // 4: numen.v1.ExtensionStats
+	(*GetIndexStatsResponse)(nil),       // 5: numen.v1.GetIndexStatsResponse
+	(*EmbedTextsRequest)(nil),           // 6: numen.v1.EmbedTextsRequest
+	(*EmbedTextsResponse)(nil),          // 7: numen.v1.EmbedTextsResponse
+	(*SimilarityQuery)(nil),             // 8: numen.v1.SimilarityQuery
+	(*SampleSimilaritiesRequest)(nil),   // 9: numen.v1.SampleSimilaritiesRequest
+	(*SimilarityRow)(nil),               // 10: numen.v1.SimilarityRow
+	(*SampleSimilaritiesResponse)(nil),  // 11: numen.v1.SampleSimilaritiesResponse
+	(*GetBestSimilarityRequest)(nil),    // 12: numen.v1.GetBestSimilarityRequest
+	(*GetBestSimilarityResponse)(nil),   // 13: numen.v1.GetBestSimilarityResponse
+	(*FindNearestChunksRequest)(nil),    // 14: numen.v1.FindNearestChunksRequest
+	(*FindNearestChunksResponse)(nil),   // 15: numen.v1.FindNearestChunksResponse
+	(*GetSearchFloorRequest)(nil),       // 16: numen.v1.GetSearchFloorRequest
+	(*GetSearchFloorResponse)(nil),      // 17: numen.v1.GetSearchFloorResponse
+	(*SetSearchFloorRequest)(nil),       // 18: numen.v1.SetSearchFloorRequest
+	(*SetSearchFloorResponse)(nil),      // 19: numen.v1.SetSearchFloorResponse
+	(*StartSearchRequest)(nil),          // 20: numen.v1.StartSearchRequest
+	(*StartSearchResponse)(nil),         // 21: numen.v1.StartSearchResponse
+	(*GetSearchRequest)(nil),            // 22: numen.v1.GetSearchRequest
+	(*GetSearchResponse)(nil),           // 23: numen.v1.GetSearchResponse
+	(*SearchState)(nil),                 // 24: numen.v1.SearchState
+	(*SearchProgress)(nil),              // 25: numen.v1.SearchProgress
+	(*SearchProblem)(nil),               // 26: numen.v1.SearchProblem
+	(*SearchRerank)(nil),                // 27: numen.v1.SearchRerank
+	(*DeleteSearchRequest)(nil),         // 28: numen.v1.DeleteSearchRequest
+	(*DeleteSearchResponse)(nil),        // 29: numen.v1.DeleteSearchResponse
+	(*ListSearchFunctionsRequest)(nil),  // 30: numen.v1.ListSearchFunctionsRequest
+	(*ListSearchFunctionsResponse)(nil), // 31: numen.v1.ListSearchFunctionsResponse
+	(*SearchFunction)(nil),              // 32: numen.v1.SearchFunction
+	(ErrorCode)(0),                      // 33: numen.v1.ErrorCode
+	(*FloatVector)(nil),                 // 34: numen.v1.FloatVector
+	(*SearchPlace)(nil),                 // 35: numen.v1.SearchPlace
+	(*ChunkMatch)(nil),                  // 36: numen.v1.ChunkMatch
+	(Priority)(0),                       // 37: numen.v1.Priority
+	(*SearchResult)(nil),                // 38: numen.v1.SearchResult
 }
 var file_numen_v1_hostsearch_proto_depIdxs = []int32{
-	0,  // 0: numen.v1.GetEmbeddingStateResponse.error:type_name -> numen.v1.HostSearchErrorCode
-	0,  // 1: numen.v1.GetIndexStatsResponse.error:type_name -> numen.v1.HostSearchErrorCode
-	5,  // 2: numen.v1.GetIndexStatsResponse.extensions:type_name -> numen.v1.ExtensionStats
-	0,  // 3: numen.v1.EmbedTextsResponse.error:type_name -> numen.v1.HostSearchErrorCode
-	36, // 4: numen.v1.EmbedTextsResponse.vectors:type_name -> numen.v1.FloatVector
-	36, // 5: numen.v1.SimilarityQuery.vector:type_name -> numen.v1.FloatVector
-	9,  // 6: numen.v1.SampleSimilaritiesRequest.queries:type_name -> numen.v1.SimilarityQuery
-	0,  // 7: numen.v1.SampleSimilaritiesResponse.error:type_name -> numen.v1.HostSearchErrorCode
-	11, // 8: numen.v1.SampleSimilaritiesResponse.rows:type_name -> numen.v1.SimilarityRow
-	0,  // 9: numen.v1.GetBestSimilarityResponse.error:type_name -> numen.v1.HostSearchErrorCode
-	37, // 10: numen.v1.FindNearestChunksRequest.place:type_name -> numen.v1.SearchPlace
-	0,  // 11: numen.v1.FindNearestChunksResponse.error:type_name -> numen.v1.HostSearchErrorCode
-	38, // 12: numen.v1.FindNearestChunksResponse.matches:type_name -> numen.v1.ChunkMatch
-	0,  // 13: numen.v1.GetSearchFloorResponse.error:type_name -> numen.v1.HostSearchErrorCode
-	1,  // 14: numen.v1.GetSearchFloorResponse.source:type_name -> numen.v1.SearchFloorSource
-	0,  // 15: numen.v1.SetSearchFloorResponse.error:type_name -> numen.v1.HostSearchErrorCode
-	0,  // 16: numen.v1.HostSearchServiceSearchTextResponse.error:type_name -> numen.v1.HostSearchErrorCode
-	39, // 17: numen.v1.HostSearchServiceSearchTextResponse.results:type_name -> numen.v1.SearchResult
-	40, // 18: numen.v1.StartSearchRequest.priority:type_name -> numen.v1.Priority
-	0,  // 19: numen.v1.StartSearchResponse.error:type_name -> numen.v1.HostSearchErrorCode
-	0,  // 20: numen.v1.GetSearchResponse.error:type_name -> numen.v1.HostSearchErrorCode
-	27, // 21: numen.v1.GetSearchResponse.search:type_name -> numen.v1.SearchState
-	28, // 22: numen.v1.SearchState.progress:type_name -> numen.v1.SearchProgress
-	39, // 23: numen.v1.SearchState.results:type_name -> numen.v1.SearchResult
-	29, // 24: numen.v1.SearchState.errors:type_name -> numen.v1.SearchProblem
-	30, // 25: numen.v1.SearchState.reranks:type_name -> numen.v1.SearchRerank
-	0,  // 26: numen.v1.RemoveSearchResponse.error:type_name -> numen.v1.HostSearchErrorCode
-	0,  // 27: numen.v1.ListSearchFunctionsResponse.error:type_name -> numen.v1.HostSearchErrorCode
-	35, // 28: numen.v1.ListSearchFunctionsResponse.functions:type_name -> numen.v1.SearchFunction
-	2,  // 29: numen.v1.HostSearchService.GetEmbeddingState:input_type -> numen.v1.GetEmbeddingStateRequest
-	4,  // 30: numen.v1.HostSearchService.GetIndexStats:input_type -> numen.v1.GetIndexStatsRequest
-	7,  // 31: numen.v1.HostSearchService.EmbedTexts:input_type -> numen.v1.EmbedTextsRequest
-	10, // 32: numen.v1.HostSearchService.SampleSimilarities:input_type -> numen.v1.SampleSimilaritiesRequest
-	13, // 33: numen.v1.HostSearchService.GetBestSimilarity:input_type -> numen.v1.GetBestSimilarityRequest
-	15, // 34: numen.v1.HostSearchService.FindNearestChunks:input_type -> numen.v1.FindNearestChunksRequest
-	21, // 35: numen.v1.HostSearchService.SearchText:input_type -> numen.v1.HostSearchServiceSearchTextRequest
-	17, // 36: numen.v1.HostSearchService.GetSearchFloor:input_type -> numen.v1.GetSearchFloorRequest
-	19, // 37: numen.v1.HostSearchService.SetSearchFloor:input_type -> numen.v1.SetSearchFloorRequest
-	23, // 38: numen.v1.HostSearchService.StartSearch:input_type -> numen.v1.StartSearchRequest
-	25, // 39: numen.v1.HostSearchService.GetSearch:input_type -> numen.v1.GetSearchRequest
-	31, // 40: numen.v1.HostSearchService.RemoveSearch:input_type -> numen.v1.RemoveSearchRequest
-	33, // 41: numen.v1.HostSearchService.ListSearchFunctions:input_type -> numen.v1.ListSearchFunctionsRequest
-	3,  // 42: numen.v1.HostSearchService.GetEmbeddingState:output_type -> numen.v1.GetEmbeddingStateResponse
-	6,  // 43: numen.v1.HostSearchService.GetIndexStats:output_type -> numen.v1.GetIndexStatsResponse
-	8,  // 44: numen.v1.HostSearchService.EmbedTexts:output_type -> numen.v1.EmbedTextsResponse
-	12, // 45: numen.v1.HostSearchService.SampleSimilarities:output_type -> numen.v1.SampleSimilaritiesResponse
-	14, // 46: numen.v1.HostSearchService.GetBestSimilarity:output_type -> numen.v1.GetBestSimilarityResponse
-	16, // 47: numen.v1.HostSearchService.FindNearestChunks:output_type -> numen.v1.FindNearestChunksResponse
-	22, // 48: numen.v1.HostSearchService.SearchText:output_type -> numen.v1.HostSearchServiceSearchTextResponse
-	18, // 49: numen.v1.HostSearchService.GetSearchFloor:output_type -> numen.v1.GetSearchFloorResponse
-	20, // 50: numen.v1.HostSearchService.SetSearchFloor:output_type -> numen.v1.SetSearchFloorResponse
-	24, // 51: numen.v1.HostSearchService.StartSearch:output_type -> numen.v1.StartSearchResponse
-	26, // 52: numen.v1.HostSearchService.GetSearch:output_type -> numen.v1.GetSearchResponse
-	32, // 53: numen.v1.HostSearchService.RemoveSearch:output_type -> numen.v1.RemoveSearchResponse
-	34, // 54: numen.v1.HostSearchService.ListSearchFunctions:output_type -> numen.v1.ListSearchFunctionsResponse
-	42, // [42:55] is the sub-list for method output_type
-	29, // [29:42] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	33, // 0: numen.v1.GetEmbeddingStateResponse.error:type_name -> numen.v1.ErrorCode
+	33, // 1: numen.v1.GetIndexStatsResponse.error:type_name -> numen.v1.ErrorCode
+	4,  // 2: numen.v1.GetIndexStatsResponse.extensions:type_name -> numen.v1.ExtensionStats
+	33, // 3: numen.v1.EmbedTextsResponse.error:type_name -> numen.v1.ErrorCode
+	34, // 4: numen.v1.EmbedTextsResponse.vectors:type_name -> numen.v1.FloatVector
+	34, // 5: numen.v1.SimilarityQuery.vector:type_name -> numen.v1.FloatVector
+	8,  // 6: numen.v1.SampleSimilaritiesRequest.queries:type_name -> numen.v1.SimilarityQuery
+	33, // 7: numen.v1.SampleSimilaritiesResponse.error:type_name -> numen.v1.ErrorCode
+	10, // 8: numen.v1.SampleSimilaritiesResponse.rows:type_name -> numen.v1.SimilarityRow
+	33, // 9: numen.v1.GetBestSimilarityResponse.error:type_name -> numen.v1.ErrorCode
+	35, // 10: numen.v1.FindNearestChunksRequest.place:type_name -> numen.v1.SearchPlace
+	33, // 11: numen.v1.FindNearestChunksResponse.error:type_name -> numen.v1.ErrorCode
+	36, // 12: numen.v1.FindNearestChunksResponse.matches:type_name -> numen.v1.ChunkMatch
+	33, // 13: numen.v1.GetSearchFloorResponse.error:type_name -> numen.v1.ErrorCode
+	0,  // 14: numen.v1.GetSearchFloorResponse.source:type_name -> numen.v1.SearchFloorSource
+	33, // 15: numen.v1.SetSearchFloorResponse.error:type_name -> numen.v1.ErrorCode
+	37, // 16: numen.v1.StartSearchRequest.priority:type_name -> numen.v1.Priority
+	33, // 17: numen.v1.StartSearchResponse.error:type_name -> numen.v1.ErrorCode
+	33, // 18: numen.v1.GetSearchResponse.error:type_name -> numen.v1.ErrorCode
+	24, // 19: numen.v1.GetSearchResponse.search:type_name -> numen.v1.SearchState
+	25, // 20: numen.v1.SearchState.progress:type_name -> numen.v1.SearchProgress
+	38, // 21: numen.v1.SearchState.results:type_name -> numen.v1.SearchResult
+	26, // 22: numen.v1.SearchState.errors:type_name -> numen.v1.SearchProblem
+	27, // 23: numen.v1.SearchState.reranks:type_name -> numen.v1.SearchRerank
+	33, // 24: numen.v1.DeleteSearchResponse.error:type_name -> numen.v1.ErrorCode
+	33, // 25: numen.v1.ListSearchFunctionsResponse.error:type_name -> numen.v1.ErrorCode
+	32, // 26: numen.v1.ListSearchFunctionsResponse.functions:type_name -> numen.v1.SearchFunction
+	1,  // 27: numen.v1.HostSearchService.GetEmbeddingState:input_type -> numen.v1.GetEmbeddingStateRequest
+	3,  // 28: numen.v1.HostSearchService.GetIndexStats:input_type -> numen.v1.GetIndexStatsRequest
+	6,  // 29: numen.v1.HostSearchService.EmbedTexts:input_type -> numen.v1.EmbedTextsRequest
+	9,  // 30: numen.v1.HostSearchService.SampleSimilarities:input_type -> numen.v1.SampleSimilaritiesRequest
+	12, // 31: numen.v1.HostSearchService.GetBestSimilarity:input_type -> numen.v1.GetBestSimilarityRequest
+	14, // 32: numen.v1.HostSearchService.FindNearestChunks:input_type -> numen.v1.FindNearestChunksRequest
+	16, // 33: numen.v1.HostSearchService.GetSearchFloor:input_type -> numen.v1.GetSearchFloorRequest
+	18, // 34: numen.v1.HostSearchService.SetSearchFloor:input_type -> numen.v1.SetSearchFloorRequest
+	20, // 35: numen.v1.HostSearchService.StartSearch:input_type -> numen.v1.StartSearchRequest
+	22, // 36: numen.v1.HostSearchService.GetSearch:input_type -> numen.v1.GetSearchRequest
+	28, // 37: numen.v1.HostSearchService.DeleteSearch:input_type -> numen.v1.DeleteSearchRequest
+	30, // 38: numen.v1.HostSearchService.ListSearchFunctions:input_type -> numen.v1.ListSearchFunctionsRequest
+	2,  // 39: numen.v1.HostSearchService.GetEmbeddingState:output_type -> numen.v1.GetEmbeddingStateResponse
+	5,  // 40: numen.v1.HostSearchService.GetIndexStats:output_type -> numen.v1.GetIndexStatsResponse
+	7,  // 41: numen.v1.HostSearchService.EmbedTexts:output_type -> numen.v1.EmbedTextsResponse
+	11, // 42: numen.v1.HostSearchService.SampleSimilarities:output_type -> numen.v1.SampleSimilaritiesResponse
+	13, // 43: numen.v1.HostSearchService.GetBestSimilarity:output_type -> numen.v1.GetBestSimilarityResponse
+	15, // 44: numen.v1.HostSearchService.FindNearestChunks:output_type -> numen.v1.FindNearestChunksResponse
+	17, // 45: numen.v1.HostSearchService.GetSearchFloor:output_type -> numen.v1.GetSearchFloorResponse
+	19, // 46: numen.v1.HostSearchService.SetSearchFloor:output_type -> numen.v1.SetSearchFloorResponse
+	21, // 47: numen.v1.HostSearchService.StartSearch:output_type -> numen.v1.StartSearchResponse
+	23, // 48: numen.v1.HostSearchService.GetSearch:output_type -> numen.v1.GetSearchResponse
+	29, // 49: numen.v1.HostSearchService.DeleteSearch:output_type -> numen.v1.DeleteSearchResponse
+	31, // 50: numen.v1.HostSearchService.ListSearchFunctions:output_type -> numen.v1.ListSearchFunctionsResponse
+	39, // [39:51] is the sub-list for method output_type
+	27, // [27:39] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_hostsearch_proto_init() }
@@ -2667,13 +2409,14 @@ func file_numen_v1_hostsearch_proto_init() {
 	file_numen_v1_provider_proto_init()
 	file_numen_v1_search_proto_init()
 	file_numen_v1_search_source_proto_init()
+	file_numen_v1_shared_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_hostsearch_proto_rawDesc), len(file_numen_v1_hostsearch_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   34,
+			NumEnums:      1,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

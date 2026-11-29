@@ -137,7 +137,7 @@ describe('the entries of the catalog', () => {
       list: () =>
         Promise.resolve({
           ok: false,
-          error: { kind: 'not-found', sourceErrors: [] },
+          error: { error: 'notFound', message: 'not found', sourceErrors: [] },
         }),
     } as never)
     expect(await readEmpty()).toStrictEqual({ ok: false, error: 'it lists nothing' })
@@ -179,12 +179,12 @@ describe('createHealthApi and createProcessHost', () => {
   it('watches running plugin processes until disposed', async () => {
     const host = createProcessHost(
       createAnsweredClients({
-        pluginService: {
+        pluginProcessService: {
           watchPluginProcesses: async function* () {
             yield { processes: [], timeUnixMs: 42n }
           },
         },
-      }).pluginService,
+      }).pluginProcessService,
     )
     const seen: number[] = []
     const subscription = host.watch((_processes, time) => {

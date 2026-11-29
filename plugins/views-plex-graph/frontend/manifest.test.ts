@@ -120,9 +120,24 @@ describe('the menu of a row of the file tree', () => {
         icon: 'waypoints',
         group: '4-relation',
       },
-      { slot: 'plex.relation', command: 'app:note.createChild', order: 10 },
-      { slot: 'plex.relation', command: 'app:note.createParent', order: 20 },
-      { slot: 'plex.relation', command: 'app:note.createJump', order: 30 },
+      {
+        slot: 'plex.relation',
+        command: 'app:note.createChild',
+        title: 'Create child note',
+        order: 10,
+      },
+      {
+        slot: 'plex.relation',
+        command: 'app:note.createParent',
+        title: 'Create parent note',
+        order: 20,
+      },
+      {
+        slot: 'plex.relation',
+        command: 'app:note.createJump',
+        title: 'Create jump note',
+        order: 30,
+      },
     ])
   })
 
@@ -167,6 +182,7 @@ describe('the menu of a place with no node', () => {
       {
         slot: 'plexGraph.context',
         command: 'app:note.create',
+        title: 'Create note',
         group: '0-new',
         order: 10,
         when: 'target.isFolder',
@@ -206,7 +222,7 @@ describe('the settings the plex left to the plugin Plex Related Names', () => {
   })
 })
 
-describe('the settings the plex left to the plugin Plex Headings', () => {
+describe('the settings the plex left to the plugin Plex Headings Dropdown', () => {
   const { settings } = JSON.parse(
     readFileSync(resolve(import.meta.dirname, '../manifest.json'), 'utf8'),
   ) as { settings: readonly { key: string }[] }
@@ -225,9 +241,10 @@ describe('the settings the code reads', () => {
     max?: number
     options?: readonly { value: string }[]
   }
-  const { settings } = JSON.parse(
+  const { settings: declared } = JSON.parse(
     readFileSync(resolve(import.meta.dirname, '../manifest.json'), 'utf8'),
   ) as { settings: readonly Setting[] }
+  const settings = declared.filter((one) => one.type !== 'slots')
 
   const createContext = (initialSettings: Record<string, JsonValue> = {}) =>
     createMockPluginContext({ pluginId: 'md.numen.views.plex.graph', initialSettings })
@@ -275,5 +292,17 @@ describe('the settings the code reads', () => {
       expect(readBack).toStrictEqual(values)
       expect(readValues({ [one.key]: 'no such option' })[one.key]).toBe(one.default)
     }
+  })
+})
+
+describe('the slots the plugin draws', () => {
+  const { contributes } = JSON.parse(
+    readFileSync(resolve(import.meta.dirname, '../manifest.json'), 'utf8'),
+  ) as { contributes: { slotPoints: readonly { slot: string; menu?: boolean }[] } }
+
+  it('mark only the node menu as a menu', () => {
+    const menus = contributes.slotPoints.filter((one) => one.menu).map((one) => one.slot)
+
+    expect(menus).toStrictEqual(['plexGraph.context'])
   })
 })

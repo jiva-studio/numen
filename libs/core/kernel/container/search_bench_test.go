@@ -21,7 +21,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/markdown"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 )
 
 type benchEmbedder struct {
@@ -87,7 +86,7 @@ type benchCorpus struct {
 	db         *container.Index
 	searchMock search.Search
 	mockModel  sourcefake.Embedder
-	queries    sourceport.LexicalQueries
+	queries    search.LexicalQueries
 	candidates []domain.SearchResult
 	recipe     string
 	queryVec   []float32
@@ -123,12 +122,12 @@ func newBenchCorpus(b *testing.B, notes int) *benchCorpus {
 	}
 
 	mock := newBenchEmbedder(model)
-	asking := sourcefake.Wrap(mock).Over(search.NewFindNearest(db.ChunkSearch()).Execute)
+	asking := sourcefake.Wrap(mock).UseNearest(search.NewFindNearest(db.ChunkSearch()).Execute)
 	embedderUseCase, err := container.Embed(cfg, db, asking, v)
 	if err != nil {
 		b.Fatal(err)
 	}
-	if _, err := embedderUseCase.Execute(ctx, v); err != nil {
+	if _, err := embedderUseCase.EmbedWithProgress(ctx, v, nil, nil); err != nil {
 		b.Fatal(err)
 	}
 

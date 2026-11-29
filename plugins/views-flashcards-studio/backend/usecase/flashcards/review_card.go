@@ -92,7 +92,7 @@ func (u ListReviewCards) GetDeckPaths(ctx context.Context, v domain.Vault) ([]st
 	if !target {
 		return nil, ErrNotCarried
 	}
-	return u.notes.GetPathsOfType(ctx, v.ID, format.TypeDeck)
+	return u.notes.ListPathsOfType(ctx, v.ID, format.TypeDeck)
 }
 
 // GetReviewCards returns the review cards of the decks at paths, in the order of paths. A
@@ -181,7 +181,7 @@ func (u ListReviewCards) getCachedCards(
 func (u ListReviewCards) parseDeck(
 	ctx context.Context, v domain.Vault, path string, epoch uint64, cardModels *cardModelMemo,
 ) []ReviewCard {
-	deck, err := cardModels.read.Deck(ctx, v, path)
+	deck, err := cardModels.read.ReadDeck(ctx, v, path)
 	if err != nil || deck.Outcome != edit.Ok {
 		return nil
 	}
@@ -222,7 +222,7 @@ func (m *cardModelMemo) get(ctx context.Context, v domain.Vault, path string) ca
 		cardModel: format.CardModel{Ref: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, Fields: nil, Preamble: "", Tail: "", Templates: nil, Problems: nil},
 		stat:      domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, isWhole: false,
 	}
-	one, err := m.read.CardModel(ctx, v, path)
+	one, err := m.read.ReadCardModel(ctx, v, path)
 	if err == nil && one.Outcome == edit.Ok && one.Type == format.TypeCardModel {
 		out = cardModelRead{cardModel: one.Body, stat: one.FileStat, isWhole: true}
 	}
@@ -315,7 +315,7 @@ func (e deckCards) isCurrent(deck domain.FileStat, cardModels map[string]domain.
 	return true
 }
 
-type cached struct {
+type cacheEntry struct {
 	key deckKey
 	deckCards
 }
@@ -369,7 +369,7 @@ func (c *reviewCardCache) put(epoch uint64, key deckKey, e deckCards, limit int)
 		return
 	}
 	c.remove(key)
-	c.decks[key] = c.order.PushFront(&cached{key: key, deckCards: e})
+	c.decks[key] = c.order.PushFront(&cacheEntry{key: key, deckCards: e})
 	c.total += len(e.reviewCards)
 	for c.total > limit {
 		c.removeElement(c.order.Back())
@@ -422,13 +422,13 @@ func (c *reviewCardCache) invalidate(vault domain.VaultID, paths []string) {
 		if key.vault != vault {
 			continue
 		}
-		if slices.Contains(paths, key.path) || usesAny(getEntry(item).cardModels, paths) {
+		if slices.Contains(paths, key.path) || hasAnyCardModel(getEntry(item).cardModels, paths) {
 			c.removeElement(item)
 		}
 	}
 }
 
-func usesAny(cardModels map[string]domain.FileStat, paths []string) bool {
+func hasAnyCardModel(cardModels map[string]domain.FileStat, paths []string) bool {
 	for _, path := range paths {
 		if _, target := cardModels[path]; target {
 			return true
@@ -449,10 +449,10 @@ func (c *reviewCardCache) invalidateAll() {
 	c.total = 0
 }
 
-func getEntry(pos *list.Element) *cached {
-	one, isCached := pos.Value.(*cached)
+func getEntry(pos *list.Element) *cacheEntry {
+	one, isCached := pos.Value.(*cacheEntry)
 	if !isCached || one == nil {
-		return &cached{key: deckKey{vault: "", path: ""}, deckCards: deckCards{deck: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, cardModels: nil, reviewCards: nil}}
+		return &cacheEntry{key: deckKey{vault: "", path: ""}, deckCards: deckCards{deck: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, cardModels: nil, reviewCards: nil}}
 	}
 	return one
 }

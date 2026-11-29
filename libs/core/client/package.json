@@ -20,7 +20,7 @@
     "@connectrpc/connect": "^2.3.0",
     "@connectrpc/connect-web": "^2.3.0",
     "@numen/protocol": "*",
-    "vue": "^3.5.45"
+    "@numen/result": "*"
   },
   "devDependencies": {
     "eslint": "^10.14.0",

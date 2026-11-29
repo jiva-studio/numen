@@ -9,7 +9,7 @@ import type { LabelType } from '../edge'
 import { getExtent, type PlexFrame } from '../frame'
 import { assertGraph } from '../graph'
 import type { PlacedNode, Position } from '../node'
-import { admitNodes, countOverflow, refill, requestNodes } from './layout/admission'
+import { admitNodes, countOverflow, fillCells, requestNodes } from './layout/admission'
 import { clusters } from './layout/clusters'
 import { measureCrowding, packOptions } from './layout/crowding'
 import { applyRoom } from './look'
@@ -27,7 +27,7 @@ import {
 } from './layout/placement'
 import { createRouting } from './edges/routing'
 import { routeEdges } from './edges/routeEdges'
-import { separateTitles } from './edges/titles'
+import { placeTitles } from './edges/titles'
 import type { PlexGraph, PlexNode, PlexRelation } from '../../../types'
 
 /**
@@ -64,7 +64,8 @@ export function arrangePlex(
 ): PlexFrame {
   const request = applyRoom(resolveOptions(options))
   const focusNode = assertGraph(graph)
-  const requested = requestKept(requestNodes(graph.nodes, request), only)
+  const everyone = requestNodes(graph.nodes, request)
+  const requested = requestKept(everyone, only)
   const rooms = createRoomLookup(graph.nodes, room)
 
   // Lays the nodes out at the given options, each keeping the room it is given: the focus, then the placement.
@@ -102,7 +103,7 @@ export function arrangePlex(
   // a pill is the same size with widgets as without, and the widgets then cost notes.
   const crowded = measureCrowding(request, (packed) =>
     isInsideWindow(
-      lay(packed, requested, NO_ROOMS, {
+      lay(packed, everyone, NO_ROOMS, {
         shouldStop: stopAtOutside(packed.viewport, packed.margin, NO_ROOMS),
       }).placed,
       packed.viewport,
@@ -138,7 +139,7 @@ export function arrangePlex(
           viewport,
           { margin, rooms },
         )
-      return from && canHold(from) ? refill(from, requested, canHold) : {}
+      return from && canHold(from) ? fillCells(from, requested, canHold) : {}
     }
     const admittedCrowded = getLargerSet(admitAt(crowded), growAt(crowded, seed))
     const isTightestBetter =
@@ -195,7 +196,7 @@ export function arrangePlex(
 
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const edgeRouting = createRouting(resolved, measureLabel, labelType)
-  const edges = separateTitles(routeEdges(graph.edges, byId, edgeRouting), nodes, edgeRouting)
+  const edges = placeTitles(routeEdges(graph.edges, byId, edgeRouting), nodes, edgeRouting, rooms)
 
   return { nodes, edges, extent: getExtent(nodes), overflow }
 }

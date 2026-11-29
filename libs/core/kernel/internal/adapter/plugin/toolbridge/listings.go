@@ -6,6 +6,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
@@ -21,8 +22,8 @@ type listingFile struct {
 	Listing json.RawMessage `json:"listing"`
 }
 
-// listing is the answer one version of a plugin gave to ListTools.
-type listing struct {
+// toolList is the answer one version of a plugin gave to ListTools.
+type toolList struct {
 	version string
 	tools   *v1.ListToolsResponse
 }
@@ -30,18 +31,18 @@ type listing struct {
 // listings keeps the ListTools answer of every plugin by plugin id, version and revision of the catalog of
 // search functions the tool descriptions name, in memory and in files.
 type listings struct {
-	files    ListingFiles
-	revision func() string
-	mu       sync.Mutex
-	byPlugin map[string]listing
+	files       ListingFiles
+	getRevision func() string
+	mu          sync.Mutex
+	byPlugin    map[string]toolList
 }
 
-func newListings(files ListingFiles, revision func() string) *listings {
-	return &listings{files: files, revision: revision, byPlugin: map[string]listing{}}
+func newListings(files ListingFiles, getRevision func() string) *listings {
+	return &listings{files: files, getRevision: getRevision, byPlugin: map[string]toolList{}}
 }
 
 func (l *listings) getKey(version string) string {
-	return version + "+" + l.revision()
+	return version + "+" + l.getRevision()
 }
 
 func (l *listings) get(pluginID, version string) (*v1.ListToolsResponse, bool) {
@@ -63,7 +64,7 @@ func (l *listings) put(pluginID, version string, tools *v1.ListToolsResponse) {
 	version = l.getKey(version)
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.byPlugin[pluginID] = listing{version: version, tools: tools}
+	l.byPlugin[pluginID] = toolList{version: version, tools: tools}
 	encoded, err := protojson.Marshal(tools)
 	if err != nil {
 		return
@@ -75,18 +76,45 @@ func (l *listings) put(pluginID, version string, tools *v1.ListToolsResponse) {
 	l.files.WriteToolListing(pluginID, content)
 }
 
-func (l *listings) read(pluginID string) (listing, bool) {
+func (l *listings) read(pluginID string) (toolList, bool) {
 	content, isKept := l.files.ReadToolListing(pluginID)
 	if !isKept {
-		return listing{}, false
+		return toolList{}, false
 	}
 	var file listingFile
 	if err := json.Unmarshal(content, &file); err != nil {
-		return listing{}, false
+		return toolList{}, false
 	}
 	tools := &v1.ListToolsResponse{}
 	if err := protojson.Unmarshal(file.Listing, tools); err != nil {
-		return listing{}, false
+		return toolList{}, false
 	}
-	return listing{version: file.Version, tools: tools}, true
+	return toolList{version: file.Version, tools: tools}, true
+}
+
+// ListKeptTools returns the tools the plugin last listed, read from the files and not from the plugin,
+// and nil where none are kept.
+func ListKeptTools(files ListingFiles, pluginID string) []*v1.PluginTool {
+	read, isRead := newListings(files, func() string { return "" }).read(pluginID)
+	if !isRead {
+		return nil
+	}
+	return read.tools.GetTools()
+}
+
+// ListKeptItems returns the lister of the kept tools of a plugin as the items its contribution shows: each
+// tool by its title, or by its name where it has no title, with its name as the detail.
+func ListKeptItems(files ListingFiles) func(pluginID string) []plugindomain.ContributionItem {
+	return func(pluginID string) []plugindomain.ContributionItem {
+		kept := ListKeptTools(files, pluginID)
+		items := make([]plugindomain.ContributionItem, 0, len(kept))
+		for _, one := range kept {
+			text := one.GetTitle()
+			if text == "" {
+				text = one.GetName()
+			}
+			items = append(items, plugindomain.ContributionItem{Text: text, Detail: one.GetName()})
+		}
+		return items
+	}
 }

@@ -3,7 +3,15 @@ export {
   readManifestSlotEntries,
   type DeclaredSlotEntry,
   type SlotCommandLook,
-  type SlotRegistryDeps,
 } from './slotRegistry'
-export { createStyledView } from './styledView'
+export {
+  arrangeByLayout,
+  collapseSeparators,
+  SLOT_SEPARATOR_ID,
+  readManifestSlotPoints,
+  type DeclaredSlotPoint,
+  type SlotLayout,
+} from './slotLayout'
+export { getEntryKey, sortSlotEntries, insertSeparators } from './slotKeys'
+export { createStyledViews } from './styledView'
 export { WINDOW_SLOTS } from './windowSlots'

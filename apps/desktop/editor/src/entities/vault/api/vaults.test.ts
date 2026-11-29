@@ -3,7 +3,7 @@
  * core answers.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { VAULTS_ERROR_CODE } from '@numen/core-client'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
 import { createHandledClients } from '@/testing/coreAnswers'
 import { createVaults } from './vaults'
 
@@ -16,7 +16,10 @@ const requestLog = {
   openVault: vi.fn(),
 }
 
-const getVaults = () => createVaults(createHandledClients(requestLog).vaultsService)
+const getVaults = () => {
+  const clients = createHandledClients(requestLog)
+  return createVaults(clients.vaultsService, clients.folderDialog)
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -30,7 +33,7 @@ describe('a vault requested for', () => {
     })
 
     expect(await vaults.list()).toStrictEqual([
-      { id: 'v1', name: 'Vault 1', path: '/v1', isMissing: true },
+      { id: 'v1', name: 'Vault 1', path: '/v1', isMissing: true, isReadOnly: false },
     ])
   })
 
@@ -40,11 +43,25 @@ describe('a vault requested for', () => {
     expect(await vaults.choose('Pick')).toBe('')
     expect(requestLog.chooseFolder.mock.calls.at(-1)?.[0]).toMatchObject({
       title: 'Pick',
-      startingAt: '',
+      startFolder: '',
     })
 
     requestLog.chooseFolder.mockResolvedValue({ isChosen: true, path: '/v2' })
     expect(await vaults.choose('Pick')).toBe('/v2')
+  })
+
+  it('is read only where a plugin manages it', async () => {
+    const vaults = getVaults()
+    requestLog.listVaults.mockResolvedValue({
+      vaults: [
+        { id: 'v1', name: 'Food', path: '/v1', isMissing: false, managedBy: 'md.numen.tools.sync' },
+        { id: 'v2', name: 'Home', path: '/v2', isMissing: false, managedBy: '' },
+      ],
+    })
+
+    const listed = await vaults.list()
+
+    expect(listed.map((one) => one.isReadOnly)).toStrictEqual([true, false])
   })
 
   it('is added and renamed, and answers the vault the core names', async () => {
@@ -56,7 +73,7 @@ describe('a vault requested for', () => {
     expect(requestLog.addVault.mock.calls.at(-1)?.[0]).toMatchObject({ path: '/v2', name: 'V2' })
     expect(added).toStrictEqual({
       ok: true,
-      value: { id: 'v2', name: 'V2', path: '/v2', isMissing: false },
+      value: { id: 'v2', name: 'V2', path: '/v2', isMissing: false, isReadOnly: false },
     })
 
     requestLog.renameVault.mockResolvedValue({
@@ -78,7 +95,10 @@ describe('a vault requested for', () => {
     const vaults = getVaults()
     requestLog.removeVault.mockResolvedValue({})
     expect(await vaults.remove('v1', true)).toStrictEqual({ ok: true, value: null })
-    expect(requestLog.removeVault.mock.calls.at(-1)?.[0]).toMatchObject({ id: 'v1', trash: true })
+    expect(requestLog.removeVault.mock.calls.at(-1)?.[0]).toMatchObject({
+      id: 'v1',
+      isFolderTrashed: true,
+    })
 
     requestLog.openVault.mockResolvedValue({})
     expect(await vaults.open('v1')).toStrictEqual({ ok: true, value: null })
@@ -87,13 +107,13 @@ describe('a vault requested for', () => {
 
   it('fails in the words of the error', async () => {
     const vaults = getVaults()
-    requestLog.addVault.mockResolvedValue({ error: VAULTS_ERROR_CODE.NAME_TAKEN })
+    requestLog.addVault.mockResolvedValue({ error: WIRE_ERROR_CODE.ALREADY_EXISTS })
     expect(await vaults.add('/v', 'Name')).toStrictEqual({ ok: false, error: 'nameTaken' })
 
-    requestLog.removeVault.mockResolvedValue({ error: VAULTS_ERROR_CODE.LAST_VAULT })
+    requestLog.removeVault.mockResolvedValue({ error: WIRE_ERROR_CODE.LAST_VAULT })
     expect(await vaults.remove('v1', false)).toStrictEqual({ ok: false, error: 'lastVault' })
 
-    requestLog.openVault.mockResolvedValue({ error: VAULTS_ERROR_CODE.NOT_FOUND })
+    requestLog.openVault.mockResolvedValue({ error: WIRE_ERROR_CODE.NOT_FOUND })
     expect(await vaults.open('gone')).toStrictEqual({ ok: false, error: 'notFound' })
   })
 })

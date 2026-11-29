@@ -2,7 +2,6 @@ package editor_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -47,16 +46,10 @@ type connectionSource struct {
 func (s *connectionSource) Configure(
 	_ context.Context, r *connect.Request[v1.ConfigureRequest],
 ) (*connect.Response[v1.ConfigureResponse], error) {
-	var settings struct {
-		Connection string `json:"connection"`
-	}
-	if err := json.Unmarshal([]byte(r.Msg.GetConfigurationJson()), &settings); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
 	s.mu.Lock()
-	s.connection = settings.Connection
+	s.connection = r.Msg.GetValues()["connection"]
 	s.mu.Unlock()
-	return connect.NewResponse(&v1.ConfigureResponse{Success: true}), nil
+	return connect.NewResponse(&v1.ConfigureResponse{}), nil
 }
 
 func (s *connectionSource) DescribeSearchSource(
@@ -97,7 +90,7 @@ func (s *connectionSource) SearchChunks(
 	return connect.NewResponse(&v1.SearchSourceServiceSearchChunksResponse{Matches: matches}), nil
 }
 
-func launchSleepProcesses(t *testing.T, port int) func(context.Context, manifest.Discovered, int, string) (*os.Process, io.ReadCloser, error) {
+func launchSleepProcesses(t *testing.T, port int) func(context.Context, manifest.DiscoveredPlugin, int, string) (*os.Process, io.ReadCloser, error) {
 	t.Helper()
 	var mu sync.Mutex
 	var started []*os.Process
@@ -115,7 +108,7 @@ func launchSleepProcesses(t *testing.T, port int) func(context.Context, manifest
 			}
 		}
 	})
-	return func(ctx context.Context, _ manifest.Discovered, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+	return func(ctx context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		cmd := exec.CommandContext(context.WithoutCancel(ctx), "/bin/sh", "-c", "read -r line")
 		input, err := cmd.StdinPipe()
 		if err != nil {
@@ -169,8 +162,8 @@ func (f *showing) findMeaning(t *testing.T, query string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paths := make([]string, 0, len(found.Msg.GetFound()))
-	for _, one := range found.Msg.GetFound() {
+	paths := make([]string, 0, len(found.Msg.GetResults()))
+	for _, one := range found.Msg.GetResults() {
 		paths = append(paths, one.GetPath())
 	}
 	return paths
@@ -194,7 +187,7 @@ func TestASourceThatDescribesItselfAfterASettingJoinsTheOpenWindow(t *testing.T)
 			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
 		},
 	})
-	cfg.Execution, cfg.Preferences, cfg.Endpoints = container.AdaptPluginHost(host.Management, host.Supervision)
+	cfg.Execution, cfg.Preferences, cfg.Endpoints = container.CreatePluginHost(host.Management, host.Supervision)
 	newListedVault(t, cfg, "garden", map[string]string{"Hedge.md": "# Hedge\n\nThe hedge along the lane is thick and tangled.\n"})
 
 	installation, err := openRegisteredWindow(cfg, t.Context(), "garden", os.Stderr)

@@ -2,27 +2,23 @@
 // @generated from file numen/v1/settings.proto (package numen.v1, syntax proto3)
 /* eslint-disable */
 
-// What a client may ask about the file a person configures this installation
-// in.
-//
-// The settings belong to the installation and not to a vault: the same file
-//
-// They travel as the file's own text. Their sections belong to whichever
-// adapters an installation is composed of, so the core does not know the whole
-// shape and does not describe it, and a setting is written by naming the path
-// through the file. It is the only tree here that goes undescribed.
+// Installation-wide settings stored as JSON.
+// Sections are owned by app or plugin ids; individual settings are written by
+// key path.
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { PluginInfo, PluginSetting } from "./plugin_pb.js";
+import type { PluginInfo, PluginSetting, PluginSettingGroup } from "./plugin_pb.js";
 import { file_numen_v1_plugin } from "./plugin_pb.js";
+import type { Option } from "./shared_pb.js";
+import { file_numen_v1_shared } from "./shared_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file numen/v1/settings.proto.
  */
 export const file_numen_v1_settings: GenFile = /*@__PURE__*/
-  fileDesc("ChdudW1lbi92MS9zZXR0aW5ncy5wcm90bxIIbnVtZW4udjEiFAoSR2V0U2V0dGluZ3NSZXF1ZXN0IpgBChNHZXRTZXR0aW5nc1Jlc3BvbnNlEg8KB3dyaXR0ZW4YASABKAkSDAoEcGF0aBgCIAEoCRIlCgdwbHVnaW5zGAcgAygLMhQubnVtZW4udjEuUGx1Z2luSW5mbxIkCgNhcHAYCCADKAsyFy5udW1lbi52MS5QbHVnaW5TZXR0aW5nEg8KB3ZlcnNpb24YCiABKARKBAgJEAoiJAoHU2V0dGluZxIKCgJhdBgBIAMoCRINCgV2YWx1ZRgCIAEoCSIWChRXYXRjaFNldHRpbmdzUmVxdWVzdCI7ChVXYXRjaFNldHRpbmdzUmVzcG9uc2USIgoHY2hhbmdlZBgBIAMoCzIRLm51bWVuLnYxLlNldHRpbmciOwoUV3JpdGVTZXR0aW5nc1JlcXVlc3QSIwoIc2V0dGluZ3MYASADKAsyES5udW1lbi52MS5TZXR0aW5nIjkKFVdyaXRlU2V0dGluZ3NSZXNwb25zZRIPCgd3cml0dGVuGAEgASgJEg8KB3ZlcnNpb24YAiABKAQiJwoSUmV0cnlQbHVnaW5SZXF1ZXN0EhEKCXBsdWdpbl9pZBgBIAEoCSImChNSZXRyeVBsdWdpblJlc3BvbnNlEg8KB2ZhaWx1cmUYASABKAkiOQoXQ2hvb3NlUGx1Z2luUGF0aFJlcXVlc3QSEQoJcGx1Z2luX2lkGAEgASgJEgsKA2tleRgCIAEoCSJMChhDaG9vc2VQbHVnaW5QYXRoUmVzcG9uc2USDAoEcGF0aBgBIAEoCRIRCglpc19jaG9zZW4YAiABKAgSDwoHcHJvYmxlbRgDIAEoCSIpChRHZXRQbHVnaW5EYXRhUmVxdWVzdBIRCglwbHVnaW5faWQYASABKAkiPwoVR2V0UGx1Z2luRGF0YVJlc3BvbnNlEhIKCmZpbGVfY291bnQYASABKAUSEgoKYnl0ZV9jb3VudBgCIAEoAyIsChdEZWxldGVQbHVnaW5EYXRhUmVxdWVzdBIRCglwbHVnaW5faWQYASABKAkiGgoYRGVsZXRlUGx1Z2luRGF0YVJlc3BvbnNlIjYKDk9wdGlvbnNSZXF1ZXN0EhIKCm9wZXJhdGlvbnMYASADKAkSEAoIaXNfZnJlc2gYAiABKAgiQAoHT3B0aW9ucxIhCgdvcHRpb25zGAEgAygLMhAubnVtZW4udjEuT3B0aW9uEhIKCmlzX3BhcnRpYWwYAiABKAgiNQoGT3B0aW9uEg0KBXZhbHVlGAEgASgJEg0KBXRpdGxlGAIgASgJEg0KBWdyb3VwGAMgASgJMtcECg9TZXR0aW5nc1NlcnZpY2USSgoLR2V0U2V0dGluZ3MSHC5udW1lbi52MS5HZXRTZXR0aW5nc1JlcXVlc3QaHS5udW1lbi52MS5HZXRTZXR0aW5nc1Jlc3BvbnNlElAKDVdyaXRlU2V0dGluZ3MSHi5udW1lbi52MS5Xcml0ZVNldHRpbmdzUmVxdWVzdBofLm51bWVuLnYxLldyaXRlU2V0dGluZ3NSZXNwb25zZRJKCgtSZXRyeVBsdWdpbhIcLm51bWVuLnYxLlJldHJ5UGx1Z2luUmVxdWVzdBodLm51bWVuLnYxLlJldHJ5UGx1Z2luUmVzcG9uc2USWQoQQ2hvb3NlUGx1Z2luUGF0aBIhLm51bWVuLnYxLkNob29zZVBsdWdpblBhdGhSZXF1ZXN0GiIubnVtZW4udjEuQ2hvb3NlUGx1Z2luUGF0aFJlc3BvbnNlElAKDUdldFBsdWdpbkRhdGESHi5udW1lbi52MS5HZXRQbHVnaW5EYXRhUmVxdWVzdBofLm51bWVuLnYxLkdldFBsdWdpbkRhdGFSZXNwb25zZRJZChBEZWxldGVQbHVnaW5EYXRhEiEubnVtZW4udjEuRGVsZXRlUGx1Z2luRGF0YVJlcXVlc3QaIi5udW1lbi52MS5EZWxldGVQbHVnaW5EYXRhUmVzcG9uc2USUgoNV2F0Y2hTZXR0aW5ncxIeLm51bWVuLnYxLldhdGNoU2V0dGluZ3NSZXF1ZXN0Gh8ubnVtZW4udjEuV2F0Y2hTZXR0aW5nc1Jlc3BvbnNlMAFCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_plugin]);
+  fileDesc("ChdudW1lbi92MS9zZXR0aW5ncy5wcm90bxIIbnVtZW4udjEiFAoSR2V0U2V0dGluZ3NSZXF1ZXN0IsoBChNHZXRTZXR0aW5nc1Jlc3BvbnNlEhUKDXNldHRpbmdzX2pzb24YASABKAkSDAoEcGF0aBgCIAEoCRIlCgdwbHVnaW5zGAcgAygLMhQubnVtZW4udjEuUGx1Z2luSW5mbxIkCgNhcHAYCCADKAsyFy5udW1lbi52MS5QbHVnaW5TZXR0aW5nEg8KB3ZlcnNpb24YCiABKAQSMAoKYXBwX2dyb3VwcxgLIAMoCzIcLm51bWVuLnYxLlBsdWdpblNldHRpbmdHcm91cCIqCgdTZXR0aW5nEhAKCGtleV9wYXRoGAEgAygJEg0KBXZhbHVlGAIgASgJIhYKFFdhdGNoU2V0dGluZ3NSZXF1ZXN0IjwKFVdhdGNoU2V0dGluZ3NSZXNwb25zZRIjCghzZXR0aW5ncxgBIAMoCzIRLm51bWVuLnYxLlNldHRpbmciOwoUV3JpdGVTZXR0aW5nc1JlcXVlc3QSIwoIc2V0dGluZ3MYASADKAsyES5udW1lbi52MS5TZXR0aW5nIj8KFVdyaXRlU2V0dGluZ3NSZXNwb25zZRIVCg1zZXR0aW5nc19qc29uGAEgASgJEg8KB3ZlcnNpb24YAiABKAQiOQoXQ2hvb3NlUGx1Z2luUGF0aFJlcXVlc3QSEQoJcGx1Z2luX2lkGAEgASgJEgsKA2tleRgCIAEoCSJMChhDaG9vc2VQbHVnaW5QYXRoUmVzcG9uc2USDAoEcGF0aBgBIAEoCRIRCglpc19jaG9zZW4YAiABKAgSDwoHcHJvYmxlbRgDIAEoCSI2Cg5PcHRpb25zUmVxdWVzdBISCgpvcGVyYXRpb25zGAEgAygJEhAKCGlzX2ZyZXNoGAIgASgIIkAKB09wdGlvbnMSIQoHb3B0aW9ucxgBIAMoCzIQLm51bWVuLnYxLk9wdGlvbhISCgppc19wYXJ0aWFsGAIgASgIMt4CCg9TZXR0aW5nc1NlcnZpY2USSgoLR2V0U2V0dGluZ3MSHC5udW1lbi52MS5HZXRTZXR0aW5nc1JlcXVlc3QaHS5udW1lbi52MS5HZXRTZXR0aW5nc1Jlc3BvbnNlElAKDVdyaXRlU2V0dGluZ3MSHi5udW1lbi52MS5Xcml0ZVNldHRpbmdzUmVxdWVzdBofLm51bWVuLnYxLldyaXRlU2V0dGluZ3NSZXNwb25zZRJZChBDaG9vc2VQbHVnaW5QYXRoEiEubnVtZW4udjEuQ2hvb3NlUGx1Z2luUGF0aFJlcXVlc3QaIi5udW1lbi52MS5DaG9vc2VQbHVnaW5QYXRoUmVzcG9uc2USUgoNV2F0Y2hTZXR0aW5ncxIeLm51bWVuLnYxLldhdGNoU2V0dGluZ3NSZXF1ZXN0Gh8ubnVtZW4udjEuV2F0Y2hTZXR0aW5nc1Jlc3BvbnNlMAFCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_plugin, file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.GetSettingsRequest
@@ -46,9 +42,9 @@ export type GetSettingsResponse = Message<"numen.v1.GetSettingsResponse"> & {
    * installation without a configuration does under everything it does not. The first level is the
    * version `v`, the owner `app` and one object per plugin id.
    *
-   * @generated from field: string written = 1;
+   * @generated from field: string settings_json = 1;
    */
-  written: string;
+  settingsJson: string;
 
   /**
    * The file itself, absolute on this machine.
@@ -73,12 +69,19 @@ export type GetSettingsResponse = Message<"numen.v1.GetSettingsResponse"> & {
   app: PluginSetting[];
 
   /**
-   * The version of the state `written` is read from. It grows with every write the core takes, so
+   * The version of the state `settings_json` is read from. It grows with every write the core takes, so
    * an answer with a smaller version than one already taken is older than it and is dropped.
    *
    * @generated from field: uint64 version = 10;
    */
   version: bigint;
+
+  /**
+   * The groups of the settings of the owner app, in the order their islands are drawn.
+   *
+   * @generated from field: repeated numen.v1.PluginSettingGroup app_groups = 11;
+   */
+  appGroups: PluginSettingGroup[];
 };
 
 /**
@@ -98,12 +101,12 @@ export type Setting = Message<"numen.v1.Setting"> & {
    * The setting, as a path through the file. The first element is the owner, `app` or the id of a
    * plugin, and the rest is the key path under it. A path is never joined, since ids contain dots.
    *
-   * @generated from field: repeated string at = 1;
+   * @generated from field: repeated string key_path = 1;
    */
-  at: string[];
+  keyPath: string[];
 
   /**
-   * What to write there, as JSON. A value the settings cannot be read out of
+   * What to write there, as JSON.
    *
    * @generated from field: string value = 2;
    */
@@ -138,9 +141,9 @@ export type WatchSettingsResponse = Message<"numen.v1.WatchSettingsResponse"> & 
    * The settings that changed together, with the value each now holds. A write of several settings
    * arrives as one response.
    *
-   * @generated from field: repeated numen.v1.Setting changed = 1;
+   * @generated from field: repeated numen.v1.Setting settings = 1;
    */
-  changed: Setting[];
+  settings: Setting[];
 };
 
 /**
@@ -174,15 +177,15 @@ export const WriteSettingsRequestSchema: GenMessage<WriteSettingsRequest> = /*@_
  */
 export type WriteSettingsResponse = Message<"numen.v1.WriteSettingsResponse"> & {
   /**
-   * Every setting after the write, in the shape of GetSettingsResponse.written.
+   * Every setting after the write, in the shape of GetSettingsResponse.settings_json.
    *
-   * @generated from field: string written = 1;
+   * @generated from field: string settings_json = 1;
    */
-  written: string;
+  settingsJson: string;
 
   /**
-   * The version of the state `written` stands for, as in GetSettingsResponse.version. It is greater
-   * than the version of any answer the core gave before the write.
+   * The version of the state `settings_json` describes, as in GetSettingsResponse.version. It is
+   * greater than the version of any answer the core gave before the write.
    *
    * @generated from field: uint64 version = 2;
    */
@@ -197,44 +200,6 @@ export const WriteSettingsResponseSchema: GenMessage<WriteSettingsResponse> = /*
   messageDesc(file_numen_v1_settings, 6);
 
 /**
- * @generated from message numen.v1.RetryPluginRequest
- */
-export type RetryPluginRequest = Message<"numen.v1.RetryPluginRequest"> & {
-  /**
-   * The plugin, by its id.
-   *
-   * @generated from field: string plugin_id = 1;
-   */
-  pluginId: string;
-};
-
-/**
- * Describes the message numen.v1.RetryPluginRequest.
- * Use `create(RetryPluginRequestSchema)` to create a new message.
- */
-export const RetryPluginRequestSchema: GenMessage<RetryPluginRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_settings, 7);
-
-/**
- * @generated from message numen.v1.RetryPluginResponse
- */
-export type RetryPluginResponse = Message<"numen.v1.RetryPluginResponse"> & {
-  /**
-   * Set when the plugin failed to start again, in words a person reads.
-   *
-   * @generated from field: string failure = 1;
-   */
-  failure: string;
-};
-
-/**
- * Describes the message numen.v1.RetryPluginResponse.
- * Use `create(RetryPluginResponseSchema)` to create a new message.
- */
-export const RetryPluginResponseSchema: GenMessage<RetryPluginResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_settings, 8);
-
-/**
  * @generated from message numen.v1.ChoosePluginPathRequest
  */
 export type ChoosePluginPathRequest = Message<"numen.v1.ChoosePluginPathRequest"> & {
@@ -244,8 +209,6 @@ export type ChoosePluginPathRequest = Message<"numen.v1.ChoosePluginPathRequest"
   pluginId: string;
 
   /**
-   * The key of the setting.
-   *
    * @generated from field: string key = 2;
    */
   key: string;
@@ -256,7 +219,7 @@ export type ChoosePluginPathRequest = Message<"numen.v1.ChoosePluginPathRequest"
  * Use `create(ChoosePluginPathRequestSchema)` to create a new message.
  */
 export const ChoosePluginPathRequestSchema: GenMessage<ChoosePluginPathRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_settings, 9);
+  messageDesc(file_numen_v1_settings, 7);
 
 /**
  * @generated from message numen.v1.ChoosePluginPathResponse
@@ -270,8 +233,6 @@ export type ChoosePluginPathResponse = Message<"numen.v1.ChoosePluginPathRespons
   path: string;
 
   /**
-   * Set when the person chose a path.
-   *
    * @generated from field: bool is_chosen = 2;
    */
   isChosen: boolean;
@@ -289,76 +250,7 @@ export type ChoosePluginPathResponse = Message<"numen.v1.ChoosePluginPathRespons
  * Use `create(ChoosePluginPathResponseSchema)` to create a new message.
  */
 export const ChoosePluginPathResponseSchema: GenMessage<ChoosePluginPathResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_settings, 10);
-
-/**
- * @generated from message numen.v1.GetPluginDataRequest
- */
-export type GetPluginDataRequest = Message<"numen.v1.GetPluginDataRequest"> & {
-  /**
-   * @generated from field: string plugin_id = 1;
-   */
-  pluginId: string;
-};
-
-/**
- * Describes the message numen.v1.GetPluginDataRequest.
- * Use `create(GetPluginDataRequestSchema)` to create a new message.
- */
-export const GetPluginDataRequestSchema: GenMessage<GetPluginDataRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_settings, 11);
-
-/**
- * @generated from message numen.v1.GetPluginDataResponse
- */
-export type GetPluginDataResponse = Message<"numen.v1.GetPluginDataResponse"> & {
-  /**
-   * @generated from field: int32 file_count = 1;
-   */
-  fileCount: number;
-
-  /**
-   * @generated from field: int64 byte_count = 2;
-   */
-  byteCount: bigint;
-};
-
-/**
- * Describes the message numen.v1.GetPluginDataResponse.
- * Use `create(GetPluginDataResponseSchema)` to create a new message.
- */
-export const GetPluginDataResponseSchema: GenMessage<GetPluginDataResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_settings, 12);
-
-/**
- * @generated from message numen.v1.DeletePluginDataRequest
- */
-export type DeletePluginDataRequest = Message<"numen.v1.DeletePluginDataRequest"> & {
-  /**
-   * @generated from field: string plugin_id = 1;
-   */
-  pluginId: string;
-};
-
-/**
- * Describes the message numen.v1.DeletePluginDataRequest.
- * Use `create(DeletePluginDataRequestSchema)` to create a new message.
- */
-export const DeletePluginDataRequestSchema: GenMessage<DeletePluginDataRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_settings, 13);
-
-/**
- * @generated from message numen.v1.DeletePluginDataResponse
- */
-export type DeletePluginDataResponse = Message<"numen.v1.DeletePluginDataResponse"> & {
-};
-
-/**
- * Describes the message numen.v1.DeletePluginDataResponse.
- * Use `create(DeletePluginDataResponseSchema)` to create a new message.
- */
-export const DeletePluginDataResponseSchema: GenMessage<DeletePluginDataResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_settings, 14);
+  messageDesc(file_numen_v1_settings, 8);
 
 /**
  * OptionsRequest is the payload of an operation a row field of a connection type names in options_from.
@@ -386,7 +278,7 @@ export type OptionsRequest = Message<"numen.v1.OptionsRequest"> & {
  * Use `create(OptionsRequestSchema)` to create a new message.
  */
 export const OptionsRequestSchema: GenMessage<OptionsRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_settings, 15);
+  messageDesc(file_numen_v1_settings, 9);
 
 /**
  * Options is the done frame of an operation a row field names in options_from: the values the field can
@@ -413,40 +305,7 @@ export type Options = Message<"numen.v1.Options"> & {
  * Use `create(OptionsSchema)` to create a new message.
  */
 export const OptionsSchema: GenMessage<Options> = /*@__PURE__*/
-  messageDesc(file_numen_v1_settings, 16);
-
-/**
- * Option is one value of a field.
- *
- * @generated from message numen.v1.Option
- */
-export type Option = Message<"numen.v1.Option"> & {
-  /**
-   * @generated from field: string value = 1;
-   */
-  value: string;
-
-  /**
-   * title is shown in place of the value; empty shows the value.
-   *
-   * @generated from field: string title = 2;
-   */
-  title: string;
-
-  /**
-   * group is the heading the option is shown under; empty is no heading.
-   *
-   * @generated from field: string group = 3;
-   */
-  group: string;
-};
-
-/**
- * Describes the message numen.v1.Option.
- * Use `create(OptionSchema)` to create a new message.
- */
-export const OptionSchema: GenMessage<Option> = /*@__PURE__*/
-  messageDesc(file_numen_v1_settings, 17);
+  messageDesc(file_numen_v1_settings, 10);
 
 /**
  * SettingsService answers about that file, one setting at a time.
@@ -455,8 +314,6 @@ export const OptionSchema: GenMessage<Option> = /*@__PURE__*/
  */
 export const SettingsService: GenService<{
   /**
-   * GetSettings is every setting of the file.
-   *
    * @generated from rpc numen.v1.SettingsService.GetSettings
    */
   getSettings: {
@@ -477,18 +334,6 @@ export const SettingsService: GenService<{
     output: typeof WriteSettingsResponseSchema;
   },
   /**
-   * RetryPlugin forgets the failures of a plugin the host suspends, and starts
-   * it once. A plugin that fails again is suspended again, and the call answers
-   * the reason.
-   *
-   * @generated from rpc numen.v1.SettingsService.RetryPlugin
-   */
-  retryPlugin: {
-    methodKind: "unary";
-    input: typeof RetryPluginRequestSchema;
-    output: typeof RetryPluginResponseSchema;
-  },
-  /**
    * ChoosePluginPath puts the machine's own file or folder picker in front of the person for a setting
    * of type file or folder, and writes the path they chose. A path the setting does not accept is not
    * written, and the answer says why.
@@ -499,29 +344,6 @@ export const SettingsService: GenService<{
     methodKind: "unary";
     input: typeof ChoosePluginPathRequestSchema;
     output: typeof ChoosePluginPathResponseSchema;
-  },
-  /**
-   * GetPluginData is how many files the folder of a plugin holds in the vault
-   * the window shows, `.numen/<plugin id>/`, and their bytes.
-   *
-   * @generated from rpc numen.v1.SettingsService.GetPluginData
-   */
-  getPluginData: {
-    methodKind: "unary";
-    input: typeof GetPluginDataRequestSchema;
-    output: typeof GetPluginDataResponseSchema;
-  },
-  /**
-   * DeletePluginData deletes the folder of a plugin in the vault the window
-   * shows and the records of the text versions the plugin made there. The
-   * files those versions were of are indexed again.
-   *
-   * @generated from rpc numen.v1.SettingsService.DeletePluginData
-   */
-  deletePluginData: {
-    methodKind: "unary";
-    input: typeof DeletePluginDataRequestSchema;
-    output: typeof DeletePluginDataResponseSchema;
   },
   /**
    * WatchSettings reports each setting whose value changed, for as long as the caller listens: a

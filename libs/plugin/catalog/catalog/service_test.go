@@ -40,7 +40,7 @@ func newService(t *testing.T, sources ...catalog.Source) *catalog.Service {
 	return service
 }
 
-func list(t *testing.T, service *catalog.Service) catalog.Listing {
+func list(t *testing.T, service *catalog.Service) catalog.EntryList {
 	t.Helper()
 	listing, err := service.List(t.Context())
 	if err != nil {
@@ -49,7 +49,7 @@ func list(t *testing.T, service *catalog.Service) catalog.Listing {
 	return listing
 }
 
-func find(listing catalog.Listing, id string) (catalog.Entry, bool) {
+func find(listing catalog.EntryList, id string) (catalog.Entry, bool) {
 	for _, one := range listing.Entries {
 		if one.ID == id {
 			return one, true
@@ -261,7 +261,7 @@ func TestAPluginOnDiskIsNotInstalledAgain(t *testing.T) {
 func TestTheFakeSourceSatisfiesTheSourceContract(t *testing.T) {
 	catalogtest.RunSourceContract(t, func(_ *testing.T, entries []catalog.Entry) catalog.Source {
 		return catalogtest.NewFakeSource("fake", entries...)
-	}, append(catalogtest.OnDiskEntries(), catalogtest.AvailableEntries()...))
+	}, append(catalogtest.ListOnDiskEntries(), catalogtest.ListAvailableEntries()...))
 }
 
 func TestAnEntryCarriesTheWarningsOfItsManifest(t *testing.T) {

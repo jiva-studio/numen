@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/fitindex"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
@@ -17,10 +20,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/filetext"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectors"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -28,19 +28,19 @@ import (
 // file texts and embed the chunks. They are put together here, in the external package, because those use
 // cases and the index import this package.
 func TestWorker(t *testing.T) {
-	indexing.RunWorkerTests(t, func(t *testing.T) (indexing.OpenReading, vaultport.VaultReaders, *indexing.WorkerIndex) {
+	indexing.RunWorkerTests(t, func(t *testing.T) (indexing.ReadWholeVaultOpener, vaultport.VaultReaders, *indexing.WorkerIndex) {
 		t.Helper()
 		db, err := index.Open(t.Context(), filepath.Join(t.TempDir(), "index.db"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		testsupport.CloseAfter(t, db)
-		var walks vault.Walks
-		ledger := vault.NewLedger()
+		var walks indexing.Walks
+		ledger := indexing.NewLedger()
 		read := func(
 			ctx context.Context, source searchsourceport.Source, v domain.Vault, rebuild bool,
 		) (indexing.ReadWholeVault, error) {
-			if err := vectors.NewFitIndex(db.VectorIndex(), nil, rebuild).Execute(ctx, source); err != nil {
+			if err := fitindex.New(db.VectorIndex(), nil, rebuild).Execute(ctx, source); err != nil {
 				return indexing.ReadWholeVault{}, err
 			}
 			return createReadWholeVault(db, &walks, ledger, source, v, rebuild)
@@ -54,12 +54,12 @@ func TestWorker(t *testing.T) {
 }
 
 func createReadWholeVault(
-	db *index.DB, walks *vault.Walks, ledger *vault.Ledger, source searchsourceport.Source, v domain.Vault, rebuild bool,
+	db *index.DB, walks *indexing.Walks, ledger *indexing.Ledger, source searchsourceport.Source, v domain.Vault, rebuild bool,
 ) (indexing.ReadWholeVault, error) {
 	readers := vaultreader.Readers{}
-	scan := vault.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
 	scan.Walks = walks
-	refresh := vault.NewRefreshFrom(vault.RefreshDeps{
+	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
 		Readers: readers, Vaults: db.Vaults(), Notes: db.Notes(), Queries: db.Sources(), Sources: db.Sources(),
 		Now: testsupport.GetMachine(), Ledger: ledger,
 	})
@@ -69,7 +69,7 @@ func createReadWholeVault(
 		return result.Unreadable, err
 	}
 	cutter := chunking.NewCutNotes(0)
-	texts := filetext.NewHandlingIndex(filetext.NewIndex(filetext.IndexDeps{
+	texts := indexing.NewHandlingIndex(indexing.NewIndex(indexing.IndexDeps{
 		Readers: readers, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
 		Sizes: cutter.Sizes, Legibility: cutter.Legibility, ShouldRebuildIndex: rebuild,
 	}), nil, file.NewReadNoteAgain(findUnreadable).Execute)
@@ -80,6 +80,6 @@ func createReadWholeVault(
 	if source == nil {
 		source = none.SearchSource{}
 	}
-	embed := vectors.NewEmbed(readers, db.Sources(), db.Sources(), store.NewIndexClaim("core/indexing"), nil, source)
-	return indexing.NewReadWholeVault(scan.Rebuilding(rebuild), texts, embed), nil
+	embed := embedchunks.NewEmbed(readers, db.Sources(), db.Sources(), store.NewIndexClaim("core/indexing"), nil, source)
+	return indexing.NewReadWholeVault(scan.SetRebuild(rebuild), texts, embed.EmbedWithProgress), nil
 }

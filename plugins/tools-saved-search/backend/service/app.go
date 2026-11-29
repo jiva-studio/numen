@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -61,6 +62,11 @@ func (a *App) Mount(s *server.Server) error {
 		a.updateSettings(ctx, built, values)
 		return nil
 	})
+	commands, err := newCommands(built)
+	if err != nil {
+		return err
+	}
+	command.Mount(s, commands)
 	registry.Mount(s)
 	service := s.NewAPI(api.Service)
 	server.Handle(service, api.MethodGetResults, func(ctx context.Context, req api.GetResultsRequest) (api.GetResultsResponse, error) {
@@ -118,11 +124,11 @@ func (a *App) getParts() (*parts, error) {
 func (a *App) newParts(hosts Hosts) *parts {
 	runner := refresh.New(refresh.Dependencies{Open: hosts.Open, Tasks: hosts.Tasks, Log: logging.Log{}}, a.settings.GetSettings, a.clock)
 	notes := savedsearch.New(savedsearch.Dependencies{
-		Open:     func(id domain.VaultID) ports.Notes { return hosts.Open(id).Notes },
-		Runner:   runner,
-		Settings: a.getNoteSettings,
-		Clock:    a.clock,
-		Entropy:  random.Entropy{},
+		Open:        func(id domain.VaultID) ports.Notes { return hosts.Open(id).Notes },
+		Runner:      runner,
+		GetSettings: a.getNoteSettings,
+		Clock:       a.clock,
+		Entropy:     random.Entropy{},
 	})
 	return &parts{hosts: hosts, runner: runner, notes: notes}
 }

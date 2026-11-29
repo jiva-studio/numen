@@ -112,6 +112,7 @@ describe('the menu of a row', () => {
       {
         slot: 'fileTree.new',
         command: 'app:note.create',
+        title: 'Create note',
         group: '0-tree',
         order: 10,
         when: 'target.isFolder',
@@ -119,6 +120,7 @@ describe('the menu of a row', () => {
       {
         slot: 'fileTree.new',
         command: 'app:folder.create',
+        title: 'Create folder',
         group: '0-tree',
         order: 20,
         when: 'target.isFolder',
@@ -158,5 +160,17 @@ describe('the readme', () => {
     const readme = readFileSync(resolve(import.meta.dirname, '../README.md'), 'utf8')
 
     expect(readme).toMatch(/title bar/i)
+  })
+})
+
+describe('the slots the plugin draws', () => {
+  const { slotPoints } = JSON.parse(
+    readFileSync(resolve(import.meta.dirname, '../manifest.json'), 'utf8'),
+  ).contributes as { slotPoints: readonly { slot: string; menu?: boolean }[] }
+
+  it('mark only the row menu as a menu, the end of a row holds views', () => {
+    expect(slotPoints.filter((one) => one.menu).map((one) => one.slot)).toStrictEqual([
+      'fileTree.context',
+    ])
   })
 })

@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
+	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 )
 
 // What stopped the application is reported in a window, with the state of the
@@ -24,7 +24,7 @@ func TestError_MessageContainsFound(t *testing.T) {
 		Paths: container.Paths{IndexPath: pos},
 	}
 
-	page, err := fatalReport{}.page(cfg, container.CheckTextScale("appearance.textScale", 4))
+	page, err := fatalReport{}.buildPage(cfg, container.CheckTextScale("appearance.textScale", 4))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestError_MessageContainsFound(t *testing.T) {
 
 // An error this build has no further information about is still reported.
 func TestError_AdditionalDetails(t *testing.T) {
-	page, err := fatalReport{}.page(container.Config{
+	page, err := fatalReport{}.buildPage(container.Config{
 		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "i.db")},
 	},
 		errors.New("the settings could not be read"))
@@ -59,7 +59,7 @@ func TestError_AdditionalDetails(t *testing.T) {
 
 // A message shown to the user must not render markup the user did not write.
 func TestError_StripsMarkup(t *testing.T) {
-	page, err := fatalReport{}.page(container.Config{
+	page, err := fatalReport{}.buildPage(container.Config{
 		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "i.db")},
 	},
 		errors.New(`<script>alert("x")</script>`))
@@ -264,7 +264,7 @@ func TestFatalReport_DistinguishesIndexFaults(t *testing.T) {
 
 	otherOnFolder := getIndexFatalReport(container.Config{
 		Paths: container.Paths{IndexPath: t.TempDir()},
-	}, 1, errors.New("other sqlite error"))
+	}, index.OtherOpenFailure, errors.New("other sqlite error"))
 	if otherOnFolder.Sentence != "The index can't be opened." || otherOnFolder.Remedy == "" || otherOnFolder.Error != "other sqlite error" {
 		t.Errorf("otherOnFolder = %+v", otherOnFolder)
 	}
@@ -308,7 +308,7 @@ func TestSizeResponse_MatchingOffset(t *testing.T) {
 
 // A vault named on the command line that the registry does not hold is reported by its name, without the Go error chain.
 func TestFatalReport_UnknownVault(t *testing.T) {
-	why := fmt.Errorf("open vault: %w", &registry.UnknownError{Name: "/home/someone/Notes"})
+	why := fmt.Errorf("open vault: %w", &vaultdomain.UnknownError{Name: "/home/someone/Notes"})
 	response := getFatalReport(container.Config{}, why)
 
 	if response.Heading != startingAtAll {

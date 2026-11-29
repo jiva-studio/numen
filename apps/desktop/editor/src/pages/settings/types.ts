@@ -16,10 +16,18 @@ import type {
   OperationTitles,
   RowOption,
 } from '@/entities/connection'
+import type { IdentityInfo, KitProof } from '@/entities/identity'
+import type { KeyFileStore } from '@/entities/key-file'
+import type { DeviceCalls } from '@/features/identity-link'
 import type { LicenseInfo } from '@/entities/license'
-import type { PluginInfo, PluginSettingInfo, SettingEdit } from '@/entities/settings'
+import type {
+  PluginInfo,
+  PluginSettingGroupInfo,
+  PluginSettingInfo,
+  SettingEdit,
+} from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
-import type { Result } from '@/shared/lib/result'
+import type { Result } from '@numen/result'
 import type { Component } from 'vue'
 
 /** What this installation is configured as, as the window already holds it. */
@@ -27,6 +35,7 @@ export interface Installation {
   readonly settings: InstallationSettings
   readonly plugin: InstallationPlugin
   readonly connections: InstallationConnections
+  readonly identity: InstallationIdentity
   readonly licenses: InstallationLicenses
 }
 
@@ -37,6 +46,12 @@ export interface Installation {
 /** The component a plugin registered for a view of its settings page. */
 export interface ViewComponent {
   readonly component: Component
+}
+
+/** A view a plugin registered for the page "Identity and licenses", and the plugin it belongs to. */
+export interface IdentityView extends ViewComponent {
+  readonly pluginId: string
+  readonly id: string
 }
 
 export interface InstallationSettings {
@@ -56,6 +71,21 @@ export interface InstallationSettings {
   readonly file: Readonly<Ref<string>>
 }
 
+/** One entry a slot holds, named by the key a stored layout refers to it by. */
+export interface SlotContributor {
+  readonly group?: string | undefined
+  readonly key: string
+  readonly label: string
+  readonly pluginName: string
+}
+
+/** A slot a plugin draws and its entries, in the order the slot draws them when nothing is stored. */
+export interface SlotGroup {
+  readonly slot: string
+  readonly title: string
+  readonly contributors: readonly SlotContributor[]
+}
+
 /**
  * The plugins of the installation, what they declare and what the window does for them.
  * `getSettingsViews` answers the components a plugin's frontend registered for its settings
@@ -64,6 +94,8 @@ export interface InstallationSettings {
 export interface InstallationPlugin {
   readonly processes: ProcessHost
   readonly plugins: Readonly<Ref<readonly PluginInfo[]>>
+  readonly app: Readonly<Ref<readonly PluginSettingInfo[]>>
+  readonly appGroups: Readonly<Ref<readonly PluginSettingGroupInfo[]>>
   readonly catalog: Readonly<Ref<readonly CatalogEntry[]>>
   readonly health: InstallationHealth
   /** A plugin whose last start failed, started once more. */
@@ -75,6 +107,10 @@ export interface InstallationPlugin {
    */
   choosePath(pluginId: string, key: string): Promise<string>
   getSettingsViews(pluginId: string): ReadonlyMap<string, ViewComponent>
+  /** The views of the enabled plugins that belong to the page "Identity and licenses", in the order of the plugins. */
+  getIdentityViews(): readonly IdentityView[]
+  /** The slots a plugin draws, with what is placed in each; absent where the window offers none. */
+  getSlotGroups?(pluginId: string): readonly SlotGroup[]
   readonly files: InstallationPluginFiles
 }
 
@@ -128,6 +164,24 @@ export interface ConnectionEdits {
   readonly create: (draft: ConnectionDraft) => Promise<Result<ConnectionInfo, string>>
   readonly update: (change: ConnectionChange) => Promise<Result<ConnectionInfo, string>>
   readonly delete: (id: string) => Promise<Result<undefined, string>>
+}
+
+/**
+ * The identity of this device. The recovery words and the sheets of a kit pass through the calls that
+ * take them and are not held here; the sheets of a new kit stay in the core.
+ */
+export interface InstallationIdentity {
+  readonly keyFile: KeyFileStore
+  readonly identity: Readonly<Ref<IdentityInfo | undefined>>
+  readonly devices: DeviceCalls
+  load(): Promise<void>
+  create(words: readonly string[]): Promise<Result<IdentityInfo, string>>
+  delete(): Promise<Result<void, string>>
+  readonly recovery: {
+    generateWords(): Promise<Result<readonly string[], string>>
+    restore(proof: KitProof, signal?: AbortSignal): Promise<Result<IdentityInfo, string>>
+    saveKit(proof: KitProof): Promise<Result<boolean, string>>
+  }
 }
 
 /**

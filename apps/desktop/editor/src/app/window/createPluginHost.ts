@@ -3,11 +3,19 @@
  * the window gives a plugin, and the host read through the views it draws.
  */
 import { computed } from 'vue'
-import { SLOT, type PickerHost, type PluginHost, type PluginStatus } from '@numen/plugin-loader'
+import {
+  SLOT,
+  openExternalUrl,
+  type DialogHost,
+  type PickerHost,
+  type PluginHost,
+  type PluginStatus,
+} from '@numen/plugin-loader'
 import { createNoticeQueue, type NoticeQueue, type WindowFrame } from '@numen/workbench'
 import type { SettingsStore } from '@/entities/settings'
-import { createPickerSession } from '@/features/command-palette'
+import type { PickerSession } from '@/features/command-palette'
 import {
+  createDialogStack,
   createNoticeParts,
   createPluginSupport,
   createTabActionParts,
@@ -19,13 +27,18 @@ import {
   type HostParts,
   type PluginNotes,
   type PluginServices,
+  type TextSaver,
 } from '@/features/plugin-host'
 import type { createTabsPart } from './createTabsPart'
 import type { WindowApi } from './createWindowApi'
 
 /** What the window draws for plugins besides their views: the notices and the list to pick items from. */
-export function createPluginSurfaces() {
-  return { notices: createNoticeQueue(), picker: createPickerSession() }
+export function createPluginSurfaces(saveText: TextSaver, picker: PickerSession) {
+  return {
+    notices: createNoticeQueue(),
+    picker,
+    dialogs: createDialogStack(saveText),
+  }
 }
 
 /** What the host parts that read the services of the window are made from. */
@@ -37,6 +50,7 @@ export interface ServicePartsDeps {
   readonly pluginNotes: PluginNotes
   readonly hostParts: readonly HostParts[]
   readonly picker?: PickerHost | undefined
+  readonly dialogs?: DialogHost | undefined
 }
 
 /**
@@ -56,7 +70,7 @@ export function createServiceParts(deps: ServicePartsDeps): readonly HostParts[]
       api: plugins.pluginHost,
       rest: deps.rest,
     }),
-    createNoticeParts({ queue: deps.notices, picker: deps.picker }),
+    createNoticeParts({ queue: deps.notices, picker: deps.picker, dialogs: deps.dialogs }),
     {
       kinds: {
         readNote: pluginNotes.readNote,
@@ -64,6 +78,9 @@ export function createServiceParts(deps: ServicePartsDeps): readonly HostParts[]
         getNoteBuffer: () => services.noteBuffer,
       },
       vault: { resolveLink: deps.api.vault.links.resolveNameLink },
+      window: {
+        openExternal: (href: string) => openExternalUrl(href, deps.api.window.frameRuntime),
+      },
     },
     ...deps.hostParts,
   ]

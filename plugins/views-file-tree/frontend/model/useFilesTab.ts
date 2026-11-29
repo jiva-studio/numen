@@ -9,7 +9,6 @@ import {
   NOTE_TYPE,
   useSlotMenu,
   type CommandTarget,
-  type Caught,
   type SlotView,
 } from '@numen/plugin-sdk'
 import { resolveDropFolder, ROOT } from './useFileTree'
@@ -31,7 +30,7 @@ import * as create from './create'
 
 export type { FilesTabDeps, FilesTabState }
 
-const createFailureReporter = (deps: FilesTabDeps) => (error: Caught) => {
+const createFailureReporter = (deps: FilesTabDeps) => (error: unknown) => {
   deps.window.showError(formatErrorMessage(error))
 }
 
@@ -76,7 +75,12 @@ const getMenuEntry = (list: FileTree, path: string): Entry =>
 const getPathTarget = (list: FileTree, path: string, others: readonly string[]): CommandTarget => {
   const entry = getMenuEntry(list, path)
   const target = { path, title: entry.name, isFolder: entry.isFolder, others, tab: '' }
-  return entry.isNote ? { ...target, noteType: entry.type } : target
+  const marked = {
+    ...target,
+    ...(entry.isAbsent ? { isAbsent: true } : {}),
+    ...(entry.provider ? { provider: entry.provider } : {}),
+  }
+  return entry.isNote ? { ...marked, noteType: entry.type } : marked
 }
 
 const getMenuTarget = (

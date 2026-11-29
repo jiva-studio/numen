@@ -7,17 +7,17 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
 // live finds the live version of a file among its versions.
 type live struct {
-	files textport.TextFileStores
-	notes noteport.NoteReader
+	files   TextFileStores
+	readers vaultport.VaultReaders
 }
 
 func (u live) find(
@@ -47,14 +47,18 @@ func (u live) readSourceProperties(
 	if !slices.ContainsFunc(versions, domain.TextVersion.IsFromProperty) {
 		return nil, nil
 	}
-	_, properties, err := u.notes.Execute(ctx, v, path)
+	reader, err := u.readers.Open(v)
+	if err != nil {
+		return nil, fmt.Errorf("read the properties of %s: %w", path, err)
+	}
+	_, properties, err := edit.ReadHead(ctx, reader, path)
 	if err != nil {
 		return nil, fmt.Errorf("read the properties of %s: %w", path, err)
 	}
 	return properties, nil
 }
 
-func getVersions(ctx context.Context, stores textport.VersionStores, v domain.Vault, path string) ([]domain.TextVersion, error) {
+func getVersions(ctx context.Context, stores VersionStores, v domain.Vault, path string) ([]domain.TextVersion, error) {
 	reader, err := stores.OpenVersionReader(v)
 	if err != nil {
 		return nil, err
@@ -64,15 +68,15 @@ func getVersions(ctx context.Context, stores textport.VersionStores, v domain.Va
 
 // ListVersions returns the versions of a file and the live one, evaluated for
 // the file content identified by contentHash.
-func (u *Texts) ListVersions(ctx context.Context, v domain.Vault, path, contentHash string) (plugin.TextListing, error) {
+func (u *Texts) ListVersions(ctx context.Context, v domain.Vault, path, contentHash string) (plugin.TextVersionList, error) {
 	versions, err := getVersions(ctx, u.stores, v, path)
 	if err != nil {
-		return plugin.TextListing{}, err
+		return plugin.TextVersionList{}, err
 	}
-	listing := plugin.TextListing{Versions: versions}
+	listing := plugin.TextVersionList{Versions: versions}
 	live, ok, err := u.live.find(ctx, v, path, versions, contentHash)
 	if err != nil {
-		return plugin.TextListing{}, err
+		return plugin.TextVersionList{}, err
 	}
 	if ok {
 		listing.Live = live.GetID()
@@ -82,13 +86,13 @@ func (u *Texts) ListVersions(ctx context.Context, v domain.Vault, path, contentH
 
 // ListFileVersions lists the versions of a file of the vault and names the live one for the file's
 // current content.
-func (u *Texts) ListFileVersions(ctx context.Context, v domain.Vault, path string) (plugin.TextListing, error) {
+func (u *Texts) ListFileVersions(ctx context.Context, v domain.Vault, path string) (plugin.TextVersionList, error) {
 	contentHash, err := u.GetContentHash(ctx, v, path)
 	if errors.Is(err, text.ErrFileUnreadable) {
-		return plugin.TextListing{}, fmt.Errorf("%w: %w", text.ErrNoText, err)
+		return plugin.TextVersionList{}, fmt.Errorf("%w: %w", text.ErrNoText, err)
 	}
 	if err != nil {
-		return plugin.TextListing{}, err
+		return plugin.TextVersionList{}, err
 	}
 	return u.ListVersions(ctx, v, path, contentHash)
 }

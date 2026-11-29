@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ref, shallowRef, type Ref, type ShallowRef } from 'vue'
-import { createFollower, TASK_UNIT } from '@numen/core-client'
+import { createStreamReader, TASK_UNIT } from '@numen/core-client'
 import { createAnsweredApi } from '@/testing/coreAnswers'
 import {
   createEditStream,
@@ -57,8 +57,8 @@ const answer = (streams: Streams) => {
         yielding(
           ...(streams.changes ?? []).map((one) => ({
             paths: one.paths,
-            reload: one.shouldReload,
-            renamed: one.renamed,
+            isReloadRequired: one.shouldReload,
+            moves: one.renamed,
             versionPaths: one.versionPaths ?? [],
           })),
         ),
@@ -76,7 +76,7 @@ const answer = (streams: Streams) => {
               id: one.id,
               title: one.label,
               unit: TASK_UNIT.THINGS,
-              error: one.error,
+              failureReason: one.error,
             })),
           })),
         ),
@@ -114,16 +114,20 @@ interface WindowStreamsDeps extends ReturnType<typeof answer> {
 }
 
 const createWindowStreams = (deps: WindowStreamsDeps) => {
-  const follows = createFollower({ isOpen: deps.isOpen, setLost: deps.setLost, wait: deps.wait })
+  const follows = createStreamReader({
+    isOpen: deps.isOpen,
+    setLost: deps.setLost,
+    wait: deps.wait,
+  })
   return {
     follow: createVaultStream({
       ...deps,
-      follows,
+      follower: follows,
       opening: { path: deps.opening, read: deps.readInitialNote },
     }),
-    draw: createEditStream({ ...deps, follows }),
-    watch: createFocusStream({ ...deps, follows }),
-    followTasks: createTaskStream({ ...deps, follows }),
+    draw: createEditStream({ ...deps, follower: follows }),
+    watch: createFocusStream({ ...deps, follower: follows }),
+    followTasks: createTaskStream({ ...deps, follower: follows }),
   }
 }
 
@@ -429,7 +433,7 @@ describe('following the tasks', () => {
     }
     const followHealth = createHealthStream({
       watchPluginHealth: () => yielding([healthItem]),
-      follows: createFollower({
+      follower: createStreamReader({
         isOpen: () => open,
         setLost: vi.fn(),
         wait: async () => {

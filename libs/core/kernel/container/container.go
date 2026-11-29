@@ -6,26 +6,37 @@
 package container
 
 import (
+	"time"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
+
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
+
 	windowlogs "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/logs"
+
 	machinedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
+
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/clock"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 
+	keyfileusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/keyfile"
 	logsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+
 	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
 )
 
@@ -55,37 +66,57 @@ type Config struct {
 	Paths
 	ShouldRebuildIndex bool
 	SafeMode           bool
+	Absent             bool
+	Scales             Scales
 	machine            Machine
 }
 
 // Resources holds the services shared by the parts of one installation.
 type Resources struct {
 	PluginCatalog catalog.Config
-	KeyStore      pluginport.KeyStore
+	KeyFile       keyfileusecase.File
+	Stores        identity.Stores
 	ErrorHandler  window.ErrorHandler
-	Now           machineport.Timer
+	Now           identity.Clock
 	Chunks        *note.ChunkTokens
-	TextReaders   textdomain.Readers
+	TextReaders   textport.Readers
 
-	vaultLocks      *vaultwriter.Locks
-	watches         *vaultwatch.Hub
-	settingsFiles   *settingsadapter.Files
-	settingEvents   *settingevents.Events
-	pluginChanges   *settingsusecase.PluginChanges
-	subscribedHosts settingsusecase.HostSubscriptions
-	logEntries      *logsusecase.Entries
+	vault         sharedVault
+	settingFiles  *settingsadapter.Files
+	settingEvents *settingevents.Events
+	subscriptions settingsusecase.Subscriptions
+	logEntries    *logsusecase.Entries
+	progress      *identity.Progress
+	absentFiles   vaultport.AbsentFiles
 }
+
+// sharedVault holds what every vault of one installation shares: the write locks and the watches.
+type sharedVault struct {
+	locks   *vaultwriter.Locks
+	watches *vaultwatch.Hub
+}
+
+// SetKeys sets the key store of res. The identity record is read from store once and kept until it is
+// written through Resources.Stores.Keys.
+func SetKeys(res *Resources, store pluginport.KeyStore) { res.Stores.Keys = identity.CacheKeys(store) }
 
 func NewResources() *Resources {
 	return &Resources{
 		Chunks:        &note.ChunkTokens{},
-		vaultLocks:    vaultwriter.NewLocks(),
-		watches:       vaultwatch.NewHub(),
-		settingsFiles: settingsadapter.NewFiles(),
+		vault:         sharedVault{locks: vaultwriter.NewLocks(), watches: vaultwatch.NewHub()},
+		settingFiles:  settingsadapter.NewFiles(),
 		settingEvents: settingevents.New(),
-		pluginChanges: &settingsusecase.PluginChanges{},
+		subscriptions: settingsusecase.Subscriptions{Changes: settingsusecase.PluginChanges{}, Hosts: settingsusecase.HostSubscriptions{}},
 		logEntries:    logsusecase.NewEntries(),
+		progress:      identity.NewProgress(),
 	}
+}
+
+func getCreateGate(res *Resources) identity.CreateGate {
+	if res.progress == nil {
+		return nil
+	}
+	return res.progress.GetCreateGate()
 }
 
 func getLogEntries(res *Resources) *logsusecase.Entries {
@@ -134,7 +165,7 @@ func getRunningExecution(exec *PluginExecution, safeMode bool) *PluginExecution 
 }
 
 // GetClock returns the clock every use case assembled here is handed.
-func GetClock(res *Resources) machineport.Timer {
+func GetClock(res *Resources) identity.Clock {
 	if res.Now != nil {
 		return res.Now
 	}
@@ -145,61 +176,57 @@ func getErrorHandler(indexPath string, res *Resources) window.ErrorHandler {
 	return windowlogs.ReportError(openOptionalRecordLog(indexPath, res), res.ErrorHandler, "Background operation failed")
 }
 
-func settingsOf(c Config, exec *PluginExecution, prefs *PluginPreferences, res *Resources) settingsWiring {
+func createSettingsWiring(c Config, exec *PluginExecution, prefs *PluginPreferences, res *Resources) settingsParts {
 	runtime := getPluginExecution(exec).Runtime
 	prefs = getPluginPreferences(prefs)
-	return settingsWiring{
+	return settingsParts{
 		SettingsPath:    c.SettingsPath,
 		ThemesPath:      c.ThemesPath,
 		RegistryPath:    c.RegistryPath,
-		Watches:         res.watches,
-		SettingsFiles:   res.settingsFiles,
+		Watches:         res.vault.watches,
+		SettingsFiles:   res.settingFiles,
 		SettingEvents:   res.settingEvents,
-		PluginChanges:   res.pluginChanges,
+		PluginChanges:   &res.subscriptions.Changes,
 		Infos:           runtime.Listing,
-		Declarations:    prefs.Configuration.PluginSettingDeclarer,
+		Declarations:    prefs.Configuration.pluginSettingDeclarer,
 		ConnectionTypes: prefs.Views.Types,
 		PluginInfos:     prefs.Views.Infos,
 		Checks:          prefs.Views.Checks,
 		Detection:       prefs.Detection,
-		ErrorHandler:    getErrorHandler(c.IndexPath, res),
+		HandleError:     getErrorHandler(c.IndexPath, res),
 	}
 }
 
-func vaultWith(res *Resources, base vaultWiring, settings settingsWiring, chunks noteChunkPolicy) vaultWiring {
-	base.SyncSetting = syncSetting(settings)
-	base = setVaultSearch(base, chunks)
-	record := openRecordLog(base.IndexPath, getLogEntries(res), settings.SettingsFiles.GetLogLevel, base.Clock)
-	base.RecordLog = recordLogFunc(record, res.ErrorHandler)
-	return base
-}
-
-func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences, res *Resources, texts *textVersions) (settingsWiring, vaultIndexPlan, vaultWiring) {
+func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences, res *Resources, texts *textVersions) (settingsParts, vaultIndexPlan, vaultParts) {
 	// texts are the text versions the open made over its index, or nil where it makes none.
 	exec = getPluginExecution(exec)
-	settings := settingsOf(c, exec, prefs, res)
-	base := openVaultAccess(c.Paths, GetClock(res), res.vaultLocks, res.watches, texts)
+	settings := createSettingsWiring(c, exec, prefs, res)
+	base := openVaultAccess(c.Paths, GetClock(res), res.vault.locks, res.vault.watches, texts)
+	base.Readers, base.AbsentFiles = vaultabsent.Wrap(base.Readers, res.absentFiles), res.absentFiles
 	plan := vaultIndexPlan{
 		ChunkPolicy: noteChunkPolicy{Chunks: res.Chunks, Profiles: exec.Runtime.Resolver},
 		ServiceDir:  c.ServiceDir, ShouldRebuildIndex: c.ShouldRebuildIndex,
-		VaultReaders: base.Readers, TextReaders: getTextReaders(res.TextReaders, texts), ErrorHandler: settings.ErrorHandler,
+		VaultReaders: base.Readers, TextReaders: getTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
 	}
-	return settings, plan, vaultWith(res, base, settings, plan.ChunkPolicy)
+	base.SyncSetting = syncSetting(settings)
+	base = setVaultSearch(base, plan.ChunkPolicy)
+	base.RecordLog = openOptionalRecordLog(base.IndexPath, res)
+	return settings, plan, base
 }
 
-func setVaultSearch(v vaultWiring, chunks noteChunkPolicy) vaultWiring {
+func setVaultSearch(v vaultParts, chunks noteChunkPolicy) vaultParts {
 	v.CutNotes = cutNotes(chunks)
-	v.SetNoteCut = func(scan *vault.Scan) { setNoteCut(chunks, scan) }
+	v.SetNoteCut = func(scan *indexing.Scan) { setNoteCut(chunks, scan) }
 	return v
 }
 
-func openIndexedVault(plan vaultIndexPlan, v vaultWiring, db *vaultIndex, plugins textport.TextPlugins) (vaultIndexPlan, vaultWiring) {
+func openIndexedVault(plan vaultIndexPlan, v vaultParts, db *vaultIndex, plugins textversion.TextPlugins) (vaultIndexPlan, vaultParts) {
 	v = openVaultTextVersions(v, db, plugins, plan.ChunkPolicy)
 	plan.TextReaders = getTextReaders(plan.TextReaders, v.TextVersions)
 	return plan, v
 }
 
-func openVaultTextVersions(v vaultWiring, db *vaultIndex, plugins textport.TextPlugins, chunks noteChunkPolicy) vaultWiring {
+func openVaultTextVersions(v vaultParts, db *vaultIndex, plugins textversion.TextPlugins, chunks noteChunkPolicy) vaultParts {
 	v.TextVersions = newTextVersions(v.Options, plugins, v.Clock, db)
 	return setVaultSearch(v, chunks)
 }
@@ -208,7 +235,7 @@ func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEnd
 	runtime := getRunningExecution(exec, safeMode).Runtime
 	return sourcebridge.Binding{
 		Activator:    runtime.Activator,
-		Plugins:      sourcebridge.PluginAccess{PluginResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
+		Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
 		Descriptions: getPluginEndpoints(endpoints).SourceDescriptions,
 		ReportRead:   pluginhealth.NewReportSearchSource(exec.Health).Execute,
 		Follow:       res.Chunks.Follow,
@@ -224,6 +251,11 @@ func newPluginInstall(c Config, prefs *PluginPreferences, endpoints *PluginEndpo
 		SafeMode:        c.SafeMode,
 		Endpoints:       getPluginEndpoints(endpoints),
 		PluginCatalog:   res.PluginCatalog,
-		KeyStore:        res.KeyStore,
+		Keys:            identity.SharedKeys{Store: res.Stores.Keys, CreateLock: getCreateGate(res)},
 	}
+}
+
+type timeSource interface {
+	Now() time.Time
+	StartTimer(d time.Duration) <-chan time.Time
 }

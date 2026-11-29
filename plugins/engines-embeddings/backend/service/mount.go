@@ -25,7 +25,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/usecase/serving"
 )
 
-func newLocalModelOpener(library *onnx.Library, fetch onnx.FetchFile, queue host.InferenceQueue, sessions *modelprocess.ModelSessions) ports.OpenEmbedder {
+func newLocalModelOpener(library *onnx.Library, fetch engine.Fetch, queue host.InferenceQueue, sessions *modelprocess.ModelSessions) ports.OpenEmbedder {
 	// gomutants:disable-next-line RETURN_ZERO reason="production opener wraps engine.Open with native ONNX runtime"
 	return func(ctx context.Context, info model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
 		if local.Provider == "" {
@@ -46,7 +46,7 @@ func newMockEmbedder(logPath string) ports.Embedder {
 	return mockembedder.Embedder{LogPath: logPath}
 }
 
-func newServer(open ports.OpenModels, fetch onnx.FetchFile, queue host.InferenceQueue, sessions *modelprocess.ModelSessions) *serving.Server {
+func newServer(open ports.OpenModels, fetch engine.Fetch, queue host.InferenceQueue, sessions *modelprocess.ModelSessions) *serving.Server {
 	return serving.New(serving.Ports{
 		Queue: queue, Machine: process.Process{},
 		Profiles:    profilefiles.GetDefaultDirectory(),
@@ -76,23 +76,32 @@ func getPlaces(connect func() (*host.SearchClient, error)) openPlace {
 }
 
 func mount(s *server.Server, queue host.InferenceQueue, open ports.OpenModels, places openPlace, reports sourcehealth.OpenHealth) error {
-	embedSrv := newServer(open, fetchModelFile(s), queue, modelprocess.NewModelSessions(s, console.Report))
+	embedSrv := newServer(open, getModelFetch(s), queue, modelprocess.NewModelSessions(s, console.Report))
 	s.SetUpdateConfig(func(values map[string]string) {
 		embedSrv.Update(values)
 	})
 	searchsource.Mount(s, newHandler(embedSrv, places, sourcehealth.New(reports, console.Report)))
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="server shutdown callback closes internal embedSrv state"
-	s.OnClose(embedSrv.Close)
+	s.AddCloser(embedSrv.Close)
 	return nil
 }
 
-func fetchModelFile(s *server.Server) onnx.FetchFile {
-	return func(ctx context.Context, address, sum string) (string, error) {
-		endpoint, err := s.GetHostEndpoint()
-		if err != nil {
-			return "", err
-		}
-		return host.NewDependencyClient(endpoint).FetchModelFile(ctx, address, sum)
+func getModelFetch(s *server.Server) engine.Fetch {
+	return engine.Fetch{
+		Dependency: func(ctx context.Context, id string) (string, error) {
+			endpoint, err := s.GetHostEndpoint()
+			if err != nil {
+				return "", err
+			}
+			return host.NewDependencyClient(endpoint).FetchDependency(ctx, id)
+		},
+		File: func(ctx context.Context, address, sum string) (string, error) {
+			endpoint, err := s.GetHostEndpoint()
+			if err != nil {
+				return "", err
+			}
+			return host.NewDependencyClient(endpoint).FetchModelFile(ctx, address, sum)
+		},
 	}
 }
 

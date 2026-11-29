@@ -17,7 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexgeneration"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
-	searchrunusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchrun"
+	searchqueryusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchslot"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchstore"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -56,13 +56,13 @@ func newRunCallers(t *testing.T) (*callers, queriedVaults) {
 	return newCallersRunning(q.run), q
 }
 
-func newCallersRunning(run searchrunusecase.RunQuery) *callers {
+func newCallersRunning(run searchqueryusecase.RunQuery) *callers {
 	clock := testsupport.NewClock()
-	runs := searchrunusecase.NewSearchRuns(searchrunusecase.Deps{
-		Store: searchstore.New(), Cancels: searchcancel.NewSearches(clock), Tasks: noTasks{}, Timer: clock,
+	runs := searchqueryusecase.NewSearchRuns(searchqueryusecase.Deps{
+		Store: searchstore.New(), Cancels: searchcancel.NewSearches(clock), Tasks: noTasks{}, Clock: clock, CreateTimer: clock.StartTimer,
 		Policy: searchrun.DefaultPolicy(), Slots: searchslot.New(searchrun.DefaultPolicy().MaxRunning),
 		Generations: indexgeneration.New("epoch"), Run: run, Names: func(id string) string { return id },
-		Catalog: searchquery.GetBuiltinCatalog, MaxResults: 100,
+		GetCatalog: searchquery.GetBuiltinCatalog, MaxResults: 100,
 	})
 	fakeCallers := newCallers()
 	fakeCallers.vault = vaultOf(newMemoryVault(nil))
@@ -77,7 +77,7 @@ func TestTheSearchCallsNeedIndexRead(t *testing.T) {
 	ctx := t.Context()
 	_, startErr := client.StartSearch(ctx, connect.NewRequest(&v1.StartSearchRequest{Query: `words("tide")`}))
 	_, getErr := client.GetSearch(ctx, connect.NewRequest(&v1.GetSearchRequest{Id: "x"}))
-	_, removeErr := client.RemoveSearch(ctx, connect.NewRequest(&v1.RemoveSearchRequest{Id: "x"}))
+	_, removeErr := client.DeleteSearch(ctx, connect.NewRequest(&v1.DeleteSearchRequest{Id: "x"}))
 	_, listErr := client.ListSearchFunctions(ctx, connect.NewRequest(&v1.ListSearchFunctionsRequest{}))
 	for name, err := range map[string]error{"start": startErr, "get": getErr, "remove": removeErr, "list": listErr} {
 		if readCode(t, err) != connect.CodePermissionDenied {
@@ -119,10 +119,10 @@ func TestASearchRoundTripsItsStateAndAnotherPluginCannotReadIt(t *testing.T) {
 	}
 	other := newSearchClient(t, fakeCallers, "token-c")
 	read, err := other.GetSearch(ctx, connect.NewRequest(&v1.GetSearchRequest{Id: started.Msg.GetId()}))
-	if err != nil || read.Msg.GetError() != v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_SEARCH_NOT_FOUND {
+	if err != nil || read.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 		t.Errorf("read by another plugin %v (%v), want SEARCH_NOT_FOUND", read.Msg, err)
 	}
-	removed, err := client.RemoveSearch(ctx, connect.NewRequest(&v1.RemoveSearchRequest{Id: started.Msg.GetId()}))
+	removed, err := client.DeleteSearch(ctx, connect.NewRequest(&v1.DeleteSearchRequest{Id: started.Msg.GetId()}))
 	if err != nil || removed.Msg.GetError() != 0 {
 		t.Errorf("remove %v (%v)", removed.Msg, err)
 	}
@@ -174,7 +174,7 @@ func TestAHostWithoutSearchesAnswersNoModel(t *testing.T) {
 	fakeCallers := newSearchCallers(&recordingSearch{})
 	client := newSearchClient(t, fakeCallers, "token-a")
 	got, err := client.StartSearch(t.Context(), connect.NewRequest(&v1.StartSearchRequest{Query: `words("tide")`}))
-	if err != nil || got.Msg.GetError() != v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_MODEL {
+	if err != nil || got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_MODEL {
 		t.Fatalf("start %v (%v), want NO_MODEL", got.Msg, err)
 	}
 }

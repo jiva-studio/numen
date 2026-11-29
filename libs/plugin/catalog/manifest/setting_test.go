@@ -2,9 +2,12 @@ package manifest_test
 
 import (
 	"errors"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jiva-studio/numen/libs/plugin/catalog/semver"
 
 	. "github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
@@ -16,9 +19,9 @@ func readTestManifest(t *testing.T) Manifest {
 		"id": "org.example.sample", "name": "Sample", "version": "1.0.0",
 		"backend": {"entrypoint": "bin/sample"},
 		"dependencies": [
-			{"id": "shared", "kind": "model"},
-			{"id": "small-weights", "kind": "model"},
-			{"id": "large-weights", "kind": "model"}
+			{"id": "shared", "kind": "dataset"},
+			{"id": "small-weights", "kind": "dataset"},
+			{"id": "large-weights", "kind": "dataset"}
 		],
 		"settings": [
 			{"key": "model", "type": "enum", "title": "Model", "default": "large", "options": [
@@ -221,7 +224,7 @@ func TestSettingAndManifestValidationEdgeCases(t *testing.T) {
 				Options: map[string]SettingOptions{"local": {{Value: "m1", Dependencies: []string{"dep1"}}}},
 			}},
 		},
-		Dependencies: []DependencyRequirement{{ID: "dep1", Kind: DependencyKindModel}},
+		Dependencies: []DependencyRequirement{{ID: "dep1", Kind: DependencyKindDataset}},
 	}
 	resolved := emptyOptsManifest.ResolveSettings(map[string]any{"model": "m1"})
 	if _, ok := resolved["model"]; ok {
@@ -301,7 +304,7 @@ func TestSettingAndManifestValidationEdgeCases(t *testing.T) {
 		"invalid id":            {`{"id":"bad","name":"A","version":"1.0.0"}`, []error{ErrInvalidID}},
 		"empty name":            {`{"id":"a.b","version":"1.0.0"}`, []error{ErrEmptyName}},
 		"empty version":         {`{"id":"a.b","name":"A"}`, []error{ErrEmptyVersion}},
-		"invalid version":       {`{"id":"a.b","name":"A","version":"1.0"}`, []error{ErrInvalidVersion}},
+		"invalid version":       {`{"id":"a.b","name":"A","version":"1.0"}`, []error{semver.ErrInvalid}},
 		"protocol negative":     {`{"id":"a.b","name":"A","version":"1.0.0","protocol":-1}`, []error{ErrUnsupportedProtocol}},
 		"protocol too high":     {`{"id":"a.b","name":"A","version":"1.0.0","protocol":2}`, []error{ErrUnsupportedProtocol}},
 		"invalid capability":    {`{"id":"a.b","name":"A","version":"1.0.0","capabilities":["none"]}`, []error{ErrInvalidCapability}},
@@ -422,5 +425,63 @@ func TestASettingDescriptionOfOneLineIsAcceptedWithItsDetails(t *testing.T) {
 
 	if got := m.Settings[0]; got.Description != description || got.Details != details {
 		t.Errorf("got description %q and details %q", got.Description, got.Details)
+	}
+}
+
+func readFactManifest(settings string) (Manifest, error) {
+	return manifestjson.Read(strings.NewReader(
+		`{"id":"a.b","name":"A","version":"1.0.0","settings":[` + settings + `]}`,
+	))
+}
+
+func TestASettingMayBeShownOnAPlatform(t *testing.T) {
+	m, err := readFactManifest(`{"key":"a","type":"boolean","title":"A","when":{"setting":"app.platform","is":["linux","darwin"]}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := m.Settings[0]
+	for platform, want := range map[string]bool{"linux": true, "darwin": true, "windows": false, "android": false} {
+		if got := m.IsSettingShownOn(a, map[string]any{}, platform); got != want {
+			t.Errorf("shown on %s = %v, want %v", platform, got, want)
+		}
+		if _, held := m.ResolveSettingsOn(map[string]any{"a": true}, platform)["a"]; held != want {
+			t.Errorf("handed to the plugin on %s = %v, want %v", platform, held, want)
+		}
+	}
+}
+
+func TestAPlatformConditionIsReadWithTheHostPlatform(t *testing.T) {
+	m, err := readFactManifest(`{"key":"a","type":"boolean","title":"A","when":{"setting":"app.platform","is":["` + runtime.GOOS + `"]}}`)
+	if err != nil {
+		t.Skipf("%s is no platform of conditions: %v", runtime.GOOS, err)
+	}
+	if !m.IsSettingShown(m.Settings[0], nil) {
+		t.Errorf("a setting shown on %s is hidden on it", runtime.GOOS)
+	}
+}
+
+func TestPlatformConditionHidesSettingOnOtherSystems(t *testing.T) {
+	m, err := readFactManifest(
+		`{"key":"a","type":"boolean","title":"A","when":{"setting":"app.platform","is":["linux"]}},` +
+			`{"key":"b","type":"boolean","title":"B","when":{"setting":"a","is":["true"]}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := m.Settings[1]
+	if !m.IsSettingShownOn(b, map[string]any{"a": true}, "linux") || m.IsSettingShownOn(b, map[string]any{"a": true}, "darwin") {
+		t.Error("a setting that reads a setting hidden by the platform is not hidden with it")
+	}
+}
+
+func TestAPlatformConditionThatCannotHoldIsRejected(t *testing.T) {
+	for name, when := range map[string]string{
+		"unknown platform": `{"setting":"app.platform","is":["beos"]}`,
+		"no values":        `{"setting":"app.platform","is":[]}`,
+		"spelled":          `{"setting":"app.platform","is":["Linux"]}`,
+	} {
+		_, err := readFactManifest(`{"key":"a","type":"boolean","title":"A","when":` + when + `}`)
+		if !errors.Is(err, ErrInvalidSetting) {
+			t.Errorf("%s: err = %v, want ErrInvalidSetting", name, err)
+		}
 	}
 }

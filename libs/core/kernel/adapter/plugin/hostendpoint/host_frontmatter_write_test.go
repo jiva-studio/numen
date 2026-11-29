@@ -13,7 +13,6 @@ import (
 	vaultapi "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
@@ -30,18 +29,18 @@ func newWritingVault() *writingVault {
 	return &writingVault{linkingVault: newLinkingVault()}
 }
 
-func (w *writingVault) WriteFrontmatter(_ context.Context, writes []plugin.FrontmatterWrite) ([]plugin.FrontmatterWritten, error) {
+func (w *writingVault) WriteFrontmatter(_ context.Context, writes []plugin.FrontmatterWrite) ([]plugin.FrontmatterResult, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.writes = append(w.writes, writes)
-	out := make([]plugin.FrontmatterWritten, len(writes))
+	out := make([]plugin.FrontmatterResult, len(writes))
 	for i, one := range writes {
 		if err := w.checkBaseline(one); err != nil {
-			out[i] = plugin.FrontmatterWritten{Err: err}
+			out[i] = plugin.FrontmatterResult{Err: err}
 			continue
 		}
 		stat, err := w.write(one.Path)
-		out[i] = plugin.FrontmatterWritten{Stat: stat, Err: err}
+		out[i] = plugin.FrontmatterResult{Stat: stat, Err: err}
 	}
 	return out, nil
 }
@@ -57,7 +56,7 @@ func (w *writingVault) checkBaseline(one plugin.FrontmatterWrite) error {
 	return w.checkNote(one.Path, one.Baseline)
 }
 
-func newWritingClient(t *testing.T, vault *writingVault, granted ...string) numenv1connect.HostVaultServiceClient {
+func newWritingClient(t *testing.T, vault *writingVault, granted ...string) HostVaultClient {
 	t.Helper()
 	hostCallers := newCallers()
 	if vault != nil {
@@ -65,10 +64,10 @@ func newWritingClient(t *testing.T, vault *writingVault, granted ...string) nume
 	}
 	endpoint := &Endpoint{callers: hostCallers.over(nil, granted...)}
 	mux := http.NewServeMux()
-	mux.Handle(vaultapi.NewHandler(endpoint, endpoint.callers.Lent))
+	vaultapi.Mount(mux, endpoint, endpoint.callers.Lent, endpoint.newPermissionOption())
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
-	return numenv1connect.NewHostVaultServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.AuthInterceptor("token-a")))
+	return NewHostVaultClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor("token-a")))
 }
 
 func TestWriteFrontmatterIsDeniedWithoutVaultWrite(t *testing.T) {
@@ -94,7 +93,7 @@ func TestWriteFrontmatterWithoutAVaultReturnsNoVault(t *testing.T) {
 		{Path: "Danube.md", Values: []byte(`{"tags":["river"]}`)},
 	}}))
 
-	if err != nil || res.Msg.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_NO_VAULT || len(res.Msg.GetResults()) != 0 {
+	if err != nil || res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_VAULT || len(res.Msg.GetResults()) != 0 {
 		t.Errorf("WriteFrontmatter returned %v (%v), want NO_VAULT and no results", res, err)
 	}
 }
@@ -121,7 +120,7 @@ func TestWriteFrontmatterPassesThePathsTheDecodedValuesAndTheBaselinesInOneCall(
 	if first.Path != "Danube.md" || !isList || len(tags) != 2 || tags[0] != "river" || tags[1] != "lake" || !hasStatus || status != nil || first.Values["rating"] != float64(3) {
 		t.Errorf("the first note was sent as %+v, want the tags, the rating and the status as nil", first)
 	}
-	if first.Baseline.Size != danube.GetSize() || first.Baseline.ModTime.UnixNano() != danube.GetModTime() {
+	if first.Baseline.Size != danube.GetSize() || first.Baseline.ModTime.UnixNano() != danube.GetMtime() {
 		t.Errorf("the baseline was sent as %+v, want %v", first.Baseline, danube)
 	}
 	if !vault.writes[0][1].Baseline.IsZero() {
@@ -157,13 +156,13 @@ func TestWriteFrontmatterOverAStaleBaselineReturnsConflictAndWritesTheOthers(t *
 	if len(results) != 3 {
 		t.Fatalf("WriteFrontmatter returned %v, want 3 results", res.Msg)
 	}
-	if results[0].GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_CONFLICT || !strings.Contains(results[0].GetDetail(), "Danube.md") {
+	if results[0].GetError() != v1.ErrorCode_ERROR_CODE_CONFLICT || !strings.Contains(results[0].GetDetail(), "Danube.md") {
 		t.Errorf("the stale note returned %v, want CONFLICT naming Danube.md", results[0])
 	}
 	if results[1].GetError() != 0 || results[1].GetStat().GetPath() != "Deltas.md" {
 		t.Errorf("the note after the stale one returned %v, want it written", results[1])
 	}
-	if results[2].GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_NOT_FOUND || !strings.Contains(results[2].GetDetail(), "Volga.md") {
+	if results[2].GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND || !strings.Contains(results[2].GetDetail(), "Volga.md") {
 		t.Errorf("the missing note returned %v, want NOT_FOUND naming Volga.md", results[2])
 	}
 }

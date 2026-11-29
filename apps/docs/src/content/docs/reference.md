@@ -39,6 +39,7 @@ Two things are not settings and are not in here: which files count as notes, and
 | --- | --- | --- |
 | `profile` | text | how much of the hardware indexing and models may use. One of `eco`, `low`, `balanced`, `high`, `maximum`. |
 | `provider` | text | auto keeps the default of each engine. A model-specific provider or NUMEN_ONNX_PROVIDER takes precedence. An open session keeps its provider until it closes. One of `auto`, `cpu`, `coreml`, `cuda`, `directml`, `rocm`. |
+| `disableDmabufRenderer` | yes or no | on Linux the webview can pass finished frames to the screen through GPU buffers (DMABUF, the fastest way) or through ordinary memory. With this on, ordinary memory is used, which avoids drawing faults some graphics drivers and webview versions show, such as flicker, stale frames and vanishing elements, at the cost of a little more processor time on large repaints. Applies after a restart; has effect on Linux only. |
 
 ### `app.editor`
 
@@ -55,7 +56,7 @@ Two things are not settings and are not in here: which files count as notes, and
 
 | | | |
 | --- | --- | --- |
-| `reranking` | text | services that order the results of a query with a rerank stage by relevance, tried in order until one answers. With an OpenRouter key, add an OpenRouter connection and choose the model mongodb/rerank-3: it ranks best and answers in a few seconds. Without one, choose the Local reranker, which runs on this machine and takes tens of seconds for each run. |
+| `reranking` | text | services that order the results of a query with a rerank stage by relevance, tried in order until one answers. With an OpenRouter key, add an OpenRouter connection and choose the model mongodb/rerank-3: it ranks best and answers in a few seconds. Without one, the Local reranker, which runs on this machine and takes tens of seconds for each run, is used while no service is chosen here; choosing a service replaces it. |
 | `rerankWindow` | a number | documents a rerank stage orders when the query names no window. From 1 to 500. |
 | `maxReranked` | a number | most passages one rerank stage sends to the reranking service. From 1 to 2000. |
 | `maxRerankedBytes` | a number | most bytes of one passage sent to the reranking service. From 256 to 32768. |
@@ -72,6 +73,18 @@ Two things are not settings and are not in here: which files count as notes, and
 | | | |
 | --- | --- | --- |
 | `level` | text | which entries are written to the application log. One of `error`, `warning`, `info`, `debug`. |
+
+### `app.vaults`
+
+| | | |
+| --- | --- | --- |
+| `folder` | text | a vault opened from the cloud gets a folder in it, named after the vault. Empty means the Documents folder of the system: the folder Documents in your home folder on macOS, the folder the system names for documents on Linux and the Documents known folder on Windows. |
+
+### `app.keys`
+
+| | | |
+| --- | --- | --- |
+| `credentialsFile` | text | without a reachable system keychain Numen keeps the keys in a file in its settings folder. Not chosen means Numen has not asked yet and will not store a key. Passphrase encrypts the file and asks for the passphrase at each start. Plain file leaves the keys readable by anyone who can read your files. Change it under Identity and licenses; a change applies after a restart. One of `unset`, `passphrase`, `plaintext`. |
 
 ### `md.numen.agents.acp`
 
@@ -177,6 +190,19 @@ The settings of the plugin PDF Reader.
 | --- | --- | --- |
 | `defaultZoom` | text | zoom a PDF opens at. One of `page`, `width`, `100%`. |
 
+### `md.numen.todos`
+
+The settings of the plugin Todos.
+
+| | | |
+| --- | --- | --- |
+| `ignoredFolders` | a list of text | paths from the vault root, such as templates, archive/old. A note below one of them is skipped. |
+| `hideFields` | yes or no | a task line keeps its markers (due:, done:, pri:, +project, @context, #tag), but they are drawn only while the cursor is on that line. |
+| `showOverdue` | yes or no | lists and counts the open tasks due before today in the popup of the widget. |
+| `showToday` | yes or no | lists and counts the open tasks due today in the popup of the widget. |
+| `showNextWeek` | yes or no | lists and counts the open tasks due in the six days after today in the popup of the widget. |
+| `showNoDate` | yes or no | lists and counts the open tasks with no due date in the popup of the widget. |
+
 ### `md.numen.tools.media.importer`
 
 The settings of the plugin Media Importer.
@@ -211,6 +237,28 @@ The settings of the plugin Saved Search.
 | `refreshMinutes` | a number | minutes a saved search whose tab is closed waits after its last run before an index change runs it again; 0 runs it at once. A saved search whose tab is open, and a change of its query, run at once. |
 | `defaultFolder` | text | folder of the vault, relative to the vault folder, that saved_search_create puts a note in when the agent names no folder; empty is the vault folder. |
 
+### `md.numen.tools.sync`
+
+The settings of the plugin Numen Sync.
+
+| | | |
+| --- | --- | --- |
+| `server` | text | address of the server this device signs in to. |
+| `syncIntervalSeconds` | a number | how often this device asks the server for changes. |
+| `removalDelaySeconds` | a number | how long a removed file is watched before the removal is sent. |
+| `epochRootKey` | text | 64 hex digits. The key vouches for the restore announcements of that server and never counts for the default server. |
+| `receivedFolder` | text | where the folders shared with you are kept. Empty means Numen Shared in your home folder. |
+| `syncOnlyWhileOpen` | yes or no | stops the sync when the app leaves the screen and starts it when it returns. |
+| `downloadOnDemand` | yes or no | notes and small images are still downloaded at once. Files already on this device stay. |
+
+### `md.numen.tools.templates`
+
+The settings of the plugin Templates.
+
+| | | |
+| --- | --- | --- |
+| `templates` | text | a note whose path matches a mask is a template. * stands for part of a name, and ** for any number of folders. Under a mask that starts with a folder, each subfolder is a group. |
+
 ### `md.numen.tools.updater`
 
 The settings of the plugin Update Notifier.
@@ -236,6 +284,7 @@ The settings of the plugin File Tree Explorer.
 | | | |
 | --- | --- | --- |
 | `sortBy` | text | how files and folders are ordered in the tree. One of `name`, `modified`. |
+| `slots` | text | choose which entries of each slot are shown, and in what order. |
 
 ### `md.numen.views.flashcards.studio`
 
@@ -244,7 +293,6 @@ The settings of the plugin Flashcards Studio.
 | | | |
 | --- | --- | --- |
 | `dayStartTime` | text | the time a review day starts, as HH:MM up to 12:00. Any other value uses 04:00. |
-| `agentConnections` | text | agents. |
 
 ### `md.numen.views.plex.graph`
 
@@ -253,20 +301,32 @@ The settings of the plugin Plex Graph.
 | | | |
 | --- | --- | --- |
 | `references` | text | show the notes linked in the text: the ones this note links to, the ones that link to it, both, or none. One of `off`, `outgoing`, `incoming`, `both`. |
+| `activateCreated` | yes or no | a note created from the plex through the quick link or the menu becomes the note in the middle. Off: the plex stays on the note it was on. |
+| `activateLinked` | yes or no | a note linked from the plex becomes the note in the middle. Off: the plex stays on the note the link was drawn from. |
+| `highlightLinks` | yes or no | highlight every line that joins a note while the pointer is over it. Off: only a line the pointer is over is highlighted. |
 | `showPills` | yes or no | draw a pill behind each title. Off: the title alone. |
 | `pillPaddingSides` | a number | space beside the title inside its pill. From 0 to 24. |
 | `pillPaddingEnds` | a number | space above and below the title inside its pill. From 0 to 16. |
-| `focusSize` | a number | how much larger the note in the middle is drawn: its pill, title and icon. From 1 to 2.5. |
 | `lineThickness` | a number | width of the lines between notes, in pixels. From 0.5 to 4. |
 | `outlineThickness` | a number | width of the outline of a pill, in pixels. From 0.5 to 4. |
 | `lineCurvature` | a number | how far lines bend; 0 is straight. From 0 to 1. |
-| `highlightLinks` | yes or no | highlight every line that joins a note while the pointer is over it. Off: only a line the pointer is over is highlighted. |
-| `animationLength` | a number | time to move to another note, in ms; 0 is instant. From 0 to 2000. |
+| `focusSize` | a number | how much larger the note in the middle is drawn: its pill, title and icon. From 1 to 2.5. |
 | `noteRoom` | a number | empty space around every note. From 0 to 40. |
+| `alignToGrid` | yes or no | give every note of a side the room over its pill of the note with the most, so the pills of a row line up when notes carry views of different heights. Off: a note keeps only the room its own views need. |
+| `animationLength` | a number | time to move to another note, in ms; 0 is instant. From 0 to 2000. |
+| `slots` | text | choose which entries of each slot are shown, and in what order. |
 
-### `md.numen.views.plex.headings`
+### `md.numen.views.plex.headings.dropdown`
 
-The settings of the plugin Plex Headings.
+The settings of the plugin Plex Headings Dropdown.
+
+| | | |
+| --- | --- | --- |
+| `headingLimit` | a number | most headings shown under a node. From 1 to 12. |
+
+### `md.numen.views.plex.headings.inline`
+
+The settings of the plugin Plex Headings Inline.
 
 | | | |
 | --- | --- | --- |
@@ -281,6 +341,14 @@ The settings of the plugin Plex Related Names.
 | `namesPerNote` | a number | most names shown under and over a related note. From 1 to 12. |
 | `showRelationArrows` | yes or no | an arrow before each name shows how its note is related. |
 
+### `md.numen.views.statusBar`
+
+The settings of the plugin Status bar.
+
+| | | |
+| --- | --- | --- |
+| `slots` | text | choose which entries of each slot are shown, and in what order. |
+
 ### `md.numen.views.titleBar`
 
 The settings of the plugin Title bar.
@@ -289,4 +357,5 @@ The settings of the plugin Title bar.
 | --- | --- | --- |
 | `buttons` | text | where the bar draws the window buttons. macOS always draws them on the left. One of `mac`, `windows`, `none`. |
 | `hideInFullscreen` | yes or no | hide the bar while the window is full screen. |
+| `slots` | text | choose which entries of each slot are shown, and in what order. |
 <!-- END AUTOGEN -->

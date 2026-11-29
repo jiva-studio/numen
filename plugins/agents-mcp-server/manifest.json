@@ -1,14 +1,14 @@
 {
   "id": "md.numen.agents.mcp.server",
   "name": "Model Context Protocol Server",
-  "version": "2026.11.17",
+  "version": "2026.11.18",
   "protocol": 1,
   "description": "Connects external AI apps to your open vault",
   "capabilities": [],
   "targets": ["desktop.editor"],
   "contributes": {
     "category": "agents",
-    "listeners": [{ "name": "mcp", "portSetting": "port", "protocol": "tcp" }]
+    "listeners": [{ "name": "mcp", "portSetting": "port" }]
   },
   "permissions": [
     "vault:read",

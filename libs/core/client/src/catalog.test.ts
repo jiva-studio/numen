@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import {
+  ErrorCode,
   FindCatalogEntryByTabKindResponseSchema,
   GetCatalogEntryResponseSchema,
+  GetCatalogReadmeResponseSchema,
   ListCatalogResponseSchema,
 } from '@numen/protocol'
-import {
-  CATALOG_ERROR_CODE,
-  CATALOG_STATE,
-  createPluginCatalog,
-  type CatalogClient,
-} from './catalog'
+import { CATALOG_STATE, createPluginCatalog, type CatalogClient } from './catalog'
 import { createMockCatalogEntry, createMockPluginCatalog } from './testing/mockCatalog'
 
 const notes = createMockCatalogEntry('notes', { tabKinds: ['note'], feature: 'Markdown notes' })
@@ -26,6 +23,7 @@ const createClient = (overrides: Partial<CatalogClient> = {}): CatalogClient => 
   getCatalogEntry: () => Promise.resolve(create(GetCatalogEntryResponseSchema, { entry: notes })),
   findCatalogEntryByTabKind: () =>
     Promise.resolve(create(FindCatalogEntryByTabKindResponseSchema, { entry: notes })),
+  getCatalogReadme: () => Promise.resolve(create(GetCatalogReadmeResponseSchema, {})),
   ...overrides,
 })
 
@@ -55,6 +53,21 @@ describe('createPluginCatalog', () => {
     expect(answer.value.entry.contributes?.feature).toBe('Markdown notes')
   })
 
+  it('reads the README of a plugin by its id', async () => {
+    const askedIds: Array<string | undefined> = []
+    const client = createClient({
+      getCatalogReadme: (req) => {
+        askedIds.push(req.id)
+        return Promise.resolve(create(GetCatalogReadmeResponseSchema, { text: '# Notes' }))
+      },
+    })
+
+    const answer = await createPluginCatalog(client).getReadme('notes')
+
+    expect(askedIds).toStrictEqual(['notes'])
+    expect(answer).toStrictEqual({ ok: true, value: '# Notes' })
+  })
+
   it('gets the entry for a requested plugin id', async () => {
     const askedIds: Array<string | undefined> = []
     const client = createClient({
@@ -74,7 +87,7 @@ describe('createPluginCatalog', () => {
       findCatalogEntryByTabKind: () =>
         Promise.resolve(
           create(FindCatalogEntryByTabKindResponseSchema, {
-            error: CATALOG_ERROR_CODE.NOT_FOUND,
+            error: ErrorCode.NOT_FOUND,
             entry: notes,
           }),
         ),
@@ -82,14 +95,17 @@ describe('createPluginCatalog', () => {
 
     const answer = await createPluginCatalog(client).findByTabKind('missing')
 
-    expect(answer).toStrictEqual({ ok: false, error: { kind: 'not-found', sourceErrors: [] } })
+    expect(answer).toStrictEqual({
+      ok: false,
+      error: { error: 'notFound', message: 'not found', sourceErrors: [] },
+    })
   })
 
   it('reports not-found for an id no source lists', async () => {
     const client = createClient({
       getCatalogEntry: () =>
         Promise.resolve(
-          create(GetCatalogEntryResponseSchema, { error: CATALOG_ERROR_CODE.UNSPECIFIED }),
+          create(GetCatalogEntryResponseSchema, { error: ErrorCode.UNSPECIFIED }),
         ),
     })
 
@@ -112,7 +128,7 @@ describe('createPluginCatalog', () => {
       await catalog.findByTabKind('note'),
     ]) {
       expect(answer.ok).toBe(false)
-      if (!answer.ok) expect(answer.error.kind).toBe('unavailable')
+      if (!answer.ok) expect(answer.error.error).toBe('unavailable')
     }
   })
 })

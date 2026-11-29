@@ -49,14 +49,14 @@ func startCore(dir string, errOut io.Writer) (*linkedCore, error) {
 	if err := management.Discovery.RegisterBuiltIn(updater.Manifest, serveLinked(updaterservice.Mount)); err != nil {
 		return nil, err
 	}
-	execution, preferences, endpoints := container.AdaptPluginHost(management, supervision)
+	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
 	execution.Runtime.SetSafeMode(cfg.SafeMode)
 	shown, err := cfg.EnsureVault(res, root, "numen", false)
 	if err != nil {
 		return nil, errors.Join(err, container.StopPlugins(execution.Watch, context.Background()))
 	}
 	ctx, stop := context.WithCancel(context.Background())
-	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, ctx, container.WindowOpening{Named: shown.Path, Out: errOut})
+	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, ctx, container.WindowRequest{Named: shown.Path, Out: errOut})
 	if err != nil {
 		stop()
 		return nil, errors.Join(err, container.StopPlugins(execution.Watch, context.Background()))

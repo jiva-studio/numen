@@ -3,6 +3,8 @@ package plugin
 import (
 	"slices"
 
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
@@ -17,7 +19,7 @@ type PluginStatus struct {
 }
 
 func (r *Registry) GetPluginStatus(pluginID string) (PluginStatus, bool) {
-	v, release := r.set.view()
+	v, release := r.set.getView()
 	defer release()
 	if _, ok := v.get(pluginID); !ok {
 		return PluginStatus{}, false
@@ -45,7 +47,7 @@ func (r *Registry) getStatus(v setView, pluginID string) PluginStatus {
 
 // GetPluginStatuses returns statuses for all registered plugins, in the order of their ids.
 func (r *Registry) GetPluginStatuses() []PluginStatus {
-	v, release := r.set.view()
+	v, release := r.set.getView()
 	defer release()
 	ordered := v.ordered()
 	statuses := make([]PluginStatus, 0, len(ordered)+len(v.listProblems()))
@@ -68,7 +70,7 @@ func (r *Registry) GetPluginStatuses() []PluginStatus {
 // GetPluginInfos returns specifications of all registered plugins and their settings schemas, in
 // the order of their ids.
 func (r *Registry) GetPluginInfos() []plugindomain.Info {
-	v, release := r.set.view()
+	v, release := r.set.getView()
 	defer release()
 	enabled := v.enabled()
 	ordered := v.ordered()
@@ -80,17 +82,31 @@ func (r *Registry) GetPluginInfos() []plugindomain.Info {
 			Version:        p.Manifest.Version,
 			Description:    p.Manifest.Description,
 			Capabilities:   p.Manifest.Capabilities,
-			Settings:       plugindomain.ListSettings(p.Manifest, v.settings(p.Manifest.ID)),
+			Settings:       plugindomain.ListSettings(p.Manifest, v.getSettings(p.Manifest.ID)),
 			IsActive:       r.sups.IsActive(p.Manifest.ID),
 			Permissions:    p.Manifest.Permissions,
 			HasFrontend:    p.Manifest.HasFrontend(),
 			HasBackend:     p.Manifest.HasBackend(),
 			Readers:        r.readers.ListReaderInfos(enabled, p.Manifest),
 			SettingsViews:  slices.Clone(p.Manifest.SettingsViews),
-			Contributions:  plugindomain.ListContributions(p.Manifest),
+			SettingsTabs:   slices.Clone(p.Manifest.SettingsTabs),
+			SettingGroups:  slices.Clone(p.Manifest.SettingGroups),
+			Contributions:  r.listContributions(p.Manifest),
 			IsOffByDefault: p.Manifest.IsOffByDefault,
 			Compute:        p.Manifest.Compute,
 		})
 	}
 	return result
+}
+
+func (r *Registry) listContributions(m manifest.Manifest) []plugindomain.Contribution {
+	declared := plugindomain.ListContributions(m)
+	if r.getTools == nil {
+		return declared
+	}
+	listed := r.getTools(m.ID)
+	if len(listed) == 0 {
+		return declared
+	}
+	return append(declared, plugindomain.Contribution{Kind: plugindomain.ContributionTools, Items: listed})
 }

@@ -1,6 +1,6 @@
 /** A fake vault and window for the tests of the preset writes: replies on demand, and records each message. */
 import { afterEach, expect } from 'vitest'
-import { formatErrorMessage, type MessageWriter, type Caught } from '@numen/plugin-sdk'
+import { formatErrorMessage, type MessageWriter } from '@numen/plugin-sdk'
 import { DEFAULTS, type Presets, type Settings } from '../../lib/presets'
 import type { PresetWriteResult } from '../../lib/presetResults'
 
@@ -28,7 +28,7 @@ export const createCore = (...answers: (PresetWriteResult | Promise<PresetWriteR
     createPreset: rejectUnused,
     scheduleDeck: rejectUnused,
     getDeckPreset: rejectUnused,
-    curve: rejectUnused,
+    getCurve: rejectUnused,
     write: async (_path: string, _settings: Settings, target: string) => {
       based.push(target)
       return (await answers.shift()) ?? { ok: true, value: { at: 'v-last', version: 99n } }
@@ -72,7 +72,7 @@ export const createBackgroundRequest = <Args extends object[]>(
     writeFailures.length = 0
   })
   return (...args: Args): void => {
-    request(...args).catch((error: Caught) => {
+    request(...args).catch((error: unknown) => {
       writeFailures.push(formatErrorMessage(error))
     })
   }

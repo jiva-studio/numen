@@ -3,7 +3,7 @@
  * window dispatches it and reads its result.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { COMMAND_ERROR_CODE } from '@numen/core-client'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
 import { createAnsweredClients } from '@/testing/coreAnswers'
 import { createDeclaredCommandsApi } from './declaredCommands'
 
@@ -11,40 +11,72 @@ const request = {
   listCommands: vi.fn(),
   runPluginCommand: vi.fn(),
   listCommandItems: vi.fn(),
+  listVersionItems: vi.fn(),
+  deleteVersion: vi.fn(),
 }
 
-const createApi = () =>
-  createDeclaredCommandsApi(
-    createAnsweredClients({
-      pluginCommands: {
-        ...request,
-        listCommands: async (...asked: unknown[]) => {
-          const answer = (await request.listCommands(...asked)) as {
-            slots?: { entry?: object }[]
-          }
-          // A message from the core always carries its maps and lists, empty where it has none.
-          return {
-            contentTypeByExtension: {},
-            handlers: [],
-            keybindings: [],
-            ...answer,
-            slots: (answer.slots ?? []).map((one) =>
-              one.entry ? { ...one, entry: { values: {}, ...one.entry } } : one,
-            ),
-          }
-        },
-      },
-    }).pluginCommands,
-  )
+interface Listed {
+  commands?: object[]
+  slots?: { entry?: object }[]
+  contentTypeByExtension?: Record<string, string>
+  handlers?: object[]
+  keybindings?: object[]
+  slotPoints?: object[]
+}
 
-const listDeclaredCommands = (...args: Parameters<ReturnType<typeof createApi>['listDeclaredCommands']>) =>
-  createApi().listDeclaredCommands(...args)
-const listDeclaredItemLists = (...args: Parameters<ReturnType<typeof createApi>['listDeclaredItemLists']>) =>
-  createApi().listDeclaredItemLists(...args)
-const runDeclaredCommand = (...args: Parameters<ReturnType<typeof createApi>['runDeclaredCommand']>) =>
-  createApi().runDeclaredCommand(...args)
-const runDeclaredHandler = (...args: Parameters<ReturnType<typeof createApi>['runDeclaredHandler']>) =>
-  createApi().runDeclaredHandler(...args)
+const readListing = async (asked: unknown[]) => (await request.listCommands(...asked)) as Listed
+
+const createApi = () => {
+  const clients = createAnsweredClients({
+    pluginCommands: {
+      runPluginCommand: request.runPluginCommand,
+      listCommandItems: request.listCommandItems,
+      listCommands: async (...asked: unknown[]) => ({
+        commands: (await readListing(asked)).commands ?? [],
+      }),
+    },
+    contributions: {
+      // A message from the core always carries its maps and lists, empty where it has none.
+      listContributions: async (...asked: unknown[]) => {
+        const answer = await readListing(asked)
+        return {
+          handlers: [],
+          keybindings: [],
+          slotPoints: [],
+          ...answer,
+          slots: (answer.slots ?? []).map((one) =>
+            one.entry ? { ...one, entry: { values: {}, ...one.entry } } : one,
+          ),
+        }
+      },
+      listContentTypes: async (...asked: unknown[]) => ({
+        contentTypeByExtension: (await readListing(asked)).contentTypeByExtension ?? {},
+      }),
+    },
+    textVersions: {
+      listVersionItems: request.listVersionItems,
+      deleteVersion: request.deleteVersion,
+    },
+  })
+  return createDeclaredCommandsApi(
+    clients.pluginCommands,
+    clients.contributions,
+    clients.textVersions,
+  )
+}
+
+const listDeclaredCommands = (
+  ...args: Parameters<ReturnType<typeof createApi>['listDeclaredCommands']>
+) => createApi().listDeclaredCommands(...args)
+const listDeclaredItemLists = (
+  ...args: Parameters<ReturnType<typeof createApi>['listDeclaredItemLists']>
+) => createApi().listDeclaredItemLists(...args)
+const runDeclaredCommand = (
+  ...args: Parameters<ReturnType<typeof createApi>['runDeclaredCommand']>
+) => createApi().runDeclaredCommand(...args)
+const runDeclaredHandler = (
+  ...args: Parameters<ReturnType<typeof createApi>['runDeclaredHandler']>
+) => createApi().runDeclaredHandler(...args)
 
 const proofread = {
   pluginId: 'org.example.ink',
@@ -174,6 +206,28 @@ describe('the values of a slot entry', () => {
   })
 })
 
+describe('the slots the plugins draw', () => {
+  it('are read with the plugin and the title', async () => {
+    request.listCommands.mockResolvedValue({
+      commands: [],
+      slotPoints: [
+        { pluginId: 'org.example.plex', point: { slot: 'plexGraph.node', title: 'Over a node' } },
+        {
+          pluginId: 'org.example.plex',
+          point: { slot: 'plexGraph.context', title: 'Menu', isMenu: true },
+        },
+      ],
+    })
+
+    const { slotPoints } = await listDeclaredCommands()
+
+    expect(slotPoints).toStrictEqual([
+      { pluginId: 'org.example.plex', slot: 'plexGraph.node', title: 'Over a node', menu: false },
+      { pluginId: 'org.example.plex', slot: 'plexGraph.context', title: 'Menu', menu: true },
+    ])
+  })
+})
+
 describe('the commands the plugins declare', () => {
   it('are read with their arguments in order', async () => {
     request.listCommands.mockResolvedValue({
@@ -245,10 +299,44 @@ describe('the commands the plugins declare', () => {
   })
 })
 
+describe('the confirmation a command declares', () => {
+  const answers = {
+    keeps: 'Keep',
+    retainedNotice: 'No note changes',
+    action: 'Delete',
+    detail: 'Removed from',
+  }
+  const warns = { action: 'Erase', detail: 'For good', back: 'Type the name' }
+
+  it('is read as the answers or the warns the core lists', async () => {
+    request.listCommands.mockResolvedValue({
+      commands: [
+        { ...convert, answers },
+        { ...proofread, hasItems: false, warns },
+      ],
+      slots: [],
+    })
+
+    const { commands } = await listDeclaredCommands()
+
+    expect(commands[0]).toMatchObject({ answers })
+    expect(commands[1]).toMatchObject({ warns })
+  })
+
+  it('is left out of a command that declares none', async () => {
+    request.listCommands.mockResolvedValue({ commands: [convert], slots: [] })
+
+    const { commands } = await listDeclaredCommands()
+
+    expect(commands[0]).not.toHaveProperty('answers')
+    expect(commands[0]).not.toHaveProperty('warns')
+  })
+})
+
 describe('a run', () => {
   it('sends the file and values and returns the plugin message', async () => {
     request.runPluginCommand.mockResolvedValue({
-      error: COMMAND_ERROR_CODE.UNSPECIFIED,
+      error: WIRE_ERROR_CODE.UNSPECIFIED,
       message: 'Converted 3 pages',
       openedPath: 'a.md',
     })
@@ -270,7 +358,7 @@ describe('a run', () => {
 
   it('of a command over no file is handed none', async () => {
     request.runPluginCommand.mockResolvedValue({
-      error: COMMAND_ERROR_CODE.UNSPECIFIED,
+      error: WIRE_ERROR_CODE.UNSPECIFIED,
       message: '',
       openedPath: '',
     })
@@ -285,7 +373,7 @@ describe('a run', () => {
 
   it('of a command over no file is handed the file a place named', async () => {
     request.runPluginCommand.mockResolvedValue({
-      error: COMMAND_ERROR_CODE.UNSPECIFIED,
+      error: WIRE_ERROR_CODE.UNSPECIFIED,
       message: '',
       openedPath: '',
     })
@@ -300,7 +388,7 @@ describe('a run', () => {
 
   it('that did not succeed answers why', async () => {
     request.runPluginCommand.mockResolvedValue({
-      error: COMMAND_ERROR_CODE.FAILED,
+      error: WIRE_ERROR_CODE.INTERNAL,
       message: 'the disk is full',
     })
 
@@ -318,14 +406,14 @@ describe('the items of a command', () => {
           pluginId: 'org.example.ink',
           command: 'ink.proofread',
           items: [{ id: 'org.example.ears/ears', title: 'transcript (live)' }],
-          error: COMMAND_ERROR_CODE.UNSPECIFIED,
+          error: WIRE_ERROR_CODE.UNSPECIFIED,
           message: '',
         },
         {
           pluginId: 'md.numen.pages',
           command: 'convert',
           items: [],
-          error: COMMAND_ERROR_CODE.FAILED,
+          error: WIRE_ERROR_CODE.INTERNAL,
           message: 'talks/a.mp3 is not in the vault',
         },
       ],
@@ -359,7 +447,7 @@ describe('the items of a command', () => {
 
   it('run the command over the file with the item picked as its itemId', async () => {
     request.runPluginCommand.mockResolvedValue({
-      error: COMMAND_ERROR_CODE.UNSPECIFIED,
+      error: WIRE_ERROR_CODE.UNSPECIFIED,
       message: '',
       openedPath: '',
     })
@@ -434,7 +522,7 @@ describe('the handlers of shared commands', () => {
 
   it('run in the backend under the full id of the command, with the item picked and the values', async () => {
     request.runPluginCommand.mockResolvedValue({
-      error: COMMAND_ERROR_CODE.UNSPECIFIED,
+      error: WIRE_ERROR_CODE.UNSPECIFIED,
       message: 'Deleted',
       openedPath: '',
     })
@@ -456,7 +544,7 @@ describe('the handlers of shared commands', () => {
 
   it('that did not succeed answer why', async () => {
     request.runPluginCommand.mockResolvedValue({
-      error: COMMAND_ERROR_CODE.FAILED,
+      error: WIRE_ERROR_CODE.INTERNAL,
       message: 'no such version',
     })
 
@@ -466,6 +554,89 @@ describe('the handlers of shared commands', () => {
         { path: 'a.mp3', values: {} },
       ),
     ).toStrictEqual({ ok: false, error: 'no such version' })
+  })
+})
+
+describe('the commands the application serves itself', () => {
+  it('list the text versions of the file through the text versions, with the commands of the plugins', async () => {
+    request.listCommandItems.mockResolvedValue({
+      lists: [
+        {
+          pluginId: 'org.example.ink',
+          command: 'ink.proofread',
+          items: [{ id: 'org.example.ears/ears', title: 'transcript (live)' }],
+          error: WIRE_ERROR_CODE.UNSPECIFIED,
+          message: '',
+        },
+      ],
+    })
+    request.listVersionItems.mockResolvedValue({
+      items: [{ id: 'org.example.viewer/edit-1', title: 'transcript', detail: 'edited' }],
+      error: WIRE_ERROR_CODE.UNSPECIFIED,
+      message: '',
+    })
+
+    const lists = await listDeclaredItemLists('talks/a.mp3', [
+      { pluginId: '', command: 'app:version.delete' },
+      { pluginId: 'org.example.ink', command: 'ink.proofread' },
+    ])
+
+    expect(lists).toStrictEqual([
+      {
+        pluginId: '',
+        command: 'app:version.delete',
+        result: {
+          ok: true,
+          value: [{ id: 'org.example.viewer/edit-1', title: 'transcript', detail: 'edited' }],
+        },
+      },
+      {
+        pluginId: 'org.example.ink',
+        command: 'ink.proofread',
+        result: { ok: true, value: [{ id: 'org.example.ears/ears', title: 'transcript (live)' }] },
+      },
+    ])
+    expect(request.listVersionItems.mock.lastCall?.[0]).toMatchObject({ path: 'talks/a.mp3' })
+    expect(request.listCommandItems.mock.lastCall?.[0]).toMatchObject({
+      commands: [{ pluginId: 'org.example.ink', command: 'ink.proofread' }],
+    })
+  })
+
+  it('send no request to the commands of the plugins where they name none', async () => {
+    request.listCommandItems.mockClear()
+    request.listVersionItems.mockResolvedValue({
+      items: [],
+      error: WIRE_ERROR_CODE.INTERNAL,
+      message: 'talks/a.mp3 is not in the vault',
+    })
+
+    expect(
+      await listDeclaredItemLists('talks/a.mp3', [{ pluginId: '', command: 'app:version.delete' }]),
+    ).toStrictEqual([
+      {
+        pluginId: '',
+        command: 'app:version.delete',
+        result: { ok: false, error: 'talks/a.mp3 is not in the vault' },
+      },
+    ])
+    expect(request.listCommandItems).not.toHaveBeenCalled()
+  })
+
+  it('delete the version picked through the text versions', async () => {
+    request.runPluginCommand.mockClear()
+    request.deleteVersion.mockResolvedValue({ error: WIRE_ERROR_CODE.UNSPECIFIED, message: '' })
+
+    const outcome = await runDeclaredHandler(
+      { pluginId: '', command: 'app:version.delete' },
+      { path: 'talks/a.mp3', values: {}, itemId: 'org.example.viewer/edit-1' },
+    )
+
+    expect(outcome).toStrictEqual({ ok: true, value: { message: '', openedPath: '' } })
+    expect(request.deleteVersion.mock.lastCall?.[0]).toMatchObject({
+      path: 'talks/a.mp3',
+      versionId: 'org.example.viewer/edit-1',
+    })
+    expect(request.runPluginCommand).not.toHaveBeenCalled()
   })
 })
 

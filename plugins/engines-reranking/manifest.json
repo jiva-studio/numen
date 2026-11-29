@@ -1,7 +1,7 @@
 {
   "id": "md.numen.engines.reranking",
   "name": "Local Reranking",
-  "version": "2026.11.4",
+  "version": "2026.11.5",
   "protocol": 1,
   "description": "Reranks search results with a model on this machine",
   "targets": ["desktop.editor"],
@@ -44,35 +44,50 @@
       "sources": [
         {
           "platform": "linux/amd64",
-          "sourceUrl": "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-linux-x64-1.23.0.tgz",
+          "sourceUrls": [
+            "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-linux-x64-1.23.0.tgz",
+            "https://dl.photoprism.app/onnx/runtime/v1.23.0/onnxruntime-linux-x64-1.23.0.tgz"
+          ],
           "checksumSha256": "b6deea7f2e22c10c043019f294a0ea4d2a6c0ae52a009c34847640db75ec5580",
           "archiveMember": "libonnxruntime.so*",
           "memberSha256": "98b0253652d36c706cd9b873f3e8dc74e107c26cf9694672fb4d88da1c00f250"
         },
         {
           "platform": "linux/arm64",
-          "sourceUrl": "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-linux-aarch64-1.23.0.tgz",
+          "sourceUrls": [
+            "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-linux-aarch64-1.23.0.tgz",
+            "https://dl.photoprism.app/onnx/runtime/v1.23.0/onnxruntime-linux-aarch64-1.23.0.tgz"
+          ],
           "checksumSha256": "0b9f47d140411d938e47915824d8daaa424df95a88b5f1fc843172a75168f7a0",
           "archiveMember": "libonnxruntime.so*",
           "memberSha256": "cb068adc50115db2cca077b385a15b35cc07a14ef3bb71aa5d7c66f1982f5264"
         },
         {
           "platform": "darwin/arm64",
-          "sourceUrl": "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-osx-arm64-1.23.0.tgz",
+          "sourceUrls": [
+            "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-osx-arm64-1.23.0.tgz",
+            "https://dl.photoprism.app/onnx/runtime/v1.23.0/onnxruntime-osx-arm64-1.23.0.tgz"
+          ],
           "checksumSha256": "8182db0ebb5caa21036a3c78178f17fabb98a7916bdab454467c8f4cf34bcfdf",
-          "archiveMember": "libonnxruntime.*dylib",
+          "archiveMember": "libonnxruntime.1.23.0.dylib",
           "memberSha256": "d3859aecdb70ea099f5b5f4185fe16f0527c6680b18731e6e96fc971ec767cca"
         },
         {
           "platform": "darwin/amd64",
-          "sourceUrl": "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-osx-x86_64-1.23.0.tgz",
+          "sourceUrls": [
+            "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-osx-x86_64-1.23.0.tgz",
+            "https://dl.photoprism.app/onnx/runtime/v1.23.0/onnxruntime-osx-x86_64-1.23.0.tgz"
+          ],
           "checksumSha256": "a8e43edcaa349cbfc51578a7fc61ea2b88793ccf077b4bc65aca58999d20cf0f",
           "archiveMember": "libonnxruntime.*dylib",
           "memberSha256": "091d265e49da84ac8eafd6ff76b67688555192a272d784a252d550a858797d6f"
         },
         {
           "platform": "windows/amd64",
-          "sourceUrl": "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-win-x64-1.23.0.zip",
+          "sourceUrls": [
+            "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-win-x64-1.23.0.zip",
+            "https://dl.photoprism.app/onnx/runtime/v1.23.0/onnxruntime-win-x64-1.23.0.zip"
+          ],
           "checksumSha256": "72c23470310ec79a7d42d27fe9d257e6c98540c73fa5a1db1f67f538c6c16f2f",
           "archiveMember": "onnxruntime.dll",
           "memberSha256": "b4b7f9aed3cf6b04000f595bddcbdf12e87214bc401d1b81beadae3dbf28d2bd"
@@ -104,6 +119,50 @@
       "metadata": {
         "envVar": "NUMEN_ONNX_RUNTIME_LIB"
       }
+    },
+    {
+      "id": "bge-reranker-v2-m3-graph",
+      "kind": "model",
+      "version": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+      "sourceUrls": [
+        "https://huggingface.co/onnx-community/bge-reranker-v2-m3-ONNX/resolve/6f5ff65298512715a1e669753bc754d2bc8f367b/onnx/model_quantized.onnx"
+      ],
+      "checksumSha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
+      "sizeBytes": 570727094,
+      "metadata": { "title": "BGE reranker v2 M3 model" }
+    },
+    {
+      "id": "bge-reranker-v2-m3-tokenizer",
+      "kind": "model",
+      "version": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+      "sourceUrls": [
+        "https://huggingface.co/onnx-community/bge-reranker-v2-m3-ONNX/resolve/6f5ff65298512715a1e669753bc754d2bc8f367b/tokenizer.json"
+      ],
+      "checksumSha256": "8bf8afbfd11306bd872018c53bfdf2e160a56f8edbcf49933324404791c148d3",
+      "sizeBytes": 17082900,
+      "metadata": { "title": "BGE reranker v2 M3 tokenizer" }
+    },
+    {
+      "id": "gte-reranker-graph",
+      "kind": "model",
+      "version": "ee64367e35a2db0da46bb6497e13a18f8bd585cb",
+      "sourceUrls": [
+        "https://huggingface.co/onnx-community/gte-multilingual-reranker-base/resolve/ee64367e35a2db0da46bb6497e13a18f8bd585cb/onnx/model_quantized.onnx"
+      ],
+      "checksumSha256": "ccf51dba7f8aa9205753761cfaa68c55f741792501463a3bf25d7e5bcdac7c35",
+      "sizeBytes": 340858200,
+      "metadata": { "title": "GTE multilingual reranker model" }
+    },
+    {
+      "id": "gte-reranker-tokenizer",
+      "kind": "model",
+      "version": "ee64367e35a2db0da46bb6497e13a18f8bd585cb",
+      "sourceUrls": [
+        "https://huggingface.co/onnx-community/gte-multilingual-reranker-base/resolve/ee64367e35a2db0da46bb6497e13a18f8bd585cb/tokenizer.json"
+      ],
+      "checksumSha256": "3ffb37461c391f096759f4a9bbbc329da0f36952f88bab061fcf84940c022e98",
+      "sizeBytes": 17082999,
+      "metadata": { "title": "GTE multilingual reranker tokenizer" }
     }
   ],
   "backend": {

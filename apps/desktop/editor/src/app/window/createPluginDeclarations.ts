@@ -15,12 +15,13 @@ import {
 import {
   createPluginCatalog,
   createPluginReports,
+  createVaultFlags,
   createWindowFacts,
   createWindowSlots,
   type HostParts,
   type HostPort,
 } from '@/features/plugin-host'
-import { getWindowConfig } from '@/features/settings-commands'
+import { getSlotLayout, getWindowConfig } from '@/features/settings-commands'
 import { formatError } from '@/shared/api/errors'
 import type { CommandTarget } from '@/shared/model/command'
 import type { MessageLog } from '@/shared/model/notices/messages'
@@ -44,8 +45,8 @@ export interface PluginDeclarationsDeps {
 export function createPluginDeclarations(deps: PluginDeclarationsDeps) {
   const { api, rest, log, itemLists, tabOpeners } = deps
   const catalog = createPluginCatalog(rest)
-  const reports = createPluginReports(log, catalog.getName)
-  const declared = createDeclaredState({
+  const pluginReports = createPluginReports(log, catalog.getName)
+  const declarationState = createDeclaredState({
     list: api.listDeclaredCommands,
     getConfig: () => getWindowConfig(rest),
     paletteNotes: {
@@ -53,17 +54,20 @@ export function createPluginDeclarations(deps: PluginDeclarationsDeps) {
       reportError: (error) => log.getWriter('command')(formatError(error), 'error'),
     },
   })
+  const vaultFlags = createVaultFlags()
   const slots = createWindowSlots({
-    declaredCommands: declared,
+    declaredCommands: declarationState,
     facts: createWindowFacts({
       appCommands: deps.appCommands,
       getTarget: deps.getTarget,
       isPaletteOpen: deps.isPaletteOpen,
+      getVaultFlags: vaultFlags.getFlags,
     }),
-    writeIssue: reports.writeIssue,
+    getSlotLayout: (pluginId) => getSlotLayout(rest, pluginId),
+    writeIssue: pluginReports.writeIssue,
   })
   const handlers = createBackendHandlers({
-    getHandlers: () => declared.contributions.handlers.value,
+    getHandlers: () => declarationState.contributions.handlers.value,
     list: itemLists.listItems,
     run: api.runDeclaredHandler,
     writeMessage: log.getWriter('command'),
@@ -71,14 +75,15 @@ export function createPluginDeclarations(deps: PluginDeclarationsDeps) {
   })
   const hostParts: readonly HostParts[] = [
     slots.hostDeps,
+    { window: { getVaultFlags: vaultFlags.createHost } },
     { commands: handlers },
     {
       commands: {
-        getCommandDeclarations: () => declared.declarations.value,
-        reportCommandIssue: reports.reportCommandIssue,
+        getCommandDeclarations: () => declarationState.declarations.value,
+        reportCommandIssue: pluginReports.reportCommandIssue,
       },
-      slots: { reportViewIssue: reports.reportViewIssue },
+      slots: { reportViewIssue: pluginReports.reportViewIssue },
     },
   ]
-  return { catalog, reports, declared, hostParts }
+  return { catalog, reports: pluginReports, declared: declarationState, hostParts }
 }

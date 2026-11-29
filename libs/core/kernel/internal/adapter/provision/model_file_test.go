@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -28,11 +29,10 @@ func TestModelFileRequestsShareVerifiedContentAcrossAddresses(t *testing.T) {
 	defer server.Close()
 	files := newTestProvisioner(t, false)
 	files.cfg.Client = server.Client()
-	registry := NewRegistry(files)
 	var downloaded atomic.Int64
-	registry.SetObserver(func(_ manifest.DependencyRequirement, status plugin.DependencyStatus) {
+	registry := NewObservedRegistry(func(_ manifest.DependencyRequirement, status plugin.DependencyStatus) {
 		downloaded.Add(status.BytesDownloaded)
-	})
+	}, files)
 	fetch := plugindependency.NewFetch(func() pluginport.DependencyRegistry { return registry })
 	digest := newModelRequirement(server.URL, []byte(body)).ChecksumSHA256
 	saved, err := fetch.Execute(t.Context(), server.URL+"/first.onnx", digest)
@@ -74,7 +74,7 @@ func TestProfileWithoutPinsCachesTheObservedBytesByDigest(t *testing.T) {
 	defer server.Close()
 	files := newTestProvisioner(t, false)
 	files.cfg.Client = server.Client()
-	registry := NewRegistry(files)
+	registry := NewObservedRegistry(nil, files)
 	fetch := plugindependency.NewFetch(func() pluginport.DependencyRegistry { return registry })
 	saved, err := fetch.Execute(t.Context(), server.URL+"/plain", "")
 	if err != nil {
@@ -93,5 +93,32 @@ func TestProfileWithoutPinsCachesTheObservedBytesByDigest(t *testing.T) {
 	}
 	if calls.Load() != 2 {
 		t.Errorf("requests = %d, want 2", calls.Load())
+	}
+}
+
+func TestModelDownloadStatusNamesTheModel(t *testing.T) {
+	const body = "named model"
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if _, err := w.Write([]byte(body)); err != nil {
+			t.Error(err)
+		}
+	}))
+	defer server.Close()
+	files := newTestProvisioner(t, false)
+	files.cfg.Client = server.Client()
+	var titles []string
+	registry := NewObservedRegistry(func(req manifest.DependencyRequirement, status plugin.DependencyStatus) {
+		if status.State == plugin.DependencyStateProvisioning && status.Message != "" {
+			titles = append(titles, req.GetTitle()+"|"+status.Message)
+		}
+	}, files)
+	fetch := plugindependency.NewFetch(func() pluginport.DependencyRegistry { return registry })
+	digest := newModelRequirement(server.URL, []byte(body)).ChecksumSHA256
+	if _, err := fetch.Execute(t.Context(), server.URL+"/rec/latin_rec.onnx", digest); err != nil {
+		t.Fatal(err)
+	}
+	want := "latin_rec model|Downloading latin_rec model"
+	if !slices.Contains(titles, want) {
+		t.Fatalf("statuses = %v, want %q", titles, want)
 	}
 }

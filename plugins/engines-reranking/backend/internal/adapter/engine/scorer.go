@@ -43,7 +43,7 @@ type Scorer struct {
 // Open loads the model of p, fetching its files first where this machine does not hold them. It fails on a
 // graph that takes an input other than the tokens, the mask and the token types, or answers more than one
 // logit for a pair.
-func Open(ctx context.Context, library *onnx.Library, p profile.Profile, fetch onnx.FetchFile, queue host.InferenceQueue, compute performance.Compute) (*Scorer, error) {
+func Open(ctx context.Context, library *onnx.Library, p profile.Profile, fetch Fetch, queue host.InferenceQueue, compute performance.Compute) (*Scorer, error) {
 	paths, err := Locate(ctx, p, fetch)
 	if err != nil {
 		return nil, err
@@ -56,10 +56,11 @@ func openModel(ctx context.Context, library *onnx.Library, p profile.Profile, pa
 	if err != nil {
 		return nil, err
 	}
-	engine, _, err := library.Open(ctx, onnx.GetLibrary())
+	opened, err := library.Open(ctx, onnx.GetLibrary())
 	if err != nil {
 		return nil, err
 	}
+	engine := opened.Engine
 	settings := getSessionSettings(paths.Model, compute.Provider, compute.ThreadLimit)
 	options, actual, err := library.NewSessionOptions(engine, settings)
 	if err != nil {

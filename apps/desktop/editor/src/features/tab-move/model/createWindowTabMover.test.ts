@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ReportedError } from '@/shared/api/errors'
-import { TAB_MOVE_ERROR_CODE } from '@numen/core-client'
+import { ReportedError } from '@numen/result'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
 import type { CoreAnswers } from '@numen/core-client/testing'
 import type { AnyTabKind } from '@/entities/tab'
 import { createAnsweredApi } from '@/testing/coreAnswers'
@@ -27,7 +27,7 @@ const setup = (asking = false, highlightWindow?: (requests: string[]) => Highlig
     api: api.tabs.tabMove,
     windowId: 'window-a',
     windowTabs: createTestTabs(),
-    notes: { asking: () => asking, flushPending: () => Promise.resolve() },
+    notes: { isAsking: () => asking, flushPending: () => Promise.resolve() },
     closeTab: () => true,
     writeMessage: vi.fn(),
   })
@@ -72,11 +72,11 @@ describe('the tabs of a window', () => {
       workspace: {
         detachTab: ({ tab, x, y }) => {
           calls.push(`detach:${tab?.id}:${x}:${y}`)
-          return { error: TAB_MOVE_ERROR_CODE.UNSPECIFIED }
+          return { error: WIRE_ERROR_CODE.UNSPECIFIED }
         },
         moveTab: ({ tab, targetWindowId }) => {
           calls.push(`move:${tab?.id}:${targetWindowId}`)
-          return { error: TAB_MOVE_ERROR_CODE.UNSPECIFIED }
+          return { error: WIRE_ERROR_CODE.UNSPECIFIED }
         },
       },
     })
@@ -97,7 +97,7 @@ describe('the tabs of a window', () => {
       api: api.tabs.tabMove,
       windowId: 'window-a',
       windowTabs,
-      notes: { asking: () => false, flushPending: () => Promise.resolve() },
+      notes: { isAsking: () => false, flushPending: () => Promise.resolve() },
       closeTab: () => true,
       writeMessage: vi.fn(),
     })
@@ -126,6 +126,7 @@ describe('the tabs of a window', () => {
       } as never,
       closeTab: () => true,
       acceptMove: async () => ({ ok: true, value: undefined }),
+      focusWindow: async () => undefined,
       writeMessage,
     })
     startMoved({

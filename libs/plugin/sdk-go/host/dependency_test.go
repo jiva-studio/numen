@@ -13,14 +13,16 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-type dependencyHost struct{}
+type dependencyHost struct {
+	numenv1connect.UnimplementedHostDependencyServiceHandler
+}
 
 func (dependencyHost) FetchModelFile(_ context.Context, req *connect.Request[v1.FetchModelFileRequest]) (*connect.Response[v1.FetchModelFileResponse], error) {
 	if req.Header().Get("Authorization") != "Bearer test" || req.Msg.GetUrl() != "https://models.invalid/graph" {
-		return connect.NewResponse(&v1.FetchModelFileResponse{Error: "unexpected request"}), nil
+		return connect.NewResponse(&v1.FetchModelFileResponse{Error: v1.ErrorCode_ERROR_CODE_INTERNAL, Detail: "unexpected request"}), nil
 	}
 	if req.Msg.GetSha256() != "pin" {
-		return connect.NewResponse(&v1.FetchModelFileResponse{Error: "checksum mismatch"}), nil
+		return connect.NewResponse(&v1.FetchModelFileResponse{Error: v1.ErrorCode_ERROR_CODE_INTERNAL, Detail: "checksum mismatch"}), nil
 	}
 	return connect.NewResponse(&v1.FetchModelFileResponse{Path: "local-model"}), nil
 }

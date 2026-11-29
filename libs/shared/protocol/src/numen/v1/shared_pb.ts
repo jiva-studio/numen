@@ -2,16 +2,7 @@
 // @generated from file numen/v1/shared.proto (package numen.v1, syntax proto3)
 /* eslint-disable */
 
-// The types three or more services hold.
-//
-// A type enters only when three services already use it. Two holding one type
-// is a coincidence; three is a shape. Everything else stays in the file of the
-// service that answers with it, and the service that wants it imports that
-// file.
-//
-// Under any looser rule this fills with types nothing in particular owns, and a
-// type that arrives here early is one every service is written around
-// afterwards. It imports nothing, and it is what every other file imports.
+// Types shared by three or more services. Imports nothing.
 
 import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
@@ -21,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/shared.proto.
  */
 export const file_numen_v1_shared: GenFile = /*@__PURE__*/
-  fileDesc("ChVudW1lbi92MS9zaGFyZWQucHJvdG8SCG51bWVuLnYxIlQKCEZpbGVTdGF0EgwKBHBhdGgYASABKAkSDAoEc2l6ZRgCIAEoAxINCgVtdGltZRgDIAEoAxIMCgRoYXNoGAQgASgJEg8KB3ZlcnNpb24YBSABKAQiIwoFUmFuZ2USDQoFc3RhcnQYASABKAUSCwoDZW5kGAIgASgFIiIKBkJvdW5kcxILCgNtaW4YASABKAESCwoDbWF4GAIgASgBKp8CCglFcnJvckNvZGUSGgoWRVJST1JfQ09ERV9VTlNQRUNJRklFRBAAEhgKFEVSUk9SX0NPREVfTk9UX0ZPVU5EEAESGQoVRVJST1JfQ09ERV9OT1RfQV9OT1RFEAISFwoTRVJST1JfQ09ERV9OT1RfVEVYVBADEhgKFEVSUk9SX0NPREVfVE9PX0xBUkdFEAQSHgoaRVJST1JfQ09ERV9CT0RZX1VOV1JJVEFCTEUQBRIZChVFUlJPUl9DT0RFX1VOUkVBREFCTEUQBhIdChlFUlJPUl9DT0RFX0FMUkVBRFlfRVhJU1RTEAcSGwoXRVJST1JfQ09ERV9JTlZBTElEX05BTUUQCBIXChNFUlJPUl9DT0RFX0NPTkZMSUNUEA1CSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z");
+  fileDesc("ChVudW1lbi92MS9zaGFyZWQucHJvdG8SCG51bWVuLnYxImUKCEZpbGVTdGF0EgwKBHBhdGgYASABKAkSDAoEc2l6ZRgCIAEoAxINCgVtdGltZRgDIAEoAxIMCgRoYXNoGAQgASgJEg8KB3ZlcnNpb24YBSABKAQSDwoHaXNfbm90ZRgGIAEoCCIjCgVSYW5nZRINCgVzdGFydBgBIAEoBRILCgNlbmQYAiABKAUiIgoGQm91bmRzEgsKA21pbhgBIAEoARILCgNtYXgYAiABKAEiUwoGT3B0aW9uEg0KBXZhbHVlGAEgASgJEg0KBXRpdGxlGAIgASgJEg0KBWdyb3VwGAMgASgJEg4KBmRldGFpbBgEIAEoCRIMCgR3aGVuGAUgASgJKr4NCglFcnJvckNvZGUSGgoWRVJST1JfQ09ERV9VTlNQRUNJRklFRBAAEhgKFEVSUk9SX0NPREVfTk9UX0ZPVU5EEAESGQoVRVJST1JfQ09ERV9OT1RfQV9OT1RFEAISFwoTRVJST1JfQ09ERV9OT1RfVEVYVBADEhgKFEVSUk9SX0NPREVfVE9PX0xBUkdFEAQSHgoaRVJST1JfQ09ERV9CT0RZX1VOV1JJVEFCTEUQBRIZChVFUlJPUl9DT0RFX1VOUkVBREFCTEUQBhIdChlFUlJPUl9DT0RFX0FMUkVBRFlfRVhJU1RTEAcSGwoXRVJST1JfQ09ERV9JTlZBTElEX05BTUUQCBIXChNFUlJPUl9DT0RFX0NPTkZMSUNUEAkSFwoTRVJST1JfQ09ERV9OT19WQVVMVBAKEhwKGEVSUk9SX0NPREVfT1VUU0lERV9WQVVMVBALEhUKEUVSUk9SX0NPREVfTE9DS0VEEAwSFwoTRVJST1JfQ09ERV9JTlRFUk5BTBANEhwKGEVSUk9SX0NPREVfTk9UX0FUVEVNUFRFRBAOEhYKEkVSUk9SX0NPREVfSU5WQUxJRBAPEhgKFEVSUk9SX0NPREVfTk9UX09XTkVSEBASGgoWRVJST1JfQ09ERV9VTkFWQUlMQUJMRRAREhgKFEVSUk9SX0NPREVfTk9fV0lORE9XEBISFgoSRVJST1JfQ09ERV9USU1FT1VUEBMSFwoTRVJST1JfQ09ERV9DQU5DRUxFRBAUEhwKGEVSUk9SX0NPREVfTk9fQ09OTkVDVElPThAVEhkKFUVSUk9SX0NPREVfQUxMX0ZBSUxFRBAWEhYKEkVSUk9SX0NPREVfU1RPUFBFRBAXEhkKFUVSUk9SX0NPREVfVkFVTFRfQ09QWRAYEh0KGUVSUk9SX0NPREVfVkFVTFRfT1ZFUkxBUFMQGRIZChVFUlJPUl9DT0RFX0xBU1RfVkFVTFQQGhIcChhFUlJPUl9DT0RFX1ZBVUxUX0NVUlJFTlQQGxIXChNFUlJPUl9DT0RFX05PX1RSQVNIEBwSFgoSRVJST1JfQ09ERV9VTlNBVkVEEB0SJwojRVJST1JfQ09ERV9BQ1RJVkFUSU9OX0xJTUlUX1JFQUNIRUQQHhIWChJFUlJPUl9DT0RFX0VYUElSRUQQHxIXChNFUlJPUl9DT0RFX0RJU0FCTEVEECASHwobRVJST1JfQ09ERV9QUk9EVUNUX01JU01BVENIECESHwobRVJST1JfQ09ERV9LRVlfU1RPUkVfRkFJTEVEECISHwobRVJST1JfQ09ERV9UWVBFX1VOQVZBSUxBQkxFECMSFwoTRVJST1JfQ09ERV9OT19NT0RFTBAkEh4KGkVSUk9SX0NPREVfUkVDSVBFX01JU01BVENIECUSHQoZRVJST1JfQ09ERV9MSU1JVF9FWENFRURFRBAmEhwKGEVSUk9SX0NPREVfSEFTSF9NSVNNQVRDSBAnEhwKGEVSUk9SX0NPREVfSU5WQUxJRF9SQU5HRRAoEhgKFEVSUk9SX0NPREVfUkVBRF9PTkxZECkSGgoWRVJST1JfQ09ERV9GSUxFX0FCU0VOVBAqEhsKF0VSUk9SX0NPREVfRklMRV9QUkVTRU5UECsSFgoSRVJST1JfQ09ERV9DSEFOR0VEECwSHAoYRVJST1JfQ09ERV9JTlZBTElEX1dPUkRTEC0SHQoZRVJST1JfQ09ERV9JTlZBTElEX1NIRUVUUxAuEiAKHEVSUk9SX0NPREVfTk9UX0VOT1VHSF9TSEVFVFMQLxIcChhFUlJPUl9DT0RFX09USEVSX0FDQ09VTlQQMBIaChZFUlJPUl9DT0RFX05PX0lERU5USVRZEDESGgoWRVJST1JfQ09ERV9MSU5LX0FDVElWRRAyEhYKEkVSUk9SX0NPREVfTk9fTElOSxAzEhoKFkVSUk9SX0NPREVfTEFTVF9ERVZJQ0UQNBIbChdFUlJPUl9DT0RFX1JFVk9LRV9SQUNFRBA1EiYKIkVSUk9SX0NPREVfTk9UX0FMTE9XRURfVEhJU19ERVZJQ0UQNhIdChlFUlJPUl9DT0RFX0RFVklDRV9SRVZPS0VEEDcSHQoZRVJST1JfQ09ERV9DSEFJTl9PVVREQVRFRBA4Eh8KG0VSUk9SX0NPREVfV1JPTkdfUEFTU1BIUkFTRRA5Eh8KG0VSUk9SX0NPREVfRU1QVFlfUEFTU1BIUkFTRRA6EiAKHEVSUk9SX0NPREVfTElOS19URVhUX0lOVkFMSUQQO0JIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM");
 
 /**
  * FileStat is which file this is: where it is filed, how big it is, and when
@@ -61,6 +52,11 @@ export type FileStat = Message<"numen.v1.FileStat"> & {
    * @generated from field: uint64 version = 5;
    */
   version: bigint;
+
+  /**
+   * @generated from field: bool is_note = 6;
+   */
+  isNote: boolean;
 };
 
 /**
@@ -120,12 +116,55 @@ export const BoundsSchema: GenMessage<Bounds> = /*@__PURE__*/
   messageDesc(file_numen_v1_shared, 2);
 
 /**
- * ErrorCode is why a note could not be read or written.
+ * Option is one value a setting or connection field can take.
  *
- * Every code is spelled in the window as the same word in camel case, and
- * three map differently: UNSPECIFIED is `unreadable` there, CONFLICT is
- * shown as a user prompt and not a message, and the window has one code of
- * its own for a core it could not connect to at all.
+ * @generated from message numen.v1.Option
+ */
+export type Option = Message<"numen.v1.Option"> & {
+  /**
+   * @generated from field: string value = 1;
+   */
+  value: string;
+
+  /**
+   * What a person reads for the value. Empty shows the value.
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * The heading the option is shown under. Empty is no heading.
+   *
+   * @generated from field: string group = 3;
+   */
+  group: string;
+
+  /**
+   * What a person reads under the setting while the value is in force.
+   *
+   * @generated from field: string detail = 4;
+   */
+  detail: string;
+
+  /**
+   * The condition the option is offered under, as in the manifest. Empty offers it always.
+   *
+   * @generated from field: string when = 5;
+   */
+  when: string;
+};
+
+/**
+ * Describes the message numen.v1.Option.
+ * Use `create(OptionSchema)` to create a new message.
+ */
+export const OptionSchema: GenMessage<Option> = /*@__PURE__*/
+  messageDesc(file_numen_v1_shared, 3);
+
+/**
+ * ErrorCode is why a served call did not succeed. The zero value means the call
+ * succeeded.
  *
  * @generated from enum numen.v1.ErrorCode
  */
@@ -136,7 +175,7 @@ export enum ErrorCode {
   UNSPECIFIED = 0,
 
   /**
-   * Nothing is at the path. A read says so; a write creates the file.
+   * The named resource, path, command, tool, search or entry does not exist.
    *
    * @generated from enum value: ERROR_CODE_NOT_FOUND = 1;
    */
@@ -172,16 +211,14 @@ export enum ErrorCode {
   BODY_UNWRITABLE = 5,
 
   /**
-   * The frontmatter cannot be read, so the note can be neither read nor written
-   * from here.
+   * The frontmatter or folder cannot be read.
    *
    * @generated from enum value: ERROR_CODE_UNREADABLE = 6;
    */
   UNREADABLE = 6,
 
   /**
-   * A file is already where the note would go. Nothing is written there; a
-   * rename may already have written the note it was moving.
+   * A file, vault or connection with the same path or name already exists.
    *
    * @generated from enum value: ERROR_CODE_ALREADY_EXISTS = 7;
    */
@@ -197,12 +234,364 @@ export enum ErrorCode {
   INVALID_NAME = 8,
 
   /**
-   * The file is no longer the one this caller read. Nothing was written, and
-   * the person chooses what happens to what they have.
+   * The resource changed since this caller read it.
    *
-   * @generated from enum value: ERROR_CODE_CONFLICT = 13;
+   * @generated from enum value: ERROR_CODE_CONFLICT = 9;
    */
-  CONFLICT = 13,
+  CONFLICT = 9,
+
+  /**
+   * The host is showing no vault.
+   *
+   * @generated from enum value: ERROR_CODE_NO_VAULT = 10;
+   */
+  NO_VAULT = 10,
+
+  /**
+   * The path is outside the vault or the plugin's folder, or names no file.
+   *
+   * @generated from enum value: ERROR_CODE_OUTSIDE_VAULT = 11;
+   */
+  OUTSIDE_VAULT = 11,
+
+  /**
+   * Another program holds the file.
+   *
+   * @generated from enum value: ERROR_CODE_LOCKED = 12;
+   */
+  LOCKED = 12,
+
+  /**
+   * The call failed for a reason with no code of its own; detail carries the
+   * error text.
+   *
+   * @generated from enum value: ERROR_CODE_INTERNAL = 13;
+   */
+  INTERNAL = 13,
+
+  /**
+   * The call was cancelled before this note was changed: the note is as it was.
+   *
+   * @generated from enum value: ERROR_CODE_NOT_ATTEMPTED = 14;
+   */
+  NOT_ATTEMPTED = 14,
+
+  /**
+   * An argument, field, key, version, floor, query or page token is invalid.
+   *
+   * @generated from enum value: ERROR_CODE_INVALID = 15;
+   */
+  INVALID = 15,
+
+  /**
+   * The caller does not own the text version or tab.
+   *
+   * @generated from enum value: ERROR_CODE_NOT_OWNER = 16;
+   */
+  NOT_OWNER = 16,
+
+  /**
+   * The plugin, provider or embedding model could not be started or reached.
+   *
+   * @generated from enum value: ERROR_CODE_UNAVAILABLE = 17;
+   */
+  UNAVAILABLE = 17,
+
+  /**
+   * The host has no window, or the target window is closed.
+   *
+   * @generated from enum value: ERROR_CODE_NO_WINDOW = 18;
+   */
+  NO_WINDOW = 18,
+
+  /**
+   * The operation did not complete in time, or is no longer pending.
+   *
+   * @generated from enum value: ERROR_CODE_TIMEOUT = 19;
+   */
+  TIMEOUT = 19,
+
+  /**
+   * The operation was cancelled or superseded.
+   *
+   * @generated from enum value: ERROR_CODE_CANCELED = 20;
+   */
+  CANCELED = 20,
+
+  /**
+   * No connection row can serve the operation.
+   *
+   * @generated from enum value: ERROR_CODE_NO_CONNECTION = 21;
+   */
+  NO_CONNECTION = 21,
+
+  /**
+   * Every connection row failed or was set aside.
+   *
+   * @generated from enum value: ERROR_CODE_ALL_FAILED = 22;
+   */
+  ALL_FAILED = 22,
+
+  /**
+   * The connection request is wrong in itself and stopped without trying
+   * another row.
+   *
+   * @generated from enum value: ERROR_CODE_STOPPED = 23;
+   */
+  STOPPED = 23,
+
+  /**
+   * The folder carries a vault identity already registered at another path.
+   *
+   * @generated from enum value: ERROR_CODE_VAULT_COPY = 24;
+   */
+  VAULT_COPY = 24,
+
+  /**
+   * The folder lies inside a registered vault, or holds one.
+   *
+   * @generated from enum value: ERROR_CODE_VAULT_OVERLAPS = 25;
+   */
+  VAULT_OVERLAPS = 25,
+
+  /**
+   * It is the only vault this installation holds.
+   *
+   * @generated from enum value: ERROR_CODE_LAST_VAULT = 26;
+   */
+  LAST_VAULT = 26,
+
+  /**
+   * The vault is the one the window currently shows.
+   *
+   * @generated from enum value: ERROR_CODE_VAULT_CURRENT = 27;
+   */
+  VAULT_CURRENT = 27,
+
+  /**
+   * This machine has no trash.
+   *
+   * @generated from enum value: ERROR_CODE_NO_TRASH = 28;
+   */
+  NO_TRASH = 28,
+
+  /**
+   * A tab has unsaved changes.
+   *
+   * @generated from enum value: ERROR_CODE_UNSAVED = 29;
+   */
+  UNSAVED = 29,
+
+  /**
+   * The license key has used all of its machine slots.
+   *
+   * @generated from enum value: ERROR_CODE_ACTIVATION_LIMIT_REACHED = 30;
+   */
+  ACTIVATION_LIMIT_REACHED = 30,
+
+  /**
+   * The license key has expired.
+   *
+   * @generated from enum value: ERROR_CODE_EXPIRED = 31;
+   */
+  EXPIRED = 31,
+
+  /**
+   * The license key has been disabled or revoked by the provider.
+   *
+   * @generated from enum value: ERROR_CODE_DISABLED = 32;
+   */
+  DISABLED = 32,
+
+  /**
+   * The license key belongs to another product.
+   *
+   * @generated from enum value: ERROR_CODE_PRODUCT_MISMATCH = 33;
+   */
+  PRODUCT_MISMATCH = 33,
+
+  /**
+   * The key store failed or is absent on this machine.
+   *
+   * @generated from enum value: ERROR_CODE_KEY_STORE_FAILED = 34;
+   */
+  KEY_STORE_FAILED = 34,
+
+  /**
+   * No installed and enabled plugin provides this connection type.
+   *
+   * @generated from enum value: ERROR_CODE_TYPE_UNAVAILABLE = 35;
+   */
+  TYPE_UNAVAILABLE = 35,
+
+  /**
+   * The installation has no search model.
+   *
+   * @generated from enum value: ERROR_CODE_NO_MODEL = 36;
+   */
+  NO_MODEL = 36,
+
+  /**
+   * The recipe is not the one of the model in use.
+   *
+   * @generated from enum value: ERROR_CODE_RECIPE_MISMATCH = 37;
+   */
+  RECIPE_MISMATCH = 37,
+
+  /**
+   * The call exceeds the allowed count or size limit.
+   *
+   * @generated from enum value: ERROR_CODE_LIMIT_EXCEEDED = 38;
+   */
+  LIMIT_EXCEEDED = 38,
+
+  /**
+   * The staged file does not have the hash the caller expected.
+   *
+   * @generated from enum value: ERROR_CODE_HASH_MISMATCH = 39;
+   */
+  HASH_MISMATCH = 39,
+
+  /**
+   * A byte range is not one the file can give: a length outside 1 to 4194304 or a negative start.
+   *
+   * @generated from enum value: ERROR_CODE_INVALID_RANGE = 40;
+   */
+  INVALID_RANGE = 40,
+
+  /**
+   * The vault is read only for this caller: another plugin manages it. Nothing is written.
+   *
+   * @generated from enum value: ERROR_CODE_READ_ONLY = 41;
+   */
+  READ_ONLY = 41,
+
+  /**
+   * The file is listed and its bytes are not on this device.
+   *
+   * @generated from enum value: ERROR_CODE_FILE_ABSENT = 42;
+   */
+  FILE_ABSENT = 42,
+
+  /**
+   * A file with other content is already at the path of an absent file.
+   *
+   * @generated from enum value: ERROR_CODE_FILE_PRESENT = 43;
+   */
+  FILE_PRESENT = 43,
+
+  /**
+   * The file has changes that are not the content the call named. It is left as it is.
+   *
+   * @generated from enum value: ERROR_CODE_CHANGED = 44;
+   */
+  CHANGED = 44,
+
+  /**
+   * A set of words that is not 12 recovery words, or whose checksum fails.
+   *
+   * @generated from enum value: ERROR_CODE_INVALID_WORDS = 45;
+   */
+  INVALID_WORDS = 45,
+
+  /**
+   * A sheet with a wrong or unknown word, sheets of two kits, or one sheet entered twice.
+   *
+   * @generated from enum value: ERROR_CODE_INVALID_SHEETS = 46;
+   */
+  INVALID_SHEETS = 46,
+
+  /**
+   * Fewer than two sheets.
+   *
+   * @generated from enum value: ERROR_CODE_NOT_ENOUGH_SHEETS = 47;
+   */
+  NOT_ENOUGH_SHEETS = 47,
+
+  /**
+   * A proof that belongs to another account than this device.
+   *
+   * @generated from enum value: ERROR_CODE_OTHER_ACCOUNT = 48;
+   */
+  OTHER_ACCOUNT = 48,
+
+  /**
+   * A device that holds no identity, or a call that needs one on a device with none.
+   *
+   * @generated from enum value: ERROR_CODE_NO_IDENTITY = 49;
+   */
+  NO_IDENTITY = 49,
+
+  /**
+   * A link already runs on this device.
+   *
+   * @generated from enum value: ERROR_CODE_LINK_ACTIVE = 50;
+   */
+  LINK_ACTIVE = 50,
+
+  /**
+   * A call that needs a link finds none.
+   *
+   * @generated from enum value: ERROR_CODE_NO_LINK = 51;
+   */
+  NO_LINK = 51,
+
+  /**
+   * A revoke that would leave the account with no device.
+   *
+   * @generated from enum value: ERROR_CODE_LAST_DEVICE = 52;
+   */
+  LAST_DEVICE = 52,
+
+  /**
+   * A revoke that was dropped because the device to revoke added a device.
+   *
+   * @generated from enum value: ERROR_CODE_REVOKE_RACED = 53;
+   */
+  REVOKE_RACED = 53,
+
+  /**
+   * A revoke of the device it was asked on.
+   *
+   * @generated from enum value: ERROR_CODE_NOT_ALLOWED_THIS_DEVICE = 54;
+   */
+  NOT_ALLOWED_THIS_DEVICE = 54,
+
+  /**
+   * A call that the account does not allow a revoked device.
+   *
+   * @generated from enum value: ERROR_CODE_DEVICE_REVOKED = 55;
+   */
+  DEVICE_REVOKED = 55,
+
+  /**
+   * A restore that the server answered with a chain that does not contain the chain mark of the
+   * kit: older, or another history, or none. The restore is over; nothing was kept.
+   *
+   * @generated from enum value: ERROR_CODE_CHAIN_OUTDATED = 56;
+   */
+  CHAIN_OUTDATED = 56,
+
+  /**
+   * A passphrase that does not open the key file.
+   *
+   * @generated from enum value: ERROR_CODE_WRONG_PASSPHRASE = 57;
+   */
+  WRONG_PASSPHRASE = 57,
+
+  /**
+   * A passphrase of no characters, or a choice of a passphrase that gives none.
+   *
+   * @generated from enum value: ERROR_CODE_EMPTY_PASSPHRASE = 58;
+   */
+  EMPTY_PASSPHRASE = 58,
+
+  /**
+   * A text that is not the text of a QR code of a link.
+   *
+   * @generated from enum value: ERROR_CODE_LINK_TEXT_INVALID = 59;
+   */
+  LINK_TEXT_INVALID = 59,
 }
 
 /**

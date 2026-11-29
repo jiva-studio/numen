@@ -32,7 +32,7 @@ type Config struct {
 	Discovery discovery
 	Backoff   backoff
 	Clock     machineport.Clock
-	Getenv    func(string) string
+	GetEnv    func(string) string
 }
 
 // FileProvisioner provisions a dependency that is one downloadable file with a
@@ -46,14 +46,14 @@ func NewFileProvisioner(cfg Config) *FileProvisioner {
 	if cfg.Client == nil {
 		cfg.Client = newClient()
 	}
-	if cfg.Discovery.dirs == nil && cfg.Discovery.ldconfig == nil {
+	if cfg.Discovery.dirs == nil && cfg.Discovery.runLdconfig == nil {
 		cfg.Discovery = newDiscovery()
 	}
 	if cfg.Backoff.attempts == 0 {
 		cfg.Backoff = newDefaultBackoff()
 	}
-	if cfg.Getenv == nil {
-		cfg.Getenv = os.Getenv
+	if cfg.GetEnv == nil {
+		cfg.GetEnv = os.Getenv
 	}
 	return &FileProvisioner{cfg: cfg}
 }
@@ -61,7 +61,7 @@ func NewFileProvisioner(cfg Config) *FileProvisioner {
 // CanProvision reports whether the requirement names a file to fetch, or a
 // program or library the machine may already hold.
 func (p *FileProvisioner) CanProvision(req manifest.DependencyRequirement) bool {
-	return req.SourceURL != "" || len(req.Sources) > 0 || req.Kind == manifest.DependencyKindBinary || req.Kind == manifest.DependencyKindRuntime
+	return req.SourceURL != "" || len(req.SourceURLs) > 0 || len(req.Sources) > 0 || req.Kind == manifest.DependencyKindBinary || req.Kind == manifest.DependencyKindRuntime
 }
 
 func (p *FileProvisioner) getDir(req manifest.DependencyRequirement) (string, error) {
@@ -81,7 +81,7 @@ func (p *FileProvisioner) Provision(
 	if onProgress == nil {
 		onProgress = func(plugin.DependencyStatus) {}
 	}
-	if found := findInSearch(req.Search, p.cfg.Getenv); found != "" {
+	if found := findInSearch(req.Search, p.cfg.GetEnv); found != "" {
 		return newResolvedDependency(req, filepath.Dir(found), found), nil
 	}
 	if found := p.cfg.Discovery.find(req); found != "" {
@@ -109,7 +109,7 @@ func (p *FileProvisioner) Provision(
 		return resolved, nil
 	}
 	if p.cfg.Offline {
-		return plugin.ResolvedDependency{}, fmt.Errorf("%s %s: %w", req.Kind, req.ID, ErrOffline)
+		return plugin.ResolvedDependency{}, fmt.Errorf("%s %s: %w", req.Kind, req.GetTitle(), ErrOffline)
 	}
 	return p.store(ctx, req, source, dir, onProgress)
 }
@@ -125,17 +125,25 @@ func (p *FileProvisioner) store(
 	if source.ChecksumSHA256 == "" {
 		return p.storeModelFile(ctx, req, dir, primary, actual)
 	}
-	if source.ArchiveMember != "" {
-		member, err := unpackMember(ctx, primary, source.ArchiveMember, source.MemberSHA256, dir)
-		if err = errors.Join(err, os.Remove(primary)); err != nil {
-			return plugin.ResolvedDependency{}, err
-		}
-		primary = member
+	primary, err = prepareFetched(ctx, req, source, dir, primary)
+	if err != nil {
+		return plugin.ResolvedDependency{}, err
 	}
 	if err := writeReadyMarker(ctx, dir, filepath.Base(primary), sum); err != nil {
 		return plugin.ResolvedDependency{}, err
 	}
 	return newResolvedDependency(req, dir, primary), nil
+}
+
+func prepareFetched(ctx context.Context, req manifest.DependencyRequirement, source manifest.DependencySource, dir, primary string) (string, error) {
+	if source.ArchiveMember != "" {
+		member, err := unpackMember(ctx, primary, source.ArchiveMember, source.MemberSHA256, dir)
+		return member, errors.Join(err, os.Remove(primary))
+	}
+	if req.Kind == manifest.DependencyKindBinary {
+		return primary, os.Chmod(primary, 0o755)
+	}
+	return primary, nil
 }
 
 func (p *FileProvisioner) fetch(
@@ -146,19 +154,33 @@ func (p *FileProvisioner) fetch(
 		return "", "", err
 	}
 	primary := filepath.Join(dir, name)
-	title := "Downloading " + req.ID
+	title := "Downloading " + req.GetTitle()
+	onProgress(plugin.DependencyStatus{ID: req.ID, State: plugin.DependencyStateProvisioning, BytesTotal: req.SizeBytes, Message: title})
 	var actual string
-	err = transfer{
-		onDigest: func(sum string) { actual = sum },
-		client:   p.cfg.Client, address: source.SourceURL, dest: primary, sum: source.ChecksumSHA256, backoff: p.cfg.Backoff, clock: p.cfg.Clock,
-		onProgress: func(done, total int64) {
-			onProgress(plugin.DependencyStatus{
-				ID: req.ID, State: plugin.DependencyStateProvisioning, BytesDownloaded: done, BytesTotal: total,
-				ProgressPercent: getPercent(done, total), Message: title,
-			})
-		},
-	}.fetch(ctx)
-	return primary, actual, err
+	var errs []error
+	for _, address := range source.GetURLs() {
+		err = transfer{
+			handleDigest: func(sum string) { actual = sum },
+			client:       p.cfg.Client, address: address, dest: primary, sum: source.ChecksumSHA256, backoff: p.cfg.Backoff, clock: p.cfg.Clock,
+			handleProgress: func(done, total int64) {
+				if total <= 0 {
+					total = req.SizeBytes
+				}
+				onProgress(plugin.DependencyStatus{
+					ID: req.ID, State: plugin.DependencyStateProvisioning, BytesDownloaded: done, BytesTotal: total,
+					ProgressPercent: getPercent(done, total), Message: title,
+				})
+			},
+		}.fetch(ctx)
+		if err == nil {
+			return primary, actual, nil
+		}
+		errs = append(errs, err)
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return primary, actual, errors.Join(errs...)
 }
 
 func getReadySum(source manifest.DependencySource) string {
@@ -183,7 +205,15 @@ func getFileName(req manifest.DependencyRequirement, source manifest.DependencyS
 	if isReserved(name) {
 		return "", fmt.Errorf("%s %s: %q is a name the folder keeps for itself", req.Kind, req.ID, name)
 	}
+	if isBareProgramName(req, source, name) {
+		name += ".exe"
+	}
 	return name, nil
+}
+
+func isBareProgramName(req manifest.DependencyRequirement, source manifest.DependencySource, name string) bool {
+	return runtime.GOOS == windowsOS && req.Kind == manifest.DependencyKindBinary && source.ArchiveMember == "" &&
+		!strings.HasSuffix(strings.ToLower(name), ".exe")
 }
 
 func pickFileName(req manifest.DependencyRequirement, source manifest.DependencySource) (string, error) {
@@ -236,7 +266,7 @@ func GetEnvName(req manifest.DependencyRequirement) string {
 // machine and the folder only: it takes no lock, fetches nothing and leaves the errors of a missing
 // source, an offline machine and a failed download to Provision.
 func (p *FileProvisioner) Resolve(req manifest.DependencyRequirement) (plugin.ResolvedDependency, plugin.DependencyState, error) {
-	if found := findInSearch(req.Search, p.cfg.Getenv); found != "" {
+	if found := findInSearch(req.Search, p.cfg.GetEnv); found != "" {
 		return newResolvedDependency(req, filepath.Dir(found), found), plugin.DependencyStateReady, nil
 	}
 	if found := p.cfg.Discovery.find(req); found != "" {

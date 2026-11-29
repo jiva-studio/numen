@@ -7,7 +7,7 @@ import { NOTE_ERROR_CODE, parseFingerprint, type NoteErrorCodeValue } from '@num
 import type { CoreAnswers } from '@numen/core-client/testing'
 import { formatFingerprint } from '@numen/plugin-loader'
 import { createNoteApi, type NoteApi } from '@/entities/note'
-import type { Result } from '@/shared/lib/result'
+import type { Result } from '@numen/result'
 import { createAnsweredClients } from './coreAnswers'
 
 /** What a read or a write of a note returned: its prose and the file it is in, or why it is not. */
@@ -33,12 +33,13 @@ const CODES: Record<string, NoteErrorCodeValue> = {
   alreadyExists: NOTE_ERROR_CODE.ALREADY_EXISTS,
   invalidName: NOTE_ERROR_CODE.INVALID_NAME,
   changed: NOTE_ERROR_CODE.CONFLICT,
+  readOnly: NOTE_ERROR_CODE.READ_ONLY,
 }
 
 const toWire = (answer: NoteAnswer) => {
   if (answer.ok) {
     const { body, at: stat } = answer.value
-    return { body, ...(stat === undefined ? {} : { at: parseFingerprint(stat) }) }
+    return { body, ...(stat === undefined ? {} : { fileStat: parseFingerprint(stat) }) }
   }
   const error = CODES[answer.error]
   if (error === undefined) throw new Error(`no error code is named ${answer.error}`)
@@ -62,7 +63,7 @@ export const createNoteAnswers = (core: Partial<NoteCore>): CoreAnswers => {
           request.baseline
             ? {
                 prose: request.baseline.prose,
-                stat: formatFingerprint(request.baseline.at) ?? '',
+                stat: formatFingerprint(request.baseline.fileStat) ?? '',
               }
             : null,
         ),

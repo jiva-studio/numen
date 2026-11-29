@@ -1,7 +1,7 @@
 {
   "id": "md.numen.tools.saved.search",
   "name": "Saved Search",
-  "version": "2026.11.19",
+  "version": "2026.11.20",
   "protocol": 1,
   "description": "Saved searches: notes that keep a query of the search language and its results",
   "capabilities": ["tools"],
@@ -12,6 +12,24 @@
       {
         "type": "search",
         "chunks": false
+      }
+    ],
+    "commands": [
+      {
+        "id": "search.create",
+        "title": "Create saved search",
+        "icon": "search",
+        "when": "window.isVaultOpen",
+        "arguments": [{ "name": "title", "title": "Title", "type": "string", "required": true }]
+      }
+    ],
+    "slots": [
+      {
+        "slot": "fileTree.new",
+        "command": "search.create",
+        "group": "2-search",
+        "order": 10,
+        "when": "target.isFolder"
       }
     ],
     "tabKinds": [

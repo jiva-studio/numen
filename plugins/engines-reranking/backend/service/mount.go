@@ -19,7 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/usecase/reranking"
 )
 
-func newScorerOpener(library *onnx.Library, fetch onnx.FetchFile, queue host.InferenceQueue, sessions *modelprocess.ModelSessions) ports.OpenScorer {
+func newScorerOpener(library *onnx.Library, fetch engine.Fetch, queue host.InferenceQueue, sessions *modelprocess.ModelSessions) ports.OpenScorer {
 	return func(ctx context.Context, p profile.Profile) (ports.Scorer, error) {
 		scorer, err := engine.Open(ctx, library, p, fetch, queue, sessions.GetCompute())
 		if err != nil {
@@ -29,28 +29,37 @@ func newScorerOpener(library *onnx.Library, fetch onnx.FetchFile, queue host.Inf
 	}
 }
 
-func openRerankingUseCase(queue host.InferenceQueue, fetch onnx.FetchFile, sessions *modelprocess.ModelSessions) (*reranking.Reranking, error) {
+func openRerankingUseCase(queue host.InferenceQueue, fetch engine.Fetch, sessions *modelprocess.ModelSessions) (*reranking.Reranker, error) {
 	return reranking.New(profilefiles.GetDefaultDirectory(), newScorerOpener(onnx.NewLibrary(), fetch, queue, sessions), queue, console.Report)
 }
 
 // Mount serves the provider of the local-reranker connection type on s. The loaded model closes with s.
 func Mount(s *server.Server) error {
-	r, err := openRerankingUseCase(host.NewInferenceQueue(s.GetHostEndpoint), fetchModelFile(s), modelprocess.NewModelSessions(s, console.Report))
+	r, err := openRerankingUseCase(host.NewInferenceQueue(s.GetHostEndpoint), getModelFetch(s), modelprocess.NewModelSessions(s, console.Report))
 	if err != nil {
 		return err
 	}
-	s.OnClose(r.Close)
+	s.AddCloser(r.Close)
 	connection.Mount(s, newProvider(r))
 	return nil
 }
 
-func fetchModelFile(s *server.Server) onnx.FetchFile {
-	return func(ctx context.Context, address, sum string) (string, error) {
-		endpoint, err := s.GetHostEndpoint()
-		if err != nil {
-			return "", err
-		}
-		return host.NewDependencyClient(endpoint).FetchModelFile(ctx, address, sum)
+func getModelFetch(s *server.Server) engine.Fetch {
+	return engine.Fetch{
+		Dependency: func(ctx context.Context, id string) (string, error) {
+			endpoint, err := s.GetHostEndpoint()
+			if err != nil {
+				return "", err
+			}
+			return host.NewDependencyClient(endpoint).FetchDependency(ctx, id)
+		},
+		File: func(ctx context.Context, address, sum string) (string, error) {
+			endpoint, err := s.GetHostEndpoint()
+			if err != nil {
+				return "", err
+			}
+			return host.NewDependencyClient(endpoint).FetchModelFile(ctx, address, sum)
+		},
 	}
 }
 

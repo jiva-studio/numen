@@ -18,7 +18,7 @@ import (
 
 // expectedVersion is the schema version of this build. 10 is what the build before the collapse left,
 // and an index of that build is not readable by this one.
-const expectedVersion = 6
+const expectedVersion = 7
 
 type catalogEntry struct{ kind, name, body string }
 
@@ -60,7 +60,7 @@ func getUserVersion(ctx context.Context, t *testing.T, db *sql.DB) int {
 
 func openRawDB(t *testing.T, path string) *sql.DB {
 	t.Helper()
-	raw, err := sql.Open("sqlite", dsn(path, settings{synchronous: shipped}))
+	raw, err := sql.Open("sqlite", buildDSN(path, settings{synchronous: shipped}))
 	if err != nil {
 		t.Fatal(err)
 	}

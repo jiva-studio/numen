@@ -1,7 +1,7 @@
 {
   "id": "md.numen.tools.updater",
   "name": "Update Notifier",
-  "version": "2026.11.16",
+  "version": "2026.11.18",
   "protocol": 1,
   "description": "Notifies when a newer build of Numen is published",
   "targets": ["desktop.editor"],
@@ -10,7 +10,8 @@
     "slots": [
       {
         "slot": "titleBar.status",
-        "view": "update"
+        "view": "update",
+        "title": "Update notice"
       }
     ]
   },

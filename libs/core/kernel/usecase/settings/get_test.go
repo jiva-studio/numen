@@ -4,13 +4,18 @@ import (
 	"errors"
 	"testing"
 
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 var errRead = errors.New("the file cannot be read")
 
-func read() (string, string, uint64, error) { return `{"v":1}`, "/home/settings.json", 3, nil }
+func read() (settingsdomain.Snapshot, error) {
+	return settingsdomain.Snapshot{Content: `{"v":1}`, Path: "/home/settings.json", Version: 3}, nil
+}
 
 func TestGetAnswersTheSettingsAndThePlugins(t *testing.T) {
 	t.Parallel()
@@ -24,7 +29,7 @@ func TestGetAnswersTheSettingsAndThePlugins(t *testing.T) {
 		},
 	}
 	get := settings.NewGet(
-		read, func() []plugin.Info { return pluginList }, nil,
+		read, func() []plugin.Info { return pluginList }, nil, nil,
 	)
 
 	got, err := get.Execute()
@@ -45,7 +50,7 @@ func TestGetAnswersTheSettingsAndThePlugins(t *testing.T) {
 
 func TestGetAnswersNoPluginsWhereNoneAreBound(t *testing.T) {
 	t.Parallel()
-	get := settings.NewGet(read, nil, nil)
+	get := settings.NewGet(read, nil, nil, nil)
 
 	got, err := get.Execute()
 	if err != nil {
@@ -59,8 +64,8 @@ func TestGetAnswersNoPluginsWhereNoneAreBound(t *testing.T) {
 func TestGet_ErrorWhenFileUnreadable(t *testing.T) {
 	t.Parallel()
 	get := settings.NewGet(
-		func() (string, string, uint64, error) { return "", "", 0, errRead },
-		nil, nil,
+		func() (settingsdomain.Snapshot, error) { return settingsdomain.Snapshot{}, errRead },
+		nil, nil, nil,
 	)
 
 	if _, err := get.Execute(); !errors.Is(err, errRead) {
@@ -75,6 +80,7 @@ func TestGetAnswersTheDeclarationOfTheShell(t *testing.T) {
 		func() []plugin.Setting {
 			return []plugin.Setting{{Key: "appearance.mode", Type: "enum", Title: "Mode"}}
 		},
+		func() []manifest.SettingGroup { return []manifest.SettingGroup{{ID: "a", Title: "A"}} },
 	)
 
 	got, err := get.Execute()
@@ -83,5 +89,8 @@ func TestGetAnswersTheDeclarationOfTheShell(t *testing.T) {
 	}
 	if len(got.App) != 1 || got.App[0].Key != "appearance.mode" {
 		t.Errorf("the declaration of the shell is %v", got.App)
+	}
+	if len(got.AppGroups) != 1 || got.AppGroups[0].ID != "a" {
+		t.Errorf("the groups of the shell are %v", got.AppGroups)
 	}
 }

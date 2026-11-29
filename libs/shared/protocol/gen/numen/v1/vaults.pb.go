@@ -27,91 +27,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// VaultsErrorCode is why the list is as it was, or why the window is still
-// showing the vault it was showing.
-type VaultsErrorCode int32
-
-const (
-	VaultsErrorCode_VAULTS_ERROR_CODE_UNSPECIFIED VaultsErrorCode = 0
-	// The path is not a folder, or cannot be read.
-	VaultsErrorCode_VAULTS_ERROR_CODE_UNREADABLE VaultsErrorCode = 1
-	// The folder carries an identity registered at another path, and that path
-	// still carries it: the two are copies of one vault, and one index cannot
-	// hold both.
-	VaultsErrorCode_VAULTS_ERROR_CODE_COPY VaultsErrorCode = 2
-	// The folder lies inside a vault that is on the list, or holds one.
-	VaultsErrorCode_VAULTS_ERROR_CODE_OVERLAPS VaultsErrorCode = 3
-	// Another vault is called this. It reaches RenameVault; AddVault appends a
-	// number to a taken name.
-	VaultsErrorCode_VAULTS_ERROR_CODE_NAME_TAKEN VaultsErrorCode = 4
-	// It is the only vault this installation has.
-	VaultsErrorCode_VAULTS_ERROR_CODE_LAST_VAULT VaultsErrorCode = 5
-	// The vault is the one the window shows.
-	VaultsErrorCode_VAULTS_ERROR_CODE_CURRENT VaultsErrorCode = 6
-	// No vault of that identity is on the list.
-	VaultsErrorCode_VAULTS_ERROR_CODE_NOT_FOUND VaultsErrorCode = 7
-	// This machine has no trash, so the folder stays where
-	// it is and the vault stays on the list.
-	VaultsErrorCode_VAULTS_ERROR_CODE_NO_TRASH VaultsErrorCode = 8
-	// A tab has unsaved changes, so the window keeps the vault it shows.
-	VaultsErrorCode_VAULTS_ERROR_CODE_UNSAVED VaultsErrorCode = 9
-)
-
-// Enum value maps for VaultsErrorCode.
-var (
-	VaultsErrorCode_name = map[int32]string{
-		0: "VAULTS_ERROR_CODE_UNSPECIFIED",
-		1: "VAULTS_ERROR_CODE_UNREADABLE",
-		2: "VAULTS_ERROR_CODE_COPY",
-		3: "VAULTS_ERROR_CODE_OVERLAPS",
-		4: "VAULTS_ERROR_CODE_NAME_TAKEN",
-		5: "VAULTS_ERROR_CODE_LAST_VAULT",
-		6: "VAULTS_ERROR_CODE_CURRENT",
-		7: "VAULTS_ERROR_CODE_NOT_FOUND",
-		8: "VAULTS_ERROR_CODE_NO_TRASH",
-		9: "VAULTS_ERROR_CODE_UNSAVED",
-	}
-	VaultsErrorCode_value = map[string]int32{
-		"VAULTS_ERROR_CODE_UNSPECIFIED": 0,
-		"VAULTS_ERROR_CODE_UNREADABLE":  1,
-		"VAULTS_ERROR_CODE_COPY":        2,
-		"VAULTS_ERROR_CODE_OVERLAPS":    3,
-		"VAULTS_ERROR_CODE_NAME_TAKEN":  4,
-		"VAULTS_ERROR_CODE_LAST_VAULT":  5,
-		"VAULTS_ERROR_CODE_CURRENT":     6,
-		"VAULTS_ERROR_CODE_NOT_FOUND":   7,
-		"VAULTS_ERROR_CODE_NO_TRASH":    8,
-		"VAULTS_ERROR_CODE_UNSAVED":     9,
-	}
-)
-
-func (x VaultsErrorCode) Enum() *VaultsErrorCode {
-	p := new(VaultsErrorCode)
-	*p = x
-	return p
-}
-
-func (x VaultsErrorCode) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (VaultsErrorCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_numen_v1_vaults_proto_enumTypes[0].Descriptor()
-}
-
-func (VaultsErrorCode) Type() protoreflect.EnumType {
-	return &file_numen_v1_vaults_proto_enumTypes[0]
-}
-
-func (x VaultsErrorCode) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use VaultsErrorCode.Descriptor instead.
-func (VaultsErrorCode) EnumDescriptor() ([]byte, []int) {
-	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{0}
-}
-
 // Vault is one vault the installation holds, as the list has it.
 type Vault struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -125,7 +40,9 @@ type Vault struct {
 	Path string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
 	// Set when nothing is at the path. The vault stays on the list, and the
 	// folder is found again if it returns.
-	IsMissing     bool `protobuf:"varint,4,opt,name=is_missing,json=isMissing,proto3" json:"is_missing,omitempty"`
+	IsMissing bool `protobuf:"varint,4,opt,name=is_missing,json=isMissing,proto3" json:"is_missing,omitempty"`
+	// managed_by is the id of the plugin that alone writes this vault; empty for a vault anyone may write.
+	ManagedBy     string `protobuf:"bytes,5,opt,name=managed_by,json=managedBy,proto3" json:"managed_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -188,6 +105,13 @@ func (x *Vault) GetIsMissing() bool {
 	return false
 }
 
+func (x *Vault) GetManagedBy() string {
+	if x != nil {
+		return x.ManagedBy
+	}
+	return ""
+}
+
 type ListVaultsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -226,9 +150,8 @@ func (*ListVaultsRequest) Descriptor() ([]byte, []int) {
 
 // ListVaultsResponse is the list itself, which is the same for every window.
 type ListVaultsResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Every vault the installation holds.
-	Vaults        []*Vault `protobuf:"bytes,1,rep,name=vaults,proto3" json:"vaults,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Vaults        []*Vault               `protobuf:"bytes,1,rep,name=vaults,proto3" json:"vaults,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -270,130 +193,23 @@ func (x *ListVaultsResponse) GetVaults() []*Vault {
 	return nil
 }
 
-type ChooseFolderRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// What the dialog is titled. Empty takes the words the application chooses.
-	Title string `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	// The folder the dialog opens in. Empty opens wherever this machine opens a
-	// dialog that received nothing.
-	StartingAt    string `protobuf:"bytes,2,opt,name=starting_at,json=startingAt,proto3" json:"starting_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ChooseFolderRequest) Reset() {
-	*x = ChooseFolderRequest{}
-	mi := &file_numen_v1_vaults_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ChooseFolderRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ChooseFolderRequest) ProtoMessage() {}
-
-func (x *ChooseFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_vaults_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ChooseFolderRequest.ProtoReflect.Descriptor instead.
-func (*ChooseFolderRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *ChooseFolderRequest) GetTitle() string {
-	if x != nil {
-		return x.Title
-	}
-	return ""
-}
-
-func (x *ChooseFolderRequest) GetStartingAt() string {
-	if x != nil {
-		return x.StartingAt
-	}
-	return ""
-}
-
-type ChooseFolderResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The folder that was chosen, empty when none was.
-	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// Set when the person chose a folder. False is a dialog they closed, which
-	// is an ordinary answer.
-	IsChosen      bool `protobuf:"varint,2,opt,name=is_chosen,json=isChosen,proto3" json:"is_chosen,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ChooseFolderResponse) Reset() {
-	*x = ChooseFolderResponse{}
-	mi := &file_numen_v1_vaults_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ChooseFolderResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ChooseFolderResponse) ProtoMessage() {}
-
-func (x *ChooseFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_vaults_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ChooseFolderResponse.ProtoReflect.Descriptor instead.
-func (*ChooseFolderResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *ChooseFolderResponse) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *ChooseFolderResponse) GetIsChosen() bool {
-	if x != nil {
-		return x.IsChosen
-	}
-	return false
-}
-
 type AddVaultRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The folder to add, absolute on this machine.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	// What to call the vault. Empty takes the folder's own name, and a name
 	// another vault has gets a number appended.
-	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// managed_by makes the vault one that only the plugin with this id writes. It is honored on the host endpoint only,
+	// where it must equal the id of the plugin of the token and the plugin needs vault:manage; a window request ignores it.
+	ManagedBy     string `protobuf:"bytes,3,opt,name=managed_by,json=managedBy,proto3" json:"managed_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AddVaultRequest) Reset() {
 	*x = AddVaultRequest{}
-	mi := &file_numen_v1_vaults_proto_msgTypes[5]
+	mi := &file_numen_v1_vaults_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -405,7 +221,7 @@ func (x *AddVaultRequest) String() string {
 func (*AddVaultRequest) ProtoMessage() {}
 
 func (x *AddVaultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_vaults_proto_msgTypes[5]
+	mi := &file_numen_v1_vaults_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -418,7 +234,7 @@ func (x *AddVaultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddVaultRequest.ProtoReflect.Descriptor instead.
 func (*AddVaultRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{5}
+	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *AddVaultRequest) GetPath() string {
@@ -435,19 +251,27 @@ func (x *AddVaultRequest) GetName() string {
 	return ""
 }
 
+func (x *AddVaultRequest) GetManagedBy() string {
+	if x != nil {
+		return x.ManagedBy
+	}
+	return ""
+}
+
 type AddVaultResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The vault that joined the list. Absent when nothing was added.
-	Vault *Vault `protobuf:"bytes,1,opt,name=vault,proto3,oneof" json:"vault,omitempty"`
-	// Set when nothing was added, and why.
-	Error         *VaultsErrorCode `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.VaultsErrorCode,oneof" json:"error,omitempty"`
+	Vault *Vault    `protobuf:"bytes,1,opt,name=vault,proto3,oneof" json:"vault,omitempty"`
+	Error ErrorCode `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	// The core's error text of a rejected call, set on the host endpoint; empty on success and in a window.
+	Detail        string `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AddVaultResponse) Reset() {
 	*x = AddVaultResponse{}
-	mi := &file_numen_v1_vaults_proto_msgTypes[6]
+	mi := &file_numen_v1_vaults_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -459,7 +283,7 @@ func (x *AddVaultResponse) String() string {
 func (*AddVaultResponse) ProtoMessage() {}
 
 func (x *AddVaultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_vaults_proto_msgTypes[6]
+	mi := &file_numen_v1_vaults_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -472,7 +296,7 @@ func (x *AddVaultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddVaultResponse.ProtoReflect.Descriptor instead.
 func (*AddVaultResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{6}
+	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AddVaultResponse) GetVault() *Vault {
@@ -482,26 +306,31 @@ func (x *AddVaultResponse) GetVault() *Vault {
 	return nil
 }
 
-func (x *AddVaultResponse) GetError() VaultsErrorCode {
-	if x != nil && x.Error != nil {
-		return *x.Error
+func (x *AddVaultResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
 	}
-	return VaultsErrorCode_VAULTS_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *AddVaultResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
 }
 
 type RenameVaultRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The vault to rename, by its identity.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// What the vault is called from now on.
-	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RenameVaultRequest) Reset() {
 	*x = RenameVaultRequest{}
-	mi := &file_numen_v1_vaults_proto_msgTypes[7]
+	mi := &file_numen_v1_vaults_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -513,7 +342,7 @@ func (x *RenameVaultRequest) String() string {
 func (*RenameVaultRequest) ProtoMessage() {}
 
 func (x *RenameVaultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_vaults_proto_msgTypes[7]
+	mi := &file_numen_v1_vaults_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -526,7 +355,7 @@ func (x *RenameVaultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameVaultRequest.ProtoReflect.Descriptor instead.
 func (*RenameVaultRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{7}
+	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *RenameVaultRequest) GetId() string {
@@ -546,17 +375,18 @@ func (x *RenameVaultRequest) GetName() string {
 type RenameVaultResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The vault under its new name. Absent when it was not renamed. The name a
-	// vault already has is not a change and answers with the vault currently.
-	Vault *Vault `protobuf:"bytes,1,opt,name=vault,proto3,oneof" json:"vault,omitempty"`
-	// Set when the vault was not renamed, and why.
-	Error         *VaultsErrorCode `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.VaultsErrorCode,oneof" json:"error,omitempty"`
+	// vault already has is not a change and answers with the unchanged vault.
+	Vault *Vault    `protobuf:"bytes,1,opt,name=vault,proto3,oneof" json:"vault,omitempty"`
+	Error ErrorCode `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	// The core's error text of a rejected call, set on the host endpoint; empty on success and in a window.
+	Detail        string `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RenameVaultResponse) Reset() {
 	*x = RenameVaultResponse{}
-	mi := &file_numen_v1_vaults_proto_msgTypes[8]
+	mi := &file_numen_v1_vaults_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -568,7 +398,7 @@ func (x *RenameVaultResponse) String() string {
 func (*RenameVaultResponse) ProtoMessage() {}
 
 func (x *RenameVaultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_vaults_proto_msgTypes[8]
+	mi := &file_numen_v1_vaults_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -581,7 +411,7 @@ func (x *RenameVaultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameVaultResponse.ProtoReflect.Descriptor instead.
 func (*RenameVaultResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{8}
+	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RenameVaultResponse) GetVault() *Vault {
@@ -591,28 +421,33 @@ func (x *RenameVaultResponse) GetVault() *Vault {
 	return nil
 }
 
-func (x *RenameVaultResponse) GetError() VaultsErrorCode {
-	if x != nil && x.Error != nil {
-		return *x.Error
+func (x *RenameVaultResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
 	}
-	return VaultsErrorCode_VAULTS_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *RenameVaultResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
 }
 
 type RemoveVaultRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The vault to remove, by its identity.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Trash sends the folder to the trash of this machine, where a person
-	// deleted. A folder no longer carrying this vault's identity stays where it
-	// is and the vault stays on the list.
-	Trash         bool `protobuf:"varint,2,opt,name=trash,proto3" json:"trash,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Moves the vault folder to the system trash. A folder no longer carrying
+	// this vault's identity is left untouched and the vault stays on the list.
+	IsFolderTrashed bool `protobuf:"varint,2,opt,name=is_folder_trashed,json=isFolderTrashed,proto3" json:"is_folder_trashed,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *RemoveVaultRequest) Reset() {
 	*x = RemoveVaultRequest{}
-	mi := &file_numen_v1_vaults_proto_msgTypes[9]
+	mi := &file_numen_v1_vaults_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -624,7 +459,7 @@ func (x *RemoveVaultRequest) String() string {
 func (*RemoveVaultRequest) ProtoMessage() {}
 
 func (x *RemoveVaultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_vaults_proto_msgTypes[9]
+	mi := &file_numen_v1_vaults_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -637,7 +472,7 @@ func (x *RemoveVaultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveVaultRequest.ProtoReflect.Descriptor instead.
 func (*RemoveVaultRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{9}
+	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RemoveVaultRequest) GetId() string {
@@ -647,9 +482,9 @@ func (x *RemoveVaultRequest) GetId() string {
 	return ""
 }
 
-func (x *RemoveVaultRequest) GetTrash() bool {
+func (x *RemoveVaultRequest) GetIsFolderTrashed() bool {
 	if x != nil {
-		return x.Trash
+		return x.IsFolderTrashed
 	}
 	return false
 }
@@ -658,14 +493,18 @@ type RemoveVaultResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Set when the vault is still on the list, and why. The folder is where it
 	// was.
-	Error         *VaultsErrorCode `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.VaultsErrorCode,oneof" json:"error,omitempty"`
+	Error ErrorCode `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	// The core's error text of a rejected call, set on the host endpoint; empty on success and in a window.
+	Detail string `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
+	// The folder of the vault, which stays on the disk; set on the host endpoint.
+	Path          string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RemoveVaultResponse) Reset() {
 	*x = RemoveVaultResponse{}
-	mi := &file_numen_v1_vaults_proto_msgTypes[10]
+	mi := &file_numen_v1_vaults_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -677,7 +516,7 @@ func (x *RemoveVaultResponse) String() string {
 func (*RemoveVaultResponse) ProtoMessage() {}
 
 func (x *RemoveVaultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_vaults_proto_msgTypes[10]
+	mi := &file_numen_v1_vaults_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -690,27 +529,40 @@ func (x *RemoveVaultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveVaultResponse.ProtoReflect.Descriptor instead.
 func (*RemoveVaultResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{10}
+	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *RemoveVaultResponse) GetError() VaultsErrorCode {
-	if x != nil && x.Error != nil {
-		return *x.Error
+func (x *RemoveVaultResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
 	}
-	return VaultsErrorCode_VAULTS_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *RemoveVaultResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *RemoveVaultResponse) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
 }
 
 type OpenVaultRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The vault to show, by its identity.
-	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OpenVaultRequest) Reset() {
 	*x = OpenVaultRequest{}
-	mi := &file_numen_v1_vaults_proto_msgTypes[11]
+	mi := &file_numen_v1_vaults_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -722,7 +574,7 @@ func (x *OpenVaultRequest) String() string {
 func (*OpenVaultRequest) ProtoMessage() {}
 
 func (x *OpenVaultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_vaults_proto_msgTypes[11]
+	mi := &file_numen_v1_vaults_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -735,7 +587,7 @@ func (x *OpenVaultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenVaultRequest.ProtoReflect.Descriptor instead.
 func (*OpenVaultRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{11}
+	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *OpenVaultRequest) GetId() string {
@@ -746,15 +598,17 @@ func (x *OpenVaultRequest) GetId() string {
 }
 
 type OpenVaultResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         *VaultsErrorCode       `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.VaultsErrorCode,oneof" json:"error,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	// The core's error text of a rejected call, set on the host endpoint; empty on success and in a window.
+	Detail        string `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OpenVaultResponse) Reset() {
 	*x = OpenVaultResponse{}
-	mi := &file_numen_v1_vaults_proto_msgTypes[12]
+	mi := &file_numen_v1_vaults_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -766,7 +620,7 @@ func (x *OpenVaultResponse) String() string {
 func (*OpenVaultResponse) ProtoMessage() {}
 
 func (x *OpenVaultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_vaults_proto_msgTypes[12]
+	mi := &file_numen_v1_vaults_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -779,79 +633,72 @@ func (x *OpenVaultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenVaultResponse.ProtoReflect.Descriptor instead.
 func (*OpenVaultResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{12}
+	return file_numen_v1_vaults_proto_rawDescGZIP(), []int{10}
 }
 
-func (x *OpenVaultResponse) GetError() VaultsErrorCode {
-	if x != nil && x.Error != nil {
-		return *x.Error
+func (x *OpenVaultResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
 	}
-	return VaultsErrorCode_VAULTS_ERROR_CODE_UNSPECIFIED
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *OpenVaultResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
 }
 
 var File_numen_v1_vaults_proto protoreflect.FileDescriptor
 
 const file_numen_v1_vaults_proto_rawDesc = "" +
 	"\n" +
-	"\x15numen/v1/vaults.proto\x12\bnumen.v1\"^\n" +
+	"\x15numen/v1/vaults.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\"}\n" +
 	"\x05Vault\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04path\x18\x03 \x01(\tR\x04path\x12\x1d\n" +
 	"\n" +
-	"is_missing\x18\x04 \x01(\bR\tisMissing\"\x13\n" +
+	"is_missing\x18\x04 \x01(\bR\tisMissing\x12\x1d\n" +
+	"\n" +
+	"managed_by\x18\x05 \x01(\tR\tmanagedBy\"\x13\n" +
 	"\x11ListVaultsRequest\"=\n" +
 	"\x12ListVaultsResponse\x12'\n" +
-	"\x06vaults\x18\x01 \x03(\v2\x0f.numen.v1.VaultR\x06vaults\"L\n" +
-	"\x13ChooseFolderRequest\x12\x14\n" +
-	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1f\n" +
-	"\vstarting_at\x18\x02 \x01(\tR\n" +
-	"startingAt\"G\n" +
-	"\x14ChooseFolderResponse\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1b\n" +
-	"\tis_chosen\x18\x02 \x01(\bR\bisChosen\"9\n" +
+	"\x06vaults\x18\x01 \x03(\v2\x0f.numen.v1.VaultR\x06vaults\"X\n" +
 	"\x0fAddVaultRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\x88\x01\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"managed_by\x18\x03 \x01(\tR\tmanagedBy\"\x8b\x01\n" +
 	"\x10AddVaultResponse\x12*\n" +
-	"\x05vault\x18\x01 \x01(\v2\x0f.numen.v1.VaultH\x00R\x05vault\x88\x01\x01\x124\n" +
-	"\x05error\x18\x02 \x01(\x0e2\x19.numen.v1.VaultsErrorCodeH\x01R\x05error\x88\x01\x01B\b\n" +
-	"\x06_vaultB\b\n" +
-	"\x06_error\"8\n" +
+	"\x05vault\x18\x01 \x01(\v2\x0f.numen.v1.VaultH\x00R\x05vault\x88\x01\x01\x12)\n" +
+	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detailB\b\n" +
+	"\x06_vault\"8\n" +
 	"\x12RenameVaultRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\x8b\x01\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\x8e\x01\n" +
 	"\x13RenameVaultResponse\x12*\n" +
-	"\x05vault\x18\x01 \x01(\v2\x0f.numen.v1.VaultH\x00R\x05vault\x88\x01\x01\x124\n" +
-	"\x05error\x18\x02 \x01(\x0e2\x19.numen.v1.VaultsErrorCodeH\x01R\x05error\x88\x01\x01B\b\n" +
-	"\x06_vaultB\b\n" +
-	"\x06_error\":\n" +
+	"\x05vault\x18\x01 \x01(\v2\x0f.numen.v1.VaultH\x00R\x05vault\x88\x01\x01\x12)\n" +
+	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detailB\b\n" +
+	"\x06_vault\"P\n" +
 	"\x12RemoveVaultRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05trash\x18\x02 \x01(\bR\x05trash\"U\n" +
-	"\x13RemoveVaultResponse\x124\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x19.numen.v1.VaultsErrorCodeH\x00R\x05error\x88\x01\x01B\b\n" +
-	"\x06_error\"\"\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12*\n" +
+	"\x11is_folder_trashed\x18\x02 \x01(\bR\x0fisFolderTrashed\"l\n" +
+	"\x13RemoveVaultResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\"\"\n" +
 	"\x10OpenVaultRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"S\n" +
-	"\x11OpenVaultResponse\x124\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x19.numen.v1.VaultsErrorCodeH\x00R\x05error\x88\x01\x01B\b\n" +
-	"\x06_error*\xd5\x02\n" +
-	"\x0fVaultsErrorCode\x12!\n" +
-	"\x1dVAULTS_ERROR_CODE_UNSPECIFIED\x10\x00\x12 \n" +
-	"\x1cVAULTS_ERROR_CODE_UNREADABLE\x10\x01\x12\x1a\n" +
-	"\x16VAULTS_ERROR_CODE_COPY\x10\x02\x12\x1e\n" +
-	"\x1aVAULTS_ERROR_CODE_OVERLAPS\x10\x03\x12 \n" +
-	"\x1cVAULTS_ERROR_CODE_NAME_TAKEN\x10\x04\x12 \n" +
-	"\x1cVAULTS_ERROR_CODE_LAST_VAULT\x10\x05\x12\x1d\n" +
-	"\x19VAULTS_ERROR_CODE_CURRENT\x10\x06\x12\x1f\n" +
-	"\x1bVAULTS_ERROR_CODE_NOT_FOUND\x10\a\x12\x1e\n" +
-	"\x1aVAULTS_ERROR_CODE_NO_TRASH\x10\b\x12\x1d\n" +
-	"\x19VAULTS_ERROR_CODE_UNSAVED\x10\t2\xc8\x03\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"V\n" +
+	"\x11OpenVaultResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail2\xf9\x02\n" +
 	"\rVaultsService\x12G\n" +
 	"\n" +
-	"ListVaults\x12\x1b.numen.v1.ListVaultsRequest\x1a\x1c.numen.v1.ListVaultsResponse\x12M\n" +
-	"\fChooseFolder\x12\x1d.numen.v1.ChooseFolderRequest\x1a\x1e.numen.v1.ChooseFolderResponse\x12A\n" +
+	"ListVaults\x12\x1b.numen.v1.ListVaultsRequest\x1a\x1c.numen.v1.ListVaultsResponse\x12A\n" +
 	"\bAddVault\x12\x19.numen.v1.AddVaultRequest\x1a\x1a.numen.v1.AddVaultResponse\x12J\n" +
 	"\vRenameVault\x12\x1c.numen.v1.RenameVaultRequest\x1a\x1d.numen.v1.RenameVaultResponse\x12J\n" +
 	"\vRemoveVault\x12\x1c.numen.v1.RemoveVaultRequest\x1a\x1d.numen.v1.RemoveVaultResponse\x12D\n" +
@@ -869,46 +716,41 @@ func file_numen_v1_vaults_proto_rawDescGZIP() []byte {
 	return file_numen_v1_vaults_proto_rawDescData
 }
 
-var file_numen_v1_vaults_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_v1_vaults_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_numen_v1_vaults_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_numen_v1_vaults_proto_goTypes = []any{
-	(VaultsErrorCode)(0),         // 0: numen.v1.VaultsErrorCode
-	(*Vault)(nil),                // 1: numen.v1.Vault
-	(*ListVaultsRequest)(nil),    // 2: numen.v1.ListVaultsRequest
-	(*ListVaultsResponse)(nil),   // 3: numen.v1.ListVaultsResponse
-	(*ChooseFolderRequest)(nil),  // 4: numen.v1.ChooseFolderRequest
-	(*ChooseFolderResponse)(nil), // 5: numen.v1.ChooseFolderResponse
-	(*AddVaultRequest)(nil),      // 6: numen.v1.AddVaultRequest
-	(*AddVaultResponse)(nil),     // 7: numen.v1.AddVaultResponse
-	(*RenameVaultRequest)(nil),   // 8: numen.v1.RenameVaultRequest
-	(*RenameVaultResponse)(nil),  // 9: numen.v1.RenameVaultResponse
-	(*RemoveVaultRequest)(nil),   // 10: numen.v1.RemoveVaultRequest
-	(*RemoveVaultResponse)(nil),  // 11: numen.v1.RemoveVaultResponse
-	(*OpenVaultRequest)(nil),     // 12: numen.v1.OpenVaultRequest
-	(*OpenVaultResponse)(nil),    // 13: numen.v1.OpenVaultResponse
+	(*Vault)(nil),               // 0: numen.v1.Vault
+	(*ListVaultsRequest)(nil),   // 1: numen.v1.ListVaultsRequest
+	(*ListVaultsResponse)(nil),  // 2: numen.v1.ListVaultsResponse
+	(*AddVaultRequest)(nil),     // 3: numen.v1.AddVaultRequest
+	(*AddVaultResponse)(nil),    // 4: numen.v1.AddVaultResponse
+	(*RenameVaultRequest)(nil),  // 5: numen.v1.RenameVaultRequest
+	(*RenameVaultResponse)(nil), // 6: numen.v1.RenameVaultResponse
+	(*RemoveVaultRequest)(nil),  // 7: numen.v1.RemoveVaultRequest
+	(*RemoveVaultResponse)(nil), // 8: numen.v1.RemoveVaultResponse
+	(*OpenVaultRequest)(nil),    // 9: numen.v1.OpenVaultRequest
+	(*OpenVaultResponse)(nil),   // 10: numen.v1.OpenVaultResponse
+	(ErrorCode)(0),              // 11: numen.v1.ErrorCode
 }
 var file_numen_v1_vaults_proto_depIdxs = []int32{
-	1,  // 0: numen.v1.ListVaultsResponse.vaults:type_name -> numen.v1.Vault
-	1,  // 1: numen.v1.AddVaultResponse.vault:type_name -> numen.v1.Vault
-	0,  // 2: numen.v1.AddVaultResponse.error:type_name -> numen.v1.VaultsErrorCode
-	1,  // 3: numen.v1.RenameVaultResponse.vault:type_name -> numen.v1.Vault
-	0,  // 4: numen.v1.RenameVaultResponse.error:type_name -> numen.v1.VaultsErrorCode
-	0,  // 5: numen.v1.RemoveVaultResponse.error:type_name -> numen.v1.VaultsErrorCode
-	0,  // 6: numen.v1.OpenVaultResponse.error:type_name -> numen.v1.VaultsErrorCode
-	2,  // 7: numen.v1.VaultsService.ListVaults:input_type -> numen.v1.ListVaultsRequest
-	4,  // 8: numen.v1.VaultsService.ChooseFolder:input_type -> numen.v1.ChooseFolderRequest
-	6,  // 9: numen.v1.VaultsService.AddVault:input_type -> numen.v1.AddVaultRequest
-	8,  // 10: numen.v1.VaultsService.RenameVault:input_type -> numen.v1.RenameVaultRequest
-	10, // 11: numen.v1.VaultsService.RemoveVault:input_type -> numen.v1.RemoveVaultRequest
-	12, // 12: numen.v1.VaultsService.OpenVault:input_type -> numen.v1.OpenVaultRequest
-	3,  // 13: numen.v1.VaultsService.ListVaults:output_type -> numen.v1.ListVaultsResponse
-	5,  // 14: numen.v1.VaultsService.ChooseFolder:output_type -> numen.v1.ChooseFolderResponse
-	7,  // 15: numen.v1.VaultsService.AddVault:output_type -> numen.v1.AddVaultResponse
-	9,  // 16: numen.v1.VaultsService.RenameVault:output_type -> numen.v1.RenameVaultResponse
-	11, // 17: numen.v1.VaultsService.RemoveVault:output_type -> numen.v1.RemoveVaultResponse
-	13, // 18: numen.v1.VaultsService.OpenVault:output_type -> numen.v1.OpenVaultResponse
-	13, // [13:19] is the sub-list for method output_type
-	7,  // [7:13] is the sub-list for method input_type
+	0,  // 0: numen.v1.ListVaultsResponse.vaults:type_name -> numen.v1.Vault
+	0,  // 1: numen.v1.AddVaultResponse.vault:type_name -> numen.v1.Vault
+	11, // 2: numen.v1.AddVaultResponse.error:type_name -> numen.v1.ErrorCode
+	0,  // 3: numen.v1.RenameVaultResponse.vault:type_name -> numen.v1.Vault
+	11, // 4: numen.v1.RenameVaultResponse.error:type_name -> numen.v1.ErrorCode
+	11, // 5: numen.v1.RemoveVaultResponse.error:type_name -> numen.v1.ErrorCode
+	11, // 6: numen.v1.OpenVaultResponse.error:type_name -> numen.v1.ErrorCode
+	1,  // 7: numen.v1.VaultsService.ListVaults:input_type -> numen.v1.ListVaultsRequest
+	3,  // 8: numen.v1.VaultsService.AddVault:input_type -> numen.v1.AddVaultRequest
+	5,  // 9: numen.v1.VaultsService.RenameVault:input_type -> numen.v1.RenameVaultRequest
+	7,  // 10: numen.v1.VaultsService.RemoveVault:input_type -> numen.v1.RemoveVaultRequest
+	9,  // 11: numen.v1.VaultsService.OpenVault:input_type -> numen.v1.OpenVaultRequest
+	2,  // 12: numen.v1.VaultsService.ListVaults:output_type -> numen.v1.ListVaultsResponse
+	4,  // 13: numen.v1.VaultsService.AddVault:output_type -> numen.v1.AddVaultResponse
+	6,  // 14: numen.v1.VaultsService.RenameVault:output_type -> numen.v1.RenameVaultResponse
+	8,  // 15: numen.v1.VaultsService.RemoveVault:output_type -> numen.v1.RemoveVaultResponse
+	10, // 16: numen.v1.VaultsService.OpenVault:output_type -> numen.v1.OpenVaultResponse
+	12, // [12:17] is the sub-list for method output_type
+	7,  // [7:12] is the sub-list for method input_type
 	7,  // [7:7] is the sub-list for extension type_name
 	7,  // [7:7] is the sub-list for extension extendee
 	0,  // [0:7] is the sub-list for field type_name
@@ -919,23 +761,21 @@ func file_numen_v1_vaults_proto_init() {
 	if File_numen_v1_vaults_proto != nil {
 		return
 	}
+	file_numen_v1_shared_proto_init()
+	file_numen_v1_vaults_proto_msgTypes[4].OneofWrappers = []any{}
 	file_numen_v1_vaults_proto_msgTypes[6].OneofWrappers = []any{}
-	file_numen_v1_vaults_proto_msgTypes[8].OneofWrappers = []any{}
-	file_numen_v1_vaults_proto_msgTypes[10].OneofWrappers = []any{}
-	file_numen_v1_vaults_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_vaults_proto_rawDesc), len(file_numen_v1_vaults_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   13,
+			NumEnums:      0,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_numen_v1_vaults_proto_goTypes,
 		DependencyIndexes: file_numen_v1_vaults_proto_depIdxs,
-		EnumInfos:         file_numen_v1_vaults_proto_enumTypes,
 		MessageInfos:      file_numen_v1_vaults_proto_msgTypes,
 	}.Build()
 	File_numen_v1_vaults_proto = out.File

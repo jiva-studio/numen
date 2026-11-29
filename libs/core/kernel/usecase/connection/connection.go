@@ -34,8 +34,8 @@ type operation struct {
 	repository connectionport.Repository
 	types      connectionport.Types
 	keys       pluginport.KeyStore
-	uses       connectionport.Uses
-	detected   connectionport.Detected
+	uses       Uses
+	detected   connectionport.DetectedConnections
 	lists      OptionLists
 	gate       *sync.Mutex
 }
@@ -74,8 +74,8 @@ type Deps struct{ base operation }
 // connection and the connections the providers detect, listed after the stored ones. keys is nil on a
 // machine with no key store; a connection with no secret field value still works there.
 func NewDeps(
-	repository connectionport.Repository, types connectionport.Types, keys pluginport.KeyStore, uses connectionport.Uses,
-	detected connectionport.Detected,
+	repository connectionport.Repository, types connectionport.Types, keys pluginport.KeyStore, uses Uses,
+	detected connectionport.DetectedConnections,
 ) Deps {
 	return Deps{base: operation{
 		repository: repository, types: types, keys: keys, uses: uses,
@@ -111,7 +111,7 @@ func NewList(deps Deps) *List { return &List{operation: deps.base} }
 
 // NewListTypes returns the use case that lists the kinds of connection and the titles the plugins give
 // their operations.
-func NewListTypes(deps Deps, titles connectionport.OperationTitles) *ListTypes {
+func NewListTypes(deps Deps, titles OperationTitles) *ListTypes {
 	return &ListTypes{operation: deps.base, titles: titles}
 }
 
@@ -120,7 +120,7 @@ func NewResolve(deps Deps) *Resolve { return &Resolve{operation: deps.base} }
 
 // NewListRows returns the use case that lists the rows a plugin calls an operation through, from the settings
 // of rows of the plugins.
-func NewListRows(deps Deps, settings connectionport.RowSettings) *ListRows {
+func NewListRows(deps Deps, settings RowSettings) *ListRows {
 	return &ListRows{operation: deps.base, settings: settings}
 }
 

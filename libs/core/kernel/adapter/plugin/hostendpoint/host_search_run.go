@@ -11,31 +11,30 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchrun"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
-	searchrunusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchrun"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	searchqueryusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 )
 
-func (c searchCall) getRunErrorCode(needsVault bool) v1.HostSearchErrorCode {
+func (c searchCall) getRunErrorCode(needsVault bool) v1.ErrorCode {
 	if c.search == nil || c.search.Runs == nil {
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_MODEL
+		return v1.ErrorCode_ERROR_CODE_NO_MODEL
 	}
 	return c.getRefusal(needsVault)
 }
 
-func answerRun(ctx context.Context, err error) (v1.HostSearchErrorCode, error) {
+func answerRun(ctx context.Context, err error) (v1.ErrorCode, error) {
 	if err == nil {
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED, nil
+		return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return 0, connect.NewError(connect.CodeCanceled, ctxErr)
 	}
 	switch {
 	case errors.Is(err, searchrun.ErrNotFound):
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_SEARCH_NOT_FOUND, nil
+		return v1.ErrorCode_ERROR_CODE_NOT_FOUND, nil
 	case errors.Is(err, searchrun.ErrTooManySearches):
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_TOO_MANY_SEARCHES, nil
+		return v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED, nil
 	case errors.Is(err, searchrun.ErrInvalidPageToken):
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_INVALID_PAGE_TOKEN, nil
+		return v1.ErrorCode_ERROR_CODE_INVALID, nil
 	}
 	return 0, connect.NewError(connect.CodeInternal, err)
 }
@@ -43,7 +42,7 @@ func answerRun(ctx context.Context, err error) (v1.HostSearchErrorCode, error) {
 func (e *searchEndpoint) StartSearch(
 	ctx context.Context, req *connect.Request[v1.StartSearchRequest],
 ) (*connect.Response[v1.StartSearchResponse], error) {
-	call, err := e.begin(req.Header(), manifest.PermissionIndexRead, true)
+	call, err := e.begin(req.Header(), true)
 	if err != nil {
 		return nil, err
 	}
@@ -64,14 +63,14 @@ func (e *searchEndpoint) StartSearch(
 func (e *searchEndpoint) GetSearch(
 	ctx context.Context, req *connect.Request[v1.GetSearchRequest],
 ) (*connect.Response[v1.GetSearchResponse], error) {
-	call, err := e.begin(req.Header(), manifest.PermissionIndexRead, false)
+	call, err := e.begin(req.Header(), false)
 	if err != nil {
 		return nil, err
 	}
 	if code := call.getRunErrorCode(false); code != 0 {
 		return connect.NewResponse(&v1.GetSearchResponse{Error: code}), nil
 	}
-	page, err := call.search.Runs.Get.Execute(ctx, searchrunusecase.Read{
+	page, err := call.search.Runs.Get.Execute(ctx, searchqueryusecase.Read{
 		Owner: call.pluginID, ID: searchrun.ID(req.Msg.GetId()), Wait: time.Duration(max(req.Msg.GetWaitMs(), 0)) * time.Millisecond,
 		PageSize: int(req.Msg.GetPageSize()), PageToken: req.Msg.GetPageToken(),
 	})
@@ -86,24 +85,24 @@ func (e *searchEndpoint) GetSearch(
 	return connect.NewResponse(&v1.GetSearchResponse{Search: state}), nil
 }
 
-func (e *searchEndpoint) RemoveSearch(
-	ctx context.Context, req *connect.Request[v1.RemoveSearchRequest],
-) (*connect.Response[v1.RemoveSearchResponse], error) {
-	call, err := e.begin(req.Header(), manifest.PermissionIndexRead, false)
+func (e *searchEndpoint) DeleteSearch(
+	ctx context.Context, req *connect.Request[v1.DeleteSearchRequest],
+) (*connect.Response[v1.DeleteSearchResponse], error) {
+	call, err := e.begin(req.Header(), false)
 	if err != nil {
 		return nil, err
 	}
 	if code := call.getRunErrorCode(false); code != 0 {
-		return connect.NewResponse(&v1.RemoveSearchResponse{Error: code}), nil
+		return connect.NewResponse(&v1.DeleteSearchResponse{Error: code}), nil
 	}
 	code, err := answerRun(ctx, call.search.Runs.Remove.Execute(ctx, call.pluginID, searchrun.ID(req.Msg.GetId())))
-	return connect.NewResponse(&v1.RemoveSearchResponse{Error: code}), err
+	return connect.NewResponse(&v1.DeleteSearchResponse{Error: code}), err
 }
 
 func (e *searchEndpoint) ListSearchFunctions(
 	_ context.Context, req *connect.Request[v1.ListSearchFunctionsRequest],
 ) (*connect.Response[v1.ListSearchFunctionsResponse], error) {
-	call, err := e.begin(req.Header(), manifest.PermissionIndexRead, false)
+	call, err := e.begin(req.Header(), false)
 	if err != nil {
 		return nil, err
 	}

@@ -23,9 +23,9 @@ func openHostAt(endpoint hostcall.Endpoint) proofread.Host {
 	store := host.NewStoreClient(endpoint)
 	texts := host.NewTextClient(endpoint)
 	return proofread.Host{
-		Store: func(id domain.VaultID) host.StoreWriter { return store.With(id) },
-		Texts: func(id domain.VaultID) proofread.Texts { return texts.With(id) },
-		Queue: host.NewQueueClient(endpoint),
+		Store:    func(id domain.VaultID) host.StoreWriter { return store.With(id) },
+		GetTexts: func(id domain.VaultID) proofread.Texts { return texts.With(id) },
+		Queue:    host.NewQueueClient(endpoint),
 	}
 }
 
@@ -33,7 +33,7 @@ func openHostAt(endpoint hostcall.Endpoint) proofread.Host {
 // host that the environment names. The model is the mock proofreader when the
 // environment enables mock models.
 func Mount(s *server.Server) error {
-	endpoint, err := hostcall.FromEnv()
+	endpoint, err := hostcall.ReadEnv()
 	if err != nil {
 		return err
 	}
@@ -51,7 +51,7 @@ func Mount(s *server.Server) error {
 var errIncompleteHost = errors.New("proofreading needs the store, the texts and the queue of the host")
 
 func mount(s *server.Server, h proofread.Host, complete model.Completer) error {
-	if h.Store == nil || h.Texts == nil || h.Queue == nil {
+	if h.Store == nil || h.GetTexts == nil || h.Queue == nil {
 		return errIncompleteHost
 	}
 	current := settings.NewStore()
@@ -65,11 +65,11 @@ func mount(s *server.Server, h proofread.Host, complete model.Completer) error {
 	return nil
 }
 
-func newProofreading(h proofread.Host, complete model.Completer, current *settings.Store) *proofread.Proofreading {
+func newProofreading(h proofread.Host, complete model.Completer, current *settings.Store) *proofread.Proofreader {
 	return proofread.New(h, proofread.GetProofreadKinds(), model.NewAsk(complete), current.GetRunConfig)
 }
 
-func newCommands(run *proofread.Proofreading) (*command.Registry, error) {
+func newCommands(run *proofread.Proofreader) (*command.Registry, error) {
 	commands := command.New()
 	if err := commands.Add("proofreading.create", newProofreadCommand(run)); err != nil {
 		return nil, err

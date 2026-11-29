@@ -17,6 +17,7 @@ Each check is a folder of `tools/checks/structure/go`.
 | A package is on the layer its path states, and imports only from lower layers                                                                                                                                                                                                                                                        | `go/layers`                                 |
 | No package that the core is compiled from imports an adapter                                                                                                                                                                                                                                                                         | `go/direction`                              |
 | A use case package imports no other use case package (packages are isolated; inside one package the use cases may call each other and no check covers it); a `usecase/` package named `*test` is test support, imported only by tests                                                                                                | `go/usecase-edges`                          |
+| No interface of a use case package or of `port/` is implemented by a use case of another package, and no `Execute` method value of a use case is passed as a function to a field or a function of another use case package: what use cases share is a rule of the domain or a port an adapter implements | `go/use-case-ports` |
 | An adapter does not name the port it implements                                                                                                                                                                                                                                                                                      | `go/adapters-claim-no-ports`                |
 | The composition root returns no adapter type                                                                                                                                                                                                                                                                                         | `go/ports`                                  |
 | A package is imported under the name its layer gives it                                                                                                                                                                                                                                                                              | `go/layers`                                 |
@@ -25,7 +26,7 @@ Each check is a folder of `tools/checks/structure/go`.
 | A driving adapter references no type, function, variable, constant or method declared under `port/` and no port interface declared in a use case package, aliases resolved                                                                                                                                                           | `go/adapter-role`                           |
 | The composition root is the one package `container`; no package lies below it                                                                                                                                                                                                                                                        | `go/composition-root`                       |
 | The composition root imports no package that reaches the machine, randomness or cryptography, calls no `fmt` print function, and holds no function with a cyclomatic complexity above 3: it connects, and a rule belongs to a use case or an adapter                                                                                 | `go/wiring-only`                            |
-| A package under `domain/` of the core imports the standard library, `libs/shared/note/domain`, `libs/plugin/catalog/manifest` and other domain packages, no other layer of the core, no third-party code; every other layer and the composition root may import it                                                                          | `go/layers`, `go/domain-layer`              |
+| A package under `domain/` of the core imports the standard library, `libs/shared/note/domain`, `libs/plugin/catalog/manifest`, `libs/plugin/catalog/when` and other domain packages, no other layer of the core, no third-party code; every other layer and the composition root may import it                                                                          | `go/layers`, `go/domain-layer`              |
 | No plugin, no plugin SDK and no plugin catalog package imports a package of the core, a domain package included                                                                                                                                                                                                                      | `go/plugin-independence`, `go/domain-layer` |
 | The depguard rule `domain` denies `port` as well as adapters, use cases and the composition root                                                                                                                                                                                                                                     | `.golangci.yml`                             |
 | No struct holds more than five use cases                                                                                                                                                                                                                                                                                             | `go/struct-use-cases`                       |
@@ -59,11 +60,11 @@ outside `port/`.
 | An identity is named with the core's own term, in fields and in signatures                                                                                                                                             | `go/identities`, `go/identities`                        |
 | An instant is a `time.Time`                                                                                                                                                                                            | `go/instants`                                           |
 | A driving adapter calls no port outside its wiring files, and is covered by the depguard rule                                                                                                                          | `go/driving-calls`                                      |
-| The machine clock (`time.Now`, `Since`, `Until`) is read only inside a clock port implementation; timers and randomness are not checked; a timer that changes behavior comes from the clock port (`machineport.Timer`) | `go/machine-clock`, `go/machine-clock`, `go/clock-port` |
+| The machine clock (`time.Now`, `Since`, `Until`) is read only inside a clock port implementation; timers and randomness are not checked; a timer that changes behavior comes from the clock port (`identity.Clock`) | `go/machine-clock`, `go/machine-clock`, `go/clock-port` |
 | The core probes no value for another interface                                                                                                                                                                         | `go/port-shape`                                         |
 | A port names no type from `internal/`                                                                                                                                                                                  | `go/port-shape`                                         |
 
-The target shape, which the packages of the refactor reach: the core's own concepts are small packages `domain/<area>` that import the standard library, `libs/shared/note/domain`, `libs/plugin/catalog/manifest` and themselves, and that no plugin and not the SDK imports; a port has at most five methods and three where practical, lives in the package of its one consumer and in `port/<name>port` when several use cases share it; the window adapter is one adapter type per RPC service, with no object that holds them all; no struct holds more than five use cases.
+The target shape, which the packages of the refactor reach: the core's own concepts are small packages `domain/<area>` that import the standard library, `libs/shared/note/domain`, `libs/plugin/catalog/manifest`, `libs/plugin/catalog/when` and themselves, and that no plugin and not the SDK imports; a port has at most five methods and three where practical, lives in the package of its one consumer and in `port/<name>port` when several production consumers share it, including driven adapters that delegate or return a factory result; the window adapter is one adapter type per RPC service, with no object that holds them all; no struct holds more than five use cases.
 
 A `domain/<area>` package takes the value types, constants and sentinel errors of its area.
 
@@ -75,8 +76,9 @@ A concept is named with the standard term of its field.
 
 A use case is created with everything it needs. The constructor takes the
 collaborators, stores them in unexported fields and returns the concrete type. It
-does not validate them and returns no error. No `With*` method changes a use case
-after construction.
+does not validate them and returns no error. A functional option passed to the
+constructor and a `With` method that returns a new value are allowed. A method that
+changes the object after construction is not.
 
 | The rule                                                                                 | The check                         |
 | ---------------------------------------------------------------------------------------- | --------------------------------- |
@@ -87,11 +89,19 @@ No use case exposes a collaborator.
 
 A dependency that may be absent is an optional field or a separate type, and the
 composition root decides it explicitly. A use case does not test a required
-collaborator for nil.
+collaborator for nil. An adapter does not test a required collaborator for nil either: where the installation may lack the whole service, the composition root passes the generated Unimplemented handler of that service instead.
 
 A policy is not a collaborator. How many pages a batch holds, where progress is
-reported, what to do after a write — those are set on the created value and have
-a default.
+reported, what to do after a write — those are set by an option of the constructor
+and have a default.
+
+## Migrations
+
+A numbered migration of the index that a build has run is not changed, renamed or removed: the schema goes forward by another number.
+
+| The rule                                                                           | The check                      |
+| ---------------------------------------------------------------------------------- | ------------------------------ |
+| A migration of the base is in the folder with the same name and the same contents | `core/migration-forward-only` |
 
 ## Where a rule lives
 

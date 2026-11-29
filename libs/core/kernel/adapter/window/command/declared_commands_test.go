@@ -42,7 +42,7 @@ func (declaredByTwoPlugins) RunCommand(context.Context, plugin.CommandCall) (plu
 }
 
 func TestListCommands_CarriesTheDeclarationOfEachCommand(t *testing.T) {
-	handler := newHandler(newUseCases(declaredByTwoPlugins{}, declaredByTwoPlugins{}, nil, nil, nil))
+	handler := newHandler(newUseCases(declaredByTwoPlugins{}, declaredByTwoPlugins{}, nil, nil))
 
 	res, err := handler.ListCommands(t.Context(), connect.NewRequest(&v1.ListCommandsRequest{}))
 	if err != nil {
@@ -60,14 +60,14 @@ func TestListCommands_CarriesTheDeclarationOfEachCommand(t *testing.T) {
 }
 
 func TestRunPluginCommand_AnswersUnknownForACommandOfAPluginWithoutABackend(t *testing.T) {
-	handler := newHandler(newUseCases(declaredByTwoPlugins{}, declaredByTwoPlugins{}, nil, nil, nil))
+	handler := newHandler(newUseCases(declaredByTwoPlugins{}, declaredByTwoPlugins{}, nil, nil))
 
 	res, err := handler.RunPluginCommand(t.Context(), connect.NewRequest(&v1.RunPluginCommandRequest{PluginId: "md.numen.tree", Command: "tree.revealNote"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if res.Msg.GetError() != v1.CommandErrorCode_COMMAND_ERROR_CODE_UNKNOWN_COMMAND {
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 		t.Errorf("the run answered %v", res.Msg)
 	}
 }
@@ -80,7 +80,7 @@ func (suspendedPlugin) GetParts(string) plugin.Parts {
 }
 
 func TestListCommands_ListsNoCommandOfASuspendedPlugin(t *testing.T) {
-	handler := newHandler(newUseCases(suspendedPlugin{}, suspendedPlugin{}, nil, nil, nil))
+	handler := newHandler(newUseCases(suspendedPlugin{}, suspendedPlugin{}, nil, nil))
 
 	res, err := handler.ListCommands(t.Context(), connect.NewRequest(&v1.ListCommandsRequest{}))
 	if err != nil {

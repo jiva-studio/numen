@@ -137,7 +137,7 @@ func OpenFeed(ctx context.Context, tx *sqlwrite.Transaction, vault int64) error 
 
 // Trim drops the removals stored longer ago than the age and raises the number each feed dropped removals up to.
 func Trim(ctx context.Context, db *sql.DB, age time.Duration) error {
-	return sqlwrite.InTransaction(ctx, db, func(tx *sqlwrite.Transaction) error {
+	return sqlwrite.RunInTransaction(ctx, db, func(tx *sqlwrite.Transaction) error {
 		for _, name := range []string{"trim_seq", "trim"} {
 			if _, err := tx.ExecContext(ctx, getStatement(name), manifest.EventFileRemoved, age.Nanoseconds()); err != nil {
 				return fmt.Errorf("%s: %w", name, err)
@@ -184,7 +184,7 @@ func (f *Feed) ListFileChanges(
 	for rows.Next() {
 		var c filechange.Change
 		var noteTypes []byte
-		if err := rows.Scan(&c.SourceID, &c.Path, &c.Event, &c.Seq, &noteTypes); err != nil {
+		if err := rows.Scan(&c.SourceID, &c.Path, &c.Event, &c.Seq, &c.Hash, &c.Size, &c.ModifiedAt, &noteTypes); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal(noteTypes, &c.NoteTypes); err != nil {

@@ -31,8 +31,8 @@ func (a failingActivator) EnsureActiveForQuestion(ctx context.Context, pluginID 
 
 func (failingActivator) ReleaseQuestion(string, string, plugindomain.Holder) {}
 
-func (failingActivator) ResolveCapability(string) (manifest.Discovered, error) {
-	return manifest.Discovered{Manifest: manifest.Manifest{ID: embeddingPluginID}}, nil
+func (failingActivator) ResolveCapability(string) (manifest.DiscoveredPlugin, error) {
+	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: embeddingPluginID}}, nil
 }
 
 func (failingActivator) WatchPluginConfig(string, func()) func() { return func() {} }
@@ -45,9 +45,9 @@ func TestEmbedderReportsFailedOpenAfterSettingChange(t *testing.T) {
 		},
 	}
 	var reports []error
-	b.OnDescriptionReadError(func(err error) { reports = append(reports, err) })
+	b.SetDescriptionReadErrorHandler(func(err error) { reports = append(reports, err) })
 	ran := 0
-	b.OnDescriptionChange(func() { ran++ })
+	b.WatchDescription(func() { ran++ })
 
 	b.announceDescriptionChange()
 

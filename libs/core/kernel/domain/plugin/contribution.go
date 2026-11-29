@@ -34,6 +34,9 @@ const (
 	ContributionServices
 	ContributionCapabilities
 	ContributionActivationEvents
+	ContributionSearchFunctions
+	ContributionTools
+	ContributionEditorExtensions
 )
 
 // Contribution is one section of a manifest and its entries, in the order the manifest declares
@@ -101,6 +104,9 @@ func listContributesSections(c manifest.Contributes) []Contribution {
 		{ContributionDropHandlers, mapItems(c.DropHandlers, func(one manifest.DropHandler) ContributionItem {
 			return ContributionItem{Text: strings.Join(one.Types, ", ")}
 		})},
+		{ContributionEditorExtensions, mapItems(c.Editor.Extensions, func(one manifest.EditorExtension) ContributionItem {
+			return ContributionItem{Text: one.Title, Detail: one.ID}
+		})},
 		{ContributionFrameOrigins, mapItems(c.FrameOrigins, newNameItem)},
 		{ContributionConnectionTypes, mapItems(c.ConnectionTypes, func(one manifest.ConnectionType) ContributionItem {
 			return ContributionItem{Text: getTitle(one.Title, one.ID), Detail: one.ID}
@@ -108,6 +114,7 @@ func listContributesSections(c manifest.Contributes) []Contribution {
 		{ContributionOperations, mapItems(c.Operations, func(one manifest.Operation) ContributionItem {
 			return ContributionItem{Text: getTitle(one.Title, one.Name), Detail: one.Name}
 		})},
+		{ContributionSearchFunctions, listSearchFunctionItems(c)},
 		{ContributionLicenses, mapItems(c.Licenses, func(one manifest.License) ContributionItem {
 			return ContributionItem{Text: getTitle(one.Title, one.ID), Detail: one.ID}
 		})},
@@ -196,4 +203,16 @@ func joinContentTypes(reader manifest.Reader) string {
 		types = append(types, string(one))
 	}
 	return strings.Join(types, ", ")
+}
+
+func listSearchFunctionItems(c manifest.Contributes) []ContributionItem {
+	items := make([]ContributionItem, 0, len(c.SearchFunctions.Functions))
+	for _, one := range c.SearchFunctions.Functions {
+		args := make([]string, 0, len(one.Args))
+		for _, arg := range one.Args {
+			args = append(args, arg.Name+": "+string(arg.Type))
+		}
+		items = append(items, ContributionItem{Text: one.Name, Detail: one.Name + "(" + strings.Join(args, ", ") + ")"})
+	}
+	return items
 }

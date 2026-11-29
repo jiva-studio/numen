@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
-import { getIssueKey, listAvailableCommands } from './available'
+import { createPaletteCommand, getIssueKey, listAvailableCommands } from './available'
 import type { HostRegistry, RegisteredCommand } from './registry'
 import type { CommandDeclaration } from './types'
-import { createTestHostDeps, createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
+import {
+  createTestHostDeps,
+  createTestPluginHost,
+  fillHostDeps,
+  type TestHostDeps,
+} from '../testing/hostDeps'
 
 const declaration: CommandDeclaration = { pluginId: 'md.tree', id: 'tree.open', title: 'Open tree' }
 
@@ -90,17 +95,19 @@ describe('listing the listed commands', () => {
     expect(getIssueKey({ pluginId: 'md.tree', id: 'tree.open', kind: 'unbound' })).toBe(
       'md.tree:tree.open:unbound',
     )
-    expect(listAvailableCommands({}, createRegistry([], []))).toStrictEqual({
+    expect(listAvailableCommands(fillHostDeps(), createRegistry([], []))).toStrictEqual({
       commands: [],
       issues: [],
     })
-    expect(listAvailableCommands({ commands: {} }, createRegistry([], []))).toStrictEqual({
+    expect(
+      listAvailableCommands(fillHostDeps({ commands: {} }), createRegistry([], [])),
+    ).toStrictEqual({
       commands: [],
       issues: [],
     })
 
     const multi = listAvailableCommands(
-      {
+      fillHostDeps({
         commands: {
           getCommandDeclarations: () => [
             declaration,
@@ -108,7 +115,7 @@ describe('listing the listed commands', () => {
             { pluginId: 'md.other', id: 'tree.open', title: 'Open other' },
           ],
         },
-      },
+      }),
       createRegistry(['md.tree', 'md.other'], []),
     )
     expect(multi.issues).toStrictEqual([
@@ -121,29 +128,29 @@ describe('listing the listed commands', () => {
   it('leaves out commands of backend-only or failed plugins and keeps starting plugins available', () => {
     expect(
       listAvailableCommands(
-        {
+        fillHostDeps({
           commands: { getCommandDeclarations: () => [declaration] },
           plugins: { hasPluginFrontend: () => false },
-        },
+        }),
         createRegistry([], []),
       ),
     ).toStrictEqual({ commands: [], issues: [] })
 
     expect(
       listAvailableCommands(
-        {
+        fillHostDeps({
           commands: { getCommandDeclarations: () => [declaration] },
           plugins: { hasPluginFrontend: () => true, isPluginFailed: () => true },
-        },
+        }),
         createRegistry([], []),
       ),
     ).toStrictEqual({ commands: [], issues: [] })
 
     const starting = listAvailableCommands(
-      {
+      fillHostDeps({
         commands: { getCommandDeclarations: () => [declaration] },
         plugins: { hasPluginFrontend: () => true, isPluginFailed: () => false },
-      },
+      }),
       createRegistry(['md.tree'], [], ['md.tree']),
     )
     expect(starting.commands.map((one) => one.id)).toStrictEqual(['md.tree:tree.open'])
@@ -182,5 +189,31 @@ describe('the host reading the listed commands', () => {
 
     expect(reportCommandIssue).toHaveBeenCalledTimes(1)
     expect(reportCommandIssue).toHaveBeenCalledWith('md.tree', expect.stringContaining('tree.open'))
+  })
+})
+
+describe('the palette entry of a declared command', () => {
+  const answers = {
+    keeps: 'Keep',
+    retainedNotice: 'Nothing changes',
+    action: 'Delete',
+    detail: 'From',
+  }
+  const warns = { action: 'Erase', detail: 'For good', back: 'Type the name' }
+
+  it('carries the confirmation its declaration holds', () => {
+    const entry = createPaletteCommand({
+      id: 'md.tree:tree.open',
+      declaration: { ...declaration, answers, warns },
+    })
+
+    expect([entry.answers, entry.warns]).toStrictEqual([answers, warns])
+  })
+
+  it('has none where its declaration holds none', () => {
+    const entry = createPaletteCommand({ id: 'md.tree:tree.open', declaration })
+
+    expect(entry).not.toHaveProperty('answers')
+    expect(entry).not.toHaveProperty('warns')
   })
 })

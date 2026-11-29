@@ -204,9 +204,12 @@ const create = (timing: Timing, shown: 'system' | 'appearance') => {
       api: {
         settings: configuration.settings,
         license: configuration.license,
+        identity: configuration.identity,
+        keyFile: configuration.keyFile,
         listFiles: api.vault.file.listFiles,
         listCatalog: api.plugins.listCatalog,
         processes: api.plugins.processes,
+        readReadme: api.plugins.readReadme,
         listRowOptions: configuration.connection.listRowOptions,
       },
       rest,
@@ -293,7 +296,7 @@ const THEME = {
     >
     return {
       themes: [],
-      applied: appearance['theme'] as string,
+      appliedTheme: appearance['theme'] as string,
       mode: MODES[appearance['mode'] as string] ?? THEME_MODE.SYSTEM,
       interfaceScale: appearance['interfaceScale'] as number,
       textScale: 1,

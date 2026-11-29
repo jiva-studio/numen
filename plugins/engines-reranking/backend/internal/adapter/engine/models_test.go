@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,11 +11,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-
-	"context"
-
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/performance"
-
 	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
 )
@@ -130,10 +128,14 @@ func TestShippedProfilesScoreARelevantDocumentAboveAnUnrelatedOne(t *testing.T) 
 			if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(p.OnnxFile))); err != nil {
 				t.Skipf("%s holds no %s of %s", root, p.OnnxFile, p.ID)
 			}
-			fetch := func(_ context.Context, address, _ string) (string, error) {
-				_, name, _ := strings.Cut(address, "/resolve/"+p.Revision+"/")
-				return filepath.Join(dir, filepath.FromSlash(name)), nil
-			}
+			fetch := Fetch{Dependency: func(_ context.Context, id string) (string, error) {
+				for name, declared := range p.Dependencies {
+					if declared == id {
+						return filepath.Join(dir, filepath.FromSlash(name)), nil
+					}
+				}
+				return "", fmt.Errorf("%s declares no %s", p.ID, id)
+			}}
 			scorer, err := Open(t.Context(), onnx.NewLibrary(), p, fetch, hosttest.NewQueue().EnqueueWork, performance.Compute{})
 			if err != nil {
 				t.Fatalf("Open: %v", err)

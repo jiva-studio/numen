@@ -64,13 +64,15 @@ const (
 	// NoteServiceSaveConnectionProcedure is the fully-qualified name of the NoteService's
 	// SaveConnection RPC.
 	NoteServiceSaveConnectionProcedure = "/numen.v1.NoteService/SaveConnection"
-	// NoteServiceRemoveSideProcedure is the fully-qualified name of the NoteService's RemoveSide RPC.
-	NoteServiceRemoveSideProcedure = "/numen.v1.NoteService/RemoveSide"
-	// NoteServiceRemoveConnectionProcedure is the fully-qualified name of the NoteService's
-	// RemoveConnection RPC.
-	NoteServiceRemoveConnectionProcedure = "/numen.v1.NoteService/RemoveConnection"
-	// NoteServiceJoinNotesProcedure is the fully-qualified name of the NoteService's JoinNotes RPC.
-	NoteServiceJoinNotesProcedure = "/numen.v1.NoteService/JoinNotes"
+	// NoteServiceDeleteConnectionSideProcedure is the fully-qualified name of the NoteService's
+	// DeleteConnectionSide RPC.
+	NoteServiceDeleteConnectionSideProcedure = "/numen.v1.NoteService/DeleteConnectionSide"
+	// NoteServiceDeleteConnectionProcedure is the fully-qualified name of the NoteService's
+	// DeleteConnection RPC.
+	NoteServiceDeleteConnectionProcedure = "/numen.v1.NoteService/DeleteConnection"
+	// NoteServiceCreateConnectionSideProcedure is the fully-qualified name of the NoteService's
+	// CreateConnectionSide RPC.
+	NoteServiceCreateConnectionSideProcedure = "/numen.v1.NoteService/CreateConnectionSide"
 	// NoteServiceCreateRelatedNoteProcedure is the fully-qualified name of the NoteService's
 	// CreateRelatedNote RPC.
 	NoteServiceCreateRelatedNoteProcedure = "/numen.v1.NoteService/CreateRelatedNote"
@@ -97,14 +99,13 @@ type NoteServiceClient interface {
 	// note it does not name is not in the answer, and neither is one that carries
 	// no headings.
 	//
-	// A path named twice is answered once, and a filter naming more notes than
-	// fit.
+	// A path named twice is answered once.
 	ListHeadings(context.Context, *connect.Request[v1.ListHeadingsRequest]) (*connect.Response[v1.ListHeadingsResponse], error)
 	// ReadNote answers with the prose of a note, below its frontmatter.
 	ReadNote(context.Context, *connect.Request[v1.ReadNoteRequest]) (*connect.Response[v1.ReadNoteResponse], error)
 	// WriteNote puts prose into a note, keeping the frontmatter the file has when
-	// the write lands and creating the file where there is none. A note that no
-	// `stale`.
+	// the write lands and creating the file where there is none. A note whose
+	// baseline no longer matches returns ERROR_CODE_CONFLICT.
 	WriteNote(context.Context, *connect.Request[v1.WriteNoteRequest]) (*connect.Response[v1.WriteNoteResponse], error)
 	// CreateNote makes a note. The file is named after the title, and the links
 	// the note carries are written into it as it is made, so it arrives joined.
@@ -117,24 +118,22 @@ type NoteServiceClient interface {
 	// in both notes or in neither. A connection that would put a note above
 	// itself in the hierarchy is not saved.
 	SaveConnection(context.Context, *connect.Request[v1.SaveConnectionRequest]) (*connect.Response[v1.SaveConnectionResponse], error)
-	// RemoveSide removes the record one note writes about another. The other note
+	// DeleteConnectionSide removes the record one note writes about another. The other note
 	// is left alone.
-	RemoveSide(context.Context, *connect.Request[v1.RemoveSideRequest]) (*connect.Response[v1.RemoveSideResponse], error)
-	// RemoveConnection removes the records two notes write about each other.
-	RemoveConnection(context.Context, *connect.Request[v1.RemoveConnectionRequest]) (*connect.Response[v1.RemoveConnectionResponse], error)
-	// JoinNotes makes one note write a record about another and keeps the record
+	DeleteConnectionSide(context.Context, *connect.Request[v1.DeleteConnectionSideRequest]) (*connect.Response[v1.DeleteConnectionSideResponse], error)
+	// DeleteConnection removes the records two notes write about each other.
+	DeleteConnection(context.Context, *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error)
+	// CreateConnectionSide makes one note write a record about another and keeps the record
 	// the other note already writes.
-	JoinNotes(context.Context, *connect.Request[v1.JoinNotesRequest]) (*connect.Response[v1.JoinNotesResponse], error)
+	CreateConnectionSide(context.Context, *connect.Request[v1.CreateConnectionSideRequest]) (*connect.Response[v1.CreateConnectionSideResponse], error)
 	// CreateRelatedNote makes a note joined to an existing one. The new note
 	// writes the record about the existing note, with the inverse role, and is
 	// filed in the folder of the existing note.
 	CreateRelatedNote(context.Context, *connect.Request[v1.CreateRelatedNoteRequest]) (*connect.Response[v1.CreateRelatedNoteResponse], error)
 	// ListBacklinks lists the links written in other notes that point at a note.
 	ListBacklinks(context.Context, *connect.Request[v1.ListBacklinksRequest]) (*connect.Response[v1.ListBacklinksResponse], error)
-	// RenameNote gives a note a different name. A note is shown by its title,
-	// else by its first level-one heading, else by its filename: whichever of the
-	// three names it is brought into line, and the file follows it where a title
-	// and a filename are kept as one name.
+	// RenameNote renames a note by updating its frontmatter title or its
+	// filename, and moves the file when its name follows the title.
 	RenameNote(context.Context, *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.RenameNoteResponse], error)
 	// WatchEdits reports a change being made to a note's prose while it is being
 	// made, for as long as the caller listens. It is what a person reading that
@@ -207,22 +206,22 @@ func NewNoteServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(noteServiceMethods.ByName("SaveConnection")),
 			connect.WithClientOptions(opts...),
 		),
-		removeSide: connect.NewClient[v1.RemoveSideRequest, v1.RemoveSideResponse](
+		deleteConnectionSide: connect.NewClient[v1.DeleteConnectionSideRequest, v1.DeleteConnectionSideResponse](
 			httpClient,
-			baseURL+NoteServiceRemoveSideProcedure,
-			connect.WithSchema(noteServiceMethods.ByName("RemoveSide")),
+			baseURL+NoteServiceDeleteConnectionSideProcedure,
+			connect.WithSchema(noteServiceMethods.ByName("DeleteConnectionSide")),
 			connect.WithClientOptions(opts...),
 		),
-		removeConnection: connect.NewClient[v1.RemoveConnectionRequest, v1.RemoveConnectionResponse](
+		deleteConnection: connect.NewClient[v1.DeleteConnectionRequest, v1.DeleteConnectionResponse](
 			httpClient,
-			baseURL+NoteServiceRemoveConnectionProcedure,
-			connect.WithSchema(noteServiceMethods.ByName("RemoveConnection")),
+			baseURL+NoteServiceDeleteConnectionProcedure,
+			connect.WithSchema(noteServiceMethods.ByName("DeleteConnection")),
 			connect.WithClientOptions(opts...),
 		),
-		joinNotes: connect.NewClient[v1.JoinNotesRequest, v1.JoinNotesResponse](
+		createConnectionSide: connect.NewClient[v1.CreateConnectionSideRequest, v1.CreateConnectionSideResponse](
 			httpClient,
-			baseURL+NoteServiceJoinNotesProcedure,
-			connect.WithSchema(noteServiceMethods.ByName("JoinNotes")),
+			baseURL+NoteServiceCreateConnectionSideProcedure,
+			connect.WithSchema(noteServiceMethods.ByName("CreateConnectionSide")),
 			connect.WithClientOptions(opts...),
 		),
 		createRelatedNote: connect.NewClient[v1.CreateRelatedNoteRequest, v1.CreateRelatedNoteResponse](
@@ -254,22 +253,22 @@ func NewNoteServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // noteServiceClient implements NoteServiceClient.
 type noteServiceClient struct {
-	getOpeningNote    *connect.Client[v1.GetOpeningNoteRequest, v1.GetOpeningNoteResponse]
-	listRelatedNotes  *connect.Client[v1.ListRelatedNotesRequest, v1.ListRelatedNotesResponse]
-	resolveAddresses  *connect.Client[v1.ResolveAddressesRequest, v1.ResolveAddressesResponse]
-	listHeadings      *connect.Client[v1.ListHeadingsRequest, v1.ListHeadingsResponse]
-	readNote          *connect.Client[v1.ReadNoteRequest, v1.ReadNoteResponse]
-	writeNote         *connect.Client[v1.WriteNoteRequest, v1.WriteNoteResponse]
-	createNote        *connect.Client[v1.CreateNoteRequest, v1.CreateNoteResponse]
-	getConnection     *connect.Client[v1.GetConnectionRequest, v1.GetConnectionResponse]
-	saveConnection    *connect.Client[v1.SaveConnectionRequest, v1.SaveConnectionResponse]
-	removeSide        *connect.Client[v1.RemoveSideRequest, v1.RemoveSideResponse]
-	removeConnection  *connect.Client[v1.RemoveConnectionRequest, v1.RemoveConnectionResponse]
-	joinNotes         *connect.Client[v1.JoinNotesRequest, v1.JoinNotesResponse]
-	createRelatedNote *connect.Client[v1.CreateRelatedNoteRequest, v1.CreateRelatedNoteResponse]
-	listBacklinks     *connect.Client[v1.ListBacklinksRequest, v1.ListBacklinksResponse]
-	renameNote        *connect.Client[v1.RenameNoteRequest, v1.RenameNoteResponse]
-	watchEdits        *connect.Client[v1.WatchEditsRequest, v1.WatchEditsResponse]
+	getOpeningNote       *connect.Client[v1.GetOpeningNoteRequest, v1.GetOpeningNoteResponse]
+	listRelatedNotes     *connect.Client[v1.ListRelatedNotesRequest, v1.ListRelatedNotesResponse]
+	resolveAddresses     *connect.Client[v1.ResolveAddressesRequest, v1.ResolveAddressesResponse]
+	listHeadings         *connect.Client[v1.ListHeadingsRequest, v1.ListHeadingsResponse]
+	readNote             *connect.Client[v1.ReadNoteRequest, v1.ReadNoteResponse]
+	writeNote            *connect.Client[v1.WriteNoteRequest, v1.WriteNoteResponse]
+	createNote           *connect.Client[v1.CreateNoteRequest, v1.CreateNoteResponse]
+	getConnection        *connect.Client[v1.GetConnectionRequest, v1.GetConnectionResponse]
+	saveConnection       *connect.Client[v1.SaveConnectionRequest, v1.SaveConnectionResponse]
+	deleteConnectionSide *connect.Client[v1.DeleteConnectionSideRequest, v1.DeleteConnectionSideResponse]
+	deleteConnection     *connect.Client[v1.DeleteConnectionRequest, v1.DeleteConnectionResponse]
+	createConnectionSide *connect.Client[v1.CreateConnectionSideRequest, v1.CreateConnectionSideResponse]
+	createRelatedNote    *connect.Client[v1.CreateRelatedNoteRequest, v1.CreateRelatedNoteResponse]
+	listBacklinks        *connect.Client[v1.ListBacklinksRequest, v1.ListBacklinksResponse]
+	renameNote           *connect.Client[v1.RenameNoteRequest, v1.RenameNoteResponse]
+	watchEdits           *connect.Client[v1.WatchEditsRequest, v1.WatchEditsResponse]
 }
 
 // GetOpeningNote calls numen.v1.NoteService.GetOpeningNote.
@@ -317,19 +316,19 @@ func (c *noteServiceClient) SaveConnection(ctx context.Context, req *connect.Req
 	return c.saveConnection.CallUnary(ctx, req)
 }
 
-// RemoveSide calls numen.v1.NoteService.RemoveSide.
-func (c *noteServiceClient) RemoveSide(ctx context.Context, req *connect.Request[v1.RemoveSideRequest]) (*connect.Response[v1.RemoveSideResponse], error) {
-	return c.removeSide.CallUnary(ctx, req)
+// DeleteConnectionSide calls numen.v1.NoteService.DeleteConnectionSide.
+func (c *noteServiceClient) DeleteConnectionSide(ctx context.Context, req *connect.Request[v1.DeleteConnectionSideRequest]) (*connect.Response[v1.DeleteConnectionSideResponse], error) {
+	return c.deleteConnectionSide.CallUnary(ctx, req)
 }
 
-// RemoveConnection calls numen.v1.NoteService.RemoveConnection.
-func (c *noteServiceClient) RemoveConnection(ctx context.Context, req *connect.Request[v1.RemoveConnectionRequest]) (*connect.Response[v1.RemoveConnectionResponse], error) {
-	return c.removeConnection.CallUnary(ctx, req)
+// DeleteConnection calls numen.v1.NoteService.DeleteConnection.
+func (c *noteServiceClient) DeleteConnection(ctx context.Context, req *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error) {
+	return c.deleteConnection.CallUnary(ctx, req)
 }
 
-// JoinNotes calls numen.v1.NoteService.JoinNotes.
-func (c *noteServiceClient) JoinNotes(ctx context.Context, req *connect.Request[v1.JoinNotesRequest]) (*connect.Response[v1.JoinNotesResponse], error) {
-	return c.joinNotes.CallUnary(ctx, req)
+// CreateConnectionSide calls numen.v1.NoteService.CreateConnectionSide.
+func (c *noteServiceClient) CreateConnectionSide(ctx context.Context, req *connect.Request[v1.CreateConnectionSideRequest]) (*connect.Response[v1.CreateConnectionSideResponse], error) {
+	return c.createConnectionSide.CallUnary(ctx, req)
 }
 
 // CreateRelatedNote calls numen.v1.NoteService.CreateRelatedNote.
@@ -366,14 +365,13 @@ type NoteServiceHandler interface {
 	// note it does not name is not in the answer, and neither is one that carries
 	// no headings.
 	//
-	// A path named twice is answered once, and a filter naming more notes than
-	// fit.
+	// A path named twice is answered once.
 	ListHeadings(context.Context, *connect.Request[v1.ListHeadingsRequest]) (*connect.Response[v1.ListHeadingsResponse], error)
 	// ReadNote answers with the prose of a note, below its frontmatter.
 	ReadNote(context.Context, *connect.Request[v1.ReadNoteRequest]) (*connect.Response[v1.ReadNoteResponse], error)
 	// WriteNote puts prose into a note, keeping the frontmatter the file has when
-	// the write lands and creating the file where there is none. A note that no
-	// `stale`.
+	// the write lands and creating the file where there is none. A note whose
+	// baseline no longer matches returns ERROR_CODE_CONFLICT.
 	WriteNote(context.Context, *connect.Request[v1.WriteNoteRequest]) (*connect.Response[v1.WriteNoteResponse], error)
 	// CreateNote makes a note. The file is named after the title, and the links
 	// the note carries are written into it as it is made, so it arrives joined.
@@ -386,24 +384,22 @@ type NoteServiceHandler interface {
 	// in both notes or in neither. A connection that would put a note above
 	// itself in the hierarchy is not saved.
 	SaveConnection(context.Context, *connect.Request[v1.SaveConnectionRequest]) (*connect.Response[v1.SaveConnectionResponse], error)
-	// RemoveSide removes the record one note writes about another. The other note
+	// DeleteConnectionSide removes the record one note writes about another. The other note
 	// is left alone.
-	RemoveSide(context.Context, *connect.Request[v1.RemoveSideRequest]) (*connect.Response[v1.RemoveSideResponse], error)
-	// RemoveConnection removes the records two notes write about each other.
-	RemoveConnection(context.Context, *connect.Request[v1.RemoveConnectionRequest]) (*connect.Response[v1.RemoveConnectionResponse], error)
-	// JoinNotes makes one note write a record about another and keeps the record
+	DeleteConnectionSide(context.Context, *connect.Request[v1.DeleteConnectionSideRequest]) (*connect.Response[v1.DeleteConnectionSideResponse], error)
+	// DeleteConnection removes the records two notes write about each other.
+	DeleteConnection(context.Context, *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error)
+	// CreateConnectionSide makes one note write a record about another and keeps the record
 	// the other note already writes.
-	JoinNotes(context.Context, *connect.Request[v1.JoinNotesRequest]) (*connect.Response[v1.JoinNotesResponse], error)
+	CreateConnectionSide(context.Context, *connect.Request[v1.CreateConnectionSideRequest]) (*connect.Response[v1.CreateConnectionSideResponse], error)
 	// CreateRelatedNote makes a note joined to an existing one. The new note
 	// writes the record about the existing note, with the inverse role, and is
 	// filed in the folder of the existing note.
 	CreateRelatedNote(context.Context, *connect.Request[v1.CreateRelatedNoteRequest]) (*connect.Response[v1.CreateRelatedNoteResponse], error)
 	// ListBacklinks lists the links written in other notes that point at a note.
 	ListBacklinks(context.Context, *connect.Request[v1.ListBacklinksRequest]) (*connect.Response[v1.ListBacklinksResponse], error)
-	// RenameNote gives a note a different name. A note is shown by its title,
-	// else by its first level-one heading, else by its filename: whichever of the
-	// three names it is brought into line, and the file follows it where a title
-	// and a filename are kept as one name.
+	// RenameNote renames a note by updating its frontmatter title or its
+	// filename, and moves the file when its name follows the title.
 	RenameNote(context.Context, *connect.Request[v1.RenameNoteRequest]) (*connect.Response[v1.RenameNoteResponse], error)
 	// WatchEdits reports a change being made to a note's prose while it is being
 	// made, for as long as the caller listens. It is what a person reading that
@@ -472,22 +468,22 @@ func NewNoteServiceHandler(svc NoteServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(noteServiceMethods.ByName("SaveConnection")),
 		connect.WithHandlerOptions(opts...),
 	)
-	noteServiceRemoveSideHandler := connect.NewUnaryHandler(
-		NoteServiceRemoveSideProcedure,
-		svc.RemoveSide,
-		connect.WithSchema(noteServiceMethods.ByName("RemoveSide")),
+	noteServiceDeleteConnectionSideHandler := connect.NewUnaryHandler(
+		NoteServiceDeleteConnectionSideProcedure,
+		svc.DeleteConnectionSide,
+		connect.WithSchema(noteServiceMethods.ByName("DeleteConnectionSide")),
 		connect.WithHandlerOptions(opts...),
 	)
-	noteServiceRemoveConnectionHandler := connect.NewUnaryHandler(
-		NoteServiceRemoveConnectionProcedure,
-		svc.RemoveConnection,
-		connect.WithSchema(noteServiceMethods.ByName("RemoveConnection")),
+	noteServiceDeleteConnectionHandler := connect.NewUnaryHandler(
+		NoteServiceDeleteConnectionProcedure,
+		svc.DeleteConnection,
+		connect.WithSchema(noteServiceMethods.ByName("DeleteConnection")),
 		connect.WithHandlerOptions(opts...),
 	)
-	noteServiceJoinNotesHandler := connect.NewUnaryHandler(
-		NoteServiceJoinNotesProcedure,
-		svc.JoinNotes,
-		connect.WithSchema(noteServiceMethods.ByName("JoinNotes")),
+	noteServiceCreateConnectionSideHandler := connect.NewUnaryHandler(
+		NoteServiceCreateConnectionSideProcedure,
+		svc.CreateConnectionSide,
+		connect.WithSchema(noteServiceMethods.ByName("CreateConnectionSide")),
 		connect.WithHandlerOptions(opts...),
 	)
 	noteServiceCreateRelatedNoteHandler := connect.NewUnaryHandler(
@@ -534,12 +530,12 @@ func NewNoteServiceHandler(svc NoteServiceHandler, opts ...connect.HandlerOption
 			noteServiceGetConnectionHandler.ServeHTTP(w, r)
 		case NoteServiceSaveConnectionProcedure:
 			noteServiceSaveConnectionHandler.ServeHTTP(w, r)
-		case NoteServiceRemoveSideProcedure:
-			noteServiceRemoveSideHandler.ServeHTTP(w, r)
-		case NoteServiceRemoveConnectionProcedure:
-			noteServiceRemoveConnectionHandler.ServeHTTP(w, r)
-		case NoteServiceJoinNotesProcedure:
-			noteServiceJoinNotesHandler.ServeHTTP(w, r)
+		case NoteServiceDeleteConnectionSideProcedure:
+			noteServiceDeleteConnectionSideHandler.ServeHTTP(w, r)
+		case NoteServiceDeleteConnectionProcedure:
+			noteServiceDeleteConnectionHandler.ServeHTTP(w, r)
+		case NoteServiceCreateConnectionSideProcedure:
+			noteServiceCreateConnectionSideHandler.ServeHTTP(w, r)
 		case NoteServiceCreateRelatedNoteProcedure:
 			noteServiceCreateRelatedNoteHandler.ServeHTTP(w, r)
 		case NoteServiceListBacklinksProcedure:
@@ -593,16 +589,16 @@ func (UnimplementedNoteServiceHandler) SaveConnection(context.Context, *connect.
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.NoteService.SaveConnection is not implemented"))
 }
 
-func (UnimplementedNoteServiceHandler) RemoveSide(context.Context, *connect.Request[v1.RemoveSideRequest]) (*connect.Response[v1.RemoveSideResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.NoteService.RemoveSide is not implemented"))
+func (UnimplementedNoteServiceHandler) DeleteConnectionSide(context.Context, *connect.Request[v1.DeleteConnectionSideRequest]) (*connect.Response[v1.DeleteConnectionSideResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.NoteService.DeleteConnectionSide is not implemented"))
 }
 
-func (UnimplementedNoteServiceHandler) RemoveConnection(context.Context, *connect.Request[v1.RemoveConnectionRequest]) (*connect.Response[v1.RemoveConnectionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.NoteService.RemoveConnection is not implemented"))
+func (UnimplementedNoteServiceHandler) DeleteConnection(context.Context, *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.NoteService.DeleteConnection is not implemented"))
 }
 
-func (UnimplementedNoteServiceHandler) JoinNotes(context.Context, *connect.Request[v1.JoinNotesRequest]) (*connect.Response[v1.JoinNotesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.NoteService.JoinNotes is not implemented"))
+func (UnimplementedNoteServiceHandler) CreateConnectionSide(context.Context, *connect.Request[v1.CreateConnectionSideRequest]) (*connect.Response[v1.CreateConnectionSideResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.NoteService.CreateConnectionSide is not implemented"))
 }
 
 func (UnimplementedNoteServiceHandler) CreateRelatedNote(context.Context, *connect.Request[v1.CreateRelatedNoteRequest]) (*connect.Response[v1.CreateRelatedNoteResponse], error) {

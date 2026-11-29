@@ -24,7 +24,7 @@ it('shows the stages of the selected running plugin until its model or process s
     isInProcess: false,
     health: 'ok' as const,
     healthText: '',
-    startedBy: { who: 'Indexing', why: 'Read page' },
+    startedBy: { requester: 'Indexing', reason: 'Read page' },
     holders: [],
     modelProviders: [
       { stage: 'Layout', provider: 'coreml' },
