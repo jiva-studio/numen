@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The header of a plugin page: the category icon, the name with its version and id, and the
- * description. The enabled switch stands in the toolbar of the page.
+ * description. The enabled switch is in the toolbar of the page.
  */
 import { computed } from 'vue'
 import { getCategoryIcon } from './categoryIcons'
