@@ -1,9 +1,11 @@
 package synctest
 
 import (
+	"context"
 	"crypto/ed25519"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -62,6 +64,12 @@ func NewRealServer(t *testing.T, stack *Stack) *Server {
 	}
 	proxy := httputil.NewSingleHostReverseProxy(target)
 	proxy.FlushInterval = -1
+	if os.Getenv("NUMEN_WATCH_DIAG_FRESH") == "1" {
+		stream := http.DefaultTransport.(*http.Transport).Clone()
+		stream.DisableKeepAlives = true
+		proxy.Transport = watchTestTransport{stream: stream}
+		t.Cleanup(stream.CloseIdleConnections)
+	}
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, failure error) {
 		if strings.HasSuffix(r.URL.Path, "/WatchChanges") {
 			t.Logf("watch relay error: %T: %v", failure, failure)
@@ -71,6 +79,7 @@ func NewRealServer(t *testing.T, stack *Stack) *Server {
 	proxy.ModifyResponse = func(response *http.Response) error {
 		if strings.HasSuffix(response.Request.URL.Path, "/WatchChanges") {
 			t.Logf("watch relay response: HTTP %d, protocol %s, length %d", response.StatusCode, response.Proto, response.ContentLength)
+			response.Body = &watchTestBody{ReadCloser: response.Body, ctx: response.Request.Context(), t: t}
 		}
 		return nil
 	}
@@ -81,6 +90,31 @@ func NewRealServer(t *testing.T, stack *Stack) *Server {
 		s.bucketHost = bucket.Host
 	}
 	return s
+}
+
+type watchTestTransport struct {
+	stream *http.Transport
+}
+
+func (t watchTestTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	if strings.HasSuffix(request.URL.Path, "/WatchChanges") {
+		return t.stream.RoundTrip(request)
+	}
+	return http.DefaultTransport.RoundTrip(request)
+}
+
+type watchTestBody struct {
+	io.ReadCloser
+	ctx context.Context
+	t   *testing.T
+}
+
+func (b *watchTestBody) Read(contents []byte) (int, error) {
+	read, err := b.ReadCloser.Read(contents)
+	if err != nil {
+		b.t.Logf("watch upstream close: read=%d error=%v request=%v cause=%v", read, err, b.ctx.Err(), context.Cause(b.ctx))
+	}
+	return read, err
 }
 
 func NewProxy(t *testing.T, backend http.Handler) *Server {
