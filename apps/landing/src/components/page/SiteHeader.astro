@@ -10,11 +10,12 @@ import { DOCS, DOWNLOAD, FORUM, GITHUB, GITHUB_ICON } from './site'
 
 interface Props {
   product?: ProductId
+  downloadHref?: string
 }
 
-const { product: current } = Astro.props
+const { product: current, downloadHref } = Astro.props
 const product = getProduct(current ?? 'numen')
-const download = current ? '#get' : DOWNLOAD
+const download = downloadHref ?? (current ? '#get' : DOWNLOAD)
 ---
 
 <header class="site-header">
