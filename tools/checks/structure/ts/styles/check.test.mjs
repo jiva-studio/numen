@@ -302,6 +302,17 @@ describe("the rule on the window chrome", () => {
       assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), rejected);
     });
 
+    it("judges every file when the options of a view can be overridden by a spread, a computed key or an accessor", async () => {
+      for (const options of ["id: 'bar', component: Placeholder, ...extra", "...extra, id: 'bar', component: Placeholder", "id: 'bar', component: Placeholder, ['component']: extra", "id: 'bar', component: Placeholder, get component() { return extra }", "id: 'other', component: Placeholder, ...extra"]) {
+        mount({ page: "import './card.css'", widgetStyle: "<style>\np { --pad: 0.5rem; }\n</style>\n" });
+        write(
+          "plugins/p/frontend/index.ts",
+          `import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\nconst Placeholder = {}\nexport const activate = (plugin, extra) => {\n  plugin.register.slotView({ ${options} })\n  plugin.register.slotView({ id: 'bar', component: Widget })\n  plugin.register.settingsView({ id: 'page', component: Page })\n}\n`,
+        );
+        for (const name of ["Widget.vue", "card.css"]) assert.deepEqual(await lintFile(`plugins/p/frontend/ui/${name}`), rejected, options);
+      }
+    });
+
     it("judges every file when the package declares no entry", async () => {
       mount({ page: "import './card.css'" });
       write("plugins/p/package.json", "{}");

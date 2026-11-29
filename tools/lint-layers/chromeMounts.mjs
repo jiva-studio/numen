@@ -168,15 +168,17 @@ function readSlotViews(source, bindings, modules) {
     if (callee && ts.isPropertyAccessExpression(callee) && callee.name.text === "slotView" && ts.isPropertyAccessExpression(callee.expression) && callee.expression.name.text === "register") {
       const options = node.arguments[0];
       const properties = new Map();
+      let isOverridable = !options || !ts.isObjectLiteralExpression(options);
       if (options && ts.isObjectLiteralExpression(options)) {
         for (const property of options.properties) {
           if (ts.isPropertyAssignment(property) && ts.isIdentifier(property.name)) properties.set(property.name.text, property.initializer);
           else if (ts.isShorthandPropertyAssignment(property)) properties.set(property.name.text, property.name);
+          else isOverridable = true;
         }
       }
       const names = [];
       const seen = new Set();
-      let isOpaque = !properties.has("component");
+      let isOpaque = isOverridable || !properties.has("component");
       const collect = (child) => {
         if (ts.isIdentifier(child)) {
           names.push(child.text);
@@ -191,7 +193,7 @@ function readSlotViews(source, bindings, modules) {
       };
       if (properties.has("component")) collect(properties.get("component"));
       found.push({
-        id: properties.has("id") ? readStringValue(properties.get("id"), source) : undefined,
+        id: !isOverridable && properties.has("id") ? readStringValue(properties.get("id"), source) : undefined,
         modules: names.map((name) => modules.get(name)).filter(Boolean),
         isOpaque,
       });
