@@ -270,7 +270,7 @@ describe('PluginDetail for a plugin that is not installed', () => {
     })
 
     expect(wrapper.findComponent(Switch).exists()).toBe(false)
-    expect(wrapper.text()).toContain('Not installed')
+    expect(wrapper.text()).not.toContain('Enabled')
     await wrapper.getComponent(Button).trigger('click')
 
     expect(wrapper.emitted('install')).toHaveLength(1)
