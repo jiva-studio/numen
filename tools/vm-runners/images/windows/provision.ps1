@@ -60,6 +60,7 @@ Get-File $gitUrl "$work\git-installer.exe"
 Start-Process -FilePath "$work\git-installer.exe" -ArgumentList '/VERYSILENT', '/NORESTART', '/SUPPRESSMSGBOXES' -Wait
 Add-MachinePath 'C:\Program Files\Git\cmd'
 Add-MachinePath 'C:\Program Files\Git\bin'
+& 'C:\Program Files\Git\cmd\git.exe' config --system core.autocrlf false
 
 Write-Log 'installing the agent command line tools'
 & "$nodeHome\npm.cmd" install -g --no-fund --no-audit @agentClis
@@ -88,6 +89,15 @@ Test-Hash "$work\$runnerArchive" $env:RUNNER_SHA256
 Remove-Item -Recurse -Force $runnerHome -ErrorAction SilentlyContinue
 Expand-Archive -Path "$work\$runnerArchive" -DestinationPath $runnerHome -Force
 if (-not (Test-Path "$runnerHome\run.cmd")) { throw 'the runner has no run.cmd' }
+
+Write-Log 'tidying the image'
+powercfg /h off
+Set-NetFirewallRule -Name OpenSSH-Server-In-TCP -Profile Any -ErrorAction SilentlyContinue
+$folders = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
+Set-ItemProperty $folders Desktop '%USERPROFILE%\Desktop'
+Set-ItemProperty $folders Personal '%USERPROFILE%\Documents'
+Set-ItemProperty $folders '{374DE290-123F-4565-9164-39C4925E467B}' '%USERPROFILE%\Downloads'
+Remove-Item -Recurse -Force "$env:APPDATA\Microsoft\Windows\Recent\*" -ErrorAction SilentlyContinue
 
 Remove-Item -Recurse -Force $work
 Write-Log 'done'
