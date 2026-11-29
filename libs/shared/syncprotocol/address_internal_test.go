@@ -12,7 +12,7 @@ func TestNormalizeAddress_WrapsBadAddressAndParseError(t *testing.T) {
 	if !errors.Is(err, errBadAddress) {
 		t.Errorf("parse error = %v, want errBadAddress", err)
 	}
-	if _, ok := errors.AsType[*url.Error](err); !ok {
+	if urlErr, ok := errors.AsType[*url.Error](err); !ok || urlErr == nil {
 		t.Errorf("parse error = %v, want wrapped *url.Error", err)
 	}
 

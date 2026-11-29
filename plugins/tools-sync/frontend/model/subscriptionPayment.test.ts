@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
-import { asValue, type PluginContext } from '@numen/plugin-sdk'
+import { asValue, ReportedError, type PluginContext } from '@numen/plugin-sdk'
 import type { SubscriptionClient } from '../api/subscription'
 import { createAccount } from './subscriptionAccount'
 import { useSubscriptionPayment } from './subscriptionPayment'
@@ -73,7 +73,7 @@ afterEach(() => {
 
 describe('useSubscriptionPayment', () => {
   it('reports an error thrown by polling', async () => {
-    const session = createSession(vi.fn(() => Promise.reject(new Error('poll failed'))))
+    const session = createSession(vi.fn(() => Promise.reject(new ReportedError('poll failed'))))
     const client = createClient(vi.fn(() => Promise.resolve('https://pay.example/checkout')))
     const openExternal = vi.fn<OpenExternal>(() => Promise.resolve(asValue(null)))
     const { scope, payment } = createScopedPayment(

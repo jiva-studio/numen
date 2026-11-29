@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { ReportedError } from '@numen/plugin-sdk'
 import type { FolderSharesClient, ReceivedSharesClient } from '../api/shares'
 import SharesView from './SharesView.vue'
 import { createSharesPage } from './sharesPage'
@@ -44,7 +45,9 @@ describe('createSharesPage', () => {
   })
 
   it('handles load rejection on mount via view.fail', async () => {
-    const given = createGivenClient(vi.fn(() => Promise.reject(new Error('cannot load shares'))))
+    const given = createGivenClient(
+      vi.fn(() => Promise.reject(new ReportedError('cannot load shares'))),
+    )
     const received = createReceivedClient()
     const Page = createSharesPage({ given, received, refreshMs: NEVER_MS })
 

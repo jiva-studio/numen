@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ReportedError } from '@numen/plugin-sdk'
 import type { MockVaultsHost } from '@numen/plugin-sdk/testing'
 import {
   createMockDialogHost,
@@ -242,7 +243,7 @@ describe('registerUnsync', () => {
     const context = createMockPluginContext({ pluginId: 'md.numen.tools.sync' })
     registerUnsync(context, host, {
       vaults: createVaultsClient({
-        listVaults: vi.fn(() => Promise.reject(new Error('server down'))),
+        listVaults: vi.fn(() => Promise.reject(new ReportedError('server down'))),
       }),
       shareInbox: createShareInboxClient(),
     })
@@ -259,7 +260,7 @@ describe('registerUnsync', () => {
     registerUnsync(context2, host, {
       vaults: createVaultsClient({
         listVaults: vi.fn(() => Promise.resolve({ vaults: [createVault()] })),
-        stopSyncingVault: vi.fn(() => Promise.reject(new Error('stop failed'))),
+        stopSyncingVault: vi.fn(() => Promise.reject(new ReportedError('stop failed'))),
       }),
       shareInbox: createShareInboxClient(),
     })
