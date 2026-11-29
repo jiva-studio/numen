@@ -132,7 +132,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Storage: nil, StorageTimeout: requestTimeout,
 		Roots: roots, Now: p.clock.Now, Serials: cloud.NewSerials(p.state, address),
 	})
-	catalogSide, revisions, billing := cloud.NewCatalog(cloudSide, cloudSide), cloud.NewRevisions(cloudSide), cloud.NewBilling(cloudSide)
+	catalogSide, revisions, billing := cloud.NewCatalog(cloudSide, cloudSide), cloud.NewRevisions(cloudSide), cloud.NewSubscriptionAccess(cloudSide)
 	deps := syncvault.Deps{
 		CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{},
 		Chain: cloudSide, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, BlobDecoder: blobseal.Cipher{}, Crypto: p.identity, Identity: p.identity,

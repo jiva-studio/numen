@@ -41,7 +41,7 @@ func (s *StoredRevision) GetID() []byte {
 	return s.ID
 }
 
-// GetFileID returns the revision's file ID when the stored revision includes one.
+// GetFileID returns nil when the payload is absent.
 func (s *StoredRevision) GetFileID() []byte {
 	if s == nil || s.Revision == nil {
 		return nil

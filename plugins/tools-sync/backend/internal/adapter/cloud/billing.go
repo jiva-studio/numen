@@ -16,13 +16,15 @@ type subscriptionClient interface {
 	ChangePlan(ctx context.Context, plan string) (syncprotocol.Subscription, error)
 }
 
-// Billing reads the account's subscription and asks for a payment page or a plan change.
-type Billing struct{ client subscriptionClient }
+// SubscriptionAccess reads the account's subscription and asks for a payment page or a plan change.
+type SubscriptionAccess struct{ client subscriptionClient }
 
-// NewBilling returns the typed subscription client.
-func NewBilling(client subscriptionClient) *Billing { return &Billing{client: client} }
+// NewSubscriptionAccess returns the typed subscription client.
+func NewSubscriptionAccess(client subscriptionClient) *SubscriptionAccess {
+	return &SubscriptionAccess{client: client}
+}
 
-func (b *Billing) GetSubscription(ctx context.Context) (domain.State, error) {
+func (b *SubscriptionAccess) GetSubscription(ctx context.Context) (domain.State, error) {
 	read, err := b.client.GetSubscription(ctx)
 	if err != nil {
 		return domain.State{}, err
@@ -30,7 +32,7 @@ func (b *Billing) GetSubscription(ctx context.Context) (domain.State, error) {
 	return getState(read)
 }
 
-func (b *Billing) ListPlans(ctx context.Context) ([]domain.Plan, error) {
+func (b *SubscriptionAccess) ListPlans(ctx context.Context) ([]domain.Plan, error) {
 	read, err := b.client.ListPlans(ctx)
 	if err != nil {
 		return nil, err
@@ -42,12 +44,12 @@ func (b *Billing) ListPlans(ctx context.Context) ([]domain.Plan, error) {
 	return plans, nil
 }
 
-func (b *Billing) CreateCheckout(ctx context.Context, plan string) (string, error) {
+func (b *SubscriptionAccess) CreateCheckout(ctx context.Context, plan string) (string, error) {
 	address, err := b.client.CreateCheckout(ctx, plan)
 	return address, err
 }
 
-func (b *Billing) ChangePlan(ctx context.Context, plan string) (domain.State, error) {
+func (b *SubscriptionAccess) ChangePlan(ctx context.Context, plan string) (domain.State, error) {
 	read, err := b.client.ChangePlan(ctx, plan)
 	if err != nil {
 		return domain.State{}, err

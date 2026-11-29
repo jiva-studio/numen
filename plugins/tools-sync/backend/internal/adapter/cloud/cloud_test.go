@@ -15,6 +15,7 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/slowwatchtest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -233,10 +234,10 @@ func TestCloud_SignsInAgainOnceAndReportsAnAccountWithoutASubscriptionOnAPlanCha
 	before := server.CountCalls(syncv1connect.SignInServiceSignInProcedure)
 	server.EndSessions()
 
-	_, err := c.Cloud.ChangePlan(t.Context(), "prod_pro")
+	_, err := cloud.NewSubscriptionAccess(c.Cloud).ChangePlan(t.Context(), "prod_pro")
 
-	if !errors.Is(err, syncprotocol.ErrNoActiveSubscription) {
-		t.Errorf("error = %v, want ErrNoActiveSubscription", err)
+	if !errors.Is(err, subscription.ErrNoActiveSubscription) || !errors.Is(err, syncprotocol.ErrNoActiveSubscription) {
+		t.Errorf("error = %v, want the domain refusal and its wire cause", err)
 	}
 	if got := server.CountCalls(syncv1connect.SignInServiceSignInProcedure) - before; got != 1 {
 		t.Errorf("sign-ins after the session ended = %d, want 1", got)

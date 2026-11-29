@@ -22,7 +22,7 @@ func (p phaseSource) GetSubscription(context.Context) (domain.State, error) {
 
 func (c *Computer) getSubscriptions() ports.Subscriptions {
 	if c.subscriptions == nil {
-		return cloud.NewBilling(c.Cloud)
+		return cloud.NewSubscriptionAccess(c.Cloud)
 	}
 	return c.subscriptions
 }
@@ -56,5 +56,5 @@ func (c *Computer) ShowPhase(t *testing.T, phase string) {
 	default:
 		t.Fatalf("unknown phase %q", phase)
 	}
-	c.subscriptions = phaseSource{Subscriptions: cloud.NewBilling(c.Cloud), subscription: subscription}
+	c.subscriptions = phaseSource{Subscriptions: cloud.NewSubscriptionAccess(c.Cloud), subscription: subscription}
 }

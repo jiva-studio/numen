@@ -300,7 +300,7 @@ type FileRecord struct {
 // MaxBlobLocations bounds each lookup of the locations of stored blobs.
 const MaxBlobLocations = 100
 
-// BlobLocation says whether a stored blob can be downloaded and where.
+// BlobLocation records the availability, address, and expiration of a stored blob.
 type BlobLocation struct {
 	BlobID    []byte
 	IsFound   bool
