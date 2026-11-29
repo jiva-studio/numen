@@ -2,13 +2,14 @@
  * Every state the title bar has to survive. Also the test corpus: the move of commands into the menu,
  * the hiding of views and the stacking of the menu need a browser to fail.
  */
+import { getPointerPosition, getVisibleFraction } from '@numen/ui/testing'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { h, markRaw, type FunctionalComponent } from 'vue'
 import { FilePlus, FolderTree, Search, Settings, Waypoints } from '@lucide/vue'
 import TitleBar from './TitleBar.vue'
 import type { AppInfo, SlotItem, VaultsState, VaultSummary } from '@numen/plugin-sdk'
-import { command, separator, submenu, view } from '../testing/entries'
+import { buildCommand, buildSeparator, submenu, view } from '../testing/entries'
 import { LONG, RUSSIAN } from './fixtures'
 
 interface Knobs {
@@ -26,17 +27,21 @@ interface Knobs {
   width: string
 }
 
-const FILES = command('files', {
+const FILES = buildCommand('files', {
   title: 'Open file tree',
   icon: FolderTree,
   shortcut: 'mod+shift+e',
 })
-const PLEX = command('plex', { title: 'Open plex graph', icon: Waypoints, shortcut: 'mod+shift+x' })
-const NEW_NOTE = command('note', { title: 'Create note', icon: FilePlus })
-const SEARCH = command('search', { title: 'Search vault', icon: Search })
-const SETTINGS = command('settings', { title: 'Open settings', icon: Settings })
-const THREE = [FILES, PLEX, separator(1), NEW_NOTE]
-const ALL = [FILES, PLEX, separator(1), NEW_NOTE, separator(2), SEARCH, SETTINGS]
+const PLEX = buildCommand('plex', {
+  title: 'Open plex graph',
+  icon: Waypoints,
+  shortcut: 'mod+shift+x',
+})
+const NEW_NOTE = buildCommand('note', { title: 'Create note', icon: FilePlus })
+const SEARCH = buildCommand('search', { title: 'Search vault', icon: Search })
+const SETTINGS = buildCommand('settings', { title: 'Open settings', icon: Settings })
+const THREE = [FILES, PLEX, buildSeparator(1), NEW_NOTE]
+const ALL = [FILES, PLEX, buildSeparator(1), NEW_NOTE, buildSeparator(2), SEARCH, SETTINGS]
 
 const createChip = (text: string): FunctionalComponent =>
   markRaw(() =>
@@ -148,8 +153,8 @@ export const LongVaultName: Story = {
   args: { vaults: named(LONG) },
   play: async ({ canvasElement }) => {
     await expect(title(canvasElement).textContent).toContain(LONG)
-    const close = canvasElement.querySelector('[data-control="close"]')!.getBoundingClientRect()
-    await expect(close.right).toBeLessThanOrEqual(canvasElement.getBoundingClientRect().right)
+    const close = canvasElement.querySelector('[data-control="close"]')!
+    await expect(await getVisibleFraction(close, canvasElement)).toBe(1)
     await expect(getShownIds(canvasElement)).toStrictEqual(['files', 'plex', 'note'])
     await expect(getShownChips(canvasElement)).toStrictEqual(['2 active'])
   },
@@ -202,8 +207,8 @@ export const ViewsHiddenFromTheEdge: Story = {
     await userEvent.click(canvasElement.querySelector('[data-title-bar-more]')!)
     const entries = await getPage(canvasElement).findAllByRole('menuitem')
     await expect(entries).toHaveLength(5)
-    const close = canvasElement.querySelector('[data-control="close"]')!.getBoundingClientRect()
-    await expect(close.right).toBeLessThanOrEqual(canvasElement.getBoundingClientRect().right)
+    const close = canvasElement.querySelector('[data-control="close"]')!
+    await expect(await getVisibleFraction(close, canvasElement)).toBe(1)
   },
 }
 
@@ -225,11 +230,10 @@ export const PopoverBelowTheBar: Story = {
       if (!found) throw new Error('the popover is not drawn')
       return found
     })
-    const bar = canvasElement.querySelector('[data-title-bar]')!.getBoundingClientRect()
-    const box = popover.getBoundingClientRect()
-    const y = box.bottom - box.height / 4
-    await expect(y).toBeGreaterThan(bar.bottom)
-    const topmost = canvasElement.ownerDocument.elementFromPoint(box.left + box.width / 2, y)
+    const bar = canvasElement.querySelector('[data-title-bar]')!
+    const { clientX } = getPointerPosition(popover)
+    const { clientY } = getPointerPosition(bar, 0.5, 1)
+    const topmost = canvasElement.ownerDocument.elementFromPoint(clientX, clientY + 4)
     await expect(topmost).toBe(popover)
   },
 }
@@ -248,8 +252,8 @@ export const Submenu: Story = {
   args: {
     commands: [
       FILES,
-      separator(1),
-      submenu('tide.new', [NEW_NOTE, command('deck', { title: 'Create deck' })], {
+      buildSeparator(1),
+      submenu('tide.new', [NEW_NOTE, buildCommand('deck', { title: 'Create deck' })], {
         icon: FilePlus,
       }),
     ],
@@ -307,8 +311,12 @@ export const NativeMacControls: Story = {
 export const TooltipOfACommand: Story = {
   play: async ({ canvasElement }) => {
     const files = canvasElement.querySelector('[data-title-bar-command="org.example.tide:files"]')!
-    await expect(files.getAttribute('title')).toBe('Open file tree (Ctrl+Shift+E)')
+    await expect(files.getAttribute('title')).toBeNull()
     await expect(files.getAttribute('aria-label')).toBe('Open file tree')
+    await userEvent.hover(files)
+    await expect(getPage(canvasElement).getByRole('tooltip')).toHaveTextContent(
+      'Open file tree (Ctrl+Shift+E)',
+    )
   },
 }
 
@@ -387,5 +395,39 @@ export const NothingFound: Story = {
     await userEvent.keyboard('zzz')
     await expect(await page.findByRole('status')).toBeTruthy()
     await expect(page.queryAllByRole('option')).toHaveLength(0)
+  },
+}
+
+const PHYSICS: VaultSummary = { id: 'physics', name: 'Physics' }
+
+/** The bar of the window over the vault of physics notes, its list of vaults open. */
+export const InTheWindow: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    frame: { place: 'title-bar', notePath: 'Physics/Carnot cycle.md' },
+    screenshot: [{ name: 'title-bar' }],
+  },
+  args: {
+    vaults: {
+      vaults: [
+        PHYSICS,
+        { id: 'sanskrit', name: 'Sanskrit' },
+        { id: 'reading', name: 'Reading notes' },
+      ],
+      current: PHYSICS,
+    },
+    platform: 'linux',
+    buttons: 'mac',
+    commands: ALL,
+    status: [TASKS, STATS, UPDATE],
+  },
+  render: (args) => ({
+    components: { TitleBar },
+    setup: () => ({ args }),
+    template: '<TitleBar v-bind="{ ...args, width: undefined }" />',
+  }),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(title(canvasElement))
+    await expect(await getPage(canvasElement).findAllByRole('option')).toHaveLength(3)
   },
 }

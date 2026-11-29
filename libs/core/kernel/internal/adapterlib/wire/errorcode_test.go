@@ -9,10 +9,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 
@@ -84,6 +84,10 @@ func TestWhichErrorCodeAWritesErrorIs(t *testing.T) {
 		"a whole note returned as prose": {
 			fmt.Errorf("Old.md: %w", edit.ErrBodyUnwritable),
 			v1.ErrorCode_ERROR_CODE_BODY_UNWRITABLE, true,
+		},
+		"a file the vault lists and does not hold": {
+			fmt.Errorf("read Book.pdf: %w", vault.ErrFileAbsent),
+			v1.ErrorCode_ERROR_CODE_FILE_ABSENT, true,
 		},
 		"a file the vault leaves alone": {
 			fmt.Errorf("Old.png: %w", edit.ErrNotANote),

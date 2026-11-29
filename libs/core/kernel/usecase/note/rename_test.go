@@ -15,15 +15,15 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 )
 
 func (c changeFixture) rename() note.Rename {
-	return note.NewRename(c.moveDeps(), c.move(), note.OpenGate{})
+	return note.NewRename(c.moveDeps(), c.move(), nil)
 }
 
 func (c changeFixture) moveApartDeps() note.MoveDeps {
@@ -34,7 +34,7 @@ func (c changeFixture) moveApartDeps() note.MoveDeps {
 
 func (c changeFixture) renameApart() note.Rename {
 	deps := c.moveApartDeps()
-	return note.NewRename(deps, note.NewMove(deps), note.OpenGate{})
+	return note.NewRename(deps, note.NewMove(deps), nil)
 }
 
 func (c changeFixture) title(t *testing.T, path string) string {
@@ -224,7 +224,7 @@ func TestARenamedNoteIsStillReachedByTheLinksThatNameIt(t *testing.T) {
 			if err != nil {
 				t.Fatalf("the rename failed: %v", err)
 			}
-			if !domain.IsNameable(domain.Basename(renamed.Path)) {
+			if !domain.IsNameable(domain.GetBasename(renamed.Path)) {
 				t.Fatalf("no link can be written by the name of %q", renamed.Path)
 			}
 
@@ -345,7 +345,7 @@ func TestRename_ReturnsMoveWhenFollowUpFails(t *testing.T) {
 		Links: c.db.NoteQueries(), Names: c.db.NoteQueries(),
 		Sources: sulking{SourceRepository: c.db.Sources(), moveError: sulk}, Index: c.index, Now: testsupport.NewClock(),
 	}
-	rename := note.NewRename(deps, note.NewMove(deps), note.OpenGate{})
+	rename := note.NewRename(deps, note.NewMove(deps), nil)
 
 	renamed, err := rename.Execute(t.Context(), c.vault, "Old.md", "Entropy")
 	if !errors.Is(err, sulk) {
@@ -488,7 +488,7 @@ func TestOnlyAMissingNoteIsNamedAsOne(t *testing.T) {
 func TestRemovingReturnsWhenThereIsNoSuchNote(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Old.md": "# Old\n"})
-	remove := note.NewRemove(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), c.db.Sources(), c.db.Sources(), c.index, note.OpenGate{})
+	remove := note.NewRemove(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), c.db.Sources(), c.db.Sources(), c.index, nil)
 
 	if _, err := remove.Execute(t.Context(), c.vault, "Missing.md"); !errors.Is(err, edit.ErrNoNote) {
 		t.Errorf("want ErrNoNote, got %v", err)
@@ -518,7 +518,7 @@ func TestARenamedNoteIsFoundByItsNewName(t *testing.T) {
 				t.Errorf("the vault shows the note as %q", got)
 			}
 
-			found, err := c.db.NoteQueries().GetNamedPaths(t.Context(), c.vault.ID, "Entropy")
+			found, err := c.db.NoteQueries().ListNamedPaths(t.Context(), c.vault.ID, "Entropy")
 			if err != nil {
 				t.Fatal(err)
 			}

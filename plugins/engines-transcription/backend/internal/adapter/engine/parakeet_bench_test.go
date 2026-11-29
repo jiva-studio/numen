@@ -9,9 +9,9 @@ import (
 
 // A run of encoder frames decoded through the Parakeet predictor and joiner.
 func BenchmarkParakeetGreedyLoop(b *testing.B) {
-	cfg := settings.Defaults()
+	cfg := settings.NewDefaultConfig()
 	cfg.ShouldDownload = false
-	delta, err := Open(b.Context(), NewRuntime(), cfg)
+	delta, err := Open(b.Context(), NewRuntime(), cfg, nil)
 	if err != nil {
 		b.Skipf("parakeet models not available: %v", err)
 	}
@@ -42,9 +42,9 @@ func BenchmarkParakeetGreedyLoop(b *testing.B) {
 
 // A run of audio cut by the segmenter, scored through Silero VAD.
 func BenchmarkSileroVAD(b *testing.B) {
-	cfg := settings.Defaults()
+	cfg := settings.NewDefaultConfig()
 	cfg.ShouldDownload = false
-	delta, err := Open(b.Context(), NewRuntime(), cfg)
+	delta, err := Open(b.Context(), NewRuntime(), cfg, nil)
 	if err != nil {
 		b.Skipf("silero VAD model not available: %v", err)
 	}

@@ -3,7 +3,7 @@
  */
 import { runInBackground } from '@numen/ui'
 import type { useVaults } from '@/entities/vault'
-import { formatError, type Caught } from '@/shared/api/errors'
+import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createAppStart } from './createAppStart'
 import { createAppStop } from './createAppStop'
@@ -12,7 +12,11 @@ import type { createPluginStart } from './createPluginStart'
 
 export interface WindowBootstrapDeps {
   readonly vaults: Pick<ReturnType<typeof useVaults>, 'loadVaults'>
-  readonly settings: { start(): Promise<void>; close(): void }
+  readonly settings: {
+    start(): Promise<void>
+    close(): void
+    readonly editorTokens: { start(): () => void }
+  }
   readonly window: { start(): Promise<void>; close(): void }
   readonly editing: { readonly fileFlush: { start(): Promise<void> }; close(): void }
   readonly tabLinkSession: { start(): Promise<void>; close(): void }
@@ -23,12 +27,17 @@ export interface WindowBootstrapDeps {
 
 export function createWindowBootstrap(deps: WindowBootstrapDeps) {
   const { vaults, settings, window, editing, layout, plugins, writeMessage } = deps
-  const reportError = (error: Caught) =>
+  const reportError = (error: unknown) =>
     writeMessage(`The window did not start cleanly: ${formatError(error)}`, 'error')
 
-  const started = createAppStart({
+  let stopEditorTokens = (): void => undefined
+  const appStart = createAppStart({
     loadVaults: () => vaults.loadVaults(),
-    startSettings: () => settings.start(),
+    startSettings: async () => {
+      await settings.start()
+      stopEditorTokens()
+      stopEditorTokens = settings.editorTokens.start()
+    },
     startLayout: layout.start,
     startPlugins: plugins.start,
     waitForInterfacePlugins: plugins.waitForInterface,
@@ -51,9 +60,12 @@ export function createWindowBootstrap(deps: WindowBootstrapDeps) {
     },
     closeEditing: () => editing.close(),
     closeTabs: layout.close,
-    closeSettings: () => settings.close(),
+    closeSettings: () => {
+      stopEditorTokens()
+      settings.close()
+    },
     closePlugins: plugins.close,
     reportError,
   })
-  return started
+  return appStart
 }

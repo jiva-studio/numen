@@ -42,16 +42,26 @@ go_rules: &go_rules
   - .github/actions/install-golangci-lint/**
   - .github/actions/govulncheck/**
 protocol_lib: &protocol_lib
-  - libs/core/protocol/**
+  - libs/shared/protocol/**
 atomicfile_lib: &atomicfile_lib
-  - libs/atomicfile/**
+  - libs/shared/atomicfile/**
 notes_lib: &notes_lib
-  - libs/note/**
+  - libs/shared/note/**
 core_lib: &core_lib
   - libs/core/kernel/**
   - libs/plugin/catalog/**
 sdk_go_lib: &sdk_go_lib
   - libs/plugin/sdk-go/**
+shared_go_lib: &shared_go_lib
+  - libs/shared/**
+rerank_lib: &rerank_lib
+  - libs/shared/rerank/**
+identity_lib: &identity_lib
+  - libs/shared/identity/**
+syncprotocol_lib: &syncprotocol_lib
+  - libs/shared/syncprotocol/**
+result_lib: &result_lib
+  - libs/shared/result/**
 sdk_ts_lib: &sdk_ts_lib
   - libs/plugin/sdk-ts/**
 ui_lib: &ui_lib
@@ -70,6 +80,8 @@ go_base: &go_base
   - *go_workspace
   - *go_rules
   - *protocol_lib
+  - *rerank_lib
+  - *identity_lib
   - *atomicfile_lib
   - *notes_lib
   - *core_lib
@@ -86,6 +98,7 @@ plugins_all: &plugins_all
   - *atomicfile_lib
   - *notes_lib
   - *sdk_go_lib
+  - *shared_go_lib
   - *sdk_ts_lib
   - *ui_lib
   - .github/actions/build-ui/**
@@ -96,7 +109,7 @@ plugins_all: &plugins_all
 
 # ---------------------------------------------------------------- Go
 
-core:
+core: &core
   - *go_base
   - *node_lock
   - tests/vault/**
@@ -104,6 +117,10 @@ core:
   - tools/build-plugin-index/**
   - tools/checks/structure/go/**
   - '!**/*.md'
+# The Go structure checks read the core and the Go code of every plugin backend.
+structure:
+  - *core
+  - plugins/*/backend/**
 atomicfile:
   - *atomicfile_lib
   - .github/workflows/go.yml
@@ -113,6 +130,8 @@ protocol:
   - *go_workspace
   - *node_lock
   - *protocol_lib
+  - *rerank_lib
+  - *syncprotocol_lib
   - .github/workflows/go.yml
   - '!**/*.md'
 sdk_go:
@@ -120,9 +139,18 @@ sdk_go:
   - *go_workspace
   - *go_rules
   - *protocol_lib
+  - *rerank_lib
+  - *identity_lib
   - *atomicfile_lib
   - *notes_lib
   - *sdk_go_lib
+  - .github/workflows/go.yml
+  - '!**/*.md'
+shared_go:
+  - *ci_router
+  - *go_workspace
+  - *go_rules
+  - *shared_go_lib
   - .github/workflows/go.yml
   - '!**/*.md'
 desktop:
@@ -138,6 +166,11 @@ desktop:
 mobile:
   - *go_base
   - apps/mobile/bind/**
+  - apps/mobile/cmd/**
+  - plugins/tools-updater/*.go
+  - plugins/tools-updater/manifest.json
+  - plugins/tools-updater/go.mod
+  - plugins/tools-updater/backend/**
   - apps/mobile/*.go
   - apps/mobile/go.mod
   - apps/mobile/go.sum
@@ -151,9 +184,6 @@ ui:
   - *ts_config
   - *ui_lib
   - .github/actions/build-ui/**
-  - .github/actions/setup-playwright/**
-  - .github/actions/cache-apt/**
-  - .github/scripts/apt-retry.sh
   - .github/workflows/frontend.yml
   - '!**/*.md'
 desktop_fe:
@@ -161,15 +191,13 @@ desktop_fe:
   - *node_lock
   - *ts_config
   - *protocol_lib
+  - *result_lib
   - *sdk_ts_lib
   - *ui_lib
   - *shell_lib
   - *client_lib
   - *host_lib
   - .github/actions/build-ui/**
-  - .github/actions/setup-playwright/**
-  - .github/actions/cache-apt/**
-  - .github/scripts/apt-retry.sh
   - .github/workflows/frontend.yml
   - apps/desktop/editor/**
   - apps/desktop/flashcards/**
@@ -183,6 +211,7 @@ mobile_fe:
   - *node_lock
   - *ts_config
   - *protocol_lib
+  - *result_lib
   - *ui_lib
   - *client_lib
   - .github/actions/build-ui/**
@@ -205,12 +234,10 @@ plugin_stories:
   - *node_lock
   - tsconfig.base.json
   - *protocol_lib
+  - *result_lib
   - *sdk_ts_lib
   - *ui_lib
   - .github/actions/build-ui/**
-  - .github/actions/setup-playwright/**
-  - .github/actions/cache-apt/**
-  - .github/scripts/apt-retry.sh
   - .github/workflows/plugins.yml
   - plugins/*/frontend/**
   - tools/ci-stories/**
@@ -244,7 +271,7 @@ docs:
   - *docs_sources
   - .github/actions/deploy-bunny/**
   - .github/workflows/docs.yml
-# The story names the manual and the landing page hold, and the trees they are held against.
+# The manual's generated pages, and the screenshots the stories declare with the files they write.
 references:
   - *ci_router
   - *node_lock
@@ -253,9 +280,11 @@ references:
   - libs/ui/components/src/**
   - libs/ui/workbench/src/**
   - apps/desktop/flashcards/src/**
+  - apps/landing/src/assets/**
+  - plugins/*/screenshots/**
   - plugins/themes-presets/themes/**
   - tools/ci-stories/**
-  - apps/landing/tools/**
+  - tools/shoot/**
 
 # ---------------------------------------------------------------- Repository
 
@@ -304,12 +333,6 @@ workflows:
   - *ci_router
   - *node_lock
   - .github/**
-gradle:
-  - *ci_router
-  - .github/workflows/checks.yml
-  - '**/gradle/wrapper/**'
-  - '**/gradlew'
-  - '**/gradlew.bat'
 staging:
   - *ci_router
   - .github/workflows/checks.yml
@@ -320,7 +343,10 @@ mutation_tool:
   - *ci_router
   - .github/workflows/checks.yml
   - tools/ci-mutation/**
+  - tools/ci-coverage/**
+  - tools/shared/plugin-quality.mjs
   - .github/workflows/mutation.yml
+  - .github/workflows/coverage.yml
 
 # Every changed file, for the end-to-end selection.
 files:

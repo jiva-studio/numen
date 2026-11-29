@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
 import { interpolatePlex } from './interpolate'
-import { easeOut } from './math'
-import { MIDDLE } from './edges/routing'
+import { computeEaseOut } from './math'
+import { MIDDLE } from './edges/positions'
 import { ARROW_LENGTH, getHeading, getLength, createPointOnCurve } from '../edge'
 import type { PlexFrame } from '../frame'
 import type { PlexGraph } from '../../../types'
@@ -161,21 +161,47 @@ describe('a node that is only in one picture', () => {
     expect([...ids].sort()).toStrictEqual(['a', 'a1', 'a2', 'a3', 'b', 'c', 'focus', 'up'])
   })
 
-  it('holds a new node invisible until the picture has begun to settle', () => {
-    expect(node(interpolatePlex(from, to, 0.1), 'a1').opacity).toBe(0)
-    expect(node(interpolatePlex(from, to, 0.9), 'a1').opacity).toBeGreaterThan(0.5)
-    expect(node(to, 'a1').opacity).toBe(1)
+  it('shows a new node fully opaque from the first frame', () => {
+    expect(node(interpolatePlex(from, to, 0.01), 'a1').opacity).toBe(1)
+    expect(node(interpolatePlex(from, to, 0.5), 'a1').opacity).toBe(1)
   })
 
-  it('keeps a departing node where it was and fades it out early', () => {
-    const early = node(interpolatePlex(from, to, 0.1), 'b')
-    const late = node(interpolatePlex(from, to, 0.6), 'b')
-    const original = node(from, 'b')
+  it('starts a new node at the size of the chosen node and grows it to its own', () => {
+    const wide: PlexFrame = {
+      ...from,
+      nodes: from.nodes.map((n) => (n.id === 'a' ? { ...n, width: 300, height: 60 } : n)),
+    }
+    const source = node(wide, 'a')
+    const end = node(to, 'a1')
+    const early = node(interpolatePlex(wide, to, 0.001), 'a1')
+    const middle = node(interpolatePlex(wide, to, 0.5), 'a1')
 
-    expect(early.x).toBe(original.x)
-    expect(early.y).toBe(original.y)
-    expect(early.opacity).toBeGreaterThan(0)
-    expect(late.opacity).toBe(0)
+    expect(early.width).toBeCloseTo(source.width, 0)
+    expect(early.height).toBeCloseTo(source.height, 0)
+    expect(middle.width).toBeCloseTo((source.width + end.width) / 2)
+    expect(middle.height).toBeCloseTo((source.height + end.height) / 2)
+  })
+
+  it('travels a departing node towards the new centre and fades it out on the way', () => {
+    const original = node(from, 'b')
+    const centre = node(to, 'a')
+    const middle = node(interpolatePlex(from, to, 0.5), 'b')
+
+    expect(middle.x).toBeCloseTo((original.x + centre.x) / 2)
+    expect(middle.y).toBeCloseTo((original.y + centre.y) / 2)
+    expect(middle.opacity).toBeGreaterThan(0)
+    expect(middle.opacity).toBeLessThan(1)
+    expect(node(interpolatePlex(from, to, 0.001), 'b').opacity).toBeCloseTo(1, 1)
+    expect(node(interpolatePlex(from, to, 0.999), 'b').opacity).toBeCloseTo(0, 1)
+  })
+
+  it('takes a departing node to the middle when the new picture has no centre', () => {
+    const headless: PlexFrame = { ...to, nodes: to.nodes.filter((n) => n.relation !== 'focus') }
+    const original = node(from, 'b')
+    const middle = node(interpolatePlex(from, headless, 0.5), 'b')
+
+    expect(middle.x).toBeCloseTo(original.x / 2)
+    expect(middle.y).toBeCloseTo(original.y / 2)
   })
 
   it('releases a departing node once the movement is over', () => {
@@ -235,19 +261,17 @@ describe('the title a line carries while the picture moves', () => {
   it('holds the way round the words are read', () => {
     const resolved = new Map(to.edges.map((edge) => [getEdgeKey(edge), edge.titles[0]!.heading]))
 
-    // A child promoted to the focus swings its edge across the page, and
-    // halfway over it runs the other way round from the way it ends.
-    const swung = interpolatePlex(from, to, 0.5).edges.find((e) => e.to === 'a')!
-    expect(swung.titles[0]!.heading).toBe('along')
-    expect(getHeading(swung, MIDDLE)).toBe('against')
-
+    // A line swings across the page as the focus moves, and somewhere on the way it runs the other way round from the way it ends.
+    let isSwung = false
     for (let t = 0.05; t < 1; t += 0.05) {
       for (const edge of interpolatePlex(from, to, t).edges) {
         const heading = resolved.get(getEdgeKey(edge))
         if (heading === undefined) continue
+        if (getHeading(edge, MIDDLE) !== heading) isSwung = true
         expect(edge.titles[0]!.heading, `${getEdgeKey(edge)} at ${t.toFixed(2)}`).toBe(heading)
       }
     }
+    expect(isSwung).toBe(true)
   })
 
   it('holds the words a settled line was cut to', () => {
@@ -289,7 +313,7 @@ describe('the title a line carries while the picture moves', () => {
         },
         {
           measureLabel: measureLabelWidth,
-          options: { viewport: { width: 900, height: 800 }, spread: 1 },
+          options: { viewport: { width: 900, height: 800 } },
         },
       )
 
@@ -300,12 +324,18 @@ describe('the title a line carries while the picture moves', () => {
         { id: 'a4', title: 'A four', relation: 'child' },
         { id: 'a5', title: 'A five', relation: 'child' },
         { id: 'a6', title: 'A six', relation: 'child' },
+        { id: 'a7', title: 'A seven', relation: 'child' },
+        { id: 'a8', title: 'A eight', relation: 'child' },
+        { id: 'a9', title: 'A nine', relation: 'child' },
       ],
       edges: [
         ...after.edges,
         { from: 'a', to: 'a4' },
         { from: 'a', to: 'a5' },
         { from: 'a', to: 'a6' },
+        { from: 'a', to: 'a7' },
+        { from: 'a', to: 'a8' },
+        { from: 'a', to: 'a9' },
       ],
     }
 
@@ -335,6 +365,7 @@ describe('the title a line carries while the picture moves', () => {
               ...edge,
               titles: [
                 {
+                  record: 0,
                   anchor: 0.5,
                   heading: 'against' as const,
                   side: 0,
@@ -407,20 +438,20 @@ describe('a frame is decided by its inputs and nothing else', () => {
 })
 
 describe('the shape of the movement is a setting', () => {
-  it('lets a caller say when an arrival starts to show', () => {
+  it('lets a caller say when the line of an arrival starts to show', () => {
     const early = interpolatePlex(from, to, { progress: 0.2, motion: { arriveAfter: 0 } })
     const late = interpolatePlex(from, to, { progress: 0.2, motion: { arriveAfter: 0.9 } })
 
-    expect(node(early, 'a1').opacity).toBeGreaterThan(0)
-    expect(node(late, 'a1').opacity).toBe(0)
+    expect(early.edges.find((e) => e.to === 'a1')!.opacity).toBeGreaterThan(0)
+    expect(late.edges.find((e) => e.to === 'a1')!.opacity).toBe(0)
   })
 
-  it('lets a caller say when a departure has finished going', () => {
+  it('lets a caller say when the line of a departure has finished going', () => {
     const brief = interpolatePlex(from, to, { progress: 0.3, motion: { leaveBefore: 0.2 } })
     const lingering = interpolatePlex(from, to, { progress: 0.3, motion: { leaveBefore: 0.9 } })
 
-    expect(node(brief, 'b').opacity).toBe(0)
-    expect(node(lingering, 'b').opacity).toBeGreaterThan(0)
+    expect(brief.edges.find((e) => e.to === 'b')!.opacity).toBe(0)
+    expect(lingering.edges.find((e) => e.to === 'b')!.opacity).toBeGreaterThan(0)
   })
 })
 
@@ -452,18 +483,18 @@ describe('a line whose ends swap', () => {
 
 describe('the easing', () => {
   it('starts and ends where it should', () => {
-    expect(easeOut(0)).toBe(0)
-    expect(easeOut(1)).toBe(1)
+    expect(computeEaseOut(0)).toBe(0)
+    expect(computeEaseOut(1)).toBe(1)
   })
 
   it('covers most of the distance early, so the end is the slow part', () => {
-    expect(easeOut(0.5)).toBeGreaterThan(0.75)
-    expect(easeOut(0.9)).toBeGreaterThan(0.99)
+    expect(computeEaseOut(0.5)).toBeGreaterThan(0.75)
+    expect(computeEaseOut(0.9)).toBeGreaterThan(0.99)
   })
 
   it('never goes backwards', () => {
     for (let t = 0; t < 1; t += 0.05) {
-      expect(easeOut(t + 0.05)).toBeGreaterThanOrEqual(easeOut(t))
+      expect(computeEaseOut(t + 0.05)).toBeGreaterThanOrEqual(computeEaseOut(t))
     }
   })
 })

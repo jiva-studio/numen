@@ -8,8 +8,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ref, type Component } from 'vue'
 import { createPlexTab, type PlexTabState, type PlexTabDeps } from './usePlexTab'
-import type { CommandTarget, SlotCommand, SlotItem } from '@numen/plugin-sdk'
-import { usePlexView as viewing, type PlexView } from './usePlexView'
+import type { CommandTarget, JsonValue, SlotCommand, SlotItem } from '@numen/plugin-sdk'
+import { usePlexView as viewing } from './usePlexView'
 import { WORDS as words } from '../words'
 import {
   createLine,
@@ -19,11 +19,11 @@ import {
   type Types,
   type RelatedNoteInput,
 } from '../fixtures'
-import type { NoteHeading, NoteRelation, PathRename } from '../types'
+import type { NoteRelation, PathRename, PlexView } from '../types'
 import { getRenamedPath } from '@numen/plugin-sdk'
 import { createMockPluginContext } from '@numen/plugin-sdk/testing'
-import { getDefaultLook, readLook } from './look'
-import { getDefaultNames } from './names'
+import { getDefaultLook } from '../fixtures/settings'
+import { readLook } from './look'
 
 /** The icons the window draws a declared command and a note of a declared type with. */
 const SHARE_ICON: Component = { name: 'ShareIcon', render: () => null }
@@ -62,14 +62,13 @@ const NODE_MENU: readonly SlotItem[] = [
 interface DepsOverrides {
   readonly window?: Partial<PlexTabDeps['window']>
   readonly menu?: Partial<PlexTabDeps['menu']>
-  readonly notes?: Partial<PlexTabDeps['notes']>
+  readonly searchNames?: PlexTabDeps['searchNames']
 }
 
 const createDeps = (editor: PlexTabDeps['editor'], overrides: DepsOverrides = {}): PlexTabDeps => ({
   editor,
   tabId: 'plex:1',
   look: getDefaultLook(),
-  names: getDefaultNames(),
   creatable: ['parent', 'child', 'jump'],
   window: {
     isReady: ref(true),
@@ -87,12 +86,7 @@ const createDeps = (editor: PlexTabDeps['editor'], overrides: DepsOverrides = {}
     runCommand: async () => '',
     ...overrides.menu,
   },
-  notes: {
-    isNesting: ref(true),
-    headings: ref(6),
-    readHeadings: async () => new Map(),
-    ...overrides.notes,
-  },
+  ...(overrides.searchNames ? { searchNames: overrides.searchNames } : {}),
 })
 
 const tab = (
@@ -100,6 +94,7 @@ const tab = (
   relatedNotes: readonly RelatedNoteInput[] = [],
   takes = true,
   types: Types = {},
+  settings: Record<string, JsonValue> = {},
 ) => {
   const plex = viewOn(targetPath, relatedNotes, types)
   const vault = createVault(takes)
@@ -112,25 +107,17 @@ const tab = (
   const dragging = ref<readonly string[]>([])
   /** The path the window answers a run of the command that makes a note with, which a test empties. */
   const created = ref('Untitled note 1.md')
-  /** Every note shown on a line of its own prose. */
-  const entered: [string, number][] = []
-  /** The sections each note is divided into, set per test. */
-  const divides = ref<ReadonlyMap<string, readonly NoteHeading[]>>(new Map())
-  /** Whether a node nests the headings of its note, which a test turns. */
-  const isNesting = ref(true)
-  /** Every query the vault received about note contents. */
-  const requestedHeadings: (readonly string[])[] = []
   const deps: PlexTabDeps = {
     editor: vault.editor,
     tabId: 'plex:1',
-    look: getDefaultLook(),
-    names: getDefaultNames(),
+    look: readLook(
+      createMockPluginContext({ pluginId: 'md.numen.views.plex.graph', initialSettings: settings }),
+    ),
     creatable: ['parent', 'child', 'jump'],
     window: {
       isReady: ref(true),
       openNote: (path, options) => {
         openedCalls.push([path, options?.title ?? '', options?.showing ?? 'current'])
-        if (options?.line !== undefined) entered.push([path, options.line])
       },
       getNoteIcon: (tabKind) => (tabKind === 'sample' ? SAMPLE_ICON : null),
       openingPath: ref('Opening.md'),
@@ -149,15 +136,6 @@ const tab = (
         return id === 'app:note.create' ? created.value : ''
       },
     },
-    notes: {
-      isNesting,
-      headings: ref(6),
-      // The vault answers only for the notes it was queried about.
-      readHeadings: async (paths) => {
-        requestedHeadings.push(paths)
-        return new Map([...divides.value].filter(([path]) => paths.includes(path)))
-      },
-    },
   }
   const state = createPlexTab(plex.view, deps)
   /** The label of a note in the graph, which a gesture on it carries. */
@@ -170,10 +148,6 @@ const tab = (
     went: plex.went,
     ...vault,
     opened: openedCalls,
-    entered,
-    divides,
-    isNesting,
-    requestedHeadings,
     requested: request,
     requestLog: request,
     ran,
@@ -259,7 +233,7 @@ describe('the menu on a node', () => {
       ['org.example.sample/command/app:file.remove', '2'],
     ])
     expect(one.menuTargets).toStrictEqual([
-      { path: 'Child.md', title: 'Child', isFolder: false, others: [], tab: '' },
+      { path: 'Child.md', title: 'Child', isFolder: false, others: [], tab: '', noteType: 'note' },
     ])
     one.state.menu.chooseMenuItem('constructor')
     one.state.menu.openMenu(createMenuRequest(one.node('Child.md')))
@@ -319,8 +293,7 @@ describe('a plex drawing nothing', () => {
       here: ref(''),
       error: ref(''),
       go: async () => undefined,
-      followMoves: () => undefined,
-      close: () => undefined,
+      lifecycle: { followMoves: () => undefined, close: () => undefined },
     }
     return createPlexTab(view as unknown as PlexView, createDeps(createVault().editor, overrides))
   }
@@ -351,6 +324,26 @@ describe('a plex drawing nothing', () => {
 
   it('is not an empty vault once the plex relies on a note', () => {
     expect(tab('Root.md').state.canvas.empty.value).toBe(false)
+  })
+})
+
+describe('the note a plex without notes creates', () => {
+  it('is made in the vault root and shown', async () => {
+    const one = tab('Root.md')
+
+    await one.state.menu.makeNote()
+
+    expect(one.ran).toStrictEqual([['app:note.create', '', '']])
+    expect(one.went).toStrictEqual(['Untitled note 1.md'])
+  })
+
+  it('shows nothing where the run made no note', async () => {
+    const one = tab('Root.md')
+    one.created.value = ''
+
+    await one.state.menu.makeNote()
+
+    expect(one.went).toStrictEqual([])
   })
 })
 
@@ -440,6 +433,42 @@ describe('the picture', () => {
     expect(state.canvas.picture.value).toBeNull()
     // Nothing is drawn, so nothing can be dragged onto it.
     expect(state.canvas.dragged.value).toStrictEqual([])
+  })
+})
+
+describe('a node of an earlier picture that is still on the screen', () => {
+  it('answers the note it was drawn for after the plex has moved on twice', async () => {
+    const plex = tab('Root.md', ['Heat.md'])
+    const heat = plex.node('Heat.md')
+
+    await plex.state.canvas.view.go('Other.md')
+    await settle()
+    await plex.state.canvas.view.go('Another.md')
+    await settle()
+
+    expect(heat).not.toBe('')
+    expect(plex.state.canvas.widgets.getPath(heat)).toBe('Heat.md')
+  })
+})
+
+describe('the board given to the views of its slots', () => {
+  it('names the board by its tab and follows the note in front of it', async () => {
+    const plex = tab('Root.md', ['Heat.md'])
+    const { board } = plex.state.canvas.widgets
+
+    await plex.state.canvas.view.go('Other.md')
+    await settle()
+
+    expect([board.key, board.here.value]).toStrictEqual(['plex:1', 'Other.md'])
+  })
+
+  it('moves the board to a note when go is called', async () => {
+    const plex = tab('Root.md', ['Heat.md'])
+
+    plex.state.canvas.widgets.board.go('Heat.md')
+    await settle()
+
+    expect(plex.state.canvas.widgets.board.here.value).toBe('Heat.md')
   })
 })
 
@@ -544,206 +573,6 @@ describe('what the picture draws a line to', () => {
   })
 })
 
-describe('the headings a node nests', () => {
-  /** One heading of a note, as the vault answers one. */
-  const heading = (text: string, line: number, level = 1): NoteHeading => ({ text, level, line })
-
-  it('are what the vault returned that note is divided into', async () => {
-    const one = tab('Root.md', ['Child.md'])
-    one.divides.value = new Map([['Child.md', [heading('Heat', 4), heading('Cold', 9, 2)]]])
-
-    await one.state.headings.readHeadings()
-
-    expect(one.state.headings.getHeadings(one.node('Child.md'))).toStrictEqual([
-      { id: '4', text: 'Heat', level: 1 },
-      { id: '9', text: 'Cold', level: 2 },
-    ])
-  })
-
-  it('are none for a node the vault returned nothing about', async () => {
-    const one = tab('Root.md', ['Child.md'])
-    one.divides.value = new Map([['Child.md', [heading('Heat', 4)]]])
-
-    await one.state.headings.readHeadings()
-
-    expect(one.state.headings.getHeadings(one.node('Root.md'))).toStrictEqual([])
-  })
-
-  it('are each named by the line it relies on', async () => {
-    const one = tab('Root.md')
-    one.divides.value = new Map([['Root.md', [heading('Heat', 12)]]])
-
-    await one.state.headings.readHeadings()
-
-    expect(
-      one.state.headings.getHeadings(one.node('Root.md')).map((heading) => heading.id),
-    ).toStrictEqual(['12'])
-  })
-
-  it('are requested for again once the plex remains somewhere else', async () => {
-    const one = tab('Root.md', ['Child.md'])
-    one.divides.value = new Map([['Other.md', [heading('Heat', 4)]]])
-
-    await one.state.canvas.view.go('Other.md')
-    await settle()
-
-    expect(one.state.headings.getHeadings(one.node('Other.md'))).toStrictEqual([
-      { id: '4', text: 'Heat', level: 1 },
-    ])
-  })
-
-  it('are what the question requested last returned, whatever order they land in', async () => {
-    // The first answer is held up until the second has settled, which is a
-    // change followed while a travel is still out.
-    const answers: ((target: ReadonlyMap<string, readonly NoteHeading[]>) => void)[] = []
-    const one = tab('Root.md')
-    const plex = createPlexTab(
-      one.state.canvas.view,
-      createDeps(createVault().editor, {
-        window: {
-          openingPath: ref('Root.md'),
-          readOpeningPath: async () => 'Root.md',
-        },
-        notes: {
-          readHeadings: () => new Promise((isDone) => answers.push(isDone)),
-        },
-      }),
-    )
-    const node = () => getNode(plex, 'Root')
-
-    // The graph queries once when built, and that response stays pending.
-    const request = answers.length
-    const reads = [plex.headings.readHeadings(), plex.headings.readHeadings()]
-    answers[request + 1]?.(new Map([['Root.md', [heading('Fresh', 2)]]]))
-    answers[request]?.(new Map([['Root.md', [heading('Stale', 1)]]]))
-    await Promise.all(reads)
-    await settle()
-
-    expect(plex.headings.getHeadings(node())).toStrictEqual([{ id: '2', text: 'Fresh', level: 1 }])
-  })
-
-  it('are none for every node while the setting is off', async () => {
-    const one = tab('Root.md', ['Child.md'])
-    one.divides.value = new Map([['Child.md', [heading('Heat', 4)]]])
-    await one.state.headings.readHeadings()
-    one.isNesting.value = false
-
-    expect(one.state.headings.getHeadings(one.node('Child.md'))).toStrictEqual([])
-    expect(one.state.headings.getHeadings(one.node('Root.md'))).toStrictEqual([])
-  })
-
-  it('are not requested of the vault at all while the setting is off', async () => {
-    const one = tab('Root.md', ['Child.md'])
-    one.isNesting.value = false
-    one.requestedHeadings.length = 0
-
-    await one.state.headings.readHeadings()
-
-    expect(one.requestedHeadings).toStrictEqual([])
-  })
-
-  it('are none for a note of a plugin type, whose headings are its own', async () => {
-    const one = tab('Root.md', ['Animals.md'], true, { 'Animals.md': 'sample' })
-    one.divides.value = new Map([['Animals.md', [heading('Vicuña', 4)]]])
-    one.requestedHeadings.length = 0
-
-    await one.state.headings.readHeadings()
-
-    expect(one.state.headings.getHeadings(one.node('Animals.md'))).toStrictEqual([])
-    expect(one.requestedHeadings).toStrictEqual([['Root.md']])
-  })
-
-  it('are none for a note of another plugin type', async () => {
-    const one = tab('Root.md', ['Animal.md'], true, { 'Animal.md': 'form' })
-    one.divides.value = new Map([['Animal.md', [heading('Front', 4)]]])
-    one.requestedHeadings.length = 0
-
-    await one.state.headings.readHeadings()
-
-    expect(one.state.headings.getHeadings(one.node('Animal.md'))).toStrictEqual([])
-    expect(one.requestedHeadings).toStrictEqual([['Root.md']])
-  })
-
-  it('are the headings of an ordinary note alongside them', async () => {
-    const one = tab('Root.md', ['Animals.md', 'Child.md'], true, {
-      'Animals.md': 'sample',
-    })
-    one.divides.value = new Map([['Child.md', [heading('Heat', 4)]]])
-
-    await one.state.headings.readHeadings()
-
-    expect(one.state.headings.getHeadings(one.node('Child.md'))).toStrictEqual([
-      { id: '4', text: 'Heat', level: 1 },
-    ])
-  })
-
-  it('are none for a note of a plugin type in focus, which is where the plex is standing', async () => {
-    const one = tab('Animals.md', [], true, { 'Animals.md': 'sample' })
-    one.divides.value = new Map([['Animals.md', [heading('Vicuña', 4)]]])
-    one.requestedHeadings.length = 0
-
-    await one.state.headings.readHeadings()
-
-    expect(one.state.headings.getHeadings(one.node('Animals.md'))).toStrictEqual([])
-    expect(one.requestedHeadings).toStrictEqual([])
-  })
-
-  it('are placed again once the setting is turned back on', async () => {
-    // Turning is the only user action; nothing else requests them again.
-    const one = tab('Root.md', ['Child.md'])
-    one.divides.value = new Map([['Child.md', [heading('Heat', 4)]]])
-
-    one.isNesting.value = false
-    await settle()
-    expect(one.state.headings.getHeadings(one.node('Child.md'))).toStrictEqual([])
-
-    one.isNesting.value = true
-    await settle()
-
-    expect(one.state.headings.getHeadings(one.node('Child.md'))).toStrictEqual([
-      { id: '4', text: 'Heat', level: 1 },
-    ])
-  })
-})
-
-describe('a heading of a node chosen', () => {
-  it('opens the note it remains in, and puts the keyboard on its line', () => {
-    const one = tab('Root.md')
-
-    one.state.nodes.openHeading(one.node('Root.md'), '12')
-
-    expect(one.opened).toStrictEqual([['Root.md', 'Root', 'current']])
-    expect(one.entered).toStrictEqual([['Root.md', 12]])
-  })
-
-  it('opens the note the node remains for, the focus being another one', () => {
-    const one = tab('Root.md', ['Child.md'])
-
-    one.state.nodes.openHeading(one.node('Child.md'), '7')
-
-    expect(one.opened).toStrictEqual([['Child.md', 'Child', 'current']])
-    expect(one.entered).toStrictEqual([['Child.md', 7]])
-  })
-
-  it('remains the plex where it stood', () => {
-    const one = tab('Root.md', ['Child.md'])
-
-    one.state.nodes.openHeading(one.node('Child.md'), '7')
-
-    expect(one.went).toStrictEqual([])
-    expect(one.state.canvas.view.here.value).toBe('Root.md')
-  })
-
-  it('opens nothing for a heading naming no line, which is the one standing for the rest', () => {
-    const one = tab('Root.md')
-
-    one.state.nodes.openHeading(one.node('Root.md'), '')
-
-    expect(one.opened).toStrictEqual([])
-    expect(one.entered).toStrictEqual([])
-  })
-})
-
 /** A note beside another: where it is located, and the note it comes through. */
 type RelatedNoteRow = readonly [path: string, relation: NoteRelation, through?: string]
 
@@ -765,20 +594,22 @@ const inVault = async (focus: string, initialRelatedNotes: readonly RelatedNoteR
   const ran: [string, string, string][] = []
 
   const view = viewing({
-    listRelatedNotes: async (path) => {
+    listRelatedNotes: async ([path = '']) => {
       request.push(path)
       if (pendingGate) await pendingGate
-      return {
-        focus: { path, title: getNoteTitle(path) },
-        focusType: 'note' as const,
-        related: relatedItems.map((one) => ({
-          path: one.path,
-          title: getNoteTitle(one.path),
-          type: 'note' as const,
-          relation: one.relation,
-        })),
-        connections: relatedItems.map((one) => createLine(path, one)),
-      }
+      return [
+        {
+          focus: { path, title: getNoteTitle(path) },
+          focusType: 'note' as const,
+          related: relatedItems.map((one) => ({
+            path: one.path,
+            title: getNoteTitle(one.path),
+            type: 'note' as const,
+            relation: one.relation,
+          })),
+          connections: relatedItems.map((one) => createLine(path, one)),
+        },
+      ]
     },
   })
   const state = createPlexTab(
@@ -1036,12 +867,6 @@ describe('a plex that travelled', () => {
     const nextNodeIds = one.picture()?.nodes.map((node) => node.id) ?? []
     expect(nextNodeIds).toHaveLength(2)
     expect(nextNodeIds.filter((id) => initialNodeIds.includes(id))).toStrictEqual([])
-
-    // A node is invalid after two navigations, so a drag on it issues no vault
-    // query.
-    await one.goToNote('Warm.md', ['Fire.md', 'child'])
-    for (const node of initialNodeIds) one.state.nodes.activate(node)
-    expect(one.requested.at(-1)).toBe('Warm.md')
   })
 
   it('calls a note that arrives back the navigation right after leaving what it always called it', async () => {
@@ -1057,7 +882,7 @@ describe('a plex that travelled', () => {
     expect(one.node('Root')).toBe(root)
   })
 
-  it('calls a note that stayed away two navigations something other than what it called it', async () => {
+  it('calls a note that stayed away two navigations what it called it, so a node still on the screen keeps its note', async () => {
     const one = await inVault('Root.md', [['Heat.md', 'child']])
     const before = one.node('Heat')
 
@@ -1065,7 +890,7 @@ describe('a plex that travelled', () => {
     await one.goToNote('Cold.md', ['Ice.md', 'child'])
     await one.goToNote('Root.md', ['Heat.md', 'child'])
 
-    expect(one.node('Heat')).not.toBe(before)
+    expect(one.node('Heat')).toBe(before)
   })
 
   it('does not cross a note that moved with an answer already on its way', async () => {
@@ -1095,9 +920,14 @@ describe('what a node remains for', () => {
       'Form.md': 'form',
     })
 
-    expect(one.state.headings.getType(one.node('Sample.md'))).toBe('sample')
-    expect(one.state.headings.getType(one.node('Form.md'))).toBe('form')
-    expect(one.state.headings.getType(one.node('Root.md'))).toBe('note')
+    const getTarget = (path: string) => {
+      one.state.menu.openMenu({ node: one.node(path), at: { x: 1, y: 2 }, opening: 'pointer' })
+      return one.menuTargets.at(-1)
+    }
+
+    expect(getTarget('Sample.md')?.noteType).toBe('sample')
+    expect(getTarget('Form.md')?.noteType).toBe('form')
+    expect(getTarget('Root.md')?.noteType).toBe('note')
   })
 
   it('is drawn with the icon of the tab kind the core chose for it, and a note it reports none for with none', () => {
@@ -1105,6 +935,38 @@ describe('what a node remains for', () => {
 
     expect(one.state.menu.getNodeIcon(one.node('Sample.md'))).toBe(SAMPLE_ICON)
     expect(one.state.menu.getNodeIcon(one.node('Root.md'))).toBeNull()
+  })
+})
+
+describe('a node that leaves the picture', () => {
+  it('keeps the icon of its tab kind while it travels to the new centre', async () => {
+    const one = tab('Root.md', ['Sample.md'], true, { 'Sample.md': 'sample' })
+    const sample = one.node('Sample.md')
+
+    await one.state.canvas.view.go('Other.md')
+
+    expect(one.state.canvas.picture.value?.nodes.map((node) => node.title)).not.toContain('Sample')
+    expect(one.state.menu.getNodeIcon(sample)).toBe(SAMPLE_ICON)
+  })
+
+  it('keeps the note type its menu passes on', async () => {
+    const one = tab('Root.md', ['Sample.md'], true, { 'Sample.md': 'sample' })
+    const sample = one.node('Sample.md')
+
+    await one.state.canvas.view.go('Other.md')
+    one.state.menu.openMenu({ node: sample, at: { x: 1, y: 2 }, opening: 'pointer' })
+
+    expect(one.menuTargets.at(-1)).toMatchObject({ path: 'Sample.md', noteType: 'sample' })
+  })
+
+  it('keeps the icon of a note whose file was moved while it was away', async () => {
+    const one = tab('Root.md', ['Sample.md'], true, { 'Sample.md': 'sample' })
+    const sample = one.node('Sample.md')
+    await one.state.canvas.view.go('Other.md')
+
+    one.state.nodes.followMoves([{ from: 'Sample.md', to: 'Moved.md' }])
+
+    expect(one.state.menu.getNodeIcon(sample)).toBe(SAMPLE_ICON)
   })
 })
 
@@ -1135,7 +997,7 @@ describe('quick-link popover from a node handle', () => {
     expect(one.state.quickLink.quickLink.value).toBeNull()
   })
 
-  it('creates new note and navigates to it when confirmed with title and navigation enabled', async () => {
+  it('creates a note and activates it by default', async () => {
     const one = tab('Root.md')
     const rootNode = one.node('Root.md')
     one.state.quickLink.openQuickLink({ from: rootNode, relation: 'child', at: { x: 100, y: 200 } })
@@ -1147,8 +1009,8 @@ describe('quick-link popover from a node handle', () => {
     expect(one.went).toEqual(['SubTopic.md'])
   })
 
-  it('joins existing note and navigates to it when confirmed as existing note', async () => {
-    const one = tab('Root.md', ['Other.md'])
+  it('joins a note and activates it when linking activates', async () => {
+    const one = tab('Root.md', ['Other.md'], true, {}, { activateLinked: true })
     const rootNode = one.node('Root.md')
     one.state.quickLink.openQuickLink({ from: rootNode, relation: 'jump', at: { x: 100, y: 200 } })
 
@@ -1159,9 +1021,8 @@ describe('quick-link popover from a node handle', () => {
     expect(one.went).toEqual(['Other.md'])
   })
 
-  it('remains on source note when navigation on create is disabled', async () => {
-    const one = tab('Root.md')
-    one.state.quickLink.isNavigatingOnCreate.value = false
+  it('creates a note and stays when creation does not activate', async () => {
+    const one = tab('Root.md', [], true, {}, { activateCreated: false })
     const rootNode = one.node('Root.md')
     one.state.quickLink.openQuickLink({ from: rootNode, relation: 'child', at: { x: 100, y: 200 } })
 
@@ -1171,9 +1032,8 @@ describe('quick-link popover from a node handle', () => {
     expect(one.went).toEqual(['Root.md'])
   })
 
-  it('joins existing note and stays on source note when navigation is disabled', async () => {
+  it('joins a note and stays by default', async () => {
     const one = tab('Root.md', ['Other.md'])
-    one.state.quickLink.isNavigatingOnCreate.value = false
     const rootNode = one.node('Root.md')
     one.state.quickLink.openQuickLink({ from: rootNode, relation: 'jump', at: { x: 100, y: 200 } })
 
@@ -1205,9 +1065,7 @@ describe('quick-link popover from a node handle', () => {
           openingPath: ref('Opening.md'),
           readOpeningPath: async () => 'Opening.md',
         },
-        notes: {
-          searchNames: searchMock,
-        },
+        searchNames: searchMock,
       }),
     )
 
@@ -1244,18 +1102,6 @@ describe('quick-link popover from a node handle', () => {
     expect(emptyResults).toEqual([])
   })
 
-  it('ignores invalid headings in openHeading', () => {
-    const { state, node, opened, entered } = tab('Focus.md', ['Child.md'])
-    const focusId = node('Focus')
-
-    state.nodes.openHeading(focusId, 'not-a-number')
-    expect(entered).toEqual([])
-    expect(opened).toEqual([])
-
-    state.nodes.openHeading('nonexistent', '1')
-    expect(entered).toEqual([])
-  })
-
   it('confirms quick link with whitespace title or inactive state without error', async () => {
     const { state } = tab('Focus.md', ['Child.md'])
     await state.quickLink.confirmQuickLink('  ', false)
@@ -1264,11 +1110,8 @@ describe('quick-link popover from a node handle', () => {
 })
 
 describe('createPlexTab edge cases and helpers', () => {
-  it('covers openHeading edge cases, dismissals and menu choices', async () => {
+  it('covers dismissals and menu choices', async () => {
     const one = tab('Root.md', ['Child.md'])
-    one.state.nodes.openHeading('unknown-node', '12')
-    one.state.nodes.openHeading(one.node('Root.md'), 'not-a-number')
-
     one.state.quickLink.openQuickLink({
       from: one.node('Root.md'),
       relation: 'child',
@@ -1305,23 +1148,6 @@ describe('what a plex keeps calling a note', () => {
     await settle()
 
     expect(one.node('Other.md')).toBe(other)
-  })
-})
-
-describe('the notes a plex asks the vault for the headings of', () => {
-  it('are none while the plex draws nothing', async () => {
-    const one = tab('Root.md')
-
-    one.state.canvas.view.noteGraph.value = null
-    await settle()
-
-    expect(one.requestedHeadings).toStrictEqual([['Root.md']])
-  })
-
-  it('leave out a note around the focus that has no path', () => {
-    const one = tab('Root.md', [{ path: '' }])
-
-    expect(one.requestedHeadings).toStrictEqual([['Root.md']])
   })
 })
 
@@ -1384,9 +1210,11 @@ describe('what a note is called where the picture names it nowhere', () => {
 
 describe('what a node the picture never drew remains for', () => {
   it('is a note', () => {
-    expect(
-      tab('Root.md', [], true, { 'Root.md': 'sample' }).state.headings.getType('nowhere'),
-    ).toBe('note')
+    const one = tab('Root.md', [], true, { 'Root.md': 'sample' })
+
+    one.state.menu.openMenu({ node: 'nowhere', at: { x: 1, y: 2 }, opening: 'pointer' })
+
+    expect(one.menuTargets.at(-1)?.noteType).toBeUndefined()
   })
 })
 
@@ -1397,16 +1225,6 @@ describe('a node opened', () => {
     one.state.nodes.openNode(one.node('Child.md'))
 
     expect(one.opened).toStrictEqual([['Child.md', 'Child', 'current']])
-  })
-
-  it('opens nothing for a heading whose name is not wholly a line number', () => {
-    const one = tab('Root.md', ['Child.md'])
-
-    one.state.nodes.openHeading(one.node('Child.md'), 'a12')
-    one.state.nodes.openHeading(one.node('Child.md'), '12a')
-
-    expect(one.opened).toStrictEqual([])
-    expect(one.entered).toStrictEqual([])
   })
 })
 
@@ -1451,5 +1269,57 @@ describe('the References setting on an open tab', () => {
 
     one.context.setSetting('references', 'both')
     expect(one.titles()).toEqual(['Root', 'Child', 'Cites', 'CitedBy'])
+  })
+})
+
+describe('the settings of what a plex activates', () => {
+  const openQuickLink = (one: ReturnType<typeof tab>) =>
+    one.state.quickLink.openQuickLink({
+      from: one.node('Root.md'),
+      relation: 'child',
+      at: { x: 1, y: 2 },
+    })
+
+  const confirm = async (
+    settings: Record<string, JsonValue>,
+    title: string,
+    isExisting: boolean,
+  ) => {
+    const one = tab('Root.md', ['Other.md'], true, {}, settings)
+    openQuickLink(one)
+    await one.state.quickLink.confirmQuickLink(title, isExisting)
+    return one.went
+  }
+
+  it('lets a created note stay while linking still activates', async () => {
+    const settings = { activateCreated: false, activateLinked: true }
+
+    expect(await confirm(settings, 'Fresh', false)).toStrictEqual(['Root.md'])
+    expect(await confirm(settings, 'Other.md', true)).toStrictEqual(['Other.md'])
+  })
+
+  it('lets a linked note stay while creating still activates', async () => {
+    expect(await confirm({}, 'Fresh', false)).toStrictEqual(['Fresh.md'])
+    expect(await confirm({}, 'Other.md', true)).toStrictEqual(['Root.md'])
+  })
+
+  it('activates the note a drag linked to only when linking activates', async () => {
+    const off = tab('Root.md', ['Other.md'])
+    const on = tab('Root.md', ['Other.md'], true, {}, { activateLinked: true })
+
+    await off.state.nodes.joinNodes(off.node('Root.md'), off.node('Other.md'), 'jump')
+    await on.state.nodes.joinNodes(on.node('Root.md'), on.node('Other.md'), 'jump')
+
+    expect(off.went).toStrictEqual(['Root.md'])
+    expect(on.went).toStrictEqual(['Other.md'])
+  })
+
+  it('keeps the plex on its note when the menu creates one and creating does not activate', async () => {
+    const one = tab('Root.md', [], true, {}, { activateCreated: false })
+    one.state.menu.openMenu({ node: null, at: { x: 1, y: 2 }, opening: 'pointer' })
+    one.state.menu.chooseMenuItem(NEW_NOTE_ROW)
+    await settle()
+
+    expect(one.went).toStrictEqual(['Root.md'])
   })
 })

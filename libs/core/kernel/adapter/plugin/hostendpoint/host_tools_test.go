@@ -9,10 +9,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	vaultapi "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -50,10 +51,11 @@ func (r *recordedTools) CallTool(ctx context.Context, callerID string, call *v1.
 func newToolClient(t *testing.T, fakeCallers *callers, token string) numenv1connect.PluginToolServiceClient {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.Handle(numenv1connect.NewPluginToolServiceHandler(&toolEndpoint{endpoint: &Endpoint{callers: fakeCallers.asCallers()}}))
+	endpoint := &Endpoint{callers: fakeCallers.asCallers()}
+	mux.Handle(numenv1connect.NewPluginToolServiceHandler(&toolEndpoint{endpoint: endpoint}, endpoint.newPermissionOption()))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
-	return numenv1connect.NewPluginToolServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.AuthInterceptor(token)))
+	return numenv1connect.NewPluginToolServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor(token)))
 }
 
 func newTwoVaults(tools *recordedTools) *callers {
@@ -151,6 +153,22 @@ func TestTheToolsRefuseACallerWithoutVaultRead(t *testing.T) {
 	}
 	if len(tools.listedFor) != 0 || len(tools.calls) != 0 {
 		t.Errorf("the tools were reached: %v, %v", tools.listedFor, tools.calls)
+	}
+}
+
+func TestTheToolsRefuseACallerWithOnlyVaultWrite(t *testing.T) {
+	tools := &recordedTools{}
+	fakeCallers := newCallers()
+	fakeCallers.tools = tools
+	fakeCallers.granted, fakeCallers.confined = []string{manifest.PermissionVaultWrite}, true
+
+	_, err := newToolClient(t, fakeCallers, "token-a").ListTools(t.Context(), connect.NewRequest(&v1.ListToolsRequest{}))
+
+	if got := readCode(t, err); got != connect.CodePermissionDenied {
+		t.Errorf("code = %v, want permission denied", got)
+	}
+	if len(tools.listedFor) != 0 {
+		t.Errorf("the tools were listed for %v", tools.listedFor)
 	}
 }
 

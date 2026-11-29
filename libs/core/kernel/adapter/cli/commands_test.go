@@ -12,24 +12,22 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/filetext"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/check"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectors"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/problemport"
 )
 
 var errRefused = errors.New("rejected on purpose")
@@ -53,11 +51,11 @@ func createVaultList(target domain.Vault) func() (cli.Vaults, error) {
 // failingLinkQueries answers every question about links with an error.
 type failingLinkQueries struct{}
 
-func (failingLinkQueries) GetLinks(context.Context, domain.VaultID, string) ([]domain.ResolvedLink, error) {
+func (failingLinkQueries) ListLinks(context.Context, domain.VaultID, string) ([]domain.ResolvedLink, error) {
 	return nil, errRefused
 }
 
-func (failingLinkQueries) GetBacklinks(context.Context, domain.VaultID, string) ([]domain.ResolvedLink, error) {
+func (failingLinkQueries) ListBacklinks(context.Context, domain.VaultID, string) ([]domain.ResolvedLink, error) {
 	return nil, errRefused
 }
 
@@ -68,8 +66,8 @@ func (failingLinkQueries) ResolveLinks(context.Context, domain.VaultID, string, 
 func createLinkDeps(links, backlinks []domain.ResolvedLink) stubSession {
 	return stubSession{
 		Vaults: createVaultList(getNotebook()),
-		Indexed: func(context.Context, cli.IndexOptions) (cli.Indexed, error) {
-			return cli.Indexed{Links: query.NewShowLinksByName(registry.NewFind(singleVaultList{getNotebook()}).Execute, query.NewShowLinks(fixedLinkQueries{links: links, backlinks: backlinks}))}, nil
+		Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
+			return cli.IndexRun{Links: query.NewShowLinksByName(singleVaultList{getNotebook()}, query.NewShowLinks(fixedLinkQueries{links: links, backlinks: backlinks}))}, nil
 		},
 	}
 }
@@ -86,18 +84,18 @@ func TestLinksReturnsWhatWentWrong(t *testing.T) {
 	t.Parallel()
 	for name, provided := range map[string]stubSession{
 		"the list of vaults cannot be opened": {
-			Indexed: func(context.Context, cli.IndexOptions) (cli.Indexed, error) {
-				return cli.Indexed{Links: query.NewShowLinksByName(func(string) (domain.Vault, error) { return domain.Vault{}, errRefused }, query.NewShowLinks(fixedLinkQueries{}))}, nil
+			Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
+				return cli.IndexRun{Links: query.NewShowLinksByName(brokenVaultList{}, query.NewShowLinks(fixedLinkQueries{}))}, nil
 			},
 		},
 		"the links cannot be opened": {
 			Vaults:  createVaultList(getNotebook()),
-			Indexed: func(context.Context, cli.IndexOptions) (cli.Indexed, error) { return cli.Indexed{}, errRefused },
+			Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) { return cli.IndexRun{}, errRefused },
 		},
 		"the index cannot say what a note points at": {
 			Vaults: createVaultList(getNotebook()),
-			Indexed: func(context.Context, cli.IndexOptions) (cli.Indexed, error) {
-				return cli.Indexed{Links: query.NewShowLinksByName(registry.NewFind(singleVaultList{getNotebook()}).Execute, query.NewShowLinks(failingLinkQueries{}))}, nil
+			Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
+				return cli.IndexRun{Links: query.NewShowLinksByName(singleVaultList{getNotebook()}, query.NewShowLinks(failingLinkQueries{}))}, nil
 			},
 		},
 	} {
@@ -203,7 +201,7 @@ func TestLinksDescribesWhereEachLinkGoes(t *testing.T) {
 // fixedProblemQueries answers the two stored questions with what the test wrote down.
 type fixedProblemQueries struct{ parse, unreadable []domain.VaultProblem }
 
-func (p fixedProblemQueries) GetParseProblems(context.Context, domain.VaultID) ([]domain.VaultProblem, error) {
+func (p fixedProblemQueries) ListParseProblems(context.Context, domain.VaultID) ([]domain.VaultProblem, error) {
 	return p.parse, nil
 }
 
@@ -219,11 +217,11 @@ func (fixedProblemQueries) GetDanglingLinks(context.Context, domain.VaultID) ([]
 	return nil, nil
 }
 
-func problemsDeps(queries problemport.ProblemQueries) stubSession {
+func problemsDeps(queries check.ProblemQueries) stubSession {
 	return stubSession{
 		Vaults: createVaultList(getNotebook()),
-		Indexed: func(context.Context, cli.IndexOptions) (cli.Indexed, error) {
-			return cli.Indexed{Problems: vaults.NewGetProblemsByName(registry.NewFind(singleVaultList{getNotebook()}).Execute, vaults.NewGetProblems(check.Standard(queries)))}, nil
+		Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
+			return cli.IndexRun{Problems: vaults.NewGetProblemsByName(singleVaultList{getNotebook()}, vaults.NewGetProblems(check.CreateStandard(queries)))}, nil
 		},
 	}
 }
@@ -289,17 +287,16 @@ func TestProblemsReturnsWhatWentWrong(t *testing.T) {
 		args  []string
 	}{
 		"the list of vaults cannot be opened": {
-			stubSession{Indexed: func(context.Context, cli.IndexOptions) (cli.Indexed, error) {
-				notFound := func(string) (domain.Vault, error) { return domain.Vault{}, errRefused }
-				problems := vaults.NewGetProblems(check.Standard(fixedProblemQueries{}))
-				return cli.Indexed{Problems: vaults.NewGetProblemsByName(notFound, problems)}, nil
+			stubSession{Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
+				problems := vaults.NewGetProblems(check.CreateStandard(fixedProblemQueries{}))
+				return cli.IndexRun{Problems: vaults.NewGetProblemsByName(brokenVaultList{}, problems)}, nil
 			}},
 			[]string{"problems", "notebook"},
 		},
 		"the problems cannot be opened": {
 			stubSession{
 				Vaults:  createVaultList(getNotebook()),
-				Indexed: func(context.Context, cli.IndexOptions) (cli.Indexed, error) { return cli.Indexed{}, errRefused },
+				Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) { return cli.IndexRun{}, errRefused },
 			},
 			[]string{"problems", "notebook"},
 		},
@@ -316,8 +313,8 @@ func TestProblemsReturnsWhatWentWrong(t *testing.T) {
 			t.Errorf("%s: problems said something before it failed:\n%s", name, out)
 		}
 	}
-	if _, err := runWithDeps(stubSession{Indexed: func(context.Context, cli.IndexOptions) (cli.Indexed, error) {
-		return cli.Indexed{Problems: vaults.NewGetProblemsByName(func(string) (domain.Vault, error) { return domain.Vault{}, errRefused }, vaults.NewGetProblems(check.Standard(fixedProblemQueries{})))}, nil
+	if _, err := runWithDeps(stubSession{Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
+		return cli.IndexRun{Problems: vaults.NewGetProblemsByName(brokenVaultList{}, vaults.NewGetProblems(check.CreateStandard(fixedProblemQueries{})))}, nil
 	}},
 		"problems", "notebook"); !errors.Is(err, errRefused) {
 		t.Errorf("the rejection was lost: %v", err)
@@ -329,10 +326,10 @@ func TestACommandProducesBackWhatItOpened(t *testing.T) {
 	closed := 0
 	provided := createLinkDeps(nil, nil)
 	provided.closes = &closeList{}
-	provided.Indexed = func(context.Context, cli.IndexOptions) (cli.Indexed, error) {
+	provided.Indexed = func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
 		provided.closes.add(func() error { closed++; return nil })
-		return cli.Indexed{
-			Links: query.NewShowLinksByName(registry.NewFind(singleVaultList{getNotebook()}).Execute, query.NewShowLinks(fixedLinkQueries{})),
+		return cli.IndexRun{
+			Links: query.NewShowLinksByName(singleVaultList{getNotebook()}, query.NewShowLinks(fixedLinkQueries{})),
 		}, nil
 	}
 	if _, err := runWithDeps(provided, "links", "notebook", "Bees.md"); err != nil {
@@ -350,8 +347,8 @@ func TestAVaultTheListCannotReadKeepsTheReason(t *testing.T) {
 		Vaults: func() (cli.Vaults, error) {
 			return vaultParts{ports: brokenVaultList{}.ports()}.build(), nil
 		},
-		Indexed: func(context.Context, cli.IndexOptions) (cli.Indexed, error) {
-			return cli.Indexed{Links: query.NewShowLinksByName(registry.NewFind(brokenVaultList{}).Execute, query.NewShowLinks(fixedLinkQueries{}))}, nil
+		Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
+			return cli.IndexRun{Links: query.NewShowLinksByName(brokenVaultList{}, query.NewShowLinks(fixedLinkQueries{}))}, nil
 		},
 	}
 	_, err := runWithDeps(provided, "links", "notebook", "Bees.md")
@@ -490,29 +487,30 @@ func (s *scanFixture) deps(t *testing.T, target domain.Vault) stubSession {
 	return stubSession{
 		Vaults: createVaultList(target),
 		closes: closes,
-		Indexed: func(ctx context.Context, options cli.IndexOptions) (cli.Indexed, error) {
+		Indexed: func(ctx context.Context, options cli.IndexOptions) (cli.IndexRun, error) {
 			s.rebuilt = options.Rebuild
 			db, err := index.Open(ctx, indexPath)
 			if err != nil {
-				return cli.Indexed{}, err
+				return cli.IndexRun{}, err
 			}
 			closes.add(db.Close)
 			readerOptions := vaultconfig.Options{}
 			readers := vaultreader.Readers{Options: readerOptions}
-			notes := vaults.NewScan(readers, db.Vaults(),
-				db.Notes(),
-				db.NoteQueries(), db.Maintenance(), nil)
-			books := filetext.NewIndex(readers, db.Sources(), db.Sources(), db.Sources(), db.Sources(), testsupport.Texts{Readers: readers})
-			embed := vectors.NewEmbed(readers, db.Sources(), db.Sources())
+			notes := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
+			books := indexing.NewIndex(indexing.IndexDeps{
+				Readers: readers, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
+				Texts: testsupport.Texts{Readers: readers},
+			})
+			embed := embedchunks.NewEmbed(readers, db.Sources(), db.Sources(), testsupport.FreeIndexClaim{}, nil, none.SearchSource{})
 			if s.embedder != nil {
-				if err := db.FitVectors(ctx, width, s.embedder.Describe().Recipe()); err != nil {
-					return cli.Indexed{}, err
+				if err := db.VectorIndex().FitVectors(ctx, width, s.embedder.Describe().Recipe()); err != nil {
+					return cli.IndexRun{}, err
 				}
-				embed.Source = sourcefake.Wrap(s.embedder)
+				embed = embedchunks.NewEmbed(readers, db.Sources(), db.Sources(), testsupport.FreeIndexClaim{}, nil, sourcefake.Wrap(s.embedder))
 			}
-			read := indexing.NewReadWholeVaultByName(registry.NewFind(singleVaultList{target}).Execute, preparingRead(indexing.NewReadWholeVault(notes, books, embed)))
+			read := indexing.NewReadWholeVaultByName(singleVaultList{target}, preparingRead(indexing.NewReadWholeVault(notes, books, embed.EmbedWithProgress)))
 			read.Unembedded = s.unembedded
-			return cli.Indexed{Scan: cli.Scan{
+			return cli.IndexRun{Scan: cli.Scan{
 				Scan: indexing.NewScanVault(read, refusingSummaries{VaultSummaries: db.NoteQueries(), err: s.summary}),
 			}}, nil
 		},
@@ -521,7 +519,7 @@ func (s *scanFixture) deps(t *testing.T, target domain.Vault) stubSession {
 
 func createNoteVault(t *testing.T) domain.Vault {
 	t.Helper()
-	return vaultfixture.NewVault(t, map[string]string{"Bees.md": "# Bees\n\nBees make honey.\n"})
+	return vaulttest.NewVault(t, map[string]string{"Bees.md": "# Bees\n\nBees make honey.\n"})
 }
 
 func TestScanReportsTheNotesItIndexed(t *testing.T) {
@@ -570,8 +568,8 @@ func TestScanReportsTheVectorsItMade(t *testing.T) {
 
 func TestScanReportsTheBooksItRead(t *testing.T) {
 	t.Parallel()
-	target := vaultfixture.NewVault(t, nil)
-	vaultfixture.WriteBook(t, target.Path, "bee.epub")
+	target := vaulttest.NewVault(t, nil)
+	vaulttest.WriteBook(t, target.Path, "bee.epub")
 	s := &scanFixture{}
 	out, err := runWithDeps(s.deps(t, target), "scan", target.Name)
 	if err != nil {
@@ -610,7 +608,7 @@ func TestScanReturnsWhatWentWrong(t *testing.T) {
 	target := createNoteVault(t)
 
 	opening := (&scanFixture{}).deps(t, target)
-	opening.Indexed = func(context.Context, cli.IndexOptions) (cli.Indexed, error) { return cli.Indexed{}, errRefused }
+	opening.Indexed = func(context.Context, cli.IndexOptions) (cli.IndexRun, error) { return cli.IndexRun{}, errRefused }
 	if _, err := runWithDeps(opening, "scan", target.Name); !errors.Is(err, errRefused) {
 		t.Errorf("a scan that cannot open answered %v", err)
 	}
@@ -661,7 +659,7 @@ func TestScanNeedsExactlyOneVault(t *testing.T) {
 
 // refusingSummaries counts what the index holds, or fails with err when it is set.
 type refusingSummaries struct {
-	noteport.VaultSummaries
+	indexing.VaultSummaries
 	err error
 }
 
@@ -674,12 +672,12 @@ func (r refusingSummaries) GetSummary(ctx context.Context, vaultID domain.VaultI
 
 func TestScanReadsEverySourceOfAVaultOfANoteAPdfAndARecording(t *testing.T) {
 	t.Parallel()
-	target := vaultfixture.NewVault(t, map[string]string{
+	target := vaulttest.NewVault(t, map[string]string{
 		"lectures.md":        "# Lectures\n\nA note about the talks.\n",
 		"tidal-mills.md":     "%BOOK\nA tidal mill stored seawater behind a sluice gate.\n",
 		"books/flywheel.pdf": "%PDF-1.4\nA flywheel keeps energy in a rotor.\n",
 	})
-	vaultfixture.WriteBook(t, target.Path, "talks/lecture.wav")
+	vaulttest.WriteBook(t, target.Path, "talks/lecture.wav")
 	s := &scanFixture{}
 	out, err := runWithDeps(s.deps(t, target), "scan", target.Name)
 	if err != nil {

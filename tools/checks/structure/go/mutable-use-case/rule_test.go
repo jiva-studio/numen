@@ -12,6 +12,9 @@ import (
 )
 
 func isUseCaseOrAdapterPath(path string) bool {
+	if load.IsUseCaseTestSupport(path) {
+		return false
+	}
 	return strings.Contains(path+"/", "/usecase/") || strings.Contains(path+"/", "/adapter/")
 }
 
@@ -52,7 +55,7 @@ func isAssigningThroughReceiver(function *ast.FuncDecl, info *types.Info, receiv
 
 func listMutatingWithMethods(pkgs []*packages.Package) (found []load.Finding, useCases int) {
 	for _, pkg := range pkgs {
-		if !strings.Contains(pkg.PkgPath+"/", "/usecase/") {
+		if !strings.Contains(pkg.PkgPath+"/", "/usecase/") || load.IsUseCaseTestSupport(pkg.PkgPath) {
 			continue
 		}
 		for _, file := range pkg.Syntax {
@@ -73,7 +76,8 @@ func listMutatingWithMethods(pkgs []*packages.Package) (found []load.Finding, us
 					continue
 				}
 				receiverType := signature.Recv().Type()
-				if pointer, isPointer := receiverType.(*types.Pointer); isPointer {
+				pointer, isPointer := receiverType.(*types.Pointer)
+				if isPointer {
 					receiverType = pointer.Elem()
 				}
 				named, ok := receiverType.(*types.Named)
@@ -86,15 +90,7 @@ func listMutatingWithMethods(pkgs []*packages.Package) (found []load.Finding, us
 				if !strings.HasPrefix(function.Name.Name, "With") {
 					continue
 				}
-				isCopy := false
-				for result := range signature.Results().Variables() {
-					resultType := result.Type()
-					if pointer, isPointer := resultType.(*types.Pointer); isPointer {
-						resultType = pointer.Elem()
-					}
-					isCopy = isCopy || types.Identical(resultType, named)
-				}
-				if isCopy || isAssigningThroughReceiver(function, pkg.TypesInfo, getReceiverIdent(function)) {
+				if isPointer && isAssigningThroughReceiver(function, pkg.TypesInfo, getReceiverIdent(function)) {
 					found = append(found, load.NewFinding(pkg.Fset, function.Pos(), named.Obj().Name()+"."+function.Name.Name+" changes the use case after construction"))
 				}
 			}

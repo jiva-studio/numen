@@ -6,12 +6,15 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
+
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connectioncall"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 type recordedCall struct {
@@ -53,8 +56,8 @@ func callConnection(t *testing.T, api *API) []*v1.ConnectionCallServiceCallRespo
 
 func TestTheWindowCarriesOutTheConnectionCallsOfItsPlugins(t *testing.T) {
 	calls := &answeringCalls{calls: make(chan recordedCall, 1)}
-	api := newAPI(t)
-	api.ConnectionCalls = connectioncall.NewHandler(calls, calls)
+	api := newAPI(t, nil)
+	api.ConnectionCalls = connectioncall.NewHandler(calls, calls, searchcancel.NewSearches(testsupport.GetMachine()))
 
 	frames := callConnection(t, api)
 
@@ -69,7 +72,7 @@ func TestTheWindowCarriesOutTheConnectionCallsOfItsPlugins(t *testing.T) {
 }
 
 func TestAWindowWithoutConnectionCallsAnswersThemAsUnimplemented(t *testing.T) {
-	server := httptest.NewServer(newAPI(t).NewHandler(http.NotFoundHandler()))
+	server := httptest.NewServer(newAPI(t, nil).NewHandler(http.NotFoundHandler()))
 	t.Cleanup(server.Close)
 	client := numenv1connect.NewConnectionCallServiceClient(server.Client(), server.URL)
 

@@ -1,8 +1,9 @@
 import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { effectScope, nextTick, ref } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import TreeRow from './TreeRow.vue'
 import type { ShownRow } from '../lib/row'
+import { useRenameFocus } from '../model/useRenameFocus'
 
 const ROW = {
   id: 'plans',
@@ -42,11 +43,12 @@ afterEach(() => {
 })
 
 describe('TreeRow attributes', () => {
-  it('renders a treeitem with level, title, and icon slot', () => {
+  it('renders a treeitem with level, name, and icon slot without a native title attribute', () => {
     const row = mountRow()
     expect(row.attributes('role')).toBe('treeitem')
     expect(row.attributes('aria-level')).toBe('2')
-    expect(row.get('.tree__name').attributes('title')).toBe('Plans')
+    expect(row.get('.tree__name').text()).toBe('Plans')
+    expect(row.get('.tree__name').attributes('title')).toBeUndefined()
     expect(row.find('.icon').exists()).toBe(true)
   })
 
@@ -89,5 +91,52 @@ describe('renaming', () => {
     await row.setProps({ isRenaming: false })
     expect(row.find('input').exists()).toBe(false)
     expect(row.get('.tree__name').text()).toBe('Plans')
+  })
+
+  it('focuses only when renaming turns on and a field is present', async () => {
+    const isRenaming = ref(true)
+    const focus = vi.fn<() => void>()
+    const field = ref<{ focus(): void } | null>({ focus })
+    const getIsRenaming = () => isRenaming.value
+    const scope = effectScope()
+    scope.run(() => useRenameFocus(getIsRenaming, field))
+
+    isRenaming.value = false
+    await nextTick()
+    await nextTick()
+    expect(focus).not.toHaveBeenCalled()
+
+    field.value = null
+    isRenaming.value = true
+    await nextTick()
+    await nextTick()
+    expect(focus).not.toHaveBeenCalled()
+    scope.stop()
+  })
+})
+
+describe('a row status', () => {
+  it('is a named cloud or a named loading ring at the end of the row, and none otherwise', async () => {
+    const row = mountRow()
+    expect(row.find('[data-status]').exists()).toBe(false)
+
+    await row.setProps({ row: { ...ROW, status: { kind: 'cloud', label: 'Not here' } } })
+    expect(row.get('[data-status="cloud"]').attributes('aria-label')).toBe('Not here')
+
+    await row.setProps({ row: { ...ROW, status: { kind: 'loading', label: 'Coming' } } })
+    expect(row.get('[data-status="loading"]').attributes('aria-label')).toBe('Coming')
+    expect(row.find('[data-status="cloud"]').exists()).toBe(false)
+  })
+
+  it('draws the one progress ring for a loading row, filled where the progress is known', async () => {
+    const row = mountRow({ row: { ...ROW, status: { kind: 'loading', label: 'Coming' } } })
+    expect(row.get('[data-status="loading"] .progress-ring').attributes('data-known')).toBe('false')
+
+    await row.setProps({
+      row: { ...ROW, status: { kind: 'loading', label: 'Coming', progress: 0.4 } },
+    })
+    const ring = row.get('[data-status="loading"] .progress-ring')
+    expect(ring.attributes('data-known')).toBe('true')
+    expect(ring.get('.progress-ring__arc').attributes('stroke-dasharray')).toBe('40 100')
   })
 })

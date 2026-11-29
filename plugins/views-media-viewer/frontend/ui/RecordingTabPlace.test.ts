@@ -7,7 +7,7 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive } from 'vue'
 import type { Selector } from '@numen/plugin-sdk'
 import RecordingTab from './RecordingTab.vue'
-import { TALK_URL, createPlayer, createRecordings, flush } from '../model/fakes'
+import { TALK_URL, createPlayer, createRecordings, flush } from '../testing/fakes'
 
 vi.mock('@numen/ui', async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -81,7 +81,7 @@ describe('the place a recording tab reports to the window', () => {
 
     tab.unmount()
 
-    expect(reportPlace).toHaveBeenLastCalledWith({ positionSeconds: 66.5 })
+    expect(reportPlace).toHaveBeenLastCalledWith(JSON.stringify({ positionSeconds: 66.5 }))
   })
 
   it('is a time past an hour, in seconds, when it closes there', async () => {
@@ -91,7 +91,7 @@ describe('the place a recording tab reports to the window', () => {
 
     tab.unmount()
 
-    expect(reportPlace).toHaveBeenLastCalledWith({ positionSeconds: 3723.9 })
+    expect(reportPlace).toHaveBeenLastCalledWith(JSON.stringify({ positionSeconds: 3723.9 }))
   })
 
   it('is nothing while another recording owns the shared player', async () => {

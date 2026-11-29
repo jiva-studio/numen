@@ -2,27 +2,26 @@ package container
 
 import "github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 
-// NoteUseCases is everything that changes the notes of a vault, grouped; the container builds each
+// noteUseCases is everything that changes the notes of a vault, grouped; the container builds each
 // use case on its own. The window and the agent tools use the same set, so both enforce the same
 // rules and a dependency is configured once for both.
-type NoteUseCases struct {
-	Edit    NoteEditing
-	Place   NotePlacing
-	Connect NoteConnecting
-	Refer   NoteReferring
+type noteUseCases struct {
+	Edit       noteTextUseCases
+	Properties noteProperties
+	Place      notePlacementUseCases
+	Connect    noteRelationUseCases
 }
 
-// NoteEditing reads and changes the text of a note.
-type NoteEditing struct {
+// noteTextUseCases reads and changes the text of a note.
+type noteTextUseCases struct {
 	Read    note.Read
 	Write   note.Write
 	Create  note.Create
-	Replace note.Replace
 	Linking note.EditLinks
 }
 
-// NotePlacing moves, renames and removes notes.
-type NotePlacing struct {
+// notePlacementUseCases moves, renames and removes notes.
+type notePlacementUseCases struct {
 	Move       note.Move
 	Rename     note.Rename
 	Remove     note.Remove
@@ -30,16 +29,16 @@ type NotePlacing struct {
 	EmptyTrash note.EmptyTrash
 }
 
-// NoteConnecting changes the relationships between notes.
-type NoteConnecting struct {
-	SaveConnection   note.SaveConnection
-	RemoveSide       note.RemoveSide
-	RemoveConnection note.RemoveConnection
-	Join             note.Join
-	CreateInRelation note.CreateInRelation
+// noteRelationUseCases changes the relationships between notes.
+type noteRelationUseCases struct {
+	SaveConnection       note.SaveConnection
+	DeleteConnectionSide note.DeleteConnectionSide
+	DeleteConnection     note.DeleteConnection
+	Join                 note.Join
+	CreateInRelation     note.CreateInRelation
 }
 
-// NoteReferring adds the links of notes.
-type NoteReferring struct {
-	AddLinks note.AddLinks
+// noteProperties changes the frontmatter keys of notes.
+type noteProperties struct {
+	Frontmatter note.WriteFrontmatter
 }

@@ -3,7 +3,7 @@ package settings
 import (
 	"testing"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -27,11 +27,15 @@ func TestEveryContributionKindIsSavedFromOne(t *testing.T) {
 		v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_FRAME_ORIGINS:     plugin.ContributionFrameOrigins,
 		v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_CONNECTION_TYPES:  plugin.ContributionConnectionTypes,
 		v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_OPERATIONS:        plugin.ContributionOperations,
+		v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_LICENSES:          plugin.ContributionLicenses,
 		v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_PERMISSIONS:       plugin.ContributionPermissions,
 		v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_DEPENDENCIES:      plugin.ContributionDependencies,
 		v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_SERVICES:          plugin.ContributionServices,
 		v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_CAPABILITIES:      plugin.ContributionCapabilities,
 		v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_ACTIVATION_EVENTS: plugin.ContributionActivationEvents,
+		v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_SEARCH_FUNCTIONS:  plugin.ContributionSearchFunctions,
+		v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_TOOLS:             plugin.ContributionTools,
+		v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_EDITOR_EXTENSIONS: plugin.ContributionEditorExtensions,
 	}, convertContributionKind)
 }
 

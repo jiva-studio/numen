@@ -2,10 +2,13 @@
  * The mounted window with every port it uses mocked.
  *
  * A test declares the application's responses in `vaultState`, reads the requests it
- * received from the recorded log, and mounts the window with `mountWindow`.
+ * received from the recorded log, and mounts the window with `mountWindow`, over the transport
+ * of `createWindowTransport` unless it passes its own.
  */
-import { afterEach, beforeEach } from 'vitest'
-import { installCoreAnswers } from '@numen/core-client/testing'
+import { afterEach } from 'vitest'
+import { createCoreTransport, type CoreAnswers } from '@numen/core-client/testing'
+import type { Transport } from '@numen/core-client'
+import { createTestTransports } from './coreAnswers'
 import { fileAnswers } from './mocks/file'
 import { noteAnswers } from './mocks/note'
 import { pluginAnswers } from './mocks/plugin'
@@ -20,20 +23,20 @@ import { WorkspaceLayout } from '@numen/workbench'
 import type { PluginHost } from '@numen/plugin-loader'
 import { requests, forgetRequests } from './requests'
 import {
-  changed,
+  vaultChanges,
   forgetAnswers,
   mockVaultList,
-  nameAnswer,
-  outside,
-  passageAnswer,
+  createNameAnswer,
+  focusRequests,
+  searchResultAnswer,
   mockVaultState,
-  sourceAnswer,
+  createSourceAnswer,
 } from './answers'
 import { book, editor, reader } from './stubs'
 import { openNoteTab, registerNoteTabs } from './mocks/noteTabs'
 import type { WindowParts } from '@/app/window/createWindow'
 
-const Root = (await import('@/app/createRoot')).createRoot()
+const { createRoot } = await import('@/app/createRoot')
 
 const settle = () => new Promise((isDone) => setTimeout(isDone, 0))
 
@@ -46,10 +49,8 @@ const DEBOUNCE = 200
  */
 const windows: { unmount(): void }[] = []
 
-let restoreCore: () => void = () => undefined
-
-beforeEach(() => {
-  restoreCore = installCoreAnswers(
+const createWindowTransport = (extra: CoreAnswers = {}): Transport =>
+  createCoreTransport(
     mergeAnswers(
       vaultAnswers,
       windowAnswers,
@@ -59,19 +60,18 @@ beforeEach(() => {
       tabAnswers,
       pluginAnswers,
       searchAnswers,
+      extra,
     ),
   )
-})
 
 afterEach(() => {
   for (const window of windows.splice(0)) window.unmount()
-  restoreCore()
   forgetAnswers()
   forgetRequests()
 })
 
-function mountStartingWindow() {
-  const window = mount(Root, {
+function mountStartingWindow(transport: Transport = createWindowTransport()) {
+  const window = mount(createRoot(createTestTransports(transport)), {
     global: {
       // A stub is named by the binding the component is drawn through, and the
       // window's command palette draws the library's under `Palette`.
@@ -94,16 +94,16 @@ function mountStartingWindow() {
   return window
 }
 
-async function mountWindow() {
-  const window = mountStartingWindow()
+async function mountWindow(transport: Transport = createWindowTransport()) {
+  const window = mountStartingWindow(transport)
   await settle()
   await settle()
   await new Promise((isDone) => setTimeout(isDone, 50))
   return window
 }
 
-async function mountWindowWithPalette() {
-  const window = mount(Root, {
+async function mountWindowWithPalette(transport: Transport = createWindowTransport()) {
+  const window = mount(createRoot(createTestTransports(transport)), {
     global: {
       stubs: { Plex: true, Editor: editor, Agent: true, Reader: reader, Book: book, Tree: true },
     },
@@ -120,7 +120,7 @@ async function mountWindowWithPalette() {
 /** The plugin host of the window mounted last, whose tasks the cards of the window list. */
 let lastHost: PluginHost | undefined
 
-const cards = (): readonly string[] =>
+const listCards = (): readonly string[] =>
   readWindowTasks(lastHost)
     .filter((task) => task.state === 'failed')
     .map((task) => [task.label, task.about].filter(Boolean).join(' '))
@@ -144,7 +144,7 @@ const getWindowParts = (window: VueWrapper) => {
 const getPaletteField = (): HTMLInputElement | null =>
   document.body.querySelector<HTMLInputElement>('[data-palette="field"]')
 
-const typeInPalette = async (text: string): Promise<void> => {
+const enterPaletteText = async (text: string): Promise<void> => {
   const into = getPaletteField()
   if (!into) return
   into.value = text
@@ -163,24 +163,25 @@ const getTabs = (window: VueWrapper): readonly { id: string; title: string }[] =
   window.findComponent(WorkspaceLayout).props('tabs')
 
 export {
+  createWindowTransport,
   requests,
-  cards,
-  changed,
+  listCards,
+  vaultChanges,
   getWindowParts,
   submitPalette,
-  typeInPalette,
+  enterPaletteText,
   DEBOUNCE,
   mountWindow,
   mountStartingWindow,
   mountWindowWithPalette,
-  nameAnswer,
-  outside,
-  passageAnswer,
+  createNameAnswer,
+  focusRequests,
+  searchResultAnswer,
   mockVaultState,
   mockVaultState as vaultState,
   mockVaultList as listed,
   settle,
-  sourceAnswer,
+  createSourceAnswer,
   getTabs,
   openNoteTab,
   registerNoteTabs,

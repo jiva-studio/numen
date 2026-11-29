@@ -13,10 +13,9 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
-
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
 )
 
 // GetSettingsBounds returns how far each setting of a preset may go, as the
@@ -39,7 +38,7 @@ func getBounds(b review.Bounds) *api.Bounds {
 }
 
 // ConvertPresetToWire is one preset as the schema carries it.
-func ConvertPresetToWire(p presets.Contents, title string) *api.Preset {
+func ConvertPresetToWire(p review.PresetNote, title string) *api.Preset {
 	return &api.Preset{
 		Path:     p.Path,
 		Title:    title,
@@ -93,7 +92,7 @@ func ConvertSettingsToWire(p review.Preset) *api.Settings {
 		out.ByDate = p.By.Format(review.DayLayout)
 	}
 	for day, share := range p.Load {
-		out.Load[review.DayName(day)] = int32(share)
+		out.Load[review.GetDayName(day)] = int32(share)
 	}
 	return out
 }
@@ -131,7 +130,7 @@ func ConvertSettingsFromWire(s *api.Settings) (review.Preset, error) {
 		out.By = day
 	}
 	for _, name := range slices.Sorted(maps.Keys(s.Load)) {
-		day, recognized := review.Weekday(name)
+		day, recognized := review.ParseWeekday(name)
 		if !recognized {
 			return review.Preset{}, errors.New(name + " is not a day of the week")
 		}
@@ -146,7 +145,7 @@ func ConvertSettingsFromWire(s *api.Settings) (review.Preset, error) {
 // ConvertCurveToWire is a curve as the schema carries it.
 func ConvertCurveToWire(c flashcards.Curve) *api.Curve {
 	out := &api.Curve{
-		Goal:      ConvertGoalToWire(c.Goal),
+		Goal:      convertCurveGoalToWire(c.Goal),
 		Grid:      c.Grid,
 		Days:      c.Days,
 		At:        make([]*api.Point, 0, len(c.Points)),
@@ -177,11 +176,11 @@ func ConvertCurveToWire(c flashcards.Curve) *api.Curve {
 }
 
 // ConvertBudgetsToWire are the budgets that closed a day, as the schema names them.
-func ConvertBudgetsToWire(names review.BudgetNames) []api.BudgetName {
+func ConvertBudgetsToWire(names projection.BudgetNames) []api.BudgetName {
 	// gomutants:disable-next-line INTEGER_INCREMENT reason="Slice capacity hint does not affect observable behavior."
 	out := make([]api.BudgetName, 0, len(names))
 	for _, one := range names {
-		out = append(out, ConvertBudgetToWire(one))
+		out = append(out, ConvertBudgetToWire(convertClosedToReview(one)))
 	}
 	return out
 }
@@ -304,7 +303,7 @@ func ConvertBudgetUnitFromWire(u api.BudgetUnit) review.BudgetUnit {
 }
 
 func convertLearnedDay(day int) *int32 {
-	if day == review.LearnsUnasked {
+	if day == projection.LearnsUnasked {
 		return nil
 	}
 	out := int32(day)
@@ -317,4 +316,36 @@ func convertBacklog(days []int) []int32 {
 		out = append(out, int32(one))
 	}
 	return out
+}
+
+func convertClosedToReview(name projection.BudgetName) review.BudgetName {
+	switch name {
+	case projection.ClosedMinutes:
+		return review.ClosedMinutes
+	case projection.ClosedNew:
+		return review.ClosedNew
+	case projection.ClosedReviews:
+		return review.ClosedReviews
+	case projection.ClosedDate:
+		return review.ClosedDate
+	case projection.ClosedPaused:
+		return review.ClosedPaused
+	case projection.ClosedNothing:
+		return review.ClosedNothing
+	default:
+		return review.ClosedNothing
+	}
+}
+
+func convertCurveGoalToWire(g projection.Goal) api.Goal {
+	switch g {
+	case projection.GoalMinutes:
+		return api.GoalMinutesADay
+	case projection.GoalRetention:
+		return api.GoalRetention
+	case projection.GoalDate:
+		return api.GoalByDate
+	default:
+		return api.GoalUnspecified
+	}
 }

@@ -1,33 +1,19 @@
 /* Running plugins plugin styles */
 .plugin-stats {
+  --popover-offset: calc(0.25 * var(--numen-chrome-unit));
   position: relative;
   display: inline-flex;
   align-items: center;
   height: 100%;
-  padding-inline: calc(var(--numen-inset) / 4);
-  --popover-offset: 0.25rem;
-  --popover-width: 32rem;
-  --popover-max-height: 32rem;
-  --popover-edge-gap: 1rem;
-  --popover-pad: 0.5rem;
-  --popover-header-pad-inline: 0.75rem;
-  --close-size: 1.25rem;
-  --close-text: 0.75rem;
-  --column-gap: 0.5rem;
-  --row-pad-block: 0.375rem;
-  --row-pad-inline: 0.5rem;
-  --countdown-width: 5em;
-  --tag-gap: 0.25rem;
-  --dot-size: 0.5rem;
-  --chevron-size: 0.875rem;
+  padding-inline: calc(var(--numen-chrome-inset) / 4);
 }
 
 /* The chip: flat, with a ground and no border, as the other title bar chips. */
 .plugin-stats__trigger {
-  --chip-height: 1.25rem;
-  --chip-text: 0.75rem;
-  --chip-pad: 0.5rem;
-  --chip-mark: 0.75rem;
+  --chip-height: calc(1.25 * var(--numen-chrome-unit));
+  --chip-text: var(--numen-chrome-text-2);
+  --chip-pad: calc(0.5 * var(--numen-chrome-unit));
+  --chip-mark: calc(0.75 * var(--numen-chrome-unit));
   display: inline-flex;
   align-items: center;
   gap: calc(var(--chip-pad) / 2);
@@ -36,7 +22,7 @@
   padding: 0 var(--chip-pad);
   background: var(--numen-surface);
   border: none;
-  border-radius: var(--numen-radius);
+  border-radius: var(--numen-chrome-radius);
   outline: none;
   color: var(--numen-ink);
   font: inherit;
@@ -64,6 +50,20 @@
 }
 
 .plugin-popover {
+  --popover-width: 32rem;
+  --popover-max-height: 32rem;
+  --popover-edge-gap: 1rem;
+  --popover-pad: 0.5rem;
+  --popover-header-pad-inline: 0.75rem;
+  --close-size: 1.25rem;
+  --close-text: var(--numen-font-size);
+  --column-gap: 0.5rem;
+  --row-pad-block: 0.375rem;
+  --row-pad-inline: 0.5rem;
+  --countdown-width: 5em;
+  --tag-gap: 0.25rem;
+  --dot-size: 0.5rem;
+  --chevron-size: 0.875rem;
   position: absolute;
   top: calc(100% + var(--popover-offset));
   right: 0;
@@ -81,7 +81,7 @@
   z-index: 50;
 }
 
-.plugin-popover__header {
+.plugin-popover .plugin-popover__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -90,13 +90,13 @@
   border-bottom: 1px solid var(--numen-rule);
 }
 
-.plugin-popover__title {
+.plugin-popover .plugin-popover__title {
   font-size: var(--numen-text-2);
   font-weight: 600;
   color: var(--numen-ink);
 }
 
-.plugin-popover__close-btn {
+.plugin-popover .plugin-popover__close-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -111,11 +111,11 @@
   cursor: pointer;
 }
 
-.plugin-popover__close-btn:hover {
+.plugin-popover .plugin-popover__close-btn:hover {
   color: var(--numen-ink);
 }
 
-.plugin-popover__empty {
+.plugin-popover .plugin-popover__empty {
   margin: 0;
   padding: var(--popover-pad) var(--popover-header-pad-inline);
   color: var(--numen-hushed);
@@ -126,7 +126,7 @@
  * One line per plugin. Every row has the same columns of fixed width for the dot and the time, so
  * the dots, the names and the times line up, and a time counting does not move anything.
  */
-.plugin-popover__body {
+.plugin-popover .plugin-popover__body {
   display: flex;
   flex-direction: column;
   /* The em of the time column is of this size. */
@@ -137,7 +137,7 @@
   overflow-y: auto;
 }
 
-.plugin-popover__plugin {
+.plugin-popover .plugin-popover__plugin {
   display: grid;
   grid-template-columns: var(--dot-size) minmax(0, 1fr) var(--countdown-width) var(--chevron-size);
   column-gap: var(--column-gap);
@@ -149,59 +149,59 @@
   cursor: pointer;
 }
 
-.plugin-popover__plugin:hover {
+.plugin-popover .plugin-popover__plugin:hover {
   background: var(--numen-selection-away);
 }
 
-.plugin-popover__status {
+.plugin-popover .plugin-popover__status {
   width: var(--dot-size);
   height: var(--dot-size);
   border-radius: var(--numen-radius-pill);
   background: var(--numen-caution-fg);
 }
 
-.plugin-popover__status--in-use {
+.plugin-popover .plugin-popover__status--in-use {
   background: var(--numen-positive);
 }
 
-.plugin-popover__name-cell {
+.plugin-popover .plugin-popover__name-cell {
   display: flex;
   align-items: baseline;
   gap: var(--tag-gap);
   min-width: 0;
 }
 
-.plugin-popover__name,
-.plugin-popover__health {
+.plugin-popover .plugin-popover__name,
+.plugin-popover .plugin-popover__health {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.plugin-popover__name {
+.plugin-popover .plugin-popover__name {
   flex: 0 1 auto;
   font-weight: 600;
 }
 
-.plugin-popover__tag {
+.plugin-popover .plugin-popover__tag {
   flex: none;
   color: var(--numen-hushed);
   font-size: var(--numen-text-1);
 }
 
-.plugin-popover__health {
+.plugin-popover .plugin-popover__health {
   flex: 0 100 auto;
 }
 
-.plugin-popover__health--warning {
+.plugin-popover .plugin-popover__health--warning {
   color: var(--numen-caution-fg);
 }
 
-.plugin-popover__health--error {
+.plugin-popover .plugin-popover__health--error {
   color: var(--numen-alarm);
 }
 
-.plugin-popover__countdown {
+.plugin-popover .plugin-popover__countdown {
   overflow: hidden;
   text-overflow: ellipsis;
   text-align: right;
@@ -210,19 +210,19 @@
 }
 
 /* The mark that the line opens: it points down while the line is open. */
-.plugin-popover__chevron {
+.plugin-popover .plugin-popover__chevron {
   width: var(--chevron-size);
   height: var(--chevron-size);
   color: var(--numen-hushed);
   transition: transform 120ms ease;
 }
 
-.plugin-popover__plugin[aria-expanded='true'] .plugin-popover__chevron {
+.plugin-popover .plugin-popover__plugin[aria-expanded='true'] .plugin-popover__chevron {
   transform: rotate(90deg);
 }
 
 /* Who started the plugin and who holds it, under its line, across all its columns. */
-.plugin-popover__holders {
+.plugin-popover .plugin-popover__holders {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -233,12 +233,12 @@
   white-space: normal;
 }
 
-.plugin-popover__holders-term {
+.plugin-popover .plugin-popover__holders-term {
   grid-column: 1;
   color: var(--numen-hushed);
 }
 
-.plugin-popover__holders-value {
+.plugin-popover .plugin-popover__holders-value {
   grid-column: 2;
   margin: 0;
   overflow-wrap: anywhere;

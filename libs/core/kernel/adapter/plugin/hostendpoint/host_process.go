@@ -6,24 +6,21 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
 var errNoProcesses = errors.New("the host does not stop plugins on request")
 
-// processEndpoint answers the calls of PluginService a plugin makes about its own process. The plugin is
-// the one the token names. Listing is the windows' and is not served.
+// processEndpoint answers the calls of HostProcessService a plugin makes about its own process. The plugin is
+// the one the token names.
 type processEndpoint struct {
-	numenv1connect.UnimplementedPluginServiceHandler
-
 	endpoint *Endpoint
 }
 
 func (e *processEndpoint) ReleaseProcess(
 	ctx context.Context, req *connect.Request[v1.ReleaseProcessRequest],
 ) (*connect.Response[v1.ReleaseProcessResponse], error) {
-	pluginID, err := e.endpoint.authenticate(req.Header().Get("Authorization"))
+	pluginID, err := e.endpoint.Authenticate(req.Header().Get("Authorization"))
 	if err != nil {
 		return nil, err
 	}

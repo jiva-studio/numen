@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // ErrInvalidReader is a reader declared wrongly.
@@ -27,25 +27,6 @@ func (m Manifest) ListContentHandlers() []domain.ContentHandler {
 		}
 	}
 	return out
-}
-
-// IsHandling reports whether a reader of the plugin takes a file of the type.
-func (m Manifest) IsHandling(contentType domain.ContentType) bool {
-	for _, reader := range m.Contributes.Readers {
-		if isAnyMatching(reader.ContentTypes, contentType) {
-			return true
-		}
-	}
-	return false
-}
-
-func isAnyMatching(masks []domain.ContentType, contentType domain.ContentType) bool {
-	for _, mask := range masks {
-		if mask.Matches(contentType) {
-			return true
-		}
-	}
-	return false
 }
 
 func (m Manifest) listReaderIssues() []error {

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
@@ -21,7 +23,7 @@ const importerID = "md.numen.tools.media.importer"
 const importerManifest = `{
 	"id": "md.numen.tools.media.importer", "name": "Importer", "version": "1.0.0",
 	"capabilities": [], "targets": ["desktop.editor"],
-	"services": ["numen.v1.PluginToolService"], "backend": {"entrypoint": "bin/x"},
+	"backend": {"entrypoint": "bin/x"},
 	"settings": [
 		{"key": "ytDlp", "type": "string", "title": "yt-dlp", "default": ""},
 		{"key": "ffmpeg", "type": "string", "title": "ffmpeg", "default": ""},
@@ -30,7 +32,7 @@ const importerManifest = `{
 	]
 }`
 
-func installationWith(t *testing.T, content string) (container.Config, string) {
+func installationWith(t *testing.T, content string) (container.TestInstallation, string) {
 	t.Helper()
 	plugins := t.TempDir()
 	dir := filepath.Join(plugins, importerID)
@@ -40,18 +42,17 @@ func installationWith(t *testing.T, content string) (container.Config, string) {
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(importerManifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor", plugins)
-	if err := host.Discovery.Discover(); err != nil {
+	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", plugins)
+	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "numen.json")
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return container.NewConfig(container.Config{
-		PluginHost: container.AdaptPluginHost(host),
-		Paths:      container.Paths{SettingsPath: path},
-	}), path
+	return container.NewTestInstallation(container.Config{
+		Paths: container.Paths{SettingsPath: path},
+	}, container.AdaptTestPlugins(host.Management, host.Supervision)), path
 }
 
 func countNotices(notices []string, words ...string) int {
@@ -77,8 +78,8 @@ func TestAValueOfTheWrongTypeInTheShellIsDroppedAndTheFileReads(t *testing.T) {
 	if value, _ := got.GetValue("app", "appearance", "textScale"); value != 1.0 {
 		t.Errorf("the text scale in force is %v, want the default", value)
 	}
-	if len(got.Notices) != 1 || countNotices(got.Notices, "appearance.textScale") != 1 {
-		t.Errorf("the notices are %q", got.Notices)
+	if len(got.Header.Notices) != 1 || countNotices(got.Header.Notices, "appearance.textScale") != 1 {
+		t.Errorf("the notices are %q", got.Header.Notices)
 	}
 }
 
@@ -92,8 +93,8 @@ func TestAnObjectWhereAPluginDeclaresTextIsDroppedAndTheFileReads(t *testing.T) 
 	if _, found := owner["ytDlp"]; found || owner["retries"] != 5.0 {
 		t.Errorf("the object of the plugin is %v", owner)
 	}
-	if len(got.Notices) != 1 || countNotices(got.Notices, importerID+".ytDlp", "wrong type") != 1 {
-		t.Errorf("the notices are %q", got.Notices)
+	if len(got.Header.Notices) != 1 || countNotices(got.Header.Notices, importerID+".ytDlp", "wrong type") != 1 {
+		t.Errorf("the notices are %q", got.Header.Notices)
 	}
 }
 
@@ -107,8 +108,8 @@ func TestATextWhereAPluginDeclaresANumberIsDroppedAndTheFileReads(t *testing.T) 
 	if _, found := owner["retries"]; found || owner["verbose"] != true {
 		t.Errorf("the object of the plugin is %v", owner)
 	}
-	if len(got.Notices) != 1 || countNotices(got.Notices, importerID+".retries") != 1 {
-		t.Errorf("the notices are %q", got.Notices)
+	if len(got.Header.Notices) != 1 || countNotices(got.Header.Notices, importerID+".retries") != 1 {
+		t.Errorf("the notices are %q", got.Header.Notices)
 	}
 }
 
@@ -122,8 +123,8 @@ func TestATextWhereThePluginIsSwitchedOnOrOffIsDroppedAndTheFileReads(t *testing
 	if _, found := owner["enabled"]; found || owner["retries"] != 2.0 {
 		t.Errorf("the object of the plugin is %v", owner)
 	}
-	if len(got.Notices) != 1 || countNotices(got.Notices, importerID+".enabled") != 1 {
-		t.Errorf("the notices are %q", got.Notices)
+	if len(got.Header.Notices) != 1 || countNotices(got.Header.Notices, importerID+".enabled") != 1 {
+		t.Errorf("the notices are %q", got.Header.Notices)
 	}
 }
 
@@ -165,8 +166,8 @@ func TestOldKeysOfTheFileAreIgnoredWithNoticesThatNameThemAndNothingIsCarriedInt
 		t.Errorf("the object of the plugin holds %v", owner)
 	}
 	for _, key := range []string{"importing", "review"} {
-		if countNotices(got.Notices, key, "ignored") != 1 {
-			t.Errorf("no notice names %s: %q", key, got.Notices)
+		if countNotices(got.Header.Notices, key, "ignored") != 1 {
+			t.Errorf("no notice names %s: %q", key, got.Header.Notices)
 		}
 	}
 	raw, err := os.ReadFile(path)
@@ -187,8 +188,8 @@ func TestAnObjectInsideTheKeyPluginsIsIgnoredWithANotice(t *testing.T) {
 	if value, found := got.GetValue(importerID, "ytDlp"); found {
 		t.Errorf("the object is in force as the yt-dlp program: %v", value)
 	}
-	if countNotices(got.Notices, "plugins", "ignored") != 1 {
-		t.Errorf("the notices are %q", got.Notices)
+	if countNotices(got.Header.Notices, "plugins", "ignored") != 1 {
+		t.Errorf("the notices are %q", got.Header.Notices)
 	}
 }
 

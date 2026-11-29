@@ -48,14 +48,17 @@ export interface SettingPalette {
   getCommands(): readonly Command[]
   readonly lists: {
     getStepGroups(command: string, typed: string): readonly StepGroup[]
-    previewItem(command: string, item: string): void
+    applyItemPreview(command: string, item: string): void
   }
   /** Writes the row chosen in the step of a command. */
   choose(command: string, item: string): Promise<void>
 }
 
 const isChoiceKind = (setting: PluginSettingInfo): boolean =>
-  setting.type === 'boolean' || setting.type === 'enum' || setting.type === 'range'
+  setting.type === 'boolean' ||
+  setting.type === 'enum' ||
+  setting.type === 'range' ||
+  (setting.type === 'string' && getOptions(setting).length > 0)
 
 /** A setting and the owner that declares it. */
 interface FoundSetting {
@@ -103,7 +106,7 @@ const getChoices = (setting: PluginSettingInfo, words: SettingWords): readonly C
       { row: { id: 'off', title: words.off, ...getMark(!isOn, '', words) }, value: false },
     ]
   }
-  if (setting.type === 'enum') {
+  if (setting.type === 'enum' || setting.type === 'string') {
     const now = typeof current === 'string' ? current : JSON.stringify(current ?? '')
     return getOptions(setting).map((one) => ({
       row: {
@@ -169,7 +172,7 @@ export function createSettingPalette(deps: SettingPaletteDeps): SettingPalette {
     ]
     return ordered.flatMap((owner) =>
       owner.settings
-        .filter((setting) => setting.palette && isChoiceKind(setting))
+        .filter((setting) => setting.palette && setting.isShown !== false && isChoiceKind(setting))
         .map((setting) => ({
           id: getSettingCommandId(owner.id, setting.key),
           text: owner.name ? `${owner.name}: ${setting.title}` : setting.title,
@@ -188,7 +191,7 @@ export function createSettingPalette(deps: SettingPaletteDeps): SettingPalette {
     return [{ id: command, title: found.setting.title, items }]
   }
 
-  const previewItem = (command: string, item: string): void => {
+  const applyItemPreview = (command: string, item: string): void => {
     const found = findSetting(command)
     if (!found?.setting.preview) return
     const path = getSettingPath(found.owner.id, found.setting.key)
@@ -212,5 +215,5 @@ export function createSettingPalette(deps: SettingPaletteDeps): SettingPalette {
     await deps.write([{ at: path, value: JSON.stringify(choice.value) }])
   }
 
-  return { getCommands, lists: { getStepGroups, previewItem }, choose }
+  return { getCommands, lists: { getStepGroups, applyItemPreview }, choose }
 }

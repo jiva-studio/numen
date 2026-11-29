@@ -3,15 +3,10 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApi } from '@numen/plugin-sdk'
-import { createBooks } from '../api/wire'
-import {
-  getContents,
-  getDocumentAtOffset,
-  useBookReader as openBookReader,
-  getPageNumber,
-  type Book,
-  type Books,
-} from './useBookReader'
+import { createBooks } from '../api/books'
+import { useBookReader as openBookReader, type Books } from './useBookReader'
+import { getContents, getDocumentAtOffset, getPageNumber } from '../lib/pagination'
+import type { Book } from '../types'
 import type { MessageWriter } from './useBookDocument'
 
 const WORDS = { page: 'Page' }
@@ -45,7 +40,7 @@ const BOOK: Book = {
   printedPages: [],
   pages: 3,
   pageBytes: 3_000,
-  stat: '20480 1700000000000000000 mahabharata.epub',
+  stat: '20480:0: 1700000000000000000 mahabharata.epub',
 }
 
 const UNNAMED: Book = { ...BOOK, parts: [] }
@@ -188,7 +183,7 @@ describe('a book opened', () => {
     expect(readItem.progress.page.value).toBe(1)
     expect(readItem.bookDocument.documentSpan.value).toStrictEqual({ start: 0, end: 3_000 })
     expect(markupCalls).toStrictEqual([
-      'library/Mahabharata.epub text/part0001.xhtml 20480 1700000000000000000 mahabharata.epub',
+      'library/Mahabharata.epub text/part0001.xhtml 20480:0: 1700000000000000000 mahabharata.epub',
     ])
   })
 

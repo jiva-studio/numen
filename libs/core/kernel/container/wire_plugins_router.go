@@ -5,19 +5,23 @@ import (
 	"errors"
 	"time"
 
-	pluginvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/onnxruntime"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/provision"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginmanifest"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/license"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/provision"
+
+	windowlogs "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/contenttype"
+
+	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
+
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/clock"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/commandbridge"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugincommand"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
@@ -25,40 +29,34 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/when"
 )
 
-func reportDependencies(c pluginsWiring, tasks *run.Tasks) {
+func reportDependencies(watch dependencyReporter, tasks *run.Tasks, record func(domainlogs.Entry)) {
 	show := run.NewDependencyTasks(tasks)
-	c.PluginHost.Watch.ObserveDependencies(func(req manifest.DependencyRequirement, status plugindomain.DependencyStatus) {
-		show.Execute(req.ID, status)
+	watch.ObserveDependencies(func(req manifest.DependencyRequirement, status plugindomain.DependencyStatus) {
+		show.Execute(req, status, func() { watch.CancelDependency(req) })
+		supervision.RecordDependencyStatus(record, req.ID, status)
 	})
 }
 
-// pluginInstall is where the plugins are installed from and run: the host that runs them, the catalog
-// they are offered from, and the key store their secrets are kept in.
+// pluginInstall supplies storage, catalog and host endpoints to the installation.
 type pluginInstall struct {
+	Licenses        license.Declarations
+	Configuration   configRefresher
+	OperationTitles connection.OperationTitles
 	PluginCachePath string
 	ServiceDir      string
-	PluginHost      *PluginHost
-	RunningHost     *PluginHost
+	SafeMode        bool
+	Endpoints       *PluginEndpoints
 	PluginCatalog   catalog.Config
-	KeyStore        pluginport.KeyStore
+	Keys            identity.SharedKeys
 }
 
-// pluginsWiring wires the plugin catalog, plugin host and dependencies over the settings and
-// the vaults the plugins work with.
-type pluginsWiring struct {
-	pluginInstall
-	settings settingsWiring
-	search   searchWiring
-	vault    vaultWiring
-}
-
-func getPluginCatalog(c pluginsWiring) *catalog.Service {
-	if c.PluginCatalog.Target == "" {
+func getPluginCatalog(cfg catalog.Config, report func(error)) *catalog.Service {
+	if cfg.Target == "" {
 		return nil
 	}
-	service, err := catalog.NewService(c.PluginCatalog)
+	service, err := catalog.NewService(cfg)
 	if err != nil {
-		c.settings.ErrorHandler(err)
+		report(err)
 		return nil
 	}
 	return service
@@ -70,110 +68,81 @@ const pluginGracePeriod = 2 * time.Second
 // errSafeMode is an installation started in safe mode, which starts no plugin.
 var errSafeMode = errors.New("numen is running in safe mode")
 
-// NewPluginHost creates and initializes a plugin host for the specified target and search directories.
-// The host provisions the dependencies the plugins declare; the ONNX Runtime runs on the
-// provider NUMEN_ONNX_PROVIDER names (auto when unset). The host is returned also when the discovery of the
+// NewPluginHost creates and initializes a plugin host for the target and search directories on the installation clock.
+// The host provisions the dependencies the plugins declare. The host is returned also when the discovery of the
 // plugins failed, with the failure. report receives the problems the host meets outside a call, such as a failed
 // shutdown of a plugin.
-func NewPluginHost(report func(error), target string, dirs ...string) (*PluginHost, error) {
-	host, err := OpenPluginRoles(report, target, dirs...)
-	return adaptPluginHost(host), err
+func NewPluginHost(indexPath string, res *Resources, report func(error), target string, dirs ...string) (*PluginExecution, *PluginPreferences, *PluginEndpoints, error) {
+	management, supervision := NewPluginRoles(GetClock(res), target, dirs...)
+	supervision.Account = openAccount(res)
+	requireAccount(management, supervision.Account)
+	err := InitializePluginRoles(indexPath, res, management, supervision, report)
+	exec, prefs, endpoints := CreatePluginHost(management, supervision)
+	return exec, prefs, endpoints, err
 }
 
-// OpenPluginRoles creates the roles of a plugin host as NewPluginHost does and returns them, for a caller that holds
-// the roles. The roles are returned also when the discovery of the plugins failed, with the failure. report receives
-// the problems the host meets outside a call.
-func OpenPluginRoles(report func(error), target string, dirs ...string) (*PluginRoles, error) {
-	host := NewPluginRoles(clock.System{}, target, dirs...)
-	host.Failures.SetErrorHandler(report)
-	host.ContentTypes.SetContentTypeTable(contenttype.Open())
-	host.Services.SetDependencies(newDependencyRegistry(""))
-	return host, host.Discovery.Discover()
+// InitializePluginRoles installs host services before discovering the target's plugins.
+func InitializePluginRoles(indexPath string, res *Resources, management *PluginManagement, processes *PluginSupervision, report func(error)) error {
+	record := openOptionalRecordLog(indexPath, res)
+	processes.Processes.Output.Set(record)
+	processes.Failures.SetOnFailure(supervision.ReportPluginFailure(record))
+	processes.Failures.SetErrorHandler(windowlogs.ReportError(record, report, "Plugin host failure"))
+	management.ContentTypes.SetContentTypeTable(contenttype.Open())
+	processes.Dependencies.Replace(newDependencyRegistry(processes.Clock, processes.Services.Observe, ""))
+	err := management.Discovery.Discover()
+	windowlogs.RecordError(record, "Plugin discovery failed", err)
+	return err
 }
 
-func setPluginVaultPath(c pluginsWiring, path string) {
-	c.PluginHost.Runtime.SetVaultPath(path)
+// StopPlugins cancels pending dependencies before stopping plugin processes.
+func StopPlugins(watch PluginWatch, ctx context.Context) error {
+	watch.CancelDependencies()
+	return watch.TeardownAll(ctx, pluginGracePeriod)
 }
 
-func stopPlugins(c pluginsWiring, ctx context.Context) error {
-	return c.PluginHost.Watch.TeardownAll(ctx, pluginGracePeriod)
-}
-
-func getPluginCommands(c pluginsWiring) PluginCommandUseCases {
-	return newPluginCommands(c, c.PluginHost, nil)
-}
-
-func newPluginCommands(c pluginsWiring, host *PluginHost, versions plugincommand.VersionItems) PluginCommandUseCases {
+func newPluginCommands(config pluginport.WhenConfig, vaultDeps vaultParts, host *PluginExecution, versions plugincommand.VersionItems) pluginCommandUseCases {
 	// versions are the text versions that a command with items lists and runs over, nil where the window has none.
-	commands, conditions := pluginmanifest.New(host.Runtime), when.NewConditions()
-	list := plugincommand.NewList(commands, conditions)
-	run := plugincommand.NewRun(commands, commandbridge.Open(host.Runtime), host.Watch, pluginsNewNoteReader(c), getWhenConfig(c), conditions)
-	return PluginCommandUseCases{
+	commands, conditions := host.Runtime.Manifests, when.NewConditions()
+	list := plugincommand.NewList(commands, commands, conditions)
+	run := plugincommand.NewRunner(commands, commandbridge.Open(host.Runtime.Activator), host.Watch.ContentTypeTable, vaultDeps.Readers, config, conditions)
+	return pluginCommandUseCases{
 		List:       list,
-		Listing:    plugincommand.NewListCommands(list, host.Watch),
+		Listing:    plugincommand.NewListCommands(list, host.Watch.ContentTypeTable),
 		Run:        run,
 		RunCommand: plugincommand.NewRunCommand(list, run, versions),
 		ListItems:  plugincommand.NewListItems(list, versions),
 	}
 }
 
-func getPluginServices(c pluginsWiring) editor.PluginServices {
-	return servicebridge.Open(c.PluginHost.Runtime, c.PluginHost.Runtime)
-}
-
-func getPluginRetrier(c pluginsWiring) func(ctx context.Context, pluginID string) (*plugindomain.Failure, error) {
-	return c.PluginHost.Runtime.RetryPlugin
-}
-
-func signalFailureClears(c pluginsWiring) {
-	c.PluginHost.Runtime.SetOnFailureCleared(func(string) { signalPluginChanges(c) })
-}
-
-func setPluginWork(c pluginsWiring, tasks *run.Tasks, models *run.Lock) {
-	pluginsOpenPluginWork(c, tasks, models)
-}
-
-func pluginsOpenPluginWork(c pluginsWiring, tasks *run.Tasks, models *run.Lock) *run.PluginWork {
-	work := run.NewPluginWork(models, tasks, func(pluginID string) string { return pluginsGetPluginName(c, pluginID) })
-	c.PluginHost.Endpoint.SetPluginWork(work)
+func openPluginWork(install pluginInstall, exec *PluginExecution, tasks *run.Tasks) *run.PluginWork {
+	work := run.NewPluginWork(&install.Endpoints.workLock, tasks, getPluginNames(exec.Runtime.Resolver))
+	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) { l.Work = work })
 	return work
 }
 
-func pluginsGetPluginName(c pluginsWiring, pluginID string) string {
-	if found, isKnown := c.PluginHost.Runtime.GetPlugin(pluginID); isKnown && found.Manifest.Name != "" {
-		return found.Manifest.Name
+func getPluginNames(resolver pluginResolver) func(pluginID string) string {
+	return func(pluginID string) string {
+		if found, isKnown := resolver.GetPlugin(pluginID); isKnown && found.Manifest.Name != "" {
+			return found.Manifest.Name
+		}
+		return pluginID
 	}
-	return pluginID
 }
 
-func setPluginVault(c pluginsWiring, v *pluginvault.Access) {
-	c.PluginHost.Endpoint.SetPluginVault(v)
-}
-
-func setPluginVaultList(c pluginsWiring, list pluginvault.List) {
-	c.PluginHost.Endpoint.SetPluginVaultList(list)
-}
-
-func openPluginCache(c pluginsWiring) (pluginport.PluginCache, error) {
-	retained, err := appstate.OpenPluginCachesIn(c.PluginCachePath)
-	if err != nil {
-		return nil, err
+func newDependencyRegistry(clock machineport.Clock, observe func(manifest.DependencyRequirement, plugindomain.DependencyStatus), defaultDir string) supervision.Dependencies {
+	if provision.IsMockML() {
+		return provision.NewObservedRegistry(observe, provision.NewPlaceholderProvisioner(provision.GetPlaceholderDir()))
 	}
-	return retained, nil
+	return provision.NewObservedRegistry(observe, provision.NewFileProvisioner(provision.Config{
+		Dir: provision.GetModelsDir(defaultDir), Offline: provision.IsOffline(), Clock: clock,
+	}))
 }
 
-func newDependencyRegistry(defaultDir string) pluginport.DependencyRegistry {
-	if onnxruntime.IsMockML() {
-		return provision.NewRegistry(provision.NewPlaceholderProvisioner(
-			provision.GetPlaceholderDir(),
-			map[string]func(string) map[string]string{plugindomain.RuntimeONNX: onnxruntime.GetPlaceholderEnv},
-		))
+func getDependencyProvisioner(services *supervision.Services) func() pluginport.DependencyRegistry {
+	return func() pluginport.DependencyRegistry {
+		if dependencies := services.GetDependencies(); dependencies != nil {
+			return dependencies
+		}
+		return nil
 	}
-	runtimeConfig := onnxruntime.FromEnvironment(clock.System{})
-	runtimeConfig.Dir = onnxruntime.GetModelsDir(defaultDir)
-	runtimeConfig.Offline = provision.IsOffline()
-	return provision.NewRegistry(
-		onnxruntime.NewONNXProvisioner(runtimeConfig),
-		provision.NewFileProvisioner(provision.Config{Dir: runtimeConfig.Dir, Offline: runtimeConfig.Offline, Clock: clock.System{}}),
-	)
 }

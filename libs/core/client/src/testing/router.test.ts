@@ -1,26 +1,24 @@
 /**
  * The core answered from a test: the real clients send each call, and only the core is replaced.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { search, theme } from '../clients'
-import { installCoreAnswers, installCoreHandlers } from './router'
+import { createSearchRpc, createThemeRpc } from '../clients'
+import { createCoreHandlerTransport, createCoreTransport, type CoreAnswers } from './router'
 
-let restore: (() => void) | undefined
-
-afterEach(() => {
-  restore?.()
-  restore = undefined
-})
+const createClients = (answers: CoreAnswers) => {
+  const transport = createCoreTransport(answers)
+  return { search: createSearchRpc(transport), theme: createThemeRpc(transport) }
+}
 
 describe('a call answered by the test', () => {
   it('reaches the answer with the request the client built', async () => {
     const requests: unknown[] = []
-    restore = installCoreAnswers({
+    const { search } = createClients({
       search: {
         searchNames: (request) => {
           requests.push(request)
-          return { found: [{ note: { path: 'Llama.md', title: 'Llama' } }] }
+          return { matches: [{ note: { path: 'Llama.md', title: 'Llama' } }] }
         },
       },
     })
@@ -28,11 +26,11 @@ describe('a call answered by the test', () => {
     const answer = await search.searchNames({ query: 'lla', limit: 8 })
 
     expect(requests).toMatchObject([{ query: 'lla', limit: 8 }])
-    expect(answer.found[0]?.note?.title).toBe('Llama')
+    expect(answer.matches[0]?.note?.title).toBe('Llama')
   })
 
   it('rejects with the error the answer threw, code and message kept', async () => {
-    restore = installCoreAnswers({
+    const { search } = createClients({
       search: {
         searchNames: () => {
           throw new ConnectError('index is rebuilding', Code.Unavailable)
@@ -47,7 +45,7 @@ describe('a call answered by the test', () => {
   })
 
   it('rejects as unimplemented where the test left the call unanswered', async () => {
-    restore = installCoreAnswers({ theme: {} })
+    const { search } = createClients({ theme: {} })
 
     const failure = await search.searchNames({ query: 'lla', limit: 8 }).catch((error) => error)
 
@@ -55,7 +53,7 @@ describe('a call answered by the test', () => {
   })
 
   it('streams each item the answer yields', async () => {
-    restore = installCoreAnswers({
+    const { theme } = createClients({
       theme: {
         async *watchThemes() {
           yield { names: ['own/Dusk.css'] }
@@ -71,46 +69,26 @@ describe('a call answered by the test', () => {
   })
 })
 
-describe('the answers installed', () => {
-  it('give way to the ones installed before when restored', async () => {
-    const restoreOuter = installCoreAnswers({
-      search: { searchNames: () => ({ found: [{ note: { title: 'Outer' } }] }) },
-    })
-    const restoreInner = installCoreAnswers({
-      search: { searchNames: () => ({ found: [{ note: { title: 'Inner' } }] }) },
-    })
-    try {
-      expect((await search.searchNames({ query: 'a', limit: 1 })).found[0]?.note?.title).toBe(
-        'Inner',
-      )
-      restoreInner()
-      expect((await search.searchNames({ query: 'a', limit: 1 })).found[0]?.note?.title).toBe(
-        'Outer',
-      )
-    } finally {
-      restoreOuter()
-    }
-  })
-})
-
 describe('handlers named by their method', () => {
   it('answer the call of the service that declares the method', async () => {
-    restore = installCoreHandlers({
-      searchNames: () => ({ found: [{ note: { title: 'Llama' } }] }),
+    const transport = createCoreHandlerTransport({
+      searchNames: () => ({ matches: [{ note: { title: 'Llama' } }] }),
       async *watchThemes() {
         yield { names: ['own/Dusk.css'] }
       },
     })
+    const search = createSearchRpc(transport)
+    const theme = createThemeRpc(transport)
 
     const answer = await search.searchNames({ query: 'lla', limit: 8 })
     const changes: string[][] = []
     for await (const change of theme.watchThemes({})) changes.push([...change.names])
 
-    expect(answer.found[0]?.note?.title).toBe('Llama')
+    expect(answer.matches[0]?.note?.title).toBe('Llama')
     expect(changes).toEqual([['own/Dusk.css']])
   })
 
   it('throw where a name is declared by no service', () => {
-    expect(() => installCoreHandlers({ searchNamez: () => ({}) })).toThrow(/searchNamez/)
+    expect(() => createCoreHandlerTransport({ searchNamez: () => ({}) })).toThrow(/searchNamez/)
   })
 })

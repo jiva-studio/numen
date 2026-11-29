@@ -109,6 +109,9 @@ describe('the command that opens a document chosen as a result', () => {
 
   it('is filed under the file group with the words that open a document', () => {
     expect(open()).toMatchObject({ text: words.readDocument, group: 'file' })
+    expect(createAppCommands().find((one) => one.id === 'app:settings.open')).toMatchObject({
+      iconName: 'settings',
+    })
   })
 
   it('needs no input, so it runs as soon as it is chosen', () => {
@@ -132,7 +135,7 @@ describe('the command that opens a document chosen as a result', () => {
       vault: { id: 'v', name: 'V' },
       isReady: true,
     }
-    const runs = { canRun: () => true, cannotRun: () => undefined }
+    const runs = { canRun: () => true, reportCannotRun: () => undefined }
 
     expect(open()?.isAvailable(target, runs)).toBe(true)
     expect(open()?.isAvailable({ ...target, tab: 'tab-1', kind: 'reader' }, runs)).toBe(false)

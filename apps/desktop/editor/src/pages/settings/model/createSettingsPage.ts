@@ -5,24 +5,32 @@ import type { Ref } from 'vue'
 import type { CommandsHost } from '@numen/plugin-loader'
 import type { createWindowAppearance } from '@/features/settings-commands'
 import {
-  choosePluginPath,
   createPluginRetry,
-  deletePluginData,
-  getPluginData,
   type SettingEdit,
+  type SettingsApi,
   type SettingsStore,
 } from '@/entities/settings'
-import { listRowOptions, type ConnectionStore } from '@/entities/connection'
-import { countNotes, listFiles } from '@/entities/file'
+import type { ConnectionApi, ConnectionStore } from '@/entities/connection'
+import {
+  createIdentityStore,
+  type IdentityApi,
+  type IdentityStore,
+  type KitProof,
+} from '@/entities/identity'
+import { createKeyFileStore, type KeyFileApi, type KeyFileStore } from '@/entities/key-file'
+import { createLicenseStore, type LicenseApi, type LicenseStore } from '@/entities/license'
+import { countNotes, type FileApi } from '@/entities/file'
 import {
   PLUGIN_FAILURE_WORDS,
-  readPluginReadme,
   useCatalogEntries,
+  type CatalogReader,
+  type ReadmeReader,
   type PluginHealthItem,
 } from '@/entities/plugin'
 import { runInBackground } from '@numen/ui'
-import { formatError, type Caught } from '@/shared/api/errors'
-import { useSettingsTab } from '../kind'
+import { formatError } from '@/shared/api/errors'
+import { getIdentityViews } from '../lib/settingsViews'
+import { useSettingsTabKind } from '../useSettingsTabKind'
 import type { Installation, InstallationPlugin, InstallationSettings } from '../types'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
@@ -33,30 +41,66 @@ interface HealthDeps {
   commands: Pick<CommandsHost, 'getIds' | 'run'>
 }
 
+/** The calls of the core the settings tab makes. */
+interface SettingsPageApi {
+  readonly settings: Pick<
+    SettingsApi,
+    'choosePluginPath' | 'getPluginData' | 'deletePluginData' | 'retryPlugin'
+  >
+  readonly license: LicenseApi
+  readonly identity: IdentityApi
+  readonly keyFile: KeyFileApi
+  readonly listFiles: FileApi['listFiles']
+  readonly listCatalog: CatalogReader
+  readonly readReadme: ReadmeReader
+  readonly listRowOptions: ConnectionApi['listRowOptions']
+}
+
+/** The slots a plugin draws, and the plugin each entry of them comes from. */
+type SlotGroupsReader = (pluginId: string) => readonly {
+  readonly slot: string
+  readonly title: string
+  readonly contributors: readonly {
+    readonly key: string
+    readonly label: string
+    readonly pluginId: string
+    readonly group?: string | undefined
+  }[]
+}[]
+
+/** What the settings tab reads of the plugins: the views they draw in it, the slots, and their health. */
+interface SettingsPagePlugins {
+  readonly getSettingsViews: InstallationPlugin['getSettingsViews']
+  readonly getSlotGroups?: SlotGroupsReader
+  readonly health: HealthDeps
+}
+
 export interface SettingsPageDeps {
+  api: SettingsPageApi
   rest: SettingsStore
   connections: ConnectionStore
   appearance: ReturnType<typeof createWindowAppearance>
   log: MessageLog
   windowTabs: WindowTabs
-  getSettingsViews: InstallationPlugin['getSettingsViews']
   getPlatform: InstallationSettings['getPlatform']
-  health: HealthDeps
+  plugins: SettingsPagePlugins
 }
 
 interface InstallationSettingsDeps {
   appearance: ReturnType<typeof createWindowAppearance>
   rest: SettingsStore
   getPlatform: InstallationSettings['getPlatform']
-  reportError: (error: Caught) => void
+  reportError: (error: unknown) => void
 }
 
 interface InstallationPluginDeps {
+  api: Pick<SettingsPageApi, 'settings' | 'readReadme'>
   rest: SettingsStore
   retry: ReturnType<typeof createPluginRetry>
   getSettingsViews: InstallationPlugin['getSettingsViews']
+  getSlotGroups?: SlotGroupsReader
   catalogEntries: NonNullable<InstallationPlugin['catalog']>
-  reportError: (error: Caught) => void
+  reportError: (error: unknown) => void
   health: HealthDeps
 }
 
@@ -64,6 +108,10 @@ interface SettingsTabConfigDeps {
   settings: InstallationSettingsDeps
   plugin: InstallationPluginDeps
   connections: ConnectionStore
+  licenses: LicenseStore
+  identity: IdentityStore
+  keyFile: KeyFileStore
+  api: Pick<SettingsPageApi, 'listFiles' | 'listRowOptions'>
 }
 
 function createInstallationSettings(deps: InstallationSettingsDeps) {
@@ -92,24 +140,27 @@ function createInstallationSettings(deps: InstallationSettingsDeps) {
   }
 }
 
-function createInstallationPluginFiles() {
+function createInstallationPluginFiles(
+  settings: SettingsPageApi['settings'],
+  readReadme: ReadmeReader,
+) {
   return {
-    getPluginData: (pluginId: string) => getPluginData(pluginId),
+    getPluginData: (pluginId: string) => settings.getPluginData(pluginId),
     deletePluginData: async (pluginId: string): Promise<string> => {
       try {
-        await deletePluginData(pluginId)
+        await settings.deletePluginData(pluginId)
         return ''
       } catch (caughtError) {
         return formatError(caughtError)
       }
     },
-    getReadme: readPluginReadme,
+    getReadme: readReadme,
   }
 }
 
 function createInstallationHealth(
   { items, commands }: HealthDeps,
-  reportError: (error: Caught) => void,
+  reportError: (error: unknown) => void,
 ) {
   return {
     items,
@@ -119,31 +170,61 @@ function createInstallationHealth(
   }
 }
 
+function createInstallationSlots(deps: Pick<InstallationPluginDeps, 'rest' | 'getSlotGroups'>) {
+  const { rest, getSlotGroups } = deps
+  if (!getSlotGroups) return {}
+  const getPluginName = (pluginId: string): string =>
+    pluginId === 'app'
+      ? 'Numen'
+      : (rest.state.plugins.value.find((one) => one.id === pluginId)?.name ?? pluginId)
+  return {
+    getSlotGroups: (pluginId: string) =>
+      getSlotGroups(pluginId).map((group) => ({
+        ...group,
+        contributors: group.contributors.map((one) => ({
+          key: one.key,
+          label: one.label,
+          group: one.group,
+          pluginName: getPluginName(one.pluginId),
+        })),
+      })),
+  }
+}
+
+function createInstallationDeclared(deps: Pick<InstallationPluginDeps, 'rest'>) {
+  const { app, appGroups } = deps.rest.state
+  return { app, appGroups }
+}
+
 function createInstallationPlugin(deps: InstallationPluginDeps) {
-  const { rest, retry, getSettingsViews, catalogEntries, reportError } = deps
+  const { api, rest, retry, getSettingsViews, catalogEntries, reportError } = deps
+  const { settings, readReadme } = api
   return {
     catalog: catalogEntries,
     health: createInstallationHealth(deps.health, reportError),
     retryPlugin: (pluginId: string) => retry.retryPlugin(pluginId),
     choosePath: async (pluginId: string, key: string): Promise<string> => {
       try {
-        const answer = await choosePluginPath(pluginId, key)
+        const answer = await settings.choosePluginPath(pluginId, key)
         if (answer.isChosen) {
-          await rest.start()
+          await rest.refresh()
         }
         return answer.problem
       } catch (caughtError) {
         return formatError(caughtError)
       }
     },
-    files: createInstallationPluginFiles(),
+    files: createInstallationPluginFiles(settings, readReadme),
     plugins: rest.state.plugins,
-    app: rest.state.app,
     getSettingsViews,
+    getIdentityViews: () => getIdentityViews(rest.state.plugins.value, getSettingsViews),
   }
 }
 
-function createInstallationConnections(connections: ConnectionStore) {
+function createInstallationConnections(
+  connections: ConnectionStore,
+  api: Pick<SettingsPageApi, 'listFiles' | 'listRowOptions'>,
+) {
   return {
     list: connections.connections,
     types: connections.types,
@@ -160,18 +241,56 @@ function createInstallationConnections(connections: ConnectionStore) {
       options: Readonly<Record<string, string>>,
       operations: readonly string[],
     ) => {
-      const answer = await listRowOptions(connectionId, field, options, operations)
-      return answer.ok ? answer : { ok: false as const, error: answer.error.detail }
+      const answer = await api.listRowOptions(connectionId, field, options, operations)
+      return answer.ok ? answer : { ok: false as const, error: answer.error.message }
     },
-    countNotes: () => countNotes(listFiles),
+    countNotes: () => countNotes(api.listFiles),
+  }
+}
+
+function createInstallationLicenses(licenses: LicenseStore) {
+  return {
+    list: licenses.licenses,
+    load: () => licenses.load(),
+    watch: (signal: AbortSignal) => licenses.watch(signal),
+    activate: (licenseId: string, key: string) => licenses.activate(licenseId, key),
+    deactivate: (licenseId: string) => licenses.deactivate(licenseId),
+  }
+}
+
+function createInstallationIdentity(
+  identity: Pick<
+    IdentityStore,
+    'identity' | 'devices' | 'load' | 'generateWords' | 'create' | 'restore' | 'delete' | 'saveKit'
+  >,
+  keyFile: KeyFileStore,
+) {
+  return {
+    keyFile,
+    identity: identity.identity,
+    devices: identity.devices,
+    load: () => identity.load(),
+    create: (words: readonly string[]) => identity.create(words),
+    delete: () => identity.delete(),
+    recovery: {
+      generateWords: () => identity.generateWords(),
+      restore: (proof: KitProof, signal?: AbortSignal) => identity.restore(proof, signal),
+      saveKit: (proof: KitProof) => identity.saveKit(proof),
+    },
   }
 }
 
 function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
   return {
     settings: createInstallationSettings(deps.settings),
-    plugin: createInstallationPlugin(deps.plugin),
-    connections: createInstallationConnections(deps.connections),
+    plugin: {
+      ...createInstallationPlugin(deps.plugin),
+      ...createInstallationDeclared(deps.plugin),
+      ...createInstallationSlots(deps.plugin),
+    },
+    connections: createInstallationConnections(deps.connections, deps.api),
+    licenses: createInstallationLicenses(deps.licenses),
+    identity: createInstallationIdentity(deps.identity, deps.keyFile),
   }
 }
 
@@ -182,28 +301,56 @@ export function createSettingsPage({
   appearance,
   log,
   windowTabs,
-  getSettingsViews,
   getPlatform,
-  health,
+  plugins,
+  api,
 }: SettingsPageDeps) {
   const getPluginName = (pluginId: string): string =>
     rest.state.plugins.value.find((one) => one.id === pluginId)?.name ?? pluginId
-  const reportError = (error: Caught) => log.getWriter('configured')(formatError(error), 'error')
+  const reportError = (error: unknown) => log.getWriter('configured')(formatError(error), 'error')
+  const licenses = createLicenseStore(api.license, (text, level) =>
+    log.getWriter('licenses')(text, level),
+  )
+  const keyFile = createKeyFileStore(api.keyFile, (text, level) =>
+    log.getWriter('keyFile')(text, level),
+  )
+  const identity = createIdentityStore(
+    api.identity,
+    (text, level) => log.getWriter('identity')(text, level),
+    keyFile.retryAfterAsking,
+  )
   const retry = createPluginRetry({
-    words: { stopped: PLUGIN_FAILURE_WORDS.stopped, retryFailed: PLUGIN_FAILURE_WORDS.retryFailed },
+    askPluginRetry: api.settings.retryPlugin,
+    words: {
+      formatStopped: PLUGIN_FAILURE_WORDS.stopped,
+      retryFailed: PLUGIN_FAILURE_WORDS.retryFailed,
+    },
     notify: log.getWriter('plugins'),
-    refresh: () => rest.start(),
+    refresh: () => rest.refresh(),
     getName: getPluginName,
   })
 
-  const catalogEntries = useCatalogEntries(rest.state.plugins, reportError)
+  const catalogEntries = useCatalogEntries(api.listCatalog, rest.state.plugins, reportError)
 
-  const configured = useSettingsTab(
-    windowTabs.groups.handle,
+  const configured = useSettingsTabKind(
+    windowTabs.handle,
     createSettingsTabConfig({
       settings: { appearance, rest, getPlatform, reportError },
-      plugin: { rest, retry, getSettingsViews, catalogEntries, reportError, health },
+      plugin: {
+        api,
+        rest,
+        retry,
+        getSettingsViews: plugins.getSettingsViews,
+        ...(plugins.getSlotGroups ? { getSlotGroups: plugins.getSlotGroups } : {}),
+        catalogEntries,
+        reportError,
+        health: plugins.health,
+      },
       connections,
+      licenses,
+      identity,
+      keyFile,
+      api,
     }),
     reportError,
   )

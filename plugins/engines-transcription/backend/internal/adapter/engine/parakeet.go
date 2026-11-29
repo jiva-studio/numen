@@ -20,9 +20,9 @@ import (
 
 	ort "github.com/getcharzp/onnxruntime_purego"
 
+	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/features"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/ortraw"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/segmenter"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/tokens"
@@ -93,8 +93,8 @@ type Transcriber struct {
 
 // Open loads the models through the runtime and compiles them, reading the weights. The result is
 // used for any number of recordings until it is closed.
-func Open(ctx context.Context, runtime Runtime, cfg settings.Config) (*Transcriber, error) {
-	engine, found, err := locateModels(ctx, runtime.library, cfg)
+func Open(ctx context.Context, runtime Runtime, cfg settings.Config, fetch FetchDependency) (*Transcriber, error) {
+	engine, found, err := locateModels(ctx, runtime.library, cfg, fetch)
 	if err != nil {
 		return nil, err
 	}
@@ -143,17 +143,19 @@ func Open(ctx context.Context, runtime Runtime, cfg settings.Config) (*Transcrib
 }
 
 func openSession(library *onnx.Library, engine *ort.Engine, path string, threads int) (*ort.Session, error) {
+	cacheRoot := getCacheRoot()
 	options, _, err := library.NewSessionOptions(engine, onnx.SessionSettings{
 		Provider:     onnx.GetSessionProvider(),
 		Threads:      threads,
 		ComputeUnits: onnx.ComputeUnitsDefault,
+		CacheRoot:    cacheRoot,
 		ModelPath:    path,
 	})
 	if err != nil {
 		return nil, err
 	}
 	defer options.Destroy()
-	return onnx.NewSession(engine, path, options)
+	return onnx.NewSession(engine, cacheRoot, path, options)
 }
 
 // Close releases the models this transcriber loaded. The runtime they ran on
@@ -238,11 +240,11 @@ func (t *Transcriber) decodeWith(ctx context.Context, out map[string]*ort.Value,
 		Frames:  frames.width,
 		Blank:   t.blank,
 		Encoded: encoded,
-		Encoder: func(pos int, dst []float32) []float32 {
+		RunEncoder: func(pos int, dst []float32) []float32 {
 			frames.copyFrame(pos, dst)
 			return dst
 		},
-		Predictor: func(token int) ([]float32, error) {
+		RunPredictor: func(token int) ([]float32, error) {
 			buf.target[0] = int32(token)
 			if decoderRun == nil || !predicted {
 				predicted = true
@@ -250,7 +252,7 @@ func (t *Transcriber) decodeWith(ctx context.Context, out map[string]*ort.Value,
 			}
 			return t.predictRaw(decoderRun, buf.prediction, buf.state, buf.cell)
 		},
-		Joint: func(encodedFrame, _ []float32) ([]float32, error) {
+		RunJoint: func(encodedFrame, _ []float32) ([]float32, error) {
 			var err error
 			if joinerRun == nil || !joined {
 				joined = true

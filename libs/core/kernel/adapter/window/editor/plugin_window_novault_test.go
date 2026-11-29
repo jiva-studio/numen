@@ -8,19 +8,19 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func TestPluginWindowWithNoVaultReturnsErrNoWindow(t *testing.T) {
-	state := NewState(run.NewTasks(), nil, nil)
-	window := newPluginWindow(state, nil, file.NewFocusPassages(vaultreader.Readers{}, ViewOf(state)), 0)
+	state := newTestWindow(run.NewTasks(), nil, nil)
+	window := newPluginWindow(state, nil, file.NewFocusFile(vaultreader.Readers{}, ViewOf(state.Notices)), 0)
 	ctx := t.Context()
 
 	if _, err := window.FocusNote(ctx, "notes/Heron.md"); !errors.Is(err, plugin.ErrNoWindow) {
 		t.Errorf("FocusNote returned %v, want ErrNoWindow", err)
 	}
-	if err := window.FocusPassages(ctx, "library/Birds.pdf", []domain.ByteRange{{Start: 0, End: 4}}); !errors.Is(err, plugin.ErrNoWindow) {
-		t.Errorf("FocusPassages returned %v, want ErrNoWindow", err)
+	if err := window.FocusFile(ctx, "library/Birds.pdf", []domain.ByteRange{{Start: 0, End: 4}}); !errors.Is(err, plugin.ErrNoWindow) {
+		t.Errorf("FocusFile returned %v, want ErrNoWindow", err)
 	}
 	if _, err := window.ReadOpenTabs(ctx); !errors.Is(err, plugin.ErrNoWindow) {
 		t.Errorf("ReadOpenTabs returned %v, want ErrNoWindow", err)

@@ -3,7 +3,6 @@ package editor_test
 import (
 	"context"
 	"errors"
-	vaultapi "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"os"
 	"strings"
 	"sync"
@@ -13,38 +12,28 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-
+	vaultapi "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
-	"github.com/jiva-studio/numen/libs/note/domain"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
 // immediateBound is how long a call that must not wait for a page's FlushTimeout may take.
 const immediateBound = windowsession.FlushTimeout / 2
 
-func newPluginVaultList(f *showing) vaultapi.List {
-	scenarios, listing := f.cases.Vaults, f.cases.Listing
-	return windowsession.NewPluginVaults(&f.installation.State.Runtime, windowsession.VaultOps{
-		Edit:    windowsession.VaultEdits{Add: scenarios.Change.Add, Rename: scenarios.Change.Rename, Remove: scenarios.Change.Remove},
-		Find:    listing.Find,
-		Missing: listing.FolderCheck,
-		Open:    f.installation,
-	})
-}
-
 func (f *showing) respondToFlushes(
-	t *testing.T, stream *connect.ServerStreamForClient[v1.WatchQuitResponse], flushRequest chan<- struct{}, release <-chan struct{},
+	t *testing.T, stream *connect.ServerStreamForClient[v1.WatchWindowCloseResponse], flushRequest chan<- struct{}, release <-chan struct{},
 ) {
 	t.Helper()
 	go func() {
 		isFirst := true
 		for stream.Receive() {
-			if !stream.Msg().GetFlush() {
+			if !stream.Msg().GetIsFlushRequired() {
 				continue
 			}
 			if isFirst {
@@ -52,7 +41,7 @@ func (f *showing) respondToFlushes(
 				flushRequest <- struct{}{}
 				<-release
 			}
-			if f.reportFlush(t, stream.Msg().GetToken(), v1.FlushResult_FLUSH_RESULT_NOTHING) != nil {
+			if f.reportPendingWork(t, stream.Msg().GetToken(), v1.FlushResult_FLUSH_RESULT_NOTHING) != nil {
 				// The test may have ended, so the error is not logged; the calls report what it caused.
 				return
 			}
@@ -78,13 +67,13 @@ func (p *promptingPage) getFlushCount() int {
 }
 
 func (f *showing) startPromptingPage(
-	t *testing.T, stream *connect.ServerStreamForClient[v1.WatchQuitResponse], userResponded <-chan struct{},
+	t *testing.T, stream *connect.ServerStreamForClient[v1.WatchWindowCloseResponse], userResponded <-chan struct{},
 ) *promptingPage {
 	t.Helper()
 	page := &promptingPage{}
 	go func() {
 		for stream.Receive() {
-			if !stream.Msg().GetFlush() {
+			if !stream.Msg().GetIsFlushRequired() {
 				continue
 			}
 			page.mu.Lock()
@@ -97,7 +86,7 @@ func (f *showing) startPromptingPage(
 				result = v1.FlushResult_FLUSH_RESULT_WRITTEN
 			default:
 			}
-			if f.reportFlush(t, stream.Msg().GetToken(), result) != nil {
+			if f.reportPendingWork(t, stream.Msg().GetToken(), result) != nil {
 				return
 			}
 		}
@@ -107,7 +96,7 @@ func (f *showing) startPromptingPage(
 		page.mu.Lock()
 		token := page.lastToken
 		page.mu.Unlock()
-		if f.reportFlush(t, token, v1.FlushResult_FLUSH_RESULT_WRITTEN) != nil {
+		if f.reportPendingWork(t, token, v1.FlushResult_FLUSH_RESULT_WRITTEN) != nil {
 			return
 		}
 	}()
@@ -135,20 +124,20 @@ func requireUnsavedChanges(t *testing.T, openResult <-chan error, action string)
 }
 
 func TestPluginOpenVaultWithUnsavedChangesPromptsTheUser(t *testing.T) {
-	f := openTwoVaults(t)
-	stream, isDone := f.watchQuit(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	userResponded := make(chan struct{})
 	respondAsUser := sync.OnceFunc(func() { close(userResponded) })
 	t.Cleanup(respondAsUser)
 	page := f.startPromptingPage(t, stream, userResponded)
-	list := newPluginVaultList(f)
+	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
 
 	requireUnsavedChanges(t, callOpenVault(t.Context(), list, f.second.ID), "the plugin's open while a page holds unsaved changes")
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.first.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.first.ID {
 		t.Errorf("the window shows %s after the plugin's open was rejected, want %s", got.Name, f.first.Name)
 	}
-	if !f.installation.State.Window.IsQuestionOpen() {
+	if !editor.PagesOf(f.installation).Window.IsQuestionOpen() {
 		t.Error("the plugin's open ended the flush request in which the page prompts the user")
 	}
 	if got := page.getFlushCount(); got != 1 {
@@ -159,7 +148,7 @@ func TestPluginOpenVaultWithUnsavedChangesPromptsTheUser(t *testing.T) {
 	if got := page.getFlushCount(); got != 1 {
 		t.Errorf("the page received %d flush requests after the second plugin open, want 1: the open sent a new one", got)
 	}
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.first.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.first.ID {
 		t.Errorf("the window shows %s after the second plugin open, want %s", got.Name, f.first.Name)
 	}
 
@@ -177,17 +166,17 @@ func TestPluginOpenVaultWithUnsavedChangesPromptsTheUser(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("the plugin's open after the prompt closed never returned")
 	}
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.second.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.second.ID {
 		t.Errorf("the window shows %s after the plugin's open, want %s", got.Name, f.second.Name)
 	}
 }
 
 func TestPluginOpenVaultWithoutUnsavedChangesShowsVaultFirst(t *testing.T) {
-	f := openTwoVaults(t)
-	stream, isDone := f.watchQuit(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	f.respondToAllFlushes(t, stream)
-	list := newPluginVaultList(f)
+	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
 
 	select {
 	case err := <-callOpenVault(t.Context(), list, f.second.ID):
@@ -198,7 +187,7 @@ func TestPluginOpenVaultWithoutUnsavedChangesShowsVaultFirst(t *testing.T) {
 		t.Fatal("the plugin's open of a window with no unsaved changes never returned")
 	}
 
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.second.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.second.ID {
 		t.Errorf("the window shows %s when the plugin's open returned, want %s", got.Name, f.second.Name)
 	}
 	if got := f.state(t).GetName(); got != f.second.Name {
@@ -212,8 +201,8 @@ func TestPluginOpenVaultWithoutUnsavedChangesShowsVaultFirst(t *testing.T) {
 // A close rejected because a page prompts the user waits until the prompt closes (closeAsDesktopApp). A
 // plugin's open that starts in that wait returns ErrUnsavedChanges and does not end the user's flush.
 func TestPluginOpenDuringClosePromptFailsAndCloseKeepsWaiting(t *testing.T) {
-	f := openTwoVaults(t)
-	stream, isDone := f.watchQuit(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	userResponded := make(chan struct{})
 	f.respondPromptUntil(t, stream, userResponded)
@@ -232,7 +221,7 @@ func TestPluginOpenDuringClosePromptFailsAndCloseKeepsWaiting(t *testing.T) {
 	case <-time.After(200 * time.Millisecond):
 	}
 
-	list := newPluginVaultList(f)
+	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
 	select {
 	case err := <-callOpenVault(ctx, list, f.second.ID):
 		if !errors.Is(err, plugin.ErrUnsavedChanges) {
@@ -245,7 +234,7 @@ func TestPluginOpenDuringClosePromptFailsAndCloseKeepsWaiting(t *testing.T) {
 	if !f.isFlushRequestedOfANewPage(t, 5*time.Second) {
 		t.Error("the plugin's open ended the flush request of the user's close")
 	}
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.first.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.first.ID {
 		t.Errorf("the window shows %s after the plugin's open was rejected, want %s", got.Name, f.first.Name)
 	}
 
@@ -262,8 +251,8 @@ func TestPluginOpenDuringClosePromptFailsAndCloseKeepsWaiting(t *testing.T) {
 }
 
 func TestPluginOpenVaultDuringWindowCloseIsRejected(t *testing.T) {
-	f := openTwoVaults(t)
-	stream, isDone := f.watchQuit(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	flushRequest := make(chan struct{}, 1)
 	release := make(chan struct{})
@@ -282,7 +271,7 @@ func TestPluginOpenVaultDuringWindowCloseIsRejected(t *testing.T) {
 		t.Fatal("the close never requested a flush from the page")
 	}
 
-	list := newPluginVaultList(f)
+	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
 	openResult := callOpenVault(t.Context(), list, f.second.ID)
 
 	select {
@@ -303,19 +292,19 @@ func TestPluginOpenVaultDuringWindowCloseIsRejected(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("the plugin's open never returned")
 	}
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.first.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.first.ID {
 		t.Errorf("the window shows %s", got.Name)
 	}
 }
 
 func TestTwoPluginOpenVaultCallsAtOnceDoNotReturnUnsavedChanges(t *testing.T) {
-	f := openTwoVaults(t)
-	stream, isDone := f.watchQuit(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	flushRequest := make(chan struct{}, 1)
 	release := make(chan struct{})
 	f.respondToFlushes(t, stream, flushRequest, release)
-	list := newPluginVaultList(f)
+	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
 
 	first := callOpenVault(t.Context(), list, f.second.ID)
 	select {
@@ -341,33 +330,33 @@ func TestTwoPluginOpenVaultCallsAtOnceDoNotReturnUnsavedChanges(t *testing.T) {
 	if err := <-first; err != nil {
 		t.Errorf("the first open returned %v", err)
 	}
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.second.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.second.ID {
 		t.Errorf("the window shows %s, want %s", got.Name, f.second.Name)
 	}
 }
 
 func TestPluginOpenVaultOfMissingFolderReturnsUnreadable(t *testing.T) {
-	f := openTwoVaults(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	if err := os.RemoveAll(f.second.Path); err != nil {
 		t.Fatal(err)
 	}
 
-	list := newPluginVaultList(f)
+	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
 	err := list.OpenVault(t.Context(), f.second.ID)
 
 	if !errors.Is(err, vaultdomain.ErrUnreadable) {
 		t.Errorf("the plugin's open of a vault whose folder is gone returned %v, want ErrUnreadable", err)
 	}
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.first.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.first.ID {
 		t.Errorf("the window is showing %s", got.Name)
 	}
 }
 
-func watchFlushRequests(stream *connect.ServerStreamForClient[v1.WatchQuitResponse]) <-chan struct{} {
+func watchFlushRequests(stream *connect.ServerStreamForClient[v1.WatchWindowCloseResponse]) <-chan struct{} {
 	flushRequest := make(chan struct{}, 1)
 	go func() {
 		for stream.Receive() {
-			if stream.Msg().GetFlush() {
+			if stream.Msg().GetIsFlushRequired() {
 				select {
 				case flushRequest <- struct{}{}:
 				default:
@@ -380,7 +369,7 @@ func watchFlushRequests(stream *connect.ServerStreamForClient[v1.WatchQuitRespon
 
 func startPluginOpen(t *testing.T, f *showing, flushRequest <-chan struct{}, release chan struct{}) <-chan error {
 	t.Helper()
-	list := newPluginVaultList(f)
+	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
 	openResult := callOpenVault(context.WithoutCancel(t.Context()), list, f.second.ID)
 	select {
 	case <-flushRequest:
@@ -405,7 +394,7 @@ func expectOpenUnavailable(t *testing.T, openResult <-chan error) {
 	}
 }
 
-func closeAsDesktopApp(ctx context.Context, o *container.OpenedWindow) bool {
+func closeAsDesktopApp(ctx context.Context, o *editor.Installation) bool {
 	if o.FlushPending(ctx) {
 		return true
 	}
@@ -416,8 +405,8 @@ func closeAsDesktopApp(ctx context.Context, o *container.OpenedWindow) bool {
 }
 
 func TestACloseDuringAPluginOpenWithASilentPageClosesTheWindow(t *testing.T) {
-	f := openTwoVaults(t)
-	stream, isDone := f.watchQuit(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	openResult := startPluginOpen(t, f, watchFlushRequests(stream), nil)
 
@@ -430,8 +419,8 @@ func TestACloseDuringAPluginOpenWithASilentPageClosesTheWindow(t *testing.T) {
 }
 
 func TestAQuitDuringAPluginOpenIsAccepted(t *testing.T) {
-	f := openTwoVaults(t)
-	stream, isDone := f.watchQuit(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	flushRequest := make(chan struct{}, 1)
 	release := make(chan struct{})
@@ -460,8 +449,8 @@ func TestAQuitDuringAPluginOpenIsAccepted(t *testing.T) {
 }
 
 func TestUserVaultSwitchDuringPluginOpenIsAccepted(t *testing.T) {
-	f := openTwoVaults(t)
-	stream, isDone := f.watchQuit(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	flushRequest := make(chan struct{}, 1)
 	release := make(chan struct{})
@@ -483,14 +472,14 @@ func TestUserVaultSwitchDuringPluginOpenIsAccepted(t *testing.T) {
 		}
 	}
 	expectOpenUnavailable(t, openResult)
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.second.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.second.ID {
 		t.Errorf("the window shows %s", got.Name)
 	}
 }
 
 func TestPluginOpenVaultDuringUserSwitchIsUnavailable(t *testing.T) {
-	f := openTwoVaults(t)
-	stream, isDone := f.watchQuit(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	flushRequest := make(chan struct{}, 1)
 	release := make(chan struct{})
@@ -503,7 +492,7 @@ func TestPluginOpenVaultDuringUserSwitchIsUnavailable(t *testing.T) {
 		close(release)
 		t.Fatal("the switch never requested a flush from the page")
 	}
-	list := newPluginVaultList(f)
+	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
 	err := list.OpenVault(t.Context(), f.first.ID)
 	close(release)
 
@@ -513,30 +502,30 @@ func TestPluginOpenVaultDuringUserSwitchIsUnavailable(t *testing.T) {
 	if err := <-switchCh; err != nil {
 		t.Errorf("the user's switch returned %v", err)
 	}
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.second.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.second.ID {
 		t.Errorf("the window shows %s", got.Name)
 	}
 }
 
-func (f *showing) reportFlush(t *testing.T, token string, result v1.FlushResult) error {
+func (f *showing) reportPendingWork(t *testing.T, token string, result v1.FlushResult) error {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 5*time.Second)
 	defer cancel()
-	_, err := f.canvas.ReportFlush(ctx, connect.NewRequest(&v1.ReportFlushRequest{
-		Window: wire.Editor, Token: token, Result: result,
+	_, err := f.canvas.ReportPendingWork(ctx, connect.NewRequest(&v1.ReportPendingWorkRequest{
+		WindowId: wire.Editor, Token: token, Result: result,
 	}))
 	return err
 }
 
 func (f *showing) respondPromptUntil(
-	t *testing.T, stream *connect.ServerStreamForClient[v1.WatchQuitResponse], userResponded <-chan struct{},
+	t *testing.T, stream *connect.ServerStreamForClient[v1.WatchWindowCloseResponse], userResponded <-chan struct{},
 ) {
 	t.Helper()
 	var mu sync.Mutex
 	last := ""
 	go func() {
 		for stream.Receive() {
-			if !stream.Msg().GetFlush() {
+			if !stream.Msg().GetIsFlushRequired() {
 				continue
 			}
 			mu.Lock()
@@ -544,11 +533,11 @@ func (f *showing) respondPromptUntil(
 			mu.Unlock()
 			select {
 			case <-userResponded:
-				if f.reportFlush(t, stream.Msg().GetToken(), v1.FlushResult_FLUSH_RESULT_NOTHING) != nil {
+				if f.reportPendingWork(t, stream.Msg().GetToken(), v1.FlushResult_FLUSH_RESULT_NOTHING) != nil {
 					return
 				}
 			default:
-				if f.reportFlush(t, stream.Msg().GetToken(), v1.FlushResult_FLUSH_RESULT_UNSAVED) != nil {
+				if f.reportPendingWork(t, stream.Msg().GetToken(), v1.FlushResult_FLUSH_RESULT_UNSAVED) != nil {
 					return
 				}
 			}
@@ -559,20 +548,20 @@ func (f *showing) respondPromptUntil(
 		mu.Lock()
 		token := last
 		mu.Unlock()
-		if f.reportFlush(t, token, v1.FlushResult_FLUSH_RESULT_NOTHING) != nil {
+		if f.reportPendingWork(t, token, v1.FlushResult_FLUSH_RESULT_NOTHING) != nil {
 			return
 		}
 	}()
 }
 
-func (f *showing) respondToAllFlushes(t *testing.T, stream *connect.ServerStreamForClient[v1.WatchQuitResponse]) {
+func (f *showing) respondToAllFlushes(t *testing.T, stream *connect.ServerStreamForClient[v1.WatchWindowCloseResponse]) {
 	t.Helper()
 	go func() {
 		for stream.Receive() {
-			if !stream.Msg().GetFlush() {
+			if !stream.Msg().GetIsFlushRequired() {
 				continue
 			}
-			if f.reportFlush(t, stream.Msg().GetToken(), v1.FlushResult_FLUSH_RESULT_NOTHING) != nil {
+			if f.reportPendingWork(t, stream.Msg().GetToken(), v1.FlushResult_FLUSH_RESULT_NOTHING) != nil {
 				return
 			}
 		}
@@ -582,11 +571,11 @@ func (f *showing) respondToAllFlushes(t *testing.T, stream *connect.ServerStream
 // The user switches vault again and again while plugins keep opening vaults: every user switch
 // completes within its bound and no plugin open blocks the window.
 func TestUserVaultSwitchesSucceedDuringRepeatedPluginOpens(t *testing.T) {
-	f := openTwoVaults(t)
-	stream, isDone := f.watchQuit(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	f.respondToAllFlushes(t, stream)
-	list := newPluginVaultList(f)
+	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
 
 	stop := make(chan struct{})
 	var openers sync.WaitGroup
@@ -643,8 +632,8 @@ func TestUserVaultSwitchesSucceedDuringRepeatedPluginOpens(t *testing.T) {
 // Two user actions, a close and a vault switch, arrive while a plugin opens a vault. Neither hangs,
 // one succeeds and the plugin open is canceled.
 func TestTwoUserActionsDuringPluginOpenBothReturn(t *testing.T) {
-	f := openTwoVaults(t)
-	stream, isDone := f.watchQuit(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	flushRequest := make(chan struct{}, 1)
 	release := make(chan struct{})
@@ -686,11 +675,11 @@ func TestTwoUserActionsDuringPluginOpenBothReturn(t *testing.T) {
 // A plugin call that ends during its open (the host endpoint closes, the plugin hangs up) returns
 // unavailable and does not change the vault of the window.
 func TestAPluginCallThatEndsDuringItsOpenIsUnavailable(t *testing.T) {
-	f := openTwoVaults(t)
-	stream, isDone := f.watchQuit(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	flushRequest := watchFlushRequests(stream)
-	list := newPluginVaultList(f)
+	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
 
 	ctx, hangUp := context.WithCancel(t.Context())
 	openResult := callOpenVault(ctx, list, f.second.ID)
@@ -708,19 +697,19 @@ func TestAPluginCallThatEndsDuringItsOpenIsUnavailable(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the plugin's open whose call ended never returned")
 	}
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.first.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.first.ID {
 		t.Errorf("the window shows %s after a plugin call that ended", got.Name)
 	}
 }
 
 func (f *showing) isFlushRequestedOfANewPage(t *testing.T, wait time.Duration) bool {
 	t.Helper()
-	stream, isDone := f.watchQuit(t)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	tokens := make(chan string, 1)
 	go func() {
 		for stream.Receive() {
-			if stream.Msg().GetFlush() {
+			if stream.Msg().GetIsFlushRequired() {
 				tokens <- stream.Msg().GetToken()
 				return
 			}
@@ -728,7 +717,7 @@ func (f *showing) isFlushRequestedOfANewPage(t *testing.T, wait time.Duration) b
 	}()
 	select {
 	case token := <-tokens:
-		if err := f.reportFlush(t, token, v1.FlushResult_FLUSH_RESULT_NOTHING); err != nil {
+		if err := f.reportPendingWork(t, token, v1.FlushResult_FLUSH_RESULT_NOTHING); err != nil {
 			t.Fatalf("report the flush of the new page: %v", err)
 		}
 		return true

@@ -4,12 +4,13 @@
  * for can fail: a scrolling list, scrolling the active item into view, a line
  * too long for the panel, and a panel stacked above all other content.
  */
+import { getVisibleFraction } from '@numen/ui/testing'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { onMounted, onUnmounted, ref, type Component } from 'vue'
 import { AudioLines, BookOpen, FileText, Gauge, Layers, LayoutTemplate } from '@lucide/vue'
 import Palette from './Palette.vue'
-import { keyChord } from '@numen/ui'
+import { getKeyChord } from '@numen/ui'
 import type { PaletteGroup } from '../lib/item'
 import type { TextRange } from '@numen/ui'
 import { ARABIC, DEVANAGARI, GRAPHEMES, LONG, RUSSIAN } from '@/shared/fixtures/prose'
@@ -555,6 +556,11 @@ export const Unasked: Story = {
   args: { groups: [] },
 }
 
+/** A question over the field, outside the list, with no row to choose. */
+export const Heading: Story = {
+  args: { groups: [], heading: 'Name of the meeting', placeholder: 'Name of the meeting' },
+}
+
 /** One group, one item, one thing to do with it. */
 export const Alone: Story = {
   args: {
@@ -676,10 +682,7 @@ export const FarTooMany: Story = {
 
     // The last row is brought into sight.
     const list = document.body.querySelector<HTMLElement>('[data-palette="list"]')!
-    const inside = last.getBoundingClientRect()
-    const room = list.getBoundingClientRect()
-    await expect(inside.top).toBeLessThan(room.bottom)
-    await expect(inside.bottom).toBeGreaterThan(room.top)
+    await expect(await getVisibleFraction(last, list)).toBeGreaterThan(0)
   },
 }
 
@@ -826,12 +829,8 @@ export const ActionPanel: Story = {
     // Walking back from the first brings the last row into sight.
     await userEvent.keyboard('{ArrowUp}')
     const last = actions().at(-1)!
-    const inside = last.getBoundingClientRect()
-    const room = document.body
-      .querySelector<HTMLElement>('[data-actions="list"]')!
-      .getBoundingClientRect()
-    await expect(inside.top).toBeLessThan(room.bottom)
-    await expect(inside.bottom).toBeGreaterThan(room.top)
+    const list = document.body.querySelector<HTMLElement>('[data-actions="list"]')!
+    await expect(await getVisibleFraction(last, list)).toBeGreaterThan(0)
 
     await userEvent.keyboard('{Home}')
     await userEvent.keyboard('name')
@@ -932,10 +931,10 @@ export const KeyHints: Story = {
         id: 'commands',
         title: 'Commands',
         items: [
-          { id: 'new', title: 'New note', keys: keyChord('n', APPLE), actions: RUN },
-          { id: 'plex', title: 'Show the plex', keys: keyChord('p', APPLE, true), actions: RUN },
-          { id: 'close', title: 'Close tab', keys: keyChord('w', OTHER, true), actions: RUN },
-          { id: 'goto', title: 'Go to a note', keys: keyChord('g', OTHER), actions: RUN },
+          { id: 'new', title: 'New note', keys: getKeyChord('n', APPLE), actions: RUN },
+          { id: 'plex', title: 'Show the plex', keys: getKeyChord('p', APPLE, true), actions: RUN },
+          { id: 'close', title: 'Close tab', keys: getKeyChord('w', OTHER, true), actions: RUN },
+          { id: 'goto', title: 'Go to a note', keys: getKeyChord('g', OTHER), actions: RUN },
           { id: 'run', title: 'Run it', keys: { icons: ['return'], letter: '' }, actions: RUN },
           {
             id: 'long',

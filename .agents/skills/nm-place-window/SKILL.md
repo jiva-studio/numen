@@ -91,14 +91,17 @@ apps/desktop/editor/src/
 │   ├── plugin-host/              the plugin host adapter: the services, slots, vaults, notes and window commands the window serves to the plugins: model/, lib/
 │   ├── tab-linking/              link tabs across windows: ui/, model/, api/ (workspace service), lib/
 │   ├── tab-move/                 send a tab to another window: model/, api/, lib/
-│   ├── window-display/           the vault as the whole window reads it: display options, target resolution, the vault list and the streams of vault changes
+│   ├── window-streams/           the streams the whole window follows (vault changes, edits, focus, tasks, plugin health) and the health of the connection to the core: model/
+│   ├── vault-changes/            apply a change of the vault to the open notes, the tabs and the plugins: model/
+│   ├── focus-requests/           show the note, file spans or tab that a request from outside the window names: model/
+│   ├── command-target/           the target of a command that names none: the tab in front, in the vault the window shows: model/
 │   └── hotkeys/                  bind keys to commands and keep the binding in sync with the settings
 ├── entities/
-│   ├── note/                     a note: api/ (note service), model/ (open notes, buffer), lib/ (types, mappers)
+│   ├── note/                     a note: api/ (note service), model/ (open notes, buffer, the note the vault opens with), lib/ (types, mappers)
 │   ├── file/                     a file of the vault: api/ (file service), lib/
-│   ├── vault/                    the vaults of the installation and the one open: api/, model/, lib/
+│   ├── vault/                    the vaults of the installation and the one the window shows: api/ (vaults, vault list, state), model/ (useVaults, useShownVault), lib/
 │   ├── settings/                 numen.json as the window reads it: api/ (settings and theme services), model/, lib/
-│   ├── tab/                      the open tabs: api/ (saved tabs), model/ (useTabs, useTabGroups, useTabPanes, useRestoredTabs), ui/ (the panes of an unavailable tab), lib/
+│   ├── tab/                      the open tabs: api/ (saved tabs), model/ (useTabs, useTabKinds, useTabPanes, createRestoredTabs), ui/ (the panes of an unavailable tab), lib/
 │   ├── plugin/                   the plugin catalog and what plugins declare: api/, model/
 │   ├── window/                   the window itself: background tasks, quit and focus requests, runtime and kind (secondary or not): api/, model/, lib/
 │   └── command/                  the Command type and the command target that features declare, plus the palette engine (registry, steps, values, keys, to move to shared): lib/, model/
@@ -127,7 +130,7 @@ apps/desktop/flashcards/src/
 ├── features/
 │   ├── app-start/                start the plugins the core lists and tell when the window can be drawn: model/
 │   ├── appearance/               the appearance and the theme palette of @numen/workbench over the theme service: api/, model/
-│   └── window-tasks/             the background task list of @numen/workbench over the window service stream: api/, model/
+│   └── window-tasks/             the background task host of @numen/plugin-loader over the window service stream: api/, model/
 ├── entities/
 │   ├── vault/                    the vaults of the installation: api/ (vaults service), lib/ (VaultRow)
 │   ├── tab/                      the tab kinds the plugins register and the one tab the window shows, a plugin view opened on a vault: model/ (open and close), lib/
@@ -155,11 +158,11 @@ The test for logic that grows in a window: would the CLI, the phone or an MCP cl
 
 ## Which domain does it know
 
-Ask of every new package, type, RPC or export of the core, the core protocol (`libs/core/protocol`) or the shared SDK (`libs/plugin/sdk-go`, `libs/plugin/sdk-ts` outside `contracts/`): "Which product domain does this know, and why is it not in a plugin or a contract?" The core holds notes, vaults, the index and its storage, search, text versions, windows, settings, the plugin host and the generic connection mechanism; an agent, a model, an engine or the feature of one plugin is a plugin or a contract ([`architecture.md`](../../rules/architecture.md) §11 (l)). Examples from the microkernel change:
+Ask of every new package, type, RPC or export of the core, the core protocol (`libs/shared/protocol`) or the shared SDK (`libs/plugin/sdk-go`, `libs/plugin/sdk-ts` outside `contracts/`): "Which product domain does this know, and why is it not in a plugin or a contract?" The core holds notes, vaults, the index and its storage, search, text versions, windows, settings, the plugin host and the generic connection mechanism; an agent, a model, an engine or the feature of one plugin is a plugin or a contract ([`architecture.md`](../../rules/architecture.md) §11 (l)). Examples from the microkernel change:
 
 - The list of agent programs was cached in the settings adapter of the core. An agent program is a connection type that serves `acp.task`, of the plugin that runs it (agents-claude, agents-codex, agents-antigravity, agents-acp); the core keeps the connection rows only.
 - The core held the model fields of a search source (pooling, handling, the model it came from, the token limit). A source now describes itself by an opaque recipe, a vector width and a chunk size; the model stays in engines-embeddings.
-- The shared command catalog `libs/core/protocol/commands.json` held the `app:link.*` commands of the media importer. They are commands of that plugin's manifest now.
+- The shared command catalog `libs/shared/protocol/commands.json` held the `app:link.*` commands of the media importer. They are commands of that plugin's manifest now.
 
 `go/dead-exports` fails on an RPC or an SDK export that nothing outside tests uses, and `ts/contracts-imports` fails on a library outside `contracts/` that imports a contract.
 

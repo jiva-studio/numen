@@ -11,7 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // windowIndex is the index updater of a window's note use cases, which records the paths it is given.
@@ -36,7 +36,8 @@ func openWindowUseCases(assembly windowVaults) (container.PluginVaultHooks, *win
 		_, err := refresh.Execute(ctx, v, paths)
 		return err
 	})
-	return container.PluginVaultHooks{Notes: &useCases}, index
+	changes := container.GetNoteChanges(useCases)
+	return container.PluginVaultHooks{Notes: &changes}, index
 }
 
 func statFile(t *testing.T, shared *vaultapi.Access, path string) domain.FileStat {
@@ -59,7 +60,7 @@ func TestPluginLinkAddInActiveVaultUsesWindowNoteUseCases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := shared.Writer.Scan(t.Context(), []string{"Danube.md", "Rhine.md"}); err != nil {
+	if err := shared.Writer.ScanFiles(t.Context(), []string{"Danube.md", "Rhine.md"}); err != nil {
 		t.Fatal(err)
 	}
 	before := len(index.getPaths())
@@ -93,7 +94,7 @@ func TestPluginLinkRemoveInActiveVaultUsesWindowNoteUseCases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := shared.Writer.Scan(t.Context(), []string{"Danube.md", "Deltas.md", "Estuaries.md"}); err != nil {
+	if err := shared.Writer.ScanFiles(t.Context(), []string{"Danube.md", "Deltas.md", "Estuaries.md"}); err != nil {
 		t.Fatal(err)
 	}
 	before := len(index.getPaths())
@@ -122,7 +123,7 @@ func TestPluginLinkAddInOtherVaultBypassesWindowNoteUseCases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := lakes.Writer.Scan(t.Context(), []string{"Baikal.md", "Lakes.md"}); err != nil {
+	if err := lakes.Writer.ScanFiles(t.Context(), []string{"Baikal.md", "Lakes.md"}); err != nil {
 		t.Fatal(err)
 	}
 	before := len(index.getPaths())

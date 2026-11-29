@@ -14,26 +14,26 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/tablink"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/tablinks"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-func newState() *editor.State { return editor.NewState(run.NewTasks(), nil, nil) }
+func newState() *editor.Session { return editor.NewSession(nil) }
 
 func scheduleNothing(time.Duration, func()) func() bool {
 	return func() bool { return true }
 }
 
-func newTabLinksClient(t *testing.T, state *editor.State) numenv1connect.WorkspaceServiceClient {
+func newTabLinksClient(t *testing.T, state *editor.Session) numenv1connect.WorkspaceServiceClient {
 	t.Helper()
 	client, _ := serveTabLinks(t, state, scheduleNothing)
 	return client
 }
 
-func newHandler(t *testing.T, state *editor.State, schedule func(time.Duration, func()) func() bool) (*Handler, *tablinks.Tabs) {
+func newHandler(t *testing.T, state *editor.Session, schedule func(time.Duration, func()) func() bool) (*Handler, *tablinks.Tabs) {
 	t.Helper()
 	links := tablinks.New(LinkGrace, schedule, newLinkEvents())
 	store := memoryTabs{}
@@ -41,7 +41,7 @@ func newHandler(t *testing.T, state *editor.State, schedule func(time.Duration, 
 }
 
 func serveTabLinks(
-	t *testing.T, state *editor.State, schedule func(time.Duration, func()) func() bool,
+	t *testing.T, state *editor.Session, schedule func(time.Duration, func()) func() bool,
 ) (numenv1connect.WorkspaceServiceClient, *tablinks.Tabs) {
 	t.Helper()
 	handler, links := newHandler(t, state, schedule)
@@ -141,13 +141,12 @@ func TestWatchTabLinksSendsGroupAndPathSyncToTwoWindows(t *testing.T) {
 	}
 }
 
-func newDetachingState() (*editor.State, chan struct{}) {
+func newDetachingState() (*editor.Session, chan struct{}) {
 	windowRequests := make(chan struct{}, 1)
-	state := newState()
-	state.DetachTab = func(context.Context, window.DetachedTab) error {
+	state := editor.NewSession(testFrame{detach: func(context.Context, window.DetachedTab) error {
 		windowRequests <- struct{}{}
 		return nil
-	}
+	}})
 	return state, windowRequests
 }
 
@@ -203,13 +202,13 @@ func TestDetachTabRespondsAfterTheNewWindowAcceptsTheTab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := accepted.Msg.GetError(); got != v1.TabMoveErrorCode_TAB_MOVE_ERROR_CODE_UNSPECIFIED {
+	if got := accepted.Msg.GetError(); got != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("AcceptTabMove answered %v", got)
 	}
 
 	select {
 	case response := <-answer:
-		if got := response.Msg.GetError(); got != v1.TabMoveErrorCode_TAB_MOVE_ERROR_CODE_UNSPECIFIED {
+		if got := response.Msg.GetError(); got != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 			t.Errorf("DetachTab answered %v", got)
 		}
 	case <-time.After(testsupport.Patience):
@@ -223,8 +222,7 @@ func TestDetachTabRespondsAfterTheNewWindowAcceptsTheTab(t *testing.T) {
 }
 
 func TestDetachTabEndsTheDetachWhenTheRequestIsCanceled(t *testing.T) {
-	state := newState()
-	state.DetachTab = func(context.Context, window.DetachedTab) error { return nil }
+	state := editor.NewSession(testFrame{detach: func(context.Context, window.DetachedTab) error { return nil }})
 	api, links := newHandler(t, state, scheduleNothing)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -351,8 +349,7 @@ func openWatch(t *testing.T, client numenv1connect.WorkspaceServiceClient, windo
 
 func TestFailedDetachTabDropsTabClosedInItsWindow(t *testing.T) {
 	errNoWindow := errors.New("no window opened")
-	state := newState()
-	state.DetachTab = func(context.Context, window.DetachedTab) error { return errNoWindow }
+	state := editor.NewSession(testFrame{detach: func(context.Context, window.DetachedTab) error { return errNoWindow }})
 	client, links := serveTabLinks(t, state, scheduleNothing)
 	openWatch(t, client, "window-a")
 	writeTabs(t, client, "window-a",
@@ -422,12 +419,12 @@ func TestMoveTabSendsTheTabToTheTargetAndRespondsAfterAccept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := accepted.Msg.GetError(); got != v1.TabMoveErrorCode_TAB_MOVE_ERROR_CODE_UNSPECIFIED {
+	if got := accepted.Msg.GetError(); got != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Errorf("AcceptTabMove answered %v", got)
 	}
 	select {
 	case response := <-answer:
-		if got := response.GetError(); got != v1.TabMoveErrorCode_TAB_MOVE_ERROR_CODE_UNSPECIFIED {
+		if got := response.GetError(); got != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 			t.Errorf("MoveTab answered %v", got)
 		}
 	case <-time.After(testsupport.Patience):
@@ -445,7 +442,7 @@ func TestMoveTabToAWindowWithoutAWatchReturnsWindowClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := response.Msg.GetError(); got != v1.TabMoveErrorCode_TAB_MOVE_ERROR_CODE_WINDOW_CLOSED {
+	if got := response.Msg.GetError(); got != v1.ErrorCode_ERROR_CODE_NO_WINDOW {
 		t.Errorf("MoveTab answered %v, want window closed", got)
 	}
 }
@@ -521,13 +518,17 @@ func TestSnapshotContainsTheWindowReports(t *testing.T) {
 	}
 }
 
-func TestConvertMoveErrorToWireCoversEveryTabMoveErrorCode(t *testing.T) {
-	testsupport.CheckProduced(t, map[v1.TabMoveErrorCode]tablink.MoveError{
-		v1.TabMoveErrorCode_TAB_MOVE_ERROR_CODE_WINDOW_CLOSED: tablink.MoveErrorWindowClosed,
-		v1.TabMoveErrorCode_TAB_MOVE_ERROR_CODE_TIMEOUT:       tablink.MoveErrorTimeout,
-		v1.TabMoveErrorCode_TAB_MOVE_ERROR_CODE_NOT_OWNER:     tablink.MoveErrorNotOwner,
-		v1.TabMoveErrorCode_TAB_MOVE_ERROR_CODE_CANCELED:      tablink.MoveErrorCanceled,
-	}, convertMoveErrorToWire)
+func TestConvertMoveErrorToWireCoversEveryErrorCode(t *testing.T) {
+	for want, moveErr := range map[v1.ErrorCode]tablink.MoveError{
+		v1.ErrorCode_ERROR_CODE_NO_WINDOW: tablink.MoveErrorWindowClosed,
+		v1.ErrorCode_ERROR_CODE_TIMEOUT:   tablink.MoveErrorTimeout,
+		v1.ErrorCode_ERROR_CODE_NOT_OWNER: tablink.MoveErrorNotOwner,
+		v1.ErrorCode_ERROR_CODE_CANCELED:  tablink.MoveErrorCanceled,
+	} {
+		if got := convertMoveErrorToWire(moveErr); got != want {
+			t.Errorf("%v produced %v, want %v", moveErr, got, want)
+		}
+	}
 }
 
 func TestWatchTabLinksSendsTheGroupPathInTheSnapshot(t *testing.T) {

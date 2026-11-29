@@ -13,7 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func getWalkedTime() time.Time { return time.Unix(0, 1) }
@@ -86,7 +86,7 @@ func TestEveryConnectionGetsThePragmas(t *testing.T) {
 }
 
 func TestDSNCarriesEveryPragma(t *testing.T) {
-	got := dsn("/tmp/index.db", settings{synchronous: shipped})
+	got := buildDSN("/tmp/index.db", settings{synchronous: shipped})
 	for _, want := range []string{"foreign_keys%281%29", "busy_timeout%285000%29", "journal_mode%28WAL%29", "synchronous%28NORMAL%29"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("dsn %q is missing %s", got, want)
@@ -123,10 +123,10 @@ func TestTheVectorIndexIsFittedToTheModel(t *testing.T) {
 	ctx := t.Context()
 	db := openDB(t)
 
-	if err := db.FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
+	if err := db.VectorIndex().FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
+	if err := db.VectorIndex().FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
 		t.Fatalf("fitting to the width it already holds: %v", err)
 	}
 
@@ -142,7 +142,7 @@ func TestFittingToAnotherWidthKeepsWhatWasMade(t *testing.T) {
 	ctx := t.Context()
 	db := openDB(t)
 
-	if err := db.FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
+	if err := db.VectorIndex().FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
 		t.Fatal(err)
 	}
 	embedAtWidth(t, db, getFirstVault(), 384)
@@ -154,14 +154,14 @@ func TestFittingToAnotherWidthKeepsWhatWasMade(t *testing.T) {
 		t.Fatalf("%d of %d vectors reached the coarse index", coarse, made)
 	}
 
-	if err := db.FitVectors(ctx, 1024, narrowRecipe(1024)); err != nil {
+	if err := db.VectorIndex().FitVectors(ctx, 1024, narrowRecipe(1024)); err != nil {
 		t.Fatal(err)
 	}
 	if remaining := countRows(t, db, `SELECT count(*) FROM vectors`); remaining != made {
 		t.Errorf("%d of %d vectors survived a change of width", remaining, made)
 	}
 
-	if err := db.FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
+	if err := db.VectorIndex().FitVectors(ctx, 384, narrowRecipe(384)); err != nil {
 		t.Fatal(err)
 	}
 	if back := countRows(t, db, `SELECT count(*) FROM chunks_vec`); back != made {
@@ -217,7 +217,7 @@ func embedAtWidth(t *testing.T, db *DB, vault domain.Vault, dims int) {
 // connection, and keeps everything else it is opened with.
 func TestAnIndexOpenedToSkipTheFlushDoesNotWaitForTheDisk(t *testing.T) {
 	ctx := t.Context()
-	db, err := Open(ctx, filepath.Join(t.TempDir(), "index.db"), Unsynchronized())
+	db, err := Open(ctx, filepath.Join(t.TempDir(), "index.db"), DisableSync())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +287,7 @@ func TestFinishedReadersLeaveHalfTheCoresConnected(t *testing.T) {
 
 // A path carrying a query of its own keeps it, and the pragmas join it.
 func TestDSNJoinsAQueryThePathAlreadyCarries(t *testing.T) {
-	got := dsn("file:index.db?mode=rwc", settings{synchronous: shipped})
+	got := buildDSN("file:index.db?mode=rwc", settings{synchronous: shipped})
 	if !strings.HasPrefix(got, "file:index.db?mode=rwc&") || strings.Count(got, "?") != 1 {
 		t.Errorf("dsn %q does not join the query the path carries", got)
 	}

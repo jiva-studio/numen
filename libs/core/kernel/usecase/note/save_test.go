@@ -13,17 +13,17 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
-	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
 func (c changeFixture) newWrite() note.Write {
-	return note.NewWrite(vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), note.OpenGate{})
+	return note.NewWrite(vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), nil)
 }
 
 func (c changeFixture) openNote(t *testing.T, path string) *edit.Baseline {
@@ -94,21 +94,26 @@ func TestSavingANoteThatIsNotThereMakesIt(t *testing.T) {
 	}
 }
 
-// A note that is not there holds no prose anybody could have missed, so the
-// tab that was reading it puts it back where it opened it.
-func TestASaveRemakesANoteDeletedBelowIt(t *testing.T) {
+func TestAConditionalSavePreservesAnExternalDeletion(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
 	baseline := c.openNote(t, "Entropy.md")
-	if err := os.Remove(filepath.Join(c.vault.Path, "Entropy.md")); err != nil {
+	path := filepath.Join(c.vault.Path, "Entropy.md")
+	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := c.newWrite().Save(t.Context(), c.vault, "Entropy.md", "# Entropy\n\nMine.\n", baseline); err != nil {
-		t.Fatalf("a note that is not there was not made: %v", err)
+	if _, err := c.newWrite().Save(t.Context(), c.vault, "Entropy.md", "Draft\n", baseline); !errors.Is(err, edit.ErrStale) {
+		t.Fatalf("save returned %v, want a conflict", err)
 	}
-	if body := c.read(t, "Entropy.md"); body != "# Entropy\n\nMine.\n" {
-		t.Errorf("a note made by a save carries the person's text and nothing else:\n%q", body)
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stat after save returned %v, want a missing file", err)
+	}
+	if _, err := c.newWrite().Save(t.Context(), c.vault, "Entropy.md", "Draft\n", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.read(t, "Entropy.md"); got != "Draft\n" {
+		t.Fatalf("explicit recreation wrote %q", got)
 	}
 }
 
@@ -342,7 +347,7 @@ func TestALinkSavedWhileASaveIsReadingSurvivesIt(t *testing.T) {
 		watchedWriters{inner: vaultwriter.VaultWriters{Locks: locks}, hold: func() { close(saveAsking) }},
 		c.index,
 		testsupport.NewClock(),
-		note.OpenGate{},
+		nil,
 	)
 
 	added := make(chan error, 1)
@@ -438,7 +443,7 @@ func TestALinkMendedWhileASaveIsReadingSurvivesIt(t *testing.T) {
 		watchedWriters{inner: vaultwriter.VaultWriters{Locks: locks}, hold: func() { close(saveAsking) }},
 		c.index,
 		testsupport.NewClock(),
-		note.OpenGate{},
+		nil,
 	)
 
 	moved := make(chan error, 1)
@@ -613,8 +618,12 @@ func TestRefresh_SeparatesIgnoredFilesFromRemovedNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	refresh := vaults.NewRefresh(
-		vaultreader.Readers{}, c.db.Vaults(), c.db.Notes(), c.db.Sources(), c.db.Sources(), testsupport.NewClock())
+	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
+		Readers: vaultreader.Readers{}, Vaults: c.db.Vaults(), Notes: c.db.Notes(),
+		Queries: c.db.Sources(), Sources: c.db.Sources(), Now: testsupport.NewClock(),
+		Ledger: indexing.NewLedger(),
+	})
+
 	res, err := refresh.Execute(t.Context(), c.vault, []string{".photo.png", "Gone.md", "Entropy.md"})
 	if err != nil {
 		t.Fatal(err)
@@ -678,7 +687,7 @@ func (w watchedReader) StatFile(ctx context.Context, path string) (domain.FileSt
 // watchedWriters records when the write lock was requested, before waiting for
 // it.
 type watchedWriters struct {
-	inner note.NoteWriting
+	inner note.NoteWriter
 	hold  func()
 }
 

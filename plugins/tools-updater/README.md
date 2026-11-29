@@ -4,6 +4,11 @@ Shows a notice when a newer build of Numen is published, with a link to its down
 
 <!-- more -->
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="screenshots/update-dark.webp">
+  <img alt="The window with the chip in the title bar offering a new version" src="screenshots/update-light.webp">
+</picture>
+
 ## What You Can Do
 
 - **See that an update exists**: A version badge appears in the title bar, after its title, while a newer build is published. Click it for the release date, the way to install on your system and a link to the release notes.
@@ -13,8 +18,8 @@ The plugin checks without showing messages. A machine without a network connecti
 
 ## Settings
 
-- **Channel**: **Stable** _(default)_ notifies about releases; **Beta** notifies about builds published ahead of the next release; **Custom** asks the release feed address below.
-- **Release feed address**: Shown only for the **Custom** channel, which requires it: the address of the `latest.json` file to request the newest build. The Stable and Beta channels ask their own published feeds, and the stored address is kept while it is hidden.
+- **Channel**: **Stable** notifies about releases; **Nightly** notifies about the build made every night; **Custom** asks the release feed address below. Until a channel is chosen, a nightly build uses Nightly and any other build uses Stable.
+- **Release feed address**: Shown only for the **Custom** channel, which requires it: the address of the `latest.json` file to request the newest build. The Stable and Nightly channels ask their own published feeds, and the stored address is kept while it is hidden.
 - **Check interval**: Hours between two checks (`4` by default).
 
 ## How It Works

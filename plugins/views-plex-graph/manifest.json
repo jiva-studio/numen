@@ -1,7 +1,7 @@
 {
   "id": "md.numen.views.plex.graph",
   "name": "Plex Graph",
-  "version": "2026.11.23",
+  "version": "2026.11.34",
   "protocol": 1,
   "description": "Interactive visual map of connected notes and topics",
   "capabilities": [],
@@ -23,6 +23,14 @@
         "icon": "waypoints",
         "when": "window.isVaultOpen"
       }
+    ],
+    "slotPoints": [
+      { "slot": "plexGraph.context", "title": "Node menu", "menu": true },
+      { "slot": "plexGraph.nodeAbove", "title": "Above a node" },
+      { "slot": "plexGraph.nodeBelow", "title": "Below a node" },
+      { "slot": "plexGraph.node", "title": "Over a node" },
+      { "slot": "plexGraph.boardTop", "title": "Top of the board" },
+      { "slot": "plexGraph.boardBottom", "title": "Bottom of the board" }
     ],
     "slots": [
       {
@@ -61,17 +69,39 @@
         "icon": "waypoints",
         "group": "4-relation"
       },
-      { "slot": "plex.relation", "command": "app:note.createChild", "order": 10 },
-      { "slot": "plex.relation", "command": "app:note.createParent", "order": 20 },
-      { "slot": "plex.relation", "command": "app:note.createJump", "order": 30 },
+      {
+        "slot": "plex.relation",
+        "command": "app:note.createChild",
+        "title": "Create child note",
+        "order": 10
+      },
+      {
+        "slot": "plex.relation",
+        "command": "app:note.createParent",
+        "title": "Create parent note",
+        "order": 20
+      },
+      {
+        "slot": "plex.relation",
+        "command": "app:note.createJump",
+        "title": "Create jump note",
+        "order": 30
+      },
       {
         "slot": "plexGraph.context",
         "command": "app:note.create",
+        "title": "Create note",
         "group": "0-new",
         "order": 10,
         "when": "target.isFolder"
       },
-      { "slot": "plexGraph.context", "command": "app:file.open", "group": "0-open", "order": 10 },
+      {
+        "slot": "plexGraph.context",
+        "command": "app:file.open",
+        "title": "Open note",
+        "group": "0-open",
+        "order": 10
+      },
       {
         "slot": "plexGraph.context",
         "command": "app:file.reveal",
@@ -85,29 +115,44 @@
       {
         "slot": "plexGraph.context",
         "command": "app:file.copyPath",
+        "title": "Copy note path",
         "group": "2-file",
         "order": 10
       },
       {
         "slot": "plexGraph.context",
         "command": "app:note.createChild",
+        "title": "Create child note",
         "group": "3-plex",
         "order": 10
       },
       {
         "slot": "plexGraph.context",
         "command": "app:note.createParent",
+        "title": "Create parent note",
         "group": "3-plex",
         "order": 20
       },
       {
         "slot": "plexGraph.context",
         "command": "app:note.createJump",
+        "title": "Create jump note",
         "group": "3-plex",
         "order": 30
       },
-      { "slot": "plexGraph.context", "command": "app:note.rename", "group": "3-plex", "order": 40 },
-      { "slot": "plexGraph.context", "command": "app:file.remove", "group": "9-remove" }
+      {
+        "slot": "plexGraph.context",
+        "command": "app:note.rename",
+        "title": "Rename note",
+        "group": "3-plex",
+        "order": 40
+      },
+      {
+        "slot": "plexGraph.context",
+        "command": "app:file.remove",
+        "title": "Move to trash",
+        "group": "9-remove"
+      }
     ],
     "keybindings": [
       { "key": "mod+shift+x", "command": "graph.open" },
@@ -120,6 +165,12 @@
     ]
   },
   "permissions": ["vault:read", "vault:write"],
+  "settingGroups": [
+    { "id": "behavior", "title": "Behavior" },
+    { "id": "pills", "title": "Pills" },
+    { "id": "lines", "title": "Lines" },
+    { "id": "layout", "title": "Layout" }
+  ],
   "settings": [
     {
       "key": "references",
@@ -145,67 +196,37 @@
           "title": "Both"
         }
       ],
-      "details": "Show the notes linked in the text: the ones this note links to, the ones that link to it, both, or none."
+      "details": "Show the notes linked in the text: the ones this note links to, the ones that link to it, both, or none.",
+      "group": "behavior"
     },
     {
-      "key": "nestHeadings",
+      "key": "activateCreated",
       "type": "boolean",
-      "title": "Nest headings under notes",
-      "description": "Show the headings of a note under its node",
+      "title": "Activate a created note",
+      "description": "Make a note active after it is created in the plex",
+      "default": true,
+      "details": "A note created from the plex through the quick link or the menu becomes the note in the middle. Off: the plex stays on the note it was on.",
+      "group": "behavior"
+    },
+    {
+      "key": "activateLinked",
+      "type": "boolean",
+      "title": "Activate a linked note",
+      "description": "Make a note active after a link to it is created in the plex",
+      "default": false,
+      "details": "A note linked from the plex becomes the note in the middle. Off: the plex stays on the note the link was drawn from.",
+      "group": "behavior"
+    },
+    {
+      "key": "highlightLinks",
+      "type": "boolean",
+      "title": "Highlight links of a hovered note",
+      "description": "Highlight the lines of a note while the pointer is over it",
       "default": true,
       "palette": true,
-      "icon": "waypoints"
-    },
-    {
-      "key": "headingLimit",
-      "type": "range",
-      "title": "Headings per note",
-      "description": "Most headings shown under a node",
-      "default": 6,
-      "min": 1,
-      "max": 12,
-      "step": 1
-    },
-    {
-      "key": "showNames",
-      "type": "boolean",
-      "title": "Show notes related to related notes",
-      "description": "Under each related note, the names of the notes related to it",
-      "default": true,
-      "palette": true,
-      "icon": "waypoints"
-    },
-    {
-      "key": "namesPerNote",
-      "type": "range",
-      "title": "Names per note",
-      "description": "Most names shown under and over a related note",
-      "default": 6,
-      "min": 1,
-      "max": 12,
-      "step": 1
-    },
-    {
-      "key": "namesOpacity",
-      "type": "range",
-      "title": "Names opacity",
-      "description": "Opacity of the names while the note is not in focus",
-      "default": 0.7,
-      "min": 0,
-      "max": 1,
-      "step": 0.05,
-      "details": "How visible the names under and over a note are while the note is not in focus. 0 hides them."
-    },
-    {
-      "key": "focusedNamesOpacity",
-      "type": "range",
-      "title": "Names opacity in focus",
-      "description": "Opacity of the names while the pointer is over the note",
-      "default": 1,
-      "min": 0.05,
-      "max": 1,
-      "step": 0.05,
-      "details": "How visible the names under and over a note are while the pointer is over the note or one of them."
+      "icon": "waypoints",
+      "details": "Highlight every line that joins a note while the pointer is over it. Off: only a line the pointer is over is highlighted.",
+      "group": "behavior"
     },
     {
       "key": "showPills",
@@ -215,7 +236,8 @@
       "default": true,
       "palette": true,
       "icon": "waypoints",
-      "details": "Draw a pill behind each title. Off: the title alone."
+      "details": "Draw a pill behind each title. Off: the title alone.",
+      "group": "pills"
     },
     {
       "key": "pillPaddingSides",
@@ -225,7 +247,8 @@
       "default": 10,
       "min": 0,
       "max": 24,
-      "step": 1
+      "step": 1,
+      "group": "pills"
     },
     {
       "key": "pillPaddingEnds",
@@ -235,7 +258,41 @@
       "default": 9.25,
       "min": 0,
       "max": 16,
-      "step": 0.25
+      "step": 0.25,
+      "group": "pills"
+    },
+    {
+      "key": "lineThickness",
+      "type": "range",
+      "title": "Line thickness",
+      "description": "Width of the lines between notes, in pixels.",
+      "default": 2,
+      "min": 0.5,
+      "max": 4,
+      "step": 0.25,
+      "group": "lines"
+    },
+    {
+      "key": "outlineThickness",
+      "type": "range",
+      "title": "Outline thickness",
+      "description": "Width of the outline of a pill, in pixels.",
+      "default": 1,
+      "min": 0.5,
+      "max": 4,
+      "step": 0.25,
+      "group": "lines"
+    },
+    {
+      "key": "lineCurvature",
+      "type": "range",
+      "title": "Line curvature",
+      "description": "How far lines bend; 0 is straight",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "group": "lines"
     },
     {
       "key": "focusSize",
@@ -246,57 +303,8 @@
       "min": 1,
       "max": 2.5,
       "step": 0.01,
-      "details": "How much larger the note in the middle is drawn: its pill, title and icon."
-    },
-    {
-      "key": "lineThickness",
-      "type": "range",
-      "title": "Line thickness",
-      "description": "Width of the lines between notes, in pixels.",
-      "default": 2,
-      "min": 0.5,
-      "max": 4,
-      "step": 0.25
-    },
-    {
-      "key": "outlineThickness",
-      "type": "range",
-      "title": "Outline thickness",
-      "description": "Width of the outline of a pill, in pixels.",
-      "default": 1,
-      "min": 0.5,
-      "max": 4,
-      "step": 0.25
-    },
-    {
-      "key": "lineCurvature",
-      "type": "range",
-      "title": "Line curvature",
-      "description": "How far lines bend; 0 is straight",
-      "default": 0.55,
-      "min": 0,
-      "max": 1,
-      "step": 0.05
-    },
-    {
-      "key": "highlightLinks",
-      "type": "boolean",
-      "title": "Highlight links of a hovered note",
-      "description": "Highlight the lines of a note while the pointer is over it",
-      "default": true,
-      "palette": true,
-      "icon": "waypoints",
-      "details": "Highlight every line that joins a note while the pointer is over it. Off: only a line the pointer is over is highlighted."
-    },
-    {
-      "key": "animationLength",
-      "type": "range",
-      "title": "Animation",
-      "description": "Time to move to another note, in ms; 0 is instant",
-      "default": 420,
-      "min": 0,
-      "max": 2000,
-      "step": 20
+      "details": "How much larger the note in the middle is drawn: its pill, title and icon.",
+      "group": "layout"
     },
     {
       "key": "noteRoom",
@@ -306,7 +314,35 @@
       "default": 0,
       "min": 0,
       "max": 40,
-      "step": 1
+      "step": 1,
+      "group": "layout"
+    },
+    {
+      "key": "alignToGrid",
+      "type": "boolean",
+      "title": "Align notes to a grid",
+      "description": "Keep the notes of a side in rows, whatever views they carry",
+      "default": false,
+      "details": "Give every note of a side the room over its pill of the note with the most, so the pills of a row line up when notes carry views of different heights. Off: a note keeps only the room its own views need.",
+      "group": "layout"
+    },
+    {
+      "key": "animationLength",
+      "type": "range",
+      "title": "Animation",
+      "description": "Time to move to another note, in ms; 0 is instant",
+      "default": 420,
+      "min": 0,
+      "max": 2000,
+      "step": 20,
+      "group": "layout"
+    },
+    {
+      "key": "slots",
+      "type": "slots",
+      "title": "Slots",
+      "description": "Order and visibility of what plugins place here",
+      "details": "Choose which entries of each slot are shown, and in what order."
     }
   ],
   "frontend": {}

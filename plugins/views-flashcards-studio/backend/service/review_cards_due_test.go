@@ -9,7 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 )
@@ -98,7 +98,7 @@ func TestEachVaultsCountArrivesOnItsOwn(t *testing.T) {
 // the day has not.
 func TestTheDayTheCountsStandInIsTheReviewDay(t *testing.T) {
 	handler, _ := newAPI(t, getDeck())
-	handler.flash().Day = review.Day{Starts: 4 * time.Hour, In: time.UTC}
+	handler.getFlashReview().Day = review.Day{Starts: 4 * time.Hour, In: time.UTC}
 
 	for name, c := range map[string]struct {
 		currentTime time.Time
@@ -207,7 +207,7 @@ func BenchmarkWatchCardsDue(b *testing.B) {
 	// The schedule caches are filled before the clock starts, which is what a
 	// person's second opening of a day costs.
 	for _, v := range all {
-		if _, err := handler.flash().Counts.CardsDue.Execute(ctx, v); err != nil {
+		if _, err := handler.getFlashReview().Counts.CardsDue.Execute(ctx, v); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -215,7 +215,7 @@ func BenchmarkWatchCardsDue(b *testing.B) {
 	// A vault is read when the window opens it, and that is done before the
 	// clock starts: what is measured here is what counting one costs.
 	for _, v := range all {
-		for handler.countVault(ctx, v).IsIndexing {
+		for handler.countVault(ctx, v).Counted.IsIndexing {
 			time.Sleep(time.Millisecond)
 		}
 	}
@@ -252,7 +252,7 @@ func BenchmarkWatchCardsDue(b *testing.B) {
 	b.Run("OneAfterAnother", func(b *testing.B) {
 		for b.Loop() {
 			for _, v := range all {
-				if one := handler.countVault(ctx, v); one.Unread != "" {
+				if one := handler.countVault(ctx, v).Counted; one.Unread != "" {
 					b.Fatal(one.Unread)
 				}
 			}
@@ -297,7 +297,7 @@ func benchAnswers(b *testing.B, handler *API, v domain.Vault, cards, days, perDa
 	card := 0
 	for day := range days {
 		when := pos.Add(time.Duration(day) * 24 * time.Hour)
-		run, err := handler.flash().Reviews.Log.Open(ctx, v, when)
+		run, err := handler.getFlashReview().Reviews.Log.Open(ctx, v, when)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -316,8 +316,8 @@ func benchAnswers(b *testing.B, handler *API, v domain.Vault, cards, days, perDa
 	}
 }
 
-func newFakeClock(start time.Time) *clock.Fake {
-	source := new(clock.Fake)
+func newFakeClock(start time.Time) *clocktest.Fake {
+	source := new(clocktest.Fake)
 	source.Set(start)
 	return source
 }

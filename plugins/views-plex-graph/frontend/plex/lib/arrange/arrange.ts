@@ -8,13 +8,12 @@
 import type { LabelType } from '../edge'
 import { getExtent, type PlexFrame } from '../frame'
 import { assertGraph } from '../graph'
-import type { PlacedNode } from '../node'
-import { admitNodes, countOverflow, requestNodes } from './layout/admission'
+import type { PlacedNode, Position } from '../node'
+import { admitNodes, countOverflow, fillCells, requestNodes } from './layout/admission'
 import { clusters } from './layout/clusters'
 import { measureCrowding, packOptions } from './layout/crowding'
 import { applyRoom } from './look'
 import { resolveOptions, type PlexOptions, type PlexOptionsInput, type Size } from './options'
-import type { Spot } from './layout/freeSpot'
 import {
   getFootprint,
   getFootprintCenterY,
@@ -26,12 +25,19 @@ import {
   type Rooms,
   type Widths,
 } from './layout/placement'
-import { routeEdges, createRouting } from './edges/routing'
-import { findSpacing } from './layout/spacing'
-import { separateTitles } from './edges/titles'
+import { createRouting } from './edges/routing'
+import { routeEdges } from './edges/routeEdges'
+import { placeTitles } from './edges/titles'
 import type { PlexGraph, PlexNode, PlexRelation } from '../../../types'
 
-/** `room` is the space a note keeps over and under its pill; a note without one keeps none. */
+/**
+ * `room` is the space a note keeps over and under its pill; a note without one keeps none.
+ * `only` limits the notes that may be admitted to a set a former arrangement chose; the window still cuts them.
+ * `keep` is the set of notes a former arrangement showed: exactly they are placed, so a change of the rooms moves
+ * the notes and adds none. The packing and the shape are chosen as for the arrangement that showed them, so the same
+ * inputs give the same positions. When the rooms have grown so that a kept note lies outside the window,
+ * the notes are admitted again among the kept ones, and the others are counted as not shown.
+ */
 export interface ArrangeInput {
   readonly options?: PlexOptionsInput | undefined
   readonly placement?: Placement | undefined
@@ -39,15 +45,27 @@ export interface ArrangeInput {
   readonly measureLabel?: ((label: string) => number) | undefined
   readonly labelType?: LabelType | undefined
   readonly room?: Rooms | undefined
+  readonly keep?: ReadonlySet<string> | undefined
+  readonly only?: ReadonlySet<string> | undefined
 }
 
 export function arrangePlex(
   graph: PlexGraph,
-  { options, placement = clusters, measure, measureLabel, labelType, room }: ArrangeInput = {},
+  {
+    options,
+    placement = clusters,
+    measure,
+    measureLabel,
+    labelType,
+    room,
+    keep,
+    only,
+  }: ArrangeInput = {},
 ): PlexFrame {
   const request = applyRoom(resolveOptions(options))
   const focusNode = assertGraph(graph)
-  const requested = requestNodes(graph.nodes, request)
+  const everyone = requestNodes(graph.nodes, request)
+  const requested = requestKept(everyone, only)
   const rooms = createRoomLookup(graph.nodes, room)
 
   // Lays the nodes out at the given options, each keeping the room it is given: the focus, then the placement.
@@ -56,7 +74,7 @@ export function arrangePlex(
     laid: PlexOptions,
     nodesByRelation: NodesByRelation,
     roomsById: Fit['rooms'],
-    limits: Pick<PlacementContext, 'shouldStop' | 'fits'> = {},
+    limits: Pick<PlacementContext, 'shouldStop' | 'isFitFirst'> = {},
   ) => {
     const width = createWidthLookup(laid, measure, request)
     const focus: PlacedNode = {
@@ -80,13 +98,12 @@ export function arrangePlex(
   }
 
   // Packed as closely as this window needs and no closer, so a gap closes, and without `measure` a box
-  // narrows, before a note is given up. With `measure` a box keeps the width of its title: packing does not narrow it. The probes of the packing and of the gaps lay out
-  // without `fits`; with it they pack differently, and arrange.frames.test.ts records the packing
-  // they choose. The names are left out of it:
-  // a pill is the same size with names as without, and the names then cost notes.
+  // narrows, before a note is given up. With `measure` a box keeps the width of its title: packing does not narrow it.
+  // arrange.frames.test.ts records the packing the probes choose. The widgets are left out of it:
+  // a pill is the same size with widgets as without, and the widgets then cost notes.
   const crowded = measureCrowding(request, (packed) =>
     isInsideWindow(
-      lay(packed, requested, NO_ROOMS, {
+      lay(packed, everyone, NO_ROOMS, {
         shouldStop: stopAtOutside(packed.viewport, packed.margin, NO_ROOMS),
       }).placed,
       packed.viewport,
@@ -94,57 +111,92 @@ export function arrangePlex(
     ),
   )
 
-  // Admission is settled at that packing, and the gaps then expand into the
-  // remaining space. Both are measured against the arrangement itself, so a
+  // Admission is settled at that packing, measured against the arrangement itself, so a
   // placement of any shape fits the window.
   const { viewport, margin } = crowded
-  const admitAt = (packing: PlexOptions) =>
-    viewport
-      ? admitNodes(
-          requested,
-          (nodesByRelation, shouldStop) =>
-            lay(packing, nodesByRelation, rooms, { shouldStop, fits: getFits(packing) }).placed,
-          (node) => isInside(node, viewport, { margin, rooms }),
-        )
-      : requested
   // The probes of the packing leave out the rooms, so a packing they find loose can still cut notes that the tightest packing holds.
   const tightest = packOptions(request, 0)
-  const admittedCrowded = admitAt(crowded)
-  const isTightestBetter =
-    viewport !== undefined &&
-    crowded.gap > tightest.gap &&
-    countNodes(admittedCrowded) < countNodes(requested)
-  const admittedTightest = isTightestBetter ? admitAt(tightest) : admittedCrowded
-  const isTightestChosen = countNodes(admittedTightest) > countNodes(admittedCrowded)
-  const resolved = isTightestChosen ? tightest : crowded
-  const admitted = isTightestChosen ? admittedTightest : admittedCrowded
-  const admittedOverflow = countOverflow(graph.nodes, admitted)
+  const getLargerSet = (first: NodesByRelation, second: NodesByRelation) =>
+    countNodes(second) > countNodes(first) ? second : first
+  // Admission is greedy, so a set is also grown from what another packing or shape admitted, and the larger set is kept.
+  const admitInWindow = (isFitFirst: boolean, seed?: NodesByRelation) => {
+    const admitAt = (packing: PlexOptions) =>
+      viewport
+        ? admitNodes(
+            requested,
+            (nodesByRelation, shouldStop) =>
+              lay(packing, nodesByRelation, rooms, { shouldStop, isFitFirst }).placed,
+            (node) => isInside(node, viewport, { margin, rooms }),
+          )
+        : requested
+    const growAt = (packing: PlexOptions, from: NodesByRelation | undefined) => {
+      const canHold = (nodesByRelation: NodesByRelation) =>
+        isInsideWindow(
+          lay(packing, nodesByRelation, rooms, {
+            shouldStop: stopAtOutside(viewport, margin, rooms),
+            isFitFirst,
+          }).placed,
+          viewport,
+          { margin, rooms },
+        )
+      return from && canHold(from) ? fillCells(from, requested, canHold) : {}
+    }
+    const admittedCrowded = getLargerSet(admitAt(crowded), growAt(crowded, seed))
+    const isTightestBetter =
+      viewport !== undefined &&
+      crowded.gap > tightest.gap &&
+      countNodes(admittedCrowded) < countNodes(requested)
+    const admittedTightest = isTightestBetter
+      ? [admitAt(tightest), growAt(tightest, admittedCrowded), growAt(tightest, seed)].reduce(
+          getLargerSet,
+        )
+      : admittedCrowded
+    const isTightestChosen = countNodes(admittedTightest) > countNodes(admittedCrowded)
+    return {
+      packing: isTightestChosen ? tightest : crowded,
+      admitted: isTightestChosen ? admittedTightest : admittedCrowded,
+      isFitFirst,
+    }
+  }
+  // The placement keeps its usual shape, and leaves it only when another shape holds more notes.
+  const inShape = admitInWindow(false)
+  const fitFirst =
+    countNodes(inShape.admitted) < countNodes(requested)
+      ? admitInWindow(true, inShape.admitted)
+      : inShape
+  const chosen = countNodes(fitFirst.admitted) > countNodes(inShape.admitted) ? fitFirst : inShape
+  const { packing: resolved, admitted, isFitFirst } = chosen
 
-  const spacing = findSpacing(resolved, (candidate, window) =>
-    isInsideWindow(
-      lay({ ...resolved, ...candidate }, admitted, rooms, {
-        shouldStop: stopAtOutside(window, margin, rooms),
-      }).placed,
-      window,
-      { margin, rooms },
-    ),
-  )
+  // The gaps stay as packed: they close in a crowded window and never open to fill a roomy one.
   const fit: Fit = { margin, rooms }
-  const spaced = lay({ ...resolved, ...spacing }, admitted, rooms, { fits: getFits(resolved) })
-  // The probes of the gaps lay out without `fits`, so the spaced layout can leave the window where the one admission verified does not.
-  const finalLayout = isInsideWindow(spaced.placed, viewport, fit)
-    ? spaced
-    : lay(resolved, admitted, rooms, { fits: getFits(resolved) })
+  const finalLayout = lay(resolved, keep ? addKept(admitted, requested, keep) : admitted, rooms, {
+    isFitFirst,
+  })
   const { focus } = finalLayout
-  const placed = viewport
-    ? finalLayout.placed.filter((node) => isInside(node, viewport, fit))
-    : finalLayout.placed
-  const overflow = addDropped(admittedOverflow, finalLayout.placed, placed)
+  if (isKeptOutside(finalLayout.placed, keep, viewport, fit)) {
+    return arrangePlex(graph, {
+      options,
+      placement,
+      measure,
+      measureLabel,
+      labelType,
+      room,
+      only: keep,
+    })
+  }
+  const placed = keep
+    ? finalLayout.placed.filter((node) => keep.has(node.id))
+    : viewport
+      ? finalLayout.placed.filter((node) => isInside(node, viewport, fit))
+      : finalLayout.placed
+  const overflow = keep
+    ? countOverflow(graph.nodes, requestKept(requested, keep))
+    : addDropped(countOverflow(graph.nodes, admitted), finalLayout.placed, placed)
   const nodes = [focus, ...placed]
 
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const edgeRouting = createRouting(resolved, measureLabel, labelType)
-  const edges = separateTitles(routeEdges(graph.edges, byId, edgeRouting), nodes, edgeRouting)
+  const edges = placeTitles(routeEdges(graph.edges, byId, edgeRouting), nodes, edgeRouting, rooms)
 
   return { nodes, edges, extent: getExtent(nodes), overflow }
 }
@@ -166,6 +218,32 @@ function createWidthLookup(
     const box = Math.max(options.minWidth, measured)
     return Math.min(widest, isFocus ? box * options.focusScale : box)
   }
+}
+
+function requestKept(
+  requested: NodesByRelation,
+  keep: ReadonlySet<string> | undefined,
+): NodesByRelation {
+  if (!keep) return requested
+  return Object.fromEntries(
+    Object.entries(requested).map(([relation, nodes]) => [
+      relation,
+      nodes.filter((node) => keep.has(node.id)),
+    ]),
+  )
+}
+
+function addKept(
+  admitted: NodesByRelation,
+  requested: NodesByRelation,
+  keep: ReadonlySet<string>,
+): NodesByRelation {
+  return Object.fromEntries(
+    Object.entries(requested).map(([relation, nodes]) => {
+      const admittedIds = new Set(admitted[relation as PlexRelation]?.map((node) => node.id))
+      return [relation, nodes.filter((node) => keep.has(node.id) || admittedIds.has(node.id))]
+    }),
+  )
 }
 
 function countNodes(nodesByRelation: NodesByRelation): number {
@@ -200,23 +278,15 @@ function createRoomLookup(
 ): ReadonlyMap<string, NodeRoom> {
   const rooms = new Map<string, NodeRoom>()
   if (!room) return rooms
-  for (const node of nodes) {
-    if (node.relation !== 'focus') rooms.set(node.id, room(node))
-  }
+  for (const node of nodes) rooms.set(node.id, room(node))
   return rooms
 }
 
-function isFootprintInside(spot: Spot, viewport: Size, margin: number): boolean {
+function isFootprintInside(footprint: Position & Size, viewport: Size, margin: number): boolean {
   return (
-    Math.abs(spot.x) + spot.width / 2 <= viewport.width / 2 - margin &&
-    Math.abs(spot.y) + spot.height / 2 <= viewport.height / 2 - margin
+    Math.abs(footprint.x) + footprint.width / 2 <= viewport.width / 2 - margin &&
+    Math.abs(footprint.y) + footprint.height / 2 <= viewport.height / 2 - margin
   )
-}
-
-function getFits(options: PlexOptions): PlacementContext['fits'] {
-  const { viewport, margin } = options
-  if (!viewport) return undefined
-  return (spot) => isFootprintInside(spot, viewport, margin)
 }
 
 function isInside(node: PlacedNode, viewport: Size, { margin, rooms }: Fit): boolean {
@@ -234,6 +304,19 @@ function stopAtOutside(
   rooms: Fit['rooms'],
 ): PlacementContext['shouldStop'] {
   return viewport ? (node) => !isInside(node, viewport, { margin, rooms }) : undefined
+}
+
+function isKeptOutside(
+  nodes: readonly PlacedNode[],
+  keep: ReadonlySet<string> | undefined,
+  viewport: Size | undefined,
+  fit: Fit,
+): boolean {
+  return (
+    keep !== undefined &&
+    viewport !== undefined &&
+    nodes.some((node) => keep.has(node.id) && !isInside(node, viewport, fit))
+  )
 }
 
 function isInsideWindow(

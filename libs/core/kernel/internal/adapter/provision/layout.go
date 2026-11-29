@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/atomicfile"
+	"github.com/jiva-studio/numen/libs/shared/atomicfile"
 )
 
 // readyName is the marker file whose presence means the folder next to it contains a complete dependency.
@@ -20,12 +20,16 @@ const readyName = ".ready"
 
 var unsafeNameChars = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 
+var nonEnvNameChars = regexp.MustCompile(`[^A-Za-z0-9]`)
+
 func getDependencyDir(root, kind, id, version string) string {
 	if version == "" {
 		version = "latest"
 	}
 	return filepath.Join(root, cleanName(kind), cleanName(id), fmt.Sprintf("%s-%s-%s", cleanName(version), runtime.GOOS, runtime.GOARCH))
 }
+
+const windowsOS = "windows"
 
 func cleanName(name string) string {
 	clean := unsafeNameChars.ReplaceAllString(name, "_")
@@ -104,7 +108,7 @@ func retry(ctx context.Context, policy backoff, isRetryable func(error) bool, op
 }
 
 func isAccessDenied(err error) bool {
-	return runtime.GOOS == "windows" && errors.Is(err, fs.ErrPermission)
+	return runtime.GOOS == windowsOS && errors.Is(err, fs.ErrPermission)
 }
 
 func renameInFolder(ctx context.Context, from, to string) (err error) {

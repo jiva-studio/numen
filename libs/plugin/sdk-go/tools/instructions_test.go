@@ -9,9 +9,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 func serveRegistry(t *testing.T, registry *Registry) Client {
@@ -46,7 +46,7 @@ func newRegistryWithInstructions(t *testing.T) *Registry {
 	return registry
 }
 
-func getToolInstructions(listing Listing) map[string][]string {
+func getToolInstructions(listing ToolList) map[string][]string {
 	byTool := map[string][]string{}
 	for _, one := range listing.Tools {
 		byTool[one.GetName()] = one.Instructions

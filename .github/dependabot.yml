@@ -17,10 +17,16 @@ updates:
   - package-ecosystem: gomod
     directories:
       - /libs/core/kernel
-      - /libs/core/protocol
+      - /libs/shared/protocol
       - /libs/plugin/sdk-go
       - /libs/plugin/sdk-go/wasm
       - /libs/plugin/sdk-go/models
+      - /libs/shared/identity
+      - /libs/shared/syncprotocol
+      - /libs/shared/licensing
+      - /libs/shared/onnx
+      - /libs/shared/rerank
+      - /libs/shared/tokenizer
       - /apps/desktop
       - /apps/mobile
       - /apps/desktop/build/tools
@@ -34,14 +40,20 @@ updates:
       - /plugins/agents-tools-window
       - /plugins/connections-llm
       - /plugins/engines-embeddings
+      - /plugins/engines-reranking
       - /plugins/engines-ocr
       - /plugins/engines-transcription
       - /plugins/readers-epub
       - /plugins/readers-pdf
+      - /plugins/todos
       - /plugins/tools-index-stats
       - /plugins/tools-media-importer
       - /plugins/tools-proofreading
+      - /plugins/tools-saved-search
       - /plugins/tools-search-relevance
+      - /plugins/tools-taxonomy
+      - /plugins/tools-sync
+      - /plugins/tools-templates
       - /plugins/tools-updater
       - /plugins/views-flashcards-studio
     schedule:
@@ -104,10 +116,12 @@ updates:
         patterns: ["*"]
         update-types: ["major"]
     # Android Gradle Plugin 8.13 runs on Gradle 8 only; the wrapper stays on 8.x
-    # until the plugin moves to 9.
+    # until the plugin moves to 9. kotlin-bom 1.8.22 aligns kotlin-stdlib-jdk7
+    # and -jdk8 with the kotlin-stdlib version the locked AndroidX tree resolves.
     ignore:
       - dependency-name: gradle-wrapper
         update-types: ["version-update:semver-major"]
+      - dependency-name: org.jetbrains.kotlin:kotlin-bom
 
   - package-ecosystem: github-actions
     directory: /

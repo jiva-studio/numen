@@ -1,7 +1,8 @@
 name: End-to-End
 
 # The caller chooses the scope from the change: `git diff --name-only base...head |
-# node tests/e2e/desktop/scripts/select-tests.mjs scope` prints `scope=<scope>`.
+# node tests/e2e/desktop/scripts/select-tests.mjs scope` prints `scope=<scope>`. A
+# pull request asks for `smoke`: the tests tagged @smoke, in Chromium, from every folder.
 on:
   workflow_call:
     inputs:
@@ -9,149 +10,76 @@ on:
         description: 'all, none, or folders under tests/e2e/desktop/tests/plugins/ (with tests/shell/), flashcards for the flashcards window, and acceptance for the scenarios of features/, separated by spaces'
         type: string
         default: all
+      engines:
+        description: 'chromium, webkit, or both separated by a space'
+        type: string
+        default: chromium webkit
+      video:
+        description: 'record the scenarios of features/ and keep their blobs for the report'
+        type: boolean
+        default: false
+      features:
+        description: 'feature files under features/ the scenarios run from, separated by spaces; empty is all'
+        type: string
+        default: ''
+      smoke:
+        description: 'run the tests tagged @smoke in Chromium alone, the main journeys of the product; engines and the selection of paths are ignored'
+        type: boolean
+        default: false
+      artifact-name:
+        description: existing desktop build artifact in the same run
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       scope:
         description: 'all, none, or folders under tests/e2e/desktop/tests/plugins/ (with tests/shell/), flashcards for the flashcards window, and acceptance for the scenarios of features/, separated by spaces'
         type: string
         default: all
+      engines:
+        description: 'chromium, webkit, or both separated by a space'
+        type: string
+        default: chromium webkit
+      video:
+        description: 'record the scenarios of features/ and keep their blobs for the report'
+        type: boolean
+        default: false
+      features:
+        description: 'feature files under features/ the scenarios run from, separated by spaces; empty is all'
+        type: string
+        default: ''
+      smoke:
+        description: 'run the tests tagged @smoke in Chromium alone, the main journeys of the product; engines and the selection of paths are ignored'
+        type: boolean
+        default: false
+
+env:
+  ENGINES: ${{ inputs.smoke && 'chromium' || inputs.engines || 'chromium webkit' }}
+  SMOKE: ${{ inputs.smoke && 'true' || 'false' }}
 
 permissions:
   contents: read
 
 jobs:
-  # The jobs the scope needs: each engine split into shards of about five minutes by shards.json.
-  plan:
-    name: Plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      desktop: ${{ steps.plan.outputs.desktop }}
-      flashcards: ${{ steps.plan.outputs.flashcards }}
-      acceptance: ${{ steps.plan.outputs.acceptance }}
-      paths: ${{ steps.plan.outputs.paths }}
-      matrix: ${{ steps.plan.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-
-      - name: Test the selection of tests
-        run: node --test tests/e2e/desktop/scripts/select-tests.test.mjs
-
-      - id: plan
-        name: Plan the jobs
-        env:
-          SCOPE: ${{ inputs.scope }}
-        run: node tests/e2e/desktop/scripts/select-tests.mjs plan "$SCOPE" | tee -a "$GITHUB_OUTPUT"
-
-  # Builds the window, its plugins and the debug binaries once; the test jobs download them.
   build:
     name: Build
-    needs: [plan]
-    if: needs.plan.outputs.desktop == 'true' || needs.plan.outputs.flashcards == 'true' || needs.plan.outputs.acceptance == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - id: setup-go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: apps/desktop/go.mod
-          cache: false
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/go/pkg/mod
-          key: go-mod-e2e-${{ hashFiles('go.work.sum', 'apps/desktop/go.sum', 'libs/**/go.sum', 'plugins/*/go.sum') }}
-          restore-keys: go-mod-e2e-
-
-      # What the newest build left behind: the binaries and plugin backends compile what changed.
-      # The prefix restores the newest build when the Go version or a go.sum differs.
-      - id: go-build-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/go-build
-          key: go-build-e2e-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.work.sum', 'apps/desktop/go.sum', 'libs/**/go.sum', 'plugins/*/go.sum') }}
-          restore-keys: go-build-e2e-
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: Install dependencies
-        uses: ./.github/actions/install-node-modules
-
-      - uses: ./.github/actions/setup-webkit
-
-      - name: Build UI library
-        uses: ./.github/actions/build-ui
-        with:
-          shell: 'true'
-
-      # The plugins build beside the windows and the binaries, which embed the windows. The log of
-      # the plugins is printed once both are done.
-      - name: Build the plugins, the windows and the debug binaries
-        run: |
-          make plugins_build SKIP_UI_BUILD=1 > "$RUNNER_TEMP/plugins.log" 2>&1 &
-          plugins=$!
-          npm run build --prefix apps/desktop/editor
-          npm run build --prefix apps/desktop/flashcards
-          (
-            cd apps/desktop
-            go build -tags numen_debug -o numen-debug ./cmd/numen
-            go build -tags numen_debug -o numen-flashcards-debug ./cmd/numen-flashcards
-          )
-          status=0
-          wait "$plugins" || status=$?
-          cat "$RUNNER_TEMP/plugins.log"
-          # The fake OpenAI server of the connection specs; the test jobs have no Go toolchain.
-          if [ "$status" -eq 0 ]; then
-            (cd plugins/connections-llm && go build -o bin/fakeopenai ./backend/cmd/fakeopenai) || status=$?
-          fi
-          exit "$status"
-
-      # Saves the build cache when the exact key was not restored.
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: steps.go-build-cache.outputs.cache-hit != 'true'
-        with:
-          path: ~/.cache/go-build
-          key: go-build-e2e-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.work.sum', 'apps/desktop/go.sum', 'libs/**/go.sum', 'plugins/*/go.sum') }}
-
-      # An artifact drops the mode bits of its files, and the binaries must stay executable.
-      - name: Pack what the tests run
-        run: |
-          shopt -s nullglob
-          tar -cf "$RUNNER_TEMP/e2e-build.tar" \
-            apps/desktop/numen-debug apps/desktop/numen-flashcards-debug \
-            plugins/plugins-index.json plugins/*/bin plugins/*/dist
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-build
-          path: ${{ runner.temp }}/e2e-build.tar
-          compression-level: 1
-          retention-days: 1
+    uses: ./.github/workflows/desktop-e2e-build.yml
+    with:
+      scope: ${{ inputs.scope || 'all' }}
+      engines: ${{ inputs.engines || 'chromium webkit' }}
+      smoke: ${{ inputs.smoke }}
+      artifact-name: ${{ inputs.artifact-name || '' }}
 
   # One Playwright process with one server on each runner: the specs of a shard, in one engine.
   desktop:
     name: ${{ matrix.engine }} ${{ matrix.shard }}/${{ matrix.shards }}
-    needs: [plan, build]
-    if: needs.plan.outputs.desktop == 'true'
+    needs: [build]
+    if: needs.build.outputs.desktop == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -172,10 +100,9 @@ jobs:
           browsers: ${{ matrix.engine }}
           packages: libgtk-4-1 libwebkitgtk-6.0-4
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: ./.github/actions/fetch-e2e-build
         with:
-          name: e2e-build
-          path: ${{ runner.temp }}
+          artifact-name: ${{ needs.build.outputs.artifact-name }}
 
       - name: Unpack the build
         run: |
@@ -194,13 +121,15 @@ jobs:
           ENGINE: ${{ matrix.engine }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
-          NUMEN_E2E_PATHS: ${{ needs.plan.outputs.paths }}
+          NUMEN_E2E_PATHS: ${{ needs.build.outputs.paths }}
           NUMEN_E2E_JSON_DIR: ${{ runner.temp }}/e2e-json
           PLAYWRIGHT_BLOB_OUTPUT_DIR: ${{ runner.temp }}/e2e-blob
           PLAYWRIGHT_BLOB_OUTPUT_NAME: ${{ matrix.engine }}-${{ matrix.shard }}.zip
         run: |
           export NUMEN_E2E_SHARD="$((SHARD - 1))/$SHARDS"
-          node scripts/run-offline.mjs --project="$ENGINE" --shards=1
+          args=()
+          if [ "$SMOKE" = true ]; then args=(--grep @smoke); fi
+          node scripts/run-offline.mjs --project="$ENGINE" --shards=1 "${args[@]}"
 
       # The report job merges the blob reports of every shard into one HTML report.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -220,8 +149,8 @@ jobs:
 
   flashcards:
     name: Flashcards
-    needs: [plan, build]
-    if: needs.plan.outputs.flashcards == 'true'
+    needs: [build]
+    if: needs.build.outputs.flashcards == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -240,12 +169,12 @@ jobs:
 
       - uses: ./.github/actions/setup-playwright
         with:
+          browsers: ${{ env.ENGINES }}
           packages: libgtk-4-1 libwebkitgtk-6.0-4
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: ./.github/actions/fetch-e2e-build
         with:
-          name: e2e-build
-          path: ${{ runner.temp }}
+          artifact-name: ${{ needs.build.outputs.artifact-name }}
 
       - name: Unpack the build
         run: |
@@ -258,9 +187,13 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
 
-      - name: Run flashcards E2E tests in Chromium, then WebKit
+      - name: Run flashcards E2E tests
         working-directory: tests/e2e/desktop
-        run: npm run test:flashcards
+        run: |
+          read -ra engines <<< "$ENGINES"
+          args=()
+          if [ "${#engines[@]}" -eq 1 ]; then args=(-- "--project=${engines[0]}"); fi
+          npm run test:flashcards "${args[@]}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -271,59 +204,17 @@ jobs:
             tests/e2e/desktop/test-results/
           retention-days: 7
 
-  # The scenarios of features/ in Chromium, then WebKit, against the build of the build job.
   acceptance:
     name: Acceptance
-    needs: [plan, build]
-    if: needs.plan.outputs.acceptance == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: Install dependencies
-        uses: ./.github/actions/install-node-modules
-
-      - uses: ./.github/actions/setup-playwright
-        with:
-          packages: libgtk-4-1 libwebkitgtk-6.0-4
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: e2e-build
-          path: ${{ runner.temp }}
-
-      - name: Unpack the build
-        run: |
-          tar -xf "$RUNNER_TEMP/e2e-build.tar"
-          if ldd apps/desktop/numen-debug | grep 'not found'; then exit 1; fi
-
-      - name: Allow user namespaces, where the suite cuts the network
-        run: |
-          if sysctl -n kernel.apparmor_restrict_unprivileged_userns > /dev/null 2>&1; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
-
-      - name: Run the scenarios in Chromium, then WebKit
-        working-directory: tests/acceptance/desktop
-        run: npm run acceptance:test
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: playwright-report-acceptance
-          path: |
-            tests/e2e/desktop/playwright-report/
-            tests/e2e/desktop/test-results/
-          retention-days: 7
+    needs: [build]
+    if: needs.build.outputs.acceptance == 'true'
+    uses: ./.github/workflows/desktop-acceptance.yml
+    with:
+      artifact-name: ${{ needs.build.outputs.artifact-name }}
+      engines: ${{ inputs.engines || 'chromium webkit' }}
+      smoke: ${{ inputs.smoke }}
+      features: ${{ inputs.features }}
+      video: ${{ inputs.video }}
 
   report:
     name: Report
@@ -370,7 +261,7 @@ jobs:
   # for all of them: it passes when every job passed or was skipped because the scope left it out.
   e2e:
     name: End-to-End
-    needs: [plan, build, desktop, flashcards, acceptance, report]
+    needs: [build, desktop, flashcards, acceptance, report]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

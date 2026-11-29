@@ -3,8 +3,13 @@
  * operations on a plugin that belong to its page. Each answer is mapped into the types of this
  * entity.
  */
-import { PLUGIN_CONTRIBUTION_KIND, type PluginContributionKindValue } from '@numen/core-client'
-import { settingsService } from '@/shared/api/clients'
+import {
+  PLUGIN_CONTRIBUTION_KIND,
+  WIRE_ERROR_CODE,
+  type PluginContributionKindValue,
+} from '@numen/core-client'
+import { asFailure, asValue, type Result } from '@numen/result'
+import type { WindowClients } from '@/shared/api/clients'
 import type { JsonValue } from '@/shared/api/json'
 import type {
   Configuration,
@@ -27,7 +32,7 @@ const readCondition = (
 ): PluginSettingCondition | undefined =>
   when ? { setting: when.setting, is: [...when.is] } : undefined
 
-type ServedSettings = Awaited<ReturnType<typeof settingsService.getSettings>>
+type ServedSettings = Awaited<ReturnType<WindowClients['settingsService']['getSettings']>>
 type ServedPlugin = NonNullable<ServedSettings['plugins']>[number]
 type ServedSetting = NonNullable<ServedPlugin['settings']>[number]
 type ServedContribution = NonNullable<ServedPlugin['contributions']>[number]
@@ -52,11 +57,15 @@ const CONTRIBUTION_KINDS: Readonly<ContributionKinds> = {
   [PLUGIN_CONTRIBUTION_KIND.FRAME_ORIGINS]: 'frameOrigins',
   [PLUGIN_CONTRIBUTION_KIND.CONNECTION_TYPES]: 'connectionTypes',
   [PLUGIN_CONTRIBUTION_KIND.OPERATIONS]: 'operations',
+  [PLUGIN_CONTRIBUTION_KIND.LICENSES]: 'licenses',
   [PLUGIN_CONTRIBUTION_KIND.PERMISSIONS]: 'permissions',
   [PLUGIN_CONTRIBUTION_KIND.DEPENDENCIES]: 'dependencies',
   [PLUGIN_CONTRIBUTION_KIND.SERVICES]: 'services',
   [PLUGIN_CONTRIBUTION_KIND.CAPABILITIES]: 'capabilities',
   [PLUGIN_CONTRIBUTION_KIND.ACTIVATION_EVENTS]: 'activationEvents',
+  [PLUGIN_CONTRIBUTION_KIND.SEARCH_FUNCTIONS]: 'searchFunctions',
+  [PLUGIN_CONTRIBUTION_KIND.TOOLS]: 'tools',
+  [PLUGIN_CONTRIBUTION_KIND.EDITOR_EXTENSIONS]: 'editorExtensions',
 }
 
 const readContributionItem = (item: ServedContribution['items'][number]) => ({
@@ -72,7 +81,8 @@ const readContributions = (served: readonly ServedContribution[]): readonly Plug
   })
 
 const readJson = (text: string): JsonValue | undefined => {
-  // Stryker disable next-line ConditionalExpression: empty text fails JSON.parse and leaves the value undefined
+  // Stryker disable next-line ConditionalExpression: empty text fails JSON.parse and leaves the
+  // value undefined
   if (!text) return undefined
   /* Stryker disable BlockStatement: the value is already undefined when JSON.parse throws */
   try {
@@ -83,6 +93,12 @@ const readJson = (text: string): JsonValue | undefined => {
   /* Stryker restore BlockStatement */
 }
 
+const readLabels = (s: ServedSetting) => ({
+  ...(s.details ? { details: s.details } : {}),
+  ...(s.group ? { group: s.group } : {}),
+  ...(s.icon ? { icon: s.icon } : {}),
+})
+
 const readPluginSetting = (s: ServedSetting): PluginSettingInfo => {
   const defaultValue = readJson(s.defaultJson)
   return {
@@ -90,10 +106,9 @@ const readPluginSetting = (s: ServedSetting): PluginSettingInfo => {
     type: s.type as PluginSettingInfo['type'],
     title: s.title,
     description: s.description,
-    ...(s.details ? { details: s.details } : {}),
+    ...readLabels(s),
     default: defaultValue,
-    palette: s.palette,
-    ...(s.icon ? { icon: s.icon } : {}),
+    palette: s.isPalette,
     options: s.options.length > 0 ? s.options.map(readOption) : undefined,
     optionsBy: s.optionsBy
       ? {
@@ -108,60 +123,17 @@ const readPluginSetting = (s: ServedSetting): PluginSettingInfo => {
       : undefined,
     when: readCondition(s.when),
     accept: s.accept,
-    ...(s.multiple ? { multiple: true } : {}),
-    ...(s.preview ? { preview: true } : {}),
+    ...(s.isMultiple ? { multiple: true } : {}),
+    ...(s.isPreview ? { preview: true } : {}),
     ...(s.optionsFrom ? { optionsFrom: s.optionsFrom } : {}),
     ...(s.operations.length > 0 ? { operations: s.operations } : {}),
-    ...(s.discover ? { discover: true } : {}),
+    ...(s.isDiscover ? { discover: true } : {}),
     min: s.min,
     max: s.max,
     step: s.step,
     activeOptions: s.activeOptions.map(readOption),
     isShown: Boolean(s.isShown),
     value: readJson(s.valueJson),
-  }
-}
-
-/** Every setting currently. */
-export const getSettings = async (): Promise<Configuration> => {
-  const answer = await settingsService.getSettings({})
-  return {
-    written: answer.written,
-    path: answer.path,
-    plugins: answer.plugins.map((p) => ({
-      id: p.id,
-      name: p.name,
-      version: p.version,
-      description: p.description,
-      isActive: p.isActive,
-      capabilities: p.capabilities,
-      hasFrontend: p.hasFrontend,
-      hasBackend: p.hasBackend,
-      readers: p.readers.map((one) => ({ id: one.id, extensions: one.extensions })),
-      settingsViews: p.settingsViews.map((one) => ({ id: one.id, title: one.title })),
-      contributions: readContributions(p.contributions),
-      isOffByDefault: p.isOffByDefault,
-      settings: p.settings.map(readPluginSetting),
-    })),
-    app: answer.app.map(readPluginSetting),
-  }
-}
-
-export const updateSettings = async (edits: readonly SettingEdit[]): Promise<void> => {
-  await settingsService.writeSettings({
-    settings: edits.map((one) => ({ at: [...one.at], value: one.value })),
-  })
-}
-
-/**
- * The settings that changed, until the signal aborts: a write by this window, another window, a
- * plugin or the palette, and an edit of the file by hand. Each batch holds the settings that
- * changed together, named by their declared path, with the value each now holds as JSON. The
- * stream opens with an empty batch, which the window ignores.
- */
-export async function* watchSettings(signal: AbortSignal): AsyncGenerator<readonly SettingEdit[]> {
-  for await (const update of settingsService.watchSettings({}, { signal })) {
-    yield update.changed.map((one) => ({ at: [...one.at], value: one.value }))
   }
 }
 
@@ -172,27 +144,104 @@ interface ChosenPath {
   readonly problem: string
 }
 
-/**
- * Opens the system picker for a plugin setting of type file or folder, and writes the selected
- * path.
- */
-export const choosePluginPath = async (pluginId: string, key: string): Promise<ChosenPath> => {
-  const answer = await settingsService.choosePluginPath({ pluginId, key })
-  return { path: answer.path, isChosen: answer.isChosen, problem: answer.problem }
+/** Every setting after a write, and the version of that state. */
+export interface SettingsWritten {
+  readonly written: string
+  readonly version: bigint
 }
 
-/**
- * A plugin whose last start failed, started once more. The answer is why it failed again, and
- * empty where it started.
- */
-export const retryPlugin = async (pluginId: string): Promise<string> =>
-  (await settingsService.retryPlugin({ pluginId })).failure
+/** The settings of the vault over `settingsService`. */
+export const createSettingsApi = (
+  settingsService: WindowClients['settingsService'],
+  pluginProcessService: WindowClients['pluginProcessService'],
+  pluginData: WindowClients['pluginData'],
+) => {
+  /**
+   * The settings that changed, until the signal aborts: a write by this window, another window, a
+   * plugin or the palette, and an edit of the file by hand. Each batch holds the settings that
+   * changed together, named by their declared path, with the value each now holds as JSON. The
+   * stream opens with an empty batch, which the window ignores.
+   */
+  async function* watchSettings(signal: AbortSignal): AsyncGenerator<readonly SettingEdit[]> {
+    for await (const update of settingsService.watchSettings({}, { signal })) {
+      yield update.settings.map((one) => ({ at: [...one.keyPath], value: one.value }))
+    }
+  }
 
-/** How many files the folder of a plugin holds in the shown vault, `.numen/<plugin id>/`. */
-export const getPluginData = async (pluginId: string): Promise<number> =>
-  (await settingsService.getPluginData({ pluginId })).fileCount
+  return {
+    watchSettings,
 
-/** The folder of a plugin in the shown vault deleted, with the text versions the plugin made there. */
-export const deletePluginData = async (pluginId: string): Promise<void> => {
-  await settingsService.deletePluginData({ pluginId })
+    /** Every setting currently. */
+    getSettings: async (): Promise<Configuration> => {
+      const answer = await settingsService.getSettings({})
+      return {
+        written: answer.settingsJson,
+        path: answer.path,
+        version: answer.version,
+        plugins: answer.plugins.map((p) => ({
+          id: p.id,
+          name: p.name,
+          version: p.version,
+          description: p.description,
+          isActive: p.isActive,
+          capabilities: p.capabilities,
+          hasFrontend: p.hasFrontend,
+          hasBackend: p.hasBackend,
+          readers: p.readers.map((one) => ({ id: one.id, extensions: one.extensions })),
+          settingsViews: p.settingsViews.map((one) => ({
+            id: one.id,
+            title: one.title,
+            page: one.page,
+            tab: one.tab,
+          })),
+          settingsTabs: p.settingsTabs.map((one) => ({ id: one.id, title: one.title })),
+          settingGroups: p.settingGroups.map((one) => ({ id: one.id, title: one.title })),
+          contributions: readContributions(p.contributions),
+          isOffByDefault: p.isOffByDefault,
+          settings: p.settings.map(readPluginSetting),
+        })),
+        app: answer.app.map(readPluginSetting),
+        appGroups: answer.appGroups.map((one) => ({ id: one.id, title: one.title })),
+      }
+    },
+
+    /** The settings written, answered with every setting after the write and its version. */
+    updateSettings: async (edits: readonly SettingEdit[]): Promise<SettingsWritten> => {
+      const answer = await settingsService.writeSettings({
+        settings: edits.map((one) => ({ keyPath: [...one.at], value: one.value })),
+      })
+      return { written: answer.settingsJson, version: answer.version }
+    },
+
+    /**
+     * Opens the system picker for a plugin setting of type file or folder, and writes the selected
+     * path.
+     */
+    choosePluginPath: async (pluginId: string, key: string): Promise<ChosenPath> => {
+      const answer = await settingsService.choosePluginPath({ pluginId, key })
+      return { path: answer.path, isChosen: answer.isChosen, problem: answer.problem }
+    },
+
+    /**
+     * A plugin whose last start failed, started once more. A failure is why it failed again.
+     */
+    retryPlugin: async (pluginId: string): Promise<Result<null, string>> => {
+      const { error, detail } = await pluginProcessService.retryPlugin({ pluginId })
+      return error === WIRE_ERROR_CODE.UNSPECIFIED ? asValue(null) : asFailure(detail)
+    },
+
+    /** How many files the folder of a plugin holds in the shown vault, `.numen/<plugin id>/`. */
+    getPluginData: async (pluginId: string): Promise<number> =>
+      (await pluginData.getPluginData({ pluginId })).fileCount,
+
+    /**
+     * The folder of a plugin in the shown vault deleted, with the text versions the plugin made
+     * there.
+     */
+    deletePluginData: async (pluginId: string): Promise<void> => {
+      await pluginData.deletePluginData({ pluginId })
+    },
+  }
 }
+
+export type SettingsApi = ReturnType<typeof createSettingsApi>

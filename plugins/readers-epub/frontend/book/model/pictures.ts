@@ -3,9 +3,7 @@
  * and the columns are set again when it arrives and takes its own, so the columns are read only
  * once the pictures in them have arrived.
  */
-
-/** The longest the columns wait for the pictures of a document, in milliseconds. */
-export const PICTURES_WAIT = 2_000
+import { PICTURES_WAIT } from './picturesWait'
 
 /** The pictures in the text that have neither arrived nor failed. */
 export function findPendingImages(text: HTMLElement): HTMLImageElement[] {
@@ -16,7 +14,7 @@ export function findPendingImages(text: HTMLElement): HTMLImageElement[] {
  * Calls `run` once every picture in `pictures` has arrived or failed, or after `PICTURES_WAIT`,
  * and once only.
  */
-export function whenArrived(pictures: readonly HTMLImageElement[], run: () => void): void {
+export function waitForPictures(pictures: readonly HTMLImageElement[], run: () => void): void {
   let remaining = pictures.length
   let isDone = false
   const finish = () => {

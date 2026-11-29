@@ -8,14 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/jiva-studio/numen/libs/atomicfile"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/atomicfile"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // VaultFiles keeps one file to a vault in one folder.
 type VaultFiles struct{ dir string }
 
-func VaultFilesAt(dir string) *VaultFiles { return &VaultFiles{dir: dir} }
+func NewVaultFiles(dir string) *VaultFiles { return &VaultFiles{dir: dir} }
 
 func (f *VaultFiles) Read(_ context.Context, vaultID domain.VaultID) ([]byte, error) {
 	pos, err := f.getPath(vaultID)

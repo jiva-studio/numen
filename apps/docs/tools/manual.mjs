@@ -20,8 +20,6 @@ import {
   readBracketedText,
   readWords,
 } from '../../../tools/ci-commands/commands.mjs'
-import { hasPreset } from '../../../tools/ci-stories/presets.mjs'
-import { faults, proves, stories } from '../../../tools/ci-stories/stories.mjs'
 import { cell } from './cell.mjs'
 
 const EDITOR = new URL('../../desktop/editor/src/', import.meta.url)
@@ -44,7 +42,7 @@ const PAGES = new URL('../src/content/docs/', import.meta.url)
 
 /** The shared commands of the application, which plugins handle. */
 const SHARED = JSON.parse(
-  await readFile(new URL('../../../libs/core/protocol/commands.json', import.meta.url), 'utf8'),
+  await readFile(new URL('../../../libs/shared/protocol/commands.json', import.meta.url), 'utf8'),
 )
 
 /**
@@ -286,7 +284,7 @@ const checkSettingCommands = async () => {
 }
 
 /**
- * The shared commands a plugin handles, in the order libs/core/protocol/commands.json lists them: over
+ * The shared commands a plugin handles, in the order libs/shared/protocol/commands.json lists them: over
  * the note where the command declares no required argument, and over the window where it asks for
  * one, as the window's shared commands file them.
  */
@@ -372,6 +370,7 @@ const commands = async () => {
 const kindOfDeclared = (one) => {
   if (one.type === 'boolean') return 'yes or no'
   if (one.type === 'number' || one.type === 'range') return 'a number'
+  if (one.type === 'list') return 'a list of text'
   return 'text'
 }
 
@@ -598,33 +597,6 @@ const cli = async () => {
   )
 }
 
-/* --------------------------------------------------------------- pictures */
-
-/**
- * Every picture in the manual is a story drawn in a palette, and a story or a
- * palette renamed is a picture that cannot be taken again. Both are held
- * against the tree here, so the renaming is caught where it happens rather
- * than the next time somebody runs the camera.
- *
- * What a story is called and what is wrong with a shot are `@numen/stories`,
- * which the landing page holds its own pictures to as well.
- */
-const pictured = async () => {
-  const { SHOTS } = await import('./shots.mjs')
-
-  const unproved = proves()
-  if (unproved) die(unproved)
-
-  const missing = faults(SHOTS, await stories())
-  if (missing.length > 0) die(missing.join('; '))
-
-  for (const shot of SHOTS) {
-    if (shot.preset && !hasPreset(shot.preset)) {
-      die(`no palette called ${shot.preset} — the picture of it cannot be taken again`)
-    }
-  }
-}
-
 /* ------------------------------------------------- what the rules refuse */
 
 /**
@@ -698,7 +670,6 @@ const checking = process.argv.includes('--check')
 let drifted = false
 
 refuses()
-await pictured()
 
 for (const [name, write] of WRITES) {
   const page = await read(PAGES, name)

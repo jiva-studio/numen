@@ -3,9 +3,7 @@ package check
 import (
 	"context"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/port/problemport"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // parseCheck is what reading one file found, which the scan already has: a link
@@ -15,14 +13,14 @@ import (
 // parsed, which is the only place that can see what the file contains without
 // reading it again.
 type parseCheck struct {
-	queries problemport.ProblemQueries
+	queries ProblemQueries
 }
 
 func (parseCheck) Name() domain.Check { return domain.CheckParse }
 func (parseCheck) IsOptIn() bool      { return false }
 
 func (c parseCheck) FindProblems(ctx context.Context, v domain.Vault) ([]domain.VaultProblem, error) {
-	noted, err := c.queries.GetParseProblems(ctx, v.ID)
+	noted, err := c.queries.ListParseProblems(ctx, v.ID)
 	if err != nil {
 		return nil, err
 	}

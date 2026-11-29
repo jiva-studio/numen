@@ -43,7 +43,7 @@ func (l *progressLog) getCountedTasks() []work.Task {
 	return counted
 }
 
-func canceledPass(t *testing.T, openReading openFunc, events *progressLog, log *readyLog) (*testPass, *holdingModel, int64) {
+func canceledPass(t *testing.T, openReading openFunc, events *progressLog) (*testPass, *holdingModel, int64) {
 	t.Helper()
 	model := &holdingModel{fakeEmbedder: &fakeEmbedder{dims: 64}, started: make(chan struct{}, 1), isBlocking: true}
 	made, db := openReading(t)
@@ -58,7 +58,6 @@ func canceledPass(t *testing.T, openReading openFunc, events *progressLog, log *
 	}
 
 	p := newPass(made, db, events, model, recipe, v)
-	p.worker.searchSourceReady = log.report
 	ended := make(chan struct{})
 	go func() {
 		defer close(ended)
@@ -87,7 +86,7 @@ func canceledPass(t *testing.T, openReading openFunc, events *progressLog, log *
 func testProgressOfAPassAfterACancelReachesItsTotal(t *testing.T, openReading openFunc) {
 	t.Helper()
 	events := &progressLog{recorder: newRecorder()}
-	p, _, _ := canceledPass(t, openReading, events, &readyLog{})
+	p, _, _ := canceledPass(t, openReading, events)
 	earlier := len(events.getCountedTasks())
 
 	p.embed(t.Context())
@@ -113,38 +112,31 @@ func testProgressOfAPassAfterACancelReachesItsTotal(t *testing.T, openReading op
 	}
 }
 
-func testSearchSourceReadyExcludesTheCanceledNote(t *testing.T, openReading openFunc) {
+func testAPassAfterACancelEmbedsAllButTheCanceledNote(t *testing.T, openReading openFunc) {
 	t.Helper()
 	events := &progressLog{recorder: newRecorder()}
-	log := &readyLog{}
-	p, model, heldChunks := canceledPass(t, openReading, events, log)
-	if len(log.vaults) != 0 {
-		t.Fatalf("told %v after the canceled pass", log.vaults)
-	}
+	p, model, heldChunks := canceledPass(t, openReading, events)
 
 	p.embed(t.Context())
 	p.embed(t.Context())
 
-	if len(log.vaults) != 1 {
-		t.Errorf("told %d times, want once, for the pass after the cancel that made vectors", len(log.vaults))
-	}
 	if calls := model.getHeldCalls(); calls != 0 {
 		t.Errorf("the canceled note was sent to the model %d times", calls)
 	}
-	target, embedded, err := p.worker.vectorCounts(t.Context(), p.v)
+	progress, err := p.worker.vectorCounts(t.Context(), p.v)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if target-embedded != heldChunks {
-		t.Errorf("%d of %d chunks lack a vector, want the %d of the canceled note", target-embedded, target, heldChunks)
+	if progress.TotalCount-progress.EmbeddedCount != heldChunks {
+		t.Errorf("%d of %d chunks lack a vector, want the %d of the canceled note", progress.TotalCount-progress.EmbeddedCount, progress.TotalCount, heldChunks)
 	}
 
 	p.worker.ClearSkips([]string{"Held.md"})
 	p.embed(t.Context())
-	if target, embedded, err = p.worker.vectorCounts(t.Context(), p.v); err != nil {
+	if progress, err = p.worker.vectorCounts(t.Context(), p.v); err != nil {
 		t.Fatal(err)
 	}
-	if embedded != target {
-		t.Errorf("after the cancel was cleared %d of %d chunks carry a vector", embedded, target)
+	if progress.EmbeddedCount != progress.TotalCount {
+		t.Errorf("after the cancel was cleared %d of %d chunks carry a vector", progress.EmbeddedCount, progress.TotalCount)
 	}
 }

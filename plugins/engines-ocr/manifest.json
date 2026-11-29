@@ -1,11 +1,18 @@
 {
   "id": "md.numen.engines.ocr",
   "name": "Document OCR",
-  "version": "2026.11.18",
+  "version": "2026.11.24",
   "protocol": 1,
   "description": "Text recognition for scanned PDFs and images",
   "capabilities": ["tools"],
   "targets": ["desktop.editor"],
+  "activationEvents": [
+    "onFilesChanged:application/pdf",
+    "onFilesChanged:image/png",
+    "onFilesChanged:image/jpeg",
+    "onFilesChanged:image/gif",
+    "onFilesChanged:image/webp"
+  ],
   "contributes": {
     "textKinds": [{ "kind": "recognition", "title": "Recognized text" }],
     "category": "engines",
@@ -23,110 +30,191 @@
         "title": "Recognize text",
         "when": "target.contentType in ['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp']"
       }
-    ],
-    "triggers": [
-      {
-        "event": "file.added",
-        "command": "app:file.createText",
-        "when": "(target.contentType in ['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp']) && config.md.numen.engines.ocr.recognizeAutomatically == true && !target.versions.exists(v, v.kind == 'recognition' && v.isValid)"
-      }
     ]
   },
   "permissions": ["vault:read", "vault:write", "link:open"],
   "dependencies": [
     {
       "id": "onnxruntime",
-      "kind": "runtime"
+      "kind": "runtime",
+      "version": "1.23.0",
+      "sources": [
+        {
+          "platform": "linux/amd64",
+          "sourceUrls": [
+            "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-linux-x64-1.23.0.tgz",
+            "https://dl.photoprism.app/onnx/runtime/v1.23.0/onnxruntime-linux-x64-1.23.0.tgz"
+          ],
+          "checksumSha256": "b6deea7f2e22c10c043019f294a0ea4d2a6c0ae52a009c34847640db75ec5580",
+          "archiveMember": "libonnxruntime.so*",
+          "memberSha256": "98b0253652d36c706cd9b873f3e8dc74e107c26cf9694672fb4d88da1c00f250"
+        },
+        {
+          "platform": "linux/arm64",
+          "sourceUrls": [
+            "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-linux-aarch64-1.23.0.tgz",
+            "https://dl.photoprism.app/onnx/runtime/v1.23.0/onnxruntime-linux-aarch64-1.23.0.tgz"
+          ],
+          "checksumSha256": "0b9f47d140411d938e47915824d8daaa424df95a88b5f1fc843172a75168f7a0",
+          "archiveMember": "libonnxruntime.so*",
+          "memberSha256": "cb068adc50115db2cca077b385a15b35cc07a14ef3bb71aa5d7c66f1982f5264"
+        },
+        {
+          "platform": "darwin/arm64",
+          "sourceUrls": [
+            "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-osx-arm64-1.23.0.tgz",
+            "https://dl.photoprism.app/onnx/runtime/v1.23.0/onnxruntime-osx-arm64-1.23.0.tgz"
+          ],
+          "checksumSha256": "8182db0ebb5caa21036a3c78178f17fabb98a7916bdab454467c8f4cf34bcfdf",
+          "archiveMember": "libonnxruntime.1.23.0.dylib",
+          "memberSha256": "d3859aecdb70ea099f5b5f4185fe16f0527c6680b18731e6e96fc971ec767cca"
+        },
+        {
+          "platform": "darwin/amd64",
+          "sourceUrls": [
+            "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-osx-x86_64-1.23.0.tgz",
+            "https://dl.photoprism.app/onnx/runtime/v1.23.0/onnxruntime-osx-x86_64-1.23.0.tgz"
+          ],
+          "checksumSha256": "a8e43edcaa349cbfc51578a7fc61ea2b88793ccf077b4bc65aca58999d20cf0f",
+          "archiveMember": "libonnxruntime.*dylib",
+          "memberSha256": "091d265e49da84ac8eafd6ff76b67688555192a272d784a252d550a858797d6f"
+        },
+        {
+          "platform": "windows/amd64",
+          "sourceUrls": [
+            "https://github.com/microsoft/onnxruntime/releases/download/v1.23.0/onnxruntime-win-x64-1.23.0.zip",
+            "https://dl.photoprism.app/onnx/runtime/v1.23.0/onnxruntime-win-x64-1.23.0.zip"
+          ],
+          "checksumSha256": "72c23470310ec79a7d42d27fe9d257e6c98540c73fa5a1db1f67f538c6c16f2f",
+          "archiveMember": "onnxruntime.dll",
+          "memberSha256": "b4b7f9aed3cf6b04000f595bddcbdf12e87214bc401d1b81beadae3dbf28d2bd"
+        }
+      ],
+      "search": [
+        "$NUMEN_ONNX_RUNTIME_LIB",
+        "$HOME/.nix-profile/lib/libonnxruntime.so*",
+        "$HOME/.nix-profile/lib/libonnxruntime.*dylib",
+        "/run/current-system/sw/lib/libonnxruntime.so*",
+        "/run/current-system/sw/lib/libonnxruntime.*dylib",
+        "/nix/store/*-onnxruntime-1.2[3-9]*/lib/libonnxruntime.so*",
+        "/nix/store/*-onnxruntime-1.2[3-9]*/lib/libonnxruntime.*dylib"
+      ],
+      "environment": [
+        "NUMEN_ONNX_PROVIDER",
+        "LD_LIBRARY_PATH",
+        "DYLD_LIBRARY_PATH",
+        "DYLD_FALLBACK_LIBRARY_PATH",
+        "CUDA_VISIBLE_DEVICES",
+        "CUDA_PATH",
+        "CUDA_PATH_V*",
+        "CUDA_HOME",
+        "NVIDIA_VISIBLE_DEVICES",
+        "NVIDIA_DRIVER_CAPABILITIES",
+        "ROCR_VISIBLE_DEVICES",
+        "HIP_VISIBLE_DEVICES"
+      ],
+      "metadata": {
+        "envVar": "NUMEN_ONNX_RUNTIME_LIB"
+      }
     },
     {
       "id": "pp-doclayout",
       "kind": "model",
-      "sourceUrl": "https://huggingface.co/PaddlePaddle/PP-DocLayoutV3_onnx/resolve/46bbdf188bb0a772c08aed74882ce7e51a8f1ea6/inference.onnx",
+      "version": "46bbdf188bb0a772c08aed74882ce7e51a8f1ea6",
+      "sourceUrls": [
+        "https://huggingface.co/PaddlePaddle/PP-DocLayoutV3_onnx/resolve/46bbdf188bb0a772c08aed74882ce7e51a8f1ea6/inference.onnx"
+      ],
       "checksumSha256": "45bf71750b00739a41fc209f132eb104a4d6b5bb29483c9078164d8b87cf28ba",
-      "metadata": {
-        "fileName": "pp-doclayout.onnx",
-        "envVar": "NUMEN_DEPENDENCY_PP_DOCLAYOUT"
-      }
+      "sizeBytes": 130502049,
+      "metadata": { "title": "PP-DocLayoutV3 layout model" }
     },
     {
       "id": "pp-ocr-det",
       "kind": "model",
-      "sourceUrl": "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx",
+      "version": "e6f4fa85f00e168c862bc462aebca69eef9b3d3d",
+      "sourceUrls": [
+        "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx"
+      ],
       "checksumSha256": "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
-      "metadata": {
-        "fileName": "pp-ocr-det.onnx",
-        "envVar": "NUMEN_DEPENDENCY_PP_OCR_DET"
-      }
+      "sizeBytes": 4826518,
+      "metadata": { "title": "PP-OCRv5 detection model" }
     },
     {
       "id": "rec-pp-ocrv6-tiny",
       "kind": "model",
-      "sourceUrl": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv6/rec/PP-OCRv6_rec_tiny.onnx",
+      "version": "4e9666f0fbf5fac850d30e530bf0a2e0d886aa78",
+      "sourceUrls": [
+        "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv6/rec/PP-OCRv6_rec_tiny.onnx"
+      ],
       "checksumSha256": "e16e242de5937ad92609223f19bc2aff3727ee40b095f996907c24749bad251b",
-      "metadata": {
-        "fileName": "pp-ocr-rec.onnx",
-        "envVar": "NUMEN_DEPENDENCY_PP_OCR_REC"
-      }
+      "sizeBytes": 4489813,
+      "metadata": { "title": "PP-OCRv6 tiny recognition model" }
     },
     {
       "id": "rec-pp-ocrv6-small",
       "kind": "model",
-      "sourceUrl": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx",
+      "version": "4e9666f0fbf5fac850d30e530bf0a2e0d886aa78",
+      "sourceUrls": [
+        "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx"
+      ],
       "checksumSha256": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884",
-      "metadata": {
-        "fileName": "pp-ocr-rec.onnx",
-        "envVar": "NUMEN_DEPENDENCY_PP_OCR_REC"
-      }
+      "sizeBytes": 21234383,
+      "metadata": { "title": "PP-OCRv6 small recognition model" }
     },
     {
       "id": "rec-pp-ocrv5-latin",
       "kind": "model",
-      "sourceUrl": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile.onnx",
+      "version": "4e9666f0fbf5fac850d30e530bf0a2e0d886aa78",
+      "sourceUrls": [
+        "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile.onnx"
+      ],
       "checksumSha256": "b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a",
-      "metadata": {
-        "fileName": "pp-ocr-rec.onnx",
-        "envVar": "NUMEN_DEPENDENCY_PP_OCR_REC"
-      }
+      "sizeBytes": 7904513,
+      "metadata": { "title": "PP-OCRv5 Latin recognition model" }
     },
     {
       "id": "rec-pp-ocrv5-eslav",
       "kind": "model",
-      "sourceUrl": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv5/rec/eslav_PP-OCRv5_rec_mobile.onnx",
+      "version": "4e9666f0fbf5fac850d30e530bf0a2e0d886aa78",
+      "sourceUrls": [
+        "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv5/rec/eslav_PP-OCRv5_rec_mobile.onnx"
+      ],
       "checksumSha256": "08705d6721849b1347d26187f15a5e362c431963a2a62bfff4feac578c489aab",
-      "metadata": {
-        "fileName": "pp-ocr-rec.onnx",
-        "envVar": "NUMEN_DEPENDENCY_PP_OCR_REC"
-      }
+      "sizeBytes": 7911802,
+      "metadata": { "title": "PP-OCRv5 East Slavic recognition model" }
     },
     {
       "id": "rec-pp-ocrv5-cyrillic",
       "kind": "model",
-      "sourceUrl": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv5/rec/cyrillic_PP-OCRv5_rec_mobile.onnx",
+      "version": "4e9666f0fbf5fac850d30e530bf0a2e0d886aa78",
+      "sourceUrls": [
+        "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv5/rec/cyrillic_PP-OCRv5_rec_mobile.onnx"
+      ],
       "checksumSha256": "90f761b4bfcce0c8c561c0cb5c887b0971d3ec01c32164bdf7374a35b0982711",
-      "metadata": {
-        "fileName": "pp-ocr-rec.onnx",
-        "envVar": "NUMEN_DEPENDENCY_PP_OCR_REC"
-      }
+      "sizeBytes": 8074092,
+      "metadata": { "title": "PP-OCRv5 Cyrillic recognition model" }
     },
     {
       "id": "rec-pp-ocrv5-devanagari",
       "kind": "model",
-      "sourceUrl": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv5/rec/devanagari_PP-OCRv5_rec_mobile.onnx",
+      "version": "4e9666f0fbf5fac850d30e530bf0a2e0d886aa78",
+      "sourceUrls": [
+        "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv5/rec/devanagari_PP-OCRv5_rec_mobile.onnx"
+      ],
       "checksumSha256": "d6f0a906580e3fa6b324a318718f1f31f268b6ea8ef985f91c2012a37f52c91e",
-      "metadata": {
-        "fileName": "pp-ocr-rec.onnx",
-        "envVar": "NUMEN_DEPENDENCY_PP_OCR_REC"
-      }
+      "sizeBytes": 7940361,
+      "metadata": { "title": "PP-OCRv5 Devanagari recognition model" }
     },
     {
       "id": "rec-pp-ocrv5-greek",
       "kind": "model",
-      "sourceUrl": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv5/rec/el_PP-OCRv5_rec_mobile.onnx",
+      "version": "4e9666f0fbf5fac850d30e530bf0a2e0d886aa78",
+      "sourceUrls": [
+        "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/onnx/PP-OCRv5/rec/el_PP-OCRv5_rec_mobile.onnx"
+      ],
       "checksumSha256": "b4368bccd557123c702b7549fee6cd1e94b581337d1c9b65310f109131542b7f",
-      "metadata": {
-        "fileName": "pp-ocr-rec.onnx",
-        "envVar": "NUMEN_DEPENDENCY_PP_OCR_REC"
-      }
+      "sizeBytes": 7832350,
+      "metadata": { "title": "PP-OCRv5 Greek recognition model" }
     }
   ],
   "backend": {
@@ -143,51 +231,50 @@
       "options": [
         {
           "value": "pp-ocrv6-tiny",
+          "dependencies": ["rec-pp-ocrv6-tiny"],
           "title": "PP-OCRv6 tiny",
-          "detail": "Chinese, English and Latin-script languages, 4.5 MB",
-          "dependencies": ["rec-pp-ocrv6-tiny"]
+          "detail": "Chinese, English and Latin-script languages, 4.5 MB"
         },
         {
           "value": "pp-ocrv6-small",
+          "dependencies": ["rec-pp-ocrv6-small"],
           "title": "PP-OCRv6 small",
-          "detail": "Chinese, English, Japanese and Latin-script languages, 21 MB",
-          "dependencies": ["rec-pp-ocrv6-small"]
+          "detail": "Chinese, English, Japanese and Latin-script languages, 21 MB"
         },
         {
           "value": "pp-ocrv5-latin",
+          "dependencies": ["rec-pp-ocrv5-latin"],
           "title": "PP-OCRv5 Latin",
-          "detail": "English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Czech, Slovak, Hungarian, Romanian, Croatian, Slovenian, Danish, Swedish, Norwegian, Finnish, Estonian, Lithuanian, Latvian, Turkish, Latin and other Latin-script languages, 7.9 MB",
-          "dependencies": ["rec-pp-ocrv5-latin"]
+          "detail": "English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Czech, Slovak, Hungarian, Romanian, Croatian, Slovenian, Danish, Swedish, Norwegian, Finnish, Estonian, Lithuanian, Latvian, Turkish, Latin and other Latin-script languages, 7.9 MB"
         },
         {
           "value": "pp-ocrv5-eslav",
+          "dependencies": ["rec-pp-ocrv5-eslav"],
           "title": "PP-OCRv5 East Slavic",
-          "detail": "Russian, Ukrainian, Belarusian, English, 7.9 MB",
-          "dependencies": ["rec-pp-ocrv5-eslav"]
+          "detail": "Russian, Ukrainian, Belarusian, English, 7.9 MB"
         },
         {
           "value": "pp-ocrv5-cyrillic",
+          "dependencies": ["rec-pp-ocrv5-cyrillic"],
           "title": "PP-OCRv5 Cyrillic",
-          "detail": "Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian, Mongolian, Kazakh, Kyrgyz, Tajik, Tatar and other Cyrillic-script languages, English, 8.1 MB",
-          "dependencies": ["rec-pp-ocrv5-cyrillic"]
+          "detail": "Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian, Mongolian, Kazakh, Kyrgyz, Tajik, Tatar and other Cyrillic-script languages, English, 8.1 MB"
         },
         {
           "value": "pp-ocrv5-devanagari",
+          "dependencies": ["rec-pp-ocrv5-devanagari"],
           "title": "PP-OCRv5 Devanagari",
-          "detail": "Hindi, Sanskrit, Marathi, Nepali, Konkani, Maithili, Bhojpuri, English, 7.9 MB",
-          "dependencies": ["rec-pp-ocrv5-devanagari"]
+          "detail": "Hindi, Sanskrit, Marathi, Nepali, Konkani, Maithili, Bhojpuri, English, 7.9 MB"
         },
         {
           "value": "pp-ocrv5-greek",
+          "dependencies": ["rec-pp-ocrv5-greek"],
           "title": "PP-OCRv5 Greek",
-          "detail": "Greek, English, 7.8 MB",
-          "dependencies": ["rec-pp-ocrv5-greek"]
+          "detail": "Greek, English, 7.8 MB"
         },
         {
           "value": "custom",
           "title": "Custom model",
-          "detail": "Languages unknown: they are those of the model file",
-          "dependencies": ["rec-pp-ocrv6-tiny"]
+          "detail": "Languages unknown: they are those of the model file"
         }
       ]
     },

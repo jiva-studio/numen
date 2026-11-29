@@ -3,6 +3,7 @@ package settings
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 
@@ -15,20 +16,20 @@ import (
 type Store struct {
 	files      *Files
 	getPath    func() (string, error)
-	declared   Declarations
-	registries Registries
+	declared   settingsdomain.Declarations
+	registries settingsdomain.Registries
 }
 
 // NewStore makes a store over the files. declared is nil where no plugin host runs: every plugin value
 // then stands.
 func NewStore(
-	files *Files, getPath func() (string, error), declared Declarations, registries Registries,
+	files *Files, getPath func() (string, error), declared settingsdomain.Declarations, registries settingsdomain.Registries,
 ) *Store {
 	return &Store{files: files, getPath: getPath, declared: declared, registries: registries}
 }
 
 // ReadChecked returns the settings in force, or the defaults where the file is not there.
-func (s *Store) ReadChecked() (settingsdomain.Stored, error) {
+func (s *Store) ReadChecked() (settingsdomain.StoredSettings, error) {
 	file, err := s.ReadCheckedFile()
 	if err != nil {
 		return nil, err
@@ -42,7 +43,9 @@ func (s *Store) ReadCheckedFile() (File, error) {
 		return File{}, err
 	}
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return DefaultFile(), nil
+		file := DefaultFile()
+		s.files.setLogLevel(file.LogLevel())
+		return file, nil
 	}
 	return s.ReadCheckedAt(path)
 }
@@ -61,7 +64,7 @@ func (s *Store) ReadUncheckedFile() (File, error) {
 }
 
 // ReadUnchecked returns the settings as the file holds them.
-func (s *Store) ReadUnchecked() (settingsdomain.Stored, error) {
+func (s *Store) ReadUnchecked() (settingsdomain.StoredSettings, error) {
 	path, err := s.getPath()
 	if err != nil {
 		return nil, err
@@ -92,42 +95,79 @@ func (s *Store) ReadCheckedAt(path string) (File, error) {
 	if s.declared != nil {
 		target.DropInvalid(s.declared, s.registries)
 	}
+	s.files.setLogLevel(target.LogLevel())
 	return target, nil
 }
 
-// ReadJSON returns the checked settings as JSON and the path of the file.
-func (s *Store) ReadJSON() (content, path string, err error) {
-	path, err = s.getPath()
+// ReadJSON returns the checked settings as JSON, the path of the file and the version of the state read.
+// The version is taken before the file is read, so it is never newer than the content.
+func (s *Store) ReadJSON() (settingsdomain.Snapshot, error) {
+	snapshot := settingsdomain.Snapshot{Version: s.files.GetVersion()}
+	path, err := s.getPath()
 	if err != nil {
-		return "", "", err
+		return snapshot, err
 	}
+	snapshot.Path = path
 	target, err := s.ReadCheckedAt(path)
 	if err != nil {
-		return "", path, err
+		return snapshot, err
 	}
-	content, err = target.WriteJSON()
-	return content, path, err
+	snapshot.Content, err = target.WriteJSON()
+	return snapshot, err
 }
 
-// Write puts each setting at its path in the file. The value of a setting is JSON.
-func (s *Store) Write(entries []settingsdomain.Setting) error {
+// WriteJSON puts each setting at its path in the file and returns the checked settings as JSON that
+// this write left, with the version it left them at, both taken under the hold of the lock that saved.
+func (s *Store) WriteJSON(entries []settingsdomain.Setting) (content string, version uint64, err error) {
+	path, err := s.getPath()
+	if err != nil {
+		return "", 0, err
+	}
+	into := DefaultFile()
+	version, err = s.files.SaveVersioned(path, &into, convertWrites(entries)...)
+	if err != nil {
+		return "", 0, err
+	}
+	raiseVersion(&into)
+	into.DropInvalidConnections()
+	if s.declared != nil {
+		into.DropInvalid(s.declared, s.registries)
+	}
+	s.files.setLogLevel(into.LogLevel())
+	content, err = into.WriteJSON()
+	if err != nil {
+		return "", 0, fmt.Errorf("%w: %w", settingsdomain.ErrWrittenNotAnswered, err)
+	}
+	return content, version, nil
+}
+
+func convertWrites(entries []settingsdomain.Setting) []Setting {
 	writes := make([]Setting, 0, len(entries))
 	for _, one := range entries {
 		writes = append(writes, Setting{At: one.Path, Written: json.RawMessage(one.JSON)})
 	}
+	return writes
+}
+
+// Write puts each setting at its path in the file. The value of a setting is JSON.
+func (s *Store) Write(entries []settingsdomain.Setting) error {
 	path, err := s.getPath()
 	if err != nil {
 		return err
 	}
 	into := DefaultFile()
-	return s.files.Save(path, &into, writes...)
+	err = s.files.Save(path, &into, convertWrites(entries)...)
+	if err == nil {
+		s.files.setLogLevel(into.LogLevel())
+	}
+	return err
 }
 
 // Defaults are the settings of an unconfigured installation.
 type Defaults struct{}
 
 // GetDefaults returns the settings of an unconfigured installation.
-func (Defaults) GetDefaults() settingsdomain.Stored {
+func (Defaults) GetDefaults() settingsdomain.StoredSettings {
 	file := DefaultFile()
 	return &file
 }
@@ -138,21 +178,6 @@ func (f *File) GetConnectionsJSON() (string, error) {
 		return "", nil
 	}
 	return f.WriteConnectionsJSON()
-}
-
-// Validator checks a value against the declaration of the setting it is written to.
-type Validator struct {
-	declared   Declarations
-	registries Registries
-}
-
-func NewValidator(declared Declarations, registries Registries) Validator {
-	return Validator{declared: declared, registries: registries}
-}
-
-// CheckWrite returns the reason the value is refused, and nil where it is accepted.
-func (v Validator) CheckWrite(path []string, value any) error {
-	return CheckWrite(v.declared, v.registries, path, value)
 }
 
 type AppDeclaration struct{}

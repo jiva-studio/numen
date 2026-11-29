@@ -6,8 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/catalog/semver"
+
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
+	"github.com/jiva-studio/numen/libs/shared/protocol"
 )
 
 func TestReadManifest(t *testing.T) {
@@ -18,7 +21,7 @@ func TestReadManifest(t *testing.T) {
 		"description": "Optical character recognition",
 		"capabilities": ["tools"],
 		"targets": ["desktop.editor"],
-		"activationEvents": ["onSearchSourceReady"],
+		"activationEvents": ["onIndexChanged"],
 		"permissions": ["vault:read"],
 		"backend": {
 			"entrypoint": "bin/engines.ocr"
@@ -58,7 +61,7 @@ func TestReadManifest(t *testing.T) {
 	if !m.HasCapability("tools") {
 		t.Errorf("expected capability tools")
 	}
-	if !m.IsActivatedBy("onSearchSourceReady:vault-1") || m.IsActivatedBy("onSearchSourceReady:") || m.IsActivatedBy("onSearchSource") {
+	if !m.IsActivatedBy("onIndexChanged:vault-1") || m.IsActivatedBy("onIndexChanged:") || m.IsActivatedBy("onSearchSource") {
 		t.Errorf("unexpected activation matching for %v", m.ActivationEvents)
 	}
 	if !m.HasService("md.numen.engines.ocr") || !m.HasFrontend() {
@@ -182,9 +185,9 @@ func TestManifestRulesReportTheirSentinel(t *testing.T) {
 		want error
 	}{
 		{"id with a space", `{"id":"bad id","name":"A","version":"1.0.0"}`, manifest.ErrInvalidID},
-		{"version without patch", `{"id":"a.b","name":"A","version":"1.0"}`, manifest.ErrInvalidVersion},
-		{"version with leading zero", `{"id":"a.b","name":"A","version":"01.0.0"}`, manifest.ErrInvalidVersion},
-		{"prerelease with leading zero", `{"id":"a.b","name":"A","version":"1.0.0-01"}`, manifest.ErrInvalidVersion},
+		{"version without patch", `{"id":"a.b","name":"A","version":"1.0"}`, semver.ErrInvalid},
+		{"version with leading zero", `{"id":"a.b","name":"A","version":"01.0.0"}`, semver.ErrInvalid},
+		{"prerelease with leading zero", `{"id":"a.b","name":"A","version":"1.0.0-01"}`, semver.ErrInvalid},
 		{"id of one segment", `{"id":"foo","name":"A","version":"1.0.0"}`, manifest.ErrInvalidID},
 		{"protocol newer than the host", `{"id":"a.b","name":"A","version":"1.0.0","protocol":2}`, manifest.ErrUnsupportedProtocol},
 		{"negative protocol", `{"id":"a.b","name":"A","version":"1.0.0","protocol":-1}`, manifest.ErrUnsupportedProtocol},
@@ -212,7 +215,7 @@ func TestManifestRulesReportTheirSentinel(t *testing.T) {
 		{"a capability no host resolves", `{"id":"a.b","name":"A","version":"1.0.0","capabilities":["agent"]}`, manifest.ErrInvalidCapability},
 		{
 			"activation events without a backend",
-			`{"id":"a.b","name":"A","version":"1.0.0","activationEvents":["onSearchSourceReady"],"frontend":{}}`,
+			`{"id":"a.b","name":"A","version":"1.0.0","activationEvents":["onIndexChanged"],"frontend":{}}`,
 			manifest.ErrNoBackend,
 		},
 		{"services without a backend", `{"id":"a.b","name":"A","version":"1.0.0","services":["numen.v1.SketchService"]}`, manifest.ErrNoBackend},
@@ -227,6 +230,26 @@ func TestManifestRulesReportTheirSentinel(t *testing.T) {
 			"settings view without a frontend",
 			`{"id":"a.b","name":"A","version":"1.0.0","settingsViews":[{"id":"v","title":"T"}]}`,
 			manifest.ErrInvalidSettingsView,
+		},
+		{
+			"a setting of a group the manifest does not declare",
+			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"boolean","title":"K","group":"g"}]}`,
+			manifest.ErrInvalidSettingGroup,
+		},
+		{
+			"a group declared twice",
+			`{"id":"a.b","name":"A","version":"1.0.0","settingGroups":[{"id":"g","title":"G"},{"id":"g","title":"H"}]}`,
+			manifest.ErrInvalidSettingGroup,
+		},
+		{
+			"a group id with surrounding space",
+			`{"id":"a.b","name":"A","version":"1.0.0","settingGroups":[{"id":" g","title":"G"}]}`,
+			manifest.ErrInvalidSettingGroup,
+		},
+		{
+			"a group without a title",
+			`{"id":"a.b","name":"A","version":"1.0.0","settingGroups":[{"id":"g"}]}`,
+			manifest.ErrInvalidSettingGroup,
 		},
 	}
 
@@ -260,7 +283,7 @@ func TestManifestListIssuesReportsEveryViolation(t *testing.T) {
 
 	issues := m.ListIssues()
 
-	for _, want := range []error{manifest.ErrInvalidID, manifest.ErrEmptyName, manifest.ErrInvalidVersion, manifest.ErrInvalidPermission} {
+	for _, want := range []error{manifest.ErrInvalidID, manifest.ErrEmptyName, semver.ErrInvalid, manifest.ErrInvalidPermission} {
 		if !slices.ContainsFunc(issues, func(e error) bool { return errors.Is(e, want) }) {
 			t.Errorf("issues %v lack %v", issues, want)
 		}
@@ -293,26 +316,6 @@ func TestManifestListIssuesReportsASettingsViewOfNoFrontend(t *testing.T) {
 	}
 }
 
-func TestManifestNetworkAlias(t *testing.T) {
-	if got := manifest.NormalizePermission("network"); got != manifest.PermissionLinkOpen {
-		t.Errorf("got %q, want %q", got, manifest.PermissionLinkOpen)
-	}
-	if got := manifest.NormalizePermission(manifest.PermissionVaultRead); got != manifest.PermissionVaultRead {
-		t.Errorf("got %q, want %q", got, manifest.PermissionVaultRead)
-	}
-
-	m := manifest.Manifest{Permissions: []string{"network"}}
-	if !m.HasPermission(manifest.PermissionLinkOpen) || !m.HasPermission("network") {
-		t.Errorf("alias must hold both spellings")
-	}
-	if m.HasPermission(manifest.PermissionVaultRead) {
-		t.Errorf("alias must not grant vault:read")
-	}
-	if err := m.ValidatePermissions(); err != nil {
-		t.Errorf("alias must validate: %v", err)
-	}
-}
-
 func TestManifestRejectsAICompletePermission(t *testing.T) {
 	_, err := manifestjson.Read(strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","permissions":["ai:complete"]}`))
 	if !errors.Is(err, manifest.ErrInvalidPermission) {
@@ -338,9 +341,9 @@ func TestTheServicesAPluginServesAreFullNamesListedOnce(t *testing.T) {
 		{"a full name", `["a.b.SampleService"]`, false},
 		{"two names", `["a.b.SampleService","a.b.PresetsService"]`, false},
 		{"the id itself", `["a.b"]`, false},
-		{"the embedding service of the protocol", `["numen.v1.SearchSourceService"]`, false},
-		{"the tool service of the protocol", `["numen.v1.PluginToolService"]`, false},
 		{"the provider service of the protocol", `["numen.v1.ProviderService"]`, false},
+		{"the search source service of the protocol", `["numen.v1.SearchSourceService"]`, true},
+		{"the tool service of the protocol", `["numen.v1.PluginToolService"]`, true},
 		{"a service the core serves", `["numen.v1.NoteService"]`, true},
 		{"a service the core serves beside an own one", `["a.b.SampleService","numen.v1.VaultService"]`, true},
 		{"a bare name", `["SampleService"]`, true},
@@ -373,7 +376,7 @@ func TestAManifestDeclaresDependencies(t *testing.T) {
 	m, err := manifestjson.Read(
 		strings.NewReader(
 			`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"dependencies":[{"id":"sample-runtime","kind":"runtime"},` +
-				`{"id":"whisper","kind":"model","version":"1","sourceUrl":"https://example.com/w.bin","checksumSha256":"` + sum + `","metadata":{"fileName":"w.bin"}}]}`,
+				`{"id":"whisper","kind":"dataset","version":"1","sourceUrl":"https://example.com/w.bin","checksumSha256":"` + sum + `","metadata":{"fileName":"w.bin"}}]}`,
 		),
 	)
 	if err != nil {
@@ -388,12 +391,15 @@ func TestAManifestDeclaresDependencies(t *testing.T) {
 }
 
 func TestAManifestRejectsAnInvalidDependency(t *testing.T) {
+	sum := strings.Repeat("a", 64)
 	for name, dependency := range map[string]string{
-		"no id":              `{"kind":"model"}`,
-		"unknown kind":       `{"id":"x","kind":"plugin"}`,
-		"http address":       `{"id":"x","kind":"model","sourceUrl":"http://example.com/x","checksumSha256":"` + strings.Repeat("a", 64) + `"}`,
-		"no checksum":        `{"id":"x","kind":"model","sourceUrl":"https://example.com/x"}`,
-		"checksum no source": `{"id":"x","kind":"model","checksumSha256":"` + strings.Repeat("a", 64) + `"}`,
+		"no id":                      `{"kind":"model"}`,
+		"unknown kind":               `{"id":"x","kind":"plugin"}`,
+		"http address":               `{"id":"x","kind":"model","sourceUrl":"http://example.com/x","checksumSha256":"` + sum + `"}`,
+		"http address in sourceUrls": `{"id":"x","kind":"model","sourceUrls":["https://example.com/x","http://mirror.example.com/x"],"checksumSha256":"` + sum + `"}`,
+		"sourceUrl and sourceUrls":   `{"id":"x","kind":"model","sourceUrl":"https://example.com/x","sourceUrls":["https://mirror.example.com/x"],"checksumSha256":"` + sum + `"}`,
+		"no checksum":                `{"id":"x","kind":"model","sourceUrl":"https://example.com/x"}`,
+		"checksum no source":         `{"id":"x","kind":"model","checksumSha256":"` + sum + `"}`,
 	} {
 		_, err := manifestjson.Read(strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","dependencies":[` + dependency + `]}`))
 		if !errors.Is(err, manifest.ErrInvalidDependency) {
@@ -472,5 +478,29 @@ func TestAManifestDoesNotDeclareASettingKeyWithADot(t *testing.T) {
 	)
 	if !errors.Is(err, manifest.ErrInvalidSettingKey) {
 		t.Errorf("error = %v, want ErrInvalidSettingKey", err)
+	}
+}
+
+func TestManifestReadsSettingGroups(t *testing.T) {
+	m, err := manifestjson.Read(strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0",
+		"settingGroups":[{"id":"look","title":"Look"},{"id":"feel","title":"Feel"}],
+		"settings":[
+			{"key":"a","type":"boolean","title":"A","group":"feel"},
+			{"key":"b","type":"boolean","title":"B"}]}`))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	want := []manifest.SettingGroup{{ID: "look", Title: "Look"}, {ID: "feel", Title: "Feel"}}
+	if !slices.Equal(m.SettingGroups, want) {
+		t.Errorf("SettingGroups = %+v, want %+v", m.SettingGroups, want)
+	}
+	if m.Settings[0].Group != "feel" || m.Settings[1].Group != "" {
+		t.Errorf("the settings carry the groups %q and %q", m.Settings[0].Group, m.Settings[1].Group)
+	}
+}
+
+func TestTheHostProtocolVersionIsTheOneOfTheProtocolLibrary(t *testing.T) {
+	if manifest.ProtocolVersion != protocol.PluginProtocolVersion {
+		t.Errorf("manifest.ProtocolVersion = %d, protocol.PluginProtocolVersion = %d", manifest.ProtocolVersion, protocol.PluginProtocolVersion)
 	}
 }

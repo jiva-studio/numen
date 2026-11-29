@@ -17,10 +17,16 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-// Plugins finds the plugin that serves a service to the windows, and lists the plugins installed.
+// ServiceResolver finds the plugin that serves a service to the windows.
+type ServiceResolver interface {
+	// ResolveService returns the enabled plugin with the lowest id among those that serve the service
+	// to the windows, and false where none does.
+	ResolveService(service string) (manifest.DiscoveredPlugin, bool)
+}
+
+// Plugins lists the installed plugins and reads their manifests.
 type Plugins interface {
-	ResolveService(service string) (manifest.Discovered, bool)
-	GetPlugin(id string) (manifest.Discovered, bool)
+	GetPlugin(id string) (manifest.DiscoveredPlugin, bool)
 	GetPluginInfos() []plugin.Info
 }
 
@@ -28,20 +34,21 @@ type Plugins interface {
 // token by which the plugin identifies the host. It holds a reference on the plugin from the first byte of a
 // call to the last, so a stream cannot outlive its plugin.
 type Proxy struct {
-	activator bridge.Activator
-	plugins   Plugins
-	onError   func(error)
+	activator   bridge.Activator
+	plugins     Plugins
+	services    ServiceResolver
+	handleError func(error)
 }
 
 // SetErrorHandler sets the callback that receives errors the proxy meets after a response has begun.
 // It must be called before the proxy serves.
 func (p *Proxy) SetErrorHandler(handler func(error)) {
-	p.onError = handler
+	p.handleError = handler
 }
 
 func (p *Proxy) reportError(err error) {
-	if err != nil && p.onError != nil {
-		p.onError(err)
+	if err != nil && p.handleError != nil {
+		p.handleError(err)
 	}
 }
 
@@ -58,8 +65,8 @@ func (p *Proxy) releasePlugin(lease *bridge.Lease) {
 }
 
 // Open makes the proxy for the plugins that activator starts. It starts none.
-func Open(activator bridge.Activator, plugins Plugins) *Proxy {
-	return &Proxy{activator: activator, plugins: plugins}
+func Open(activator bridge.Activator, services ServiceResolver, plugins Plugins) *Proxy {
+	return &Proxy{activator: activator, services: services, plugins: plugins}
 }
 
 // GetService is the service a request path names: the first segment of /Service/Method.
@@ -68,13 +75,13 @@ func GetService(urlPath string) string {
 	return service
 }
 
-// Serves reports whether an enabled plugin serves the service the path names.
-func (p *Proxy) Serves(urlPath string) bool {
+// CanServe reports whether an enabled plugin serves the service the path names.
+func (p *Proxy) CanServe(urlPath string) bool {
 	svc := GetService(urlPath)
 	if svc == "" {
 		return false
 	}
-	_, found := p.plugins.ResolveService(svc)
+	_, found := p.services.ResolveService(svc)
 	return found
 }
 
@@ -87,18 +94,15 @@ func getHopHeaders() []string {
 
 // ServeHTTP forwards the call to the plugin that serves its service.
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	found, serves := p.plugins.ResolveService(GetService(r.URL.Path))
+	found, serves := p.services.ResolveService(GetService(r.URL.Path))
 	if !serves {
-		p.reportError(writeConnectError(w, http.StatusNotFound, connect.CodeNotFound, "no plugin serves this service"))
+		p.reportError(writeConnectError(w, http.StatusNotFound, connect.CodeNotFound.String(), "no plugin serves this service"))
 		return
 	}
 	holder := plugin.GetHolder(plugin.WithAskingPlugin(r.Context(), found.Manifest.ID), plugin.GetCallTitle(r.URL.Path))
 	endpoint, err := p.activator.EnsureActive(r.Context(), found.Manifest.ID, holder)
 	if err != nil {
-		code := connect.CodeUnavailable
-		if errors.Is(err, context.Canceled) {
-			code = connect.CodeCanceled
-		}
+		code := getActivationCode(err)
 		p.reportError(writeConnectError(w, http.StatusServiceUnavailable, code, bridge.ConvertActivationError(found.Manifest.ID, err).Error()))
 		return
 	}
@@ -107,7 +111,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	out, err := http.NewRequestWithContext(r.Context(), r.Method, transport.GetBaseURL(endpoint)+r.URL.RequestURI(), r.Body)
 	if err != nil {
-		p.reportError(writeConnectError(w, http.StatusBadRequest, connect.CodeInvalidArgument, err.Error()))
+		p.reportError(writeConnectError(w, http.StatusBadRequest, connect.CodeInvalidArgument.String(), err.Error()))
 		return
 	}
 	copyHeaders(out.Header, r.Header)
@@ -118,7 +122,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	res, err := transport.GetClient(p.activator, endpoint).Do(out)
 	if err != nil {
-		p.reportError(writeConnectError(w, http.StatusBadGateway, connect.CodeUnavailable, err.Error()))
+		p.reportError(writeConnectError(w, http.StatusBadGateway, connect.CodeUnavailable.String(), err.Error()))
 		return
 	}
 	defer p.closeResponse(res)
@@ -158,11 +162,26 @@ func streamBody(w http.ResponseWriter, body io.Reader) error {
 	}
 }
 
-func writeConnectError(w http.ResponseWriter, status int, code connect.Code, message string) error {
+func writeConnectError(w http.ResponseWriter, status int, code, message string) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(map[string]string{"code": code.String(), "message": message}); err != nil {
+	if err := json.NewEncoder(w).Encode(map[string]string{"code": code, "message": message}); err != nil {
 		return fmt.Errorf("write error response: %w", err)
 	}
 	return nil
+}
+
+// RequirementUnmetCode is the code of the failure a call gets while the plugin it is for does not start because a
+// condition its manifest requires does not hold.
+const RequirementUnmetCode = "requirement_unmet"
+
+func getActivationCode(err error) string {
+	var unavailable *plugin.UnavailableError
+	switch {
+	case errors.Is(err, context.Canceled):
+		return connect.CodeCanceled.String()
+	case errors.As(err, &unavailable) && unavailable.Reason == plugin.RequirementUnmet:
+		return RequirementUnmetCode
+	}
+	return connect.CodeUnavailable.String()
 }

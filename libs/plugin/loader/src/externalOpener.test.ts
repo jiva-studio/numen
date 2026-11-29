@@ -1,21 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createExternalOpener, isWebAddress } from './externalOpener'
+import { createExternalOpener } from './externalOpener'
 
 afterEach(() => {
   vi.restoreAllMocks()
-})
-
-describe('a web address', () => {
-  it.each(['http://example.org/', 'https://example.org/a?b=c'])('%s is one', (url) => {
-    expect(isWebAddress(url)).toBe(true)
-  })
-
-  it.each(['mailto:a@example.org', 'file:///etc/passwd', 'javascript:alert(1)', 'example.org', ''])(
-    '%j is none',
-    (url) => {
-      expect(isWebAddress(url)).toBe(false)
-    },
-  )
 })
 
 describe('opening an address from a plugin', () => {
@@ -33,7 +20,10 @@ describe('opening an address from a plugin', () => {
 
     const result = await createExternalOpener(open)('file:///etc/passwd')
 
-    expect(result).toEqual({ ok: false, error: 'not a web address: file:///etc/passwd' })
+    expect(result).toEqual({
+      ok: false,
+      error: { error: 'notWebAddress', message: 'not a web address: file:///etc/passwd' },
+    })
     expect(open).not.toHaveBeenCalled()
   })
 
@@ -42,6 +32,9 @@ describe('opening an address from a plugin', () => {
 
     const result = await createExternalOpener(open)('https://numen.md/')
 
-    expect(result).toMatchObject({ ok: false, error: expect.any(String) })
+    expect(result).toEqual({
+      ok: false,
+      error: { error: 'openFailed', message: expect.any(String) },
+    })
   })
 })

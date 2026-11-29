@@ -11,8 +11,8 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/markdown"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/markdown"
 )
 
 func getStartedNotes() []string {
@@ -54,7 +54,7 @@ func getIdentifier(t *rapid.T, root, path string) (string, bool) {
 	if err != nil {
 		t.Fatalf("open %s: %v", path, err)
 	}
-	return doc.Identifier()
+	return doc.GetIdentifier()
 }
 
 // TestANoteKeepsItsIdentifierAcrossRenameAndMove checks that a note keeps its

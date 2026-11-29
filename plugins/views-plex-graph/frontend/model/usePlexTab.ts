@@ -1,19 +1,18 @@
 /**
  * Tab state, window registration, and interactions for an open plex graph tab.
  */
-import { computed, watch, type Component } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, shallowRef, watch, type Component } from 'vue'
 import type { MenuItem } from '@numen/ui'
 import {
   formatErrorMessage,
   getFileName,
   getRelationErrorWords,
+  getRenamedPath,
   NOTE_TYPE,
   useSlotMenu,
   type CommandTarget,
-  type Caught,
 } from '@numen/plugin-sdk'
 import { convertNoteGraph, getNoteTypes, getTabKinds } from '../lib/picture'
-import { getNamePath, getNames, getNameToken } from '../lib/names'
 import { createNodeIdMap } from '../lib/nodeIdMap'
 import { findRole } from '../lib/roles'
 import { CREATE_NOTE } from '../lib/commands'
@@ -29,12 +28,13 @@ import type {
   PlexGraph,
   PlexRelation,
   PlexDestination,
-  PlexNames,
-  PlexNamesState,
+  PlexBoardContext,
+  PlexWidget,
+  PlexWidgetSide,
+  PlexWidgetsState,
 } from '../types'
 import { useLinkInspector } from './useLinkInspector'
 import { useQuickLink } from './useQuickLink'
-import { usePlexHeadings } from './usePlexHeadings'
 
 export type { PlexTabDeps, PlexTabState }
 
@@ -50,19 +50,6 @@ function usePlexPicture(
     return convertNoteGraph(noteGraph, map.getNodeId, deps.look.references.value)
   })
 
-  // Stryker disable next-line ArrayDeclaration: node ids are numeric strings, so an extra entry retains nothing.
-  let lastDrawnIds: readonly string[] = []
-  watch(
-    picture,
-    (rendered) => {
-      // Stryker disable next-line ArrayDeclaration: node ids are numeric strings, so an extra entry retains nothing.
-      const drawnIds = rendered?.nodes.map((node) => node.id) ?? []
-      map.retainNodeIds([...drawnIds, ...lastDrawnIds])
-      lastDrawnIds = drawnIds
-    },
-    { immediate: true },
-  )
-
   const empty = computed(
     () =>
       deps.window.isReady.value &&
@@ -77,37 +64,51 @@ function usePlexPicture(
     return deps.window.dragged.value.filter((path) => path !== here)
   })
 
-  const names = usePlexNames({ view, deps, getName }, map)
+  const widgets = usePlexWidgets(deps, map, {
+    key: deps.tabId,
+    here: view.here,
+    go: (path) => moveFocus({ view, deps, getName }, path),
+  })
 
-  return { view, picture, empty, dragged, creatable: deps.creatable, names }
+  return { view, picture, empty, dragged, creatable: deps.creatable, widgets }
+}
+
+/** What the tab last learnt of a note: its type and the tab kind the core chose for it. */
+interface KnownKind {
+  readonly type: NoteType
+  readonly tabKind: string | undefined
 }
 
 function usePlexNoteKinds(view: PlexView, map: ReturnType<typeof createNodeIdMap>) {
-  const types = computed<ReadonlyMap<string, NoteType>>(() => {
-    const noteGraph = view.noteGraph.value
-    return noteGraph ? getNoteTypes(noteGraph) : new Map()
-  })
+  const known = shallowRef<ReadonlyMap<string, KnownKind>>(new Map())
 
-  const getType = (node: string): NoteType => types.value.get(map.getNodePath(node)) ?? NOTE_TYPE
+  watch(
+    () => view.noteGraph.value,
+    (noteGraph) => {
+      if (!noteGraph) return
+      const tabKinds = getTabKinds(noteGraph)
+      const next = new Map(known.value)
+      for (const [path, type] of getNoteTypes(noteGraph)) {
+        next.set(path, { type, tabKind: tabKinds.get(path) })
+      }
+      known.value = next
+    },
+    { immediate: true, flush: 'sync' },
+  )
 
-  const tabKinds = computed<ReadonlyMap<string, string>>(() => {
-    const noteGraph = view.noteGraph.value
-    return noteGraph ? getTabKinds(noteGraph) : new Map()
-  })
+  const followMoves = (renames: readonly PathRename[]): void => {
+    known.value = new Map(
+      [...known.value].map(([path, kind]) => [getRenamedPath(renames, path) || path, kind]),
+    )
+  }
 
-  const getTabKind = (node: string): string | undefined => tabKinds.value.get(map.getNodePath(node))
+  const getType = (node: string): NoteType =>
+    known.value.get(map.getNodePath(node))?.type ?? NOTE_TYPE
 
-  const shownPaths = computed<readonly string[]>(() => {
-    const noteGraph = view.noteGraph.value
-    if (!noteGraph) return []
-    const paths = [noteGraph.focus.path]
-    for (const related of noteGraph.related) {
-      if (!related.relatedTo) paths.push(related.path)
-    }
-    return paths.filter(Boolean)
-  })
+  const getTabKind = (node: string): string | undefined =>
+    known.value.get(map.getNodePath(node))?.tabKind
 
-  return { types, getType, getTabKind, shownPaths }
+  return { getType, getTabKind, followMoves }
 }
 
 /** What moving the focus to a note needs. */
@@ -119,7 +120,7 @@ interface FocusMover {
 
 function moveFocus({ view, deps, getName }: FocusMover, path: string): void {
   if (!path) return
-  view.go(path).catch((error: Caught) => deps.window.showMessage(formatErrorMessage(error)))
+  view.go(path).catch((error: unknown) => deps.window.showMessage(formatErrorMessage(error)))
   deps.window.onSelectPath?.(path, getName(path))
 }
 
@@ -129,8 +130,9 @@ function createPlexNodeActions(options: {
   map: ReturnType<typeof createNodeIdMap>
   getName: (path: string) => string
   openQuickLink: (request: QuickLinkRequest) => void
+  followKindMoves: (renames: readonly PathRename[]) => void
 }) {
-  const { view, tabDeps: deps, map, getName, openQuickLink } = options
+  const { view, tabDeps: deps, map, getName, openQuickLink, followKindMoves } = options
   const activate = (node: string) => moveFocus({ view, deps, getName }, map.getNodePath(node))
 
   const addNode = async (from: string, relation: PlexRelation, pos?: { x: number; y: number }) => {
@@ -153,7 +155,7 @@ function createPlexNodeActions(options: {
     if (!one || !other || !role) return
     const joined = await deps.editor.join(one, other, { role })
     if (!joined.ok) return deps.window.showMessage(getRelationErrorWords(joined.error))
-    await view.go(one)
+    await view.go(deps.look.activateLinked.value ? other : one)
   }
 
   const dropNodes = async (nodes: readonly string[], relation: PlexRelation) => {
@@ -180,14 +182,9 @@ function createPlexNodeActions(options: {
   }
 
   const followMoves = (renames: readonly PathRename[]) => {
-    view.followMoves(renames)
+    view.lifecycle.followMoves(renames)
     map.updateRenamedNodes(renames)
-  }
-
-  const openHeading = (node: string, heading: string) => {
-    const path = map.getNodePath(node)
-    if (!path || !/^\d+$/.test(heading)) return
-    deps.window.openNote(path, { title: getName(path), showing: 'current', line: Number(heading) })
+    followKindMoves(renames)
   }
 
   return {
@@ -196,7 +193,6 @@ function createPlexNodeActions(options: {
     joinNodes,
     dropNodes,
     openNode,
-    openHeading,
     followMoves,
     getName,
   }
@@ -221,7 +217,7 @@ function usePlexMenu(options: {
   dismissOthers: () => void
 }) {
   const { map, tabDeps: deps, getName, getType, getTabKind, showCreated, dismissOthers } = options
-  const reportFailure = (error: Caught): void => deps.window.showMessage(formatErrorMessage(error))
+  const reportFailure = (error: unknown): void => deps.window.showMessage(formatErrorMessage(error))
   const nodeMenu = useSlotMenu<NodeMenuTarget>({
     listItems: (command, { target }) => deps.menu.listItems(command, target),
     words: MENU_WORDS,
@@ -230,11 +226,14 @@ function usePlexMenu(options: {
   const request = computed(() => nodeMenu.target.value?.request ?? null)
   const menuItems = computed<readonly MenuItem[]>(() => nodeMenu.menu.value?.items ?? [])
 
-  const getNodeTarget = (node: string, path: string): CommandTarget => {
-    const type = getType(node)
-    const target = { path, title: getName(path), isFolder: false, others: [], tab: '' }
-    return type === NOTE_TYPE ? target : { ...target, noteType: type }
-  }
+  const getNodeTarget = (node: string, path: string): CommandTarget => ({
+    path,
+    title: getName(path),
+    isFolder: false,
+    others: [],
+    tab: '',
+    noteType: getType(node),
+  })
 
   /** The vault root over this tab: the target of a place where there is no node. */
   const getCanvasTarget = (): CommandTarget => ({
@@ -283,23 +282,47 @@ function usePlexMenu(options: {
     return tabKind === undefined ? null : deps.window.getNoteIcon(tabKind)
   }
 
-  return { request, menuItems, getMenuIcon, getNodeIcon, openMenu, dismiss, chooseMenuItem }
+  const makeNote = async (): Promise<void> => {
+    const made = await deps.menu.runCommand(CREATE_NOTE, getCanvasTarget())
+    if (made) await showCreated(made)
+  }
+
+  return {
+    request,
+    menuItems,
+    getMenuIcon,
+    getNodeIcon,
+    openMenu,
+    dismiss,
+    chooseMenuItem,
+    makeNote,
+  }
 }
 
-const NO_NAMES: PlexNames = { above: [], below: [] }
-
-function usePlexNames(mover: FocusMover, map: ReturnType<typeof createNodeIdMap>): PlexNamesState {
-  const { view, deps } = mover
-  const { showNames, namesPerNote } = deps.names
-  const names = computed(() => {
-    const noteGraph = view.noteGraph.value
-    if (!noteGraph || !showNames.value) return new Map<string, PlexNames>()
-    return getNames(noteGraph, namesPerNote.value, getNameToken, deps.look.references.value)
-  })
-  const getNodeNames = (node: string): PlexNames =>
-    names.value.get(getNameToken(map.getNodePath(node))) ?? NO_NAMES
-  const choose = (name: string) => moveFocus(mover, getNamePath(name))
-  return { showNames, getNames: getNodeNames, choose }
+function usePlexWidgets(
+  deps: PlexTabDeps,
+  map: ReturnType<typeof createNodeIdMap>,
+  board: PlexBoardContext,
+): PlexWidgetsState {
+  const watchSide = (side: PlexWidgetSide) => {
+    const entries = shallowRef<readonly PlexWidget[]>([])
+    const handle = deps.watchWidgets?.(side, (items) => {
+      entries.value = items.flatMap((item) =>
+        item.kind === 'view' ? [{ key: item.key, component: item.component }] : [],
+      )
+    })
+    if (handle && getCurrentScope()) onScopeDispose(() => handle.dispose())
+    return entries
+  }
+  return {
+    above: watchSide('above'),
+    below: watchSide('below'),
+    over: watchSide('over'),
+    boardTop: watchSide('boardTop'),
+    boardBottom: watchSide('boardBottom'),
+    board,
+    getPath: map.getNodePath,
+  }
 }
 
 function getPlexNodeName(noteGraph: PlexView['noteGraph']['value'], path: string): string {
@@ -312,10 +335,9 @@ export function createPlexTab(view: PlexView, deps: PlexTabDeps): PlexTabState {
   const map = createNodeIdMap()
   const getName = (path: string): string => getPlexNodeName(view.noteGraph.value, path)
   const canvas = usePlexPicture(view, deps, map, getName)
-  const { types, getType, getTabKind, shownPaths } = usePlexNoteKinds(view, map)
+  const { getType, getTabKind, followMoves } = usePlexNoteKinds(view, map)
 
   const quickLink = useQuickLink(view, deps, map)
-  const headings = usePlexHeadings(shownPaths, types, deps, map)
   const inspector = useLinkInspector(
     view,
     { editor: deps.editor, showMessage: deps.window.showMessage },
@@ -329,6 +351,7 @@ export function createPlexTab(view: PlexView, deps: PlexTabDeps): PlexTabState {
     map,
     getName,
     openQuickLink: quickLink.openQuickLink,
+    followKindMoves: followMoves,
   })
   const menu = usePlexMenu({
     map,
@@ -336,20 +359,20 @@ export function createPlexTab(view: PlexView, deps: PlexTabDeps): PlexTabState {
     getName,
     getType,
     getTabKind,
-    showCreated: (path) => view.go(path),
+    showCreated: (path) =>
+      view.go(deps.look.activateCreated.value || !view.here.value ? path : view.here.value),
     dismissOthers: () => {
       quickLink.dismissQuickLink()
       inspector.dismissLinkInspector()
     },
   })
 
-  const reportFailure = (error: Caught): void => deps.window.showMessage(formatErrorMessage(error))
+  const reportFailure = (error: unknown): void => deps.window.showMessage(formatErrorMessage(error))
 
   return {
     reportFailure,
     canvas,
     menu,
-    headings,
     nodes,
     quickLink,
     inspector,

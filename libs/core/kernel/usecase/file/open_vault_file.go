@@ -4,30 +4,27 @@ import (
 	"context"
 	"errors"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // ErrNoVaultNamed is an address that names a vault this installation does not hold.
 var ErrNoVaultNamed = errors.New("no vault of that name")
-
-// VaultFinder finds the registered vault of an identity.
-type VaultFinder interface {
-	Execute(id string) (domain.Vault, error)
-}
 
 // MediaTyper returns the media type a path is served under, or nothing where it has none.
 type MediaTyper interface {
 	Execute(path string) string
 }
 
-func findVault(find VaultFinder, showing domain.Vault, id string) (domain.Vault, error) {
+func findVault(find vaultport.VaultLookup, showing domain.Vault, id string) (domain.Vault, error) {
 	if string(showing.ID) == id {
 		return showing, nil
 	}
 	if find == nil {
 		return domain.Vault{}, ErrNoVaultNamed
 	}
-	found, err := find.Execute(id)
+	found, err := vaultdomain.FindByName(id, find.FindVault)
 	if err != nil {
 		return domain.Vault{}, ErrNoVaultNamed
 	}
@@ -49,16 +46,16 @@ type VaultFile struct {
 
 // OpenVaultFile opens a file of the vault an address names, or a file in the store of a plugin of it.
 type OpenVaultFile struct {
-	find       VaultFinder
+	find       vaultport.VaultLookup
 	open       *OpenFile
-	openPlugin *OpenPluginFile
+	openPlugin pluginFileOpener
 	types      MediaTyper
 }
 
 // NewOpenVaultFile returns the use case over the registry of vaults, the opening of a file, the opening of a
 // file of a plugin, which may be nothing, and the table of media types.
-func NewOpenVaultFile(find VaultFinder, open *OpenFile, openPlugin *OpenPluginFile, types MediaTyper) *OpenVaultFile {
-	return &OpenVaultFile{find: find, open: open, openPlugin: openPlugin, types: types}
+func NewOpenVaultFile(find vaultport.VaultLookup, open *OpenFile, openPlugin *OpenPluginFile, types MediaTyper) *OpenVaultFile {
+	return &OpenVaultFile{find: find, open: open, openPlugin: getPluginFileOpener(openPlugin), types: types}
 }
 
 // Execute opens the file at the path of the vault with the id, which is the vault the window shows or a
@@ -70,6 +67,15 @@ func (u *OpenVaultFile) Execute(ctx context.Context, showing domain.Vault, id, p
 		return VaultFile{}, err
 	}
 	opened, err := u.open.Execute(ctx, target, path, named)
+	if err != nil {
+		return VaultFile{}, err
+	}
+	return VaultFile{OpenedFile: opened, MediaType: getMediaType(u.types, opened.Path)}, nil
+}
+
+// ExecuteLatest opens the file at the path of the vault shown, as it is now. The caller closes the body.
+func (u *OpenVaultFile) ExecuteLatest(ctx context.Context, shown domain.Vault, path string) (VaultFile, error) {
+	opened, err := u.open.ExecuteLatest(ctx, shown, path)
 	if err != nil {
 		return VaultFile{}, err
 	}
@@ -88,9 +94,6 @@ func (u *OpenVaultFile) ExecutePluginFile(ctx context.Context, showing domain.Va
 	target, err := findVault(u.find, showing, id)
 	if err != nil {
 		return VaultPluginFile{}, err
-	}
-	if u.openPlugin == nil {
-		return VaultPluginFile{}, ErrNoPluginFiles
 	}
 	opened, err := u.openPlugin.Execute(ctx, target, pluginID, path)
 	if err != nil {

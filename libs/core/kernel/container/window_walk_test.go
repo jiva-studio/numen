@@ -1,13 +1,21 @@
 package container_test
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
+
+	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // Reading a vault is work, and work is one entry in the list of operations. Each
@@ -17,21 +25,35 @@ func TestAVaultReportsNoOperationsOnceItIsRead(t *testing.T) {
 	if _, err := vaultconfig.Initialize(root, vaultconfig.DefaultServiceDir, testsupport.GetEpoch()); err != nil {
 		t.Fatal(err)
 	}
-	cfg := container.NewConfig(container.Config{
-		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db"), RegistryPath: filepath.Join(t.TempDir(), "vaults.json")},
-	})
-	if _, err := cfg.AddVault(root, "alpha"); err != nil {
+	cfg := container.NewTestInstallation(container.Config{
+		Paths: container.Paths{
+			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
+		},
+	}, nil)
+	if _, err := cfg.EnsureVault(cfg.Resources, root, "alpha", false); err != nil {
 		t.Fatal(err)
 	}
-	db, err := container.OpenIndex(cfg, t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	installation, err := container.OpenWindowWith(cfg, t.Context(), container.WindowOpening{DB: db, Out: os.Stderr})
+	installation, err := cfg.OpenWindow(cfg.Execution, cfg.Preferences, cfg.Endpoints, cfg.Resources, t.Context(), container.WindowRequest{Named: "", Out: os.Stderr})
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, installation)
 
-	testsupport.WaitFor(t, func() bool { return len(installation.State.Window.Tasks.List()) == 0 })
+	server := httptest.NewServer(installation.NewHandler(http.NotFoundHandler(), numenv1connect.WindowServiceName))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	client := numenv1connect.NewWindowServiceClient(server.Client(), server.URL)
+	tasks, err := client.WatchTasks(ctx, connect.NewRequest(&v1.WatchTasksRequest{WindowId: "editor"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer testsupport.Close(t, tasks)
+	for tasks.Receive() {
+		if len(tasks.Msg().GetTasks()) == 0 {
+			return
+		}
+	}
+	t.Fatalf("task stream ended before the work finished: %v", tasks.Err())
 }

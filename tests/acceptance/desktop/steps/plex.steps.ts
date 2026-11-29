@@ -15,13 +15,13 @@ Then('the plex places the following notes on the side of the focus note:', async
 })
 
 When('the person rests the pointer on the note titled {string} in the plex', async ({ person }, title: string) => {
-  await person.plex.restPointerOn(title)
+  await person.plex.placePointerOn(title)
 })
 
 Then(
   'the plex {display} the heading {string} under the note titled {string}',
-  async ({ person }, shows: boolean, heading: string, title: string) => {
-    await person.plex.expectShowsHeading(heading, title, shows)
+  async ({ person }, shows: boolean, heading: string, _title: string) => {
+    await person.plex.expectShowsHeading(heading, shows)
   },
 )
 

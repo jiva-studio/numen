@@ -1,7 +1,8 @@
 /** The plex at another size: what a size carries, and what it leaves alone. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
-import { DESIGNED_TYPE, optionsForType, scaleOptions, useTypeSize } from './plexScale'
+import { getOptionsForType, useTypeSize } from './plexScale'
+import { DESIGNED_TYPE, scaleOptions } from './typeScale'
 import { arrangePlex, DEFAULT_OPTIONS, type PlexOptions } from '../../lib/arrange'
 import { build } from '../../fixtures/build'
 
@@ -9,11 +10,11 @@ const HALF_AGAIN = 1.5
 
 describe('the size the plex was designed at', () => {
   it('is the size a label is set at with nothing multiplying it', () => {
-    expect(optionsForType(DESIGNED_TYPE)).toStrictEqual(DEFAULT_OPTIONS)
+    expect(getOptionsForType(DESIGNED_TYPE)).toStrictEqual(DEFAULT_OPTIONS)
   })
 
   it('is what a plex that was not measured is drawn at', () => {
-    expect(optionsForType(0)).toStrictEqual(DEFAULT_OPTIONS)
+    expect(getOptionsForType(0)).toStrictEqual(DEFAULT_OPTIONS)
   })
 
   it('places every node where it stood', () => {
@@ -21,7 +22,7 @@ describe('the size the plex was designed at', () => {
     const viewport = { width: 1200, height: 800 }
     const was = arrangePlex(crowd, { options: { viewport } })
     const now = arrangePlex(crowd, {
-      options: { ...optionsForType(DESIGNED_TYPE), viewport },
+      options: { ...getOptionsForType(DESIGNED_TYPE), viewport },
     })
     expect(now).toStrictEqual(was)
   })
@@ -31,7 +32,7 @@ describe('a label half again as large', () => {
   let larger: PlexOptions
 
   beforeEach(() => {
-    larger = optionsForType(DESIGNED_TYPE * HALF_AGAIN)
+    larger = getOptionsForType(DESIGNED_TYPE * HALF_AGAIN)
   })
 
   it('is retained by a box half again as large', () => {
@@ -64,10 +65,7 @@ describe('a label half again as large', () => {
           name === 'routing' ? Object.entries(value as object) : [[name, value] as const],
         )
         .filter(([name, value]) => typeof value === 'number' && name !== 'curvature')
-        .filter(
-          ([name]) =>
-            !['maxPerCluster', 'maxHeadings', 'spread', 'squeeze', 'focusScale'].includes(name),
-        )
+        .filter(([name]) => !['maxPerCluster', 'squeeze', 'focusScale'].includes(name))
         .map(([, value]) => value as number)
         .concat([options.nodeSize, options.focusSize].flatMap((size) => [size.width, size.height]))
         .concat([options.padding.inline, options.padding.block])
@@ -80,10 +78,8 @@ describe('a label half again as large', () => {
 
   it('leaves the counts, the fractions and the directions where they were', () => {
     expect(larger.maxPerCluster).toBe(DEFAULT_OPTIONS.maxPerCluster)
-    expect(larger.maxHeadings).toBe(DEFAULT_OPTIONS.maxHeadings)
     expect(larger.focusScale).toBe(DEFAULT_OPTIONS.focusScale)
     expect(larger.routing.curvature).toBe(DEFAULT_OPTIONS.routing.curvature)
-    expect(larger.spread).toBe(DEFAULT_OPTIONS.spread)
     expect(larger.squeeze).toBe(DEFAULT_OPTIONS.squeeze)
     expect(larger.motion).toStrictEqual(DEFAULT_OPTIONS.motion)
     expect(larger.gesture).toStrictEqual(DEFAULT_OPTIONS.gesture)
@@ -92,7 +88,7 @@ describe('a label half again as large', () => {
 
   it('carries boxes the caller chose, and not only the ones here', () => {
     const request = { ...DEFAULT_OPTIONS, nodeSize: { width: 200, height: 40 } }
-    expect(optionsForType(DESIGNED_TYPE * HALF_AGAIN, request).nodeSize).toStrictEqual({
+    expect(getOptionsForType(DESIGNED_TYPE * HALF_AGAIN, request).nodeSize).toStrictEqual({
       width: 300,
       height: 60,
     })

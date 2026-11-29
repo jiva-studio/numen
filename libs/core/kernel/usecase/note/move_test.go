@@ -12,9 +12,11 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
-	"github.com/jiva-studio/numen/libs/note/markdown"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/markdown"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
@@ -38,27 +40,27 @@ type staleLinks struct {
 	emptyFor     string
 }
 
-func (f staleLinks) GetBacklinks(ctx context.Context, id domain.VaultID, to string) ([]domain.ResolvedLink, error) {
+func (f staleLinks) ListBacklinks(ctx context.Context, id domain.VaultID, to string) ([]domain.ResolvedLink, error) {
 	if f.backlinksErr != nil {
 		return nil, f.backlinksErr
 	}
-	return f.LinkQueries.GetBacklinks(ctx, id, to)
+	return f.LinkQueries.ListBacklinks(ctx, id, to)
 }
 
-func (f staleLinks) GetLinks(ctx context.Context, id domain.VaultID, from string) ([]domain.ResolvedLink, error) {
+func (f staleLinks) ListLinks(ctx context.Context, id domain.VaultID, from string) ([]domain.ResolvedLink, error) {
 	if f.linksErr != nil {
 		return nil, f.linksErr
 	}
 	if f.isLinksEmpty || from == f.emptyFor {
 		return nil, nil
 	}
-	return f.LinkQueries.GetLinks(ctx, id, from)
+	return f.LinkQueries.ListLinks(ctx, id, from)
 }
 
 // failingNames is a vault that cannot say which notes share a name.
 type failingNames struct{ err error }
 
-func (f failingNames) GetNamedPaths(context.Context, domain.VaultID, string) ([]string, error) {
+func (f failingNames) ListNamedPaths(context.Context, domain.VaultID, string) ([]string, error) {
 	return nil, f.err
 }
 
@@ -111,9 +113,9 @@ type failingWriter struct {
 	err error
 }
 
-func (f failingWriter) Write(ctx context.Context, path string, content []byte, fp domain.FileStat) (domain.FileStat, error) {
+func (f failingWriter) Write(ctx context.Context, path string, content []byte, fp domain.FileStat) (vault.WriteResult, error) {
 	if f.err != nil {
-		return domain.FileStat{}, f.err
+		return vault.WriteResult{}, f.err
 	}
 	return f.NoteWriter.Write(ctx, path, content, fp)
 }
@@ -124,7 +126,7 @@ type moveParts struct {
 	links    noteport.LinkQueries
 	names    edit.NameQueries
 	readers  vaultport.VaultReaders
-	writers  note.MoveWriting
+	writers  note.MoveWriter
 	index    edit.IndexUpdater
 	hasIndex bool
 }
@@ -517,12 +519,6 @@ func TestANoteWithInlineFrontmatterIsReportedAndNotSaved(t *testing.T) {
 	}
 	if got := c.read(t, "physics/Heat.md"); got != inline {
 		t.Errorf("the note was written:\n%s", got)
-	}
-}
-
-func TestAFolderKeepsTheNameOfTheNoteFiledBelowIt(t *testing.T) {
-	if got := note.GetPathUnder("archive", "physics/Entropy.md"); got != "archive/Entropy.md" {
-		t.Errorf("got %q", got)
 	}
 }
 

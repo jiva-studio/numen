@@ -3,7 +3,9 @@
  * what discovery found, and carried on the turns of that conversation.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { DOMWrapper, mount, flushPromises } from '@vue/test-utils'
+import { h, nextTick } from 'vue'
+import { MessageComposer } from '../message-composer'
 import type { ConnectionRow, JsonValue } from '@numen/plugin-sdk'
 import { createAgentList, useAgentChoice } from './agents'
 import { createAgentKind } from './kind'
@@ -99,25 +101,7 @@ describe('the agents a chat offers', () => {
     expect(choice.offered.isAgentMissing.value).toBe(false)
   })
 
-  it('offer the stored model and reasoning level of each row until a picker opens', async () => {
-    const { choice, asked } = await createChat(
-      [
-        row('c-orchard', 'Orchard agent', { model: 'pear-small', reasoning: 'low' }),
-        row('c-meadow', 'Meadow agent'),
-      ],
-      { isPickerOpened: false },
-    )
-
-    expect(readOptions(choice)).toStrictEqual([
-      'Orchard agent · pear-small',
-      `Meadow agent · ${WORDS.defaultModel}`,
-    ])
-    expect(choice.offered.reasoningLevels.value).toStrictEqual([{ id: 'low', title: 'low' }])
-    expect(choice.selected.reasoningId.value).toBe('low')
-    expect(asked).toStrictEqual([])
-  })
-
-  it('list the models of every agent and the reasoning levels of the choice once a picker opens', async () => {
+  it('list the models of every agent and the reasoning levels of the choice before a picker opens', async () => {
     const { choice, asked } = await createChat(
       [
         row('c-orchard', 'Orchard agent', { model: 'pear-large' }),
@@ -125,9 +109,6 @@ describe('the agents a chat offers', () => {
       ],
       { isPickerOpened: false },
     )
-
-    await choice.listChoices()
-    await waitTask()
 
     expect([...asked].sort()).toStrictEqual([
       'c-meadow model',
@@ -165,12 +146,11 @@ describe('the agents a chat offers', () => {
       },
     )
     const list = createAgentList(host, WORDS)
-    await list.reload()
+    const listing = list.reload()
     const choice = useAgentChoice(host, list)
+    await vi.waitFor(() => expect(answers.size).toBe(2))
     expect(choice.offered.pendingAgentIds.value).toStrictEqual(['c-orchard', 'c-meadow'])
 
-    const listing = choice.listChoices()
-    await vi.waitFor(() => expect(answers.size).toBe(2))
     answers.get('c-meadow')!([{ value: 'clover', title: 'Clover' }])
     await vi.waitFor(() =>
       expect(choice.offered.pendingAgentIds.value).toStrictEqual(['c-orchard']),
@@ -187,6 +167,74 @@ describe('the agents a chat offers', () => {
       'Orchard agent · Pear Small',
       'Meadow agent · Clover',
     ])
+  })
+
+  it('keeps the open reasoning menu through a background refresh of the same model', async () => {
+    const current = row('c-orchard', 'Orchard agent', { model: 'pear-large' })
+    const { host } = createAgentConnections({ frames: [] }, { rows: [current], listOptions })
+    const connections = { ...host, listRows: async () => [{ ...current }] }
+    const list = createAgentList(connections, WORDS)
+    await list.reload()
+    const choice = useAgentChoice(connections, list)
+    const wrapper = mount(() =>
+      h(MessageComposer, {
+        reasoningLevels: choice.offered.reasoningLevels.value,
+        onSelectReasoning: choice.selectReasoningLevel,
+      }),
+    )
+    try {
+      await flushPromises()
+      await wrapper.get('button[aria-label="Reasoning"]').trigger('click')
+      const menu = () => wrapper.getComponent({ name: 'Menu' })
+      expect(menu().props('isOpen')).toBe(true)
+
+      const high = new DOMWrapper(document.body)
+        .get('[role="menu"][aria-label="Reasoning"]')
+        .findAll('[role="menuitemradio"]')[1]!
+      await high.trigger('mouseenter')
+      await high.trigger('mousemove', { clientX: 10, clientY: 20 })
+      await list.reload()
+      await flushPromises()
+      expect(menu().props('isOpen')).toBe(true)
+      await high.trigger('click')
+      expect(choice.selected.reasoningId.value).toBe('high')
+      expect(menu().props('isOpen')).toBe(false)
+    } finally {
+      choice.stopReasoning()
+      wrapper.unmount()
+    }
+  })
+
+  it('retains reasoning levels after a failed refresh until the provider confirms an empty list', async () => {
+    const current = row('c-orchard', 'Orchard agent', { model: 'pear-large' })
+    const levels = vi
+      .fn()
+      .mockResolvedValueOnce(await listOptions('c-orchard', 'reasoning', current.options))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([])
+    const { host } = createAgentConnections(
+      { frames: [] },
+      {
+        rows: [current],
+        listOptions: (id, field, options) =>
+          field === 'reasoning' ? levels() : listOptions(id, field, options),
+      },
+    )
+    const connections = { ...host, listRows: async () => [{ ...current }] }
+    const list = createAgentList(connections, WORDS)
+    await list.reload()
+    const choice = useAgentChoice(connections, list)
+    try {
+      await flushPromises()
+      await list.reload()
+      await flushPromises()
+      expect(choice.offered.reasoningLevels.value.map(({ id }) => id)).toEqual(['low', 'high'])
+      await choice.listChoices()
+      await flushPromises()
+      expect(choice.offered.reasoningLevels.value).toEqual([])
+    } finally {
+      choice.stopReasoning()
+    }
   })
 
   it('stay listed through a reload, with the models listed before', async () => {
@@ -240,17 +288,25 @@ describe('the agents a chat offers', () => {
     ])
   })
 
-  it('ask to choose a model of an agent whose type requires one and whose row names none', async () => {
+  it('send through the first listed model when the first agent requires a model', async () => {
     const lantern: ConnectionRow = {
       connectionId: 'c-lantern',
       connectionName: 'Lantern agent',
       options: {},
       fields: [{ key: 'model', title: 'Model', optionsFrom: 'llm.models', isRequired: true }],
     }
-    const { choice } = await createChat([lantern, row('c-orchard', 'Orchard agent')])
+    const { choice } = await createChat([lantern, row('c-orchard', 'Orchard agent')], {
+      isPickerOpened: false,
+    })
+
+    expect(choice.getPreferredRow()).toStrictEqual({
+      connectionId: 'c-lantern',
+      options: { model: 'c-meadow|clover' },
+      isExclusive: true,
+    })
+    await choice.listChoices()
 
     expect(readOptions(choice)).toStrictEqual([
-      `Lantern agent · ${WORDS.chooseModel}`,
       'Lantern agent · Meadow / Clover',
       `Orchard agent · ${WORDS.defaultModel}`,
       'Orchard agent · Pear Large',
@@ -330,7 +386,7 @@ describe('the turns of a conversation', () => {
       {
         answer: (_, options) =>
           options?.preferred?.isExclusive
-            ? { end: failWith('all_failed', 'Meadow agent: the program exited') }
+            ? { end: failWith('allFailed', 'Meadow agent: the program exited') }
             : { frames: [say('Orchard counts twelve.')] },
       },
     )
@@ -470,6 +526,26 @@ const saveWithLanternModel = async () => {
 }
 
 describe('a choice saved before a restart', () => {
+  it('restores explicit reasoning for the first turn before opening a picker', async () => {
+    const rows = [row('c-orchard', 'Orchard agent', { model: 'pear-large', reasoning: 'low' })]
+    const before = startWindow(rows)
+    await before.list.reload()
+    const tab = before.open('agent:1')
+    tab.agents!.selectReasoningLevel('high')
+    const saved = JSON.parse(JSON.stringify(before.kind.getState!(tab)))
+
+    const after = startWindow(rows)
+    const restored = after.open('agent:1', saved)
+    await after.list.reload()
+    await restored.conversation.ask('Count the trees.')
+    expect(after.calls[0]?.options?.preferred?.options).toEqual({
+      model: 'pear-large',
+      reasoning: 'high',
+    })
+    expect(restored.agents!.selected.reasoningId.value).toBe('high')
+    expect(after.open('agent:2').agents!.selected.reasoningId.value).toBe('low')
+  })
+
   it('is the connection and the model of the agent the conversation chose', async () => {
     const saved = await saveWithLanternModel()
 
@@ -498,30 +574,42 @@ describe('a choice saved before a restart', () => {
     })
   })
 
-  it('is dropped where its agent no longer lists the model, so the agent asks to choose one', async () => {
-    const saved = await saveWithLanternModel()
-
-    const after = startWindow(LANTERN_ROWS, (connectionId, field, options) =>
-      connectionId === 'c-lantern' ? [] : listOptions(connectionId, field, options),
+  it('keeps each tab selection across a restart with an empty catalog', async () => {
+    const before = startWindow(LANTERN_ROWS)
+    await before.list.reload()
+    const first = before.open('agent:1')
+    const second = before.open('agent:2')
+    await first.agents!.listChoices()
+    first.agents!.selectModel(
+      first.agents!.offered.options.value.find((one) => one.modelId === 'c-meadow|clover')!,
     )
+    second.agents!.selectModel(
+      second.agents!.offered.options.value.find((one) => one.modelId === 'pear-large')!,
+    )
+    const snapshots = [first, second].map((tab) =>
+      JSON.parse(JSON.stringify(before.kind.getState!(tab))),
+    )
+
+    let isCatalogReady = false
+    const after = startWindow(LANTERN_ROWS, (...args) =>
+      isCatalogReady ? listOptions(...args) : [],
+    )
+    const restored = snapshots.map((saved, index) => after.open(`agent:${index + 1}`, saved))
     await after.list.reload()
-    const restored = after.open('agent:1', JSON.parse(JSON.stringify(saved)))
-    await waitTask()
-    await waitTask()
-    const fresh = after.open('agent:2')
-    await restored.conversation.ask('How many clover fields?')
+    expect(restored.map((tab) => tab.agents!.selected.modelId.value)).toEqual([
+      'c-meadow|clover',
+      'pear-large',
+    ])
+    expect(restored.map((tab) => after.kind.getState!(tab))).toEqual(snapshots)
+    await restored[0]!.conversation.ask('Which model answers?')
+    expect(after.calls[0]?.options?.preferred?.options?.['model']).toBe('c-meadow|clover')
 
-    expect(restored.agents!.getChosen()).toBeNull()
-    expect(after.kind.getState!(restored)).toMatchObject({ model: null })
-    expect(fresh.agents!.getChosen()).toBeNull()
-    expect(after.calls[0]?.options?.preferred).toBeUndefined()
-    const lantern = restored.agents!.offered.options.value.find(
-      (one) => one.agentId === 'c-lantern',
-    )
-    expect(lantern?.modelTitle).toBe(WORDS.chooseModel)
+    isCatalogReady = true
+    await restored[0]!.agents!.listChoices()
+    expect(readOptions(restored[0]!.agents!)).toContain('Lantern agent · Meadow / Clover')
   })
 
-  it('is dropped where its agent is no longer listed', async () => {
+  it('uses an available agent while retaining the tab selection when its connection is missing', async () => {
     const saved = await saveWithLanternModel()
 
     const after = startWindow([row('c-orchard', 'Orchard agent', { model: 'pear-small' })])
@@ -529,7 +617,7 @@ describe('a choice saved before a restart', () => {
     const restored = after.open('agent:1', JSON.parse(JSON.stringify(saved)))
     await waitTask()
 
-    expect(restored.agents!.getChosen()).toBeNull()
+    expect(after.kind.getState!(restored)).toEqual(saved)
     expect(restored.agents!.selected.agentId.value).toBe('c-orchard')
   })
 })
@@ -548,17 +636,18 @@ describe('a model listing that fails', () => {
     await waitTask()
     const fresh = after.open('agent:2')
 
-    expect(restored.agents!.getChosen()).toStrictEqual({
+    expect(restored.agents!.persistence.getChosen()).toStrictEqual({
       agentId: 'c-lantern',
       modelId: 'c-meadow|clover',
     })
     expect(after.kind.getState!(restored)).toMatchObject({
       model: { connectionId: 'c-lantern', modelId: 'c-meadow|clover' },
     })
-    expect(fresh.agents!.getChosen()).toStrictEqual({
+    expect(fresh.agents!.persistence.getChosen()).toStrictEqual({
       agentId: 'c-lantern',
       modelId: 'c-meadow|clover',
     })
+    expect(readOptions(restored.agents!)).toContain('Lantern agent · c-meadow|clover')
     expect(restored.agents!.offered.failedAgentIds.value).toStrictEqual(['c-lantern'])
     expect(restored.agents!.offered.pendingAgentIds.value).toStrictEqual([])
   })

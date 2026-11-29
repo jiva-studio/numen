@@ -8,14 +8,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // ServiceHandler answers the tool calls of a plugin with the headers of each request.
 type ServiceHandler interface {
-	ListTools(ctx context.Context, header http.Header) (tools.Listing, error)
+	ListTools(ctx context.Context, header http.Header) (tools.ToolList, error)
 	InvokeTool(ctx context.Context, header http.Header, call tools.Call) (*tools.CallResponse, error)
 }
 
@@ -54,8 +54,8 @@ func (a *serviceAdapter) CallTool(
 }
 
 // NewServiceHandler returns the path and the handler of PluginToolService over h.
-func NewServiceHandler(h ServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	return numenv1connect.NewPluginToolServiceHandler(&serviceAdapter{h: h}, opts...)
+func NewServiceHandler(h ServiceHandler) (string, http.Handler) {
+	return numenv1connect.NewPluginToolServiceHandler(&serviceAdapter{h: h})
 }
 
 func writeEffect(effect tools.Effect) v1.ToolEffect {
@@ -68,16 +68,16 @@ func writeEffect(effect tools.Effect) v1.ToolEffect {
 	return v1.ToolEffect_TOOL_EFFECT_UNSPECIFIED
 }
 
-func writeErrorCode(code tools.ErrorCode) v1.ToolErrorCode {
+func writeErrorCode(code tools.ErrorCode) v1.ErrorCode {
 	switch code {
 	case tools.ErrorCodeUnknownTool:
-		return v1.ToolErrorCode_TOOL_ERROR_CODE_UNKNOWN_TOOL
+		return v1.ErrorCode_ERROR_CODE_NOT_FOUND
 	case tools.ErrorCodeBadArguments:
-		return v1.ToolErrorCode_TOOL_ERROR_CODE_BAD_ARGUMENTS
+		return v1.ErrorCode_ERROR_CODE_INVALID
 	case tools.ErrorCodeUnspecified:
-		return v1.ToolErrorCode_TOOL_ERROR_CODE_UNSPECIFIED
+		return v1.ErrorCode_ERROR_CODE_UNSPECIFIED
 	}
-	return v1.ToolErrorCode_TOOL_ERROR_CODE_UNSPECIFIED
+	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func writeToolInfo(t *tools.ToolInfo) *v1.PluginTool {

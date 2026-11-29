@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import { runSupport } from './runSupport'
 import { createCommandPalette, type Commands } from './palette'
+import { createPaletteSession } from './session'
 import type { Command } from '@/entities/command'
 import type { CommandTarget } from '@/shared/model/command'
 import { WORDS as windowWords } from '@/shared/ui/words'
@@ -47,11 +48,11 @@ const createSample: Command = {
 
 const createPalette = () => {
   const commands = createCommandPalette({
-    core: { names: async () => [], vaults: async () => ({ vaults: [], showing: '' }) },
+    core: { searchNames: async () => [], listVaults: async () => ({ vaults: [], showing: '' }) },
     words,
-    at: () => front,
+    getTarget: () => front,
     knows: { getTitle: () => '', getTabAt: () => null },
-    lists: { getStepGroups: () => [], previewItem: vi.fn() },
+    lists: { getStepGroups: () => [], applyItemPreview: vi.fn() },
     runs: runSupport(),
     getCommands: () => [createSample],
   })
@@ -123,11 +124,11 @@ describe('a command that arrives after the palette is made', () => {
   it('is offered from then on', () => {
     const extra = shallowRef<readonly Command[]>([])
     const commands = createCommandPalette({
-      core: { names: async () => [], vaults: async () => ({ vaults: [], showing: '' }) },
+      core: { searchNames: async () => [], listVaults: async () => ({ vaults: [], showing: '' }) },
       words,
-      at: () => front,
+      getTarget: () => front,
       knows: { getTitle: () => '', getTabAt: () => null },
-      lists: { getStepGroups: () => [], previewItem: vi.fn() },
+      lists: { getStepGroups: () => [], applyItemPreview: vi.fn() },
       runs: runSupport(),
       getCommands: () => extra.value,
     })
@@ -143,5 +144,19 @@ describe('a command that arrives after the palette is made', () => {
 
     expect(commands.palette.startCommand('create-sample', front)).toBeNull()
     expect(commands.navigation.placeholder.value).toBe('Title')
+  })
+
+  it('falls back to an empty command list and creates invocations for unlisted commands', () => {
+    const session = createPaletteSession({
+      core: { searchNames: async () => [], listVaults: async () => ({ vaults: [], showing: '' }) },
+      words,
+      getTarget: () => front,
+      knows: { getTitle: () => '', getTabAt: () => null },
+      lists: { getStepGroups: () => [], applyItemPreview: vi.fn() },
+      runs: runSupport(),
+    })
+
+    expect(session.rows.getCommands()).toStrictEqual([])
+    expect(session.invocation('unlisted', front)).toMatchObject({ id: 'unlisted' })
   })
 })

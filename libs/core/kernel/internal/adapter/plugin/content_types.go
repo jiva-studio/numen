@@ -1,14 +1,14 @@
 package plugin
 
 import (
-	"github.com/jiva-studio/numen/libs/note/domain"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/contenttypes"
 )
 
 type enabledPlugins interface {
-	listEnabledPlugins() []manifest.Discovered
+	listEnabledPlugins() []manifest.DiscoveredPlugin
 }
 
 // ContentTypes gives a file the type of its name, as the table of types says, over the enabled
@@ -44,4 +44,20 @@ func (c *ContentTypes) GetContentType(name string) domain.ContentType {
 // type the mask covers.
 func (c *ContentTypes) ListExtensions(mask domain.ContentType) []string {
 	return c.lookup.ListExtensions(c.set.listEnabledPlugins(), mask)
+}
+
+// IsTakingFile reports whether the enabled plugin takes the file at the path: a plugin whose manifest
+// declares onFilesChanged with a mask takes the types it matches, and one that declares none, or one that is not enabled, takes
+// every file.
+func (c *ContentTypes) IsTakingFile(pluginID, path string, noteTypes []domain.NoteType) bool {
+	for _, p := range c.set.listEnabledPlugins() {
+		if p.Manifest.ID == pluginID {
+			types := []domain.FileType{{Content: c.GetContentType(path)}}
+			for _, noteType := range noteTypes {
+				types = append(types, domain.FileType{Note: noteType})
+			}
+			return p.Manifest.IsTakingFileTypes(types)
+		}
+	}
+	return true
 }

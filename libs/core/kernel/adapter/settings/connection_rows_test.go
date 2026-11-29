@@ -71,7 +71,7 @@ func (w *rowsWorld) rows() *settings.ConnectionRows {
 	return settings.NewConnectionRows(settings.ConnectionRowsSource{
 		Connections: fixedConnections{{ID: workID, Name: "Work"}, {ID: homeID, Name: "Ollama"}},
 		Detected:    fixedDetection{},
-		Plugins:     func() []plugin.Info { return w.plugins },
+		ListPlugins: func() []plugin.Info { return w.plugins },
 		Declared:    declaredWithRows,
 		ReadStored:  func() (settings.File, error) { return w.stored, nil },
 		Write: func(entries []settingsdomain.Setting) error {
@@ -376,20 +376,6 @@ func TestReadRowSettingDoesNotDiscoverForAHiddenSetting(t *testing.T) {
 
 	if err != nil || setting.IsDiscovering {
 		t.Errorf("setting = %+v, %v, want no discovery", setting, err)
-	}
-}
-
-func TestListGrantsReturnsTheOperationsEachPluginIsGrantedInPluginOrder(t *testing.T) {
-	world := newRowsWorld()
-	lantern := rowsPlugin("md.numen.agents.lantern", "Lantern agent")
-	lantern.Permissions = []string{"vault:read", manifest.FormatConnectionsUse("llm.chat"), manifest.FormatConnectionsUse("llm.profile")}
-	world.plugins = append(world.plugins, lantern)
-
-	grants := world.rows().ListGrants()
-
-	want := []connection.Grant{{PluginID: "md.numen.agents.lantern", PluginName: "Lantern agent", Operations: []string{"llm.chat", "llm.profile"}}}
-	if !reflect.DeepEqual(grants, want) {
-		t.Errorf("grants = %+v, want %+v", grants, want)
 	}
 }
 

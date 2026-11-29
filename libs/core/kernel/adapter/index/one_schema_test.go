@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,7 +18,7 @@ import (
 
 // expectedVersion is the schema version of this build. 10 is what the build before the collapse left,
 // and an index of that build is not readable by this one.
-const expectedVersion = 1
+const expectedVersion = 7
 
 type catalogEntry struct{ kind, name, body string }
 
@@ -59,7 +60,7 @@ func getUserVersion(ctx context.Context, t *testing.T, db *sql.DB) int {
 
 func openRawDB(t *testing.T, path string) *sql.DB {
 	t.Helper()
-	raw, err := sql.Open("sqlite", dsn(path, settings{synchronous: shipped}))
+	raw, err := sql.Open("sqlite", buildDSN(path, settings{synchronous: shipped}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +110,7 @@ func TestAFreshIndexHasExactlyTheRecordedSchema(t *testing.T) {
 	}
 }
 
-func TestTheMigrationFolderHasOneFileNamedForTheIndexVersion(t *testing.T) {
+func TestTheMigrationFolderStartsAtTheFirstVersionAndEndsAtTheIndexVersion(t *testing.T) {
 	entries, err := os.ReadDir("migration")
 	if err != nil {
 		t.Fatal(err)
@@ -118,11 +119,14 @@ func TestTheMigrationFolderHasOneFileNamedForTheIndexVersion(t *testing.T) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	if len(names) != 1 {
-		t.Fatalf("the folder migration holds %v, want one file", names)
+	if len(names) == 0 {
+		t.Fatal("the folder migration holds no file")
 	}
-	if want := fmt.Sprintf("%04d_", expectedVersion); !strings.HasPrefix(names[0], want) {
-		t.Errorf("the file %s is not numbered %s", names[0], want)
+	if !strings.HasPrefix(names[0], "0001_") {
+		t.Errorf("the first file %s is not numbered 0001", names[0])
+	}
+	if want := fmt.Sprintf("%04d_", expectedVersion); !strings.HasPrefix(names[len(names)-1], want) {
+		t.Errorf("the last file %s is not numbered %s", names[len(names)-1], want)
 	}
 }
 
@@ -158,16 +162,16 @@ func TestAnIndexOfTheCurrentBuildIsOpenedAndUsedAsItIs(t *testing.T) {
 	}
 }
 
-func TestAnIndexOfAnotherVersionIsBuiltAgain(t *testing.T) {
+func TestAnIndexOfANewerVersionIsRefusedAndLeftUntouched(t *testing.T) {
 	ctx := t.Context()
 
-	for _, version := range []int{2, 10, 110} {
+	for _, version := range []int{expectedVersion + 1, 10, 110} {
 		t.Run(fmt.Sprintf("version %d", version), func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "index.db")
 			raw := openRawDB(t, path)
 			for _, statement := range []string{
-				`CREATE TABLE old_marker_rows (marker TEXT)`,
-				`INSERT INTO old_marker_rows VALUES ('01OLDMARKER')`,
+				`CREATE TABLE newer_marker_rows (marker TEXT)`,
+				`INSERT INTO newer_marker_rows VALUES ('01NEWERMARKER')`,
 				fmt.Sprintf("PRAGMA user_version = %d", version),
 			} {
 				if _, err := raw.ExecContext(ctx, statement); err != nil {
@@ -177,21 +181,23 @@ func TestAnIndexOfAnotherVersionIsBuiltAgain(t *testing.T) {
 			if err := raw.Close(); err != nil {
 				t.Fatal(err)
 			}
+			before := hashFile(t, path)
 
 			db, err := Open(ctx, path)
-			if err != nil {
-				t.Fatalf("an index of version %d was not rebuilt: %v", version, err)
+			if err == nil {
+				testsupport.Close(t, db)
+				t.Fatal("an index of a newer version was opened")
 			}
-			defer testsupport.Close(t, db)
-			if v := getUserVersion(ctx, t, db.write); v != expectedVersion {
-				t.Errorf("the index is at version %d, want %d", v, expectedVersion)
+			var newer *NewerIndexError
+			if !errors.As(err, &newer) {
+				t.Fatalf("the error is %v, want a NewerIndexError", err)
 			}
-			var old int
-			if err := db.write.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE name = 'old_marker_rows'`).Scan(&old); err != nil {
-				t.Fatal(err)
+			if newer.Found != version || newer.Supported != expectedVersion {
+				t.Errorf("the error carries found %d and supported %d, want %d and %d",
+					newer.Found, newer.Supported, version, expectedVersion)
 			}
-			if old != 0 {
-				t.Error("a table of the old index is still there")
+			if hashFile(t, path) != before {
+				t.Error("the index file changed")
 			}
 		})
 	}

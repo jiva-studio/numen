@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf'
 import type { ConnectionCallOptions, ConnectionError, ConnectionHost } from '../../connections'
-import type { Result } from '../../result'
+import type { Result } from '@numen/result'
 import {
   chat,
   ChatFinishSchema,
@@ -14,6 +14,7 @@ import {
   EmbedResultSchema,
   FinishReason,
   getProfile,
+  OPERATION_RERANK,
   ProfileSchema,
 } from './index'
 
@@ -41,7 +42,7 @@ const createHost = (
 }
 
 const failure: ConnectionError = {
-  error: 'all_failed',
+  error: 'allFailed',
   message: 'Ollama: unavailable',
   failures: [{ connectionName: 'Ollama', reason: 'unavailable', code: 'unavailable' }],
 }
@@ -88,6 +89,10 @@ describe('the llm contract', () => {
     const { host } = createHost([], { ok: true, value: result })
 
     await expect(embed(host, { texts: ['quay', 'jetty'] })).rejects.toThrow('1 vectors for 2 texts')
+  })
+
+  it('names the rerank operation as the Go contract does', () => {
+    expect(OPERATION_RERANK).toBe('llm.rerank')
   })
 
   it('asks the profile in the background', async () => {

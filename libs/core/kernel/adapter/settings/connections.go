@@ -10,10 +10,8 @@ import (
 	"os"
 	"reflect"
 	"slices"
-	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 // keyConnections is the key of the section of the file that lists the connections. It is no plugin
@@ -77,54 +75,21 @@ func newConnectionEntries(connections []connection.Connection) []connectionEntry
 	return entries
 }
 
-// DropInvalidConnections leaves out of force each connection with a bad or repeated id, a bad name
-// or one repeated ignoring case, a type id without a plugin id and a local id, or a revision below
-// 1, with a notice each. A type that is not installed and a field the type does not declare are not
-// invalid. The file on disk is not touched.
+// DropInvalidConnections leaves out of force each connection that connection.FilterValid rejects, with a
+// notice each. The file on disk is not touched.
 func (f *File) DropInvalidConnections() {
-	var kept []connection.Connection
-	seenIDs := map[string]bool{}
-	seenNames := map[string]bool{}
-	for _, one := range f.Connections {
-		if reason := getConnectionIssue(one, seenIDs, seenNames); reason != "" {
-			f.AddNotice(fmt.Sprintf("numen.json: connection %q: %s; the connection is ignored", one.ID, reason))
-			continue
-		}
-		seenIDs[one.ID] = true
-		seenNames[strings.ToLower(one.Name)] = true
-		kept = append(kept, one)
+	kept, rejections := connection.FilterValid(f.Connections)
+	for _, one := range rejections {
+		f.AddNotice(fmt.Sprintf("numen.json: connection %q: %s; the connection is ignored", one.ID, one.Reason))
 	}
 	f.Connections = kept
-}
-
-func getConnectionIssue(one connection.Connection, seenIDs, seenNames map[string]bool) string {
-	switch {
-	case !connection.IsValidID(one.ID):
-		return "the id has the wrong shape"
-	case seenIDs[one.ID]:
-		return "the id is used twice"
-	case !connection.IsValidName(one.Name):
-		return "the name has the wrong shape"
-	case seenNames[strings.ToLower(one.Name)]:
-		return "the name is used twice"
-	case !isValidTypeID(one.TypeID):
-		return "the type has the wrong shape"
-	case one.Revision < 1:
-		return "the revision is below 1"
-	}
-	return ""
-}
-
-func isValidTypeID(typeID string) bool {
-	_, _, isValid := manifest.SplitConnectionTypeID(typeID)
-	return isValid
 }
 
 // ChangeConnections reads the connections section of the file, applies change and writes the section
 // back, all under one hold of the lock. The rest of the file is kept byte for byte. Nothing is
 // written where change fails or leaves the list as it was.
 func (f *Files) ChangeConnections(path string, change func([]connection.Connection) ([]connection.Connection, error)) error {
-	return f.run(path, func(path string) error {
+	_, err := f.run(path, func(path string) error {
 		raw, err := os.ReadFile(path)
 		if errors.Is(err, fs.ErrNotExist) {
 			raw = []byte("{}\n")
@@ -152,6 +117,7 @@ func (f *Files) ChangeConnections(path string, change func([]connection.Connecti
 		}
 		return writeFileAtomically(path, patched)
 	})
+	return err
 }
 
 // WriteConnectionsJSON is the connections section as the file lays it out.
@@ -165,16 +131,16 @@ func (f *File) WriteConnectionsJSON() (string, error) {
 
 // ConnectionRepository is the list of connections in the settings file.
 type ConnectionRepository struct {
-	files   *Files
-	path    func() (string, error)
-	read    func() (File, error)
-	changed func()
+	files        *Files
+	getPath      func() (string, error)
+	read         func() (File, error)
+	handleChange func()
 }
 
 // NewConnectionRepository returns the list of connections in the file at path. read answers the
 // settings as they are in force, and changed is called after each write.
-func NewConnectionRepository(files *Files, path func() (string, error), read func() (File, error), changed func()) *ConnectionRepository {
-	return &ConnectionRepository{files: files, path: path, read: read, changed: changed}
+func NewConnectionRepository(files *Files, getPath func() (string, error), read func() (File, error), handleChange func()) *ConnectionRepository {
+	return &ConnectionRepository{files: files, getPath: getPath, read: read, handleChange: handleChange}
 }
 
 // ListConnections returns the valid connections of the file in list order.
@@ -189,14 +155,14 @@ func (r *ConnectionRepository) ListConnections() ([]connection.Connection, error
 // ChangeConnections reads the connections section, applies change and writes it back under the lock
 // of the settings file, and delivers the change to the readers of the setting-changed event.
 func (r *ConnectionRepository) ChangeConnections(change func([]connection.Connection) ([]connection.Connection, error)) error {
-	path, err := r.path()
+	path, err := r.getPath()
 	if err != nil {
 		return err
 	}
 	if err := r.files.ChangeConnections(path, change); err != nil {
 		return err
 	}
-	r.changed()
+	r.handleChange()
 	return nil
 }
 

@@ -8,10 +8,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/command"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 )
@@ -28,46 +29,46 @@ func (v *versionItems) DeleteVersion(_ context.Context, _ domain.Vault, path str
 	return nil
 }
 
-func TestListCommandItems_OfDeleteTextIsEveryVersionOfTheFile(t *testing.T) {
-	list := listItemsOfOne(t, newItemsHandler(&versionItems{}), "", "app:version.delete", "talks/a.mp3")
+func TestListVersionItems_OfDeleteTextIsEveryVersionOfTheFile(t *testing.T) {
+	list := listVersionItems(t, newItemsHandler(&versionItems{}), "talks/a.mp3")
 
 	var titles []string
 	for _, one := range list.GetItems() {
 		titles = append(titles, one.GetId()+" "+one.GetTitle())
 	}
 	want := []string{"org.example.ears/ears transcript (current)", "org.example.viewer/edit-1 transcript"}
-	if list.GetError() != v1.CommandErrorCode_COMMAND_ERROR_CODE_UNSPECIFIED || !reflect.DeepEqual(titles, want) {
+	if list.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || !reflect.DeepEqual(titles, want) {
 		t.Errorf("got %v %v, want %v", list.GetError(), titles, want)
 	}
 }
 
-func TestRunPluginCommand_OfDeleteTextDeletesTheVersionPicked(t *testing.T) {
+func TestDeleteVersion_OfDeleteTextDeletesTheVersionPicked(t *testing.T) {
 	items := &versionItems{}
 
-	res, err := newItemsHandler(items).RunPluginCommand(t.Context(), connect.NewRequest(&v1.RunPluginCommandRequest{
-		Command: "app:version.delete", Path: "talks/a.mp3", ItemId: "org.example.viewer/edit-1",
+	res, err := newItemsHandler(items).DeleteVersion(t.Context(), connect.NewRequest(&v1.DeleteVersionRequest{
+		Path: "talks/a.mp3", VersionId: "org.example.viewer/edit-1",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if res.Msg.GetError() != v1.CommandErrorCode_COMMAND_ERROR_CODE_UNSPECIFIED ||
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED ||
 		!reflect.DeepEqual(items.deleted, []string{"talks/a.mp3 org.example.viewer/edit-1"}) {
 		t.Errorf("got %v, deleted %v", res.Msg.GetError(), items.deleted)
 	}
 }
 
-func TestRunPluginCommand_OfDeleteTextNeedsAnItem(t *testing.T) {
+func TestDeleteVersion_OfDeleteTextNeedsAnItem(t *testing.T) {
 	items := &versionItems{}
 
-	res, err := newItemsHandler(items).RunPluginCommand(t.Context(), connect.NewRequest(&v1.RunPluginCommandRequest{
-		Command: "app:version.delete", Path: "talks/a.mp3",
+	res, err := newItemsHandler(items).DeleteVersion(t.Context(), connect.NewRequest(&v1.DeleteVersionRequest{
+		Path: "talks/a.mp3",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if res.Msg.GetError() != v1.CommandErrorCode_COMMAND_ERROR_CODE_BAD_ARGUMENTS || len(items.deleted) != 0 {
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INVALID || len(items.deleted) != 0 {
 		t.Errorf("got %v, deleted %v", res.Msg.GetError(), items.deleted)
 	}
 }
@@ -92,10 +93,10 @@ func (namingPlugins) GetParts(pluginID string) plugin.Parts {
 	return plugin.Parts{Name: "Transcription", TextKinds: map[string]string{"transcript": "Transcript"}}
 }
 
-func TestListCommandItems_OfDeleteTextNamesAVersionByItsDeclaredKindAndDetailsItsPluginAndDate(t *testing.T) {
-	handler := newHandler(newScenarios(namingPlugins{}, namingPlugins{}, fileTypes{}, nil, nil).withVersions(&namedVersions{}))
+func TestListVersionItems_OfDeleteTextNamesAVersionByItsDeclaredKindAndDetailsItsPluginAndDate(t *testing.T) {
+	handler := newHandler(newUseCases(namingPlugins{}, namingPlugins{}, fileTypes{}, nil).withVersions(&namedVersions{}))
 
-	list := listItemsOfOne(t, handler, "", "app:version.delete", "talks/a.mp3")
+	list := listVersionItems(t, handler, "talks/a.mp3")
 
 	var got [][2]string
 	for _, one := range list.GetItems() {
@@ -105,4 +106,13 @@ func TestListCommandItems_OfDeleteTextNamesAVersionByItsDeclaredKindAndDetailsIt
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
+}
+
+func listVersionItems(t *testing.T, handler *command.Handler, path string) *v1.ListVersionItemsResponse {
+	t.Helper()
+	res, err := handler.ListVersionItems(t.Context(), connect.NewRequest(&v1.ListVersionItemsRequest{Path: path}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Msg
 }

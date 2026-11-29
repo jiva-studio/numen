@@ -17,10 +17,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
@@ -28,14 +24,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/plugintest"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
-)
-
-// The bridge is the search source the core works through, and makes the vectors of queries for calibration.
-var (
-	_ searchsourceport.WatchedSource = (*sourcebridge.Source)(nil)
-	_ searchsourceport.QueryEmbedder = (*sourcebridge.Source)(nil)
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // noConnection is the sentence a plugin answers while its settings name no connection.
@@ -57,7 +48,7 @@ type mockSourceServer struct {
 	mu      sync.Mutex
 	asked   []string
 	places  []*v1.SearchPlace
-	queries []*v1.SearchSourceServiceSearchPassagesRequest
+	queries []*v1.SearchSourceServiceSearchChunksRequest
 }
 
 func (s *mockSourceServer) DescribeSearchSource(
@@ -128,21 +119,21 @@ func (s *mockSourceServer) EmbedQueries(
 	return connect.NewResponse(&v1.EmbedQueriesResponse{Vectors: vectors}), nil
 }
 
-func (s *mockSourceServer) SearchPassages(
+func (s *mockSourceServer) SearchChunks(
 	_ context.Context,
-	req *connect.Request[v1.SearchSourceServiceSearchPassagesRequest],
-) (*connect.Response[v1.SearchSourceServiceSearchPassagesResponse], error) {
+	req *connect.Request[v1.SearchSourceServiceSearchChunksRequest],
+) (*connect.Response[v1.SearchSourceServiceSearchChunksResponse], error) {
 	s.mu.Lock()
 	s.queries = append(s.queries, req.Msg)
 	s.mu.Unlock()
-	return connect.NewResponse(&v1.SearchSourceServiceSearchPassagesResponse{Matches: []*v1.ChunkMatch{
+	return connect.NewResponse(&v1.SearchSourceServiceSearchChunksResponse{Matches: []*v1.ChunkMatch{
 		{ChunkId: "41", Score: 0.9}, {ChunkId: "7", Score: 0.6},
 	}}), nil
 }
 
 func TestOpenSourceBridgeNoPlugin(t *testing.T) {
-	host := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor", t.TempDir())
-	if err := host.Discovery.Discover(); err != nil {
+	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", t.TempDir())
+	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -156,7 +147,7 @@ func TestOpenSourceBridgeNoPlugin(t *testing.T) {
 	}
 }
 
-func startSource(t *testing.T, mockServer *mockSourceServer) *container.PluginRoles {
+func startSource(t *testing.T, mockServer *mockSourceServer) *pluginhost.Host {
 	t.Helper()
 	mux := http.NewServeMux()
 	wiretest.HandlePluginLifecycle(mux)
@@ -176,17 +167,17 @@ func startSource(t *testing.T, mockServer *mockSourceServer) *container.PluginRo
 		"version": "1.0.0",
 		"capabilities": ["search.source"],
 		"targets": ["desktop.editor"],
-		"services": ["numen.v1.SearchSourceService"], "backend": {"entrypoint": "bin/embeddings"}
+		"backend": {"entrypoint": "bin/embeddings"}
 	}`
 	if err := os.WriteFile(filepath.Join(pDir, "manifest.json"), []byte(manifestText), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor", tmp)
-	if err := host.Discovery.Discover(); err != nil {
+	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", tmp)
+	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
 	cmd := wiretest.StartSleepProcess(t)
-	host.Processes.SetLauncher(func(_ context.Context, _ manifest.Discovered, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		r := strings.NewReader(fmt.Sprintf("NUMEN_READY port=%d\n", serverPort))
 		return cmd.Process, io.NopCloser(r), nil
 	})
@@ -277,9 +268,9 @@ func TestTheBridgeSendsTheTextsAndTheQueriesToTheSource(t *testing.T) {
 	if _, err := bridge.EmbedQueries(ctx, []string{"a question"}); err != nil {
 		t.Fatalf("EmbedQueries failed: %v", err)
 	}
-	matches, err := bridge.SearchPassages(ctx, place, searchsource.Query{Text: "entropy", Limit: 5, Floor: 0.4, PathPrefix: "books/"})
+	matches, err := bridge.SearchChunks(ctx, place, searchsource.Query{Text: "entropy", Limit: 5, Floor: 0.4, PathPrefix: "books/"})
 	if err != nil {
-		t.Fatalf("SearchPassages failed: %v", err)
+		t.Fatalf("SearchChunks failed: %v", err)
 	}
 	if want := []searchsource.Match{{ChunkID: "41", Score: 0.9}, {ChunkID: "7", Score: 0.6}}; !slices.Equal(matches, want) {
 		t.Errorf("matches %v, want %v", matches, want)
@@ -326,7 +317,7 @@ func TestTheDescriptionIsAQuestionAndASearchIsAUse(t *testing.T) {
 		t.Errorf("the description took %d question leases and returned %d, want one", asked, released)
 	}
 
-	if _, err := bridge.SearchPassages(t.Context(), searchsource.Place{}, searchsource.Query{Text: "tides of the inner sea"}); err != nil {
+	if _, err := bridge.SearchChunks(t.Context(), searchsource.Place{}, searchsource.Query{Text: "tides of the inner sea"}); err != nil {
 		t.Fatal(err)
 	}
 	if asked := host.QuestionsAcquired.Load(); asked != 1 || host.Acquired.Load() != 2 {

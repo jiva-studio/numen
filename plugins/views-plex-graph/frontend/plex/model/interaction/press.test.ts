@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { useNodePress, type NodePressProps, type NodePressReport } from './press'
 import { byDoubleClick } from './destination'
-import type { ReachSite, ReachStrategy } from './reachStrategy'
+import type { ReachStrategy } from './reachStrategy'
 import type { GestureRole, PlacedNode, Position } from '../../lib/node'
 
 const NODE: PlacedNode = {
@@ -25,9 +25,9 @@ function createPress(gestureRole: GestureRole = 'open', middle: Position | null 
     activate: vi.fn<NodePressReport['activate']>(),
     show: vi.fn<NodePressReport['show']>(),
     reach: vi.fn<NodePressReport['reach']>(),
-    menu: vi.fn<NodePressReport['menu']>(),
+    openMenu: vi.fn<NodePressReport['openMenu']>(),
   }
-  let site!: ReachSite
+  let site!: Parameters<ReachStrategy['listeners']>[0]
   const reaching: ReachStrategy = {
     hasHandle: false,
     listeners: (provided) => {
@@ -73,7 +73,7 @@ describe('the menu key', () => {
     const { press, response } = createPress()
     const event = key('ContextMenu')
     press.handlers.onKeyDown(event)
-    expect(response.menu).toHaveBeenCalledWith({ x: 5, y: 7 }, 'keyboard')
+    expect(response.openMenu).toHaveBeenCalledWith({ x: 5, y: 7 }, 'keyboard')
     expect(event.defaultPrevented).toBe(true)
   })
 
@@ -81,7 +81,7 @@ describe('the menu key', () => {
     const { press, response } = createPress('open', null)
     const event = key('ContextMenu')
     press.handlers.onKeyDown(event)
-    expect(response.menu).not.toHaveBeenCalled()
+    expect(response.openMenu).not.toHaveBeenCalled()
     expect(event.defaultPrevented).toBe(true)
   })
 
@@ -89,7 +89,7 @@ describe('the menu key', () => {
     const { press, response } = createPress('ghost')
     const event = key('ContextMenu')
     press.handlers.onKeyDown(event)
-    expect(response.menu).not.toHaveBeenCalled()
+    expect(response.openMenu).not.toHaveBeenCalled()
     expect(event.defaultPrevented).toBe(false)
   })
 })

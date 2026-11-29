@@ -2,18 +2,17 @@ package cards
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	pathpkg "path"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/edit"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/ulid"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/note"
 )
 
 // The two frontmatter keys written when a deck or a card model is created: the
@@ -30,15 +29,16 @@ const (
 // any card is written into it.
 type Create struct {
 	writers ports.VaultWriters
-	index   note.IndexUpdater
+	index   edit.IndexUpdater
 	now     ports.Clock
+	entropy ports.Entropy
 }
 
-// NewCreate is what a deck, a card model or a preset is made through: the vault it
-// is written into, what updates the index for the new file, and what time
-// it is.
-func NewCreate(writers ports.VaultWriters, index note.IndexUpdater, now ports.Clock) Create {
-	return Create{writers: writers, index: index, now: now}
+// NewCreate is what a deck, a card model or a preset is made through: the vault it is written
+// into, what updates the index for the new file, what time it is, and the entropy of its
+// identifier.
+func NewCreate(writers ports.VaultWriters, index edit.IndexUpdater, now ports.Clock, entropy ports.Entropy) Create {
+	return Create{writers: writers, index: index, now: now, entropy: entropy}
 }
 
 // New is what to make.
@@ -57,7 +57,7 @@ type CreateNoteResult struct {
 	Title string
 }
 
-func (u Create) Deck(ctx context.Context, v domain.Vault, in New) (CreateNoteResult, error) {
+func (u Create) CreateDeck(ctx context.Context, v domain.Vault, in New) (CreateNoteResult, error) {
 	in.Fields = nil
 	return u.make(ctx, v, format.TypeDeck, in)
 }
@@ -66,45 +66,45 @@ func (u Create) Deck(ctx context.Context, v domain.Vault, in New) (CreateNoteRes
 // first field is the field a card of the card model is named by.
 var ErrNoFields = errors.New("a card model declares at least one field")
 
-// CardModel makes a card model declaring the fields it was given, with its templates laid
+// CreateCardModel makes a card model declaring the fields it was given, with its templates laid
 // down as its body.
-func (u Create) CardModel(ctx context.Context, v domain.Vault, in New) (CreateNoteResult, error) {
+func (u Create) CreateCardModel(ctx context.Context, v domain.Vault, in New) (CreateNoteResult, error) {
 	if len(in.Fields) == 0 {
 		return CreateNoteResult{}, fmt.Errorf("%w: %q was given none", ErrNoFields, in.Title)
 	}
 	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_DECREMENT reason="Slice length is never negative; empty templates generate an empty body identical to the zero value."
 	if len(in.Templates) > 0 {
-		body, err := format.CardModelBody("", in.Templates, "")
+		body, err := format.BuildCardModelBody("", in.Templates, "")
 		// gomutants:disable-next-line BRANCH_IF reason="CardModelBody on an empty in-memory preamble does not fail."
 		if err != nil {
 			return CreateNoteResult{}, err
 		}
-		if len(body) > note.MaxBytes {
+		if len(body) > edit.MaxBytes {
 			return CreateNoteResult{}, fmt.Errorf(
-				"a card model of %d bytes is more than this writes at once, which is %d", len(body), note.MaxBytes)
+				"a card model of %d bytes is more than this writes at once, which is %d", len(body), edit.MaxBytes)
 		}
 		in.Body = body
 	}
 	return u.make(ctx, v, format.TypeCardModel, in)
 }
 
-// Preset creates a preset with none of its settings written. A setting absent
+// CreatePreset creates a preset with none of its settings written. A setting absent
 // from the file takes its default until the user changes it.
-func (u Create) Preset(ctx context.Context, v domain.Vault, in New) (CreateNoteResult, error) {
+func (u Create) CreatePreset(ctx context.Context, v domain.Vault, in New) (CreateNoteResult, error) {
 	in.Fields = nil
 	return u.make(ctx, v, format.TypePreset, in)
 }
 
 func (u Create) make(ctx context.Context, v domain.Vault, kind domain.NoteType, in New) (CreateNoteResult, error) {
 	title := strings.TrimSpace(in.Title)
-	name, exact, err := domain.Filename(title)
+	name, exact, err := domain.CreateFilename(title)
 	if err != nil {
 		return CreateNoteResult{}, err
 	}
 	path := pathpkg.Join(in.Path, name+domain.NoteExtension)
 
-	identifier, err := ulid.NewGenerator(rand.Reader).NewID(u.now.Now())
-	// gomutants:disable-next-line BRANCH_IF reason="crypto/rand.Reader does not fail in normal execution."
+	identifier, err := ulid.NewGenerator(format.NewEntropyReader(u.entropy)).NewID(u.now.Now())
+	// gomutants:disable-next-line BRANCH_IF reason="The entropy of the machine does not fail."
 	if err != nil {
 		return CreateNoteResult{}, err
 	}
@@ -146,5 +146,5 @@ func (u Create) make(ctx context.Context, v domain.Vault, kind domain.NoteType, 
 	if u.index == nil {
 		return made, nil
 	}
-	return made, note.WrapIndexOutdated(u.index(ctx, v, []string{path}), path)
+	return made, edit.WrapIndexOutdated(u.index(ctx, v, []string{path}), path)
 }

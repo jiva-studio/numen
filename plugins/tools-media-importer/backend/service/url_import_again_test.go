@@ -16,7 +16,11 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/random"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/webpage"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/queuetest"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
 )
@@ -33,7 +37,7 @@ type revisedSites struct {
 	fetchErr error
 }
 
-func (s *revisedSites) GetText(ctx context.Context, address string, want download.PreferredCaptions) (download.Text, error) {
+func (s *revisedSites) GetText(ctx context.Context, address string, want fetch.PreferredCaptions) (fetch.Text, error) {
 	text, err := s.fakeSites.GetText(ctx, address, want)
 	if err != nil || address != articleAddress {
 		return text, err
@@ -42,7 +46,7 @@ func (s *revisedSites) GetText(ctx context.Context, address string, want downloa
 	defer s.mu.Unlock()
 	s.fetches++
 	if s.fetches > 1 && s.fetchErr != nil {
-		return download.Text{}, s.fetchErr
+		return fetch.Text{}, s.fetchErr
 	}
 	if s.fetches > 1 {
 		text.Prose = revisedProse
@@ -64,20 +68,22 @@ func newRefetchFixture(t *testing.T, fetchErr error) *importFixture {
 	texts := hosttest.NewTexts(vault.Vault().ID, PluginID)
 	texts.SetStore(PluginID, store)
 	sites := &revisedSites{fakeSites: fakeSites{video: download.NewMock(webpage.New()), release: release}, fetchErr: fetchErr}
+	tasks := queuetest.NewLog()
 	hosted := link.Host{
-		Vaults: textVault{Vault: vault, texts: texts, all: map[domain.VaultID]*hosttest.Texts{"Mills": texts}}.vaults(),
-		Store:  foldersOf(vault), Texts: textsOf(texts), Queue: hosttest.NewQueue(),
-		Clock: newFakeClock(time.Unix(1_700_000_000, 0)),
+		GetVault: textVault{Vault: vault, texts: texts, all: map[domain.VaultID]*hosttest.Texts{"Mills": texts}}.vaults(),
+		Store:    foldersOf(vault), GetTexts: textsOf(texts), Queue: tasks,
+		Clock:   newFakeClock(time.Unix(1_700_000_000, 0)),
+		Entropy: random.Entropy{},
 	}
 	links := link.New(hosted,
-		func() link.Fetcher { return sites },
-		func() link.Settings { return link.Settings{IsAutomatic: true} })
+		func() ports.Fetcher { return sites },
+		func() fetch.Settings { return fetch.Settings{IsAutomatic: true} })
 	t.Cleanup(links.Close)
-	registry, err := NewTools(links).Registry()
+	registry, err := NewTools(links).BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &importFixture{vault: vault, store: store, texts: texts, links: links, registry: registry}
+	return &importFixture{vault: vault, store: store, texts: texts, tasks: tasks, registry: registry}
 }
 
 func readLiveText(t *testing.T, texts *hosttest.Texts, filePath string) string {
@@ -116,7 +122,7 @@ func readNoteID(filePath, content string) string {
 func TestURLImportOfSameAddressToSameFolderUpdatesLinkNote(t *testing.T) {
 	s := newRevisedFixture(t)
 	first := s.importURL(t, "Mills", importArguments{URL: articleAddress, Folder: "sources"})
-	before, isThere := s.vault.Content(first.Path)
+	before, isThere := s.vault.ReadContent(first.Path)
 	if !isThere {
 		t.Fatalf("the first import made no note at %s", first.Path)
 	}
@@ -136,7 +142,7 @@ func TestURLImportOfSameAddressToSameFolderUpdatesLinkNote(t *testing.T) {
 	if second.Title != first.Title || second.Producer != first.Producer || second.Error != "" {
 		t.Errorf("the second import returned %+v, want the title and the producer of the first %+v and no error", second, first)
 	}
-	after, isKept := s.vault.Content(first.Path)
+	after, isKept := s.vault.ReadContent(first.Path)
 	if !isKept || after != before {
 		t.Errorf("the note %s reads %q after the second import, want it unchanged as %q", first.Path, after, before)
 	}
@@ -183,7 +189,7 @@ func TestURLImportOntoFileThatIsNotItsLinkNoteIsRejected(t *testing.T) {
 			probe := s.importURL(t, "Mills", importArguments{URL: articleAddress, Folder: "probe"})
 			targetPath := path.Join("desk", path.Base(probe.Path))
 			s.vault.Remove(probe.Path)
-			s.vault.File(targetPath, content)
+			s.vault.WriteFile(targetPath, content)
 
 			res := s.callImport(t, "Mills", importArguments{URL: articleAddress, Folder: "desk"})
 
@@ -193,7 +199,7 @@ func TestURLImportOntoFileThatIsNotItsLinkNoteIsRejected(t *testing.T) {
 			if text := res.GetResult().GetText(); !strings.Contains(text, targetPath) {
 				t.Errorf("the error %q does not name the path %s", text, targetPath)
 			}
-			if after, _ := s.vault.Content(targetPath); after != content {
+			if after, _ := s.vault.ReadContent(targetPath); after != content {
 				t.Errorf("%s reads %q after the rejected import, want it unchanged as %q", targetPath, after, content)
 			}
 		})

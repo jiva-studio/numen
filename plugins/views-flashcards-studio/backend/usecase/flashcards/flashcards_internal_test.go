@@ -13,10 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
@@ -56,7 +57,7 @@ type stubLinkQueries struct {
 	backlinks    map[string][]domain.ResolvedLink
 }
 
-func (s stubLinkQueries) GetLinks(_ context.Context, _ domain.VaultID, path string) ([]domain.ResolvedLink, error) {
+func (s stubLinkQueries) ListLinks(_ context.Context, _ domain.VaultID, path string) ([]domain.ResolvedLink, error) {
 	if s.linksErr != nil {
 		return nil, s.linksErr
 	}
@@ -67,7 +68,7 @@ func (s stubLinkQueries) ResolveLinks(context.Context, domain.VaultID, string, [
 	return nil, nil
 }
 
-func (s stubLinkQueries) GetBacklinks(_ context.Context, _ domain.VaultID, path string) ([]domain.ResolvedLink, error) {
+func (s stubLinkQueries) ListBacklinks(_ context.Context, _ domain.VaultID, path string) ([]domain.ResolvedLink, error) {
 	if s.backlinksErr != nil {
 		return nil, s.backlinksErr
 	}
@@ -91,7 +92,7 @@ func (s stubNoteQueries) Has(_ context.Context, _ domain.VaultID) (bool, error) 
 	return s.has, s.hasErr
 }
 
-func (s stubNoteQueries) GetPathsOfType(
+func (s stubNoteQueries) ListPathsOfType(
 	_ context.Context, _ domain.VaultID, kind domain.NoteType,
 ) ([]string, error) {
 	if err := s.pathsErr[kind]; err != nil {
@@ -118,7 +119,7 @@ func (s stubNoteQueries) GetTypes(
 	return s.types, nil
 }
 
-func (s stubNoteQueries) GetNamedPaths(
+func (s stubNoteQueries) ListNamedPaths(
 	_ context.Context, _ domain.VaultID, name string,
 ) ([]string, error) {
 	if s.namesErr != nil {
@@ -136,7 +137,7 @@ type stubProblemQueries struct {
 	problems []domain.VaultProblem
 }
 
-func (s stubProblemQueries) GetParseProblems(_ context.Context, _ domain.VaultID) ([]domain.VaultProblem, error) {
+func (s stubProblemQueries) ListParseProblems(_ context.Context, _ domain.VaultID) ([]domain.VaultProblem, error) {
 	return s.problems, s.err
 }
 
@@ -217,17 +218,17 @@ func TestBudgetInternals(t *testing.T) {
 	day := review.Day{Starts: 0, In: time.UTC}
 
 	errLinks := errors.New("links failed")
-	readsErr := presets.New(presets.Config{Links: stubLinkQueries{linksErr: errLinks}}).OpenReads()
+	readsErr := presets.NewOpenReads(presets.Config{Links: stubLinkQueries{linksErr: errLinks}}).Execute()
 	c1 := ReviewCard{ID: review.CardID{Card: "c1", Template: "T"}, Deck: "decks/A.md"}
 	c2 := ReviewCard{ID: review.CardID{Card: "c2", Template: "T"}, Deck: "decks/B.md"}
 	if _, err := getBudgets(ctx, v, budgetInputs{
-		reads:       readsErr,
-		day:         day,
-		reviewCards: []ReviewCard{c1},
-		schedules:   map[review.CardID]review.Schedule{},
-		delta:       review.NewFSRS(),
-		pos:         newSchedulerAt,
-		now:         now,
+		reads:        readsErr,
+		day:          day,
+		reviewCards:  []ReviewCard{c1},
+		schedules:    map[review.CardID]review.Schedule{},
+		delta:        review.NewFSRS(),
+		getScheduler: newSchedulerAt,
+		now:          now,
 	}); !errors.Is(err, errLinks) {
 		t.Fatalf("expected links error from getBudgets, got %v", err)
 	}
@@ -237,7 +238,7 @@ func TestBudgetInternals(t *testing.T) {
 		"decks/A.md":    "---\ntype: deck\nlinks:\n  - to: DatePreset\n    role: ref\n    type: preset\n---\n",
 		"decks/B.md":    "---\ntype: deck\nlinks:\n  - to: DatePreset\n    role: ref\n    type: preset\n---\n",
 	})
-	deckPresets := presets.New(presets.Config{
+	deckPresets := presets.NewOpenReads(presets.Config{
 		Readers: env.Ports.Readers,
 		Writers: env.Ports.Writers,
 		Links:   env.Queries,
@@ -247,13 +248,13 @@ func TestBudgetInternals(t *testing.T) {
 		Day:     day,
 	})
 	b, err := getBudgets(ctx, env.Vault, budgetInputs{
-		reads:       deckPresets.OpenReads(),
-		day:         day,
-		reviewCards: []ReviewCard{c1, c2},
-		schedules:   map[review.CardID]review.Schedule{},
-		delta:       review.NewFSRS(),
-		pos:         newSchedulerAt,
-		now:         now,
+		reads:        deckPresets.Execute(),
+		day:          day,
+		reviewCards:  []ReviewCard{c1, c2},
+		schedules:    map[review.CardID]review.Schedule{},
+		delta:        review.NewFSRS(),
+		getScheduler: newSchedulerAt,
+		now:          now,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -271,7 +272,7 @@ func TestBudgetInternals(t *testing.T) {
 		"decks/A.md":    "---\ntype: deck\nlinks:\n  - to: DatePreset\n    role: ref\n    type: preset\n---\n",
 		"decks/B.md":    "---\ntype: deck\nlinks:\n  - to: DatePreset\n    role: ref\n    type: preset\n---\n",
 	})
-	presetsNear := presets.New(presets.Config{
+	presetsNear := presets.NewOpenReads(presets.Config{
 		Readers: envNear.Ports.Readers,
 		Writers: envNear.Ports.Writers,
 		Links:   envNear.Queries,
@@ -281,13 +282,13 @@ func TestBudgetInternals(t *testing.T) {
 		Day:     day,
 	})
 	bNear, err := getBudgets(ctx, envNear.Vault, budgetInputs{
-		reads:       presetsNear.OpenReads(),
-		day:         day,
-		reviewCards: []ReviewCard{c1, c2},
-		schedules:   map[review.CardID]review.Schedule{},
-		delta:       review.NewFSRS(),
-		pos:         newSchedulerAt,
-		now:         now,
+		reads:        presetsNear.Execute(),
+		day:          day,
+		reviewCards:  []ReviewCard{c1, c2},
+		schedules:    map[review.CardID]review.Schedule{},
+		delta:        review.NewFSRS(),
+		getScheduler: newSchedulerAt,
+		now:          now,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -297,7 +298,7 @@ func TestBudgetInternals(t *testing.T) {
 			bNear.allowances["DatePreset.md"].admits.Keeps.New)
 	}
 
-	totals := sumSpentByPreset(map[string]review.Spent{
+	totals := groupSpentByPreset(map[string]review.Spent{
 		"decks/A.md": {Answered: 2, New: 1, Reviews: 3, Took: 5 * time.Second},
 		"decks/B.md": {Answered: 4, New: 2, Reviews: 6, Took: 7 * time.Second},
 	}, map[string]string{
@@ -321,10 +322,10 @@ func TestBudgetInternals(t *testing.T) {
 			},
 		},
 	}
-	if bCharge.charge(share, c1.ID, false) {
+	if bCharge.applyCharge(share, c1.ID, false) {
 		t.Fatal("expected false charging card with missing preset")
 	}
-	if bCharge.charge(share, c2.ID, false) {
+	if bCharge.applyCharge(share, c2.ID, false) {
 		t.Fatal("expected false charging card with paused preset")
 	}
 
@@ -414,14 +415,14 @@ func TestBudgetInternals(t *testing.T) {
 	if _, hasC := collected.shares["02-active.md"]["decks/C.md"]; !hasC {
 		t.Fatal("expected deck with prior activity in shares")
 	}
-	alloc := bSpend.spend([]ReviewCard{c2}, []ReviewCard{c1})
+	alloc := bSpend.recordSpend([]ReviewCard{c2}, []ReviewCard{c1})
 	if !alloc.dueCards[0] || alloc.newCards[0] {
 		t.Fatalf("expected active preset card allocated and paused skipped, got %+v", alloc)
 	}
 
 	emptyShare := &deckShare{deck: "decks/C.md", dueIndex: 5, newIndex: 5}
 	emptyAlloc := budgetAllocation{}
-	bSpend.spendPreset(bSpend.allowances["02-active.md"], []*deckShare{emptyShare}, nil, nil, &emptyAlloc)
+	bSpend.computePresetAllocation(bSpend.allowances["02-active.md"], []*deckShare{emptyShare}, nil, nil, &emptyAlloc)
 	if emptyShare.dueIndex != 0 || emptyShare.newIndex != 0 {
 		t.Fatalf("expected spendPreset to reset dueIndex and newIndex to 0, got %d, %d",
 			emptyShare.dueIndex, emptyShare.newIndex)
@@ -473,8 +474,8 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 		cards:             map[string]int{"P.md": 2},
 		allowances:        map[string]*allowance{"P.md": {}},
 	}
-	var out CardsDue
-	dueMap, newMap := rows.countDueAndNew(bDue, asking{dueCards: []ReviewCard{c1, c2}}, &out)
+	var out review.CardsDue
+	dueMap, newMap := rows.countDueAndNew(bDue, cardSelection{dueCards: []ReviewCard{c1, c2}}, &out)
 	if rows.get("decks/B.md").Due != 1 || rows.get("decks/A.md").Due != 1 {
 		t.Fatalf("expected per-deck Due incremented, got %+v, %+v", rows["decks/A.md"], rows["decks/B.md"])
 	}
@@ -487,7 +488,7 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 		t.Fatalf("unexpected getCardsDue: %+v", presetDue)
 	}
 
-	uNoNotes := NewCountCardsDue(ListReviewCards{}, Schedules{}, presets.Presets{}, day, newFakeClock(now))
+	uNoNotes := NewCountCardsDue(ListReviewCards{}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
 	gotNoNotes, err := uNoNotes.getPresets(ctx, v, nil, bDue, dueMap, newMap)
 	if err != nil || len(gotNoNotes) != 1 || gotNoNotes[0].Decks != 0 {
 		t.Fatalf("expected getPresets without notes to return out directly, got %+v, %v", gotNoNotes, err)
@@ -495,15 +496,15 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 
 	uDeckErr := NewCountCardsDue(ListReviewCards{
 		notes: stubNoteQueries{pathsErr: map[domain.NoteType]error{format.TypeDeck: errBoom}},
-	}, Schedules{}, presets.Presets{}, day, newFakeClock(now))
+	}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
 	if _, err := uDeckErr.getPresets(ctx, v, nil, bDue, dueMap, newMap); !errors.Is(err, errBoom) {
 		t.Fatalf("expected deck paths error from getPresets, got %v", err)
 	}
 
 	uForDeckErr := NewCountCardsDue(ListReviewCards{
 		notes: stubNoteQueries{paths: map[domain.NoteType][]string{format.TypeDeck: {"decks/A.md"}}},
-	}, Schedules{}, presets.Presets{}, day, newFakeClock(now))
-	readsLinkErr := presets.New(presets.Config{Links: stubLinkQueries{linksErr: errBoom}}).OpenReads()
+	}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
+	readsLinkErr := presets.NewOpenReads(presets.Config{Links: stubLinkQueries{linksErr: errBoom}}).Execute()
 	if _, err := uForDeckErr.getPresets(ctx, v, readsLinkErr, bDue, dueMap, newMap); !errors.Is(err, errBoom) {
 		t.Fatalf("expected GetForDeck error from getPresets, got %v", err)
 	}
@@ -513,8 +514,8 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 			paths:    map[domain.NoteType][]string{format.TypeDeck: nil},
 			pathsErr: map[domain.NoteType]error{format.TypePreset: errBoom},
 		},
-	}, Schedules{}, presets.Presets{}, day, newFakeClock(now))
-	if _, err := uPresetPathsErr.getPresets(ctx, v, presets.Presets{}.OpenReads(), bDue, dueMap, newMap); !errors.Is(err, errBoom) {
+	}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
+	if _, err := uPresetPathsErr.getPresets(ctx, v, presets.OpenReads{}.Execute(), bDue, dueMap, newMap); !errors.Is(err, errBoom) {
 		t.Fatalf("expected preset paths error from getPresets, got %v", err)
 	}
 
@@ -524,8 +525,8 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 				format.TypePreset: {"P.md", "Q.md"},
 			},
 		},
-	}, Schedules{}, presets.Presets{}, day, newFakeClock(now))
-	readsOpenErr := presets.New(presets.Config{Readers: stubVaultReaders{openErr: errBoom}, Now: newFakeClock(now)}).OpenReads()
+	}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
+	readsOpenErr := presets.NewOpenReads(presets.Config{Readers: stubVaultReaders{openErr: errBoom}, Now: newFakeClock(now)}).Execute()
 	if _, err := uPresetReadErr.getPresets(ctx, v, readsOpenErr, bDue, dueMap, newMap); !errors.Is(err, errBoom) {
 		t.Fatalf("expected read error for second preset Q.md after pointed P.md, got %v", err)
 	}
@@ -534,8 +535,8 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 		"Term.md":    "---\ntype: card-model\nfields:\n  - Front\n---\n\n## Card\n\n### Front\n\n{{Front}}\n\n### Back\n\n{{Front}}\n",
 		"decks/A.md": "---\ntype: deck\n---\n\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Front\n\nhi\n",
 	})
-	rc := NewListReviewCards(env.Ports.Readers, env.Queries, env.Queries)
-	deckPresets := presets.New(presets.Config{
+	rc := NewListReviewCards(env.Ports.Readers, env.Queries, cards.NewRead(env.Ports.Readers, env.Queries))
+	deckPresets := presets.NewOpenReads(presets.Config{
 		Readers: env.Ports.Readers,
 		Writers: env.Ports.Writers,
 		Links:   env.Queries,
@@ -548,7 +549,7 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 	dueUC := NewCountCardsDue(rc, sched, deckPresets, day, newFakeClock(now))
 
 	if _, err := NewCountCardsDue(
-		NewListReviewCards(env.Ports.Readers, stubNoteQueries{hasErr: errBoom}, env.Queries),
+		NewListReviewCards(env.Ports.Readers, stubNoteQueries{hasErr: errBoom}, cards.NewRead(env.Ports.Readers, env.Queries)),
 		sched, deckPresets, day, newFakeClock(now),
 	).readInputs(ctx, v); !errors.Is(err, errBoom) {
 		t.Fatalf("expected reviewCards error in readInputs, got %v", err)
@@ -562,7 +563,7 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 		t.Fatalf("expected log read error in readInputs, got %v", err)
 	}
 
-	badPresets := presets.New(presets.Config{
+	badPresets := presets.NewOpenReads(presets.Config{
 		Readers: env.Ports.Readers,
 		Writers: env.Ports.Writers,
 		Links:   stubLinkQueries{linksErr: errBoom},
@@ -586,8 +587,8 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 			format.TypePreset: {"BadPreset.md"},
 		},
 	}
-	rcEmpty := NewListReviewCards(stubVaultReaders{openErr: errBoom}, notesWithBadPreset, nil)
-	presetsOpenFail := presets.New(presets.Config{
+	rcEmpty := NewListReviewCards(stubVaultReaders{openErr: errBoom}, notesWithBadPreset, cards.NewRead(stubVaultReaders{openErr: errBoom}, nil))
+	presetsOpenFail := presets.NewOpenReads(presets.Config{
 		Readers: stubVaultReaders{openErr: errBoom},
 		Notes:   notesWithBadPreset,
 		Now:     newFakeClock(now),
@@ -619,13 +620,13 @@ type cancelingNoteQueries struct {
 	cancel context.CancelFunc
 }
 
-func (c cancelingNoteQueries) GetPathsOfType(
+func (c cancelingNoteQueries) ListPathsOfType(
 	ctx context.Context, id domain.VaultID, kind domain.NoteType,
 ) ([]string, error) {
 	if c.cancel != nil {
 		c.cancel()
 	}
-	return c.stubNoteQueries.GetPathsOfType(ctx, id, kind)
+	return c.stubNoteQueries.ListPathsOfType(ctx, id, kind)
 }
 
 type cancelingScheduleStore struct {
@@ -652,9 +653,9 @@ func TestCardsDueCancellationPaths(t *testing.T) {
 			stubNoteQueries: stubNoteQueries{has: true},
 			cancel:          cancel1,
 		},
-		nil,
+		cards.NewRead(stubVaultReaders{reader: stubVaultReader{}}, nil),
 	)
-	uCancelAfterRC := NewCountCardsDue(rcCancel, Schedules{}, presets.Presets{}, day, newFakeClock(now))
+	uCancelAfterRC := NewCountCardsDue(rcCancel, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
 	if _, err := uCancelAfterRC.readInputs(ctx1, v); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled after reviewCards.Execute, got %v", err)
 	}
@@ -663,14 +664,14 @@ func TestCardsDueCancellationPaths(t *testing.T) {
 	rcOk := NewListReviewCards(
 		stubVaultReaders{reader: stubVaultReader{}},
 		stubNoteQueries{has: true},
-		nil,
+		cards.NewRead(stubVaultReaders{reader: stubVaultReader{}}, nil),
 	)
 	schedCancel := NewSchedules(
 		stubLogStores{store: stubLogStore{}},
-		review.NewFSRS(), day, rcOk, presets.Presets{},
+		review.NewFSRS(), day, rcOk, presets.OpenReads{},
 	)
 	schedCancel.Cache = &cancelingScheduleStore{cancel: cancel2}
-	uCancelAfterSched := NewCountCardsDue(rcOk, schedCancel, presets.Presets{}, day, newFakeClock(now))
+	uCancelAfterSched := NewCountCardsDue(rcOk, schedCancel, presets.OpenReads{}, day, newFakeClock(now))
 	if _, err := uCancelAfterSched.readInputs(ctx2, v); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled after getSchedulesCached, got %v", err)
 	}
@@ -818,8 +819,8 @@ func TestCountReviewsInternalsAndErrors(t *testing.T) {
 	schedFail := NewSchedules(
 		stubLogStores{store: stubLogStore{}},
 		review.NewFSRS(), day,
-		NewListReviewCards(stubVaultReaders{}, stubNoteQueries{hasErr: errBoom}, nil),
-		presets.New(presets.Config{Links: stubLinkQueries{}}),
+		NewListReviewCards(stubVaultReaders{}, stubNoteQueries{hasErr: errBoom}, cards.NewRead(stubVaultReaders{}, nil)),
+		presets.NewOpenReads(presets.Config{Links: stubLinkQueries{}}),
 	)
 	uSchedFail := NewCountReviews(stubLogStores{store: stubLogStore{}}, schedFail, day, newFakeClock(now))
 	if _, _, err := uSchedFail.getDueAndRetained(ctx, v, ReviewLog{}); !errors.Is(err, errBoom) {
@@ -842,7 +843,7 @@ func TestCountReviewsInternalsAndErrors(t *testing.T) {
 		readFn: func(_ context.Context, _ string) ([]byte, error) {
 			return append(slices.Clone(rawEasy), raw2...), nil
 		},
-	}}, review.NewFSRS(), day, ListReviewCards{}, presets.Presets{})
+	}}, review.NewFSRS(), day, ListReviewCards{}, presets.OpenReads{})
 	uWithRetained := NewCountReviews(schedWithNew.logs, schedWithNew, day, newFakeClock(now))
 	uWithRetained.Cache = &stubScheduleStore{readErr: errBoom}
 	counts, err := uWithRetained.Execute(ctx, v)
@@ -876,12 +877,12 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	day := review.Day{Starts: 0, In: time.UTC}
 	errBoom := errors.New("boom")
 
-	pc := NewProjectCurve(ListReviewCards{}, Schedules{}, presets.Presets{}, day, newFakeClock(now))
-	if pc.Cores != 0 || pc.By != nil {
+	pc := NewProjectCurve(ListReviewCards{}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
+	if pc.Cores != 0 || pc.GetScheduler != nil {
 		t.Fatalf("expected Cores=0 and By=nil from NewProjectCurve, got %+v", pc)
 	}
 
-	goalDatePreset := review.Defaults()
+	goalDatePreset := review.NewDefaultPreset()
 	goalDatePreset.Goal = review.GoalDate
 	goalDatePreset.By = time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
 	if err := checkGoal(goalDatePreset); err != nil {
@@ -892,15 +893,15 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	rcDecks := NewListReviewCards(
 		stubVaultReaders{},
 		stubNoteQueries{has: true, paths: map[domain.NoteType][]string{format.TypeDeck: {"decks/A.md"}}},
-		nil,
+		cards.NewRead(stubVaultReaders{}, nil),
 	)
-	pcNoLinks := NewProjectCurve(rcDecks, Schedules{}, presets.New(presets.Config{}), day, newFakeClock(now))
+	pcNoLinks := NewProjectCurve(rcDecks, Schedules{}, presets.NewOpenReads(presets.Config{}), day, newFakeClock(now))
 	decks1, err := pcNoLinks.getScheduledDecks(ctx, v, "P.md")
 	if err != nil || !slices.Equal(decks1, []string{"decks/A.md"}) {
 		t.Fatalf("expected all decks when links == nil, got %v, %v", decks1, err)
 	}
 	pcBacklinkErr := NewProjectCurve(
-		rcDecks, Schedules{}, presets.New(presets.Config{Links: stubLinkQueries{backlinksErr: errBoom}}), day, newFakeClock(now),
+		rcDecks, Schedules{}, presets.NewOpenReads(presets.Config{Links: stubLinkQueries{backlinksErr: errBoom}}), day, newFakeClock(now),
 	)
 	if _, err := pcBacklinkErr.getScheduledDecks(ctx, v, "P.md"); !errors.Is(err, errBoom) {
 		t.Fatalf("expected backlinks error, got %v", err)
@@ -911,7 +912,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	}
 
 	// Test readScheduledCards error, caching per deck, and continue on non-matching deck.
-	readsFail := presets.New(presets.Config{Links: stubLinkQueries{linksErr: errBoom}}).OpenReads()
+	readsFail := presets.NewOpenReads(presets.Config{Links: stubLinkQueries{linksErr: errBoom}}).Execute()
 	c1 := ReviewCard{ID: review.CardID{Card: "c1", Template: "T"}, Deck: "decks/A.md"}
 	c2 := ReviewCard{ID: review.CardID{Card: "c2", Template: "T"}, Deck: "decks/A.md"}
 	c3 := ReviewCard{ID: review.CardID{Card: "c3", Template: "T"}, Deck: "decks/B.md"}
@@ -931,7 +932,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 		"decks/B.md": "---\ntype: deck\nlinks:\n  - to: Q\n    role: ref\n    type: preset\n---\n" +
 			"\n## Three ^9z8y7x6w5v\n\n[[Term]]\n\n### Front\n\nc\n",
 	})
-	deckPresets := presets.New(presets.Config{
+	deckPresets := presets.NewOpenReads(presets.Config{
 		Readers: env.Ports.Readers,
 		Writers: env.Ports.Writers,
 		Links:   env.Queries,
@@ -941,7 +942,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 		Day:     day,
 	})
 	sc, err := pc.readScheduledCards(
-		ctx, env.Vault, deckPresets.OpenReads(), "P.md",
+		ctx, env.Vault, deckPresets.Execute(), "P.md",
 		[]ReviewCard{c3, c1, c2},
 		map[review.CardID]review.Schedule{c1.ID: {Due: now.Add(-24 * time.Hour), Reps: 1}},
 	)
@@ -963,7 +964,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	}
 	calledBy := false
 	pcCustom := pc
-	pcCustom.By = func(retention float64) review.Scheduler {
+	pcCustom.GetScheduler = func(retention float64) review.Scheduler {
 		calledBy = true
 		return review.NewFSRSAt(retention)
 	}
@@ -974,16 +975,16 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 
 	// Test ProjectCurve.Execute error branches (log read error, assignment error, countPointingDecks error, simulation error)
 	// and Overdue / Unbegun population.
-	rcEnv := NewListReviewCards(env.Ports.Readers, env.Queries, env.Queries)
+	rcEnv := NewListReviewCards(env.Ports.Readers, env.Queries, cards.NewRead(env.Ports.Readers, env.Queries))
 	schedLogErr := NewSchedules(stubLogStores{openErr: errBoom}, review.NewFSRS(), day, rcEnv, deckPresets)
 	if _, err := NewProjectCurve(rcEnv, schedLogErr, deckPresets, day, newFakeClock(now)).Execute(
-		ctx, env.Vault, "P.md", review.Defaults(),
+		ctx, env.Vault, "P.md", review.NewDefaultPreset(),
 	); !errors.Is(err, errBoom) {
 		t.Fatalf("expected log error in ProjectCurve.Execute, got %v", err)
 	}
 
 	// Assignment error when path == "" (so getScheduledDecks doesn't use links) and presets.links fails on GetForDeck.
-	presetsLinkFail := presets.New(presets.Config{
+	presetsLinkFail := presets.NewOpenReads(presets.Config{
 		Readers: env.Ports.Readers,
 		Writers: env.Ports.Writers,
 		Links:   stubLinkQueries{linksErr: errBoom},
@@ -993,7 +994,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	})
 	schedLinkFail := NewSchedules(env.Ports.Logs, review.NewFSRS(), day, rcEnv, presetsLinkFail)
 	if _, err := NewProjectCurve(rcEnv, schedLinkFail, presetsLinkFail, day, newFakeClock(now)).Execute(
-		ctx, env.Vault, "", review.Defaults(),
+		ctx, env.Vault, "", review.NewDefaultPreset(),
 	); !errors.Is(err, errBoom) {
 		t.Fatalf("expected assignment error in ProjectCurve.Execute, got %v", err)
 	}
@@ -1002,8 +1003,8 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	envEmptyDeck := vaulttest.New(t, map[string]string{
 		"decks/Empty.md": "---\ntype: deck\n---\n",
 	})
-	rcEmptyDeck := NewListReviewCards(envEmptyDeck.Ports.Readers, envEmptyDeck.Queries, envEmptyDeck.Queries)
-	presetsEmptyFail := presets.New(presets.Config{
+	rcEmptyDeck := NewListReviewCards(envEmptyDeck.Ports.Readers, envEmptyDeck.Queries, cards.NewRead(envEmptyDeck.Ports.Readers, envEmptyDeck.Queries))
+	presetsEmptyFail := presets.NewOpenReads(presets.Config{
 		Readers: envEmptyDeck.Ports.Readers,
 		Writers: envEmptyDeck.Ports.Writers,
 		Links:   stubLinkQueries{linksErr: errBoom},
@@ -1014,7 +1015,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 
 	schedEmptyDeck := NewSchedules(envEmptyDeck.Ports.Logs, review.NewFSRS(), day, rcEmptyDeck, presetsEmptyFail)
 	if _, err := NewProjectCurve(rcEmptyDeck, schedEmptyDeck, presetsEmptyFail, day, newFakeClock(now)).Execute(
-		ctx, envEmptyDeck.Vault, "", review.Defaults(),
+		ctx, envEmptyDeck.Vault, "", review.NewDefaultPreset(),
 	); !errors.Is(err, errBoom) {
 		t.Fatalf("expected countPointingDecks error in ProjectCurve.Execute, got %v", err)
 	}
@@ -1024,23 +1025,23 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	cancel()
 	schedEnv := NewSchedules(env.Ports.Logs, review.NewFSRS(), day, rcEnv, deckPresets)
 	if _, err := NewProjectCurve(rcEnv, schedEnv, deckPresets, day, newFakeClock(now)).Execute(
-		ctxCancel, env.Vault, "P.md", review.Defaults(),
+		ctxCancel, env.Vault, "P.md", review.NewDefaultPreset(),
 	); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled from run.Curve in ProjectCurve.Execute, got %v", err)
 	}
 
 	// Successful Execute with 1 overdue card and 1 unbegun card in decks/A.md.
-	writer, err := Log{Stores: env.Ports.Logs}.Open(ctx, env.Vault, now.Add(-48*time.Hour))
+	writer, err := Log{Stores: env.Ports.Logs, Entropy: machineclock.Entropy{}}.Open(ctx, env.Vault, now.Add(-48*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewRecord(newFakeClock(now.Add(-48*time.Hour))).Answer(
+	if _, err := NewRecord(newFakeClock(now.Add(-48*time.Hour)), machineclock.Entropy{}).Answer(
 		ctx, writer, review.CardID{Card: "k7m2xq9fzp", Template: "Card"}, review.Again, time.Second,
 	); err != nil {
 		t.Fatal(err)
 	}
 	gotCurve, err := NewProjectCurve(rcEnv, schedEnv, deckPresets, day, newFakeClock(now)).Execute(
-		ctx, env.Vault, "P.md", review.Defaults(),
+		ctx, env.Vault, "P.md", review.NewDefaultPreset(),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -1098,7 +1099,7 @@ func TestLogInternalsAndErrors(t *testing.T) {
 		t.Fatalf("expected IsUnreadable with Size=0 Skipped=1, got %+v, %v", lfLocked, err)
 	}
 
-	rec := NewRecord(newFakeClock(now))
+	rec := NewRecord(newFakeClock(now), machineclock.Entropy{})
 	writer := &LogWriter{store: stubLogStore{}, run: "r1"}
 	if _, err := rec.Answer(ctx, writer, review.CardID{Card: "c1", Template: "T"}, review.Rating(99), 0); !errors.Is(err, ErrNoRating) {
 		t.Fatalf("expected wrapped ErrNoRating, got %v", err)
@@ -1122,22 +1123,23 @@ func TestAssignCardIDsInternalsAndErrors(t *testing.T) {
 	v := domain.Vault{ID: "v1"}
 	errBoom := errors.New("boom")
 
-	// Test AssignCardIDs: index, nil notes, GetPathsOfType error, deck read error followed by valid deck.
-	indexed := false
-	ac := NewAssignCardIDs(nil, nil, nil, nil, func(_ context.Context, _ domain.Vault, _ []string) error {
-		indexed = true
-		return nil
-	}, nil)
-	if err := ac.index(ctx, v, nil); err != nil || !indexed {
-		t.Fatal("expected the index callback to be set")
-	}
+	// Test AssignCardIDs: nil notes, ListPathsOfType error, deck read error followed by valid deck.
+	ac := NewAssignCardIDs(nil, nil, nil)
 	resNil, err := ac.Execute(ctx, v)
 	if err != nil || len(resNil.Unwritten) != 0 {
 		t.Fatalf("expected empty result when notes is nil, got %+v, %v", resNil, err)
 	}
-	acErr := NewAssignCardIDs(nil, nil, stubNoteQueries{pathsErr: map[domain.NoteType]error{format.TypeDeck: errBoom}}, nil, nil, nil)
+	acErr := NewAssignCardIDs(stubNoteQueries{pathsErr: map[domain.NoteType]error{format.TypeDeck: errBoom}}, nil, nil)
 	if _, err := acErr.Execute(ctx, v); !errors.Is(err, errBoom) {
-		t.Fatalf("expected GetPathsOfType error from AssignCardIDs, got %v", err)
+		t.Fatalf("expected ListPathsOfType error from AssignCardIDs, got %v", err)
+	}
+	acReadErr := NewAssignCardIDs(
+		stubNoteQueries{paths: map[domain.NoteType][]string{format.TypeDeck: {"Broken.md"}}},
+		cards.NewRead(stubVaultReaders{openErr: errBoom}, nil), nil,
+	)
+	resReadErr, err := acReadErr.Execute(ctx, v)
+	if err != nil || len(resReadErr.Unwritten) != 0 {
+		t.Fatalf("expected a deck with a read error to be skipped, got %+v, %v", resReadErr, err)
 	}
 
 	env := vaulttest.New(t, map[string]string{
@@ -1145,13 +1147,14 @@ func TestAssignCardIDsInternalsAndErrors(t *testing.T) {
 		"decks/Good.md": "---\ntype: deck\n---\n\n## One\n\n[[Term]]\n\n### Front\n\nhi\n",
 	})
 	acMulti := NewAssignCardIDs(
-		env.Ports.Readers, env.Ports.Writers,
 		stubNoteQueries{
 			paths: map[domain.NoteType][]string{
 				format.TypeDeck: {"Missing.md", "NotADeck.md", "decks/Good.md"},
 			},
 		},
-		env.Queries, scanOf(env), newFakeClock(time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)),
+		cards.NewRead(env.Ports.Readers, env.Queries),
+		cards.NewWrite(env.Ports.Readers, env.Ports.Writers, env.Queries, scanOf(env),
+			newFakeClock(time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)), machineclock.Entropy{}),
 	)
 	if _, err := acMulti.Execute(ctx, env.Vault); err != nil {
 		t.Fatal(err)
@@ -1167,7 +1170,7 @@ func TestReviewCardInternalsAndCache(t *testing.T) {
 	v := domain.Vault{ID: "v1"}
 	errBoom := errors.New("boom")
 
-	rc0 := NewListReviewCards(nil, nil, nil)
+	rc0 := NewListReviewCards(nil, nil, cards.NewRead(nil, nil))
 	if rc0.Cores != 0 || rc0.MaxCards != 0 || rc0.cache == nil || rc0.cache.total != 0 || rc0.cache.epoch != 0 {
 		t.Fatalf("unexpected initial ListReviewCards: %+v", rc0)
 	}
@@ -1180,7 +1183,7 @@ func TestReviewCardInternalsAndCache(t *testing.T) {
 		t.Fatalf("expected MaxCards=1 from getCardLimit, got %d", rcLimit1.getCardLimit())
 	}
 
-	if _, err := NewListReviewCards(nil, stubNoteQueries{hasErr: errBoom}, nil).GetDeckPaths(ctx, v); !errors.Is(err, errBoom) {
+	if _, err := NewListReviewCards(nil, stubNoteQueries{hasErr: errBoom}, cards.NewRead(nil, nil)).GetDeckPaths(ctx, v); !errors.Is(err, errBoom) {
 		t.Fatalf("expected Has error in GetDeckPaths, got %v", err)
 	}
 
@@ -1258,7 +1261,7 @@ func TestReviewCardInternalsAndCache(t *testing.T) {
 	if got := getEntry(&list.Element{Value: "not-cached"}); got.key != (deckKey{}) || got.deck.Size != 0 {
 		t.Fatalf("expected zero cached from non-cached element, got %+v", got)
 	}
-	if got := getEntry(&list.Element{Value: (*cached)(nil)}); got.key != (deckKey{}) || got.deck.Size != 0 {
+	if got := getEntry(&list.Element{Value: (*cacheEntry)(nil)}); got.key != (deckKey{}) || got.deck.Size != 0 {
 		t.Fatalf("expected zero cached from nil *cached element, got %+v", got)
 	}
 
@@ -1296,7 +1299,7 @@ func TestReviewCardInternalsAndCache(t *testing.T) {
 			return domain.FileStat{Path: path, Kind: domain.KindNote, Size: 5, ModTime: time.Unix(100, 0)}, nil
 		},
 	}
-	rcDyn := NewListReviewCards(stubVaultReaders{reader: readerDynamic}, nil, nil)
+	rcDyn := NewListReviewCards(stubVaultReaders{reader: readerDynamic}, nil, cards.NewRead(stubVaultReaders{reader: readerDynamic}, nil))
 	seedEntry := deckCards{
 		deck:        domain.FileStat{Path: "decks/A.md", Kind: domain.KindNote, Size: 10, ModTime: time.Unix(100, 0)},
 		cardModels:  map[string]domain.FileStat{"Term.md": {Path: "Term.md", Kind: domain.KindNote, Size: 5, ModTime: time.Unix(100, 0)}},
@@ -1372,7 +1375,7 @@ func TestReviewCardInternalsAndCache(t *testing.T) {
 		t.Fatal("expected memoized Model.md returned from m.cardModels")
 	}
 
-	deckContents := cards.DeckContents{
+	deckContents := format.DeckContents{
 		Path:    "decks/Mix.md",
 		Outcome: note.Ok,
 		CardModels: map[string]string{
@@ -1411,7 +1414,7 @@ func TestReviewCardInternalsAndCache(t *testing.T) {
 	}
 }
 
-func TestScenariosSchedulesAndSessionInternals(t *testing.T) {
+func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 	ctx := t.Context()
 	v := domain.Vault{ID: "v1"}
 	now := time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)
@@ -1420,14 +1423,17 @@ func TestScenariosSchedulesAndSessionInternals(t *testing.T) {
 	schedCache := &stubScheduleStore{}
 	dayCountCache := &stubScheduleStore{}
 	probs := stubProblemQueries{}
-	reviewSet, scheduleSet, countSet := NewScenarios(Config{
-		Problems:  probs,
-		Schedules: schedCache,
-		DayCounts: dayCountCache,
-		Day:       review.Day{Starts: 3 * time.Hour, In: nil},
-		Now:       newFakeClock(now),
-		Cores:     4,
-		Scheduler: stubAlgorithm{},
+	reviewSet, scheduleSet, countSet := NewUseCases(Config{
+		Schedules:     schedCache,
+		DayCounts:     dayCountCache,
+		Day:           review.Day{Starts: 3 * time.Hour, In: nil},
+		Now:           newFakeClock(now),
+		Cores:         4,
+		Scheduler:     stubAlgorithm{},
+		NewDeckWriter: func(IndexUpdate) ports.DeckWriter { return nil },
+	}, func(index IndexUpdate, day review.Day) (presets.UseCases, OpenPresetReads) {
+		cfg := presets.Config{Problems: probs, Index: index, Day: day, Now: newFakeClock(now)}
+		return presets.NewUseCases(cfg), presets.NewOpenReads(cfg)
 	})
 	if reviewSet.ReviewCards.Cores != 4 || scheduleSet.Curves.Cores != 4 {
 		t.Fatalf("expected Cores=4 propagated to ReviewCards and Curves, got %d, %d",
@@ -1439,7 +1445,7 @@ func TestScenariosSchedulesAndSessionInternals(t *testing.T) {
 	if scheduleSet.Schedules.Cache != schedCache || countSet.Counted.Cache != dayCountCache {
 		t.Fatal("expected Schedules.Cache and Counted.Cache wired")
 	}
-	if scheduleSet.Schedules.At == nil || scheduleSet.Curves.By == nil || scheduleSet.Schedules.scheduler == nil {
+	if scheduleSet.Schedules.GetScheduler == nil || scheduleSet.Curves.GetScheduler == nil || scheduleSet.Schedules.scheduler == nil {
 		t.Fatal("expected custom Scheduler wired to Schedules and Curves")
 	}
 
@@ -1452,7 +1458,7 @@ func TestScenariosSchedulesAndSessionInternals(t *testing.T) {
 	// getMark newline separator, Execute / GetFromLog errors, readRememberedRuns branches, remember sorting.
 	loc := time.FixedZone("IST", 19800)
 	dayLoc := review.Day{Starts: 2 * time.Hour, In: loc}
-	sPlain := NewSchedules(stubLogStores{openErr: errBoom}, review.NewFSRS(), dayLoc, ListReviewCards{}, presets.Presets{})
+	sPlain := NewSchedules(stubLogStores{openErr: errBoom}, review.NewFSRS(), dayLoc, ListReviewCards{}, presets.OpenReads{})
 	if !strings.HasSuffix(sPlain.getDayStartMark(), "\tIST") {
 		t.Fatalf("expected timezone name in getDayStartMark, got %q", sPlain.getDayStartMark())
 	}
@@ -1466,16 +1472,16 @@ func TestScenariosSchedulesAndSessionInternals(t *testing.T) {
 	}
 	sNotCarried := NewSchedules(
 		stubLogStores{}, review.NewFSRS(), dayLoc,
-		NewListReviewCards(stubVaultReaders{}, stubNoteQueries{has: false}, nil),
-		presets.New(presets.Config{Links: stubLinkQueries{}}),
+		NewListReviewCards(stubVaultReaders{}, stubNoteQueries{has: false}, cards.NewRead(stubVaultReaders{}, nil)),
+		presets.NewOpenReads(presets.Config{Links: stubLinkQueries{}}),
 	)
 	if got, err := sNotCarried.getAssignment(ctx, v); err != nil || got.mark == "" {
 		t.Fatalf("expected plain assignment on ErrNotCarried, got %+v, %v", got, err)
 	}
 	sHasErr := NewSchedules(
 		stubLogStores{store: stubLogStore{}}, review.NewFSRS(), dayLoc,
-		NewListReviewCards(stubVaultReaders{}, stubNoteQueries{hasErr: errBoom}, nil),
-		presets.New(presets.Config{Links: stubLinkQueries{}}),
+		NewListReviewCards(stubVaultReaders{}, stubNoteQueries{hasErr: errBoom}, cards.NewRead(stubVaultReaders{}, nil)),
+		presets.NewOpenReads(presets.Config{Links: stubLinkQueries{}}),
 	)
 	if _, err := sHasErr.getAssignment(ctx, v); !errors.Is(err, errBoom) {
 		t.Fatalf("expected error from getAssignment when reviewCards.Execute fails, got %v", err)
@@ -1491,7 +1497,7 @@ func TestScenariosSchedulesAndSessionInternals(t *testing.T) {
 	}
 
 	secondLogFail := &countingLogStores{failOnCall: 2, err: errBoom, store: stubLogStore{}}
-	sReadFail := NewSchedules(secondLogFail, review.NewFSRS(), dayLoc, ListReviewCards{}, presets.Presets{})
+	sReadFail := NewSchedules(secondLogFail, review.NewFSRS(), dayLoc, ListReviewCards{}, presets.OpenReads{})
 	if _, err := sReadFail.Execute(ctx, v); !errors.Is(err, errBoom) {
 		t.Fatalf("expected log.Read error in Schedules.Execute, got %v", err)
 	}
@@ -1499,13 +1505,13 @@ func TestScenariosSchedulesAndSessionInternals(t *testing.T) {
 	if got, err := sPlain.getAssignmentFrom(ctx, v, nil, nil); err != nil || got.mark == "" {
 		t.Fatalf("expected plain assignment when reads is nil, got %+v, %v", got, err)
 	}
-	if got, err := sPlain.getAssignmentFrom(ctx, v, presets.Presets{}.OpenReads(), nil); err != nil || got.mark == "" {
+	if got, err := sPlain.getAssignmentFrom(ctx, v, presets.OpenReads{}.Execute(), nil); err != nil || got.mark == "" {
 		t.Fatalf("expected plain assignment when reads.links is nil, got %+v, %v", got, err)
 	}
 	c1 := ReviewCard{ID: review.CardID{Card: "c1", Template: "T"}, Deck: "decks/A.md"}
 	c2 := ReviewCard{ID: review.CardID{Card: "c2", Template: "T"}, Deck: "decks/A.md"}
 	if _, err := sPlain.getAssignmentFrom(
-		ctx, v, presets.New(presets.Config{Links: stubLinkQueries{linksErr: errBoom}}).OpenReads(), []ReviewCard{c1},
+		ctx, v, presets.NewOpenReads(presets.Config{Links: stubLinkQueries{linksErr: errBoom}}).Execute(), []ReviewCard{c1},
 	); !errors.Is(err, errBoom) {
 		t.Fatalf("expected GetForDeck error in getAssignmentFrom, got %v", err)
 	}
@@ -1519,16 +1525,16 @@ func TestScenariosSchedulesAndSessionInternals(t *testing.T) {
 			return []byte("---\ntype: preset\n---\n"), nil
 		},
 	}
-	readsOnce := presets.New(presets.Config{
+	readsOnce := presets.NewOpenReads(presets.Config{
 		Readers: stubVaultReaders{reader: readerCount},
 		Links: stubLinkQueries{
 			links: map[string][]domain.ResolvedLink{
-				"decks/A.md": {{Link: domain.Link{Type: presets.LinkType, Target: domain.Address{Scheme: domain.SchemeNote, Value: "P.md"}}, To: "P.md"}},
+				"decks/A.md": {{Link: domain.Link{Type: review.PresetLinkType, Target: domain.Address{Scheme: domain.SchemeNote, Value: "P.md"}}, To: "P.md"}},
 			},
 		},
 		Now: newFakeClock(now),
 	}).
-		OpenReads()
+		Execute()
 	if _, err := sPlain.getAssignmentFrom(ctx, v, readsOnce, []ReviewCard{c1, c2}); err != nil {
 		t.Fatal(err)
 	}
@@ -1582,7 +1588,7 @@ func TestScenariosSchedulesAndSessionInternals(t *testing.T) {
 		t.Fatalf("expected nil from getIntervals when policy.By == nil, got %v", got)
 	}
 	queued := queueCards(
-		asking{newCards: []ReviewCard{c1}},
+		cardSelection{newCards: []ReviewCard{c1}},
 		map[review.CardID]review.Schedule{},
 		review.ScheduleBy(review.NewFSRS()),
 		review.NewDueByDay(dayLoc),
@@ -1592,16 +1598,16 @@ func TestScenariosSchedulesAndSessionInternals(t *testing.T) {
 		t.Fatalf("expected zero Schedule and 4 intervals for new card in queueCards, got %+v", queued)
 	}
 
-	acFail := NewAssignCardIDs(nil, nil, stubNoteQueries{pathsErr: map[domain.NoteType]error{format.TypeDeck: errBoom}}, nil, nil, nil)
-	if _, err := NewSession(acFail, ListReviewCards{}, Schedules{}, presets.Presets{}, dayLoc, newFakeClock(now)).Execute(ctx, v, Scope{}); !errors.Is(err, errBoom) {
+	acFail := NewAssignCardIDs(stubNoteQueries{pathsErr: map[domain.NoteType]error{format.TypeDeck: errBoom}}, nil, nil)
+	if _, err := NewSession(acFail, ListReviewCards{}, Schedules{}, presets.OpenReads{}, dayLoc, newFakeClock(now)).Execute(ctx, v, Scope{}); !errors.Is(err, errBoom) {
 		t.Fatalf("expected cardIDs error in Session.Execute, got %v", err)
 	}
-	rcFail := NewListReviewCards(nil, stubNoteQueries{hasErr: errBoom}, nil)
-	if _, err := NewSession(AssignCardIDs{}, rcFail, Schedules{}, presets.Presets{}, dayLoc, newFakeClock(now)).Execute(ctx, v, Scope{}); !errors.Is(err, errBoom) {
+	rcFail := NewListReviewCards(nil, stubNoteQueries{hasErr: errBoom}, cards.NewRead(nil, nil))
+	if _, err := NewSession(AssignCardIDs{}, rcFail, Schedules{}, presets.OpenReads{}, dayLoc, newFakeClock(now)).Execute(ctx, v, Scope{}); !errors.Is(err, errBoom) {
 		t.Fatalf("expected reviewCards error in Session.Execute, got %v", err)
 	}
-	rcEmptyOk := NewListReviewCards(stubVaultReaders{}, stubNoteQueries{has: true}, nil)
-	if _, err := NewSession(AssignCardIDs{}, rcEmptyOk, sPlain, presets.Presets{}, dayLoc, newFakeClock(now)).Execute(ctx, v, Scope{}); !errors.Is(err, errBoom) {
+	rcEmptyOk := NewListReviewCards(stubVaultReaders{}, stubNoteQueries{has: true}, cards.NewRead(stubVaultReaders{}, nil))
+	if _, err := NewSession(AssignCardIDs{}, rcEmptyOk, sPlain, presets.OpenReads{}, dayLoc, newFakeClock(now)).Execute(ctx, v, Scope{}); !errors.Is(err, errBoom) {
 		t.Fatalf("expected log.Read error in Session.Execute, got %v", err)
 	}
 
@@ -1611,8 +1617,8 @@ func TestScenariosSchedulesAndSessionInternals(t *testing.T) {
 		"decks/A.md": "---\ntype: deck\nlinks:\n  - to: P\n    role: ref\n    type: preset\n---\n" +
 			"\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Front\n\nhi\n",
 	})
-	rcEnv := NewListReviewCards(env.Ports.Readers, env.Queries, env.Queries)
-	presetsFail := presets.New(presets.Config{
+	rcEnv := NewListReviewCards(env.Ports.Readers, env.Queries, cards.NewRead(env.Ports.Readers, env.Queries))
+	presetsFail := presets.NewOpenReads(presets.Config{
 		Readers: env.Ports.Readers,
 		Writers: env.Ports.Writers,
 		Links:   stubLinkQueries{linksErr: errBoom},
@@ -1634,17 +1640,17 @@ func TestScenariosSchedulesAndSessionInternals(t *testing.T) {
 			"\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Front\n\none\n" +
 			"\n## Two ^3f4g5h6j7k\n\n[[Term]]\n\n### Front\n\ntwo\n",
 	})
-	wTwo, err := Log{Stores: envTwo.Ports.Logs}.Open(ctx, envTwo.Vault, now.Add(-48*time.Hour))
+	wTwo, err := Log{Stores: envTwo.Ports.Logs, Entropy: machineclock.Entropy{}}.Open(ctx, envTwo.Vault, now.Add(-48*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewRecord(newFakeClock(now.Add(-48*time.Hour))).Answer(
+	if _, err := NewRecord(newFakeClock(now.Add(-48*time.Hour)), machineclock.Entropy{}).Answer(
 		ctx, wTwo, review.CardID{Card: "k7m2xq9fzp", Template: "Card"}, review.Again, time.Second,
 	); err != nil {
 		t.Fatal(err)
 	}
-	rcTwo := NewListReviewCards(envTwo.Ports.Readers, envTwo.Queries, envTwo.Queries)
-	presetsTwo := presets.New(presets.Config{
+	rcTwo := NewListReviewCards(envTwo.Ports.Readers, envTwo.Queries, cards.NewRead(envTwo.Ports.Readers, envTwo.Queries))
+	presetsTwo := presets.NewOpenReads(presets.Config{
 		Readers: envTwo.Ports.Readers,
 		Writers: envTwo.Ports.Writers,
 		Links:   envTwo.Queries,
@@ -1679,8 +1685,8 @@ func readVaultFile(t *testing.T, env vaulttest.Env, path string) string {
 
 func newSchedulerAt(retention float64) review.Scheduler { return review.NewFSRSAt(retention) }
 
-func newFakeClock(start time.Time) *clock.Fake {
-	source := new(clock.Fake)
+func newFakeClock(start time.Time) *clocktest.Fake {
+	source := new(clocktest.Fake)
 	source.Set(start)
 	return source
 }

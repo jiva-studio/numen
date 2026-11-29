@@ -3,8 +3,7 @@ package cardtools
 import (
 	"errors"
 	"fmt"
-	"strconv"
-	"strings"
+	"regexp"
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
@@ -24,14 +23,6 @@ const (
 	// maxBytes is how much one call may put in a deck.
 	maxBytes = edit.MaxBytes
 )
-
-func stamp(t time.Time) int64 {
-	return t.UnixNano()
-}
-
-func instant(nanos int64) time.Time {
-	return time.Unix(0, nanos)
-}
 
 // CardModel is a card model as the list of them names it.
 type CardModel struct {
@@ -84,7 +75,7 @@ type WriteOutcome struct {
 }
 
 func newWriteOutcome(path string, edited deckedit.EditResult) WriteOutcome {
-	return WriteOutcome{Path: path, Fingerprint: fingerprintOf(edited.FileStat), Total: edited.Cards, CardID: ""}
+	return WriteOutcome{Path: path, Fingerprint: buildFingerprint(edited.FileStat), Total: edited.Cards, CardID: ""}
 }
 
 func newCard(card format.Card) Card {
@@ -95,7 +86,7 @@ func newCard(card format.Card) Card {
 	return out
 }
 
-func values(vs []FieldValue) []format.Value {
+func convertValues(vs []FieldValue) []format.Value {
 	out := make([]format.Value, 0, len(vs))
 	for _, v := range vs {
 		out = append(out, format.Value{Field: v.Field, Text: v.Text})
@@ -139,30 +130,21 @@ func countBytes(vs []FieldValue) int {
 	return size
 }
 
-func fingerprintOf(ref domain.FileStat) string {
-	return strconv.FormatInt(ref.Size, 10) + "-" + strconv.FormatInt(stamp(ref.ModTime), 10)
+func buildFingerprint(ref domain.FileStat) string {
+	return ref.Hash
 }
 
 func parseFingerprint(s string) (domain.FileStat, error) {
 	if s == "" {
 		return domain.FileStat{}, errors.New("present the fingerprint the read gave you: card_read for a deck, card_model_read for a card model")
 	}
-	size, mtime, found := strings.Cut(s, "-")
-	if !found {
+	if !fingerprintPattern.MatchString(s) {
 		return domain.FileStat{}, fmt.Errorf("%q is not a fingerprint a read gave out", s)
 	}
-	ref := domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}
-	var err error
-	if ref.Size, err = strconv.ParseInt(size, 10, 64); err != nil {
-		return domain.FileStat{}, fmt.Errorf("%q is not a fingerprint a read gave out", s)
-	}
-	nanos, err := strconv.ParseInt(mtime, 10, 64)
-	if err != nil {
-		return domain.FileStat{}, fmt.Errorf("%q is not a fingerprint a read gave out", s)
-	}
-	ref.ModTime = instant(nanos)
-	return ref, nil
+	return domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}, Hash: s}, nil
 }
+
+var fingerprintPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func convertOutcomeToErrorCode(o edit.ReadOutcome) (api.ErrorCode, bool) {
 	switch o {
@@ -204,16 +186,16 @@ func describeCode(reason api.ErrorCode) string {
 	return string(reason)
 }
 
-// NoteCreated is the deck or the card model a create call created.
-type NoteCreated struct {
+// CreatedNote is the deck or the card model a create call created.
+type CreatedNote struct {
 	Path  string `json:"path" jsonschema:"the path of the new file, relative to the vault folder"`
 	ID    string `json:"id" jsonschema:"the identifier of the new note"`
 	Title string `json:"title" jsonschema:"the title of the new note"`
 }
 
-func newNoteCreated(created cards.CreateNoteResult, err error) (NoteCreated, error) {
+func newNoteCreated(created cards.CreateNoteResult, err error) (CreatedNote, error) {
 	if err != nil {
-		return NoteCreated{}, err
+		return CreatedNote{}, err
 	}
-	return NoteCreated{Path: created.Path, ID: created.ID, Title: created.Title}, nil
+	return CreatedNote{Path: created.Path, ID: created.ID, Title: created.Title}, nil
 }

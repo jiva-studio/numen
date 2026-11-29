@@ -3,7 +3,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { createApi } from '@numen/plugin-sdk'
-import { createDocuments } from '../api/wire'
+import { createDocuments } from '../api/documents'
 import { useDocumentReader } from './useDocumentReader'
 import type { Documents, PageHighlight, DocumentLayout } from '../types'
 
@@ -13,7 +13,7 @@ const LAYOUT: DocumentLayout = {
     { width: 612, height: 792 },
     { width: 612, height: 792 },
   ],
-  stat: '1024 1700000000000000000 book.pdf',
+  stat: '1024:0: 1700000000000000000 book.pdf',
 }
 
 function book(

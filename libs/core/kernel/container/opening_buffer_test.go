@@ -7,11 +7,11 @@ import (
 	"testing"
 
 	indexnote "github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 )
@@ -41,7 +41,7 @@ func notesAt(paths ...string) []domain.NoteChunks {
 // Each path written through the index while a walk runs is held once, in the
 // order it was first written, whether it was saved or removed.
 func TestBufferedNoteRepository_RecordsPathsOnceInOrder(t *testing.T) {
-	buffered := &indexnote.Buffered{NoteRepository: repositoryAnswering{}}
+	buffered := &indexnote.BufferedNoteRepository{NoteRepository: repositoryAnswering{}}
 	buffered.StartRecording()
 
 	if err := buffered.Save(t.Context(), "v", notesAt("b.md", "a.md")); err != nil {
@@ -66,7 +66,7 @@ func TestBufferedNoteRepository_RecordsPathsOnceInOrder(t *testing.T) {
 // A write that fails is answered with the failure.
 func TestBufferedNoteRepository_ReturnsWriteError(t *testing.T) {
 	broken := errors.New("the index is full")
-	buffered := &indexnote.Buffered{NoteRepository: repositoryAnswering{err: broken}}
+	buffered := &indexnote.BufferedNoteRepository{NoteRepository: repositoryAnswering{err: broken}}
 
 	if err := buffered.Save(t.Context(), "v", notesAt("a.md")); !errors.Is(err, broken) {
 		t.Errorf("a save was answered %v", err)
@@ -79,7 +79,7 @@ func TestBufferedNoteRepository_ReturnsWriteError(t *testing.T) {
 // After the paths are taken the walk is over and later writes are not recorded;
 // the next walk starts recording again.
 func TestBufferedNoteRepository_StopsRecordingAfterStop(t *testing.T) {
-	buffered := &indexnote.Buffered{NoteRepository: repositoryAnswering{}}
+	buffered := &indexnote.BufferedNoteRepository{NoteRepository: repositoryAnswering{}}
 	buffered.StartRecording()
 	if err := buffered.Save(t.Context(), "v", notesAt("a.md")); err != nil {
 		t.Fatal(err)
@@ -115,22 +115,22 @@ func TestARefreshAfterTheWalkReportsItsFailure(t *testing.T) {
 		{"nothing written under the walk", false, 0},
 		{"a note written under the walk", true, 1},
 	} {
-		cfg := NewConfig(Config{
-			Paths: Paths{IndexPath: indexfile.Path(t)},
-		})
-		db, err := openIndex(vaultOf(cfg), t.Context())
+		cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
+		db, err := openIndex(cfg.buildVaultWiring(), t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
 		testsupport.CloseAfter(t, db)
-		v := vaultfixture.NewVault(t, map[string]string{"Leaf.md": "---\ntitle: Leaf\n---\n\n# Leaf\n"})
+		v := vaulttest.NewVault(t, map[string]string{"Leaf.md": "---\ntitle: Leaf\n---\n\n# Leaf\n"})
 
-		opening := vaultOpener(vaultOf(cfg), db)
+		opening := createVaultOpener(cfg.buildVaultWiring(), db)
 		broken := errors.New("index unavailable")
-		opening.Refresh = vault.NewRefresh(
-			vaultReaders(vaultOf(cfg)), db.Vaults(), repositoryAnswering{err: broken},
-			db.Sources(), db.Sources(), cfg.Clock(),
-		)
+		opening.Refresh = indexing.NewRefreshFrom(indexing.RefreshDeps{
+			Readers: cfg.buildVaultWiring().Readers, Vaults: db.Vaults(), Notes: repositoryAnswering{err: broken},
+			Queries: db.Sources(), Sources: db.Sources(), Now: GetClock(cfg.Resources),
+			Ledger: indexing.NewLedger(),
+		})
+
 		var received []error
 		open := opening.Begin(t.Context(), v, nil, func(err error) { received = append(received, err) })
 
@@ -146,8 +146,8 @@ func TestARefreshAfterTheWalkReportsItsFailure(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", one.what, err)
 		}
-		if got != 1 {
-			t.Errorf("%s: the walk read %d notes", one.what, got)
+		if got.Notes != 1 {
+			t.Errorf("%s: the walk read %d notes", one.what, got.Notes)
 		}
 		if len(received) != one.reports {
 			t.Errorf("%s: %d failures reported, want %d: %v", one.what, len(received), one.reports, received)
@@ -163,26 +163,24 @@ func TestARefreshAfterTheWalkReportsItsFailure(t *testing.T) {
 // The notes indexed while their modification time is recent are remembered in
 // one ledger by every refresh of the index.
 func TestEveryRefreshOfAnIndexSharesItsLedger(t *testing.T) {
-	cfg := NewConfig(Config{
-		Paths: Paths{IndexPath: indexfile.Path(t)},
-	})
-	db, err := openIndex(vaultOf(cfg), t.Context())
+	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
+	db, err := openIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	v := vaultfixture.NewVault(t, map[string]string{
+	v := vaulttest.NewVault(t, map[string]string{
 		"One.md": "---\ntitle: One\n---\n\n# One\n",
 		"Two.md": "---\ntitle: Two\n---\n\n# Two\n",
 	})
 
-	if err := vaultOpener(vaultOf(cfg), db).UpdateIndex(t.Context(), v, []string{"One.md"}); err != nil {
+	if _, err := createVaultOpener(cfg.buildVaultWiring(), db).GetRefresh().Execute(t.Context(), v, []string{"One.md"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := db.Ledger.Len(); got != 1 {
 		t.Fatalf("the opener's refresh left %d notes in the index's ledger", got)
 	}
-	if err := updateIndex(vaultOf(cfg), db)(t.Context(), v, []string{"Two.md"}); err != nil {
+	if err := UpdateIndex(cfg, db)(t.Context(), v, []string{"Two.md"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := db.Ledger.Len(); got != 2 {

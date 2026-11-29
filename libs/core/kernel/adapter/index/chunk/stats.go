@@ -6,13 +6,13 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/index"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // GetIndexCounts returns the chunks, vectors and sources of a vault, and the sources by extension.
 // A vault the index does not know has none.
 func (q *Vectors) GetIndexCounts(ctx context.Context, vaultID domain.VaultID, recipe string) (_ index.Counts, err error) {
-	vault, err := vaultRow(ctx, q.db, vaultID)
+	vault, err := getVaultRow(ctx, q.db, vaultID)
 	if errors.Is(err, errNoVault) {
 		return index.Counts{}, nil
 	}
@@ -54,7 +54,7 @@ func (q *Vectors) getExtensions(ctx context.Context, vault int64) (_ []index.Ext
 
 // GetIndexSizes returns the size of the database and of the tables that hold vectors.
 func (q *Vectors) GetIndexSizes(ctx context.Context) (index.Sizes, error) {
-	ctx, err := sqlwrite.Uninterrupted(ctx)
+	ctx, err := sqlwrite.DetachCancel(ctx)
 	if err != nil {
 		return index.Sizes{}, err
 	}

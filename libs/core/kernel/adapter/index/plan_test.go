@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -14,19 +15,30 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
 
-func getStatements(folder string) map[string]string {
-	return sqlfile.Load(os.DirFS(folder), "sql").All()
+func getStatements(t *testing.T, folder string) map[string]string {
+	t.Helper()
+	statements := map[string]string{}
+	paths, err := filepath.Glob(filepath.Join(folder, "sql", "*.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths {
+		name := strings.TrimSuffix(filepath.Base(path), ".sql")
+		statements[name] = sqlfile.Read(os.DirFS(folder), "sql", name)
+	}
+	return statements
 }
 
 func getCoarseBytes() []byte { return make([]byte, 128) }
 
-func getExpectedPlans() []struct {
+func getExpectedPlans(t *testing.T) []struct {
 	statements map[string]string
 	name       string
 	args       []any
 	endPos     []string
 } {
-	chunks, notes, versions := getStatements("chunk"), getStatements("note"), getStatements("version")
+	t.Helper()
+	chunks, notes, versions := getStatements(t, "chunk"), getStatements(t, "note"), getStatements(t, "version")
 	return []struct {
 		statements map[string]string
 		name       string
@@ -34,13 +46,21 @@ func getExpectedPlans() []struct {
 		endPos     []string
 	}{
 		{notes, "candidates", []any{1, "a", 1, "b", 1, "c"}, []string{"notes_by_folded_name"}},
+		{notes, "candidates_at", []any{1, `["a","a.md"]`, 1, `["c"]`}, []string{"notes_by_folded_name"}},
 		{notes, "backlink_candidates", []any{"id", 1, "base", 1}, []string{"links_by_target", "links_by_name"}},
 		{notes, "note_by_identifier", []any{"id"}, []string{"notes_by_identifier"}},
+		{notes, "notes_by_identifier_at", []any{`["id"]`}, []string{"notes_by_identifier"}},
 		{notes, "links_of", []any{1}, []string{"(note_id=?)"}},
 		{notes, "identify", []any{1, "p"}, []string{"(vault_id=? AND path=?)"}},
 		{notes, "addressing", []any{1, "p"}, []string{"(vault_id=? AND path=?)"}},
 		{notes, "notes_of_type", []any{1, "sample"}, []string{"notes_by_type"}},
 		{notes, "types_at", []any{1, `["p"]`}, []string{"(vault_id=? AND path=?)"}},
+		{notes, "notes_at", []any{1, `["p"]`}, []string{"(vault_id=? AND path=?)"}},
+		{notes, "links_at", []any{1, `["p"]`}, []string{"(vault_id=? AND path=?)", "(note_id=?)"}},
+		{notes, "addressing_at", []any{1, `["p"]`}, []string{"(vault_id=? AND path=?)"}},
+		{notes, "backlink_candidates_at", []any{`["id"]`, 1, `["base"]`, 1}, []string{"links_by_target", "links_by_name"}},
+		{notes, "vault_notes", []any{1}, []string{"sources_by_fingerprint"}},
+		{notes, "vault_links", []any{1}, []string{"(vault_id=?)", "(note_id=?)"}},
 
 		{chunks, "identify", []any{1, "book", "p"}, []string{"(vault_id=? AND path=?)"}},
 		{chunks, "file_stats", []any{1, "book"}, []string{"sources_by_fingerprint"}},
@@ -65,9 +85,10 @@ func getExpectedPlans() []struct {
 			[]any{"model", 1, int64(math.MaxInt64), int64(math.MaxInt64), int64(math.MaxInt64), int64(math.MaxInt64), int64(math.MaxInt64), 0, 0, 50},
 			[]string{"sources_by_modified", "vectors_by_hash"},
 		},
-		{chunks, "passage", []any{1, 1}, []string{"INTEGER PRIMARY KEY"}},
+		{chunks, "record", []any{1, 1}, []string{"INTEGER PRIMARY KEY"}},
 		{chunks, "enclosing", []any{1, 1}, []string{"INTEGER PRIMARY KEY"}},
 		{chunks, "progress", []any{"model", 1, 0}, []string{"chunks_by_vault_parent", "vectors_by_hash"}},
+		{chunks, "extensions", []any{1, 1, 0}, []string{"chunks_by_source"}},
 		// A search by words reads the full-text index and then the row each hit
 		// names. A virtual table reports itself as a scan and has no named index.
 		{chunks, "lexical", []any{`"entropy"`, 1, 20, "notes/", "notes/"}, []string{"chunks_fts", "INTEGER PRIMARY KEY"}},
@@ -126,7 +147,7 @@ func TestQueryPlans_UseIndexes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, q := range getExpectedPlans() {
+	for _, q := range getExpectedPlans(t) {
 		statement, ok := q.statements[q.name]
 		if !ok {
 			t.Errorf("there is no statement %s", q.name)
@@ -153,7 +174,7 @@ func TestQueryPlans_UseIndexes(t *testing.T) {
 func openPopulatedDB(t *testing.T) *DB {
 	t.Helper()
 	ctx := t.Context()
-	db, err := Open(ctx, newMigratedTemplate().Path(t))
+	db, err := Open(ctx, newMigratedTemplate().GetPath(t))
 	if err != nil {
 		t.Fatal(err)
 	}

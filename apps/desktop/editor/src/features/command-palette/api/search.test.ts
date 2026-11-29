@@ -2,40 +2,40 @@
  * What a search answers, read into the window's own words: a part of a match
  * the answer left out reads as nothing, and a passage is a start and a length.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { SEARCH_MODE } from '@numen/core-client'
-import { installCoreAnswers } from '@numen/core-client/testing'
-import { searchCore } from './search'
+import { createAnsweredClients } from '@/testing/coreAnswers'
+import { createSearchCore } from './search'
 
 const search = {
   searchNames: vi.fn(),
-  searchPassages: vi.fn(),
+  searchText: vi.fn(),
   cancelSearch: vi.fn(),
 }
 
-let restore: () => void
+const searchCore = createSearchCore(createAnsweredClients({ search }).search)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  restore = installCoreAnswers({ search })
-})
-
-afterEach(() => {
-  restore()
 })
 
 describe('a name searched for', () => {
   it('is requested for with the words typed, as many as the window shows', async () => {
-    search.searchNames.mockResolvedValue({ found: [] })
+    search.searchNames.mockResolvedValue({ matches: [] })
 
-    await searchCore.names('lla', 8)
+    await searchCore.searchNames('lla', 8)
 
-    expect(search.searchNames.mock.lastCall?.[0]).toMatchObject({ query: 'lla', limit: 8 })
+    expect(search.searchNames.mock.lastCall?.[0]).toMatchObject({
+      query: 'lla',
+      limit: 8,
+      searchId: '',
+    })
   })
 
   it('carries the note and the heading it was found at', async () => {
     search.searchNames.mockResolvedValue({
-      found: [
+      matches: [
         {
           note: { path: 'Llama.md', title: 'Llama' },
           heading: { text: 'Diet', line: 4 },
@@ -44,15 +44,15 @@ describe('a name searched for', () => {
       ],
     })
 
-    expect(await searchCore.names('lla', 8)).toMatchObject([
+    expect(await searchCore.searchNames('lla', 8)).toMatchObject([
       { path: 'Llama.md', title: 'Llama', heading: 'Diet', line: 4 },
     ])
   })
 
   it('is at no note and no heading where the answer names neither', async () => {
-    search.searchNames.mockResolvedValue({ found: [{ ranges: [] }] })
+    search.searchNames.mockResolvedValue({ matches: [{ ranges: [] }] })
 
-    expect(await searchCore.names('lla', 8)).toMatchObject([
+    expect(await searchCore.searchNames('lla', 8)).toMatchObject([
       { path: '', title: '', heading: '', line: -1 },
     ])
   })
@@ -60,27 +60,28 @@ describe('a name searched for', () => {
 
 describe('a passage searched for', () => {
   it('is requested for in the mode chosen', async () => {
-    search.searchPassages.mockResolvedValue({ found: [] })
+    search.searchText.mockResolvedValue({ results: [] })
 
     await searchCore.search('grass', 'meaning', 8)
 
-    expect(search.searchPassages.mock.lastCall?.[0]).toMatchObject({
+    expect(search.searchText.mock.lastCall?.[0]).toMatchObject({
       query: 'grass',
       limit: 8,
       mode: SEARCH_MODE.MEANING,
+      searchId: '',
     })
   })
 
   it('starts where its run of text starts, as long as that run', async () => {
-    search.searchPassages.mockResolvedValue({
-      found: [
+    search.searchText.mockResolvedValue({
+      results: [
         {
           path: 'Llama.md',
           note: { title: 'Llama' },
           text: 'eats grass',
-          range: { start: 3, end: 10 },
-          line: 2,
-          ranges: [],
+          byteRange: { start: 3, end: 10 },
+          matchLine: 2,
+          matchRanges: [],
         },
       ],
     })
@@ -91,24 +92,44 @@ describe('a passage searched for', () => {
   })
 
   it('is untitled and empty where the answer names no note and no run', async () => {
-    search.searchPassages.mockResolvedValue({
-      found: [
+    search.searchText.mockResolvedValue({
+      results: [
         {
           path: 'library/book.epub',
           text: 'grass',
-          line: 0,
-          ranges: [],
+          matchLine: 0,
+          matchRanges: [],
           selector: '{"chapter":2}',
         },
-        { path: 'library/null.epub', text: 'grass', line: 0, ranges: [], selector: 'null' },
-        { path: 'library/prim.epub', text: 'grass', line: 0, ranges: [], selector: '42' },
-        { path: 'library/bad.epub', text: 'grass', line: 0, ranges: [], selector: '{bad' },
-        { path: 'library/empty.epub', text: 'grass', line: 0, ranges: [], selector: '' },
+        {
+          path: 'library/null.epub',
+          text: 'grass',
+          matchLine: 0,
+          matchRanges: [],
+          selector: 'null',
+        },
+        {
+          path: 'library/arr.epub',
+          text: 'grass',
+          matchLine: 0,
+          matchRanges: [],
+          selector: '[1,2]',
+        },
+        { path: 'library/prim.epub', text: 'grass', matchLine: 0, matchRanges: [], selector: '42' },
+        {
+          path: 'library/bad.epub',
+          text: 'grass',
+          matchLine: 0,
+          matchRanges: [],
+          selector: '{bad',
+        },
+        { path: 'library/empty.epub', text: 'grass', matchLine: 0, matchRanges: [], selector: '' },
       ],
     })
 
     expect(await searchCore.search('grass', 'words', 8)).toMatchObject([
       { title: '', start: 0, length: 0, selector: { chapter: 2 } },
+      { selector: null },
       { selector: null },
       { selector: null },
       { selector: null },
@@ -120,21 +141,21 @@ describe('a passage searched for', () => {
 describe('the kind of a note found by name', () => {
   it('is an ordinary note where the answer carries no kind at all', async () => {
     search.searchNames.mockResolvedValue({
-      found: [{ note: { path: 'Entropy.md', title: 'Entropy' }, ranges: [] }],
+      matches: [{ note: { path: 'Entropy.md', title: 'Entropy' }, ranges: [] }],
     })
-    expect((await searchCore.names('ent', 8))[0]?.type).toBe('note')
+    expect((await searchCore.searchNames('ent', 8))[0]?.type).toBe('note')
   })
 
   it('is drawn as whichever of four the answer names', async () => {
     search.searchNames.mockResolvedValue({
-      found: [
+      matches: [
         { note: { path: 'Ants.md', title: 'Ants' }, ranges: [], type: '' },
         { note: { path: 'Animals.md', title: 'Animals' }, ranges: [], type: 'sample' },
         { note: { path: 'Animal.md', title: 'Animal' }, ranges: [], type: 'form' },
         { note: { path: 'Daily.md', title: 'Daily' }, ranges: [], type: 'sheet' },
       ],
     })
-    expect((await searchCore.names('an', 8)).map((one) => one.type)).toEqual([
+    expect((await searchCore.searchNames('an', 8)).map((one) => one.type)).toEqual([
       'note',
       'sample',
       'form',
@@ -144,23 +165,23 @@ describe('the kind of a note found by name', () => {
 
   it('is the type a plugin declares as the answer names it', async () => {
     search.searchNames.mockResolvedValue({
-      found: [{ note: { path: 'Later.md', title: 'Later' }, ranges: [], type: 'later' }],
+      matches: [{ note: { path: 'Later.md', title: 'Later' }, ranges: [], type: 'later' }],
     })
-    expect((await searchCore.names('la', 8))[0]?.type).toBe('later')
+    expect((await searchCore.searchNames('la', 8))[0]?.type).toBe('later')
   })
 })
 
 describe('the kind of a passage', () => {
   it('is the kind of the note it was read out of', async () => {
-    search.searchPassages.mockResolvedValue({
-      found: [
+    search.searchText.mockResolvedValue({
+      results: [
         {
           path: 'Daily.md',
           note: { path: 'Daily.md', title: 'Daily' },
-          ranges: [],
+          matchRanges: [],
           type: 'sheet',
         },
-        { path: 'Ants.md', note: { path: 'Ants.md', title: 'Ants' }, ranges: [] },
+        { path: 'Ants.md', note: { path: 'Ants.md', title: 'Ants' }, matchRanges: [] },
       ],
     })
     const found = await searchCore.search('an', 'words', 8)
@@ -169,8 +190,8 @@ describe('the kind of a passage', () => {
   })
 
   it('is no note at all where the answer names none', async () => {
-    search.searchPassages.mockResolvedValue({
-      found: [{ path: 'library/mahabharata.epub', text: 'war', ranges: [] }],
+    search.searchText.mockResolvedValue({
+      results: [{ path: 'library/mahabharata.epub', text: 'war', matchRanges: [] }],
     })
     const found = await searchCore.search('war', 'words', 8)
     expect(found[0]?.isNote).toBe(false)
@@ -180,16 +201,16 @@ describe('the kind of a passage', () => {
 
 describe('a passage search the window aborts', () => {
   it('cancels the search in the core by its search id', async () => {
-    search.searchPassages.mockReturnValue(new Promise(() => undefined))
+    search.searchText.mockReturnValue(new Promise(() => undefined))
     search.cancelSearch.mockResolvedValue({})
     const asking = new AbortController()
 
     const answer = searchCore.search('seeds', 'meaning', 8, asking.signal)
-    await vi.waitFor(() => expect(search.searchPassages).toHaveBeenCalled())
+    await vi.waitFor(() => expect(search.searchText).toHaveBeenCalled())
     asking.abort()
     await expect(answer).rejects.toThrow()
 
-    const searchId: unknown = search.searchPassages.mock.lastCall?.[0]?.searchId
+    const searchId: unknown = search.searchText.mock.lastCall?.[0]?.searchId
     expect(searchId).toEqual(expect.any(String))
     expect(searchId).not.toBe('')
     await vi.waitFor(() => expect(search.cancelSearch).toHaveBeenCalledOnce())
@@ -197,22 +218,24 @@ describe('a passage search the window aborts', () => {
   })
 
   it('is not cancelled once the core has answered it', async () => {
-    search.searchPassages.mockResolvedValue({ found: [] })
+    search.searchText.mockResolvedValue({ results: [] })
+    search.cancelSearch.mockResolvedValue({})
     const asking = new AbortController()
 
     await searchCore.search('seeds', 'meaning', 8, asking.signal)
     asking.abort()
+    await flushPromises()
 
     expect(search.cancelSearch).not.toHaveBeenCalled()
   })
 
   it('sends a new search id with each search', async () => {
-    search.searchPassages.mockResolvedValue({ found: [] })
+    search.searchText.mockResolvedValue({ results: [] })
 
     await searchCore.search('seeds', 'meaning', 8, new AbortController().signal)
     await searchCore.search('seeds', 'words', 8, new AbortController().signal)
 
-    const [first, second] = search.searchPassages.mock.calls.map(
+    const [first, second] = search.searchText.mock.calls.map(
       (call) => (call[0] as { searchId: string }).searchId,
     )
     expect(first).not.toBe(second)
@@ -225,7 +248,7 @@ describe('a name search the window aborts', () => {
     search.cancelSearch.mockResolvedValue({})
     const asking = new AbortController()
 
-    const answer = searchCore.names('lla', 8, asking.signal)
+    const answer = searchCore.searchNames('lla', 8, asking.signal)
     await vi.waitFor(() => expect(search.searchNames).toHaveBeenCalled())
     asking.abort()
     await expect(answer).rejects.toThrow()
@@ -238,10 +261,10 @@ describe('a name search the window aborts', () => {
   })
 
   it('is not cancelled once the core has answered it', async () => {
-    search.searchNames.mockResolvedValue({ found: [] })
+    search.searchNames.mockResolvedValue({ matches: [] })
     const asking = new AbortController()
 
-    await searchCore.names('lla', 8, asking.signal)
+    await searchCore.searchNames('lla', 8, asking.signal)
     asking.abort()
 
     expect(search.cancelSearch).not.toHaveBeenCalled()
@@ -251,20 +274,20 @@ describe('a name search the window aborts', () => {
 describe('the three questions of a query the window aborts', () => {
   it('are each cancelled in the core by their own id', async () => {
     search.searchNames.mockReturnValue(new Promise(() => undefined))
-    search.searchPassages.mockReturnValue(new Promise(() => undefined))
+    search.searchText.mockReturnValue(new Promise(() => undefined))
     search.cancelSearch.mockResolvedValue({})
     const asking = new AbortController()
 
     const answers = [
-      searchCore.names('seeds', 8, asking.signal),
+      searchCore.searchNames('seeds', 8, asking.signal),
       searchCore.search('seeds', 'words', 8, asking.signal),
       searchCore.search('seeds', 'meaning', 8, asking.signal),
     ]
-    await vi.waitFor(() => expect(search.searchPassages).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(search.searchText).toHaveBeenCalledTimes(2))
     asking.abort()
     await Promise.allSettled(answers)
 
-    const asked = [...search.searchNames.mock.calls, ...search.searchPassages.mock.calls].map(
+    const asked = [...search.searchNames.mock.calls, ...search.searchText.mock.calls].map(
       (call) => (call[0] as { searchId: string }).searchId,
     )
     await vi.waitFor(() => expect(search.cancelSearch).toHaveBeenCalledTimes(3))

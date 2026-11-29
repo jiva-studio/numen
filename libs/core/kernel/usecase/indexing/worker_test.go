@@ -11,18 +11,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/fitindex"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	"github.com/jiva-studio/numen/libs/note/domain"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/indexport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func getBeforeNames() []string {
@@ -71,26 +70,25 @@ func newPass(
 	worker := NewWorker(Config{
 		Reading: made.ReadWholeVault,
 		Source:  source,
-		VectorCounts: func(ctx context.Context, v domain.Vault) (int64, int64, error) {
-			return db.Progress.GetProgress(ctx, v.ID, recipe)
+		VectorCounts: func(ctx context.Context, v domain.Vault) (EmbeddingProgress, error) {
+			total, embedded, err := db.Progress.GetProgress(ctx, v.ID, recipe)
+			if err != nil {
+				return EmbeddingProgress{}, err
+			}
+			return EmbeddingProgress{TotalCount: total, EmbeddedCount: embedded}, nil
 		},
-		Events: events,
-		Quiet:  time.Hour,
-		After:  time.After,
+		Events:      events,
+		Quiet:       time.Hour,
+		CreateTimer: time.After,
 	})
-	return &testPass{pass: worker.newPass(worker.NewSession(), v, false), worker: worker}
+	session := worker.NewSession(v)
+	return &testPass{pass: worker.newPass(session, false), worker: worker, session: session}
 }
 
 func cut(t *testing.T, made reading, db *WorkerIndex, v domain.Vault) {
 	t.Helper()
 
-	scan := vault.NewScan(
-		made.GetVaultReaders(),
-		db.Vaults,
-		db.Notes,
-		db.FileStats,
-		db.Maintenance, nil,
-	)
+	scan := NewScan(made.GetVaultReaders(), db.Vaults, db.Notes, db.FileStats, db.Maintenance, noBacklog{})
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +241,7 @@ func testBooksThatCouldNotBeReadStayInTheList(t *testing.T, openReading openFunc
 		t.Fatal(err)
 	}
 
-	newPass(made, db, events, nil, "", v).indexTexts(t.Context(), false)
+	newPass(made, db, events, nil, "", v).indexTexts(t.Context())
 
 	pos := findTask(t, events, work.IndexingTexts)
 	if pos == nil {
@@ -349,7 +347,7 @@ func testARecognitionStopsTheVectorPass(t *testing.T, openReading openFunc) {
 	cut(t, made, db, v)
 
 	p := newPass(made, db, events, model, model.Describe().Recipe(), v)
-	p.worker.wakes.read = model.wake
+	p.worker.wakes.Load().read = model.wake
 	p.embed(t.Context())
 
 	target, embedded, err := db.Progress.GetProgress(t.Context(), v.ID, model.Describe().Recipe())
@@ -399,7 +397,7 @@ func testAChangeOfSourcesStopsTheVectorPass(t *testing.T, openReading openFunc) 
 	cut(t, made, db, v)
 
 	p := newPass(made, db, events, model, model.Describe().Recipe(), v)
-	p.worker.wakes.sources = model.wake
+	p.worker.wakes.Load().sources = model.wake
 	p.embed(t.Context())
 
 	target, embedded, err := db.Progress.GetProgress(t.Context(), v.ID, model.Describe().Recipe())
@@ -431,7 +429,7 @@ func testANoteSaveStopsTheVectorPass(t *testing.T, openReading openFunc) {
 	cut(t, made, db, v)
 
 	p := newPass(made, db, events, model, model.Describe().Recipe(), v)
-	p.worker.wakes.notes = model.wake
+	p.worker.wakes.Load().notes = model.wake
 	p.embed(t.Context())
 
 	target, embedded, err := db.Progress.GetProgress(t.Context(), v.ID, model.Describe().Recipe())
@@ -458,22 +456,22 @@ func TestAWakeForNotesIsLeftOnceWhateverTheNumberOfChanges(t *testing.T) {
 	for range 3 {
 		worker.WakeNotes()
 	}
-	if got := len(worker.wakes.notes); got != 1 {
+	if got := len(worker.wakes.Load().notes); got != 1 {
 		t.Errorf("%d wakes are waiting, want 1", got)
 	}
 }
 
 func TestVersionChangeRequestsExtractionOfTheFileAgain(t *testing.T) {
-	worker := NewWorker(Config{Quiet: time.Hour, After: time.After})
-	session := worker.NewSession()
+	worker := NewWorker(Config{Quiet: time.Hour, CreateTimer: time.After})
 	v := domain.Vault{ID: "v1"}
+	session := worker.NewSession(v)
 
 	session.ReportVersionsChanged(v, "books/scan.pdf")
 	session.ReportVersionsChanged(v, "books/scan.pdf")
 	session.ReportVersionsChanged(v, "talks/a.mp3")
 
 	select {
-	case <-worker.wakes.read:
+	case <-worker.wakes.Load().read:
 	default:
 		t.Fatal("a change of versions woke nothing")
 	}
@@ -494,7 +492,7 @@ func testVersionChangeEmbedsPendingVaultContent(t *testing.T, openReading openFu
 
 	p := newPass(made, db, newRecorder(), model, model.Describe().Recipe(), v)
 	p.session.ReportVersionsChanged(v, "books/scan.pdf")
-	<-p.worker.wakes.read
+	<-p.worker.wakes.Load().read
 	p.embedRecognized(t.Context())
 
 	target, embedded, err := db.Progress.GetProgress(t.Context(), v.ID, model.Describe().Recipe())
@@ -524,7 +522,7 @@ func testVersionChangeOfANoteKeepsItsChunks(t *testing.T, openReading openFunc) 
 
 	p := newPass(made, db, newRecorder(), model, model.Describe().Recipe(), v)
 	p.session.ReportVersionsChanged(v, "Note.md")
-	<-p.worker.wakes.read
+	<-p.worker.wakes.Load().read
 	p.embedRecognized(t.Context())
 
 	target, embedded, err := db.Progress.GetProgress(t.Context(), v.ID, model.Describe().Recipe())
@@ -604,17 +602,29 @@ func testCancelingTheVectorTaskEndsTheEmbedCall(t *testing.T, openReading openFu
 
 // WorkerIndex is the part of an open index the tests of the worker read and write.
 type WorkerIndex struct {
-	Vaults      vaultport.VaultRepository
+	Vaults      indexport.VaultRepository
 	Notes       noteport.NoteRepository
-	FileStats   noteport.FileStats
-	Maintenance indexport.IndexMaintenance
-	Progress    indexport.IndexProgress
-	Vectors     searchsourceport.VectorIndex
+	FileStats   FileStats
+	Maintenance IndexMaintenance
+	Progress    IndexProgress
+	Vectors     fitindex.VectorIndex
 	Closer      io.Closer
 }
 
 // testPass is a pass with the worker it runs for, which a test reaches into.
 type testPass struct {
+	session *Session
 	*pass
 	worker *Worker
+}
+
+// noBacklog is an index with no source to cut again.
+type noBacklog struct{}
+
+func (noBacklog) GetUnchunkedSources(context.Context, domain.VaultID, domain.SourceKind, int) ([]string, error) {
+	return nil, nil
+}
+
+func (noBacklog) GetSourcesWithOtherRecipe(context.Context, domain.VaultID, domain.SourceKind, []string, int) ([]string, error) {
+	return nil, nil
 }

@@ -9,7 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // prefixSpy records the path prefix each of the words and names searches is requested.
@@ -18,14 +18,14 @@ type prefixSpy struct {
 	lexical, named []string
 }
 
-func (s *prefixSpy) FindLexical(_ context.Context, _ domain.VaultID, q source.LexicalQuery) ([]domain.Passage, error) {
+func (s *prefixSpy) FindLexical(_ context.Context, _ domain.VaultID, q source.LexicalQuery) ([]domain.SearchResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.lexical = append(s.lexical, q.PathPrefix)
 	return nil, nil
 }
 
-func (s *prefixSpy) GetNamedPassages(_ context.Context, _ domain.VaultID, q source.LexicalQuery) ([]domain.Passage, error) {
+func (s *prefixSpy) GetNamedSections(_ context.Context, _ domain.VaultID, q source.LexicalQuery) ([]domain.SearchResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.named = append(s.named, q.PathPrefix)
@@ -35,7 +35,7 @@ func (s *prefixSpy) GetNamedPassages(_ context.Context, _ domain.VaultID, q sour
 func TestSearchPassesPathPrefixToEveryRanking(t *testing.T) {
 	spy := &prefixSpy{}
 	nearest := &nearestFake{}
-	source := sourcefake.Wrap(oneWay{direction: newVector(+1)}).Over(search.NewFindNearest(nearest).Execute)
+	source := sourcefake.Wrap(oneWay{direction: newVector(+1)}).UseNearest(search.NewFindNearest(nearest).Execute)
 	searching := search.New(spy, vaultreader.Readers{}, nil, []search.Participant{search.NewSource(source, nearest)}, nil, nil)
 
 	p := search.Parameters{Limit: 5, PathPrefix: "library/"}

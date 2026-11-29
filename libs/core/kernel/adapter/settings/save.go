@@ -11,10 +11,12 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 
-	"github.com/jiva-studio/numen/libs/atomicfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+	"github.com/jiva-studio/numen/libs/shared/atomicfile"
 )
 
 // Setting is one field of the file and its position in it, the first element being the owner:
@@ -30,6 +32,13 @@ type Setting struct {
 // written with only the named fields. A file that does not parse, or a result
 // that cannot be read back into `into`, is not written.
 func (f *Files) Save(path string, into Document, settings ...Setting) error {
+	_, err := f.SaveVersioned(path, into, settings...)
+	return err
+}
+
+// SaveVersioned saves like Save and answers the version this save made, taken
+// under the same hold of the lock. into holds the file as it was written.
+func (f *Files) SaveVersioned(path string, into Document, settings ...Setting) (uint64, error) {
 	return f.run(path, func(path string) error {
 		raw, err := os.ReadFile(path)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -79,8 +88,8 @@ func compareWrittenSettings(raw []byte, wrote []Setting, into Document) error {
 		if !found || !slices.ContainsFunc(wrote, func(one Setting) bool { return isFieldCovered(one.At, label) }) {
 			continue
 		}
-		if err := checkValue(declared, nil, value); err != nil {
-			return wrapAt(label, err)
+		if err := settingsdomain.CheckDeclared(declared, nil, value); err != nil {
+			return fmt.Errorf("%q: %w", label, err)
 		}
 	}
 	return nil
@@ -121,13 +130,13 @@ func replaceValueAt(object []byte, pos []string, value []byte, outer string) ([]
 			continue
 		}
 		if len(pos) == 1 {
-			return splice(object, one.from, one.to, value), nil
+			return replaceRange(object, one.from, one.to, value), nil
 		}
 		section, err := replaceValueAt(object[one.from:one.to], pos[1:], value, target.indent)
 		if err != nil {
 			return nil, fmt.Errorf("%q: %w", one.key, err)
 		}
-		return splice(object, one.from, one.to, section), nil
+		return replaceRange(object, one.from, one.to, section), nil
 	}
 
 	return target.appendMember(object, pos, value, outer)
@@ -233,7 +242,7 @@ func (s shape) appendMember(object []byte, pos []string, value []byte, outer str
 			return nil, err
 		}
 		body := string(name) + ": " + string(wrapped)
-		return splice(object, s.last, s.last, []byte("\n"+indent+body+"\n"+outer)), nil
+		return replaceRange(object, s.last, s.last, []byte("\n"+indent+body+"\n"+outer)), nil
 	}
 
 	wrapped, err := wrapInSections(pos[1:], value, s.indent)
@@ -242,9 +251,9 @@ func (s shape) appendMember(object []byte, pos []string, value []byte, outer str
 	}
 	body := string(name) + ": " + string(wrapped)
 	if s.indent == "" {
-		return splice(object, s.last, s.last, []byte(", "+body)), nil
+		return replaceRange(object, s.last, s.last, []byte(", "+body)), nil
 	}
-	return splice(object, s.last, s.last, []byte(",\n"+s.indent+body)), nil
+	return replaceRange(object, s.last, s.last, []byte(",\n"+s.indent+body)), nil
 }
 
 func wrapInSections(pos []string, value []byte, indent string) ([]byte, error) {
@@ -307,7 +316,28 @@ func resolvePath(path string) string {
 // file keeps the writers of other processes apart too. Every writer of one file shares
 // one Files.
 type Files struct {
-	mu sync.Mutex
+	mu       sync.Mutex
+	version  atomic.Uint64
+	logLevel atomic.Int32
+}
+
+// GetLogLevel returns the active log level most recently read or written by a Store over this Files.
+func (f *Files) GetLogLevel() logs.Level {
+	if f == nil {
+		return logs.DefaultLevel
+	}
+	raw := logs.Level(f.logLevel.Load())
+	if raw < logs.LevelDebug || raw > logs.LevelError {
+		return logs.DefaultLevel
+	}
+	return raw
+}
+
+func (f *Files) setLogLevel(level logs.Level) {
+	if f == nil {
+		return
+	}
+	f.logLevel.Store(int32(level))
 }
 
 // ErrNoFiles is returned by a settings read or write that was given no Files.
@@ -316,20 +346,28 @@ var ErrNoFiles = errors.New("settings: no Files value was given")
 // NewFiles returns the access to settings files that one composition root holds.
 func NewFiles() *Files { return &Files{} }
 
-func (f *Files) run(path string, work func(path string) error) error {
+func (f *Files) run(path string, work func(path string) error) (uint64, error) {
 	if f == nil {
-		return ErrNoFiles
+		return 0, ErrNoFiles
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	resolved := resolvePath(path)
 	if err := os.MkdirAll(filepath.Dir(resolved), 0o755); err != nil {
-		return err
+		return 0, err
 	}
-	return withLock(resolved, func() error { return work(resolved) })
+	var version uint64
+	err := withLock(resolved, func() error {
+		if err := work(resolved); err != nil {
+			return err
+		}
+		version = f.version.Add(1)
+		return nil
+	})
+	return version, err
 }
 
-func splice(raw []byte, from, to int, with []byte) []byte {
+func replaceRange(raw []byte, from, to int, with []byte) []byte {
 	if from < 0 || to < from || to > len(raw) {
 		return raw
 	}
@@ -342,4 +380,13 @@ func writeFileAtomically(path string, content []byte) error {
 
 func isUnwritable(err error) bool {
 	return errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EROFS)
+}
+
+// GetVersion returns how many writes this Files has finished. A read that takes the version before it
+// reads the file holds a state at least as new as the version says.
+func (f *Files) GetVersion() uint64 {
+	if f == nil {
+		return 0
+	}
+	return f.version.Load()
 }

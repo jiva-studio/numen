@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	notesdomain "github.com/jiva-studio/numen/libs/note/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	notesdomain "github.com/jiva-studio/numen/libs/shared/note/domain"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-func getVaultsError(code v1.VaultsErrorCode, detail string) error {
+func getVaultsError(code v1.ErrorCode, detail string) error {
 	return addDetail(readVaultsError(code), detail)
 }
 
@@ -20,32 +20,32 @@ func addDetail(err error, detail string) error {
 	return notesdomain.NewDetailError(detail, err)
 }
 
-func readVaultsError(code v1.VaultsErrorCode) error {
+func readVaultsError(code v1.ErrorCode) error {
 	switch code {
-	case v1.VaultsErrorCode_VAULTS_ERROR_CODE_UNSPECIFIED:
+	case v1.ErrorCode_ERROR_CODE_UNSPECIFIED:
 		return nil
-	case v1.VaultsErrorCode_VAULTS_ERROR_CODE_UNREADABLE:
+	case v1.ErrorCode_ERROR_CODE_UNREADABLE:
 		return ErrVaultUnreadable
-	case v1.VaultsErrorCode_VAULTS_ERROR_CODE_COPY:
+	case v1.ErrorCode_ERROR_CODE_VAULT_COPY:
 		return ErrVaultDuplicate
-	case v1.VaultsErrorCode_VAULTS_ERROR_CODE_OVERLAPS:
+	case v1.ErrorCode_ERROR_CODE_VAULT_OVERLAPS:
 		return ErrVaultOverlaps
-	case v1.VaultsErrorCode_VAULTS_ERROR_CODE_NAME_TAKEN:
+	case v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS:
 		return ErrVaultNameTaken
-	case v1.VaultsErrorCode_VAULTS_ERROR_CODE_LAST_VAULT:
+	case v1.ErrorCode_ERROR_CODE_LAST_VAULT:
 		return ErrLastVault
-	case v1.VaultsErrorCode_VAULTS_ERROR_CODE_CURRENT:
+	case v1.ErrorCode_ERROR_CODE_VAULT_CURRENT:
 		return ErrVaultActive
-	case v1.VaultsErrorCode_VAULTS_ERROR_CODE_NOT_FOUND:
+	case v1.ErrorCode_ERROR_CODE_NOT_FOUND:
 		return ErrUnknownVault
-	case v1.VaultsErrorCode_VAULTS_ERROR_CODE_UNSAVED:
+	case v1.ErrorCode_ERROR_CODE_UNSAVED:
 		return ErrUnsavedChanges
 	default:
 		return fmt.Errorf("the list of vaults is unchanged; the host returned the code %s", code)
 	}
 }
 
-func getNoteError(code v1.HostVaultErrorCode, detail string) error {
+func getNoteError(code v1.ErrorCode, detail string) error {
 	return addDetail(fail(code), detail)
 }
 
@@ -54,17 +54,17 @@ func readMove(m *v1.MoveResult) domain.MoveResult {
 		From:     m.GetFrom(),
 		To:       m.GetTo(),
 		IsMoved:  m.GetTo() != "",
-		Repaired: m.GetRepaired(),
-		Dangling: m.GetDangling(),
+		Repaired: m.GetRepairedNotes(),
+		Dangling: m.GetDanglingNotes(),
 	}
 }
 
 func readVault(v *v1.Vault) domain.Vault {
-	return domain.Vault{ID: domain.VaultID(v.GetId()), Name: v.GetName(), Path: v.GetPath()}
+	return domain.Vault{ID: domain.VaultID(v.GetId()), Name: v.GetName(), Path: v.GetPath(), ManagedBy: v.GetManagedBy()}
 }
 
 func (c *Client) RenameNote(ctx context.Context, path, title string) (NoteRename, error) {
-	res, err := c.rpc.RenameNote(ctx, request(c, &v1.HostVaultServiceRenameNoteRequest{Path: path, Title: title}))
+	res, err := c.notes.RenameNote(ctx, request(c, &v1.HostNoteServiceRenameNoteRequest{Path: path, Title: title}))
 	if err != nil {
 		return NoteRename{}, readError(err)
 	}
@@ -77,15 +77,15 @@ func (c *Client) RenameNote(ctx context.Context, path, title string) (NoteRename
 		IsFilenamed: res.Msg.GetNameSource() == v1.NameSource_NAME_SOURCE_FILENAME,
 		Move:        nil,
 	}
-	if res.Msg.GetMove() != nil {
-		move := readMove(res.Msg.GetMove())
+	if res.Msg.GetMoveResult() != nil {
+		move := readMove(res.Msg.GetMoveResult())
 		out.Move = &move
 	}
 	return out, nil
 }
 
 func (c *Client) MoveNotes(ctx context.Context, paths []string, folder string) ([]NoteMove, error) {
-	res, err := c.rpc.MoveNotes(ctx, request(c, &v1.HostVaultServiceMoveNotesRequest{Paths: paths, Folder: folder}))
+	res, err := c.notes.MoveNotes(ctx, request(c, &v1.HostNoteServiceMoveNotesRequest{Paths: paths, Folder: folder}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -104,7 +104,7 @@ func (c *Client) MoveNotes(ctx context.Context, paths []string, folder string) (
 }
 
 func (c *Client) RemoveNotes(ctx context.Context, paths []string) ([]NoteRemoval, error) {
-	res, err := c.rpc.RemoveNotes(ctx, request(c, &v1.HostVaultServiceRemoveNotesRequest{Paths: paths}))
+	res, err := c.notes.RemoveNotes(ctx, request(c, &v1.HostNoteServiceRemoveNotesRequest{Paths: paths}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -124,7 +124,7 @@ func (c *Client) RemoveNotes(ctx context.Context, paths []string) ([]NoteRemoval
 }
 
 func (c *Client) GetProblems(ctx context.Context, checks []string) (VaultProblems, error) {
-	res, err := c.rpc.GetVaultProblems(ctx, request(c, &v1.GetVaultProblemsRequest{Checks: checks}))
+	res, err := c.vaults.ListVaultProblems(ctx, request(c, &v1.ListVaultProblemsRequest{Checks: checks}))
 	if err != nil {
 		return VaultProblems{}, readError(err)
 	}
@@ -145,17 +145,14 @@ func (c *Client) GetProblems(ctx context.Context, checks []string) (VaultProblem
 }
 
 func (c *Client) GetVaultList(ctx context.Context) ([]VaultEntry, error) {
-	res, err := c.rpc.ListHostVaults(ctx, request(c, &v1.ListHostVaultsRequest{}))
+	res, err := c.list.ListVaults(ctx, request(c, &v1.ListVaultsRequest{}))
 	if err != nil {
 		return nil, readError(err)
-	}
-	if err := fail(res.Msg.GetError()); err != nil {
-		return nil, err
 	}
 	out := make([]VaultEntry, 0, len(res.Msg.GetVaults()))
 	for _, one := range res.Msg.GetVaults() {
 		out = append(out, VaultEntry{
-			Vault:     domain.Vault{ID: domain.VaultID(one.GetId()), Name: one.GetName(), Path: one.GetPath()},
+			Vault:     readVault(one),
 			IsMissing: one.GetIsMissing(),
 		})
 	}
@@ -163,7 +160,13 @@ func (c *Client) GetVaultList(ctx context.Context) ([]VaultEntry, error) {
 }
 
 func (c *Client) AddVault(ctx context.Context, root, name string) (domain.Vault, error) {
-	res, err := c.rpc.AddVault(ctx, request(c, &v1.HostVaultServiceAddVaultRequest{Root: root, Name: name}))
+	return c.AddManagedVault(ctx, root, name, "")
+}
+
+// AddManagedVault is AddVault for a vault that only the plugin with the id managedBy writes. The id is the id of
+// this plugin, and the plugin needs the permission vault:manage.
+func (c *Client) AddManagedVault(ctx context.Context, root, name, managedBy string) (domain.Vault, error) {
+	res, err := c.list.AddVault(ctx, request(c, &v1.AddVaultRequest{Path: root, Name: name, ManagedBy: managedBy}))
 	if err != nil {
 		return domain.Vault{}, readError(err)
 	}
@@ -174,7 +177,7 @@ func (c *Client) AddVault(ctx context.Context, root, name string) (domain.Vault,
 }
 
 func (c *Client) RenameVault(ctx context.Context, id domain.VaultID, name string) (domain.Vault, error) {
-	res, err := c.rpc.RenameVault(ctx, request(c, &v1.HostVaultServiceRenameVaultRequest{Id: string(id), Name: name}))
+	res, err := c.list.RenameVault(ctx, request(c, &v1.RenameVaultRequest{Id: string(id), Name: name}))
 	if err != nil {
 		return domain.Vault{}, readError(err)
 	}
@@ -185,7 +188,7 @@ func (c *Client) RenameVault(ctx context.Context, id domain.VaultID, name string
 }
 
 func (c *Client) RemoveVault(ctx context.Context, id domain.VaultID) (string, error) {
-	res, err := c.rpc.RemoveVault(ctx, request(c, &v1.HostVaultServiceRemoveVaultRequest{Id: string(id)}))
+	res, err := c.list.RemoveVault(ctx, request(c, &v1.RemoveVaultRequest{Id: string(id)}))
 	if err != nil {
 		return "", readError(err)
 	}
@@ -196,14 +199,14 @@ func (c *Client) RemoveVault(ctx context.Context, id domain.VaultID) (string, er
 }
 
 func (c *Client) OpenVault(ctx context.Context, id domain.VaultID) error {
-	res, err := c.rpc.OpenVault(ctx, request(c, &v1.HostVaultServiceOpenVaultRequest{Id: string(id)}))
+	res, err := c.list.OpenVault(ctx, request(c, &v1.OpenVaultRequest{Id: string(id)}))
 	if err != nil {
 		return readError(err)
 	}
 	return getVaultsError(res.Msg.GetError(), res.Msg.GetDetail())
 }
 
-func (c *Client) AddLinks(ctx context.Context, additions []LinkAddition) ([]LinkAdded, error) {
+func (c *Client) AddLinks(ctx context.Context, additions []LinkAddition) ([]LinkResult, error) {
 	links := make([]*v1.HostLinkAddition, len(additions))
 	for i, one := range additions {
 		links[i] = &v1.HostLinkAddition{
@@ -211,16 +214,16 @@ func (c *Client) AddLinks(ctx context.Context, additions []LinkAddition) ([]Link
 			Role: writeRole(one.Link.Role), Type: one.Link.Type, Label: one.Link.Label, Note: one.Link.Why,
 		}
 	}
-	res, err := c.rpc.AddLinks(ctx, request(c, &v1.HostVaultServiceAddLinksRequest{Links: links}))
+	res, err := c.links.AddLinks(ctx, request(c, &v1.HostLinkServiceAddLinksRequest{Links: links}))
 	if err != nil {
 		return nil, readError(err)
 	}
 	if err := fail(res.Msg.GetError()); err != nil {
 		return nil, err
 	}
-	out := make([]LinkAdded, 0, len(res.Msg.GetResults()))
+	out := make([]LinkResult, 0, len(res.Msg.GetResults()))
 	for _, one := range res.Msg.GetResults() {
-		added := LinkAdded{Err: getNoteError(one.GetError(), one.GetDetail())}
+		added := LinkResult{Err: getNoteError(one.GetError(), one.GetDetail())}
 		if added.Err == nil {
 			added.Stat = readFileStat(one.GetStat())
 		}
@@ -235,7 +238,7 @@ func (c *Client) UpdateLinks(
 	if err := checkRole(change.Role); err != nil {
 		return domain.FileStat{}, err
 	}
-	res, err := c.rpc.UpdateLinks(ctx, request(c, &v1.HostVaultServiceUpdateLinksRequest{
+	res, err := c.links.UpdateLinks(ctx, request(c, &v1.HostLinkServiceUpdateLinksRequest{
 		From: from, To: to.GetWritten(), Baseline: writeFileStat(baseline),
 		Role: writeRole(change.Role), Type: change.Type, Label: change.Label, Note: change.Why,
 	}))
@@ -254,7 +257,7 @@ func (c *Client) RemoveLinks(
 	if err := checkRole(role); err != nil {
 		return domain.FileStat{}, err
 	}
-	res, err := c.rpc.RemoveLinks(ctx, request(c, &v1.HostVaultServiceRemoveLinksRequest{
+	res, err := c.links.RemoveLinks(ctx, request(c, &v1.HostLinkServiceRemoveLinksRequest{
 		From: from, To: to.GetWritten(), Baseline: writeFileStat(baseline), Role: writeRole(role),
 	}))
 	if err != nil {

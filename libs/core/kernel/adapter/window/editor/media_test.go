@@ -13,14 +13,14 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/contenttype"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 func newMediaClient(t *testing.T) numenv1connect.MediaServiceClient {
@@ -99,7 +99,7 @@ const (
 
 func newStoreClient(t *testing.T, files storedFiles) numenv1connect.MediaServiceClient {
 	t.Helper()
-	vault := vaultfixture.NewVault(t, map[string]string{talk: sound})
+	vault := vaulttest.NewVault(t, map[string]string{talk: sound})
 	api := newBareServices()
 	readers := vaultreader.Readers{}
 	api.readFiles(readers, file.NewOpenPluginFile(files), file.NewGetMediaType(contenttype.Open()))

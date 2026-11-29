@@ -2,9 +2,10 @@
  * The calls of the note service that read and write connections between notes.
  */
 import type { VaultRelations } from '@numen/plugin-loader'
-import { findErrorCode, asFailure, asValue, type Result } from '@numen/core-client'
-import { notes } from '@/shared/api/clients'
-import { resolveLinks } from './notes'
+import { findErrorCode } from '@numen/core-client'
+import { asFailure, asValue, type Result } from '@numen/result'
+import type { WindowClients } from '@/shared/api/clients'
+import type { LinkApi } from './notes'
 import {
   CONNECTION_ROLES,
   findRelationError,
@@ -18,8 +19,14 @@ import {
 const toResult = <E>(error: E | null): Result<void, E> =>
   error === null ? asValue(undefined) : asFailure(error)
 
-/** The relationships a note holds, read and written through the core. */
-export const relations: VaultRelations = {
+/**
+ * The relationships a note holds, read and written over `notes`; the links of a text are resolved
+ * through `resolveLinks`.
+ */
+export const createRelations = (
+  notes: WindowClients['notes'],
+  resolveLinks: LinkApi['resolveLinks'],
+): VaultRelations => ({
   roles: CONNECTION_ROLES,
   getConnection: async (first, second, type = '') => {
     const answer = await notes.getConnection({ first, second, type })
@@ -34,14 +41,14 @@ export const relations: VaultRelations = {
         await notes.saveConnection({ connection: mapConnectionToWire(connection) }),
       ),
     ),
-  removeSide: async (from, to, type = '') =>
-    toResult(findErrorCode(await notes.removeSide({ path: from, to, type }))),
-  removeConnection: async (first, second, type = '') =>
-    toResult(findErrorCode(await notes.removeConnection({ first, second, type }))),
+  deleteConnectionSide: async (from, to, type = '') =>
+    toResult(findErrorCode(await notes.deleteConnectionSide({ path: from, to, type }))),
+  deleteConnection: async (first, second, type = '') =>
+    toResult(findErrorCode(await notes.deleteConnection({ first, second, type }))),
   join: async (from, to, side) =>
     toResult(
       findRelationError(
-        await notes.joinNotes({
+        await notes.createConnectionSide({
           from,
           to,
           side: {
@@ -68,4 +75,4 @@ export const relations: VaultRelations = {
   },
   listBacklinks: async (path) => mapBacklinks((await notes.listBacklinks({ path })).backlinks),
   resolveLinks: (text, vault) => resolveLinks('', text, vault),
-}
+})

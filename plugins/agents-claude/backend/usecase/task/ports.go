@@ -8,7 +8,7 @@ import (
 
 // Tools lists the tools of the host the plugin may offer and runs a call of one.
 type Tools interface {
-	ListTools(ctx context.Context) (tools.Listing, error)
+	ListTools(ctx context.Context) (tools.ToolList, error)
 	InvokeTool(ctx context.Context, call tools.Call) (*tools.CallResponse, error)
 }
 
@@ -30,4 +30,10 @@ type ServedTools interface {
 // Reasoning chooses the depth of reasoning of a run.
 type Reasoning interface {
 	GetReasoning(model, requested string) string
+}
+
+// TempDirs creates the folder the runs start in and removes it.
+type TempDirs interface {
+	Create() (string, error)
+	Remove(dir string) error
 }

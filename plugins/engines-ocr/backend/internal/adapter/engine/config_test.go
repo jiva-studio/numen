@@ -4,12 +4,12 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/engine/onnx"
 )
 
 func TestAnUnresolvedProfileConsumesTheFallbackCounts(t *testing.T) {
-	cfg := settings.Defaults()
+	cfg := settings.NewDefaultConfig()
 	if got, want := getThreads(cfg), min(settings.FallbackThreads, onnx.GetDefaultThreads()); got != want {
 		t.Errorf("the recognizer takes %d threads, want %d", got, want)
 	}
@@ -22,7 +22,7 @@ func TestAnUnresolvedProfileConsumesFourOfEach(t *testing.T) {
 	previous := runtime.GOMAXPROCS(8)
 	t.Cleanup(func() { runtime.GOMAXPROCS(previous) })
 
-	cfg := settings.Defaults()
+	cfg := settings.NewDefaultConfig()
 	if got := getThreads(cfg); got != 4 {
 		t.Errorf("the recognizer takes %d threads, want 4", got)
 	}
@@ -35,7 +35,7 @@ func TestAFallbackThreadCountStaysWithinTheCoresThereAre(t *testing.T) {
 	previous := runtime.GOMAXPROCS(2)
 	t.Cleanup(func() { runtime.GOMAXPROCS(previous) })
 
-	if got := getThreads(settings.Defaults()); got != 2 {
+	if got := getThreads(settings.NewDefaultConfig()); got != 2 {
 		t.Errorf("the recognizer takes %d threads on two cores, want 2", got)
 	}
 }
@@ -44,7 +44,7 @@ func TestOneThreadAndOneJobAreCountsToo(t *testing.T) {
 	previous := runtime.GOMAXPROCS(4)
 	t.Cleanup(func() { runtime.GOMAXPROCS(previous) })
 
-	cfg := settings.Defaults()
+	cfg := settings.NewDefaultConfig()
 	cfg.Compute = settings.Compute{Threads: 6, Jobs: 3}
 	cfg.Recognize.Threads, cfg.Recognize.Jobs = 1, 1
 	if got := getThreads(cfg); got != 1 {
@@ -72,14 +72,5 @@ func TestTheModelsAreFoundWhereTheConfigurationReturns(t *testing.T) {
 	}
 	if got := onnx.ResolveLibrary(cfg.Runtime, cfg.Dir); got != "lib.so" {
 		t.Errorf("runtime = %q, want lib.so", got)
-	}
-}
-
-func TestTheSessionsOpenOnTheCPUUnlessTheHostNamesAProvider(t *testing.T) {
-	for name, want := range map[string]onnx.Provider{"": onnx.ProviderCPU, "auto": onnx.ProviderCPU, "cuda": onnx.ProviderCUDA} {
-		t.Setenv("NUMEN_ONNX_PROVIDER", name)
-		if got := onnx.GetSessionProvider(); got != want {
-			t.Errorf("with %q, GetSessionProvider() = %q, want %q", name, got, want)
-		}
 	}
 }

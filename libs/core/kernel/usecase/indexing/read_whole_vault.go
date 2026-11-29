@@ -5,7 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 )
@@ -22,73 +25,69 @@ type TextIndexer interface {
 	IndexOne(ctx context.Context, v domain.Vault, path string) (vaultreading.IndexResult, error)
 }
 
-// VectorEmbedder embeds the chunks of a vault.
-type VectorEmbedder interface {
-	EmbedWithProgress(
-		ctx context.Context, v domain.Vault, onProgress func(vaultreading.EmbedResult), isSkipped func(path, hash string) bool,
-	) (vaultreading.EmbedResult, error)
-}
+// EmbedVectors embeds the chunks of a vault.
+type EmbedVectors func(
+	ctx context.Context, v domain.Vault, onProgress func(vaultreading.EmbedResult), isSkipped func(path, hash string) bool,
+) (vaultreading.EmbedResult, error)
 
-// VaultFinding resolves what the user typed, a name, a path or an identity, into a vault on the list.
-type VaultFinding = func(nameOrPath string) (domain.Vault, error)
-
-// VaultPreparing prepares a ReadWholeVault for a vault once it has been found.
-type VaultPreparing = func(ctx context.Context, v domain.Vault) (ReadWholeVault, error)
+// VaultPreparer prepares a ReadWholeVault for a vault once it has been found.
+type VaultPreparer = func(ctx context.Context, v domain.Vault) (ReadWholeVault, error)
 
 // ReadWholeVault makes a vault answer: its notes are read, the text versions of
 // its other files are cut, and what was cut is given its vectors.
 type ReadWholeVault struct {
-	find    VaultFinding
-	prepare VaultPreparing
+	lookup  vaultport.VaultLookup
+	prepare VaultPreparer
 	notes   NoteScanner
 	texts   TextIndexer
-	vectors VectorEmbedder
+	vectors EmbedVectors
 
 	Unembedded error
 }
 
-// Reporting is what one read reports to its caller, and the sources it leaves out. A nil function
+// ReadCallbacks is what one read reports to its caller, and the sources it leaves out. A nil function
 // reports nothing and leaves out nothing. OnVaultFound receives the vault and the reason it is not embedded.
-type Reporting struct {
-	OnVaultFound      func(domain.Vault, error)
-	OnNotesProgress   func(vaultreading.ScanResult)
-	OnTextsProgress   func(vaultreading.IndexResult)
-	OnVectorsProgress func(vaultreading.EmbedResult)
-	IsTextSkipped     func(path string) bool
-	IsVectorSkipped   func(path, hash string) bool
+type ReadCallbacks struct {
+	NotifyVaultFound      func(domain.Vault, error)
+	NotifyNotesProgress   func(vaultreading.ScanResult)
+	NotifyTextsProgress   func(vaultreading.IndexResult)
+	NotifyVectorsProgress func(vaultreading.EmbedResult)
+	IsTextSkipped         func(path string) bool
+	IsVectorSkipped       func(path, hash string) bool
 }
 
 // NewReadWholeVault is the three passes, in the order they stand in: the notes
 // walked, the file texts cut, and the vectors made.
-func NewReadWholeVault(notes NoteScanner, texts TextIndexer, vectors VectorEmbedder) ReadWholeVault {
+func NewReadWholeVault(notes NoteScanner, texts TextIndexer, vectors EmbedVectors) ReadWholeVault {
 	return ReadWholeVault{notes: notes, texts: texts, vectors: vectors}
 }
 
 // NewReadWholeVaultByName creates a ReadWholeVault that resolves the vault and prepares the pass over it.
-func NewReadWholeVaultByName(find VaultFinding, prepare VaultPreparing) ReadWholeVault {
-	return ReadWholeVault{find: find, prepare: prepare}
+func NewReadWholeVaultByName(lookup vaultport.VaultLookup, prepare VaultPreparer) ReadWholeVault {
+	base := ReadWholeVault{lookup: lookup}
+	if prepare == nil {
+		prepare = func(context.Context, domain.Vault) (ReadWholeVault, error) { return base, nil }
+	}
+	base.prepare = prepare
+	return base
 }
 
 func (u ReadWholeVault) ExecuteByName(
-	ctx context.Context, nameOrPath string, reporting Reporting,
+	ctx context.Context, nameOrPath string, reporting ReadCallbacks,
 ) (domain.Vault, ReadWholeVaultResult, error) {
-	v, err := u.find(nameOrPath)
+	v, err := vaultdomain.FindByName(nameOrPath, u.lookup.FindVault)
 	if err != nil {
 		return domain.Vault{}, ReadWholeVaultResult{}, err
 	}
-	runner := u
-	if u.prepare != nil {
-		prepared, prepErr := u.prepare(ctx, v)
-		if prepErr != nil {
-			return domain.Vault{}, ReadWholeVaultResult{}, prepErr
-		}
-		if prepared.Unembedded == nil {
-			prepared.Unembedded = u.Unembedded
-		}
-		runner = prepared
+	runner, err := u.prepare(ctx, v)
+	if err != nil {
+		return domain.Vault{}, ReadWholeVaultResult{}, err
 	}
-	if reporting.OnVaultFound != nil {
-		reporting.OnVaultFound(v, runner.Unembedded)
+	if runner.Unembedded == nil {
+		runner.Unembedded = u.Unembedded
+	}
+	if reporting.NotifyVaultFound != nil {
+		reporting.NotifyVaultFound(v, runner.Unembedded)
 	}
 	res, err := runner.Execute(ctx, v, reporting)
 	return v, res, err
@@ -103,10 +102,10 @@ type ReadWholeVaultResult struct {
 }
 
 // Execute reads the whole vault, in the order the three passes stand in.
-func (u ReadWholeVault) Execute(ctx context.Context, v domain.Vault, reporting Reporting) (ReadWholeVaultResult, error) {
+func (u ReadWholeVault) Execute(ctx context.Context, v domain.Vault, reporting ReadCallbacks) (ReadWholeVaultResult, error) {
 	var out ReadWholeVaultResult
 
-	notes, err := u.notes.ScanWithProgress(ctx, v, reporting.OnNotesProgress)
+	notes, err := u.notes.ScanWithProgress(ctx, v, reporting.NotifyNotesProgress)
 	out.Notes = notes
 	if err != nil {
 		return out, fmt.Errorf("reading the notes of %s: %w", v.Name, err)
@@ -126,8 +125,8 @@ func (u ReadWholeVault) Execute(ctx context.Context, v domain.Vault, reporting R
 }
 
 // IndexTexts cuts the live text version of every file of the vault that has one.
-func (u ReadWholeVault) IndexTexts(ctx context.Context, v domain.Vault, reporting Reporting) (vaultreading.IndexResult, error) {
-	res, err := u.texts.IndexWithProgress(ctx, v, reporting.OnTextsProgress, reporting.IsTextSkipped)
+func (u ReadWholeVault) IndexTexts(ctx context.Context, v domain.Vault, reporting ReadCallbacks) (vaultreading.IndexResult, error) {
+	res, err := u.texts.IndexWithProgress(ctx, v, reporting.NotifyTextsProgress, reporting.IsTextSkipped)
 	if err != nil {
 		return res, fmt.Errorf("indexing the file texts of %s: %w", v.Name, err)
 	}
@@ -135,8 +134,8 @@ func (u ReadWholeVault) IndexTexts(ctx context.Context, v domain.Vault, reportin
 }
 
 // MakeVectors embeds every chunk that lacks a vector.
-func (u ReadWholeVault) MakeVectors(ctx context.Context, v domain.Vault, reporting Reporting) (vaultreading.EmbedResult, error) {
-	res, err := u.vectors.EmbedWithProgress(ctx, v, reporting.OnVectorsProgress, reporting.IsVectorSkipped)
+func (u ReadWholeVault) MakeVectors(ctx context.Context, v domain.Vault, reporting ReadCallbacks) (vaultreading.EmbedResult, error) {
+	res, err := u.vectors(ctx, v, reporting.NotifyVectorsProgress, reporting.IsVectorSkipped)
 	if err != nil {
 		return res, fmt.Errorf("embedding %s: %w", v.Name, err)
 	}
@@ -144,9 +143,10 @@ func (u ReadWholeVault) MakeVectors(ctx context.Context, v domain.Vault, reporti
 }
 
 // CutOne re-chunks one file from its current live text version.
-func (u ReadWholeVault) CutOne(ctx context.Context, v domain.Vault, path string) error {
-	if _, err := u.texts.IndexOne(ctx, v, path); err != nil {
-		return fmt.Errorf("cutting %s: %w", path, err)
+func (u ReadWholeVault) CutOne(ctx context.Context, v domain.Vault, path string) (vaultreading.IndexResult, error) {
+	res, err := u.texts.IndexOne(ctx, v, path)
+	if err != nil {
+		return res, fmt.Errorf("cutting %s: %w", path, err)
 	}
-	return nil
+	return res, nil
 }

@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
@@ -26,15 +26,15 @@ type healthEndpoint struct {
 func (e *healthEndpoint) ReportHealth(
 	_ context.Context, req *connect.Request[v1.ReportHealthRequest],
 ) (*connect.Response[v1.ReportHealthResponse], error) {
-	pluginID, err := e.endpoint.authenticate(req.Header().Get("Authorization"))
+	pluginID, err := e.endpoint.Authenticate(req.Header().Get("Authorization"))
 	if err != nil {
 		return nil, err
 	}
-	report := e.endpoint.callers.Health.Report
-	if report == nil {
+	health := e.endpoint.callers.Health
+	if health == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errNoHealth)
 	}
-	if err := report.Execute(pluginID, wire.ReadHealthItem(req.Msg.GetItem())); err != nil {
+	if err := health.ReportHealth(pluginID, wire.ReadHealthItem(req.Msg.GetItem())); err != nil {
 		return nil, getHealthError(err)
 	}
 	return connect.NewResponse(&v1.ReportHealthResponse{}), nil
@@ -43,15 +43,15 @@ func (e *healthEndpoint) ReportHealth(
 func (e *healthEndpoint) ClearHealth(
 	_ context.Context, req *connect.Request[v1.ClearHealthRequest],
 ) (*connect.Response[v1.ClearHealthResponse], error) {
-	pluginID, err := e.endpoint.authenticate(req.Header().Get("Authorization"))
+	pluginID, err := e.endpoint.Authenticate(req.Header().Get("Authorization"))
 	if err != nil {
 		return nil, err
 	}
-	clearing := e.endpoint.callers.Health.Clear
-	if clearing == nil {
+	health := e.endpoint.callers.Health
+	if health == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errNoHealth)
 	}
-	if err := clearing.Execute(pluginID, req.Msg.GetKey()); err != nil {
+	if err := health.ClearHealth(pluginID, req.Msg.GetKey()); err != nil {
 		return nil, getHealthError(err)
 	}
 	return connect.NewResponse(&v1.ClearHealthResponse{}), nil

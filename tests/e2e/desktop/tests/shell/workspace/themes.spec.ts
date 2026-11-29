@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '../../support/test.js'
 import { openWorkspace, runCommand } from '../../support/workspace.js'
-import { getFirstLine, getRow, readHeight, showInFiles } from '../../support/layout.js'
+import { getRow, readHeight, showInFiles } from '../../support/layout.js'
 import { readOwner, writeSetting } from '../../support/vault.js'
 
 const openAppearanceSettings = async (page: Page) => {
@@ -17,37 +17,42 @@ test.describe('Theming and Display Scaling', () => {
     await writeSetting(request, ['app', 'appearance', 'textScale'], 1)
   })
 
-  test('sets the interface size and the reading size in the settings tab, and keeps them after a reload', async ({
-    page,
-    request,
-  }) => {
-    await openWorkspace(page)
-    await showInFiles(page, ['notes'])
-    await getRow(page, 'notes/Entropy.md').press('Enter')
-    const editor = page.getByRole('tabpanel', { name: /Entropy/ }).locator('.cm-editor')
-    await expect(editor).toBeVisible()
-    const editorBefore = await readHeight(getFirstLine(editor))
+  test(
+    'sets the interface size and the reading size in the settings tab, and keeps them after a reload',
+    { tag: '@smoke' },
+    async ({ page, request }) => {
+      await openWorkspace(page)
+      await showInFiles(page, ['assets'])
+      await getRow(page, 'assets/ledger.epub').press('Enter')
+      const heading = page
+        .getByRole('tabpanel', { name: /ledger/i })
+        .getByRole('heading', { name: 'Sluice 1' })
+      await expect(heading).toBeVisible()
+      const headingBefore = await readHeight(heading)
 
-    const settings = await openAppearanceSettings(page)
-    const interfaceSize = settings.getByRole('slider', { name: 'Interface size' })
-    await interfaceSize.focus()
-    await interfaceSize.press('ArrowRight')
-    await interfaceSize.press('ArrowRight')
+      const settings = await openAppearanceSettings(page)
+      const interfaceSize = settings.getByRole('slider', { name: 'Interface size' })
+      await interfaceSize.focus()
+      await interfaceSize.press('ArrowRight')
+      await interfaceSize.press('ArrowRight')
 
-    const readingSize = settings.getByRole('slider', { name: 'Reading size' })
-    await readingSize.focus()
-    for (let step = 0; step < 5; step++) await readingSize.press('ArrowRight')
-    await expect
-      .poll(async () => (await readOwner(request, 'app'))['appearance'])
-      .toMatchObject({ interfaceScale: 1.2, textScale: 1.5 })
+      const readingSize = settings.getByRole('slider', { name: 'Reading size' })
+      await readingSize.focus()
+      for (let step = 0; step < 5; step++) await readingSize.press('ArrowRight')
+      await expect
+        .poll(async () => (await readOwner(request, 'app'))['appearance'])
+        .toMatchObject({ interfaceScale: 1.2, textScale: 1.5 })
 
-    await page.reload()
+      await page.reload()
 
-    const reloaded = page.getByRole('tabpanel', { name: /Entropy/ }).locator('.cm-editor')
-    await page.getByRole('tab', { name: /^Entropy/ }).click()
-    await expect(reloaded).toBeVisible()
-    await expect
-      .poll(async () => readHeight(getFirstLine(reloaded)))
-      .toBeCloseTo(editorBefore * 1.2 * 1.5, 0)
-  })
+      const reloaded = page
+        .getByRole('tabpanel', { name: /ledger/i })
+        .getByRole('heading', { name: 'Sluice 1' })
+      await page.getByRole('tab', { name: /ledger/i }).click()
+      await expect(reloaded).toBeVisible()
+      await expect
+        .poll(async () => readHeight(reloaded))
+        .toBeCloseTo(headingBefore * 1.2 * 1.5, 0)
+    },
+  )
 })

@@ -11,10 +11,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
@@ -45,10 +45,10 @@ func (m *memoryTexts) PutVersion(_ context.Context, v domain.Vault, pluginID str
 	return version, nil
 }
 
-func (m *memoryTexts) ListVersions(_ context.Context, v domain.Vault, path string) (plugin.TextListing, error) {
+func (m *memoryTexts) ListVersions(_ context.Context, v domain.Vault, path string) (plugin.TextVersionList, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var listing plugin.TextListing
+	var listing plugin.TextVersionList
 	for _, one := range m.versions[v.ID] {
 		if one.Path == path {
 			listing.Versions = append(listing.Versions, one)
@@ -75,10 +75,10 @@ func newTextClient(t *testing.T, fakeCallers *callers, token string) numenv1conn
 	t.Helper()
 	endpoint := &Endpoint{callers: fakeCallers.asCallers()}
 	mux := http.NewServeMux()
-	mux.Handle(numenv1connect.NewHostTextServiceHandler(&textEndpoint{endpoint: endpoint}))
+	mux.Handle(numenv1connect.NewHostTextServiceHandler(&textEndpoint{endpoint: endpoint}, endpoint.newPermissionOption()))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
-	return numenv1connect.NewHostTextServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.AuthInterceptor(token)))
+	return numenv1connect.NewHostTextServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor(token)))
 }
 
 func TestHostEndpointSavesListsAndReadsVersions(t *testing.T) {
@@ -94,7 +94,7 @@ func TestHostEndpointSavesListsAndReadsVersions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if put.Msg.GetError() != v1.TextErrorCode_TEXT_ERROR_CODE_UNSPECIFIED || put.Msg.GetVersion().GetId() != "md.numen.a/k" ||
+	if put.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || put.Msg.GetVersion().GetId() != "md.numen.a/k" ||
 		put.Msg.GetVersion().GetPluginId() != "md.numen.a" {
 		t.Fatalf("put answered %v, want the version recorded as the calling plugin's", put.Msg)
 	}
@@ -118,7 +118,7 @@ func TestHostEndpointSavesListsAndReadsVersions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if missing.Msg.GetError() != v1.TextErrorCode_TEXT_ERROR_CODE_MISSING {
+	if missing.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 		t.Fatalf("a version that is not there answered %v", missing.Msg)
 	}
 	if !slices.Contains(fakeCallers.checked, "md.numen.a vault:write") || !slices.Contains(fakeCallers.checked, "md.numen.a vault:read") {
@@ -134,7 +134,7 @@ func TestHostText_InvalidVersionReturnsErrorCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.GetError() != v1.TextErrorCode_TEXT_ERROR_CODE_INVALID || res.Msg.GetVersion() != nil {
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INVALID || res.Msg.GetVersion() != nil {
 		t.Fatalf("answered %v, want INVALID and no version", res.Msg)
 	}
 }
@@ -145,7 +145,7 @@ func TestHostText_ErrorWithoutVaultOrPermission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.GetError() != v1.TextErrorCode_TEXT_ERROR_CODE_NO_VAULT {
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_VAULT {
 		t.Fatalf("a host showing no vault answered %v", res.Msg)
 	}
 	fakeCallers.texts = newMemoryTexts()
@@ -168,7 +168,7 @@ func TestTextCallsWithoutVaultReturnNoVault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.GetError() != v1.TextErrorCode_TEXT_ERROR_CODE_NO_VAULT {
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_VAULT {
 		t.Fatalf("a host with texts and no vault answered %v", res.Msg)
 	}
 }

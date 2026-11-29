@@ -9,7 +9,7 @@ import {
   type InsertionPoint,
 } from '../../../lib/cards'
 import { DeckEditor } from '../cards/deck-editor'
-import { parseFileConflict } from '../../lib/buffer/words'
+import { parseFileConflict } from '../../lib/buffer/state'
 import FileConflictPrompt from '../FileConflictPrompt.vue'
 import DeckScheduleBar from './DeckScheduleBar.vue'
 import { WORDS as words } from '../../../words'
@@ -31,7 +31,7 @@ function onChooseSchedule(path: string) {
 }
 
 function onAddCard(cardModel: string, section: string | null) {
-  props.state.actions.addCard(cardModel, empty(cardModel), section)
+  props.state.actions.addCard(cardModel, buildBlankCard(cardModel), section)
 }
 
 function onRemoveCard(id: string) {
@@ -67,7 +67,7 @@ function onTake() {
 }
 
 /* -------------------------------- Helpers --------------------------------- */
-function empty(cardModel: string) {
+function buildBlankCard(cardModel: string) {
   return cardBlanks(
     cardFields(cardModels.value.find((one) => one.name === cardModel)?.fields ?? []),
   )

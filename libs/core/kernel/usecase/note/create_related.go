@@ -7,8 +7,8 @@ import (
 	pathpkg "path"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 // UntitledName is the title of a note before the person has named it.
@@ -21,19 +21,19 @@ const MaxUntitledAttempts = 100
 // CreateInRelation creates a note joined to an existing one. The new note writes
 // the record about From, with the inverse role, and is filed in the folder of From.
 type CreateInRelation struct {
-	create noteCreating
+	create noteCreator
 	names  edit.NameQueries
 }
 
-// noteCreating is the creation of a note that CreateInRelation joins to another.
-type noteCreating interface {
+// noteCreator is the creation of a note that CreateInRelation joins to another.
+type noteCreator interface {
 	Execute(ctx context.Context, v domain.Vault, in NewNote) (CreateResult, error)
 	ExecuteUntitled(ctx context.Context, v domain.Vault, in NewNote) (CreateResult, error)
 }
 
 // NewCreateInRelation builds the use case over the creation of a note and the
 // address under which a link names the note it is related to.
-func NewCreateInRelation(create noteCreating, names edit.NameQueries) CreateInRelation {
+func NewCreateInRelation(create noteCreator, names edit.NameQueries) CreateInRelation {
 	return CreateInRelation{create: create, names: names}
 }
 
@@ -68,7 +68,7 @@ func (u Create) ExecuteUntitled(ctx context.Context, v domain.Vault, in NewNote)
 	if err != nil {
 		return CreateResult{}, err
 	}
-	return writeUnder(u.gate, func() (CreateResult, error) { return u.makeUntitledNote(ctx, v, in) })
+	return writeUnder(ctx, v, u.admission, func() (CreateResult, error) { return u.makeUntitledNote(ctx, v, in) })
 }
 
 func (u Create) makeUntitledNote(ctx context.Context, v domain.Vault, in NewNote) (CreateResult, error) {

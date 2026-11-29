@@ -3,15 +3,13 @@
 package file
 
 import (
-	"errors"
-
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/broadcast"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
-	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Vault names the vault the window shows. A window showing none returns a vault with no ID.
@@ -24,20 +22,12 @@ type Tree interface {
 	PublishChange(paths ...string)
 }
 
-// IndexFollow reports whether the index followed a write.
-type IndexFollow interface {
-	IsIndexOutdated(err error) bool
-}
-
-var (
-	errClosing = broadcast.ErrClosing
-	errNoVault = errors.New("the window has no vault")
-)
+var errClosing = broadcast.ErrClosing
 
 func getShownVault(window Vault) (domain.Vault, error) {
 	v := window.GetCurrentVault()
 	if v.ID == "" {
-		return domain.Vault{}, connect.NewError(connect.CodeFailedPrecondition, errNoVault)
+		return domain.Vault{}, connect.NewError(connect.CodeFailedPrecondition, wire.ErrNoVault)
 	}
 	return v, nil
 }
@@ -46,11 +36,12 @@ func getShownVault(window Vault) (domain.Vault, error) {
 type Handler struct {
 	*Folders
 	*Changes
+	*Downloads
 }
 
 // NewHandler is the handler of FileService made of its parts.
-func NewHandler(folders *Folders, changes *Changes) *Handler {
-	return &Handler{Folders: folders, Changes: changes}
+func NewHandler(folders *Folders, changes *Changes, downloads *Downloads) *Handler {
+	return &Handler{Folders: folders, Changes: changes, Downloads: downloads}
 }
 
 // Folders lists what the folders of the vault hold and makes folders.
@@ -72,18 +63,15 @@ func NewFolders(
 type Changes struct {
 	vault      Vault
 	tree       Tree
-	move       *vaults.MoveFile
-	remove     *note.Remove
+	move       *note.MoveFile
+	remove     *note.RemoveFile
 	emptyTrash *note.EmptyTrash
-	writes     IndexFollow
 }
 
 // NewChanges is the part of FileService that moves and removes files.
 func NewChanges(
 	window Vault, tree Tree,
-	move *vaults.MoveFile, remove *note.Remove, emptyTrash *note.EmptyTrash, writes IndexFollow,
+	move *note.MoveFile, remove *note.RemoveFile, emptyTrash *note.EmptyTrash,
 ) *Changes {
-	return &Changes{
-		vault: window, tree: tree, move: move, remove: remove, emptyTrash: emptyTrash, writes: writes,
-	}
+	return &Changes{vault: window, tree: tree, move: move, remove: remove, emptyTrash: emptyTrash}
 }

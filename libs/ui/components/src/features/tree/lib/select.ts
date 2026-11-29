@@ -1,6 +1,7 @@
 /** What a press on a row evaluates to: the rows selected, and the row a reach is measured from. */
 
 import type { RowId, ShownRow } from './row'
+import { getRowsBetween } from './rowsBetween'
 
 /**
  * What a press means for the selection: a row joining it or leaving it, or the
@@ -21,27 +22,10 @@ export interface RowSelection {
   readonly anchor: RowId | null
 }
 
-/**
- * The rows between two rows in display order, both ends included, in either
- * direction. A range anchored at a row that is not displayed is that row
- * alone.
- */
-export function getRowsBetween(
+const getRowsInOrder = (
   visibleRows: readonly ShownRow[],
-  from: RowId,
-  to: RowId,
-): readonly RowId[] {
-  const last = visibleRows.findIndex((row) => row.id === to)
-  if (last === -1) return []
-
-  const first = visibleRows.findIndex((row) => row.id === from)
-  if (first === -1) return [to]
-
-  return visibleRows.slice(Math.min(first, last), Math.max(first, last) + 1).map((row) => row.id)
-}
-
-const inOrder = (visibleRows: readonly ShownRow[], ids: ReadonlySet<RowId>): readonly RowId[] =>
-  visibleRows.filter((row) => ids.has(row.id)).map((row) => row.id)
+  ids: ReadonlySet<RowId>,
+): readonly RowId[] => visibleRows.filter((row) => ids.has(row.id)).map((row) => row.id)
 
 export interface SelectionTarget {
   readonly row: RowId
@@ -70,14 +54,17 @@ export function resolveSelection(
     const selectionSet = new Set(current.rows)
     if (selectionSet.has(row)) selectionSet.delete(row)
     else selectionSet.add(row)
-    return { rows: inOrder(visibleRows, selectionSet), anchor: row }
+    return { rows: getRowsInOrder(visibleRows, selectionSet), anchor: row }
   }
 
   return { rows: [row], anchor: row }
 }
 
 /** Every row that is drawn, with the anchor left at its current position. */
-export const everyRow = (visibleRows: readonly ShownRow[], anchor: RowId | null): RowSelection => ({
+export const getAllRows = (
+  visibleRows: readonly ShownRow[],
+  anchor: RowId | null,
+): RowSelection => ({
   rows: visibleRows.map((row) => row.id),
   anchor: anchor ?? visibleRows[0]?.id ?? null,
 })

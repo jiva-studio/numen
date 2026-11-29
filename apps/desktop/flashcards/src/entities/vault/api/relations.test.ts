@@ -1,25 +1,23 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installCoreHandlers } from '@numen/core-client/testing'
-import { windowRelations } from './relations'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createCoreHandlerTransport } from '@numen/core-client/testing'
+import { createWindowClients } from '@/shared/api/clients'
+import { createWindowRelations } from './relations'
 
 const core = { resolveAddresses: vi.fn() }
 
-let restore: () => void
+const windowRelations = createWindowRelations(
+  createWindowClients(createCoreHandlerTransport(core)).notes,
+)
 
 beforeEach(() => {
   vi.resetAllMocks()
-  restore = installCoreHandlers(core)
-})
-
-afterEach(() => {
-  restore()
 })
 
 describe('the relationships the window offers', () => {
   it('resolves the wikilinks of a text in the vault named', async () => {
     core.resolveAddresses.mockResolvedValue({
-      found: [{ raw: '[[Peat]]', address: 'name://Peat', text: 'Peat' }],
-      resolved: [{ written: 'name://Peat', path: 'Peat.md', isCrossed: false }],
+      links: [{ raw: '[[Peat]]', address: 'name://Peat', text: 'Peat' }],
+      resolvedAddresses: [{ address: 'name://Peat', path: 'Peat.md', isCrossed: false }],
     })
 
     const found = await windowRelations.resolveLinks('Unlike [[Peat]].', 'garden')
@@ -30,7 +28,7 @@ describe('the relationships the window offers', () => {
     expect(core.resolveAddresses.mock.calls.at(-1)?.[0]).toMatchObject({
       from: '',
       text: 'Unlike [[Peat]].',
-      vault: 'garden',
+      vaultId: 'garden',
     })
   })
 

@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/links"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/notepath"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/notes"
+	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/query"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/vaults"
 )
 
@@ -27,15 +28,15 @@ func (t *Tools) open(ctx context.Context) (*call, error) {
 	if id == "" {
 		return nil, errNoVault
 	}
-	c := &call{tools: t, current: domain.VaultID(id), vault: t.vaults(domain.VaultID(id)), texts: Library{Versions: nil, Texts: nil, Search: nil}}
-	if t.library != nil {
-		c.texts = t.library(c.current)
+	c := &call{tools: t, current: domain.VaultID(id), vault: t.getVault(domain.VaultID(id)), texts: Library{Versions: nil, Texts: nil, Search: nil, Queries: nil}}
+	if t.getLibrary != nil {
+		c.texts = t.getLibrary(c.current)
 	}
 	return c, nil
 }
 
 func (c *call) createNotes() *notes.UseCase {
-	return notes.New(c.vault.Files, c.vault.Writer, c.vault.Index, c.vault.Notes)
+	return notes.New(c.vault.Files, c.vault.Writer, c.vault.Index, c.vault.Notes, notepath.NewResolver(c.vault.Notes, c.vault.Files))
 }
 
 func (c *call) createFiles() *files.UseCase {
@@ -56,8 +57,12 @@ func (c *call) createLibrary() *library.UseCase {
 
 func (c *call) createVaults() *vaults.UseCase {
 	open := func(id domain.VaultID) vaults.Vault {
-		vault := c.tools.vaults(id)
+		vault := c.tools.getVault(id)
 		return vaults.Vault{Selector: vault.Selector, Notes: vault.Notes}
 	}
 	return vaults.New(c.current, c.tools.list, open)
+}
+
+func (c *call) createQuery() *query.UseCase {
+	return query.New(c.texts.Queries)
 }

@@ -1,5 +1,6 @@
 import type { Position, Size } from '@numen/ui'
 import type { PlexNode } from '../../types'
+import { HANDLE_STROKE } from './handle'
 
 export type { Position }
 
@@ -11,6 +12,7 @@ export interface PlacedNode extends PlexNode {
   readonly height: number
   readonly order: number
   readonly opacity: number
+  readonly settled?: Size
 }
 
 /**
@@ -18,7 +20,7 @@ export interface PlacedNode extends PlexNode {
  * gesture would place it. It is a box like any other, except that it has no
  * title of its own and shows the relation it would take.
  */
-export const ghostNode = (node: PlexNode, point: Position, size: Size): PlacedNode => ({
+export const createGhostNode = (node: PlexNode, point: Position, size: Size): PlacedNode => ({
   id: node.id,
   title: node.title,
   relation: node.relation,
@@ -57,19 +59,16 @@ export const isStop = (node: PlacedNode): boolean => node.opacity >= 1
  */
 export type GestureRole = 'open' | 'closed' | 'source' | 'target' | 'ghost'
 
+/** How many times taller than a note at rest a node of this height is drawn: one or more, and one where the height at rest is not known. */
+export const getScale = (height: number, restHeight: number): number =>
+  restHeight > 0 ? Math.max(1, height / restHeight) : 1
+
 /** A title may be empty; an accessible name may not. */
 export const createAriaLabel = (node: PlexNode): string =>
   `${node.title || 'Untitled'}, ${node.relation}`
 
-/** What a name set under a note is, and whose it is: "Rootstock list, name under Pear rows". */
-export const createNameLabel = (title: string, owner: PlexNode): string =>
-  `${title || 'Untitled'}, name under ${owner.title || 'Untitled'}`
-
 /** The radius of the handle's disc, in the plex's own pixels. */
 export const HANDLE_RADIUS = 9
-
-/** The width of the outline of the handle's disc, in the plex's own pixels. */
-export const HANDLE_STROKE = 1
 
 /**
  * The handle position within a node: halfway down, on its trailing edge when the pill's outline

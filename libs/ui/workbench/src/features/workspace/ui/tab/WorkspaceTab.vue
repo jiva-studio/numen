@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useTemplateRef, type VNode } from 'vue'
+import { Tooltip, useTooltip } from '@numen/ui'
 import type { TabId } from '../../lib/node'
 /* --------------------------------- Props ---------------------------------- */
 withDefaults(
@@ -29,6 +30,7 @@ defineExpose({ focus: () => root.value?.focus() })
 
 /* ---------------------------------- State --------------------------------- */
 const root = useTemplateRef<HTMLElement>('root')
+const markTip = useTooltip()
 
 /* -------------------------------- Handlers -------------------------------- */
 const onPointerDown = (event: PointerEvent) => {
@@ -61,10 +63,17 @@ function onContextMenu(event: MouseEvent): void {
       <slot name="icon" />
     </span>
 
-    <span class="min-w-0 truncate" :title="title">{{ title }}</span>
+    <span class="min-w-0 truncate">{{ title }}</span>
 
     <slot v-if="mark" name="mark" :mark="mark">
-      <span class="tab__mark shrink-0" role="img" :aria-label="mark" :title="mark" />
+      <span
+        class="tab__mark shrink-0"
+        role="img"
+        :aria-label="mark"
+        :aria-describedby="markTip.describedBy.value"
+        @mouseenter="markTip.open"
+        @mouseleave="markTip.close"
+      />
     </slot>
 
     <button
@@ -77,6 +86,12 @@ function onContextMenu(event: MouseEvent): void {
     >
       ×
     </button>
+
+    <Teleport to="body">
+      <Tooltip v-if="markTip.at.value && mark" :id="markTip.id" :at="markTip.at.value">
+        {{ mark }}
+      </Tooltip>
+    </Teleport>
   </div>
 </template>
 

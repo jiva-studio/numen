@@ -5,7 +5,7 @@ import (
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // FailureSink takes what stopped the passes behind a vault.
@@ -20,33 +20,39 @@ type PassRunner struct {
 	failures   FailureSink
 	diag       *Diagnostics
 	closing    <-chan struct{}
-	newSession func() IndexSession
-	reporter   ChangeReporting
+	newSession func(domain.Vault) IndexSession
+	reporter   ChangeSink
 	passes     VaultPasses
 	triggers   TriggerSource
+	startFeed  func(ctx context.Context, v domain.Vault) func()
+	report     func(domain.Vault, string, error)
 }
 
-// PassRunnerConfig is what a PassRunner is made of. Closing ends every run when it closes. The open of
-// Triggers may be nil.
+// PassRunnerConfig is what a PassRunner is made of. Closing ends every run when it closes. Triggers.Open and
+// StartFeed may be nil.
 type PassRunnerConfig struct {
 	Failures   FailureSink
 	Diag       *Diagnostics
 	Closing    <-chan struct{}
-	NewSession func() IndexSession
-	Reporter   ChangeReporting
+	NewSession func(domain.Vault) IndexSession
+	Reporter   ChangeSink
 	Passes     VaultPasses
 	Triggers   TriggerSource
+	StartFeed  func(ctx context.Context, v domain.Vault) func()
+	Report     func(domain.Vault, string, error)
 }
 
 // NewPassRunner makes the runner over the passes of a vault.
 func NewPassRunner(cfg PassRunnerConfig) *PassRunner {
 	return &PassRunner{
 		failures: cfg.Failures, diag: cfg.Diag, closing: cfg.Closing, newSession: cfg.NewSession,
-		reporter: cfg.Reporter, passes: cfg.Passes, triggers: cfg.Triggers,
+		reporter: cfg.Reporter, passes: cfg.Passes, triggers: cfg.Triggers, startFeed: cfg.StartFeed, report: cfg.Report,
 	}
 }
 
-func (r *PassRunner) build(ctx context.Context, v domain.Vault, rebuild bool) *runningVault {
+func (r *PassRunner) openIndexSession(v domain.Vault) IndexSession { return r.newSession(v) }
+
+func (r *PassRunner) build(ctx context.Context, v domain.Vault, rebuild bool, indexed IndexSession) *runningVault {
 	watching, stop := context.WithCancel(context.WithoutCancel(ctx))
 	if r.closing != nil {
 		go func() {
@@ -61,7 +67,6 @@ func (r *PassRunner) build(ctx context.Context, v domain.Vault, rebuild bool) *r
 	// What a plugin writes as a text version is cut where every other cut happens.
 	// A version being made and a vault being scanned are then never two passes
 	// over the index at once.
-	indexed := r.newSession()
 	triggerPasses := newTriggerPasses()
 	r.reporter.listenVersions(indexed, triggerPasses)
 
@@ -71,25 +76,34 @@ func (r *PassRunner) build(ctx context.Context, v domain.Vault, rebuild bool) *r
 	if started.Publish != nil {
 		started.Publish()
 	}
-	return &runningVault{retire: started.Retire, cancel: stop, wait: ended}
+	r.reportEvent(v, "Vault opened", nil)
+	return &runningVault{retire: started.Retire, cancel: stop, wait: func() {
+		ended()
+		r.reportEvent(v, "Vault closed", nil)
+	}}
 }
 
 func (r *PassRunner) startIndexing(
 	ctx context.Context, v domain.Vault, rebuild bool, indexed IndexSession, triggerPasses *triggerPasses,
-) (Started, func()) {
+) (StartedPasses, func()) {
 	// The task is reported before the goroutine starts, so a window opened on a new
 	// vault shows the walk from the start.
 	r.diag.tasks.AddTask(work.Task{ID: work.WalkingNotes, Title: "Indexing the vault"})
 
 	var running sync.WaitGroup
 
+	var runFeed func()
+	if r.startFeed != nil {
+		runFeed = r.startFeed(ctx, v)
+	}
 	started := r.passes.Start(ctx, v, rebuild, Reporters{
-		Changed: r.reporter.newChangeReporter(triggerPasses, func(paths []string) { r.reporter.checkTexts(ctx, v, paths) }),
-		Failed:  r.reportFailure,
+		NotifyChanged: r.reporter.newChangeReporter(triggerPasses, func(paths []string) { r.reporter.checkTexts(ctx, v, paths) }),
+		Failed:        r.reportFailure,
 	})
 	if started.Unwatched != nil {
 		r.diag.say("not watching %s: %v\n", v.Name, started.Unwatched)
 		r.failures.SetWatchError(started.Unwatched.Error())
+		r.reportEvent(v, "Vault watch unavailable", started.Unwatched)
 	}
 	running.Go(func() {
 		started.Run(ctx)
@@ -97,20 +111,32 @@ func (r *PassRunner) startIndexing(
 		// followed from this point.
 		if started.Unwatched == nil && ctx.Err() == nil {
 			r.failures.SetWatchError("the watch stopped")
+			r.reportEvent(v, "Vault watch stopped", nil)
 		}
 	})
 
 	running.Go(func() {
-		indexed.Run(ctx, v, rebuild, started.Read)
+		indexed.Run(ctx, rebuild, started.Read)
 	})
 
 	if runTriggers := r.triggers.start(ctx, v, triggerPasses, func(err error) {
 		r.diag.say("run the triggers of %s: %v\n", v.Name, err)
+		r.reportEvent(v, "Vault trigger failed", err)
 	}); runTriggers != nil {
 		running.Go(runTriggers)
 	}
 
+	if runFeed != nil {
+		running.Go(runFeed)
+	}
+
 	return started, running.Wait
+}
+
+func (r *PassRunner) reportEvent(v domain.Vault, event string, err error) {
+	if r.report != nil {
+		r.report(v, event, err)
+	}
 }
 
 func (r *PassRunner) reportFailure(err error) {
@@ -121,9 +147,9 @@ func (r *PassRunner) reportFailure(err error) {
 	r.failures.SetError(err.Error())
 }
 
-// ChangeReporting tells the window, the index and the text versions what the passes behind a vault
+// ChangeSink tells the window, the index and the text versions what the passes behind a vault
 // found changed. ChangeReporter is its implementation.
-type ChangeReporting interface {
+type ChangeSink interface {
 	listenVersions(indexed IndexSession, triggers *triggerPasses)
 	checkTexts(ctx context.Context, v domain.Vault, paths []string)
 	newChangeReporter(triggers *triggerPasses, checkTexts func(paths []string)) func(paths, assets []string, reload bool)

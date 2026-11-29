@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // countingLinks counts the calls to the link batches and the paths requested in them.
@@ -23,20 +23,20 @@ func newCountingLinks(g graph) *countingLinks {
 	return &countingLinks{graph: g, links: map[string]int{}, backlinks: map[string]int{}}
 }
 
-func (c *countingLinks) GetLinksOf(ctx context.Context, v domain.VaultID, paths []string) (map[string][]domain.ResolvedLink, error) {
+func (c *countingLinks) ListLinksOf(ctx context.Context, v domain.VaultID, paths []string) (map[string][]domain.ResolvedLink, error) {
 	c.linkCalls++
 	for _, p := range paths {
 		c.links[p]++
 	}
-	return c.graph.GetLinksOf(ctx, v, paths)
+	return c.graph.ListLinksOf(ctx, v, paths)
 }
 
-func (c *countingLinks) GetBacklinksOf(ctx context.Context, v domain.VaultID, paths []string) (map[string][]domain.ResolvedLink, error) {
+func (c *countingLinks) ListBacklinksOf(ctx context.Context, v domain.VaultID, paths []string) (map[string][]domain.ResolvedLink, error) {
 	c.backlinkCalls++
 	for _, p := range paths {
 		c.backlinks[p]++
 	}
-	return c.graph.GetBacklinksOf(ctx, v, paths)
+	return c.graph.ListBacklinksOf(ctx, v, paths)
 }
 
 func TestEachListOfLinksIsReadOnceAtDepthTwo(t *testing.T) {
@@ -44,7 +44,7 @@ func TestEachListOfLinksIsReadOnceAtDepthTwo(t *testing.T) {
 	counted := newCountingLinks(depthGraph())
 
 	_, err := query.NewListRelatedNotes(counted, &pathLookup{}).Execute(
-		t.Context(), domain.Vault{ID: graphVault}, "F.md", domain.DepthFar)
+		t.Context(), domain.Vault{ID: graphVault}, []string{"F.md"}, domain.DepthFar)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestTheCallsToTheLinksDoNotGrowWithTheNotesRelatedToTheFocus(t *testing.T) 
 	calls := func(owners int) (links, backlinks int) {
 		counted := newCountingLinks(fanGraph(owners))
 		_, err := query.NewListRelatedNotes(counted, &pathLookup{}).Execute(
-			t.Context(), domain.Vault{ID: graphVault}, "F.md", domain.DepthFar)
+			t.Context(), domain.Vault{ID: graphVault}, []string{"F.md"}, domain.DepthFar)
 		if err != nil {
 			t.Fatal(err)
 		}

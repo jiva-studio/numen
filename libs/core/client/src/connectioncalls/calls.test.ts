@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import {
-  CallErrorCode,
+  ErrorCode,
+  CancelCallResponseSchema,
   CallFailureSchema,
   ConnectionCallServiceCallResponseSchema,
   FailureReason,
@@ -31,6 +32,7 @@ const read = async (generator: AsyncGenerator<Uint8Array, unknown>) => {
 const bytes = (text: string) => new TextEncoder().encode(text)
 
 const NO_LISTS: Omit<ConnectionCallRpc, 'call'> = {
+  cancelCall: () => Promise.resolve(create(CancelCallResponseSchema, {})),
   listRows: () => Promise.reject(new Error('no rows')),
   listRowOptions: () => Promise.reject(new Error('no options')),
 }
@@ -82,6 +84,44 @@ describe('createConnectionCallClient', () => {
     expect(options).toStrictEqual([expect.objectContaining({ signal: controller.signal })])
   })
 
+  it('cancels the call by its id where the signal aborts', async () => {
+    const calls: Array<{ callId: string }> = []
+    const cancels: Array<{ pluginId: string; callId: string }> = []
+    const controller = new AbortController()
+    const rpc: ConnectionCallRpc = {
+      ...NO_LISTS,
+      cancelCall: (request) => {
+        cancels.push({ pluginId: request.pluginId ?? '', callId: request.callId ?? '' })
+        return Promise.resolve(create(CancelCallResponseSchema, {}))
+      },
+      call: (request) => {
+        calls.push({ callId: request.callId ?? '' })
+        controller.abort()
+        return streamOf({ case: 'done', value: new Uint8Array() })
+      },
+    }
+
+    await read(createConnectionCallClient(rpc).call(CHAT_REQUEST, { signal: controller.signal }))
+
+    expect(calls[0]?.callId).not.toBe('')
+    expect(cancels).toStrictEqual([{ pluginId: CHAT_REQUEST.pluginId, callId: calls[0]?.callId }])
+  })
+
+  it('sends no call id where the call has no signal', async () => {
+    const callIds: Array<string | undefined> = []
+    const rpc: ConnectionCallRpc = {
+      ...NO_LISTS,
+      call: (request) => {
+        callIds.push(request.callId)
+        return streamOf({ case: 'done', value: new Uint8Array() })
+      },
+    }
+
+    await read(createConnectionCallClient(rpc).call(CHAT_REQUEST))
+
+    expect(callIds).toStrictEqual([''])
+  })
+
   it('sends background where the call names no priority', async () => {
     const priorities: Priority[] = []
     const rpc: ConnectionCallRpc = {
@@ -104,10 +144,10 @@ describe('createConnectionCallClient', () => {
   })
 
   it('ends the call with the failure the core serves and keeps the frames before it', async () => {
-    const codes: Array<[CallErrorCode, string]> = [
-      [CallErrorCode.NO_CONNECTION, 'no_connection'],
-      [CallErrorCode.ALL_FAILED, 'all_failed'],
-      [CallErrorCode.STOPPED, 'stopped'],
+    const codes: Array<[ErrorCode, string]> = [
+      [ErrorCode.NO_CONNECTION, 'noConnection'],
+      [ErrorCode.ALL_FAILED, 'allFailed'],
+      [ErrorCode.STOPPED, 'stopped'],
     ]
     for (const [code, expected] of codes) {
       const rpc: ConnectionCallRpc = {
@@ -140,8 +180,8 @@ describe('createConnectionCallClient', () => {
       expect(end).toStrictEqual({
         ok: false,
         error: {
-          errorCode: expected,
-          detail: 'Ollama: unavailable',
+          error: expected,
+          message: 'Ollama: unavailable',
           failures: [{ connectionName: 'Ollama', reason: 'unavailable', code: 'unavailable' }],
         },
       })
@@ -150,15 +190,15 @@ describe('createConnectionCallClient', () => {
 
   it('reads the reason of each failed row as its code, apart from its words', async () => {
     const codes: Array<[FailureReason, string]> = [
-      [FailureReason.REJECTED_KEY, 'rejected_key'],
-      [FailureReason.PAYMENT_REQUIRED, 'payment_required'],
-      [FailureReason.RATE_LIMITED, 'rate_limited'],
-      [FailureReason.INVALID_REQUEST, 'invalid_request'],
+      [FailureReason.REJECTED_KEY, 'rejectedKey'],
+      [FailureReason.PAYMENT_REQUIRED, 'paymentRequired'],
+      [FailureReason.RATE_LIMITED, 'rateLimited'],
+      [FailureReason.INVALID_REQUEST, 'invalidRequest'],
       [FailureReason.UNAVAILABLE, 'unavailable'],
     ]
     for (const [code, expected] of codes) {
       const failure = create(CallFailureSchema, {
-        error: CallErrorCode.ALL_FAILED,
+        error: ErrorCode.ALL_FAILED,
         failures: [{ connectionName: 'Harbor', reason: 'words of the reason', code }],
       })
       const rpc: ConnectionCallRpc = {
@@ -187,7 +227,7 @@ describe('createConnectionCallClient', () => {
   })
 
   it('sends the row the call prefers with whether it is exclusive, and none where it prefers none', async () => {
-    const requests: Array<{ preferred?: unknown }> = []
+    const requests: Array<{ preferredRow?: unknown }> = []
     const rpc: ConnectionCallRpc = {
       ...NO_LISTS,
       call: (request) => {
@@ -209,13 +249,13 @@ describe('createConnectionCallClient', () => {
       }),
     )
 
-    expect(requests[0]?.preferred).toStrictEqual({
+    expect(requests[0]?.preferredRow).toStrictEqual({
       connectionId: 'c-claude',
       options: { model: 'opus' },
       isExclusive: false,
     })
-    expect(requests[1]?.preferred).toBeUndefined()
-    expect(requests[2]?.preferred).toStrictEqual({
+    expect(requests[1]?.preferredRow).toBeUndefined()
+    expect(requests[2]?.preferredRow).toStrictEqual({
       connectionId: 'c-claude',
       options: {},
       isExclusive: true,

@@ -13,20 +13,20 @@ export interface TabsHold {
 
 /**
  * `open` with the tabs written to the vault being left first. The writes name no vault, so one
- * made after the core shows the other vault would replace that vault's tabs. A refused switch
+ * made after the core shows the other vault would replace that vault's tabs. A switch that fails
  * leaves the vault where it was, and its tabs are written again.
  */
 export const openAfterSavingTabs = (open: Vaults['open'], hold: TabsHold): Vaults['open'] => {
   return async (id) => {
     await hold.pause()
-    let error: Awaited<ReturnType<Vaults['open']>>
+    let answer: Awaited<ReturnType<Vaults['open']>>
     try {
-      error = await open(id)
+      answer = await open(id)
     } catch (thrown) {
       hold.resume()
       throw thrown
     }
-    if (error) hold.resume()
-    return error
+    if (!answer.ok) hold.resume()
+    return answer
   }
 }

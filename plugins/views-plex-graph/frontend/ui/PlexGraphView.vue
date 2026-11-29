@@ -3,10 +3,12 @@
  * Displays the graph of notes and handles graph interaction gestures.
  */
 import { computed } from 'vue'
-import { Menu, LoadingIndicator } from '@numen/ui'
-import { Plex, useTypeSize } from '../plex'
+import { Inbox, Plus } from '@lucide/vue'
+import { Button, Menu, LoadingIndicator } from '@numen/ui'
+import { Plex, getInputStrategies, hasTouchPointer, useTypeSize } from '../plex'
 import type { MenuTrigger } from '@numen/ui'
 import PlexQuickLinkPopover from './PlexQuickLinkPopover.vue'
+import PlexBoardSlot from './PlexBoardSlot.vue'
 import PlexLinkInspectorPopover from './PlexLinkInspectorPopover.vue'
 import type { Connection } from '@numen/plugin-sdk'
 import type { PlexTabState, PlexRelation, PlexDestination } from '../types'
@@ -23,14 +25,27 @@ const { dragged, picture: graph } = props.state.canvas
 const { request: menu, menuItems: items, getMenuIcon, getNodeIcon } = props.state.menu
 const { quickLink } = props.state.quickLink
 const { linkInspector } = props.state.inspector
-const { maxHeadings } = props.state.headings
 const { look } = props.state
 
 const type = useTypeSize()
-const options = computed(() => getPlexOptions(look, type.value, maxHeadings.value))
+const input = getInputStrategies(hasTouchPointer())
+const boardProps = computed(() => {
+  const { board } = props.state.canvas.widgets
+  return { board: board.key, path: board.here.value, go: board.go }
+})
 
-const { rootElement, picture, lastPointer, onPointerUp, onContextMenu, onEdgeMenu, closeMenu } =
-  usePlexCanvas({ state: props.state })
+const options = computed(() => getPlexOptions(look, type.value))
+
+const {
+  rootElement,
+  picture,
+  lastPointer,
+  onPointerDown,
+  onPointerUp,
+  onContextMenu,
+  onEdgeMenu,
+  closeMenu,
+} = usePlexCanvas({ state: props.state })
 
 const pending = computed(() =>
   quickLink.value ? { from: quickLink.value.from, at: quickLink.value.at } : null,
@@ -63,16 +78,16 @@ function onShowNode(node: string, how: PlexDestination) {
   props.state.nodes.openNode(node, how)
 }
 
-function onEnterHeading(node: string, heading: string) {
-  props.state.nodes.openHeading(node, heading)
-}
-
 function onDismissImage() {
   props.state.menu.dismiss()
 }
 
 function onChooseMenuItem(id: string) {
   closeMenu(id)
+}
+
+function onCreateFirstNote() {
+  props.state.menu.makeNote().catch(props.state.reportFailure)
 }
 
 function onDismissMenu() {
@@ -105,14 +120,36 @@ function onDismissLinkInspector() {
 </script>
 
 <template>
-  <div ref="rootElement" class="plex" @contextmenu="onContextMenu" @pointerup.capture="onPointerUp">
+  <div
+    ref="rootElement"
+    class="plex"
+    @contextmenu="onContextMenu"
+    @pointerdown.capture="onPointerDown"
+    @pointerup.capture="onPointerUp"
+  >
     <p v-if="props.state.canvas.view.error.value" class="caution">
       {{ props.state.canvas.view.error.value }}
     </p>
 
+    <PlexBoardSlot
+      place="top"
+      :entries="props.state.canvas.widgets.boardTop.value"
+      v-bind="boardProps"
+    />
+
     <!-- Until the first graph lands, an empty plex and one no one has
          answered for yet are drawn the same way. -->
-    <LoadingIndicator v-if="props.state.canvas.view.isLoading.value" :label="words.loading" />
+    <div v-if="props.state.canvas.empty.value" class="plex__empty">
+      <Inbox class="plex__empty-icon" aria-hidden="true" />
+      <p class="plex__empty-title">{{ words.emptyTitle }}</p>
+      <p class="plex__empty-hint">{{ words.emptyHint }}</p>
+      <Button class="plex__empty-create" @click="onCreateFirstNote">
+        <Plus class="plex__icon" aria-hidden="true" />
+        {{ words.emptyCreate }}
+      </Button>
+    </div>
+
+    <LoadingIndicator v-else-if="props.state.canvas.view.isLoading.value" :label="words.loading" />
 
     <Plex
       v-else-if="graph"
@@ -122,6 +159,8 @@ function onDismissLinkInspector() {
       :options="options"
       :show-pills="look.showPills.value"
       :highlight-links="look.highlightLinks.value"
+      :reaching="input.reaching"
+      :showing="input.showing"
       :duration="look.animationLength.value"
       :line-width="look.lineThickness.value"
       :outline-width="look.outlineThickness.value"
@@ -129,19 +168,16 @@ function onDismissLinkInspector() {
       :pending="pending"
       :dragged="dragged"
       :drop-name="words.dropName"
-      :headings="props.state.headings.getHeadings"
-      :names="props.state.canvas.names.getNames"
-      :show-names="props.state.canvas.names.showNames.value"
-      :names-opacity="look.namesOpacity.value"
-      :focused-names-opacity="look.focusedNamesOpacity.value"
+      :widgets-above="props.state.canvas.widgets.above.value"
+      :widgets-below="props.state.canvas.widgets.below.value"
+      :widgets-over="props.state.canvas.widgets.over.value"
+      :get-path="props.state.canvas.widgets.getPath"
       @activate="onActivateNode"
       @create="onCreateNode"
       @link="onLinkNodes"
       @bring="onBringNodes"
       @menu="onOpenMenu"
       @show="onShowNode"
-      @enter="onEnterHeading"
-      @choose-name="props.state.canvas.names.choose"
       @edge-menu="onEdgeMenu"
       @dismiss="onDismissImage"
     >
@@ -156,6 +192,12 @@ function onDismissLinkInspector() {
         />
       </template>
     </Plex>
+
+    <PlexBoardSlot
+      place="bottom"
+      :entries="props.state.canvas.widgets.boardBottom.value"
+      v-bind="boardProps"
+    />
 
     <Menu
       v-if="menu"
@@ -204,6 +246,43 @@ function onDismissLinkInspector() {
   flex-direction: column;
   block-size: 100%;
   overflow: hidden;
+}
+
+.plex__empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--numen-font-sans);
+  text-align: center;
+}
+
+.plex__empty-icon {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  margin-block-end: 0.5rem;
+  color: var(--numen-hushed);
+  stroke-width: 1.5;
+}
+
+/* The plus has room inside its own box, so the side before it takes less padding to look even with the
+   side after the text. */
+.plex__empty-create {
+  margin-block-start: 0.75rem;
+  padding-inline-start: 0.625rem;
+}
+
+.plex__empty-title {
+  margin: 0;
+  color: var(--numen-ink);
+  font-weight: 600;
+}
+
+.plex__empty-hint {
+  margin: 0;
+  color: var(--numen-hushed);
 }
 
 .plex__image {

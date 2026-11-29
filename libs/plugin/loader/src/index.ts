@@ -1,4 +1,10 @@
 export {
+  createFrameRuntimeLoader,
+  createWindowFrameControls,
+  openExternalUrl,
+  type FrameRuntimeLoader,
+} from './frameRuntime'
+export {
   DEFAULT_PLUGIN_ENABLED,
   createPluginLoader,
   isPluginEnabledValue,
@@ -8,65 +14,126 @@ export {
 export {
   createPluginStatus,
   INTERFACE_WAIT_MS,
-  PLUGIN_START_LIMIT_MS,
   waitWithinInterfaceLimit,
-  type ContributionMatch,
   type PluginStatus,
 } from './loading'
-export type { LoaderHost } from './host'
-export type { Manifest } from '@numen/core-client'
-export {
-  adoptPluginStyle,
-  adoptSheet,
-  clearPluginStyles,
-  createSheet,
-  getPluginSheet,
-  getPluginStyle,
-  loadPluginStyle,
-  registerPluginStyle,
-  unregisterPluginStyle,
-  type StyleRoot,
-} from './styles'
-export { createDropRegistry } from './drops'
-export {
-  findSlotView,
-  getDeclaredSlots,
-  SlotViewHost,
-  usePluginStyles,
-  type DeclaredSlotView,
-  type SlotViewManifest,
-} from './slot-views'
-export { createAppInfo, DEV_VERSION, type AppInfoSource } from './appInfo'
-export { createExternalOpener, isWebAddress, type ExternalOpener } from './externalOpener'
-export { resolveTextLinks, type LinkClient } from './textLinks'
+export { createPluginStyles } from './styles'
+export { SlotViewHost, usePluginStyles } from './slot-views'
+export { createAppInfo } from './appInfo'
 export { createPluginConnections } from './pluginConnections'
 export { createPluginTexts } from './pluginTexts'
 export { APP_COMMAND_OWNER, formatCommandId, getCommandOwner } from './commandId'
-export * from './contract'
-export { createPluginNotices, type NoticeList, type NoticeListTask } from './pluginNotices'
-export { createPluginTasks, type WindowTask } from './pluginTasks'
-export type { HealthReports } from './pluginHealth'
+export {
+  APP_KEYBINDINGS,
+  CONVERSATION,
+  SHARED_COMMANDS,
+  SLOT,
+  VAULT_SUMMARY,
+  formatFingerprint,
+  getRelationErrorWords,
+  isNotePath,
+  isUnsavedBuffersError,
+  UnsavedBuffersError,
+  isSharedCommand,
+  useSlotMenu,
+  type BackgroundTask,
+  type BackgroundTaskHost,
+  type Backlink,
+  type BufferHost,
+  type CommandAnswers,
+  type CommandItem,
+  type CommandWarns,
+  type HostServices,
+  type SlotMenu,
+  type CommandNote,
+  type CommandTarget,
+  type CommandsHost,
+  type Connection,
+  type ConnectionHost,
+  type ConnectionRole,
+  type ConnectionSide,
+  type Disposable,
+  type EditorSettings,
+  type FileBuffers,
+  type JsonObject,
+  type JsonValue,
+  type LinkDirection,
+  type LinkMarker,
+  type LinkRole,
+  type LogHost,
+  type MountedView,
+  type NoteGraph,
+  type NoteRelation,
+  type NoteRef,
+  type NoteTabState,
+  type PromptTextOptions,
+  type SelectOptionOptions,
+  type PickerHost,
+  type DialogHost,
+  type DialogOptions,
+  type SaveTextOptions,
+  type SavedText,
+  type PickerItem,
+  type PickerOptions,
+  type PluginContext,
+  type ProcessHost,
+  type RelationError,
+  type Selector,
+  type Severity,
+  type SlotCommand,
+  type SlotHost,
+  type SlotItem,
+  type TextLink,
+  type TextRange,
+  type VaultChangeEvent,
+  type VaultFiles,
+  type VaultNotes,
+  type VaultRelations,
+  type VaultFlagsHost,
+  type VaultsHost,
+  type VaultsState,
+  type WindowHost,
+  type WorkspaceFiles,
+  type WorkspaceHost,
+  type WorkspaceIcons,
+} from './contract'
+export { createPluginNotices } from './pluginNotices'
+export {
+  createBackgroundTaskHost,
+  createFailedTask,
+  getFailedTasks,
+  type WorkTask,
+} from './background-tasks'
+export { createPluginTasks } from './pluginTasks'
 export {
   createCustomTabKind,
+  pickCustomTabParts,
   createPluginHost,
-  createPluginPaneWrapper,
   createWindowHost,
+  NO_COMMANDS,
+  NO_KINDS,
+  NO_PLUGINS,
+  NO_SLOTS,
+  NO_TABS,
+  NO_VAULT,
+  NO_WINDOW,
+  NO_WORK,
   requireMountAccess,
   type AnyTabKind,
-  type BackendHandlerRun,
   type CommandDeclaration,
   type HandlerDeclaration,
-  type HostCommandReads,
   type NoteBuffer,
-  type OpenTab,
-  type PluginContextHost,
   type PluginHost,
   type PluginHostDeps,
+  type HostCommands,
+  type HostSlots,
+  type HostKinds,
+  type HostTabs,
+  type HostVault,
+  type HostWork,
   type PluginPaletteCommand,
-  type SlotCommandFinder,
   type SourceReader,
   type TabKind,
-  type TabTarget,
   type WindowControls,
 } from './hosting'
 export {
@@ -74,7 +141,15 @@ export {
   readManifestSlotEntries,
   type DeclaredSlotEntry,
   type SlotCommandLook,
-  type SlotRegistryDeps,
+  arrangeByLayout,
+  collapseSeparators,
+  SLOT_SEPARATOR_ID,
+  getEntryKey,
+  sortSlotEntries,
+  insertSeparators,
+  readManifestSlotPoints,
+  type DeclaredSlotPoint,
+  type SlotLayout,
 } from './slots'
 export {
   createWhenReader,
@@ -84,15 +159,5 @@ export {
   type WhenCondition,
   type WhenReader,
   type WhenSettings,
-  type WhenValueParts,
   type WhenValues,
 } from './when'
-export {
-  createKeybindingRegistry,
-  parseKey,
-  type ParsedKey,
-  type Keybinding,
-  type KeybindingRegistry,
-  type KeybindingRegistryDeps,
-  type KeybindingSource,
-} from './keybindings'

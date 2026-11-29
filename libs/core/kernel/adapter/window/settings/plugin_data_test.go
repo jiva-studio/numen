@@ -5,13 +5,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textfake"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 )
 
 type shownVault domain.Vault
@@ -20,11 +21,11 @@ func (v shownVault) GetCurrentVault() domain.Vault { return domain.Vault(v) }
 
 const transcription = "org.example.transcription"
 
-func newFolders(t *testing.T, current shownVault) (*Handler, *textfake.TextVersions) {
+func newFolders(t *testing.T, current shownVault) (*PluginFolders, *textversiontest.TextVersions) {
 	t.Helper()
 	files := textfake.Readers{"talk.mp3": []byte("audio")}
 	folders := &textfake.Folders{}
-	versions := textfake.NewTextVersions(
+	versions := textversiontest.NewTextVersions(
 		&textfake.Versions{}, folders, textfake.Plugins{transcription}, files, textfake.NewSteppingClock(),
 	)
 	segments := []domain.TextSegment{{Text: "Hello.\n"}}
@@ -41,7 +42,7 @@ func newFolders(t *testing.T, current shownVault) (*Handler, *textfake.TextVersi
 		t.Fatal(err)
 	}
 	data := textversion.NewPluginData(versions.Versions, textfake.PluginFolders{Files: folders})
-	return NewHandler(Values{}, NewPluginFolders(nil, data, current)), versions
+	return NewPluginFolders(data, current), versions
 }
 
 func TestDeletePluginDataEmptiesTheFolderOfTheShownVault(t *testing.T) {

@@ -1,12 +1,33 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, shallowRef } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { formatErrorMessage, THEME_MODE, THEME_ORIGIN } from '@numen/core-client'
-import { installCoreHandlers } from '@numen/core-client/testing'
-import { VAULT_SUMMARY, type PluginContext } from '@numen/plugin-loader'
+import { THEME_MODE, THEME_ORIGIN } from '@numen/core-client'
+import { formatErrorMessage } from '@numen/result'
+import { createCoreHandlerTransport } from '@numen/core-client/testing'
+import { VAULT_SUMMARY, type HostServices, type PluginContext } from '@numen/plugin-loader'
+import type * as PluginLoader from '@numen/plugin-loader'
 import type { VaultRow } from '@numen/workbench'
+import { APPEARANCE_WORDS } from '@/features/appearance'
 import { createRoot } from './createRoot'
 import { createWindow } from './window/createWindow'
+
+/** What the desktop shell does when the window asks it to minimize: the native edge. */
+const runtimeHooks = vi.hoisted(() => ({
+  minimizeWindow: undefined as (() => Promise<void>) | undefined,
+}))
+
+vi.mock('@numen/plugin-loader', async (importOriginal) => {
+  const actual = await importOriginal<typeof PluginLoader>()
+  return {
+    ...actual,
+    createWindowFrameControls: (...args: Parameters<typeof actual.createWindowFrameControls>) => ({
+      ...actual.createWindowFrameControls(...args),
+      minimize: async () => {
+        await runtimeHooks.minimizeWindow?.()
+      },
+    }),
+  }
+})
 
 // jsdom draws no layout, and the palette scrolls the highlighted row into view.
 Element.prototype.scrollIntoView = () => undefined
@@ -19,9 +40,10 @@ async function* waits(): AsyncGenerator<never> {
 const wire = {
   waits,
   resolveAddresses: vi.fn(),
-  getPlugins: vi.fn(),
+  listPlugins: vi.fn(),
   listVaults: vi.fn(),
   tasks: (): AsyncIterable<unknown> => waits(),
+  cancelTask: vi.fn(),
   requestedTasks: [] as unknown[],
   taskSignals: [] as AbortSignal[],
   listThemes: vi.fn(),
@@ -34,43 +56,42 @@ const wire = {
 /** What the window shows for a call the core rejects with a plain fault. */
 const CORE_FAULT = 'internal error'
 
-let restoreCore: () => void
-
-const answerCore = (): (() => void) =>
-  installCoreHandlers({
-    resolveAddresses: (request: unknown) => wire.resolveAddresses(request),
-    getPlugins: (request: unknown) => wire.getPlugins(request),
-    listVaults: (request: unknown) => wire.listVaults(request),
-    listThemes: (request: unknown) => wire.listThemes(request),
-    readTheme: (request: unknown) => wire.readTheme(request),
-    writeAppearance: (request: unknown) => wire.writeAppearance(request),
-    watchThemes: (_request: unknown, context: { signal: AbortSignal }) => {
-      wire.themeSignals.push(context.signal)
-      return wire.themeStream()
-    },
-    watchTasks: (request: unknown, context: { signal: AbortSignal }) => {
-      wire.requestedTasks.push(request)
-      wire.taskSignals.push(context.signal)
-      return wire.tasks()
-    },
-  })
+/** The core of every window of the test, answered from `wire`. */
+const core = createCoreHandlerTransport({
+  resolveAddresses: (request: unknown) => wire.resolveAddresses(request),
+  listPlugins: (request: unknown) => wire.listPlugins(request),
+  listVaults: (request: unknown) => wire.listVaults(request),
+  listThemes: (request: unknown) => wire.listThemes(request),
+  readTheme: (request: unknown) => wire.readTheme(request),
+  writeAppearance: (request: unknown) => wire.writeAppearance(request),
+  watchThemes: (_request: unknown, context: { signal: AbortSignal }) => {
+    wire.themeSignals.push(context.signal)
+    return wire.themeStream()
+  },
+  watchTasks: (request: unknown, context: { signal: AbortSignal }) => {
+    wire.requestedTasks.push(request)
+    wire.taskSignals.push(context.signal)
+    return wire.tasks()
+  },
+  cancelTask: (request: unknown) => wire.cancelTask(request),
+})
 
 const VAULTS: readonly VaultRow[] = [
   { id: 'physics', name: 'Physics', path: '/vaults/Physics' },
   { id: 'words', name: 'Words', path: '/vaults/Words' },
 ]
 
-const activateCards = (context: {
-  register: { tabKind: (one: unknown) => void; view: (one: unknown) => void }
-  tabs: { close?: (id: string) => void }
-}) => {
-  context.register.tabKind({
+const activateCards = (
+  plugin: { register: { tabKind: (one: unknown) => void; view: (one: unknown) => void } },
+  host: { tabs: { close?: (id: string) => void } },
+) => {
+  plugin.register.tabKind({
     kind: 'review',
     component: defineComponent({
       props: { state: { type: Object, required: true } },
       setup: (props) => () => {
         const state = props.state as { vault: string; id: string }
-        return h('button', { class: 'review', onClick: () => context.tabs.close?.(state.id) }, [
+        return h('button', { class: 'review', onClick: () => host.tabs.close?.(state.id) }, [
           `Review of ${state.vault}`,
         ])
       },
@@ -79,7 +100,7 @@ const activateCards = (context: {
     open: (vault: string, id: string) => ({ vault, id }),
     onKeyPress: (_: unknown, event: KeyboardEvent) => event.key === 'Escape',
   })
-  context.register.view({
+  plugin.register.view({
     capability: VAULT_SUMMARY,
     component: defineComponent({
       props: { context: { type: Object, required: true } },
@@ -90,7 +111,7 @@ const activateCards = (context: {
 }
 
 const MANIFEST = {
-  id: 'md.numen.cards',
+  id: 'md.numen.views.flashcards.studio',
   name: 'Cards',
   version: '1.0.0',
   frontend: {},
@@ -105,31 +126,31 @@ const serveCore = (
   pluginIds: readonly string[],
   listVaults: () => Promise<readonly VaultRow[]> = async () => VAULTS,
 ) => {
-  wire.getPlugins.mockResolvedValue({ plugins: pluginIds.map((id) => ({ id, name: id })) })
+  wire.listPlugins.mockResolvedValue({ plugins: pluginIds.map((id) => ({ id, name: id })) })
   wire.listVaults.mockImplementation(async () => ({ vaults: await listVaults() }))
 }
 
 const createDeps = (listVaults?: () => Promise<readonly VaultRow[]>) => {
-  serveCore(['md.numen.cards'], listVaults)
+  serveCore(['md.numen.views.flashcards.studio'], listVaults)
   return {
     fetch: (async () => new Response(JSON.stringify(MANIFEST))) as unknown as typeof fetch,
-    dynamicImport: async () => ({ activate: activateCards }),
+    importModule: async () => ({ activate: activateCards }),
   }
 }
 
 const mounted: { unmount(): void }[] = []
 
 beforeEach(() => {
-  wire.getPlugins.mockReset()
+  wire.listPlugins.mockReset()
   wire.listVaults.mockReset()
   wire.listThemes.mockReset()
   wire.readTheme.mockReset()
   wire.writeAppearance.mockReset()
+  wire.cancelTask.mockReset()
   wire.resolveAddresses.mockReset()
-  wire.resolveAddresses.mockResolvedValue({ found: [], resolved: [] })
-  wire.getPlugins.mockResolvedValue({ plugins: [] })
+  wire.resolveAddresses.mockResolvedValue({ links: [], resolvedAddresses: [] })
+  wire.listPlugins.mockResolvedValue({ plugins: [] })
   wire.listVaults.mockResolvedValue({ vaults: [] })
-  restoreCore = answerCore()
   wire.listThemes.mockResolvedValue({
     themes: [],
     applied: 'preset:numen',
@@ -138,26 +159,26 @@ beforeEach(() => {
     textScale: 1,
   })
   wire.readTheme.mockResolvedValue({ css: '' })
-  wire.writeAppearance.mockResolvedValue({ error: '' })
+  wire.writeAppearance.mockResolvedValue({ error: 0, detail: '' })
 })
 
 afterEach(() => {
   for (const one of mounted.splice(0)) one.unmount()
-  restoreCore()
   wire.tasks = () => wire.waits()
   wire.themeStream = () => wire.waits()
   wire.requestedTasks.length = 0
   wire.taskSignals.length = 0
   wire.themeSignals.length = 0
+  runtimeHooks.minimizeWindow = undefined
   vi.useRealTimers()
 })
 
 describe('App', () => {
   it('says why it draws nothing when the plugins cannot be listed', async () => {
-    wire.getPlugins.mockRejectedValueOnce(new Error('the window is gone'))
+    wire.listPlugins.mockRejectedValueOnce(new Error('the window is gone'))
     wire.listVaults.mockResolvedValueOnce({ vaults: [] })
 
-    const window = mount(createRoot())
+    const window = mount(createRoot(core))
     mounted.push(window)
     await flushPromises()
 
@@ -166,7 +187,7 @@ describe('App', () => {
   })
 
   it('lists the vaults of the installation, as the window is served them', async () => {
-    wire.getPlugins.mockResolvedValueOnce({
+    wire.listPlugins.mockResolvedValueOnce({
       plugins: [{ id: 'md.numen.missing', name: 'Missing' }],
     })
     wire.listVaults.mockResolvedValueOnce({
@@ -177,7 +198,7 @@ describe('App', () => {
     const wrapper = mount(
       defineComponent({
         setup: () => {
-          shell = createWindow({
+          shell = createWindow(core, {
             fetch: (async () =>
               new Response('not found', { status: 404 })) as unknown as typeof fetch,
           })
@@ -209,26 +230,30 @@ describe('App', () => {
     const defaultWrapper = mount(
       defineComponent({
         setup: () => {
-          shellDefault = createWindow({
+          shellDefault = createWindow(core, {
             fetch: (async (url: string) => {
               if (url.includes('broken')) return new Response('not json', { status: 200 })
               return new Response(JSON.stringify({ ...MANIFEST, id: 'md.numen.closing' }))
             }) as unknown as typeof fetch,
-            dynamicImport: async () => ({
-              activate: (ctx: {
-                vault: {
-                  relations?: { resolveLinks: (text: string, vault: string) => Promise<unknown> }
-                }
-                plugin: { subscriptions: { dispose: () => void }[] }
-                register: { tabKind: (one: unknown) => void }
-              }) => {
-                relations = ctx.vault.relations
-                ctx.plugin.subscriptions.push({
+            importModule: async () => ({
+              activate: (
+                plugin: {
+                  identity: { subscriptions: { dispose: () => void }[] }
+                  register: { tabKind: (one: unknown) => void }
+                },
+                host: {
+                  vault: {
+                    relations?: { resolveLinks: (text: string, vault: string) => Promise<unknown> }
+                  }
+                },
+              ) => {
+                relations = host.vault.relations
+                plugin.identity.subscriptions.push({
                   dispose: () => {
                     throw new Error('close failure')
                   },
                 })
-                ctx.register.tabKind({
+                plugin.register.tabKind({
                   kind: 'review',
                   component: {},
                   placement: { pane: 'main', order: 0 },
@@ -244,9 +269,12 @@ describe('App', () => {
     await flushPromises()
 
     expect(shellDefault?.plugins.failures.value[0]).toContain('md.numen.broken:')
-    expect(
-      document.head.querySelector('link[data-plugin-id="md.numen.closing"]')?.getAttribute('href'),
-    ).toBe('/plugin/md.numen.closing/dist/styles.css')
+    expect(shellDefault?.views.styles.getUrl('md.numen.closing')).toBe(
+      '/plugin/md.numen.closing/dist/styles.css',
+    )
+    expect(document.adoptedStyleSheets).toContain(
+      shellDefault?.views.styles.getSheet('md.numen.closing'),
+    )
     await relations?.resolveLinks('[[Note]]', 'physics')
     expect(wire.resolveAddresses).toHaveBeenCalled()
 
@@ -265,7 +293,7 @@ describe('App', () => {
 describe('the window over a plugin that draws the review', () => {
   /** The window drawn over the plugin, as the page draws it. */
   const mountWindow = async (listVaults?: () => Promise<readonly VaultRow[]>) => {
-    const window = mount(createRoot(createDeps(listVaults)), { attachTo: document.body })
+    const window = mount(createRoot(core, createDeps(listVaults)), { attachTo: document.body })
     mounted.push(window)
     await flushPromises()
     return { window }
@@ -279,7 +307,7 @@ describe('the window over a plugin that draws the review', () => {
       'due physics',
       'due words',
     ])
-    expect(window.find('link').attributes('href')).toBe('/plugin/md.numen.cards/dist/styles.css')
+    expect(document.adoptedStyleSheets).toHaveLength(1)
   })
 
   it('opens the review on a vault pressed, and goes back to the vaults when the review closes', async () => {
@@ -325,6 +353,7 @@ describe('the window over a plugin that draws the review', () => {
         defineComponent({
           setup: () => {
             shell = createWindow(
+              core,
               createDeps(async () => {
                 throw new Error('the list is locked')
               }),
@@ -373,18 +402,21 @@ describe('the work behind the window', () => {
     }
     vi.useFakeTimers()
     let shell: ReturnType<typeof createWindow> | undefined
+    let initialListed: readonly { label: string; state: string }[] | undefined
     const wrapper = mount(
       defineComponent({
         setup: () => {
-          shell = createWindow(createDeps())
+          shell = createWindow(core, createDeps())
+          shell.backgroundTasks.watch((tasks) => (initialListed = tasks)).dispose()
           return () => null
         },
       }),
     )
     mounted.push(wrapper)
+    expect(initialListed).toStrictEqual([])
     await flushPromises()
 
-    expect(wire.requestedTasks).toMatchObject([{ window: 'desktop.flashcards' }])
+    expect(wire.requestedTasks).toMatchObject([{ windowId: 'desktop.flashcards' }])
     expect(shell?.notices.notices.value).toMatchObject([
       {
         text: 'lost touch with numen — the window keeps trying',
@@ -401,6 +433,12 @@ describe('the work behind the window', () => {
       ['lost touch with numen — the window keeps trying', 'failed'],
     ])
 
+    wire.cancelTask.mockRejectedValueOnce(new Error('cancel failed'))
+    shell?.notices.clear('window')
+    await expect(shell?.backgroundTasks.cancel('indexing\t01A')).rejects.toThrow()
+    expect(shell?.notices.notices.value).toMatchObject([{ text: CORE_FAULT, severity: 'error' }])
+    shell?.notices.clear('window')
+
     const signal = wire.taskSignals.at(-1)
     expect(signal?.aborted).toBe(false)
     wrapper.unmount()
@@ -409,6 +447,7 @@ describe('the work behind the window', () => {
     await vi.advanceTimersByTimeAsync(1_000)
     await flushPromises()
     expect(attempts).toBe(2)
+    expect(shell?.notices.notices.value).toStrictEqual([])
   })
 })
 
@@ -436,11 +475,11 @@ describe('the appearance palette', () => {
       interfaceScale: 1,
       textScale: 1,
     })
-    wire.getPlugins.mockResolvedValueOnce({ plugins: [] })
-    wire.getPlugins.mockResolvedValue({
+    wire.listPlugins.mockResolvedValueOnce({ plugins: [] })
+    wire.listPlugins.mockResolvedValue({
       plugins: [{ id: 'org.example.themes', name: 'Sample Themes' }],
     })
-    const window = mount(createRoot(), { attachTo: document.body })
+    const window = mount(createRoot(core), { attachTo: document.body })
     mounted.push(window)
     await flushPromises()
     globalThis.dispatchEvent(
@@ -501,7 +540,7 @@ describe('the appearance palette', () => {
     const wrapper = mount(
       defineComponent({
         setup: () => {
-          shell = createWindow()
+          shell = createWindow(core)
           return () => null
         },
       }),
@@ -517,13 +556,9 @@ describe('the appearance palette', () => {
     await vi.advanceTimersByTimeAsync(1_000)
     await flushPromises()
     expect(streamStep).toBe(2)
-    expect(
-      shell?.notices.notices.value.some(
-        (one) =>
-          one.severity === 'error' &&
-          one.text === 'lost touch with numen — the window keeps trying',
-      ),
-    ).toBe(true)
+    expect(shell?.notices.notices.value.map((one) => [one.text, one.severity])).toStrictEqual([
+      ['lost touch with numen — the window keeps trying', 'error'],
+    ])
 
     for (const ignored of [
       new KeyboardEvent('keydown', { key: 'p', cancelable: true }),
@@ -541,7 +576,7 @@ describe('the appearance palette', () => {
     expect(shell?.appearance.isOpen.value).toBe(false)
 
     shell!.appearance.query.value = 'stale'
-    wire.getPlugins.mockRejectedValueOnce(new Error('plugins offline'))
+    wire.listPlugins.mockRejectedValueOnce(new Error('plugins offline'))
     const cmdP = new KeyboardEvent('keydown', { key: 'P', metaKey: true, cancelable: true })
     globalThis.dispatchEvent(cmdP)
     expect(cmdP.defaultPrevented).toBe(true)
@@ -566,6 +601,11 @@ describe('the appearance palette', () => {
     await shell?.appearance.onChoose('other:noop')
     expect(shell?.appearance.isOpen.value).toBe(false)
 
+    shell?.notices.clear('window')
+    wire.writeAppearance.mockRejectedValueOnce(new Error('write failed'))
+    await shell?.appearance.onChoose('theme:preset:numen')
+    expect(shell?.notices.notices.value).toMatchObject([{ text: CORE_FAULT, severity: 'error' }])
+
     const themeSignal = wire.themeSignals.at(-1)
     expect(themeSignal?.aborted).toBe(false)
     wrapper.unmount()
@@ -578,10 +618,29 @@ describe('the appearance palette', () => {
       new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, cancelable: true }),
     )
     expect(shell?.appearance.isOpen.value).toBe(false)
+
+    wire.listThemes.mockRejectedValue(new Error('appearance start failed'))
+    let failedShell: ReturnType<typeof createWindow> | undefined
+    const failedWrapper = mount(
+      defineComponent({
+        setup: () => {
+          failedShell = createWindow(core)
+          return () => null
+        },
+      }),
+    )
+    mounted.push(failedWrapper)
+    await flushPromises()
+    expect(failedShell?.notices.notices.value).toMatchObject([
+      { text: APPEARANCE_WORDS.unlisted, severity: 'error' },
+    ])
   })
 })
 
-const createBarPlugin = (pluginId: string) => ({
+const createBarPlugin = (
+  pluginId: string,
+  onActivate?: (plugin: PluginContext, host: HostServices) => void,
+) => ({
   manifest: {
     id: pluginId,
     name: 'Bar',
@@ -590,27 +649,29 @@ const createBarPlugin = (pluginId: string) => ({
     permissions: ['vault:read', 'vault:write', 'vault:manage'],
     contributes: { slots: [{ slot: 'titleBar', view: 'bar' }] },
   },
-  activate: (context: PluginContext) => {
-    context.register.slotView({
+  activate: (plugin: PluginContext, host: HostServices) => {
+    onActivate?.(plugin, host)
+    plugin.register.slotView({
       id: 'bar',
       component: defineComponent({
         setup: () => {
-          const vaults = shallowRef(context.vault.vaults!.getState())
-          context.vault.vaults!.watch((state) => (vaults.value = state))
+          const vaults = shallowRef(host.vault.vaults!.getState())
+          host.vault.vaults!.watch((state) => (vaults.value = state))
           return () =>
             h(
               'header',
               {
                 'data-title-bar': pluginId,
-                'data-maximized': String(context.ui.window!.getState().isMaximized),
+                'data-maximized': String(host.ui.window!.getState().isMaximized),
+                'data-platform': plugin.identity.app.platform,
               },
               [
-                h('span', { 'data-title': '' }, context.plugin.app.name),
+                h('span', { 'data-title': '' }, plugin.identity.app.name),
                 h('span', { 'data-vault': '' }, vaults.value.current?.name ?? ''),
                 h('span', { 'data-vaults': '' }, vaults.value.vaults.map((one) => one.id).join()),
                 h('button', {
                   'data-switch': 'words',
-                  onClick: () => context.vault.vaults!.switchTo('words'),
+                  onClick: () => host.vault.vaults!.switchTo('words'),
                 }),
               ],
             )
@@ -622,13 +683,13 @@ const createBarPlugin = (pluginId: string) => ({
 
 const createBarDeps = (plugins: readonly ReturnType<typeof createBarPlugin>[]) => {
   const findPlugin = (url: string) => plugins.find((one) => url.includes(`/${one.manifest.id}/`))
-  serveCore(['md.numen.cards', ...plugins.map((one) => one.manifest.id)])
+  serveCore(['md.numen.views.flashcards.studio', ...plugins.map((one) => one.manifest.id)])
   return {
     fetch: (async (url: string) =>
       new Response(
         JSON.stringify(findPlugin(String(url))?.manifest ?? MANIFEST),
       )) as unknown as typeof fetch,
-    dynamicImport: async (url: string) => {
+    importModule: async (url: string) => {
       const plugin = findPlugin(url)
       return plugin ? { activate: plugin.activate } : { activate: activateCards }
     },
@@ -637,7 +698,7 @@ const createBarDeps = (plugins: readonly ReturnType<typeof createBarPlugin>[]) =
 
 describe('the title bar of the flashcards window', () => {
   it('is not drawn while no plugin draws it, and the window draws no buttons of its own', async () => {
-    const window = mount(createRoot(createDeps()), { attachTo: document.body })
+    const window = mount(createRoot(core, createDeps()), { attachTo: document.body })
     mounted.push(window)
     await flushPromises()
 
@@ -646,7 +707,7 @@ describe('the title bar of the flashcards window', () => {
   })
 
   it('is drawn by the plugin that registers the view of the slot titleBar', async () => {
-    const window = mount(createRoot(createBarDeps([createBarPlugin('org.example.ledger')])), {
+    const window = mount(createRoot(core, createBarDeps([createBarPlugin('org.example.ledger')])), {
       attachTo: document.body,
     })
     mounted.push(window)
@@ -657,7 +718,7 @@ describe('the title bar of the flashcards window', () => {
   })
 
   it('gives the bar the vaults of the window, and the vault of the open review as the current one', async () => {
-    const window = mount(createRoot(createBarDeps([createBarPlugin('org.example.ledger')])), {
+    const window = mount(createRoot(core, createBarDeps([createBarPlugin('org.example.ledger')])), {
       attachTo: document.body,
     })
     mounted.push(window)
@@ -671,7 +732,7 @@ describe('the title bar of the flashcards window', () => {
   })
 
   it('opens the review on the vault the bar switches to', async () => {
-    const window = mount(createRoot(createBarDeps([createBarPlugin('org.example.ledger')])), {
+    const window = mount(createRoot(core, createBarDeps([createBarPlugin('org.example.ledger')])), {
       attachTo: document.body,
     })
     mounted.push(window)
@@ -685,26 +746,33 @@ describe('the title bar of the flashcards window', () => {
   })
 
   it('gives the bar the state of the window', async () => {
-    const window = mount(createRoot(createBarDeps([createBarPlugin('org.example.ledger')])), {
+    const window = mount(createRoot(core, createBarDeps([createBarPlugin('org.example.ledger')])), {
       attachTo: document.body,
     })
     mounted.push(window)
     await flushPromises()
 
     expect(window.find('[data-title-bar]').attributes('data-maximized')).toBe('false')
+    expect(window.find('[data-title-bar]').attributes('data-platform')).toBe('windows')
   })
 
   it('is drawn by the plugin first by id, and the other plugin is reported', async () => {
+    runtimeHooks.minimizeWindow = async () => {
+      throw new Error('minimize failed')
+    }
     let shell: ReturnType<typeof createWindow> | undefined
+    let harborHost: HostServices | undefined
     const deps = createBarDeps([
       createBarPlugin('org.example.ledger'),
-      createBarPlugin('org.example.harbor'),
+      createBarPlugin('org.example.harbor', (_plugin, host) => {
+        harborHost = host
+      }),
     ])
     mounted.push(
       mount(
         defineComponent({
           setup: () => {
-            shell = createWindow(deps)
+            shell = createWindow(core, deps)
             return () => h('div')
           },
         }),
@@ -712,18 +780,25 @@ describe('the title bar of the flashcards window', () => {
     )
     await flushPromises()
 
-    expect(shell?.titleBarView.value?.pluginId).toBe('org.example.harbor')
+    expect(shell?.views.titleBar.value?.pluginId).toBe('org.example.harbor')
     expect(
       shell?.notices.notices.value.some(
         (one) => one.severity === 'error' && one.text.includes('org.example.ledger'),
       ),
     ).toBe(true)
+
+    shell?.notices.clear('org.example.ledger')
+    harborHost?.ui.window?.minimize()
+    await flushPromises()
+    expect(shell?.notices.notices.value).toMatchObject([
+      { text: formatErrorMessage(new Error('minimize failed')), severity: 'error' },
+    ])
   })
 
   it('shows only the loading indicator while the plugins of the window slots start', async () => {
     const deps = createDeps()
-    wire.getPlugins.mockReturnValue(new Promise(() => undefined))
-    const window = mount(createRoot(deps), { attachTo: document.body })
+    wire.listPlugins.mockReturnValue(new Promise(() => undefined))
+    const window = mount(createRoot(core, deps), { attachTo: document.body })
     mounted.push(window)
     await flushPromises()
 
@@ -735,12 +810,12 @@ describe('the title bar of the flashcards window', () => {
     vi.useFakeTimers()
     const deps = createBarDeps([createBarPlugin('org.example.ledger')])
     const window = mount(
-      createRoot({
+      createRoot(core, {
         ...deps,
-        dynamicImport: (url: string) =>
-          url.includes('/md.numen.cards/')
+        importModule: (url: string) =>
+          url.includes('/md.numen.views.flashcards.studio/')
             ? new Promise<object>(() => undefined)
-            : deps.dynamicImport(url),
+            : deps.importModule(url),
       }),
       {
         attachTo: document.body,
@@ -758,12 +833,12 @@ describe('the title bar of the flashcards window', () => {
     vi.useFakeTimers()
     const deps = createBarDeps([createBarPlugin('org.example.ledger')])
     const window = mount(
-      createRoot({
+      createRoot(core, {
         ...deps,
-        dynamicImport: (url: string) =>
+        importModule: (url: string) =>
           url.includes('/org.example.ledger/')
             ? new Promise<object>(() => undefined)
-            : deps.dynamicImport(url),
+            : deps.importModule(url),
       }),
       {
         attachTo: document.body,
@@ -783,12 +858,12 @@ describe('the title bar of the flashcards window', () => {
     vi.useFakeTimers()
     const deps = createBarDeps([createBarPlugin('org.example.ledger')])
     const window = mount(
-      createRoot({
+      createRoot(core, {
         ...deps,
-        dynamicImport: async (url: string) => {
+        importModule: async (url: string) => {
           if (url.includes('/org.example.ledger/'))
             await new Promise((resolve) => setTimeout(resolve, 3_000 + 2_000))
-          return deps.dynamicImport(url)
+          return deps.importModule(url)
         },
       }),
       {

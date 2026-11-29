@@ -98,7 +98,7 @@ function onDismissMenu() {
       :open="props.state.list.queries.openRows.value"
       :selected="props.state.list.state.selectedPaths.value"
       :name="words.tree"
-      :counted="words.dragging"
+      :get-count-text="words.dragging"
       :marking="dropTarget"
       @open="onOpenEntry"
       @close="onCloseEntry"
@@ -113,6 +113,15 @@ function onDismissMenu() {
     >
       <template #icon="{ id, isOpen }">
         <component :is="getRowIcon(id, isOpen)" class="files__icon" aria-hidden="true" />
+      </template>
+
+      <template #end="{ id }">
+        <component
+          :is="entry.component"
+          v-for="entry in props.state.rowEnd.entries.value"
+          :key="entry.key"
+          :path="id"
+        />
       </template>
 
       <template #silence>

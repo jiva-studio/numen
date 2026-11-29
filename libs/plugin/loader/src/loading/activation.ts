@@ -2,11 +2,9 @@
  * One start of a plugin frontend: its module is read and activated with a context of its own within
  * the start limit, and a start that fails or passes the limit takes back what it registered.
  */
-import type { Caught } from '@numen/plugin-sdk'
 import type { LoaderHost } from '../host'
 import {
   parseLifecycleHooks,
-  removePluginStyles,
   resolveModule,
   type PluginModule,
   type ResolveModuleContext,
@@ -24,11 +22,11 @@ export interface ActivateContext extends ResolveModuleContext {
   readonly host: LoaderHost
   readonly activePlugins: { value: ReadonlyMap<string, ActivePluginEntry> }
   readonly failures: { value: ReadonlyMap<string, string> }
-  readonly reportError: (pluginId: string, error: Caught) => void
+  readonly reportError: (pluginId: string, error: unknown) => void
   readonly starts: Map<string, number>
 }
 
-function getFailureMessage(error: Caught): string {
+function getFailureMessage(error: unknown): string {
   return error instanceof Error ? error.message : `the plugin threw a ${typeof error}, not an Error`
 }
 
@@ -40,7 +38,7 @@ function setFailure(ctx: ActivateContext, pluginId: string, error: string | unde
 }
 
 function discardEntry(ctx: ActivateContext, pluginId: string): void {
-  removePluginStyles(pluginId)
+  ctx.styles.unregister(pluginId)
   ctx.host.disposePlugin(pluginId)
 }
 
@@ -61,13 +59,12 @@ async function activateModule(
   start: EntryStart & { readonly resolved: PluginModule },
 ): Promise<StartOutcome> {
   const { host, activePlugins } = ctx
-  const isLatest = (): boolean => ctx.starts.get(pluginId) === start.number
+  const isLatest = (): boolean => !ctx.signal?.aborted && ctx.starts.get(pluginId) === start.number
   const { activate, deactivate } = parseLifecycleHooks(start.resolved)
   if (activate) {
     if (isLatest()) host.markPluginStarting?.(pluginId)
-    await activate(
-      start.scope.wrapContext(host.createContext(pluginId, ctx.manifests.get(pluginId))),
-    )
+    const parts = start.scope.wrapParts(host.createContext(pluginId, ctx.manifests.get(pluginId)))
+    await activate(parts.plugin, parts.host)
     if (isLatest()) host.markPluginStarted?.(pluginId)
   }
   if (start.scope.isCancelled() || start.limit.isPassed()) {
@@ -89,11 +86,12 @@ async function startEntry(
   try {
     const resolved = await resolveModule(pluginId, start.module, ctx)
     if (isExpired()) return 'expired'
-    if (!resolved) return false
+    if (!resolved || ctx.signal?.aborted) return false
     return await activateModule(ctx, pluginId, { ...start, resolved })
   } catch (error) {
     if (isExpired()) {
-      if (ctx.starts.get(pluginId) === start.number) discardEntry(ctx, pluginId)
+      if (!ctx.signal?.aborted && ctx.starts.get(pluginId) === start.number)
+        discardEntry(ctx, pluginId)
       return 'expired'
     }
     start.scope.cancel()
@@ -115,6 +113,10 @@ export async function activateEntry(
   pluginId: string,
   begun: { readonly module?: PluginModule | undefined; readonly limit?: StartLimit | undefined },
 ): Promise<boolean> {
+  if (ctx.signal?.aborted) {
+    begun.limit?.stop()
+    return false
+  }
   const limit = begun.limit ?? createStartLimit()
   if (ctx.activePlugins.value.has(pluginId)) {
     limit.stop()

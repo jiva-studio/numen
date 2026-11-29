@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/mockembedder"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/usecase/loading"
 )
 
 func TestEmbeddingServerGetModel(t *testing.T) {
@@ -105,7 +104,7 @@ func TestModelDimensionResolutionAcrossLocalModels(t *testing.T) {
 func TestEmbeddingServerCustomRepositoryIsNotPinned(t *testing.T) {
 	t.Setenv("NUMEN_EMBEDDING_REPO", "owner/repo")
 	srv := newEmbeddingServer()
-	if srv.localModel.Name != "owner/repo" || srv.localModel.Revision != "" || srv.localModel.Sums != nil {
+	if srv.localModel.Name != "owner/repo" || srv.localModel.Revision != "" || srv.localModel.Sums != nil || srv.localModel.Dependencies != nil {
 		t.Errorf("localModel = %+v", srv.localModel)
 	}
 }
@@ -125,7 +124,7 @@ func TestEmbeddingServerWithoutAProfileFailsAndNamesWhereToAddOne(t *testing.T) 
 func TestEmbeddingServerDefaultModelIsPinned(t *testing.T) {
 	t.Setenv("NUMEN_EMBEDDING_MODEL", "bge-m3-int8")
 	srv := newEmbeddingServer()
-	if srv.localModel.Name != "Xenova/bge-m3" || srv.localModel.Sums == nil {
+	if srv.localModel.Name != "Xenova/bge-m3" || srv.localModel.Dependencies == nil {
 		t.Errorf("localModel = %+v", srv.localModel)
 	}
 }
@@ -203,8 +202,8 @@ func TestTheEmbedderOpensWithTheProfileOfTheLocalModel(t *testing.T) {
 func TestTheMockModelReportsNoFloorHint(t *testing.T) {
 	t.Setenv("NUMEN_TEST_MOCK_ML", "true")
 	srv := newEmbeddingServer()
-	if srv.modelInfo.MinChunkLength != 40 {
-		t.Fatalf("initial mock MinChunkLength = %d, want 40", srv.modelInfo.MinChunkLength)
+	if srv.modelInfo.MinChunkLength != 40 || srv.localName != "mock-embedding" {
+		t.Fatalf("initial mock MinChunkLength = %d, localName = %q, want 40 and mock-embedding", srv.modelInfo.MinChunkLength, srv.localName)
 	}
 	srv.updateConfig(map[string]string{"source": "local", "model": "Xenova/multilingual-e5-small"})
 	info, err := srv.GetModelInfo(t.Context())
@@ -309,6 +308,9 @@ func TestGetModelInfoConcurrencyAndGetLocalErrLocked(t *testing.T) {
 	if err := srv.getLocalErrLocked(); err == nil {
 		t.Fatal("local getLocalErrLocked = nil, want error")
 	}
+	if got := getHandlingHash(model.ModelInfo{}); got != "" {
+		t.Fatalf("getHandlingHash(zero) = %q, want empty", got)
+	}
 }
 
 type funcEmbedder struct {
@@ -340,7 +342,7 @@ func TestEmbedTextsBranchesAndRetriesOnClosed(t *testing.T) {
 					srv2.mu.Lock()
 					srv2.loader.ResetLocked()
 					srv2.mu.Unlock()
-					return nil, loading.ErrClosed
+					return nil, ports.ErrClosed
 				}
 				return [][]float32{{1, 2, 3}}, nil
 			},
@@ -352,15 +354,16 @@ func TestEmbedTextsBranchesAndRetriesOnClosed(t *testing.T) {
 	}
 
 	srv3 := newEmbeddingServer()
+	crashErr := errors.New("onnx crash")
 	srv3.open = func(_ context.Context, _ model.ModelInfo, _ model.LocalModel) (ports.Embedder, error) {
 		return funcEmbedder{
 			embed: func(_ context.Context, _ []string) ([][]float32, error) {
-				return nil, errors.New("onnx crash")
+				return nil, crashErr
 			},
 		}, nil
 	}
 	_, err = srv3.EmbedTexts(t.Context(), model.RoleDocument, []string{"hi"})
-	if isPrecondition(err) || !strings.Contains(err.Error(), "embed batch: onnx crash") {
+	if isPrecondition(err) || !errors.Is(err, crashErr) || !strings.Contains(err.Error(), "embed batch: onnx crash") {
 		t.Fatalf("embed error = %v", err)
 	}
 

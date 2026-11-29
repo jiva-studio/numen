@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { KeyCap } from '@numen/ui'
 import WelcomePage from './WelcomePage.vue'
-import { VAULT_LETTERS } from '../lib/letters'
+import { VAULT_LETTERS } from '../lib/vaultLetters'
 import type { FooterEntry, VaultRow, WelcomeAction } from '../model/welcome'
 
 const vault = (id: string): VaultRow => ({ id, name: id, path: `/vaults/${id}` })
@@ -161,12 +161,12 @@ describe('the screen drawn narrow', () => {
     expect(screen.emitted('run')).toStrictEqual([['find']])
   })
 
-  it('marks what is returned under a name, and keeps the whole path on the row', () => {
+  it('marks what is returned under a name without a native title attribute', () => {
     const screen = drawWith(footer)
     const path = screen.get('.welcome-page__row--vault .welcome-page__aside')
 
     expect(path.text()).toBe('/vaults/physics')
-    expect(path.attributes('title')).toBe('/vaults/physics')
+    expect(path.attributes('title')).toBeUndefined()
   })
 })
 

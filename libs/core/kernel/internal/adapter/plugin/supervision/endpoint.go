@@ -6,14 +6,14 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 )
 
-// NoEndpoint is the endpoint of a plugin that has none.
-func NoEndpoint() transport.Endpoint {
+// CreateNoEndpoint is the endpoint of a plugin that has none.
+func CreateNoEndpoint() transport.Endpoint {
 	return transport.Endpoint{Host: "", Port: 0, Token: ""}
 }
 
@@ -37,11 +37,9 @@ func createRPCShutdown(endpoint transport.Endpoint, client *http.Client, gracePe
 		client := numenv1connect.NewPluginLifecycleServiceClient(
 			client,
 			transport.GetBaseURL(endpoint),
-			connect.WithInterceptors(transport.AuthInterceptor(endpoint.Token)),
+			connect.WithInterceptors(transport.CreateAuthInterceptor(endpoint.Token)),
 		)
-		req := connect.NewRequest(&v1.ShutdownRequest{
-			TimeoutSeconds: int32(gracePeriod.Seconds()),
-		})
+		req := connect.NewRequest(&v1.ShutdownRequest{})
 		_, err := client.Shutdown(rpcCtx, req)
 		return err
 	}

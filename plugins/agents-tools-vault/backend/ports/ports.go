@@ -1,5 +1,5 @@
-// Package ports declares what the use cases of the vault tools require of the host. The host clients of
-// the SDK satisfy each interface.
+// Package ports declares what the use cases of the vault tools require. The host clients of the SDK
+// satisfy each interface but NotePathResolver.
 package ports
 
 import (
@@ -31,14 +31,14 @@ type Indexer interface {
 
 type NoteLookup interface {
 	GetNotes(ctx context.Context, paths []string) (map[string]domain.NoteRef, error)
-	GetNamedPaths(ctx context.Context, name string) ([]string, error)
-	GetPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error)
+	ListNamedPaths(ctx context.Context, name string) ([]string, error)
+	ListPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error)
 }
 
 // LinkLookup finds the links of the notes of one vault.
 type LinkLookup interface {
-	GetLinks(ctx context.Context, from string) ([]domain.ResolvedLink, error)
-	GetBacklinks(ctx context.Context, to string) ([]domain.ResolvedLink, error)
+	ListLinks(ctx context.Context, from string) ([]domain.ResolvedLink, error)
+	ListBacklinks(ctx context.Context, to string) ([]domain.ResolvedLink, error)
 }
 
 // NoteArranger renames, moves and removes notes, and checks the vault for problems.
@@ -51,7 +51,7 @@ type NoteArranger interface {
 
 // LinkEditor writes the links in the frontmatter of notes.
 type LinkEditor interface {
-	AddLinks(ctx context.Context, additions []host.LinkAddition) ([]host.LinkAdded, error)
+	AddLinks(ctx context.Context, additions []host.LinkAddition) ([]host.LinkResult, error)
 	UpdateLinks(ctx context.Context, from string, to domain.Address, change domain.Link, baseline domain.FileStat) (domain.FileStat, error)
 	RemoveLinks(ctx context.Context, from string, to domain.Address, role domain.LinkRole, baseline domain.FileStat) (domain.FileStat, error)
 }
@@ -73,7 +73,7 @@ type VaultList interface {
 
 // VersionLister lists the text versions of a file.
 type VersionLister interface {
-	ListVersions(ctx context.Context, path string) (host.TextListing, error)
+	ListVersions(ctx context.Context, path string) (host.TextVersionList, error)
 }
 
 // TextReader reads the text of a version of a file.
@@ -82,7 +82,19 @@ type TextReader interface {
 	ReadTextRange(ctx context.Context, path string, id domain.TextVersionID, start, length int) (host.TextRange, error)
 }
 
-// PassageSearch searches the passages of the vault index.
-type PassageSearch interface {
-	SearchPassages(ctx context.Context, query host.PassageQuery) ([]host.Passage, error)
+// TextSearch searches the passages of the vault index.
+type TextSearch interface {
+	SearchText(ctx context.Context, query host.SearchResultQuery) ([]host.SearchResult, error)
+}
+
+// NotePathResolver turns what an agent names a note into the path of its file.
+type NotePathResolver interface {
+	Resolve(ctx context.Context, name string) string
+}
+
+// QueryRunner runs queries of the search language on the host.
+type QueryRunner interface {
+	StartSearch(ctx context.Context, start host.SearchStart) (string, error)
+	GetSearch(ctx context.Context, id string, read host.SearchRead) (host.SearchState, error)
+	DeleteSearch(ctx context.Context, id string) error
 }

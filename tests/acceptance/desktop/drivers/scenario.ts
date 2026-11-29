@@ -1,8 +1,12 @@
 /** What one scenario shares between the levels of the driver: the page, the notes it made, its vault. */
-import type { Browser, Page, ViewportSize } from 'playwright/test'
+import type { Browser, BrowserContextOptions, Page, ViewportSize } from 'playwright/test'
 import { readSavedStates } from '../../../e2e/desktop/tests/support/test.js'
 import { destroyNote, destroyTrashed, listFiles } from '../../../e2e/desktop/tests/support/vault.js'
-import { getGraph, openWorkspace, waitForWindow } from '../../../e2e/desktop/tests/support/workspace.js'
+import {
+  getGraph,
+  openWorkspace,
+  waitForWindow,
+} from '../../../e2e/desktop/tests/support/workspace.js'
 import { expect } from 'playwright/test'
 import { deleteVersion, listVersionIds } from './text-versions.js'
 import {
@@ -16,8 +20,14 @@ import {
 } from './rules.js'
 import type { EnvironmentSetting } from './environment.js'
 import { Palette } from './components/Palette.js'
+import type { IdentityComputer, IdentitySeed } from './identity-seed.js'
 import { Server } from './server.js'
 import { World } from './world.js'
+
+export type Recording = {
+  readonly contextOptions: Pick<BrowserContextOptions, 'recordVideo'>
+  readonly onPage: (page: Page) => Promise<void>
+}
 
 export class Scenario {
   private readonly paths = new Map<string, string>()
@@ -34,11 +44,16 @@ export class Scenario {
   private currentPage: Page
   private environment: EnvironmentSetting[] = []
   private readonly programs: string[] = []
+  private readonly pluginSettings: Record<string, Record<string, string | number | boolean>> = {}
   private actionCount = 0
+  private identity: { readonly computer: IdentityComputer; readonly seed: IdentitySeed } | undefined
+  private hasPlaintextKeyFile = false
 
   constructor(
     firstPage: Page,
     private readonly viewport: ViewportSize | null,
+    private readonly recording?: Recording,
+    private readonly isLive = false,
   ) {
     this.currentPage = firstPage
   }
@@ -52,25 +67,50 @@ export class Scenario {
     return this.actionCount
   }
 
-  noteAction(): void {
+  countAction(): void {
     this.actionCount += 1
   }
 
   /** Sets the environment of the application now, or from the start of it when it has not started. */
   async setEnvironment(settings: readonly EnvironmentSetting[]): Promise<void> {
-    this.environment = [...this.environment.filter((old) => !settings.some((one) => one.name === old.name)), ...settings]
+    this.environment = [
+      ...this.environment.filter((old) => !settings.some((one) => one.name === old.name)),
+      ...settings,
+    ]
     await this.server?.setEnvironment(settings)
   }
 
   /** Installs the agent program from the start of the application. */
   installProgram(name: string): void {
     this.getWorld()
-    if (this.server !== undefined) throw new Error(`install the program "${name}" before the application starts`)
+    if (this.server !== undefined)
+      throw new Error(`install the program "${name}" before the application starts`)
     this.programs.push(name)
   }
 
+  /** Sets a setting of a plugin from the start of the application. */
+  setPluginSetting(pluginId: string, key: string, value: string | number | boolean): void {
+    if (this.server !== undefined)
+      throw new Error(`set the setting "${key}" of ${pluginId} before the application starts`)
+    this.pluginSettings[pluginId] = { ...this.pluginSettings[pluginId], [key]: value }
+  }
+
+  /** Gives the application the keys of a computer of the identity of the scenario, from the start of it. */
+  setIdentity(computer: IdentityComputer, seed: IdentitySeed): void {
+    if (this.server !== undefined)
+      throw new Error('give the identity before the application starts')
+    this.identity = { computer, seed }
+  }
+
+  usePlaintextKeyFile(): void {
+    if (this.server !== undefined)
+      throw new Error('choose the credentials file before the application starts')
+    this.hasPlaintextKeyFile = true
+  }
+
   getServer(): Server {
-    if (this.server === undefined) throw new Error('the application has not started: begin with the application "editor" starts')
+    if (this.server === undefined)
+      throw new Error('the application has not started: begin with the application "editor" starts')
     return this.server
   }
 
@@ -89,7 +129,8 @@ export class Scenario {
   }
 
   getWorld(): World {
-    if (this.world === undefined) throw new Error('the scenario has no world: begin with the empty vault "Name"')
+    if (this.world === undefined)
+      throw new Error('the scenario has no world: begin with the empty vault "Name"')
     return this.world
   }
 
@@ -102,7 +143,8 @@ export class Scenario {
   async startWorld(application: Application): Promise<void> {
     const world = this.getWorld()
     const vaults = world.getVaults()
-    if (vaults.length === 0) throw new Error('the world has no vault: begin with the empty vault "Name"')
+    if (vaults.length === 0)
+      throw new Error('the world has no vault: begin with the empty vault "Name"')
     assertWorldApplication(application, vaults, this.application)
     this.isRestarted = this.server !== undefined
     if (this.server === undefined) {
@@ -112,25 +154,42 @@ export class Scenario {
         readPageText: (address) => world.readPageText(address),
         environment: this.environment,
         programs: this.programs,
+        pluginSettings: this.pluginSettings,
+        identity: this.identity,
+        hasPlaintextKeyFile: this.hasPlaintextKeyFile,
+        isLive: this.isLive,
       })
       this.application = application
     } else {
       await this.server.restart()
     }
-    await this.browser?.close()
+    await this.closeBrowser()
     const browserType = this.currentPage.context().browser()?.browserType()
     if (browserType === undefined) throw new Error('the page has no browser to launch another from')
-    const args = browserType.name() === 'chromium' ? [`--ignore-certificate-errors-spki-list=${this.server.getPublicKeyHash()}`] : []
+    const args =
+      browserType.name() === 'chromium'
+        ? [`--ignore-certificate-errors-spki-list=${this.server.getPublicKeyHash()}`]
+        : []
     this.browser = await browserType.launch({ args })
     const context = await this.browser.newContext({
       baseURL: this.server.getBaseURL(),
       ignoreHTTPSErrors: true,
       viewport: this.viewport,
+      ...this.recording?.contextOptions,
     })
     // A link without a copy embeds the player of the site, which a run offline does not reach.
     await context.route(/youtube-nocookie\.com/, (route) => route.abort())
     this.currentPage = await context.newPage()
+    await this.recording?.onPage(this.currentPage)
     this.hasWorkspace = false
+  }
+
+  private async closeBrowser(): Promise<void> {
+    try {
+      for (const context of this.browser?.contexts() ?? []) await context.close()
+    } finally {
+      await this.browser?.close()
+    }
   }
 
   readServerLog(): string | undefined {
@@ -140,7 +199,7 @@ export class Scenario {
   /** Ends the window, the server and the world, in this order, and removes every folder they made. */
   async removeWorld(): Promise<void> {
     try {
-      await this.browser?.close()
+      await this.closeBrowser()
     } finally {
       try {
         await this.server?.stop()
@@ -184,14 +243,19 @@ export class Scenario {
   /** The paths of the files and folders of the vault below `folder`; the contents of a folder come before the folder. */
   async listEntries(folder = ''): Promise<string[]> {
     const entries = await listFiles(this.page.request, folder)
-    const nested = await Promise.all(entries.filter((one) => one.isFolder).map((one) => this.listEntries(one.path)))
+    const nested = await Promise.all(
+      entries.filter((one) => one.isFolder).map((one) => this.listEntries(one.path)),
+    )
     return [...nested.flat(), ...entries.map((one) => one.path)]
   }
 
   /** Notes the text versions a file has when the person opens it, so the scenario can delete the ones it makes. */
   async watchVersions(filePath: string): Promise<void> {
     if (this.versionsBefore.has(filePath)) return
-    this.versionsBefore.set(filePath, await listVersionIds(this.page.request, filePath).catch(() => []))
+    this.versionsBefore.set(
+      filePath,
+      await listVersionIds(this.page.request, filePath).catch(() => []),
+    )
   }
 
   async claimTitle(title: string): Promise<void> {
@@ -214,7 +278,10 @@ export class Scenario {
   getNotePath(title: string): string {
     const remembered = this.paths.get(title)
     if (remembered !== undefined) return remembered
-    if (this.world === undefined) throw new Error(`no note is titled "${title}": begin with the vault has the following: a row with the path of the note and its text`)
+    if (this.world === undefined)
+      throw new Error(
+        `no note is titled "${title}": begin with the vault has the following: a row with the path of the note and its text`,
+      )
     return getNoteFile(title)
   }
 
@@ -224,7 +291,10 @@ export class Scenario {
   }
 
   setVault(name: string): void {
-    if (name === DEFAULT_VAULT) throw new Error('name the vault: the scenario has no world, so its vault has the name the run gives')
+    if (name === DEFAULT_VAULT)
+      throw new Error(
+        'name the vault: the scenario has no world, so its vault has the name the run gives',
+      )
     this.vaultName ??= name
     if (this.vaultName !== name) {
       throw new Error(`the run has one vault, named "${this.vaultName}" here, not "${name}"`)
@@ -236,7 +306,8 @@ export class Scenario {
     const { request } = this.page
     for (const [filePath, before] of this.versionsBefore) {
       const now = await listVersionIds(request, filePath).catch(() => [])
-      for (const id of now.filter((one) => !before.includes(one))) await deleteVersion(request, filePath, id).catch(() => undefined)
+      for (const id of now.filter((one) => !before.includes(one)))
+        await deleteVersion(request, filePath, id).catch(() => undefined)
     }
     this.versionsBefore.clear()
   }
@@ -245,8 +316,13 @@ export class Scenario {
     const made = this.hasWorkspace
       ? (await this.listEntries()).filter((one) => !this.filesBefore.includes(one))
       : []
-    const paths = [...this.paths.values(), ...[...this.titles].map((title) => `notes/${title}.md`), ...made]
-    for (const notePath of paths) await destroyNote(this.page.request, notePath).catch(() => undefined)
+    const paths = [
+      ...this.paths.values(),
+      ...[...this.titles].map((title) => `notes/${title}.md`),
+      ...made,
+    ]
+    for (const notePath of paths)
+      await destroyNote(this.page.request, notePath).catch(() => undefined)
     for (const title of this.titles) destroyTrashed(`${title}.md`)
   }
 }

@@ -8,8 +8,9 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // A linked handler answers with the token its variables hold, and hands Configure to the server
@@ -48,7 +49,7 @@ func TestALinkedHandlerAnswersWithTheTokenOfItsVariables(t *testing.T) {
 
 // A linked handler takes its token from its variables alone.
 func TestALinkedHandlerReadsNoTokenFromTheEnvironment(t *testing.T) {
-	t.Setenv(tokenVar, "process-token")
+	t.Setenv(hostcall.PluginTokenEnv, "process-token")
 	handler, err := NewLinkedHandler(map[string]string{}, func(*Server) error { return nil })
 	if err == nil || handler != nil {
 		t.Fatalf("NewLinkedHandler with no token = %v, %v; want empty auth token and nil handler", handler, err)
@@ -71,8 +72,8 @@ func TestALinkedHandlerWhoseMountFailsIsNotMade(t *testing.T) {
 func TestALinkedHandlerRunsItsClosersWhenTheHostShutsItDown(t *testing.T) {
 	var closed []string
 	handler, err := NewLinkedHandler(map[string]string{tokenVar: "linked-token"}, func(s *Server) error {
-		s.OnClose(func() error { closed = append(closed, "first"); return nil })
-		s.OnClose(func() error { closed = append(closed, "second"); return nil })
+		s.AddCloser(func() error { closed = append(closed, "first"); return nil })
+		s.AddCloser(func() error { closed = append(closed, "second"); return nil })
 		return nil
 	})
 	if err != nil {
@@ -97,7 +98,7 @@ func TestALinkedHandlerRunsItsClosersWhenTheHostShutsItDown(t *testing.T) {
 func TestALinkedHandlerWhoseMountFailsClosesWhatItAdded(t *testing.T) {
 	closed := false
 	_, err := NewLinkedHandler(map[string]string{tokenVar: "linked-token"}, func(s *Server) error {
-		s.OnClose(func() error { closed = true; return nil })
+		s.AddCloser(func() error { closed = true; return nil })
 		return errors.New("the backend cannot start")
 	})
 	if err == nil || !closed {
@@ -110,9 +111,9 @@ func TestALinkedHandlerWhoseMountFailsClosesWhatItAdded(t *testing.T) {
 func TestCloseJoinsTheErrorsOfItsClosers(t *testing.T) {
 	first, second := errors.New("first failed"), errors.New("second failed")
 	s := New(withPort(0), withToken("close-token"))
-	s.OnClose(func() error { return first })
-	s.OnClose(func() error { return nil })
-	s.OnClose(func() error { return second })
+	s.AddCloser(func() error { return first })
+	s.AddCloser(func() error { return nil })
+	s.AddCloser(func() error { return second })
 
 	err := s.Close()
 
@@ -129,11 +130,41 @@ func TestALinkedHandlerReturnsTheCloseErrorOfAFailedMount(t *testing.T) {
 	mountErr, closeErr := errors.New("mount failed"), errors.New("close failed")
 
 	_, err := NewLinkedHandler(map[string]string{tokenVar: "linked-token"}, func(s *Server) error {
-		s.OnClose(func() error { return closeErr })
+		s.AddCloser(func() error { return closeErr })
 		return mountErr
 	})
 
 	if !errors.Is(err, mountErr) || !errors.Is(err, closeErr) {
 		t.Fatalf("err = %v, want the mount and the close error", err)
+	}
+}
+
+func TestLinkedHostEndpointsAreIsolatedFromTheProcess(t *testing.T) {
+	t.Setenv(hostcall.HostPortEnv, "8100")
+	t.Setenv(hostcall.PluginTokenEnv, "process-token")
+	process := New()
+	linked := func(vars map[string]string) *Server {
+		t.Helper()
+		var mounted *Server
+		if _, err := NewLinkedHandler(vars, func(s *Server) error { mounted = s; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		return mounted
+	}
+	first := linked(map[string]string{hostcall.HostPortEnv: "8200", tokenVar: "first"})
+	second := linked(map[string]string{hostcall.HostPortEnv: "8300", tokenVar: "second"})
+	missing := linked(map[string]string{tokenVar: "unconnected"})
+	for s, want := range map[*Server]hostcall.Endpoint{
+		process: {BaseURL: "http://127.0.0.1:8100", Token: "process-token"},
+		first:   {BaseURL: "http://127.0.0.1:8200", Token: "first"},
+		second:  {BaseURL: "http://127.0.0.1:8300", Token: "second"},
+	} {
+		got, err := s.GetHostEndpoint()
+		if got != want || err != nil {
+			t.Errorf("endpoint = %v, %v; want %v", got, err, want)
+		}
+	}
+	if _, err := missing.GetHostEndpoint(); !errors.Is(err, hostcall.ErrNoHost) {
+		t.Errorf("missing registered address = %v, want ErrNoHost", err)
 	}
 }

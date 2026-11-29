@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, type VNode } from 'vue'
+import { Cloud } from '@lucide/vue'
+import { ProgressRing } from '@/shared/ui/progress-ring'
 import { useRenameFocus } from '../model/useRenameFocus'
+import type { RowId } from '../lib/row'
 import type { TreeRowProps } from './TreeRow.types'
 import { TreeField } from './tree-field'
 
@@ -16,6 +19,7 @@ const emit = defineEmits<{
 
 defineSlots<{
   default(): VNode[]
+  end(props: { id: RowId }): VNode[]
 }>()
 
 /* --------------------------------- State ---------------------------------- */
@@ -59,7 +63,24 @@ useRenameFocus(() => props.isRenaming, field)
       @abandon="emit('abandon')"
       @blur="emit('blur')"
     />
-    <span v-else class="tree__name min-w-0 truncate" :title="row.name">{{ row.name }}</span>
+    <span v-else class="tree__name min-w-0 truncate">{{ row.name }}</span>
+
+    <span
+      v-if="row.status"
+      class="tree__status flex shrink-0 items-center justify-center"
+      role="img"
+      :aria-label="row.status.label"
+      :data-status="row.status.kind"
+    >
+      <ProgressRing v-if="row.status.kind === 'loading'" :value="row.status.progress" />
+      <Cloud v-else class="tree__cloud" aria-hidden="true" />
+    </span>
+
+    <span class="tree__end flex shrink-0 items-center">
+      <slot name="end" :id="row.id">
+        <component :is="end" v-if="end" :id="row.id" />
+      </slot>
+    </span>
   </div>
 </template>
 
@@ -71,19 +92,26 @@ useRenameFocus(() => props.isRenaming, field)
   cursor: default;
   user-select: none;
   touch-action: none;
+  --tree-row-bg: var(--numen-surface);
+  --tree-row-ring: var(--tree-row-bg);
+  background: var(--tree-row-bg);
 }
 
 .tree__row:hover {
-  background: var(--numen-bubble-bg);
-}
-
-.tree__row[data-selected] {
-  background: var(--numen-accent);
-  color: var(--numen-accent-ink);
+  --tree-row-bg: var(--numen-bubble-bg);
+  --tree-row-ring: var(--numen-bubble-bg);
 }
 
 .tree__row[data-renaming] {
-  background: var(--numen-bubble-bg);
+  --tree-row-bg: var(--numen-bubble-bg);
+  --tree-row-ring: var(--numen-bubble-bg);
+}
+
+.tree__row[data-selected],
+.tree__row[data-selected]:hover {
+  --tree-row-bg: var(--numen-accent);
+  --tree-row-ring: color-mix(in srgb, var(--numen-accent-ink) 55%, var(--numen-accent));
+  color: var(--numen-accent-ink);
 }
 
 .tree__row[data-dragged] {
@@ -110,7 +138,39 @@ useRenameFocus(() => props.isRenaming, field)
   background: var(--numen-ring);
 }
 
+.tree__status {
+  --status: 1rem;
+  box-sizing: content-box;
+  inline-size: var(--status);
+  margin-inline-start: auto;
+  padding-inline-start: var(--gap);
+  color: var(--numen-hushed);
+}
+
+.tree__status + .tree__end {
+  margin-inline-start: 0;
+}
+
+.tree__status[data-status='loading'] {
+  color: var(--numen-accent);
+}
+
+.tree__row[data-selected] .tree__status {
+  color: var(--numen-accent-ink);
+}
+
+.tree__cloud {
+  inline-size: var(--status);
+  block-size: var(--status);
+}
+
 .tree__icon {
+  position: relative;
   margin-inline-end: var(--gap);
+}
+
+.tree__end {
+  margin-inline-start: auto;
+  padding-inline-start: var(--gap);
 }
 </style>

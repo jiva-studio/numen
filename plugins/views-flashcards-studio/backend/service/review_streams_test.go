@@ -7,14 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
-
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/hostports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
-
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 )
 
 var errPageGone = errors.New("the page is gone")
@@ -431,10 +430,10 @@ var errNothingRead = errors.New("the count was let go")
 
 func readThrough(handler *API, readers ports.VaultReaders) {
 	// The count of cards due runs over a list of review cards of its own, not the one of the handler.
-	shared := hostports.New(handler.vaults, nil)
-	flash := handler.flash()
+	shared := hostports.New(handler.getHostVault, nil)
+	flash := handler.getFlashReview()
 	flash.Counts.CardsDue = flashcards.NewCountCardsDue(
-		flashcards.NewListReviewCards(readers, shared.Notes, shared.Links),
-		flash.Schedules.Schedules, flash.Schedules.Presets, flash.Day, handler.now,
+		flashcards.NewListReviewCards(readers, shared.Notes, cards.NewRead(readers, shared.Links)),
+		flash.Schedules.Schedules, flash.Schedules.OpenPresetReads, flash.Day, handler.now,
 	)
 }

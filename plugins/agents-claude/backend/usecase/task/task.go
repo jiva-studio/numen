@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -44,6 +43,7 @@ type Dependencies struct {
 	Environment ports.Environment
 	Tools       Tools
 	ToolServer  ToolServer
+	TempDirs    TempDirs
 }
 
 // Runner starts the program for each task and answer, and keeps the session of each conversation.
@@ -63,7 +63,7 @@ type Runner struct {
 // New creates a Runner, and refuses dependencies that are missing.
 func New(deps Dependencies) (*Runner, error) {
 	if deps.Settings == nil || deps.Finder == nil || deps.Reasoning == nil || deps.Launcher == nil ||
-		deps.ToolConfig == nil || deps.Environment == nil || deps.ToolServer == nil {
+		deps.ToolConfig == nil || deps.Environment == nil || deps.ToolServer == nil || deps.TempDirs == nil {
 		return nil, errors.New("task: every dependency but the tools is required")
 	}
 	return &Runner{
@@ -171,7 +171,8 @@ func (r *Runner) releaseTools(ctx context.Context, served ServedTools, configFil
 }
 
 // Answer runs the program once on the prompt, with the instructions as the system prompt, no tool and
-// one turn, and returns the text of its answer. A run that fails returns what the program said of it.
+// one turn, and returns the text of its answer. A run that fails returns what the program said of it. A run
+// cut off by Close or by the cancellation of ctx returns the error of the run context and no text.
 func (r *Runner) Answer(ctx context.Context, call connection.Call, instructions, prompt string) (string, error) {
 	program := r.FindProgram()
 	if program == "" {
@@ -192,6 +193,8 @@ func (r *Runner) Answer(ctx context.Context, call connection.Call, instructions,
 	switch {
 	case err != nil:
 		return "", err
+	case runCtx.Err() != nil:
+		return "", runCtx.Err()
 	case reason != "":
 		return "", errors.New(reason)
 	case strings.TrimSpace(answer.text.String()) == "":
@@ -317,7 +320,7 @@ func (r *Runner) getDir() (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.dir == "" {
-		dir, err := os.MkdirTemp("", "numen-claude-*")
+		dir, err := r.deps.TempDirs.Create()
 		if err != nil {
 			return "", fmt.Errorf("create the folder the program runs in: %w", err)
 		}
@@ -345,7 +348,7 @@ func (r *Runner) Close() error {
 	if r.dir == "" {
 		return err
 	}
-	if removeErr := os.RemoveAll(r.dir); removeErr != nil {
+	if removeErr := r.deps.TempDirs.Remove(r.dir); removeErr != nil {
 		return errors.Join(err, fmt.Errorf("remove the folder of the runs: %w", removeErr))
 	}
 	return err

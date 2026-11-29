@@ -9,7 +9,7 @@ import (
 func TestListSlots_ReadsTheManifestsOfEnabledPluginsInOrder(t *testing.T) {
 	order := 5
 	host := &manifestHost{
-		plugins: []manifest.Discovered{
+		plugins: []manifest.DiscoveredPlugin{
 			{Manifest: manifest.Manifest{ID: "org.example.atlas", Frontend: &manifest.Frontend{}, Contributes: manifest.Contributes{Slots: []manifest.SlotEntry{
 				{Slot: "titleBar.commands", Command: "atlas.open", Group: "navigate", Order: &order},
 				{Slot: "palette.searchResult", Command: "atlas.open"},
@@ -38,5 +38,24 @@ func TestListSlots_ReadsTheManifestsOfEnabledPluginsInOrder(t *testing.T) {
 	}
 	if entries[2].PluginID != "org.example.worker" || entries[2].Entry.Command != "app:note.create" {
 		t.Errorf("the third entry came out as %+v", entries[2])
+	}
+}
+
+func TestListSlotPoints_ReadsEnabledPluginsOnly(t *testing.T) {
+	points := func(slot string) manifest.Contributes {
+		return manifest.Contributes{SlotPoints: []manifest.SlotPoint{{Slot: slot, Title: "T"}}}
+	}
+	host := &manifestHost{
+		plugins: []manifest.DiscoveredPlugin{
+			{Manifest: manifest.Manifest{ID: "org.example.atlas", Frontend: &manifest.Frontend{}, Contributes: points("atlas.row")}},
+			{Manifest: manifest.Manifest{ID: "org.example.off", Frontend: &manifest.Frontend{}, Contributes: points("off.row")}},
+		},
+		disabled: map[string]bool{"org.example.off": true},
+	}
+
+	found := New(host).ListSlotPoints()
+
+	if len(found) != 1 || found[0].PluginID != "org.example.atlas" || found[0].Point.Slot != "atlas.row" {
+		t.Errorf("got %+v", found)
 	}
 }

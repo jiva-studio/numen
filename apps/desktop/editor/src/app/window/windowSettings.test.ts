@@ -3,7 +3,7 @@
  * each setting, and the settings tab reaching each setting through the same
  * piece of code the palette does.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createWindowSettingsPart } from '@/testing/windowSettings'
 import { WORDS } from '@/shared/ui/words'
 import {
@@ -12,17 +12,10 @@ import {
   type PluginInfo,
   type PluginSettingInfo,
 } from '@/entities/settings'
-import { installSettingsCore, type SettingsCore } from '@/testing/settingsWire'
+import { createSettingsCoreApi, type SettingsCore } from '@/testing/settingsWire'
 import type { MessageLog, MessageWriter } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
 import { createLostConnection, type CoreAnswers } from '@numen/core-client/testing'
-
-let restore: (() => void) | undefined
-
-afterEach(() => {
-  restore?.()
-  restore = undefined
-})
 
 const createSettings = (
   overrides: Partial<Parameters<typeof createWindowSettingsPart>[0]> = {},
@@ -39,13 +32,12 @@ const createSettings = (
     watchSettings: vi.fn(async function* () {
       yield* []
     }),
-    retryPlugin: vi.fn(async () => ''),
+    retryPlugin: vi.fn(async () => ({ ok: true, value: null })),
     choosePluginPath: vi.fn(async () => ({ path: '/picked', isChosen: true, problem: '' })),
     getPluginData: vi.fn(async () => 5),
     deletePluginData: vi.fn(async () => undefined),
   } as unknown as SettingsCore
-  restore?.()
-  restore = installSettingsCore(core, others)
+  const api = createSettingsCoreApi(core, others)
   const log = {
     getWriter: (name: string) => {
       writers.push(name)
@@ -55,10 +47,13 @@ const createSettings = (
     },
   } as unknown as MessageLog
   const handle = { openTab: vi.fn(async () => ''), openTabAdjacent: vi.fn(async () => '') }
-  const windowTabs = { groups: { handle } } as unknown as WindowTabs
+  const windowTabs = { handle } as unknown as WindowTabs
   const onSizeChanged = vi.fn()
   const settings = createWindowSettingsPart({
-    rest: createSettingsStore(SETTINGS_WORDS, (text, level) => writerFns.configured?.(text, level)),
+    api,
+    rest: createSettingsStore(api.configuration.settings, SETTINGS_WORDS, (text, level) =>
+      writerFns.configured?.(text, level),
+    ),
     words: WORDS,
     log,
     windowTabs,
@@ -183,7 +178,7 @@ describe('the settings as they are put together', () => {
     try {
       const { settings, onSizeChanged } = createSettings()
 
-      settings.appearance.preview.keyboard.previewSize('interfaceScale', 1.2)
+      settings.appearance.preview.keyboard.showSizePreview('interfaceScale', 1.2)
       settings.close()
       vi.advanceTimersByTime(1000)
       await Promise.resolve()
@@ -199,7 +194,7 @@ describe('the settings as they are put together', () => {
     try {
       const listThemes = vi.fn(() => ({
         themes: [],
-        applied: 'preset:numen',
+        appliedTheme: 'preset:numen',
         mode: 0,
         interfaceScale: 1,
         textScale: 1,
@@ -321,10 +316,6 @@ describe('the settings tab', () => {
     try {
       const { settings, core } = createSettings()
       const { installation } = settings.configured.state
-      vi.mocked(core.getSettings).mockResolvedValue({
-        written: JSON.stringify({ app: { performance: { profile: 'eco' } } }),
-        path: '/vault/.numen/settings.json',
-      })
       const edits = [{ at: ['app', 'performance', 'profile'], value: '"eco"' }]
 
       await (installation.settings.write(edits) as unknown as Promise<void>)
@@ -332,7 +323,7 @@ describe('the settings tab', () => {
 
       expect(installation.settings.getSetting(['app', 'performance', 'profile'])).toBe('eco')
       expect(core.updateSettings).toHaveBeenCalledWith(edits)
-      expect(core.getSettings).toHaveBeenCalledTimes(1)
+      expect(core.getSettings).not.toHaveBeenCalled()
       settings.close()
     } finally {
       vi.useRealTimers()
@@ -381,12 +372,12 @@ describe('the settings tab', () => {
       plugins: ocrPlugins,
     }))
     settings.rest.state.plugins.value = ocrPlugins
-    vi.mocked(core.retryPlugin).mockResolvedValueOnce('Failed to start')
+    vi.mocked(core.retryPlugin).mockResolvedValueOnce({ ok: false, error: 'Failed to start' })
     await (installation.plugin.retryPlugin('plugin.ocr') as unknown as Promise<void>)
     expect(core.retryPlugin).toHaveBeenCalledWith('plugin.ocr')
     expect(writerFns.plugins).toHaveBeenCalledWith('OCR Plugin stopped: failed to start', 'warning')
 
-    vi.mocked(core.retryPlugin).mockResolvedValueOnce('Failed unknown')
+    vi.mocked(core.retryPlugin).mockResolvedValueOnce({ ok: false, error: 'Failed unknown' })
     await (installation.plugin.retryPlugin('unknown.id') as unknown as Promise<void>)
     expect(writerFns.plugins).toHaveBeenCalledWith('unknown.id stopped: failed unknown', 'warning')
 

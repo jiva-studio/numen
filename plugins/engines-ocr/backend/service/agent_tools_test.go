@@ -17,9 +17,10 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/wasm"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/document"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/engine"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/launch"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
 
@@ -42,7 +43,7 @@ type blockingRecognizer struct {
 	failure   error
 }
 
-func (r blockingRecognizer) Recognize(ctx context.Context, page image.Image) ([]recognition.Block, error) {
+func (r blockingRecognizer) Recognize(ctx context.Context, page image.Image) ([]scan.Block, error) {
 	r.startOnce.Do(func() { close(r.startCh) })
 	select {
 	case <-r.release:
@@ -71,9 +72,16 @@ func (q recordingQueue) FinishTask(ctx context.Context, id string) error {
 
 // queueCalls counts the requests the runs made to the queue.
 type queueCalls struct {
-	mu       sync.Mutex
-	reported int
-	turns    int
+	mu            sync.Mutex
+	reported      int
+	turns         int
+	isUserStarted []bool
+}
+
+func (c *queueCalls) listUserStarted() []bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.isUserStarted)
 }
 
 func (c *queueCalls) getCounts() (reported, turns int) {
@@ -85,6 +93,7 @@ func (c *queueCalls) getCounts() (reported, turns int) {
 func (q recordingQueue) EnqueueWork(ctx context.Context, work host.Work) (host.Turn, error) {
 	q.calls.mu.Lock()
 	q.calls.turns++
+	q.calls.isUserStarted = append(q.calls.isUserStarted, work.IsUserStarted)
 	q.calls.mu.Unlock()
 	return q.Queue.EnqueueWork(ctx, work)
 }
@@ -92,6 +101,7 @@ func (q recordingQueue) EnqueueWork(ctx context.Context, work host.Work) (host.T
 func (q recordingQueue) ReportTask(ctx context.Context, task host.Task) error {
 	q.calls.mu.Lock()
 	q.calls.reported++
+	q.calls.isUserStarted = append(q.calls.isUserStarted, task.IsUserStarted)
 	q.calls.mu.Unlock()
 	return q.Queue.ReportTask(ctx, task)
 }
@@ -115,7 +125,7 @@ type toolFixture struct {
 	recognizer   blockingRecognizer
 	openCount    atomic.Int32
 	recognitions *recognition.Recognition
-	launcher     *launch.Launcher
+	launcher     *recognition.Launcher
 	registry     *tools.Registry
 	ended        map[string]bool
 }
@@ -130,17 +140,17 @@ func newToolFixture(t *testing.T) *toolFixture {
 		t.Fatal(err)
 	}
 	vault := hosttest.New("Physics")
-	vault.File(scanPath, string(raw))
+	vault.WriteFile(scanPath, string(raw))
 	texts := hosttest.NewTexts("Physics", PluginID)
 	texts.SetStore(PluginID, vault.Store())
-	texts.File(scanPath, raw)
+	texts.WriteFile(scanPath, raw)
 
 	chemistry := hosttest.New("Chemistry")
-	vault.Beside(chemistry)
-	chemistry.File(chemistryScan, string(raw))
+	vault.LinkBeside(chemistry)
+	chemistry.WriteFile(chemistryScan, string(raw))
 	chemTexts := texts.With("Chemistry")
 	chemTexts.SetStore(PluginID, chemistry.Store())
-	chemTexts.File(chemistryScan, raw)
+	chemTexts.WriteFile(chemistryScan, raw)
 
 	s := &toolFixture{
 		ended: map[string]bool{},
@@ -152,8 +162,8 @@ func newToolFixture(t *testing.T) *toolFixture {
 	}
 	documents := document.NewReader()
 	recognitions, err := recognition.New(
-		recognition.Host{Vaults: func(id domain.VaultID) recognition.Files { return vault.With(id) }, Store: foldersOf(vault.Store()), Texts: textsOf(texts), Queue: s.queue, Documents: documents},
-		func(context.Context) (recognition.Recognizer, error) {
+		recognition.Host{GetVault: func(id domain.VaultID) recognition.Files { return vault.With(id) }, Store: foldersOf(vault.Store()), GetTexts: textsOf(texts), Queue: s.queue, Documents: documents},
+		func(context.Context) (ports.Recognizer, error) {
 			s.openCount.Add(1)
 			return s.recognizer, nil
 		},
@@ -171,7 +181,7 @@ func newToolFixture(t *testing.T) *toolFixture {
 		documents.SetCompilationCache(compilation)
 	}
 	s.recognitions = recognitions
-	s.launcher = launch.New(recognitions, PluginID)
+	s.launcher = recognition.NewLauncher(recognitions, PluginID)
 	t.Cleanup(s.launcher.Close)
 	s.registry, err = newToolRegistry(s.launcher)
 	if err != nil {
@@ -389,11 +399,11 @@ func TestRecognitionCreateOfRecognizedScanReturnsItsVersion(t *testing.T) {
 func TestRecognitionCreateAfterFinishedRunReturnsItsVersion(t *testing.T) {
 	s := newToolFixture(t)
 	close(s.recognizer.release)
-	if _, err := s.recognitions.Recognize(t.Context(), recognition.Request{
-		Vault: "Physics", Path: scanPath,
-	}); err != nil {
-		t.Fatal(err)
+	runEnd, isStarted, err := s.recognitions.Start(t.Context(), recognition.Request{Vault: "Physics", Path: scanPath, IsUserStarted: true})
+	if err != nil || !isStarted {
+		t.Fatalf("Start = (%v, %v), want the run started", isStarted, err)
 	}
+	<-runEnd
 	listing, err := s.texts.ListVersions(t.Context(), scanPath)
 	if err != nil {
 		t.Fatal(err)
@@ -434,7 +444,7 @@ func (s *toolFixture) putProofread(t *testing.T, source domain.TextVersion) doma
 	if source != (domain.TextVersion{}) {
 		params.Source, params.InputHash = source.GetID(), source.TextHash
 	}
-	version, err := s.texts.As(proofreaderPluginID).PutVersion(t.Context(), params)
+	version, err := s.texts.UsePlugin(proofreaderPluginID).PutVersion(t.Context(), params)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -525,8 +535,8 @@ func TestRecognitionCreateStartsRunsInTwoVaultsOnTheSamePath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.chemistry.File(scanPath, string(raw))
-	s.chemTexts.File(scanPath, raw)
+	s.chemistry.WriteFile(scanPath, string(raw))
+	s.chemTexts.WriteFile(scanPath, raw)
 
 	first := s.recognize(t, "Physics", scanPath)
 	if want := (RecognitionCreateOutput{TaskID: "recognize:Physics:" + scanPath, Path: scanPath, State: "started"}); first != want {
@@ -645,12 +655,12 @@ func (s *toolFixture) countReads(t *testing.T) *readCounts {
 	counted := countingVault{Vault: s.vault, counts: counts}
 	recognitions, err := recognition.New(
 		recognition.Host{
-			Vaults: func(id domain.VaultID) recognition.Files { return counted.With(id) }, Store: func(id domain.VaultID) recognition.Folder {
+			GetVault: func(id domain.VaultID) recognition.Files { return counted.With(id) }, Store: func(id domain.VaultID) recognition.Folder {
 				return countingStore{Folder: s.vault.Store().With(id), counts: counts}
 			},
-			Texts: textsOf(s.texts), Queue: s.queue, Documents: document.NewReader(),
+			GetTexts: textsOf(s.texts), Queue: s.queue, Documents: document.NewReader(),
 		},
-		func(context.Context) (recognition.Recognizer, error) {
+		func(context.Context) (ports.Recognizer, error) {
 			s.openCount.Add(1)
 			return s.recognizer, nil
 		},
@@ -659,7 +669,7 @@ func (s *toolFixture) countReads(t *testing.T) *readCounts {
 		t.Fatal(err)
 	}
 	s.recognitions = recognitions
-	s.launcher = launch.New(recognitions, PluginID)
+	s.launcher = recognition.NewLauncher(recognitions, PluginID)
 	t.Cleanup(s.launcher.Close)
 	s.registry, err = newToolRegistry(s.launcher)
 	if err != nil {

@@ -6,6 +6,15 @@
  * Keyboard focus stays in the field, the highlighted item is announced to
  * screen readers, and the content behind the palette is inert while it is open.
  *
+ * With `multi` it asks for several items from one list instead: Enter, a click and the action key emit
+ * a toggle for the highlighted row, or a create for the row that makes an item from the typed text, and
+ * the palette stays open.
+ *
+ * A `heading` is the question the field answers: a label above the field, outside the list, that names
+ * the field and is read out when it changes.
+ *
+ * Enter with no row to choose emits `submit` with the text as typed, for a step that is a line of text.
+ *
  * `data-palette` marks each part of the panel by name: the backdrop, `panel`, `crumb`,
  * `field`, `announcement`, `nothing`, `key` and `more`. The list below the field marks
  * its own parts.
@@ -20,10 +29,11 @@ import { PaletteFrame } from './palette-frame'
 import { PaletteResults } from './palette-results'
 import { ACTION_WORDS } from '../lib/actions'
 import { type PaletteItemId } from '../lib/item'
-import { commandKeyChord, getShortcuts } from '../lib/keys'
+import { getCommandKeyChord, getShortcuts, isActionsChord } from '../lib/keys'
 import { useActiveItem } from '../model/activeItem'
 import { usePaletteKeys } from '../model/keys'
-import { useActionPanel } from '../model/panel'
+import { useMultiPick } from '../model/multiPick'
+import { useActionPanelToggle } from '../model/useActionPanelToggle'
 import { usePalettePlaces } from '../model/places'
 import type { PaletteProps } from './Palette.types'
 
@@ -40,7 +50,7 @@ const props = withDefaults(defineProps<PaletteProps>(), {
   to: 'body',
   name: 'Palette',
   actionWords: () => ACTION_WORDS,
-  actionKey: () => commandKeyChord(getUserAgent()),
+  actionKey: () => getCommandKeyChord(getUserAgent()),
 })
 
 const searchQuery = defineModel<string>({ default: '' })
@@ -62,6 +72,12 @@ const emit = defineEmits<{
    * decides what going back means.
    */
   (event: 'back'): void
+  /** In the multiple step, a row was asked to be checked or unchecked. */
+  (event: 'toggle', id: string): void
+  /** In the multiple step, the row that creates an item was chosen, with the text as typed. */
+  (event: 'create', text: string): void
+  /** Enter was pressed with no row to choose; the text is as typed. */
+  (event: 'submit', text: string): void
   /** Requests that the palette close. */
   (event: 'dismiss'): void
 }>()
@@ -85,14 +101,16 @@ const field = useTemplateRef<InstanceType<typeof PaletteField>>('field')
 /** The list, for asking it to bring what is lit into sight. */
 const results = useTemplateRef<InstanceType<typeof PaletteResults>>('results')
 
-const places = usePalettePlaces({ groups: () => props.groups })
+const multiPick = useMultiPick(props, searchQuery, emit)
+
+const places = usePalettePlaces({ getGroups: () => multiPick.groups.value })
 const { placed, announcement } = places
 
 const active = useActiveItem({
   places: places.places,
   typed: searchQuery,
   onItemActive: (item) => emit('light', item),
-  tellChoice: (item, action) => emit('choose', item, action),
+  tellChoice: multiPick.tellChoice,
 })
 const { here, activeItem, actions, selectedId, chooseAt } = active
 
@@ -104,7 +122,7 @@ const {
   chooseAction,
   onPress,
   onBackdrop,
-} = useActionPanel({
+} = useActionPanelToggle({
   getActions: () => actions.value,
   getLit: () => activeItem.value?.id,
   choose: (item, action) => emit('choose', item, action),
@@ -124,12 +142,20 @@ const { onKey } = usePaletteKeys({
   getOpensOn: () => props.opensOn,
   getOpenedFrom: () => props.from,
   goBack: () => emit('back'),
+  submit: () => emit('submit', searchQuery.value),
   dismiss: () => emit('dismiss'),
 })
 
 /* -------------------------------- Handlers -------------------------------- */
+const onActionKey = (event: KeyboardEvent): void => {
+  if (props.multi && isActionsChord(event)) {
+    event.preventDefault()
+    active.chooseAt(here.value, false)
+  } else onKey(event)
+}
+
 const onOver = (pos: number, event: PointerEvent) => {
-  if (!isPanelOpen.value) active.lightAt(pos, event)
+  if (!isPanelOpen.value) active.highlightAt(pos, event)
 }
 
 /* --------------------------------- Helpers -------------------------------- */
@@ -144,10 +170,19 @@ function reveal(): void {
     v-if="isOpen"
     :name="name"
     :to="to"
-    @keydown="onKey"
+    @keydown="onActionKey"
     @ground="onBackdrop"
     @press="onPress"
   >
+    <p
+      v-if="heading"
+      :id="`${uid}-heading`"
+      class="palette__heading caps-numen text-small text-hushed"
+      data-palette="heading"
+    >
+      {{ heading }}
+    </p>
+
     <PaletteField
       ref="field"
       v-model="searchQuery"
@@ -155,15 +190,18 @@ function reveal(): void {
       :here="isPanelOpen ? -1 : here"
       :is-expanded="placed.length !== 0"
       :is-busy="isBusy"
-      :placeholder="placeholder"
+      :placeholder="multi?.placeholder ?? placeholder"
       :name="name"
       :crumb="crumb"
+      :heading-id="heading ? `${uid}-heading` : undefined"
     />
 
     <!-- What a search returned, where it returned nothing. It
          stands here for as long as the palette does, so what lands in it is
          read out. -->
-    <span class="sr-only" aria-live="polite" data-palette="announcement">{{ announcement }}</span>
+    <span class="sr-only" aria-live="polite" data-palette="announcement">
+      {{ [heading, announcement].filter(Boolean).join('. ') }}
+    </span>
 
     <PaletteResults
       v-if="placed.length"
@@ -172,10 +210,11 @@ function reveal(): void {
       :here="here"
       :uid="uid"
       :name="name"
+      :is-multiple="multi !== undefined"
       @point-at="onOver"
       @choose="chooseAt"
     >
-      <template v-if="$slots.icon" #icon="{ id }">
+      <template v-if="$slots.icon && !multi" #icon="{ id }">
         <slot name="icon" :id="id" />
       </template>
     </PaletteResults>
@@ -210,6 +249,12 @@ function reveal(): void {
 </template>
 
 <style scoped>
+/* The question is small print over the field, as a group's name is over its rows. */
+.palette__heading {
+  margin: 0;
+  padding: 0.15rem 0.5rem;
+}
+
 /* The border below the field belongs to the element that follows it. */
 .palette__nothing {
   margin: 0;

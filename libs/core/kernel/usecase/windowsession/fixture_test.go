@@ -7,9 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func garden() domain.Vault {
@@ -177,13 +180,35 @@ func (l *eventLog) all() []string {
 	return append([]string(nil), l.events...)
 }
 
+// knownVaults is the list the vaults of the tests are on.
+type knownVaults struct{}
+
+func (knownVaults) FindVault(nameOrPath string) (domain.Vault, bool, error) {
+	for _, v := range []domain.Vault{garden(), studio()} {
+		if nameOrPath == string(v.ID) || nameOrPath == v.Name || nameOrPath == v.Path {
+			return v, true, nil
+		}
+	}
+	return domain.Vault{}, false, nil
+}
+
+// identity is the identity of the folders of the tests: each carries the identity of its vault, unless mismatched says the folder cannot be read.
 type identity struct{ mismatched error }
 
-func (i identity) Execute(domain.Vault) error { return i.mismatched }
+func (identity) GetName(root string) string { return root }
+
+func (i identity) CheckReadable(string) error { return i.mismatched }
+
+func (identity) GetVaultID(root string) (domain.VaultID, bool, error) {
+	v, isFound, err := knownVaults{}.FindVault(root)
+	return v.ID, isFound, err
+}
+
+func (identity) EnsureIdentity(string, time.Time) (domain.VaultID, error) { return "", nil }
 
 type openRecord struct{ log *eventLog }
 
-func (r openRecord) Execute(id domain.VaultID) error {
+func (r openRecord) RecordOpened(id domain.VaultID) error {
 	r.log.add("recorded " + string(id))
 	return nil
 }
@@ -198,15 +223,15 @@ type runs struct {
 	log      *eventLog
 }
 
-func (r *runs) Start(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) Started {
+func (r *runs) Start(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) StartedPasses {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.started = append(r.started, v)
 	r.rebuilds = append(r.rebuilds, rebuild)
 	r.report = append(r.report, report)
 	r.log.add("start " + string(v.ID))
-	return Started{
-		Read: func(context.Context, func()) (int, error) { return 0, nil },
+	return StartedPasses{
+		Read: func(context.Context, func()) (vaultreading.ScanResult, error) { return vaultreading.ScanResult{}, nil },
 		Run:  func(ctx context.Context) { <-ctx.Done() },
 		Retire: func() {
 			r.mu.Lock()
@@ -276,33 +301,33 @@ type Deps struct {
 type WindowPorts struct {
 	Pages    Pages
 	Writes   Writes
-	Tasks    Tasks
+	Tasks    windowport.Tasks
 	Changes  Changes
 	TabFront TabFront
 }
 
 type VaultPorts struct {
-	Import   FileImport
-	Identity IdentityCheck
-	Recorded OpenRecord
+	Identity vaultport.VaultIdentity
+	Recorded vaultport.VaultRecorder
 	Passes   VaultPasses
 	Texts    TextVersions
 }
 
 type IndexPorts struct {
 	Wake       IndexWake
-	NewSession func() IndexSession
+	NewSession func(domain.Vault) IndexSession
 	Triggers   TriggerSource
 	Model      ModelSource
 }
 
 type ShutdownPorts struct {
 	Door    Door
-	Closers []Closer
+	Closers []CloseFunc
 }
 
-// Scenarios are the use cases of a test window.
-type Scenarios struct {
+// UseCases holds what a test drives: vault switching under Switching, shutdown under Closing. It keeps the
+// guard and identity check so a test can build another use case over the same guard.
+type UseCases struct {
 	Switching struct {
 		Show       ShowVault
 		OpenPlugin OpenPluginVault
@@ -313,14 +338,13 @@ type Scenarios struct {
 		Close CloseWindow
 	}
 	guard    *Guard
-	identity IdentityCheck
+	identity CheckIdentity
 	Start    StartWindow
 	ShowTab  ShowTab
-	Import   ImportFiles
 }
 
-// NewScenarios builds the use cases of the window the way the container does.
-func NewScenarios(rt *Runtime, tabs *TabReports, deps Deps) *Scenarios {
+// NewUseCases builds the use cases of the window the way the container does.
+func NewUseCases(rt *Runtime, tabs *TabReports, deps Deps) *UseCases {
 	diag := NewDiagnostics(deps.Out, deps.Window.Tasks)
 	runner := NewPassRunner(PassRunnerConfig{
 		Failures: rt, Diag: diag, Closing: deps.Closing, NewSession: deps.Index.NewSession,
@@ -330,33 +354,35 @@ func NewScenarios(rt *Runtime, tabs *TabReports, deps Deps) *Scenarios {
 	session := NewSession(rt, deps.Vault.Recorded, diag, deps.EmbedderError, runner)
 	guard := &Guard{}
 	flush := NewPageFlush(deps.Window.Pages, deps.Window.Writes)
-	var s Scenarios
+	var s UseCases
 	s.Switching.Rebuild = NewRebuildSession(guard, session)
-	s.Switching.Show = NewShowVault(guard, session, deps.Vault.Identity, flush, deps.Window.Changes)
-	s.Switching.OpenPlugin = NewOpenPluginVault(guard, deps.Vault.Identity, deps.Window.Pages, nil)
-	s.guard, s.identity = guard, deps.Vault.Identity
+	s.Switching.Show = NewShowVault(guard, session, NewCheckIdentity(deps.Vault.Identity), flush, deps.Window.Changes)
+	s.Switching.OpenPlugin = NewOpenPluginVault(
+		guard, knownVaults{}, NewCheckIdentity(deps.Vault.Identity), deps.Window.Pages,
+		switchFunc(func(context.Context, domain.Vault, *PluginOpen) error { return errNoVaultSwitch }),
+	)
+	s.guard, s.identity = guard, NewCheckIdentity(deps.Vault.Identity)
 	s.Closing.Flush = NewFlushPending(guard, flush)
 	s.Closing.Close = NewCloseWindow(deps.Shutdown.Door, session, deps.Shutdown.Closers...)
 	follow := NewModelFollow(deps.Index.Model, deps.Index.Wake, rt, s.Switching.Rebuild)
 	s.Start = NewStartWindow(diag, deps.EmbedderError, follow, session, deps.IsRebuilding)
 	s.ShowTab = NewShowTab(tabs, deps.Window.TabFront, deps.TabBound)
-	s.Import = NewImportFiles(deps.Vault.Import, deps.Window.Writes, deps.Window.Tasks, deps.Window.Changes)
 	return &s
 }
 
 // window is one window over fakes of every port, with no vault open.
 type testWindow struct {
-	rt        *Runtime
-	tabs      *TabReports
-	scenarios *Scenarios
-	pages     *pageSet
-	writes    *writeSet
-	tasks     *taskList
-	changes   *changeLog
-	passes    *runs
-	wake      *wakeLog
-	front     *tabFront
-	log       *eventLog
+	rt       *Runtime
+	tabs     *TabReports
+	useCases *UseCases
+	pages    *pageSet
+	writes   *writeSet
+	tasks    *taskList
+	changes  *changeLog
+	passes   *runs
+	wake     *wakeLog
+	front    *tabFront
+	log      *eventLog
 }
 
 func newTestWindow(t *testing.T, edit func(*Deps)) *testWindow {
@@ -383,9 +409,9 @@ func newLoggedWindow(t *testing.T, log *eventLog, edit func(*Deps)) *testWindow 
 		Vault:  VaultPorts{Identity: identity{}, Recorded: openRecord{log: log}, Passes: w.passes},
 		Index: IndexPorts{
 			Wake: w.wake,
-			NewSession: func() IndexSession {
+			NewSession: func(domain.Vault) IndexSession {
 				return IndexSession{
-					Run:                   func(ctx context.Context, _ domain.Vault, _ bool, _ ReadNotes) { <-ctx.Done() },
+					Run:                   func(ctx context.Context, _ bool, _ ReadNotes) { <-ctx.Done() },
 					ReportVersionsChanged: func(domain.Vault, string) {},
 				}
 			},
@@ -396,9 +422,9 @@ func newLoggedWindow(t *testing.T, log *eventLog, edit func(*Deps)) *testWindow 
 	if edit != nil {
 		edit(&deps)
 	}
-	w.scenarios = NewScenarios(w.rt, w.tabs, deps)
+	w.useCases = NewUseCases(w.rt, w.tabs, deps)
 	t.Cleanup(func() {
-		if err := w.scenarios.Closing.Close.Execute(t.Context()); err != nil {
+		if err := w.useCases.Closing.Close.Execute(t.Context()); err != nil {
 			t.Log(err)
 		}
 	})
@@ -407,5 +433,5 @@ func newLoggedWindow(t *testing.T, log *eventLog, edit func(*Deps)) *testWindow 
 
 func (w *testWindow) open(t *testing.T, v domain.Vault) {
 	t.Helper()
-	w.scenarios.Start.Execute(t.Context(), v)
+	w.useCases.Start.Execute(t.Context(), v)
 }

@@ -17,11 +17,6 @@ const envModelsDir = "NUMEN_MODELS_DIR"
 // envONNXRuntime names the variable that holds the path of the ONNX runtime library.
 const envONNXRuntime = "NUMEN_ONNX_RUNTIME"
 
-// IsMockML reports whether the variable EnvMockML in vars asks for the mock model.
-func IsMockML(vars map[string]string) bool {
-	return vars[EnvMockML] == "true"
-}
-
 // Process is the process the plugin runs in.
 type Process struct{}
 
@@ -32,7 +27,7 @@ func (Process) IsMockML() bool {
 
 // GetConfig returns the default configuration with the folder and the runtime the environment names.
 func (Process) GetConfig() settings.Config {
-	cfg := settings.Defaults()
+	cfg := settings.NewDefaultConfig()
 	if dir := os.Getenv(envModelsDir); dir != "" {
 		cfg.Dir = dir
 	}
@@ -40,6 +35,11 @@ func (Process) GetConfig() settings.Config {
 		cfg.Runtime = runtime
 	}
 	return cfg
+}
+
+// ReportCloseError writes the failure to close the model to standard error.
+func (Process) ReportCloseError(err error) {
+	fmt.Fprintln(os.Stderr, "engines-transcription: close the model:", err)
 }
 
 // ReportError writes a background failure of the plugin to standard error.

@@ -1,5 +1,5 @@
 // Package manifest is the model of a plugin's manifest.json: the fields a plugin declares, the
-// rules between them, what a plugin requires of the application, and the order of versions.
+// rules between them and what a plugin requires of the application.
 //
 // The package reads no file and no JSON; manifestjson decodes the file into this model.
 package manifest
@@ -11,6 +11,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/catalog/semver"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 const (
@@ -43,23 +46,36 @@ const (
 	// when the host stops it for idleness, and its worst health item.
 	PermissionPluginsRead = "plugins:read"
 
+	// PermissionLogsRead allows reading and watching the structured log entries of the application,
+	// the database, the windows and the plugins.
+	PermissionLogsRead = "logs:read"
+
+	// PermissionIdentity allows asking the host to sign with the key of this device, under the id of the plugin,
+	// and reading what is public of the identity of this device. The plugin never holds a secret key.
+	PermissionIdentity = "identity"
+
+	// PermissionIdentityLink allows carrying the link of a new device, the revoke of a device and the restore of an identity between the core and the
+	// sync server: the relay channel, the sealed messages of a link, the chain to publish and the chain to adopt, and the restore of an identity: the pending restore, the signature of the recovery key and its completion. The
+	// plugin never sees the QR text or the confirmation code.
+	PermissionIdentityLink = "identity:link"
+
 	// PermissionConnectionsUse is the start of the permission connections:use:<operation>, which allows
 	// calling the operation through every connection that serves it, and listing those connections and the
 	// values of their row fields. No setting of rows of the plugin lists the operation.
 	PermissionConnectionsUse = "connections:use:"
-
-	// PermissionNetworkAlias is the accepted short spelling of PermissionLinkOpen.
-	PermissionNetworkAlias = "network"
-
-	ProtocolVersion = 1
 )
 
-// PluginPermissions is every permission a manifest may declare, in its canonical spelling, besides the
+// ProtocolVersion is the plugin protocol version of this host. A test of manifestjson keeps it equal to
+// the version of the protocol library.
+const ProtocolVersion = 1
+
+// ListPluginPermissions returns every permission a manifest may declare, in its canonical spelling, besides the
 // permissions connections:use:<operation>.
-func PluginPermissions() []string {
+func ListPluginPermissions() []string {
 	return []string{
 		PermissionVaultRead, PermissionVaultWrite, PermissionVaultManage, PermissionLinkOpen,
 		PermissionIndexRead, PermissionSearchPolicy, PermissionWindowFocus, PermissionPluginsRead,
+		PermissionLogsRead, PermissionIdentity, PermissionIdentityLink,
 	}
 }
 
@@ -87,20 +103,26 @@ func (m Manifest) ListConnectionsUse() []string {
 	return operations
 }
 
-// ActivationEventSearchSourceReady is the event the host emits when the search source has indexed a vault.
-const ActivationEventSearchSourceReady = "onSearchSourceReady"
+// ActivationEventIndexChanged is the event the host emits when indexing changed the index of a vault.
+const ActivationEventIndexChanged = "onIndexChanged"
 
-// PluginActivationEvents is every activation event pattern a manifest may declare.
-func PluginActivationEvents() []string {
-	return []string{ActivationEventSearchSourceReady}
+// ActivationEventFilesChanged is the event the host emits when the index wrote changes into the file change
+// feed of a vault.
+const ActivationEventFilesChanged = "onFilesChanged"
+
+// ListPluginActivationEvents returns every activation event pattern a manifest may declare.
+func ListPluginActivationEvents() []string {
+	return []string{ActivationEventIndexChanged, ActivationEventFilesChanged}
 }
 
-// PluginCapabilities is every capability a manifest may declare: the capabilities the host resolves
+// ListPluginCapabilities returns every capability a manifest may declare: the capabilities the host resolves
 // a plugin by.
-func PluginCapabilities() []string {
+func ListPluginCapabilities() []string {
 	return []string{
+		"files.provider",
 		"search.source",
 		"tools",
+		"vault.provider",
 	}
 }
 
@@ -111,7 +133,6 @@ var (
 	ErrInvalidID    = errors.New(
 		"plugin id must be reverse-DNS: two or more dot-separated segments of letters, digits, _ or - (e.g. org.example.sample)",
 	)
-	ErrInvalidVersion         = errors.New("plugin version is not valid semver (e.g. 1.0.0)")
 	ErrUnsupportedProtocol    = errors.New("unsupported plugin protocol")
 	ErrEmptySettingTitle      = errors.New("setting title cannot be empty")
 	ErrInvalidBackend         = errors.New("invalid backend")
@@ -152,9 +173,6 @@ var (
 	manifestIDPattern       = regexp.MustCompile(`^[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)+$`)
 	manifestServicePattern  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$`)
 	manifestNoteTypePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
-	manifestVersionPattern  = regexp.MustCompile(
-		`^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*)|([0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))(\.((0|[1-9][0-9]*)|([0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)))*)?(\+([0-9A-Za-z-]+)(\.[0-9A-Za-z-]+)*)?$`,
-	)
 )
 
 // SettingTypeString is the type of a setting that holds a text string.
@@ -173,20 +191,51 @@ const SettingTypeFile = "file"
 // connection and holds the values of the row fields of its type.
 const SettingTypeConnections = "connections"
 
+// SettingTypeList is the type of a setting that holds a list of distinct, non-empty strings.
+const SettingTypeList = "list"
+
+// SettingTypeSlots is the type of the setting that keeps the order and the visibility of the entries of
+// the slots a plugin draws: an object by slot name, each a list of { id, hidden }.
+const SettingTypeSlots = "slots"
+
 const settingTypeNumber = "number"
 
 // settingTypeBoolean is the type of a setting that stores true or false.
 const settingTypeBoolean = CommandArgumentBoolean
 
 func listSettingTypes() []string {
-	return []string{settingTypeBoolean, SettingTypeString, settingTypeNumber, SettingTypeEnum, "range", SettingTypeFile, SettingTypeConnections}
+	return []string{settingTypeBoolean, SettingTypeString, settingTypeNumber, SettingTypeEnum, "range", SettingTypeFile, SettingTypeConnections, SettingTypeList, SettingTypeSlots}
 }
 
 // Backend describes the server-side executable of a plugin. A zero IdleStopSeconds takes the idle limit
-// of the host.
+// of the host. An empty Lifecycle is LifecycleOnDemand. Requires lists the host conditions the process runs under.
 type Backend struct {
 	Entrypoint      string
 	IdleStopSeconds int
+	Lifecycle       string
+	Requires        []string
+}
+
+const (
+	// LifecycleOnDemand starts the process when something uses the plugin and stops it after the idle limit.
+	LifecycleOnDemand = "onDemand"
+	// LifecyclePersistent keeps the process running while the plugin is enabled.
+	LifecyclePersistent = "persistent"
+)
+
+// IsPersistent reports whether the host keeps the process running.
+func (b Backend) IsPersistent() bool {
+	return b.Lifecycle == LifecyclePersistent
+}
+
+func (b Backend) listLifecycleIssues() []error {
+	switch {
+	case b.Lifecycle != "" && b.Lifecycle != LifecycleOnDemand && b.Lifecycle != LifecyclePersistent:
+		return []error{fmt.Errorf("%w: unknown lifecycle %q", ErrInvalidBackend, b.Lifecycle)}
+	case b.IsPersistent() && b.IdleStopSeconds != 0:
+		return []error{fmt.Errorf("%w: a persistent backend has no idle limit", ErrInvalidBackend)}
+	}
+	return nil
 }
 
 const (
@@ -223,6 +272,7 @@ type Setting struct {
 	Title       string
 	Description string
 	Details     string
+	Group       string
 	Default     any
 	Palette     bool
 	Icon        string
@@ -258,17 +308,11 @@ type Manifest struct {
 	Settings         []Setting
 	Services         []string
 	SettingsViews    []SettingsView
+	SettingsTabs     []SettingsTab
+	SettingGroups    []SettingGroup
 	Contributes      Contributes
 	IsOffByDefault   bool
 	Warnings         []string
-}
-
-// GetProtocol returns the plugin protocol the manifest declares. An absent protocol is 1.
-func (m Manifest) GetProtocol() int {
-	if m.Protocol == 0 {
-		return 1
-	}
-	return m.Protocol
 }
 
 // Validate checks the manifest and returns every violation joined into one error.
@@ -280,20 +324,24 @@ func (m Manifest) Validate() error {
 func (m Manifest) ListIssues() []error {
 	var issues []error
 	issues = append(issues, m.listIdentityIssues()...)
-	if m.Protocol < 0 || m.Protocol > ProtocolVersion {
-		issues = append(issues, fmt.Errorf("%w: %d, this host supports up to %d", ErrUnsupportedProtocol, m.Protocol, ProtocolVersion))
+	if !IsProtocolCompatible(m.Protocol, ProtocolVersion) {
+		issues = append(issues, fmt.Errorf("%w: %d, this host uses %d", ErrUnsupportedProtocol, m.GetProtocol(), ProtocolVersion))
 	}
 	issues = append(issues, m.listCapabilityIssues()...)
 	issues = append(issues, m.listActivationEventIssues()...)
 	issues = append(issues, m.listEntrypointIssues()...)
 	issues = append(issues, m.listBackendlessIssues()...)
 	issues = append(issues, m.Backend.listIdleStopIssues()...)
+	issues = append(issues, m.Backend.listLifecycleIssues()...)
+	issues = append(issues, m.Backend.listRequirementIssues()...)
 	issues = append(issues, m.listPermissionIssues()...)
 	issues = append(issues, m.listDependencyIssues()...)
 	issues = append(issues, m.listServiceIssues()...)
 	issues = append(issues, m.listNoteTypeIssues()...)
 	issues = append(issues, m.listCommandIssues()...)
 	issues = append(issues, m.listSettingsViewIssues()...)
+	issues = append(issues, m.listSettingsTabIssues()...)
+	issues = append(issues, m.listSettingGroupIssues()...)
 	issues = append(issues, m.listContributionIssues()...)
 	issues = append(issues, m.listSettingLinkIssues()...)
 	return append(issues, listManifestSettingIssues(m.Settings)...)
@@ -328,14 +376,14 @@ func (m Manifest) listIdentityIssues() []error {
 	switch {
 	case strings.TrimSpace(m.Version) == "":
 		issues = append(issues, ErrEmptyVersion)
-	case !manifestVersionPattern.MatchString(m.Version):
-		issues = append(issues, fmt.Errorf("%w: %q", ErrInvalidVersion, m.Version))
+	case !semver.IsValid(m.Version):
+		issues = append(issues, fmt.Errorf("%w: %q", semver.ErrInvalid, m.Version))
 	}
 	return issues
 }
 
 func (m Manifest) listEntrypointIssues() []error {
-	if m.Backend != (Backend{}) && strings.TrimSpace(m.Backend.Entrypoint) == "" {
+	if m.Backend.isDeclared() && strings.TrimSpace(m.Backend.Entrypoint) == "" {
 		return []error{fmt.Errorf("%w: entrypoint cannot be empty", ErrInvalidBackend)}
 	}
 	return nil
@@ -352,7 +400,7 @@ func (m Manifest) HasFrontend() bool {
 }
 
 func (m Manifest) listBackendlessIssues() []error {
-	if m.Backend != (Backend{}) {
+	if m.Backend.isDeclared() {
 		return nil
 	}
 	fields := []struct {
@@ -364,6 +412,7 @@ func (m Manifest) listBackendlessIssues() []error {
 		{"runtime dependencies", slices.ContainsFunc(m.Dependencies, func(d DependencyRequirement) bool { return d.Kind == DependencyKindRuntime })},
 		{"contributes.triggers", len(m.Contributes.Triggers) > 0},
 		{"contributes.connectionTypes", len(m.Contributes.ConnectionTypes) > 0},
+		{"contributes.searchFunctions", len(m.Contributes.SearchFunctions.Functions) > 0},
 	}
 	var issues []error
 	for _, field := range fields {
@@ -372,14 +421,6 @@ func (m Manifest) listBackendlessIssues() []error {
 		}
 	}
 	return issues
-}
-
-// NormalizePermission maps the accepted permission spellings to their canonical form.
-func NormalizePermission(permission string) string {
-	if permission == PermissionNetworkAlias {
-		return PermissionLinkOpen
-	}
-	return permission
 }
 
 // ValidatePermissions verifies that all declared permissions are recognized capabilities.
@@ -391,7 +432,7 @@ func (m Manifest) listPermissionIssues() []error {
 	var issues []error
 	for _, p := range m.Permissions {
 		_, isGrant := ParseConnectionsUse(p)
-		if !isGrant && !slices.Contains(PluginPermissions(), NormalizePermission(p)) {
+		if !isGrant && !slices.Contains(ListPluginPermissions(), p) {
 			issues = append(issues, fmt.Errorf("%w: %s", ErrInvalidPermission, p))
 		}
 	}
@@ -408,7 +449,7 @@ func (m Manifest) listPermissionIssues() []error {
 func (m Manifest) listCapabilityIssues() []error {
 	var issues []error
 	for _, c := range m.Capabilities {
-		if !slices.Contains(PluginCapabilities(), c) {
+		if !slices.Contains(ListPluginCapabilities(), c) {
 			issues = append(issues, fmt.Errorf("%w: %s", ErrInvalidCapability, c))
 		}
 	}
@@ -426,13 +467,51 @@ func (m Manifest) listActivationEventIssues() []error {
 }
 
 func isValidActivationEvent(event string) bool {
-	return slices.Contains(PluginActivationEvents(), event)
+	if slices.Contains(ListPluginActivationEvents(), event) {
+		return true
+	}
+	_, isMasked := getFilesChangedMask(event)
+	return isMasked
+}
+
+func getFilesChangedMask(event string) (domain.FileType, bool) {
+	text, hasPrefix := strings.CutPrefix(event, ActivationEventFilesChanged+":")
+	if !hasPrefix {
+		return domain.FileType{}, false
+	}
+	if note, ok := strings.CutPrefix(text, "note:"); ok {
+		return domain.FileType{Note: domain.NoteType(note)}, manifestNoteTypePattern.MatchString(note)
+	}
+	mask, err := domain.ParseContentType(text)
+	return domain.FileType{Content: mask}, err == nil
+}
+
+// IsTakingFileTypes reports whether the plugin takes a file of one of the types: it declares onFilesChanged
+// without a mask, or with a mask one of the types matches, or declares no onFilesChanged event and so
+// filters nothing.
+func (m Manifest) IsTakingFileTypes(types []domain.FileType) bool {
+	isMasked := false
+	for _, declared := range m.ActivationEvents {
+		if declared == ActivationEventFilesChanged {
+			return true
+		}
+		mask, hasMask := getFilesChangedMask(declared)
+		if hasMask && slices.ContainsFunc(types, func(file domain.FileType) bool {
+			if mask.Note != "" {
+				return mask.Note == file.Note
+			}
+			return mask.Content.IsMatch(file.Content)
+		}) {
+			return true
+		}
+		isMasked = isMasked || hasMask
+	}
+	return !isMasked
 }
 
 // HasPermission reports whether this plugin requests the given permission.
 func (m Manifest) HasPermission(permission string) bool {
-	want := NormalizePermission(permission)
-	return slices.ContainsFunc(m.Permissions, func(p string) bool { return NormalizePermission(p) == want })
+	return slices.Contains(m.Permissions, permission)
 }
 
 // CanTarget reports whether this plugin runs in the given workspace target.
@@ -441,11 +520,6 @@ func (m Manifest) CanTarget(target string) bool {
 		return true
 	}
 	return slices.Contains(m.Targets, target)
-}
-
-// Supports reports whether this plugin runs in the given workspace target.
-func (m Manifest) Supports(target string) bool {
-	return m.CanTarget(target)
 }
 
 // HasCapability reports whether this plugin provides the given capability.
@@ -472,9 +546,42 @@ func (m Manifest) IsActivatedBy(event string) bool {
 }
 
 func isMatchingActivationEvent(declared, event string) bool {
-	if declared != ActivationEventSearchSourceReady {
+	if !isValidActivationEvent(declared) {
 		return false
 	}
-	vaultID, isScoped := strings.CutPrefix(event, ActivationEventSearchSourceReady+":")
-	return event == ActivationEventSearchSourceReady || (isScoped && vaultID != "")
+	if _, isMasked := getFilesChangedMask(declared); isMasked {
+		declared = ActivationEventFilesChanged
+	}
+	vaultID, isScoped := strings.CutPrefix(event, declared+":")
+	return event == declared || (isScoped && vaultID != "")
+}
+
+// RequirementIdentity holds while this device has an identity or is restoring or joining one.
+const RequirementIdentity = "identity"
+
+// IsKnownRequirement reports whether the host can evaluate the requirement.
+func IsKnownRequirement(requirement string) bool {
+	return requirement == RequirementIdentity
+}
+
+// HasRequirement reports whether the backend requires the condition.
+func (b Backend) HasRequirement(requirement string) bool {
+	return slices.Contains(b.Requires, requirement)
+}
+
+func (b Backend) listRequirementIssues() []error {
+	var issues []error
+	for i, requirement := range b.Requires {
+		switch {
+		case !IsKnownRequirement(requirement):
+			issues = append(issues, fmt.Errorf("%w: unknown requirement %q", ErrInvalidBackend, requirement))
+		case slices.Contains(b.Requires[:i], requirement):
+			issues = append(issues, fmt.Errorf("%w: requirement %q is listed twice", ErrInvalidBackend, requirement))
+		}
+	}
+	return issues
+}
+
+func (b Backend) isDeclared() bool {
+	return b.Entrypoint != "" || b.IdleStopSeconds != 0 || b.Lifecycle != "" || len(b.Requires) > 0
 }

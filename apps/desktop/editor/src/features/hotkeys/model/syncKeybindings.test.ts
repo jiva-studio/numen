@@ -1,7 +1,18 @@
 /** The keybindings the core lists reach the keys of the plugin host as the list changes. All names are invented. */
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { createPluginHost, getWhenValues } from '@numen/plugin-loader'
+import {
+  createPluginHost,
+  getWhenValues,
+  NO_COMMANDS,
+  NO_KINDS,
+  NO_PLUGINS,
+  NO_SLOTS,
+  NO_TABS,
+  NO_VAULT,
+  NO_WINDOW,
+  NO_WORK,
+} from '@numen/plugin-loader'
 import type { DeclaredKeybinding } from '@/entities/plugin'
 import { syncKeybindings } from './syncKeybindings'
 
@@ -31,11 +42,17 @@ const TARGET = { path: 'Tides.md', title: 'Tides', isFolder: false, others: [], 
 const create = (list?: readonly DeclaredKeybinding[]) => {
   const window = { 'window.isFieldFocused': false }
   const host = createPluginHost({
-    target: 'desktop.editor',
-    registerKind: () => () => undefined,
-    registerExtensionReader: () => () => undefined,
-    openTab: async () => 'tab-1',
-    getSlotWhenValues: (target) => getWhenValues({ window, target, contentTypes: {} }),
+    window: { ...NO_WINDOW, target: 'desktop.editor' },
+    plugins: NO_PLUGINS,
+    commands: NO_COMMANDS,
+    kinds: { ...NO_KINDS, registerKind: () => () => undefined },
+    tabs: { ...NO_TABS, openTab: async () => 'tab-1' },
+    slots: {
+      ...NO_SLOTS,
+      getSlotWhenValues: (target) => getWhenValues({ window, target, contentTypes: {} }),
+    },
+    vault: NO_VAULT,
+    work: NO_WORK,
   })
   const keybindings = ref<readonly DeclaredKeybinding[] | undefined>(list)
   const plugins = ref<readonly object[]>([])
@@ -97,11 +114,44 @@ describe('the keybindings of the plugins the core lists', () => {
   })
 
   it('keep the keys as a plugin starts or stops', async () => {
-    const one = create([REVEAL_L])
+    const registerKeybindings = vi.fn()
+    const unregisterKeybindings = vi.fn()
+    const keybindings = ref<readonly DeclaredKeybinding[] | undefined>([REVEAL_L, OPEN_T])
+    const plugins = ref<readonly object[]>([])
+    syncKeybindings({ registerKeybindings, unregisterKeybindings }, keybindings, plugins)
 
-    one.plugins.value = [{ id: LEDGER, isActive: true }]
+    expect(registerKeybindings).toHaveBeenCalledTimes(2)
+    registerKeybindings.mockClear()
+
+    keybindings.value = [OPEN_T]
     await nextTick()
+    expect(unregisterKeybindings).toHaveBeenCalledExactlyOnceWith(LEDGER)
+    expect(registerKeybindings).toHaveBeenCalledExactlyOnceWith('org.example.tide', [
+      {
+        key: 'mod+t',
+        command: 'app:file.open',
+        values: { placement: 'split' },
+        pluginId: 'org.example.tide',
+      },
+    ])
 
-    expect(one.press('KeyL', { ctrlKey: true })).toBe(true)
+    registerKeybindings.mockClear()
+    plugins.value = [{ id: 'org.example.tide', isActive: true }]
+    await nextTick()
+    expect(registerKeybindings).toHaveBeenCalledExactlyOnceWith('org.example.tide', [
+      {
+        key: 'mod+t',
+        command: 'app:file.open',
+        values: { placement: 'split' },
+        pluginId: 'org.example.tide',
+      },
+    ])
+
+    const registerWithoutPlugins = vi.fn()
+    syncKeybindings(
+      { registerKeybindings: registerWithoutPlugins, unregisterKeybindings: vi.fn() },
+      ref([REVEAL_L]),
+    )
+    expect(registerWithoutPlugins).toHaveBeenCalledOnce()
   })
 })

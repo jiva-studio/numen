@@ -2,22 +2,23 @@ package editor
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-// PathDialog is the native dialog the application gives the window to choose a file or a folder. It
-// answers the folder a person chose, and false when none was chosen.
+// PathDialog is the native dialog the application gives the window to choose a file or a folder, or
+// the file to save to. It answers the path a person chose, and false when none was chosen.
 type PathDialog interface {
 	ChooseFolder(ctx context.Context, title, startingAt string) (string, bool, error)
 	ChooseFile(ctx context.Context, title, startingAt string, accept []string) (string, bool, error)
+	ChooseSaveFile(ctx context.Context, title, name string, accept []string) (string, bool, error)
 }
 
 // Starter opens the first vault of the window and the passes behind it.
@@ -29,11 +30,6 @@ type Starter interface {
 // user switch.
 type Shower interface {
 	Execute(ctx context.Context, v domain.Vault, open *windowsession.PluginOpen) error
-}
-
-// PluginOpener switches the window to a vault on behalf of a plugin.
-type PluginOpener interface {
-	Execute(ctx context.Context, v domain.Vault) error
 }
 
 // Flusher has every page write what only it holds, and reports whether none holds work that needs
@@ -52,13 +48,11 @@ type Importer interface {
 	Execute(ctx context.Context, v domain.Vault, into string, paths []string)
 }
 
-// Lifecycle is what runs the window from its start to its close.
+// Lifecycle switches, flushes and closes an open window.
 type Lifecycle struct {
-	Start      Starter
-	Show       Shower
-	OpenPlugin PluginOpener
-	Flush      Flusher
-	Close      Closer
+	Show  Shower
+	Flush Flusher
+	Close Closer
 }
 
 // Installation is a window put together and running: the pieces the services
@@ -69,72 +63,61 @@ type Installation struct {
 	lifecycle Lifecycle
 	imports   Importer
 	pages     pageSet
-	dialogs   []func(dialog PathDialog)
-	out       io.Writer
 }
 
-// errNoVault is returned for a vault query on a window with no vault open.
-var errNoVault = errors.New("the window has no vault")
+// Option sets what a window is put together with besides its state.
+type Option func(*Installation)
+
+// WithThemes sets the themes the window puts on its pages. A window put together without them serves
+// pages with no theme.
+func WithThemes(themes numenv1connect.ThemeServiceHandler) Option {
+	return func(o *Installation) { o.pages.themes = themes }
+}
+
+// WithPlugins sets where the calls for the services plugins serve are forwarded, and where the files
+// of a plugin are read from.
+func WithPlugins(services PluginServices, dir func(id string) (string, bool)) Option {
+	return func(o *Installation) { o.pages.plugins, o.pages.getPluginDir = services, dir }
+}
 
 // NewInstallation makes the installation of a window over its state, the lifecycle of what it shows,
-// the import of dropped files and the content types vault files are served as. Nothing is served and no
+// the import of dropped files and the opening of the vault files served as assets. Nothing is served and no
 // vault is open until Start.
-func NewInstallation(state *State, lifecycle Lifecycle, imports Importer, mediaTypes *file.GetMediaType, out io.Writer) *Installation {
-	return &Installation{
+func NewInstallation(page *PageAccess, lifecycle Lifecycle, imports Importer, assets *file.OpenVaultFile, options ...Option) *Installation {
+	o := &Installation{
 		lifecycle: lifecycle,
 		imports:   imports,
-		pages:     pageSet{gate: state.Gate, window: statePages{state: state}, mediaTypes: mediaTypes},
-		out:       out,
+		pages:     pageSet{window: page, assets: assets},
 	}
+	for _, option := range options {
+		option(o)
+	}
+	return o
 }
 
 // Mount adds the services the window answers through.
 func (o *Installation) Mount(routes ...Route) { o.pages.routes = append(o.pages.routes, routes...) }
 
-// SetThemes sets the themes the window offers and puts on its pages. A window
-// put together without a catalog serves none.
-func (o *Installation) SetThemes(themes numenv1connect.ThemeServiceHandler) { o.pages.themes = themes }
-
 // GetThemes returns the themes the window offers.
 func (o *Installation) GetThemes() numenv1connect.ThemeServiceHandler { return o.pages.themes }
 
-// SetPlugins sets where the calls for the services plugins serve are forwarded,
-// and where the files of a plugin are read from.
-func (o *Installation) SetPlugins(services PluginServices, dir func(id string) (string, bool)) {
-	o.pages.plugins, o.pages.pluginDir = services, dir
-}
-
-// OnFolderDialog registers what a service does with the native dialog when the
-// application gives one.
-func (o *Installation) OnFolderDialog(bind func(dialog PathDialog)) {
-	o.dialogs = append(o.dialogs, bind)
-}
-
-// SetFolderDialog sets the native file and folder dialog used when a client
-// requests one.
-func (o *Installation) SetFolderDialog(dialog PathDialog) {
-	for _, bind := range o.dialogs {
-		bind(dialog)
-	}
-}
-
 // Start opens the first vault, follows the model of the embedder and serves
 // recordings over the loopback socket.
-func (o *Installation) Start(ctx context.Context, first domain.Vault, files *FileServer) error {
-	o.lifecycle.Start.Execute(ctx, first)
+func (o *Installation) Start(ctx context.Context, first domain.Vault, files *FileServer, starter Starter, out io.Writer) {
+	starter.Execute(ctx, first)
 
 	// Recordings are served over a dedicated socket, opened after every
 	// dependency it answers through is in place. When the socket cannot be opened,
 	// the player has no address.
 	onStop := func(why error) {
-		writeDiagnostic(o.pages.window.AddTask, o.out, "recordings will no longer play: %v\n", why)
+		writeDiagnostic(o.pages.window.Window.AddTask, out, "recordings will no longer play: %v\n", why)
 	}
 	if playing, why := Listen(ctx, files, onStop); why != nil {
-		writeDiagnostic(o.pages.window.AddTask, o.out, "recordings will not play: %v\n", why)
+		writeDiagnostic(o.pages.window.Window.AddTask, out, "recordings will not play: %v\n", why)
 	} else {
-		o.pages.window.GetPlaying().Store(playing)
+		playing.setPluginServices(o.pages.plugins)
+		o.pages.window.Media.playing.Store(playing)
 	}
-	return nil
 }
 
 // Close shuts the door on every question, stops the passes behind the vault,
@@ -147,11 +130,6 @@ func (o *Installation) Show(ctx context.Context, v domain.Vault, open *windowses
 	return o.lifecycle.Show.Execute(ctx, v, open)
 }
 
-// OpenPluginVault switches the window to the vault on behalf of a plugin.
-func (o *Installation) OpenPluginVault(ctx context.Context, v domain.Vault) error {
-	return o.lifecycle.OpenPlugin.Execute(ctx, v)
-}
-
 // FlushPending has every page write what only it holds, then waits for the
 // writes already taken. It returns false when a page holds work that needs
 // user confirmation.
@@ -162,12 +140,10 @@ func (o *Installation) FlushPending(ctx context.Context) bool {
 // WaitForFlush waits for every page to write its pending data. The wait is on
 // ctx ended or the vault was requested again.
 func (o *Installation) WaitForFlush(ctx context.Context) bool {
-	return o.pages.window.WaitForFlush(ctx)
+	return o.pages.window.Window.WaitForFlush(ctx)
 }
 
 const (
-	// applyingTheme is the task ID for a theme the settings name that the catalog does not have.
-	applyingTheme = "apply theme"
 	// readingTheSettings is the task ID for a settings name that this build reads under another name.
 	// Each message is appended to this ID with its position.
 	readingTheSettings = "read settings"
@@ -175,20 +151,10 @@ const (
 	readingTheFloor = "read search floor"
 )
 
-// RecordThemeWarning records a theme warning task, and takes the task out of the list for an empty message,
-// which says the theme the settings name is found now.
-func (o *Installation) RecordThemeWarning(message string) {
-	if message == "" {
-		o.pages.window.RemoveTask(applyingTheme)
-		return
-	}
-	o.pages.window.AddTask(work.Task{ID: applyingTheme, Title: "Apply theme", Error: message})
-}
-
 // Report records configuration messages as tasks that are notices, not failures.
 func (o *Installation) Report(messages []string) {
 	for item, one := range messages {
-		o.pages.window.AddTask(work.Task{
+		o.pages.window.Window.AddTask(work.Task{
 			ID:    fmt.Sprintf("%s %d", readingTheSettings, item),
 			Title: "Read settings",
 			About: one,
@@ -197,11 +163,19 @@ func (o *Installation) Report(messages []string) {
 	}
 }
 
-// Imports copies files dropped onto the window into a folder of the vault; the
+// ImportFiles copies files dropped onto the window into a folder of the vault; the
 // root is the empty path.
 // It runs where the drop reached the application, off the page's thread, and
 // returns no value: results go to all listeners.
-// The watcher does not report images or archives, so Imports names what arrived itself.
-func (o *Installation) Imports(ctx context.Context, into string, paths []string) {
-	o.imports.Execute(ctx, o.pages.window.GetCurrentVault(), into, paths)
+// The watcher does not report images or archives, so ImportFiles names what arrived itself.
+func (o *Installation) ImportFiles(ctx context.Context, into string, paths []string) {
+	o.imports.Execute(ctx, o.GetCurrentVault(), into, paths)
 }
+
+// GetCurrentVault returns the vault displayed in the window.
+func (o *Installation) GetCurrentVault() domain.Vault {
+	return o.pages.window.session.GetCurrentVault()
+}
+
+// GetOpenTabs returns the tabs reported by the displayed page.
+func (o *Installation) GetOpenTabs() window.OpenTabs { return o.pages.window.session.GetOpenTabs() }

@@ -1,3 +1,4 @@
+| `disableDmabufRenderer` | Linux only: draw the window through ordinary memory instead of GPU buffers (DMABUF). On by default. It avoids drawing faults, such as flicker and stale frames, that some graphics drivers and webview versions show, at the cost of a little more processor time on large repaints. numen reads it before the webview starts, so a change applies after a restart. It sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` for the process; a value of that variable already in the environment stands. |
 # Settings
 
 Settings are stored in one JSON file named `numen.json` in the folder where this desktop keeps a person's configuration — `~/.config/numen/` on Linux, `~/Library/Application Support/numen/` on macOS, `%AppData%\numen\` on Windows. A run that finds no file writes one containing the settings that run is using, so the settings a person edits are the ones in effect.
@@ -34,11 +35,11 @@ How the window is rendered: its size, which variant of a colour pair, and which 
 |                  |                                                                                                                                                                                                                                            |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `interfaceScale` | how large the interface is — its chrome, its controls, the spacing between them and the type in them. 1 is the designed size, and the range is 0.8 to 2.                                                                                   |
-| `textScale`      | how large the text a person reads is: a note, a book, an answer, the editor. 1 is the designed size, and the range is 0.8 to 1.75.                                                                                                         |
+| `textScale`      | how large the text a person reads is: a book, a document, an answer. 1 is the designed size, and the range is 0.8 to 1.75.                                                                                                                 |
 | `mode`           | which variant of a colour pair is used: `system`, `light` or `dark`. Any other value is ignored, with a notice, and `system` stands.                                                                                                       |
 | `theme`          | the stylesheet the window applies, named by its origin and its identifier: `preset:numen` ships inside the application, `mine:dracula` is the person's file, and `plugin:md.numen.themes.presets/dracula` is a theme of an enabled plugin. |
 
-Each size is a multiplier. `interfaceScale` is the root's font size, and every length in the window is a multiple of it: the height of a field and a button, the padding inside a node, the radii, the spacing, and the type throughout. `textScale` is a second multiplier applied on top of it to the text a person reads — the editor and rendered markup, including headings, code, lists and quotations. A hairline, a border, a focus ring and the stroke of a handle have the same physical width under either.
+Each size is a multiplier. `interfaceScale` is the root's font size, and every length in the window is a multiple of it: the height of a field and a button, the padding inside a node, the radii, the spacing, and the type throughout. `textScale` is a second multiplier applied on top of it to the text a person reads — books, documents and rendered markup, including headings, code, lists and quotations. The text of an editor follows the Editor settings below, not this. A hairline, a border, a focus ring and the stroke of a handle have the same physical width under either.
 
 A number outside the valid range is ignored, with a notice, and the default stands. The number in the file is left as it was written. A write of such a number is refused.
 
@@ -54,7 +55,37 @@ A theme that sets `color-scheme` provides one variant, and `mode` has no effect 
 
 Choosing a theme, light or dark, or either size writes the matching field to this file — each is a separate command in the command palette. The file is read as an object, the named fields are set, and it is written back, so a key this build does not know is preserved. A file that does not parse is not written.
 
-Whether a node in the plex nests the headings of its note, and how many, are settings of the Plex Graph plugin: `md.numen.views.plex.graph.nestHeadings` and `headingLimit`, stored in the object of that plugin. Whether a node shows the names of the notes related to it, and how many, are `showNames` and `namesPerNote` of the same plugin; how visible those names are is `namesOpacity` while the pointer is elsewhere (0 to 1, default 0.7) and `focusedNamesOpacity` while it is over the note or its names (0.05 to 1, default 1). Which notes linked in the text the plex shows is `references` of the same plugin: `off`, `outgoing`, `incoming` or `both`, `both` unless it names another. Whether every line that joins a note is highlighted while the pointer is over the note is `highlightLinks` of the same plugin, on unless it is set to false.
+How many headings of a note a node shows is `headingLimit` of the Plex Headings Dropdown plugin, `md.numen.views.plex.headings.dropdown`, stored in the object of that plugin. Which notes linked in the text the plex shows is `references` of the Plex Graph plugin: `off`, `outgoing`, `incoming` or `both`, `both` unless it names another. Whether every line that joins a note is highlighted while the pointer is over the note is `highlightLinks` of the same plugin, on unless it is set to false. Whether a note made from the plex becomes the note in the middle is `activateCreated` of the same plugin, on unless it is set to false; whether a note linked from the plex does is `activateLinked`, off unless it is set to true. How many notes related to the notes of the plex are named over and under them is `namesPerNote` of the plugin Plex Related Names, `md.numen.views.plex.related.names`; the names are shown while the plugin is enabled. Whether an arrow before each name shows how its note is related is `showRelationArrows` of the same plugin, on unless it is set to false.
+
+## Editor
+
+How the text of every editor is drawn.
+
+```json
+{
+  "app": {
+    "editor": {
+      "fontSize": 14,
+      "fontFamily": "",
+      "lineHeight": 1.6,
+      "lineNumbers": false,
+      "highlightActiveLine": false,
+      "softWrap": true
+    }
+  }
+}
+```
+
+|               |                                                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `fontSize`    | the size of editor text in pixels, from 10 to 32. It does not follow `interfaceScale` or `textScale`.                   |
+| `fontFamily`  | the theme default (empty), a preset (`sans`, `serif`, `mono`), or an installed font family such as `JetBrains Mono`. |
+| `lineHeight`  | the height of a line as a multiple of the font size, from 1.2 to 2.4.                                                   |
+| `lineNumbers` | whether editors number their lines.                                                                                     |
+| `highlightActiveLine` | whether editors highlight the line containing the caret. |
+| `softWrap`    | whether editors wrap long lines instead of scrolling sideways.                                                          |
+
+The window writes the size, the line height and the family as `--numen-editor-font-size`, `--numen-editor-line-height` and `--numen-editor-font-family`, and changing a setting changes them at once. An empty family writes no `--numen-editor-font-family`.
 
 ## A day of review
 
@@ -104,6 +135,26 @@ Typing a new `# Heading` into a note does not rename its file. A save writes the
 
 `Sync title and filename` is a command in the palette, made from this declaration. Choosing `On` or `Off` writes this field, and the next rename uses the value written.
 
+## Where new vaults go
+
+`app.vaults.folder` is the folder in which the folder of a vault opened from the cloud is made, named after the vault.
+
+```json
+{
+  "app": {
+    "vaults": {
+      "folder": ""
+    }
+  }
+}
+```
+
+|          |                                                                                                                                                                         |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `folder` | an absolute path. Empty means the Documents folder of the system: `~/Documents` on macOS, the folder `XDG_DOCUMENTS_DIR` names in `user-dirs.dirs` on Linux (`~/Documents` without it) and the Documents known folder on Windows. |
+
+The window that adds a vault by hand does not start in this folder.
+
 ## Performance profiles
 
 `app.performance` sets how much of the machine the core's CPU-bound work and the Go runtime use. Settings of a plugin's own work, such as OCR or embedding, are that plugin's settings.
@@ -112,15 +163,17 @@ Typing a new `# Heading` into a note does not rename its file. A save writes the
 {
   "app": {
     "performance": {
-      "profile": "balanced"
+      "profile": "balanced",
+      "disableDmabufRenderer": true
     }
   }
 }
 ```
 
-|           |                                                                                                                                   |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `profile` | the workload profile: `eco`, `balanced` (default) or `maximum`. Any other value is ignored, with a notice, and `balanced` stands. |
+|           |                                                                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `profile` | the workload profile: `eco`, `low`, `balanced` (default), `high` or `maximum`. Any other value is ignored, with a notice, and `balanced` stands. |
+| `disableDmabufRenderer` | Linux only: draw the window through ordinary memory instead of GPU buffers (DMABUF); `true` by default. It avoids drawing faults, such as flicker and stale frames, that some graphics drivers and webview versions show, at the cost of a little more processor time on large repaints. numen reads it before the webview starts, so a change applies after a restart. It sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` for the process; a value of that variable already in the environment stands. |
 
 ### Hardware adaptation
 
@@ -128,35 +181,32 @@ numen reads the machine and resolves every pool from it. The machine is describe
 
 The **core budget** is the number of hardware threads CPU-bound work may occupy at once: a share of the hardware threads of the performance cores. A performance core is counted with as many threads as the machine has logical CPUs per physical core, rounded up. When the core counts are unknown, every logical CPU counts as a core.
 
-|                                  | Eco                     | Balanced _(default)_                       | Maximum                         |
-| -------------------------------- | ----------------------- | ------------------------------------------ | ------------------------------- |
-| Core budget                      | 1                       | 50% of the performance threads, at least 1 | 100% of the performance threads |
-| Workers (general CPU-bound pool) | 1                       | half the budget, at least 1                | the budget                      |
-| Memory limit (soft)              | 25% of installed memory | 50% of installed memory                    | 75% of installed memory         |
+|                                  | Eco | Low                         | Balanced _(default)_        | High       | Maximum    |
+| -------------------------------- | --- | --------------------------- | --------------------------- | ---------- | ---------- |
+| Core budget                      | 1   | 25%, at least 1             | 50%, at least 1             | 75%        | 100%       |
+| Workers (general CPU-bound pool) | 1   | half the budget, at least 1 | half the budget, at least 1 | the budget | the budget |
+| Memory limit (soft)              | 25% | 25%                         | 50%                         | 75%        | 90%        |
+| Niceness of the plugins          | 19  | 15                          | 10                          | 5          | 0          |
 
-The core uses the workers value as the number of sources a search extracts at once; a search built without a plan extracts 4.
+The core budget is a share of the performance threads, the memory limit a share of installed memory. The core uses the workers value as the number of sources a search extracts at once; a search built without a plan extracts 4.
 
 The memory limit is a soft limit on the memory the Go runtime manages, set once at startup from the installed memory: near it the collector runs more often, and no allocation fails. It is not set when the installed memory is unknown, when `GOMEMLIMIT` is set, or when a limit is already in force.
-
-- **Eco**: Keeps background work unobtrusive and battery-friendly: one thread for each pool.
-- **Balanced**: Optimized for everyday responsive use; half the performance threads, so the interface keeps the rest.
-- **Maximum**: Full use of the performance cores for fast initial indexing and bulk processing.
 
 `Performance profile` is a command in the palette, made from this declaration. Choosing a profile writes the configuration and applies it to the plugins that are running at once. The core sizes its own pools and the memory limit once, at start-up, so they take the profile after the next start of the application.
 
 ### Plugin background work
 
-The core passes the profile to every running plugin, in each Configure call, as the value `host.performanceProfile` (`performance.Read` of `plugin/sdk-go` reads it, and `performance.Resolve` gives the threads and the niceness the table below lists). A change of the profile in the palette is pushed to the running plugins at once, so a plugin needs no restart; the core itself takes it at the next start. A profile that is not one of the three is refused when it is written, and ignored with a notice when the file holds it.
+The core resolves the profile on the machine and passes the result to every running plugin, in each Configure call: `host.performanceProfile` holds the name of the profile, `host.performanceThreads` the core budget and `host.performanceNice` the niceness. `performance.Read` of `plugin/sdk-go` reads them; without them a plugin runs one thread at niceness 10 under `balanced`. A change of the profile in the palette is pushed to the running plugins at once, so a plugin needs no restart; the core itself takes it at the next start. A profile that is not one of the five is refused when it is written, and ignored with a notice when the file holds it.
 
 The Vector Embeddings plugin sizes the local model by it while it indexes the vault. The threads are the intra-op threads of the model and the workers that tokenize; the texts are the most texts in one pass. An `NUMEN_ONNX_THREADS` in the environment of the plugin wins over the threads of the profile.
 
-|                     | Eco | Balanced _(default)_           | Maximum                |
-| ------------------- | --- | ------------------------------ | ---------------------- |
-| Threads             | 1   | a quarter of the cores, 1 to 4 | half the cores, 1 to 8 |
-| Texts in one pass   | 2   | 4                              | 8                      |
-| Niceness (priority) | 19  | 10                             | 0                      |
+|                   | Eco | Low | Balanced _(default)_ | High         | Maximum |
+| ----------------- | --- | --- | -------------------- | ------------ | ------- |
+| Texts in one pass | 2   | 3   | 4                    | 6, at most 8 | 8       |
 
-A model open when the profile changes closes when its running batches end, and the next batch opens it with the new threads. The niceness is set on every thread of the plugin process, and the system lets a process only lower its priority: a change to a profile that asks for a higher priority than the plugin has keeps the priority in force until the plugin restarts. The mock model of the tests takes the niceness but is not sized by the profile.
+When the profile changes, the embedding model closes after its current batches finish. The next batch opens it with the new thread count.
+
+OCR, transcription, local embedding and local reranking share a host queue. Native models can each use the full CPU budget or the GPU, so one native job runs at a time. Interactive queries take priority over background index batches. Embedding requests served by a connection use that connection’s concurrency settings. The host sets the scheduling priority of external plugin processes. On Linux it updates every thread. On Windows the maximum profile uses the normal process priority class and other profiles use below normal. On systems that require permission to raise priority, a running plugin retains its previous priority until it restarts.
 
 ## How the index keeps vectors
 
@@ -207,9 +257,13 @@ The plugin reaches a model through the rows of its setting `connections`: up to 
 
 How a link's address is fetched is set by the Media Importer plugin's settings, in the object `md.numen.tools.media.importer`: `ytDlp` and `ffmpeg`, the paths of the programs (empty is the one on `PATH`); `captions`, the languages captions are taken in, best first, separated by commas; `automaticCaptions`, whether captions a machine wrote are used where a site publishes none (on); and `copyMaxSizeMb`, the maximum size in megabytes of a copy of a video (500, and 0 is no limit). What is stored, and where, is [Importing an address](importing.md).
 
+## Templates
+
+The Templates plugin, `md.numen.tools.templates`, has one setting, `templates`, the masks of the paths that are templates, separated by commas (`Templates/**, **/*.template.md`). A mask with a `..` segment is ignored, and a value with no mask left is read as the default. How a template is written and used is [Templates](templates.md).
+
 ## Which agent answers
 
-The agent chat answers through connections, as every other plugin that needs a service. The page of the plugin `md.numen.views.agent.chat` has the setting `connections` with the operation `acp.task`: one row for each agent to try, in order. A row names a connection of an agent type: `md.numen.agents.claude/claude-code`, `md.numen.agents.codex/codex`, `md.numen.agents.antigravity/antigravity`, `md.numen.agents.acp/acp` (any program that implements the Agent Client Protocol, by its `program` field) or `md.numen.agents.numen/numen`, and the model and the reasoning level the program offers. With no row the chat says that no agent is set up and offers the page. The flashcard review has a setting of its own, `agentConnections`, for the agent it asks about a card. What an agent may request from a vault is in [Agents](agents.md).
+The agent chat answers through connections, as every other plugin that needs a service. The page of the plugin `md.numen.views.agent.chat` has the setting `connections` with the operation `acp.task`: one row for each agent to try, in order. A row names a connection of an agent type: `md.numen.agents.claude/claude-code`, `md.numen.agents.codex/codex`, `md.numen.agents.antigravity/antigravity`, `md.numen.agents.acp/acp` (any program that implements the Agent Client Protocol, by its `program` field) or `md.numen.agents.numen/numen`, and the model and the reasoning level the program offers. With no row the chat says that no agent is set up and offers the page. The flashcard review has no setting for agents: it asks about a card through the agents of the Connections page. What an agent may request from a vault is in [Agents](agents.md).
 
 ```json
 {

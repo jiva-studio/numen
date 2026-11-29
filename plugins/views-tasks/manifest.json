@@ -1,7 +1,7 @@
 {
   "id": "md.numen.views.tasks",
   "name": "Tasks",
-  "version": "2026.11.6",
+  "version": "2026.11.11",
   "protocol": 1,
   "description": "Background tasks of the window, shown in the title bar",
   "targets": ["desktop.editor"],
@@ -9,7 +9,13 @@
   "contributes": {
     "category": "views",
     "slots": [
-      { "slot": "titleBar.status", "view": "status", "order": 20, "when": "window.isVaultOpen" }
+      {
+        "slot": "titleBar.status",
+        "view": "status",
+        "title": "Background tasks",
+        "order": 20,
+        "when": "window.isVaultOpen"
+      }
     ]
   },
   "frontend": {}

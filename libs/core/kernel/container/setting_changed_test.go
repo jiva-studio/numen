@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/settingsport"
+	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
 const (
@@ -30,8 +30,8 @@ const (
 // recordingHost is a plugin host that records what the container tells it, and passes the rest to
 // the real host.
 type recordingHost struct {
-	pluginport.SettingsPush
-	apply    settingsport.PluginSettingApplier
+	settingsusecase.PluginConfig
+	apply    settingsusecase.PluginSettingApplier
 	mu       sync.Mutex
 	updates  []string
 	profiles []string
@@ -44,11 +44,11 @@ func (r *recordingHost) applySetting(ctx context.Context, pluginID, key string, 
 	return r.apply(ctx, pluginID, key, value)
 }
 
-func (r *recordingHost) SetPerformanceProfile(ctx context.Context, profile string) {
+func (r *recordingHost) SetPerformance(ctx context.Context, performance plugindomain.Performance) {
 	r.mu.Lock()
-	r.profiles = append(r.profiles, profile)
+	r.profiles = append(r.profiles, performance.Profile)
 	r.mu.Unlock()
-	r.SettingsPush.SetPerformanceProfile(ctx, profile)
+	r.PluginConfig.SetPerformance(ctx, performance)
 }
 
 func (r *recordingHost) listUpdates() []string {
@@ -85,19 +85,16 @@ func writeEventfulPlugin(t *testing.T) string {
 	return root
 }
 
-func openInstallation(t *testing.T, body string) (container.Config, string, *recordingHost) {
+func openInstallation(t *testing.T, body string) (container.TestInstallation, string, *recordingHost) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "numen.json")
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	lent := newExternalPluginHost(t, "desktop.editor", writeEventfulPlugin(t))
-	host := &recordingHost{apply: lent.ApplySetting, SettingsPush: lent.Configuration.SettingsPush}
-	lent.ApplySetting, lent.Configuration.SettingsPush = host.applySetting, host
-	cfg := container.NewConfig(container.Config{
-		PluginHost: lent,
-		Paths:      container.Paths{SettingsPath: path},
-	})
+	host := &recordingHost{apply: lent.Preferences.ApplySetting, PluginConfig: lent.Preferences.Configuration.PluginConfig}
+	lent.Preferences.ApplySetting, lent.Preferences.Configuration.PluginConfig = host.applySetting, host
+	cfg := container.NewTestInstallation(container.Config{Paths: container.Paths{SettingsPath: path}}, lent)
 	cfg = cfg.SetSettings(container.DefaultSettings())
 	t.Cleanup(func() { container.UnsubscribeHost(cfg) })
 	return cfg, path, host
@@ -108,7 +105,7 @@ type listener struct {
 	changes <-chan []settings.Setting
 }
 
-func listen(t *testing.T, cfg container.Config) listener {
+func listen(t *testing.T, cfg container.TestInstallation) listener {
 	t.Helper()
 	changes, stop := cfg.SubscribeSettingChanges()
 	t.Cleanup(stop)

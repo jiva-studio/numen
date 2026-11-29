@@ -3,6 +3,7 @@ package connection
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -10,25 +11,29 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
-	"github.com/jiva-studio/numen/libs/core/protocol/schematest"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	"github.com/jiva-studio/numen/libs/shared/protocol/schematest"
 )
 
 // fakeHost answers a call with the frames the test sets and records the request and the token.
 type fakeHost struct {
-	numenv1connect.UnimplementedHostConnectionServiceHandler
+	numenv1connect.UnimplementedConnectionCallServiceHandler
 	token    string
-	received *v1.HostConnectionServiceCallRequest
-	frames   []*v1.HostConnectionServiceCallResponse
+	received *v1.ConnectionCallServiceCallRequest
+	frames   []*v1.ConnectionCallServiceCallResponse
+	onCall   func()
 	err      error
 }
 
 func (h *fakeHost) Call(
-	_ context.Context, request *connect.Request[v1.HostConnectionServiceCallRequest],
-	stream *connect.ServerStream[v1.HostConnectionServiceCallResponse],
+	_ context.Context, request *connect.Request[v1.ConnectionCallServiceCallRequest],
+	stream *connect.ServerStream[v1.ConnectionCallServiceCallResponse],
 ) error {
 	h.token, h.received = request.Header().Get("Authorization"), request.Msg
+	if h.onCall != nil {
+		h.onCall()
+	}
 	for _, one := range h.frames {
 		if err := stream.Send(one); err != nil {
 			return err
@@ -37,22 +42,22 @@ func (h *fakeHost) Call(
 	return h.err
 }
 
-func hostData(text string) *v1.HostConnectionServiceCallResponse {
-	return &v1.HostConnectionServiceCallResponse{Frame: &v1.HostConnectionServiceCallResponse_Data{Data: []byte(text)}}
+func hostData(text string) *v1.ConnectionCallServiceCallResponse {
+	return &v1.ConnectionCallServiceCallResponse{Frame: &v1.ConnectionCallServiceCallResponse_Data{Data: []byte(text)}}
 }
 
-func hostDone(text string) *v1.HostConnectionServiceCallResponse {
-	return &v1.HostConnectionServiceCallResponse{Frame: &v1.HostConnectionServiceCallResponse_Done{Done: []byte(text)}}
+func hostDone(text string) *v1.ConnectionCallServiceCallResponse {
+	return &v1.ConnectionCallServiceCallResponse{Frame: &v1.ConnectionCallServiceCallResponse_Done{Done: []byte(text)}}
 }
 
-func hostFailure(failure *v1.CallFailure) *v1.HostConnectionServiceCallResponse {
-	return &v1.HostConnectionServiceCallResponse{Frame: &v1.HostConnectionServiceCallResponse_Failure{Failure: failure}}
+func hostFailure(failure *v1.CallFailure) *v1.ConnectionCallServiceCallResponse {
+	return &v1.ConnectionCallServiceCallResponse{Frame: &v1.ConnectionCallServiceCallResponse_Failure{Failure: failure}}
 }
 
 func newTestClient(t *testing.T, host *fakeHost) *Client {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.Handle(numenv1connect.NewHostConnectionServiceHandler(host))
+	mux.Handle(numenv1connect.NewConnectionCallServiceHandler(host))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return NewClient(server.Client(), server.URL, "token-1")
@@ -76,7 +81,7 @@ func collectCall(t *testing.T, client *Client, priority Priority) ([]string, str
 }
 
 func TestACallSendsTheOperationThePayloadAndTheTokenAndReadsTheFramesInOrder(t *testing.T) {
-	host := &fakeHost{frames: []*v1.HostConnectionServiceCallResponse{hostData("Let me "), hostData("look."), hostDone("finish")}}
+	host := &fakeHost{frames: []*v1.ConnectionCallServiceCallResponse{hostData("Let me "), hostData("look."), hostDone("finish")}}
 
 	frames, done, err := collectCall(t, newTestClient(t, host), PriorityInteractive)
 
@@ -95,11 +100,11 @@ func TestAFailureFrameIsReadAsTheErrorOfTheCall(t *testing.T) {
 		check   func(error) bool
 	}{
 		"no connection": {
-			&v1.CallFailure{Error: v1.CallErrorCode_CALL_ERROR_CODE_NO_CONNECTION},
+			&v1.CallFailure{Error: v1.ErrorCode_ERROR_CODE_NO_CONNECTION},
 			func(err error) bool { return errors.Is(err, ErrNoConnection) },
 		},
 		"every row failed": {
-			&v1.CallFailure{Error: v1.CallErrorCode_CALL_ERROR_CODE_ALL_FAILED, Failures: []*v1.CallRowFailure{
+			&v1.CallFailure{Error: v1.ErrorCode_ERROR_CODE_ALL_FAILED, Failures: []*v1.CallRowFailure{
 				{ConnectionName: "OpenRouter", Reason: "payment required", Code: v1.FailureReason_FAILURE_REASON_PAYMENT_REQUIRED},
 				{ConnectionName: "Ollama", Reason: "unavailable", Code: v1.FailureReason_FAILURE_REASON_UNAVAILABLE},
 			}},
@@ -112,7 +117,7 @@ func TestAFailureFrameIsReadAsTheErrorOfTheCall(t *testing.T) {
 			},
 		},
 		"a stop": {
-			&v1.CallFailure{Error: v1.CallErrorCode_CALL_ERROR_CODE_STOPPED, Failures: []*v1.CallRowFailure{
+			&v1.CallFailure{Error: v1.ErrorCode_ERROR_CODE_STOPPED, Failures: []*v1.CallRowFailure{
 				{ConnectionName: "OpenRouter", Reason: "invalid request", Code: v1.FailureReason_FAILURE_REASON_INVALID_REQUEST},
 			}},
 			func(err error) bool {
@@ -123,7 +128,7 @@ func TestAFailureFrameIsReadAsTheErrorOfTheCall(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			host := &fakeHost{frames: []*v1.HostConnectionServiceCallResponse{hostData("partial"), hostFailure(c.failure)}}
+			host := &fakeHost{frames: []*v1.ConnectionCallServiceCallResponse{hostData("partial"), hostFailure(c.failure)}}
 
 			frames, _, err := collectCall(t, newTestClient(t, host), PriorityBackground)
 
@@ -135,7 +140,7 @@ func TestAFailureFrameIsReadAsTheErrorOfTheCall(t *testing.T) {
 }
 
 func TestAStreamThatEndsWithoutAFinalFrameIsAnError(t *testing.T) {
-	host := &fakeHost{frames: []*v1.HostConnectionServiceCallResponse{hostData("partial")}}
+	host := &fakeHost{frames: []*v1.ConnectionCallServiceCallResponse{hostData("partial")}}
 
 	_, _, err := collectCall(t, newTestClient(t, host), PriorityBackground)
 
@@ -150,9 +155,32 @@ func TestAStatusOfTheHostIsAnErrorOfNoFailureKind(t *testing.T) {
 	_, _, err := collectCall(t, newTestClient(t, host), PriorityBackground)
 
 	var failed *AllFailedError
-	if err == nil || errors.Is(err, ErrNoConnection) || errors.As(err, &failed) {
-		t.Errorf("err = %v, want an error of no failure kind", err)
+	if connect.CodeOf(err) != connect.CodeInternal || errors.Is(err, ErrNoConnection) || errors.As(err, &failed) {
+		t.Errorf("err = %v, want CodeInternal of no failure kind", err)
 	}
+}
+
+type failingCloseBody struct {
+	io.ReadCloser
+	closeErr error
+}
+
+func (b *failingCloseBody) Close() error {
+	return errors.Join(b.ReadCloser.Close(), b.closeErr)
+}
+
+type failingCloseTransport struct {
+	base     http.RoundTripper
+	closeErr error
+}
+
+func (c *failingCloseTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := c.base.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	resp.Body = &failingCloseBody{ReadCloser: resp.Body, closeErr: c.closeErr}
+	return resp, nil
 }
 
 func TestACanceledCallReturnsTheErrorOfTheContext(t *testing.T) {
@@ -160,23 +188,91 @@ func TestACanceledCallReturnsTheErrorOfTheContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	frames, err := client.Call(ctx, "llm.complete", nil, PriorityBackground)
-	if err == nil {
-		_, _, err = Collect(frames)
+	if _, err := client.Call(ctx, "llm.complete", nil, PriorityBackground); !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want context.Canceled", err)
 	}
 
-	if !errors.Is(err, context.Canceled) {
-		t.Errorf("err = %v, want context.Canceled", err)
+	streamCtx, cancelStream := context.WithCancel(t.Context())
+	streamHost := &fakeHost{
+		frames: []*v1.ConnectionCallServiceCallResponse{hostData("first")},
+		err:    connect.NewError(connect.CodeInternal, errors.New("aborted")),
+	}
+	frames, err := newTestClient(t, streamHost).Call(streamCtx, "llm.complete", nil, PriorityBackground)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !frames.Next() {
+		t.Fatal("expected first frame")
+	}
+	cancelStream()
+	if frames.Next() || !errors.Is(frames.Err(), context.Canceled) {
+		t.Errorf("stream err = %v, want context.Canceled", frames.Err())
+	}
+	if err := frames.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	doneHost := &fakeHost{frames: []*v1.ConnectionCallServiceCallResponse{hostDone("finish"), hostData("trailing")}}
+	doneFrames, err := newTestClient(t, doneHost).Call(t.Context(), "llm.complete", nil, PriorityBackground)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstDone := doneFrames.Next()
+	secondDone := doneFrames.Next()
+	if firstDone || secondDone || string(doneFrames.Done()) != "finish" {
+		t.Errorf("doneFrames = %q, want finish and no more frames", doneFrames.Done())
+	}
+	if err := doneFrames.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	failHost := &fakeHost{frames: []*v1.ConnectionCallServiceCallResponse{
+		hostFailure(&v1.CallFailure{Error: v1.ErrorCode_ERROR_CODE_NO_CONNECTION}),
+		hostData("trailing"),
+	}}
+	failFrames, err := newTestClient(t, failHost).Call(t.Context(), "llm.complete", nil, PriorityBackground)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstFail := failFrames.Next()
+	secondFail := failFrames.Next()
+	if firstFail || secondFail || !errors.Is(failFrames.Err(), ErrNoConnection) {
+		t.Errorf("failFrames err = %v, want ErrNoConnection and no more frames", failFrames.Err())
+	}
+	if err := failFrames.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	mux := http.NewServeMux()
+	mux.Handle(numenv1connect.NewConnectionCallServiceHandler(&fakeHost{
+		frames: []*v1.ConnectionCallServiceCallResponse{hostData("chunk"), hostDone("ok")},
+	}))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	closeErr := errors.New("close failed")
+	closingClient := NewClient(&http.Client{Transport: &failingCloseTransport{base: server.Client().Transport, closeErr: closeErr}}, server.URL, "token-1")
+	closingFrames, err := closingClient.Call(t.Context(), "llm.chat", nil, PriorityBackground)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Collect(closingFrames); !errors.Is(err, closeErr) {
+		t.Errorf("Collect close err = %v, want %v", err, closeErr)
 	}
 }
 
-func TestEveryErrorCodeOfTheSchemaIsReadAsAnError(t *testing.T) {
-	schematest.CheckHandled(t, func(code v1.CallErrorCode) bool {
+func TestEveryCallErrorCodeIsReadAsAnError(t *testing.T) {
+	for _, code := range []v1.ErrorCode{
+		v1.ErrorCode_ERROR_CODE_NO_CONNECTION,
+		v1.ErrorCode_ERROR_CODE_ALL_FAILED,
+		v1.ErrorCode_ERROR_CODE_STOPPED,
+	} {
 		err := readFailure(&v1.CallFailure{Error: code})
 		var failed *AllFailedError
 		var stopped *StoppedError
-		return errors.Is(err, ErrNoConnection) || errors.As(err, &failed) || errors.As(err, &stopped)
-	})
+		if !errors.Is(err, ErrNoConnection) && !errors.As(err, &failed) && !errors.As(err, &stopped) {
+			t.Errorf("%v reaches nothing on the way in", code)
+		}
+	}
 }
 
 func TestEveryPriorityOfTheSchemaIsNumberedFromOne(t *testing.T) {
@@ -196,7 +292,7 @@ func TestEveryFailureReasonOfTheSchemaIsReadAsTheCodeOfAFailure(t *testing.T) {
 	}
 	schematest.CheckHandled(t, func(code v1.FailureReason) bool {
 		err := readFailure(&v1.CallFailure{
-			Error: v1.CallErrorCode_CALL_ERROR_CODE_ALL_FAILED, Failures: []*v1.CallRowFailure{{ConnectionName: "Harbor", Reason: "words", Code: code}},
+			Error: v1.ErrorCode_ERROR_CODE_ALL_FAILED, Failures: []*v1.CallRowFailure{{ConnectionName: "Harbor", Reason: "words", Code: code}},
 		})
 		var failed *AllFailedError
 		return errors.As(err, &failed) && failed.Failures[0].Code == want[code]

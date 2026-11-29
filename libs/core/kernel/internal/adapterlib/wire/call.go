@@ -7,7 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
@@ -23,16 +23,16 @@ func ConvertCallFailureToWire(ctx context.Context, err error) (*v1.CallFailure, 
 	var stopped *connection.StoppedError
 	switch {
 	case errors.Is(err, connection.ErrNoConnection):
-		return &v1.CallFailure{Error: v1.CallErrorCode_CALL_ERROR_CODE_NO_CONNECTION}, true
+		return &v1.CallFailure{Error: v1.ErrorCode_ERROR_CODE_NO_CONNECTION}, true
 	case errors.As(err, &allFailed):
 		failures := make([]*v1.CallRowFailure, len(allFailed.Failures))
 		for i, one := range allFailed.Failures {
 			failures[i] = &v1.CallRowFailure{ConnectionName: one.ConnectionName, Reason: one.Reason, Code: convertFailureReasonToWire(one.Code)}
 		}
-		return &v1.CallFailure{Error: v1.CallErrorCode_CALL_ERROR_CODE_ALL_FAILED, Detail: allFailed.Error(), Failures: failures}, true
+		return &v1.CallFailure{Error: v1.ErrorCode_ERROR_CODE_ALL_FAILED, Detail: allFailed.Error(), Failures: failures}, true
 	case errors.As(err, &stopped):
 		return &v1.CallFailure{
-			Error: v1.CallErrorCode_CALL_ERROR_CODE_STOPPED, Detail: stopped.Error(),
+			Error: v1.ErrorCode_ERROR_CODE_STOPPED, Detail: stopped.Error(),
 			Failures: []*v1.CallRowFailure{{
 				ConnectionName: stopped.ConnectionName, Reason: stopped.Reason, Code: convertFailureReasonToWire(stopped.Code),
 			}},
@@ -47,7 +47,7 @@ func NewCallStatusError(ctx context.Context, err error) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return connect.NewError(connect.CodeCanceled, ctxErr)
 	}
-	return connect.NewError(connect.CodeInternal, err)
+	return NewInternalError(err)
 }
 
 // ConvertPriorityFromWire returns the priority of a call; an unspecified priority is background.

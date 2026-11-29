@@ -14,17 +14,16 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 )
@@ -32,14 +31,14 @@ import (
 // A change arrives at every subscriber drawing the vault, the same way a note
 // opened in the editor does.
 func TestAChangeReachesEveryoneDrawing(t *testing.T) {
-	state := NewState(run.NewTasks(), nil, nil)
+	state := newTestWindow(run.NewTasks(), nil, nil)
 	line, isDone := state.Notices.Edits.Subscribe()
 	t.Cleanup(isDone)
 
 	response := domain.Edit{
 		Change: "one", Path: "Aggressor.md", From: 2, To: 12, Text: "An axe",
 	}
-	if err := ViewOf(state).ShowEdit(t.Context(), response); err != nil {
+	if err := ViewOf(state.Notices).ShowEdit(t.Context(), response); err != nil {
 		t.Fatal(err)
 	}
 
@@ -158,13 +157,13 @@ func openEditor(t *testing.T, notes map[string]string) *Services {
 	t.Helper()
 	writing := note.NewWrite(
 		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, levelNothing, testsupport.NewClock(),
-		note.OpenGate{},
+		nil,
 	)
 	read := note.NewRead(vaultreader.Readers{})
 	api := newBareServices()
 	api.NoteCases.Read, api.NoteCases.Write = &read, &writing
 	api.UseNotes()
-	api.state.Runtime.SetVault(vaultfixture.NewVault(t, notes))
+	api.state.Runtime.SetVault(vaulttest.NewVault(t, notes))
 	return api
 }
 
@@ -174,10 +173,10 @@ func readNote(t *testing.T, api *Services, path string) *v1.ReadBaseline {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.Msg.GetAt() == nil {
+	if out.Msg.GetFileStat() == nil {
 		t.Fatalf("the read of %s carried no fingerprint", path)
 	}
-	return &v1.ReadBaseline{Prose: out.Msg.GetBody(), At: out.Msg.GetAt()}
+	return &v1.ReadBaseline{Prose: out.Msg.GetBody(), FileStat: out.Msg.GetFileStat()}
 }
 
 // A note holding prose the client has not read is its own answer.
@@ -202,7 +201,7 @@ func TestWriteNote_ReportsConflictOnUnreadDiskChange(t *testing.T) {
 	if code := out.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_CONFLICT {
 		t.Errorf("a note that changed was answered %v", code)
 	}
-	if out.Msg.GetAt() != nil {
+	if out.Msg.GetFileStat() != nil {
 		t.Error("a write that wrote nothing answered with a fingerprint")
 	}
 
@@ -232,14 +231,14 @@ func TestAWriteAnswersWithTheFileItProduced(t *testing.T) {
 	if first.Msg.GetError() == v1.ErrorCode_ERROR_CODE_CONFLICT {
 		t.Fatal("the first write said the note changed")
 	}
-	if first.Msg.GetAt() == nil {
+	if first.Msg.GetFileStat() == nil {
 		t.Fatal("the write answered with no fingerprint")
 	}
 
 	second, err := api.Note.WriteNote(t.Context(), connect.NewRequest(&v1.WriteNoteRequest{
 		Path:     "Entropy.md",
 		Body:     "# Entropy\n\nTwo.\n",
-		Baseline: &v1.ReadBaseline{Prose: baseline.GetProse(), At: first.Msg.GetAt()},
+		Baseline: &v1.ReadBaseline{Prose: baseline.GetProse(), FileStat: first.Msg.GetFileStat()},
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -271,20 +270,19 @@ func TestEditLoad(t *testing.T) {
 		notes = n
 	}
 
-	v := vaultfixture.GenerateVault(t, notes)
+	v := vaulttest.GenerateVault(t, notes)
 	wired := newWiring(filepath.Join(t.TempDir(), "index.db"), false, nil)
 	db := wired.openIndex(t)
 
 	writing := note.NewWrite(
 		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, levelNothing, testsupport.NewClock(),
-		note.OpenGate{},
+		nil,
 	)
 	read := note.NewRead(vaultreader.Readers{})
-	api := createServices(NewState(run.NewTasks(), nil, nil))
+	api := createServices(newTestWindow(run.NewTasks(), nil, nil))
 	bindNotes(api, db)
 	api.NoteCases.Read, api.NoteCases.Write = &read, &writing
 	api.UseNotes()
-	api.state.Indexing.Embedding = indexing.NewEmbedding(nil, nil, db.Chunks.Progress)
 	api.state.Runtime.SetVault(v)
 
 	startTime := testsupport.GetMachine().Now()

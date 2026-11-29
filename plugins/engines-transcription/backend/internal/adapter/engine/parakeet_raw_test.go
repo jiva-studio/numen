@@ -15,12 +15,12 @@ import (
 
 func openCachedTranscriber(tb testing.TB) *Transcriber {
 	tb.Helper()
-	cfg := settings.Defaults()
+	cfg := settings.NewDefaultConfig()
 	cfg.ShouldDownload = false
 	if dir := os.Getenv("NUMEN_MODELS"); dir != "" {
 		cfg.Dir = dir
 	}
-	delta, err := Open(tb.Context(), NewRuntime(), cfg)
+	delta, err := Open(tb.Context(), NewRuntime(), cfg, nil)
 	if err != nil {
 		tb.Skipf("parakeet models not available: %v", err)
 	}

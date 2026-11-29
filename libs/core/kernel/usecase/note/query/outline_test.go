@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 type headings map[string][]domain.Heading
@@ -44,5 +44,13 @@ func TestHeadingsAreListedInTheOrderOfThePathsAndLeaveOutWhatNamesNoNote(t *test
 func TestAListingThatTheIndexCannotAnswerIsAnError(t *testing.T) {
 	if _, err := query.NewListHeadings(brokenHeadings{}).Execute(t.Context(), domain.Vault{ID: "v"}, []string{"Heat.md"}); err == nil {
 		t.Error("a closed index answered")
+	}
+}
+
+func TestRelatedNotesOfTooManyPathsAreRefused(t *testing.T) {
+	paths := make([]string, domain.MaxRelatedNotePaths+1)
+	_, err := query.NewGetRelatedNotesView(nil, nil, nil, nil).Execute(t.Context(), domain.Vault{ID: "v"}, paths, domain.DepthNear)
+	if !errors.Is(err, domain.ErrTooManyRelatedPaths) {
+		t.Errorf("got %v, want ErrTooManyRelatedPaths", err)
 	}
 }

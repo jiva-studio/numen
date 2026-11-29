@@ -4,11 +4,12 @@
  * and the run handed to the plugin's backend.
  */
 import type { CommandRegistry } from '@/shared/model/command'
-import { computed, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch, type ShallowRef } from 'vue'
 import {
   createWhenReader,
   type CommandDeclaration,
   type CommandItem,
+  type DeclaredSlotPoint,
   type HandlerDeclaration,
   type WhenReader,
   type WhenSettings,
@@ -19,20 +20,13 @@ import { getNamedIcon } from '@/shared/ui/icons'
 import type { Writable } from '@/entities/tab'
 import {
   getPaletteId,
-  listDeclaredItemLists,
-  listDeclaredCommands,
-  runDeclaredCommand,
   type DeclaredCommand,
+  type DeclaredCommandsApi,
   type DeclaredKeybinding,
   type DeclaredSlot,
 } from '@/entities/plugin'
-import {
-  createEmptyWhenContext,
-  createWhenAvailability,
-  getWhenGroup,
-  type WindowWhenContext,
-} from '../lib/whenContext'
-import type { Caught } from '@/shared/api/errors'
+import { createWhenAvailability, getWhenGroup, type WindowWhenContext } from '../lib/whenContext'
+import { getConfirmation } from '../lib/confirmation'
 import { createPaletteNotes, type PaletteNotesDeps } from './paletteNotes'
 
 /** The items a command of a plugin offers over a file. */
@@ -41,19 +35,10 @@ type ListItems = (
   path: string,
 ) => Promise<readonly CommandItem[]>
 
-const listItemsOfOne: ListItems = async (command, path) => {
-  const [answer] = await listDeclaredItemLists(path, [
-    { pluginId: command.pluginId, command: command.id },
-  ])
-  if (!answer) throw new Error(`no list of the items of ${command.id}`)
-  if (!answer.result.ok) throw new Error(answer.result.error)
-  return answer.result.value
-}
-
 function createDeclaredPaletteCommands(
   declared: readonly DeclaredCommand[],
-  context: WindowWhenContext = createEmptyWhenContext(),
-  listItems: ListItems = listItemsOfOne,
+  context: WindowWhenContext,
+  listItems: ListItems,
 ): readonly Command[] {
   const isWhenAvailable = createWhenAvailability(context)
   return declared.map((one): Command => {
@@ -69,6 +54,10 @@ function createDeclaredPaletteCommands(
             listItems: (target: CommandTarget) => listItems(one, target.file || target.path),
           }
         : {}),
+      ...getConfirmation(one, {
+        hasItems: one.hasItems === true,
+        hasArguments: required.length > 0,
+      }),
       ...(required.length > 0
         ? {
             input: 'arguments' as const,
@@ -88,12 +77,16 @@ function createDeclaredPaletteCommands(
   })
 }
 
+const hold = <T>(held: ShallowRef<readonly T[] | undefined>, received: readonly T[]): void => {
+  if (!isSameList(held.value, received)) held.value = received
+}
+
 const isSameList = <T>(current: readonly T[] | undefined, received: readonly T[]): boolean =>
   current !== undefined && JSON.stringify(current) === JSON.stringify(received)
 
 /** What the lists of declarations are read through. */
 export interface DeclaredStateDeps {
-  readonly list?: typeof listDeclaredCommands
+  readonly list: DeclaredCommandsApi['listDeclaredCommands']
   readonly getConfig?: () => WhenSettings
   readonly whenReader?: WhenReader
   readonly paletteNotes?: PaletteNotesDeps
@@ -102,10 +95,10 @@ export interface DeclaredStateDeps {
 export interface DeclaredCommandsDeps extends DeclaredStateDeps {
   readonly state?: DeclaredState
   readonly registry?: Pick<CommandRegistry, 'register'>
-  readonly run?: typeof runDeclaredCommand
+  readonly run: DeclaredCommandsApi['runDeclaredCommand']
   readonly isListed?: (id: string) => boolean
   readonly hasBackend?: (pluginId: string) => boolean
-  readonly listItems?: ListItems
+  readonly listItems: ListItems
 }
 
 const createCommandDeclaration = (command: DeclaredCommand): CommandDeclaration => {
@@ -116,6 +109,8 @@ const createCommandDeclaration = (command: DeclaredCommand): CommandDeclaration 
   }
   if (command.icon) declaration.icon = command.icon
   if (command.when) declaration.when = command.when
+  if (command.answers) declaration.answers = command.answers
+  if (command.warns) declaration.warns = command.warns
   return declaration
 }
 
@@ -130,10 +125,11 @@ const toDeclaredRun = (one: DeclaredCommand, invocation: CommandInvocation) => (
  * The lists the enabled plugins declare, reloaded by `load`: commands, slots, shared handlers and
  * keybindings, and what the conditions of the commands read.
  */
-export function createDeclaredState(deps: DeclaredStateDeps = {}) {
-  const list = deps.list ?? listDeclaredCommands
+export function createDeclaredState(deps: DeclaredStateDeps) {
+  const { list } = deps
   const declared = shallowRef<readonly DeclaredCommand[] | undefined>(undefined)
   const declaredSlots = shallowRef<readonly DeclaredSlot[] | undefined>(undefined)
+  const declaredSlotPoints = shallowRef<readonly DeclaredSlotPoint[] | undefined>(undefined)
   const declaredHandlers = shallowRef<readonly HandlerDeclaration[] | undefined>(undefined)
   const declaredKeybindings = shallowRef<readonly DeclaredKeybinding[] | undefined>(undefined)
   const contentTypes = shallowRef<Readonly<Record<string, string>>>({})
@@ -170,11 +166,11 @@ export function createDeclaredState(deps: DeclaredStateDeps = {}) {
     // An answer equal to the lists held keeps them, so the commands are not registered again while
     // the palette lists them.
     const handlers = commands.handlers ?? []
-    if (!isSameList(declared.value, commands.commands)) declared.value = commands.commands
-    if (!isSameList(declaredSlots.value, commands.slots)) declaredSlots.value = commands.slots
-    if (!isSameList(declaredHandlers.value, handlers)) declaredHandlers.value = handlers
-    const keybindings = commands.keybindings ?? []
-    if (!isSameList(declaredKeybindings.value, keybindings)) declaredKeybindings.value = keybindings
+    hold(declared, commands.commands)
+    hold(declaredSlots, commands.slots)
+    hold(declaredSlotPoints, commands.slotPoints ?? [])
+    hold(declaredHandlers, handlers)
+    hold(declaredKeybindings, commands.keybindings ?? [])
     if (commands.contentTypes) contentTypes.value = commands.contentTypes
     isFirstListSettled.value = true
   }
@@ -190,10 +186,11 @@ export function createDeclaredState(deps: DeclaredStateDeps = {}) {
     contributions: {
       handlers: computed(() => declaredHandlers.value),
       keybindings: computed(() => declaredKeybindings.value),
+      slotPoints: computed(() => declaredSlotPoints.value),
     },
     declarations: computed(() => declared.value?.map(createCommandDeclaration)),
     load: (): Promise<void> =>
-      read().catch((error: Caught) => {
+      read().catch((error: unknown) => {
         isFirstListSettled.value = true
         throw error
       }),
@@ -206,11 +203,10 @@ type DeclaredState = ReturnType<typeof createDeclaredState>
  * The declared commands, reloaded by `load`, each registered with a handler that runs
  * it, writes the plugin message and opens the returned path.
  */
-export function useDeclaredCommands(deps: DeclaredCommandsDeps = {}) {
+export function useDeclaredCommands(deps: DeclaredCommandsDeps) {
   const state = deps.state ?? createDeclaredState(deps)
-  const run = deps.run ?? runDeclaredCommand
+  const { run, listItems } = deps
   const isListed = deps.isListed ?? (() => false)
-  const listItems = deps.listItems ?? listItemsOfOne
   const hasBackend = deps.hasBackend ?? (() => true)
   let unregisterAll: readonly (() => void)[] = []
 

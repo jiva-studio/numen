@@ -3,21 +3,21 @@
  * an operation by its name only; the payload and the frames are bytes of the contract the operation
  * belongs to.
  */
-import { createClient, type Client } from '@connectrpc/connect'
+import type { Client } from '@connectrpc/connect'
 import {
-  CallErrorCode,
-  ConnectionCallService,
+  ErrorCode,
+  type ConnectionCallService,
   FailureReason,
   Priority,
   type CallFailure,
 } from '@numen/protocol'
-import { asFailure, asValue, type Result } from '../result'
-import { transport } from '../transport'
+import type { RowOption } from '../connections'
+import { asFailure, asValue, type Failure, type Result } from '@numen/result'
 
 /** The calls of ConnectionCallService. */
 export type ConnectionCallRpc = Pick<
   Client<typeof ConnectionCallService>,
-  'call' | 'listRows' | 'listRowOptions'
+  'call' | 'cancelCall' | 'listRows' | 'listRowOptions'
 >
 
 /** Whose action a call serves. A call that names none is background. */
@@ -53,11 +53,7 @@ export interface ConnectionCallRequest {
  * has `unavailable`.
  */
 export type ConnectionCallFailureCode =
-  | 'unavailable'
-  | 'rejected_key'
-  | 'payment_required'
-  | 'rate_limited'
-  | 'invalid_request'
+  'unavailable' | 'rejectedKey' | 'paymentRequired' | 'rateLimited' | 'invalidRequest'
 
 /** One row of a plugin that did not answer: `reason` is the words the person reads, `code` the reason. */
 export interface ConnectionCallRowFailure {
@@ -67,12 +63,10 @@ export interface ConnectionCallRowFailure {
 }
 
 /** Why no row answered a call. */
-export type ConnectionCallErrorCode = 'no_connection' | 'all_failed' | 'stopped'
+export type ConnectionCallErrorCode = 'noConnection' | 'allFailed' | 'stopped'
 
 /** A served refusal of a call, with the reason the core gives and the rows that failed. */
-export interface ConnectionCallFailure {
-  readonly errorCode: ConnectionCallErrorCode
-  readonly detail: string
+export interface ConnectionCallFailure extends Failure<ConnectionCallErrorCode> {
   readonly failures: readonly ConnectionCallRowFailure[]
 }
 
@@ -93,13 +87,6 @@ export interface ConnectionCallRow {
   readonly connectionName: string
   readonly options: Readonly<Record<string, string>>
   readonly fields: readonly ConnectionCallRowField[]
-}
-
-/** One value a row field can take. An empty title shows the value, and an empty group no heading. */
-export interface ConnectionCallRowOption {
-  readonly value: string
-  readonly title: string
-  readonly group: string
 }
 
 /** A row field of a connection among the rows of a plugin, with the values of the row fields so far. */
@@ -133,18 +120,18 @@ export interface ConnectionCallClient {
    */
   listRowOptions(
     request: ConnectionCallRowOptionsRequest,
-  ): Promise<readonly ConnectionCallRowOption[]>
+  ): Promise<readonly RowOption[]>
 }
 
-const readErrorCode = (code: CallErrorCode): ConnectionCallErrorCode => {
+const readErrorCode = (code: ErrorCode): ConnectionCallErrorCode => {
   switch (code) {
-    case CallErrorCode.NO_CONNECTION:
-      return 'no_connection'
-    case CallErrorCode.ALL_FAILED:
-      return 'all_failed'
-    case CallErrorCode.STOPPED:
+    case ErrorCode.NO_CONNECTION:
+      return 'noConnection'
+    case ErrorCode.ALL_FAILED:
+      return 'allFailed'
+    case ErrorCode.STOPPED:
       return 'stopped'
-    case CallErrorCode.UNSPECIFIED:
+    default:
       throw new Error('ConnectionCallService ended a call with a failure that holds no error')
   }
 }
@@ -152,13 +139,13 @@ const readErrorCode = (code: CallErrorCode): ConnectionCallErrorCode => {
 const readFailureCode = (code: FailureReason): ConnectionCallFailureCode => {
   switch (code) {
     case FailureReason.REJECTED_KEY:
-      return 'rejected_key'
+      return 'rejectedKey'
     case FailureReason.PAYMENT_REQUIRED:
-      return 'payment_required'
+      return 'paymentRequired'
     case FailureReason.RATE_LIMITED:
-      return 'rate_limited'
+      return 'rateLimited'
     case FailureReason.INVALID_REQUEST:
-      return 'invalid_request'
+      return 'invalidRequest'
     case FailureReason.UNAVAILABLE:
     case FailureReason.UNSPECIFIED:
       return 'unavailable'
@@ -166,8 +153,8 @@ const readFailureCode = (code: FailureReason): ConnectionCallFailureCode => {
 }
 
 const readFailure = (failure: CallFailure): ConnectionCallFailure => ({
-  errorCode: readErrorCode(failure.error),
-  detail: failure.detail,
+  error: readErrorCode(failure.error),
+  message: failure.detail,
   failures: failure.failures.map((one) => ({
     connectionName: one.connectionName,
     reason: one.reason,
@@ -182,38 +169,62 @@ const writePreferredRow = (preferred: ConnectionCallPreferredRow | undefined) =>
   preferred === undefined
     ? {}
     : {
-        preferred: {
+        preferredRow: {
           connectionId: preferred.connectionId,
           options: { ...preferred.options },
           isExclusive: preferred.isExclusive === true,
         },
       }
 
+const openCancellation = (
+  rpc: ConnectionCallRpc,
+  pluginId: string,
+  signal: AbortSignal | undefined,
+) => {
+  if (signal === undefined) {
+    return { callId: '', close: () => undefined }
+  }
+  // An aborted fetch does not end the call in the core, so the abort cancels it by its id.
+  const callId = crypto.randomUUID()
+  const cancel = () => {
+    rpc.cancelCall({ pluginId, callId }).catch(() => undefined)
+  }
+  signal.addEventListener('abort', cancel, { once: true })
+  return { callId, close: () => signal.removeEventListener('abort', cancel) }
+}
+
 /** The calls carried out through a ConnectionCallService client. */
 export const createConnectionCallClient = (rpc: ConnectionCallRpc): ConnectionCallClient => ({
   call: async function* (request, options) {
-    const stream = rpc.call(
-      {
-        ...request,
-        priority: writePriority(options?.priority),
-        ...writePreferredRow(options?.preferred),
-      },
-      options?.signal === undefined ? {} : { signal: options.signal },
-    )
-    for await (const answer of stream) {
-      switch (answer.frame.case) {
-        case 'data':
-          yield answer.frame.value
-          break
-        case 'done':
-          return asValue(answer.frame.value)
-        case 'failure':
-          return asFailure(readFailure(answer.frame.value))
-        case undefined:
-          break
+    const signal = options?.signal
+    const cancellation = openCancellation(rpc, request.pluginId, signal)
+    try {
+      const stream = rpc.call(
+        {
+          ...request,
+          callId: cancellation.callId,
+          priority: writePriority(options?.priority),
+          ...writePreferredRow(options?.preferred),
+        },
+        signal === undefined ? {} : { signal },
+      )
+      for await (const answer of stream) {
+        switch (answer.frame.case) {
+          case 'data':
+            yield answer.frame.value
+            break
+          case 'done':
+            return asValue(answer.frame.value)
+          case 'failure':
+            return asFailure(readFailure(answer.frame.value))
+          case undefined:
+            break
+        }
       }
+      throw new Error('ConnectionCallService ended the stream before the call did')
+    } finally {
+      cancellation.close()
     }
-    throw new Error('ConnectionCallService ended the stream before the call did')
   },
   listRows: async (pluginId, operation) => {
     const { rows } = await rpc.listRows({ pluginId, operation })
@@ -234,8 +245,3 @@ export const createConnectionCallClient = (rpc: ConnectionCallRpc): ConnectionCa
     return options.map(({ value, title, group }) => ({ value, title, group }))
   },
 })
-
-/** The calls of the window the page is served from. */
-export const connectionCalls = createConnectionCallClient(
-  createClient(ConnectionCallService, transport),
-)

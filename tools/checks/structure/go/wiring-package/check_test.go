@@ -10,7 +10,8 @@ import (
 )
 
 // The rule rejects a package that imports a use case and a driven adapter, and accepts a driving adapter,
-// a driven adapter, a package that imports one of the two, and the exempt composition root.
+// a driven adapter, a package that imports one of the two, a package that imports two use cases of which
+// one implements a port, and the exempt composition root.
 func TestWiringPackageRule_RejectsAPackageThatBuildsUseCasesFromDrivenAdapters(t *testing.T) {
 	dir := load.WriteTreeFixture(t, map[string]string{
 		"port/noteport/noteport.go": "package noteport\n\ntype Notes interface{ Read() string }\n",
@@ -47,6 +48,16 @@ import "fixture/usecase/find"
 
 func Run(f *find.Find) {}
 `,
+		"usecase/read/read.go": "package read\n\ntype Read struct{}\n\nfunc (Read) Read() string { return \"\" }\n",
+		"internal/pair/pair.go": `package pair
+
+import (
+	"fixture/usecase/find"
+	"fixture/usecase/read"
+)
+
+func Build() *find.Find { return find.New(read.Read{}) }
+`,
 		"internal/stores/stores.go": `package stores
 
 import "fixture/adapter/store"
@@ -58,6 +69,34 @@ func Open() *store.Store { return &store.Store{} }
 	want := []string{"hub.go:1 fixture/internal/hub"}
 	if got := load.FormatFindings(found); !slices.Equal(got, want) || exempted != 1 {
 		t.Errorf("the rule rejects %v with %d exempt, want %v with 1", got, exempted, want)
+	}
+}
+
+// A port that a use case package declares and holds counts: an adapter that implements it is driven.
+func TestWiringPackageRule_ReadsAPortADeclaredByAUseCase(t *testing.T) {
+	dir := load.WriteTreeFixture(t, map[string]string{
+		"usecase/find/find.go": `package find
+
+type Cache interface{ Get() string }
+
+type Find struct{ cache Cache }
+
+func New(c Cache) *Find { return &Find{cache: c} }
+`,
+		"adapter/blob/blob.go": "package blob\n\ntype Blob struct{}\n\nfunc (Blob) Get() string { return \"\" }\n",
+		"internal/hub/hub.go": `package hub
+
+import (
+	"fixture/adapter/blob"
+	"fixture/usecase/find"
+)
+
+func Build() *find.Find { return find.New(blob.Blob{}) }
+`,
+	})
+	found, _ := getWiringPackages(load.LoadFixture(t, dir), "fixture", func(string) bool { return false })
+	if got, want := load.FormatFindings(found), []string{"hub.go:1 fixture/internal/hub"}; !slices.Equal(got, want) {
+		t.Errorf("the rule rejects %v, want %v", got, want)
 	}
 }
 
@@ -86,9 +125,9 @@ func TestNoWiringPackageExistsOutsideTheContainer(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks the modules of the workspace")
 	}
-	checkNoWiringPackageExistsOutsideTheContainer(t, load.Workspace(t))
+	checkNoWiringPackageExistsOutsideTheContainer(t, load.LoadWorkspace(t))
 }
 
 func TestMain(m *testing.M) {
-	os.Exit(load.Main(m))
+	os.Exit(load.RunTests(m))
 }

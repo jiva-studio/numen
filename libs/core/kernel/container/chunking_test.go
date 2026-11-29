@@ -14,7 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
@@ -23,36 +23,34 @@ import (
 // The sizes are part of what a chunk is kept under, and the one thing that
 // assembles a cut carries them.
 func TestTheSplitAssembledCarriesTheSizes(t *testing.T) {
-	db, err := container.OpenIndex(container.NewConfig(container.Config{
+	db, err := container.OpenIndex(container.Config{
 		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")},
-	}), t.Context())
+	}, container.NewResources(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
 
-	target := container.NewConfig(container.Config{
-		Paths: container.Paths{ServiceDir: ".numen"},
-	})
+	target := container.NewTestInstallation(container.Config{Paths: container.Paths{ServiceDir: ".numen"}}, nil)
 	target.Resources.Chunks.Set(512)
 
 	trimmed, err := container.IndexTexts(target, db, domain.Vault{ID: "v", Path: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if trimmed.Sizes != target.CutNotes().Sizes {
-		t.Errorf("cut at %+v, and the settings say %+v", trimmed.Sizes, target.CutNotes().Sizes)
+	if want := chunking.GetTextVersionRecipe(target.CutNotes().Sizes); trimmed.Recipe() != want {
+		t.Errorf("cut by %q, and the settings say %q", trimmed.Recipe(), want)
 	}
 }
 
 func TestNoBoundSplitsAtTheDefaultBound(t *testing.T) {
-	if got := (container.NewConfig(container.Config{})).CutNotes().Sizes.Limit; got != chunking.DefaultLimit {
+	if got := (container.NewTestInstallation(container.Config{}, nil)).CutNotes().Sizes.Limit; got != chunking.DefaultLimit {
 		t.Errorf("got %+v", got)
 	}
 }
 
 func TestSplitNotes_LimitFollowsTheChunkTokens(t *testing.T) {
-	target := container.NewConfig(container.Config{})
+	target := container.NewTestInstallation(container.Config{}, nil)
 	target.Resources.Chunks.Set(512)
 	if got := target.CutNotes().Sizes.Limit; got != chunking.GetCharacterBound(512) {
 		t.Errorf("cut at %d, under %d", got, chunking.GetCharacterBound(512))
@@ -63,18 +61,16 @@ func TestSplitNotes_LimitFollowsTheChunkTokens(t *testing.T) {
 // vectors for are its small ones, and each is under the input limit of the
 // model that will embed it.
 func TestANoteIsSplitAtTheSettingsSizes(t *testing.T) {
-	db, err := container.OpenIndex(container.NewConfig(container.Config{
+	db, err := container.OpenIndex(container.Config{
 		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")},
-	}), t.Context())
+	}, container.NewResources(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
 
 	const maxTokens = 8
-	target := container.NewConfig(container.Config{
-		Paths: container.Paths{ServiceDir: ".numen"},
-	})
+	target := container.NewTestInstallation(container.Config{Paths: container.Paths{ServiceDir: ".numen"}}, nil)
 	target.Resources.Chunks.Set(maxTokens)
 	v := domain.Vault{ID: "v", Path: t.TempDir()}
 
@@ -114,17 +110,15 @@ func TestANoteIsSplitAtTheSettingsSizes(t *testing.T) {
 // The vector index is built for one width, and the width is the model's.
 // Whichever entry point makes a vault searchable settles it.
 func TestMakingAVaultSearchableFitsTheVectorIndex(t *testing.T) {
-	db, err := container.OpenIndex(container.NewConfig(container.Config{
+	db, err := container.OpenIndex(container.Config{
 		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")},
-	}), t.Context())
+	}, container.NewResources(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
 
-	target := container.NewConfig(container.Config{
-		Paths: container.Paths{ServiceDir: ".numen"},
-	})
+	target := container.NewTestInstallation(container.Config{Paths: container.Paths{ServiceDir: ".numen"}}, nil)
 	v := domain.Vault{ID: "v", Path: t.TempDir()}
 
 	if _, err := container.ReadWholeVault(target, t.Context(), db, sourcefake.Wrap(wide{384}), v); err != nil {
@@ -135,7 +129,7 @@ func TestMakingAVaultSearchableFitsTheVectorIndex(t *testing.T) {
 	if _, err := container.ReadWholeVault(target, t.Context(), db, sourcefake.Wrap(wide{0}), v); err != nil {
 		t.Fatalf("a source that has not described itself gave %v", err)
 	}
-	if err := db.FitVectors(t.Context(), 0, wide{0}.Describe().Recipe()); err == nil || !strings.Contains(err.Error(), "not a vector") {
+	if err := db.VectorIndex().FitVectors(t.Context(), 0, wide{0}.Describe().Recipe()); err == nil || !strings.Contains(err.Error(), "not a vector") {
 		t.Fatalf("the index fitted to no width gave %v", err)
 	}
 }
@@ -151,7 +145,7 @@ func (wide) Embed(context.Context, []string) ([][]float32, error) { return nil, 
 
 func (wide) Close() error { return nil }
 
-// Nothing outside this package builds a filetext.Index of its own, and no
+// Nothing outside this package builds a indexing.Index of its own, and no
 // package but usecase/note, which owns the cutting, builds a chunking.Sizes or a
 // chunking.Legibility. They decide what a chunk is kept under, and a second
 // assembly is a second answer for one settings file.
@@ -195,8 +189,8 @@ func TestNothingElseAssemblesASplit(t *testing.T) {
 				return true
 			}
 			switch {
-			case pkg.Name == "filetext" && named.Sel.Name == "Index" &&
-				!isWithin(path, "usecase/filetext"):
+			case pkg.Name == "indexing" && named.Sel.Name == "Index" &&
+				!isWithin(path, "usecase/indexing"):
 				constructed = append(constructed, path)
 			case pkg.Name == "chunking" && (named.Sel.Name == "Sizes" || named.Sel.Name == "Legibility") &&
 				!isWithin(path, "usecase/note"):

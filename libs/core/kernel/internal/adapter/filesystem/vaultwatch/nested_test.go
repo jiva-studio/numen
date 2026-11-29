@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
 )
@@ -14,7 +14,7 @@ import (
 func stopFileWatch(t *testing.T, hub *watchhub.Hub, path string) {
 	t.Helper()
 	ctx, stop := context.WithCancel(t.Context())
-	moved, err := vaultwatch.Watcher{Hub: hub}.File(ctx, path)
+	moved, err := vaultwatch.Watcher{Hub: hub}.WatchFile(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func nextAfterFixture(next func() []string) []string {
 
 // A file followed inside the vault and released leaves the vault followed.
 func TestAVaultIsFollowedAfterAWatchInsideItStops(t *testing.T) {
-	root := vaultfixture.CreateVault(t, getNestedFixture(), nil)
+	root := vaulttest.CreateVault(t, getNestedFixture(), nil)
 	// The two watches go through one hub, as every watch of one container does.
 	hub := watchhub.NewHub()
 	next := watchVault(t, hub, root)
@@ -53,11 +53,11 @@ func TestAVaultIsFollowedAfterAWatchInsideItStops(t *testing.T) {
 
 // A file followed inside the vault before the vault was, and released after, leaves the vault followed.
 func TestAVaultIsFollowedAfterAnEarlierWatchInsideItStops(t *testing.T) {
-	root := vaultfixture.CreateVault(t, getNestedFixture(), nil)
+	root := vaulttest.CreateVault(t, getNestedFixture(), nil)
 	// The two watches go through one hub, as every watch of one container does.
 	hub := watchhub.NewHub()
 	ctx, stop := context.WithCancel(t.Context())
-	moved, err := vaultwatch.Watcher{Hub: hub}.File(ctx, filepath.Join(root, "settings", "numen.json"))
+	moved, err := vaultwatch.Watcher{Hub: hub}.WatchFile(ctx, filepath.Join(root, "settings", "numen.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

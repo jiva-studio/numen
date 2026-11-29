@@ -2,6 +2,8 @@ package connectioncall_test
 
 import (
 	"context"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -9,8 +11,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connectioncall"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
@@ -41,9 +43,9 @@ func (s *scriptedCalls) Call(_ context.Context, pluginID string, request modelca
 
 func newClient(t *testing.T, calls *scriptedCalls, options ...connect.ClientOption) numenv1connect.ConnectionCallServiceClient {
 	t.Helper()
-	service := connectioncall.NewService(nil, nil)
+	service := connectioncall.NewService(nil, nil, searchcancel.NewSearches(testsupport.GetMachine()))
 	if calls != nil {
-		service = connectioncall.NewService(calls, calls)
+		service = connectioncall.NewHandler(calls, calls, searchcancel.NewSearches(testsupport.GetMachine()))
 	}
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewConnectionCallServiceHandler(service))
@@ -98,11 +100,11 @@ func TestACallStreamsTheFramesThroughTheRowsOfThePluginTheRequestNames(t *testin
 func TestACallTheCoreCouldNotServeEndsWithAFailureFrame(t *testing.T) {
 	for name, want := range map[string]struct {
 		err  error
-		code v1.CallErrorCode
+		code v1.ErrorCode
 	}{
-		"no row":    {connection.ErrNoConnection, v1.CallErrorCode_CALL_ERROR_CODE_NO_CONNECTION},
-		"every row": {&connection.AllFailedError{Failures: []connection.Failure{{ConnectionName: "Ollama", Reason: "unavailable"}}}, v1.CallErrorCode_CALL_ERROR_CODE_ALL_FAILED},
-		"a stop":    {&connection.StoppedError{ConnectionName: "OpenRouter", Reason: "invalid request"}, v1.CallErrorCode_CALL_ERROR_CODE_STOPPED},
+		"no row":    {connection.ErrNoConnection, v1.ErrorCode_ERROR_CODE_NO_CONNECTION},
+		"every row": {&connection.AllFailedError{Failures: []connection.Failure{{ConnectionName: "Ollama", Reason: "unavailable"}}}, v1.ErrorCode_ERROR_CODE_ALL_FAILED},
+		"a stop":    {&connection.StoppedError{ConnectionName: "OpenRouter", Reason: "invalid request"}, v1.ErrorCode_ERROR_CODE_STOPPED},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := call(t, newClient(t, &scriptedCalls{err: want.err}), connect.NewRequest(&v1.ConnectionCallServiceCallRequest{Operation: "llm.complete"}))
@@ -159,7 +161,7 @@ func TestACallCarriesThePreferredRowOfTheRequest(t *testing.T) {
 
 	_, err := call(t, client, connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
 		PluginId: "md.numen.views.agent.chat", Operation: "acp.task",
-		Preferred: &v1.PreferredRow{ConnectionId: "c-claude", Options: map[string]string{"model": "opus"}},
+		PreferredRow: &v1.PreferredRow{ConnectionId: "c-claude", Options: map[string]string{"model": "opus"}},
 	}))
 
 	preferred := calls.request.Preferred
@@ -235,5 +237,43 @@ func TestAListingThatCarriesAPluginTokenIsRefused(t *testing.T) {
 
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("err = %v, want permission denied", err)
+	}
+}
+
+// blockingCalls holds a call open until its context ends.
+type blockingCalls struct {
+	scriptedCalls
+	started chan struct{}
+}
+
+func (b *blockingCalls) Call(ctx context.Context, _ string, _ modelcall.Request, _ modelcall.Send) ([]byte, error) {
+	close(b.started)
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestCancelCallEndsTheRunningCallOfThePluginWithTheId(t *testing.T) {
+	calls := &blockingCalls{started: make(chan struct{})}
+	service := connectioncall.NewHandler(calls, calls, searchcancel.NewSearches(testsupport.GetMachine()))
+	mux := http.NewServeMux()
+	mux.Handle(numenv1connect.NewConnectionCallServiceHandler(service))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	client := numenv1connect.NewConnectionCallServiceClient(server.Client(), server.URL)
+	ended := make(chan error, 1)
+	go func() {
+		_, err := call(t, client, connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
+			PluginId: "md.numen.views.agent.chat", Operation: "acp.task", CallId: "call-1",
+		}))
+		ended <- err
+	}()
+	<-calls.started
+
+	if _, err := client.CancelCall(t.Context(), connect.NewRequest(&v1.CancelCallRequest{PluginId: "md.numen.views.agent.chat", CallId: "call-1"})); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := <-ended; connect.CodeOf(err) != connect.CodeCanceled {
+		t.Errorf("the call ended with %v, want canceled", err)
 	}
 }

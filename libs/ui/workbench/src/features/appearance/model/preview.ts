@@ -6,12 +6,10 @@
  * A theme and a half are applied as soon as the keyboard is on their row. A size is applied once the
  * keyboard has rested on its row for HELD.
  */
-import type { Caught } from '@numen/ui'
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { getFailureText, type AppearanceWriter, type Mode, type Sizes } from '../lib/appearance'
-import { HELD, onto } from '../lib/appearanceValues'
-import type { ScaleKind } from '../lib/appearanceValues'
+import { HELD, replaceSize, type ScaleKind } from '../lib/appearanceValues'
 
 /** What previewing reads, and what it applies. */
 export interface PreviewDeps {
@@ -39,26 +37,26 @@ export function createAppearancePreview(on: PreviewDeps) {
   const shownHalf = computed<Mode>(() => half.value || mode.value)
   const sized = computed<Sizes>(() => {
     const previewed = pendingSize.value
-    return previewed ? onto(settings.value, previewed.which, previewed.size) : settings.value
+    return previewed ? replaceSize(settings.value, previewed.which, previewed.size) : settings.value
   })
 
   const apply = () => {
-    applyTheme(current.value, shownHalf.value).catch((error: Caught) =>
+    applyTheme(current.value, shownHalf.value).catch((error: unknown) =>
       write(getFailureText(error), 'error'),
     )
   }
 
-  const previewTheme = (name: string) => {
+  const showThemePreview = (name: string) => {
     theme.value = name
     apply()
   }
 
-  const previewMode = (value: Mode) => {
+  const showModePreview = (value: Mode) => {
     half.value = value
     apply()
   }
 
-  const previewSize = (which: ScaleKind, size: number) => {
+  const showSizePreview = (which: ScaleKind, size: number) => {
     clearTimeout(hold)
     hold = setTimeout(() => (pendingSize.value = { which, size }), HELD)
   }
@@ -81,7 +79,7 @@ export function createAppearancePreview(on: PreviewDeps) {
 
   return {
     display: { current, half: shownHalf, sized },
-    keyboard: { previewTheme, previewMode, previewSize },
+    keyboard: { showThemePreview, showModePreview, showSizePreview },
     clear,
     restore,
     close,

@@ -10,9 +10,8 @@ import {
   type MessageWriter,
   type PathRename,
   type TabKindRegistration,
-  type Caught,
 } from '@numen/plugin-sdk'
-import { getMarkOf } from '../../lib/buffer/words'
+import { getMarkOf } from '../../lib/buffer/state'
 import { openNotes } from '../buffer/notes'
 import { WORDS as words } from '../../../words'
 import {
@@ -46,7 +45,7 @@ function createCardModelTabItem(
     fields: CardModelFields
     state: CardModelState
     closeTab: (id: string) => void
-    reportFailure: (error: Caught) => void
+    reportFailure: (error: unknown) => void
   },
 ): CardModelTabState {
   const { store, fields, state, closeTab, reportFailure } = deps
@@ -126,7 +125,7 @@ function createCardModelKindDefinition(deps: {
     },
     // The tab state holds no resource beyond the buffer store.
     onDestroy: () => undefined,
-    isAsking: (one) => store.stale(one.id) !== null,
+    isAsking: (one) => store.findConflict(one.id) !== null,
     flushPending: (one) => store.flushPending(one.id),
     createFile: (folder, name) => cards.createCardModel(name, folder, [words.newField]),
   }
@@ -136,7 +135,7 @@ function createCardModelKindDefinition(deps: {
 export function createCardModelTabs(cards: Cards, options: CardModelTabsOptions) {
   // Messages are dropped when the caller supplies no writer.
   const { buffers, closeTab, writeMessage = () => undefined, component } = options
-  const reportFailure = (error: Caught): void => writeMessage(formatErrorMessage(error), 'error')
+  const reportFailure = (error: unknown): void => writeMessage(formatErrorMessage(error), 'error')
   const state = createCardModelState()
   const wire = createCardModelWire(cards, state, writeMessage)
   const store = openNotes({ read: wire.read, write: wire.write })

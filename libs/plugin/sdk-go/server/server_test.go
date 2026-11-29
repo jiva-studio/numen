@@ -12,13 +12,14 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 type bearerAuthInterceptor struct {
@@ -105,22 +106,16 @@ func TestServerLifecycleRPC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Ping failed: %v", err)
 	}
-	if pingResp.Msg.GetStatus() != "ok" {
-		t.Errorf("status = %q, want 'ok'", pingResp.Msg.GetStatus())
-	}
-	if got := pingResp.Msg.GetProtocol(); got != ProtocolVersion {
-		t.Errorf("protocol = %d, want %d", got, ProtocolVersion)
+	if got := pingResp.Msg.GetProtocol(); got != ProtocolVersion || ProtocolVersion != 1 {
+		t.Errorf("protocol = %d, want %d (1)", got, ProtocolVersion)
 	}
 
 	// 2. Configure
-	confResp, err := client.Configure(ctx, connect.NewRequest(&v1.ConfigureRequest{
+	_, err = client.Configure(ctx, connect.NewRequest(&v1.ConfigureRequest{
 		Values: map[string]string{"theme": "dark", "zoom": "120"},
 	}))
 	if err != nil {
 		t.Fatalf("Configure failed: %v", err)
-	}
-	if !confResp.Msg.GetSuccess() {
-		t.Errorf("Configure success = false, want true")
 	}
 
 	configureMu.Lock()
@@ -147,12 +142,9 @@ func TestServerLifecycleRPC(t *testing.T) {
 	}
 
 	// 4. Shutdown
-	shutResp, err := client.Shutdown(ctx, connect.NewRequest(&v1.ShutdownRequest{}))
+	_, err = client.Shutdown(ctx, connect.NewRequest(&v1.ShutdownRequest{}))
 	if err != nil {
 		t.Fatalf("Shutdown failed: %v", err)
-	}
-	if !shutResp.Msg.GetSuccess() {
-		t.Errorf("Shutdown success = false, want true")
 	}
 
 	select {
@@ -215,12 +207,9 @@ func TestAuthInterceptor(t *testing.T) {
 		baseURL,
 		connect.WithInterceptors(&bearerAuthInterceptor{token: testToken}),
 	)
-	resp, err := validClient.Ping(ctx, connect.NewRequest(&v1.PingRequest{}))
+	_, err = validClient.Ping(ctx, connect.NewRequest(&v1.PingRequest{}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
-	}
-	if resp.Msg.GetStatus() != "ok" {
-		t.Errorf("status = %q, want 'ok'", resp.Msg.GetStatus())
 	}
 }
 
@@ -229,6 +218,7 @@ func TestServerStdinEOFShutdown(t *testing.T) {
 
 	s := New(
 		withPort(0),
+		withToken("stdin-token"),
 		withStdout(io.Discard),
 		withStdin(stdinReader),
 	)
@@ -241,10 +231,6 @@ func TestServerStdinEOFShutdown(t *testing.T) {
 	go func() {
 		serveErrCh <- s.Serve()
 	}()
-
-	if _, err := io.WriteString(stdinWriter, "stdin-token\n"); err != nil {
-		t.Fatalf("write token to stdin: %v", err)
-	}
 
 	// Closing writer sends EOF to stdin reader
 	if err := stdinWriter.Close(); err != nil {
@@ -304,25 +290,25 @@ func TestLifecycleUnitMethods(t *testing.T) {
 
 	// Ping
 	pingResp, err := handler.Ping(ctx, connect.NewRequest(&v1.PingRequest{}))
-	if err != nil || pingResp.Msg.GetStatus() != "ok" {
+	if err != nil || pingResp.Msg.GetProtocol() != ProtocolVersion {
 		t.Fatalf("Ping failed: %v, %v", pingResp, err)
 	}
 
 	// Configure
-	confResp, err := handler.Configure(ctx, connect.NewRequest(&v1.ConfigureRequest{
+	_, err = handler.Configure(ctx, connect.NewRequest(&v1.ConfigureRequest{
 		Values: map[string]string{"foo": "bar"},
 	}))
-	if err != nil || !confResp.Msg.GetSuccess() {
-		t.Fatalf("Configure failed: %v, %v", confResp, err)
+	if err != nil {
+		t.Fatalf("Configure failed: %v", err)
 	}
 	if updated["foo"] != "bar" {
 		t.Fatalf("updated[foo] = %q, want bar", updated["foo"])
 	}
 
 	// Shutdown
-	shutResp, err := handler.Shutdown(ctx, connect.NewRequest(&v1.ShutdownRequest{}))
-	if err != nil || !shutResp.Msg.GetSuccess() {
-		t.Fatalf("Shutdown failed: %v, %v", shutResp, err)
+	_, err = handler.Shutdown(ctx, connect.NewRequest(&v1.ShutdownRequest{}))
+	if err != nil {
+		t.Fatalf("Shutdown failed: %v", err)
 	}
 
 	select {
@@ -453,12 +439,9 @@ func TestServerAnswersHTTP1AndUnencryptedHTTP2(t *testing.T) {
 			fmt.Sprintf("http://127.0.0.1:%d", port),
 			connect.WithInterceptors(&bearerAuthInterceptor{token: testToken}),
 		)
-		resp, err := client.Ping(t.Context(), connect.NewRequest(&v1.PingRequest{}))
+		_, err := client.Ping(t.Context(), connect.NewRequest(&v1.PingRequest{}))
 		if err != nil {
 			t.Fatalf("Ping over HTTP/%d failed: %v", want, err)
-		}
-		if resp.Msg.GetStatus() != "ok" {
-			t.Errorf("Ping over HTTP/%d status = %q, want ok", want, resp.Msg.GetStatus())
 		}
 		recorder.mu.Lock()
 		if len(recorder.majors) != 1 || recorder.majors[0] != want {
@@ -472,7 +455,7 @@ func TestServerAnswersHTTP1AndUnencryptedHTTP2(t *testing.T) {
 func TestServerRunsItsClosersWhenServeReturns(t *testing.T) {
 	s := New(withPort(0), withToken("closer-token"), withStdout(io.Discard), withStdin(nil))
 	closed := 0
-	s.OnClose(func() error { closed++; return nil })
+	s.AddCloser(func() error { closed++; return nil })
 	if _, err := s.Listen(); err != nil {
 		t.Fatalf("Listen failed: %v", err)
 	}
@@ -522,16 +505,17 @@ func TestRunServesAndTerminatesCleanly(t *testing.T) {
 	var errBuf bytes.Buffer
 	code := run(&errBuf, func(*Server) error {
 		return nil
-	}, withPort(0), withStdout(io.Discard), withStdin(strings.NewReader("clean-token\n")), withSignals())
+	}, withPort(0), withStdout(io.Discard), withToken("clean-token"), withStdin(strings.NewReader("")), withSignals())
 	if code != 0 {
 		t.Fatalf("exit code %d (%s), want 0", code, errBuf.String())
 	}
 }
 
-// A server reads its auth token from stdin when no token is configured.
-func TestServerReadsTokenFromStdin(t *testing.T) {
+// A server reads its auth token from the environment when no token is configured.
+func TestServerReadsTokenFromEnvironment(t *testing.T) {
 	stdinReader, stdinWriter := io.Pipe()
-	token := "stdin-secret-token"
+	token := "env-secret-token"
+	t.Setenv(hostcall.PluginTokenEnv, token)
 	s := New(
 		withPort(0),
 		withStdout(io.Discard),
@@ -548,9 +532,6 @@ func TestServerReadsTokenFromStdin(t *testing.T) {
 		serveErrCh <- s.Serve()
 	}()
 
-	if _, err := io.WriteString(stdinWriter, token+"\n"); err != nil {
-		t.Fatalf("write token: %v", err)
-	}
 	defer func() {
 		if err := stdinWriter.Close(); err != nil {
 			t.Error(err)
@@ -564,37 +545,24 @@ func TestServerReadsTokenFromStdin(t *testing.T) {
 		fmt.Sprintf("http://127.0.0.1:%d", port),
 		connect.WithInterceptors(&bearerAuthInterceptor{token: token}),
 	)
-	resp, err := client.Ping(t.Context(), connect.NewRequest(&v1.PingRequest{}))
+	_, err = client.Ping(t.Context(), connect.NewRequest(&v1.PingRequest{}))
 	if err != nil {
 		t.Fatalf("Ping: %v", err)
-	}
-	if resp.Msg.GetStatus() != "ok" {
-		t.Errorf("status = %q, want 'ok'", resp.Msg.GetStatus())
-	}
-	if got := os.Getenv(tokenVar); got != token {
-		t.Errorf("os.Getenv(%s) = %q, want %q", tokenVar, got, token)
 	}
 }
 
 // A server fails to start when the auth token is empty.
 func TestServerRejectsEmptyToken(t *testing.T) {
+	t.Setenv(hostcall.PluginTokenEnv, "")
 	s := New(
 		withPort(0),
 		withStdout(io.Discard),
 		withStdin(nil),
 	)
 	if err := s.Serve(); err == nil || !strings.Contains(err.Error(), "empty auth token") {
-		t.Fatalf("Serve with nil stdin = %v, want empty auth token", err)
+		t.Fatalf("Serve with no token = %v, want empty auth token", err)
 	}
 
-	s2 := New(
-		withPort(0),
-		withStdout(io.Discard),
-		withStdin(strings.NewReader("   \n")),
-	)
-	if err := s2.Serve(); err == nil || !strings.Contains(err.Error(), "empty auth token") {
-		t.Fatalf("Serve with whitespace stdin = %v, want empty auth token", err)
-	}
 }
 
 func waitServe(t *testing.T, serveErrCh <-chan error) {
@@ -610,14 +578,6 @@ var errWriteFailed = errors.New("write failed")
 
 func (errWriter) Write([]byte) (int, error) {
 	return 0, errWriteFailed
-}
-
-type errReader struct{}
-
-var errReadFailed = errors.New("read failed")
-
-func (errReader) Read([]byte) (int, error) {
-	return 0, errReadFailed
 }
 
 type multiStepStdinReader struct {
@@ -657,21 +617,6 @@ func (l *closeErrListener) Accept() (net.Conn, error) {
 	return l.Listener.Accept()
 }
 
-type stepTokenReader struct {
-	step int
-}
-
-func (r *stepTokenReader) Read(p []byte) (int, error) {
-	r.step++
-	switch r.step {
-	case 1:
-		p[0] = 'x'
-		return 1, nil
-	default:
-		return 0, io.EOF
-	}
-}
-
 type bufSizeReader struct {
 	sizes chan int
 }
@@ -681,19 +626,12 @@ func (r *bufSizeReader) Read(p []byte) (int, error) {
 	return 0, io.EOF
 }
 
-func TestAuthInterceptor_EdgeCases(t *testing.T) {
-	emptyAuth := NewAuthInterceptor("")
-	if err := emptyAuth.checkToken(http.Header{"Authorization": {"Bearer "}}); err == nil {
-		t.Fatal("expected error for empty configured token even with Bearer header")
+func TestHasBearerToken_EdgeCases(t *testing.T) {
+	if HasBearerToken(http.Header{"Authorization": {"Bearer "}}, "") {
+		t.Fatal("expected no match for an empty configured token even with a Bearer header")
 	}
-	if !emptyAuth.mu.TryLock() {
-		t.Fatal("RUnlock was not called")
-	}
-	emptyAuth.mu.Unlock()
-
-	auth := NewAuthInterceptor("secret")
-	if err := auth.checkToken(http.Header{"Authorization": {"secret"}}); err == nil {
-		t.Fatal("expected error when Authorization header lacks Bearer prefix")
+	if HasBearerToken(http.Header{"Authorization": {"secret"}}, "secret") {
+		t.Fatal("expected no match when the Authorization header lacks the Bearer prefix")
 	}
 }
 
@@ -704,17 +642,29 @@ func TestLifecycleServer_EdgeCases(t *testing.T) {
 			return errors.New("shutdown hook error")
 		}),
 	)
-	if _, err := ls.ApplyConfig(t.Context(), map[string]string{"k1": "v1"}); err != nil {
-		t.Fatal(err)
+	if ok, err := ls.ApplyConfig(t.Context(), map[string]string{"k1": "v1"}); err != nil || !ok {
+		t.Fatalf("ApplyConfig = %v, %v, want true, nil", ok, err)
 	}
-	if _, err := ls.ApplyConfig(t.Context(), map[string]string{"k2": "v2"}); err != nil {
-		t.Fatal(err)
+	if ok, err := ls.ApplyConfig(t.Context(), map[string]string{"k2": "v2"}); err != nil || !ok {
+		t.Fatalf("ApplyConfig = %v, %v, want true, nil", ok, err)
 	}
 	if v, ok := ls.GetConfig("k1"); !ok || v != "v1" {
 		t.Fatalf("expected k1=v1 to be preserved across configure calls, got %q %v", v, ok)
 	}
 	if ok, err := ls.RequestShutdown(t.Context()); ok || err == nil || err.Error() != "shutdown hook error" {
 		t.Fatalf("expected shutdown hook error, got ok=%v err=%v", ok, err)
+	}
+	handler := lifecycleHandler{state: ls}
+	if _, err := handler.Shutdown(t.Context(), connect.NewRequest(&v1.ShutdownRequest{})); connect.CodeOf(err) != connect.CodeInternal {
+		t.Fatalf("expected CodeInternal on shutdown hook error, got %v", err)
+	}
+	cfgErr := errors.New("bad config")
+	ls.SetConfigure(func(context.Context, map[string]string) error { return cfgErr })
+	if ok, err := ls.ApplyConfig(t.Context(), map[string]string{"k3": "v3"}); ok || !errors.Is(err, cfgErr) {
+		t.Fatalf("ApplyConfig with error = %v, %v", ok, err)
+	}
+	if _, err := handler.Configure(t.Context(), connect.NewRequest(&v1.ConfigureRequest{})); !errors.Is(err, cfgErr) {
+		t.Fatalf("Configure handler with error = %v, want %v", err, cfgErr)
 	}
 
 	var zeroLS LifecycleServer
@@ -760,6 +710,17 @@ func TestParseDefaultFlagsAndOptions(t *testing.T) {
 	t.Setenv("NUMEN_PLUGIN_PORT", "not-a-number")
 	if got := readEnvPort(); got != 0 {
 		t.Fatalf("readEnvPort invalid = %d, want 0", got)
+	}
+	t.Setenv("NUMEN_PLUGIN_PORT", "99999999999999999999")
+	if got := readEnvPort(); got != 0 {
+		t.Fatalf("readEnvPort out of range = %d, want 0", got)
+	}
+
+	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
+	flag.CommandLine.String("port", "", "port as text")
+	os.Args = []string{"test", "-port=99999999999999999999"}
+	if got := readFlagPort(); got != 0 {
+		t.Fatalf("readFlagPort out of range = %d, want 0", got)
 	}
 
 	s := New(withPort(8123), withSignals(os.Interrupt))
@@ -836,7 +797,7 @@ func TestServerListenServeAndHelpers(t *testing.T) {
 
 	// ServeContext with OnClose returning error
 	sCloserErr := New(withPort(0), withToken("tok"), withStdout(nil), withStdin(nil), withSignals())
-	sCloserErr.OnClose(func() error { return errors.New("closer boom") })
+	sCloserErr.AddCloser(func() error { return errors.New("closer boom") })
 	if err := sCloserErr.ServeContext(ctx); err == nil || !strings.Contains(err.Error(), "closer boom") {
 		t.Fatalf("expected closer boom from ServeContext, got %v", err)
 	}
@@ -887,22 +848,6 @@ func TestServerListenServeAndHelpers(t *testing.T) {
 		t.Fatalf("expected serveHTTP to close errs channel, got %v", err)
 	}
 
-	// authenticate edge cases
-	sTokenStdin := New(withToken("preset"), withStdin(strings.NewReader("stdin-tok\n")))
-	if err := sTokenStdin.authenticate(); err != nil || sTokenStdin.token != "preset" {
-		t.Fatalf("expected preset token to be kept, got %q err=%v", sTokenStdin.token, err)
-	}
-
-	sReadErr := New(withStdin(errReader{}))
-	if err := sReadErr.authenticate(); !errors.Is(err, errReadFailed) {
-		t.Fatalf("expected wrapped read auth token error, got %v", err)
-	}
-
-	sBadEnv := New(withToken("bad\x00token"), withStdin(nil))
-	if err := sBadEnv.authenticate(); !errors.Is(err, syscall.EINVAL) {
-		t.Fatalf("expected wrapped EINVAL setenv error for NUL byte token, got %v", err)
-	}
-
 	// watchStdin edge cases
 	sNilStdin := New(withStdin(nil))
 	if sNilStdin.watchStdin() == nil {
@@ -924,14 +869,5 @@ func TestServerListenServeAndHelpers(t *testing.T) {
 	<-sStepEOF.watchStdin()
 	if stepReader.step != 2 {
 		t.Fatalf("watchStdin step = %d, want 2", stepReader.step)
-	}
-
-	// readTokenLine edge cases
-	tok, err := readTokenLine(&stepTokenReader{})
-	if err != nil || tok != "x" {
-		t.Fatalf("readTokenLine stepTokenReader = %q, %v; want 'x', nil", tok, err)
-	}
-	if _, err := readTokenLine(errReader{}); err == nil {
-		t.Fatal("expected error from readTokenLine with errReader")
 	}
 }

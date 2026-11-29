@@ -3,20 +3,21 @@ package note_test
 import (
 	"context"
 	"errors"
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
-	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -25,7 +26,7 @@ import (
 // changeFixture is a vault that can be both queried and written to, with the index
 // kept current as a real caller would keep it.
 type changeFixture struct {
-	db    *container.Index
+	db    *index.DB
 	vault domain.Vault
 	index func(ctx context.Context, v domain.Vault, paths []string) error
 }
@@ -33,8 +34,12 @@ type changeFixture struct {
 func openChangeFixture(t *testing.T, notes map[string]string) changeFixture {
 	t.Helper()
 	db, v := newIndexedVault(t, notes)
-	refresh := vaults.NewRefresh(
-		vaultreader.Readers{}, db.Vaults(), db.Notes(), db.Sources(), db.Sources(), testsupport.NewClock())
+	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
+		Readers: vaultreader.Readers{}, Vaults: db.Vaults(), Notes: db.Notes(),
+		Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.NewClock(),
+		Ledger: indexing.NewLedger(),
+	})
+
 	return changeFixture{
 		db:    db,
 		vault: v,
@@ -50,7 +55,7 @@ func (c changeFixture) search() search.Search {
 }
 
 func (c changeFixture) create() note.Create {
-	return note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), c.index, testsupport.NewClock(), note.OpenGate{})
+	return note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), c.index, testsupport.NewClock(), nil)
 }
 
 func (c changeFixture) moveDeps() note.MoveDeps {
@@ -65,7 +70,7 @@ func (c changeFixture) move() note.Move { return note.NewMove(c.moveDeps()) }
 func (c changeFixture) remove() note.Remove {
 	return note.NewRemove(
 		vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), c.db.Sources(), c.db.Sources(), c.index,
-		note.OpenGate{},
+		nil,
 	)
 }
 
@@ -108,7 +113,7 @@ func TestACreatedNoteIsNamedAfterItsTitleAndFoundByIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(found) != 1 || found[0].Source != created.Path {
+	if len(found) != 1 || found[0].Path != created.Path {
 		t.Errorf("the new note is not searchable yet: %v", found)
 	}
 }
@@ -208,7 +213,7 @@ func TestRenamingTheFileOfATitledNotePreservesTheTitleAlone(t *testing.T) {
 	if got := c.title(t, "physics/Old.md"); got != "Entropy" {
 		t.Errorf("the vault shows the note as %q, and the file says Entropy", got)
 	}
-	named, err := c.db.NoteQueries().GetNamedPaths(t.Context(), c.vault.ID, "Entropy")
+	named, err := c.db.NoteQueries().ListNamedPaths(t.Context(), c.vault.ID, "Entropy")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +250,7 @@ func TestRenamingTheFileOfAnUntitledNoteNamesItByItsNewFilename(t *testing.T) {
 
 	// The note answers to the name it is filed under now, wherever a link
 	// naming it is written.
-	named, err := c.db.NoteQueries().GetNamedPaths(t.Context(), c.vault.ID, "Entropy")
+	named, err := c.db.NoteQueries().ListNamedPaths(t.Context(), c.vault.ID, "Entropy")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -435,7 +440,7 @@ func TestPointingANoteAtAPlaceBelowATypeReplacesTheEntryItHad(t *testing.T) {
 			"  - to: Grammar\n    role: parent\n---\n# Roots\n",
 	})
 
-	pos, err := c.newEditLinks().PointAt(t.Context(), c.vault, "Roots.md", note.LinkPoint{Of: "preset",
+	pos, err := c.newEditLinks().SetLink(t.Context(), c.vault, "Roots.md", note.LinkPoint{Of: "preset",
 		To: domain.Address{Scheme: domain.SchemeName, Value: "Slow"}, Role: domain.RoleRef})
 	if err != nil {
 		t.Fatal(err)
@@ -503,7 +508,7 @@ func TestWrite_RejectsStaleEdit(t *testing.T) {
 	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
 	writing := note.NewWrite(
 		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(),
-		note.OpenGate{},
+		nil,
 	)
 
 	reader, err := (vaultreader.Readers{}).Open(c.vault)
@@ -537,7 +542,7 @@ func TestAWriteFollowsAWriteWithNoReadBetween(t *testing.T) {
 	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
 	writing := note.NewWrite(
 		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(),
-		note.OpenGate{},
+		nil,
 	)
 
 	reader, err := (vaultreader.Readers{}).Open(c.vault)
@@ -548,6 +553,7 @@ func TestAWriteFollowsAWriteWithNoReadBetween(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	read.Hash = domain.HashContent([]byte("# Entropy\n"))
 
 	pos, err := writing.Execute(t.Context(), c.vault, "Entropy.md", "# Entropy\n\nOne.\n", read)
 	if err != nil {

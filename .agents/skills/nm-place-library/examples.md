@@ -42,7 +42,7 @@ Pattern for a domain view: the library defines its own view-model and takes it b
 
 ## Window chrome in the shell: the palette
 
-`libs/ui/workbench/src/features/palette/` is a slice with `ui/`, `model/`, `lib/`, `fixtures/`, `types.ts` and `index.ts`. It takes `PaletteItem`s and `PaletteGroup`s and emits identifiers; `src/index.ts` exports `Palette`, `commandKeyChord` and the types. It builds on `@numen/ui` (`keyChord`, `stepTo`, `Spinner`, `runInBackground`) and imports no wire type. The window supplies the commands and runs what the palette returns.
+`libs/ui/workbench/src/features/palette/` is a slice with `ui/`, `model/`, `lib/`, `fixtures/`, `types.ts` and `index.ts`. It takes `PaletteItem`s and `PaletteGroup`s and emits identifiers; `src/index.ts` exports `Palette`, `getCommandKeyChord` and the types. It builds on `@numen/ui` (`getKeyChord`, `stepTo`, `Spinner`, `runInBackground`) and imports no wire type. The window supplies the commands and runs what the palette returns.
 
 ## Where the code in `main` differs from the target
 
@@ -51,4 +51,4 @@ The code below does not follow the target. It is not a model.
 - Doc comments in `libs/ui/components/src/index.ts` name domain things: a "moment of a recording" for `clock`, a "manifest" for `NamedIcon`, "both windows" for the number formatters. The exports are general; the comments name their first consumer.
 - `libs/ui/workbench/src/features/welcome` exposes `VaultRow` and `getVaultForKey`; the shell's other slices (workspace, palette, notices, window frame) are chrome.
 - `Menu.types.ts:16` takes `clock?: () => number` while `Tree.types.ts:15` takes `clock?: Clock`. The target is `Clock`.
-- `libs/core/client/src/clients.ts:44-50` creates clients at import time on the shared transport (`export const vault = createVaultClient()`), and `errors/codes.ts:19` words a code with the domain term "vault". The target is a client created from a transport parameter, and sentences stated once as data.
+- `libs/core/client/src/errors/codes.ts:19` words a code with the domain term "vault". The target is sentences stated once as data. Clients are created from a transport parameter (`create*Client(transport)`); no client is created at import time.

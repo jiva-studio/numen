@@ -10,10 +10,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
@@ -28,7 +28,7 @@ type recordingSearch struct {
 	queries []plugin.SimilarityQuery
 	floors  []float64
 
-	passageQueries []plugin.PassageQuery
+	textQueries []plugin.SearchResultQuery
 }
 
 func (s *recordingSearch) GetEmbeddingState(_ context.Context, v domain.Vault) (plugin.EmbeddingState, error) {
@@ -57,7 +57,7 @@ func (s *recordingSearch) SampleSimilarities(_ context.Context, v domain.Vault, 
 	s.vaults = append(s.vaults, v.ID)
 	s.recipes = append(s.recipes, recipe)
 	s.queries = append(s.queries, queries...)
-	return plugin.SimilaritySample{PassageCount: 3, SourceCount: 2, Rows: [][]float64{{0.25, 0.5}, nil}}, s.err
+	return plugin.SimilaritySample{ChunkCount: 3, SourceCount: 2, Rows: [][]float64{{0.25, 0.5}, nil}}, s.err
 }
 
 func (s *recordingSearch) GetBestSimilarity(context.Context, domain.Vault, string, []float32) (float64, error) {
@@ -80,10 +80,20 @@ func newSearchClient(t *testing.T, fakeCallers *callers, token string) numenv1co
 	t.Helper()
 	endpoint := &Endpoint{callers: fakeCallers.asCallers()}
 	mux := http.NewServeMux()
-	mux.Handle(numenv1connect.NewHostSearchServiceHandler(&searchEndpoint{endpoint: endpoint}))
+	mux.Handle(numenv1connect.NewHostSearchServiceHandler(&searchEndpoint{endpoint: endpoint}, endpoint.newPermissionOption()))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
-	return numenv1connect.NewHostSearchServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.AuthInterceptor(token)))
+	return numenv1connect.NewHostSearchServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor(token)))
+}
+
+func newTextSearchClient(t *testing.T, fakeCallers *callers, token string) numenv1connect.SearchServiceClient {
+	t.Helper()
+	endpoint := &Endpoint{callers: fakeCallers.asCallers()}
+	mux := http.NewServeMux()
+	mux.Handle(numenv1connect.NewSearchServiceHandler(&searchTextEndpoint{searchEndpoint: searchEndpoint{endpoint: endpoint}}, endpoint.newPermissionOption()))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	return numenv1connect.NewSearchServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor(token)))
 }
 
 func newSearchCallers(search any) *callers {
@@ -115,7 +125,7 @@ func TestHostSearchAnswersEveryCallAndChecksItsPermission(t *testing.T) {
 			{},
 		},
 	}))
-	if err != nil || sample.Msg.GetPassageCount() != 3 || sample.Msg.GetSourceCount() != 2 || len(sample.Msg.GetRows()) != 2 ||
+	if err != nil || sample.Msg.GetChunkCount() != 3 || sample.Msg.GetSourceCount() != 2 || len(sample.Msg.GetRows()) != 2 ||
 		!slices.Equal(sample.Msg.GetRows()[0].GetValues(), []float64{0.25, 0.5}) || len(sample.Msg.GetRows()[1].GetValues()) != 0 {
 		t.Fatalf("sample %v (%v)", sample.Msg, err)
 	}
@@ -129,7 +139,7 @@ func TestHostSearchAnswersEveryCallAndChecksItsPermission(t *testing.T) {
 		t.Fatalf("floor %v (%v)", floor.Msg, err)
 	}
 	set, err := client.SetSearchFloor(ctx, connect.NewRequest(&v1.SetSearchFloorRequest{Recipe: "r", Floor: 0.6}))
-	if err != nil || set.Msg.GetError() != v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED {
+	if err != nil || set.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("set %v (%v)", set.Msg, err)
 	}
 	if !slices.Equal(search.recipes, []string{"r"}) || len(search.queries) != 2 || search.queries[0].Path != "a.md" ||
@@ -213,28 +223,28 @@ func TestHostSearchAnswersACodeForWhatItCannotServe(t *testing.T) {
 	noVault := newCallers()
 	noVault.search = searchOf(&recordingSearch{})
 	state, err := newSearchClient(t, noVault, "token-a").GetEmbeddingState(ctx, connect.NewRequest(&v1.GetEmbeddingStateRequest{}))
-	if err != nil || state.Msg.GetError() != v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_VAULT {
+	if err != nil || state.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_VAULT {
 		t.Errorf("a host showing no vault answered %v (%v)", state.Msg, err)
 	}
 
 	noSearch := newCallers()
 	noSearch.vault = vaultOf(newMemoryVault(nil))
 	embedded, err := newSearchClient(t, noSearch, "token-a").EmbedTexts(ctx, connect.NewRequest(&v1.EmbedTextsRequest{Texts: []string{"a"}}))
-	if err != nil || embedded.Msg.GetError() != v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_MODEL {
+	if err != nil || embedded.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_MODEL {
 		t.Errorf("a host with no search answered %v (%v)", embedded.Msg, err)
 	}
 
 	for _, tc := range []struct {
 		name string
 		err  error
-		want v1.HostSearchErrorCode
+		want v1.ErrorCode
 	}{
-		{"no model", plugin.ErrNoModel, v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_MODEL},
-		{"a recipe mismatch", plugin.ErrRecipeMismatch, v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_RECIPE_MISMATCH},
-		{"an invalid floor", plugin.ErrInvalidFloor, v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_INVALID_FLOOR},
-		{"a limit exceeded", plugin.ErrLimitExceeded, v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_LIMIT_EXCEEDED},
-		{"an embedding failure", plugin.ErrEmbeddingFailed, v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_EMBEDDING_FAILED},
-		{"an invalid query", plugin.ErrInvalidQuery, v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_INVALID_QUERY},
+		{"no model", plugin.ErrNoModel, v1.ErrorCode_ERROR_CODE_NO_MODEL},
+		{"a recipe mismatch", plugin.ErrRecipeMismatch, v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH},
+		{"an invalid floor", plugin.ErrInvalidFloor, v1.ErrorCode_ERROR_CODE_INVALID},
+		{"a limit exceeded", plugin.ErrLimitExceeded, v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED},
+		{"an embedding failure", plugin.ErrEmbeddingFailed, v1.ErrorCode_ERROR_CODE_UNAVAILABLE},
+		{"an invalid query", plugin.ErrInvalidQuery, v1.ErrorCode_ERROR_CODE_INVALID},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client := newSearchClient(t, newSearchCallers(&recordingSearch{err: tc.err}), "token-a")
@@ -243,7 +253,7 @@ func TestHostSearchAnswersACodeForWhatItCannotServe(t *testing.T) {
 				t.Errorf("answered %v (%v), want %v", set.Msg, err, tc.want)
 			}
 			sampled, err := client.SampleSimilarities(ctx, connect.NewRequest(&v1.SampleSimilaritiesRequest{Recipe: "r"}))
-			if err != nil || sampled.Msg.GetError() != tc.want || len(sampled.Msg.GetRows()) != 0 || sampled.Msg.GetPassageCount() != 0 {
+			if err != nil || sampled.Msg.GetError() != tc.want || len(sampled.Msg.GetRows()) != 0 || sampled.Msg.GetChunkCount() != 0 {
 				t.Errorf("answered %v (%v), want only the code %v", sampled.Msg, err, tc.want)
 			}
 		})
@@ -285,7 +295,7 @@ func TestHostSearchAnswersTheIndexStatistics(t *testing.T) {
 
 	failing := newSearchClient(t, newSearchCallers(&recordingSearch{err: plugin.ErrNoModel}), "token-a")
 	noModel, err := failing.GetIndexStats(ctx, connect.NewRequest(&v1.GetIndexStatsRequest{}))
-	if err != nil || noModel.Msg.GetError() != v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_MODEL || noModel.Msg.GetChunkCount() != 0 {
+	if err != nil || noModel.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_MODEL || noModel.Msg.GetChunkCount() != 0 {
 		t.Errorf("an installation with no model answered %v (%v)", noModel.Msg, err)
 	}
 }

@@ -11,8 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // coarseCandidates is how many chunks the coarse pass keeps for each answer that leaves the
@@ -22,13 +21,13 @@ import (
 // what that order kept.
 const coarseCandidates = 8
 
-// ranked is a chunk and how near the query it is.
-type ranked struct {
+// chunkScore is a chunk and how near the query it is.
+type chunkScore struct {
 	chunk      domain.ChunkID
 	similarity float64
 }
 
-func rankCandidates(ctx context.Context, queries sourceport.NearestQueries, q source.StoredVectorQuery, query []float32, floor float64) ([]ranked, error) {
+func rankCandidates(ctx context.Context, queries NearestQueries, q source.StoredVectorQuery, query []float32, floor float64) ([]chunkScore, error) {
 	if len(q.Chunks) == 0 {
 		return nil, nil
 	}
@@ -40,16 +39,16 @@ func rankCandidates(ctx context.Context, queries sourceport.NearestQueries, q so
 	for i, id := range q.Chunks {
 		position[id] = i
 	}
-	passing := make([]ranked, 0, len(stored))
+	passing := make([]chunkScore, 0, len(stored))
 	for _, s := range stored {
 		if len(s.Vector) != len(query) {
 			return nil, fmt.Errorf("chunk %s holds %d dimensions where the query has %d", s.Chunk, len(s.Vector), len(query))
 		}
-		if similarity := vector.SimilarityBytes(query, s.Vector); similarity >= floor {
-			passing = append(passing, ranked{chunk: s.Chunk, similarity: similarity})
+		if similarity := vector.ComputeSimilarityBytes(query, s.Vector); similarity >= floor {
+			passing = append(passing, chunkScore{chunk: s.Chunk, similarity: similarity})
 		}
 	}
-	slices.SortFunc(passing, func(a, b ranked) int {
+	slices.SortFunc(passing, func(a, b chunkScore) int {
 		if c := cmp.Compare(b.similarity, a.similarity); c != 0 {
 			return c
 		}
@@ -60,11 +59,11 @@ func rankCandidates(ctx context.Context, queries sourceport.NearestQueries, q so
 
 // FindNearest finds the small chunks of a vault nearest a query vector.
 type FindNearest struct {
-	queries sourceport.NearestQueries
+	queries NearestQueries
 }
 
 // NewFindNearest creates the search by meaning over the queries of the index.
-func NewFindNearest(queries sourceport.NearestQueries) FindNearest {
+func NewFindNearest(queries NearestQueries) FindNearest {
 	return FindNearest{queries: queries}
 }
 
@@ -104,11 +103,11 @@ func (f FindNearest) Execute(ctx context.Context, vaultID domain.VaultID, q sour
 
 // GetBestSimilarity reads how near the nearest chunk of a vault is to a query vector.
 type GetBestSimilarity struct {
-	queries sourceport.NearestQueries
+	queries NearestQueries
 }
 
 // NewGetBestSimilarity creates the reading over the queries of the index.
-func NewGetBestSimilarity(queries sourceport.NearestQueries) GetBestSimilarity {
+func NewGetBestSimilarity(queries NearestQueries) GetBestSimilarity {
 	return GetBestSimilarity{queries: queries}
 }
 

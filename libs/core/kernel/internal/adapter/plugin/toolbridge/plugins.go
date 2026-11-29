@@ -8,9 +8,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
@@ -107,11 +107,10 @@ func isAvailable(spec *v1.PluginTool) bool {
 }
 
 func hasPermission(permissions []string, effect v1.ToolEffect) bool {
-	if effect == v1.ToolEffect_TOOL_EFFECT_READ_WRITE {
-		return slices.Contains(permissions, manifest.PermissionVaultWrite)
+	if !slices.Contains(permissions, manifest.PermissionVaultRead) {
+		return false
 	}
-	return slices.Contains(permissions, manifest.PermissionVaultRead) ||
-		slices.Contains(permissions, manifest.PermissionVaultWrite)
+	return effect != v1.ToolEffect_TOOL_EFFECT_READ_WRITE || slices.Contains(permissions, manifest.PermissionVaultWrite)
 }
 
 func (p plugins) getPermissions(pluginID string) []string {

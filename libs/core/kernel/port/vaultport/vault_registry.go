@@ -1,6 +1,6 @@
 package vaultport
 
-import "github.com/jiva-studio/numen/libs/note/domain"
+import "github.com/jiva-studio/numen/libs/shared/note/domain"
 
 // VaultList lists the vaults the user has added. The list is application state:
 // not derivable from any vault, and not stored in one.
@@ -26,9 +26,4 @@ type VaultRemover interface {
 // VaultRecorder records which vault was opened last.
 type VaultRecorder interface {
 	RecordOpened(id domain.VaultID) error
-}
-
-// LastVault is the vault of the list that was opened most recently.
-type LastVault interface {
-	GetLastVault() (domain.Vault, bool, error)
 }

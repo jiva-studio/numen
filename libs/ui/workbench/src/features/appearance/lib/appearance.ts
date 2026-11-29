@@ -1,14 +1,9 @@
-/**
- * The values that make up the window appearance: the themes, the modes in which a theme's tokens are
- * read, and the sizes, with the service the window reads them from.
- */
-import type { Caught } from '@numen/ui'
-
+/** The theme entries and size and mode values drawn by the window. */
 /** Which half of a `light-dark()` pair every token is read as. */
 export type Mode = 'system' | 'light' | 'dark'
 
 /** Where a theme comes from: shipped with the application, the person's own, or any other source. */
-export type ThemeOrigin = 'preset' | 'mine' | 'other'
+type ThemeOrigin = 'preset' | 'mine' | 'other'
 
 /** One theme as the application lists it. */
 export interface Theme {
@@ -20,47 +15,55 @@ export interface Theme {
 }
 
 /** One value for each of the two sizes: the interface scale and the text scale. */
-export interface Scales<T> {
-  readonly interfaceScale: T
-  readonly textScale: T
-}
-
-export interface Bounds {
-  readonly min: number
-  readonly max: number
-}
-
-/** The two multipliers the window is drawn at. One is as designed. */
-export type Sizes = Scales<number>
-
-/** Every available theme, and the theme, mode and sizes the settings apply to the window. */
-export interface Appearance {
-  readonly themes: readonly Theme[]
-  readonly applied: string
-  readonly mode: Mode
-  readonly sizes: Sizes
-  readonly bounds: Scales<Bounds>
-}
-
-/** The queries the window makes about its appearance. */
-export interface Themes {
-  getAppearance(): Promise<Appearance>
-  readTheme(name: string): Promise<string>
-  /** The names of the themes that changed, until the signal aborts. */
-  watchThemes(signal: AbortSignal): AsyncIterable<readonly string[]>
+export interface Sizes {
+  readonly interfaceScale: number
+  readonly textScale: number
 }
 
 /** Where the appearance reports a failure. */
 export type AppearanceWriter = (text: string, severity: 'error') => void
 
-/** The words the window appearance reports in. */
+/** The words the appearance reports a failure in. */
 export interface AppearanceWords {
   readonly unlisted: string
   readonly themeUnreadable: string
 }
 
-/** The multiplier that draws everything the size it was designed at. */
-export const DESIGNED = 1
+/** The styles the window was served with and the changes applied as the appearance is read. */
+export interface AppearanceOutput {
+  readonly servedTheme: string
+  readonly writeMode: (mode: Mode) => void
+  readonly writeTheme: (css: string) => void
+  readonly writeSizes: (sizes: Sizes) => void
+}
+
+/** The theme, mode and sizes the settings apply to the window, and every theme listed. */
+export interface ThemeState {
+  readonly themes: readonly Theme[]
+  readonly applied: string
+  readonly mode: Mode
+  readonly sizes: Sizes
+}
+
+/** The themes the application provides to the appearance. */
+export interface ThemeSource {
+  getAppearance(): Promise<ThemeState>
+  readTheme(name: string): Promise<string>
+  /** The names of themes that changed, until the signal aborts. */
+  watchThemes(signal: AbortSignal): AsyncIterable<readonly string[]>
+}
+
+/** What a follower reads of the window it follows for. */
+interface StreamReaderDeps {
+  isOpen(): boolean
+  setLost(message: string): void
+  wait(ms: number): Promise<void>
+}
+
+/** Follows a stream for as long as the window is open, resuming it after a loss. */
+export type CreateStreamReader = (
+  deps: StreamReaderDeps,
+) => <T>(stream: () => AsyncIterable<T>, each: (item: T) => void | Promise<void>) => Promise<void>
 
 /** The modes, in the order they are offered. */
 export const MODES: readonly Mode[] = ['system', 'light', 'dark']
@@ -73,5 +76,5 @@ export const SCHEMES: Record<Mode, string> = {
 }
 
 /** The sentence a failure is written as. */
-export const getFailureText = (error: Caught): string =>
+export const getFailureText = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)

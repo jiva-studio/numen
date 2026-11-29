@@ -66,11 +66,11 @@ func DefaultTitles() Titles {
 }
 
 func DefaultPerformance() Performance {
-	return Performance{Profile: getAppString(keyProfile)}
+	return Performance{Profile: getAppString(keyProfile), DisableDmabufRenderer: getAppBool(keyDisableDmabufRenderer)}
 }
 
-// Path is where the settings live.
-func Path() (string, error) {
+// GetPath is where the settings live.
+func GetPath() (string, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
@@ -106,12 +106,14 @@ func (f *Files) OpenAt(path string, into Document) error {
 	if err := checkObject(raw); err != nil {
 		return err
 	}
-	// A file naming no version, and one naming a number that is no version at
-	// all, are both the shape the sections have always had.
+	raiseVersion(into)
+	return nil
+}
+
+func raiseVersion(into Document) {
 	if version := into.GetVersion(); *version < DefaultVersion {
 		*version = DefaultVersion
 	}
-	return nil
 }
 
 func warn(into Document, response string, about ...any) {
@@ -123,14 +125,15 @@ func (f *Files) write(path string, target Document) error {
 	if err != nil {
 		return err
 	}
-	return f.run(path, func(path string) error {
+	_, err = f.run(path, func(path string) error {
 		return writeFileAtomically(path, append(raw, '\n'))
 	})
+	return err
 }
 
-// Adjacent returns the path of name in the folder of the registry file, and false while no registry path is
+// GetAdjacentPath returns the path of name in the folder of the registry file, and false while no registry path is
 // set.
-func Adjacent(registryPath, name string) (string, bool) {
+func GetAdjacentPath(registryPath, name string) (string, bool) {
 	if registryPath == "" {
 		return "", false
 	}
@@ -143,10 +146,10 @@ func LocateFile(settingsPath, registryPath string) (string, error) {
 	if settingsPath != "" {
 		return settingsPath, nil
 	}
-	if file, isAdjacent := Adjacent(registryPath, "numen.json"); isAdjacent {
+	if file, isAdjacent := GetAdjacentPath(registryPath, "numen.json"); isAdjacent {
 		return file, nil
 	}
-	return Path()
+	return GetPath()
 }
 
 // LocateThemes returns the folder of the user's themes: themesPath where one is set, else the themes folder
@@ -155,5 +158,5 @@ func LocateThemes(themesPath, registryPath string) (string, bool) {
 	if themesPath != "" {
 		return themesPath, true
 	}
-	return Adjacent(registryPath, "themes")
+	return GetAdjacentPath(registryPath, "themes")
 }

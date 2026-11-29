@@ -13,17 +13,17 @@ import ts from 'typescript'
 import {
   ManifestCommandSchema,
   ManifestTabKindSchema,
-} from '../../libs/core/protocol/src/numen/v1/manifest_pb.ts'
+} from '../../libs/shared/protocol/src/numen/v1/manifest_pb.ts'
 import { parseManifest, readPluginManifests } from './manifests.mjs'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const EDITOR_SRC = join(ROOT, 'apps/desktop/editor/src')
-const SLOTS = JSON.parse(readFileSync(join(ROOT, 'libs/core/protocol/slots.json'), 'utf8')).slots.map(
+const SLOTS = JSON.parse(readFileSync(join(ROOT, 'libs/shared/protocol/slots.json'), 'utf8')).slots.map(
   (one) => one.name,
 )
 const APP_PREFIX = 'app:'
 const SHARED_COMMANDS = new Set(
-  JSON.parse(readFileSync(join(ROOT, 'libs/core/protocol/commands.json'), 'utf8')).commands.map(
+  JSON.parse(readFileSync(join(ROOT, 'libs/shared/protocol/commands.json'), 'utf8')).commands.map(
     (one) => one.id,
   ),
 )
@@ -276,13 +276,16 @@ test('every slot entry of a manifest of the tree is in a known place and names a
       (document.contributes?.slots ?? []).filter((one) => one.submenu).map((one) => one.submenu),
     ),
   )
+  const slotPoints = new Set(
+    manifests.flatMap(({ document }) => (document.contributes?.slotPoints ?? []).map((one) => one.slot)),
+  )
   for (const { name, document } of manifests) {
     const declared = new Map((document.contributes?.commands ?? []).map((one) => [one.id, one]))
     for (const entry of document.contributes?.slots ?? []) {
       const where = `${name}: ${entry.slot} ${entry.command ?? entry.view ?? entry.submenu}`
       assert.ok(
-        SLOTS.includes(entry.slot) || submenus.has(entry.slot),
-        `${where} is neither in a slot of the window nor in a submenu a plugin declares`,
+        SLOTS.includes(entry.slot) || submenus.has(entry.slot) || slotPoints.has(entry.slot),
+        `${where} is neither in a slot of the window, nor in a slot point nor in a submenu a plugin declares`,
       )
       if (!entry.command) continue
       if (entry.command.startsWith(APP_PREFIX)) {
@@ -368,4 +371,34 @@ test('the docs say how the title bar draws an entry', () => {
   assert.match(titleBar, /button/i, 'the section does not say an entry is a button')
   assert.match(titleBar, /vault is open/i, 'the section does not say when the buttons are shown')
   assert.match(titleBar, /hover text.*\bkey\b/i, 'the section does not say the key is in the hover text')
+})
+
+test('the plex graph declares a slot point over its nodes, one under them and one over the whole of each', () => {
+  const plex = readPluginManifests().find(({ document }) => document.id === 'md.numen.views.plex.graph')
+  const declared = new Set((plex?.document.contributes?.slotPoints ?? []).map((one) => one.slot))
+  for (const name of ['plexGraph.nodeAbove', 'plexGraph.nodeBelow', 'plexGraph.node', 'plexGraph.boardTop', 'plexGraph.boardBottom']) {
+    assert.ok(declared.has(name), `${name} is not a slot point of the plex graph`)
+    assert.ok(!SLOTS.includes(name), `${name} is in slots.json, which lists only the slots of the application`)
+  }
+})
+
+test('the docs say each view of a node of the plex graph is given the path of the note', () => {
+  const readme = readFileSync(join(ROOT, 'docs/plugins/README.md'), 'utf8')
+  const slots = readme.slice(readme.indexOf('\n## Slots'))
+  const section = slots.slice(0, slots.indexOf('\n## ', 4))
+  for (const name of ['plexGraph.nodeAbove', 'plexGraph.nodeBelow']) {
+    const line = section.split('\n').filter((one) => one.includes(name)).join('\n')
+    assert.match(line, /\bpath\b/i, `the section does not say ${name} gives its views the path`)
+  }
+})
+
+test('the docs say a view over the whole of a node is given its size, position and scale and takes the clicks it does not let through', () => {
+  const readme = readFileSync(join(ROOT, 'docs/plugins/README.md'), 'utf8')
+  const slots = readme.slice(readme.indexOf('\n## Slots'))
+  const section = slots.slice(0, slots.indexOf('\n## ', 4))
+  const owner = section.split('\n').filter((one) => one.includes('The plugin that draws `plexGraph.node`')).join('\n')
+  for (const prop of ['path', 'x', 'y', 'width', 'height', 'scale']) {
+    assert.match(owner, new RegExp(`\\\`${prop}\\\``), `the section does not name the prop ${prop}`)
+  }
+  assert.match(owner, /does not let clicks and drags through takes them from the node/i)
 })

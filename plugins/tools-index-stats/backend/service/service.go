@@ -13,17 +13,29 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-index-stats/backend/api"
-	"github.com/jiva-studio/numen/plugins/tools-index-stats/backend/internal/adapter/machine"
 	"github.com/jiva-studio/numen/plugins/tools-index-stats/backend/usecase/indexstats"
 )
 
 func getStats(stats *indexstats.Stats) func(context.Context, api.GetStatsRequest) (api.Stats, error) {
 	return func(ctx context.Context, _ api.GetStatsRequest) (api.Stats, error) {
-		answer, err := stats.Get(ctx)
+		summary, err := stats.Get(ctx)
 		if err != nil {
 			return api.Stats{}, convertError(err)
 		}
-		return answer, nil
+		return buildStats(summary), nil
+	}
+}
+
+func buildStats(summary indexstats.Summary) api.Stats {
+	kinds := make([]api.KindCount, 0, len(summary.Kinds))
+	for _, one := range summary.Kinds {
+		kinds = append(kinds, api.KindCount{Kind: api.Kind(one.Kind), Sources: one.Sources, Chunks: one.Chunks})
+	}
+	return api.Stats{
+		Vectors: summary.Vectors, Chunks: summary.Chunks, Waiting: summary.Waiting, Sources: summary.Sources,
+		Kinds: kinds, Model: summary.Model, Recipe: summary.Recipe, Dimensions: summary.Dimensions,
+		Profile: summary.Profile, Threads: summary.Threads, Speed: summary.Speed, ChangedAt: summary.ChangedAt,
+		DatabaseBytes: summary.DatabaseBytes, VectorBytes: summary.VectorBytes,
 	}
 }
 
@@ -47,9 +59,9 @@ func mount(s *server.Server, stats *indexstats.Stats) error {
 
 // Mount registers the service on s. The index is the one the host the process was launched for shows.
 func Mount(s *server.Server) error {
-	endpoint, err := hostcall.FromEnv()
+	endpoint, err := hostcall.ReadEnv()
 	if err != nil {
 		return err
 	}
-	return mount(s, indexstats.NewStats(host.NewSearchClient(endpoint), clock.System{}, machine.GetCPUCount()))
+	return mount(s, indexstats.NewStats(host.NewSearchClient(endpoint), clock.System{}))
 }

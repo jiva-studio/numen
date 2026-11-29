@@ -3,6 +3,8 @@
  */
 import { nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { branch, createPane } from '@numen/workbench'
+import { createWorkspace } from '../lib/workspace'
 import { findTabKindIcon } from '../lib/icons'
 import { parseSavedTabs, useOpenTabs } from './useOpenTabs'
 
@@ -33,11 +35,22 @@ const create = (
   const { writeOpenTabs } = coreCalls
   const tabs = ref(entries.map(({ id, title }) => ({ id, title })))
   const windowTabs = {
-    groups: {
-      handle: { front: () => front },
+    panes: {
+      layout: ref(
+        createWorkspace(
+          entries.map((entry) => entry.id),
+          [],
+        ),
+      ),
+    },
+    handle: { getFrontTab: () => front },
+    kinds: {
       findKind: (isWanted: (kind: { kind: string }) => boolean) =>
         entries
-          .map((one) => ({ kind: one.kind ?? 'note', display: { icon: one.icon } }))
+          .map((one) => ({
+            kind: one.kind ?? 'note',
+            ...(one.icon ? { display: { icon: one.icon } } : {}),
+          }))
           .find(isWanted),
     },
     tabs: {
@@ -64,6 +77,7 @@ const create = (
     ...useOpenTabs({ windowTabs, isWriting, writeMessage: vi.fn(), writeOpenTabs }),
     writeOpenTabs,
     tabs,
+    layout: windowTabs.panes.layout,
   }
 }
 
@@ -91,14 +105,14 @@ describe('the open tabs', () => {
         id: 'b',
         title: 'B',
         kind: 'reader:reader-pdf',
-        openTab: { path: 'b.pdf', place: { page: 7, pageCount: 12 } },
+        openTab: { path: 'b.pdf', place: '{"page":7,"pageCount":12}' },
         savedState: { page: 7, pageCount: 12 },
       },
       {
         id: 'c',
         title: 'C',
         kind: 'reader:recording',
-        openTab: { path: 'c.mp3', place: { positionSeconds: 0 } },
+        openTab: { path: 'c.mp3', place: '{"positionSeconds":0}' },
       },
       {
         id: 'd',
@@ -106,7 +120,7 @@ describe('the open tabs', () => {
         kind: 'reader:reader-epub',
         openTab: {
           path: 'd.epub',
-          place: { cfi: 'epubcfi(/6/4!/4/2/1:0)', chapter: 'The Reed Beds' },
+          place: '{"cfi":"epubcfi(/6/4!/4/2/1:0)","chapter":"The Reed Beds"}',
         },
       },
     ])
@@ -119,7 +133,7 @@ describe('the open tabs', () => {
         title: 'B',
         path: 'b.pdf',
         state: '{"page":7,"pageCount":12}',
-        place: { page: 7, pageCount: 12 },
+        place: '{"page":7,"pageCount":12}',
       },
       {
         id: 'c',
@@ -127,7 +141,7 @@ describe('the open tabs', () => {
         title: 'C',
         path: 'c.mp3',
         state: '',
-        place: { positionSeconds: 0 },
+        place: '{"positionSeconds":0}',
       },
       {
         id: 'd',
@@ -135,7 +149,7 @@ describe('the open tabs', () => {
         title: 'D',
         path: 'd.epub',
         state: '',
-        place: { cfi: 'epubcfi(/6/4!/4/2/1:0)', chapter: 'The Reed Beds' },
+        place: '{"cfi":"epubcfi(/6/4!/4/2/1:0)","chapter":"The Reed Beds"}',
       },
     ])
   })
@@ -146,12 +160,13 @@ describe('the open tabs', () => {
         id: 'b',
         title: 'B',
         kind: 'reader:reader-pdf',
-        openTab: { path: 'b.pdf', place: { page: 3, pageCount: 12 } },
+        openTab: { path: 'b.pdf', place: '{"page":3,"pageCount":12}' },
       },
     ])
 
     expect(target.writeOpenTabs).toHaveBeenLastCalledWith({
       activeId: 'b',
+      layout: JSON.stringify(createWorkspace(['b'], [])),
       tabs: [
         {
           id: 'b',
@@ -159,7 +174,7 @@ describe('the open tabs', () => {
           title: 'B',
           path: 'b.pdf',
           state: '',
-          place: { page: 3, pageCount: 12 },
+          place: '{"page":3,"pageCount":12}',
         },
       ],
     })
@@ -193,6 +208,27 @@ describe('the open tabs', () => {
     expect(tab.writeOpenTabs).toHaveBeenCalledTimes(2)
   })
 
+  it('writes pane changes and skips a repeated snapshot', async () => {
+    const target = create([
+      { id: 'a', title: 'A' },
+      { id: 'b', title: 'B' },
+    ])
+    await nextTick()
+    target.writeOpenTabs.mockClear()
+    target.layout.value = {
+      root: branch('split', [createPane('first', ['a']), createPane('second', ['b'])], [0.4, 0.6]),
+      axis: 'vertical',
+      focus: 'first',
+    }
+    await nextTick()
+    expect(target.writeOpenTabs).toHaveBeenCalledExactlyOnceWith(target.open.value)
+    target.layout.value = { ...target.layout.value }
+    target.tabs.value = [...target.tabs.value]
+    await nextTick()
+    await target.pause()
+    expect(target.writeOpenTabs).toHaveBeenCalledTimes(1)
+  })
+
   it('waits for an in-flight write before sending the latest list', async () => {
     let releaseFirst!: () => void
     let calls = 0
@@ -210,7 +246,8 @@ describe('the open tabs', () => {
     })
     const tabs = ref([{ id: 'a', title: 'A' }])
     const windowTabs = {
-      groups: { handle: { front: () => null } },
+      panes: { layout: ref(createWorkspace([], [])) },
+      handle: { getFrontTab: () => null },
       tabs: {
         tabs,
         getTab: (id: string) => ({
@@ -250,18 +287,38 @@ describe('the open tabs', () => {
     expect(writeOpenTabs).toHaveBeenCalledTimes(3)
   })
 
-  it('carries on when the core cannot take the list', () => {
+  it('writes the last acknowledged state again after an intervening write fails', async () => {
+    const target = create([{ id: 'a', title: 'A' }])
+    await nextTick()
+    target.writeOpenTabs.mockRejectedValueOnce(new Error('lost response'))
+    target.tabs.value = [{ id: 'a', title: 'Renamed' }]
+    await nextTick()
+    target.tabs.value = [{ id: 'a', title: 'A' }]
+    await nextTick()
+    expect(target.writeOpenTabs).toHaveBeenCalledTimes(3)
+  })
+
+  it('carries on when the core cannot take the list and reports the failure', async () => {
     coreCalls.writeOpenTabs.mockRejectedValue(new Error('down'))
+    const writeMessage = vi.fn()
+    const tabs = ref<{ id: string; title: string }[]>([])
     const rejecting = {
       windowTabs: {
-        groups: { handle: { front: () => null } },
-        tabs: { tabs: ref([]), getTab: () => undefined },
+        panes: { layout: ref(createWorkspace([], [])) },
+        handle: { getFrontTab: () => null },
+        tabs: { tabs, getTab: () => undefined },
       },
-      writeMessage: vi.fn(),
+      writeMessage,
       writeOpenTabs: coreCalls.writeOpenTabs,
-    } as unknown as Parameters<typeof useOpenTabs>[0]
+    } as never
 
     expect(() => useOpenTabs(rejecting)).not.toThrow()
+    await vi.waitFor(() =>
+      expect(writeMessage).toHaveBeenCalledWith(
+        expect.stringContaining('The open tabs were not saved:'),
+        'error',
+      ),
+    )
   })
 })
 
@@ -277,6 +334,15 @@ describe('the active tab', () => {
 
     expect(target.getActiveTabId()).toBe('a')
     expect(target.open.value.activeId).toBe('a')
+  })
+
+  it('is the front tab even when the window cannot resolve it', () => {
+    const target = create([{ id: 'gone', title: 'Gone', unresolved: true }], {
+      id: 'gone',
+      kind: 'note',
+    })
+
+    expect(target.getActiveTabId()).toBe('gone')
   })
 
   it('is the last tab that takes no text when one that takes text is in front', () => {
@@ -405,7 +471,7 @@ describe('the open tabs while the window leaves its vault', () => {
     await nextTick()
     target.writeOpenTabs.mockClear()
     await target.pause()
-    expect(target.writeOpenTabs).toHaveBeenCalledTimes(1)
+    expect(target.writeOpenTabs).not.toHaveBeenCalled()
   })
 
   it('parses saved tabs and filters out entries with empty id or kind', () => {
@@ -427,16 +493,20 @@ describe('the open tabs while the window leaves its vault', () => {
 })
 
 describe('getKindIcon', () => {
-  it('returns the icon the kind declares', () => {
+  it('returns the icon the matching kind declares', () => {
     const icon = { name: 'DeclaredIcon' }
-    const target = create([{ id: 'p', title: 'P', kind: 'agent', icon }])
+    const target = create([
+      { id: 'o', title: 'O', kind: 'other', icon: { name: 'OtherIcon' } },
+      { id: 'p', title: 'P', kind: 'agent', icon },
+    ])
 
     expect(target.getKindIcon('agent')).toBe(icon)
   })
 
-  it('falls back to the built-in icon of the kind', () => {
-    const target = create([])
+  it('falls back to the built-in icon when the kind has no display or is not registered', () => {
+    const target = create([{ id: 's', title: 'S', kind: 'settings' }])
 
     expect(target.getKindIcon('settings')).toBe(findTabKindIcon('settings'))
+    expect(target.getKindIcon('files')).toBe(findTabKindIcon('files'))
   })
 })

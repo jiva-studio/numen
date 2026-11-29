@@ -7,25 +7,16 @@
  * and what a keystroke in it means. The keys of the window open and close each.
  */
 import { Search } from '@lucide/vue'
+import { reportFailure, runInBackground } from '@numen/ui'
 import { Palette, type ActionWords } from '@numen/workbench'
-import type { CommandDeps } from '@/shared/model/command'
-import type { CommandTarget } from '@/shared/model/command'
-import type { Commands } from '../model/palette/palette'
-import type { ResultChoice, SearchState } from '../model/search/search'
-import { findRowIcon, type FileIcons } from '../model/rowIcons'
+import { findRowIcon } from '../model/rowIcons'
 import { usePaletteInput } from '../model/usePaletteInput'
 import { WORDS as windowWords } from '@/shared/ui/words'
 import { PALETTE_WORDS } from '../words'
+import type { CommandPaletteProps } from './CommandPalette.types'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{
-  commands: Commands
-  search: SearchState
-  doing: CommandDeps
-  getTarget: () => CommandTarget
-  places: FileIcons
-  runChoice: (choice: ResultChoice) => void
-}>()
+const props = defineProps<CommandPaletteProps>()
 
 const words = { ...windowWords, ...PALETTE_WORDS }
 
@@ -44,6 +35,22 @@ const { field, type, choose, dismiss, goBack } = usePaletteInput({
   findPlaceholder: () => words.find,
 })
 
+/* -------------------------------- Handlers -------------------------------- */
+function onType(text: string): void {
+  if (props.picker.question.value) props.picker.question.value.enterText(text)
+  else type(text)
+}
+
+function onChoose(item: string, action: string): void {
+  if (props.picker.question.value) props.picker.question.value.answer(item)
+  else choose(item, action)
+}
+
+function onDismiss(): void {
+  if (props.picker.multi.value || props.picker.question.value) props.picker.dismiss()
+  else dismiss()
+}
+
 /* -------------------------------- Helpers --------------------------------- */
 function getRowIcon(id: string) {
   return findRowIcon(id, props.commands, props.search, props.places.findFileIcon)
@@ -52,26 +59,36 @@ function getRowIcon(id: string) {
 
 <template>
   <Palette
-    :model-value="field.typed"
-    :groups="field.groups"
-    :is-open="field.open"
+    :model-value="picker.question.value?.typed ?? field.typed"
+    :groups="picker.question.value?.groups ?? field.groups"
+    :is-open="field.open || picker.multi.value !== undefined || picker.question.value !== undefined"
+    :multi="picker.multi.value"
     :is-busy="field.isBusy"
-    :placeholder="field.placeholder"
+    :placeholder="picker.question.value?.placeholder ?? field.placeholder"
+    :heading="picker.question.value?.heading"
     :crumb="field.crumb"
-    :step="field.step"
+    :step="picker.question.value?.step ?? field.step"
     :opens-on="field.opensOn"
     :name="words.find"
     :action-words="actionWords"
-    @update:model-value="type"
-    @choose="choose"
+    @update:model-value="onType"
+    @choose="onChoose"
+    @submit="picker.question.value?.submit()"
     @light="commands.palette.previewItem"
     @back="goBack"
-    @dismiss="dismiss"
+    @toggle="runInBackground(picker.toggle($event), reportFailure)"
+    @create="runInBackground(picker.create($event), reportFailure)"
+    @dismiss="onDismiss"
   >
     <template #icon="{ id }">
       <component :is="getRowIcon(id)" v-if="getRowIcon(id)" class="command-icon" />
     </template>
-    <template v-if="!commands.palette.open.value && search.status.isNothingFound.value" #silence>
+    <template
+      v-if="
+        !picker.question.value && !commands.palette.open.value && search.status.isNothingFound.value
+      "
+      #silence
+    >
       <span class="nothing-found">
         <Search class="nothing-found__icon" data-palette="nothing-icon" aria-hidden="true" />
         <span class="nothing-found__text" data-palette="nothing-text">

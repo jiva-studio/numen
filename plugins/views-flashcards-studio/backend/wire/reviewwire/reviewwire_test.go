@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/apitest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/enumtest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/reloads"
 )
@@ -24,7 +25,7 @@ func TestTheFourRatingsAreCarriedAcross(t *testing.T) {
 			t.Errorf("%v came across as %v", response, got)
 		}
 	}
-	if got := ParseRating(api.RatingUnspecified); got.Valid() {
+	if got := ParseRating(api.RatingUnspecified); got.IsValid() {
 		t.Errorf("nothing said came across as %v", got)
 	}
 	if got := ParseRating(api.Rating("unknown")); got != 0 {
@@ -35,7 +36,7 @@ func TestTheFourRatingsAreCarriedAcross(t *testing.T) {
 // A rating the parser does not recognize is parsed as zero, which the use case rejects; a button
 // press would be reported as not an answer.
 func TestEveryRatingIsRead(t *testing.T) {
-	enumtest.CheckHandled(t, api.GetRatingValues(), func(r api.Rating) bool { return ParseRating(r) != 0 })
+	enumtest.CheckHandled(t, apitest.GetRatingValues(), func(r api.Rating) bool { return ParseRating(r) != 0 })
 }
 
 // A card with no projection of what each answer would do carries none.
@@ -65,6 +66,9 @@ func TestTheDaysAreReturnedOldestFirst(t *testing.T) {
 	})
 
 	want := []string{"2026-07-01", "2026-08-09", "2026-08-30", "2026-08-30", "2027-01-02"}
+	if len(response) != len(want) {
+		t.Fatalf("got %d days, want %d", len(response), len(want))
+	}
 	for item, one := range response {
 		if one.Day != want[item] {
 			t.Errorf("the day at %d is %s, want %s", item, one.Day, want[item])

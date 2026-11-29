@@ -1,3 +1,4 @@
+// Stryker disable StringLiteral: interface copy
 /** Words used across the index stats frontend. */
 export const WORDS = {
   title: 'Index stats',
@@ -39,6 +40,8 @@ export const WORDS = {
   threadUnit: 'threads',
   thread: 'thread',
   eco: 'Eco',
+  low: 'Low',
   balanced: 'Balanced',
+  high: 'High',
   maximum: 'Maximum',
 } as const

@@ -143,7 +143,7 @@ A component draws with design tokens and declares none.
 | `stories (chromium)` | Playwright Chromium | every story and its `play` function |
 | `stories (webkit)` | Playwright WebKit | the same stories; the window is WebKit on macOS and Linux |
 
-Geometry, focus, pointer and keyboard are proven in the story projects in both engines. jsdom decides logic. A story file that reads `getBoundingClientRect` to prove that something is whole, inside or ordered is listed with its reason in `tools/checks/structure/ts/story-geometry/allowlist.json`; the check refuses any other story file that reads it, and every story file that reads `getComputedStyle` or `toHaveStyle`. A component that declares events needs a play function that acts as a person does (`userEvent`, `fireEvent`) before it asserts a spy or an emitted payload.
+Geometry, focus, pointer and keyboard are proven in the story projects in both engines. jsdom decides logic. Use the browser fixtures in `@numen/ui/testing` to target a pointer, check clipping or assert the reading order. The `ts/story-geometry` check covers all stories. A component that declares events needs a play function that acts as a person does (`userEvent`, `fireEvent`) before it asserts a spy or an emitted payload.
 
 In `libs/ui/components` and `libs/ui/workbench` take the projects one at a time; `npm test` starts both story instances at once and the run dies before a test executes:
 
@@ -159,7 +159,7 @@ npx vitest run --project 'stories (webkit)'
 
 Each follows the target.
 
-- A dialog whose first story asserts focus by role and name: `apps/desktop/editor/src/pages/settings/ui/confirm-dialog/ConfirmDialog.stories.ts:34-41`. The state stories below it (`:44-54`) are a question that is far too long and a question in another script, with no `play`.
+- A dialog whose first story asserts focus by role and name: `libs/ui/components/src/shared/ui/confirm-dialog/ConfirmDialog.stories.ts:41-48`. The state stories below it (`:50-61`) are a question that is far too long and a question in another script, with no `play`.
 - Choosing emits the identifier the caller gave, asserted through an `fn()` arg, and the menu closes: `libs/ui/components/src/shared/ui/menu/Menu.stories.ts:146-158`. The `args` that carry `fn()` are `:133-134`.
 - Keyboard focus lands on the first item and returns to the opener on Escape, asserted by role: `Menu.stories.ts:186-205` (read the body; the export name is not a model).
 - A tree driven with real pointer events and the keyboard, over invented rows: `libs/ui/components/src/features/tree/ui/Tree.stories.ts:305-356` (`dragTo`, `WalksWithTheKeyboard`, `DragsIntoARow`), rows in `libs/ui/components/src/features/tree/fixtures/rows.ts:1-18`, renaming typed in another script at `Tree.stories.ts:466-480`.

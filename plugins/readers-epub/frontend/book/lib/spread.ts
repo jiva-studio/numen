@@ -7,6 +7,7 @@
  * browser.
  */
 import type { TextRange } from '@numen/ui'
+import { NARROWEST, getColumnWidth, getColumn, getSpread } from './columnGrid'
 
 /** The position of one run of text in the laid-out document. */
 export interface Mark {
@@ -29,14 +30,6 @@ export interface Flow {
 export const GAP = 72
 
 /**
- * The narrowest a column is set, in CSS pixels at the size the text is read at.
- * A line of about fifty-six characters, which is within the measure prose is
- * set at;
- * a second column is opened only where both can be read at it.
- */
-export const NARROWEST = 448
-
-/**
  * How many columns a reading area holds. Two once each of them can be set at
  * the narrowest a column is read at, and one until then.
  */
@@ -47,42 +40,9 @@ export function countColumns(width: number, size: number): number {
 /**
  * Column height calculated to fit full lines.
  */
-export function columnHeight(height: number, line: number): number {
+export function getColumnHeight(height: number, line: number): number {
   if (line <= 0 || height <= 0) return Math.max(height, 0)
   return Math.max(Math.floor(height / line), 1) * line
-}
-
-function columnPitch(flow: Flow): number {
-  if (flow.columns <= 0) return 0
-  return flow.width / flow.columns
-}
-
-/** How wide one column is set: its share of the area, less the gap it keeps. */
-export function columnWidth(flow: Flow): number {
-  return Math.max(columnPitch(flow) - flow.gap, 0)
-}
-
-/**
- * How many columns the text evaluates to. The count is taken off the whole run and
- * rounded once: a trailing gap adds no column, and nothing drifts over a long
- * document.
- */
-export function columnsInAll(flow: Flow): number {
-  const pitch = columnPitch(flow)
-  if (pitch <= 0 || flow.contentWidth <= 0) return 0
-  return Math.max(1, Math.round(flow.contentWidth / pitch))
-}
-
-/**
- * The column that a horizontal position falls in, counted from the first. A
- * column begins half a gap into its share of the area. The browser lays out
- * columns in whole device pixels, so a run measured a fraction of a pixel short
- * of its own column is compared against that half gap.
- */
-export function getColumn(flow: Flow, x: number): number {
-  const pitch = columnPitch(flow)
-  if (pitch <= 0) return 0
-  return Math.max(Math.floor(x / pitch), 0)
 }
 
 /**
@@ -91,7 +51,7 @@ export function getColumn(flow: Flow, x: number): number {
  * fills one column next to an empty one, and only the marks show which.
  */
 export function countFilledColumns(marks: readonly Mark[], flow: Flow): number {
-  if (columnWidth(flow) <= 0 || marks.length === 0) return 0
+  if (getColumnWidth(flow) <= 0 || marks.length === 0) return 0
   let last = 0
   for (const mark of marks) last = Math.max(last, getColumn(flow, mark.x))
   return last + 1
@@ -106,7 +66,7 @@ export interface Pages {
 /**
  * Number of columns of this document after the active spread.
  */
-export function leftInDocument(flow: Flow, spread: number, marks: readonly Mark[]): number {
+export function getLeftInDocument(flow: Flow, spread: number, marks: readonly Mark[]): number {
   const here = countFilledColumns(marks, flow)
   return Math.max(here - (spread + 1) * flow.columns, 0)
 }
@@ -140,12 +100,6 @@ export function createPages(query: PagesQuery): Pages {
   }
 }
 
-/** How many countSpreads the text evaluates to. */
-export function countSpreads(flow: Flow): number {
-  const all = columnsInAll(flow)
-  return all === 0 ? 0 : Math.ceil(all / flow.columns)
-}
-
 /**
  * Computes spread starting horizontal offset in CSS pixels.
  */
@@ -153,17 +107,14 @@ export function getSpreadStart(flow: Flow, spread: number): number {
   return spread * flow.width
 }
 
-/** Which spread a place along the columns falls in. */
-export function getSpread(flow: Flow, x: number): number {
-  if (columnWidth(flow) <= 0) return 0
-  const last = Math.max(countSpreads(flow) - 1, 0)
-  return Math.min(Math.floor(getColumn(flow, x) / flow.columns), last)
-}
-
 /**
  * Returns the byte offset of the first mark in a spread, or undefined if empty.
  */
-export function inFront(marks: readonly Mark[], flow: Flow, spread: number): number | undefined {
+export function findFirstMark(
+  marks: readonly Mark[],
+  flow: Flow,
+  spread: number,
+): number | undefined {
   for (const mark of marks) {
     if (getSpread(flow, mark.x) === spread) return mark.at
   }

@@ -12,21 +12,22 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/indexport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/filetext"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/check"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectors"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func (s *session) parts(where cli.Locations) vaultParts {
@@ -37,7 +38,7 @@ func (s *session) parts(where cli.Locations) vaultParts {
 		identity: vaultreader.Identity{Options: options},
 		trash:    s.bin,
 		now:      testsupport.NewClock(),
-		rows: func(ctx context.Context) (vaultport.VaultRepository, func() error, error) {
+		rows: func(ctx context.Context) (indexport.VaultRepository, func() error, error) {
 			db, err := index.Open(ctx, where.Index)
 			if err != nil {
 				return nil, nil, err
@@ -51,7 +52,7 @@ func (s *session) parts(where cli.Locations) vaultParts {
 // they opened.
 type stubSession struct {
 	Vaults         func() (cli.Vaults, error)
-	Indexed        func(ctx context.Context, options cli.IndexOptions) (cli.Indexed, error)
+	Indexed        func(ctx context.Context, options cli.IndexOptions) (cli.IndexRun, error)
 	PluginCommands func() cli.PluginCommands
 	closes         *closeList
 	failures       []string
@@ -63,9 +64,7 @@ type closeList struct{ fns []func() error }
 func (l *closeList) add(closer func() error) { l.fns = append(l.fns, closer) }
 
 func (d stubSession) session() cli.Session {
-	return cli.Session{
-		OpenVaults: d.OpenVaults, OpenIndexed: d.OpenIndexed, GetPluginCommands: d.GetPluginCommands, Close: d.Close,
-	}
+	return cli.NewSession(d.OpenVaults, d.OpenIndexed, d.GetPluginCommands, d.Close)
 }
 
 func (d stubSession) OpenVaults() (cli.Vaults, error) {
@@ -75,16 +74,16 @@ func (d stubSession) OpenVaults() (cli.Vaults, error) {
 	return d.Vaults()
 }
 
-func (d stubSession) OpenIndexed(ctx context.Context, options cli.IndexOptions) (cli.Indexed, error) {
+func (d stubSession) OpenIndexed(ctx context.Context, options cli.IndexOptions) (cli.IndexRun, error) {
 	if d.Indexed == nil {
-		return cli.Indexed{}, errNotProvided
+		return cli.IndexRun{}, errNotProvided
 	}
 	return d.Indexed(ctx, options)
 }
 
 func (d stubSession) GetPluginCommands() cli.PluginCommands {
 	if d.PluginCommands == nil {
-		return cli.PluginCommands{List: newScenarios(noCommands{}, noCommands{}, nil, nil, nil).List}
+		return cli.PluginCommands{List: newUseCases(noCommands{}, noCommands{}, nil, nil).List}
 	}
 	return d.PluginCommands()
 }
@@ -110,7 +109,7 @@ func (s *session) depsOver(where cli.Locations, parts vaultParts) stubSession {
 	closes := &closeList{}
 	return stubSession{
 		Vaults: func() (cli.Vaults, error) { return parts.build(), nil },
-		Indexed: func(ctx context.Context, options cli.IndexOptions) (cli.Indexed, error) {
+		Indexed: func(ctx context.Context, options cli.IndexOptions) (cli.IndexRun, error) {
 			return s.openIndexedSession(ctx, where, parts, closes, options)
 		},
 		closes: closes,
@@ -119,32 +118,33 @@ func (s *session) depsOver(where cli.Locations, parts vaultParts) stubSession {
 
 func (s *session) openIndexedSession(
 	ctx context.Context, where cli.Locations, parts vaultParts, closes *closeList, options cli.IndexOptions,
-) (cli.Indexed, error) {
+) (cli.IndexRun, error) {
 	rows, closeRows, err := parts.rows(ctx)
 	if err != nil {
-		return cli.Indexed{}, err
+		return cli.IndexRun{}, err
 	}
 	closes.add(closeRows)
 	db, err := index.Open(ctx, where.Index)
 	if err != nil {
-		return cli.Indexed{}, err
+		return cli.IndexRun{}, err
 	}
 	closes.add(db.Close)
 	vaultOptions := vaultconfig.Options{ServiceDir: where.ServiceDir}
 	readers := vaultreader.Readers{Options: vaultOptions}
-	find := registry.NewFind(parts.ports.Lookup).Execute
+	find := parts.ports.Lookup
 
-	notes := vaults.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), nil)
-	notes.ShouldRebuildIndex = options.Rebuild
-	books := filetext.NewIndex(readers, db.Sources(), db.Sources(), db.Sources(), db.Sources(), testsupport.Texts{Readers: readers})
-	books.ShouldRebuildIndex = options.Rebuild
+	notes := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
+	notes = notes.SetRebuild(options.Rebuild)
+	books := indexing.NewIndex(indexing.IndexDeps{
+		Readers: readers, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
+		Texts: testsupport.Texts{Readers: readers}, ShouldRebuildIndex: options.Rebuild,
+	})
 	// No vectors: a test uses no model, and a vault is searched by words alone.
-	embed := vectors.NewEmbed(readers, db.Sources(), db.Sources())
-	embed.Texts = testsupport.Texts{Readers: readers}
+	embed := embedchunks.NewEmbed(readers, db.Sources(), db.Sources(), testsupport.FreeIndexClaim{}, testsupport.Texts{Readers: readers}, none.SearchSource{})
 
 	indexed := parts.indexedOver(rows)
 	indexed.Scan = cli.Scan{
-		Scan: indexing.NewScanVault(indexing.NewReadWholeVaultByName(find, preparingRead(indexing.NewReadWholeVault(notes, books, embed))), db.NoteQueries()),
+		Scan: indexing.NewScanVault(indexing.NewReadWholeVaultByName(find, preparingRead(indexing.NewReadWholeVault(notes, books, embed.EmbedWithProgress))), db.NoteQueries()),
 		Now:  clockOf(parts.now),
 	}
 	// No embedder: a test uses no model, so a query is answered by words alone.
@@ -153,7 +153,7 @@ func (s *session) openIndexedSession(
 			testsupport.Texts{Readers: vaultreader.Readers{Options: vaultOptions}}, nil, options.ErrorHandler, nil))),
 	}
 	indexed.Links = query.NewShowLinksByName(find, query.NewShowLinks(db.NoteQueries()))
-	indexed.Problems = vaults.NewGetProblemsByName(find, vaults.NewGetProblems(check.Standard(db.NoteProblems())))
+	indexed.Problems = vaults.NewGetProblemsByName(find, vaults.NewGetProblems(check.CreateStandard(db.NoteProblems())))
 	return indexed, nil
 }
 
@@ -162,13 +162,13 @@ type vaultParts struct {
 	ports    registry.Ports
 	readers  vaultport.VaultReaders
 	identity vaultport.VaultIdentity
-	trash    machineport.Trash
+	trash    vaults.Trash
 	now      machineport.Clock
-	rows     func(context.Context) (vaultport.VaultRepository, func() error, error)
+	rows     func(context.Context) (indexport.VaultRepository, func() error, error)
 }
 
 func (p vaultParts) build() cli.Vaults {
-	find := registry.NewFind(p.ports.Lookup).Execute
+	find := p.ports.Lookup
 	return cli.Vaults{
 		Add:        vaults.NewAdd(p.identity, p.ports.Vaults, p.ports.Lookup, p.ports.Saver, p.now),
 		Known:      registry.NewGetKnownVaults(p.ports.Vaults, p.ports.Last, p.readers),
@@ -176,14 +176,14 @@ func (p vaultParts) build() cli.Vaults {
 	}
 }
 
-func (p vaultParts) indexedOver(rows vaultport.VaultRepository) cli.Indexed {
-	find := registry.NewFind(p.ports.Lookup).Execute
+func (p vaultParts) indexedOver(rows indexport.VaultRepository) cli.IndexRun {
+	find := p.ports.Lookup
 	unregister := vaults.NewUnregister(p.ports.Vaults, p.ports.Remover, rows)
-	return cli.Indexed{
+	return cli.IndexRun{Changes: cli.VaultChanges{
 		Rename:     vaults.NewRenameByName(find, vaults.NewRename(p.ports.Vaults, p.ports.Saver, rows)),
 		Unregister: vaults.NewUnregisterByName(find, unregister),
 		Erase:      vaults.NewEraseByName(find, vaults.NewErase(p.identity, p.trash, unregister)),
-	}
+	}}
 }
 
 func portsOfFile(list *appstate.VaultRegistry) registry.Ports {
@@ -215,11 +215,11 @@ func (o singleVaultList) GetLastVault() (domain.Vault, bool, error) { return o.t
 // test wrote down.
 type fixedLinkQueries struct{ links, backlinks []domain.ResolvedLink }
 
-func (j fixedLinkQueries) GetLinks(context.Context, domain.VaultID, string) ([]domain.ResolvedLink, error) {
+func (j fixedLinkQueries) ListLinks(context.Context, domain.VaultID, string) ([]domain.ResolvedLink, error) {
 	return j.links, nil
 }
 
-func (j fixedLinkQueries) GetBacklinks(context.Context, domain.VaultID, string) ([]domain.ResolvedLink, error) {
+func (j fixedLinkQueries) ListBacklinks(context.Context, domain.VaultID, string) ([]domain.ResolvedLink, error) {
 	return j.backlinks, nil
 }
 
@@ -238,8 +238,8 @@ func TestACommandRunsOnValuesAlone(t *testing.T) {
 		Vaults: func() (cli.Vaults, error) {
 			return vaultParts{ports: portsOfSingle(singleVaultList{target})}.build(), nil
 		},
-		Indexed: func(context.Context, cli.IndexOptions) (cli.Indexed, error) {
-			return cli.Indexed{Links: query.NewShowLinksByName(registry.NewFind(singleVaultList{target}).Execute, query.NewShowLinks(fixedLinkQueries{
+		Indexed: func(context.Context, cli.IndexOptions) (cli.IndexRun, error) {
+			return cli.IndexRun{Links: query.NewShowLinksByName(singleVaultList{target}, query.NewShowLinks(fixedLinkQueries{
 				links: []domain.ResolvedLink{{
 					Link: domain.Link{
 						Target: domain.Address{Scheme: domain.SchemeName, Value: "Hives"},

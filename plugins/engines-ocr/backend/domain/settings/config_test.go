@@ -2,35 +2,44 @@ package settings
 
 import (
 	"slices"
-	"strings"
 	"testing"
 )
 
 func TestUnsetThreadsAndJobsTakeTheResolvedProfile(t *testing.T) {
-	cfg := Defaults()
-	cfg.Compute = Compute{Threads: 6, Jobs: 3}
-	if got := cfg.GetThreads(8); got != 6 {
-		t.Errorf("the recognizer takes %d threads, want 6", got)
+	cfg := NewDefaultConfig()
+	if got := cfg.GetThreads(8); got != 4 {
+		t.Errorf("default fallback threads with 8 cores = %d, want 4", got)
 	}
-	if got := cfg.GetJobs(); got != 3 {
-		t.Errorf("the recognizer runs %d jobs, want 3", got)
+	if got := cfg.GetThreads(2); got != 2 {
+		t.Errorf("default fallback threads with 2 cores = %d, want 2", got)
+	}
+	if got := cfg.GetJobs(); got != 4 {
+		t.Errorf("default fallback jobs = %d, want 4", got)
+	}
+
+	cfg.Compute = Compute{Threads: 1, Jobs: 1}
+	if got := cfg.GetThreads(8); got != 1 {
+		t.Errorf("the recognizer takes %d threads, want 1", got)
+	}
+	if got := cfg.GetJobs(); got != 1 {
+		t.Errorf("the recognizer runs %d jobs, want 1", got)
 	}
 }
 
 func TestExplicitThreadsAndJobsWinOverTheResolvedProfile(t *testing.T) {
-	cfg := Defaults()
+	cfg := NewDefaultConfig()
 	cfg.Compute = Compute{Threads: 6, Jobs: 3}
-	cfg.Recognize.Threads, cfg.Recognize.Jobs = 2, 5
-	if got := cfg.GetThreads(8); got != 2 {
-		t.Errorf("the recognizer takes %d threads, want 2", got)
+	cfg.Recognize.Threads, cfg.Recognize.Jobs = 1, 1
+	if got := cfg.GetThreads(8); got != 1 {
+		t.Errorf("the recognizer takes %d threads, want 1", got)
 	}
-	if got := cfg.GetJobs(); got != 5 {
-		t.Errorf("the recognizer runs %d jobs, want 5", got)
+	if got := cfg.GetJobs(); got != 1 {
+		t.Errorf("the recognizer runs %d jobs, want 1", got)
 	}
 }
 
 func TestTheDefaultsReadAtThreeHundredDPIAndFetchWhatIsMissing(t *testing.T) {
-	cfg := Defaults()
+	cfg := NewDefaultConfig()
 	if cfg.Recognize.DPI != 300 {
 		t.Errorf("a page is rendered at %d dpi, want 300", cfg.Recognize.DPI)
 	}
@@ -49,13 +58,13 @@ func TestTheDefaultsReadAtThreeHundredDPIAndFetchWhatIsMissing(t *testing.T) {
 	if cfg.Compute.Threads != 0 || cfg.Compute.Jobs != 0 {
 		t.Errorf("unexpected compute defaults: %+v", cfg.Compute)
 	}
-	for name, got := range map[string]string{
-		"layout":     cfg.Layout.Name,
-		"detector":   cfg.Detect.Name,
-		"recognizer": cfg.Recognize.Name,
+	for name, ids := range map[string][2]string{
+		"layout":     {cfg.Layout.Name, "pp-doclayout"},
+		"detector":   {cfg.Detect.Name, "pp-ocr-det"},
+		"recognizer": {cfg.Recognize.Name, "rec-pp-ocrv6-tiny"},
 	} {
-		if !strings.HasPrefix(got, "https://") || !strings.HasSuffix(got, ".onnx") {
-			t.Errorf("the %s model is %q, want an address of an onnx file", name, got)
+		if ids[0] != ids[1] {
+			t.Errorf("the %s model is %q, want the dependency %s of the manifest", name, ids[0], ids[1])
 		}
 	}
 }

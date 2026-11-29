@@ -4,7 +4,6 @@ package app
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,19 +12,18 @@ import (
 	"path"
 	"runtime/debug"
 
-	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
-
 	"github.com/jiva-studio/numen/apps/desktop/internal/folderdialog"
 	"github.com/jiva-studio/numen/apps/desktop/internal/frame"
 	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
-	"github.com/jiva-studio/numen/apps/desktop/internal/themes"
 	"github.com/jiva-studio/numen/apps/desktop/internal/version"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 const appName = "numen"
@@ -48,25 +46,14 @@ func NewOptions() *Options {
 	return &Options{}
 }
 
-// Run executes the application. If opts is not supplied or nil, command-line flags are parsed.
-func Run(opts ...*Options) error {
-	var opt *Options
-	if len(opts) > 0 && opts[0] != nil {
-		opt = opts[0]
-	} else {
-		parsed, err := parseFlags()
-		if err != nil {
-			return err
-		}
-		opt = parsed
-	}
-
+// Run executes the application with the options the command line gave.
+func Run(opt *Options) error {
 	if opt.ShowVersion {
 		_, err := fmt.Fprintln(os.Stdout, version.GetVersionLine(appName))
 		return err
 	}
 
-	cfg := makeConfig(os.Stderr)
+	cfg := platform.GetConfig()
 	if opt.IndexPath != "" {
 		cfg.IndexPath = opt.IndexPath
 	}
@@ -75,14 +62,18 @@ func Run(opts ...*Options) error {
 	}
 	cfg.ShouldRebuildIndex = opt.RebuildIndex
 	cfg.SafeMode = opt.SafeMode
-	cfg = container.NewConfig(cfg)
+	applyWebviewEnvironment(cfg)
+	services := makeServices(os.Stderr)
+	services.Execution, services.Preferences, services.Endpoints = container.PreparePluginHost(
+		services.Execution, services.Preferences, services.Endpoints, cfg.SafeMode,
+	)
 
 	scaleFlags := scaleSettings{
 		interfaceScale: opt.InterfaceScale,
 		textScale:      opt.TextScale,
 	}
 
-	err := run(cfg, opt.Vault, scaleFlags, &opt.Debug)
+	err := run(cfg, services, opt.Vault, scaleFlags, &opt.Debug)
 	if err == nil {
 		return nil
 	}
@@ -95,39 +86,15 @@ func Run(opts ...*Options) error {
 	return err
 }
 
-func parseFlags() (*Options, error) {
-	opts := NewOptions()
-	fs := flag.CommandLine
-	if !fs.Parsed() {
-		fs.StringVar(&opts.IndexPath, "index", "", "path to the index database")
-		fs.StringVar(&opts.RegistryPath, "registry", "", "path to the vault list")
-		fs.StringVar(&opts.Vault, "vault", "",
-			"the vault to open: a name, a path or an identity; the one opened last by default")
-		fs.Float64Var(&opts.InterfaceScale, "interface-scale", 0,
-			"scale of the interface (controls and spacing); 1 is the default; this launch only")
-		fs.Float64Var(&opts.TextScale, "text-scale", 0,
-			"scale of note and book text; 1 is the default; this launch only")
-		fs.BoolVar(&opts.RebuildIndex, "rebuild-index", false,
-			"read every file again and rewrite its index entries, whatever the index already holds")
-		fs.BoolVar(&opts.SafeMode, "safe-mode", false, "disable plugins for emergency recovery")
-		fs.BoolVar(&opts.ShowVersion, "version", false, "print the version and exit")
-		RegisterDebugFlags(fs, opts)
-		if err := fs.Parse(os.Args[1:]); err != nil {
-			return nil, err
-		}
-	}
-	return opts, nil
-}
-
-func makeConfig(out io.Writer) container.Config {
-	cfg := platform.GetConfig()
-	cfg.ErrorHandler = func(err error) {
-		// gomutants:disable-next-line reason="the error branch runs only when the call fails, and no test makes it fail"
+func makeServices(out io.Writer) platform.Installation {
+	services := platform.NewPluginServices(platform.TargetEditor)
+	services.Resources.ErrorHandler = func(err error) {
+		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 		if _, writeErr := fmt.Fprintln(out, "numen:", err); writeErr != nil {
 			return
 		}
 	}
-	return cfg
+	return services
 }
 
 type scaleSettings struct{ interfaceScale, textScale float64 }
@@ -144,16 +111,17 @@ func (s scaleSettings) validate() error {
 	return nil
 }
 
-func run(cfg container.Config, vault string, scaleFlags scaleSettings, debugOpts *DebugOptions) error {
-	if err := debugOpts.apply(&cfg); err != nil {
+func run(cfg container.Config, services platform.Installation, vault string, scaleFlags scaleSettings, debugOpts *DebugOptions) error {
+	if err := debugOpts.apply(services.Preferences.RefreshDependencies, services.Resources); err != nil {
 		return err
 	}
-	if err := debugOpts.ensureVault(cfg, vault); err != nil {
+	if err := debugOpts.ensureVault(cfg, services.Resources, vault); err != nil {
 		return err
 	}
-	defer shutdown.Report(appName, os.Stderr, "plugins", func() error {
-		return cfg.StopPlugins(context.Background())
-	})()
+	pluginsStop := shutdown.NewSequence(shutdown.Report(appName, os.Stderr, "plugins", func() error {
+		return container.StopPlugins(services.Execution.Watch, context.Background())
+	}))
+	defer pluginsStop.Run()
 	if err := scaleFlags.validate(); err != nil {
 		return err
 	}
@@ -165,29 +133,25 @@ func run(cfg container.Config, vault string, scaleFlags scaleSettings, debugOpts
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	cfg, notices, err := cfg.ApplySettings()
+	cfg, notices, err := cfg.ApplySettings(services.Execution, services.Preferences, services.Resources)
 	if err != nil {
 		return err
 	}
 	applyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.LookupEnv)
 
 	frame := &windowFrame{}
-	displayed, err := openInstallation(ctx, cfg, vault, frame)
+	cfg.Scales = container.Scales{InterfaceScale: scaleFlags.interfaceScale, TextScale: scaleFlags.textScale}
+	displayed, err := openInstallation(ctx, cfg, services, vault, debugOpts.getFrame(frame))
 	if err != nil {
 		return err
 	}
 	pages, installation := displayed.pages, displayed.opened
-	scales := container.Scales{InterfaceScale: scaleFlags.interfaceScale, TextScale: scaleFlags.textScale}
-	themes.Report(container.SetThemes(cfg, installation.Installation, scales, installation.RecordThemeWarning), os.Stdout)
-
 	installation.Report(notices)
 
 	going := &vaultFlush{flush: installation.FlushPending}
 	shutdownSeq := shutdown.NewSequence(
 		shutdown.Report(appName, os.Stderr, "", installation.Close),
-		shutdown.Report(appName, os.Stderr, "plugins", func() error {
-			return cfg.StopPlugins(context.Background())
-		}),
+		pluginsStop.Run,
 		stop,
 	)
 
@@ -197,7 +161,7 @@ func run(cfg container.Config, vault string, scaleFlags scaleSettings, debugOpts
 	}()
 
 	if debugOpts.isServingHTTP() {
-		return debugOpts.serveHTTP(ctx, cfg, installation, pages)
+		return debugOpts.serveHTTP(ctx, services.Resources, installation, pages)
 	}
 
 	tracker := newWindowTracker()
@@ -208,6 +172,7 @@ func run(cfg container.Config, vault string, scaleFlags scaleSettings, debugOpts
 	}
 
 	app := makeApplication(installation, pages, shutdownSeq, going, observed)
+	enableMediaCapture(app)
 	app.Menu.SetApplicationMenu(makeApplicationMenu())
 	window = makeWindow(app, installation)
 	tracker.addWindow()
@@ -224,17 +189,17 @@ func run(cfg container.Config, vault string, scaleFlags scaleSettings, debugOpts
 
 type shownInstallation struct {
 	pages  http.Handler
-	opened *container.OpenedWindow
+	opened *editor.Installation
 }
 
 func openInstallation(
-	ctx context.Context, cfg container.Config, vault string, frame editor.Frame,
+	ctx context.Context, cfg container.Config, services platform.Installation, vault string, frame editor.Frame,
 ) (shownInstallation, error) {
-	pages, err := editor.Pages()
+	pages, err := editor.CreatePagesHandler()
 	if err != nil {
 		return shownInstallation{}, err
 	}
-	opened, err := container.OpenEditor(cfg, ctx, vault, os.Stdout, frame)
+	opened, err := cfg.OpenEditor(services.Execution, services.Preferences, services.Endpoints, services.Resources, ctx, container.WindowRequest{Named: vault, Out: os.Stdout, Frame: frame})
 	if err != nil {
 		return shownInstallation{}, err
 	}
@@ -242,7 +207,7 @@ func openInstallation(
 }
 
 func makeApplication(
-	opened *container.OpenedWindow, pages http.Handler, shutdownSeq *shutdown.Sequence,
+	opened *editor.Installation, pages http.Handler, shutdownSeq *shutdown.Sequence,
 	going *vaultFlush, windowVis visibility,
 ) *application.App {
 	return application.New(application.Options{
@@ -260,18 +225,26 @@ func makeApplication(
 	})
 }
 
-func makeWindow(app *application.App, opened *container.OpenedWindow) *application.WebviewWindow {
+func makeWindow(app *application.App, opened *editor.Installation) *application.WebviewWindow {
 	return app.Window.NewWithOptions(getMainWindowOptions(opened))
 }
 
-func getMainWindowOptions(opened *container.OpenedWindow) application.WebviewWindowOptions {
-	return frame.Window(application.WebviewWindowOptions{
-		Title:          getWindowTitle(opened.State.GetCurrentVault(), opened.State.Tabs.GetOpenTabs()),
+func getMainWindowOptions(opened *editor.Installation) application.WebviewWindowOptions {
+	return frame.ApplyPlatformFrame(application.WebviewWindowOptions{
+		Title:          getWindowTitle(opened.GetCurrentVault(), opened.GetOpenTabs()),
 		Width:          1280,
 		Height:         860,
 		URL:            "/",
 		EnableFileDrop: true,
+		Permissions:    getMediaPermissions(application.PermissionAllow, application.PermissionAllow),
 	})
+}
+
+func getMediaPermissions(camera, microphone application.Permission) map[application.PermissionType]application.Permission {
+	return map[application.PermissionType]application.Permission{
+		application.PermissionCamera:     camera,
+		application.PermissionMicrophone: microphone,
+	}
 }
 
 func getSecondaryWindowURL(tab windowdomain.DetachedTab) string {
@@ -283,7 +256,7 @@ func getSecondaryWindowURL(tab windowdomain.DetachedTab) string {
 }
 
 func makeSecondaryWindow(
-	app *application.App, opened *container.OpenedWindow, tab windowdomain.DetachedTab,
+	app *application.App, opened *editor.Installation, tab windowdomain.DetachedTab,
 ) *application.WebviewWindow {
 	return app.Window.NewWithOptions(getSecondaryWindowOptions(opened, tab))
 }
@@ -294,13 +267,14 @@ const (
 	secondaryWindowHeight = 860
 )
 
-func getSecondaryWindowOptions(opened *container.OpenedWindow, tab windowdomain.DetachedTab) application.WebviewWindowOptions {
-	opts := frame.Window(application.WebviewWindowOptions{
-		Title:          getWindowTitle(opened.State.GetCurrentVault(), opened.State.Tabs.GetOpenTabs()),
+func getSecondaryWindowOptions(opened *editor.Installation, tab windowdomain.DetachedTab) application.WebviewWindowOptions {
+	opts := frame.ApplyPlatformFrame(application.WebviewWindowOptions{
+		Title:          getWindowTitle(opened.GetCurrentVault(), opened.GetOpenTabs()),
 		Width:          secondaryWindowWidth,
 		Height:         secondaryWindowHeight,
 		URL:            getSecondaryWindowURL(tab),
 		EnableFileDrop: true,
+		Permissions:    getMediaPermissions(application.PermissionDeny, application.PermissionDeny),
 	})
 	if tab.Width > 0 && tab.Height > 0 {
 		opts.Width = tab.Width
@@ -325,14 +299,36 @@ type windowHooks struct {
 // by connectWindow, so it does nothing until then.
 type windowFrame struct {
 	window *application.WebviewWindow
-	opened *container.OpenedWindow
+	opened *editor.Installation
+	dialog *folderdialog.Dialog
 	detach func(tab windowdomain.DetachedTab) error
 }
 
 func (f *windowFrame) ShowOpenTabs(open windowdomain.OpenTabs) {
 	if f.window != nil {
-		f.window.SetTitle(getWindowTitle(f.opened.State.GetCurrentVault(), open))
+		f.window.SetTitle(getWindowTitle(f.opened.GetCurrentVault(), open))
 	}
+}
+
+func (f *windowFrame) ChooseFolder(ctx context.Context, title, startingAt string) (string, bool, error) {
+	if f.dialog == nil {
+		return "", false, machine.ErrNoFolderDialog
+	}
+	return f.dialog.ChooseFolder(ctx, title, startingAt)
+}
+
+func (f *windowFrame) ChooseFile(ctx context.Context, title, startingAt string, accept []string) (string, bool, error) {
+	if f.dialog == nil {
+		return "", false, machine.ErrNoFolderDialog
+	}
+	return f.dialog.ChooseFile(ctx, title, startingAt, accept)
+}
+
+func (f *windowFrame) ChooseSaveFile(ctx context.Context, title, name string, accept []string) (string, bool, error) {
+	if f.dialog == nil {
+		return "", false, machine.ErrNoFolderDialog
+	}
+	return f.dialog.ChooseSaveFile(ctx, title, name, accept)
 }
 
 func (f *windowFrame) DetachTab(_ context.Context, tab windowdomain.DetachedTab) error {
@@ -343,7 +339,7 @@ func (f *windowFrame) DetachTab(_ context.Context, tab windowdomain.DetachedTab)
 }
 
 func detachTab(
-	ctx context.Context, app *application.App, opened *container.OpenedWindow, hooks windowHooks, tab windowdomain.DetachedTab,
+	ctx context.Context, app *application.App, opened *editor.Installation, hooks windowHooks, tab windowdomain.DetachedTab,
 ) error {
 	hooks.tracker.addWindow()
 	secWindow := makeSecondaryWindow(app, opened, tab)
@@ -365,12 +361,11 @@ func detachTab(
 var errNoWindow = errors.New("the application has no window to open")
 
 func connectWindow(
-	ctx context.Context, app *application.App, window *application.WebviewWindow, opened *container.OpenedWindow,
+	ctx context.Context, app *application.App, window *application.WebviewWindow, opened *editor.Installation,
 	frame *windowFrame, hooks windowHooks,
 ) {
-	opened.SetFolderDialog(folderdialog.New(window))
 	*frame = windowFrame{
-		window: window, opened: opened,
+		window: window, opened: opened, dialog: folderdialog.New(window),
 		detach: func(tab windowdomain.DetachedTab) error { return detachTab(ctx, app, opened, hooks, tab) },
 	}
 
@@ -379,7 +374,7 @@ func connectWindow(
 	})
 }
 
-func importDroppedFiles(ctx context.Context, opened *container.OpenedWindow, event *application.WindowEvent) {
+func importDroppedFiles(ctx context.Context, opened *editor.Installation, event *application.WindowEvent) {
 	landed := event.Context().DropTargetDetails()
 	if landed == nil {
 		return
@@ -388,7 +383,7 @@ func importDroppedFiles(ctx context.Context, opened *container.OpenedWindow, eve
 	if !marked {
 		return
 	}
-	opened.Imports(ctx, into, event.Context().DroppedFiles())
+	opened.ImportFiles(ctx, into, event.Context().DroppedFiles())
 }
 
 const droppedInto = "data-file-drop-target"

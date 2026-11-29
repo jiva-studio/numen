@@ -8,18 +8,19 @@ Gemini, or any other) must follow them.
 - **Architecture guidelines**: [`.agents/rules/architecture.md`](.agents/rules/architecture.md)
 - **Backend coding style (Go)**: [`.agents/rules/coding-style-backend.md`](.agents/rules/coding-style-backend.md)
 - **Frontend coding style (Vue / TypeScript)**: [`.agents/rules/coding-style-frontend.md`](.agents/rules/coding-style-frontend.md)
+- **Pull requests, commits and issues**: [`.agents/rules/writing-changes.md`](.agents/rules/writing-changes.md)
 - **Unified review skill (`/nm-review`)**: [`.agents/skills/nm-review/SKILL.md`](.agents/skills/nm-review/SKILL.md)
-- **Per-module conventions**: `AGENTS.md` inside `libs/core/kernel`, `libs/ui/components`, `libs/core/protocol`, `apps/desktop`.
+- **Per-module conventions**: `AGENTS.md` inside `libs/core/kernel`, `libs/shared/protocol`, `libs/plugin/catalog`, `libs/plugin/sdk-go`, `libs/plugin/sdk-ts`, `apps/desktop`.
 - **Placement and story skills**: the next section.
 
 ## Placement skills
 
 Before adding or moving code, or writing a story, load the skill of the area. Each says which layer, slice or package the code goes to and how it is shaped; the rules it rests on are in `.agents/rules/`.
 
-- [`nm-place-core`](.agents/skills/nm-place-core/SKILL.md): `libs/core/kernel`, `libs/note`, the Go side of `apps/desktop`. Layers of the hexagon, ports, use cases, adapters, container.
+- [`nm-place-core`](.agents/skills/nm-place-core/SKILL.md): `libs/core/kernel`, `libs/shared/note`, the Go side of `apps/desktop`. Layers of the hexagon, ports, use cases, adapters, container.
 - [`nm-place-window`](.agents/skills/nm-place-window/SKILL.md): `apps/desktop/editor`, `apps/desktop/flashcards` and the other windows under `apps/`. FSD layers, slices, segments.
 - [`nm-place-plugin`](.agents/skills/nm-place-plugin/SKILL.md): `plugins/`, `libs/plugin/sdk-go`, `libs/plugin/sdk-ts`, `libs/plugin/loader`. Manifest, backend packages, frontend slices, what is copied and what is in the SDK.
-- [`nm-place-library`](.agents/skills/nm-place-library/SKILL.md): `libs/ui`, `libs/core/client`, `libs/core/protocol`, `libs/plugin/manager`, `libs/plugin/loader`. Which library shared code belongs to, or whether it stays in a window or a plugin.
+- [`nm-place-library`](.agents/skills/nm-place-library/SKILL.md): `libs/ui`, `libs/core/client`, `libs/shared/protocol`, `libs/plugin/manager`, `libs/plugin/loader`. Which library shared code belongs to, or whether it stays in a window or a plugin.
 - [`nm-write-stories`](.agents/skills/nm-write-stories/SKILL.md): `libs/ui/components` and `libs/ui/workbench`. What a Storybook story shows, how a `play` function and its fixtures are written, how a component takes its clock and viewport, and how it uses design tokens.
 
 A red check is fixed in the code. Never loosen the check, add an exclusion or move code to a place the check does not look at (rule 11 of section 15, and §9 and §10 of the architecture rules).
@@ -27,6 +28,23 @@ A red check is fixed in the code. Never loosen the check, add an exclusion or mo
 ## Code review protocol
 
 A review is the 3-stage pipeline of [`.agents/skills/nm-review/SKILL.md`](.agents/skills/nm-review/SKILL.md): gatekeeper ([`stages/1-gatekeeper.md`](.agents/skills/nm-review/stages/1-gatekeeper.md)), bug hunter ([`stages/2-bughunter.md`](.agents/skills/nm-review/stages/2-bughunter.md)), adversary ([`stages/3-adversary.md`](.agents/skills/nm-review/stages/3-adversary.md)), and the report templated in the skill. A failing gate stops the pipeline. Go tests run without `-race` locally; the race detector runs in CI only (`GO_RACE=1` turns it on for a make target). One pipeline covers Go and Vue. A reviewer reports findings and does not fix them.
+
+Every pull request follows the draft-first pipeline in [`.agents/rules/process.md`](.agents/rules/process.md): open the pull request as a draft (`gh pr create --draft`), bring CI to green (`gh pr checks --watch`), mark the pull request ready for review (`gh pr ready`), which starts the Claude review workflow, fix any findings and comment `/nm-review` to review again until the workflow approves, then the session that coordinates the pull requests requests a CodeRabbit review (`gh pr comment --body "@coderabbitai review"`) and, after its findings are fixed, CI is green and the workflow has approved the new commits, once more. Once CodeRabbit has approved, the same session enables auto-merge (`gh pr merge --squash --auto`); `--admin` is never used.
+
+## How we work
+
+- Pull requests: draft, green CI, ready, claude review, `/nm-review` until approved, CodeRabbit once (again only after its findings are fixed), auto-merge after it: [`process.md` §4](.agents/rules/process.md).
+- Auto-merge only once CodeRabbit has approved, no `--admin`; an implementation agent reports once and does not merge: [`process.md` §4](.agents/rules/process.md).
+- CodeRabbit runs only on request, about five reviews an hour, so one request per round: [`process.md` §4](.agents/rules/process.md).
+- A flaky test is never rerun and a timeout never raised; the cause is fixed: [`process.md` §3](.agents/rules/process.md).
+- A check is never weakened and has no exclusion list: rule 11 of section 15 below.
+- An agent reads its own diff against a short checklist before the pull request: [`nm-implement` Step 3b](.agents/skills/nm-implement/SKILL.md).
+- Heavy runs go to the build host, not the laptop: [`process.md` §3](.agents/rules/process.md).
+- Every issue has a Type (Bug, Feature, Task, Tech debt, never a label), Priority (the owner's), Area and Status, and a Milestone (the month of its planned release, set by the owner or, when missing, by the agent that opens the pull request; the workflow moves it to the merge month when the merge is in a later month); several pull requests mean sub-issues, each closed by its own `Closes #N`: [`process.md` §7](.agents/rules/process.md).
+- Status is In Progress when taken and In review when the pull request is ready; Done is set by the project workflows: [`process.md` §7](.agents/rules/process.md).
+- When the decision changes, the issue and the pull request body are updated at once, because the reviewers compare the pull request with the issue: [`process.md` §7](.agents/rules/process.md).
+- A title is Conventional Commits; a body is Problem, Cause, Change and `Closes #N`: [`writing-changes.md`](.agents/rules/writing-changes.md).
+- Permissions, migrations, the wire contract and dependencies are the owner's decision: [`process.md` §6](.agents/rules/process.md).
 
 ---
 
@@ -88,7 +106,7 @@ type Spec struct {
 - `//numen:api`: a type of the plugin SDK; plugin authors read the field comments in the SDK documentation.
 - `//numen:settings`: a settings type; `apps/docs/tools/manual.mjs` writes the field comments into the settings reference and refuses a settings type without the marker.
 
-`tools/checks/style/comments/check.mjs` rejects the rest in Go, TypeScript and Vue: on staged files in the pre-commit hook, on every file in CI (`make lint_comments`). `--fix` removes the reported comments.
+`tools/checks/style/comments/check.mjs` rejects the rest in Go, TypeScript and Vue: on every file in CI (`make lint_comments`). `--fix` removes the reported comments.
 
 ---
 
@@ -285,7 +303,7 @@ Specific term rules:
 
 ### Vault and link formatting rules
 
-- **Books and passages:** `[Passage description](numen:<path>?start=<offset>&length=<len>)` (using the `uri` field from `library_search`).
+- **Books and passages:** `[Description of the passage](numen:<path>?start=<offset>&length=<len>)` (using the `uri` field from `library_search`).
 - **Notes:** `[[Note Title]]` or `[[notes/path.md]]`.
 - **Prohibited:** Never format vault notes, books, or passages as `file://` URLs. The `file://` scheme is only for repository source code files.
 
@@ -339,7 +357,7 @@ Each surface of the repository takes one casing convention:
 | **Go files** | `snake_case` | `count_reviews.go`, `one_schema_test.go` |
 | **TypeScript / JavaScript files** | `camelCase` | `useWorkspaceTabs.ts`, `useFileRouter.ts`, `transport.ts` |
 | **Vue components** | `PascalCase` | `App.vue`, `NoteTab.vue`, `Field.vue` |
-| **SQL tables and columns** | `snake_case` | `open_tabs`, `source_id`, `folded_name` |
+| **SQL tables and columns** | `snake_case` | `app_state`, `source_id`, `folded_name` |
 | **Environment variables** | `UPPER_SNAKE` | `NUMEN_MODELS_DIR`, `NUMEN_PLUGIN_DATA_DIR` |
 | **CLI flags, CSS classes and variables, URL paths** | `kebab-case` | `--output-format`, `--numen-text-color` |
 | **Plugin ids** | reverse-domain with dots | `md.numen.engines.embeddings`, `md.numen.views.flashcards-studio` |
@@ -358,6 +376,7 @@ To keep code readable, pseudo-literary prose, Anglish idioms, irregular past par
    - _Fix_: Use descriptive identifiers: `rawText`, `isExpanded`, `isAvailable`, `isClosed`.
 4. **Third-person singular verbs as function names**: `carries`, `attends`, `reads`, `names`, `answers`, `stands`.
    - _Fix_: Use imperative verb phrases: `carry`, `attend`, `readText`, `getName`, `respond`.
+   - `tools/checks/style/names` (category `function-names`) checks the first word of every function, method, interface method, function-valued field and function-typed member in non-test Go and TypeScript sources: a verb in the base form or a predicate (`is`, `has`, `can`, `should`, `will`, `does`). A participle (`Opened`), a third-person verb (`Allows`), a preposition (`After`, `At`) and a bare noun (`Recipe`) fail. A Go method with no parameters that answers one value is an accessor and keeps the name of what it answers (`Name`, `Bytes`); one that answers a bool takes `is`, `has` or `can`. It also reads the names of Go types: a type whose last word is a gerund or a participle (`Refreshing`, `Listed`) fails, and a noun that ends in `ing` or `ed` (`Setting`, `Finding`) or a command that ends in a participle (`EnsureRegistered`) passes. `With*` and `Default*` are not checked until the owner decides on them. These are not violations and are not checked: a Vue slot declared as a function that returns `VNode[]` (a slot is named for its place: `icon`, `tab`, `vault`); a callback field, parameter or registering method named `on…` (`onError func(error)`, `OnClose(fn func() error)`); a function-valued field or member named for its role, ending in `handler`, `observer`, `listener`, `callback` or `loader`; a function-valued field or member with no parameters that answers one value other than a bool, an error or a tuple (`plugins func() PluginCommands`, `today: () => string`), which keeps the name of what it answers like an accessor method; a conversion starting with `to` or `from` (`toWrites`, `FromEnv`); and the verbs `ping`, `chat` and `do` and the `fmt` names `Printf` and `Println`. A function declaration, a bool answer, a function with parameters and a method named for a noun stay checked. Names that broke the rule before it was added are in `tools/checks/style/names/baseline.txt` (`file<TAB>name`); only a name that is not there fails. A rename removes its line, and `node tools/checks/style/names/check.mjs . --update-baseline` rewrites the file.
 5. **Fake turn casts**: Never write `voice: 'said'`, `state: 'done'`, or `as unknown as Turn`. Adhere strictly to the domain types `voice: 'asked' | 'answered'` and `TurnState: 'settled' | 'arriving' | 'failed'`.
 6. **Forbidden error terminology**: Never use `refused` or `refusal`. Always use `error` or `errorCode`.
 7. **Narrative comments & docstrings**: Do not write biblical or Saxon idioms (`hands back`, `comes to`, `stands on`, `where it sits`, `what holds here`). Write plain, technical engineering English.
@@ -403,7 +422,7 @@ The plugin model, the SDK rules and the import rules for windows, plugins and li
 11. Checks never get weaker: no exclusion and no workaround that bypasses a rule (such as obtaining the time through `time.After(0)`). Derive sets from structure.
 12. Tell the owner a design decision before writing it into a plan file or implementing it. Do not present a guess as agreed.
 13. Do the work first. Run the heavy checks (`make checks` in full, tests across modules, linters) once at the end; while working run `make checks CHANGED=1`.
-14. Commit messages carry no `Co-Authored-By` line and no session trailer.
+14. Pull requests, commits and issues are written as [`.agents/rules/writing-changes.md`](.agents/rules/writing-changes.md) says.
 15. Write comments and docs in plain technical English (§1, §13).
 16. A failing check is fixed in the code it reports. The check stays as it is, and the code changes until it passes:
     - A type is named from the package that declares it, not from an alias package that re-exports it.

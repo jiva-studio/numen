@@ -15,12 +15,14 @@ Feature: Ask agent
   Rule: The agent answers a question
 
     Background:
-      Given the person runs the command "Open agent chat"
+      Given the person closes the Agent tab titled "Agent"
+      And the person runs the command "Open agent chat"
 
     Scenario: A new chat is empty
       Then the Agent tab titled "Agent" has "No messages yet"
       And the composer of the agent cannot send
 
+    @smoke
     Scenario: A question is answered
       When the person sends the message "Summarize thermodynamics principles" to the agent
       Then the Agent tab titled "Agent" has "Summarize thermodynamics principles"
@@ -31,8 +33,10 @@ Feature: Ask agent
   Rule: The agent works with notes
 
     Background:
-      Given the person runs the command "Open agent chat"
+      Given the person closes the Agent tab titled "Agent"
+      And the person runs the command "Open agent chat"
 
+    @smoke
     Scenario: A note is written
       When the person sends the message "Write the tide table note" to the agent
       Then the Agent tab titled "Agent" has "The tide table is written."

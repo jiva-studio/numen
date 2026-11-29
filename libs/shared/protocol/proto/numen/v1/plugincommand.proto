@@ -1,0 +1,187 @@
+syntax = "proto3";
+
+package numen.v1;
+
+import "numen/v1/manifest.proto";
+import "numen/v1/shared.proto";
+
+option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
+
+// PluginCommandService is what the backend of a plugin that declares commands
+// in its manifest serves. The host checks a call against the declaration before
+// it forwards it: the command is declared, every required argument is given,
+// every argument is declared and holds a value of its type, and a command over
+// files is given a file of a declared content type.
+service PluginCommandService {
+  // RunCommand runs one command the manifest declares.
+  rpc RunCommand(RunCommandRequest) returns (RunCommandResponse);
+}
+
+message RunCommandRequest {
+  // The id the manifest declares the command under.
+  string command = 1;
+
+  // The file the command runs over, as a path relative to the vault folder.
+  // Empty for a command that declares no content types.
+  string path = 2;
+
+  // The arguments by their declared names, each written as text: a number in
+  // decimal, a boolean as true or false. An optional argument left out is
+  // absent.
+  map<string, string> arguments = 3;
+
+  // The id of the item a person picked, for a command that offers its own
+  // items; empty for a run without a pick.
+  string item_id = 4;
+
+  // The notes a trigger on note.frontmatterChanged runs the command over in
+  // one call, as paths relative to the vault folder; path is empty then. Empty
+  // for any other run.
+  repeated string paths = 5;
+}
+
+message RunCommandResponse {
+  // Set when the command was served and did not run, or ran and failed. The
+  // message then says why.
+  ErrorCode error = 1;
+
+  // What a person reads about the outcome.
+  string message = 2;
+
+  // The file a window opens once the command ran, as a path relative to the
+  // vault folder. Empty for a command that leaves nothing to open.
+  string opened_path = 3;
+}
+
+// CommandService is what a window asks the host about the commands the enabled
+// plugins declare.
+service CommandService {
+  // ListCommands lists the commands of every enabled plugin, in the order of
+  // the plugins' ids and then the order each manifest declares them in.
+  rpc ListCommands(ListCommandsRequest) returns (ListCommandsResponse);
+
+  // RunPluginCommand runs one of them in the backend of the plugin that
+  // declares it.
+  rpc RunPluginCommand(RunPluginCommandRequest) returns (RunPluginCommandResponse);
+
+  // ListCommandItems lists the items each of the commands offers over a path:
+  // for a command whose when names version.*, the text versions of the file
+  // over which it holds. A command without items offers none.
+  rpc ListCommandItems(ListCommandItemsRequest) returns (ListCommandItemsResponse);
+}
+
+message ListCommandsRequest {}
+
+message ListCommandsResponse {
+  repeated PluginCommand commands = 1;
+}
+
+// PluginCommand is one command as a manifest declares it.
+message PluginCommand {
+  string plugin_id = 1;
+
+  // The id the manifest declares the command under, unique within the plugin.
+  string id = 2;
+
+  string title = 3;
+
+  // The arguments, in the order a person is asked for them.
+  repeated CommandArgument arguments = 5;
+
+  // The icon the command shows in the palette, by its Lucide name. Empty shows
+  // the default plugin command icon.
+  string icon = 7;
+
+  // when is the CEL condition under which the command is available, as the manifest declares it.
+  string when = 10;
+
+
+  // has_items is set for a command that offers items, which a place reads
+  // with ListCommandItems and runs with the id of the one picked as the
+  // item_id of RunPluginCommand.
+  bool has_items = 11;
+
+  // answers and warns are the confirmation the manifest declares for the command; empty for none.
+  ManifestCommandAnswers answers = 12;
+  ManifestCommandWarns warns = 13;
+}
+
+message CommandArgument {
+  string name = 1;
+
+  string title = 2;
+
+  bool is_required = 3;
+}
+
+// RunPluginCommandRequest runs a command of a plugin or a plugin's handler of a
+// shared command.
+message RunPluginCommandRequest {
+  string plugin_id = 1;
+
+  string command = 2;
+
+  // The file the command runs over, relative to the vault the window shows.
+  string path = 3;
+
+  map<string, string> arguments = 4;
+
+  // The id of the item picked, for a command that offers items; empty for a
+  // run without a pick.
+  string item_id = 5;
+}
+
+message ListCommandItemsRequest {
+  // The file the items are listed over, relative to the vault the window
+  // shows.
+  string path = 1;
+
+  repeated PluginCommandId commands = 2;
+}
+
+// PluginCommandId is one command of a plugin: a command it declares, or its
+// handler of a shared command.
+message PluginCommandId {
+  string plugin_id = 1;
+
+  string command = 2;
+}
+
+message ListCommandItemsResponse {
+  // One list for each command of the request, in the order of the request.
+  repeated CommandItemList lists = 1;
+}
+
+message CommandItemList {
+  string plugin_id = 1;
+
+  string command = 2;
+
+  repeated CommandItem items = 3;
+
+  // Set when the items could not be listed; the message then says why.
+  ErrorCode error = 4;
+
+  string message = 5;
+}
+
+// CommandItem is one item a command offers: the id the run takes as its
+// item_id, and what a person reads.
+message CommandItem {
+  string id = 1;
+
+  string title = 2;
+
+  // detail is a second, smaller line under the title. Empty for none.
+  string detail = 3;
+}
+
+message RunPluginCommandResponse {
+  ErrorCode error = 1;
+
+  // What a person reads about the outcome.
+  string message = 2;
+
+  // The file the window opens once the command ran. Empty for none.
+  string opened_path = 3;
+}

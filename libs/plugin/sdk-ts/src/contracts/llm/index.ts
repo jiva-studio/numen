@@ -4,7 +4,7 @@
  */
 import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf'
 import type { ConnectionCallOptions, ConnectionError, ConnectionHost } from '../../connections'
-import { asValue, type Result } from '../../result'
+import { asValue, type Result } from '@numen/result'
 import {
   ChatFinishSchema,
   ChatFrameSchema,
@@ -28,6 +28,7 @@ export * from './llm_pb'
 export const OPERATION_COMPLETE = 'llm.complete'
 export const OPERATION_CHAT = 'llm.chat'
 export const OPERATION_EMBED = 'llm.embed'
+export const OPERATION_RERANK = 'llm.rerank'
 export const OPERATION_PROFILE = 'llm.profile'
 export const OPERATION_MODELS = 'llm.models'
 export const OPERATION_REASONING = 'llm.reasoning'

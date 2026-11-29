@@ -5,8 +5,10 @@
   "description": "The source root of the interface modules. Holds no code and declares no dependencies of its own; every package below is installed from here so that one copy of a package answers for all of them.",
   "workspaces": [
     "libs/core/client",
-    "libs/core/protocol",
+    "libs/shared/protocol",
+    "libs/shared/result",
     "libs/plugin/sdk-ts",
+    "libs/shared/rerank",
     "libs/plugin/loader",
     "libs/plugin/manager",
     "libs/ui/components",
@@ -23,13 +25,13 @@
     "knip": "knip"
   },
   "devDependencies": {
-    "@vitest/browser-playwright": "^5.0.5",
+    "@vitest/browser-playwright": "^5.1.0",
     "@vitest/coverage-v8": "^5.0.3",
     "eslint-config-prettier": "^10.1.8",
-    "jscpd": "^5.4.2",
-    "knip": "^6.44.1",
+    "jscpd": "^5.4.3",
+    "knip": "^6.45.1",
     "lightningcss": "^1.33.0",
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "vitest": "^5.0.3"
   },
@@ -52,6 +54,7 @@
     }
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.0",
     "@codemirror/lang-css": "^6.3.1",
     "@codemirror/lang-go": "^6.0.1",
@@ -66,12 +69,13 @@
     "@codemirror/lang-yaml": "^6.1.3",
     "@codemirror/language": "^6.12.4",
     "@codemirror/legacy-modes": "^6.5.3",
+    "@codemirror/lint": "^6.9.7",
     "@codemirror/state": "^6.7.1",
     "@codemirror/view": "^6.43.15",
     "@lezer/common": "^1.5.5",
     "@lezer/highlight": "^1.2.3",
     "@lezer/markdown": "^1.8.1",
     "typescript": "^6.0.3",
-    "vue-router": "^5.4.0"
+    "vue-router": "^5.5.0"
   }
 }

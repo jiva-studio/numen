@@ -6,14 +6,16 @@ import (
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/projection"
 )
 
-// Curve is the simulated progression of a preset across its target range.
-type Curve = projection.Curve
+// Curve is the simulated progression of a preset across its target range, and why the preset schedules nothing.
+type Curve struct {
+	projection.Curve
+	Stops review.StopReason
+}
 
 type CurvePoint = projection.CurvePoint
 
@@ -29,33 +31,31 @@ const Ahead = projection.Ahead
 // MostAhead is how far ahead a goal of a date is projected.
 const MostAhead = projection.MostAhead
 
-func GetOutsideGrid() CurvePoint { return projection.GetOutsideGrid() }
-
 // ProjectCurve is the simulator behind the one control of a preset.
 //
 // It reads the vault's answers once and projects them forward at every place of
 // the goal's range. Nothing here writes.
 type ProjectCurve struct {
-	reviewCards ListReviewCards
-	schedules   Schedules
-	presets     presets.Presets
-	day         review.Day
-	now         ports.Clock
-	By          func(retention float64) review.Scheduler
-	Cores       int
+	reviewCards  ListReviewCards
+	schedules    Schedules
+	presets      OpenPresetReads
+	day          review.Day
+	now          ports.Clock
+	GetScheduler func(retention float64) review.Scheduler
+	Cores        int
 }
 
 // NewProjectCurve is what a preset's one control is projected through: what
 // each deck is scheduled by, where one day of review gives way to the next, and
 // what time it is.
 func NewProjectCurve(
-	reviewCards ListReviewCards, schedules Schedules, presets presets.Presets,
+	reviewCards ListReviewCards, schedules Schedules, presets OpenPresetReads,
 	day review.Day, now ports.Clock,
 ) ProjectCurve {
 	return ProjectCurve{
 		reviewCards: reviewCards, schedules: schedules, presets: presets, day: day, now: now,
-		By:    nil,
-		Cores: 0,
+		GetScheduler: nil,
+		Cores:        0,
 	}
 }
 
@@ -65,20 +65,20 @@ func checkGoal(p review.Preset) error {
 	var key string
 	switch p.Goal {
 	case review.GoalMinutes:
-		value, bounds, key = float64(p.MinutesADay), review.GetMinutesADayBounds(), presets.MinutesADayKey
+		value, bounds, key = float64(p.MinutesADay), review.GetMinutesADayBounds(), review.MinutesADayKey
 	case review.GoalRetention:
-		value, bounds, key = p.Retention, review.GetRetentionBounds(), presets.RetentionKey
+		value, bounds, key = p.Retention, review.GetRetentionBounds(), review.RetentionKey
 	case review.GoalDate:
 		// gomutants:disable-next-line BRANCH_CASE reason="Zero value and zero bounds satisfy Contains when GoalDate exits the switch."
 		return nil
 	default:
 		return nil
 	}
-	if bounds.Contains(value) {
+	if bounds.IsWithin(value) {
 		return nil
 	}
 	return fmt.Errorf("%w: %s %g is outside %g to %g",
-		presets.ErrOutOfBounds, key, value, bounds.Min, bounds.Max)
+		review.ErrOutOfBounds, key, value, bounds.Min, bounds.Max)
 }
 
 // Execute is the curve of the goal this preset steers.
@@ -99,13 +99,13 @@ func (u ProjectCurve) Execute(
 		return Curve{}, err
 	}
 	reviewCards := u.reviewCards.GetReviewCards(ctx, v, scheduled)
-	target, err := Log{Stores: u.schedules.logs}.Read(ctx, v)
+	target, err := Log{Stores: u.schedules.logs, Entropy: nil}.Read(ctx, v)
 	if err != nil {
 		return Curve{}, err
 	}
 	// A deck is queried once for the preset that schedules it, however many review
 	// cards it holds, and a preset note is opened once however many decks name it.
-	reads := u.presets.OpenReads()
+	reads := u.presets.Execute()
 	asks, err := u.schedules.getAssignmentFrom(ctx, v, reads, reviewCards)
 	if err != nil {
 		return Curve{}, err
@@ -134,25 +134,29 @@ func (u ProjectCurve) Execute(
 	// The projection runs with the scheduler this preset requests, which is the one
 	// that schedules its cards, and it starts on the current day with the answers
 	// already given.
+	by := NewProjectionScheduler(u.getScheduler(p.Retention), u.day)
 	run := projection.Simulation{
-		By: u.getScheduler(p.Retention), Day: u.day, Cost: cost,
+		By: by, Rules: by, Day: u.day, Cost: ConvertCostToProjection(cost),
 		// gomutants:disable-next-line INTEGER_DECREMENT reason="Non-positive simulation Days defaults to HorizonDays."
 		Days:    0,
 		Retains: nil,
 		Recalls: nil,
-		Spent: review.GetSpentUnder(u.day, u.day.GetName(now), target.Answers, presets,
-			map[string]review.BudgetUnit{path: p.Counts})[path],
+		Spent: ConvertSpentToProjection(review.GetSpentUnder(u.day, u.day.GetName(now), target.Answers, presets,
+			map[string]review.BudgetUnit{path: p.Counts})[path]),
 	}
-	out, err := run.Curve(ctx, now, p, projection.CurveInputs{
-		Schedules: pos, UnbegunCount: unbegunCount, Scheduler: u.getScheduler, Places: u.computePlaces,
+	cards := ConvertSchedulesToCards(pos)
+	bounds := review.GetRetentionBounds()
+	drawn, err := run.ComputeCurve(ctx, now, ConvertPresetToSettings(p), projection.CurveInputs{
+		Cards: cards, UnbegunCount: unbegunCount, GetScheduler: u.getProjectionScheduler, VisitPlaces: u.computePlaces,
+		RetentionBounds: projection.Bounds{Min: bounds.Min, Max: bounds.Max},
 	})
 	if err != nil {
 		return Curve{}, err
 	}
-	out.Stops = p.GetOverallStopReason(u.day, now)
+	out := Curve{Curve: drawn, Stops: p.GetOverallStopReason(u.day, now)}
 	out.Decks = pointing
 	out.Cards = len(presets)
-	out.Overdue = projection.CountOverdue(u.day, pos, now)
+	out.Overdue = projection.CountOverdue(u.day, cards, now)
 	out.Unbegun = unbegunCount
 	return out, nil
 }
@@ -166,7 +170,7 @@ type scheduledCards struct {
 }
 
 func (u ProjectCurve) readScheduledCards(
-	ctx context.Context, v domain.Vault, reads *presets.Reads, path string,
+	ctx context.Context, v domain.Vault, reads ports.PresetReads, path string,
 	reviewCards []ReviewCard, schedules map[review.CardID]review.Schedule,
 ) (scheduledCards, error) {
 	out := scheduledCards{
@@ -201,17 +205,18 @@ func (u ProjectCurve) readScheduledCards(
 
 func (u ProjectCurve) getScheduledDecks(ctx context.Context, v domain.Vault, path string) ([]string, error) {
 	decks, err := u.reviewCards.GetDeckPaths(ctx, v)
-	if err != nil || path == "" || !u.presets.HasLinks() {
+	reads := u.presets.Execute()
+	if err != nil || path == "" || !reads.HasLinks() {
 		return decks, err
 	}
 
-	pos, err := u.presets.GetBacklinks(ctx, v.ID, path)
+	pos, err := reads.ListBacklinks(ctx, v.ID, path)
 	if err != nil {
 		return nil, fmt.Errorf("what points at %s: %w", path, err)
 	}
 	naming := make(map[string]bool, len(pos))
 	for _, link := range pos {
-		if link.Type == presets.LinkType {
+		if link.Type == review.PresetLinkType {
 			naming[link.From] = true
 		}
 	}
@@ -226,7 +231,7 @@ func (u ProjectCurve) getScheduledDecks(ctx context.Context, v domain.Vault, pat
 }
 
 func (u ProjectCurve) countPointingDecks(
-	ctx context.Context, v domain.Vault, reads *presets.Reads, path string,
+	ctx context.Context, v domain.Vault, reads ports.PresetReads, path string,
 	decks []string, requested map[string]bool,
 ) (int, error) {
 	out := 0
@@ -269,8 +274,12 @@ func (u ProjectCurve) computePlaces(count int, each func(index int) error) error
 }
 
 func (u ProjectCurve) getScheduler(retention float64) review.Scheduler {
-	if u.By != nil {
-		return u.By(retention)
+	if u.GetScheduler != nil {
+		return u.GetScheduler(retention)
 	}
 	return review.NewFSRSAt(retention)
+}
+
+func (u ProjectCurve) getProjectionScheduler(retention float64) projection.Scheduler {
+	return NewProjectionScheduler(u.getScheduler(retention), u.day)
 }

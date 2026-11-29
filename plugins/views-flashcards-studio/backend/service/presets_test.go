@@ -29,7 +29,7 @@ func newScheduling(t *testing.T, notes map[string]string) *scheduling {
 	t.Helper()
 
 	env := vaulttest.New(t, notes)
-	backend := service.New(service.Config{Vaults: vaulttest.Vaults(env.Host), Store: vaulttest.Folders(env.Host), Now: vaulttest.NewClock()})
+	backend := service.New(service.Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()})
 
 	return &scheduling{
 		reads:  backend.Handlers().PresetReads,
@@ -253,6 +253,15 @@ func TestAClientNamingNoCountsIsRefused(t *testing.T) {
 	}
 	if onDiskContent := onDisk(t, f.root, "Shows.md"); onDiskContent != counting {
 		t.Errorf("the preset on disk is now %q", onDiskContent)
+	}
+
+	badLoad := settings()
+	badLoad.Load = map[string]int32{"funday": 50}
+	_, err = f.writes.WritePreset(t.Context(), &api.WritePresetRequest{
+		Path: "Shows.md", Settings: badLoad,
+	})
+	if code := codeOf(err); code != server.CodeInvalidArgument || !strings.Contains(err.Error(), "funday") {
+		t.Errorf("a save with an invalid weekday was answered %v (%v)", code, err)
 	}
 }
 

@@ -9,7 +9,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
 type greetIn struct {
@@ -73,7 +74,7 @@ func TestListTools_ReturnsSchemasAndEffect(t *testing.T) {
 func TestACallRunsTheToolOnItsArgumentsAndAnswersStructured(t *testing.T) {
 	answer := call(t, newRegistry(t), "greet", `{"name":"Sita"}`)
 
-	if answer.GetError() != v1.ToolErrorCode_TOOL_ERROR_CODE_UNSPECIFIED || answer.GetResult().GetIsError() {
+	if answer.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || answer.GetResult().GetIsError() {
 		t.Fatalf("the call was answered %v", answer)
 	}
 	if string(answer.GetResult().GetStructured()) != `{"greeting":"hello Sita"}` {
@@ -92,13 +93,13 @@ func TestAToolThatReturnsAnErrorRanAndRefused(t *testing.T) {
 func TestCall_UnknownNameAndNonObjectArgsReturnErrorCode(t *testing.T) {
 	registry := newRegistry(t)
 
-	if got := call(t, registry, "other", `{}`).GetError(); got != v1.ToolErrorCode_TOOL_ERROR_CODE_UNKNOWN_TOOL {
+	if got := call(t, registry, "other", `{}`).GetError(); got != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 		t.Errorf("an unknown tool was answered %v", got)
 	}
-	if got := call(t, registry, "greet", `[1]`).GetError(); got != v1.ToolErrorCode_TOOL_ERROR_CODE_BAD_ARGUMENTS {
+	if got := call(t, registry, "greet", `[1]`).GetError(); got != v1.ErrorCode_ERROR_CODE_INVALID {
 		t.Errorf("arguments that are no object were answered %v", got)
 	}
-	if got := call(t, registry, "greet", `1`).GetError(); got != v1.ToolErrorCode_TOOL_ERROR_CODE_BAD_ARGUMENTS {
+	if got := call(t, registry, "greet", `1`).GetError(); got != v1.ErrorCode_ERROR_CODE_INVALID {
 		t.Errorf("single-byte non-object arguments were answered %v", got)
 	}
 }
@@ -215,13 +216,13 @@ func TestConversionsConstantsAndSchemaErrors(t *testing.T) {
 	}
 	if err := Add(registry, Spec{Name: "bad-in"}, func(context.Context, unencodable) (greetOut, error) {
 		return greetOut{}, nil
-	}); err == nil {
-		t.Fatal("expected error for unencodable input schema")
+	}); err == nil || !strings.HasPrefix(err.Error(), "tool bad-in: arguments: ") {
+		t.Fatalf("expected error for unencodable input schema, got %v", err)
 	}
 	if err := Add(registry, Spec{Name: "bad-out"}, func(context.Context, greetIn) (unencodable, error) {
 		return unencodable{}, nil
-	}); err == nil {
-		t.Fatal("expected error for unencodable output schema")
+	}); err == nil || !strings.HasPrefix(err.Error(), "tool bad-out: result: ") {
+		t.Fatalf("expected error for unencodable output schema, got %v", err)
 	}
 
 	if err := Add(registry, Spec{Name: "ptr-struct"}, func(context.Context, *greetIn) (*greetOut, error) {
@@ -245,5 +246,60 @@ func TestConversionsConstantsAndSchemaErrors(t *testing.T) {
 	var nilInfo *ToolInfo
 	if nilInfo.GetName() != "" || nilInfo.GetInputSchema() != nil || nilInfo.GetOutputSchema() != nil {
 		t.Fatal("expected empty name and nil schemas for nil ToolInfo")
+	}
+	var nilRes *CallResult
+	if nilRes.GetText() != "" || nilRes.GetStructured() != nil || nilRes.GetIsError() {
+		t.Fatal("expected zero values for nil CallResult")
+	}
+	var nilResp *CallResponse
+	if nilResp.GetResult() != nil || nilResp.GetError() != ErrorCodeUnspecified {
+		t.Fatal("expected zero values for nil CallResponse")
+	}
+	if err := Add(registry, Spec{Name: "slice-in"}, func(context.Context, []greetIn) ([]greetOut, error) {
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	listing, err = registry.ListTools(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, info := range listing.Tools {
+		if info.GetName() == "slice-in" && (string(info.GetInputSchema()) != `{"type":"object"}` || len(info.GetOutputSchema()) != 0) {
+			t.Fatalf("slice-in schemas: in=%s out=%s", info.GetInputSchema(), info.GetOutputSchema())
+		}
+	}
+	if _, err := NewClient(hostcall.Endpoint{BaseURL: "http://127.0.0.1:1"}).ListTools(t.Context()); err == nil {
+		t.Fatal("expected error from unreachable host endpoint")
+	}
+}
+
+func TestEachListingReadsTheDescriptionAgainAndAFailureListsTheFixedOne(t *testing.T) {
+	registry := New()
+	descriptions := []error{nil, errors.New("the host is gone")}
+	asked := 0
+	err := Add(registry, Spec{
+		Name: "greet", Title: "Greet", Description: "Greets.", Effect: ReadOnly,
+		GetDescription: func(context.Context) (string, error) {
+			err := descriptions[asked]
+			asked++
+			return "Greets by name.", err
+		},
+	}, func(context.Context, greetIn) (greetOut, error) { return greetOut{}, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := registry.ListTools(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := registry.ListTools(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if first.Tools[0].Description != "Greets by name." || second.Tools[0].Description != "Greets." || asked != 2 {
+		t.Errorf("descriptions %q then %q after %d reads", first.Tools[0].Description, second.Tools[0].Description, asked)
 	}
 }

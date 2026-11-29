@@ -1,13 +1,11 @@
 import { RELATIONS } from '../relation'
-import { getFocusSize, getNodeSize, type Padding } from './look'
+import { getFocusSize, getNodeSize, type BoxPadding } from './look'
 import type { Size } from '@numen/ui'
 import type { PlexRelation } from '../../../types'
 
 export type Direction = 'up' | 'down' | 'left' | 'right'
 
 export type { Size }
-
-export type { Padding }
 
 /**
  * `focusScale` is how much larger the focus pill is than the box its title would have as a
@@ -17,23 +15,20 @@ interface BoxOptions {
   readonly focusSize: Size
   readonly nodeSize: Size
   readonly focusScale: number
-  readonly padding: Padding
+  readonly padding: BoxPadding
   readonly room: number
   readonly minWidth: number
   readonly iconWidth: number
-  readonly headingHeight: number
-  readonly headingIndent: number
   readonly gap: number
   readonly lineGap: number
   readonly focusGap: number
   readonly margin: number
-  readonly spread: number
   readonly squeeze: number
+  readonly alignToGrid: boolean
 }
 
 interface LimitOptions {
   readonly maxPerCluster: number
-  readonly maxHeadings: number
 }
 
 export interface RoutingOptions {
@@ -44,9 +39,9 @@ export interface RoutingOptions {
 }
 
 /**
- * The shape of a movement, as fractions of it. The two directions are
- * deliberately asymmetric: the departing element moves early, so the layout is
- * never at its most crowded halfway through.
+ * The shape of a movement, as fractions of it, for the lines of nodes that enter and leave.
+ * The two directions are deliberately asymmetric: the line of a departing node fades early,
+ * so the layout is never at its most crowded halfway through.
  */
 interface MotionOptions {
   readonly arriveAfter: number
@@ -69,7 +64,7 @@ const DEFAULT_DIRECTION: Readonly<Record<PlexRelation, Direction>> = Object.from
   Object.entries(RELATIONS).map(([relation, descriptor]) => [relation, descriptor.grows]),
 ) as Record<PlexRelation, Direction>
 
-const DEFAULT_PADDING: Padding = { inline: 10, block: 9.25 }
+const DEFAULT_PADDING: BoxPadding = { inline: 10, block: 9.25 }
 const DEFAULT_NODE_SIZE = getNodeSize(144, DEFAULT_PADDING)
 const DEFAULT_FOCUS_SCALE = 1.22
 
@@ -81,16 +76,13 @@ export const DEFAULT_OPTIONS: PlexOptions = {
   room: 0,
   minWidth: 72,
   iconWidth: 16,
-  headingHeight: 22,
-  headingIndent: 12,
   gap: 16,
   lineGap: 20,
   focusGap: 56,
   margin: 16,
-  spread: 2.5,
   squeeze: 0.35,
+  alignToGrid: false,
   maxPerCluster: 20,
-  maxHeadings: 6,
   routing: { curvature: 0.55, minReach: 22, arrowClearance: 20, minRun: 52 },
   motion: { arriveAfter: 0.35, leaveBefore: 0.45 },
   gesture: { verticalBias: 4 },
@@ -104,7 +96,7 @@ export const DEFAULT_OPTIONS: PlexOptions = {
  */
 export type PlexOptionsInput = Partial<
   Omit<PlexOptions, 'routing' | 'motion' | 'gesture' | 'padding'> & {
-    padding: Partial<Padding>
+    padding: Partial<BoxPadding>
     routing: Partial<RoutingOptions>
     motion: Partial<MotionOptions>
     gesture: Partial<GestureOptions>

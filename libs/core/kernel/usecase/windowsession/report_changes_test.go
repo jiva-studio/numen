@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func TestAFileEventAsksForAPassOverTheChangedPathsOnly(t *testing.T) {
@@ -28,7 +28,7 @@ func TestAFileEventAsksForAPassOverTheChangedPathsOnly(t *testing.T) {
 	}
 }
 
-func TestAReloadAsksForAPassOverTheWholeVaultAndWakesTheSources(t *testing.T) {
+func TestAReloadAsksForAPassOverTheWholeVaultAndWakesTheNotesAndTheSources(t *testing.T) {
 	w := newTestWindow(t, nil)
 	passes := newTriggerPasses()
 	passes.take()
@@ -39,8 +39,9 @@ func TestAReloadAsksForAPassOverTheWholeVaultAndWakesTheSources(t *testing.T) {
 	if isAll, _ := passes.take(); !isAll {
 		t.Error("a reload asked for no pass over the whole vault")
 	}
-	if _, sources := w.wake.counts(); sources != 1 {
-		t.Errorf("the sources were woken %d times, want once", sources)
+	if notes, sources := w.wake.counts(); notes != 1 || sources != 1 {
+		// The rescan behind a reload may have saved or removed notes.
+		t.Errorf("woke the notes %d times and the sources %d times, want once each", notes, sources)
 	}
 }
 
@@ -99,10 +100,25 @@ func TestAChangeOfTheVersionsOfAFileReachesTheWindow(t *testing.T) {
 	}
 }
 
-// listing is a plugin host that declares no trigger and counts how often the triggers are read.
+// listing is a plugin host that declares no trigger and counts how often the triggers are read, and
+// records the notes each pass over changed frontmatter ran over.
 type listing struct {
-	mu    sync.Mutex
-	reads int
+	mu          sync.Mutex
+	reads       int
+	frontmatter [][]string
+}
+
+func (l *listing) ExecuteFrontmatter(_ context.Context, _ domain.Vault, paths []string) ([]string, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.frontmatter = append(l.frontmatter, paths)
+	return nil, nil
+}
+
+func (l *listing) listFrontmatterPasses() [][]string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.frontmatter)
 }
 
 func (l *listing) count() int {
@@ -188,6 +204,10 @@ func (r *recording) Execute(_ context.Context, _ domain.Vault, paths []string) e
 	return nil
 }
 
+func (r *recording) ExecuteFrontmatter(context.Context, domain.Vault, []string) ([]string, error) {
+	return nil, nil
+}
+
 func (r *recording) get() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -205,4 +225,42 @@ func TestWritingAVersionRequestsAPassOverItsFile(t *testing.T) {
 	reporter.ReportVersionsChanged(domain.Vault{ID: "v1"}, "scans/page.png")
 
 	waitFor(t, func() bool { return slices.Equal(runner.get(), []string{"scans/page.png"}) })
+}
+
+func TestNotesWhoseFrontmatterChangedGetAPassOfTheirOwnAfterAPassOverTheWholeVault(t *testing.T) {
+	runner := &listing{}
+	passes := newTriggerPasses()
+	passes.requestFrontmatter([]string{"notes/b.md", "notes/a.md"})
+	passes.requestFrontmatter([]string{"notes/a.md"})
+	go runTriggers(t.Context(), runner, domain.Vault{ID: "v1"}, passes, make(chan struct{}), func(error) {})
+
+	waitFor(t, func() bool { return len(runner.listFrontmatterPasses()) == 1 })
+	if got := runner.listFrontmatterPasses()[0]; !slices.Equal(got, []string{"notes/a.md", "notes/b.md"}) {
+		t.Errorf("the frontmatter pass ran over %v, want both notes once", got)
+	}
+	if got := runner.count(); got != 1 {
+		t.Errorf("%d passes over the vault ran, want 1", got)
+	}
+
+	passes.requestFrontmatter([]string{"notes/c.md"})
+	waitFor(t, func() bool { return len(runner.listFrontmatterPasses()) == 2 })
+	if got := runner.count(); got != 1 {
+		t.Errorf("a frontmatter change ran %d passes over the files, want none beyond the first", got-1)
+	}
+}
+
+func TestKeepFrontmatterAddsToNextPassWithoutSignal(t *testing.T) {
+	passes := newTriggerPasses()
+	passes.take()
+	passes.keepFrontmatter([]string{"notes/a.md"})
+
+	select {
+	case <-passes.wake:
+		t.Error("a note kept for the next pass started a pass")
+	default:
+	}
+	passes.requestFrontmatter([]string{"notes/b.md"})
+	if got := passes.takeFrontmatter(); !slices.Equal(got, []string{"notes/a.md", "notes/b.md"}) {
+		t.Errorf("the next frontmatter pass runs over %v, want the kept note with the changed one", got)
+	}
 }

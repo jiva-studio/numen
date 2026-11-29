@@ -1,10 +1,11 @@
+import { isBefore } from '@numen/ui/testing'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn, userEvent, waitFor } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { computed, provide, ref } from 'vue'
 import WorkspaceBranch from './WorkspaceBranch.vue'
 import { NO_STRIP_EDGE, WORKSPACE_CONTEXT, type WorkspaceContext } from '../../model/context'
 import TabStub from '../../fixtures/TabStub.vue'
-import { split, stack } from '../../fixtures/build'
+import { split, createStack } from '../../fixtures/build'
 import { type Branch, type NodeId, type Tab, type TabId } from '../../lib/node'
 import { fit } from '../../lib/shares'
 
@@ -17,18 +18,22 @@ const TITLES: Readonly<Record<string, string>> = {
 
 const ARRANGEMENTS = {
   'two panes': () =>
-    split('root', [stack('left', 'one'), stack('right', 'two')], [0.7, 0.3]) as Branch,
+    split('root', [createStack('left', 'one'), createStack('right', 'two')], [0.7, 0.3]) as Branch,
   nested: () =>
     split('root', [
-      stack('left', 'one'),
-      split('down', [stack('upper', 'two'), stack('lower', 'three')]),
+      createStack('left', 'one'),
+      split('down', [createStack('upper', 'two'), createStack('lower', 'three')]),
     ]) as Branch,
   'three across': () =>
-    split('root', [stack('a', 'one'), stack('b', 'two'), stack('c', 'three')]) as Branch,
+    split('root', [
+      createStack('a', 'one'),
+      createStack('b', 'two'),
+      createStack('c', 'three'),
+    ]) as Branch,
   'three across, unevenly': () =>
     split(
       'root',
-      [stack('a', 'one'), stack('b', 'two'), stack('c', 'three')],
+      [createStack('a', 'one'), createStack('b', 'two'), createStack('c', 'three')],
       [0.7, 0.2, 0.1],
     ) as Branch,
 } satisfies Record<string, () => Branch>
@@ -81,7 +86,7 @@ const meta: Meta<Knobs> = {
           choose: fn(),
           close: fn(),
           startTabPress: fn(),
-          menu: fn(),
+          openMenu: fn(),
           claim: fn(),
           resize,
           show: fn(),
@@ -132,9 +137,7 @@ export const Nested: Story = {
       'lower',
     ])
 
-    const upper = panes[1]!.getBoundingClientRect()
-    const lower = panes[2]!.getBoundingClientRect()
-    await expect(lower.top).toBeGreaterThan(upper.top)
+    await expect(isBefore(panes[1]!, panes[2]!, 'vertical')).toBe(true)
   },
 }
 
@@ -151,21 +154,11 @@ export const ThreeAcross: Story = {
 export const CrowdedByTheLeastSpace: Story = {
   args: { arrangement: 'three across, unevenly', minimum: 400, room: '600px' },
   play: async ({ canvasElement }) => {
-    const widths = () =>
-      [...canvasElement.querySelectorAll('[data-workspace-pane]')].map(
-        (pane) => pane.getBoundingClientRect().width,
-      )
-    await expect(widths()).toHaveLength(3)
-
-    const room = widths().reduce((all, one) => all + one, 0)
-    await expect(room).toBeLessThan(3 * 400)
-
-    const handle = canvasElement.querySelector<HTMLElement>('[role="separator"]')
-    handle?.focus()
+    const handle = within(canvasElement).getAllByRole('separator')[0]!
+    handle.focus()
     for (let press = 0; press < 20; press += 1) await userEvent.keyboard('{ArrowLeft}')
 
-    await waitFor(async () => {
-      await expect(Math.abs((widths()[0] ?? 0) - room / 3)).toBeLessThan(2)
-    })
+    await waitFor(() => expect(handle).toHaveAttribute('aria-valuenow', '33'))
+    await expect(handle).toHaveAttribute('aria-valuemin', '33')
   },
 }

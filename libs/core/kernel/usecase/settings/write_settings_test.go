@@ -3,16 +3,18 @@ package settings_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/settingsport"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
-func newWriter(file *memoryFile, plugins settingsport.PluginSettings, events *[]string) *settings.WriteSettings {
-	validator := refusingValidator{declared: [][]string{{"app", "appearance", "theme"}, {"org.example.scans", "isAutomatic"}}}
-	return settings.NewWriteSettings(settings.NewCheckSettings(jsonCodec{}, validator, plugins), file, refreshRecorder{events})
+func newWriter(file *memoryFile, plugins settings.PluginSettings, events *[]string) *settings.WriteSettings {
+	declared := declare([]string{"app", "appearance", "theme"}, []string{"org.example.scans", "isAutomatic"})
+	return settings.NewWriteSettings(settings.NewCheckSettings(jsonCodec{}, declared, nil, plugins), file, refreshRecorder{events})
 }
 
 // The file is writes first, and the readers of the changes are notified after it.
@@ -20,7 +22,7 @@ func TestWriteSettingsWritesTheFileThenRefreshesTheEvents(t *testing.T) {
 	var events []string
 	file := &memoryFile{events: &events}
 
-	err := newWriter(file, nil, &events).Execute([]settingsdomain.Setting{{Path: []string{"app", "appearance", "theme"}, JSON: `"preset:night"`}})
+	err := newWriter(file, none.PluginSettings{}, &events).Execute([]settingsdomain.Setting{{Path: []string{"app", "appearance", "theme"}, JSON: `"preset:night"`}})
 
 	if err != nil || !slices.Equal(events, []string{"write file", "refresh events"}) {
 		t.Fatalf("err = %v, events = %v", err, events)
@@ -36,7 +38,7 @@ func TestWriteSettingsRefusesWhatCannotBeReadBack(t *testing.T) {
 	reason := errors.New("not a boolean")
 	cases := map[string]struct {
 		entry settingsdomain.Setting
-		host  settingsport.PluginSettings
+		host  settings.PluginSettings
 	}{
 		"undeclared":     {settingsdomain.Setting{Path: []string{"app", "nothing"}, JSON: `1`}, nil},
 		"not JSON":       {settingsdomain.Setting{Path: []string{"app", "appearance", "theme"}, JSON: `{`}, nil},
@@ -62,11 +64,28 @@ func TestWriteSettingsRefusesWhatCannotBeReadBack(t *testing.T) {
 // A plugin setting is checked by the plugin that owns it, with the value decoded.
 func TestCheckSettingsAsksThePluginThatOwnsTheSetting(t *testing.T) {
 	host := &pluginHost{}
-	check := settings.NewCheckSettings(jsonCodec{}, refusingValidator{declared: [][]string{{"org.example.scans", "isAutomatic"}}}, host)
+	check := settings.NewCheckSettings(jsonCodec{}, declare([]string{"org.example.scans", "isAutomatic"}), nil, host)
 
 	err := check.Execute([]settingsdomain.Setting{{Path: []string{"org.example.scans", "isAutomatic"}, JSON: `true`}})
 
 	if err != nil || !slices.Equal(host.checks, []string{"org.example.scans.isAutomatic"}) {
 		t.Fatalf("err = %v, checks = %v", err, host.checks)
+	}
+}
+
+// A write that was persisted and cannot be read back answers an error that says the settings are
+// written, and the plugins are notified all the same.
+func TestWriteSettingsFailsWhenThePersistedFileCannotBeRead(t *testing.T) {
+	var events []string
+	reason := errors.New("the file is not valid")
+	file := &memoryFile{events: &events, readFailure: reason}
+
+	_, err := newWriter(file, none.PluginSettings{}, &events).Write([]settingsdomain.Setting{{Path: []string{"app", "appearance", "theme"}, JSON: `"preset:night"`}})
+
+	if !errors.Is(err, reason) || !strings.Contains(err.Error(), "are written") {
+		t.Errorf("err = %v, want one that says the settings are written and wraps %v", err, reason)
+	}
+	if !slices.Equal(events, []string{"write file", "refresh events"}) {
+		t.Errorf("events = %v, want the write and the refresh", events)
 	}
 }

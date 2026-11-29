@@ -11,7 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Note types declared the way a plugin declares them: a sample keeps its first two heading levels and
@@ -30,7 +30,7 @@ func getProfiles() map[domain.NoteType]domain.NoteProfile {
 }
 
 func saveCut(ctx context.Context, db *DB, vaultID domain.VaultID, notes []domain.Note) error {
-	cutNotes := chunking.CutNotes{Profiles: func(t domain.NoteType) (domain.NoteProfile, bool) {
+	cutNotes := chunking.CutNotes{FindProfile: func(t domain.NoteType) (domain.NoteProfile, bool) {
 		profile, declared := getProfiles()[t]
 		return profile, declared
 	}}

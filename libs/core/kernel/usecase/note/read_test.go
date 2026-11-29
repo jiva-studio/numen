@@ -7,17 +7,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
-	"github.com/jiva-studio/numen/libs/note/markdown"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/markdown"
 )
 
 func openNoteRead(t *testing.T, notes map[string]string) (note.Read, domain.Vault) {
 	t.Helper()
-	return note.NewRead(vaultreader.Readers{}), vaultfixture.NewVault(t, notes)
+	return note.NewRead(vaultreader.Readers{}), vaulttest.NewVault(t, notes)
 }
 
 func read(t *testing.T, u note.Read, v domain.Vault, path string) edit.Contents {

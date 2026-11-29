@@ -45,11 +45,11 @@ export const theme = EditorView.theme({
 
     color: 'var(--numen-ink)',
     backgroundColor: 'transparent',
-    fontFamily: 'var(--numen-font-sans)',
-    fontSize: 'var(--numen-reading-size)',
-    lineHeight: '1.6',
-    height: '100%',
+    fontFamily: 'var(--numen-editor-font-family, var(--numen-font-sans))',
+    fontSize: 'var(--numen-editor-font-size)',
+    lineHeight: 'var(--numen-editor-line-height)',
   },
+  '&.cm-editor': { height: '100%' },
   '&.cm-focused': { outline: 'none' },
   /* The text is centred within the available width; a measure narrower than that
      width leaves equal space on both sides. */
@@ -82,7 +82,7 @@ export const theme = EditorView.theme({
   '.cm-lineNumbers .cm-gutterElement': {
     padding: '0 0.5rem 0 0.75rem',
     fontSize: '0.8em',
-    lineHeight: '2',
+    lineHeight: 'calc(var(--numen-editor-line-height) / 0.8)',
     userSelect: 'none',
   },
   '.cm-lineNumbers .cm-gutterElement.cm-gutter-gap': {
@@ -123,20 +123,20 @@ export const theme = EditorView.theme({
   '.cm-widgetBuffer': { verticalAlign: 'baseline', height: '1em', marginTop: '-1em' },
   /* Selection, the one colour selected text is painted with anywhere. The base
      theme is told neither light nor dark, so it paints a light ground under
-     text this one keeps on either. */
-  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
+     text this one keeps on either, with a rule of the same weight as these; the
+     editor's own class in front makes these weigh more, whichever style sheet
+     comes last. */
+  '.cm-editor&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
     backgroundColor: 'var(--numen-selection)',
   },
-  '&:not(.cm-focused) > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
+  '.cm-editor&:not(.cm-focused) > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
     backgroundColor: 'var(--numen-selection-away)',
   },
   '.cm-selectionBackground, .cm-content ::selection': {
     backgroundColor: 'var(--numen-selection)',
   },
 
-  /* The base theme paints the active line and special characters for a light
-     page; both are reset here. */
-  '.cm-activeLine': { backgroundColor: 'transparent' },
+  '.cm-activeLine': { backgroundColor: 'var(--numen-editor-active-line, transparent)' },
   '.cm-specialChar': { color: 'var(--editor-mark)' },
   '.cm-selectionMatch': { backgroundColor: 'var(--numen-selection-match)' },
 
@@ -189,11 +189,16 @@ export const theme = EditorView.theme({
     fontSize: 'var(--numen-font-size)',
     overflow: 'hidden',
   },
+  '.cm-tooltip.cm-tooltip-autocomplete': {
+    fontSize: 'var(--numen-editor-font-size, var(--numen-font-size))',
+  },
   '.cm-tooltip.cm-tooltip-autocomplete > ul': {
     fontFamily: 'inherit',
     padding: '0.375rem',
   },
   '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
+    display: 'flex',
+    alignItems: 'center',
     color: 'var(--numen-ink)',
     padding: '0.125rem 0.5rem',
     borderRadius: 'var(--numen-radius)',
@@ -207,6 +212,10 @@ export const theme = EditorView.theme({
     fontWeight: '600',
     backgroundColor: 'var(--numen-highlight)',
     borderRadius: '2px',
+  },
+  '.cm-tooltip-autocomplete .cm-completionDetail': {
+    marginLeft: 'auto',
+    paddingLeft: '1em',
   },
   '.cm-tooltip-autocomplete .cm-completionDetail, .cm-tooltip-autocomplete .cm-completionIcon': {
     color: 'var(--numen-hushed)',
@@ -253,17 +262,11 @@ export const theme = EditorView.theme({
   },
 
   '.cm-bullet': { color: 'var(--editor-marker)' },
-  '.cm-box': {
-    verticalAlign: 'middle',
-    margin: '0 2px 2px 0',
-    accentColor: 'var(--numen-accent)',
-    cursor: 'pointer',
-  },
 
   '.cm-rule': {
     display: 'flex',
     alignItems: 'center',
-    minHeight: '1.6em',
+    minHeight: 'calc(var(--numen-editor-line-height) * 1em)',
     padding: '0',
   },
   '.cm-rule hr': {

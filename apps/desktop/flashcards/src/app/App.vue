@@ -8,7 +8,8 @@ import '@numen/ui/styles.css'
 import '@numen/workbench/styles.css'
 import { Palette } from '@numen/workbench'
 import { SlotViewHost } from '@numen/plugin-loader'
-import { LoadingIndicator } from '@numen/ui'
+import { LoadingIndicator, provideDialogHost } from '@numen/ui'
+import { useTemplateRef } from 'vue'
 import { APPEARANCE_WORDS } from '@/features/appearance'
 import { VaultChooser } from '@/pages/vault-chooser'
 import type { WindowParts } from './window/createWindow'
@@ -20,17 +21,23 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { tabs, vaults, plugins, titleBarView, mountView, appearance } = props.parts
+const { tabs, vaults, plugins, mountView, appearance } = props.parts
+const { titleBar: titleBarView, styles } = props.parts.views
 const { front, tab, openTab } = tabs
+
+/** Dialogs cover the area below the title bar, not the bar. */
+const content = useTemplateRef<HTMLElement>('content')
+provideDialogHost(content)
 </script>
 
 <template>
   <!-- The window is drawn once the plugins have started or the wait for them has passed, so the
        layout does not move when the bar is drawn. -->
   <LoadingIndicator v-if="!plugins.isStarted.value" class="starting" :label="WORDS.appName" />
-  <SlotViewHost v-else :view="titleBarView" />
+  <SlotViewHost v-else :view="titleBarView" :styles="styles" />
   <main
     v-if="plugins.isStarted.value"
+    ref="content"
     class="window"
     :class="{ 'window--below-bar': titleBarView }"
   >
@@ -64,6 +71,7 @@ const { front, tab, openTab } = tabs
 
 <style scoped>
 .window {
+  position: relative;
   display: flex;
   flex-direction: column;
   block-size: 100vh;

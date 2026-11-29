@@ -7,16 +7,18 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/internal/transport"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-// SearchClient works the search index and the search floor through HostSearchService.
+// SearchClient works the search index and the search floor through HostSearchService and SearchService.
 type SearchClient struct {
-	rpc   numenv1connect.HostSearchServiceClient
-	vault string
+	rpc        numenv1connect.HostSearchServiceClient
+	textSearch numenv1connect.SearchServiceClient
+	vault      string
 }
 
 var (
@@ -28,16 +30,7 @@ var (
 // NewSearchClientFromEnv connects to the host the process was started for. It returns hostcall.ErrNoHost
 // where the host named none.
 func NewSearchClientFromEnv() (*SearchClient, error) {
-	addr, err := hostcall.FromEnv()
-	if err != nil {
-		return nil, err
-	}
-	return NewSearchClient(addr), nil
-}
-
-// NewSearchClientFromVars is NewSearchClientFromEnv over the variables given.
-func NewSearchClientFromVars(vars map[string]string) (*SearchClient, error) {
-	addr, err := hostcall.FromVars(vars)
+	addr, err := hostcall.ReadEnv()
 	if err != nil {
 		return nil, err
 	}
@@ -45,11 +38,15 @@ func NewSearchClientFromVars(vars map[string]string) (*SearchClient, error) {
 }
 
 func NewSearchClient(endpoint hostcall.Endpoint) *SearchClient {
-	return NewSearchClientOver(hostcall.HTTPClient(), endpoint)
+	return newSearchClientOver(transport.GetHTTPClient(), endpoint)
 }
 
-func NewSearchClientOver(httpClient connect.HTTPClient, endpoint hostcall.Endpoint) *SearchClient {
-	return &SearchClient{rpc: numenv1connect.NewHostSearchServiceClient(httpClient, endpoint.BaseURL, endpoint.Options()...)}
+func newSearchClientOver(httpClient connect.HTTPClient, endpoint hostcall.Endpoint) *SearchClient {
+	opts := transport.BuildOptions(endpoint)
+	return &SearchClient{
+		rpc:        numenv1connect.NewHostSearchServiceClient(httpClient, endpoint.BaseURL, opts...),
+		textSearch: numenv1connect.NewSearchServiceClient(httpClient, endpoint.BaseURL, opts...),
+	}
 }
 
 // With returns the client for the vault with the given identity, used as the shown vault is. A call on
@@ -75,26 +72,27 @@ func readSearchCallError(err error) error {
 	return readError(err)
 }
 
-func readSearchError(code v1.HostSearchErrorCode) error {
+func readSearchError(code v1.ErrorCode) error {
 	switch code {
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED:
+	case v1.ErrorCode_ERROR_CODE_UNSPECIFIED:
 		return nil
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_VAULT:
+	case v1.ErrorCode_ERROR_CODE_NO_VAULT:
 		return ErrNoVault
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_MODEL:
+	case v1.ErrorCode_ERROR_CODE_NO_MODEL:
 		return ErrNoModel
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_RECIPE_MISMATCH:
+	case v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH:
 		return ErrRecipeMismatch
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_INVALID_FLOOR:
-		return ErrInvalidFloor
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_LIMIT_EXCEEDED:
+	case v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED:
 		return ErrLimitExceeded
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_EMBEDDING_FAILED:
+	case v1.ErrorCode_ERROR_CODE_UNAVAILABLE:
 		return ErrEmbeddingFailed
-	case v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_INVALID_QUERY:
+	case v1.ErrorCode_ERROR_CODE_INVALID:
 		return ErrInvalidQuery
+	case v1.ErrorCode_ERROR_CODE_NOT_FOUND:
+		return ErrSearchNotFound
+	default:
+		return fmt.Errorf("host: rejected with code %s", code)
 	}
-	return fmt.Errorf("host: rejected with code %s", code)
 }
 
 func readFloorSource(source v1.SearchFloorSource) FloorSource {
@@ -184,19 +182,20 @@ func (c *SearchClient) SampleSimilarities(ctx context.Context, recipe string, qu
 		rows[i] = one.GetValues()
 	}
 	return SimilaritySample{
-		PassageCount: int(res.Msg.GetPassageCount()),
-		SourceCount:  int(res.Msg.GetSourceCount()),
-		Rows:         rows,
+		ChunkCount:  int(res.Msg.GetChunkCount()),
+		SourceCount: int(res.Msg.GetSourceCount()),
+		Rows:        rows,
 	}, nil
 }
 
-func (c *SearchClient) SearchPassages(ctx context.Context, query PassageQuery) ([]Passage, error) {
+func (c *SearchClient) SearchText(ctx context.Context, query SearchResultQuery) ([]SearchResult, error) {
 	kinds := make([]string, len(query.Kinds))
 	for i, kind := range query.Kinds {
 		kinds[i] = string(kind)
 	}
-	res, err := c.rpc.SearchPassages(ctx, newSearchRequest(c, &v1.HostSearchServiceSearchPassagesRequest{
-		Query: query.Query, Limit: int32(min(max(query.Limit, math.MinInt32), math.MaxInt32)), Kinds: kinds, PathPrefix: query.PathPrefix,
+	res, err := c.textSearch.SearchText(ctx, newSearchRequest(c, &v1.SearchTextRequest{
+		Query: query.Query, Limit: clampInt32(query.Limit), ResultsPerSource: clampInt32(query.ResultsPerSource),
+		Kinds: kinds, PathPrefix: query.PathPrefix,
 	}))
 	if err != nil {
 		return nil, readSearchCallError(err)
@@ -204,15 +203,24 @@ func (c *SearchClient) SearchPassages(ctx context.Context, query PassageQuery) (
 	if err := readSearchError(res.Msg.GetError()); err != nil {
 		return nil, err
 	}
-	found := make([]Passage, len(res.Msg.GetPassages()))
-	for i, one := range res.Msg.GetPassages() {
-		start, end := int(one.GetRange().GetStart()), int(one.GetRange().GetEnd())
-		found[i] = Passage{
-			Path: one.GetPath(), Text: one.GetText(), Location: one.GetLocation(),
-			Start: start, Length: end - start, Line: int(one.GetLine()), Selector: one.GetSelector(),
+	return readSearchResults(res.Msg.GetResults()), nil
+}
+
+func readSearchResults(results []*v1.SearchResult) []SearchResult {
+	found := make([]SearchResult, len(results))
+	for i, one := range results {
+		start, end := int(one.GetByteRange().GetStart()), int(one.GetByteRange().GetEnd())
+		found[i] = SearchResult{
+			Path: one.GetPath(), Text: one.GetText(), PlaceLabel: one.GetPlaceLabel(),
+			Start: start, Length: end - start, MatchLine: int(one.GetMatchLine()), Selector: one.GetSelector(),
+			Kind: one.GetKind(), Title: one.GetTitle(), Score: one.Score, IsWholeFile: one.GetIsWholeFile(),
 		}
 	}
-	return found, nil
+	return found
+}
+
+func clampInt32(value int) int32 {
+	return int32(min(max(value, math.MinInt32), math.MaxInt32))
 }
 
 func (c *SearchClient) GetBestSimilarity(ctx context.Context, recipe string, query []float32) (float64, error) {
@@ -226,12 +234,12 @@ func (c *SearchClient) GetBestSimilarity(ctx context.Context, recipe string, que
 	return res.Msg.GetSimilarity(), nil
 }
 
-func (c *SearchClient) FindNearestPassages(ctx context.Context, query NearestQuery) ([]NearestMatch, error) {
+func (c *SearchClient) FindNearestChunks(ctx context.Context, query NearestQuery) ([]NearestMatch, error) {
 	kinds := make([]string, len(query.Kinds))
 	for i, kind := range query.Kinds {
 		kinds[i] = string(kind)
 	}
-	res, err := c.rpc.FindNearestPassages(ctx, newSearchRequest(c, &v1.FindNearestPassagesRequest{
+	res, err := c.rpc.FindNearestChunks(ctx, newSearchRequest(c, &v1.FindNearestChunksRequest{
 		Place: &v1.SearchPlace{VaultId: c.vault, Recipe: query.Recipe}, Vector: query.Vector,
 		Limit: int32(min(max(query.Limit, math.MinInt32), math.MaxInt32)), Kinds: kinds, PathPrefix: query.PathPrefix, Floor: query.Floor,
 	}))
@@ -269,6 +277,9 @@ func (c *SearchClient) SetSearchFloor(ctx context.Context, recipe string, floor 
 	res, err := c.rpc.SetSearchFloor(ctx, newSearchRequest(c, &v1.SetSearchFloorRequest{Recipe: recipe, Floor: floor}))
 	if err != nil {
 		return readSearchCallError(err)
+	}
+	if res.Msg.GetError() == v1.ErrorCode_ERROR_CODE_INVALID {
+		return ErrInvalidFloor
 	}
 	return readSearchError(res.Msg.GetError())
 }

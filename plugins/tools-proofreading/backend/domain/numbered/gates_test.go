@@ -4,6 +4,8 @@ import (
 	"testing"
 )
 
+const maxEditDistance = 0.30
+
 func batch() Batch {
 	return Batch{Number: 7, Lines: []Line{
 		{Number: 10, Text: "the Sodërby gardin hcdge. "},
@@ -15,21 +17,21 @@ func batch() Batch {
 }
 
 func TestGetFixedLines_RejectsReplyContainingMarker(t *testing.T) {
-	reply := "10|the " + Opens + "12" + Closes + "Södërby garden hedge."
-
-	fixed, _, replyVal := GetFixedLines(batch(), reply, MaxEditDistance)
-	if replyVal {
-		t.Errorf("a reply carrying %s was taken as an answer", Opens)
-	}
-	if fixed != nil {
-		t.Errorf("a rejected batch gave back %v", fixed)
+	for _, reply := range []string{
+		"10|the " + Opens + "12Södërby garden hedge.",
+		"10|the 12" + Closes + "Södërby garden hedge.",
+	} {
+		fixed, hasOverflow, replyVal := GetFixedLines(batch(), reply, maxEditDistance)
+		if replyVal || hasOverflow || fixed != nil {
+			t.Errorf("reply %q gave fixed=%v hasOverflow=%v ok=%v", reply, fixed, hasOverflow, replyVal)
+		}
 	}
 }
 
 func TestGetFixedLines_RejectsUnknownLineNumber(t *testing.T) {
 	reply := "10|the Södërby garden hedge.\n999|a line this batch never carried"
 
-	fixed, _, replyVal := GetFixedLines(batch(), reply, MaxEditDistance)
+	fixed, _, replyVal := GetFixedLines(batch(), reply, maxEditDistance)
 	if replyVal {
 		t.Errorf("a reply naming line 999 was taken as an answer")
 	}
@@ -41,7 +43,7 @@ func TestGetFixedLines_RejectsUnknownLineNumber(t *testing.T) {
 func TestGetFixedLines_RejectsLineWithoutNumberAndBar(t *testing.T) {
 	reply := "Here are the lines I would put right:\n10|the Södërby garden hedge."
 
-	if fixed, _, replyVal := GetFixedLines(batch(), reply, MaxEditDistance); replyVal {
+	if fixed, _, replyVal := GetFixedLines(batch(), reply, maxEditDistance); replyVal {
 		t.Errorf("a reply that talks was taken as an answer, giving %v", fixed)
 	}
 }
@@ -49,7 +51,7 @@ func TestGetFixedLines_RejectsLineWithoutNumberAndBar(t *testing.T) {
 func TestAFencedReplyIsUnwrapped(t *testing.T) {
 	reply := "```text\n10|the Södërby garden hedge.\n20|blessings!\n```"
 
-	fixed, _, replyVal := GetFixedLines(batch(), reply, MaxEditDistance)
+	fixed, _, replyVal := GetFixedLines(batch(), reply, maxEditDistance)
 	if !replyVal {
 		t.Fatalf("a fenced reply failed")
 	}
@@ -80,7 +82,7 @@ func TestTheLettersOfACorrectionMayOnlyMoveSoFar(t *testing.T) {
 		if apart < one.least || apart > one.most {
 			t.Errorf("%q -> %q stands %.4f apart, want between %v and %v", one.was, one.replacement, apart, one.least, one.most)
 		}
-		if isAccepted := apart <= MaxEditDistance; isAccepted != one.isKept {
+		if isAccepted := apart <= maxEditDistance; isAccepted != one.isKept {
 			t.Errorf("%q -> %q stands %.4f apart, kept %v, want kept %v", one.was, one.replacement, apart, isAccepted, one.isKept)
 		}
 	}
@@ -92,7 +94,7 @@ func TestGetFixedLines_ExcessiveEditDistanceDropped(t *testing.T) {
 		"12|TRÄDGÅRD ORDBÖK At the request of the Sodërby committee\n" +
 		"13|hedge"
 
-	fixed, _, replyVal := GetFixedLines(batch(), reply, MaxEditDistance)
+	fixed, _, replyVal := GetFixedLines(batch(), reply, maxEditDistance)
 	if !replyVal {
 		t.Fatalf("one correction that moved too far failed the whole batch")
 	}
@@ -108,7 +110,7 @@ func TestGetFixedLines_ExcessiveEditDistanceDropped(t *testing.T) {
 func TestGetFixedLines_IdenticalLineIgnored(t *testing.T) {
 	reply := "20|blessings.\n10|the Södërby garden hedge."
 
-	fixed, _, replyVal := GetFixedLines(batch(), reply, MaxEditDistance)
+	fixed, _, replyVal := GetFixedLines(batch(), reply, maxEditDistance)
 	if !replyVal {
 		t.Fatalf("a line answered with as it was read rejected the batch")
 	}
@@ -118,7 +120,7 @@ func TestGetFixedLines_IdenticalLineIgnored(t *testing.T) {
 }
 
 func TestAnEmptyReplyIsAnAnswerOfNoCorrections(t *testing.T) {
-	fixed, _, reply := GetFixedLines(batch(), "", MaxEditDistance)
+	fixed, _, reply := GetFixedLines(batch(), "", maxEditDistance)
 	if !reply {
 		t.Errorf("a batch the proofreader would leave alone failed")
 	}
@@ -131,15 +133,22 @@ func TestTwoLinesOfNoLettersStandNowhereApart(t *testing.T) {
 	if apart := EditDistance(" -- ", "!!!"); apart != 0 {
 		t.Errorf("marks alone stand %v apart", apart)
 	}
+	if apart := EditDistance("$€+", "£¥="); apart != 0 {
+		t.Errorf("symbols alone stand %v apart", apart)
+	}
+	if apart := EditDistance("a", "ab"); apart != 0.5 {
+		t.Errorf("a -> ab stands %v apart, want 0.5", apart)
+	}
 }
 
 func TestTheNumberIsTakenFromTheLineHoweverItIsSeparated(t *testing.T) {
 	for _, reply := range []string{
 		"10|the Södërby garden hedge.",
 		"10 the Södërby garden hedge.",
+		"10\tthe Södërby garden hedge.",
 		"10 | the Södërby garden hedge.",
 	} {
-		fixed, _, replyVal := GetFixedLines(batch(), reply, MaxEditDistance)
+		fixed, _, replyVal := GetFixedLines(batch(), reply, maxEditDistance)
 		if !replyVal {
 			t.Errorf("%q failed", reply)
 			continue
@@ -151,10 +160,13 @@ func TestTheNumberIsTakenFromTheLineHoweverItIsSeparated(t *testing.T) {
 }
 
 func TestGetFixedLines_RejectsNumberFusedToText(t *testing.T) {
-	reply := "10the Södërby garden hedge."
-
-	if fixed, _, replyVal := GetFixedLines(batch(), reply, MaxEditDistance); replyVal {
-		t.Errorf("a row whose number is part of a word was taken as an answer, giving %v", fixed)
+	for _, reply := range []string{
+		"10the Södërby garden hedge.",
+		"10x|the Södërby garden hedge.",
+	} {
+		if fixed, _, replyVal := GetFixedLines(batch(), reply, maxEditDistance); replyVal {
+			t.Errorf("a row whose number is part of a word was taken as an answer, giving %v", fixed)
+		}
 	}
 }
 
@@ -167,7 +179,7 @@ func TestGetFixedLines_SeparatorPrefixIgnored(t *testing.T) {
 		"10 → the Sodërby gardin hcdge.",
 		"10 : the Sodërby gardin hcdge.",
 	} {
-		fixed, _, reply := GetFixedLines(batch(), lineText, MaxEditDistance)
+		fixed, _, reply := GetFixedLines(batch(), lineText, maxEditDistance)
 		if !reply {
 			t.Errorf("%q rejected the batch", lineText)
 			continue
@@ -180,7 +192,7 @@ func TestGetFixedLines_SeparatorPrefixIgnored(t *testing.T) {
 
 // front of it is not all that changed.
 func TestALineThatChangedIsACorrectionHoweverItOpens(t *testing.T) {
-	fixed, _, reply := GetFixedLines(batch(), "10|— the Södërby garden hedge.", MaxEditDistance)
+	fixed, _, reply := GetFixedLines(batch(), "10|— the Södërby garden hedge.", maxEditDistance)
 	if !reply || len(fixed) != 1 {
 		t.Fatalf("answered=%v gave %v", reply, fixed)
 	}
@@ -193,12 +205,121 @@ func TestGetFixedLines_RejectsRowWhenNumberIsTextDigits(t *testing.T) {
 	}}
 
 	// The number is there, and the line is put right after it.
-	if fixed, _, reply := GetFixedLines(dated, "1|1 January 1970 was a Thursday, they say", MaxEditDistance); !reply || len(fixed) != 1 {
+	if fixed, _, reply := GetFixedLines(dated, "1|1 January 1970 was a Thursday, they say", maxEditDistance); !reply || len(fixed) != 1 {
 		t.Fatalf("a row carrying its number failed: answered=%v %v", reply, fixed)
 	}
 
 	// The number was left out, and the line's own first word reads as one.
-	if fixed, _, replyVal := GetFixedLines(dated, "1 January 1970 was a Thursday, they say", MaxEditDistance); replyVal {
+	if fixed, _, replyVal := GetFixedLines(dated, "1 January 1970 was a Thursday, they say", maxEditDistance); replyVal {
 		t.Errorf("a row that ate the line's own digits was taken as an answer: %v", fixed)
+	}
+}
+
+func TestGateRowHelpers(t *testing.T) {
+	withZero := Batch{
+		Number:     1,
+		IsJoinable: false,
+		Lines: []Line{
+			{Number: 0, Text: "zero"},
+			{Number: 10, Text: "alpha"},
+			{Number: 11, Text: "beta"},
+		},
+	}
+	read := indexBatchLines(withZero)
+	if line, keep, reaches, ok := processRow("bad", withZero, read, map[int]bool{}, 0); line != (Line{}) || keep || reaches || ok {
+		t.Errorf("non-numbered row gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	}
+	if line, keep, reaches, ok := processRow("10-11|joined", withZero, read, map[int]bool{}, 0); line != (Line{}) || keep || reaches || ok {
+		t.Errorf("range on non-joinable batch gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	}
+	if line, keep, reaches, ok := processRow("99|missing", withZero, read, map[int]bool{}, 0); line != (Line{}) || keep || reaches || ok {
+		t.Errorf("unknown line gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	}
+	joinBatch := withZero
+	joinBatch.IsJoinable = true
+	if line, keep, reaches, ok := processRow("10-12|overflow", joinBatch, read, map[int]bool{}, 0); line != (Line{}) || keep || !reaches || !ok {
+		t.Errorf("overflow range gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	}
+	if line, keep, reaches, ok := processRow("10|ALPHA", withZero, read, map[int]bool{10: true}, 0); line != (Line{}) || keep || reaches || ok {
+		t.Errorf("already claimed line gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	}
+	if line, keep, reaches, ok := processRow("10|...", withZero, read, map[int]bool{}, 0); line != (Line{}) || keep || reaches || ok {
+		t.Errorf("emptied letters gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	}
+	if line, keep, reaches, ok := processRow("10|alpha", withZero, read, map[int]bool{}, 0); line != (Line{}) || keep || reaches || !ok {
+		t.Errorf("unchanged line gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	}
+	if line, keep, reaches, ok := processRow("10|alphe", withZero, read, map[int]bool{}, 0); line != (Line{Number: 10, Last: 10, Text: "alphe"}) || !keep || reaches || !ok {
+		t.Errorf("valid change gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	}
+
+	if joined, reaches, ok := matchLines(read, 99, 99, 11); joined != "" || reaches || ok {
+		t.Errorf("matchLines missing start: %q %v %v", joined, reaches, ok)
+	}
+	if joined, reaches, ok := matchLines(map[int]string{1: "a"}, 1, 2, 2); joined != "" || reaches || ok {
+		t.Errorf("matchLines missing at last: %q %v %v", joined, reaches, ok)
+	}
+	if joined, reaches, ok := matchLines(map[int]string{1: "a"}, 1, 2, 1); joined != "" || !reaches || !ok {
+		t.Errorf("matchLines reaching past last: %q %v %v", joined, reaches, ok)
+	}
+	if joined, reaches, ok := matchLines(map[int]string{1: "hello", 2: "world"}, 1, 2, 2); joined != "hello world" || reaches || !ok {
+		t.Errorf("matchLines joined: %q %v %v", joined, reaches, ok)
+	}
+
+	if !isValidRow("1|!", "---", "!", true) || isValidRow("1|!", "a", "!", true) {
+		t.Error("isValidRow mishandled single-letter and letterless lines")
+	}
+	if canKeepCorrection("", "", 1, 1, 0) || !canKeepCorrection("abcd", "abce", 1, 1, 0.25) || canKeepCorrection("abcd", "abce", 1, 1, 0.24) {
+		t.Error("canKeepCorrection mishandled empty or boundary distance")
+	}
+}
+
+func TestReadRowAndFenceHelpers(t *testing.T) {
+	for _, bad := range []string{
+		"",
+		"123",
+		"abc",
+		"999999999999999999999999999999|overflow",
+		"5-5|same",
+		"5-3|backwards",
+		"5-6",
+		"5-|missing",
+		"5-999999999999999999999999999999|overflow",
+		"10x|fused",
+	} {
+		if s, e, txt, barred, ok := readRow(bad); s != 0 || e != 0 || txt != "" || barred || ok {
+			t.Errorf("readRow(%q) = %d, %d, %q, %v, %v", bad, s, e, txt, barred, ok)
+		}
+	}
+	if endLine, rem, ok := readRowRange("-5|same", 5); endLine != 0 || rem != "" || ok {
+		t.Errorf("readRowRange(-5|same, 5) = %d, %q, %v", endLine, rem, ok)
+	}
+	if endLine, rem, ok := readRowRange("-6", 5); endLine != 0 || rem != "" || ok {
+		t.Errorf("readRowRange(-6, 5) = %d, %q, %v", endLine, rem, ok)
+	}
+	if got := readLeadingDigits(""); got != "" {
+		t.Errorf("readLeadingDigits empty = %q", got)
+	}
+	if got := readLeadingDigits("abc"); got != "" {
+		t.Errorf("readLeadingDigits non-digits = %q", got)
+	}
+	if got := readLeadingDigits("42"); got != "42" {
+		t.Errorf("readLeadingDigits all digits = %q", got)
+	}
+	if isPrefixedBySymbols("", "---") ||
+		isPrefixedBySymbols("hello", "-a hello") ||
+		isPrefixedBySymbols("hello", "a hello") ||
+		isPrefixedBySymbols("hello", "1 hello") ||
+		!isPrefixedBySymbols("hello", "- hello") {
+		t.Error("isPrefixedBySymbols failed")
+	}
+	if got := stripFence("```text"); got != "" {
+		t.Errorf("stripFence single line = %q", got)
+	}
+	if got := stripFence("```\n```"); got != "" {
+		t.Errorf("stripFence empty fenced block = %q", got)
+	}
+	if got := stripFence("```\n10|hello"); got != "10|hello" {
+		t.Errorf("stripFence unclosed block = %q", got)
 	}
 }

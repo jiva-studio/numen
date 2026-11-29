@@ -8,7 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // DefaultFloor is the floor a query that names none applies, the default floor of the core.
@@ -44,8 +44,8 @@ func Wrap(model Embedder) *Source {
 	return &Source{Model: model}
 }
 
-// Over returns the source answering queries with the nearest chunks the function finds.
-func (s *Source) Over(nearest Nearest) *Source {
+// UseNearest returns the source answering queries with the nearest chunks the function finds.
+func (s *Source) UseNearest(nearest Nearest) *Source {
 	s.Nearest = nearest
 	return s
 }
@@ -72,8 +72,8 @@ func (s *Source) EmbedQueries(ctx context.Context, queries []string) ([][]float3
 	return s.Model.Embed(ctx, queries)
 }
 
-// SearchPassages embeds the query and returns the nearest chunks of the vault of the place.
-func (s *Source) SearchPassages(ctx context.Context, place searchsource.Place, q searchsource.Query) ([]searchsource.Match, error) {
+// SearchChunks embeds the query and returns the nearest chunks of the vault of the place.
+func (s *Source) SearchChunks(ctx context.Context, place searchsource.Place, q searchsource.Query) ([]searchsource.Match, error) {
 	if s.Nearest == nil {
 		return nil, nil
 	}
@@ -96,8 +96,7 @@ func (s *Source) SearchPassages(ctx context.Context, place searchsource.Place, q
 	})
 }
 
-// OnDescriptionChange registers fn with Watch.
-func (s *Source) OnDescriptionChange(fn func()) {
+func (s *Source) WatchDescription(fn func()) {
 	if s.Watch != nil {
 		s.Watch(fn)
 	}

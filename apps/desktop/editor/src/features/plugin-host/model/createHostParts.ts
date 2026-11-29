@@ -3,43 +3,54 @@
  * services of the window and the notices. Each part is made from what it reads of the
  * window and holds the host dependencies of one concern.
  */
-import { createPluginNotices, createPluginTasks, type PluginHostDeps } from '@numen/plugin-loader'
+import {
+  createPluginNotices,
+  createPluginTasks,
+  type HostKinds,
+  type HostTabs,
+  type HostWork,
+  type DialogHost,
+  type PickerHost,
+  type PluginHostDeps,
+  type ProcessHost,
+} from '@numen/plugin-loader'
 import type { NoticeQueue } from '@numen/workbench'
 import { registerTabKindIcon } from '@/entities/note'
-import { healthReports, processHost } from '@/entities/plugin'
-import type { fileOpeners, WindowTabs } from '@/entities/tab'
+import type { HealthApi, PluginHostApi } from '@/entities/plugin'
+import type { SettingsStore } from '@/entities/settings'
+import type { createFileOpeners, WindowTabs } from '@/entities/tab'
 import type { PluginServices } from './pluginServices'
+import { createRowChangeWatcher } from './pluginSettings'
 
-/** The host dependencies of one concern; the host reads the ones it is given. */
-export type HostParts = Pick<
-  PluginHostDeps,
-  Exclude<keyof PluginHostDeps, 'target' | 'registerKind' | 'registerExtensionReader' | 'openTab'>
->
+/** The host dependencies of one concern, by group; the host reads the ones it is given. */
+export type HostParts = {
+  readonly [G in keyof PluginHostDeps]?: Partial<NonNullable<PluginHostDeps[G]>>
+}
 
 /** How a plugin registers the tab kinds and the readers it brings. */
 export type TabKindParts = Required<
   Pick<
-    PluginHostDeps,
+    HostKinds,
     'registerKind' | 'registerExtensionReader' | 'registerEditor' | 'closeTabsForPlugin'
   >
 >
 
 /** How a plugin opens, navigates and closes the tabs of the window. */
 export type TabActionParts = Required<
-  Pick<PluginHostDeps, 'openTab' | 'openTabAdjacent' | 'navigateTab' | 'closeTab' | 'getTabState'>
+  Pick<HostTabs, 'openTab' | 'openTabAdjacent' | 'navigateTab' | 'closeTab' | 'getTabState'>
 >
 
 export function createTabKindParts(deps: {
-  readonly windowTabs: Pick<WindowTabs, 'groups'>
+  readonly windowTabs: Pick<WindowTabs, 'kinds'>
   readonly tabOpeners: Pick<
-    ReturnType<typeof fileOpeners>,
+    ReturnType<typeof createFileOpeners>,
     'registerExtensionReader' | 'registerEditor'
   >
 }): TabKindParts {
   const { windowTabs, tabOpeners } = deps
   return {
     registerKind: (kind) => {
-      const unregisterKind = windowTabs.groups.registerKind(kind)
+      const unregisterKind = windowTabs.kinds.registerKind(kind)
       const icon = kind.display?.icon
       const unregisterIcon = icon ? registerTabKindIcon(kind.kind, icon) : () => undefined
       return () => {
@@ -51,7 +62,7 @@ export function createTabKindParts(deps: {
     registerEditor: tabOpeners.registerEditor,
     /** The tabs of a plugin that stops, kept as placeholders that hold their saved state. */
     closeTabsForPlugin: (pluginId) => {
-      if (pluginId) windowTabs.groups.closeTabsOfPlugin(pluginId)
+      if (pluginId) windowTabs.kinds.closeTabsOfPlugin(pluginId)
     },
   }
 }
@@ -69,45 +80,68 @@ export function createTabActionParts(deps: {
   }
 }
 
-/** The notes, links, files, commands, vaults and window the window gives a plugin. */
+/** The notes, files, buffers, vaults and texts, and the workspace, commands and frame the window gives a plugin. */
 export function createVaultServiceParts(deps: {
   readonly services: Pick<
     PluginServices,
-    'workspace' | 'notes' | 'relations' | 'files' | 'commands' | 'vaults' | 'window'
+    'workspace' | 'notes' | 'relations' | 'files' | 'buffers' | 'commands' | 'vaults' | 'window'
   >
+  readonly api: Pick<PluginHostApi, 'getPluginTexts'>
 }): HostParts {
   const { services } = deps
   return {
-    getWorkspace: () => services.workspace,
-    getNotes: () => services.notes,
-    getRelations: () => services.relations,
-    getFiles: () => services.files,
-    getCommands: () => services.commands,
-    getVaults: () => services.vaults,
-    getWindow: () => services.window,
+    window: {
+      getWorkspace: () => services.workspace,
+      getCommands: () => services.commands,
+      getWindow: () => services.window,
+    },
+    vault: {
+      getNotes: () => services.notes,
+      getRelations: () => services.relations,
+      getFiles: () => services.files,
+      getBuffers: () => services.buffers,
+      getVaults: () => services.vaults,
+      getTexts: (pluginId) => deps.api.getPluginTexts(pluginId),
+    },
   }
 }
 
-/** The buffers, the tasks, the health items and the plugins that run the window gives a plugin. */
+/** The tasks, the connections, the health items, the logs and the plugins that run the window gives a plugin. */
 export function createTaskServiceParts(deps: {
-  readonly services: Pick<PluginServices, 'buffers' | 'noteBuffer' | 'taskList' | 'backgroundTasks'>
+  readonly services: Pick<PluginServices, 'taskList' | 'backgroundTasks'>
+  readonly processes: ProcessHost
+  readonly getLogs?: HostWork['getLogs']
+  readonly healthReports: HealthApi['healthReports']
+  readonly api: Pick<PluginHostApi, 'getPluginConnections'>
+  readonly rest: SettingsStore
 }): HostParts {
   const { services } = deps
+  const watchRowChanges = createRowChangeWatcher(deps.rest)
   return {
-    getBuffers: () => services.buffers,
-    getNoteBuffer: () => services.noteBuffer,
-    getTasks: (pluginId) => createPluginTasks(services.taskList, pluginId),
-    getBackgroundTasks: () => services.backgroundTasks,
-    getProcesses: () => processHost,
-    health: healthReports,
+    work: {
+      getTasks: (pluginId) => createPluginTasks(services.taskList, pluginId),
+      getBackgroundTasks: () => services.backgroundTasks,
+      getProcesses: () => deps.processes,
+      ...(deps.getLogs ? { getLogs: deps.getLogs } : {}),
+      health: deps.healthReports,
+      getConnections: (pluginId) => deps.api.getPluginConnections(pluginId, watchRowChanges),
+    },
   }
 }
 
-/** The notices a plugin raises, held per plugin by the queue of the window. */
-export function createNoticeParts(deps: { readonly queue: NoticeQueue }): HostParts {
+/** The notices a plugin raises, held per plugin by the queue of the window, and the list a plugin opens. */
+export function createNoticeParts(deps: {
+  readonly queue: NoticeQueue
+  readonly picker?: PickerHost | undefined
+  readonly dialogs?: DialogHost | undefined
+}): HostParts {
   const { queue } = deps
   return {
-    getNotices: (pluginId) => createPluginNotices(queue, pluginId),
-    clearNotices: (pluginId) => queue.clear(pluginId),
+    window: {
+      getPicker: () => deps.picker,
+      getDialogs: () => deps.dialogs,
+      getNotices: (pluginId) => createPluginNotices(queue, pluginId),
+      clearNotices: (pluginId) => queue.clear(pluginId),
+    },
   }
 }

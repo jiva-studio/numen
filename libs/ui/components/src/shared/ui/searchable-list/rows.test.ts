@@ -3,15 +3,9 @@
  * with an action row, and where the group names go.
  */
 import { describe, expect, it } from 'vitest'
-import {
-  FIRST_KEY,
-  buildRows,
-  filterItems,
-  findExactItem,
-  getHeadings,
-  stepRow,
-  type ListItem,
-} from './rows'
+import { findExactItem } from './exactItem'
+import { FIRST_KEY } from './firstKey'
+import { buildRows, filterItems, getHeadings, stepRow, type ListItem } from './rows'
 
 const MODELS: readonly ListItem[] = [
   { id: 'a', text: 'Plum 4', group: 'Orchard' },
@@ -33,6 +27,7 @@ describe('which items a query keeps', () => {
 
   it('finds a word in the detail and in the group', () => {
     expect(filterItems(MODELS, 'hedge').map((one) => one.id)).toStrictEqual(['b'])
+    expect(filterItems(MODELS, 'hedge/apple').map((one) => one.id)).toStrictEqual(['b'])
     expect(filterItems(MODELS, 'orchard').map((one) => one.id)).toStrictEqual(['a', 'c'])
   })
 
@@ -129,16 +124,13 @@ describe('the row a step lands on', () => {
   })
 
   it('passes over a disabled item', () => {
-    const rows = buildRows(
-      [MODELS[0]!, { ...MODELS[1]!, isDisabled: true }, MODELS[2]!],
-      '',
-      false,
-    )
+    const rows = buildRows([MODELS[0]!, { ...MODELS[1]!, isDisabled: true }, MODELS[2]!], '', false)
     expect(stepRow(rows, 0, 1)).toBe(2)
     expect(stepRow(rows, 2, -1)).toBe(0)
   })
 
   it('is none where there is no row', () => {
     expect(stepRow([], 0, 1)).toBe(-1)
+    expect(stepRow(buildRows(MODELS, 'x', true), -1, 1)).toBe(0)
   })
 })

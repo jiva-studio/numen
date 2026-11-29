@@ -10,13 +10,9 @@ import (
 	ort "github.com/getcharzp/onnxruntime_purego"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 
+	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/engine/onnx"
 )
-
-// EnvDir names the folder plugins keep their models in. The host sets it, to the folder a user chose or
-// to models in the shared data directory.
-const EnvDir = "NUMEN_MODELS_DIR"
 
 type paths struct {
 	layout    string
@@ -36,55 +32,57 @@ func findInFolder(dir, fileName string) string {
 	return ""
 }
 
-func findInHome(fileName string) string {
-	if home := os.Getenv(EnvDir); home != "" {
-		if found := findInFolder(home, fileName); found != "" {
-			return found
-		}
-	}
-	if base, err := cache.GetSharedDataDirOrPluginDataDir(); err == nil {
-		return findInFolder(filepath.Join(base, "models"), fileName)
-	}
-	return ""
-}
-
-func locateModel(explicitPath, envVar, fileName, dir string) (string, error) {
+func locateModel(explicitPath, fileName, dir string) (string, error) {
 	if explicitPath != "" {
 		if _, err := os.Stat(explicitPath); err != nil {
 			return "", fmt.Errorf("configured model path not found: %w", err)
 		}
 		return explicitPath, nil
 	}
-	if envVar != "" {
-		if env := os.Getenv(envVar); isPresent(env) {
-			return env, nil
-		}
-	}
 	if found := findInFolder(dir, fileName); found != "" {
-		return found, nil
-	}
-	if found := findInHome(fileName); found != "" {
 		return found, nil
 	}
 	return "", fmt.Errorf("model %s not found", fileName)
 }
 
-func locateModels(ctx context.Context, library *onnx.Library, cfg settings.Config) (*ort.Engine, string, paths, error) {
-	engine, pos, err := library.Open(ctx, onnx.ResolveLibrary(cfg.Runtime, cfg.Dir))
+// FetchDependency resolves a model that the manifest declares under an id through the host.
+type FetchDependency func(ctx context.Context, id string) (string, error)
+
+type modelFiles struct {
+	dir            string
+	shouldDownload bool
+	fetch          FetchDependency
+}
+
+func (files modelFiles) resolve(ctx context.Context, path, id, name string) (string, error) {
+	if id == settings.RecognizerCustom && path == "" {
+		return "", fmt.Errorf("a custom recognizer needs a model path")
+	}
+	local, err := locateModel(path, name, files.dir)
+	if err == nil || path != "" || !files.shouldDownload {
+		return local, err
+	}
+	return files.fetch(ctx, id)
+}
+
+func locateModels(ctx context.Context, library *onnx.Library, cfg settings.Config, fetch FetchDependency) (*ort.Engine, string, paths, error) {
+	opened, err := library.Open(ctx, onnx.ResolveLibrary(cfg.Runtime, cfg.Dir))
 	if err != nil {
 		return nil, "", paths{}, err
 	}
-	layout, err := locateModel(cfg.Layout.Path, "NUMEN_DEPENDENCY_PP_DOCLAYOUT", "pp-doclayout.onnx", cfg.Dir)
+	engine, pos := opened.Engine, opened.LibPath
+	files := modelFiles{dir: cfg.Dir, shouldDownload: cfg.ShouldDownload, fetch: fetch}
+	layout, err := files.resolve(ctx, cfg.Layout.Path, cfg.Layout.Name, "pp-doclayout.onnx")
 	if err != nil {
-		return nil, "", paths{}, fmt.Errorf("layout model: %w", err)
+		return nil, "", paths{}, newModelError("layout", cfg.Layout.Name, cfg.Layout.Path, err)
 	}
-	detect, err := locateModel(cfg.Detect.Path, "NUMEN_DEPENDENCY_PP_OCR_DET", "pp-ocr-det.onnx", cfg.Dir)
+	detect, err := files.resolve(ctx, cfg.Detect.Path, cfg.Detect.Name, "pp-ocr-det.onnx")
 	if err != nil {
-		return nil, "", paths{}, fmt.Errorf("detect model: %w", err)
+		return nil, "", paths{}, newModelError("detect", cfg.Detect.Name, cfg.Detect.Path, err)
 	}
-	recognize, err := locateModel(cfg.Recognize.Path, "NUMEN_DEPENDENCY_PP_OCR_REC", "pp-ocr-rec.onnx", cfg.Dir)
+	recognize, err := files.resolve(ctx, cfg.Recognize.Path, cfg.Recognize.Name, "pp-ocr-rec.onnx")
 	if err != nil {
-		return nil, "", paths{}, fmt.Errorf("recognize model: %w", err)
+		return nil, "", paths{}, newModelError("recognize", cfg.Recognize.Name, cfg.Recognize.Path, err)
 	}
 
 	found := paths{
@@ -99,6 +97,22 @@ func locateModels(ctx context.Context, library *onnx.Library, cfg settings.Confi
 	return engine, pos, found, nil
 }
 
-func name(path string) string {
+func getModelName(path string) string {
 	return strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+}
+
+func getCacheRoot() string {
+	root, err := cache.GetSharedDir()
+	if err != nil {
+		return ""
+	}
+	return root
+}
+
+func newModelError(role, id, path string, err error) error {
+	where := id
+	if path != "" {
+		where = path
+	}
+	return fmt.Errorf("the %s model %s is not available: %w; connect to the internet and run Recognize again", role, where, err)
 }

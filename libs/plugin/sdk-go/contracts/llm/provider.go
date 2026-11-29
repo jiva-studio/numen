@@ -6,6 +6,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
+	"github.com/jiva-studio/numen/libs/shared/rerank"
 )
 
 // Completer carries out llm.complete.
@@ -22,6 +23,11 @@ type Chatter interface {
 // Embedder carries out llm.embed. It returns one vector for each text, in the order of the texts.
 type Embedder interface {
 	Embed(ctx context.Context, call connection.Call, request *EmbedRequest) (*EmbedResult, error)
+}
+
+// Reranker carries out llm.rerank. It returns one score for each document, in the order of the documents.
+type Reranker interface {
+	Rerank(ctx context.Context, call connection.Call, request *rerank.RerankRequest) (*rerank.RerankResult, error)
 }
 
 // Profiler carries out llm.profile for the model of the row of the call.
@@ -47,6 +53,7 @@ type Roles struct {
 	Completer Completer
 	Chatter   Chatter
 	Embedder  Embedder
+	Reranker  Reranker
 	Profiler  Profiler
 	Models    ModelLister
 	Reasoning ReasoningLister
@@ -65,6 +72,11 @@ func Provide(provider connection.Provider, roles Roles) connection.Provider {
 	if roles.Embedder != nil {
 		provider[OperationEmbed] = serveOnce(func(ctx context.Context, call connection.Call, request *EmbedRequest) (proto.Message, error) {
 			return roles.Embedder.Embed(ctx, call, request)
+		})
+	}
+	if roles.Reranker != nil {
+		provider[OperationRerank] = serveOnce(func(ctx context.Context, call connection.Call, request *rerank.RerankRequest) (proto.Message, error) {
+			return roles.Reranker.Rerank(ctx, call, request)
 		})
 	}
 	if roles.Profiler != nil {

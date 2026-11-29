@@ -5,8 +5,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
@@ -30,10 +30,10 @@ func (handlingPlugins) GetParts(pluginID string) plugin.Parts {
 	return plugin.Parts{HasBackend: true}
 }
 
-func TestListCommands_ListsTheHandlersOfThePluginsTheHostRuns(t *testing.T) {
-	handler := newHandler(newScenarios(handlingPlugins{}, handlingPlugins{}, nil, nil, nil))
+func TestListContributions_ListsTheHandlersOfThePluginsTheHostRuns(t *testing.T) {
+	handler := newHandler(newUseCases(handlingPlugins{}, handlingPlugins{}, nil, nil))
 
-	res, err := handler.ListCommands(t.Context(), connect.NewRequest(&v1.ListCommandsRequest{}))
+	res, err := handler.ListContributions(t.Context(), connect.NewRequest(&v1.ListContributionsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func (p commandReadsCounted) ListCommands() []plugin.CommandEntry {
 
 func TestListCommandItems_OfASharedCommandReadsOnlyTheHandlers(t *testing.T) {
 	reads := 0
-	commands := newScenarios(commandReadsCounted{reads: &reads}, commandReadsCounted{reads: &reads}, nil, nil, nil)
+	commands := newUseCases(commandReadsCounted{reads: &reads}, commandReadsCounted{reads: &reads}, nil, nil)
 	handler := newHandler(commands.withVersions(&versionItems{}))
 
 	list := listItemsOfOne(t, handler, "org.example.readings", "app:file.createText", "scans/page.png")

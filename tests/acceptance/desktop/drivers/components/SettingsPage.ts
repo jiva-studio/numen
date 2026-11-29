@@ -1,10 +1,11 @@
 /** The Settings tab: the pages of the window and of each plugin, their rows, choices, texts and switches. */
 import { expect, type Locator, type Page } from 'playwright/test'
-import { escapeRegExp } from '../rules.js'
+import { escapeRegExp, getPluginNamePattern, getPluginRowPattern, getPluginSwitchPattern } from '../rules.js'
 
 /** The pages of the window: Appearance holds how it looks, System the rest. */
 export type WindowPage = 'System' | 'Appearance'
 const BACK = /^Back$/
+const ALARM = 'button.plugins-list__alarm'
 /** The buttons outside the path of the toolbar: a segment of the path carries the name of a page or a category. */
 const OUTSIDE_PATH = 'button:not(nav *)'
 
@@ -33,6 +34,8 @@ export class SettingsPage {
     const panel = this.getPanel()
     await expect(panel).toBeVisible()
     const entry = plugin === undefined ? new RegExp(`^${windowPage}`) : new RegExp(escapeRegExp(plugin), 'i')
+    const current = panel.getByRole('navigation', { name: 'Path', exact: true }).locator('[aria-current="page"]')
+    if (await current.filter({ hasText: entry }).isVisible()) return panel
     const button = this.getPageButton(panel, entry).first()
     // A page of one plugin hides the list of the pages: the way to another is back to the list.
     if (!(await button.isVisible())) await panel.getByRole('button', { name: BACK }).click()
@@ -60,8 +63,8 @@ export class SettingsPage {
     return row.getByRole('switch')
   }
 
-  getTextInput(row: Locator): Locator {
-    return row.locator('.settings__text-input')
+  getValueInput(row: Locator): Locator {
+    return row.locator('.settings__text-input').or(row.getByRole('spinbutton'))
   }
 
   getFixedValue(row: Locator): Locator {
@@ -82,10 +85,22 @@ export class SettingsPage {
   }
 
   getPluginSwitch(panel: Locator, plugin: string): Locator {
-    return panel.getByRole('switch', { name: new RegExp(`Enabled ${plugin}`) })
+    return panel.getByRole('switch', { name: getPluginSwitchPattern(plugin) })
   }
 
+  /** The row of the plugin in the list: not the alarm card of a plugin in trouble, which has the name of the plugin too. */
   getPluginButton(panel: Locator, plugin: string): Locator {
-    return this.getPageButton(panel, new RegExp(plugin))
+    return this.getPageButton(panel, getPluginRowPattern(plugin)).and(panel.locator(`:not(${ALARM})`))
+  }
+
+  /** The alarm card of a plugin in trouble: the name of the plugin and the reason. */
+  /** The bar of the page of a plugin that tells of an error of the plugin. */
+  getPluginErrorNotice(panel: Locator): Locator {
+    return panel.locator('.plugin-notice--error')
+  }
+
+  getPluginAlarm(panel: Locator, plugin: string): Locator {
+    const name = this.page.locator('.plugins-list__alarm-name', { hasText: getPluginNamePattern(plugin) })
+    return panel.locator(ALARM).filter({ has: name })
   }
 }

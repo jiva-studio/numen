@@ -13,20 +13,19 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
-	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	"github.com/jiva-studio/numen/libs/note/domain"
-
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // The window renames a note and takes one out of the vault. What the vault
@@ -40,7 +39,7 @@ func isGone(t *testing.T, root, path string) bool {
 
 func waitForScan(t *testing.T, f *going) {
 	t.Helper()
-	testsupport.WaitFor(t, f.installation.State.Runtime.IsReady)
+	testsupport.WaitFor(t, editor.SessionOf(t, f.installation).Runtime.IsReady)
 }
 
 // TestRenamingWritesTheNoteAndMovesTheFile. A note is shown by its title, so
@@ -68,7 +67,7 @@ func TestRenamingWritesTheNoteAndMovesTheFile(t *testing.T) {
 	if delta := answer.Msg.GetNameSource(); delta != v1.NameSource_NAME_SOURCE_FRONTMATTER {
 		t.Errorf("the frontmatter named the note and the answer says %v", delta)
 	}
-	moved := answer.Msg.GetMoved()
+	moved := answer.Msg.GetMoveResult()
 	if moved.GetFrom() != "Old.md" || moved.GetTo() != "Entropy.md" {
 		t.Errorf("what the file did came back as %+v", moved)
 	}
@@ -133,7 +132,7 @@ func oneName(t *testing.T, f *going, preserved bool) error {
 	t.Helper()
 	_, err := f.configuring.WriteSettings(t.Context(), connect.NewRequest(&v1.WriteSettingsRequest{
 		Settings: []*v1.Setting{
-			{At: []string{"app", "naming", "syncTitleAndFilename"}, Value: fmt.Sprint(preserved)},
+			{KeyPath: []string{"app", "naming", "syncTitleAndFilename"}, Value: fmt.Sprint(preserved)},
 		},
 	}))
 	return err
@@ -225,7 +224,7 @@ func TestRenamingPreservesALinkThatMeansAnotherNoteNow(t *testing.T) {
 	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("the rename failed: %v", code)
 	}
-	if repaired := answer.Msg.GetMoved().GetRepaired(); len(repaired) != 0 {
+	if repaired := answer.Msg.GetMoveResult().GetRepairedNotes(); len(repaired) != 0 {
 		t.Errorf("a link that resolves is not repaired: %v", repaired)
 	}
 	if now := fileAt(t, f.root, "Heat.md"); now != heat {
@@ -351,10 +350,10 @@ func TestRemoveFile_TrashesAndReturnsDanglingLinks(t *testing.T) {
 			if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 				t.Fatalf("the %s failed: %v", c.name, code)
 			}
-			if trashed := answer.Msg.GetTrashed(); trashed != c.trashed {
+			if trashed := answer.Msg.GetTrashPath(); trashed != c.trashed {
 				t.Errorf("the %s is at %q", c.name, trashed)
 			}
-			dangling := answer.Msg.GetDangling()
+			dangling := answer.Msg.GetDanglingNotes()
 			if len(dangling) != 1 || dangling[0] != "Heat.md" {
 				t.Errorf("what now reaches nothing came back as %v", dangling)
 			}
@@ -390,7 +389,7 @@ func TestEmptyTrash_DeletesTrashContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if undeleted := answer.Msg.GetUndeleted(); len(undeleted) != 0 {
+	if undeleted := answer.Msg.GetFailedPaths(); len(undeleted) != 0 {
 		t.Errorf("undeleted: %v", undeleted)
 	}
 	for _, path := range []string{".trash/Entropy.md", ".trash/physics/Heat.md", ".trash/physics"} {
@@ -437,7 +436,7 @@ func TestRemovingARemadeNote(t *testing.T) {
 	if code := answer2.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("second removal failed: %v", code)
 	}
-	if trashed := answer2.Msg.GetTrashed(); trashed != ".trash/Entropy-2.md" {
+	if trashed := answer2.Msg.GetTrashPath(); trashed != ".trash/Entropy-2.md" {
 		t.Errorf("second removal trashed: %q, want .trash/Entropy-2.md", trashed)
 	}
 }
@@ -592,7 +591,7 @@ func TestARenamedNoteIsStillLinkedTo(t *testing.T) {
 	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("the rename failed: %v", code)
 	}
-	repaired := answer.Msg.GetMoved().GetRepaired()
+	repaired := answer.Msg.GetMoveResult().GetRepairedNotes()
 	if len(repaired) != 1 || repaired[0] != "Heat.md" {
 		t.Fatalf("want the note whose link broke repaired, got %v", repaired)
 	}
@@ -614,10 +613,13 @@ func TestAMoveThatCameApartAfterTheFileLandedReturnsWhereItWent(t *testing.T) {
 	f := openWindow(t, nil, map[string]string{
 		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n",
 	})
-	f.cases.Vaults.Tree.Move = vaults.NewMove(
-		vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, f.index.NoteQueries(), f.index.Sources(),
-		stuck{f.index.Sources()}, f.cases.Notes.Place.Move,
-	)
+	moved := note.NewMove(note.MoveDeps{
+		Readers: vaultreader.Readers{}, Writers: newVaultWriters(), Links: f.index.NoteQueries(), Names: f.index.NoteQueries(),
+		Sources: stuck{f.index.Sources()}, Now: testsupport.NewClock(),
+	})
+
+	moveFile := note.NewMoveFile(moved, f.index.Sources(), editor.PagesOf(f.installation).Writes.AdmitWrite, editor.PagesOf(f.installation).Writes)
+	mountFileEdit(t, f.mux, f.installation, numenv1connect.FileServiceMoveFileProcedure, &moveFile, nil)
 
 	answer, err := f.client.MoveFile(t.Context(), connect.NewRequest(&v1.MoveFileRequest{
 		From: "Entropy.md",
@@ -626,7 +628,7 @@ func TestAMoveThatCameApartAfterTheFileLandedReturnsWhereItWent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("file moved to new path but client received error: %v", err)
 	}
-	if to := answer.Msg.GetMoved().GetTo(); to != "notes/Entropy.md" {
+	if to := answer.Msg.GetMoveResult().GetTo(); to != "notes/Entropy.md" {
 		t.Errorf("the file the vault holds at notes/Entropy.md is answered for as %q", to)
 	}
 	if target := onDisk(t, f.root, "notes/Entropy.md"); target == "" {
@@ -639,11 +641,13 @@ func TestRenameNote_ReturnsTitleWhenPostMoveStepFails(t *testing.T) {
 		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n",
 	})
 	waitForScan(t, f)
-	f.cases.Notes.Place.Rename = note.NewRename(note.MoveDeps{
+	rename := note.NewRename(note.MoveDeps{
 		Readers: vaultreader.Readers{}, Writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, Now: testsupport.NewClock(),
-	}, failingAfterMove{f.cases.Notes.Place.Move},
-		note.OpenGate{},
+	}, newNoteMoverFailingToIndex(f.index),
+		nil,
 	)
+
+	mountNoteEdit(t, f.mux, f.installation, numenv1connect.NoteServiceRenameNoteProcedure, nil, nil, &rename)
 
 	answer, err := f.client.RenameNote(t.Context(), connect.NewRequest(&v1.RenameNoteRequest{
 		Path:  "Entropy.md",
@@ -674,8 +678,8 @@ const identified = "01M02ACGM0FYMSXNDP29C90JNR"
 func getResolvedAddresses(t *testing.T, answer *v1.ResolveAddressesResponse) map[string]*v1.ResolvedAddress {
 	t.Helper()
 	delta := map[string]*v1.ResolvedAddress{}
-	for _, one := range answer.GetResolved() {
-		delta[one.GetWritten()] = one
+	for _, one := range answer.GetResolvedAddresses() {
+		delta[one.GetAddress()] = one
 	}
 	return delta
 }
@@ -687,8 +691,8 @@ func TestResolveAddresses_ReturnsTargetNote(t *testing.T) {
 	})
 
 	answer, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
-		From:    "Note.md",
-		Written: []string{"name://Entropy", "note://" + identified, "name://Nowhere"},
+		From:      "Note.md",
+		Addresses: []string{"name://Entropy", "note://" + identified, "name://Nowhere"},
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -700,8 +704,8 @@ func TestResolveAddresses_ReturnsTargetNote(t *testing.T) {
 		if one.GetPath() != "physics/Entropy.md" {
 			t.Errorf("%q lands at %q", content, one.GetPath())
 		}
-		if one.GetVault() == "" || one.GetIsCrossed() {
-			t.Errorf("%q lands in vault %q, crossed %v", content, one.GetVault(), one.GetIsCrossed())
+		if one.GetVaultId() == "" || one.GetIsCrossed() {
+			t.Errorf("%q lands in vault %q, crossed %v", content, one.GetVaultId(), one.GetIsCrossed())
 		}
 		if one.GetIsAmbiguous() {
 			t.Errorf("%q is called ambiguous", content)
@@ -726,7 +730,7 @@ func TestResolveAddressesFindsTheWikilinksOfAText(t *testing.T) {
 
 	type link struct{ raw, address, text string }
 	var got []link
-	for _, one := range answer.Msg.GetFound() {
+	for _, one := range answer.Msg.GetLinks() {
 		got = append(got, link{one.GetRaw(), one.GetAddress(), one.GetText()})
 	}
 	want := []link{
@@ -759,7 +763,7 @@ func TestANameReachesTheNoteAdjacentTheOneItIsSavedIn(t *testing.T) {
 		"order/Note.md": "order/Entropy.md",
 	} {
 		answer, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
-			From: from, Written: []string{"name://Entropy"},
+			From: from, Addresses: []string{"name://Entropy"},
 		}))
 		if err != nil {
 			t.Fatal(err)
@@ -779,7 +783,7 @@ func TestANameSeveralNotesAnswerToIsReported(t *testing.T) {
 	})
 
 	answer, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
-		From: "heat/steam/Note.md", Written: []string{"name://Entropy"},
+		From: "heat/steam/Note.md", Addresses: []string{"name://Entropy"},
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -801,7 +805,7 @@ func TestANameSavedInNoNoteReachesTheNoteItNames(t *testing.T) {
 	})
 
 	answer, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
-		From: "", Written: []string{"name://" + lecture},
+		From: "", Addresses: []string{"name://" + lecture},
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -822,13 +826,13 @@ func TestResolveAddresses_DeduplicatesAddresses(t *testing.T) {
 	})
 
 	answer, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
-		Written: []string{"name://Entropy", "name://Entropy"},
+		Addresses: []string{"name://Entropy", "name://Entropy"},
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if got := answer.Msg.GetResolved(); len(got) != 1 {
+	if got := answer.Msg.GetResolvedAddresses(); len(got) != 1 {
 		t.Fatalf("reached = %+v, want the one address asked about", got)
 	}
 }
@@ -942,12 +946,12 @@ func TestANoteMadeIsInTheIndexBeforeTheAnswerReachesBack(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found, err := f.cases.Queries.Browse.GetTitles.Execute(t.Context(), f.installation.State.GetCurrentVault(), []string{"Entropy.md"})
+	found, err := f.index.NoteQueries().GetNotes(t.Context(), f.installation.GetCurrentVault().ID, []string{"Entropy.md"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(found.Notes) != 1 || found.Notes[0].Title != "Entropy" {
-		t.Errorf("the index answers %v for a note that was just made", found.Notes)
+	if len(found) != 1 || found["Entropy.md"].Title != "Entropy" {
+		t.Errorf("the index answers %v for a note that was just made", found)
 	}
 }
 
@@ -1025,12 +1029,12 @@ func TestANoteIsMadeBelowTheNoteItWasMadeFromAndNotItsNamesake(t *testing.T) {
 	}
 
 	center, err := f.client.ListRelatedNotes(t.Context(),
-		connect.NewRequest(&v1.ListRelatedNotesRequest{Path: "physics/Ontology.md"}))
+		connect.NewRequest(&v1.ListRelatedNotesRequest{Paths: []string{"physics/Ontology.md"}}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var children []string
-	for _, related := range center.Msg.GetRelated() {
+	for _, related := range graphOf(t, center.Msg).GetRelatedNotes() {
 		if related.GetRelation() == v1.Relation_RELATION_CHILD {
 			children = append(children, related.GetNote().GetPath())
 		}
@@ -1112,7 +1116,7 @@ func TestListingAFolderAnswersInTheOrderToDrawItIn(t *testing.T) {
 		"physics/Heat.md":    "# Heat\n",
 		"physics/Entropy.md": "# Entropy\n",
 	})
-	vaultfixture.WriteBook(t, f.root, "library/A Book.epub")
+	vaulttest.WriteBook(t, f.root, "library/A Book.epub")
 
 	root := getEntries(t, f, "")
 	want := []string{"library", "physics", "alpha.md", "Notes.txt", "Zeta.md"}
@@ -1187,7 +1191,7 @@ func TestAFolderThatIsNotThereIsNotAnEmptyOne(t *testing.T) {
 func TestEverythingTheVaultContainsMoves(t *testing.T) {
 	const picture = "\x89PNG\r\n\x1a\n"
 	f := openWindow(t, nil, map[string]string{"Diagram.png": picture})
-	vaultfixture.WriteBook(t, f.root, "A Book.epub")
+	vaulttest.WriteBook(t, f.root, "A Book.epub")
 	waitForScan(t, f)
 
 	for _, one := range []struct{ from, to string }{
@@ -1203,7 +1207,7 @@ func TestEverythingTheVaultContainsMoves(t *testing.T) {
 		if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 			t.Fatalf("moving %s failed: %v", one.from, code)
 		}
-		moved := answer.Msg.GetMoved()
+		moved := answer.Msg.GetMoveResult()
 		if moved.GetFrom() != one.from || moved.GetTo() != one.to {
 			t.Errorf("what the file did came back as %+v", moved)
 		}
@@ -1238,7 +1242,7 @@ func TestAFolderOfNotesMovesAndIsStillLinkedTo(t *testing.T) {
 	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("the folder failed: %v", code)
 	}
-	if repaired := answer.Msg.GetMoved().GetRepaired(); len(repaired) != 0 {
+	if repaired := answer.Msg.GetMoveResult().GetRepairedNotes(); len(repaired) != 0 {
 		t.Errorf("a link written by name was repaired: %v", repaired)
 	}
 	if now := fileAt(t, f.root, "Heat.md"); now != pointing {
@@ -1249,12 +1253,12 @@ func TestAFolderOfNotesMovesAndIsStillLinkedTo(t *testing.T) {
 	}
 
 	center, err := f.client.ListRelatedNotes(t.Context(), connect.NewRequest(&v1.ListRelatedNotesRequest{
-		Path: "Heat.md",
+		Paths: []string{"Heat.md"},
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	related := center.Msg.GetRelated()
+	related := graphOf(t, center.Msg).GetRelatedNotes()
 	if len(related) != 1 {
 		t.Fatalf("want the one note the link reaches, got %+v", related)
 	}
@@ -1282,7 +1286,7 @@ func TestAMoveOntoATakenNamePreservesBothWhereTheyAre(t *testing.T) {
 	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS {
 		t.Errorf("a name already taken was answered with %v", code)
 	}
-	if moved := answer.Msg.GetMoved(); moved != nil {
+	if moved := answer.Msg.GetMoveResult(); moved != nil {
 		t.Errorf("a rejected move said the file did %+v", moved)
 	}
 	if now := fileAt(t, f.root, "Entropy.md"); now != "# Entropy\n" {
@@ -1307,7 +1311,7 @@ func TestAMoveOfAPathWithNothingAtItPreservesNothingPrior(t *testing.T) {
 	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 		t.Errorf("a path with nothing at it was answered with %v", code)
 	}
-	if answer.Msg.GetMoved() != nil {
+	if answer.Msg.GetMoveResult() != nil {
 		t.Error("a move that did not happen came back with a file under a different name")
 	}
 	if folder(t, f.root, "science") {
@@ -1519,7 +1523,7 @@ func TestImports_DroppedFileAppearsInTree(t *testing.T) {
 
 	reported := getReportedPaths(changes)
 
-	installation.Imports(t.Context(), "physics", []string{cover})
+	installation.ImportFiles(t.Context(), "physics", []string{cover})
 
 	target, err := os.ReadFile(filepath.Join(root, "physics", "Cover.png"))
 	if err != nil {
@@ -1550,7 +1554,7 @@ func TestImports_ExistingNameKeepsFileAndReportsTask(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	installation.Imports(t.Context(), "", []string{theirs})
+	installation.ImportFiles(t.Context(), "", []string{theirs})
 
 	target, err := os.ReadFile(filepath.Join(root, "Entropy.md"))
 	if err != nil {
@@ -1560,7 +1564,7 @@ func TestImports_ExistingNameKeepsFileAndReportsTask(t *testing.T) {
 		t.Errorf("the note that was there is now %q", target)
 	}
 
-	answer, err := rendered.WatchTasks(t.Context(), connect.NewRequest(&v1.WatchTasksRequest{Window: wire.Editor}))
+	answer, err := rendered.WatchTasks(t.Context(), connect.NewRequest(&v1.WatchTasksRequest{WindowId: wire.Editor}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1571,8 +1575,8 @@ func TestImports_ExistingNameKeepsFileAndReportsTask(t *testing.T) {
 
 	var response string
 	for _, item := range answer.Msg().GetTasks() {
-		if item.GetError() != "" {
-			response = item.GetError()
+		if item.GetFailureReason() != "" {
+			response = item.GetFailureReason()
 		}
 	}
 	if response == "" {
@@ -1587,7 +1591,7 @@ func TestResolveAddressesRejectsAVaultTheWindowDoesNotShow(t *testing.T) {
 	client, _ := openVault(t, map[string]string{"Entropy.md": "heat\n"})
 
 	_, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
-		Vault: "elsewhere", Text: "[[Entropy]]",
+		VaultId: "elsewhere", Text: "[[Entropy]]",
 	}))
 
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -1621,15 +1625,4 @@ func TestRenameTitledNoteOntoTakenNameFailsAndWritesNothing(t *testing.T) {
 	if now := fileAt(t, f.root, "Entropy.md"); now != "# Entropy\n" {
 		t.Errorf("the note already there was written:\n%s", now)
 	}
-}
-
-// failingAfterMove files the note and then fails, as a step after the move does.
-type failingAfterMove struct{ note.Move }
-
-func (m failingAfterMove) Execute(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, error) {
-	moved, err := m.Move.Execute(ctx, v, from, to)
-	if err != nil {
-		return moved, err
-	}
-	return moved, errors.New("a step after the move failed")
 }

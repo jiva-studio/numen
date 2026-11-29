@@ -2,7 +2,7 @@
  * Watches the tab links stream for this window, reports its linkable tabs,
  * opens tabs sent from other windows, and cancels the watch on close.
  */
-import { createFollower } from '@numen/ui'
+import { createStreamReader } from '@/shared/api/stream'
 import type {
   WindowTabs,
   TabLinkGroup,
@@ -10,22 +10,27 @@ import type {
   TabPathSync,
   WindowTabsReport,
 } from '@/entities/tab'
-import { cancelTabLinksWatch, watchTabLinks } from '../api/tab-links'
+import type { TabLinksApi } from '../api/tab-links'
 import type { TabLinksState } from '../types'
 import type { TabReports } from './tabReports'
-import type { Caught } from '@/shared/api/errors'
 import { wait } from '@/shared/model/wait'
 
-export interface TabLinkSessionDeps {
-  readonly windowId: string
-  readonly tabLinks: Pick<TabLinksState, 'applySnapshot'>
+/** What the stream of the tab links applies to the tabs of this window. */
+export interface TabPathApplier {
   readonly applySync: (sync: TabPathSync) => void
   readonly applyGroupPaths: (groups: readonly TabLinkGroup[]) => void
+}
+
+export interface TabLinkSessionDeps {
+  readonly api: Pick<TabLinksApi, 'watchTabLinks' | 'cancelTabLinksWatch'>
+  readonly windowId: string
+  readonly tabLinks: Pick<TabLinksState, 'applySnapshot'>
+  readonly tabSync: TabPathApplier
   readonly openMovedTab: (moved: MovedTab) => void
   readonly setHighlighted: (isOn: boolean) => void
   readonly reports: Pick<TabReports, 'reportTabs' | 'waitForReports' | 'stop' | 'resume'>
   readonly wait?: (ms: number) => Promise<void>
-  readonly onError: (error: Caught) => void
+  readonly onError: (error: unknown) => void
 }
 
 export function createTabLinkSession(deps: TabLinkSessionDeps) {
@@ -33,7 +38,7 @@ export function createTabLinkSession(deps: TabLinkSessionDeps) {
   let isOpen = true
   let isNewStream = false
 
-  const followStream = createFollower({
+  const followStream = createStreamReader({
     isOpen: () => isOpen,
     setLost: () => undefined,
     wait: deps.wait ?? wait,
@@ -46,7 +51,7 @@ export function createTabLinkSession(deps: TabLinkSessionDeps) {
     followStream(
       () => {
         isNewStream = true
-        return watchTabLinks(deps.windowId, abortController.signal)
+        return deps.api.watchTabLinks(deps.windowId, abortController.signal)
       },
       (event) => {
         if (isNewStream) {
@@ -57,11 +62,11 @@ export function createTabLinkSession(deps: TabLinkSessionDeps) {
         try {
           if (event.links) {
             deps.tabLinks.applySnapshot(event.links)
-            deps.applyGroupPaths(event.links.groups)
+            deps.tabSync.applyGroupPaths(event.links.groups)
           } else if (event.sync) {
-            deps.applySync(event.sync)
-          } else if (event.movedTab) {
-            deps.openMovedTab(event.movedTab)
+            deps.tabSync.applySync(event.sync)
+          } else if (event.tabMove) {
+            deps.openMovedTab(event.tabMove)
           } else if (event.isHighlighted !== undefined) {
             deps.setHighlighted(event.isHighlighted)
           }
@@ -80,7 +85,7 @@ export function createTabLinkSession(deps: TabLinkSessionDeps) {
     isOpen = false
     deps.reports.stop()
     abortController.abort()
-    cancelTabLinksWatch(deps.windowId).catch(deps.onError)
+    deps.api.cancelTabLinksWatch(deps.windowId).catch(deps.onError)
   }
 
   /** Starts the stream again after close; does nothing while the session is open. */
@@ -95,7 +100,7 @@ export function createTabLinkSession(deps: TabLinkSessionDeps) {
   return { start, close, reopen, reportTabs, waitForReports }
 }
 
-type ReportedTabs = Pick<WindowTabs, 'tabs' | 'groups'>
+type ReportedTabs = Pick<WindowTabs, 'tabs' | 'handle'>
 
 function getLinkableTabs(windowTabs: Pick<ReportedTabs, 'tabs'>): WindowTabsReport['tabs'] {
   return windowTabs.tabs.tabs.value.flatMap((tab) => {
@@ -106,7 +111,7 @@ function getLinkableTabs(windowTabs: Pick<ReportedTabs, 'tabs'>): WindowTabsRepo
 
 /** Returns the linkable tabs, the active tab and the tab count of the window. */
 export function getWindowReport(windowTabs: ReportedTabs, isMain: boolean): WindowTabsReport {
-  const front = windowTabs.groups.handle.front()
+  const front = windowTabs.handle.getFrontTab()
   const activeTitle = windowTabs.tabs.tabs.value.find((tab) => tab.id === front?.id)?.title ?? ''
   return {
     tabs: getLinkableTabs(windowTabs),

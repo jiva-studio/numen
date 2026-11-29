@@ -2,9 +2,9 @@
  * Delete text, the command of the window the core serves over the text versions of a file, carried
  * out over the real call of the plugin entity. Every path is invented.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { COMMAND_ERROR_CODE } from '@numen/core-client'
-import { installCoreHandlers } from '@numen/core-client/testing'
+import { describe, expect, it, vi } from 'vitest'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
+import { createHandledApi } from '@/testing/coreAnswers'
 import type { CommandTarget } from '@/shared/model/command'
 import { invoke } from '@/testing/invocation'
 import { createVersionCommands } from './commands'
@@ -22,35 +22,23 @@ const createTarget = (path: string, isFolder = false): CommandTarget => ({
   isReady: true,
 })
 
-const restores: (() => void)[] = []
-
-afterEach(() => {
-  for (const restore of restores.splice(0)) restore()
-})
-
 const createWindow = (
   answer: { error: number; message: string } = {
-    error: COMMAND_ERROR_CODE.UNSPECIFIED,
+    error: WIRE_ERROR_CODE.UNSPECIFIED,
     message: '',
   },
 ) => {
-  const requests: { pluginId: string; command: string; path: string; itemId?: string }[] = []
-  restores.push(
-    installCoreHandlers({
-      runPluginCommand: (request: {
-        pluginId: string
-        command: string
-        path: string
-        itemId?: string
-      }) => {
-        requests.push(request)
-        return { ...answer, openedPath: '' }
-      },
-    }),
-  )
+  const requests: { path: string; versionId: string }[] = []
+  const api = createHandledApi({
+    deleteVersion: (request: { path: string; versionId: string }) => {
+      requests.push(request)
+      return answer
+    },
+  })
   const listItems = vi.fn(async () => [{ id: 'v1', title: 'transcript (live)' }])
   const messages: { text: string; kind: string | undefined }[] = []
   const set = createVersionCommands({
+    runDeclaredHandler: api.plugins.declaredCommands.runDeclaredHandler,
     listItems,
     writeMessage: (text, kind) => {
       messages.push({ text, kind })
@@ -84,15 +72,13 @@ describe('Delete text', () => {
 
     await set.handlers[DELETE_TEXT]?.(invoke(DELETE_TEXT, createTarget('talks/a.mp3'), 'v1'))
 
-    expect(requests).toMatchObject([
-      { pluginId: '', command: DELETE_TEXT, path: 'talks/a.mp3', itemId: 'v1' },
-    ])
+    expect(requests).toMatchObject([{ path: 'talks/a.mp3', versionId: 'v1' }])
     expect(messages).toStrictEqual([])
   })
 
   it('writes the error of a delete that failed', async () => {
     const { set, messages } = createWindow({
-      error: COMMAND_ERROR_CODE.FAILED,
+      error: WIRE_ERROR_CODE.INTERNAL,
       message: 'no such version',
     })
 

@@ -5,9 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/indexport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
@@ -17,7 +18,7 @@ import (
 type Rename struct {
 	vaults vaultport.VaultList
 	saver  vaultport.VaultSaver
-	index  vaultport.VaultRepository
+	index  indexport.VaultRepository
 }
 
 // RenameResult is a renamed vault and the name it had before.
@@ -28,22 +29,22 @@ type RenameResult struct {
 
 // NewRename creates a Rename from the list this installation keeps and the saver of
 // the list, which stores the name, and the index, which holds the row the vault's other rows point at.
-func NewRename(vaults vaultport.VaultList, saver vaultport.VaultSaver, index vaultport.VaultRepository) Rename {
+func NewRename(vaults vaultport.VaultList, saver vaultport.VaultSaver, index indexport.VaultRepository) Rename {
 	return Rename{vaults: vaults, saver: saver, index: index}
 }
 
 type RenameByName struct {
-	find   VaultFinding
+	lookup vaultport.VaultLookup
 	rename Rename
 }
 
 // NewRenameByName creates the use case that resolves the vault with find and renames it with rename.
-func NewRenameByName(find VaultFinding, rename Rename) RenameByName {
-	return RenameByName{find: find, rename: rename}
+func NewRenameByName(lookup vaultport.VaultLookup, rename Rename) RenameByName {
+	return RenameByName{lookup: lookup, rename: rename}
 }
 
 func (u RenameByName) ExecuteByName(ctx context.Context, nameOrPath, name string) (RenameResult, error) {
-	v, err := u.find(nameOrPath)
+	v, err := vaultdomain.FindByName(nameOrPath, u.lookup.FindVault)
 	if err != nil {
 		return RenameResult{}, err
 	}

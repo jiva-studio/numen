@@ -10,13 +10,9 @@ import (
 	ort "github.com/getcharzp/onnxruntime_purego"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 
+	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/settings"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/onnx"
 )
-
-// EnvDir names the folder plugins keep their models in. The host sets it, to the folder a user chose or
-// to models in the shared data directory.
-const EnvDir = "NUMEN_MODELS_DIR"
 
 // paths are the files this run transcribes with, and where they were found.
 type paths struct {
@@ -38,18 +34,6 @@ func findInFolder(dir, fileName string) string {
 	return ""
 }
 
-func findInHome(fileName string) string {
-	if home := os.Getenv(EnvDir); home != "" {
-		if found := findInFolder(home, fileName); found != "" {
-			return found
-		}
-	}
-	if base, err := cache.GetSharedDataDirOrPluginDataDir(); err == nil {
-		return findInFolder(filepath.Join(base, "models"), fileName)
-	}
-	return ""
-}
-
 func resolveFileName(repoAddress, defaultFileName string) string {
 	// gomutants:disable-next-line EXPRESSION_REMOVE reason="filepath.Base never returns empty and only returns slash when repoAddress ends with slash"
 	if base := filepath.Base(repoAddress); base != "" && base != "." && base != "/" && !strings.HasSuffix(repoAddress, "/") {
@@ -58,77 +42,77 @@ func resolveFileName(repoAddress, defaultFileName string) string {
 	return defaultFileName
 }
 
-func locateModel(explicitPath, repoAddress, envVar, defaultFileName, dir string) (string, error) {
+func locateModel(explicitPath, repoAddress, defaultFileName, dir string) (string, error) {
 	if explicitPath != "" {
 		if _, err := os.Stat(explicitPath); err != nil {
 			return "", fmt.Errorf("configured model path not found: %w", err)
 		}
 		return explicitPath, nil
 	}
-	if env := findInEnv(envVar); env != "" {
-		return env, nil
-	}
-	if repoAddress == "" {
-		return "", fmt.Errorf("model %s is not named: specify path or repo", defaultFileName)
-	}
 	fileName := resolveFileName(repoAddress, defaultFileName)
 	if found := findInFolder(dir, fileName); found != "" {
-		return found, nil
-	}
-	if found := findInHome(fileName); found != "" {
 		return found, nil
 	}
 	return "", fmt.Errorf("model %s not found", fileName)
 }
 
-func findInEnv(envVar string) string {
-	// gomutants:disable-next-line BRANCH_IF reason="os.Getenv returns empty for an empty variable name"
-	if envVar == "" {
-		return ""
-	}
-	env := os.Getenv(envVar)
-	// gomutants:disable-next-line BRANCH_IF reason="os.Stat fails on an empty path"
-	if env == "" {
-		return ""
-	}
-	if _, err := os.Stat(env); err != nil {
-		return ""
-	}
-	return env
+// FetchDependency resolves a model that the manifest declares under an id through the host.
+type FetchDependency func(ctx context.Context, id string) (string, error)
+
+type modelFiles struct {
+	dir            string
+	shouldDownload bool
+	fetch          FetchDependency
 }
 
-func locateModels(ctx context.Context, library *onnx.Library, cfg settings.Config) (*ort.Engine, paths, error) {
-	engine, _, err := library.Open(ctx, onnx.ResolveLibrary(cfg.Runtime, cfg.Dir))
+func (files modelFiles) resolve(ctx context.Context, path, address, name, dependency string) (string, error) {
+	local, err := locateModel(path, address, name, files.dir)
+	if err == nil || path != "" || dependency == "" || !files.shouldDownload {
+		return local, err
+	}
+	return files.fetch(ctx, dependency)
+}
+
+func locateModels(ctx context.Context, library *onnx.Library, cfg settings.Config, fetch FetchDependency) (*ort.Engine, paths, error) {
+	opened, err := library.Open(ctx, onnx.ResolveLibrary(cfg.Runtime, cfg.Dir))
 	if err != nil {
 		return nil, paths{}, err
 	}
-	encoder, err := locateModel(cfg.Model.Encoder, cfg.Model.Repo, "NUMEN_DEPENDENCY_PARAKEET_ENCODER", encoderFile, cfg.Dir)
+	found, err := modelFiles{dir: cfg.Dir, shouldDownload: cfg.ShouldDownload, fetch: fetch}.resolveAll(ctx, cfg)
 	if err != nil {
-		return nil, paths{}, fmt.Errorf("encoder model: %w", err)
+		return nil, paths{}, err
 	}
-	decoder, err := locateModel(cfg.Model.Decoder, cfg.Model.Repo, "NUMEN_DEPENDENCY_PARAKEET_DECODER", decoderFile, cfg.Dir)
-	if err != nil {
-		return nil, paths{}, fmt.Errorf("decoder model: %w", err)
-	}
-	joiner, err := locateModel(cfg.Model.Joiner, cfg.Model.Repo, "NUMEN_DEPENDENCY_PARAKEET_JOINER", joinerFile, cfg.Dir)
-	if err != nil {
-		return nil, paths{}, fmt.Errorf("joiner model: %w", err)
-	}
-	tokens, err := locateModel(cfg.Model.Tokens, cfg.Model.Repo, "NUMEN_DEPENDENCY_PARAKEET_TOKENS", tokensFile, cfg.Dir)
-	if err != nil {
-		return nil, paths{}, fmt.Errorf("tokens file: %w", err)
-	}
-	segmenterPath, err := locateModel(cfg.Segmenter.Path, cfg.Segmenter.Repo, "NUMEN_DEPENDENCY_SILERO_VAD", "silero.onnx", cfg.Dir)
-	if err != nil {
-		return nil, paths{}, fmt.Errorf("segmenter model: %w", err)
-	}
+	return opened.Engine, found, nil
+}
 
-	found := paths{
-		encoder:   encoder,
-		decoder:   decoder,
-		joiner:    joiner,
-		tokens:    tokens,
-		segmenter: segmenterPath,
+func (files modelFiles) resolveAll(ctx context.Context, cfg settings.Config) (paths, error) {
+	encoder, err := files.resolve(ctx, cfg.Model.Encoder, cfg.Model.Repo, encoderFile, cfg.Model.Dependencies.Encoder)
+	if err != nil {
+		return paths{}, fmt.Errorf("encoder model: %w", err)
 	}
-	return engine, found, nil
+	decoder, err := files.resolve(ctx, cfg.Model.Decoder, cfg.Model.Repo, decoderFile, cfg.Model.Dependencies.Decoder)
+	if err != nil {
+		return paths{}, fmt.Errorf("decoder model: %w", err)
+	}
+	joiner, err := files.resolve(ctx, cfg.Model.Joiner, cfg.Model.Repo, joinerFile, cfg.Model.Dependencies.Joiner)
+	if err != nil {
+		return paths{}, fmt.Errorf("joiner model: %w", err)
+	}
+	tokens, err := files.resolve(ctx, cfg.Model.Tokens, cfg.Model.Repo, tokensFile, cfg.Model.Dependencies.Tokens)
+	if err != nil {
+		return paths{}, fmt.Errorf("tokens file: %w", err)
+	}
+	segmenterPath, err := files.resolve(ctx, cfg.Segmenter.Path, cfg.Segmenter.Repo, "silero.onnx", cfg.Segmenter.Dependency)
+	if err != nil {
+		return paths{}, fmt.Errorf("segmenter model: %w", err)
+	}
+	return paths{encoder: encoder, decoder: decoder, joiner: joiner, tokens: tokens, segmenter: segmenterPath}, nil
+}
+
+func getCacheRoot() string {
+	root, err := cache.GetSharedDir()
+	if err != nil {
+		return ""
+	}
+	return root
 }

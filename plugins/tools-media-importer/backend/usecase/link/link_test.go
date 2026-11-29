@@ -11,14 +11,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/ytdlp"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/random"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/queuetest"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
 )
 
@@ -37,7 +39,7 @@ type sites struct {
 	failAt      int
 	beforeGate  int
 	clip        []byte
-	media       []download.Media
+	media       []fetch.Media
 	started     chan struct{}
 	startedOnce sync.Once
 	gate        chan struct{}
@@ -45,34 +47,34 @@ type sites struct {
 
 func (s *sites) CanCopy(address string) bool { return address == videoAddress }
 
-func (s *sites) GetDownloadModel(string) download.Model {
-	return download.Model{Tool: "sites", Version: "1"}
+func (s *sites) GetDownloadModel(string) fetch.Model {
+	return fetch.Model{Tool: "sites", Version: "1"}
 }
 
-func (s *sites) GetMetadata(context.Context, string) (download.Metadata, error) {
-	return download.Metadata{Bytes: int64(len(s.clip))}, nil
+func (s *sites) GetMetadata(context.Context, string) (fetch.Metadata, error) {
+	return fetch.Metadata{Bytes: int64(len(s.clip))}, nil
 }
 
-func (s *sites) GetText(_ context.Context, address string, _ download.PreferredCaptions) (download.Text, error) {
+func (s *sites) GetText(_ context.Context, address string, _ fetch.PreferredCaptions) (fetch.Text, error) {
 	s.texts.Add(1)
 	switch address {
 	case articleAddress:
-		return download.Text{Producer: "article", Title: "Tidal Mills", Prose: "A tidal mill stored seawater behind a sluice gate."}, nil
+		return fetch.Text{Producer: "article", Title: "Tidal Mills", Prose: "A tidal mill stored seawater behind a sluice gate."}, nil
 	case videoAddress:
-		return download.Text{Producer: "captions", Cues: []ytdlp.Cue{
+		return fetch.Text{Producer: "captions", Cues: []fetch.Cue{
 			{Text: "The tide comes in.", From: 0, To: 1500},
 			{Text: "The wheel turns.", From: 1500, To: 3000},
 		}}, nil
 	}
-	return download.Text{}, download.ErrNothingDownloaded
+	return fetch.Text{}, fetch.ErrNothingDownloaded
 }
 
-func (s *sites) Download(_ context.Context, _ string, media download.Media, into io.Writer) (download.Copy, error) {
+func (s *sites) Download(_ context.Context, _ string, media fetch.Media, into io.Writer) (fetch.Copy, error) {
 	s.media = append(s.media, media)
 	rest := s.clip
 	if s.beforeGate > 0 {
 		if _, err := into.Write(s.clip[:s.beforeGate]); err != nil {
-			return download.Copy{}, err
+			return fetch.Copy{}, err
 		}
 		rest = s.clip[s.beforeGate:]
 	}
@@ -82,25 +84,27 @@ func (s *sites) Download(_ context.Context, _ string, media download.Media, into
 	}
 	if s.failAt > 0 {
 		if _, err := into.Write(s.clip[:s.failAt]); err != nil {
-			return download.Copy{}, err
+			return fetch.Copy{}, err
 		}
-		return download.Copy{}, errors.New("the site hung up")
+		return fetch.Copy{}, errors.New("the site hung up")
 	}
 	_, err := into.Write(rest)
-	if media == download.MediaAudio {
-		return download.Copy{MediaType: "audio/mp4", Extension: ".m4a"}, err
+	if media == fetch.MediaAudio {
+		return fetch.Copy{MediaType: "audio/mp4", Extension: ".m4a"}, err
 	}
-	return download.Copy{MediaType: "video/mp4", Extension: ".mp4"}, err
+	return fetch.Copy{MediaType: "video/mp4", Extension: ".mp4"}, err
 }
 
 type world struct {
 	vault *hosttest.Vault
 	store *hosttest.Store
 	texts *hosttest.Texts
-	queue *hosttest.Queue
+	queue *queuetest.Log
 	sites *sites
 	links *link.Links
 	limit int64
+
+	isTextAutomatic atomic.Bool
 }
 
 func newWorld(t *testing.T) *world {
@@ -108,11 +112,14 @@ func newWorld(t *testing.T) *world {
 	vault := hosttest.New("Mills")
 	w := &world{
 		vault: vault, store: vault.Store(), texts: hosttest.NewTexts(vault.Vault().ID, pluginID),
-		queue: hosttest.NewQueue(), sites: &sites{clip: bytes.Repeat([]byte("frame "), 1000)},
+		queue: queuetest.NewLog(), sites: &sites{clip: bytes.Repeat([]byte("frame "), 1000)},
 	}
-	w.links = link.New(link.Host{PluginID: pluginID, Vaults: vaultsOf(vault), Store: foldersOf(vault), Texts: textsOf(w.texts), Queue: w.queue, Clock: newFakeClock(time.Unix(1_700_000_000, 0))},
-		func() link.Fetcher { return w.sites },
-		func() link.Settings { return link.Settings{CopyMaxSize: w.limit} })
+	w.links = link.New(link.Host{PluginID: pluginID, GetVault: vaultsOf(vault), Store: foldersOf(vault), GetTexts: textsOf(w.texts), Queue: w.queue,
+		Clock: newFakeClock(time.Unix(1_700_000_000, 0)), Entropy: random.Entropy{}},
+		func() ports.Fetcher { return w.sites },
+		func() fetch.Settings {
+			return fetch.Settings{CopyMaxSize: w.limit, IsTextDownloadAutomatic: w.isTextAutomatic.Load()}
+		})
 	w.texts.SetStore(pluginID, w.store)
 	t.Cleanup(w.links.Close)
 	return w
@@ -132,14 +139,14 @@ func (w *world) createIn(t *testing.T, folder, address string) link.Link {
 	if err := w.vault.Scan(t.Context(), []string{made.Path}); err != nil {
 		t.Fatal(err)
 	}
-	content, _ := w.vault.Content(made.Path)
-	w.texts.File(made.Path, []byte(content))
+	content, _ := w.vault.ReadContent(made.Path)
+	w.texts.WriteFile(made.Path, []byte(content))
 	return made
 }
 
 func (w *world) readProperty(t *testing.T, path, key string) string {
 	t.Helper()
-	content, _ := w.vault.Content(path)
+	content, _ := w.vault.ReadContent(path)
 	note := markdown.Parse(domain.FileStat{Path: path, Kind: "", Size: 0, ModTime: time.Time{}}, []byte(content))
 	value, isText := note.Frontmatter[key].(string)
 	if !isText {
@@ -174,7 +181,7 @@ func TestCreateMakesANoteOfTypeLinkWithTheAddress(t *testing.T) {
 	if !strings.HasPrefix(made.Path, "links/") || !strings.HasSuffix(made.Path, ".md") {
 		t.Errorf("the link is filed at %s", made.Path)
 	}
-	content, _ := w.vault.Content(made.Path)
+	content, _ := w.vault.ReadContent(made.Path)
 	if !strings.Contains(content, "type: link\n") || !strings.Contains(content, "url: "+articleAddress+"\n") {
 		t.Errorf("the note holds %q", content)
 	}
@@ -188,7 +195,7 @@ func TestCreateMakesANoteOfTypeLinkWithTheAddress(t *testing.T) {
 	if _, err := w.links.Create(t.Context(), "", "", "file:///etc/passwd"); !errors.Is(err, address.ErrNotAURL) {
 		t.Errorf("a file address was answered %v", err)
 	}
-	w.vault.File("notes/plain.md", "---\ntype: deck\nurl: https://a.example/\n---\n")
+	w.vault.WriteFile("notes/plain.md", "---\ntype: deck\nurl: https://a.example/\n---\n")
 	if _, err := w.links.Read(t.Context(), "notes/plain.md"); !errors.Is(err, link.ErrNotALink) {
 		t.Errorf("a note of another type was read as a link: %v", err)
 	}
@@ -264,7 +271,7 @@ func TestCopyWritesTheVideoToTheKeyFile(t *testing.T) {
 	w := newWorld(t)
 	made := w.create(t, videoAddress)
 
-	size, err := w.links.Copy(t.Context(), made, download.MediaVideo)
+	size, err := w.links.Copy(t.Context(), made, fetch.MediaVideo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +285,7 @@ func TestCopyWritesTheVideoToTheKeyFile(t *testing.T) {
 	if _, err := w.store.Read(t.Context(), made.Key+".part"); !errors.Is(err, host.ErrNotExist) {
 		t.Errorf("the copy arriving is left: %v", err)
 	}
-	if again, err := w.links.Copy(t.Context(), made, download.MediaVideo); err != nil || again != size || len(w.sites.media) != 1 {
+	if again, err := w.links.Copy(t.Context(), made, fetch.MediaVideo); err != nil || again != size || len(w.sites.media) != 1 {
 		t.Errorf("a second copy came to %d bytes (%v) and asked the site %v", again, err, w.sites.media)
 	}
 	if err := w.links.DeleteCopy(t.Context(), made); err != nil {
@@ -297,12 +304,12 @@ func TestCopyDeletesThePartialFileOnFailure(t *testing.T) {
 	made := w.create(t, videoAddress)
 
 	w.sites.failAt = 100
-	if _, err := w.links.Copy(t.Context(), made, download.MediaVideo); err == nil {
+	if _, err := w.links.Copy(t.Context(), made, fetch.MediaVideo); err == nil {
 		t.Fatal("a copy the site hung up on was kept")
 	}
 	w.sites.failAt = 0
 	w.limit = 100
-	if _, err := w.links.Copy(t.Context(), made, download.MediaVideo); !errors.Is(err, link.ErrTooLarge) {
+	if _, err := w.links.Copy(t.Context(), made, fetch.MediaVideo); !errors.Is(err, link.ErrTooLarge) {
 		t.Errorf("a copy past the limit was answered %v", err)
 	}
 	files, err := w.store.List(t.Context())
@@ -313,7 +320,7 @@ func TestCopyDeletesThePartialFileOnFailure(t *testing.T) {
 	if len(tasks) != 1 || tasks[0].FailureReason == "" || tasks[0].Detail != made.Path {
 		t.Errorf("the failure is shown as %+v", tasks)
 	}
-	if _, err := w.links.Copy(t.Context(), w.create(t, articleAddress), download.MediaVideo); !errors.Is(err, link.ErrNotCopyable) {
+	if _, err := w.links.Copy(t.Context(), w.create(t, articleAddress), fetch.MediaVideo); !errors.Is(err, link.ErrNotCopyable) {
 		t.Errorf("an article was copied: %v", err)
 	}
 }
@@ -382,10 +389,10 @@ func TestFetchTextStoresTheArticleOfANewLink(t *testing.T) {
 
 func (w *world) edit(t *testing.T, made link.Link) link.Link {
 	t.Helper()
-	content, _ := w.vault.Content(made.Path)
+	content, _ := w.vault.ReadContent(made.Path)
 	content += "Seen on a visit to the estuary.\n"
-	w.vault.File(made.Path, content)
-	w.texts.File(made.Path, []byte(content))
+	w.vault.WriteFile(made.Path, content)
+	w.texts.WriteFile(made.Path, []byte(content))
 	edited, err := w.links.Read(t.Context(), made.Path)
 	if err != nil {
 		t.Fatal(err)
@@ -396,13 +403,13 @@ func (w *world) edit(t *testing.T, made link.Link) link.Link {
 func TestTheCopyFollowsAnEditOfTheNote(t *testing.T) {
 	w := newWorld(t)
 	made := w.create(t, videoAddress)
-	size, err := w.links.Copy(t.Context(), made, download.MediaVideo)
+	size, err := w.links.Copy(t.Context(), made, fetch.MediaVideo)
 	if err != nil {
 		t.Fatal(err)
 	}
 	edited := w.edit(t, made)
 
-	if again, err := w.links.Copy(t.Context(), edited, download.MediaVideo); err != nil || again != size || len(w.sites.media) != 1 {
+	if again, err := w.links.Copy(t.Context(), edited, fetch.MediaVideo); err != nil || again != size || len(w.sites.media) != 1 {
 		t.Errorf("the copy of the edited note came to %d bytes (%v) and asked the site %v, want %d", again, err, w.sites.media, size)
 	}
 }
@@ -411,7 +418,7 @@ func TestCopyWritesTheAddressOfTheMediaIntoTheNote(t *testing.T) {
 	w := newWorld(t)
 	made := w.create(t, videoAddress)
 
-	if _, err := w.links.Copy(t.Context(), made, download.MediaVideo); err != nil {
+	if _, err := w.links.Copy(t.Context(), made, fetch.MediaVideo); err != nil {
 		t.Fatal(err)
 	}
 
@@ -437,12 +444,12 @@ func TestTheTextIsLiveAfterTheMediaAddressIsSet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := w.links.Copy(t.Context(), made, download.MediaVideo); err != nil {
+	if _, err := w.links.Copy(t.Context(), made, fetch.MediaVideo); err != nil {
 		t.Fatal(err)
 	}
 
-	content, _ := w.vault.Content(made.Path)
-	w.texts.File(made.Path, []byte(content))
+	content, _ := w.vault.ReadContent(made.Path)
+	w.texts.WriteFile(made.Path, []byte(content))
 	if text := w.readLiveText(t, made.Path); text == "" {
 		t.Error("the note with its media has no live text")
 	}
@@ -487,10 +494,10 @@ func TestTheTextIsNotLiveOnceTheURLChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	content, _ := w.vault.Content(made.Path)
+	content, _ := w.vault.ReadContent(made.Path)
 	content = strings.Replace(content, "url: "+articleAddress, "url: https://example.org/another-mill", 1)
-	w.vault.File(made.Path, content)
-	w.texts.File(made.Path, []byte(content))
+	w.vault.WriteFile(made.Path, content)
+	w.texts.WriteFile(made.Path, []byte(content))
 
 	if listing, err := w.texts.ListVersions(t.Context(), made.Path); err != nil || listing.Live != "" {
 		t.Errorf("after the url changed the live version is %q (%v), want none", listing.Live, err)
@@ -509,7 +516,7 @@ func TestCopyRecordsNoVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.links.Copy(t.Context(), read, download.MediaVideo); err != nil {
+	if _, err := w.links.Copy(t.Context(), read, fetch.MediaVideo); err != nil {
 		t.Fatal(err)
 	}
 	if changes := w.texts.TakeChanges(); len(changes) != 0 {
@@ -536,7 +543,7 @@ func TestCreateWritesThePageThatFramesThePlayer(t *testing.T) {
 func TestFetchTextAfterACopyFetchesTheText(t *testing.T) {
 	w := newWorld(t)
 	made := w.create(t, videoAddress)
-	if _, err := w.links.Copy(t.Context(), made, download.MediaVideo); err != nil {
+	if _, err := w.links.Copy(t.Context(), made, fetch.MediaVideo); err != nil {
 		t.Fatal(err)
 	}
 
@@ -565,13 +572,13 @@ func TestALinkOfTheShownVaultCarriesItsIdentity(t *testing.T) {
 func TestCopyOfAStoredVideoSetsTheMediaOfANewNote(t *testing.T) {
 	w := newWorld(t)
 	first := w.create(t, videoAddress)
-	if _, err := w.links.Copy(t.Context(), first, download.MediaVideo); err != nil {
+	if _, err := w.links.Copy(t.Context(), first, fetch.MediaVideo); err != nil {
 		t.Fatal(err)
 	}
 	w.vault.Remove(first.Path)
 	again := w.create(t, videoAddress)
 
-	if _, err := w.links.Copy(t.Context(), again, download.MediaVideo); err != nil {
+	if _, err := w.links.Copy(t.Context(), again, fetch.MediaVideo); err != nil {
 		t.Fatal(err)
 	}
 
@@ -583,7 +590,7 @@ func TestCopyOfAStoredVideoSetsTheMediaOfANewNote(t *testing.T) {
 func TestCopyInTwoVaultsOnTheSamePathReportsTwoTasks(t *testing.T) {
 	w := newWorld(t)
 	chemistry := hosttest.New("Chemistry")
-	w.vault.Beside(chemistry)
+	w.vault.LinkBeside(chemistry)
 	chemTexts := w.texts.With("Chemistry")
 	chemTexts.SetStore(pluginID, chemistry.Store())
 
@@ -602,16 +609,16 @@ func TestCopyInTwoVaultsOnTheSamePathReportsTwoTasks(t *testing.T) {
 		t.Fatalf("paths %q and %q, want the same path", inMills.Path, inChemistry.Path)
 	}
 
-	if _, isStarted, err := w.links.StartMediaCopy(t.Context(), inMills, download.MediaVideo); err != nil || !isStarted {
-		t.Fatalf("StartMediaCopy in Mills: started=%v, err=%v", isStarted, err)
+	if size, isStarted, err := w.links.StartMediaCopy(t.Context(), inMills, fetch.MediaVideo); err != nil || !isStarted || size != 0 {
+		t.Fatalf("StartMediaCopy in Mills: size=%d, started=%v, err=%v", size, isStarted, err)
 	}
 	<-w.sites.started
 
-	if _, _, err := w.links.StartMediaCopy(t.Context(), inMills, download.MediaVideo); !errors.Is(err, link.ErrBeingFetched) {
+	if _, _, err := w.links.StartMediaCopy(t.Context(), inMills, fetch.MediaVideo); !errors.Is(err, link.ErrBeingFetched) {
 		t.Fatalf("second StartMediaCopy in Mills returned %v, want %v", err, link.ErrBeingFetched)
 	}
-	if _, isStarted, err := w.links.StartMediaCopy(t.Context(), inChemistry, download.MediaVideo); err != nil || !isStarted {
-		t.Fatalf("StartMediaCopy in Chemistry: started=%v, err=%v", isStarted, err)
+	if size, isStarted, err := w.links.StartMediaCopy(t.Context(), inChemistry, fetch.MediaVideo); err != nil || !isStarted || size != 0 {
+		t.Fatalf("StartMediaCopy in Chemistry: size=%d, started=%v, err=%v", size, isStarted, err)
 	}
 
 	millsID := link.GetCopyTaskID("Mills", inMills.Path)
@@ -630,14 +637,18 @@ func TestCopyInTwoVaultsOnTheSamePathReportsTwoTasks(t *testing.T) {
 	}
 
 	close(w.sites.gate)
-	w.links.Wait()
+	w.queue.WaitForEnd(t, millsID)
+	w.queue.WaitForEnd(t, chemID)
 	if tasks := w.queue.ListTasks(); len(tasks) != 0 {
 		t.Errorf("tasks %+v after both copies ended", tasks)
 	}
+	if size, isStarted, err := w.links.StartMediaCopy(t.Context(), inMills, fetch.MediaVideo); err != nil || isStarted || size != 2*chunk {
+		t.Errorf("StartMediaCopy when already kept = (%d, %v, %v), want (%d, false, nil)", size, isStarted, err, 2*chunk)
+	}
 }
 
-func newFakeClock(start time.Time) *clock.Fake {
-	source := new(clock.Fake)
+func newFakeClock(start time.Time) *clocktest.Fake {
+	source := new(clocktest.Fake)
 	source.Set(start)
 	return source
 }

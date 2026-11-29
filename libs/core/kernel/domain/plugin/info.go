@@ -8,9 +8,6 @@ type ReaderInfo struct {
 	Extensions []string
 }
 
-// ConfigPerformanceProfile is the entry of the Configure values that holds the performance profile; plugin-sdk-go names it performance.ConfigKey.
-const ConfigPerformanceProfile = "host.performanceProfile"
-
 // The limits of the search index calls.
 const (
 	MaxEmbeddedTexts = 256
@@ -31,6 +28,8 @@ type Info struct {
 	HasBackend     bool
 	Readers        []ReaderInfo
 	SettingsViews  []manifest.SettingsView
+	SettingsTabs   []manifest.SettingsTab
+	SettingGroups  []manifest.SettingGroup
 	Contributions  []Contribution
 	IsOffByDefault bool
 }

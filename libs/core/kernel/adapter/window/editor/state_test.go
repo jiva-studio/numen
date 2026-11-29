@@ -4,13 +4,15 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 )
 
 func TestSuccessfulMeaningSearchRemovesTheWordsOnlyTask(t *testing.T) {
 	tasks := run.NewTasks()
-	state := NewState(tasks, nil, nil)
+	state := SearchTasks{Tasks: &wire.Window{Tasks: tasks}}
 
 	state.ReportWordsAlone(errors.New("dial tcp: network is unreachable"))
 	if !hasTask(tasks, work.WordsAlone) {
@@ -29,4 +31,17 @@ func hasTask(tasks *run.Tasks, id string) bool {
 		}
 	}
 	return false
+}
+
+type testWindow struct {
+	*Session
+	*PageAccess
+	Events      *Events
+	writeReport note.Writes
+}
+
+func newTestWindow(tasks *run.Tasks, frame Frame, emit func(string)) *testWindow {
+	session := NewSession(frame)
+	pages := NewPageAccess(tasks, session)
+	return &testWindow{Session: session, PageAccess: pages, Events: &Events{Emit: emit}, writeReport: note.Writes{IsIndexOutdated: pages.Writes.IsIndexOutdated}}
 }

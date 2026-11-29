@@ -3,9 +3,10 @@ package note_test
 import (
 	"context"
 	"errors"
-	"github.com/jiva-studio/numen/libs/note/edit"
 	"strings"
 	"testing"
+
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
@@ -14,7 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 const (
@@ -26,10 +27,10 @@ func (c changeFixture) addresses() edit.NameQueries {
 	return c.db.NoteQueries()
 }
 
-func (c changeFixture) connectionDeps(writers note.NoteWriting) note.ConnectionDeps {
+func (c changeFixture) connectionDeps(writers note.NoteWriter) note.ConnectionDeps {
 	return note.ConnectionDeps{
 		Readers: vaultreader.Readers{}, Writers: writers, Index: c.index, Now: testsupport.NewClock(),
-		Links: c.db.NoteQueries(), Names: c.addresses(), Gate: note.OpenGate{},
+		Links: c.db.NoteQueries(), Names: c.addresses(),
 	}
 }
 
@@ -37,16 +38,16 @@ func (c changeFixture) saveConnection() note.SaveConnection {
 	return c.saveConnectionWith(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()})
 }
 
-func (c changeFixture) saveConnectionWith(writers note.NoteWriting) note.SaveConnection {
+func (c changeFixture) saveConnectionWith(writers note.NoteWriter) note.SaveConnection {
 	return note.NewSaveConnection(c.connectionDeps(writers))
 }
 
-func (c changeFixture) removeConnection() note.RemoveConnection {
-	return note.NewRemoveConnection(c.connectionDeps(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}))
+func (c changeFixture) deleteConnection() note.DeleteConnection {
+	return note.NewDeleteConnection(c.connectionDeps(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}))
 }
 
-func (c changeFixture) removeSide() note.RemoveSide {
-	return note.NewRemoveSide(c.connectionDeps(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}))
+func (c changeFixture) deleteConnectionSide() note.DeleteConnectionSide {
+	return note.NewDeleteConnectionSide(c.connectionDeps(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}))
 }
 
 func (c changeFixture) join() note.Join {
@@ -209,9 +210,9 @@ func (w pathFailingWriters) OpenNoteWriter(v domain.Vault) (vaultport.NoteWriter
 
 func (w pathFailingWriter) Write(
 	ctx context.Context, path string, content []byte, stat domain.FileStat,
-) (domain.FileStat, error) {
+) (vault.WriteResult, error) {
 	if path == w.path {
-		return domain.FileStat{}, errPathDisk
+		return vault.WriteResult{}, errPathDisk
 	}
 	return w.NoteWriter.Write(ctx, path, content, stat)
 }
@@ -344,7 +345,7 @@ func TestRemovingASideDoesNotWriteTheOtherNote(t *testing.T) {
 	}
 	entropy := c.read(t, "Entropy.md")
 
-	if err := c.removeSide().Execute(t.Context(), c.vault, "Heat.md", "Entropy.md", ""); err != nil {
+	if err := c.deleteConnectionSide().Execute(t.Context(), c.vault, "Heat.md", "Entropy.md", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -365,7 +366,7 @@ func TestRemovingAConnectionRemovesBothSidesButNotOtherTypes(t *testing.T) {
 		"Entropy.md": "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJRD\nlinks:\n  - to: Heat\n    role: jump\n---\n# Entropy\n",
 	})
 
-	if err := c.removeConnection().Execute(t.Context(), c.vault, "Heat.md", "Entropy.md", ""); err != nil {
+	if err := c.deleteConnection().Execute(t.Context(), c.vault, "Heat.md", "Entropy.md", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -501,7 +502,7 @@ func TestBacklinksCarryTheirRoleAndTheRoleFromTheNoteAskedAbout(t *testing.T) {
 		"Idea.md": "---\ntitle: Idea\nlinks:\n  - to: \"[[Area]]\"\n    role: parent\n    marker: arrow\n---\n# Idea\n",
 	})
 
-	got, err := query.NewGetBacklinks(c.db.NoteQueries()).Execute(t.Context(), c.vault, "Area.md")
+	got, err := query.NewListBacklinks(c.db.NoteQueries()).Execute(t.Context(), c.vault, "Area.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -522,10 +523,11 @@ func TestRelatedNotesCarryTheMarkerOfEachRecord(t *testing.T) {
 		"Entropy.md": "---\ntitle: Entropy\nlinks:\n  - to: Heat\n    role: jump\n---\n# Entropy\n",
 	})
 
-	got, err := query.NewListRelatedNotes(db.NoteQueries(), db.NoteQueries()).Execute(t.Context(), v, "Heat.md", 1)
+	graphs, err := query.NewListRelatedNotes(db.NoteQueryReads(), db.NoteQueries()).Execute(t.Context(), v, []string{"Heat.md"}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := onlyGraph(t, graphs)
 
 	if len(got.Related) != 1 {
 		t.Fatalf("related = %+v", got.Related)

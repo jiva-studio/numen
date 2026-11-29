@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/document"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
 
@@ -32,13 +33,13 @@ func TestIsRunningIsFalseWhenTheTaskEnds(t *testing.T) {
 	letGo := sync.OnceFunc(func() { close(queue.let) })
 	t.Cleanup(letGo)
 	run, err := recognition.New(
-		recognition.Host{Vaults: func(id domain.VaultID) recognition.Files { return s.vault.With(id) }, Store: foldersOf(s.store), Texts: s.textsOf, Queue: queue, Documents: document.NewReader()},
-		func(context.Context) (recognition.Recognizer, error) { return s.recognizer, nil },
+		recognition.Host{GetVault: func(id domain.VaultID) recognition.Files { return s.vault.With(id) }, Store: foldersOf(s.store), GetTexts: s.textsOf, Queue: queue, Documents: document.NewReader()},
+		func(context.Context) (ports.Recognizer, error) { return s.recognizer, nil },
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	runEnd, isStarted, err := run.Start(t.Context(), recognition.Request{Vault: "Physics", Path: "books/scan.pdf"})
+	runEnd, isStarted, err := run.Start(t.Context(), recognition.Request{Vault: "Physics", Path: "books/scan.pdf", IsUserStarted: true})
 	if err != nil || !isStarted {
 		t.Fatalf("Start = %v, %v", isStarted, err)
 	}

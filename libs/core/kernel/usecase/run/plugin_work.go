@@ -19,7 +19,7 @@ var errPluginCleared = errors.New("the plugin's work was cleared")
 // PluginWork is the lock and the list of tasks the core's own work uses, as
 // the plugins use them. It is safe to use from several goroutines.
 type PluginWork struct {
-	lock    leasing
+	lock    leaser
 	tasks   taskList
 	getName func(pluginID string) string
 
@@ -41,6 +41,11 @@ type pluginState struct {
 // returns the name a plugin's tasks are listed under; nil lists them unnamed.
 func NewPluginWork(lock *Lock, tasks *Tasks, getName func(pluginID string) string) *PluginWork {
 	return &PluginWork{lock: lock, tasks: tasks, getName: getName, plugins: map[string]*pluginState{}, changed: make(chan struct{})}
+}
+
+// CloseAfterWork waits for plugin work to finish before closing an index.
+func CloseAfterWork(ctx context.Context, work *PluginWork, closeIndex func() error) func() error {
+	return func() error { return errors.Join(work.WaitIdle(ctx), closeIndex()) }
 }
 
 // EnqueueWork waits at the lock for a lease for the plugin and returns it.
@@ -227,7 +232,7 @@ func readUnit(unit plugin.TaskUnit) work.Unit {
 
 // Lease is a plugin's hold on the lock.
 type Lease struct {
-	lock    leasing
+	lock    leaser
 	release func()
 	forget  func()
 	once    sync.Once
@@ -250,8 +255,8 @@ func (t *Lease) WatchWaiting() <-chan struct{} { return t.lock.WatchWaiting() }
 // WatchEnd returns a channel closed once the lease is over.
 func (t *Lease) WatchEnd() <-chan struct{} { return t.end }
 
-// leasing hands out the lock the work of the core and of the plugins shares.
-type leasing interface {
+// leaser hands out the lock the work of the core and of the plugins shares.
+type leaser interface {
 	Acquire(ctx context.Context, isUserStarted bool, onWaiting func()) (release func(), err error)
 	WatchWaiting() <-chan struct{}
 }

@@ -7,24 +7,16 @@ import type {
   CommandItem,
   CommandTarget,
   SlotItem,
+  Disposable,
   Connection,
   ConnectionRole,
   RelatedNote,
   PathRename,
   PluginContext,
   VaultRelations,
-  Caught,
 } from '@numen/plugin-sdk'
-
 /** What a note is: a note, or a type a plugin declares. */
 export type NoteType = string
-
-/** One heading inside a note. */
-export interface NoteHeading {
-  readonly text: string
-  readonly level: number
-  readonly line: number
-}
 
 /** Focus of a note graph. */
 export interface Focus {
@@ -55,7 +47,7 @@ export type { PathRename }
 
 /** The one query a plex makes of the vault: the related notes of a note. */
 export interface RelatedNoteQueries {
-  listRelatedNotes(path: string, depth?: 1 | 2): Promise<NoteGraph>
+  listRelatedNotes(paths: readonly string[], depth?: 1 | 2): Promise<readonly NoteGraph[]>
 }
 
 /** Position of the menu and the node it was requested on. */
@@ -92,7 +84,7 @@ export interface LinkInspectorRequest {
 /** What a plex requests of the relationships between notes. */
 export type PlexEditor = Pick<
   VaultRelations,
-  'createRelated' | 'join' | 'getConnection' | 'saveConnection' | 'removeConnection'
+  'createRelated' | 'join' | 'getConnection' | 'saveConnection' | 'deleteConnection'
 >
 
 export interface OpenNoteOptions {
@@ -109,8 +101,11 @@ export interface PlexView {
   readonly nextPath: Ref<string>
   readonly isLoading: Ref<boolean>
   go(path: string): Promise<void>
-  followMoves(renames: readonly PathRename[]): void
-  close(): void
+  warm?(path: string): void
+  readonly lifecycle: {
+    followMoves(renames: readonly PathRename[]): void
+    close(): void
+  }
 }
 
 /** What a plex tab requests of the window: the notes it opens, selects and drags, and the messages it shows. */
@@ -125,6 +120,15 @@ export interface PlexWindowDeps {
   showMessage(text: string): void
   readOpeningPath(): Promise<string>
 }
+
+/** A view a plugin places over, under or across the nodes, drawn with each node and given the path of its note. */
+export interface PlexWidget {
+  readonly key: string
+  readonly component: Component
+}
+
+/** The place of a node a slot of widgets is drawn in: over it, under it, or across the whole of it. */
+export type PlexWidgetSide = 'above' | 'below' | 'over' | 'boardTop' | 'boardBottom'
 
 /** What a plex tab requests for its menu. */
 export interface PlexMenuDeps {
@@ -144,25 +148,13 @@ export interface PlexMenuDeps {
   ): Promise<string>
 }
 
-/** What a plex tab reads of the notes: their headings and names, and whether it nests the headings. */
-export interface PlexNotesDeps {
-  readonly isNesting: Readonly<Ref<boolean>>
-  readonly headings: Readonly<Ref<number>>
-  readHeadings(paths: readonly string[]): Promise<ReadonlyMap<string, readonly NoteHeading[]>>
-  searchNames?(query: string, limit?: number): Promise<readonly { path: string; title: string }[]>
-}
-
-/** Whether names are shown and how many a note shows, as the plugin settings hold them. */
-export interface PlexNamesSettings {
-  readonly showNames: Readonly<Ref<boolean>>
-  readonly namesPerNote: Readonly<Ref<number>>
-}
-
 /** How the plex is drawn, as the plugin settings hold it, followed as they change. */
 export interface PlexLook {
   readonly references: Readonly<Ref<ReferenceMode>>
   readonly showPills: Readonly<Ref<boolean>>
   readonly highlightLinks: Readonly<Ref<boolean>>
+  readonly activateCreated: Readonly<Ref<boolean>>
+  readonly activateLinked: Readonly<Ref<boolean>>
   readonly pillPaddingSides: Readonly<Ref<number>>
   readonly pillPaddingEnds: Readonly<Ref<number>>
   readonly focusSize: Readonly<Ref<number>>
@@ -171,8 +163,7 @@ export interface PlexLook {
   readonly outlineThickness: Readonly<Ref<number>>
   readonly lineCurvature: Readonly<Ref<number>>
   readonly noteRoom: Readonly<Ref<number>>
-  readonly namesOpacity: Readonly<Ref<number>>
-  readonly focusedNamesOpacity: Readonly<Ref<number>>
+  readonly alignToGrid: Readonly<Ref<boolean>>
 }
 
 /** Dependencies for plex tab state. */
@@ -180,11 +171,16 @@ export interface PlexTabDeps {
   readonly tabId: string
   readonly editor: PlexEditor
   readonly creatable: readonly ConnectionRole[]
-  readonly isNavigatingOnCreate?: Readonly<Ref<boolean>>
   readonly window: PlexWindowDeps
   readonly menu: PlexMenuDeps
-  readonly notes: PlexNotesDeps
-  readonly names: PlexNamesSettings
+  readonly watchWidgets?: (
+    side: PlexWidgetSide,
+    handler: (entries: readonly SlotItem[]) => void,
+  ) => Disposable
+  readonly searchNames?: (
+    query: string,
+    limit?: number,
+  ) => Promise<readonly { path: string; title: string }[]>
   readonly look: PlexLook
 }
 
@@ -194,7 +190,7 @@ export interface PlexViewState {
   readonly empty: ComputedRef<boolean>
   readonly dragged: ComputedRef<readonly string[]>
   readonly creatable: readonly PlexRelation[]
-  readonly names: PlexNamesState
+  readonly widgets: PlexWidgetsState
 }
 
 export interface PlexMenuState {
@@ -206,28 +202,31 @@ export interface PlexMenuState {
   openMenu(request: MenuRequest): void
   dismiss(): void
   chooseMenuItem(id: string): void
+  /** Creates a note in the vault root and shows it. */
+  makeNote(): Promise<void>
 }
 
-/**
- * The names of the notes related to the drawn notes. A node with none, and every node while names are off, has none;
- * choosing a name moves the focus to the note it stands for.
- */
-export interface PlexNamesState {
-  readonly showNames: Readonly<Ref<boolean>>
-  getNames(node: string): PlexNames
-  choose(name: string): void
+/** The widgets drawn over, under and across each node, the path of the note of a node, and the board the views of the board slots are given. */
+export interface PlexWidgetsState {
+  readonly above: Readonly<Ref<readonly PlexWidget[]>>
+  readonly below: Readonly<Ref<readonly PlexWidget[]>>
+  readonly over: Readonly<Ref<readonly PlexWidget[]>>
+  readonly boardTop: Readonly<Ref<readonly PlexWidget[]>>
+  readonly boardBottom: Readonly<Ref<readonly PlexWidget[]>>
+  readonly board: PlexBoardContext
+  getPath(node: string): string
 }
 
-export interface PlexHeadingsState {
-  readonly maxHeadings: Readonly<Ref<number>>
-  getType(node: string): NoteType
-  getHeadings(node: string): readonly PlexHeading[]
-  readHeadings(): Promise<void>
+/** The board a tab draws, as its slot views see it. */
+export interface PlexBoardContext {
+  readonly key: string
+  readonly here: Readonly<Ref<string>>
+  go(path: string): void
 }
 
 /** Shows the failure of an operation that runs in the background. */
 export interface PlexFailureReporter {
-  reportFailure(error: Caught): void
+  reportFailure(error: unknown): void
 }
 
 export interface PlexNodeActions {
@@ -236,14 +235,12 @@ export interface PlexNodeActions {
   joinNodes(from: string, to: string, relation: PlexRelation): Promise<void>
   dropNodes(dragged: readonly string[], relation: PlexRelation): Promise<void>
   openNode(node: string, showing?: PlexDestination): void
-  openHeading(node: string, heading: string): void
   followMoves(renamed: readonly PathRename[]): void
   getName(path: string): string
 }
 
 export interface PlexQuickLinkState {
   readonly quickLink: Ref<QuickLinkRequest | null>
-  readonly isNavigatingOnCreate: Ref<boolean>
   openQuickLink(request: QuickLinkRequest): void
   dismissQuickLink(): void
   confirmQuickLink(titleOrPath: string, isExisting: boolean): Promise<void>
@@ -263,7 +260,6 @@ export interface PlexTabState {
   readonly canvas: PlexViewState
   readonly look: PlexLook
   readonly menu: PlexMenuState
-  readonly headings: PlexHeadingsState
   readonly nodes: PlexNodeActions
   readonly quickLink: PlexQuickLinkState
   readonly inspector: PlexLinkInspectorState
@@ -325,26 +321,4 @@ export interface PlexEdge {
 export interface PlexGraph {
   readonly nodes: readonly PlexNode[]
   readonly edges: readonly PlexEdge[]
-}
-
-/**
- * One heading of a node, as the caller describes it. The identifier is opaque:
- * the plex has no way to ask what it addresses.
- */
-export interface PlexHeading {
-  readonly id: string
-  readonly text: string
-  readonly level: number
-}
-
-/** The name of a note shown beside a related note. The id is the caller's, returned unchanged when the name is chosen. */
-export interface PlexName {
-  readonly id: string
-  readonly title: string
-}
-
-/** The names set over a related note, and those set under it. */
-export interface PlexNames {
-  readonly above: PlexName[]
-  readonly below: PlexName[]
 }

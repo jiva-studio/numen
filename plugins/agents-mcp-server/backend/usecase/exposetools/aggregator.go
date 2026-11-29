@@ -1,5 +1,6 @@
-// Package exposetools exposes the tools of the host to MCP clients: it keeps the tools registered
-// on an MCP server equal to the host's listing and forwards tool calls to the host.
+// Package exposetools exposes the tools of the host to MCP clients: it builds the MCP server, keeps
+// the tools registered on it equal to the host's listing with the instructions it reports, and forwards
+// tool calls to the host.
 package exposetools
 
 import (
@@ -18,7 +19,7 @@ import (
 
 // Host lists the tools of the host and calls them.
 type Host interface {
-	ListTools(ctx context.Context) (tools.Listing, error)
+	ListTools(ctx context.Context) (tools.ToolList, error)
 	InvokeTool(ctx context.Context, call tools.Call) (*tools.CallResponse, error)
 }
 
@@ -71,18 +72,6 @@ func (a *Aggregator) getClient() Host {
 	return a.client
 }
 
-// GetRegisteredTools returns the sorted list of currently registered tool names.
-func (a *Aggregator) GetRegisteredTools() []string {
-	a.mu.RLock()
-	defer a.mu.RUnlock()
-	names := make([]string, 0, len(a.registered))
-	for name := range a.registered {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	return names
-}
-
 // GetInstructions returns the distinct instructions of the tools registered at the latest sync, in
 // listing order, joined with one space.
 func (a *Aggregator) GetInstructions() string {
@@ -115,7 +104,7 @@ func (a *Aggregator) SyncTools(ctx context.Context) error {
 	return nil
 }
 
-func readDeclarations(listing tools.Listing) (map[string]*sdk.Tool, []string) {
+func readDeclarations(listing tools.ToolList) (map[string]*sdk.Tool, []string) {
 	declared := make(map[string]*sdk.Tool)
 	var sentences []string
 	for _, wireTool := range listing.Tools {

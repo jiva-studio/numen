@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,7 +14,6 @@ import (
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/onnxruntime"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
@@ -22,21 +22,22 @@ import (
 )
 
 func TestAProvisioningIsATaskUntilItIsReady(t *testing.T) {
-	host := NewPluginRoles(testsupport.GetMachine(), "desktop.editor")
+	host := newTestPluginRoles(testsupport.GetMachine(), "desktop.editor")
 	t.Cleanup(func() {
-		if err := host.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
+		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
 			t.Error(err)
 		}
 	})
-	registry := provision.NewRegistry()
-	host.Services.SetDependencies(registry)
+	registry := provision.NewObservedRegistry(host.Supervision.Services.Observe)
+	host.Supervision.Dependencies.Replace(registry)
 	tasks := run.NewTasks()
-	reportDependencies(plugins(NewConfig(Config{PluginHost: AdaptPluginHost(host)})), tasks)
+	execution, _, _ := CreatePluginHost(host.Management, host.Supervision)
+	reportDependencies(execution.Watch.dependencyReporter, tasks, nil)
 	req := manifest.DependencyRequirement{ID: "whisper", Kind: manifest.DependencyKindModel}
 
 	registry.Observe(req, plugindomain.DependencyStatus{State: plugindomain.DependencyStateProvisioning, BytesDownloaded: 5, BytesTotal: 10})
 	list := tasks.List()
-	if len(list) != 1 || list[0].ID != "provision:whisper" || list[0].Title != "Downloading whisper" ||
+	if len(list) != 1 || list[0].ID != "provision:whisper" || list[0].Title != "Downloading" || list[0].About != "whisper" ||
 		list[0].Unit != work.Bytes || list[0].Count != 5 || list[0].Total != 10 || list[0].IsUserStarted {
 		t.Fatalf("tasks = %+v", list)
 	}
@@ -51,10 +52,10 @@ func TestAProvisioningIsATaskUntilItIsReady(t *testing.T) {
 }
 
 func TestProvision_MockModelsReturnPlaceholders(t *testing.T) {
-	t.Setenv(onnxruntime.EnvMockML, "true")
+	t.Setenv(provision.EnvMockML, "true")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
-	registry := newDependencyRegistry("")
+	registry := newDependencyRegistry(GetClock(NewResources()), nil, "")
 
 	model := manifest.DependencyRequirement{
 		ID: "pp-ocr-det", Kind: manifest.DependencyKindModel,
@@ -73,18 +74,18 @@ func TestProvision_MockModelsReturnPlaceholders(t *testing.T) {
 		t.Errorf("the placeholder is %v, %v; want an empty file", info, err)
 	}
 
-	runtime := manifest.DependencyRequirement{ID: plugindomain.RuntimeONNX, Kind: manifest.DependencyKindRuntime}
+	runtime := manifest.DependencyRequirement{ID: "sample-runtime", Kind: manifest.DependencyKindRuntime, Metadata: map[string]string{"envVar": "SAMPLE_RUNTIME_LIB"}}
 	resolved, err = registry.Provision(t.Context(), runtime, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resolved.EnvVars["NUMEN_ONNX_RUNTIME_LIB"] != resolved.PrimaryPath || resolved.EnvVars["NUMEN_ONNX_PROVIDER"] != "cpu" {
+	if len(resolved.EnvVars) != 1 || resolved.EnvVars["SAMPLE_RUNTIME_LIB"] != resolved.PrimaryPath {
 		t.Errorf("the runtime is named %v", resolved.EnvVars)
 	}
 }
 
 func TestAModelIsFetchedIntoTheFolderTheHostShares(t *testing.T) {
-	t.Setenv(onnxruntime.EnvMockML, "")
+	t.Setenv(provision.EnvMockML, "")
 	t.Setenv("NUMEN_MODELS_DIR", "")
 	body := []byte("model weights")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -100,12 +101,72 @@ func TestAModelIsFetchedIntoTheFolderTheHostShares(t *testing.T) {
 		SourceURL: server.URL + "/model.onnx", ChecksumSHA256: hex.EncodeToString(sum[:]),
 	}
 
-	resolved, err := newDependencyRegistry(models).Provision(t.Context(), req, nil)
+	resolved, err := newDependencyRegistry(GetClock(NewResources()), nil, models).Provision(t.Context(), req, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	if rel, err := filepath.Rel(models, resolved.PrimaryPath); err != nil || strings.HasPrefix(rel, "..") {
 		t.Errorf("the model is at %s, not under %s", resolved.PrimaryPath, models)
+	}
+}
+
+type heldProvisioner struct{ started chan struct{} }
+
+func (heldProvisioner) CanProvision(manifest.DependencyRequirement) bool { return true }
+
+func (heldProvisioner) Resolve(req manifest.DependencyRequirement) (plugindomain.ResolvedDependency, plugindomain.DependencyState, error) {
+	return plugindomain.ResolvedDependency{ID: req.ID}, plugindomain.DependencyStateMissing, nil
+}
+
+func (p heldProvisioner) Provision(
+	ctx context.Context, _ manifest.DependencyRequirement, onProgress func(plugindomain.DependencyStatus),
+) (plugindomain.ResolvedDependency, error) {
+	onProgress(plugindomain.DependencyStatus{BytesDownloaded: 1, BytesTotal: 2})
+	close(p.started)
+	<-ctx.Done()
+	return plugindomain.ResolvedDependency{}, ctx.Err()
+}
+
+func startHeldDownload(t *testing.T) (*testPluginRoles, *run.Tasks, <-chan error) {
+	t.Helper()
+	host := newTestPluginRoles(testsupport.GetMachine(), "desktop.editor")
+	provisioner := heldProvisioner{started: make(chan struct{})}
+	host.Supervision.Dependencies.Replace(provision.NewObservedRegistry(host.Supervision.Services.Observe, provisioner))
+	tasks := run.NewTasks()
+	execution, _, _ := CreatePluginHost(host.Management, host.Supervision)
+	reportDependencies(execution.Watch.dependencyReporter, tasks, nil)
+	answer := make(chan error, 1)
+	go func() {
+		_, err := host.Supervision.Services.GetDependencies().Provision(
+			t.Context(), manifest.DependencyRequirement{ID: "whisper", Kind: manifest.DependencyKindModel}, nil)
+		answer <- err
+	}()
+	<-provisioner.started
+	return host, tasks, answer
+}
+
+func TestTheCancelOfTheTaskOfADownloadStopsTheDownload(t *testing.T) {
+	_, tasks, answer := startHeldDownload(t)
+
+	if !tasks.Cancel("provision:whisper") {
+		t.Fatalf("the task of the download cannot be canceled: %+v", tasks.List())
+	}
+	if err := <-answer; !errors.Is(err, context.Canceled) {
+		t.Errorf("the caller received %v, want the cancellation", err)
+	}
+	if list := tasks.List(); len(list) != 0 {
+		t.Errorf("a canceled download left tasks %+v", list)
+	}
+}
+
+func TestStoppingThePluginsStopsTheDownloadsInProgress(t *testing.T) {
+	host, _, answer := startHeldDownload(t)
+
+	if err := StopPlugins(AdaptTestPlugins(host.Management, host.Supervision).Execution.Watch, context.WithoutCancel(t.Context())); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-answer; !errors.Is(err, context.Canceled) {
+		t.Errorf("the caller received %v, want the cancellation", err)
 	}
 }

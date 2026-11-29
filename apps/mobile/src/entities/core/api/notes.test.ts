@@ -3,8 +3,8 @@
  * wire is a stand-in for `fetch`, which answers in the protocol's JSON encoding.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createConnectTransport } from '@connectrpc/connect-web'
-import { NOTE_ERROR_CODE, formatErrorCodeMessage } from '@numen/core-client'
+import { NOTE_ERROR_CODE, createBearerTransport } from '@numen/core-client'
+import { formatErrorCodeMessage } from '@numen/result'
 import { createNoteApi } from './notes'
 
 /** The file a note was read from, as the wire writes it. */
@@ -18,7 +18,7 @@ function answerWith(answer: object) {
       headers: { 'content-type': 'application/json' },
     })
   })
-  const api = createNoteApi(createConnectTransport({ baseUrl: 'http://127.0.0.1:1' }))
+  const api = createNoteApi(createBearerTransport('http://127.0.0.1:1', 't0ken'))
   return { api, requests }
 }
 
@@ -26,9 +26,24 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+describe('getting the opening note', () => {
+  it('gives the path of the opening note', async () => {
+    const { api, requests } = answerWith({ note: { path: 'Physics.md' } })
+
+    expect(await api.getOpeningPath()).toBe('Physics.md')
+    expect(requests).toStrictEqual([{}])
+  })
+
+  it('gives null when the vault has no opening note', async () => {
+    const { api } = answerWith({})
+
+    expect(await api.getOpeningPath()).toBeNull()
+  })
+})
+
 describe('reading a note', () => {
   it('gives the prose and the file it came out of', async () => {
-    const { api, requests } = answerWith({ body: 'One line.\n', at: FILE })
+    const { api, requests } = answerWith({ body: 'One line.\n', fileStat: FILE })
 
     expect(await api.readNote('Kept.md')).toStrictEqual({
       ok: true,
@@ -64,7 +79,7 @@ describe('writing a note', () => {
       {
         path: 'Kept.md',
         body: 'Two lines.\n',
-        baseline: { prose: 'One line.\n', at: FILE },
+        baseline: { prose: 'One line.\n', fileStat: FILE },
       },
     ])
   })

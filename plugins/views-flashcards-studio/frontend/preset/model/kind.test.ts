@@ -12,7 +12,8 @@ import { usePresetTab } from './kind'
 import { StopReason } from '../../lib/stop'
 import { getGoalValue, findNearestGridValue } from '../lib/curve'
 import { asFailure, asValue } from '@numen/plugin-sdk'
-import { getGoalFields, getGoalField, type Field } from '../lib/fields'
+import type { Field } from '../lib/field'
+import { getGoalFields, getGoalField } from '../lib/fields'
 import {
   DEFAULTS,
   NO_BOUNDS,
@@ -21,11 +22,9 @@ import {
   type Point,
   type Presets,
   type Preset,
-  type PresetReadResult,
-  type PresetWriteResult,
-  type ReadPreset,
   type Settings,
 } from '../../lib/presets'
+import type { PresetReadResult, PresetWriteResult } from '../../lib/presetResults'
 import { BOUNDS } from '../fixtures'
 import { ERRORS } from '../../lib/wire/errors'
 import { createMockBufferHost } from '@numen/plugin-sdk/testing'
@@ -85,6 +84,8 @@ const dated: Curve = {
 /** The preset every test opens; its values match the marks on the curve. */
 const STEADY: Settings = { ...DEFAULTS, minutesADay: 20, reviewsADay: 80, retention: 0.88 }
 
+type ReadPreset = Extract<PresetReadResult, { ok: true }>['value']
+
 /** The stubbed read result: parts of the preset, or an error in place of them. */
 type ReadOver = Partial<ReadPreset> & { readonly error?: ErrorCode }
 
@@ -94,8 +95,8 @@ type WriteOver = { readonly error?: CardsFailure; readonly at?: string }
 const readAs = (base: ReadPreset, overrides: ReadOver): PresetReadResult =>
   overrides.error ? asFailure(overrides.error) : asValue({ ...base, ...overrides })
 
-const writeAs = (overrides: WriteOver): PresetWriteResult =>
-  overrides.error ? asFailure(overrides.error) : asValue({ at: overrides.at ?? 'two' })
+const writeAs = (overrides: WriteOver, version: bigint): PresetWriteResult =>
+  overrides.error ? asFailure(overrides.error) : asValue({ at: overrides.at ?? 'two', version })
 
 const openPresetTab = async (
   settings: Partial<Settings> = {},
@@ -109,6 +110,7 @@ const openPresetTab = async (
   const messages: [string, string | undefined][] = []
   let times = 0
   let writes = 0
+  let stored = 1n
   const core: Presets = {
     read: async (path) =>
       readAs(
@@ -122,19 +124,21 @@ const openPresetTab = async (
             stopsOn: StopReason.NOTHING,
           },
           at: 'one',
+          version: stored,
           bounds: BOUNDS,
         },
         reading(times++),
       ),
-    getDeckPreset: async () => asValue({ preset: null, at: '', bounds: NO_BOUNDS }),
+    getDeckPreset: async () => asValue({ preset: null, at: '', version: 0n, bounds: NO_BOUNDS }),
     list: async () => [],
     createPreset: async () => asValue({ path: '' }),
-    scheduleDeck: async () => asValue({ at: '' }),
+    scheduleDeck: async () => asValue({ at: '', version: 1n }),
     write: async (_path, payload) => {
       content.push(payload)
-      return writeAs(await writing(writes++))
+      stored += 1n
+      return writeAs(await writing(writes++), stored)
     },
-    curve: async (_path, params) => {
+    getCurve: async (_path, params) => {
       request.push(params.goal)
       return typeof answers === 'function' ? answers(params) : answers
     },
@@ -150,7 +154,7 @@ const openPresetTab = async (
     writeMessage: (text, severity) => {
       messages.push([text, severity])
     },
-    today: () => NOW,
+    getToday: () => NOW,
   })
   const state = kind.kind.open?.('Steady.md', 'preset:Steady.md')
   if (!state) throw new Error('review card missing')
@@ -183,6 +187,7 @@ const opening = async (file: Partial<Settings>) => {
     resolveRead = settle
   })
   const content: Settings[] = []
+  let stored = 1n
   const core: Presets = {
     read: async (path) => {
       await target
@@ -196,18 +201,20 @@ const opening = async (file: Partial<Settings>) => {
           stopsOn: StopReason.NOTHING,
         },
         at: 'one',
+        version: stored,
         bounds: BOUNDS,
       })
     },
-    getDeckPreset: async () => asValue({ preset: null, at: '', bounds: NO_BOUNDS }),
+    getDeckPreset: async () => asValue({ preset: null, at: '', version: 0n, bounds: NO_BOUNDS }),
     list: async () => [],
     createPreset: async () => asValue({ path: '' }),
-    scheduleDeck: async () => asValue({ at: '' }),
+    scheduleDeck: async () => asValue({ at: '', version: 1n }),
     write: async (_path, payload) => {
       content.push(payload)
-      return asValue({ at: 'two' })
+      stored += 1n
+      return asValue({ at: 'two', version: stored })
     },
-    curve: async () => curve,
+    getCurve: async () => curve,
   }
   const kind = usePresetTab({
     component: PresetTab,
@@ -215,7 +222,7 @@ const opening = async (file: Partial<Settings>) => {
     buffers: createMockBufferHost(),
     closeTab: () => undefined,
     writeMessage: () => undefined,
-    today: () => NOW,
+    getToday: () => NOW,
   })
   return {
     tab: kind.kind.open?.('Steady.md', 'preset:Steady.md') as PresetTabState,
@@ -1153,7 +1160,7 @@ describe('the knob, as a field is typed', () => {
 
 describe('the preset of a note', () => {
   const deck = (preset: Preset | null, error?: ErrorCode) => async () =>
-    error ? asFailure(error) : asValue({ preset, at: '', bounds: NO_BOUNDS })
+    error ? asFailure(error) : asValue({ preset, at: '', version: 0n, bounds: NO_BOUNDS })
   const note = (path: string, type: string) => ({
     path,
     title: '',

@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
@@ -19,7 +18,7 @@ const (
 	courierToken  = "5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"
 )
 
-func openDisabledCourier(t *testing.T) (container.Config, string, *recordingHost, func(string) map[string]any) {
+func openDisabledCourier(t *testing.T) (container.TestInstallation, string, *recordingHost, func(string) map[string]any) {
 	t.Helper()
 	root := t.TempDir()
 	dir := filepath.Join(root, "courier")
@@ -41,22 +40,20 @@ func openDisabledCourier(t *testing.T) (container.Config, string, *recordingHost
 		t.Fatal(err)
 	}
 	pluginHost := pluginhost.Open(t, "desktop.editor", root)
-	lent := container.AdaptPluginHost(pluginHost)
-	host := &recordingHost{apply: lent.ApplySetting, SettingsPush: lent.Configuration.SettingsPush}
-	lent.ApplySetting, lent.Configuration.SettingsPush = host.applySetting, host
-	cfg := container.NewConfig(container.Config{
-		PluginHost: lent,
-		Paths:      container.Paths{SettingsPath: path},
-	})
+	lent := container.AdaptTestPlugins(pluginHost.Management, pluginHost.Supervision)
+	host := &recordingHost{apply: lent.Preferences.ApplySetting, PluginConfig: lent.Preferences.Configuration.PluginConfig}
+	lent.Preferences.ApplySetting, lent.Preferences.Configuration.PluginConfig = host.applySetting, host
+	cfg := container.NewTestInstallation(container.Config{Paths: container.Paths{SettingsPath: path}}, lent)
 	selected, err := cfg.Settings()
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg = cfg.SetSettings(selected)
-	if token, ok := pluginHost.Settings.GetPluginSettings(courierPlugin)["token"]; ok {
+	t.Cleanup(func() { container.UnsubscribeHost(cfg) })
+	if token, ok := pluginHost.Management.Settings.GetPluginSettings(courierPlugin)["token"]; ok {
 		t.Fatalf("the disabled plugin holds the token %v after load", token)
 	}
-	return cfg, path, host, pluginHost.Settings.GetPluginSettings
+	return cfg, path, host, pluginHost.Management.Settings.GetPluginSettings
 }
 
 func readCourierToken(t *testing.T, path string) any {
@@ -77,8 +74,8 @@ func readCourierToken(t *testing.T, path string) any {
 }
 
 func TestEnablingAPluginTogetherWithATokenKeepsThePersonsToken(t *testing.T) {
-	for name, write := range map[string]func(t *testing.T, cfg container.Config, path string){
-		"one write of both settings": func(t *testing.T, cfg container.Config, _ string) {
+	for name, write := range map[string]func(t *testing.T, cfg container.TestInstallation, path string){
+		"one write of both settings": func(t *testing.T, cfg container.TestInstallation, _ string) {
 			t.Helper()
 			if err := container.GetSettingsWriter(cfg)([]settings.Setting{
 				{Path: []string{courierPlugin, "enabled"}, JSON: `true`},
@@ -87,7 +84,7 @@ func TestEnablingAPluginTogetherWithATokenKeepsThePersonsToken(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
-		"an edit of numen.json by hand": func(t *testing.T, _ container.Config, path string) {
+		"an edit of numen.json by hand": func(t *testing.T, _ container.TestInstallation, path string) {
 			t.Helper()
 			body := `{"` + courierPlugin + `":{"enabled":true,"token":"` + courierToken + `"}}`
 			if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
@@ -97,29 +94,16 @@ func TestEnablingAPluginTogetherWithATokenKeepsThePersonsToken(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			cfg, path, host, getPluginSettings := openDisabledCourier(t)
-			reader := listen(t, cfg)
+			applied, stop := cfg.SubscribeAppliedPluginSettings()
+			t.Cleanup(stop)
 
 			write(t, cfg, path)
+			<-applied
 
-			reader.await(t)
-			waitFor(t, func() bool {
-				updates := host.listUpdates()
-				return slices.Contains(updates, courierPlugin+".enabled") && slices.Contains(updates, courierPlugin+".token")
-			})
-			deadline := time.After(quiet)
-			for isQuiet := false; !isQuiet; {
-				select {
-				case batch := <-reader.changes:
-					for _, one := range batch {
-						if slices.Equal(one.Path, []string{courierPlugin, "token"}) && one.JSON != `"`+courierToken+`"` {
-							t.Errorf("a later change wrote the token %s over the one the person set", one.JSON)
-						}
-					}
-				case <-deadline:
-					isQuiet = true
-				}
+			want := []string{courierPlugin + ".token", courierPlugin + ".enabled"}
+			if got := host.listUpdates(); !slices.Equal(got, want) {
+				t.Errorf("applied settings = %v, want %v", got, want)
 			}
-
 			if got := readCourierToken(t, path); got != courierToken {
 				t.Errorf("numen.json holds the token %#v, want the one the person set", got)
 			}

@@ -30,13 +30,21 @@ Imports `@numen/protocol` and `@connectrpc`. Imported by the windows and `@numen
 
 Test: it calls the core, or words what the core returned. A function that does not touch the wire or the schema belongs elsewhere. A client takes its transport as a parameter with the shared transport as default, so a test passes its own.
 
-## `@numen/protocol` (`libs/core/protocol`)
+## `@numen/protocol` (`libs/shared/protocol`)
 
 Holds the `.proto` files, the committed generated Go (`*.pb.go`) and TypeScript (`*_pb.ts`), and the JSON declarations the generators read (`commands.json`, `events.json`, `slots.json`, `when.json`).
 
 Imports nothing of this repository. Declared only by `@numen/plugin-sdk` and `@numen/core-client`; windows reach the types through `@numen/core-client`, plugins through the SDK.
 
 Test: it is data that crosses the wire between Go and TypeScript. One service holds one subject, named in one word; a method is a verb and a noun (`GetSettings`, `ListReviewDays`); a reference field is named after the message it points at; an enum's zero value is documented. Generated code is never edited; `make generate-check` fails on a stale tree.
+
+## `@numen/result` (`libs/shared/result`)
+
+Holds `Result` with `asValue` and `asFailure`, the `ErrorCode` of a vault operation, `ReportedError` and the words of an error (`formatErrorMessage`, `formatErrorCodeMessage`).
+
+Imports nothing: not this repository, not Vue, not the transport. A connection fault is read by its shape, because each package holds its own copy of the transport. Imported by `@numen/core-client`, `@numen/plugin-sdk`, `@numen/plugin-loader` and the windows. A plugin takes `Result`, `asValue`, `asFailure`, `formatErrorMessage` and `ErrorCode` through the SDK, which exports them.
+
+Test: it is needed by more than one package, and it neither touches the wire nor the schema.
 
 ## `@numen/plugin-manager` (`libs/plugin/manager`)
 
@@ -58,7 +66,7 @@ Test: it makes a plugin frontend load, start, register what it contributes, or c
 
 Holds what a plugin frontend is built from: the plugin entry, `createApi` for the plugin's own backend, views, slots, commands, notices, tasks, texts, the `testing` entry, the host-modules entry and the Vite helpers.
 
-Imports `@numen/protocol` and `@numen/ui`; none of its exported declarations reaches a declaration of `libs/core/protocol`. Imported by plugins and `@numen/plugin-loader`.
+Imports `@numen/protocol` and `@numen/ui`; none of its exported declarations reaches a declaration of `libs/shared/protocol`. Imported by plugins and `@numen/plugin-loader`.
 
 Test: at least one plugin imports it, or it is the contract of a capability (agent provider, embedding). It holds no concrete agent, engine or runtime, and no application-side API. A call or field added here is added to `libs/plugin/sdk-go` in the same change.
 

@@ -13,6 +13,7 @@ const BASE: Stats = {
     { kind: 'epub', sources: 5, chunks: 2000 },
   ],
   model: 'bge-m3',
+  recipe: 'local|bge-m3|1024|512|mean|int8@0.4',
   dimensions: 1024,
   profile: 'balanced',
   threads: 4,
@@ -98,6 +99,14 @@ describe('getRows', () => {
   it('says thread in the singular for one thread, and names a profile it does not know as given', () => {
     expect(valueOf({ ...BASE, profile: 'eco', threads: 1 }, 'profile')).toBe('Eco · 1 thread')
     expect(valueOf({ ...BASE, profile: 'turbo' }, 'profile')).toBe('turbo · 4 threads')
+  })
+
+  it('names each of the five profiles', () => {
+    expect(valueOf({ ...BASE, profile: 'low' }, 'profile')).toBe('Low · 4 threads')
+    expect(valueOf({ ...BASE, profile: 'high', threads: 12 }, 'profile')).toBe('High · 12 threads')
+    expect(valueOf({ ...BASE, profile: 'maximum', threads: 16 }, 'profile')).toBe(
+      'Maximum · 16 threads',
+    )
   })
 
   it('gives a hint to the rows whose meaning is not obvious only', () => {

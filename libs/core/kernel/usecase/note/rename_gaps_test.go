@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 // A rename that cannot be applied reports nothing for a name the note never
@@ -87,7 +87,7 @@ func TestARenameIsBuiltOverTheMoveItWasGiven(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Old.md": "# Old\n"})
 
-	renaming := note.NewRename(c.moveDeps(), c.move(), note.OpenGate{})
+	renaming := note.NewRename(c.moveDeps(), c.move(), nil)
 	if _, err := renaming.Execute(t.Context(), c.vault, "Old.md", "Entropy"); err != nil {
 		t.Fatal(err)
 	}

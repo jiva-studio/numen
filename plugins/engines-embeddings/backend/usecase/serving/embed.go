@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/limits"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/usecase/loading"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
 
 // defaultPasses is the passes a model is taken to run when it names none.
@@ -133,11 +134,11 @@ func (s *Server) EmbedTexts(ctx context.Context, role model.Role, texts []string
 		return nil, err
 	}
 
-	denseVectors, err := emb.Embed(ctx, texts)
-	if errors.Is(err, loading.ErrClosed) {
+	denseVectors, err := s.embedBatch(ctx, emb, role, texts)
+	if errors.Is(err, ports.ErrClosed) {
 		// A change of the performance profile retired the model while this batch waited for a pass.
 		if emb, err = s.getEmbedder(ctx); err == nil {
-			denseVectors, err = emb.Embed(ctx, texts)
+			denseVectors, err = s.embedBatch(ctx, emb, role, texts)
 		}
 	}
 	if err != nil {
@@ -148,4 +149,13 @@ func (s *Server) EmbedTexts(ctx context.Context, role model.Role, texts []string
 	}
 
 	return denseVectors, nil
+}
+
+func (s *Server) embedBatch(ctx context.Context, emb ports.Embedder, role model.Role, texts []string) (vectors [][]float32, err error) {
+	turn, err := s.queue.Acquire(ctx, host.Work{IsUserStarted: role == model.RoleQuery})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, turn.Release()) }()
+	return emb.Embed(ctx, texts)
 }

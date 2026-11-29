@@ -12,7 +12,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/speech"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
 )
 
 const (
@@ -35,7 +37,7 @@ type blockingModel struct {
 	onTranscribe func()
 }
 
-func (m *blockingModel) Open(ctx context.Context, raw []byte) (Recording, error) {
+func (m *blockingModel) Open(ctx context.Context, raw []byte) (ports.Recording, error) {
 	m.startOnce.Do(func() { close(m.startCh) })
 	select {
 	case <-m.release:
@@ -45,7 +47,7 @@ func (m *blockingModel) Open(ctx context.Context, raw []byte) (Recording, error)
 	return m.heardModel.Open(ctx, raw)
 }
 
-func (m *blockingModel) Transcribe(ctx context.Context, audio Audio) (string, error) {
+func (m *blockingModel) Transcribe(ctx context.Context, audio speech.Audio) (string, error) {
 	if m.onTranscribe != nil {
 		m.onTranscribe()
 	}
@@ -138,12 +140,20 @@ func (failingFiles) ReadFile(context.Context, domain.VaultID, string) ([]byte, e
 // Chemistry with a recording of its own.
 type requestFixture struct {
 	*scene
-	chemistry *hosttest.Vault
-	chemTexts *hosttest.Texts
-	finishing recordingQueue
-	blocking  *blockingModel
-	requests  *Requests
-	ended     map[string]bool
+	chemistry  *hosttest.Vault
+	chemTexts  *hosttest.Texts
+	finishing  recordingQueue
+	blocking   *blockingModel
+	requests   *Requests
+	ended      map[string]bool
+	reportedMu sync.Mutex
+	reported   []string
+}
+
+func (s *requestFixture) getReportedTasks() []string {
+	s.reportedMu.Lock()
+	defer s.reportedMu.Unlock()
+	return slices.Clone(s.reported)
 }
 
 func newRequestFixture(t *testing.T) *requestFixture {
@@ -155,11 +165,11 @@ func newRequestFixtureWithFiles(t *testing.T, wrap func(Files) Files) *requestFi
 	t.Helper()
 	s := &requestFixture{scene: newScene(t), ended: map[string]bool{}}
 	chemistry := hosttest.New("Chemistry")
-	s.vault.Beside(chemistry)
-	chemistry.File(chemistryLecture, chemistrySound)
+	s.vault.LinkBeside(chemistry)
+	chemistry.WriteFile(chemistryLecture, chemistrySound)
 	chemTexts := s.texts.With("Chemistry")
 	chemTexts.SetStore(PluginID, chemistry.Store())
-	chemTexts.File(chemistryLecture, []byte(chemistrySound))
+	chemTexts.WriteFile(chemistryLecture, []byte(chemistrySound))
 	s.chemistry = chemistry
 	s.chemTexts = chemTexts
 
@@ -168,7 +178,11 @@ func newRequestFixtureWithFiles(t *testing.T, wrap func(Files) Files) *requestFi
 	}
 	s.blocking = &blockingModel{heardModel: s.model, startCh: make(chan struct{}), release: make(chan struct{})}
 	s.transcriber = NewTranscriber(wrap(vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }}), storesOf(s.store), textsOf(s.texts), s.finishing,
-		func(context.Context) (Recognizer, error) { return s.blocking, nil }, noReport)
+		func(context.Context) (ports.Recognizer, error) { return s.blocking, nil }, func(what string, _ error) {
+			s.reportedMu.Lock()
+			s.reported = append(s.reported, what)
+			s.reportedMu.Unlock()
+		})
 	t.Cleanup(s.transcriber.Close)
 	s.requests = NewRequests(s.transcriber, func(id domain.VaultID) Vault { return s.vault.With(id) })
 	return s
@@ -266,6 +280,9 @@ func TestTranscriptCreateReturnsBeforeTheTranscriptionEnds(t *testing.T) {
 	close(s.blocking.release)
 	s.waitUntilFinished(t, want.TaskID)
 	s.transcriber.Close()
+	if got := s.getReportedTasks(); len(got) != 0 {
+		t.Errorf("successful Start reported %v, want none", got)
+	}
 
 	if _, text := s.readLiveVersionAndText(t); text != "first words\nsecond words\n" {
 		t.Errorf("the transcript reads %q", text)
@@ -401,7 +418,7 @@ func TestTranscriptCreateOfPartlyTranscribedRecordingStartsRun(t *testing.T) {
 func TestTranscriptCreateAfterFinishedRunReturnsItsVersion(t *testing.T) {
 	s := newRequestFixture(t)
 	close(s.blocking.release)
-	if err := s.transcriber.Transcribe(t.Context(), "Lectures", lecture); err != nil {
+	if err := transcribeNow(t.Context(), s.transcriber, "Lectures", lecture); err != nil {
 		t.Fatal(err)
 	}
 	version, _ := s.readLiveVersionAndText(t)
@@ -436,7 +453,7 @@ func (s *requestFixture) putProofread(t *testing.T, source domain.TextVersion) d
 	if source != (domain.TextVersion{}) {
 		params.Source, params.InputHash = source.GetID(), source.TextHash
 	}
-	version, err := s.texts.As(proofreaderPluginID).PutVersion(t.Context(), params)
+	version, err := s.texts.UsePlugin(proofreaderPluginID).PutVersion(t.Context(), params)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -528,8 +545,8 @@ func TestTranscriptCreateTranscribesInTheNamedVault(t *testing.T) {
 
 func TestTranscriptCreateStartsRunsInTwoVaultsOnTheSamePath(t *testing.T) {
 	s := newRequestFixture(t)
-	s.chemistry.File(lecture, lectureSound)
-	s.chemTexts.File(lecture, []byte(lectureSound))
+	s.chemistry.WriteFile(lecture, lectureSound)
+	s.chemTexts.WriteFile(lecture, []byte(lectureSound))
 	s.putTranscript(t, false)
 	close(s.blocking.release)
 
@@ -649,6 +666,14 @@ func TestTranscriptCreateReportsAFailedReadInTheTask(t *testing.T) {
 			if i < 0 || tasks[i].FailureReason == "" {
 				t.Errorf("the tasks %+v do not list %s with its failure", tasks, want.TaskID)
 			}
+			s.transcriber.Close()
+			for got := s.getReportedTasks(); !slices.Equal(got, []string{"transcribe " + lecture}); got = s.getReportedTasks() {
+				select {
+				case <-deadline:
+					t.Fatalf("failed Start reported %v, want [transcribe %s]", got, lecture)
+				case <-time.After(time.Millisecond):
+				}
+			}
 			return
 		case <-deadline:
 			t.Fatalf("no failure of %s was reported within %v; tasks %+v", want.TaskID, workDeadline, s.queue.ListTasks())
@@ -658,7 +683,7 @@ func TestTranscriptCreateReportsAFailedReadInTheTask(t *testing.T) {
 
 func TestTranscriptCreateRejectsNonRecording(t *testing.T) {
 	s := newRequestFixture(t)
-	s.vault.File("notes/plan.md", "# Plan\nRecord the lecture on tides.\n")
+	s.vault.WriteFile("notes/plan.md", "# Plan\nRecord the lecture on tides.\n")
 
 	_, err := s.requestWithin(t, "Lectures", "notes/plan.md")
 
@@ -738,7 +763,7 @@ func (s *requestFixture) countReads(t *testing.T) *readCounts {
 	counts := &readCounts{}
 	s.transcriber = NewTranscriber(countingFiles{files: vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }}, counts: counts},
 		func(id domain.VaultID) Folder { return countingStore{Folder: s.store.With(id), counts: counts} }, textsOf(s.texts), s.finishing,
-		func(context.Context) (Recognizer, error) { return s.blocking, nil }, noReport)
+		func(context.Context) (ports.Recognizer, error) { return s.blocking, nil }, noReport)
 	t.Cleanup(s.transcriber.Close)
 	counted := countingVault{Vault: s.vault, counts: counts}
 	s.requests = NewRequests(s.transcriber, func(id domain.VaultID) Vault { return counted.With(id) })
@@ -815,4 +840,157 @@ func TestStartOfARecordingBeingTranscribedStartsNothing(t *testing.T) {
 	}
 	close(s.blocking.release)
 	s.waitUntilFinished(t, getTaskID("Lectures", lecture))
+}
+
+type failingActiveVaultFiles struct {
+	Files
+	err error
+}
+
+func (f failingActiveVaultFiles) GetActiveVaultID(context.Context) (domain.VaultID, error) {
+	return "", f.err
+}
+
+func TestRequestAndStartErrorBranches(t *testing.T) {
+	ctx := t.Context()
+	s := newRequestFixture(t)
+
+	if _, err := s.requests.Create(ctx, "", lecture); !errors.Is(err, errNoVault) {
+		t.Fatalf("expected errNoVault, got %v", err)
+	}
+	if _, err := s.requests.Create(ctx, "Lectures", ""); err == nil || err.Error() != "path required" {
+		t.Fatalf("expected path required error, got %v", err)
+	}
+
+	// Create while running returns StateRunning even when a whole transcript version exists.
+	s.putTranscript(t, true)
+	key, claimed := s.transcriber.claim("Lectures", lecture)
+	if !claimed {
+		t.Fatal("expected claim to succeed")
+	}
+	runningOut, err := s.requests.Create(ctx, "Lectures", lecture)
+	s.transcriber.clearRunning(key)
+	if err != nil || runningOut.State != StateRunning {
+		t.Fatalf("expected StateRunning while claimed, got %+v, %v", runningOut, err)
+	}
+
+	// Create when ListVersions fails returns the error.
+	errBoom := errors.New("boom")
+	ft := &faultyTexts{TextVersions: s.texts, listErr: errBoom}
+	trListErr := NewTranscriber(
+		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
+		storesOf(s.store),
+		func(domain.VaultID) host.TextVersions { return ft },
+		s.queue,
+		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
+		noReport,
+	)
+	reqListErr := NewRequests(trListErr, func(id domain.VaultID) Vault { return s.vault.With(id) })
+	if _, err := reqListErr.Create(ctx, "Lectures", lecture); !errors.Is(err, errBoom) {
+		t.Fatalf("expected ListVersions errBoom from Create, got %v", err)
+	}
+
+	// Start and Transcribe when GetActiveVaultID fails.
+	trVaultErr := NewTranscriber(
+		failingActiveVaultFiles{Files: failingFiles{}, err: errBoom},
+		storesOf(s.store),
+		textsOf(s.texts),
+		s.queue,
+		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
+		noReport,
+	)
+	if started, err := trVaultErr.Start(ctx, "", lecture); started || !errors.Is(err, errBoom) {
+		t.Fatalf("expected Start with active vault error to return (false, errBoom), got (%v, %v)", started, err)
+	}
+	if err := transcribeNow(ctx, trVaultErr, "", lecture); !errors.Is(err, errBoom) {
+		t.Fatalf("expected Transcribe with active vault error to return errBoom, got %v", err)
+	}
+
+	// Close cancels an active Start and rejects subsequent requests.
+	sCancel := newRequestFixture(t)
+	if _, err := sCancel.startWithin(t, lecture); err != nil {
+		t.Fatal(err)
+	}
+	sCancel.waitUntilStarted(t)
+	sCancel.transcriber.Close()
+	if got := sCancel.getReportedTasks(); len(got) != 0 {
+		t.Fatalf("canceled Start reported %v, want none", got)
+	}
+	if started, err := sCancel.transcriber.Start(ctx, "Lectures", lecture); started || !errors.Is(err, errClosed) {
+		t.Fatalf("expected Start after Close to return (false, errClosed), got (%v, %v)", started, err)
+	}
+	if err := transcribeNow(ctx, sCancel.transcriber, "Lectures", lecture); !errors.Is(err, errClosed) {
+		t.Fatalf("expected Transcribe after Close to return errClosed, got %v", err)
+	}
+	sFresh := newRequestFixture(t)
+	close(sFresh.blocking.release)
+	sFresh.transcriber.Close()
+	if _, err := sFresh.requests.Create(ctx, "Lectures", lecture); !errors.Is(err, errClosed) {
+		t.Fatalf("expected Create after Close to return errClosed, got %v", err)
+	}
+}
+
+func (s *requestFixture) runFailingInBackground(t *testing.T) {
+	t.Helper()
+	s.model.isBroken = true
+	close(s.blocking.release)
+	if _, err := s.transcriber.StartInBackground(t.Context(), "", lecture); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-s.finishing.failCh:
+	case <-time.After(workDeadline):
+		t.Fatalf("no task failed within %v", workDeadline)
+	}
+	s.transcriber.wg.Wait()
+	s.model.isBroken = false
+}
+
+func (s *requestFixture) getOpenedCount() int {
+	s.model.mu.Lock()
+	defer s.model.mu.Unlock()
+	return s.model.opened
+}
+
+func TestBackgroundStartSkipsUnchangedFailedRecording(t *testing.T) {
+	s := newRequestFixture(t)
+	s.runFailingInBackground(t)
+
+	if _, err := s.transcriber.StartInBackground(t.Context(), "", lecture); err != nil {
+		t.Fatal(err)
+	}
+	s.transcriber.wg.Wait()
+
+	if opened := s.getOpenedCount(); opened != 0 {
+		t.Errorf("the failed recording was opened %d times, want 0", opened)
+	}
+}
+
+func TestBackgroundStartRetriesChangedFailedRecording(t *testing.T) {
+	s := newRequestFixture(t)
+	s.runFailingInBackground(t)
+	s.vault.WriteFile(lecture, lectureSound+" edited")
+
+	if _, err := s.transcriber.StartInBackground(t.Context(), "", lecture); err != nil {
+		t.Fatal(err)
+	}
+	s.transcriber.wg.Wait()
+
+	if opened := s.getOpenedCount(); opened != 1 {
+		t.Errorf("the changed recording was opened %d times, want 1", opened)
+	}
+}
+
+func TestStartRetriesFailedRecording(t *testing.T) {
+	s := newRequestFixture(t)
+	s.runFailingInBackground(t)
+
+	if _, err := s.transcriber.Start(t.Context(), "", lecture); err != nil {
+		t.Fatal(err)
+	}
+	s.transcriber.wg.Wait()
+
+	if _, text := s.readLiveVersionAndText(t); text != "first words\nsecond words\n" {
+		t.Errorf("the retried transcript reads %q", text)
+	}
 }

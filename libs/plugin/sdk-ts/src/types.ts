@@ -2,13 +2,18 @@ import type { Component, Ref } from 'vue'
 import type { FileConflict } from './buffers'
 import type { BufferHost } from './buffers'
 import type { DropHost, DropRegistration } from './drops'
+import type { EditorExtensionHost, EditorExtensionRegistration } from './editorExtensions'
 import type { NoticeHost } from './notices'
+import type { DialogHost } from './dialogs'
+import type { PickerHost } from './picker'
 import type { TaskHost } from './tasks'
 import type { ProcessHost } from './processes'
+import type { LogHost } from './logs'
 import type { BackgroundTaskHost } from './backgroundTasks'
 import type { HealthHost } from './health'
 import type { CommandItem, CommandsHost, CommandTarget } from './commands'
 import type { SlotHost } from './slots'
+import type { VaultFlagsHost } from './vaultFlags'
 import type { VaultsHost, WindowHost } from './window'
 import type { Selector, VaultTexts } from './texts'
 import type { ConnectionHost } from './connections'
@@ -27,8 +32,7 @@ export interface TextRange {
 }
 
 // Result is the discriminated outcome of a fallible operation.
-import type { Result } from './result'
-export type { Result } from './result'
+import type { Failure, Result } from '@numen/result'
 
 // ReaderRegistration registers a viewer component for files. The manifest declares, under
 // `contributes.readers` with the same id, the content types it opens. The component gets a ReaderTabState as
@@ -63,16 +67,6 @@ export interface AppInfo {
   readonly platform: 'darwin' | 'windows' | 'linux'
 }
 
-// TabPlace is the place a reader tab shows, as its reader reports it. A field the reader does not
-// have is left out.
-export interface TabPlace {
-  readonly page?: number
-  readonly pageCount?: number
-  readonly positionSeconds?: number
-  readonly cfi?: string
-  readonly chapter?: string
-}
-
 // ReaderHandle is what a reader component lets its tab call: moving the keyboard into the reader, and
 // laying it out again once the tab is visible.
 export interface ReaderHandle {
@@ -89,8 +83,9 @@ export interface ReaderTabState {
   // Saves the place the reader shows. The window keeps it with the tab and passes it back as
   // `selector` when the tab opens after a restart.
   savePlace(place: Selector): void
-  // Reports the place the reader shows to the window, which an agent reads with the open tabs.
-  reportPlace(place: TabPlace): void
+  // Reports the place the reader shows to the window, which an agent reads with the open tabs. The
+  // place is JSON in the shape of a contract such as `readerplace`; the window passes it on unread.
+  reportPlace(place: string): void
   // Hands the window the reader, which it focuses and lays out when the tab is shown.
   attachReader?(reader: ReaderHandle | null): void
 }
@@ -153,8 +148,9 @@ export interface TabKindInput<State extends object = object> {
 // TabKindFiles is how a tab relates to the files it shows and edits.
 export interface TabKindFiles<State extends object = object> {
   getTarget?(this: void, state: State): TabTarget
-  // Returns the file the tab shows, and the place its reader last reported, left out when it reported none.
-  getOpenTab?(this: void, state: State): { readonly path: string; readonly place?: TabPlace }
+  // Returns the file the tab shows, and the JSON of the place its reader last reported, left out when it
+  // reported none.
+  getOpenTab?(this: void, state: State): { readonly path: string; readonly place?: string }
   isAsking?(this: void, state: State): boolean
   // Writes what the tab holds out to its file, and answers once nothing is on its way.
   flushPending?(this: void, state: State): Promise<void>
@@ -197,7 +193,7 @@ export interface CommandRegistration {
 
 // PluginLifecycle declares the activation and teardown hooks.
 export interface PluginLifecycle {
-  activate(context: PluginContext): void | Promise<void>
+  activate(plugin: PluginContext, host: HostServices): void | Promise<void>
   deactivate?(): void | Promise<void>
 }
 
@@ -221,6 +217,10 @@ export interface Subscriptions {
   readonly length: number
 }
 
+// OpenExternalErrorCode is why an address was not opened: it is not an http or https address, the window
+// could not open it, or the plugin lacks the permission link:open.
+export type OpenExternalErrorCode = 'notWebAddress' | 'openFailed' | 'permissionDenied'
+
 // PluginIdentity is who the plugin is and where it runs.
 export interface PluginIdentity {
   readonly id: string
@@ -230,7 +230,7 @@ export interface PluginIdentity {
   // Opens an http or https address in the system browser. Any other address fails; a plugin without
   // the permission link:open (consent to open external links; it does not restrict requests the
   // plugin makes itself) is refused.
-  openExternal(url: string): Promise<Result<null>>
+  openExternal(url: string): Promise<Result<null, Failure<OpenExternalErrorCode>>>
   hasPermission?(permission: string): boolean
 }
 
@@ -249,11 +249,32 @@ export interface PluginRegistrations {
   view(registration: ViewRegistration): Disposable
   // Declares the data dragged in from outside the window the plugin takes, where the host offers drops.
   dropHandler?(registration: DropRegistration): Disposable
+  // Adds the CodeMirror extension the manifest declares under the same id in
+  // `contributes.editor.extensions` to the note editor, where the host offers one. An id the manifest
+  // does not declare throws.
+  editorExtension?(registration: EditorExtensionRegistration): Disposable
+}
+
+// EditorSettings are the settings every editor of a plugin follows. They belong to the application, not to the plugin.
+export interface EditorSettings {
+  readonly lineNumbers: boolean
+  readonly softWrap: boolean
 }
 
 export interface PluginSettings {
   get<T extends JsonValue = JsonValue>(key: string): T | undefined
   onChange<T extends JsonValue = JsonValue>(key: string, handler: (value: T) => void): Disposable
+  // The editor settings of the application, read-only; undefined until the window has loaded its settings.
+  getEditor(): EditorSettings | undefined
+  // Calls the handler when the settings arrive and whenever either value changes.
+  onEditorChange(handler: (settings: EditorSettings) => void): Disposable
+}
+
+// PluginLicenses reads and follows the licenses the plugin declares in its manifest.
+export interface PluginLicenses {
+  has(licenseId: string): boolean
+  getKey(licenseId: string): string | undefined
+  onChange(licenseId: string, handler: (isActive: boolean) => void): Disposable
 }
 
 // PluginEvents is what a plugin receives of the vault and says to the other plugins.
@@ -282,13 +303,16 @@ export interface PluginVault {
   readonly vaults?: VaultsHost
 }
 
-// PluginUi is the window a plugin draws in.
+// PluginUi is the window a plugin draws in. The picker and the dialogs are left out where the window offers none.
 export interface PluginUi {
   readonly workspace?: WorkspaceHost
   readonly window?: WindowHost
+  readonly vaultFlags?: VaultFlagsHost
   readonly commands?: CommandsHost
   readonly slots: SlotHost
   readonly notices: NoticeHost
+  readonly picker?: PickerHost
+  readonly dialogs?: DialogHost
   readonly drops?: DropHost
   // Draws the view a plugin declares for `capability` into `element`, passed `context`. While no
   // plugin declares one the element stays empty, and the view is drawn once one does.
@@ -299,25 +323,34 @@ export interface PluginUi {
   ): MountedView
 }
 
-// PluginWork is the connections and the background work of the core, and the plugins that run.
+// PluginWork is the connections and the background work of the core, the plugins that run, and the application logs.
 export interface PluginWork {
   readonly connections?: ConnectionHost
   readonly tasks?: TaskHost
   readonly backgroundTasks?: BackgroundTaskHost
   readonly processes?: ProcessHost
+  readonly logs?: LogHost
 }
 
-// PluginContext provides registration and host services to an activated plugin, in parts.
+// PluginContext is what an activated plugin owns: who it is, what it registers, its settings,
+// its licenses and its health.
 export interface PluginContext {
-  readonly plugin: PluginIdentity
+  readonly identity: PluginIdentity
   readonly register: PluginRegistrations
   readonly settings: PluginSettings
-  readonly events: PluginEvents
-  readonly tabs: PluginTabs
+  readonly licenses: PluginLicenses
+  readonly health?: HealthHost
+}
+
+// HostServices is what the host lends an activated plugin: the vault, the tabs, the window, the
+// background work and the events.
+export interface HostServices {
   readonly vault: PluginVault
+  readonly tabs: PluginTabs
   readonly ui: PluginUi
   readonly work: PluginWork
-  readonly health?: HealthHost
+  readonly events: PluginEvents
+  readonly editor?: EditorExtensionHost
 }
 
 // JsonValue is a value that survives JSON.stringify and JSON.parse unchanged: the shape of a setting,
@@ -349,6 +382,7 @@ export interface NoteTabState {
   readonly isLoading: Readonly<Ref<boolean>>
   readonly errorMessage: Readonly<Ref<string>>
   readonly fileConflict?: Readonly<Ref<FileConflict>>
+  readonly isReadOnly?: Readonly<Ref<boolean>>
   readonly wikilinks?: {
     search(query: string): Promise<readonly WikilinkChoice[]>
     headings(noteTitle: string): Promise<readonly string[]>

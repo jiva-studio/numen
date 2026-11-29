@@ -11,10 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest/searchtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/plugins/tools-index-stats/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-index-stats/backend/usecase/indexstats"
 )
@@ -23,9 +24,9 @@ const recipe = "local|bge-m3|1024|512|mean|int8@0.4"
 
 func getStart() time.Time { return time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC) }
 
-func newIndex() *hosttest.Search {
-	search := hosttest.NewSearch("physics")
-	search.SetModel(hosttest.SearchModel{Name: "bge-m3", Recipe: recipe, FloorHint: 0})
+func newIndex() *searchtest.Search {
+	search := searchtest.NewSearch("physics")
+	search.SetModel(searchtest.SearchModel{Name: "bge-m3", Recipe: recipe, FloorHint: 0})
 	search.SetProgress(13100, 12480)
 	search.SetIndexStats(host.IndexStats{
 		Recipe: "", Model: "", Dimensions: 1024, ChunkCount: 0, VectorCount: 0,
@@ -41,11 +42,11 @@ func newIndex() *hosttest.Search {
 }
 
 func TestAHostWithoutAModelOrAVaultIsAFailedPrecondition(t *testing.T) {
-	noModel := hosttest.NewSearch("physics")
+	noModel := searchtest.NewSearch("physics")
 	noVault := newIndex()
 	noVault.HideVault()
 	for name, index := range map[string]indexstats.Index{"no model": noModel, "no vault": noVault} {
-		_, err := getStats(indexstats.NewStats(index, newFakeClock(getStart()), 8))(t.Context(), api.GetStatsRequest{})
+		_, err := getStats(indexstats.NewStats(index, newFakeClock(getStart())))(t.Context(), api.GetStatsRequest{})
 
 		var failure *server.APIError
 		if !errors.As(err, &failure) || failure.Code != server.CodeFailedPrecondition {
@@ -57,13 +58,13 @@ func TestAHostWithoutAModelOrAVaultIsAFailedPrecondition(t *testing.T) {
 func TestAPluginWithoutThePermissionIsDeniedAndAnyOtherFailureIsInternal(t *testing.T) {
 	denied := newIndex()
 	denied.Deny(host.PermissionIndexRead)
-	_, err := getStats(indexstats.NewStats(denied, newFakeClock(getStart()), 8))(t.Context(), api.GetStatsRequest{})
+	_, err := getStats(indexstats.NewStats(denied, newFakeClock(getStart())))(t.Context(), api.GetStatsRequest{})
 	var failure *server.APIError
 	if !errors.As(err, &failure) || failure.Code != server.CodePermissionDenied {
 		t.Errorf("error = %v, want permission_denied", err)
 	}
 
-	_, err = getStats(indexstats.NewStats(failingIndex{}, newFakeClock(getStart()), 8))(t.Context(), api.GetStatsRequest{})
+	_, err = getStats(indexstats.NewStats(failingIndex{}, newFakeClock(getStart())))(t.Context(), api.GetStatsRequest{})
 	if !errors.Is(err, errHostUnreachable) || errors.As(err, &failure) {
 		t.Errorf("error = %v, want wrapped errHostUnreachable", err)
 	}
@@ -102,8 +103,8 @@ func post(t *testing.T, web *httptest.Server, path, body string) (int, []byte) {
 }
 
 func TestTheHostConfiguresThePluginThatThenAnswersTheAPI(t *testing.T) {
-	handler, err := server.NewLinkedHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}, func(s *server.Server) error {
-		return mount(s, indexstats.NewStats(newIndex(), newFakeClock(getStart()), 16))
+	handler, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}, func(s *server.Server) error {
+		return mount(s, indexstats.NewStats(newIndex(), newFakeClock(getStart())))
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +112,7 @@ func TestTheHostConfiguresThePluginThatThenAnswersTheAPI(t *testing.T) {
 	web := httptest.NewServer(handler)
 	defer web.Close()
 
-	configured := `{"values":{"host.performanceProfile":"eco"}}`
+	configured := `{"values":{"host.performanceProfile":"low","host.performanceThreads":"4","host.performanceNice":"15"}}`
 	if status, body := post(t, web, "/numen.v1.PluginLifecycleService/Configure", configured); status != http.StatusOK {
 		t.Fatalf("Configure = %d %s", status, body)
 	}
@@ -121,13 +122,13 @@ func TestTheHostConfiguresThePluginThatThenAnswersTheAPI(t *testing.T) {
 	if err := json.Unmarshal(body, &got); err != nil {
 		t.Fatal(err)
 	}
-	if status != http.StatusOK || got.Vectors != 12480 || got.Profile != "eco" || got.Threads != 1 {
+	if status != http.StatusOK || got.Vectors != 12480 || got.Profile != "low" || got.Threads != 4 {
 		t.Errorf("GetStats = %d %s", status, body)
 	}
 }
 
-func newFakeClock(start time.Time) *clock.Fake {
-	source := new(clock.Fake)
+func newFakeClock(start time.Time) *clocktest.Fake {
+	source := new(clocktest.Fake)
 	source.Set(start)
 	return source
 }

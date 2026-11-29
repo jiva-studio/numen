@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createMockPluginContext } from '../src/testing/mockContext'
+import { createMockHostServices, createMockPluginContext } from '../src/testing/mockContext'
 import type { PluginVault } from '../src/types'
 import type { ConnectionHost } from '../src/connections'
 import { CONVERSATION } from '../src/views'
@@ -26,6 +26,79 @@ describe('mock plugin context', () => {
     ])
     d.dispose()
     expect(ctx.getRegisteredTabKinds()).toHaveLength(0)
+  })
+
+  it('holds no editor settings until a test gives them', () => {
+    const ctx = createMockPluginContext()
+
+    expect(ctx.settings.getEditor()).toBeUndefined()
+  })
+
+  it('starts with the editor settings a test gives it', () => {
+    const ctx = createMockPluginContext({
+      initialEditorSettings: { lineNumbers: true, softWrap: false },
+    })
+
+    expect(ctx.settings.getEditor()).toStrictEqual({ lineNumbers: true, softWrap: false })
+  })
+
+  it('returns the editor settings a test sets and calls the handlers when they arrive', () => {
+    const ctx = createMockPluginContext()
+    const handler = vi.fn()
+    ctx.settings.onEditorChange(handler)
+
+    ctx.setEditorSettings({ lineNumbers: false, softWrap: true })
+
+    expect(ctx.settings.getEditor()).toStrictEqual({ lineNumbers: false, softWrap: true })
+    expect(handler).toHaveBeenCalledExactlyOnceWith({ lineNumbers: false, softWrap: true })
+  })
+
+  it('calls the handlers on each change of the editor settings', () => {
+    const ctx = createMockPluginContext({
+      initialEditorSettings: { lineNumbers: false, softWrap: true },
+    })
+    const handler = vi.fn()
+    ctx.settings.onEditorChange(handler)
+
+    ctx.setEditorSettings({ lineNumbers: true, softWrap: true })
+    ctx.setEditorSettings({ lineNumbers: true, softWrap: false })
+
+    expect(handler.mock.calls).toStrictEqual([
+      [{ lineNumbers: true, softWrap: true }],
+      [{ lineNumbers: true, softWrap: false }],
+    ])
+  })
+
+  it('does not call a handler on the subscription itself when the settings already exist', () => {
+    const ctx = createMockPluginContext({
+      initialEditorSettings: { lineNumbers: false, softWrap: true },
+    })
+    const handler = vi.fn()
+
+    ctx.settings.onEditorChange(handler)
+
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('stops calling a handler whose subscription was disposed', () => {
+    const ctx = createMockPluginContext()
+    const handler = vi.fn()
+    ctx.settings.onEditorChange(handler).dispose()
+
+    ctx.setEditorSettings({ lineNumbers: true, softWrap: true })
+
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('stops calling the handlers of the editor settings when the context is disposed', () => {
+    const ctx = createMockPluginContext()
+    const handler = vi.fn()
+    ctx.settings.onEditorChange(handler)
+
+    ctx.dispose()
+    ctx.setEditorSettings({ lineNumbers: true, softWrap: true })
+
+    expect(handler).not.toHaveBeenCalled()
   })
 
   it('manages settings view registrations', () => {
@@ -57,21 +130,21 @@ describe('mock plugin context', () => {
     const ctx = createMockPluginContext({
       app: { name: 'numen', version: '2026.10.3', build: 42, platform: 'windows' },
     })
-    expect(ctx.plugin.app).toEqual({
+    expect(ctx.identity.app).toEqual({
       name: 'numen',
       version: '2026.10.3',
       build: 42,
       platform: 'windows',
     })
-    expect(createMockPluginContext().plugin.app.platform).toBe('linux')
+    expect(createMockPluginContext().identity.app.platform).toBe('linux')
   })
 
   it('opens web addresses only', async () => {
     const ctx = createMockPluginContext()
 
-    expect(await ctx.plugin.openExternal('https://numen.md/')).toEqual({ ok: true, value: null })
-    expect((await ctx.plugin.openExternal('file:///etc/passwd')).ok).toBe(false)
-    expect((await ctx.plugin.openExternal('not an address')).ok).toBe(false)
+    expect(await ctx.identity.openExternal('https://numen.md/')).toEqual({ ok: true, value: null })
+    expect((await ctx.identity.openExternal('file:///etc/passwd')).ok).toBe(false)
+    expect((await ctx.identity.openExternal('not an address')).ok).toBe(false)
     expect(ctx.getOpenedAddresses()).toEqual(['https://numen.md/'])
   })
 
@@ -130,10 +203,11 @@ describe('mock plugin context', () => {
 
   it('keeps the views a plugin declares and the views it mounts', () => {
     const ctx = createMockPluginContext()
+    const host = createMockHostServices()
     const declared = ctx.register.view({ capability: CONVERSATION, component: {} })
     const element = {} as HTMLElement
 
-    const view = ctx.ui.mountView(CONVERSATION, element, {
+    const view = host.ui.mountView(CONVERSATION, element, {
       connections: CONNECTIONS,
       vault: 'physics',
     })
@@ -141,7 +215,7 @@ describe('mock plugin context', () => {
     view.dispose()
 
     expect(ctx.getRegisteredViews()).toStrictEqual([{ capability: CONVERSATION, component: {} }])
-    expect(ctx.getMountedViews()).toStrictEqual([
+    expect(host.getMountedViews()).toStrictEqual([
       {
         capability: CONVERSATION,
         element,
@@ -176,28 +250,28 @@ describe('mock plugin context', () => {
   })
 
   it('manages vault change and file select events', () => {
-    const ctx = createMockPluginContext()
+    const host = createMockHostServices()
     let receivedVaultPath = ''
     let receivedSelectedPath = ''
 
-    const vaultSub = ctx.events.onVaultChange((event) => {
+    const vaultSub = host.events.onVaultChange((event) => {
       receivedVaultPath = event.vaultPath ?? ''
     })
-    const fileSub = ctx.events.onFileSelect((event) => {
+    const fileSub = host.events.onFileSelect((event) => {
       receivedSelectedPath = event.path
     })
 
-    ctx.events.emitVaultChange({ vaultPath: '/path/to/vault' })
+    host.events.emitVaultChange({ vaultPath: '/path/to/vault' })
     expect(receivedVaultPath).toBe('/path/to/vault')
 
-    ctx.events.emitFileSelect({ path: 'notes/test.md', title: 'test' })
+    host.events.emitFileSelect({ path: 'notes/test.md', title: 'test' })
     expect(receivedSelectedPath).toBe('notes/test.md')
 
     vaultSub.dispose()
     fileSub.dispose()
 
-    ctx.events.emitVaultChange({ vaultPath: '/other/vault' })
-    ctx.events.emitFileSelect({ path: 'other/note.md' })
+    host.events.emitVaultChange({ vaultPath: '/other/vault' })
+    host.events.emitFileSelect({ path: 'other/note.md' })
     expect(receivedVaultPath).toBe('/path/to/vault')
     expect(receivedSelectedPath).toBe('notes/test.md')
   })
@@ -207,14 +281,14 @@ describe('mock plugin context', () => {
     ctx.register.command({ id: 'c1', handler: vi.fn() })
     ctx.register.reader({ id: 'r1', component: {} })
 
-    expect(ctx.plugin.subscriptions.length).toBe(2)
+    expect(ctx.identity.subscriptions.length).toBe(2)
     ctx.dispose()
-    expect(ctx.plugin.subscriptions.length).toBe(0)
+    expect(ctx.identity.subscriptions.length).toBe(0)
   })
 
   it('opens tab through openTab method', async () => {
-    const ctx = createMockPluginContext()
-    const result = await ctx.tabs.open?.('url', 'https://example.com')
+    const host = createMockHostServices()
+    const result = await host.tabs.open?.('url', 'https://example.com')
     expect(result).toBe('url:https://example.com')
   })
 
@@ -224,11 +298,50 @@ describe('mock plugin context', () => {
     >
     const closeTab = vi.fn()
 
-    const ctx = createMockPluginContext({ buffers, closeTab })
+    const host = createMockHostServices({ buffers, closeTab })
 
-    expect(ctx.vault.buffers).toBe(buffers)
-    expect(ctx.tabs.close).toBe(closeTab)
-    expect(createMockPluginContext().vault).not.toHaveProperty('buffers')
-    expect(() => createMockPluginContext().tabs.close('tab-1')).not.toThrow()
+    expect(host.vault.buffers).toBe(buffers)
+    expect(host.tabs.close).toBe(closeTab)
+    expect(createMockHostServices().vault).not.toHaveProperty('buffers')
+    expect(() => createMockHostServices().tabs.close('tab-1')).not.toThrow()
+  })
+
+  it('tracks license state, key and change listeners', () => {
+    const ctx = createMockPluginContext({
+      initialLicenses: {
+        pro: true,
+        custom: { isActive: true, key: 'KEY-1' },
+      },
+    })
+
+    expect(ctx.licenses.has('pro')).toBe(true)
+    expect(ctx.licenses.getKey('pro')).toBeUndefined()
+    expect(ctx.licenses.has('custom')).toBe(true)
+    expect(ctx.licenses.getKey('custom')).toBe('KEY-1')
+    expect(ctx.licenses.has('sync')).toBe(false)
+    expect(ctx.licenses.getKey('sync')).toBeUndefined()
+
+    const listener = vi.fn()
+    const sub = ctx.licenses.onChange('sync', listener)
+
+    ctx.setLicense('sync', false)
+    expect(listener).not.toHaveBeenCalled()
+
+    ctx.setLicense('sync', true, 'SUP-123')
+    expect(ctx.licenses.has('sync')).toBe(true)
+    expect(ctx.licenses.getKey('sync')).toBe('SUP-123')
+    expect(listener).toHaveBeenCalledExactlyOnceWith(true)
+
+    ctx.setLicense('sync', true, 'SUP-456')
+    expect(ctx.licenses.getKey('sync')).toBe('SUP-456')
+    expect(listener).toHaveBeenCalledOnce()
+
+    ctx.setLicense('sync', false)
+    expect(ctx.licenses.has('sync')).toBe(false)
+    expect(listener.mock.calls).toStrictEqual([[true], [false]])
+
+    sub.dispose()
+    ctx.setLicense('sync', true)
+    expect(listener).toHaveBeenCalledTimes(2)
   })
 })

@@ -4,9 +4,9 @@
  */
 import { computed } from 'vue'
 import { X } from '@lucide/vue'
-import { Button } from '@numen/ui'
+import { Button, Tooltip, useTooltip } from '@numen/ui'
 import type { BackgroundTask } from '@numen/plugin-sdk'
-import { orderTasks } from '../lib/summary'
+import { sortTasks } from '../lib/summary'
 import { WORDS as words } from '../lib/words'
 import TaskItem from './TaskItem.vue'
 
@@ -25,7 +25,8 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const taskList = computed(() => orderTasks(props.tasks))
+const closeTip = useTooltip()
+const taskList = computed(() => sortTasks(props.tasks))
 </script>
 
 <template>
@@ -36,12 +37,21 @@ const taskList = computed(() => orderTasks(props.tasks))
         variant="ghost"
         size="icon-small"
         class="task-popover__close-btn"
-        :title="words.close"
         :aria-label="words.close"
+        :aria-describedby="closeTip.describedBy.value"
+        @mouseenter="closeTip.open"
+        @mouseleave="closeTip.close"
+        @focus="closeTip.open"
+        @blur="closeTip.close"
         @click="emit('close')"
       >
         <X :size="12" aria-hidden="true" />
       </Button>
+      <Teleport to="body">
+        <Tooltip v-if="closeTip.at.value" :id="closeTip.id" :at="closeTip.at.value">
+          {{ words.close }}
+        </Tooltip>
+      </Teleport>
     </div>
 
     <div v-if="taskList.length === 0" class="task-popover__empty">
@@ -87,7 +97,7 @@ const taskList = computed(() => orderTasks(props.tasks))
   overflow: hidden;
 }
 
-.task-popover__header {
+.task-popover .task-popover__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -96,24 +106,24 @@ const taskList = computed(() => orderTasks(props.tasks))
   border-bottom: 1px solid var(--numen-rule);
 }
 
-.task-popover__title {
+.task-popover .task-popover__title {
   font-size: var(--numen-text-2);
   font-weight: 600;
   color: var(--numen-ink);
 }
 
-.task-popover__close-btn {
+.task-popover .task-popover__close-btn {
   width: var(--close-size);
   height: var(--close-size);
   padding: 0;
   color: var(--numen-hushed);
 }
 
-.task-popover__close-btn:hover {
+.task-popover .task-popover__close-btn:hover {
   color: var(--numen-ink);
 }
 
-.task-popover__body {
+.task-popover .task-popover__body {
   padding: var(--body-pad);
   overflow-y: auto;
   display: flex;
@@ -121,7 +131,7 @@ const taskList = computed(() => orderTasks(props.tasks))
   gap: var(--body-gap);
 }
 
-.task-popover__empty {
+.task-popover .task-popover__empty {
   padding: var(--empty-pad-block) var(--empty-pad-inline);
   text-align: center;
   font-size: var(--numen-text-2);

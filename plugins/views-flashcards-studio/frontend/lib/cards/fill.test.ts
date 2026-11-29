@@ -3,15 +3,8 @@
  * out is the same text on any machine on any day.
  */
 import { describe, expect, it } from 'vitest'
-import {
-  braceField,
-  insert,
-  renderPreview,
-  renameField,
-  sampleValues,
-  getSlots,
-  getUndeclaredSlots,
-} from './fill'
+import { wrapBraces, getSlots } from './braces'
+import { insert, renderPreview, sampleValues, getUndeclaredSlots } from './fill'
 
 /**
  * A review card is shown on two surfaces and each lays it out for itself: this
@@ -206,20 +199,6 @@ describe('insert', () => {
   })
 })
 
-describe('renameField', () => {
-  it('rewrites every slot naming the field', () => {
-    expect(renameField('{{A}} {{B}} {{A}}', 'A', 'C')).toBe('{{C}} {{B}} {{C}}')
-  })
-
-  it('leaves the field’s name in the prose alone', () => {
-    expect(renameField('A is {{A}}', 'A', 'C')).toBe('A is {{C}}')
-  })
-
-  it('rewrites no slot whose name is written with space around it', () => {
-    expect(renameField('{{ A }}', 'A', 'C')).toBe('{{ A }}')
-  })
-})
-
 describe('sampleValues', () => {
   it('remains each field under its own name', () => {
     expect(sampleValues(['Height', 'Weight'])).toEqual([
@@ -231,6 +210,6 @@ describe('sampleValues', () => {
 
 describe('braceField', () => {
   it('is what a slot is written as', () => {
-    expect(getSlots(braceField('Life span'))[0]?.field).toBe('Life span')
+    expect(getSlots(wrapBraces('Life span'))[0]?.field).toBe('Life span')
   })
 })

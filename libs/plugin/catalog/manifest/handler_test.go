@@ -46,6 +46,9 @@ func TestReadManifest_RejectsAnInvalidHandler(t *testing.T) {
 		if !errors.Is(err, manifest.ErrInvalidHandler) {
 			t.Errorf("%s: got %v, want ErrInvalidHandler", name, err)
 		}
+		if name == "a when that does not parse" && !hasWrappedCause(err, manifest.ErrInvalidHandler) {
+			t.Errorf("%s: got %v, expected wrapped when cause", name, err)
+		}
 	}
 }
 
@@ -54,6 +57,10 @@ func TestReadManifest_RejectsAHandlerOfAPluginWithNothingToRunIt(t *testing.T) {
 		"contributes":{"handlers":[{"command":"app:file.createText","title":"Read"}]}}`))
 	if !errors.Is(err, manifest.ErrInvalidHandler) {
 		t.Errorf("got %v, want ErrInvalidHandler", err)
+	}
+	if _, err := manifestjson.Read(strings.NewReader(`{"id":"org.example.scans","name":"Scans","version":"1.0.0","frontend":{},
+		"contributes":{"handlers":[{"command":"app:file.createText","title":"Read"}]}}`)); err != nil {
+		t.Errorf("frontend-only handler failed: %v", err)
 	}
 }
 
@@ -67,6 +74,9 @@ func TestReadManifest_RejectsAnInvalidTrigger(t *testing.T) {
 		_, err := manifestjson.Read(strings.NewReader(handlerManifestHead + `{` + handlers + `,"triggers":` + triggers + `}}`))
 		if !errors.Is(err, manifest.ErrInvalidTrigger) {
 			t.Errorf("%s: got %v, want ErrInvalidTrigger", name, err)
+		}
+		if name == "a when that does not parse" && !hasWrappedCause(err, manifest.ErrInvalidTrigger) {
+			t.Errorf("%s: got %v, expected wrapped when cause", name, err)
 		}
 	}
 }
@@ -106,5 +116,27 @@ func TestReadManifest_RejectsATextKindWithoutAKindOrATitleOrDeclaredTwice(t *tes
 		if !errors.Is(err, manifest.ErrInvalidContribution) {
 			t.Errorf("%s: got %v, want ErrInvalidContribution", name, err)
 		}
+	}
+}
+
+func TestReadManifest_ReadsATriggerOfACommandOfThePluginItself(t *testing.T) {
+	m, err := manifestjson.Read(strings.NewReader(handlerManifestHead + `{
+		"commands":[{"id":"scan.refresh","title":"Refresh the scan","when":"target.isNote"}],
+		"triggers":[{"event":"note.frontmatterChanged","command":"scan.refresh","when":"target.isNote"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []manifest.Trigger{{Event: manifest.EventNoteFrontmatterChanged, Command: "scan.refresh", When: "target.isNote"}}
+	if !reflect.DeepEqual(m.Contributes.Triggers, want) {
+		t.Errorf("triggers = %+v; want %+v", m.Contributes.Triggers, want)
+	}
+}
+
+func TestReadManifest_RejectsATriggerOfACommandThePluginDoesNotDeclare(t *testing.T) {
+	_, err := manifestjson.Read(strings.NewReader(handlerManifestHead + `{
+		"commands":[{"id":"scan.refresh","title":"Refresh the scan"}],
+		"triggers":[{"event":"note.frontmatterChanged","command":"scan.forget"}]}}`))
+	if !errors.Is(err, manifest.ErrInvalidTrigger) {
+		t.Errorf("got %v, want ErrInvalidTrigger", err)
 	}
 }

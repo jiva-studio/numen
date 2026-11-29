@@ -11,7 +11,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
 )
 
 // keptVersion is the shape of the cache file. A cache of another shape is
@@ -24,14 +23,14 @@ const keptVersion = 2
 // is the whole history read again: a run arriving from another machine can hold answers older
 // than ones counted, and a schedule depends on the order of the answers.
 type Schedules struct {
-	logs        ports.LogStores
-	Cache       ports.ScheduleStore
-	Report      func(what string, err error)
-	scheduler   review.Scheduler
-	day         review.Day
-	reviewCards ListReviewCards
-	presets     presets.Presets
-	At          func(retention float64) review.Scheduler
+	logs         ports.LogStores
+	Cache        ports.ScheduleStore
+	Report       func(what string, err error)
+	scheduler    review.Scheduler
+	day          review.Day
+	reviewCards  ListReviewCards
+	presets      OpenPresetReads
+	GetScheduler func(retention float64) review.Scheduler
 }
 
 // NewSchedules is what a vault's cards are placed through: where its answers
@@ -43,22 +42,17 @@ func NewSchedules(
 	scheduler review.Scheduler,
 	day review.Day,
 	reviewCards ListReviewCards,
-	presets presets.Presets,
+	presets OpenPresetReads,
 ) Schedules {
 	return Schedules{
 		logs: logs, Cache: nil, Report: nil, scheduler: scheduler,
-		day: day, reviewCards: reviewCards, presets: presets, At: nil,
+		day: day, reviewCards: reviewCards, presets: presets, GetScheduler: nil,
 	}
 }
 
 // ReviewCards returns the ListReviewCards Schedules reads through.
 func (u Schedules) ReviewCards() ListReviewCards {
 	return u.reviewCards
-}
-
-// Presets returns the Presets Schedules resolves presets through.
-func (u Schedules) Presets() presets.Presets {
-	return u.presets
 }
 
 // assignment is the scheduler each review card is computed by, and the mark that
@@ -77,7 +71,7 @@ type assignment struct {
 func (u Schedules) createPlainAssignment() assignment {
 	return assignment{
 		policy: review.ScheduleBy(u.scheduler),
-		mark:   getMark([]string{u.scheduler.GetName(), u.getDayStartMark(), review.Defaults().GetPlacing()}),
+		mark:   getMark([]string{u.scheduler.GetName(), u.getDayStartMark(), review.NewDefaultPreset().GetPlacing()}),
 	}
 }
 
@@ -86,11 +80,12 @@ func (u Schedules) getDayStartMark() string {
 	if u.day.In != nil {
 		in = u.day.In.String()
 	}
-	return "day\t" + review.Clock(u.day.Starts) + "\t" + in
+	return "day\t" + review.FormatClock(u.day.Starts) + "\t" + in
 }
 
 func (u Schedules) getAssignment(ctx context.Context, v domain.Vault) (assignment, error) {
-	if !u.presets.HasLinks() || u.reviewCards.notes == nil {
+	reads := u.presets.Execute()
+	if !reads.HasLinks() || u.reviewCards.notes == nil {
 		return u.createPlainAssignment(), nil
 	}
 	reviewCards, err := u.reviewCards.Execute(ctx, v)
@@ -100,11 +95,11 @@ func (u Schedules) getAssignment(ctx context.Context, v domain.Vault) (assignmen
 	if err != nil {
 		return assignment{}, err
 	}
-	return u.getAssignmentFrom(ctx, v, u.presets.OpenReads(), reviewCards)
+	return u.getAssignmentFrom(ctx, v, reads, reviewCards)
 }
 
 func (u Schedules) getAssignmentFrom(
-	ctx context.Context, v domain.Vault, reads *presets.Reads, reviewCards []ReviewCard,
+	ctx context.Context, v domain.Vault, reads ports.PresetReads, reviewCards []ReviewCard,
 ) (assignment, error) {
 	out := u.createPlainAssignment()
 	if reads == nil || !reads.HasLinks() {
@@ -141,7 +136,7 @@ func (u Schedules) getAssignmentFrom(
 		if one, targetVal := underMap[reviewCard]; targetVal {
 			return one
 		}
-		return review.SchedulingPolicy{By: u.scheduler, Preset: review.Defaults()}
+		return review.SchedulingPolicy{By: u.scheduler, Preset: review.NewDefaultPreset()}
 	}
 	return out, nil
 }
@@ -157,8 +152,8 @@ func getMark(lines []string) string {
 }
 
 func (u Schedules) getScheduler(retention float64) review.Scheduler {
-	if u.At != nil {
-		return u.At(retention)
+	if u.GetScheduler != nil {
+		return u.GetScheduler(retention)
 	}
 	return review.NewFSRSAt(retention)
 }
@@ -167,7 +162,7 @@ func (u Schedules) getScheduler(retention float64) review.Scheduler {
 func (u Schedules) Execute(
 	ctx context.Context, v domain.Vault,
 ) (map[review.CardID]review.Schedule, error) {
-	log := Log{Stores: u.logs}
+	log := Log{Stores: u.logs, Entropy: nil}
 
 	// The listing comes first, and the files are read only when the cache does
 	// not answer: reading the folder is what a launch does anyway, and reading

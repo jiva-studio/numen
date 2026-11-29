@@ -2,8 +2,8 @@
 package markdown
 
 import (
-	notesdomain "github.com/jiva-studio/numen/libs/note/domain"
-	notesmarkdown "github.com/jiva-studio/numen/libs/note/markdown"
+	notesdomain "github.com/jiva-studio/numen/libs/shared/note/domain"
+	notesmarkdown "github.com/jiva-studio/numen/libs/shared/note/markdown"
 )
 
 type Document = notesmarkdown.Document
@@ -34,4 +34,4 @@ func IsFrontmatterStart(text string) bool { return notesmarkdown.IsFrontmatterSt
 
 func Normalize(text string) string { return notesmarkdown.Normalize(text) }
 
-func WikilinksIn(line string) []notesmarkdown.Wikilink { return notesmarkdown.WikilinksIn(line) }
+func FindWikilinks(line string) []notesmarkdown.Wikilink { return notesmarkdown.FindWikilinks(line) }

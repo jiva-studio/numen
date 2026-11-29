@@ -20,7 +20,6 @@ import (
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
 	"github.com/jiva-studio/numen/apps/desktop/internal/themes"
 	"github.com/jiva-studio/numen/apps/desktop/internal/version"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connectioncall"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/shell"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 )
@@ -28,7 +27,8 @@ import (
 const appName = "numen-flashcards"
 
 func main() {
-	cfg := makeConfig(os.Stderr)
+	cfg := platform.GetConfig()
+	services := makeServices(os.Stderr)
 	var showVersion bool
 	var debug debugOptions
 	flag.StringVar(&cfg.IndexPath, "index", cfg.IndexPath, "path to the index database")
@@ -45,37 +45,41 @@ func main() {
 		return
 	}
 
-	if err := run(cfg, debug); err != nil {
+	if err := run(cfg, services, debug); err != nil {
 		fmt.Fprintln(os.Stderr, appName+":", err)
 		os.Exit(1)
 	}
 }
 
-func makeConfig(out io.Writer) container.Config {
-	cfg := platform.GetConfigFor(platform.TargetFlashcards)
-	cfg.ErrorHandler = func(err error) {
-		// gomutants:disable-next-line reason="the error branch runs only when the call fails, and no test makes it fail"
+func makeServices(out io.Writer) platform.Installation {
+	services := platform.NewPluginServices(platform.TargetFlashcards)
+	services.Resources.ErrorHandler = func(err error) {
+		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 		if _, writeErr := fmt.Fprintln(out, appName+":", err); writeErr != nil {
 			return
 		}
 	}
-	return cfg
+	services.Execution.Runtime.SetSafeMode(false)
+	return services
 }
 
-func run(cfg container.Config, debug debugOptions) error {
+func run(cfg container.Config, services platform.Installation, debug debugOptions) error {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	cfg, _, err := cfg.ApplySettings()
+	cfg, _, err := cfg.ApplySettings(services.Execution, services.Preferences, services.Resources)
 	if err != nil {
 		return err
 	}
-	if err := debug.registerVault(cfg); err != nil {
+	if err := debug.registerVault(cfg, services.Resources); err != nil {
 		return err
 	}
 
-	api := makeWindowAPI(cfg)
-	started, err := container.OpenShell(cfg, ctx, platform.TargetFlashcards, api, container.ShellLog{Out: os.Stderr, Label: appName, Notify: notifyUser})
+	opening := container.ShellRequest{
+		Target: platform.TargetFlashcards,
+		Log:    container.ShellLog{Out: os.Stderr, Label: appName, Notify: notifyUser},
+	}
+	started, err := cfg.OpenShell(services.Execution, services.Preferences, services.Endpoints, services.Resources, ctx, opening)
 	if err != nil {
 		return err
 	}
@@ -83,7 +87,7 @@ func run(cfg container.Config, debug debugOptions) error {
 	target := shutdown.NewSequence(
 		stop,
 		shutdown.Report(appName, os.Stderr, "plugins", func() error {
-			return cfg.StopPlugins(context.Background())
+			return container.StopPlugins(services.Execution.Watch, context.Background())
 		}),
 		started.CloseVaults,
 		shutdown.Report(appName, os.Stderr, "", started.CloseIndex),
@@ -91,24 +95,15 @@ func run(cfg container.Config, debug debugOptions) error {
 	defer target.Run()
 	themes.Report(started.Themes, os.Stderr)
 
-	pages, err := shell.Pages()
+	pages, err := shell.CreatePagesHandler()
 	if err != nil {
 		return err
 	}
-	handler := api.NewHandler(pages)
+	handler := started.API.NewHandler(pages)
 	if debug.isServingHTTP() {
-		return debug.serveHTTP(ctx, cfg, handler)
+		return debug.serveHTTP(ctx, services.Resources, handler)
 	}
 	return runApplication(handler, target)
-}
-
-func makeWindowAPI(cfg container.Config) *shell.API {
-	return &shell.API{
-		GetFrontendPluginIDs: func() []string { return container.GetFrontendPluginIDs(cfg) },
-		GetPluginDir:         func(id string) (string, bool) { return container.GetPluginDir(cfg, id) },
-		PluginServices:       container.GetPluginServices(cfg),
-		ConnectionCalls:      connectioncall.NewService(container.GetConnectionCalls(cfg), container.GetConnectionRows(cfg)),
-	}
 }
 
 func runApplication(handler http.Handler, target *shutdown.Sequence) error {
@@ -123,11 +118,15 @@ func runApplication(handler http.Handler, target *shutdown.Sequence) error {
 		// Runs on the thread the window is drawn on, once the application has stopped dispatching.
 		PostShutdown: target.Run,
 	})
-	app.Window.NewWithOptions(frame.Window(application.WebviewWindowOptions{
+	app.Window.NewWithOptions(frame.ApplyPlatformFrame(application.WebviewWindowOptions{
 		Title:  "numen — flashcards",
 		Width:  760,
 		Height: 720,
 		URL:    "/",
+		Permissions: map[application.PermissionType]application.Permission{
+			application.PermissionCamera:     application.PermissionDeny,
+			application.PermissionMicrophone: application.PermissionDeny,
+		},
 	}))
 	return app.Run()
 }

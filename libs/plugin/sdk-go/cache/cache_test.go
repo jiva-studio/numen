@@ -2,7 +2,10 @@ package cache_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,7 +16,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/plugintest"
 )
 
@@ -263,8 +266,33 @@ func TestErrorHandlerReceivesDiskWriteError(t *testing.T) {
 	if len(reported) != 1 {
 		t.Fatalf("reported %d errors, want 1: %v", len(reported), reported)
 	}
+	var pathErr *fs.PathError
+	if !errors.As(reported[0], &pathErr) || pathErr.Op != "mkdir" {
+		t.Errorf("reported %v, want the error of creating the cache directory", reported[0])
+	}
 	if v, ok, err := c.Get(t.Context(), "k1", nil); err != nil || !ok || !slices.Equal(v, []string{"m1"}) {
 		t.Errorf("the memory entry = %v, %v, %v, want it kept", v, ok, err)
+	}
+}
+
+func TestErrorHandlerReceivesAValueJSONCannotEncode(t *testing.T) {
+	dir := t.TempDir()
+	var reported []error
+	c := cache.New[float64](
+		"ratios",
+		cache.WithDir(dir),
+		cache.WithDisk(true),
+		cache.WithErrorHandler(func(err error) { reported = append(reported, err) }),
+	)
+
+	c.Put("k1", math.NaN())
+
+	var unsupported *json.UnsupportedValueError
+	if len(reported) != 1 || !errors.As(reported[0], &unsupported) {
+		t.Fatalf("reported %v, want one JSON encoding error", reported)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "ratios.json")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the cache file exists after a failed encoding: %v", err)
 	}
 }
 
@@ -332,59 +360,17 @@ func TestGetSharedDirIsTheDirectoryTheHostShares(t *testing.T) {
 	shared := plugintest.GrantSharedStorage(t)
 
 	got, err := cache.GetSharedDir()
-	own, ownErr := cache.GetSharedDirOrPluginDir()
 
-	if err != nil || got != shared || ownErr != nil || own != shared {
-		t.Errorf("GetSharedDir() = %q, %v; GetSharedDirOrPluginDir() = %q, %v; want %q", got, err, own, ownErr, shared)
+	if err != nil || got != shared {
+		t.Errorf("GetSharedDir() = %q, %v, want %q", got, err, shared)
 	}
 }
 
-func TestAnOlderHostThatSharesNothingMakesThePluginUseItsOwnDirectory(t *testing.T) {
-	cacheDir, _ := plugintest.GrantStorage(t)
+func TestAHostThatSharesNothingProvidesNoSharedDirectory(t *testing.T) {
 	t.Setenv(cache.EnvSharedDir, "")
 
 	if dir, err := cache.GetSharedDir(); err == nil {
 		t.Errorf("GetSharedDir() = %q, want an error", dir)
-	}
-	got, err := cache.GetSharedDirOrPluginDir()
-
-	if err != nil || got != cacheDir {
-		t.Errorf("GetSharedDirOrPluginDir() = %q, %v, want %q", got, err, cacheDir)
-	}
-}
-
-func TestAHostThatGrantedNothingProvidesNoDirectoryAtAll(t *testing.T) {
-	t.Setenv(cache.EnvSharedDir, "")
-	t.Setenv(cache.EnvCacheDir, "")
-
-	if dir, err := cache.GetSharedDirOrPluginDir(); err == nil {
-		t.Errorf("GetSharedDirOrPluginDir() = %q, want an error", dir)
-	}
-}
-
-func TestGetSharedDataDirIsTheDataDirectoryTheHostShares(t *testing.T) {
-	plugintest.GrantStorage(t)
-	shared := os.Getenv(cache.EnvSharedDataDir)
-
-	got, err := cache.GetSharedDataDir()
-	own, ownErr := cache.GetSharedDataDirOrPluginDataDir()
-
-	if err != nil || got != shared || ownErr != nil || own != shared || shared == os.Getenv(cache.EnvSharedDir) {
-		t.Errorf("GetSharedDataDir() = %q, %v; OrPluginDataDir = %q, %v; want %q", got, err, own, ownErr, shared)
-	}
-}
-
-func TestAnOlderHostThatSharesNoDataMakesThePluginUseItsOwnDataDirectory(t *testing.T) {
-	_, dataDir := plugintest.GrantStorage(t)
-	t.Setenv(cache.EnvSharedDataDir, "")
-
-	if dir, err := cache.GetSharedDataDir(); err == nil {
-		t.Errorf("GetSharedDataDir() = %q, want an error", dir)
-	}
-	got, err := cache.GetSharedDataDirOrPluginDataDir()
-
-	if err != nil || got != dataDir {
-		t.Errorf("GetSharedDataDirOrPluginDataDir() = %q, %v, want %q", got, err, dataDir)
 	}
 }
 
@@ -567,8 +553,8 @@ func TestCacheZeroValueTimeoutDiskCorruptAndAsyncInFlightEdgeCases(t *testing.T)
 	}
 }
 
-func newFakeClock(start time.Time) *clock.Fake {
-	source := new(clock.Fake)
+func newFakeClock(start time.Time) *clocktest.Fake {
+	source := new(clocktest.Fake)
 	source.Set(start)
 	return source
 }

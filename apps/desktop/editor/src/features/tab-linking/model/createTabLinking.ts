@@ -5,21 +5,23 @@
 import { formatError } from '@/shared/api/errors'
 import type { WindowTabs } from '@/entities/tab'
 import type { MessageWriter } from '@/shared/model/notices/messages'
-import { writeTabLinks } from '../api/tab-links'
+import type { TabLinksApi } from '../api/tab-links'
 import { getWindowReport } from './tabLinkSession'
 import { createTabReports } from './tabReports'
 import { useTabLinks } from './useTabLinks'
 
 export interface TabLinkingDeps {
+  readonly writeTabLinks: TabLinksApi['writeTabLinks']
   readonly windowId: string
-  readonly windowTabs: Pick<WindowTabs, 'tabs' | 'groups'>
+  readonly windowTabs: Pick<WindowTabs, 'tabs' | 'handle'>
   readonly isMain: boolean
   readonly writeMessage: MessageWriter
 }
 
 export function createTabLinking(deps: TabLinkingDeps) {
-  const { windowId, writeMessage } = deps
-  const reports = createTabReports({
+  const { windowId, writeTabLinks, writeMessage } = deps
+  const tabReports = createTabReports({
+    writeTabLinks,
     windowId,
     getReport: () => getWindowReport(deps.windowTabs, deps.isMain),
     onError: (error) =>
@@ -28,8 +30,8 @@ export function createTabLinking(deps: TabLinkingDeps) {
   // The core ignores a link to a tab it has no report of, so a link or unlink waits for the
   // pending tab reports.
   const tabLinks = useTabLinks({
-    write: (change) => reports.waitForReports().then(() => writeTabLinks(windowId, change)),
+    write: (change) => tabReports.waitForReports().then(() => writeTabLinks(windowId, change)),
     onError: (error) => writeMessage(`The tabs were not linked: ${formatError(error)}`, 'error'),
   })
-  return { tabLinks, reports }
+  return { tabLinks, reports: tabReports }
 }

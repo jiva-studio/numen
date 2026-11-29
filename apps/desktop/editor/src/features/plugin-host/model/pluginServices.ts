@@ -17,9 +17,9 @@ import type {
   WorkspaceIcons,
 } from '@numen/plugin-loader'
 import type { FileOpeners } from '@/entities/tab'
-import { listRelatedNotes, listHeadings, type NoteCreator } from '@/entities/note'
-import { getFileKinds } from '@/entities/file'
-import { formatError, type Caught } from '@/shared/api/errors'
+import type { NoteApi, NoteCreator } from '@/entities/note'
+import type { FileApi } from '@/entities/file'
+import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { Task } from '@/entities/window'
 import type { PluginNotes } from './pluginNotes'
@@ -58,12 +58,12 @@ export function createWorkspaceFiles(deps: WorkspaceFilesDeps): WorkspaceFiles {
           ...(options?.line === undefined ? {} : { line: options.line }),
           ...(options?.selector ? { selector: options.selector } : {}),
         })
-        .catch((error: Caught) => writeMessage(formatError(error), 'error'))
+        .catch((error: unknown) => writeMessage(formatError(error), 'error'))
     },
     openAt: (path, spans) => {
       tabOpeners
         .openFileAt(path, spans)
-        .catch((error: Caught) => writeMessage(formatError(error), 'error'))
+        .catch((error: unknown) => writeMessage(formatError(error), 'error'))
     },
     syncPath: (tabId, path, title) => deps.tabSync?.syncPathFromTab(tabId, path, title) ?? false,
   }
@@ -94,7 +94,7 @@ export interface WorkspaceHostDeps {
   readonly icons: WorkspaceIcons
   readonly messages: WorkspaceHost['messages']
   readonly getNoteInFocus: () => NoteRef
-  readonly today: () => string
+  readonly getToday: () => string
 }
 
 export function createWorkspaceHost(deps: WorkspaceHostDeps): WorkspaceHost {
@@ -104,7 +104,7 @@ export function createWorkspaceHost(deps: WorkspaceHostDeps): WorkspaceHost {
       isReady: computed(() => !window.health.failure.value),
       openingPath: window.opening.path,
       readOpeningPath: () => window.opening.read(),
-      getToday: () => deps.today(),
+      getToday: () => deps.getToday(),
     },
     dragged: {
       paths: dragged,
@@ -121,8 +121,10 @@ export function createWorkspaceHost(deps: WorkspaceHostDeps): WorkspaceHost {
 
 /** What the notes of the vault are read and written through. */
 export interface VaultNotesDeps {
+  readonly notes: Pick<NoteApi, 'listRelatedNotes' | 'listHeadings'>
+  readonly getFileKinds: FileApi['getFileKinds']
   readonly search: {
-    readonly names: (
+    readonly searchNames: (
       query: string,
       limit: number,
     ) => Promise<readonly { path: string; title: string }[]>
@@ -134,15 +136,68 @@ export interface VaultNotesDeps {
 /** How many notes a search for a note to link to answers with, where the plugin names no number. */
 const FOUND_LIMIT = 20
 
-export function createVaultNotes({ search, making, pluginNotes }: VaultNotesDeps): VaultNotes {
+/** The notes of the vault as a plugin reads and writes them, with an action to forget cached related notes when the vault changes. */
+export interface CachedVaultNotes extends VaultNotes {
+  readonly clearRelatedNotes: () => void
+}
+
+export function createVaultNotes(deps: VaultNotesDeps): CachedVaultNotes {
+  const { notes, search, making, pluginNotes } = deps
+  type DepthOneGraph = Awaited<ReturnType<VaultNotes['listRelatedNotes']>>[number]
+  const relatedAtDepthOne = new Map<string, DepthOneGraph>()
+  const inFlightAtDepthOne = new Map<string, Promise<DepthOneGraph | undefined>>()
   return {
-    listRelatedNotes: (path, depth) => listRelatedNotes(path, depth),
-    getHeadings: (paths) => listHeadings(paths),
+    clearRelatedNotes: () => {
+      relatedAtDepthOne.clear()
+      inFlightAtDepthOne.clear()
+    },
+    listRelatedNotes: async (paths, depth = 1) => {
+      if (depth !== 1) return notes.listRelatedNotes(paths, depth)
+      const missing: string[] = []
+      const seen = new Set<string>()
+      for (const path of paths) {
+        if (!relatedAtDepthOne.has(path) && !inFlightAtDepthOne.has(path) && !seen.has(path)) {
+          seen.add(path)
+          missing.push(path)
+        }
+      }
+      if (missing.length > 0) {
+        const batch = notes.listRelatedNotes(missing, 1)
+        missing.forEach((path, index) => {
+          const pending = batch.then(
+            (loaded) => {
+              inFlightAtDepthOne.delete(path)
+              const graph = loaded[index]
+              if (graph) relatedAtDepthOne.set(path, graph)
+              return graph
+            },
+            (error) => {
+              inFlightAtDepthOne.delete(path)
+              throw error
+            },
+          )
+          inFlightAtDepthOne.set(path, pending)
+        })
+      }
+      const resolved = await Promise.all(
+        paths.map(async (path) => relatedAtDepthOne.get(path) ?? inFlightAtDepthOne.get(path)),
+      )
+      return resolved.map(
+        (graph) =>
+          graph ?? {
+            focus: { path: '', title: '' },
+            focusType: 'note',
+            related: [],
+            connections: [],
+          },
+      )
+    },
+    getHeadings: (paths) => notes.listHeadings(paths),
     findNotes: async (query, limit = FOUND_LIMIT) =>
-      (await search.names(query, limit)).map(({ path, title }) => ({ path, title })),
+      (await search.searchNames(query, limit)).map(({ path, title }) => ({ path, title })),
     createUntitledNote: () => making.createUntitledNote(''),
     read: (path) => pluginNotes.readNote(path),
-    write: (path, body) => pluginNotes.writeNote(path, body),
-    readProperties: async (path) => (await getFileKinds([path])).get(path)?.properties ?? {},
+    write: pluginNotes.write,
+    readProperties: async (path) => (await deps.getFileKinds([path])).get(path)?.properties ?? {},
   }
 }

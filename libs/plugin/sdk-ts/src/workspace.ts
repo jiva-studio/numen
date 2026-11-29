@@ -1,9 +1,8 @@
 import type { Component, Ref } from 'vue'
-import type { JsonValue, TextRange } from './types'
+import type { Disposable, JsonValue, TextRange } from './types'
 import type { Selector } from './texts'
 import type { Severity } from './notices'
-import type { ErrorCode } from './errors'
-import type { Result } from './result'
+import type { ErrorCode, Result } from '@numen/result'
 
 // NoteRef is one note of the vault: where it is filed, and what it is called.
 export interface NoteRef {
@@ -56,15 +55,19 @@ export interface NoteGraph {
 
 // VaultNotes is what a plugin reads of the notes of the vault, and writes to them.
 export interface VaultNotes {
-  listRelatedNotes(path: string, depth?: 1 | 2): Promise<NoteGraph>
+  // One graph for each path, in the order of the paths. A note the index does not know has a graph whose
+  // focus path is empty and which relates nothing: it does not fail the other paths.
+  listRelatedNotes(paths: readonly string[], depth?: 1 | 2): Promise<readonly NoteGraph[]>
   getHeadings(paths: readonly string[]): Promise<ReadonlyMap<string, readonly NoteHeading[]>>
   findNotes(query: string, limit?: number): Promise<readonly NoteRef[]>
   // A note made untitled at the root of the vault: its path, and empty where none was made.
   createUntitledNote(): Promise<string>
   // The prose of a note below its frontmatter, and why it could not be read: empty where it was.
-  read(path: string): Promise<{ readonly body: string; readonly error?: string }>
-  // Prose written into a note, keeping its frontmatter. Writes to one path are made in order.
-  write(path: string, body: string): Promise<void>
+  read(
+    path: string,
+  ): Promise<{ readonly body: string; readonly at?: string; readonly error?: string }>
+  // Writes against the observed prose and file fingerprint, returning the fingerprint of the saved note.
+  write(path: string, body: string, observed: { body: string; at: string }): Promise<string>
   // The frontmatter of the note at the path by its keys, and empty for a path holding no note.
   readProperties(path: string): Promise<Readonly<Record<string, JsonValue>>>
 }
@@ -139,9 +142,13 @@ export interface VaultRelations {
   // Makes the records between two notes exactly the ones given, in both notes or in neither.
   saveConnection(connection: Connection): Promise<Result<void, RelationError>>
   // Removes the record one note writes about another and leaves the other note alone.
-  removeSide(from: string, to: string, type?: string): Promise<Result<void, RelationError>>
+  deleteConnectionSide(
+    from: string,
+    to: string,
+    type?: string,
+  ): Promise<Result<void, RelationError>>
   // Removes the records two notes write about each other.
-  removeConnection(
+  deleteConnection(
     first: string,
     second: string,
     type?: string,
@@ -236,6 +243,11 @@ export interface VaultEntry {
   readonly isNote: boolean
   readonly type: NoteType
   readonly tabKind?: string
+  readonly modifiedAt?: number
+  readonly isAbsent?: boolean
+  readonly provider?: string
+  readonly isDownloading?: boolean
+  readonly downloadProgress?: number
 }
 
 // VaultFiles is what a plugin lists of the folders of the vault, and makes and moves in them.
@@ -245,6 +257,8 @@ export interface VaultFiles {
   createFolder(path: string): Promise<void>
   // Each answers with the path of what was made, and empty where nothing was.
   createNote(folder: string): Promise<string>
+  // Calls the handler with the paths whose download starts or ends; the files of those paths are listed again.
+  watchDownloads?(handler: (paths: readonly string[]) => void): Disposable
 }
 
 // PathRename is a file move: the previous path and the new path.
@@ -271,7 +285,7 @@ export function getRenamedPath(renames: readonly PathRename[], path: string): st
 }
 
 // isNotePath reports whether a vault path is a note: a file whose extension is md, in any case. A
-// file name without an extension is no note, as the when vectors of libs/core/protocol/when.json derive it.
+// file name without an extension is no note, as the when vectors of libs/shared/protocol/when.json derive it.
 export function isNotePath(path: string): boolean {
   const name = getFileName(path)
   const dot = name.lastIndexOf('.')

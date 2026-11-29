@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 const readerManifestHead = `{"id":"org.example.reader","name":"A","version":"1.0.0","frontend":{}`
@@ -29,9 +29,6 @@ func TestReadManifestReadsReaders(t *testing.T) {
 	}
 	if got := m.ListContentHandlers(); !slices.Equal(got, want) {
 		t.Errorf("ListContentHandlers = %+v; want %+v", got, want)
-	}
-	if !m.IsHandling("audio/mpeg") || m.IsHandling("video/mp4") {
-		t.Error("IsHandling answers for the wrong types")
 	}
 }
 

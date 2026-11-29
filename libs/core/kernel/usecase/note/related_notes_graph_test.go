@@ -3,11 +3,12 @@ package note_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 )
@@ -25,14 +26,14 @@ type graph struct {
 	err     error
 }
 
-func (g graph) GetLinks(_ context.Context, _ domain.VaultID, from string) ([]domain.ResolvedLink, error) {
+func (g graph) ListLinks(_ context.Context, _ domain.VaultID, from string) ([]domain.ResolvedLink, error) {
 	if from == g.failOut {
 		return nil, g.err
 	}
 	return g.out[from], nil
 }
 
-func (g graph) GetBacklinks(_ context.Context, _ domain.VaultID, to string) ([]domain.ResolvedLink, error) {
+func (g graph) ListBacklinks(_ context.Context, _ domain.VaultID, to string) ([]domain.ResolvedLink, error) {
 	if to == g.failIn {
 		return nil, g.err
 	}
@@ -79,8 +80,15 @@ func showGraph(g graph, refs *pathLookup, focus string) (domain.NoteGraph, error
 }
 
 func queryRelated(g graph, refs *pathLookup, focus string, depth domain.RelationDepth) (domain.NoteGraph, error) {
-	return query.NewListRelatedNotes(g, refs).Execute(
-		context.Background(), domain.Vault{ID: graphVault}, focus, depth)
+	graphs, err := query.NewListRelatedNotes(g, refs).Execute(
+		context.Background(), domain.Vault{ID: graphVault}, []string{focus}, depth)
+	if err != nil {
+		return domain.NoteGraph{}, err
+	}
+	if len(graphs) != 1 {
+		return domain.NoteGraph{}, fmt.Errorf("%d graphs for one path, want 1", len(graphs))
+	}
+	return graphs[0], nil
 }
 
 // Siblings are the other children of a parent, and only of a parent. A child's
@@ -219,10 +227,10 @@ func TestTheFirstOfTwoEqualLinksIsTheOneGenerated(t *testing.T) {
 	}
 }
 
-func (g graph) GetLinksOf(ctx context.Context, v domain.VaultID, paths []string) (map[string][]domain.ResolvedLink, error) {
+func (g graph) ListLinksOf(ctx context.Context, v domain.VaultID, paths []string) (map[string][]domain.ResolvedLink, error) {
 	out := make(map[string][]domain.ResolvedLink, len(paths))
 	for _, p := range paths {
-		links, err := g.GetLinks(ctx, v, p)
+		links, err := g.ListLinks(ctx, v, p)
 		if err != nil {
 			return nil, err
 		}
@@ -231,10 +239,10 @@ func (g graph) GetLinksOf(ctx context.Context, v domain.VaultID, paths []string)
 	return out, nil
 }
 
-func (g graph) GetBacklinksOf(ctx context.Context, v domain.VaultID, paths []string) (map[string][]domain.ResolvedLink, error) {
+func (g graph) ListBacklinksOf(ctx context.Context, v domain.VaultID, paths []string) (map[string][]domain.ResolvedLink, error) {
 	out := make(map[string][]domain.ResolvedLink, len(paths))
 	for _, p := range paths {
-		links, err := g.GetBacklinks(ctx, v, p)
+		links, err := g.ListBacklinks(ctx, v, p)
 		if err != nil {
 			return nil, err
 		}

@@ -13,7 +13,7 @@ const MINUTE = 60_000
 
 const HEALTHY = { health: 'ok', healthText: '' } as const
 
-const STARTED_BY_SETTINGS = { who: 'Settings', why: 'list tools' } as const
+const STARTED_BY_SETTINGS = { requester: 'Settings', reason: 'list tools' } as const
 
 /**
  * Made-up plugins, one per state: in use, idle, about to stop, inside the core, and unhealthy.
@@ -26,10 +26,10 @@ const PLUGINS: readonly PluginProcess[] = [
     lastUseTime: NOW - 2_000,
     leaseCount: 2,
     isInProcess: false,
-    startedBy: { who: 'Search', why: 'search by meaning' },
+    startedBy: { requester: 'Search', reason: 'search by meaning' },
     holders: [
-      { who: 'Search', why: 'search by meaning' },
-      { who: 'Orchard keeper', why: 'call tool find_place' },
+      { requester: 'Search', reason: 'search by meaning' },
+      { requester: 'Orchard keeper', reason: 'call tool find_place' },
     ],
     ...HEALTHY,
   },
@@ -53,7 +53,7 @@ const PLUGINS: readonly PluginProcess[] = [
     leaseCount: 0,
     isInProcess: false,
     idleStopTime: NOW - 10_000,
-    startedBy: { who: 'Events', why: 'deliver onStartup' },
+    startedBy: { requester: 'Events', reason: 'deliver onStartup' },
     holders: [],
     ...HEALTHY,
   },
@@ -64,8 +64,8 @@ const PLUGINS: readonly PluginProcess[] = [
     lastUseTime: NOW - 4_000,
     leaseCount: 1,
     isInProcess: false,
-    startedBy: { who: 'Commands', why: 'run command maps.open' },
-    holders: [{ who: 'Maps', why: 'task: Draw the tiles' }],
+    startedBy: { requester: 'Commands', reason: 'run command maps.open' },
+    holders: [{ requester: 'Maps', reason: 'task: Draw the tiles' }],
     health: 'error',
     healthText: 'The map server does not answer since the last restart of the tile service',
   },
@@ -113,6 +113,7 @@ const getRowOf = (popover: HTMLElement, name: string) =>
 export const Open: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     await userEvent.click(await canvas.findByRole('button', { name: '5 plugins running' }))
     const popover = await canvas.findByRole('dialog', { name: 'Running plugins' })
 
@@ -124,28 +125,29 @@ export const Open: Story = {
     await expect(gazette.getByRole('img', { name: 'Idle' })).toBeVisible()
     const countdown = gazette.getByText('2m 02s')
     await expect(countdown).toBeVisible()
-    await expect(countdown).toHaveAttribute('title', 'Stops in 2m 02s; idle for 57s')
+    await userEvent.hover(countdown)
+    await expect(page.getByRole('tooltip')).toHaveTextContent('Stops in 2m 02s; idle for 57s')
 
     const ledger = getRowOf(popover, 'Ledger')
     await expect(within(ledger).getByRole('img', { name: 'Idle' })).toBeVisible()
     await expect(within(ledger).getByText('stopping')).toBeVisible()
-    await expect(ledger).toHaveAttribute('title', 'org.example.ledger\nRunning for 3h 00m')
+    await userEvent.hover(ledger)
+    await expect(page.getByRole('tooltip')).toHaveTextContent(
+      'org.example.ledger Running for 3h 00m',
+    )
 
     const maps = within(getRowOf(popover, 'Maps'))
     const health = maps.getByText(
       'The map server does not answer since the last restart of the tile service',
     )
     await expect(health).toBeVisible()
-    await expect(health).toHaveAttribute(
-      'title',
-      'The map server does not answer since the last restart of the tile service',
-    )
+    await expect(health).not.toHaveAttribute('title')
 
     const words = getRowOf(popover, 'Words')
     await expect(within(words).getByText('in core')).toBeVisible()
-    await expect(words).toHaveAttribute(
-      'title',
-      'org.example.words\nRunning for 3h 00m\nRuns inside the core',
+    await userEvent.hover(words)
+    await expect(page.getByRole('tooltip')).toHaveTextContent(
+      'org.example.words Running for 3h 00m Runs inside the core',
     )
   },
 }
@@ -171,5 +173,34 @@ export const Unavailable: Story = {
     await expect(trigger.textContent?.trim()).toBe('◈–')
     await userEvent.click(trigger)
     await expect(canvas.queryByRole('dialog')).toBeNull()
+  },
+}
+
+const NAMES = ['Embeddings', 'Claude Code', 'Index stats', 'Transcription', 'Notes']
+
+/** The plugins of the window, by the names they are installed under. */
+const INSTALLED: readonly PluginProcess[] = PLUGINS.map((one, index) => ({
+  ...one,
+  pluginName: NAMES[index]!,
+  healthText: one.healthText && 'The model does not load',
+}))
+
+/** The item in the title bar of the window, with the running plugins listed under it. */
+export const InTheWindow: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    frame: { place: 'title-status', notePath: 'Physics/Fluctuation theorem.md' },
+    screenshot: [{ name: 'plugins' }],
+  },
+  args: { processes: INSTALLED },
+  render: (args) => ({
+    components: { PluginsIndicator },
+    setup: () => ({ args }),
+    template: '<PluginsIndicator v-bind="args" />',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: '5 plugins running' }))
+    await expect(await canvas.findByRole('dialog', { name: 'Running plugins' })).toBeVisible()
   },
 }

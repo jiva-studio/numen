@@ -3,7 +3,7 @@
  * reports of the plugins, the slots, and the handlers of the backends.
  */
 import type { Command } from '@/entities/command'
-import { runDeclaredHandler } from '@/entities/plugin'
+import type { DeclaredCommandsApi } from '@/entities/plugin'
 import type { SettingsStore } from '@/entities/settings'
 import type { FileOpeners } from '@/entities/tab'
 import {
@@ -15,18 +15,20 @@ import {
 import {
   createPluginCatalog,
   createPluginReports,
+  createVaultFlags,
   createWindowFacts,
   createWindowSlots,
   type HostParts,
   type HostPort,
 } from '@/features/plugin-host'
-import { getWindowConfig } from '@/features/settings-commands'
+import { getSlotLayout, getWindowConfig } from '@/features/settings-commands'
 import { formatError } from '@/shared/api/errors'
 import type { CommandTarget } from '@/shared/model/command'
 import type { MessageLog } from '@/shared/model/notices/messages'
 
 /** What the plugins read of the window before the host exists. */
 export interface PluginDeclarationsDeps {
+  readonly api: DeclaredCommandsApi
   readonly rest: SettingsStore
   readonly log: MessageLog
   readonly isPaletteOpen: HostPort['isPaletteOpen']
@@ -41,40 +43,47 @@ export interface PluginDeclarationsDeps {
  * that read them: the slots and the handlers of the backends.
  */
 export function createPluginDeclarations(deps: PluginDeclarationsDeps) {
-  const { rest, log, itemLists, tabOpeners } = deps
+  const { api, rest, log, itemLists, tabOpeners } = deps
   const catalog = createPluginCatalog(rest)
-  const reports = createPluginReports(log, catalog.getName)
-  const declared = createDeclaredState({
+  const pluginReports = createPluginReports(log, catalog.getName)
+  const declarationState = createDeclaredState({
+    list: api.listDeclaredCommands,
     getConfig: () => getWindowConfig(rest),
     paletteNotes: {
       read: createCommandNoteReader(itemLists),
       reportError: (error) => log.getWriter('command')(formatError(error), 'error'),
     },
   })
+  const vaultFlags = createVaultFlags()
   const slots = createWindowSlots({
-    declaredCommands: declared,
+    declaredCommands: declarationState,
     facts: createWindowFacts({
       appCommands: deps.appCommands,
       getTarget: deps.getTarget,
       isPaletteOpen: deps.isPaletteOpen,
+      getVaultFlags: vaultFlags.getFlags,
     }),
-    writeIssue: reports.writeIssue,
+    getSlotLayout: (pluginId) => getSlotLayout(rest, pluginId),
+    writeIssue: pluginReports.writeIssue,
   })
   const handlers = createBackendHandlers({
-    getHandlers: () => declared.contributions.handlers.value,
+    getHandlers: () => declarationState.contributions.handlers.value,
     list: itemLists.listItems,
-    run: runDeclaredHandler,
+    run: api.runDeclaredHandler,
     writeMessage: log.getWriter('command'),
     openFile: (path) => tabOpeners.openFile(path, '', 'current').then(() => undefined),
   })
   const hostParts: readonly HostParts[] = [
     slots.hostDeps,
-    handlers,
+    { window: { getVaultFlags: vaultFlags.createHost } },
+    { commands: handlers },
     {
-      getCommandDeclarations: () => declared.declarations.value,
-      reportCommandIssue: reports.reportCommandIssue,
-      reportViewIssue: reports.reportViewIssue,
+      commands: {
+        getCommandDeclarations: () => declarationState.declarations.value,
+        reportCommandIssue: pluginReports.reportCommandIssue,
+      },
+      slots: { reportViewIssue: pluginReports.reportViewIssue },
     },
   ]
-  return { catalog, reports, declared, hostParts }
+  return { catalog, reports: pluginReports, declared: declarationState, hostParts }
 }

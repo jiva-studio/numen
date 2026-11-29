@@ -18,9 +18,7 @@ type Embedder interface {
 
 // Machine is the process the server runs in.
 type Machine interface {
-	CountCPUs() int
 	SetMaxProcs(count int)
-	LowerNice(nice int) error
 }
 
 // ProfileSource reads the model profiles. It returns the profiles it could read together with the
@@ -77,3 +75,6 @@ func (e ConnectionError) Error() string {
 func (e ConnectionError) Unwrap() error {
 	return e.Err
 }
+
+// ErrClosed is the error of a batch that meets a closed embedder.
+var ErrClosed = errors.New("the embedder is closed")

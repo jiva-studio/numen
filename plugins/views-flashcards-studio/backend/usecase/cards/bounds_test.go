@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
+	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
@@ -82,9 +83,9 @@ func TestRenameField_ErrorsWhenDeckCountExceedsBound(t *testing.T) {
 func TestACardModelIsMadeWithItsTemplatesLaidDown(t *testing.T) {
 	env := vaulttest.New(t, nil)
 	v := env.Vault
-	u := cards.NewCreate(env.Ports.Writers, nil, vaulttest.NewClock())
+	u := cards.NewCreate(env.Ports.Writers, nil, vaulttest.NewClock(), machineclock.Entropy{})
 
-	made, err := u.CardModel(t.Context(), v, cards.New{
+	made, err := u.CreateCardModel(t.Context(), v, cards.New{
 		Title: "Bird", Fields: []string{"Name", "Call"},
 		Templates: []format.CardTemplate{{Name: "Recognize", Front: "{{Name}}", Back: "{{Call}}"}},
 	})
@@ -100,9 +101,9 @@ func TestACardModelIsMadeWithItsTemplatesLaidDown(t *testing.T) {
 func TestACardModelWithTemplatesLargerThanANoteIsRefused(t *testing.T) {
 	env := vaulttest.New(t, nil)
 	v := env.Vault
-	u := cards.NewCreate(env.Ports.Writers, nil, vaulttest.NewClock())
+	u := cards.NewCreate(env.Ports.Writers, nil, vaulttest.NewClock(), machineclock.Entropy{})
 
-	_, err := u.CardModel(t.Context(), v, cards.New{
+	_, err := u.CreateCardModel(t.Context(), v, cards.New{
 		Title: "Bird", Fields: []string{"Name"},
 		Templates: []format.CardTemplate{{Name: "Big", Front: strings.Repeat("x", 1<<20), Back: "{{Name}}"}},
 	})
@@ -114,7 +115,7 @@ func TestACardModelWithTemplatesLargerThanANoteIsRefused(t *testing.T) {
 	prefix := "\n## Exact\n\n### Front\n\n"
 	suffix := "\n\n### Back\n\nx\n"
 	exactFront := strings.Repeat("a", note.MaxBytes-len(prefix)-len(suffix))
-	if _, err := u.CardModel(t.Context(), v, cards.New{
+	if _, err := u.CreateCardModel(t.Context(), v, cards.New{
 		Title: "ExactModel", Fields: []string{"Name"},
 		Templates: []format.CardTemplate{{Name: "Exact", Front: exactFront, Back: "x"}},
 	}); err != nil {

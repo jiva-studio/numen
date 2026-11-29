@@ -12,10 +12,10 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -23,7 +23,7 @@ import (
 
 func openFileRead(t *testing.T, files map[string]string) (file.Read, domain.Vault) {
 	t.Helper()
-	return file.Read{Readers: vaultreader.Readers{}}, vaultfixture.NewVault(t, files)
+	return file.Read{Readers: vaultreader.Readers{}}, vaulttest.NewVault(t, files)
 }
 
 func read(t *testing.T, u file.Read, v domain.Vault, path string, start, length int) file.ReadResult {
@@ -531,14 +531,14 @@ func TestRead_FileGrowthTruncatesToMeasuredSize(t *testing.T) {
 }
 
 func TestWholeCharactersPreservesOffASplitLeadByte(t *testing.T) {
-	start, raw := text.WholeCharacters(0, []byte{0xE2, 0x82}, 10)
+	start, raw := text.TrimToWholeCharacters(0, []byte{0xE2, 0x82}, 10)
 	if start != 0 || len(raw) != 0 {
 		t.Errorf("a range closing inside a character kept %x from %d", raw, start)
 	}
 }
 
 func TestWholeCharactersOfOnlyContinuationBytesIsEmpty(t *testing.T) {
-	start, raw := text.WholeCharacters(1, []byte{0x80}, 5)
+	start, raw := text.TrimToWholeCharacters(1, []byte{0x80}, 5)
 	if start != 2 || len(raw) != 0 {
 		t.Errorf("a range of continuation bytes came back as %x from %d", raw, start)
 	}

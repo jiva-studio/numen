@@ -5,7 +5,7 @@ import (
 	"errors"
 	"path"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -17,12 +17,12 @@ import (
 // copied, and the source file is left in place.
 type Import struct {
 	writers vaultport.FolderWriters
-	files   vaultport.ImportedFiles
+	files   ImportedFiles
 }
 
 // NewImport creates an Import from the writers of the target vault and the port
 // that reads imported files.
-func NewImport(writers vaultport.FolderWriters, files vaultport.ImportedFiles) Import {
+func NewImport(writers vaultport.FolderWriters, files ImportedFiles) Import {
 	return Import{writers: writers, files: files}
 }
 
@@ -35,6 +35,9 @@ func (u Import) Execute(
 	into string,
 	handles []string,
 ) (vaultdomain.ImportResult, error) {
+	if err := vaultport.CheckWrite(ctx, v); err != nil {
+		return vaultdomain.ImportResult{}, err
+	}
 	if len(handles) == 0 {
 		return vaultdomain.ImportResult{}, nil
 	}
@@ -50,14 +53,14 @@ func (u Import) Execute(
 			return result, err
 		}
 		name := u.files.GetName(handle)
-		if err := u.bring(ctx, writer, v, handle, path.Join(into, name), &result); err != nil {
+		if err := u.importEntry(ctx, writer, v, handle, path.Join(into, name), &result); err != nil {
 			result.Errors = append(result.Errors, vaultdomain.ImportFailure{Name: name, Why: err})
 		}
 	}
 	return result, nil
 }
 
-func (u Import) bring(
+func (u Import) importEntry(
 	ctx context.Context,
 	writer vaultport.FolderWriter,
 	v domain.Vault,
@@ -102,7 +105,7 @@ func (u Import) importFolder(
 		return err
 	}
 	for _, one := range entries {
-		if err := u.bring(ctx, writer, v, one.Handle, path.Join(to, one.Name), result); err != nil {
+		if err := u.importEntry(ctx, writer, v, one.Handle, path.Join(to, one.Name), result); err != nil {
 			result.Errors = append(result.Errors, vaultdomain.ImportFailure{Name: one.Name, Why: err})
 		}
 	}

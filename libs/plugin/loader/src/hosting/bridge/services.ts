@@ -1,12 +1,9 @@
-import type { Manifest } from '@numen/core-client'
-import type { NoticeHost, SlotHost } from '@numen/plugin-sdk'
+import { type Manifest } from '@numen/core-client'
+import type { SlotHost } from '@numen/plugin-sdk'
 import { formatCommandId } from '../../commandId'
 import { createPluginHealth } from '../../pluginHealth'
 import type { DeclaredSlotEntry } from '../../slots'
-import type { ContextVaultHost, ContextWindowHost, PluginHostDeps } from '../types'
-
-/** The notices of a window that shows none: what a plugin reports is dropped. */
-const DISCARDING_NOTICES: NoticeHost = { show: () => undefined, setTasks: () => undefined }
+import type { ContextUiHost, ContextWorkHost, HostCommands, PluginHostDeps } from '../types'
 
 function findManifestCommandPermission(
   command: string,
@@ -21,53 +18,62 @@ function findManifestCommandPermission(
   return undefined
 }
 
-/** The vault services of the window as a plugin context reads them, each read at the moment a plugin asks. */
-export function createVaultServiceBridge(deps: PluginHostDeps): ContextVaultHost {
-  return {
-    getNotes: () => deps.getNotes?.(),
-    getRelations: () => deps.getRelations?.(),
-    getFiles: () => deps.getFiles?.(),
-    getTexts: (pluginId) => deps.getTexts?.(pluginId),
-    getBuffers: () => deps.getBuffers?.(),
-    getVaults: () => deps.getVaults?.(),
-  }
-}
-
-/** What the window services read of the host: its slots, the manifests registered and the slot entries. */
-interface WindowServiceParts {
+/** What the window a plugin draws in reads of the host: its slots, the manifests registered and the slot entries. */
+interface UiServiceParts {
   readonly slots: SlotHost
   readonly manifests: ReadonlyMap<string, Manifest>
   readonly readSlotEntries: () => readonly DeclaredSlotEntry[] | undefined
 }
 
-/** The services of the window itself as a plugin context reads them, each read at the moment a plugin asks. */
-export function createWindowServiceBridge(
-  deps: PluginHostDeps,
-  { slots, manifests, readSlotEntries }: WindowServiceParts,
-): ContextWindowHost {
+const isListedIn = (entries: readonly DeclaredSlotEntry[], command: string): boolean =>
+  entries.some(
+    (one) =>
+      one.command !== undefined &&
+      (one.command.includes(':') ? one.command : formatCommandId(one.pluginId, one.command)) ===
+        command,
+  )
+
+const findCommandPermission = (
+  commands: HostCommands,
+  manifests: ReadonlyMap<string, Manifest>,
+  command: string,
+): string | undefined =>
+  (commands.getCommandDeclarations() ?? []).find(
+    (one) => formatCommandId(one.pluginId, one.id) === command,
+  )?.permission ||
+  findManifestCommandPermission(command, manifests) ||
+  undefined
+
+/** The window a plugin draws in as a plugin context reads it, each service read at the moment a plugin asks. */
+export function createUiServiceBridge(
+  { window, commands }: Pick<PluginHostDeps, 'window' | 'commands'>,
+  { slots, manifests, readSlotEntries }: UiServiceParts,
+): ContextUiHost {
   return {
-    getWorkspace: () => deps.getWorkspace?.(),
-    getCommands: () => deps.getCommands?.(),
-    isCommandListed: (command) =>
-      (readSlotEntries() ?? []).some(
-        (one) =>
-          one.command !== undefined &&
-          (one.command.includes(':') ? one.command : formatCommandId(one.pluginId, one.command)) ===
-            command,
-      ),
-    getCommandPermission: (command) =>
-      (deps.getCommandDeclarations?.() ?? []).find(
-        (one) => formatCommandId(one.pluginId, one.id) === command,
-      )?.permission ||
-      findManifestCommandPermission(command, manifests) ||
-      undefined,
-    getWindow: () => deps.getWindow?.(),
-    getNotices: (pluginId) => deps.getNotices?.(pluginId) ?? DISCARDING_NOTICES,
-    getTasks: (pluginId) => deps.getTasks?.(pluginId),
-    getBackgroundTasks: () => deps.getBackgroundTasks?.(),
-    getProcesses: () => deps.getProcesses?.(),
-    getHealth: (pluginId) => deps.health && createPluginHealth(deps.health, pluginId),
-    getConnections: (pluginId) => deps.getConnections?.(pluginId),
+    app: window.app,
+    target: window.target,
+    openExternal: window.openExternal,
+    getWorkspace: window.getWorkspace,
+    getCommands: window.getCommands,
+    commandAccess: {
+      isListed: (command) => isListedIn(readSlotEntries() ?? [], command),
+      getPermission: (command) => findCommandPermission(commands, manifests, command),
+    },
+    getWindow: window.getWindow,
+    forPlugin: { getVaultFlags: window.getVaultFlags, getNotices: window.getNotices },
+    prompts: { getPicker: window.getPicker, getDialogs: window.getDialogs },
     getSlots: () => slots,
+  }
+}
+
+/** The background work of the window as a plugin context reads it, each service read at the moment a plugin asks. */
+export function createWorkServiceBridge({ work }: Pick<PluginHostDeps, 'work'>): ContextWorkHost {
+  return {
+    getTasks: work.getTasks,
+    getBackgroundTasks: work.getBackgroundTasks,
+    getProcesses: work.getProcesses,
+    getLogs: work.getLogs,
+    getHealth: (pluginId) => createPluginHealth(work.health, pluginId),
+    getConnections: work.getConnections,
   }
 }

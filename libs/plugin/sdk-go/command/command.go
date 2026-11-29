@@ -14,9 +14,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 var (
@@ -50,7 +50,10 @@ type Request struct {
 	Command string
 	// Path is the file the command runs over, relative to the vault folder. Empty for a run with no
 	// target, such as one from the palette.
-	Path      string
+	Path string
+	// Paths are the notes a trigger on note.frontmatterChanged runs the command over in one call; Path
+	// is empty then. Empty for any other run.
+	Paths     []string
 	Arguments Arguments
 	// ItemID is the id of the item a person picked, for a command that offers its own items. Empty for
 	// a run without a pick, such as one from numen-cli or a trigger.
@@ -111,7 +114,7 @@ func (r *Registry) RunCommand(ctx context.Context, request Request) (Result, err
 
 // Mount registers the handler as PluginCommandService on s.
 func Mount(s *server.Server, handler Handler) {
-	s.Register(numenv1connect.NewPluginCommandServiceHandler(service{handler: handler}, s.HandlerOptions()...))
+	s.RegisterAuthenticated(numenv1connect.NewPluginCommandServiceHandler(service{handler: handler}))
 }
 
 // service answers PluginCommandService with a Handler.
@@ -140,6 +143,7 @@ func readRequest(msg *v1.RunCommandRequest) Request {
 	return Request{
 		Command:   msg.GetCommand(),
 		Path:      msg.GetPath(),
+		Paths:     msg.GetPaths(),
 		Arguments: Arguments(msg.GetArguments()),
 		ItemID:    msg.GetItemId(),
 	}
@@ -150,12 +154,12 @@ func writeResult(result Result) *v1.RunCommandResponse {
 }
 
 func writeFailure(err error) *v1.RunCommandResponse {
-	code := v1.CommandErrorCode_COMMAND_ERROR_CODE_FAILED
+	code := v1.ErrorCode_ERROR_CODE_INTERNAL
 	switch {
 	case errors.Is(err, ErrUnknownCommand):
-		code = v1.CommandErrorCode_COMMAND_ERROR_CODE_UNKNOWN_COMMAND
+		code = v1.ErrorCode_ERROR_CODE_NOT_FOUND
 	case errors.Is(err, ErrBadArguments):
-		code = v1.CommandErrorCode_COMMAND_ERROR_CODE_BAD_ARGUMENTS
+		code = v1.ErrorCode_ERROR_CODE_INVALID
 	}
 	return &v1.RunCommandResponse{Error: code, Message: err.Error()}
 }

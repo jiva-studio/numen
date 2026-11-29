@@ -2,7 +2,7 @@
  * The vaults an installation holds, and the operations on the list.
  */
 import type { PathRename } from '@/shared/lib/paths'
-import type { Result } from '@/shared/lib/result'
+import type { Result } from '@numen/result'
 
 /** One vault the installation holds, as the list has it. */
 export interface Vault {
@@ -10,6 +10,7 @@ export interface Vault {
   readonly name: string
   readonly path: string
   readonly isMissing: boolean
+  readonly isReadOnly: boolean
 }
 
 /** Every vault of the installation, and the id of the one a window shows. */
@@ -23,6 +24,9 @@ export interface VaultList {
  * unchanged, which is a valid outcome and not a failure.
  */
 export type VaultResult = Result<Vault | null, VaultErrorCode>
+
+/** The result of removing or opening a vault, which return no vault. */
+export type VaultAction = Result<null, VaultErrorCode>
 
 export type VaultErrorCode =
   | 'unreadable'
@@ -54,9 +58,9 @@ export interface Vaults {
    * Removes a vault from the list. The folder stays in place, and is moved to
    * the system trash when `trash` is true.
    */
-  remove(id: string, trash: boolean): Promise<VaultErrorCode | null>
+  remove(id: string, trash: boolean): Promise<VaultAction>
   /** Shows another vault in this window, replacing the current one. */
-  open(this: void, id: string): Promise<VaultErrorCode | null>
+  open(this: void, id: string): Promise<VaultAction>
 }
 
 /** What the open vault reports about itself. */

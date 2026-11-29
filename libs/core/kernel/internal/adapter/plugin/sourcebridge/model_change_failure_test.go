@@ -2,6 +2,7 @@ package sourcebridge_test
 
 import (
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -13,7 +14,7 @@ import (
 
 func failureReports(bridge *sourcebridge.Source) chan error {
 	reports := make(chan error, 8)
-	bridge.OnDescriptionReadError(func(err error) { reports <- err })
+	bridge.SetDescriptionReadErrorHandler(func(err error) { reports <- err })
 	return reports
 }
 
@@ -135,7 +136,9 @@ func TestASuccessfulReadAfterAFailedReadIsReportedWithNoError(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(t, bridge, mock, reads)
-	<-reports
+	if err := <-reports; err == nil {
+		t.Fatal("the failed read is reported without an error")
+	}
 
 	reads = mock.describeCalls.Load()
 	mock.failRead.Store(false)
@@ -212,9 +215,11 @@ func TestASettingThatAllowsTheSourceAnnouncesItsDescription(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { testsupport.Close(t, bridge) })
-	<-reports
+	if err := <-reports; err == nil {
+		t.Fatal("the failed start is reported without an error")
+	}
 	var announced atomic.Int32
-	bridge.OnDescriptionChange(func() { announced.Add(1) })
+	bridge.WatchDescription(func() { announced.Add(1) })
 
 	reads := mock.describeCalls.Load()
 	mock.failPrecondition.Store(false)
@@ -237,4 +242,49 @@ func TestASettingThatAllowsTheSourceAnnouncesItsDescription(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("the read that succeeded was not reported")
 	}
+}
+
+// A setting changed as soon as the first failure is reported reaches the source, so a person who reads the
+// failure and fixes the setting is not left with a source that never describes itself.
+func TestASettingChangedAtTheMomentOfTheFirstReportStillDescribesTheSource(t *testing.T) {
+	mock := &mockSourceServer{}
+	mock.failPrecondition.Store(true)
+	host := startConfigurableSource(t, mock)
+	roles := pluginhost.Join(host)
+	reported := make(chan error, 8)
+	proceed := make(chan struct{})
+	var first sync.Once
+	var release sync.Once
+	t.Cleanup(func() { release.Do(func() { close(proceed) }) })
+	opened := make(chan *sourcebridge.Source, 1)
+	startFailed := make(chan error, 1)
+	go func() {
+		bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(err error) {
+			reported <- err
+			first.Do(func() { <-proceed })
+		})
+		if err != nil {
+			startFailed <- err
+			return
+		}
+		opened <- bridge
+	}()
+
+	select {
+	case err := <-reported:
+		if err == nil {
+			t.Fatal("the failed start is reported without an error")
+		}
+	case err := <-startFailed:
+		t.Fatal(err)
+	}
+	mock.failPrecondition.Store(false)
+	if err := updateSetting(t.Context(), host, embeddingPluginID, "connection", "garden-row"); err != nil {
+		t.Fatal(err)
+	}
+	release.Do(func() { close(proceed) })
+	bridge := <-opened
+	t.Cleanup(func() { testsupport.Close(t, bridge) })
+
+	testsupport.WaitFor(t, func() bool { return bridge.Describe().IsDescribed() })
 }

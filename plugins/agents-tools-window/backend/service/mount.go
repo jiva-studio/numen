@@ -2,27 +2,17 @@
 package service
 
 import (
-	"net/http"
-
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-tools-window/backend/usecase/preview"
 )
 
 // Mount registers the window tools on s, using the vault and the window of the host the
 // environment names.
 func Mount(s *server.Server) error {
-	return mount(s, connectHost(hostcall.FromEnv()))
-}
-
-// NewHandler returns the handler of the plugin's backend for a host that links the plugin in.
-func NewHandler(vars map[string]string) (http.Handler, error) {
-	return server.NewLinkedHandler(vars, func(s *server.Server) error {
-		return mount(s, connectHost(hostcall.FromVars(vars)))
-	})
+	return mount(s, tools.New(), connectHost(hostcall.ReadEnv()))
 }
 
 func connectHost(endpoint hostcall.Endpoint, err error) Host {
@@ -30,13 +20,12 @@ func connectHost(endpoint hostcall.Endpoint, err error) Host {
 		return Host{}
 	}
 	client := host.NewClient(endpoint)
-	return Host{Vault: client, Window: client}
+	files := func(vault domain.VaultID) host.FileReader { return client.With(vault) }
+	return Host{GetFiles: files, Window: client}
 }
 
-func mount(s *server.Server, on Host) error {
-	previews := preview.NewStore(clock.System{})
-	registry := tools.New()
-	if err := RegisterTools(registry, previews, on); err != nil {
+func mount(s *server.Server, registry *tools.Registry, on Host) error {
+	if err := RegisterTools(registry, on); err != nil {
 		return err
 	}
 	registry.Mount(s)

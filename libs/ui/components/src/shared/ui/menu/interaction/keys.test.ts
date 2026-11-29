@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, shallowRef } from 'vue'
 import type { MenuItem } from '../items/item'
-import { useMenuKeys } from './keys'
+import { isMenuRowHandle, useMenuKeys } from './keys'
 import { useMenuNavigation } from './useMenuNavigation'
 
 const ITEMS: MenuItem[] = [
@@ -77,6 +77,31 @@ describe('taking the keyboard onto a row', () => {
     menu.value = null
     expect(() => keys.goTo(-1)).not.toThrow()
     expect(keys.here.value).toBe(-1)
+  })
+
+  it('points to a row without scrolling and checks row handles', () => {
+    const { keys } = setup()
+    const focus = vi.fn<(options?: FocusOptions) => void>()
+    keys.holdRow('copy', { focus })
+
+    keys.highlightRow(-1)
+    expect(keys.here.value).toBe(-1)
+    keys.highlightRow(0)
+    expect(keys.here.value).toBe(0)
+    expect(focus).not.toHaveBeenCalled()
+
+    keys.highlightRow(1)
+    expect(keys.here.value).toBe(1)
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+
+    const fnWithProps = Object.assign(() => undefined, {
+      focus: () => undefined,
+      getElement: () => null,
+    })
+    expect(isMenuRowHandle(fnWithProps)).toBe(false)
+    expect(isMenuRowHandle({ focus: 'invalid', getElement: () => null })).toBe(false)
+    expect(isMenuRowHandle({ focus: () => undefined, getElement: 'invalid' })).toBe(false)
+    expect(isMenuRowHandle({ focus: () => undefined, getElement: () => null })).toBe(true)
   })
 })
 
@@ -223,10 +248,10 @@ describe('useMenuNavigation', () => {
     const scope = effectScope()
     const nav = scope.run(() =>
       useMenuNavigation({
-        items: () => items,
+        getItems: () => items,
         trigger: () => 'keyboard',
-        current: () => null,
-        clock: () => 1000,
+        getCurrent: () => null,
+        getTime: () => 1000,
         menuRef: shallowRef(menuEl),
         getFallbackPosition: () => ({ x: 10, y: 20 }),
         getSubmenuPosition: (el) => (el ? { x: 50, y: 60 } : null),
@@ -323,10 +348,10 @@ describe('useMenuNavigation', () => {
     submenuEl.appendChild(childInSubmenu)
 
     const nav = useMenuNavigation({
-      items: () => [parent],
+      getItems: () => [parent],
       trigger: () => 'pointer',
-      current: () => null,
-      clock: () => now,
+      getCurrent: () => null,
+      getTime: () => now,
       menuRef: shallowRef(menuEl),
       getFallbackPosition: () => ({ x: 10, y: 20 }),
       getSubmenuPosition: () => ({ x: 10, y: 20 }),

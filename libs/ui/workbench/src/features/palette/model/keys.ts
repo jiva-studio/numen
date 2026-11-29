@@ -9,14 +9,9 @@ import { nextTick, onBeforeUnmount, onMounted, watch, type Ref, type ShallowRef 
 import { stepTo } from '@numen/ui'
 import { canLandOn, findKeptPlace, type PaletteAction } from '../lib/item'
 import { isActionsChord } from '../lib/keys'
+import type { PaletteFieldHandle } from './fieldHandle'
 import type { ActiveItemState } from './activeItem'
 import type { PalettePlacesState } from './places'
-
-/** The field, which takes the keyboard and holds it. */
-export interface PaletteFieldHandle {
-  readonly focus: () => void
-  readonly select: () => void
-}
 
 export interface PaletteKeysOptions {
   readonly field: Readonly<ShallowRef<PaletteFieldHandle | null>>
@@ -31,6 +26,7 @@ export interface PaletteKeysOptions {
   readonly getOpensOn: () => string
   readonly getOpenedFrom: () => HTMLElement | null
   readonly goBack: () => void
+  readonly submit: () => void
   readonly dismiss: () => void
 }
 
@@ -56,6 +52,15 @@ interface KeyContext {
   readonly openActions: (event: KeyboardEvent) => void
 }
 
+function pressEnter(event: KeyboardEvent, context: KeyContext): void {
+  const pos =
+    context.active.here.value >= 0
+      ? context.active.here.value
+      : stepTo(context.places.places.value, { from: -1, by: 1 }, canLandOn)
+  if (pos < 0) context.options.submit()
+  else context.active.chooseAt(pos, event.shiftKey)
+}
+
 function handlePaletteKey(event: KeyboardEvent, context: KeyContext): void {
   if (isActionsChord(event)) {
     context.openActions(event)
@@ -71,11 +76,7 @@ function handlePaletteKey(event: KeyboardEvent, context: KeyContext): void {
 
   if (event.key === 'Enter') {
     event.preventDefault()
-    const pos =
-      context.active.here.value >= 0
-        ? context.active.here.value
-        : stepTo(context.places.places.value, { from: -1, by: 1 }, canLandOn)
-    context.active.chooseAt(pos, event.shiftKey)
+    pressEnter(event, context)
     return
   }
 

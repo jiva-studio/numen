@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest/searchtest"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
 )
 
@@ -27,18 +28,18 @@ type goldenFixture struct {
 		Text   string    `json:"text"`
 		Vector []float32 `json:"vector"`
 	} `json:"titles"`
-	Passages []struct {
+	Chunks []struct {
 		Source int64  `json:"source"`
 		Vector []byte `json:"vector"`
-	} `json:"passages"`
+	} `json:"chunks"`
 	Expected struct {
-		Outcome      string  `json:"outcome"`
-		Floor        float64 `json:"floor"`
-		Median       float64 `json:"median"`
-		Spread       float64 `json:"spread"`
-		Histogram    []int   `json:"histogram"`
-		QueryCount   int     `json:"queryCount"`
-		PassageCount int     `json:"passageCount"`
+		Outcome    string  `json:"outcome"`
+		Floor      float64 `json:"floor"`
+		Median     float64 `json:"median"`
+		Spread     float64 `json:"spread"`
+		Histogram  []int   `json:"histogram"`
+		QueryCount int     `json:"queryCount"`
+		ChunkCount int     `json:"chunkCount"`
 	} `json:"expected"`
 }
 
@@ -115,25 +116,25 @@ func coreCosine(query, stored []float32) float64 {
 	return dot / math.Sqrt(remaining*right)
 }
 
-func hostOf(fixture goldenFixture) (*hosttest.Search, *hosttest.Vault) {
-	search := hosttest.NewSearch("physics")
-	search.SetModel(hosttest.SearchModel{Name: modelName, Recipe: modelRecipe})
+func hostOf(fixture goldenFixture) (*searchtest.Search, *hosttest.Vault) {
+	search := searchtest.NewSearch("physics")
+	search.SetModel(searchtest.SearchModel{Name: modelName, Recipe: modelRecipe})
 	vault := hosttest.New("physics")
 	vectors := map[string][]float32{}
 	for _, one := range fixture.Titles {
 		vectors[one.Text] = one.Vector
-		vault.File(sourcePath(one.Source), fmt.Sprintf("---\ntitle: %s\n---\n", one.Text))
+		vault.WriteFile(sourcePath(one.Source), fmt.Sprintf("---\ntitle: %s\n---\n", one.Text))
 	}
 	search.SetEmbedder(func(text string) []float32 { return vectors[text] })
-	passages := make([]hosttest.SearchPassage, len(fixture.Passages))
-	for i, one := range fixture.Passages {
+	chunks := make([]searchtest.SampledChunk, len(fixture.Chunks))
+	for i, one := range fixture.Chunks {
 		values := make([]float32, len(one.Vector))
 		for j, b := range one.Vector {
 			values[j] = float32(int8(b))
 		}
-		passages[i] = hosttest.SearchPassage{Path: sourcePath(one.Source), Vector: values}
+		chunks[i] = searchtest.SampledChunk{Path: sourcePath(one.Source), Vector: values}
 	}
-	search.SetPassages(modelRecipe, passages)
+	search.SetSampledChunks(modelRecipe, chunks)
 	search.SetCosine(coreCosine)
 	return search, vault
 }
@@ -170,9 +171,9 @@ func TestTheSamplesOfTheCoreGiveTheSameFloorInThePlugin(t *testing.T) {
 			if !slices.Equal(got.Histogram, want.Histogram) {
 				t.Errorf("histogram %v, want %v", got.Histogram, want.Histogram)
 			}
-			if got.QueryCount != want.QueryCount || got.PassageCount != want.PassageCount {
+			if got.QueryCount != want.QueryCount || got.ChunkCount != want.ChunkCount {
 				t.Errorf("measured %d queries against %d passages, want %d against %d",
-					got.QueryCount, got.PassageCount, want.QueryCount, want.PassageCount)
+					got.QueryCount, got.ChunkCount, want.QueryCount, want.ChunkCount)
 			}
 		})
 	}
@@ -186,13 +187,13 @@ func TestTheFloorOfTheCoreIsStoredByTheFloorsOfThePlugin(t *testing.T) {
 		t.Run(fixture.Name, func(t *testing.T) {
 			search, vault := hostOf(fixture)
 			search.SetProgress(10, 10)
-			floors := relevance.New(relevance.Host{Search: searchOf(search), Vaults: func(id domain.VaultID) host.NoteLookup { return vault.With(id) }, Store: foldersOf(vault)}, newClock())
+			floors := relevance.New(relevance.Host{Search: searchOf(search), GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) }, Store: foldersOf(vault)}, newClock())
 
 			outcome, state, err := floors.Calibrate(t.Context(), "")
 			if err != nil || outcome != relevance.Calibrated {
 				t.Fatalf("got %v, %v", outcome, err)
 			}
-			stored, found := search.StoredFloor(modelRecipe)
+			stored, found := search.GetStoredFloor(modelRecipe)
 			if !found || math.Abs(stored-fixture.Expected.Floor) > 1e-9 {
 				t.Errorf("the host stores %v (%v), want %v", stored, found, fixture.Expected.Floor)
 			}

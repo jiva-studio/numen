@@ -11,8 +11,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
@@ -20,9 +20,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/picker"
-	vaultregistry "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultlist"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -65,7 +64,7 @@ type bin struct {
 	moved []string
 }
 
-func (b *bin) Trash(path string) error {
+func (b *bin) MoveToTrash(path string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.fails != nil {
@@ -96,6 +95,7 @@ type folders struct {
 	fails    error
 	title    string
 	from     string
+	proposed string
 }
 
 func (f *folders) ChooseFolder(_ context.Context, title, startingAt string) (string, bool, error) {
@@ -115,6 +115,7 @@ func (f *folders) getRequestedPaths() (string, string) {
 // and a client asking about them the way the window does.
 type onTheList struct {
 	client   numenv1connect.VaultsServiceClient
+	dialogs  numenv1connect.FolderDialogServiceClient
 	registry *appstate.VaultRegistry
 	rows     *vaultRows
 	bin      *bin
@@ -134,7 +135,7 @@ func (f *onTheList) GetCurrentVault() domain.Vault {
 	return f.current
 }
 
-func (f *onTheList) ShowVault(_ context.Context, v domain.Vault) error {
+func (f *onTheList) Execute(_ context.Context, v domain.Vault, _ *windowsession.PluginOpen) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.expected = append(f.expected, v)
@@ -167,19 +168,17 @@ func onAList(t *testing.T) *onTheList {
 	f.current = f.first
 	rename := vaults.NewRename(registry, registry, rows)
 	erase := vaults.NewErase(identity, f.bin, forget)
-	list := vaultregistry.NewList(registry)
-	find := vaultregistry.NewFind(registry)
 	chooseFolder := picker.NewChooseFolder(f.dialog)
-	folderCheck := vaultregistry.NewFolderCheck(vaultreader.Readers{})
-	remove := vaults.NewRemove(find.Execute, forget, erase)
+	readers := vaultreader.Readers{}
+	remove := vaults.NewRemove(registry, forget, erase)
 	handler := NewHandler(
 		f,
-		vaultlist.NewListVaults(list, folderCheck), vaultlist.NewAddVault(adding, folderCheck),
-		vaultlist.NewRenameVault(find, rename, folderCheck), vaultlist.NewOpenVault(find, f), remove,
+		vaults.NewListVaults(registry, readers), vaults.NewAddVault(adding, readers),
+		vaults.NewRenameVault(registry, rename, readers), windowsession.NewOpenVault(registry, f), remove,
 	)
-	handler.SetFolderChooser(chooseFolder)
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewVaultsServiceHandler(handler))
+	mux.Handle(numenv1connect.NewFolderDialogServiceHandler(&Dialog{chooseFolder: chooseFolder, saveText: picker.NewSaveText(f.dialog)}))
 	server := httptest.NewUnstartedServer(mux)
 	server.EnableHTTP2 = true
 	server.StartTLS()
@@ -187,6 +186,7 @@ func onAList(t *testing.T) *onTheList {
 	t.Cleanup(server.Close)
 
 	f.client = numenv1connect.NewVaultsServiceClient(server.Client(), server.URL)
+	f.dialogs = numenv1connect.NewFolderDialogServiceClient(server.Client(), server.URL)
 	return f
 }
 
@@ -276,7 +276,7 @@ func TestAFolderInsideAVaultOnTheListIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := out.Msg.GetError(); got != v1.VaultsErrorCode_VAULTS_ERROR_CODE_OVERLAPS {
+	if got := out.Msg.GetError(); got != v1.ErrorCode_ERROR_CODE_VAULT_OVERLAPS {
 		t.Errorf("a folder inside a vault was answered %v", got)
 	}
 	if out.Msg.GetVault() != nil {
@@ -305,7 +305,7 @@ func TestACopyOfAVaultOnTheListIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := out.Msg.GetError(); got != v1.VaultsErrorCode_VAULTS_ERROR_CODE_COPY {
+	if got := out.Msg.GetError(); got != v1.ErrorCode_ERROR_CODE_VAULT_COPY {
 		t.Errorf("a copy of a vault was answered %v", got)
 	}
 }
@@ -322,7 +322,7 @@ func TestAFolderJoinsTheListBelowANameAnotherVaultHas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.Msg.Error != nil {
+	if out.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("the folder failed: %v", out.Msg.GetError())
 	}
 	if got := out.Msg.GetVault().GetName(); got != "one 2" {
@@ -343,7 +343,7 @@ func TestANameAnotherVaultHasIsNotGivenToASecond(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := out.Msg.GetError(); got != v1.VaultsErrorCode_VAULTS_ERROR_CODE_NAME_TAKEN {
+	if got := out.Msg.GetError(); got != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS {
 		t.Errorf("a name another vault has was answered %v", got)
 	}
 	if onList(t, f.getList(t), string(f.second.ID)).GetName() != f.second.Name {
@@ -361,7 +361,7 @@ func TestAVaultIsCalledWhatThePersonCallsIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.Msg.Error != nil {
+	if out.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("the vault was not renamed: %v", out.Msg.GetError())
 	}
 	if got := out.Msg.GetVault().GetName(); got != "journal" {
@@ -382,16 +382,16 @@ func TestTheVaultTheWindowIsShowingStaysOnTheList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := forgot.Msg.GetError(); got != v1.VaultsErrorCode_VAULTS_ERROR_CODE_CURRENT {
+	if got := forgot.Msg.GetError(); got != v1.ErrorCode_ERROR_CODE_VAULT_CURRENT {
 		t.Errorf("removing the vault being current was answered %v", got)
 	}
 
 	erased, err := f.client.RemoveVault(t.Context(),
-		connect.NewRequest(&v1.RemoveVaultRequest{Id: string(f.first.ID), Trash: true}))
+		connect.NewRequest(&v1.RemoveVaultRequest{Id: string(f.first.ID), IsFolderTrashed: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := erased.Msg.GetError(); got != v1.VaultsErrorCode_VAULTS_ERROR_CODE_CURRENT {
+	if got := erased.Msg.GetError(); got != v1.ErrorCode_ERROR_CODE_VAULT_CURRENT {
 		t.Errorf("trashing the vault being current was answered %v", got)
 	}
 
@@ -417,7 +417,7 @@ func TestTheLastVaultAnInstallationHasStaysOnTheList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if removed.Msg.Error != nil {
+	if removed.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("the second vault was not removed: %v", removed.Msg.GetError())
 	}
 
@@ -426,7 +426,7 @@ func TestTheLastVaultAnInstallationHasStaysOnTheList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := only.Msg.GetError(); got != v1.VaultsErrorCode_VAULTS_ERROR_CODE_LAST_VAULT {
+	if got := only.Msg.GetError(); got != v1.ErrorCode_ERROR_CODE_LAST_VAULT {
 		t.Errorf("the only vault this installation has was answered %v", got)
 	}
 	onList(t, f.getList(t), string(f.first.ID))
@@ -448,7 +448,7 @@ func TestAnIdentityOnNoListIsUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 	erase, err := f.client.RemoveVault(t.Context(),
-		connect.NewRequest(&v1.RemoveVaultRequest{Id: nobody, Trash: true}))
+		connect.NewRequest(&v1.RemoveVaultRequest{Id: nobody, IsFolderTrashed: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -458,13 +458,13 @@ func TestAnIdentityOnNoListIsUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for what, got := range map[string]v1.VaultsErrorCode{
+	for what, got := range map[string]v1.ErrorCode{
 		"rename": rename.Msg.GetError(),
 		"remove": forget.Msg.GetError(),
 		"trash":  erase.Msg.GetError(),
 		"open":   open.Msg.GetError(),
 	} {
-		if got != v1.VaultsErrorCode_VAULTS_ERROR_CODE_NOT_FOUND {
+		if got != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 			t.Errorf("%s of an identity on no list was answered %v", what, got)
 		}
 	}
@@ -477,11 +477,11 @@ func TestAVaultGoesToTheTrashAndOffTheList(t *testing.T) {
 	f := onAList(t)
 
 	out, err := f.client.RemoveVault(t.Context(),
-		connect.NewRequest(&v1.RemoveVaultRequest{Id: string(f.second.ID), Trash: true}))
+		connect.NewRequest(&v1.RemoveVaultRequest{Id: string(f.second.ID), IsFolderTrashed: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.Msg.Error != nil {
+	if out.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("the vault was not removed: %v", out.Msg.GetError())
 	}
 	if got := f.bin.getTrashedPaths(); len(got) != 1 || got[0] != f.second.Path {
@@ -500,11 +500,11 @@ func TestAMachineWithNowhereToInsertWhatIsDeletedErasesNothing(t *testing.T) {
 	f.bin.refuse(machine.ErrNoTrash)
 
 	out, err := f.client.RemoveVault(t.Context(),
-		connect.NewRequest(&v1.RemoveVaultRequest{Id: string(f.second.ID), Trash: true}))
+		connect.NewRequest(&v1.RemoveVaultRequest{Id: string(f.second.ID), IsFolderTrashed: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := out.Msg.GetError(); got != v1.VaultsErrorCode_VAULTS_ERROR_CODE_NO_TRASH {
+	if got := out.Msg.GetError(); got != v1.ErrorCode_ERROR_CODE_NO_TRASH {
 		t.Errorf("a machine with no trash was answered %v", got)
 	}
 	onList(t, f.getList(t), string(f.second.ID))
@@ -524,7 +524,7 @@ func TestAnotherVaultIsInsertInTheWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.Msg.Error != nil {
+	if out.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("the vault was not current: %v", out.Msg.GetError())
 	}
 	if visibleVaults := f.getShownVaults(); len(visibleVaults) != 1 || visibleVaults[0].ID != f.second.ID {
@@ -542,7 +542,7 @@ func TestOpenVault_ErrorsWhilePageHasPendingQuestion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := out.Msg.GetError(); got != v1.VaultsErrorCode_VAULTS_ERROR_CODE_UNSAVED {
+	if got := out.Msg.GetError(); got != v1.ErrorCode_ERROR_CODE_UNSAVED {
 		t.Errorf("a page holding a question was answered %v", got)
 	}
 }
@@ -573,9 +573,9 @@ func TestAWindowThatIsGoingIsNotACodeAboutTheVault(t *testing.T) {
 func TestAPersonWhoClosedTheFolderDialogChoseNothing(t *testing.T) {
 	f := onAList(t)
 
-	out, err := f.client.ChooseFolder(t.Context(), connect.NewRequest(&v1.ChooseFolderRequest{
-		Title:      "Where are your notes?",
-		StartingAt: f.first.Path,
+	out, err := f.dialogs.ChooseFolder(t.Context(), connect.NewRequest(&v1.ChooseFolderRequest{
+		Title:       "Where are your notes?",
+		StartFolder: f.first.Path,
 	}))
 	if err != nil {
 		t.Fatalf("a dialog that was closed answered %v", err)
@@ -592,7 +592,7 @@ func TestChooseFolder_ReturnsChosenPath(t *testing.T) {
 	f := onAList(t)
 	f.dialog.pick, f.dialog.isChosen = f.second.Path, true
 
-	out, err := f.client.ChooseFolder(t.Context(), connect.NewRequest(&v1.ChooseFolderRequest{}))
+	out, err := f.dialogs.ChooseFolder(t.Context(), connect.NewRequest(&v1.ChooseFolderRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -607,8 +607,53 @@ func TestASecondFolderDialogIsRefusedWhileOneIsUp(t *testing.T) {
 	f := onAList(t)
 	f.dialog.fails = machine.ErrChoosing
 
-	_, err := f.client.ChooseFolder(t.Context(), connect.NewRequest(&v1.ChooseFolderRequest{}))
+	_, err := f.dialogs.ChooseFolder(t.Context(), connect.NewRequest(&v1.ChooseFolderRequest{}))
 	if got := connect.CodeOf(err); got != connect.CodeUnavailable {
 		t.Errorf("a second dialog answered %v, want %v", got, connect.CodeUnavailable)
 	}
+}
+
+func TestAWindowRequestIgnoresTheManagerAndTheVaultStaysOrdinary(t *testing.T) {
+	f := onAList(t)
+
+	out, err := f.client.AddVault(t.Context(), connect.NewRequest(&v1.AddVaultRequest{
+		Path: folderNamed(t, "claimed"), ManagedBy: "md.numen.tools.sync",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if out.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || out.Msg.GetVault().GetManagedBy() != "" {
+		t.Errorf("the added vault is %v, want one with no manager", out.Msg)
+	}
+	list, err := f.client.ListVaults(t.Context(), connect.NewRequest(&v1.ListVaultsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := onList(t, list.Msg, out.Msg.GetVault().GetId()).GetManagedBy(); got != "" {
+		t.Errorf("the vault on the list has the manager %q, want none", got)
+	}
+}
+
+func TestAnInstallationWithNoFolderDialogAnswersUnimplemented(t *testing.T) {
+	f := onAList(t)
+	mux := http.NewServeMux()
+	mux.Handle(numenv1connect.NewVaultsServiceHandler(NewHandler(f, nil, nil, nil, nil, nil)))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	dialogs := numenv1connect.NewFolderDialogServiceClient(server.Client(), server.URL)
+
+	_, err := dialogs.ChooseFolder(t.Context(), connect.NewRequest(&v1.ChooseFolderRequest{}))
+
+	if connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("the folder dialog answered %v, want %v", connect.CodeOf(err), connect.CodeUnimplemented)
+	}
+}
+
+// ChooseSaveFile answers the save dialog with the file a test chose, and keeps what was proposed.
+func (f *folders) ChooseSaveFile(_ context.Context, _, name string, _ []string) (string, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.proposed = name
+	return f.pick, f.isChosen, f.fails
 }

@@ -3,7 +3,7 @@ package index
 import (
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func saveTypedNote(t *testing.T, db *DB, vault domain.Vault, path, title string, kind domain.NoteType) {
@@ -52,7 +52,7 @@ func TestTheNotesOfATypeInOneVaultAreNotAnotherVaultsNotes(t *testing.T) {
 		{getFirstVault(), "sheets/animal.md"},
 		{getSecond(), "patterns/quasar.md"},
 	} {
-		found, err := db.NoteQueries().GetPathsOfType(t.Context(), target.vault.ID, formType)
+		found, err := db.NoteQueries().ListPathsOfType(t.Context(), target.vault.ID, formType)
 		if err != nil {
 			t.Fatal(err)
 		}

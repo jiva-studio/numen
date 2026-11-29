@@ -5,11 +5,12 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 // ErrNoNotePath is returned by a focus with no path.
@@ -17,15 +18,10 @@ var ErrNoNotePath = errors.New("note path is empty")
 
 type FocusNote struct {
 	queries noteport.NoteRefs
-	view    PlaceFocus
+	view    windowport.PlaceFocus
 }
 
-// PlaceFocus asks the window to show a place.
-type PlaceFocus interface {
-	FocusPlace(ctx context.Context, pos domain.Place) error
-}
-
-func NewFocusNote(queries noteport.NoteRefs, view PlaceFocus) *FocusNote {
+func NewFocusNote(queries noteport.NoteRefs, view windowport.PlaceFocus) *FocusNote {
 	return &FocusNote{queries: queries, view: view}
 }
 
@@ -33,7 +29,7 @@ func NewFocusNote(queries noteport.NoteRefs, view PlaceFocus) *FocusNote {
 // index returns edit.ErrNotExist.
 func (u *FocusNote) Execute(ctx context.Context, v domain.Vault, path string) (domain.NoteRef, error) {
 	if path == "" {
-		return domain.NoteRef{}, plugin.InvalidFocus(ErrNoNotePath)
+		return domain.NoteRef{}, plugin.CreateInvalidFocus(ErrNoNotePath)
 	}
 	found, err := u.queries.GetNotes(ctx, v.ID, []string{path})
 	if err != nil {

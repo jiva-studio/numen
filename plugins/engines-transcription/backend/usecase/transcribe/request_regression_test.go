@@ -7,14 +7,15 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
 )
 
 func TestTranscriptCreateOfAChangedRecordingStartsARun(t *testing.T) {
 	s := newRequestFixture(t)
 	s.putTranscript(t, true)
 	changed := lectureSound + " and a second half"
-	s.vault.File(lecture, changed)
-	s.texts.File(lecture, []byte(changed))
+	s.vault.WriteFile(lecture, changed)
+	s.texts.WriteFile(lecture, []byte(changed))
 
 	out := s.createTranscript(t, "Lectures", lecture)
 
@@ -27,7 +28,7 @@ func TestTranscriptCreateOfAChangedRecordingStartsARun(t *testing.T) {
 
 func TestTranscriptCreateOverAnotherPluginsWholeVersionStartsARun(t *testing.T) {
 	s := newRequestFixture(t)
-	other := s.texts.As("md.numen.other")
+	other := s.texts.UsePlugin("md.numen.other")
 	if err := host.WriteText(t.Context(), other.GetStore("md.numen.other"), "k.jsonl",
 		[]domain.TextSegment{{Text: "other words\n"}}); err != nil {
 		t.Fatal(err)
@@ -89,18 +90,18 @@ func TestTranscriptCreateWhenTheTaskEndsReturnsTheVersion(t *testing.T) {
 	letGo := sync.OnceFunc(func() { close(queue.let) })
 	t.Cleanup(letGo)
 	transcriber := NewTranscriber(vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		storesOf(s.store), textsOf(s.texts), queue, func(context.Context) (Recognizer, error) { return s.blocking, nil }, noReport)
+		storesOf(s.store), textsOf(s.texts), queue, func(context.Context) (ports.Recognizer, error) { return s.blocking, nil }, noReport)
 	t.Cleanup(transcriber.Close)
 	requests := NewRequests(transcriber, func(id domain.VaultID) Vault { return s.vault.With(id) })
 	first, err := requests.Create(t.Context(), "Lectures", lecture)
-	if err != nil || first.State != stateStarted {
+	if err != nil || first.State != StateStarted {
 		t.Fatalf("the first request returned %+v, %v, want started", first, err)
 	}
 	<-queue.ending
 
 	second, err := requests.Create(t.Context(), "Lectures", lecture)
 
-	if err != nil || second.State != stateDone || second.Version == "" {
+	if err != nil || second.State != StateDone || second.Version == "" {
 		t.Errorf("a request while the task ends returned %+v, %v, want done with the version", second, err)
 	}
 	letGo()

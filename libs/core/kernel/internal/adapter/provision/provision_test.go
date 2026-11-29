@@ -39,10 +39,16 @@ func newModelRequirement(address string, data []byte) manifest.DependencyRequire
 }
 
 type fakeProvisioner struct {
-	id    string
-	kind  manifest.DependencyKind
-	calls atomic.Int32
-	gate  chan struct{}
+	id       string
+	kind     manifest.DependencyKind
+	calls    atomic.Int32
+	resolves atomic.Int32
+	gate     chan struct{}
+}
+
+func (f *fakeProvisioner) Resolve(req manifest.DependencyRequirement) (plugin.ResolvedDependency, plugin.DependencyState, error) {
+	f.resolves.Add(1)
+	return plugin.ResolvedDependency{ID: req.ID, PrimaryPath: "/planned/" + req.ID}, plugin.DependencyStateMissing, nil
 }
 
 func (f *fakeProvisioner) CanProvision(req manifest.DependencyRequirement) bool {
@@ -66,7 +72,7 @@ func (f *fakeProvisioner) Provision(ctx context.Context, req manifest.Dependency
 func TestRegistry_RoutesRequirementByKind(t *testing.T) {
 	onnx := &fakeProvisioner{id: "onnxruntime", kind: manifest.DependencyKindRuntime}
 	models := &fakeProvisioner{kind: manifest.DependencyKindModel}
-	registry := NewRegistry(onnx, models)
+	registry := NewObservedRegistry(nil, onnx, models)
 
 	if _, err := registry.Provision(t.Context(), manifest.DependencyRequirement{ID: "onnxruntime", Kind: manifest.DependencyKindRuntime}, nil); err != nil {
 		t.Fatal(err)
@@ -88,7 +94,7 @@ func TestRegistry_RoutesRequirementByKind(t *testing.T) {
 
 func TestRegistry_ConcurrentRequestsShareOneRun(t *testing.T) {
 	provisioner := &fakeProvisioner{kind: manifest.DependencyKindModel, gate: make(chan struct{})}
-	registry := NewRegistry(provisioner)
+	registry := NewObservedRegistry(nil, provisioner)
 	req := manifest.DependencyRequirement{ID: "m", Kind: manifest.DependencyKindModel, Version: "1"}
 
 	const callers = 5
@@ -107,7 +113,7 @@ func TestRegistry_ConcurrentRequestsShareOneRun(t *testing.T) {
 		}()
 	}
 	started.Wait()
-	for !registry.flights.isRunning(getFlightKey(req)) {
+	for !registry.flights.isRunning(req.GetIdentity()) {
 		time.Sleep(time.Millisecond)
 	}
 	time.Sleep(50 * time.Millisecond)
@@ -333,7 +339,7 @@ func TestTheCacheFolderNamesKindIdVersionAndPlatform(t *testing.T) {
 
 func TestARunContinuesWhenEveryCallerStopsWaiting(t *testing.T) {
 	provisioner := &fakeProvisioner{kind: manifest.DependencyKindModel, gate: make(chan struct{})}
-	registry := NewRegistry(provisioner)
+	registry := NewObservedRegistry(nil, provisioner)
 	req := manifest.DependencyRequirement{ID: "m", Kind: manifest.DependencyKindModel}
 	ctx, cancel := context.WithCancel(t.Context())
 	errs := make(chan error, 1)
@@ -341,19 +347,19 @@ func TestARunContinuesWhenEveryCallerStopsWaiting(t *testing.T) {
 		_, err := registry.Provision(ctx, req, nil)
 		errs <- err
 	}()
-	for !registry.flights.isRunning(getFlightKey(req)) {
+	for !registry.flights.isRunning(req.GetIdentity()) {
 		time.Sleep(time.Millisecond)
 	}
 	cancel()
 	if err := <-errs; !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want canceled", err)
 	}
-	if !registry.flights.isRunning(getFlightKey(req)) {
+	if !registry.flights.isRunning(req.GetIdentity()) {
 		t.Fatal("the run ended when its only caller left")
 	}
 
 	close(provisioner.gate)
-	for registry.flights.isRunning(getFlightKey(req)) {
+	for registry.flights.isRunning(req.GetIdentity()) {
 		time.Sleep(time.Millisecond)
 	}
 	if got := provisioner.calls.Load(); got != 1 {
@@ -364,4 +370,11 @@ func TestARunContinuesWhenEveryCallerStopsWaiting(t *testing.T) {
 	if err != nil || resolved.ID != "m" {
 		t.Errorf("a caller after the run got %+v, %v, want the dependency", resolved, err)
 	}
+}
+
+func (g *flightGroup) isRunning(key string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	_, ok := g.flights[key]
+	return ok
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
@@ -49,13 +50,13 @@ func TestTheIndexSourceSatisfiesTheSourceContract(t *testing.T) {
 		}
 		writeIndex(t, path, manifests)
 		return indexsource.New([]string{path}, nil)
-	}, catalogtest.AvailableEntries())
+	}, catalogtest.ListAvailableEntries())
 }
 
 func TestTheFirstIndexThatExistsIsRead(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
-	entries := catalogtest.AvailableEntries()
+	entries := catalogtest.ListAvailableEntries()
 	second := filepath.Join(dir, "second.json")
 	writeIndex(t, second, []map[string]any{manifestOf(entries[0])})
 
@@ -71,7 +72,7 @@ func TestTheFirstIndexThatExistsIsRead(t *testing.T) {
 
 func TestWithoutAnIndexTheManifestsOfTheFallbackFoldersAreRead(t *testing.T) {
 	dir := t.TempDir()
-	entries := catalogtest.AvailableEntries()
+	entries := catalogtest.ListAvailableEntries()
 	for _, entry := range entries {
 		folder := filepath.Join(dir, entry.ID)
 		if err := os.MkdirAll(folder, 0o755); err != nil {
@@ -103,7 +104,7 @@ func TestWithNeitherAnIndexNorFoldersNothingIsListed(t *testing.T) {
 
 func TestAnInvalidManifestIsReportedAndDoesNotHideTheOthers(t *testing.T) {
 	path := filepath.Join(t.TempDir(), indexsource.FileName)
-	entry := catalogtest.AvailableEntries()[0]
+	entry := catalogtest.ListAvailableEntries()[0]
 	writeIndex(t, path, []map[string]any{{"id": "org.example.broken"}, manifestOf(entry)})
 	src := indexsource.New([]string{path}, nil)
 
@@ -139,8 +140,8 @@ func TestAnIndexThatIsNotJSONIsAnError(t *testing.T) {
 
 	// Directory as index path causes os.ReadFile error != ErrNotExist
 	dirSource := indexsource.New([]string{dir}, nil)
-	if _, dirErr := dirSource.List(t.Context()); dirErr == nil {
-		t.Error("expected error when index path is a directory")
+	if _, dirErr := dirSource.List(t.Context()); dirErr == nil || !strings.Contains(dirErr.Error(), "read the plugin index:") || errors.Unwrap(dirErr) == nil {
+		t.Errorf("expected wrapped read error when index path is a directory, got %v", dirErr)
 	}
 
 	// Fallback folders with multiple invalid plugins

@@ -2,15 +2,14 @@ package container
 
 import "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 
-// VaultUseCases covers the operations on the vaults an installation holds, and the vault's own tree.
-type VaultUseCases struct {
-	Change     VaultChanging
-	Tree       vault.Tree
-	RecordOpen vault.RecordOpen
+// vaultUseCases covers the operations on the vaults an installation holds, and the vault's own tree.
+type vaultUseCases struct {
+	Change vaultListUseCases
+	Tree   vault.Tree
 }
 
-// VaultChanging changes the list of vaults and the vaults on it.
-type VaultChanging struct {
+// vaultListUseCases groups the use cases that add, rename, remove, unregister and erase a vault.
+type vaultListUseCases struct {
 	Add        vault.Add
 	Rename     vault.Rename
 	Remove     vault.Remove

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { asFailure, asValue, isUnsavedBuffersError } from '@numen/plugin-sdk'
 import { openNotes } from './notes'
-import type { NoteResult, Notes } from '../../lib/buffer/types'
+import type { NoteResult } from '../../lib/buffer/noteResult'
+import type { Notes } from '../../lib/buffer/types'
 
 describe('openNotes for flashcards studio', () => {
   it('opens note and loads body asynchronously', async () => {
@@ -245,7 +246,7 @@ describe('openNotes for flashcards studio', () => {
     await store.flush()
 
     expect(store.getOpenNote('tab-1').state).toBe('stale')
-    expect(store.stale('tab-1')).not.toBeNull()
+    expect(store.findConflict('tab-1')).not.toBeNull()
 
     // With an out-of-date buffer, close leaves the tab open
     const closedWhileStale = await store.close('tab-1')

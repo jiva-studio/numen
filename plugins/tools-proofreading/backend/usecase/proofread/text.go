@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/domain/numbered"
+	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/domain/settings"
 )
 
 // textResult is what proofreading a request came to.
@@ -17,7 +18,7 @@ type textResult struct {
 
 func getScanDistance(maxDistance float64) float64 {
 	if maxDistance <= 0 {
-		return numbered.MaxEditDistance
+		return settings.DefaultMaxEditDistance
 	}
 	return maxDistance
 }
@@ -64,7 +65,7 @@ func proofreadSpeech(
 
 	about := numbered.DescribeSpeech(cues)
 
-	main := setContext(numbered.SpeechBatches(window, size, overlap), about)
+	main := setContext(numbered.BuildSpeechBatches(window, size, overlap), about)
 	answers, err := askBatches(ctx, ask, numbered.SpeechInstruction, main, 0)
 	if err != nil {
 		return textResult{}, err

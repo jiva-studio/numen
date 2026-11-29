@@ -29,8 +29,8 @@ var (
 
 // listenedPlugins is what the listeners read of the set of plugins.
 type listenedPlugins interface {
-	view() (setView, func())
-	getKnownPlugin(pluginID string) (manifest.Discovered, bool)
+	getView() (setView, func())
+	getKnownPlugin(pluginID string) (manifest.DiscoveredPlugin, bool)
 	getName(pluginID string) string
 	listIDs() []string
 }
@@ -75,14 +75,14 @@ type listenerBinding struct {
 	proxy *portproxy.Proxy
 }
 
-func (l *Listeners) getBindablePlugin(pluginID string) (manifest.Discovered, map[string]any, bool) {
-	v, release := l.set.view()
+func (l *Listeners) getBindablePlugin(pluginID string) (manifest.DiscoveredPlugin, map[string]any, bool) {
+	v, release := l.set.getView()
 	defer release()
 	p, ok := v.get(pluginID)
 	if !ok || l.mode.IsClosed() || l.mode.IsSafeMode() || !v.isEnabled(pluginID) {
-		return manifest.Discovered{}, nil, false
+		return manifest.DiscoveredPlugin{}, nil, false
 	}
-	return p, v.settings(pluginID), true
+	return p, v.getSettings(pluginID), true
 }
 
 func (l *Listeners) getWantedPorts(pluginID string) (map[string]int, error) {
@@ -298,7 +298,7 @@ func (l *Listeners) closeAll() {
 func (l *Listeners) createTarget(pluginID, name string) portproxy.Target {
 	return func(ctx context.Context) (string, func(), error) {
 		holder := plugindomain.Holder{Who: plugindomain.WhoListeners, Why: "forward a connection to " + name}
-		endpoint, err := l.activator.EnsureActive(ctx, pluginID, holder)
+		endpoint, err := l.activator.EnsureActive(withoutProvisioning(ctx), pluginID, holder)
 		isReported := l.failures.MarkTargetResult(pluginID, err)
 		if err != nil {
 			err = fmt.Errorf("activate plugin %s for listener %s: %w", pluginID, name, err)

@@ -13,8 +13,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
@@ -163,7 +163,7 @@ func readRange(file io.ReadSeeker, path string, start, length int) (ReadResult, 
 	}
 	raw = raw[:read]
 
-	start, raw = text.WholeCharacters(start, raw, out.Whole)
+	start, raw = text.TrimToWholeCharacters(start, raw, out.Whole)
 	out.Start = start
 	if !utf8.Valid(raw) {
 		out.Outcome = NotText

@@ -2,12 +2,7 @@
  * The keys of the plugins as the window handles them: a key event is matched against the keybindings
  * of the registry, and the command of the winner is run over the note in front.
  */
-import {
-  isSharedCommand,
-  type CommandNote,
-  type CommandTarget,
-  type Caught,
-} from '@numen/plugin-sdk'
+import { isSharedCommand, type CommandNote, type CommandTarget } from '@numen/plugin-sdk'
 import { APP_COMMAND_OWNER, getCommandOwner } from '../commandId'
 import type { Keybinding, KeybindingRegistry } from '../keybindings'
 import { type WhenValues, getWhenValues } from '../when'
@@ -33,11 +28,11 @@ export interface ShortcutParts {
 
 function getContext(deps: HostDeps, target: CommandTarget | undefined): WhenValues {
   return (
-    deps.getSlotWhenValues?.(target) ??
+    deps.slots.getSlotWhenValues(target) ??
     getWhenValues({
-      window: deps.getWindowValues?.(),
+      window: deps.commands.getWindowValues(),
       target,
-      contentTypes: deps.getContentTypes?.() ?? {},
+      contentTypes: deps.commands.getContentTypes(),
     })
   )
 }
@@ -62,14 +57,16 @@ export function createShortcutHandler(parts: ShortcutParts) {
     const canRun = (binding: Keybinding): boolean => {
       if (getCommandOwner(binding.command) === APP_COMMAND_OWNER) return true
       if (isSharedCommand(binding.command)) {
-        return (deps.getHandlerDeclarations?.() ?? []).some(
+        return (deps.commands.getHandlerDeclarations() ?? []).some(
           (one) => one.command === binding.command,
         )
       }
       const command = available.get(binding.command)
       if (!command) return false
       if (target === undefined) return true
-      return deps.whenReader.getCondition(command.declaration.when)?.evaluate(context) ?? false
+      return (
+        deps.commands.whenReader.getCondition(command.declaration.when)?.evaluate(context) ?? false
+      )
     }
     const binding = keybindings.match(event, context, canRun)
     if (!binding) return false
@@ -81,7 +78,7 @@ export function createShortcutHandler(parts: ShortcutParts) {
     const pluginId = available.get(binding.command)?.declaration.pluginId ?? binding.owner
     getNote()
       .then((note) => parts.executeCommand(binding.command, note, { values: binding.values }))
-      .catch((error: Caught) => reportError(deps, pluginId, error))
+      .catch((error: unknown) => reportError(deps, pluginId, error))
     return true
   }
 }

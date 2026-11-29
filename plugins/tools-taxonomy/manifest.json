@@ -1,0 +1,70 @@
+{
+  "id": "md.numen.tools.taxonomy",
+  "name": "Taxonomy",
+  "version": "2026.11.12",
+  "protocol": 1,
+  "description": "Reads and sets the tags of notes in their frontmatter, finds notes by tag in queries and lists the tags for agents",
+  "capabilities": ["tools"],
+  "targets": ["desktop.editor"],
+  "activationEvents": ["onFilesChanged:text/markdown"],
+  "contributes": {
+    "category": "tools",
+    "commands": [
+      { "id": "tags.set", "title": "Set tags", "icon": "tag", "when": "target.isNote" },
+      {
+        "id": "tags.delete",
+        "title": "Delete tag",
+        "icon": "trash-2",
+        "when": "window.isVaultOpen",
+        "answers": {
+          "keeps": "Keep the tag",
+          "retainedNotice": "No note changes",
+          "action": "Delete the tag",
+          "detail": "Removed from"
+        }
+      }
+    ],
+    "slots": [
+      { "slot": "fileTree.rowEnd", "view": "file-tags", "title": "Tags" },
+      { "slot": "plexGraph.nodeBelow", "view": "plex-tags", "title": "Tags", "order": 20 },
+      {
+        "slot": "fileTree.context",
+        "command": "tags.set",
+        "group": "2-edit",
+        "order": 15,
+        "when": "target.isNote"
+      },
+      { "slot": "plexGraph.context", "command": "tags.set", "group": "3-plex", "order": 50 }
+    ],
+    "searchFunctions": {
+      "version": 1,
+      "functions": [
+        {
+          "name": "hasTag",
+          "args": [{ "name": "tag", "type": "string" }],
+          "level": "document",
+          "description": "notes with the tag or a tag nested under it in the frontmatter key tags, compared without case; a leading # is dropped",
+          "example": "hasTag(\"Projects\") && meaning(\"deadline\")"
+        },
+        {
+          "name": "hasTagExactly",
+          "args": [{ "name": "tag", "type": "string" }],
+          "level": "document",
+          "description": "notes with the tag itself in the frontmatter key tags, not only a tag nested under it, compared without case; a leading # is dropped",
+          "example": "hasTagExactly(\"Projects\") && kind == \"note\""
+        },
+        {
+          "name": "hasAnyTag",
+          "args": [],
+          "level": "document",
+          "description": "notes with at least one tag in the frontmatter key tags",
+          "example": "!hasAnyTag() && kind == \"note\""
+        }
+      ]
+    }
+  },
+  "permissions": ["vault:read", "vault:write"],
+  "services": ["md.numen.tools.taxonomy"],
+  "backend": { "entrypoint": "bin/tools-taxonomy" },
+  "frontend": {}
+}

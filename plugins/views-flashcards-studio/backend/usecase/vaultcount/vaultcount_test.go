@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/vaultcount"
 )
 
@@ -21,17 +23,17 @@ type indexer struct {
 func (i indexer) EnsureIndexed(context.Context) (host.IndexState, error) { return i.state, i.err }
 
 type counter struct {
-	counts flashcards.CardsDue
+	counts review.CardsDue
 	err    error
 }
 
-func (c counter) Execute(context.Context, domain.Vault) (flashcards.CardsDue, error) {
+func (c counter) Execute(context.Context, domain.Vault) (review.CardsDue, error) {
 	return c.counts, c.err
 }
 
 func TestCountReportsAVaultStillBeingIndexedWithoutCountingIt(t *testing.T) {
 	got := vaultcount.Count(t.Context(), indexer{state: host.IndexState{Status: host.Indexing}}, counter{err: errors.New("unreached")}, domain.Vault{ID: "a"})
-	if !got.IsIndexing || got.Unread != "" {
+	if !got.IsIndexing || got.Unread != "" || got.Counts.ReviewCards != 0 || got.Counts.Due != 0 || got.Counts.New != 0 {
 		t.Errorf("a vault being indexed came back as %+v", got)
 	}
 }
@@ -52,7 +54,7 @@ func TestCountReturnsTheUnreadReason(t *testing.T) {
 
 func TestCountCarriesTheCountOfAnIndexedVault(t *testing.T) {
 	ready := indexer{state: host.IndexState{Status: host.Indexed}}
-	got := vaultcount.Count(t.Context(), ready, counter{counts: flashcards.CardsDue{Due: 3}}, domain.Vault{ID: "a"})
+	got := vaultcount.Count(t.Context(), ready, counter{counts: review.CardsDue{Due: 3}}, domain.Vault{ID: "a"})
 	if got.Counts.Due != 3 || got.Unread != "" || got.IsIndexing || got.Vault.ID != "a" {
 		t.Errorf("an indexed vault came back as %+v", got)
 	}
@@ -70,6 +72,44 @@ func TestStartCountsEveryVaultAndThenCloses(t *testing.T) {
 	slices.Sort(seen)
 	if !slices.Equal(seen, []string{"a", "b", "c", "d", "e", "f", "g"}) {
 		t.Errorf("counted %v", seen)
+	}
+}
+
+func TestStartBoundsConcurrencyToFour(t *testing.T) {
+	var vaults []domain.Vault
+	for _, id := range []domain.VaultID{"a", "b", "c", "d", "e"} {
+		vaults = append(vaults, domain.Vault{ID: id})
+	}
+	var inFlight atomic.Int32
+	var maxInFlight atomic.Int32
+	fourEntered := make(chan struct{})
+	release := make(chan struct{})
+	var closeOnce sync.Once
+
+	counted := vaultcount.Start(t.Context(), vaults, func(_ context.Context, v domain.Vault) string {
+		cur := inFlight.Add(1)
+		for {
+			prev := maxInFlight.Load()
+			if cur <= prev || maxInFlight.CompareAndSwap(prev, cur) {
+				break
+			}
+		}
+		if cur == 4 {
+			closeOnce.Do(func() { close(fourEntered) })
+		}
+		<-release
+		inFlight.Add(-1)
+		return string(v.ID)
+	})
+	<-fourEntered
+	if got := inFlight.Load(); got != 4 {
+		t.Fatalf("inFlight when fourth worker entered = %d, want 4", got)
+	}
+	close(release)
+	for range counted {
+	}
+	if got := maxInFlight.Load(); got != 4 {
+		t.Fatalf("maxInFlight = %d, want 4", got)
 	}
 }
 

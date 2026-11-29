@@ -1,42 +1,31 @@
 /**
  * Every setting as the vault holds it, with the value a control requested shown from the request
- * until the vault reads it back; and settings written at their current position, one batch at a
- * time.
+ * until the vault answers its write; and settings written at their current position, one batch at a
+ * time. An answer of the vault, a read or a write, is shown only where its version is not older than
+ * one already shown.
  */
 import { ref, shallowRef } from 'vue'
 import { formatError } from '@/shared/api/errors'
 import { createEmitter } from '@/shared/lib/emitter'
-import type { JsonObject, JsonValue } from '@/shared/api/json'
+import type { JsonValue } from '@/shared/api/json'
 import { createRemoteValues } from './remoteValues'
 import type {
   Configuration,
   PluginInfo,
+  PluginSettingGroupInfo,
   PluginSettingInfo,
   SettingEdit,
 } from '../lib/configuration'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { write } from '../lib/write'
-import { getSettings, updateSettings } from '../api/settings'
+import type { SettingsApi, SettingsWritten } from '../api/settings'
 import { getSettingAt } from '../lib/settingAt'
+import { getValuesOfFile } from '../lib/valuesOfFile'
 
 /** Every label shown in the window. */
 export interface Words {
   readonly unturned: string
   readonly unreadSettings: string
-}
-
-const withSettingAt = (
-  settings: JsonValue | undefined,
-  at: readonly string[],
-  value: JsonValue,
-): JsonValue => {
-  const [step, ...rest] = at
-  if (step === undefined) return value
-  const base: JsonObject =
-    typeof settings === 'object' && settings !== null && !Array.isArray(settings)
-      ? (settings as JsonObject)
-      : {}
-  return { ...base, [step]: withSettingAt(base[step], rest, value) }
 }
 
 const PATH_JOIN = '\u0000'
@@ -72,9 +61,12 @@ const getDeclaredDefault = (
   return plugin?.settings.find((one) => one.key === key[0])?.default
 }
 
-const askVault = async (): Promise<Configuration | undefined> => {
+/** The calls the settings are read and written through. */
+export type SettingsStoreApi = Pick<SettingsApi, 'getSettings' | 'updateSettings'>
+
+const askVault = async (api: SettingsStoreApi): Promise<Configuration | undefined> => {
   try {
-    return await getSettings()
+    return await api.getSettings()
   } catch {
     return undefined
   }
@@ -88,56 +80,78 @@ const parseSettingsText = (text: string): JsonValue | undefined => {
   }
 }
 
-const readVault = async (words: Words, say: MessageWriter) => {
-  const answer = await askVault()
-  if (answer === undefined) return undefined
-  const file = parseSettingsText(answer.written)
-  if (file === undefined) {
-    say(words.unreadSettings, 'error')
-    return undefined
-  }
-  return { answer, file }
-}
+const createAppDeclared = () => ({
+  app: shallowRef<readonly PluginSettingInfo[]>([]),
+  appGroups: shallowRef<readonly PluginSettingGroupInfo[]>([]),
+})
 
-export function createSettingsStore(words: Words, say: MessageWriter) {
+export function createSettingsStore(api: SettingsStoreApi, words: Words, say: MessageWriter) {
   /** Every setting currently. It holds nothing until the vault has answered. */
   const target = shallowRef<JsonValue>({})
 
   /** The file the settings stand in. */
   const path = ref('')
   const plugins = shallowRef<readonly PluginInfo[]>([])
-  const app = shallowRef<readonly PluginSettingInfo[]>([])
+  const { app, appGroups } = createAppDeclared()
 
-  const requested = createRemoteValues<SettingEdit>((values) =>
-    updateSettings([...values.values()]),
+  /** Whether a read has declared the settings and the file they stand in. */
+  let hasDeclarations = false
+
+  const remoteValues = createRemoteValues<SettingEdit, SettingsWritten>(
+    (values) => api.updateSettings([...values.values()]),
+    (answer) => {
+      const file = parseSettingsText(answer.written)
+      if (file === undefined) {
+        say(words.unreadSettings, 'error')
+        return
+      }
+      target.value = file
+      const values = getValuesOfFile(file, app.value, plugins.value)
+      app.value = values.app
+      plugins.value = values.plugins
+    },
   )
 
-  /** The settings values, requested once the window is up and after every write. */
-  const start = async (): Promise<void> => {
-    const pendingRead = requested.beginRead()
-    const read = await readVault(words, say)
-    if (read === undefined) return
-    const { answer } = read
-    requested.takeRead(pendingRead, () => {
-      target.value = read.file
+  const applySettings = (answer: Configuration, file: JsonValue) => {
+    const isTaken = remoteValues.takeAnswer(answer.version, () => {
+      target.value = file
       path.value = answer.path
       plugins.value = answer.plugins ?? []
       app.value = answer.app ?? []
+      hasDeclarations = true
     })
+    if (isTaken || !hasDeclarations) appGroups.value = answer.appGroups ?? []
+    if (isTaken || hasDeclarations) return
+    // An older read still declares the settings the window has not seen; their values come from
+    // the newer file already shown.
+    const values = getValuesOfFile(target.value, answer.app ?? [], answer.plugins ?? [])
+    path.value = answer.path
+    plugins.value = values.plugins
+    app.value = values.app
+    hasDeclarations = true
   }
 
-  const getSetting = (path: readonly string[]): JsonValue | undefined => {
-    const edit = requested.getRequestedValue(getPathKey(path))?.value
-    const value = (edit && parseEditValue(edit)) ?? getSettingAt(target.value, path)
-    return value !== undefined ? value : getDeclaredDefault(app.value, plugins.value, path)
+  const start = async (): Promise<void> => {
+    const answer = await api.getSettings()
+    const file = parseSettingsText(answer.written)
+    if (file === undefined) throw new Error(words.unreadSettings)
+    applySettings(answer, file)
   }
 
-  /** Whether a value requested at a path has not been read back yet, its write in flight or done. */
+  const refresh = async (): Promise<void> => {
+    const answer = await askVault(api)
+    if (answer === undefined) return
+    const file = parseSettingsText(answer.written)
+    if (file === undefined) say(words.unreadSettings, 'error')
+    else applySettings(answer, file)
+  }
+
+  /** Whether a value requested at a path has not been answered by the vault yet. */
   const isRequested = (path: readonly string[]): boolean =>
-    requested.getRequestedValue(getPathKey(path)) !== undefined
+    remoteValues.getRequestedValue(getPathKey(path)) !== undefined
 
   /** Whether the write of a setting is in flight. */
-  const isPending = (path: readonly string[]): boolean => requested.isPending(getPathKey(path))
+  const isPending = (path: readonly string[]): boolean => remoteValues.isPending(getPathKey(path))
 
   /**
    * A setting as the vault answered it: the last read, and each value written since from the
@@ -148,20 +162,20 @@ export function createSettingsStore(words: Words, say: MessageWriter) {
     return value !== undefined ? value : getDeclaredDefault(app.value, plugins.value, path)
   }
 
+  const getSetting = (path: readonly string[]): JsonValue | undefined => {
+    const edit = remoteValues.getRequestedValue(getPathKey(path))?.value
+    return (edit && parseEditValue(edit)) ?? getCommittedSetting(path)
+  }
+
   const writeSettings = async (edits: readonly SettingEdit[]): Promise<void> => {
     if (edits.length === 0) return
     say('')
 
     try {
-      await requested.requestWrite(new Map(edits.map((one) => [getPathKey(one.at), one])))
-      for (const one of edits) {
-        const value = parseEditValue(one)
-        if (value !== undefined) target.value = withSettingAt(target.value, one.at, value)
-      }
+      await remoteValues.requestWrite(new Map(edits.map((one) => [getPathKey(one.at), one])))
     } catch (caughtError) {
       say(`${words.unturned} ${formatError(caughtError)}`, 'error')
     }
-    await start()
   }
 
   /** One setting written, by what is to stand there. */
@@ -170,9 +184,10 @@ export function createSettingsStore(words: Words, say: MessageWriter) {
 
   return {
     start,
+    refresh,
     /** The batches of the stream of changes of the settings, emitted as the window follows them. */
     changes: createEmitter<readonly SettingEdit[]>(),
-    state: { target, path, plugins, app },
+    state: { target, path, plugins, app, appGroups },
     read: { getSetting, getCommittedSetting, isPending, isRequested },
     write: { writeSettings, writeSetting },
   }

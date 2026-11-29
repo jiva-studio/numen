@@ -15,21 +15,22 @@
   "dependencies": {
     "@numen/core-client": "*",
     "@numen/plugin-loader": "*",
-    "@numen/workbench": "*",
+    "@numen/result": "*",
     "@numen/ui": "*",
-    "vue": "^3.5.44"
+    "@numen/workbench": "*",
+    "vue": "^3.5.45"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^6.0.10",
+    "@vitejs/plugin-vue": "^6.0.11",
     "@vitest/coverage-v8": "^5.0.3",
     "@vue/test-utils": "^2.4.6",
     "eslint": "^10.14.0",
     "eslint-import-resolver-typescript": "^4.4.5",
-    "eslint-plugin-boundaries": "^7.4.0",
-    "jsdom": "^30.1.3",
+    "eslint-plugin-boundaries": "^7.4.2",
+    "jsdom": "^31.0.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.72.1",
-    "vite": "^8.3.5",
+    "typescript-eslint": "^8.72.2",
+    "vite": "^8.3.8",
     "vitest": "^5.0.3",
     "vue-tsc": "^3.3.14"
   }

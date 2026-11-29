@@ -4,9 +4,10 @@
 // 	protoc        (unknown)
 // source: llm/llm.proto
 
-// The operations of language models: llm.complete, llm.chat, llm.embed and llm.profile carry these
-// messages as their payloads and frames; llm.models and llm.reasoning are option lists of row fields and
-// carry numen.v1.OptionsRequest and numen.v1.Options.
+// The operations of language models: llm.complete, llm.chat, llm.embed and llm.profile carry these messages as
+// their payloads and frames; llm.rerank carries numen.rerank.RerankRequest and numen.rerank.RerankResult of
+// libs/shared/rerank; llm.models and llm.reasoning are option lists of row fields and carry
+// numen.v1.OptionsRequest and numen.v1.Options.
 
 package llm
 

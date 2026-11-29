@@ -3,104 +3,174 @@ package container
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/operationresult"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugincommand"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
+
 	searchusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
+
+	searchqueryusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// cliRun is what the parts of one run of the command line share: the installation, the one list of tasks
-// the plugin work of the run reports into, the lock of the models, and what Close closes.
+// cliRun is what the parts of one run of the command line share: the one list of tasks the plugin work of
+// the run reports into, and what Close closes.
 type cliRun struct {
-	c       Config
 	tasks   *run.Tasks
-	models  *run.Lock
 	closers []func() error
 }
 
 // OpenCLI returns the session of one run of the command line over the installation c describes. It opens
 // nothing: each command opens what it works over, and Close closes it.
-func OpenCLI(c Config) cli.Session {
-	r := &cliRun{c: c, tasks: run.NewTasks(), models: &run.Lock{}}
-	return cli.Session{
-		OpenVaults: func() (cli.Vaults, error) { return openCLIVaults(r.c) },
-		OpenIndexed: func(ctx context.Context, options cli.IndexOptions) (cli.Indexed, error) {
-			return openCLIIndexed(r, ctx, options)
+func OpenCLI(c Config, exec *PluginExecution, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources) cli.Session {
+	exec = getPluginExecution(exec)
+	endpoints = getPluginEndpoints(endpoints)
+	r := &cliRun{tasks: run.NewTasks()}
+	return cli.NewSession(
+		func() (cli.Vaults, error) {
+			_, _, v := buildVaultSearch(c, exec, prefs, res, nil)
+			return openCLIVaults(v)
 		},
-		GetPluginCommands: func() cli.PluginCommands { return getCLIPluginCommands(r) },
-		Close:             func() ([]string, error) { return closeCLI(r) },
-	}
+		func(ctx context.Context, options cli.IndexOptions) (cli.IndexRun, error) {
+			config := c
+			config.ShouldRebuildIndex = options.Rebuild
+			install := newPluginInstall(config, prefs, endpoints, res)
+			settingsDeps, plan, vaultDeps := buildVaultSearch(config, exec, prefs, res, nil)
+			ports, db, err := config.openRegistryIndex(res, ctx)
+			if err != nil {
+				return cli.IndexRun{}, err
+			}
+			index := newCLIIndex(r, db, options.ErrorHandler, newCLIPluginWork(install, exec, r))
+			index.source = newSourceBinding(exec, config.SafeMode, install.Endpoints, res)
+			index.workers = config.machine.ResolvedCompute.Workers
+			prepare := newCLIPreparations(index, install, exec, settingsDeps, plan, vaultDeps)
+			return newCLIIndexed(ports, db, vaultDeps, prepare, run.NewConnectionNoticeTasks(r.tasks).Execute), nil
+		},
+		func() cli.PluginCommands {
+			install := newPluginInstall(c, prefs, endpoints, res)
+			settingsDeps, plan, vaultDeps := buildVaultSearch(c, exec, prefs, res, nil)
+			commands := newPluginCommands(getWhenConfig(settingsDeps, exec.Runtime.Listing), vaultDeps, exec, nil)
+			plugins := getRunningExecution(exec, c.SafeMode).Runtime.Listing
+			return getCLIPluginCommands(commands, newCLIPluginWork(install, exec, r), plugins, plan.ChunkPolicy, vaultDeps)
+		},
+		func() ([]string, error) { return closeCLI(r) },
+	)
 }
 
-func openCLIVaults(c Config) (cli.Vaults, error) {
-	a := plugins(c)
-	ports, err := c.registry()
+func openCLIVaults(vaultDeps vaultParts) (cli.Vaults, error) {
+	ports, err := openVaultRegistry(vaultDeps.RegistryPath)
 	if err != nil {
 		return cli.Vaults{}, err
 	}
-	find := registry.NewFind(ports.Lookup).Execute
 	return cli.Vaults{
-		Add:        vault.NewAdd(vaultIdentity(a.vault), ports.Vaults, ports.Lookup, ports.Saver, c.Clock()),
-		Known:      registry.NewGetKnownVaults(ports.Vaults, ports.Last, vaultReaders(a.vault)),
-		RecordOpen: vault.NewRecordOpenByName(find, vault.NewRecordOpen(ports.Recorder)),
+		Add:        newAddVault(createVaultIdentity(vaultDeps.Options), vaultDeps.Clock, ports),
+		Known:      registry.NewGetKnownVaults(ports.Vaults, ports.Last, vaultDeps.Readers),
+		RecordOpen: vault.NewRecordOpenByName(ports.Lookup, vault.NewRecordOpen(ports.Recorder)),
 	}, nil
 }
 
-func openCLIIndexed(r *cliRun, ctx context.Context, options cli.IndexOptions) (cli.Indexed, error) {
-	c := r.c
-	c.ShouldRebuildIndex = options.Rebuild
-	a := plugins(c)
-	ports, err := c.registry()
-	if err != nil {
-		return cli.Indexed{}, err
+type cliPluginWork func(vaultParts, *vaultIndex, domain.Vault) (*run.PluginWork, error)
+
+func newCLIPluginWork(install pluginInstall, exec *PluginExecution, r *cliRun) cliPluginWork {
+	return func(vaultDeps vaultParts, db *vaultIndex, v domain.Vault) (*run.PluginWork, error) {
+		exec.Runtime.pluginBinding.SetVaultPath(v.Path)
+		if err := installCurrentVault(install, vaultDeps, db, v); err != nil {
+			return nil, err
+		}
+		work := openPluginWork(install, exec, r.tasks)
+		setPluginTexts(install.Endpoints.Lender, vaultDeps.TextVersions)
+		return work, nil
+
 	}
-	db, err := openIndex(a.vault, ctx)
-	if err != nil {
-		return cli.Indexed{}, err
-	}
+}
+
+type cliIndex struct {
+	source   sourcebridge.Binding
+	workers  int
+	openWork cliPluginWork
+	closers  *[]func() error
+	db       *vaultIndex
+	report   window.ErrorHandler
+}
+
+func newCLIIndex(r *cliRun, db *vaultIndex, report window.ErrorHandler, openWork cliPluginWork) cliIndex {
 	r.closers = append(r.closers, db.Close)
-	find := registry.NewFind(ports.Lookup).Execute
-	unregister := vault.NewUnregister(ports.Vaults, ports.Remover, db.Vaults())
+	return cliIndex{
+		db: db, report: report, openWork: openWork,
+		closers: &r.closers,
+	}
+}
+
+type cliPreparations struct {
+	scan   func(context.Context, domain.Vault) (indexing.ReadWholeVault, error)
+	search func(context.Context, domain.Vault) (searchusecase.Search, error)
+	query  func(context.Context, domain.Vault, connection.ReportSetAside) (*searchqueryusecase.FindSearchResults, error)
+}
+
+func newCLIPreparations(index cliIndex, install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, plan vaultIndexPlan, vaultDeps vaultParts) cliPreparations {
+	plugins := getRunningExecution(exec, install.SafeMode).Runtime.Listing
+	db := index.db
 	prepareScan := func(ctx context.Context, v domain.Vault) (indexing.ReadWholeVault, error) {
-		return prepareCLIScan(r, c, db, ctx, v)
+		ranking, storage := openIndexedVault(plan, vaultDeps, db, plugins)
+		return prepareCLIScan(index, ctx, v, ranking, storage)
 	}
 	prepareSearch := func(ctx context.Context, v domain.Vault) (searchusecase.Search, error) {
-		return prepareCLISearch(r, c, db, options.ErrorHandler, ctx, v)
+		ranking, storage := openIndexedVault(plan, vaultDeps, db, plugins)
+		return prepareCLISearch(index, ctx, v, ranking, storage)
 	}
-	return cli.Indexed{
-		Rename:     vault.NewRenameByName(find, vault.NewRename(ports.Vaults, ports.Saver, db.Vaults())),
-		Unregister: vault.NewUnregisterByName(find, unregister),
-		Erase:      vault.NewEraseByName(find, vault.NewErase(vaultIdentity(a.vault), vaultTrash(a.vault), unregister)),
-		Scan: cli.Scan{
-			Scan: indexing.NewScanVault(indexing.NewReadWholeVaultByName(find, prepareScan), db.NoteQueries()),
-			Now:  c.Clock().Now,
-		},
-		Search:   cli.Search{Search: searchusecase.NewByName(find, prepareSearch)},
-		Links:    query.NewShowLinksByName(find, Queries(db).Refer.Links),
-		Problems: vault.NewGetProblemsByName(find, getProblems(a.vault, db.NoteProblems())),
-	}, nil
+	prepareQuery := func(ctx context.Context, v domain.Vault, notices connection.ReportSetAside) (*searchqueryusecase.FindSearchResults, error) {
+		ranking, storage := openIndexedVault(plan, vaultDeps, db, plugins)
+		embedder, err := openCLISearchSource(index, ctx, v, storage)
+		if err != nil {
+			return nil, err
+		}
+		setModelCalls(install, exec, settingsDeps, storage, notices)
+		return newFindSearchResults(openQueryPorts(install, exec, settingsDeps, storage), settingsDeps, newTextSearch(ranking, index.workers), db, embedder, index.report), nil
+	}
+	return cliPreparations{scan: prepareScan, search: prepareSearch, query: prepareQuery}
 }
 
-func prepareCLIScan(
-	r *cliRun, c Config, db *Index, ctx context.Context, v domain.Vault,
-) (indexing.ReadWholeVault, error) {
-	opened, _, err := openPluginWork(c, db, v, r.tasks, r.models)
-	if err != nil {
+func newCLIIndexed(ports registry.Ports, db *vaultIndex, vaultDeps vaultParts, prepare cliPreparations, notices connection.ReportSetAside) cli.IndexRun {
+	find := ports.Lookup
+	change := createVaultUseCases(vaultDeps, ports, db).Change
+	return cli.IndexRun{
+		Changes: cli.VaultChanges{
+			Rename:     vault.NewRenameByName(find, change.Rename),
+			Unregister: vault.NewUnregisterByName(find, change.Unregister),
+			Erase:      vault.NewEraseByName(find, change.Erase),
+		},
+		Scan: cli.Scan{
+			Scan: indexing.NewScanVault(indexing.NewReadWholeVaultByName(find, prepare.scan), db.NoteQueries()),
+			Now:  vaultDeps.Clock.Now,
+		},
+		Search:   cli.Search{Search: searchusecase.NewByName(find, prepare.search)},
+		Links:    query.NewShowLinksByName(find, createQueryUseCases(db).Refer.Links),
+		Problems: vault.NewGetProblemsByName(find, getProblems(db.NoteProblems())),
+		Query: searchqueryusecase.NewFindSearchResultsByName(find, func(ctx context.Context, v domain.Vault) (*searchqueryusecase.FindSearchResults, error) {
+			return prepare.query(ctx, v, notices)
+		}),
+		OperationResults: operationresult.NewClearOperationResults(db.GetOperationResults(operationResultRows)),
+	}
+}
+
+func prepareCLIScan(i cliIndex, ctx context.Context, v domain.Vault, plan vaultIndexPlan, vaultDeps vaultParts) (indexing.ReadWholeVault, error) {
+	if _, err := i.openWork(vaultDeps, i.db, v); err != nil {
 		return indexing.ReadWholeVault{}, err
 	}
-	embedder, why := openCLIEmbedder(r, opened, ctx)
-	read, err := readWholeVault(opened.search, ctx, db, embedder, v, vaultMakeRefresh(opened.vault, db, db.Notes()))
+	embedder, why := openCLIEmbedder(i.closers, i.source, ctx)
+	read, err := readWholeVault(plan, ctx, i.db, embedder.searchSource, v, createRefresh(vaultDeps, i.db, i.db.Notes()))
 	if err != nil {
 		return indexing.ReadWholeVault{}, err
 	}
@@ -108,16 +178,21 @@ func prepareCLIScan(
 	return read, nil
 }
 
-func prepareCLISearch(
-	r *cliRun, c Config, db *Index, errorHandler window.ErrorHandler, ctx context.Context, v domain.Vault,
-) (searchusecase.Search, error) {
-	asking, _, err := openPluginWork(c, db, v, r.tasks, r.models)
+func prepareCLISearch(i cliIndex, ctx context.Context, v domain.Vault, plan vaultIndexPlan, vaultDeps vaultParts) (searchusecase.Search, error) {
+	embedder, err := openCLISearchSource(i, ctx, v, vaultDeps)
 	if err != nil {
 		return searchusecase.Search{}, err
 	}
-	embedder, why := openCLIEmbedder(r, asking, ctx)
-	reportSearchFallback(errorHandler, why)
-	return newSearch(asking.search, db, embedder, errorHandler, nil), nil
+	return newSearch(newTextSearch(plan, i.workers), i.db, embedder.searchSource, i.report, nil), nil
+}
+
+func openCLISearchSource(i cliIndex, ctx context.Context, v domain.Vault, vaultDeps vaultParts) (sourceAccess, error) {
+	if _, err := i.openWork(vaultDeps, i.db, v); err != nil {
+		return sourceAccess{}, err
+	}
+	embedder, why := openCLIEmbedder(i.closers, i.source, ctx)
+	reportSearchFallback(i.report, why)
+	return embedder, nil
 }
 
 func reportSearchFallback(errorHandler window.ErrorHandler, err error) {
@@ -126,43 +201,44 @@ func reportSearchFallback(errorHandler window.ErrorHandler, err error) {
 	}
 }
 
-func openCLIEmbedder(r *cliRun, a pluginsWiring, ctx context.Context) (searchsourceport.Source, error) {
-	embedder, closeEmbedder, why := searchSource(a.search, ctx)
+func openCLIEmbedder(closers *[]func() error, source sourcebridge.Binding, ctx context.Context) (sourceAccess, error) {
+	embedder, closeEmbedder, why := source.Open(ctx)
 	if closeEmbedder != nil {
-		r.closers = append(r.closers, closeEmbedder)
+		*closers = append(*closers, closeEmbedder)
 	}
-	return embedder, why
+	return getSourceAccess(embedder), why
 }
 
-func getCLIPluginCommands(r *cliRun) cli.PluginCommands {
-	find := func(nameOrPath string) (domain.Vault, error) { return findCLIVault(r.c, nameOrPath) }
+func getCLIPluginCommands(commands pluginCommandUseCases, openWork cliPluginWork, plugins textversion.TextPlugins, chunks noteChunkPolicy, vaultDeps vaultParts) cli.PluginCommands {
+	ports, err := openVaultRegistry(vaultDeps.RegistryPath)
+	find := ports.Lookup
+	if err != nil {
+		find = appstate.UnopenedRegistry{Err: err}
+	}
 	return cli.PluginCommands{
-		List:   getPluginCommands(plugins(r.c)).List,
+		List:   commands.List,
 		ByName: plugincommand.NewRunByName(find),
-		Open: func(ctx context.Context, v domain.Vault) (plugincommand.Run, func() error, error) {
-			return openCLIPluginCommands(r, ctx, v)
+		Open: func(ctx context.Context, v domain.Vault) (plugincommand.Runner, func() error, error) {
+			closeWork, err := openCLIPluginWork(openWork, ctx, v, plugins, chunks, vaultDeps)
+			if err != nil {
+				return plugincommand.Runner{}, nil, err
+			}
+			return commands.Run, closeWork, nil
 		},
 	}
 }
 
-func findCLIVault(c Config, nameOrPath string) (domain.Vault, error) {
-	ports, err := c.registry()
+func openCLIPluginWork(openWork cliPluginWork, ctx context.Context, v domain.Vault, plugins textversion.TextPlugins, chunks noteChunkPolicy, vaultDeps vaultParts) (func() error, error) {
+	db, err := openIndex(vaultDeps, ctx)
 	if err != nil {
-		return domain.Vault{}, err
+		return nil, err
 	}
-	return registry.NewFind(ports.Lookup).Execute(nameOrPath)
-}
-
-func openCLIPluginCommands(r *cliRun, ctx context.Context, v domain.Vault) (plugincommand.Run, func() error, error) {
-	db, err := openIndex(vaultOf(r.c), ctx)
+	storage := openVaultTextVersions(vaultDeps, db, plugins, chunks)
+	pluginWork, err := openWork(storage, db, v)
 	if err != nil {
-		return plugincommand.Run{}, nil, err
+		return nil, errors.Join(err, db.Close())
 	}
-	_, pluginWork, err := openPluginWork(r.c, db, v, r.tasks, r.models)
-	if err != nil {
-		return plugincommand.Run{}, nil, errors.Join(err, db.Close())
-	}
-	return getPluginCommands(plugins(r.c)).Run, closeAfterWork(ctx, pluginWork, db.Close), nil
+	return run.CloseAfterWork(ctx, pluginWork, db.Close), nil
 }
 
 func closeCLI(r *cliRun) ([]string, error) {
@@ -170,22 +246,5 @@ func closeCLI(r *cliRun) ([]string, error) {
 	for _, closeOne := range slices.Backward(r.closers) {
 		err = errors.Join(err, closeOne())
 	}
-	return listFailedTasks(r.tasks.List()), err
-}
-
-func listFailedTasks(tasks []work.Task) []string {
-	var failed []string
-	for _, task := range tasks {
-		if task.Error != "" {
-			failed = append(failed, fmt.Sprintf("%s: %s: %s", getTaskOwner(task), task.Title, task.Error))
-		}
-	}
-	return failed
-}
-
-func getTaskOwner(task work.Task) string {
-	if task.PluginName != "" {
-		return task.PluginName
-	}
-	return task.PluginID
+	return cli.FormatTaskFailures(r.tasks.List()), err
 }

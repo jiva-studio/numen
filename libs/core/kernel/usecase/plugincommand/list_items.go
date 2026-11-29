@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/commandrun"
+
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
@@ -40,6 +42,9 @@ type ListItems struct {
 // NewListItems makes the scenario that lists the items of the commands of the list. versions are the text
 // versions that a command with items lists; without them such a command lists none.
 func NewListItems(list List, versions VersionItems) ListItems {
+	if versions == nil {
+		versions = noVersions{}
+	}
 	return ListItems{list: list, versions: versions}
 }
 
@@ -62,21 +67,15 @@ func (u ListItems) listOne(ctx context.Context, v domain.Vault, path string, id 
 	}
 	entry, found := findEntry(u.list, id.PluginID, id.Command)
 	if !found {
-		return ItemList{Err: fmt.Errorf("%w: %s of %s", ErrUnknownCommand, id.Command, id.PluginID)}
+		return ItemList{Err: fmt.Errorf("%w: %s of %s", plugin.ErrUnknownCommand, id.Command, id.PluginID)}
 	}
-	if !hasItems(u.list.conditions, entry.Command) {
+	if !commandrun.HasItems(u.list.conditions, entry.Command) {
 		return ItemList{}
-	}
-	if u.versions == nil {
-		return ItemList{Err: errNoVersions}
 	}
 	return u.newList(u.versions.ListVersionItems(ctx, v, path, entry))
 }
 
 func (u ListItems) listEveryVersion(ctx context.Context, v domain.Vault, path string) ([]text.VersionItem, error) {
-	if u.versions == nil {
-		return nil, errNoVersions
-	}
 	return u.versions.ListEveryVersion(ctx, v, path)
 }
 

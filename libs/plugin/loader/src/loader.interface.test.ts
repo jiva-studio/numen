@@ -3,9 +3,9 @@
  * draws after. Every plugin here is invented.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PluginContext } from '@numen/plugin-sdk'
-import type { LoaderHost } from './host'
-import { createPluginLoader } from './loader'
+import type { LoaderHost, PluginParts } from './host'
+import { createSignal } from './loading'
+import { createTestPluginLoader } from './testing/pluginLoader'
 
 const BAR = 'org.example.ledger'
 const TABS = 'org.example.orchard'
@@ -31,7 +31,8 @@ const MANIFESTS: Record<string, unknown> = {
 
 const createHost = () =>
   ({
-    createContext: (pluginId: string) => ({ plugin: { id: pluginId } }) as unknown as PluginContext,
+    createContext: (pluginId: string) =>
+      ({ plugin: { identity: { id: pluginId } }, host: {} }) as unknown as PluginParts,
     disposePlugin: vi.fn<(pluginId: string) => void>(),
     disposeAll: vi.fn(),
   }) satisfies LoaderHost
@@ -42,13 +43,13 @@ const createLoader = (
 ) => {
   const log: string[] = []
   const host = createHost()
-  const loader = createPluginLoader({
+  const loader = createTestPluginLoader({
     host,
     fetch: (async (url: string) => {
       const id = Object.keys(MANIFESTS).find((one) => String(url).includes(`/${one}/`))!
       return new Response(String(url).endsWith('.css') ? '' : JSON.stringify(MANIFESTS[id]))
     }) as unknown as typeof fetch,
-    dynamicImport: async (url: string) => {
+    importModule: async (url: string) => {
       const id = Object.keys(MANIFESTS).find((one) => url.includes(`/${one}/`))!
       log.push(`read ${id}`)
       await new Promise((resolve) => setTimeout(resolve, delays[id] ?? 0))
@@ -170,4 +171,73 @@ describe('a plugin that has not started within 30 s', () => {
     expect(loader.status.isPluginActive(TABS)).toBe(true)
     await started
   })
+})
+
+it('keeps a module import from a closed window out of the restarted window', async () => {
+  const loading = createSignal()
+  const finish = createSignal()
+  const lateActivate = vi.fn()
+  const activate = vi.fn()
+  const loader = createTestPluginLoader({
+    host: createHost(),
+    fetch: async () => new Response(JSON.stringify(MANIFESTS[BAR])),
+    importModule: vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        loading.settle()
+        await finish.promise
+        return { activate: lateActivate }
+      })
+      .mockResolvedValue({ activate }),
+  })
+  await loader.trackPlugins([BAR])
+  const startup = loader.start()
+  await loading.promise
+  await loader.close()
+  await loader.start()
+  finish.settle()
+  await startup
+
+  expect(lateActivate).not.toHaveBeenCalled()
+  expect(activate).toHaveBeenCalledTimes(1)
+  expect(loader.status.isPluginActive(BAR)).toBe(true)
+})
+
+it('keeps the last close in effect when it overtakes a restart', async () => {
+  const { loader, log } = createLoader()
+  await loader.trackPlugins([WORKER])
+  await loader.start()
+  await loader.close()
+  const restart = loader.start()
+  const close = loader.close()
+  await Promise.all([restart, close])
+  await loader.status.startPlugin(WORKER)
+  expect(log).toEqual([])
+})
+
+it('waits for the new window slots as soon as a restart is requested', async () => {
+  const loading = createSignal()
+  const finish = createSignal()
+  const loader = createTestPluginLoader({
+    host: createHost(),
+    fetch: async () => new Response(JSON.stringify(MANIFESTS[BAR])),
+    importModule: async () => {
+      loading.settle()
+      await finish.promise
+      return {}
+    },
+  })
+  await loader.start()
+  await loader.close()
+  await loader.trackPlugins([BAR])
+  const restart = loader.start()
+  let isReady = false
+  const wait = loader.status.waitForInterface().then(() => {
+    isReady = true
+  })
+  await loading.promise
+  expect(isReady).toBe(false)
+  finish.settle()
+  await Promise.all([restart, wait])
+  expect(isReady).toBe(true)
 })

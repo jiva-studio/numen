@@ -2,11 +2,18 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INTERFACE_WAIT_MS } from '@numen/plugin-loader'
-import { installCoreHandlers } from '@numen/core-client/testing'
+import { createCoreHandlerTransport } from '@numen/core-client/testing'
+import { createPluginLister } from '@/entities/plugin'
+import { createWindowClients } from '@/shared/api/clients'
 import { useAppStart, type PluginStarter } from './useAppStart'
 
-let restoreCore: () => void
-const getPlugins = vi.fn()
+const requestPlugins = vi.fn()
+
+const listPlugins = createPluginLister(
+  createWindowClients(
+    createCoreHandlerTransport({ listPlugins: (request: unknown) => requestPlugins(request) }),
+  ).pluginService,
+)
 
 const createLoader = () => {
   const calls: string[] = []
@@ -38,7 +45,7 @@ const mountStart = (loader: PluginStarter) => {
   const wrapper = mount(
     defineComponent({
       setup() {
-        result = useAppStart(loader)
+        result = useAppStart(listPlugins, loader)
         return () => h('div')
       },
     }),
@@ -47,11 +54,9 @@ const mountStart = (loader: PluginStarter) => {
 }
 
 beforeEach(() => {
-  getPlugins.mockResolvedValue({ plugins: [{ id: 'md.numen.cards' }] })
-  restoreCore = installCoreHandlers({ getPlugins: (request: unknown) => getPlugins(request) })
+  requestPlugins.mockResolvedValue({ plugins: [{ id: 'md.numen.cards' }] })
 })
 afterEach(() => {
-  restoreCore()
   vi.useRealTimers()
 })
 
@@ -75,7 +80,7 @@ describe('useAppStart', () => {
   it('draws the window once the wait for the interface plugins has passed', async () => {
     vi.useFakeTimers()
     const { loader } = createLoader()
-    getPlugins.mockReturnValue(new Promise(() => undefined))
+    requestPlugins.mockReturnValue(new Promise(() => undefined))
     const { start } = mountStart(loader)
 
     await vi.advanceTimersByTimeAsync(INTERFACE_WAIT_MS - 1)
@@ -85,10 +90,24 @@ describe('useAppStart', () => {
     expect(start.isLoading.value).toBe(true)
   })
 
+  it('aborts the wait for the interface plugins when the window unmounts early', async () => {
+    vi.useFakeTimers()
+    const { loader, settleInterface } = createLoader()
+    requestPlugins.mockReturnValue(new Promise(() => undefined))
+    const { wrapper, start } = mountStart(loader)
+
+    wrapper.unmount()
+    settleInterface()
+    await vi.advanceTimersByTimeAsync(INTERFACE_WAIT_MS)
+    await flushPromises()
+
+    expect(start.isStarted.value).toBe(false)
+  })
+
   it('says why there is no view: the list failed, or a plugin did not start', async () => {
     const { loader, failed } = createLoader()
     failed.push({ id: 'md.numen.cards', error: 'no entry' })
-    getPlugins.mockRejectedValue(new Error('the core is down'))
+    requestPlugins.mockRejectedValue(new Error('the core is down'))
     const { start } = mountStart(loader)
 
     await vi.waitFor(() => expect(start.isStarted.value).toBe(true))

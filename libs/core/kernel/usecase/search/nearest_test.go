@@ -11,7 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 const nearestVault domain.VaultID = "01NEAREST"
@@ -21,9 +21,9 @@ func newNearestQuery(limit int) source.NearestQuery {
 }
 
 func holdsEnclosing(f *nearestFake, names ...domain.ChunkID) {
-	f.enclosing = map[domain.ChunkID]domain.Passage{}
+	f.enclosing = map[domain.ChunkID]domain.SearchResult{}
 	for _, n := range names {
-		f.enclosing[n] = domain.Passage{ChunkID: n, Source: string(n)}
+		f.enclosing[n] = domain.SearchResult{ChunkID: n, Path: string(n)}
 	}
 }
 
@@ -68,7 +68,7 @@ func TestANearestSearchKeepsAChunkAtTheFloorAndDropsOneBelowIt(t *testing.T) {
 	f := &nearestFake{}
 	f.holdsSimilarity("held", 0.5)
 	holdsEnclosing(f, "held")
-	exact := vector.SimilarityBytes(newVector(+1), f.vectors["held"])
+	exact := vector.ComputeSimilarityBytes(newVector(+1), f.vectors["held"])
 	q := newNearestQuery(10)
 
 	q.Floor = exact

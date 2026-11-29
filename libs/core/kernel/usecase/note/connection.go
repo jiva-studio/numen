@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
-	"github.com/jiva-studio/numen/libs/note/markdown"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/markdown"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
@@ -28,38 +28,38 @@ type noteChange struct {
 // connectionEditor writes the records of a connection into the notes that hold
 // them. A write either leaves every note changed or none.
 type connectionEditor struct {
-	readers vaultport.VaultReaders
-	writers NoteWriting
-	index   edit.IndexUpdater
-	now     machineport.Clock
-	links   noteport.LinkQueries
-	names   edit.NameQueries
-	gate    WriteGate
-	follow  IndexFollow
+	readers   vaultport.VaultReaders
+	writers   NoteWriter
+	index     edit.IndexUpdater
+	now       machineport.Clock
+	links     noteport.LinkQueries
+	names     edit.NameQueries
+	admission vaultport.WriteAdmission
+	follow    IndexFollow
 }
 
-// ConnectionDeps are what the use cases that write connections work over. A write passes Gate. Where Follow
+// ConnectionDeps are what the use cases that write connections work over. Where Follow
 // is nil the index is taken to follow every write. Where Names is nil, a link names a note by its basename.
 type ConnectionDeps struct {
-	Readers vaultport.VaultReaders
-	Writers NoteWriting
-	Index   edit.IndexUpdater
-	Now     machineport.Clock
-	Links   noteport.LinkQueries
-	Names   edit.NameQueries
-	Gate    WriteGate
-	Follow  IndexFollow
+	Readers   vaultport.VaultReaders
+	Writers   NoteWriter
+	Index     edit.IndexUpdater
+	Now       machineport.Clock
+	Links     noteport.LinkQueries
+	Names     edit.NameQueries
+	Admission vaultport.WriteAdmission
+	Follow    IndexFollow
 }
 
 func newConnectionEditor(d ConnectionDeps) connectionEditor {
 	return connectionEditor{
 		readers: d.Readers, writers: d.Writers, index: d.Index, now: d.Now, links: d.Links, names: d.Names,
-		gate: d.Gate, follow: d.Follow,
+		admission: d.Admission, follow: d.Follow,
 	}
 }
 
-func (e connectionEditor) run(ctx context.Context, write func(ctx context.Context) error) error {
-	_, err := writeUnder(e.gate, func() (struct{}, error) { return struct{}{}, write(ctx) })
+func (e connectionEditor) run(ctx context.Context, v domain.Vault, write func(ctx context.Context) error) error {
+	_, err := writeUnder(ctx, v, e.admission, func() (struct{}, error) { return struct{}{}, write(ctx) })
 	if e.follow != nil && e.follow.IsIndexOutdated(err) {
 		return nil
 	}
@@ -74,7 +74,7 @@ func (e connectionEditor) getAddresses(
 		return nil, err
 	}
 	out := []domain.Address{canonical}
-	links, err := e.links.GetLinks(ctx, v.ID, from)
+	links, err := e.links.ListLinks(ctx, v.ID, from)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +94,7 @@ func (e connectionEditor) getAddresses(
 }
 
 func (e connectionEditor) getParents(ctx context.Context, v domain.Vault, path string) ([]string, error) {
-	links, err := e.links.GetLinks(ctx, v.ID, path)
+	links, err := e.links.ListLinks(ctx, v.ID, path)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func (e connectionEditor) getParents(ctx context.Context, v domain.Vault, path s
 			parents = append(parents, l.To)
 		}
 	}
-	backlinks, err := e.links.GetBacklinks(ctx, v.ID, path)
+	backlinks, err := e.links.ListBacklinks(ctx, v.ID, path)
 	if err != nil {
 		return nil, err
 	}
@@ -253,9 +253,9 @@ func NewSaveConnection(d ConnectionDeps) SaveConnection {
 }
 
 // Execute replaces the records of both notes. A side that is nil is removed from
-// its note. A connection with no side is refused: RemoveConnection removes one.
+// its note. A connection with no side is refused: DeleteConnection removes one.
 func (u SaveConnection) Execute(ctx context.Context, v domain.Vault, c domain.Connection) error {
-	return u.editor.run(ctx, func(ctx context.Context) error {
+	return u.editor.run(ctx, v, func(ctx context.Context) error {
 		if c.IsEmpty() {
 			return fmt.Errorf("%w: a connection with no record is removed, not saved", domain.ErrInvalidConnection)
 		}
@@ -270,21 +270,21 @@ func (u SaveConnection) Execute(ctx context.Context, v domain.Vault, c domain.Co
 	})
 }
 
-// RemoveConnection removes the records of one type that two notes write about each
+// DeleteConnection removes the records of one type that two notes write about each
 // other.
-type RemoveConnection struct {
+type DeleteConnection struct {
 	editor connectionEditor
 }
 
-// NewRemoveConnection builds the use case over d.
-func NewRemoveConnection(d ConnectionDeps) RemoveConnection {
-	return RemoveConnection{editor: newConnectionEditor(d)}
+// NewDeleteConnection builds the use case over d.
+func NewDeleteConnection(d ConnectionDeps) DeleteConnection {
+	return DeleteConnection{editor: newConnectionEditor(d)}
 }
 
 // Execute removes the records of the type from both notes. The empty type names the
 // records that carry none.
-func (u RemoveConnection) Execute(ctx context.Context, v domain.Vault, a, b, kind string) error {
-	return u.editor.run(ctx, func(ctx context.Context) error {
+func (u DeleteConnection) Execute(ctx context.Context, v domain.Vault, a, b, kind string) error {
+	return u.editor.run(ctx, v, func(ctx context.Context) error {
 		c := domain.Connection{A: a, B: b}
 		if err := c.Validate(); err != nil {
 			return err
@@ -297,20 +297,20 @@ func (u RemoveConnection) Execute(ctx context.Context, v domain.Vault, a, b, kin
 	})
 }
 
-// RemoveSide removes the record one note writes about another and leaves the other
+// DeleteConnectionSide removes the record one note writes about another and leaves the other
 // note as it is.
-type RemoveSide struct {
+type DeleteConnectionSide struct {
 	editor connectionEditor
 }
 
-// NewRemoveSide builds the use case over d.
-func NewRemoveSide(d ConnectionDeps) RemoveSide {
-	return RemoveSide{editor: newConnectionEditor(d)}
+// NewDeleteConnectionSide builds the use case over d.
+func NewDeleteConnectionSide(d ConnectionDeps) DeleteConnectionSide {
+	return DeleteConnectionSide{editor: newConnectionEditor(d)}
 }
 
 // Execute removes the records of the type that `from` writes about `to`.
-func (u RemoveSide) Execute(ctx context.Context, v domain.Vault, from, to, kind string) error {
-	return u.editor.run(ctx, func(ctx context.Context) error {
+func (u DeleteConnectionSide) Execute(ctx context.Context, v domain.Vault, from, to, kind string) error {
+	return u.editor.run(ctx, v, func(ctx context.Context) error {
 		if err := (domain.Connection{A: from, B: to}).Validate(); err != nil {
 			return err
 		}
@@ -336,12 +336,12 @@ func NewJoin(d ConnectionDeps) Join {
 // Execute makes `from` write `side` about `to`. The record of `to` about `from` is
 // kept, and must be the inverse of the new one.
 func (u Join) Execute(ctx context.Context, v domain.Vault, from, to string, side domain.Side) error {
-	return u.editor.run(ctx, func(ctx context.Context) error {
+	return u.editor.run(ctx, v, func(ctx context.Context) error {
 		c := domain.Connection{A: from, B: to, AB: &side}
 		if err := c.Validate(); err != nil {
 			return err
 		}
-		links, err := u.editor.links.GetLinks(ctx, v.ID, to)
+		links, err := u.editor.links.ListLinks(ctx, v.ID, to)
 		if err != nil {
 			return err
 		}
@@ -359,7 +359,7 @@ func (u Join) Execute(ctx context.Context, v domain.Vault, from, to string, side
 
 func getLinkAddress(ctx context.Context, names edit.NameQueries, v domain.Vault, path string) (domain.Address, error) {
 	if names == nil {
-		return domain.Address{Scheme: domain.SchemeName, Value: domain.Basename(path)}, nil
+		return domain.Address{Scheme: domain.SchemeName, Value: domain.GetBasename(path)}, nil
 	}
 	return edit.GetAddress(ctx, names, v.ID, path)
 }

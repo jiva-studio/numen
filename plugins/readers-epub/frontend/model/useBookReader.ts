@@ -3,16 +3,15 @@
  */
 import { computed, ref, shallowRef, type Ref, type ShallowRef } from 'vue'
 import type { ContentsEntry } from '../types'
-import { formatErrorMessage, type TextRange, type Caught } from '@numen/plugin-sdk'
+import { formatErrorMessage, type TextRange } from '@numen/plugin-sdk'
 import type { MessageWriter } from './useBookDocument'
 import { getContents, getDocumentAtOffset, getPageNumber } from '../lib/pagination'
 import { books as servedBooks } from '../api/wire'
 import { useBookDocument } from './useBookDocument'
 import { useBookHighlights } from './useBookHighlights'
-import type { Book, Books, BookWords, SpineDocument } from '../types'
+import type { Books, BookWords, SpineDocument } from '../types'
 
-export type { Book, Books, BookWords, SpineDocument }
-export { getContents, getDocumentAtOffset, getPageNumber } from '../lib/pagination'
+export type { Books, BookWords, SpineDocument }
 export { useBookDocument } from './useBookDocument'
 
 export type BookReaderState = ReturnType<typeof useBookReader>
@@ -237,7 +236,7 @@ export function useBookReader(
     isOpen = false
   })
 
-  const reportFailure = (error: Caught) => writeMessage(formatErrorMessage(error), 'error')
+  const reportFailure = (error: unknown) => writeMessage(formatErrorMessage(error), 'error')
 
   return {
     path,

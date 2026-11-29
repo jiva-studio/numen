@@ -22,9 +22,14 @@ const Entries = 4096
 type Folders struct {
 	reader *VaultReader
 
+	checkDir func(dir string) error
+
 	mu      sync.Mutex
 	Indexed map[string]bool
 }
+
+// SetBeforeRead sets what runs on each folder of a walk before its entries are read.
+func (f *Folders) SetBeforeRead(run func(dir string) error) { f.checkDir = run }
 
 func (f *Folders) IsKnownFolder(path string) bool {
 	f.mu.Lock()
@@ -55,7 +60,7 @@ func ReadShape(reader *VaultReader) (*Folders, error) {
 		if !d.IsDir() {
 			return nil
 		}
-		path, inside := reader.relative(p)
+		path, inside := reader.getRelativePath(p)
 		if !inside {
 			return nil
 		}
@@ -100,7 +105,7 @@ func (f *Folders) removeFolder(path string) {
 // nothing. `whole` is set when the disk cannot answer (a deleted folder, a path
 // outside the vault). `walk` is a folder new to the watch; it must not block.
 func (f *Folders) GetConcernedPaths(absolute string) (paths []string, whole bool, walk string) {
-	path, inside := f.reader.relative(absolute)
+	path, inside := f.reader.getRelativePath(absolute)
 	if !inside {
 		return nil, true, ""
 	}
@@ -163,6 +168,18 @@ type underWalk struct {
 	short      bool
 }
 
+func (w *underWalk) runBeforeRead(dir string) bool {
+	run := w.folders.checkDir
+	if run == nil {
+		return true
+	}
+	if err := run(dir); err != nil {
+		w.short = true
+		return false
+	}
+	return true
+}
+
 func (w *underWalk) visit(ctx context.Context, p string, d fs.DirEntry, err error) error {
 	if ctx.Err() != nil {
 		return fs.SkipAll
@@ -179,12 +196,15 @@ func (w *underWalk) visit(ctx context.Context, p string, d fs.DirEntry, err erro
 		return fs.SkipAll
 	}
 	reader := w.folders.reader
-	path, inside := reader.relative(p)
+	path, inside := reader.getRelativePath(p)
 	if !inside {
 		return nil
 	}
 	if d.IsDir() {
 		if p != w.absolute && reader.isSkipped(path, d.Name()) {
+			return fs.SkipDir
+		}
+		if !w.runBeforeRead(p) {
 			return fs.SkipDir
 		}
 		w.folders.addFolder(path)

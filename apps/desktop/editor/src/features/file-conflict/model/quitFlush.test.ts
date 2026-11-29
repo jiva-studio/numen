@@ -5,14 +5,20 @@
  * that everything was written, and the last seconds of typing are lost.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { asFailure, asValue } from '@numen/core-client'
+import { asFailure, asValue } from '@numen/result'
 
-import { openNotes } from '@/entities/note'
+import { useOpenNotes, flattenOpenNotes } from '@/entities/note'
 import { answerNotes, type NoteAnswer } from '@/testing/noteCore'
 import { createFileFlush, type Conflict, type FlushDeps } from './flush'
 import { createNoteFlushHandler } from './noteFlush'
 
-type FlushResult = NonNullable<Parameters<FlushDeps['reportFlush']>[1]>
+/** The note calls of the core the test answered last. */
+let notesApi = answerNotes({})
+
+const openNotes = (how?: Parameters<typeof useOpenNotes>[1]) =>
+  flattenOpenNotes(useOpenNotes(notesApi, how))
+
+type FlushResult = NonNullable<Parameters<FlushDeps['reportPendingWork']>[1]>
 
 function rethrow(error: unknown): never {
   throw error
@@ -55,12 +61,12 @@ function createFakeCore(getQuits: () => AsyncIterable<{ token: string; flush: bo
   let pendingWriteResolve: (() => void) | null = null
 
   const core: FlushDeps = {
-    watchQuit: getQuits,
-    reportFlush: async (token: string, result: FlushResult = 'written') => {
+    watchWindowClose: getQuits,
+    reportPendingWork: async (token: string, result: FlushResult = 'written') => {
       reportedResults.push({ token, result })
     },
   }
-  answerNotes({
+  notesApi = answerNotes({
     read: async (path): Promise<NoteAnswer> =>
       files.has(path) ? asValue({ body: files.get(path) ?? '' }) : asFailure('notFound'),
     write: async (path, body): Promise<NoteAnswer> => {
@@ -350,7 +356,7 @@ describe('a page holding text the file changed under', () => {
     mockStream.send({ token: '8', flush: true })
     await settle()
 
-    going.conflicts.value[0]?.later()
+    going.conflicts.value[0]?.defer()
     await settle()
 
     expect(going.conflicts.value).toEqual([])
@@ -436,7 +442,7 @@ describe('the conflicts a person put off', () => {
     going.start().catch(rethrow)
     mockStream.send({ token: '1', flush: true })
     await settle()
-    going.conflicts.value[0]?.later()
+    going.conflicts.value[0]?.defer()
 
     mockStream.send({ token: '2', flush: true })
     await settle()
@@ -458,7 +464,7 @@ describe('the conflicts a person put off', () => {
     mockStream.send({ token: '1', flush: true })
     await settle()
 
-    going.conflicts.value.find((one) => one.note === 'A.md')?.later()
+    going.conflicts.value.find((one) => one.note === 'A.md')?.defer()
 
     expect(getNotes(going)).toEqual(['B.md'])
 
@@ -482,7 +488,7 @@ describe('a conflict put off and settled', () => {
     going.start().catch(rethrow)
     mockStream.send({ token: '1', flush: true })
     await settle()
-    going.conflicts.value[0]?.later()
+    going.conflicts.value[0]?.defer()
     first.dismiss()
 
     createConflict('Again.md').raise(going.raise)
@@ -548,11 +554,11 @@ describe('a page that is closed', () => {
     const mockStream = createMockStream()
     const signals: AbortSignal[] = []
     const core: FlushDeps = {
-      watchQuit: (signal) => {
+      watchWindowClose: (signal) => {
         signals.push(signal)
         return mockStream.read()
       },
-      reportFlush: vi.fn(() => Promise.resolve()),
+      reportPendingWork: vi.fn(() => Promise.resolve()),
     }
     return { mockStream, signals, core }
   }
@@ -595,11 +601,11 @@ describe('a quit stream that ended', () => {
     vi.useFakeTimers()
     let listens = 0
     const core: FlushDeps = {
-      watchQuit: async function* () {
+      watchWindowClose: async function* () {
         listens += 1
         yield* []
       },
-      reportFlush: vi.fn(() => Promise.resolve()),
+      reportPendingWork: vi.fn(() => Promise.resolve()),
     }
     const going = createFileFlush(core)
     going.start().catch(rethrow)
@@ -617,13 +623,13 @@ describe('a page holding text the vault would not take', () => {
   /** A vault whose writes fail as long as `refusing` is set. */
   const createRefusingVault = (refusing: { code: string | null }) => {
     const files = new Map<string, string>([['Tides.md', 'high tide at six']])
-    answerNotes({
+    notesApi = answerNotes({
       read: async (path): Promise<NoteAnswer> =>
-        asValue({ body: files.get(path) ?? '', at: `1 1 at:${files.get(path) ?? ''}` }),
+        asValue({ body: files.get(path) ?? '', at: `1:0: 1 at:${files.get(path) ?? ''}` }),
       write: async (path, body): Promise<NoteAnswer> => {
         if (refusing.code !== null) return asFailure(refusing.code)
         files.set(path, body)
-        return asValue({ body: '', at: `1 1 at:${body}` })
+        return asValue({ body: '', at: `1:0: 1 at:${body}` })
       },
     })
     return files

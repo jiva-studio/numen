@@ -1,7 +1,7 @@
 package settings
 
 import (
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
@@ -24,11 +24,15 @@ func getWireContributionKinds() map[plugin.ContributionKind]v1.PluginContributio
 		plugin.ContributionFrameOrigins:     v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_FRAME_ORIGINS,
 		plugin.ContributionConnectionTypes:  v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_CONNECTION_TYPES,
 		plugin.ContributionOperations:       v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_OPERATIONS,
+		plugin.ContributionLicenses:         v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_LICENSES,
 		plugin.ContributionPermissions:      v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_PERMISSIONS,
 		plugin.ContributionDependencies:     v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_DEPENDENCIES,
 		plugin.ContributionServices:         v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_SERVICES,
 		plugin.ContributionCapabilities:     v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_CAPABILITIES,
 		plugin.ContributionActivationEvents: v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_ACTIVATION_EVENTS,
+		plugin.ContributionSearchFunctions:  v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_SEARCH_FUNCTIONS,
+		plugin.ContributionTools:            v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_TOOLS,
+		plugin.ContributionEditorExtensions: v1.PluginContributionKind_PLUGIN_CONTRIBUTION_KIND_EDITOR_EXTENSIONS,
 	}
 }
 

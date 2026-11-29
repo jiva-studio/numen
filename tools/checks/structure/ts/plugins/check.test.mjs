@@ -7,6 +7,8 @@ import {
   findPluginBackendLayerInversions,
   findServiceImportsOffAllowList,
   findOversizedBackendPackages,
+  findProtocolMismatches,
+  readPluginProtocolVersion,
   MAX_FILE_LINES,
   findPluginEntryViolations,
   findPluginSliceShapeViolations,
@@ -23,6 +25,7 @@ const EXPORTS = {
   '@numen/plugin-sdk': {
     '.': './src/index.ts',
     './testing': './src/testing/index.ts',
+    './contracts/testing': './src/contracts/testing/index.ts',
     './contracts': './src/contracts/index.ts',
     './vite': './src/vite.ts',
     './internal': './src/internal.ts',
@@ -35,12 +38,13 @@ const file = (name, ...values) => ({
   literals: values.map((value, index) => ({ line: index + 1, value })),
 })
 
-test('the main entry, the test entry and a stylesheet are clean in a plugin source file', () => {
+test('the main entry, the test entries and a stylesheet are clean in a plugin source file', () => {
   const files = [
     file(
       'plugins/a/frontend/index.ts',
       '@numen/plugin-sdk',
       '@numen/plugin-sdk/testing',
+      '@numen/plugin-sdk/contracts/testing',
       '@numen/ui',
       '@numen/ui/styles.css',
     ),
@@ -331,6 +335,17 @@ test('a service source with listed standard packages, SDK packages and its own a
   )
 })
 
+test('a service source may import a shared library but not a library named like one', () => {
+  assert.deepEqual(
+    serviceImports('a', [
+      'github.com/jiva-studio/numen/libs/shared/onnx',
+      'github.com/jiva-studio/numen/libs/shared/tokenizer',
+      'github.com/jiva-studio/numen/libs/sharedx',
+    ]),
+    ['service imports github.com/jiva-studio/numen/libs/sharedx'],
+  )
+})
+
 test('a backend file over the file limit and a package over the package limit are reported, tests are not counted by the caller', () => {
   const lines = (file, count) => ({ file, lines: count })
   assert.deepEqual(
@@ -408,4 +423,180 @@ test('wire imports the api, domain, use cases, ports and its sibling wire packag
     ]),
     [],
   )
+})
+
+const refusedImports = (file, imports) => {
+  const source = `package x\n\nimport (\n${imports.map((one) => `\t"${one}"\n`).join('')})\n`
+  return findPluginBackendLayerInversions([{ file, imports: getGoReferences(source).imports }]).map(
+    (one) => one.symbol.split(' in plugins/')[0],
+  )
+}
+
+test('a use case importing another use case, the api, os, the SDK server or an adapter is refused', () => {
+  const own = 'github.com/jiva-studio/numen/plugins/a/backend'
+  const sdk = 'github.com/jiva-studio/numen/libs/plugin/sdk-go'
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/usecase/cards/x.go', [
+      `${own}/usecase/note`,
+      `${own}/usecase/cards/deckedit`,
+      `${own}/api`,
+      'os',
+      `${sdk}/server`,
+      `${own}/internal/adapter/clock`,
+    ]),
+    [
+      `use case usecase/cards imports ${own}/usecase/note`,
+      `use case usecase/cards imports ${own}/usecase/cards/deckedit`,
+      `use case usecase/cards imports ${own}/api`,
+      'use case usecase/cards imports os',
+      `use case usecase/cards imports ${sdk}/server`,
+      `use case usecase/cards imports ${own}/internal/adapter/clock`,
+    ],
+  )
+})
+
+test('a use case imports its ports and domain, the listed standard and SDK packages and third-party modules', () => {
+  const own = 'github.com/jiva-studio/numen/plugins/a/backend'
+  const sdk = 'github.com/jiva-studio/numen/libs/plugin/sdk-go'
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/usecase/cards/deckedit/x.go', [
+      'context',
+      'strings',
+      `${own}/ports`,
+      `${own}/domain/format`,
+      `${own}/epub/cfi`,
+      `${sdk}/host/domain`,
+      `${sdk}/contracts/llm`,
+      'golang.org/x/text/unicode/norm',
+    ]),
+    [],
+  )
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/usecase/cards/x.go', [
+      'os/exec',
+      'path/filepath',
+      `${sdk}/hostcall`,
+      'github.com/jiva-studio/numen/plugins/b/backend/domain/format',
+    ]),
+    [
+      'use case usecase/cards imports os/exec',
+      'use case usecase/cards imports path/filepath',
+      `use case usecase/cards imports ${sdk}/hostcall`,
+      'use case usecase/cards imports github.com/jiva-studio/numen/plugins/b/backend/domain/format',
+    ],
+  )
+})
+
+test('a use case can import identity and cannot import the Sync protocol', () => {
+  const own = 'github.com/jiva-studio/numen/plugins/a/backend'
+  const shared = 'github.com/jiva-studio/numen/libs/shared'
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/usecase/cards/x.go', [
+      `${shared}/identity`,
+      `${shared}/syncprotocol`,
+      `${shared}/syncprotocol/blobcipher`,
+      `${shared}/syncprotocol/gen/numen/sync/v1`,
+      `${shared}/syncprotocol/client`,
+      `${shared}/syncprotocol/gen/numen/sync/v1/syncv1connect`,
+      `${shared}/onnx`,
+      `${own}/ports`,
+    ]),
+    [
+      `use case usecase/cards imports ${shared}/syncprotocol`,
+      `use case usecase/cards imports ${shared}/syncprotocol/blobcipher`,
+      `use case usecase/cards imports ${shared}/syncprotocol/gen/numen/sync/v1`,
+      `use case usecase/cards imports ${shared}/syncprotocol/client`,
+      `use case usecase/cards imports ${shared}/syncprotocol/gen/numen/sync/v1/syncv1connect`,
+      `use case usecase/cards imports ${shared}/onnx`,
+    ],
+  )
+})
+
+test('plugin domain packages refuse sync protocol clients and adapters accept them', () => {
+  const shared = 'github.com/jiva-studio/numen/libs/shared'
+  const clients = [
+    `${shared}/syncprotocol/client`,
+    `${shared}/syncprotocol/gen/numen/sync/v1/syncv1connect`,
+  ]
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/domain/catalog/x.go', [
+      `${shared}/identity`,
+      `${shared}/syncprotocol/gen/numen/sync/v1`,
+      ...clients,
+    ]),
+    clients.map((client) => `domain package domain/catalog imports ${client}`),
+  )
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/catalog/x.go', clients),
+    clients.map((client) => `domain package catalog imports ${client}`),
+  )
+  assert.deepEqual(refusedImports('plugins/a/backend/internal/adapter/cloud/x.go', clients), [])
+})
+
+test('a use case importing crypto/rand or runtime is refused: the entropy and the cores come through its inputs', () => {
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/usecase/cards/x.go', ['crypto/rand', 'runtime']),
+    ['use case usecase/cards imports crypto/rand', 'use case usecase/cards imports runtime'],
+  )
+})
+
+test('an adapter importing the api, wire, service, engine or another technology is refused', () => {
+  const own = 'github.com/jiva-studio/numen/plugins/a/backend'
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/internal/adapter/rpc/x.go', [
+      `${own}/api`,
+      `${own}/wire/cardwire`,
+      `${own}/service`,
+      `${own}/engine`,
+      `${own}/internal/adapter/clock`,
+      `${own}/internal/vaulttest`,
+    ]),
+    [
+      `adapter internal/adapter/rpc imports ${own}/api`,
+      `adapter internal/adapter/rpc imports ${own}/wire/cardwire`,
+      `adapter internal/adapter/rpc imports ${own}/service`,
+      `adapter internal/adapter/rpc imports ${own}/engine`,
+      `adapter internal/adapter/rpc imports ${own}/internal/adapter/clock`,
+      `adapter internal/adapter/rpc imports ${own}/internal/vaulttest`,
+    ],
+  )
+})
+
+test('an adapter imports the machine, the SDK, its ports, domain and use case, and its own technology folder', () => {
+  const own = 'github.com/jiva-studio/numen/plugins/a/backend'
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/internal/adapter/engine/segmenter/x.go', [
+      'os',
+      'os/exec',
+      'github.com/jiva-studio/numen/libs/plugin/sdk-go/server',
+      `${own}/ports`,
+      `${own}/domain/settings`,
+      `${own}/pdf`,
+      `${own}/usecase/transcribe`,
+      `${own}/internal/adapter/engine`,
+      `${own}/internal/adapter/engine/onnx`,
+    ]),
+    [],
+  )
+})
+
+test('the plugin protocol version is read from the constant of the protocol library', () => {
+  assert.equal(
+    readPluginProtocolVersion('package protocol\n\nconst PluginProtocolVersion = 3\n'),
+    3,
+  )
+  assert.throws(() => readPluginProtocolVersion('package protocol\n'), /not declared/)
+})
+
+test('a manifest that names another protocol version, or none, is reported', () => {
+  const manifests = [
+    { name: 'a', manifest: { protocol: 1 } },
+    { name: 'b', manifest: { protocol: 2 } },
+    { name: 'c', manifest: { protocol: 0 } },
+  ]
+
+  assert.deepEqual(findProtocolMismatches(manifests, 1), [
+    'b: protocol 2, want 1',
+    'c: protocol 0, want 1',
+  ])
 })

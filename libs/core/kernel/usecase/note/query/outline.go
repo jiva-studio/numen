@@ -2,15 +2,12 @@ package query
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
-
-// TabKinds finds the kind of tab each of the notes at some paths opens in.
-type TabKinds interface {
-	Execute(ctx context.Context, v domain.Vault, paths []string) (map[string]string, error)
-}
 
 // RelatedNotesView is a note with the notes joined to it, what each of them is and the kind of tab each
 // opens in, by path.
@@ -24,33 +21,54 @@ type RelatedNotesView struct {
 type GetRelatedNotesView struct {
 	relatedNotes ListRelatedNotes
 	types        noteport.NoteTypes
-	tabKinds     TabKinds
+	tabKinds     windowport.TabKinds
 }
 
 // NewGetRelatedNotesView creates the gathering over the links and the notes of the index.
-func NewGetRelatedNotesView(links noteport.LinkBatches, notes RefQueries, types noteport.NoteTypes, tabKinds TabKinds) *GetRelatedNotesView {
+func NewGetRelatedNotesView(links noteport.LinkBatches, notes RefQueries, types noteport.NoteTypes, tabKinds windowport.TabKinds) *GetRelatedNotesView {
 	return &GetRelatedNotesView{relatedNotes: NewListRelatedNotes(links, notes), types: types, tabKinds: tabKinds}
 }
 
-// Execute gathers the related notes of the note at the path. DepthFar adds the notes related to each of them. The types are read once for the whole graph.
-func (u *GetRelatedNotesView) Execute(ctx context.Context, v domain.Vault, path string, depth domain.RelationDepth) (RelatedNotesView, error) {
-	found, err := u.relatedNotes.Execute(ctx, v, path, depth)
+// Execute gathers the related notes of the notes at the paths, one view for each path in the order of the paths. DepthFar adds the notes related to each of them. The types are read once for all the graphs, and so are the tab kinds.
+// A tab kind is chosen for a focus and the notes related to it, and not for a note that is only related to one of them.
+func (u *GetRelatedNotesView) Execute(ctx context.Context, v domain.Vault, paths []string, depth domain.RelationDepth) ([]RelatedNotesView, error) {
+	if len(paths) > domain.MaxRelatedNotePaths {
+		return nil, fmt.Errorf("%w: at most %d, not %d", domain.ErrTooManyRelatedPaths, domain.MaxRelatedNotePaths, len(paths))
+	}
+	graphs, err := u.relatedNotes.Execute(ctx, v, paths, depth)
 	if err != nil {
-		return RelatedNotesView{}, err
+		return nil, err
 	}
-	paths := []string{found.Focus.Path}
-	for _, related := range found.Related {
-		paths = append(paths, related.Path)
+	if len(graphs) == 0 {
+		return []RelatedNotesView{}, nil
 	}
-	types, err := u.types.GetTypes(ctx, v.ID, paths)
+	var all, near []string
+	for _, found := range graphs {
+		if found.Focus.Path == "" {
+			continue
+		}
+		all = append(all, found.Focus.Path)
+		near = append(near, found.Focus.Path)
+		for _, related := range found.Related {
+			all = append(all, related.Path)
+			if related.RelatedTo == "" {
+				near = append(near, related.Path)
+			}
+		}
+	}
+	types, err := u.types.GetTypes(ctx, v.ID, uniquePaths(all))
 	if err != nil {
-		return RelatedNotesView{}, err
+		return nil, err
 	}
-	tabKinds, err := u.tabKinds.Execute(ctx, v, paths)
+	tabKinds, err := u.tabKinds.ListTabKinds(ctx, v, uniquePaths(near))
 	if err != nil {
-		return RelatedNotesView{}, err
+		return nil, err
 	}
-	return RelatedNotesView{NoteGraph: found, Types: types, TabKinds: tabKinds}, nil
+	out := make([]RelatedNotesView, len(graphs))
+	for i, found := range graphs {
+		out[i] = RelatedNotesView{NoteGraph: found, Types: types, TabKinds: tabKinds}
+	}
+	return out, nil
 }
 
 // NoteHeadings is the headings of the note at a path, in the order they stand in the note.
@@ -61,11 +79,11 @@ type NoteHeadings struct {
 
 // ListHeadings lists what each of the notes at some paths is divided into.
 type ListHeadings struct {
-	queries noteport.Headings
+	queries Headings
 }
 
 // NewListHeadings creates the listing over the headings of the index.
-func NewListHeadings(queries noteport.Headings) *ListHeadings {
+func NewListHeadings(queries Headings) *ListHeadings {
 	return &ListHeadings{queries: queries}
 }
 

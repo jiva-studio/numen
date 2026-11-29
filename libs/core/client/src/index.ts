@@ -1,25 +1,222 @@
-export * from './clients'
-export * from './catalog'
-export * from './manifest'
-export * from './connections'
-export * from './connectioncalls'
-export * from './protocol'
-export { CALLER_HEADER, createCallerTransport, transport } from './transport'
-export * from './settings'
-export * from './themes'
-export * from './tasks'
-export * from './health'
-export * from './processes'
 export {
-  formatErrorCodeMessage,
-  formatErrorMessage,
-  ReportedError,
-  type Caught,
-  type Unvalidated,
-  findErrorCode,
-  isStaleAnswer,
-  parseFingerprint,
-  ERRORS,
-  getKnownErrorCode,
-} from './errors'
-export { asFailure, asValue, type Result } from './result'
+  createVaultRpc,
+  createNoteRpc,
+  createWorkspaceRpc,
+  createFileRpc,
+  createSearchRpc,
+  createVaultsRpc,
+  createFolderDialogRpc,
+  createSettingsRpc,
+  createWindowRpc,
+  createThemeRpc,
+  createTextRpc,
+  createCommandRpc,
+  createPluginRpc,
+  createPluginProcessRpc,
+  createPluginDataRpc,
+  createContributionRpc,
+  createTextVersionRpc,
+  createPluginHealthRpc,
+  createCatalogRpc,
+  createProviderConnectionRpc,
+  createConnectionCallRpc,
+  createLogRpc,
+  createLicenseRpc,
+  createIdentityRpc,
+  createKeyFileRpc,
+  NAME_SOURCE,
+  type NameSourceCode,
+  NOTE_MARKER,
+  type NoteMarkerCode,
+  NOTE_ROLE,
+  type NoteRoleCode,
+  NOTE_RELATION,
+  type NoteRelationCode,
+  NOTE_LINK_DIRECTION,
+  type NoteLinkDirectionCode,
+  FLUSH_RESULT,
+  type FlushResultCode,
+  SEARCH_MODE,
+  type SearchModeCode,
+  TASK_KIND,
+  TASK_UNIT,
+  WIRE_ERROR_CODE,
+  type WireErrorCodeValue,
+  THEME_MODE,
+  type ThemeModeCode,
+  THEME_ORIGIN,
+  NOTE_ERROR_CODE,
+  type NoteErrorCodeValue,
+  type TextClient,
+} from './clients'
+export {
+  type CatalogEntry,
+  type CatalogSourceError,
+  CATALOG_STATE,
+  type CatalogStateValue,
+  CATALOG_INCOMPATIBILITY,
+  type CatalogClient,
+  type CatalogListing,
+  type CatalogMatch,
+  type CatalogFailure,
+  type PluginCatalog,
+  createPluginCatalog,
+} from './catalog'
+export { type Manifest, parseManifest } from './manifest'
+export {
+  resolveTextLinks,
+  type ResolvedTextLink,
+  type TextLinkRequest,
+  type TextLinkRpc,
+} from './textLinks'
+export {
+  type ConnectionValue,
+  type ConnectionFieldType,
+  type ConnectionFieldInfo,
+  type ConnectionTypeInfo,
+  type ConnectionOperationInfo,
+  type ConnectionTypeList,
+  type ConnectionUse,
+  type ConnectionInfo,
+  type ConnectionDraft,
+  type ConnectionChange,
+  type ConnectionErrorCode,
+  type ConnectionFailure,
+  type ConnectionRpc,
+  type ConnectionClient,
+  type RowOptionsRequest,
+  type RowOption,
+  createConnectionClient,
+} from './connections'
+export {
+  type ConnectionCallRpc,
+  type ConnectionCallPriority,
+  type ConnectionCallPreferredRow,
+  type ConnectionCallOptions,
+  type ConnectionCallRequest,
+  type ConnectionCallFailureCode,
+  type ConnectionCallRowFailure,
+  type ConnectionCallErrorCode,
+  type ConnectionCallFailure,
+  type ConnectionCallRowField,
+  type ConnectionCallRow,
+  type ConnectionCallRowOptionsRequest,
+  type ConnectionCallClient,
+  createConnectionCallClient,
+} from './connectioncalls'
+export {
+  type DownloadProgress,
+  type DownloadRpc,
+  type DownloadClient,
+  createDownloadClient,
+} from './downloads'
+export {
+  type LicenseInfo,
+  type LicenseErrorCode,
+  type LicenseFailure,
+  type LicenseRpc,
+  type LicenseClient,
+  createLicenseClient,
+} from './licenses'
+export {
+  type IdentityInfo,
+  type IdentityFailure,
+  type KitProof,
+  type LinkInfo,
+  type AccountClient,
+  type LinkClient,
+  type DevicesClient,
+  type IdentityClient,
+  createIdentityClient,
+} from './identity'
+export {
+  type KeyFileClient,
+  type KeyFileFailure,
+  type KeyFileMode,
+  type KeyFileRpc,
+  type KeyFileState,
+  createKeyFileClient,
+} from './keyfile'
+export {
+  NoteGraphSchema,
+  type Entry,
+  type PluginCommand,
+  type PluginHandler,
+  type PluginKeybinding,
+  type PluginSlotEntry,
+  type PluginSlotPoint,
+  type RunPluginCommandResponse,
+  type TextSegmentMessage,
+  type TextVersionMessage,
+} from './protocol'
+export {
+  CALLER_HEADER,
+  createBearerTransport,
+  createCallerTransport,
+  createKeepaliveTransport,
+  createOriginTransport,
+  type Transport,
+} from './transport'
+export {
+  getCodesByWord,
+  PLUGIN_CONTRIBUTION_KIND,
+  type PluginContributionKindValue,
+} from './settings'
+export {
+  createThemeClient,
+  type ThemeMode,
+  type ThemeOrigin,
+  type ThemeEntry,
+  type ThemeScales,
+  type ThemeBounds,
+  type ThemeAppearance,
+  type ThemeRpc,
+  type ThemeClient,
+} from './themes'
+export {
+  createTaskClient,
+  type CoreTaskUnit,
+  type CoreTaskProgress,
+  type CoreTaskSource,
+  type CoreTask,
+  type TaskRpc,
+  type TaskClient,
+} from './tasks'
+export {
+  createHealthClient,
+  type HealthSeverityName,
+  type HealthAction,
+  type PluginHealthItem,
+  type HealthReport,
+  type HealthRpc,
+  type HealthClient,
+} from './health'
+export {
+  createProcessClient,
+  type PluginProcess,
+  type LeaseHolder,
+  type ProcessRpc,
+  type PluginProcessList,
+  type ProcessClient,
+} from './processes'
+export {
+  createLogClient,
+  type LogClient,
+  type LogEntry,
+  type LogLevelName,
+  type LogPropertyValue,
+  type LogRpc,
+  type LogWrite,
+} from './logs'
+export { findErrorCode, isStaleAnswer, parseFingerprint, ERRORS, getKnownErrorCode } from './errors'
+export { createStreamReader } from './stream'
+export {
+  type RemoteVault,
+  type RemoteVaultCalls,
+  type RemoteVaultErrorCode,
+  type RemoteVaultFailure,
+  type RemoteVaultRpc,
+  type VaultPathSuggestion,
+  createRemoteVaultClient,
+  createRemoteVaultRpc,
+} from './remotevaults'

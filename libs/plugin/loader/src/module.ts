@@ -2,19 +2,15 @@
  * How a plugin module is found and read: its stylesheet, its lifecycle hooks, its loader.
  */
 import { parseManifest, type Manifest } from '@numen/core-client'
-import type { PluginLifecycle, SlotName, Unvalidated } from '@numen/plugin-sdk'
+import type { PluginLifecycle, SlotName } from '@numen/plugin-sdk'
 import { WINDOW_SLOTS } from './slots'
-import { loadPluginStyle, unregisterPluginStyle } from './styles'
+import type { PluginStyles } from './styles'
 
 /** The bundle every plugin frontend builds to, relative to the plugin folder. */
 const FRONTEND_ENTRYPOINT = 'dist/index.js'
 
 /** The stylesheet every plugin frontend builds to, relative to the plugin folder. */
 const FRONTEND_STYLES = 'dist/styles.css'
-
-export function removePluginStyles(pluginId: string): void {
-  unregisterPluginStyle(pluginId)
-}
 
 /**
  * What a plugin bundle exports: the lifecycle hooks at the top or under `default`. An ES module
@@ -36,7 +32,7 @@ function readHook<K extends HookName>(
 }
 
 /** The lifecycle hooks a loaded bundle exports, at the top or under `default`; a bundle that exports none yields none. */
-export function parseLifecycleHooks(resolved: Unvalidated): {
+export function parseLifecycleHooks(resolved: unknown): {
   activate?: PluginLifecycle['activate'] | undefined
   deactivate?: PluginLifecycle['deactivate'] | undefined
 } {
@@ -47,16 +43,18 @@ export function parseLifecycleHooks(resolved: Unvalidated): {
 }
 
 export interface LoadModuleOptions {
+  readonly signal?: AbortSignal
   readonly baseUrl: string
   readonly fetchFn: typeof fetch
   readonly importFn: (url: string) => Promise<PluginModule>
+  readonly styles: PluginStyles
   readonly manifests: Map<string, Manifest>
 }
 
 /** The manifest.json of a plugin, read from the window once and kept in `manifests`. */
 export async function readPluginManifest(
   pluginId: string,
-  options: Pick<LoadModuleOptions, 'baseUrl' | 'fetchFn' | 'manifests'>,
+  options: Pick<LoadModuleOptions, 'baseUrl' | 'fetchFn' | 'manifests' | 'signal'>,
 ): Promise<Manifest> {
   const { baseUrl, fetchFn, manifests } = options
   const cached = manifests.get(pluginId)
@@ -69,7 +67,7 @@ export async function readPluginManifest(
   if (!parsed.ok) {
     throw new Error(`manifest.json of plugin "${pluginId}" is invalid: ${parsed.error}`)
   }
-  manifests.set(pluginId, parsed.value)
+  if (!options.signal?.aborted) manifests.set(pluginId, parsed.value)
   return parsed.value
 }
 
@@ -86,8 +84,8 @@ async function loadDynamicModule(
 ): Promise<PluginModule | undefined> {
   const { baseUrl, fetchFn, importFn } = options
   const manifest = await readPluginManifest(pluginId, options)
-  if (manifest.frontend === undefined) return undefined
-  const style = loadPluginStyle(pluginId, `${baseUrl}/${pluginId}/${FRONTEND_STYLES}`, fetchFn)
+  if (options.signal?.aborted || manifest.frontend === undefined) return undefined
+  const style = options.styles.load(pluginId, `${baseUrl}/${pluginId}/${FRONTEND_STYLES}`, fetchFn)
   const [loaded] = await Promise.all([
     importFn(`${baseUrl}/${pluginId}/${FRONTEND_ENTRYPOINT}`),
     style,

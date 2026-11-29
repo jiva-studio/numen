@@ -3,15 +3,22 @@
  * services a plugin is given, made without the host: the services reach the commands through the
  * port, which the palettes connect once they are made.
  */
-import { createNoticeQueue } from '@numen/workbench'
 import { createCommandTitleReader } from '@/entities/command'
-import { readNote, writeNote } from '@/entities/note'
 import { useDeclaredCommands } from '@/features/plugin-commands'
-import { createHostPort, createPluginNotes, isCommandListed } from '@/features/plugin-host'
+import {
+  createHostPort,
+  createPluginNotes,
+  createSlotGroups,
+  isCommandListed,
+} from '@/features/plugin-host'
 import { syncKeybindings } from '@/features/hotkeys'
 import type { createWindowBase } from './createWindowBase'
 import { createPluginDeclarations } from './createPluginDeclarations'
-import { createPluginHostSupport, createServiceParts } from './createPluginHost'
+import {
+  createPluginHostSupport,
+  createPluginSurfaces,
+  createServiceParts,
+} from './createPluginHost'
 import {
   createPluginAccess,
   createPluginBackgroundTasks,
@@ -20,84 +27,65 @@ import {
 } from './createPluginServices'
 
 type WindowBase = ReturnType<typeof createWindowBase>
+type WindowFoundation = WindowBase['foundation']
+
+/** What the plugins of the window read of the foundation. */
+type PluginsFoundation = Pick<
+  WindowFoundation,
+  'api' | 'log' | 'rest' | 'frame' | 'status' | 'registry'
+>
 
 /** What the plugins of the window read of the base. */
 export interface WindowPluginsDeps {
-  readonly foundation: WindowBase['foundation']
+  readonly foundation: PluginsFoundation
   readonly tabs: WindowBase['tabs']
   readonly vault: WindowBase['vault']
   readonly windowSettings: WindowBase['windowSettings']
   readonly getTarget: WindowBase['getTarget']
   readonly appCommands: WindowBase['appCommands']
+  readonly picker: WindowBase['picker']
 }
 
-export function createWindowPlugins(deps: WindowPluginsDeps) {
-  const { foundation, tabs, vault, windowSettings, getTarget, appCommands } = deps
-  const { log, rest, frame, status, registry } = foundation
-  const { windowTabs, tabOpeners } = tabs
-  const { editing, window, vaults, itemLists } = vault
-  const hostPort = createHostPort()
-  const notices = createNoticeQueue()
-  const pluginNotes = createPluginNotes({ read: readNote, write: writeNote })
-  const declarations = createPluginDeclarations({
-    rest,
-    log,
-    isPaletteOpen: hostPort.isPaletteOpen,
-    getTarget,
-    appCommands,
-    itemLists,
-    tabOpeners,
+interface BackgroundTaskHost {
+  readonly window: WindowBase['vault']['window']
+  readonly hostPort: ReturnType<typeof createHostPort>
+  readonly notices: ReturnType<typeof createPluginSurfaces>['notices']
+  readonly catalog: ReturnType<typeof createPluginDeclarations>['catalog']
+}
+
+function createBackgroundTasks(
+  deps: Pick<WindowPluginsDeps, 'foundation' | 'windowSettings' | 'appCommands'>,
+  host: BackgroundTaskHost,
+) {
+  return createPluginBackgroundTasks({
+    cancelTask: deps.foundation.api.window.tasks.cancelTask,
+    log: deps.foundation.log,
+    notices: host.notices,
+    window: host.window,
+    appearance: deps.windowSettings.appearance,
+    commands: host.hostPort.commands,
+    getCommandTitle: createCommandTitleReader(deps.appCommands),
+    getPluginName: host.catalog.getName,
   })
-  const services = {
-    workspace: createPluginWorkspace({
-      log,
-      windowTabs,
-      tabOpeners,
-      window,
-      hostPort,
-      tabSync: tabs.tabSync,
-    }),
-    ...createPluginAccess({
-      making: editing.making,
-      pluginNotes,
-      getTarget,
-      hostPort,
-    }),
-    ...createWindowOwnedServices({
-      editing,
-      window,
-      vaults,
-      hostPort,
-      frame,
-      log,
-      backgroundTasks: createPluginBackgroundTasks({
-        log,
-        notices,
-        window,
-        appearance: windowSettings.appearance,
-        commands: hostPort.commands,
-        getCommandTitle: createCommandTitleReader(appCommands),
-        getPluginName: declarations.catalog.getName,
-      }),
-    }),
-  }
-  const { pluginHost, pluginLoader } = createPluginHostSupport({
-    rest,
-    catalog: declarations.catalog,
-    status,
-    frame,
-    windowTabs,
-    tabOpeners,
-    reports: declarations.reports,
-    parts: createServiceParts({
-      services,
-      notices,
-      pluginNotes,
-      hostParts: declarations.hostParts,
-    }),
-  })
-  vault.vaultChanges.subscribe((event) => pluginHost.notifyVaultChange(event))
+}
+
+interface DeclaredCommandsHost {
+  readonly foundation: PluginsFoundation
+  readonly itemLists: WindowBase['vault']['itemLists']
+  readonly pluginHost: ReturnType<typeof createPluginHostSupport>['pluginHost']
+  readonly declarations: ReturnType<typeof createPluginDeclarations>
+}
+
+function startDeclaredCommands({
+  foundation,
+  itemLists,
+  pluginHost,
+  declarations,
+}: DeclaredCommandsHost) {
+  const { api, rest, registry } = foundation
   const declaredCommands = useDeclaredCommands({
+    list: api.plugins.declaredCommands.listDeclaredCommands,
+    run: api.plugins.declaredCommands.runDeclaredCommand,
     state: declarations.declared,
     registry,
     isListed: (id) => isCommandListed(pluginHost, id),
@@ -109,5 +97,79 @@ export function createWindowPlugins(deps: WindowPluginsDeps) {
     declaredCommands.contributions.keybindings,
     rest.state.plugins,
   )
-  return { hostPort, pluginHost, pluginLoader, declaredCommands }
+  return { declaredCommands, slotGroups: createSlotGroups(declaredCommands) }
+}
+
+export function createWindowPlugins(deps: WindowPluginsDeps) {
+  const { foundation, tabs, vault, getTarget, appCommands } = deps
+  const { api, log, rest, frame, status } = foundation
+  const { note } = api.vault
+  const { editing, window, vaults, itemLists } = vault
+  const hostPort = createHostPort()
+  const { notices, picker, dialogs } = createPluginSurfaces(api.window.saveText, deps.picker)
+  const pluginNotes = createPluginNotes({ read: note.readNote, write: note.writeNote })
+  const declarations = createPluginDeclarations({
+    api: api.plugins.declaredCommands,
+    rest,
+    log,
+    isPaletteOpen: hostPort.isPaletteOpen,
+    getTarget,
+    appCommands,
+    itemLists,
+    tabOpeners: tabs.tabOpeners,
+  })
+  const services = {
+    workspace: createPluginWorkspace({ log, tabs, window, hostPort }),
+    ...createPluginAccess({
+      api: api.vault,
+      making: editing.making,
+      pluginNotes,
+      getTarget,
+      hostPort,
+    }),
+    ...createWindowOwnedServices({
+      editing,
+      window,
+      vaults,
+      cloud: vaults.cloud.fresh,
+      hostPort,
+      frame,
+      log,
+      backgroundTasks: createBackgroundTasks(deps, {
+        window,
+        hostPort,
+        notices,
+        catalog: declarations.catalog,
+      }),
+    }),
+  }
+  const { pluginHost, pluginLoader } = createPluginHostSupport({
+    rest,
+    catalog: declarations.catalog,
+    status,
+    frame,
+    tabs,
+    reports: declarations.reports,
+    parts: createServiceParts({
+      api,
+      rest,
+      services,
+      notices,
+      pluginNotes,
+      hostParts: declarations.hostParts,
+      picker,
+      dialogs: dialogs.host,
+    }),
+  })
+  vault.vaultChanges.subscribe((event) => {
+    services.notes.clearRelatedNotes()
+    pluginHost.notifyVaultChange(event)
+  })
+  const { declaredCommands, slotGroups } = startDeclaredCommands({
+    foundation,
+    itemLists,
+    pluginHost,
+    declarations,
+  })
+  return { hostPort, pluginHost, pluginLoader, declaredCommands, slotGroups, picker, dialogs }
 }

@@ -4,7 +4,7 @@
  * The one thing this module decides on its own: how a file the window references is serialized
  * and parsed. Everything else passes a message through unchanged, and the schema defines its shape.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   NOTE_ERROR_CODE,
   NOTE_MARKER,
@@ -12,18 +12,8 @@ import {
   NOTE_ROLE,
   NAME_SOURCE,
 } from '@numen/core-client'
-import { installCoreHandlers } from '@numen/core-client/testing'
-import {
-  createNote,
-  getInitialOpenPath,
-  listRelatedNotes,
-  listHeadings,
-  readNote,
-  renameNote,
-  resolveLinks,
-  watchEdits,
-  writeNote,
-} from './notes'
+import { createHandledClients } from '@/testing/coreAnswers'
+import { createLinkApi, createNoteApi } from './notes'
 
 const request = {
   readNote: vi.fn(),
@@ -37,15 +27,9 @@ const request = {
   watchEdits: vi.fn(),
 }
 
-let restore: () => void
-
-beforeEach(() => {
-  restore = installCoreHandlers(request)
-})
-
-afterEach(() => {
-  restore()
-})
+const clients = createHandledClients(request)
+const api = createNoteApi(clients.notes)
+const createLinks = () => createLinkApi(clients.notes)
 
 describe('the file a save presents', () => {
   it('arrives back as the file it was, through a path that holds spaces', async () => {
@@ -54,12 +38,12 @@ describe('the file a save presents', () => {
       size: 4096n,
       mtime: 1_700_000_000_123n,
     }
-    request.readNote.mockResolvedValue({ body: 'prose', at: noteFile })
+    request.readNote.mockResolvedValue({ body: 'prose', fileStat: noteFile })
     request.writeNote.mockResolvedValue({})
 
-    const read = await readNote(noteFile.path)
+    const read = await api.readNote(noteFile.path)
     if (!read.ok) throw new Error('the read failed')
-    await writeNote(noteFile.path, 'prose and more', {
+    await api.writeNote(noteFile.path, 'prose and more', {
       prose: read.value.body,
       stat: read.value.at ?? '',
     })
@@ -67,14 +51,14 @@ describe('the file a save presents', () => {
     expect(request.writeNote.mock.calls[0]?.[0]).toMatchObject({
       path: noteFile.path,
       body: 'prose and more',
-      baseline: { prose: 'prose', at: noteFile },
+      baseline: { prose: 'prose', fileStat: noteFile },
     })
   })
 
   it('is left out of a save that presents nothing', async () => {
     request.writeNote.mockResolvedValue({})
 
-    await writeNote('Heat.md', 'mine', null)
+    await api.writeNote('Heat.md', 'mine', null)
 
     expect(request.writeNote.mock.calls.at(-1)?.[0]).toMatchObject({
       path: 'Heat.md',
@@ -86,7 +70,9 @@ describe('the file a save presents', () => {
   it('is a change under the window where the file moved past the save', async () => {
     request.writeNote.mockResolvedValue({ error: NOTE_ERROR_CODE.CONFLICT })
 
-    expect(await writeNote('Heat.md', 'mine', { prose: 'old', stat: '1 1 Heat.md' })).toEqual({
+    expect(
+      await api.writeNote('Heat.md', 'mine', { prose: 'old', stat: '1:0: 1 Heat.md' }),
+    ).toEqual({
       ok: false,
       error: 'changed',
     })
@@ -97,32 +83,32 @@ describe('a note read', () => {
   it('is requested for by its path', async () => {
     request.readNote.mockResolvedValue({ body: 'prose' })
 
-    expect(await readNote('Notes/Heat.md')).toEqual({ ok: true, value: { body: 'prose' } })
+    expect(await api.readNote('Notes/Heat.md')).toEqual({ ok: true, value: { body: 'prose' } })
     expect(request.readNote.mock.calls.at(-1)?.[0]).toMatchObject({ path: 'Notes/Heat.md' })
   })
 
   it('fails in the words of the error', async () => {
     request.readNote.mockResolvedValue({ error: NOTE_ERROR_CODE.NOT_TEXT })
 
-    expect(await readNote('photo.png')).toEqual({ ok: false, error: 'notText' })
+    expect(await api.readNote('photo.png')).toEqual({ ok: false, error: 'notText' })
   })
 })
 
 describe('a note created', () => {
   it('is created at the path of its folder, and rejected with error of the error', async () => {
     request.createNote.mockResolvedValue({ path: 'Notes/Heat.md' })
-    const created = await createNote({ title: 'Heat', folder: 'Notes' })
+    const created = await api.createNote({ title: 'Heat', folder: 'Notes' })
     expect(created).toEqual({ ok: true, value: { path: 'Notes/Heat.md' } })
     expect(request.createNote.mock.calls.at(-1)?.[0].path).toBe('Notes')
 
     request.createNote.mockResolvedValue({ error: NOTE_ERROR_CODE.ALREADY_EXISTS })
-    expect(await createNote({ title: 'Heat', folder: 'Notes' })).toEqual({
+    expect(await api.createNote({ title: 'Heat', folder: 'Notes' })).toEqual({
       ok: false,
       error: 'alreadyExists',
     })
 
     request.createNote.mockResolvedValue({ isNameExhausted: true })
-    expect(await createNote({ title: '', folder: '' })).toEqual({
+    expect(await api.createNote({ title: '', folder: '' })).toEqual({
       ok: false,
       error: 'alreadyExists',
     })
@@ -136,17 +122,17 @@ describe('a note renamed', () => {
       title: 'B',
       nameSource: NAME_SOURCE.FRONTMATTER,
     })
-    expect(await renameNote('A.md', 'B')).toEqual({
+    expect(await api.renameNote('A.md', 'B')).toEqual({
       ok: true,
       value: { path: 'B.md', title: 'B', hasFrontmatter: true, moved: null },
     })
     expect(request.renameNote.mock.calls.at(-1)?.[0]).toMatchObject({ path: 'A.md', title: 'B' })
 
     request.renameNote.mockResolvedValue({ error: NOTE_ERROR_CODE.CONFLICT })
-    expect(await renameNote('A.md', 'B')).toEqual({ ok: false, error: 'changed' })
+    expect(await api.renameNote('A.md', 'B')).toEqual({ ok: false, error: 'changed' })
 
     request.renameNote.mockResolvedValue({ error: NOTE_ERROR_CODE.ALREADY_EXISTS })
-    expect(await renameNote('A.md', 'B')).toEqual({ ok: false, error: 'alreadyExists' })
+    expect(await api.renameNote('A.md', 'B')).toEqual({ ok: false, error: 'alreadyExists' })
   })
 
   it('carries the file that moved with it, and the links that were repaired', async () => {
@@ -154,10 +140,10 @@ describe('a note renamed', () => {
       path: 'b.md',
       title: 'B',
       nameSource: NAME_SOURCE.FILENAME,
-      moved: { from: 'a.md', to: 'b.md', repaired: ['c.md'] },
+      moveResult: { from: 'a.md', to: 'b.md', repairedNotes: ['c.md'] },
     })
 
-    expect(await renameNote('a.md', 'B')).toEqual({
+    expect(await api.renameNote('a.md', 'B')).toEqual({
       ok: true,
       value: {
         path: 'b.md',
@@ -175,7 +161,7 @@ describe('the headings of notes', () => {
       headings: [{ path: 'a.md', headings: [{ text: 'H1', level: 1, line: 1 }] }],
     })
 
-    const headings = await listHeadings(['a.md', 'b.md'])
+    const headings = await api.listHeadings(['a.md', 'b.md'])
 
     expect(request.listHeadings.mock.calls.at(-1)?.[0]).toMatchObject({ paths: ['a.md', 'b.md'] })
     expect(headings.get('a.md')).toEqual([{ text: 'H1', level: 1, line: 1 }])
@@ -185,24 +171,25 @@ describe('the headings of notes', () => {
 
 describe('the wikilinks of a text', () => {
   it('resolve relative to the source note, and omit crossed links', async () => {
+    const links = createLinks()
     request.resolveAddresses.mockResolvedValue({
-      found: [
+      links: [
         { raw: '[[B]]', address: 'name://B', text: 'B' },
         { raw: '[[C|see C]]', address: 'name://C', text: 'see C' },
         { raw: '[[D]]', address: 'name://D', text: 'D' },
       ],
-      resolved: [
-        { written: 'name://B', path: 'b.md', isCrossed: false },
-        { written: 'name://C', path: 'c.md', isCrossed: true },
+      resolvedAddresses: [
+        { address: 'name://B', path: 'b.md', isCrossed: false },
+        { address: 'name://C', path: 'c.md', isCrossed: true },
       ],
     })
 
-    const resolved = await resolveLinks('a.md', '[[B]] [[C|see C]] [[D]]')
+    const resolved = await links.resolveLinks('a.md', '[[B]] [[C|see C]] [[D]]')
 
     expect(request.resolveAddresses.mock.calls.at(-1)?.[0]).toMatchObject({
       from: 'a.md',
       text: '[[B]] [[C|see C]] [[D]]',
-      vault: '',
+      vaultId: '',
     })
     expect(resolved).toEqual([
       { raw: '[[B]]', address: 'name://B', text: 'B', path: 'b.md' },
@@ -210,25 +197,38 @@ describe('the wikilinks of a text', () => {
       { raw: '[[D]]', address: 'name://D', text: 'D', path: '' },
     ])
   })
+
+  it('resolves a name:// address to the path of the note, or empty when unresolved', async () => {
+    const links = createLinks()
+    request.resolveAddresses.mockResolvedValueOnce({
+      links: [{ raw: '[[B]]', address: 'name://B', text: 'B' }],
+      resolvedAddresses: [{ address: 'name://B', path: 'b.md', isCrossed: false }],
+    })
+    expect(await links.resolveNameLink('a.md', 'name://B')).toBe('b.md')
+
+    request.resolveAddresses.mockResolvedValueOnce({ links: [], resolvedAddresses: [] })
+    expect(await links.resolveNameLink('a.md', 'name://Missing')).toBe('')
+  })
 })
 
 describe('the note the vault opens first', () => {
   it('is requested of no particular caller, and is none where the answer names none', async () => {
     request.getOpeningNote.mockResolvedValue({})
 
-    expect(await getInitialOpenPath()).toBeNull()
+    expect(await api.getInitialOpenPath()).toBeNull()
     expect(request.getOpeningNote.mock.calls.at(-1)?.[0]).toMatchObject({})
   })
 
   it('is the path the answer names', async () => {
     request.getOpeningNote.mockResolvedValue({ note: { path: 'opening.md', title: 'Opening' } })
 
-    expect(await getInitialOpenPath()).toEqual({ path: 'opening.md' })
+    expect(await api.getInitialOpenPath()).toEqual({ path: 'opening.md' })
   })
 })
 
 describe('the edits made to notes', () => {
   it('are read, and a missing span is read as the start', async () => {
+    const apiInstance = createNoteApi(clients.notes)
     const edits = [
       { change: '1', path: 'a.md', range: { start: 2, end: 5 }, text: 'abc', isFinal: false },
       { change: '2', path: 'a.md', text: 'x', isFinal: true },
@@ -238,62 +238,130 @@ describe('the edits made to notes', () => {
     })
 
     const observed = []
-    for await (const edit of watchEdits(new AbortController().signal)) observed.push(edit)
+    for await (const edit of apiInstance.watchEdits(new AbortController().signal)) {
+      observed.push(edit)
+    }
 
     expect(observed).toEqual([
       { change: '1', path: 'a.md', span: { start: 2, end: 5 }, text: 'abc', isComplete: false },
       { change: '2', path: 'a.md', span: { start: 0, end: 0 }, text: 'x', isComplete: true },
     ])
   })
+
+  it('stops watching edits when the signal aborts', async () => {
+    const apiInstance = createNoteApi(clients.notes)
+    request.watchEdits.mockImplementation(async function* (_req, context) {
+      yield { change: '1', path: 'a.md', text: 'a', isFinal: false }
+      if (!context.signal.aborted) {
+        yield { change: '2', path: 'a.md', text: 'b', isFinal: true }
+      }
+    })
+    const controller = new AbortController()
+    const observed: object[] = []
+    await (async () => {
+      for await (const edit of apiInstance.watchEdits(controller.signal)) {
+        observed.push(edit)
+        controller.abort()
+      }
+    })().catch(() => undefined)
+
+    expect(observed).toHaveLength(1)
+  })
 })
 
+const readGraph = async (paths: readonly string[], depth?: 1 | 2) => {
+  const graphs = await api.listRelatedNotes(paths, depth)
+  expect(graphs).toHaveLength(paths.length)
+  return graphs[0]!
+}
+
 describe('a noteGraph', () => {
-  it('has its noteGraph requested of its path', async () => {
+  it('asks for all paths in one request and maps each graph', async () => {
+    request.listRelatedNotes.mockClear()
     request.listRelatedNotes.mockResolvedValue({
-      focus: { path: 'a.md', title: 'A' },
-      related: [],
-      connections: [],
+      graphs: [
+        { focus: { path: 'b.md', title: 'B' }, relatedNotes: [] },
+        { focus: { path: 'a.md', title: 'A' }, relatedNotes: [] },
+      ],
     })
 
-    const noteGraph = await listRelatedNotes('a.md')
+    const graphs = await api.listRelatedNotes(['b.md', 'a.md'])
+
+    expect(request.listRelatedNotes).toHaveBeenCalledTimes(1)
+    expect(request.listRelatedNotes.mock.calls[0]?.[0]).toMatchObject({ paths: ['b.md', 'a.md'] })
+    expect(graphs.map((graph) => graph.focus.path)).toEqual(['b.md', 'a.md'])
+  })
+
+  it('maps a graph whose focus is unset to an empty path and leaves the others whole', async () => {
+    request.listRelatedNotes.mockResolvedValue({
+      graphs: [
+        { focus: { path: 'a.md', title: 'A' }, relatedNotes: [] },
+        { relatedNotes: [] },
+        { focus: { path: 'c.md', title: 'C' }, relatedNotes: [] },
+      ],
+    })
+
+    const graphs = await api.listRelatedNotes(['a.md', 'gone.md', 'c.md'])
+
+    expect(graphs.map((graph) => graph.focus.path)).toEqual(['a.md', '', 'c.md'])
+  })
+
+  it('has its noteGraph requested of its path', async () => {
+    request.listRelatedNotes.mockResolvedValue({
+      graphs: [
+        {
+          focus: { path: 'a.md', title: 'A' },
+          relatedNotes: [],
+          connections: [],
+        },
+      ],
+    })
+
+    const noteGraph = await readGraph(['a.md'])
 
     expect(noteGraph.focus.path).toBe('a.md')
-    expect(request.listRelatedNotes.mock.calls.at(-1)?.[0]).toMatchObject({ path: 'a.md' })
+    expect(request.listRelatedNotes.mock.calls.at(-1)?.[0]).toMatchObject({ paths: ['a.md'] })
   })
 
   it('asks for depth 1 unless a depth is given, and for depth 2 when it is given', async () => {
-    request.listRelatedNotes.mockResolvedValue({ focus: { path: 'a.md', title: 'A' } })
+    request.listRelatedNotes.mockResolvedValue({
+      graphs: [{ focus: { path: 'a.md', title: 'A' } }],
+    })
 
-    await listRelatedNotes('a.md')
+    await api.listRelatedNotes(['a.md'])
     expect(request.listRelatedNotes.mock.calls.at(-1)?.[0]).toMatchObject({
-      path: 'a.md',
+      paths: ['a.md'],
       depth: 1,
     })
-    await listRelatedNotes('a.md', 2)
+    await api.listRelatedNotes(['a.md'], 2)
     expect(request.listRelatedNotes.mock.calls.at(-1)?.[0]).toMatchObject({
-      path: 'a.md',
+      paths: ['a.md'],
       depth: 2,
     })
   })
 
   it('names the note an item of depth 2 belongs to, and omits it for a note related to the focus', async () => {
     request.listRelatedNotes.mockResolvedValue({
-      focus: { path: 'Rota.md', title: 'The rota' },
-      related: [
+      graphs: [
         {
-          note: { path: 'Plots.md', title: 'Plots' },
-          relation: NOTE_RELATION.CHILD,
-          relatedTo: '',
-        },
-        {
-          note: { path: 'Beans.md', title: 'Beans' },
-          relation: NOTE_RELATION.CHILD,
-          relatedTo: 'Plots.md',
+          focus: { path: 'Rota.md', title: 'The rota' },
+          relatedNotes: [
+            {
+              note: { path: 'Plots.md', title: 'Plots' },
+              relation: NOTE_RELATION.CHILD,
+              relatedTo: '',
+            },
+            {
+              note: { path: 'Beans.md', title: 'Beans' },
+              relation: NOTE_RELATION.CHILD,
+              relatedTo: 'Plots.md',
+            },
+          ],
         },
       ],
     })
 
-    const noteGraph = await listRelatedNotes('Rota.md', 2)
+    const noteGraph = await readGraph(['Rota.md'], 2)
 
     expect(noteGraph.related.map((one) => one.relatedTo)).toEqual([undefined, 'Plots.md'])
     expect('relatedTo' in noteGraph.related[0]!).toBe(false)
@@ -301,26 +369,34 @@ describe('a noteGraph', () => {
 
   it('is drawn around the note in focus, with each note in the relation it holds', async () => {
     request.listRelatedNotes.mockResolvedValue({
-      focus: { path: 'Rota.md', title: 'The rota' },
-      focusType: 'sample',
-      related: [
+      graphs: [
         {
-          note: { path: 'Allotments.md', title: 'Allotments' },
-          relation: NOTE_RELATION.PARENT,
-        },
-      ],
-      connections: [
-        {
-          first: 'Allotments.md',
-          second: 'Rota.md',
-          role: NOTE_ROLE.CHILD,
-          firstSide: { role: NOTE_ROLE.CHILD, label: 'contains rota', marker: NOTE_MARKER.ARROW },
-          secondSide: { role: NOTE_ROLE.PARENT, label: 'part of' },
+          focus: { path: 'Rota.md', title: 'The rota' },
+          focusType: 'sample',
+          relatedNotes: [
+            {
+              note: { path: 'Allotments.md', title: 'Allotments' },
+              relation: NOTE_RELATION.PARENT,
+            },
+          ],
+          connections: [
+            {
+              first: 'Allotments.md',
+              second: 'Rota.md',
+              role: NOTE_ROLE.CHILD,
+              firstSide: {
+                role: NOTE_ROLE.CHILD,
+                label: 'contains rota',
+                marker: NOTE_MARKER.ARROW,
+              },
+              secondSide: { role: NOTE_ROLE.PARENT, label: 'part of' },
+            },
+          ],
         },
       ],
     })
 
-    const noteGraph = await listRelatedNotes('Rota.md')
+    const noteGraph = await readGraph(['Rota.md'])
 
     expect(noteGraph.focus).toEqual({ path: 'Rota.md', title: 'The rota' })
     expect(noteGraph.focusType).toBe('sample')
@@ -341,19 +417,23 @@ describe('a noteGraph', () => {
 
   it('leaves out a note it has no relation for, and one the answer names no note at', async () => {
     request.listRelatedNotes.mockResolvedValue({
-      focus: { path: 'Rota.md', title: 'The rota' },
-      related: [
-        { note: { path: 'Odd.md', title: 'Odd' }, relation: NOTE_RELATION.UNSPECIFIED },
-        { relation: NOTE_RELATION.CHILD },
+      graphs: [
+        {
+          focus: { path: 'Rota.md', title: 'The rota' },
+          relatedNotes: [
+            { note: { path: 'Odd.md', title: 'Odd' }, relation: NOTE_RELATION.UNSPECIFIED },
+            { relation: NOTE_RELATION.CHILD },
+          ],
+        },
       ],
     })
 
-    expect((await listRelatedNotes('Rota.md')).related).toEqual([])
+    expect((await api.listRelatedNotes(['Rota.md']))[0]!.related).toEqual([])
   })
 
   it('relies on nothing where the vault no longer holds the note', async () => {
-    request.listRelatedNotes.mockResolvedValue({ related: [] })
+    request.listRelatedNotes.mockResolvedValue({ graphs: [{ relatedNotes: [] }] })
 
-    expect((await listRelatedNotes('Gone.md')).focus.path).toBe('')
+    expect((await api.listRelatedNotes(['Gone.md']))[0]!.focus.path).toBe('')
   })
 })

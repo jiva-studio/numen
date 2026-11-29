@@ -1,50 +1,10 @@
 import { computed, ref, watch } from 'vue'
 import type { PlexDragState } from '../../model/interaction/drag'
 import type { Gesture } from '../../model/interaction/gesture'
-import { createArrowTransform, createPath, createReadingPath } from '../../lib/arrange'
-import { createEdgeLabel, edgeKey, type PlacedEdge } from '../../lib/edge'
+import { createEdgeLabel, buildEdgeKey } from '../../lib/edge'
+import { getLines, type EdgeLine } from '../../lib/lines'
 import type { PlexFrame } from '../../lib/frame'
 import type { Attention } from '../../model/useAttention'
-import type { EdgeArrow } from '../../../types'
-
-/** Rendered edge line with its SVG path, arrowheads, and titles. */
-export interface EdgeLine {
-  readonly edge: PlacedEdge
-  readonly key: string
-  readonly pair: string
-  readonly d: string
-  readonly arrows: readonly { readonly end: EdgeArrow; readonly transform: string }[]
-  readonly titles: readonly TitleLine[]
-}
-
-/** Positioned title along an edge line. */
-interface TitleLine {
-  readonly words: string
-  readonly path: string
-  readonly line: string
-  readonly at: string
-  readonly across: number
-}
-
-/** Builds the rendered edge lines for the given placed edges. */
-export const getLines = (edges: readonly PlacedEdge[], uid: string): readonly EdgeLine[] =>
-  edges.map((edge, index) => ({
-    edge,
-    key: `${edge.from}->${edge.to}`,
-    pair: edgeKey(edge),
-    d: createPath(edge),
-    arrows: (edge.arrowheads ?? []).map((head) => ({
-      end: head.end,
-      transform: createArrowTransform(head),
-    })),
-    titles: edge.titles.map((title, slot) => ({
-      words: title.words,
-      path: `${uid}-title-${index}-${slot}`,
-      line: createReadingPath(edge, title.heading),
-      at: `${100 * title.wordsAt}%`,
-      across: (title.heading === 'against' ? -title.shift : title.shift) + title.rise,
-    })),
-  }))
 
 /** What the lines are drawn from: the frame, and whether the note the pointer is over highlights its lines. */
 export interface EdgeLinesProps {
@@ -67,12 +27,12 @@ export function useEdgeLines(props: EdgeLinesProps, uid: string, attention: Atte
       (props.gesture?.from.value ?? null) === null && (props.dragging?.at.value ?? null) === null,
   )
   const getNodeToHighlight = () => (props.highlightLinks && isIdle.value ? attention.node : null)
-  const frame = () => props.frame
-  const lines = computed(() => getLines(frame().edges, uid))
+  const getFrame = () => props.frame
+  const lines = computed(() => getLines(getFrame().edges, uid))
   const overKey = ref<string | null>(null)
 
-  watch(frame, (next) => {
-    if (next.edges.some((edge) => edgeKey(edge) === overKey.value)) return
+  watch(getFrame, (next) => {
+    if (next.edges.some((edge) => buildEdgeKey(edge) === overKey.value)) return
     overKey.value = null
   })
 
@@ -91,7 +51,7 @@ export function useEdgeLines(props: EdgeLinesProps, uid: string, attention: Atte
     getLabel: (line: EdgeLine): string =>
       createEdgeLabel(
         line.edge,
-        (id) => frame().nodes.find((node) => node.id === id)?.title || 'Untitled',
+        (id) => getFrame().nodes.find((node) => node.id === id)?.title || 'Untitled',
       ),
   }
 }

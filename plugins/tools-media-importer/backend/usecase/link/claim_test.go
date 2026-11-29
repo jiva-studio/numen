@@ -10,15 +10,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/linkrecord"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/selector"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/ytdlp"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/random"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
 )
 
 func TestTheSameAddressInAnotherVaultIsOtherWork(t *testing.T) {
@@ -36,6 +37,14 @@ func TestTheSameAddressInAnotherVaultIsOtherWork(t *testing.T) {
 	if !l.claim("text", physics, physics.Key) {
 		t.Error("a released fetch is still held")
 	}
+	l.release("text", physics, physics.Key)
+	if err := l.waitClaim(t.Context(), "copy", physics, physics.Key); err != nil {
+		t.Fatal(err)
+	}
+	if l.claim("copy", physics, physics.Key) {
+		t.Error("waitClaim did not record the running claim")
+	}
+	l.release("copy", physics, physics.Key)
 }
 
 func TestTimeSelectorEncodeRejectsNaN(t *testing.T) {
@@ -126,6 +135,10 @@ func (x *hookTexts) PutVersion(ctx context.Context, req host.TextPut) (domain.Te
 type hookVault struct {
 	*hosttest.Vault
 	getVaultErr error
+	readErr     func(path string) error
+	writeErr    error
+	scanErr     error
+	getPathsErr error
 }
 
 func (v *hookVault) GetVault(ctx context.Context) (domain.Vault, error) {
@@ -133,6 +146,36 @@ func (v *hookVault) GetVault(ctx context.Context) (domain.Vault, error) {
 		return domain.Vault{}, v.getVaultErr
 	}
 	return v.Vault.GetVault(ctx)
+}
+
+func (v *hookVault) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
+	if v.readErr != nil {
+		if err := v.readErr(path); err != nil {
+			return nil, domain.FileStat{}, err
+		}
+	}
+	return v.Vault.Read(ctx, path)
+}
+
+func (v *hookVault) Write(ctx context.Context, path string, content []byte, baseline domain.FileStat) (domain.FileStat, error) {
+	if v.writeErr != nil {
+		return domain.FileStat{}, v.writeErr
+	}
+	return v.Vault.Write(ctx, path, content, baseline)
+}
+
+func (v *hookVault) Scan(ctx context.Context, paths []string) error {
+	if v.scanErr != nil {
+		return v.scanErr
+	}
+	return v.Vault.Scan(ctx, paths)
+}
+
+func (v *hookVault) ListPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error) {
+	if v.getPathsErr != nil {
+		return nil, v.getPathsErr
+	}
+	return v.Vault.ListPathsOfType(ctx, noteType)
 }
 
 type hookQueue struct {
@@ -175,39 +218,39 @@ func (q *hookQueue) FinishTask(ctx context.Context, id string) error {
 
 type stubFetcher struct {
 	canCopy   bool
-	meta      download.Metadata
+	meta      fetch.Metadata
 	metaErr   error
-	text      download.Text
+	text      fetch.Text
 	textErr   error
-	copyRes   download.Copy
+	copyRes   fetch.Copy
 	copyBytes []byte
 	copyErr   error
 	downloads int
-	onText    func(ctx context.Context) (download.Text, error)
+	onText    func(ctx context.Context) (fetch.Text, error)
 }
 
 func (f *stubFetcher) CanCopy(string) bool { return f.canCopy }
 
-func (f *stubFetcher) GetDownloadModel(string) download.Model {
-	return download.Model{Tool: "tool", Version: "v2", Producer: "captions"}
+func (f *stubFetcher) GetDownloadModel(string) fetch.Model {
+	return fetch.Model{Tool: "tool", Version: "v2", Producer: "captions"}
 }
 
-func (f *stubFetcher) GetMetadata(context.Context, string) (download.Metadata, error) {
+func (f *stubFetcher) GetMetadata(context.Context, string) (fetch.Metadata, error) {
 	return f.meta, f.metaErr
 }
 
-func (f *stubFetcher) GetText(ctx context.Context, _ string, _ download.PreferredCaptions) (download.Text, error) {
+func (f *stubFetcher) GetText(ctx context.Context, _ string, _ fetch.PreferredCaptions) (fetch.Text, error) {
 	if f.onText != nil {
 		return f.onText(ctx)
 	}
 	return f.text, f.textErr
 }
 
-func (f *stubFetcher) Download(_ context.Context, _ string, _ download.Media, into io.Writer) (download.Copy, error) {
+func (f *stubFetcher) Download(_ context.Context, _ string, _ fetch.Media, into io.Writer) (fetch.Copy, error) {
 	f.downloads++
 	if len(f.copyBytes) > 0 {
 		if _, err := into.Write(f.copyBytes); err != nil {
-			return download.Copy{}, err
+			return fetch.Copy{}, err
 		}
 	}
 	return f.copyRes, f.copyErr
@@ -215,10 +258,10 @@ func (f *stubFetcher) Download(_ context.Context, _ string, _ download.Media, in
 
 func TestFolderOperationsAndErrorBranches(t *testing.T) {
 	ctx := t.Context()
-	if got := getKind(download.Text{}); got != kindArticle {
+	if got := getKind(fetch.Text{}); got != kindArticle {
 		t.Errorf("getKind(empty) = %q, want %q", got, kindArticle)
 	}
-	if got := getKind(download.Text{Cues: []ytdlp.Cue{{Text: "one"}}}); got != kindCaptions {
+	if got := getKind(fetch.Text{Cues: []fetch.Cue{{Text: "one"}}}); got != kindCaptions {
 		t.Errorf("getKind(1 cue) = %q, want %q", got, kindCaptions)
 	}
 
@@ -252,8 +295,15 @@ func TestFolderOperationsAndErrorBranches(t *testing.T) {
 	}
 	hs.writeErr = nil
 
+	if err := hs.Write(ctx, "bad.json", []byte("{invalid")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.findRecord(ctx, "bad"); err == nil {
+		t.Error("findRecord(invalid json) succeeded")
+	}
+
 	hs.listErr = func(int) error { return boom }
-	if _, ok, err := f.findCopy(ctx, "h1", download.MediaVideo); !errors.Is(err, boom) || ok {
+	if _, ok, err := f.findCopy(ctx, "h1", fetch.MediaVideo); !errors.Is(err, boom) || ok {
 		t.Errorf("findCopy(error) = %v, %v", ok, err)
 		if _, err := f.listCopies(ctx, "h1"); !errors.Is(err, boom) {
 			t.Errorf("listCopies(list error) = %v", err)
@@ -261,7 +311,7 @@ func TestFolderOperationsAndErrorBranches(t *testing.T) {
 	}
 	hs.listErr = nil
 
-	found, ok, err := f.findCopy(ctx, "h1", download.MediaVideo)
+	found, ok, err := f.findCopy(ctx, "h1", fetch.MediaVideo)
 	if err != nil || ok || found != (host.StoreFile{}) {
 		t.Errorf("findCopy(empty) = %+v, %v, %v", found, ok, err)
 	}
@@ -275,17 +325,23 @@ func TestFolderOperationsAndErrorBranches(t *testing.T) {
 	if err := hs.Write(ctx, "h1.part", []byte("part")); err != nil {
 		t.Fatal(err)
 	}
+	if err := hs.Write(ctx, "h1.video.txt", []byte("not-a-media-ext")); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := f.findCopy(ctx, "h1", fetch.MediaVideo); err != nil || ok {
+		t.Errorf("findCopy(non-media ext) = %v, %v, want false", ok, err)
+	}
 	if err := hs.Write(ctx, "h1.video.mp4", []byte("mp4")); err != nil {
 		t.Fatal(err)
 	}
-	found, ok, err = f.findCopy(ctx, "h1", download.MediaVideo)
+	found, ok, err = f.findCopy(ctx, "h1", fetch.MediaVideo)
 	if err != nil || !ok || found.Name != "h1.video.mp4" || found.Size != 3 {
 		t.Errorf("findCopy(match) = %+v, %v, %v", found, ok, err)
 	}
 	if err := hs.Write(ctx, "h1.audio.m4a", []byte("m4a")); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := f.findCopy(ctx, "h1", download.MediaAudio); err != nil || !ok {
+	if _, ok, err := f.findCopy(ctx, "h1", fetch.MediaAudio); err != nil || !ok {
 		t.Errorf("findCopy(audio) = %v, %v", ok, err)
 	}
 	names, err := f.listCopies(ctx, "h1")
@@ -295,6 +351,9 @@ func TestFolderOperationsAndErrorBranches(t *testing.T) {
 }
 
 func TestStoreWriterLimitsAndChunks(t *testing.T) {
+	if copyChunk != 1048576 {
+		t.Fatalf("copyChunk = %d, want 1048576", copyChunk)
+	}
 	var chunks [][]byte
 	var reports []int64
 	w := &storeWriter{
@@ -341,6 +400,14 @@ func TestStoreWriterLimitsAndChunks(t *testing.T) {
 	if err := wErr.flush(); !errors.Is(err, boom) {
 		t.Errorf("flush with append error = %v, want %v", err, boom)
 	}
+	wChunkErr := &storeWriter{
+		limit:       0,
+		appendChunk: func([]byte) error { return boom },
+		report:      func(int64) {},
+	}
+	if _, err := wChunkErr.Write(make([]byte, copyChunk)); !errors.Is(err, boom) {
+		t.Errorf("Write(copyChunk) with append error = %v, want %v", err, boom)
+	}
 }
 
 func createTestLinks() (l *Links, v *hosttest.Vault, hv *hookVault, hs *hookStore, ht *hookTexts, hq *hookQueue, sf *stubFetcher, copyMaxSize *int64) {
@@ -353,14 +420,15 @@ func createTestLinks() (l *Links, v *hosttest.Vault, hv *hookVault, hs *hookStor
 	hq = &hookQueue{Queue: hosttest.NewQueue()}
 	sf = &stubFetcher{
 		canCopy:   true,
-		meta:      download.Metadata{Bytes: 4},
-		text:      download.Text{Producer: "article", Title: "T", Prose: "body"},
-		copyRes:   download.Copy{MediaType: "video/mp4", Extension: ".mp4"},
+		meta:      fetch.Metadata{Bytes: 4},
+		text:      fetch.Text{Producer: "article", Title: "T", Prose: "body"},
+		copyRes:   fetch.Copy{MediaType: "video/mp4", Extension: ".mp4"},
 		copyBytes: []byte("data"),
 	}
 	copyMaxSize = new(int64)
-	l = New(Host{Vaults: func(id domain.VaultID) Vault {
-		if id == "" {
+	l = New(Host{GetVault: func(id domain.VaultID) Vault {
+		// A link names the vault it was made in, so the hooks answer for that vault too.
+		if id == "" || id == v.Vault().ID {
 			return Vault{Files: hv, Writer: hv}
 		}
 		other := v.With(id)
@@ -368,12 +436,12 @@ func createTestLinks() (l *Links, v *hosttest.Vault, hv *hookVault, hs *hookStor
 	}, Store: func(id domain.VaultID) Folder {
 		hs.withVault = id
 		return Folder{Files: hs, Writer: hs}
-	}, Texts: func(id domain.VaultID) Texts {
+	}, GetTexts: func(id domain.VaultID) Texts {
 		ht.withVault = id
 		return ht
-	}, Queue: hq, Clock: newFakeClock(time.Unix(1_700_000_000, 0))},
-		func() Fetcher { return sf },
-		func() Settings { return Settings{CopyMaxSize: *copyMaxSize} })
+	}, Queue: hq, Clock: newFakeClock(time.Unix(1_700_000_000, 0)), Entropy: random.Entropy{}},
+		func() ports.Fetcher { return sf },
+		func() fetch.Settings { return fetch.Settings{CopyMaxSize: *copyMaxSize} })
 	return l, v, hv, hs, ht, hq, sf, copyMaxSize
 }
 
@@ -402,29 +470,29 @@ func TestLinksCloseReadAndStoreScoping(t *testing.T) {
 	}
 
 	// Read edge cases.
-	v.File("notes/note.txt", "---\ntype: link\nurl: https://example.com/\n---\n")
+	v.WriteFile("notes/note.txt", "---\ntype: link\nurl: https://example.com/\n---\n")
 	if _, err := l.Read(ctx, "notes/note.txt"); !errors.Is(err, ErrNotALink) {
 		t.Errorf("Read(.txt) = %v, want ErrNotALink", err)
 	}
 	if _, err := l.Read(ctx, "notes/missing.md"); !errors.Is(err, host.ErrNotExist) {
 		t.Errorf("Read(missing.md) = %v, want ErrNotExist", err)
 	}
-	v.File("notes/empty-url.md", "---\ntype: link\nurl: \"\"\n---\n")
+	v.WriteFile("notes/empty-url.md", "---\ntype: link\nurl: \"\"\n---\n")
 	if _, err := l.Read(ctx, "notes/empty-url.md"); !errors.Is(err, ErrNotALink) {
 		t.Errorf("Read(empty url) = %v, want ErrNotALink", err)
 	}
-	v.File("notes/num-url.md", "---\ntype: link\nurl: 42\n---\n")
+	v.WriteFile("notes/num-url.md", "---\ntype: link\nurl: 42\n---\n")
 	if _, err := l.Read(ctx, "notes/num-url.md"); !errors.Is(err, ErrNotALink) {
 		t.Errorf("Read(numeric url) = %v, want ErrNotALink", err)
 	}
-	v.File("notes/bad-url.md", "---\ntype: link\nurl: ftp://example.com/file\n---\n")
+	v.WriteFile("notes/bad-url.md", "---\ntype: link\nurl: ftp://example.com/file\n---\n")
 	if _, err := l.Read(ctx, "notes/bad-url.md"); !errors.Is(err, ErrNotALink) || !errors.Is(err, address.ErrNotAURL) {
 		t.Errorf("Read(ftp url) = %v, want ErrNotALink and ErrNotAURL", err)
 	}
 
 	boom := errors.New("vault error")
 	hv.getVaultErr = boom
-	v.File("notes/good.md", "---\ntype: link\nurl: https://example.com/\n---\n")
+	v.WriteFile("notes/good.md", "---\ntype: link\nurl: https://example.com/\n---\n")
 	if _, err := l.Read(ctx, "notes/good.md"); !errors.Is(err, boom) {
 		t.Errorf("Read(getVault error) = %v, want %v", err, boom)
 	}
@@ -433,15 +501,15 @@ func TestLinksCloseReadAndStoreScoping(t *testing.T) {
 	// Close cancels in-flight background work and waits for it.
 	started := make(chan struct{})
 	var waited atomic.Bool
-	sf.onText = func(runCtx context.Context) (download.Text, error) {
+	sf.onText = func(runCtx context.Context) (fetch.Text, error) {
 		close(started)
 		select {
 		case <-runCtx.Done():
 			time.Sleep(15 * time.Millisecond)
 			waited.Store(true)
-			return download.Text{}, runCtx.Err()
+			return fetch.Text{}, runCtx.Err()
 		case <-time.After(500 * time.Millisecond):
-			return download.Text{}, errors.New("close did not cancel context")
+			return fetch.Text{}, errors.New("close did not cancel context")
 		}
 	}
 	l.StartFetch(ctx, Link{Path: "notes/good.md", Address: "https://example.com/", Key: "k1"})
@@ -454,15 +522,32 @@ func TestLinksCloseReadAndStoreScoping(t *testing.T) {
 
 func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 	ctx := t.Context()
-	l, v, _, hs, ht, hq, sf, maxSize := createTestLinks()
+	l, v, hv, hs, ht, hq, sf, maxSize := createTestLinks()
+	var reported []string
+	l.host.Report = func(what string, _ error) {
+		reported = append(reported, what)
+	}
 	t.Cleanup(l.Close)
 
 	made, err := l.Create(ctx, "", "links", "https://example.com/a")
 	if err != nil {
 		t.Fatal(err)
 	}
-	rawNote, _ := v.Content(made.Path)
-	ht.fake.File(made.Path, []byte(rawNote))
+	rawNote, _ := v.ReadContent(made.Path)
+	ht.fake.WriteFile(made.Path, []byte(rawNote))
+
+	boom := errors.New("store failure")
+	hs.writeErr = func(string) error { return boom }
+	if _, err := l.Create(ctx, "", "links", "https://www.youtube.com/watch?v=tidalmill01"); !errors.Is(err, boom) {
+		t.Errorf("Create(writePage err) = %v, want %v", err, boom)
+	}
+	hs.writeErr = nil
+
+	hv.scanErr = boom
+	if _, err := l.Create(ctx, "", "links", "https://example.com/scan-fail"); !errors.Is(err, boom) {
+		t.Errorf("Create(scanErr) = %v, want %v", err, boom)
+	}
+	hv.scanErr = nil
 
 	// Claim contention on FetchText and Copy.
 	l.claim("text", made, made.Key)
@@ -472,13 +557,12 @@ func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 	l.release("text", made, made.Key)
 
 	l.claim("copy", made, made.Key)
-	if size, err := l.Copy(ctx, made, download.MediaVideo); !errors.Is(err, ErrBeingFetched) || size != 0 {
+	if size, err := l.Copy(ctx, made, fetch.MediaVideo); !errors.Is(err, ErrBeingFetched) || size != 0 {
 		t.Errorf("Copy while claimed = (%d, %v), want (0, ErrBeingFetched)", size, err)
 	}
 	l.release("copy", made, made.Key)
 
 	// readRecord error paths.
-	boom := errors.New("store failure")
 	hs.readErr = func(name string) error {
 		if name == made.Key+recordExt {
 			return boom
@@ -518,6 +602,7 @@ func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 	// endTask with canceled context still finishes the task using an uncanceled context.
 	canceledCtx, cancel := context.WithCancel(ctx)
 	cancel()
+	hq.finishCtx = nil
 	l.endTask(canceledCtx, host.Task{ID: "t1"}, context.Canceled)
 	if hq.finishCtx == nil || hq.finishCtx.Err() != nil {
 		t.Errorf("endTask finishCtx err = %v, want nil", hq.finishCtx)
@@ -525,40 +610,57 @@ func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 
 	// Copy fails where the folder cannot be listed.
 	hs.listErr = func(int) error { return boom }
-	if _, err := l.Copy(ctx, made, download.MediaVideo); !errors.Is(err, boom) {
-		t.Errorf("Copy(list err) = %v, want %v", err, boom)
+	if size, err := l.Copy(ctx, made, fetch.MediaVideo); !errors.Is(err, boom) || size != 0 {
+		t.Errorf("Copy(list err) = (%d, %v), want (0, %v)", size, err, boom)
 	}
 	hs.listErr = nil
 
+	// prepareCopy ignores a 0-byte copy file and prepares a fresh task with size 0.
+	if err := hs.Write(ctx, made.Key+".video.mp4", nil); err != nil {
+		t.Fatal(err)
+	}
+	if prepTask, prepSize, err := l.prepareCopy(ctx, made, fetch.MediaVideo); err != nil || prepTask == nil || prepSize != 0 {
+		t.Errorf("prepareCopy(0-byte file) = (%+v, %d, %v), want non-nil task and 0 size", prepTask, prepSize, err)
+	}
+	if err := hs.Delete(ctx, made.Key+".video.mp4"); err != nil {
+		t.Fatal(err)
+	}
+
 	// Copy error and boundary paths.
 	sf.canCopy = false
-	if size, err := l.Copy(ctx, made, download.MediaVideo); !errors.Is(err, ErrNotCopyable) || size != 0 {
+	if l.IsCopyable(made.Address) {
+		t.Error("IsCopyable = true when canCopy is false")
+	}
+	if size, err := l.Copy(ctx, made, fetch.MediaVideo); !errors.Is(err, ErrNotCopyable) || size != 0 {
 		t.Errorf("Copy(not copyable) = (%d, %v)", size, err)
 	}
 	sf.canCopy = true
+	if !l.IsCopyable(made.Address) {
+		t.Error("IsCopyable = false when canCopy is true")
+	}
 
 	sf.metaErr = boom
-	if _, err := l.Copy(ctx, made, download.MediaVideo); !errors.Is(err, boom) {
-		t.Errorf("Copy(metaErr) = %v", err)
+	if size, err := l.Copy(ctx, made, fetch.MediaVideo); !errors.Is(err, boom) || size != 0 {
+		t.Errorf("Copy(metaErr) = (%d, %v)", size, err)
 	}
 	sf.metaErr = nil
 
 	*maxSize = 3
-	sf.meta = download.Metadata{Bytes: 4}
-	if size, err := l.Copy(ctx, made, download.MediaVideo); !errors.Is(err, ErrTooLarge) || size != 4 {
+	sf.meta = fetch.Metadata{Bytes: 4}
+	if size, err := l.Copy(ctx, made, fetch.MediaVideo); !errors.Is(err, ErrTooLarge) || size != 4 {
 		t.Errorf("Copy(too large meta) = (%d, %v), want (4, ErrTooLarge)", size, err)
 	}
 	*maxSize = 1
-	sf.meta = download.Metadata{Bytes: 2}
-	if size, err := l.Copy(ctx, made, download.MediaVideo); !errors.Is(err, ErrTooLarge) || size != 2 {
+	sf.meta = fetch.Metadata{Bytes: 2}
+	if size, err := l.Copy(ctx, made, fetch.MediaVideo); !errors.Is(err, ErrTooLarge) || size != 2 {
 		t.Errorf("Copy(meta 2 > limit 1) = (%d, %v), want (2, ErrTooLarge)", size, err)
 	}
 	*maxSize = 4
-	sf.meta = download.Metadata{Bytes: 4}
+	sf.meta = fetch.Metadata{Bytes: 4}
 
 	hq.enqueueErr = boom
-	if _, err := l.Copy(ctx, made, download.MediaVideo); !errors.Is(err, boom) {
-		t.Errorf("Copy(enqueueErr) = %v", err)
+	if size, err := l.Copy(ctx, made, fetch.MediaVideo); !errors.Is(err, boom) || size != 0 {
+		t.Errorf("Copy(enqueueErr) = (%d, %v)", size, err)
 	}
 	hq.enqueueErr = nil
 
@@ -568,31 +670,31 @@ func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 		}
 		return nil
 	}
-	if _, err := l.Copy(ctx, made, download.MediaVideo); !errors.Is(err, boom) {
-		t.Errorf("Copy(delete part err) = %v", err)
+	if size, err := l.Copy(ctx, made, fetch.MediaVideo); !errors.Is(err, boom) || size != 0 {
+		t.Errorf("Copy(delete part err) = (%d, %v)", size, err)
 	}
 	hs.deleteErr = nil
 
 	hs.appendErr = func(string) error { return boom }
-	if size, err := l.Copy(ctx, made, download.MediaVideo); !errors.Is(err, boom) || size != 0 {
+	if size, err := l.Copy(ctx, made, fetch.MediaVideo); !errors.Is(err, boom) || size != 0 {
 		t.Errorf("Copy(flush appendErr) = (%d, %v)", size, err)
 	}
 	hs.appendErr = nil
 
-	sf.copyRes = download.Copy{MediaType: "application/octet-stream", Extension: ".exe"}
-	if _, err := l.Copy(ctx, made, download.MediaVideo); err == nil {
-		t.Error("Copy(.exe) succeeded")
+	sf.copyRes = fetch.Copy{MediaType: "application/octet-stream", Extension: ".exe"}
+	if size, err := l.Copy(ctx, made, fetch.MediaVideo); err == nil || size != 0 {
+		t.Errorf("Copy(.exe) = (%d, %v), want (0, error)", size, err)
 	}
-	sf.copyRes = download.Copy{MediaType: "video/mp4", Extension: ".mp4"}
+	sf.copyRes = fetch.Copy{MediaType: "video/mp4", Extension: ".mp4"}
 
 	hs.renameErr = boom
-	if _, err := l.Copy(ctx, made, download.MediaVideo); !errors.Is(err, boom) {
-		t.Errorf("Copy(renameErr) = %v", err)
+	if size, err := l.Copy(ctx, made, fetch.MediaVideo); !errors.Is(err, boom) || size != 0 {
+		t.Errorf("Copy(renameErr) = (%d, %v)", size, err)
 	}
 	hs.renameErr = nil
 
 	hq.releaseErr = boom
-	if _, err := l.Copy(ctx, made, download.MediaVideo); !errors.Is(err, boom) {
+	if _, err := l.Copy(ctx, made, fetch.MediaVideo); !errors.Is(err, boom) {
 		t.Errorf("Copy(releaseErr) = %v", err)
 	}
 	hq.releaseErr = nil
@@ -600,40 +702,128 @@ func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// setAddress, publishCopy, and deleteUnreferencedCopies when store has no copies.
+	if err := l.setAddress(ctx, Link{Path: "links/missing.md"}, mediaKey, "x"); !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("setAddress(missing) = %v, want ErrNotExist", err)
+	}
+	v.WriteFile("links/unterminated.md", "---\ntype: link\n")
+	if err := l.setAddress(ctx, Link{Path: "links/unterminated.md"}, mediaKey, "x"); err == nil {
+		t.Error("setAddress(unterminated frontmatter) succeeded")
+	}
+	if err := l.setAddress(ctx, made, mediaKey, ""); err != nil {
+		t.Fatal(err)
+	}
+	hv.writeErr = boom
+	if err := l.setAddress(ctx, made, mediaKey, ""); err != nil {
+		t.Errorf("setAddress(unchanged) called Write and returned %v", err)
+	}
+	if err := l.setAddress(ctx, made, mediaKey, "plugin://plug/x"); !errors.Is(err, boom) {
+		t.Errorf("setAddress(writeErr) = %v, want %v", err, boom)
+	}
+	if err := l.publishCopy(ctx, made, "x.mp4"); !errors.Is(err, boom) {
+		t.Errorf("publishCopy(setAddress err) = %v, want %v", err, boom)
+	}
+	hv.writeErr = nil
+
+	hv.getPathsErr = boom
+	if err := l.deleteUnreferencedCopies(ctx, made); err != nil {
+		t.Errorf("deleteUnreferencedCopies(no copies) = %v, want nil", err)
+	}
+	hv.getPathsErr = nil
+
 	// Copy with 1-byte file at exact maxSize=1, then 2nd Copy reuses existing 1-byte file without downloading.
 	*maxSize = 1
-	sf.meta = download.Metadata{Bytes: 1}
+	sf.meta = fetch.Metadata{Bytes: 1}
 	sf.copyBytes = []byte{0x7f}
 	sf.downloads = 0
 	hq.tasks = nil
-	size, err := l.Copy(ctx, made, download.MediaVideo)
+	size, err := l.Copy(ctx, made, fetch.MediaVideo)
 	if err != nil || size != 1 || sf.downloads != 1 {
 		t.Fatalf("Copy(1 byte) = (%d, %v), downloads=%d", size, err, sf.downloads)
 	}
 	if len(hq.tasks) < 2 || hq.tasks[0].CompletedCount != 0 || hq.tasks[0].TotalCount != 0 || hq.tasks[1].CompletedCount != 1 || hq.tasks[1].TotalCount != 1 {
 		t.Errorf("Copy tasks = %+v", hq.tasks)
 	}
-	size, err = l.Copy(ctx, made, download.MediaVideo)
+	size, err = l.Copy(ctx, made, fetch.MediaVideo)
 	if err != nil || size != 1 || sf.downloads != 1 {
 		t.Fatalf("second Copy(1 byte) = (%d, %v), downloads=%d", size, err, sf.downloads)
 	}
 
-	// DeleteCopy fails where the folder cannot be listed, and deletes the copy no note refers to.
+	// DeleteCopy and deleteUnreferencedCopies error branches when a copy is present.
+	l.claim("copy", made, made.Key)
+	if err := l.DeleteCopy(canceledCtx, made); !errors.Is(err, context.Canceled) || l.claim("copy", made, made.Key) {
+		t.Errorf("DeleteCopy(waitClaim canceled) = %v or released claim", err)
+	}
+	l.release("copy", made, made.Key)
+
+	if err := l.DeleteCopy(ctx, Link{Path: "links/missing.md", Key: made.Key}); !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("DeleteCopy(missing note) = %v, want ErrNotExist", err)
+	}
+
+	hv.getPathsErr = boom
+	if err := l.deleteUnreferencedCopies(ctx, made); !errors.Is(err, boom) {
+		t.Errorf("deleteUnreferencedCopies(getPathsErr) = %v, want %v", err, boom)
+	}
+	hv.getPathsErr = nil
+
+	hv.readErr = func(path string) error {
+		if path == made.Path {
+			return boom
+		}
+		return nil
+	}
+	if _, err := l.listMediaAddresses(ctx, made); !errors.Is(err, boom) {
+		t.Errorf("listMediaAddresses(readErr) = %v, want %v", err, boom)
+	}
+	hv.readErr = nil
+
 	hs.listErr = func(int) error { return boom }
 	if err := l.DeleteCopy(ctx, made); !errors.Is(err, boom) {
 		t.Errorf("DeleteCopy(listErr) = %v", err)
 	}
 	hs.listErr = nil
-	if err := l.DeleteCopy(ctx, made); err != nil {
-		t.Fatal(err)
+
+	hs.deleteErr = func(name string) error {
+		if name == made.Key+".video.mp4" {
+			return boom
+		}
+		return nil
+	}
+	if err := l.DeleteCopy(ctx, made); !errors.Is(err, boom) {
+		t.Errorf("DeleteCopy(deleteErr) = %v, want %v", err, boom)
+	}
+	hs.deleteErr = nil
+
+	if err := l.deleteUnreferencedCopies(ctx, Link{Path: "links/gone.md", Key: made.Key}); err != nil {
+		t.Fatalf("deleteUnreferencedCopies(missing link path) = %v", err)
 	}
 	if _, err := hs.Read(ctx, made.Key+".video.mp4"); !errors.Is(err, host.ErrNotExist) {
 		t.Errorf("the copy no note refers to is kept: %v", err)
 	}
+
+	// StartFetch copies video when IsCopyable is true, and reportBackgroundError filters non-actionable errors.
+	sf.downloads = 0
+	l.StartFetch(ctx, made)
+	l.wg.Wait()
+	if sf.downloads != 1 {
+		t.Errorf("StartFetch downloads = %d, want 1", sf.downloads)
+	}
+
+	reported = nil
+	l.reportBackgroundError(ctx, "fetch the text of", made, nil)
+	l.reportBackgroundError(canceledCtx, "fetch the text of", made, boom)
+	l.reportBackgroundError(ctx, "fetch the text of", made, ErrBeingFetched)
+	if len(reported) != 0 {
+		t.Errorf("reportBackgroundError reported %v on ignored errors", reported)
+	}
+	l.reportBackgroundError(ctx, "fetch the text of", made, boom)
+	if len(reported) != 1 || reported[0] != "fetch the text of "+made.Path {
+		t.Errorf("reportBackgroundError = %v, want [fetch the text of %s]", reported, made.Path)
+	}
 }
 
-func newFakeClock(start time.Time) *clock.Fake {
-	source := new(clock.Fake)
+func newFakeClock(start time.Time) *clocktest.Fake {
+	source := new(clocktest.Fake)
 	source.Set(start)
 	return source
 }

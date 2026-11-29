@@ -1,26 +1,21 @@
+import { getPointerPosition, isBefore } from '@numen/ui/testing'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { computed, ref } from 'vue'
 import Plex from './Plex.vue'
-import { resolveOptions, clusters, type Placement, type PlexOptionsInput } from '../lib/arrange'
-import { optionsForType, useTypeSize } from '../model/sizing/plexScale'
+import { resolveOptions, type Placement, type PlexOptionsInput } from '../lib/arrange'
+import { clusters } from '../lib/arrange/layout/clusters'
+import { getOptionsForType, useTypeSize } from '../model/sizing/plexScale'
 import { EXPANSION_DELAY } from '../model/sizing/expansion'
 import { graphs } from '../fixtures/graphs'
 import { createGraph, walkStart } from '../fixtures/walk'
 import { build, buildAround, type TitledNode } from '../fixtures/build'
-import { nameNow } from '../fixtures/names'
+import { createNowName } from '../fixtures/titles'
 import { ring } from '../fixtures/ring'
 import type { Position } from '../lib/node'
 import type { Clock } from '../model/transition'
 import type { MenuTrigger } from '@numen/ui'
-import type {
-  PlexHeading,
-  PlexEdge,
-  PlexGraph,
-  PlexNode,
-  PlexRelation,
-  PlexDestination,
-} from '../../types'
+import type { PlexEdge, PlexGraph, PlexNode, PlexRelation, PlexDestination } from '../../types'
 
 interface Knobs {
   graph: PlexGraph
@@ -36,8 +31,6 @@ interface Knobs {
   onBring: (dragged: readonly string[], relation: PlexRelation) => void
   onMenu: (id: string, point: Position, trigger: MenuTrigger) => void
   onDismiss: () => void
-  headings: (id: string) => readonly PlexHeading[]
-  onEnter: (id: string, heading: string) => void
 
   focusWidth: number
   focusHeight: number
@@ -47,10 +40,8 @@ interface Knobs {
   lineGap: number
   focusGap: number
   margin: number
-  spread: number
   squeeze: number
   maxPerCluster: number
-  maxHeadings: number
   orientation: 'parents above' | 'parents below'
 
   curvature: number
@@ -84,9 +75,7 @@ const getOptions = (a: Knobs): PlexOptionsInput => ({
   focusGap: a.focusGap,
   margin: a.margin,
   squeeze: a.squeeze,
-  spread: a.spread,
   maxPerCluster: a.maxPerCluster,
-  maxHeadings: a.maxHeadings,
   routing: {
     curvature: a.curvature,
     minReach: a.minReach,
@@ -100,7 +89,7 @@ const getOptions = (a: Knobs): PlexOptionsInput => ({
 })
 
 const createOptions = (a: Knobs, type: number): PlexOptionsInput =>
-  optionsForType(type, resolveOptions(getOptions(a)))
+  getOptionsForType(type, resolveOptions(getOptions(a)))
 
 const range = (min: number, max: number, step = 1, category = 'Layout') => ({
   control: { type: 'range' as const, min, max, step },
@@ -200,8 +189,6 @@ const createNavigableStory = (start: (args: Knobs) => PlexGraph) => (args: Knobs
         :expansion-delay="args.expansionDelay"
         :dragged="args.dragged"
         :drop-name="args.dropName"
-        :headings="args.headings"
-        @enter="(id, heading) => args.onEnter(id, heading)"
         @activate="onActivate($event); args.onActivate($event)"
         @show="(id, showing) => args.onShow(id, showing)"
         @create="(from, relation) => { create(from, relation); args.onCreate(from, relation) }"
@@ -263,10 +250,8 @@ const meta = {
     lineGap: range(0, 64, 2),
     focusGap: range(8, 200, 4),
     margin: range(0, 160, 4),
-    spread: range(1, 4, 0.1),
     squeeze: range(0.2, 1, 0.05),
     maxPerCluster: range(1, 40),
-    maxHeadings: range(1, 12),
     orientation: {
       control: 'inline-radio',
       options: ['parents above', 'parents below'],
@@ -315,8 +300,6 @@ const meta = {
     onBring: { table: { disable: true } },
     onMenu: { table: { disable: true } },
     onDismiss: { table: { disable: true } },
-    headings: { table: { disable: true } },
-    onEnter: { table: { disable: true } },
   },
 
   args: {
@@ -332,9 +315,7 @@ const meta = {
     onBring: fn(),
     onMenu: fn(),
     onDismiss: fn(),
-    headings: () => [],
-    onEnter: fn(),
-    naming: nameNow,
+    naming: createNowName,
     dragged: [],
     dropName: (relation: PlexRelation) => `as ${relation}`,
 
@@ -346,10 +327,8 @@ const meta = {
     lineGap: 20,
     focusGap: 56,
     margin: 16,
-    spread: 2.5,
     squeeze: 0.35,
     maxPerCluster: 20,
-    maxHeadings: 6,
     orientation: 'parents above',
 
     curvature: 0.55,
@@ -385,8 +364,7 @@ export const MakingOne: Story = {
   render: invented.render,
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
-    const focus = canvas.getByLabelText(/, focus$/)
-    const box = focus.getBoundingClientRect()
+    const focus = await canvas.findByLabelText(/, focus$/)
 
     await expect(canvasElement.querySelector('.plex__handle')).toBeNull()
     await userEvent.hover(focus)
@@ -394,12 +372,13 @@ export const MakingOne: Story = {
     const handle = canvasElement.querySelector('.plex__handle')
     await expect(handle).not.toBeNull()
 
-    const above = { clientX: box.x + box.width / 2, clientY: box.y - 220 }
+    const top = getPointerPosition(focus, 0.5, 0)
+    const above = { ...top, clientY: top.clientY - 220 }
     await userEvent.pointer([
       {
         keys: '[MouseLeft>]',
         target: handle!,
-        coords: { clientX: box.right, clientY: box.y + box.height / 2 },
+        coords: getPointerPosition(handle!),
       },
       { target: surface, coords: above },
     ])
@@ -428,9 +407,9 @@ export const DraggingThemIn: Story = {
   render: invented.render,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const focus = canvas.getByLabelText(/, focus$/)
-    const box = focus.getBoundingClientRect()
-    const middle = box.x + box.width / 2
+    const focus = await canvas.findByLabelText(/, focus$/)
+    const top = getPointerPosition(focus, 0.5, 0)
+    const bottom = getPointerPosition(focus, 0.5, 1)
 
     const dragTo = (clientX: number, clientY: number) =>
       window.dispatchEvent(
@@ -444,18 +423,18 @@ export const DraggingThemIn: Story = {
       })
     }
 
-    dragTo(middle, box.y - 220)
+    dragTo(top.clientX, top.clientY - 220)
     await expectDraggedTitle('as parent')
     await expect(canvasElement.querySelector('.plex__dragged .plex__thread')).not.toBeNull()
 
-    dragTo(middle, box.bottom + 220)
+    dragTo(bottom.clientX, bottom.clientY + 220)
     await expectDraggedTitle('as child')
 
-    dragTo(middle, -400)
+    dragTo(top.clientX, -400)
     await expectDraggedTitle(null)
     await expect(canvasElement.querySelector('.plex__dragged')).toBeNull()
 
-    dragTo(middle, box.y - 220)
+    dragTo(top.clientX, top.clientY - 220)
     await expectDraggedTitle('as parent')
   },
 }
@@ -470,6 +449,7 @@ export const OneHandleAtATime: Story = {
   render: invented.render,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    await canvas.findByLabelText(/, focus$/)
     const getHandles = () => canvasElement.querySelectorAll('.plex__handle')
     const boxes = [
       canvas.getByLabelText(/, focus$/),
@@ -506,7 +486,7 @@ export const AskingForAMenu: Story = {
   render: invented.render,
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
-    const focus = canvas.getByLabelText(/, focus$/)
+    const focus = await canvas.findByLabelText(/, focus$/)
 
     let isPrevented: boolean | null = null
     const watch = (event: Event) => {
@@ -538,7 +518,7 @@ export const AskingForANode: Story = {
   render: invented.render,
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
-    const focus = canvas.getByLabelText(/, focus$/)
+    const focus = await canvas.findByLabelText(/, focus$/)
 
     const hand = userEvent.setup()
 
@@ -574,22 +554,18 @@ export const Overcrowded: Story = {
     })
     await expect(status.textContent).toMatch(/\d+ (children|child)\b.* not shown/)
 
-    const boxes = [...canvasElement.querySelectorAll<HTMLElement>('.plex__box')].map((box) =>
-      box.getBoundingClientRect(),
-    )
-    await expect(boxes.length).toBeGreaterThan(1)
-    const overlaps = boxes.flatMap((a, index) =>
-      boxes
-        .slice(index + 1)
-        .filter(
-          (b) =>
-            a.left < b.right - 0.5 &&
-            b.left < a.right - 0.5 &&
-            a.top < b.bottom - 0.5 &&
-            b.top < a.bottom - 0.5,
-        ),
-    )
-    await expect(overlaps).toHaveLength(0)
+    const nodes = [...canvasElement.querySelectorAll('.plex__box')]
+    await expect(nodes.length).toBeGreaterThan(1)
+    for (const [index, node] of nodes.entries()) {
+      for (const other of nodes.slice(index + 1)) {
+        const separate =
+          isBefore(node, other, 'horizontal') ||
+          isBefore(other, node, 'horizontal') ||
+          isBefore(node, other, 'vertical') ||
+          isBefore(other, node, 'vertical')
+        await expect(separate).toBe(true)
+      }
+    }
   },
 }
 
@@ -613,7 +589,7 @@ const titledLines: PlexGraph = {
 
 /** Renders edge labels along curved paths, truncated where they do not fit, and raises hovered lines. */
 export const TitledLines: Story = {
-  args: { graph: titledLines, duration: 0, spread: 1 },
+  args: { graph: titledLines, duration: 0 },
   play: async ({ canvasElement }) => {
     const title = (words: string) =>
       [...canvasElement.querySelectorAll<SVGTextElement>('.plex__edge-label')].filter(
@@ -685,72 +661,37 @@ export const ArrowedLines: Story = {
   args: { graph: arrowedLines, duration: 0 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const svg = canvasElement.querySelector('svg')!
+    const targets = [
+      {
+        name: 'Line from Marrowfield allotments to Alice Fenn, The Chair, arrow to Marrowfield allotments',
+        hasArrow: true,
+      },
+      {
+        name: 'Line from Bram Doyle to Alice Fenn, The Chair, arrow to Bram Doyle',
+        hasArrow: true,
+      },
+      { name: 'Line from Cora Hale to Alice Fenn, The Chair', hasArrow: false },
+      { name: 'Line from Marrowfield allotments to The question of the rota', hasArrow: false },
+    ]
+    await waitFor(() => expect(canvasElement.querySelectorAll('.plex__edge-arrow')).toHaveLength(2))
 
-    const hasPoint = (box: DOMRect, point: DOMPoint) =>
-      point.x >= box.left - 1 &&
-      point.x <= box.right + 1 &&
-      point.y >= box.top - 1 &&
-      point.y <= box.bottom + 1
-
-    const lines = () => {
-      const onScreen = svg.getScreenCTM()!
-      return [...canvasElement.querySelectorAll<SVGPathElement>('.plex__edge')].map((line) => ({
-        line,
-        ends: [line.getPointAtLength(0), line.getPointAtLength(line.getTotalLength())].map(
-          (point) => point.matrixTransform(onScreen),
-        ),
-      }))
-    }
-
-    const getLine = (name: string) => {
-      const box = canvas.getByLabelText(name).getBoundingClientRect()
-      for (const { line, ends } of lines()) {
-        const end = ends.find((point) => hasPoint(box, point))
-        if (end) return { line, end }
+    for (const { name, hasArrow } of targets) {
+      const target = await canvas.findByRole('button', { name })
+      await userEvent.hover(target)
+      const line = canvasElement.querySelector<SVGPathElement>('.plex__raised .plex__edge')!
+      await expect(line.getAttribute('d')).toBe(target.getAttribute('d'))
+      const heads = canvasElement.querySelectorAll<SVGPathElement>(
+        '.plex__raised .plex__edge-arrow',
+      )
+      await expect(heads).toHaveLength(hasArrow ? 1 : 0)
+      for (const head of heads) {
+        const tip = head.getPointAtLength(0).matrixTransform(head.getCTM()!)
+        const from = line.getPointAtLength(0).matrixTransform(line.getCTM()!)
+        await expect(tip.x).toBeCloseTo(from.x)
+        await expect(tip.y).toBeCloseTo(from.y)
       }
-      throw new Error(`no line touches ${name}`)
+      await userEvent.unhover(target)
     }
-
-    const getEnd = (name: string) => getLine(name).end
-
-    const heads = () => [...canvasElement.querySelectorAll<SVGPathElement>('.plex__edge-arrow')]
-
-    const getHead = (end: DOMPoint) =>
-      heads().some((head) => hasPoint(head.getBoundingClientRect(), end))
-
-    const readView = () =>
-      JSON.stringify([
-        heads().map((head) => {
-          const box = head.getBoundingClientRect()
-          return [box.x, box.y, box.width, box.height]
-        }),
-        lines().map(({ ends }) => ends.map((end) => [end.x, end.y])),
-      ])
-
-    const frame = () => new Promise((isDone) => requestAnimationFrame(() => isDone(null)))
-
-    await waitFor(async () => {
-      await expect(heads()).toHaveLength(2)
-      const was = readView()
-      await frame()
-      await expect(readView()).toBe(was)
-    })
-
-    await expect(getHead(getEnd('Marrowfield allotments, parent'))).toBe(true)
-    await expect(getHead(getEnd('Bram Doyle, jump'))).toBe(true)
-
-    await expect(getHead(getEnd('Cora Hale, jump'))).toBe(false)
-    await expect(getHead(getEnd('The question of the rota, sibling'))).toBe(false)
-
-    const jump = getLine('Bram Doyle, jump')
-    const band = [...canvasElement.querySelectorAll<SVGPathElement>('.plex__edge-hit')].find(
-      (line) => line.getAttribute('d') === jump.line.getAttribute('d'),
-    )!
-    await userEvent.hover(band)
-
-    const raised = canvasElement.querySelector<SVGPathElement>('.plex__raised .plex__edge-arrow')!
-    await expect(raised).not.toBeNull()
   },
 }
 
@@ -764,38 +705,38 @@ export const RestingOnATitle: Story = {
   args: { graph: graphs.awkwardLabels },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    await canvas.findByLabelText(/, focus$/)
     const node = canvas.getByLabelText(/^Supercalifragilistic/)
     const adjacentNode = canvas.getByLabelText('日本語のノート, child')
 
-    const getBox = () =>
-      canvasElement.querySelector('.plex__lifted .plex__box') ?? node.querySelector('.plex__box')!
-    const getWidth = () => getBox().getBoundingClientRect().width
     const getWords = () =>
       (canvasElement.querySelector('.plex__lifted') ?? node).querySelector<HTMLElement>(
         '.plex__title-text',
       )!
-    const nodeWidth = getWidth()
-    const adjacentX = adjacentNode.getBoundingClientRect().x
+    const adjacentPoint = getPointerPosition(adjacentNode)
+    const getNeighborAtPoint = () =>
+      document
+        .elementFromPoint(adjacentPoint.clientX, adjacentPoint.clientY)
+        ?.closest('[data-node]')
+        ?.getAttribute('data-node')
+    await expect(getNeighborAtPoint()).toBe(adjacentNode.getAttribute('data-node'))
 
     const words = getWords()
     await expect(words.scrollWidth).toBeGreaterThan(words.clientWidth)
 
     await userEvent.hover(node)
-    await waitFor(async () => await expect(getWidth()).toBeGreaterThan(nodeWidth), {
-      timeout: 3000,
-    })
     await waitFor(
       async () => await expect(getWords().scrollWidth).toBeLessThanOrEqual(getWords().clientWidth),
     )
 
-    await expect(adjacentNode.getBoundingClientRect().x).toBe(adjacentX)
+    await expect(getNeighborAtPoint()).toBe(adjacentNode.getAttribute('data-node'))
     const lifted = canvasElement.querySelector('.plex__lifted')!
     await expect(node.compareDocumentPosition(lifted) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
 
     await userEvent.unhover(node)
-    await waitFor(async () => await expect(getWidth()).toBe(nodeWidth))
+    await waitFor(() => expect(getWords().scrollWidth).toBeGreaterThan(getWords().clientWidth))
   },
 }
 
@@ -808,21 +749,7 @@ export const Walk: Story = {
   },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
-
-    /** The node is in the focus and has stopped moving. */
-    const waitForNode = async (label: string) =>
-      await waitFor(
-        async () => {
-          const read = () =>
-            JSON.stringify(
-              canvas.getByLabelText(label).querySelector('.plex__box')!.getBoundingClientRect(),
-            )
-          const was = read()
-          await new Promise((isDone) => requestAnimationFrame(() => isDone(null)))
-          await expect(read()).toBe(was)
-        },
-        { timeout: 3000 },
-      )
+    await canvas.findByLabelText(/, focus$/)
 
     await expect(canvas.getByLabelText('Hexagonal architecture, focus')).toHaveAttribute(
       'tabindex',
@@ -837,10 +764,16 @@ export const Walk: Story = {
     await userEvent.keyboard('{Enter}')
     await expect(args.onActivate).toHaveBeenCalledWith('architecture')
 
-    await waitForNode('Architecture, focus')
+    await expect(await canvas.findByLabelText('Architecture, focus')).toHaveAttribute(
+      'tabindex',
+      '0',
+    )
 
     await userEvent.click(canvas.getByLabelText('Hexagonal architecture, child'))
-    await waitForNode('Hexagonal architecture, focus')
+    await expect(await canvas.findByLabelText('Hexagonal architecture, focus')).toHaveAttribute(
+      'tabindex',
+      '0',
+    )
 
     await expect(canvas.getByLabelText('Architecture, parent')).toBeInTheDocument()
   },
@@ -853,187 +786,83 @@ export const Walk: Story = {
   },
 }
 
-const INSIDE: Record<string, readonly PlexHeading[]> = {
-  focus: [
-    { id: '0', text: 'What it is', level: 1 },
-    { id: '4', text: 'Where it came from', level: 2 },
-    { id: '9', text: 'The first account', level: 3 },
-    { id: '14', text: 'The second', level: 3 },
-    { id: '20', text: 'What follows from it', level: 2 },
-    { id: '31', text: 'Notes', level: 1 },
-  ],
-  'focus/child-0': [{ id: '2', text: 'The only heading in it', level: 1 }],
-  'focus/child-1': [
-    {
-      id: '3',
-      text: 'A heading that runs on well past anything the box it hangs from could hold',
-      level: 1,
-    },
-  ],
-  'focus/child-2': [{ id: '5', text: '', level: 1 }],
-  'focus/parent-0': [
-    { id: '1', text: 'Что в сарае', level: 1 },
-    { id: '6', text: '日本語の見出し', level: 2 },
-    { id: '11', text: 'مدخل بالعربية', level: 2 },
-  ],
-  'focus/jump-0': Array.from({ length: 30 }, (_, index) => ({
-    id: `${index}`,
-    text: `Section ${index + 1}`,
-    level: 1,
-  })),
-}
-
-/** Shows and scrolls note headings on hover. */
-export const HeadingsInside: Story = {
-  args: {
-    ...invented.args,
-    parents: 1,
-    children: 4,
-    jumps: 1,
-    siblings: 0,
-    headings: (id: string) => INSIDE[id] ?? [],
-  },
-  render: invented.render,
-  play: async ({ args, canvasElement }) => {
-    const canvas = within(canvasElement)
-    const focus = canvas.getByLabelText(/, focus$/)
-    const getOpenBox = (id: string) =>
-      canvasElement.querySelector(`.plex__lifted[data-node="${id}"]`)
-    const getHeadings = (id: string) => [
-      ...(getOpenBox(id)?.querySelectorAll('.plex__heading') ?? []),
-    ]
-
-    const most = args.maxHeadings
-
-    await expect(getHeadings('focus')).toHaveLength(0)
-
-    await userEvent.hover(focus)
-    await waitFor(async () => await expect(getHeadings('focus')).toHaveLength(most), {
-      timeout: 3000,
-    })
-
-    await userEvent.unhover(focus)
-    await waitFor(async () => await expect(getHeadings('focus')).toHaveLength(0))
-
-    await userEvent.hover(focus)
-    await waitFor(async () => await expect(getHeadings('focus')).toHaveLength(most), {
-      timeout: 3000,
-    })
-    await userEvent.click(getHeadings('focus')[1]!)
-    await expect(args.onEnter).toHaveBeenCalledWith('focus', '4')
-
-    const many = canvas.getByLabelText(/, jump$/)
-    await userEvent.hover(many)
-    await waitFor(async () => await expect(getHeadings('focus/jump-0')).toHaveLength(most), {
-      timeout: 3000,
-    })
-
-    const arrows = () => [...(getOpenBox('focus/jump-0')?.querySelectorAll('.plex__more') ?? [])]
-    await expect(arrows()).toHaveLength(1)
-
-    const wheel = (deltaY: number) =>
-      getOpenBox('focus/jump-0')!
-        .querySelector('.plex__inside')!
-        .dispatchEvent(
-          new WheelEvent('wheel', { deltaY, deltaMode: 1, bubbles: true, cancelable: true }),
-        )
-    wheel(1)
-    await waitFor(
-      async () =>
-        await expect(getHeadings('focus/jump-0')[0]!.textContent?.trim()).toBe('Section 2'),
-    )
-    await expect(arrows()).toHaveLength(2)
-
-    wheel(-1)
-    await waitFor(
-      async () =>
-        await expect(getHeadings('focus/jump-0')[0]!.textContent?.trim()).toBe('Section 1'),
-    )
-
-    await userEvent.click(getHeadings('focus/jump-0')[0]!)
-    await expect(args.onEnter).toHaveBeenCalledWith('focus/jump-0', '0')
-    await expect(args.onActivate).not.toHaveBeenCalled()
-  },
-}
-
-/** Draws the lines lifted by the highlight setting under the headings that open under a note. */
-export const HeadingsOverLiftedLines: Story = {
-  args: {
-    ...invented.args,
-    parents: 1,
-    children: 4,
-    jumps: 1,
-    siblings: 0,
-    highlightLinks: true,
-    headings: (id: string) => INSIDE[id] ?? [],
-  },
-  render: invented.render,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const focus = canvas.getByLabelText(/, focus$/)
-
-    await userEvent.hover(focus)
-    const backdrop = await waitFor(async () => {
-      const found = canvasElement.querySelector('.plex__backdrop')
-      if (found === null) throw new Error('the headings are not open')
-      return found
-    })
-    const raised = await waitFor(async () => {
-      const found = canvasElement.querySelector('.plex__raised')
-      if (found === null) throw new Error('no line is lifted')
-      return found
-    })
-
-    await expect(raised.querySelectorAll('.plex__edge-line').length).toBeGreaterThan(0)
-    await expect(raised.compareDocumentPosition(backdrop) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    )
-  },
-}
-
 /** Closes the note that was attended to as soon as another note is, whichever pointer events came. */
 export const OneOpenNote: Story = {
-  args: {
-    ...invented.args,
-    parents: 1,
-    children: 4,
-    jumps: 1,
-    siblings: 0,
-    headings: (id: string) => INSIDE[id] ?? [],
-  },
-  render: invented.render,
-  play: async ({ args, canvasElement }) => {
+  args: { graph: graphs.awkwardLabels },
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const focus = canvas.getByLabelText(/, focus$/)
-    const other = canvas.getByLabelText(/, jump$/)
-    const getOpenBox = (id: string) =>
-      canvasElement.querySelector(`.plex__lifted[data-node="${id}"]`)
-    const getHeadings = (id: string) => [
-      ...(getOpenBox(id)?.querySelectorAll('.plex__heading') ?? []),
-    ]
+    const focus = await canvas.findByLabelText(/, focus$/)
+    const other = canvas.getByLabelText(/^Supercalifragilistic/)
+    const isOpen = (id: string) =>
+      canvasElement.querySelector(`.plex__lifted[data-node="${id}"]`) !== null
     const getHandles = () => canvasElement.querySelectorAll('.plex__handle')
 
     await userEvent.hover(focus)
-    await waitFor(async () => await expect(getHeadings('focus')).toHaveLength(args.maxHeadings), {
-      timeout: 3000,
-    })
+    await waitFor(async () => await expect(isOpen('focus')).toBe(true), { timeout: 3000 })
     await expect(getHandles()).toHaveLength(1)
 
     // The pointer reaches the other note without the first one hearing it leave.
     other.dispatchEvent(new PointerEvent('pointerenter'))
 
-    await waitFor(async () => await expect(getHeadings('focus')).toHaveLength(0))
+    await waitFor(async () => await expect(isOpen('focus')).toBe(false))
     await expect(getHandles()).toHaveLength(1)
     await expect(focus.querySelector('.plex__handle')).toBeNull()
     await expect(other.querySelector('.plex__handle')).not.toBeNull()
 
-    await waitFor(
-      async () => await expect(getHeadings('focus/jump-0')).toHaveLength(args.maxHeadings),
-      {
-        timeout: 3000,
-      },
-    )
-    await expect(getHeadings('focus')).toHaveLength(0)
+    await waitFor(async () => await expect(isOpen('child-1')).toBe(true), { timeout: 3000 })
+    await expect(isOpen('focus')).toBe(false)
+  },
+}
+
+/** Takes Tab from an open note to its handle and on to the next note, and Shift+Tab back. */
+export const TabOrderOfAnOpenNote: Story = {
+  args: {
+    ...invented.args,
+    title: 'A note in the middle whose title is far too long for its box to hold at once',
+    parents: 1,
+    children: 4,
+    jumps: 1,
+    siblings: 0,
+  },
+  render: invented.render,
+  play: async ({ canvasElement }) => {
+    // Only the keys the browser itself strikes run its own Tab order.
+    const browser = await import('vitest/browser').catch(() => null)
+    if (!browser) return
+    const keys = browser.userEvent
+    const canvas = within(canvasElement)
+    const focus = await canvas.findByLabelText(/, focus$/)
+    const parent = canvas.getByLabelText(/, parent$/)
+    const document = canvasElement.ownerDocument
+    const getOpenBox = () => canvasElement.querySelector('.plex__lifted[data-node="focus"]')
+    const isOnOpenHandle = () =>
+      document.activeElement?.matches('.plex__handle') === true &&
+      getOpenBox()?.contains(document.activeElement) === true
+
+    document.body.setAttribute('tabindex', '-1')
+    document.body.focus()
+    await keys.tab()
+    await expect(focus).toHaveFocus()
+
+    await keys.tab()
+    await expect(document.activeElement).toHaveClass('plex__handle')
+    await waitFor(async () => await expect(isOnOpenHandle()).toBe(true), { timeout: 3000 })
+    await new Promise((isDone) => setTimeout(isDone, EXPANSION_DELAY))
+    await expect(isOnOpenHandle()).toBe(true)
+
+    await keys.tab({ shift: true })
+    await expect(focus).toHaveFocus()
+    await expect(getOpenBox()).not.toBeNull()
+
+    await keys.tab()
+    await expect(isOnOpenHandle()).toBe(true)
+
+    await keys.tab()
+    await expect(parent).toHaveFocus()
+
+    await keys.tab({ shift: true })
+    await expect(focus).toHaveFocus()
+    document.body.removeAttribute('tabindex')
   },
 }
 

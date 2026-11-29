@@ -5,13 +5,14 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/when"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 )
 
 // VersionItems is the text versions of a vault file that the commands of the
@@ -20,14 +21,14 @@ import (
 type VersionItems struct {
 	texts      itemTexts
 	versions   versionRemover
-	run        CommandRun
+	run        pluginport.CommandRun
 	types      contenttypeport.ContentTypeTable
 	conditions *when.Conditions
 }
 
 // itemTexts finds the versions of a file and which one is live.
 type itemTexts interface {
-	FindLive(ctx context.Context, v domain.Vault, path string) ([]domain.TextVersion, domain.TextVersion, bool, error)
+	FindLive(ctx context.Context, v domain.Vault, path string) (LiveVersions, error)
 }
 
 // versionRemover deletes a version of a file.
@@ -37,20 +38,14 @@ type versionRemover interface {
 
 // NewVersionItems returns the version items of the vault files, run with run and using the table
 // to find the type of a file.
-func NewVersionItems(texts *Texts, versions *Versions, run CommandRun, types contenttypeport.ContentTypeTable) *VersionItems {
+func NewVersionItems(texts *Texts, versions *Versions, run pluginport.CommandRun, types contenttypeport.ContentTypeTable) *VersionItems {
 	return &VersionItems{texts: texts, versions: versions, run: run, types: types, conditions: when.NewConditions()}
 }
 
-// CommandRun runs a command of a plugin checked against its declaration: its backend, its condition
-// and its arguments.
-type CommandRun interface {
-	Execute(ctx context.Context, v domain.Vault, call plugin.CommandCall) (plugin.CommandResult, error)
-}
-
-func listVersionItems(condition when.Condition, target plugin.TargetValues, versions []domain.TextVersion, live domain.TextVersion, hasLive bool) []text.VersionItem {
+func listVersionItems(condition when.Condition, target plugin.TargetValues, found LiveVersions) []text.VersionItem {
 	var items []text.VersionItem
-	for _, version := range versions {
-		isLive := hasLive && version.GetID() == live.GetID()
+	for _, version := range found.Versions {
+		isLive := found.HasLive && version.GetID() == found.Live.GetID()
 		if condition.Evaluate(target.WithVersion(string(version.Kind), isLive).Get()) == when.True {
 			items = append(items, text.VersionItem{
 				Version: version.GetID(), Kind: string(version.Kind), IsLive: isLive,
@@ -68,24 +63,24 @@ func (u *VersionItems) ListVersionItems(ctx context.Context, v domain.Vault, pat
 	if err != nil || !condition.HasItems() {
 		return nil, err
 	}
-	versions, live, hasLive, err := u.texts.FindLive(ctx, v, path)
+	found, err := u.texts.FindLive(ctx, v, path)
 	if err != nil {
 		return nil, err
 	}
 	values := plugin.NewTargetValues(path, false, u.types.GetContentType(path))
-	return listVersionItems(condition, values, versions, live, hasLive), nil
+	return listVersionItems(condition, values, found), nil
 }
 
 // ListEveryVersion lists every text version of the file at the path, as the items of the application
 // command text.DeleteCommand.
 func (u *VersionItems) ListEveryVersion(ctx context.Context, v domain.Vault, path string) ([]text.VersionItem, error) {
-	versions, live, hasLive, err := u.texts.FindLive(ctx, v, path)
+	found, err := u.texts.FindLive(ctx, v, path)
 	if err != nil {
 		return nil, err
 	}
-	items := make([]text.VersionItem, 0, len(versions))
-	for _, version := range versions {
-		isLive := hasLive && version.GetID() == live.GetID()
+	items := make([]text.VersionItem, 0, len(found.Versions))
+	for _, version := range found.Versions {
+		isLive := found.HasLive && version.GetID() == found.Live.GetID()
 		items = append(items, text.VersionItem{
 			Version: version.GetID(), Kind: string(version.Kind), IsLive: isLive,
 			PluginID: version.PluginID, CreateTime: version.CreateTime,
@@ -114,7 +109,7 @@ func (u *VersionItems) RunVersionItem(
 		return plugin.CommandResult{}, fmt.Errorf("%w: %s of %s offers no version %q over %s",
 			text.ErrInvalidVersion, entry.Command.ID, entry.PluginID, version, path)
 	}
-	return u.run.Execute(ctx, v, plugin.CommandCall{
+	return u.run.Run(ctx, v, plugin.CommandCall{
 		PluginID: entry.PluginID, Command: entry.Command.ID, Path: path,
 		Arguments: map[string]string{manifest.CommandArgumentVersion: string(version)},
 	})

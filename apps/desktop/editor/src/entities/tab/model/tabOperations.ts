@@ -4,9 +4,10 @@
  */
 import { effectScope } from 'vue'
 import type { JsonValue } from '@/shared/api/json'
-import { closeTab, openTabAdjacent, paneById } from '@numen/workbench'
+import { closeTab, openTabAdjacent, findPane } from '@numen/workbench'
 import type { ActiveTab, AnyTabKind, KindTab, WindowHandle, WindowTab } from '../lib/kinds'
 import type { SavedTab } from '../lib/tab'
+import { DOWNLOAD_KIND } from '../lib/downloadFailure'
 import { createRestoreFailedKind } from './restoreFailed'
 import {
   createUnavailableKind,
@@ -75,8 +76,8 @@ export function createTabQueries(store: TabStore) {
     return one && one.kind.kind === kind ? (one.state as T) : null
   }
 
-  const front = (): ActiveTab | null => {
-    const id = paneById(layout.value.root, layout.value.focus)?.active
+  const getFrontTab = (): ActiveTab | null => {
+    const id = findPane(layout.value.root, layout.value.focus)?.active
     if (!id) return null
     const one = open.value.get(id)
     return one ? { id, kind: one.kind.kind, state: one.state } : { id, kind: null, state: null }
@@ -87,7 +88,7 @@ export function createTabQueries(store: TabStore) {
       .filter(([, one]) => one.kind.kind === kind)
       .map(([id, one]) => ({ id, state: one.state as T }))
 
-  return { getTab, getTabStateIn, front, each }
+  return { getTab, getTabStateIn, front: getFrontTab, each }
 }
 
 const openInIsolation = (store: TabStore, saved: SavedTab, one: AnyTabKind) => {
@@ -99,7 +100,7 @@ const openInIsolation = (store: TabStore, saved: SavedTab, one: AnyTabKind) => {
       openInScope(scope, () => one.open(saved.path, saved.id, saved.saved)),
     ] as const
   } catch (error) {
-    const failed = createRestoreFailedKind(
+    const restoreFailedKind = createRestoreFailedKind(
       store.panes.restoreFailed,
       saved.kind,
       saved.title,
@@ -108,9 +109,11 @@ const openInIsolation = (store: TabStore, saved: SavedTab, one: AnyTabKind) => {
     // Stryker disable next-line BooleanLiteral: detached scope flag prevents parent scope collection
     const placeholderScope = effectScope(true)
     return [
-      failed,
+      restoreFailedKind,
       placeholderScope,
-      openInScope(placeholderScope, () => failed.open(saved.path, saved.id, saved.saved)),
+      openInScope(placeholderScope, () =>
+        restoreFailedKind.open(saved.path, saved.id, saved.saved),
+      ),
     ] as const
   }
 }
@@ -238,19 +241,20 @@ export function createTabClosers(store: TabStore) {
   const reconcileTab = (path: string, newKind: string) => {
     if (!path) return
     for (const [id, one] of store.open.value) {
-      if (one.kind.kind === newKind || one.kind.display?.isTool) continue
+      if (one.kind.kind === newKind || one.kind.kind === DOWNLOAD_KIND || one.kind.display?.isTool)
+        continue
       if (getTabPath(one) === path) requestClose(id)
     }
   }
 
-  const close = () => {
+  const closeAll = () => {
     for (const [id, one] of store.open.value) {
       destroyTab(one, id)
       store.drop(id)
     }
   }
 
-  return { show, finishClose, onTabShown, releaseTab, requestClose, reconcileTab, close }
+  return { show, finishClose, onTabShown, releaseTab, reconcileTab, closeAll }
 }
 
 export function createTabNavigation(
@@ -292,37 +296,23 @@ export function createTabNavigation(
     )
   }
 
-  /**
-   * Sends text to the most recently active tab of a kind and brings it to the
-   * front; opens a tab of the kind to receive it when none is open.
-   */
-  const sendText = async (kind: string, text: string): Promise<string> => {
-    const last = [...open.value].filter(([, one]) => one.kind.kind === kind).at(-1)
-    const id = last?.[0] ?? (await openers.openTabOfKind(kind))
-    const one = open.value.get(id)
-    // Stryker disable next-line OptionalChaining: id is either in open.value or just created by openTabOfKind.
-    one?.kind.events?.receiveText?.(one.state, text)
-    showTab(store, id)
-    return id
-  }
-
-  return { navigateTab, navigateTabsAt, sendText }
+  return { navigateTab, navigateTabsAt }
 }
 
 export function createWindowHandle(store: TabStore): WindowHandle {
   const openers = createTabOpeners(store)
-  const queries = createTabQueries(store)
+  const tabQueries = createTabQueries(store)
   const closers = createTabClosers(store)
   return {
     openTab: (kind, target) => openers.openTabOfKind(kind, target),
     openTabAdjacent: (kind, target) => openers.openTabAdjacentOfKind(kind, target),
     show: (id) => {
-      if (queries.getTab(id)) closers.show(id)
+      if (tabQueries.getTab(id)) closers.show(id)
     },
     closeTab: (id) => closers.finishClose(id),
-    each: <T>(kind: string) => queries.each<T>(kind),
-    last: <T>(kind: string) => queries.each<T>(kind).at(-1) ?? null,
-    front: () => queries.front(),
-    getTabState: <T>(kind: string, id: string) => queries.getTabStateIn<T>(id, kind),
+    listTabs: <T>(kind: string) => tabQueries.each<T>(kind),
+    findLastTab: <T>(kind: string) => tabQueries.each<T>(kind).at(-1) ?? null,
+    getFrontTab: () => tabQueries.front(),
+    getTabState: <T>(kind: string, id: string) => tabQueries.getTabStateIn<T>(id, kind),
   }
 }

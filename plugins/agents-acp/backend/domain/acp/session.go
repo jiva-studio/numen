@@ -135,8 +135,8 @@ func Open(ctx context.Context, launcher Launcher, start Start) (*Session, error)
 }
 
 // GetListing returns the models the agent reported for the session, and the levels of the current one.
-func (s *Session) GetListing() Listing {
-	return Listing{Models: s.models, Current: s.current, Levels: s.thoughtLevels, Level: s.thoughtCurrent}
+func (s *Session) GetListing() SessionModels {
+	return SessionModels{Models: s.models, Current: s.current, Levels: s.thoughtLevels, Level: s.thoughtCurrent}
 }
 
 // SetModel makes the agent answer with model. An empty model or the current one changes nothing.
@@ -165,7 +165,7 @@ func (s *Session) SetModel(ctx context.Context, model string) error {
 
 // SetReasoning makes the agent think at level. A level the agent does not report changes nothing.
 func (s *Session) SetReasoning(ctx context.Context, level string) error {
-	if level == "" || level == s.thoughtCurrent || !containsLevel(s.thoughtLevels, level) {
+	if level == "" || level == s.thoughtCurrent || !hasLevel(s.thoughtLevels, level) {
 		return nil
 	}
 	if _, err := s.call(ctx, methodSetting, map[string]any{keySessionID: s.id, "configId": s.thoughtOption, keyValue: level}, nil); err != nil {

@@ -16,14 +16,9 @@ import {
 import { estimateCurve } from '../lib/sketch'
 import { getShapeKey } from '../lib/fields'
 import { WORDS as words } from '../lib/words'
-import {
-  applyCurveAnswer,
-  createCurveState,
-  getKnobPosition,
-  isSameGrid,
-  updateCurves as updateCurvesImpl,
-  type CurveState,
-} from './curves'
+import { getKnobPosition, isSameGrid } from '../lib/curveGrid'
+import { updateCurves as updateCurvesImpl } from './curves'
+import { applyCurveAnswer, createCurveState, type CurveState } from './curveState'
 
 const updateCurves = (
   state: CurveState,
@@ -78,7 +73,7 @@ const createGate = () => {
 const createCore = (...answers: Promise<Curve>[]) => {
   const request: Settings[] = []
   const core = {
-    curve: async (_path: string, asking: Settings) => {
+    getCurve: async (_path: string, asking: Settings) => {
       request.push(asking)
       return (await answers.shift()) ?? curve()
     },

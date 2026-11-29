@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
- * The list of plugins: the System, Appearance and Connections pages as three tiles, a card for each plugin with
+ * The list of plugins: the System, Appearance, Editor, Search and Connections pages as five tiles, a card for each plugin with
  * a health item (its failed start first, else its worst item), then the search field and the plugin
  * rows that match it.
  */
 import { computed, useTemplateRef } from 'vue'
 import { ChevronRight, Search, TriangleAlert, X } from '@lucide/vue'
+import { Tooltip, useTooltip } from '@numen/ui'
 import NavigationRow from './NavigationRow.vue'
 import PluginRow from './PluginRow.vue'
 import { getFilteredPluginItems, parsePluginQuery, type PluginFilterContext } from './filter'
@@ -30,6 +31,7 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
+const clearTip = useTooltip()
 const filterContext: PluginFilterContext = { isEnabled: isPluginEnabled }
 const parsedQuery = computed(() => parsePluginQuery(searchQuery.value))
 const filteredPlugins = computed(() =>
@@ -45,7 +47,10 @@ const troubledPlugins = computed(() =>
 const TILES = [
   { page: 'system', name: words.systemSettings, detail: words.systemSettingsDetail },
   { page: 'appearance', name: words.appearanceSettings, detail: words.appearanceSettingsDetail },
+  { page: 'editor', name: words.editorSettings, detail: words.editorSettingsDetail },
+  { page: 'search', name: words.searchSettings, detail: words.searchSettingsDetail },
   { page: 'connections', name: words.connections, detail: words.connectionsDetail },
+  { page: 'identity', name: words.identityAndLicenses, detail: words.identityAndLicensesDetail },
 ]
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -120,11 +125,24 @@ function getReasonId(pluginId: string): string {
         type="button"
         class="plugins-list__clear"
         :aria-label="words.clearSearch"
-        :title="words.clearSearch"
+        :aria-describedby="clearTip.describedBy.value"
+        @mouseenter="clearTip.open"
+        @mouseleave="clearTip.close"
+        @focus="clearTip.open"
+        @blur="clearTip.close"
         @click="onClearSearch"
       >
         <X :size="14" aria-hidden="true" />
       </button>
+      <Teleport to="body">
+        <Tooltip
+          v-if="clearTip.at.value && searchQuery !== ''"
+          :id="clearTip.id"
+          :at="clearTip.at.value"
+        >
+          {{ words.clearSearch }}
+        </Tooltip>
+      </Teleport>
     </span>
 
     <div v-if="filteredPlugins.length > 0" class="settings-card plugins-list__box">
@@ -180,7 +198,7 @@ function getReasonId(pluginId: string): string {
 }
 
 .plugins-list__alarm:focus-visible {
-  outline: var(--numen-stroke) solid var(--numen-accent);
+  outline: none;
 }
 
 .plugins-list__alarm--warning .plugins-list__alarm-icon {

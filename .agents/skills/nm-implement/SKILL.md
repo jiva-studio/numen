@@ -20,7 +20,7 @@ flowchart TD
     InnerTDD -->|Passes| RunChecks["4. Run Local Gate Checks
     (go test ./..., typecheck, lint, vitest unit, format:check)"]
     RunChecks -->|Errors| Implement
-    RunChecks -->|All Pass| Handover["5. Handover: Suggest `/nm-review`"]
+    RunChecks -->|All Pass| Handover["5. Handover: draft pull request, then ready for review"]
 ```
 
 ---
@@ -44,6 +44,10 @@ flowchart TD
 ### Step 1: Read Spec & Verify Initial State
 - Read `spec.md` in the task folder (or the task description).
 - Verify the red acceptance tests exist and fail with expected errors using a targeted test runner.
+
+### Step 2a: Fix the placement before the first line
+
+Take the placement table of the spec (what, where, why: [`nm-specify`](../nm-specify/SKILL.md)). When the task has no spec, write the table in the plan first. Write code only into the rows of the table; a new row is added to the table before its code.
 
 ### Step 2: Implement Code (Fast Inner Loop)
 - Match the style of surrounding files.
@@ -74,9 +78,25 @@ npm run format:check   # a change that is not Prettier-clean is rejected
 
 *(Note: If touching `@numen/ui`, run `npm run build` in `libs/ui/components` before running desktop window suites).*
 
+### Step 3b: Read your own diff before the pull request
+
+Read `git diff origin/main` once more before opening the pull request and before each fix of a review round:
+
+- A rule you changed is worded once, in its own file, and the other files link to it. Search the repository (`AGENTS.md`, `.agents/`, module `AGENTS.md`) for the old wording.
+- Every claim in the pull request body is in the diff, and every line of the diff is explained by the body.
+- Your diff matches your own placement table; a type belongs to the layer that owns it (an error type is domain, not a port). Each doc comment says what the code under it does.
+- A test passes on Linux, macOS and Windows and does not depend on timing: no sleep, no file name made from arbitrary characters, a request is sent whole or waited for.
+- After a fix, re-read the whole function, not the changed lines.
+
 ---
 
-## Step 4: Next Step Handover
+## Step 4: Next Step Handover & Pull Request Pipeline
+
+When local gates pass:
+
+1. If opening a pull request, create it as a draft (`gh pr create --draft`) and wait for CI checks to pass (`gh pr checks --watch`), fixing any CI failures while the pull request remains in draft.
+2. Mark the pull request ready for review (`gh pr ready`). Leaving draft starts the Claude review workflow, which runs the review pipeline (Gatekeeper, Bug Hunter, Adversary, and the feature conformance check) and approves or requests changes as claude[bot]. Fix any findings, push, and comment `/nm-review` to review again until it approves, with CI green.
+3. Once CI is green and the review workflow has approved, stop and report once. The session that coordinates the pull requests requests CodeRabbit (`gh pr comment --body "@coderabbitai review"`) and, after its findings are fixed, CI is green and the review workflow has approved the new commits, requests it once more. That session enables auto-merge (`gh pr merge --squash --auto`) when claude and CodeRabbit have approved, never `--admin`. An implementation agent does not request CodeRabbit and does not enable auto-merge.
 
 Prompt the user clearly when all tests are green:
 
@@ -84,4 +104,4 @@ Prompt the user clearly when all tests are green:
 > - All tests passing (green).  
 > - Local typecheck and lint gates passed with exit 0.  
 >  
-> *Next step:* Run `/nm-review` to execute the review pipeline (Gatekeeper, Bug Hunter, Adversary, and the feature conformance check).
+> *Next step:* Open the draft pull request and, once CI is green, mark it ready for review to start the review workflow.

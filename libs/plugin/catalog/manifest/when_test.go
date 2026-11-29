@@ -19,14 +19,14 @@ func TestASlotEntryCarriesItsCondition(t *testing.T) {
 	}
 }
 
-// The conditions themselves are tested against libs/core/protocol/when.json in package when; this is the
+// The conditions themselves are tested against libs/shared/protocol/when.json in package when; this is the
 // error the reader gives for an entry whose condition fails the check.
 func TestAConditionWithAnUnknownKeyOrAMalformedExpressionIsAnInvalidSlotEntry(t *testing.T) {
 	for _, when := range []string{"target.isRemote", "target.isFolder &&"} {
 		_, err := readSlots(`[{"slot":"fileTree.context","command":"ledger.open","when":"` + when + `"}]`)
 
-		if !errors.Is(err, manifest.ErrInvalidSlotEntry) || !strings.Contains(err.Error(), "when") {
-			t.Errorf("%q: error = %v, want an invalid slot entry naming when", when, err)
+		if !errors.Is(err, manifest.ErrInvalidSlotEntry) || !strings.Contains(err.Error(), "when") || !hasWrappedCause(err, manifest.ErrInvalidSlotEntry) {
+			t.Errorf("%q: error = %v, want an invalid slot entry wrapping when", when, err)
 		}
 	}
 }

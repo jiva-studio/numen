@@ -8,9 +8,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 func newVaultsClient(t *testing.T, api *API) numenv1connect.VaultsServiceClient {
@@ -21,7 +21,7 @@ func newVaultsClient(t *testing.T, api *API) numenv1connect.VaultsServiceClient 
 }
 
 func TestTheWindowListsTheVaultsOfTheInstallation(t *testing.T) {
-	api := newAPI(t)
+	api := newAPI(t, nil)
 	api.Vaults = listing(func() ([]domain.Vault, error) {
 		return []domain.Vault{
 			{ID: "v1", Name: "Studies", Path: "/vaults/Studies"},
@@ -41,7 +41,7 @@ func TestTheWindowListsTheVaultsOfTheInstallation(t *testing.T) {
 }
 
 func TestAListThatCannotBeReadIsAnError(t *testing.T) {
-	api := newAPI(t)
+	api := newAPI(t, nil)
 	api.Vaults = listing(func() ([]domain.Vault, error) { return nil, errors.New("the list is locked") })
 
 	_, err := newVaultsClient(t, api).ListVaults(t.Context(), connect.NewRequest(&v1.ListVaultsRequest{}))
@@ -51,7 +51,7 @@ func TestAListThatCannotBeReadIsAnError(t *testing.T) {
 }
 
 func TestAWindowWithNoListServesNone(t *testing.T) {
-	client := newVaultsClient(t, newAPI(t))
+	client := newVaultsClient(t, newAPI(t, nil))
 
 	_, err := client.ListVaults(t.Context(), connect.NewRequest(&v1.ListVaultsRequest{}))
 	if connect.CodeOf(err) != connect.CodeUnimplemented {

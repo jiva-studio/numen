@@ -8,10 +8,16 @@
 import { describe, expect, it } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { raiseConflicts, type Notes } from './conflicts'
-import { asFailure, asValue } from '@numen/core-client'
-import { openNotes } from '@/entities/note'
+import { asFailure, asValue } from '@numen/result'
+import { useOpenNotes, flattenOpenNotes } from '@/entities/note'
 import { answerNotes, type NoteCore as NotesCore } from '@/testing/noteCore'
 import type { Conflict } from './flush'
+
+/** The note calls of the core the test answered last. */
+let notesApi = answerNotes({})
+
+const openNotes = (how?: Parameters<typeof useOpenNotes>[1]) =>
+  flattenOpenNotes(useOpenNotes(notesApi, how))
 
 /** The words this test puts its notes in. A screen has more; these are enough. */
 type Word = 'clean' | 'unsaved' | 'stale' | 'gone'
@@ -165,17 +171,18 @@ describe('a note that is written', () => {
 describe('a window of real notes', () => {
   /** A core holding the files a test puts in it. */
   const createCore = (files: Map<string, string>): NotesCore => ({
-    read: async (path) => asValue({ body: files.get(path) ?? '', at: `1 1 at:${files.get(path)}` }),
+    read: async (path) =>
+      asValue({ body: files.get(path) ?? '', at: `1:0: 1 at:${files.get(path)}` }),
     write: async (path, body, observed) => {
       if (
         observed &&
         files.get(path) !== observed.prose &&
-        `1 1 at:${files.get(path)}` !== observed.stat
+        `1:0: 1 at:${files.get(path)}` !== observed.stat
       ) {
         return asFailure('changed' as const)
       }
       files.set(path, body)
-      return asValue({ body: '', at: `1 1 at:${body}` })
+      return asValue({ body: '', at: `1:0: 1 at:${body}` })
     },
   })
 
@@ -190,7 +197,7 @@ describe('a window of real notes', () => {
       ['A.md', 'a'],
       ['B.md', 'b'],
     ])
-    answerNotes(createCore(files))
+    notesApi = answerNotes(createCore(files))
     const notes = openNotes({ limits: { quiet: 1000, bound: 5000 } })
     const going = quit()
     let raisedCount = 0

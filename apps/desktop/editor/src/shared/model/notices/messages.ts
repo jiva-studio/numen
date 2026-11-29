@@ -6,9 +6,16 @@
  * are rendered.
  */
 import { shallowRef, type Ref } from 'vue'
-import type { Severity, MessageWriter } from '@numen/plugin-loader'
+import type { WindowLogClient } from '@/shared/api/clients'
+import type { Severity } from '@numen/plugin-loader'
 
-export type { MessageWriter }
+/** The command a message is about; it is named in the application log and never shown. */
+interface MessageContext {
+  readonly command: string
+}
+
+/** Writes a message under the name of its writer; the context only reaches the application log. */
+export type MessageWriter = (text: string, severity?: Severity, context?: MessageContext) => void
 
 /** One message the window holds. */
 interface WindowMessage {
@@ -60,4 +67,35 @@ export function createMessageLog(): MessageLog {
   }
 
   return { messages, getWriter, dismiss }
+}
+
+/** Records warning and error messages from the window in the application log. */
+export function createRecordedMessageLog(
+  messages: MessageLog,
+  logs: Pick<WindowLogClient, 'writeLog'>,
+): MessageLog {
+  return {
+    messages: messages.messages,
+    dismiss: (id) => messages.dismiss(id),
+    getWriter: (name) => {
+      const write = messages.getWriter(name)
+      return (text, severity = 'info', context) => {
+        const previous = messages.messages.value
+        write(text, severity)
+        if (messages.messages.value === previous || text === '' || severity === 'info') return
+        logs
+          .writeLog({
+            level: severity,
+            source: 'window',
+            message:
+              context === undefined
+                ? `Window message from ${name}`
+                : `Window message from command ${context.command}`,
+            properties:
+              context === undefined ? { component: name } : { component: name, ...context },
+          })
+          .catch(() => undefined)
+      }
+    },
+  }
 }

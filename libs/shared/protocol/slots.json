@@ -1,0 +1,43 @@
+{
+  "//": "The slots of the application itself: the bars of a window, and what the tab strip and the palette hold. A plugin fills them with the entries of contributes.slots. A slot a plugin draws is declared by that plugin in contributes.slotPoints, and this file does not list it. tools/slots.mjs writes the Go and TypeScript lists from this file.",
+  "slots": [
+    {
+      "name": "titleBar",
+      "isWindow": true,
+      "about": "the bar at the top of a window; it draws one view"
+    },
+    {
+      "name": "statusBar",
+      "isWindow": true,
+      "about": "the bar at the bottom of a window; it draws one view"
+    },
+    {
+      "name": "titleBar.commands",
+      "about": "the buttons of the title bar"
+    },
+    {
+      "name": "titleBar.status",
+      "about": "the views of the title bar, after its title"
+    },
+    {
+      "name": "statusBar.left",
+      "about": "the start of the status bar"
+    },
+    {
+      "name": "statusBar.right",
+      "about": "the end of the status bar"
+    },
+    {
+      "name": "tabStrip.context",
+      "about": "the menu of a tab, over the file of the tab"
+    },
+    {
+      "name": "palette.searchResult",
+      "about": "the actions of a search result that is a note, over that note"
+    },
+    {
+      "name": "palette.note",
+      "about": "the commands of the palette over the note in front"
+    }
+  ]
+}

@@ -4,11 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	pathpkg "path"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
-	"github.com/jiva-studio/numen/libs/note/markdown"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/markdown"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
@@ -25,7 +24,7 @@ import (
 // none afterwards, because moving is not editing.
 type Move struct {
 	readers vaultport.VaultReaders
-	writers MoveWriting
+	writers MoveWriter
 	links   noteport.LinkQueries
 	names   edit.NameQueries
 	sources sourceport.SourceRepository
@@ -40,7 +39,7 @@ type Move struct {
 // move when set, and Sync reports whether a title and a filename are kept as one name.
 type MoveDeps struct {
 	Readers vaultport.VaultReaders
-	Writers MoveWriting
+	Writers MoveWriter
 	Links   noteport.LinkQueries
 	Names   edit.NameQueries
 	Sources sourceport.SourceRepository
@@ -53,12 +52,15 @@ type MoveDeps struct {
 func NewMove(d MoveDeps) Move {
 	return Move{
 		readers: d.Readers, writers: d.Writers, links: d.Links,
-		names: d.Names, sources: d.Sources, index: d.Index, now: d.Now,
-		drawing: d.Drawing, sync: d.Sync,
+		names: d.Names, sources: d.Sources, index: getIndexUpdater(d.Index), now: d.Now,
+		drawing: getTellMove(d.Drawing), sync: d.Sync,
 	}
 }
 
 func (u Move) Execute(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, error) {
+	if err := vaultport.CheckWrite(ctx, v); err != nil {
+		return domain.MoveResult{From: from, To: to}, err
+	}
 	res := domain.MoveResult{From: from, To: to}
 	if from == to {
 		return res, nil
@@ -69,7 +71,7 @@ func (u Move) Execute(ctx context.Context, v domain.Vault, from, to string) (dom
 
 	// Backlinks are read before the move; afterwards nothing points at the old
 	// path.
-	pointing, err := u.links.GetBacklinks(ctx, v.ID, from)
+	pointing, err := u.links.ListBacklinks(ctx, v.ID, from)
 	if err != nil {
 		return res, err
 	}
@@ -105,10 +107,8 @@ func (u Move) RepairLinks(ctx context.Context, v domain.Vault, from, to string, 
 
 	// The file is at its new path and the index is in sync. A view still showing
 	// the old name refers to a path with no file.
-	if u.drawing != nil {
-		if err := u.drawing(ctx, v, domain.Move{From: from, To: to}); err != nil {
-			return res, fmt.Errorf("the window cannot show the move of %s to %s: %w", from, to, err)
-		}
+	if err := u.drawing(ctx, v, domain.Move{From: from, To: to}); err != nil {
+		return res, fmt.Errorf("the window cannot show the move of %s to %s: %w", from, to, err)
 	}
 
 	// What a repaired link is pointed at: the name the note is filed under, or
@@ -175,7 +175,7 @@ func (u Move) getAddress(ctx context.Context, v domain.Vault, path string) (stri
 }
 
 func (u Move) getLandingPath(ctx context.Context, v domain.Vault, was domain.ResolvedLink) (lands string, exists bool, err error) {
-	links, err := u.links.GetLinks(ctx, v.ID, was.From)
+	links, err := u.links.ListLinks(ctx, v.ID, was.From)
 	if err != nil {
 		return "", false, err
 	}
@@ -252,15 +252,6 @@ func (u Move) repair(
 }
 
 func (u Move) updateIndex(ctx context.Context, v domain.Vault, paths ...string) error {
-	if u.index == nil {
-		return nil
-	}
 	// The files are written, so the index follows them even when the caller is canceled.
 	return edit.WrapIndexOutdated(u.index(context.WithoutCancel(ctx), v, paths), paths...)
-}
-
-// GetPathUnder is where a note lands when it is filed under a folder, keeping
-// its name.
-func GetPathUnder(folder, path string) string {
-	return pathpkg.Join(folder, pathpkg.Base(path))
 }

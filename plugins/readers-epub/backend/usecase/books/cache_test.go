@@ -3,6 +3,7 @@ package books
 import (
 	"bytes"
 	"context"
+	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -10,9 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
-	"github.com/jiva-studio/numen/plugins/readers-epub/backend/api"
-	"github.com/jiva-studio/numen/plugins/readers-epub/backend/testsupport"
+	"github.com/jiva-studio/numen/plugins/readers-epub/backend/internal/testsupport"
 )
 
 func newCountingReader(t *testing.T, files *hosttest.Vault) (*Reader, *atomic.Int64) {
@@ -27,9 +26,9 @@ func newCountingReader(t *testing.T, files *hosttest.Vault) (*Reader, *atomic.In
 	return books, &opens
 }
 
-func readEntryFrom(books *Reader, name, entry string) (api.ReadBookEntryResponse, error) {
+func readEntryFrom(books *Reader, name, entry string) ([]byte, error) {
 	return books.ReadBookEntry(context.Background(),
-		api.ReadBookEntryRequest{Path: name, Entry: entry})
+		name, entry, nil)
 }
 
 func TestReadBookEntryOpensTheFileOnceForManyEntries(t *testing.T) {
@@ -62,12 +61,12 @@ func TestReadBookEntryReopensTheBookWhenTheFileChanged(t *testing.T) {
 </package>`),
 		"EPUB/cover.png": []byte("\x89PNG\r\n\x1a\nanother picture, longer than the first one was"),
 	})
-	files.File(name, string(changed))
-	resp, err := readEntryFrom(books, name, "EPUB/cover.png")
+	files.WriteFile(name, string(changed))
+	body, err := readEntryFrom(books, name, "EPUB/cover.png")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Equal(resp.Body, testsupport.GetPNGBytes()) {
+	if bytes.Equal(body, testsupport.GetPNGBytes()) {
 		t.Error("the entry is the picture of the book before the file changed")
 	}
 	if got := opens.Load(); got != 2 {
@@ -78,12 +77,25 @@ func TestReadBookEntryReopensTheBookWhenTheFileChanged(t *testing.T) {
 func TestReadBookEntryEvictsTheLeastRecentlyReadBook(t *testing.T) {
 	files, _, _, _ := writeBook(t)
 	books, opens := newCountingReader(t, files)
-	for i := range maxCachedBooks + 1 {
+	for i := range maxCachedBooks {
 		name := "copy" + string(rune('a'+i)) + ".epub"
-		files.File(name, string(testsupport.CreateImageEpub(t)))
+		files.WriteFile(name, string(testsupport.CreateImageEpub(t)))
 		if _, err := readEntryFrom(books, name, "EPUB/cover.png"); err != nil {
 			t.Fatal(err)
 		}
+	}
+	first := books.books.books[0]
+	second := books.books.books[1]
+	extra := "copy" + string(rune('a'+maxCachedBooks)) + ".epub"
+	files.WriteFile(extra, string(testsupport.CreateImageEpub(t)))
+	if _, err := readEntryFrom(books, extra, "EPUB/cover.png"); err != nil {
+		t.Fatal(err)
+	}
+	if !first.evicted || first.archive != nil {
+		t.Errorf("least recently read book evicted=%v archive=%v, want evicted with nil archive", first.evicted, first.archive)
+	}
+	if second.evicted || second.archive == nil {
+		t.Errorf("second book evicted=%v archive=%v, want kept in cache", second.evicted, second.archive)
 	}
 	if got := len(books.books.books); got != maxCachedBooks {
 		t.Fatalf("%d books are open, want %d", got, maxCachedBooks)
@@ -104,13 +116,13 @@ func TestReadBookEntryAnswersConcurrentRequests(t *testing.T) {
 	for range 32 {
 		wg.Go(func() {
 			for range 20 {
-				resp, err := readEntryFrom(books, name, "EPUB/cover.png")
+				body, err := readEntryFrom(books, name, "EPUB/cover.png")
 				if err != nil {
 					t.Error(err)
 					return
 				}
-				if !bytes.Equal(resp.Body, testsupport.GetPNGBytes()) {
-					t.Errorf("the entry is %q, want the picture's bytes", resp.Body)
+				if !bytes.Equal(body, testsupport.GetPNGBytes()) {
+					t.Errorf("the entry is %q, want the picture's bytes", body)
 					return
 				}
 			}
@@ -134,7 +146,7 @@ func TestCloseClosesTheFilesOfTheCachedBooks(t *testing.T) {
 		t.Error("the archive of the book is still kept after Close")
 	}
 	_, err := readEntryFrom(books, name, "EPUB/cover.png")
-	if codeOf(err) != server.CodeUnavailable {
+	if codeOf(err) != KindUnavailable {
 		t.Fatalf("code = %v (%v), want unavailable", codeOf(err), err)
 	}
 }
@@ -147,7 +159,7 @@ func TestCloseKeepsTheFileOpenForAReadingRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	books.Close()
-	body, err := book.archive.Entry("EPUB/cover.png")
+	body, err := book.archive.ReadEntry("EPUB/cover.png")
 	if err != nil || !bytes.Equal(body, testsupport.GetPNGBytes()) {
 		t.Fatalf("entry = %q, %v, want the picture's bytes while the request reads", body, err)
 	}
@@ -159,7 +171,7 @@ func TestCloseKeepsTheFileOpenForAReadingRequest(t *testing.T) {
 
 func TestCacheLRUAndConcurrentEviction(t *testing.T) {
 	files, name, _, _ := writeBook(t)
-	files.File("second.epub", string(testsupport.CreateImageEpub(t)))
+	files.WriteFile("second.epub", string(testsupport.CreateImageEpub(t)))
 	books, opens := newCountingReader(t, files)
 
 	// Open name, then second.epub, then name again to exercise LRU loop skipping non-matching key
@@ -175,6 +187,12 @@ func TestCacheLRUAndConcurrentEviction(t *testing.T) {
 	if got := opens.Load(); got != 2 {
 		t.Fatalf("expected 2 opens, got %d", got)
 	}
+	if got := len(books.books.books); got != 2 {
+		t.Fatalf("expected 2 cached books after cache hit, got %d", got)
+	}
+	if _, err := readEntryFrom(books, "missing.epub", "EPUB/cover.png"); codeOf(err) != KindNotFound || opens.Load() != 2 {
+		t.Fatalf("missing book err = %v, opens = %d, want CodeNotFound without calling readFile", err, opens.Load())
+	}
 
 	// Acquire second.epub and hold it while changing its size only (or mtime only)
 	held, err := books.books.acquire(t.Context(), files, "", "second.epub")
@@ -187,7 +205,7 @@ func TestCacheLRUAndConcurrentEviction(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Modify file size to force eviction while held
-	files.File("second.epub", string(testsupport.CreateGuidedEpub(t)))
+	files.WriteFile("second.epub", string(testsupport.CreateGuidedEpub(t)))
 	if _, err := readEntryFrom(books, "second.epub", "EPUB/c1.xhtml"); err != nil {
 		t.Fatal(err)
 	}
@@ -217,5 +235,27 @@ func TestCacheLRUAndConcurrentEviction(t *testing.T) {
 	books.books.release(b4)
 	if !b3.evicted {
 		t.Error("expected book with changed mtime to be evicted")
+	}
+
+	// Also test when mtime is identical but size differs
+	b4.size--
+	b5, err := books.books.acquire(t.Context(), files, "", name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	books.books.release(b5)
+	if !b4.evicted {
+		t.Error("expected book with changed size to be evicted")
+	}
+
+	// Test openBook readFile failure after StatFile succeeds
+	books.Close()
+	books2 := NewReader(func(id domain.VaultID) host.FileReader { return files.With(id) })
+	t.Cleanup(books2.Close)
+	books2.books.readFile = func(context.Context, host.FileReader, string) ([]byte, domain.FileStat, error) {
+		return nil, domain.FileStat{}, os.ErrNotExist
+	}
+	if _, err := readEntryFrom(books2, name, "EPUB/cover.png"); codeOf(err) != KindNotFound {
+		t.Errorf("readFile error code = %v (%v), want KindNotFound", codeOf(err), err)
 	}
 }

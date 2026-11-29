@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm/llmtest"
+	"github.com/jiva-studio/numen/libs/shared/rerank"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/fakeopenai"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/internal/adapter/openaiapi"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/usecase/models"
@@ -116,6 +117,10 @@ func (s *testService) Embed(ctx context.Context, call connection.Call, texts []s
 		vectors[i] = one.GetValues()
 	}
 	return vectors, nil
+}
+
+func (s *testService) Rerank(ctx context.Context, call connection.Call, request *rerank.RerankRequest) (*rerank.RerankResult, error) {
+	return llmtest.Rerank(ctx, s.built.provider.roles(), call, request)
 }
 
 func (s *testService) GetProfile(ctx context.Context, call connection.Call) (*llm.Profile, error) {

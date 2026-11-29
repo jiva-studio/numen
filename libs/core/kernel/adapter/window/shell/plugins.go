@@ -5,23 +5,25 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-// pluginList answers which plugins the page loads: the ones of the window's target, by id.
-type pluginList struct {
+// FrontendPlugins lists the plugins for the window and locates their frontend files.
+type FrontendPlugins struct {
 	numenv1connect.UnimplementedPluginServiceHandler
-	getIDs func() []string
+	getIDs       func() []string
+	getPluginDir func(string) (string, bool)
 }
 
-func (l pluginList) GetPlugins(
-	context.Context, *connect.Request[v1.GetPluginsRequest],
-) (*connect.Response[v1.GetPluginsResponse], error) {
-	out := &v1.GetPluginsResponse{}
-	if l.getIDs == nil {
-		return connect.NewResponse(out), nil
-	}
+func NewFrontendPlugins(getIDs func() []string, getPluginDir func(string) (string, bool)) FrontendPlugins {
+	return FrontendPlugins{getIDs: getIDs, getPluginDir: getPluginDir}
+}
+
+func (l FrontendPlugins) ListPlugins(
+	context.Context, *connect.Request[v1.ListPluginsRequest],
+) (*connect.Response[v1.ListPluginsResponse], error) {
+	out := &v1.ListPluginsResponse{}
 	for _, id := range l.getIDs() {
 		out.Plugins = append(out.Plugins, &v1.PluginInfo{Id: id})
 	}

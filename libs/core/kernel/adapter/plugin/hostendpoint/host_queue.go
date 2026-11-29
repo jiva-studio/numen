@@ -8,8 +8,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
@@ -31,7 +31,7 @@ type queueCaller struct {
 
 func (e *queueEndpoint) begin(header http.Header) (queueCaller, WorkQueue, error) {
 	authorization := header.Get("Authorization")
-	pluginID, err := e.endpoint.authenticate(authorization)
+	pluginID, err := e.endpoint.Authenticate(authorization)
 	if err != nil {
 		return queueCaller{}, nil, err
 	}
@@ -56,8 +56,8 @@ func (e *queueEndpoint) EnqueueWork(
 	}
 	pluginID := caller.pluginID
 	holder := plugin.Holder{PluginID: pluginID, Why: "wait for a turn in the work queue"}
-	if e.endpoint.callers.Leases.AcquireOwn(pluginID, caller.token, holder) {
-		defer e.endpoint.callers.Leases.ReleaseOwn(pluginID, caller.token, holder)
+	if e.endpoint.callers.Activation.AcquireOwn(pluginID, caller.token, holder) {
+		defer e.endpoint.callers.Activation.ReleaseOwn(pluginID, caller.token, holder)
 	}
 	var waitErr error
 	turn, err := work.EnqueueWork(ctx, pluginID, req.Msg.GetIsUserStarted(), func() {
@@ -104,18 +104,18 @@ func (e *queueEndpoint) ReportTask(
 	work.ReportTask(pluginID, plugin.Task{
 		ID:            task.GetId(),
 		Title:         task.GetTitle(),
-		About:         task.GetAbout(),
-		Done:          task.GetDone(),
-		Total:         task.GetTotal(),
+		About:         task.GetDetail(),
+		Done:          task.GetCompletedCount(),
+		Total:         task.GetTotalCount(),
 		Unit:          readWireUnit(task.GetUnit()),
-		Error:         task.GetError(),
+		Error:         task.GetFailureReason(),
 		IsUserStarted: task.GetIsUserStarted(),
 	})
 	if task.GetId() != "" {
 		if isTaskFinished(task) {
-			e.endpoint.tasks.release(e.endpoint.callers.Leases, pluginID, task.GetId())
+			e.endpoint.tasks.release(e.endpoint.callers.Activation, pluginID, task.GetId())
 		} else {
-			e.endpoint.tasks.hold(e.endpoint.callers.Leases, pluginID, caller.token, task.GetId(), task.GetTitle())
+			e.endpoint.tasks.hold(e.endpoint.callers.Activation, pluginID, caller.token, task.GetId(), task.GetTitle())
 		}
 	}
 	return connect.NewResponse(&v1.ReportTaskResponse{}), nil
@@ -129,12 +129,12 @@ func (e *queueEndpoint) FinishTask(
 		return nil, err
 	}
 	work.FinishTask(caller.pluginID, req.Msg.GetId())
-	e.endpoint.tasks.release(e.endpoint.callers.Leases, caller.pluginID, req.Msg.GetId())
+	e.endpoint.tasks.release(e.endpoint.callers.Activation, caller.pluginID, req.Msg.GetId())
 	return connect.NewResponse(&v1.FinishTaskResponse{}), nil
 }
 
 func isTaskFinished(task *v1.Task) bool {
-	return task.GetError() != "" || (task.GetTotal() > 0 && task.GetDone() >= task.GetTotal())
+	return task.GetFailureReason() != "" || (task.GetTotalCount() > 0 && task.GetCompletedCount() >= task.GetTotalCount())
 }
 
 func readWireUnit(unit v1.Unit) plugin.TaskUnit {

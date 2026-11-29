@@ -2,6 +2,7 @@
  * What the editor looks like while it is being typed into. What it does to the
  * text is asserted in `live.test.ts`, `table.test.ts` and `change.test.ts`.
  */
+import { getPointerPosition } from '@numen/ui/testing'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { createApp, ref } from 'vue'
@@ -49,7 +50,9 @@ const renderEditor =
   })
 
 /** One of everything: headings, marks, lists, a rule, a table, code and maths. */
-export const Playground: Story = { render: renderEditor(MARKED_UP) }
+export const Playground: Story = {
+  render: renderEditor(MARKED_UP),
+}
 
 /** The marks as they are written, with nothing drawn for them. */
 export const AsWritten: Story = { render: renderEditor(MARKED_UP, { isLive: false }) }
@@ -60,7 +63,6 @@ export const ReadOnly: Story = { render: renderEditor(MARKED_UP, { isReadonly: t
 /* One line of every construct whose marks are concealed, each with a blank
    line after it, and a line at the end to park the caret on. */
 const BULLET = '- a bullet'
-const TASK = '- [ ] something to do'
 const RULE = '---'
 const CONCEALED = [
   '# Heading one',
@@ -73,7 +75,6 @@ const CONCEALED = [
   'A `snippet` and a [somewhere](https://example.invalid/x "a title").',
   '> A quotation.',
   BULLET,
-  TASK,
   RULE,
 ]
 
@@ -104,16 +105,10 @@ const loadFaces = () => {
   return Promise.all(FACES.map(({ name }) => document.fonts.load(`100px '${name}'`)))
 }
 
-const reach = (name: string) => {
-  const probe = document.createElement('span')
-  probe.textContent = 'x'
-  probe.style.cssText =
-    'position:absolute;visibility:hidden;line-height:normal;font-size:100px;' +
-    `font-family:'${name}'`
-  document.body.append(probe)
-  const height = probe.getBoundingClientRect().height
-  probe.remove()
-  return height
+const getFontAscent = (name: string): number => {
+  const drawing = document.createElement('canvas').getContext('2d')!
+  drawing.font = `100px '${name}'`
+  return drawing.measureText('x').actualBoundingBoxAscent
 }
 
 /**
@@ -134,7 +129,7 @@ export const ClickLandsOnTheLine: Story = {
 
     await loadFaces()
     // A face the machine cannot cut pins nothing.
-    await expect(reach(TALL.name) > reach(LOW.name)).toBe(true)
+    await expect(getFontAscent(TALL.name) > getFontAscent(LOW.name)).toBe(true)
 
     for (const selected of [null, ...FACES]) {
       const face = selected ? selected.name : 'the machine'
@@ -155,8 +150,6 @@ export const ClickLandsOnTheLine: Story = {
         ['# Heading one', 2],
         [BULLET, 0],
         [BULLET, 1],
-        [TASK, 0],
-        [TASK, 1],
       ] as const) {
         const line = getLineOf(text)
         const spot = view.coordsAtPos(view.state.doc.line(line).from + column)
@@ -180,7 +173,13 @@ export const ClickLandsOnTheLine: Story = {
  * moves between cells and adds a row at the end, Escape leaves the table, and
  * the buttons on its edges add a row or a column.
  */
-export const Table: Story = { render: renderEditor(TABLE) }
+export const Table: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [{ name: 'table', app: 'docs' }],
+  },
+  render: renderEditor(TABLE),
+}
 
 const renderWithSource =
   (text: string): Render =>
@@ -379,8 +378,8 @@ const getView = (canvas: HTMLElement): EditorView => {
 const nextFrame = () => new Promise((isDone) => requestAnimationFrame(() => isDone(null)))
 
 const topmost = (view: EditorView): number => {
-  const box = view.scrollDOM.getBoundingClientRect()
-  const pos = view.posAtCoords({ x: box.left + 8, y: box.top + 8 }) ?? 0
+  const top = getPointerPosition(view.scrollDOM, 0, 0)
+  const pos = view.posAtCoords({ x: top.clientX + 8, y: top.clientY + 8 }) ?? 0
   return view.state.doc.lineAt(pos).number
 }
 
@@ -855,4 +854,111 @@ const playCompletionOpened = async (canvasElement: HTMLElement) => {
 export const CompletionOpen: Story = {
   render: renderEditor('See [[En', { extensions: completionOf }),
   play: ({ canvasElement }) => playCompletionOpened(canvasElement),
+}
+
+const SHORT_LINES = 'A bell over the door.\nSeeds and spades.\nA lamp on the shelf.\n'
+
+const getTextPosition = (element: Element) => {
+  const range = document.createRange()
+  range.selectNodeContents(element)
+  return getPointerPosition(range)
+}
+
+const renderWithTokens = (size: string, height: string): Render => {
+  return () => ({
+    components: { Editor },
+    setup: () => ({ text: SHORT_LINES, size, height }),
+    template:
+      `<div :style="{ '--numen-editor-font-size': size, '--numen-editor-line-height': height }">` +
+      `<Editor :model-value="text" :line-numbers="true" class="h-screen bg-surface" /></div>`,
+  })
+}
+
+const playNumbersOnTheirLines = async (
+  canvasElement: HTMLElement,
+  size: number,
+  height: number,
+) => {
+  const view = getView(canvasElement)
+  await nextFrame()
+  const lines = [...view.contentDOM.querySelectorAll('.cm-line')].slice(0, 3)
+  const numbers = [
+    ...view.dom.querySelectorAll('.cm-lineNumbers .cm-gutterElement:not(:first-child)'),
+  ].slice(0, 3)
+  await expect(lines).toHaveLength(3)
+  await expect(numbers).toHaveLength(3)
+
+  for (const [index, line] of lines.entries()) {
+    const row = view.state.doc.line(index + 1)
+    await expect(Math.abs(view.lineBlockAt(row.from).height - size * height)).toBeLessThan(1)
+    const gutter = getTextPosition(numbers[index]!)
+    const text = getTextPosition(line)
+    const position = view.posAtCoords({ x: text.clientX, y: gutter.clientY })
+    await expect(position).not.toBeNull()
+    await expect(view.state.doc.lineAt(position!).number).toBe(row.number)
+  }
+}
+
+/** At a size of 24 pixels and a line height of 2.0, the lines follow the tokens and each number is on its own line. */
+export const NumbersStayOnLinesAtALargeSize: Story = {
+  render: renderWithTokens('24px', '2'),
+  play: ({ canvasElement }) => playNumbersOnTheirLines(canvasElement, 24, 2),
+}
+
+/** At a size of 10 pixels and a line height of 1.2, the lines follow the tokens and each number is on its own line. */
+export const NumbersStayOnLinesAtASmallSize: Story = {
+  render: renderWithTokens('10px', '1.2'),
+  play: ({ canvasElement }) => playNumbersOnTheirLines(canvasElement, 10, 1.2),
+}
+
+/** A note of the vault on entropy, as it is written. */
+const ENTROPY = `# Entropy
+
+How many arrangements a state could have been made of, counted the same way in a gas
+and in a **message**. Boltzmann counted the microstates a temperature leaves open;
+Shannon counted the messages a channel could have sent.
+
+## Where the two meet
+
+A demon that sorts fast molecules from slow ones appears to lower the entropy of the
+gas *for nothing*. It does not: the knowing is paid for when the memory holding it is
+cleared, at kT ln 2 a bit.
+
+| Who | Counted | Year |
+|:----|:--------|-----:|
+| Boltzmann | arrangements of a gas | 1877 |
+| Shannon | messages of a channel | 1948 |
+| Landauer | the cost of erasing a bit | 1961 |
+
+- Boltzmann, 1877 — *Über die Beziehung*, p. 373
+- Shannon, 1948 — the same logarithm, in bits
+- Landauer, 1961 — what clearing one bit costs
+
+> The measure is not about heat. It is about how much a description leaves open.
+`
+
+/** The note open in a tab of the window, its marks drawn as they read. */
+export const InTheWindow: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    frame: {
+      place: 'tab',
+      tab: { title: 'Entropy', icon: 'note' },
+      otherTabs: [
+        { title: "Maxwell's demon", icon: 'note' },
+        { title: 'Boltzmann 1877', icon: 'book' },
+      ],
+      selected: 'Physics/Entropy.md',
+    },
+    screenshot: [
+      { name: 'editor' },
+      { name: 'dracula', plugin: 'themes-presets', preset: 'dracula' },
+      { name: 'solarized', plugin: 'themes-presets', preset: 'solarized' },
+    ],
+  },
+  render: () => ({
+    components: { Editor },
+    setup: () => ({ text: ENTROPY }),
+    template: '<Editor :model-value="text" class="h-full bg-surface" />',
+  }),
 }

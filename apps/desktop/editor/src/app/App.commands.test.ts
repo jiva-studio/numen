@@ -15,16 +15,17 @@ import { registerTabKindIcon } from '@/entities/note'
 // The mocked modules stand before the plugins that reach them are imported.
 import {
   requests,
-  cards,
+  listCards,
+  createWindowTransport,
   DEBOUNCE,
   getWindowParts,
   mountWindow,
   mountWindowWithPalette,
-  nameAnswer,
-  passageAnswer,
+  createNameAnswer,
+  searchResultAnswer,
   vaultState,
   settle,
-  sourceAnswer,
+  createSourceAnswer,
 } from '@/testing/window'
 import { Palette, type PaletteGroup } from '@numen/workbench'
 import { WORDS } from '@/shared/ui/words'
@@ -73,9 +74,9 @@ describe('the palette', () => {
   it('draws every kind of note a name turned up as what it is', async () => {
     drawPluginTypes()
     vaultState.names = [
-      nameAnswer('Ants.md', 'Ants'),
-      nameAnswer('Animals.md', 'Animals', 'sample'),
-      nameAnswer('Animal.md', 'Animal', 'form'),
+      createNameAnswer('Ants.md', 'Ants'),
+      createNameAnswer('Animals.md', 'Animals', 'sample'),
+      createNameAnswer('Animal.md', 'Animal', 'form'),
     ]
     const window = await mountWindowWithPalette()
 
@@ -87,9 +88,9 @@ describe('the palette', () => {
   it('draws a passage as the note it was read out of', async () => {
     drawPluginTypes()
     vaultState.names = []
-    vaultState.passages = [
-      passageAnswer('Animals.md', 'Animals', 'sample'),
-      passageAnswer('Ants.md', 'Ants'),
+    vaultState.searchResults = [
+      searchResultAnswer('Animals.md', 'Animals', 'sample'),
+      searchResultAnswer('Ants.md', 'Ants'),
     ]
     const window = await mountWindowWithPalette()
 
@@ -101,9 +102,9 @@ describe('the palette', () => {
 
   it('draws a passage out of a file no reader opens as a plain file', async () => {
     vaultState.names = []
-    vaultState.passages = [
-      sourceAnswer('Ants.bin', { page: 3 }),
-      sourceAnswer('Talk.bin', { t: [12, 14] }),
+    vaultState.searchResults = [
+      createSourceAnswer('Ants.bin', { page: 3 }),
+      createSourceAnswer('Talk.bin', { t: [12, 14] }),
     ]
     const window = await mountWindowWithPalette()
 
@@ -202,7 +203,7 @@ describe('a command reached by its own keystroke', () => {
   })
 
   it('opens the step that picks a note, on the keystroke going to one draws', async () => {
-    vaultState.names = [nameAnswer('physics/Entropy.md', 'Entropy')]
+    vaultState.names = [createNameAnswer('physics/Entropy.md', 'Entropy')]
     const window = await mountWindowWithPalette()
 
     const event = pressKey('g')
@@ -306,7 +307,7 @@ describe('a command requested for while the vault is being read', () => {
     await press('Enter')
 
     expect(requests.made).toStrictEqual(['Entropy'])
-    expect(cards()).toStrictEqual([])
+    expect(listCards()).toStrictEqual([])
   })
 })
 
@@ -324,7 +325,7 @@ function drawPluginTypes(): void {
 
 describe('the request to open the settings', () => {
   it('opens the settings tab from the placeholder of a plugin that is not running', async () => {
-    answerTabKinds([
+    const tabKinds = answerTabKinds([
       createMockCatalogEntry('sample.notes', {
         name: 'Notes',
         feature: 'Markdown notes',
@@ -332,7 +333,7 @@ describe('the request to open the settings', () => {
         state: CATALOG_STATE.INSTALLED,
       }),
     ])
-    const window = await mountWindow()
+    const window = await mountWindow(createWindowTransport(tabKinds.answers))
     const getTabNames = () => window.findAll('[role="tab"]').map((one) => one.text())
     expect(getTabNames().some((name) => name.includes(WORDS.settings))).toBe(false)
     const saved = [

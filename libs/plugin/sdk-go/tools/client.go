@@ -5,9 +5,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/internal/transport"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // ErrorCode is the result status of a tool call.
@@ -165,22 +166,22 @@ func (t *ToolInfo) GetRequires() []string {
 	return t.Requires
 }
 
-// Listing is the list of tools a PluginToolService returns.
-type Listing struct {
+// ToolList is the list of tools a PluginToolService returns.
+type ToolList struct {
 	Tools []*ToolInfo
 }
 
-func readListing(res *v1.ListToolsResponse) Listing {
+func readListing(res *v1.ListToolsResponse) ToolList {
 	out := make([]*ToolInfo, len(res.GetTools()))
 	for i, t := range res.GetTools() {
 		out[i] = readToolInfo(t)
 	}
-	return Listing{Tools: out}
+	return ToolList{Tools: out}
 }
 
 // Client calls a PluginToolService endpoint.
 type Client interface {
-	ListTools(ctx context.Context) (Listing, error)
+	ListTools(ctx context.Context) (ToolList, error)
 	InvokeTool(ctx context.Context, call Call) (*CallResponse, error)
 }
 
@@ -191,14 +192,14 @@ type rpcClient struct {
 // NewClient creates a Client reaching the given endpoint.
 func NewClient(endpoint hostcall.Endpoint) Client {
 	return &rpcClient{
-		rpc: numenv1connect.NewPluginToolServiceClient(hostcall.HTTPClient(), endpoint.BaseURL, endpoint.Options()...),
+		rpc: numenv1connect.NewPluginToolServiceClient(transport.GetHTTPClient(), endpoint.BaseURL, transport.BuildOptions(endpoint)...),
 	}
 }
 
-func (c *rpcClient) ListTools(ctx context.Context) (Listing, error) {
+func (c *rpcClient) ListTools(ctx context.Context) (ToolList, error) {
 	res, err := c.rpc.ListTools(ctx, connect.NewRequest(&v1.ListToolsRequest{}))
 	if err != nil {
-		return Listing{}, err
+		return ToolList{}, err
 	}
 	return readListing(res.Msg), nil
 }

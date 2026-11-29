@@ -6,9 +6,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // recordingArranger records the notes it is asked to move.
@@ -24,7 +24,9 @@ func (a *recordingArranger) MoveNote(_ context.Context, from, to string) (domain
 
 type anyCaller struct{}
 
-func (anyCaller) Authorize(string, string) (string, error) { return "md.numen.a", nil }
+func (anyCaller) Authenticate(string) (string, error) { return "md.numen.a", nil }
+
+func (anyCaller) IsTakingFile(string, string, []domain.NoteType) bool { return true }
 
 type shownAccess struct{ access *Access }
 
@@ -39,7 +41,7 @@ func TestMoveCanceledBeforeFirstNoteReturnsAllNotAttempted(t *testing.T) {
 	cancel()
 	paths := []string{"Danube.md", "Rivers/Rhine.md", "Deltas.md"}
 
-	res, err := handler.MoveNotes(ctx, connect.NewRequest(&v1.HostVaultServiceMoveNotesRequest{Paths: paths, Folder: "Archive"}))
+	res, err := handler.MoveNotes(ctx, connect.NewRequest(&v1.HostNoteServiceMoveNotesRequest{Paths: paths, Folder: "Archive"}))
 
 	if err != nil {
 		t.Fatalf("the canceled move failed as a whole: %v", err)
@@ -49,7 +51,7 @@ func TestMoveCanceledBeforeFirstNoteReturnsAllNotAttempted(t *testing.T) {
 		t.Fatalf("the move returned error %v with %d entries, want no call error and %d entries", res.Msg.GetError(), len(moves), len(paths))
 	}
 	for i, entry := range moves {
-		if entry.GetMove().GetFrom() != paths[i] || entry.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_NOT_ATTEMPTED {
+		if entry.GetMove().GetFrom() != paths[i] || entry.GetError() != v1.ErrorCode_ERROR_CODE_NOT_ATTEMPTED {
 			t.Errorf("entry %d is %v, want %s as not attempted", i, entry, paths[i])
 		}
 	}

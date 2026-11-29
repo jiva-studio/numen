@@ -88,13 +88,15 @@ func TestAFileWithNoTextLayerGetsNoVersion(t *testing.T) {
 		"corrupted.pdf": []byte("INVALID_PDF_HEADER"),
 	} {
 		t.Run(name, func(t *testing.T) {
-			var texts *hosttest.Texts
-			var writer *extract.Writer
 			if raw == nil {
-				texts, writer, _ = testsupport.NewVault(t, name, name)
-			} else {
-				texts, writer, _ = testsupport.NewVaultOf(t, name, raw)
+				raw = testsupport.ReadFixture(t, name)
 			}
+			files := hosttest.CreateOnDisk(t, "vault", map[string]string{name: string(raw)})
+			texts := hosttest.NewTexts("vault", pluginID)
+			texts.WriteFile(name, raw)
+			texts.SetStore(pluginID, files.Store())
+			queue := hosttest.NewQueue()
+			writer := testsupport.NewWriter(t, testsupport.NewFiles(files), files, texts, queue)
 
 			testsupport.CreateText(t, writer, extract.Request{Path: name})
 
@@ -105,6 +107,9 @@ func TestAFileWithNoTextLayerGetsNoVersion(t *testing.T) {
 			if len(listing.Versions) != 0 {
 				t.Errorf("versions %v, want none", listing.Versions)
 			}
+			if tasks := queue.ListTasks(); len(tasks) != 0 {
+				t.Errorf("tasks %v, want none", tasks)
+			}
 		})
 	}
 }
@@ -113,13 +118,13 @@ func TestTheTextLayerIsRecordedInTheVaultTheRequestNames(t *testing.T) {
 	raw := testsupport.ReadFixture(t, "tiny.pdf")
 	physics := hosttest.New("Physics")
 	chemistry := hosttest.New("Chemistry")
-	physics.Beside(chemistry)
-	chemistry.File("tiny.pdf", string(raw))
+	physics.LinkBeside(chemistry)
+	chemistry.WriteFile("tiny.pdf", string(raw))
 	texts := hosttest.NewTexts("Physics", pluginID)
 	other := texts.With("Chemistry")
-	other.File("tiny.pdf", raw)
+	other.WriteFile("tiny.pdf", raw)
 	other.SetStore(pluginID, chemistry.Store())
-	writer := testsupport.NewWriter(t, testsupport.FilesOf(physics), physics, texts, hosttest.NewQueue())
+	writer := testsupport.NewWriter(t, testsupport.NewFiles(physics), physics, texts, hosttest.NewQueue())
 
 	testsupport.CreateText(t, writer, extract.Request{Vault: "Chemistry", Path: "tiny.pdf"})
 
@@ -137,16 +142,16 @@ func TestTheTextLayerIsRecordedInTheVaultTheRequestNames(t *testing.T) {
 
 func TestCreateTextWritesTheLayerInATurnOfTheQueue(t *testing.T) {
 	raw := testsupport.ReadFixture(t, "tiny.pdf")
-	files := hosttest.OnDisk(t, "vault", map[string]string{"tiny.pdf": string(raw)})
+	files := hosttest.CreateOnDisk(t, "vault", map[string]string{"tiny.pdf": string(raw)})
 	texts := hosttest.NewTexts("vault", pluginID)
-	texts.File("tiny.pdf", raw)
+	texts.WriteFile("tiny.pdf", raw)
 	queue := hosttest.NewQueue()
 	held, err := queue.EnqueueWork(t.Context(), host.Work{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	texts.SetStore(pluginID, files.Store())
-	writer := testsupport.NewWriter(t, testsupport.FilesOf(files), files, texts, queue)
+	writer := testsupport.NewWriter(t, testsupport.NewFiles(files), files, texts, queue)
 
 	if err := writer.CreateText(t.Context(), extract.Request{Path: "tiny.pdf"}); err != nil {
 		t.Fatalf("CreateText: %v", err)
@@ -177,16 +182,16 @@ func TestCreateTextWritesTheLayerInATurnOfTheQueue(t *testing.T) {
 
 func TestTheWriterIgnoresARepeatedAndALateRequest(t *testing.T) {
 	raw := testsupport.ReadFixture(t, "tiny.pdf")
-	files := hosttest.OnDisk(t, "vault", map[string]string{"tiny.pdf": string(raw)})
+	files := hosttest.CreateOnDisk(t, "vault", map[string]string{"tiny.pdf": string(raw)})
 	texts := hosttest.NewTexts("vault", pluginID)
-	texts.File("tiny.pdf", raw)
+	texts.WriteFile("tiny.pdf", raw)
 	queue := hosttest.NewQueue()
 	held, err := queue.EnqueueWork(t.Context(), host.Work{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	texts.SetStore(pluginID, files.Store())
-	writer := testsupport.NewWriter(t, testsupport.FilesOf(files), files, texts, queue)
+	writer := testsupport.NewWriter(t, testsupport.NewFiles(files), files, texts, queue)
 
 	if err := writer.CreateText(t.Context(), extract.Request{Path: "tiny.pdf"}); err != nil {
 		t.Fatal(err)
@@ -204,5 +209,16 @@ func TestTheWriterIgnoresARepeatedAndALateRequest(t *testing.T) {
 	// CreateText after Close is a no-op
 	if err := writer.CreateText(t.Context(), extract.Request{Path: "tiny.pdf"}); err != nil {
 		t.Fatal(err)
+	}
+	writer.Wait()
+	listing, err := texts.ListVersions(t.Context(), "tiny.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listing.Versions) != 0 {
+		t.Errorf("versions %v after Close, want none", listing.Versions)
+	}
+	if tasks := queue.ListTasks(); len(tasks) != 0 {
+		t.Errorf("tasks %v after Close, want none", tasks)
 	}
 }

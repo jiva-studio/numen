@@ -2,26 +2,31 @@
  * The tabs of the window: the tabs, the links between them, the files they open, the sync of their
  * paths and the session that keeps their links with the core.
  */
+import { runInBackground } from '@numen/ui'
 import type { PluginStatus } from '@numen/plugin-loader'
-import { getFileKinds } from '@/entities/file'
 import type { SettingsStore } from '@/entities/settings'
 import {
   createTabNavigation,
   createTabPluginStarts,
   createTabSync,
   createWindowTabs,
-  fileOpeners,
+  type WindowTabs,
+  createDownloadTabs,
+  createFileOpeners,
+  DownloadPane,
   RestoreFailedPane,
   UnavailablePane,
 } from '@/entities/tab'
-import { isSecondaryWindow } from '@/entities/window'
-import { createTabLinking, createWindowTabLinkSession, syncTabPath } from '@/features/tab-linking'
+import { focusWindow, isSecondaryWindow } from '@/entities/window'
+import { createTabLinking, createWindowTabLinkSession } from '@/features/tab-linking'
 import { createMoveAcceptor, createMovedTabStarter } from '@/features/tab-move'
 import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
+import type { WindowApi } from './createWindowApi'
 
 /** What the tabs of the window read of the others parts of it. */
 export interface TabsPartDeps {
+  readonly api: WindowApi
   readonly writeMessage: MessageWriter
   readonly rest: Pick<SettingsStore, 'write' | 'state'>
   readonly status: Pick<PluginStatus, 'isPluginStarting' | 'startPlugin' | 'startTabPlugins'>
@@ -29,15 +34,17 @@ export interface TabsPartDeps {
 }
 
 export function createTabsPart(deps: TabsPartDeps) {
-  const { writeMessage, status } = deps
+  const { api, writeMessage, status } = deps
+  const { tabLinks: tabLinksApi, tabMove } = api.tabs
   const pluginStarts = createTabPluginStarts({
     status,
-    getPlugins: () => deps.rest.state.plugins.value,
+    listPlugins: () => deps.rest.state.plugins.value,
     writeMessage,
   })
   const windowTabs = createWindowTabs(
     { unavailable: UnavailablePane, restoreFailed: RestoreFailedPane },
     {
+      findTabKindPlugin: api.plugins.findTabKindPlugin,
       isPluginStarting: status.isPluginStarting,
       startKindPlugin: pluginStarts.startKindPlugin,
       enablePlugin: async (pluginId) => {
@@ -48,33 +55,35 @@ export function createTabsPart(deps: TabsPartDeps) {
   )
   const windowId = crypto.randomUUID()
   const isMain = !isSecondaryWindow()
-  const { tabLinks, reports } = createTabLinking({ windowId, windowTabs, isMain, writeMessage })
-  const tabOpeners = fileOpeners({
-    fileKinds: getFileKinds,
-    reconcileTab: windowTabs.panes.reconcileTab,
-    startTabKind: pluginStarts.startTabKind,
-    startExtensionReader: pluginStarts.startExtensionReader,
+  const { tabLinks, reports } = createTabLinking({
+    writeTabLinks: tabLinksApi.writeTabLinks,
+    windowId,
+    windowTabs,
+    isMain,
+    writeMessage,
   })
+  const { tabOpeners } = createFileTabs(deps, windowTabs, pluginStarts)
   const tabSync = createTabSync({
     windowTabs,
     tabLinks,
-    sendSync: syncTabPath,
+    sendSync: tabLinksApi.syncTabPath,
     onError: (error) => writeMessage(formatError(error), 'error'),
   })
   const openMovedTab = createMovedTabStarter({
     windowTabs,
-    closeTab: windowTabs.closeTab,
-    acceptMove: createMoveAcceptor(windowId, reports.waitForReports),
+    closeTab: windowTabs.panes.closeTab,
+    acceptMove: createMoveAcceptor(tabMove.acceptTabMove, windowId, reports.waitForReports),
+    focusWindow: () => focusWindow(api.window.frameRuntime),
     writeMessage,
   })
   const linkSession = createWindowTabLinkSession({
+    api: tabLinksApi,
     windowId,
     windowTabs,
     isMain,
     tabLinks,
     reports,
-    applySync: tabSync.applySync,
-    applyGroupPaths: tabSync.applyGroupPaths,
+    tabSync,
     openMovedTab,
     writeMessage,
   })
@@ -88,4 +97,32 @@ export function createTabsPart(deps: TabsPartDeps) {
     openMovedTab,
     linkSession,
   }
+}
+
+function createFileTabs(
+  deps: TabsPartDeps,
+  windowTabs: WindowTabs,
+  pluginStarts: ReturnType<typeof createTabPluginStarts>,
+) {
+  const { api, writeMessage } = deps
+  const downloadPart = createDownloadTabs(
+    DownloadPane,
+    windowTabs,
+    (path, title) =>
+      runInBackground(tabOpeners.openFile(path, title), (error) =>
+        writeMessage(formatError(error), 'error'),
+      ),
+    api.vault.downloads.getProgress,
+  )
+  windowTabs.kinds.registerKind(downloadPart.kind)
+  const tabOpeners = createFileOpeners({
+    readFileKinds: api.vault.file.getFileKinds,
+    isFileAbsent: api.vault.file.isFileAbsent,
+    fetchFile: api.vault.downloads.fetch,
+    downloadTabs: downloadPart.tabs,
+    reconcileTab: windowTabs.panes.reconcileTab,
+    startTabKind: pluginStarts.startTabKind,
+    startExtensionReader: pluginStarts.startExtensionReader,
+  })
+  return { tabOpeners }
 }

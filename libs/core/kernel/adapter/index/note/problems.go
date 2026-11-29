@@ -6,7 +6,7 @@ import (
 	"errors"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Problems answers what the index found wrong in the notes of a vault: parse problems, unreadable
@@ -16,9 +16,9 @@ type Problems struct{ db *sql.DB }
 // NewProblems creates the queries about problems over the read pool.
 func NewProblems(db *sql.DB) *Problems { return &Problems{db: db} }
 
-// GetParseProblems is what parsing each file turned up. The wording is the
+// ListParseProblems is what parsing each file turned up. The wording is the
 // parser's and is carried through as it was written.
-func (q *Problems) GetParseProblems(ctx context.Context, vaultID domain.VaultID) ([]domain.VaultProblem, error) {
+func (q *Problems) ListParseProblems(ctx context.Context, vaultID domain.VaultID) ([]domain.VaultProblem, error) {
 	return q.getProblems(ctx, vaultID, problemsSQL)
 }
 
@@ -28,7 +28,7 @@ func (q *Problems) GetUnreadable(ctx context.Context, vaultID domain.VaultID) ([
 }
 
 func (q *Problems) getProblems(ctx context.Context, vaultID domain.VaultID, query string) (_ []domain.VaultProblem, err error) {
-	vault, err := vaultRow(ctx, q.db, vaultID)
+	vault, err := getVaultRow(ctx, q.db, vaultID)
 	if errors.Is(err, errNoVault) {
 		return nil, nil
 	}
@@ -58,7 +58,7 @@ func (q *Problems) getProblems(ctx context.Context, vaultID domain.VaultID, quer
 // The query is the whole answer here: a link with no candidate resolves to
 // nothing whichever priority rule is applied to it.
 func (q *Problems) GetDanglingLinks(ctx context.Context, vaultID domain.VaultID) (_ []domain.ResolvedLink, err error) {
-	vault, err := vaultRow(ctx, q.db, vaultID)
+	vault, err := getVaultRow(ctx, q.db, vaultID)
 	if errors.Is(err, errNoVault) {
 		return nil, nil
 	}
@@ -87,17 +87,14 @@ func (q *Problems) GetDanglingLinks(ctx context.Context, vaultID domain.VaultID)
 // The query narrows to links written by a shared name; the same resolution a
 // link goes through anywhere else decides ambiguity, so SQL does not duplicate
 // that rule.
-// diverge.
-func (q *Problems) GetAmbiguousLinks(ctx context.Context, vaultID domain.VaultID) (_ []domain.AmbiguousLink, err error) {
-	vault, err := vaultRow(ctx, q.db, vaultID)
-	if errors.Is(err, errNoVault) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
+func (q *Problems) GetAmbiguousLinks(ctx context.Context, vaultID domain.VaultID) ([]domain.AmbiguousLink, error) {
+	return runResolution(ctx, q.db, nil, vaultID, nil, func(r *resolution) ([]domain.AmbiguousLink, error) {
+		return r.getAmbiguousLinks(ctx)
+	})
+}
 
-	rows, err := q.db.QueryContext(ctx, sharedNameLinksSQL, vault, vault)
+func (r *resolution) getAmbiguousLinks(ctx context.Context) (_ []domain.AmbiguousLink, err error) {
+	rows, err := r.statements.QueryContext(ctx, sharedNameLinksSQL, r.vault, r.vault)
 	if err != nil {
 		return nil, err
 	}
@@ -115,25 +112,17 @@ func (q *Problems) GetAmbiguousLinks(ctx context.Context, vaultID domain.VaultID
 		return nil, err
 	}
 
-	// What a name could mean is a property of the name, not of the link, and
-	// these links are here because they share one. Asking once per name rather
-	// than once per link is the difference between a question per link and a
-	// question per duplicate.
-	answers := map[string][]string{}
 	var out []domain.AmbiguousLink
 	for _, l := range candidates {
-		answering, recognized := answers[l.Target.Value]
-		if !recognized {
-			if answering, err = (&Queries{db: q.db}).candidates(ctx, vault, l.Target.Value); err != nil {
-				return nil, err
-			}
-			answers[l.Target.Value] = answering
+		answering, err := r.getCandidates(ctx, l.Target.Value)
+		if err != nil {
+			return nil, err
 		}
 		l.To, l.IsAmbiguous = domain.ChooseMatch(l.From, l.Target.Value, answering)
 		if !l.IsAmbiguous {
 			continue
 		}
-		l.ToVault = vaultID
+		l.ToVault = r.vaultID
 		out = append(out, domain.AmbiguousLink{ResolvedLink: l, Candidates: answering})
 	}
 	return out, nil

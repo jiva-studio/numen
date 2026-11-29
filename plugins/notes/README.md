@@ -4,6 +4,11 @@ Write and organize Markdown notes with live formatting, `[[wikilinks]]`, tables,
 
 <!-- more -->
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="screenshots/editor-dark.webp">
+  <img alt="A note open in the window with a formula, a table and tasks" src="screenshots/editor-light.webp">
+</picture>
+
 ## What You Can Do
 
 - **Clean live writing**: Headings, lists, tables, quotes, and links are formatted cleanly as you read, while showing the underlying Markdown syntax on the line you are currently editing.
@@ -14,5 +19,3 @@ Write and organize Markdown notes with live formatting, `[[wikilinks]]`, tables,
 ## Settings
 
 - **Live Preview**: Format Markdown cleanly as you type, or turn off to view raw Markdown everywhere.
-- **Line Numbers**: Show or hide line numbers along the left margin of your notes.
-- **Soft Wrap**: Wrap long lines to fit the window width, or scroll horizontally.

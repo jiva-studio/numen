@@ -17,6 +17,7 @@
         "src/index.ts!",
         "src/**/*.stories.ts",
         "src/**/*.test.ts",
+        "src/**/fixtures/**/*.{ts,vue}",
         ".storybook/**/*.{ts,js}"
       ],
       "project": [
@@ -29,6 +30,7 @@
         "src/index.ts!",
         "src/**/*.stories.ts",
         "src/**/*.test.ts",
+        "src/**/fixtures/**/*.{ts,vue}",
         ".storybook/**/*.{ts,js}"
       ],
       "project": [
@@ -36,7 +38,7 @@
         ".storybook/**/*.{ts,js}"
       ]
     },
-    "libs/core/protocol": {
+    "libs/shared/protocol": {
       "entry": [
         "index.ts!",
         "capabilities.ts!",
@@ -53,6 +55,29 @@
         "@bufbuild/protoc-gen-es"
       ]
     },
+    "libs/shared/rerank": {
+      "entry": [
+        "index.ts!",
+        "src/*_pb.ts!"
+      ],
+      "project": [
+        "**/*.ts!"
+      ],
+      "ignoreBinaries": [
+        "buf"
+      ],
+      "ignoreDependencies": [
+        "@bufbuild/protoc-gen-es"
+      ]
+    },
+    "libs/shared/result": {
+      "entry": [
+        "src/**/*.test.ts"
+      ],
+      "project": [
+        "src/**/*.ts!"
+      ]
+    },
     "libs/core/client": {
       "entry": [
         "src/**/*.test.ts"
@@ -63,7 +88,8 @@
     },
     "libs/plugin/loader": {
       "entry": [
-        "src/**/*.test.ts"
+        "src/**/*.test.ts",
+        "src/testing/**/*.ts"
       ],
       "project": [
         "src/**/*.ts!"
@@ -71,7 +97,8 @@
     },
     "libs/plugin/manager": {
       "entry": [
-        "src/**/*.test.ts"
+        "src/**/*.test.ts",
+        "src/testing/**/*.ts"
       ],
       "project": [
         "src/**/*.{ts,vue}!"
@@ -94,6 +121,7 @@
       "entry": [
         "src/**/*.stories.ts",
         "src/**/*.test.ts",
+        "src/**/testing/**/*.ts",
         ".storybook/**/*.{ts,js}",
         "src/main.ts!"
       ],
@@ -142,23 +170,9 @@
         "tools/*.mjs!"
       ],
       "project": [
-        "src/**/*.{ts,astro,vue}!",
+        "src/**/*.{ts,astro}!",
         "tools/**/*.mjs!"
-      ],
-      "paths": {
-        "@editor-features/*": [
-          "../desktop/editor/src/features/*"
-        ],
-        "@plugins/*": [
-          "../../plugins/*"
-        ],
-        "@numen/workbench": [
-          "../../libs/ui/workbench/src/index.ts"
-        ],
-        "@numen/workbench/styles.css": [
-          "../../libs/ui/workbench/src/styles.css"
-        ]
-      }
+      ]
     },
     "tests/e2e/desktop": {
       "entry": [
@@ -181,11 +195,14 @@
       ]
     },
     "tests/acceptance/desktop": {
+      "ignoreBinaries": ["go"],
       "ignoreDependencies": [
-        "gplint"
+        "gplint",
+        "@fontsource-variable/inter"
       ],
       "entry": [
         "playwright.config.ts",
+        "report/page/*.js",
         "eslint.config.js",
         "scripts/*.mjs",
         "steps/**/*.ts",
@@ -201,7 +218,10 @@
       "entry": [
         "frontend/index.ts!",
         "frontend/**/*.stories.ts",
-        "frontend/**/*.test.ts"
+        "frontend/**/*.test.ts",
+        "frontend/**/testing/**/*.ts",
+        "frontend/**/fixtures/**/*.{ts,vue}",
+        "frontend/**/fixtures.ts"
       ],
       "project": [
         "frontend/**/*.{ts,vue}!"

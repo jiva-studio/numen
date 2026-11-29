@@ -6,8 +6,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
-	"github.com/jiva-studio/numen/libs/note/domain"
 	manifestdomain "github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // LeaseHost resolves every capability to one stub plugin and counts the references taken and given back.
@@ -21,16 +21,16 @@ type LeaseHost struct {
 	QuestionsReleased atomic.Int32
 }
 
-func (h *LeaseHost) ResolveCapability(string) (manifestdomain.Discovered, error) {
-	return manifestdomain.Discovered{Manifest: manifestdomain.Manifest{ID: "org.example.stub"}}, nil
+func (h *LeaseHost) ResolveCapability(string) (manifestdomain.DiscoveredPlugin, error) {
+	return manifestdomain.DiscoveredPlugin{Manifest: manifestdomain.Manifest{ID: "org.example.stub"}}, nil
 }
 
-func (h *LeaseHost) ResolveService(string) (manifestdomain.Discovered, bool) {
-	return manifestdomain.Discovered{}, false
+func (h *LeaseHost) ResolveService(string) (manifestdomain.DiscoveredPlugin, bool) {
+	return manifestdomain.DiscoveredPlugin{}, false
 }
 
-func (h *LeaseHost) GetPlugin(string) (manifestdomain.Discovered, bool) {
-	return manifestdomain.Discovered{Manifest: manifestdomain.Manifest{ID: "org.example.stub"}}, true
+func (h *LeaseHost) GetPlugin(string) (manifestdomain.DiscoveredPlugin, bool) {
+	return manifestdomain.DiscoveredPlugin{Manifest: manifestdomain.Manifest{ID: "org.example.stub"}}, true
 }
 
 func (h *LeaseHost) EnsureActive(context.Context, string, plugin.Holder) (transport.Endpoint, error) {

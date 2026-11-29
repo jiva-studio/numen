@@ -12,12 +12,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 // callers is a host that resolves the plugins registered with it and
@@ -66,18 +65,15 @@ func (c *callers) over(list vaultapi.List, granted ...string) Callers {
 }
 
 func (c *callers) asCallers() Callers {
-	lent := NewServices()
-	lent.SetModelCalls(c.modelCalls)
-	lent.SetRowLists(c.rowLists)
-	lent.SetPluginVault(c.vault)
-	lent.SetPluginTexts(c.texts)
-	lent.SetPluginSearch(c.search)
-	lent.SetPluginWork(c.work)
-	lent.SetPluginWindow(c.window)
-	lent.SetPluginVaultList(c.list)
+	lent := NewServices(func() Lent {
+		return Lent{
+			ModelCalls: c.modelCalls, RowLists: c.rowLists, Vault: c.vault, Texts: c.texts, Search: c.search, Work: c.work,
+			Window: c.window, VaultList: c.list,
+		}
+	})
 	return Callers{
-		Identity: c, Leases: c, Lent: lent,
-		Tools: func() PluginTools { return c.tools },
+		Activation: c, Lent: lent,
+		GetTools: func() PluginTools { return c.tools },
 	}
 }
 
@@ -90,13 +86,20 @@ func capability[T any](fake any) T {
 	return found
 }
 
+type fakeStorage struct {
+	vaultapi.StoreOpener
+	vaultapi.CacheStore
+}
+
 func vaultOf(fake any) *vaultapi.Access {
 	return &vaultapi.Access{
-		Notes: capability[vaultapi.NoteLookup](fake), Links: capability[vaultapi.LinkLookup](fake),
-		Files: capability[vaultapi.FileReader](fake), Writer: capability[vaultapi.FileWriter](fake),
+		Notes: capability[vaultapi.NoteLookup](fake), Frontmatter: capability[vaultapi.FrontmatterLookup](fake),
+		FileChanges: capability[vaultapi.FileChangeLookup](fake),
+		Links:       capability[vaultapi.LinkLookup](fake),
+		Files:       capability[vaultapi.FileReader](fake), Writer: capability[vaultapi.FileWriter](fake),
 		Arranger: capability[vaultapi.Arranger](fake), LinkEditor: capability[vaultapi.LinkEditor](fake),
 		Watch: capability[vaultapi.Watch](fake), Switch: capability[vaultapi.Switch](fake),
-		Stores: capability[vaultapi.StoreOpener](fake), Cache: capability[vaultapi.CacheStore](fake),
+		Storage: fakeStorage{StoreOpener: capability[vaultapi.StoreOpener](fake), CacheStore: capability[vaultapi.CacheStore](fake)},
 	}
 }
 
@@ -105,7 +108,7 @@ func searchOf(fake any) *SearchAccess {
 		return nil
 	}
 	return &SearchAccess{
-		SearchIndex: capability[SearchIndex](fake), PassageSearch: capability[PassageSearch](fake),
+		SearchIndex: capability[SearchIndex](fake), TextSearch: capability[TextSearch](fake),
 		SearchFloors: capability[SearchFloors](fake),
 	}
 }
@@ -155,7 +158,7 @@ func TestAHeaderThatIsNoBearerTokenIsRefused(t *testing.T) {
 	fakeCallers := newCallers()
 	endpoint := &Endpoint{callers: fakeCallers.asCallers()}
 	for _, header := range []string{"", "token-a", "Basic token-a", "bearer token-a"} {
-		if _, err := endpoint.Authorize(header, manifest.PermissionVaultRead); readCode(t, err) != connect.CodeUnauthenticated {
+		if _, err := endpoint.Authenticate(header); readCode(t, err) != connect.CodeUnauthenticated {
 			t.Errorf("header %q was accepted", header)
 		}
 	}
@@ -165,7 +168,7 @@ func TestAHeaderThatIsNoBearerTokenIsRefused(t *testing.T) {
 func TestHostEndpoint_BindsLoopbackAndServes(t *testing.T) {
 	fakeCallers := newCallers()
 	fakeCallers.modelCalls = &scriptedCalls{done: "ok"}
-	endpoint, err := Open(t.Context(), Address, fakeCallers.asCallers())
+	endpoint, err := Open(t.Context(), Address, fakeCallers.asCallers(), AccountCalls{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,10 +181,10 @@ func TestHostEndpoint_BindsLoopbackAndServes(t *testing.T) {
 		t.Fatalf("port = %d", endpoint.GetPort())
 	}
 
-	client := numenv1connect.NewHostConnectionServiceClient(http.DefaultClient,
+	client := numenv1connect.NewConnectionCallServiceClient(http.DefaultClient,
 		fmt.Sprintf("http://127.0.0.1:%d", endpoint.GetPort()),
-		connect.WithInterceptors(transport.AuthInterceptor("token-a")))
-	request := &v1.HostConnectionServiceCallRequest{Operation: "llm.complete", Payload: []byte("u")}
+		connect.WithInterceptors(transport.CreateAuthInterceptor("token-a")))
+	request := &v1.ConnectionCallServiceCallRequest{Operation: "llm.complete", Payload: []byte("u")}
 	got, err := call(t.Context(), client, request)
 	if err != nil || string(got.done) != "ok" {
 		t.Fatalf("answered %+v, %v", got, err)

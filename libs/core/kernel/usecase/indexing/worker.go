@@ -9,7 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 )
@@ -34,32 +34,31 @@ type Events interface {
 	ReportTexts(v domain.Vault, res vaultreading.IndexResult)
 }
 
-// OpenReading is the three passes over a vault, for the search source given.
-type OpenReading func(
+// ReadWholeVaultOpener is the three passes over a vault, for the search source given.
+type ReadWholeVaultOpener func(
 	ctx context.Context, source searchsourceport.Source, v domain.Vault, rebuild bool,
 ) (ReadWholeVault, error)
 
-// ReadNotes is the first walk over a vault. It answers how many notes it read.
-type ReadNotes func(ctx context.Context, during func()) (int, error)
+// ReadNotes is the first walk over a vault. It answers what the walk did.
+type ReadNotes func(ctx context.Context, during func()) (vaultreading.ScanResult, error)
 
 // GetVectorCounts answers how many chunks the vault holds that can carry a vector, and how
 // many carry one.
-type GetVectorCounts func(ctx context.Context, v domain.Vault) (held, embedded int64, err error)
+type GetVectorCounts func(ctx context.Context, v domain.Vault) (EmbeddingProgress, error)
 
-// SearchSourceReady is notified that the search source has indexed every chunk of a vault, but those of the
-// sources whose indexing a person canceled: those stay out until they change. It is notified after the first
-// pass of a session that leaves no other chunk pending, and after every later pass that makes vectors.
-type SearchSourceReady func(ctx context.Context, v domain.Vault)
+// IndexChangeHandler is notified after a pass changed the index of a vault and left nothing pending. A pass that
+// changes nothing notifies nothing.
+type IndexChangeHandler func(ctx context.Context, v domain.Vault)
 
 // Config is what a worker is made from.
 type Config struct {
-	Reading           OpenReading
-	Source            searchsourceport.Source
-	VectorCounts      GetVectorCounts
-	SearchSourceReady SearchSourceReady
-	Events            Events
-	Quiet             time.Duration
-	After             func(time.Duration) <-chan time.Time
+	Reading      ReadWholeVaultOpener
+	Source       searchsourceport.Source
+	VectorCounts GetVectorCounts
+	IndexChanged IndexChangeHandler
+	Events       Events
+	Quiet        time.Duration
+	CreateTimer  func(time.Duration) <-chan time.Time
 }
 
 // Worker keeps the index of a vault in sync with its content, one pass at a
@@ -69,37 +68,38 @@ type Config struct {
 // vectors; and a file a plugin extended with more text. A search source that has not described itself is
 // not indexed for yet: the change of its description starts the pass that indexes for it.
 type Worker struct {
-	reading           OpenReading
-	source            searchsourceport.Source
-	vectorCounts      GetVectorCounts
-	searchSourceReady SearchSourceReady
-	events            Events
-	debounce          time.Duration
-	after             func(time.Duration) <-chan time.Time
-	wakes             *channelWakes
-	skips             *vaultreading.Skips
+	reading      ReadWholeVaultOpener
+	source       searchsourceport.Source
+	vectorCounts GetVectorCounts
+	indexChanged IndexChangeHandler
+	events       Events
+	debounce     time.Duration
+	createTimer  func(time.Duration) <-chan time.Time
+	wakes        atomic.Pointer[channelWakes]
+	skips        *vaultreading.Skips
 }
 
 func NewWorker(cfg Config) *Worker {
-	return &Worker{
-		reading:           cfg.Reading,
-		source:            cfg.Source,
-		vectorCounts:      cfg.VectorCounts,
-		searchSourceReady: cfg.SearchSourceReady,
-		events:            cfg.Events,
-		debounce:          cfg.Quiet,
-		after:             cfg.After,
-		wakes:             newChannelWakes(),
-		skips:             vaultreading.NewSkips(),
+	worker := &Worker{
+		reading:      cfg.Reading,
+		source:       cfg.Source,
+		vectorCounts: cfg.VectorCounts,
+		indexChanged: cfg.IndexChanged,
+		events:       cfg.Events,
+		debounce:     cfg.Quiet,
+		createTimer:  cfg.CreateTimer,
+		skips:        vaultreading.NewSkips(),
 	}
+	worker.wakes.Store(newChannelWakes())
+	return worker
 }
 
 // WakeSources leaves one pass over the file texts waiting.
-func (w *Worker) WakeSources() { w.wakes.wakeSources() }
+func (w *Worker) WakeSources() { w.wakes.Load().wakeSources() }
 
 // WakeNotes leaves one pass over the notes' vectors waiting. Several changes at
 // once are one pass.
-func (w *Worker) WakeNotes() { w.wakes.wakeNotes() }
+func (w *Worker) WakeNotes() { w.wakes.Load().wakeNotes() }
 
 // ClearSkips indexes again the sources at the paths given whose indexing a
 // person canceled. The vault calls it for every path it reports changed.
@@ -113,33 +113,36 @@ func (w *Worker) openReading(
 
 func (w *Worker) hasSource() bool { return w.source != nil && w.source.Describe().IsDescribed() }
 
-func (w *Worker) waitForQuiet() <-chan time.Time { return w.after(w.debounce) }
+func (w *Worker) waitForQuiet() <-chan time.Time { return w.createTimer(w.debounce) }
 
-func (w *Worker) wakeRead() { w.wakes.wakeRead() }
+func (w *Worker) wakeRead() { w.wakes.Load().wakeRead() }
 
-func (w *Worker) notifySearchSourceReady(ctx context.Context, v domain.Vault) {
-	if w.searchSourceReady == nil || ctx.Err() != nil {
+func (w *Worker) notifyIndexChanged(ctx context.Context, v domain.Vault) {
+	if w.indexChanged == nil || ctx.Err() != nil {
 		return
 	}
-	w.searchSourceReady(ctx, v)
+	w.indexChanged(ctx, v)
 }
 
-func (w *Worker) newPass(s *Session, v domain.Vault, rebuild bool) *pass {
-	return &pass{env: w, events: w.events, waits: w.wakes, skips: w.skips, session: s, v: v, isRebuild: rebuild}
+func (w *Worker) newPass(s *Session, rebuild bool) *pass {
+	return &pass{env: w, events: w.events, waits: s.signals, skips: w.skips, drainSources: s.drain, v: s.vault, isRebuild: rebuild}
 }
 
 // wakeWaits waits for the signals that something arrived for a pass to do.
 type wakeWaits interface {
-	sourcesWoken() <-chan struct{}
-	notesWoken() <-chan struct{}
+	getSourcesWake() <-chan struct{}
+	getNotesWake() <-chan struct{}
 	readWakeChannel() <-chan struct{}
 	// stopOnWake returns a context that ends when any of the signals arrives, and leaves that signal held.
 	stopOnWake(ctx context.Context) (context.Context, func())
+	// hasWakes reports whether a signal is held and not taken.
+	hasWakes() bool
 }
 
 // channelWakes are the signals that something arrived for a pass to do. Each is held until a pass takes it,
 // and several of the same kind are one.
 type channelWakes struct {
+	vault   domain.VaultID
 	sources chan struct{}
 	notes   chan struct{}
 	read    chan struct{}
@@ -149,17 +152,30 @@ func newChannelWakes() *channelWakes {
 	return &channelWakes{sources: make(chan struct{}, 1), notes: make(chan struct{}, 1), read: make(chan struct{}, 1)}
 }
 
+func (c *channelWakes) getVaultWakes(id domain.VaultID) *channelWakes {
+	next := *c
+	if c.vault != "" && c.vault != id {
+		next.notes = make(chan struct{}, 1)
+	}
+	next.vault = id
+	return &next
+}
+
 func (c *channelWakes) wakeSources() { signal(c.sources) }
 
 func (c *channelWakes) wakeNotes() { signal(c.notes) }
 
 func (c *channelWakes) wakeRead() { signal(c.read) }
 
-func (c *channelWakes) sourcesWoken() <-chan struct{} { return c.sources }
+func (c *channelWakes) getSourcesWake() <-chan struct{} { return c.sources }
 
-func (c *channelWakes) notesWoken() <-chan struct{} { return c.notes }
+func (c *channelWakes) getNotesWake() <-chan struct{} { return c.notes }
 
 func (c *channelWakes) readWakeChannel() <-chan struct{} { return c.read }
+
+func (c *channelWakes) hasWakes() bool {
+	return len(c.sources) > 0 || len(c.notes) > 0 || len(c.read) > 0
+}
 
 func (c *channelWakes) stopOnWake(ctx context.Context) (context.Context, func()) {
 	underCtx, end := context.WithCancel(ctx)
@@ -239,21 +255,25 @@ func signal(wake chan struct{}) {
 // sessionHost is the worker a session runs its passes for.
 type sessionHost interface {
 	wakeRead()
-	newPass(s *Session, v domain.Vault, rebuild bool) *pass
+	newPass(s *Session, rebuild bool) *pass
 }
 
 // Session is the work of one vault: the sources a recognition has written more
 // of than their chunks account for, and the passes over the vault.
 type Session struct {
-	host sessionHost
+	host    sessionHost
+	signals *channelWakes
+	vault   domain.Vault
 
 	mu      sync.Mutex
 	pending map[string]domain.Vault
 }
 
-// NewSession is the work of a vault that has not been started.
-func (w *Worker) NewSession() *Session {
-	return &Session{host: w}
+// NewSession directs committed writes to this vault before its first scan starts.
+func (w *Worker) NewSession(v domain.Vault) *Session {
+	signals := w.wakes.Load().getVaultWakes(v.ID)
+	w.wakes.Store(signals)
+	return &Session{host: w, signals: signals, vault: v}
 }
 
 // RequestCut requests that the source at a path be cut again from its text. A
@@ -285,6 +305,6 @@ func (s *Session) drain() map[string]domain.Vault {
 // Run is the first indexing of a vault, and then every indexing that arrives
 // until ctx ends. rebuild indexes every file again in the first pass over the
 // file texts.
-func (s *Session) Run(ctx context.Context, v domain.Vault, rebuild bool, read ReadNotes) {
-	s.host.newPass(s, v, rebuild).run(ctx, read)
+func (s *Session) Run(ctx context.Context, rebuild bool, read ReadNotes) {
+	s.host.newPass(s, rebuild).run(ctx, read)
 }

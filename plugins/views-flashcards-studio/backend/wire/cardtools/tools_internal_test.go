@@ -26,22 +26,33 @@ func TestCardToolsHelpersAndBounds(t *testing.T) {
 		t.Fatal("expected maxBytes+1 to fail")
 	}
 
-	stat := domain.FileStat{Size: 123, ModTime: time.Unix(0, 456)}
+	stat := domain.FileStat{Size: 123, ModTime: time.Unix(0, 456), Hash: strings.Repeat("a", 64)}
 	out := newWriteOutcome("Deck.md", deckedit.EditResult{FileStat: stat, Cards: 7})
-	if out.Path != "Deck.md" || out.Total != 7 || out.Fingerprint != "123-456" {
+	if out.Path != "Deck.md" || out.Total != 7 || out.Fingerprint != strings.Repeat("a", 64) {
 		t.Fatalf("unexpected WriteOutcome: %+v", out)
 	}
 
-	parsed, err := parseFingerprint("123-456")
-	if err != nil || parsed.Size != 123 || parsed.ModTime.UnixNano() != 456 {
+	parsed, err := parseFingerprint(strings.Repeat("b", 64))
+	if err != nil || parsed.Hash != strings.Repeat("b", 64) {
 		t.Fatalf("unexpected parsed stat: %+v, err: %v", parsed, err)
 	}
-	for _, invalid := range []string{"", "nohyphen", "bad-456", "123-bad"} {
+	for _, invalid := range []string{"", "123-456", strings.Repeat("B", 64), strings.Repeat("b", 63)} {
 		if _, err := parseFingerprint(invalid); err == nil {
 			t.Fatalf("expected error for fingerprint %q", invalid)
 		}
 	}
 
+	for outcome, want := range map[edit.ReadOutcome]api.ErrorCode{
+		edit.Missing:    api.ErrorCodeNotFound,
+		edit.NotANote:   api.ErrorCodeNotANote,
+		edit.NotText:    api.ErrorCodeNotText,
+		edit.TooLarge:   api.ErrorCodeTooLarge,
+		edit.Unreadable: api.ErrorCodeUnreadable,
+	} {
+		if code, ok := convertOutcomeToErrorCode(outcome); !ok || code != want {
+			t.Fatalf("expected %v -> %v/true, got %v/%v", outcome, want, code, ok)
+		}
+	}
 	if code, ok := convertOutcomeToErrorCode(edit.Ok); ok || code != api.ErrorCodeUnspecified {
 		t.Fatalf("expected Ok -> Unspecified/false, got %v/%v", code, ok)
 	}

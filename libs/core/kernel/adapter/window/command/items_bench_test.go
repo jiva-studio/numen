@@ -2,15 +2,15 @@ package command_test
 
 import (
 	"context"
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 	"testing"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginmanifest"
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/command"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/commandbridge"
@@ -21,16 +21,16 @@ const repositoryPlugins = "../../../../../../../plugins"
 
 func newRepositoryHandler(b *testing.B) *command.Handler {
 	b.Helper()
-	host := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor", repositoryPlugins)
+	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", repositoryPlugins)
 	b.Cleanup(func() {
-		if err := host.Teardown.TeardownAll(context.WithoutCancel(b.Context()), 0); err != nil {
+		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(b.Context()), 0); err != nil {
 			b.Error(err)
 		}
 	})
-	if err := host.Discovery.Discover(); err != nil {
+	if err := host.Management.Discovery.Discover(); err != nil {
 		b.Fatal(err)
 	}
-	commands := newScenarios(pluginmanifest.New(pluginhost.Join(host)), commandbridge.Open(pluginhost.Join(host)), host.ContentTypes, nil, nil)
+	commands := newUseCases(pluginmanifest.New(pluginhost.Join(host)), commandbridge.Open(pluginhost.Join(host)), host.Management.ContentTypes, nil)
 	return newHandler(commands.withVersions(&versionItems{}))
 }
 
@@ -41,7 +41,7 @@ func BenchmarkListCommandItems_OfASharedCommandOverTheRepositoryPlugins(b *testi
 	})
 	for b.Loop() {
 		res, err := handler.ListCommandItems(b.Context(), request)
-		if err != nil || res.Msg.GetLists()[0].GetError() != v1.CommandErrorCode_COMMAND_ERROR_CODE_UNSPECIFIED {
+		if err != nil || res.Msg.GetLists()[0].GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 			b.Fatalf("got %v, %v", res, err)
 		}
 	}

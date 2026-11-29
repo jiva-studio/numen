@@ -1,8 +1,18 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref, type Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { FileConflict, NoteTabState } from '@numen/plugin-sdk'
+import type { FileConflict, HostServices, NoteTabState } from '@numen/plugin-sdk'
 import MarkdownNoteEditor from './MarkdownNoteEditor.vue'
+import { activate } from '../index'
+import { createEditorSettingsContext } from '../testing/editorSettings'
+
+const loadEditorSettings = () =>
+  activate(createEditorSettingsContext({ lineNumbers: false, softWrap: true }).context, {
+    vault: {},
+    ui: {},
+  } as unknown as HostServices)
+
+beforeEach(loadEditorSettings)
 
 const createState = (overrides: Partial<NoteTabState> = {}): NoteTabState => ({
   path: 'test.md',
@@ -198,6 +208,21 @@ describe('MarkdownNoteEditor over a note whose file changed on disk', () => {
   })
 })
 
+describe('MarkdownNoteEditor over a note of a vault that is read only', () => {
+  it('shows the text and takes no typing, and is writable where the vault is not read only', async () => {
+    const isReadOnly = ref(true)
+    const wrapper = mount(MarkdownNoteEditor, {
+      props: { filePath: 'notes/Tide.md', state: createState({ isReadOnly }) },
+    })
+    await flushPromises()
+
+    expect(wrapper.get('.cm-content').attributes('contenteditable')).toBe('false')
+
+    isReadOnly.value = false
+    await flushPromises()
+    expect(wrapper.get('.cm-content').attributes('contenteditable')).toBe('true')
+  })
+})
 describe('MarkdownNoteEditor over a tab that offers links', () => {
   it('draws the completion of wikilinks from the tab', async () => {
     const wrapper = mount(MarkdownNoteEditor, {
@@ -249,5 +274,28 @@ describe('MarkdownNoteEditor with the body from its tab', () => {
     await nextTick()
 
     expect(wrapper.vm.getContent()).toBe('')
+  })
+})
+
+describe('MarkdownNoteEditor in a reader tab', () => {
+  it('reads and shows the file of a plain-text tab whose state carries no body', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('plain words'))),
+    )
+    try {
+      const wrapper = mount(MarkdownNoteEditor, {
+        props: {
+          filePath: 'notes/plain.txt',
+          state: { path: 'notes/plain.txt', file: 'notes/plain.txt' } as unknown as NoteTabState,
+        },
+      })
+      await flushPromises()
+
+      expect(wrapper.vm.getContent()).toBe('plain words')
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

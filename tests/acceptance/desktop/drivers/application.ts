@@ -19,7 +19,6 @@ import { hasMadeText } from './text-versions.js'
 
 const COMMAND_PLACEHOLDER = 'Type a command'
 const DELETE_TEXT = 'Delete text'
-const DELETE_TEXT_ID = 'app:version.delete'
 const PROOFREAD_TEXT = 'Proofread text'
 /** A plugin may take this long to start before the first command of it answers. */
 const PLUGIN_START_LIMIT_MS = 35_000
@@ -75,12 +74,12 @@ export class ApplicationDriver {
 
   async runCommand(label: string): Promise<void> {
     await this.scenario.ensureWorkspace()
-    this.scenario.noteAction()
+    this.scenario.countAction()
     const { page } = this.scenario
-    const field = this.palette.field()
+    const field = this.palette.getField()
     const row = SECOND_ACTIONS[label]
     const name = new RegExp('^' + escapeRegExp(row ?? label) + '$')
-    const command = this.palette.rowNamed(name)
+    const command = this.palette.getRowNamed(name)
     if (label === DELETE_TEXT) await this.expectOpenTabHasText()
     if (label === PROOFREAD_TEXT) await this.expectActiveFileHasMadeText()
     await page.keyboard.press('Control+p')
@@ -89,7 +88,7 @@ export class ApplicationDriver {
     await expect(command).toHaveAttribute('data-here', 'true')
     if (row === undefined) await command.click()
     else await page.keyboard.press('Shift+Enter')
-    const crumb = this.palette.crumb()
+    const crumb = this.palette.getCrumb()
     await expect
       .poll(async () => !(await field.isVisible()) || ((await crumb.textContent()) ?? '').includes(label), {
         timeout: PLUGIN_START_LIMIT_MS,
@@ -103,10 +102,10 @@ export class ApplicationDriver {
     assertPaletteField('pick', kind)
     const name = new RegExp(`^${escapeRegExp(value)}$`)
     if (kind === 'item') {
-      await this.palette.optionNamed(name).click()
+      await this.palette.getOptionNamed(name).click()
     } else {
       await field.fill(value)
-      await this.palette.rowNamed(name).first().click()
+      await this.palette.getRowNamed(name).first().click()
     }
     await expect(field).toBeHidden()
   }
@@ -154,12 +153,8 @@ export class ApplicationDriver {
     await expect
       .poll(async () => {
         const notePath = await readActivePath(page.request)
-        const answer = await callRPC(page.request, 'CommandService/ListCommandItems', {
-          path: notePath,
-          commands: [{ command: DELETE_TEXT_ID }],
-        })
-        const lists = (answer['lists'] as { items?: JsonValue[] }[] | undefined) ?? []
-        return lists.flatMap((one) => one.items ?? []).length
+        const answer = await callRPC(page.request, 'TextVersionService/ListVersionItems', { path: notePath })
+        return ((answer['items'] as JsonValue[] | undefined) ?? []).length
       })
       .toBeGreaterThan(0)
   }

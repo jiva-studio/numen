@@ -10,35 +10,38 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // rowsHost answers the listings with the row of the connection Meadow and records what it was asked.
 type rowsHost struct {
 	fakeHost
-	listed  *v1.HostConnectionServiceListRowsRequest
-	options *v1.HostConnectionServiceListRowOptionsRequest
+	listed  *v1.ConnectionCallServiceListRowsRequest
+	options *v1.ConnectionCallServiceListRowOptionsRequest
 }
 
 func (h *rowsHost) ListRows(
-	_ context.Context, request *connect.Request[v1.HostConnectionServiceListRowsRequest],
-) (*connect.Response[v1.HostConnectionServiceListRowsResponse], error) {
+	_ context.Context, request *connect.Request[v1.ConnectionCallServiceListRowsRequest],
+) (*connect.Response[v1.ConnectionCallServiceListRowsResponse], error) {
 	h.token, h.listed = request.Header().Get("Authorization"), request.Msg
-	return connect.NewResponse(&v1.HostConnectionServiceListRowsResponse{Rows: []*v1.CallRow{{
+	if request.Msg.GetOperation() == "missing" {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("operation not found"))
+	}
+	return connect.NewResponse(&v1.ConnectionCallServiceListRowsResponse{Rows: []*v1.CallRow{{
 		ConnectionId: "c-meadow", ConnectionName: "Meadow", Options: map[string]string{"model": "wren-2"},
 		Fields: []*v1.CallRowField{{Key: "model", Title: "Model", OptionsFrom: "llm.models", IsRequired: true}},
 	}}}), nil
 }
 
 func (h *rowsHost) ListRowOptions(
-	_ context.Context, request *connect.Request[v1.HostConnectionServiceListRowOptionsRequest],
-) (*connect.Response[v1.HostConnectionServiceListRowOptionsResponse], error) {
+	_ context.Context, request *connect.Request[v1.ConnectionCallServiceListRowOptionsRequest],
+) (*connect.Response[v1.ConnectionCallServiceListRowOptionsResponse], error) {
 	h.options = request.Msg
 	if request.Msg.GetConnectionId() != "c-meadow" {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("not among the rows"))
 	}
-	return connect.NewResponse(&v1.HostConnectionServiceListRowOptionsResponse{
+	return connect.NewResponse(&v1.ConnectionCallServiceListRowOptionsResponse{
 		Options: []*v1.Option{{Value: "wren-2", Title: "Wren 2", Group: "Birds"}},
 	}), nil
 }
@@ -46,7 +49,7 @@ func (h *rowsHost) ListRowOptions(
 func newRowsClient(t *testing.T, host *rowsHost) *Client {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.Handle(numenv1connect.NewHostConnectionServiceHandler(host))
+	mux.Handle(numenv1connect.NewConnectionCallServiceHandler(host))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return NewClient(server.Client(), server.URL, "token-1")
@@ -66,6 +69,18 @@ func TestListRowsReadsTheRowsOfTheOperation(t *testing.T) {
 	}
 	if host.token != "Bearer token-1" || host.listed.GetOperation() != "llm.chat" {
 		t.Errorf("token = %q, request = %v", host.token, host.listed)
+	}
+	client := newRowsClient(t, host)
+	if _, err := client.ListRows(t.Context(), "missing"); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("ListRows(missing) = %v, want CodeNotFound", err)
+	}
+	canceledCtx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := client.ListRows(canceledCtx, "llm.chat"); !errors.Is(err, context.Canceled) {
+		t.Errorf("ListRows(canceled) = %v, want context.Canceled", err)
+	}
+	if _, err := client.ListRowOptions(canceledCtx, RowOptionsRequest{Operation: "llm.chat", ConnectionID: "c-meadow", Field: "model"}); !errors.Is(err, context.Canceled) {
+		t.Errorf("ListRowOptions(canceled) = %v, want context.Canceled", err)
 	}
 }
 
@@ -96,7 +111,7 @@ func TestListRowOptionsOfAConnectionThatIsNotAmongTheRowsFails(t *testing.T) {
 }
 
 func TestACallOfAPreferringCallerNamesThePreferredRow(t *testing.T) {
-	host := &rowsHost{fakeHost: fakeHost{frames: []*v1.HostConnectionServiceCallResponse{hostDone("finish")}}}
+	host := &rowsHost{fakeHost: fakeHost{frames: []*v1.ConnectionCallServiceCallResponse{hostDone("finish")}}}
 	client := newRowsClient(t, host)
 
 	frames, err := client.Prefer(PreferredRow{ConnectionID: "c-meadow", Options: map[string]string{"model": "wren-2"}}).
@@ -108,7 +123,7 @@ func TestACallOfAPreferringCallerNamesThePreferredRow(t *testing.T) {
 		t.Fatalf("done = %q, %v", done, err)
 	}
 
-	preferred := host.received.GetPreferred()
+	preferred := host.received.GetPreferredRow()
 	if preferred.GetConnectionId() != "c-meadow" || preferred.GetOptions()["model"] != "wren-2" ||
 		host.received.GetOperation() != "llm.chat" || host.received.GetPriority() != v1.Priority_PRIORITY_INTERACTIVE {
 		t.Errorf("request = %v", host.received)
@@ -116,7 +131,7 @@ func TestACallOfAPreferringCallerNamesThePreferredRow(t *testing.T) {
 }
 
 func TestACallOfAPreferringCallerNamesAnExclusiveRow(t *testing.T) {
-	host := &rowsHost{fakeHost: fakeHost{frames: []*v1.HostConnectionServiceCallResponse{hostDone("finish")}}}
+	host := &rowsHost{fakeHost: fakeHost{frames: []*v1.ConnectionCallServiceCallResponse{hostDone("finish")}}}
 
 	frames, err := newRowsClient(t, host).Prefer(PreferredRow{ConnectionID: "c-meadow", IsExclusive: true}).
 		Call(t.Context(), "llm.chat", nil, PriorityInteractive)
@@ -127,13 +142,13 @@ func TestACallOfAPreferringCallerNamesAnExclusiveRow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !host.received.GetPreferred().GetIsExclusive() {
-		t.Errorf("preferred = %v, want an exclusive row", host.received.GetPreferred())
+	if !host.received.GetPreferredRow().GetIsExclusive() {
+		t.Errorf("preferred = %v, want an exclusive row", host.received.GetPreferredRow())
 	}
 }
 
 func TestACallOfTheClientNamesNoPreferredRow(t *testing.T) {
-	host := &rowsHost{fakeHost: fakeHost{frames: []*v1.HostConnectionServiceCallResponse{hostDone("finish")}}}
+	host := &rowsHost{fakeHost: fakeHost{frames: []*v1.ConnectionCallServiceCallResponse{hostDone("finish")}}}
 
 	frames, err := newRowsClient(t, host).Call(t.Context(), "llm.chat", nil, PriorityBackground)
 	if err != nil {
@@ -143,7 +158,7 @@ func TestACallOfTheClientNamesNoPreferredRow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if host.received.GetPreferred() != nil {
-		t.Errorf("preferred = %v, want none", host.received.GetPreferred())
+	if host.received.GetPreferredRow() != nil {
+		t.Errorf("preferred = %v, want none", host.received.GetPreferredRow())
 	}
 }

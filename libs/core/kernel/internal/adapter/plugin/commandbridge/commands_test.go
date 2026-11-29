@@ -6,15 +6,16 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"testing"
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
-	"github.com/jiva-studio/numen/libs/note/domain"
 	catalogmanifest "github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
@@ -36,15 +37,13 @@ func (p *commandPlugin) RunCommand(
 
 // commandHost holds the plugins it is given, enabled or not, and runs those it has an endpoint for.
 type commandHost struct {
-	plugins   []catalogmanifest.Discovered
+	plugins   []catalogmanifest.DiscoveredPlugin
 	disabled  map[string]bool
 	endpoints map[string]transport.Endpoint
 	acquired  int
 	released  int
 	infoReads int
 }
-
-func (h *commandHost) Discover() error { return nil }
 
 func (h *commandHost) IsPluginEnabled(id string) bool { return !h.disabled[id] }
 
@@ -59,21 +58,21 @@ func (h *commandHost) GetPluginInfos() []plugindomain.Info {
 	return infos
 }
 
-func (h *commandHost) GetPlugin(id string) (catalogmanifest.Discovered, bool) {
+func (h *commandHost) GetPlugin(id string) (catalogmanifest.DiscoveredPlugin, bool) {
 	for _, one := range h.plugins {
 		if one.Manifest.ID == id && !h.disabled[id] {
 			return one, true
 		}
 	}
-	return catalogmanifest.Discovered{}, false
+	return catalogmanifest.DiscoveredPlugin{}, false
 }
 
-func (h *commandHost) ResolveCapability(string) (catalogmanifest.Discovered, error) {
-	return catalogmanifest.Discovered{}, &plugindomain.UnavailableError{Reason: plugindomain.NotInstalled}
+func (h *commandHost) ResolveCapability(string) (catalogmanifest.DiscoveredPlugin, error) {
+	return catalogmanifest.DiscoveredPlugin{}, &plugindomain.UnavailableError{Reason: plugindomain.NotInstalled}
 }
 
-func (h *commandHost) ResolveService(string) (catalogmanifest.Discovered, bool) {
-	return catalogmanifest.Discovered{}, false
+func (h *commandHost) ResolveService(string) (catalogmanifest.DiscoveredPlugin, bool) {
+	return catalogmanifest.DiscoveredPlugin{}, false
 }
 
 func (h *commandHost) ResolveNoteProfile(domain.NoteType) (domain.NoteProfile, bool) {
@@ -116,18 +115,18 @@ func serveCommandPlugin(t *testing.T, plugin *commandPlugin) transport.Endpoint 
 	return transport.Endpoint{Host: address, Port: port}
 }
 
-func declaring(id string, commands ...string) catalogmanifest.Discovered {
+func declaring(id string, commands ...string) catalogmanifest.DiscoveredPlugin {
 	manifest := catalogmanifest.Manifest{ID: id}
 	for _, one := range commands {
 		manifest.Contributes.Commands = append(manifest.Contributes.Commands, catalogmanifest.Command{ID: one, Title: one})
 	}
-	return catalogmanifest.Discovered{Manifest: manifest}
+	return catalogmanifest.DiscoveredPlugin{Manifest: manifest}
 }
 
 func TestRunCommandSendsFileAndArgumentsAndReturnsPluginResult(t *testing.T) {
 	plugin := &commandPlugin{reply: &v1.RunCommandResponse{Message: "made it", OpenedPath: "Made.md"}}
 	host := &commandHost{
-		plugins:   []catalogmanifest.Discovered{declaring("md.numen.a", "make")},
+		plugins:   []catalogmanifest.DiscoveredPlugin{declaring("md.numen.a", "make")},
 		endpoints: map[string]transport.Endpoint{"md.numen.a": serveCommandPlugin(t, plugin)},
 	}
 
@@ -149,10 +148,10 @@ func TestRunCommandSendsFileAndArgumentsAndReturnsPluginResult(t *testing.T) {
 
 func TestRunCommand_FailureCarriesPluginMessage(t *testing.T) {
 	plugin := &commandPlugin{reply: &v1.RunCommandResponse{
-		Error: v1.CommandErrorCode_COMMAND_ERROR_CODE_FAILED, Message: "the disk is full",
+		Error: v1.ErrorCode_ERROR_CODE_INTERNAL, Message: "the disk is full",
 	}}
 	host := &commandHost{
-		plugins:   []catalogmanifest.Discovered{declaring("md.numen.a", "make")},
+		plugins:   []catalogmanifest.DiscoveredPlugin{declaring("md.numen.a", "make")},
 		endpoints: map[string]transport.Endpoint{"md.numen.a": serveCommandPlugin(t, plugin)},
 	}
 
@@ -165,7 +164,7 @@ func TestRunCommand_FailureCarriesPluginMessage(t *testing.T) {
 }
 
 func TestRunCommand_PluginCannotStartIsUnavailable(t *testing.T) {
-	host := &commandHost{plugins: []catalogmanifest.Discovered{declaring("md.numen.a", "make")}}
+	host := &commandHost{plugins: []catalogmanifest.DiscoveredPlugin{declaring("md.numen.a", "make")}}
 
 	_, err := Open(host).RunCommand(t.Context(), plugindomain.CommandCall{PluginID: "md.numen.a", Command: "make"})
 
@@ -187,7 +186,7 @@ func TestRunCommand_PluginWithoutCommandServiceIsUnavailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	host := &commandHost{
-		plugins:   []catalogmanifest.Discovered{declaring("md.numen.a", "make")},
+		plugins:   []catalogmanifest.DiscoveredPlugin{declaring("md.numen.a", "make")},
 		endpoints: map[string]transport.Endpoint{"md.numen.a": {Host: address, Port: port}},
 	}
 
@@ -195,5 +194,20 @@ func TestRunCommand_PluginWithoutCommandServiceIsUnavailable(t *testing.T) {
 
 	if !errors.Is(err, domain.ErrUnavailable) {
 		t.Errorf("a plugin that serves no commands is %v, want it unavailable", err)
+	}
+}
+
+func TestRunCommandSendsThePathsOfATrigger(t *testing.T) {
+	plugin := &commandPlugin{reply: &v1.RunCommandResponse{}}
+	host := &commandHost{
+		plugins:   []catalogmanifest.DiscoveredPlugin{declaring("md.numen.a", "make")},
+		endpoints: map[string]transport.Endpoint{"md.numen.a": serveCommandPlugin(t, plugin)},
+	}
+
+	if _, err := Open(host).RunCommand(t.Context(), plugindomain.CommandCall{PluginID: "md.numen.a", Command: "make", Paths: []string{"a.md", "b.md"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := plugin.received[0].GetPaths(); !slices.Equal(got, []string{"a.md", "b.md"}) {
+		t.Errorf("the plugin received the paths %v", got)
 	}
 }

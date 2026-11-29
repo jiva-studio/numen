@@ -1,6 +1,6 @@
 /**
  * The when conditions of commands and slot entries: CEL expressions over the variables of
- * libs/core/protocol/when.json, such as `target.isFolder && !target.isMultiple`. The Go reader of the
+ * libs/shared/protocol/when.json, such as `target.isFolder && !target.isMultiple`. The Go reader of the
  * manifest checks them, types included; the window reads a condition once and evaluates it over the
  * values of each place.
  */
@@ -15,14 +15,8 @@ import {
   CelScalar,
   type CelType,
 } from '@bufbuild/cel'
-import {
-  asFailure,
-  asValue,
-  WHEN_VARIABLES,
-  type JsonObject,
-  type JsonValue,
-  type Result,
-} from '@numen/plugin-sdk'
+import { WHEN_VARIABLES, type JsonObject, type JsonValue } from '@numen/plugin-sdk'
+import { asFailure, asValue, type Result } from '@numen/result'
 
 /** The settings by their dotted keys, nested: config.editor.lineNumbers reads `{ editor: { lineNumbers } }`. */
 export type WhenSettings = JsonObject

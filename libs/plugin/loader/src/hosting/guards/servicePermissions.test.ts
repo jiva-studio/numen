@@ -3,14 +3,16 @@
  * path reaches a service member the table of permissions does not list.
  */
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import type { Failure, Result } from '@numen/result'
 import {
   type BackgroundTaskHost,
   type BufferHost,
   type CommandsHost,
   type DropHost,
+  type HostServices,
   type NoticeHost,
-  type PluginContext,
   type PluginEvents,
+  type PluginLicenses,
   type PluginRegistrations,
   type PluginSettings,
   type PluginTabs,
@@ -27,8 +29,7 @@ import {
   type WindowHost,
   type WorkspaceHost,
 } from '@numen/plugin-sdk'
-import { createPluginContext } from '../context'
-import { disposeSubscriptions } from './subscriptions'
+import { createPluginParts } from '../context'
 import { SERVICE_RULES, type RulesOf } from './servicePermissions'
 import type { PluginContextHost } from '../types'
 import { createTestContextHost, type ContextHostParts } from '../../testing/contextHost'
@@ -36,6 +37,7 @@ import { createTestContextHost, type ContextHostParts } from '../../testing/cont
 interface Rule {
   readonly permissions: readonly string[]
   readonly isAsync: boolean
+  readonly isResult: boolean
   readonly reason: string
 }
 
@@ -46,7 +48,9 @@ const isRule = (value: Rule | Tree): value is Rule => Array.isArray((value as Ru
 function createFakeServices(rules: Tree): Record<string, unknown> {
   const fake: Record<string, unknown> = {}
   for (const [key, rule] of Object.entries(rules)) {
-    fake[key] = isRule(rule) ? vi.fn(() => Promise.resolve([])) : createFakeServices(rule)
+    fake[key] = isRule(rule)
+      ? vi.fn(() => (rule.isAsync ? Promise.resolve([]) : { dispose: vi.fn() }))
+      : createFakeServices(rule)
   }
   return fake
 }
@@ -90,17 +94,22 @@ function createHost(
       ...overrides.vault,
     },
     views: { drops: ui.drops as never, ...overrides.views },
-    window: {
+    ui: {
       getWorkspace: () => ui.workspace,
       getWindow: () => ui.window,
       getCommands: () => ui.commands,
-      isCommandListed: () => true,
+      commandAccess: { isListed: () => true },
       getSlots: () => ui.slots as never,
-      getNotices: () => ui.notices as never,
+      forPlugin: { getVaultFlags: () => undefined, getNotices: () => ui.notices as never },
+      prompts: { getPicker: () => ui.picker as never, getDialogs: () => undefined },
+      ...overrides.ui,
+    },
+    work: {
       getTasks: () => work.tasks,
       getBackgroundTasks: () => work.backgroundTasks,
       getProcesses: () => work.processes,
-      ...overrides.window,
+      getLogs: () => work.logs,
+      ...overrides.work,
     },
   })
 }
@@ -109,11 +118,13 @@ const SERVICE_PARTS = ['vault', 'ui', 'work'] as const
 
 function createFakes() {
   const rules = SERVICE_RULES as unknown as Record<string, Tree>
-  return Object.fromEntries(SERVICE_PARTS.map((part) => [part, createFakeServices(asTree(rules[part]))]))
+  return Object.fromEntries(
+    SERVICE_PARTS.map((part) => [part, createFakeServices(asTree(rules[part]))]),
+  )
 }
 
-function pick(context: PluginContext, path: readonly string[]): { target: unknown; key: string } {
-  let target: unknown = context
+function pick(services: HostServices, path: readonly string[]): { target: unknown; key: string } {
+  let target: unknown = services
   for (const step of path.slice(0, -1)) target = (target as Record<string, unknown>)[step]
   return { target, key: path[path.length - 1] ?? '' }
 }
@@ -123,8 +134,8 @@ const ARGUMENTS: Readonly<Record<string, readonly unknown[]>> = {
   'vault.buffers.track': [{ flush: async () => undefined }],
 }
 
-function call(context: PluginContext, path: readonly string[]): unknown {
-  const { target, key } = pick(context, path)
+function call(services: HostServices, path: readonly string[]): unknown {
+  const { target, key } = pick(services, path)
   return (target as Record<string, (...args: unknown[]) => unknown>)[key]?.(
     ...(ARGUMENTS[path.join('.')] ?? ['a.md', 'b.md']),
   )
@@ -137,6 +148,11 @@ const MEMBERS = SERVICE_PARTS.flatMap((part) =>
   })),
 ).filter((leaf) => leaf.rule.permissions.length > 0)
 
+function readDenial(answer: unknown): string {
+  expect(answer).toMatchObject({ ok: false, error: { error: 'permissionDenied' } })
+  return (answer as { error: { message: string } }).error.message
+}
+
 const label = (path: readonly string[]) => path.join('.')
 
 describe('every member of a service that lists a permission', () => {
@@ -146,15 +162,17 @@ describe('every member of a service that lists a permission', () => {
       const fakes = createFakes()
       const host = createHost(fakes)
       const missing = member.rule.permissions[0] ?? ''
-      const denied = createPluginContext('md.numen.sample', host, MANIFEST([]))
+      const denied = createPluginParts('md.numen.sample', host, MANIFEST([]))
 
-      const failure = member.rule.isAsync
+      const failure = member.rule.isResult
+        ? await Promise.resolve(call(denied.host, member.path)).then(readDenial)
+        : member.rule.isAsync
         ? await Promise.resolve()
-            .then(() => call(denied, member.path))
+            .then(() => call(denied.host, member.path))
             .catch((error: unknown) => error)
         : (() => {
             try {
-              call(denied, member.path)
+              call(denied.host, member.path)
             } catch (error) {
               return error
             }
@@ -162,14 +180,10 @@ describe('every member of a service that lists a permission', () => {
           })()
       expect(String(failure)).toContain(`lacks required permission "${missing}"`)
 
-      const allowed = createPluginContext(
-        'md.numen.sample',
-        host,
-        MANIFEST(member.rule.permissions),
-      )
-      const reached = call(allowed, member.path)
+      const allowed = createPluginParts('md.numen.sample', host, MANIFEST(member.rule.permissions))
+      const reached = call(allowed.host, member.path)
       await Promise.resolve(reached)
-      const service = pick({ ...fakes, plugin: undefined } as unknown as PluginContext, member.path)
+      const service = pick(fakes as unknown as HostServices, member.path)
       expect((service.target as Record<string, unknown>)[service.key]).toHaveBeenCalled()
     },
   )
@@ -185,6 +199,8 @@ describe('the services of a plugin context', () => {
     expect(needs('vault.vaults.switchTo')).toStrictEqual(['vault:manage'])
     expect(needs('ui.commands.run')).toStrictEqual(['vault:write'])
     expect(SERVICE_RULES.tabs.close.permissions).toStrictEqual(['vault:write'])
+    expect(SERVICE_RULES.settings.getEditor.permissions).toStrictEqual([])
+    expect(SERVICE_RULES.settings.onEditorChange.permissions).toStrictEqual([])
     expect(SERVICE_RULES.events.emitFileSelect.permissions).toStrictEqual(
       SERVICE_RULES.events.emitVaultChange.permissions,
     )
@@ -197,28 +213,28 @@ describe('the services of a plugin context', () => {
     const host = createHost(createFakes(), {
       vault: { getNotes: () => notes as unknown as VaultNotes },
     })
-    const context = createPluginContext(
+    const context = createPluginParts(
       'md.numen.sample',
       host,
       MANIFEST(['vault:read', 'vault:write']),
     )
 
-    expect(Object.keys(context.vault.notes ?? {})).toStrictEqual(['read'])
+    expect(Object.keys(context.host.vault.notes ?? {})).toStrictEqual(['read'])
   })
 
   it('leave out a member a host service answers to any name, such as a proxy', () => {
     const everything = new Proxy({}, { get: () => vi.fn() })
     const host = createHost(createFakes(), { vault: { getNotes: () => everything as VaultNotes } })
-    const context = createPluginContext(
+    const context = createPluginParts(
       'md.numen.sample',
       host,
       MANIFEST(['vault:read', 'vault:write']),
     )
 
-    expect(Object.keys(context.vault.notes ?? {})).toStrictEqual(
+    expect(Object.keys(context.host.vault.notes ?? {})).toStrictEqual(
       Object.keys(SERVICE_RULES.vault.notes),
     )
-    expect((context.vault.notes as unknown as Record<string, unknown>).purge).toBeUndefined()
+    expect((context.host.vault.notes as unknown as Record<string, unknown>).purge).toBeUndefined()
   })
 
   it('check a member a host service defines as a getter', async () => {
@@ -228,9 +244,9 @@ describe('the services of a plugin context', () => {
     const host = createHost(createFakes(), {
       vault: { getBuffers: () => buffers as unknown as BufferHost },
     })
-    const context = createPluginContext('md.numen.sample', host, MANIFEST(['vault:read']))
+    const context = createPluginParts('md.numen.sample', host, MANIFEST(['vault:read']))
 
-    expect(() => context.vault.buffers?.track({} as never)).toThrowError(
+    expect(() => context.host.vault.buffers?.track({} as never)).toThrowError(
       'lacks required permission "vault:write" for buffers.track',
     )
     expect(track).not.toHaveBeenCalled()
@@ -239,23 +255,24 @@ describe('the services of a plugin context', () => {
   it('check a service the window offers after the context was made', () => {
     const services: { vaults?: VaultsHost } = {}
     const host = createHost(createFakes(), { vault: { getVaults: () => services.vaults } })
-    const context = createPluginContext('md.numen.sample', host, MANIFEST([]))
-    expect(context.vault.vaults).toBeUndefined()
+    const context = createPluginParts('md.numen.sample', host, MANIFEST([]))
+    expect(context.host.vault.vaults).toBeUndefined()
 
     services.vaults = {
       getState: vi.fn(),
       watch: vi.fn(),
       switchTo: vi.fn(),
     } as unknown as VaultsHost
-    const later = createPluginContext('md.numen.sample', host, MANIFEST([]))
+    const later = createPluginParts('md.numen.sample', host, MANIFEST([]))
 
-    expect(() => later.vault.vaults?.getState()).toThrowError('vault:read')
+    expect(() => later.host.vault.vaults?.getState()).toThrowError('vault:read')
   })
 
   it('lists the same members as the SDK types, no more and no fewer', () => {
     type Rules = typeof SERVICE_RULES
     expectTypeOf<keyof Rules['register']>().toEqualTypeOf<keyof PluginRegistrations>()
     expectTypeOf<keyof Rules['settings']>().toEqualTypeOf<keyof PluginSettings>()
+    expectTypeOf<keyof Rules['licenses']>().toEqualTypeOf<keyof PluginLicenses>()
     expectTypeOf<keyof Rules['events']>().toEqualTypeOf<keyof PluginEvents>()
     expectTypeOf<keyof Rules['tabs']>().toEqualTypeOf<keyof PluginTabs>()
     expectTypeOf<keyof Rules['vault']>().toEqualTypeOf<keyof PluginVault>()
@@ -289,13 +306,23 @@ describe('the services of a plugin context', () => {
     expectTypeOf<Fits<SyncRule, { peek(): string }>>().toEqualTypeOf<true>()
   })
 
+  it('takes the result rule of a member that answers a Result whose failure can be a refusal', () => {
+    type ResultRule = typeof SERVICE_RULES.vault.texts.createEdit
+    type Fits<Rule, Member> = [Rule] extends [RulesOf<Member>[keyof Member]] ? true : false
+    type Denied = Promise<Result<null, Failure<'permissionDenied'>>>
+
+    expectTypeOf<Fits<ResultRule, { open(): Denied }>>().toEqualTypeOf<true>()
+    expectTypeOf<Fits<ResultRule, { open(): Promise<Result<null>> }>>().toEqualTypeOf<false>()
+    expectTypeOf<Fits<ResultRule, { open(): Promise<string> }>>().toEqualTypeOf<false>()
+  })
+
   it('rejects, and never throws, from every member whose type returns a promise', async () => {
     const asyncMembers = MEMBERS.filter((one) => one.rule.isAsync)
     expect(asyncMembers.length).toBeGreaterThan(0)
     for (const member of asyncMembers) {
-      const denied = createPluginContext('md.numen.sample', createHost(createFakes()), MANIFEST([]))
+      const denied = createPluginParts('md.numen.sample', createHost(createFakes()), MANIFEST([]))
       let returned: unknown
-      expect(() => (returned = call(denied, member.path)), label(member.path)).not.toThrow()
+      expect(() => (returned = call(denied.host, member.path)), label(member.path)).not.toThrow()
       await expect(returned, label(member.path)).rejects.toThrowError('lacks required permission')
     }
   })
@@ -319,20 +346,20 @@ describe('the services of a plugin context', () => {
     })
     const host = createHost(fakes)
 
-    const denied = createPluginContext('md.numen.sample', host, MANIFEST([]))
-    const allowed = createPluginContext('md.numen.sample', host, MANIFEST(['vault:read']))
+    const denied = createPluginParts('md.numen.sample', host, MANIFEST([]))
+    const allowed = createPluginParts('md.numen.sample', host, MANIFEST(['vault:read']))
 
-    expect(() => denied.ui.workspace?.window.openingPath).toThrowError('vault:read')
-    expect(denied.ui.workspace?.window.isReady.value).toBe(true)
-    expect(allowed.ui.workspace?.window.openingPath).toBe(openingPath)
+    expect(() => denied.host.ui.workspace?.window.openingPath).toThrowError('vault:read')
+    expect(denied.host.ui.workspace?.window.isReady.value).toBe(true)
+    expect(allowed.host.ui.workspace?.window.openingPath).toBe(openingPath)
+    expect(Object.keys(allowed.host.ui.workspace?.window ?? {})).toContain('openingPath')
   })
 })
 
 describe('the subscriptions of a plugin', () => {
-  const createSubscriptions = () => {
-    const context = createPluginContext('md.numen.sample', createHost(createFakes()), MANIFEST([]))
-    return context.plugin.subscriptions
-  }
+  const createContext = () =>
+    createPluginParts('md.numen.sample', createHost(createFakes()), MANIFEST([]))
+  const createSubscriptions = () => createContext().plugin.identity.subscriptions
 
   it('cannot be spliced, popped, shifted or reassigned', () => {
     const subscriptions = createSubscriptions() as unknown as Record<string, unknown>
@@ -352,15 +379,108 @@ describe('the subscriptions of a plugin', () => {
   })
 
   it('still releases what the plugin added when the host disposes them', () => {
-    const subscriptions = createSubscriptions()
+    const context = createContext()
     const first = vi.fn()
     const second = vi.fn()
-    subscriptions.push({ dispose: first }, { dispose: second })
+    context.plugin.identity.subscriptions.push({ dispose: first }, { dispose: second })
 
-    disposeSubscriptions(subscriptions)
+    context.subscriptions.disposeAll()
 
     expect(first).toHaveBeenCalledOnce()
     expect(second).toHaveBeenCalledOnce()
-    expect(subscriptions.length).toBe(0)
+    expect(context.plugin.identity.subscriptions.length).toBe(0)
+  })
+})
+
+describe('running a command of the application', () => {
+  const target = { path: 'notes/Pear rows.md', title: 'Pear rows', type: 'note' }
+
+  const setUp = (permissions: readonly string[], isListed = true) => {
+    const fakes = createFakes()
+    const host = createHost(fakes, { ui: { commandAccess: { isListed: () => isListed } } })
+    const { host: services } = createPluginParts('md.numen.sample', host, MANIFEST(permissions))
+    const run = (command: string) =>
+      Promise.resolve()
+        .then(() =>
+          services.ui.commands!.run(command, target as never, undefined, { kind: 'plex' }),
+        )
+        .then(() => undefined)
+        .catch((error: unknown) => String(error))
+    const getReachedCommands = () =>
+      (fakes.ui as { commands: { run: ReturnType<typeof vi.fn> } }).commands.run.mock.calls.map(
+        (one) => one[0],
+      )
+    return { run, getReachedCommands }
+  }
+
+  it('lets a plugin that may only read show a note in the plex', async () => {
+    const { run, getReachedCommands } = setUp(['vault:read'])
+
+    const refusal = await run('app:file.reveal')
+
+    expect(refusal).toBeUndefined()
+    expect(getReachedCommands()).toStrictEqual(['app:file.reveal'])
+  })
+
+  it('lets a plugin that may only read open the settings, which moves a view', async () => {
+    const { run, getReachedCommands } = setUp(['vault:read'])
+
+    const refusal = await run('app:settings.open')
+
+    expect(refusal).toBeUndefined()
+    expect(getReachedCommands()).toStrictEqual(['app:settings.open'])
+  })
+
+  it('refuses a plugin that may only read a command of the application that changes the vault', async () => {
+    const { run, getReachedCommands } = setUp(['vault:read'])
+
+    const refusal = await run('app:vault.create')
+
+    expect(refusal).toContain('lacks required permission "vault:write"')
+    expect(getReachedCommands()).toStrictEqual([])
+  })
+
+  it('refuses a plugin that may only read a command that a slot lists and that changes notes', async () => {
+    const { run, getReachedCommands } = setUp(['vault:read'])
+
+    const refusal = await run('app:note.rename')
+
+    expect(refusal).toContain('lacks required permission "vault:write"')
+    expect(getReachedCommands()).toStrictEqual([])
+  })
+
+  it('refuses a plugin that may only read a command no slot lists and the short list lacks, whatever it does', async () => {
+    const { run, getReachedCommands } = setUp(['vault:read'], false)
+
+    const refusal = await run('app:note.rename')
+
+    expect(refusal).toContain('Error:')
+    expect(getReachedCommands()).toStrictEqual([])
+  })
+
+  it('still lets a plugin that may write run a command that changes notes', async () => {
+    const { run, getReachedCommands } = setUp(['vault:read', 'vault:write'])
+
+    const refusal = await run('app:note.rename')
+
+    expect(refusal).toBeUndefined()
+    expect(getReachedCommands()).toStrictEqual(['app:note.rename'])
+  })
+
+  it('refuses a plugin with no vault permission a command that only shows a note', async () => {
+    const { run, getReachedCommands } = setUp([])
+
+    const refusal = await run('app:file.reveal')
+
+    expect(refusal).toContain('lacks required permission')
+    expect(getReachedCommands()).toStrictEqual([])
+  })
+
+  it('names the commands that need only reading in the explanation of the permission', () => {
+    const { reason } = SERVICE_RULES.ui.commands.run
+
+    expect(reason).toContain('vault:read')
+    expect(reason).toContain('app:file.reveal')
+    expect(reason).toContain('app:settings.open')
   })
 })

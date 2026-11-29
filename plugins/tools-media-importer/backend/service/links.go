@@ -8,9 +8,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/linkimport"
 )
 
 // linkServer serves the importer API over the links of the vault the host shows.
@@ -28,7 +27,7 @@ func mountAPI(s *server.Server, links *link.Links) error {
 	return a.Err()
 }
 
-func toAPIError(err error) error {
+func buildAPIError(err error) error {
 	switch {
 	// gomutants:disable-next-line BRANCH_CASE reason="nil error falls through to return err which is nil"
 	case err == nil:
@@ -44,7 +43,7 @@ func toAPIError(err error) error {
 func (s linkServer) readLink(ctx context.Context, path string) (link.Link, error) {
 	found, err := s.links.Read(ctx, path)
 	if err != nil {
-		return link.Link{}, toAPIError(err)
+		return link.Link{}, buildAPIError(err)
 	}
 	return found, nil
 }
@@ -64,12 +63,12 @@ func (s linkServer) copyMedia(ctx context.Context, req api.CopyMediaRequest) (ap
 	if err != nil {
 		return api.CopyMediaResponse{}, err
 	}
-	media, _ := download.ParseMedia(req.Kind)
+	media, _ := fetch.ParseMedia(string(req.Kind))
 	s.links.StartCopy(ctx, found, media)
 	return api.CopyMediaResponse{}, nil
 }
 
 func (s linkServer) createLinks(ctx context.Context, req api.CreateLinksRequest) (api.CreateLinksResponse, error) {
-	paths, failed := linkimport.New(s.links).CreateLinks(ctx, req.Folder, req.URLs)
+	paths, failed := s.links.CreateLinks(ctx, req.Folder, req.URLs)
 	return api.CreateLinksResponse{Paths: paths, Failed: failed}, nil
 }

@@ -179,8 +179,8 @@ func getNarrativeMarkers() []*regexp.Regexp {
 func TestVaultListReturnsIsCurrentAndPathKeys(t *testing.T) {
 	sky, registry := newSkyVault(t)
 	garden := hosttest.New("garden-vault")
-	garden.File("Beds.md", "# Beds\nRaised beds of oak.")
-	sky.Beside(garden)
+	garden.WriteFile("Beds.md", "# Beds\nRaised beds of oak.")
+	sky.LinkBeside(garden)
 
 	var answer struct {
 		Vaults []map[string]any `json:"vaults"`
@@ -353,11 +353,11 @@ func requireExactSchemaKeys(t *testing.T, what string, properties map[string]any
 func newPlacedLibrary(t *testing.T) library {
 	t.Helper()
 	l := newLibrary(t)
-	l.search.SetIndexedPassages([]host.Passage{
-		{Path: guidePath, Text: "egret on page five", Location: "Waders", Start: 10, Length: 18, Selector: `{"page":5,"boxes":[[0,0,1,1]]}`},
-		{Path: "library/Marsh Book.epub", Text: "egret in the reeds", Location: "The Reed Beds", Start: 20, Length: 18, Selector: `{"cfi":"epubcfi(/6/4!/4/2/1:0)"}`},
-		{Path: talkPath, Text: "egret at the start", Location: "00:00", Start: 0, Length: 18, Selector: `{"t":[0,3.5]}`},
-		{Path: "library/Pond.pdf", Text: "egret by the pond", Location: "Ponds", Start: 0, Length: 17, Selector: `{"page":"two"}`},
+	l.search.SetIndexedResults([]host.SearchResult{
+		{Path: guidePath, Text: "egret on page five", PlaceLabel: "Waders", Start: 10, Length: 18, Selector: `{"page":5,"boxes":[[0,0,1,1]]}`},
+		{Path: "library/Marsh Book.epub", Text: "egret in the reeds", PlaceLabel: "The Reed Beds", Start: 20, Length: 18, Selector: `{"cfi":"epubcfi(/6/4!/4/2/1:0)"}`},
+		{Path: talkPath, Text: "egret at the start", PlaceLabel: "00:00", Start: 0, Length: 18, Selector: `{"t":[0,3.5]}`},
+		{Path: "library/Pond.pdf", Text: "egret by the pond", PlaceLabel: "Ponds", Start: 0, Length: 17, Selector: `{"page":"two"}`},
 	})
 	return l
 }
@@ -411,9 +411,9 @@ func TestLibrarySearchReturnsPositionSecondsZero(t *testing.T) {
 
 func TestLibrarySearchReturnsTheLineCountedFromOne(t *testing.T) {
 	l := newLibrary(t)
-	l.search.SetIndexedPassages([]host.Passage{
-		{Path: "notes/Herons.md", Text: "Herons fish at dusk in the marsh.", Start: 0, Length: 33, Line: 0},
-		{Path: "Entropy.md", Text: "Disorder grows in the marsh.", Start: 10, Length: 28, Line: 1},
+	l.search.SetIndexedResults([]host.SearchResult{
+		{Path: "notes/Herons.md", Text: "Herons fish at dusk in the marsh.", Start: 0, Length: 33, MatchLine: 0},
+		{Path: "Entropy.md", Text: "Disorder grows in the marsh.", Start: 10, Length: 28, MatchLine: 1},
 	})
 	answer := decodeAnswer(t, callTool(t, l.registry, testVault, "library_search", `{"query":"marsh"}`))
 	lines := map[any]any{}
@@ -461,8 +461,8 @@ func TestLibraryReadReturnsThePageAndTheCFIOfARange(t *testing.T) {
 	l := newLibrary(t)
 	const bookPath = "library/Marsh Book.epub"
 	file := []byte("PK\x03\x04epub body")
-	l.vault.File(bookPath, string(file))
-	l.texts.File(bookPath, file)
+	l.vault.WriteFile(bookPath, string(file))
+	l.texts.WriteFile(bookPath, file)
 	putText(t, l.texts, readerID, bookPath, "book-text", file, []domain.TextSegment{
 		{Text: "The reed beds at dawn. ", Selector: `{"cfi":"epubcfi(/6/4!/4/2/1:0)"}`},
 		{Text: "No place here. "},
@@ -552,7 +552,7 @@ func getForeignToolNames() []string {
 
 func TestNoteReadAndFileReadReturnTheTextKey(t *testing.T) {
 	_, svc := setupTestVault()
-	registry, err := svc.Registry()
+	registry, err := svc.BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -572,7 +572,7 @@ func TestNoteReadAndFileReadReturnTheTextKey(t *testing.T) {
 
 func TestNoteWriteAndFileCreateTakeTheTextArgument(t *testing.T) {
 	v, svc := setupTestVault()
-	registry, err := svc.Registry()
+	registry, err := svc.BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -589,7 +589,7 @@ func TestNoteWriteAndFileCreateTakeTheTextArgument(t *testing.T) {
 
 func TestNoteWriteAndFileCreateRejectTheContentArgument(t *testing.T) {
 	v, svc := setupTestVault()
-	registry, err := svc.Registry()
+	registry, err := svc.BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -608,7 +608,7 @@ func TestNoteWriteAndFileCreateRejectTheContentArgument(t *testing.T) {
 
 func TestNoteHeadingListReturnsTheStartAndTheLineCountedFromOne(t *testing.T) {
 	_, svc := setupTestVault()
-	registry, err := svc.Registry()
+	registry, err := svc.BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -638,7 +638,7 @@ func TestNoteHeadingListReturnsTheStartAndTheLineCountedFromOne(t *testing.T) {
 
 func TestNoteSearchReturnsTheLineCountedInTheBody(t *testing.T) {
 	_, svc := setupTestVault()
-	registry, err := svc.Registry()
+	registry, err := svc.BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -667,8 +667,8 @@ func TestNoteSearchReturnsTheLineCountedInTheBody(t *testing.T) {
 
 func TestNoteSearchReturnsLineOneForAMatchOnTheFirstBodyLine(t *testing.T) {
 	v, svc := setupTestVault()
-	v.File("Comet.md", "---\ntitle: Comet\n---\nIcy nucleus of dust.\nA tail.")
-	registry, err := svc.Registry()
+	v.WriteFile("Comet.md", "---\ntitle: Comet\n---\nIcy nucleus of dust.\nA tail.")
+	registry, err := svc.BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -696,7 +696,7 @@ func TestVaultGetFindsTheVaultByItsNameFolderOrIdentifier(t *testing.T) {
 			geology, _, withList := newTwoVaults(t)
 			registry := withList
 			if !isListed {
-				unlisted, err := service.New(vaultsOf(geology)).Registry()
+				unlisted, err := service.New(vaultsOf(geology)).BuildRegistry()
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -772,7 +772,7 @@ func TestVaultProblemListNamesTheChecksInItsDescriptionOnly(t *testing.T) {
 
 func TestFileCreateReturnsThePathAndSizeWithoutSuccess(t *testing.T) {
 	_, svc := setupTestVault()
-	registry, err := svc.Registry()
+	registry, err := svc.BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}

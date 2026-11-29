@@ -9,14 +9,13 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 // searchEndpoint answers HostSearchService for the plugins that call the host.
@@ -26,19 +25,29 @@ type searchEndpoint struct {
 
 var _ numenv1connect.HostSearchServiceHandler = (*searchEndpoint)(nil)
 
+// searchTextEndpoint answers SearchService.SearchText for the plugins that call the host.
+type searchTextEndpoint struct {
+	numenv1connect.UnimplementedSearchServiceHandler
+	searchEndpoint
+}
+
+var _ numenv1connect.SearchServiceHandler = (*searchTextEndpoint)(nil)
+
 // searchCall is an authorized search call: the search index and the vault it works. Search is nil
 // where the host has no search index.
 type searchCall struct {
 	search   *SearchAccess
+	pluginID string
 	vault    domain.Vault
 	hasVault bool
 }
 
-func (e *searchEndpoint) begin(header http.Header, permission string, needsVault bool) (searchCall, error) {
-	if _, err := e.endpoint.Authorize(header.Get("Authorization"), permission); err != nil {
+func (e *searchEndpoint) begin(header http.Header, needsVault bool) (searchCall, error) {
+	pluginID, err := e.endpoint.Authenticate(header.Get("Authorization"))
+	if err != nil {
 		return searchCall{}, err
 	}
-	call := searchCall{search: e.endpoint.callers.Lent.GetPluginSearch()}
+	call := searchCall{search: e.endpoint.callers.Lent.GetPluginSearch(), pluginID: pluginID}
 	if call.search == nil || !needsVault {
 		return call, nil
 	}
@@ -50,36 +59,36 @@ func (e *searchEndpoint) begin(header http.Header, permission string, needsVault
 	return call, nil
 }
 
-func (c searchCall) getRefusal(needsVault bool) v1.HostSearchErrorCode {
+func (c searchCall) getRefusal(needsVault bool) v1.ErrorCode {
 	switch {
 	case c.search == nil:
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_MODEL
+		return v1.ErrorCode_ERROR_CODE_NO_MODEL
 	case needsVault && !c.hasVault:
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_VAULT
+		return v1.ErrorCode_ERROR_CODE_NO_VAULT
 	}
-	return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED
+	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
-func answerSearch(ctx context.Context, err error) (v1.HostSearchErrorCode, error) {
+func answerSearch(ctx context.Context, err error) (v1.ErrorCode, error) {
 	if err == nil {
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_UNSPECIFIED, nil
+		return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return 0, connect.NewError(connect.CodeCanceled, ctxErr)
 	}
 	switch {
 	case errors.Is(err, plugin.ErrNoModel):
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_NO_MODEL, nil
+		return v1.ErrorCode_ERROR_CODE_NO_MODEL, nil
 	case errors.Is(err, plugin.ErrRecipeMismatch):
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_RECIPE_MISMATCH, nil
+		return v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH, nil
 	case errors.Is(err, plugin.ErrInvalidFloor):
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_INVALID_FLOOR, nil
+		return v1.ErrorCode_ERROR_CODE_INVALID, nil
 	case errors.Is(err, plugin.ErrLimitExceeded):
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_LIMIT_EXCEEDED, nil
+		return v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED, nil
 	case errors.Is(err, plugin.ErrEmbeddingFailed):
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_EMBEDDING_FAILED, nil
+		return v1.ErrorCode_ERROR_CODE_UNAVAILABLE, nil
 	case errors.Is(err, plugin.ErrInvalidQuery):
-		return v1.HostSearchErrorCode_HOST_SEARCH_ERROR_CODE_INVALID_QUERY, nil
+		return v1.ErrorCode_ERROR_CODE_INVALID, nil
 	}
 	return 0, connect.NewError(connect.CodeInternal, err)
 }
@@ -87,7 +96,7 @@ func answerSearch(ctx context.Context, err error) (v1.HostSearchErrorCode, error
 func (e *searchEndpoint) GetEmbeddingState(
 	ctx context.Context, req *connect.Request[v1.GetEmbeddingStateRequest],
 ) (*connect.Response[v1.GetEmbeddingStateResponse], error) {
-	call, err := e.begin(req.Header(), manifest.PermissionIndexRead, true)
+	call, err := e.begin(req.Header(), true)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +121,7 @@ func (e *searchEndpoint) GetEmbeddingState(
 func (e *searchEndpoint) GetIndexStats(
 	ctx context.Context, req *connect.Request[v1.GetIndexStatsRequest],
 ) (*connect.Response[v1.GetIndexStatsResponse], error) {
-	call, err := e.begin(req.Header(), manifest.PermissionIndexRead, true)
+	call, err := e.begin(req.Header(), true)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +153,7 @@ func (e *searchEndpoint) GetIndexStats(
 func (e *searchEndpoint) EmbedTexts(
 	ctx context.Context, req *connect.Request[v1.EmbedTextsRequest],
 ) (*connect.Response[v1.EmbedTextsResponse], error) {
-	call, err := e.begin(req.Header(), manifest.PermissionIndexRead, false)
+	call, err := e.begin(req.Header(), false)
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +175,7 @@ func (e *searchEndpoint) EmbedTexts(
 func (e *searchEndpoint) SampleSimilarities(
 	ctx context.Context, req *connect.Request[v1.SampleSimilaritiesRequest],
 ) (*connect.Response[v1.SampleSimilaritiesResponse], error) {
-	call, err := e.begin(req.Header(), manifest.PermissionIndexRead, true)
+	call, err := e.begin(req.Header(), true)
 	if err != nil {
 		return nil, err
 	}
@@ -187,16 +196,16 @@ func (e *searchEndpoint) SampleSimilarities(
 		rows[i] = &v1.SimilarityRow{Values: one}
 	}
 	return connect.NewResponse(&v1.SampleSimilaritiesResponse{
-		PassageCount: int32(sample.PassageCount),
-		SourceCount:  int32(sample.SourceCount),
-		Rows:         rows,
+		ChunkCount:  int32(sample.ChunkCount),
+		SourceCount: int32(sample.SourceCount),
+		Rows:        rows,
 	}), nil
 }
 
 func (e *searchEndpoint) GetBestSimilarity(
 	ctx context.Context, req *connect.Request[v1.GetBestSimilarityRequest],
 ) (*connect.Response[v1.GetBestSimilarityResponse], error) {
-	call, err := e.begin(req.Header(), manifest.PermissionIndexRead, true)
+	call, err := e.begin(req.Header(), true)
 	if err != nil {
 		return nil, err
 	}
@@ -211,32 +220,30 @@ func (e *searchEndpoint) GetBestSimilarity(
 	return connect.NewResponse(&v1.GetBestSimilarityResponse{Similarity: best}), nil
 }
 
-func (e *searchEndpoint) SearchPassages(
-	ctx context.Context, req *connect.Request[v1.HostSearchServiceSearchPassagesRequest],
-) (*connect.Response[v1.HostSearchServiceSearchPassagesResponse], error) {
-	call, err := e.begin(req.Header(), manifest.PermissionIndexRead, true)
+func (e *searchTextEndpoint) SearchText(
+	ctx context.Context, req *connect.Request[v1.SearchTextRequest],
+) (*connect.Response[v1.SearchTextResponse], error) {
+	call, err := e.begin(req.Header(), true)
 	if err != nil {
 		return nil, err
 	}
 	if code := call.getRefusal(true); code != 0 {
-		return connect.NewResponse(&v1.HostSearchServiceSearchPassagesResponse{Error: code}), nil
+		return connect.NewResponse(&v1.SearchTextResponse{Error: code}), nil
 	}
-	kinds, err := readKinds(req.Msg.GetKinds())
+	query, err := readSearchResultQuery(req.Msg)
 	if err != nil {
 		return nil, err
 	}
-	found, err := call.search.SearchPassages(ctx, call.vault, plugin.PassageQuery{
-		Query: req.Msg.GetQuery(), Limit: int(req.Msg.GetLimit()), Kinds: kinds, PathPrefix: req.Msg.GetPathPrefix(),
-	})
+	found, err := call.search.SearchText(ctx, call.vault, query)
 	code, err := answerSearch(ctx, err)
 	if err != nil || code != 0 {
-		return connect.NewResponse(&v1.HostSearchServiceSearchPassagesResponse{Error: code}), err
+		return connect.NewResponse(&v1.SearchTextResponse{Error: code}), err
 	}
-	passages, err := writePassages(found)
+	results, err := writeSearchResults(found)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.HostSearchServiceSearchPassagesResponse{Passages: passages}), nil
+	return connect.NewResponse(&v1.SearchTextResponse{Results: results}), nil
 }
 
 func readKinds(names []string) ([]domain.SourceKind, error) {
@@ -252,56 +259,56 @@ func readKinds(names []string) ([]domain.SourceKind, error) {
 	return kinds, nil
 }
 
-func (e *searchEndpoint) FindNearestPassages(
-	ctx context.Context, req *connect.Request[v1.FindNearestPassagesRequest],
-) (*connect.Response[v1.FindNearestPassagesResponse], error) {
-	call, err := e.begin(req.Header(), manifest.PermissionIndexRead, true)
+func (e *searchEndpoint) FindNearestChunks(
+	ctx context.Context, req *connect.Request[v1.FindNearestChunksRequest],
+) (*connect.Response[v1.FindNearestChunksResponse], error) {
+	call, err := e.begin(req.Header(), true)
 	if err != nil {
 		return nil, err
 	}
 	if code := call.getRefusal(true); code != 0 {
-		return connect.NewResponse(&v1.FindNearestPassagesResponse{Error: code}), nil
+		return connect.NewResponse(&v1.FindNearestChunksResponse{Error: code}), nil
 	}
 	kinds, err := readKinds(req.Msg.GetKinds())
 	if err != nil {
 		return nil, err
 	}
-	found, err := call.search.FindNearestPassages(ctx, call.vault, sourcedomain.NearestQuery{
+	found, err := call.search.FindNearestChunks(ctx, call.vault, sourcedomain.NearestQuery{
 		Recipe: req.Msg.GetPlace().GetRecipe(), Vector: req.Msg.GetVector(), Kinds: kinds,
 		PathPrefix: req.Msg.GetPathPrefix(), Limit: int(req.Msg.GetLimit()), Floor: req.Msg.GetFloor(),
 	})
 	code, err := answerSearch(ctx, err)
 	if err != nil || code != 0 {
-		return connect.NewResponse(&v1.FindNearestPassagesResponse{Error: code}), err
+		return connect.NewResponse(&v1.FindNearestChunksResponse{Error: code}), err
 	}
 	matches := make([]*v1.ChunkMatch, len(found))
 	for i, one := range found {
 		matches[i] = &v1.ChunkMatch{ChunkId: string(one.ChunkID), Score: one.Score}
 	}
-	return connect.NewResponse(&v1.FindNearestPassagesResponse{Matches: matches}), nil
+	return connect.NewResponse(&v1.FindNearestChunksResponse{Matches: matches}), nil
 }
 
-func writePassages(found []domain.Passage) ([]*v1.Passage, error) {
-	passages := make([]*v1.Passage, len(found))
+func writeSearchResults(found []domain.SearchResult) ([]*v1.SearchResult, error) {
+	results := make([]*v1.SearchResult, len(found))
 	for i, one := range found {
 		end := one.Start + one.Length
-		if one.Start < 0 || one.Length < 0 || end > math.MaxInt32 || one.Line < 0 || one.Line > math.MaxInt32 {
-			return nil, connect.NewError(connect.CodeOutOfRange, fmt.Errorf("the passage of %s at %d+%d, line %d, exceeds the 32-bit range", one.Source, one.Start, one.Length, one.Line))
+		if one.Start < 0 || one.Length < 0 || end > math.MaxInt32 || one.MatchLine < 0 || one.MatchLine > math.MaxInt32 {
+			return nil, connect.NewError(connect.CodeOutOfRange, fmt.Errorf("the passage of %s at %d+%d, line %d, exceeds the 32-bit range", one.Path, one.Start, one.Length, one.MatchLine))
 		}
-		passages[i] = &v1.Passage{
-			Path: one.Source, Text: one.Text, Location: one.Location,
-			Range:    &v1.Range{Start: int32(one.Start), End: int32(end)},
-			Line:     int32(one.Line),
-			Selector: string(one.Selector),
+		results[i] = &v1.SearchResult{
+			Path: one.Path, Text: one.Text, PlaceLabel: one.PlaceLabel,
+			ByteRange: &v1.Range{Start: int32(one.Start), End: int32(end)},
+			MatchLine: int32(one.MatchLine),
+			Selector:  string(one.Selector),
 		}
 	}
-	return passages, nil
+	return results, nil
 }
 
 func (e *searchEndpoint) GetSearchFloor(
 	ctx context.Context, req *connect.Request[v1.GetSearchFloorRequest],
 ) (*connect.Response[v1.GetSearchFloorResponse], error) {
-	call, err := e.begin(req.Header(), manifest.PermissionSearchPolicy, true)
+	call, err := e.begin(req.Header(), true)
 	if err != nil {
 		return nil, err
 	}
@@ -325,7 +332,7 @@ func (e *searchEndpoint) GetSearchFloor(
 func (e *searchEndpoint) SetSearchFloor(
 	ctx context.Context, req *connect.Request[v1.SetSearchFloorRequest],
 ) (*connect.Response[v1.SetSearchFloorResponse], error) {
-	call, err := e.begin(req.Header(), manifest.PermissionSearchPolicy, true)
+	call, err := e.begin(req.Header(), true)
 	if err != nil {
 		return nil, err
 	}
@@ -346,4 +353,15 @@ func writeFloorSource(source plugin.FloorSource) v1.SearchFloorSource {
 		return v1.SearchFloorSource_SEARCH_FLOOR_SOURCE_DEFAULT
 	}
 	return v1.SearchFloorSource_SEARCH_FLOOR_SOURCE_UNSPECIFIED
+}
+
+func readSearchResultQuery(msg *v1.SearchTextRequest) (plugin.SearchResultQuery, error) {
+	kinds, err := readKinds(msg.GetKinds())
+	if err != nil {
+		return plugin.SearchResultQuery{}, err
+	}
+	return plugin.SearchResultQuery{
+		Query: msg.GetQuery(), Limit: int(msg.GetLimit()), ResultsPerSource: int(msg.GetResultsPerSource()),
+		Kinds: kinds, PathPrefix: msg.GetPathPrefix(),
+	}, nil
 }

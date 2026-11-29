@@ -2,7 +2,7 @@
 //
 // One call starts a server on the loopback interface and returns its listening
 // port. Every request to it must carry the token that Token returns as a bearer
-// credential. The requests follow the schema in libs/core/protocol, the same
+// credential. The requests follow the schema in libs/shared/protocol, the same
 // schema the desktop window uses.
 package bind
 
@@ -20,9 +20,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
-
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // Core holds the one server the platform starts. Starting again while active
@@ -30,18 +30,20 @@ import (
 type Core struct {
 	mu      sync.Mutex
 	running *runningCore
+	keys    KeyVault
 }
 
 // NewCore returns a core with no server running.
 func NewCore() *Core { return &Core{} }
 
 type runningCore struct {
-	port   int
-	token  string
-	isDown atomic.Bool
-	stop   context.CancelFunc
-	opened *container.OpenedWindow
-	server *http.Server
+	lifecycles []lifecycleCall
+	port       int
+	token      string
+	isDown     atomic.Bool
+	stop       context.CancelFunc
+	opened     *editor.Installation
+	server     *http.Server
 }
 
 // Start opens the vault under dir and serves it. It returns the port, which the
@@ -65,39 +67,41 @@ func (c *Core) Start(dir string) (int, error) {
 		return 0, err
 	}
 
-	cfg := makeConfig(dir, os.Stderr)
+	cfg := makeConfig(dir)
+	res := makeResources(os.Stderr)
+	if keys := c.getKeyStore(); keys != nil {
+		container.SetKeys(res, keys)
+	}
+	execution, preferences, endpoints := container.PreparePluginHost(nil, nil, nil, cfg.SafeMode)
 
 	// The list holds a folder under the name it resolves to, and that is the
 	// name the vault is opened by.
-	filed, err := registerVault(cfg, root)
+	filed, err := registerVault(cfg, res, root)
 	if err != nil {
 		return 0, err
 	}
 
 	ctx, stop := context.WithCancel(context.Background())
-	opened, err := container.OpenWindow(cfg, ctx, filed, os.Stderr)
-	if err != nil {
-		stop()
-		return 0, err
-	}
-
 	// The themes come from the installation. The config has no plugin host, so
 	// the catalog offers the default theme and the person's own. If the themes
 	// folder cannot be created, only the default theme is loaded. A theme
 	// named in the settings that is missing from the catalog is reported on
 	// the platform log.
-	if wrong := container.SetThemes(cfg, opened.Installation, container.Scales{}, opened.RecordThemeWarning); wrong != nil {
-		fmt.Fprintln(os.Stderr, "themes:", wrong)
+	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, ctx, container.WindowRequest{Named: filed, Out: os.Stderr})
+	if err != nil {
+		stop()
+		return 0, err
 	}
+
 	listener, err := listenLocal(ctx)
 	if err != nil {
 		stop()
 		return 0, errors.Join(err, opened.Close())
 	}
 
-	// The phone shows the vault, its notes and the tree they are filed in, and
-	// the health items of the plugins. The socket is reachable by every process
-	// on the phone, so only those four services are mounted. The settings and
+	// The phone shows the vault, its notes and the tree they are filed in, the
+	// health items of the plugins and the services of the plugins of the phone. The socket is reachable by every process
+	// on the phone, so only those are mounted. The settings and
 	// the files on disk next to the notes are not served.
 	handler, token, err := opened.NewLocalHandler(
 		http.NotFoundHandler(),
@@ -105,6 +109,7 @@ func (c *Core) Start(dir string) (int, error) {
 		numenv1connect.NoteServiceName,
 		numenv1connect.FileServiceName,
 		numenv1connect.PluginHealthServiceName,
+		editor.AllPluginServices,
 	)
 	if err != nil {
 		stop()
@@ -130,7 +135,7 @@ func (c *Core) Start(dir string) (int, error) {
 			return
 		}
 		current.isDown.Store(true)
-		cfg.ErrorHandler(err)
+		res.ErrorHandler(err)
 	}()
 	return c.running.port, nil
 }
@@ -202,20 +207,25 @@ func (c *Core) Port() int {
 	return c.running.port
 }
 
-func makeConfig(dir string, out io.Writer) container.Config {
-	return container.NewConfig(container.Config{
-		Resources: container.NewResources(),
-		ErrorHandler: func(err error) {
-			if _, writeErr := fmt.Fprintln(out, "numen:", err); writeErr != nil {
-				return
-			}
-		},
-		Paths: container.Paths{IndexPath: filepath.Join(dir, "index.db"), RegistryPath: filepath.Join(dir, "vaults.json"), ThemesPath: filepath.Join(dir, "themes")},
-	})
+func makeConfig(dir string) container.Config {
+	return container.Config{
+		Paths:  container.Paths{IndexPath: filepath.Join(dir, "index.db"), RegistryPath: filepath.Join(dir, "vaults.json"), ThemesPath: filepath.Join(dir, "themes")},
+		Absent: true,
+	}
 }
 
-func registerVault(cfg container.Config, root string) (string, error) {
-	registered, err := cfg.EnsureVault(root, "numen", false)
+func makeResources(out io.Writer) *container.Resources {
+	res := container.NewResources()
+	res.ErrorHandler = func(err error) {
+		if _, writeErr := fmt.Fprintln(out, "numen:", err); writeErr != nil {
+			return
+		}
+	}
+	return res
+}
+
+func registerVault(cfg container.Config, res *container.Resources, root string) (string, error) {
+	registered, err := cfg.EnsureVault(res, root, "numen", false)
 	if err != nil {
 		return "", err
 	}

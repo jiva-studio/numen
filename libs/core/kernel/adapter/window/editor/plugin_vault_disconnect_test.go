@@ -6,19 +6,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // A plugin open whose call ends while the page is still writing leaves no request of its own running,
 // so the next plugin open succeeds.
 func TestAPluginOpenAfterACallThatEndedSucceeds(t *testing.T) {
-	f := openTwoVaults(t)
-	stream, isDone := f.watchQuit(t)
+	f := openTwoVaultsWith(t, container.Config.OpenEditor)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	flushRequest := make(chan struct{}, 1)
 	release := make(chan struct{})
 	f.respondToFlushes(t, stream, flushRequest, release)
-	list := newPluginVaultList(f)
+	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
 
 	ctx, hangUp := context.WithCancel(t.Context())
 	openResult := callOpenVault(ctx, list, f.second.ID)
@@ -38,7 +39,7 @@ func TestAPluginOpenAfterACallThatEndedSucceeds(t *testing.T) {
 	if err := list.OpenVault(t.Context(), f.second.ID); err != nil {
 		t.Errorf("the plugin's open after a call that ended returned %v", err)
 	}
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.second.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.second.ID {
 		t.Errorf("the window shows %s after the plugin's open, want %s", got.Name, f.second.Name)
 	}
 }

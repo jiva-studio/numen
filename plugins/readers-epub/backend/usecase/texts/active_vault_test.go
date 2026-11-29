@@ -8,7 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/plugins/readers-epub/backend/testsupport"
+	"github.com/jiva-studio/numen/plugins/readers-epub/backend/internal/testsupport"
 )
 
 // switchableVault is the vault the host shows, which a test sets to another vault of the host.
@@ -42,9 +42,9 @@ func (v *switchableVault) Read(ctx context.Context, path string) ([]byte, domain
 func TestCreateTextKeepsTheVaultActiveOnEntry(t *testing.T) {
 	raw := testsupport.CreateImageEpub(t)
 	atlas := hosttest.New("Atlas")
-	atlas.File("books/atlas.epub", string(raw))
+	atlas.WriteFile("books/atlas.epub", string(raw))
 	botany := hosttest.New("Botany")
-	atlas.Beside(botany)
+	atlas.LinkBeside(botany)
 	files := &switchableVault{Vault: atlas, active: "Atlas"}
 	vaults := func(id domain.VaultID) Vault {
 		if id == "" {
@@ -53,12 +53,12 @@ func TestCreateTextKeepsTheVaultActiveOnEntry(t *testing.T) {
 		return atlas.With(id)
 	}
 	texts := hosttest.NewTexts("Atlas", pluginID)
-	texts.File("books/atlas.epub", raw)
+	texts.WriteFile("books/atlas.epub", raw)
 	texts.SetStore(pluginID, atlas.Store())
 	queue := hosttest.NewQueue()
 	server := NewWriter(vaults, textsOf(texts), storeOf(atlas), queue, noReport)
 	t.Cleanup(server.Close)
-	held, err := queue.EnqueueWork(t.Context(), host.Work{IsUserStarted: true, OnWaiting: nil})
+	held, err := queue.EnqueueWork(t.Context(), host.Work{IsUserStarted: true, NotifyWaiting: nil})
 	if err != nil {
 		t.Fatal(err)
 	}

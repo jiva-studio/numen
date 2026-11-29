@@ -4,6 +4,7 @@ package serving
 
 import (
 	"context"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/performance"
@@ -11,11 +12,11 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/limits"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/usecase/loading"
 )
 
 // Ports is what a server asks of the machine. Report writes a fault nothing else handles.
 type Ports struct {
+	Queue       host.InferenceQueue
 	Machine     ports.Machine
 	Profiles    ports.ProfileSource
 	Environment ports.Environment
@@ -28,6 +29,7 @@ type Ports struct {
 // Server serves one embedding model, a local one or the one a connection answers with, and follows the
 // settings it is given.
 type Server struct {
+	queue      host.InferenceQueue
 	machine    ports.Machine
 	profileSrc ports.ProfileSource
 	env        ports.Environment
@@ -50,12 +52,12 @@ type Server struct {
 	chunkTokens int
 
 	mu         sync.Mutex
-	loader     *loading.Loader[modelSpec]
+	loader     *modelLoader[modelSpec]
 	localName  string
 	source     string
 	connection *connectionSource
 
-	profile      performance.Profile
+	limits       performance.Limits
 	isProfileSet bool
 }
 
@@ -72,7 +74,7 @@ func New(ports Ports) *Server {
 	var noLocal model.LocalModel
 	s := &Server{
 		machine: ports.Machine, profileSrc: ports.Profiles, env: ports.Environment,
-		report:    ports.Report,
+		report: ports.Report, queue: ports.Queue,
 		modelInfo: none, localModel: noLocal, localInfo: none, localErr: nil,
 		profilesErr: nil, localKey: "", profiles: nil, mockLog: "", localName: "",
 		open:        ports.OpenLocal,
@@ -83,7 +85,7 @@ func New(ports Ports) *Server {
 		loader:      nil,
 		source:      SourceLocal,
 		connection:  newConnectionSource(ports.OpenModels),
-		profile:     performance.Balanced, isProfileSet: false,
+		limits:      performance.Read(nil), isProfileSet: false,
 	}
 	s.loader = s.newLoader()
 	s.loadProfilesLocked()
@@ -108,14 +110,13 @@ func (s *Server) useMockModel() {
 	s.open = s.openMockModel
 }
 
-func (s *Server) newLoader() *loading.Loader[modelSpec] {
-	return loading.New(&s.mu, loading.Ports[modelSpec]{
+func (s *Server) newLoader() *modelLoader[modelSpec] {
+	return newModelLoader(&s.mu, loaderPorts[modelSpec]{
 		Open: func(ctx context.Context, spec modelSpec) (ports.Embedder, error) {
 			return spec.open(ctx, spec.info, spec.local)
 		},
-		LowerNice: func(nice int) error { return s.machine.LowerNice(nice) },
-		Report:    s.report,
-		Opened:    func(emb ports.Embedder) { s.modelInfo.Concurrency = emb.Concurrency() },
+		Report:       s.report,
+		NotifyOpened: func(emb ports.Embedder) { s.modelInfo.Concurrency = emb.Concurrency() },
 	})
 }
 
@@ -123,19 +124,7 @@ func (s *Server) getEmbedder(ctx context.Context) (ports.Embedder, error) {
 	return s.loader.Get(ctx, s.getStartLocked)
 }
 
-// StartLoading starts loading the local model in the background, so that the first batch finds it
-// loaded or waits for the load already running. It does nothing while a connection serves the model or
-// the local model cannot be resolved.
-func (s *Server) StartLoading() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.isConnectionLocked() || s.getLocalErrLocked() != nil {
-		return
-	}
-	s.loader.StartLocked(s.getStartLocked)
-}
-
-func (s *Server) getStartLocked() loading.Start[modelSpec] {
+func (s *Server) getStartLocked() modelSpec {
 	info := s.modelInfo
 	if !s.isMock {
 		info = s.localInfo
@@ -146,24 +135,20 @@ func (s *Server) getStartLocked() loading.Start[modelSpec] {
 		local.Threads = run.Threads
 	}
 	local.BatchTexts = run.BatchTexts
-	return loading.Start[modelSpec]{Spec: modelSpec{open: s.open, info: info, local: local}, Nice: run.Nice}
+	return modelSpec{open: s.open, info: info, local: local}
 }
 
 func (s *Server) getLimitsLocked() limits.Run {
-	return limits.GetRun(s.profile, s.machine.CountCPUs(), model.GetDefaultBatchTexts())
+	return limits.GetRun(s.limits, model.GetDefaultBatchTexts())
 }
 
-func (s *Server) applyProfileLocked(profile performance.Profile) {
-	if s.isProfileSet && profile == s.profile {
+func (s *Server) applyProfileLocked(next performance.Limits) {
+	if s.isProfileSet && next == s.limits {
 		return
 	}
 	before := s.getLimitsLocked()
-	s.profile, s.isProfileSet = profile, true
+	s.limits, s.isProfileSet = next, true
 	run := s.getLimitsLocked()
-	// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="stderr log on priority error has no side effect"
-	if err := s.machine.LowerNice(run.Nice); err != nil {
-		s.report("set the priority of the embeddings plugin", err)
-	}
 	if s.isMock {
 		return
 	}

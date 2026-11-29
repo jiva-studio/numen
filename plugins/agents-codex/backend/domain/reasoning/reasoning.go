@@ -29,15 +29,6 @@ func NewLevel(name string) Level {
 	return Level{Name: name, Title: title}
 }
 
-// NewLevels returns the levels of the names, in the order given.
-func NewLevels(names ...string) []Level {
-	levels := make([]Level, 0, len(names))
-	for _, name := range names {
-		levels = append(levels, NewLevel(name))
-	}
-	return levels
-}
-
 // IsKnown reports whether the name is one of the level names.
 func IsKnown(name string) bool {
 	return slices.Contains(listLevelNames(), strings.ToLower(strings.TrimSpace(name)))
@@ -63,7 +54,7 @@ func Pick(levels []Level, requested string) string {
 	return ""
 }
 
-// Contains reports whether levels hold the level of the name.
-func Contains(levels []Level, name string) bool {
+// HasLevel reports whether levels hold the level of the name.
+func HasLevel(levels []Level, name string) bool {
 	return slices.ContainsFunc(levels, func(one Level) bool { return one.Name == name })
 }

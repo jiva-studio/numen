@@ -3,6 +3,7 @@ package hosttest
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -11,7 +12,8 @@ import (
 )
 
 // Store is the plugin's folder in the store of a vault, held in memory. It behaves as the host does:
-// a vault the host does not have open, does not know, or whose folder is gone rejects the call.
+// a vault the host does not have open or does not know rejects the call, and one whose folder is gone
+// answers host.ErrNotExist.
 type Store struct {
 	vault *Vault
 }
@@ -49,8 +51,8 @@ func (s *Store) Refuse(name string, err error) {
 	s.vault.getFolder().errs[name] = err
 }
 
-// File puts a file in the folder, or replaces it, as another program would.
-func (s *Store) File(name string, content []byte) {
+// WriteFile puts a file in the folder, or replaces it, as another program would.
+func (s *Store) WriteFile(name string, content []byte) {
 	s.vault.world.mu.Lock()
 	defer s.vault.world.mu.Unlock()
 	s.vault.getFolder().files[name] = bytes.Clone(content)
@@ -68,11 +70,11 @@ func (s *Store) With(id domain.VaultID) *Store {
 }
 
 func (s *Store) reach(ctx context.Context) (*folder, error) {
-	if err := s.vault.gate(ctx); err != nil {
+	if err := s.vault.checkContext(ctx); err != nil {
 		return nil, err
 	}
 	if err := s.vault.reach(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", host.ErrNotExist, err)
 	}
 	return s.vault.getFolder(), nil
 }

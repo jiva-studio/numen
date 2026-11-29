@@ -6,12 +6,11 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"time"
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
@@ -88,35 +87,27 @@ func (h *Handler) ClearHealth(
 func (h *Handler) WatchHealth(
 	ctx context.Context, _ *connect.Request[v1.WatchHealthRequest], out *connect.ServerStream[v1.WatchHealthResponse],
 ) error {
-	watching, stop := context.WithCancel(ctx)
-	defer stop()
-	watch := h.items.Watch(watching)
-	repeat := time.NewTicker(wire.ResendInterval)
-	defer repeat.Stop()
-
-	var last []plugin.HealthItem
-	for {
-		select {
-		case list, isOpen := <-watch:
-			if !isOpen {
+	return wire.RunWatch(ctx, out, wire.ResendInterval, wire.GetLastOrEmpty, func(ctx context.Context, send func(*v1.WatchHealthResponse) error) error {
+		watch := h.items.Watch(ctx)
+		for {
+			select {
+			case <-ctx.Done():
 				return nil
-			}
-			if err := out.Send(&v1.WatchHealthResponse{Items: wire.DescribeHealthItems(list)}); err != nil {
-				return err
-			}
-			last = list
-			repeat.Reset(wire.ResendInterval)
-		case <-repeat.C:
-			if err := out.Send(&v1.WatchHealthResponse{Items: wire.DescribeHealthItems(last)}); err != nil {
-				return err
+			case list, isOpen := <-watch:
+				if !isOpen {
+					return nil
+				}
+				if err := send(&v1.WatchHealthResponse{Items: wire.DescribeHealthItems(list)}); err != nil {
+					return err
+				}
 			}
 		}
-	}
+	})
 }
 
 func getHealthError(err error) error {
 	if errors.Is(err, plugin.ErrInvalidHealth) {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	return connect.NewError(connect.CodeInternal, err)
+	return wire.NewInternalError(err)
 }

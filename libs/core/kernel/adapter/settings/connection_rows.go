@@ -21,9 +21,9 @@ import (
 // plugin that cannot be configured.
 type ConnectionRowsSource struct {
 	Connections connectionport.Repository
-	Detected    connectionport.Detected
-	Plugins     func() []plugin.Info
-	Declared    Declarations
+	Detected    connectionport.DetectedConnections
+	ListPlugins func() []plugin.Info
+	Declared    settingsdomain.Declarations
 	ReadStored  func() (File, error)
 	Write       func(entries []settingsdomain.Setting) error
 	Refresh     func(ctx context.Context, forced ...string) error
@@ -44,7 +44,10 @@ func NewConnectionRows(source ConnectionRowsSource) *ConnectionRows {
 // shown, has no row and does not discover. A row that names a connection that does not exist is left out; a
 // row that names a connection detected for a type whose provider has not answered yet is kept.
 func (r *ConnectionRows) ReadRowSetting(pluginID, operation string) (connection.RowSetting, error) {
-	for _, plugin := range r.source.Plugins() {
+	if pluginID == settingsdomain.AppOwner {
+		return r.readAppRowSetting(operation)
+	}
+	for _, plugin := range r.source.ListPlugins() {
 		if plugin.ID != pluginID {
 			continue
 		}
@@ -62,22 +65,9 @@ func (r *ConnectionRows) ReadRowSetting(pluginID, operation string) (connection.
 	return connection.RowSetting{}, nil
 }
 
-// ListGrants returns the operations each plugin names in its permissions connections:use:<operation>, in
-// the order of the plugin ids. A plugin that names none is left out.
-func (r *ConnectionRows) ListGrants() []connection.Grant {
-	var grants []connection.Grant
-	for _, plugin := range r.source.Plugins() {
-		var operations []string
-		for _, permission := range plugin.Permissions {
-			if operation, isGrant := manifest.ParseConnectionsUse(permission); isGrant {
-				operations = append(operations, operation)
-			}
-		}
-		if len(operations) > 0 {
-			grants = append(grants, connection.Grant{PluginID: plugin.ID, PluginName: plugin.Name, Operations: operations})
-		}
-	}
-	return grants
+// ListPlugins returns the plugins in force, in the order of the plugin ids.
+func (r *ConnectionRows) ListPlugins() []plugin.Info {
+	return r.source.ListPlugins()
 }
 
 func (r *ConnectionRows) readExistingRows(valueJSON string) ([]connection.Row, error) {
@@ -113,7 +103,7 @@ func readRowsJSON(valueJSON string) []connection.Row {
 			text, isText := value.(string)
 			switch {
 			case !isText:
-			case key == rowConnection:
+			case key == settingsdomain.RowConnectionKey:
 				row.ConnectionID = text
 			default:
 				row.Options[key] = text
@@ -127,10 +117,13 @@ func readRowsJSON(valueJSON string) []connection.Row {
 // ListUses returns the settings of rows in force that name the connection, once for each plugin and
 // setting, in the order of the plugin ids.
 func (r *ConnectionRows) ListUses(connectionID string) ([]connection.Use, error) {
-	var uses []connection.Use
-	for _, plugin := range r.source.Plugins() {
+	uses, err := r.listAppUses(connectionID)
+	if err != nil {
+		return nil, err
+	}
+	for _, plugin := range r.source.ListPlugins() {
 		for _, one := range plugin.Settings {
-			if one.Type != manifest.SettingTypeConnections || !one.IsShown || !namesConnection(readRowsJSON(one.ValueJSON), connectionID) {
+			if one.Type != manifest.SettingTypeConnections || !one.IsShown || !hasConnection(readRowsJSON(one.ValueJSON), connectionID) {
 				continue
 			}
 			uses = append(uses, connection.Use{PluginID: plugin.ID, PluginName: plugin.Name, Operations: one.Operations})
@@ -139,7 +132,7 @@ func (r *ConnectionRows) ListUses(connectionID string) ([]connection.Use, error)
 	return uses, nil
 }
 
-func namesConnection(rows []connection.Row, connectionID string) bool {
+func hasConnection(rows []connection.Row, connectionID string) bool {
 	return slices.ContainsFunc(rows, func(row connection.Row) bool { return row.ConnectionID == connectionID })
 }
 
@@ -168,7 +161,7 @@ func removeRowsOf(stored File, owner, key, connectionID string) (settingsdomain.
 	}
 	remainder := make([]any, 0, len(list))
 	for _, row := range list {
-		if object, isObject := row.(map[string]any); isObject && object[rowConnection] == connectionID {
+		if object, isObject := row.(map[string]any); isObject && object[settingsdomain.RowConnectionKey] == connectionID {
 			continue
 		}
 		remainder = append(remainder, row)
@@ -195,7 +188,7 @@ func (r *ConnectionRows) Refresh(ctx context.Context, connectionID string) error
 	}
 	var pluginIDs []string
 	for _, one := range uses {
-		if !slices.Contains(pluginIDs, one.PluginID) {
+		if one.PluginID != settingsdomain.AppOwner && !slices.Contains(pluginIDs, one.PluginID) {
 			pluginIDs = append(pluginIDs, one.PluginID)
 		}
 	}
@@ -212,7 +205,10 @@ func (r *ConnectionRows) Refresh(ctx context.Context, connectionID string) error
 }
 
 func (r *ConnectionRows) listEntriesWithout(stored File, connectionID string) ([]settingsdomain.Setting, error) {
-	var entries []settingsdomain.Setting
+	entries, err := listAppEntriesWithout(stored, connectionID)
+	if err != nil {
+		return nil, err
+	}
 	for _, owner := range slices.Sorted(maps.Keys(stored.Plugins)) {
 		declared, isFound := r.source.Declared(owner)
 		if !isFound {

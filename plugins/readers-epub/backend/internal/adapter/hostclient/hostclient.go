@@ -3,6 +3,7 @@
 package hostclient
 
 import (
+	"context"
 	"fmt"
 	"os"
 
@@ -40,27 +41,6 @@ func OpenFromEnv() (*Host, error) {
 	return &Host{files: files, texts: textClient, store: store, queue: queue}, nil
 }
 
-// OpenFromVars connects to the host the variables of a launched process of the plugin name.
-func OpenFromVars(vars map[string]string) (*Host, error) {
-	textClient, err := host.NewTextClientFromVars(vars)
-	if err != nil {
-		return nil, err
-	}
-	store, err := host.NewStoreClientFromVars(vars)
-	if err != nil {
-		return nil, err
-	}
-	files, err := host.NewClientFromVars(vars)
-	if err != nil {
-		return nil, err
-	}
-	queue, err := host.NewQueueClientFromVars(vars)
-	if err != nil {
-		return nil, err
-	}
-	return &Host{files: files, texts: textClient, store: store, queue: queue}, nil
-}
-
 func (h *Host) OpenFiles(id domain.VaultID) host.FileReader {
 	return h.files.With(id)
 }
@@ -88,4 +68,13 @@ func (*Host) ReportError(what string, err error) {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "readers-epub: %s: %v\n", what, err)
 	}
+}
+
+// OpenFeed returns the file change feed of a vault and the plugin's store folder of it.
+func (h *Host) OpenFeed(id domain.VaultID) texts.Feed {
+	return texts.Feed{Changes: h.files.With(id), Store: h.store.With(id)}
+}
+
+func (h *Host) GetShownVault(ctx context.Context) (domain.Vault, error) {
+	return h.files.GetVault(ctx)
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { onScopeDispose } from 'vue'
 import type { AnyTabKind } from '@numen/plugin-loader'
 import { createWindowTabs } from './createWindowTabs'
@@ -57,6 +57,48 @@ describe('createWindowTabs', () => {
 
     tabs.openTab('physics')
 
+    expect(tabs.tab.value).toBeNull()
+  })
+
+  it('closes a stateless tab or a kind without destroy handlers without calling onDestroy', () => {
+    const tabs = createWindowTabs()
+    const onDestroy = vi.fn()
+    const dropStateless = tabs.registerKind({
+      kind: 'stateless',
+      pluginId: 'md.numen.a',
+      pane: {},
+      display: { placement: { pane: 'main', order: 0 } },
+      open: (() => undefined) as unknown as AnyTabKind['open'],
+      events: { onDestroy },
+    })
+
+    tabs.openTab('physics')
+    tabs.closeTab()
+    expect(onDestroy).not.toHaveBeenCalled()
+    dropStateless()
+
+    const dropNoEvents = tabs.registerKind({
+      kind: 'bare',
+      pluginId: 'md.numen.a',
+      pane: {},
+      display: { placement: { pane: 'main', order: 0 } },
+      open: () => ({}),
+    })
+    tabs.openTab('physics')
+    tabs.closeTab()
+    expect(tabs.tab.value).toBeNull()
+    dropNoEvents()
+
+    tabs.registerKind({
+      kind: 'empty-events',
+      pluginId: 'md.numen.a',
+      pane: {},
+      display: { placement: { pane: 'main', order: 0 } },
+      open: () => ({}),
+      events: {},
+    })
+    tabs.openTab('physics')
+    tabs.closeTab()
     expect(tabs.tab.value).toBeNull()
   })
 

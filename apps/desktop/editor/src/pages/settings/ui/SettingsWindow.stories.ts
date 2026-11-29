@@ -6,7 +6,7 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, within } from 'storybook/test'
-import { WorkspaceLayout, pane } from '@numen/workbench'
+import { WorkspaceLayout, createPane } from '@numen/workbench'
 import type { Tab, Workspace } from '@numen/workbench'
 import { Settings as SettingsIcon } from '@lucide/vue'
 import { computed, ref, shallowReactive, type Component } from 'vue'
@@ -33,7 +33,7 @@ const window = (tab: string, tabPane: Component, state: unknown) => ({
   components: { WorkspaceLayout },
   setup() {
     const layout = ref<Workspace>({
-      root: pane(
+      root: createPane(
         'main',
         TABS.map((one) => one.id),
         tab,
@@ -165,13 +165,17 @@ const drawSettings = () =>
 
 /** The settings of the window and of every plugin installed, each reached from its row. */
 export const Settings: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [{ name: 'settings', app: 'docs' }],
+  },
   render: () => drawSettings(),
 }
 
 /**
  * The page of a plugin: the toolbar holds the back button, the path from Settings through the
- * category to the plugin, and the state and the switch of the plugin. The category opens the list
- * searched for it.
+ * category to the plugin, and the state and the switch of the plugin. The category returns to the list
+ * with the search kept.
  */
 export const SettingsToolbarOfAPluginPage: Story = {
   render: () => ({
@@ -179,6 +183,7 @@ export const SettingsToolbarOfAPluginPage: Story = {
     setup: () => ({
       state: createSettingsState(createShippedInstallation(), {
         initialPluginId: ref('md.numen.agents.claude'),
+        initialSearchQuery: ref('claude'),
       }),
     }),
     template: `
@@ -201,7 +206,37 @@ export const SettingsToolbarOfAPluginPage: Story = {
 
     await userEvent.click(within(path).getByRole('button', { name: 'Agents' }))
     await expect(await canvas.findByRole('searchbox', { name: 'Search plugins' })).toHaveValue(
-      'category:agents',
+      'claude',
     )
+  },
+}
+
+/** The settings of Plex Graph in four islands, each under its heading, in the order the manifest lists them. */
+export const SettingsInGroups: Story = {
+  render: () => ({
+    components: { SettingsTab },
+    setup: () => ({
+      state: createSettingsState(createShippedInstallation(), {
+        initialPluginId: ref('md.numen.views.plex.graph'),
+      }),
+    }),
+    template: `
+      <div class="numen" style="block-size: 60rem; background: var(--numen-surface)">
+        <SettingsTab :state="state" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const headings = await canvas.findAllByRole('heading', { level: 3 })
+    await expect(headings.map((one) => one.textContent)).toStrictEqual([
+      'Behavior',
+      'Pills',
+      'Lines',
+      'Layout',
+    ])
+    await expect(canvasElement.querySelector('.settings-card')).toBeNull()
+    await expect(canvas.getByText('Pill background')).toBeVisible()
+    await expect(canvas.getByText('Line curvature')).toBeVisible()
   },
 }

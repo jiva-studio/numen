@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -11,7 +12,10 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/speech"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/hostclient"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribe"
 )
 
@@ -28,9 +32,11 @@ type listeningRecognizer struct {
 	startCh   chan struct{}
 	startOnce sync.Once
 	release   chan struct{}
+	opened    atomic.Int32
 }
 
-func (r *listeningRecognizer) Open(ctx context.Context, _ []byte) (transcribe.Recording, error) {
+func (r *listeningRecognizer) Open(ctx context.Context, _ []byte) (ports.Recording, error) {
+	r.opened.Add(1)
 	r.startOnce.Do(func() { close(r.startCh) })
 	select {
 	case <-r.release:
@@ -40,7 +46,7 @@ func (r *listeningRecognizer) Open(ctx context.Context, _ []byte) (transcribe.Re
 	return oneStretch{}, nil
 }
 
-func (*listeningRecognizer) Transcribe(context.Context, transcribe.Audio) (string, error) {
+func (*listeningRecognizer) Transcribe(context.Context, speech.Audio) (string, error) {
 	return "first words", nil
 }
 
@@ -48,11 +54,11 @@ type oneStretch struct{}
 
 func (oneStretch) GetDuration() int { return 1000 }
 
-func (oneStretch) GetSegments(_ context.Context, from, _ int) ([]transcribe.Audio, error) {
+func (oneStretch) GetSegments(_ context.Context, from, _ int) ([]speech.Audio, error) {
 	if from >= 1000 {
 		return nil, nil
 	}
-	return []transcribe.Audio{{Samples: nil, From: 0, To: 1000}}, nil
+	return []speech.Audio{{Samples: nil, From: 0, To: 1000}}, nil
 }
 
 func (oneStretch) Close() error { return nil }
@@ -67,36 +73,40 @@ type wire struct {
 	transcriber *transcribe.Transcriber
 	registry    *tools.Registry
 	commands    *command.Registry
+	auto        *feed.Automatic
 }
 
 func newWire(t *testing.T) *wire {
 	t.Helper()
 	vault := hosttest.New("Lectures")
-	vault.File(lecture, lectureSound)
+	vault.WriteFile(lecture, lectureSound)
 	store := vault.Store()
 	texts := hosttest.NewTexts(vault.Vault().ID, transcribe.PluginID)
-	texts.File(lecture, []byte(lectureSound))
+	texts.WriteFile(lecture, []byte(lectureSound))
 	texts.SetStore(transcribe.PluginID, store)
 	w := &wire{
 		vault: vault, queue: hosttest.NewQueue(), texts: texts,
-		recognizer: &listeningRecognizer{startCh: make(chan struct{}), startOnce: sync.Once{}, release: make(chan struct{})},
+		recognizer: &listeningRecognizer{startCh: make(chan struct{}), startOnce: sync.Once{}, release: make(chan struct{}), opened: atomic.Int32{}},
 	}
 	vaults := func(id domain.VaultID) hostclient.VaultReader { return vault.With(id) }
 	w.transcriber = transcribe.NewTranscriber(hostclient.NewFiles(vaults),
 		func(id domain.VaultID) transcribe.Folder { return store.With(id) },
 		func(id domain.VaultID) host.TextVersions { return texts.With(id) },
 		w.queue,
-		func(context.Context) (transcribe.Recognizer, error) { return w.recognizer, nil }, func(string, error) {})
+		func(context.Context) (ports.Recognizer, error) { return w.recognizer, nil }, func(string, error) {})
 	t.Cleanup(w.transcriber.Close)
 	requests := transcribe.NewRequests(w.transcriber, func(id domain.VaultID) transcribe.Vault { return vault.With(id) })
-	registry, err := newTools(requests).registry()
+	registry, err := newTools(requests).buildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
+	feeds := func(id domain.VaultID) feed.Vault { return feed.Vault{Feed: vault.With(id), Store: store.With(id)} }
 	commands, err := newCommands(w.transcriber)
 	if err != nil {
 		t.Fatal(err)
 	}
+	w.auto = feed.NewAutomatic(newFollower(requests, feeds, func(string, error) {}), requests.GetShownVaultID, func(what string, err error) { t.Errorf("%s: %v", what, err) })
+	t.Cleanup(w.auto.Close)
 	w.registry, w.commands = registry, commands
 	return w
 }

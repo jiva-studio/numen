@@ -3,16 +3,20 @@ package flashcards_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
 )
@@ -36,17 +40,20 @@ func getVault() map[string]string {
 
 // vaulted is one vault on disk, and the scenarios built over it.
 type vaulted struct {
-	vault     domain.Vault
-	env       vaulttest.Env
-	standings flashcards.ListReviewCards
-	presets   presets.Presets
-	assigning flashcards.AssignCardIDs
-	schedules flashcards.Schedules
-	counted   flashcards.CountReviews
-	logs      ports.LogStores
-	notes     vaulttest.Queries
-	links     ports.LinkQueries
-	scan      func(ctx context.Context, v domain.Vault, paths []string) error
+	vault         domain.Vault
+	env           vaulttest.Env
+	standings     flashcards.ListReviewCards
+	presets       presets.OpenReads
+	readPreset    presets.Read
+	savePreset    presets.Save
+	getDeckPreset presets.GetForDeck
+	assigning     flashcards.AssignCardIDs
+	schedules     flashcards.Schedules
+	counted       flashcards.CountReviews
+	logs          ports.LogStores
+	notes         vaulttest.Queries
+	links         ports.LinkQueries
+	scan          func(ctx context.Context, v domain.Vault, paths []string) error
 }
 
 func openVault(tb testing.TB, notes map[string]string) vaulted {
@@ -58,8 +65,8 @@ func openVault(tb testing.TB, notes map[string]string) vaulted {
 	}
 
 	logs := env.Ports.Logs
-	standings := flashcards.NewListReviewCards(env.Ports.Readers, env.Queries, env.Queries)
-	deckPresets := presets.New(presets.Config{
+	standings := flashcards.NewListReviewCards(env.Ports.Readers, env.Queries, cards.NewRead(env.Ports.Readers, env.Queries))
+	presetsConfig := presets.Config{
 		Readers:  env.Ports.Readers,
 		Writers:  env.Ports.Writers,
 		Links:    env.Queries,
@@ -67,23 +74,26 @@ func openVault(tb testing.TB, notes map[string]string) vaulted {
 		Problems: env.Queries,
 		Index:    scanned,
 		Now:      vaulttest.NewClock(),
-	})
+	}
+	deckPresets := presets.NewOpenReads(presetsConfig)
 	// Each card is scheduled with the share of cards its own preset specifies, as
 	// the application builds it.
 	schedules := flashcards.NewSchedules(logs, review.NewFSRS(), getToday(), standings, deckPresets)
-	schedules.Cache = env.Ports.Schedules("schedules")
+	schedules.Cache = env.Ports.GetScheduleStore("schedules")
 
 	counted := flashcards.NewCountReviews(logs, schedules, getToday(), vaulttest.NewClock())
-	counted.Cache = env.Ports.Schedules("days")
+	counted.Cache = env.Ports.GetScheduleStore("days")
 
 	return vaulted{
-		vault:     env.Vault,
-		env:       env,
-		standings: standings,
-		presets:   deckPresets,
-		assigning: flashcards.NewAssignCardIDs(
-			env.Ports.Readers, env.Ports.Writers,
-			env.Queries, env.Queries, scanned, vaulttest.NewClock()),
+		vault:         env.Vault,
+		env:           env,
+		standings:     standings,
+		presets:       deckPresets,
+		readPreset:    presets.NewRead(presetsConfig),
+		savePreset:    presets.NewSave(presetsConfig),
+		getDeckPreset: presets.NewGetForDeck(presetsConfig),
+		assigning: flashcards.NewAssignCardIDs(env.Queries, cards.NewRead(env.Ports.Readers, env.Queries),
+			cards.NewWrite(env.Ports.Readers, env.Ports.Writers, env.Queries, scanned, vaulttest.NewClock(), machineclock.Entropy{})),
 		schedules: schedules,
 		counted:   counted,
 		logs:      logs,
@@ -130,7 +140,7 @@ type timedRun struct {
 }
 
 func newTimedRun(run *flashcards.LogWriter, now ports.Clock) timedRun {
-	return timedRun{run: run, record: flashcards.NewRecord(now)}
+	return timedRun{run: run, record: flashcards.NewRecord(now, machineclock.Entropy{})}
 }
 
 func (s timedRun) Answer(
@@ -145,7 +155,7 @@ func (s timedRun) TakeBack(ctx context.Context, id string) (review.Answer, error
 
 func (s vaulted) run(t *testing.T, pos time.Time) timedRun {
 	t.Helper()
-	run, err := flashcards.Log{Stores: s.logs}.Open(t.Context(), s.vault, pos)
+	run, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}}.Open(t.Context(), s.vault, pos)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +164,7 @@ func (s vaulted) run(t *testing.T, pos time.Time) timedRun {
 
 func (s vaulted) runNamedReview(t *testing.T, named, reviewedAt time.Time) timedRun {
 	t.Helper()
-	run, err := flashcards.Log{Stores: s.logs}.Open(t.Context(), s.vault, named)
+	run, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}}.Open(t.Context(), s.vault, named)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +184,7 @@ func (s vaulted) newCountCardsDueAt(day review.Day, now ports.Clock) flashcards.
 func (s vaulted) session(day review.Day) flashcards.Session {
 	return flashcards.NewSession(
 		s.assigning, s.standings, s.schedules,
-		presets.New(presets.Config{Now: vaulttest.NewClock(), Day: day}), day, vaulttest.NewClock(),
+		presets.NewOpenReads(presets.Config{Now: vaulttest.NewClock(), Day: day}), day, vaulttest.NewClock(),
 	)
 }
 
@@ -691,7 +701,7 @@ func TestACacheReadBackReturnsWhatTheAnswersSay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replayed := review.OrderAnswers(target.Answers).Replay(getToday(), review.ScheduleBy(review.NewFSRS()))
+	replayed := review.SortAnswers(target.Answers).Replay(getToday(), review.ScheduleBy(review.NewFSRS()))
 
 	if len(cached) != len(replayed) {
 		t.Fatalf("the cache holds %d review cards and the answers say %d", len(cached), len(replayed))
@@ -928,6 +938,117 @@ type named struct {
 func (n named) GetName() string { return n.name }
 
 func (s vaulted) newAssignCardIDs(index func(ctx context.Context, v domain.Vault, paths []string) error) flashcards.AssignCardIDs {
-	return flashcards.NewAssignCardIDs(
-		s.env.Ports.Readers, s.env.Ports.Writers, s.env.Queries, s.env.Queries, index, vaulttest.NewClock())
+	return flashcards.NewAssignCardIDs(s.env.Queries, cards.NewRead(s.env.Ports.Readers, s.env.Queries),
+		cards.NewWrite(s.env.Ports.Readers, s.env.Ports.Writers, s.env.Queries, index, vaulttest.NewClock(), machineclock.Entropy{}))
+}
+
+type failOnceLinks struct {
+	ports.LinkQueries
+	calls atomic.Int32
+}
+
+func (f *failOnceLinks) ListLinks(ctx context.Context, v domain.VaultID, path string) ([]domain.ResolvedLink, error) {
+	if f.calls.Add(1) == 1 {
+		return nil, errors.New("links boom")
+	}
+	return f.LinkQueries.ListLinks(ctx, v, path)
+}
+
+type statCountReaders struct {
+	inner     ports.VaultReaders
+	target    string
+	statCalls atomic.Int32
+}
+
+func (r *statCountReaders) Open(v domain.Vault) (ports.VaultReader, error) {
+	inner, err := r.inner.Open(v)
+	if err != nil {
+		return nil, err
+	}
+	return &statCountReader{VaultReader: inner, parent: r}, nil
+}
+
+type statCountReader struct {
+	ports.VaultReader
+	parent *statCountReaders
+}
+
+func (r *statCountReader) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
+	if path == r.parent.target {
+		r.parent.statCalls.Add(1)
+	}
+	return r.VaultReader.StatFile(ctx, path)
+}
+
+func TestReviewsBudgetDividesAcrossDecksAndColdCacheSkipsExtraStat(t *testing.T) {
+	t.Parallel()
+	notes := map[string]string{
+		"Term.md": getVault()["Term.md"],
+		"Cap.md":  "---\ntype: preset\ngoal: retention\nreviews_a_day: 2\nnew_a_day: 10\nminutes_a_day: 60\n---\n",
+		"decks/A.md": "---\ntype: deck\nlinks:\n  - to: Cap\n    role: ref\n    type: preset\n---\n" +
+			"\n## One ^a000000001\n\n[[Term]]\n\n### Word\n\nOne\n\n### Meaning\n\n1\n" +
+			"\n## Two ^a000000002\n\n[[Term]]\n\n### Word\n\nTwo\n\n### Meaning\n\n2\n",
+		"decks/B.md": "---\ntype: deck\nlinks:\n  - to: Cap\n    role: ref\n    type: preset\n---\n" +
+			"\n## Three ^b000000001\n\n[[Term]]\n\n### Word\n\nThree\n\n### Meaning\n\n3\n" +
+			"\n## Four ^b000000002\n\n[[Term]]\n\n### Word\n\nFour\n\n### Meaning\n\n4\n",
+	}
+	s := openVault(t, notes)
+	past := vaulttest.GetEpoch().Add(-30 * 24 * time.Hour)
+	rec := s.run(t, past)
+	for _, cid := range []string{"a000000001", "a000000002", "b000000001", "b000000002"} {
+		if _, err := rec.Answer(t.Context(), review.CardID{Card: cid, Template: "Say it"}, review.Again, time.Second); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	counts, err := s.newCountCardsDue(getToday()).Execute(t.Context(), s.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if counts.Due != 2 {
+		t.Fatalf("total Due = %d, want 2", counts.Due)
+	}
+	for _, d := range counts.Decks {
+		if d.Due != 1 {
+			t.Fatalf("deck %s Due = %d, want 1", d.Deck, d.Due)
+		}
+	}
+
+	// CountCardsDue propagates an error from getAssignmentFrom on the first GetForDeck call.
+	flakyLinks := &failOnceLinks{LinkQueries: s.links}
+	flakyPresets := presets.NewOpenReads(presets.Config{
+		Readers: s.env.Ports.Readers,
+		Links:   flakyLinks,
+		Now:     vaulttest.NewClock(),
+	})
+	flakyDue := flashcards.NewCountCardsDue(s.standings, s.schedules, flakyPresets, getToday(), vaulttest.NewClock())
+	if _, err := flakyDue.Execute(t.Context(), s.vault); err == nil {
+		t.Fatal("expected error from getAssignmentFrom when GetForDeck fails")
+	}
+
+	// Cold cache miss in GetReviewCards does not call StatFile inside getCachedCards before parseDeck.
+	counting := &statCountReaders{inner: s.env.Ports.Readers, target: "decks/A.md"}
+	coldList := flashcards.NewListReviewCards(counting, s.notes, cards.NewRead(counting, s.links))
+	if got := coldList.GetReviewCards(t.Context(), s.vault, []string{"decks/A.md"}); len(got) != 2 {
+		t.Fatalf("GetReviewCards = %d, want 2", len(got))
+	}
+	if got := counting.statCalls.Load(); got != 1 {
+		t.Fatalf("StatFile calls on cold cache miss = %d, want 1", got)
+	}
+
+	// ProjectCurve countPointingDecks stops on the first GetForDeck error over empty decks.
+	remove(t, s, "decks/A.md")
+	remove(t, s, "decks/B.md")
+	write(t, s, "decks/Empty1.md", "---\ntype: deck\n---\n")
+	write(t, s, "decks/Empty2.md", "---\ntype: deck\n---\n")
+	flakyCurveLinks := &failOnceLinks{LinkQueries: s.links}
+	flakyCurvePresets := presets.NewOpenReads(presets.Config{
+		Readers: s.env.Ports.Readers,
+		Links:   flakyCurveLinks,
+		Now:     vaulttest.NewClock(),
+	})
+	curves := flashcards.NewProjectCurve(s.standings, s.schedules, flakyCurvePresets, getToday(), vaulttest.NewClock())
+	if _, err := curves.Execute(t.Context(), s.vault, "", review.NewDefaultPreset()); err == nil {
+		t.Fatal("expected error from ProjectCurve when GetForDeck fails")
+	}
 }

@@ -2,9 +2,10 @@
  * One pane of the workspace holding a scrolled text among its tabs.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent } from 'storybook/test'
-import { ref } from 'vue'
-import { pane } from '../../lib/node'
+import { expect, fn, userEvent } from 'storybook/test'
+import { computed, provide, ref } from 'vue'
+import { createPane, type Tab, type TabId } from '../../lib/node'
+import { NO_STRIP_EDGE, WORKSPACE_CONTEXT, type WorkspaceContext } from '../../model/context'
 import WorkspacePane from './WorkspacePane.vue'
 import { RUSSIAN } from '@/shared/fixtures/prose'
 
@@ -35,11 +36,11 @@ const nextFrame = () => new Promise((isDone) => requestAnimationFrame(() => isDo
  * it keeps what was typed.
  */
 export const ShownAgain: Story = {
-  args: { pane: pane('main', [NOTE_TAB, BESIDE], NOTE_TAB) },
+  args: { pane: createPane('main', [NOTE_TAB, BESIDE], NOTE_TAB) },
   render: () => ({
     components: { WorkspacePane },
     setup: () => {
-      const pendingTab = ref(pane('main', [NOTE_TAB, BESIDE], NOTE_TAB))
+      const pendingTab = ref(createPane('main', [NOTE_TAB, BESIDE], NOTE_TAB))
       const shownTabs = ref<string[]>([])
       return {
         current: pendingTab,
@@ -48,7 +49,7 @@ export const ShownAgain: Story = {
         shownTabs,
         titles: { [NOTE_TAB]: 'Note', [BESIDE]: 'Beside' },
         choose: (tab: string) => {
-          pendingTab.value = pane('main', [NOTE_TAB, BESIDE], tab)
+          pendingTab.value = createPane('main', [NOTE_TAB, BESIDE], tab)
         },
         onShow: (tab: string) => shownTabs.value.push(tab),
       }
@@ -85,5 +86,67 @@ export const ShownAgain: Story = {
     await expect(shownLog.textContent?.split(' ').at(-1)).toBe(NOTE_TAB)
     await expect(note.isConnected).toBe(true)
     await expect(note.value).toContain('Kept.')
+  },
+}
+
+/** A tab shows no tooltip for its title; hovering its mark shows the mark tooltip. */
+export const TabNamedByTooltip: Story = {
+  args: { pane: createPane('main', [NOTE_TAB, BESIDE], NOTE_TAB) },
+  render: (args) => ({
+    components: { WorkspacePane },
+    setup: () => {
+      const titles: Readonly<Record<string, string>> = { [NOTE_TAB]: 'Note', [BESIDE]: 'Beside' }
+      provide(
+        WORKSPACE_CONTEXT,
+        computed<WorkspaceContext>(() => ({
+          findTab: (id: TabId): Tab | undefined =>
+            titles[id] === undefined
+              ? undefined
+              : { id, title: titles[id], ...(id === BESIDE ? { mark: 'unsaved' } : {}) },
+          focus: 'main',
+          minimum: 220,
+          getStripEdge: () => NO_STRIP_EDGE,
+          choose: fn(),
+          close: fn(),
+          startTabPress: fn(),
+          openMenu: fn(),
+          claim: fn(),
+          resize: fn(),
+          show: fn(),
+        })),
+      )
+      return { args }
+    },
+    template: `
+      <div class="numen h-screen bg-surface">
+        <WorkspacePane :pane="args.pane" />
+      </div>`,
+  }),
+  play: async ({ canvasElement }) => {
+    const getTab = (id: TabId) =>
+      canvasElement.querySelector(`[data-workspace-tab="${id}"]`) as HTMLElement
+    // The tooltip an element points at, so one that another story left in the body does not count.
+    const getTooltip = (element: HTMLElement) => {
+      const id = element.getAttribute('aria-describedby')
+      return id ? document.getElementById(id) : null
+    }
+    const tab = getTab(BESIDE)
+    const mark = tab.querySelector('.tab__mark') as HTMLElement
+
+    await userEvent.unhover(tab)
+    await expect(tab.querySelector('[title]')).toBeNull()
+    await expect(getTooltip(tab)).toBeNull()
+
+    await userEvent.hover(tab)
+    await expect(getTooltip(tab)).toBeNull()
+
+    await userEvent.hover(mark)
+    await expect(getTooltip(mark)).toHaveTextContent('unsaved')
+
+    await userEvent.unhover(mark)
+    await expect(getTooltip(mark)).toBeNull()
+
+    await userEvent.keyboard('{Tab}')
+    await expect(getTooltip(getTab(NOTE_TAB))).toBeNull()
   },
 }

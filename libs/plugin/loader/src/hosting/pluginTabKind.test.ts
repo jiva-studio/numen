@@ -3,21 +3,17 @@ import { defineComponent, h, type PropType } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { PluginUi, PluginVault, TabKindRegistration } from '@numen/plugin-sdk'
 import { createMockManifest } from '@numen/core-client/testing'
-import { createPluginHost } from './host'
-import {
-  clearPluginStyles,
-  loadPluginStyle,
-  registerPluginStyle,
-  unregisterPluginStyle,
-} from '../styles'
+import { createPluginStyles } from '../styles'
 import {
   createDeclaredTabKind,
   isDeclaredTabKind,
   pickDeclaredParts,
   type DeclaredTabKindRegistration,
 } from './pluginTabKind'
-import type { PluginHostDeps } from './types'
 import { STUB_COMPONENT } from '../testing/stubComponent'
+import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
+
+const styles = createPluginStyles()
 
 interface Held {
   readonly at: string
@@ -43,7 +39,7 @@ const declare = (overrides: Partial<TabKindRegistration<Held>> = {}): DeclaredTa
   }) as DeclaredTabKindRegistration
 
 const createDeclaredPane = (pluginId: string, component: unknown) =>
-  createDeclaredTabKind(pluginId, declare({ component: component as never })).pane
+  createDeclaredTabKind(pluginId, declare({ component: component as never }), styles).pane
 
 describe('a registration that says what its tabs hold', () => {
   it('is distinguished from one that holds a note', () => {
@@ -52,7 +48,7 @@ describe('a registration that says what its tabs hold', () => {
   })
 
   it('opens its tabs itself, under the identity the window gives them', () => {
-    const kind = createDeclaredTabKind('md.numen.sample', declare())
+    const kind = createDeclaredTabKind('md.numen.sample', declare(), styles)
 
     expect(kind.open('Graph.md', 'target: 1')).toEqual({
       at: 'Graph.md',
@@ -65,10 +61,10 @@ describe('a registration that says what its tabs hold', () => {
 
   it('is called what it calls a tab, and its title where it calls it nothing', () => {
     const getTitle = (state: Held) => state.title
-    const named = createDeclaredTabKind('p', declare({ getTitle }))
-    const plainKind = createDeclaredTabKind('p', declare())
+    const named = createDeclaredTabKind('p', declare({ getTitle }), styles)
+    const plainKind = createDeclaredTabKind('p', declare(), styles)
     const { title: _title, ...untitled } = declare()
-    const bareKind = createDeclaredTabKind('p', untitled)
+    const bareKind = createDeclaredTabKind('p', untitled, styles)
 
     expect(named.getTitle?.({ at: '', id: '', title: 'Focus' })).toBe('Focus')
     expect(plainKind.getTitle?.({ at: '', id: '', title: 'Focus' })).toBe('Held')
@@ -82,6 +78,7 @@ describe('a registration that says what its tabs hold', () => {
     const kind = createDeclaredTabKind(
       'p',
       declare({ navigate, receiveText, isTool: true, placement }),
+      styles,
     )
 
     expect(kind.address?.navigate).toBe(navigate)
@@ -150,7 +147,7 @@ describe('the pane of a declared kind', () => {
       configurable: true,
     })
     try {
-      await loadPluginStyle(
+      await styles.load(
         'md.numen.sample',
         '/plugin/md.numen.sample/dist/styles.css',
         async () => ({ ok: true, text: async () => '.member {}' }) as unknown as Response,
@@ -164,18 +161,18 @@ describe('the pane of a declared kind', () => {
       view.unmount()
       expect(document.adoptedStyleSheets.length).toBe(0)
     } finally {
-      clearPluginStyles()
+      styles.clear()
       vi.unstubAllGlobals()
       Reflect.deleteProperty(document, 'adoptedStyleSheets')
     }
   })
 
   it('renders the plugin stylesheet next to the component', () => {
-    registerPluginStyle('md.numen.sample', '/plugin/md.numen.sample/dist/styles.css')
+    styles.register('md.numen.sample', '/plugin/md.numen.sample/dist/styles.css')
     const view = mount(createDeclaredPane('md.numen.sample', Pane), {
       props: { state: { at: 'Graph.md', id: 'target: 1', title: '' } },
     })
-    unregisterPluginStyle('md.numen.sample')
+    styles.unregister('md.numen.sample')
 
     const link = view.find('link[rel="stylesheet"]')
     expect(link.attributes('href')).toBe('/plugin/md.numen.sample/dist/styles.css')
@@ -207,7 +204,7 @@ describe('the pane of a declared kind', () => {
 describe('a declared kind registered through a plugin context', () => {
   it('reaches the window as the kind the plugin declared', () => {
     const registered: unknown[] = []
-    const deps: PluginHostDeps = {
+    const deps: TestHostDeps = {
       target: 'desktop.editor',
       registerKind: (kind) => {
         registered.push(kind)
@@ -216,7 +213,7 @@ describe('a declared kind registered through a plugin context', () => {
       registerExtensionReader: vi.fn(() => vi.fn()),
       openTab: vi.fn(() => Promise.resolve('tab')),
     }
-    const context = createPluginHost(deps).lifecycle.createContext(
+    const context = createTestPluginHost(deps).lifecycle.createContext(
       'md.numen.sample',
       createMockManifest('md.numen.sample', {
         name: 'Sample',
@@ -225,7 +222,7 @@ describe('a declared kind registered through a plugin context', () => {
       }),
     )
 
-    const sub = context.register.tabKind<Held>({
+    const sub = context.plugin.register.tabKind<Held>({
       kind: 'member',
       component: Pane,
       open: (folderPath, id) => ({ at: folderPath, id, title: 'T' }),
@@ -241,7 +238,7 @@ describe('a declared kind registered through a plugin context', () => {
 })
 
 describe('the services a plugin context is given', () => {
-  const createDeps = (overrides: Partial<PluginHostDeps> = {}): PluginHostDeps => ({
+  const createDeps = (overrides: Partial<TestHostDeps> = {}): TestHostDeps => ({
     target: 'desktop.editor',
     registerKind: () => vi.fn(),
     registerExtensionReader: () => vi.fn(),
@@ -256,7 +253,7 @@ describe('the services a plugin context is given', () => {
     >
     const read = vi.fn(async () => ({ body: 'Pruning notes.' }))
     const notes = { read } as unknown as NonNullable<PluginVault['notes']>
-    const host = createPluginHost(
+    const host = createTestPluginHost(
       createDeps({ getWorkspace: () => workspace, getNotes: () => notes }),
     )
 
@@ -265,15 +262,15 @@ describe('the services a plugin context is given', () => {
       createMockManifest('md.numen.sample', { name: 'Sample', permissions: ['vault:read'] }),
     )
 
-    expect(context.ui.workspace?.getNoteInFocus()).toStrictEqual(focus)
-    await expect(context.vault.notes!.read('Orchard/Pruning.md')).resolves.toStrictEqual({
+    expect(context.host.ui.workspace?.getNoteInFocus()).toStrictEqual(focus)
+    await expect(context.host.vault.notes!.read('Orchard/Pruning.md')).resolves.toStrictEqual({
       body: 'Pruning notes.',
     })
     expect(read).toHaveBeenCalledWith('Orchard/Pruning.md')
   })
 
   it('are absent where the host offers none', () => {
-    const context = createPluginHost(createDeps()).lifecycle.createContext('md.numen.sample')
+    const context = createTestPluginHost(createDeps()).lifecycle.createContext('md.numen.sample')
 
     expect(context).not.toHaveProperty('workspace')
     expect(context).not.toHaveProperty('notes')
@@ -281,16 +278,16 @@ describe('the services a plugin context is given', () => {
 
   it('tell every plugin listening for a change to the vault, and a failing one is reported', async () => {
     const onError = vi.fn()
-    const host = createPluginHost(createDeps({ onError }))
+    const host = createTestPluginHost(createDeps({ onError }))
     const received: unknown[] = []
     const readText = createMockManifest('md.numen.one', {
       name: 'One',
       permissions: ['vault:read'],
     })
-    host.lifecycle.createContext('md.numen.one', readText).events.onVaultChange((event) => {
+    host.lifecycle.createContext('md.numen.one', readText).host.events.onVaultChange((event) => {
       received.push(event)
     })
-    host.lifecycle.createContext('md.numen.two', readText).events.onVaultChange(() => {
+    host.lifecycle.createContext('md.numen.two', readText).host.events.onVaultChange(() => {
       throw new Error('no')
     })
 

@@ -1,144 +1,90 @@
 package platform
 
 import (
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
+	"github.com/zalando/go-keyring"
+
+	"github.com/jiva-studio/numen/apps/desktop/internal/keychain"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/indexsource"
 )
 
-func TestGetPluginsDirs(t *testing.T) {
-	t.Setenv("NUMEN_DEV", "true")
-	if !IsDev() {
-		t.Fatal("expected IsDev() to be true when NUMEN_DEV=true")
-	}
-	t.Setenv("NUMEN_DEV", "1")
-	t.Setenv("NUMEN_PLUGINS_PATH", "plugins")
-	configHome := filepath.Join(t.TempDir(), "config")
-	t.Setenv("XDG_CONFIG_HOME", configHome)
-	t.Setenv("LOCALAPPDATA", filepath.Join(t.TempDir(), "localappdata"))
-	dirs := getPluginsDirs()
-	if len(dirs) == 0 {
-		t.Fatal("expected non-empty plugins directories")
-	}
-	userConfigDir, err := os.UserConfigDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if wantConfigPlugins := filepath.Join(userConfigDir, "numen", "plugins"); !slices.Contains(dirs, wantConfigPlugins) {
-		t.Errorf("dirs %v missing %s", dirs, wantConfigPlugins)
-	}
-
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	cwdPlugins := filepath.Join(cwd, "plugins")
-	count := 0
-	for _, d := range dirs {
-		if d == cwdPlugins {
-			count++
-		}
-	}
-	if count != 1 {
-		t.Fatalf("expected %s once after deduplication, got %d in %v", cwdPlugins, count, dirs)
-	}
-
-	execPath, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	execDir := filepath.Dir(execPath)
-	for _, want := range []string{
-		filepath.Clean(filepath.Join(execDir, "plugins")),
-		filepath.Clean(filepath.Join(execDir, "..", "PlugIns")),
-		filepath.Clean(filepath.Join(execDir, "..", "Resources", "plugins")),
-		filepath.Clean(filepath.Join(execDir, "..", "lib", "numen", "plugins")),
-		filepath.Clean(filepath.Join(execDir, "..", "share", "numen", "plugins")),
-		filepath.Clean(filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Numen", "plugins")),
-	} {
-		if !slices.Contains(dirs, want) {
-			t.Errorf("dirs %v missing %s", dirs, want)
-		}
-	}
-
-	t.Setenv("LOCALAPPDATA", "")
-	customPath := filepath.Join(t.TempDir(), "custom-plugins")
-	t.Setenv("NUMEN_PLUGINS_PATH", customPath)
-	dirsWithCustom := getPluginsDirs()
-	if len(dirsWithCustom) == 0 || dirsWithCustom[0] != customPath {
-		t.Fatalf("expected custom path %s at head, got %v", customPath, dirsWithCustom)
-	}
-	for _, d := range dirsWithCustom {
-		if filepath.Base(filepath.Dir(d)) == "Numen" {
-			t.Errorf("unexpected LOCALAPPDATA path %s when LOCALAPPDATA is empty", d)
-		}
-	}
-}
-
-func TestPluginDiscoveryReleaseMode(t *testing.T) {
-	t.Setenv("NUMEN_DEV", "")
-
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	cwdPlugins := filepath.Join(cwd, "plugins")
-
-	dirs := getPluginsDirs()
-	for _, dir := range dirs {
-		if dir == cwdPlugins {
-			t.Fatalf("release discovery includes working directory path: %s", dir)
-		}
-	}
-}
-
-func TestPluginDiscoveryDevMode(t *testing.T) {
-	t.Setenv("NUMEN_DEV", "1")
-
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	cwdPlugins := filepath.Join(cwd, "plugins")
-
-	dirs := getPluginsDirs()
-	hasPlugins := false
-	for _, dir := range dirs {
-		if dir == cwdPlugins {
-			hasPlugins = true
-		}
-	}
-	if !hasPlugins {
-		t.Fatalf("expected dev discovery to include %s, got %v", cwdPlugins, dirs)
-	}
-}
-
-func TestGetConfig(t *testing.T) {
+func TestNewPluginServices(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	cfg := GetConfig()
-	if cfg.PluginHost == nil {
+	services := NewPluginServices(TargetEditor)
+	if services.Execution == nil || services.Preferences == nil || services.Endpoints == nil {
 		t.Fatal("expected configured plugin host")
 	}
-	if cfg.PluginCatalog.InstallDir == "" || cfg.PluginCatalog.CacheDir == "" {
-		t.Errorf("expected InstallDir and CacheDir to be set, got %+v", cfg.PluginCatalog)
+	if services.Resources.PluginCatalog.InstallDir == "" || services.Resources.PluginCatalog.CacheDir == "" {
+		t.Errorf("expected InstallDir and CacheDir to be set, got %+v", services.Resources.PluginCatalog)
 	}
 
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("XDG_CACHE_HOME", "")
 	t.Setenv("HOME", "")
-	cfgNoHome := GetConfig()
-	if cfgNoHome.PluginCatalog.InstallDir != "" || cfgNoHome.PluginCatalog.CacheDir != "" {
-		t.Errorf("expected empty InstallDir and CacheDir without HOME, got %+v", cfgNoHome.PluginCatalog)
+	noHome := NewPluginServices(TargetEditor)
+	if noHome.Resources.PluginCatalog.InstallDir != "" || noHome.Resources.PluginCatalog.CacheDir != "" {
+		t.Errorf("expected empty InstallDir and CacheDir without HOME, got %+v", noHome.Resources.PluginCatalog)
 	}
 }
 
-func TestGetConfigNamesTheSystemKeychain(t *testing.T) {
-	if GetConfigFor(TargetFlashcards).KeyStore == nil {
+func TestPluginServicesUseTheSystemKeychain(t *testing.T) {
+	services := NewPluginServices(TargetFlashcards)
+	if services.Resources.Stores.Keys == nil {
 		t.Error("the desktop configuration names no key store")
+	}
+
+	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
+	configHome := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+	withDir := getKeyStore()
+	if withDir == nil {
+		t.Fatal("expected non-nil key store when settings path is available")
+	}
+	withDir.UsePlaintextFile()
+	if err := withDir.SetKey(t.Context(), "test-key", "test-val"); err != nil {
+		t.Fatalf("SetKey with configured fallback dir failed: %v", err)
+	}
+
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("HOME", "")
+	withoutDir := getKeyStore()
+	if withoutDir == nil {
+		t.Fatal("expected non-nil zero key store when settings path fails")
+	}
+	if err := withoutDir.SetKey(t.Context(), "test-key", "test-val"); err == nil {
+		t.Fatal("expected SetKey on zero key store without keychain to fail")
+	}
+}
+
+func TestReportPluginFailure(t *testing.T) {
+	origStderr := os.Stderr
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stderr = w
+	t.Cleanup(func() {
+		os.Stderr = origStderr
+	})
+
+	reportPluginFailure("discover plugins", nil)
+	reportPluginHost(errors.New("bad manifest"))
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	out, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(out), "numen: plugin host: bad manifest\n"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
 	}
 }
 
@@ -151,7 +97,8 @@ func TestGetConfigListsThePluginsOfTheIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sources := GetConfigFor(TargetEditor).PluginCatalog.Sources
+	services := NewPluginServices(TargetEditor)
+	sources := services.Resources.PluginCatalog.Sources
 
 	if len(sources) != 2 {
 		t.Fatalf("%d catalog sources, want the plugin folders and the plugin index", len(sources))
@@ -178,5 +125,44 @@ func TestGetConfigListsThePluginsOfTheIndex(t *testing.T) {
 	t.Setenv("NUMEN_DEV", "1")
 	if list, err := getIndexSource(nil).List(t.Context()); err != nil || len(list) != 1 {
 		t.Errorf("expected dev manifest fallback in dev mode, got %+v (%v)", list, err)
+	}
+}
+
+func TestCredentialsFileChoiceIsAppliedToTheKeyStore(t *testing.T) {
+	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	path, err := settings.GetPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.WriteCredentialsFile(path, settings.CredentialsFilePlaintext); err != nil {
+		t.Fatal(err)
+	}
+	store := getKeyStore()
+
+	applyCredentialsFile(store, &keychain.Passphrase{})
+
+	if err := store.SetKey(t.Context(), "test-key", "test-val"); err != nil {
+		t.Fatalf("SetKey after the plaintext choice: %v", err)
+	}
+}
+
+func TestACredentialsFileWithoutAChoiceRefusesKeys(t *testing.T) {
+	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	store := getKeyStore()
+
+	applyCredentialsFile(store, &keychain.Passphrase{})
+
+	if err := store.SetKey(t.Context(), "test-key", "test-val"); !errors.Is(err, keychain.ErrFileBackendNotConfirmed) {
+		t.Fatalf("SetKey = %v, want ErrFileBackendNotConfirmed", err)
+	}
+}
+
+func TestTheDesktopCoreKeepsTheRegistryOfAbsentFiles(t *testing.T) {
+	if !GetConfig().Absent {
+		t.Error("the desktop config does not open the registry of absent files")
 	}
 }

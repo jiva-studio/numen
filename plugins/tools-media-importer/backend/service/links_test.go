@@ -4,12 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/api"
 )
 
 func TestCreateLinksMakesANoteOfEachWebAddressInTheFolder(t *testing.T) {
-	links, _, hosted := newMockLinks(t)
+	links, _, hosted, tasks := newMockLinks(t)
 	service := linkServer{links: links}
 
 	created, err := service.createLinks(t.Context(), api.CreateLinksRequest{
@@ -21,7 +20,7 @@ func TestCreateLinksMakesANoteOfEachWebAddressInTheFolder(t *testing.T) {
 	if len(created.Paths) != 1 {
 		t.Fatalf("created %v", created.Paths)
 	}
-	links.Wait()
+	waitForFetch(t, tasks, created.Paths[0])
 	found, err := service.getLink(t.Context(), api.GetLinkRequest{Path: created.Paths[0]})
 	if err != nil {
 		t.Fatal(err)
@@ -29,7 +28,7 @@ func TestCreateLinksMakesANoteOfEachWebAddressInTheFolder(t *testing.T) {
 	if found.URL != videoAddress {
 		t.Errorf("the note created reads %+v", found)
 	}
-	if raw, _, err := hosted.Vaults("").Files.Read(t.Context(), created.Paths[0]); err != nil || !strings.Contains(string(raw), "page: ") || !strings.Contains(string(raw), "media: ") {
+	if raw, _, err := hosted.GetVault("").Files.Read(t.Context(), created.Paths[0]); err != nil || !strings.Contains(string(raw), "page: ") || !strings.Contains(string(raw), "media: ") {
 		t.Errorf("the note created holds %s (%v), want its page and media", raw, err)
 	}
 	if !strings.HasPrefix(created.Paths[0], "talks/") {
@@ -38,13 +37,13 @@ func TestCreateLinksMakesANoteOfEachWebAddressInTheFolder(t *testing.T) {
 }
 
 func TestCreateLinksOpensTheNoteOfAnAddressThatHasOne(t *testing.T) {
-	links, _, _ := newMockLinks(t)
+	links, _, _, tasks := newMockLinks(t)
 	service := linkServer{links: links}
 	first, err := service.createLinks(t.Context(), api.CreateLinksRequest{Folder: "talks", URLs: []string{videoAddress}})
 	if err != nil || len(first.Paths) != 1 {
 		t.Fatalf("first drop = %+v, %v", first, err)
 	}
-	links.Wait()
+	waitForFetch(t, tasks, first.Paths[0])
 
 	again, err := service.createLinks(t.Context(), api.CreateLinksRequest{Folder: "talks", URLs: []string{videoAddress}})
 	if err != nil {
@@ -56,7 +55,7 @@ func TestCreateLinksOpensTheNoteOfAnAddressThatHasOne(t *testing.T) {
 }
 
 func TestCreateLinksReturnsThePathOfAnAddressDroppedTwiceOnce(t *testing.T) {
-	links, _, _ := newMockLinks(t)
+	links, _, _, _ := newMockLinks(t)
 	service := linkServer{links: links}
 	got, err := service.createLinks(t.Context(), api.CreateLinksRequest{
 		Folder: "talks", URLs: []string{videoAddress, videoAddress},
@@ -69,36 +68,26 @@ func TestCreateLinksReturnsThePathOfAnAddressDroppedTwiceOnce(t *testing.T) {
 	}
 }
 
-func TestCreateLinksHandlesEachAddressOnItsOwn(t *testing.T) {
-	links, _, hosted := newMockLinks(t)
+func TestCreateLinksNamesNotesOfOneTitleWithNumericSuffixes(t *testing.T) {
+	links, _, _, tasks := newMockLinks(t)
 	service := linkServer{links: links}
 	const second = "https://www.youtube.com/watch?v=reedlamp02"
-	const blocked = "https://www.youtube.com/watch?v=copperfern03"
-	if _, err := service.createLinks(t.Context(), api.CreateLinksRequest{Folder: "talks", URLs: []string{second}}); err != nil {
-		t.Fatal(err)
+	early, err := service.createLinks(t.Context(), api.CreateLinksRequest{Folder: "talks", URLs: []string{second}})
+	if err != nil || len(early.Paths) != 1 {
+		t.Fatalf("the drop of %s = %+v, %v", second, early, err)
 	}
-	links.Wait()
-	name, _, err := domain.Filename(blocked)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := hosted.Vaults("").Writer.Create(t.Context(), "talks/"+name+domain.NoteExtension, []byte("plain text")); err != nil {
-		t.Fatal(err)
-	}
+	waitForFetch(t, tasks, early.Paths[0])
 
 	got, err := service.createLinks(t.Context(), api.CreateLinksRequest{
-		Folder: "talks", URLs: []string{videoAddress, second, blocked},
+		Folder: "talks", URLs: []string{videoAddress, second},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	links.Wait()
-	if len(got.Paths) != 2 || !strings.HasPrefix(got.Paths[0], "talks/") || !strings.HasPrefix(got.Paths[1], "talks/") {
-		t.Errorf("paths = %v, want the notes of the first and second address", got.Paths)
+	if len(got.Paths) != 2 || got.Paths[1] != early.Paths[0] || got.Paths[0] == early.Paths[0] || len(got.Failed) != 0 {
+		t.Fatalf("paths = %v, want a new note and the note of the second address", got.Paths)
 	}
-	if len(got.Failed) != 1 || got.Failed[0] != blocked {
-		t.Errorf("failed = %v, want [%s]", got.Failed, blocked)
-	}
+	waitForFetch(t, tasks, got.Paths[0])
 	if found, err := service.getLink(t.Context(), api.GetLinkRequest{Path: got.Paths[0]}); err != nil || found.URL != videoAddress {
 		t.Errorf("the first note reads %+v (%v)", found, err)
 	}

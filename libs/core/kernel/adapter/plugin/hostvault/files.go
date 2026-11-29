@@ -2,39 +2,56 @@ package hostvault
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 )
 
-// NoteWriter writes and creates the notes of one vault.
-type NoteWriter interface {
-	Write(ctx context.Context, path string, content []byte, stat domain.FileStat) (domain.FileStat, error)
-	Create(ctx context.Context, path string, content []byte) error
-}
-
-// Files reads and writes the files of the vault. Locks, where set, holds the writers of the vault apart while a call writes.
+// Files reads the files of the vault.
 type Files struct {
-	Stat        *file.StatFile
+	Stat        *file.HashFile
 	ReadFile    *file.ReadFile
 	RangeReader file.Read
-	OpenWriter  func(v domain.Vault) (NoteWriter, error)
-	Index       func(ctx context.Context, v domain.Vault, paths []string) error
-	Locks       vault.Locks
+	Bytes       *file.ReadBytes
 
 	session sessionAccess
 }
 
-func (f Files) openWriter() (NoteWriter, error) {
-	v, err := f.session.open()
-	if err != nil {
-		return nil, err
-	}
-	return f.OpenWriter(v)
+// fileMover moves a file or a folder after the baseline of the caller is checked, which the use case note.MoveChecked does.
+type fileMover interface {
+	Execute(ctx context.Context, v domain.Vault, from, to string, baseline *domain.FileStat) (int, error)
+}
+
+// fileRemover removes a file or a folder after the baseline of the caller is checked, which the use case
+// note.RemoveChecked does.
+type fileRemover interface {
+	Execute(ctx context.Context, v domain.Vault, path string, baseline *domain.FileStat) (int, error)
+}
+
+// filePlacer puts a staged file in the vault, which the use case file.PlaceStaged does.
+type filePlacer interface {
+	Execute(ctx context.Context, v domain.Vault, in file.PlaceInput) (domain.FileStat, error)
+}
+
+// Writer writes the files of the vault and indexes them. Locks, where set, holds the writers of the vault
+// apart while a call writes.
+type Writer struct {
+	Write  file.WriteFile
+	Create file.CreateFile
+	Index  file.ScanFiles
+	Locks  vault.Locks
+	Absent *Absent
+
+	Move         fileMover
+	Remove       fileRemover
+	Place        filePlacer
+	StoreReaders func(v domain.Vault, pluginID string) (vault.StoreReader, error)
+	StoreWriters func(v domain.Vault, pluginID string) (vault.StoreWriter, error)
+
+	session sessionAccess
 }
 
 func (f Files) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
@@ -50,7 +67,11 @@ func (f Files) Read(ctx context.Context, path string) ([]byte, domain.FileStat, 
 	if err != nil {
 		return nil, domain.FileStat{}, err
 	}
-	return f.ReadFile.Execute(ctx, v, path)
+	res, err := f.ReadFile.Execute(ctx, v, path)
+	if err != nil {
+		return nil, domain.FileStat{}, err
+	}
+	return res.Content, res.Stat, nil
 }
 
 // ReadRange reads the range through the read of usecase/file, with the file stat taken before the
@@ -64,46 +85,44 @@ func (f Files) ReadRange(ctx context.Context, path string, start, length int) (p
 }
 
 // WriteFile replaces the file if it still matches the baseline, and indexes it.
-func (f Files) WriteFile(
+func (w Writer) WriteFile(
 	ctx context.Context, path string, content []byte, baseline domain.FileStat,
 ) (domain.FileStat, error) {
-	writer, err := f.openWriter()
+	v, err := w.session.open()
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	pos, err := writer.Write(ctx, path, content, baseline)
-	if err != nil {
-		return pos, err
-	}
-	if err := f.Scan(ctx, []string{path}); err != nil {
-		return pos, fmt.Errorf("index %s after write: %w", path, err)
-	}
-	return pos, nil
+	stat, err := w.Write.Execute(ctx, v, path, content, baseline)
+	w.session.ReportWrites(v.ID, err)
+	return stat, err
 }
 
-func (f Files) CreateFile(ctx context.Context, path string, content []byte) error {
-	writer, err := f.openWriter()
+func (w Writer) CreateFile(ctx context.Context, path string, content []byte) error {
+	v, err := w.session.open()
 	if err != nil {
 		return err
 	}
-	if err := writer.Create(ctx, path, content); err != nil {
-		return err
-	}
-	if err := f.Scan(ctx, []string{path}); err != nil {
-		return fmt.Errorf("index %s after create: %w", path, err)
-	}
-	return nil
+	err = w.Create.Execute(ctx, v, path, content)
+	w.session.ReportWrites(v.ID, err)
+	return err
 }
 
-// Scan updates the index for the files named.
-func (f Files) Scan(ctx context.Context, paths []string) error {
+// ScanFiles updates the index for the files named, which the plugin wrote outside the vault calls.
+func (w Writer) ScanFiles(ctx context.Context, paths []string) error {
+	v, err := w.session.open()
+	if err != nil {
+		return err
+	}
+	err = w.Index.Execute(ctx, v, paths)
+	w.session.ReportWrites(v.ID, err)
+	return err
+}
+
+// ReadFileRange reads bytes of any file as they are, with the file stat taken before them.
+func (f Files) ReadFileRange(ctx context.Context, path string, start, length int64) ([]byte, domain.FileStat, error) {
 	v, err := f.session.open()
 	if err != nil {
-		return err
+		return nil, domain.FileStat{}, err
 	}
-	f.session.notifyFileWritten()
-	if f.Index == nil {
-		return nil
-	}
-	return f.Index(ctx, v, paths)
+	return f.Bytes.Execute(ctx, v, path, start, length)
 }

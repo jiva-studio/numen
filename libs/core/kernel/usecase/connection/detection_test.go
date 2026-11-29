@@ -9,8 +9,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/connectiontest"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/connectiontest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
@@ -89,7 +90,10 @@ func newDetectionFixture(t *testing.T) *detectionFixture {
 	f := &detectionFixture{fixture: newFixture(t), detection: &answeredDetection{}}
 	f.types.types = append(f.types.types, detectingType(agentsPluginID, "kite", true), detectingType("org.example.gone", "wren", false))
 	next := 0
-	f.connection = connectiontest.NewWithDetection(f.repository, f.types, f.keys, f.uses, f.detection, func() (string, error) {
+	f.connection = connectiontest.New(connectiontest.Parts{
+		Repository: f.repository, Types: f.types, Keys: f.keys, Uses: f.uses,
+		Detected: f.detection, Titles: none.OperationTitles{},
+	}, func() (string, error) {
 		next++
 		return fmt.Sprintf("c%08x", next), nil
 	})
@@ -198,7 +202,7 @@ func TestListRowsDiscoversTheDetectedConnectionsAfterTheStoredOnes(t *testing.T)
 		detectingType("org.example.gone", "wren", false),
 	}}
 	detection := &answeredDetection{}
-	deps := connection.NewDeps(repository, types, &memoryKeys{values: map[string]string{}}, &memoryUses{}).AddDetection(detection)
+	deps := connection.NewDeps(repository, types, &memoryKeys{values: map[string]string{}}, &memoryUses{}, detection)
 
 	rows, err := connection.NewListRows(deps, fixedRowSettings{setting: connectiondomain.RowSetting{IsDiscovering: true}}).Execute(chatPluginID, taskOp)
 	if err != nil {
@@ -211,5 +215,43 @@ func TestListRowsDiscoversTheDetectedConnectionsAfterTheStoredOnes(t *testing.T)
 	}
 	if !reflect.DeepEqual(rows, want) || !slices.Equal(detection.listAskedPlugins(), []string{agentsPluginID}) {
 		t.Errorf("rows = %v, asked = %v, want Heron and then Kite agent after one question", rows, detection.listAskedPlugins())
+	}
+}
+
+func listDetectedOnlyRows(t *testing.T, chosen []connectiondomain.Row) []connectiondomain.Row {
+	t.Helper()
+	repository := &memoryRepository{connections: []connectiondomain.Connection{
+		{ID: "c00000002", TypeID: "org.example.agents/heron", Name: "Heron"},
+	}}
+	types := fixedTypes{types: []connectiondomain.Type{
+		agentType(agentsPluginID, "heron", true, taskOp),
+		detectingType(agentsPluginID, "kite", true),
+	}}
+	deps := connection.NewDeps(repository, types, &memoryKeys{values: map[string]string{}}, &memoryUses{}, &answeredDetection{})
+	setting := connectiondomain.RowSetting{Rows: chosen, IsDetectedOnly: true}
+
+	rows, err := connection.NewListRows(deps, fixedRowSettings{setting: setting}).Execute(chatPluginID, taskOp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rows
+}
+
+func TestListRowsOfADetectedOnlySettingUsesTheDetectedConnectionsAlone(t *testing.T) {
+	rows := listDetectedOnlyRows(t, nil)
+
+	want := []connectiondomain.Row{{ConnectionID: kiteID, Options: map[string]string{}, IsDiscovered: true}}
+	if !reflect.DeepEqual(rows, want) {
+		t.Errorf("rows = %v, want the detected Kite agent alone", rows)
+	}
+}
+
+func TestListRowsOfADetectedOnlySettingKeepsTheChosenRows(t *testing.T) {
+	chosen := []connectiondomain.Row{{ConnectionID: "c00000002", Options: map[string]string{}}}
+
+	rows := listDetectedOnlyRows(t, chosen)
+
+	if !reflect.DeepEqual(rows, chosen) {
+		t.Errorf("rows = %v, want the chosen %v", rows, chosen)
 	}
 }

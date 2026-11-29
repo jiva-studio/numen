@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { getPlan, getPluginTokens, getScope, getScopePaths, planJobs } from './select-tests.mjs'
+import { getPlan, getPluginTokens, getScope, getScopePaths, isE2eInput, planJobs } from './select-tests.mjs'
 
 const e2eRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const pluginsRoot = path.resolve(e2eRoot, '../../../plugins')
@@ -42,7 +42,12 @@ await test('a change to the window, the support code or the lock file selects ev
     'Makefile',
     'go.work',
     '.github/workflows/desktop-e2e.yml',
+    '.github/workflows/desktop-e2e-build.yml',
     '.github/actions/setup-playwright/action.yml',
+    '.github/actions/cache-apt/archives.sh',
+    '.github/actions/fetch-e2e-build/action.yml',
+    '.github/scripts/hash-e2e-build.sh',
+    '.github/scripts/run-e2e-build.sh',
   ]) {
     assert.equal(getScope(['plugins/notes/frontend/index.ts', file]), 'all')
   }
@@ -79,6 +84,7 @@ await test('a change outside the desktop window, or to its documentation, select
 await test('a change to a scenario or its steps selects the acceptance scenarios alone', () => {
   assert.equal(getScope(['features/notes/changes-on-disk.feature']), 'acceptance')
   assert.equal(getScope(['tests/acceptance/desktop/drivers/person.ts']), 'acceptance')
+  assert.equal(getScope(['.github/workflows/desktop-acceptance.yml']), 'acceptance')
   assert.deepEqual(getPlan('acceptance'), [
     'desktop=false',
     'paths=',
@@ -93,6 +99,10 @@ await test('a change to a scenario or its steps selects the acceptance scenarios
   assert.deepEqual(getScopePaths('notes acceptance'), ['tests/plugins/notes/', 'tests/shell/'])
   assert.ok(getPlan('all').includes('acceptance=true'))
   assert.ok(getPlan('notes').includes('acceptance=false'))
+  assert.equal(getScopePaths('specs'), undefined)
+  assert.ok(getPlan('specs').includes('acceptance=false'))
+  assert.ok(getPlan('specs').includes('flashcards=true'))
+  assert.ok(getPlan('acceptance').includes('acceptance=true'))
 })
 
 await test('a change to the flashcards plugin or its tests starts the flashcards job', () => {
@@ -138,4 +148,45 @@ await test('every test runs in at most four shards an engine', () => {
 
 await test('a change to the connections plugin selects the shell and the acceptance scenarios', () => {
   assert.equal(getScope(['plugins/connections-llm/backend/fakeopenai/server.go']), 'shell/ acceptance')
+})
+
+await test('the inputs of the e2e tests leave out documentation, unit tests and linter configs', () => {
+  for (const file of [
+    'apps/desktop/editor/src/main.ts',
+    'plugins/notes/backend/main.go',
+    'tests/e2e/desktop/tests/shell/lifecycle/chaos.spec.ts',
+    'tests/vault/notes/Entropy.md',
+    'features/notes.feature',
+    '.github/workflows/desktop-e2e-build.yml',
+    '.github/workflows/desktop-acceptance.yml',
+  ]) {
+    assert.equal(isE2eInput(file), true, file)
+  }
+  for (const file of [
+    'libs/core/kernel/README.md',
+    'libs/core/kernel/usecase/note/create_test.go',
+    'libs/ui/components/eslint.config.mjs',
+    '.golangci.yml',
+    'apps/docs/index.md',
+  ]) {
+    assert.equal(isE2eInput(file), false, file)
+  }
+})
+
+await test('a change to the plex related names plugin selects the acceptance scenarios that guard the names of the plex', () => {
+  assert.ok(
+    getScope(['plugins/views-plex-related-names/frontend/index.ts']).split(' ').includes('acceptance'),
+  )
+})
+
+await test('a change to the plex navigation plugin selects the acceptance scenarios that guard the plex', () => {
+  assert.ok(
+    getScope(['plugins/views-plex-navigation/frontend/index.ts']).split(' ').includes('acceptance'),
+  )
+})
+
+await test('a change to the plex headings plugin selects the acceptance scenarios that guard the headings of the plex', () => {
+  assert.ok(
+    getScope(['plugins/views-plex-headings-dropdown/frontend/index.ts']).split(' ').includes('acceptance'),
+  )
 })

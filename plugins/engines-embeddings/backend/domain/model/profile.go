@@ -34,7 +34,9 @@ var embeddedProfiles []byte
 var ErrNoProfile = errors.New("no profile for the model")
 
 // Profile holds everything about an embedding model that a person, not the model file, decides:
-// how its output becomes a vector, what is put in front of a text, and where the files are.
+// how its output becomes a vector, what is put in front of a text, and where the files are. A shipped
+// profile names in Dependencies the id under which the manifest declares each file of the repository;
+// a profile of the owner pins its files by Revision and SHA256.
 // The shipped table is profiles.json beside this file, and a file in the profiles folder of the
 // plugin data directory adds a profile or changes one by its id.
 type Profile struct {
@@ -52,8 +54,10 @@ type Profile struct {
 	OnnxFile       string            `json:"onnxFile,omitempty"`
 	Revision       string            `json:"revision,omitempty"`
 	SHA256         map[string]string `json:"sha256,omitempty"`
+	Dependencies   map[string]string `json:"dependencies,omitempty"`
 	ExtraInputs    []string          `json:"extraInputs,omitempty"`
 	FloorHint      float64           `json:"floorHint,omitempty"`
+	Tokenizer      string            `json:"tokenizer"`
 }
 
 // IsNormalized reports whether the vectors of the model are scaled to unit length.
@@ -81,14 +85,16 @@ func (p Profile) GetOptionDetail() string {
 	return fmt.Sprintf("%d dims · Hugging Face", p.Dimensions)
 }
 
-// Handling is what is done to a text before the model reads it and to the output after. It decides
-// which vector a text gets, so it is part of the recipe.
-type Handling struct {
+// InputFormat is what is done to a text before the model reads it and to the output after. It decides
+// which vector a text gets, so it is part of the recipe. Tokenizer is the version of the tokenizer the
+// plugin reads the text with: empty for a connection, the mock model and a BPE tokenizer.
+type InputFormat struct {
 	QueryPrefix    string   `json:"queryPrefix"`
 	DocumentPrefix string   `json:"documentPrefix"`
 	File           string   `json:"file"`
 	Normalize      bool     `json:"normalize"`
 	ExtraInputs    []string `json:"extraInputs"`
+	Tokenizer      string   `json:"tokenizer"`
 }
 
 // Role is what a text is embedded for.
@@ -101,7 +107,7 @@ const (
 )
 
 // Apply puts the prefix of the role in front of each text.
-func (h Handling) Apply(role Role, texts []string) []string {
+func (h InputFormat) Apply(role Role, texts []string) []string {
 	prefix := h.DocumentPrefix
 	if role == RoleQuery {
 		prefix = h.QueryPrefix
@@ -116,23 +122,28 @@ func (h Handling) Apply(role Role, texts []string) []string {
 	return out
 }
 
-// Hash returns a short value that changes with the prefixes, the model file, the token limit and the
-// normalization, and with nothing else.
-func (h Handling) Hash(maxTokens int) string {
+// Hash returns a short value that changes with the prefixes, the model file, the token limit, the
+// normalization and the tokenizer version, and with nothing else. A handling without a tokenizer version
+// hashes as it did before the version joined the hash, so its recipe stays.
+func (h InputFormat) Hash(maxTokens int) string {
 	parts := []string{h.QueryPrefix, h.DocumentPrefix, h.File, strconv.Itoa(maxTokens), strconv.FormatBool(h.Normalize)}
+	if h.Tokenizer != "" {
+		parts = append(parts, h.Tokenizer)
+	}
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 	return hex.EncodeToString(sum[:])[:handlingHashLength]
 }
 
 const handlingHashLength = 8
 
-func (p Profile) GetHandling() Handling {
-	return Handling{
+func (p Profile) GetHandling() InputFormat {
+	return InputFormat{
 		QueryPrefix:    p.QueryPrefix,
 		DocumentPrefix: p.DocumentPrefix,
 		File:           p.GetModelFile(),
 		Normalize:      p.IsNormalized(),
 		ExtraInputs:    p.ExtraInputs,
+		Tokenizer:      p.GetTokenizerVersion(),
 	}
 }
 
@@ -161,7 +172,7 @@ func (p Profile) Validate() error {
 	if p.OnnxFile == "" {
 		return fmt.Errorf("%s: a local model needs onnxFile", p.ID)
 	}
-	return nil
+	return checkTokenizerKind(p)
 }
 
 func isPooling(name string) bool {
@@ -223,7 +234,7 @@ func GetShippedProfiles() (*Profiles, error) {
 		return table, fmt.Errorf("profiles.json: %w", err)
 	}
 	for _, p := range list {
-		if err := p.Validate(); err != nil {
+		if err := errors.Join(p.Validate(), checkTokenizerNamed(p)); err != nil {
 			return table, fmt.Errorf("profiles.json: %w", err)
 		}
 		table.put(p)
@@ -282,7 +293,7 @@ func (t *Profiles) readUserFile(data []byte) ([]Profile, error) {
 	}
 	out := make([]Profile, 0, len(raw))
 	for _, one := range raw {
-		p, err := t.layer(one)
+		p, err := t.parseLayer(one)
 		if err != nil {
 			return nil, err
 		}
@@ -291,7 +302,7 @@ func (t *Profiles) readUserFile(data []byte) ([]Profile, error) {
 	return out, nil
 }
 
-func (t *Profiles) layer(entry json.RawMessage) (Profile, error) {
+func (t *Profiles) parseLayer(entry json.RawMessage) (Profile, error) {
 	var head struct {
 		ID string `json:"id"`
 	}
@@ -304,7 +315,11 @@ func (t *Profiles) layer(entry json.RawMessage) (Profile, error) {
 	if err := decodeStrict(entry, &p); err != nil {
 		return Profile{}, err
 	}
-	if base.ID != "" {
+	if base.ID == "" {
+		if err := checkTokenizerNamed(p); err != nil {
+			return Profile{}, err
+		}
+	} else {
 		p.ID = base.ID
 		dropStalePins(&p, base, entry)
 	}
@@ -312,7 +327,13 @@ func (t *Profiles) layer(entry json.RawMessage) (Profile, error) {
 }
 
 func dropStalePins(p *Profile, base Profile, entry json.RawMessage) {
-	if p.OnnxFile == base.OnnxFile || bytes.Contains(entry, []byte(`"sha256"`)) {
+	if p.OnnxFile == base.OnnxFile {
+		return
+	}
+	if !bytes.Contains(entry, []byte(`"dependencies"`)) {
+		p.Dependencies = nil
+	}
+	if bytes.Contains(entry, []byte(`"sha256"`)) {
 		return
 	}
 	p.SHA256 = nil
@@ -329,6 +350,7 @@ func cloneProfile(p Profile) Profile {
 		maps.Copy(sums, p.SHA256)
 		p.SHA256 = sums
 	}
+	p.Dependencies = maps.Clone(p.Dependencies)
 	return p
 }
 
@@ -368,6 +390,7 @@ func (t *Profiles) GetCurated() []Profile {
 }
 
 // IsZero reports whether the handling changes nothing.
-func (h Handling) IsZero() bool {
-	return h.QueryPrefix == "" && h.DocumentPrefix == "" && h.File == "" && !h.Normalize && len(h.ExtraInputs) == 0
+func (h InputFormat) IsZero() bool {
+	return h.QueryPrefix == "" && h.DocumentPrefix == "" && h.File == "" && !h.Normalize && len(h.ExtraInputs) == 0 &&
+		h.Tokenizer == ""
 }

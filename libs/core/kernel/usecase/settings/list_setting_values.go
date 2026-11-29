@@ -6,23 +6,22 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/settingsport"
 )
 
 // ListSettingValues lists the value in force of every declared setting: the stored value, else the
 // default its owner declares.
 type ListSettingValues struct {
-	codec    settingsport.ValueCodec
-	file     settingsport.SettingsFile
-	defaults settingsport.Defaults
-	app      settingsport.AppDeclarations
-	plugins  settingsport.PluginInfos
+	codec    ValueCodec
+	file     SettingsFile
+	defaults Defaults
+	app      AppDeclarations
+	plugins  PluginInfos
 }
 
 // NewListSettingValues makes the use case. plugins is nil where there is no plugin host.
 func NewListSettingValues(
-	codec settingsport.ValueCodec, file settingsport.SettingsFile, defaults settingsport.Defaults, app settingsport.AppDeclarations,
-	plugins settingsport.PluginInfos,
+	codec ValueCodec, file SettingsFile, defaults Defaults, app AppDeclarations,
+	plugins PluginInfos,
 ) *ListSettingValues {
 	return &ListSettingValues{codec: codec, file: file, defaults: defaults, app: app, plugins: plugins}
 }
@@ -41,7 +40,7 @@ func (u *ListSettingValues) ListDefaults() (settingsdomain.Values, error) {
 	return u.list(u.defaults.GetDefaults())
 }
 
-func (u *ListSettingValues) list(stored settingsdomain.Stored) (settingsdomain.Values, error) {
+func (u *ListSettingValues) list(stored settingsdomain.StoredSettings) (settingsdomain.Values, error) {
 	values := settingsdomain.Values{}
 	var failures []error
 	add := func(path []string, value any) {
@@ -58,10 +57,8 @@ func (u *ListSettingValues) list(stored settingsdomain.Stored) (settingsdomain.V
 			add(path, value)
 		}
 	}
-	if u.plugins != nil {
-		for _, one := range u.plugins.GetPluginInfos() {
-			listPluginValues(stored, one, add, values)
-		}
+	for _, one := range u.plugins.GetPluginInfos() {
+		listPluginValues(stored, one, add, values)
 	}
 	connections, err := stored.GetConnectionsJSON()
 	if err != nil {
@@ -72,7 +69,7 @@ func (u *ListSettingValues) list(stored settingsdomain.Stored) (settingsdomain.V
 	return values, errors.Join(failures...)
 }
 
-func listPluginValues(stored settingsdomain.Stored, one plugin.Info, add func([]string, any), values settingsdomain.Values) {
+func listPluginValues(stored settingsdomain.StoredSettings, one plugin.Info, add func([]string, any), values settingsdomain.Values) {
 	for _, declared := range one.Settings {
 		path := []string{one.ID, declared.Key}
 		if value, found := stored.GetValue(path...); found {

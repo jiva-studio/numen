@@ -8,9 +8,9 @@ import type { InFlightRequest } from '@numen/ui'
 import { useDebouncedSearch, type Wait } from './debounced'
 import {
   createNameItem,
-  createPassageItem,
+  createResultItem,
   type NameMatch,
-  type Passage,
+  type SearchResult,
   resolveChoice,
   type ResultChoice,
   type SearchHit,
@@ -55,14 +55,14 @@ export interface SearchOptions {
 interface FillOptions<T> {
   readonly mine: InFlightRequest
   readonly group: SearchGroup
-  readonly question: () => Promise<readonly T[]>
-  readonly into: (found: readonly T[]) => void
+  readonly fetchFound: () => Promise<readonly T[]>
+  readonly storeFound: (found: readonly T[]) => void
   readonly onFailed: (group: SearchGroup) => void
   readonly onDone: (group: SearchGroup) => void
 }
 
 async function fillSearchGroup<T>(options: FillOptions<T>) {
-  const { mine, group, question, into, onFailed, onDone } = options
+  const { mine, group, fetchFound: question, storeFound: into, onFailed, onDone } = options
   try {
     const found = await question()
     if (!mine.isCurrent) return
@@ -79,8 +79,8 @@ async function fillSearchGroup<T>(options: FillOptions<T>) {
 
 interface BuildGroupsDeps {
   readonly names: readonly NameMatch[]
-  readonly texts: readonly Passage[]
-  readonly meanings: readonly Passage[]
+  readonly texts: readonly SearchResult[]
+  readonly meanings: readonly SearchResult[]
   readonly words: Words
   readonly getMenu: (target: RunTarget) => readonly SlotItem[]
   readonly isWorking: Record<SearchGroup, boolean>
@@ -95,7 +95,7 @@ const getNoteTarget = (path: string, title: string): RunTarget => ({
   tab: '',
 })
 
-const getPassageMenu = (deps: BuildGroupsDeps, one: Passage): readonly SlotItem[] =>
+const getResultMenu = (deps: BuildGroupsDeps, one: SearchResult): readonly SlotItem[] =>
   one.isNote ? deps.getMenu(getNoteTarget(one.path, one.title)) : []
 
 function buildSearchGroups(deps: BuildGroupsDeps) {
@@ -122,15 +122,13 @@ function buildSearchGroups(deps: BuildGroupsDeps) {
     group(
       'text',
       deps.words.text,
-      deps.texts.map((one) =>
-        createPassageItem('text', one, deps.words, getPassageMenu(deps, one)),
-      ),
+      deps.texts.map((one) => createResultItem('text', one, deps.words, getResultMenu(deps, one))),
     ),
     group(
       'meaning',
       deps.words.meaning,
       deps.meanings.map((one) =>
-        createPassageItem('meaning', one, deps.words, getPassageMenu(deps, one)),
+        createResultItem('meaning', one, deps.words, getResultMenu(deps, one)),
       ),
     ),
   ]
@@ -165,8 +163,8 @@ const hasContent = (group: PaletteGroup): boolean =>
 
 interface SearchRefs {
   names: ShallowRef<readonly NameMatch[]>
-  texts: ShallowRef<readonly Passage[]>
-  meanings: ShallowRef<readonly Passage[]>
+  texts: ShallowRef<readonly SearchResult[]>
+  meanings: ShallowRef<readonly SearchResult[]>
   isWorking: Ref<Record<SearchGroup, boolean>>
   failureMessages: Ref<Partial<Record<SearchGroup, string>>>
   isAnswered: Ref<boolean>
@@ -175,8 +173,8 @@ interface SearchRefs {
 function createSearchRefs(): SearchRefs {
   return {
     names: shallowRef<readonly NameMatch[]>([]),
-    texts: shallowRef<readonly Passage[]>([]),
-    meanings: shallowRef<readonly Passage[]>([]),
+    texts: shallowRef<readonly SearchResult[]>([]),
+    meanings: shallowRef<readonly SearchResult[]>([]),
     isWorking: ref<Record<SearchGroup, boolean>>({ names: false, text: false, meaning: false }),
     failureMessages: ref<Partial<Record<SearchGroup, string>>>({}),
     isAnswered: ref(false),
@@ -216,8 +214,8 @@ async function executeSearchQuery(
     fillSearchGroup({
       mine: ctx.mine,
       group: 'names',
-      question: () => ctx.core.names(ctx.query, GROUP_RESULT_LIMIT, ctx.signal),
-      into: (found) => {
+      fetchFound: () => ctx.core.searchNames(ctx.query, GROUP_RESULT_LIMIT, ctx.signal),
+      storeFound: (found) => {
         state.names.value = found
       },
       onFailed,
@@ -226,8 +224,8 @@ async function executeSearchQuery(
     fillSearchGroup({
       mine: ctx.mine,
       group: 'text',
-      question: () => ctx.core.search(ctx.query, 'words', GROUP_RESULT_LIMIT, ctx.signal),
-      into: (found) => {
+      fetchFound: () => ctx.core.search(ctx.query, 'words', GROUP_RESULT_LIMIT, ctx.signal),
+      storeFound: (found) => {
         state.texts.value = found
       },
       onFailed,
@@ -236,8 +234,8 @@ async function executeSearchQuery(
     fillSearchGroup({
       mine: ctx.mine,
       group: 'meaning',
-      question: () => ctx.core.search(ctx.query, 'meaning', GROUP_RESULT_LIMIT, ctx.signal),
-      into: (found) => {
+      fetchFound: () => ctx.core.search(ctx.query, 'meaning', GROUP_RESULT_LIMIT, ctx.signal),
+      storeFound: (found) => {
         state.meanings.value = found
       },
       onFailed,
@@ -300,8 +298,8 @@ export function useSearch(core: SearchDeps, words: Words, how: SearchOptions = {
   const setTyped = async (text: string) => {
     inputValue.value = text
     await debounced.search(text, {
-      blank: drop,
-      pending: wait,
+      handleBlank: drop,
+      markPending: wait,
       run: ask,
     })
   }

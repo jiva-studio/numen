@@ -16,27 +16,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/edit"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/note"
 )
-
-// LinkType is what a deck's link to its preset carries under `type`.
-const LinkType = "preset"
-
-// Contents is one preset as returned by a read.
-type Contents struct {
-	Path       string
-	Outcome    note.ReadOutcome
-	Type       domain.NoteType
-	Settings   review.Preset
-	Stops      review.StopReason
-	StopsToday review.StopReason
-	Problems   []string
-	FileStat   domain.FileStat
-}
 
 // presetNotes is what the presets ask the index: which notes are presets, what they are called, and
 // what a link to one is written by.
@@ -46,56 +31,42 @@ type presetNotes interface {
 	ports.NameQueries
 }
 
-// Presets is how each deck of a vault is scheduled.
-//
-// A deck names its preset with an entry of its `links:` block carrying
-// `type: preset`. A deck naming none is scheduled by the defaults, which is
-// what a vault holding no preset at all gets.
-type Presets struct {
-	readers  ports.VaultReaders
-	writers  ports.VaultWriters
-	links    ports.LinkQueries
-	notes    presetNotes
-	problems ports.ProblemQueries
-	index    note.IndexUpdater
-	day      review.Day
-	now      ports.Clock
-}
-
 // Config is what the presets are made from. Notes identifies presets and names them. Problems is
 // optional: a link the index does not carry is accounted for in what parsing turned up. Day is the
-// review day boundary that decides whether a preset schedules anything today.
+// review day boundary that decides whether a preset schedules anything today. LinkWriter writes the
+// entry of a deck's `links:` block that names its preset.
 type Config struct {
-	Readers  ports.VaultReaders
-	Writers  ports.VaultWriters
-	Links    ports.LinkQueries
-	Notes    presetNotes
-	Problems ports.ProblemQueries
-	Index    note.IndexUpdater
-	Day      review.Day
-	Now      ports.Clock
+	Readers    ports.VaultReaders
+	Writers    ports.VaultWriters
+	Links      ports.LinkQueries
+	Notes      presetNotes
+	Problems   ports.ProblemQueries
+	Index      edit.IndexUpdater
+	Day        review.Day
+	Now        ports.Clock
+	LinkWriter ports.LinkWriter
 }
 
-// New creates the use case through which a vault's presets are read and written.
-func New(cfg Config) Presets {
-	return Presets{
-		readers: cfg.Readers, writers: cfg.Writers, links: cfg.Links, notes: cfg.Notes,
-		problems: cfg.Problems, index: cfg.Index, day: cfg.Day, now: cfg.Now,
+// UseCases is what the presets of a vault do: read one preset, find the preset of a deck, list
+// them, put a deck on one and save the settings of one.
+type UseCases struct {
+	Read       Read
+	GetForDeck GetForDeck
+	List       List
+	Point      Point
+	Save       Save
+}
+
+// NewUseCases builds the use cases over one Config, so each reads a preset at the same day and clock.
+func NewUseCases(cfg Config) UseCases {
+	return UseCases{
+		Read: NewRead(cfg), GetForDeck: NewGetForDeck(cfg), List: NewList(cfg), Point: NewPoint(cfg), Save: NewSave(cfg),
 	}
 }
 
-// HasLinks reports whether the use case can resolve the links of a deck. Without them every deck
-// is scheduled by the defaults.
-func (u Presets) HasLinks() bool { return u.links != nil }
-
-// GetBacklinks returns the links that point at the note at path.
-func (u Presets) GetBacklinks(ctx context.Context, vault domain.VaultID, path string) ([]domain.ResolvedLink, error) {
-	return u.links.GetBacklinks(ctx, vault, path)
-}
-
-func (u Presets) getStopReasons(p review.Preset) (review.StopReason, review.StopReason) {
-	pos := u.now.Now()
-	return p.GetOverallStopReason(u.day, pos), p.GetStopReason(u.day, pos)
+func getStopReasons(p review.Preset, day review.Day, clock ports.Clock) (review.StopReason, review.StopReason) {
+	pos := clock.Now()
+	return p.GetOverallStopReason(day, pos), p.GetStopReason(day, pos)
 }
 
 // Summary is one preset as listed for selection: the file path and its
@@ -105,15 +76,21 @@ type Summary struct {
 	Title string
 }
 
-// List returns every preset the vault holds, by path. The defaults are excluded: they schedule a
+// List lists the presets of a vault.
+type List struct{ notes presetNotes }
+
+// NewList creates the use case that lists the presets of a vault.
+func NewList(cfg Config) List { return List{notes: cfg.Notes} }
+
+// Execute returns every preset the vault holds, by path. The defaults are excluded: they schedule a
 // deck that names no preset, and no note holds them. The index identifies the preset notes, so no
 // file is opened. A build without the index gets ErrNoPresets, because it must not answer with an
 // empty list it cannot determine.
-func (u Presets) List(ctx context.Context, v domain.Vault) ([]Summary, error) {
+func (u List) Execute(ctx context.Context, v domain.Vault) ([]Summary, error) {
 	if u.notes == nil {
 		return nil, ErrNoPresets
 	}
-	paths, err := u.notes.GetPathsOfType(ctx, v.ID, format.TypePreset)
+	paths, err := u.notes.ListPathsOfType(ctx, v.ID, format.TypePreset)
 	if err != nil {
 		return nil, fmt.Errorf("the presets of %s: %w", v.ID, err)
 	}
@@ -132,20 +109,19 @@ func (u Presets) List(ctx context.Context, v domain.Vault) ([]Summary, error) {
 	return out, nil
 }
 
-// CreateDefault returns the preset of a deck scheduled by no preset.
-func CreateDefault() Contents {
-	return Contents{
-		Path: "", Outcome: note.Ok, Type: "", Settings: review.Defaults(), Stops: "", StopsToday: "", Problems: nil,
-		FileStat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}},
-	}
-}
+// GetForDeck opens a run of reads of its own on each call, so it sees each preset as the file is
+// at that moment.
+type GetForDeck struct{ open OpenReads }
 
-// GetForDeck is the preset the deck at path is scheduled by.
+// NewGetForDeck creates the use case that finds the preset of a deck.
+func NewGetForDeck(cfg Config) GetForDeck { return GetForDeck{open: NewOpenReads(cfg)} }
+
+// Execute returns the preset the deck at path is scheduled by.
 // A link reaching nothing, a link reaching a note that is not a preset, and a `links:` entry with
 // no role all leave the deck on the defaults and say so against it. A deck naming two presets is
 // scheduled by the first and carries a problem.
-func (u Presets) GetForDeck(ctx context.Context, v domain.Vault, deck string) (Contents, error) {
-	return u.OpenReads().GetForDeck(ctx, v, deck)
+func (u GetForDeck) Execute(ctx context.Context, v domain.Vault, deck string) (review.PresetNote, error) {
+	return u.open.Execute().GetForDeck(ctx, v, deck)
 }
 
 // Reads is a run of reads over one vault. It caches each preset note it
@@ -154,64 +130,87 @@ func (u Presets) GetForDeck(ctx context.Context, v domain.Vault, deck string) (C
 // A Reads is scoped to one call: a preset read from it reflects the file
 // as it was when the run began.
 type Reads struct {
-	Presets
-	cachedPresets map[string]Contents
-	scheduling    map[string]Contents
+	links         ports.LinkQueries
+	problems      ports.ProblemQueries
+	read          Read
+	day           review.Day
+	now           ports.Clock
+	cachedPresets map[string]review.PresetNote
+	scheduling    map[string]review.PresetNote
 	parseProblems map[string][]string
 }
 
-// OpenReads opens a run of reads sharing the notes they open.
-func (u Presets) OpenReads() *Reads {
+// OpenReads opens runs of reads sharing the notes they open.
+type OpenReads struct{ cfg Config }
+
+// NewOpenReads creates the use case that opens runs of reads.
+func NewOpenReads(cfg Config) OpenReads { return OpenReads{cfg: cfg} }
+
+// Execute opens a run of reads.
+func (u OpenReads) Execute() ports.PresetReads {
 	return &Reads{
-		Presets:       u,
-		cachedPresets: make(map[string]Contents),
-		scheduling:    make(map[string]Contents),
+		links:         u.cfg.Links,
+		problems:      u.cfg.Problems,
+		read:          NewRead(u.cfg),
+		day:           u.cfg.Day,
+		now:           u.cfg.Now,
+		cachedPresets: make(map[string]review.PresetNote),
+		scheduling:    make(map[string]review.PresetNote),
 		parseProblems: nil,
 	}
 }
 
+// HasLinks reports whether the run can resolve the links of a deck. Without them every deck is
+// scheduled by the defaults.
+func (r *Reads) HasLinks() bool { return r.links != nil }
+
+// ListBacklinks returns the links that point at the note at path.
+func (r *Reads) ListBacklinks(ctx context.Context, vault domain.VaultID, path string) ([]domain.ResolvedLink, error) {
+	return r.links.ListBacklinks(ctx, vault, path)
+}
+
 // GetForDeck is the preset the deck at path is scheduled by.
-func (r *Reads) GetForDeck(ctx context.Context, v domain.Vault, deck string) (Contents, error) {
+func (r *Reads) GetForDeck(ctx context.Context, v domain.Vault, deck string) (review.PresetNote, error) {
 	if target, ok := r.scheduling[deck]; ok {
 		return target, nil
 	}
 	out, err := r.getSchedulingPreset(ctx, v, deck)
 	if err != nil {
-		return Contents{}, err
+		return review.PresetNote{}, err
 	}
-	out.Stops, out.StopsToday = r.getStopReasons(out.Settings)
+	out.Stops, out.StopsToday = getStopReasons(out.Settings, r.day, r.now)
 	r.scheduling[deck] = out
 	return out, nil
 }
 
 func (r *Reads) getSchedulingPreset(
 	ctx context.Context, v domain.Vault, deck string,
-) (Contents, error) {
+) (review.PresetNote, error) {
 	if r.links == nil {
-		return CreateDefault(), nil
+		return review.CreateDefaultPresetNote(), nil
 	}
-	links, err := r.links.GetLinks(ctx, v.ID, deck)
+	links, err := r.links.ListLinks(ctx, v.ID, deck)
 	if err != nil {
-		return Contents{}, fmt.Errorf("the links of %s: %w", deck, err)
+		return review.PresetNote{}, fmt.Errorf("the links of %s: %w", deck, err)
 	}
 
 	var matchedLinks []domain.ResolvedLink
 	for _, link := range links {
-		if link.Type == LinkType {
+		if link.Type == review.PresetLinkType {
 			matchedLinks = append(matchedLinks, link)
 		}
 	}
 	if len(matchedLinks) == 0 {
-		out := CreateDefault()
+		out := review.CreateDefaultPresetNote()
 		if out.Problems, err = r.readRolelessProblems(ctx, v, deck); err != nil {
-			return Contents{}, err
+			return review.PresetNote{}, err
 		}
 		return out, nil
 	}
 
 	out, delta, err := r.readFirstLink(ctx, v, matchedLinks[0])
 	if err != nil {
-		return Contents{}, err
+		return review.PresetNote{}, err
 	}
 	if len(matchedLinks) > 1 {
 		out.Problems = append(slices.Clone(out.Problems),
@@ -220,9 +219,9 @@ func (r *Reads) getSchedulingPreset(
 	return out, nil
 }
 
-func (r *Reads) readFirstLink(ctx context.Context, v domain.Vault, first domain.ResolvedLink) (Contents, string, error) {
+func (r *Reads) readFirstLink(ctx context.Context, v domain.Vault, first domain.ResolvedLink) (review.PresetNote, string, error) {
 	delta := first.Target.GetWritten()
-	out := CreateDefault()
+	out := review.CreateDefaultPresetNote()
 	if first.To == "" {
 		out.Problems = []string{delta + " reaches no note, and the defaults stand"}
 		return out, delta, nil
@@ -230,7 +229,7 @@ func (r *Reads) readFirstLink(ctx context.Context, v domain.Vault, first domain.
 	delta = first.To
 	out, err := r.GetPreset(ctx, v, first.To)
 	if err != nil {
-		return Contents{}, delta, err
+		return review.PresetNote{}, delta, err
 	}
 	// A note that is not a preset schedules nothing, so the deck is treated like
 	// the decks that name no preset and the problem is reported against it.
@@ -245,7 +244,7 @@ func (r *Reads) readRolelessProblems(ctx context.Context, v domain.Vault, deck s
 		return nil, nil
 	}
 	if r.parseProblems == nil {
-		noted, err := r.problems.GetParseProblems(ctx, v.ID)
+		noted, err := r.problems.ListParseProblems(ctx, v.ID)
 		if err != nil {
 			return nil, fmt.Errorf("what was noted in %s: %w", v.ID, err)
 		}
@@ -265,36 +264,48 @@ func (r *Reads) readRolelessProblems(ctx context.Context, v domain.Vault, deck s
 }
 
 // GetPreset is the preset at path, read once for the run.
-func (r *Reads) GetPreset(ctx context.Context, v domain.Vault, path string) (Contents, error) {
+func (r *Reads) GetPreset(ctx context.Context, v domain.Vault, path string) (review.PresetNote, error) {
 	if target, ok := r.cachedPresets[path]; ok {
 		return target, nil
 	}
-	out, err := r.Read(ctx, v, path)
+	out, err := r.read.Execute(ctx, v, path)
 	if err != nil {
-		return Contents{}, err
+		return review.PresetNote{}, err
 	}
 	r.cachedPresets[path] = out
 	return out, nil
 }
 
-// Read reads the preset at path.
+// Read opens the preset note on each call and keeps nothing across calls.
+type Read struct {
+	readers ports.VaultReaders
+	day     review.Day
+	now     ports.Clock
+}
+
+// NewRead creates the use case that reads a preset.
+func NewRead(cfg Config) Read { return Read{readers: cfg.Readers, day: cfg.Day, now: cfg.Now} }
+
+// Execute reads the preset at path.
 //
-// An error is the vault being out of reach. What is wrong with the note itself
-func (u Presets) Read(ctx context.Context, v domain.Vault, path string) (Contents, error) {
+// An error is the vault being out of reach. What is wrong with the note itself is in the Outcome
+// and Problems of the result.
+func (u Read) Execute(ctx context.Context, v domain.Vault, path string) (review.PresetNote, error) {
 	out, err := u.readPreset(ctx, v, path)
 	if err != nil {
-		return Contents{}, err
+		return review.PresetNote{}, err
 	}
-	out.Stops, out.StopsToday = u.getStopReasons(out.Settings)
+	out.Stops, out.StopsToday = getStopReasons(out.Settings, u.day, u.now)
 	return out, nil
 }
 
-func (u Presets) readPreset(ctx context.Context, v domain.Vault, path string) (Contents, error) {
-	out := Contents{Path: path, Outcome: "", Type: "", Settings: review.Defaults(), Stops: "", StopsToday: "", Problems: nil, FileStat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}}
+func (u Read) readPreset(ctx context.Context, v domain.Vault, path string) (review.PresetNote, error) {
+	out := review.PresetNote{Path: path, Outcome: "", Type: "", Settings: review.NewDefaultPreset(), Stops: "", StopsToday: "", Problems: nil,
+		FileStat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}}
 
 	reader, err := u.readers.Open(v)
 	if err != nil {
-		return Contents{}, err
+		return review.PresetNote{}, err
 	}
 
 	// The vault reports what is at a path without opening it: a note, a file that
@@ -305,50 +316,50 @@ func (u Presets) readPreset(ctx context.Context, v domain.Vault, path string) (C
 	case target:
 		out.FileStat = ref
 		if ref.Kind != domain.KindNote {
-			out.Outcome = note.NotANote
+			out.Outcome = edit.NotANote
 			return out, nil
 		}
-		if ref.Size > note.MaxBytes {
-			out.Outcome = note.TooLarge
+		if ref.Size > edit.MaxBytes {
+			out.Outcome = edit.TooLarge
 			return out, nil
 		}
 	case errors.Is(err, ports.ErrNotANote):
-		out.Outcome = note.NotANote
+		out.Outcome = edit.NotANote
 		return out, nil
-	case !ports.IsNotExist(err):
-		return Contents{}, fmt.Errorf("look at %s: %w", path, err)
+	case !errors.Is(err, ports.ErrNotExist):
+		return review.PresetNote{}, fmt.Errorf("look at %s: %w", path, err)
 	}
 
 	raw, err := reader.Read(ctx, path)
 	switch {
-	case ports.IsNotExist(err):
-		out.Outcome = note.Missing
+	case errors.Is(err, ports.ErrNotExist):
+		out.Outcome = edit.Missing
 		return out, nil
 	case !target && err == nil:
-		out.Outcome = note.NotANote
+		out.Outcome = edit.NotANote
 		return out, nil
 	case err != nil:
-		return Contents{}, fmt.Errorf("read %s: %w", path, err)
+		return review.PresetNote{}, fmt.Errorf("read %s: %w", path, err)
 	}
 
 	return parsePresetBytes(out, ref, raw)
 }
 
-func parsePresetBytes(out Contents, ref domain.FileStat, raw []byte) (Contents, error) {
+func parsePresetBytes(out review.PresetNote, ref domain.FileStat, raw []byte) (review.PresetNote, error) {
 	if !utf8.Valid(raw) {
-		out.Outcome = note.NotText
+		out.Outcome = edit.NotText
 		return out, nil
 	}
 	if _, err := markdown.Open(raw); errors.Is(err, markdown.ErrUnreadable) {
-		out.Outcome = note.Unreadable
+		out.Outcome = edit.Unreadable
 		return out, nil
 		// gomutants:disable-next-line BRANCH_IF reason="Markdown Open returns only nil or ErrUnreadable."
 	} else if err != nil {
-		return Contents{}, fmt.Errorf("read %s: %w", out.Path, err)
+		return review.PresetNote{}, fmt.Errorf("read %s: %w", out.Path, err)
 	}
 
 	n := markdown.Parse(ref, raw)
-	out.Outcome, out.Type = note.Ok, n.Type
+	out.Outcome, out.Type = edit.Ok, n.Type
 	if n.Type != format.TypePreset {
 		out.Problems = append(out.Problems, out.Path+" is not a preset, and the defaults stand")
 		return out, nil
@@ -357,15 +368,13 @@ func parsePresetBytes(out Contents, ref domain.FileStat, raw []byte) (Contents, 
 	return out, nil
 }
 
-// The frontmatter keys of a preset's settings. A key outside this list belongs
-// to the user and is never written.
+// The frontmatter keys of a preset's settings, beside review.MinutesADayKey and
+// review.RetentionKey. A key outside them belongs to the user and is never written.
 const (
 	goalKey        = "goal"
 	byDateKey      = "by_date"
-	MinutesADayKey = "minutes_a_day"
 	newADayKey     = "new_a_day"
 	reviewsADayKey = "reviews_a_day"
-	RetentionKey   = "retention"
 	learnedKey     = "learned"
 	intervalKey    = "interval"
 	countsKey      = "counts"
@@ -377,10 +386,6 @@ const (
 // ErrNotAPreset is returned for a note whose `type` is not a preset. Nothing is
 // written.
 var ErrNotAPreset = errors.New("this note is not a preset")
-
-// ErrOutOfBounds is a setting outside what it may be. Nothing is written, and
-// the settings are weighed before the file is opened.
-var ErrOutOfBounds = errors.New("this setting is outside what a preset may hold")
 
 // ErrNoPresets is returned by a build that cannot determine which notes of a
 // vault are presets. It neither lists presets nor points a deck at one, and

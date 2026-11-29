@@ -11,8 +11,8 @@ func TestFlushingTwiceAnswersTrueTheSecondTime(t *testing.T) {
 	w := newTestWindow(t, nil)
 	w.open(t, garden())
 
-	first := w.scenarios.Closing.Flush.Execute(t.Context())
-	second := w.scenarios.Closing.Flush.Execute(t.Context())
+	first := w.useCases.Closing.Flush.Execute(t.Context())
+	second := w.useCases.Closing.Flush.Execute(t.Context())
 
 	if !first || !second || w.pages.flushes != 1 {
 		t.Errorf("flushes answered %v and %v after %d requests, want true, true after one", first, second, w.pages.flushes)
@@ -24,12 +24,12 @@ func TestFlushPendingReturnsFalseWhileAPageAsks(t *testing.T) {
 	w.open(t, garden())
 	w.pages.isAsking = true
 
-	if w.scenarios.Closing.Flush.Execute(t.Context()) {
+	if w.useCases.Closing.Flush.Execute(t.Context()) {
 		t.Fatal("the flush ended with a page awaiting an answer")
 	}
 	w.pages.isAsking = false
 
-	if !w.scenarios.Closing.Flush.Execute(t.Context()) {
+	if !w.useCases.Closing.Flush.Execute(t.Context()) {
 		t.Error("the flush after the answer did not end")
 	}
 }
@@ -40,7 +40,7 @@ type closing struct {
 	err  error
 }
 
-func (c closing) Close(context.Context) error {
+func (c closing) close(context.Context) error {
 	c.log.add("closed " + c.name)
 	return c.err
 }
@@ -48,11 +48,11 @@ func (c closing) Close(context.Context) error {
 func TestClosingShutsTheDoorFirstThenStopsThePassesThenClosesResourcesInOrder(t *testing.T) {
 	log := &eventLog{}
 	w := newLoggedWindow(t, log, func(deps *Deps) {
-		deps.Shutdown.Closers = []Closer{closing{log: log, name: "socket"}, closing{log: log, name: "index"}}
+		deps.Shutdown.Closers = []CloseFunc{closing{log: log, name: "socket"}.close, closing{log: log, name: "index"}.close}
 	})
 	w.open(t, garden())
 
-	if err := w.scenarios.Closing.Close.Execute(t.Context()); err != nil {
+	if err := w.useCases.Closing.Close.Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -66,11 +66,11 @@ func TestClosingReportsEveryResourceThatFailedToClose(t *testing.T) {
 	socket, index := errors.New("the socket stays"), errors.New("the index is locked")
 	log := &eventLog{}
 	w := newLoggedWindow(t, log, func(deps *Deps) {
-		deps.Shutdown.Closers = []Closer{closing{log: log, name: "socket", err: socket}, closing{log: log, name: "index", err: index}}
+		deps.Shutdown.Closers = []CloseFunc{closing{log: log, name: "socket", err: socket}.close, closing{log: log, name: "index", err: index}.close}
 	})
 	w.open(t, garden())
 
-	err := w.scenarios.Closing.Close.Execute(t.Context())
+	err := w.useCases.Closing.Close.Execute(t.Context())
 
 	if !errors.Is(err, socket) || !errors.Is(err, index) {
 		t.Errorf("closing returned %v, want both failures", err)

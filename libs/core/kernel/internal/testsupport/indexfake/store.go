@@ -14,11 +14,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Store is the index, in memory, answering every question the way the index
@@ -27,8 +25,8 @@ type Store struct {
 	mu          sync.RWMutex
 	Sources     map[domain.VaultID]map[string]domain.Source
 	Chunks      []Chunk
-	Vectors     map[domain.ChunkID][]vector.Stored
-	Groups      [][]vector.Stored
+	Vectors     map[domain.ChunkID][]vector.StoredVector
+	Groups      [][]vector.StoredVector
 	Extractions map[string]int
 	next        int64
 	Kept        map[string][]byte
@@ -50,7 +48,7 @@ type Chunk struct {
 func NewStore() *Store {
 	return &Store{
 		Sources:     map[domain.VaultID]map[string]domain.Source{},
-		Vectors:     map[domain.ChunkID][]vector.Stored{},
+		Vectors:     map[domain.ChunkID][]vector.StoredVector{},
 		Extractions: map[string]int{},
 	}
 }
@@ -74,7 +72,7 @@ func (s *Store) SaveExtraction(_ context.Context, vaultID domain.VaultID, e doma
 	return nil
 }
 
-func (s *Store) SaveVectors(_ context.Context, vectors []vector.Stored) error {
+func (s *Store) SaveVectors(_ context.Context, vectors []vector.StoredVector) error {
 	if len(vectors) == 0 {
 		return nil
 	}
@@ -117,7 +115,7 @@ func (s *Store) GetFileStats(_ context.Context, vaultID domain.VaultID, kind dom
 
 func (s *Store) GetUnchunkedSources(_ context.Context, vaultID domain.VaultID, kind domain.SourceKind, limit int) ([]string, error) {
 	return s.getPaths(vaultID, kind, limit, func(src domain.Source) bool {
-		return !s.IsCut(vaultID, src.FileStat.Path)
+		return !s.IsCut(vaultID, src.FileStat.Path) && (src.Recipe == "" || src.ContentHash != "")
 	})
 }
 
@@ -127,7 +125,7 @@ func (s *Store) GetSourcesWithOtherRecipe(_ context.Context, vaultID domain.Vaul
 	})
 }
 
-func (s *Store) GetUnembeddedChunks(_ context.Context, vaultID domain.VaultID, recipe string, after vector.ChunkCursor, limit int) ([]domain.Passage, vector.ChunkCursor, error) {
+func (s *Store) GetUnembeddedChunks(_ context.Context, vaultID domain.VaultID, recipe string, after vector.ChunkCursor, limit int) ([]domain.SearchResult, vector.ChunkCursor, error) {
 	if limit <= 0 {
 		return nil, "", fmt.Errorf("a batch needs a positive limit, got %d", limit)
 	}
@@ -137,7 +135,7 @@ func (s *Store) GetUnembeddedChunks(_ context.Context, vaultID domain.VaultID, r
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	var out []domain.Passage
+	var out []domain.SearchResult
 	var lastChunk Chunk
 	for _, c := range s.getOrderedChunks() {
 		if c.Vault != vaultID || c.Parent == 0 || s.hasVector(c.ID, recipe) {
@@ -151,9 +149,9 @@ func (s *Store) GetUnembeddedChunks(_ context.Context, vaultID domain.VaultID, r
 		// The source determines which text its chunks refer to, as the query does:
 		// a chunk of a source with a recognition is read from that recognition and
 		// not from the file.
-		out = append(out, domain.Passage{
-			ChunkID: GetChunkID(c.ID), Source: c.Path, Start: c.Start, Length: c.Length, Location: c.Location,
-			Producer: src.Producer, ContentHash: src.ContentHash, ChunkHash: GetHash(c.Text),
+		out = append(out, domain.SearchResult{
+			ChunkID: GetChunkID(c.ID), Path: c.Path, Start: c.Start, Length: c.Length, PlaceLabel: c.Location,
+			VersionID: src.Producer, FileHash: src.ContentHash, ChunkHash: GetHash(c.Text),
 		})
 		lastChunk = c
 		if len(out) == limit {
@@ -345,7 +343,7 @@ func (s *Store) HasChunk(chunk domain.ChunkID) bool {
 	return false
 }
 
-func (s *Store) GetVectors(c Chunk) []vector.Stored {
+func (s *Store) GetVectors(c Chunk) []vector.StoredVector {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return slices.Clone(s.Vectors[GetChunkID(c.ID)])
@@ -386,10 +384,3 @@ func (s *Store) GetSmallChunks(vaultID domain.VaultID) []Chunk {
 	}
 	return out
 }
-
-var (
-	_ sourceport.SourcesUnder  = (*Store)(nil)
-	_ sourceport.RemovalLookup = (*Store)(nil)
-	_ sourceport.SourceRecords = (*Store)(nil)
-	_ sourceport.SourceBacklog = (*Store)(nil)
-)

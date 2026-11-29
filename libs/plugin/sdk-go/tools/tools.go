@@ -16,10 +16,11 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/jsonschema-go/jsonschema"
+	"google.golang.org/protobuf/proto"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // Effect is what a tool does to the vault. It decides the permission the plugin must hold.
@@ -50,6 +51,9 @@ type Spec struct {
 	// Requires are the permissions the caller must have besides the one of the effect, such as
 	// vault:manage. The host lists and runs the tool only for a caller that has all of them.
 	Requires []string
+	// GetDescription, when set, returns the description each time the host lists the tools; Description is
+	// listed when it fails.
+	GetDescription func(ctx context.Context) (string, error)
 }
 
 // ErrDuplicate is a second tool added under a name.
@@ -58,12 +62,13 @@ var ErrDuplicate = errors.New("a tool of that name is already added")
 // Registry is the tools one plugin offers. It serves PluginToolService.
 type Registry struct {
 	mu    sync.RWMutex
-	tools []registered
+	tools []registration
 }
 
-type registered struct {
-	tool *v1.PluginTool
-	run  func(ctx context.Context, arguments []byte) *v1.ToolResult
+type registration struct {
+	tool           *v1.PluginTool
+	getDescription func(ctx context.Context) (string, error)
+	run            func(ctx context.Context, arguments []byte) *v1.ToolResult
 }
 
 func New() *Registry {
@@ -86,11 +91,12 @@ func Add[In, Out any](r *Registry, spec Spec, run func(ctx context.Context, in I
 	}
 	var output []byte
 	if isStruct(reflect.TypeFor[Out]()) {
-		if output, err = schemaOf(reflect.TypeFor[Out]()); err != nil {
+		if output, err = buildSchema(reflect.TypeFor[Out]()); err != nil {
 			return fmt.Errorf("tool %s: result: %w", spec.Name, err)
 		}
 	}
-	return r.add(registered{
+	return r.add(registration{
+		getDescription: spec.GetDescription,
 		tool: &v1.PluginTool{
 			Name:         spec.Name,
 			Title:        spec.Title,
@@ -115,10 +121,10 @@ func Add[In, Out any](r *Registry, spec Spec, run func(ctx context.Context, in I
 	})
 }
 
-func (r *Registry) add(one registered) error {
+func (r *Registry) add(one registration) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if slices.ContainsFunc(r.tools, func(reg registered) bool { return reg.tool.GetName() == one.tool.GetName() }) {
+	if slices.ContainsFunc(r.tools, func(reg registration) bool { return reg.tool.GetName() == one.tool.GetName() }) {
 		return fmt.Errorf("%w: %s", ErrDuplicate, one.tool.GetName())
 	}
 	r.tools = append(r.tools, one)
@@ -127,7 +133,7 @@ func (r *Registry) add(one registered) error {
 
 // Mount registers the registry as PluginToolService on s.
 func (r *Registry) Mount(s *server.Server) {
-	s.Register(numenv1connect.NewPluginToolServiceHandler(registryHandler{registry: r}, s.HandlerOptions()...))
+	s.RegisterAuthenticated(numenv1connect.NewPluginToolServiceHandler(registryHandler{registry: r}))
 }
 
 // registryHandler serves a Registry as PluginToolService.
@@ -139,16 +145,20 @@ type registryHandler struct {
 
 // ListTools lists the tools in the order they were added.
 func (h registryHandler) ListTools(
-	context.Context, *connect.Request[v1.ListToolsRequest],
+	ctx context.Context, _ *connect.Request[v1.ListToolsRequest],
 ) (*connect.Response[v1.ListToolsResponse], error) {
-	r := h.registry
+	return connect.NewResponse(h.registry.getListing(ctx)), nil
+}
+
+func (r *Registry) getListing(ctx context.Context) *v1.ListToolsResponse {
 	r.mu.RLock()
-	defer r.mu.RUnlock()
-	items := make([]*v1.PluginTool, 0, len(r.tools))
-	for _, one := range r.tools {
-		items = append(items, one.tool)
+	kept := slices.Clone(r.tools)
+	r.mu.RUnlock()
+	items := make([]*v1.PluginTool, 0, len(kept))
+	for _, one := range kept {
+		items = append(items, one.describe(ctx))
 	}
-	return connect.NewResponse(&v1.ListToolsResponse{Tools: items}), nil
+	return &v1.ListToolsResponse{Tools: items}
 }
 
 // CallTool runs the tool named. A name nothing was added under, and arguments that are no JSON
@@ -158,17 +168,17 @@ func (h registryHandler) CallTool(
 ) (*connect.Response[v1.CallToolResponse], error) {
 	r := h.registry
 	r.mu.RLock()
-	index := slices.IndexFunc(r.tools, func(reg registered) bool { return reg.tool.GetName() == req.Msg.GetName() })
-	var one registered
+	index := slices.IndexFunc(r.tools, func(reg registration) bool { return reg.tool.GetName() == req.Msg.GetName() })
+	var one registration
 	if index >= 0 {
 		one = r.tools[index]
 	}
 	r.mu.RUnlock()
 	if index < 0 {
-		return connect.NewResponse(&v1.CallToolResponse{Error: v1.ToolErrorCode_TOOL_ERROR_CODE_UNKNOWN_TOOL}), nil
+		return connect.NewResponse(&v1.CallToolResponse{Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND}), nil
 	}
 	if arguments := req.Msg.GetArguments(); len(arguments) > 0 && !isObject(arguments) {
-		return connect.NewResponse(&v1.CallToolResponse{Error: v1.ToolErrorCode_TOOL_ERROR_CODE_BAD_ARGUMENTS}), nil
+		return connect.NewResponse(&v1.CallToolResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID}), nil
 	}
 	ctx = context.WithValue(ctx, callContextKey{}, req.Msg.GetContext())
 	ctx = context.WithValue(ctx, vaultKey{}, req.Msg.GetVaultId())
@@ -223,7 +233,7 @@ func createSchema(t reflect.Type) (*jsonschema.Schema, error) {
 	return schema, nil
 }
 
-func schemaOf(t reflect.Type) ([]byte, error) {
+func buildSchema(t reflect.Type) ([]byte, error) {
 	schema, err := createSchema(t)
 	if err != nil {
 		return nil, err
@@ -242,11 +252,10 @@ func writeResult(out any) *v1.ToolResult {
 	return &v1.ToolResult{Text: string(encoded)}
 }
 
-func (r *Registry) ListTools(ctx context.Context) (Listing, error) {
+func (r *Registry) ListTools(ctx context.Context) (ToolList, error) {
 	res, err := registryHandler{registry: r}.ListTools(ctx, connect.NewRequest(&v1.ListToolsRequest{}))
-	// gomutants:disable-next-line reason="the error branch runs only when the call fails, and no test makes it fail"
 	if err != nil {
-		return Listing{}, err
+		return ToolList{}, err
 	}
 	return readListing(res.Msg), nil
 }
@@ -262,4 +271,17 @@ func (r *Registry) InvokeTool(ctx context.Context, call Call) (*CallResponse, er
 		return nil, err
 	}
 	return readCallResponse(res.Msg), nil
+}
+
+func (one registration) describe(ctx context.Context) *v1.PluginTool {
+	if one.getDescription == nil {
+		return one.tool
+	}
+	description, err := one.getDescription(ctx)
+	if err != nil {
+		return one.tool
+	}
+	tool := proto.CloneOf(one.tool)
+	tool.Description = description
+	return tool
 }

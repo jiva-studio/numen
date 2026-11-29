@@ -12,15 +12,13 @@ import (
 	"os/signal"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
 
-	"connectrpc.com/connect"
-
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/logs"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // tokenVar names the variable holding the token the host authenticates with.
@@ -46,7 +44,6 @@ func readFlagPort() int {
 		return 0
 	}
 	port, err := strconv.Atoi(f.Value.String())
-	// gomutants:disable-next-line reason="the error branch runs only when the call fails, and no test makes it fail"
 	if err != nil {
 		return 0
 	}
@@ -55,7 +52,6 @@ func readFlagPort() int {
 
 func readEnvPort() int {
 	port, err := strconv.Atoi(os.Getenv(hostcall.PluginPortEnv))
-	// gomutants:disable-next-line reason="the error branch runs only when the call fails, and no test makes it fail"
 	if err != nil {
 		return 0
 	}
@@ -69,6 +65,7 @@ type Option func(*Server)
 type Server struct {
 	port              int
 	token             string
+	getHostEndpoint   func() (hostcall.Endpoint, error)
 	stdout            io.Writer
 	stdin             io.Reader
 	signals           []os.Signal
@@ -80,29 +77,30 @@ type Server struct {
 	closers   []func() error
 	closeErr  error
 
-	lifecycle   *LifecycleServer
-	interceptor *AuthInterceptor
-	mux         *http.ServeMux
-	listener    net.Listener
-	actualPort  int
-	listeners   []listenerPort
+	lifecycle  *LifecycleServer
+	mux        *http.ServeMux
+	listener   net.Listener
+	actualPort int
+	listeners  []listenerPort
 }
 
 // New constructs a plugin server using command flags, environment variables, and options.
 func New(opts ...Option) *Server {
 	port := parseDefaultFlags()
-	return newServer(port, "", opts, false)
+	return newServer(port, os.Getenv(tokenVar), opts, false)
 }
 
-// NewLinkedHandler returns the handler a host that links the plugin into its own process serves it
-// through: a server with the services mount registers on it, which authenticates with the token
-// vars holds under NUMEN_PLUGIN_TOKEN and reads no flag.
+// NewLinkedHandler returns the handler of a server that is not run as a process, for a host that links the
+// plugin into its own binary and for servertest.NewHandler: a server with the services mount registers on it,
+// which authenticates with the token vars holds under NUMEN_PLUGIN_TOKEN and reads no flag.
 func NewLinkedHandler(vars map[string]string, mount func(*Server) error) (http.Handler, error) {
 	token := vars[tokenVar]
 	if token == "" {
 		return nil, errors.New("empty auth token")
 	}
 	s := newServer(0, token, nil, true)
+	endpoint, endpointErr := hostcall.ReadVars(vars)
+	s.getHostEndpoint = func() (hostcall.Endpoint, error) { return endpoint, endpointErr }
 	if err := mount(s); err != nil {
 		return nil, errors.Join(err, s.Close())
 	}
@@ -126,6 +124,14 @@ func run(errOut io.Writer, mount func(*Server) error, opts ...Option) int {
 	if err == nil {
 		return 0
 	}
+	if logClient, logErr := logs.NewClientFromEnv(); logErr == nil {
+		if writeLogErr := logClient.Write(context.Background(), logs.Entry{
+			Level:   logs.Error,
+			Message: err.Error(),
+		}); writeLogErr != nil {
+			err = errors.Join(err, writeLogErr)
+		}
+	}
 	if _, writeErr := fmt.Fprintf(errOut, "server error: %v\n", err); writeErr != nil {
 		return 2
 	}
@@ -136,6 +142,7 @@ func newServer(port int, token string, opts []Option, linked bool) *Server {
 	s := &Server{
 		port:              port,
 		token:             token,
+		getHostEndpoint:   hostcall.ReadEnv,
 		stdout:            os.Stdout,
 		stdin:             os.Stdin,
 		signals:           []os.Signal{os.Interrupt, syscall.SIGTERM},
@@ -147,24 +154,29 @@ func newServer(port int, token string, opts []Option, linked bool) *Server {
 		opt(s)
 	}
 
-	s.interceptor = NewAuthInterceptor(s.token)
 	var lifecycleOpts []LifecycleOption
 	if linked {
 		lifecycleOpts = append(lifecycleOpts, WithLifecycleShutdown(s.Close))
 	}
 	s.lifecycle = NewLifecycleServer(make(chan struct{}), lifecycleOpts...)
 
-	s.Register(numenv1connect.NewPluginLifecycleServiceHandler(lifecycleHandler{state: s.lifecycle}, s.HandlerOptions()...))
+	s.RegisterAuthenticated(numenv1connect.NewPluginLifecycleServiceHandler(lifecycleHandler{state: s.lifecycle}))
 	if s.onEvent != nil {
-		s.Register(numenv1connect.NewPluginEventServiceHandler(eventServer{handle: s.onEvent}, s.HandlerOptions()...))
+		s.RegisterAuthenticated(numenv1connect.NewPluginEventServiceHandler(eventServer{handle: s.onEvent}))
 	}
 
 	return s
 }
 
-// OnClose adds what Close runs. A server that serves on a port runs it when Serve returns; a linked
+// GetHostEndpoint returns the address and credentials for callbacks to the host.
+// A linked server receives them at registration. A plugin process reads its launch environment.
+func (s *Server) GetHostEndpoint() (hostcall.Endpoint, error) {
+	return s.getHostEndpoint()
+}
+
+// AddCloser adds what Close runs. A server that serves on a port runs it when Serve returns; a linked
 // server runs it when the host shuts the plugin down.
-func (s *Server) OnClose(fn func() error) {
+func (s *Server) AddCloser(fn func() error) {
 	s.closers = append(s.closers, fn)
 }
 
@@ -179,9 +191,15 @@ func (s *Server) Close() error {
 	return s.closeErr
 }
 
-// Register mounts a service handler on the server multiplexer.
+// Register mounts a handler on the server multiplexer as it is: the handler checks the token itself, or
+// serves a path that carries none.
 func (s *Server) Register(pattern string, handler http.Handler) {
 	s.mux.Handle(pattern, handler)
+}
+
+// RegisterAuthenticated mounts a handler that answers 401 to a request without the token of the host.
+func (s *Server) RegisterAuthenticated(pattern string, handler http.Handler) {
+	s.mux.Handle(pattern, RequireToken(s.token, handler))
 }
 
 // RoutePrefix is where the host forwards the plugin route: a window's GET of /plugin/<id>/<rest>
@@ -191,16 +209,7 @@ const RoutePrefix = "/plugin/"
 // RegisterRoute mounts handler for GET and HEAD requests at RoutePrefix+pattern, a pattern of
 // http.ServeMux such as "pages/{page}". A request without the host's token is answered 401.
 func (s *Server) RegisterRoute(pattern string, handler http.Handler) {
-	s.mux.Handle(http.MethodGet+" "+RoutePrefix+pattern, s.interceptor.RequireToken(handler))
-}
-
-// HandlerOptions returns Connect-RPC options enforcing server authentication.
-func (s *Server) HandlerOptions() []connect.HandlerOption {
-	return []connect.HandlerOption{connect.WithInterceptors(s.interceptor)}
-}
-
-func (s *Server) AuthInterceptor() connect.Interceptor {
-	return s.interceptor
+	s.RegisterAuthenticated(http.MethodGet+" "+RoutePrefix+pattern, handler)
 }
 
 // Lifecycle returns the lifecycle handler.
@@ -264,8 +273,8 @@ func (s *Server) ServeContext(ctx context.Context) (err error) {
 		err = errors.Join(err, s.Close())
 	}()
 
-	if err := s.authenticate(); err != nil {
-		return err
+	if s.token == "" {
+		return errors.New("empty auth token")
 	}
 	if _, err := s.listen(ctx); err != nil {
 		return err
@@ -344,7 +353,6 @@ func waitForStop(
 }
 
 func serveHTTP(httpSrv *http.Server, listener net.Listener, errs chan<- error) {
-	// gomutants:disable-next-line reason="the error branch runs only when the call fails, and no test makes it fail"
 	if err := httpSrv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		errs <- err
 	}
@@ -354,24 +362,6 @@ func serveHTTP(httpSrv *http.Server, listener net.Listener, errs chan<- error) {
 func (s *Server) closeListener() error {
 	if err := s.listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
 		return fmt.Errorf("close listener: %w", err)
-	}
-	return nil
-}
-
-func (s *Server) authenticate() error {
-	if s.token == "" && s.stdin != nil {
-		line, err := readTokenLine(s.stdin)
-		if err != nil {
-			return fmt.Errorf("read auth token: %w", err)
-		}
-		s.token = line
-		s.interceptor.SetToken(s.token)
-	}
-	if s.token == "" {
-		return errors.New("empty auth token")
-	}
-	if err := os.Setenv(tokenVar, s.token); err != nil {
-		return fmt.Errorf("set %s: %w", tokenVar, err)
 	}
 	return nil
 }
@@ -402,25 +392,4 @@ func (s *Server) watchStdin() <-chan struct{} {
 		}
 	}()
 	return stdinEOF
-}
-
-func readTokenLine(r io.Reader) (string, error) {
-	var buf []byte
-	b := make([]byte, 1)
-	for {
-		n, err := r.Read(b)
-		if n > 0 {
-			if b[0] == '\n' {
-				break
-			}
-			buf = append(buf, b[0])
-		}
-		if err != nil {
-			if errors.Is(err, io.EOF) {
-				break
-			}
-			return "", err
-		}
-	}
-	return strings.TrimSpace(string(buf)), nil
 }

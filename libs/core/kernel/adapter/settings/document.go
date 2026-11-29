@@ -17,40 +17,52 @@ import (
 // `v` and the owners of settings: `app` holds the settings of the shell, and every other key is the
 // id of a plugin with the settings of that plugin below it.
 type File struct {
-	Version     int
+	Header      settings.Header
 	Appearance  Appearance  `json:"appearance"`
 	Titles      Titles      `json:"naming"`
+	Editor      Editor      `json:"editor"`
 	Performance Performance `json:"performance"`
+	Search      Search      `json:"search"`
+	Texts       Texts
 	Plugins     map[string]map[string]any
 	Connections []connection.Connection
-	Notices     []string
 }
 
 // appObject is the object of the owner app as the file lays it out.
 type appObject struct {
-	Appearance  Appearance  `json:"appearance"`
-	Titles      Titles      `json:"naming"`
-	Performance Performance `json:"performance"`
+	Appearance  Appearance       `json:"appearance"`
+	Titles      Titles           `json:"naming"`
+	Editor      Editor           `json:"editor"`
+	Performance Performance      `json:"performance"`
+	Search      *Search          `json:"search"`
+	Logging     *LoggingSettings `json:"logging"`
+	Keys        *Keys            `json:"keys"`
+	Vaults      *Vaults          `json:"vaults"`
 }
 
 // appSections are the sections of the owner app that a read fills in place, so that a section the
 // file leaves out keeps the value it had.
 type appSections struct {
-	Appearance  *Appearance  `json:"appearance"`
-	Titles      *Titles      `json:"naming"`
-	Performance *Performance `json:"performance"`
+	Appearance  *Appearance      `json:"appearance"`
+	Titles      *Titles          `json:"naming"`
+	Editor      *Editor          `json:"editor"`
+	Performance *Performance     `json:"performance"`
+	Search      *Search          `json:"search"`
+	Logging     *LoggingSettings `json:"logging"`
+	Keys        *Keys            `json:"keys"`
+	Vaults      *Vaults          `json:"vaults"`
 }
 
 const keyVersion = "v"
 
 // GetVersion returns a pointer to the file format version.
-func (f *File) GetVersion() *int { return &f.Version }
+func (f *File) GetVersion() *int { return &f.Header.Version }
 
 // GetAppearance returns a pointer to the appearance section.
 func (f *File) GetAppearance() *Appearance { return &f.Appearance }
 
 // AddNotice records one line about the file's contents, shown to the user.
-func (f *File) AddNotice(notice string) { f.Notices = append(f.Notices, notice) }
+func (f *File) AddNotice(notice string) { f.Header.Notices = append(f.Header.Notices, notice) }
 
 // Sync is whether a note's title and its filename are kept as one name.
 func (f *File) Sync() bool { return f.Titles.Sync() }
@@ -72,8 +84,11 @@ func (f *File) MarshalJSON() ([]byte, error) {
 		key   string
 		value any
 	}{
-		{keyVersion, f.Version},
-		{settings.AppOwner, appObject{f.Appearance, f.Titles, f.Performance}},
+		{keyVersion, f.Header.Version},
+		{settings.AppOwner, appObject{
+			f.Appearance, f.Titles, f.Editor, f.Performance, &f.Search,
+			&LoggingSettings{f.Texts[keyLogLevel]}, &Keys{f.Texts[keyCredentialsFile]}, &Vaults{f.Texts[keyVaultsFolder]},
+		}},
 	}
 	if len(f.Connections) > 0 {
 		members = append(members, struct {
@@ -119,7 +134,7 @@ func (f *File) UnmarshalJSON(raw []byte) error {
 	for _, key := range slices.Sorted(maps.Keys(root)) {
 		switch key {
 		case keyVersion:
-			if err := json.Unmarshal(root[key], &f.Version); err != nil {
+			if err := json.Unmarshal(root[key], &f.Header.Version); err != nil {
 				return err
 			}
 		case settings.AppOwner:
@@ -153,7 +168,7 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 		if !found || value == nil {
 			continue
 		}
-		if err := checkValue(declared, nil, value); err != nil {
+		if err := settings.CheckDeclared(declared, nil, value); err != nil {
 			f.AddNotice(fmt.Sprintf("numen.json: %q: %v; the value is ignored", settings.AppOwner+"."+declared.Key, err))
 			continue
 		}
@@ -167,8 +182,11 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 	if err != nil {
 		return false, err
 	}
-	sections := appSections{&f.Appearance, &f.Titles, &f.Performance}
-	return hasInterfaceScale, json.Unmarshal(content, &sections)
+	logging, keys, vaults := LoggingSettings{f.Texts[keyLogLevel]}, Keys{f.Texts[keyCredentialsFile]}, Vaults{f.Texts[keyVaultsFolder]}
+	sections := appSections{&f.Appearance, &f.Titles, &f.Editor, &f.Performance, &f.Search, &logging, &keys, &vaults}
+	err = json.Unmarshal(content, &sections)
+	f.Texts = Texts{keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder}
+	return hasInterfaceScale, err
 }
 
 func decodeObject(raw json.RawMessage) (map[string]any, bool) {
@@ -259,10 +277,13 @@ func storePath(object map[string]any, path []string, value any) {
 // declaration of the shell gives.
 func DefaultFile() File {
 	return File{
-		Version:     DefaultVersion,
+		Header:      settings.Header{Version: DefaultVersion},
 		Appearance:  DefaultAppearance(),
 		Titles:      DefaultTitles(),
+		Editor:      DefaultEditor(),
 		Performance: DefaultPerformance(),
+		Search:      DefaultSearch(),
+		Texts:       DefaultTexts(),
 		Plugins:     map[string]map[string]any{},
 	}
 }

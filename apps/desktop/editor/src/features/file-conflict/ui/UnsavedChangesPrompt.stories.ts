@@ -5,6 +5,7 @@
  * how a name too long for the row affects the three actions is browser
  * behavior.
  */
+import { getVisibleFraction } from '@numen/ui/testing'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import UnsavedChangesPrompt from './UnsavedChangesPrompt.vue'
@@ -24,14 +25,14 @@ const conflict = (path: string): ConflictPrompt => ({
   note: path,
   keep: fn(() => Promise.resolve()),
   take: fn(() => Promise.resolve()),
-  later: fn(),
+  defer: fn(),
 })
 
 const meta = {
   title: 'Window/Unsaved Changes',
   component: UnsavedChangesPrompt,
   parameters: { layout: 'fullscreen' },
-  args: { called: (path: string) => path.split('/').pop() ?? path, words: WORDS },
+  args: { getNoteTitle: (path: string) => path.split('/').pop() ?? path, words: WORDS },
 } satisfies Meta<typeof UnsavedChangesPrompt>
 
 export default meta
@@ -52,10 +53,7 @@ export const TwoNotes: Story = {
     await expect(notes(canvasElement)).toHaveLength(2)
     await expect(getAnswers(canvasElement)).toHaveLength(6)
 
-    // It overlays the work, at the bottom of the window and inside it.
-    const box = response!.getBoundingClientRect()
-    await expect(box.bottom).toBeLessThanOrEqual(window.innerHeight)
-    await expect(box.right).toBeLessThanOrEqual(window.innerWidth)
+    await expect(await getVisibleFraction(response!)).toBe(1)
   },
 }
 

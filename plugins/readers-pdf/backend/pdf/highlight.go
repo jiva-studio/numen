@@ -36,10 +36,10 @@ const (
 	wordGap  = 0.25
 )
 
-// Highlights returns the locations of the words of some pages of the document: one box per word, at the offset in Text where that word begins.
+// FindHighlights returns the locations of the words of some pages of the document: one box per word, at the offset in Text where that word begins.
 // Pages are given by index and only those are read. The boxes are returned in ascending offset order.
 // A page whose text layer is empty yields no boxes, and a scan yields none at all.
-func (b *Book) Highlights(workers *Workers, raw []byte, pages []int) (boxes []HighlightBox, err error) {
+func (b *Book) FindHighlights(workers *Workers, raw []byte, pages []int) (boxes []HighlightBox, err error) {
 	wanted := getOrderedPages(pages, len(b.Pages))
 	// gomutants:disable-next-line INTEGER_DECREMENT,BRANCH_IF reason="empty page selection returns immediately without opening a worker"
 	if len(wanted) == 0 {
@@ -54,7 +54,7 @@ func (b *Book) Highlights(workers *Workers, raw []byte, pages []int) (boxes []Hi
 	defer func() { err = errors.Join(err, doc.Close()) }()
 
 	for _, page := range wanted {
-		boxes = append(boxes, doc.words(page, b.Pages[page].Offset)...)
+		boxes = append(boxes, doc.findWordBoxes(page, b.Pages[page].Offset)...)
 	}
 	return boxes, nil
 }
@@ -73,7 +73,7 @@ func getOrderedPages(pages []int, most int) []int {
 	return out
 }
 
-func (d *document) words(index, offset int) []HighlightBox {
+func (d *document) findWordBoxes(index, offset int) []HighlightBox {
 	page := requests.Page{ByIndex: &requests.PageByIndex{Document: d.ref, Index: index}, ByReference: nil}
 	sheet, ok := getSheet(pdfiumMeasurer{worker: d.worker}, page)
 	// gomutants:disable-next-line BRANCH_IF reason="words aborts when page sheet cannot be retrieved"
@@ -101,7 +101,7 @@ func (d *document) words(index, offset int) []HighlightBox {
 	}
 
 	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="wordReading initializes word bounding box and counters to zero"
-	collector := &wordReading{sheet: sheet, index: index, boxes: nil, word: responses.CharPosition{Left: 0, Right: 0, Top: 0, Bottom: 0}, start: 0, length: 0}
+	collector := &wordCursor{sheet: sheet, index: index, boxes: nil, word: responses.CharPosition{Left: 0, Right: 0, Top: 0, Bottom: 0}, start: 0, length: 0}
 	pos := offset
 	for _, char := range read.Chars {
 		text := char.Text
@@ -116,10 +116,10 @@ func (d *document) words(index, offset int) []HighlightBox {
 	return collector.boxes
 }
 
-// wordReading is the words of a page read character by character: the boxes
+// wordCursor is the words of a page read character by character: the boxes
 // done, and the word being read, with where it covers the page, where it begins
 // in the text, and how far it has got.
-type wordReading struct {
+type wordCursor struct {
 	sheet  pageGeometry
 	index  int
 	boxes  []HighlightBox
@@ -128,7 +128,7 @@ type wordReading struct {
 	length int
 }
 
-func (r *wordReading) add(pos, size int, mark responses.CharPosition, isSpace bool) {
+func (r *wordCursor) add(pos, size int, mark responses.CharPosition, isSpace bool) {
 	if isSpace || mark.Right <= mark.Left || mark.Top <= mark.Bottom {
 		r.finish()
 		return
@@ -145,7 +145,7 @@ func (r *wordReading) add(pos, size int, mark responses.CharPosition, isSpace bo
 	r.length += size
 }
 
-func (r *wordReading) finish() {
+func (r *wordCursor) finish() {
 	if r.length > 0 {
 		r.boxes = append(r.boxes, r.sheet.getWordBox(r.index, r.start, r.length, r.word))
 	}

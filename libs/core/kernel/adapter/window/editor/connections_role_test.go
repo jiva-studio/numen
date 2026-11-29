@@ -6,7 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
 func TestAConnectionRoleFillsTheRecordsThatCarryNone(t *testing.T) {
@@ -20,7 +20,7 @@ func TestAConnectionRoleFillsTheRecordsThatCarryNone(t *testing.T) {
 			SecondSide: &v1.ConnectionSide{Label: "measures"},
 		},
 	}))
-	if err != nil || saved.Msg.Error != nil || saved.Msg.GetIsInvalid() {
+	if err != nil || saved.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || saved.Msg.GetIsInvalid() {
 		t.Fatalf("answer = %v (%v)", saved.Msg, err)
 	}
 

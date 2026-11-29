@@ -40,7 +40,7 @@ func newService(t *testing.T, sources ...catalog.Source) *catalog.Service {
 	return service
 }
 
-func list(t *testing.T, service *catalog.Service) catalog.Listing {
+func list(t *testing.T, service *catalog.Service) catalog.EntryList {
 	t.Helper()
 	listing, err := service.List(t.Context())
 	if err != nil {
@@ -49,7 +49,7 @@ func list(t *testing.T, service *catalog.Service) catalog.Listing {
 	return listing
 }
 
-func find(listing catalog.Listing, id string) (catalog.Entry, bool) {
+func find(listing catalog.EntryList, id string) (catalog.Entry, bool) {
 	for _, one := range listing.Entries {
 		if one.ID == id {
 			return one, true
@@ -150,10 +150,10 @@ func TestACanceledContextStopsTheListing(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	_, err := newService(t, catalogtest.NewFakeSource("local")).List(ctx)
+	listing, err := newService(t, catalogtest.NewFakeSource("local")).List(ctx)
 
-	if !errors.Is(err, context.Canceled) {
-		t.Errorf("error = %v, want context.Canceled", err)
+	if !errors.Is(err, context.Canceled) || len(listing.Errors) != 0 {
+		t.Errorf("error = %v, listing errors = %v; want context.Canceled with no source error", err, listing.Errors)
 	}
 }
 
@@ -261,7 +261,7 @@ func TestAPluginOnDiskIsNotInstalledAgain(t *testing.T) {
 func TestTheFakeSourceSatisfiesTheSourceContract(t *testing.T) {
 	catalogtest.RunSourceContract(t, func(_ *testing.T, entries []catalog.Entry) catalog.Source {
 		return catalogtest.NewFakeSource("fake", entries...)
-	}, append(catalogtest.OnDiskEntries(), catalogtest.AvailableEntries()...))
+	}, append(catalogtest.ListOnDiskEntries(), catalogtest.ListAvailableEntries()...))
 }
 
 func TestAnEntryCarriesTheWarningsOfItsManifest(t *testing.T) {
@@ -273,4 +273,17 @@ func TestAnEntryCarriesTheWarningsOfItsManifest(t *testing.T) {
 	if len(got.Warnings) != 1 || got.Warnings[0] != `unknown key "unrelated"` {
 		t.Errorf("warnings = %q, want the warning of the manifest", got.Warnings)
 	}
+}
+
+func TestTheCatalogRejectsAnInvalidDeclaredProtocol(t *testing.T) {
+	plugin := entry("org.example.invalid", "1.0.0", catalog.StateAvailable)
+	plugin.Requirements.Protocol = -1
+	service := newService(t, catalogtest.NewFakeSource("remote", plugin))
+
+	listed, _ := find(list(t, service), plugin.ID)
+	if listed.Incompatibility == nil || listed.Incompatibility.Reason != manifest.ReasonProtocol {
+		t.Errorf("listed plugin incompatibility = %v, want protocol", listed.Incompatibility)
+	}
+	_, err := service.PrepareInstall(t.Context(), plugin.ID)
+	assertRefusal(t, err, manifest.ReasonProtocol)
 }

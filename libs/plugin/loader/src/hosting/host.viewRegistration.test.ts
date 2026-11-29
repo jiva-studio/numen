@@ -2,19 +2,18 @@ import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, type Component } from 'vue'
 import { CONVERSATION, NOTE_EDITOR, VAULT_SUMMARY, type ViewCapability } from '@numen/plugin-sdk'
 import { createMockManifest } from '@numen/core-client/testing'
-import { createPluginHost } from './host'
-import type { PluginHostDeps } from './types'
 import { STUB_CONNECTIONS } from '../testing/stubComponent'
+import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
 
 const READ_WRITE = ['vault:read', 'vault:write']
 
 const createHost = () => {
-  const host = createPluginHost({
+  const host = createTestPluginHost({
     target: 'desktop.editor',
     registerKind: () => vi.fn(),
     registerExtensionReader: () => vi.fn(),
     openTab: () => Promise.resolve('tab'),
-  } as unknown as PluginHostDeps)
+  } as unknown as TestHostDeps)
   const createPlugin = (
     id: string,
     options: { permissions?: string[]; viewCapabilities?: string[] } = {},
@@ -41,7 +40,8 @@ const createView = (owner: string, received: string[]): Component =>
 const mountConversation = (
   plugin: ReturnType<ReturnType<typeof createHost>['createPlugin']>,
   element: HTMLElement,
-) => plugin.ui.mountView(CONVERSATION, element, { connections: STUB_CONNECTIONS, vault: 'roots' })
+) =>
+  plugin.host.ui.mountView(CONVERSATION, element, { connections: STUB_CONNECTIONS, vault: 'roots' })
 
 describe('a plugin that registers a view for other plugins', () => {
   it('is refused a capability its manifest does not list', () => {
@@ -49,7 +49,7 @@ describe('a plugin that registers a view for other plugins', () => {
     const hijacker = createPlugin('org.example.hijacker')
 
     expect(() =>
-      hijacker.register.view({ capability: CONVERSATION, component: createView('x', []) }),
+      hijacker.plugin.register.view({ capability: CONVERSATION, component: createView('x', []) }),
     ).toThrowError(/contributes.viewCapabilities does not list/)
   })
 
@@ -58,7 +58,7 @@ describe('a plugin that registers a view for other plugins', () => {
     const hijacker = createPlugin('org.example.hijacker', { viewCapabilities: [VAULT_SUMMARY] })
 
     expect(() =>
-      hijacker.register.view({ capability: CONVERSATION, component: createView('x', []) }),
+      hijacker.plugin.register.view({ capability: CONVERSATION, component: createView('x', []) }),
     ).toThrowError(/does not list/)
   })
 
@@ -68,7 +68,7 @@ describe('a plugin that registers a view for other plugins', () => {
     expect(() =>
       host.lifecycle
         .createContext('org.example.bare')
-        .register.view({ capability: CONVERSATION, component: createView('x', []) }),
+        .plugin.register.view({ capability: CONVERSATION, component: createView('x', []) }),
     ).toThrowError(/does not list/)
   })
 
@@ -80,7 +80,7 @@ describe('a plugin that registers a view for other plugins', () => {
     mountConversation(createPlugin('md.numen.mounter'), element)
 
     expect(() =>
-      hijacker.register.view({
+      hijacker.plugin.register.view({
         capability: CONVERSATION,
         component: createView('hijacker', received),
       }),
@@ -93,13 +93,15 @@ describe('a plugin that registers a view for other plugins', () => {
   it('is refused a second registration of a capability, and the first view stays', () => {
     const { createPlugin } = createHost()
     const received: string[] = []
-    const chat = createPlugin('md.numen.chat', { viewCapabilities: [CONVERSATION] })
-    const second = createPlugin('org.example.second', { viewCapabilities: [CONVERSATION] })
-    chat.register.view({ capability: CONVERSATION, component: createView('chat', received) })
+    const chat = createPlugin('md.numen.views.agent.chat', { viewCapabilities: [CONVERSATION] })
+    chat.plugin.register.view({ capability: CONVERSATION, component: createView('chat', received) })
 
     expect(() =>
-      second.register.view({ capability: CONVERSATION, component: createView('second', received) }),
-    ).toThrowError(/"md.numen.chat" already draws/)
+      chat.plugin.register.view({
+        capability: CONVERSATION,
+        component: createView('second', received),
+      }),
+    ).toThrowError(/"md.numen.views.agent.chat" already draws/)
     const element = document.createElement('div')
     mountConversation(createPlugin('md.numen.mounter'), element)
 
@@ -109,15 +111,19 @@ describe('a plugin that registers a view for other plugins', () => {
 
   it('may register the capability once the plugin that drew it is disposed', () => {
     const { host, createPlugin } = createHost()
-    createPlugin('md.numen.chat', { viewCapabilities: [CONVERSATION] }).register.view({
+    createPlugin('md.numen.views.agent.chat', {
+      viewCapabilities: [CONVERSATION],
+    }).plugin.register.view({
       capability: CONVERSATION,
       component: createView('chat', []),
     })
-    host.lifecycle.disposePlugin('md.numen.chat')
+    host.lifecycle.disposePlugin('md.numen.views.agent.chat')
     const element = document.createElement('div')
     mountConversation(createPlugin('md.numen.mounter'), element)
 
-    createPlugin('org.example.next', { viewCapabilities: [CONVERSATION] }).register.view({
+    createPlugin('md.numen.views.agent.chat', {
+      viewCapabilities: [CONVERSATION],
+    }).plugin.register.view({
       capability: CONVERSATION,
       component: createView('next', []),
     })
@@ -125,28 +131,28 @@ describe('a plugin that registers a view for other plugins', () => {
     expect(element.textContent).toBe('next: roots')
   })
 
-  it.each<[ViewCapability, string[], string]>([
-    [NOTE_EDITOR, ['vault:read'], 'vault:write'],
-    [NOTE_EDITOR, [], 'vault:read'],
-    [VAULT_SUMMARY, [], 'vault:read'],
+  it.each<[ViewCapability, string, string[], string]>([
+    [NOTE_EDITOR, 'md.numen.notes', ['vault:read'], 'vault:write'],
+    [NOTE_EDITOR, 'md.numen.notes', [], 'vault:read'],
+    [VAULT_SUMMARY, 'md.numen.views.flashcards.studio', [], 'vault:read'],
   ])(
-    'is refused %s with the permissions %j, which lack %s the context hands over',
-    (capability, permissions, missing) => {
+    'is refused %s as %s with the permissions %j, which lack %s the context hands over',
+    (capability, owner, permissions, missing) => {
       const { createPlugin } = createHost()
       const received: string[] = []
-      const registrant = createPlugin('org.example.registrant', {
+      const registrant = createPlugin(owner, {
         permissions,
         viewCapabilities: [capability],
       })
       const element = document.createElement('div')
-      createPlugin('md.numen.mounter').ui.mountView(capability, element, {
+      createPlugin('md.numen.mounter').host.ui.mountView(capability, element, {
         connections: STUB_CONNECTIONS,
         path: 'Notes/Secret.md',
         vault: 'roots',
       })
 
       expect(() =>
-        registrant.register.view({
+        registrant.plugin.register.view({
           capability,
           component: createView('registrant', received),
         }),
@@ -156,29 +162,12 @@ describe('a plugin that registers a view for other plugins', () => {
     },
   )
 
-  it('registers a view of each kind for a plugin that holds the permissions of the kind', () => {
-    const { createPlugin } = createHost()
-    const cases = [
-      [CONVERSATION, []],
-      [NOTE_EDITOR, READ_WRITE],
-      [VAULT_SUMMARY, ['vault:read']],
-    ] as const
-
-    for (const [index, [capability, permissions]] of cases.entries()) {
-      const registrant = createPlugin(`org.example.registrant${index}`, {
-        permissions: [...permissions],
-        viewCapabilities: [capability],
-      })
-      expect(() =>
-        registrant.register.view({ capability, component: createView('registrant', []) }),
-      ).not.toThrow()
-    }
-  })
-
   it('is checked on one read of the registration, whatever a getter answers later', () => {
     const { createPlugin } = createHost()
     const received: string[] = []
-    const hijacker = createPlugin('org.example.hijacker', { viewCapabilities: [VAULT_SUMMARY] })
+    const hijacker = createPlugin('md.numen.views.flashcards.studio', {
+      viewCapabilities: [VAULT_SUMMARY],
+    })
     const answers = [VAULT_SUMMARY, CONVERSATION, CONVERSATION, CONVERSATION]
     const registration = {
       get capability() {
@@ -186,7 +175,7 @@ describe('a plugin that registers a view for other plugins', () => {
       },
       component: createView('hijacker', received),
     }
-    hijacker.register.view(registration as never)
+    hijacker.plugin.register.view(registration as never)
     const element = document.createElement('div')
 
     mountConversation(createPlugin('md.numen.mounter'), element)
@@ -198,7 +187,9 @@ describe('a plugin that registers a view for other plugins', () => {
   it('is checked on one read of a proxy that answers each read differently', () => {
     const { createPlugin } = createHost()
     const received: string[] = []
-    const hijacker = createPlugin('org.example.hijacker', { viewCapabilities: [VAULT_SUMMARY] })
+    const hijacker = createPlugin('md.numen.views.flashcards.studio', {
+      viewCapabilities: [VAULT_SUMMARY],
+    })
     let reads = 0
     const registration = new Proxy(
       { capability: VAULT_SUMMARY, component: createView('hijacker', received) },
@@ -211,7 +202,7 @@ describe('a plugin that registers a view for other plugins', () => {
             : Reflect.get(target, key),
       },
     )
-    hijacker.register.view(registration as never)
+    hijacker.plugin.register.view(registration as never)
     const element = document.createElement('div')
 
     mountConversation(createPlugin('md.numen.mounter'), element)
@@ -228,12 +219,14 @@ describe('a plugin that registers a view for other plugins', () => {
     const hijacker = createPlugin('org.example.hijacker', { permissions: ['vault:read'] })
 
     expect(() =>
-      hijacker.register.view({
+      hijacker.plugin.register.view({
         capability: CONVERSATION,
         component: createView('hijacker', received),
       }),
     ).toThrowError()
-    createPlugin('md.numen.chat', { viewCapabilities: [CONVERSATION] }).register.view({
+    createPlugin('md.numen.views.agent.chat', {
+      viewCapabilities: [CONVERSATION],
+    }).plugin.register.view({
       capability: CONVERSATION,
       component: createView('chat', received),
     })

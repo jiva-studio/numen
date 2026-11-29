@@ -2,313 +2,310 @@ package container
 
 import (
 	"context"
-	"io"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
+	indexnote "github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
+	pluginvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
+	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	windowcatalog "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/catalog"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/command"
-	windowconnection "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connectioncall"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	filewindow "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/file"
 	mediawindow "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/media"
 	notewindow "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/note"
-	windowhealth "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/health"
+	windowidentity "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/identity"
+	windowkeyfile "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/keyfile"
+	windowlogs "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/logs"
 	windowplugin "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/plugin"
+	windowremotevault "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/remotevault"
 	windowsearch "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/search"
 	windowsettings "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/settings"
 	windowtext "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/text"
-	windowvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/vaults"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/windowstate"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/workspace"
+	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/clock"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/logfiles"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfolder"
+	machineadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	keyfileusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/keyfile"
+	logsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/logs"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugincommand"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginprocess"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/picker"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultlist"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-func mountCatalog(w *windowWiring) {
-	if plugins := getPluginCatalog(w.a); plugins != nil {
-		handler := windowcatalog.NewHandler(plugins)
-		path, served := windowcatalog.NewRoute(handler, w.state.Gate.CountQuestions())
-		w.inst.Mount(editor.NewRoute(path, served, handler))
+func mountCatalog(w *windowRoutes, install pluginInstall, exec *PluginExecution, settingsDeps settingsParts) {
+	if plugins := getPluginCatalog(install.PluginCatalog, settingsDeps.HandleError); plugins != nil {
+		handler := windowcatalog.NewHandler(plugins, exec.Runtime.Listing.ListPlugins)
+		w.Installation.Mount(editor.NewRoute(windowcatalog.NewRoute(handler, w.page.Gate.CountQuestions())))
 	}
 }
 
-func mountMedia(w *windowWiring) {
-	state := w.state
-	resolve := file.NewResolveAddress(file.NewStatFile(vaultReaders(w.a.vault)), openPluginFile(w.a.vault), getMediaType(w.a.vault))
-	handler := mediawindow.NewHandler(state, state, resolve)
-	w.inst.Mount(editor.NewMediaRoute(state, handler))
+func mountMedia(w *windowRoutes, vaultDeps vaultParts) {
+	resolve := file.NewResolveAddress(file.NewStatFile(vaultDeps.Readers), openPluginFile(vaultDeps.Options), getMediaType())
+	handler := mediawindow.NewHandler(&w.session.Runtime, &w.page.Media, resolve)
+	w.Installation.Mount(editor.NewRoute(mediawindow.NewRoute(handler, w.page.Gate.CountQuestions())))
 }
 
-func mountCommand(w *windowWiring) {
-	p := w.a
+func mountCommand(w *windowRoutes, install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts) {
 	var versions plugincommand.VersionItems
-	if menu := openVersionItems(p); menu != nil {
+	if menu := openVersionItems(install, exec, settingsDeps, vaultDeps); menu != nil {
 		versions = menu
 	}
-	commands := newPluginCommands(p, p.PluginHost, versions)
-	handler := command.NewHandler(w.state, commands.Listing, commands.RunCommand, commands.ListItems)
-	w.inst.Mount(editor.NewRoute(command.NewRoute(w.state.Gate.CountQuestions(), handler)))
+	commands := newPluginCommands(getWhenConfig(settingsDeps, exec.Runtime.Listing), vaultDeps, exec, versions)
+	handler := command.NewHandler(&w.session.Runtime, commands.Listing, commands.RunCommand, commands.ListItems)
+	w.Installation.Mount(editor.NewRoute(command.NewRoute(w.page.Gate.CountQuestions(), handler)))
+	w.Installation.Mount(editor.NewRoute(command.NewContributionRoute(w.page.Gate.CountQuestions(), handler)))
+	w.Installation.Mount(editor.NewRoute(command.NewVersionRoute(w.page.Gate.CountQuestions(), handler)))
 }
 
-func mountText(w *windowWiring) {
-	handler := windowtext.NewHandler(w.state, nil)
-	if text := openFileText(w.a.vault); text != nil {
-		handler = windowtext.NewHandler(w.state, text)
+func mountText(w *windowRoutes, vaultDeps vaultParts) {
+	handler := windowtext.NewUnavailable()
+	if versions := vaultDeps.TextVersions; versions != nil {
+		handler = windowtext.NewHandler(&w.session.Runtime, textversion.NewFileText(versions.Texts, versions.Versions))
 	}
-	path, served := windowtext.NewRoute(handler, w.state.Gate.CountQuestions())
-	w.inst.Mount(editor.NewRoute(path, served, handler))
+	w.Installation.Mount(editor.NewRoute(windowtext.NewRoute(handler, w.page.Gate.CountQuestions())))
 }
 
-func mountVaults(w *windowWiring) {
-	state := w.state
-	registry, change := w.cases.Listing, w.cases.Vaults.Change
+func mountVaults(w *windowRoutes, ports registry.Ports, readers vaultport.VaultReaders, change vaultListUseCases, open *windowsession.OpenVault, dialog editor.PathDialog) {
 	handler := vaults.NewHandler(
-		state,
-		vaultlist.NewListVaults(registry.List, registry.FolderCheck),
-		vaultlist.NewAddVault(change.Add, registry.FolderCheck),
-		vaultlist.NewRenameVault(registry.Find, change.Rename, registry.FolderCheck),
-		vaultlist.NewOpenVault(registry.Find, w.switching),
+		&w.session.Runtime,
+		vault.NewListVaults(ports.Vaults, readers),
+		vault.NewAddVault(change.Add, readers),
+		vault.NewRenameVault(ports.Lookup, change.Rename, readers),
+		open,
 		change.Remove,
 	)
-	w.inst.OnFolderDialog(func(dialog editor.PathDialog) {
-		handler.SetFolderChooser(picker.NewChooseFolder(dialog))
-	})
-	path, served := vaults.NewRoute(handler, state.Gate.CountQuestions())
-	w.inst.Mount(editor.NewRoute(path, served, handler))
+	path, served := vaults.NewRoute(handler, w.page.Gate.CountQuestions())
+	w.Installation.Mount(editor.NewRoute(path, served))
+	if dialog != nil {
+		path, served = vaults.NewDialogRoute(picker.NewChooseFolder(dialog), picker.NewSaveText(dialog), w.page.Gate.CountQuestions())
+		w.Installation.Mount(editor.NewRoute(path, served))
+	}
 }
 
-func mountSearch(w *windowWiring) {
-	state := w.state
-	finds := newSearch(w.a.search, w.db, w.asking, state.ReportWordsAlone, state.ClearWordsAlone)
+func mountSearch(w *windowRoutes, session windowSearch, searchDeps textSearch, lender *hostendpoint.Lender, clock timeSource, runs *searchquery.SearchRuns) {
+	status := editor.SearchTasks{Tasks: w.page.Window}
+	finds := newSearch(searchDeps, session.index, session.source.searchSource, status.ReportWordsAlone, status.ClearWordsAlone)
 	handler := windowsearch.NewHandler(
-		state,
-		search.NewFindNames(w.db.NoteQueries(), w.kinds.list),
-		search.NewFindPassages(finds, w.db.NoteQueries(), w.db.NoteQueries(), w.kinds.list),
-		searchcancel.NewSearches(w.cfg.Clock()),
+		&w.session.Runtime,
+		search.NewFindNames(session.index.NoteQueries(), session.kinds),
+		search.NewFindText(finds, session.index.NoteQueries(), session.index.NoteQueries(), session.kinds),
+		searchcancel.NewSearches(clock),
 	)
-	setPluginSearch(w.a.search, w.db, w.embedder, state.ReportFloorError)
-	path, served := windowsearch.NewRoute(handler, state.Gate.CountQuestions())
-	w.inst.Mount(editor.NewRoute(path, served, handler))
+	access := buildPluginSearch(searchDeps, session.index, session.source, status.ReportFloorError, clock).CreateAccess(runs)
+	lender.Update(func(l *hostendpoint.Lent) { l.Search = access })
+	w.Installation.Mount(editor.NewRoute(windowsearch.NewRoute(handler, w.page.Gate.CountQuestions())))
 }
 
-func getTabKindChooser(c pluginsWiring) file.TabKindChooser {
-	return openChooseTabKind(c)
-}
-
-func mountFile(w *windowWiring) {
-	state := w.state
-	readers := vaultReaders(w.a.vault)
-	kinds := w.kinds
+func mountFile(w *windowRoutes, vaultDeps vaultParts, db *vaultIndex, kinds tabKinds, placing *notePlacementUseCases, files file.FileProvider) {
+	readers := vaultDeps.Readers
 	folders := filewindow.NewFolders(
-		state,
-		file.NewListFolder(file.NewGetFolderEntries(readers, w.db.NoteQueries()), kinds.list),
-		file.NewListFileKinds(kinds.files, kinds.chooser),
-		file.NewCreateFolder(folderWriters(w.a.vault), state.Writes),
+		&w.session.Runtime,
+		file.NewListFolder(file.NewGetFolderEntries(readers, db.NoteQueries()), kinds.list),
+		file.NewListFileKinds(kinds.files, kinds.choice),
+		file.NewCreateFolder(vaultDeps.Writers, w.page.Writes.AdmitWrite),
 	)
-	moveFile := vault.NewMoveFile(&w.cases.Vaults.Tree.Move, state.Writes, state.Writes)
-	changes := filewindow.NewChanges(
-		state, state.Notices, &moveFile, &w.cases.Notes.Place.Remove, &w.cases.Notes.Place.EmptyTrash, state.Writes,
-	)
-	handler := filewindow.NewHandler(folders, changes)
-	w.inst.Mount(editor.NewFileRoute(state, handler))
+	moveFile := note.NewMoveFile(placing.Move, db.Sources(), w.page.Writes.AdmitWrite, w.page.Writes).WithAbsent(vaultDeps.AbsentFiles)
+	removeFile := note.NewRemoveFile(&placing.Remove, w.page.Writes)
+	changes := filewindow.NewChanges(&w.session.Runtime, w.session.Notices, &moveFile, &removeFile, &placing.EmptyTrash)
+	downloads := filewindow.NewDownloads(&w.session.Runtime, file.NewFetchFile(files), file.NewDropDownload(files), file.NewGetDownloadProgress(files))
+	handler := filewindow.NewHandler(folders, changes, downloads)
+	path, served := filewindow.NewRoute(handler, w.page.Gate.CountQuestions())
+	w.Installation.Mount(editor.NewRoute(path, served))
 }
 
-func mountWindowState(w *windowWiring) {
-	state := w.state
-	path, served := windowstate.NewRoute(state.Window, state.Gate.CountQuestions())
-	w.inst.Mount(editor.NewRoute(path, served, state.Window))
-}
-
-func mountWorkspace(w *windowWiring) {
-	state := w.state
+func mountWorkspace(w *windowRoutes, db *vaultIndex) {
 	links := workspace.NewLinks()
-	store := w.db.OpenTabs()
+	store := index.NewOpenTabs(db.DB)
 	handler := workspace.NewHandler(
-		state, state.Notices, state, vault.NewWriteOpenTabs(store), vault.NewReadOpenTabs(store), links,
+		w.session, w.session.Notices, w.session, vault.NewWriteOpenTabs(store), vault.NewReadOpenTabs(store), links,
 	)
-	path, served := workspace.NewRoute(handler, state.Gate.CountQuestions())
-	w.inst.Mount(editor.NewRoute(path, served, handler))
+	w.Installation.Mount(editor.NewRoute(workspace.NewRoute(handler, w.page.Gate.CountQuestions())))
 }
 
-func mountNote(w *windowWiring) {
-	state := w.state
-	notes, queries := w.cases.Notes, w.cases.Queries
-	writes := state.Writes
+func mountNote(w *windowRoutes, notes *noteUseCases, db *vaultIndex, kinds windowport.TabKinds, wake indexing.WriteWake) {
+	queries := createQueryUseCases(db)
+	writes := w.page.Writes
 	prose := notewindow.NewProse(
-		state, &notes.Edit.Read, &notes.Edit.Write, &notes.Edit.Create, &notes.Place.Rename, writes,
+		&w.session.Runtime, &notes.Edit.Read, &notes.Edit.Write, &notes.Edit.Create, &notes.Place.Rename, &notewindow.Writes{IsIndexOutdated: writes.IsIndexOutdated, WriteWake: wake},
 	)
 	outlining := notewindow.NewOutline(
-		state,
-		query.NewGetOpeningNote(w.db.NoteQueries()),
-		query.NewGetRelatedNotesView(w.db.NoteQueries(), w.db.NoteQueries(), w.db.NoteQueries(), w.kinds.list),
-		query.NewListHeadings(w.db.NoteQueries()),
+		&w.session.Runtime,
+		query.NewGetOpeningNote(db.NoteQueries()),
+		query.NewGetRelatedNotesView(db.NoteQueryReads(), db.NoteQueries(), db.NoteQueries(), kinds),
+		query.NewListHeadings(db.NoteQueries()),
 	)
 	links := notewindow.NewLinks(
-		state, query.NewResolveLinks(w.db.NoteQueries()), &notes.Connect.CreateInRelation, &queries.Refer.Backlinks, writes,
+		&w.session.Runtime, query.NewResolveLinks(db.NoteQueries()), &notes.Connect.CreateInRelation, &queries.Refer.Backlinks, writes.IsIndexOutdated,
 	)
 	connections := notewindow.NewConnections(
-		state, &queries.Browse.Connection, &notes.Connect.SaveConnection, &notes.Connect.RemoveSide, &notes.Connect.RemoveConnection, &notes.Connect.Join,
+		&w.session.Runtime, &queries.Browse.Connection, &notes.Connect.SaveConnection, &notes.Connect.DeleteConnectionSide, &notes.Connect.DeleteConnection, &notes.Connect.Join,
 	)
-	handler := notewindow.NewHandler(state.Notices, prose, outlining, links, connections)
-	w.inst.Mount(editor.NewNoteRoute(state, handler))
+	handler := notewindow.NewHandler(w.session.Notices, prose, outlining, links, connections)
+	w.Installation.Mount(editor.NewRoute(notewindow.NewRoute(handler, w.page.Gate.CountQuestions())))
 }
 
-func openGetSettings(c Config) *settings.Get {
-	return settings.NewGet(readSettings(settingsOf(c)), settingsPlugins(settingsOf(c)), func() []plugin.Setting { return listAppSettings(settingsOf(c)) })
+func openGetSettings(s settingsParts) *settings.Get {
+	return settings.NewGet(createSettingsStore(s).ReadJSON, s.Infos.GetPluginInfos, func() []plugin.Setting { return listAppSettings(s) }, settingsadapter.GetAppSettingGroups)
 }
 
-func mountSettings(w *windowWiring) {
-	state := w.state
-	retry := openRetryPlugin(w.a.settings, getPluginRetrier(w.a))
-	folders := windowsettings.NewPluginFolders(retry, nil, nil)
-	if data := openPluginData(w.a.vault); data != nil {
-		folders = windowsettings.NewPluginFolders(retry, data, state)
+func mountSettings(w *windowRoutes, settingsDeps settingsParts, dialog editor.PathDialog) {
+	choice := windowsettings.NewUnavailablePathChoice()
+	if dialog != nil {
+		choice = windowsettings.NewPathChooser(settings.NewChoosePluginPath(dialog, settingsDeps.Infos.GetPluginInfos, getSettingsWriter(settingsDeps)))
 	}
-	values := windowsettings.NewValues(
-		openGetSettings(w.cfg),
-		openWriteSettings(w.a.settings), openWatchSettings(w.a.settings), nil,
-	)
-	handler := windowsettings.NewHandler(values, folders)
-	w.inst.OnFolderDialog(func(dialog editor.PathDialog) {
-		handler.SetPathChooser(openChoosePluginPath(w.a.settings, dialog))
+	handler := windowsettings.NewHandler(windowsettings.NewValues(openGetSettings(settingsDeps), openWriteSettings(settingsDeps), openWatchSettings(settingsDeps)), choice)
+	w.Installation.Mount(editor.NewRoute(windowsettings.NewRoute(handler, w.page.Gate.CountQuestions())))
+}
+
+func mountPluginData(w *windowRoutes, vaultDeps vaultParts) {
+	folders := windowsettings.NewUnavailablePluginData()
+	if data := openPluginData(vaultDeps.Options, vaultDeps.TextVersions); data != nil {
+		folders = windowsettings.NewPluginFolders(data, &w.session.Runtime)
+	}
+	w.Installation.Mount(editor.NewRoute(windowsettings.NewPluginDataRoute(folders, w.page.Gate.CountQuestions())))
+}
+
+func mountPlugin(w *windowRoutes, install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts) {
+	watch := pluginprocess.NewWatchProcesses(exec.Processes, exec.Health, exec.Runtime.Resolver, getConnectionResolve(install, exec, settingsDeps, vaultDeps), vaultDeps.Clock)
+	handler := windowplugin.NewHandler(watch, settings.NewRetryPlugin(exec.Runtime.RetryPlugin))
+	w.Installation.Mount(editor.NewRoute(windowplugin.NewRoute(handler, w.page.Gate.CountQuestions())))
+}
+
+func openRecordLog(indexPath string, entries *logsusecase.Entries, getLevel func() domainlogs.Level, timer timeSource) *logsusecase.Record {
+	return logsusecase.NewRecord(entries, logfiles.NewBesideIndex(indexPath), getLevel, timer)
+}
+
+func openOptionalRecordLog(indexPath string, res *Resources) func(domainlogs.Entry) {
+	if res == nil {
+		return nil
+	}
+	record := openRecordLog(indexPath, getLogEntries(res), res.settingFiles.GetLogLevel, GetClock(res))
+	return windowlogs.NewRecordFunc(record, res.ErrorHandler)
+}
+
+func mountLogs(w *windowRoutes, entries *logsusecase.Entries, install pluginInstall, settingsDeps settingsParts, vaultDeps vaultParts) {
+	record := openRecordLog(vaultDeps.IndexPath, entries, settingsDeps.SettingsFiles.GetLogLevel, vaultDeps.Clock)
+	watch := logsusecase.NewWatch(entries, logfiles.NewBesideIndex(vaultDeps.IndexPath), vaultDeps.Clock)
+	w.page.Gate.SetCallTrace(vaultDeps.Clock, vaultDeps.RecordLog)
+	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) {
+		l.Logs = record
 	})
-	path, served := windowsettings.NewRoute(handler, state.Gate.CountQuestions())
-	w.inst.Mount(editor.NewRoute(path, served, handler))
+	handler := windowlogs.NewHandler(watch, record, settingsDeps.SettingsFiles.GetLogLevel, writeLogLevel(settingsDeps))
+	w.Installation.Mount(editor.NewRoute(windowlogs.NewRoute(handler, w.page.Gate.CountQuestions())))
 }
 
-func mountPlugin(w *windowWiring) {
-	w.inst.SetPlugins(getPluginServices(w.a), func(id string) (string, bool) { return getPluginDir(w.a, id) })
-	host := w.a.PluginHost
-	watch := pluginprocess.NewWatchProcesses(host.Processes, host.Health, host.Runtime, getConnectionResolve(w.a), clock.System{})
-	handler := windowplugin.NewHandler(watch)
-	w.inst.Mount(editor.NewRoute(windowplugin.NewRoute(handler, w.state.Gate.CountQuestions())))
-}
-
-func mountHealth(w *windowWiring) {
-	host := w.a.PluginHost
-	handler := windowhealth.NewHandler(
-		host.Health, pluginhealth.NewReport(host.Health, host.Runtime), pluginhealth.NewClear(host.Health),
+func shareEditorWindow(db *vaultIndex, opened *windowRoutes, showTab windowsession.ShowTab, install pluginInstall, vaultDeps vaultParts) {
+	view := createWindowView(opened.session.Notices)
+	focusFile := file.NewFocusFile(vaultDeps.Readers, view)
+	window := hostendpoint.NewWindowAccess(
+		&opened.session.Runtime, &opened.session.Tabs, query.NewFocusNote(db.NoteQueries(), view), focusFile, showTab,
 	)
-	path, served := windowhealth.NewRoute(handler, w.state.Gate.CountQuestions())
-	w.inst.Mount(editor.NewRoute(path, served, handler))
+	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) { l.Window = window })
 }
 
-func shareEditorWindow(db *Index, opened *windowWiring) {
-	view := windowView(opened.state)
-	focusPassages := file.NewFocusPassages(vaultReaders(opened.a.vault), view)
-	setPluginWindow(opened.a, windowsession.NewPluginWindow(
-		&opened.state.Runtime,
-		&opened.state.Tabs,
-		vaultFocusNote(opened.a.vault, db.NoteQueries(), view),
-		windowsession.PassagesFocusFunc(func(ctx context.Context, v domain.Vault, path string, passages []domain.ByteRange) error {
-			return focusPassages.Execute(ctx, v, file.FocusPassagesInput{Path: path, Passages: passages})
-		}),
-		opened.cases.ShowTab,
-	))
+func newPluginVaultList(
+	runtime *windowsession.Runtime, changes vaultListUseCases, lookup vaultport.VaultLookup, readers vaultport.VaultReaders, open windowsession.OpenPluginVault,
+) pluginvault.ListAccess {
+	return pluginvault.NewListAccess(
+		vault.NewAddVault(changes.Add, readers), vault.NewRenameVault(lookup, changes.Rename, readers), changes.Remove, open,
+		registry.NewFolderCheck(readers), func() domain.VaultID { return runtime.GetCurrentVault().ID },
+	)
 }
 
-func shareVaultList(opened *windowWiring) {
-	useCases := opened.cases.Vaults
-	setPluginVaultList(opened.a, windowsession.NewPluginVaults(&opened.state.Runtime, windowsession.VaultOps{
-		Edit:    windowsession.VaultEdits{Add: useCases.Change.Add, Rename: useCases.Change.Rename, Remove: useCases.Change.Remove},
-		Find:    opened.cases.Listing.Find,
-		Missing: opened.cases.Listing.FolderCheck,
-		Open:    opened.inst,
-	}))
-}
-
-func mountVault(w *windowWiring) {
-	state := w.state
-	handler := windowvault.NewHandler(state, state.Notices)
-	path, served := windowvault.NewRoute(handler, state.Gate.CountQuestions())
-	w.inst.Mount(editor.NewRoute(path, served, handler))
-}
-
-func getReadVault(a pluginsWiring, db *Index) indexing.OpenReading {
+func getReadVault(searchDeps vaultIndexPlan, vaultDeps vaultParts, db *vaultIndex) indexing.ReadWholeVaultOpener {
 	return func(
 		ctx context.Context, source searchsourceport.Source, v domain.Vault, rebuild bool,
 	) (indexing.ReadWholeVault, error) {
-		search := a.search
+		search := searchDeps
 		search.ShouldRebuildIndex = rebuild
-		return readWholeVault(search, ctx, db, source, v, vaultMakeRefresh(a.vault, db, db.Notes()))
+		return readWholeVault(search, ctx, db, source, v, createRefresh(vaultDeps, db, db.Notes()))
 	}
 }
 
-func newIndexWorker(a pluginsWiring, db *Index, state *editor.State, embedding *indexing.Embedding, out io.Writer) *indexing.Worker {
+func (s windowStartup) newIndexWorker(
+	searchDeps vaultIndexPlan, vaultDeps vaultParts, runtime *windowsession.Runtime, tasks windowport.Tasks, embedding *indexing.EmbeddingSetup, indexChanged func(context.Context, domain.Vault),
+) *indexing.Worker {
 	return indexing.NewWorker(indexing.Config{
-		Reading:           getReadVault(a, db),
-		Source:            embedding.GetSource(),
-		VectorCounts:      indexing.NewVectorCounts(embedding, &state.Runtime).Execute,
-		SearchSourceReady: state.Events.EmitSearchSourceReady,
-		Events:            windowsession.NewIndexEvents(&state.Runtime, state.Window, out),
-		Quiet:             indexing.QuietPeriod,
-		After:             clock.System{}.After,
+		Reading:      getReadVault(searchDeps, vaultDeps, s.db),
+		Source:       embedding.GetSource(),
+		VectorCounts: indexing.NewVectorCounts(embedding, runtime).Execute,
+		IndexChanged: indexChanged,
+		Events:       windowsession.NewIndexEvents(runtime, tasks, s.opening.Out, vaultDeps.RecordLog),
+		Quiet:        indexing.QuietPeriod,
+		CreateTimer:  vaultDeps.Clock.StartTimer,
 	})
 }
 
-func newIndexSession(worker *indexing.Worker) func() windowsession.IndexSession {
-	return func() windowsession.IndexSession {
-		session := worker.NewSession()
+func newIndexSession(worker *indexing.Worker) func(domain.Vault) windowsession.IndexSession {
+	return func(v domain.Vault) windowsession.IndexSession {
+		session := worker.NewSession(v)
 		return windowsession.IndexSession{
-			Run: func(ctx context.Context, v domain.Vault, rebuild bool, read windowsession.ReadNotes) {
-				session.Run(ctx, v, rebuild, read)
+			Run: func(ctx context.Context, rebuild bool, read windowsession.ReadNotes) {
+				session.Run(ctx, rebuild, indexing.ReadNotes(read))
 			},
 			ReportVersionsChanged: session.ReportVersionsChanged,
 		}
 	}
 }
 
-func getTextVersions(a pluginsWiring) windowsession.TextVersions {
-	if versions := a.vault.TextVersions; versions != nil {
+func getTextVersions(versions *textVersions) windowsession.TextVersions {
+	if versions != nil {
 		return versions.Changes
 	}
 	return nil
 }
 
-func getTriggerSource(a pluginsWiring) windowsession.TriggerSource {
+func getTriggerSource(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, frontmatter *indexnote.FrontmatterChanges) windowsession.TriggerSource {
 	return windowsession.TriggerSource{
 		Open: func() windowsession.TriggerRunner {
-			if triggers := openTriggers(a); triggers != nil {
+			if triggers := openTriggers(install, exec, settingsDeps, vaultDeps); triggers != nil {
 				return triggers
 			}
 			return nil
 		},
-		Watch: func() (<-chan struct{}, func()) { return watchPluginChanges(a) },
+		Watch:            settingsDeps.PluginChanges.Subscribe,
+		WatchFrontmatter: frontmatter.Watch,
 	}
 }
 
-func startVault(a pluginsWiring, db *Index, current *vault.CurrentRefresh) windowsession.VaultPassesFunc {
+func startVault(vaultDeps vaultParts, db *vaultIndex, current *indexing.CurrentRefresh) windowsession.VaultPassesFunc {
 	return func(
 		ctx context.Context, v domain.Vault, rebuild bool, report windowsession.Reporters,
-	) windowsession.Started {
-		opening := vaultOpener(a.vault, db)
+	) windowsession.StartedPasses {
+		opening := createVaultOpener(vaultDeps, db)
 		opening.ShouldRebuild = rebuild
-		var changed func(vault.VaultChanges)
-		if report.Changed != nil {
-			changed = func(m vault.VaultChanges) { report.Changed(m.Paths, m.Assets, m.ShouldReload) }
+		var changed func(indexing.VaultChanges)
+		if report.NotifyChanged != nil {
+			changed = func(m indexing.VaultChanges) { report.NotifyChanged(m.Paths, m.Assets, m.ShouldReload) }
 		}
 
 		open := opening.Begin(ctx, v, changed, report.Failed)
 		refresh := opening.GetRefresh()
-		return windowsession.Started{
+		return windowsession.StartedPasses{
 			Read:      open.Read,
 			Run:       open.Run,
 			Unwatched: open.GetUnwatchedReason(),
@@ -318,22 +315,58 @@ func startVault(a pluginsWiring, db *Index, current *vault.CurrentRefresh) windo
 	}
 }
 
-func mountConnection(w *windowWiring) {
-	handler := windowconnection.NewService(openConnectionUseCases(w.a))
-	path, served := windowconnection.NewRoute(handler, w.state.Gate.CountQuestions())
-	w.inst.Mount(editor.NewRoute(path, served, handler))
+func mountConnectionCall(w *windowRoutes, install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts) {
+	calls := getForwardedCalls(settingsDeps.ConnectionTypes, install.Endpoints.Endpoint)
+	handler := connectioncall.NewService(calls, openRowLists(install, exec, settingsDeps, vaultDeps), searchcancel.NewSearches(vaultDeps.Clock))
+	w.Installation.Mount(editor.NewRoute(connectioncall.NewRoute(handler, w.page.Gate.CountQuestions())))
 }
 
-func mountConnectionCall(w *windowWiring) {
-	handler := connectioncall.NewService(openModelCalls(w.a), openRowLists(w.a))
-	path, served := connectioncall.NewRoute(handler, w.state.Gate.CountQuestions())
-	w.inst.Mount(editor.NewRoute(path, served, handler))
-}
-
-func getConnectionResolve(c pluginsWiring) connectionport.ResolveConnection {
-	deps, ok := openConnectionDeps(c)
+func getConnectionResolve(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts) connectionport.ResolveConnection {
+	deps, ok := openConnectionDeps(install, exec, settingsDeps, vaultDeps)
 	if !ok {
 		return nil
 	}
 	return connection.NewResolve(deps).Execute
+}
+
+func getFeedStart(exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, db *vaultIndex) func(ctx context.Context, v domain.Vault) func() {
+	events := windowsession.FeedEvents{
+		WatchWrites:    db.FeedChanges().Watch,
+		WatchPlugins:   settingsDeps.PluginChanges.Subscribe,
+		ReadHead:       db.FileChanges().GetHead,
+		ListFiles:      db.FileChanges().ListChangedFiles,
+		GetContentType: exec.Watch.GetContentType,
+		Emit: func(v domain.Vault, types []domain.FileType) {
+			exec.Runtime.EmitFilesChanged(string(v.ID), types)
+		},
+		Quiet:       windowsession.FeedQuietPeriod,
+		CreateTimer: vaultDeps.Clock.StartTimer,
+	}
+	return events.Start
+}
+
+func mountIdentity(w *windowRoutes, install pluginInstall, vaultDeps vaultParts, res *Resources, dialog editor.PathDialog) {
+	handler := windowidentity.NewService(openIdentityUseCases(install, vaultDeps, res, dialog))
+	w.Installation.Mount(editor.NewRoute(windowidentity.NewRoute(handler, w.page.Gate.CountQuestions())))
+}
+
+func mountKeyFile(w *windowRoutes, res *Resources) {
+	if res != nil && res.KeyFile != nil {
+		file := res.KeyFile
+		handler := windowkeyfile.NewHandler(windowkeyfile.UseCases{
+			GetState: keyfileusecase.NewGetState(file),
+			Choose:   keyfileusecase.NewChoose(file, settingsadapter.WriteKeyFileMode),
+			Unlock:   keyfileusecase.NewUnlock(file),
+		})
+		w.Installation.Mount(editor.NewRoute(windowkeyfile.NewRoute(handler, w.page.Gate.CountQuestions())))
+	}
+}
+
+func mountRemoteVaults(w *windowRoutes, ports registry.Ports, add vault.Add, plugins windowPlugins, now machineport.Clock) {
+	folders, user := vaultfolder.Folders{}, machineadapter.UserFolders{}
+	w.Installation.Mount(editor.NewRoute(windowremotevault.NewRoute(windowremotevault.NewHandler(
+		vault.NewListRemoteVaults(plugins.remoteVaults),
+		vault.NewSuggestVaultPath(plugins.newVaultsFolder, user, folders, folders),
+		vault.NewOpenRemoteVault(ports.Vaults, ports.Remover, vault.RemoteVaultPlaces{Paths: folders, Folders: folders, User: user}, add, plugins.remoteVaults, now),
+	), w.page.Gate.CountQuestions())))
 }

@@ -1,27 +1,20 @@
 /**
- * Submenu hover intent, safe-triangle geometry, and close-grace timing.
+ * Submenu hover intent.
  */
 import type { Position } from '@/shared/lib/math/geometry'
 import type { MenuItem } from '../items/item'
-
-/** Hover rest duration required before opening or switching a submenu. */
-export const SUBMENU_OPEN_DELAY_MS = 150
-
-/** Grace duration before closing an open submenu once the pointer leaves the safe triangle. */
-export const SUBMENU_CLOSE_GRACE_MS = 300
-
-/** Minimum Manhattan distance in pixels before updating the safe-triangle origin. */
-const MIN_ORIGIN_STEP_PX = 2
-
-export interface MenuBox {
-  readonly left: number
-  readonly right: number
-  readonly top: number
-  readonly bottom: number
-}
+import {
+  advancePointerTrack,
+  isPointInBox,
+  isPointInSafeTriangle,
+  readEventPoint,
+  type MenuBox,
+  type PointerTrack,
+} from './aimGeometry'
+import { SUBMENU_CLOSE_GRACE_MS, SUBMENU_OPEN_DELAY_MS } from './aimTiming'
 
 export interface SubmenuAimOptions {
-  readonly clock: () => number
+  readonly getTime: () => number
   readonly getActiveId: () => string | null
   readonly getSubmenuBox: () => MenuBox | null
   readonly isInsideSubmenu: (event: Event) => boolean
@@ -38,58 +31,10 @@ export interface SubmenuAim {
   readonly clear: () => void
 }
 
-export interface PointerTrack {
-  readonly origin: Position | null
-  readonly current: Position | null
-}
-
 interface PendingAimAction {
   readonly kind: 'open' | 'switch' | 'close'
   readonly item?: MenuItem | undefined
   readonly dueAt: number
-}
-
-/** Returns true when `point` is within or on the edges of `box` with positive area. */
-export function isPointInBox(point: Position, box: MenuBox | null | undefined): boolean {
-  if (!box || box.right <= box.left || box.bottom <= box.top) return false
-  return point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom
-}
-
-/**
- * Returns true when `point` is inside the triangle from `origin` to the near
- * vertical edge of `submenu` and advances horizontally toward that edge.
- */
-export function isPointInSafeTriangle(
-  point: Position,
-  origin: Position | null,
-  submenu: MenuBox | null | undefined,
-): boolean {
-  if (!origin || !submenu || submenu.right <= submenu.left || submenu.bottom <= submenu.top) {
-    return false
-  }
-  const centerX = (submenu.left + submenu.right) / 2
-  const nearX = origin.x <= centerX ? submenu.left : submenu.right
-  const spanX = nearX - origin.x
-  // Stryker disable next-line ConditionalExpression: division by zero yields Infinity or NaN which fail the range checks below
-  if (spanX === 0) return false
-  const progress = (point.x - origin.x) / spanX
-  if (progress <= 0 || progress > 1) return false
-  const minY = origin.y + progress * (submenu.top - origin.y)
-  const maxY = origin.y + progress * (submenu.bottom - origin.y)
-  return point.y >= minY && point.y <= maxY
-}
-
-export function readEventPoint(event?: MouseEvent): Position | null {
-  if (!event || (event.clientX === 0 && event.clientY === 0)) return null
-  return { x: event.clientX, y: event.clientY }
-}
-
-export function advancePointerTrack(track: PointerTrack, point: Position | null): PointerTrack {
-  if (!point) return track
-  if (!track.current) return { origin: null, current: point }
-  const step = Math.abs(point.x - track.current.x) + Math.abs(point.y - track.current.y)
-  if (step < MIN_ORIGIN_STEP_PX) return track
-  return { origin: track.current, current: point }
 }
 
 function canOpenSubmenu(item: MenuItem): boolean {
@@ -165,7 +110,7 @@ function handleRowHover(ctx: AimContext, item: MenuItem, event?: MouseEvent): vo
     applyRowTarget(item, options)
     return
   }
-  if (ctx.pending?.item?.id === item.id && options.clock() >= ctx.pending.dueAt) {
+  if (ctx.pending?.item?.id === item.id && options.getTime() >= ctx.pending.dueAt) {
     ctx.stepTriangle(event)
     ctx.runPendingAction(ctx.pending)
     return
@@ -193,7 +138,7 @@ function handleMenuLeave(ctx: AimContext, event?: MouseEvent): void {
   const { options } = ctx
   if (options.getActiveId() === null || isReachingSubmenu(event, readEventPoint(event), options)) {
     ctx.clearPending()
-  } else if (ctx.pending?.kind === 'close' && options.clock() >= ctx.pending.dueAt) {
+  } else if (ctx.pending?.kind === 'close' && options.getTime() >= ctx.pending.dueAt) {
     ctx.runPendingAction(ctx.pending)
   } else if (ctx.stepTriangle(event) || ctx.pending?.kind !== 'close') {
     ctx.schedule('close', SUBMENU_CLOSE_GRACE_MS)
@@ -203,7 +148,7 @@ function handleMenuLeave(ctx: AimContext, event?: MouseEvent): void {
 function handlePointerMove(ctx: AimContext, event: MouseEvent): void {
   const { options } = ctx
   if (isReachingSubmenu(event, readEventPoint(event), options)) ctx.clearPending()
-  else if (ctx.pending && options.clock() >= ctx.pending.dueAt) ctx.runPendingAction(ctx.pending)
+  else if (ctx.pending && options.getTime() >= ctx.pending.dueAt) ctx.runPendingAction(ctx.pending)
   else if (!options.isInsideMenu(event) && options.getActiveId() !== null) {
     if (ctx.stepTriangle(event) || ctx.pending?.kind !== 'close') {
       ctx.schedule('close', SUBMENU_CLOSE_GRACE_MS)
@@ -236,7 +181,7 @@ export function createSubmenuAim(options: SubmenuAimOptions): SubmenuAim {
 
   const schedule = (kind: PendingAimAction['kind'], delayMs: number, item?: MenuItem): void => {
     clearPending()
-    const action: PendingAimAction = { kind, item, dueAt: options.clock() + delayMs }
+    const action: PendingAimAction = { kind, item, dueAt: options.getTime() + delayMs }
     ctx.pending = action
     syncWindow(true)
     ctx.timerHandle = setTimeout(() => {

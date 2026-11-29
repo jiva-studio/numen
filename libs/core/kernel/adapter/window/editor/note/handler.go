@@ -3,14 +3,13 @@
 package note
 
 import (
-	"errors"
-
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/broadcast"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Vault names the vault the window shows. A window showing none returns a vault with no ID.
@@ -23,15 +22,12 @@ type Edits interface {
 	SubscribeEdits() (<-chan domain.Edit, func())
 }
 
-var (
-	errClosing = broadcast.ErrClosing
-	errNoVault = errors.New("the window has no vault")
-)
+var errClosing = broadcast.ErrClosing
 
 func getShownVault(window Vault) (domain.Vault, error) {
 	v := window.GetCurrentVault()
 	if v.ID == "" {
-		return domain.Vault{}, connect.NewError(connect.CodeFailedPrecondition, errNoVault)
+		return domain.Vault{}, connect.NewError(connect.CodeFailedPrecondition, wire.ErrNoVault)
 	}
 	return v, nil
 }
@@ -58,12 +54,12 @@ type Prose struct {
 	save   *note.Write
 	create *note.Create
 	rename *note.Rename
-	writes Writes
+	writes *Writes
 }
 
 // NewProse is the part of NoteService that reads and changes the prose of notes.
 func NewProse(
-	window Vault, read *note.Read, save *note.Write, create *note.Create, rename *note.Rename, writes Writes,
+	window Vault, read *note.Read, save *note.Write, create *note.Create, rename *note.Rename, writes *Writes,
 ) *Prose {
 	return &Prose{vault: window, read: read, save: save, create: create, rename: rename, writes: writes}
 }
@@ -86,42 +82,42 @@ func NewOutline(
 
 // Links writes the links of notes and answers where links land and which notes link to a note.
 type Links struct {
-	vault         Vault
-	resolveLinks  *query.ResolveLinks
-	createRelated *note.CreateInRelation
-	getBacklinks  *query.GetBacklinks
-	writes        Writes
+	vault           Vault
+	resolveLinks    *query.ResolveLinks
+	createRelated   *note.CreateInRelation
+	getBacklinks    *query.ListBacklinks
+	isIndexOutdated func(error) bool
 }
 
 // NewLinks is the part of NoteService that works the links of notes.
 func NewLinks(
 	window Vault,
-	resolve *query.ResolveLinks, create *note.CreateInRelation, backlinks *query.GetBacklinks,
-	writes Writes,
+	resolve *query.ResolveLinks, create *note.CreateInRelation, backlinks *query.ListBacklinks,
+	isIndexOutdated func(error) bool,
 ) *Links {
 	return &Links{
-		vault: window, resolveLinks: resolve, createRelated: create, getBacklinks: backlinks, writes: writes,
+		vault: window, resolveLinks: resolve, createRelated: create, getBacklinks: backlinks, isIndexOutdated: isIndexOutdated,
 	}
 }
 
 // Connections reads and changes the relationship between two notes.
 type Connections struct {
-	vault            Vault
-	getConnection    *query.GetConnection
-	saveConnection   *note.SaveConnection
-	removeSide       *note.RemoveSide
-	removeConnection *note.RemoveConnection
-	join             *note.Join
+	vault                Vault
+	getConnection        *query.GetConnection
+	saveConnection       *note.SaveConnection
+	deleteConnectionSide *note.DeleteConnectionSide
+	deleteConnection     *note.DeleteConnection
+	join                 *note.Join
 }
 
 // NewConnections is the part of NoteService that works the connections between notes.
 func NewConnections(
 	window Vault,
-	get *query.GetConnection, save *note.SaveConnection, removeSide *note.RemoveSide,
-	remove *note.RemoveConnection, join *note.Join,
+	get *query.GetConnection, save *note.SaveConnection, deleteConnectionSide *note.DeleteConnectionSide,
+	remove *note.DeleteConnection, join *note.Join,
 ) *Connections {
 	return &Connections{
-		vault: window, getConnection: get, saveConnection: save, removeSide: removeSide,
-		removeConnection: remove, join: join,
+		vault: window, getConnection: get, saveConnection: save, deleteConnectionSide: deleteConnectionSide,
+		deleteConnection: remove, join: join,
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -228,45 +227,26 @@ func TestFinishOpeningSupersededClosesRetiredModelAndRetries(t *testing.T) {
 	}
 }
 
-func TestStartLoadingOpensTheModelOnceAndABatchDuringTheLoadWaitsForIt(t *testing.T) {
-	srv, started, release := slowModel(t)
-	var opens atomic.Int32
-	slow := srv.open
-	srv.open = func(ctx context.Context, info model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
-		opens.Add(1)
-		return slow(ctx, info, local)
-	}
-
-	srv.StartLoading()
-	<-started
-	ended := make(chan error, 1)
-	go func() { _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"text"}); ended <- err }()
-	srv.StartLoading()
-	close(release)
-
-	if err := <-ended; err != nil {
-		t.Fatalf("the batch during the load: %v", err)
-	}
-	if opens.Load() != 1 {
-		t.Errorf("opened the model %d times, want once", opens.Load())
-	}
-}
-
-func TestStartLoadingDoesNotOpenTheModelWhileAConnectionServes(t *testing.T) {
+func TestAMockModelOpeningEndsWithItsContextAndAServerReportsTheCloseOfItsModel(t *testing.T) {
 	srv := newEmbeddingServer()
-	srv.updateConfig(map[string]string{"source": SourceConnection})
-	srv.open = func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
-		t.Error("the local model was opened for a connection")
-		return mockembedder.Embedder{}, nil
-	}
 	t.Cleanup(func() { closeServer(t, srv) })
+	t.Setenv("NUMEN_TEST_MOCK_OPEN_HOLD_MS", "60000")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := srv.openMockModel(ctx, model.ModelInfo{}, model.LocalModel{}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("openMockModel canceled err = %v, want context.Canceled", err)
+	}
 
-	srv.StartLoading()
-
-	srv.mu.Lock()
-	defer srv.mu.Unlock()
-	if srv.loader.IsOpening() || srv.loader.IsLoaded() {
-		t.Error("the loader started for a connection")
+	closeErrSrv := newEmbeddingServer()
+	wantCloseErr := errors.New("close failed")
+	closeErrSrv.open = func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
+		return stubEmbedder{closeErr: wantCloseErr}, nil
+	}
+	if _, err := closeErrSrv.getEmbedder(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := closeErrSrv.Close(); !errors.Is(err, wantCloseErr) {
+		t.Fatalf("Close() err = %v, want %v", err, wantCloseErr)
 	}
 }
 
@@ -274,7 +254,8 @@ func TestSwitchingToAConnectionEndsTheLoadOfTheLocalModel(t *testing.T) {
 	srv, started, release := slowModel(t)
 	defer close(release)
 
-	srv.StartLoading()
+	opened := make(chan error, 1)
+	go func() { _, err := srv.getEmbedder(t.Context()); opened <- err }()
 	<-started
 	srv.updateConfig(map[string]string{"source": SourceConnection})
 

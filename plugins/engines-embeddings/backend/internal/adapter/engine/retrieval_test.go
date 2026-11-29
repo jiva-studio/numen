@@ -2,6 +2,7 @@ package engine
 
 import (
 	"encoding/json"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"math"
 	"os"
 	"path/filepath"
@@ -9,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/engine/onnx"
 )
 
 // envTestModels names the folder that holds the files of the curated models for the retrieval test: one
@@ -32,11 +33,11 @@ type retrievalFixture struct {
 	} `json:"queries"`
 }
 
-// TestCuratedModelsFindThePassageOfAQuery loads each curated model that this machine holds the files of,
+// TestCuratedModelsFindTheChunkOfAQuery loads each curated model that this machine holds the files of,
 // embeds a fixture of invented passages and queries through the engine, and checks the width of the
 // vectors and that most queries rank their passage first or second. A model whose files are absent is
 // skipped, and nothing is downloaded.
-func TestCuratedModelsFindThePassageOfAQuery(t *testing.T) {
+func TestCuratedModelsFindTheChunkOfAQuery(t *testing.T) {
 	root := os.Getenv(envTestModels)
 	if root == "" {
 		t.Skipf("set %s to a folder of model files to run the retrieval test", envTestModels)
@@ -69,7 +70,7 @@ func checkRetrieval(t *testing.T, profile model.Profile, dir, lib string, fixtur
 	info, local := model.NewConfig(profile)
 	local.Dir, local.ShouldDownload, local.Runtime = flatten(t, dir), false, lib
 	local.Threads, local.BatchTexts = 4, 8
-	emb, err := Open(t.Context(), onnx.NewLibrary(), info, local, nil)
+	emb, err := Open(t.Context(), onnx.NewLibrary(), info, local, Fetch{}, hosttest.NewQueue().EnqueueWork)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

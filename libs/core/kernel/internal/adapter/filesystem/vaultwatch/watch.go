@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Backlog is how many events are held while they are being debounced. Past it the
@@ -61,6 +61,7 @@ func (w Watcher) WatchVault(
 	// The shape is taken before the first event, because the first event may be
 	// a folder leaving: what it was can only be known from before it went.
 	shape, why := vaultreader.ReadShape(reader)
+	shape.SetBeforeRead(w.Hub.Place)
 
 	raw := make(chan notify.EventInfo, handover)
 	stop, err := w.Hub.Watch(reader.Root(), true, raw)
@@ -88,12 +89,12 @@ func (w Watcher) WatchVault(
 	return debounced, removed, nil
 }
 
-// File follows one file and reports each time it changes.
+// WatchFile follows one file and reports each time it changes.
 // The watch is on the folder, because a file is replaced by being written
 // beside itself and renamed over, which ends a watch on the file itself.
 // Everything under that name is one file: a database and its journals are
 // written together and are one change.
-func (w Watcher) File(ctx context.Context, path string) (<-chan struct{}, error) {
+func (w Watcher) WatchFile(ctx context.Context, path string) (<-chan struct{}, error) {
 	pos, err := filepath.Abs(path)
 	if err != nil {
 		return nil, err

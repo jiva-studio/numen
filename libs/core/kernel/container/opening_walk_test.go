@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -32,8 +32,8 @@ func TestAWalkAnswersHowManyNotesTheVaultContains(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != 3 {
-		t.Errorf("the vault holds %d notes, the walk says %d", 3, got)
+	if got.Notes != 3 {
+		t.Errorf("the vault holds %d notes, the walk says %d", 3, got.Notes)
 	}
 }
 
@@ -47,8 +47,8 @@ func TestAWalkThatCannotOpenTheVaultReturnsSo(t *testing.T) {
 	if !errors.Is(err, broken) {
 		t.Errorf("the walk said %v", err)
 	}
-	if got != 0 {
-		t.Errorf("the walk read %d notes", got)
+	if got.Notes != 0 {
+		t.Errorf("the walk read %d notes", got.Notes)
 	}
 }
 
@@ -90,9 +90,9 @@ func TestVaultOpener_ReportsFollowErrorsAndEnd(t *testing.T) {
 	watcher := makeWatcher()
 	opening := cfg.VaultOpenerWith(db, container.VaultReaders(cfg), watcher)
 	received := make(chan error, 4)
-	changesCh := make(chan vault.VaultChanges, 4)
+	changesCh := make(chan indexing.VaultChanges, 4)
 
-	open := opening.Begin(t.Context(), v, func(m vault.VaultChanges) { changesCh <- m }, func(err error) { received <- err })
+	open := opening.Begin(t.Context(), v, func(m indexing.VaultChanges) { changesCh <- m }, func(err error) { received <- err })
 	go open.Run(t.Context())
 
 	watcher.lostChan <- struct{}{}
@@ -111,9 +111,9 @@ func TestAnIndexPathBelowAFileCannotBeOpened(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	db, err := container.OpenIndex(container.NewConfig(container.Config{
+	db, err := container.OpenIndex(container.Config{
 		Paths: container.Paths{IndexPath: filepath.Join(file, "index.db")},
-	}), t.Context())
+	}, container.NewResources(), t.Context())
 	if err == nil {
 		testsupport.Close(t, db)
 		t.Fatal("an index was opened below a file")
@@ -126,9 +126,9 @@ func TestAnIndexPathBelowAFileCannotBeOpened(t *testing.T) {
 // A folder is not an index, and opening one returns an error.
 func TestAFolderCannotBeOpenedAsAnIndex(t *testing.T) {
 	isolate(t)
-	db, err := container.OpenIndex(container.NewConfig(container.Config{
+	db, err := container.OpenIndex(container.Config{
 		Paths: container.Paths{IndexPath: t.TempDir()},
-	}), t.Context())
+	}, container.NewResources(), t.Context())
 	if err == nil {
 		testsupport.Close(t, db)
 		t.Fatal("a folder was opened as an index")
@@ -151,13 +151,13 @@ func TestAnIndexReturnsWhereItsFileIs(t *testing.T) {
 func TestCompact_SucceedsOpenAndFailsClosed(t *testing.T) {
 	_, db, _ := openVault(t, getNote())
 
-	if err := db.Compact(t.Context()); err != nil {
+	if err := db.VectorIndex().Shrink(t.Context()); err != nil {
 		t.Fatalf("an open index rejected: %v", err)
 	}
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Compact(t.Context()); err == nil {
+	if err := db.VectorIndex().Shrink(t.Context()); err == nil {
 		t.Error("a closed index made room")
 	}
 }
@@ -169,9 +169,9 @@ func TestWatchingAnIndexWithNoFolderReturnsSo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	moves, err := container.Moves(container.NewConfig(container.Config{
+	moves, err := container.Moves(container.NewTestInstallation(container.Config{
 		Paths: container.Paths{IndexPath: filepath.Join(file, "index.db")},
-	}), t.Context())
+	}, nil), t.Context())
 	if err == nil {
 		t.Error("an index below a file was watched")
 	}
@@ -184,14 +184,14 @@ func TestWatchingAnIndexWithNoFolderReturnsSo(t *testing.T) {
 func TestShouldReadAssets_TrueForAssetsOrReload(t *testing.T) {
 	for _, one := range []struct {
 		what string
-		got  vault.VaultChanges
+		got  indexing.VaultChanges
 		want bool
 	}{
-		{"nothing", vault.VaultChanges{}, false},
-		{"a note", vault.VaultChanges{Paths: []string{"a.md"}}, false},
-		{"an asset", vault.VaultChanges{Assets: []string{"a.png"}}, true},
-		{"everything", vault.VaultChanges{ShouldReload: true}, true},
-		{"both", vault.VaultChanges{ShouldReload: true, Assets: []string{"a.png"}}, true},
+		{"nothing", indexing.VaultChanges{}, false},
+		{"a note", indexing.VaultChanges{Paths: []string{"a.md"}}, false},
+		{"an asset", indexing.VaultChanges{Assets: []string{"a.png"}}, true},
+		{"everything", indexing.VaultChanges{ShouldReload: true}, true},
+		{"both", indexing.VaultChanges{ShouldReload: true, Assets: []string{"a.png"}}, true},
 	} {
 		if got := one.got.ShouldReadAssets(); got != one.want {
 			t.Errorf("%s: %v", one.what, got)
@@ -229,7 +229,7 @@ func TestAWalkThatStopsReturnsHowManyNotesItHadRead(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("the walk said %v", err)
 	}
-	if got == 0 {
+	if got.Notes == 0 {
 		t.Error("the walk says it read nothing")
 	}
 }

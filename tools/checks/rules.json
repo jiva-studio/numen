@@ -65,6 +65,43 @@
       "target": "adapters-claim-no-ports"
     },
     {
+      "name": "go/api-types",
+      "paths": [
+        "plugins/**/*.go",
+        "plugins/**/*.ts",
+        "plugins/**/tsconfig.json",
+        "plugins/**/go.mod",
+        "libs/plugin/sdk-go/server/**/*.go",
+        "libs/plugin/sdk-ts/src/**/*.ts",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "plugin",
+        "slow"
+      ],
+      "selftest": "structure/go/api-types/check_test.go",
+      "runner": "go",
+      "target": "api-types"
+    },
+    {
+      "name": "go/apps-layers",
+      "paths": [
+        "apps/**/*.go",
+        "apps/**/go.mod",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "slow"
+      ],
+      "selftest": "structure/go/apps-layers/check_test.go",
+      "runner": "go",
+      "target": "apps-layers"
+    },
+    {
       "name": "go/clock-port",
       "paths": [
         "**/*.go",
@@ -207,6 +244,28 @@
       "target": "dead-exports"
     },
     {
+      "name": "go/deadcode",
+      "paths": [
+        "**/*.go",
+        "**/go.mod",
+        "go.work",
+        "**/Makefile",
+        "tools/checks/structure/go/deadcode/used-by-other-repositories.json"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "library",
+        "plugin",
+        "window",
+        "slow"
+      ],
+      "selftest": "structure/go/deadcode/check_test.go",
+      "runner": "go",
+      "target": "deadcode"
+    },
+    {
       "name": "go/direction",
       "paths": [
         "libs/core/kernel/**",
@@ -295,25 +354,29 @@
       "target": "exhaustruct-include"
     },
     {
-      "name": "go/handler-separation",
+      "name": "go/extractable-requirements",
       "paths": [
-        "libs/core/kernel/**",
+        "**/go.mod",
         "go.work"
       ],
       "tags": [
         "structure",
         "go",
-        "core",
+        "library",
+        "plugin",
+        "security",
         "fast"
       ],
-      "selftest": "structure/go/handler-separation/check_test.go",
+      "selftest": "structure/go/extractable-requirements/check_test.go",
       "runner": "go",
-      "target": "handler-separation"
+      "target": "extractable-requirements"
     },
     {
       "name": "go/identities",
       "paths": [
-        "libs/core/kernel/**",
+        "libs/core/kernel/domain/**",
+        "libs/core/kernel/port/**",
+        "libs/shared/note/domain/**",
         "go.work"
       ],
       "tags": [
@@ -327,9 +390,27 @@
       "target": "identities"
     },
     {
+      "name": "go/index-bookkeeping",
+      "paths": [
+        "libs/core/kernel/adapter/index/**/*.go",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "fast"
+      ],
+      "selftest": "structure/go/index-bookkeeping/check_test.go",
+      "runner": "go",
+      "target": "index-bookkeeping"
+    },
+    {
       "name": "go/instants",
       "paths": [
-        "libs/core/kernel/**",
+        "libs/core/kernel/domain/**",
+        "libs/core/kernel/port/**",
+        "libs/shared/note/domain/**",
         "go.work"
       ],
       "tags": [
@@ -485,7 +566,7 @@
     {
       "name": "go/note-library",
       "paths": [
-        "libs/note/**",
+        "libs/shared/note/**",
         "go.work"
       ],
       "tags": [
@@ -550,21 +631,6 @@
       "selftest": "structure/go/plugin-boundary/check_test.go",
       "runner": "go",
       "target": "plugin-boundary"
-    },
-    {
-      "name": "go/plugin-copies-agree",
-      "paths": [
-        "plugins/*/backend/internal/adapter/engine/onnx/*.go"
-      ],
-      "tags": [
-        "structure",
-        "go",
-        "plugin",
-        "fast"
-      ],
-      "selftest": "structure/go/plugin-copies-agree/check_test.go",
-      "runner": "go",
-      "target": "plugin-copies-agree"
     },
     {
       "name": "go/plugin-gomod",
@@ -700,7 +766,7 @@
         "structure",
         "go",
         "core",
-        "fast"
+        "slow"
       ],
       "selftest": "structure/go/ports-referenced/check_test.go",
       "runner": "go",
@@ -723,20 +789,22 @@
       "target": "scan-complete"
     },
     {
-      "name": "go/schema-driving",
+      "name": "go/shared-leaf",
       "paths": [
-        "libs/core/kernel/**",
+        "**/go.mod",
         "go.work"
       ],
       "tags": [
         "structure",
         "go",
-        "core",
+        "library",
+        "plugin",
+        "security",
         "fast"
       ],
-      "selftest": "structure/go/schema-driving/check_test.go",
+      "selftest": "structure/go/shared-leaf/check_test.go",
       "runner": "go",
-      "target": "schema-driving"
+      "target": "shared-leaf"
     },
     {
       "name": "go/sdk-protocol-encapsulation",
@@ -761,7 +829,7 @@
       "name": "go/serialization",
       "paths": [
         "libs/core/kernel/**/*.go",
-        "libs/note/**/*.go",
+        "libs/shared/note/**/*.go",
         "go.work"
       ],
       "tags": [
@@ -782,7 +850,7 @@
         "go.work",
         ".gitattributes",
         "**/buf.gen.yaml",
-        "libs/core/protocol/tools/*.mjs"
+        "libs/shared/protocol/tools/*.mjs"
       ],
       "tags": [
         "structure",
@@ -819,7 +887,7 @@
       "name": "go/struct-context",
       "paths": [
         "libs/core/kernel/**/*.go",
-        "libs/note/**/*.go",
+        "libs/shared/note/**/*.go",
         "libs/plugin/sdk-go/**/*.go",
         "plugins/**/*.go",
         "apps/desktop/**/*.go",
@@ -872,6 +940,7 @@
       "name": "go/transports",
       "paths": [
         "libs/core/kernel/**",
+        "libs/shared/note/domain/**",
         "go.work"
       ],
       "tags": [
@@ -888,6 +957,8 @@
       "name": "go/use-case-fields",
       "paths": [
         "libs/core/kernel/**",
+        "libs/shared/note/**",
+        "plugins/**/*.go",
         "go.work"
       ],
       "tags": [
@@ -899,6 +970,22 @@
       "selftest": "structure/go/use-case-fields/check_test.go",
       "runner": "go",
       "target": "use-case-fields"
+    },
+    {
+      "name": "go/use-case-ports",
+      "paths": [
+        "libs/core/kernel/**",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "slow"
+      ],
+      "selftest": "structure/go/use-case-ports/check_test.go",
+      "runner": "go",
+      "target": "use-case-ports"
     },
     {
       "name": "go/usecase-edges",
@@ -1081,6 +1168,24 @@
       "export": "DEPENDENCY_VERIFIERS"
     },
     {
+      "name": "ts/extractable-set",
+      "paths": [
+        "**/package.json"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "library",
+        "plugin",
+        "security",
+        "fast"
+      ],
+      "selftest": "structure/ts/extractable-set/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/extractable-set/check.mjs",
+      "export": "EXTRACTABLE_SET_VERIFIERS"
+    },
+    {
       "name": "ts/discipline",
       "paths": [
         "**"
@@ -1201,17 +1306,15 @@
         "**/package.json",
         "**/tsconfig*.json",
         ".golangci*.yml",
-        "apps/**/*.{ts,vue}",
-        "libs/**/*.{ts,vue}",
         "libs/**/.golangci*.yml",
         "libs/plugin/**",
+        "libs/shared/protocol/version.go",
         "libs/ui/**",
         "plugins/**",
         "plugins/**/*.{ts,vue,js,mjs}",
         "plugins/*/.golangci*.yml",
         "plugins/*/Makefile",
         "plugins/.example/**",
-        "tests/**/*.{ts,js}",
         "tools/**/*.mjs",
         "tools/eslint.config.mjs",
         "tools/lint-layers/*.mjs"
@@ -1356,6 +1459,23 @@
       "export": "STYLE_VERIFIERS"
     },
     {
+      "name": "ts/testing-entries",
+      "paths": [
+        "libs/**/*.{ts,mts,js,mjs}",
+        "libs/**/package.json"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "library",
+        "fast"
+      ],
+      "selftest": "structure/ts/testing-entries/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/testing-entries/check.mjs",
+      "export": "TESTING_ENTRY_VERIFIERS"
+    },
+    {
       "name": "ts/ts-packages-eslint",
       "paths": [
         "**/eslint.config.{js,mjs}",
@@ -1410,25 +1530,51 @@
       "export": "DOCUMENT_VERIFIERS"
     },
     {
-      "name": "ts/api-types",
+      "name": "core/migration-forward-only",
       "paths": [
-        "libs/plugin/sdk-go/**/*.go",
-        "libs/plugin/sdk-ts/**/*.ts",
-        "libs/core/protocol/**/*.go",
-        "libs/core/client/**/*.ts"
+        "libs/core/kernel/adapter/index/**"
       ],
       "tags": [
         "structure",
-        "ts",
-        "plugin",
+        "core",
         "fast"
       ],
-      "selftest": "structure/ts/api-types/check.test.mjs",
+      "selftest": "../../libs/core/kernel/adapter/index/migration-forward-only.sh",
+      "runner": "command",
+      "cmd": [
+        "bash",
+        "-c",
+        "libs/core/kernel/adapter/index/migration-forward-only.sh \"${BASE_REF:-origin/main}\""
+      ],
+      "selftestCmd": [
+        "bash",
+        "libs/core/kernel/adapter/index/migration-forward-only.sh",
+        "--self-test"
+      ]
+    },
+    {
+      "name": "ts/plugin-mirror-inventory",
+      "paths": [
+        "plugins/*/manifest.json",
+        "tools/plugin-mirror/**"
+      ],
+      "tags": [
+        "structure",
+        "plugin",
+        "ts",
+        "fast"
+      ],
+      "selftest": "../plugin-mirror/mirror.test.mjs",
       "runner": "command",
       "cmd": [
         "node",
-        "tools/lint-quality/check.mjs",
-        "--check=api-types"
+        "tools/plugin-mirror/run.mjs",
+        "inventory"
+      ],
+      "selftestCmd": [
+        "node",
+        "--test",
+        "tools/plugin-mirror/mirror.test.mjs"
       ]
     },
     {
@@ -1452,6 +1598,60 @@
       ]
     },
     {
+      "name": "ts/test-only-exports",
+      "paths": [
+        "libs/**/*.{ts,vue}",
+        "apps/**/*.{ts,vue}",
+        "plugins/**/*.{ts,vue}",
+        "libs/**/package.json",
+        "apps/**/package.json",
+        "plugins/**/package.json",
+        "knip.json"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "library",
+        "plugin",
+        "window",
+        "slow"
+      ],
+      "selftest": "structure/ts/test-only-exports/check.test.mjs",
+      "runner": "command",
+      "cmd": [
+        "node",
+        "tools/lint-quality/check.mjs",
+        "--check=test-only-exports"
+      ]
+    },
+    {
+      "name": "ts/test-only-modules",
+      "paths": [
+        "libs/**/*.{ts,vue,astro}",
+        "apps/**/*.{ts,vue,astro}",
+        "plugins/**/*.{ts,vue,astro}",
+        "libs/**/package.json",
+        "apps/**/package.json",
+        "plugins/**/package.json",
+        "knip.json"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "library",
+        "plugin",
+        "window",
+        "slow"
+      ],
+      "selftest": "structure/ts/test-only-modules/check.test.mjs",
+      "runner": "command",
+      "cmd": [
+        "node",
+        "tools/lint-quality/check.mjs",
+        "--check=test-only-modules"
+      ]
+    },
+    {
       "name": "style/comments",
       "paths": [
         "**/*.{ts,vue,go}",
@@ -1472,6 +1672,23 @@
         "sh",
         "-c",
         "node --test tools/checks/style/comments/check.test.mjs && cd tools/checks/style/comments && GOWORK=off go test ./..."
+      ]
+    },
+    {
+      "name": "style/tooltips",
+      "paths": [
+        "**/*.vue"
+      ],
+      "tags": [
+        "style",
+        "ts",
+        "fast"
+      ],
+      "selftest": "style/tooltips/check.test.mjs",
+      "runner": "command",
+      "cmd": [
+        "node",
+        "tools/checks/style/tooltips/check.mjs"
       ]
     },
     {
@@ -1506,20 +1723,6 @@
         "fast"
       ],
       "selftest": "../lint-layers/scriptRules.test.mjs",
-      "runner": "eslint"
-    },
-    {
-      "name": "eslint/no-unknown",
-      "paths": [
-        "tools/lint-layers/base-eslint.mjs",
-        "tools/lint-layers/numen-rules.mjs"
-      ],
-      "tags": [
-        "style",
-        "ts",
-        "fast"
-      ],
-      "selftest": "../lint-layers/noUnknown.test.mjs",
       "runner": "eslint"
     },
     {
@@ -1614,6 +1817,24 @@
         "tools/checks/lib/golangci.test.mjs",
         "tools/checks/lib/changed.test.mjs"
       ]
+    },
+    {
+      "name": "ts/window-sources",
+      "paths": [
+        "apps/desktop/editor/src/**/*.{ts,vue}",
+        "apps/mobile/index.html",
+        "apps/mobile/src/**/*.{ts,vue}"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "window",
+        "fast"
+      ],
+      "selftest": "structure/ts/window-sources/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/window-sources/check.mjs",
+      "export": "WINDOW_SOURCES_VERIFIERS"
     }
   ]
 }

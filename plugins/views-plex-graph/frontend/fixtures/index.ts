@@ -106,11 +106,13 @@ export const viewOn = (
         path === initialPath ? lines : [],
       )
     },
-    followMoves: (renamed: readonly PathRename[]) => {
-      const one = renamed.find((item) => item.from === view.here.value)
-      if (one) view.here.value = one.to
+    lifecycle: {
+      followMoves: (renamed: readonly PathRename[]) => {
+        const one = renamed.find((item) => item.from === view.here.value)
+        if (one) view.here.value = one.to
+      },
+      close: () => undefined,
     },
-    close: () => undefined,
   }
   return { view, went }
 }
@@ -148,7 +150,7 @@ export const createVault = (takes = true, connection: Connection | null = null) 
       saved.push(saving)
       return takes ? asValue(undefined) : asFailure('cycle')
     },
-    removeConnection: async (first, second) => {
+    deleteConnection: async (first, second) => {
       removed.push([first, second])
       return takes ? asValue(undefined) : asFailure('notFound')
     },

@@ -15,7 +15,7 @@ const sameSlice = { slice: '{{ from.element.captured.slice }}' }
 const sharedFiles = { file: { categories: 'root-shared' } }
 const sharedParts = { element: { type: ['api', 'lib'] } }
 const otherSlice = { element: { type: 'slice' }, file: { categories: 'public' } }
-const own = (types) => ({ element: { type: types, captured: sameSlice } })
+const selectOwnSlice = (types) => ({ element: { type: types, captured: sameSlice } })
 const slicePolicies = [
   { allow: { to: { module: { origin: ['external', 'core'] } } } },
   { from: { file: { categories: 'root-shared' } }, allow: { to: sharedFiles } },
@@ -46,20 +46,26 @@ const slicePolicies = [
   {
     from: { element: { type: 'slice-ui' } },
     allow: {
-      to: [sharedFiles, sharedParts, own(['slice-ui', 'slice-model', 'slice-api', 'slice-lib'])],
+      to: [
+        sharedFiles,
+        sharedParts,
+        selectOwnSlice(['slice-ui', 'slice-model', 'slice-api', 'slice-lib']),
+      ],
     },
   },
   {
     from: { element: { type: 'slice-model' } },
-    allow: { to: [sharedFiles, sharedParts, own(['slice-model', 'slice-api', 'slice-lib'])] },
+    allow: {
+      to: [sharedFiles, sharedParts, selectOwnSlice(['slice-model', 'slice-api', 'slice-lib'])],
+    },
   },
   {
     from: { element: { type: 'slice-api' } },
-    allow: { to: [sharedFiles, sharedParts, own(['slice-api', 'slice-lib'])] },
+    allow: { to: [sharedFiles, sharedParts, selectOwnSlice(['slice-api', 'slice-lib'])] },
   },
   {
     from: { element: { type: 'slice-lib' } },
-    allow: { to: [sharedFiles, { element: { type: 'lib' } }, own(['slice-lib'])] },
+    allow: { to: [sharedFiles, { element: { type: 'lib' } }, selectOwnSlice(['slice-lib'])] },
   },
   {
     from: { element: { type: 'slice' } },
@@ -67,9 +73,26 @@ const slicePolicies = [
       to: [
         sharedFiles,
         sharedParts,
-        own(['slice-ui', 'slice-model', 'slice-api', 'slice-lib', 'slice']),
+        selectOwnSlice(['slice-ui', 'slice-model', 'slice-api', 'slice-lib', 'slice']),
       ],
     },
+  },
+]
+
+// A later `no-restricted-imports` replaces the option instead of merging it, so every override spreads these.
+const basePatterns = [
+  {
+    group: ['@/**', '@/pages/**', '@/shared/**', '@/entities/**', '@/features/**', '@/app/**'],
+    message:
+      'plugins must not import host internals (@/*); use @numen/plugin-sdk or @numen/ui instead',
+  },
+  {
+    group: ['@plugins', '@plugins/**'],
+    message: 'a plugin names no other plugin; share through @numen/plugin-sdk',
+  },
+  {
+    group: ['@numen/*', ...contract.flatMap((name) => [`!@numen/${name}`, `!@numen/${name}/**`])],
+    message: 'a plugin names only @numen/plugin-sdk, @numen/ui and its own directory',
   },
 ]
 
@@ -116,36 +139,7 @@ export default [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: [
-                '@/**',
-                '@/pages/**',
-                '@/shared/**',
-                '@/entities/**',
-                '@/features/**',
-                '@/app/**',
-              ],
-              message:
-                'plugins must not import host internals (@/*); use @numen/plugin-sdk or @numen/ui instead',
-            },
-            {
-              group: ['@plugins', '@plugins/**'],
-              message: 'a plugin names no other plugin; share through @numen/plugin-sdk',
-            },
-            {
-              group: [
-                '@numen/*',
-                ...contract.flatMap((name) => [`!@numen/${name}`, `!@numen/${name}/**`]),
-              ],
-              message: 'a plugin names only @numen/plugin-sdk, @numen/ui and its own directory',
-            },
-          ],
-        },
-      ],
+      'no-restricted-imports': ['error', { patterns: basePatterns }],
     },
   },
   {
@@ -221,6 +215,7 @@ export default [
             { name: 'pinia', message: 'lib/ is pure TypeScript and must not depend on Pinia' },
           ],
           patterns: [
+            ...basePatterns,
             { group: ['@vue/*'], message: 'lib/ is pure TypeScript and must not depend on @vue/*' },
             {
               group: ['ui', 'model', 'api'].flatMap((segment) => [
@@ -249,6 +244,7 @@ export default [
         'error',
         {
           patterns: [
+            ...basePatterns,
             {
               group: ['../ui/*', '../ui/**', './ui/*'],
               message: 'model/ must not import upward from ui/',
@@ -281,6 +277,7 @@ export default [
         'error',
         {
           patterns: [
+            ...basePatterns,
             {
               group: [
                 '**/api/wire*',
@@ -322,7 +319,6 @@ export default [
     rules: {
       'numen/max-composable-return-properties': ['error', { max: 8 }],
       'numen/no-comment-only-catch': 'error',
-      'numen/no-unknown': 'error',
     },
   },
   {

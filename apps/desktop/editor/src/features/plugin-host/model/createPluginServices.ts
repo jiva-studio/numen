@@ -4,8 +4,13 @@
  */
 import type { Component } from 'vue'
 import { getCurrentDate } from '@numen/ui'
-import { createWindowHost, type WindowControls, type WindowHost } from '@numen/plugin-loader'
-import { relations } from '@/entities/note'
+import {
+  createWindowHost,
+  type VaultRelations,
+  type WindowControls,
+  type WindowHost,
+} from '@numen/plugin-loader'
+import type { DownloadRegistry, FileApi } from '@/entities/file'
 import { getNoteInFocus, type WindowTabs } from '@/entities/tab'
 import { formatError } from '@/shared/api/errors'
 import type { MessageLog, MessageWriter } from '@/shared/model/notices/messages'
@@ -16,6 +21,7 @@ import {
   createWorkspaceFiles,
   createWorkspaceHost,
   createWorkspaceMessages,
+  type CachedVaultNotes,
   type PluginServices,
   type VaultNotesDeps,
   type WorkspaceFilesDeps,
@@ -55,34 +61,40 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps): PluginServic
       getMessageWriter: (name) => log.getWriter(name),
     }),
     getNoteInFocus: () => getNoteInFocus(windowTabs),
-    today: () => formatLocalDate(getCurrentDate()),
+    getToday: () => formatLocalDate(getCurrentDate()),
   })
 }
 
 /** What the notes and files a plugin's tabs are given are made from. */
 export interface VaultAccessDeps {
+  readonly notes: VaultNotesDeps['notes']
+  readonly files: Pick<FileApi, 'getFileKinds' | 'listFiles'>
+  readonly downloads: DownloadRegistry
+  readonly relations: VaultRelations
   readonly search: VaultNotesDeps['search']
   readonly making: VaultNotesDeps['making']
   readonly pluginNotes: VaultNotesDeps['pluginNotes']
-  readonly getTarget: VaultFilesDeps['getTarget']
-  readonly runInvocation: VaultFilesDeps['runCommand']
+  readonly invoking: Pick<VaultFilesDeps, 'getTarget' | 'runCommand'>
 }
 
 /** The notes, the links and the files of the vault. */
 export function createVaultAccess(
   deps: VaultAccessDeps,
-): Pick<PluginServices, 'notes' | 'relations' | 'files'> {
+): Pick<PluginServices, 'relations' | 'files'> & { readonly notes: CachedVaultNotes } {
   return {
     notes: createVaultNotes({
+      notes: deps.notes,
+      getFileKinds: deps.files.getFileKinds,
       search: deps.search,
       making: deps.making,
       pluginNotes: deps.pluginNotes,
     }),
-    relations,
+    relations: deps.relations,
     files: createVaultFiles({
+      listFiles: deps.files.listFiles,
+      downloads: deps.downloads,
       making: deps.making,
-      getTarget: deps.getTarget,
-      runCommand: deps.runInvocation,
+      ...deps.invoking,
     }),
   }
 }

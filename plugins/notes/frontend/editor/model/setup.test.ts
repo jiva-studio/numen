@@ -5,7 +5,8 @@ import { EditorView } from '@codemirror/view'
 import type { Tree } from '@lezer/common'
 import { LANGUAGES } from '../lib/config/languages'
 import { live } from './live/live'
-import { tabKeyBinding, escapeKeyBinding, preview, prose, setup, type Settings } from './setup'
+import { createPreviewExtension, createProseExtension, setup, type Settings } from './setup'
+import { escapeKeyBinding, tabKeyBinding } from './tabCapture'
 
 // Nothing here has a size, and the editor measures anyway.
 Range.prototype.getClientRects = () =>
@@ -75,8 +76,8 @@ describe('live preview', () => {
       views.push(view)
       return view.plugin(live) !== null
     }
-    expect(hasPlugin(preview(true))).toBe(true)
-    expect(hasPlugin(preview(false))).toBe(false)
+    expect(hasPlugin(createPreviewExtension(true))).toBe(true)
+    expect(hasPlugin(createPreviewExtension(false))).toBe(false)
   })
 })
 
@@ -84,7 +85,7 @@ describe('the markdown the editor is written in', () => {
   // The tree a state is made with is what its first parse reached in its time,
   // so the whole tree is the one the parse finished.
   const parseProse = (doc: string): Tree => {
-    const state = EditorState.create({ doc, extensions: [prose()] })
+    const state = EditorState.create({ doc, extensions: [createProseExtension()] })
     const tree = ensureSyntaxTree(state, doc.length, 5000)
     if (!tree) throw new Error('the parse did not finish in time')
     return tree
@@ -226,17 +227,32 @@ describe('editor preferences in setup', () => {
     expect(numbers).toEqual(['1', '2', '3'])
   })
 
-  it('attaches heading and code-block alignment classes to line number gutter elements', () => {
+  it('attaches heading and code-block alignment classes to line number gutter elements', async () => {
     const view = open({ lineNumbers: true }, '# First\n\n## Second\n\n```ts\nconst x = 1\n```')
-    const elements = Array.from(
-      view.dom.querySelectorAll<HTMLElement>('.cm-lineNumbers .cm-gutterElement:not(:first-child)'),
+    const getElements = () =>
+      Array.from(
+        view.dom.querySelectorAll<HTMLElement>(
+          '.cm-lineNumbers .cm-gutterElement:not(:first-child)',
+        ),
+      )
+    await vi.waitFor(() =>
+      expect(getElements()[4]?.classList.contains('cm-gutter-code-first')).toBe(true),
     )
+    const elements = getElements()
 
     expect(elements[0]?.classList.contains('cm-gutter-heading-1')).toBe(true)
     expect(elements[0]?.classList.contains('cm-gutter-gap')).toBe(false)
     expect(elements[2]?.classList.contains('cm-gutter-heading-2')).toBe(true)
     expect(elements[2]?.classList.contains('cm-gutter-gap')).toBe(true)
     expect(elements[4]?.classList.contains('cm-gutter-code-first')).toBe(true)
+  })
+
+  it('moves the active line decoration with the caret', () => {
+    const view = open({}, 'first\nsecond')
+    const getLine = () => view.dom.querySelector('.cm-activeLine')?.textContent
+    expect(getLine()).toBe('first')
+    view.dispatch({ selection: { anchor: 6 } })
+    expect(getLine()).toBe('second')
   })
 
   it('indents with the configured tabSize', () => {

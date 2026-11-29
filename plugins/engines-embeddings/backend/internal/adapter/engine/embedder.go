@@ -4,16 +4,16 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"runtime"
 	"slices"
 	"sync"
 
 	ort "github.com/getcharzp/onnxruntime_purego"
-	"github.com/gomlx/go-huggingface/tokenizers/api"
-	"github.com/gomlx/go-huggingface/tokenizers/hftokenizer"
 
+	"github.com/jiva-studio/numen/libs/shared/onnx"
+	"github.com/jiva-studio/numen/libs/shared/tokenizer"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/engine/onnx"
 )
 
 // The inputs a sentence encoder exported to ONNX requires.
@@ -40,7 +40,7 @@ type Embedder struct {
 	pooling      string
 	batchTexts   int
 	passes       int
-	tokenizer    api.Tokenizer
+	encoder      *tokenizer.Tokenizer
 	pad          int
 	output       string
 	isTyped      bool
@@ -53,29 +53,34 @@ type Embedder struct {
 
 // Open loads the model, fetching it first where this machine does not hold it.
 func Open(
-	ctx context.Context, library *onnx.Library, identity model.ModelInfo, cfg model.LocalModel, progress FetchProgress,
+	ctx context.Context, library *onnx.Library, identity model.ModelInfo, cfg model.LocalModel, fetch Fetch, queue host.InferenceQueue,
 ) (*Embedder, error) {
 	if err := model.CheckIdentity(identity, cfg.Name); err != nil {
 		return nil, err
 	}
-	paths, err := Locate(ctx, cfg, progress)
+	paths, err := Locate(ctx, cfg, fetch)
 	if err != nil {
 		return nil, err
 	}
-	tokenizer, err := hftokenizer.NewFromFile(nil, paths.Tokenizer)
-	if err != nil {
-		return nil, err
-	}
+	return host.OpenModel(ctx, queue, func() (*Embedder, error) { return openModel(ctx, library, identity, cfg, paths) })
+}
 
-	engine, _, err := library.Open(ctx, onnx.ResolveLibrary(cfg.Runtime, ""))
+func openModel(ctx context.Context, library *onnx.Library, identity model.ModelInfo, cfg model.LocalModel, paths onnx.ModelFiles) (*Embedder, error) {
+	encoder, err := loadTokenizer(identity, paths.Tokenizer)
 	if err != nil {
 		return nil, err
 	}
+	cacheRoot := getCacheRoot()
+	opened, err := library.Open(ctx, onnx.ResolveLibrary(cfg.Runtime, ""))
+	if err != nil {
+		return nil, err
+	}
+	engine := opened.Engine
 	options, provider, err := library.NewSessionOptions(engine, onnx.SessionSettings{
-		Provider: getProvider(cfg),
-		Threads:  getThreads(cfg),
-
+		Provider:     getProvider(cfg),
+		Threads:      getThreads(cfg),
 		ComputeUnits: onnx.ComputeUnitsDefault,
+		CacheRoot:    cacheRoot,
 		ModelPath:    paths.Model,
 	})
 	if err != nil {
@@ -93,7 +98,7 @@ func Open(
 		}
 	}
 
-	session, err := onnx.NewSession(engine, paths.Model, options)
+	session, err := onnx.NewSession(engine, cacheRoot, paths.Model, options)
 	if err != nil {
 		return nil, fmt.Errorf("reading %s: %w", paths.Model, err)
 	}
@@ -109,7 +114,7 @@ func Open(
 		pooling:      identity.Pooling,
 		batchTexts:   max(cfg.BatchTexts, 1),
 		passes:       passes,
-		tokenizer:    tokenizer,
+		encoder:      encoder,
 		pad:          0,
 		output:       "",
 		isTyped:      false,
@@ -118,7 +123,7 @@ func Open(
 		paddings:     newPaddingPool(),
 		isNormalized: identity.Handling.Normalize,
 	}
-	if pad, err := tokenizer.SpecialTokenID(api.TokPad); err == nil {
+	if pad, ok := encoder.GetPadID(); ok {
 		e.pad = pad
 	}
 
@@ -189,7 +194,7 @@ func (e *Embedder) GetModel() model.ModelInfo {
 		FloorHint:      0,
 		MinChunkLength: 0,
 		ChunkTokens:    0,
-		Handling:       model.Handling{QueryPrefix: "", DocumentPrefix: "", File: "", Normalize: e.isNormalized, ExtraInputs: nil},
+		Handling:       model.InputFormat{QueryPrefix: "", DocumentPrefix: "", File: "", Normalize: e.isNormalized, ExtraInputs: nil, Tokenizer: e.encoder.GetVersion()},
 	}
 }
 
@@ -287,7 +292,7 @@ func (e *Embedder) tokenize(texts []string) [][]int {
 }
 
 func (e *Embedder) encode(text string) []int {
-	ids := e.tokenizer.Encode(text)
+	ids := e.encoder.Encode(text)
 	if len(ids) <= e.window {
 		return ids
 	}
@@ -363,7 +368,7 @@ func (e *Embedder) readVectors(target *ort.Value, rows, seq int, mask []int64) (
 	if want := rows * seq * e.dimensions; len(flat) != want {
 		return nil, fmt.Errorf("%s returned %d values for %v", e.name, len(flat), out)
 	}
-	return pool(e.pooling, tokenOutput{flat: flat, mask: mask, rows: rows, seq: seq, dimensions: e.dimensions}, e.isNormalized)
+	return computePool(e.pooling, tokenOutput{flat: flat, mask: mask, rows: rows, seq: seq, dimensions: e.dimensions}, e.isNormalized)
 }
 
 func splitRows(flat []float32, rows, dimensions int, isNormalized bool) ([][]float32, error) {

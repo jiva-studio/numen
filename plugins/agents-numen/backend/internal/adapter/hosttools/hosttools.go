@@ -29,18 +29,9 @@ func New(client tools.Client) *Tools {
 	return &Tools{client: client}
 }
 
-// FromEnvironment returns Tools of the host the process environment names.
-func FromEnvironment() (*Tools, error) {
-	endpoint, err := hostcall.FromEnv()
-	if err != nil {
-		return nil, err
-	}
-	return New(tools.NewClient(endpoint)), nil
-}
-
-// FromVariables returns Tools of the host the variables name.
-func FromVariables(vars map[string]string) (*Tools, error) {
-	endpoint, err := hostcall.FromVars(vars)
+// NewFromEnvironment returns Tools of the host the process environment names.
+func NewFromEnvironment() (*Tools, error) {
+	endpoint, err := hostcall.ReadEnv()
 	if err != nil {
 		return nil, err
 	}

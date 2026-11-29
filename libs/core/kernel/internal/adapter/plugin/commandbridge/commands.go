@@ -9,8 +9,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
@@ -49,22 +49,23 @@ func (c Commands) RunCommand(
 	defer func() { err = errors.Join(err, lease.Close()) }()
 
 	res, err := client.RunCommand(ctx, connect.NewRequest(&v1.RunCommandRequest{
-		Command: call.Command, Path: call.Path, Arguments: call.Arguments, ItemId: call.ItemID,
+		Command: call.Command, Path: call.Path, Paths: call.Paths, Arguments: call.Arguments, ItemId: call.ItemID,
 	}))
 	if err != nil {
 		return plugin.CommandResult{}, readCommandError(ctx, call.PluginID, err)
 	}
 	message := res.Msg.GetMessage()
 	switch res.Msg.GetError() {
-	case v1.CommandErrorCode_COMMAND_ERROR_CODE_UNSPECIFIED:
+	case v1.ErrorCode_ERROR_CODE_UNSPECIFIED:
 		return plugin.CommandResult{Message: message, OpenedPath: res.Msg.GetOpenedPath()}, nil
-	case v1.CommandErrorCode_COMMAND_ERROR_CODE_UNKNOWN_COMMAND:
+	case v1.ErrorCode_ERROR_CODE_NOT_FOUND:
 		return plugin.CommandResult{}, fmt.Errorf("%w: %s", ErrUnknownCommand, call.Command)
-	case v1.CommandErrorCode_COMMAND_ERROR_CODE_BAD_ARGUMENTS:
+	case v1.ErrorCode_ERROR_CODE_INVALID:
 		return plugin.CommandResult{}, fmt.Errorf("%w: %s", ErrBadArguments, message)
-	case v1.CommandErrorCode_COMMAND_ERROR_CODE_UNAVAILABLE:
+	case v1.ErrorCode_ERROR_CODE_UNAVAILABLE:
 		return plugin.CommandResult{}, &plugin.UnavailableError{PluginID: call.PluginID, Reason: plugin.Failed, Err: errors.New(message)}
-	case v1.CommandErrorCode_COMMAND_ERROR_CODE_FAILED:
+	case v1.ErrorCode_ERROR_CODE_INTERNAL:
+	default:
 	}
 	return plugin.CommandResult{}, &plugin.CommandFailedError{Message: message}
 }

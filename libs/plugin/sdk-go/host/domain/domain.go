@@ -2,13 +2,14 @@
 package domain
 
 import (
-	notesdomain "github.com/jiva-studio/numen/libs/note/domain"
+	notesdomain "github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 type Vault = notesdomain.Vault
 type VaultID = notesdomain.VaultID
 type FileStat = notesdomain.FileStat
 type SourceKind = notesdomain.SourceKind
+type FileID = notesdomain.FileID
 type Note = notesdomain.Note
 type NoteRef = notesdomain.NoteRef
 type NoteType = notesdomain.NoteType
@@ -26,8 +27,8 @@ type TextSourceProperty = notesdomain.TextSourceProperty
 type TextSegment = notesdomain.TextSegment
 
 // Selector locates a segment of a text version in its file, as a JSON object. The key page is the PDF
-// page counted from 1, cfi the EPUB CFI, and t the span of a recording, [from, to] in seconds. Other
-// keys may be present and are ignored.
+// page counted from 1, cfi the EPUB canonical fragment identifier, and t the span of a recording,
+// [from, to] in seconds. Other keys may be present and are ignored.
 type Selector = notesdomain.Selector
 type VersionText = notesdomain.VersionText
 type ByteRange = notesdomain.ByteRange
@@ -51,7 +52,7 @@ const (
 
 var ErrInvalidName = notesdomain.ErrInvalidName
 
-func Basename(path string) string { return notesdomain.Basename(path) }
+func GetBasename(path string) string { return notesdomain.GetBasename(path) }
 
 func ParseAddress(raw string) Address { return notesdomain.ParseAddress(raw) }
 
@@ -59,8 +60,8 @@ func IsKnownRole(r LinkRole) bool { return notesdomain.IsKnownRole(r) }
 
 func IsWritableMarker(m LinkMarker) bool { return notesdomain.IsWritableMarker(m) }
 
-func Filename(title string) (filename string, exact bool, err error) {
-	return notesdomain.Filename(title)
+func CreateFilename(title string) (filename string, exact bool, err error) {
+	return notesdomain.CreateFilename(title)
 }
 
 func NewVersionText(version TextVersion, segments []TextSegment) VersionText {

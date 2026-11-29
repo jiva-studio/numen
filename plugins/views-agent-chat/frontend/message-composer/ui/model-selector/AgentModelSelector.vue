@@ -66,7 +66,14 @@ const menuItems = computed<ListItem[]>(() => {
   return props.options.flatMap((one) => {
     const isFailed = props.failedAgentIds.includes(one.agentId)
     if (!isFailed && !props.pendingAgentIds.includes(one.agentId)) {
-      return [{ id: `${one.agentId}:${one.modelId}`, text: one.modelTitle, group: one.agentTitle }]
+      return [
+        {
+          id: `${one.agentId}:${one.modelId}`,
+          text: one.modelTitle,
+          group: one.agentTitle,
+          isDisabled: !one.isAvailable,
+        },
+      ]
     }
     if (placed.has(one.agentId)) return []
     placed.add(one.agentId)
@@ -103,7 +110,7 @@ function onDismiss() {
     <button
       ref="trigger"
       type="button"
-      class="model-selector__pill bg-bubble text-ink text-small hover:bg-surface rounded-pill inline-flex h-7 max-w-full min-w-0 cursor-pointer items-center gap-1.5 px-2.5 font-medium transition-colors disabled:pointer-events-none disabled:opacity-50"
+      class="model-selector__pill bg-bubble text-ink hover:bg-surface rounded-pill inline-flex h-7 max-w-full min-w-0 cursor-pointer items-center gap-1.5 px-2.5 text-base font-medium transition-colors disabled:pointer-events-none disabled:opacity-50"
       :disabled="isDisabled || options.length === 0"
       :aria-busy="isWaiting"
       @click="onToggle"

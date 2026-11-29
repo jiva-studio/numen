@@ -27,6 +27,7 @@ interface OpenPlacement {
 type FileOpener = (path: string, title: string, options?: FilePlacement | OpenPlacement) => void
 
 import type { SourceReader } from '../lib/kinds'
+import type { DownloadTabs } from './createDownloadTabs'
 export type { SourceReader }
 
 /**
@@ -34,10 +35,15 @@ export type { SourceReader }
  * reader opens it, which register them as they start.
  */
 export interface FileOpenerDeps {
-  fileKinds(paths: readonly string[]): Promise<ReadonlyMap<string, FileKind>>
+  readFileKinds(paths: readonly string[]): Promise<ReadonlyMap<string, FileKind>>
   reconcileTab?(path: string, newKind: string): void
   startTabKind?(kind: string): Promise<void>
   startExtensionReader?(extension: string): Promise<void>
+  /** Whether the bytes of the file are not on this device. */
+  isFileAbsent?(path: string): Promise<boolean>
+  /** Brings the bytes of an absent file onto this device; rejects with the reason to show. */
+  fetchFile?(path: string): Promise<void>
+  downloadTabs?: DownloadTabs
 }
 
 /** A reader registered for an extension, with the icon its files carry. */
@@ -45,9 +51,6 @@ interface ExtensionReader {
   readonly read: SourceReader
   readonly icon: Component | undefined
 }
-
-/** The kind assumed for a file the vault cannot be queried about: it opens in its reader. */
-const UNKNOWN: FileKind = { isNote: false, type: '' }
 
 const getExtension = (path: string): string => {
   // Stryker disable next-line LogicalOperator: split('/').pop() on a string always returns a string.
@@ -58,14 +61,43 @@ const getExtension = (path: string): string => {
 }
 
 const fetchFileKind = async (vault: FileOpenerDeps, path: string): Promise<FileKind | null> => {
-  try {
-    return (await vault.fileKinds([path])).get(path) ?? null
-  } catch {
-    return UNKNOWN
-  }
+  return (await vault.readFileKinds([path])).get(path) ?? null
 }
 
-export function fileOpeners(vault: FileOpenerDeps) {
+const downloadFile = async (
+  vault: FileOpenerDeps,
+  path: string,
+  title: string,
+): Promise<boolean> => {
+  if (!vault.fetchFile || !(await vault.isFileAbsent?.(path))) return true
+  const { downloadTabs } = vault
+  if (downloadTabs && !(await downloadTabs.start(path, title))) return false
+  try {
+    await vault.fetchFile(path)
+  } catch (error) {
+    downloadTabs?.fail(path, error)
+    return false
+  }
+  if (!downloadTabs || downloadTabs.isOpen(path)) return true
+  downloadTabs.finish(path)
+  return false
+}
+
+const openDownloadedFile = async (
+  vault: FileOpenerDeps,
+  path: string,
+  open: () => Promise<void>,
+): Promise<void> => {
+  try {
+    await open()
+  } catch (error) {
+    vault.downloadTabs?.fail(path, error)
+    throw error
+  }
+  vault.downloadTabs?.finish(path)
+}
+
+export function createFileOpeners(vault: FileOpenerDeps) {
   /** How each tab kind opens a file, by the kind. */
   const editors = new Map<string, FileOpener>()
 
@@ -137,7 +169,7 @@ export function fileOpeners(vault: FileOpenerDeps) {
 
   /**
    * Opens a file: a note in the tab kind the core chose for it, a note no tab kind takes and any
-   * other file in its reader at the given selector.
+   * other file in its reader at the given selector. A failed kind query rejects and opens nothing.
    */
   const openFile = async (
     path: string,
@@ -145,16 +177,22 @@ export function fileOpeners(vault: FileOpenerDeps) {
     options?: FilePlacement | OpenPlacement,
   ): Promise<void> => {
     const placement = typeof options === 'string' ? { where: options } : options
-    const kind = await fetchFileKind(vault, path)
-    if (kind && (await openNote(path, kind, title, placement))) return
-    await readFile(path, placement?.selector ?? null)
+    if (!(await downloadFile(vault, path, title))) return
+    await openDownloadedFile(vault, path, async () => {
+      const kind = await fetchFileKind(vault, path)
+      if (kind && (await openNote(path, kind, title, placement))) return
+      await readFile(path, placement?.selector ?? null)
+    })
   }
 
   /** Opens a file at ranges of its text: a note in its editor, whole, any other file in its reader. */
   const openFileAt = async (path: string, spans: readonly TextRange[]): Promise<void> => {
-    const kind = await fetchFileKind(vault, path)
-    if (kind && (await openNote(path, kind, ''))) return
-    await readFile(path, null, spans)
+    if (!(await downloadFile(vault, path, ''))) return
+    await openDownloadedFile(vault, path, async () => {
+      const kind = await fetchFileKind(vault, path)
+      if (kind && (await openNote(path, kind, ''))) return
+      await readFile(path, null, spans)
+    })
   }
 
   return {
@@ -167,4 +205,4 @@ export function fileOpeners(vault: FileOpenerDeps) {
 }
 
 /** The openers the window uses to display files. */
-export type FileOpeners = ReturnType<typeof fileOpeners>
+export type FileOpeners = ReturnType<typeof createFileOpeners>

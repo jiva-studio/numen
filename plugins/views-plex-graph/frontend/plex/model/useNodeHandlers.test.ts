@@ -8,9 +8,8 @@ const createReports = () =>
     show: vi.fn(),
     reach: vi.fn(),
     ask: vi.fn(),
-    menu: vi.fn(),
-    enter: vi.fn(),
-    attend: vi.fn(),
+    openMenu: vi.fn(),
+    setAttention: vi.fn(),
   }) satisfies NodeReports
 
 describe('the listeners of a note', () => {
@@ -26,11 +25,9 @@ describe('the listeners of a note', () => {
     const getListeners = useNodeHandlers(reports)
 
     getListeners('a').activate()
-    getListeners('b').enter('Setup')
     getListeners('b').attend(true)
 
     expect(reports.activate).toHaveBeenCalledWith('a')
-    expect(reports.enter).toHaveBeenCalledWith('b', 'Setup')
-    expect(reports.attend).toHaveBeenCalledWith('b', true)
+    expect(reports.setAttention).toHaveBeenCalledWith('b', true)
   })
 })

@@ -1,48 +1,63 @@
 /**
  * Editing, conflict handling, and flushing for open notes.
  */
-import { formatError, type Caught } from '@/shared/api/errors'
+import { formatError } from '@/shared/api/errors'
 import { runInBackground } from '@numen/ui'
-import { openNotes, createNoteWriter } from '@/entities/note'
-import { reportFlush, watchQuit } from '@/entities/window'
+import {
+  useOpenNotes,
+  flattenOpenNotes,
+  createNoteWriter,
+  type NoteBufferApi,
+  type NoteMakingApi,
+} from '@/entities/note'
+import type { QuitApi } from '@/entities/window'
 import type { WindowTabs } from '@/entities/tab'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import { raiseConflicts } from './conflicts'
 import { createFileFlush } from './flush'
 import { createNoteFlushHandler } from './noteFlush'
 
+/** The calls the notes are read, written and made through, and the quit of the window. */
+interface NoteEditorsApi {
+  readonly notes: NoteBufferApi
+  readonly noteMaking: NoteMakingApi
+  readonly quit: QuitApi
+}
+
 export interface NoteEditorsDeps {
+  readonly api: NoteEditorsApi
   readonly log: MessageLog
   readonly windowTabs: Pick<WindowTabs, 'tabs'>
+  readonly isReadOnly?: (() => boolean) | undefined
 }
 
 /** What the store of the notes of the window reads and releases of the notes it opens. */
 type OpenNotes = Pick<
-  ReturnType<typeof openNotes>,
+  ReturnType<typeof flattenOpenNotes>,
   'has' | 'getPath' | 'stale' | 'flushPending' | 'close' | 'getOpenIds'
 >
 
 function createNoteStore(
   notes: OpenNotes,
   windowTabs: Pick<WindowTabs, 'tabs'>,
-  reportError: (error: Caught) => void,
+  reportError: (error: unknown) => void,
 ) {
   return {
     has: (id: string) => notes.has(id),
     getPath: (id: string) => notes.getPath(id),
     getTitle: (id: string) =>
       windowTabs.tabs.tabs.value.find((one) => one.id === id)?.title || notes.getPath(id),
-    asking: (id: string) => notes.stale(id) !== null,
+    isAsking: (id: string) => notes.stale(id) !== null,
     flushPending: (id: string) => notes.flushPending(id),
     close: (id: string) => runInBackground(notes.close(id), reportError),
     getTabAt: (path: string) => notes.getOpenIds().find((id) => notes.getPath(id) === path) ?? null,
   }
 }
 
-export function createNoteEditors({ log, windowTabs }: NoteEditorsDeps) {
-  const notes = openNotes({})
-  const making = createNoteWriter(log.getWriter('made'))
-  const fileFlush = createFileFlush({ watchQuit, reportFlush })
+export function createNoteEditors({ api, log, windowTabs, isReadOnly }: NoteEditorsDeps) {
+  const notes = flattenOpenNotes(useOpenNotes(api.notes, isReadOnly ? { isReadOnly } : {}))
+  const noteMaking = createNoteWriter(api.noteMaking, log.getWriter('made'))
+  const fileFlush = createFileFlush(api.quit)
   fileFlush.addHandler(createNoteFlushHandler(notes))
   raiseConflicts(notes, fileFlush)
 
@@ -52,7 +67,7 @@ export function createNoteEditors({ log, windowTabs }: NoteEditorsDeps) {
 
   return {
     notes,
-    making,
+    making: noteMaking,
     fileFlush,
     store,
     getTitle: (id: string): string => (store.has(id) ? store.getTitle(id) : id),

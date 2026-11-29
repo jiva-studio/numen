@@ -14,8 +14,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	windowvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/vault"
 	windowvaults "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/vaults"
@@ -23,9 +23,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/appearance"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/csp"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultlist"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // mine is a user theme with a color no other theme has, pinning the dark
@@ -35,7 +34,7 @@ const mine = ":root{color-scheme:dark;--numen-surface:#010203}"
 func newPageHandler(t *testing.T, cfg themeConfig) (http.Handler, numenv1connect.ThemeServiceHandler) {
 	t.Helper()
 
-	files, err := Pages()
+	files, err := CreatePagesHandler()
 	if err != nil {
 		t.Skipf("no interface in this binary: %v", err)
 	}
@@ -65,8 +64,8 @@ func writeAppearance(t *testing.T, themes numenv1connect.ThemeServiceHandler, re
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reason := out.Msg.GetError(); reason != "" {
-		t.Fatalf("failed: %s", reason)
+	if out.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Fatalf("failed: %v %s", out.Msg.GetError(), out.Msg.GetDetail())
 	}
 }
 
@@ -108,7 +107,7 @@ func TestTheHostsAWindowMayFrame(t *testing.T) {
 	}
 
 	// A frame is what widens, and a script is not: what runs in the window is
-	// what the window served, which is `default-src`.
+	// what the window served.
 	if strings.Contains(response, "script-src") {
 		t.Errorf("the policy names where a script comes from: %q", response)
 	}
@@ -122,7 +121,7 @@ func TestHandler_MountsEveryVaultService(t *testing.T) {
 	services := newBareServices()
 	vaultHandler := windowvault.NewHandler(services.state, services.state.Notices)
 	vaultPath, vaultServed := windowvault.NewRoute(vaultHandler, services.state.Gate.CountQuestions())
-	services.Extra = append(services.Extra, NewRoute(vaultPath, vaultServed, vaultHandler))
+	services.Extra = append(services.Extra, NewRoute(vaultPath, vaultServed))
 	handler := services.NewHandler(http.NotFoundHandler())
 	for _, route := range []string{
 		numenv1connect.VaultServiceGetVaultStateProcedure,
@@ -136,11 +135,11 @@ func TestHandler_MountsEveryVaultService(t *testing.T) {
 	}
 }
 
-// TestPluginServiceIsMounted asserts that PluginServiceHandler is mounted
+// TestPluginProcessServiceIsMounted asserts that PluginProcessServiceHandler is mounted
 // behind the handler the application assembles.
-func TestPluginServiceIsMounted(t *testing.T) {
+func TestPluginProcessServiceIsMounted(t *testing.T) {
 	handler := newBareServices().NewHandler(http.NotFoundHandler())
-	route := numenv1connect.PluginServiceGetPluginsProcedure
+	route := numenv1connect.PluginProcessServiceWatchPluginProcessesProcedure
 	if code := getResponse(t, handler, route).Code; code != http.StatusMethodNotAllowed {
 		t.Errorf("%s answered %d, want %d", route, code, http.StatusMethodNotAllowed)
 	}
@@ -306,7 +305,7 @@ func TestTheHeadIsReadForEachRequest(t *testing.T) {
 // A build that cannot report its theme serves the page as built, and the
 // build's tokens apply.
 func TestPages_ServesUnthemedPageUnchanged(t *testing.T) {
-	files, err := Pages()
+	files, err := CreatePagesHandler()
 	if err != nil {
 		t.Skipf("no interface in this binary: %v", err)
 	}
@@ -364,12 +363,10 @@ func TestHandler_ClosingWaitsForInFlightRequests(t *testing.T) {
 	begun := make(chan struct{}, 1)
 	until := make(chan struct{})
 	b := blockingVaults{begun: begun, until: until}
-	list := registry.NewList(b)
-	check := registry.NewFolderCheck(vaultreader.Readers{})
 	api := newBareServices()
-	vaultsHandler := windowvaults.NewHandler(api.state, vaultlist.NewListVaults(list, check), nil, nil, nil, nil)
+	vaultsHandler := windowvaults.NewHandler(api.state, vault.NewListVaults(b, vaultreader.Readers{}), nil, nil, nil, nil)
 	vaultsPath, vaultsServed := windowvaults.NewRoute(vaultsHandler, api.state.Gate.CountQuestions())
-	api.Extra = append(api.Extra, NewRoute(vaultsPath, vaultsServed, vaultsHandler))
+	api.Extra = append(api.Extra, NewRoute(vaultsPath, vaultsServed))
 	handler := api.NewHandler(http.NotFoundHandler())
 
 	reply := make(chan struct{})

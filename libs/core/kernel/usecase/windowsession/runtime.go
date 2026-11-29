@@ -2,22 +2,29 @@ package windowsession
 
 import (
 	"context"
+	"sync"
 	"sync/atomic"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Runtime is what every scenario of one window reads and writes: the vault shown, how far the passes
 // behind it got and the model the vault is read under. The zero value is a window that shows no vault.
 type Runtime struct {
-	vault atomic.Pointer[domain.Vault]
+	vaultMu sync.Mutex
+	vault   atomic.Pointer[domain.Vault]
 
 	isReady      atomic.Bool
 	failure      reason
 	watchFailure reason
 
-	model  atomic.Value
-	recipe atomic.Value
+	model atomic.Pointer[modelRecipe]
+}
+
+type modelRecipe struct {
+	name   string
+	recipe string
 }
 
 // runningVault is what ends the passes behind one vault.
@@ -49,7 +56,20 @@ func (r *Runtime) GetCurrentVault() domain.Vault {
 	return domain.Vault{}
 }
 
-func (r *Runtime) SetVault(v domain.Vault) { r.vault.Store(&v) }
+func (r *Runtime) SetVault(v domain.Vault) {
+	r.vaultMu.Lock()
+	defer r.vaultMu.Unlock()
+	r.vault.Store(&v)
+}
+
+// PublishVaultChange sends a change for the vault the window has open.
+func (r *Runtime) PublishVaultChange(id domain.VaultID, change window.Change, changes Changes) {
+	r.vaultMu.Lock()
+	defer r.vaultMu.Unlock()
+	if current := r.GetCurrentVault(); id != "" && current.Path != "" && current.ID == id {
+		changes.Publish(change)
+	}
+}
 
 // IsReady is whether the first read of the vault is done.
 func (r *Runtime) IsReady() bool { return r.isReady.Load() }
@@ -71,19 +91,13 @@ func (r *Runtime) SetWatchError(why string) { r.watchFailure.store(why) }
 
 // RecordModel sets the model the vault is read under and the recipe its vectors are made by.
 func (r *Runtime) RecordModel(name, recipe string) {
-	r.model.Store(name)
-	r.recipe.Store(recipe)
+	r.model.Store(&modelRecipe{name: name, recipe: recipe})
 }
 
 // GetModel is the model the vault is read under and its recipe, and nothing before one is recorded.
 func (r *Runtime) GetModel() (name, recipe string) {
-	return getText(&r.model), getText(&r.recipe)
-}
-
-func getText(v *atomic.Value) string {
-	text, isText := v.Load().(string)
-	if !isText {
-		return ""
+	if model := r.model.Load(); model != nil {
+		return model.name, model.recipe
 	}
-	return text
+	return "", ""
 }

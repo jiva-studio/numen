@@ -21,7 +21,7 @@ var declaredWidth = regexp.MustCompile(`bit\[(\d+)]`)
 // The coarse index is built for one width. Two models of one width write bits
 // that mean different things, so the index records the recipe that filled it.
 // A chunk the recipe holds no vector for gets no row until it is embedded.
-func (d *DB) FitVectors(ctx context.Context, dims int, recipe string) error {
+func (d *VectorIndex) FitVectors(ctx context.Context, dims int, recipe string) error {
 	if dims <= 0 {
 		return fmt.Errorf("a vector of %d dimensions is not a vector", dims)
 	}
@@ -29,7 +29,7 @@ func (d *DB) FitVectors(ctx context.Context, dims int, recipe string) error {
 	if err != nil {
 		return err
 	}
-	filledBy, recorded, err := coarseRecipe(ctx, d.write)
+	filledBy, recorded, err := readCoarseRecipe(ctx, d.write)
 	if err != nil {
 		return err
 	}
@@ -37,7 +37,7 @@ func (d *DB) FitVectors(ctx context.Context, dims int, recipe string) error {
 		return nil
 	}
 
-	return sqlwrite.InTransaction(ctx, d.write, func(tx *sqlwrite.Transaction) error {
+	return sqlwrite.RunInTransaction(ctx, d.write, func(tx *sqlwrite.Transaction) error {
 		for _, statement := range []string{
 			`DROP TABLE IF EXISTS chunks_vec`,
 			fmt.Sprintf(`CREATE VIRTUAL TABLE chunks_vec USING vec0 (
@@ -62,7 +62,7 @@ func (d *DB) FitVectors(ctx context.Context, dims int, recipe string) error {
 	})
 }
 
-func coarseRecipe(ctx context.Context, db *sql.DB) (string, bool, error) {
+func readCoarseRecipe(ctx context.Context, db *sql.DB) (string, bool, error) {
 	var recipe string
 	err := db.QueryRowContext(ctx, `SELECT recipe FROM coarse_recipe WHERE id = 1`).Scan(&recipe)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -95,7 +95,7 @@ func fillCoarse(ctx context.Context, tx *sqlwrite.Transaction, dims int, recipe 
 		if err := rows.Scan(&one.chunk, &one.vault, &value); err != nil {
 			return fmt.Errorf("the vectors the recipe holds: %w", err)
 		}
-		one.bits = vector.Coarse(vector.Dimensions(value))
+		one.bits = vector.QuantizeCoarse(vector.ReadDimensions(value))
 		target = append(target, one)
 	}
 	if err := rows.Err(); err != nil {

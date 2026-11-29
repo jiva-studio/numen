@@ -3,17 +3,16 @@ package service
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	hostdomain "github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/console"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/engine"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/engine/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/environment"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/hostmodel"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/mockembedder"
@@ -24,10 +23,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/usecase/serving"
 )
 
-func newLocalModelOpener(library *onnx.Library) ports.OpenEmbedder {
+func newLocalModelOpener(library *onnx.Library, fetch engine.Fetch, queue host.InferenceQueue) ports.OpenEmbedder {
 	// gomutants:disable-next-line RETURN_ZERO reason="production opener wraps engine.Open with native ONNX runtime"
 	return func(ctx context.Context, info model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
-		emb, err := engine.Open(ctx, library, info, local, nil)
+		emb, err := engine.Open(ctx, library, info, local, fetch, queue)
 		// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="production opener wraps engine.Open with native ONNX runtime"
 		if err != nil {
 			// gomutants:disable-next-line RETURN_ERROR_NIL reason="production opener wraps engine.Open with native ONNX runtime"
@@ -42,12 +41,12 @@ func newMockEmbedder(logPath string) ports.Embedder {
 	return mockembedder.Embedder{LogPath: logPath}
 }
 
-func newServer(open ports.OpenModels) *serving.Server {
+func newServer(open ports.OpenModels, fetch engine.Fetch, queue host.InferenceQueue) *serving.Server {
 	return serving.New(serving.Ports{
-		Machine:     process.Process{},
+		Queue: queue, Machine: process.Process{},
 		Profiles:    profilefiles.GetDefaultDirectory(),
 		Environment: environment.Variables{},
-		OpenLocal:   newLocalModelOpener(onnx.NewLibrary()),
+		OpenLocal:   newLocalModelOpener(onnx.NewLibrary(), fetch, queue),
 		NewMock:     newMockEmbedder,
 		OpenModels:  open,
 		Report:      console.Report,
@@ -58,7 +57,7 @@ func newServer(open ports.OpenModels) *serving.Server {
 // model closes with s. The model API, the index and the list of health items of the host are the ones
 // the environment names.
 func Mount(s *server.Server) error {
-	return mount(s, hostmodel.OpenFromEnvironment, getPlaces(host.NewSearchClientFromEnv), health.NewClientFromEnv)
+	return mount(s, host.NewInferenceQueue(s.GetHostEndpoint), hostmodel.OpenFromEnvironment, getPlaces(host.NewSearchClientFromEnv), health.NewClientFromEnv)
 }
 
 func getPlaces(connect func() (*host.SearchClient, error)) openPlace {
@@ -71,26 +70,32 @@ func getPlaces(connect func() (*host.SearchClient, error)) openPlace {
 	}
 }
 
-func mount(s *server.Server, open ports.OpenModels, places openPlace, reports sourcehealth.OpenHealth) error {
-	embedSrv := newServer(open)
-	// The host starts the plugin when something needs vectors, and configures it before the first call.
+func mount(s *server.Server, queue host.InferenceQueue, open ports.OpenModels, places openPlace, reports sourcehealth.OpenHealth) error {
+	embedSrv := newServer(open, getModelFetch(s), queue)
 	s.SetUpdateConfig(func(values map[string]string) {
 		embedSrv.Update(values)
-		embedSrv.StartLoading()
 	})
 	searchsource.Mount(s, newHandler(embedSrv, places, sourcehealth.New(reports, console.Report)))
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="server shutdown callback closes internal embedSrv state"
-	s.OnClose(embedSrv.Close)
+	s.AddCloser(embedSrv.Close)
 	return nil
 }
 
-// NewHandler returns the handler of the plugin's backend for a host that links the plugin in, made
-// from the variables a launched process of the plugin is given. The model API of the host is the one
-// those variables name.
-func NewHandler(vars map[string]string) (http.Handler, error) {
-	return server.NewLinkedHandler(vars, func(s *server.Server) error {
-		return mount(s, hostmodel.OpenFromVariables(vars), getPlaces(func() (*host.SearchClient, error) {
-			return host.NewSearchClientFromVars(vars)
-		}), func() (*health.Client, error) { return health.NewClientFromVars(vars) })
-	})
+func getModelFetch(s *server.Server) engine.Fetch {
+	return engine.Fetch{
+		Dependency: func(ctx context.Context, id string) (string, error) {
+			endpoint, err := s.GetHostEndpoint()
+			if err != nil {
+				return "", err
+			}
+			return host.NewDependencyClient(endpoint).FetchDependency(ctx, id)
+		},
+		File: func(ctx context.Context, address, sum string) (string, error) {
+			endpoint, err := s.GetHostEndpoint()
+			if err != nil {
+				return "", err
+			}
+			return host.NewDependencyClient(endpoint).FetchModelFile(ctx, address, sum)
+		},
+	}
 }

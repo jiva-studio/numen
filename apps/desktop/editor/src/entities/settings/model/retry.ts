@@ -3,16 +3,17 @@
  */
 import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
-import { retryPlugin as askPluginRetry } from '../api/settings'
+import type { SettingsApi } from '../api/settings'
 
 /** Notice copy of a retry. */
 interface RetryWords {
-  readonly stopped: (name: string, reason: string) => string
+  readonly formatStopped: (name: string, reason: string) => string
   readonly retryFailed: (name: string, message: string) => string
 }
 
 /** Notice output, settings refresh and the plugin name lookup of a retry. */
 interface RetryOptions {
+  readonly askPluginRetry: SettingsApi['retryPlugin']
   readonly words: RetryWords
   readonly notify: MessageWriter
   readonly refresh: () => Promise<void>
@@ -23,12 +24,13 @@ interface RetryOptions {
  * Starts a plugin again. A repeated failure is shown as a notice with the
  * plugin name and the reason; the settings are read again in every case.
  */
-export function createPluginRetry({ words, notify, refresh, getName }: RetryOptions) {
+export function createPluginRetry(options: RetryOptions) {
+  const { askPluginRetry, words, notify, refresh, getName } = options
   const retryPlugin = async (pluginId: string): Promise<void> => {
     notify('')
     try {
-      const failure = await askPluginRetry(pluginId)
-      if (failure !== '') notify(words.stopped(getName(pluginId), failure), 'warning')
+      const answer = await askPluginRetry(pluginId)
+      if (!answer.ok) notify(words.formatStopped(getName(pluginId), answer.error), 'warning')
     } catch (caughtError) {
       notify(words.retryFailed(getName(pluginId), formatError(caughtError)), 'error')
     }

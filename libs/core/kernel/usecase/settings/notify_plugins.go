@@ -7,15 +7,14 @@ import (
 	"strings"
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/settingsport"
 )
 
 // NotifyPlugins gives the plugins the settings that changed.
 type NotifyPlugins struct {
-	codec          settingsport.ValueCodec
-	apply          settingsport.PluginSettingApplier
-	config         settingsport.PluginConfig
-	resolveProfile settingsport.ProfileResolver
+	codec          ValueCodec
+	apply          PluginSettingApplier
+	config         PluginConfig
+	resolveProfile ProfileResolver
 	signal         func()
 	report         func(error)
 }
@@ -23,19 +22,23 @@ type NotifyPlugins struct {
 // NotifyPluginsDeps is what NotifyPlugins is made of. Signal is called once the plugins have received the
 // batch. It is optional.
 type NotifyPluginsDeps struct {
-	Codec          settingsport.ValueCodec
-	Apply          settingsport.PluginSettingApplier
-	Config         settingsport.PluginConfig
-	ResolveProfile settingsport.ProfileResolver
+	Codec          ValueCodec
+	Apply          PluginSettingApplier
+	Config         PluginConfig
+	ResolveProfile ProfileResolver
 	Signal         func()
 	Report         func(error)
 }
 
 // NewNotifyPlugins makes the use case.
 func NewNotifyPlugins(deps NotifyPluginsDeps) *NotifyPlugins {
+	signal := deps.Signal
+	if signal == nil {
+		signal = func() {}
+	}
 	return &NotifyPlugins{
 		codec: deps.Codec, apply: deps.Apply, config: deps.Config,
-		resolveProfile: deps.ResolveProfile, signal: deps.Signal, report: deps.Report,
+		resolveProfile: deps.ResolveProfile, signal: signal, report: deps.Report,
 	}
 }
 
@@ -47,9 +50,7 @@ func getPerformancePath() []string {
 // performance profile. A failure is reported and the rest of the batch is still given.
 func (u *NotifyPlugins) Execute(batch []settingsdomain.Setting) {
 	u.updatePluginSettings(batch)
-	if u.signal != nil {
-		defer u.signal()
-	}
+	defer u.signal()
 	for _, one := range batch {
 		if !slices.Equal(one.Path, getPerformancePath()) {
 			continue
@@ -60,7 +61,7 @@ func (u *NotifyPlugins) Execute(batch []settingsdomain.Setting) {
 			u.report(fmt.Errorf("the performance profile is not a name: %s", one.JSON))
 			continue
 		}
-		u.config.SetPerformanceProfile(context.Background(), u.resolveProfile(profile))
+		u.config.SetPerformance(context.Background(), u.resolveProfile(profile))
 	}
 }
 

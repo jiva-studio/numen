@@ -2,8 +2,8 @@
 /**
  * The page of one plugin: the toolbar with the path Settings, the category and the plugin and with
  * the state and the enabled switch or the install button, the header, the failure of a suspended
- * plugin or the bar of its worst health item, then the tabs Settings (the tab the page opens on), About,
- * Contributes and Data. The application draws the settings in the `settings` and `sections` slots;
+ * plugin or the bar of its worst health item, then the tabs Settings (only where the plugin has settings, then the tab the page opens on), Slots (only where views are placed in its slots), About,
+ * Contributes and Data; the tabs the plugin contributes follow Settings and their panels are the `tab` slot. The application draws the card or the islands of the settings in the `settings` slot and the sections under them in `sections`;
  * Data is there only while the plugin keeps files in the vault or their deletion failed.
  */
 import { computed, ref, watch, type VNode } from 'vue'
@@ -13,14 +13,19 @@ import PluginContributions from './PluginContributions.vue'
 import PluginData from './PluginData.vue'
 import type { PluginDetailProps } from './PluginDetail.types'
 import PluginHeader from './PluginHeader.vue'
-import PluginSettingsCard from './PluginSettingsCard.vue'
 import PluginNotice from './PluginNotice.vue'
 import PluginTabs from './PluginTabs.vue'
 import { isInstalled } from './plugins'
 import SettingsPage from './SettingsPage.vue'
 import { getReadmeText } from './readme'
 import { getPluginState, getStartItem, getWorstItem, hasConnectionSettings } from './state'
-import { FIRST_PLUGIN_TAB, getPanelElementId, getPluginTabs, getTabElementId } from './tabs'
+import {
+  getFirstPluginTab,
+  getPanelElementId,
+  getPluginTabs,
+  getTabElementId,
+  isContributedTab,
+} from './tabs'
 import { PLUGIN_WORDS as words } from './words'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -28,8 +33,6 @@ const props = defineProps<PluginDetailProps>()
 
 const emit = defineEmits<{
   (e: 'back'): void
-  /** The category of the plugin was chosen in the path, by its key. */
-  (e: 'open-category', category: string): void
   (e: 'toggle-enabled', isEnabled: boolean): void
   (e: 'retry'): void
   (e: 'install'): void
@@ -40,6 +43,10 @@ const emit = defineEmits<{
 defineSlots<{
   /** The settings of the plugin, drawn by the application. */
   settings?(): VNode[]
+  /** The panel of a tab the plugin contributes, drawn by the application. */
+  tab?(props: { id: string }): VNode[]
+  /** The islands of the Slots tab, drawn by the application. */
+  slots?(): VNode[]
   /** Sections of the settings tab under the card of the settings, drawn by the application. */
   sections?(): VNode[]
 }>()
@@ -59,19 +66,29 @@ const readmeText = computed(() => getReadmeText(props.readme))
 const state = computed(() =>
   props.plugin.info ? getPluginState(props.isEnabled, props.health) : 'available',
 )
-const tabs = computed(() => getPluginTabs(props.dataFileCount > 0 || props.problem !== ''))
-const activeTab = ref(FIRST_PLUGIN_TAB)
+const hasSettingsTab = computed(() => props.hasSettings || hasConnections.value)
+const tabs = computed(() =>
+  getPluginTabs({
+    hasSettings: hasSettingsTab.value,
+    hasSlots: props.hasSlots === true,
+    hasData: props.dataFileCount > 0 || props.problem !== '',
+    contributed: props.contributedTabs ?? [],
+  }),
+)
+const activeTab = ref(getFirstPluginTab(hasSettingsTab.value))
+const isContributed = computed(() => isContributedTab(props.contributedTabs ?? [], activeTab.value))
 const idBase = computed(() => `plugin-${props.plugin.id.replaceAll('.', '-')}`)
 
 /* --------------------------------- Hooks ---------------------------------- */
 watch(tabs, (now) => {
-  if (!now.some((one) => one.id === activeTab.value)) activeTab.value = FIRST_PLUGIN_TAB
+  if (!now.some((one) => one.id === activeTab.value))
+    activeTab.value = getFirstPluginTab(hasSettingsTab.value)
 })
 
 watch(
   () => props.plugin.id,
   () => {
-    activeTab.value = FIRST_PLUGIN_TAB
+    activeTab.value = getFirstPluginTab(hasSettingsTab.value)
   },
 )
 
@@ -80,9 +97,8 @@ function onBack(): void {
   emit('back')
 }
 
-function onOpen(level: number): void {
-  if (level === 0) emit('back')
-  else emit('open-category', category.value)
+function onOpen(): void {
+  emit('back')
 }
 
 function onToggleEnabled(isEnabled: boolean): void {
@@ -151,16 +167,10 @@ function onRunAction(key: string): void {
       role="tabpanel"
       :aria-labelledby="getTabElementId(idBase, activeTab)"
     >
-      <PluginSettingsCard v-if="activeTab === 'settings' && props.hasSettings">
-        <slot name="settings" />
-      </PluginSettingsCard>
+      <slot v-if="activeTab === 'settings' && props.hasSettings" name="settings" />
       <slot v-if="activeTab === 'settings'" name="sections" />
-      <p
-        v-if="activeTab === 'settings' && !props.hasSettings && !hasConnections"
-        class="plugin-detail__nothing"
-      >
-        {{ words.noSettings }}
-      </p>
+      <slot v-if="activeTab === 'slots'" name="slots" />
+      <slot v-if="isContributed" name="tab" :id="activeTab" />
 
       <div v-if="activeTab === 'about' && readmeText" class="settings-card plugin-detail__readme">
         <Prose :text="readmeText" />
@@ -214,7 +224,7 @@ function onRunAction(key: string): void {
 .plugin-detail__panel {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 1.25rem;
 }
 
 .plugin-detail__nothing {
@@ -229,6 +239,37 @@ function onRunAction(key: string): void {
 
 .plugin-detail__readme :deep(.prose) {
   max-inline-size: 36rem;
+  font-size: var(--numen-font-size);
+  line-height: var(--numen-line-height);
+}
+
+.plugin-detail__readme :deep(.prose :where(p, ul, ol, li, blockquote, pre, table)) {
+  font-size: var(--numen-font-size);
+  line-height: var(--numen-line-height);
+}
+
+.plugin-detail__readme :deep(.prose :where(h1, h2)) {
+  margin-block: 1.25em 0.5em;
+  font-size: var(--numen-title-size);
+  line-height: var(--numen-line-height);
+}
+
+.plugin-detail__readme :deep(.prose :where(h3, h4, h5, h6)) {
+  margin-block: 1em 0.375em;
+  font-size: var(--numen-font-size);
+  line-height: var(--numen-line-height);
+}
+
+.plugin-detail__readme :deep(.prose :where(p, ul, ol, pre, blockquote, table)) {
+  margin-block: 0.5em;
+}
+
+.plugin-detail__readme :deep(.prose :where(li)) {
+  margin-block: 0.125em;
+}
+
+.plugin-detail__readme :deep(.prose :where(code, pre code)) {
+  font-size: var(--numen-text-1);
 }
 
 .plugin-detail__readme :deep(.prose > :first-child) {

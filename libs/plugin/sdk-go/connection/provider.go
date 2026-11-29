@@ -9,10 +9,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/process"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // Call is the connection one call of a provider is made for. The provider keeps it, and its secrets, no
@@ -20,6 +20,8 @@ import (
 //
 //numen:api
 type Call struct {
+	// Priority identifies the action the provider serves.
+	Priority Priority
 	// ConnectionID is the id of the connection, for the log of the provider.
 	ConnectionID string
 	// Type is the id of the connection type in the manifest of the plugin, without the plugin id.
@@ -46,18 +48,18 @@ type Provider map[string]Operation
 // NewHandler creates the Connect-RPC handler for the operations of a Provider. After it answers
 // connections.detected or an option list while no other call of the provider is open, it releases the
 // process through releaser; a nil releaser releases nothing.
-func NewHandler(provider Provider, releaser Releaser, opts ...connect.HandlerOption) (string, http.Handler) {
-	return numenv1connect.NewProviderServiceHandler(&adapter{provider: provider, calls: &openCalls{releaser: releaser}}, opts...)
+func NewHandler(provider Provider, releaser Releaser) (string, http.Handler) {
+	return numenv1connect.NewProviderServiceHandler(&adapter{provider: provider, calls: &openCalls{releaser: releaser}})
 }
 
 // Mount registers the operations of a Provider on the plugin Server. It releases the process through
-// the host the environment of the process names, and releases nothing where it names none.
+// its host endpoint when one is available.
 func Mount(s *server.Server, provider Provider) {
 	var releaser Releaser
-	if client, err := process.NewClientFromEnv(); err == nil {
-		releaser = client
+	if endpoint, err := s.GetHostEndpoint(); err == nil {
+		releaser = process.NewClient(endpoint)
 	}
-	s.Register(NewHandler(provider, releaser, s.HandlerOptions()...))
+	s.RegisterAuthenticated(NewHandler(provider, releaser))
 }
 
 // adapter serves the operations of a Provider. A canceled call answers with the status code Canceled, and
@@ -103,6 +105,9 @@ func readCall(wire *v1.ProviderCall) Call {
 		Fields:       wire.GetFields(),
 		Secrets:      make(map[string]Secret, len(wire.GetSecrets())),
 		Options:      wire.GetOptions(),
+	}
+	if wire.GetPriority() == v1.Priority_PRIORITY_INTERACTIVE {
+		call.Priority = PriorityInteractive
 	}
 	for _, one := range wire.GetSecrets() {
 		call.Secrets[one.GetKey()] = Secret{Value: one.GetValue()}

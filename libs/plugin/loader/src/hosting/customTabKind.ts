@@ -22,11 +22,9 @@ import {
   type ReaderRegistration,
   type Selector,
   type TabKindRegistration,
-  type TabPlace,
   type TextRange,
-  type Unvalidated,
 } from '@numen/plugin-sdk'
-import { adoptPluginStyle } from '../styles'
+import type { PluginStyles } from '../styles'
 import {
   getReaderKindId,
   type AnyTabKind,
@@ -49,14 +47,21 @@ import {
 import { createLineReveal } from './customTabReveal'
 import { createNoteWriter, startNoteRead } from './customTabNote'
 import type { PluginHostDeps } from './types'
-import { pickDeclaredParts } from './pluginTabKind'
+import { pickDeclaredParts, type DeclaredParts } from './pluginTabKind'
 import { createBufferedNoteState } from './customTabBuffer'
 
-export function createPluginPaneWrapper(
+/** What a pane takes of its host: the stylesheets it adopts, and the context of its plugin. */
+interface PaneHost {
+  readonly styles: PluginStyles
+  readonly getContext?: (() => PluginContext | undefined) | undefined
+}
+
+function createPluginPaneWrapper(
   pluginId: string,
   rawComponent: PluginComponentSource,
-  getContext?: () => PluginContext | undefined,
+  host: PaneHost,
 ): Component {
+  const { styles, getContext } = host
   const component = parsePluginComponent(rawComponent)
   const sanitizedId = pluginId.replace(/[^a-zA-Z0-9_-]/g, '-')
   const classes = {
@@ -83,7 +88,7 @@ export function createPluginPaneWrapper(
 
       onMounted(() => {
         shadowRoot.value = attachPluginRoot(hostEl.value)
-        if (shadowRoot.value) releaseStyle = adoptPluginStyle(pluginId, shadowRoot.value)
+        if (shadowRoot.value) releaseStyle = styles.adopt(pluginId, shadowRoot.value)
         isReady.value = true
       })
       onBeforeUnmount(() => releaseStyle?.())
@@ -94,6 +99,7 @@ export function createPluginPaneWrapper(
           ? renderPaneContent({
               pluginId,
               component,
+              styles,
               state: props.state,
               shadowRoot: shadowRoot.value,
               containerClass: classes.container,
@@ -107,7 +113,7 @@ export function createPluginPaneWrapper(
   })
 }
 
-const isSelector = (value: Unvalidated): value is Selector =>
+const isSelector = (value: unknown): value is Selector =>
   // Stryker disable next-line ConditionalExpression: null saved value maps to null place in both branches
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -125,13 +131,13 @@ const createReaderState = (pluginId: string, targetPath: string, saved: JsonValu
     savePlace: (next: Selector) => {
       state.place = next
     },
-    reported: null as TabPlace | null,
+    reported: null as string | null,
     attachReader: (attached: ReaderHandle | null): void => {
       reader = attached
     },
     focusTab: (): void => reader?.focus(),
     measure: (): void => reader?.measure(),
-    reportPlace: (next: TabPlace) => {
+    reportPlace: (next: string) => {
       state.reported = next
     },
   })
@@ -141,12 +147,12 @@ const createReaderState = (pluginId: string, targetPath: string, saved: JsonValu
 type ReaderState = ReturnType<typeof createReaderState>
 
 const getReaderOpenTab = (state: ReaderState): OpenTab =>
-  state.reported ? { path: state.path, place: { ...state.reported } } : { path: state.path }
+  state.reported ? { path: state.path, place: state.reported } : { path: state.path }
 
 export function createReaderTabKind(
   pluginId: string,
   registration: ReaderRegistration,
-  getContext?: () => PluginContext | undefined,
+  host: PaneHost,
 ): AnyTabKind {
   const kindId = getReaderKindId(registration.id)
   const display: TabKindDisplay<ReaderState> = {
@@ -160,7 +166,7 @@ export function createReaderTabKind(
     kind: kindId,
     pluginId,
     open: (targetPath, _id, saved) => createReaderState(pluginId, targetPath, saved),
-    pane: createPluginPaneWrapper(pluginId, registration.component, getContext),
+    pane: createPluginPaneWrapper(pluginId, registration.component, host),
     // A reader may keep the title as a ref, which the state of a tab does not unwrap.
     getTitle: (state) =>
       parseTitle(state.title) || extractFilename(state.path) || registration.title || '',
@@ -177,8 +183,7 @@ export function createReaderTabKind(
 
 interface CustomTabStateDeps {
   readonly pluginId: string
-  readonly registration: TabKindRegistration
-  readonly hostDeps?: PluginHostDeps | undefined
+  readonly hostDeps?: Pick<PluginHostDeps, 'kinds'> | undefined
 }
 
 function createCustomTabState(targetPath: string, deps: CustomTabStateDeps) {
@@ -189,10 +194,10 @@ function createCustomTabState(targetPath: string, deps: CustomTabStateDeps) {
   let currentPath = targetPath
   let hasEdited = false
   const lines = createLineReveal(() => !isLoading.value)
-  let write = createNoteWriter(targetPath, deps.hostDeps?.writeNote, errorMessageRef)
+  let write = createNoteWriter(targetPath, deps.hostDeps?.kinds.writeNote, errorMessageRef)
 
   const readAt = (pathToRead: string): void => {
-    const readNote = deps.hostDeps?.readNote
+    const readNote = deps.hostDeps?.kinds.readNote
     if (!readNote) return
     isLoading.value = true
     startNoteRead(pathToRead, readNote, {
@@ -237,7 +242,7 @@ function createCustomTabState(targetPath: string, deps: CustomTabStateDeps) {
       state.title = resolveTargetTitle(nextTitle, stripMarkdownExtension(extractFilename(nextPath)))
       errorMessageRef.value = ''
       noteRef.value = { path: nextPath, body: '' }
-      write = createNoteWriter(nextPath, deps.hostDeps?.writeNote, errorMessageRef)
+      write = createNoteWriter(nextPath, deps.hostDeps?.kinds.writeNote, errorMessageRef)
       readAt(nextPath)
     },
   })
@@ -251,7 +256,7 @@ function resolveTargetTitle(title?: string, defaultName?: string, fallback = '')
 type CustomTabState =
   ReturnType<typeof createCustomTabState> | ReturnType<typeof createBufferedNoteState>
 
-function resolveCustomTabTarget(state: CustomTabState, registration: TabKindRegistration) {
+function resolveCustomTabTarget(state: CustomTabState, registration: CustomTabRegistration) {
   const defaultName = stripMarkdownExtension(extractFilename(state.path))
   const title = resolveTargetTitle(
     state.title,
@@ -268,23 +273,45 @@ function resolveCustomTabTarget(state: CustomTabState, registration: TabKindRegi
 function notifyCustomTabShown(
   state: CustomTabState,
   id: string | undefined,
-  deps?: PluginHostDeps,
+  deps: Pick<PluginHostDeps, 'window'>,
 ): void {
   state.measure()
-  if (!id || !deps?.getWorkspace) return
-  if (state.path) deps.getWorkspace()?.files.syncPath(id, state.path, state.title)
+  if (!id) return
+  if (state.path) deps.window.getWorkspace()?.files.syncPath(id, state.path, state.title)
+}
+
+/** What a custom tab kind reads of the window, the context of its plugin, and whether it edits notes. */
+type CustomTabKindDeps = Pick<PluginHostDeps, 'window' | 'kinds' | 'vault'> & {
+  readonly styles: PluginStyles
+  readonly getContext?: (() => PluginContext | undefined) | undefined
+  readonly isNoteEditor?: boolean
+}
+
+/** What a custom tab kind takes of its registration: the kind, title and pane, and the hooks the window takes unchanged. */
+export interface CustomTabRegistration extends Pick<
+  TabKindRegistration,
+  'kind' | 'title' | 'component'
+> {
+  readonly declared: DeclaredParts<object>
+}
+
+export function pickCustomTabParts(registration: TabKindRegistration): CustomTabRegistration {
+  const { kind, title, component } = registration
+  return {
+    kind,
+    ...(title === undefined ? {} : { title }),
+    component,
+    declared: pickDeclaredParts(registration),
+  }
 }
 
 /** isNoteEditor marks a kind the manifest declares as the editor of the text of a note: its tabs hold the note in the store of open notes. */
 export function createCustomTabKind(
   pluginId: string,
-  registration: TabKindRegistration,
-  deps?: PluginHostDeps & {
-    readonly getContext?: (() => PluginContext | undefined) | undefined
-    readonly isNoteEditor?: boolean
-  },
+  registration: CustomTabRegistration,
+  deps: CustomTabKindDeps,
 ): AnyTabKind {
-  const declared = pickDeclaredParts(registration)
+  const { declared } = registration
   const display: TabKindDisplay<CustomTabState> = {
     onShow: (state, id) => notifyCustomTabShown(state, id, deps),
     ...declared.display,
@@ -303,9 +330,8 @@ export function createCustomTabKind(
     kind: registration.kind,
     pluginId,
     open: (targetPath, id) => {
-      const buffer = deps?.isNoteEditor ? deps.getNoteBuffer?.() : undefined
-      if (!buffer)
-        return createCustomTabState(targetPath, { pluginId, registration, hostDeps: deps })
+      const buffer = deps.isNoteEditor ? deps.kinds.getNoteBuffer() : undefined
+      if (!buffer) return createCustomTabState(targetPath, { pluginId, hostDeps: deps })
       return createBufferedNoteState(
         { targetPath, id, buffer },
         {
@@ -314,7 +340,7 @@ export function createCustomTabKind(
         },
       )
     },
-    pane: createPluginPaneWrapper(pluginId, registration.component, deps?.getContext),
+    pane: createPluginPaneWrapper(pluginId, registration.component, deps),
     getTitle: (state) =>
       state.title ||
       stripMarkdownExtension(extractFilename(state.path)) ||

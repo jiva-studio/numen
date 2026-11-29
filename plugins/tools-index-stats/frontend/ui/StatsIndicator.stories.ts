@@ -21,6 +21,7 @@ const EMBEDDING: Stats = {
     { kind: 'media', sources: 0, chunks: 0 },
   ],
   model: 'bge-m3',
+  recipe: 'local|bge-m3|1024|512|mean|int8@0.4',
   dimensions: 1024,
   profile: 'balanced',
   threads: 4,
@@ -114,4 +115,19 @@ export const OpenAndClose: Story = {
     await userEvent.click(within(popover).getByRole('button', { name: 'Close index stats' }))
     await expect(args.onClose).toHaveBeenCalledTimes(1)
   },
+}
+
+/** The item in the title bar of the window, with its popover open over the note. */
+export const InTheWindow: Story = {
+  ...Open,
+  tags: ['screenshot'],
+  parameters: {
+    frame: { place: 'title-status', notePath: 'Computation/Algorithmic entropy.md' },
+    screenshot: [{ name: 'index' }],
+  },
+  render: (args) => ({
+    components: { StatsIndicator },
+    setup: () => ({ args }),
+    template: '<StatsIndicator v-bind="args" />',
+  }),
 }

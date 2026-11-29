@@ -7,9 +7,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
@@ -27,11 +27,11 @@ func newWaitingSource() waitingSource {
 	return waitingSource{started: make(chan struct{}), ended: make(chan error, 1)}
 }
 
-func (s waitingSource) Rank(ctx context.Context, _ domain.Vault, _ search.Query) (search.Ranking, error) {
+func (s waitingSource) Rank(ctx context.Context, _ domain.Vault, _ search.Query) (search.ParticipantResults, error) {
 	close(s.started)
 	<-ctx.Done()
 	s.ended <- ctx.Err()
-	return search.Ranking{}, ctx.Err()
+	return search.ParticipantResults{}, ctx.Err()
 }
 
 // waitingNames is a name index that answers only when the context of its call ends.
@@ -54,7 +54,7 @@ func newWaitingHandler(t *testing.T, source waitingSource) *Handler {
 	return NewHandler(
 		shownVault{v: domain.Vault{ID: "v1", Name: "Garden"}},
 		search.NewFindNames(names{}, tabKinds{}),
-		search.NewFindPassages(finds, titles{}, types{}, tabKinds{}),
+		search.NewFindText(finds, titles{}, types{}, tabKinds{}),
 		searchcancel.NewSearches(testsupport.NewClock()),
 	)
 }
@@ -62,7 +62,7 @@ func newWaitingHandler(t *testing.T, source waitingSource) *Handler {
 func searchMeaning(handler *Handler, ctx context.Context, id string) <-chan error {
 	answered := make(chan error, 1)
 	go func() {
-		_, err := handler.SearchPassages(ctx, connect.NewRequest(&v1.SearchPassagesRequest{
+		_, err := handler.SearchText(ctx, connect.NewRequest(&v1.SearchTextRequest{
 			Query: "seeds in winter", Mode: v1.SearchMode_SEARCH_MODE_MEANING, SearchId: id,
 		}))
 		answered <- err
@@ -110,8 +110,8 @@ func TestCancelSearchKeepsTheSearchOfAnotherIDRunning(t *testing.T) {
 	}
 
 	stop()
-	<-source.ended
-	<-answered
+	t.Log(<-source.ended)
+	t.Log(<-answered)
 }
 
 func TestCancelSearchEndsTheNameSearchWithItsID(t *testing.T) {
@@ -119,7 +119,7 @@ func TestCancelSearchEndsTheNameSearchWithItsID(t *testing.T) {
 	handler := NewHandler(
 		shownVault{v: domain.Vault{ID: "v1", Name: "Garden"}},
 		search.NewFindNames(index, tabKinds{}),
-		search.NewFindPassages(search.Search{}, titles{}, types{}, tabKinds{}),
+		search.NewFindText(search.Search{}, titles{}, types{}, tabKinds{}),
 		searchcancel.NewSearches(testsupport.NewClock()),
 	)
 

@@ -3,7 +3,8 @@
  *
  * A `go` target is every tracked Go module with a test of its own,
  * run with gomutants. A `ts` target is every workspace package with a
- * `vitest.config.ts` and source under `src/`, run with Stryker against its
+ * `vitest.config.ts` and source under `src/`, and every plugin with a
+ * `vitest.config.ts` and source under `frontend/`, run with Stryker against its
  * projects that do not run in a browser. Each target is split into shards by
  * the size of its source.
  */
@@ -17,7 +18,7 @@ export const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 /** Where runs write their reports, caches and generated configs, relative to the repository. */
 export const OUTPUT = '.mutation'
 
-export const GOMUTANTS = 'github.com/szhekpisov/gomutants@v0.6.1'
+export const GOMUTANTS = 'github.com/gomutants/gomutants@v0.7.2'
 
 /** Lines of source one shard takes, by kind, and the most shards a target is split into. */
 export const SHARD_LINES = { go: 6000, ts: 4500 }
@@ -33,7 +34,7 @@ export const isMutatedSource = (path) =>
   !isTestSupport(path) &&
   !/\.(test|stories|d)\.ts$/.test(path) &&
   !/(^|\/)(index|types|main)\.ts$/.test(path) &&
-  /\/src\//.test(path)
+  /\/(src|frontend)\//.test(path)
 
 /** Whether a repository path is Go source gomutants mutates. */
 export const isMutatedGo = (path) =>
@@ -76,16 +77,17 @@ export const nameTargets = (found) => {
 
 /**
  * Folders outside `at` that the tests read, from the relative specifiers in
- * their source: `../../core/protocol/testdata/templates.json` from a test in `at`
- * keeps `…/protocol/testdata`.
+ * their source: `../../shared/protocol/testdata/templates.json` from a test in `at`
+ * keeps `…/protocol/testdata`, and a specifier naming one of `folders` keeps
+ * that folder.
  */
-export const findTestdata = (at, tests) => {
+export const findTestdata = (at, tests, folders = new Set()) => {
   const kept = new Set()
   for (const { path, source } of tests) {
     for (const [, specifier] of source.matchAll(/['"](\.\.?\/[^'"?]+)(?:\?[^'"]*)?['"]/g)) {
-      const resolved = normalize(join(dirname(path), specifier))
-      if (resolved.startsWith(`${at}/`) || resolved.startsWith('..')) continue
-      kept.add(dirname(resolved))
+      const resolved = normalize(join(dirname(path), specifier)).replace(/\/$/, '')
+      if (resolved === at || resolved.startsWith(`${at}/`) || resolved.startsWith('..')) continue
+      kept.add(folders.has(resolved) ? resolved : dirname(resolved))
     }
   }
   const sorted = [...kept].sort((a, b) => a.localeCompare(b))
@@ -137,18 +139,43 @@ const readWorkspaces = () => {
   )
 }
 
+const listFolders = (tracked) => {
+  const folders = new Set()
+  for (const path of tracked) {
+    for (let dir = dirname(path); dir !== '.' && !folders.has(dir); dir = dirname(dir)) {
+      folders.add(dir)
+    }
+  }
+  return folders
+}
+
+/** The folder under `at` that holds the source of a `ts` target, or null where `at` is no `ts` target. */
+const getSourceFolder = (at, tracked, workspaces) => {
+  if (workspaces.some((pattern) => pattern.test(at)) && tracked.includes(`${at}/package.json`)) {
+    return 'src'
+  }
+  return /^plugins\/[^/]+$/.test(at) ? 'frontend' : null
+}
+
 const findTsTargets = (tracked) => {
   const workspaces = readWorkspaces()
+  const folders = listFolders(tracked)
   return tracked
-    .filter((path) => path.endsWith('/package.json'))
+    .filter((path) => path.endsWith('/vitest.config.ts'))
     .map(dirname)
-    .filter((at) => workspaces.some((pattern) => pattern.test(at)))
-    .filter((at) => tracked.includes(`${at}/vitest.config.ts`))
-    .map((at) => {
+    .map((at) => ({ at, source: getSourceFolder(at, tracked, workspaces) }))
+    .filter((one) => one.source !== null)
+    .map(({ at, source }) => {
       const config = `${at}/vitest.config.ts`
-      const sources = tracked.filter((path) => isUnder(path, `${at}/src`) && isMutatedSource(path))
+      const sources = tracked.filter(
+        (path) => isUnder(path, `${at}/${source}`) && isMutatedSource(path),
+      )
       const tests = tracked
-        .filter((path) => isUnder(path, at) && (/\.test\.ts$/.test(path) || path === config))
+        .filter(
+          (path) =>
+            isUnder(path, at) &&
+            (/\.test\.ts$/.test(path) || (isTestSupport(path) && /\.ts$/.test(path)) || path === config),
+        )
         .map((path) => ({ path, source: readFileSync(join(root, path), 'utf8') }))
       if (tests.some((one) => one.path === config && one.source.includes('@numen/workbench/vite'))) {
         tests.push({
@@ -156,14 +183,23 @@ const findTsTargets = (tracked) => {
           source: readFileSync(join(root, 'libs/ui/workbench/src/vite.ts'), 'utf8'),
         })
       }
-      return { kind: 'ts', at, lines: countLines(sources), testdata: findTestdata(at, tests) }
+      return {
+        kind: 'ts',
+        at,
+        source,
+        lines: countLines(sources),
+        testdata: findTestdata(at, tests, folders),
+      }
     })
     .filter((one) => one.lines > 0)
 }
 
 let found = null
 
-/** Every target, with `name`, `kind`, `at`, `shards` and the `testdata` folders its tests read. */
+/**
+ * Every target, with `name`, `kind`, `at`, `shards`, the `testdata` folders its
+ * tests read and, for a `ts` target, the `source` folder under `at`.
+ */
 export const getTargets = () => {
   if (found) return found
   const tracked = listTrackedFiles()

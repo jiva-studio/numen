@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
@@ -33,8 +34,8 @@ type gardenHost struct {
 	calls []tools.Call
 }
 
-func (h *gardenHost) ListTools(context.Context, http.Header) (tools.Listing, error) {
-	return tools.Listing{Tools: []*tools.ToolInfo{
+func (h *gardenHost) ListTools(context.Context, http.Header) (tools.ToolList, error) {
+	return tools.ToolList{Tools: []*tools.ToolInfo{
 		{
 			Name: "note_read", Title: "Read a note", Effect: tools.ReadOnly,
 			InputSchema:  []byte(`{"type":"object","properties":{"path":{"type":"string"}}}`),
@@ -447,8 +448,8 @@ func cancelOnPrompt(record string, cancel context.CancelFunc) {
 	}
 }
 
-func newFakeClock(start time.Time) *clock.Fake {
-	source := new(clock.Fake)
+func newFakeClock(start time.Time) *clocktest.Fake {
+	source := new(clocktest.Fake)
 	source.Set(start)
 	return source
 }

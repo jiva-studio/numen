@@ -9,9 +9,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
 const diskFull = "write Broken.md: the disk is full"
@@ -23,29 +23,29 @@ type noCodeErrorHost struct {
 }
 
 func (a *noCodeErrorHost) RenameNote(
-	context.Context, *connect.Request[v1.HostVaultServiceRenameNoteRequest],
-) (*connect.Response[v1.HostVaultServiceRenameNoteResponse], error) {
-	return connect.NewResponse(&v1.HostVaultServiceRenameNoteResponse{
-		Error: v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_INTERNAL, Path: "Broken.md", Detail: diskFull,
+	context.Context, *connect.Request[v1.HostNoteServiceRenameNoteRequest],
+) (*connect.Response[v1.HostNoteServiceRenameNoteResponse], error) {
+	return connect.NewResponse(&v1.HostNoteServiceRenameNoteResponse{
+		Error: v1.ErrorCode_ERROR_CODE_INTERNAL, Path: "Broken.md", Detail: diskFull,
 	}), nil
 }
 
 func (a *noCodeErrorHost) MoveNotes(
-	context.Context, *connect.Request[v1.HostVaultServiceMoveNotesRequest],
-) (*connect.Response[v1.HostVaultServiceMoveNotesResponse], error) {
-	return connect.NewResponse(&v1.HostVaultServiceMoveNotesResponse{Moves: []*v1.HostNoteMove{
+	context.Context, *connect.Request[v1.HostNoteServiceMoveNotesRequest],
+) (*connect.Response[v1.HostNoteServiceMoveNotesResponse], error) {
+	return connect.NewResponse(&v1.HostNoteServiceMoveNotesResponse{Moves: []*v1.HostNoteMove{
 		{Move: &v1.MoveResult{From: "Danube.md", To: "Archive/Danube.md"}},
-		{Move: &v1.MoveResult{From: "Broken.md"}, Error: v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_INTERNAL, Detail: diskFull},
-		{Move: &v1.MoveResult{From: "Nowhere.md"}, Error: v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_NOT_FOUND, Detail: "move Nowhere.md: no such note"},
+		{Move: &v1.MoveResult{From: "Broken.md"}, Error: v1.ErrorCode_ERROR_CODE_INTERNAL, Detail: diskFull},
+		{Move: &v1.MoveResult{From: "Nowhere.md"}, Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND, Detail: "move Nowhere.md: no such note"},
 	}}), nil
 }
 
 func (a *noCodeErrorHost) RemoveNotes(
-	context.Context, *connect.Request[v1.HostVaultServiceRemoveNotesRequest],
-) (*connect.Response[v1.HostVaultServiceRemoveNotesResponse], error) {
-	return connect.NewResponse(&v1.HostVaultServiceRemoveNotesResponse{Removals: []*v1.HostNoteRemoval{
+	context.Context, *connect.Request[v1.HostNoteServiceRemoveNotesRequest],
+) (*connect.Response[v1.HostNoteServiceRemoveNotesResponse], error) {
+	return connect.NewResponse(&v1.HostNoteServiceRemoveNotesResponse{Removals: []*v1.HostNoteRemoval{
 		{Path: "Danube.md", TrashPath: ".trash/Danube.md"},
-		{Path: "Broken.md", Error: v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_INTERNAL, Detail: diskFull},
+		{Path: "Broken.md", Error: v1.ErrorCode_ERROR_CODE_INTERNAL, Detail: diskFull},
 	}}), nil
 }
 
@@ -95,16 +95,16 @@ func TestTheClientKeepsTheDetailOfARemovalEntryInItsError(t *testing.T) {
 	}
 }
 
-func getVaultsErrors() map[v1.VaultsErrorCode]error {
-	return map[v1.VaultsErrorCode]error{
-		v1.VaultsErrorCode_VAULTS_ERROR_CODE_OVERLAPS:   host.ErrVaultOverlaps,
-		v1.VaultsErrorCode_VAULTS_ERROR_CODE_NAME_TAKEN: host.ErrVaultNameTaken,
-		v1.VaultsErrorCode_VAULTS_ERROR_CODE_CURRENT:    host.ErrVaultActive,
-		v1.VaultsErrorCode_VAULTS_ERROR_CODE_LAST_VAULT: host.ErrLastVault,
-		v1.VaultsErrorCode_VAULTS_ERROR_CODE_NOT_FOUND:  host.ErrUnknownVault,
-		v1.VaultsErrorCode_VAULTS_ERROR_CODE_UNREADABLE: host.ErrVaultUnreadable,
-		v1.VaultsErrorCode_VAULTS_ERROR_CODE_COPY:       host.ErrVaultDuplicate,
-		v1.VaultsErrorCode_VAULTS_ERROR_CODE_UNSAVED:    host.ErrUnsavedChanges,
+func getVaultsErrors() map[v1.ErrorCode]error {
+	return map[v1.ErrorCode]error{
+		v1.ErrorCode_ERROR_CODE_VAULT_OVERLAPS: host.ErrVaultOverlaps,
+		v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS: host.ErrVaultNameTaken,
+		v1.ErrorCode_ERROR_CODE_VAULT_CURRENT:  host.ErrVaultActive,
+		v1.ErrorCode_ERROR_CODE_LAST_VAULT:     host.ErrLastVault,
+		v1.ErrorCode_ERROR_CODE_NOT_FOUND:      host.ErrUnknownVault,
+		v1.ErrorCode_ERROR_CODE_UNREADABLE:     host.ErrVaultUnreadable,
+		v1.ErrorCode_ERROR_CODE_VAULT_COPY:     host.ErrVaultDuplicate,
+		v1.ErrorCode_ERROR_CODE_UNSAVED:        host.ErrUnsavedChanges,
 	}
 }
 
@@ -156,19 +156,19 @@ func TestAVaultsErrorWithNoDetailHasThePlainSentinelText(t *testing.T) {
 // detailedRenaming is a host whose rename of a note is rejected with a code and the core's text.
 type detailedRenaming struct {
 	fakeArrangeHost
-	code   v1.HostVaultErrorCode
+	code   v1.ErrorCode
 	detail string
 }
 
 func (a *detailedRenaming) RenameNote(
-	_ context.Context, req *connect.Request[v1.HostVaultServiceRenameNoteRequest],
-) (*connect.Response[v1.HostVaultServiceRenameNoteResponse], error) {
-	return connect.NewResponse(&v1.HostVaultServiceRenameNoteResponse{Error: a.code, Path: req.Msg.GetPath(), Detail: a.detail}), nil
+	_ context.Context, req *connect.Request[v1.HostNoteServiceRenameNoteRequest],
+) (*connect.Response[v1.HostNoteServiceRenameNoteResponse], error) {
+	return connect.NewResponse(&v1.HostNoteServiceRenameNoteResponse{Error: a.code, Path: req.Msg.GetPath(), Detail: a.detail}), nil
 }
 
 func TestANoteErrorWithADetailHasTheDetailAsItsText(t *testing.T) {
 	const detail = "Rivers/Donau.md already exists; Rivers/Danube.md is unchanged"
-	server := httptest.NewServer(handler(&detailedRenaming{code: v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_ALREADY_EXISTS, detail: detail}))
+	server := httptest.NewServer(handler(&detailedRenaming{code: v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS, detail: detail}))
 	t.Cleanup(server.Close)
 	client := host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 

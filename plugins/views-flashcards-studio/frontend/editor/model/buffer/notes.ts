@@ -13,7 +13,8 @@ import type {
   OpenNotesOptions,
   State,
 } from '../../lib/buffer/types'
-import { convertErrorCode, STALE_CONFLICT } from '../../lib/buffer/words'
+import { convertErrorCode } from '../../lib/buffer/state'
+import { STALE_CONFLICT } from '../../lib/buffer/words'
 
 /** The write errors that the next edit retries, as in the notes editor. */
 const RETRYABLE_ERRORS: readonly NoteErrorCode[] = ['tooLarge', 'bodyUnwritable', 'unreachable']
@@ -252,7 +253,7 @@ export function openNotes(notes: Notes, options?: OpenNotesOptions) {
       })
   }
 
-  function stale(id: string): ConflictWords | null {
+  function findConflict(id: string): ConflictWords | null {
     const tab = tabs.get(id)
     return tab && tab.state === 'stale' ? STALE_CONFLICT : null
   }
@@ -320,7 +321,7 @@ export function openNotes(notes: Notes, options?: OpenNotesOptions) {
     flush,
     keep,
     take,
-    stale,
+    findConflict,
     applyPathChanges,
   }
 }

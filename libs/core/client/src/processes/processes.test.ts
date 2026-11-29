@@ -1,18 +1,13 @@
 /** The plugins that run, in the windows' terms. */
-import { afterEach, describe, expect, it } from 'vitest'
-import { HealthSeverity } from '@numen/protocol'
-import { pluginService } from '../clients'
-import { installCoreAnswers } from '../testing'
-import { createProcessClient } from './processes'
+import { describe, expect, it, vi } from 'vitest'
+import { create } from '@bufbuild/protobuf'
+import { HealthSeverity, WatchPluginProcessesResponseSchema } from '@numen/protocol'
+import { createPluginProcessRpc } from '../clients'
+import { createCoreTransport, type CoreAnswers } from '../testing'
+import { createProcessClient, type ProcessRpc } from './processes'
 
-const processes = createProcessClient(pluginService)
-
-let restore: (() => void) | undefined
-
-afterEach(() => {
-  restore?.()
-  restore = undefined
-})
+const createProcesses = (answers: CoreAnswers) =>
+  createProcessClient(createPluginProcessRpc(createCoreTransport(answers)))
 
 const readFirst = async <T>(stream: AsyncIterable<T>): Promise<T | undefined> => {
   for await (const one of stream) return one
@@ -21,8 +16,8 @@ const readFirst = async <T>(stream: AsyncIterable<T>): Promise<T | undefined> =>
 
 describe('the plugins that run', () => {
   it('arrive with their times in milliseconds, their stop for idleness, their health, who started and holds them, and the time of the list', async () => {
-    restore = installCoreAnswers({
-      pluginService: {
+    const processes = createProcesses({
+      pluginProcessService: {
         watchPluginProcesses: async function* () {
           yield {
             processes: [
@@ -36,8 +31,8 @@ describe('the plugins that run', () => {
                 idleStopTimeUnixMs: 1_700_000_240_000n,
                 health: HealthSeverity.WARNING,
                 healthText: 'The tiles are old',
-                startedBy: { who: 'Indexing', why: 'embed notes' },
-                holders: [{ who: 'Search', why: 'find places' }],
+                startedBy: { requester: 'Indexing', reason: 'embed notes' },
+                holders: [{ requester: 'Search', reason: 'find places' }],
               },
               {
                 pluginId: 'org.example.maps',
@@ -50,8 +45,8 @@ describe('the plugins that run', () => {
                 health: HealthSeverity.OK,
                 healthText: '',
                 holders: [
-                  { who: 'Search', why: 'find places' },
-                  { who: 'Orchard', why: 'call tool' },
+                  { requester: 'Search', reason: 'find places' },
+                  { requester: 'Orchard', reason: 'call tool' },
                 ],
               },
             ],
@@ -75,8 +70,8 @@ describe('the plugins that run', () => {
         idleStopTime: 1_700_000_240_000,
         health: 'warning',
         healthText: 'The tiles are old',
-        startedBy: { who: 'Indexing', why: 'embed notes' },
-        holders: [{ who: 'Search', why: 'find places' }],
+        startedBy: { requester: 'Indexing', reason: 'embed notes' },
+        holders: [{ requester: 'Search', reason: 'find places' }],
       },
       {
         pluginId: 'org.example.maps',
@@ -87,12 +82,24 @@ describe('the plugins that run', () => {
         isInProcess: true,
         health: 'ok',
         healthText: '',
-        startedBy: { who: '', why: '' },
+        startedBy: { requester: '', reason: '' },
         holders: [
-          { who: 'Search', why: 'find places' },
-          { who: 'Orchard', why: 'call tool' },
+          { requester: 'Search', reason: 'find places' },
+          { requester: 'Orchard', reason: 'call tool' },
         ],
       },
     ])
+  })
+
+  it('forwards the abort signal to watchPluginProcesses', async () => {
+    const watchPluginProcesses = vi.fn(async function* () {
+      yield create(WatchPluginProcessesResponseSchema, {})
+    })
+    const rpc: ProcessRpc = { watchPluginProcesses }
+    const signal = new AbortController().signal
+
+    await readFirst(createProcessClient(rpc).watchProcesses(signal))
+
+    expect(watchPluginProcesses).toHaveBeenCalledWith({}, { signal })
   })
 })

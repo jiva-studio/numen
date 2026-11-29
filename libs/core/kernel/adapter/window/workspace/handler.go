@@ -7,17 +7,16 @@ import (
 	"errors"
 	"math"
 	"net/http"
-	"time"
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/tablinks"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Window is the window the tabs belong to: the vault it shows, the tabs it reports, and where it
@@ -86,7 +85,9 @@ func (h *Handler) WriteOpenTabs(
 	ctx context.Context, r *connect.Request[v1.WriteOpenTabsRequest],
 ) (*connect.Response[v1.WriteOpenTabsResponse], error) {
 	tabs := r.Msg.GetTabs()
-	open := window.OpenTabs{Tabs: make([]window.Tab, 0, len(tabs)), ActiveID: r.Msg.GetActiveId()}
+	open := window.OpenTabs{
+		Tabs: make([]window.Tab, 0, len(tabs)), ActiveID: r.Msg.GetActiveId(), Layout: r.Msg.GetLayout(),
+	}
 	for _, one := range tabs {
 		open.Tabs = append(open.Tabs, window.Tab{
 			ID:    one.GetId(),
@@ -94,13 +95,13 @@ func (h *Handler) WriteOpenTabs(
 			Path:  one.GetPath(),
 			Title: one.GetTitle(),
 			State: one.GetState(),
-			Place: convertTabPlaceFromWire(one.GetPlace()),
+			Place: one.GetPlace(),
 		})
 	}
 	h.window.ReportOpenTabs(open)
 	if v := h.window.GetCurrentVault(); v.Path != "" {
 		if err := h.write.Execute(ctx, v, open); err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
+			return nil, wire.NewInternalError(err)
 		}
 	}
 	return connect.NewResponse(&v1.WriteOpenTabsResponse{}), nil
@@ -116,12 +117,9 @@ func (h *Handler) ReadOpenTabs(
 	}
 	open, err := h.read.Execute(ctx, v)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, wire.NewInternalError(err)
 	}
-	if len(open.Tabs) == 0 && open.ActiveID == "" {
-		return connect.NewResponse(&v1.ReadOpenTabsResponse{}), nil
-	}
-	out := &v1.ReadOpenTabsResponse{Tabs: make([]*v1.Tab, 0, len(open.Tabs)), ActiveId: open.ActiveID}
+	out := &v1.ReadOpenTabsResponse{ActiveId: open.ActiveID, Layout: open.Layout}
 	for _, one := range open.Tabs {
 		out.Tabs = append(out.Tabs, &v1.Tab{
 			Id: one.ID, Kind: one.Kind, Path: one.Path, Title: one.Title, State: one.State,
@@ -174,29 +172,31 @@ func (h *Handler) WatchFocus(
 	tabIDs, stopTabIDs := h.focus.SubscribeTabIDs()
 	defer stopTabIDs()
 
-	repeat := time.NewTicker(wire.ResendInterval)
-	defer repeat.Stop()
+	return wire.RunWatch(ctx, out, wire.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchFocusResponse) error) error {
+		return sendFocus(ctx, places, tabIDs, send)
+	})
+}
 
+func sendFocus(
+	ctx context.Context, places <-chan domain.Place, tabIDs <-chan string, send func(*v1.WatchFocusResponse) error,
+) error {
 	for {
-		msg, isOpen := receiveFocus(ctx, repeat.C, places, tabIDs)
+		message, isOpen := receiveFocus(ctx, places, tabIDs)
 		if !isOpen {
 			return nil
 		}
-		if err := out.Send(msg); err != nil {
+		if err := send(message); err != nil {
 			return err
 		}
 	}
 }
 
 func receiveFocus(
-	ctx context.Context, tick <-chan time.Time, places <-chan domain.Place, tabIDs <-chan string,
+	ctx context.Context, places <-chan domain.Place, tabIDs <-chan string,
 ) (*v1.WatchFocusResponse, bool) {
 	select {
 	case <-ctx.Done():
 		return nil, false
-	case <-tick:
-		// An empty response is a keepalive that fails when the client has disconnected.
-		return &v1.WatchFocusResponse{}, true
 	case id, isOpen := <-tabIDs:
 		return &v1.WatchFocusResponse{TabId: id}, isOpen
 	case pos, isOpen := <-places:
@@ -211,23 +211,6 @@ func convertByteRangesToWire(pos []domain.ByteRange) []*v1.Range {
 			continue
 		}
 		out = append(out, &v1.Range{Start: int32(span.Start), End: int32(span.End)})
-	}
-	return out
-}
-
-func convertTabPlaceFromWire(place *v1.TabPlace) *window.TabPlace {
-	if place == nil {
-		return nil
-	}
-	out := &window.TabPlace{
-		Page:      int(place.GetPage()),
-		PageCount: int(place.GetPageCount()),
-		CFI:       place.GetCfi(),
-		Chapter:   place.GetChapter(),
-	}
-	if place.PositionSeconds != nil {
-		seconds := place.GetPositionSeconds()
-		out.PositionSeconds = &seconds
 	}
 	return out
 }

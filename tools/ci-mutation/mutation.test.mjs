@@ -3,9 +3,28 @@
  * target's issue.
  */
 import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
-import { getGoShardOf, keepFiles, mergeGoCaches, mergeStrykerReports } from './cache.mjs'
-import { groupByLine, isTargetIssue, planIssue, readCount, readKeys, renderBody } from './issue.mjs'
+import {
+  getGoShardOf,
+  keepFiles,
+  mergeGoCaches,
+  mergeStrykerReports,
+  writeMergedCache,
+} from './cache.mjs'
+import {
+  GH_MAX_BUFFER,
+  gh,
+  groupByLine,
+  isTargetIssue,
+  planIssue,
+  readCount,
+  readKeys,
+  renderBody,
+  renderComment,
+} from './issue.mjs'
 import { findTarget, formatSurvivors, getRunName, renderVitestConfig } from './mutate.mjs'
 import { listShards } from './shards.mjs'
 import { getOriginalText, readMutants, summarize } from './report.mjs'
@@ -13,6 +32,7 @@ import {
   findTestdata,
   getShardCount,
   getShardOf,
+  getTarget,
   getTargets,
   isMutatedGo,
   isMutatedSource,
@@ -78,10 +98,27 @@ test('test data outside the package is found from the paths its tests import', (
     {
       path: 'libs/ui/components/src/shared/lib/text/address.test.ts',
       source:
-        "import cases from '../../../../../../core/protocol/testdata/addresses.json'\nimport { read } from './address'\nimport raw from '../../../../../../core/protocol/testdata/html/spine.html?raw'",
+        "import cases from '../../../../../../shared/protocol/testdata/addresses.json'\nimport { read } from './address'\nimport raw from '../../../../../../shared/protocol/testdata/html/spine.html?raw'",
     },
   ]
-  assert.deepEqual(findTestdata('libs/ui/components', tests), ['libs/core/protocol/testdata'])
+  assert.deepEqual(findTestdata('libs/ui/components', tests), ['libs/shared/protocol/testdata'])
+})
+
+test('a folder a test helper reads outside the package is kept whole', () => {
+  const tests = [
+    {
+      path: 'apps/desktop/editor/src/testing/realCommands.ts',
+      source:
+        "const PLUGINS = resolve(import.meta.dirname, '../../../../../plugins')\nconst here = new URL('../..', import.meta.url)",
+    },
+  ]
+  const folders = new Set(['apps', 'apps/desktop', 'apps/desktop/editor', 'plugins'])
+  assert.deepEqual(findTestdata('apps/desktop/editor', tests, folders), ['plugins'])
+})
+
+test('the editor keeps the plugins folder its test helpers read', () => {
+  const editor = getTargets().find((one) => one.at === 'apps/desktop/editor')
+  assert.ok(editor.testdata.includes('plugins'))
 })
 
 test('the tree yields the core module and the components package, with what their tests read', () => {
@@ -93,6 +130,54 @@ test('the tree yields the core module and the components package, with what thei
   assert.equal(ui?.kind, 'ts')
   assert.deepEqual(ui.testdata, [])
   assert.equal(new Set(found.map((one) => one.name)).size, found.length)
+})
+
+test('a plugin whose code is all frontend is a TypeScript target named by its folder', () => {
+  const graph = getTargets().find((one) => one.name === 'plugins-views-plex-graph')
+  assert.equal(graph?.kind, 'ts')
+  assert.equal(graph.at, 'plugins/views-plex-graph')
+})
+
+test('a plugin holding a Go module and a frontend names both by kind', () => {
+  const todos = getTargets().filter((one) => one.at === 'plugins/todos')
+  assert.deepEqual(
+    todos.map((one) => [one.name, one.kind]).sort(),
+    [
+      ['plugins-todos-go', 'go'],
+      ['plugins-todos-ts', 'ts'],
+    ],
+  )
+})
+
+test('packages with source under src stay TypeScript targets', () => {
+  const names = getTargets()
+    .filter((one) => one.kind === 'ts')
+    .map((one) => one.name)
+  for (const name of ['apps-desktop-editor', 'apps-mobile-ts', 'libs-ui-components', 'libs-core-client']) {
+    assert.ok(names.includes(name), name)
+  }
+})
+
+test('a plugin frontend file is mutated with its own plugin target and no other', () => {
+  const targets = getTargets()
+  const file = 'plugins/views-plex-graph/frontend/lib/picture.ts'
+  const holding = targets.filter((one) => one.kind === 'ts' && file.startsWith(`${one.at}/`))
+  assert.deepEqual(
+    holding.map((one) => one.name),
+    ['plugins-views-plex-graph'],
+  )
+  assert.equal(findTarget(targets, 'plugins/todos/frontend/api/todos.ts').name, 'plugins-todos-ts')
+})
+
+test('plugin frontend source is told apart from tests, stories, barrels and test support', () => {
+  assert.equal(isMutatedSource('plugins/views-plex-graph/frontend/lib/picture.ts'), true)
+  assert.equal(isMutatedSource('plugins/views-plex-graph/frontend/lib/picture.test.ts'), false)
+  assert.equal(isMutatedSource('plugins/notes/frontend/editor/ui/Editor.stories.ts'), false)
+  assert.equal(isMutatedSource('plugins/views-plex-graph/frontend/index.ts'), false)
+  assert.equal(isMutatedSource('plugins/views-plex-graph/frontend/fixtures/clock.ts'), false)
+  assert.equal(isMutatedSource('plugins/notes/frontend/testing/noLayout.ts'), false)
+  assert.equal(isMutatedSource('plugins/notes/frontend/editor/ui/Editor.vue'), false)
+  assert.equal(isMutatedSource('plugins/views-plex-graph/vite.config.ts'), false)
 })
 
 test('the generated Vitest config keeps the projects that do not run in a browser', () => {
@@ -121,18 +206,18 @@ test('source under test is told apart from tests, stories and barrels', () => {
 })
 
 test('the sandbox keeps the package and its test data and drops their siblings', () => {
-  assert.deepEqual(keepOnly(['libs/ui/components', 'libs/core/protocol/testdata']), [
+  assert.deepEqual(keepOnly(['libs/ui/components', 'libs/shared/protocol/testdata']), [
     '/*',
     '!/libs',
     '/libs/*',
     '!/libs/ui',
     '/libs/ui/*',
     '!/libs/ui/components',
-    '!/libs/core',
-    '/libs/core/*',
-    '!/libs/core/protocol',
-    '/libs/core/protocol/*',
-    '!/libs/core/protocol/testdata',
+    '!/libs/shared',
+    '/libs/shared/*',
+    '!/libs/shared/protocol',
+    '/libs/shared/protocol/*',
+    '!/libs/shared/protocol/testdata',
   ])
 })
 
@@ -232,6 +317,28 @@ test('the body names its target and carries the keys it was written with', () =>
   assert.deepEqual([...readKeys(body)], ['aaaaaa', 'bbbbbb'])
 })
 
+test('large mutation reports fit in GitHub issues and comments', () => {
+  const survivors = Array.from({ length: 100 }, (_, index) => ({
+    ...survivor(index.toString(16).padStart(6, '0')),
+    line: index + 1,
+    original: 'a'.repeat(1800),
+  }))
+  const body = renderBody({
+    name: ts.name,
+    summary: { counts: { Survived: 100 }, total: 100, efficacy: 0 },
+    survivors,
+    link,
+    runUrl: 'https://example.test/runs/1',
+  })
+  assert.equal(readKeys(body).size, survivors.length)
+  for (const report of [body, renderComment(survivors, link)]) {
+    assert.ok(report.length <= 65536)
+    const listed = report.split('\n').filter((row) => row.startsWith('- [')).length
+    assert.ok(listed > 0)
+    assert.ok(report.includes(`…and ${survivors.length - listed} more`))
+  }
+})
+
 test('no issue and survivors: one is created', () => {
   assert.equal(planIssue(undefined, [survivor('aaaaaa1111')]).action, 'create')
 })
@@ -262,6 +369,20 @@ test('a survivor on a closed issue reopens it', () => {
     planIssue({ state: 'CLOSED', body: bodyWith([]) }, [survivor('aaaaaa1111')]).action,
     'reopen',
   )
+})
+
+test('gh passes a buffer large enough for every target issue body', () => {
+  let received = null
+  const out = gh(['issue', 'list'], 'input-body', (tool, args, options) => {
+    received = { tool, args, options }
+    return '[]'
+  })
+  assert.equal(out, '[]')
+  assert.equal(received.tool, 'gh')
+  assert.deepEqual(received.args, ['issue', 'list'])
+  assert.equal(received.options.input, 'input-body')
+  assert.equal(received.options.maxBuffer, GH_MAX_BUFFER)
+  assert.ok(GH_MAX_BUFFER > 10 * 1024 * 1024)
 })
 
 /* --------------------------------- Guards --------------------------------- */
@@ -400,6 +521,36 @@ test('a Go cache written under another toolchain is dropped from the merge', () 
     [first],
   )
   assert.equal(mergeGoCaches(2, null, []), null)
+})
+
+test('the merge reads each shard cache by the shard name and writes where no cache was before', () => {
+  const target = getTarget('libs-core-kernel')
+  const [first, second] = listShards(target.name)
+  const files = Array.from({ length: 200 }, (_, index) => `pkg${index}/a.go`)
+  const held = (shard) =>
+    files.find((file) => getGoShardOf(file, target.shards) === Number(shard.shard.split('/')[0]))
+  const dir = mkdtempSync(join(tmpdir(), 'mutation-merge-'))
+  try {
+    writeFileSync(
+      join(dir, `${first.name}.gomutants.json`),
+      JSON.stringify(goCache([entry(held(first), 'KILLED')])),
+    )
+    writeFileSync(
+      join(dir, `${target.name}.gomutants.json`),
+      JSON.stringify(goCache([entry(held(second), 'KILLED')])),
+    )
+    const path = join(dir, 'cache', `${target.name}.gomutants.json`)
+
+    writeMergedCache(target, dir, path)
+
+    const merged = JSON.parse(readFileSync(path, 'utf8'))
+    assert.deepEqual(
+      merged.entries.map((one) => one.rel_file),
+      [held(first)],
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 /** Repository-relative TypeScript files, the first held by shard 1 of 2 and the second by shard 2. */

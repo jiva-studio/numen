@@ -1,7 +1,7 @@
 package hostvault
 
 import (
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 )
@@ -10,23 +10,23 @@ import (
 // notice that a call changed a file.
 type sessionAccess interface {
 	open() (domain.Vault, error)
-	notifyFileWritten()
-	notifyAfterWrite(err error) error
+	ReportWrites(domain.VaultID, ...error)
 }
 
 // NewAccess returns the capabilities of the open vault the way hostendpoint serves them, each in the
 // group that answers it. Each group reads the vault of a call through session.
 func NewAccess(
-	session Session, files Files, lookups Lookups, arranger Arranger, stores Stores,
+	session Session, files Files, writer Writer, lookups Lookups, arranger Arranger, stores Stores,
 ) *vault.Access {
 	session.rebuild = func(found domain.Vault) *vault.Access {
-		return NewAccess(session.showing(found), files, lookups, arranger, stores)
+		return NewAccess(session.selectVault(found), files, writer, lookups, arranger, stores)
 	}
-	files.session, lookups.session, arranger.session, stores.session =
-		&session, &session, &session, &session
+	files.session, writer.session, lookups.Notes.session, lookups.Changes.session, lookups.Links.session, arranger.session, stores.session =
+		&session, &session, &session, &session, &session, &session, &session
 	return &vault.Access{
-		Notes: lookups, Links: lookups, Files: files, Writer: files, Arranger: arranger, LinkEditor: arranger,
-		Watch: &session, Switch: &session, Stores: stores, Cache: stores,
-		Locks: files.Locks,
+		Notes: lookups.Notes, Frontmatter: lookups.Changes, FileChanges: lookups.Changes, Links: lookups.Links,
+		Files: files, Ranges: files, Ops: writer, Writer: writer, Arranger: arranger, LinkEditor: LinkEditor{arranger},
+		Watch: &session, Switch: &session, Storage: stores,
+		Locks: writer.Locks, Absent: writer.newAbsent(),
 	}
 }

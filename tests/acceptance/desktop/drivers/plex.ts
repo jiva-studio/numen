@@ -17,6 +17,9 @@ import {
 } from './rules.js'
 import type { Scenario } from './scenario.js'
 
+/** How the label of a name says the name is related to the note it is under. */
+const NAME_RELATIONS = '(?:parent of|child of|jump from|referenced by|reference to|linked both ways with)'
+
 export class PlexDriver {
   constructor(private readonly scenario: Scenario) {}
 
@@ -55,12 +58,14 @@ export class PlexDriver {
   }
 
   private async getPart(title: string, selector: string): Promise<Locator> {
-    // The part is in the node, or in the layer over the notes once the note is open.
+    // The part is in the node, in the layer over the notes once the note is open, or across the node in the layer above that.
     const graph = await this.getGraph()
     const lifted = graph
       .locator('.plex__lifted')
       .filter({ has: this.scenario.page.locator('.plex__title-text').filter({ hasText: getWholeText(title) }) })
-    return (await this.getNode(title)).locator(selector).or(lifted.locator(selector))
+    const node = await this.getNode(title)
+    const across = graph.locator(`.plex__over-node[data-node=${JSON.stringify(await node.getAttribute('data-node'))}]`)
+    return node.locator(selector).or(lifted.locator(selector)).or(across.locator(selector))
   }
 
   private async hoverNote(title: string): Promise<void> {
@@ -69,12 +74,12 @@ export class PlexDriver {
     await this.scenario.page.mouse.move(at.x, at.y)
   }
 
-  async restPointerOn(title: string): Promise<void> {
+  async placePointerOn(title: string): Promise<void> {
     await this.hoverNote(title)
   }
 
-  async expectShowsHeading(heading: string, title: string, has: boolean): Promise<void> {
-    const headings = (await this.getPart(title, '.plex__heading-text')).filter({ hasText: getWholeText(heading) })
+  async expectShowsHeading(heading: string, has: boolean): Promise<void> {
+    const headings = this.scenario.page.locator('.headings__text').filter({ hasText: getWholeText(heading) })
     if (has) {
       await expect(headings).toHaveCount(1)
       return
@@ -93,16 +98,31 @@ export class PlexDriver {
 
   async enterHeading(heading: string, title: string): Promise<void> {
     await this.hoverNote(title)
-    await (await this.getPart(title, '.plex__heading')).filter({ hasText: getWholeText(heading) }).click()
+    await this.scenario.page.locator('.headings__row').filter({ hasText: getWholeText(heading) }).click()
   }
 
   async choose(reference: string, name: string): Promise<void> {
-    const title = escapeRegExp(this.getTitle(reference, name))
-    await (await this.getGraph()).getByRole('button', { name: new RegExp(`^${title}, (focus|parent|child|jump|reference|sibling)$`) }).click()
+    await this.clickNote(this.getTitle(reference, name), 'left')
+  }
+
+  private async clickNote(title: string, button: 'left' | 'right'): Promise<void> {
+    await this.findNode(title)
+    const at = await getMiddle(await this.getPart(title, '.plex__box'))
+    await this.scenario.page.mouse.click(at.x, at.y, { button })
   }
 
   async expectShowsNotes(rows: readonly (readonly string[])[], has: boolean): Promise<void> {
-    for (const [relation, title] of getTableBody(rows, ['relation', 'title'])) await this.expectShowsNote(title, relation, has)
+    for (const [relation = '', title = '', tag = ''] of getTableBody(rows, ['relation', 'title'], ['tag'])) {
+      await this.expectShowsNote(title, relation, has)
+      if (tag !== '') await this.expectShowsTag(title, tag, has)
+    }
+  }
+
+  private async expectShowsTag(title: string, tag: string, has: boolean): Promise<void> {
+    const { page } = this.scenario
+    const node = page.locator('.plex__node').and(page.getByLabel(new RegExp(`^${escapeRegExp(title)}, `)))
+    const stack = (await this.getGraph()).locator('.plex__stack').filter({ has: node })
+    await expect(stack.locator('[data-plex-tag]').filter({ hasText: getWholeText(tag) }), `the plex shows the tag "${tag}" of the note titled "${title}"`).toHaveCount(has ? 1 : 0)
   }
 
   /** The note is on every side of the focus note that the table names: the middle of its box is compared with the middle of the box of the focus. */
@@ -149,7 +169,7 @@ export class PlexDriver {
           async () => {
             const box = await handle.boundingBox()
             const now = JSON.stringify(box && [box.x, box.y, box.width, box.height].map(Math.round))
-            const isStill = now === before
+            const isStill = box !== null && now === before
             before = now
             return isStill
           },
@@ -162,22 +182,27 @@ export class PlexDriver {
 
   /** Drags from the handle of a note in the direction of a relation, and picks or makes the note in the popover that opens there. */
   async dragLine(direction: string, title: string, target: { title: string; isNew: boolean }): Promise<void> {
-    await this.hoverNote(title)
     const [dx, dy] = getDirectionStep(direction)
-    const handle = await getMiddle(await this.waitForHandle(title))
+    await this.pressHandle(title)
     const middle = await getMiddle(await this.getPart(title, '.plex__box'))
     const length = Math.min(DRAG_LENGTH, (await this.measureRoom(middle, dx, dy)) - DRAG_MARGIN)
     const end = { x: middle.x + dx * length, y: middle.y + dy * length }
     await this.expectEmptyPlace(end)
-    await this.drag(handle, end)
+    await this.release(end)
     await this.pick(target.title, target.isNew ? `Create "${target.title}"` : target.title)
   }
 
   /** Drags from the handle of a note onto another note of the plex, which is a link of the kind its place gives it. */
   async dragOnto(title: string, toTitle: string): Promise<void> {
+    await this.pressHandle(title)
+    await this.release(await getMiddle(await this.getPart(toTitle, '.plex__box')))
+  }
+
+  private async pressHandle(title: string): Promise<void> {
     await this.hoverNote(title)
-    const handle = await getMiddle(await this.waitForHandle(title))
-    await this.drag(handle, await getMiddle(await this.getPart(toTitle, '.plex__box')))
+    await (await this.waitForHandle(title)).hover()
+    await this.scenario.page.mouse.down()
+    await expect(await this.getNode(title), `the handle of the note titled "${title}" does not start a line`).toContainClass('plex__node--source')
   }
 
   private async measureRoom(from: Point, dx: number, dy: number): Promise<number> {
@@ -197,16 +222,14 @@ export class PlexDriver {
     if (isOnNote) throw new Error(`the line would end on a note, at ${Math.round(at.x)} and ${Math.round(at.y)}: the plex has no empty place there`)
   }
 
-  private async drag(from: Point, to: Point): Promise<void> {
+  private async release(at: Point): Promise<void> {
     const { page } = this.scenario
-    await page.mouse.move(from.x, from.y)
-    await page.mouse.down()
-    await page.mouse.move(to.x, to.y, { steps: 12 })
+    await page.mouse.move(at.x, at.y, { steps: 12 })
     await page.mouse.up()
   }
 
   private async getName(name: string, title: string): Promise<Locator> {
-    return (await this.getGraph()).getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}, name under ${escapeRegExp(title)}$`) })
+    return (await this.getGraph()).getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}, ${NAME_RELATIONS} ${escapeRegExp(title)}$`) })
   }
 
   async expectShowsNames(rows: readonly (readonly string[])[]): Promise<void> {
@@ -214,7 +237,7 @@ export class PlexDriver {
   }
 
   async expectShowsNoNames(title: string): Promise<void> {
-    const nameButtons = (await this.getGraph()).getByRole('button', { name: new RegExp(`, name under ${escapeRegExp(title)}$`) })
+    const nameButtons = (await this.getGraph()).getByRole('button', { name: new RegExp(`, ${NAME_RELATIONS} ${escapeRegExp(title)}$`) })
     await expect(nameButtons).toHaveCount(0)
   }
 
@@ -314,7 +337,7 @@ export class PlexDriver {
   }
 
   async removeLink({ kind, first, second }: Extent): Promise<void> {
-    if (kind === 'connection') await this.removeConnection(first, second)
+    if (kind === 'connection') await this.deleteConnection(first, second)
     else await this.removeDirection(first, second)
   }
 
@@ -324,7 +347,7 @@ export class PlexDriver {
     await this.finish(inspector)
   }
 
-  private async removeConnection(first: string, second: string): Promise<void> {
+  private async deleteConnection(first: string, second: string): Promise<void> {
     const inspector = await this.openInspector(first, second)
     const trashes = inspector.getByRole('button', { name: 'Remove link' })
     while ((await trashes.count()) > 0) await trashes.first().click()
@@ -333,7 +356,7 @@ export class PlexDriver {
   }
 
   async openMenu(title: string): Promise<void> {
-    await (await this.findNode(title)).click({ button: 'right' })
+    await this.clickNote(title, 'right')
     await expect(this.scenario.page.getByRole('menu').getByRole('menuitem').first()).toBeVisible()
   }
 
@@ -384,7 +407,16 @@ const HOLD_STEP_MS = 100
 const getWholeText = (text: string): RegExp => new RegExp(`^${escapeRegExp(text)}$`)
 
 const getMiddle = async (element: Locator): Promise<Point> => {
-  const box = await element.boundingBox()
+  let box = null as Awaited<ReturnType<Locator['boundingBox']>>
+  await expect
+    .poll(
+      async () => {
+        box = await element.boundingBox()
+        return box !== null
+      },
+      { message: 'the plex does not draw the note' },
+    )
+    .toBe(true)
   if (box === null) throw new Error('the plex does not draw the note')
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }

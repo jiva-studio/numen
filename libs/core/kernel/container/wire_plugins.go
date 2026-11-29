@@ -1,223 +1,220 @@
 package container
 
 import (
-	"context"
-	"errors"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/clock"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
+	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/settingsport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/license"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugindependency"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginmanifest"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginprocess"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/rowoptions"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+
 	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// StopPlugins stops every plugin the host runs.
-func (c Config) StopPlugins(ctx context.Context) error {
-	return stopPlugins(plugins(c), ctx)
-}
-
-func closeAfterWork(ctx context.Context, work *run.PluginWork, closeIndex func() error) func() error {
-	return func() error {
-		return errors.Join(work.WaitIdle(ctx), closeIndex())
-	}
-}
-
-func openPluginWork(
-	c Config, db *Index, v domain.Vault, tasks *run.Tasks, models *run.Lock,
-) (pluginsWiring, *run.PluginWork, error) {
-	setPluginVaultPath(plugins(c), v.Path)
-	a := assemble(c, newTextVersions(vaultOf(c), db))
-	if err := installCurrentVault(a, c, db, v); err != nil {
-		return pluginsWiring{}, nil, err
-	}
-	work := pluginsOpenPluginWork(a, tasks, models)
-	setPluginTexts(a.vault)
-	return a, work, nil
-}
-
-func installCurrentVault(a pluginsWiring, c Config, db *Index, v domain.Vault) error {
-	registry, err := c.registry()
+func installCurrentVault(install pluginInstall, vaultDeps vaultParts, db *vaultIndex, v domain.Vault) error {
+	registry, err := openVaultRegistry(vaultDeps.RegistryPath)
 	if err != nil {
 		return err
 	}
 	current := func() (domain.Vault, bool) { return v, true }
-	return installPluginVault(a, registry, db, current, PluginVaultHooks{})
+	return installPluginVault(install, vaultDeps, registry, db, current, pluginVaultHooks{})
 }
 
-// GetPluginServices is the forwarding of the services plugins serve to the windows.
-func GetPluginServices(c Config) editor.PluginServices {
-	return getPluginServices(plugins(c))
+type installedPlugins interface {
+	plugin.PluginEnablement
+	textversion.TextPlugins
+	pluginmanifest.PluginLister
+	pluginport.PluginManifests
+	ListPlugins() []manifest.DiscoveredPlugin
 }
 
-// InstallPluginVault lets the plugins work through the host the vaults of the installation and the index that
-// holds them: the one current names, else the one a call names by identity.
-func InstallPluginVault(c Config,
-	db *Index, current func() (domain.Vault, bool), hooks PluginVaultHooks,
-) error {
-	vaults, err := c.registry()
-	if err != nil {
-		return err
-	}
-	return installPluginVault(plugins(c), vaults, db, current, hooks)
+// pluginResolver supplies the plugin lookups used during host assembly.
+type pluginResolver interface {
+	servicebridge.ServiceResolver
+	sourcebridge.CapabilityResolver
+	pluginmanifest.PluginLookup
+	ResolveNoteProfile(noteType domain.NoteType) (domain.NoteProfile, bool)
 }
 
-// PluginRuntime is what runs, finds and addresses the plugins.
-type PluginRuntime struct {
+// pluginRuntime is what runs, finds and addresses the plugins.
+type pluginRuntime struct {
 	bridge.Activator
-	pluginport.PluginRetrier
-	pluginport.PluginDiscoverer
-	pluginport.PluginLister
-	pluginport.PluginResolver
-	pluginport.PluginEventEmitter
-	pluginport.PluginBinding
+	pluginRetrier
+	Listing   installedPlugins
+	Resolver  pluginResolver
+	Manifests pluginmanifest.Manifests
+	pluginEventEmitter
+	pluginBinding
 	transport.ClientLookup
-	textport.TextPlugins
-	pluginport.PluginFailures
-	pluginport.ConfigWatcher
+	pluginmanifest.PluginFailures
+	sourcebridge.ConfigWatcher
 }
 
-// PluginConfiguration is what carries the settings to the plugins.
-type PluginConfiguration struct {
-	pluginport.PluginSettingDeclarer
-	pluginport.ConfigRefresher
-	pluginport.SettingsPush
-	pluginport.SettingChecker
-	pluginport.PersistHook
+// pluginConfiguration is what carries the settings to the plugins.
+type pluginConfiguration struct {
+	pluginSettingDeclarer
+	configRefresher
+	settingsusecase.PluginConfig
+	settingsusecase.PluginSettings
 }
 
-// PluginWatch is what ends the plugins, reports their dependencies and names the content types they give.
+// PluginWatch is what ends and keeps the plugins, reports their dependencies and names the content types they give.
 type PluginWatch struct {
-	pluginport.PluginShutdown
-	pluginport.DependencyReporter
+	pluginLifecycle
+	dependencyReporter
 	contenttypeport.ContentTypeTable
 }
 
-// PluginViews are the parts of the host that the settings take as they are, and that stay unset where the host runs
+// pluginViews are the parts of the host that the settings take as they are, and that stay unset where the host runs
 // nothing: the settings then accept every plugin value and list no plugin, and no connection type exists. Follow returns the
 // subscription to the setting changes that the host follows, or none.
-type PluginViews struct {
-	Types      connectionport.Types
-	Operations connectionport.OperationTitles
-	Infos      settingsport.PluginInfos
-	Checks     settingsport.PluginSettings
-	Follow     func(subscribe settingsport.ChangeSubscriber) settingsport.ChangeSubscriber
+type pluginViews struct {
+	Types        connectionport.Types
+	Operations   connection.OperationTitles
+	Declarations license.Declarations
+	Infos        settingsusecase.PluginInfos
+	Checks       settingsusecase.PluginSettings
+	Follow       func(subscribe settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber
 }
 
-// PluginHost is the plugin host as the capabilities the wiring and the use cases consume, each taken from the
-// role of the host that does it. The settings subscription is keyed by the one *PluginHost the container
-// made. ApplySetting makes a plugin follow one setting that changed. SetStorage sets the folders the plugins
-// store files in and keeps the dependencies in the models folder the host names; RefreshDependencies
-// provisions them as the environment names them now. Detection and RowOptions keep what the providers
-// reported, for every window of the host, in the cache files of the plugins; RunningProviders opens the
-// provider of a plugin only while it runs.
-// SourceDescriptions keeps the description of the search source between its openings and processes.
-type PluginHost struct {
-	Runtime             PluginRuntime
-	Configuration       PluginConfiguration
-	Watch               PluginWatch
-	Endpoint            *hostendpoint.Services
-	ApplySetting        settingsport.PluginSettingApplier
-	Views               PluginViews
+// PluginExecution runs plugins and tracks their processes.
+type PluginExecution struct {
+	Runtime   pluginRuntime
+	Watch     PluginWatch
+	Health    *pluginhealth.Items
+	Processes pluginprocess.Processes
+}
+
+// PluginPreferences applies settings and storage locations to the installation's plugins.
+type PluginPreferences struct {
+	Configuration       pluginConfiguration
+	Views               pluginViews
+	ApplySetting        settingsusecase.PluginSettingApplier
 	SetStorage          func(cacheRoot, dataRoot string)
 	RefreshDependencies func()
-	Health              *pluginhealth.Items
-	Processes           pluginprocess.Processes
-	Detection           *providerbridge.Detection
-	RowOptions          *rowoptions.Lists
-	RunningProviders    *providerbridge.RunningSource
-	SourceDescriptions  *sourcebridge.Descriptions
+	Detection           connectionport.DetectedConnections
 }
 
-// AdaptPluginHost lends the capabilities of host, the roles of a plugin host the caller made with NewPluginRoles, to the container. The
-// tests of packages outside the container use it to run a window over a host they hold.
-func AdaptPluginHost(host *PluginRoles) *PluginHost {
-	return adaptPluginHost(host)
+// pluginProviders connects plugin providers to search and model clients.
+type pluginProviders struct {
+	Detection          *providerbridge.Detection
+	RowOptions         *connection.Lists
+	RunningProviders   *providerbridge.RunningSource
+	SourceDescriptions *sourcebridge.Descriptions
 }
 
-func adaptPluginHost(host *PluginRoles) *PluginHost {
-	types := plugin.NewConnectionTypes(host.Registry)
-	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(host.Activation), clock.System{})
-	host.Activation.SetOnStart(detection.DetectInBackground)
-	return &PluginHost{
-		Runtime: PluginRuntime{
-			Activator:          host.Activation,
-			PluginRetrier:      host.Retry,
-			PluginDiscoverer:   host.Discovery,
-			PluginLister:       host.Registry,
-			PluginResolver:     host.Registry,
-			PluginEventEmitter: host.Events,
-			PluginBinding:      plugin.NewBinding(host.Teardown, host.Mode),
-			ClientLookup:       host.Activation.ClientLookup(),
-			TextPlugins:        host.Registry,
-			PluginFailures:     host.Failures,
-			ConfigWatcher:      host.Config,
-		},
-		Configuration: PluginConfiguration{
-			PluginSettingDeclarer: host.Registry,
-			ConfigRefresher:       host.Config,
-			SettingsPush:          host.Settings,
-			SettingChecker:        host.Settings,
-			PersistHook:           host.Settings,
+// PluginEndpoints connects the host RPC services and the providers served by plugins.
+type PluginEndpoints struct {
+	workLock run.Lock
+	Endpoint *hostendpoint.Services
+	Lender   *hostendpoint.Lender
+	pluginProviders
+}
+
+// CreatePluginHost connects the process and management roles to their consumers.
+func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*PluginExecution, *PluginPreferences, *PluginEndpoints) {
+	lender := hostendpoint.NewLender()
+	lent := lendHostEndpoint(management, roles, lender)
+	types := plugin.NewConnectionTypes(management.Registry)
+	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.Clock)
+	management.Activation.SetOnStart(detection.DetectInBackground)
+	exec := &PluginExecution{
+		Runtime: pluginRuntime{
+			Activator:          management.Activation,
+			pluginRetrier:      management.Retry,
+			Listing:            management.Registry,
+			Resolver:           management.Registry,
+			Manifests:          pluginmanifest.Open(management.Registry, management.Registry, roles.Failures),
+			pluginEventEmitter: management.Events,
+			pluginBinding:      plugin.NewBinding(management.Teardown, management.Mode),
+			ClientLookup:       management.Activation.ClientLookup(),
+			PluginFailures:     roles.Failures,
+			ConfigWatcher:      management.Config,
 		},
 		Watch: PluginWatch{
-			PluginShutdown:     host.Teardown,
-			DependencyReporter: host.Services,
-			ContentTypeTable:   host.ContentTypes,
+			pluginLifecycle:    plugin.NewLifecycle(management.Teardown, management.Keeper),
+			dependencyReporter: roles.Services,
+			ContentTypeTable:   management.ContentTypes,
 		},
-		Endpoint: lendHostEndpoint(host),
+		Health:    roles.Health,
+		Processes: roles.RunningProcesses,
+	}
+	prefs := &PluginPreferences{
+		Configuration: pluginConfiguration{
+			pluginSettingDeclarer: management.Registry,
+			configRefresher:       management.Config,
+			PluginConfig:          management.Settings,
+			PluginSettings:        management.Settings,
+		},
 		ApplySetting: settingsusecase.NewApplyPluginSetting(settingsusecase.ApplyPluginSettingDeps{
-			Values: host.Settings, Stopper: host.Teardown, Failures: host.Failures, Listeners: host.Listeners, Push: host.Config,
-			Health: host.Health,
+			Values: management.Settings, Stopper: management.Teardown, Failures: roles.Failures, Listeners: management.Listeners, Push: management.Config,
+			Health: roles.Health,
+			Keeper: management.Keeper,
 		}).Execute,
-		Views: PluginViews{
+		Views: pluginViews{
 			Types: types, Operations: types,
-			Infos: host.Registry, Checks: host.Settings,
-			Follow: func(subscribe settingsport.ChangeSubscriber) settingsport.ChangeSubscriber { return subscribe },
+			Declarations: management.Registry, Infos: management.Registry, Checks: management.Settings,
+			Follow: func(subscribe settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber { return subscribe },
 		},
 		SetStorage: func(cacheRoot, dataRoot string) {
-			setPluginStorage(host, cacheRoot, dataRoot, newDependencyRegistry)
-			detection.SetFiles(host.Storage)
+			setPluginStorage(roles, cacheRoot, dataRoot)
+			detection.SetFiles(roles.Storage)
 		},
-		RefreshDependencies: func() { host.Services.SetDependencies(newDependencyRegistry("")) },
-		Health:              host.Health,
-		Processes:           host.RunningProcesses,
-		Detection:           detection,
-		RowOptions:          rowoptions.NewLists(host.Storage, host.Config),
-		RunningProviders:    providerbridge.NewRunningSource(host.Activation, host.Activation.ClientLookup()),
-		SourceDescriptions:  sourcebridge.NewDescriptions(host.Storage, host.Config),
+		RefreshDependencies: func() {
+			roles.Dependencies.Replace(newDependencyRegistry(roles.Clock, roles.Services.Observe, ""))
+		},
+		Detection: detection,
 	}
+	endpoints := &PluginEndpoints{
+		Endpoint: lent,
+		Lender:   lender,
+		pluginProviders: pluginProviders{
+			Detection:          detection,
+			RowOptions:         connection.NewLists(roles.Storage, management.Config),
+			RunningProviders:   providerbridge.NewRunningSource(management.Activation, management.Activation.ClientLookup()),
+			SourceDescriptions: sourcebridge.NewDescriptions(roles.Storage, management.Config),
+		},
+	}
+	return exec, prefs, endpoints
 }
 
-func lendHostEndpoint(host *PluginRoles) *hostendpoint.Services {
-	services := hostendpoint.NewServices()
-	toolHost := plugin.NewToolHost(host.Activation, host.Registry)
-	tools := toolbridge.NewCatalog(toolHost, toolHost, host.Storage, clock.System{}, toolbridge.GetErrorOutput())
-	host.Services.SetHostEndpoint(hostendpoint.NewServer(hostendpoint.Address, hostendpoint.Callers{
-		Identity: host.Activation, Leases: host.Activation, Processes: host.Teardown,
-		Lent: services,
-		Tools: func() hostendpoint.PluginTools {
-			return tools
-		},
-		Health: hostendpoint.HealthCalls{
-			Report: pluginhealth.NewReport(host.Health, host.Registry),
-			Clear:  pluginhealth.NewClear(host.Health),
-		},
-	}))
+func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision, lender *hostendpoint.Lender) *hostendpoint.Services {
+	services := hostendpoint.NewServices(lender.Get)
+	toolHost := plugin.NewToolHost(management.Activation, management.Registry)
+	manifests := pluginmanifest.Open(management.Registry, management.Registry, processes.Failures)
+	revision := func() string { return searchquerydomain.GetCatalogRevision(getSearchCatalog(manifests)()) }
+	tools := toolbridge.NewCatalog(toolHost, toolHost, processes.Storage, revision, processes.Clock, toolbridge.GetErrorOutput())
+	callers := hostendpoint.Callers{
+		Dependencies: hostendpoint.DependencyUseCases{
+			Model: plugindependency.NewFetch(getDependencyProvisioner(processes.Services)), Declared: plugindependency.NewFetchDeclaredModel(management.Registry, getDependencyProvisioner(processes.Services))},
+		Activation: management.Activation, Processes: management.Teardown, Files: management.ContentTypes,
+		Lent: services, CallCancels: searchcancel.NewSearches(processes.Clock),
+		GetTools: func() hostendpoint.PluginTools { return tools },
+		Health:   hostendpoint.HealthUseCases{Report: pluginhealth.NewReport(processes.Health, management.Registry), Clear: pluginhealth.NewClear(processes.Health)},
+	}
+	var accounts hostendpoint.AccountCalls
+	if processes.Account != nil {
+		link := identity.NewAccountLink(processes.Account)
+		accounts = hostendpoint.AccountCalls{Account: processes.Account, Restore: processes.Account, Link: link, Chain: link}
+	}
+	processes.Endpoint.Replace(hostendpoint.NewServer(hostendpoint.Address, callers, accounts))
 	return services
 }

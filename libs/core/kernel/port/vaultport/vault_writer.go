@@ -4,32 +4,43 @@ import (
 	"context"
 	"io"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 )
 
 type NoteWriter interface {
-	Write(ctx context.Context, path string, content []byte, stat domain.FileStat) (domain.FileStat, error)
+	Write(ctx context.Context, path string, content []byte, stat domain.FileStat) (vault.WriteResult, error)
 	Create(ctx context.Context, path string, content []byte) error
 }
 
 type FolderWriter interface {
 	MakeFolder(ctx context.Context, path string) error
 	Import(ctx context.Context, path string, content io.Reader) error
+	// Replace streams content over the file at path, whole or not at all. A baseline that is not the zero stat must have the
+	// hash of the file at the rename, or the file is left as it is and edit.ErrStale is returned.
+	Replace(ctx context.Context, path string, content io.Reader, baseline domain.FileStat) error
 }
 
 type FileMover interface {
 	Move(ctx context.Context, from, to string) error
+	// MoveFileWithHash moves a regular file when its hash matches, under the vault write lock.
+	// When isAliasRequired is set, both spellings must resolve to that file.
+	MoveFileWithHash(ctx context.Context, from, to, hash string, isAliasRequired bool) error
 	// CheckMoveTarget returns vault.ErrAlreadyExists when a file other than the one at from is at to. On
 	// a filesystem that ignores case or Unicode normalization, a path that differs from from only in
 	// case or normalization is the same file.
 	CheckMoveTarget(ctx context.Context, from, to string) error
 	Remove(ctx context.Context, path string) error
+	// RemoveUnchanged deletes the file at path only when its size and modification time are those of was, under the
+	// write lock of the vault, and returns vault.ErrChanged and keeps the file when they are not.
+	RemoveUnchanged(ctx context.Context, path string, was domain.FileStat) error
 }
 
 // TrashEmptier deletes what a vault keeps in its trash.
 type TrashEmptier interface {
-	// EmptyTrash deletes everything under the vault's trash and returns the paths it could not delete.
-	EmptyTrash(ctx context.Context) (undeleted []string, err error)
+	// ClearTrash deletes everything under the vault's trash and returns the paths it could not delete.
+	ClearTrash(ctx context.Context) (undeleted []string, err error)
 }
 
 // NoteWriters opens a vault for writing notes. Which vault a use case works on
@@ -41,16 +52,6 @@ type NoteWriters interface {
 // FolderWriters opens a vault for filling its folders.
 type FolderWriters interface {
 	OpenFolderWriter(v domain.Vault) (FolderWriter, error)
-}
-
-// FileMovers opens a vault for moving and removing its files.
-type FileMovers interface {
-	OpenFileMover(v domain.Vault) (FileMover, error)
-}
-
-// TrashEmptiers opens a vault for emptying its trash.
-type TrashEmptiers interface {
-	OpenTrashEmptier(v domain.Vault) (TrashEmptier, error)
 }
 
 // VaultLocks holds a vault's write lock, so two writers do not change a vault at once.

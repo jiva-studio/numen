@@ -11,17 +11,17 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
-	"github.com/jiva-studio/numen/libs/atomicfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/shared/atomicfile"
 )
 
-func (w *VaultWriter) getRelativeName(target string) (string, error) {
-	name, err := filepath.Rel(w.root, target)
+func getRelativeName(root, target string) (string, error) {
+	name, err := filepath.Rel(root, target)
 	if err != nil || name == ".." || strings.HasPrefix(name, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("%s: %w", target, vault.ErrOutside)
 	}
@@ -48,7 +48,7 @@ func (w *VaultWriter) isReachable(path string) bool {
 	if w.isOurs(clean) {
 		return true
 	}
-	if w.ignored.MatchesPath(clean) {
+	if w.ignored.IsMatch(clean) {
 		return false
 	}
 	for dir := pathpkg.Dir(clean); dir != "." && dir != "/"; dir = pathpkg.Dir(dir) {
@@ -61,10 +61,12 @@ func (w *VaultWriter) isReachable(path string) bool {
 
 func (w *VaultWriter) isWritableNote(path string) bool {
 	clean := pathpkg.Clean(filepath.ToSlash(path))
-	if !w.opts.IsNote(pathpkg.Base(clean)) {
-		return false
-	}
-	if w.ignored.MatchesPath(clean) {
+	return w.opts.IsNote(pathpkg.Base(clean)) && w.isWritableFile(clean)
+}
+
+func (w *VaultWriter) isWritableFile(path string) bool {
+	clean := pathpkg.Clean(filepath.ToSlash(path))
+	if w.ignored.IsMatch(clean) {
 		return false
 	}
 	for dir := pathpkg.Dir(clean); dir != "." && dir != "/"; dir = pathpkg.Dir(dir) {
@@ -75,9 +77,6 @@ func (w *VaultWriter) isWritableNote(path string) bool {
 	return true
 }
 
-// Root is where this vault is on disk.
-func (w *VaultWriter) Root() string { return w.root }
-
 // VaultWriters opens vaults for writing. Writers that must exclude each other share Locks.
 type VaultWriters struct {
 	Options vaultconfig.Options
@@ -85,7 +84,14 @@ type VaultWriters struct {
 }
 
 func (w VaultWriters) Open(v domain.Vault) (*VaultWriter, error) {
-	return OpenForWriting(v.Path, w.Options)
+	opened, err := OpenForWriting(v.Path, w.Options)
+	if err != nil {
+		return nil, err
+	}
+	if w.Locks != nil {
+		opened.lock = w.Locks.getLock(opened.root)
+	}
+	return opened, nil
 }
 
 func (w VaultWriters) OpenNoteWriter(v domain.Vault) (vaultport.NoteWriter, error) {
@@ -132,11 +138,33 @@ func (w *VaultWriter) Create(ctx context.Context, path string, content []byte) (
 	if err != nil {
 		return err
 	}
+	return w.createFile(path, target, content)
+}
+
+// CreateFile creates a visible vault file exclusively.
+func (w VaultWriters) CreateFile(ctx context.Context, v domain.Vault, path string, content []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	writer, err := w.Open(v)
+	if err != nil {
+		return err
+	}
+	target, err := writer.resolveWritableFile(path, writer.isWritableFile)
+	if err != nil {
+		return err
+	}
+	return writer.createFile(path, target, content)
+}
+
+func (w *VaultWriter) createFile(path, target string, content []byte) (err error) {
 	root, name, err := w.openRoot(target)
 	if err != nil {
 		return err
 	}
 	defer closeAndJoin(&err, root)
+	w.lock.write.Lock()
+	defer w.lock.write.Unlock()
 	if err := createParents(root, filepath.Dir(name), path); err != nil {
 		return err
 	}
@@ -178,32 +206,85 @@ func (w *VaultWriter) Import(ctx context.Context, path string, content io.Reader
 		return err
 	}
 	defer closeAndJoin(&err, root)
-	switch _, err := root.Lstat(name); {
-	case err == nil:
-		return fmt.Errorf("bring %s: %w", path, vault.ErrAlreadyExists)
-	case !errors.Is(err, fs.ErrNotExist):
+	if err := checkImportTarget(root, name, path); err != nil {
 		return err
 	}
 	if err := createParents(root, filepath.Dir(name), path); err != nil {
 		return err
 	}
-	return streamReplace(ctx, root, name, content)
-}
-
-func streamReplace(ctx context.Context, root *os.Root, target string, content io.Reader) error {
-	_, err := atomicfile.Replace(ctx, root, target, content, newFileMode)
+	_, err = atomicfile.ReplaceUnder(ctx, root, name, content, newFileMode, func(rename func() error) error {
+		w.lock.write.Lock()
+		defer w.lock.write.Unlock()
+		if err := checkImportTarget(root, name, path); err != nil {
+			return err
+		}
+		return rename()
+	})
 	return err
 }
 
-func getWriteMode(root *os.Root, name, path string, stat domain.FileStat) (fs.FileMode, error) {
+// Replace streams content over the file at path, whole or not at all, and keeps the permissions of the file. A path
+// with no file returns fs.ErrNotExist.
+func (w *VaultWriter) Replace(ctx context.Context, path string, content io.Reader, baseline domain.FileStat) (err error) {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	target, err := w.resolvePath(path)
+	if err != nil {
+		return err
+	}
+	root, name, err := w.openRoot(target)
+	if err != nil {
+		return err
+	}
+	defer closeAndJoin(&err, root)
+	info, err := root.Stat(name)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		return fmt.Errorf("replace %s: it is a directory", path)
+	}
+	_, err = atomicfile.ReplaceUnder(ctx, root, name, content, info.Mode().Perm(), func(rename func() error) error {
+		w.lock.write.Lock()
+		defer w.lock.write.Unlock()
+		if err := checkReplaceBaseline(ctx, root, name, path, baseline); err != nil {
+			return err
+		}
+		return rename()
+	})
+	return err
+}
+
+func checkReplaceBaseline(ctx context.Context, root *os.Root, name, path string, baseline domain.FileStat) error {
+	if baseline.IsZero() {
+		return nil
+	}
+	stale, err := isStale(ctx, root, name, baseline)
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("replace %s: %w", path, edit.ErrStale)
+	}
+	if err != nil {
+		return err
+	}
+	if stale {
+		return fmt.Errorf("replace %s: %w", path, edit.ErrStale)
+	}
+	return nil
+}
+
+func getWriteMode(ctx context.Context, root *os.Root, name, path string, stat domain.FileStat) (fs.FileMode, error) {
 	info, err := root.Stat(name)
 	switch {
 	case err == nil:
 		if info.IsDir() {
 			return 0, fmt.Errorf("write %s: it is a directory", path)
 		}
-		if !stat.IsZero() &&
-			(info.Size() != stat.Size || !info.ModTime().Equal(stat.ModTime)) {
+		stale, err := isStale(ctx, root, name, stat)
+		if err != nil {
+			return 0, err
+		}
+		if stale {
 			return 0, fmt.Errorf("write %s: %w", path, edit.ErrStale)
 		}
 		return info.Mode().Perm(), nil
@@ -219,9 +300,27 @@ func getWriteMode(root *os.Root, name, path string, stat domain.FileStat) (fs.Fi
 	}
 }
 
-func checkMoveTarget(root *os.Root, leaves, arrives, from, to string) error {
+func checkMoveHash(ctx context.Context, root *os.Root, name, path, hash string) error {
+	info, err := root.Stat(name)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || hash == "" {
+		return fmt.Errorf("move %s: %w", path, edit.ErrStale)
+	}
+	stale, err := isStale(ctx, root, name, domain.FileStat{Hash: hash})
+	if err != nil {
+		return err
+	}
+	if stale {
+		return fmt.Errorf("move %s: %w", path, edit.ErrStale)
+	}
+	return nil
+}
+
+func checkMoveTarget(root *os.Root, leaves, arrives, from, to string, isAliasRequired bool) error {
 	there, err := root.Lstat(arrives)
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) && !isAliasRequired {
 		return nil
 	}
 	if err != nil {
@@ -245,4 +344,49 @@ func createParents(root *os.Root, dir, path string) error {
 		return fmt.Errorf("make %s: %w", path, vault.ErrAlreadyExists)
 	}
 	return err
+}
+
+type readFunc func([]byte) (int, error)
+
+func (read readFunc) Read(buffer []byte) (int, error) { return read(buffer) }
+
+func isStale(ctx context.Context, root *os.Root, name string, baseline domain.FileStat) (_ bool, err error) {
+	if baseline.IsZero() {
+		return false, nil
+	}
+	file, err := root.Open(name)
+	if err != nil {
+		return false, err
+	}
+	defer closeAndJoin(&err, file)
+	hash, err := domain.HashReader(readFunc(func(buffer []byte) (int, error) {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		return file.Read(buffer)
+	}))
+	if err != nil {
+		return false, err
+	}
+	return hash != baseline.Hash, nil
+}
+
+// GetVersion returns the number of writes the vault has taken since the core started. Writers made
+// without locks to share count apart, so it is zero for them.
+func (w VaultWriters) GetVersion(v domain.Vault) uint64 {
+	if w.Locks == nil {
+		return 0
+	}
+	return w.Locks.getLock(v.Path).version.Load()
+}
+
+func checkImportTarget(root *os.Root, name, path string) error {
+	_, err := root.Lstat(name)
+	switch {
+	case err == nil:
+		return fmt.Errorf("bring %s: %w", path, vault.ErrAlreadyExists)
+	case !errors.Is(err, fs.ErrNotExist):
+		return err
+	}
+	return nil
 }

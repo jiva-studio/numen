@@ -1,7 +1,7 @@
 package registry
 
 import (
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
@@ -18,11 +18,4 @@ func NewList(vaults vaultport.VaultList) List {
 
 func (u List) Execute() ([]domain.Vault, error) {
 	return u.vaults.List()
-}
-
-// Listing looks up the vaults on the list.
-type Listing struct {
-	List        List
-	Find        Find
-	FolderCheck FolderCheck
 }

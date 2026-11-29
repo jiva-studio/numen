@@ -1,5 +1,5 @@
 // Package platform is what this machine supplies to the core that a settings
-// file cannot name: the folders its plugins are found in and the keychain keys are kept in.
+// file cannot name: the plugin host and the keychain the keys are kept in.
 //
 // Every entry point of this application begins from the configuration here, so
 // a window and the command line reach the same machine.
@@ -13,6 +13,8 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/apps/desktop/internal/keychain"
+	"github.com/jiva-studio/numen/apps/desktop/internal/plugindirs"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/identityfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
@@ -20,12 +22,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/localsource"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/packagecache"
 )
-
-// IsDev reports whether plugins are discovered from development directories: NUMEN_DEV is 1 or true.
-func IsDev() bool {
-	value := os.Getenv("NUMEN_DEV")
-	return value == "1" || value == "true"
-}
 
 // The windows a plugin names as the places it works in.
 const (
@@ -35,50 +31,82 @@ const (
 	TargetFlashcards = "desktop.flashcards"
 )
 
-// GetConfig returns the core's configuration with the values this machine
-// supplies. Values from a settings file are applied over it.
-func GetConfig() container.Config { return GetConfigFor(TargetEditor) }
-
-// GetConfigFor is GetConfig for the window of a target, whose plugin host runs the plugins that name
-// that target.
-func GetConfigFor(target string) container.Config {
-	dirs := getPluginsDirs()
-	host, discoverErr := container.NewPluginHost(reportPluginHost, target, dirs...)
-	if discoverErr != nil {
-		fmt.Fprintf(os.Stderr, "numen: discover plugins: %v\n", discoverErr)
-	}
-	cacheRoot, dataRoot := getStorageRoots(runtime.GOOS, os.Getenv, os.UserCacheDir, os.UserHomeDir)
-	host.SetStorage(cacheRoot, dataRoot)
-	keys := getKeyStore()
-	cfg := container.NewConfig(container.Config{
-		PluginHost:    host,
-		PluginCatalog: getCatalogConfig(target, dirs, host),
-		KeyStore:      keys,
-		Resources:     container.NewResources(),
-	})
-	// A machine with no data folder leaves the path empty, and the core fails to start.
+// GetConfig returns the desktop launch paths.
+func GetConfig() container.Config {
+	cfg := container.Config{Absent: true}
 	if path, err := GetIndexPath(); err == nil {
 		cfg.IndexPath = path
 	}
 	return cfg
 }
 
+// Installation holds the roles built when a desktop application starts.
+type Installation struct {
+	Execution   *container.PluginExecution
+	Preferences *container.PluginPreferences
+	Endpoints   *container.PluginEndpoints
+	Resources   *container.Resources
+}
+
+// NewPluginServices builds the plugin host and shared resources of a desktop window or command.
+func NewPluginServices(target string) Installation {
+	dirs := plugindirs.GetDirs()
+	res := container.NewResources()
+	store := getKeyStore()
+	passphrase := &keychain.Passphrase{}
+	applyCredentialsFile(store, passphrase)
+	container.SetKeys(res, store)
+	res.KeyFile = keychain.NewKeyFile(store, passphrase)
+	res.Stores.Chains = getChainStore()
+	execution, preferences, endpoints, discoverErr := container.NewPluginHost(GetConfig().IndexPath, res, reportPluginHost, target, dirs...)
+	reportPluginFailure("discover plugins", discoverErr)
+	cacheRoot, dataRoot := getStorageRoots(runtime.GOOS, os.Getenv, os.UserCacheDir, os.UserHomeDir)
+	preferences.SetStorage(cacheRoot, dataRoot)
+	res.PluginCatalog = getCatalogConfig(target, dirs, execution.Runtime.Listing.IsPluginEnabled)
+	return Installation{Execution: execution, Preferences: preferences, Endpoints: endpoints, Resources: res}
+}
+
 func reportPluginHost(err error) {
-	fmt.Fprintf(os.Stderr, "numen: plugin host: %v\n", err)
+	reportPluginFailure("plugin host", err)
+}
+
+func reportPluginFailure(stage string, err error) {
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "numen: %s: %v\n", stage, err)
+	}
+}
+
+func getChainStore() *identityfile.Chain {
+	path, err := settings.GetPath()
+	if err != nil {
+		return identityfile.Open(os.TempDir())
+	}
+	return identityfile.Open(filepath.Dir(path))
+}
+
+func applyCredentialsFile(store *keychain.Store, passphrase *keychain.Passphrase) {
+	path, err := settings.GetPath()
+	if err != nil {
+		return
+	}
+	switch settings.ReadCredentialsFile(path) {
+	case settings.CredentialsFilePlaintext:
+		store.UsePlaintextFile()
+	case settings.CredentialsFilePassphrase:
+		store.UsePassphraseFile(passphrase)
+	}
 }
 
 func getKeyStore() *keychain.Store {
-	path, err := settings.Path()
+	path, err := settings.GetPath()
 	if err != nil {
 		return &keychain.Store{}
 	}
 	return keychain.NewSystemStore(filepath.Dir(path))
 }
 
-func getDevPluginsDirs() []string { return []string{"plugins"} }
-
-func getCatalogConfig(target string, pluginDirs []string, host *container.PluginHost) catalog.Config {
-	local := localsource.New(slices.Clone(pluginDirs), localsource.SettingsFunc(host.Runtime.IsPluginEnabled))
+func getCatalogConfig(target string, pluginDirs []string, isEnabled localsource.SettingsFunc) catalog.Config {
+	local := localsource.New(slices.Clone(pluginDirs), isEnabled)
 	config := catalog.Config{Target: target, Sources: []catalog.Source{local, getIndexSource(pluginDirs)}, InstallDir: "", CacheDir: ""}
 	if configDir, err := os.UserConfigDir(); err == nil {
 		config.InstallDir = filepath.Join(configDir, "numen", "plugins")
@@ -96,56 +124,8 @@ func getIndexSource(pluginDirs []string) *indexsource.Source {
 		indexPaths = append(indexPaths, filepath.Join(dir, indexsource.FileName))
 	}
 	var manifestDirs []string
-	if IsDev() {
-		manifestDirs = getDevPluginsDirs()
+	if plugindirs.IsDev() {
+		manifestDirs = plugindirs.GetDevDirs()
 	}
 	return indexsource.New(indexPaths, manifestDirs)
-}
-
-func getPluginsDirs() []string {
-	var dirs []string
-	observed := make(map[string]bool)
-	addDir := func(dir string) {
-		clean := filepath.Clean(dir)
-		// gomutants:disable-next-line reason="the error branch runs only when the call fails, and no test makes it fail"
-		if abs, err := filepath.Abs(clean); err == nil {
-			clean = abs
-		}
-		if !observed[clean] {
-			observed[clean] = true
-			dirs = append(dirs, clean)
-		}
-	}
-
-	if custom := os.Getenv("NUMEN_PLUGINS_PATH"); custom != "" {
-		addDir(custom)
-	}
-
-	execPath, err := os.Executable()
-	// gomutants:disable-next-line reason="the error branch runs only when the call fails, and no test makes it fail"
-	if err == nil {
-		execDir := filepath.Dir(execPath)
-		addDir(filepath.Join(execDir, "plugins"))
-		addDir(filepath.Join(execDir, "..", "PlugIns"))
-		addDir(filepath.Join(execDir, "..", "Resources", "plugins"))
-		addDir(filepath.Join(execDir, "..", "lib", "numen", "plugins"))
-		addDir(filepath.Join(execDir, "..", "share", "numen", "plugins"))
-	}
-
-	if IsDev() {
-		for _, dir := range getDevPluginsDirs() {
-			addDir(dir)
-		}
-	}
-
-	configDir, err := os.UserConfigDir()
-	if err == nil {
-		addDir(filepath.Join(configDir, "numen", "plugins"))
-	}
-
-	if localAppData := os.Getenv("LOCALAPPDATA"); localAppData != "" {
-		addDir(filepath.Join(localAppData, "Programs", "Numen", "plugins"))
-	}
-
-	return dirs
 }

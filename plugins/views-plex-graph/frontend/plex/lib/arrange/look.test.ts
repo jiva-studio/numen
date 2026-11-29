@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
 import { resolveOptions, type PlexOptionsInput } from './options'
-import { optionsForType, DESIGNED_TYPE } from '../../model/sizing/plexScale'
+import { getOptionsForType } from '../../model/sizing/plexScale'
+import { DESIGNED_TYPE } from '../../model/sizing/typeScale'
 import { graphs } from '../../fixtures/graphs'
 import { build } from '../../fixtures/build'
 import type { PlacedNode } from '../node'
@@ -228,7 +229,7 @@ describe('Room around a note', () => {
     const close = unlimited(0)
     const sparse = unlimited(20)
 
-    // Free spots may sit half a unit inside a gap, so the difference is the room on both sides to within a unit.
+    // The room is kept on both sides of a box, so the separation grows by twice the room.
     expect(Math.abs(sparse - close - 40)).toBeLessThanOrEqual(1)
   })
 
@@ -258,8 +259,8 @@ describe('a look drawn at twice the text size', () => {
     room: 10,
     routing: { curvature: 0.3 },
   }
-  const designed = optionsForType(DESIGNED_TYPE, resolveOptions(input))
-  const doubled = optionsForType(2 * DESIGNED_TYPE, resolveOptions(input))
+  const designed = getOptionsForType(DESIGNED_TYPE, resolveOptions(input))
+  const doubled = getOptionsForType(2 * DESIGNED_TYPE, resolveOptions(input))
 
   it('doubles the padding and the room', () => {
     expect(doubled.padding.inline).toBeCloseTo(2 * designed.padding.inline, 6)

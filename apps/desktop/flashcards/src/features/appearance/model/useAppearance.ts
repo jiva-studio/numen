@@ -4,17 +4,29 @@
  */
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { runInBackground } from '@numen/ui'
-import { createWindowAppearance, useAppearancePalette, type NoticeQueue } from '@numen/workbench'
-import { listPlugins } from '@/entities/plugin'
-import { formatError, type Caught } from '@/shared/api/errors'
+import { createAppearanceOutput, useAppearancePalette, type NoticeQueue } from '@numen/workbench'
+import type { PluginLister } from '@/entities/plugin'
+import { formatError } from '@/shared/api/errors'
 import { WINDOW_SOURCE } from '@/shared/lib/window'
-import { themes } from '../api/theme'
+import { createWindowAppearance, type ThemeClient } from '../api/theme'
 import { WORDS } from '../words'
 
-export function useAppearance(notices: NoticeQueue) {
+/** The calls the appearance reads the themes and the names of the plugins through. */
+export interface AppearanceApi {
+  readonly themes: ThemeClient
+  readonly listPlugins: PluginLister
+}
+
+export function useAppearance(api: AppearanceApi, notices: NoticeQueue) {
+  const { themes, listPlugins } = api
   const showError = (text: string) => notices.show(WINDOW_SOURCE, text, 'error')
   const pluginNames = ref<ReadonlyMap<string, string>>(new Map())
-  const appearance = createWindowAppearance({ core: themes, words: WORDS, write: showError })
+  const appearance = createWindowAppearance({
+    core: themes,
+    output: createAppearanceOutput(),
+    words: WORDS,
+    write: showError,
+  })
   watch(appearance.state.lost, (text) => {
     if (text !== '') showError(text)
   })
@@ -33,7 +45,10 @@ export function useAppearance(notices: NoticeQueue) {
     words: WORDS,
     getPluginName: (pluginId) => pluginNames.value.get(pluginId) ?? pluginId,
     writeChoice: (theme, mode) =>
-      themes.writeAppearance(theme, mode).catch((error: Caught) => formatError(error)),
+      themes
+        .writeAppearance(theme, mode)
+        .then((answer) => (answer.ok ? '' : answer.error.message))
+        .catch((error: unknown) => formatError(error)),
     onOpen: async () => {
       await Promise.all([refreshPluginNames(), appearance.reload()])
     },
@@ -41,7 +56,7 @@ export function useAppearance(notices: NoticeQueue) {
   })
 
   onMounted(() => {
-    runInBackground(appearance.start(), (error: Caught) => showError(formatError(error)))
+    runInBackground(appearance.start(), (error: unknown) => showError(formatError(error)))
   })
   onUnmounted(() => appearance.close())
 

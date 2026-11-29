@@ -1,27 +1,23 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { clock } from '@numen/ui'
-import { getWaveformBars } from './useMediaRecording'
+import { formatClock } from '../lib/duration'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
+  readonly bars: readonly number[]
   readonly elapsedMs: number
   readonly isRecording: boolean
 }>()
-
-/* --------------------------------- State ---------------------------------- */
-const liveBars = computed(() => getWaveformBars(props.elapsedMs, props.isRecording))
 </script>
 
 <template>
   <div class="media-recorder__meter">
     <div class="media-recorder__timer">
-      {{ clock(props.elapsedMs) }}
+      {{ formatClock(props.elapsedMs) }}
     </div>
 
     <div class="media-recorder__waveform" aria-label="Microphone input meter">
       <div
-        v-for="(height, index) in liveBars"
+        v-for="(height, index) in props.bars"
         :key="index"
         class="media-recorder__waveform-bar"
         :class="{ 'media-recorder__waveform-bar--active': props.isRecording }"

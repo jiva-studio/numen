@@ -15,12 +15,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
@@ -104,7 +103,7 @@ func (m *memoryVault) ReadRange(context.Context, string, int, int) (plugin.FileR
 	return plugin.FileRange{}, errors.New("not implemented")
 }
 
-func (m *memoryVault) AddLinks(context.Context, []plugin.LinkAddition) ([]plugin.LinkAdded, error) {
+func (m *memoryVault) AddLinks(context.Context, []plugin.LinkAddition) ([]plugin.LinkResult, error) {
 	return nil, errors.New("not implemented")
 }
 
@@ -161,10 +160,10 @@ func (m *memoryVault) GetTypes(_ context.Context, paths []string) (map[string]do
 	return out, nil
 }
 
-func (m *memoryVault) GetNamedPaths(_ context.Context, name string) ([]string, error) {
+func (m *memoryVault) ListNamedPaths(_ context.Context, name string) ([]string, error) {
 	var out []string
 	for path := range m.files {
-		if domain.Basename(path) == name {
+		if domain.GetBasename(path) == name {
 			out = append(out, path)
 		}
 	}
@@ -172,7 +171,7 @@ func (m *memoryVault) GetNamedPaths(_ context.Context, name string) ([]string, e
 	return out, nil
 }
 
-func (m *memoryVault) GetPathsOfType(_ context.Context, noteType domain.NoteType) ([]string, error) {
+func (m *memoryVault) ListPathsOfType(_ context.Context, noteType domain.NoteType) ([]string, error) {
 	if noteType != "sample" {
 		return nil, nil
 	}
@@ -191,11 +190,11 @@ func (m *memoryVault) link(from string) domain.ResolvedLink {
 	}
 }
 
-func (m *memoryVault) GetLinks(_ context.Context, from string) ([]domain.ResolvedLink, error) {
+func (m *memoryVault) ListLinks(_ context.Context, from string) ([]domain.ResolvedLink, error) {
 	return []domain.ResolvedLink{m.link(from)}, nil
 }
 
-func (m *memoryVault) GetBacklinks(_ context.Context, to string) ([]domain.ResolvedLink, error) {
+func (m *memoryVault) ListBacklinks(_ context.Context, to string) ([]domain.ResolvedLink, error) {
 	back := m.link("samples/" + to)
 	back.Role = domain.RoleParent
 	back.Why = "because"
@@ -211,7 +210,7 @@ func (m *memoryVault) ResolveLinks(_ context.Context, from string, output []stri
 	return out, nil
 }
 
-func (m *memoryVault) GetParseProblems(context.Context) ([]domain.VaultProblem, error) {
+func (m *memoryVault) ListParseProblems(context.Context) ([]domain.VaultProblem, error) {
 	return []domain.VaultProblem{{Path: "samples/A.md", Detail: "an entry has no role"}}, nil
 }
 
@@ -231,17 +230,17 @@ func (m *memoryVault) GetProblems(context.Context, []domain.Check) ([]domain.Che
 	return nil, nil, errors.ErrUnsupported
 }
 
-func newVaultClient(t *testing.T, fakeCallers *callers, token string) numenv1connect.HostVaultServiceClient {
+func newVaultClient(t *testing.T, fakeCallers *callers, token string) HostVaultClient {
 	t.Helper()
 	endpoint := &Endpoint{callers: fakeCallers.asCallers()}
 	mux := http.NewServeMux()
-	mux.Handle(vaultapi.NewHandler(endpoint, endpoint.callers.Lent))
+	vaultapi.Mount(mux, endpoint, endpoint.callers.Lent, endpoint.newPermissionOption())
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
-	return numenv1connect.NewHostVaultServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.AuthInterceptor(token)))
+	return NewHostVaultClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor(token)))
 }
 
-func newVaultFixture(t *testing.T) (numenv1connect.HostVaultServiceClient, *memoryVault) {
+func newVaultFixture(t *testing.T) (HostVaultClient, *memoryVault) {
 	t.Helper()
 	vault := newMemoryVault(map[string]string{"samples/A.md": "body", "Animal.md": "form"})
 	hosted := newCallers()
@@ -255,7 +254,7 @@ func TestHostVault_NoVaultReturnsEmptyList(t *testing.T) {
 
 	res, err := client.ReadFile(t.Context(), connect.NewRequest(&v1.ReadFileRequest{Path: "samples/A.md"}))
 
-	if err != nil || res.Msg.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_NO_VAULT {
+	if err != nil || res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_VAULT {
 		t.Errorf("the answer was %v (%v)", res.Msg, err)
 	}
 }
@@ -264,19 +263,19 @@ func TestGetNoteRefs_ReturnsIndexedNotesAndLinks(t *testing.T) {
 	client, _ := newVaultFixture(t)
 	ctx := t.Context()
 
-	refs, err := client.GetNoteRefs(ctx, connect.NewRequest(&v1.GetNoteRefsRequest{Paths: []string{"samples/A.md", "gone.md"}}))
+	refs, err := client.ListNoteRefs(ctx, connect.NewRequest(&v1.ListNoteRefsRequest{Paths: []string{"samples/A.md", "gone.md"}}))
 	if err != nil || len(refs.Msg.GetNotes()) != 1 || refs.Msg.GetNotes()[0].GetTitle() != "Title of samples/A.md" {
 		t.Errorf("the notes were %v (%v)", refs.Msg, err)
 	}
-	types, err := client.GetNoteTypes(ctx, connect.NewRequest(&v1.GetNoteTypesRequest{Paths: []string{"samples/A.md"}}))
+	types, err := client.ListNoteTypes(ctx, connect.NewRequest(&v1.ListNoteTypesRequest{Paths: []string{"samples/A.md"}}))
 	if err != nil || types.Msg.GetTypes()["samples/A.md"] != "sample" {
 		t.Errorf("the types were %v (%v)", types.Msg, err)
 	}
-	paths, err := client.GetPathsOfType(ctx, connect.NewRequest(&v1.GetPathsOfTypeRequest{Type: "sample"}))
+	paths, err := client.ListPathsOfType(ctx, connect.NewRequest(&v1.ListPathsOfTypeRequest{Type: "sample"}))
 	if err != nil || !slices.Equal(paths.Msg.GetPaths(), []string{"Animal.md", "samples/A.md"}) {
 		t.Errorf("the paths were %v (%v)", paths.Msg, err)
 	}
-	links, err := client.GetLinks(ctx, connect.NewRequest(&v1.GetLinksRequest{Path: "samples/A.md"}))
+	links, err := client.ListLinks(ctx, connect.NewRequest(&v1.ListLinksRequest{Path: "samples/A.md"}))
 	if err != nil || len(links.Msg.GetLinks()) != 1 {
 		t.Fatalf("the links were %v (%v)", links.Msg, err)
 	}
@@ -285,7 +284,7 @@ func TestGetNoteRefs_ReturnsIndexedNotesAndLinks(t *testing.T) {
 		link.GetTargetScheme() != "name" || link.GetTargetValue() != "Animal" || link.GetLabel() != "by" || !link.GetIsAmbiguous() {
 		t.Errorf("the link came out as %v", link)
 	}
-	back, err := client.GetBacklinks(ctx, connect.NewRequest(&v1.GetBacklinksRequest{Path: "Animal.md"}))
+	back, err := client.ListBacklinks(ctx, connect.NewRequest(&v1.HostLinkServiceListBacklinksRequest{Path: "Animal.md"}))
 	if err != nil || len(back.Msg.GetLinks()) != 1 {
 		t.Errorf("the backlinks were %v (%v)", back.Msg, err)
 	}
@@ -293,7 +292,7 @@ func TestGetNoteRefs_ReturnsIndexedNotesAndLinks(t *testing.T) {
 	if err != nil || resolved.Msg.GetLinks()["Animal"].GetTo() != "Animal.md" {
 		t.Errorf("the resolved links were %v (%v)", resolved.Msg, err)
 	}
-	problems, err := client.GetParseProblems(ctx, connect.NewRequest(&v1.GetParseProblemsRequest{}))
+	problems, err := client.ListParseProblems(ctx, connect.NewRequest(&v1.ListParseProblemsRequest{}))
 	if err != nil || len(problems.Msg.GetProblems()) != 1 || problems.Msg.GetProblems()[0].GetDetail() != "an entry has no role" {
 		t.Errorf("the problems were %v (%v)", problems.Msg, err)
 	}
@@ -326,7 +325,7 @@ func TestACallIsRefusedWithoutThePermissionItNeeds(t *testing.T) {
 func TestTheNotesFiledBelowANameAreListed(t *testing.T) {
 	client, _ := newVaultFixture(t)
 
-	res, err := client.GetNamedPaths(t.Context(), connect.NewRequest(&v1.GetNamedPathsRequest{Name: "Animal"}))
+	res, err := client.ListNamedPaths(t.Context(), connect.NewRequest(&v1.ListNamedPathsRequest{Name: "Animal"}))
 
 	if err != nil || !slices.Equal(res.Msg.GetPaths(), []string{"Animal.md"}) {
 		t.Errorf("the paths were %v (%v)", res.Msg.GetPaths(), err)
@@ -336,7 +335,7 @@ func TestTheNotesFiledBelowANameAreListed(t *testing.T) {
 func TestABacklinkCarriesItsRoleAndTheRoleFromTheNoteAskedAbout(t *testing.T) {
 	client, _ := newVaultFixture(t)
 
-	res, err := client.GetBacklinks(t.Context(), connect.NewRequest(&v1.GetBacklinksRequest{Path: "Animal.md"}))
+	res, err := client.ListBacklinks(t.Context(), connect.NewRequest(&v1.HostLinkServiceListBacklinksRequest{Path: "Animal.md"}))
 
 	if err != nil || len(res.Msg.GetLinks()) != 1 {
 		t.Fatalf("the answer was %v (%v)", res.Msg, err)
@@ -354,4 +353,73 @@ func (m *memoryVault) EnsureIndexed(context.Context) (plugin.IndexState, error) 
 
 func (m *memoryVault) Lock(context.Context) (func(), error) { return func() {}, nil }
 
-func (m *memoryVault) Scan(context.Context, []string) error { return nil }
+func (m *memoryVault) ScanFiles(context.Context, []string) error { return nil }
+
+func TestVaultReadAndVaultWriteAreGrantedApart(t *testing.T) {
+	cases := []struct {
+		granted         string
+		isRead, isWrite bool
+	}{
+		{granted: manifest.PermissionVaultRead, isRead: true},
+		{granted: manifest.PermissionVaultWrite, isWrite: true},
+	}
+	for _, c := range cases {
+		hosted := newCallers()
+		hosted.vault = vaultOf(newMemoryVault(map[string]string{"a.md": "a"}))
+		hosted.granted, hosted.confined = []string{c.granted}, true
+		client := newVaultClient(t, hosted, "token-a")
+
+		_, readErr := client.ReadFile(t.Context(), connect.NewRequest(&v1.ReadFileRequest{Path: "a.md"}))
+		_, writeErr := client.CreateFile(t.Context(), connect.NewRequest(&v1.CreateFileRequest{Path: "b.md"}))
+
+		if c.isRead != (readErr == nil) || (!c.isRead && connect.CodeOf(readErr) != connect.CodePermissionDenied) {
+			t.Errorf("with only %s a read was answered %v", c.granted, readErr)
+		}
+		if c.isWrite != (writeErr == nil) || (!c.isWrite && connect.CodeOf(writeErr) != connect.CodePermissionDenied) {
+			t.Errorf("with only %s a write was answered %v", c.granted, writeErr)
+		}
+	}
+}
+
+// memoryCache keeps the cache entries of the plugins by plugin and name.
+type memoryCache struct {
+	mu      sync.Mutex
+	entries map[string][]byte
+}
+
+func (c *memoryCache) ReadCache(_ context.Context, pluginID, name string) ([]byte, bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	content, found := c.entries[pluginID+"/"+name]
+	return content, found, nil
+}
+
+func (c *memoryCache) WriteCache(_ context.Context, pluginID, name string, content []byte) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.entries[pluginID+"/"+name] = content
+	return nil
+}
+
+func TestThePluginsCacheNeedsNoVaultPermission(t *testing.T) {
+	hosted := newCallers()
+	hosted.vault = vaultOf(&memoryCache{entries: map[string][]byte{}})
+	hosted.confined = true
+	client := newVaultClient(t, hosted, "token-a")
+	ctx := t.Context()
+
+	_, writeErr := client.WriteCache(ctx, connect.NewRequest(&v1.WriteCacheRequest{Name: "schedules", Content: []byte("{}")}))
+	read, readErr := client.ReadCache(ctx, connect.NewRequest(&v1.ReadCacheRequest{Name: "schedules"}))
+	_, anonymous := newVaultClient(t, hosted, "").ReadCache(ctx, connect.NewRequest(&v1.ReadCacheRequest{Name: "schedules"}))
+
+	if writeErr != nil || readErr != nil || string(read.Msg.GetContent()) != "{}" {
+		t.Errorf("a plugin without vault permissions wrote its cache (%v) and read %v (%v)", writeErr, read, readErr)
+	}
+	if got := readCode(t, anonymous); got != connect.CodeUnauthenticated {
+		t.Errorf("a cache call with no token is %v", got)
+	}
+}
+
+func (m *memoryVault) WriteFrontmatter(context.Context, []plugin.FrontmatterWrite) ([]plugin.FrontmatterResult, error) {
+	return nil, errors.New("not implemented")
+}

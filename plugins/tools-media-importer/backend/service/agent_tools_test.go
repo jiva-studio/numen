@@ -10,11 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/random"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/webpage"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/queuetest"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
 )
@@ -35,7 +39,7 @@ const (
 // fakeSites returns videoAddress through the mock downloader and the fake pages itself, with
 // no network. A copy of a video waits until release is closed.
 type fakeSites struct {
-	video   link.Fetcher
+	video   ports.Fetcher
 	release chan struct{}
 }
 
@@ -45,38 +49,38 @@ func (s fakeSites) CanCopy(address string) bool {
 	return s.isVideo(address) && s.video.CanCopy(address)
 }
 
-func (s fakeSites) GetDownloadModel(address string) download.Model {
+func (s fakeSites) GetDownloadModel(address string) fetch.Model {
 	if s.isVideo(address) {
 		return s.video.GetDownloadModel(address)
 	}
-	return download.Model{Tool: "invented", Version: "1", Producer: "article"}
+	return fetch.Model{Tool: "invented", Version: "1", Producer: "article"}
 }
 
-func (s fakeSites) GetMetadata(ctx context.Context, address string) (download.Metadata, error) {
+func (s fakeSites) GetMetadata(ctx context.Context, address string) (fetch.Metadata, error) {
 	if s.isVideo(address) {
 		return s.video.GetMetadata(ctx, address)
 	}
-	return download.Metadata{Title: articleTitle}, nil
+	return fetch.Metadata{Title: articleTitle}, nil
 }
 
-func (s fakeSites) GetText(ctx context.Context, address string, want download.PreferredCaptions) (download.Text, error) {
+func (s fakeSites) GetText(ctx context.Context, address string, want fetch.PreferredCaptions) (fetch.Text, error) {
 	switch {
 	case s.isVideo(address):
 		return s.video.GetText(ctx, address, want)
 	case address == silentAddress:
-		return download.Text{}, download.ErrNothingDownloaded
+		return fetch.Text{}, fetch.ErrNothingDownloaded
 	case address == brokenAddress:
-		return download.Text{}, errors.New("the server returned 503 Service Unavailable")
+		return fetch.Text{}, errors.New("the server returned 503 Service Unavailable")
 	default:
-		return download.Text{Producer: "article", Title: articleTitle, Prose: articleProse}, nil
+		return fetch.Text{Producer: "article", Title: articleTitle, Prose: articleProse}, nil
 	}
 }
 
-func (s fakeSites) Download(ctx context.Context, address string, media download.Media, into io.Writer) (download.Copy, error) {
+func (s fakeSites) Download(ctx context.Context, address string, media fetch.Media, into io.Writer) (fetch.Copy, error) {
 	select {
 	case <-s.release:
 	case <-ctx.Done():
-		return download.Copy{}, ctx.Err()
+		return fetch.Copy{}, ctx.Err()
 	}
 	return s.video.Download(ctx, address, media, into)
 }
@@ -94,7 +98,7 @@ func (v textVault) Create(ctx context.Context, path string, content []byte) erro
 		return err
 	}
 	if v.texts != nil {
-		v.texts.File(path, content)
+		v.texts.WriteFile(path, content)
 	}
 	return nil
 }
@@ -120,7 +124,7 @@ type importFixture struct {
 	texts     *hosttest.Texts
 	chemistry *hosttest.Vault
 	chemTexts *hosttest.Texts
-	links     *link.Links
+	tasks     *queuetest.Log
 	registry  *tools.Registry
 }
 
@@ -131,29 +135,31 @@ func newImportFixture(t *testing.T, release chan struct{}) *importFixture {
 	texts := hosttest.NewTexts(vault.Vault().ID, PluginID)
 	texts.SetStore(PluginID, store)
 	chemistry := hosttest.New("Chemistry")
-	vault.Beside(chemistry)
+	vault.LinkBeside(chemistry)
 	chemTexts := texts.With("Chemistry")
 	chemTexts.SetStore(PluginID, chemistry.Store())
 
 	sites := fakeSites{video: download.NewMock(webpage.New()), release: release}
+	tasks := queuetest.NewLog()
 	hosted := link.Host{
-		Vaults: textVault{
+		GetVault: textVault{
 			Vault: vault, texts: texts, all: map[domain.VaultID]*hosttest.Texts{"Mills": texts, "Chemistry": chemTexts},
 		}.vaults(),
-		Store: foldersOf(vault), Texts: textsOf(texts), Queue: hosttest.NewQueue(),
-		Clock: newFakeClock(time.Unix(1_700_000_000, 0)),
+		Store: foldersOf(vault), GetTexts: textsOf(texts), Queue: tasks,
+		Clock:   newFakeClock(time.Unix(1_700_000_000, 0)),
+		Entropy: random.Entropy{},
 	}
 	links := link.New(hosted,
-		func() link.Fetcher { return sites },
-		func() link.Settings { return link.Settings{IsAutomatic: true} })
+		func() ports.Fetcher { return sites },
+		func() fetch.Settings { return fetch.Settings{IsAutomatic: true} })
 	t.Cleanup(links.Close)
-	registry, err := NewTools(links).Registry()
+	registry, err := NewTools(links).BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
 	return &importFixture{
 		vault: vault, store: store, texts: texts, chemistry: chemistry, chemTexts: chemTexts,
-		links: links, registry: registry,
+		tasks: tasks, registry: registry,
 	}
 }
 
@@ -231,7 +237,7 @@ func (s *importFixture) importURL(t *testing.T, vault string, in importArguments
 func getLinkNotes(t *testing.T, vault *hosttest.Vault) []string {
 	t.Helper()
 	vault.Reindex()
-	paths, err := vault.GetPathsOfType(t.Context(), link.NoteType)
+	paths, err := vault.ListPathsOfType(t.Context(), link.NoteType)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +347,7 @@ func TestURLImportReportsAFailedFetchAndKeepsTheNote(t *testing.T) {
 	if !strings.Contains(out.Error, "503") || out.HasText {
 		t.Errorf("url_import returned %+v, want the failure of the fetch", out)
 	}
-	if _, isKept := s.vault.Content(out.Path); out.Path == "" || !isKept {
+	if _, isKept := s.vault.ReadContent(out.Path); out.Path == "" || !isKept {
 		t.Errorf("the note %q is not in the vault after the failed fetch", out.Path)
 	}
 }
@@ -406,7 +412,7 @@ func TestURLImportStartsTheDownloadAndReturnsBeforeItEnds(t *testing.T) {
 		t.Error("the copy is in the plugin's folder before the download was let through")
 	}
 	close(release)
-	s.links.Wait()
+	s.tasks.WaitForEnd(t, out.DownloadTaskID)
 	if !hasCopy(t, s.store) {
 		t.Error("the copy is not in the plugin's folder once the background copy ended")
 	}
@@ -427,7 +433,8 @@ func TestURLImportDownloadsInTwoVaultsOnTheSamePath(t *testing.T) {
 			inMills.DownloadTaskID, inChemistry.DownloadTaskID, inMills.Path, inChemistry.Path)
 	}
 	close(release)
-	s.links.Wait()
+	s.tasks.WaitForEnd(t, inMills.DownloadTaskID)
+	s.tasks.WaitForEnd(t, inChemistry.DownloadTaskID)
 	if !hasCopy(t, s.store) || !hasCopy(t, s.chemistry.Store()) {
 		t.Error("one of the two vaults has no copy after both downloads ended")
 	}
@@ -437,7 +444,6 @@ func TestURLImportDownloadsOnlyWhenRequested(t *testing.T) {
 	s := newUnblockedFixture(t)
 
 	out := s.importURL(t, "Mills", importArguments{URL: videoAddress})
-	s.links.Wait()
 
 	if out.DownloadTaskID != "" || out.DownloadError != "" {
 		t.Errorf("url_import returned %+v, want no copy", out)
@@ -451,7 +457,6 @@ func TestURLImportReportsAnAddressNothingCopies(t *testing.T) {
 	s := newUnblockedFixture(t)
 
 	out := s.importURL(t, "Mills", importArguments{URL: articleAddress, DownloadVideo: true})
-	s.links.Wait()
 
 	if out.DownloadError == "" || out.DownloadTaskID != "" {
 		t.Errorf("url_import returned %+v, want the reason no copy was started", out)
@@ -483,8 +488,8 @@ func TestTheImportToolHasItsInstructions(t *testing.T) {
 	}
 }
 
-func newFakeClock(start time.Time) *clock.Fake {
-	source := new(clock.Fake)
+func newFakeClock(start time.Time) *clocktest.Fake {
+	source := new(clocktest.Fake)
 	source.Set(start)
 	return source
 }

@@ -1,9 +1,9 @@
 /** Whether the host runs a command of a plugin over a note: the when condition of its declaration. */
 import type { CommandNote } from '@numen/plugin-sdk'
 import { type WhenReader, getWhenValues } from '../when'
-import type { CommandDeclaration, PluginHostDeps } from './types'
+import type { CommandDeclaration, HostCommands } from './types'
 
-export type CommandWhenDeps = Pick<PluginHostDeps, 'getContentTypes' | 'getWindowValues'> & {
+export type CommandWhenDeps = Pick<HostCommands, 'getContentTypes' | 'getWindowValues'> & {
   readonly whenReader: WhenReader
 }
 
@@ -17,10 +17,10 @@ export function isCommandAvailable(
   if (!condition) return false
   return condition.evaluate(
     getWhenValues({
-      window: deps.getWindowValues?.(),
+      window: deps.getWindowValues(),
       target: note.path === '' && !note.isFolder ? undefined : note,
       note: { type: note.type, properties: note.properties },
-      contentTypes: deps.getContentTypes?.() ?? {},
+      contentTypes: deps.getContentTypes(),
     }),
   )
 }

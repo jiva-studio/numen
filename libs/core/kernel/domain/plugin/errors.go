@@ -27,11 +27,17 @@ var (
 	// ErrNotText is returned by a ranged read of bytes that are not UTF-8.
 	ErrNotText = errors.New("the file is not text")
 
+	// ErrHashMismatch is returned by a placement of a staged file whose content is not the hash the caller expected.
+	ErrHashMismatch = errors.New("the staged file does not have the expected hash")
+
+	// ErrInvalidRange is returned by a read of bytes of a file for a start below zero or a length outside 1 to 4194304.
+	ErrInvalidRange = errors.New("the range is invalid")
+
 	// ErrUnsavedChanges is returned by OpenVault while the window prompts the user about unsaved
 	// changes. The window keeps its vault.
 	ErrUnsavedChanges = errors.New("the window has unsaved changes and is prompting the user; retry after the prompt closes")
 
-	// ErrNotAttempted is the error of the links of a note that were not written because the call was
+	// ErrNotAttempted is the error of a note whose links or frontmatter were not written because the call was
 	// canceled first.
 	ErrNotAttempted = errors.New("not attempted")
 
@@ -41,7 +47,7 @@ var (
 	// ErrNoWindow is returned by a window call when the host shows no window.
 	ErrNoWindow = errors.New("the host has no window")
 	// ErrInvalidFocus is returned by a focus call for an argument the use case rejects: an empty path,
-	// a passage that starts before the text or is empty, or too many passages. The error wraps it
+	// a range that starts before the text or is empty, or too many ranges. The error wraps it
 	// with the use case's message.
 	ErrInvalidFocus = errors.New("invalid focus target")
 	// ErrTabNotOpen is returned by ActivateTab for an id that no open tab has. It is also fs.ErrNotExist.
@@ -56,8 +62,8 @@ var (
 	ErrRecipeMismatch = errors.New("the recipe is not the one of the model in use")
 	// ErrInvalidFloor is a floor outside the range above zero and up to one.
 	ErrInvalidFloor = errors.New("a floor is a cosine similarity above 0 and at most 1")
-	// ErrLimitExceeded is an embedding call with more texts, or longer ones, than one call embeds.
-	ErrLimitExceeded = errors.New("the call exceeds the limits of one embedding call")
+	// ErrLimitExceeded is a call with more items, or longer ones, than one call takes.
+	ErrLimitExceeded = errors.New("the call exceeds the limits of one call")
 	// ErrEmbeddingFailed is an embedding model that could not answer.
 	ErrEmbeddingFailed = errors.New("the embedding model could not answer")
 	// ErrInvalidQuery is a query vector whose dimension count is not the one of the vectors in the index.
@@ -71,6 +77,6 @@ func (e invalidFocusError) Error() string { return e.err.Error() }
 
 func (e invalidFocusError) Unwrap() []error { return []error{e.err, ErrInvalidFocus} }
 
-// InvalidFocus is err as the rejection of a focus call: it keeps the message and the identity of err
+// CreateInvalidFocus is err as the rejection of a focus call: it keeps the message and the identity of err
 // and is also ErrInvalidFocus.
-func InvalidFocus(err error) error { return invalidFocusError{err: err} }
+func CreateInvalidFocus(err error) error { return invalidFocusError{err: err} }

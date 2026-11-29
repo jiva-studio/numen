@@ -1,5 +1,6 @@
 // Package recognition reads the text of a scanned file with the recognizer, keeps it in the plugin's
-// folder of the vault's store, and reports it to the host as a positioned text version.
+// folder of the vault's store, and reports it to the host as a positioned text version. A launcher starts
+// recognitions that run until they end or the launcher is closed.
 package recognition
 
 import (
@@ -14,6 +15,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
 )
 
 // VersionKey is the key the plugin keeps the recognition of a file under: one recognition a file.
@@ -21,41 +24,6 @@ const VersionKey = "recognition"
 
 // batch is the number of pages read between two writes of the progress record.
 const batch = 8
-
-// Model describes active OCR models.
-type Model struct {
-	Layout     string
-	Recognizer string
-	DPI        int
-	From       string
-}
-
-// ByteRange represents a byte offset range.
-type ByteRange struct {
-	Start int
-	End   int
-}
-
-// Box is one box of a region: the rectangle it covers on the page, and the run of bytes it produced.
-type Box struct {
-	Rect  image.Rectangle
-	Range ByteRange
-}
-
-// Block is one region of a page, written out.
-type Block struct {
-	Label     string
-	Text      string
-	IsHeading bool
-	Depth     int
-	Boxes     []Box
-}
-
-// Recognizer reads the blocks of one page drawn as an image.
-type Recognizer interface {
-	GetRecognitionModel() Model
-	Recognize(ctx context.Context, page image.Image) ([]Block, error)
-}
 
 // Document is one file open for its pages to be drawn.
 type Document interface {
@@ -69,6 +37,9 @@ type Document interface {
 
 // Documents opens the bytes of the file at a path, by its extension.
 type Documents interface {
+	// Prepare starts in the background what opening a document needs, so a recognition prepares while it waits for its turn.
+	// report receives the failure.
+	Prepare(report func(err error))
 	Open(filePath string, raw []byte) (Document, error)
 }
 
@@ -89,9 +60,9 @@ type Folder interface {
 // the text is stored in, the text versions it is reported to, the queue it runs in, and the documents
 // it reads pages of.
 type Host struct {
-	Vaults    func(domain.VaultID) Files
+	GetVault  func(domain.VaultID) Files
 	Store     func(domain.VaultID) Folder
-	Texts     func(domain.VaultID) host.TextVersions
+	GetTexts  func(domain.VaultID) host.TextVersions
 	Queue     host.Queue
 	Documents Documents
 	Report    func(what string, err error)
@@ -103,7 +74,7 @@ var ErrAlreadyRecognizing = errors.New("the file is already being recognized")
 // Recognition reads files with the recognizer it opens. One run at a time locks a file of a vault.
 type Recognition struct {
 	host Host
-	open func(ctx context.Context) (Recognizer, error)
+	open func(ctx context.Context) (ports.Recognizer, error)
 
 	mu      sync.Mutex
 	running map[string]bool
@@ -111,8 +82,8 @@ type Recognition struct {
 
 // New returns the recognition through the host, with the function that opens the recognizer when a
 // page is first read.
-func New(h Host, open func(ctx context.Context) (Recognizer, error)) (*Recognition, error) {
-	if h.Vaults == nil || h.Store == nil || h.Texts == nil || h.Queue == nil || h.Documents == nil || open == nil {
+func New(h Host, open func(ctx context.Context) (ports.Recognizer, error)) (*Recognition, error) {
+	if h.GetVault == nil || h.Store == nil || h.GetTexts == nil || h.Queue == nil || h.Documents == nil || open == nil {
 		return nil, errors.New("a recognition needs the vault, the store, the texts, the queue, the documents and a recognizer")
 	}
 	return &Recognition{
@@ -124,8 +95,9 @@ func New(h Host, open func(ctx context.Context) (Recognizer, error)) (*Recogniti
 // Request is one file to recognize. Vault is the vault that contains it, and is
 // empty for the vault the host currently shows.
 type Request struct {
-	Vault domain.VaultID
-	Path  string
+	Vault         domain.VaultID
+	Path          string
+	IsUserStarted bool
 }
 
 // Result is the outcome of one recognition. IsEmpty is set for a file from which the recognizer
@@ -133,19 +105,6 @@ type Request struct {
 type Result struct {
 	Pages   int
 	IsEmpty bool
-}
-
-// Recognize reads the file and stores its text version. A failure is shown as a task until
-// the file is recognized again, and so is a file from which nothing is read. A failure of a missing
-// file ends the task. For a file another run has locked, it returns ErrAlreadyRecognizing.
-func (r *Recognition) Recognize(ctx context.Context, req Request) (Result, error) {
-	req, key, err := r.claim(ctx, req)
-	if err != nil {
-		return Result{}, err
-	}
-	release := sync.OnceFunc(func() { r.release(key) })
-	defer release()
-	return r.runRecognition(ctx, req, release)
 }
 
 // Start claims the file and recognizes it in the background under ctx, and returns false when
@@ -218,7 +177,7 @@ func (r *Recognition) GetVaultID(ctx context.Context, vault domain.VaultID) (dom
 	if vault != "" {
 		return vault, nil
 	}
-	shown, err := r.host.Vaults("").GetVault(ctx)
+	shown, err := r.host.GetVault("").GetVault(ctx)
 	if err != nil {
 		return "", fmt.Errorf("get the shown vault: %w", err)
 	}
@@ -234,7 +193,7 @@ func getRunKey(vault domain.VaultID, filePath string) string {
 // made from it. A recognition writes VersionKey only once it is complete. The host keeps live only a
 // version whose chain matches the file as it is now. An empty vault ID means the vault the host shows.
 func (r *Recognition) FindLiveDerivedVersion(ctx context.Context, vault domain.VaultID, filePath, pluginID string) (domain.TextVersion, bool, error) {
-	listing, err := r.host.Texts(vault).ListVersions(ctx, filePath)
+	listing, err := r.host.GetTexts(vault).ListVersions(ctx, filePath)
 	if err != nil {
 		return domain.TextVersion{}, false, err
 	}
@@ -262,12 +221,12 @@ func (r *Recognition) release(key string) {
 func newTask(req Request) host.Task {
 	return host.Task{
 		ID: GetTaskID(req.Vault, req.Path), Title: "Recognizing " + path.Base(req.Path), Detail: req.Path,
-		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "", IsUserStarted: true,
+		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "", IsUserStarted: req.IsUserStarted,
 	}
 }
 
 func (r *Recognition) runRecognition(ctx context.Context, req Request, release func()) (Result, error) {
-	on := reach{vault: r.host.Vaults(req.Vault), store: r.host.Store(req.Vault), texts: r.host.Texts(req.Vault)}
+	on := reach{vault: r.host.GetVault(req.Vault), store: r.host.Store(req.Vault), texts: r.host.GetTexts(req.Vault)}
 	task := newTask(req)
 	res, err := r.recognize(ctx, on, req, &task)
 	release()
@@ -294,7 +253,7 @@ func GetTaskID(vault domain.VaultID, filePath string) string {
 
 // StatFile returns the metadata of a file of a vault. An empty vault ID means the vault the host shows.
 func (r *Recognition) StatFile(ctx context.Context, vault domain.VaultID, filePath string) (domain.FileStat, error) {
-	return r.host.Vaults(vault).StatFile(ctx, filePath)
+	return r.host.GetVault(vault).StatFile(ctx, filePath)
 }
 
 func isMissing(ctx context.Context, vault host.FileReader, filePath string) bool {
@@ -319,7 +278,8 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 	if err != nil {
 		return Result{}, err
 	}
-	turn, err := r.host.Queue.EnqueueWork(ctx, host.Work{IsUserStarted: true, OnWaiting: func() {
+	r.host.Documents.Prepare(func(err error) { r.reportError("prepare the documents", err) })
+	turn, err := host.InferenceQueue(r.host.Queue.EnqueueWork).Acquire(ctx, host.Work{IsUserStarted: req.IsUserStarted, NotifyWaiting: func() {
 		queuedTask := *task
 		if rec != nil {
 			queuedTask.CompletedCount, queuedTask.TotalCount = int64(len(rec.Pages)), int64(rec.PageCount)
@@ -346,13 +306,13 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 	model := recognizer.GetRecognitionModel()
 	rec = keepOrRestart(rec, req.Path, inputHash, model, doc.GetPageCount())
 
-	if err := r.readPages(ctx, pageReading{doc: doc, recognizer: recognizer, dpi: model.DPI, store: on.store, task: task}, rec); err != nil {
+	if err := r.readPages(ctx, pageReader{doc: doc, recognizer: recognizer, dpi: model.DPI, store: on.store, task: task}, rec); err != nil {
 		return Result{}, err
 	}
 	return putVersion(ctx, on, rec)
 }
 
-func keepOrRestart(rec *progress.Record, path, inputHash string, model Model, pageCount int) *progress.Record {
+func keepOrRestart(rec *progress.Record, path, inputHash string, model scan.Model, pageCount int) *progress.Record {
 	recipe := fmt.Sprintf("%s|%s|%s|%d", model.From, model.Layout, model.Recognizer, model.DPI)
 	if rec.IsFor(inputHash, recipe) {
 		return rec
@@ -360,16 +320,16 @@ func keepOrRestart(rec *progress.Record, path, inputHash string, model Model, pa
 	return &progress.Record{Path: path, InputHash: inputHash, Recipe: recipe, PageCount: pageCount, Pages: nil}
 }
 
-// pageReading is what the pages of one file are read with.
-type pageReading struct {
+// pageReader is what the pages of one file are read with.
+type pageReader struct {
 	doc        Document
-	recognizer Recognizer
+	recognizer ports.Recognizer
 	dpi        int
 	store      Folder
 	task       *host.Task
 }
 
-func (r *Recognition) readPages(ctx context.Context, on pageReading, rec *progress.Record) error {
+func (r *Recognition) readPages(ctx context.Context, on pageReader, rec *progress.Record) error {
 	on.task.TotalCount, on.task.CompletedCount = int64(rec.PageCount), int64(len(rec.Pages))
 	if err := r.host.Queue.ReportTask(ctx, *on.task); err != nil {
 		return err

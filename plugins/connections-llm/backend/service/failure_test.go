@@ -9,8 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
+	"github.com/jiva-studio/numen/libs/shared/rerank"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/fakeopenai"
 )
 
@@ -38,10 +39,13 @@ func TestTheStatusOfAnAnswerDecidesTheKindOfTheFailure(t *testing.T) {
 		fake, address := startFakeServer(t, fakeopenai.Config{})
 		fake.Fail("/chat/completions", one.status, one.retryAfter)
 		fake.Fail("/embeddings", one.status, one.retryAfter)
+		fake.Fail("/rerank", one.status, one.retryAfter)
 
 		_, err := newTestService(t).Complete(newContext(t), newCall("openrouter", address, testKey, "m"), oneUserMessage("hi"))
 		checkFailure(t, err, one.want)
 		_, err = newTestService(t).Embed(newContext(t), newCall("openrouter", address, testKey, "m"), []string{"a"})
+		checkFailure(t, err, one.want)
+		_, err = newTestService(t).Rerank(newContext(t), newCall("openrouter", address, testKey, "m"), &rerank.RerankRequest{Query: "q", Documents: []string{"a"}})
 		checkFailure(t, err, one.want)
 	}
 }
@@ -104,7 +108,7 @@ func TestACanceledCallReturnsItsContextErrorAndEndsTheRequest(t *testing.T) {
 		t.Errorf("err = %v, want context.Canceled", err)
 	}
 	select {
-	case <-fake.Aborted():
+	case <-fake.GetAbortSignal():
 	case <-time.After(5 * time.Second):
 		t.Fatal("the request to the service was not ended")
 	}
@@ -169,8 +173,8 @@ func waitForRequest(t *testing.T, fake *fakeopenai.Server) {
 	}
 }
 
-func newFakeClock(start time.Time) *clock.Fake {
-	source := new(clock.Fake)
+func newFakeClock(start time.Time) *clocktest.Fake {
+	source := new(clocktest.Fake)
 	source.Set(start)
 	return source
 }

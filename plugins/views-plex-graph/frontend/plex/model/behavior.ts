@@ -4,9 +4,13 @@
  * on its own, and the clock a box opens on.
  */
 import { EXPANSION_DELAY } from './sizing/expansion'
-import { byHandle, type ReachStrategy } from './interaction/reachStrategy'
-import { byDoubleClick, type ShowStrategy } from './interaction/destination'
-import { browserClock, type Clock } from '@numen/ui'
+import { byHandle, createLongPressStrategy, type ReachStrategy } from './interaction/reachStrategy'
+import {
+  byDoubleClick,
+  createDoubleTapStrategy,
+  type ShowStrategy,
+} from './interaction/destination'
+import { browserClock, nav, type Clock } from '@numen/ui'
 
 export interface PlexBehavior {
   readonly expansionDelay: number
@@ -29,3 +33,10 @@ export const getBehavior = (given: PlexBehavior): PlexBehavior => ({
   showing: given.showing,
   clock: given.clock,
 })
+
+export const hasTouchPointer = (): boolean => nav.maxTouchPoints > 0
+
+export const getInputStrategies = (isTouch: boolean): Pick<PlexBehavior, 'reaching' | 'showing'> =>
+  isTouch
+    ? { reaching: createLongPressStrategy(), showing: createDoubleTapStrategy() }
+    : { reaching: byHandle, showing: byDoubleClick }

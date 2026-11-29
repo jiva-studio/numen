@@ -1,0 +1,23 @@
+{
+  "id": "md.numen.views.plex.navigation",
+  "name": "Plex Navigation",
+  "version": "2026.11.2",
+  "protocol": 1,
+  "description": "Back and Forward buttons for the nodes visited in a plex",
+  "capabilities": [],
+  "targets": ["desktop.editor"],
+  "contributes": {
+    "feature": "plex navigation",
+    "category": "views",
+    "slots": [
+      {
+        "slot": "plexGraph.boardTop",
+        "view": "navigation",
+        "title": "Back and forward",
+        "order": 10
+      }
+    ]
+  },
+  "permissions": [],
+  "frontend": {}
+}

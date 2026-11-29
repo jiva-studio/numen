@@ -23,14 +23,14 @@ func TestADeckWhosePresetNoteIsMissingExistsOnTheDefaults(t *testing.T) {
 
 	remove(t, s, "Sanskrit.md")
 
-	target, err := s.presets.GetForDeck(t.Context(), s.vault, "decks/Roots.md")
+	target, err := s.getDeckPreset.Execute(t.Context(), s.vault, "decks/Roots.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if target.Path != "" {
 		t.Errorf("read from %q", target.Path)
 	}
-	if !reflect.DeepEqual(target.Settings, review.Defaults()) {
+	if !reflect.DeepEqual(target.Settings, review.NewDefaultPreset()) {
 		t.Errorf("preset = %+v", target.Settings)
 	}
 	if len(target.Problems) != 1 || !strings.Contains(target.Problems[0], "Sanskrit") {

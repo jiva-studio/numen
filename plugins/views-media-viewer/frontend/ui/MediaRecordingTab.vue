@@ -3,51 +3,29 @@
  * Media recording tab: microphone capture, live level visualization,
  * recording timer, and preview playback.
  */
-import type { NoteTabState } from '@numen/plugin-sdk'
+import type { RecorderTab } from '../api/saveRecording'
 import MediaRecordingActions from './MediaRecordingActions.vue'
 import MediaRecordingMeter from './MediaRecordingMeter.vue'
 import MediaRecordingPreview from './MediaRecordingPreview.vue'
-import { useMediaRecording } from './useMediaRecording'
+import { useMediaRecording } from '../model/useMediaRecording'
 
 /* --------------------------------- Props ---------------------------------- */
-
-const props = withDefaults(
-  defineProps<{
-    at?: string
-    path?: string
-    title?: string
-    state?: Partial<NoteTabState>
-  }>(),
-  {
-    at: '',
-    path: '',
-    title: 'Record Audio',
-    state: () => ({}),
-  },
-)
-
-/* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{
-  'record-start': []
-  'record-stop': [blob: Blob | null]
-  save: [blob: Blob]
+const props = defineProps<{
+  readonly title?: string
+  readonly state?: RecorderTab
 }>()
 
 /* --------------------------------- State ---------------------------------- */
 const {
   status,
   elapsedMs,
+  bars,
   recordedAudioUrl,
-  recordedBlob,
   errorMessage,
   isRecording,
   onRecordAction,
-} = useMediaRecording(emit)
-
-/* -------------------------------- Handlers -------------------------------- */
-function onSave(blob: Blob) {
-  emit('save', blob)
-}
+  save,
+} = useMediaRecording(() => props.state)
 </script>
 
 <template>
@@ -63,16 +41,16 @@ function onSave(blob: Blob) {
       {{ errorMessage }}
     </div>
 
-    <MediaRecordingMeter :elapsed-ms="elapsedMs" :is-recording="isRecording" />
+    <MediaRecordingMeter :bars="bars" :elapsed-ms="elapsedMs" :is-recording="isRecording" />
 
     <MediaRecordingActions :status="status" :is-recording="isRecording" @action="onRecordAction" />
 
     <MediaRecordingPreview
-      v-if="recordedAudioUrl !== null && status === 'stopped'"
+      v-if="recordedAudioUrl && status === 'stopped'"
       :audio-url="recordedAudioUrl"
-      :blob="recordedBlob"
+      :can-retry="Boolean(errorMessage)"
       :elapsed-ms="elapsedMs"
-      @save="onSave"
+      @save="save"
     />
   </div>
 </template>
@@ -102,7 +80,7 @@ function onSave(blob: Blob) {
 }
 
 .media-recorder__title {
-  --title-font-size: 1.25rem;
+  --title-font-size: var(--numen-title-size);
   margin: 0;
   font-size: var(--title-font-size);
   font-weight: 600;
@@ -111,7 +89,7 @@ function onSave(blob: Blob) {
 .media-recorder__status {
   --status-padding-block: 0.25rem;
   --status-padding-inline: 0.6rem;
-  --status-font-size: 0.75rem;
+  --status-font-size: var(--numen-font-size);
   padding: var(--status-padding-block) var(--status-padding-inline);
   font-size: var(--status-font-size);
   font-weight: 700;
@@ -139,7 +117,7 @@ function onSave(blob: Blob) {
   --error-padding-block: 0.75rem;
   --error-padding-inline: 1rem;
   --error-border-radius: 0.375rem;
-  --error-font-size: 0.875rem;
+  --error-font-size: var(--numen-font-size);
   padding: var(--error-padding-block) var(--error-padding-inline);
   background: var(--numen-alarm-bg);
   border: 1px solid var(--numen-alarm);

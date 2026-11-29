@@ -6,25 +6,19 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 )
-
-// NoteReader reads the type and the frontmatter of a note from its current file.
-type NoteReader interface {
-	Execute(ctx context.Context, v domain.Vault, path string) (domain.NoteType, map[string]any, error)
-}
 
 // Versions records, replaces and removes the text versions of vault files, and keeps the files of
 // those versions. Each change is reported to the Changes it was built with.
 type Versions struct {
-	stores  textport.VersionStores
-	files   textport.TextFileStores
-	plugins textport.TextPlugins
+	stores  VersionStores
+	files   TextFileStores
+	plugins TextPlugins
 	clock   machineport.Clock
 	changes versionReporter
 }
@@ -37,9 +31,9 @@ type versionReporter interface {
 // NewVersions returns the versions use case over the version stores, the file stores, the enabled plugins
 // that may record versions and the clock that dates new versions. changes receives every change.
 func NewVersions(
-	stores textport.VersionStores,
-	files textport.TextFileStores,
-	plugins textport.TextPlugins,
+	stores VersionStores,
+	files TextFileStores,
+	plugins TextPlugins,
 	clock machineport.Clock,
 	changes *Changes,
 ) *Versions {

@@ -36,20 +36,22 @@ type LocalModel struct {
 
 	Revision string            `json:"revision"`
 	Sums     map[string]string `json:"sums"`
+
+	Dependencies map[string]string `json:"-"`
 }
 
 // ModelInfo describes the embedding model properties exposed to clients.
 type ModelInfo struct {
-	Name           string   `json:"name"`
-	Dimensions     int      `json:"dimensions"`
-	MaxTokens      int      `json:"maxTokens"`
-	Pooling        string   `json:"pooling"`
-	From           string   `json:"from"`
-	Concurrency    int      `json:"concurrency"`
-	FloorHint      float64  `json:"floorHint"`
-	Handling       Handling `json:"handling"`
-	MinChunkLength int      `json:"minChunkLength"`
-	ChunkTokens    int      `json:"chunkTokens"`
+	Name           string      `json:"name"`
+	Dimensions     int         `json:"dimensions"`
+	MaxTokens      int         `json:"maxTokens"`
+	Pooling        string      `json:"pooling"`
+	From           string      `json:"from"`
+	Concurrency    int         `json:"concurrency"`
+	FloorHint      float64     `json:"floorHint"`
+	Handling       InputFormat `json:"handling"`
+	MinChunkLength int         `json:"minChunkLength"`
+	ChunkTokens    int         `json:"chunkTokens"`
 }
 
 // CheckIdentity verifies the model dimension, tokens, and pooling.
@@ -108,6 +110,7 @@ func NewConfig(profile Profile) (ModelInfo, LocalModel) {
 		ShouldDownload: true,
 		Revision:       profile.Revision,
 		Sums:           profile.SHA256,
+		Dependencies:   profile.Dependencies,
 	}
 	return info, local
 }
@@ -120,12 +123,13 @@ const (
 )
 
 // WithRepository returns the model fetched from another repository. The
-// revision and sums belong to the repository they were pinned for, so they are
-// dropped.
+// revision, sums and dependencies belong to the repository they were pinned for, so they
+// are dropped.
 func (m LocalModel) WithRepository(name string) LocalModel {
 	m.Name = name
 	m.Revision = ""
 	m.Sums = nil
+	m.Dependencies = nil
 	return m
 }
 

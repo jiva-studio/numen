@@ -8,13 +8,13 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/broadcast"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // showing is a window with a vault, the state it reports, and the changes it publishes.
@@ -86,11 +86,11 @@ func TestAChangeOfTheVaultReachesAWatchingClient(t *testing.T) {
 	if msg == nil {
 		t.Fatalf("the change never arrived: %v", stream.Err())
 	}
-	if !slices.Equal(msg.GetPaths(), []string{"notes/Heron.md"}) || !msg.GetReload() ||
+	if !slices.Equal(msg.GetPaths(), []string{"notes/Heron.md"}) || !msg.GetIsReloadRequired() ||
 		!slices.Equal(msg.GetVersionPaths(), []string{"scans/page.png"}) {
 		t.Errorf("the change is %v", msg)
 	}
-	if moves := msg.GetRenamed(); len(moves) != 1 || moves[0].GetFrom() != "notes/Egret.md" || moves[0].GetTo() != "notes/Heron.md" {
+	if moves := msg.GetMoves(); len(moves) != 1 || moves[0].GetFrom() != "notes/Egret.md" || moves[0].GetTo() != "notes/Heron.md" {
 		t.Errorf("the moves are %v", moves)
 	}
 }

@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/jiva-studio/numen/libs/note/domain"
 	catalogmanifest "github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"io"
 	"net"
 	"net/http"
@@ -29,18 +29,18 @@ type servingHost struct {
 	released  int
 }
 
-func (h *servingHost) ResolveCapability(string) (catalogmanifest.Discovered, error) {
-	return catalogmanifest.Discovered{}, &plugindomain.UnavailableError{Reason: plugindomain.NotInstalled}
+func (h *servingHost) ResolveCapability(string) (catalogmanifest.DiscoveredPlugin, error) {
+	return catalogmanifest.DiscoveredPlugin{}, &plugindomain.UnavailableError{Reason: plugindomain.NotInstalled}
 }
 
-func (h *servingHost) GetPlugin(id string) (catalogmanifest.Discovered, bool) {
+func (h *servingHost) GetPlugin(id string) (catalogmanifest.DiscoveredPlugin, bool) {
 	manifest, found := h.manifests[id]
-	return catalogmanifest.Discovered{Manifest: manifest}, found
+	return catalogmanifest.DiscoveredPlugin{Manifest: manifest}, found
 }
 
-func (h *servingHost) ResolveService(service string) (catalogmanifest.Discovered, bool) {
+func (h *servingHost) ResolveService(service string) (catalogmanifest.DiscoveredPlugin, bool) {
 	id, serves := h.services[service]
-	return catalogmanifest.Discovered{Manifest: catalogmanifest.Manifest{ID: id}}, serves
+	return catalogmanifest.DiscoveredPlugin{Manifest: catalogmanifest.Manifest{ID: id}}, serves
 }
 
 func (h *servingHost) EnsureActive(_ context.Context, id string, _ plugindomain.Holder) (transport.Endpoint, error) {
@@ -103,7 +103,7 @@ func TestProxyReachesPluginServingService(t *testing.T) {
 		services:  map[string]string{"numen.v1.SampleService": "md.numen.a"},
 		endpoints: map[string]transport.Endpoint{"md.numen.a": endpointOf(t, plugin, "secret")},
 	}
-	window := httptest.NewServer(Open(host, host))
+	window := httptest.NewServer(Open(host, host, host))
 	t.Cleanup(window.Close)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, window.URL+"/numen.v1.SampleService/ReadSample?x=1", strings.NewReader(`{"path":"a.md"}`))
 	if err != nil {
@@ -158,7 +158,7 @@ func TestProxyStreamsToWindowMessageByMessage(t *testing.T) {
 		services:  map[string]string{"numen.v1.EventsService": "md.numen.a"},
 		endpoints: map[string]transport.Endpoint{"md.numen.a": endpointOf(t, plugin, "secret")},
 	}
-	window := httptest.NewServer(Open(host, host))
+	window := httptest.NewServer(Open(host, host, host))
 	t.Cleanup(window.Close)
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, window.URL+"/numen.v1.EventsService/WatchReloads", nil)
@@ -190,9 +190,9 @@ func TestProxyStreamsToWindowMessageByMessage(t *testing.T) {
 
 func TestOnlyAServiceAPluginServesIsForwarded(t *testing.T) {
 	host := &servingHost{services: map[string]string{"numen.v1.SampleService": "md.numen.a"}}
-	proxy := Open(host, host)
+	proxy := Open(host, host, host)
 
-	if !proxy.Serves("/numen.v1.SampleService/ReadSample") || proxy.Serves("/numen.v1.NoteService/Read") || proxy.Serves("/") {
+	if !proxy.CanServe("/numen.v1.SampleService/ReadSample") || proxy.CanServe("/numen.v1.NoteService/Read") || proxy.CanServe("/") {
 		t.Error("the proxy claimed a service it does not forward, or rejected one it does")
 	}
 	recorded := httptest.NewRecorder()
@@ -206,7 +206,7 @@ func TestProxyUnavailableWhenPluginCannotStart(t *testing.T) {
 	host := &servingHost{services: map[string]string{"numen.v1.SampleService": "md.numen.a"}}
 	recorded := httptest.NewRecorder()
 
-	Open(host, host).ServeHTTP(recorded, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/numen.v1.SampleService/ReadSample", nil))
+	Open(host, host, host).ServeHTTP(recorded, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/numen.v1.SampleService/ReadSample", nil))
 
 	var response map[string]string
 	if err := json.Unmarshal(recorded.Body.Bytes(), &response); err != nil {

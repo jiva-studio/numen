@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import type { JsonValue, TabKindRegistration } from '@numen/plugin-sdk'
-import { createMockPluginContext } from '@numen/plugin-sdk/testing'
+import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
 import plugin, { activate, PlexGraphView, PLEX } from './index'
 import { createHost } from './fixtures/host'
 import { settle } from './fixtures'
@@ -11,26 +11,21 @@ import { Plex } from './plex'
 
 const createContext = () => {
   const { host, requested } = createHost({ opening: 'Root.md' })
-  const ctx = createMockPluginContext({
-    pluginId: 'md.numen.views.plex.graph',
+  const ctx = createMockPluginContext({ pluginId: 'md.numen.views.plex.graph' })
+  const services = createMockHostServices({
     workspace: host.workspace,
     notes: host.notes,
     relations: host.relations,
   })
-  return { ctx, requested }
+  return { ctx, services, requested }
 }
 
 const createWindow = () => {
   let getKinds = (): readonly TabKindRegistration[] => []
   const tabOpens: (readonly [string, string])[] = []
   const tabs: { kind: string; state: object }[] = []
-  const navigateTab = async (kind: string, path: string): Promise<string> => {
+  const openTab = async (kind: string, path: string): Promise<string> => {
     const registration = getKinds().find((one) => one.kind === kind)!
-    const last = tabs.filter((one) => one.kind === kind).at(-1)
-    if (last) {
-      await registration.navigate?.(last.state, path, '')
-      return kind
-    }
     tabOpens.push([kind, path])
     tabs.push({ kind, state: registration.open!(path, `${kind}-${tabs.length}`) })
     return kind
@@ -38,13 +33,13 @@ const createWindow = () => {
   const bind = (ctx: { getRegisteredTabKinds(): TabKindRegistration[] }): void => {
     getKinds = () => ctx.getRegisteredTabKinds()
   }
-  return { tabOpens, tabs, navigateTab, bind }
+  return { tabOpens, tabs, openTab, bind }
 }
 
 describe('view-plex-graph plugin', () => {
   it('registers the plex tab kind upon activation', () => {
-    const { ctx } = createContext()
-    activate(ctx)
+    const { ctx, services } = createContext()
+    activate(ctx, services)
 
     const tabKinds = ctx.getRegisteredTabKinds()
     expect(tabKinds).toHaveLength(1)
@@ -53,22 +48,22 @@ describe('view-plex-graph plugin', () => {
     expect(tabKinds[0]?.open).toBeTypeOf('function')
   })
 
-  it('holds subscriptions for tab kind, vault and commands, and releases all', () => {
-    const { ctx } = createContext()
-    activate(ctx)
+  it('holds subscriptions for tab kind and commands, and releases all', () => {
+    const { ctx, services } = createContext()
+    activate(ctx, services)
 
-    // The tab kind, the vault, the command, and one for each of the seventeen settings.
-    expect(ctx.plugin.subscriptions).toHaveLength(20)
+    // The tab kind, the command, and one for each of the fourteen settings.
+    expect(ctx.identity.subscriptions).toHaveLength(16)
 
     ctx.dispose()
-    expect(ctx.plugin.subscriptions).toHaveLength(0)
+    expect(ctx.identity.subscriptions).toHaveLength(0)
     expect(ctx.getRegisteredTabKinds()).toHaveLength(0)
     expect(ctx.getRegisteredCommands()).toHaveLength(0)
   })
 
   it('registers the handler that opens the plex', () => {
-    const { ctx } = createContext()
-    activate(ctx)
+    const { ctx, services } = createContext()
+    activate(ctx, services)
 
     expect(ctx.getRegisteredCommands().map((one) => one.id)).toStrictEqual(['graph.open'])
   })
@@ -76,19 +71,19 @@ describe('view-plex-graph plugin', () => {
   const createWindowContext = () => {
     const { host } = createHost({ opening: 'Root.md' })
     const strip = createWindow()
-    const ctx = createMockPluginContext({
-      pluginId: 'md.numen.views.plex.graph',
+    const ctx = createMockPluginContext({ pluginId: 'md.numen.views.plex.graph' })
+    const services = createMockHostServices({
       workspace: host.workspace,
       notes: host.notes,
       relations: host.relations,
-      navigateTab: strip.navigateTab,
+      openTab: strip.openTab,
     })
     strip.bind(ctx)
-    activate(ctx)
+    activate(ctx, services)
     return { ctx, strip }
   }
 
-  it('opens one plex however many times the command runs', async () => {
+  it('opens another plex each time the command runs', async () => {
     const { ctx, strip } = createWindowContext()
 
     await ctx.triggerCommand('graph.open')
@@ -102,32 +97,12 @@ describe('view-plex-graph plugin', () => {
       tab: '',
     })
 
-    expect(strip.tabOpens).toStrictEqual([[PLEX, '']])
-    expect(strip.tabs).toHaveLength(1)
-  })
-
-  it('shows the active note in a plex that is already open', async () => {
-    const { ctx, strip } = createWindowContext()
-    await ctx.triggerCommand('graph.open')
-    await settle()
-
-    await ctx.triggerCommand('graph.open', {
-      path: 'Other.md',
-
-      title: 'Other.md',
-
-      type: 'note',
-
-      isFolder: false,
-
-      others: [],
-
-      tab: '',
-    })
-    await settle()
-
-    const state = strip.tabs[0]!.state as PlexTabState
-    expect(state.canvas.view.here.value).toBe('Other.md')
+    expect(strip.tabOpens).toStrictEqual([
+      [PLEX, ''],
+      [PLEX, ''],
+      [PLEX, 'Other.md'],
+    ])
+    expect(strip.tabs).toHaveLength(3)
   })
 
   it('shows the active note in the plex it opens', async () => {
@@ -150,80 +125,42 @@ describe('view-plex-graph plugin', () => {
     expect(strip.tabOpens).toStrictEqual([[PLEX, 'Other.md']])
   })
 
-  it('keeps its note without an active note', async () => {
-    const { ctx, strip } = createWindowContext()
-    await ctx.triggerCommand('graph.open', {
-      path: 'Other.md',
-      title: 'Other.md',
-      type: 'note',
-      isFolder: false,
-      others: [],
-      tab: '',
-    })
-    await settle()
-
-    await ctx.triggerCommand('graph.open')
-    await settle()
-
-    const state = strip.tabs[0]!.state as PlexTabState
-    expect(state.canvas.view.here.value).toBe('Other.md')
-  })
-
   it('registers no command that makes a note', () => {
-    const { ctx } = createContext()
-    activate(ctx)
+    const { ctx, services } = createContext()
+    activate(ctx, services)
 
     expect(ctx.getRegisteredCommands().map((one) => one.id)).not.toContain('graph.createNote')
   })
 
   it('asks every plex for its picture again when the vault changes', async () => {
-    const { ctx, requested } = createContext()
-    activate(ctx)
+    const { ctx, services, requested } = createContext()
+    activate(ctx, services)
     const kind = ctx.getRegisteredTabKinds()[0]!
     kind.open!('One.md', 'plex:1') as PlexTabState
     await settle()
-    requested.headings.length = 0
+    requested.related.length = 0
 
-    ctx.events.emitVaultChange({ paths: ['One.md'] })
+    services.events.emitVaultChange({ paths: ['One.md'] })
     await settle()
     await settle()
 
-    expect(requested.headings.length).toBeGreaterThan(0)
-  })
-
-  it('reads no headings while its nestHeadings setting is off, and reads them once it is on', async () => {
-    const { host, requested } = createHost({ opening: 'Root.md' })
-    const ctx = createMockPluginContext({
-      pluginId: 'md.numen.views.plex.graph',
-      workspace: host.workspace,
-      notes: host.notes,
-      relations: host.relations,
-      initialSettings: { nestHeadings: false },
-    })
-    activate(ctx)
-    const state = ctx.getRegisteredTabKinds()[0]!.open!('One.md', 'plex:1') as PlexTabState
-    await settle()
-    expect(requested.headings).toStrictEqual([])
-
-    ctx.setSetting('nestHeadings', true)
-    ctx.setSetting('headingLimit', 3)
-    await settle()
-
-    expect(requested.headings.length).toBeGreaterThan(0)
-    expect(state.headings.maxHeadings.value).toBe(3)
+    expect(requested.related.length).toBeGreaterThan(0)
   })
 
   it('refuses to activate in a window that offers no workspace, notes or relationships', () => {
     expect(() =>
-      activate(createMockPluginContext({ pluginId: 'md.numen.views.plex.graph' })),
+      activate(
+        createMockPluginContext({ pluginId: 'md.numen.views.plex.graph' }),
+        createMockHostServices(),
+      ),
     ).toThrow(
       'a plex needs the window it is drawn in, the notes of the vault and their relationships',
     )
   })
 
   it('activates through the default plugin lifecycle', async () => {
-    const { ctx } = createContext()
-    await plugin.activate(ctx)
+    const { ctx, services } = createContext()
+    await plugin.activate(ctx, services)
 
     expect(ctx.getRegisteredTabKinds()[0]?.kind).toBe(PLEX)
   })
@@ -232,14 +169,13 @@ describe('view-plex-graph plugin', () => {
 describe('the look of an open plex', () => {
   const openPlex = async (initialSettings: Record<string, JsonValue> = {}) => {
     const { host } = createHost({ opening: 'Root.md' })
-    const ctx = createMockPluginContext({
-      pluginId: 'md.numen.views.plex.graph',
+    const ctx = createMockPluginContext({ pluginId: 'md.numen.views.plex.graph', initialSettings })
+    const services = createMockHostServices({
       workspace: host.workspace,
       notes: host.notes,
       relations: host.relations,
-      initialSettings,
     })
-    activate(ctx)
+    activate(ctx, services)
     const state = ctx.getRegisteredTabKinds()[0]!.open!('One.md', 'plex:1') as PlexTabState
     await settle()
     const tab = mount(PlexGraphView, { props: { state }, attachTo: document.body })
@@ -248,7 +184,24 @@ describe('the look of an open plex', () => {
     return { ctx, state, tab, getPlex: () => tab.findComponent(Plex) }
   }
 
+  beforeEach(() => {
+    // A window that reports its size, which the plex waits for before it draws.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly took: ResizeObserverCallback) {}
+        observe(target: Element) {
+          if (!target.classList.contains('plex-frame')) return
+          const contentRect = { width: 1200, height: 800 } as DOMRectReadOnly
+          this.took([{ contentRect } as ResizeObserverEntry], this as unknown as ResizeObserver)
+        }
+        disconnect = () => undefined
+      },
+    )
+  })
+
   afterEach(() => {
+    vi.unstubAllGlobals()
     document.body.replaceChildren()
   })
 
@@ -352,26 +305,15 @@ describe('the look of an open plex', () => {
 
     expect(getPlex().props('duration')).toBe(0)
   })
-
-  it('keeps the heading settings next to the look settings', async () => {
-    const { ctx, state } = await openPlex({ showPills: false })
-
-    ctx.setSetting('headingLimit', 3)
-    await nextTick()
-
-    expect(state.headings.maxHeadings.value).toBe(3)
-  })
 })
 
-describe('the names of the notes related to the related notes of an open plex', () => {
+describe('an open plex with notes related to its related notes', () => {
   const answerFor = (path: string, depth: number | undefined): NoteGraph => {
     const items =
       depth === 2 && path === 'One.md'
         ? [
             { path: 'Aunt.md', title: 'Aunt', relation: 'parent' as const, relatedTo: 'Kid.md' },
             { path: 'Leaf1.md', title: 'Leaf1', relation: 'child' as const, relatedTo: 'Kid.md' },
-            { path: 'Leaf2.md', title: 'Leaf2', relation: 'child' as const, relatedTo: 'Kid.md' },
-            { path: 'Leaf3.md', title: 'Leaf3', relation: 'child' as const, relatedTo: 'Kid.md' },
           ]
         : []
     return {
@@ -405,27 +347,25 @@ describe('the names of the notes related to the related notes of an open plex', 
     const requests: [string, number | undefined][] = []
     const notes = {
       ...host.notes,
-      listRelatedNotes: async (path: string, depth?: 1 | 2) => {
+      listRelatedNotes: async (paths: readonly string[], depth?: 1 | 2) => {
+        const path = paths[0] ?? ''
         requests.push([path, depth])
-        return answerFor(path, depth)
+        return [answerFor(path, depth)]
       },
     }
-    const ctx = createMockPluginContext({
-      pluginId: 'md.numen.views.plex.graph',
+    const ctx = createMockPluginContext({ pluginId: 'md.numen.views.plex.graph', initialSettings })
+    const services = createMockHostServices({
       workspace: host.workspace,
       notes,
       relations: host.relations,
-      initialSettings,
     })
-    activate(ctx)
+    activate(ctx, services)
     const state = ctx.getRegisteredTabKinds()[0]!.open!('One.md', 'plex:1') as PlexTabState
     await settle()
     const tab = mount(PlexGraphView, { props: { state }, attachTo: document.body })
     await settle()
     await nextTick()
-    const getPlex = () => tab.findComponent(Plex)
-    const getNames = () => tab.findAll('.plex__name-text').map((name) => name.text())
-    return { ctx, state, tab, requests, getPlex, getNames }
+    return { ctx, state, tab, requests, getPlex: () => tab.findComponent(Plex) }
   }
 
   beforeEach(() => {
@@ -442,67 +382,76 @@ describe('the names of the notes related to the related notes of an open plex', 
     document.body.replaceChildren()
   })
 
-  it('asks for the notes related to related notes where nothing is set, and draws no node for them', async () => {
-    const { requests, state, getPlex, getNames } = await openPlex()
+  it('asks for the notes related to the focus only, whatever the old names settings hold', async () => {
+    const { requests } = await openPlex({ showNames: true, namesPerNote: 6 })
 
-    expect(requests.at(-1)).toEqual(['One.md', 2])
-    expect(getPlex().props('showNames')).toBe(true)
-    expect(getNames()).toEqual(['Aunt', 'Leaf1', 'Leaf2', 'Leaf3'])
+    expect(requests.length).toBeGreaterThan(0)
+    expect(requests.every(([, depth]) => depth === 1)).toBe(true)
+  })
+
+  it('draws no name of its own, whatever the old names settings hold', async () => {
+    const { tab } = await openPlex({ showNames: true })
+
+    expect(tab.findAll('.plex__name')).toHaveLength(0)
+    expect(tab.findAll('[aria-label*=", name under "]')).toHaveLength(0)
+  })
+
+  it('draws a node for the notes related to the focus and none for the ones beyond them', async () => {
+    const { state } = await openPlex()
+
     expect(state.canvas.picture.value!.nodes.map((node) => node.title)).toEqual(['One', 'Kid'])
   })
 
-  it('asks again for depth 1 and loses the names when the setting is turned off, and gets them back when it is turned on', async () => {
-    const { ctx, requests, getPlex, getNames } = await openPlex()
+  it('gives the drawing no names, no room for names and no opacity of names', async () => {
+    const { getPlex } = await openPlex()
 
-    ctx.setSetting('showNames', false)
-    await settle()
-    expect(requests.at(-1)).toEqual(['One.md', 1])
-    expect(getPlex().props('showNames')).toBe(false)
-    expect(getNames()).toEqual([])
-
-    ctx.setSetting('showNames', true)
-    await settle()
-    expect(requests.at(-1)).toEqual(['One.md', 2])
-    expect(getNames()).toEqual(['Aunt', 'Leaf1', 'Leaf2', 'Leaf3'])
+    expect(Object.keys(getPlex().props()).filter((key) => /names|roomOf/i.test(key))).toStrictEqual(
+      [],
+    )
   })
 
-  it('asks for depth 1 from the start when the setting is off', async () => {
-    const { requests, getNames } = await openPlex({ showNames: false })
+  it('holds no state of names in the tab', async () => {
+    const { state } = await openPlex()
 
-    expect(requests.every(([, depth]) => depth === 1)).toBe(true)
-    expect(getNames()).toEqual([])
+    expect(state.canvas).not.toHaveProperty('names')
+  })
+})
+
+describe('a plex of a vault with no notes', () => {
+  const mountEmptyPlex = async () => {
+    const { host } = createHost({ opening: '' })
+    const ctx = createMockPluginContext({ pluginId: 'md.numen.views.plex.graph' })
+    activate(
+      ctx,
+      createMockHostServices({
+        workspace: host.workspace,
+        notes: host.notes,
+        relations: host.relations,
+      }),
+    )
+    const state = ctx.getRegisteredTabKinds()[0]!.open!('', 'plex:1') as PlexTabState
+    const tab = mount(PlexGraphView, { props: { state } })
+    await nextTick()
+    return tab
+  }
+
+  it('says there are no notes and offers to create one', async () => {
+    const tab = await mountEmptyPlex()
+
+    expect(tab.text()).toContain('No notes in this vault')
+    expect(tab.get('button').text()).toBe('Create note')
   })
 
-  it('cuts the names to Names per note without asking again', async () => {
-    const { ctx, requests, getNames } = await openPlex()
-    const before = requests.length
+  it('draws icons on the empty state and its button', async () => {
+    const tab = await mountEmptyPlex()
 
-    ctx.setSetting('namesPerNote', 2)
-    await settle()
-
-    expect(requests).toHaveLength(before)
-    expect(getNames()).toEqual(['Aunt', 'Leaf1'])
+    expect(tab.find('.plex__empty-icon').exists()).toBe(true)
+    expect(tab.find('button svg').exists()).toBe(true)
   })
 
-  it('moves the focus to the note of a name that is clicked', async () => {
-    const { tab, state } = await openPlex()
-    const name = tab.get('[role="button"][aria-label^="Leaf1, name under "]')
+  it('does not show a loading indicator', async () => {
+    const tab = await mountEmptyPlex()
 
-    await name.trigger('pointerenter')
-    await name.trigger('click')
-    await settle()
-
-    expect(state.canvas.view.here.value).toBe('Leaf1.md')
-  })
-
-  it('moves nothing when a name that sits back is clicked', async () => {
-    const { tab, state } = await openPlex()
-
-    tab
-      .get('[role="button"][aria-label^="Leaf1, name under "]')
-      .element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
-    await settle()
-
-    expect(state.canvas.view.here.value).toBe('One.md')
+    expect(tab.text()).not.toContain('Loading')
   })
 })

@@ -9,7 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // The embedding walk requests a page of chunks, reads the text of each and
@@ -80,7 +80,7 @@ func BenchmarkUnembedded(b *testing.B) {
 	ctx := b.Context()
 	recipe := getBenchModel().Recipe()
 	rows := queriesOf(db)
-	passages := db.Sources()
+	store := db.Sources()
 
 	b.Run("Rows", func(b *testing.B) {
 		for b.Loop() {
@@ -89,9 +89,9 @@ func BenchmarkUnembedded(b *testing.B) {
 			}
 		}
 	})
-	b.Run("Passages", func(b *testing.B) {
+	b.Run("Chunks", func(b *testing.B) {
 		for b.Loop() {
-			if _, _, err := passages.GetUnembeddedChunks(ctx, getBenchVault().ID, getBenchModel().Recipe(), "", chunksPerPage); err != nil {
+			if _, _, err := store.GetUnembeddedChunks(ctx, getBenchVault().ID, getBenchModel().Recipe(), "", chunksPerPage); err != nil {
 				b.Fatal(err)
 			}
 		}
@@ -116,14 +116,14 @@ func BenchmarkSaveVectors(b *testing.B) {
 	value := make([]byte, getBenchModel().Width)
 	coarse := make([]byte, getBenchModel().Width/8)
 	numbered := make([]chunk.Vector, 0, len(found))
-	named := make([]vector.Stored, 0, len(found))
+	named := make([]vector.StoredVector, 0, len(found))
 	for i, p := range found {
 		hash := []byte(fmt.Sprintf("%032d", i))
 		numbered = append(numbered, chunk.Vector{
 			Chunk: p.Chunk, Hash: hash, Recipe: getBenchModel().Recipe(), Value: value, Coarse: coarse,
 		})
-		named = append(named, vector.Stored{
-			ChunkID: chunk.ID(p.Chunk), Hash: hash, Recipe: getBenchModel().Recipe(),
+		named = append(named, vector.StoredVector{
+			ChunkID: chunk.FormatID(p.Chunk), Hash: hash, Recipe: getBenchModel().Recipe(),
 			Kind: vector.QuantizedInt8, Value: value, Coarse: coarse,
 		})
 	}
@@ -151,13 +151,13 @@ func BenchmarkChunkIdentity(b *testing.B) {
 	b.Run("Name", func(b *testing.B) {
 		// b.Loop keeps the calls in its body from being optimized away.
 		for i := 0; b.Loop(); i++ {
-			chunk.ID(int64(i))
+			chunk.FormatID(int64(i))
 		}
 	})
 	b.Run("Row", func(b *testing.B) {
-		id := chunk.ID(918273645)
+		id := chunk.FormatID(918273645)
 		for b.Loop() {
-			if _, err := chunk.Row(id); err != nil {
+			if _, err := chunk.ParseRow(id); err != nil {
 				b.Fatal(err)
 			}
 		}

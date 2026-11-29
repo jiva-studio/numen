@@ -76,7 +76,7 @@ export interface Row {
  * Laying out the row with no sizes would place every page at one position and shift when the sizes arrive.
  * A viewport with no height forms no row: with no measured size there is no width to draw a page at.
  */
-export function row(pages: readonly Page[], viewport: Size, zoom: number): Row {
+export function buildRow(pages: readonly Page[], viewport: Size, zoom: number): Row {
   const height = Math.round((viewport.height - 2 * GAP) * zoom)
   if (height <= 0) return { height: 0, starts: [], widths: [], length: 0 }
   const starts: number[] = []
@@ -134,28 +134,6 @@ export function getCurrentPage(row: Row, viewport: Size, offset: number): number
     page = i
   }
   return page
-}
-
-/** How far the row is scrolled to put one page against the left edge. */
-export function findPageScroll(row: Row, page: number): number | undefined {
-  const begins = row.starts[page]
-  return begins === undefined ? undefined : begins - GAP
-}
-
-/**
- * How far the row is scrolled to show a page, held inside the row. Nothing for a page the row does not hold.
- * The page goes against the left edge when the viewport's center line then falls on it, and is centered otherwise.
- * `getCurrentPage` at the returned offset is the page, unless the offset was clamped at an end of the row.
- */
-export function getScrollTarget(row: Row, viewport: Size, page: number): number | undefined {
-  const leftEdge = findPageScroll(row, page)
-  const begins = row.starts[page]
-  const width = row.widths[page]
-  if (leftEdge === undefined || begins === undefined || width === undefined) return undefined
-  const isCenterOnPage = leftEdge + viewport.width / 2 < begins + width
-  const target = isCenterOnPage ? leftEdge : Math.round(begins + width / 2 - viewport.width / 2)
-  const furthest = Math.max(row.length - viewport.width, 0)
-  return Math.min(Math.max(target, 0), furthest)
 }
 
 /**

@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 const eventToken = "event-token"
@@ -54,18 +54,18 @@ func TestTheEventHandlerReceivesADeliveredEvent(t *testing.T) {
 		return nil
 	})), eventToken)
 
-	resp, err := client.DeliverEvent(t.Context(), connect.NewRequest(&v1.DeliverEventRequest{Event: "onSearchSourceReady:v-1"}))
+	resp, err := client.DeliverEvent(t.Context(), connect.NewRequest(&v1.DeliverEventRequest{Event: "onIndexChanged:v-1"}))
 	if err != nil {
 		t.Fatalf("DeliverEvent failed: %v", err)
 	}
-	if code := resp.Msg.GetError(); code != v1.PluginEventErrorCode_PLUGIN_EVENT_ERROR_CODE_UNSPECIFIED {
+	if code := resp.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("error = %v, want no error", code)
 	}
 
 	mu.Lock()
 	defer mu.Unlock()
-	if len(received) != 1 || received[0] != "onSearchSourceReady:v-1" {
-		t.Fatalf("received %v, want [onSearchSourceReady:v-1]", received)
+	if len(received) != 1 || received[0] != "onIndexChanged:v-1" {
+		t.Fatalf("received %v, want [onIndexChanged:v-1]", received)
 	}
 }
 
@@ -80,15 +80,15 @@ func TestEvent_HandlerRejectionReturnsError(t *testing.T) {
 				return caseErr
 			})), eventToken)
 
-			resp, err := client.DeliverEvent(t.Context(), connect.NewRequest(&v1.DeliverEventRequest{Event: "onSearchSourceReady:v-1"}))
+			resp, err := client.DeliverEvent(t.Context(), connect.NewRequest(&v1.DeliverEventRequest{Event: "onIndexChanged:v-1"}))
 			if err != nil {
 				t.Fatalf("DeliverEvent() = %v, want the call served", err)
 			}
-			if code := resp.Msg.GetError(); code != v1.PluginEventErrorCode_PLUGIN_EVENT_ERROR_CODE_REFUSED {
-				t.Fatalf("error = %v, want %v", code, v1.PluginEventErrorCode_PLUGIN_EVENT_ERROR_CODE_REFUSED)
+			if code := resp.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_INTERNAL {
+				t.Fatalf("error = %v, want %v", code, v1.ErrorCode_ERROR_CODE_INTERNAL)
 			}
-			if !strings.Contains(resp.Msg.GetReason(), "the index is closed") {
-				t.Fatalf("reason = %q, want the handler's error", resp.Msg.GetReason())
+			if !strings.Contains(resp.Msg.GetDetail(), "the index is closed") {
+				t.Fatalf("reason = %q, want the handler's error", resp.Msg.GetDetail())
 			}
 		})
 	}
@@ -97,7 +97,7 @@ func TestEvent_HandlerRejectionReturnsError(t *testing.T) {
 func TestAServerWithoutAnEventHandlerDoesNotAcceptEvents(t *testing.T) {
 	client := newEventClient(serveEvents(t), eventToken)
 
-	_, err := client.DeliverEvent(t.Context(), connect.NewRequest(&v1.DeliverEventRequest{Event: "onSearchSourceReady:v-1"}))
+	_, err := client.DeliverEvent(t.Context(), connect.NewRequest(&v1.DeliverEventRequest{Event: "onIndexChanged:v-1"}))
 	if connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Fatalf("DeliverEvent() = %v, want %v", err, connect.CodeUnimplemented)
 	}
@@ -110,7 +110,7 @@ func TestAnEventWithoutTheTokenIsRefused(t *testing.T) {
 		return nil
 	}))
 
-	_, err := newEventClient(baseURL, "wrong-token").DeliverEvent(t.Context(), connect.NewRequest(&v1.DeliverEventRequest{Event: "onSearchSourceReady:v-1"}))
+	_, err := newEventClient(baseURL, "wrong-token").DeliverEvent(t.Context(), connect.NewRequest(&v1.DeliverEventRequest{Event: "onIndexChanged:v-1"}))
 	if connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("DeliverEvent() = %v, want %v", err, connect.CodeUnauthenticated)
 	}

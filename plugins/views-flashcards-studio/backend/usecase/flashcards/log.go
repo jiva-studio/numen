@@ -2,7 +2,6 @@ package flashcards
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"slices"
@@ -12,19 +11,24 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/ulid"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 )
 
-// Log is one vault's answers: every run that was ever written there.
-type Log struct{ Stores ports.LogStores }
+// Log is one vault's answers: every run that was ever written there. Entropy fills the identifier
+// of a run Open starts.
+type Log struct {
+	Stores  ports.LogStores
+	Entropy ports.Entropy
+}
 
 // ReviewLog is what a vault's log came to.
 type ReviewLog struct {
-	Answers []review.Answer
-	order   func() review.History
-	Files   []ports.Entry
-	Skipped int
+	Answers    []review.Answer
+	getHistory func() review.History
+	Files      []ports.Entry
+	Skipped    int
 }
 
 // GetHistory returns the answers in the order they were given: nothing a line takes
@@ -33,14 +37,14 @@ type ReviewLog struct {
 // One request evaluates several things over one loaded log, and each reads this
 // order. It is computed once per log and shared.
 func (h ReviewLog) GetHistory() review.History {
-	if h.order == nil {
-		return review.OrderAnswers(h.Answers)
+	if h.getHistory == nil {
+		return review.SortAnswers(h.Answers)
 	}
-	return h.order()
+	return h.getHistory()
 }
 
 func newHistory(answers []review.Answer) func() review.History {
-	return sync.OnceValue(func() review.History { return review.OrderAnswers(answers) })
+	return sync.OnceValue(func() review.History { return review.SortAnswers(answers) })
 }
 
 // GetLogFiles lists what the vault's log is made of, without reading any of it. It is
@@ -80,7 +84,7 @@ func (u Log) Read(ctx context.Context, v domain.Vault) (ReviewLog, error) {
 		out.Answers = append(out.Answers, ran.Answers...)
 		out.Files = append(out.Files, ports.Entry{Run: file.Run, Size: ran.Size})
 	}
-	out.order = newHistory(out.Answers)
+	out.getHistory = newHistory(out.Answers)
 	return out, nil
 }
 
@@ -97,10 +101,10 @@ func (u Log) ReadFile(
 	ctx context.Context, store ports.LogStore, file ports.Entry,
 ) (LogFile, error) {
 	raw, err := store.ReadLog(ctx, file.Run)
-	if ports.IsNotExist(err) {
+	if errors.Is(err, ports.ErrNotExist) {
 		return LogFile{Answers: nil, Size: 0, Skipped: 0, IsGone: true, IsUnreadable: false}, nil
 	}
-	if ports.IsPermission(err) || errors.Is(err, ports.ErrLockedByAnother) {
+	if errors.Is(err, ports.ErrPermission) || errors.Is(err, ports.ErrLockedByAnother) {
 		return LogFile{Answers: nil, Size: 0, IsUnreadable: true, Skipped: 1, IsGone: false}, nil
 	}
 	if err != nil {
@@ -132,8 +136,8 @@ func (u Log) Open(_ context.Context, v domain.Vault, now time.Time) (*LogWriter,
 	if err != nil {
 		return nil, err
 	}
-	id, err := ulid.NewGenerator(rand.Reader).NewID(now)
-	// gomutants:disable-next-line BRANCH_IF reason="ULID generation from crypto/rand.Reader does not fail."
+	id, err := ulid.NewGenerator(format.NewEntropyReader(u.Entropy)).NewID(now)
+	// gomutants:disable-next-line BRANCH_IF reason="ULID generation from the entropy of the machine does not fail."
 	if err != nil {
 		return nil, err
 	}
@@ -182,20 +186,26 @@ var ErrNoAnswer = errors.New("an answer taken back names the one it takes back")
 // A line is appended and never rewritten, so a recorded answer persists, including
 // when it is taken back: taking back is a line of its own naming the answer it
 // reverses.
-type Record struct{ now ports.Clock }
+type Record struct {
+	now     ports.Clock
+	entropy ports.Entropy
+}
 
 // errNoClock is what a Record that was given no clock answers.
 var errNoClock = errors.New("an answer is stamped by a clock, and none was given")
 
-// NewRecord is what an answer is written down through: what time it is.
-func NewRecord(now ports.Clock) Record { return Record{now: now} }
+// NewRecord is what an answer is written down through: what time it is, and the entropy of the
+// identifier of each line.
+func NewRecord(now ports.Clock, entropy ports.Entropy) Record {
+	return Record{now: now, entropy: entropy}
+}
 
 // Answer writes down one card answered once, and returns the line as it was
 // written: it carries the identifier that taking this answer back would name.
 func (u Record) Answer(
 	ctx context.Context, run *LogWriter, on review.CardID, r review.Rating, took time.Duration,
 ) (review.Answer, error) {
-	if !r.Valid() {
+	if !r.IsValid() {
 		return review.Answer{}, fmt.Errorf("%w: %d", ErrNoRating, r)
 	}
 	if on.Card == "" || on.Template == "" {
@@ -206,8 +216,8 @@ func (u Record) Answer(
 		return review.Answer{}, errNoClock
 	}
 	pos := u.now.Now()
-	id, err := ulid.NewGenerator(rand.Reader).NewID(pos)
-	// gomutants:disable-next-line BRANCH_IF reason="ULID generation from crypto/rand.Reader does not fail."
+	id, err := ulid.NewGenerator(format.NewEntropyReader(u.entropy)).NewID(pos)
+	// gomutants:disable-next-line BRANCH_IF reason="ULID generation from the entropy of the machine does not fail."
 	if err != nil {
 		return review.Answer{}, err
 	}
@@ -228,8 +238,8 @@ func (u Record) TakeBack(ctx context.Context, run *LogWriter, id string) (review
 		return review.Answer{}, errNoClock
 	}
 	pos := u.now.Now()
-	own, err := ulid.NewGenerator(rand.Reader).NewID(pos)
-	// gomutants:disable-next-line BRANCH_IF reason="ULID generation from crypto/rand.Reader does not fail."
+	own, err := ulid.NewGenerator(format.NewEntropyReader(u.entropy)).NewID(pos)
+	// gomutants:disable-next-line BRANCH_IF reason="ULID generation from the entropy of the machine does not fail."
 	if err != nil {
 		return review.Answer{}, err
 	}

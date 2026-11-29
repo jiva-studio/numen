@@ -6,7 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
@@ -40,7 +40,7 @@ func (s *RunningSource) OpenRunningProvider(ctx context.Context, pluginID string
 	if !isRunning {
 		return nil, nil, false
 	}
-	interceptor := connect.WithInterceptors(transport.AuthInterceptor(endpoint.Token))
+	interceptor := connect.WithInterceptors(transport.CreateAuthInterceptor(endpoint.Token))
 	client := numenv1connect.NewProviderServiceClient(s.clients.GetClient(endpoint), transport.GetBaseURL(endpoint), interceptor)
 	var once sync.Once
 	return &provider{client: client}, func() { once.Do(func() { s.host.ReleaseQuestion(pluginID, endpoint.Token, holder) }) }, true

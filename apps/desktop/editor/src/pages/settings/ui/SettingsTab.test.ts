@@ -8,15 +8,22 @@
  * Every value here is invented.
  */
 import type { JsonObject } from '@/shared/api/json'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
-import { Select, Switch } from '@numen/ui'
+import { NumberField, Select, Switch } from '@numen/ui'
 
 import type { PluginInfo, PluginSettingInfo, SettingEdit } from '@/entities/settings'
+import type { LicenseInfo } from '@/entities/license'
 import { getSettingAt as at } from '@/pages/settings/testing/settingAt'
-import { createInstallation, createSettingsState } from '@/pages/settings/testing/installation'
+import {
+  createInstallation,
+  createSettingsState,
+  type InstallationOverrides,
+} from '@/pages/settings/testing/installation'
+import { asFailure, asValue } from '@numen/result'
 import SettingsTab from './SettingsTab.vue'
+import SettingRow from './setting-row/SettingRow.vue'
 import type { Installation } from '../types'
 import { WORDS as words } from '../words'
 
@@ -49,10 +56,72 @@ const SHELL: readonly PluginSettingInfo[] = [
   },
 ]
 
+const EDITOR: readonly PluginSettingInfo[] = [
+  {
+    key: 'editor.fontSize',
+    type: 'range',
+    title: 'Font size',
+    description: '',
+    default: 14,
+    min: 10,
+    max: 32,
+    step: 1,
+    isShown: true,
+    value: 14,
+  },
+  {
+    key: 'editor.lineNumbers',
+    type: 'boolean',
+    title: 'Line numbers',
+    description: '',
+    default: false,
+    isShown: true,
+    value: false,
+  },
+]
+
+const SEARCH: readonly PluginSettingInfo[] = [
+  {
+    key: 'search.reranking',
+    type: 'connections',
+    title: 'Reranking',
+    description: 'Services that order the results of a query, tried in order',
+    default: undefined,
+    operations: ['llm.rerank'],
+    max: 5,
+    isShown: true,
+  },
+  {
+    key: 'search.defaultLimit',
+    type: 'number',
+    title: 'Default results',
+    description: '',
+    default: 20,
+    min: 1,
+    max: 100,
+    step: 1,
+    isShown: true,
+    value: 20,
+  },
+  {
+    key: 'search.maxLimit',
+    type: 'number',
+    title: 'Most results',
+    description: '',
+    default: 100,
+    min: 1,
+    max: 1000,
+    step: 1,
+    isShown: true,
+    value: 100,
+  },
+]
+
 const createTab = (
   file: JsonObject = {},
   plugins: readonly PluginInfo[] = [],
   app: readonly PluginSettingInfo[] = SHELL,
+  overrides: InstallationOverrides = {},
 ) => {
   const content: SettingEdit[] = []
   const installation: Installation = createInstallation({
@@ -62,6 +131,7 @@ const createTab = (
     },
     plugins: ref(plugins),
     app: ref(app),
+    ...overrides,
   })
   const initialSearchQuery = ref('')
   const tab = mount(SettingsTab, {
@@ -77,10 +147,22 @@ const createTab = (
   }
 }
 
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+      unobserve = vi.fn()
+      disconnect = vi.fn()
+    },
+  )
+})
+
 /** Every tab this file drew, put away between one test and the next. */
 const mountedWrappers: { unmount: () => void }[] = []
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   while (mountedWrappers.length) mountedWrappers.pop()?.unmount()
 })
 
@@ -118,8 +200,21 @@ const openAppearanceSettings = async (tab: Tab) => {
   await nextTick()
 }
 
+const openEditorSettings = async (tab: Tab) => {
+  await tab.get('button[aria-label="Editor"]').trigger('click')
+  await nextTick()
+}
+
+const openSearchSettings = async (tab: Tab) => {
+  await tab.get('button[aria-label="Search"]').trigger('click')
+  await nextTick()
+}
+
 const getTileNames = (tab: Tab) =>
-  tab.get('.plugins-page').findAll('button').map((one) => one.attributes('aria-label'))
+  tab
+    .get('.plugins-page')
+    .findAll('button')
+    .map((one) => one.attributes('aria-label'))
 
 const openPlugin = async (tab: Tab, name: string) => {
   await tab.get(`button[aria-label="${name}"]`).trigger('click')
@@ -143,7 +238,7 @@ describe('the settings tab', () => {
     expect(system.text()).toContain(words.systemSettingsDetail)
   })
 
-  it('draws the Appearance and Connections tiles after System and the plugin rows below them', () => {
+  it('draws the Appearance, Editor, Search, Connections and Identity and licenses tiles after System and the plugin rows below them', () => {
     const samplePlugin: PluginInfo = {
       id: 'test.transcription',
       name: 'Transcription Plugin',
@@ -159,7 +254,10 @@ describe('the settings tab', () => {
     expect(getTileNames(tab)).toStrictEqual([
       'System',
       'Appearance',
+      'Editor',
+      'Search',
       'Connections',
+      'Identity and licenses',
       'Transcription Plugin',
     ])
   })
@@ -196,6 +294,76 @@ describe('the settings tab', () => {
     expect(writes).toStrictEqual([
       { at: ['app', 'naming', 'syncTitleAndFilename'], value: 'false' },
     ])
+  })
+
+  it('opens the Editor page from its tile with the editor settings and nothing else', async () => {
+    const { tab } = createTab({}, [], [...SHELL, ...EDITOR])
+
+    await openEditorSettings(tab)
+
+    expect(tab.get('[aria-current="page"]').text()).toBe('Editor')
+    expect(tab.findAllComponents(SettingRow).map((one) => one.props('name'))).toStrictEqual([
+      'Font size',
+      'Line numbers',
+    ])
+  })
+
+  it('opens the Search page from its tile with the search settings and nothing else', async () => {
+    const { tab } = createTab({}, [], [...SHELL, ...EDITOR, ...SEARCH])
+
+    await openSearchSettings(tab)
+
+    expect(tab.get('[aria-current="page"]').text()).toBe('Search')
+    expect(tab.findAllComponents(SettingRow).map((one) => one.props('name'))).toStrictEqual([
+      'Reranking',
+      'Default results',
+      'Most results',
+    ])
+    expect(tab.find('.system-detail').exists()).toBe(true)
+  })
+
+  it('keeps the search settings off the System and the Editor pages', async () => {
+    const { tab } = createTab({}, [], [...SHELL, ...EDITOR, ...SEARCH])
+
+    await openSystemSettings(tab)
+    expect(tab.findAllComponents(SettingRow).map((one) => one.props('name'))).toStrictEqual([
+      'Sync title and filename',
+    ])
+
+    await goBack(tab)
+    await openEditorSettings(tab)
+    expect(tab.findAllComponents(SettingRow).map((one) => one.props('name'))).toStrictEqual([
+      'Font size',
+      'Line numbers',
+    ])
+  })
+
+  it('writes the default results set on the Search page under the owner app', async () => {
+    const { tab, writes } = createTab({}, [], [...SHELL, ...SEARCH])
+    await openSearchSettings(tab)
+
+    tab.getComponent(NumberField).vm.$emit('commit', 50)
+
+    expect(writes).toStrictEqual([{ at: ['app', 'search', 'defaultLimit'], value: '50' }])
+  })
+
+  it('keeps the editor settings off the System page', async () => {
+    const { tab } = createTab({}, [], [...SHELL, ...EDITOR])
+
+    await openSystemSettings(tab)
+
+    expect(tab.findAllComponents(SettingRow).map((one) => one.props('name'))).toStrictEqual([
+      'Sync title and filename',
+    ])
+  })
+
+  it('turns line numbers by writing them under the owner app', async () => {
+    const { tab, writes } = createTab({}, [], [...SHELL, ...EDITOR])
+    await openEditorSettings(tab)
+
+    tab.getComponent(Switch).vm.$emit('update:modelValue', true)
+
+    expect(writes).toStrictEqual([{ at: ['app', 'editor', 'lineNumbers'], value: 'true' }])
   })
 
   it('names the file the settings stand in, and offers no tab to edit it', async () => {
@@ -346,7 +514,7 @@ describe('the settings tab', () => {
       expect(getToolbar(tab).find('.settings-toolbar__actions').exists()).toBe(false)
     })
 
-    it('shows the path of the System and the Appearance page and no action', async () => {
+    it('shows the path of the System, the Appearance and the Editor page and no action', async () => {
       const { tab } = createTab()
 
       await openSystemSettings(tab)
@@ -357,6 +525,14 @@ describe('the settings tab', () => {
       await goBack(tab)
       await openAppearanceSettings(tab)
       expect(getCurrent(tab)).toBe(words.appearanceSettings)
+
+      await goBack(tab)
+      await openEditorSettings(tab)
+      expect(getCurrent(tab)).toBe('Editor')
+
+      await goBack(tab)
+      await openSearchSettings(tab)
+      expect(getCurrent(tab)).toBe('Search')
     })
 
     it('shows the path of the Connections page with no action', async () => {
@@ -367,6 +543,122 @@ describe('the settings tab', () => {
       expect(getSegments(tab)).toStrictEqual(['Settings'])
       expect(getCurrent(tab)).toBe(words.connections)
       expect(getToolbar(tab).find('.settings-toolbar__actions').exists()).toBe(false)
+    })
+
+    it('opens the Identity and licenses page, shows Buy providers, activates a key and deactivates it', async () => {
+      const sync: LicenseInfo = {
+        id: 'numen.sync',
+        title: 'Numen Sync',
+        contributors: [
+          {
+            pluginId: 'md.numen.views.agent-chat',
+            pluginName: 'Agent Chat',
+            description: 'Multi-agent conversations and background tasks',
+          },
+        ],
+        providers: [
+          {
+            provider: 'creem',
+            providerName: 'Creem',
+            productId: 'prod_creem_1',
+            checkoutUrl: 'https://creem.io/checkout/numen-sync',
+            paymentMethods: ['Cards', 'Apple Pay'],
+          },
+          {
+            provider: 'dodo',
+            providerName: 'Dodo Payments',
+            productId: 'prod_dodo_1',
+            checkoutUrl: 'https://checkout.dodopayments.com/buy/numen-sync',
+            paymentMethods: ['UPI', 'PIX'],
+          },
+        ],
+        status: 'inactive',
+        isActive: false,
+        hasKey: false,
+        keyHint: '',
+        activeProvider: '',
+        instanceName: '',
+        expiresUnixMs: 0,
+        verifiedUnixMs: 0,
+      }
+      const list = ref<readonly LicenseInfo[]>([sync])
+      const activate = vi.fn(async (licenseId: string, key: string) => {
+        if (key === 'BAD-KEY') return asFailure('This license key was not recognized.')
+        const activated: LicenseInfo = {
+          ...sync,
+          id: licenseId,
+          status: 'active',
+          isActive: true,
+          hasKey: true,
+          keyHint: '••••-814A',
+          activeProvider: 'creem',
+          instanceName: 'workstation',
+        }
+        list.value = [activated]
+        return asValue(activated)
+      })
+      const deactivate = vi.fn(async () => {
+        list.value = [sync]
+        return asValue(sync)
+      })
+      const { tab } = createTab({}, [], SHELL, {
+        licenses: {
+          list,
+          load: vi.fn(async () => undefined),
+          watch: vi.fn(async () => undefined),
+          activate,
+          deactivate,
+        },
+      })
+
+      await openPlugin(tab, 'Identity and licenses')
+
+      expect(getSegments(tab)).toStrictEqual(['Settings'])
+      expect(getCurrent(tab)).toBe(words.identityAndLicenses)
+      expect(tab.text()).toContain('Numen Sync')
+      expect(tab.text()).toContain('Agent Chat')
+      expect(tab.text()).toContain('Multi-agent conversations and background tasks')
+
+      // While input is empty, Buy dropdown button is shown and opens provider options.
+      const buyBtn = tab.findAll('button').find((one) => one.text().includes('Buy'))
+      expect(buyBtn).toBeDefined()
+      await buyBtn!.trigger('click')
+      await nextTick()
+      const menuLinks = tab.findAll('a[role="menuitem"]')
+      expect(menuLinks.map((one) => one.attributes('href'))).toStrictEqual([
+        'https://creem.io/checkout/numen-sync',
+        'https://checkout.dodopayments.com/buy/numen-sync',
+      ])
+
+      // Typing a key switches the contextual button from Buy to Activate.
+      const keyInput = tab.get('input[aria-label="License key for Numen Sync"]')
+      await keyInput.setValue('BAD-KEY')
+      await nextTick()
+      const activateBtn = tab.findAll('button').find((one) => one.text() === 'Activate')
+      expect(activateBtn).toBeDefined()
+      await activateBtn!.trigger('click')
+      await nextTick()
+      expect(tab.get('[role="alert"]').text()).toBe('This license key was not recognized.')
+
+      await keyInput.setValue('GOOD-KEY-814A')
+      await nextTick()
+      await tab
+        .findAll('button')
+        .find((one) => one.text() === 'Activate')!
+        .trigger('click')
+      await nextTick()
+      expect(activate).toHaveBeenCalledWith('numen.sync', 'GOOD-KEY-814A')
+      expect(
+        (tab.get('input[aria-label="License key for Numen Sync"]').element as HTMLInputElement)
+          .value,
+      ).toBe('••••-814A')
+
+      const deactivateBtn = tab.findAll('button').find((one) => one.text() === 'Deactivate')
+      expect(deactivateBtn).toBeDefined()
+      await deactivateBtn!.trigger('click')
+      await nextTick()
+      expect(deactivate).toHaveBeenCalledWith('numen.sync')
+      expect(tab.findAll('button').some((one) => one.text().includes('Buy'))).toBe(true)
     })
 
     it('holds the state and the enabled switch of a plugin on its page', async () => {
@@ -391,19 +683,18 @@ describe('the settings tab', () => {
       expect(isList(tab)).toBe(true)
     })
 
-    it('opens the list searched for the category of a plugin from its segment', async () => {
+    it('returns to the list with the search kept from the category segment', async () => {
       const { tab, initialSearchQuery } = createTab({}, [OCR])
+      initialSearchQuery.value = 'reader'
+      await nextTick()
       await openPlugin(tab, 'Page Reader')
 
       await getPath(tab).findAll('button')[1]?.trigger('click')
       await nextTick()
 
       expect(isList(tab)).toBe(true)
-      expect(initialSearchQuery.value).toBe('category:other')
-      expect((tab.get('input[type="search"]').element as HTMLInputElement).value).toBe(
-        'category:other',
-      )
-      expect(tab.find('button[aria-label="Page Reader"]').exists()).toBe(true)
+      expect(initialSearchQuery.value).toBe('reader')
+      expect((tab.get('input[type="search"]').element as HTMLInputElement).value).toBe('reader')
     })
   })
 })

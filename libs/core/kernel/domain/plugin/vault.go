@@ -1,6 +1,6 @@
 package plugin
 
-import "github.com/jiva-studio/numen/libs/note/domain"
+import "github.com/jiva-studio/numen/libs/shared/note/domain"
 
 // StoreFile is a file of a plugin's folder: its name, and how many bytes it holds.
 type StoreFile struct {
@@ -41,9 +41,23 @@ type LinkAddition struct {
 	Link     domain.Link
 }
 
-// LinkAdded is the outcome of one addition: the note after the write, or the error of a link
+// LinkResult is the outcome of one addition: the note after the write, or the error of a link
 // not written.
-type LinkAdded struct {
+type LinkResult struct {
+	Stat domain.FileStat
+	Err  error
+}
+
+// FrontmatterWrite is the keys to set on the note at Path, which the caller read as Baseline. A nil
+// value removes the key.
+type FrontmatterWrite struct {
+	Path     string
+	Baseline domain.FileStat
+	Values   map[string]any
+}
+
+// FrontmatterResult is the outcome of one write: the note after it, or the error of a note not written.
+type FrontmatterResult struct {
 	Stat domain.FileStat
 	Err  error
 }

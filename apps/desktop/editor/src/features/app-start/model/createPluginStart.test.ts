@@ -17,7 +17,7 @@ const setup = () => {
   const writeMessage = vi.fn()
   const start = createPluginStart({
     pluginLoader: pluginLoader as unknown as PluginLoader,
-    getPlugins: () => plugins.value,
+    listPlugins: () => plugins.value,
     waitForDeclaredCommands: () => Promise.resolve(),
     writeMessage,
   })
@@ -62,7 +62,9 @@ describe('the plugins a window loads', () => {
     const { start, pluginLoader } = setup()
 
     await start.waitForInterface()
+    await start.close()
 
     expect(pluginLoader.status.waitForInterface).toHaveBeenCalledOnce()
+    expect(pluginLoader.close).toHaveBeenCalledOnce()
   })
 })

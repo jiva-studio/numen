@@ -12,6 +12,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/domain/numbered"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/internal/adapter/model"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/internal/adapter/settings"
@@ -32,7 +34,7 @@ type scene struct {
 	settings *settings.Store
 	requests []*llm.CompleteRequest
 	script   func(prompt string) string
-	run      *proofread.Proofreading
+	run      *proofread.Proofreader
 }
 
 func newScene(t *testing.T) *scene {
@@ -44,7 +46,7 @@ func newScene(t *testing.T) *scene {
 		settings: settings.NewStore(),
 		script:   func(string) string { return "" },
 	}
-	s.texts.File(scanPath, []byte("the scan"))
+	s.texts.WriteFile(scanPath, []byte("the scan"))
 	store := vault.Store()
 	s.texts.SetStore(PluginID, store)
 	complete := func(_ context.Context, request *llm.CompleteRequest, _ connection.Priority) (*llm.CompleteResult, error) {
@@ -52,9 +54,9 @@ func newScene(t *testing.T) *scene {
 		return &llm.CompleteResult{Text: s.script(request.GetMessages()[1].GetText())}, nil
 	}
 	s.host = proofread.Host{
-		Store: func(id domain.VaultID) host.StoreWriter { return store.With(id) },
-		Texts: func(id domain.VaultID) proofread.Texts { return s.texts.With(id) },
-		Queue: s.queue,
+		Store:    func(id domain.VaultID) host.StoreWriter { return store.With(id) },
+		GetTexts: func(id domain.VaultID) proofread.Texts { return s.texts.With(id) },
+		Queue:    s.queue,
 	}
 	s.run = newProofreading(s.host, complete, s.settings)
 	return s
@@ -70,7 +72,7 @@ func (s *scene) holdScan(t *testing.T) domain.TextVersion {
 	if err := host.WriteText(t.Context(), s.texts.GetStore(ocrID), "recognition.jsonl", parts); err != nil {
 		t.Fatal(err)
 	}
-	version, err := s.texts.As(ocrID).PutVersion(t.Context(), host.TextPut{
+	version, err := s.texts.UsePlugin(ocrID).PutVersion(t.Context(), host.TextPut{
 		Path: scanPath, Key: "recognition", Kind: "recognition", InputHash: domain.HashContent([]byte("the scan")), File: "recognition.jsonl",
 	})
 	if err != nil {
@@ -117,12 +119,29 @@ func TestProofreadWithoutAVersionUsesTheLiveOne(t *testing.T) {
 		return getRows(text, func(line string) string { return strings.ReplaceAll(line, "vacum", "vacuum") })
 	}
 
-	if _, err := newProofreadCommand(s.run)(t.Context(), command.Request{Command: "proofreading.create", Path: scanPath}); err != nil {
+	res, err := newProofreadCommand(s.run)(t.Context(), command.Request{Command: "proofreading.create", Path: scanPath})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if want := "proofread 3 lines of books/flywheel.pdf and corrected 1"; res.Message != want {
+		t.Errorf("message = %q, want %q", res.Message, want)
 	}
 
 	if _, live := s.readLiveSegments(t); live.PluginID != PluginID {
 		t.Errorf("the live version is %+v", live)
+	}
+
+	s.script = func(string) string { return "999|invented" }
+	uncorrectedRes, err := newProofreadCommand(s.run)(t.Context(), command.Request{Command: "proofreading.create", Path: scanPath})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "proofread 3 lines of books/flywheel.pdf and corrected 0; the model returned no reply for 2 batches"; uncorrectedRes.Message != want {
+		t.Errorf("uncorrected message = %q, want %q", uncorrectedRes.Message, want)
+	}
+
+	if failedRes, err := newProofreadCommand(s.run)(t.Context(), command.Request{Command: "proofreading.create", Path: "books/missing.pdf"}); err == nil || failedRes != (command.Result{}) {
+		t.Errorf("missing file gave %+v, %v", failedRes, err)
 	}
 }
 
@@ -257,5 +276,44 @@ func TestTheCreateTextHandlerWithNoConnectionFailsAsTheCommandDoes(t *testing.T)
 	}
 	if _, live := s.readLiveSegments(t); live.PluginID != ocrID {
 		t.Errorf("the live version is %+v", live)
+	}
+}
+
+func TestMountAndHostValidation(t *testing.T) {
+	s := newScene(t)
+	for _, incomplete := range []proofread.Host{
+		{GetTexts: s.host.GetTexts, Queue: s.host.Queue},
+		{Store: s.host.Store, Queue: s.host.Queue},
+		{Store: s.host.Store, GetTexts: s.host.GetTexts},
+	} {
+		if err := mount(server.New(), incomplete, failWith(connection.ErrNoConnection)); !errors.Is(err, errIncompleteHost) {
+			t.Errorf("incomplete host got %v, want %v", err, errIncompleteHost)
+		}
+	}
+
+	if err := mount(server.New(), s.host, failWith(connection.ErrNoConnection)); err != nil {
+		t.Errorf("valid mount failed: %v", err)
+	}
+
+	opened := openHostAt(hostcall.Endpoint{BaseURL: "http://127.0.0.1:1", Token: "tok"})
+	if opened.Store("v") == nil || opened.GetTexts("v") == nil || opened.Queue == nil {
+		t.Errorf("openHostAt returned nil field: %+v", opened)
+	}
+
+	t.Setenv("NUMEN_HOST_PORT", "")
+	t.Setenv("NUMEN_PLUGIN_TOKEN", "")
+	if err := Mount(server.New()); err == nil {
+		t.Error("Mount without env succeeded")
+	}
+
+	t.Setenv("NUMEN_HOST_PORT", "12345")
+	t.Setenv("NUMEN_PLUGIN_TOKEN", "token")
+	t.Setenv(model.EnvMockML, "false")
+	if err := Mount(server.New()); err != nil {
+		t.Errorf("Mount with env failed: %v", err)
+	}
+	t.Setenv(model.EnvMockML, "true")
+	if err := Mount(server.New()); err != nil {
+		t.Errorf("Mount with mock env failed: %v", err)
 	}
 }

@@ -5,43 +5,36 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
-	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 )
 
-func newIndexedVault(t *testing.T, notes map[string]string) (*container.Index, domain.Vault) {
+func newIndexedVault(t *testing.T, notes map[string]string) (*index.DB, domain.Vault) {
 	t.Helper()
-	v := vaultfixture.NewVault(t, notes)
-	db, err := container.OpenIndex(container.NewConfig(container.Config{
-		Paths: container.Paths{IndexPath: indexfile.Path(t)},
-	}), t.Context())
+	v := vaulttest.NewVault(t, notes)
+	db, err := index.Open(t.Context(), indexfile.GetPath(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
 
-	scan := vaults.NewScan(
-		vaultreader.Readers{},
-		db.Vaults(),
-		db.Notes(),
-		db.NoteQueries(),
-		db.Maintenance(), nil,
-	)
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
 	return db, v
 }
 
-func links(t *testing.T, db *container.Index, v domain.Vault, path string) query.NoteLinks {
+func links(t *testing.T, db *index.DB, v domain.Vault, path string) query.NoteLinks {
 	t.Helper()
 	c, err := query.NewShowLinks(db.NoteQueries()).Execute(t.Context(), v, path)
 	if err != nil {
@@ -213,7 +206,7 @@ func TestANameNeverPreservesItsVault(t *testing.T) {
 	db, first := newIndexedVault(t, map[string]string{
 		"source.md": "Points at [[Entropy]].\n",
 	})
-	addVault(t, db, vaultfixture.NewVault(t, map[string]string{"Entropy.md": "# Elsewhere\n"}))
+	addVault(t, db, vaulttest.NewVault(t, map[string]string{"Entropy.md": "# Elsewhere\n"}))
 
 	c := links(t, db, first, "source.md")
 	if c.Links[0].To != "" {
@@ -229,7 +222,7 @@ func TestAnIdentifierCrossesIntoAConnectedVault(t *testing.T) {
 	db, first := newIndexedVault(t, map[string]string{
 		"source.md": "---\nlinks:\n  - to: \"note://" + id + "\"\n    role: jump\n---\n\nbody\n",
 	})
-	other := addVault(t, db, vaultfixture.NewVault(t, map[string]string{
+	other := addVault(t, db, vaulttest.NewVault(t, map[string]string{
 		"elsewhere.md": "---\nid: " + id + "\n---\n\n# In the other vault\n",
 	}))
 
@@ -237,7 +230,7 @@ func TestAnIdentifierCrossesIntoAConnectedVault(t *testing.T) {
 	if c.Links[0].To != "elsewhere.md" {
 		t.Fatalf("resolved to %q", c.Links[0].To)
 	}
-	vault, crossed := c.Links[0].InVault(first.ID)
+	vault, crossed := c.Links[0].ResolveVault(first.ID)
 	if !crossed || vault != other.ID {
 		t.Errorf("landed in vault %q, crossed=%v", vault, crossed)
 	}
@@ -261,15 +254,9 @@ func TestShowLinks_UnconnectedVaultLinkIsNotResolvedOrBroken(t *testing.T) {
 	}
 }
 
-func addVault(t *testing.T, db *container.Index, v domain.Vault) domain.Vault {
+func addVault(t *testing.T, db *index.DB, v domain.Vault) domain.Vault {
 	t.Helper()
-	scan := vaults.NewScan(
-		vaultreader.Readers{},
-		db.Vaults(),
-		db.Notes(),
-		db.NoteQueries(),
-		db.Maintenance(), nil,
-	)
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +310,7 @@ func TestBacklinksNeverCrossVaults(t *testing.T) {
 		"target.md": "# Target\n",
 		"source.md": "Points at [[target]].\n",
 	})
-	second := addVault(t, db, vaultfixture.NewVault(t, map[string]string{
+	second := addVault(t, db, vaulttest.NewVault(t, map[string]string{
 		"target.md":    "# A different target\n",
 		"elsewhere.md": "Points at [[target]].\n",
 	}))
@@ -389,18 +376,18 @@ type failingLinks struct {
 	links, backlinks error
 }
 
-func (f failingLinks) GetLinks(ctx context.Context, id domain.VaultID, from string) ([]domain.ResolvedLink, error) {
+func (f failingLinks) ListLinks(ctx context.Context, id domain.VaultID, from string) ([]domain.ResolvedLink, error) {
 	if f.links != nil {
 		return nil, f.links
 	}
-	return f.LinkQueries.GetLinks(ctx, id, from)
+	return f.LinkQueries.ListLinks(ctx, id, from)
 }
 
-func (f failingLinks) GetBacklinks(ctx context.Context, id domain.VaultID, to string) ([]domain.ResolvedLink, error) {
+func (f failingLinks) ListBacklinks(ctx context.Context, id domain.VaultID, to string) ([]domain.ResolvedLink, error) {
 	if f.backlinks != nil {
 		return nil, f.backlinks
 	}
-	return f.LinkQueries.GetBacklinks(ctx, id, to)
+	return f.LinkQueries.ListBacklinks(ctx, id, to)
 }
 
 func TestShowLinks_LinkQueryFailureIsError(t *testing.T) {
@@ -430,7 +417,7 @@ func TestShowLinks_LinkQueryFailureIsError(t *testing.T) {
 	}
 }
 
-func getSingleLink(t *testing.T, db *container.Index, v domain.Vault, path string) query.NoteLinks {
+func getSingleLink(t *testing.T, db *index.DB, v domain.Vault, path string) query.NoteLinks {
 	t.Helper()
 	c := links(t, db, v, path)
 	if len(c.Links) != 1 {

@@ -1,7 +1,7 @@
 /**
  * Tab state, tree interactions, and window tab registration for the files tab.
  */
-import { computed, ref, type Component } from 'vue'
+import { computed, ref, shallowRef, type Component } from 'vue'
 import {
   createSlotMenu,
   formatErrorMessage,
@@ -9,7 +9,7 @@ import {
   NOTE_TYPE,
   useSlotMenu,
   type CommandTarget,
-  type Caught,
+  type SlotView,
 } from '@numen/plugin-sdk'
 import { resolveDropFolder, ROOT } from './useFileTree'
 import { CREATE_FOLDER, CREATE_NOTE, TRASH_FILE } from '../lib/menu'
@@ -21,6 +21,7 @@ import type {
   FilesTabDeps,
   FilesTabEntries,
   FilesTabMenu,
+  FilesTabRowEnd,
   FilesTabState,
   FileTree,
   MenuRequest,
@@ -29,7 +30,7 @@ import * as create from './create'
 
 export type { FilesTabDeps, FilesTabState }
 
-const createFailureReporter = (deps: FilesTabDeps) => (error: Caught) => {
+const createFailureReporter = (deps: FilesTabDeps) => (error: unknown) => {
   deps.window.showError(formatErrorMessage(error))
 }
 
@@ -74,7 +75,12 @@ const getMenuEntry = (list: FileTree, path: string): Entry =>
 const getPathTarget = (list: FileTree, path: string, others: readonly string[]): CommandTarget => {
   const entry = getMenuEntry(list, path)
   const target = { path, title: entry.name, isFolder: entry.isFolder, others, tab: '' }
-  return entry.isNote ? { ...target, noteType: entry.type } : target
+  const marked = {
+    ...target,
+    ...(entry.isAbsent ? { isAbsent: true } : {}),
+    ...(entry.provider ? { provider: entry.provider } : {}),
+  }
+  return entry.isNote ? { ...marked, noteType: entry.type } : marked
 }
 
 const getMenuTarget = (
@@ -224,6 +230,14 @@ async function selectDroppedFiles(list: FileTree, paths: readonly string[]) {
   list.selectPaths(paths)
 }
 
+function createRowEnd(deps: FilesTabDeps): FilesTabRowEnd {
+  const entries = shallowRef<readonly SlotView[]>([])
+  const watch = deps.window.watchRowEntries?.((next) => {
+    entries.value = next.filter((one): one is SlotView => one.kind === 'view')
+  })
+  return { entries, stop: () => watch?.dispose() }
+}
+
 export function useFilesTab(list: FileTree, deps: FilesTabDeps): FilesTabState {
   const renamingPath = ref<string | null>(null)
   const setRenamingPath = (path: string | null) => {
@@ -258,5 +272,6 @@ export function useFilesTab(list: FileTree, deps: FilesTabDeps): FilesTabState {
       },
     },
     menu: fileMenu,
+    rowEnd: createRowEnd(deps),
   }
 }

@@ -3,7 +3,7 @@ package sourceport
 import (
 	"context"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // SourceRepository holds the sources of one vault. Every method takes a vault:
@@ -22,7 +22,7 @@ type SourceRepository interface {
 
 	// RemoveSources deletes the sources of one kind at the given paths, and
 	// everything derived from them. A source the vault does not hold cannot be
-	// read, so a passage naming it can never be displayed; a row left in the
+	// read, so a search result naming it can never be displayed; a row left in the
 	// index would match a search but could not be opened.
 	RemoveSources(ctx context.Context, vaultID domain.VaultID, kind domain.SourceKind, paths []string) error
 
@@ -34,12 +34,4 @@ type SourceRepository interface {
 	// name, when that filename is the name its own title is filed under. A note
 	// with an explicit name that differs from the filename keeps that name.
 	MoveSources(ctx context.Context, vaultID domain.VaultID, from, to string) error
-}
-
-// VersionMover re-files the text versions of what moved.
-type VersionMover interface {
-	// MoveVersions files the versions of what was at one path, and of everything
-	// under it, at the path it now has. The versions of whatever was at the
-	// destination are removed.
-	MoveVersions(ctx context.Context, vaultID domain.VaultID, from, to string) error
 }

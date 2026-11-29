@@ -2,9 +2,9 @@
  * How the application's description of the window's appearance is put in the windows' terms. The
  * rest passes a message through unchanged, and the schema defines its shape.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { THEME_MODE, THEME_ORIGIN, theme } from '../clients'
-import { installCoreAnswers } from '../testing'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { THEME_MODE, THEME_ORIGIN, WIRE_ERROR_CODE, createThemeRpc } from '../clients'
+import { createCoreTransport } from '../testing'
 import { createThemeClient } from './themes'
 
 const request = {
@@ -14,22 +14,15 @@ const request = {
   watchThemes: vi.fn(),
 }
 
-const themes = createThemeClient(theme)
-
-let restore: () => void
+const themes = createThemeClient(createThemeRpc(createCoreTransport({ theme: request })))
 
 beforeEach(() => {
   vi.resetAllMocks()
-  restore = installCoreAnswers({ theme: request })
-})
-
-afterEach(() => {
-  restore()
 })
 
 const createAnswer = (overrides: Record<string, unknown> = {}) => ({
   themes: [],
-  applied: 'preset:numen',
+  appliedTheme: 'preset:numen',
   mode: THEME_MODE.SYSTEM,
   interfaceScale: 1,
   textScale: 1,
@@ -92,7 +85,7 @@ describe('which half of a color pair is read', () => {
 
 describe('how far a size goes', () => {
   it('is the two ends the application named', async () => {
-    request.listThemes.mockResolvedValue(createAnswer({ applied: 'mine:sea' }))
+    request.listThemes.mockResolvedValue(createAnswer({ appliedTheme: 'mine:sea' }))
     const { applied, sizes, bounds } = await themes.getAppearance()
 
     expect(applied).toBe('mine:sea')
@@ -117,11 +110,17 @@ describe('how far a size goes', () => {
 
 describe('a choice written', () => {
   it('sends the mode as the schema carries it and answers why it was refused', async () => {
-    request.writeAppearance.mockResolvedValue({ error: 'the file is read-only' })
+    request.writeAppearance.mockResolvedValue({
+      error: WIRE_ERROR_CODE.INTERNAL,
+      detail: 'the file is read-only',
+    })
 
-    const reason = await themes.writeAppearance('mine:sea', 'light')
+    const answer = await themes.writeAppearance('mine:sea', 'light')
 
-    expect(reason).toBe('the file is read-only')
+    expect(answer).toStrictEqual({
+      ok: false,
+      error: { error: 'notWritten', message: 'the file is read-only' },
+    })
     expect(request.writeAppearance.mock.calls[0]?.[0]).toMatchObject({
       name: 'mine:sea',
       mode: THEME_MODE.LIGHT,

@@ -10,11 +10,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	vaultapi "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -83,7 +82,7 @@ func (c *cancelingVault) RemoveNote(ctx context.Context, target string) (string,
 	return trashPath, broken, err
 }
 
-func newCancelingEndpoint(t *testing.T, cancelIndex int, mode cancelMode) (numenv1connect.HostVaultServiceClient, *cancelingVault, context.Context) {
+func newCancelingEndpoint(t *testing.T, cancelIndex int, mode cancelMode) (HostVaultClient, *cancelingVault, context.Context) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
@@ -105,7 +104,7 @@ func requireNotAttemptedMove(t *testing.T, entry *v1.HostNoteMove, from string) 
 	t.Helper()
 	want := "the call was canceled before " + from + " was moved"
 	if entry.GetMove().GetFrom() != from || entry.GetMove().GetTo() != "" ||
-		entry.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_NOT_ATTEMPTED || entry.GetDetail() != want {
+		entry.GetError() != v1.ErrorCode_ERROR_CODE_NOT_ATTEMPTED || entry.GetDetail() != want {
 		t.Errorf("the entry of %s is %v, want error NOT_ATTEMPTED with the detail %q", from, entry, want)
 	}
 }
@@ -114,7 +113,7 @@ func requireNotAttemptedRemoval(t *testing.T, entry *v1.HostNoteRemoval, target 
 	t.Helper()
 	want := "the call was canceled before " + target + " was removed"
 	if entry.GetPath() != target || entry.GetTrashPath() != "" ||
-		entry.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_NOT_ATTEMPTED || entry.GetDetail() != want {
+		entry.GetError() != v1.ErrorCode_ERROR_CODE_NOT_ATTEMPTED || entry.GetDetail() != want {
 		t.Errorf("the entry of %s is %v, want error NOT_ATTEMPTED with the detail %q", target, entry, want)
 	}
 }
@@ -136,7 +135,7 @@ func requireRemoved(t *testing.T, entry *v1.HostNoteRemoval, target string) {
 func TestMoveCanceledAfterTwoNotesReturnsRestAsNotAttempted(t *testing.T) {
 	endpoint, vault, _ := newCancelingEndpoint(t, 2, changeThenCancel)
 
-	res, err := endpoint.MoveNotes(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostVaultServiceMoveNotesRequest{
+	res, err := endpoint.MoveNotes(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostNoteServiceMoveNotesRequest{
 		Paths: getCanceledBatch(), Folder: "Archive",
 	})))
 	if err != nil {
@@ -144,7 +143,7 @@ func TestMoveCanceledAfterTwoNotesReturnsRestAsNotAttempted(t *testing.T) {
 	}
 
 	moves := res.Msg.GetMoves()
-	if res.Msg.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_UNSPECIFIED || len(moves) != 3 {
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || len(moves) != 3 {
 		t.Fatalf("the move returned error %v with %d entries, want no call error and 3 entries", res.Msg.GetError(), len(moves))
 	}
 	requireMoved(t, moves[0], "Danube.md", "Archive/Danube.md")
@@ -161,7 +160,7 @@ func TestMoveCanceledAfterTwoNotesReturnsRestAsNotAttempted(t *testing.T) {
 func TestMoveFailingOnCancelReturnsNoteErrorAndRestNotAttempted(t *testing.T) {
 	endpoint, vault, _ := newCancelingEndpoint(t, 2, cancelAndFail)
 
-	res, err := endpoint.MoveNotes(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostVaultServiceMoveNotesRequest{
+	res, err := endpoint.MoveNotes(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostNoteServiceMoveNotesRequest{
 		Paths: getCanceledBatch(), Folder: "Archive",
 	})))
 	if err != nil {
@@ -185,7 +184,7 @@ func TestMoveFailingOnCancelReturnsNoteErrorAndRestNotAttempted(t *testing.T) {
 func TestMoveBeforeCancelReturnsThatNoteAsMoved(t *testing.T) {
 	endpoint, _, _ := newCancelingEndpoint(t, 2, changeThenCancelAndFail)
 
-	res, err := endpoint.MoveNotes(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostVaultServiceMoveNotesRequest{
+	res, err := endpoint.MoveNotes(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostNoteServiceMoveNotesRequest{
 		Paths: getCanceledBatch(), Folder: "Archive",
 	})))
 	if err != nil {
@@ -204,7 +203,7 @@ func TestMoveBeforeCancelReturnsThatNoteAsMoved(t *testing.T) {
 func TestRemovalCanceledAfterOneNoteReturnsRestAsNotAttempted(t *testing.T) {
 	endpoint, vault, _ := newCancelingEndpoint(t, 1, changeThenCancel)
 
-	res, err := endpoint.RemoveNotes(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostVaultServiceRemoveNotesRequest{
+	res, err := endpoint.RemoveNotes(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostNoteServiceRemoveNotesRequest{
 		Paths: getCanceledBatch(),
 	})))
 	if err != nil {
@@ -212,7 +211,7 @@ func TestRemovalCanceledAfterOneNoteReturnsRestAsNotAttempted(t *testing.T) {
 	}
 
 	removals := res.Msg.GetRemovals()
-	if res.Msg.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_UNSPECIFIED || len(removals) != 3 {
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || len(removals) != 3 {
 		t.Fatalf("the removal returned error %v with %d entries, want no call error and 3 entries", res.Msg.GetError(), len(removals))
 	}
 	requireRemoved(t, removals[0], "Danube.md")
@@ -226,7 +225,7 @@ func TestRemovalCanceledAfterOneNoteReturnsRestAsNotAttempted(t *testing.T) {
 func TestRemovalFailingOnCancelReturnsErrorAndRestNotAttempted(t *testing.T) {
 	endpoint, vault, _ := newCancelingEndpoint(t, 2, cancelAndFail)
 
-	res, err := endpoint.RemoveNotes(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostVaultServiceRemoveNotesRequest{
+	res, err := endpoint.RemoveNotes(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostNoteServiceRemoveNotesRequest{
 		Paths: getCanceledBatch(),
 	})))
 	if err != nil {
@@ -250,7 +249,7 @@ func TestRemovalFailingOnCancelReturnsErrorAndRestNotAttempted(t *testing.T) {
 func TestRemovalTrashedBeforeCancelReturnsThatNoteAsRemoved(t *testing.T) {
 	endpoint, _, _ := newCancelingEndpoint(t, 2, changeThenCancelAndFail)
 
-	res, err := endpoint.RemoveNotes(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostVaultServiceRemoveNotesRequest{
+	res, err := endpoint.RemoveNotes(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostNoteServiceRemoveNotesRequest{
 		Paths: getCanceledBatch(),
 	})))
 	if err != nil {
@@ -274,7 +273,7 @@ type cancelingLinkVault struct {
 	cancel context.CancelFunc
 }
 
-func (c *cancelingLinkVault) AddLinks(ctx context.Context, additions []plugin.LinkAddition) ([]plugin.LinkAdded, error) {
+func (c *cancelingLinkVault) AddLinks(ctx context.Context, additions []plugin.LinkAddition) ([]plugin.LinkResult, error) {
 	first := additions[0].From
 	var written []plugin.LinkAddition
 	for _, one := range additions {
@@ -287,7 +286,7 @@ func (c *cancelingLinkVault) AddLinks(ctx context.Context, additions []plugin.Li
 		return nil, err
 	}
 	c.cancel()
-	out := make([]plugin.LinkAdded, len(additions))
+	out := make([]plugin.LinkResult, len(additions))
 	next := 0
 	for i, one := range additions {
 		if one.From == first {
@@ -295,7 +294,7 @@ func (c *cancelingLinkVault) AddLinks(ctx context.Context, additions []plugin.Li
 			next++
 			continue
 		}
-		out[i] = plugin.LinkAdded{
+		out[i] = plugin.LinkResult{
 			Err: fmt.Errorf("the call was canceled before the links were added to %s: %w", one.From, plugin.ErrNotAttempted),
 		}
 	}
@@ -315,13 +314,13 @@ func TestAddLinksCanceledAfterTheFirstNoteReturnsRestAsNotAttempted(t *testing.T
 		links[i] = &v1.HostLinkAddition{From: from, Baseline: vault.readBaseline(t, from), To: "Estuary", Role: v1.Role_ROLE_REF}
 	}
 
-	res, err := endpoint.AddLinks(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostVaultServiceAddLinksRequest{Links: links})))
+	res, err := endpoint.AddLinks(t.Context(), authorizeAsA(connect.NewRequest(&v1.HostLinkServiceAddLinksRequest{Links: links})))
 	if err != nil {
 		t.Fatalf("the canceled link addition failed as a whole: %v", err)
 	}
 
 	results := res.Msg.GetResults()
-	if res.Msg.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_UNSPECIFIED || len(results) != 3 {
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || len(results) != 3 {
 		t.Fatalf("AddLinks returned error %v with %d results, want no call error and 3 results", res.Msg.GetError(), len(results))
 	}
 	if r := results[0]; r.GetError() != 0 || r.GetDetail() != "" || r.GetStat().GetPath() != "Danube.md" || r.GetStat().GetSize() == 0 {
@@ -329,20 +328,20 @@ func TestAddLinksCanceledAfterTheFirstNoteReturnsRestAsNotAttempted(t *testing.T
 	}
 	for i, from := range batch[1:] {
 		want := "the call was canceled before the links were added to " + from + ": " + plugin.ErrNotAttempted.Error()
-		if r := results[i+1]; r.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_NOT_ATTEMPTED || r.GetStat() != nil || r.GetDetail() != want {
+		if r := results[i+1]; r.GetError() != v1.ErrorCode_ERROR_CODE_NOT_ATTEMPTED || r.GetStat() != nil || r.GetDetail() != want {
 			t.Errorf("result %d is %v, want NOT_ATTEMPTED with the detail %q and no file stat", i+1, r, want)
 		}
 	}
 }
 
-func serveVaultCalls(t *testing.T, ctx context.Context, callers Callers) numenv1connect.HostVaultServiceClient {
+func serveVaultCalls(t *testing.T, ctx context.Context, callers Callers) HostVaultClient {
 	t.Helper()
 	// Every call is served under ctx, so that a test ends the call from inside the vault the way a stopped plugin does.
 	mux := http.NewServeMux()
-	mux.Handle(vaultapi.NewHandler(&Endpoint{callers: callers}, callers.Lent))
+	vaultapi.Mount(mux, &Endpoint{callers: callers}, callers.Lent)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mux.ServeHTTP(w, r.WithContext(ctx))
 	}))
 	t.Cleanup(server.Close)
-	return numenv1connect.NewHostVaultServiceClient(server.Client(), server.URL)
+	return NewHostVaultClient(server.Client(), server.URL)
 }

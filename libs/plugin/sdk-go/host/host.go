@@ -14,8 +14,8 @@ import (
 	"errors"
 	"io/fs"
 
-	notesedit "github.com/jiva-studio/numen/libs/note/edit"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	notesedit "github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 var (
@@ -29,6 +29,8 @@ var (
 	ErrAlreadyExists = errors.New("the file already exists")
 	// ErrLockedByAnother is returned when another program has locked the file.
 	ErrLockedByAnother = errors.New("the file is locked by another program")
+	// ErrReadOnly is what a write gets when another plugin manages the vault.
+	ErrReadOnly = errors.New("this vault is read only")
 	// ErrNotANote is what a path gets when the file is not a note the vault holds.
 	ErrNotANote = notesedit.ErrNotANote
 	// ErrUnknownVault is what a call gets when it names a vault the installation does not know.
@@ -78,12 +80,12 @@ type VaultIndex interface {
 	// EnsureIndexed starts reading the vault into the index when it is not there, and returns the index
 	// state. The work continues after it returns.
 	EnsureIndexed(ctx context.Context) (IndexState, error)
-	// WatchMoves signals that something moved in some vault, until ctx is done. It returns once the
+	// WatchIndexChanges signals that something moved in some vault, until ctx is done. It returns once the
 	// watch is active, and the channel closes when the watch ends.
-	WatchMoves(ctx context.Context) (<-chan Move, error)
+	WatchIndexChanges(ctx context.Context) (<-chan Move, error)
 	// Scan updates the index for the files named.
 	Scan(ctx context.Context, paths []string) error
-	GetParseProblems(ctx context.Context) ([]domain.VaultProblem, error)
+	ListParseProblems(ctx context.Context) ([]domain.VaultProblem, error)
 }
 
 // FileRange is a ranged read of a file: the text, where it begins in the file, and the file stat of
@@ -96,6 +98,7 @@ type FileRange struct {
 
 // FileReader reads the files of a vault.
 type FileReader interface {
+	// StatFile reads the file to hash it: the stat carries the hash and the version of the vault.
 	StatFile(ctx context.Context, path string) (domain.FileStat, error)
 	// Read returns the file with the file stat it had when it was read.
 	Read(ctx context.Context, path string) ([]byte, domain.FileStat, error)
@@ -107,7 +110,11 @@ type FileReader interface {
 
 // FileWriter writes the files of a vault.
 type FileWriter interface {
-	// Write replaces the file if it matches the baseline, and returns ErrStale if it does not.
+	// Write replaces the file if it matches the baseline, and returns ErrStale if it does not. A baseline
+	// with a hash matches a file whose content has that hash; one without matches a file of its size
+	// and modification time. The stat returned carries the hash of the new content and the version of
+	// the vault, which a read or a stat answers too: the version is the number of writes the vault has
+	// taken, so a larger one is the newer.
 	Write(ctx context.Context, path string, content []byte, baseline domain.FileStat) (domain.FileStat, error)
 	// Create makes a file that is not there, else it returns ErrAlreadyExists.
 	Create(ctx context.Context, path string, content []byte) error
@@ -120,13 +127,13 @@ type FileWriter interface {
 type NoteLookup interface {
 	GetNotes(ctx context.Context, paths []string) (map[string]domain.NoteRef, error)
 	GetTypes(ctx context.Context, paths []string) (map[string]domain.NoteType, error)
-	GetNamedPaths(ctx context.Context, name string) ([]string, error)
-	GetPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error)
+	ListNamedPaths(ctx context.Context, name string) ([]string, error)
+	ListPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error)
 }
 
 type LinkLookup interface {
-	GetLinks(ctx context.Context, from string) ([]domain.ResolvedLink, error)
-	GetBacklinks(ctx context.Context, to string) ([]domain.ResolvedLink, error)
+	ListLinks(ctx context.Context, from string) ([]domain.ResolvedLink, error)
+	ListBacklinks(ctx context.Context, to string) ([]domain.ResolvedLink, error)
 	ResolveLinks(ctx context.Context, from string, targets []string) (map[string]domain.ResolvedLink, error)
 }
 

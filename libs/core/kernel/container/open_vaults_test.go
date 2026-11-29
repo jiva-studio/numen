@@ -6,17 +6,18 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 )
 
 // A vault is walked once however many counts ask for it at the same moment.
 func TestAVaultIsWalkedOnceHoweverManyAsk(t *testing.T) {
-	vaults, target := makeOpenVaults(t)
+	vaults, target, openings := makeOpenVaults(t)
 	v := target[0]
 
 	var walks sync.WaitGroup
@@ -30,50 +31,19 @@ func TestAVaultIsWalkedOnceHoweverManyAsk(t *testing.T) {
 	walks.Wait()
 
 	// The opening is one, so the watch behind it is one.
-	if vaults.OpenedCount() != 1 {
-		t.Errorf("the window opened the vault %d times", vaults.OpenedCount())
+	if got := openings.Load(); got != 1 {
+		t.Errorf("the window opened the vault %d times", got)
 	}
 }
 
-// after the index has been waited for.
+// A closing window walks no vault after the index has been waited for.
 func TestClosingWindowReadsNothing(t *testing.T) {
-	vaults, target := makeOpenVaults(t)
+	vaults, target, _ := makeOpenVaults(t)
 
 	vaults.CloseAndWait()
 
-	if err := vaults.IndexVault(t.Context(), target[0]); !errors.Is(err, vault.ErrClosing) {
+	if err := vaults.IndexVault(t.Context(), target[0]); !errors.Is(err, indexing.ErrClosing) {
 		t.Errorf("a walk asked for while closing came back with %v", err)
-	}
-}
-
-// TestClosingWindowUpdatesNothing checks that a closing window does not begin
-// writing to the index after it has been waited for. The text is on disk either
-// way, and the window reports the note as written and not yet indexed.
-func TestClosingWindowUpdatesNothing(t *testing.T) {
-	vaults, target := makeOpenVaults(t)
-
-	vaults.CloseAndWait()
-
-	err := vaults.UpdateIndex(t.Context(), target[0], []string{"samples/Words.md"})
-	if !errors.Is(err, vault.ErrClosing) {
-		t.Errorf("an index update asked for while closing came back with %v", err)
-	}
-}
-
-// A vault index is updated through the opening it was walked with, and neither opens
-// the vault a second time.
-func TestUpdateIndexUsesTheVaultsOwnOpenedVault(t *testing.T) {
-	vaults, target := makeOpenVaults(t)
-	v := target[0]
-
-	if err := vaults.IndexVault(t.Context(), v); err != nil {
-		t.Fatal(err)
-	}
-	if err := vaults.UpdateIndex(t.Context(), v, []string{"samples/Words.md"}); err != nil {
-		t.Fatal(err)
-	}
-	if vaults.OpenedCount() != 1 {
-		t.Errorf("updating and walking opened the vault %d times", vaults.OpenedCount())
 	}
 }
 
@@ -87,14 +57,17 @@ func getOpenVaultsSamples() map[string]string {
 	}
 }
 
-func makeOpenVaults(t *testing.T) (*vault.OpenVaults[*Index], []domain.Vault) {
+func makeOpenVaults(t *testing.T) (*indexing.OpenVaults[*Index], []domain.Vault, *atomic.Int32) {
 	t.Helper()
 
 	state := t.TempDir()
-	cfg := NewConfig(Config{
-		Paths: Paths{IndexPath: filepath.Join(state, "index.db"), RegistryPath: filepath.Join(state, "vaults.json")},
-	})
-	db, err := openIndex(vaultOf(cfg), t.Context())
+	cfg := NewTestInstallation(Config{
+		Paths: Paths{
+			IndexPath:    filepath.Join(state, "index.db"),
+			RegistryPath: filepath.Join(state, "vaults.json"),
+		},
+	}, nil)
+	db, err := openIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,19 +77,24 @@ func makeOpenVaults(t *testing.T) (*vault.OpenVaults[*Index], []domain.Vault) {
 		{ID: "one", Name: "One", Path: makeSampleVault(t, cfg)},
 		{ID: "two", Name: "Two", Path: makeSampleVault(t, cfg)},
 	}
-	vaults := &vault.OpenVaults[*Index]{
-		Opener: func(i *Index) *vault.VaultOpener { return vaultOpener(vaultOf(cfg), i) }, Index: db,
+	var openings atomic.Int32
+	vaults := &indexing.OpenVaults[*Index]{
+		CreateOpener: func(i *Index) *indexing.VaultOpener {
+			openings.Add(1)
+			return createVaultOpener(cfg.buildVaultWiring(), i)
+		},
+		Index:       db,
 		RecordVault: func(domain.Vault) {}, Out: io.Discard,
 	}
 	t.Cleanup(vaults.CloseAndWait)
-	return vaults, target
+	return vaults, target, &openings
 }
 
-func makeSampleVault(t *testing.T, cfg Config) string {
+func makeSampleVault(t *testing.T, cfg TestInstallation) string {
 	t.Helper()
 
 	root := t.TempDir()
-	if _, err := vaultIdentity(vaultOf(cfg)).EnsureIdentity(root, testsupport.GetEpoch()); err != nil {
+	if _, err := createVaultIdentity(cfg.buildVaultWiring().Options).EnsureIdentity(root, testsupport.GetEpoch()); err != nil {
 		t.Fatal(err)
 	}
 	for name, body := range getOpenVaultsSamples() {

@@ -1,12 +1,12 @@
 /**
  * Pure projections of a floor state into the words and numbers the panel draws.
  */
+import { formatErrorMessage } from '@numen/plugin-sdk'
 import { SLIDER_MAX, SLIDER_MIN, WORDS } from '../lib/words'
 import { FLOOR_SOURCE } from './codes'
 import type { FloorSource } from '../api/relevance'
 import type { FloorCalibration, FloorState } from './types'
-import type { Caught } from '@numen/plugin-sdk'
-
+import { formatCalibrationSummary } from './calibrationSummary'
 export function formatFloor(value: number): string {
   return value.toFixed(2)
 }
@@ -26,15 +26,6 @@ export function getSourceLabel(source: FloorSource): string {
 
 export function formatNoise(calibration: FloorCalibration): string {
   return `median ${formatFloor(calibration.median)} · spread ${formatFloor(calibration.spread)}`
-}
-
-function formatDate(seconds: number): string {
-  return new Date(Number(seconds) * 1000).toISOString().slice(0, 10)
-}
-
-export function formatCalibrationSummary(calibration: FloorCalibration): string {
-  const when = formatDate(calibration.calibratedAt)
-  return `${calibration.queryCount} titles × ${calibration.passageCount} passages · calibrated ${when}`
 }
 
 /** The line under the noise histogram: what was measured, or why nothing was. */
@@ -80,6 +71,6 @@ export function describeProbe(bestSimilarity: number, doesPass: boolean): string
   return `Best match ${formatFloor(bestSimilarity)} — ${verdict}`
 }
 
-export function getErrorMessage(error: Caught): string {
-  return error instanceof Error ? error.message : String(error)
+export function getErrorMessage(error: unknown): string {
+  return formatErrorMessage(error)
 }

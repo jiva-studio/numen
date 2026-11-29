@@ -6,7 +6,7 @@
  * with its syntax coloured.
  */
 import { browserClock, doc } from '@numen/ui'
-import { history, historyKeymap, defaultKeymap, indentLess, indentMore } from '@codemirror/commands'
+import { history, historyKeymap, defaultKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
 import { bracketMatching, indentUnit, syntaxHighlighting, syntaxTree } from '@codemirror/language'
 import {
@@ -15,7 +15,6 @@ import {
   Compartment,
   EditorState,
   RangeSet,
-  StateEffect,
   StateField,
 } from '@codemirror/state'
 import {
@@ -24,13 +23,16 @@ import {
   GutterMarker,
   drawSelection,
   gutterLineClass,
+  highlightActiveLine,
   keymap,
   lineNumberWidgetMarker,
   lineNumbers,
   placeholder,
   rectangularSelection,
 } from '@codemirror/view'
-import { follow } from '../lib/extensions/address'
+import { follow } from '../lib/extensions/follow'
+import { createPageTooltips } from './pageTooltips'
+import { escapeKeyBinding, restoreTabCapture, tabCapture, tabKeyBinding } from './tabCapture'
 import {
   pendingChange,
   changeMarks,
@@ -69,7 +71,7 @@ export interface Settings {
   readonly tabSize?: number | undefined
 }
 
-export const preview = (isOn: boolean): Extension =>
+export const createPreviewExtension = (isOn: boolean): Extension =>
   isOn ? [wholeLines, live, follow] : [sourceWikilinks]
 
 export const showChange = (change: EditorChange | null): Extension => pendingChange.of(change)
@@ -171,50 +173,12 @@ const saveKeyBinding: KeyBinding = {
   },
 }
 
-/**
- * Whether Tab belongs to the editor or to the page. It starts with the editor,
- * Escape releases it to the page, and keyboard input into the editor restores it, so
- * every visit starts the same way.
- */
-const setTabCapture = StateEffect.define<boolean>()
-
-const tabCapture = StateField.define<boolean>({
-  create: () => true,
-  update: (target, change) =>
-    change.effects.reduce((now, effect) => (effect.is(setTabCapture) ? effect.value : now), target),
-})
-
-const restoreTabCapture = EditorView.domEventHandlers({
-  focus: (_press, view) => {
-    if (!view.state.field(tabCapture)) view.dispatch({ effects: setTabCapture.of(true) })
-    return false
-  },
-})
-
-/** Tab indents while the editor holds it, and walks on once it does not. */
-export const tabKeyBinding: KeyBinding = {
-  key: 'Tab',
-  run: (view) => view.state.field(tabCapture) && indentMore(view),
-  shift: (view) => view.state.field(tabCapture) && indentLess(view),
-}
-
-/**
- * Escape hands Tab to the page and is passed on, so what else answers Escape
- * around the editor still answers it.
- */
-export const escapeKeyBinding: KeyBinding = {
-  key: 'Escape',
-  run: (view) => {
-    if (view.state.field(tabCapture)) view.dispatch({ effects: setTabCapture.of(false) })
-    return false
-  },
-}
-
 /** Markdown, which is what a document naming no language is written in. */
-export const prose = (): Extension => markdown({ extensions: GFM, codeLanguages: LANGUAGES })
+export const createProseExtension = (): Extension =>
+  markdown({ extensions: GFM, codeLanguages: LANGUAGES })
 
 /** One whole document of code: how it reads, and the face it is set in. */
-export const code = (support: Extension): Extension => [support, monospaced]
+export const createCodeExtension = (support: Extension): Extension => [support, monospaced]
 
 const getLayout = (settings: Settings): Extension[] => [
   wrapCompartment.of(getWrapExtension(settings.softWrap ?? true)),
@@ -231,20 +195,22 @@ const getAccessibility = (settings: Settings): Extension =>
 export const setup = (settings: Settings = {}): Extension => [
   history(),
   drawSelection(),
+  highlightActiveLine(),
   rectangularSelection(),
+  createPageTooltips(),
   bracketMatching({ renderMatch: renderBracketMatch }),
   ...getLayout(settings),
   tabCapture,
   restoreTabCapture,
   keymap.of([saveKeyBinding, escapeKeyBinding, ...defaultKeymap, ...historyKeymap, tabKeyBinding]),
-  languageCompartment.of(prose()),
+  languageCompartment.of(createProseExtension()),
   syntaxHighlighting(highlighting),
   theme,
   placeholder(settings.placeholder ?? ''),
   getAccessibility(settings),
   changeMarks,
   createPacePlugin(browserClock),
-  previewCompartment.of(preview(settings.isLivePreview ?? true)),
+  previewCompartment.of(createPreviewExtension(settings.isLivePreview ?? true)),
   editableCompartment.of(createEditableExtension(!settings.readonly)),
   changeCompartment.of(showChange(settings.change ?? null)),
   extensionsCompartment.of(settings.extensions ?? []),

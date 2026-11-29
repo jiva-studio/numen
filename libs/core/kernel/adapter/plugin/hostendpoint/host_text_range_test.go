@@ -6,9 +6,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
@@ -80,7 +80,7 @@ func TestRangedReadTextReturnsSegmentsOffsetsAndTextSize(t *testing.T) {
 		t.Errorf("a ranged read read %d pages, want none", texts.pages)
 	}
 	segments := res.Msg.GetSegments()
-	if res.Msg.GetError() != 0 || len(segments) != 2 || res.Msg.GetStart() != 120 || res.Msg.GetSize() != 4800 || res.Msg.GetNextCursor() != "" {
+	if res.Msg.GetError() != 0 || len(segments) != 2 || res.Msg.GetStart() != 120 || res.Msg.GetSize() != 4800 || res.Msg.GetNextPageToken() != "" {
 		t.Fatalf("the ranged read returned %v, want two segments from 120 of a text of 4800 bytes", res.Msg)
 	}
 	if segments[0].GetText() != "gray heron waits" || segments[0].GetHeading() != "Herons" || segments[0].GetSelector() != `{"page":2}` ||
@@ -117,7 +117,7 @@ func TestRangedReadTextOfVersionWithNoTextReturnsMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if res.Msg.GetError() != v1.TextErrorCode_TEXT_ERROR_CODE_MISSING || len(res.Msg.GetSegments()) != 0 {
+	if res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND || len(res.Msg.GetSegments()) != 0 {
 		t.Errorf("a ranged read of a version with no text returned %v, want MISSING", res.Msg)
 	}
 }

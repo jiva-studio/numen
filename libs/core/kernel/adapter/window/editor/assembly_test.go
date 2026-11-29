@@ -6,15 +6,23 @@ import (
 	"io"
 	"slices"
 
-	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/fitindex"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 
 	"path/filepath"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
+
 	indexnote "github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
+
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
+
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/clock"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
@@ -26,18 +34,17 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/indexport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/settingsport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/filetext"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+
 	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
+
 	themeusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/theme"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectors"
-	"github.com/jiva-studio/numen/libs/note/domain"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // derivedCoreFolder is the folder of a vault's store that holds the core's own files.
@@ -48,12 +55,12 @@ const derivedCoreFolder = "core"
 type readingParts struct {
 	indexPath          string
 	shouldRebuildIndex bool
-	texts              textdomain.Readers
+	texts              textport.Readers
 	chunks             *note.ChunkTokens
 	watches            *vaultwatch.Hub
 }
 
-func newReadingParts(indexPath string, shouldRebuildIndex bool, texts textdomain.Readers) readingParts {
+func newReadingParts(indexPath string, shouldRebuildIndex bool, texts textport.Readers) readingParts {
 	return readingParts{
 		indexPath:          indexPath,
 		shouldRebuildIndex: shouldRebuildIndex,
@@ -70,13 +77,13 @@ func (w readingParts) OpenIndex(ctx context.Context) (*testIndex, error) {
 		return nil, err
 	}
 	queries := db.NoteQueries()
-	target := &testIndex{closer: db, vectors: db, ledger: vault.NewLedger()}
+	target := &testIndex{closer: db, vectors: db.VectorIndex(), ledger: indexing.NewLedger()}
 	target.Stores.Vaults, target.Stores.Notes, target.Stores.Maintenance = db.Vaults(), db.Notes(), db.Maintenance()
 	target.NoteQueries.FileStats, target.NoteQueries.Headings, target.NoteQueries.Links = queries, queries, queries
-	target.NoteQueries.LinkBatches = queries
+	target.NoteQueries.LinkBatches = db.NoteQueryReads()
 	target.NoteQueries.NamedPaths, target.NoteQueries.NoteRefs, target.NoteQueries.NoteTypes = queries, queries, queries
 	target.NoteQueries.OpeningNote = queries
-	target.Chunks.Passages, target.Chunks.Nearest, target.Chunks.Progress = db.ChunkSearch(), db.ChunkSearch(), db.ChunkVectors()
+	target.Chunks.Lexical, target.Chunks.Nearest, target.Chunks.Progress = db.ChunkSearch(), db.ChunkSearch(), db.ChunkVectors()
 	target.Chunks.Vectors, target.Chunks.VectorQueries = db.Sources(), db.Sources()
 	target.Source.Sources, target.Source.SourceRecords, target.Source.SourceBacklog = db.Sources(), db.Sources(), db.Sources()
 	target.Source.RemovalLookup = db.Sources()
@@ -86,52 +93,52 @@ func (w readingParts) OpenIndex(ctx context.Context) (*testIndex, error) {
 // testIndex is the part of an open index the tests of the window read and write.
 type testIndex struct {
 	closer  io.Closer
-	vectors searchsourceport.VectorIndex
-	walks   vault.Walks
-	ledger  *vault.Ledger
+	vectors fitindex.VectorIndex
+	walks   indexing.Walks
+	ledger  *indexing.Ledger
 
 	Stores struct {
-		Vaults      vaultport.VaultRepository
+		Vaults      indexport.VaultRepository
 		Notes       noteport.NoteRepository
-		Maintenance indexport.IndexMaintenance
+		Maintenance indexing.IndexMaintenance
 	}
 	NoteQueries struct {
-		FileStats   noteport.FileStats
-		Headings    noteport.Headings
+		FileStats   indexing.FileStats
+		Headings    query.Headings
 		Links       noteport.LinkQueries
 		LinkBatches noteport.LinkBatches
-		NamedPaths  noteport.NamedPaths
+		NamedPaths  query.NamedPaths
 		NoteRefs    noteport.NoteRefs
 		NoteTypes   noteport.NoteTypes
-		OpeningNote noteport.OpeningNote
+		OpeningNote query.OpeningNote
 	}
 	Chunks struct {
-		Passages      sourceport.PassageQueries
-		Nearest       sourceport.NearestQueries
-		Progress      indexport.IndexProgress
-		Vectors       searchsourceport.VectorRepository
-		VectorQueries searchsourceport.VectorQueries
+		Lexical       search.LexicalQueries
+		Nearest       search.NearestQueries
+		Progress      indexing.IndexProgress
+		Vectors       embedchunks.VectorRepository
+		VectorQueries embedchunks.VectorQueries
 	}
 	Source struct {
 		Sources       sourceport.SourceRepository
-		SourceRecords sourceport.SourceRecords
-		SourceBacklog sourceport.SourceBacklog
-		RemovalLookup sourceport.RemovalLookup
+		SourceRecords indexing.SourceRecords
+		SourceBacklog indexing.SourceBacklog
+		RemovalLookup indexing.RemovalLookup
 	}
 }
 
 func (i *testIndex) Close() error { return i.closer.Close() }
 
-func (i *testIndex) Walks() *vault.Walks { return &i.walks }
+func (i *testIndex) Walks() *indexing.Walks { return &i.walks }
 
-func (i *testIndex) Ledger() *vault.Ledger { return i.ledger }
+func (i *testIndex) Ledger() *indexing.Ledger { return i.ledger }
 
-func (i *testIndex) VectorIndex() searchsourceport.VectorIndex { return i.vectors }
+func (i *testIndex) VectorIndex() fitindex.VectorIndex { return i.vectors }
 
 func (w readingParts) GetVaultReaders() vaultport.VaultReaders { return vaultreader.Readers{} }
 
 // GetVaultWatcher monitors vaults for external filesystem changes.
-func (w readingParts) GetVaultWatcher() vaultport.VaultWatcher {
+func (w readingParts) GetVaultWatcher() indexing.VaultWatcher {
 	return vaultwatch.Watcher{Hub: w.watches.GetShared()}
 }
 
@@ -139,26 +146,29 @@ func (w readingParts) cutNotes() chunking.CutNotes {
 	return chunking.NewCutNotes(w.chunks.Get())
 }
 
-func (w readingParts) setNoteCut(scan *vault.Scan) {
+func (w readingParts) setNoteCut(scan *indexing.Scan) {
 	scan.Cut = w.cutNotes()
 	scan.ShouldRecut = w.chunks.Get() > 0
 }
 
-func (w readingParts) scan(db *testIndex, rebuild bool) vault.Scan {
-	scan := vault.NewScan(w.GetVaultReaders(), db.Stores.Vaults, db.Stores.Notes, db.NoteQueries.FileStats, db.Stores.Maintenance, db.Source.SourceBacklog)
+func (w readingParts) scan(db *testIndex, rebuild bool) indexing.Scan {
+	scan := indexing.NewScan(w.GetVaultReaders(), db.Stores.Vaults, db.Stores.Notes, db.NoteQueries.FileStats, db.Stores.Maintenance, db.Source.SourceBacklog)
 	w.setNoteCut(&scan)
 	scan.Walks = db.Walks()
-	scan.ShouldRebuildIndex = rebuild
-	return scan
+	return scan.SetRebuild(rebuild)
 }
 
 // GetRefresh brings named notes up to date in the index, over the notes of the cache.
-func (w readingParts) GetRefresh(db *testIndex) vault.Refresh {
+func (w readingParts) GetRefresh(db *testIndex) indexing.Refresh {
 	return w.makeRefresh(db, db.Stores.Notes)
 }
 
-func (w readingParts) makeRefresh(db *testIndex, notes noteport.NoteRepository) vault.Refresh {
-	refresh := vault.NewRefresh(w.GetVaultReaders(), db.Stores.Vaults, notes, db.Source.RemovalLookup, db.Source.Sources, clock.System{})
+func (w readingParts) makeRefresh(db *testIndex, notes noteport.NoteRepository) indexing.Refresh {
+	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
+		Readers: w.GetVaultReaders(), Vaults: db.Stores.Vaults, Notes: notes,
+		Queries: db.Source.RemovalLookup, Sources: db.Source.Sources, Now: clock.System{},
+		Ledger: indexing.NewLedger(),
+	})
 	refresh.Cut = w.cutNotes()
 	refresh.Ledger = db.Ledger()
 	return refresh
@@ -166,21 +176,20 @@ func (w readingParts) makeRefresh(db *testIndex, notes noteport.NoteRepository) 
 
 // OpenVaultWith is how a vault is opened over the readers and the watcher given.
 func (w readingParts) OpenVaultWith(
-	db *testIndex, walkCountingReaders vaultport.VaultReaders, watcher vaultport.VaultWatcher,
-) *vault.VaultOpener {
-	scan := vault.NewScan(walkCountingReaders, db.Stores.Vaults, db.Stores.Notes, db.NoteQueries.FileStats, db.Stores.Maintenance, db.Source.SourceBacklog)
+	db *testIndex, walkCountingReaders vaultport.VaultReaders, watcher indexing.VaultWatcher,
+) *indexing.VaultOpener {
+	scan := indexing.NewScan(walkCountingReaders, db.Stores.Vaults, db.Stores.Notes, db.NoteQueries.FileStats, db.Stores.Maintenance, db.Source.SourceBacklog)
 	w.setNoteCut(&scan)
 	scan.Walks = db.Walks()
-	buffered := &indexnote.Buffered{NoteRepository: db.Stores.Notes}
-	return vault.ConfigureVaultOpener(watcher, scan, buffered, w.makeRefresh(db, buffered))
+	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Stores.Notes}
+	return indexing.ConfigureVaultOpener(watcher, scan, buffered, w.makeRefresh(db, buffered))
 }
 
 // ReadWholeVault reads the notes, cuts the file texts and makes the vectors of a vault.
 func (w readingParts) ReadWholeVault(
 	ctx context.Context, db *testIndex, embedder searchsourceport.Source, v domain.Vault, rebuild bool,
 ) (indexing.ReadWholeVault, error) {
-	fit := vectors.NewFitIndex(db.VectorIndex(), nil)
-	fit.ShouldRebuildIndex = rebuild
+	fit := fitindex.New(db.VectorIndex(), nil, rebuild)
 	if err := fit.Execute(ctx, embedder); err != nil {
 		return indexing.ReadWholeVault{}, err
 	}
@@ -199,20 +208,21 @@ func (w readingParts) ReadWholeVault(
 		}
 		return nil
 	}
-	texts := filetext.NewHandlingIndex(filetext.NewIndex(w.GetVaultReaders(), db.Source.Sources, db.Source.SourceRecords, db.Source.SourceBacklog, db.Source.RemovalLookup, w.texts), nil, readNote)
 	cutter := w.cutNotes()
-	texts.Sizes = cutter.Sizes
-	texts.Legibility = cutter.Legibility
-	texts.ShouldRebuildIndex = rebuild
+	base := indexing.NewIndex(indexing.IndexDeps{
+		Readers: w.GetVaultReaders(), Sources: db.Source.Sources, Records: db.Source.SourceRecords, Backlog: db.Source.SourceBacklog, Lookup: db.Source.RemovalLookup,
+		Texts: w.texts, Sizes: cutter.Sizes, Legibility: cutter.Legibility, ShouldRebuildIndex: rebuild,
+	})
+	texts := indexing.NewHandlingIndex(base, nil, readNote)
 	store, err := derivedfile.OpenDerived(v.Path, vaultconfig.Options{}, derivedCoreFolder)
 	if err != nil {
 		return indexing.ReadWholeVault{}, err
 	}
-	embed := vectors.NewEmbed(w.GetVaultReaders(), db.Chunks.VectorQueries, db.Chunks.Vectors)
-	embed.Claim = store.NewIndexClaim(derivedCoreFolder + "/indexing")
-	embed.Texts = w.texts
-	embed.Source = embedder
-	return indexing.NewReadWholeVault(w.scan(db, rebuild), texts, embed), nil
+	if embedder == nil {
+		embedder = none.SearchSource{}
+	}
+	embed := embedchunks.NewEmbed(w.GetVaultReaders(), db.Chunks.VectorQueries, db.Chunks.Vectors, store.NewIndexClaim(derivedCoreFolder+"/indexing"), w.texts, embedder)
+	return indexing.NewReadWholeVault(w.scan(db, rebuild), texts, embed.EmbedWithProgress), nil
 }
 
 func openThemes(registryPath string, interfaceScale, textScale float64, say func(string)) (*theme.Service, error) {
@@ -229,7 +239,7 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 		return nil, false
 	}
 	registries := func(name string) ([]string, bool) {
-		if name != settingsadapter.RegistryThemes {
+		if name != settingsdomain.RegistryThemes {
 			return nil, false
 		}
 		var names []string
@@ -240,13 +250,13 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 	}
 	store := settingsadapter.NewStore(settingsadapter.NewFiles(), getPath, declarations, registries)
 	list := settingsusecase.NewListSettingValues(
-		settingsadapter.JSONCodec{}, store, settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, nil,
+		settingsadapter.JSONCodec{}, store, settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, none.PluginInfos{},
 	)
 	feed := settingevents.Feed{
 		Events:  settingevents.New(),
 		GetPath: getPath,
 		Read:    list.Execute,
-		Initial: func() settingsdomain.Values {
+		GetInitial: func() settingsdomain.Values {
 			values, err := list.ListDefaults()
 			if err != nil {
 				return settingsdomain.Values{}
@@ -256,9 +266,8 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 		Report: func(error) {},
 		Hub:    hub.GetShared(),
 	}
-	var noPlugins settingsport.PluginSettings
 	check := settingsusecase.NewCheckSettings(
-		settingsadapter.JSONCodec{}, settingsadapter.NewValidator(declarations, registries), noPlugins,
+		settingsadapter.JSONCodec{}, declarations, registries, none.PluginSettings{},
 	)
 	write := settingsusecase.NewWriteSettings(check, store, feed)
 
@@ -275,6 +284,6 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 			themeusecase.Bounds{Min: textBounds.Min, Max: textBounds.Max}),
 		themeusecase.NewReadTheme(sources),
 		themeusecase.NewWriteAppearance(sources, appearance, appearance, scales),
-		themeusecase.NewWatchThemes(sources, files, 0),
+		themeusecase.NewWatchThemes(sources, files, 0, nil),
 	), err
 }

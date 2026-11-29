@@ -6,7 +6,7 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive } from 'vue'
 import type { Selector } from '@numen/plugin-sdk'
 import RecordingTab from './RecordingTab.vue'
-import { createPlayer, createRecordings, flush } from '../model/fakes'
+import { createPlayer, createRecordings, flush } from '../testing/fakes'
 
 vi.mock('@numen/ui', async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -42,7 +42,7 @@ describe('the place a recording tab reports when it opens', () => {
     const { tab, savePlace, reportPlace } = mountTab({ t: [125.5, 130] })
     await flush()
 
-    expect(reportPlace).toHaveBeenCalledWith({ positionSeconds: 125.5 })
+    expect(reportPlace).toHaveBeenCalledWith(JSON.stringify({ positionSeconds: 125.5 }))
     expect(savePlace).not.toHaveBeenCalled()
     tab.unmount()
   })

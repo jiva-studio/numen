@@ -9,14 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
-
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/projection"
 )
 
 // A build without a cache computes the schedules from the answers at every
@@ -220,13 +221,13 @@ func TestMovingATargetWorksTheSchedulesOutAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	settings, err := s.presets.Read(t.Context(), s.vault, "Low.md")
+	settings, err := s.readPreset.Execute(t.Context(), s.vault, "Low.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	moved := settings.Settings
 	moved.Retention = 0.95
-	if _, err := s.presets.Save(t.Context(), s.vault, "Low.md", moved, domain.FileStat{}); err != nil {
+	if _, err := s.savePreset.Execute(t.Context(), s.vault, "Low.md", moved, domain.FileStat{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -326,8 +327,8 @@ func TestAVaultOfNoPresetsIsScheduledAsItWas(t *testing.T) {
 	// The same answers, worked out by the one scheduler and nothing else.
 	direct := flashcards.NewSchedules(
 		s.logs, review.NewFSRS(), getToday(),
-		flashcards.NewListReviewCards(s.env.Ports.Readers, nil, nil),
-		presets.New(presets.Config{Now: vaulttest.NewClock(), Day: getToday()}),
+		flashcards.NewListReviewCards(s.env.Ports.Readers, nil, cards.NewRead(s.env.Ports.Readers, nil)),
+		presets.NewOpenReads(presets.Config{Now: vaulttest.NewClock(), Day: getToday()}),
 	)
 	want, err := direct.Execute(t.Context(), s.vault)
 	if err != nil {
@@ -357,11 +358,11 @@ func TestSchedules_ReviewedAndProjectedCardShareDueDay(t *testing.T) {
 		"Term.md": term,
 		"Even.md": preset(fmt.Sprintf(
 			"new_a_day: 0\nreviews_a_day: 9999\nretention: 0.9\neven_load: true\nload: {%s: 0}\n",
-			review.DayName(fell.Weekday()))),
+			review.GetDayName(fell.Weekday()))),
 		"decks/Even.md": deckNaming([]string{"Even"}, 1, 0),
 	})
 	on := review.CardID{Card: cardID(0), Template: "Say it"}
-	read, err := s.presets.Read(t.Context(), s.vault, "Even.md")
+	read, err := s.readPreset.Execute(t.Context(), s.vault, "Even.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,8 +377,12 @@ func TestSchedules_ReviewedAndProjectedCardShareDueDay(t *testing.T) {
 
 	// The projection takes the card on from where the first answer left it, and
 	// its one day of review is the day that answer is given in.
-	run := projection.Simulation{By: delta, Day: getToday(), Cost: review.GetDefaultCost(), Days: 21}
-	projected, err := run.Run(t.Context(), when, read.Settings, first, 0)
+	by := flashcards.NewProjectionScheduler(delta, getToday())
+	run := projection.Simulation{
+		By: by, Rules: by, Day: getToday(),
+		Cost: flashcards.ConvertCostToProjection(review.GetDefaultCost()), Days: 21,
+	}
+	projected, err := run.Run(t.Context(), when, flashcards.ConvertPresetToSettings(read.Settings), flashcards.ConvertSchedulesToCards(first), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +436,7 @@ func TestACardFallingOnADayAtNoneOfTheLoadExistsOver(t *testing.T) {
 		"Term.md": term,
 		"Even.md": preset(fmt.Sprintf(
 			"new_a_day: 0\nreviews_a_day: 9999\nretention: 0.9\neven_load: false\nload: {%s: 0}\n",
-			review.DayName(fell.Weekday()))),
+			review.GetDayName(fell.Weekday()))),
 		"decks/Even.md": deckNaming([]string{"Even"}, 1, 0),
 	})
 	on := review.CardID{Card: cardID(0), Template: "Say it"}
@@ -470,7 +475,7 @@ func (m mockScheduler) Next(s review.Schedule, pos time.Time, _ review.Rating) r
 	s.Reps++
 	return s
 }
-func (m mockScheduler) Endings(s review.Schedule, pos time.Time) (good, again review.Schedule) {
+func (m mockScheduler) ComputeEndings(s review.Schedule, pos time.Time) (good, again review.Schedule) {
 	good = m.Next(s, pos, review.Good)
 	again = m.Next(s, pos, review.Again)
 	return good, again
@@ -489,8 +494,11 @@ func (m *mockAlgorithm) CreateScheduler(retention float64) review.Scheduler {
 
 func TestScheduleAlgorithmPluggable(t *testing.T) {
 	algo := &mockAlgorithm{}
-	flashcards.NewScenarios(flashcards.Config{
-		Scheduler: algo,
+	flashcards.NewUseCases(flashcards.Config{
+		Scheduler:     algo,
+		NewDeckWriter: func(flashcards.IndexUpdate) ports.DeckWriter { return nil },
+	}, func(flashcards.IndexUpdate, review.Day) (presets.UseCases, flashcards.OpenPresetReads) {
+		return presets.UseCases{}, presets.OpenReads{}
 	})
 
 	if len(algo.calledWith) == 0 {
@@ -667,9 +675,9 @@ func (b countingBy) Next(s review.Schedule, pos time.Time, r review.Rating) revi
 	return b.inner.Next(s, pos, r)
 }
 
-func (b countingBy) Endings(s review.Schedule, pos time.Time) (review.Schedule, review.Schedule) {
+func (b countingBy) ComputeEndings(s review.Schedule, pos time.Time) (review.Schedule, review.Schedule) {
 	b.on.Dated += 2
-	return b.inner.Endings(s, pos)
+	return b.inner.ComputeEndings(s, pos)
 }
 
 func (b countingBy) IsSpaced(s review.Schedule) bool { return b.inner.IsSpaced(s) }
@@ -705,10 +713,10 @@ func loadAt(tb testing.TB, now ports.Clock, cards, days, perDay int) loaded {
 		s.standings,
 		s.presets,
 	)
-	schedules.Cache = countingKept{inner: s.env.Ports.Schedules("reviewCards"), on: on}
+	schedules.Cache = countingKept{inner: s.env.Ports.GetScheduleStore("reviewCards"), on: on}
 	loadAnswers(tb, s, now.Now(), cards, days, perDay)
 	reviewUseCase := flashcards.NewCountReviews(logs, schedules, getToday(), now)
-	reviewUseCase.Cache = countingKept{inner: s.env.Ports.Schedules("days"), on: on}
+	reviewUseCase.Cache = countingKept{inner: s.env.Ports.GetScheduleStore("days"), on: on}
 	return loaded{
 		vaulted:   s,
 		on:        on,
@@ -778,7 +786,7 @@ func loadAnswers(tb testing.TB, s vaulted, now time.Time, cards, days, perDay in
 	if err != nil {
 		tb.Fatal(err)
 	}
-	log := flashcards.Log{Stores: s.logs}
+	log := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}}
 	y, m, d := getToday().GetDate(now).Date()
 	card := 0
 	for day := range days {
@@ -910,9 +918,9 @@ type lookups struct {
 	looks map[string]int
 }
 
-func (a lookups) GetLinks(ctx context.Context, vaultID domain.VaultID, from string) ([]domain.ResolvedLink, error) {
+func (a lookups) ListLinks(ctx context.Context, vaultID domain.VaultID, from string) ([]domain.ResolvedLink, error) {
 	a.looks[from]++
-	return a.LinkQueries.GetLinks(ctx, vaultID, from)
+	return a.LinkQueries.ListLinks(ctx, vaultID, from)
 }
 
 // Counting a vault reads it once: every deck is opened once and queried once
@@ -928,13 +936,11 @@ func TestCountingAVaultReadsItsDecksOnce(t *testing.T) {
 	})
 
 	reads := map[string]int{}
-	standings := flashcards.NewListReviewCards(
-		counting{VaultReaders: s.env.Ports.Readers, reads: reads},
-		s.notes, s.links,
-	)
+	counted := counting{VaultReaders: s.env.Ports.Readers, reads: reads}
+	standings := flashcards.NewListReviewCards(counted, s.notes, cards.NewRead(counted, s.links))
 
 	looks := map[string]int{}
-	deckPresets := presets.New(presets.Config{
+	deckPresets := presets.NewOpenReads(presets.Config{
 		Readers: s.env.Ports.Readers,
 		Writers: s.env.Ports.Writers,
 		Links:   lookups{LinkQueries: s.links, looks: looks},
@@ -972,7 +978,7 @@ func TestAPresetIsOpenedOncePerCall(t *testing.T) {
 	})
 
 	reads := map[string]int{}
-	deckPresets := presets.New(presets.Config{
+	deckPresets := presets.NewOpenReads(presets.Config{
 		Readers: counting{VaultReaders: s.env.Ports.Readers, reads: reads},
 		Writers: s.env.Ports.Writers,
 		Links:   s.links,

@@ -6,7 +6,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func coarseRows(t *testing.T, db *DB, vault domain.Vault, path string) (reached, small int) {
@@ -50,7 +50,7 @@ func embedFromKeptVectors(t *testing.T, db *DB, vault domain.Vault) int {
 		}
 		vectors = append(vectors, chunk.Vector{
 			Chunk: p.Chunk, Hash: hashes[i], Recipe: testRecipe,
-			Value: value, Coarse: vector.Coarse(vector.Dimensions(value)),
+			Value: value, Coarse: vector.QuantizeCoarse(vector.ReadDimensions(value)),
 		})
 	}
 	if err := db.Chunks().SaveVectors(ctx, vectors); err != nil {

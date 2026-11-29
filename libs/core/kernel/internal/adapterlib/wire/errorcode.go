@@ -6,10 +6,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 )
@@ -54,6 +54,10 @@ func GetErrorCode(err error) (v1.ErrorCode, bool) {
 		errors.Is(err, edit.ErrUnterminated),
 		errors.Is(err, edit.ErrAnchored):
 		return v1.ErrorCode_ERROR_CODE_UNREADABLE, true
+	case errors.Is(err, vaultdomain.ErrFileAbsent):
+		return v1.ErrorCode_ERROR_CODE_FILE_ABSENT, true
+	case errors.Is(err, vaultdomain.ErrReadOnly):
+		return v1.ErrorCode_ERROR_CODE_READ_ONLY, true
 	case errors.Is(err, edit.ErrBodyUnwritable):
 		return v1.ErrorCode_ERROR_CODE_BODY_UNWRITABLE, true
 	case errors.Is(err, edit.ErrNotANote):

@@ -6,8 +6,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/contenttypes"
-	"github.com/jiva-studio/numen/libs/note/domain"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
@@ -22,10 +22,11 @@ var (
 // Registry answers which plugins the host knows and which of them are enabled. In safe mode it
 // knows none.
 type Registry struct {
-	set     *PluginSet
-	mode    safeModeReader
-	sups    *supervision.Supervisors
-	readers *contenttypes.Lookup
+	set      *PluginSet
+	mode     safeModeReader
+	sups     *supervision.Supervisors
+	readers  *contenttypes.Lookup
+	getTools func(pluginID string) []plugindomain.ContributionItem
 }
 
 // safeModeReader reports whether the host runs in safe mode.
@@ -39,16 +40,17 @@ type RegistryDeps struct {
 	Mode        safeModeReader
 	Supervisors *supervision.Supervisors
 	Readers     *contenttypes.Lookup
+	GetTools    func(pluginID string) []plugindomain.ContributionItem
 }
 
 // NewRegistry creates the registry over the set of plugins.
 func NewRegistry(d RegistryDeps) *Registry {
-	return &Registry{set: d.Set, mode: d.Mode, sups: d.Supervisors, readers: d.Readers}
+	return &Registry{set: d.Set, mode: d.Mode, sups: d.Supervisors, readers: d.Readers, getTools: d.GetTools}
 }
 
-// GetPlugins returns all discovered plugins registered with the host, in the order of their ids.
-func (r *Registry) GetPlugins() []manifest.Discovered {
-	v, release := r.set.view()
+// ListPlugins returns all discovered plugins registered with the host, in the order of their ids.
+func (r *Registry) ListPlugins() []manifest.DiscoveredPlugin {
+	v, release := r.set.getView()
 	defer release()
 	if r.mode.IsSafeMode() {
 		return nil
@@ -57,22 +59,31 @@ func (r *Registry) GetPlugins() []manifest.Discovered {
 }
 
 // GetPlugin retrieves a single enabled plugin by its unique identifier.
-func (r *Registry) GetPlugin(id string) (manifest.Discovered, bool) {
-	v, release := r.set.view()
+func (r *Registry) GetPlugin(id string) (manifest.DiscoveredPlugin, bool) {
+	v, release := r.set.getView()
 	defer release()
 	if r.mode.IsSafeMode() {
-		return manifest.Discovered{}, false
+		return manifest.DiscoveredPlugin{}, false
 	}
 	p, ok := v.get(id)
 	if !ok || !v.isEnabled(id) {
-		return manifest.Discovered{}, false
+		return manifest.DiscoveredPlugin{}, false
 	}
 	return p, true
 }
 
+// FindModelDependency returns the model that the manifest of an enabled plugin declares under id.
+func (r *Registry) FindModelDependency(pluginID, id string) (manifest.DependencyRequirement, bool) {
+	p, ok := r.GetPlugin(pluginID)
+	if !ok {
+		return manifest.DependencyRequirement{}, false
+	}
+	return p.Manifest.FindModelDependency(id)
+}
+
 // IsPluginEnabled reports whether the settings of the plugin leave it enabled.
 func (r *Registry) IsPluginEnabled(pluginID string) bool {
-	v, release := r.set.view()
+	v, release := r.set.getView()
 	defer release()
 	return v.isEnabled(pluginID)
 }
@@ -81,8 +92,8 @@ func (r *Registry) IsPluginEnabled(pluginID string) bool {
 // capability. Where none is enabled, the error is a *plugin.UnavailableError: Disabled when a
 // plugin declares it and it is switched off or the host is in safe mode, NotInstalled when
 // none declares it.
-func (r *Registry) ResolveCapability(capability string) (manifest.Discovered, error) {
-	v, release := r.set.view()
+func (r *Registry) ResolveCapability(capability string) (manifest.DiscoveredPlugin, error) {
+	v, release := r.set.getView()
 	defer release()
 
 	isSafe := r.mode.IsSafeMode()
@@ -101,27 +112,27 @@ func (r *Registry) ResolveCapability(capability string) (manifest.Discovered, er
 	if isSafe {
 		missing.Err = ErrSafeModeActive
 	}
-	return manifest.Discovered{}, missing
+	return manifest.DiscoveredPlugin{}, missing
 }
 
 // ResolveService finds the enabled plugin with the lowest id among those that serve the service to
 // the windows.
-func (r *Registry) ResolveService(service string) (manifest.Discovered, bool) {
-	v, release := r.set.view()
+func (r *Registry) ResolveService(service string) (manifest.DiscoveredPlugin, bool) {
+	v, release := r.set.getView()
 	defer release()
 	for _, p := range v.enabled() {
 		if p.Manifest.HasService(service) {
 			return p, true
 		}
 	}
-	return manifest.Discovered{}, false
+	return manifest.DiscoveredPlugin{}, false
 }
 
 // ResolveNoteProfile returns how the index stores the notes of a type, as
 // defined by the enabled plugin with the lowest id among those declaring the
 // type.
 func (r *Registry) ResolveNoteProfile(noteType domain.NoteType) (domain.NoteProfile, bool) {
-	v, release := r.set.view()
+	v, release := r.set.getView()
 	defer release()
 	for _, p := range v.enabled() {
 		if declared, found := p.Manifest.GetNoteType(string(noteType)); found {
@@ -131,7 +142,7 @@ func (r *Registry) ResolveNoteProfile(noteType domain.NoteType) (domain.NoteProf
 	return domain.NoteProfile{}, false
 }
 
-func (r *Registry) FindPluginByCapability(capability string) (manifest.Discovered, bool) {
+func (r *Registry) FindPluginByCapability(capability string) (manifest.DiscoveredPlugin, bool) {
 	p, err := r.ResolveCapability(capability)
 	return p, err == nil
 }

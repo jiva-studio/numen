@@ -2,8 +2,6 @@ package sourcebridge_test
 
 import (
 	"context"
-	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,10 +11,12 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
+
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
@@ -37,10 +37,10 @@ type configurable struct {
 func (configurable) Configure(
 	_ context.Context, _ *connect.Request[v1.ConfigureRequest],
 ) (*connect.Response[v1.ConfigureResponse], error) {
-	return connect.NewResponse(&v1.ConfigureResponse{Success: true}), nil
+	return connect.NewResponse(&v1.ConfigureResponse{}), nil
 }
 
-func openConfigurableEmbedder(t *testing.T) (*container.PluginRoles, *sourcebridge.Source, *mockSourceServer, *atomic.Int32) {
+func openConfigurableEmbedder(t *testing.T) (*pluginhost.Host, *sourcebridge.Source, *mockSourceServer, *atomic.Int32) {
 	t.Helper()
 	mock := &mockSourceServer{}
 	mock.chunkTokens.Store(256)
@@ -54,11 +54,11 @@ func openConfigurableEmbedder(t *testing.T) (*container.PluginRoles, *sourcebrid
 	t.Cleanup(func() { testsupport.Close(t, bridge) })
 
 	var announced atomic.Int32
-	bridge.OnDescriptionChange(func() { announced.Add(1) })
+	bridge.WatchDescription(func() { announced.Add(1) })
 	return host, bridge, mock, &announced
 }
 
-func startConfigurableSource(t *testing.T, mock *mockSourceServer) *container.PluginRoles {
+func startConfigurableSource(t *testing.T, mock *mockSourceServer) *pluginhost.Host {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewPluginLifecycleServiceHandler(configurable{}))
@@ -79,12 +79,12 @@ func startConfigurableSource(t *testing.T, mock *mockSourceServer) *container.Pl
 			t.Fatal(err)
 		}
 	}
-	host := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor", root)
-	if err := host.Discovery.Discover(); err != nil {
+	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", root)
+	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
 	cmd := wiretest.StartSleepProcess(t)
-	host.Processes.SetLauncher(func(_ context.Context, _ manifest.Discovered, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		return cmd.Process, wiretest.GetReadyOutput(port), nil
 	})
 	return host

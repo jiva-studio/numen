@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Vectors answers which chunks lack a vector, how far the embedding has come, which vectors exist already and what
@@ -36,11 +36,11 @@ type Cursor struct {
 
 // GetUnembeddedChunks is the small chunks of a vault with no vector from the
 // model in use, ordered so recently modified sources are embedded first.
-func (q *Vectors) GetUnembeddedChunks(ctx context.Context, vaultID domain.VaultID, recipe string, after Cursor, limit int) (_ []Passage, err error) {
+func (q *Vectors) GetUnembeddedChunks(ctx context.Context, vaultID domain.VaultID, recipe string, after Cursor, limit int) (_ []Record, err error) {
 	if limit <= 0 {
 		return nil, fmt.Errorf("a batch needs a positive limit, got %d", limit)
 	}
-	vault, err := vaultRow(ctx, q.db, vaultID)
+	vault, err := getVaultRow(ctx, q.db, vaultID)
 	if errors.Is(err, errNoVault) {
 		return nil, nil
 	}
@@ -52,7 +52,7 @@ func (q *Vectors) GetUnembeddedChunks(ctx context.Context, vaultID domain.VaultI
 		after.MTime = math.MaxInt64
 		after.Source = math.MaxInt64
 	}
-	ctx, err = sqlwrite.Uninterrupted(ctx)
+	ctx, err = sqlwrite.DetachCancel(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -62,9 +62,9 @@ func (q *Vectors) GetUnembeddedChunks(ctx context.Context, vaultID domain.VaultI
 	}
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 
-	var out []Passage
+	var out []Record
 	for rows.Next() {
-		var p Passage
+		var p Record
 		if err := rows.Scan(&p.Chunk, &p.Path, &p.Producer, &p.ContentHash, &p.Start, &p.Length, &p.Location, &p.Parent, &p.ChunkHash, &p.MTime, &p.Source); err != nil {
 			return nil, err
 		}
@@ -79,14 +79,14 @@ func (q *Vectors) GetUnembeddedChunks(ctx context.Context, vaultID domain.VaultI
 //
 // An unknown vault has no chunks and no remaining work.
 func (q *Vectors) GetProgress(ctx context.Context, vaultID domain.VaultID, recipe string) (target, embedded int64, err error) {
-	vault, err := vaultRow(ctx, q.db, vaultID)
+	vault, err := getVaultRow(ctx, q.db, vaultID)
 	if errors.Is(err, errNoVault) {
 		return 0, 0, nil
 	}
 	if err != nil {
 		return 0, 0, err
 	}
-	ctx, err = sqlwrite.Uninterrupted(ctx)
+	ctx, err = sqlwrite.DetachCancel(ctx)
 	if err != nil {
 		return 0, 0, err
 	}

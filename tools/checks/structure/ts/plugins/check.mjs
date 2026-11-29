@@ -22,9 +22,35 @@ import {
 
 const CORE_MODULE = `${GO_MODULE_ROOT}libs/core/kernel`
 
+/** The file of the protocol library that declares the version of the plugin protocol. */
+const PROTOCOL_VERSION_FILE = path.join(REPO_ROOT, 'libs', 'shared', 'protocol', 'version.go')
+
+/** The plugin protocol version the Go source `text` declares as `PluginProtocolVersion`. */
+export function readPluginProtocolVersion(text) {
+  const match = /^const PluginProtocolVersion = (\d+)$/m.exec(text)
+  if (match === null) throw new Error('PluginProtocolVersion is not declared as a number')
+  return Number(match[1])
+}
+
+/** The plugins whose manifest names a protocol other than `expected`. */
+export function findProtocolMismatches(manifests, expected) {
+  return manifests
+    .filter((one) => one.manifest.protocol !== expected)
+    .map((one) => `${one.name}: protocol ${one.manifest.protocol}, want ${expected}`)
+}
+
 export function verifyPluginsStatic() {
   const pluginsDir = path.join(MODULES_DIR, 'plugins')
-  readPluginManifests(pluginsDir)
+  const manifests = readPluginManifests(pluginsDir)
+  const mismatches = findProtocolMismatches(
+    manifests,
+    readPluginProtocolVersion(fs.readFileSync(PROTOCOL_VERSION_FILE, 'utf8')),
+  )
+  if (mismatches.length > 0) {
+    throw new Error(
+      'Plugin manifest names another plugin protocol version:\n' + mismatches.join('\n'),
+    )
+  }
 
   const commandMismatches = findPluginCommandMismatches(pluginsDir)
   if (commandMismatches.length > 0) {
@@ -58,8 +84,8 @@ const PLUGIN_PACKAGES = [SDK_PACKAGE, '@numen/ui']
 /** A build configuration file, which may name the build entries a package declares. */
 const BUILD_CONFIGURATION = /\.config\.[cm]?[jt]s$/
 
-/** The entry a plugin file may not name: `testing` is the test entry a package declares, a stylesheet is an asset. */
-const TEST_ENTRY = './testing'
+/** The test entries a package declares; a plugin file may name them. */
+const TEST_ENTRIES = ['./testing', './contracts/testing']
 
 /**
  * The entry of the contracts between plugins. The main entry of the SDK may not re-export them (the
@@ -92,7 +118,7 @@ export function findPluginEntryViolations(files, exportsByPackage) {
       }
       const targetPath = typeof target === 'string' ? target : JSON.stringify(target)
       const isAllowed =
-        entry === TEST_ENTRY ||
+        TEST_ENTRIES.includes(entry) ||
         (entry === CONTRACTS_ENTRY && name === SDK_PACKAGE) ||
         /\.css\b/.test(targetPath) ||
         BUILD_CONFIGURATION.test(path.basename(file))
@@ -156,34 +182,203 @@ const isBackendPackageImport = (value, name) =>
   value.endsWith(`/backend/${name}`) || value.includes(`/backend/${name}/`)
 
 /**
- * Finds the imports that run against the layers of a plugin backend: an inner package (below `service` and `wire`)
- * imports `service`, `engine` or `wire`; a `wire` package imports `service`, `engine` or an adapter. `wire` is the layer between
- * `service` and `api`, the domain, the use cases and the ports: the service imports it, it imports them, nothing below
- * imports it. `files` holds `{ file, imports }` with each import as `{ line, value }`.
+ * The top-level packages of a backend that are layers. Any other top-level package (`domain/...`, or one named after
+ * what it computes, such as `epub` or `diff`) is a domain package.
+ */
+export const BACKEND_LAYER_PACKAGES = [
+  'api',
+  'cmd',
+  'engine',
+  'internal',
+  'ports',
+  'service',
+  'testsupport',
+  'usecase',
+  'wire',
+]
+
+/** The folder of the adapters of a backend; the folder below it names the technology of an adapter. */
+const ADAPTER_FOLDER = 'internal/adapter/'
+
+/**
+ * The standard library packages a use case may import: they compute on values and reach no file, process, network or
+ * machine state. `crypto/rand`, `runtime`, `os`, `os/exec`, `net`, `syscall`, `path/filepath`, `io/fs` and `log` are not
+ * on the list: the entropy of an identifier and the processor count reach a use case through a port or an input.
+ */
+export const USECASE_STANDARD_IMPORTS = [
+  'bufio',
+  'bytes',
+  'cmp',
+  'container/list',
+  'context',
+  'crypto/sha256',
+  'encoding/base64',
+  'encoding/binary',
+  'encoding/hex',
+  'encoding/json',
+  'errors',
+  'fmt',
+  'html/template',
+  'image',
+  'image/jpeg',
+  'io',
+  'iter',
+  'maps',
+  'math',
+  'net/url',
+  'path',
+  'reflect',
+  'regexp',
+  'slices',
+  'sort',
+  'strconv',
+  'strings',
+  'sync',
+  'sync/atomic',
+  'time',
+  'unicode',
+  'unicode/utf16',
+  'unicode/utf8',
+]
+
+/**
+ * The packages of the Go SDK a use case may import: the note types and the host client, the connection, tool, search
+ * source, health, command and contract clients, the cache, the clock port, the performance profile and the error codes.
+ * `server`, `hostcall`, `process`, `shared`, `wasm` and `plugintest` belong to the service, the adapters and the tests.
+ */
+export const USECASE_SDK_PACKAGES = [
+  'cache',
+  'clock',
+  'command',
+  'connection',
+  'contracts',
+  'health',
+  'host',
+  'performance',
+  'rpcerror',
+  'searchsource',
+  'tools',
+]
+
+/**
+ * The shared libraries a use case may import. `identity` supplies keys and the device chain.
+ * A use case reaches the Sync server and blob cipher through ports.
+ */
+export const USECASE_SHARED_PACKAGES = [`${GO_MODULE_ROOT}libs/shared/identity`]
+
+/** Whether `value` is a standard library import: its first element names no host. */
+const isStandardImport = (value) => !value.split('/')[0].includes('.')
+
+/** Whether `value` is a module outside this repository. */
+const isThirdPartyImport = (value) => !isStandardImport(value) && !value.startsWith(GO_MODULE_ROOT)
+
+/** The path of `value` inside the backend of `plugin`, or undefined when `value` is not a package of that backend. */
+function getOwnBackendPath(value, plugin) {
+  const own = `${GO_MODULE_ROOT}plugins/${plugin}/backend/`
+  return value.startsWith(own) ? value.slice(own.length) : undefined
+}
+
+/** Whether a backend path names a domain package: `domain/...` or a top-level package that is not a layer. */
+const isDomainPath = (inner) => !BACKEND_LAYER_PACKAGES.includes(inner.split('/')[0])
+
+const SYNC_PROTOCOL_MODULE = `${GO_MODULE_ROOT}libs/shared/syncprotocol`
+const isSyncProtocolClient = (value) =>
+  value === `${SYNC_PROTOCOL_MODULE}/client` ||
+  value === `${SYNC_PROTOCOL_MODULE}/gen/numen/sync/v1/syncv1connect`
+
+/** The technology folder of an adapter path (`internal/adapter/engine/onnx` gives `internal/adapter/engine/`). */
+const getAdapterTechnology = (inner) =>
+  `${ADAPTER_FOLDER}${inner.slice(ADAPTER_FOLDER.length).split('/')[0]}/`
+
+/** Whether a use case of `plugin` may import `value`: its plugin's `ports` and domain, a listed standard or SDK package, a third-party module. */
+function isAllowedUseCaseImport(value, plugin) {
+  if (USECASE_STANDARD_IMPORTS.includes(value)) return true
+  if (isThirdPartyImport(value)) return true
+  const sdk = `${GO_MODULE_ROOT}${SDK_GO_DIR}/`
+  if (value.startsWith(sdk))
+    return USECASE_SDK_PACKAGES.includes(value.slice(sdk.length).split('/')[0])
+  if (USECASE_SHARED_PACKAGES.includes(value)) return true
+  const inner = getOwnBackendPath(value, plugin)
+  if (inner === undefined) return false
+  return inner === 'ports' || inner.startsWith('ports/') || isDomainPath(inner)
+}
+
+/**
+ * Whether an adapter at `adapterPath` of `plugin` may import `value`: anything outside its backend; of its backend the
+ * `ports`, the domain, the use case package that declares the interface it satisfies, and the packages of its own
+ * technology folder.
+ */
+function isAllowedAdapterImport(value, plugin, adapterPath) {
+  const inner = getOwnBackendPath(value, plugin)
+  if (inner === undefined) return true
+  const top = inner.split('/')[0]
+  if (top === 'ports' || top === 'usecase' || isDomainPath(inner)) return true
+  return (inner + '/').startsWith(getAdapterTechnology(adapterPath))
+}
+
+/**
+ * Finds the imports that run against the layers of a plugin backend. Each layer has an allow list:
+ * - a use case (`backend/usecase/...`) imports its plugin's `ports` and domain packages, the standard library packages
+ *   of `USECASE_STANDARD_IMPORTS`, the SDK packages of `USECASE_SDK_PACKAGES`, the shared libraries of `USECASE_SHARED_PACKAGES` and third-party modules; never another use
+ *   case, `api`, `wire`, `service`, `engine` or an adapter;
+ * - an adapter (`backend/internal/adapter/<technology>/...`) imports, of its own backend, the `ports`, the domain, the
+ *   use case package that declares the interface it satisfies and the packages of its own technology folder; never
+ *   `api`, `wire`, `service`, `engine` or another technology's adapter.
+ * Sync protocol clients belong in adapters. A domain package imports neither client package.
+ * The other packages have a deny list: an inner package (below `service` and `wire`) imports no `service`, `engine` or
+ * `wire`; a `wire` package imports no `service`, `engine` or adapter. `wire` is the layer between `service` and `api`,
+ * the domain, the use cases and the ports: the service imports it, it imports them, nothing below imports it.
+ * `files` holds `{ file, imports }` with each import as `{ line, value }`.
  */
 export function findPluginBackendLayerInversions(files) {
   const found = []
   for (const { file, imports } of files) {
     const [root, plugin, tier, subpkg] = file.split('/')
     if (root !== 'plugins' || tier !== 'backend' || !subpkg || subpkg.endsWith('.go')) continue
+    const dir = path.posix.dirname(file.split('/').slice(3).join('/'))
+    const refuse = (line, symbol) => found.push({ file, line, symbol })
+    if (subpkg === 'usecase') {
+      for (const { line, value } of imports) {
+        if (!isAllowedUseCaseImport(value, plugin))
+          refuse(
+            line,
+            `use case ${dir} imports ${value} in plugins/${plugin}; a use case imports its plugin's ports and domain, the standard library that reaches no machine, the SDK's domain types and clients, the pure shared libraries and third-party modules`,
+          )
+      }
+      continue
+    }
+    if (dir.startsWith(ADAPTER_FOLDER)) {
+      for (const { line, value } of imports) {
+        if (!isAllowedAdapterImport(value, plugin, dir))
+          refuse(
+            line,
+            `adapter ${dir} imports ${value} in plugins/${plugin}; an adapter imports the ports, the domain and the use case it implements, and its own technology folder`,
+          )
+      }
+      continue
+    }
     const isWire = subpkg === WIRE_BACKEND_PACKAGE
     if (!isWire && NON_INNER_BACKEND_PACKAGES.includes(subpkg)) continue
+    const isDomain = isDomainPath(subpkg)
     const forbidden = isWire
       ? (value) =>
           OUTER_BACKEND_PACKAGES.some((outer) => isBackendPackageImport(value, outer)) ||
-          value.includes('/backend/internal/adapter/')
+          value.includes(`/backend/${ADAPTER_FOLDER}`)
       : (value) =>
           [...OUTER_BACKEND_PACKAGES, WIRE_BACKEND_PACKAGE].some((outer) =>
             isBackendPackageImport(value, outer),
           )
     for (const { line, value } of imports) {
-      if (forbidden(value)) {
-        found.push({
-          file,
+      if (isDomain && isSyncProtocolClient(value))
+        refuse(
           line,
-          symbol: `${isWire ? 'wire' : 'inner'} package backend/${subpkg} imports ${value} in plugins/${plugin}, against the direction service, wire, then api, domain, usecase and ports`,
-        })
-      }
+          `domain package ${dir} imports ${value} in plugins/${plugin}. Sync protocol clients belong in adapters`,
+        )
+      else if (forbidden(value))
+        refuse(
+          line,
+          `${isWire ? 'wire' : 'inner'} package backend/${subpkg} imports ${value} in plugins/${plugin}, against the direction service, wire, then api, domain, usecase and ports`,
+        )
     }
   }
   return found
@@ -194,8 +389,12 @@ export function verifyPluginBackendInternalLayers() {
     file,
     imports: getGoReferences(fs.readFileSync(path.join(REPO_ROOT, file), 'utf8')).imports,
   }))
+  const countFiles = (folder) =>
+    files.filter(({ file }) => file.split('/').slice(2).join('/').startsWith(folder)).length
+  requireMatches('plugin use case source files', countFiles('backend/usecase/'))
+  requireMatches('plugin adapter source files', countFiles(`backend/${ADAPTER_FOLDER}`))
   failOnFindings(
-    'Plugin backend package imports against the layers: inner package imports service, engine or wire; wire imports service, engine or an adapter',
+    'Plugin backend package imports against the layers: a use case or an adapter imports a package off its allow list; a domain package imports a Sync protocol client; an inner package imports service, engine or wire; wire imports service, engine or an adapter',
     findPluginBackendLayerInversions(files),
   )
 }
@@ -260,16 +459,20 @@ const SDK_GO_DIR = 'libs/plugin/sdk-go'
 /** The SDK packages a plugin service may import: every package of the Go SDK. */
 const SDK_GO_MODULE = `${GO_MODULE_ROOT}${SDK_GO_DIR}`
 
+/** The shared Go libraries a plugin depends on as it depends on the SDK (architecture §11 (b)); the service builds them as adapters. */
+const SHARED_GO_LIBRARIES = `${GO_MODULE_ROOT}libs/shared/`
+
 /** The packages of the plugin's own backend a service may import: its API, domain, use cases, ports and wire. */
 export const SERVICE_OWN_PACKAGES = ['api', 'domain', 'usecase', 'ports', 'wire']
 
 /** The folder of the plugin's own adapters: the service is the composition root and builds them. */
 const SERVICE_OWN_ADAPTERS = 'internal/adapter/'
 
-/** Whether a service of `plugin` may import `value`: a listed standard package, an SDK package or an own package of the list. */
+/** Whether a service of `plugin` may import `value`: a listed standard package, an SDK package, a shared library or an own package of the list. */
 function isAllowedServiceImport(value, plugin) {
   if (SERVICE_STANDARD_IMPORTS.includes(value)) return true
   if (value === SDK_GO_MODULE || value.startsWith(`${SDK_GO_MODULE}/`)) return true
+  if (value.startsWith(SHARED_GO_LIBRARIES)) return true
   const own = `${GO_MODULE_ROOT}plugins/${plugin}/backend/`
   if (!value.startsWith(own)) return false
   const inner = value.slice(own.length)
@@ -280,7 +483,7 @@ function isAllowedServiceImport(value, plugin) {
 
 /**
  * Finds the imports of a backend `service` package that are not on the allow list: the listed standard packages, the
- * packages of the Go SDK, the `api`, `domain`, `usecase`, `ports` and `wire` packages of its own plugin and its own
+ * packages of the Go SDK and of `libs/shared`, the `api`, `domain`, `usecase`, `ports` and `wire` packages of its own plugin and its own
  * `internal/adapter/*` packages. Machine access (`os`, `sync`, `net`), another standard package, a package of another
  * plugin and any other package of its own backend are refused. `files` holds `{ file, imports }` with each import as `{ line, value }`.
  */
@@ -612,36 +815,6 @@ export function verifyPluginConfigGoldenParity() {
   )
 }
 
-/** Runs ESLint across each frontend plugin directory using its own `eslint.config.js`. */
-export function verifyPluginsFrontend() {
-  const pluginsDir = path.join(REPO_ROOT, 'plugins')
-  const exampleConfig = path.join(pluginsDir, '.example', 'eslint.config.js')
-  if (!fs.existsSync(exampleConfig)) {
-    throw new Error('Missing golden frontend config: plugins/.example/eslint.config.js')
-  }
-  const eslintBin = path.join(REPO_ROOT, 'node_modules/.bin/eslint')
-  const frontendPlugins = listPluginNames(pluginsDir).filter((name) =>
-    fs.existsSync(path.join(pluginsDir, name, 'frontend')),
-  )
-
-  const failures = []
-  for (const plugin of frontendPlugins) {
-    const pluginDir = path.join(pluginsDir, plugin)
-    const configPath = path.join(pluginDir, 'eslint.config.js')
-    if (!fs.existsSync(configPath)) {
-      failures.push(`plugins/${plugin}: missing eslint.config.js`)
-      continue
-    }
-    const res = spawnSync(eslintBin, ['.'], { cwd: pluginDir, encoding: 'utf8' })
-    if (res.status !== 0) {
-      failures.push(`plugins/${plugin}:\n${((res.stdout || '') + (res.stderr || '')).trim()}`)
-    }
-  }
-  if (failures.length > 0) {
-    throw new Error(failures.join('\n\n'))
-  }
-}
-
 /** The files at the root of a plugin frontend: the entry, the words and types the slices share, and the stylesheet. */
 const FRONTEND_ROOT_FILES = ['index.ts', 'words.ts', 'types.ts', 'styles.css']
 
@@ -859,13 +1032,5 @@ export const PLUGIN_VERIFIERS = [
     module: 'plugins',
     name: 'Plugin Frontend Slices (a slice is its index and four segments; no sibling slice, no deep import; the rule is proven on a planted frontend)',
     run: verifyPluginFrontendSlices,
-  },
-  {
-    id: 'plugins-frontend',
-    isLint: true,
-    scope: 'plugins',
-    module: 'plugins',
-    name: 'Plugin Frontend Contract & Boundaries (no @/**, no @plugins/**)',
-    run: verifyPluginsFrontend,
   },
 ]

@@ -3,12 +3,19 @@
  * the window gives a plugin, and the host read through the views it draws.
  */
 import { computed } from 'vue'
-import { SLOT, type PluginHost, type PluginStatus } from '@numen/plugin-loader'
-import type { NoticeQueue, WindowFrame } from '@numen/workbench'
-import { resolveNameLink } from '@/entities/note'
-import type { SettingsStore } from '@/entities/settings'
-import type { FileOpeners, WindowTabs } from '@/entities/tab'
 import {
+  SLOT,
+  openExternalUrl,
+  type DialogHost,
+  type PickerHost,
+  type PluginHost,
+  type PluginStatus,
+} from '@numen/plugin-loader'
+import { createNoticeQueue, type NoticeQueue, type WindowFrame } from '@numen/workbench'
+import type { SettingsStore } from '@/entities/settings'
+import type { PickerSession } from '@/features/command-palette'
+import {
+  createDialogStack,
   createNoticeParts,
   createPluginSupport,
   createTabActionParts,
@@ -20,27 +27,60 @@ import {
   type HostParts,
   type PluginNotes,
   type PluginServices,
+  type TextSaver,
 } from '@/features/plugin-host'
+import type { createTabsPart } from './createTabsPart'
+import type { WindowApi } from './createWindowApi'
+
+/** What the window draws for plugins besides their views: the notices and the list to pick items from. */
+export function createPluginSurfaces(saveText: TextSaver, picker: PickerSession) {
+  return {
+    notices: createNoticeQueue(),
+    picker,
+    dialogs: createDialogStack(saveText),
+  }
+}
 
 /** What the host parts that read the services of the window are made from. */
 export interface ServicePartsDeps {
+  readonly api: WindowApi
+  readonly rest: SettingsStore
   readonly services: PluginServices
   readonly notices: NoticeQueue
   readonly pluginNotes: PluginNotes
   readonly hostParts: readonly HostParts[]
+  readonly picker?: PickerHost | undefined
+  readonly dialogs?: DialogHost | undefined
 }
 
-/** The parts of the host, in the order they are merged: the services, the notices, the notes and the declarations. */
+/**
+ * The parts of the host, in the order they are merged: the services, the notices, the notes and the
+ * declarations.
+ */
 export function createServiceParts(deps: ServicePartsDeps): readonly HostParts[] {
   const { services, pluginNotes } = deps
+  const { plugins } = deps.api
   return [
-    createVaultServiceParts({ services }),
-    createTaskServiceParts({ services }),
-    createNoticeParts({ queue: deps.notices }),
+    createVaultServiceParts({ services, api: plugins.pluginHost }),
+    createTaskServiceParts({
+      services,
+      processes: plugins.processes,
+      getLogs: plugins.logs,
+      healthReports: plugins.health.healthReports,
+      api: plugins.pluginHost,
+      rest: deps.rest,
+    }),
+    createNoticeParts({ queue: deps.notices, picker: deps.picker, dialogs: deps.dialogs }),
     {
-      readNote: pluginNotes.readNote,
-      writeNote: pluginNotes.writeNote,
-      resolveLink: resolveNameLink,
+      kinds: {
+        readNote: pluginNotes.readNote,
+        writeNote: pluginNotes.writeNote,
+        getNoteBuffer: () => services.noteBuffer,
+      },
+      vault: { resolveLink: deps.api.vault.links.resolveNameLink },
+      window: {
+        openExternal: (href: string) => openExternalUrl(href, deps.api.window.frameRuntime),
+      },
     },
     ...deps.hostParts,
   ]
@@ -52,15 +92,15 @@ export interface PluginHostSupportDeps {
   readonly catalog: ReturnType<typeof createPluginCatalog>
   readonly status: PluginStatus
   readonly frame: Pick<WindowFrame, 'platform'>
-  readonly windowTabs: WindowTabs
-  readonly tabOpeners: FileOpeners
+  readonly tabs: ReturnType<typeof createTabsPart>
   readonly reports: ReturnType<typeof createPluginReports>
   readonly parts: readonly HostParts[]
 }
 
 /** The plugin host and the loader, over the tabs, the services and the declarations of the window. */
 export function createPluginHostSupport(deps: PluginHostSupportDeps) {
-  const { windowTabs, tabOpeners, reports } = deps
+  const { reports } = deps
+  const { windowTabs, tabOpeners } = deps.tabs
   return createPluginSupport({
     rest: deps.rest,
     catalog: deps.catalog,

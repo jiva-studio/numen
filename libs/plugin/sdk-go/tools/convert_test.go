@@ -3,7 +3,7 @@ package tools
 import (
 	"testing"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
 // Every value the protocol defines for an enum maps to an SDK value, so a value
@@ -15,9 +15,11 @@ func TestEnums_EveryProtocolValueRoundTrips(t *testing.T) {
 			t.Errorf("effect %v came back as %v", effect, got)
 		}
 	}
-	for value := range v1.ToolErrorCode_name {
-		code := v1.ToolErrorCode(value)
-		if got := readErrorCode(code); code != v1.ToolErrorCode_TOOL_ERROR_CODE_UNSPECIFIED && got == ErrorCodeUnspecified {
+	for _, code := range []v1.ErrorCode{
+		v1.ErrorCode_ERROR_CODE_NOT_FOUND,
+		v1.ErrorCode_ERROR_CODE_INVALID,
+	} {
+		if got := readErrorCode(code); got == ErrorCodeUnspecified {
 			t.Errorf("error code %v reads as no error", code)
 		}
 	}

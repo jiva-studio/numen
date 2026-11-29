@@ -1,20 +1,21 @@
 package service_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest/windowtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-tools-window/backend/api"
 	"github.com/jiva-studio/numen/plugins/agents-tools-window/backend/service"
-	"github.com/jiva-studio/numen/plugins/agents-tools-window/backend/usecase/preview"
 )
 
 // The invented vault: a note, a bird guide, a book and a recorded talk.
@@ -28,27 +29,26 @@ const (
 )
 
 type windowTools struct {
-	window   *hosttest.Window
+	window   *windowtest.Window
 	registry *tools.Registry
 }
 
 func newWindowTools(t *testing.T) windowTools {
 	t.Helper()
 	vault := hosttest.New(testVault)
-	vault.File(notePath, "---\nid: 01H7X1234567890ABCDEFGHJKM\ntitle: Gray Heron\n---\nHerons fish at dusk.")
-	vault.File(guidePath, pdfBytes)
-	vault.File(bookPath, "PK\x03\x04epub body")
-	vault.File(talkPath, "ID3\x00\x03audio")
+	vault.WriteFile(notePath, "---\nid: 01H7X1234567890ABCDEFGHJKM\ntitle: Gray Heron\n---\nHerons fish at dusk.")
+	vault.WriteFile(guidePath, pdfBytes)
+	vault.WriteFile(bookPath, "PK\x03\x04epub body")
+	vault.WriteFile(talkPath, "ID3\x00\x03audio")
 
-	window := hosttest.NewWindow(vault)
-	return windowTools{window: window, registry: newRegistry(t, service.Host{Vault: vault, Window: window})}
+	window := windowtest.NewWindow(vault)
+	return windowTools{window: window, registry: newRegistry(t, service.Host{GetFiles: filesOf(vault), Window: window})}
 }
 
 func newRegistry(t *testing.T, on service.Host) *tools.Registry {
 	t.Helper()
 	registry := tools.New()
-	manager := preview.NewStore(newFakeClock(time.Unix(1_700_000_000, 0)))
-	if err := service.RegisterTools(registry, manager, on); err != nil {
+	if err := service.RegisterTools(registry, on); err != nil {
 		t.Fatal(err)
 	}
 	return registry
@@ -177,26 +177,26 @@ func TestNoteFocusOfNoteNotInVaultIsAToolErrorAndMovesNothing(t *testing.T) {
 	}
 }
 
-func TestSourceFocusPassesPassagesAndReturnsPathAndCount(t *testing.T) {
+func TestSourceFocusPassesSpansAndReturnsPathAndCount(t *testing.T) {
 	w := newWindowTools(t)
 	var out struct {
 		Path           string `json:"path"`
 		HighlightCount *int   `json:"highlightCount"`
 	}
-	arguments := `{"path":"library/Bird Guide.pdf","passages":[{"start":1500,"length":80},{"start":400,"length":700}]}`
+	arguments := `{"path":"library/Bird Guide.pdf","spans":[{"start":1500,"length":80},{"start":400,"length":700}]}`
 	if failure := w.call(t, "source_focus", arguments, nil, &out); failure != "" {
 		t.Fatal(failure)
 	}
 	if out.Path != guidePath || out.HighlightCount == nil || *out.HighlightCount != 2 {
 		t.Errorf("returned %+v", out)
 	}
-	want := []hosttest.FocusRequest{{Path: guidePath, Passages: []host.PassageSpan{{Start: 1500, Length: 80}, {Start: 400, Length: 700}}}}
+	want := []windowtest.FocusRequest{{Path: guidePath, Spans: []host.ByteSpan{{Start: 1500, Length: 80}, {Start: 400, Length: 700}}}}
 	if got := w.window.GetFocusRequests(); !reflect.DeepEqual(got, want) {
 		t.Errorf("the window received %+v, want %+v", got, want)
 	}
 }
 
-func TestSourceFocusWithNoPassagesOpensTheFileAtItsBeginning(t *testing.T) {
+func TestSourceFocusWithNoSpansOpensTheFileAtItsBeginning(t *testing.T) {
 	w := newWindowTools(t)
 	var out struct {
 		Path           string `json:"path"`
@@ -209,7 +209,7 @@ func TestSourceFocusWithNoPassagesOpensTheFileAtItsBeginning(t *testing.T) {
 		t.Errorf("returned %+v", out)
 	}
 	got := w.window.GetFocusRequests()
-	if len(got) != 1 || got[0].Path != guidePath || len(got[0].Passages) != 0 {
+	if len(got) != 1 || got[0].Path != guidePath || len(got[0].Spans) != 0 {
 		t.Errorf("the window received %+v", got)
 	}
 }
@@ -239,7 +239,7 @@ func TestWindowTabListReturnsTheTabsOfTheWindow(t *testing.T) {
 	w := newWindowTools(t)
 	out := w.readTabs(t, []host.OpenTab{
 		{ID: "tab-1", Kind: "note", Path: notePath, Title: "Gray Heron"},
-		{ID: "tab-2", Kind: "reader:reader-pdf", Path: guidePath, Title: "Bird Guide", Place: &host.TabPlace{Page: 4, PageCount: 120}},
+		{ID: "tab-2", Kind: "reader:reader-pdf", Path: guidePath, Title: "Bird Guide", Place: `{"page":4,"pageCount":120}`},
 	}, "tab-2")
 
 	if len(out.Tabs) != 2 || out.ActiveTabID != "tab-2" {
@@ -262,31 +262,41 @@ func TestWindowTabListReturnsThePlaceTheReaderReported(t *testing.T) {
 		want string
 	}{
 		"a page of a PDF and its page count": {
-			host.OpenTab{Kind: "reader:reader-pdf", Path: guidePath, Place: &host.TabPlace{Page: 4, PageCount: 120}}, `{"page":4,"pageCount":120}`,
+			host.OpenTab{Kind: "reader:reader-pdf", Path: guidePath, Place: `{"page":4,"pageCount":120}`}, `{"page":4,"pageCount":120}`,
 		},
 		"a page of a PDF with no page count": {
-			host.OpenTab{Kind: "reader:reader-pdf", Path: guidePath, Place: &host.TabPlace{Page: 4}}, `{"page":4}`,
+			host.OpenTab{Kind: "reader:reader-pdf", Path: guidePath, Place: `{"page":4}`}, `{"page":4}`,
 		},
 		"a recording at a time": {
-			host.OpenTab{Kind: "recording", Path: talkPath, Place: &host.TabPlace{PositionSeconds: new(66.5)}}, `{"positionSeconds":66.5}`,
+			host.OpenTab{Kind: "recording", Path: talkPath, Place: `{"positionSeconds":66.5}`}, `{"positionSeconds":66.5}`,
 		},
 		"a recording at its beginning": {
-			host.OpenTab{Kind: "recording", Path: talkPath, Place: &host.TabPlace{PositionSeconds: new(float64(0))}}, `{"positionSeconds":0}`,
+			host.OpenTab{Kind: "recording", Path: talkPath, Place: `{"positionSeconds":0}`}, `{"positionSeconds":0}`,
 		},
 		"a recording past an hour": {
-			host.OpenTab{Kind: "recording", Path: talkPath, Place: &host.TabPlace{PositionSeconds: new(3723.9)}}, `{"positionSeconds":3723.9}`,
+			host.OpenTab{Kind: "recording", Path: talkPath, Place: `{"positionSeconds":3723.9}`}, `{"positionSeconds":3723.9}`,
 		},
 		"a place of an EPUB and its chapter": {
-			host.OpenTab{Kind: "reader:reader-epub", Path: bookPath, Place: &host.TabPlace{CFI: "epubcfi(/6/4!/4/2/1:0)", Chapter: "The Reed Beds"}},
+			host.OpenTab{Kind: "reader:reader-epub", Path: bookPath, Place: `{"cfi":"epubcfi(/6/4!/4/2/1:0)","chapter":"The Reed Beds"}`},
 			`{"cfi":"epubcfi(/6/4!/4/2/1:0)","chapter":"The Reed Beds"}`,
 		},
 		"a place of an EPUB with no chapter": {
-			host.OpenTab{Kind: "reader:reader-epub", Path: bookPath, Place: &host.TabPlace{CFI: "epubcfi(/6/6!/4/12/1:0)"}}, `{"cfi":"epubcfi(/6/6!/4/12/1:0)"}`,
+			host.OpenTab{Kind: "reader:reader-epub", Path: bookPath, Place: `{"cfi":"epubcfi(/6/6!/4/12/1:0)"}`}, `{"cfi":"epubcfi(/6/6!/4/12/1:0)"}`,
 		},
 		"the place of a tab of any kind": {
-			host.OpenTab{Kind: "plex", Path: guidePath, Place: &host.TabPlace{Page: 7}}, `{"page":7}`,
+			host.OpenTab{Kind: "plex", Path: guidePath, Place: `{"page":7}`}, `{"page":7}`,
 		},
 		"a note tab whose kind reports no place": {host.OpenTab{Kind: "note", Path: notePath}, ""},
+		"a place that is an empty JSON object":   {host.OpenTab{Kind: "note", Path: notePath, Place: "{}"}, ""},
+		"a place with none of the fields of a reader place": {
+			host.OpenTab{Kind: "plex", Path: guidePath, Place: `{"zoom":2}`}, "",
+		},
+		"a place whose page is not a number": {
+			host.OpenTab{Kind: "reader:reader-pdf", Path: guidePath, Place: `{"page":"seven"}`}, "",
+		},
+		"a place that is not JSON": {
+			host.OpenTab{Kind: "reader:reader-pdf", Path: guidePath, Place: "page 4"}, "",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newWindowTools(t)
@@ -368,8 +378,31 @@ func TestWindowTabListPrefersWindowTabsToTheCallFocus(t *testing.T) {
 	}
 }
 
-func newFakeClock(start time.Time) *clock.Fake {
-	source := new(clock.Fake)
-	source.Set(start)
-	return source
+func TestWindowTabListMarksATabWithoutAnIDInactive(t *testing.T) {
+	w := newWindowTools(t)
+	out := w.readTabs(t, []host.OpenTab{{ID: "", Kind: "note", Path: notePath, Title: "Gray Heron"}}, "")
+	if len(out.Tabs) != 1 || out.Tabs[0].IsActive {
+		t.Errorf("returned %+v, want one inactive tab", out)
+	}
+}
+
+type failingListWindow struct {
+	*windowtest.Window
+}
+
+func (failingListWindow) ReadOpenTabs(context.Context) ([]host.OpenTab, string, error) {
+	return nil, "", errors.New("window bus failed")
+}
+
+func TestWindowTabListReportsAHostErrorAsAToolError(t *testing.T) {
+	vault := hosttest.New(testVault)
+	window := windowtest.NewWindow(vault)
+	w := windowTools{window: window, registry: newRegistry(t, service.Host{GetFiles: filesOf(vault), Window: failingListWindow{Window: window}})}
+	if failure := w.call(t, "window_tab_list", `{}`, nil, nil); !strings.Contains(failure, "window bus failed") {
+		t.Errorf("failure = %q, want window bus failed", failure)
+	}
+}
+
+func filesOf(vault *hosttest.Vault) func(domain.VaultID) host.FileReader {
+	return func(id domain.VaultID) host.FileReader { return vault.With(id) }
 }

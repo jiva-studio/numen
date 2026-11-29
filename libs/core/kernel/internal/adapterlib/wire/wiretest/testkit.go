@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
 	manifestdomain "github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"connectrpc.com/connect"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 func CreateTestPluginTree(t *testing.T, dir string) {
@@ -37,7 +37,7 @@ func CreateTestPluginTree(t *testing.T, dir string) {
 		"description": "Sample",
 		"capabilities": ["tools"],
 		"targets": ["desktop.editor"],
-		"activationEvents": ["onSearchSourceReady"],
+		"activationEvents": ["onIndexChanged"],
 		"contributes": {
 			"readers": [{"id": "pdf", "contentTypes": ["application/pdf"], "rank": "default"}]
 		},
@@ -90,8 +90,8 @@ func NewIdleCommand(ctx context.Context) *exec.Cmd {
 	return cmd
 }
 
-// IdleChild is the body of the child process newIdleCommand starts; it does nothing in a normal run.
-func IdleChild(t *testing.T) {
+// RunIdleChild is the body of the child process newIdleCommand starts; it does nothing in a normal run.
+func RunIdleChild(t *testing.T) {
 	t.Helper()
 	if os.Getenv(helperProcessEnv) != "idle" {
 		return
@@ -109,7 +109,7 @@ func (p protocolLifecycle) Ping(
 	_ context.Context,
 	_ *connect.Request[v1.PingRequest],
 ) (*connect.Response[v1.PingResponse], error) {
-	return connect.NewResponse(&v1.PingResponse{Status: "ok", Protocol: p.protocol}), nil
+	return connect.NewResponse(&v1.PingResponse{Protocol: p.protocol}), nil
 }
 
 // ServePing starts a server answering Ping with the given protocol and returns its port.

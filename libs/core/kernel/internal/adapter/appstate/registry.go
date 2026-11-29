@@ -11,8 +11,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/jiva-studio/numen/libs/atomicfile"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/atomicfile"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // VaultRegistry is the list of vaults, kept in one file that every write
@@ -175,9 +175,16 @@ func (r *VaultRegistry) FindVault(nameOrPath string) (domain.Vault, bool, error)
 		return domain.Vault{}, false, err
 	}
 	for _, v := range f.Vaults {
-		if string(v.ID) == nameOrPath || domain.FoldName(v.Name) == domain.FoldName(nameOrPath) || v.Path == abs {
+		if string(v.ID) == nameOrPath || domain.NormalizeName(v.Name) == domain.NormalizeName(nameOrPath) || v.Path == abs {
 			return domain.Vault(v), true, nil
 		}
 	}
 	return domain.Vault{}, false, nil
+}
+
+// UnopenedRegistry stands for a registry that could not be opened: every lookup fails with the reason.
+type UnopenedRegistry struct{ Err error }
+
+func (r UnopenedRegistry) FindVault(string) (domain.Vault, bool, error) {
+	return domain.Vault{}, false, r.Err
 }

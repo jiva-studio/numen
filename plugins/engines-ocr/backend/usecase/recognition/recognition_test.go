@@ -18,7 +18,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/wasm"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/document"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
 
@@ -61,11 +63,11 @@ type pages struct {
 	onRecognize func()
 }
 
-func (p *pages) GetRecognitionModel() recognition.Model {
-	return recognition.Model{Layout: "layout", Recognizer: "lines", DPI: 72, From: "a test"}
+func (p *pages) GetRecognitionModel() scan.Model {
+	return scan.Model{Layout: "layout", Recognizer: "lines", DPI: 72, From: "a test"}
 }
 
-func (p *pages) Recognize(_ context.Context, page image.Image) ([]recognition.Block, error) {
+func (p *pages) Recognize(_ context.Context, page image.Image) ([]scan.Block, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.pageCount++
@@ -81,11 +83,11 @@ func (p *pages) Recognize(_ context.Context, page image.Image) ([]recognition.Bl
 	b := page.Bounds()
 	first := p.says + " one"
 	text := first + " " + p.says + " two"
-	return []recognition.Block{
+	return []scan.Block{
 		{Label: "doc_title", Text: "Heading", IsHeading: true},
-		{Label: "text", Text: text, Boxes: []recognition.Box{
-			{Rect: image.Rect(0, 0, b.Dx(), b.Dy()/2), Range: recognition.ByteRange{End: len(first)}},
-			{Rect: image.Rect(0, b.Dy()/2, b.Dx(), b.Dy()), Range: recognition.ByteRange{Start: len(first) + 1, End: len(text)}},
+		{Label: "text", Text: text, Boxes: []scan.Box{
+			{Rect: image.Rect(0, 0, b.Dx(), b.Dy()/2), Range: scan.ByteRange{End: len(first)}},
+			{Rect: image.Rect(0, b.Dy()/2, b.Dx(), b.Dy()), Range: scan.ByteRange{Start: len(first) + 1, End: len(text)}},
 		}},
 	}, nil
 }
@@ -103,7 +105,7 @@ type textsOfVault struct {
 }
 
 func (t textsOfVault) PutVersion(ctx context.Context, params host.TextPut) (domain.TextVersion, error) {
-	if _, isThere := t.vault.Content(params.Path); !isThere {
+	if _, isThere := t.vault.ReadContent(params.Path); !isThere {
 		return domain.TextVersion{}, fmt.Errorf("%s: %w", params.Path, host.ErrNotExist)
 	}
 	return t.TextVersions.PutVersion(ctx, params)
@@ -125,6 +127,32 @@ type scene struct {
 	queue      *hosttest.Queue
 	recognizer *pages
 	run        *recognition.Recognition
+
+	mu       sync.Mutex
+	failures []error
+}
+
+func (s *scene) keepFailure(_ string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failures = append(s.failures, err)
+}
+
+func (s *scene) recognize(t *testing.T, req recognition.Request) error {
+	t.Helper()
+	runEnd, isStarted, err := s.run.Start(t.Context(), req)
+	if err != nil {
+		return err
+	}
+	if !isStarted {
+		return recognition.ErrAlreadyRecognizing
+	}
+	<-runEnd
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	err = errors.Join(s.failures...)
+	s.failures = nil
+	return err
 }
 
 func readFixture(t *testing.T, name string) string {
@@ -148,13 +176,16 @@ func newScene(t *testing.T) *scene {
 	s.texts.SetStore(pluginID, s.store)
 	for path, name := range map[string]string{"books/scan.pdf": "scan.pdf", "books/layer.pdf": "tiny.pdf"} {
 		raw := readFixture(t, name)
-		s.vault.File(path, raw)
-		s.texts.File(path, []byte(raw))
+		s.vault.WriteFile(path, raw)
+		s.texts.WriteFile(path, []byte(raw))
 	}
 	documents := document.NewReader()
 	run, err := recognition.New(
-		recognition.Host{Vaults: func(id domain.VaultID) recognition.Files { return s.vault.With(id) }, Store: foldersOf(s.store), Texts: s.textsOf, Queue: s.queue, Documents: documents},
-		func(context.Context) (recognition.Recognizer, error) { return s.recognizer, nil },
+		recognition.Host{
+			GetVault: func(id domain.VaultID) recognition.Files { return s.vault.With(id) }, Store: foldersOf(s.store),
+			GetTexts: s.textsOf, Queue: s.queue, Documents: documents, Report: s.keepFailure,
+		},
+		func(context.Context) (ports.Recognizer, error) { return s.recognizer, nil },
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -192,9 +223,8 @@ func (s *scene) readLiveText(t *testing.T, path string) domain.VersionText {
 func TestRecognizePDFWritesPositionedText(t *testing.T) {
 	s := newScene(t)
 
-	res, err := s.run.Recognize(t.Context(), recognition.Request{Path: "books/scan.pdf"})
-	if err != nil || res.Pages != 2 || res.IsEmpty {
-		t.Fatalf("recognized %+v (%v), want two pages", res, err)
+	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil || s.recognizer.getPageCount() != 2 {
+		t.Fatalf("recognized %d pages (%v), want two", s.recognizer.getPageCount(), err)
 	}
 	text := s.readLiveText(t, "books/scan.pdf")
 	if text.Version().Kind != "recognition" || text.Version().Key != recognition.VersionKey {
@@ -208,7 +238,7 @@ func TestRecognizePDFWritesPositionedText(t *testing.T) {
 		Page  int          `json:"page"`
 		Boxes [][4]float32 `json:"boxes"`
 	}
-	err = json.Unmarshal([]byte(text.GetSelector(offset)), &selector)
+	err := json.Unmarshal([]byte(text.GetSelector(offset)), &selector)
 	if err != nil || selector.Page != 2 || len(selector.Boxes) != 1 || selector.Boxes[0][1] != 0.5 || selector.Boxes[0][3] != 1 {
 		t.Errorf("selector of the last line: %+v (%v), want the bottom half of the second page", selector, err)
 	}
@@ -223,16 +253,16 @@ func TestRecognizePDFWritesPositionedText(t *testing.T) {
 func TestRecognizeReadsAPDFWithATextLayer(t *testing.T) {
 	s := newScene(t)
 
-	res, err := s.run.Recognize(t.Context(), recognition.Request{Path: "books/layer.pdf"})
-	if err != nil || res.Pages == 0 || s.recognizer.getPageCount() != res.Pages {
-		t.Fatalf("a PDF with a layer: %+v (%v), %d pages read", res, err, s.recognizer.getPageCount())
+	if err := s.recognize(t, recognition.Request{Path: "books/layer.pdf", IsUserStarted: true}); err != nil || s.recognizer.getPageCount() == 0 {
+		t.Fatalf("a PDF with a layer: %v, %d pages read", err, s.recognizer.getPageCount())
 	}
+	s.readLiveText(t, "books/layer.pdf")
 }
 
 func TestRecognizeReadsARecognizedFileAgain(t *testing.T) {
 	s := newScene(t)
 	for range 2 {
-		if _, err := s.run.Recognize(t.Context(), recognition.Request{Path: "books/scan.pdf"}); err != nil {
+		if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -257,7 +287,7 @@ func (s *scene) getStoreNames(t *testing.T) []string {
 func TestRecognizeKeepsOnlyTheVersionFile(t *testing.T) {
 	s := newScene(t)
 
-	if _, err := s.run.Recognize(t.Context(), recognition.Request{Path: "books/scan.pdf"}); err != nil {
+	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -269,17 +299,17 @@ func TestRecognizeKeepsOnlyTheVersionFile(t *testing.T) {
 
 func TestRecognizeReadsAgainOnceTheVersionIsRemoved(t *testing.T) {
 	s := newScene(t)
-	if _, err := s.run.Recognize(t.Context(), recognition.Request{Path: "books/scan.pdf"}); err != nil {
+	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.texts.RemoveVersion(t.Context(), "books/scan.pdf", recognition.VersionKey); err != nil {
 		t.Fatal(err)
 	}
 
-	res, err := s.run.Recognize(t.Context(), recognition.Request{Path: "books/scan.pdf"})
+	err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
 
 	if err != nil || s.recognizer.getPageCount() != 4 {
-		t.Fatalf("recognized %+v (%v) after %d pages, want the file read again", res, err, s.recognizer.getPageCount())
+		t.Fatalf("recognized (%v) after %d pages, want the file read again", err, s.recognizer.getPageCount())
 	}
 }
 
@@ -293,10 +323,10 @@ func TestRecognizeResumesFromTheProgressRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := s.run.Recognize(t.Context(), recognition.Request{Path: "books/scan.pdf"})
+	err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
 
-	if err != nil || res.Pages != 2 || s.recognizer.getPageCount() != 1 {
-		t.Fatalf("recognized %+v (%v) after %d pages, want only the second page read", res, err, s.recognizer.getPageCount())
+	if err != nil || s.recognizer.getPageCount() != 1 {
+		t.Fatalf("recognized (%v) after %d pages, want only the second page read", err, s.recognizer.getPageCount())
 	}
 	if text := s.readLiveText(t, "books/scan.pdf"); !strings.HasPrefix(text.Text, "kept from before\n\nHeading") {
 		t.Errorf("the text reads %q, want the kept page first", text.Text)
@@ -310,10 +340,8 @@ func TestRecognizeEmptyScanKeepsNothing(t *testing.T) {
 	s := newScene(t)
 	s.recognizer.says = ""
 
-	res, err := s.run.Recognize(t.Context(), recognition.Request{Path: "books/scan.pdf"})
-
-	if err != nil || !res.IsEmpty {
-		t.Fatalf("recognized %+v (%v), want nothing", res, err)
+	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
+		t.Fatal(err)
 	}
 	listing, err := s.texts.ListVersions(t.Context(), "books/scan.pdf")
 	if err != nil {
@@ -339,7 +367,7 @@ func TestRecognizeFailureReportsTaskError(t *testing.T) {
 	s := newScene(t)
 	s.recognizer.err = errors.New("the model ran out of memory")
 
-	if _, err := s.run.Recognize(t.Context(), recognition.Request{Path: "books/scan.pdf"}); err == nil {
+	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err == nil {
 		t.Fatal("a recognizer that failed recognized the file")
 	}
 	tasks := s.queue.ListTasks()
@@ -348,7 +376,7 @@ func TestRecognizeFailureReportsTaskError(t *testing.T) {
 	}
 
 	s.recognizer.err = nil
-	if _, err := s.run.Recognize(t.Context(), recognition.Request{Path: "books/scan.pdf"}); err != nil {
+	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
 		t.Fatal(err)
 	}
 	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
@@ -358,7 +386,7 @@ func TestRecognizeFailureReportsTaskError(t *testing.T) {
 
 func TestRecognizeMissingFileFails(t *testing.T) {
 	s := newScene(t)
-	if _, err := s.run.Recognize(t.Context(), recognition.Request{Path: "books/gone.pdf"}); !errors.Is(err, host.ErrNotExist) {
+	if err := s.recognize(t, recognition.Request{Path: "books/gone.pdf", IsUserStarted: true}); !errors.Is(err, host.ErrNotExist) {
 		t.Fatalf("a file that is not there answered %v", err)
 	}
 	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
@@ -370,7 +398,7 @@ func TestRecognizeFileDeletedDuringRecognitionReportsNoTask(t *testing.T) {
 	s := newScene(t)
 	s.recognizer.onRecognize = func() { s.vault.Remove("books/scan.pdf") }
 
-	_, err := s.run.Recognize(t.Context(), recognition.Request{Path: "books/scan.pdf"})
+	err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
 
 	if !errors.Is(err, host.ErrNotExist) {
 		t.Fatalf("a file deleted during its recognition answered %v", err)
@@ -382,17 +410,17 @@ func TestRecognizeFileDeletedDuringRecognitionReportsNoTask(t *testing.T) {
 
 func TestNewRequiresHostAndRecognizer(t *testing.T) {
 	v := hosttest.New("Physics")
-	open := func(context.Context) (recognition.Recognizer, error) { return &pages{}, nil }
+	open := func(context.Context) (ports.Recognizer, error) { return &pages{}, nil }
 	texts := hosttest.NewTexts("Physics", pluginID)
 	full := recognition.Host{
-		Vaults: func(id domain.VaultID) recognition.Files { return v.With(id) },
-		Store:  foldersOf(v.Store()), Texts: func(id domain.VaultID) host.TextVersions { return texts.With(id) }, Queue: hosttest.NewQueue(), Documents: document.NewReader()}
+		GetVault: func(id domain.VaultID) recognition.Files { return v.With(id) },
+		Store:    foldersOf(v.Store()), GetTexts: func(id domain.VaultID) host.TextVersions { return texts.With(id) }, Queue: hosttest.NewQueue(), Documents: document.NewReader()}
 	for name, h := range map[string]recognition.Host{
-		"no vault":     {Store: full.Store, Texts: full.Texts, Queue: full.Queue, Documents: full.Documents},
-		"no store":     {Vaults: full.Vaults, Texts: full.Texts, Queue: full.Queue, Documents: full.Documents},
-		"no texts":     {Vaults: full.Vaults, Store: full.Store, Queue: full.Queue, Documents: full.Documents},
-		"no queue":     {Vaults: full.Vaults, Store: full.Store, Texts: full.Texts, Documents: full.Documents},
-		"no documents": {Vaults: full.Vaults, Store: full.Store, Texts: full.Texts, Queue: full.Queue},
+		"no vault":     {Store: full.Store, GetTexts: full.GetTexts, Queue: full.Queue, Documents: full.Documents},
+		"no store":     {GetVault: full.GetVault, GetTexts: full.GetTexts, Queue: full.Queue, Documents: full.Documents},
+		"no texts":     {GetVault: full.GetVault, Store: full.Store, Queue: full.Queue, Documents: full.Documents},
+		"no queue":     {GetVault: full.GetVault, Store: full.Store, GetTexts: full.GetTexts, Documents: full.Documents},
+		"no documents": {GetVault: full.GetVault, Store: full.Store, GetTexts: full.GetTexts, Queue: full.Queue},
 	} {
 		if _, err := recognition.New(h, open); err == nil {
 			t.Errorf("%s: a recognition was made", name)
@@ -406,14 +434,14 @@ func TestNewRequiresHostAndRecognizer(t *testing.T) {
 func TestRecognizeRecordsTheVersionInTheVaultTheRequestNames(t *testing.T) {
 	s := newScene(t)
 	chemistry := hosttest.New("Chemistry")
-	s.vault.Beside(chemistry)
+	s.vault.LinkBeside(chemistry)
 	raw := readFixture(t, "scan.pdf")
-	chemistry.File("books/scan.pdf", raw)
+	chemistry.WriteFile("books/scan.pdf", raw)
 	other := s.texts.With("Chemistry")
 	other.SetStore(pluginID, chemistry.Store())
-	other.File("books/scan.pdf", []byte(raw))
+	other.WriteFile("books/scan.pdf", []byte(raw))
 
-	if _, err := s.run.Recognize(t.Context(), recognition.Request{Vault: "Chemistry", Path: "books/scan.pdf"}); err != nil {
+	if err := s.recognize(t, recognition.Request{Vault: "Chemistry", Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -440,12 +468,12 @@ func TestRecognizeRecordsTheVersionInTheVaultTheRequestNames(t *testing.T) {
 func TestRecognizeInTwoVaultsOnTheSamePathReportsTwoTasks(t *testing.T) {
 	s := newScene(t)
 	chemistry := hosttest.New("Chemistry")
-	s.vault.Beside(chemistry)
+	s.vault.LinkBeside(chemistry)
 	raw := readFixture(t, "scan.pdf")
-	chemistry.File("books/scan.pdf", raw)
+	chemistry.WriteFile("books/scan.pdf", raw)
 	other := s.texts.With("Chemistry")
 	other.SetStore(pluginID, chemistry.Store())
-	other.File("books/scan.pdf", []byte(raw))
+	other.WriteFile("books/scan.pdf", []byte(raw))
 
 	sum := sha256.Sum256([]byte("books/scan.pdf"))
 	progress := `{"path":"books/scan.pdf","inputHash":"` + domain.HashContent([]byte(raw)) +
@@ -466,19 +494,17 @@ func TestRecognizeInTwoVaultsOnTheSamePathReportsTwoTasks(t *testing.T) {
 
 	physicsErr := make(chan error, 1)
 	go func() {
-		_, err := s.run.Recognize(t.Context(), recognition.Request{Vault: "Physics", Path: "books/scan.pdf"})
-		physicsErr <- err
+		physicsErr <- s.recognize(t, recognition.Request{Vault: "Physics", Path: "books/scan.pdf", IsUserStarted: true})
 	}()
 	<-firstPage
 
-	if _, err := s.run.Recognize(t.Context(), recognition.Request{Vault: "Physics", Path: "books/scan.pdf"}); !errors.Is(err, recognition.ErrAlreadyRecognizing) {
+	if err := s.recognize(t, recognition.Request{Vault: "Physics", Path: "books/scan.pdf", IsUserStarted: true}); !errors.Is(err, recognition.ErrAlreadyRecognizing) {
 		t.Fatalf("second run in Physics returned %v, want %v", err, recognition.ErrAlreadyRecognizing)
 	}
 
 	chemErr := make(chan error, 1)
 	go func() {
-		_, err := s.run.Recognize(t.Context(), recognition.Request{Vault: "Chemistry", Path: "books/scan.pdf"})
-		chemErr <- err
+		chemErr <- s.recognize(t, recognition.Request{Vault: "Chemistry", Path: "books/scan.pdf", IsUserStarted: true})
 	}()
 
 	physicsID := recognition.GetTaskID("Physics", "books/scan.pdf")
@@ -521,7 +547,7 @@ func TestStartReportsTaskBeforeReturning(t *testing.T) {
 		once.Do(func() { <-release })
 	}
 
-	done, started, err := s.run.Start(t.Context(), recognition.Request{Path: "books/scan.pdf"})
+	done, started, err := s.run.Start(t.Context(), recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
 	if err != nil || !started {
 		t.Fatalf("Start returned (%v, %v)", started, err)
 	}

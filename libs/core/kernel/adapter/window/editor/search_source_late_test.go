@@ -2,16 +2,18 @@ package editor_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
 	"connectrpc.com/connect"
 
@@ -19,9 +21,9 @@ import (
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 const (
@@ -44,16 +46,10 @@ type connectionSource struct {
 func (s *connectionSource) Configure(
 	_ context.Context, r *connect.Request[v1.ConfigureRequest],
 ) (*connect.Response[v1.ConfigureResponse], error) {
-	var settings struct {
-		Connection string `json:"connection"`
-	}
-	if err := json.Unmarshal([]byte(r.Msg.GetConfigurationJson()), &settings); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
 	s.mu.Lock()
-	s.connection = settings.Connection
+	s.connection = r.Msg.GetValues()["connection"]
 	s.mu.Unlock()
-	return connect.NewResponse(&v1.ConfigureResponse{Success: true}), nil
+	return connect.NewResponse(&v1.ConfigureResponse{}), nil
 }
 
 func (s *connectionSource) DescribeSearchSource(
@@ -82,19 +78,54 @@ func (s *connectionSource) IndexTexts(
 	return connect.NewResponse(&v1.IndexTextsResponse{Vectors: vectors}), nil
 }
 
-func (s *connectionSource) SearchPassages(
-	context.Context, *connect.Request[v1.SearchSourceServiceSearchPassagesRequest],
-) (*connect.Response[v1.SearchSourceServiceSearchPassagesResponse], error) {
+func (s *connectionSource) SearchChunks(
+	context.Context, *connect.Request[v1.SearchSourceServiceSearchChunksRequest],
+) (*connect.Response[v1.SearchSourceServiceSearchChunksResponse], error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	matches := make([]*v1.ChunkMatch, len(s.indexed))
 	for i, chunk := range s.indexed {
 		matches[i] = &v1.ChunkMatch{ChunkId: chunk, Score: 0.9}
 	}
-	return connect.NewResponse(&v1.SearchSourceServiceSearchPassagesResponse{Matches: matches}), nil
+	return connect.NewResponse(&v1.SearchSourceServiceSearchChunksResponse{Matches: matches}), nil
 }
 
-func startConnectionSource(t *testing.T, plugin *connectionSource) *container.PluginRoles {
+func launchSleepProcesses(t *testing.T, port int) func(context.Context, manifest.DiscoveredPlugin, int, string) (*os.Process, io.ReadCloser, error) {
+	t.Helper()
+	var mu sync.Mutex
+	var started []*os.Process
+	var inputs []io.Closer
+	t.Cleanup(func() {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, p := range started {
+			wiretest.KillProcess(t, p)
+			wiretest.ReapProcess(t, p)
+		}
+		for _, input := range inputs {
+			if err := input.Close(); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	return func(ctx context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+		cmd := exec.CommandContext(context.WithoutCancel(ctx), "/bin/sh", "-c", "read -r line")
+		input, err := cmd.StdinPipe()
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := cmd.Start(); err != nil {
+			return nil, nil, err
+		}
+		mu.Lock()
+		started = append(started, cmd.Process)
+		inputs = append(inputs, input)
+		mu.Unlock()
+		return cmd.Process, wiretest.GetReadyOutput(port), nil
+	}
+}
+
+func startConnectionSource(t *testing.T, plugin *connectionSource) *pluginhost.Host {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewPluginLifecycleServiceHandler(plugin))
@@ -113,34 +144,33 @@ func startConnectionSource(t *testing.T, plugin *connectionSource) *container.Pl
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor", root)
-	if err := host.Discovery.Discover(); err != nil {
+	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", root)
+	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
-	cmd := wiretest.StartSleepProcess(t)
-	host.Processes.SetLauncher(func(context.Context, manifest.Discovered, int, string) (*os.Process, io.ReadCloser, error) {
-		return cmd.Process, wiretest.GetReadyOutput(port), nil
-	})
+	// The host forgets a plugin when its process exits and stops an idle plugin, so one process handed to two
+	// starts ends the second start as soon as the stop of the first is noticed.
+	host.Supervision.Processes.SetLauncher(launchSleepProcesses(t, port))
 	return host
 }
 
 func (f *showing) findMeaning(t *testing.T, query string) []string {
 	t.Helper()
-	found, err := f.client.SearchPassages(t.Context(), connect.NewRequest(&v1.SearchPassagesRequest{
+	found, err := f.client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
 		Query: query, Mode: v1.SearchMode_SEARCH_MODE_MEANING,
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	paths := make([]string, 0, len(found.Msg.GetFound()))
-	for _, one := range found.Msg.GetFound() {
+	paths := make([]string, 0, len(found.Msg.GetResults()))
+	for _, one := range found.Msg.GetResults() {
 		paths = append(paths, one.GetPath())
 	}
 	return paths
 }
 
 func (f *showing) hasSearchItem(text string) bool {
-	return slices.ContainsFunc(f.cfg.PluginHost.Health.List(), func(item plugindomain.HealthItem) bool {
+	return slices.ContainsFunc(f.cfg.Execution.Health.List(), func(item plugindomain.HealthItem) bool {
 		return item.PluginID == gardenSourceID && item.Key == plugindomain.HealthKeySearch && item.Severity == plugindomain.HealthError && item.Text == text
 	})
 }
@@ -151,13 +181,16 @@ func (f *showing) hasSearchItem(text string) bool {
 func TestASourceThatDescribesItselfAfterASettingJoinsTheOpenWindow(t *testing.T) {
 	plugin := &connectionSource{}
 	host := startConnectionSource(t, plugin)
-	cfg := container.NewConfig(container.Config{
-		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db"), RegistryPath: filepath.Join(t.TempDir(), "vaults.json")},
+	cfg := newTestInstallation(container.Config{
+		Paths: container.Paths{
+			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
+		},
 	})
-	cfg.PluginHost = container.AdaptPluginHost(host)
+	cfg.Execution, cfg.Preferences, cfg.Endpoints = container.CreatePluginHost(host.Management, host.Supervision)
 	newListedVault(t, cfg, "garden", map[string]string{"Hedge.md": "# Hedge\n\nThe hedge along the lane is thick and tangled.\n"})
 
-	installation, _, err := openRegisteredWindow(cfg, t.Context(), "garden", os.Stderr)
+	installation, err := openRegisteredWindow(cfg, t.Context(), "garden", os.Stderr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,13 +206,13 @@ func TestASourceThatDescribesItselfAfterASettingJoinsTheOpenWindow(t *testing.T)
 	f.read(t)
 
 	if !f.hasSearchItem(chooseRow) {
-		t.Errorf("the plugin has no search item %q: %+v", chooseRow, cfg.PluginHost.Health.List())
+		t.Errorf("the plugin has no search item %q: %+v", chooseRow, cfg.Execution.Health.List())
 	}
 	if found := f.findMeaning(t, "shrubbery"); len(found) != 0 {
 		t.Errorf("a source that has not described itself found %v", found)
 	}
 
-	if err := cfg.PluginHost.ApplySetting(t.Context(), gardenSourceID, "connection", "garden-row"); err != nil {
+	if err := cfg.Preferences.ApplySetting(t.Context(), gardenSourceID, "connection", "garden-row"); err != nil {
 		t.Fatal(err)
 	}
 

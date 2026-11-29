@@ -5,18 +5,18 @@ import (
 	"errors"
 	"fmt"
 
-	notesdomain "github.com/jiva-studio/numen/libs/note/domain"
-	notesmarkdown "github.com/jiva-studio/numen/libs/note/markdown"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	notesdomain "github.com/jiva-studio/numen/libs/shared/note/domain"
+	notesmarkdown "github.com/jiva-studio/numen/libs/shared/note/markdown"
 )
 
 // AddLinks writes the links into the frontmatter of their notes, as the host does: the links of one
 // note are one write against its baseline, and a link that cannot be written fails only itself.
-func (v *Vault) AddLinks(ctx context.Context, additions []host.LinkAddition) ([]host.LinkAdded, error) {
+func (v *Vault) AddLinks(ctx context.Context, additions []host.LinkAddition) ([]host.LinkResult, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
-	out := make([]host.LinkAdded, len(additions))
+	out := make([]host.LinkResult, len(additions))
 	var order []string
 	groups := map[string][]int{}
 	for i, one := range additions {
@@ -40,7 +40,7 @@ func (v *Vault) AddLinks(ctx context.Context, additions []host.LinkAddition) ([]
 			return nil
 		})
 		for _, i := range positions {
-			out[i] = host.LinkAdded{Stat: stat, Err: err}
+			out[i] = host.LinkResult{Stat: stat, Err: err}
 		}
 	}
 	return out, nil
@@ -114,7 +114,11 @@ func (v *Vault) editLinks(
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	if !baseline.IsZero() && !now.IsUnchanged(baseline) {
+	stale, err := v.isStale(now, baseline)
+	if err != nil {
+		return domain.FileStat{}, err
+	}
+	if stale {
 		return domain.FileStat{}, notesdomain.NewDetailError(fmt.Sprintf("%s changed since it was read", from), host.ErrStale)
 	}
 	raw, err := v.files.read(from)
@@ -128,7 +132,7 @@ func (v *Vault) editLinks(
 	if err := change(doc); err != nil {
 		return domain.FileStat{}, err
 	}
-	stat, err := v.files.write(from, doc.Bytes())
+	stat, err := v.put(from, doc.Bytes())
 	if err != nil {
 		return domain.FileStat{}, err
 	}
@@ -136,10 +140,10 @@ func (v *Vault) editLinks(
 	return stat, nil
 }
 
-func (v *Vault) GetLinks(ctx context.Context, from string) ([]domain.ResolvedLink, error) {
+func (v *Vault) ListLinks(ctx context.Context, from string) ([]domain.ResolvedLink, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
-	if err := v.gate(ctx); err != nil {
+	if err := v.checkContext(ctx); err != nil {
 		return nil, err
 	}
 	notes := v.parsed()
@@ -156,10 +160,10 @@ func (v *Vault) GetLinks(ctx context.Context, from string) ([]domain.ResolvedLin
 	return dedupe(out), nil
 }
 
-func (v *Vault) GetBacklinks(ctx context.Context, to string) ([]domain.ResolvedLink, error) {
+func (v *Vault) ListBacklinks(ctx context.Context, to string) ([]domain.ResolvedLink, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
-	if err := v.gate(ctx); err != nil {
+	if err := v.checkContext(ctx); err != nil {
 		return nil, err
 	}
 	return v.getBacklinks(v.parsed(), to), nil
@@ -170,12 +174,12 @@ func (v *Vault) getBacklinks(notes map[string]domain.Note, to string) []domain.R
 	if !ok {
 		return nil
 	}
-	base := notesdomain.FoldName(domain.Basename(to))
+	base := notesdomain.NormalizeName(domain.GetBasename(to))
 	var out []domain.ResolvedLink
-	for _, from := range sortedPaths(notes) {
+	for _, from := range listSortedPaths(notes) {
 		for _, l := range notes[from].Links {
 			mayReach := (l.Target.Scheme == domain.SchemeNote && target.ID != "" && l.Target.Value == target.ID) ||
-				(l.Target.Scheme == domain.SchemeName && notesdomain.FoldName(notesdomain.LinkName(l.Target.Value)) == base)
+				(l.Target.Scheme == domain.SchemeName && notesdomain.NormalizeName(notesdomain.LinkName(l.Target.Value)) == base)
 			if !mayReach {
 				continue
 			}
@@ -193,7 +197,7 @@ func (v *Vault) getBacklinks(notes map[string]domain.Note, to string) []domain.R
 func (v *Vault) ResolveLinks(ctx context.Context, from string, links []string) (map[string]domain.ResolvedLink, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
-	if err := v.gate(ctx); err != nil {
+	if err := v.checkContext(ctx); err != nil {
 		return nil, err
 	}
 	notes := v.parsed()

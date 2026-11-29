@@ -6,8 +6,8 @@ import { mockVaultState } from '../answers'
 
 export const searchAnswers = {
   search: {
-    searchNames: () => ({ found: mockVaultState.names }),
-    searchPassages: () => ({ found: mockVaultState.passages }),
+    searchNames: () => ({ matches: mockVaultState.names }),
+    searchText: () => ({ results: mockVaultState.searchResults }),
     cancelSearch: () => ({}),
   },
 }

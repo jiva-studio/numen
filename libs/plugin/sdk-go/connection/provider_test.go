@@ -12,9 +12,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
-	"github.com/jiva-studio/numen/libs/core/protocol/schematest"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	"github.com/jiva-studio/numen/libs/shared/protocol/schematest"
 )
 
 var errPlain = errors.New("HTTP 500 from the service: Authorization: Bearer sk-live-123")
@@ -81,12 +81,14 @@ func TestAnOperationReceivesTheConnectionAndThePayloadAndItsFramesReachTheCore(t
 		return []byte("finish"), nil
 	}})
 
-	got, err := readCallResponse(t, client, newCallRequest("llm.chat"))
+	request := newCallRequest("llm.chat")
+	request.Msg.Call.Priority = v1.Priority_PRIORITY_INTERACTIVE
+	got, err := readCallResponse(t, client, request)
 
 	if err != nil || !slices.Equal(got.frames, []string{"Let me ", "look."}) || got.done != "finish" || got.failure != nil {
 		t.Fatalf("Call = %+v, %v", got, err)
 	}
-	if received.ConnectionID != "c1f0a9e20" || received.Type != "openrouter" || received.Fields["baseUrl"] != "https://openrouter.test/api/v1" ||
+	if received.Priority != PriorityInteractive || received.ConnectionID != "c1f0a9e20" || received.Type != "openrouter" || received.Fields["baseUrl"] != "https://openrouter.test/api/v1" ||
 		received.Secrets["apiKey"].Value != "sk-or-1" || received.Options["model"] != "google/gemini-2.5-flash" || payload != "list the notes" {
 		t.Errorf("call = %+v, payload = %q", received, payload)
 	}
@@ -168,6 +170,42 @@ func TestACanceledOperationAnswersCanceled(t *testing.T) {
 
 	if connect.CodeOf(err) != connect.CodeCanceled {
 		t.Errorf("code = %v, want canceled", connect.CodeOf(err))
+	}
+
+	canceledCtx, cancel := context.WithCancel(t.Context())
+	cancel()
+	ad := &adapter{
+		provider: Provider{"llm.complete": func(context.Context, Call, []byte, func([]byte) error) ([]byte, error) {
+			return nil, errors.New("aborted")
+		}},
+		calls: &openCalls{},
+	}
+	if err := ad.Call(canceledCtx, newCallRequest("llm.complete"), nil); connect.CodeOf(err) != connect.CodeCanceled {
+		t.Errorf("canceled ctx code = %v, want canceled", connect.CodeOf(err))
+	}
+
+	mux := http.NewServeMux()
+	var server *httptest.Server
+	sendErrCh := make(chan error, 1)
+	mux.Handle(NewHandler(Provider{"llm.chat": func(_ context.Context, _ Call, _ []byte, send func([]byte) error) ([]byte, error) {
+		server.CloseClientConnections()
+		var sendErr error
+		for range 100 {
+			if sendErr = send([]byte("frame")); sendErr != nil {
+				break
+			}
+		}
+		sendErrCh <- sendErr
+		return nil, errors.New("after send failure")
+	}}, nil))
+	server = httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	streamClient := numenv1connect.NewProviderServiceClient(server.Client(), server.URL)
+	if _, callErr := readCallResponse(t, streamClient, newCallRequest("llm.chat")); callErr != nil {
+		t.Log(callErr)
+	}
+	if sendErr := <-sendErrCh; sendErr == nil {
+		t.Error("expected send error after closing client connections")
 	}
 }
 

@@ -902,7 +902,7 @@ func TestDecksNamingNoPresetShareTheDefaultsBudget(t *testing.T) {
 		"decks/Two.md": deckOf("", 80, 100),
 	})
 
-	target := int(time.Duration(review.Defaults().MinutesADay) *
+	target := int(time.Duration(review.NewDefaultPreset().MinutesADay) *
 		time.Minute / review.GetDefaultCost().New)
 	if got := countQueue(one.sessionAt(t, getToday(), getSaturday())); got != target {
 		t.Fatalf("one deck on the defaults was asked %d cards, want %d", got, target)
@@ -1417,7 +1417,7 @@ func TestTheSessionAndTheCurveAgreeOnTheDay(t *testing.T) {
 				one.gave(t, s)
 			}
 
-			read, err := s.presets.GetForDeck(t.Context(), s.vault, "decks/On.md")
+			read, err := s.getDeckPreset.Execute(t.Context(), s.vault, "decks/On.md")
 			if err != nil {
 				t.Fatal(err)
 			}

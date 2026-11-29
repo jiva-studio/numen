@@ -2,43 +2,44 @@ package container_test
 
 import (
 	"context"
-	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 )
 
 // downEmbeddingHost resolves an embedding plugin whose process is not listening.
 type downEmbeddingHost struct {
-	pluginport.PluginResolver
 	endpoint transport.Endpoint
 	released atomic.Int32
 	acquired atomic.Int32
 }
 
-func (h *downEmbeddingHost) FindPluginByCapability(string) (manifest.Discovered, bool) {
-	return manifest.Discovered{Manifest: manifest.Manifest{ID: "md.numen.embeddings"}}, true
+func (h *downEmbeddingHost) FindPluginByCapability(string) (manifest.DiscoveredPlugin, bool) {
+	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "md.numen.embeddings"}}, true
 }
 
-func (h *downEmbeddingHost) ResolveCapability(string) (manifest.Discovered, error) {
-	return manifest.Discovered{Manifest: manifest.Manifest{ID: "md.numen.embeddings"}}, nil
+func (h *downEmbeddingHost) ResolveCapability(string) (manifest.DiscoveredPlugin, error) {
+	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "md.numen.embeddings"}}, nil
 }
 
-func (h *downEmbeddingHost) ResolveService(string) (manifest.Discovered, bool) {
-	return manifest.Discovered{}, false
+func (h *downEmbeddingHost) GetPlugin(string) (manifest.DiscoveredPlugin, bool) {
+	return manifest.DiscoveredPlugin{}, false
+}
+
+func (h *downEmbeddingHost) ResolveService(string) (manifest.DiscoveredPlugin, bool) {
+	return manifest.DiscoveredPlugin{}, false
 }
 
 func (h *downEmbeddingHost) EnsureActive(context.Context, string, plugindomain.Holder) (transport.Endpoint, error) {
@@ -68,11 +69,12 @@ func newDownEmbeddingHost(t *testing.T) *downEmbeddingHost {
 	return &downEmbeddingHost{endpoint: transport.Endpoint{Host: "127.0.0.1", Port: serverPort}}
 }
 
-func (h *downEmbeddingHost) lend() *container.PluginHost {
-	runtime := container.PluginRuntime{
-		PluginResolver: h, Activator: h, PluginBinding: container.AbsentBinding(), ConfigWatcher: h,
-	}
-	return &container.PluginHost{Runtime: runtime, Health: pluginhealth.NewItems()}
+func (h *downEmbeddingHost) lend() *container.TestPlugins {
+	execution, _, _ := container.PreparePluginHost(nil, nil, nil, false)
+	execution.Runtime.Resolver = h
+	execution.Runtime.Activator = h
+	execution.Runtime.ConfigWatcher = h
+	return &container.TestPlugins{Execution: execution}
 }
 
 // A plugin that does not answer names no model: the window opens its source undescribed, and a vault read
@@ -80,11 +82,10 @@ func (h *downEmbeddingHost) lend() *container.PluginHost {
 func TestDownEmbeddingPluginPreservesIndexVectors(t *testing.T) {
 	db, v := makeSwitchedIndex(t)
 	host := newDownEmbeddingHost(t)
-	target := container.NewConfig(container.Config{
-		PluginHost:         host.lend(),
+	target := container.NewTestInstallation(container.Config{
 		ShouldRebuildIndex: true,
 		Paths:              container.Paths{ServiceDir: ".numen"},
-	})
+	}, host.lend())
 
 	indexed, _, closeSource, err := target.Embedders(t.Context())
 	if err != nil {
@@ -98,7 +99,7 @@ func TestDownEmbeddingPluginPreservesIndexVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := whole.Execute(t.Context(), v, indexing.Reporting{}); err != nil {
+	if _, err := whole.Execute(t.Context(), v, indexing.ReadCallbacks{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := unembeddedTo(t, db, v, unit{"first"}); got != 0 {

@@ -10,7 +10,7 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/atomicfile"
+	"github.com/jiva-studio/numen/libs/shared/atomicfile"
 )
 
 func (c *Cache[V]) cachePath() (string, error) {
@@ -55,29 +55,6 @@ func GetDataDir() (string, error) { return getGrantedDir(EnvDataDir) }
 // content that is named by its digest, write it to a temporary file in the same directory and rename it
 // once its digest is verified, and never delete what is there: the host owns its lifetime.
 func GetSharedDir() (string, error) { return getGrantedDir(EnvSharedDir) }
-
-// GetSharedDataDir returns the directory the host shares between all plugins for what is downloaded or made
-// and cannot be computed again, such as models. The same rules hold as for GetSharedDir. The OS never
-// purges it as it may a cache.
-func GetSharedDataDir() (string, error) { return getGrantedDir(EnvSharedDataDir) }
-
-// GetSharedDataDirOrPluginDataDir returns the shared data directory, and the plugin's own data directory
-// where the host granted no shared one.
-func GetSharedDataDirOrPluginDataDir() (string, error) {
-	if dir, err := GetSharedDataDir(); err == nil {
-		return dir, nil
-	}
-	return GetDataDir()
-}
-
-// GetSharedDirOrPluginDir returns the shared directory, and the plugin's own cache directory where the
-// host granted no shared one.
-func GetSharedDirOrPluginDir() (string, error) {
-	if dir, err := GetSharedDir(); err == nil {
-		return dir, nil
-	}
-	return GetPluginDir()
-}
 
 func getGrantedDir(name string) (string, error) {
 	dir := os.Getenv(name)
@@ -144,12 +121,10 @@ func (c *Cache[V]) storeDiskEntry(key string, one entry[V]) error {
 	}
 	all[key] = diskEntry[V]{Value: one.value, FetchedAt: one.fetchedAt}
 	data, err := json.Marshal(all)
-	// gomutants:disable-next-line reason="json.Marshal of a map keyed by strings fails only for a value type that JSON cannot encode, which no test stores"
 	if err != nil {
 		return err
 	}
 	dir := filepath.Dir(path)
-	// gomutants:disable-next-line reason="the error branch runs only when the call fails, and no test makes it fail"
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}

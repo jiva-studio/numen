@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -100,13 +101,9 @@ func TestTheHandlerOfCreateTextFailsBeforeAnyTask(t *testing.T) {
 	}
 }
 
-// Each model the manifest offers is one the engine runs, fetched from the engine's own address.
+// Each model the manifest offers is one the engine runs, fetched by the id its option names.
 func TestEveryModelOfTheManifestIsOneTheEngineRuns(t *testing.T) {
 	var manifest struct {
-		Dependencies []struct {
-			ID        string `json:"id"`
-			SourceURL string `json:"sourceUrl"`
-		} `json:"dependencies"`
 		Settings []struct {
 			Key     string `json:"key"`
 			Options []struct {
@@ -118,10 +115,6 @@ func TestEveryModelOfTheManifestIsOneTheEngineRuns(t *testing.T) {
 	if err := json.Unmarshal(ocr.Manifest, &manifest); err != nil {
 		t.Fatal(err)
 	}
-	sources := map[string]string{}
-	for _, one := range manifest.Dependencies {
-		sources[one.ID] = one.SourceURL
-	}
 	count := 0
 	for _, setting := range manifest.Settings {
 		if setting.Key != "model" {
@@ -129,17 +122,17 @@ func TestEveryModelOfTheManifestIsOneTheEngineRuns(t *testing.T) {
 		}
 		for _, option := range setting.Options {
 			count++
-			address, ok := settings.FindRecognizer(option.Value)
+			id, ok := settings.FindRecognizer(option.Value)
 			if !ok {
 				t.Errorf("the manifest offers %s, which the engine does not run", option.Value)
 				continue
 			}
-			var provisioned []string
-			for _, id := range option.Dependencies {
-				provisioned = append(provisioned, sources[id])
+			want := []string{id}
+			if id == "" {
+				want = nil
 			}
-			if address != "" && (len(provisioned) != 1 || provisioned[0] != address) {
-				t.Errorf("%s provisions %v, and the engine fetches %s", option.Value, provisioned, address)
+			if !slices.Equal(option.Dependencies, want) {
+				t.Errorf("%s names %v, the engine fetches %v", option.Value, option.Dependencies, want)
 			}
 		}
 	}

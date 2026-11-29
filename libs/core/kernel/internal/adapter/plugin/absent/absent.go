@@ -6,8 +6,8 @@ import (
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
-	"github.com/jiva-studio/numen/libs/note/domain"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Runtime is the runtime of a plugin host that runs nothing: every plugin is unavailable for Reason, with
@@ -17,13 +17,13 @@ type Runtime struct {
 	Cause  error
 }
 
-func (r Runtime) unavailable(capability, pluginID string) error {
+func (r Runtime) createUnavailableError(capability, pluginID string) error {
 	return &plugindomain.UnavailableError{Capability: capability, PluginID: pluginID, Reason: r.Reason, Err: r.Cause}
 }
 
 // EnsureActive reports that the plugin is unavailable.
 func (r Runtime) EnsureActive(_ context.Context, pluginID string, _ plugindomain.Holder) (transport.Endpoint, error) {
-	return transport.Endpoint{}, r.unavailable("", pluginID)
+	return transport.Endpoint{}, r.createUnavailableError("", pluginID)
 }
 
 // EnsureActiveForQuestion reports that the plugin is unavailable.
@@ -35,21 +35,21 @@ func (r Runtime) EnsureActiveForQuestion(
 
 // RetryPlugin reports that the plugin is unavailable.
 func (r Runtime) RetryPlugin(_ context.Context, pluginID string) (*plugindomain.Failure, error) {
-	return nil, r.unavailable("", pluginID)
+	return nil, r.createUnavailableError("", pluginID)
 }
 
 // ResolveCapability reports that no plugin answers for the capability.
-func (r Runtime) ResolveCapability(capability string) (manifest.Discovered, error) {
-	return manifest.Discovered{}, r.unavailable(capability, "")
+func (r Runtime) ResolveCapability(capability string) (manifest.DiscoveredPlugin, error) {
+	return manifest.DiscoveredPlugin{}, r.createUnavailableError(capability, "")
 }
 
 // ResolveService finds no plugin.
-func (Runtime) ResolveService(string) (manifest.Discovered, bool) {
-	return manifest.Discovered{}, false
+func (Runtime) ResolveService(string) (manifest.DiscoveredPlugin, bool) {
+	return manifest.DiscoveredPlugin{}, false
 }
 
-func (Runtime) GetPlugin(string) (manifest.Discovered, bool) {
-	return manifest.Discovered{}, false
+func (Runtime) GetPlugin(string) (manifest.DiscoveredPlugin, bool) {
+	return manifest.DiscoveredPlugin{}, false
 }
 
 // ResolveNoteProfile finds no plugin that defines the type.
@@ -63,9 +63,6 @@ func (Runtime) Release(string, string, plugindomain.Holder) {}
 // ReleaseQuestion does nothing: EnsureActiveForQuestion takes no lease here.
 func (Runtime) ReleaseQuestion(string, string, plugindomain.Holder) {}
 
-// Discover finds no plugin.
-func (Runtime) Discover() error { return nil }
-
 // GetPluginInfos lists no plugin.
 func (Runtime) GetPluginInfos() []plugindomain.Info { return nil }
 
@@ -77,6 +74,9 @@ func (Runtime) IsEnabled(string) bool { return false }
 
 // EmitEvent has no plugin to tell.
 func (Runtime) EmitEvent(string) {}
+
+// EmitFilesChanged has no plugin to tell.
+func (Runtime) EmitFilesChanged(string, []domain.FileType) {}
 
 // SetOnFailureCleared is accepted and ignored: no failure is cleared.
 func (Runtime) SetOnFailureCleared(func(string)) {}
@@ -107,8 +107,8 @@ func (Settings) Refresh(context.Context, ...string) error { return nil }
 // SetSettings is accepted and ignored.
 func (Settings) SetSettings(map[string]map[string]any) {}
 
-// SetPerformanceProfile is accepted and ignored.
-func (Settings) SetPerformanceProfile(context.Context, string) {}
+// SetPerformance is accepted and ignored.
+func (Settings) SetPerformance(context.Context, plugindomain.Performance) {}
 
 // CheckPluginSetting accepts every value: no plugin declares the setting.
 func (Settings) CheckPluginSetting(string, string, any) error { return nil }
@@ -123,6 +123,12 @@ func (Settings) TeardownAll(context.Context, time.Duration) error { return nil }
 func (Settings) ObserveDependencies(func(manifest.DependencyRequirement, plugindomain.DependencyStatus)) {
 }
 
+// CancelDependency has no download to stop.
+func (Settings) CancelDependency(manifest.DependencyRequirement) {}
+
+// CancelDependencies has no download to stop.
+func (Settings) CancelDependencies() {}
+
 // Processes is the processes of a plugin host that runs nothing.
 type Processes struct{}
 
@@ -131,3 +137,23 @@ func (Processes) ListProcesses() []plugindomain.Process { return nil }
 
 // WatchProcesses never signals: nothing runs to change.
 func (Processes) WatchProcesses(context.Context) <-chan struct{} { return nil }
+
+// PluginLister lists the plugins of a plugin host that runs nothing: none are installed and none are enabled.
+type PluginLister struct{}
+
+func (PluginLister) ListPlugins() []manifest.DiscoveredPlugin { return nil }
+
+func (PluginLister) GetPlugin(string) (manifest.DiscoveredPlugin, bool) {
+	return manifest.DiscoveredPlugin{}, false
+}
+
+func (PluginLister) GetPluginInfos() []plugindomain.Info { return nil }
+
+// IsPluginEnabled reports that no plugin is enabled.
+func (PluginLister) IsPluginEnabled(string) bool { return false }
+
+// IsEnabled reports that no plugin is enabled.
+func (PluginLister) IsEnabled(string) bool { return false }
+
+// KeepAll has no plugin to keep.
+func (Settings) KeepAll(context.Context) {}

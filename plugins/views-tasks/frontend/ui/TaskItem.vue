@@ -4,7 +4,8 @@
  *
  * The progress ring and the action button share one slot, stacked in one grid cell. The row draws
  * the same elements whether or not the pointer is over it; the pointer on the row, or focus inside
- * it, changes only their opacity.
+ * it, swaps their opacity at once. A notice and a failed task without a retry show only the dismiss
+ * button, so the slot never holds two crosses.
  *
  * A running task is reported again many times a second. The row is one component for the life of
  * the task and updates its text and ring in place; whether the pointer is on it is a flag of the
@@ -12,12 +13,11 @@
  * last source a running task named, so a report without one neither removes a line from the row
  * nor moves the row from under the pointer.
  *
- * A notice has an information icon on the left, all of its text on as many lines as it needs, and
- * a dismiss button with a cross that is always visible. It has no ring.
+ * A notice wraps its text.
  */
 import { computed, ref, watch } from 'vue'
-import { Info, RotateCw, X } from '@lucide/vue'
-import { Button } from '@numen/ui'
+import { RotateCw, X } from '@lucide/vue'
+import { Button, Tooltip, useTooltip } from '@numen/ui'
 import type { BackgroundTask } from '@numen/plugin-sdk'
 import { getProgress } from '../lib/summary'
 import { WORDS as words } from '../lib/words'
@@ -38,6 +38,7 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const isHovered = ref(false)
+const tip = useTooltip()
 const lastAbout = ref(props.task.about)
 const isNotice = computed(() => props.task.state === 'notice')
 const isFailed = computed(() => props.task.state === 'failed')
@@ -100,13 +101,10 @@ function onRunAction() {
     @pointerenter="onPointerEnter"
     @pointerleave="onPointerLeave"
   >
-    <Info v-if="isNotice" class="task-item__notice-icon" :size="14" aria-hidden="true" />
-
     <div class="task-item__content">
       <span
         class="task-item__label"
         :class="{ 'text-alarm task-item__label--wrapped': isErrorInLabel }"
-        :title="task.label"
       >
         {{ task.label }}
       </span>
@@ -117,7 +115,6 @@ function onRunAction() {
           'text-alarm': isFailed,
           'task-item__detail--wrapped': isFailed || isNotice,
         }"
-        :title="subtext"
       >
         {{ subtext }}
       </span>
@@ -128,9 +125,12 @@ function onRunAction() {
       </div>
     </div>
 
-    <div class="task-item__slot" :class="{ 'task-item__slot--swaps': hasAction && !isNotice }">
+    <div
+      class="task-item__slot"
+      :class="{ 'task-item__slot--swaps': hasAction && !isDismissShown }"
+    >
       <CircularProgress
-        v-if="!isNotice"
+        v-if="!isDismissShown"
         class="task-item__indicator"
         :progress="progress"
         :state="task.state"
@@ -144,8 +144,11 @@ function onRunAction() {
         size="icon-small"
         class="task-item__btn"
         :disabled="isCancelling"
-        :title="isCancelling ? words.cancelling : words.cancel"
         :aria-label="isCancelling ? words.cancelling : words.cancel"
+        @mouseenter="tip.open($event, () => (isCancelling ? words.cancelling : words.cancel))"
+        @mouseleave="tip.close"
+        @focus="tip.open($event, () => (isCancelling ? words.cancelling : words.cancel))"
+        @blur="tip.close"
         @click.stop="onCancel"
       >
         <X :size="12" aria-hidden="true" />
@@ -156,8 +159,11 @@ function onRunAction() {
         variant="ghost"
         size="icon-small"
         class="task-item__btn"
-        :title="words.retry"
         :aria-label="words.retry"
+        @mouseenter="tip.open($event, words.retry)"
+        @mouseleave="tip.close"
+        @focus="tip.open($event, words.retry)"
+        @blur="tip.close"
         @click.stop="onRetry"
       >
         <RotateCw :size="12" aria-hidden="true" />
@@ -168,13 +174,21 @@ function onRunAction() {
         variant="ghost"
         size="icon-small"
         class="task-item__btn"
-        :class="{ 'task-item__btn--visible': isNotice }"
-        :title="words.dismiss"
+        :class="{ 'task-item__btn--visible': isDismissShown }"
         :aria-label="words.dismiss"
+        @mouseenter="tip.open($event, words.dismiss)"
+        @mouseleave="tip.close"
+        @focus="tip.open($event, words.dismiss)"
+        @blur="tip.close"
         @click.stop="onDismiss"
       >
         <X :size="12" aria-hidden="true" />
       </Button>
     </div>
+    <Teleport to="body">
+      <Tooltip v-if="tip.at.value && tip.text.value" :id="tip.id" :at="tip.at.value">
+        {{ tip.text.value }}
+      </Tooltip>
+    </Teleport>
   </div>
 </template>

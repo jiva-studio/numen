@@ -7,8 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/searchfunction"
+
 	"github.com/jiva-studio/numen/libs/plugin/catalog/when"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 var (
@@ -42,6 +44,7 @@ type Contributes struct {
 	FrameOrigins     []string
 	Commands         []Command
 	Slots            []SlotEntry
+	SlotPoints       []SlotPoint
 	Handlers         []Handler
 	Triggers         []Trigger
 	TextKinds        []TextKind
@@ -51,6 +54,9 @@ type Contributes struct {
 	DropHandlers     []DropHandler
 	ConnectionTypes  []ConnectionType
 	Operations       []Operation
+	SearchFunctions  searchfunction.Set
+	Licenses         []License
+	Editor           Editor
 }
 
 // DropHandler lists the data types of a drag from outside the window that the plugin's frontend takes.
@@ -113,6 +119,7 @@ func (m Manifest) listContributionIssues() []error {
 	issues = append(issues, c.listThemeIssues()...)
 	issues = append(issues, m.listReaderIssues()...)
 	issues = append(issues, m.listSlotIssues()...)
+	issues = append(issues, m.listSlotPointIssues()...)
 	issues = append(issues, m.listHandlerIssues()...)
 	issues = append(issues, m.listTriggerIssues()...)
 	issues = append(issues, listTextKindIssues(c.TextKinds)...)
@@ -122,6 +129,9 @@ func (m Manifest) listContributionIssues() []error {
 	issues = append(issues, m.listDropHandlerIssues()...)
 	issues = append(issues, m.listConnectionTypeIssues()...)
 	issues = append(issues, m.listOperationIssues()...)
+	issues = append(issues, m.listSearchFunctionIssues()...)
+	issues = append(issues, m.listLicenseIssues()...)
+	issues = append(issues, m.listEditorIssues()...)
 	return append(issues, m.listFrameIssues()...)
 }
 

@@ -7,9 +7,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func TestAnErrorTheHostCannotNameIsInternal(t *testing.T) {
@@ -28,7 +28,7 @@ func TestAFingerprintCarriesWhetherTheFileIsANote(t *testing.T) {
 			t.Errorf("got %+v, want the kind %q", got, kind)
 		}
 	}
-	if got := readFileStat(&v1.HostFileStat{}); got.Kind != "" {
+	if got := readFileStat(&v1.FileStat{}); got.Kind != "" {
 		t.Errorf("got %+v, want a fingerprint naming no file to have no kind", got)
 	}
 }

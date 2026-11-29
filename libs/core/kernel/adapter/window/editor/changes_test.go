@@ -16,23 +16,21 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
-
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
-	windowsearch "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/search"
-	windowsettings "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
-	"github.com/jiva-studio/numen/libs/note/domain"
-
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 func openVault(t *testing.T, notes map[string]string) (questions, string) {
@@ -42,7 +40,7 @@ func openVault(t *testing.T, notes map[string]string) (questions, string) {
 }
 
 func openVaultWithWindow(t *testing.T, notes map[string]string) (
-	questions, numenv1connect.WindowServiceClient, string, *container.OpenedWindow,
+	questions, numenv1connect.WindowServiceClient, string, *editor.Installation,
 ) {
 	t.Helper()
 	root := t.TempDir()
@@ -59,21 +57,24 @@ func openVaultWithWindow(t *testing.T, notes map[string]string) (
 		t.Fatal(err)
 	}
 
-	settings := container.NewConfig(container.Config{
-		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db"), RegistryPath: filepath.Join(t.TempDir(), "vaults.json")},
+	settings := newTestInstallation(container.Config{
+		Paths: container.Paths{
+			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
+		},
 	})
 	settings.Resources.TextReaders = testsupport.Texts{Readers: vaultreader.Readers{}}
-	if _, err := settings.AddVault(root, "watched"); err != nil {
+	if _, err := settings.EnsureVault(settings.Resources, root, "watched", false); err != nil {
 		t.Fatal(err)
 	}
 
-	installation, _, err := openRegisteredWindow(settings, t.Context(), "", os.Stderr)
+	installation, err := openRegisteredWindow(settings, t.Context(), "", os.Stderr)
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, installation)
 
-	rendered, itself := numenv1connect.NewWindowServiceHandler(installation.State.Window)
+	rendered, itself := numenv1connect.NewWindowServiceHandler(editor.PagesOf(installation).Window)
 	mux := http.NewServeMux()
 	mountQuestionsServices(mux, installation)
 	mux.Handle(rendered, itself)
@@ -141,11 +142,11 @@ func TestAnEditReachesAListener(t *testing.T) {
 
 	// And the index matches the disk by the time it is announced.
 	displayed, err := client.ListRelatedNotes(t.Context(),
-		connect.NewRequest(&v1.ListRelatedNotesRequest{Path: "Note.md"}))
+		connect.NewRequest(&v1.ListRelatedNotesRequest{Paths: []string{"Note.md"}}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if title := displayed.Msg.GetFocus().GetTitle(); title != "Renamed" {
+	if title := graphOf(t, displayed.Msg).GetFocus().GetTitle(); title != "Renamed" {
 		t.Errorf("the index still says %q", title)
 	}
 }
@@ -154,14 +155,14 @@ func TestAnEditReachesAListener(t *testing.T) {
 // holds, and a book is one of them.
 func TestABookDroppedInReachesAListener(t *testing.T) {
 	client, root := openVault(t, map[string]string{
-		"Note.md": "---\ntitle: Note\n---\n\n# Note\n",
+		"library/Note.md": "---\ntitle: Note\n---\n\n# Note\n",
 	})
 
 	changes := openChanges(t, client)
 
 	reported := getReportedPaths(changes)
 
-	vaultfixture.WriteBook(t, root, "library/A Book.epub")
+	vaulttest.WriteBook(t, root, "library/A Book.epub")
 
 	select {
 	case paths := <-reported:
@@ -224,14 +225,15 @@ func newQuestionsClient(client connect.HTTPClient, pos string) questions {
 	}
 }
 
-func mountQuestionsServices(mux *http.ServeMux, installation *container.OpenedWindow) {
-	services := editor.ServicesOf(installation.Installation, installation.State)
-	pages := installation.NewHandler(http.NotFoundHandler(), numenv1connect.VaultServiceName, numenv1connect.WorkspaceServiceName)
-	mux.Handle("/"+numenv1connect.VaultServiceName+"/", pages)
-	mux.Handle("/"+numenv1connect.WorkspaceServiceName+"/", pages)
-	mux.Handle(numenv1connect.NewFileServiceHandler(services.File))
-	mux.Handle(numenv1connect.NewNoteServiceHandler(services.Note))
-	mux.Handle(numenv1connect.NewSearchServiceHandler(editor.HandlerOf[*windowsearch.Handler](installation.Installation)))
+func mountQuestionsServices(mux *http.ServeMux, installation *editor.Installation) {
+	services := []string{
+		numenv1connect.VaultServiceName, numenv1connect.WorkspaceServiceName, numenv1connect.FileServiceName,
+		numenv1connect.NoteServiceName, numenv1connect.SearchServiceName,
+	}
+	pages := installation.NewHandler(http.NotFoundHandler(), services...)
+	for _, name := range services {
+		mux.Handle("/"+name+"/", pages)
+	}
 }
 
 // going is one vault with everything a window has behind it, and a client
@@ -240,13 +242,14 @@ type going struct {
 	client       questions
 	configuring  numenv1connect.SettingsServiceClient
 	canvas       numenv1connect.WindowServiceClient
-	installation *container.OpenedWindow
-	cases        *container.WindowUseCases
+	installation *editor.Installation
+	write        *note.Write
+	mux          *http.ServeMux
 	root         string
 	settings     string
 	order        *order
-	cfg          container.Config
-	index        *container.Index
+	cfg          testInstallation
+	index        *index.DB
 }
 
 // order is a record of the moments a test is asking about the sequence of.
@@ -299,19 +302,20 @@ func opening(t *testing.T, hold *held, notes map[string]string, sync naming.Sync
 		t.Fatal(err)
 	}
 
-	cfg := container.NewConfig(container.Config{
-		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db"), RegistryPath: filepath.Join(t.TempDir(), "vaults.json"), PluginCachePath: filepath.Join(t.TempDir(), "plugins")},
+	cfg := newTestInstallation(container.Config{
+		Paths: container.Paths{
+			IndexPath:       filepath.Join(t.TempDir(), "index.db"),
+			RegistryPath:    filepath.Join(t.TempDir(), "vaults.json"),
+			PluginCachePath: filepath.Join(t.TempDir(), "plugins"),
+		},
 	})
 	writeNamingSettings(t, cfg.RegistryPath, sync)
-	if _, err := cfg.AddVault(root, "quitting"); err != nil {
+	if _, err := cfg.EnsureVault(cfg.Resources, root, "quitting", false); err != nil {
 		t.Fatal(err)
 	}
 
-	index, err := container.OpenIndex(cfg, t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	installation, cases, err := openOver(cfg, t.Context(), index, "", os.Stderr)
+	index := openWindowIndex(t, cfg)
+	installation, err := openRegisteredWindow(cfg, t.Context(), "", os.Stderr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,20 +327,20 @@ func opening(t *testing.T, hold *held, notes map[string]string, sync naming.Sync
 	// What this watches is the order the writes and the closing land in, so
 	// nothing is updated behind them.
 	noIndex := func(context.Context, domain.Vault, []string) error { return nil }
+	writers := newVaultWriters()
 	writing := note.NewWrite(
-		container.VaultReaders(cfg),
-		recording{NoteWriters: container.NoteWriters(cfg), VaultLocks: container.VaultLocks(cfg), order: recorded, hold: hold},
+		vaultreader.Readers{},
+		recording{NoteWriters: writers, VaultLocks: writers, order: recorded, hold: hold},
 		noIndex,
 		testsupport.NewClock(),
-		installation.State.Writes,
+		editor.PagesOf(installation).Writes.AdmitWrite,
 	)
-	cases.Notes.Edit.Write = writing
 
-	turning, settings := numenv1connect.NewSettingsServiceHandler(editor.HandlerOf[*windowsettings.Handler](installation.Installation))
-	rendered, itself := numenv1connect.NewWindowServiceHandler(installation.State.Window)
+	rendered, itself := numenv1connect.NewWindowServiceHandler(editor.PagesOf(installation).Window)
 	mux := http.NewServeMux()
+	mux.Handle("/"+numenv1connect.SettingsServiceName+"/", installation.NewHandler(http.NotFoundHandler(), numenv1connect.SettingsServiceName))
 	mountQuestionsServices(mux, installation)
-	mux.Handle(turning, settings)
+	mountNoteEdit(t, mux, installation, numenv1connect.NoteServiceWriteNoteProcedure, &writing, nil, nil)
 	mux.Handle(rendered, itself)
 	server := httptest.NewUnstartedServer(mux)
 	server.EnableHTTP2 = true
@@ -349,12 +353,12 @@ func opening(t *testing.T, hold *held, notes map[string]string, sync naming.Sync
 		configuring:  numenv1connect.NewSettingsServiceClient(server.Client(), server.URL),
 		canvas:       numenv1connect.NewWindowServiceClient(server.Client(), server.URL),
 		installation: installation,
-		cases:        cases,
 		root:         root,
 		settings:     cfg.RegistryPath,
 		order:        recorded,
 		cfg:          cfg,
 		index:        index,
+		write:        &writing, mux: mux,
 	}
 }
 
@@ -362,10 +366,10 @@ func (f *going) read(t *testing.T) {
 	t.Helper()
 
 	for range 500 {
-		if f.installation.State.Runtime.IsReady() {
+		if editor.SessionOf(t, f.installation).Runtime.IsReady() {
 			return
 		}
-		if why := f.installation.State.Runtime.GetError(); why != "" {
+		if why := editor.SessionOf(t, f.installation).Runtime.GetError(); why != "" {
 			t.Fatalf("the vault could not be read: %v", why)
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -412,7 +416,7 @@ type records struct {
 
 func (w records) Write(
 	ctx context.Context, path string, content []byte, ref domain.FileStat,
-) (domain.FileStat, error) {
+) (vault.WriteResult, error) {
 	if w.hold != nil {
 		select {
 		case w.hold.begun <- struct{}{}:
@@ -421,7 +425,7 @@ func (w records) Write(
 		select {
 		case <-w.hold.until:
 		case <-ctx.Done():
-			return domain.FileStat{}, ctx.Err()
+			return vault.WriteResult{}, ctx.Err()
 		}
 	}
 	contentVal, err := w.NoteWriter.Write(ctx, path, content, ref)
@@ -503,7 +507,7 @@ func TestQuit_WaitsForPageFlush(t *testing.T) {
 	listening, hangUp := context.WithCancel(t.Context())
 	defer hangUp()
 
-	stream, err := f.canvas.WatchQuit(listening, connect.NewRequest(&v1.WatchQuitRequest{Window: wire.Editor}))
+	stream, err := f.canvas.WatchWindowClose(listening, connect.NewRequest(&v1.WatchWindowCloseRequest{WindowId: wire.Editor}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -513,7 +517,7 @@ func TestQuit_WaitsForPageFlush(t *testing.T) {
 	if !stream.Receive() {
 		t.Fatalf("the stream never opened: %v", stream.Err())
 	}
-	if stream.Msg().GetFlush() {
+	if stream.Msg().GetIsFlushRequired() {
 		t.Fatal("the stream opened by asking for a flush")
 	}
 
@@ -521,7 +525,7 @@ func TestQuit_WaitsForPageFlush(t *testing.T) {
 	go func() {
 		defer close(flushed)
 		for stream.Receive() {
-			if !stream.Msg().GetFlush() {
+			if !stream.Msg().GetIsFlushRequired() {
 				continue
 			}
 			// Page behavior: it writes the content only it holds, then reports
@@ -534,10 +538,10 @@ func TestQuit_WaitsForPageFlush(t *testing.T) {
 				t.Error(err)
 				return
 			}
-			if _, err := f.canvas.ReportFlush(t.Context(), connect.NewRequest(&v1.ReportFlushRequest{
-				Window: wire.Editor,
-				Token:  stream.Msg().GetToken(),
-				Result: v1.FlushResult_FLUSH_RESULT_WRITTEN,
+			if _, err := f.canvas.ReportPendingWork(t.Context(), connect.NewRequest(&v1.ReportPendingWorkRequest{
+				WindowId: wire.Editor,
+				Token:    stream.Msg().GetToken(),
+				Result:   v1.FlushResult_FLUSH_RESULT_WRITTEN,
 			})); err != nil {
 				t.Error(err)
 			}
@@ -581,7 +585,7 @@ func TestAPageThatNeverAnswersDoesNotHoldTheQuitPastTheBound(t *testing.T) {
 	listening, hangUp := context.WithCancel(t.Context())
 	defer hangUp()
 
-	stream, err := f.canvas.WatchQuit(listening, connect.NewRequest(&v1.WatchQuitRequest{Window: wire.Editor}))
+	stream, err := f.canvas.WatchWindowClose(listening, connect.NewRequest(&v1.WatchWindowCloseRequest{WindowId: wire.Editor}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -630,7 +634,7 @@ func openQuitStream(t *testing.T, f *going) *speaking {
 	t.Helper()
 
 	ctx, hangUp := context.WithCancel(t.Context())
-	stream, err := f.canvas.WatchQuit(ctx, connect.NewRequest(&v1.WatchQuitRequest{Window: wire.Editor}))
+	stream, err := f.canvas.WatchWindowClose(ctx, connect.NewRequest(&v1.WatchWindowCloseRequest{WindowId: wire.Editor}))
 	if err != nil {
 		hangUp()
 		t.Fatal(err)
@@ -639,7 +643,7 @@ func openQuitStream(t *testing.T, f *going) *speaking {
 		hangUp()
 		t.Fatalf("the stream never opened: %v", stream.Err())
 	}
-	if stream.Msg().GetFlush() {
+	if stream.Msg().GetIsFlushRequired() {
 		hangUp()
 		t.Fatal("the stream opened by asking for a flush")
 	}
@@ -649,7 +653,7 @@ func openQuitStream(t *testing.T, f *going) *speaking {
 		defer close(p.question)
 		defer testsupport.Close(t, stream)
 		for stream.Receive() {
-			if stream.Msg().GetFlush() {
+			if stream.Msg().GetIsFlushRequired() {
 				p.question <- stream.Msg().GetToken()
 			}
 		}
@@ -674,10 +678,10 @@ func (p *speaking) answerFlushes(handler func(token string) v1.FlushResult) {
 }
 
 func (p *speaking) sendFlush(token string, response v1.FlushResult) {
-	_, err := p.f.canvas.ReportFlush(context.Background(), connect.NewRequest(&v1.ReportFlushRequest{
-		Window: wire.Editor,
-		Token:  token,
-		Result: response,
+	_, err := p.f.canvas.ReportPendingWork(context.Background(), connect.NewRequest(&v1.ReportPendingWorkRequest{
+		WindowId: wire.Editor,
+		Token:    token,
+		Result:   response,
 	}))
 	if err != nil {
 		p.mu.Lock()
@@ -893,8 +897,8 @@ func getSetting(t *testing.T, f *going, pos ...string) any {
 		t.Fatal(err)
 	}
 	var target any
-	if err := json.Unmarshal([]byte(response.Msg.GetWritten()), &target); err != nil {
-		t.Fatalf("the settings read out as %q: %v", response.Msg.GetWritten(), err)
+	if err := json.Unmarshal([]byte(response.Msg.GetSettingsJson()), &target); err != nil {
+		t.Fatalf("the settings read out as %q: %v", response.Msg.GetSettingsJson(), err)
 	}
 	for _, step := range pos {
 		section, is := target.(map[string]any)
@@ -920,8 +924,8 @@ func TestTheSettingsReadOutStandOnTheDefaults(t *testing.T) {
 	}
 
 	var target map[string]any
-	if err := json.Unmarshal([]byte(response.Msg.GetWritten()), &target); err != nil {
-		t.Fatalf("the settings read out as %q: %v", response.Msg.GetWritten(), err)
+	if err := json.Unmarshal([]byte(response.Msg.GetSettingsJson()), &target); err != nil {
+		t.Fatalf("the settings read out as %q: %v", response.Msg.GetSettingsJson(), err)
 	}
 	if _, exists := target["app"]; !exists {
 		t.Errorf("the settings read out as %v", target)
@@ -934,7 +938,7 @@ func TestWriteSettings_NextGetSettingsReturnsSaved(t *testing.T) {
 
 	_, err := f.configuring.WriteSettings(t.Context(), connect.NewRequest(&v1.WriteSettingsRequest{
 		Settings: []*v1.Setting{
-			{At: []string{"app", "appearance", "mode"}, Value: `"dark"`},
+			{KeyPath: []string{"app", "appearance", "mode"}, Value: `"dark"`},
 		},
 	}))
 	if err != nil {
@@ -945,8 +949,8 @@ func TestWriteSettings_NextGetSettingsReturnsSaved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(response.Msg.GetWritten(), `"mode":"dark"`) {
-		t.Errorf("the settings read out as %s", response.Msg.GetWritten())
+	if !strings.Contains(response.Msg.GetSettingsJson(), `"mode":"dark"`) {
+		t.Errorf("the settings read out as %s", response.Msg.GetSettingsJson())
 	}
 }
 
@@ -972,7 +976,7 @@ func TestAValueTheSettingsCannotHoldIsRefused(t *testing.T) {
 			_, err = f.configuring.WriteSettings(
 				t.Context(),
 				connect.NewRequest(&v1.WriteSettingsRequest{
-					Settings: []*v1.Setting{{At: one.posVal, Value: one.value}},
+					Settings: []*v1.Setting{{KeyPath: one.posVal, Value: one.value}},
 				}),
 			)
 			if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -984,8 +988,8 @@ func TestAValueTheSettingsCannotHoldIsRefused(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if now.Msg.GetWritten() != was.Msg.GetWritten() {
-				t.Errorf("the settings read out as %s", now.Msg.GetWritten())
+			if now.Msg.GetSettingsJson() != was.Msg.GetSettingsJson() {
+				t.Errorf("the settings read out as %s", now.Msg.GetSettingsJson())
 			}
 		})
 	}
@@ -998,8 +1002,8 @@ func TestSettingsSavedTogetherLeaveTheFileAloneWhereOneIsRefused(t *testing.T) {
 
 	_, err := f.configuring.WriteSettings(t.Context(), connect.NewRequest(&v1.WriteSettingsRequest{
 		Settings: []*v1.Setting{
-			{At: []string{"app", "appearance", "mode"}, Value: `"dark"`},
-			{At: []string{"app", "appearance", "textScale"}, Value: `5`},
+			{KeyPath: []string{"app", "appearance", "mode"}, Value: `"dark"`},
+			{KeyPath: []string{"app", "appearance", "textScale"}, Value: `5`},
 		},
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -1010,8 +1014,8 @@ func TestSettingsSavedTogetherLeaveTheFileAloneWhereOneIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(response.Msg.GetWritten(), `"mode":"dark"`) {
-		t.Errorf("the settings read out as %s", response.Msg.GetWritten())
+	if strings.Contains(response.Msg.GetSettingsJson(), `"mode":"dark"`) {
+		t.Errorf("the settings read out as %s", response.Msg.GetSettingsJson())
 	}
 }
 
@@ -1027,7 +1031,7 @@ func isSyncing(t *testing.T, f *going) bool {
 func writeSetting(t *testing.T, f *going, value string, path ...string) error {
 	t.Helper()
 	_, err := f.configuring.WriteSettings(t.Context(), connect.NewRequest(&v1.WriteSettingsRequest{
-		Settings: []*v1.Setting{{At: path, Value: value}},
+		Settings: []*v1.Setting{{KeyPath: path, Value: value}},
 	}))
 	return err
 }
@@ -1096,7 +1100,7 @@ func TestANoteIsFoundByName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found := answer.Msg.GetFound()
+	found := answer.Msg.GetMatches()
 	if len(found) == 0 {
 		t.Fatal("a word still being typed found no name")
 	}
@@ -1122,7 +1126,7 @@ func TestAHeadingIsFoundWithTheLineItExistsOn(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found := answer.Msg.GetFound()
+	found := answer.Msg.GetMatches()
 	if len(found) != 1 {
 		t.Fatalf("%d answers, want the one heading: %+v", len(found), found)
 	}
@@ -1148,7 +1152,7 @@ func TestANameReturnsWhichOfFourTheNoteIs(t *testing.T) {
 	}
 
 	types := map[string]string{}
-	for _, one := range answer.Msg.GetFound() {
+	for _, one := range answer.Msg.GetMatches() {
 		types[one.GetNote().GetPath()] = one.GetType()
 	}
 	want := map[string]string{
@@ -1162,21 +1166,21 @@ func TestANameReturnsWhichOfFourTheNoteIs(t *testing.T) {
 	}
 }
 
-// TestAPassageSaysWhichOfFourItsNoteIs. A passage is drawn with the mark of the
+// TestAResultReturnsWhichOfFourItsNoteIs. A search result is drawn with the mark of the
 // note it was read out of.
-func TestAPassageReturnsWhichOfFourItsNoteIs(t *testing.T) {
+func TestAResultReturnsWhichOfFourItsNoteIs(t *testing.T) {
 	client, _ := openVault(t, map[string]string{
 		"Daily.md": "---\ntype: preset\ntitle: Daily\n---\n\n# Daily\n\nNo engine beats a reversible engine.\n",
 	})
 
-	answer, err := client.SearchPassages(t.Context(), connect.NewRequest(&v1.SearchPassagesRequest{
+	answer, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
 		Query: "reversible", Mode: v1.SearchMode_SEARCH_MODE_WORDS,
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	found := answer.Msg.GetFound()
+	found := answer.Msg.GetResults()
 	if len(found) == 0 {
 		t.Fatal("nothing found")
 	}
@@ -1185,26 +1189,26 @@ func TestAPassageReturnsWhichOfFourItsNoteIs(t *testing.T) {
 	}
 }
 
-// TestAPassageSaysWhatTheVaultHoldsAtItsPath covers the list rendering: a note
+// TestAResultReturnsWhatTheVaultContainsAtItsPath covers the list rendering: a note
 // entry is reported as a note, and any other file as a file.
-func TestAPassageReturnsWhatTheVaultContainsAtItsPath(t *testing.T) {
+func TestAResultReturnsWhatTheVaultContainsAtItsPath(t *testing.T) {
 	client, _ := openVault(t, map[string]string{
 		"Engines.md":          "---\ntitle: Engines\n---\n\n# Engines\n\nA book of engines.\n",
-		"library/A Book.epub": string(testsupport.Book(t)),
+		"library/A Book.epub": string(testsupport.ReadBook(t)),
 	})
 
 	// The text of a book is extracted in the background, and the search returns
 	// it once extraction has finished.
 	kinds := map[string]bool{}
 	for range 500 {
-		answer, err := client.SearchPassages(t.Context(), connect.NewRequest(&v1.SearchPassagesRequest{
+		answer, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
 			Query: "book", Mode: v1.SearchMode_SEARCH_MODE_WORDS,
 		}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		clear(kinds)
-		for _, one := range answer.Msg.GetFound() {
+		for _, one := range answer.Msg.GetResults() {
 			kinds[one.GetPath()] = one.GetNote() != nil
 		}
 		if _, target := kinds["library/A Book.epub"]; target {
@@ -1224,7 +1228,7 @@ func TestAPassageReturnsWhatTheVaultContainsAtItsPath(t *testing.T) {
 	}
 }
 
-func TestSearchPassages_EachModeAnswersSeparately(t *testing.T) {
+func TestSearchText_EachModeAnswersSeparately(t *testing.T) {
 	client, _ := openVault(t, map[string]string{
 		"Engines.md": "---\ntitle: Engines\n---\n\n# Engines\n\nNo engine beats a reversible engine.\n",
 	})
@@ -1232,40 +1236,40 @@ func TestSearchPassages_EachModeAnswersSeparately(t *testing.T) {
 	// No model is set here, so the meaning half has nothing to answer with and
 	// the words half answers on its own. Which is which is the handler's to get
 	// right: both halves answer with the same shape.
-	words, err := client.SearchPassages(t.Context(), connect.NewRequest(&v1.SearchPassagesRequest{
+	words, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
 		Query: "reversible", Mode: v1.SearchMode_SEARCH_MODE_WORDS,
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(words.Msg.GetFound()) == 0 {
+	if len(words.Msg.GetResults()) == 0 {
 		t.Fatal("the words half found nothing for a word that is written")
 	}
 
-	meaning, err := client.SearchPassages(t.Context(), connect.NewRequest(&v1.SearchPassagesRequest{
+	meaning, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
 		Query: "reversible", Mode: v1.SearchMode_SEARCH_MODE_MEANING,
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := len(meaning.Msg.GetFound()); got != 0 {
+	if got := len(meaning.Msg.GetResults()); got != 0 {
 		t.Errorf("the meaning half answered %d times with no model set", got)
 	}
 }
 
-func TestAPassageReturnsWhichNoteItCameOutOf(t *testing.T) {
+func TestAResultReturnsWhichNoteItCameOutOf(t *testing.T) {
 	client, _ := openVault(t, map[string]string{
 		"Engines.md": "---\ntitle: Engines\n---\n\n# Engines\n\nNo engine beats a reversible engine.\n",
 	})
 
-	answer, err := client.SearchPassages(t.Context(), connect.NewRequest(&v1.SearchPassagesRequest{
+	answer, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
 		Query: "reversible", Mode: v1.SearchMode_SEARCH_MODE_WORDS,
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	found := answer.Msg.GetFound()
+	found := answer.Msg.GetResults()
 	if len(found) == 0 {
 		t.Fatal("nothing found")
 	}
@@ -1276,31 +1280,31 @@ func TestAPassageReturnsWhichNoteItCameOutOf(t *testing.T) {
 	if first.GetPath() == "" {
 		t.Error("the passage says nothing about where it came from")
 	}
-	if len(first.GetRanges()) == 0 {
+	if len(first.GetMatchRanges()) == 0 {
 		t.Error("the passage says nothing about where the word typed is in it")
 	}
 }
 
 // A hit is a location in a source, and the response carries that location,
 // which the client uses to open the source there.
-func TestAPassageReturnsWhereInItsSourceItExists(t *testing.T) {
+func TestAResultReturnsWhereInItsSourceItExists(t *testing.T) {
 	client, _ := openVault(t, map[string]string{
 		"Engines.md": "---\ntitle: Engines\n---\n\n# Engines\n\nNo engine beats a reversible engine.\n",
 	})
 
-	answer, err := client.SearchPassages(t.Context(), connect.NewRequest(&v1.SearchPassagesRequest{
+	answer, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
 		Query: "reversible", Mode: v1.SearchMode_SEARCH_MODE_WORDS,
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	found := answer.Msg.GetFound()
+	found := answer.Msg.GetResults()
 	if len(found) == 0 {
 		t.Fatal("nothing found")
 	}
 	first := found[0]
-	pos := first.GetRange()
+	pos := first.GetByteRange()
 	if pos.GetEnd() <= pos.GetStart() {
 		t.Errorf("the passage is over no text: %d to %d", pos.GetStart(), pos.GetEnd())
 	}
@@ -1322,20 +1326,20 @@ func TestSearchNames_HonorsLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := len(answer.Msg.GetFound()); got != 2 {
+	if got := len(answer.Msg.GetMatches()); got != 2 {
 		t.Errorf("%d answers for a limit of 2", got)
 	}
 }
 
-func TestSearchPassages_BlankQueryReturnsNothing(t *testing.T) {
+func TestSearchText_BlankQueryReturnsNothing(t *testing.T) {
 	client, _ := openVault(t, map[string]string{"a.md": "# Entropy\n"})
 
 	for _, query := range []string{"", "   "} {
-		answer, err := client.SearchPassages(t.Context(), connect.NewRequest(&v1.SearchPassagesRequest{Query: query}))
+		answer, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{Query: query}))
 		if err != nil {
 			t.Fatalf("%q: %v", query, err)
 		}
-		if got := len(answer.Msg.GetFound()); got != 0 {
+		if got := len(answer.Msg.GetResults()); got != 0 {
 			t.Errorf("%q was answered with %d passages", query, got)
 		}
 	}
@@ -1387,16 +1391,16 @@ func TestRelatedNotesReturnWhichOfThreeEachNoteIs(t *testing.T) {
 	})
 
 	center, err := client.ListRelatedNotes(t.Context(),
-		connect.NewRequest(&v1.ListRelatedNotesRequest{Path: "Ontology.md"}))
+		connect.NewRequest(&v1.ListRelatedNotesRequest{Paths: []string{"Ontology.md"}}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if is := center.Msg.GetFocusType(); is != "" {
+	if is := graphOf(t, center.Msg).GetFocusType(); is != "" {
 		t.Errorf("the note in focus is drawn as %v", is)
 	}
 	types := map[string]string{}
-	for _, one := range center.Msg.GetRelated() {
+	for _, one := range graphOf(t, center.Msg).GetRelatedNotes() {
 		types[one.GetNote().GetPath()] = one.GetType()
 	}
 	want := map[string]string{
@@ -1412,11 +1416,11 @@ func TestRelatedNotesReturnWhichOfThreeEachNoteIs(t *testing.T) {
 	// The focused note carries its type in the same way, when the graph is
 	// centered on a typed note.
 	item, err := client.ListRelatedNotes(t.Context(),
-		connect.NewRequest(&v1.ListRelatedNotesRequest{Path: "Animals.md"}))
+		connect.NewRequest(&v1.ListRelatedNotesRequest{Paths: []string{"Animals.md"}}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if is := item.Msg.GetFocusType(); is != "sample" {
+	if is := graphOf(t, item.Msg).GetFocusType(); is != "sample" {
 		t.Errorf("the sample in focus is drawn as %v", is)
 	}
 }

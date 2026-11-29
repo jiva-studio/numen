@@ -11,8 +11,8 @@ import (
 	vaultapi "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 )
@@ -37,7 +37,7 @@ func openScannedPluginVault(t *testing.T, notes map[string]string, hooks contain
 		paths = append(paths, path)
 	}
 	slices.Sort(paths)
-	if err := shared.Writer.Scan(t.Context(), paths); err != nil {
+	if err := shared.Writer.ScanFiles(t.Context(), paths); err != nil {
 		t.Fatal(err)
 	}
 	return v, shared
@@ -57,7 +57,7 @@ func readVaultFile(t *testing.T, v domain.Vault, path string) (string, bool) {
 
 func getLinkTargets(t *testing.T, shared *vaultapi.Access, from string) []string {
 	t.Helper()
-	links, err := shared.Links.GetLinks(t.Context(), from)
+	links, err := shared.Links.ListLinks(t.Context(), from)
 	if err != nil {
 		t.Fatalf("links of %s: %v", from, err)
 	}

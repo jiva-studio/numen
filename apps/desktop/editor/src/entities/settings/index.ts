@@ -2,6 +2,7 @@
 export type {
   SettingEdit,
   PluginInfo,
+  PluginSettingGroupInfo,
   PluginSettingInfo,
   PluginSettingsViewInfo,
   PluginSettingOption,
@@ -9,9 +10,17 @@ export type {
 export { SETTINGS_WORDS } from './words'
 export { createSettingsStore } from './model/store'
 export type { SettingsStore } from './model/store'
-export { themes } from './api/theme'
+export {
+  createThemes,
+  createWindowAppearance,
+  type ThemeClient,
+  type WindowAppearance,
+  type AppearanceWords,
+  INTERFACE_SCALE,
+  TEXT_SCALE,
+} from './api/theme'
 export { createSettingFields } from './lib/fields'
 export { write } from './lib/write'
 export { createPluginRetry } from './model/retry'
 export { createChangeFollower } from './model/changeFollower'
-export { choosePluginPath, getPluginData, deletePluginData } from './api/settings'
+export { createSettingsApi, type SettingsApi } from './api/settings'

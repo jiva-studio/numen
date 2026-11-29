@@ -4,11 +4,10 @@ import (
 	"context"
 	"errors"
 	"image"
-	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
 
 type silentReporter struct{}
@@ -16,7 +15,7 @@ type silentReporter struct{}
 func (silentReporter) ReportCloseError(error) {}
 
 func newHolder(open Opener) *Holder {
-	return NewHolder(settings.Defaults(), open, silentReporter{})
+	return NewHolder(settings.NewDefaultConfig(), open, silentReporter{})
 }
 
 // opened counts the recognizers a factory opened and the ones closed.
@@ -34,9 +33,9 @@ type fakeRecognizer struct{}
 
 func (fakeRecognizer) Close() error { return nil }
 
-func (fakeRecognizer) GetRecognitionModel() recognition.Model { return recognition.Model{} }
+func (fakeRecognizer) GetRecognitionModel() scan.Model { return scan.Model{} }
 
-func (fakeRecognizer) Recognize(context.Context, image.Image) ([]recognition.Block, error) {
+func (fakeRecognizer) Recognize(context.Context, image.Image) ([]scan.Block, error) {
 	return nil, nil
 }
 
@@ -114,16 +113,16 @@ func TestTheRecognizerOpensWithTheModelOfTheSettings(t *testing.T) {
 		model      string
 		path, dict string
 	}{
-		{map[string]string{"model": "pp-ocrv5-eslav"}, "eslav_PP-OCRv5_rec_mobile.onnx", "", ""},
+		{map[string]string{"model": "pp-ocrv5-eslav"}, "rec-pp-ocrv5-eslav", "", ""},
 		{map[string]string{"model": "custom", "customModelPath": "/m/rec.onnx", "customDictPath": "/m/dict.txt"}, settings.RecognizerCustom, "/m/rec.onnx", "/m/dict.txt"},
-		{map[string]string{"model": "pp-ocrv6-tiny"}, "PP-OCRv6_rec_tiny.onnx", "", ""},
-		{map[string]string{"model": "tesseract"}, "PP-OCRv6_rec_tiny.onnx", "", ""},
+		{map[string]string{"model": "pp-ocrv6-tiny"}, "rec-pp-ocrv6-tiny", "", ""},
+		{map[string]string{"model": "tesseract"}, "rec-pp-ocrv6-tiny", "", ""},
 	} {
 		models.UpdateSettings(tc.values)
 		if _, err := models.GetEngine(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.HasSuffix(got.Recognize.Name, tc.model) || got.Recognize.Path != tc.path || got.Recognize.Dict != tc.dict {
+		if got.Recognize.Name != tc.model || got.Recognize.Path != tc.path || got.Recognize.Dict != tc.dict {
 			t.Errorf("settings %v: opened %+v", tc.values, got.Recognize)
 		}
 	}
@@ -150,5 +149,36 @@ func TestCustomModelFilesAreNotReadFromTheSnakeCaseKeys(t *testing.T) {
 	got := models.cfg.Recognize
 	if got.Path != "" || got.Dict != "" {
 		t.Errorf("model path %q and dictionary %q, want none", got.Path, got.Dict)
+	}
+}
+
+func TestTheRecognizerIsNotOpenedBeforeTheFirstPageIsRead(t *testing.T) {
+	o := &opened{}
+	models := newHolder(o.open)
+
+	models.UpdateSettings(map[string]string{"model": "pp-ocrv5-latin"})
+
+	if o.opened != 0 {
+		t.Errorf("the recognizer was opened %d times before a page was read", o.opened)
+	}
+}
+
+func TestAnOpenThatFailedForMissingFilesIsTriedAgainAtTheNextPage(t *testing.T) {
+	filesArrived := false
+	models := newHolder(func(context.Context, settings.Config) (Recognizer, error) {
+		if !filesArrived {
+			return nil, errors.New("model pp-ocr-det.onnx not found")
+		}
+		return fakeRecognizer{}, nil
+	})
+	if _, err := models.GetEngine(t.Context()); err == nil {
+		t.Fatal("the open succeeded without the files")
+	}
+
+	filesArrived = true
+	engine, err := models.GetEngine(t.Context())
+
+	if err != nil || engine == nil {
+		t.Errorf("GetEngine() after the files arrived = %v, %v", engine, err)
 	}
 }

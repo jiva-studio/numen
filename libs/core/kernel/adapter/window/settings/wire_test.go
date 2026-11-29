@@ -35,6 +35,23 @@ func TestNewWirePluginInfos_CarriesSettingsViews(t *testing.T) {
 	}
 }
 
+func TestNewWirePluginInfos_CarriesSettingGroups(t *testing.T) {
+	wire := NewWirePluginInfos([]plugin.Info{{
+		ID:            "a.b",
+		SettingGroups: []manifest.SettingGroup{{ID: "look", Title: "Look"}},
+		Settings:      []plugin.Setting{{Key: "a", Type: "boolean", Group: "look"}, {Key: "b", Type: "boolean"}},
+	}})
+
+	groups := wire[0].GetSettingGroups()
+	if len(groups) != 1 || groups[0].GetId() != "look" || groups[0].GetTitle() != "Look" {
+		t.Errorf("the setting groups carry %v", groups)
+	}
+	settings := wire[0].GetSettings()
+	if settings[0].GetGroup() != "look" || settings[1].GetGroup() != "" {
+		t.Errorf("the settings carry the groups %q and %q", settings[0].GetGroup(), settings[1].GetGroup())
+	}
+}
+
 func TestNewWirePluginInfos_CarriesIsOffByDefault(t *testing.T) {
 	wire := NewWirePluginInfos([]plugin.Info{{ID: "a.b", IsOffByDefault: true}, {ID: "c.d"}})
 
@@ -53,7 +70,7 @@ func TestNewWirePluginInfos_CarriesMultiple(t *testing.T) {
 	}})
 
 	got := wire[0].GetSettings()
-	if !got[0].GetMultiple() || got[1].GetMultiple() {
+	if !got[0].GetIsMultiple() || got[1].GetIsMultiple() {
 		t.Errorf("the settings carry %v and %v", got[0], got[1])
 	}
 }
@@ -92,11 +109,11 @@ func TestNewWirePluginInfos_CarriesThePreviewFlagAndTheRegistry(t *testing.T) {
 	}})
 
 	got := wire[0].GetSettings()
-	if !got[0].GetPreview() || got[0].GetOptionsFrom() != "themes" {
-		t.Errorf("the theme carries preview=%v from %q", got[0].GetPreview(), got[0].GetOptionsFrom())
+	if !got[0].GetIsPreview() || got[0].GetOptionsFrom() != "themes" {
+		t.Errorf("the theme carries preview=%v from %q", got[0].GetIsPreview(), got[0].GetOptionsFrom())
 	}
-	if got[1].GetPreview() || got[1].GetOptionsFrom() != "" {
-		t.Errorf("a plain setting carries preview=%v from %q", got[1].GetPreview(), got[1].GetOptionsFrom())
+	if got[1].GetIsPreview() || got[1].GetOptionsFrom() != "" {
+		t.Errorf("a plain setting carries preview=%v from %q", got[1].GetIsPreview(), got[1].GetOptionsFrom())
 	}
 }
 

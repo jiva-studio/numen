@@ -9,7 +9,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
 const (
@@ -40,16 +40,18 @@ func writeThemesPlugin(t *testing.T, root, id, targets string) string {
 	return dir
 }
 
-func openThemesConfig(t *testing.T, target string, pluginRoot string) Config {
+func openThemesConfig(t *testing.T, target string, pluginRoot string) TestInstallation {
 	t.Helper()
 	dir := t.TempDir()
-	return NewConfig(Config{
-		PluginHost: newPluginHost(t, target, pluginRoot),
-		Paths:      Paths{ThemesPath: filepath.Join(dir, "themes"), SettingsPath: filepath.Join(dir, "settings.json")},
-	})
+	return NewTestInstallation(Config{
+		Paths: Paths{
+			ThemesPath:   filepath.Join(dir, "themes"),
+			SettingsPath: filepath.Join(dir, "settings.json"),
+		},
+	}, newPluginHost(t, target, pluginRoot))
 }
 
-func listThemeNames(t *testing.T, cfg Config) []string {
+func listThemeNames(t *testing.T, cfg TestInstallation) []string {
 	t.Helper()
 	service, err := cfg.Themes(nil)
 	if err != nil {
@@ -80,7 +82,7 @@ func TestListThemesListsPluginThemesBeforeAnyPluginIsActive(t *testing.T) {
 			t.Errorf("themes = %v, want %s among them", names, want)
 		}
 	}
-	for _, info := range cfg.PluginHost.Runtime.GetPluginInfos() {
+	for _, info := range cfg.Execution.Runtime.Listing.GetPluginInfos() {
 		if info.IsActive {
 			t.Errorf("plugin %s is active after listing themes", info.ID)
 		}
@@ -126,7 +128,7 @@ func TestListThemesListsNoThemeOfADisabledPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cfg.PluginHost.Configuration.SetSettings(map[string]map[string]any{themesPluginID: {"enabled": false}})
+	cfg.Preferences.Configuration.SetSettings(map[string]map[string]any{themesPluginID: {"enabled": false}})
 
 	if names := listThemeNames(t, cfg); slices.Contains(names, name) {
 		t.Errorf("themes = %v, want no %s", names, name)
@@ -153,15 +155,15 @@ func TestAStoredThemeOfADisabledPluginFallsBackToTheDefault(t *testing.T) {
 	}
 	written, err := service.WriteAppearance(t.Context(),
 		connect.NewRequest(&v1.WriteAppearanceRequest{Name: name, Mode: v1.Mode_MODE_SYSTEM}))
-	if err != nil || written.Msg.GetError() != "" {
+	if err != nil || written.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("written: %v %v", written, err)
 	}
-	cfg.PluginHost.Configuration.SetSettings(map[string]map[string]any{themesPluginID: {"enabled": false}})
+	cfg.Preferences.Configuration.SetSettings(map[string]map[string]any{themesPluginID: {"enabled": false}})
 
 	answer, err := service.ListThemes(t.Context(), connect.NewRequest(&v1.ListThemesRequest{}))
 
-	if err != nil || answer.Msg.GetApplied() != "preset:numen" {
-		t.Errorf("applied = %q, error = %v", answer.Msg.GetApplied(), err)
+	if err != nil || answer.Msg.GetAppliedTheme() != "preset:numen" {
+		t.Errorf("applied = %q, error = %v", answer.Msg.GetAppliedTheme(), err)
 	}
 	if len(said) == 0 || !strings.Contains(said[len(said)-1], name) {
 		t.Errorf("said %v", said)
@@ -199,9 +201,12 @@ func TestAPluginThemeLinkedOutOfThePluginFolderIsNotRead(t *testing.T) {
 // A config with no plugin host offers the default theme alone.
 func TestListThemesOfAConfigWithoutAPluginHostListsTheDefaultAlone(t *testing.T) {
 	dir := t.TempDir()
-	cfg := NewConfig(Config{
-		Paths: Paths{ThemesPath: filepath.Join(dir, "themes"), SettingsPath: filepath.Join(dir, "settings.json")},
-	})
+	cfg := NewTestInstallation(Config{
+		Paths: Paths{
+			ThemesPath:   filepath.Join(dir, "themes"),
+			SettingsPath: filepath.Join(dir, "settings.json"),
+		},
+	}, nil)
 
 	names := listThemeNames(t, cfg)
 

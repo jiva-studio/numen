@@ -9,16 +9,16 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	vaultapi "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
@@ -60,9 +60,15 @@ func (d *diskVaults) access(t *testing.T) *vaultapi.Access {
 	t.Helper()
 	readers := vaultreader.Readers{}
 	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
+	index := func(_ context.Context, _ domain.Vault, paths []string) error {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.scanned = append(d.scanned, slices.Clone(paths))
+		return nil
+	}
 	return hostvault.NewAccess(
 		hostvault.Session{
-			Current: func() (domain.Vault, bool) {
+			GetCurrent: func() (domain.Vault, bool) {
 				d.mu.Lock()
 				defer d.mu.Unlock()
 				if d.current == nil {
@@ -70,7 +76,7 @@ func (d *diskVaults) access(t *testing.T) *vaultapi.Access {
 				}
 				return *d.current, true
 			},
-			Vaults: func() ([]domain.Vault, error) {
+			ListVaults: func() ([]domain.Vault, error) {
 				d.mu.Lock()
 				defer d.mu.Unlock()
 				out := []domain.Vault{}
@@ -94,23 +100,22 @@ func (d *diskVaults) access(t *testing.T) *vaultapi.Access {
 				defer d.mu.Unlock()
 				return d.state, nil
 			},
-			Moved: func(context.Context) (<-chan struct{}, error) { return d.moves, nil },
+			WatchMoves: func(context.Context) (<-chan struct{}, error) { return d.moves, nil },
 		},
 		hostvault.Files{
-			Stat:        file.NewStatFile(readers),
-			ReadFile:    file.NewReadFile(readers),
+			Stat:        file.NewHashFile(readers, writers),
+			ReadFile:    file.NewReadFile(readers, writers),
 			RangeReader: file.Read{Readers: readers},
-			OpenWriter:  func(v domain.Vault) (hostvault.NoteWriter, error) { return writers.Open(v) },
-			Index: func(_ context.Context, _ domain.Vault, paths []string) error {
-				d.mu.Lock()
-				defer d.mu.Unlock()
-				d.scanned = append(d.scanned, slices.Clone(paths))
-				return nil
-			},
-			Locks: hold.NewLocks(writers, hold.LockHold),
 		},
-		hostvault.Lookups{}, hostvault.Arranger{},
-		hostvault.Stores{Cache: appstate.PluginCachesAt(t.TempDir())},
+		hostvault.Writer{
+			Write:  file.NewWriteFile(writers, index),
+			Create: file.NewCreateFile(writers, index),
+			Index:  file.NewScanFiles(index),
+			Locks:  hold.NewLocks(writers, hold.LockHold),
+		},
+		hostvault.Lookups{},
+		hostvault.Arranger{},
+		hostvault.Stores{Cache: appstate.NewPluginCaches(t.TempDir())},
 	)
 }
 
@@ -124,11 +129,11 @@ func compareIDs(a, b domain.VaultID) int {
 	return 0
 }
 
-func newDiskVaults(t *testing.T, files map[string]string) (*diskVaults, numenv1connect.HostVaultServiceClient) {
+func newDiskVaults(t *testing.T, files map[string]string) (*diskVaults, hostendpoint.HostVaultClient) {
 	t.Helper()
-	physics := vaultfixture.NewVault(t, files)
+	physics := vaulttest.NewVault(t, files)
 	physics.ID, physics.Name = "v1", "Physics"
-	chemistry := vaultfixture.NewVault(t, map[string]string{"Baikal.md": "# Baikal\n"})
+	chemistry := vaulttest.NewVault(t, map[string]string{"Baikal.md": "# Baikal\n"})
 	chemistry.ID, chemistry.Name = "v2", "Chemistry"
 	disk := &diskVaults{
 		current: &physics,
@@ -152,7 +157,7 @@ func TestTheVaultTheWindowShowsIsNamed(t *testing.T) {
 	}
 	disk.setCurrent(nil)
 	res, err = client.GetHostVault(t.Context(), connect.NewRequest(&v1.GetHostVaultRequest{}))
-	if err != nil || res.Msg.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_NO_VAULT {
+	if err != nil || res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_VAULT {
 		t.Errorf("a host showing none answered %v (%v)", res.Msg, err)
 	}
 }
@@ -169,7 +174,7 @@ func TestAReadFileReturnsItsContentAndFingerprint(t *testing.T) {
 		t.Errorf("the file came back as %v", res.Msg)
 	}
 	missing, err := client.ReadFile(t.Context(), connect.NewRequest(&v1.ReadFileRequest{Path: "nothing.md"}))
-	if err != nil || missing.Msg.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_NOT_FOUND {
+	if err != nil || missing.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 		t.Errorf("a file that is not there was answered %v (%v)", missing.Msg, err)
 	}
 }
@@ -191,7 +196,7 @@ func TestAFileIsSavedOnlyOverWhatWasRead(t *testing.T) {
 		Path: "samples/A.md", Content: []byte("again"), Baseline: read.Msg.GetStat(),
 	}))
 
-	if err != nil || second.Msg.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_CONFLICT {
+	if err != nil || second.Msg.GetError() != v1.ErrorCode_ERROR_CODE_CONFLICT {
 		t.Errorf("a write over what moved was answered %v (%v)", second.Msg, err)
 	}
 	got, err := client.ReadFile(t.Context(), connect.NewRequest(&v1.ReadFileRequest{Path: "samples/A.md"}))
@@ -212,7 +217,7 @@ func TestAFileIsMadeOnlyWhereNoneExists(t *testing.T) {
 	}
 	second, err := client.CreateFile(t.Context(), connect.NewRequest(&v1.CreateFileRequest{Path: "samples/B.md", Content: []byte("b")}))
 
-	if err != nil || second.Msg.GetError() != v1.HostVaultErrorCode_HOST_VAULT_ERROR_CODE_ALREADY_EXISTS {
+	if err != nil || second.Msg.GetError() != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS {
 		t.Errorf("a file made over one was answered %v (%v)", second.Msg, err)
 	}
 }
@@ -293,7 +298,7 @@ func TestAHeaderNamesTheVaultACallWorks(t *testing.T) {
 func TestEveryVaultOfTheInstallationIsListed(t *testing.T) {
 	_, client := newDiskVaults(t, nil)
 
-	res, err := client.ListHostVaults(t.Context(), connect.NewRequest(&v1.ListHostVaultsRequest{}))
+	res, err := client.ListVaults(t.Context(), connect.NewRequest(&v1.ListVaultsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +322,7 @@ func TestTheIndexStateOfAVaultIsAnswered(t *testing.T) {
 	for status, want := range cases {
 		disk.setState(plugin.IndexState{Status: status, Reason: "why"})
 
-		res, err := client.EnsureVaultIndexed(t.Context(), connect.NewRequest(&v1.EnsureVaultIndexedRequest{}))
+		res, err := client.IndexVault(t.Context(), connect.NewRequest(&v1.IndexVaultRequest{}))
 
 		if err != nil || res.Msg.GetState() != want || res.Msg.GetReason() != "why" {
 			t.Errorf("status %v was answered %v (%v)", status, res.Msg, err)
@@ -327,7 +332,7 @@ func TestTheIndexStateOfAVaultIsAnswered(t *testing.T) {
 
 func TestAWatchOfMovesTellsThatSomethingMoved(t *testing.T) {
 	disk, client := newDiskVaults(t, nil)
-	stream, err := client.WatchMoves(t.Context(), connect.NewRequest(&v1.WatchMovesRequest{}))
+	stream, err := client.WatchIndexChanges(t.Context(), connect.NewRequest(&v1.WatchIndexChangesRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}

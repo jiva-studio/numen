@@ -68,18 +68,22 @@ Move the pointer away and they are hidden again.
 This works with a pointer only. From the keyboard, [search](/search/) matches headings by name
 and opens the note at the one you choose.
 
-**Turn it off** with **Plex Graph: Nest headings under notes** in the commands, and a node shows
-its box only. **Headings per note** sets how many are shown at once, from one to twelve. Both are
-settings of the Plex Graph plugin, in its section of [the settings](/settings/), stored as
-`nestHeadings` in the object `md.numen.views.plex.graph`, and `headingLimit`.
+**Turn it off** by disabling the Plex Headings Dropdown plugin, and a node shows its box only.
+**Headings per note** sets how many are shown at once, from one to twelve. It is a setting of the
+Plex Headings Dropdown plugin, in its section of [the settings](/settings/), stored as `headingLimit` in the
+object `md.numen.views.plex.headings.dropdown`.
 
 ## Notes related to related notes
 
-Under each related note the plex sets, in small grey text, the names of the notes that note is related to: its parents over it, and its children, jumps and references under it. They are a little faded until the pointer is over the note or over the room of its names (how faded is **Names opacity**, `namesOpacity`, from 0 to 1 where 0 hides them until then; how visible they are then is **Names opacity in focus**, `focusedNamesOpacity`, from 0.05 to 1), and a name can be clicked only once it is there: click it and the plex moves to that note. Names are for the pointer alone; the keyboard does not reach them. A name has no pill and no headings, and the lines of the plex do not go to it.
+The Plex Related Names plugin sets, over and under each note of the plex, in small grey text, the names of the notes that note is related to: its parents over it, and its children, jumps and references under it. Click a name and the plex moves to that note. A name has no pill and no headings, and the lines of the plex do not go to it.
 
-Six names are shown for a note, parents first. A note with more shows the first six. The names take room in the map, so a window shows fewer related notes with them than without.
+Six names are shown over a note and six under it. A note with more shows the first six. The names take room in the map, so a window shows fewer related notes with them than without.
 
-**Show notes related to related notes** turns them off, and **Names per note** sets how many a note shows, from one to twelve. Both are settings of the Plex Graph plugin, in its section of [the settings](/settings/), stored as `showNames` in the object `md.numen.views.plex.graph`, and `namesPerNote`.
+Disable the Plex Related Names plugin to hide them. **Names per note** sets how many a note shows, from one to twelve; it is a setting of that plugin, in its section of [the settings](/settings/), stored as `namesPerNote` in the object `md.numen.views.plex.related.names`.
+
+## Back and Forward
+
+The Plex Navigation plugin puts Back and Forward buttons at the top of the board. Each plex board keeps its own history of the nodes it showed, and the history ends when the board is closed. Back shows the node visited before the one in front, and Forward shows the next one after going back. Moving to a new node after going back discards the nodes that were ahead. A button is disabled when there is no node in its direction.
 
 ## Building with it
 
@@ -115,6 +119,10 @@ A line between two nodes is a link. Where you gave the link a
 tells you _why_ two notes are connected and not only _that_ they are. An arrowhead at an end of the
 line is the [marker](/links/#markers) the note at the other end wrote on its link; a link with no
 marker is drawn without one.
+
+## Creating and linking notes
+
+When the vault holds no notes, the plex says so and offers a **Create note** button. A note made from the plex through the quick link or the menu becomes the note in the middle; **Activate a created note** (`activateCreated`, on by default) turns that off. A link drawn to a note does not move the middle; **Activate a linked note** (`activateLinked`, off by default) makes the linked note the middle. The two settings are independent.
 
 ## Inspecting and changing links
 

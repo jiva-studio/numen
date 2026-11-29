@@ -6,18 +6,20 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
 // Header is the header of a call that names the vault it works, by identity.
 const Header = "Numen-Vault"
 
-// Authority tells which plugin made a call and whether it holds a permission.
+// Authority tells which plugin made a call.
 type Authority interface {
-	// Authorize returns the id of the plugin the Authorization header names, and refuses a plugin
-	// without the permission.
-	Authorize(authorization, permission string) (pluginID string, err error)
+	// Authenticate returns the id of the plugin the Authorization header names.
+	Authenticate(authorization string) (pluginID string, err error)
+	// IsTakingFile reports whether the plugin takes the file at the path: a plugin whose manifest declares
+	// onFilesChanged with a mask takes the types it matches, and one that declares none takes every file.
+	IsTakingFile(pluginID, path string, noteTypes []domain.NoteType) bool
 }
 
 // Source lends the vault the host works and the list of vaults a plugin changes.
@@ -45,11 +47,28 @@ type calls struct {
 	source Source
 }
 
-func (c *calls) begin(header http.Header, permission string) (string, *Access, error) {
-	pluginID, err := c.auth.Authorize(header.Get("Authorization"), permission)
+func (c *calls) begin(header http.Header) (*Access, error) {
+	_, access, err := c.beginAs(header)
+	return access, err
+}
+
+func (c *calls) beginAs(header http.Header) (string, *Access, error) {
+	pluginID, err := c.auth.Authenticate(header.Get("Authorization"))
 	if err != nil {
 		return "", nil, err
 	}
+	return c.selectVault(pluginID, header)
+}
+
+func (c *calls) beginOwnData(header http.Header) (string, *Access, error) {
+	pluginID, err := c.auth.Authenticate(header.Get("Authorization"))
+	if err != nil {
+		return "", nil, err
+	}
+	return c.selectVault(pluginID, header)
+}
+
+func (c *calls) selectVault(pluginID string, header http.Header) (string, *Access, error) {
 	access, err := Select(c.source.GetPluginVault(), header)
 	if err != nil {
 		return "", nil, err
@@ -58,10 +77,10 @@ func (c *calls) begin(header http.Header, permission string) (string, *Access, e
 }
 
 func serve[Q, R any](
-	ctx context.Context, c *calls, req *connect.Request[Q], permission string,
-	withCode func(code v1.HostVaultErrorCode) *R, work func(access *Access) (*R, error),
+	ctx context.Context, c *calls, req *connect.Request[Q],
+	withCode func(code v1.ErrorCode) *R, work func(access *Access) (*R, error),
 ) (*connect.Response[R], error) {
-	_, access, err := c.begin(req.Header(), permission)
+	access, err := c.begin(req.Header())
 	if err != nil {
 		return nil, err
 	}

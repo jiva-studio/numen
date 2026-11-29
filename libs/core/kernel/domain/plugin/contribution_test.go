@@ -4,9 +4,11 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/catalog/searchfunction"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/note/domain"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func TestListContributions_ListsOnlyTheSectionsTheManifestDeclares(t *testing.T) {
@@ -55,6 +57,7 @@ func TestListContributions_TitleFallsBackToID(t *testing.T) {
 		TabKinds:        []manifest.TabKind{{Kind: "graph", Title: "Graph"}, {Kind: "list"}},
 		ConnectionTypes: []manifest.ConnectionType{{ID: "openai"}},
 		Operations:      []manifest.Operation{{Name: "llm.chat", Title: "chat"}},
+		Licenses:        []manifest.License{{ID: "supporter", Title: "Supporter"}, {ID: "custom"}},
 		Themes:          []manifest.Theme{{ID: "sea", Name: "Sea"}},
 		Slots:           []manifest.SlotEntry{{Slot: "statusBar.right", View: "clock"}},
 		Listeners:       []manifest.Listener{{Name: "mcp", PortSetting: "port"}, {Name: "fixed", Port: 8080}},
@@ -71,6 +74,9 @@ func TestListContributions_TitleFallsBackToID(t *testing.T) {
 		}},
 		{Kind: plugin.ContributionConnectionTypes, Items: []plugin.ContributionItem{{Text: "openai", Detail: "openai"}}},
 		{Kind: plugin.ContributionOperations, Items: []plugin.ContributionItem{{Text: "chat", Detail: "llm.chat"}}},
+		{Kind: plugin.ContributionLicenses, Items: []plugin.ContributionItem{
+			{Text: "Supporter", Detail: "supporter"}, {Text: "custom", Detail: "custom"},
+		}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the contributions are %+v, want %+v", got, want)
@@ -80,5 +86,20 @@ func TestListContributions_TitleFallsBackToID(t *testing.T) {
 func TestListContributions_ListsNothingForAnEmptyManifest(t *testing.T) {
 	if got := plugin.ListContributions(manifest.Manifest{ID: "org.example.empty"}); len(got) != 0 {
 		t.Errorf("an empty manifest lists %+v", got)
+	}
+}
+
+func TestListContributions_SearchFunctionsShowTheirSignature(t *testing.T) {
+	got := plugin.ListContributions(manifest.Manifest{Contributes: manifest.Contributes{
+		SearchFunctions: searchfunction.Set{Version: 1, Functions: []searchfunction.Function{{
+			Name: "rhymes", Args: []searchfunction.Arg{{Name: "word", Type: searchfunction.ArgString}},
+		}}},
+	}})
+
+	want := []plugin.Contribution{
+		{Kind: plugin.ContributionSearchFunctions, Items: []plugin.ContributionItem{{Text: "rhymes", Detail: "rhymes(word: string)"}}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the contributions are %+v, want %+v", got, want)
 	}
 }

@@ -8,12 +8,12 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
-func TestHostWindowActivateTabReturnsTabPlaceAndActiveID(t *testing.T) {
+func TestHostWindowActivateTabReturnsTabWithPlaceAndActiveID(t *testing.T) {
 	window := &recordingWindow{}
 	client, fakeCallers := newWindowClient(t, window, "token-a")
 
@@ -22,7 +22,7 @@ func TestHostWindowActivateTabReturnsTabPlaceAndActiveID(t *testing.T) {
 		t.Fatal(err)
 	}
 	tab := got.Msg.GetTab()
-	if got.Msg.GetError() != v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_UNSPECIFIED || got.Msg.GetActiveId() != "tab-2" {
+	if got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || got.Msg.GetActiveId() != "tab-2" {
 		t.Errorf("returned %v, want no error and the active id tab-2 the window returned", got.Msg)
 	}
 	if tab.GetId() != "tab-1" || tab.GetKind() != "note" || tab.GetPath() != "notes/Heron.md" || tab.GetTitle() != "Gray Heron" {
@@ -40,7 +40,7 @@ func TestHostWindowActivateTabReturnsTabPlaceAndActiveID(t *testing.T) {
 		t.Fatal(err)
 	}
 	readerTab := reader.Msg.GetTab()
-	if readerTab.GetId() != "tab-2" || readerTab.GetPlace().GetPage() != 4 || readerTab.GetPlace().GetPageCount() != 80 || reader.Msg.GetActiveId() != "tab-2" {
+	if readerTab.GetId() != "tab-2" || readerTab.GetPlace() != `{"page":4,"pageCount":80}` || reader.Msg.GetActiveId() != "tab-2" {
 		t.Errorf("returned %v, want tab-2 at page 4 of 80, active", reader.Msg)
 	}
 	requireOpenTabMessage(t, (&v1.ActivateTabResponse{}).ProtoReflect().Descriptor(), "tab")
@@ -54,7 +54,7 @@ func TestHostWindowActivateTabReturnsNotFoundForUnknownID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Msg.GetError() != v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NOT_FOUND || got.Msg.GetTab() != nil || got.Msg.GetActiveId() != "" {
+	if got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND || got.Msg.GetTab() != nil || got.Msg.GetActiveId() != "" {
 		t.Errorf("returned %v, want not found and no tab", got.Msg)
 	}
 	if activated := window.getActivatedIDs(); len(activated) != 0 {
@@ -83,7 +83,7 @@ func TestHostWindowActivateTabWithoutAWindowReturnsNoWindow(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			client, _ := newWindowClient(t, window, "token-a")
 			got := readWindowCode(client.ActivateTab(t.Context(), connect.NewRequest(&v1.ActivateTabRequest{TabId: "tab-1"})))
-			if got != v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NO_WINDOW.String() {
+			if got != v1.ErrorCode_ERROR_CODE_NO_WINDOW.String() {
 				t.Errorf("ActivateTab returned %s, want no window", got)
 			}
 		})

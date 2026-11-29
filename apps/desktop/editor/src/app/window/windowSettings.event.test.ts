@@ -4,10 +4,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import { createLostConnection } from '@numen/core-client/testing'
 import { THEME_MODE, type ThemeModeCode } from '@numen/core-client'
 import { createTestTabs } from '@/testing/tabs'
 import { createSettingsStore, SETTINGS_WORDS, type SettingEdit } from '@/entities/settings'
-import { installSettingsCore, type SettingsCore } from '@/testing/settingsWire'
+import { createSettingsCoreApi, type SettingsCore } from '@/testing/settingsWire'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import { WORDS } from '@/shared/ui/words'
 import { createTestPluginSupport } from '@/testing/pluginSupport'
@@ -50,7 +51,6 @@ const settle = async () => {
 const PLUGIN = 'md.numen.eventful'
 
 /** Puts back the transport that was installed before the core of the test. */
-let restoreCore: (() => void) | undefined
 
 const create = () => {
   file.current = { app: { appearance: { mode: 'light' }, naming: { syncTitleAndFilename: true } } }
@@ -65,11 +65,16 @@ const create = () => {
     updateSettings: vi.fn(async () => undefined),
     watchSettings: vi.fn((signal: AbortSignal) => feed.open(signal)),
   } as unknown as SettingsCore
-  restoreCore = installSettingsCore(core, { theme: THEME })
+  const api = createSettingsCoreApi(core, { theme: THEME })
   const log = { getWriter: () => vi.fn() } as unknown as MessageLog
   const windowTabs = createTestTabs()
   const settings = createWindowSettingsPart({
-    rest: createSettingsStore(SETTINGS_WORDS, log.getWriter('configured')),
+    api,
+    rest: createSettingsStore(
+      api.configuration.settings,
+      SETTINGS_WORDS,
+      log.getWriter('configured'),
+    ),
     words: WORDS,
     log,
     windowTabs,
@@ -103,7 +108,7 @@ const THEME = {
     const mode = app['appearance']?.['mode'] as string | undefined
     return {
       themes: [],
-      applied: 'preset:numen',
+      appliedTheme: 'preset:numen',
       mode: MODES[mode ?? 'system'] ?? THEME_MODE.SYSTEM,
       interfaceScale: 1,
       textScale: 1,
@@ -123,9 +128,26 @@ describe('a setting that changes', () => {
   })
 
   afterEach(() => {
-    restoreCore?.()
-    restoreCore = undefined
     vi.useRealTimers()
+  })
+
+  it('recovers the saved appearance on retry and keeps one settings stream', async () => {
+    const themes = vi.spyOn(THEME, 'listThemes').mockImplementationOnce(() => {
+      throw createLostConnection('appearance offline')
+    })
+    const { settings, core } = create()
+    vi.mocked(core.getSettings).mockRejectedValueOnce(createLostConnection('settings offline'))
+    try {
+      await expect(settings.start()).rejects.toThrow('settings offline')
+      await settings.start()
+      await settle()
+
+      expect(settings.appearance.state.mode.value).toBe('light')
+      expect(core.watchSettings).toHaveBeenCalledTimes(1)
+    } finally {
+      settings.close()
+      themes.mockRestore()
+    }
   })
 
   it('shows its new value in the settings of the window when the event arrives', async () => {
@@ -191,7 +213,7 @@ describe('a setting that changes', () => {
     })
     await settings.start()
     const handler = vi.fn()
-    support.pluginHost.lifecycle.createContext(PLUGIN).settings.onChange('mode', handler)
+    support.pluginHost.lifecycle.createContext(PLUGIN).plugin.settings.onChange('mode', handler)
 
     change(feed, [PLUGIN, 'mode'], 'b')
     await vi.advanceTimersByTimeAsync(0)
@@ -214,7 +236,7 @@ describe('a setting that changes', () => {
     })
     await settings.start()
     const handler = vi.fn()
-    support.pluginHost.lifecycle.createContext(PLUGIN).settings.onChange('mode', handler)
+    support.pluginHost.lifecycle.createContext(PLUGIN).plugin.settings.onChange('mode', handler)
 
     change(feed, ['md.numen.other', 'mode'], 'b')
     await vi.advanceTimersByTimeAsync(0)
@@ -237,7 +259,7 @@ describe('a setting that changes', () => {
     })
     await settings.start()
     const handler = vi.fn()
-    support.pluginHost.lifecycle.createContext(PLUGIN).work.connections!.onChange!(handler)
+    support.pluginHost.lifecycle.createContext(PLUGIN).host.work.connections!.onChange!(handler)
 
     change(feed, ['app', 'appearance', 'mode'], 'dark')
     await vi.advanceTimersByTimeAsync(0)

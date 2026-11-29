@@ -47,7 +47,7 @@ const createSteps = (groups: readonly StepGroup[] = []) => {
   const invoked: [string, CommandTarget, string | undefined][] = []
   const steps = createPaletteSteps({
     words,
-    lists: { getStepGroups: () => groups, previewItem: vi.fn() },
+    lists: { getStepGroups: () => groups, applyItemPreview: vi.fn() },
     knows: { getTitle: () => '', getTabAt: () => null },
     text,
     onDrop: () => {
@@ -64,11 +64,11 @@ const createSteps = (groups: readonly StepGroup[] = []) => {
     },
   })
   const choose = createStepChoice({
-    invocation: (id, target, name) => {
+    createInvocation: (id, target, name) => {
       invoked.push([id, target, name])
       return { id } as never
     },
-    lists: { getStepGroups: () => groups, previewItem: vi.fn() },
+    lists: { getStepGroups: () => groups, applyItemPreview: vi.fn() },
     text,
     stack: steps.stack,
     getStepTitle: steps.naming.getStepTitle,
@@ -202,6 +202,17 @@ describe('choosing on a step', () => {
 
     expect(createdItem.invoked[0]?.[2]).toBe('Alpaca')
   })
+
+  it('confirms a retyped name only when the trimmed text matches the title and the command item is chosen', () => {
+    const matched = choose(pending('retypedName'), 'rename', '')
+    matched.text.value = '  Llama  '
+    matched.chosen()
+    expect(matched.invoked[0]?.[2]).toBe('Llama')
+
+    const wrongItem = choose(pending('retypedName'), 'other', '')
+    wrongItem.text.value = 'Llama'
+    expect(wrongItem.chosen()).toBeNull()
+  })
 })
 
 describe('the row a list opens on', () => {
@@ -230,5 +241,41 @@ describe('the row a list opens on', () => {
     steps.stack.pushStep(pending('name'))
 
     expect(steps.position.opensOn.value).toBe('')
+  })
+})
+
+describe('an item picked for a command that confirms', () => {
+  const asking = command({ id: 'tags.delete', input: 'items', next: 'confirmation' })
+  const rows = [{ id: 'Sea', title: 'Sea', detail: '3 notes' }]
+  const createStepsAsking = () => {
+    const created = createSteps([{ id: 'g', title: 'Tags', items: rows }])
+    created.steps.stack.pushStep(pending('items', { command: asking }))
+    return created
+  }
+
+  it('moves to the confirmation about the item without running the command', () => {
+    const { steps, choose, invoked } = createStepsAsking()
+
+    const made = choose(steps.here.value as PendingStep, 'Sea', '', [], [], () => false)
+
+    expect(made).toBeNull()
+    expect(invoked).toStrictEqual([])
+    expect(steps.here.value).toMatchObject({
+      step: 'confirmation',
+      item: { id: 'Sea', title: 'Sea', detail: '3 notes' },
+    })
+  })
+
+  it('runs with the item once the command is chosen, and runs nothing for the other answer', () => {
+    const { steps, choose, invoked } = createStepsAsking()
+    choose(steps.here.value as PendingStep, 'Sea', '', [], [], () => false)
+    const confirming = steps.here.value as PendingStep
+
+    choose(confirming, 'tags.delete:keep', '', [], [], () => false)
+    expect(invoked).toStrictEqual([])
+    expect(steps.here.value?.step).toBe('items')
+
+    choose(confirming, 'tags.delete', '', [], [], () => false)
+    expect(invoked[0]?.[2]).toBe('Sea')
   })
 })

@@ -10,6 +10,13 @@ const manifest = JSON.parse(
   readFileSync(resolve(import.meta.dirname, '../manifest.json'), 'utf8'),
 ) as {
   permissions: readonly string[]
+  settings?: readonly {
+    key: string
+    type: string
+    title: string
+    options?: readonly string[]
+    default?: unknown
+  }[]
   contributes: {
     commands: readonly { id: string; title: string; icon: string }[]
     keybindings?: readonly { key: string; command: string }[]
@@ -75,6 +82,22 @@ describe('the manifest', () => {
   })
 })
 
+describe('the settings', () => {
+  it('declares a sort setting of name and modified, name by default', () => {
+    const setting = manifest.settings?.find((one) => one.key === 'sortBy')
+
+    expect(setting).toMatchObject({
+      type: 'enum',
+      options: [
+        { value: 'name', title: 'Name' },
+        { value: 'modified', title: 'Date modified' },
+      ],
+      default: 'name',
+    })
+    expect(setting?.title).toBeTruthy()
+  })
+})
+
 describe('the menu of a row', () => {
   it('declares the New submenu over a folder and renaming over one row that is not the root', () => {
     expect(getMenuEntries()).toStrictEqual([
@@ -89,6 +112,7 @@ describe('the menu of a row', () => {
       {
         slot: 'fileTree.new',
         command: 'app:note.create',
+        title: 'Create note',
         group: '0-tree',
         order: 10,
         when: 'target.isFolder',
@@ -96,6 +120,7 @@ describe('the menu of a row', () => {
       {
         slot: 'fileTree.new',
         command: 'app:folder.create',
+        title: 'Create folder',
         group: '0-tree',
         order: 20,
         when: 'target.isFolder',
@@ -135,5 +160,17 @@ describe('the readme', () => {
     const readme = readFileSync(resolve(import.meta.dirname, '../README.md'), 'utf8')
 
     expect(readme).toMatch(/title bar/i)
+  })
+})
+
+describe('the slots the plugin draws', () => {
+  const { slotPoints } = JSON.parse(
+    readFileSync(resolve(import.meta.dirname, '../manifest.json'), 'utf8'),
+  ).contributes as { slotPoints: readonly { slot: string; menu?: boolean }[] }
+
+  it('mark only the row menu as a menu, the end of a row holds views', () => {
+    expect(slotPoints.filter((one) => one.menu).map((one) => one.slot)).toStrictEqual([
+      'fileTree.context',
+    ])
   })
 })

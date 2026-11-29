@@ -2,13 +2,18 @@
  * The commands over the vaults an installation holds, carried out over the real calls of the vault
  * entity: which calls each makes, and what it reports when the list rejects the request.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { VAULTS_ERROR_CODE } from '@numen/core-client'
-import { installCoreHandlers } from '@numen/core-client/testing'
+import { describe, expect, it, vi } from 'vitest'
+import { shallowRef } from 'vue'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
+import { createHandledApi } from '@/testing/coreAnswers'
+import { getCloudRowId } from '@/entities/vault'
 import type { CommandInvocation, CommandTarget } from '@/shared/model/command'
 import { invoke } from '@/testing/invocation'
 import { VAULT_WORDS as words } from '../words'
 import { createVaultCommands } from './commands'
+
+const HARE = { remoteId: 'r1', name: 'Hare Krishna', sizeBytes: 100, vaultId: '' }
+const HARE_PLACE = { folder: '/docs', path: '/docs/Hare Krishna', isTaken: false }
 
 interface Answers {
   readonly opened?: object
@@ -18,12 +23,6 @@ interface Answers {
   readonly removed?: object
   readonly undeleted?: readonly string[]
 }
-
-const restores: (() => void)[] = []
-
-afterEach(() => {
-  for (const restore of restores.splice(0)) restore()
-})
 
 const wireVault = (id: string, name: string) => ({
   id,
@@ -38,36 +37,47 @@ const createWindow = (answers: Answers = {}, withHold = false) => {
   const reload = vi.fn<() => void>()
   const setVaultName = vi.fn<(vault: { id: string; name: string }) => void>()
   const hold = { pause: vi.fn(async () => undefined), resume: vi.fn() }
-  restores.push(
-    installCoreHandlers({
-      openVault: (request: { id: string }) => {
-        calls.push(`open ${request.id}`)
-        return answers.opened ?? {}
-      },
-      chooseFolder: () => ({
-        isChosen: answers.chose !== '',
-        path: answers.chose ?? '/vaults/Heat',
-      }),
-      addVault: (request: { path: string; name: string }) => {
-        calls.push(`add ${request.path}`)
-        return answers.added ?? { vault: wireVault('heat', 'Heat') }
-      },
-      renameVault: (request: { id: string; name: string }) => {
-        calls.push(`rename ${request.id} ${request.name}`)
-        return answers.renamed ?? { vault: wireVault(request.id, request.name) }
-      },
-      removeVault: (request: { id: string; trash: boolean }) => {
-        calls.push(`${request.trash ? 'erase' : 'remove'} ${request.id}`)
-        return answers.removed ?? {}
-      },
-      emptyTrash: () => {
-        calls.push('emptyTrash')
-        return { undeleted: answers.undeleted ?? [] }
-      },
+  const api = createHandledApi({
+    openVault: (request: { id: string }) => {
+      calls.push(`open ${request.id}`)
+      return answers.opened ?? {}
+    },
+    chooseFolder: () => ({
+      isChosen: answers.chose !== '',
+      path: answers.chose ?? '/vaults/Heat',
     }),
-  )
+    addVault: (request: { path: string; name: string }) => {
+      calls.push(`add ${request.path}${request.name ? ` ${request.name}` : ''}`)
+      return answers.added ?? { vault: wireVault('heat', 'Heat') }
+    },
+    renameVault: (request: { id: string; name: string }) => {
+      calls.push(`rename ${request.id} ${request.name}`)
+      return answers.renamed ?? { vault: wireVault(request.id, request.name) }
+    },
+    removeVault: (request: { id: string; isFolderTrashed: boolean }) => {
+      calls.push(`${request.isFolderTrashed ? 'erase' : 'remove'} ${request.id}`)
+      return answers.removed ?? {}
+    },
+    emptyTrash: () => {
+      calls.push('emptyTrash')
+      return { failedPaths: answers.undeleted ?? [] }
+    },
+  })
   const set = createVaultCommands(
     {
+      vaults: api.vault.vaults,
+      cloud: {
+        known: { all: shallowRef([HARE]), refresh: async () => undefined },
+        remote: {
+          suggestPath: async () => ({ ok: true, value: HARE_PLACE }),
+          open: async (remoteId, path) => {
+            calls.push(`get ${remoteId} ${path}`)
+            return { ok: true, value: 'hare-local' }
+          },
+        },
+        ask: { selectOption: async () => 'use' },
+      },
+      clearTrash: api.vault.file.emptyTrash,
       ...(withHold ? { tabsHold: hold } : {}),
       setVaultName,
       reload,
@@ -147,7 +157,7 @@ describe('showing another vault', () => {
   })
 
   it('says why it would not open, as an error, and draws nothing again', async () => {
-    const one = createWindow({ opened: { error: VAULTS_ERROR_CODE.CURRENT } })
+    const one = createWindow({ opened: { error: WIRE_ERROR_CODE.VAULT_CURRENT } })
 
     await one.carry(invoke('app:vault.open', withVault('heat')))
 
@@ -166,11 +176,30 @@ describe('showing another vault', () => {
   })
 
   it('lets the writes go again where the vault would not open', async () => {
-    const one = createWindow({ opened: { error: VAULTS_ERROR_CODE.CURRENT } }, true)
+    const one = createWindow({ opened: { error: WIRE_ERROR_CODE.VAULT_CURRENT } }, true)
 
     await one.carry(invoke('app:vault.open', withVault('heat')))
 
     expect(one.hold.resume).toHaveBeenCalledOnce()
+  })
+})
+
+describe('getting a cloud vault', () => {
+  it('places the vault in the chosen folder, opens it and reloads the page', async () => {
+    const one = createWindow()
+
+    await one.carry(invoke('app:vault.open', withVault(getCloudRowId('r1'))))
+
+    expect(one.calls).toStrictEqual(['get r1 /docs/Hare Krishna', 'open hare-local'])
+    expect(one.reload).toHaveBeenCalledOnce()
+  })
+
+  it('does nothing for a cloud vault the window does not know', async () => {
+    const one = createWindow()
+
+    await one.carry(invoke('app:vault.open', withVault(getCloudRowId('gone'))))
+
+    expect(one.calls).toStrictEqual([])
   })
 })
 
@@ -184,7 +213,7 @@ describe('adding a vault', () => {
   })
 
   it('says why the list rejected, as an error', async () => {
-    const one = createWindow({ added: { error: VAULTS_ERROR_CODE.OVERLAPS } })
+    const one = createWindow({ added: { error: WIRE_ERROR_CODE.VAULT_OVERLAPS } })
 
     await one.carry(invoke('app:vault.create', target))
 
@@ -230,7 +259,7 @@ describe('renaming a vault', () => {
   })
 
   it('says why the list rejected, as an error', async () => {
-    const one = createWindow({ renamed: { error: VAULTS_ERROR_CODE.NAME_TAKEN } })
+    const one = createWindow({ renamed: { error: WIRE_ERROR_CODE.ALREADY_EXISTS } })
 
     await one.carry(invoke('app:vault.rename', target, 'Heat'))
 
@@ -266,7 +295,7 @@ describe('taking a vault off the list', () => {
   })
 
   it('says why the list rejected, as an error', async () => {
-    const one = createWindow({ removed: { error: VAULTS_ERROR_CODE.LAST_VAULT } })
+    const one = createWindow({ removed: { error: WIRE_ERROR_CODE.LAST_VAULT } })
 
     await one.carry(invoke('app:vault.remove', target))
 

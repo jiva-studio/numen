@@ -2,9 +2,9 @@
 /**
  * Numen Code Quality & Metrics Validator (@numen/lint-quality)
  *
- * Validates duplication, unused TypeScript and Vue code (knip) and the plugin API types across the
- * monorepo. Go complexity, interface size and unused parameters are rules of .golangci-structure.yml,
- * and ESLint and golangci-lint run in each module's own lint target.
+ * Validates duplication and unused TypeScript and Vue code (knip) across the monorepo. Go complexity,
+ * interface size and unused parameters are rules of .golangci-structure.yml, and ESLint and
+ * golangci-lint run in each module's own lint target.
  *
  * Usage:
  *   node check.mjs [options]
@@ -18,7 +18,8 @@ import path from "node:path";
 import process from "node:process";
 
 import { runDuplicationCheck } from "../checks/structure/ts/duplication/check.mjs";
-import { runApiTypesCheck } from "../checks/structure/ts/api-types/check.mjs";
+import { runTestOnlyExportsCheck } from "../checks/structure/ts/test-only-exports/check.mjs";
+import { runTestOnlyModulesCheck } from "../checks/structure/ts/test-only-modules/check.mjs";
 import { runKnipCheck } from "./checks/knip.mjs";
 
 const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
@@ -32,13 +33,18 @@ const ALL_CHECKS = [
   },
   {
     id: "knip",
-    name: "Unused Files, Dependencies and Exports (knip)",
+    name: "Unused Files and Dependencies (knip)",
     run: (opts) => runKnipCheck({ repoRoot: REPO_ROOT, ...opts }),
   },
   {
-    id: "api-types",
-    name: "Plugin API types match their Go structs",
-    run: (opts) => runApiTypesCheck({ repoRoot: REPO_ROOT, ...opts }),
+    id: "test-only-exports",
+    name: "Exports Used Only by Tests (knip --production)",
+    run: (opts) => runTestOnlyExportsCheck({ repoRoot: REPO_ROOT, ...opts }),
+  },
+  {
+    id: "test-only-modules",
+    name: "Modules Imported Only by Tests (knip --production)",
+    run: (opts) => runTestOnlyModulesCheck({ repoRoot: REPO_ROOT, ...opts }),
   },
 ];
 
@@ -47,7 +53,7 @@ function printHelp() {
 Usage: node check.mjs [options]
 
 Options:
-  --check=<name>       Run specific check(s) by ID (comma-separated: duplication,knip,api-types)
+  --check=<name>       Run specific check(s) by ID (comma-separated: duplication,knip,test-only-exports,test-only-modules)
   --changed-only       Run only checks relevant to modified files against git base
   --warn               Non-blocking mode: report findings with exit code 0
   --strict             Fail on any detected finding (default)
@@ -111,8 +117,7 @@ function resolveChecks(args, changedOnly) {
 
     targetIds = targetIds.filter((id) => {
       if (id === "duplication") return hasGo || hasTsOrVue;
-      if (id === "knip") return hasTsOrVue || hasPackageManifest;
-      if (id === "api-types") return hasGo || hasTsOrVue;
+      if (id === "knip" || id === "test-only-exports" || id === "test-only-modules") return hasTsOrVue || hasPackageManifest;
       return true;
     });
   }
@@ -213,14 +218,15 @@ async function main() {
 
     if (!r.pass && r.details) {
       failedCount++;
-      const indented = r.details
-        .split("\n")
-        .slice(0, 15)
+      const lines = r.details.split("\n");
+      const shown = selected.length === 1 ? lines.length : 15;
+      const indented = lines
+        .slice(0, shown)
         .map((l) => `     ${l}`)
         .join("\n");
       console.log(`${indented}`);
-      if (r.details.split("\n").length > 15) {
-        console.log(`     ... and ${r.details.split("\n").length - 15} more line(s)`);
+      if (lines.length > shown) {
+        console.log(`     ... and ${lines.length - shown} more line(s)`);
       }
     }
     console.log("");

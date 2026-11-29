@@ -2,6 +2,7 @@ package toolbridge_test
 
 import (
 	"context"
+	"io"
 	"maps"
 	"net"
 	"net/http"
@@ -12,12 +13,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/storage"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
 
 const (
@@ -115,6 +118,16 @@ func (h *pluginHost) setVersion(pluginID, version string) {
 	for i := range h.infos {
 		if h.infos[i].ID == pluginID {
 			h.infos[i].Version = version
+		}
+	}
+}
+
+func (h *pluginHost) setPermissions(pluginID string, permissions ...string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for i := range h.infos {
+		if h.infos[i].ID == pluginID {
+			h.infos[i].Permissions = permissions
 		}
 	}
 }
@@ -246,7 +259,7 @@ func TestADisabledPluginsToolsAreNotListed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.GetError() != v1.ToolErrorCode_TOOL_ERROR_CODE_UNKNOWN_TOOL {
+	if res.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 		t.Errorf("a call to a tool of a disabled plugin answered %v", res)
 	}
 }
@@ -284,5 +297,109 @@ func TestACallForAConnectionLeasesThePluginOfTheToolForTheConnection(t *testing.
 	want := []plugin.Holder{{PluginID: callerPlugin, ConnectionID: "conn-keeper", Why: "call tool tree_count"}}
 	if !slices.Equal(host.holders, want) {
 		t.Errorf("the call held the plugin for %+v, want %+v", host.holders, want)
+	}
+}
+
+func TestAToolIsOfferedOnlyToACallerWithThePermissionsOfItsEffect(t *testing.T) {
+	host := newPluginHost(t, map[string]*toolPlugin{gardenPlugin: {tools: []*v1.PluginTool{
+		{Name: "bed_list", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY},
+		{Name: "bed_plant", Effect: v1.ToolEffect_TOOL_EFFECT_READ_WRITE},
+	}}})
+	host.setPermissions(gardenPlugin, "vault:read", "vault:write")
+	catalog := newCatalog(host, filesIn(t, ""))
+	cases := []struct {
+		permissions []string
+		want        []string
+	}{
+		{permissions: []string{"vault:read"}, want: []string{"bed_list"}},
+		{permissions: []string{"vault:write"}, want: nil},
+		{permissions: []string{"vault:read", "vault:write"}, want: []string{"bed_list", "bed_plant"}},
+	}
+	for _, c := range cases {
+		host.setPermissions(callerPlugin, c.permissions...)
+
+		if names := getNames(catalog.ListTools(t.Context(), callerPlugin)); !slices.Equal(names, c.want) {
+			t.Errorf("a caller with %v is offered %v, want %v", c.permissions, names, c.want)
+		}
+		res, err := catalog.CallTool(t.Context(), callerPlugin, &v1.CallToolRequest{Name: "bed_plant"})
+		isOffered := slices.Contains(c.want, "bed_plant")
+		if err != nil || isOffered != (res.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND) {
+			t.Errorf("a caller with %v calling bed_plant was answered %v (%v)", c.permissions, res, err)
+		}
+	}
+}
+
+func TestAPluginWithOnlyVaultWriteOffersNoTools(t *testing.T) {
+	host := newPluginHost(t, map[string]*toolPlugin{gardenPlugin: {tools: []*v1.PluginTool{
+		{Name: "bed_list", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY},
+		{Name: "bed_plant", Effect: v1.ToolEffect_TOOL_EFFECT_READ_WRITE},
+	}}})
+	host.setPermissions(gardenPlugin, "vault:write")
+	host.setPermissions(callerPlugin, "vault:read", "vault:write")
+
+	if names := getNames(newCatalog(host, filesIn(t, "")).ListTools(t.Context(), callerPlugin)); len(names) != 0 {
+		t.Errorf("a plugin with only vault:write offers %v", names)
+	}
+}
+
+func TestAListingOfAnotherCatalogRevisionIsAskedAgain(t *testing.T) {
+	dir := t.TempDir()
+	newCatalog(newTwoPlugins(t), filesIn(t, dir)).ListTools(t.Context(), callerPlugin)
+
+	host := newTwoPlugins(t)
+	names := getNames(newCatalogOf(host, filesIn(t, dir), "r2").ListTools(t.Context(), callerPlugin))
+
+	if !slices.Equal(names, []string{"bed_list", "tree_count"}) {
+		t.Errorf("the catalog lists %v", names)
+	}
+	if starts := host.takeStarts(); len(starts) != 2 {
+		t.Errorf("the catalog of another revision started %v, want both plugins", starts)
+	}
+}
+
+func TestTheListingsAreAskedAgainWhenTheRevisionOfTheRunningCatalogChanges(t *testing.T) {
+	host := newTwoPlugins(t)
+	revision := "r1"
+	catalog := toolbridge.NewCatalog(host, host, filesIn(t, t.TempDir()), func() string { return revision }, testsupport.NewClock(), io.Discard)
+	catalog.ListTools(t.Context(), callerPlugin)
+	host.takeStarts()
+
+	catalog.ListTools(t.Context(), callerPlugin)
+	if starts := host.takeStarts(); len(starts) != 0 {
+		t.Errorf("an unchanged revision started %v", starts)
+	}
+	revision = "r2"
+	catalog.ListTools(t.Context(), callerPlugin)
+	if starts := host.takeStarts(); len(starts) != 2 {
+		t.Errorf("a changed revision started %v, want both plugins", starts)
+	}
+}
+
+func TestToolListingFile(t *testing.T) {
+	files := filesIn(t, t.TempDir())
+	files.WriteToolListing(gardenPlugin, []byte(`{"version":"1.0.0+","listing":{"tools":[{"name":"water","effect":"TOOL_EFFECT_READ_ONLY"}]}}`))
+
+	kept := toolbridge.ListKeptTools(files, gardenPlugin)
+
+	if len(kept) != 1 || kept[0].GetName() != "water" {
+		t.Errorf("kept tools = %v", kept)
+	}
+	if got := toolbridge.ListKeptTools(files, orchardPlugin); got != nil {
+		t.Errorf("tools of a plugin that listed none = %v", got)
+	}
+}
+
+func TestListItems_Labels(t *testing.T) {
+	files := filesIn(t, t.TempDir())
+	files.WriteToolListing(gardenPlugin, []byte(`{"version":"1.0.0+","listing":{"tools":[{"name":"water","title":"Water the beds"},{"name":"weed"}]}}`))
+
+	items := toolbridge.ListKeptItems(files)(gardenPlugin)
+
+	want := []plugin.ContributionItem{{Text: "Water the beds", Detail: "water"}, {Text: "weed", Detail: "weed"}}
+	if !slices.Equal(items, want) {
+		t.Errorf("items = %v, want %v", items, want)
+	}
+	if got := toolbridge.ListKeptItems(files)(orchardPlugin); len(got) != 0 {
+		t.Errorf("items of a plugin that listed none = %v", got)
 	}
 }

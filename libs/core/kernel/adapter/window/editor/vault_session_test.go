@@ -15,17 +15,20 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
-
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	noteusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // The two vaults a swap targets, and one note in each.
@@ -43,29 +46,41 @@ func noteNamed(title string) string {
 type showing struct {
 	client       questions
 	canvas       numenv1connect.WindowServiceClient
-	installation *container.OpenedWindow
-	cases        *container.WindowUseCases
-	cfg          container.Config
+	installation *editor.Installation
+	cfg          testInstallation
 	first        domain.Vault
 	second       domain.Vault
 }
 
 func openTwoVaults(t *testing.T) *showing {
 	t.Helper()
+	return openTwoVaultsWith(t, container.Config.OpenWindow)
+}
 
-	cfg := container.NewConfig(container.Config{
-		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db"), RegistryPath: filepath.Join(t.TempDir(), "vaults.json")},
+type openTestWindow func(
+	container.Config, *container.PluginExecution, *container.PluginPreferences, *container.PluginEndpoints,
+	*container.Resources, context.Context, container.WindowRequest,
+) (*editor.Installation, error)
+
+func openTwoVaultsWith(t *testing.T, open openTestWindow) *showing {
+	t.Helper()
+
+	cfg := newTestInstallation(container.Config{
+		Paths: container.Paths{
+			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
+		},
 	})
 	first := newListedVault(t, cfg, "one", map[string]string{entropy: noteNamed("Entropy")})
 	second := newListedVault(t, cfg, "two", map[string]string{enthalpy: noteNamed("Enthalpy")})
 
-	installation, cases, err := openRegisteredWindow(cfg, t.Context(), "one", os.Stderr)
+	installation, err := open(cfg.Config, cfg.Execution, cfg.Preferences, cfg.Endpoints, cfg.Resources, t.Context(), container.WindowRequest{Named: "one", Out: os.Stderr})
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, installation)
 
-	going, itself := numenv1connect.NewWindowServiceHandler(installation.State.Window)
+	going, itself := numenv1connect.NewWindowServiceHandler(editor.PagesOf(installation).Window)
 	mux := http.NewServeMux()
 	mountQuestionsServices(mux, installation)
 	mux.Handle(going, itself)
@@ -79,7 +94,6 @@ func openTwoVaults(t *testing.T) *showing {
 		client:       newQuestionsClient(server.Client(), server.URL),
 		canvas:       numenv1connect.NewWindowServiceClient(server.Client(), server.URL),
 		installation: installation,
-		cases:        cases,
 		cfg:          cfg,
 		first:        first,
 		second:       second,
@@ -90,7 +104,7 @@ func openTwoVaults(t *testing.T) *showing {
 
 func newListedVault(
 	t *testing.T,
-	cfg container.Config,
+	cfg testInstallation,
 	name string,
 	notes map[string]string,
 ) domain.Vault {
@@ -109,7 +123,7 @@ func newListedVault(
 	if _, err := vaultconfig.Initialize(root, vaultconfig.DefaultServiceDir, testsupport.GetEpoch()); err != nil {
 		t.Fatal(err)
 	}
-	v, err := cfg.AddVault(root, name)
+	v, err := cfg.EnsureVault(cfg.Resources, root, name, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,8 +161,8 @@ func (f *showing) getFoundNames(t *testing.T, query string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := make([]string, 0, len(found.Msg.GetFound()))
-	for _, one := range found.Msg.GetFound() {
+	out := make([]string, 0, len(found.Msg.GetMatches()))
+	for _, one := range found.Msg.GetMatches() {
 		out = append(out, one.GetNote().GetPath())
 	}
 	return out
@@ -175,7 +189,7 @@ func TestTheWindowReturnsWhichVaultItIsShowing(t *testing.T) {
 
 	// The query targets this window, so another window's name matches nothing here.
 	_, err := f.canvas.GetCurrentVault(t.Context(),
-		connect.NewRequest(&v1.GetCurrentVaultRequest{Window: "another"}))
+		connect.NewRequest(&v1.GetCurrentVaultRequest{WindowId: "another"}))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("err = %v, want the question about another window turned away", err)
 	}
@@ -185,11 +199,11 @@ func (f *showing) getShownVault(t *testing.T, window string) string {
 	t.Helper()
 
 	out, err := f.canvas.GetCurrentVault(t.Context(),
-		connect.NewRequest(&v1.GetCurrentVaultRequest{Window: window}))
+		connect.NewRequest(&v1.GetCurrentVaultRequest{WindowId: window}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return out.Msg.GetVault()
+	return out.Msg.GetVaultId()
 }
 
 // TestAnotherVaultOpensInTheWindowThatIsOpen. Afterwards the window reports
@@ -203,7 +217,7 @@ func TestAnotherVaultOpensInTheWindowThatIsOpen(t *testing.T) {
 	signalCh := make(chan bool, 1)
 	go func() {
 		for changes.Receive() {
-			if changes.Msg().GetReload() {
+			if changes.Msg().GetIsReloadRequired() {
 				signalCh <- true
 				return
 			}
@@ -260,13 +274,13 @@ func TestTheWindowOpensTheVaultItShowedLast(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	again, _, err := openRegisteredWindow(f.cfg, t.Context(), "", os.Stderr)
+	again, err := openRegisteredWindow(f.cfg, t.Context(), "", os.Stderr)
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, again)
 
-	if got := again.State.GetCurrentVault(); got.ID != f.second.ID {
+	if got := again.GetCurrentVault(); got.ID != f.second.ID {
 		t.Errorf("the window opened on %s, want the vault it showed last", got.Name)
 	}
 }
@@ -375,12 +389,12 @@ func TestAVaultThatCannotBeShownIsRefusedAndTheWindowStays(t *testing.T) {
 	}
 }
 
-func (f *showing) watchQuit(t *testing.T) (*connect.ServerStreamForClient[v1.WatchQuitResponse], func()) {
+func (f *showing) watchWindowClose(t *testing.T) (*connect.ServerStreamForClient[v1.WatchWindowCloseResponse], func()) {
 	t.Helper()
 
 	listening, hangUp := context.WithCancel(t.Context())
-	stream, err := f.canvas.WatchQuit(listening, connect.NewRequest(&v1.WatchQuitRequest{
-		Window: wire.Editor,
+	stream, err := f.canvas.WatchWindowClose(listening, connect.NewRequest(&v1.WatchWindowCloseRequest{
+		WindowId: wire.Editor,
 	}))
 	if err != nil {
 		hangUp()
@@ -403,7 +417,7 @@ func TestAPageThatReturnsNothingCostsTheSwapItsBound(t *testing.T) {
 	f := openTwoVaults(t)
 
 	// A page that subscribes and never answers.
-	_, isDone := f.watchQuit(t)
+	_, isDone := f.watchWindowClose(t)
 	defer isDone()
 
 	swapped := make(chan error, 1)
@@ -417,7 +431,7 @@ func TestAPageThatReturnsNothingCostsTheSwapItsBound(t *testing.T) {
 	case <-time.After(30 * time.Second):
 		t.Fatal("a page that says nothing held the swap with nothing to wait for")
 	}
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.second.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.second.ID {
 		t.Errorf("the window is showing %s", got.Name)
 	}
 }
@@ -428,20 +442,20 @@ func TestAPageThatReturnsNothingCostsTheSwapItsBound(t *testing.T) {
 func TestAPageContainingAnUnansweredQuestionCallsTheSwapOff(t *testing.T) {
 	f := openTwoVaults(t)
 
-	stream, isDone := f.watchQuit(t)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 
 	request := make(chan struct{})
 	go func() {
 		defer close(request)
 		for stream.Receive() {
-			if !stream.Msg().GetFlush() {
+			if !stream.Msg().GetIsFlushRequired() {
 				continue
 			}
-			if _, err := f.canvas.ReportFlush(t.Context(), connect.NewRequest(&v1.ReportFlushRequest{
-				Window: wire.Editor,
-				Token:  stream.Msg().GetToken(),
-				Result: v1.FlushResult_FLUSH_RESULT_UNSAVED,
+			if _, err := f.canvas.ReportPendingWork(t.Context(), connect.NewRequest(&v1.ReportPendingWorkRequest{
+				WindowId: wire.Editor,
+				Token:    stream.Msg().GetToken(),
+				Result:   v1.FlushResult_FLUSH_RESULT_UNSAVED,
 			})); err != nil {
 				t.Error(err)
 			}
@@ -473,7 +487,7 @@ func TestAPageContainingAnUnansweredQuestionCallsTheSwapOff(t *testing.T) {
 func TestVaultSession_ConcurrentSwapAndCloseDoNotCancel(t *testing.T) {
 	f := openTwoVaults(t)
 
-	stream, isDone := f.watchQuit(t)
+	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 
 	signalCh := make(chan struct{})
@@ -482,15 +496,15 @@ func TestVaultSession_ConcurrentSwapAndCloseDoNotCancel(t *testing.T) {
 	go func() {
 		defer close(wrote)
 		for stream.Receive() {
-			if !stream.Msg().GetFlush() {
+			if !stream.Msg().GetIsFlushRequired() {
 				continue
 			}
 			close(signalCh)
 			<-release
-			if _, err := f.canvas.ReportFlush(t.Context(), connect.NewRequest(&v1.ReportFlushRequest{
-				Window: wire.Editor,
-				Token:  stream.Msg().GetToken(),
-				Result: v1.FlushResult_FLUSH_RESULT_NOTHING,
+			if _, err := f.canvas.ReportPendingWork(t.Context(), connect.NewRequest(&v1.ReportPendingWorkRequest{
+				WindowId: wire.Editor,
+				Token:    stream.Msg().GetToken(),
+				Result:   v1.FlushResult_FLUSH_RESULT_NOTHING,
 			})); err != nil {
 				t.Error(err)
 			}
@@ -529,7 +543,7 @@ func TestVaultSession_ConcurrentSwapAndCloseDoNotCancel(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the page never wrote what it holds")
 	}
-	if got := f.installation.State.GetCurrentVault(); got.ID != f.first.ID {
+	if got := f.installation.GetCurrentVault(); got.ID != f.first.ID {
 		t.Errorf("the window is showing %s", got.Name)
 	}
 }
@@ -546,7 +560,7 @@ func unwritten(t *testing.T, notes map[string]string) *going {
 
 	f := openWindow(t, nil, notes)
 	waitForScan(t, f)
-	f.cases.Notes.Edit.Write = container.Notes(f.cfg, f.index, refuseToUpdate).Edit.Write
+	*f.write = noteusecase.NewWrite(vaultreader.Readers{}, newVaultWriters(), refuseToUpdate, testsupport.NewClock(), nil)
 	return f
 }
 
@@ -565,7 +579,7 @@ func TestWriteNote_IndexFailureStillSucceeds(t *testing.T) {
 	}
 	// Without it the next save has no token to present and is rejected as a
 	// conflicting external change.
-	if answer.Msg.GetAt() == nil {
+	if answer.Msg.GetFileStat() == nil {
 		t.Error("the save landed and the client was handed no fingerprint")
 	}
 	if !answer.Msg.GetIsIndexOutdated() {
@@ -616,13 +630,14 @@ func TestASaveTheIndexWouldNotComeLevelWithExistsInTheList(t *testing.T) {
 
 	save()
 	pos := findUpdateIndexTask(t, f)
-	if pos == nil || pos.GetError() == "" {
+	if pos == nil || pos.GetFailureReason() == "" {
 		t.Fatalf("what the user is shown after a save search cannot see is %+v", pos)
 	}
 
 	// The index stays behind until a later write updates it, and that write
 	// reports the state.
-	f.cases.Notes.Edit.Write = container.Notes(f.cfg, f.index, func(context.Context, domain.Vault, []string) error { return nil }).Edit.Write
+	updated := func(context.Context, domain.Vault, []string) error { return nil }
+	*f.write = noteusecase.NewWrite(vaultreader.Readers{}, newVaultWriters(), updated, testsupport.NewClock(), nil)
 	save()
 	if offset := findUpdateIndexTask(t, f); offset != nil {
 		t.Errorf("the index came level and the user is still shown %+v", offset)
@@ -635,7 +650,7 @@ func findUpdateIndexTask(t *testing.T, f *going) *v1.Task {
 	listening, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	tasks, err := f.canvas.WatchTasks(listening, connect.NewRequest(&v1.WatchTasksRequest{
-		Window: wire.Editor,
+		WindowId: wire.Editor,
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -657,7 +672,8 @@ func findUpdateIndexTask(t *testing.T, f *going) *v1.Task {
 func TestCreateNote_IndexFailureStillSucceeds(t *testing.T) {
 	f := openWindow(t, nil, nil)
 	waitForScan(t, f)
-	f.cases.Notes.Edit.Create = container.Notes(f.cfg, f.index, refuseToUpdate).Edit.Create
+	create := noteusecase.NewCreate(newVaultWriters(), f.index.NoteQueries(), refuseToUpdate, testsupport.NewClock(), nil)
+	mountNoteEdit(t, f.mux, f.installation, numenv1connect.NoteServiceCreateNoteProcedure, nil, &create, nil)
 
 	answer, err := f.client.CreateNote(t.Context(), connect.NewRequest(&v1.CreateNoteRequest{
 		Title: "Entropy",
@@ -683,7 +699,9 @@ func TestRemoveFile_IndexFailureStillSucceeds(t *testing.T) {
 			"# Entropy\n",
 	})
 	waitForScan(t, f)
-	f.cases.Notes.Place.Remove = container.Notes(f.cfg, f.index, refuseToUpdate).Place.Remove
+	remove := noteusecase.NewRemove(newVaultWriters(), f.index.NoteQueries(), f.index.Sources(), f.index.Sources(), refuseToUpdate, nil)
+	removeFile := noteusecase.NewRemoveFile(&remove, editor.PagesOf(f.installation).Writes)
+	mountFileEdit(t, f.mux, f.installation, numenv1connect.FileServiceRemoveFileProcedure, nil, &removeFile)
 
 	answer, err := f.client.RemoveFile(t.Context(), connect.NewRequest(&v1.RemoveFileRequest{
 		Path: "Ontology.md",
@@ -691,41 +709,41 @@ func TestRemoveFile_IndexFailureStillSucceeds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the note is in the trash and the client received %v", err)
 	}
-	if answer.Msg.GetTrashed() == "" {
+	if answer.Msg.GetTrashPath() == "" {
 		t.Error("the note went to the trash and the client received nothing of where")
 	}
 	if !answer.Msg.GetIsIndexOutdated() {
 		t.Error("the removal is answered as followed and search still holds the note")
 	}
-	if len(answer.Msg.GetDangling()) != 1 {
-		t.Errorf("the links now reaching nothing are %q", answer.Msg.GetDangling())
+	if len(answer.Msg.GetDanglingNotes()) != 1 {
+		t.Errorf("the links now reaching nothing are %q", answer.Msg.GetDanglingNotes())
 	}
 }
 
-func openInstallation(t *testing.T) (*container.OpenedWindow, *container.Index) {
+func openInstallation(t *testing.T) (*editor.Installation, *index.DB) {
 	t.Helper()
 
-	cfg := container.NewConfig(container.Config{
-		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db"), RegistryPath: filepath.Join(t.TempDir(), "vaults.json")},
+	cfg := newTestInstallation(container.Config{
+		Paths: container.Paths{
+			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
+		},
 	})
 	root := t.TempDir()
 	if _, err := vaultconfig.Initialize(root, vaultconfig.DefaultServiceDir, testsupport.GetEpoch()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cfg.AddVault(root, "one"); err != nil {
+	if _, err := cfg.EnsureVault(cfg.Resources, root, "one", false); err != nil {
 		t.Fatal(err)
 	}
 
-	db, err := container.OpenIndex(cfg, t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	installation, err := container.OpenWindowWith(cfg, t.Context(), container.WindowOpening{DB: db, Named: "one", Out: io.Discard})
+	index := openWindowIndex(t, cfg)
+	installation, err := cfg.OpenWindow(cfg.Execution, cfg.Preferences, cfg.Endpoints, cfg.Resources, t.Context(), container.WindowRequest{Named: "one", Out: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, installation)
-	return installation, db
+	return installation, index
 }
 
 // A note saved through the window is in the index when the save is answered.
@@ -733,7 +751,9 @@ func TestANoteSavedThroughTheWindowIsFindableAtOnce(t *testing.T) {
 	installation, db := openInstallation(t)
 
 	const body = "tetragrammaton is a word nothing else in this vault holds"
-	content, err := editor.ServicesOf(installation.Installation, installation.State).Note.WriteNote(t.Context(), connect.NewRequest(&v1.WriteNoteRequest{
+	server := httptest.NewServer(installation.NewHandler(http.NotFoundHandler(), numenv1connect.NoteServiceName))
+	t.Cleanup(server.Close)
+	content, err := numenv1connect.NewNoteServiceClient(server.Client(), server.URL).WriteNote(t.Context(), connect.NewRequest(&v1.WriteNoteRequest{
 		Path: "Kept.md",
 		Body: body,
 	}))
@@ -745,7 +765,7 @@ func TestANoteSavedThroughTheWindowIsFindableAtOnce(t *testing.T) {
 	}
 
 	found, err := db.ChunkSearch().FindLexical(
-		t.Context(), installation.State.GetCurrentVault().ID, source.LexicalQuery{Text: "tetragrammaton", Kinds: []domain.SourceKind{domain.KindNote}, Limit: 10})
+		t.Context(), installation.GetCurrentVault().ID, source.LexicalQuery{Text: "tetragrammaton", Kinds: []domain.SourceKind{domain.KindNote}, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -753,8 +773,8 @@ func TestANoteSavedThroughTheWindowIsFindableAtOnce(t *testing.T) {
 		t.Error("the note saved through the window is not found")
 	}
 	for _, p := range found {
-		if p.Source != "Kept.md" {
-			t.Errorf("the search answered with %s, and only Kept.md holds the word", p.Source)
+		if p.Path != "Kept.md" {
+			t.Errorf("the search answered with %s, and only Kept.md holds the word", p.Path)
 		}
 	}
 }
@@ -762,12 +782,12 @@ func TestANoteSavedThroughTheWindowIsFindableAtOnce(t *testing.T) {
 // nothing is an installation holding no vault, the window it opens, and a
 // client asking about it the way the window does.
 type nothing struct {
-	installation *container.OpenedWindow
+	installation *editor.Installation
 	vault        questions
 	canvas       numenv1connect.WindowServiceClient
 	holds        numenv1connect.VaultsServiceClient
 	server       *httptest.Server
-	cfg          container.Config
+	cfg          testInstallation
 	elsewhere    string
 }
 
@@ -778,10 +798,13 @@ func openEmptyWindow(t *testing.T) *nothing {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_DOCUMENTS_DIR", elsewhere)
 
-	cfg := container.NewConfig(container.Config{
-		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db"), RegistryPath: filepath.Join(t.TempDir(), "vaults.json")},
+	cfg := newTestInstallation(container.Config{
+		Paths: container.Paths{
+			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
+		},
 	})
-	installation, _, err := openRegisteredWindow(cfg, t.Context(), "", os.Stderr)
+	installation, err := openRegisteredWindow(cfg, t.Context(), "", os.Stderr)
 	if err != nil {
 		t.Fatalf("an installation holding no vault would not open: %v", err)
 	}
@@ -809,7 +832,7 @@ func openEmptyWindow(t *testing.T) *nothing {
 func TestOpenWindow_NoVaultCreatesNothing(t *testing.T) {
 	f := openEmptyWindow(t)
 
-	if got := f.installation.State.GetCurrentVault(); got != (domain.Vault{}) {
+	if got := f.installation.GetCurrentVault(); got != (domain.Vault{}) {
 		t.Errorf("the window opened on %+v, want no vault", got)
 	}
 
@@ -860,11 +883,11 @@ func TestTheWindowActiveOnNothingAnswersWhatItAsksAsItOpens(t *testing.T) {
 	}
 
 	displayed, err := f.canvas.GetCurrentVault(t.Context(),
-		connect.NewRequest(&v1.GetCurrentVaultRequest{Window: wire.Editor}))
+		connect.NewRequest(&v1.GetCurrentVaultRequest{WindowId: wire.Editor}))
 	if err != nil {
 		t.Fatalf("the window cannot say which vault it is showing: %v", err)
 	}
-	if got := displayed.Msg.GetVault(); got != "" {
+	if got := displayed.Msg.GetVaultId(); got != "" {
 		t.Errorf("the window says it is showing %q", got)
 	}
 
@@ -904,7 +927,7 @@ func TestTheWindowActiveOnNothingIsFollowedTheWayAnyWindowIs(t *testing.T) {
 		t.Fatalf("the editing stream never opened: %v", editing.Err())
 	}
 
-	tasks, err := f.canvas.WatchTasks(listening, connect.NewRequest(&v1.WatchTasksRequest{Window: wire.Editor}))
+	tasks, err := f.canvas.WatchTasks(listening, connect.NewRequest(&v1.WatchTasksRequest{WindowId: wire.Editor}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -921,13 +944,14 @@ func TestTheWindowActiveOnNothingIsFollowedTheWayAnyWindowIs(t *testing.T) {
 	// while the stream opens, until it arrives.
 	asking, cancel := context.WithCancel(t.Context())
 	defer cancel()
+	view := editor.ViewOf(editor.SessionOf(t, f.installation).Notices)
 	go func() {
 		for {
 			select {
 			case <-asking.Done():
 				return
 			case <-time.After(20 * time.Millisecond):
-				if err := editor.ViewOf(f.installation.State).FocusPlace(asking, domain.Place{Path: "Somewhere.md"}); err != nil && asking.Err() == nil {
+				if err := view.FocusPlace(asking, domain.Place{Path: "Somewhere.md"}); err != nil && asking.Err() == nil {
 					t.Error(err)
 				}
 			}
@@ -1000,7 +1024,7 @@ func TestVaultService_RejectsCallsWithoutActiveVault(t *testing.T) {
 		},
 		"show what a note is joined to": func() error {
 			_, err := f.vault.ListRelatedNotes(t.Context(), connect.NewRequest(&v1.ListRelatedNotesRequest{
-				Path: "One.md",
+				Paths: []string{"One.md"},
 			}))
 			return err
 		},
@@ -1031,18 +1055,18 @@ func TestAWindowActiveOnNothingSearchesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the palette cannot be typed in: %v", err)
 	}
-	if found := named.Msg.GetFound(); len(found) != 0 {
+	if found := named.Msg.GetMatches(); len(found) != 0 {
 		t.Errorf("a window standing on nothing knows the names %+v", found)
 	}
 
-	found, err := f.vault.SearchPassages(t.Context(), connect.NewRequest(&v1.SearchPassagesRequest{
+	found, err := f.vault.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
 		Query: "one", Mode: v1.SearchMode_SEARCH_MODE_HYBRID,
 	}))
 	if err != nil {
 		t.Fatalf("the vault cannot be searched: %v", err)
 	}
-	if passages := found.Msg.GetFound(); len(passages) != 0 {
-		t.Errorf("a window standing on nothing holds the text %+v", passages)
+	if results := found.Msg.GetResults(); len(results) != 0 {
+		t.Errorf("a window standing on nothing holds the text %+v", results)
 	}
 }
 
@@ -1067,8 +1091,8 @@ func TestAVaultAddedToAWindowActiveOnNothingIsShown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a folder could not be added: %v", err)
 	}
-	if rejected := added.Msg.Error; rejected != nil {
-		t.Fatalf("the folder failed: %v", *rejected)
+	if rejected := added.Msg.GetError(); rejected != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Fatalf("the folder failed: %v", rejected)
 	}
 
 	if _, err := f.holds.OpenVault(t.Context(), connect.NewRequest(&v1.OpenVaultRequest{
@@ -1077,7 +1101,7 @@ func TestAVaultAddedToAWindowActiveOnNothingIsShown(t *testing.T) {
 		t.Fatalf("the vault just added would not open: %v", err)
 	}
 
-	if got := string(f.installation.State.GetCurrentVault().ID); got != added.Msg.GetVault().GetId() {
+	if got := string(f.installation.GetCurrentVault().ID); got != added.Msg.GetVault().GetId() {
 		t.Fatalf("the window is showing %q, want the vault just added", got)
 	}
 
@@ -1103,7 +1127,7 @@ func TestAVaultAddedToAWindowActiveOnNothingIsShown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(named.Msg.GetFound()) == 0 {
+	if len(named.Msg.GetMatches()) == 0 {
 		t.Error("the vault that arrived does not answer for the note it holds")
 	}
 
@@ -1114,4 +1138,8 @@ func TestAVaultAddedToAWindowActiveOnNothingIsShown(t *testing.T) {
 	case !found || string(last.ID) != added.Msg.GetVault().GetId():
 		t.Errorf("the list says the vault opened last is %+v", last)
 	}
+}
+
+func newVaultWriters() vaultwriter.VaultWriters {
+	return vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
 }

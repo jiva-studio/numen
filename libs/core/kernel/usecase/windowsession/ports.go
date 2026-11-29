@@ -4,9 +4,9 @@ import (
 	"context"
 
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Pages are the clients of the window that hold unsaved work.
@@ -20,35 +20,16 @@ type Pages interface {
 
 // Writes is the writes taken and not yet finished.
 type Writes interface {
-	// BeginWrite registers a write and reports false once the window is closing, when nothing may be written.
-	BeginWrite() bool
-	// FinishWrite ends a write that BeginWrite registered.
-	FinishWrite()
+	WriteGate
 	// Seal refuses new writes and answers with what closes once the writes taken have finished.
 	Seal() <-chan struct{}
 	// Open accepts writes again.
 	Open()
 }
 
-// Tasks is the list of what the window is doing.
-type Tasks interface {
-	AddTask(task work.Task)
-	RemoveTask(id string)
-}
-
 // Changes tells the views drawing the vault what changed.
 type Changes interface {
 	Publish(change window.Change)
-}
-
-// IdentityCheck refuses a vault whose folder does not carry its identity.
-type IdentityCheck interface {
-	Execute(v domain.Vault) error
-}
-
-// OpenRecord remembers the vault the window opened last.
-type OpenRecord interface {
-	Execute(id domain.VaultID) error
 }
 
 // TabFront asks the clients to bring a tab to the front.
@@ -61,20 +42,13 @@ type Door interface {
 	Close()
 }
 
-// Closer ends one resource of the window. The context bounds a close that waits.
-type Closer interface {
-	Close(ctx context.Context) error
-}
-
+// CloseFunc ends one resource of the window. The context bounds a close that waits.
 type CloseFunc func(ctx context.Context) error
-
-// Close calls f.
-func (f CloseFunc) Close(ctx context.Context) error { return f(ctx) }
 
 // ModelSource is the embedder of the window: the model it reads under and its announcements.
 type ModelSource interface {
 	Describe() (name, recipe string)
-	OnModelChange(fn func(isChunkSizeChanged bool))
+	SubscribeModelChange(fn func(isChunkSizeChanged bool))
 }
 
 // IndexWake wakes the worker that indexes the vaults of the window.
@@ -84,12 +58,12 @@ type IndexWake interface {
 	ClearSkips(paths []string)
 }
 
-// ReadNotes reads the notes of a vault once and returns how many it read.
-type ReadNotes = func(ctx context.Context, during func()) (notes int, err error)
+// ReadNotes reads the notes of a vault once and returns what the walk did.
+type ReadNotes = func(ctx context.Context, during func()) (vaultreading.ScanResult, error)
 
 // IndexSession is the pass that reads one vault into the index and cuts again what it is asked to.
 type IndexSession struct {
-	Run                   func(ctx context.Context, v domain.Vault, rebuild bool, read ReadNotes)
+	Run                   func(ctx context.Context, rebuild bool, read ReadNotes)
 	ReportVersionsChanged func(v domain.Vault, path string)
 }
 
@@ -103,13 +77,13 @@ type TextVersions interface {
 
 // Reporters are what the passes behind a vault call back.
 type Reporters struct {
-	Changed func(paths, assets []string, reload bool)
-	Failed  window.ErrorHandler
+	NotifyChanged func(paths, assets []string, reload bool)
+	Failed        window.ErrorHandler
 }
 
-// Started is the passes behind one vault. Publish makes the refresh of this run the one requests
+// StartedPasses is the passes behind one vault. Publish makes the refresh of this run the one requests
 // use, and Retire ends it.
-type Started struct {
+type StartedPasses struct {
 	Read      ReadNotes
 	Run       func(ctx context.Context)
 	Unwatched error
@@ -119,13 +93,13 @@ type Started struct {
 
 // VaultPasses starts the walk and the watch of one vault.
 type VaultPasses interface {
-	Start(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) Started
+	Start(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) StartedPasses
 }
 
-type VaultPassesFunc func(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) Started
+type VaultPassesFunc func(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) StartedPasses
 
 // Start calls f.
-func (f VaultPassesFunc) Start(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) Started {
+func (f VaultPassesFunc) Start(ctx context.Context, v domain.Vault, rebuild bool, report Reporters) StartedPasses {
 	return f(ctx, v, rebuild, report)
 }
 
@@ -133,16 +107,16 @@ func (f VaultPassesFunc) Start(ctx context.Context, v domain.Vault, rebuild bool
 type TriggerRunner interface {
 	ExecuteAll(ctx context.Context, v domain.Vault) error
 	Execute(ctx context.Context, v domain.Vault, paths []string) error
+	ExecuteFrontmatter(ctx context.Context, v domain.Vault, paths []string) ([]string, error)
 }
 
 // TriggerSource is where the passes of the triggers come from. Open returns nil where the window runs
 // no plugins. Watch reports each time the plugin host applied settings or forgot the failure of a
-// plugin, and the function it returns stops the reports.
+// plugin, and the function it returns stops the reports. WatchFrontmatter, which may be nil, hands report
+// the paths of the notes of the vault whose frontmatter the index stored changed, until the function it
+// returns is called.
 type TriggerSource struct {
-	Open  func() TriggerRunner
-	Watch func() (<-chan struct{}, func())
-}
-
-type currentVault interface {
-	GetCurrentVault() domain.Vault
+	Open             func() TriggerRunner
+	Watch            func() (<-chan struct{}, func())
+	WatchFrontmatter func(id domain.VaultID, report func(paths []string)) func()
 }

@@ -21,12 +21,16 @@ import (
 	_ "modernc.org/sqlite"
 	_ "modernc.org/sqlite/vec"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/absent"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/changefeed"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/opentabs"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/operationresult"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/searchpolicy"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/version"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 )
 
 // DB owns the connections.
@@ -35,10 +39,17 @@ import (
 // sized to the cores: in WAL mode a reader never waits for the writer.
 // Several processes may open the one file; see sqlwrite for the retry.
 type DB struct {
-	write   *sql.DB
-	read    *sql.DB
-	minimum chunk.Minimum
+	write       *sql.DB
+	read        *sql.DB
+	minimum     chunk.Minimum
+	frontmatter *note.FrontmatterChanges
+	feed        *changefeed.Changes
+	noteCache   *note.Cache
 }
+
+// busyTimeout waits for a writer, up to five seconds, before SQLITE_BUSY. The check of the file before the pool
+// opens waits as well: the last connection of this process to close checkpoints the WAL under an exclusive lock.
+const busyTimeout = "busy_timeout(5000)"
 
 func getPragmas() []string {
 	return []string{
@@ -50,7 +61,7 @@ func getPragmas() []string {
 		// Wait for a writer, up to five seconds, before SQLITE_BUSY. The writer being
 		// waited for may be in another process, and a write that exhausted the wait
 		// retries.
-		"busy_timeout(5000)",
+		busyTimeout,
 		// Pages are read from the mapped file, shared by every connection, up to
 		// 256 MiB of it.
 		"mmap_size(268435456)",
@@ -70,11 +81,15 @@ type Option func(*settings)
 
 // settings are what one index is opened with, and nothing outside this call
 // reads them.
-type settings struct{ synchronous string }
+type settings struct {
+	synchronous string
+	clock       QueryClock
+	handleQuery func(logs.Entry)
+}
 
-// Unsynchronized opens an index that does not wait for the disk on a commit. WAL, the single
+// DisableSync opens an index that does not wait for the disk on a commit. WAL, the single
 // writer and the busy timeout stay as they are; only the moment of the flush moves.
-func Unsynchronized() Option {
+func DisableSync() Option {
 	return func(s *settings) { s.synchronous = unsynchronized }
 }
 
@@ -96,7 +111,7 @@ func Open(ctx context.Context, path string, opts ...Option) (*DB, error) {
 	}
 
 	// The first connection reports an unusable path.
-	write, err := sql.Open("sqlite", writeDSN(path, pos))
+	write, err := openSQLitePool(writeDSN(path, pos), "write", pos)
 	if err != nil {
 		return nil, fmt.Errorf("open the index at %s: %w", path, err)
 	}
@@ -108,13 +123,25 @@ func Open(ctx context.Context, path string, opts ...Option) (*DB, error) {
 		return nil, errors.Join(err, write.Close())
 	}
 
-	read, err := sql.Open("sqlite", dsn(path, pos))
+	read, err := openSQLitePool(buildDSN(path, pos), "read", pos)
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("open the index at %s: %w", path, err), write.Close())
 	}
 	read.SetMaxOpenConns(max(4, runtime.NumCPU()))
 	read.SetMaxIdleConns(max(2, runtime.NumCPU()/2))
-	return &DB{write: write, read: read}, nil
+	if err := changefeed.Trim(ctx, write, changefeed.RemovalLifetime); err != nil {
+		return nil, errors.Join(err, read.Close(), write.Close())
+	}
+	feed := &changefeed.Changes{}
+	noteCache := note.NewCache()
+	feed.SetPublishHandler(noteCache.Invalidate)
+	return &DB{
+		write:       write,
+		read:        read,
+		frontmatter: &note.FrontmatterChanges{},
+		feed:        feed,
+		noteCache:   noteCache,
+	}, nil
 }
 
 func (d *DB) Close() error {
@@ -125,15 +152,33 @@ func (d *DB) Close() error {
 	return readErr
 }
 
-func (d *DB) Vaults() *vault.Repository { return vault.NewRepository(d.write) }
-func (d *DB) Notes() *note.Repository   { return note.NewRepository(d.write) }
-func (d *DB) Chunks() *chunk.Repository { return chunk.NewRepository(d.write) }
+func (d *DB) Vaults() *vault.Repository {
+	return vault.NewRepository(d.write).SetChangeHandler(d.noteCache.Invalidate)
+}
+func (d *DB) Notes() *note.Repository {
+	return note.NewRepository(d.write).SetFrontmatterChanges(d.frontmatter).SetChangeFeed(d.feed)
+}
+func (d *DB) Chunks() *chunk.Repository { return chunk.NewRepository(d.write).SetChangeFeed(d.feed) }
+
+// FrontmatterChanges reports the notes whose frontmatter a write through Notes changed.
+func (d *DB) FrontmatterChanges() *note.FrontmatterChanges { return d.frontmatter }
+
+// FeedChanges reports each committed write through Notes or Chunks that can change the file change feed.
+func (d *DB) FeedChanges() *changefeed.Changes { return d.feed }
+
+// FileChanges reads the file change feed of each vault.
+func (d *DB) FileChanges() *changefeed.Feed { return changefeed.NewFeed(d.read) }
 
 // Maintenance writes, so it takes the pool that is allowed to.
 func (d *DB) Maintenance() DatabaseMaintenance { return DatabaseMaintenance{d.write} }
 
 // NoteQueries reads, so it takes the pool that does not wait for the writer.
-func (d *DB) NoteQueries() *note.Queries { return note.NewQueries(d.read) }
+func (d *DB) NoteQueries() *note.Queries { return note.NewQueries(d.read).WithCache(d.noteCache) }
+
+// NoteQueryReads reads, so it takes the pool that does not wait for the writer.
+func (d *DB) NoteQueryReads() *note.QueryReads {
+	return note.NewQueryReads(d.read).WithCache(d.noteCache)
+}
 
 // NoteProblems reads what the index found wrong in the notes.
 func (d *DB) NoteProblems() *note.Problems { return note.NewProblems(d.read) }
@@ -157,9 +202,13 @@ func (d *DB) Sources() sources {
 // reads the vaults again and leaves them as they are.
 func (d *DB) TextVersions() *version.Repository { return version.NewRepository(d.read, d.write) }
 
-// OpenTabs is the tabs the window has open on every vault. A rebuild of the
+// NewOpenTabs is the tabs the window has open on every vault, kept in the database of the index. A rebuild of the
 // index leaves them as they are.
-func (d *DB) OpenTabs() *opentabs.Repository { return opentabs.NewRepository(d.read, d.write) }
+func NewOpenTabs(d *DB) *opentabs.Repository { return opentabs.NewRepository(d.read, d.write) }
+
+// AbsentFiles is the registry of the files each vault lists and does not hold. A rebuild of the
+// index empties it, and the plugin that filled it sends it again.
+func (d *DB) AbsentFiles() *absent.Repository { return absent.NewRepository(d.read, d.write) }
 
 // SearchFloors is the effective similarity floor of every vault under every recipe. A rebuild of
 // the index leaves it as it is.
@@ -167,16 +216,13 @@ func (d *DB) SearchFloors() *searchpolicy.Repository {
 	return searchpolicy.NewRepository(d.read, d.write)
 }
 
-// SearchSamples reads the titles and vectors a plugin measures the floor with.
-func (d *DB) SearchSamples() *searchpolicy.Samples { return searchpolicy.NewSamples(d.read) }
-
-func dsn(path string, pos settings) string {
-	return dsnOf(path, append(slices.Clone(getPragmas()), pos.synchronous))
+func buildDSN(path string, pos settings) string {
+	return buildDSNWithPragmas(path, append(slices.Clone(getPragmas()), pos.synchronous))
 }
 
-func writeDSN(path string, pos settings) string { return dsn(path, pos) + "&_txlock=immediate" }
+func writeDSN(path string, pos settings) string { return buildDSN(path, pos) + "&_txlock=immediate" }
 
-func dsnOf(path string, pragmas []string) string {
+func buildDSNWithPragmas(path string, pragmas []string) string {
 	q := url.Values{}
 	for _, p := range pragmas {
 		q.Add("_pragma", p)
@@ -186,4 +232,10 @@ func dsnOf(path string, pragmas []string) string {
 		separator = "&"
 	}
 	return path + separator + q.Encode()
+}
+
+// GetOperationResults is the stored results of connection operations, at most maxRows of them. A rebuild of the
+// index empties it.
+func (d *DB) GetOperationResults(maxRows int) *operationresult.Repository {
+	return operationresult.NewRepository(d.write, maxRows)
 }

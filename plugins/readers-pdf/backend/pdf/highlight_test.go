@@ -37,7 +37,7 @@ func newCompilation(tb testing.TB) wazero.CompilationCache {
 
 func newWorkers(tb testing.TB) *Workers {
 	tb.Helper()
-	workers := NewWorkers(Options{Report: failOnReport(tb), CompilationCache: newCompilation(tb), AfterFunc: nil, Workers: 0, IdleWorkers: 0})
+	workers := NewWorkers(Options{Report: failOnReport(tb), CompilationCache: newCompilation(tb), StartTimer: nil, Workers: 0, IdleWorkers: 0})
 	tb.Cleanup(func() {
 		if err := workers.Close(); err != nil {
 			tb.Error(err)
@@ -73,7 +73,7 @@ func TestTheCharactersOfAPageAreItsText(t *testing.T) {
 			defer closeAndCheck(t, doc)
 
 			for i := range doc.pages {
-				response := doc.text(i)
+				response := doc.readText(i)
 				read, err := doc.worker.GetPageTextStructured(&requests.GetPageTextStructured{
 					Page: requests.Page{ByIndex: &requests.PageByIndex{Document: doc.ref, Index: i}},
 					Mode: requests.GetPageTextStructuredModeChars,
@@ -109,7 +109,7 @@ func whereOn(t *testing.T, workers *Workers, name string, pages ...int) (*Book, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	boxes, err := book.Highlights(workers, raw, pages)
+	boxes, err := book.FindHighlights(workers, raw, pages)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,16 +293,26 @@ func TestIsWordContinued(t *testing.T) {
 	}
 
 	// 4. Zero or negative height
-	zeroHigh := responses.CharPosition{Left: 22, Right: 30, Top: 10, Bottom: 10}
+	zeroHigh := responses.CharPosition{Left: 20, Right: 30, Top: 10, Bottom: 10}
 	if isWordContinued(w, zeroHigh) {
 		t.Error("expected word NOT continued for zero height char")
 	}
-	negHigh := responses.CharPosition{Left: 22, Right: 30, Top: 5, Bottom: 10}
+	negHigh := responses.CharPosition{Left: 20, Right: 30, Top: 5, Bottom: 10}
 	if isWordContinued(w, negHigh) {
 		t.Error("expected word NOT continued for negative height char")
 	}
 	if isWordContinued(zeroHigh, mark) {
 		t.Error("expected word NOT continued when word has zero height")
+	}
+	shortWord := responses.CharPosition{Left: 10, Right: 20, Top: 20, Bottom: 10}
+	tallMark := responses.CharPosition{Left: 24, Right: 30, Top: 30, Bottom: 10}
+	if isWordContinued(shortWord, tallMark) {
+		t.Error("expected word NOT continued when word height is smaller than mark height and gap exceeds wordGap*high")
+	}
+	unitWord := responses.CharPosition{Left: 10, Right: 20, Top: 11, Bottom: 10}
+	unitMark := responses.CharPosition{Left: 20, Right: 30, Top: 11, Bottom: 10}
+	if !isWordContinued(unitWord, unitMark) {
+		t.Error("expected word continued for height 1 characters")
 	}
 
 	// 5. Backwards or equal Right: mark.Right <= word.Right
@@ -314,7 +324,7 @@ func TestIsWordContinued(t *testing.T) {
 
 func TestWordReadingAddAndFinish(t *testing.T) {
 	sheet := pageGeometry{width: 100, height: 100, rotation: 0}
-	r := &wordReading{sheet: sheet, index: 0}
+	r := &wordCursor{sheet: sheet, index: 0}
 	r.finish()
 	if len(r.boxes) != 0 {
 		t.Fatalf("expected 0 boxes after finishing empty wordReading, got %d", len(r.boxes))
@@ -415,17 +425,17 @@ func TestHighlightsEmptyPagesOrInvalid(t *testing.T) {
 	}
 
 	// Empty wanted pages
-	boxes, err := book.Highlights(workers, raw, nil)
+	boxes, err := book.FindHighlights(workers, raw, nil)
 	if err != nil || boxes != nil {
 		t.Errorf("Highlights(nil) got %v, err %v; want nil, nil", boxes, err)
 	}
-	boxes, err = book.Highlights(workers, raw, []int{})
+	boxes, err = book.FindHighlights(workers, raw, []int{})
 	if err != nil || boxes != nil {
 		t.Errorf("Highlights([]) got %v, err %v; want nil, nil", boxes, err)
 	}
 
 	// Invalid PDF bytes
-	_, err = book.Highlights(workers, []byte("not a pdf"), []int{0})
+	_, err = book.FindHighlights(workers, []byte("not a pdf"), []int{0})
 	if err == nil {
 		t.Error("expected error for invalid PDF bytes in Highlights")
 	}
@@ -438,7 +448,7 @@ func TestDocumentWordsInvalidPage(t *testing.T) {
 	}
 	defer closeAndCheck(t, doc)
 
-	if boxes := doc.words(9999, 0); len(boxes) != 0 {
+	if boxes := doc.findWordBoxes(9999, 0); len(boxes) != 0 {
 		t.Errorf("doc.words(9999) returned %d boxes, want 0", len(boxes))
 	}
 }

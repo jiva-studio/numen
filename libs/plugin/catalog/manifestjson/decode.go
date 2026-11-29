@@ -13,8 +13,8 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
 // Read decodes a manifest from JSON input and validates it.
@@ -38,7 +38,7 @@ func Read(r io.Reader) (manifest.Manifest, error) {
 
 // Decode decodes a manifest from JSON without validating the rules between its fields.
 func Decode(data []byte) (manifest.Manifest, error) {
-	canonical, unknown, err := canonicalize(data)
+	canonical, unknown, err := normalizeManifest(data)
 	if err != nil {
 		return manifest.Manifest{}, err
 	}
@@ -58,7 +58,7 @@ func Decode(data []byte) (manifest.Manifest, error) {
 
 var errTrailingData = errors.New("unexpected data after the manifest")
 
-func canonicalize(data []byte) (canonical []byte, unknown []string, err error) {
+func normalizeManifest(data []byte) (canonical []byte, unknown []string, err error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="UseNumber preserves exact numeric tokens before protojson unmarshaling"
 	decoder.UseNumber()
@@ -131,13 +131,15 @@ func newManifest(wire *v1.Manifest) (manifest.Manifest, error) {
 		Settings:         settings,
 		Services:         wire.GetServices(),
 		SettingsViews:    newSettingsViews(wire.GetSettingsViews()),
+		SettingsTabs:     newSettingsTabs(wire.GetSettingsTabs()),
+		SettingGroups:    newSettingGroups(wire.GetSettingGroups()),
 		Contributes:      contributes,
 		IsOffByDefault:   wire.GetIsOffByDefault(),
 	}, nil
 }
 
 func newBackend(wire *v1.ManifestBackend) manifest.Backend {
-	return manifest.Backend{Entrypoint: wire.GetEntrypoint(), IdleStopSeconds: int(wire.GetIdleStopSeconds())}
+	return manifest.Backend{Entrypoint: wire.GetEntrypoint(), IdleStopSeconds: int(wire.GetIdleStopSeconds()), Lifecycle: wire.GetLifecycle(), Requires: wire.GetRequires()}
 }
 
 func newFrontend(wire *v1.ManifestFrontend) *manifest.Frontend {
@@ -155,9 +157,32 @@ func newDependencies(wire []*v1.ManifestDependency) []manifest.DependencyRequire
 			Kind:           manifest.DependencyKind(one.GetKind()),
 			Version:        one.GetVersion(),
 			SourceURL:      one.GetSourceUrl(),
+			SourceURLs:     one.GetSourceUrls(),
 			ChecksumSHA256: one.GetChecksumSha256(),
 			Metadata:       one.GetMetadata(),
+			Sources:        newDependencySources(one.GetSources()),
+			Environment:    one.GetEnvironment(),
+			Search:         one.GetSearch(),
+			SizeBytes:      one.GetSizeBytes(),
 			PluginDir:      "",
+		})
+	}
+	return out
+}
+
+func newDependencySources(wire []*v1.ManifestDependencySource) []manifest.DependencySource {
+	if len(wire) == 0 {
+		return nil
+	}
+	out := make([]manifest.DependencySource, 0, len(wire))
+	for _, one := range wire {
+		out = append(out, manifest.DependencySource{
+			Platform:       one.GetPlatform(),
+			SourceURL:      one.GetSourceUrl(),
+			SourceURLs:     one.GetSourceUrls(),
+			ChecksumSHA256: one.GetChecksumSha256(),
+			ArchiveMember:  one.GetArchiveMember(),
+			MemberSHA256:   one.GetMemberSha256(),
 		})
 	}
 	return out
@@ -187,8 +212,9 @@ func newSettings(wire []*v1.ManifestSetting) ([]manifest.Setting, error) {
 			Title:       one.GetTitle(),
 			Description: one.GetDescription(),
 			Details:     one.GetDetails(),
+			Group:       one.GetGroup(),
 			Default:     one.GetDefault().AsInterface(),
-			Palette:     one.GetPalette(),
+			Palette:     one.GetIsPalette(),
 			Icon:        one.GetIcon(),
 			Options:     options,
 			Min:         one.Min,
@@ -197,12 +223,12 @@ func newSettings(wire []*v1.ManifestSetting) ([]manifest.Setting, error) {
 			OptionsBy:   optionsBy,
 			When:        newCondition(one.GetWhen()),
 			Accept:      one.GetAccept(),
-			Multiple:    one.GetMultiple(),
-			Preview:     one.GetPreview(),
+			Multiple:    one.GetIsMultiple(),
+			Preview:     one.GetIsPreview(),
 			OptionsFrom: one.GetOptionsFrom(),
 			Generate:    one.GetGenerate(),
 			Operations:  one.GetOperations(),
-			Discover:    one.GetDiscover(),
+			Discover:    one.GetIsDiscover(),
 		})
 	}
 	return out, nil
@@ -266,7 +292,23 @@ func newOptionsBy(wire *v1.ManifestOptionsBy) (*manifest.OptionsBy, error) {
 func newSettingsViews(wire []*v1.ManifestSettingsView) []manifest.SettingsView {
 	var out []manifest.SettingsView
 	for _, one := range wire {
-		out = append(out, manifest.SettingsView{ID: one.GetId(), Title: one.GetTitle()})
+		out = append(out, manifest.SettingsView{ID: one.GetId(), Title: one.GetTitle(), Page: one.GetPage(), Tab: one.GetTab()})
+	}
+	return out
+}
+
+func newSettingsTabs(wire []*v1.ManifestSettingsTab) []manifest.SettingsTab {
+	var out []manifest.SettingsTab
+	for _, one := range wire {
+		out = append(out, manifest.SettingsTab{ID: one.GetId(), Title: one.GetTitle()})
+	}
+	return out
+}
+
+func newSettingGroups(wire []*v1.ManifestSettingGroup) []manifest.SettingGroup {
+	var out []manifest.SettingGroup
+	for _, one := range wire {
+		out = append(out, manifest.SettingGroup{ID: one.GetId(), Title: one.GetTitle()})
 	}
 	return out
 }

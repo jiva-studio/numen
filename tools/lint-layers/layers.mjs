@@ -61,9 +61,9 @@ export function createLayerPolicies({ order, sliceLayers, indexOnly = false, ext
  * eslint-plugin-boundaries instance of the calling package, `categories` the
  * `boundaries/files` entries, and `rules` any rule added to the same files.
  */
-export function createLayerConfig({ boundaries, elements, policies, categories, ignores = [], rules = {} }) {
+export function createLayerConfig({ boundaries, elements, policies, categories, files = ['src/**/*.{ts,vue}'], ignores = [], rules = {} }) {
   return {
-    files: ['src/**/*.{ts,vue}'],
+    files,
     ignores,
     plugins: { boundaries },
     settings: {
@@ -100,7 +100,8 @@ export function createOwnImportConfig({ layer, patterns, group, message, outside
  * and a fixture is made-up content, so neither imports a wire type, a client, a domain type or an
  * application.
  */
-export function createStoryImportConfig({ patterns }) {
+export function createStoryImportConfig({ patterns: [packages, ...paths] }) {
+  const patterns = [{ ...packages, group: [...packages.group, '!@numen/ui/testing'] }, ...paths]
   return {
     files: ['src/**/*.stories.ts', 'src/**/fixtures/**/*.ts'],
     rules: {
@@ -112,7 +113,9 @@ export function createStoryImportConfig({ patterns }) {
 /**
  * The layer blocks of a component library (`libs/ui/components`, `libs/ui/workbench`):
  * the layers, the imports `domainImports` bans, and a slice of `features`
- * reaching no other slice. `outsideLayers` are the files that stand outside.
+ * reaching no other slice. The layers cover the entry `src/index.ts` and the
+ * folders of `order`; a file elsewhere in `src`, such as a build helper, is in
+ * no layer. `outsideLayers` are the files inside those folders that stand outside.
  */
 export function createLibraryLayerConfigs({ boundaries, order, sliceLayers, outsideLayers, domainImports }) {
   return [
@@ -124,6 +127,7 @@ export function createLibraryLayerConfigs({ boundaries, order, sliceLayers, outs
         { category: 'public', pattern: 'src/features/*/index.ts' },
         { category: 'entry', pattern: 'src/index.ts' },
       ],
+      files: ['src/index.ts', ...order.map((layer) => `src/${layer}/**/*.{ts,vue}`)],
       ignores: outsideLayers,
       rules: { 'no-restricted-imports': ['error', { patterns: domainImports }] },
     }),

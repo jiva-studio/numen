@@ -11,21 +11,22 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
-	"github.com/jiva-studio/numen/libs/note/domain"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 const chunkEmbeddingPluginID = "md.numen.embeddings"
@@ -40,7 +41,7 @@ type chunkingPlugin struct {
 func (*chunkingPlugin) Configure(
 	_ context.Context, _ *connect.Request[v1.ConfigureRequest],
 ) (*connect.Response[v1.ConfigureResponse], error) {
-	return connect.NewResponse(&v1.ConfigureResponse{Success: true}), nil
+	return connect.NewResponse(&v1.ConfigureResponse{}), nil
 }
 
 func (p *chunkingPlugin) DescribeSearchSource(
@@ -62,7 +63,7 @@ func (*chunkingPlugin) IndexTexts(
 	return connect.NewResponse(&v1.IndexTextsResponse{Vectors: vectors}), nil
 }
 
-func openChunkingConfig(t *testing.T, tokens int32) (container.Config, *container.PluginRoles, *chunkingPlugin) {
+func openChunkingConfig(t *testing.T, tokens int32) (container.TestInstallation, *pluginhost.Host, *chunkingPlugin) {
 	t.Helper()
 	reporter := &chunkingPlugin{}
 	reporter.tokens.Store(tokens)
@@ -83,21 +84,20 @@ func openChunkingConfig(t *testing.T, tokens int32) (container.Config, *containe
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := container.NewPluginRoles(testsupport.GetMachine(), "desktop.editor", root)
-	if err := host.Discovery.Discover(); err != nil {
+	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor", root)
+	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
 	cmd := wiretest.StartSleepProcess(t)
-	host.Processes.SetLauncher(func(_ context.Context, _ manifest.Discovered, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
 		return cmd.Process, wiretest.GetReadyOutput(port), nil
 	})
-	return container.NewConfig(container.Config{
-		PluginHost: container.AdaptPluginHost(host),
-		Paths:      container.Paths{ServiceDir: ".numen"},
-	}), host, reporter
+	return container.NewTestInstallation(container.Config{
+		Paths: container.Paths{ServiceDir: ".numen"},
+	}, container.AdaptTestPlugins(host.Management, host.Supervision)), host, reporter
 }
 
-func openEmbedder(t *testing.T, cfg container.Config) {
+func openEmbedder(t *testing.T, cfg container.TestInstallation) {
 	t.Helper()
 	embedder, closeEmbedder, err := cfg.Embedder(t.Context())
 	if err != nil {
@@ -114,7 +114,7 @@ type closerOf func() error
 func (c closerOf) Close() error { return c() }
 
 func TestChunkLimitIsTheCharacterBoundOfTheChunkSizeInTheCell(t *testing.T) {
-	cfg := container.NewConfig(container.Config{})
+	cfg := container.NewTestInstallation(container.Config{}, nil)
 
 	cfg.Resources.Chunks.Set(512)
 	if got := cfg.CutNotes().Sizes.Limit; got != chunking.GetCharacterBound(512) {
@@ -127,7 +127,7 @@ func TestChunkLimitIsTheCharacterBoundOfTheChunkSizeInTheCell(t *testing.T) {
 }
 
 func TestEveryCopyOfAConfigChunksAtTheSizeSetThroughOneCopy(t *testing.T) {
-	cfg := container.NewConfig(container.Config{})
+	cfg := container.NewTestInstallation(container.Config{}, nil)
 	copied := cfg
 
 	cfg.Resources.Chunks.Set(300)
@@ -163,7 +163,7 @@ func TestAChangeOfTheChunkSizeOfThePluginReachesTheCell(t *testing.T) {
 }
 
 func TestWithNoEmbeddingPluginNotesAreChunkedAtTheDefaultLimit(t *testing.T) {
-	cfg := container.NewConfig(container.Config{})
+	cfg := container.NewTestInstallation(container.Config{}, nil)
 
 	embedder, closeEmbedder, err := cfg.Embedder(t.Context())
 	if err != nil || embedder != nil {
@@ -196,24 +196,27 @@ func TestNoChunkSizeFromThePluginKeepsTheCellAtZero(t *testing.T) {
 // The file texts follow the number through the recipe they keep, which names the sizes.
 func TestFileTextsAreChunkedAtTheLimitOfTheCell(t *testing.T) {
 	db := makeIndex(t)
-	cfg := container.NewConfig(container.Config{
-		Paths: container.Paths{ServiceDir: ".numen"},
-	})
+	cfg := container.NewTestInstallation(container.Config{Paths: container.Paths{ServiceDir: ".numen"}}, nil)
 	v := domain.Vault{ID: "v", Path: t.TempDir()}
 
 	cfg.Resources.Chunks.Set(256)
+	smallSizes := cfg.CutNotes().Sizes
 	small, err := container.IndexTexts(cfg, db, v)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg.Resources.Chunks.Set(512)
+	largeSizes := cfg.CutNotes().Sizes
 	large, err := container.IndexTexts(cfg, db, v)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if small.Sizes.Limit != 512 || large.Sizes.Limit != 1024 {
-		t.Errorf("file texts are cut at %d and %d characters, want 512 and 1024", small.Sizes.Limit, large.Sizes.Limit)
+	if smallSizes.Limit != 512 || largeSizes.Limit != 1024 {
+		t.Errorf("notes are cut at %d and %d characters, want 512 and 1024", smallSizes.Limit, largeSizes.Limit)
+	}
+	if small.Recipe() != chunking.GetTextVersionRecipe(smallSizes) || large.Recipe() != chunking.GetTextVersionRecipe(largeSizes) {
+		t.Errorf("file texts are cut by %q and %q, want the sizes of the notes", small.Recipe(), large.Recipe())
 	}
 }
 
@@ -221,26 +224,27 @@ func TestEverySiteThatChunksNotesUsesTheSizeThePluginReports(t *testing.T) {
 	cfg, _, _ := openChunkingConfig(t, 300)
 	openEmbedder(t, cfg)
 	db := makeIndex(t)
-	v := vaultfixture.NewVault(t, map[string]string{"Hedge.md": "# Hedge\n\nThe hedge along the lane is thick and tangled.\n"})
+	v := vaulttest.NewVault(t, map[string]string{"Hedge.md": "# Hedge\n\nThe hedge along the lane is thick and tangled.\n"})
 	const limit = 600
 
-	if got := container.Scan(cfg, db).Cut.Sizes.Limit; got != limit {
-		t.Errorf("Scan cuts at %d characters, want %d", got, limit)
+	scanSizes := container.Scan(cfg, db).Cut.Sizes
+	if scanSizes.Limit != limit {
+		t.Errorf("Scan cuts at %d characters, want %d", scanSizes.Limit, limit)
 	}
 	texts, err := container.IndexTexts(cfg, db, v)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if texts.Sizes.Limit != limit {
-		t.Errorf("IndexTexts cuts at %d characters, want %d", texts.Sizes.Limit, limit)
+	if want := chunking.GetTextVersionRecipe(scanSizes); texts.Recipe() != want {
+		t.Errorf("IndexTexts cuts by %q, want %q", texts.Recipe(), want)
 	}
 	opener := container.VaultOpener(cfg, db)
 	if got := opener.GetScan().Cut.Sizes.Limit; got != limit {
 		t.Errorf("the scan of VaultOpenerWith cuts at %d characters, want %d", got, limit)
 	}
-	refresh, isRefresh := opener.GetRefresh().(vault.Refresh)
+	refresh, isRefresh := opener.GetRefresh().(indexing.Refresh)
 	if !isRefresh {
-		t.Fatalf("the opener refreshes through %T, want vault.Refresh", opener.GetRefresh())
+		t.Fatalf("the opener refreshes through %T, want indexing.Refresh", opener.GetRefresh())
 	}
 	if got := refresh.Cut.Sizes.Limit; got != limit {
 		t.Errorf("the refresh of VaultOpenerWith cuts at %d characters, want %d", got, limit)
@@ -252,7 +256,7 @@ func TestTheNotesUpdateIndexAndReadWholeVaultSaveAreRecordedAtTheSizeThePluginRe
 	cfg, _, _ := openChunkingConfig(t, 300)
 	openEmbedder(t, cfg)
 	db := makeIndex(t)
-	v := vaultfixture.NewVault(t, map[string]string{
+	v := vaulttest.NewVault(t, map[string]string{
 		"Hedge.md": "# Hedge\n\nThe hedge along the lane is thick and tangled.\n",
 		"Gate.md":  "# Gate\n\nThe gate of the orchard sticks in wet weather.\n",
 	})
@@ -271,7 +275,7 @@ func TestTheNotesUpdateIndexAndReadWholeVaultSaveAreRecordedAtTheSizeThePluginRe
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := read.Execute(t.Context(), v, indexing.Reporting{}); err != nil {
+	if _, err := read.Execute(t.Context(), v, indexing.ReadCallbacks{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -286,7 +290,7 @@ func TestTheNotesUpdateIndexAndReadWholeVaultSaveAreRecordedAtTheSizeThePluginRe
 
 func TestAScanChecksTheRecordedChunkingOnlyWhereTheSizeIsKnown(t *testing.T) {
 	db := makeIndex(t)
-	cfg := container.NewConfig(container.Config{})
+	cfg := container.NewTestInstallation(container.Config{}, nil)
 
 	if scan := container.Scan(cfg, db); scan.ShouldRecut {
 		t.Error("a scan with no chunk size known checks the recorded cut")
@@ -300,8 +304,8 @@ func TestAScanChecksTheRecordedChunkingOnlyWhereTheSizeIsKnown(t *testing.T) {
 
 func TestANewChunkSizeMakesTheNextScanReadTheNotesAgain(t *testing.T) {
 	db := makeIndex(t)
-	cfg := container.NewConfig(container.Config{})
-	v := vaultfixture.NewVault(t, map[string]string{
+	cfg := container.NewTestInstallation(container.Config{}, nil)
+	v := vaulttest.NewVault(t, map[string]string{
 		"Hedge.md":   "# Hedge\n\nThe hedge along the lane is thick and tangled.\n",
 		"Gate.md":    "# Gate\n\nThe gate of the orchard sticks in wet weather.\n",
 		"Compost.md": "# Compost\n\nThe compost heap sits behind the shed.\n",

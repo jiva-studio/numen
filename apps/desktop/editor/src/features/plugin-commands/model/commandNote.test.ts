@@ -4,11 +4,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createCommandNoteReader } from './usePluginCommands'
 
-const TARGET = { path: 'links/talk.md', title: 'talk', isFolder: false, others: [], tab: '' }
-
 describe('createCommandNoteReader', () => {
   it('reads the type and the properties of the note of the target', async () => {
-    const fileKinds = vi.fn(
+    const readFileKinds = vi.fn(
       async () =>
         new Map([
           [
@@ -18,22 +16,43 @@ describe('createCommandNoteReader', () => {
         ]),
     )
 
-    const note = await createCommandNoteReader({ fileKinds })(TARGET)
-
-    expect(note).toMatchObject({
+    const note = await createCommandNoteReader({ readFileKinds })({
       path: 'links/talk.md',
+      title: 'talk',
+      isFolder: true,
+      others: ['links/other.md'],
+      tab: 'tab-1',
+    })
+
+    expect(readFileKinds).toHaveBeenCalledWith(['links/talk.md'])
+    expect(note).toStrictEqual({
+      path: 'links/talk.md',
+      title: 'talk',
       type: 'link',
       properties: { media: 'a.mp4' },
+      isFolder: true,
+      others: ['links/other.md'],
+      tab: 'tab-1',
     })
   })
 
-  it('reads nothing for a target with no path', async () => {
-    const fileKinds = vi.fn(async () => new Map())
+  it('reads nothing for a target with no path and defaults optional target fields', async () => {
+    const readFileKinds = vi.fn(async () => new Map())
 
-    const note = await createCommandNoteReader({ fileKinds })({ ...TARGET, path: '' })
+    const note = await createCommandNoteReader({ readFileKinds })({
+      path: '',
+      title: '',
+    } as Parameters<ReturnType<typeof createCommandNoteReader>>[0])
 
-    expect(fileKinds).not.toHaveBeenCalled()
-    expect(note).toMatchObject({ path: '', type: 'note' })
+    expect(readFileKinds).not.toHaveBeenCalled()
+    expect(note).toStrictEqual({
+      path: '',
+      title: '',
+      type: 'note',
+      isFolder: false,
+      others: [],
+      tab: '',
+    })
     expect(note).not.toHaveProperty('properties')
   })
 })

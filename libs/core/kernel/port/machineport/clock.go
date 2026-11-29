@@ -1,6 +1,8 @@
 package machineport
 
-import "time"
+import (
+	"time"
+)
 
 // Clock gets the current time. The domain has no time source of its own, so a
 // scenario that stamps a note or queries what is due today receives a Clock,

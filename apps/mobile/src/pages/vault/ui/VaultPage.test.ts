@@ -7,7 +7,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import type * as Capacitor from '@capacitor/core'
 import { CapacitorException } from '@capacitor/core'
 import { IonToast } from '@ionic/vue'
-import { formatErrorMessage } from '@numen/core-client'
+import { formatErrorMessage } from '@numen/result'
 import VaultPage from './VaultPage.vue'
 
 const plugin = vi.hoisted(() => ({ start: vi.fn() }))
@@ -20,8 +20,10 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
 async function toastAfter(why: unknown) {
   plugin.start.mockRejectedValueOnce(why)
   const page = mount(VaultPage)
-  await flushPromises()
   const toast = page.getComponent(IonToast)
+  expect(toast.props('isOpen')).toBe(false)
+  expect(toast.props('message')).toBe('')
+  await flushPromises()
   return { page, open: toast.props('isOpen'), message: toast.props('message') }
 }
 

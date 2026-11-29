@@ -7,10 +7,10 @@ import (
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/absent"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/settingsport"
+	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
-func applyingHost(applied *[]string) settingsport.PluginSettingApplier {
+func applyingHost(applied *[]string) settingsusecase.PluginSettingApplier {
 	return func(_ context.Context, pluginID, key string, _ any) error {
 		*applied = append(*applied, pluginID+"."+key)
 		return nil
@@ -19,11 +19,14 @@ func applyingHost(applied *[]string) settingsport.PluginSettingApplier {
 
 func TestAPluginChangeIsReportedOnceTheHostAppliedTheSettings(t *testing.T) {
 	var applied []string
-	c := NewConfig(Config{PluginHost: &PluginHost{Runtime: PluginRuntime{PluginBinding: absent.Runtime{}}, ApplySetting: applyingHost(&applied)}})
-	changes, stop := watchPluginChanges(plugins(c))
+	c := NewTestInstallation(Config{}, &TestPlugins{
+		Execution:   &PluginExecution{Runtime: pluginRuntime{pluginBinding: absent.Runtime{}}},
+		Preferences: &PluginPreferences{ApplySetting: applyingHost(&applied)},
+	})
+	changes, stop := c.Resources.subscriptions.Changes.Subscribe()
 	defer stop()
 
-	notifyHost(settingsOf(c), []settingsdomain.Setting{{Path: []string{"org.example.scans", "isAutomatic"}, JSON: "true"}})
+	notifyHost(c, []settingsdomain.Setting{{Path: []string{"org.example.scans", "isAutomatic"}, JSON: "true"}})
 
 	select {
 	case <-changes:
@@ -36,11 +39,14 @@ func TestAPluginChangeIsReportedOnceTheHostAppliedTheSettings(t *testing.T) {
 }
 
 func TestAPluginChangeIsNotReportedAfterTheWatchStops(t *testing.T) {
-	c := NewConfig(Config{PluginHost: &PluginHost{Runtime: PluginRuntime{PluginBinding: absent.Runtime{}}, ApplySetting: applyingHost(new([]string))}})
-	changes, stop := watchPluginChanges(plugins(c))
+	c := NewTestInstallation(Config{}, &TestPlugins{
+		Execution:   &PluginExecution{Runtime: pluginRuntime{pluginBinding: absent.Runtime{}}},
+		Preferences: &PluginPreferences{ApplySetting: applyingHost(new([]string))},
+	})
+	changes, stop := c.Resources.subscriptions.Changes.Subscribe()
 	stop()
 
-	notifyHost(settingsOf(c), nil)
+	notifyHost(c, nil)
 
 	select {
 	case <-changes:

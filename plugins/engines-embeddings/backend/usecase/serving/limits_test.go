@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/limits"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/mockembedder"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/process"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
 
@@ -18,7 +17,6 @@ import (
 type openRecord struct {
 	mu      sync.Mutex
 	opened  []model.LocalModel
-	nices   []int
 	closing int
 }
 
@@ -44,11 +42,6 @@ func newRecordedServer(t *testing.T) (*Server, *openRecord) {
 		record.opened = append(record.opened, local)
 		return recordedEmbedder{record: record}, nil
 	}
-	srv.machine = niceRecorder{Process: process.Process{}, record: func(nice int) {
-		record.mu.Lock()
-		defer record.mu.Unlock()
-		record.nices = append(record.nices, nice)
-	}}
 	return srv, record
 }
 
@@ -60,15 +53,12 @@ func (r *openRecord) openedCount() int {
 
 func TestTheModelOpensWithTheThreadsOfTheProfile(t *testing.T) {
 	srv, record := newRecordedServer(t)
-	srv.updateConfig(map[string]string{performance.ConfigKey: "eco"})
+	srv.updateConfig(getEcoValues())
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := record.opened[0]; got.Threads != 1 || got.BatchTexts != limits.EcoBatchTexts {
 		t.Errorf("opened with %d threads and batches of %d, want 1 and %d", got.Threads, got.BatchTexts, limits.EcoBatchTexts)
-	}
-	if last := record.nices[len(record.nices)-1]; last != 19 {
-		t.Errorf("the niceness is %d, want 19", last)
 	}
 }
 
@@ -76,13 +66,13 @@ func TestTheModelOpensWithTheThreadsOfTheProfile(t *testing.T) {
 // threads closes, and the next batch opens one with the new threads.
 func TestAChangeOfTheProfileReachesTheRunningModel(t *testing.T) {
 	srv, record := newRecordedServer(t)
-	srv.updateConfig(map[string]string{performance.ConfigKey: "maximum"})
+	srv.updateConfig(getMaximumValues())
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"}); err != nil {
 		t.Fatal(err)
 	}
 	first := record.opened[0]
 
-	srv.updateConfig(map[string]string{performance.ConfigKey: "eco"})
+	srv.updateConfig(getEcoValues())
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"}); err != nil {
 		t.Fatal(err)
 	}
@@ -93,15 +83,12 @@ func TestAChangeOfTheProfileReachesTheRunningModel(t *testing.T) {
 	if second.Threads != 1 || second.BatchTexts != limits.EcoBatchTexts || first.BatchTexts != model.GetDefaultBatchTexts() {
 		t.Errorf("opened %d threads and %d texts after %d texts, want 1 thread and %d texts", second.Threads, second.BatchTexts, first.BatchTexts, limits.EcoBatchTexts)
 	}
-	if record.nices[len(record.nices)-1] != 19 {
-		t.Errorf("the niceness after the change is %v", record.nices)
-	}
 }
 
 // The same profile in the next Configure call keeps the model.
 func TestTheSameProfileKeepsTheRunningModel(t *testing.T) {
 	srv, record := newRecordedServer(t)
-	values := map[string]string{performance.ConfigKey: "eco"}
+	values := getEcoValues()
 	srv.updateConfig(values)
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"}); err != nil {
 		t.Fatal(err)
@@ -119,7 +106,7 @@ func TestTheSameProfileKeepsTheRunningModel(t *testing.T) {
 func TestTheThreadsOfTheEnvironmentWinOverTheProfile(t *testing.T) {
 	t.Setenv("NUMEN_ONNX_THREADS", "3")
 	srv, record := newRecordedServer(t)
-	srv.updateConfig(map[string]string{performance.ConfigKey: "eco", "source": "local"})
+	srv.updateConfig(withSource(getEcoValues(), "local"))
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"}); err != nil {
 		t.Fatal(err)
 	}
@@ -133,20 +120,12 @@ func TestApplyProfileHandlesInitialDefaultMockAndOpeningRetirement(t *testing.T)
 	t.Cleanup(func() { runtime.GOMAXPROCS(prevProcs) })
 
 	srv, record := newRecordedServer(t)
-	srv.updateConfig(map[string]string{performance.ConfigKey: "balanced"})
-	if len(record.nices) != 1 || record.nices[0] != 10 {
-		t.Fatalf("nices on first balanced config = %v, want [10]", record.nices)
-	}
+	srv.updateConfig(getBalancedValues())
 
-	srv.updateConfig(map[string]string{performance.ConfigKey: "balanced"})
-	if len(record.nices) != 1 {
-		t.Fatalf("nices on repeated balanced config = %v, want [10]", record.nices)
-	}
+	srv.updateConfig(getBalancedValues())
 
-	srv.updateConfig(map[string]string{performance.ConfigKey: "eco"})
-	if len(record.nices) != 2 || record.nices[1] != 19 {
-		t.Fatalf("nices on eco config = %v, want [10 19]", record.nices)
-	}
+	runtime.GOMAXPROCS(4)
+	srv.updateConfig(getEcoValues())
 	if got := runtime.GOMAXPROCS(0); got != 1 {
 		t.Fatalf("GOMAXPROCS = %d, want 1", got)
 	}
@@ -156,7 +135,7 @@ func TestApplyProfileHandlesInitialDefaultMockAndOpeningRetirement(t *testing.T)
 	}
 	srv.mu.Lock()
 	srv.isProfileSet = false
-	srv.applyProfileLocked(performance.Eco)
+	srv.applyProfileLocked(performance.Read(getEcoValues()))
 	isLoaded := srv.loader.IsLoaded()
 	srv.mu.Unlock()
 	if !isLoaded {
@@ -186,9 +165,9 @@ func TestApplyProfileHandlesInitialDefaultMockAndOpeningRetirement(t *testing.T)
 
 	srv.mu.Lock()
 	srv.isProfileSet = false
-	srv.applyProfileLocked(performance.Eco)
+	srv.applyProfileLocked(performance.Read(getEcoValues()))
 	isOpeningAfterSameLimits := srv.loader.IsOpening()
-	srv.applyProfileLocked(performance.Maximum)
+	srv.applyProfileLocked(performance.Read(getMaximumValues()))
 	isOpeningAfterNewLimits := srv.loader.IsOpening()
 	srv.mu.Unlock()
 	if !isOpeningAfterSameLimits {
@@ -202,20 +181,26 @@ func TestApplyProfileHandlesInitialDefaultMockAndOpeningRetirement(t *testing.T)
 	runtime.GOMAXPROCS(4)
 	srv.mu.Lock()
 	srv.isMock = true
-	srv.applyProfileLocked(performance.Eco)
+	srv.applyProfileLocked(performance.Read(getEcoValues()))
 	srv.mu.Unlock()
 	if got := runtime.GOMAXPROCS(0); got != 4 {
 		t.Fatalf("mock profile changed GOMAXPROCS to %d, want 4", got)
 	}
 }
 
-// niceRecorder is a process whose priority changes are recorded and not made.
-type niceRecorder struct {
-	process.Process
-	record func(nice int)
+func getEcoValues() map[string]string {
+	return map[string]string{performance.ProfileKey: "eco", performance.ThreadsKey: "1", performance.NiceKey: "19"}
 }
 
-func (n niceRecorder) LowerNice(nice int) error {
-	n.record(nice)
-	return nil
+func getBalancedValues() map[string]string {
+	return map[string]string{performance.ProfileKey: "balanced", performance.ThreadsKey: "4", performance.NiceKey: "10"}
+}
+
+func getMaximumValues() map[string]string {
+	return map[string]string{performance.ProfileKey: "maximum", performance.ThreadsKey: "8", performance.NiceKey: "0"}
+}
+
+func withSource(values map[string]string, source string) map[string]string {
+	values["source"] = source
+	return values
 }

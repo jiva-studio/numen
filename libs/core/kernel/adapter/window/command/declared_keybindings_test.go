@@ -5,7 +5,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -35,10 +35,10 @@ func (keyBindingPlugins) GetParts(pluginID string) plugin.Parts {
 	return plugin.Parts{HasFrontend: true}
 }
 
-func TestListCommands_ListsTheKeybindingsOfEnabledPlugins(t *testing.T) {
-	handler := newHandler(newScenarios(keyBindingPlugins{}, keyBindingPlugins{}, nil, nil, nil))
+func TestListContributions_ListsTheKeybindingsOfEnabledPlugins(t *testing.T) {
+	handler := newHandler(newUseCases(keyBindingPlugins{}, keyBindingPlugins{}, nil, nil))
 
-	res, err := handler.ListCommands(t.Context(), connect.NewRequest(&v1.ListCommandsRequest{}))
+	res, err := handler.ListContributions(t.Context(), connect.NewRequest(&v1.ListContributionsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}

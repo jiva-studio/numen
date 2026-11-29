@@ -1,12 +1,15 @@
 package container
 
 import (
-	"context"
+	"cmp"
 	"fmt"
+	"strconv"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
+	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	machinedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -17,8 +20,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/settingsport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
+
 	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 	themeusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/theme"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -26,274 +29,201 @@ import (
 
 // ApplySettings reads the settings file and returns the configuration with its values applied, and
 // the notices that reading it raised. An unconfigured installation applies the default settings.
-func (c Config) ApplySettings() (Config, []string, error) {
-	selected, err := settingsSettings(settingsOf(c))
+func (c Config) ApplySettings(exec *PluginExecution, prefs *PluginPreferences, res *Resources) (Config, []string, error) {
+	selected, err := createSettings(createSettingsWiring(c, exec, prefs, res))
 	if err != nil {
 		return c, nil, err
 	}
-	return applySettingsFile(c, selected), selected.Notices, nil
+	return applySettingsFile(c, exec, prefs, res, selected), selected.Header.Notices, nil
 }
 
-func applySettingsFile(c Config, s settingsadapter.File) Config {
+func applySettingsFile(c Config, exec *PluginExecution, prefs *PluginPreferences, res *Resources, s settingsadapter.File) Config {
 	c.machine = Machine{ResolvedCompute: settingsusecase.NewResolveCompute(machineadapter.SpecsReader{}).Execute(s.Performance.Profile)}
-	configurePluginHost(settingsOf(c), s)
+	prefs = getPluginPreferences(prefs)
+	configurePluginHost(createSettingsWiring(c, exec, prefs, res), prefs, &res.subscriptions.Hosts, s, c.machine.ResolvedCompute)
 	return c
 }
 
-// SyncSetting returns whether note title and filename synchronization is enabled.
-func SyncSetting(c Config) naming.SyncSetting {
-	return syncSetting(settingsOf(c))
-}
+// settingsParts wires the settings, setting change events and themes of an installation.
+type settingsParts struct {
+	SettingsPath  string
+	ThemesPath    string
+	RegistryPath  string
+	Watches       *vaultwatch.Hub
+	SettingsFiles *settingsadapter.Files
+	SettingEvents *settingevents.Events
 
-// GetSettingsWriter patches specific settings paths in the configuration file. The readers of the
-// setting-changed event receive the settings whose value changed.
-func GetSettingsWriter(c Config) func(entries []settingsdomain.Setting) error {
-	return getSettingsWriter(settingsOf(c))
-}
-
-// SetThemes gives the window the themes it can use: the catalog of themes, and the settings file that
-// stores the selection. The window keeps the themes the binary ships when the answer is a fault.
-func SetThemes(c Config, inst *editor.Installation, scales Scales, say func(string)) error {
-	service, err := settingsThemes(settingsOf(c), scales, say)
-	inst.SetThemes(service)
-	return err
-}
-
-func UnsubscribeHost(c Config) {
-	unsubscribeHost(settingsOf(c))
-}
-
-type settingsPlaces struct {
-	SettingsPath    string
-	ThemesPath      string
-	RegistryPath    string
-	ResolvedCompute machinedomain.ResolvedCompute
-}
-
-type settingsStores struct {
-	Watches         *vaultwatch.Hub
-	SettingsFiles   *settingsadapter.Files
-	SettingEvents   *settingevents.Events
-	SubscribedHosts *settingsusecase.HostSubscriptions
 	PluginChanges   *settingsusecase.PluginChanges
+	Infos           themefiles.PluginHost
+	Declarations    pluginSettingDeclarer
+	ConnectionTypes connectionport.Types
+	PluginInfos     settingsusecase.PluginInfos
+	Checks          settingsusecase.PluginSettings
+	Detection       connectionport.DetectedConnections
+	HandleError     func(error)
 }
 
-// settingsWiring wires the settings, setting change events and themes of an installation.
-type settingsWiring struct {
-	settingsPlaces
-	settingsStores
-	PluginHost   *PluginHost
-	ErrorHandler func(error)
-}
-
-func defaultSettings() settingsadapter.File {
-	return settingsadapter.DefaultFile()
-}
-
-func settingsSettings(c settingsWiring) (settingsadapter.File, error) {
-	path, err := settingsSettingsFile(c)
+func createSettings(c settingsParts) (settingsadapter.File, error) {
+	path, err := getSettingsFile(c)
 	if err != nil {
 		return settingsadapter.File{}, err
 	}
-	return settingsStore(c).ReadCheckedAt(path)
+	return createSettingsStore(c).ReadCheckedAt(path)
 }
 
-func readCheckedSettings(c settingsWiring) (settingsadapter.File, error) {
-	return settingsStore(c).ReadCheckedFile()
-}
-
-func configurePluginHost(c settingsWiring, s settingsadapter.File) {
-	hosts := c.SubscribedHosts
-	if hosts == nil {
-		hosts = &settingsusecase.HostSubscriptions{}
-	}
-	var subscribe settingsport.ChangeSubscriber
+func configurePluginHost(c settingsParts, prefs *PluginPreferences, hosts *settingsusecase.HostSubscriptions, s settingsadapter.File, compute machinedomain.ResolvedCompute) {
+	var subscribe settingsusecase.ChangeSubscriber
 	if c.SettingEvents != nil {
-		subscribe = feed(c).Subscribe
+		subscribe = getFeed(c).Subscribe
 	}
 	settingsusecase.NewApplyToPlugins(settingsusecase.ApplyToPluginsDeps{
-		Codec: settingsadapter.JSONCodec{}, Config: c.PluginHost.Configuration, Write: settingsWriteSettings(c), Notify: notifyPlugins(c),
-		Subscribe: c.PluginHost.Views.Follow(subscribe), Hosts: hosts,
-	}).Execute(s.Plugins, c.ResolvedCompute.Profile)
+		Codec: settingsadapter.JSONCodec{}, Config: prefs.Configuration, Write: openWriteSettings(c), Notify: notifyPlugins(c, prefs),
+		Subscribe: prefs.Views.Follow(subscribe), Hosts: hosts,
+	}).Execute(s.Plugins, getPluginPerformance(compute))
 }
 
-func unsubscribeHost(c settingsWiring) {
-	if c.SubscribedHosts == nil {
-		return
-	}
-	c.SubscribedHosts.Unsubscribe(c.PluginHost.Configuration)
-}
-
-func settingsPlugins(c settingsWiring) func() []plugindomain.Info {
-	return c.PluginHost.Runtime.GetPluginInfos
-}
-
-func getDeclarations(c settingsWiring) settingsadapter.Declarations {
+func getDeclarations(c settingsParts) settingsdomain.Declarations {
 	return func(owner string) ([]manifest.Setting, bool) {
 		if owner == settingsdomain.AppOwner {
 			return settingsadapter.GetAppDeclaration(), true
 		}
-		return c.PluginHost.Configuration.GetPluginSettingDeclarations(owner)
+		return c.Declarations.GetPluginSettingDeclarations(owner)
 	}
 }
 
-func getRegistries(c settingsWiring) settingsadapter.Registries {
-	themes := themeRegistry(c).GetNames()
+func getRegistries(c settingsParts) settingsdomain.Registries {
+	themes := getThemeRegistry(c).GetNames()
 	return settingsadapter.AddDetectedRegistries(func(name string) ([]string, bool) {
-		if name == settingsadapter.RegistryConnections {
-			return listConnectionIDs(c)
+		if name == settingsdomain.RegistryConnections {
+			ids, err := createSettingsStore(c).ListConnectionIDs()
+			if err != nil {
+				c.HandleError(err)
+				return nil, false
+			}
+			return ids, true
 		}
 		return themes(name)
-	}, c.PluginHost.Views.Types, getHostDetection(c))
+	}, c.ConnectionTypes, c.Detection)
 }
 
-func listConnectionIDs(c settingsWiring) ([]string, bool) {
-	ids, err := settingsStore(c).ListConnectionIDs()
-	if err != nil {
-		c.ErrorHandler(err)
-		return nil, false
-	}
-	return ids, true
+func getThemeRegistry(c settingsParts) settingsadapter.RegistryOptions {
+	return settingsadapter.BuildThemeRegistry(func() []themedomain.Theme { return listThemes(c) })
 }
 
-func themeRegistry(c settingsWiring) settingsadapter.RegistryOptions {
-	return settingsadapter.ThemeRegistry(func() []themedomain.Theme { return listThemes(c) })
-}
-
-func listThemes(c settingsWiring) []themedomain.Theme {
+func listThemes(c settingsParts) []themedomain.Theme {
 	files, err := openThemeFiles(c)
 	if err != nil {
-		c.ErrorHandler(err)
+		c.HandleError(err)
 	}
 	return themeusecase.NewListThemes(getThemeSources(c, files)).Execute()
 }
 
-func listAppSettings(c settingsWiring) []plugindomain.Setting {
+func listAppSettings(c settingsParts) []plugindomain.Setting {
 	return settingsusecase.NewListAppSettings(
-		settingsadapter.JSONCodec{}, settingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{},
-		themeRegistry(c),
+		settingsadapter.JSONCodec{}, createSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{},
+		getThemeRegistry(c),
 	).Execute()
 }
 
-func subscribeSettingChanges(c settingsWiring) (<-chan []settingsdomain.Setting, func()) {
-	return feed(c).Subscribe()
-}
-
-func refreshSettingEvents(c settingsWiring) {
-	feed(c).Refresh()
-}
-
-func syncSetting(c settingsWiring) naming.SyncSetting {
+func syncSetting(c settingsParts) naming.SyncSetting {
 	return func() naming.SyncTitleAndFilename {
-		target, err := settingsSettings(c)
+		target, err := createSettings(c)
 		if err != nil {
-			c.ErrorHandler(fmt.Errorf("read settings: %w", err))
+			c.HandleError(fmt.Errorf("read settings: %w", err))
 		}
 		return naming.SyncTitleAndFilename(target.Sync())
 	}
 }
 
-func readSettings(c settingsWiring) func() (string, string, error) {
-	return settingsStore(c).ReadJSON
+func writeLogLevel(c settingsParts) func(domainlogs.Level) error {
+	write := openWriteSettings(c)
+	return func(level domainlogs.Level) error {
+		return write.Execute([]settingsdomain.Setting{{
+			Path: []string{settingsdomain.AppOwner, "logging", "level"},
+			JSON: strconv.Quote(level.String()),
+		}})
+	}
 }
 
-func getSettingsWriter(c settingsWiring) func(entries []settingsdomain.Setting) error {
-	return settingsWriteSettings(c).Execute
+func getSettingsWriter(c settingsParts) func(entries []settingsdomain.Setting) error {
+	return openWriteSettings(c).Execute
 }
 
-func settingsSettingsFile(c settingsWiring) (string, error) {
+func getSettingsFile(c settingsParts) (string, error) {
 	return settingsadapter.LocateFile(c.SettingsPath, c.RegistryPath)
 }
 
-func openWriteSettings(c settingsWiring) *settingsusecase.WriteSettings {
-	return settingsWriteSettings(c)
+func openWatchSettings(c settingsParts) *settingsusecase.WatchSettingChanges {
+	return settingsusecase.NewWatchSettingChanges(func() (<-chan []settingsdomain.Setting, func()) { return getFeed(c).Subscribe() })
 }
 
-func openWatchSettings(c settingsWiring) *settingsusecase.WatchSettingChanges {
-	return settingsusecase.NewWatchSettingChanges(func() (<-chan []settingsdomain.Setting, func()) { return subscribeSettingChanges(c) })
-}
-
-func openChoosePluginPath(c settingsWiring, dialog machineport.PathDialog) *settingsusecase.ChoosePluginPath {
-	return settingsusecase.NewChoosePluginPath(dialog, settingsPlugins(c), getSettingsWriter(c))
-}
-
-func openRetryPlugin(_ settingsWiring, retrier func(context.Context, string) (*plugindomain.Failure, error)) *settingsusecase.RetryPlugin {
-	return settingsusecase.NewRetryPlugin(retrier)
-}
-
-func settingsStore(c settingsWiring) *settingsadapter.Store {
-	var declared settingsadapter.Declarations
-	if c.PluginHost.Views.Infos != nil {
+func createSettingsStore(c settingsParts) *settingsadapter.Store {
+	var declared settingsdomain.Declarations
+	if c.PluginInfos != nil {
 		declared = getDeclarations(c)
 	}
-	return settingsadapter.NewStore(c.SettingsFiles, func() (string, error) { return settingsSettingsFile(c) }, declared, getRegistries(c))
+	return settingsadapter.NewStore(c.SettingsFiles, func() (string, error) { return getSettingsFile(c) }, declared, getRegistries(c))
 }
 
-func feed(c settingsWiring) settingevents.Feed {
-	list := listSettingValues(c)
+func getFeed(c settingsParts) settingevents.Feed {
+	list := settingsusecase.NewListSettingValues(
+		settingsadapter.JSONCodec{}, createSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, cmp.Or[settingsusecase.PluginInfos](c.PluginInfos, none.PluginInfos{}),
+	)
 	return settingevents.Feed{
 		Events:  c.SettingEvents,
-		GetPath: func() (string, error) { return settingsSettingsFile(c) },
+		GetPath: func() (string, error) { return getSettingsFile(c) },
 		Read: func() (settingsdomain.Values, error) {
 			values, err := list.Execute()
-			settingsadapter.AddDetectedConnectionIDs(values, getHostDetection(c))
+			settingsadapter.AddDetectedConnectionIDs(values, c.Detection)
 			return values, err
 		},
-		Initial: func() settingsdomain.Values {
+		GetInitial: func() settingsdomain.Values {
 			values, err := list.ListDefaults()
 			if err != nil {
-				c.ErrorHandler(err)
+				c.HandleError(err)
 			}
 			return values
 		},
-		Report: func(err error) { c.ErrorHandler(err) },
+		Report: func(err error) { c.HandleError(err) },
 		Hub:    c.Watches.GetShared(),
 	}
 }
 
-func listSettingValues(c settingsWiring) *settingsusecase.ListSettingValues {
-	return settingsusecase.NewListSettingValues(
-		settingsadapter.JSONCodec{}, settingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, c.PluginHost.Views.Infos,
-	)
-}
-
-func settingsWriteSettings(c settingsWiring) *settingsusecase.WriteSettings {
+func openWriteSettings(c settingsParts) *settingsusecase.WriteSettings {
 	check := settingsusecase.NewCheckSettings(
-		settingsadapter.JSONCodec{}, settingsadapter.NewValidator(getDeclarations(c), getRegistries(c)), c.PluginHost.Views.Checks,
+		settingsadapter.JSONCodec{}, getDeclarations(c), getRegistries(c), cmp.Or[settingsusecase.PluginSettings](c.Checks, none.PluginSettings{}),
 	)
-	return settingsusecase.NewWriteSettings(check, settingsStore(c), feed(c))
+	return settingsusecase.NewWriteSettings(check, createSettingsStore(c), getFeed(c))
 }
 
-func notifyPlugins(c settingsWiring) *settingsusecase.NotifyPlugins {
-	signal := c.PluginChanges.Signal
+func notifyPlugins(c settingsParts, prefs *PluginPreferences) *settingsusecase.NotifyPlugins {
 	return settingsusecase.NewNotifyPlugins(settingsusecase.NotifyPluginsDeps{
-		Codec: settingsadapter.JSONCodec{}, Apply: c.PluginHost.ApplySetting, Config: c.PluginHost.Configuration,
-		ResolveProfile: resolveProfile, Signal: signal,
-		Report: func(err error) { c.ErrorHandler(err) },
+		Codec: settingsadapter.JSONCodec{}, Apply: prefs.ApplySetting, Config: prefs.Configuration,
+		ResolveProfile: resolveProfile, Signal: c.PluginChanges.Signal,
+		Report: func(err error) { c.HandleError(err) },
 	})
 }
 
-func resolveProfile(profile string) string {
-	return settingsusecase.NewResolveCompute(machineadapter.SpecsReader{}).Execute(profile).Profile
+func resolveProfile(profile string) plugindomain.Performance {
+	return getPluginPerformance(settingsusecase.NewResolveCompute(machineadapter.SpecsReader{}).Execute(profile))
 }
 
-func settingsThemes(c settingsWiring, scales Scales, say func(string)) (*theme.Service, error) {
+func createThemeService(c settingsParts, scales Scales, say func(string)) (*theme.Service, error) {
 	files, err := openThemeFiles(c)
 	sources := getThemeSources(c, files)
 	store := settingsadapter.NewAppearanceStore(
-		settingsusecase.NewReadAppearance(settingsStore(c)).Execute,
-		settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, settingsWriteSettings(c)).Execute,
+		settingsusecase.NewReadAppearance(createSettingsStore(c)).Execute,
+		settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, openWriteSettings(c)).Execute,
 		say,
 	)
 	sizes := themeusecase.NewScales(scales.InterfaceScale, scales.TextScale)
-	interfaceScale, textScale := settingsadapter.GetInterfaceScaleBounds(), settingsadapter.GetTextScaleBounds()
 	return theme.NewService(
 		themeusecase.NewGetThemes(sources, store, store, sizes,
-			themeusecase.Bounds{Min: interfaceScale.Min, Max: interfaceScale.Max},
-			themeusecase.Bounds{Min: textScale.Min, Max: textScale.Max}),
+			themeusecase.Bounds(settingsadapter.GetInterfaceScaleBounds()),
+			themeusecase.Bounds(settingsadapter.GetTextScaleBounds())),
 		themeusecase.NewReadTheme(sources),
 		themeusecase.NewWriteAppearance(sources, store, store, sizes),
-		themeusecase.NewWatchThemes(sources, files, 0),
+		themeusecase.NewWatchThemes(sources, files, 0, getPluginChangeSubscriber(c)),
 	), err
 }
 
@@ -307,20 +237,32 @@ func CheckTextScale(name string, scale float64) error {
 	return settingsusecase.NewCheckScale(settingsadapter.GetTextScaleBounds()).Execute(name, scale)
 }
 
-func getThemeSources(c settingsWiring, files themefiles.Files) themeusecase.Sources {
-	return themeusecase.Sources{Presets: files, Own: files, Plugins: themefiles.NewPluginThemes(c.PluginHost.Runtime)}
+func getThemeSources(c settingsParts, files themefiles.Files) themeusecase.Sources {
+	return themeusecase.Sources{Presets: files, Own: files, Plugins: themefiles.NewPluginThemes(c.Infos)}
 }
 
-func openThemeFiles(c settingsWiring) (themefiles.Files, error) {
+func openThemeFiles(c settingsParts) (themefiles.Files, error) {
 	if folder, isSet := settingsadapter.LocateThemes(c.ThemesPath, c.RegistryPath); isSet {
 		return themefiles.OpenAt(folder, c.Watches.GetShared())
 	}
 	return themefiles.Open(c.Watches.GetShared())
 }
 
-func getHostDetection(c settingsWiring) connectionport.Detected {
-	if c.PluginHost.Detection == nil {
+func getPluginPerformance(compute machinedomain.ResolvedCompute) plugindomain.Performance {
+	return plugindomain.Performance{Profile: compute.Profile, Threads: compute.CoreBudget, Nice: compute.Nice}
+}
+
+func (c Config) openThemes(settingsDeps settingsParts, tasks *run.Tasks) *theme.Service {
+	service, err := createThemeService(settingsDeps, c.Scales, editor.NewThemeWarning(tasks))
+	if err != nil {
+		settingsDeps.HandleError(err)
+	}
+	return service
+}
+
+func getPluginChangeSubscriber(c settingsParts) themeusecase.PluginChangeSubscriber {
+	if c.PluginChanges == nil {
 		return nil
 	}
-	return c.PluginHost.Detection
+	return c.PluginChanges.Subscribe
 }

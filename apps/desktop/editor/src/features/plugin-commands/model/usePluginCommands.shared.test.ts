@@ -6,8 +6,11 @@ import { createCommandRegistry } from '@/shared/model/command'
 import { describe, expect, it, vi } from 'vitest'
 import type { HandlerDeclaration, PluginHost } from '@numen/plugin-loader'
 import type { CommandTarget, RunSupport } from '@/shared/model/command'
-import { getFileKinds } from '@/entities/file'
+import { createAnsweredApi } from '@/testing/coreAnswers'
 import { createCommandNoteReader, usePluginCommands } from './usePluginCommands'
+
+/** The kinds of files, over a core that answers none. */
+const { getFileKinds } = createAnsweredApi({}).vault.file
 
 const HANDLER: HandlerDeclaration = {
   pluginId: 'md.pages',
@@ -16,7 +19,7 @@ const HANDLER: HandlerDeclaration = {
   hasItems: false,
 }
 
-const RUNS: RunSupport = { canRun: () => true, cannotRun: () => undefined }
+const RUNS: RunSupport = { canRun: () => true, reportCannotRun: () => undefined }
 
 const createHost = () =>
   ({
@@ -31,13 +34,13 @@ describe('a shared command in the palette', () => {
   it('is an entry with a pick list while a plugin handles it, and none otherwise', () => {
     const handled = usePluginCommands(
       createCommandRegistry(),
-      createCommandNoteReader({ fileKinds: getFileKinds }),
+      createCommandNoteReader({ readFileKinds: getFileKinds }),
       createHost(),
       { getHandlers: () => [HANDLER] },
     )
     const unhandled = usePluginCommands(
       createCommandRegistry(),
-      createCommandNoteReader({ fileKinds: getFileKinds }),
+      createCommandNoteReader({ readFileKinds: getFileKinds }),
       createHost(),
       { getHandlers: () => [] },
     )
@@ -51,13 +54,15 @@ describe('a shared command in the palette', () => {
   it('is available over a file and not over the window alone', () => {
     const [entry] = usePluginCommands(
       createCommandRegistry(),
-      createCommandNoteReader({ fileKinds: getFileKinds }),
+      createCommandNoteReader({ readFileKinds: getFileKinds }),
       createHost(),
       { getHandlers: () => [HANDLER] },
     ).getPaletteEntries()
     const target = { path: 'scan.pdf', file: 'scan.pdf', isReady: true } as CommandTarget
 
     expect(entry?.isAvailable(target, RUNS)).toBe(true)
+    expect(entry?.isAvailable({ ...target, path: '' }, RUNS)).toBe(true)
+    expect(entry?.isAvailable({ ...target, file: '' }, RUNS)).toBe(true)
     expect(entry?.isAvailable({ ...target, path: '', file: '' }, RUNS)).toBe(false)
   })
 })

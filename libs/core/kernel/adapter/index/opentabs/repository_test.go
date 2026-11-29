@@ -9,7 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/opentabs"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func getFirstVault() domain.Vault { return domain.Vault{ID: "01VAULT0000000000000000000"} }
@@ -18,12 +18,12 @@ func getSecond() domain.Vault { return domain.Vault{ID: "01VAULT0000000000000000
 
 func openRepository(t *testing.T) *opentabs.Repository {
 	t.Helper()
-	db, err := index.Open(t.Context(), indexfile.Path(t), index.Unsynchronized())
+	db, err := index.Open(t.Context(), indexfile.GetPath(t), index.DisableSync())
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	return db.OpenTabs()
+	return index.NewOpenTabs(db)
 }
 
 func TestReadOpenTabsReturnsNoneForANewVault(t *testing.T) {

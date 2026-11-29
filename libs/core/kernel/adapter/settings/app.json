@@ -1,4 +1,12 @@
 {
+  "settingGroups": [
+    { "id": "font", "title": "Font" },
+    { "id": "display", "title": "Display" },
+    { "id": "reranking", "title": "Reranking" },
+    { "id": "results", "title": "Results" },
+    { "id": "limits", "title": "Query limits" },
+    { "id": "performance", "title": "Performance" }
+  ],
   "settings": [
     {
       "key": "appearance.theme",
@@ -44,7 +52,7 @@
       "key": "appearance.textScale",
       "type": "range",
       "title": "Reading size",
-      "description": "Scale of note and book text. 1 is the default.",
+      "description": "Scale of book and document text. 1 is the default.",
       "default": 1,
       "min": 0.8,
       "max": 1.75,
@@ -52,6 +60,78 @@
       "preview": true,
       "palette": true,
       "icon": "a-large-small"
+    },
+    {
+      "key": "editor.fontSize",
+      "group": "font",
+      "type": "range",
+      "title": "Font size",
+      "description": "Size of editor text in px, whatever the interface size.",
+      "default": 14,
+      "min": 10,
+      "max": 32,
+      "step": 1,
+      "palette": true,
+      "icon": "type"
+    },
+    {
+      "key": "editor.fontFamily",
+      "group": "font",
+      "type": "string",
+      "title": "Font family",
+      "description": "Choose a preset or enter an installed font family.",
+      "default": "",
+      "options": [
+        { "value": "", "title": "As in the theme" },
+        { "value": "sans", "title": "Sans" },
+        { "value": "serif", "title": "Serif" },
+        { "value": "mono", "title": "Mono" }
+      ],
+      "palette": true,
+      "icon": "case-sensitive"
+    },
+    {
+      "key": "editor.lineHeight",
+      "group": "font",
+      "type": "range",
+      "title": "Line height",
+      "description": "Height of a line of editor text as a multiple of the font size.",
+      "default": 1.6,
+      "min": 1.2,
+      "max": 2.4,
+      "step": 0.1,
+      "palette": true,
+      "icon": "line-height"
+    },
+    {
+      "key": "editor.lineNumbers",
+      "group": "display",
+      "type": "boolean",
+      "title": "Line numbers",
+      "description": "Number the lines in editors.",
+      "default": false,
+      "palette": true,
+      "icon": "list-ordered"
+    },
+    {
+      "key": "editor.highlightActiveLine",
+      "group": "display",
+      "type": "boolean",
+      "title": "Highlight active line",
+      "description": "Highlight the line containing the caret.",
+      "default": false,
+      "palette": true,
+      "icon": "highlighter"
+    },
+    {
+      "key": "editor.softWrap",
+      "group": "display",
+      "type": "boolean",
+      "title": "Soft wrap",
+      "description": "Wrap long lines in editors instead of scrolling sideways.",
+      "default": true,
+      "palette": true,
+      "icon": "text-wrap"
     },
     {
       "key": "naming.syncTitleAndFilename",
@@ -64,6 +144,7 @@
     },
     {
       "key": "performance.profile",
+      "group": "performance",
       "type": "enum",
       "title": "Performance profile",
       "description": "How much of the hardware indexing and models may use.",
@@ -71,14 +152,197 @@
       "palette": true,
       "icon": "gauge",
       "options": [
-        { "value": "eco", "title": "Eco", "detail": "Minimal power, 1 worker thread." },
+        {
+          "value": "eco",
+          "title": "Eco",
+          "detail": "One thread and a quarter of the memory, at the lowest priority."
+        },
+        {
+          "value": "low",
+          "title": "Low",
+          "detail": "A quarter of the performance cores and a quarter of the memory."
+        },
         {
           "value": "balanced",
           "title": "Balanced",
-          "detail": "Standard workload, 50% CPU capacity."
+          "detail": "Half of the performance cores and half of the memory."
         },
-        { "value": "maximum", "title": "Maximum", "detail": "All CPU cores and memory." }
+        {
+          "value": "high",
+          "title": "High",
+          "detail": "Three quarters of the performance cores and of the memory."
+        },
+        {
+          "value": "maximum",
+          "title": "Maximum",
+          "detail": "All performance cores and 90% of the memory."
+        }
       ]
+    },
+    {
+      "key": "performance.disableDmabufRenderer",
+      "group": "performance",
+      "type": "boolean",
+      "title": "Draw without GPU buffer sharing",
+      "description": "Draw without GPU buffers; applies after a restart.",
+      "details": "On Linux the webview can pass finished frames to the screen through GPU buffers (DMABUF, the fastest way) or through ordinary memory. With this on, ordinary memory is used, which avoids drawing faults some graphics drivers and webview versions show, such as flicker, stale frames and vanishing elements, at the cost of a little more processor time on large repaints. Applies after a restart; has effect on Linux only.",
+      "default": true,
+      "icon": "monitor",
+      "when": { "setting": "app.platform", "is": ["linux"] }
+    },
+    {
+      "key": "search.reranking",
+      "group": "reranking",
+      "type": "connections",
+      "title": "Reranking",
+      "description": "Services that order the results of a query, tried in order",
+      "details": "Services that order the results of a query with a rerank stage by relevance, tried in order until one answers. With an OpenRouter key, add an OpenRouter connection and choose the model mongodb/rerank-3: it ranks best and answers in a few seconds. Without one, the Local reranker, which runs on this machine and takes tens of seconds for each run, is used while no service is chosen here; choosing a service replaces it.",
+      "operations": ["llm.rerank"],
+      "max": 5
+    },
+    {
+      "key": "search.rerankWindow",
+      "group": "reranking",
+      "type": "number",
+      "title": "Rerank window",
+      "description": "Documents a rerank stage orders when the query names no window",
+      "default": 60,
+      "min": 1,
+      "max": 500,
+      "step": 1
+    },
+    {
+      "key": "search.maxReranked",
+      "group": "reranking",
+      "type": "number",
+      "title": "Most reranked passages",
+      "description": "Most passages one rerank stage sends to the reranking service",
+      "default": 300,
+      "min": 1,
+      "max": 2000,
+      "step": 1
+    },
+    {
+      "key": "search.maxRerankedBytes",
+      "group": "reranking",
+      "type": "number",
+      "title": "Longest reranked text",
+      "description": "Most bytes of one passage sent to the reranking service",
+      "default": 4096,
+      "min": 256,
+      "max": 32768,
+      "step": 1
+    },
+    {
+      "key": "search.defaultLimit",
+      "group": "results",
+      "type": "number",
+      "title": "Default results",
+      "description": "Results a query returns when it names no limit",
+      "default": 20,
+      "min": 1,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "search.maxLimit",
+      "group": "results",
+      "type": "number",
+      "title": "Most results",
+      "description": "Most results one query returns",
+      "default": 100,
+      "min": 1,
+      "max": 1000,
+      "step": 1
+    },
+    {
+      "key": "search.candidatesPerCondition",
+      "group": "limits",
+      "type": "number",
+      "title": "Passages per condition",
+      "description": "Passages the index returns for each meaning and words condition",
+      "default": 300,
+      "min": 1,
+      "max": 5000,
+      "step": 1
+    },
+    {
+      "key": "search.maxCandidates",
+      "group": "limits",
+      "type": "number",
+      "title": "Most passages scored",
+      "description": "Most passages the query is applied to",
+      "default": 1000,
+      "min": 1,
+      "max": 10000,
+      "step": 1
+    },
+    {
+      "key": "search.maxPathPrefixes",
+      "group": "limits",
+      "type": "number",
+      "title": "Most folders",
+      "description": "Most path.startsWith conditions one query joins",
+      "default": 8,
+      "min": 1,
+      "max": 64,
+      "step": 1
+    },
+    {
+      "key": "search.mergeGapBytes",
+      "group": "limits",
+      "type": "number",
+      "title": "Merge gap",
+      "description": "Largest gap in bytes between passages of one file that join",
+      "default": 200,
+      "min": 0,
+      "max": 4096,
+      "step": 1
+    },
+    {
+      "key": "logging.level",
+      "type": "enum",
+      "title": "Log level",
+      "description": "Which entries are written to the application log.",
+      "default": "info",
+      "options": [
+        { "value": "error", "title": "Error" },
+        { "value": "warning", "title": "Warning" },
+        { "value": "info", "title": "Info" },
+        { "value": "debug", "title": "Debug" }
+      ]
+    },
+    {
+      "key": "vaults.folder",
+      "type": "string",
+      "title": "Folder for new vaults",
+      "description": "Where new vaults get their folders; empty means Documents.",
+      "details": "A vault opened from the cloud gets a folder in it, named after the vault. Empty means the Documents folder of the system: the folder Documents in your home folder on macOS, the folder the system names for documents on Linux and the Documents known folder on Windows.",
+      "default": ""
+    },
+    {
+      "key": "keys.credentialsFile",
+      "type": "enum",
+      "title": "Where keys are kept without a system keychain",
+      "description": "How keys are kept in a file where there is no system keychain",
+      "details": "Without a reachable system keychain Numen keeps the keys in a file in its settings folder. Not chosen means Numen has not asked yet and will not store a key. Passphrase encrypts the file and asks for the passphrase at each start. Plain file leaves the keys readable by anyone who can read your files. Change it under Identity and licenses; a change applies after a restart.",
+      "default": "unset",
+      "options": [
+        { "value": "unset", "title": "Not chosen" },
+        { "value": "passphrase", "title": "Passphrase" },
+        { "value": "plaintext", "title": "Plain file" }
+      ]
+    },
+    {
+      "key": "search.maxQueryBytes",
+      "group": "limits",
+      "type": "number",
+      "title": "Longest query",
+      "description": "Most bytes of the text of one query",
+      "default": 16384,
+      "min": 256,
+      "max": 65536,
+      "step": 1
     }
   ]
 }

@@ -141,8 +141,8 @@ linters:
           list-mode: lax
           files:
             - "**/libs/core/kernel/**"
-            - "**/libs/note/**"
-            - "**/libs/core/protocol/**"
+            - "**/libs/shared/note/**"
+            - "**/libs/shared/protocol/**"
           deny:
             - pkg: "github.com/jiva-studio/numen/libs/plugin/sdk-go"
               desc: "only plugins and applications may import the plugin SDK"
@@ -191,12 +191,15 @@ linters:
             - "**/internal/adapter/appstate/**"
             - "**/internal/adapter/clock/**"
             - "**/internal/adapter/filesystem/**"
+            - "**/internal/adapter/licensing/**"
             - "**/internal/adapter/machine/**"
-            - "**/internal/adapter/onnxruntime/**"
             - "**/internal/adapter/plugin/*.go"
             - "**/internal/adapter/plugin/toolbridge/**"
             - "**/internal/adapter/plugin/bridge/**"
+            - "**/internal/adapter/plugin/searchfunctionbridge/**"
             - "**/internal/adapter/plugin/commandbridge/**"
+            - "**/internal/adapter/plugin/filebridge/**"
+            - "**/internal/adapter/plugin/vaultbridge/**"
             - "**/internal/adapter/plugin/delivery/**"
             - "**/internal/adapter/plugin/sourcebridge/**"
             - "**/internal/adapter/plugin/lifecycle/**"
@@ -231,6 +234,7 @@ linters:
             - "**/adapter/plugin/hostvault/**"
             - "**/adapter/window/theme/**"
             - "**/internal/adapterlib/wire/**"
+            - "**/internal/adapterlib/connectioncall/**"
             - "**/apps/desktop/**"
             - "!$test"
           deny:
@@ -245,11 +249,19 @@ linters:
             - "**/internal/adapter/plugin/**"
             - "!$test"
           deny:
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/celquery"
+              desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
+              desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/identityfile"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
+              desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+              desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/vaultabsent"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/window"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
@@ -261,9 +273,11 @@ linters:
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
-            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/machine"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/kitpdf"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
-            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/onnxruntime"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/licensing"
+              desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/machine"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/provision"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
@@ -298,6 +312,12 @@ linters:
               desc: "a bridge to a plugin does not use another bridge"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
               desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/searchfunctionbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/vaultbridge"
+              desc: "a bridge to a plugin does not use another bridge"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hosttext"
@@ -319,6 +339,12 @@ linters:
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
               desc: "a bridge to a plugin does not use another bridge"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/searchfunctionbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/vaultbridge"
               desc: "a bridge to a plugin does not use another bridge"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
@@ -342,6 +368,12 @@ linters:
               desc: "a bridge to a plugin does not use another bridge"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
               desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/searchfunctionbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/vaultbridge"
+              desc: "a bridge to a plugin does not use another bridge"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hosttext"
@@ -363,6 +395,12 @@ linters:
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
               desc: "a bridge to a plugin does not use another bridge"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/searchfunctionbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/vaultbridge"
               desc: "a bridge to a plugin does not use another bridge"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
@@ -386,6 +424,99 @@ linters:
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
               desc: "a bridge to a plugin does not use another bridge"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/searchfunctionbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/vaultbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hosttext"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostsearch"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+
+        plugin-searchfunctionbridge:
+          list-mode: lax
+          files:
+            - "**/internal/adapter/plugin/searchfunctionbridge/**"
+            - "!$test"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/commandbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/vaultbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hosttext"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostsearch"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+
+        plugin-filebridge:
+          list-mode: lax
+          files:
+            - "**/internal/adapter/plugin/filebridge/**"
+            - "!$test"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/commandbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/searchfunctionbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/vaultbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hosttext"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostsearch"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+
+        plugin-vaultbridge:
+          list-mode: lax
+          files:
+            - "**/internal/adapter/plugin/vaultbridge/**"
+            - "!$test"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/commandbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/searchfunctionbridge"
+              desc: "a bridge to a plugin does not use another bridge"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
               desc: "a bridge to a plugin does not use another bridge"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
@@ -418,10 +549,18 @@ linters:
               desc: "the host side that serves plugin calls does not use the bridges to a plugin"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
               desc: "the host side that serves plugin calls does not use the bridges to a plugin"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/searchfunctionbridge"
+              desc: "the host side that serves plugin calls does not use the bridges to a plugin"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
+              desc: "the host side that serves plugin calls does not use the bridges to a plugin"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/vaultbridge"
+              desc: "the host side that serves plugin calls does not use the bridges to a plugin"
 
-        # A plugin reaches the host through the plugin SDK. The rule covers every
-        # file outside libs/, apps/ and tools/, which includes a plugin checked out alone.
-        # The longer match wins, so the SDK is allowed under the denied libs/.
+        # A plugin reaches the host through the plugin SDK and may import the shared
+        # libraries under libs/shared. The rule covers every file outside libs/, apps/
+        # and tools/, which includes a plugin checked out alone.
+        # The longer match wins, so the SDK and libs/shared/ are allowed under the denied libs/,
+        # and libs/shared/protocol under libs/shared/ is denied again.
         plugin-isolation:
           list-mode: lax
           files:
@@ -431,9 +570,14 @@ linters:
             - "!**/tools/**"
           allow:
             - "github.com/jiva-studio/numen/libs/plugin/sdk-go"
+            - "github.com/jiva-studio/numen/libs/shared/"
           deny:
             - pkg: "github.com/jiva-studio/numen/libs"
-              desc: "a plugin depends on the plugin SDK and on no other library of this repository"
+              desc: "a plugin depends on the plugin SDK, on the shared libraries and on no other library of this repository"
+            - pkg: "github.com/jiva-studio/numen/libs/shared/note"
+              desc: "a plugin reaches notes through the plugin SDK"
+            - pkg: "github.com/jiva-studio/numen/libs/shared/protocol"
+              desc: "the protocol is the wire between the core and the plugin SDK; a plugin names no wire type"
             - pkg: "github.com/jiva-studio/numen/apps"
               desc: "a plugin reaches no application"
             - pkg: "connectrpc.com/connect"
@@ -449,12 +593,14 @@ linters:
             - "**/libs/plugin/catalog/manifest/**"
             - "!$test"
           allow:
-            # The manifest checks the when clauses of its slot entries with package when.
+            # The manifest checks the when clauses of its slot entries with package when, its versions with semver and its search functions with searchfunction.
             - "github.com/jiva-studio/numen/libs/plugin/catalog/when"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/semver"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/searchfunction"
           deny:
             - pkg: "github.com/jiva-studio/numen/libs/plugin/catalog"
               desc: "the manifest model depends on no other package of the catalog"
-            - pkg: "github.com/jiva-studio/numen/libs/core/protocol"
+            - pkg: "github.com/jiva-studio/numen/libs/shared/protocol"
               desc: "the manifest model knows no wire format"
             - pkg: "google.golang.org/protobuf"
               desc: "the manifest model knows no wire format"
@@ -475,6 +621,8 @@ linters:
             - "!$test"
           allow:
             - "github.com/jiva-studio/numen/libs/plugin/catalog/manifest$"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/semver"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/searchfunction"
           deny:
             - pkg: "github.com/jiva-studio/numen/libs"
               desc: "the catalog service depends on the manifest model only"
@@ -551,7 +699,7 @@ linters:
     importas:
       no-unaliased: true
       alias:
-        - pkg: github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1
+        - pkg: github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1
           alias: v1
         - pkg: github.com/modelcontextprotocol/go-sdk/mcp
           alias: sdk

@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
@@ -32,11 +32,11 @@ func TestANoteSavedBelowTheWalkIsReadAgain(t *testing.T) {
 	opening := container.VaultOpener(cfg, db)
 	open := opening.Begin(t.Context(), v, nil, nil)
 
-	// Written through UpdateIndex while the walk is running, as the window does when
+	// Written through the refresh while the walk is running, as the window does when
 	// the user saves.
 	if _, err := open.Read(t.Context(), func() {
 		write(t, v, "Leaf.md", "---\ntitle: Renamed\n---\n\n# Renamed\n")
-		if err := opening.UpdateIndex(t.Context(), v, []string{"Leaf.md"}); err != nil {
+		if _, err := opening.GetRefresh().Execute(t.Context(), v, []string{"Leaf.md"}); err != nil {
 			t.Error(err)
 		}
 	}); err != nil {
@@ -80,7 +80,7 @@ func TestASecondWalkContainsWhatIsSavedBelowIt(t *testing.T) {
 		t.Fatalf("the walk is reading %q", path)
 	}
 	write(t, v, "Leaf.md", "---\ntitle: Renamed\n---\n\n# Renamed\n")
-	if err := opening.UpdateIndex(t.Context(), v, []string{"Leaf.md"}); err != nil {
+	if _, err := opening.GetRefresh().Execute(t.Context(), v, []string{"Leaf.md"}); err != nil {
 		t.Fatal(err)
 	}
 	target.release()
@@ -120,9 +120,9 @@ func TestARescanDoesNotRunAdjacentTheFirstWalk(t *testing.T) {
 	readers := makeStagedReaders()
 	opening := cfg.VaultOpenerWith(db, readers, watcher)
 
-	changesCh := make(chan vault.VaultChanges, 8)
+	changesCh := make(chan indexing.VaultChanges, 8)
 
-	open := opening.Begin(t.Context(), v, func(m vault.VaultChanges) { changesCh <- m }, nil)
+	open := opening.Begin(t.Context(), v, func(m indexing.VaultChanges) { changesCh <- m }, nil)
 	go open.Run(t.Context())
 
 	walked := make(chan error, 1)
@@ -310,19 +310,19 @@ func (refusing) WatchVault(context.Context, domain.Vault) (<-chan []string, <-ch
 	return nil, nil, os.ErrPermission
 }
 
-func openVault(t *testing.T, notes map[string]string) (container.Config, *container.Index, domain.Vault) {
+func openVault(t *testing.T, notes map[string]string) (container.TestInstallation, *container.Index, domain.Vault) {
 	t.Helper()
 
-	cfg := container.NewConfig(container.Config{
-		Paths: container.Paths{IndexPath: indexfile.Path(t)},
-	})
-	db, err := container.OpenIndex(cfg, t.Context())
+	cfg := container.NewTestInstallation(container.Config{
+		Paths: container.Paths{IndexPath: indexfile.GetPath(t)},
+	}, nil)
+	db, err := container.OpenIndex(cfg.Config, cfg.Resources, t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
 
-	return cfg, db, vaultfixture.NewVault(t, notes)
+	return cfg, db, vaulttest.NewVault(t, notes)
 }
 
 func write(t *testing.T, v domain.Vault, path, body string) {

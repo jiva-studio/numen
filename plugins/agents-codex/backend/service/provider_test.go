@@ -22,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm/llmtest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 )
 
@@ -281,14 +282,15 @@ func TestTheProviderServesCompleteTheListsOfModelsAndReasoningLevelsAndTasks(t *
 func TestTheLinkedHandlerServesTheProviderService(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	program := writeScript(t, "codex", appServerScript)
-	handler, err := NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "tok"})
+	t.Setenv(hostcall.HostPortEnv, "")
+	handler, err := servertest.NewHandler(map[string]string{hostcall.PluginTokenEnv: "tok"}, Mount)
 	if err != nil {
 		t.Fatal(err)
 	}
 	web := httptest.NewServer(handler)
 	defer web.Close()
 	lifecycle := servertest.NewLifecycleClient(http.DefaultClient, web.URL, "tok")
-	if _, err := lifecycle.Configure(t.Context(), map[string]string{"executablePath": program}); err != nil {
+	if err := lifecycle.Configure(t.Context(), map[string]string{"executablePath": program}); err != nil {
 		t.Fatal(err)
 	}
 

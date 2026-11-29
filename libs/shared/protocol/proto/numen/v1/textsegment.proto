@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+// The segments a text version is made of.
+package numen.v1;
+
+option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
+
+// TextSegment is one segment of a text. A version file holds one segment per
+// line as JSON: {"text", "heading"?, "selector"?}.
+//
+// heading is the heading the segment opens, and empty for a segment inside one.
+// selector locates the segment in the file the text was made from, as JSON; it
+// is empty for none. The host stores it as is and returns it with search hits.
+// The SDK documents its keys.
+message TextSegment {
+  string text = 1;
+  string heading = 2;
+  string selector = 3;
+}

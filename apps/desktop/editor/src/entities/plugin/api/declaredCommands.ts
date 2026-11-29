@@ -4,20 +4,24 @@
  * before it is sent to the plugin.
  */
 import {
-  COMMAND_ERROR_CODE,
+  WIRE_ERROR_CODE,
   type PluginCommand,
   type PluginHandler,
   type PluginKeybinding,
   type PluginSlotEntry,
+  type PluginSlotPoint,
   type RunPluginCommandResponse,
 } from '@numen/core-client'
 import {
   createWhenReader,
+  type CommandAnswers,
   type CommandItem,
+  type CommandWarns,
+  type DeclaredSlotPoint,
   type HandlerDeclaration,
   type WhenReader,
 } from '@numen/plugin-loader'
-import { pluginCommands } from '@/shared/api/clients'
+import type { WindowClients } from '@/shared/api/clients'
 import { getRunPath } from '../lib/commandRun'
 
 interface DeclaredArgument {
@@ -26,7 +30,10 @@ interface DeclaredArgument {
   readonly isRequired: boolean
 }
 
-/** One entry of `contributes.slots` of an enabled plugin, as the core lists it. Exactly one of command, view and submenu is set. */
+/**
+ * One entry of `contributes.slots` of an enabled plugin, as the core lists it. Exactly one of
+ * command, view and submenu is set.
+ */
 export interface DeclaredSlot {
   readonly pluginId: string
   readonly slot: string
@@ -50,10 +57,13 @@ export interface DeclaredKeybinding {
   readonly when?: string
 }
 
-/** What the core lists of the enabled plugins: the commands they declare and where they place them. */
+/**
+ * What the core lists of the enabled plugins: the commands they declare and where they place them.
+ */
 interface DeclaredList {
   readonly commands: readonly DeclaredCommand[]
   readonly slots: readonly DeclaredSlot[]
+  readonly slotPoints?: readonly DeclaredSlotPoint[]
   readonly contentTypes?: Readonly<Record<string, string>>
   readonly handlers?: readonly HandlerDeclaration[]
   readonly keybindings?: readonly DeclaredKeybinding[]
@@ -68,6 +78,8 @@ export interface DeclaredCommand {
   readonly when?: string
   readonly hasItems?: true
   readonly arguments: readonly DeclaredArgument[]
+  readonly answers?: CommandAnswers
+  readonly warns?: CommandWarns
 }
 
 /**
@@ -89,6 +101,21 @@ type DeclaredCommandOutcome =
   | { ok: true; value: { readonly message: string; readonly openedPath: string } }
   | { ok: false; error: string }
 
+const readAnswers = (wire: PluginCommand['answers']): { answers: CommandAnswers } | object =>
+  wire
+    ? {
+        answers: {
+          keeps: wire.keeps,
+          retainedNotice: wire.retainedNotice,
+          action: wire.action,
+          detail: wire.detail,
+        },
+      }
+    : {}
+
+const readWarns = (wire: PluginCommand['warns']): { warns: CommandWarns } | object =>
+  wire ? { warns: { action: wire.action, detail: wire.detail, back: wire.back } } : {}
+
 const readCommand = (wire: PluginCommand): DeclaredCommand => ({
   pluginId: wire.pluginId,
   id: wire.id,
@@ -101,6 +128,8 @@ const readCommand = (wire: PluginCommand): DeclaredCommand => ({
     title: one.title,
     isRequired: one.isRequired,
   })),
+  ...readAnswers(wire.answers),
+  ...readWarns(wire.warns),
 })
 
 const PLACED_KINDS = ['command', 'view', 'submenu'] as const
@@ -128,6 +157,13 @@ const readSlotEntry = ({ pluginId, entry }: PluginSlotEntry): DeclaredSlot => {
   }
 }
 
+const readSlotPoint = ({ pluginId, point }: PluginSlotPoint): DeclaredSlotPoint => ({
+  pluginId,
+  slot: point?.slot ?? '',
+  title: point?.title ?? '',
+  menu: point?.isMenu ?? false,
+})
+
 const readHandler = ({ pluginId, handler, hasItems }: PluginHandler): HandlerDeclaration => ({
   pluginId,
   command: handler?.command ?? '',
@@ -146,64 +182,10 @@ const readKeybinding = ({ pluginId, keybinding }: PluginKeybinding): DeclaredKey
   ...(keybinding?.when ? { when: keybinding.when } : {}),
 })
 
-/** Every command the enabled plugins declare, in the order of the plugins' ids, their slot entries and their keybindings. */
-export async function listDeclaredCommands(): Promise<DeclaredList> {
-  const answer = await pluginCommands.listCommands({})
-  return {
-    commands: answer.commands.map(readCommand),
-    slots: answer.slots.map(readSlotEntry),
-    contentTypes: { ...answer.contentTypeByExtension },
-    handlers: answer.handlers.map(readHandler),
-    keybindings: answer.keybindings.map(readKeybinding),
-  }
-}
-
-const readOutcome = (answer: RunPluginCommandResponse): DeclaredCommandOutcome =>
-  answer.error === COMMAND_ERROR_CODE.UNSPECIFIED
-    ? { ok: true, value: { message: answer.message, openedPath: answer.openedPath } }
-    : { ok: false, error: answer.message }
-
-const runPluginCommand = async (
-  pluginId: string,
-  command: string,
-  path: string,
-  run: DeclaredCommandRun,
-): Promise<DeclaredCommandOutcome> =>
-  readOutcome(
-    await pluginCommands.runPluginCommand({
-      pluginId,
-      command,
-      path,
-      arguments: { ...run.values },
-      ...(run.itemId === undefined ? {} : { itemId: run.itemId }),
-    }),
-  )
-
 /**
- * Runs the plugin's handler of the shared command in its backend, over the file, with the values of
- * the arguments the command declares and the item picked.
+ * One command of a plugin whose items are listed: a command it declares, or its handler of a shared
+ * command.
  */
-export function runDeclaredHandler(
-  handler: Pick<HandlerDeclaration, 'pluginId' | 'command'>,
-  run: DeclaredCommandRun,
-): Promise<DeclaredCommandOutcome> {
-  return runPluginCommand(handler.pluginId, handler.command, run.path, run)
-}
-
-/**
- * Runs the command in the backend of the plugin that declares it, over the file where its condition
- * reads the target, it offers items, or a place named the file. The reader reads the condition; a
- * window passes its one reader.
- */
-export function runDeclaredCommand(
-  command: DeclaredCommand,
-  run: DeclaredCommandRun,
-  whenReader: WhenReader = createWhenReader(),
-): Promise<DeclaredCommandOutcome> {
-  return runPluginCommand(command.pluginId, command.id, getRunPath(command, run, whenReader), run)
-}
-
-/** One command of a plugin whose items are listed: a command it declares, or its handler of a shared command. */
 export interface ItemListRequest {
   readonly pluginId: string
   readonly command: string
@@ -216,28 +198,151 @@ export interface ItemListAnswer extends ItemListRequest {
     | { readonly ok: false; readonly error: string }
 }
 
-/** The items each of the commands offers over the file, as the core lists them in one request. */
-export async function listDeclaredItemLists(
-  path: string,
-  commands: readonly ItemListRequest[],
-): Promise<readonly ItemListAnswer[]> {
-  const answer = await pluginCommands.listCommandItems({
-    path,
-    commands: commands.map((one) => ({ pluginId: one.pluginId, command: one.command })),
-  })
-  return answer.lists.map((one): ItemListAnswer => ({
-    pluginId: one.pluginId,
-    command: one.command,
-    result:
-      one.error === COMMAND_ERROR_CODE.UNSPECIFIED
-        ? {
-            ok: true,
-            value: one.items.map((item) => ({
-              id: item.id,
-              title: item.title,
-              ...(item.detail ? { detail: item.detail } : {}),
-            })),
-          }
-        : { ok: false, error: one.message },
-  }))
+/** The code a command call or a list of items ends with. */
+type CommandErrorValue = RunPluginCommandResponse['error']
+
+const readOutcome = (answer: {
+  readonly error: CommandErrorValue
+  readonly message: string
+  readonly openedPath?: string
+}): DeclaredCommandOutcome =>
+  answer.error === WIRE_ERROR_CODE.UNSPECIFIED
+    ? { ok: true, value: { message: answer.message, openedPath: answer.openedPath ?? '' } }
+    : { ok: false, error: answer.message }
+
+const readItemList = (
+  request: ItemListRequest,
+  answer: {
+    readonly error: CommandErrorValue
+    readonly message: string
+    readonly items: readonly {
+      readonly id: string
+      readonly title: string
+      readonly detail: string
+    }[]
+  },
+): ItemListAnswer => ({
+  ...request,
+  result:
+    answer.error === WIRE_ERROR_CODE.UNSPECIFIED
+      ? {
+          ok: true,
+          value: answer.items.map((item) => ({
+            id: item.id,
+            title: item.title,
+            ...(item.detail ? { detail: item.detail } : {}),
+          })),
+        }
+      : { ok: false, error: answer.message },
+})
+
+/**
+ * The plugin id of the commands the application serves itself, such as Delete text: they are not
+ * the commands of a plugin and go to the service of their subject.
+ */
+const CORE_PLUGIN = ''
+
+/** The commands the plugins declare, listed and run over `pluginCommands`. */
+export const createDeclaredCommandsApi = (
+  pluginCommands: WindowClients['pluginCommands'],
+  contributions: WindowClients['contributions'],
+  textVersions: WindowClients['textVersions'],
+) => {
+  const runPluginCommand = async (
+    pluginId: string,
+    command: string,
+    path: string,
+    run: DeclaredCommandRun,
+  ): Promise<DeclaredCommandOutcome> => {
+    if (pluginId === CORE_PLUGIN) {
+      return readOutcome(await textVersions.deleteVersion({ path, versionId: run.itemId ?? '' }))
+    }
+    return readOutcome(
+      await pluginCommands.runPluginCommand({
+        pluginId,
+        command,
+        path,
+        arguments: { ...run.values },
+        ...(run.itemId === undefined ? {} : { itemId: run.itemId }),
+      }),
+    )
+  }
+
+  return {
+    /**
+     * Every command the enabled plugins declare, in the order of the plugins' ids, their slot
+     * entries and their keybindings.
+     */
+    listDeclaredCommands: async (): Promise<DeclaredList> => {
+      const [listed, contributed, types] = await Promise.all([
+        pluginCommands.listCommands({}),
+        contributions.listContributions({}),
+        contributions.listContentTypes({}),
+      ])
+      return {
+        commands: listed.commands.map(readCommand),
+        slots: contributed.slots.map(readSlotEntry),
+        slotPoints: contributed.slotPoints.map(readSlotPoint),
+        contentTypes: { ...types.contentTypeByExtension },
+        handlers: contributed.handlers.map(readHandler),
+        keybindings: contributed.keybindings.map(readKeybinding),
+      }
+    },
+
+    /**
+     * Runs the plugin's handler of the shared command in its backend, over the file, with the
+     * values of the arguments the command declares and the item picked.
+     */
+    runDeclaredHandler: (
+      handler: Pick<HandlerDeclaration, 'pluginId' | 'command'>,
+      run: DeclaredCommandRun,
+    ): Promise<DeclaredCommandOutcome> =>
+      runPluginCommand(handler.pluginId, handler.command, run.path, run),
+
+    /**
+     * Runs the command in the backend of the plugin that declares it, over the file where its
+     * condition reads the target, it offers items, or a place named the file. The reader reads the
+     * condition; a window passes its one reader.
+     */
+    runDeclaredCommand: (
+      command: DeclaredCommand,
+      run: DeclaredCommandRun,
+      whenReader: WhenReader = createWhenReader(),
+    ): Promise<DeclaredCommandOutcome> =>
+      runPluginCommand(command.pluginId, command.id, getRunPath(command, run, whenReader), run),
+
+    /**
+     * The items each of the commands offers over the file, as the core lists them: the commands of
+     * plugins in one request, and the text versions the application lists itself.
+     */
+    listDeclaredItemLists: async (
+      path: string,
+      commands: readonly ItemListRequest[],
+    ): Promise<readonly ItemListAnswer[]> => {
+      const named = commands.filter((one) => one.pluginId !== CORE_PLUGIN)
+      const [served, versions] = await Promise.all([
+        named.length === 0
+          ? undefined
+          : pluginCommands.listCommandItems({
+              path,
+              commands: named.map((one) => ({ pluginId: one.pluginId, command: one.command })),
+            }),
+        commands.some((one) => one.pluginId === CORE_PLUGIN)
+          ? textVersions.listVersionItems({ path })
+          : undefined,
+      ])
+      const lists = [...(served?.lists ?? [])]
+      return commands.map((one): ItemListAnswer => {
+        if (one.pluginId === CORE_PLUGIN && versions !== undefined)
+          return readItemList(one, versions)
+        const list = lists.shift()
+        return readItemList(
+          { pluginId: list?.pluginId ?? one.pluginId, command: list?.command ?? one.command },
+          list ?? { error: WIRE_ERROR_CODE.UNSPECIFIED, message: '', items: [] },
+        )
+      })
+    },
+  }
 }
+
+export type DeclaredCommandsApi = ReturnType<typeof createDeclaredCommandsApi>

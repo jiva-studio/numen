@@ -8,8 +8,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
@@ -131,7 +131,11 @@ func writeCall(call modelcall.ProviderCall) *v1.ProviderCall {
 	for key, value := range call.Secrets {
 		secrets = append(secrets, &v1.ProviderSecret{Key: key, Value: value})
 	}
-	return &v1.ProviderCall{
+	priority := v1.Priority_PRIORITY_BACKGROUND
+	if call.Priority == modelcall.PriorityInteractive {
+		priority = v1.Priority_PRIORITY_INTERACTIVE
+	}
+	return &v1.ProviderCall{Priority: priority,
 		ConnectionId: call.ConnectionID, Type: call.Type, Fields: call.Fields, Secrets: secrets, Options: call.Options,
 	}
 }

@@ -7,7 +7,7 @@ import { defineComponent, h, shallowRef } from 'vue'
 import { WorkspaceLayout } from '@numen/workbench'
 import type { PluginHost, VaultsHost, WindowHost } from '@numen/plugin-loader'
 import {
-  cards,
+  listCards,
   getWindowParts,
   listed,
   mountWindow as mountPlainWindow,
@@ -15,34 +15,27 @@ import {
   settle,
 } from '@/testing/window'
 import { COMMAND } from '@/shared/model/command'
-import type * as ShellModule from '@numen/workbench'
+import type * as LoaderModule from '@numen/plugin-loader'
 
+/** What the desktop shell answers the window: the native edge, which the window reads once at start. */
 const frame = vi.hoisted(() => ({
   platform: 'windows' as 'windows' | 'darwin',
   isMaximized: false,
   isFullscreen: false,
   closeWindow: vi.fn(async () => undefined),
-  minimizeWindow: vi.fn(async () => undefined),
-  toggleMaximizeWindow: vi.fn(async () => undefined),
 }))
 
-vi.mock('@numen/workbench', async (importOriginal) => {
-  const { computed } = await import('vue')
-  const shell = await importOriginal<typeof ShellModule>()
-  const { MAC_BUTTONS_INSET } = shell
+vi.mock('@numen/plugin-loader', async (importOriginal) => {
+  const loader = await importOriginal<typeof LoaderModule>()
   return {
-    ...shell,
-    useWindowFrame: () => ({
-      platform: computed(() => frame.platform),
-      isMaximized: computed(() => frame.isMaximized),
-      isFullscreen: computed(() => frame.isFullscreen),
-      windowEdge: computed(() => ({
-        leftInset: frame.platform === 'darwin' && !frame.isFullscreen ? MAC_BUTTONS_INSET : 0,
-        rightInset: 0,
-      })),
-      closeWindow: frame.closeWindow,
-      minimizeWindow: frame.minimizeWindow,
-      toggleMaximizeWindow: frame.toggleMaximizeWindow,
+    ...loader,
+    createWindowFrameControls: () => ({
+      getEnvironment: async () => ({ platform: frame.platform, version: undefined }),
+      isMaximized: async () => frame.isMaximized,
+      isFullscreen: async () => frame.isFullscreen,
+      minimize: async () => undefined,
+      toggleMaximize: async () => undefined,
+      close: frame.closeWindow,
     }),
   }
 })
@@ -94,9 +87,9 @@ const createBar = (name: string, context: BarContext) =>
 const registerBar = async (pluginId: string, name = 'LedgerBar') => {
   const { contextHost } = hosts.current!
   const context = {
-    app: contextHost.info.app,
+    app: contextHost.ui.app,
     vaults: contextHost.vault.getVaults(),
-    window: contextHost.window.getWindow(),
+    window: contextHost.ui.getWindow(),
   }
   contextHost.views.registerSlotView(pluginId, 'titleBar', {
     id: 'bar',
@@ -174,7 +167,7 @@ describe('the window with a plugin that draws the title bar', () => {
 
     expect(window.find('[data-title-bar="HarborBar"]').exists()).toBe(true)
     expect(window.find('[data-title-bar="LedgerBar"]').exists()).toBe(false)
-    expect(cards().join('\n')).toContain(HARBOR)
+    expect(listCards().join('\n')).toContain(HARBOR)
   })
 
   it('closes the window through the frame when the bar closes the window of its context', async () => {
@@ -233,7 +226,7 @@ describe('the platform the plugins of the window are given', () => {
       frame.platform = platform
       await mountWindow()
 
-      expect(hosts.current!.contextHost.info.app.platform).toBe(platform)
+      expect(hosts.current!.contextHost.ui.app.platform).toBe(platform)
     },
   )
 })

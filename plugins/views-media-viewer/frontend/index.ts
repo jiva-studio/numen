@@ -1,5 +1,8 @@
 import { AudioLines } from '@lucide/vue'
-import { definePlugin, getFileStem, type PluginContext } from '@numen/plugin-sdk'
+import { shallowReactive } from 'vue'
+import { definePlugin, getFileStem, type HostServices, type PluginContext } from '@numen/plugin-sdk'
+import { createRecorderTab } from './api/saveRecording'
+import MediaTab from './ui/MediaTab.vue'
 import RecordingTab from './ui/RecordingTab.vue'
 import MediaRecordingTab from './ui/MediaRecordingTab.vue'
 import { bindCommands, bindNotes, bindTexts, refreshRecordings, setTaskHost } from './api/wire'
@@ -14,16 +17,16 @@ export const MEDIA = 'media'
 
 /** What a note's tab holds: the path of the note. */
 interface MediaTabState {
-  readonly path: string
+  path: string
 }
 
-export function activate(context: PluginContext): void {
-  setTaskHost(context.work.tasks)
-  bindTexts(context.vault.texts)
-  bindNotes(context.vault.notes)
-  bindCommands(context.ui.commands)
-  context.events.onVaultChange?.((event) => refreshRecordings(event.paths ?? []))
-  context.register.reader({
+export function activate(plugin: PluginContext, host: HostServices): void {
+  setTaskHost(host.work.tasks)
+  bindTexts(host.vault.texts)
+  bindNotes(host.vault.notes)
+  bindCommands(host.ui.commands)
+  host.events.onVaultChange?.((event) => refreshRecordings(event.paths ?? []))
+  plugin.register.reader({
     id: 'media-viewer',
     component: RecordingTab,
     title: 'Audio Player',
@@ -31,26 +34,31 @@ export function activate(context: PluginContext): void {
     capabilities: ['recording', 'media', 'audio'],
   })
 
-  context.register.tabKind({
+  plugin.register.tabKind({
     kind: RECORDER,
+    open: (folder) => createRecorderTab(folder, host),
     component: MediaRecordingTab,
     title: 'Record Audio',
   })
 
-  context.register.tabKind<MediaTabState>({
+  plugin.register.tabKind<MediaTabState>({
     kind: MEDIA,
-    component: RecordingTab,
-    open: (path) => ({ path }),
+    component: MediaTab,
+    open: (path) => shallowReactive({ path }),
+    navigate: (state, path) => {
+      if (path) state.path = path
+    },
     getTitle: (state) => getFileStem(state.path),
     identity: (path) => path,
     getTarget: (state) => ({ path: state.path, file: state.path, title: getFileStem(state.path) }),
     getOpenTab: (state) => ({ path: state.path }),
   })
 
-  context.register.command({
+  plugin.register.command({
     id: 'recording.create',
-    handler: async () => {
-      await context.tabs.open?.(RECORDER)
+    handler: async (target) => {
+      const folder = target.isFolder ? target.path : target.path.split('/').slice(0, -1).join('/')
+      await host.tabs.open?.(RECORDER, folder)
     },
   })
 }

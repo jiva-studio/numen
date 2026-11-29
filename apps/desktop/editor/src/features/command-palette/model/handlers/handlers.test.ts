@@ -1,7 +1,7 @@
 /** Command execution against a window double: the registry, the commands of the palette, and the settings. */
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createLostConnection } from '@numen/core-client/testing'
-import { ReportedError } from '@numen/core-client'
+import { ReportedError } from '@numen/result'
 import {
   createCommandRegistry,
   type CommandDeps,
@@ -39,7 +39,7 @@ const window = (override: Partial<CommandDeps> = {}) => {
     notes: {
       getTabAt: () => null,
       getPath: (id) => (id === 'member' ? 'physics/Being.md' : id),
-      asking: () => false,
+      isAsking: () => false,
       flushPending: async () => undefined,
       close: () => undefined,
       openFile: () => undefined,
@@ -217,9 +217,8 @@ describe('nothing to carry out', () => {
   it('does nothing at all', async () => {
     const one = window()
 
-    await carry(null, one.on)
-    await carry(createInvocation('constructor', front()), one.on)
-    await carry(createInvocation('', front()), one.on)
+    expect(await carry(null, one.on)).toBe('')
+    expect(await carry(createInvocation('', front()), one.on)).toBe('')
 
     expect(one.actions).toStrictEqual([])
   })
@@ -227,17 +226,31 @@ describe('nothing to carry out', () => {
   it('does nothing and says nothing for a command nothing carries out', async () => {
     const one = window()
 
-    await carry({ ...createInvocation('app:file.open', front()), id: 'nothing' }, one.on)
+    expect(
+      await carry({ ...createInvocation('app:file.open', front()), id: 'nothing' }, one.on),
+    ).toBe('')
 
     expect(one.actions).toStrictEqual([])
     expect(one.calls).toStrictEqual([])
   })
 
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])(
+    'treats %s, a key of every object, as a command nothing carries out',
+    async (id) => {
+      const one = window()
+
+      expect(await carry(createInvocation(id, front()), one.on)).toBe('')
+
+      expect(one.actions).toStrictEqual([])
+      expect(one.calls).toStrictEqual([])
+    },
+  )
+
   it('says what a command could not request of the core, and asks no further', async () => {
     const one = window()
     registry.register('app:file.remove', () => Promise.reject(createLostConnection('gone')))
 
-    await carry(createInvocation('app:file.remove', front()), one.on)
+    expect(await carry(createInvocation('app:file.remove', front()), one.on)).toBe('')
 
     expect(one.notices).toStrictEqual(['Numen is not responding; retrying'])
     expect(one.severities).toStrictEqual(['error'])

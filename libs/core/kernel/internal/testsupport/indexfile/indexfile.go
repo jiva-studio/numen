@@ -9,12 +9,12 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 )
 
-func newMigratedTemplate() *vaultfixture.Template {
-	return vaultfixture.NewTemplate(func(ctx context.Context, path string) error {
-		db, err := index.Open(ctx, path, index.Unsynchronized())
+func newMigratedTemplate() *vaulttest.Template {
+	return vaulttest.NewTemplate(func(ctx context.Context, path string) error {
+		db, err := index.Open(ctx, path, index.DisableSync())
 		if err != nil {
 			return err
 		}
@@ -22,8 +22,8 @@ func newMigratedTemplate() *vaultfixture.Template {
 	})
 }
 
-// Path is a migrated index of the test's own, at a path nothing else uses.
-func Path(tb testing.TB) string {
+// GetPath is a migrated index of the test's own, at a path nothing else uses.
+func GetPath(tb testing.TB) string {
 	tb.Helper()
-	return newMigratedTemplate().Path(tb)
+	return newMigratedTemplate().GetPath(tb)
 }

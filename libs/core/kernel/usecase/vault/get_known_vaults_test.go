@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
@@ -175,24 +175,6 @@ func TestAVaultWhoseFolderHasMissingIsMarkedAndStays(t *testing.T) {
 	}
 	if !recognized[1].IsMissing {
 		t.Error("a folder that has gone was not called missing")
-	}
-}
-
-// A build with no way to open a vault marks no folder missing, since it never
-// checked, and a vault wrongly marked missing reports to the user that their notes have
-// vanished.
-func TestABuildThatCannotOpenAVaultMarksNoFolderMissing(t *testing.T) {
-	t.Parallel()
-	list, _ := twoRows()
-
-	recognized, err := registry.NewGetKnownVaults(list, list, nil).Execute("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, one := range recognized {
-		if one.IsMissing {
-			t.Errorf("%s was called missing by a build that cannot open a vault", one.Vault.ID)
-		}
 	}
 }
 

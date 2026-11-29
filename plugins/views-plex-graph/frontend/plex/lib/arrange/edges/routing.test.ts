@@ -2,17 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from '../arrange'
 import { DEFAULT_OPTIONS, resolveOptions } from '../options'
-import {
-  getLabelPositions,
-  getLabelPlaces,
-  getRise,
-  getShift,
-  LABEL_GAP,
-  MIDDLE,
-  routeEdge,
-  routeEdges,
-  createRouting,
-} from './routing'
+import { getLabelPlaces, getRise, getShift } from './labels'
+import { LABEL_GAP } from './ink'
+import { MIDDLE, getLabelPositions } from './positions'
+import { routeEdge, createRouting } from './routing'
+import { routeEdges } from './routeEdges'
 import { graphs } from '../../../fixtures/graphs'
 import { ARROW_LENGTH, getArrow, getHeading, getLength, createPointOnCurve } from '../../edge'
 import type { PlacedNode } from '../../node'
@@ -541,8 +535,10 @@ describe('the run of a line between two boxes', () => {
 
     expect(routeEdges([{ from: 'a', to: 'b' }], byId, edgeRouting)[0]!.opacity).toBe(1)
     expect(
-      routeEdges([{ from: 'a', to: 'b' }], byId, { routing: edgeRouting, opacity: () => 0.25 })[0]!
-        .opacity,
+      routeEdges([{ from: 'a', to: 'b' }], byId, {
+        routing: edgeRouting,
+        getOpacity: () => 0.25,
+      })[0]!.opacity,
     ).toBe(0.25)
   })
 })

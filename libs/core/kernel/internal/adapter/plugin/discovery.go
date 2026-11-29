@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/storage"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -27,16 +26,15 @@ type cacheRemover interface {
 
 // discoveredPlugins is what a discovery reads and writes of the set of plugins.
 type discoveredPlugins interface {
-	refuseConflicts(discovered []manifest.Discovered, problems []manifestjson.DiscoveryProblem) ([]manifest.Discovered, []manifestjson.DiscoveryProblem)
-	replaceDiscovered(discovered []manifest.Discovered, problems []manifestjson.DiscoveryProblem) []string
+	refuseConflicts(discovered []manifest.DiscoveredPlugin, problems []manifestjson.DiscoveryProblem) ([]manifest.DiscoveredPlugin, []manifestjson.DiscoveryProblem)
+	replaceDiscovered(discovered []manifest.DiscoveredPlugin, problems []manifestjson.DiscoveryProblem) []string
 	isOnDisk(pluginID string) bool
 	isRegistered(pluginID string) bool
 }
 
 // pluginRegistrar adds a plugin to the set.
 type pluginRegistrar interface {
-	put(p manifest.Discovered, sup *lifecycle.Supervisor)
-	addBuiltIn(p manifest.Discovered, serve func(vars map[string]string) (http.Handler, error)) error
+	addBuiltIn(p manifest.DiscoveredPlugin, serve func(vars map[string]string) (http.Handler, error)) error
 }
 
 // scanHold holds the set of plugins against the start of a plugin while a scan of the folders runs.
@@ -136,11 +134,6 @@ func (d *Discovery) retirePlugin(pluginID string) {
 	}
 }
 
-// RegisterPlugin adds a plugin with the supervisor that tracks it, as discovery does for a plugin found on disk.
-func (d *Discovery) RegisterPlugin(p manifest.Discovered, sup *lifecycle.Supervisor) {
-	d.registrar.put(p, sup)
-}
-
 // RegisterBuiltIn registers a plugin linked into this binary from its manifest.json and what
 // makes the handler of its backend. serve is called at each activation with the variables a
 // launched process of the plugin is given: the host variables a process is launched with and the
@@ -154,7 +147,7 @@ func (d *Discovery) RegisterBuiltIn(manifestJSON []byte, serve func(vars map[str
 	if !slices.Contains(parsed.Targets, d.target) {
 		return fmt.Errorf("register built-in plugin %s: %w: %s", parsed.ID, errNotForTarget, d.target)
 	}
-	if err := d.registrar.addBuiltIn(manifest.Discovered{Dir: "", Manifest: parsed}, serve); err != nil {
+	if err := d.registrar.addBuiltIn(manifest.DiscoveredPlugin{Dir: "", Manifest: parsed}, serve); err != nil {
 		return fmt.Errorf("register built-in plugin %s: %w", parsed.ID, err)
 	}
 	return nil

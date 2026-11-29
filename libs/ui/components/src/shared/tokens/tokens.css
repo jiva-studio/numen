@@ -29,6 +29,17 @@
   --numen-relation-sibling: light-dark(#8a5a86, #c99bd4);
   --numen-relation-reference: light-dark(#2a7f7a, #6fc7bf);
 
+  /* Eight hues to tell labels apart, each readable on a row of a list and on the
+     ground of a map: red, orange, yellow, green, teal, blue, violet, pink. */
+  --numen-tag-1: light-dark(#c92a2a, #ff8787);
+  --numen-tag-2: light-dark(#d9480f, #ffa94d);
+  --numen-tag-3: light-dark(#a67c00, #ffd43b);
+  --numen-tag-4: light-dark(#2f9e44, #69db7c);
+  --numen-tag-5: light-dark(#0c8599, #3bc9db);
+  --numen-tag-6: light-dark(#1971c2, #74c0fc);
+  --numen-tag-7: light-dark(#6741d9, #b197fc);
+  --numen-tag-8: light-dark(#c2255c, #faa2c1);
+
   --numen-edge: light-dark(#d8ccb8, #423a31);
 
   --numen-edge-label: light-dark(#8a7f70, #a1968a);
@@ -104,6 +115,18 @@
   font-size: calc(16px * var(--numen-interface-scale));
 }
 
+/* The window chrome: the title bar, the status bar and the widgets in their slots keep their size at every
+   interface scale and text scale, so they are set in these lengths. The popups they open follow the
+   interface scale. How the rule tells them apart is in docs/typography.md. */
+:where(:root) {
+  --numen-chrome-unit: 16px;
+  --numen-chrome-text-1: 10px;
+  --numen-chrome-text-2: 13px;
+  --numen-chrome-inset: 8px;
+  --numen-chrome-radius: 6px;
+  --numen-chrome-radius-tight: 3px;
+}
+
 :where(:root) {
   --numen-font-sans:
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
@@ -144,6 +167,11 @@
 
   /* The air at the edge of a box, between its contents and the line round it. */
   --numen-box-air: 0.625rem;
+
+  /* The padding of a card of rows: the inset above the first row and below the last, and the
+     inset of the text and the dividers from the sides. */
+  --numen-card-inset: 0.25rem;
+  --numen-card-pad: 1rem;
 
   /* The corner of a box drawn in the page: a button, an item in a list, a
      block of code, the tab a gesture would drop where it is held. */
@@ -209,6 +237,13 @@
   --numen-prose-size: calc(0.875rem * var(--numen-text-scale));
 }
 
+/* The editor settings of a window replace these on `:root`. They are absolute,
+   and neither multiplier reaches them. */
+:where(:root) {
+  --numen-editor-font-size: 14px;
+  --numen-editor-line-height: 1.6;
+}
+
 /*
  * What follows neither. A line is one line whatever it separates, and a time
  * is not a length.
@@ -228,6 +263,7 @@
   --numen-wait-shimmer: 1600ms;
   --numen-wait-spin: 800ms;
   --numen-wait-dots: 1200ms;
+  --numen-wait-tooltip: 500ms;
   /* A pointer answers now; it is not waiting on a navigation. */
   --numen-motion-hover: 110ms;
   --numen-easing: cubic-bezier(0.32, 0.72, 0, 1);

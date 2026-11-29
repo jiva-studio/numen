@@ -2,7 +2,8 @@
  * The draft of the connection the link inspector edits, and the rows it shows for it. Each
  * function returns a new draft; which roles the two records carry is the core's to decide.
  */
-import type { Connection, ConnectionRole, ConnectionSide } from '@numen/plugin-sdk'
+import type { Connection, ConnectionSide } from '@numen/plugin-sdk'
+import { NEW_LINK_ROLE } from './newLinkRole'
 
 /** Which of the two records of a connection: the one the first note writes, or the second. */
 export type SideKey = 'first' | 'second'
@@ -19,9 +20,6 @@ export interface ConnectionRow {
   readonly side: ConnectionSide
   readonly direction: LinkDirection
 }
-
-/** The role a connection takes when a record is added to one that has none. */
-export const NEW_LINK_ROLE: ConnectionRole = 'jump'
 
 const BLANK_SIDE: ConnectionSide = { label: '', marker: null, reason: '' }
 
@@ -83,7 +81,7 @@ export function getNextDirection(
  * gains or loses its own arrow, so none of them moves. A draft without that record is returned
  * as it is.
  */
-export function cycleDirection(draft: Connection, key: SideKey): Connection {
+export function rotateDirection(draft: Connection, key: SideKey): Connection {
   const rows = getRows(draft)
   const row = rows.length > 1 ? rows.find((candidate) => candidate.key === key) : rows[0]
   if (!row) return draft
@@ -120,7 +118,7 @@ export function addReverseSide(draft: Connection): Connection {
 }
 
 /** The draft without the record of one note. */
-export const removeSide = (draft: Connection, key: SideKey): Connection =>
+export const deleteConnectionSide = (draft: Connection, key: SideKey): Connection =>
   withSide(draft, key, null)
 
 /** The draft with the label of one record replaced. A note that writes no record has no label. */

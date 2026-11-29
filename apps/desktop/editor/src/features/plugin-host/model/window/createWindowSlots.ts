@@ -4,10 +4,14 @@
  * the commands of the plugins read.
  */
 import {
+  NO_SLOTS,
   getWhenValues as buildWhenValues,
   type CommandTarget,
   type HandlerDeclaration,
-  type PluginHostDeps,
+  type HostCommands,
+  type DeclaredSlotPoint,
+  type HostSlots,
+  type SlotLayout,
   type WhenReader,
   type WhenSettings,
   type WhenValues,
@@ -23,6 +27,7 @@ export interface WindowSlotsDeps {
     readonly commands: Readonly<Ref<readonly DeclaredCommand[] | undefined>>
     readonly contributions: {
       readonly handlers: Readonly<Ref<readonly HandlerDeclaration[] | undefined>>
+      readonly slotPoints: Readonly<Ref<readonly DeclaredSlotPoint[] | undefined>>
     }
     readonly whenContext: {
       readonly getContentTypes: () => Readonly<Record<string, string>>
@@ -31,21 +36,27 @@ export interface WindowSlotsDeps {
     }
   }
   readonly facts: WindowFactsSource
+  readonly getSlotLayout?: (pluginId: string) => SlotLayout | undefined
   readonly writeIssue: (pluginId: string, message: string, severity: 'warning' | 'error') => void
 }
 
-type WindowHostDeps = Required<
-  Pick<
-    PluginHostDeps,
-    | 'getSlotEntries'
-    | 'createSlotCommandFinder'
-    | 'reportSlotIssue'
-    | 'getSlotWhenValues'
-    | 'getWindowValues'
-    | 'getContentTypes'
-    | 'whenReader'
+/** What the host reads of the slots of the window, and of the when values of its commands. */
+interface WindowSlotParts {
+  readonly slots: Required<
+    Pick<
+      HostSlots,
+      | 'getSlotEntries'
+      | 'getSlotPoints'
+      | 'createSlotCommandFinder'
+      | 'reportSlotIssue'
+      | 'getSlotWhenValues'
+      | 'getSlotLayout'
+    >
   >
->
+  readonly commands: Required<
+    Pick<HostCommands, 'getWindowValues' | 'getContentTypes' | 'whenReader'>
+  >
+}
 
 export function createWindowSlots(deps: WindowSlotsDeps) {
   const { whenContext } = deps.declaredCommands
@@ -61,7 +72,7 @@ export function createWindowSlots(deps: WindowSlotsDeps) {
       note: { type: target?.noteType, properties: target?.properties },
       contentTypes: whenContext.getContentTypes(),
     })
-  const createFinder: WindowHostDeps['createSlotCommandFinder'] = (own) =>
+  const createFinder: WindowSlotParts['slots']['createSlotCommandFinder'] = (own) =>
     createSlotCommandFinder({
       getWhenValues,
       whenReader: whenContext.whenReader,
@@ -76,14 +87,20 @@ export function createWindowSlots(deps: WindowSlotsDeps) {
         ) ??
           false),
     })
-  const hostDeps: WindowHostDeps = {
-    getSlotEntries: () => readSlotEntries(deps.declaredCommands.slots.value),
-    createSlotCommandFinder: createFinder,
-    reportSlotIssue: deps.writeIssue,
-    getSlotWhenValues: getWhenValues,
-    getWindowValues,
-    getContentTypes: whenContext.getContentTypes,
-    whenReader: whenContext.whenReader,
+  const hostDeps: WindowSlotParts = {
+    slots: {
+      getSlotEntries: () => readSlotEntries(deps.declaredCommands.slots.value),
+      getSlotPoints: () => deps.declaredCommands.contributions.slotPoints.value,
+      getSlotLayout: deps.getSlotLayout ?? NO_SLOTS.getSlotLayout,
+      createSlotCommandFinder: createFinder,
+      reportSlotIssue: deps.writeIssue,
+      getSlotWhenValues: getWhenValues,
+    },
+    commands: {
+      getWindowValues,
+      getContentTypes: whenContext.getContentTypes,
+      whenReader: whenContext.whenReader,
+    },
   }
   return { hostDeps }
 }

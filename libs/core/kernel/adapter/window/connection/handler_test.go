@@ -9,15 +9,16 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/connectiontest"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	connections "github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/rowoptions"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/connectiontest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -92,7 +93,7 @@ func (u fixedUses) RemoveRows(string) error { return nil }
 
 func (u fixedUses) Refresh(context.Context, string) error { return nil }
 
-func (u fixedUses) ListGrants() []connection.Grant { return nil }
+func (u fixedUses) ListPlugins() []plugin.Info { return nil }
 
 func newHandler(keys *memoryKeys) *Handler { return newHandlerWithUses(keys, fixedUses{}) }
 
@@ -110,13 +111,16 @@ func getTypes() fixedTypes {
 	}}}
 }
 
-func newHandlerWithUses(keys *memoryKeys, uses connectionport.Uses) *Handler {
+func newHandlerWithUses(keys *memoryKeys, uses connections.Uses) *Handler {
 	return newHandlerOver(keys, uses, &modelList{})
 }
 
-func newHandlerOver(keys *memoryKeys, uses connectionport.Uses, provider *modelList) *Handler {
+func newHandlerOver(keys *memoryKeys, uses connections.Uses, provider *modelList) *Handler {
 	next := 0
-	return NewHandler(useCasesOf(connectiontest.New(&memoryRepository{}, getTypes(), keys, uses, func() (string, error) {
+	return NewHandler(useCasesOf(connectiontest.New(connectiontest.Parts{
+		Repository: &memoryRepository{}, Types: getTypes(), Keys: keys, Uses: uses,
+		Detected: testsupport.NoDetection{}, Titles: none.OperationTitles{},
+	}, func() (string, error) {
 		next++
 		return "c0000000" + string(rune('0'+next)), nil
 	}), provider))
@@ -125,9 +129,9 @@ func newHandlerOver(keys *memoryKeys, uses connectionport.Uses, provider *modelL
 func useCasesOf(all *connectiontest.Connections, source connectionport.ProviderSource) UseCases {
 	return UseCases{
 		Edits: Edits{Create: all.Create, Update: all.Update, Delete: all.Delete},
-		Reads: Reads{List: all.List, ListTypes: all.ListTypes, RowOptions: rowoptions.NewOptions(rowoptions.Deps{
+		Reads: Reads{List: all.List, ListTypes: all.ListTypes, RowOptions: connections.NewOptions(connections.OptionsDeps{
 			Resolve: all.Resolve.Execute, ReadSecrets: all.ReadSecrets.Execute, Source: source, Running: notRunning{},
-			Lists:  rowoptions.NewLists(&memoryLists{byPlugin: map[string][]connection.OptionList{}}, sameConfig{}),
+			Lists:  connections.NewLists(&memoryLists{byPlugin: map[string][]connection.OptionList{}}, sameConfig{}),
 			Grants: func(string) (string, bool, error) { return "", false, nil },
 		})},
 	}
@@ -267,7 +271,7 @@ func TestCreateProviderConnectionReturnsTheConnectionWithoutTheSecret(t *testing
 	}
 
 	one := response.Msg.GetConnection()
-	if response.Msg.GetError() != v1.ProviderConnectionErrorCode_PROVIDER_CONNECTION_ERROR_CODE_UNSPECIFIED {
+	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("error = %v: %s", response.Msg.GetError(), response.Msg.GetDetail())
 	}
 	if one.GetName() != "OpenRouter" || one.GetRevision() != 1 || !one.GetIsTypeAvailable() || !one.GetIsComplete() {
@@ -303,26 +307,26 @@ func TestAServedFailureIsAnErrorCodeAndNotAStatus(t *testing.T) {
 	id := created.Msg.GetConnection().GetId()
 
 	taken, err := handler.CreateProviderConnection(t.Context(), createRequest("work"))
-	if err != nil || taken.Msg.GetError() != v1.ProviderConnectionErrorCode_PROVIDER_CONNECTION_ERROR_CODE_NAME_TAKEN || taken.Msg.GetConnection() != nil {
+	if err != nil || taken.Msg.GetError() != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS || taken.Msg.GetConnection() != nil {
 		t.Errorf("create: response = %v, err = %v", taken.Msg, err)
 	}
 	stale, err := handler.UpdateProviderConnection(t.Context(), connect.NewRequest(&v1.UpdateProviderConnectionRequest{Id: id, Revision: 7, Name: "Home"}))
-	if err != nil || stale.Msg.GetError() != v1.ProviderConnectionErrorCode_PROVIDER_CONNECTION_ERROR_CODE_STALE_REVISION {
+	if err != nil || stale.Msg.GetError() != v1.ErrorCode_ERROR_CODE_CONFLICT {
 		t.Errorf("update: response = %v, err = %v", stale.Msg, err)
 	}
 	missing, err := handler.DeleteProviderConnection(t.Context(), connect.NewRequest(&v1.DeleteProviderConnectionRequest{Id: "c0000000f"}))
-	if err != nil || missing.Msg.GetError() != v1.ProviderConnectionErrorCode_PROVIDER_CONNECTION_ERROR_CODE_NOT_FOUND {
+	if err != nil || missing.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 		t.Errorf("delete: response = %v, err = %v", missing.Msg, err)
 	}
 	invalid, err := handler.CreateProviderConnection(t.Context(), connect.NewRequest(&v1.CreateProviderConnectionRequest{
 		TypeId: "md.numen.connections.llm/openrouter", Fields: map[string]*structpb.Value{"nope": structpb.NewStringValue("x")},
 		Secrets: map[string]string{"apiKey": "k"},
 	}))
-	if err != nil || invalid.Msg.GetError() != v1.ProviderConnectionErrorCode_PROVIDER_CONNECTION_ERROR_CODE_INVALID_FIELD || invalid.Msg.GetDetail() != `the type has no field "nope"` {
+	if err != nil || invalid.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INVALID || invalid.Msg.GetDetail() != `the type has no field "nope"` {
 		t.Errorf("invalid: response = %v, err = %v", invalid.Msg, err)
 	}
 	unavailable, err := handler.CreateProviderConnection(t.Context(), connect.NewRequest(&v1.CreateProviderConnectionRequest{TypeId: "gone.plugin/x"}))
-	if err != nil || unavailable.Msg.GetError() != v1.ProviderConnectionErrorCode_PROVIDER_CONNECTION_ERROR_CODE_TYPE_UNAVAILABLE {
+	if err != nil || unavailable.Msg.GetError() != v1.ErrorCode_ERROR_CODE_TYPE_UNAVAILABLE {
 		t.Errorf("unavailable: response = %v, err = %v", unavailable.Msg, err)
 	}
 }
@@ -333,7 +337,7 @@ func TestAKeyStoreFailureIsAnErrorCode(t *testing.T) {
 
 	response, err := newHandler(keys).CreateProviderConnection(t.Context(), createRequest(""))
 
-	if err != nil || response.Msg.GetError() != v1.ProviderConnectionErrorCode_PROVIDER_CONNECTION_ERROR_CODE_KEY_STORE_FAILED {
+	if err != nil || response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED {
 		t.Errorf("response = %v, err = %v", response.Msg, err)
 	}
 }
@@ -362,7 +366,7 @@ func TestDeleteProviderConnectionRemovesTheConnection(t *testing.T) {
 	created := mustCreate(t, handler)
 
 	response, err := handler.DeleteProviderConnection(t.Context(), connect.NewRequest(&v1.DeleteProviderConnectionRequest{Id: created.Msg.GetConnection().GetId()}))
-	if err != nil || response.Msg.GetError() != v1.ProviderConnectionErrorCode_PROVIDER_CONNECTION_ERROR_CODE_UNSPECIFIED {
+	if err != nil || response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("response = %v, err = %v", response.Msg, err)
 	}
 
@@ -429,7 +433,7 @@ func TestListRowOptionsAsksTheProviderOfTheConnectionWithTheRowSoFar(t *testing.
 		t.Fatal(err)
 	}
 	got := response.Msg.GetOptions()
-	if response.Msg.GetError() != v1.ProviderConnectionErrorCode_PROVIDER_CONNECTION_ERROR_CODE_UNSPECIFIED || len(got) != 2 ||
+	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || len(got) != 2 ||
 		got[0].GetValue() != "google/gemini-2.5-flash" || got[0].GetTitle() != "Gemini 2.5 Flash" || got[0].GetGroup() != "Google" {
 		t.Errorf("response = %v", response.Msg)
 	}
@@ -443,7 +447,7 @@ func TestListRowOptionsOfAFieldWithNoOptionsIsAnInvalidField(t *testing.T) {
 		ConnectionId: created.Msg.GetConnection().GetId(), Field: "temperature",
 	}))
 
-	if err != nil || response.Msg.GetError() != v1.ProviderConnectionErrorCode_PROVIDER_CONNECTION_ERROR_CODE_INVALID_FIELD {
+	if err != nil || response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INVALID {
 		t.Errorf("response = %v, %v", response, err)
 	}
 }
@@ -451,7 +455,7 @@ func TestListRowOptionsOfAFieldWithNoOptionsIsAnInvalidField(t *testing.T) {
 func TestListRowOptionsOfAConnectionThatIsNotInTheListIsNotFound(t *testing.T) {
 	response, err := newHandler(newKeys()).ListRowOptions(t.Context(), connect.NewRequest(&v1.ListRowOptionsRequest{ConnectionId: "c0000dead", Field: "model"}))
 
-	if err != nil || response.Msg.GetError() != v1.ProviderConnectionErrorCode_PROVIDER_CONNECTION_ERROR_CODE_NOT_FOUND {
+	if err != nil || response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 		t.Errorf("response = %v, %v", response, err)
 	}
 }
@@ -463,7 +467,7 @@ func (t fixedTitles) ListOperationTitles() []manifest.Operation { return t }
 
 func TestListProviderConnectionTypesReturnsTheTitlesOfTheOperations(t *testing.T) {
 	handler := newHandler(newKeys())
-	deps := connections.NewDeps(&memoryRepository{}, getTypes(), newKeys(), fixedUses{})
+	deps := connections.NewDeps(&memoryRepository{}, getTypes(), newKeys(), fixedUses{}, testsupport.NoDetection{})
 	handler.connections.ListTypes = connections.NewListTypes(deps, fixedTitles{
 		{Name: "llm.complete", Title: "complete text"}, {Name: "acp.task", Title: "run agent tasks"},
 	})
@@ -494,7 +498,10 @@ func TestListProviderConnectionsMarksADetectedConnection(t *testing.T) {
 	types := append(getTypes(), connection.Type{PluginID: "org.example.agents", PluginName: "Kite agent", IsAvailable: true, Declaration: manifest.ConnectionType{
 		ID: "kite", Title: "Kite", Operations: []string{"acp.task", connection.OperationDetected},
 	}})
-	handler := NewHandler(useCasesOf(connectiontest.NewWithDetection(&memoryRepository{}, types, newKeys(), fixedUses{}, kiteDetected{}, func() (string, error) {
+	handler := NewHandler(useCasesOf(connectiontest.New(connectiontest.Parts{
+		Repository: &memoryRepository{}, Types: types, Keys: newKeys(), Uses: fixedUses{},
+		Detected: kiteDetected{}, Titles: none.OperationTitles{},
+	}, func() (string, error) {
 		return "c00000001", nil
 	}), &modelList{}))
 	if _, err := handler.CreateProviderConnection(t.Context(), createRequest("Work")); err != nil {

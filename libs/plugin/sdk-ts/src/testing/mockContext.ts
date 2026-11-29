@@ -3,6 +3,7 @@ import type {
   CommandNote,
   CommandRegistration,
   Disposable,
+  HostServices,
   PluginContext,
   PluginEvents,
   PluginRegistrations,
@@ -11,26 +12,32 @@ import type {
   PluginVault,
   PluginWork,
   ReaderRegistration,
+  EditorSettings,
   SettingsViewRegistration,
   SlotViewRegistration,
   TabKindRegistration,
   FileSelectEvent,
   JsonValue,
   VaultChangeEvent,
+  OpenExternalErrorCode,
 } from '../types'
 import type { BufferHost } from '../buffers'
 import type { NoticeHost } from '../notices'
+import type { DialogHost } from '../dialogs'
+import type { PickerHost } from '../picker'
 import type { VaultTexts } from '../texts'
 import type { VaultFiles, VaultNotes, VaultRelations, WorkspaceHost } from '../workspace'
-import { asFailure, asValue, type Result } from '../result'
+import { asFailure, asValue, type Failure, type Result } from '@numen/result'
+import { isWebAddress } from '../webAddress'
 import type { MountedView, ViewCapability, ViewContexts, ViewRegistration } from '../views'
-import type { Caught } from '../errors'
 import type { DropRegistration } from '../drops'
+import type { EditorExtensionRegistration } from '../editorExtensions'
 import { createMockNoticeHost } from './mockNotices'
 import {
   createMockBackgroundTaskHost,
   createMockCommandsHost,
   createMockHealthHost,
+  createMockLogHost,
   createMockProcessHost,
   createMockSlotHost,
   createMockVaultsHost,
@@ -38,6 +45,7 @@ import {
   type MockBackgroundTaskHost,
   type MockCommandsHost,
   type MockHealthHost,
+  type MockLogHost,
   type MockProcessHost,
   type MockSlotHost,
   type MockVaultsHost,
@@ -53,7 +61,7 @@ export interface MockMountedView {
   focusCount: number
 }
 
-// MockPluginUi is the window part of a mock context, with the hosts a test sets and reads back.
+// MockPluginUi is the window part of mock host services, with the hosts a test sets and reads back.
 export interface MockPluginUi extends PluginUi {
   readonly commands: MockCommandsHost
   readonly slots: MockSlotHost
@@ -67,14 +75,25 @@ export interface MockPluginVault extends PluginVault {
 export interface MockPluginWork extends PluginWork {
   readonly backgroundTasks: MockBackgroundTaskHost
   readonly processes: MockProcessHost
+  readonly logs: MockLogHost
 }
 
-// MockContextInit is what a test gives a mock context: the services it hands the plugin and the settings it starts with.
-export interface MockContextInit {
+// MockPluginContextInit is what a test gives a mock plugin context: who the plugin is and the
+// settings and licenses it starts with.
+export interface MockPluginContextInit {
   readonly pluginId?: string
   readonly target?: string
   readonly app?: AppInfo
   readonly initialSettings?: Record<string, JsonValue>
+  readonly initialEditorSettings?: EditorSettings
+  readonly initialLicenses?: Record<
+    string,
+    boolean | { readonly isActive: boolean; readonly key?: string | undefined }
+  >
+}
+
+// MockHostServicesInit is the services a test hands the plugin through mock host services.
+export interface MockHostServicesInit {
   readonly workspace?: WorkspaceHost
   readonly notes?: VaultNotes
   readonly relations?: VaultRelations
@@ -82,6 +101,8 @@ export interface MockContextInit {
   readonly buffers?: BufferHost
   readonly texts?: VaultTexts
   readonly notices?: NoticeHost
+  readonly picker?: PickerHost
+  readonly dialogs?: DialogHost
   readonly openTab?: PluginTabs['open']
   readonly navigateTab?: PluginTabs['navigate']
   readonly closeTab?: PluginTabs['close']
@@ -89,9 +110,6 @@ export interface MockContextInit {
 
 // MockPluginContext extends PluginContext with inspection and simulation methods.
 export interface MockPluginContext extends PluginContext {
-  readonly ui: MockPluginUi
-  readonly vault: MockPluginVault
-  readonly work: MockPluginWork
   readonly health: MockHealthHost
   getRegisteredReaders(): ReaderRegistration[]
   getRegisteredSettingsViews(): SettingsViewRegistration[]
@@ -101,7 +119,7 @@ export interface MockPluginContext extends PluginContext {
   getRegisteredCommands(): CommandRegistration[]
   getRegisteredViews(): ViewRegistration[]
   getRegisteredDropHandlers(): DropRegistration[]
-  getMountedViews(): MockMountedView[]
+  getRegisteredEditorExtensions(): EditorExtensionRegistration[]
   triggerCommand(
     commandId: string,
     note?: CommandNote,
@@ -109,6 +127,17 @@ export interface MockPluginContext extends PluginContext {
     values?: Readonly<Record<string, string>>,
   ): Promise<void>
   setSetting(key: string, value: JsonValue): void
+  setEditorSettings(settings: EditorSettings): void
+  setLicense(licenseId: string, isActive: boolean, key?: string): void
+  dispose(): void
+}
+
+// MockHostServices extends HostServices with the hosts a test sets and reads back.
+export interface MockHostServices extends HostServices {
+  readonly ui: MockPluginUi
+  readonly vault: MockPluginVault
+  readonly work: MockPluginWork
+  getMountedViews(): MockMountedView[]
   dispose(): void
 }
 
@@ -139,7 +168,7 @@ function addSetListener<T>(listeners: Set<T>, handler: T, subscriptions: Disposa
 }
 
 function notifyListener<T>(listener: (event: T) => void | Promise<void>, event: T): void {
-  Promise.resolve(listener(event)).catch((error: Caught) => {
+  Promise.resolve(listener(event)).catch((error: unknown) => {
     queueMicrotask(() => {
       throw error
     })
@@ -157,15 +186,6 @@ const EMPTY_NOTE: CommandNote = {
   tab: '',
 }
 
-function isWebAddress(url: string): boolean {
-  try {
-    const { protocol } = new URL(url)
-    return protocol === 'http:' || protocol === 'https:'
-  } catch {
-    return false
-  }
-}
-
 function pickDefinedParts<T extends object>(parts: { [K in keyof T]: T[K] | undefined }): T {
   const picked: Partial<T> = {}
   for (const key of Object.keys(parts) as (keyof T)[]) {
@@ -175,8 +195,8 @@ function pickDefinedParts<T extends object>(parts: { [K in keyof T]: T[K] | unde
   return picked as T
 }
 
-// createMockPluginContext builds a controllable context for unit tests.
-export function createMockPluginContext(initialValues?: MockContextInit): MockPluginContext {
+// createMockPluginContext builds a controllable plugin context for unit tests.
+export function createMockPluginContext(initialValues?: MockPluginContextInit): MockPluginContext {
   const init = initialValues ?? {}
   const readers: ReaderRegistration[] = []
   const settingsViews: SettingsViewRegistration[] = []
@@ -186,12 +206,18 @@ export function createMockPluginContext(initialValues?: MockContextInit): MockPl
   const commands: CommandRegistration[] = []
   const views: ViewRegistration[] = []
   const drops: DropRegistration[] = []
-  const mounted: MockMountedView[] = []
+  const editorExtensions: EditorExtensionRegistration[] = []
   const settings = new Map<string, JsonValue>(Object.entries(init.initialSettings ?? {}))
   const settingListeners = new Map<string, Set<(val: JsonValue) => void>>()
-  const vaultListeners = new Set<(event: VaultChangeEvent) => void | Promise<void>>()
-  const fileSelectListeners = new Set<(event: FileSelectEvent) => void | Promise<void>>()
+  const licenses = new Map<string, { isActive: boolean; key?: string | undefined }>(
+    Object.entries(init.initialLicenses ?? {}).map(([id, entry]) =>
+      typeof entry === 'boolean' ? [id, { isActive: entry }] : [id, { ...entry }],
+    ),
+  )
+  const licenseListeners = new Map<string, Set<(isActive: boolean) => void>>()
   const subscriptions: Disposable[] = []
+  let editorSettings: EditorSettings | undefined = init.initialEditorSettings
+  const editorListeners = new Set<(settings: EditorSettings) => void>()
 
   const register: PluginRegistrations = {
     reader: (registration) => registerInList(readers, registration, subscriptions),
@@ -201,30 +227,9 @@ export function createMockPluginContext(initialValues?: MockContextInit): MockPl
       registerInList(tabKinds, registration, subscriptions),
     command: (registration) => registerInList(commands, registration, subscriptions),
     dropHandler: (registration) => registerInList(drops, registration, subscriptions),
+    editorExtension: (registration) =>
+      registerInList(editorExtensions, registration, subscriptions),
     view: (registration) => registerInList(views, registration, subscriptions),
-  }
-
-  const mountView = <C extends ViewCapability>(
-    capability: C,
-    element: HTMLElement,
-    viewContext: ViewContexts[C],
-  ): MountedView => {
-    const view: MockMountedView = {
-      capability,
-      element,
-      context: viewContext,
-      isDisposed: false,
-      focusCount: 0,
-    }
-    mounted.push(view)
-    return {
-      focus: () => {
-        view.focusCount++
-      },
-      dispose: () => {
-        view.isDisposed = true
-      },
-    }
   }
 
   const getSettingValue = <T extends JsonValue = JsonValue>(key: string): T | undefined =>
@@ -242,66 +247,42 @@ export function createMockPluginContext(initialValues?: MockContextInit): MockPl
     return addSetListener(listeners, handler as (val: JsonValue) => void, subscriptions)
   }
 
-  const events: PluginEvents = {
-    onVaultChange: (handler) => addSetListener(vaultListeners, handler, subscriptions),
-    onFileSelect: (handler) => addSetListener(fileSelectListeners, handler, subscriptions),
-    emitVaultChange: (event) => {
-      for (const listener of vaultListeners) notifyListener(listener, event)
-    },
-    emitFileSelect: (event) => {
-      for (const listener of fileSelectListeners) notifyListener(listener, event)
-    },
+  const onLicenseChange = (licenseId: string, handler: (isActive: boolean) => void): Disposable => {
+    let listeners = licenseListeners.get(licenseId)
+    if (!listeners) {
+      listeners = new Set()
+      licenseListeners.set(licenseId, listeners)
+    }
+    return addSetListener(listeners, handler, subscriptions)
   }
 
-  const tabs: PluginTabs = {
-    open: (kind, path) => {
-      if (init.openTab) return init.openTab(kind, path)
-      return Promise.resolve(`${kind}:${path ?? ''}`)
-    },
-    navigate: (kind, path) => {
-      if (init.navigateTab) return init.navigateTab(kind, path)
-      return Promise.resolve(`${kind}:${path}`)
-    },
-    close: init.closeTab ?? (() => undefined),
-  }
-
-  const context: MockPluginContext = {
-    plugin: {
+  return {
+    identity: {
       id: init.pluginId ?? 'test.plugin',
       target: init.target ?? 'desktop.editor',
       subscriptions,
       app: init.app ?? DEFAULT_APP,
-      openExternal(url: string): Promise<Result<null>> {
-        if (!isWebAddress(url)) return Promise.resolve(asFailure(`not a web address: ${url}`))
+      openExternal(url: string): Promise<Result<null, Failure<OpenExternalErrorCode>>> {
+        if (!isWebAddress(url)) {
+          return Promise.resolve(
+            asFailure({ error: 'notWebAddress', message: `not a web address: ${url}` }),
+          )
+        }
         openedAddresses.push(url)
         return Promise.resolve(asValue(null))
       },
     },
     register,
-    settings: { get: getSettingValue, onChange: onSettingChange },
-    events,
-    tabs,
-    vault: {
-      ...pickDefinedParts<Omit<PluginVault, 'vaults'>>({
-        notes: init.notes,
-        relations: init.relations,
-        files: init.files,
-        texts: init.texts,
-        buffers: init.buffers,
-      }),
-      vaults: createMockVaultsHost(),
+    settings: {
+      get: getSettingValue,
+      onChange: onSettingChange,
+      getEditor: () => editorSettings,
+      onEditorChange: (handler) => addSetListener(editorListeners, handler, subscriptions),
     },
-    ui: {
-      ...pickDefinedParts<Pick<PluginUi, 'workspace'>>({ workspace: init.workspace }),
-      notices: init.notices ?? createMockNoticeHost(),
-      commands: createMockCommandsHost(),
-      slots: createMockSlotHost(),
-      window: createMockWindowHost(),
-      mountView,
-    },
-    work: {
-      backgroundTasks: createMockBackgroundTaskHost(),
-      processes: createMockProcessHost(),
+    licenses: {
+      has: (licenseId) => licenses.get(licenseId)?.isActive ?? false,
+      getKey: (licenseId) => licenses.get(licenseId)?.key,
+      onChange: onLicenseChange,
     },
     health: createMockHealthHost(),
 
@@ -311,6 +292,24 @@ export function createMockPluginContext(initialValues?: MockContextInit): MockPl
       if (listeners) {
         for (const listener of listeners) {
           listener(value)
+        }
+      }
+    },
+
+    setEditorSettings(next: EditorSettings): void {
+      editorSettings = next
+      for (const listener of editorListeners) listener(next)
+    },
+
+    setLicense(licenseId: string, isActive: boolean, key?: string): void {
+      const previous = licenses.get(licenseId)?.isActive ?? false
+      licenses.set(licenseId, { isActive, key })
+      if (previous !== isActive) {
+        const listeners = licenseListeners.get(licenseId)
+        if (listeners) {
+          for (const listener of listeners) {
+            listener(isActive)
+          }
         }
       }
     },
@@ -347,8 +346,8 @@ export function createMockPluginContext(initialValues?: MockContextInit): MockPl
       return [...drops]
     },
 
-    getMountedViews(): MockMountedView[] {
-      return [...mounted]
+    getRegisteredEditorExtensions(): EditorExtensionRegistration[] {
+      return [...editorExtensions]
     },
 
     async triggerCommand(
@@ -369,11 +368,115 @@ export function createMockPluginContext(initialValues?: MockContextInit): MockPl
         const d = subscriptions.pop()
         d?.dispose()
       }
-      vaultListeners.clear()
-      fileSelectListeners.clear()
       settingListeners.clear()
+      licenseListeners.clear()
+      editorListeners.clear()
+    },
+  }
+}
+
+function createMockMountView(mounted: MockMountedView[]): PluginUi['mountView'] {
+  return <C extends ViewCapability>(
+    capability: C,
+    element: HTMLElement,
+    viewContext: ViewContexts[C],
+  ): MountedView => {
+    const view: MockMountedView = {
+      capability,
+      element,
+      context: viewContext,
+      isDisposed: false,
+      focusCount: 0,
+    }
+    mounted.push(view)
+    return {
+      focus: () => {
+        view.focusCount++
+      },
+      dispose: () => {
+        view.isDisposed = true
+      },
+    }
+  }
+}
+
+function createMockTabs(init: MockHostServicesInit): PluginTabs {
+  return {
+    open: (kind, path) => {
+      if (init.openTab) return init.openTab(kind, path)
+      return Promise.resolve(`${kind}:${path ?? ''}`)
+    },
+    navigate: (kind, path) => {
+      if (init.navigateTab) return init.navigateTab(kind, path)
+      return Promise.resolve(`${kind}:${path}`)
+    },
+    close: init.closeTab ?? (() => undefined),
+  }
+}
+
+// createMockHostServices builds controllable host services for unit tests, apart from any plugin
+// context.
+export function createMockHostServices(initialValues?: MockHostServicesInit): MockHostServices {
+  const init = initialValues ?? {}
+  const mounted: MockMountedView[] = []
+  const vaultListeners = new Set<(event: VaultChangeEvent) => void | Promise<void>>()
+  const fileSelectListeners = new Set<(event: FileSelectEvent) => void | Promise<void>>()
+  const subscriptions: Disposable[] = []
+
+  const events: PluginEvents = {
+    onVaultChange: (handler) => addSetListener(vaultListeners, handler, subscriptions),
+    onFileSelect: (handler) => addSetListener(fileSelectListeners, handler, subscriptions),
+    emitVaultChange: (event) => {
+      for (const listener of vaultListeners) notifyListener(listener, event)
+    },
+    emitFileSelect: (event) => {
+      for (const listener of fileSelectListeners) notifyListener(listener, event)
     },
   }
 
-  return context
+  return {
+    vault: {
+      ...pickDefinedParts<Omit<PluginVault, 'vaults'>>({
+        notes: init.notes,
+        relations: init.relations,
+        files: init.files,
+        texts: init.texts,
+        buffers: init.buffers,
+      }),
+      vaults: createMockVaultsHost(),
+    },
+    tabs: createMockTabs(init),
+    ui: {
+      ...pickDefinedParts<Pick<PluginUi, 'workspace' | 'picker' | 'dialogs'>>({
+        workspace: init.workspace,
+        picker: init.picker,
+        dialogs: init.dialogs,
+      }),
+      notices: init.notices ?? createMockNoticeHost(),
+      commands: createMockCommandsHost(),
+      slots: createMockSlotHost(),
+      window: createMockWindowHost(),
+      vaultFlags: { setFlag: () => undefined },
+      mountView: createMockMountView(mounted),
+    },
+    work: {
+      backgroundTasks: createMockBackgroundTaskHost(),
+      processes: createMockProcessHost(),
+      logs: createMockLogHost(),
+    },
+    events,
+
+    getMountedViews(): MockMountedView[] {
+      return [...mounted]
+    },
+
+    dispose(): void {
+      while (subscriptions.length > 0) {
+        const d = subscriptions.pop()
+        d?.dispose()
+      }
+      vaultListeners.clear()
+      fileSelectListeners.clear()
+    },
+  }
 }

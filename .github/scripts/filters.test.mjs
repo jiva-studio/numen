@@ -4,11 +4,11 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
-import yaml from 'js-yaml'
+import { load } from 'js-yaml'
 import picomatch from 'picomatch'
 
 const filters = Object.fromEntries(
-  Object.entries(yaml.load(readFileSync(new URL('../filters.yml', import.meta.url), 'utf8'))).map(
+  Object.entries(load(readFileSync(new URL('../filters.yml', import.meta.url), 'utf8'))).map(
     ([name, globs]) => {
       const matchers = [globs].flat(Infinity).map((glob) => picomatch(glob, { dot: true }, true))
       const includes = matchers.filter((matcher) => !matcher.state.negated)
@@ -23,8 +23,10 @@ const filters = Object.fromEntries(
 /** The filters ci.yml and codeql.yml read. */
 const AREAS = [
   'core',
+  'structure',
   'protocol',
   'sdk_go',
+  'shared_go',
   'desktop',
   'mobile',
   'ui',
@@ -41,7 +43,6 @@ const AREAS = [
   'go',
   'js',
   'workflows',
-  'gradle',
   'staging',
   'mutation_tool',
 ]
@@ -67,8 +68,10 @@ describe('the filters of the changed areas', () => {
   it('scopes workflow, action, lock file and config changes to the areas that use them', () => {
     assert.deepEqual(getAreas('.github/workflows/go.yml'), [
       'core',
+      'structure',
       'protocol',
       'sdk_go',
+      'shared_go',
       'desktop',
       'mobile',
       'workflows',
@@ -83,8 +86,10 @@ describe('the filters of the changed areas', () => {
     ])
     assert.deepEqual(getAreas('go.work'), [
       'core',
+      'structure',
       'protocol',
       'sdk_go',
+      'shared_go',
       'desktop',
       'mobile',
       'plugins_all',
@@ -105,7 +110,7 @@ describe('the filters of the changed areas', () => {
     for (const area of ['ui', 'desktop_fe', 'mobile_fe', 'plugins_all', 'plugin_stories', 'core', 'protocol']) {
       assert.ok(lockAreas.includes(area), area)
     }
-    for (const area of ['sdk_go', 'desktop', 'mobile', 'go', 'gradle', 'staging', 'mutation_tool']) {
+    for (const area of ['sdk_go', 'desktop', 'mobile', 'go', 'staging', 'mutation_tool']) {
       assert.ok(!lockAreas.includes(area), area)
     }
   })
@@ -120,6 +125,13 @@ describe('the filters of the changed areas', () => {
       assert.ok(areas.includes(area), area)
     for (const area of ['plugins_all', 'core', 'desktop', 'go']) assert.ok(!areas.includes(area), area)
     assert.ok(!getAreas('plugins/engines-transcription/backend/main.go').includes('plugin_stories'))
+  })
+
+  it('runs the Go structure checks and not the core for a change to a plugin backend', () => {
+    const areas = getAreas('plugins/engines-transcription/backend/main.go')
+    for (const area of ['structure', 'plugin_files', 'go']) assert.ok(areas.includes(area), area)
+    for (const area of ['core', 'plugins_all']) assert.ok(!areas.includes(area), area)
+    assert.ok(!getAreas('plugins/engines-transcription/backend/README.md').includes('structure'))
   })
 
   it('runs the core and the manual for a changed manifest', () => {
@@ -142,9 +154,17 @@ describe('the filters of the changed areas', () => {
     assert.ok(!areas.includes('plugin_stories'))
   })
 
+  it('runs the shared libraries and every plugin for a change to a shared library', () => {
+    const areas = getAreas('libs/shared/tokenizer/tokenizer.go')
+    assert.ok(areas.includes('shared_go'))
+    assert.ok(areas.includes('plugins_all'))
+    for (const area of ['core', 'sdk_go', 'desktop']) assert.ok(!areas.includes(area), area)
+  })
+
   it('runs the Go modules that build on the core and no frontend for a change to the core', () => {
     assert.deepEqual(getAreas('libs/core/kernel/usecase/search/search.go'), [
       'core',
+      'structure',
       'desktop',
       'mobile',
       'code',
@@ -154,7 +174,7 @@ describe('the filters of the changed areas', () => {
   })
 
   it('runs every Go module, every frontend and every plugin for a change to the protocol', () => {
-    const areas = getAreas('libs/core/protocol/numen/v1/manifest.proto')
+    const areas = getAreas('libs/shared/protocol/numen/v1/manifest.proto')
     for (const area of ['protocol', 'core', 'desktop', 'mobile', 'sdk_go', 'desktop_fe', 'mobile_fe', 'plugins_all']) {
       assert.ok(areas.includes(area), area)
     }

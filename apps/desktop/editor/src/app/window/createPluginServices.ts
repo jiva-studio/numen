@@ -6,9 +6,8 @@
 import type { Ref } from 'vue'
 import type { BackgroundTaskHost, CommandsHost, WindowControls } from '@numen/plugin-loader'
 import type { NoticeQueue } from '@numen/workbench'
-import type { FileOpeners, WindowTabs } from '@/entities/tab'
+import type { CloudVault } from '@/entities/vault'
 import { createWindowBackgroundTasks } from '@/features/background-tasks'
-import { searchCore } from '@/features/command-palette'
 import { createBufferHost } from '@/features/file-conflict'
 import {
   createVaultAccess,
@@ -21,15 +20,15 @@ import {
 import type { CommandTarget } from '@/shared/model/command'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import type { createVaultServices } from './createVaultServices'
+import type { createTabsPart } from './createTabsPart'
+import type { WindowApi } from './createWindowApi'
 
 type VaultServices = ReturnType<typeof createVaultServices>
 
 /** What the workspace a plugin is given is made from. */
 export interface PluginWorkspaceDeps {
   readonly log: MessageLog
-  readonly windowTabs: WindowTabs
-  readonly tabOpeners: FileOpeners
-  readonly tabSync: Parameters<typeof createWorkspaceService>[0]['tabSync']
+  readonly tabs: ReturnType<typeof createTabsPart>
   readonly window: VaultServices['window']
   readonly hostPort: Pick<HostPort, 'getCommandIcon'>
 }
@@ -38,9 +37,9 @@ export interface PluginWorkspaceDeps {
 export function createPluginWorkspace(deps: PluginWorkspaceDeps) {
   return createWorkspaceService({
     log: deps.log,
-    windowTabs: deps.windowTabs,
-    tabOpeners: deps.tabOpeners,
-    tabSync: deps.tabSync,
+    windowTabs: deps.tabs.windowTabs,
+    tabOpeners: deps.tabs.tabOpeners,
+    tabSync: deps.tabs.tabSync,
     window: deps.window,
     getPluginCommandIcon: deps.hostPort.getCommandIcon,
   })
@@ -48,6 +47,7 @@ export function createPluginWorkspace(deps: PluginWorkspaceDeps) {
 
 /** What the notes, the links and the files a plugin is given are made from. */
 export interface PluginAccessDeps {
+  readonly api: WindowApi['vault']
   readonly making: VaultServices['editing']['making']
   readonly pluginNotes: PluginNotes
   readonly getTarget: () => CommandTarget
@@ -57,16 +57,20 @@ export interface PluginAccessDeps {
 /** The notes, the links and the files a plugin is given. */
 export function createPluginAccess(deps: PluginAccessDeps) {
   return createVaultAccess({
-    search: searchCore,
+    notes: deps.api.note,
+    files: deps.api.file,
+    downloads: deps.api.downloads,
+    relations: deps.api.relations,
+    search: deps.api.search,
     making: deps.making,
     pluginNotes: deps.pluginNotes,
-    getTarget: deps.getTarget,
-    runInvocation: deps.hostPort.runInvocation,
+    invoking: { getTarget: deps.getTarget, runCommand: deps.hostPort.runInvocation },
   })
 }
 
 /** What the background tasks of the plugins read of the window. */
 export interface PluginBackgroundTasksDeps {
+  readonly cancelTask: WindowApi['window']['tasks']['cancelTask']
   readonly log: MessageLog
   readonly notices: NoticeQueue
   readonly window: Pick<VaultServices['window'], 'health' | 'vault' | 'tasks' | 'pluginHealth'>
@@ -80,6 +84,7 @@ export interface PluginBackgroundTasksDeps {
 export function createPluginBackgroundTasks(deps: PluginBackgroundTasksDeps): BackgroundTaskHost {
   const { window } = deps
   return createWindowBackgroundTasks({
+    cancelTask: deps.cancelTask,
     log: deps.log,
     plugins: deps.notices,
     window: {
@@ -104,6 +109,7 @@ export interface WindowOwnedServicesDeps {
   readonly editing: Pick<VaultServices['editing'], 'fileFlush' | 'notes'>
   readonly window: Pick<VaultServices['window'], 'tasks'>
   readonly vaults: Pick<VaultServices['vaults'], 'vaultList'>
+  readonly cloud?: Readonly<Ref<readonly CloudVault[]>> | undefined
   readonly hostPort: Pick<HostPort, 'commands' | 'openVault'>
   readonly backgroundTasks: BackgroundTaskHost
   readonly frame: WindowControls
@@ -112,14 +118,18 @@ export interface WindowOwnedServicesDeps {
 
 /** The buffers, the tasks, the commands, the vaults and the window a plugin is given. */
 export function createWindowOwnedServices(deps: WindowOwnedServicesDeps) {
-  const { editing, window, vaults, hostPort } = deps
+  const { editing, window, vaults, hostPort, cloud } = deps
   return {
     buffers: createBufferHost({ fileFlush: editing.fileFlush }),
     noteBuffer: editing.notes,
     taskList: window.tasks,
     backgroundTasks: deps.backgroundTasks,
     commands: hostPort.commands,
-    vaults: createWindowVaults({ vaultList: vaults.vaultList, openVault: hostPort.openVault }),
+    vaults: createWindowVaults({
+      vaultList: vaults.vaultList,
+      cloud,
+      openVault: hostPort.openVault,
+    }),
     window: createWindowService({ frame: deps.frame, writeMessage: deps.log.getWriter('command') }),
   }
 }

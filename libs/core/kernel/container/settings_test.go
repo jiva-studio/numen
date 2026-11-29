@@ -13,21 +13,20 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	machinedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
+	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
-func writeSettings(t *testing.T, output string) (Config, string) {
+func writeSettings(t *testing.T, output string) (TestInstallation, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "numen.json")
 	if err := os.WriteFile(path, []byte(output), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return NewConfig(Config{
-		Paths: Paths{SettingsPath: path},
-	}), path
+	return NewTestInstallation(Config{Paths: Paths{SettingsPath: path}}, nil), path
 }
 
 // What the window is given is every setting, so a setting the file leaves out
@@ -35,7 +34,8 @@ func writeSettings(t *testing.T, output string) (Config, string) {
 func TestTheSettingsReadOutHoldWhatTheFilePreservesOut(t *testing.T) {
 	cfg, path := writeSettings(t, `{"app": {"appearance": {"theme": "mine:sea"}}}`)
 
-	content, response, err := readSettings(settingsOf(cfg))()
+	snapshot, err := createSettingsStore(cfg.buildSettingsWiring()).ReadJSON()
+	content, response := snapshot.Content, snapshot.Path
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestASettingSavedPreservesTheRestOfTheFileAlone(t *testing.T) {
   "something_this_build_knows_nothing_about": 7
 }`)
 
-	err := getSettingsWriter(settingsOf(cfg))([]settingsdomain.Setting{
+	err := getSettingsWriter(cfg.buildSettingsWiring())([]settingsdomain.Setting{
 		{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `false`},
 	})
 	if err != nil {
@@ -78,7 +78,7 @@ func TestASettingSavedPreservesTheRestOfTheFileAlone(t *testing.T) {
 		t.Errorf("the file came back as %s", after)
 	}
 
-	target, err := settingsGetSettingsAt(settingsOf(cfg), path)
+	target, err := settingsGetSettingsAt(cfg.buildSettingsWiring(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestASettingSavedPreservesTheRestOfTheFileAlone(t *testing.T) {
 func TestSettingsSavedTogetherAllArrive(t *testing.T) {
 	cfg, path := writeSettings(t, `{}`)
 
-	err := getSettingsWriter(settingsOf(cfg))([]settingsdomain.Setting{
+	err := getSettingsWriter(cfg.buildSettingsWiring())([]settingsdomain.Setting{
 		{Path: []string{"app", "appearance", "mode"}, JSON: `"dark"`},
 		{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `false`},
 	})
@@ -102,7 +102,7 @@ func TestSettingsSavedTogetherAllArrive(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	target, err := settingsGetSettingsAt(settingsOf(cfg), path)
+	target, err := settingsGetSettingsAt(cfg.buildSettingsWiring(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestSettingsWithNowhereToLiveAreRefused(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 
-	target, why := NewConfig(Config{}).Settings()
+	target, why := NewTestInstallation(Config{}, nil).Settings()
 	if why == nil {
 		t.Fatal("no reason")
 	}
@@ -160,7 +160,7 @@ func TestAConfigurationCarriesEverySectionOfTheSettings(t *testing.T) {
 	response := DefaultSettings()
 	response.Performance = settings.Performance{Profile: machinedomain.ProfileEco}
 
-	got := NewConfig(Config{}).SetSettings(response)
+	got := NewTestInstallation(Config{}, nil).SetSettings(response)
 
 	if got.GetMachine().ResolvedCompute.Profile != machinedomain.ProfileEco || got.GetMachine().ResolvedCompute.Workers != 1 {
 		t.Errorf("the compute plan is %+v", got.GetMachine().ResolvedCompute)
@@ -172,27 +172,27 @@ func TestSettings_AddNoticeAccumulatesNotices(t *testing.T) {
 	var target settings.File
 	target.AddNotice("first")
 	target.AddNotice("second")
-	if !slices.Equal(target.Notices, []string{"first", "second"}) {
-		t.Errorf("said %v", target.Notices)
+	if !slices.Equal(target.Header.Notices, []string{"first", "second"}) {
+		t.Errorf("said %v", target.Header.Notices)
 	}
 }
 
 // profileHost records the profiles the container gives the plugin host.
 type profileHost struct {
-	pluginport.SettingsPush
+	settingsusecase.PluginConfig
 	profiles []string
 }
 
-func (p *profileHost) SetPerformanceProfile(_ context.Context, profile string) {
-	p.profiles = append(p.profiles, profile)
+func (p *profileHost) SetPerformance(_ context.Context, performance plugindomain.Performance) {
+	p.profiles = append(p.profiles, performance.Profile)
 }
 
 func TestWritingAnotherSettingSendsNoProfile(t *testing.T) {
 	cfg, _ := writeSettings(t, `{}`)
 	host := &profileHost{}
-	cfg.PluginHost = &PluginHost{Configuration: PluginConfiguration{SettingsPush: host}}
+	cfg.TestPlugins = &TestPlugins{Preferences: &PluginPreferences{Configuration: pluginConfiguration{PluginConfig: host}}}
 
-	err := getSettingsWriter(settingsOf(cfg))([]settingsdomain.Setting{{Path: []string{"app", "appearance", "mode"}, JSON: `"dark"`}})
+	err := getSettingsWriter(cfg.buildSettingsWiring())([]settingsdomain.Setting{{Path: []string{"app", "appearance", "mode"}, JSON: `"dark"`}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestWritingAnotherSettingSendsNoProfile(t *testing.T) {
 func TestApplySettingsKeepsTheOriginalConfiguration(t *testing.T) {
 	response := DefaultSettings()
 	response.Performance = settings.Performance{Profile: machinedomain.ProfileEco}
-	before := NewConfig(Config{})
+	before := NewTestInstallation(Config{}, nil)
 
 	after := before.SetSettings(response)
 
@@ -214,5 +214,20 @@ func TestApplySettingsKeepsTheOriginalConfiguration(t *testing.T) {
 	}
 	if got := before.GetMachine().ResolvedCompute; got.Workers != 0 || got.Profile != "" {
 		t.Errorf("the configuration the call was made on changed to %+v", got)
+	}
+}
+
+func TestThePluginsReceiveTheBudgetAndTheNicenessTheHostResolved(t *testing.T) {
+	hw := machinedomain.Specs{LogicalCPUs: 16, PhysicalCPUs: 8, PerformanceCPUs: 8}
+	got := getPluginPerformance(machinedomain.ResolveCompute(machinedomain.ProfileHigh, hw))
+
+	if want := (plugindomain.Performance{Profile: "high", Threads: 12, Nice: 5}); got != want {
+		t.Errorf("the plugins receive %+v, want %+v", got, want)
+	}
+}
+
+func TestEcoReachesThePluginsAsOneThreadAtTheLowestPriority(t *testing.T) {
+	if got := resolveProfile(machinedomain.ProfileEco); got != (plugindomain.Performance{Profile: "eco", Threads: 1, Nice: 19}) {
+		t.Errorf("eco resolves to %+v", got)
 	}
 }

@@ -1,13 +1,4 @@
-/**
- * The agents the chat can use and the one a conversation chose. The agents are the rows of acp.task of
- * the plugin, or the connections discovery finds where it has none. Until a picker opens, an agent offers
- * the model and the reasoning level its row holds; from then on, the models the type of its connection
- * lists in llm.models and the levels it lists in llm.reasoning. The turns of a conversation that chose an
- * agent go to it alone, with the model and the reasoning level chosen, and fail with its failure; a
- * conversation that chose none asks the rows in their order. A new conversation starts with the agent and the model chosen last. A choice
- * restored after a restart lists the models of the agents, and is dropped once its agent, or its model
- * among the listed models of its agent, is gone.
- */
+/** Model discovery and the selection of each chat tab. */
 import { computed, shallowRef, watch, type Ref } from 'vue'
 import type {
   ConnectionHost,
@@ -42,7 +33,7 @@ interface UnnamedModelTitles {
  * `isListed` is false until its connection answered which models it has. `isFailed` is true where its
  * connection could not list them; the next open of a picker asks again.
  */
-export interface Agent {
+interface Agent {
   readonly row: ConnectionRow
   readonly models: readonly AgentModelOption[]
   readonly isListed: boolean
@@ -56,11 +47,7 @@ export interface ModelChoice {
 }
 
 /**
- * The agents of the plugin. `agents` is null until they are listed and where the host lists no rows, so
- * nothing is offered then; an empty list is a plugin with no agent. `listModels` lists the models of
- * every agent now and on each reload after; before it, an agent offers the model of its row alone. An
- * agent is replaced in the list when the answer for its own models comes. `lastChoice` is the agent and
- * the model chosen last in any conversation.
+ * The shared model catalog and the last model chosen in this window.
  */
 export interface AgentList {
   readonly agents: Readonly<Ref<readonly Agent[] | null>>
@@ -77,15 +64,29 @@ async function askOptions(
   return connections.listRowOptions({ operation: acp.OPERATION_TASK, ...request })
 }
 
-async function listOptions(
+async function listReasoningLevels(
   connections: ConnectionHost,
   request: Omit<ConnectionRowOptionsRequest, 'operation'>,
-): Promise<readonly ConnectionRowOption[]> {
+): Promise<readonly ReasoningLevelOption[] | undefined> {
   try {
-    return await askOptions(connections, request)
+    const listed = await askOptions(connections, request)
+    return listed.map((one) => ({ id: one.value, title: one.title || one.value }))
   } catch {
-    return []
+    return undefined
   }
+}
+
+function listRowModels(
+  listed: readonly ConnectionRowOption[],
+  current: string,
+  createOption: (id: string, title: string) => AgentModelOption,
+) {
+  const models = listed
+    .filter((one) => one.value !== current)
+    .map((one) => createOption(one.value, one.title || one.value))
+  const own = createOption(current, listed.find((one) => one.value === current)?.title || current)
+  if (own.isAvailable || !models.length) models.unshift(own)
+  return models
 }
 
 function createAgent(
@@ -102,13 +103,12 @@ function createAgent(
     agentTitle: row.connectionName,
     modelId,
     modelTitle: modelTitle || unnamedTitle,
-    isAvailable: true,
+    isAvailable: !!modelId || !field?.isRequired,
   })
-  const models = (listed ?? []).map((one) => createOption(one.value, one.title || one.value))
-  const own = models.find((one) => one.modelId === current) ?? createOption(current, current)
+  const models = listRowModels(listed ?? [], current, createOption)
   return {
     row,
-    models: [own, ...models.filter((one) => one !== own)],
+    models,
     isListed: listed !== undefined,
     isFailed: listed === undefined && isFailed,
   }
@@ -135,11 +135,12 @@ export function createAgentList(
   const listedModels = new Map<string, readonly ConnectionRowOption[]>()
   const failedModels = new Set<string>()
   let latest = 0
-  let isModelsWanted = false
+  let isLoading = false
 
   const reload = async () => {
     if (!connections.listRows) return
     const request = ++latest
+    isLoading = true
     let rows: readonly ConnectionRow[]
     try {
       const all = await connections.listRows(acp.OPERATION_TASK)
@@ -147,7 +148,10 @@ export function createAgentList(
         (row, index) => all.findIndex((one) => one.connectionId === row.connectionId) === index,
       )
     } catch {
-      if (request === latest) agents.value = null
+      if (request === latest) {
+        agents.value = null
+        isLoading = false
+      }
       return
     }
     if (request !== latest) return
@@ -162,13 +166,13 @@ export function createAgentList(
       )
     }
     update()
-    if (!isModelsWanted) return
     await Promise.all(
       rows.map(async (row) => {
         try {
           const listed = await listModelOptions(connections, row)
           if (request !== latest) return
           listedModels.set(row.connectionId, listed)
+          failedModels.delete(row.connectionId)
         } catch {
           if (request !== latest) return
           failedModels.add(row.connectionId)
@@ -176,12 +180,20 @@ export function createAgentList(
         update()
       }),
     )
+    if (request === latest) isLoading = false
   }
 
   const listModels = async () => {
-    if (isModelsWanted && failedModels.size === 0) return
-    failedModels.clear()
-    isModelsWanted = true
+    const hasEmptyCatalog = agents.value?.some(
+      ({ row }) => getField(row, MODELS) && listedModels.get(row.connectionId)?.length === 0,
+    )
+    if (
+      isLoading ||
+      (agents.value &&
+        !agents.value.some(({ row }) => failedModels.has(row.connectionId)) &&
+        !hasEmptyCatalog)
+    )
+      return
     await reload()
   }
 
@@ -197,10 +209,31 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
   const chosen = shallowRef<ModelChoice | null>(list.lastChoice.value)
   const chosenReasoning = shallowRef<string | null>(null)
   const reasoningLevels = shallowRef<readonly ReasoningLevelOption[]>([])
-  const isOptionsWanted = shallowRef(false)
+  const reasoningRetry = shallowRef(0)
+  let canRetryReasoning = false
 
   const agents = computed(() => list.agents.value ?? [])
-  const options = computed(() => agents.value.flatMap((agent) => agent.models))
+  const options = computed(() =>
+    agents.value.flatMap((agent) => {
+      const saved = chosen.value
+      if (
+        !saved?.modelId ||
+        agent.row.connectionId !== saved.agentId ||
+        agent.models.some((one) => one.modelId === saved.modelId)
+      )
+        return agent.models
+      return [
+        ...agent.models,
+        {
+          agentId: saved.agentId,
+          agentTitle: agent.row.connectionName,
+          modelId: saved.modelId,
+          modelTitle: saved.modelId,
+          isAvailable: true,
+        },
+      ]
+    }),
+  )
   const isAgentMissing = computed(() => list.agents.value?.length === 0)
   const pendingAgentIds = computed(() =>
     agents.value
@@ -211,31 +244,11 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
     agents.value.filter((agent) => agent.isFailed).map((agent) => agent.row.connectionId),
   )
 
-  /**
-   * Whether the agent of a choice offers its model, or is still being asked which models it has, or could
-   * not list them.
-   */
-  const isOffered = (choice: ModelChoice, listed: readonly Agent[]) => {
-    const agent = listed.find((one) => one.row.connectionId === choice.agentId)
-    return (
-      !!agent && (!agent.isListed || agent.models.some((one) => one.modelId === choice.modelId))
-    )
-  }
-  const isListed = (choice: ModelChoice) => isOffered(choice, agents.value)
-
-  watch(
-    () => [chosen.value, list.agents.value] as const,
-    ([choice, listed]) => {
-      if (!choice || !listed || isOffered(choice, listed)) return
-      if (list.lastChoice.value === choice) list.lastChoice.value = null
-      chosen.value = null
-      chosenReasoning.value = null
-    },
-  )
-
   const current = computed<ModelChoice | null>(() => {
-    if (chosen.value && isListed(chosen.value)) return chosen.value
-    const first = agents.value[0]?.models[0]
+    const saved = chosen.value
+    if (saved && agents.value.some((agent) => agent.row.connectionId === saved.agentId))
+      return saved
+    const first = options.value.find((option) => option.isAvailable) ?? options.value[0]
     return first ? { agentId: first.agentId, modelId: first.modelId } : null
   })
   const currentRow = computed(
@@ -257,48 +270,58 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
   })
 
   const selectedReasoningId = computed(() => {
-    if (chosenReasoning.value !== null) return chosenReasoning.value
+    if (chosen.value?.agentId === current.value?.agentId && chosenReasoning.value !== null)
+      return chosenReasoning.value
     const row = currentRow.value
     if (!row || !isRowModel.value) return ''
     return row.options[getFieldKey(row, REASONING)] ?? ''
   })
 
-  watch(
-    () => [currentRow.value, current.value?.modelId, isOptionsWanted.value] as const,
-    async ([row, modelId, isWanted], _, onCleanup) => {
+  function resetReasoningLevels() {
+    const stored = selectedReasoningId.value
+    reasoningLevels.value = stored ? [{ id: stored, title: stored }] : []
+  }
+
+  function applyReasoningLevels(levels: readonly ReasoningLevelOption[] | undefined) {
+    canRetryReasoning = !levels?.length
+    if (levels) reasoningLevels.value = levels
+  }
+
+  const stopReasoning = watch(
+    [currentRow, () => current.value?.modelId, () => reasoningRetry.value],
+    async ([row, modelId], [previousRow, previousModelId], onCleanup) => {
       let isStale = false
       onCleanup(() => {
         isStale = true
       })
+      canRetryReasoning = false
       if (!row || modelId === undefined) {
         reasoningLevels.value = []
         return
       }
       const field = getFieldKey(row, REASONING)
-      if (!isWanted) {
-        const stored = row.options[field] ?? ''
-        reasoningLevels.value = field && stored ? [{ id: stored, title: stored }] : []
+      if (!field) {
+        reasoningLevels.value = []
         return
       }
-      const listed = await listOptions(connections, {
+      if (row.connectionId !== previousRow?.connectionId || modelId !== previousModelId) {
+        resetReasoningLevels()
+      }
+      if (!connections.listRowOptions) return
+      const levels = await listReasoningLevels(connections, {
         connectionId: row.connectionId,
         field,
         options: getModelOptions(row, modelId),
       })
-      if (!isStale) {
-        reasoningLevels.value = listed.map((one) => ({
-          id: one.value,
-          title: one.title || one.value,
-        }))
-      }
+      if (!isStale) applyReasoningLevels(levels)
     },
     { immediate: true },
   )
 
-  /** Lists the models of the agents and the reasoning levels of the choice, once a picker opens. */
+  /** Retry unavailable catalogs when a picker opens. */
   const listChoices = async (): Promise<void> => {
+    if (canRetryReasoning) reasoningRetry.value++
     await list.listModels()
-    isOptionsWanted.value = true
   }
 
   const selectModel = (option: AgentModelOption) => {
@@ -311,10 +334,10 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
    * Takes the agent and the model a conversation saved before a restart, and as the choice of a new
    * conversation where none was made since.
    */
-  const restoreChoice = (saved: ModelChoice) => {
+  const restoreChoice = (saved: ModelChoice, reasoningId?: string) => {
     chosen.value = saved
     list.lastChoice.value ??= saved
-    list.listModels().catch(() => undefined)
+    chosenReasoning.value = reasoningId ?? null
   }
 
   const selectReasoningLevel = (id: string) => {
@@ -322,14 +345,12 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
     chosenReasoning.value = id
   }
 
-  /**
-   * The row the next turn asks alone: none until the person chose, or after the chosen agent left the
-   * list.
-   */
+  /** Explicit selections and discovered defaults carry their model on the request. */
   const getPreferredRow = (): ConnectionPreferredRow | undefined => {
-    const choice = chosen.value
+    const choice = current.value
     const row = currentRow.value
-    if (!choice || !row || !isListed(choice)) return undefined
+    if (!chosen.value && isRowModel.value && row === agents.value[0]?.row) return undefined
+    if (!choice || !row) return undefined
     const options = getModelOptions(row, choice.modelId)
     const field = getFieldKey(row, REASONING)
     if (field && selectedReasoningId.value) options[field] = selectedReasoningId.value
@@ -343,12 +364,29 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
       agentId: computed(() => current.value?.agentId ?? ''),
       modelId: computed(() => current.value?.modelId ?? ''),
       reasoningId: selectedReasoningId,
+      canSubmit: computed(
+        () =>
+          !connections.listRows ||
+          options.value.some(
+            (one) =>
+              one.isAvailable &&
+              one.agentId === current.value?.agentId &&
+              one.modelId === current.value.modelId,
+          ),
+      ),
     },
+    stopReasoning,
     listChoices,
     selectModel,
     selectReasoningLevel,
-    restoreChoice,
-    getChosen: (): ModelChoice | null => chosen.value,
+    persistence: {
+      restoreChoice,
+      getChosen: (): (ModelChoice & { readonly reasoningId?: string }) | null => {
+        const model = chosen.value
+        if (!model || chosenReasoning.value === null) return model
+        return { ...model, reasoningId: chosenReasoning.value }
+      },
+    },
     getPreferredRow,
   }
 }

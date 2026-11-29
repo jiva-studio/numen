@@ -12,14 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
-
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/projection"
 )
 
 func newStudiedNotes(cards int) map[string]string {
@@ -129,7 +128,7 @@ func TestTheShortestDayThatAsksEverythingIsSuggested(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := flashcards.GetOutsideGrid()
+	want := projection.GetOutsideGrid()
 	for i, one := range got.Points {
 		if len(one.Closed) == 0 {
 			want = flashcards.CurvePoint{Index: i, Value: got.Grid[i]}
@@ -145,7 +144,7 @@ func TestTheShortestDayThatAsksEverythingIsSuggested(t *testing.T) {
 			got.Suggested, want)
 	}
 	// And the place before it is one the minutes closed.
-	if before := got.Points[want.Index-1]; !before.Closed.Has(review.ClosedMinutes) {
+	if before := got.Points[want.Index-1]; !before.Closed.Has(projection.ClosedMinutes) {
 		t.Errorf("the place under the one suggested was closed by %v", before.Closed)
 	}
 }
@@ -177,7 +176,7 @@ func TestTheCurveOfRetentionCoversTheWholeRange(t *testing.T) {
 	}
 	inRange(t, got, "now")
 
-	if got.Suggested != flashcards.GetOutsideGrid() {
+	if got.Suggested != projection.GetOutsideGrid() {
 		t.Errorf("a target of %v is suggested, and this goal points at none",
 			got.Suggested.Value)
 	}
@@ -318,7 +317,7 @@ func TestADateIsMetAtWhateverItCosts(t *testing.T) {
 		t.Errorf("currentPoint: got Share=%v, IsEnough=%v, Short=%d; want Share>=1, IsEnough=true, Short=0",
 			currentPoint.Share, currentPoint.IsEnough, currentPoint.Short)
 	}
-	if got.Suggested == flashcards.GetOutsideGrid() {
+	if got.Suggested == projection.GetOutsideGrid() {
 		t.Error("no day is suggested, and the day it aims at is through the material")
 	}
 }
@@ -337,7 +336,7 @@ func TestADayThatHasPassedHasNoCurve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Grid) != 0 || got.Now != flashcards.GetOutsideGrid() || got.Suggested != flashcards.GetOutsideGrid() {
+	if len(got.Grid) != 0 || got.Now != projection.GetOutsideGrid() || got.Suggested != projection.GetOutsideGrid() {
 		t.Errorf("curve = %+v, want nothing", got)
 	}
 }
@@ -458,12 +457,12 @@ func inRange(t *testing.T, c flashcards.Curve, names ...string) {
 	t.Helper()
 	marks := map[string]flashcards.CurvePoint{"now": c.Now, "suggested": c.Suggested}
 	for _, name := range names {
-		if marks[name] == flashcards.GetOutsideGrid() {
+		if marks[name] == projection.GetOutsideGrid() {
 			t.Errorf("point %s: got OutsideGrid, want valid index in grid of len %d", name, len(c.Grid))
 		}
 	}
 	for name, mark := range marks {
-		if mark == flashcards.GetOutsideGrid() {
+		if mark == projection.GetOutsideGrid() {
 			continue
 		}
 		if mark.Index < 0 || mark.Index >= len(c.Grid) {
@@ -476,7 +475,7 @@ func inRange(t *testing.T, c flashcards.Curve, names ...string) {
 			t.Errorf("the %s mark is at %v and the place it names is %v",
 				name, mark.Value, c.Grid[mark.Index])
 		}
-		if c.Goal == review.GoalDate && !strings.Contains(mark.Day, "-") {
+		if c.Goal == projection.GoalDate && !strings.Contains(mark.Day, "-") {
 			t.Errorf("the %s mark names no day: %q", name, mark.Day)
 		}
 	}
@@ -663,7 +662,7 @@ func TestWhatExistsLearnedTodayMovesWithTheRuleAlone(t *testing.T) {
 		}
 	}
 
-	base := review.Defaults()
+	base := review.NewDefaultPreset()
 	base.Goal, base.MinutesADay = review.GoalMinutes, 20
 	base.NewADay, base.ReviewsADay = 8, 45
 	base.Rule, base.Interval = review.RuleInterval, 21
@@ -726,7 +725,7 @@ func TestCurves_MinutesAndRetentionGoalsNameLearnedDay(t *testing.T) {
 		}
 	}
 
-	p := review.Defaults()
+	p := review.NewDefaultPreset()
 	p.MinutesADay, p.NewADay, p.ReviewsADay = 20, 4, 60
 	p.Rule, p.Interval = review.RuleInterval, 21
 
@@ -909,7 +908,7 @@ func TestTheDaySuggestedForADateGetsThroughTheMaterial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Suggested == flashcards.GetOutsideGrid() {
+	if got.Suggested == projection.GetOutsideGrid() {
 		t.Fatal("got.Suggested is outside the grid, want valid suggested point")
 	}
 	suggestedPoint := got.Points[got.Suggested.Index]
@@ -967,8 +966,8 @@ func TestADateFurtherOffThanTheProjectionReachesStillDrawsARange(t *testing.T) {
 	if len(got.Grid) == 0 {
 		t.Fatal("a day twenty years off draws no range at all, as a day already past does")
 	}
-	if got.Now != flashcards.GetOutsideGrid() {
-		t.Errorf("got.Now = %+v, want %+v", got.Now, flashcards.GetOutsideGrid())
+	if got.Now != projection.GetOutsideGrid() {
+		t.Errorf("got.Now = %+v, want %+v", got.Now, projection.GetOutsideGrid())
 	}
 }
 
@@ -1145,7 +1144,7 @@ func TestACurveIsRefusedTheSettingsASaveIsRefused(t *testing.T) {
 		}},
 	} {
 		_, err := s.curves(getNoon()).Execute(t.Context(), s.vault, "Sanskrit.md", one.preset)
-		if !errors.Is(err, presets.ErrOutOfBounds) {
+		if !errors.Is(err, review.ErrOutOfBounds) {
 			t.Errorf("%s draws a curve, and answered %v", one.named, err)
 		}
 	}
@@ -1155,7 +1154,7 @@ func TestACurveIsRefusedTheSettingsASaveIsRefused(t *testing.T) {
 func TestABuildWithNoIndexDrawsNoCurve(t *testing.T) {
 	t.Parallel()
 	s := newReviewedVault(t, 4)
-	noIndex := flashcards.NewListReviewCards(s.env.Ports.Readers, nil, nil)
+	noIndex := flashcards.NewListReviewCards(s.env.Ports.Readers, nil, cards.NewRead(s.env.Ports.Readers, nil))
 	u := flashcards.NewProjectCurve(noIndex, s.schedules, s.presets, getToday(), newFakeClock(getNoon()))
 
 	p := review.Preset{
@@ -1221,7 +1220,7 @@ func atOnceGoals() []struct {
 	}
 }
 
-func describeCurve(c projection.Curve) string {
+func describeCurve(c flashcards.Curve) string {
 	return fmt.Sprintf("%v", c)
 }
 
@@ -1350,7 +1349,7 @@ func TestProjectCurve_ErrorsOnCanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
-	customCards := flashcards.NewListReviewCards(closing{inner: s.env.Ports.Readers, cancel: cancel}, s.notes, s.links)
+	customCards := flashcards.NewListReviewCards(closing{inner: s.env.Ports.Readers, cancel: cancel}, s.notes, cards.NewRead(closing{inner: s.env.Ports.Readers, cancel: cancel}, s.links))
 	curves := flashcards.NewProjectCurve(customCards, s.schedules, s.presets, getToday(), newFakeClock(getNoon()))
 
 	p := review.Preset{Goal: review.GoalMinutes, MinutesADay: 20, NewADay: 8, ReviewsADay: 45}
@@ -1413,7 +1412,7 @@ func countScheduledCards(t *testing.T, s vaulted, path string) (decks []string, 
 		t.Fatal(err)
 	}
 	for _, deck := range target {
-		p, err := s.presets.GetForDeck(t.Context(), s.vault, deck)
+		p, err := s.getDeckPreset.Execute(t.Context(), s.vault, deck)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1486,7 +1485,7 @@ func TestACurveIsGeneratedFromTheDecksPointingAtThePreset(t *testing.T) {
 						t.Fatal(err)
 					}
 
-					for _, one := range []projection.Curve{got, want} {
+					for _, one := range []flashcards.Curve{got, want} {
 						if one.Decks != len(decks) || one.Cards != reviewCards {
 							t.Errorf("the curve carries %d decks and %d review cards, and %d decks "+
 								"point at %s with %d review cards in them",
@@ -1503,7 +1502,7 @@ func TestACurveIsGeneratedFromTheDecksPointingAtThePreset(t *testing.T) {
 	}
 }
 
-func curveOf(c projection.Curve) string {
+func curveOf(c flashcards.Curve) string {
 	return fmt.Sprintf("%d decks, %d review cards, %d overdue, %d unbegun\ngrid %v\nnow %+v"+
 		"\nsuggested %+v\nat %+v", c.Decks, c.Cards, c.Overdue, c.Unbegun, c.Grid,
 		c.Now, c.Suggested, c.Points)

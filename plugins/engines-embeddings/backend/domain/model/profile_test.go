@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -35,12 +36,12 @@ func TestShippedProfilesPinTheFilesOfEveryLocalModel(t *testing.T) {
 		if p.Tier == "" {
 			t.Errorf("%s: unexpected curated profile Tier=%q", p.ID, p.Tier)
 		}
-		if len(p.Revision) != 40 {
-			t.Errorf("%s: revision %q is no commit", p.ID, p.Revision)
+		if p.Revision != "" || p.SHA256 != nil {
+			t.Errorf("%s: a shipped profile pins its files by address: %q %v", p.ID, p.Revision, p.SHA256)
 		}
 		for _, name := range []string{p.OnnxFile, TokenizerFile} {
-			if len(p.SHA256[name]) != 64 {
-				t.Errorf("%s: no sha256 for %s", p.ID, name)
+			if p.Dependencies[name] == "" {
+				t.Errorf("%s: no dependency for %s", p.ID, name)
 			}
 		}
 	}
@@ -115,7 +116,7 @@ func TestUserProfileAddsAModel(t *testing.T) {
 		"/data/profiles",
 		[]UserFile{{Path: "mine.json", Data: []byte(
 			`{"id":"owner/my-model","title":"Mine","dims":256,"maxTokens":2048,` +
-				`"pooling":"last","queryPrefix":"q: ","onnxFile":"onnx/model.onnx","extraInputs":["position_ids"]}`,
+				`"pooling":"last","queryPrefix":"q: ","onnxFile":"onnx/model.onnx","tokenizer":"bpe","extraInputs":["position_ids"]}`,
 		)}},
 		func(file string, _ error) { reported = append(reported, file) },
 	)
@@ -148,7 +149,7 @@ func TestUserProfileOverridesTheFieldsItNamesAndKeepsTheRest(t *testing.T) {
 	if p.QueryPrefix != "search_query: " || p.DocumentPrefix != "search_document: " {
 		t.Errorf("prefixes = %q, %q", p.QueryPrefix, p.DocumentPrefix)
 	}
-	if p.Dimensions != 384 || p.Revision == "" || len(p.SHA256) == 0 {
+	if p.Dimensions != 384 || len(p.Dependencies) == 0 {
 		t.Errorf("an unnamed field was lost: %+v", p)
 	}
 	shipped, err := getShippedProfiles(t).GetLocal(DefaultModel)
@@ -173,7 +174,7 @@ func TestUserProfileThatChangesTheFileDropsThePins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.OnnxFile != "onnx/model_int8.onnx" || p.Revision != "" || p.SHA256 != nil {
+	if p.OnnxFile != "onnx/model_int8.onnx" || p.Revision != "" || p.SHA256 != nil || p.Dependencies != nil {
 		t.Errorf("pins of the old file kept: %+v", p)
 	}
 
@@ -185,7 +186,7 @@ func TestUserProfileThatChangesTheFileDropsThePins(t *testing.T) {
 		func(file string, err error) { t.Errorf("reported %s: %v", file, err) },
 	)
 	p2, err := tablePinned.GetLocal(DefaultModel)
-	if err != nil || p2.SHA256["onnx/model_int8.onnx"] != "abc" || p2.Revision == "" {
+	if err != nil || p2.SHA256["onnx/model_int8.onnx"] != "abc" || p2.Dependencies != nil {
 		t.Errorf("explicit sha256 pin lost: %+v, %v", p2, err)
 	}
 }
@@ -207,21 +208,21 @@ func TestUserProfileByAnAliasOverridesTheModelOfTheAlias(t *testing.T) {
 func TestMalformedUserFilesAreReportedAndSkipped(t *testing.T) {
 	files := []UserFile{}
 	files = append(files, UserFile{Path: "a-broken.json", Data: []byte(`{"id": "owner/x", `)})
-	files = append(files, UserFile{Path: "b-nodims.json", Data: []byte(`{"id":"owner/y","maxTokens":512,"pooling":"mean","onnxFile":"onnx/m.onnx"}`)})
+	files = append(files, UserFile{Path: "b-nodims.json", Data: []byte(`{"id":"owner/y","maxTokens":512,"pooling":"mean","onnxFile":"onnx/m.onnx","tokenizer":"bpe"}`)})
 	files = append(
 		files,
-		UserFile{Path: "c-unknown-field.json", Data: []byte(`{"id":"owner/z","dims":8,"maxTokens":8,"pooling":"mean","onnxFile":"m.onnx","querryPrefix":"x"}`)},
+		UserFile{Path: "c-unknown-field.json", Data: []byte(`{"id":"owner/z","dims":8,"maxTokens":8,"pooling":"mean","onnxFile":"m.onnx","tokenizer":"bpe","querryPrefix":"x"}`)},
 	)
 	files = append(
 		files,
 		UserFile{
 			Path: "d-half.json",
 			Data: []byte(
-				`[{"id":"owner/ok","dims":8,"maxTokens":8,"pooling":"mean","onnxFile":"m.onnx"},{"id":"owner/bad","dims":8,"maxTokens":8,"pooling":"median","onnxFile":"m.onnx"}]`,
+				`[{"id":"owner/ok","dims":8,"maxTokens":8,"pooling":"mean","onnxFile":"m.onnx","tokenizer":"bpe"},{"id":"owner/bad","dims":8,"maxTokens":8,"pooling":"median","onnxFile":"m.onnx","tokenizer":"bpe"}]`,
 			),
 		},
 	)
-	files = append(files, UserFile{Path: "e-good.json", Data: []byte(`{"id":"owner/good","dims":8,"maxTokens":8,"pooling":"mean","onnxFile":"m.onnx"}`)})
+	files = append(files, UserFile{Path: "e-good.json", Data: []byte(`{"id":"owner/good","dims":8,"maxTokens":8,"pooling":"mean","onnxFile":"m.onnx","tokenizer":"bpe"}`)})
 	files = append(files, UserFile{Path: "f-array.json", Data: []byte(`[broken`)})
 	reported := map[string]error{}
 	table := getShippedProfiles(t).WithUserProfiles("/data/profiles", files, func(file string, err error) { reported[file] = err })
@@ -259,7 +260,7 @@ func TestGetTokensCapsALocalModelAtTheChunkLimit(t *testing.T) {
 }
 
 func TestHandlingApplyAddsTheRolePrefixInFrontOfEveryText(t *testing.T) {
-	h := Handling{QueryPrefix: "query: ", DocumentPrefix: "passage: "}
+	h := InputFormat{QueryPrefix: "query: ", DocumentPrefix: "passage: "}
 	texts := []string{"a", "b"}
 	cases := []struct {
 		role Role
@@ -276,7 +277,7 @@ func TestHandlingApplyAddsTheRolePrefixInFrontOfEveryText(t *testing.T) {
 	if !slices.Equal(texts, []string{"a", "b"}) {
 		t.Errorf("Apply changed its input: %q", texts)
 	}
-	if got := (Handling{}).Apply(RoleQuery, texts); !slices.Equal(got, texts) || &got[0] != &texts[0] {
+	if got := (InputFormat{}).Apply(RoleQuery, texts); !slices.Equal(got, texts) || &got[0] != &texts[0] {
 		t.Errorf("no prefix changed or reallocated the texts: %q", got)
 	}
 }
@@ -295,7 +296,7 @@ func TestEveryCuratedModelWithAQueryPrefixAppliesItToQueries(t *testing.T) {
 }
 
 func TestHandlingHashChangesWithWhatItCoversAndWithNothingElse(t *testing.T) {
-	base := Handling{QueryPrefix: "query: ", DocumentPrefix: "passage: ", File: "model.onnx", Normalize: true}
+	base := InputFormat{QueryPrefix: "query: ", DocumentPrefix: "passage: ", File: "model.onnx", Normalize: true, Tokenizer: "1"}
 	want := base.Hash(512)
 	if len(want) != 8 {
 		t.Errorf("hash %q is not 8 characters", want)
@@ -306,11 +307,13 @@ func TestHandlingHashChangesWithWhatItCoversAndWithNothingElse(t *testing.T) {
 		t.Errorf("extra inputs changed the hash: %s", got)
 	}
 	changed := map[string]string{
-		"query prefix":    func() string { h := base; h.QueryPrefix = "q: "; return h.Hash(512) }(),
-		"document prefix": func() string { h := base; h.DocumentPrefix = "d: "; return h.Hash(512) }(),
-		"file":            func() string { h := base; h.File = "model_q4.onnx"; return h.Hash(512) }(),
-		"normalize":       func() string { h := base; h.Normalize = false; return h.Hash(512) }(),
-		"max tokens":      base.Hash(256),
+		"query prefix":     func() string { h := base; h.QueryPrefix = "q: "; return h.Hash(512) }(),
+		"document prefix":  func() string { h := base; h.DocumentPrefix = "d: "; return h.Hash(512) }(),
+		"file":             func() string { h := base; h.File = "model_q4.onnx"; return h.Hash(512) }(),
+		"normalize":        func() string { h := base; h.Normalize = false; return h.Hash(512) }(),
+		"max tokens":       base.Hash(256),
+		"tokenizer":        func() string { h := base; h.Tokenizer = "2"; return h.Hash(512) }(),
+		"absent tokenizer": func() string { h := base; h.Tokenizer = ""; return h.Hash(512) }(),
 	}
 	for what, got := range changed {
 		if got == want {
@@ -320,13 +323,22 @@ func TestHandlingHashChangesWithWhatItCoversAndWithNothingElse(t *testing.T) {
 }
 
 func TestHandlingIsZeroOnlyWhenItChangesNothing(t *testing.T) {
-	if !(Handling{}).IsZero() {
+	if !(InputFormat{}).IsZero() {
 		t.Error("an empty handling is not zero")
 	}
-	for _, h := range []Handling{{QueryPrefix: "q"}, {DocumentPrefix: "d"}, {File: "f"}, {Normalize: true}, {ExtraInputs: []string{InputPositionIDs}}} {
+	for _, h := range []InputFormat{{QueryPrefix: "q"}, {DocumentPrefix: "d"}, {File: "f"}, {Normalize: true}, {ExtraInputs: []string{InputPositionIDs}}, {Tokenizer: "1"}} {
 		if h.IsZero() {
 			t.Errorf("%+v is zero", h)
 		}
+	}
+}
+
+// The hash of a handling with no tokenizer was recorded before the tokenizer joined the handling: a
+// connection and the mock model keep their recipe, so nothing they embedded is embedded again.
+func TestAHandlingWithoutATokenizerHashesAsBefore(t *testing.T) {
+	h := InputFormat{QueryPrefix: "query: ", DocumentPrefix: "passage: ", File: "model.onnx", Normalize: true}
+	if got, want := h.Hash(512), "c69543d1"; got != want {
+		t.Errorf("hash = %s, want %s as before the tokenizer joined the handling", got, want)
 	}
 }
 
@@ -385,12 +397,12 @@ func TestProfileNormalizeCloneAndErrorPaths(t *testing.T) {
 	origEmbedded := embeddedProfiles
 	defer func() { embeddedProfiles = origEmbedded }()
 	embeddedProfiles = []byte("[broken")
-	if _, err := GetShippedProfiles(); err == nil {
-		t.Error("expected GetShippedProfiles to fail on broken JSON")
+	if table, err := GetShippedProfiles(); table == nil || err == nil || errors.Unwrap(err) == nil {
+		t.Errorf("GetShippedProfiles on broken JSON = (%v, %v), want non-nil table and wrapped error", table, err)
 	}
 	embeddedProfiles = []byte(`[{"id":"x","dims":0}]`)
-	if _, err := GetShippedProfiles(); err == nil {
-		t.Error("expected GetShippedProfiles to fail on invalid profile")
+	if table, err := GetShippedProfiles(); table == nil || err == nil || errors.Unwrap(err) == nil {
+		t.Errorf("GetShippedProfiles on invalid profile = (%v, %v), want non-nil table and wrapped error", table, err)
 	}
 	embeddedProfiles = origEmbedded
 
@@ -406,13 +418,100 @@ func TestProfileNormalizeCloneAndErrorPaths(t *testing.T) {
 	}
 	m3.Aliases[0] = "changed"
 	m3.ExtraInputs[0] = "changed"
-	m3.SHA256[TokenizerFile] = "changed"
+	m3.Dependencies[TokenizerFile] = "changed"
 
 	m3Again, err := withExtra.GetLocal("Xenova/bge-m3")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m3Again.Aliases[0] == "changed" || m3Again.ExtraInputs[0] == "changed" || m3Again.SHA256[TokenizerFile] == "changed" {
+	if m3Again.Aliases[0] == "changed" || m3Again.ExtraInputs[0] == "changed" || m3Again.Dependencies[TokenizerFile] == "changed" {
 		t.Errorf("mutating returned Profile mutated table state: %+v", m3Again)
+	}
+}
+
+func getTokenizerKind(t *testing.T, p Profile) string {
+	t.Helper()
+	data, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields struct {
+		Tokenizer string `json:"tokenizer"`
+	}
+	if err := json.Unmarshal(data, &fields); err != nil {
+		t.Fatal(err)
+	}
+	return fields.Tokenizer
+}
+
+func TestShippedProfilesNameTheKindOfTheirTokenizer(t *testing.T) {
+	table := getShippedProfiles(t)
+	want := map[string]string{
+		"Xenova/multilingual-e5-small":            "unigram",
+		"Xenova/bge-m3":                           "unigram",
+		"onnx-community/harrier-oss-v1-270m-ONNX": "bpe",
+	}
+	for id, kind := range want {
+		p, err := table.GetLocal(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := getTokenizerKind(t, p); got != kind {
+			t.Errorf("%s: tokenizer %q, want %q", id, got, kind)
+		}
+	}
+}
+
+func TestAUserProfileThatAddsAModelWithoutATokenizerIsReportedAndSkipped(t *testing.T) {
+	var reported error
+	table := getShippedProfiles(t).WithUserProfiles(
+		"/data/profiles",
+		[]UserFile{{Path: "mine.json", Data: []byte(`{"id":"owner/mine","dims":8,"maxTokens":8,"pooling":"mean","onnxFile":"m.onnx"}`)}},
+		func(_ string, err error) { reported = err },
+	)
+	if reported == nil || !strings.Contains(reported.Error(), "tokenizer") {
+		t.Errorf("reported %v, want an error that names the tokenizer", reported)
+	}
+	if _, err := table.GetLocal("owner/mine"); err == nil {
+		t.Error("a model without a tokenizer is in the table")
+	}
+}
+
+func TestAUserProfileWithAnUnknownTokenizerIsReportedAndSkipped(t *testing.T) {
+	var reported error
+	table := getShippedProfiles(t).WithUserProfiles(
+		"/data/profiles",
+		[]UserFile{{Path: "mine.json", Data: []byte(`{"id":"owner/mine","dims":8,"maxTokens":8,"pooling":"mean","onnxFile":"m.onnx","tokenizer":"wordpiece"}`)}},
+		func(_ string, err error) { reported = err },
+	)
+	if reported == nil || !strings.Contains(reported.Error(), "wordpiece") {
+		t.Errorf("reported %v, want an error that names the tokenizer wordpiece", reported)
+	}
+	if _, err := table.GetLocal("owner/mine"); err == nil {
+		t.Error("a model with an unknown tokenizer is in the table")
+	}
+}
+
+func TestAUserProfileMergedOverAShippedOneKeepsItsTokenizer(t *testing.T) {
+	var reported []string
+	table := getShippedProfiles(t).WithUserProfiles(
+		"/data/profiles",
+		[]UserFile{
+			{Path: "e5.json", Data: []byte(`{"id":"Xenova/multilingual-e5-small","documentPrefix":"doc: "}`)},
+			{Path: "harrier.json", Data: []byte(`{"id":"onnx-community/harrier-oss-v1-270m-ONNX","queryPrefix":"Q: "}`)},
+		},
+		func(file string, _ error) { reported = append(reported, file) },
+	)
+	if len(reported) != 0 {
+		t.Fatalf("reported %v", reported)
+	}
+	for id, kind := range map[string]string{DefaultModel: "unigram", "onnx-community/harrier-oss-v1-270m-ONNX": "bpe"} {
+		p, err := table.GetLocal(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := getTokenizerKind(t, p); got != kind {
+			t.Errorf("%s: tokenizer %q after a merge, want %q", id, got, kind)
+		}
 	}
 }

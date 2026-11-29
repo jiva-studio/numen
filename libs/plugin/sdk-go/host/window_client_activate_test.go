@@ -11,16 +11,16 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // activateHost returns ActivateTab with a fixed result and records the requests.
 type activateHost struct {
 	numenv1connect.UnimplementedHostWindowServiceHandler
-	code         v1.HostWindowErrorCode
+	code         v1.ErrorCode
 	status       *connect.Error
 	authHeader   string
 	requestedIDs []string
@@ -32,11 +32,11 @@ func (h *activateHost) ActivateTab(_ context.Context, req *connect.Request[v1.Ac
 	if h.status != nil {
 		return nil, h.status
 	}
-	if h.code != v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_UNSPECIFIED {
+	if h.code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return connect.NewResponse(&v1.ActivateTabResponse{Error: h.code}), nil
 	}
 	return connect.NewResponse(&v1.ActivateTabResponse{
-		Tab:      &v1.OpenTab{Id: req.Msg.GetTabId(), Kind: "reader:reader-pdf", Path: "library/Birds.pdf", Title: "Birds", Place: &v1.TabPlace{Page: 12, PageCount: 80}},
+		Tab:      &v1.OpenTab{Id: req.Msg.GetTabId(), Kind: "reader:reader-pdf", Path: "library/Birds.pdf", Title: "Birds", Place: `{"page":12,"pageCount":80}`},
 		ActiveId: "tab-1",
 	}), nil
 }
@@ -58,7 +58,7 @@ func TestClientActivateTabReturnsTheTabWithItsPlaceAndTheActiveID(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := host.OpenTab{ID: "tab-4", Kind: "reader:reader-pdf", Path: "library/Birds.pdf", Title: "Birds", Place: &host.TabPlace{Page: 12, PageCount: 80}}
+	want := host.OpenTab{ID: "tab-4", Kind: "reader:reader-pdf", Path: "library/Birds.pdf", Title: "Birds", Place: `{"page":12,"pageCount":80}`}
 	if !reflect.DeepEqual(tab, want) || activeID != "tab-1" {
 		t.Errorf("returned %s with %q active, want %s with tab-1", formatTabs([]host.OpenTab{tab}), activeID, formatTabs([]host.OpenTab{want}))
 	}
@@ -72,8 +72,8 @@ func TestClientActivateTabReturnsTheErrorsOfTheHost(t *testing.T) {
 		h    *activateHost
 		want error
 	}{
-		"no tab with the id": {&activateHost{code: v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NOT_FOUND}, host.ErrNotExist},
-		"no window":          {&activateHost{code: v1.HostWindowErrorCode_HOST_WINDOW_ERROR_CODE_NO_WINDOW}, host.ErrNoWindow},
+		"no tab with the id": {&activateHost{code: v1.ErrorCode_ERROR_CODE_NOT_FOUND}, host.ErrNotExist},
+		"no window":          {&activateHost{code: v1.ErrorCode_ERROR_CODE_NO_WINDOW}, host.ErrNoWindow},
 		"permission denied": {
 			&activateHost{status: connect.NewError(connect.CodePermissionDenied, errors.New("plugin lacks window:focus"))}, host.ErrPermissionDenied,
 		},

@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
-	"github.com/jiva-studio/numen/libs/note/markdown"
-	"github.com/jiva-studio/numen/libs/note/ulid"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/markdown"
+	"github.com/jiva-studio/numen/libs/shared/note/ulid"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -22,20 +22,18 @@ import (
 // is shown by its `title`, else by its filename. A title the filename cannot
 // carry whole is written into the frontmatter, and nothing else writes that key.
 type Create struct {
-	writers vaultport.NoteWriters
-	names   edit.NameQueries
-	index   edit.IndexUpdater
-	now     machineport.Clock
-	gate    WriteGate
+	writers   vaultport.NoteWriters
+	names     edit.NameQueries
+	index     edit.IndexUpdater
+	now       machineport.Clock
+	admission vaultport.WriteAdmission
 }
 
-// NewCreate builds the use case that creates notes. It takes the vault the note
-// is written into, the query for which names are taken, the index update for
-// the new file, the clock, and the gate a write passes.
+// NewCreate builds the use case that creates notes.
 func NewCreate(
-	writers vaultport.NoteWriters, names edit.NameQueries, index edit.IndexUpdater, now machineport.Clock, gate WriteGate,
+	writers vaultport.NoteWriters, names edit.NameQueries, index edit.IndexUpdater, now machineport.Clock, admission vaultport.WriteAdmission,
 ) Create {
-	return Create{writers: writers, names: names, index: index, now: now, gate: gate}
+	return Create{writers: writers, names: names, index: getIndexUpdater(index), now: now, admission: admission}
 }
 
 // NewNote is what to make. Create resolves Named into Links.
@@ -57,14 +55,13 @@ type CreateResult struct {
 
 // Execute creates the note. A note that is on disk is answered with where it is, whether or not the index
 // followed.
-// A link in Named that names no note, or one with no address, is ErrInvalidLink and nothing is created. It
-// fails with window.ErrClosing once the window is closing.
+// A link in Named that names no note, or one with no address, is ErrInvalidLink and nothing is created.
 func (u Create) Execute(ctx context.Context, v domain.Vault, in NewNote) (CreateResult, error) {
 	in, err := u.resolveNamedNote(ctx, v, in)
 	if err != nil {
 		return CreateResult{}, err
 	}
-	return writeUnder(u.gate, func() (CreateResult, error) { return u.createTitledNote(ctx, v, in) })
+	return writeUnder(ctx, v, u.admission, func() (CreateResult, error) { return u.createTitledNote(ctx, v, in) })
 }
 
 func (u Create) resolveNamedNote(ctx context.Context, v domain.Vault, in NewNote) (NewNote, error) {
@@ -79,7 +76,7 @@ func (u Create) resolveNamedNote(ctx context.Context, v domain.Vault, in NewNote
 
 func (u Create) createTitledNote(ctx context.Context, v domain.Vault, in NewNote) (CreateResult, error) {
 	title := strings.TrimSpace(in.Title)
-	name, exact, err := domain.Filename(title)
+	name, exact, err := domain.CreateFilename(title)
 	if err != nil {
 		return CreateResult{}, err
 	}
@@ -126,7 +123,7 @@ func (u Create) createTitledNote(ctx context.Context, v domain.Vault, in NewNote
 	if err := u.updateIndex(ctx, v, path); err != nil {
 		return made, err
 	}
-	shares, err := u.names.GetNamedPaths(ctx, v.ID, domain.Basename(path))
+	shares, err := u.names.ListNamedPaths(ctx, v.ID, domain.GetBasename(path))
 	if err != nil {
 		return made, err
 	}
@@ -162,9 +159,6 @@ func writeLinks(content []byte, links []domain.Link) ([]byte, error) {
 }
 
 func (u Create) updateIndex(ctx context.Context, v domain.Vault, paths ...string) error {
-	if u.index == nil {
-		return nil
-	}
 	// The files are written, so the index follows them even when the caller is canceled.
 	return edit.WrapIndexOutdated(u.index(context.WithoutCancel(ctx), v, paths), paths...)
 }

@@ -1,27 +1,28 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createLostConnection, installCoreAnswers } from '@numen/core-client/testing'
+import { describe, expect, it, vi } from 'vitest'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
+import { createLostConnection } from '@numen/core-client/testing'
+import type { CoreAnswers } from '@numen/core-client/testing'
+import { createAnsweredApi } from '@/testing/coreAnswers'
 import { createPluginRetry } from './retry'
 
+const createAnsweredSettings = (answers: CoreAnswers) =>
+  createAnsweredApi(answers).configuration.settings
+
 const words = {
-  stopped: (name: string, reason: string) => `${name} stopped: ${reason}`,
+  formatStopped: (name: string, reason: string) => `${name} stopped: ${reason}`,
   retryFailed: (name: string, message: string) => `Could not retry ${name}: ${message}`,
 }
 
-let restore: (() => void) | undefined
-
-afterEach(() => {
-  restore?.()
-  restore = undefined
-})
-
 const createRetry = (answer: { failure: string } | { rejection: string }) => {
   const calls: string[] = []
-  restore = installCoreAnswers({
-    settingsService: {
+  const settings = createAnsweredSettings({
+    pluginProcessService: {
       retryPlugin: (request) => {
         calls.push(request.pluginId)
         if ('rejection' in answer) throw createLostConnection(answer.rejection)
-        return { failure: answer.failure }
+        return answer.failure === ''
+          ? { error: WIRE_ERROR_CODE.UNSPECIFIED, detail: '' }
+          : { error: WIRE_ERROR_CODE.INTERNAL, detail: answer.failure }
       },
     },
   })
@@ -32,7 +33,13 @@ const createRetry = (answer: { failure: string } | { rejection: string }) => {
     calls,
     notify,
     refresh,
-    retry: createPluginRetry({ words, notify, refresh, getName }),
+    retry: createPluginRetry({
+      askPluginRetry: settings.retryPlugin,
+      words,
+      notify,
+      refresh,
+      getName,
+    }),
   }
 }
 

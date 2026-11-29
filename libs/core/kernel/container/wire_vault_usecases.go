@@ -4,146 +4,131 @@ import (
 	"context"
 	"io"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
+
 	indexnote "github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
-	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/version"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hosttext"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/shell"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/contenttype"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/indexfolder"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
-	"github.com/jiva-studio/numen/libs/note/domain"
-	"github.com/jiva-studio/numen/libs/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
-func openIndex(c vaultWiring, ctx context.Context) (*Index, error) {
-	path, err := indexfolder.Prepare(c.IndexPath)
+func openIndex(c vaultParts, ctx context.Context) (*vaultIndex, error) {
+	return openIndexAt(ctx, c.IndexPath, index.WithQueryLog(c.Clock, c.RecordLog))
+}
+
+func openIndexAt(ctx context.Context, indexPath string, queryLog index.Option) (*vaultIndex, error) {
+	path, err := indexfolder.Prepare(indexPath)
 	if err != nil {
 		return nil, err
 	}
-	db, err := index.Open(ctx, path)
+	db, err := index.Open(ctx, path, queryLog)
 	if err != nil {
 		return nil, err
 	}
-	return &Index{DB: db, File: path, Ledger: vault.NewLedger(), Versions: version.NewIndexVersions(db.TextVersions())}, nil
+	return &vaultIndex{DB: db, File: path, Ledger: indexing.NewLedger(), Versions: version.NewIndexVersions(db.TextVersions())}, nil
 }
 
-func updateIndex(c vaultWiring, db *Index) edit.IndexUpdater {
-	refresh := vaultMakeRefresh(c, db, db.Notes())
-	return func(ctx context.Context, v domain.Vault, paths []string) error {
-		_, err := refresh.Execute(ctx, v, paths)
-		return err
-	}
-}
-
-func vaultMoves(c vaultWiring, ctx context.Context) (<-chan struct{}, error) {
-	path, err := indexfolder.Prepare(c.IndexPath)
+func watchMoves(ctx context.Context, indexPath string, watcher vaultwatch.Watcher) (<-chan struct{}, error) {
+	path, err := indexfolder.Prepare(indexPath)
 	if err != nil {
 		return nil, err
 	}
-	return vaultwatch.Watcher{Options: vaultOptions(c), Hub: c.Watches.GetShared()}.File(ctx, path)
+	return watcher.WatchFile(ctx, path)
 }
 
-// noteViews are the viewers that receive what a person or a program does to the notes, the gate the writes
-// pass, and the report of whether the index followed a write. A nil view receives no one; a nil Follow takes
-// the index to follow every write.
-// index to follow every write.
+// noteViews configures move notifications, write admission and index status for note operations.
 type noteViews struct {
-	Moves  note.TellMove
-	Writes note.WriteGate
-	Follow note.IndexFollow
+	Moves     note.TellMove
+	Admission vaultport.WriteAdmission
+	Follow    note.IndexFollow
 }
 
-func vaultNotes(c vaultWiring, db *Index, index edit.IndexUpdater, views noteViews) NoteUseCases {
+func createNoteUseCases(c vaultParts, db *vaultIndex, index edit.IndexUpdater, views noteViews) noteUseCases {
 	names, links := db.NoteQueries(), db.NoteQueries()
 	indexed := db.Sources()
-	readers := vaultReaders(c)
-	writers := vaultWriters(c)
-	now := c.Clock
 
 	// One note.Move settles every note that traveled, whether a rename sent it
 	// or a move did.
 	moveDeps := note.MoveDeps{
-		Readers: readers, Writers: writers, Links: links, Names: names,
-		Sources: db.Sources(), Index: index, Now: now,
+		Readers: c.Readers, Writers: c.Writers, Links: links, Names: names,
+		Sources: db.Sources(), Index: index, Now: c.Clock,
 		Drawing: views.Moves, Sync: c.SyncSetting,
 	}
 	mover := note.NewMove(moveDeps)
 
-	linking := note.NewEditLinks(readers, writers, index, now)
-	remove := note.NewRemove(writers, links, indexed, indexed, index, views.Writes)
-	create := note.NewCreate(writers, names, index, now, views.Writes)
+	linking := note.NewEditLinks(c.Readers, c.Writers, index, c.Clock)
+	remove := note.NewRemove(c.Writers, links, indexed, indexed, index, views.Admission).WithAbsent(c.AbsentFiles)
+	create := note.NewCreate(c.Writers, names, index, c.Clock, views.Admission)
 	connecting := note.ConnectionDeps{
-		Readers: readers, Writers: writers, Index: index, Now: now, Links: links, Names: names,
-		Gate: views.Writes, Follow: views.Follow,
+		Readers: c.Readers, Writers: c.Writers, Index: index, Now: c.Clock, Links: links, Names: names,
+		Admission: views.Admission, Follow: views.Follow,
 	}
 
-	return NoteUseCases{
-		Edit: NoteEditing{
-			Read:    note.NewRead(readers),
-			Write:   note.NewWrite(readers, writers, index, now, views.Writes),
+	return noteUseCases{
+		Edit: noteTextUseCases{
+			Read:    note.NewRead(c.Readers),
+			Write:   note.NewWrite(c.Readers, c.Writers, index, c.Clock, views.Admission),
 			Create:  create,
-			Replace: note.NewReplace(readers, writers, index, now),
 			Linking: linking,
 		},
-		Place: NotePlacing{
+		Properties: noteProperties{Frontmatter: note.NewWriteFrontmatter(c.Readers, c.Writers, index, c.Clock)},
+		Place: notePlacementUseCases{
 			Move:       mover,
-			Rename:     note.NewRename(moveDeps, mover, views.Writes),
+			Rename:     note.NewRename(moveDeps, mover, views.Admission),
 			Remove:     remove,
-			RemoveNote: note.NewRemoveNote(remove, readers),
-			EmptyTrash: note.NewEmptyTrash(writers, textversion.NewTrashVersions(db.Versions, derivedfile.TextStores{Options: vaultOptions(c)}), views.Writes),
+			RemoveNote: note.NewRemoveNote(remove, c.Readers),
+			EmptyTrash: note.NewEmptyTrash(c.Writers, textversion.NewTrashVersions(db.Versions, derivedfile.TextStores{Options: c.Options}), views.Admission),
 		},
-		Connect: NoteConnecting{
-			SaveConnection:   note.NewSaveConnection(connecting),
-			RemoveSide:       note.NewRemoveSide(connecting),
-			RemoveConnection: note.NewRemoveConnection(connecting),
-			Join:             note.NewJoin(connecting),
-			CreateInRelation: note.NewCreateInRelation(create, names),
+		Connect: noteRelationUseCases{
+			SaveConnection:       note.NewSaveConnection(connecting),
+			DeleteConnectionSide: note.NewDeleteConnectionSide(connecting),
+			DeleteConnection:     note.NewDeleteConnection(connecting),
+			Join:                 note.NewJoin(connecting),
+			CreateInRelation:     note.NewCreateInRelation(create, names),
 		},
-		Refer: NoteReferring{AddLinks: note.NewAddLinks(linking)},
 	}
 }
 
-func vaultQueries(db *Index) query.Scenarios {
-	links, refs := db.NoteQueries(), db.NoteQueries()
-	return query.Scenarios{
-		Refer: query.Referring{
+func createQueryUseCases(db *vaultIndex) query.UseCases {
+	links := db.NoteQueries()
+	return query.UseCases{
+		Refer: query.LinkQueries{
 			Links:        query.NewShowLinks(links),
-			Backlinks:    query.NewGetBacklinks(links),
+			Backlinks:    query.NewListBacklinks(links),
 			ResolveLinks: query.NewResolveLinks(links),
 		},
-		Browse: query.Browsing{
-			Connection:     query.NewGetConnection(links),
-			GetTitles:      query.NewGetTitles(refs),
-			GetTitle:       query.NewGetTitle(refs),
-			IsVaultIndexed: query.NewIsVaultIndexed(db.NoteQueries()),
+		Browse: query.BrowseQueries{
+			Connection: query.NewGetConnection(links),
 		},
 	}
 }
 
-func vaultFocusNote(_ vaultWiring, refs noteport.NoteRefs, view query.PlaceFocus) *query.FocusNote {
-	return query.NewFocusNote(refs, view)
+func createVaultOpener(c vaultParts, db *vaultIndex) *indexing.VaultOpener {
+	return createVaultOpenerWith(c, db, c.Readers, c.Watcher)
 }
 
-func vaultOpener(c vaultWiring, db *Index) *vault.VaultOpener {
-	return vaultOpenerWith(c, db, vaultReaders(c), vaultWatcher(c))
-}
-
-func vaultOpenerWith(c vaultWiring,
-	db *Index, walking vaultport.VaultReaders, watcher vaultport.VaultWatcher,
-) *vault.VaultOpener {
-	scan := vault.NewScan(
+func createVaultOpenerWith(c vaultParts,
+	db *vaultIndex, walking vaultport.VaultReaders, watcher indexing.VaultWatcher,
+) *indexing.VaultOpener {
+	scan := indexing.NewScan(
 		walking,
 		db.Vaults(),
 		db.Notes(),
@@ -151,80 +136,66 @@ func vaultOpenerWith(c vaultWiring,
 		db.Maintenance(),
 		db.Sources(),
 	)
-	if c.SetNoteCut != nil {
-		c.SetNoteCut(&scan)
-	}
+	c.SetNoteCut(&scan)
 	scan.Walks = &db.Walks
 
-	buffered := &indexnote.Buffered{NoteRepository: db.Notes()}
-	return vault.ConfigureVaultOpener(watcher, scan, buffered, vaultMakeRefresh(c, db, buffered))
+	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Notes()}
+	return indexing.ConfigureVaultOpener(watcher, scan, buffered, createRefresh(c, db, buffered))
 }
 
-func vaultMakeRefresh(c vaultWiring, db *Index, notes noteport.NoteRepository) vault.Refresh {
-	return vault.NewRefreshFrom(vault.RefreshDeps{
-		Readers: vaultReaders(c), Vaults: db.Vaults(), Notes: notes, Queries: db.Sources(), Sources: db.Sources(),
+func createRefresh(c vaultParts, db *vaultIndex, notes noteport.NoteRepository) indexing.Refresh {
+	return indexing.NewRefreshFrom(indexing.RefreshDeps{
+		Readers: c.Readers, Vaults: db.Vaults(), Notes: notes, Queries: db.Sources(), Sources: db.Sources(),
 		Now: c.Clock, Cut: c.CutNotes, Ledger: db.Ledger,
 	})
 }
 
-func newTextVersions(c vaultWiring, db *Index) *TextVersions {
-	files := derivedfile.TextStores{Options: vaultOptions(c), Decoded: derivedfile.NewDecodedTexts(derivedfile.DefaultDecodedBudget)}
-	stores, readers := db.Versions, vaultReaders(c)
-	texts := textversion.NewTexts(stores, files, readers, note.NewReadFrontmatter(readers), c.Clock)
+func newTextVersions(options vaultconfig.Options, plugins textversion.TextPlugins, clock machineport.Clock, db *vaultIndex) *textVersions {
+	files := derivedfile.TextStores{Options: options, Decoded: derivedfile.NewDecodedTexts(derivedfile.DefaultDecodedBudget)}
+	stores, readers := db.Versions, vaultreader.Readers{Options: options}
+	texts := textversion.NewTexts(stores, files, readers, clock)
 	changes := textversion.NewChanges(texts)
-	versions := textversion.NewVersions(stores, files, c.RunningHost.Runtime, c.Clock, changes)
-	return &TextVersions{Versions: versions, Texts: texts, Changes: changes}
+	versions := textversion.NewVersions(stores, files, plugins, clock, changes)
+	return &textVersions{Versions: versions, Texts: texts, Changes: changes}
 }
 
-func getTextReaders(c vaultWiring) textdomain.Readers {
-	if c.TextReaders != nil {
-		return c.TextReaders
+func getTextReaders(readers textport.Readers, versions *textVersions) textport.Readers {
+	if readers != nil {
+		return readers
 	}
-	if c.TextVersions == nil {
+	if versions == nil {
 		return nil
 	}
-	return c.TextVersions.Texts
+	return versions.Texts
 }
 
-func setPluginTexts(c vaultWiring) {
-	if c.TextVersions == nil {
-		c.PluginHost.Endpoint.SetPluginTexts(nil)
+func setPluginTexts(lender *hostendpoint.Lender, versions *textVersions) {
+	if versions == nil {
+		lender.Update(func(l *hostendpoint.Lent) { l.Texts = nil })
 		return
 	}
-	c.PluginHost.Endpoint.SetPluginTexts(hosttext.NewTexts(c.TextVersions.Versions, c.TextVersions.Texts))
+	texts := hosttext.NewTexts(versions.Versions, versions.Texts)
+	lender.Update(func(l *hostendpoint.Lent) { l.Texts = texts })
 }
 
-func openPluginData(c vaultWiring) *textversion.PluginData {
-	if c.TextVersions == nil {
+func openPluginData(options vaultconfig.Options, versions *textVersions) *textversion.PluginData {
+	if versions == nil {
 		return nil
 	}
-	return textversion.NewPluginData(c.TextVersions.Versions, derivedfile.PluginStores{Options: vaultOptions(c)})
+	return textversion.NewPluginData(versions.Versions, derivedfile.PluginStores{Options: options})
 }
 
-func openFileText(c vaultWiring) *textversion.FileText {
-	if c.TextVersions == nil {
-		return nil
-	}
-	return textversion.NewFileText(c.TextVersions.Texts, c.TextVersions.Versions)
+func openPluginFile(options vaultconfig.Options) *file.OpenPluginFile {
+	return file.NewOpenPluginFile(derivedfile.PluginStores{Options: options})
 }
 
-func openPluginFile(c vaultWiring) *file.OpenPluginFile {
-	return file.NewOpenPluginFile(derivedfile.PluginStores{Options: vaultOptions(c)})
-}
-
-func getMediaType(_ vaultWiring) *file.GetMediaType {
+func getMediaType() *file.GetMediaType {
 	return file.NewGetMediaType(contenttype.Open())
 }
 
-func openVaults(c vaultWiring, db *Index, out io.Writer, label string, record func(domain.Vault)) *vault.OpenVaults[*Index] {
-	return &vault.OpenVaults[*Index]{
-		Opener: func(i *Index) *vault.VaultOpener { return vaultOpener(c, i) }, Index: db, Out: out, Label: label,
+func openVaults(c vaultParts, db *vaultIndex, out io.Writer, label string, record func(domain.Vault)) *indexing.OpenVaults[*vaultIndex] {
+	return &indexing.OpenVaults[*vaultIndex]{
+		CreateOpener: func(i *vaultIndex) *indexing.VaultOpener { return createVaultOpener(c, i) }, Index: db, Out: out, Label: label,
 		RecordVault: record,
 	}
-}
-
-// SetShellNotes gives a shell the notes it answers about: whether a vault is indexed.
-func SetShellNotes(api *shell.API, db *Index) {
-	queries := vaultQueries(db)
-	api.Ensure = indexing.NewEnsureIndexed(&api.Runs, queries.Browse.IsVaultIndexed, api.Window, api)
 }

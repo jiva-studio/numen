@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // moveRecordingWindow is a window that records the note moves it is shown.
@@ -49,11 +49,12 @@ func TestTheWindowFollowsANoteAPluginRenamesOrMoves(t *testing.T) {
 		_, err := refresh.Execute(ctx, v, paths)
 		return err
 	}, current, window)
-	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{Notes: &useCases})
+	changes := container.GetNoteChanges(useCases)
+	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{Notes: &changes})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := shared.Writer.Scan(t.Context(), []string{"Danube.md", "Deltas.md", "Estuaries.md"}); err != nil {
+	if err := shared.Writer.ScanFiles(t.Context(), []string{"Danube.md", "Deltas.md", "Estuaries.md"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -72,17 +73,20 @@ func TestTheWindowFollowsANoteAPluginRenamesOrMoves(t *testing.T) {
 
 func openTwoPluginVaults(t *testing.T) (other domain.Vault, current func() (domain.Vault, bool), assembly windowVaults) {
 	t.Helper()
-	cfg := container.NewConfig(container.Config{
-		PluginHost: newExternalPluginHost(t, "md.numen.test", t.TempDir()),
-		Paths:      container.Paths{IndexPath: indexfile.Path(t), PluginCachePath: t.TempDir(), RegistryPath: filepath.Join(t.TempDir(), "vaults.json")},
-	})
-	db, err := container.OpenIndex(cfg, t.Context())
+	cfg := container.NewTestInstallation(container.Config{
+		Paths: container.Paths{
+			IndexPath:       indexfile.GetPath(t),
+			PluginCachePath: t.TempDir(),
+			RegistryPath:    filepath.Join(t.TempDir(), "vaults.json"),
+		},
+	}, newExternalPluginHost(t, "md.numen.test", t.TempDir()))
+	db, err := container.OpenIndex(cfg.Config, cfg.Resources, t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	rivers := vaultfixture.NewVault(t, map[string]string{"Danube.md": "# Danube\n\nA river.\n"})
-	other = vaultfixture.NewVault(t, map[string]string{"Baikal.md": "# Baikal\n\nA deep lake.\n", "Lakes.md": "# Lakes\n"})
+	rivers := vaulttest.NewVault(t, map[string]string{"Danube.md": "# Danube\n\nA river.\n"})
+	other = vaulttest.NewVault(t, map[string]string{"Baikal.md": "# Baikal\n\nA deep lake.\n", "Lakes.md": "# Lakes\n"})
 	testsupport.SaveVaults(t, cfg.RegistryPath, rivers, other)
 	return other, func() (domain.Vault, bool) { return rivers, true }, windowVaults{cfg: cfg, db: db}
 }
@@ -95,7 +99,8 @@ func TestWindowIgnoresPluginMoveInOtherVault(t *testing.T) {
 		_, err := refresh.Execute(ctx, v, paths)
 		return err
 	}, current, window)
-	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{Notes: &useCases})
+	changes := container.GetNoteChanges(useCases)
+	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{Notes: &changes})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +108,7 @@ func TestWindowIgnoresPluginMoveInOtherVault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := lakes.Writer.Scan(t.Context(), []string{"Baikal.md", "Lakes.md"}); err != nil {
+	if err := lakes.Writer.ScanFiles(t.Context(), []string{"Baikal.md", "Lakes.md"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -135,17 +140,20 @@ func (w *vaultMoveRecordingWindow) ShowMove(ctx context.Context, move domain.Mov
 }
 
 func TestWindowIgnoresPluginRenameCompletingAfterVaultSwitch(t *testing.T) {
-	cfg := container.NewConfig(container.Config{
-		PluginHost: newExternalPluginHost(t, "md.numen.test", t.TempDir()),
-		Paths:      container.Paths{IndexPath: indexfile.Path(t), PluginCachePath: t.TempDir(), RegistryPath: filepath.Join(t.TempDir(), "vaults.json")},
-	})
-	db, err := container.OpenIndex(cfg, t.Context())
+	cfg := container.NewTestInstallation(container.Config{
+		Paths: container.Paths{
+			IndexPath:       indexfile.GetPath(t),
+			PluginCachePath: t.TempDir(),
+			RegistryPath:    filepath.Join(t.TempDir(), "vaults.json"),
+		},
+	}, newExternalPluginHost(t, "md.numen.test", t.TempDir()))
+	db, err := container.OpenIndex(cfg.Config, cfg.Resources, t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	rivers := vaultfixture.NewVault(t, map[string]string{"Danube.md": "---\ntitle: Danube\n---\nA river.\n"})
-	lakes := vaultfixture.NewVault(t, map[string]string{"Danube.md": "---\ntitle: Danube\n---\nA lake of the same name.\n"})
+	rivers := vaulttest.NewVault(t, map[string]string{"Danube.md": "---\ntitle: Danube\n---\nA river.\n"})
+	lakes := vaulttest.NewVault(t, map[string]string{"Danube.md": "---\ntitle: Danube\n---\nA lake of the same name.\n"})
 	testsupport.SaveVaults(t, cfg.RegistryPath, rivers, lakes)
 	var isSwitched atomic.Bool
 	current := func() (domain.Vault, bool) {
@@ -163,11 +171,12 @@ func TestWindowIgnoresPluginRenameCompletingAfterVaultSwitch(t *testing.T) {
 		isSwitched.Store(true)
 		return err
 	}, current, window)
-	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{Notes: &useCases})
+	changes := container.GetNoteChanges(useCases)
+	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{Notes: &changes})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := shared.Writer.Scan(t.Context(), []string{"Danube.md"}); err != nil {
+	if err := shared.Writer.ScanFiles(t.Context(), []string{"Danube.md"}); err != nil {
 		t.Fatal(err)
 	}
 	isSwitched.Store(false)
@@ -194,11 +203,12 @@ func TestWindowMoveAfterPluginMoveIsShownToTheWindow(t *testing.T) {
 		_, err := refresh.Execute(ctx, v, paths)
 		return err
 	}, current, window)
-	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{Notes: &useCases})
+	changes := container.GetNoteChanges(useCases)
+	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{Notes: &changes})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := shared.Writer.Scan(t.Context(), []string{"Danube.md", "Deltas.md", "Estuaries.md"}); err != nil {
+	if err := shared.Writer.ScanFiles(t.Context(), []string{"Danube.md", "Deltas.md", "Estuaries.md"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := shared.Arranger.MoveNote(t.Context(), "Danube.md", "Donau.md"); err != nil {

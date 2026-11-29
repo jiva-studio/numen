@@ -1,6 +1,6 @@
 package plugin
 
-import "github.com/jiva-studio/numen/libs/note/domain"
+import "github.com/jiva-studio/numen/libs/shared/note/domain"
 
 // TextPut is what a plugin reports of one of its text versions. File is
 // the name of the version's file in the plugin's folder.
@@ -14,9 +14,9 @@ type TextPut struct {
 	File           string
 }
 
-// TextListing is the versions of a file and the live one, which is empty
+// TextVersionList is the versions of a file and the live one, which is empty
 // where none is live.
-type TextListing struct {
+type TextVersionList struct {
 	Versions []domain.TextVersion
 	Live     domain.TextVersionID
 }

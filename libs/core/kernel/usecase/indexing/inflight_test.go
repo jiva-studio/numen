@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
-	"github.com/jiva-studio/numen/libs/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
@@ -109,14 +109,14 @@ func TestCancelMarksTheSourcesInFlight(t *testing.T) {
 			}
 			worker := NewWorker(Config{
 				Reading: func(context.Context, searchsourceport.Source, domain.Vault, bool) (ReadWholeVault, error) {
-					return NewReadWholeVault(nil, nil, script), nil
+					return NewReadWholeVault(nil, nil, script.EmbedWithProgress), nil
 				},
-				Source: sourcefake.Wrap(&fakeEmbedder{dims: 8}),
-				Events: events,
-				Quiet:  time.Hour,
-				After:  time.After,
+				Source:      sourcefake.Wrap(&fakeEmbedder{dims: 8}),
+				Events:      events,
+				Quiet:       time.Hour,
+				CreateTimer: time.After,
 			})
-			p := worker.newPass(worker.NewSession(), domain.Vault{ID: "v1"}, false)
+			p := worker.newPass(worker.NewSession(domain.Vault{ID: "v1"}), false)
 
 			ended := make(chan struct{})
 			go func() {

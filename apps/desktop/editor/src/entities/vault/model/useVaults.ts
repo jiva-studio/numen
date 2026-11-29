@@ -2,6 +2,7 @@
  * Vaults listing and active vault tracking.
  */
 import { computed, ref } from 'vue'
+import { win } from '@numen/ui'
 import type { VaultList } from '../lib/vault'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import { VAULT_WORDS } from '../words'
@@ -18,7 +19,7 @@ export interface VaultsDeps {
 }
 
 export function useVaults({ listVaults, log }: VaultsDeps) {
-  const reload = () => globalThis.location.reload()
+  const reload = () => win.location.reload()
   const items = ref<VaultList>({ vaults: [], showing: '' })
 
   /**
@@ -44,15 +45,19 @@ export function useVaults({ listVaults, log }: VaultsDeps) {
   const loadVaults = async () => {
     try {
       items.value = await listVaults()
-    } catch {
-      // The layout the window opens with is the one the list's answer decides.
+    } catch (error) {
       unlisted(VAULT_WORDS.unlisted, 'error')
+      throw error
     }
   }
 
   return {
     reload,
     activeVault: displayedItems,
+    /** Whether the vault the window shows is one no plugin or window here writes to. */
+    isReadOnly: computed(
+      () => items.value.vaults.find((v) => v.id === items.value.showing)?.isReadOnly === true,
+    ),
     setVaultName,
     vaultList: items,
     loadVaults,

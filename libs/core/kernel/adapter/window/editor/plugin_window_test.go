@@ -3,7 +3,6 @@ package editor
 import (
 	"context"
 	"errors"
-	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -14,34 +13,27 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/core/protocol/gen/numen/v1/numenv1connect"
-
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/workspace"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfixture"
+	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
-	"github.com/jiva-studio/numen/libs/note/domain"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 func newPluginWindow(
-	state *State, focusNote *query.FocusNote, focusPassages *file.FocusPassages, limit time.Duration,
+	state *testWindow, focusNote *query.FocusNote, focusFile *file.FocusFile, limit time.Duration,
 ) hostendpoint.WindowControl {
-	return windowsession.NewPluginWindow(
-		&state.Runtime,
-		&state.Tabs,
-		focusNote,
-		windowsession.PassagesFocusFunc(func(ctx context.Context, v domain.Vault, path string, passages []domain.ByteRange) error {
-			return focusPassages.Execute(ctx, v, file.FocusPassagesInput{Path: path, Passages: passages})
-		}),
-		windowsession.NewShowTab(&state.Tabs, &state.Notices.TabIDs, limit),
+	return hostendpoint.NewWindowAccess(
+		&state.Runtime, &state.Tabs, focusNote, focusFile, windowsession.NewShowTab(&state.Tabs, &state.Notices.TabIDs, limit),
 	)
 }
 
@@ -57,35 +49,35 @@ func (m memoryTabs) WriteOpenTabs(_ context.Context, v domain.Vault, open window
 	return nil
 }
 
-func newWorkspace(t *testing.T, state *State) *workspace.Handler {
+func newWorkspace(t *testing.T, state *testWindow) *workspace.Handler {
 	t.Helper()
 	links := workspace.NewLinks()
 	store := memoryTabs{}
 	return workspace.NewHandler(state, state.Notices, state, vaults.NewWriteOpenTabs(store), vaults.NewReadOpenTabs(store), links)
 }
 
-func newBoundWindow(t *testing.T) (*State, hostendpoint.WindowControl, <-chan domain.Place) {
+func newBoundWindow(t *testing.T) (*testWindow, hostendpoint.WindowControl, <-chan domain.Place) {
 	t.Helper()
 	return newBoundWindowWith(t, 0)
 }
 
-func newBoundWindowWith(t *testing.T, limit time.Duration) (*State, hostendpoint.WindowControl, <-chan domain.Place) {
+func newBoundWindowWith(t *testing.T, limit time.Duration) (*testWindow, hostendpoint.WindowControl, <-chan domain.Place) {
 	t.Helper()
-	state := NewState(run.NewTasks(), nil, nil)
-	state.Runtime.SetVault(vaultfixture.NewVault(t, map[string]string{
+	state := newTestWindow(run.NewTasks(), nil, nil)
+	state.Runtime.SetVault(vaulttest.NewVault(t, map[string]string{
 		"library/Birds.pdf": "%PDF-1.7 a guide to the birds of the marsh",
 		"notes/Heron.md":    "# Gray Heron\nHerons fish at dusk.\n",
 	}))
 	line, unsubscribe := state.Notices.Places.Subscribe()
 	t.Cleanup(unsubscribe)
-	return state, newPluginWindow(state, nil, file.NewFocusPassages(vaultreader.Readers{}, ViewOf(state)), limit), line
+	return state, newPluginWindow(state, nil, file.NewFocusFile(vaultreader.Readers{}, ViewOf(state.Notices)), limit), line
 }
 
-func TestPluginWindowFocusPassagesSendsRangesToWindow(t *testing.T) {
+func TestPluginWindowFocusFileSendsRangesToWindow(t *testing.T) {
 	_, window, line := newBoundWindow(t)
 	ranges := []domain.ByteRange{{Start: 1500, End: 1580}, {Start: 400, End: 1100}}
 
-	if err := window.FocusPassages(t.Context(), "library/Birds.pdf", ranges); err != nil {
+	if err := window.FocusFile(t.Context(), "library/Birds.pdf", ranges); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -99,10 +91,10 @@ func TestPluginWindowFocusPassagesSendsRangesToWindow(t *testing.T) {
 	}
 }
 
-func TestPluginWindowRejectsBadPassageOrMissingFile(t *testing.T) {
+func TestPluginWindowRejectsBadSpanOrMissingFile(t *testing.T) {
 	_, window, line := newBoundWindow(t)
 
-	invalid := window.FocusPassages(t.Context(), "library/Birds.pdf", []domain.ByteRange{{Start: -1, End: 4}})
+	invalid := window.FocusFile(t.Context(), "library/Birds.pdf", []domain.ByteRange{{Start: -1, End: 4}})
 	if !errors.Is(invalid, plugin.ErrInvalidFocus) {
 		t.Errorf("a passage before the text returned %v, want ErrInvalidFocus", invalid)
 	}
@@ -110,7 +102,7 @@ func TestPluginWindowRejectsBadPassageOrMissingFile(t *testing.T) {
 	if !errors.Is(emptyPath, plugin.ErrInvalidFocus) {
 		t.Errorf("a note with no path returned %v, want ErrInvalidFocus", emptyPath)
 	}
-	missing := window.FocusPassages(t.Context(), "library/Gone.pdf", nil)
+	missing := window.FocusFile(t.Context(), "library/Gone.pdf", nil)
 	if !errors.Is(missing, fs.ErrNotExist) {
 		t.Errorf("a missing file returned %v, want fs.ErrNotExist", missing)
 	}
@@ -124,15 +116,14 @@ func TestPluginWindowRejectsBadPassageOrMissingFile(t *testing.T) {
 func TestPluginWindowReadsTheTabsWithThePlaceEachReaderReported(t *testing.T) {
 	state, window, _ := newBoundWindow(t)
 	api := newWorkspace(t, state)
-	atStart := 0.0
 
 	if _, err := api.WriteOpenTabs(t.Context(), connect.NewRequest(&v1.WriteOpenTabsRequest{
 		ActiveId: "tab-2",
 		Tabs: []*v1.Tab{
 			{Id: "tab-1", Kind: "note", Path: "notes/Heron.md", Title: "Gray Heron"},
-			{Id: "tab-2", Kind: "reader:reader-pdf", Path: "library/Birds.pdf", Title: "Birds", State: `{"page":4}`, Place: &v1.TabPlace{Page: 4, PageCount: 80}},
-			{Id: "tab-3", Kind: "recording", Path: "talks/Heron Talk.mp3", Title: "Heron Talk", Place: &v1.TabPlace{PositionSeconds: &atStart}},
-			{Id: "tab-4", Kind: "reader:reader-epub", Path: "library/Marsh.epub", Title: "Marsh", Place: &v1.TabPlace{Cfi: "epubcfi(/6/4!/4/2/1:0)", Chapter: "The Reed Beds"}},
+			{Id: "tab-2", Kind: "reader:reader-pdf", Path: "library/Birds.pdf", Title: "Birds", State: `{"page":4}`, Place: `{"page":4,"pageCount":80}`},
+			{Id: "tab-3", Kind: "recording", Path: "talks/Heron Talk.mp3", Title: "Heron Talk", Place: `{"positionSeconds":0}`},
+			{Id: "tab-4", Kind: "reader:reader-epub", Path: "library/Marsh.epub", Title: "Marsh", Place: `{"cfi":"epubcfi(/6/4!/4/2/1:0)","chapter":"The Reed Beds"}`},
 		},
 	})); err != nil {
 		t.Fatal(err)
@@ -146,9 +137,9 @@ func TestPluginWindowReadsTheTabsWithThePlaceEachReaderReported(t *testing.T) {
 		ActiveID: "tab-2",
 		Tabs: []windowdomain.Tab{
 			{ID: "tab-1", Kind: "note", Path: "notes/Heron.md", Title: "Gray Heron"},
-			{ID: "tab-2", Kind: "reader:reader-pdf", Path: "library/Birds.pdf", Title: "Birds", State: `{"page":4}`, Place: &windowdomain.TabPlace{Page: 4, PageCount: 80}},
-			{ID: "tab-3", Kind: "recording", Path: "talks/Heron Talk.mp3", Title: "Heron Talk", Place: &windowdomain.TabPlace{PositionSeconds: &atStart}},
-			{ID: "tab-4", Kind: "reader:reader-epub", Path: "library/Marsh.epub", Title: "Marsh", Place: &windowdomain.TabPlace{CFI: "epubcfi(/6/4!/4/2/1:0)", Chapter: "The Reed Beds"}},
+			{ID: "tab-2", Kind: "reader:reader-pdf", Path: "library/Birds.pdf", Title: "Birds", State: `{"page":4}`, Place: `{"page":4,"pageCount":80}`},
+			{ID: "tab-3", Kind: "recording", Path: "talks/Heron Talk.mp3", Title: "Heron Talk", Place: `{"positionSeconds":0}`},
+			{ID: "tab-4", Kind: "reader:reader-epub", Path: "library/Marsh.epub", Title: "Marsh", Place: `{"cfi":"epubcfi(/6/4!/4/2/1:0)","chapter":"The Reed Beds"}`},
 		},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -159,7 +150,7 @@ func TestPluginWindowReadsTheTabsWithThePlaceEachReaderReported(t *testing.T) {
 // activateFixture is a bound window whose state serves WatchFocus over HTTP, and the focus requests
 // one subscriber of that stream receives.
 type activateFixture struct {
-	state  *State
+	state  *testWindow
 	api    *workspace.Handler
 	window hostendpoint.WindowControl
 	focus  <-chan *v1.WatchFocusResponse
@@ -203,7 +194,7 @@ func (f activateFixture) waitUntilSubscribed(t *testing.T) {
 	t.Helper()
 	deadline := time.After(5 * time.Second)
 	for {
-		if err := ViewOf(f.state).FocusPlace(t.Context(), domain.Place{Path: "notes/Heron.md"}); err != nil {
+		if err := ViewOf(f.state.Notices).FocusPlace(t.Context(), domain.Place{Path: "notes/Heron.md"}); err != nil {
 			t.Fatal(err)
 		}
 		select {

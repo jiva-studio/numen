@@ -8,6 +8,9 @@ import type { PaletteAction } from '../types'
 
 export type { PaletteAction }
 
+/** Whether an item that is checked is on, on for some of what it stands for, or off. */
+export type PaletteItemState = 'set' | 'mixed' | 'unset'
+
 /**
  * One selectable entry. The identifier is opaque: the palette cannot resolve
  * what it addresses, and returns it unchanged.
@@ -21,6 +24,8 @@ export interface PaletteItem {
   readonly actions?: readonly PaletteAction[]
   readonly keys?: Keystroke
   readonly isDisabled?: boolean
+  readonly state?: PaletteItemState
+  readonly color?: string
 }
 
 /** One group of the list. What the groups are is the caller's. */
@@ -49,7 +54,7 @@ export interface PalettePlace {
  * A group holding nothing is kept while it is still working or has something to say in place of items.
  * Any other empty group is dropped. Empty groups hold no item, so what the keyboard counts is untouched.
  */
-export const orderGroups = (groups: readonly PaletteGroup[]): readonly PaletteGroup[] => [
+export const arrangeGroups = (groups: readonly PaletteGroup[]): readonly PaletteGroup[] => [
   ...groups.filter((one) => one.items.length > 0),
   ...groups.filter((one) => one.items.length === 0 && (one.isWorking || Boolean(one.silence))),
 ]

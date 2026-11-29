@@ -6,7 +6,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref, shallowRef } from 'vue'
-import { usePaletteKeys, type PaletteFieldHandle, type PaletteKeysState } from './keys'
+import type { PaletteFieldHandle } from './fieldHandle'
+import { usePaletteKeys, type PaletteKeysState } from './keys'
 import { useActiveItem, type ActiveItemState } from './activeItem'
 import { usePalettePlaces } from './places'
 import type { PaletteAction, PaletteGroup, PaletteItem } from '../lib/item'
@@ -22,6 +23,7 @@ interface SetUpOptions {
   readonly opensOn?: string
   readonly hasField?: boolean
   readonly typed?: string
+  readonly groups?: readonly PaletteGroup[]
 }
 
 const mounted: { unmount: () => void }[] = []
@@ -59,7 +61,7 @@ const setUp = (setUpOptions: SetUpOptions = {}) => {
   const wrapper = mount(
     defineComponent({
       setup() {
-        const places = usePalettePlaces({ groups: () => GROUPS })
+        const places = usePalettePlaces({ getGroups: () => setUpOptions.groups ?? GROUPS })
         active = useActiveItem({
           places: places.places,
           typed: searchQuery,
@@ -79,6 +81,7 @@ const setUp = (setUpOptions: SetUpOptions = {}) => {
           getOpensOn: () => opensOn.value,
           getOpenedFrom: () => back,
           goBack,
+          submit: () => undefined,
           dismiss,
         })
         return () => null
@@ -149,6 +152,23 @@ describe('usePaletteKeys', () => {
       expect(active.here.value).toBe(-1)
       press('Enter')
       expect(tellChoice).toHaveBeenCalledWith('a', 'open')
+    })
+
+    it('uses index zero directly when here is 0 even if that row is disabled', () => {
+      const { active, press, tellChoice } = setUp({
+        isOpen: true,
+        groups: [
+          {
+            id: 'g',
+            title: 'g',
+            items: [{ id: 'a', title: 'a', isDisabled: true, actions: [OPEN] }, item('b')],
+          },
+        ],
+      })
+      active.selectedId.value = 'a'
+      expect(active.here.value).toBe(0)
+      press('Enter')
+      expect(tellChoice).not.toHaveBeenCalled()
     })
 
     it('send Backspace in an empty field back a step, and leave it to the field otherwise', () => {

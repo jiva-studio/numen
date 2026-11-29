@@ -8,10 +8,10 @@ A mutant is a small change to the code: a condition inverted, a statement remove
 
 Targets are found in the tracked tree, and a new module or package is included the night after it is merged:
 
-- **Go:** every Go module under `./` with a `_test.go` of its own. [gomutants](https://github.com/szhekpisov/gomutants) applies each mutant through `go test -overlay`, runs the tests that cover the mutated line, and compiles each survivor to drop the ones whose machine code is unchanged.
-- **TypeScript:** every workspace package with a `vitest.config.ts` and source under `src/`. [Stryker](https://stryker-mutator.io) runs with its Vitest runner against the package's projects that do not run in a browser, through a config written at run time into `./.mutation/vitest/`. Test data the tests import from outside the package is found from their import paths and kept in Stryker's sandbox.
+- **Go:** every Go module under `./` with a `_test.go` of its own. [gomutants](https://github.com/gomutants/gomutants) applies each mutant through `go test -overlay`, runs the tests that cover the mutated line, and compiles each survivor to drop the ones whose machine code is unchanged.
+- **TypeScript:** every workspace package with a `vitest.config.ts` and source under `src/`, and every plugin under `plugins/` with a `vitest.config.ts` and source under `frontend/`. [Stryker](https://stryker-mutator.io) runs with its Vitest runner against the package's projects that do not run in a browser, through a config written at run time into `./.mutation/vitest/`. Test data the tests and their helpers read from outside the package is found from the relative paths in their source and kept in Stryker's sandbox: the folder a path names, or the folder of the file it names.
 
-A target is named by its path under `./` with dashes (`libs-core-kernel`, `apps-desktop-editor`), with `-go` or `-ts` appended where one folder holds both. It takes one shard per 6000 lines of Go or 4500 lines of TypeScript, up to 16. A package or file is placed in a shard by a hash of its path, so adding one moves no other.
+A target is named by its path under `./` with dashes (`libs-core-kernel`, `apps-desktop-editor`, `plugins-views-plex-graph`), with `-go` or `-ts` appended where one folder holds both (`plugins-todos-go`, `plugins-todos-ts`). A renamed target starts with no cache and opens a new issue; the issue of the old name is no longer updated and is closed by hand. It takes one shard per 6000 lines of Go or 4500 lines of TypeScript, up to 16. A package or file is placed in a shard by a hash of its path, so adding one moves no other.
 
 ```bash
 node tools/mutation/shards.mjs          # every target and its shards
@@ -21,7 +21,7 @@ Neither tool writes to the checked-out source.
 
 ## The cache
 
-Each target has one cache in the Actions cache, `mutation-<target>-run-<run id>`: the gomutants cache of a Go module, or the Stryker incremental report of a package. Every shard starts from it and measures again only the mutants whose code or covering tests changed, and uploads the cache it ends with as the artifact `cache-<shard>`.
+Each target has one cache in the Actions cache, `mutation-<target>-run-<run id>`: the gomutants cache of a Go module, or the Stryker incremental report of a package. Every shard starts from it and measures again only the mutants whose code or covering tests changed, and uploads the cache it ends with, renamed `<shard>.gomutants.json` or `<shard>.stryker.json`, as the artifact `cache-<shard>`.
 
 After the shards, `cache.mjs` merges the target's cache. Each package or file is taken from the shard that holds it under the current shard count, and kept from the previous cache when that shard uploaded nothing. A shard that runs out of time uploads what it measured, and continues from there the next night. A change in shard count moves files between shards and keeps their results.
 
@@ -36,12 +36,16 @@ The Go shards read the build cache their module's own CI saves (`go-build-core-u
 
 Each target has one issue labelled `mutation`, titled `Mutation survivors: <target>`. Every night its body is rewritten with the current survivors and the count of the run before, and a comment names the survivors that are new. The body lists one survivor per line, with the count of the others on that line. The issue closes when no survivor is left and reopens when one comes back. A target with a shard that did not finish keeps its issue unchanged.
 
-A survivor is resolved in one of two ways:
+A survivor is killed by a new or stronger test. For the survivor `budget.go:42 CONDITIONALS_BOUNDARY: a > b → a >= b`, a test calls the function with `a == b` and asserts the result; the pull request is `test(flashcards-studio): ...` and changes `budget_test.go` only.
 
-- a test that fails on it, which kills it the next night;
-- an inline directive with the reason, when the mutant does not change behaviour. Stryker reads `// Stryker disable next-line <Mutator>: <reason>` (also `disable all` and `restore`); gomutants reads `// gomutants:disable <MUTATOR> reason="<reason>"` on the same line, the next line, a function doc comment, or as a regexp.
+When no test can kill a survivor, the mutant is equivalent or the code is dead:
 
-Interface copy is not mutated: each `words.ts` file opens with `// Stryker disable StringLiteral: interface copy`.
+- an equivalent mutant behaves like the code on every input. It gets an inline directive with the reason, in the test pull request. Stryker reads `// Stryker disable next-line <Mutator>: <reason>` (also `disable all` and `restore`); gomutants reads `// gomutants:disable <MUTATOR> reason="<reason>"` on the same line, the next line, a function doc comment, or as a regexp.
+- dead code is removed in a separate `refactor` pull request, which leaves the test pull request as it is.
+
+Production code does not change in a test pull request. CI fails a pull request of type `test` that changes a file other than tests, test support, `testdata`, `tests/`, `features/` and the Stryker config; a diff that only adds directives, or only changes the `"version"` of a `manifest.json` or `package.json`, passes (`tools/git-hooks/check-test-files.mjs`).
+
+Interface copy is not mutated: each `words.ts` file opens with `// Stryker disable StringLiteral: interface copy`. Code that decides on strings lives outside `words.ts`; a string in a `words.ts` that code compares or passes on, such as a `case` label or an identifier, has `// Stryker restore next-line StringLiteral` on the line above it.
 
 Test support is not mutated: files under `testing/`, `testsupport/` and `fixtures/` folders, `*_test.go`, `*.test.ts`, `*.stories.ts` and `testdata/`.
 

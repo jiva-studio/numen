@@ -16,11 +16,11 @@ import {
   type SlotMenu,
 } from '@numen/plugin-loader'
 import { WORDS } from '@/shared/ui/words'
-import type { Caught } from '@/shared/api/errors'
-
 export interface TabMenuDeps {
   readonly slots?: SlotHost | undefined
   readonly moveCommand: string
+  /** Whether the entry of a command is offered over the tab; an entry not offered is left out of the menu. */
+  isOffered?(this: void, command: string, tab: string): boolean
   /** Runs a command of an entry over the tab; with `itemId`, the one picked, and with `values`, those the entry holds. */
   runCommand?(
     command: string,
@@ -35,7 +35,7 @@ export interface TabMenuDeps {
   /** Turns the highlight of another window on or off while the pointer is over its item. */
   onHighlight?(this: void, windowId: string, isOn: boolean): void
   /** Receives the failure of a command that runs after the menu closed, or of a list read. */
-  reportError?(this: void, error: Caught): void
+  reportError?(this: void, error: unknown): void
   /** The type and the properties of the note of the path, which the entries are asked for over. */
   readNoteKind?(this: void, path: string): Promise<NoteKind>
 }
@@ -78,9 +78,23 @@ const readTypedTarget = async (
   }
 }
 
+const dropStraySeparators = (items: readonly SlotItem[]): readonly SlotItem[] =>
+  items.filter(
+    (item, index) =>
+      item.kind !== 'separator' ||
+      (index > 0 &&
+        index < items.length - 1 &&
+        items[index - 1]?.kind !== 'separator' &&
+        items[index + 1]?.kind !== 'separator'),
+  )
+
 export function useTabMenu(deps: TabMenuDeps) {
   const getEntries = (target: RunTarget): readonly SlotItem[] =>
-    deps.slots?.getEntries(SLOT.tabStripContext, target) ?? []
+    dropStraySeparators(
+      (deps.slots?.getEntries(SLOT.tabStripContext, target) ?? []).filter(
+        (item) => item.kind !== 'command' || (deps.isOffered?.(item.command, target.tab) ?? true),
+      ),
+    )
   const slotMenu = useSlotMenu<TabMenuTarget>({
     listItems: (command, { target }) => deps.listItems?.(command, target) ?? Promise.resolve([]),
     words: MENU_WORDS,
@@ -136,7 +150,7 @@ export function useTabMenu(deps: TabMenuDeps) {
     ;(
       deps.runCommand?.(choice.command, choice.target.target, choice.itemId, choice.values) ??
       Promise.resolve()
-    ).catch((error: Caught) => deps.reportError?.(error))
+    ).catch((error: unknown) => deps.reportError?.(error))
   }
 
   /** The icon of the command or submenu of the entry a row stands for. */

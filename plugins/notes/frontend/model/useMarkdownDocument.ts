@@ -1,10 +1,16 @@
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
-import type { EditorHandle, NoteTabState, Caught } from '@numen/plugin-sdk'
+import {
+  editorNotePath,
+  type EditorHandle,
+  type NoteTabState,
+  formatErrorMessage,
+} from '@numen/plugin-sdk'
 import { readTextAsset } from '../api/readTextAsset'
 import { parseFrontmatter, type FrontmatterResult } from '../lib/frontmatter'
 import { getFrontmatterError } from '../lib/frontmatterError'
 import { createWikilinkExtension } from '../lib/wikilinks'
 import type { Extension } from '@codemirror/state'
+import { getPluginExtensions, pluginExtensionEntries } from './pluginExtensions'
 
 export interface DocumentOptions {
   readonly modelValue?: string
@@ -20,6 +26,10 @@ export interface DocumentEmit {
   (e: 'change', value: string): void
 }
 
+function getNoteState(props: DocumentOptions): NoteTabState | undefined {
+  return props.state && 'body' in props.state ? props.state : undefined
+}
+
 function getDocumentPath(props: DocumentOptions): string {
   return props.filePath || props.path || props.state?.path || ''
 }
@@ -31,14 +41,20 @@ export function getEditorLanguage(props: DocumentOptions): 'markdown' | 'json' |
   return 'markdown'
 }
 
-/** The extensions the caller passes, else the wikilink completion over the notes the host offers. */
-export function getEditorExtensions(props: {
-  readonly extensions?: Extension | readonly Extension[] | undefined
-  readonly state?: NoteTabState | undefined
-}): Extension | undefined {
-  if (props.extensions) return props.extensions as Extension
+/** The extensions the caller passes, else the wikilink completion over the notes the host offers, then those other plugins add. */
+export function getEditorExtensions(
+  props: DocumentOptions & { readonly extensions?: Extension | readonly Extension[] | undefined },
+): Extension | undefined {
   const links = props.state?.wikilinks
-  return links ? createWikilinkExtension(links) : undefined
+  const own = props.extensions
+    ? (props.extensions as Extension)
+    : links
+      ? createWikilinkExtension(links)
+      : undefined
+  const added = getPluginExtensions(pluginExtensionEntries.value)
+  if (added.length === 0) return own
+  const withPath = [editorNotePath.of(getDocumentPath(props)), ...added]
+  return own ? [own, ...withPath] : withPath
 }
 
 export function useMarkdownDocument(
@@ -48,10 +64,10 @@ export function useMarkdownDocument(
 ) {
   const activePath = computed(() => getDocumentPath(props))
 
-  const getInitialBody = (): string => props.modelValue || props.state?.body.value || ''
+  const getInitialBody = (): string => props.modelValue || getNoteState(props)?.body.value || ''
 
   /** A host tab supplies the body from its store, so the editor does not read the file itself. */
-  const isHostOwned = (): boolean => props.state !== undefined
+  const isHostOwned = (): boolean => getNoteState(props) !== undefined
 
   const docContent = ref(getInitialBody())
   const initialContent = ref(getInitialBody())
@@ -61,12 +77,12 @@ export function useMarkdownDocument(
   const loadError = ref('')
   const frontmatterError = computed(() => getFrontmatterError(docContent.value))
 
-  const isLoading = computed(() => props.state?.isLoading.value === true)
+  const isLoading = computed(() => getNoteState(props)?.isLoading.value === true)
 
   const displayErrorMessage = computed<string>(
     () =>
       props.errorMessage?.trim() ||
-      props.state?.errorMessage.value.trim() ||
+      getNoteState(props)?.errorMessage.value.trim() ||
       frontmatterError.value ||
       loadError.value,
   )
@@ -88,16 +104,16 @@ export function useMarkdownDocument(
           initialContent.value = read.value
         }
       },
-      (error: Caught) => {
-        loadError.value = error instanceof Error ? error.message : String(error)
+      (error: unknown) => {
+        loadError.value = formatErrorMessage(error)
       },
     )
   }
 
-  watch(editorRef, (editor) => props.state?.attachEditor?.(editor), { immediate: true })
+  watch(editorRef, (editor) => getNoteState(props)?.attachEditor?.(editor), { immediate: true })
 
   onMounted(() => {
-    props.state?.attachEditor?.(editorRef.value)
+    getNoteState(props)?.attachEditor?.(editorRef.value)
     if (!docContent.value && activePath.value && !isHostOwned()) {
       loadContentFromPath(activePath.value)
     }
@@ -118,13 +134,13 @@ export function useMarkdownDocument(
     docContent.value = value
     emit('update:modelValue', value)
     emit('change', value)
-    props.state?.updateBody(value)
+    getNoteState(props)?.updateBody(value)
   }
 
   function onSave() {
     initialContent.value = docContent.value
     emit('save')
-    props.state?.save()
+    getNoteState(props)?.save()
   }
 
   function setContent(value: string) {

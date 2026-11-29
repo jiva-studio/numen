@@ -1,4 +1,5 @@
 /** The person at the text of a file or a link: making it, proofreading it, downloading it, deleting it. */
+import path from 'node:path'
 import { expect } from 'playwright/test'
 import { getTab } from '../../../e2e/desktop/tests/support/layout.js'
 import type { ApplicationDriver } from './application.js'
@@ -7,7 +8,8 @@ import { getAddressTitle, getLinkNotePath, getCurrentVersionLabel, getVersionTit
 import { TabPanel } from './components/TabPanel.js'
 import type { Scenario } from './scenario.js'
 import type { TabDriver } from './tabs.js'
-import { hasMadeText, hasVersions, listVersions } from './text-versions.js'
+import { hasMadeText, hasTextLayerVersion, hasVersions, listVersions } from './text-versions.js'
+import { hasTextLayer } from '../support/samples.js'
 
 const CREATE_TEXT = 'Create text'
 const RECOGNIZE_TEXT = 'Recognize text'
@@ -21,6 +23,8 @@ const DELETE_TEXT = 'Delete text'
 const DELETE_MEDIA = 'Delete media'
 /** The call of the host that stores an edit of a text. */
 const CREATE_TEXT_EDIT = '/numen.v1.TextService/CreateTextEdit'
+/** The first text of a world starts its plugin, and a recognition compiles PDFium where it never ran. */
+const FIRST_TEXT_LIMIT_MS = 40_000
 
 export class TextDriver {
   constructor(
@@ -31,6 +35,7 @@ export class TextDriver {
   ) {}
 
   async recognize(filePath: string): Promise<void> {
+    await this.expectTextLayer(filePath)
     await this.tab.showFile(filePath)
     await this.application.runCommand(CREATE_TEXT)
     await this.application.pickItem(RECOGNIZE_TEXT)
@@ -74,7 +79,7 @@ export class TextDriver {
   async writeTranscript(words: string, kind: TabKindChoice, reference: string, name: string): Promise<void> {
     const { page } = this.scenario
     const panel = await this.tab.getTabPanel(kind, reference, name)
-    await new TabPanel(panel).transcript().click()
+    await new TabPanel(panel).getTranscript().click()
     await page.keyboard.press('ControlOrMeta+End')
     await page.keyboard.type(` ${words}`)
     const saved = page.waitForResponse((answer) => answer.url().includes(CREATE_TEXT_EDIT))
@@ -124,9 +129,15 @@ export class TextDriver {
     return notePath
   }
 
+  private async expectTextLayer(filePath: string): Promise<void> {
+    if (!hasTextLayer(path.basename(filePath))) return
+    const { request } = this.scenario.page
+    await expect.poll(() => hasTextLayerVersion(request, filePath), { timeout: FIRST_TEXT_LIMIT_MS }).toBe(true)
+  }
+
   private async expectMadeText(filePath: string): Promise<void> {
     const { request } = this.scenario.page
-    await expect.poll(() => hasMadeText(request, filePath)).toBe(true)
+    await expect.poll(() => hasMadeText(request, filePath), { timeout: FIRST_TEXT_LIMIT_MS }).toBe(true)
   }
 
   private async expectEnded(notePath: string): Promise<void> {
