@@ -58,7 +58,9 @@ type Manifest struct {
 	// is_off_by_default keeps the plugin off until the person enables it.
 	IsOffByDefault bool `protobuf:"varint,27,opt,name=is_off_by_default,json=isOffByDefault,proto3" json:"is_off_by_default,omitempty"`
 	// Hardware controls honored by the backend.
-	Compute       *ManifestCompute `protobuf:"bytes,30,opt,name=compute,proto3" json:"compute,omitempty"`
+	Compute *ManifestCompute `protobuf:"bytes,30,opt,name=compute,proto3" json:"compute,omitempty"`
+	// legal are the legal documents of the plugin, kept on the web.
+	Legal         []*ManifestLegalDocument `protobuf:"bytes,31,rep,name=legal,proto3" json:"legal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -229,6 +231,13 @@ func (x *Manifest) GetIsOffByDefault() bool {
 func (x *Manifest) GetCompute() *ManifestCompute {
 	if x != nil {
 		return x.Compute
+	}
+	return nil
+}
+
+func (x *Manifest) GetLegal() []*ManifestLegalDocument {
+	if x != nil {
+		return x.Legal
 	}
 	return nil
 }
@@ -3382,6 +3391,69 @@ func (x *ManifestSettingsView) GetTab() string {
 	return ""
 }
 
+// ManifestLegalDocument is the address of a legal document of the plugin, such as its terms or its privacy policy.
+type ManifestLegalDocument struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// id is lowercase words joined by hyphens, unique in the list.
+	Id    string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// url is an https address.
+	Url           string `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ManifestLegalDocument) Reset() {
+	*x = ManifestLegalDocument{}
+	mi := &file_numen_v1_manifest_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ManifestLegalDocument) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ManifestLegalDocument) ProtoMessage() {}
+
+func (x *ManifestLegalDocument) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_manifest_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ManifestLegalDocument.ProtoReflect.Descriptor instead.
+func (*ManifestLegalDocument) Descriptor() ([]byte, []int) {
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ManifestLegalDocument) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ManifestLegalDocument) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ManifestLegalDocument) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
 // ManifestSettingsTab is a tab of the plugin's settings page.
 type ManifestSettingsTab struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -3393,7 +3465,7 @@ type ManifestSettingsTab struct {
 
 func (x *ManifestSettingsTab) Reset() {
 	*x = ManifestSettingsTab{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[39]
+	mi := &file_numen_v1_manifest_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3405,7 +3477,7 @@ func (x *ManifestSettingsTab) String() string {
 func (*ManifestSettingsTab) ProtoMessage() {}
 
 func (x *ManifestSettingsTab) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[39]
+	mi := &file_numen_v1_manifest_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3418,7 +3490,7 @@ func (x *ManifestSettingsTab) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestSettingsTab.ProtoReflect.Descriptor instead.
 func (*ManifestSettingsTab) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{39}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ManifestSettingsTab) GetId() string {
@@ -3439,7 +3511,7 @@ var File_numen_v1_manifest_proto protoreflect.FileDescriptor
 
 const file_numen_v1_manifest_proto_rawDesc = "" +
 	"\n" +
-	"\x17numen/v1/manifest.proto\x12\bnumen.v1\x1a\x1cgoogle/protobuf/struct.proto\"\x88\a\n" +
+	"\x17numen/v1/manifest.proto\x12\bnumen.v1\x1a\x1cgoogle/protobuf/struct.proto\"\xbf\a\n" +
 	"\bManifest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -3460,7 +3532,8 @@ const file_numen_v1_manifest_proto_rawDesc = "" +
 	"\x0esetting_groups\x18\x1c \x03(\v2\x1e.numen.v1.ManifestSettingGroupR\rsettingGroups\x12?\n" +
 	"\vcontributes\x18\x1a \x01(\v2\x1d.numen.v1.ManifestContributesR\vcontributes\x12)\n" +
 	"\x11is_off_by_default\x18\x1b \x01(\bR\x0eisOffByDefault\x123\n" +
-	"\acompute\x18\x1e \x01(\v2\x19.numen.v1.ManifestComputeR\acompute\"M\n" +
+	"\acompute\x18\x1e \x01(\v2\x19.numen.v1.ManifestComputeR\acompute\x125\n" +
+	"\x05legal\x18\x1f \x03(\v2\x1f.numen.v1.ManifestLegalDocumentR\x05legal\"M\n" +
 	"\x0fManifestCompute\x12 \n" +
 	"\vaccelerator\x18\x01 \x01(\bR\vaccelerator\x12\x18\n" +
 	"\athreads\x18\x02 \x01(\bR\athreads\"\xc5\t\n" +
@@ -3747,7 +3820,11 @@ const file_numen_v1_manifest_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\tR\x04page\x12\x10\n" +
-	"\x03tab\x18\x04 \x01(\tR\x03tab\";\n" +
+	"\x03tab\x18\x04 \x01(\tR\x03tab\"O\n" +
+	"\x15ManifestLegalDocument\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x10\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\";\n" +
 	"\x13ManifestSettingsTab\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05titleBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
@@ -3764,7 +3841,7 @@ func file_numen_v1_manifest_proto_rawDescGZIP() []byte {
 	return file_numen_v1_manifest_proto_rawDescData
 }
 
-var file_numen_v1_manifest_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_numen_v1_manifest_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
 var file_numen_v1_manifest_proto_goTypes = []any{
 	(*Manifest)(nil),                  // 0: numen.v1.Manifest
 	(*ManifestCompute)(nil),           // 1: numen.v1.ManifestCompute
@@ -3805,13 +3882,14 @@ var file_numen_v1_manifest_proto_goTypes = []any{
 	(*ManifestReader)(nil),            // 36: numen.v1.ManifestReader
 	(*ManifestSettingGroup)(nil),      // 37: numen.v1.ManifestSettingGroup
 	(*ManifestSettingsView)(nil),      // 38: numen.v1.ManifestSettingsView
-	(*ManifestSettingsTab)(nil),       // 39: numen.v1.ManifestSettingsTab
-	nil,                               // 40: numen.v1.ManifestKeybinding.ValuesEntry
-	nil,                               // 41: numen.v1.ManifestSlotEntry.ValuesEntry
-	nil,                               // 42: numen.v1.ManifestDependency.MetadataEntry
-	nil,                               // 43: numen.v1.ManifestOptionsBy.OptionsEntry
-	(*structpb.Value)(nil),            // 44: google.protobuf.Value
-	(*structpb.ListValue)(nil),        // 45: google.protobuf.ListValue
+	(*ManifestLegalDocument)(nil),     // 39: numen.v1.ManifestLegalDocument
+	(*ManifestSettingsTab)(nil),       // 40: numen.v1.ManifestSettingsTab
+	nil,                               // 41: numen.v1.ManifestKeybinding.ValuesEntry
+	nil,                               // 42: numen.v1.ManifestSlotEntry.ValuesEntry
+	nil,                               // 43: numen.v1.ManifestDependency.MetadataEntry
+	nil,                               // 44: numen.v1.ManifestOptionsBy.OptionsEntry
+	(*structpb.Value)(nil),            // 45: google.protobuf.Value
+	(*structpb.ListValue)(nil),        // 46: google.protobuf.ListValue
 }
 var file_numen_v1_manifest_proto_depIdxs = []int32{
 	23, // 0: numen.v1.Manifest.dependencies:type_name -> numen.v1.ManifestDependency
@@ -3819,55 +3897,56 @@ var file_numen_v1_manifest_proto_depIdxs = []int32{
 	26, // 2: numen.v1.Manifest.frontend:type_name -> numen.v1.ManifestFrontend
 	30, // 3: numen.v1.Manifest.settings:type_name -> numen.v1.ManifestSetting
 	38, // 4: numen.v1.Manifest.settings_views:type_name -> numen.v1.ManifestSettingsView
-	39, // 5: numen.v1.Manifest.settings_tabs:type_name -> numen.v1.ManifestSettingsTab
+	40, // 5: numen.v1.Manifest.settings_tabs:type_name -> numen.v1.ManifestSettingsTab
 	37, // 6: numen.v1.Manifest.setting_groups:type_name -> numen.v1.ManifestSettingGroup
 	2,  // 7: numen.v1.Manifest.contributes:type_name -> numen.v1.ManifestContributes
 	1,  // 8: numen.v1.Manifest.compute:type_name -> numen.v1.ManifestCompute
-	22, // 9: numen.v1.ManifestContributes.tab_kinds:type_name -> numen.v1.ManifestTabKind
-	21, // 10: numen.v1.ManifestContributes.themes:type_name -> numen.v1.ManifestTheme
-	36, // 11: numen.v1.ManifestContributes.readers:type_name -> numen.v1.ManifestReader
-	31, // 12: numen.v1.ManifestContributes.note_types:type_name -> numen.v1.ManifestNoteType
-	35, // 13: numen.v1.ManifestContributes.commands:type_name -> numen.v1.ManifestCommand
-	18, // 14: numen.v1.ManifestContributes.slots:type_name -> numen.v1.ManifestSlotEntry
-	17, // 15: numen.v1.ManifestContributes.slot_points:type_name -> numen.v1.ManifestSlotPoint
-	19, // 16: numen.v1.ManifestContributes.handlers:type_name -> numen.v1.ManifestHandler
-	20, // 17: numen.v1.ManifestContributes.triggers:type_name -> numen.v1.ManifestTrigger
-	15, // 18: numen.v1.ManifestContributes.text_kinds:type_name -> numen.v1.ManifestTextKind
-	16, // 19: numen.v1.ManifestContributes.listeners:type_name -> numen.v1.ManifestListener
-	12, // 20: numen.v1.ManifestContributes.connection_types:type_name -> numen.v1.ManifestConnectionType
-	13, // 21: numen.v1.ManifestContributes.operations:type_name -> numen.v1.ManifestOperation
-	11, // 22: numen.v1.ManifestContributes.keybindings:type_name -> numen.v1.ManifestKeybinding
-	10, // 23: numen.v1.ManifestContributes.drop_handlers:type_name -> numen.v1.ManifestDropHandler
-	7,  // 24: numen.v1.ManifestContributes.search_functions:type_name -> numen.v1.ManifestSearchFunctions
-	6,  // 25: numen.v1.ManifestContributes.licenses:type_name -> numen.v1.ManifestLicense
-	3,  // 26: numen.v1.ManifestContributes.editor:type_name -> numen.v1.ManifestEditor
-	4,  // 27: numen.v1.ManifestEditor.extensions:type_name -> numen.v1.ManifestEditorExtension
-	5,  // 28: numen.v1.ManifestLicense.providers:type_name -> numen.v1.ManifestLicenseProvider
-	8,  // 29: numen.v1.ManifestSearchFunctions.functions:type_name -> numen.v1.ManifestSearchFunction
-	9,  // 30: numen.v1.ManifestSearchFunction.args:type_name -> numen.v1.ManifestSearchFunctionArg
-	40, // 31: numen.v1.ManifestKeybinding.values:type_name -> numen.v1.ManifestKeybinding.ValuesEntry
-	14, // 32: numen.v1.ManifestConnectionType.fields:type_name -> numen.v1.ManifestConnectionField
-	14, // 33: numen.v1.ManifestConnectionType.row_fields:type_name -> numen.v1.ManifestConnectionField
-	44, // 34: numen.v1.ManifestConnectionField.default:type_name -> google.protobuf.Value
-	45, // 35: numen.v1.ManifestConnectionField.options:type_name -> google.protobuf.ListValue
-	41, // 36: numen.v1.ManifestSlotEntry.values:type_name -> numen.v1.ManifestSlotEntry.ValuesEntry
-	42, // 37: numen.v1.ManifestDependency.metadata:type_name -> numen.v1.ManifestDependency.MetadataEntry
-	24, // 38: numen.v1.ManifestDependency.sources:type_name -> numen.v1.ManifestDependencySource
-	43, // 39: numen.v1.ManifestOptionsBy.options:type_name -> numen.v1.ManifestOptionsBy.OptionsEntry
-	44, // 40: numen.v1.ManifestSetting.default:type_name -> google.protobuf.Value
-	45, // 41: numen.v1.ManifestSetting.options:type_name -> google.protobuf.ListValue
-	28, // 42: numen.v1.ManifestSetting.options_by:type_name -> numen.v1.ManifestOptionsBy
-	29, // 43: numen.v1.ManifestSetting.when:type_name -> numen.v1.ManifestCondition
-	45, // 44: numen.v1.ManifestNoteType.headings:type_name -> google.protobuf.ListValue
-	32, // 45: numen.v1.ManifestCommand.arguments:type_name -> numen.v1.ManifestCommandArgument
-	33, // 46: numen.v1.ManifestCommand.answers:type_name -> numen.v1.ManifestCommandAnswers
-	34, // 47: numen.v1.ManifestCommand.warns:type_name -> numen.v1.ManifestCommandWarns
-	45, // 48: numen.v1.ManifestOptionsBy.OptionsEntry.value:type_name -> google.protobuf.ListValue
-	49, // [49:49] is the sub-list for method output_type
-	49, // [49:49] is the sub-list for method input_type
-	49, // [49:49] is the sub-list for extension type_name
-	49, // [49:49] is the sub-list for extension extendee
-	0,  // [0:49] is the sub-list for field type_name
+	39, // 9: numen.v1.Manifest.legal:type_name -> numen.v1.ManifestLegalDocument
+	22, // 10: numen.v1.ManifestContributes.tab_kinds:type_name -> numen.v1.ManifestTabKind
+	21, // 11: numen.v1.ManifestContributes.themes:type_name -> numen.v1.ManifestTheme
+	36, // 12: numen.v1.ManifestContributes.readers:type_name -> numen.v1.ManifestReader
+	31, // 13: numen.v1.ManifestContributes.note_types:type_name -> numen.v1.ManifestNoteType
+	35, // 14: numen.v1.ManifestContributes.commands:type_name -> numen.v1.ManifestCommand
+	18, // 15: numen.v1.ManifestContributes.slots:type_name -> numen.v1.ManifestSlotEntry
+	17, // 16: numen.v1.ManifestContributes.slot_points:type_name -> numen.v1.ManifestSlotPoint
+	19, // 17: numen.v1.ManifestContributes.handlers:type_name -> numen.v1.ManifestHandler
+	20, // 18: numen.v1.ManifestContributes.triggers:type_name -> numen.v1.ManifestTrigger
+	15, // 19: numen.v1.ManifestContributes.text_kinds:type_name -> numen.v1.ManifestTextKind
+	16, // 20: numen.v1.ManifestContributes.listeners:type_name -> numen.v1.ManifestListener
+	12, // 21: numen.v1.ManifestContributes.connection_types:type_name -> numen.v1.ManifestConnectionType
+	13, // 22: numen.v1.ManifestContributes.operations:type_name -> numen.v1.ManifestOperation
+	11, // 23: numen.v1.ManifestContributes.keybindings:type_name -> numen.v1.ManifestKeybinding
+	10, // 24: numen.v1.ManifestContributes.drop_handlers:type_name -> numen.v1.ManifestDropHandler
+	7,  // 25: numen.v1.ManifestContributes.search_functions:type_name -> numen.v1.ManifestSearchFunctions
+	6,  // 26: numen.v1.ManifestContributes.licenses:type_name -> numen.v1.ManifestLicense
+	3,  // 27: numen.v1.ManifestContributes.editor:type_name -> numen.v1.ManifestEditor
+	4,  // 28: numen.v1.ManifestEditor.extensions:type_name -> numen.v1.ManifestEditorExtension
+	5,  // 29: numen.v1.ManifestLicense.providers:type_name -> numen.v1.ManifestLicenseProvider
+	8,  // 30: numen.v1.ManifestSearchFunctions.functions:type_name -> numen.v1.ManifestSearchFunction
+	9,  // 31: numen.v1.ManifestSearchFunction.args:type_name -> numen.v1.ManifestSearchFunctionArg
+	41, // 32: numen.v1.ManifestKeybinding.values:type_name -> numen.v1.ManifestKeybinding.ValuesEntry
+	14, // 33: numen.v1.ManifestConnectionType.fields:type_name -> numen.v1.ManifestConnectionField
+	14, // 34: numen.v1.ManifestConnectionType.row_fields:type_name -> numen.v1.ManifestConnectionField
+	45, // 35: numen.v1.ManifestConnectionField.default:type_name -> google.protobuf.Value
+	46, // 36: numen.v1.ManifestConnectionField.options:type_name -> google.protobuf.ListValue
+	42, // 37: numen.v1.ManifestSlotEntry.values:type_name -> numen.v1.ManifestSlotEntry.ValuesEntry
+	43, // 38: numen.v1.ManifestDependency.metadata:type_name -> numen.v1.ManifestDependency.MetadataEntry
+	24, // 39: numen.v1.ManifestDependency.sources:type_name -> numen.v1.ManifestDependencySource
+	44, // 40: numen.v1.ManifestOptionsBy.options:type_name -> numen.v1.ManifestOptionsBy.OptionsEntry
+	45, // 41: numen.v1.ManifestSetting.default:type_name -> google.protobuf.Value
+	46, // 42: numen.v1.ManifestSetting.options:type_name -> google.protobuf.ListValue
+	28, // 43: numen.v1.ManifestSetting.options_by:type_name -> numen.v1.ManifestOptionsBy
+	29, // 44: numen.v1.ManifestSetting.when:type_name -> numen.v1.ManifestCondition
+	46, // 45: numen.v1.ManifestNoteType.headings:type_name -> google.protobuf.ListValue
+	32, // 46: numen.v1.ManifestCommand.arguments:type_name -> numen.v1.ManifestCommandArgument
+	33, // 47: numen.v1.ManifestCommand.answers:type_name -> numen.v1.ManifestCommandAnswers
+	34, // 48: numen.v1.ManifestCommand.warns:type_name -> numen.v1.ManifestCommandWarns
+	46, // 49: numen.v1.ManifestOptionsBy.OptionsEntry.value:type_name -> google.protobuf.ListValue
+	50, // [50:50] is the sub-list for method output_type
+	50, // [50:50] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_manifest_proto_init() }
@@ -3890,7 +3969,7 @@ func file_numen_v1_manifest_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_manifest_proto_rawDesc), len(file_numen_v1_manifest_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   44,
+			NumMessages:   45,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

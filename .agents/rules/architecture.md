@@ -197,6 +197,7 @@ A check decides by structure. Where an off-the-shelf tool exists, the check is t
 - `make plugins_lint`: no `@/**` and no `@plugins/**` in a plugin frontend.
 - `plugins-isolation-capture`: a file under `plugins/(X)/` references no other plugin.
 - `plugins-hold-no-schema`: no `.proto` file under `plugins/(*)/`.
+- `legal-addresses-have-pages`: every `https://numen.md/<path>` address in the `legal` list of a `plugins/*/manifest.json` has the document `legal/<path>.md` that the site builds the page from.
 - `no-component-below-ui`: no `.vue` file of a library, a window or a plugin frontend lies in a `lib`, `api` or `model` segment.
 - `public-component-has-story`: every component exported from the public entry of `@numen/ui` or `@numen/workbench` is drawn by a story file of its library. A story file draws a component when it imports it, directly or through a folder `index.ts`, and uses it as the `component:` of a story or of the default export, or as its render target; a mention in a type or a list is no use. An exported story that draws no component fails.
 - `emitting-component-has-play-story`: every public component whose script calls `defineEmits` or `defineModel` has a story that draws it whose `play` function, its own or the default export's, asserts with `expect(` on a spy or an emitted payload; an empty play or one that asserts only the page fails.

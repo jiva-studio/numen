@@ -1534,6 +1534,23 @@
       "export": "DOCUMENT_VERIFIERS"
     },
     {
+      "name": "docs/legal-pages",
+      "paths": [
+        "plugins/*/manifest.json",
+        "legal/**"
+      ],
+      "tags": [
+        "docs",
+        "plugin",
+        "ts",
+        "fast"
+      ],
+      "selftest": "docs/legal-pages/check.test.mjs",
+      "runner": "verifiers",
+      "module": "docs/legal-pages/check.mjs",
+      "export": "LEGAL_PAGE_VERIFIERS"
+    },
+    {
       "name": "core/migration-forward-only",
       "paths": [
         "libs/core/kernel/adapter/index/**"

@@ -81,6 +81,7 @@ describe('createPluginLoader', () => {
               id: pluginId,
               target: 'desktop.test',
               subscriptions: [],
+              legal: [],
               app: { name: 'numen', version: '0.0.0-test', build: 1, platform: 'linux' },
               openExternal: vi.fn(async () => ({ ok: true as const, value: null })),
             },

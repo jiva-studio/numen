@@ -35,6 +35,16 @@ test('the registry is read from the file the environment names', async () => {
   )
 })
 
+test('the registry keeps the legal documents of a plugin', async () => {
+  const registry = await readRegistry({ [REGISTRY_FILE_VARIABLE]: FIXTURE }, refuseFetch)
+  const sync = registry.plugins.find((one) => one.id === 'md.numen.tools.sync')
+
+  assert.deepEqual(
+    sync?.legal?.map((one) => one.url),
+    ['https://numen.md/sync/terms', 'https://numen.md/sync/privacy'],
+  )
+})
+
 test('the registry is fetched from its published address when no file is named', async () => {
   const requests = []
   const fetcher = async (url) => {

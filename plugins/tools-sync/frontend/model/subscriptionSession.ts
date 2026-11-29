@@ -123,6 +123,16 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     }
   }
 
+  async function openPage(url: string): Promise<void> {
+    problem.value = ''
+    try {
+      const opened = await openExternal(url)
+      if (!opened.ok) problem.value = words.pageNotOpened[opened.error.error]
+    } catch (failure) {
+      problem.value = getMessage(failure)
+    }
+  }
+
   const followServer = settings?.onChange<string>(SERVER_SETTING, (address) => {
     server.value = address
     runInBackground(load(), reportProblem)
@@ -142,6 +152,6 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     plansProblem,
     load,
     readIfReachable,
-    actions: { change, manage },
+    actions: { change, manage, openPage },
   }
 }

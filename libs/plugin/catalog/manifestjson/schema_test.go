@@ -46,6 +46,7 @@ const everyFieldManifest = `{
 	"settingsTabs": [{"id": "t", "title": "T"}],
 	"settingsViews": [{"id": "v", "title": "V", "page": "identity", "tab": "t"}],
 	"settingGroups": [{"id": "g", "title": "G"}],
+	"legal": [{"id": "terms", "title": "Terms", "url": "https://example.org/terms"}],
 	"contributes": {"commands": [{"id": "task.run", "title": "Run", "icon": "play",
 		"when": "target.contentType.startsWith('audio/')",
 		"permission": "vault:read",

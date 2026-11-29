@@ -221,6 +221,13 @@ export interface Subscriptions {
 // could not open it, or the plugin lacks the permission link:open.
 export type OpenExternalErrorCode = 'notWebAddress' | 'openFailed' | 'permissionDenied'
 
+// LegalDocument is a legal document of the plugin, such as its terms, kept on the web at an https address.
+export interface LegalDocument {
+  readonly id: string
+  readonly title: string
+  readonly url: string
+}
+
 // PluginIdentity is who the plugin is and where it runs.
 export interface PluginIdentity {
   readonly id: string
@@ -231,6 +238,7 @@ export interface PluginIdentity {
   // the permission link:open (consent to open external links; it does not restrict requests the
   // plugin makes itself) is refused.
   openExternal(url: string): Promise<Result<null, Failure<OpenExternalErrorCode>>>
+  readonly legal: readonly LegalDocument[]
   hasPermission?(permission: string): boolean
 }
 

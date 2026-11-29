@@ -136,7 +136,16 @@ func newManifest(wire *v1.Manifest) (manifest.Manifest, error) {
 		Contributes:      contributes,
 		IsOffByDefault:   wire.GetIsOffByDefault(),
 		Compute:          newCompute(wire.GetCompute()),
+		Legal:            newLegalDocuments(wire.GetLegal()),
 	}, nil
+}
+
+func newLegalDocuments(wire []*v1.ManifestLegalDocument) []manifest.LegalDocument {
+	var out []manifest.LegalDocument
+	for _, one := range wire {
+		out = append(out, manifest.LegalDocument{ID: one.GetId(), Title: one.GetTitle(), URL: one.GetUrl()})
+	}
+	return out
 }
 
 func newCompute(wire *v1.ManifestCompute) *manifest.Compute {

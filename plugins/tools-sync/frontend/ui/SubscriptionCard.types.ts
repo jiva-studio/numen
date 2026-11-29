@@ -1,4 +1,4 @@
-import type { PluginContext, PluginSettings } from '@numen/plugin-sdk'
+import type { LegalDocument, PluginContext, PluginSettings } from '@numen/plugin-sdk'
 import type { AccountClient } from '../api/account'
 import type { SubscriptionClient } from '../api/subscription'
 import type { SaveFile } from '../api/saveFile'
@@ -9,6 +9,7 @@ export interface SubscriptionCardProps {
   accountClient?: AccountClient | undefined
   saveFile?: SaveFile | undefined
   openExternal: PluginContext['identity']['openExternal']
+  legal?: readonly LegalDocument[] | undefined
   now?: (() => Date) | undefined
   settings?: Pick<PluginSettings, 'get' | 'onChange'> | undefined
   openSettings?: (() => void) | undefined

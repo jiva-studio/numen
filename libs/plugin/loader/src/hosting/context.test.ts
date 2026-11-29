@@ -257,6 +257,25 @@ describe('PluginContext', () => {
     )
   })
 
+  it('identity.legal lists the documents of the manifest and is empty without them', () => {
+    const { host } = createMockHost()
+    const documents = [
+      { id: 'terms', title: 'Terms', url: 'https://example.test/terms' },
+      { id: 'privacy', title: 'Privacy', url: 'https://example.test/privacy' },
+    ]
+    const listed = createPluginParts(
+      'legal.plugin',
+      host,
+      createMockManifest('legal.plugin', { legal: documents }),
+    )
+    const unlisted = createPluginParts('plain.plugin', host, createMockManifest('plain.plugin'))
+    const absent = createPluginParts('no.manifest', host)
+
+    expect(listed.plugin.identity.legal).toEqual(documents)
+    expect(unlisted.plugin.identity.legal).toEqual([])
+    expect(absent.plugin.identity.legal).toEqual([])
+  })
+
   it('enforces vault:write permission for emitVaultChange', () => {
     const { host } = createMockHost()
     const ctxReadOnly = createPluginParts('readonly.plugin', host, {

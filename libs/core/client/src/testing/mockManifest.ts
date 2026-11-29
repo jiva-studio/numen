@@ -41,12 +41,13 @@ export function createMockManifest(
     name?: string
     version?: string
     permissions?: readonly string[]
+    legal?: readonly { id: string; title: string; url: string }[]
     frontend?: boolean
     viewCapabilities?: readonly string[]
   } = {},
 ): Manifest {
   const { name = id, version = '1.0.0', permissions = [], capabilities = [] } = fields
-  const { settingsViews = [] } = fields
+  const { settingsViews = [], legal = [] } = fields
   return create(ManifestSchema, {
     id,
     name,
@@ -54,6 +55,7 @@ export function createMockManifest(
     permissions: [...permissions],
     capabilities: [...capabilities],
     settingsViews: settingsViews.map((view) => ({ id: view })),
+    legal: legal.map((document) => ({ ...document })),
     ...(fields.frontend ? { frontend: {} } : {}),
     contributes: createContributes(fields),
   })

@@ -319,6 +319,7 @@ type Manifest struct {
 	Contributes      Contributes
 	IsOffByDefault   bool
 	Compute          *Compute
+	Legal            []LegalDocument
 	Warnings         []string
 }
 
@@ -351,6 +352,7 @@ func (m Manifest) ListIssues() []error {
 	issues = append(issues, m.listSettingGroupIssues()...)
 	issues = append(issues, m.listContributionIssues()...)
 	issues = append(issues, m.listSettingLinkIssues()...)
+	issues = append(issues, m.listLegalDocumentIssues()...)
 	return append(issues, listManifestSettingIssues(m.Settings)...)
 }
 

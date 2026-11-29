@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatErrorMessage } from '@numen/plugin-sdk'
+import { formatErrorMessage, type LegalDocument } from '@numen/plugin-sdk'
 /**
  * The card of the subscription of the identity on the page "Identity and licenses", an island card with
  * a row per plan that buys it on a click when there is no subscription, and the
@@ -35,13 +35,14 @@ const { session, payment, offers, summary, accountData, start } = useSubscriptio
   refreshMs: props.refreshMs,
 })
 const { problem, plansProblem } = session
-const { change, manage } = session.actions
+const { change, manage, openPage } = session.actions
 const { status } = session.account
 const { waiting, starting, startPurchase, cancel } = payment
 const { buyOffers, changeOffers, currentOffer, canManage } = offers
 const { view, planLine, usage, usedPercent, isFull, validity } = summary
 const { phase } = session.account
 
+const legal = computed(() => props.legal ?? [])
 const hasSettingsAction = computed(
   () => status.value === 'unreachable' && props.openSettings !== undefined,
 )
@@ -84,6 +85,10 @@ function onCancelSwitch(): void {
 
 function onManage(): void {
   manage().catch(onFailure)
+}
+
+function onOpenLegal(legalDocument: LegalDocument): void {
+  openPage(legalDocument.url).catch(onFailure)
 }
 
 function onAskDelete(): void {
@@ -135,14 +140,16 @@ function onFailure(failure: unknown): void {
           <Settings :size="14" aria-hidden="true" />
         </CardAction>
         <AccountMenu
-          v-if="canChangeAccount || canManage || changeOffers.length > 0"
+          v-if="canChangeAccount || canManage || changeOffers.length > 0 || legal.length > 0"
           :has-account-actions="canChangeAccount"
           :can-manage="canManage"
+          :legal="legal"
           :offers="changeOffers"
           :current-id="currentOffer?.id ?? ''"
           :is-exporting="accountData?.state.isExporting.value === true"
           @choose-plan="onChoosePlan"
           @manage="onManage"
+          @open-legal="onOpenLegal"
           @export="onExport"
           @delete="onAskDelete"
         />
