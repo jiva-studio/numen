@@ -6,7 +6,15 @@
  * emits it; nothing is done here.
  */
 import { computed, defineComponent, h, markRaw, ref, useTemplateRef } from 'vue'
-import { ArrowLeftRight, Check, Download, Ellipsis, FileText, Trash2, WalletCards } from '@lucide/vue'
+import {
+  ArrowLeftRight,
+  Check,
+  Download,
+  Ellipsis,
+  FileText,
+  Trash2,
+  WalletCards,
+} from '@lucide/vue'
 import { CardAction, Menu, measureRect, type MenuItem, type Position } from '@numen/ui'
 import type { LegalDocument } from '@numen/plugin-sdk'
 import type { PlanOffer } from '../lib/subscriptionView'

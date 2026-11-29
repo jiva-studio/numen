@@ -257,19 +257,18 @@ describe('PluginContext', () => {
     )
   })
 
-  it('hands the plugin the legal documents of its manifest, and none where it lists none', () => {
+  it('identity.legal lists the documents of the manifest and is empty without them', () => {
     const { host } = createMockHost()
     const documents = [
       { id: 'terms', title: 'Terms', url: 'https://example.test/terms' },
       { id: 'privacy', title: 'Privacy', url: 'https://example.test/privacy' },
     ]
-    const listed = createPluginParts('legal.plugin', host, {
-      id: 'legal.plugin',
-      name: 'Legal',
-      version: '1.0.0',
-      legal: documents,
-    })
-    const unlisted = createPluginParts('plain.plugin', host, { id: 'plain.plugin', name: 'Plain', version: '1.0.0' })
+    const listed = createPluginParts(
+      'legal.plugin',
+      host,
+      createMockManifest('legal.plugin', { legal: documents }),
+    )
+    const unlisted = createPluginParts('plain.plugin', host, createMockManifest('plain.plugin'))
     const absent = createPluginParts('no.manifest', host)
 
     expect(listed.plugin.identity.legal).toEqual(documents)

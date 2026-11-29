@@ -238,7 +238,6 @@ export interface PluginIdentity {
   // the permission link:open (consent to open external links; it does not restrict requests the
   // plugin makes itself) is refused.
   openExternal(url: string): Promise<Result<null, Failure<OpenExternalErrorCode>>>
-  // The legal documents the manifest of the plugin lists, in its order; empty where it lists none.
   readonly legal: readonly LegalDocument[]
   hasPermission?(permission: string): boolean
 }

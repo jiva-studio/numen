@@ -35,7 +35,7 @@ const { session, payment, offers, summary, accountData, start } = useSubscriptio
   refreshMs: props.refreshMs,
 })
 const { problem, plansProblem } = session
-const { change, manage } = session.actions
+const { change, manage, openPage } = session.actions
 const { status } = session.account
 const { waiting, starting, startPurchase, cancel } = payment
 const { buyOffers, changeOffers, currentOffer, canManage } = offers
@@ -88,12 +88,7 @@ function onManage(): void {
 }
 
 function onOpenLegal(legalDocument: LegalDocument): void {
-  props
-    .openExternal(legalDocument.url)
-    .then((opened) => {
-      if (!opened.ok) problem.value = words.pageNotOpened[opened.error.error]
-    })
-    .catch(onFailure)
+  openPage(legalDocument.url).catch(onFailure)
 }
 
 function onAskDelete(): void {
