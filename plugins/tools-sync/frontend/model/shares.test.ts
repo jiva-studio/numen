@@ -121,6 +121,22 @@ describe('the page of the shared folders', () => {
     expect(received.leaveShare).not.toHaveBeenCalled()
   })
 
+  it.each(['stopSharing', 'removeAccess'] as const)(
+    'says the server is unreachable when %s fails with code unavailable',
+    async (action) => {
+      const { given, view } = createClients()
+      await view.load()
+      const failure = Object.assign(new ReportedError('down'), { code: 'unavailable' })
+      vi.mocked(given.stopShare).mockRejectedValueOnce(failure)
+      vi.mocked(given.removeReader).mockRejectedValueOnce(failure)
+
+      if (action === 'stopSharing') await view.stopSharing(view.gives[0]!)
+      else await view.removeAccess(view.gives[0]!, view.gives[0]!.devices[0]!)
+
+      expect(view.error).toBe("Can't reach the sync server")
+    },
+  )
+
   it.each([
     ['requirement_unmet', 'noIdentity', 'No identity on this device'],
     ['unavailable', 'unreachable', "Can't reach the sync server"],

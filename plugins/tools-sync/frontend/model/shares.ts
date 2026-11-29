@@ -100,7 +100,7 @@ export function createSharesView(options: SharesViewOptions = {}) {
   if (getCurrentScope() !== undefined) onScopeDispose(poller.stop)
 
   function fail(failure: unknown): void {
-    error.value = getErrorMessage(failure)
+    error.value = isServerAway(failure) ? words.sharedServerUnreachable : getErrorMessage(failure)
   }
 
   async function load(): Promise<void> {
