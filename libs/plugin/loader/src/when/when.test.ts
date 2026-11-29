@@ -111,6 +111,55 @@ describe('a when condition', () => {
 
     expect(parsed.ok ? '' : parsed.error).toContain('target.isRemote')
   })
+
+  it('defaults omitted list variables to empty list and omitted map variables to empty map', () => {
+    expect(read('target.versions == []').evaluate({})).toBe(true)
+    expect(read('config == {}').evaluate({})).toBe(true)
+  })
+
+  it('collects variable names inside has(), select over expressions, map literals, and comprehensions', () => {
+    expect(read('has(target.properties.media)').names).toStrictEqual(['target.properties'])
+    expect(parseWhen('has(unknownVar.media)').ok).toBe(false)
+
+    expect(read('(target.isNote ? target.properties : config).foo == true').names).toStrictEqual([
+      'config',
+      'target.isNote',
+      'target.properties',
+    ])
+
+    const mapCond = read("{target.noteType: target.isNote}['deck'] == true")
+    expect(mapCond.names).toStrictEqual(['target.isNote', 'target.noteType'])
+    expect(mapCond.evaluate({ 'target.noteType': 'deck', 'target.isNote': true })).toBe(true)
+
+    const compCond = read("target.versions.exists(v, v.kind == 'ocr')")
+    expect(compCond.names).toStrictEqual(['target.versions'])
+    expect(parseWhen('unknownList.exists(x, true)').ok).toBe(false)
+  })
+
+  it('does not treat a variable merely prefixed by a map name as that map', () => {
+    const parsed = parseWhen('configured == true')
+
+    expect(parsed.ok).toBe(false)
+    expect(parsed.ok ? '' : parsed.error).toContain('configured')
+  })
+
+  it('converts nested objects to CEL maps while preserving null values', () => {
+    const condition = read('config.editor.lineNumbers == true && config.editor.empty == null')
+
+    expect(condition.evaluate({ config: { editor: { lineNumbers: true, empty: null } } })).toBe(
+      true,
+    )
+  })
+
+  it('includes the expression in syntax errors and joins multiple undeclared variables with commas', () => {
+    const syntax = parseWhen('target.isNote &&')
+    expect(syntax.ok).toBe(false)
+    expect(syntax.ok ? '' : syntax.error).toContain('"target.isNote &&":')
+
+    const undeclared = parseWhen('foo.bar && baz.qux')
+    expect(undeclared.ok).toBe(false)
+    expect(undeclared.ok ? '' : undeclared.error).toContain('foo.bar, baz.qux')
+  })
 })
 
 describe('a when condition evaluated over what is known', () => {
