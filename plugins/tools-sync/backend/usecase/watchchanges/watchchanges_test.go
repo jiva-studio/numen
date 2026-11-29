@@ -50,8 +50,21 @@ type running struct {
 func start(t *testing.T, c *synctest.Computer, hints ports.Hints, waker ports.Waker) *running {
 	t.Helper()
 	deps := c.WatchDeps(waker)
-	deps.Hints = hints
+	deps.Hints = watchDiagnostics{Hints: hints, t: t}
 	return startWith(t, deps)
+}
+
+type watchDiagnostics struct {
+	ports.Hints
+	t *testing.T
+}
+
+func (d watchDiagnostics) Watch(ctx context.Context) (ports.Watch, error) {
+	stream, err := d.Hints.Watch(ctx)
+	if err != nil {
+		d.t.Logf("watch open error: %T: %v", err, err)
+	}
+	return stream, err
 }
 
 func startWith(t *testing.T, deps watchchanges.Deps) *running {

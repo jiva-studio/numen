@@ -55,8 +55,11 @@ export class SyncedFilesDriver {
   /** Moves a file or a folder as the person does in the application, so a note that moves has its links repaired. */
   async moveEntry(computer: ComputerName, kind: 'file' | 'folder', move: { from: string; to: string }, vault: string): Promise<void> {
     const { from, to } = move
-    this.computers.getPlace(computer, vault)
+    const { world, vault: name } = this.computers.getPlace(computer, vault)
     const answer = await callRPC(this.computers.getScenario(computer).page.request, 'FileService/MoveFile', { from, to })
+    if (kind === 'folder') {
+      console.log('stand folder move RPC', JSON.stringify({ moved: answer['moveResult'] !== undefined, indexOutdated: answer['isIndexOutdated'], from: world.countFiles(name, from), to: world.countFiles(name, to) }))
+    }
     if (answer['error'] && answer['error'] !== 'ERROR_CODE_UNSPECIFIED') {
       throw new Error(`the ${kind} "${from}" was not moved to "${to}": ${JSON.stringify(answer)}`)
     }
