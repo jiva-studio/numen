@@ -52,6 +52,9 @@ function createElement() {
       element.paused = true
       emit('pause')
     },
+
+    removeAttribute: vi.fn(),
+    load: vi.fn(),
   }
 
   // The address is written down as it is set, the way a real element begins
@@ -314,6 +317,77 @@ describe('how long a recording runs', () => {
 
     expect(plays.state.duration.value).toBe(0)
   })
+
+  it('reports positive zero for negative or negative-zero durations', () => {
+    const { plays, setDuration } = player()
+    plays.load(TALK)
+
+    setDuration(-5)
+    expect(plays.state.duration.value).toBe(0)
+
+    setDuration(-0)
+    expect(Object.is(plays.state.duration.value, 0)).toBe(true)
+  })
+
+  it('does not poll while readyState is below HAVE_METADATA', () => {
+    vi.useFakeTimers()
+    try {
+      const { plays, element, setDuration } = player()
+      plays.load(TALK)
+      element.readyState = 0
+      setDuration(0)
+
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('starts only one poll interval when multiple duration events fire with zero', () => {
+    vi.useFakeTimers()
+    try {
+      const { plays, element, setDuration } = player()
+      plays.load(TALK)
+      element.readyState = 1
+      setDuration(0)
+      setDuration(0)
+
+      expect(vi.getTimerCount()).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops polling after 40 intervals when duration stays unknown', () => {
+    vi.useFakeTimers()
+    try {
+      const { plays, element, setDuration } = player()
+      plays.load(TALK)
+      element.readyState = 1
+      setDuration(0)
+
+      vi.advanceTimersByTime(39 * 250)
+      expect(vi.getTimerCount()).toBe(1)
+
+      vi.advanceTimersByTime(250)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reads duration on timeupdate and play without a durationchange event', () => {
+    const { plays, element, setCurrentTime } = player()
+    plays.load(TALK)
+
+    element.duration = 12
+    setCurrentTime(1)
+    expect(plays.state.duration.value).toBe(12_000)
+
+    element.duration = 15
+    plays.play(TALK)
+    expect(plays.state.duration.value).toBe(15_000)
+  })
 })
 
 describe('a recording the player could not read', () => {
@@ -376,6 +450,19 @@ describe('the element a window plays through', () => {
     expect(plays.state.url.value).toBe('')
     expect(plays.state.isPlaying.value).toBe(false)
     expect(plays.state.error.value).toBe(WORDS.unreadable)
+  })
+
+  it('creates an inline video element by default', () => {
+    const plays = createMediaPlayer()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    plays.surface.attach(container)
+
+    const video = container.firstElementChild as HTMLVideoElement | null
+    expect(video?.tagName).toBe('VIDEO')
+    expect(video?.playsInline).toBe(true)
+    container.remove()
   })
 })
 
@@ -565,6 +652,79 @@ describe('the length of a recording that does not hold the player', () => {
 
     await expect(length).resolves.toBe(0)
   })
+
+  it('returns zero without creating a reader when given an empty address', async () => {
+    const { plays, made } = createPlayers()
+
+    await expect(plays.getDuration('')).resolves.toBe(0)
+    expect(made).toHaveLength(0)
+  })
+
+  it('returns zero when creating the reader element throws', async () => {
+    const plays = createMediaPlayer(() => {
+      throw new Error('no element')
+    })
+
+    await expect(plays.getDuration(OTHER)).resolves.toBe(0)
+  })
+
+  it('clears timeout, detaches src once, and ignores later events after finishing', async () => {
+    vi.useFakeTimers()
+    try {
+      const { plays, made } = createPlayers()
+
+      const length = plays.getDuration(OTHER)
+      made[0]!.setDuration(42)
+
+      await expect(length).resolves.toBe(42_000)
+      expect(vi.getTimerCount()).toBe(0)
+      expect(made[0]!.element.removeAttribute).toHaveBeenCalledWith('src')
+      expect(made[0]!.element.load).toHaveBeenCalledOnce()
+
+      made[0]!.setError(4)
+      expect(made[0]!.element.removeAttribute).toHaveBeenCalledOnce()
+      expect(made[0]!.element.load).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('resolves to zero when reading duration times out', async () => {
+    vi.useFakeTimers()
+    try {
+      const { plays } = createPlayers()
+
+      const length = plays.getDuration(OTHER)
+      vi.advanceTimersByTime(20_000)
+
+      await expect(length).resolves.toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('waits past zero-duration events until a positive duration arrives', async () => {
+    const { plays, made } = createPlayers()
+
+    const length = plays.getDuration(OTHER)
+    made[0]!.setDuration(0)
+    made[0]!.setDuration(55)
+
+    await expect(length).resolves.toBe(55_000)
+  })
+
+  it('drops a failed zero result from cache so a later call retries', async () => {
+    const { plays, made } = createPlayers()
+
+    const first = plays.getDuration(OTHER)
+    made[0]!.setError(4)
+    await expect(first).resolves.toBe(0)
+
+    const second = plays.getDuration(OTHER)
+    expect(made).toHaveLength(2)
+    made[1]!.setDuration(10)
+    await expect(second).resolves.toBe(10_000)
+  })
 })
 
 describe('a video surface in a tab', () => {
@@ -583,10 +743,28 @@ describe('a video surface in a tab', () => {
     expect(element.parentElement).toBe(surface)
 
     plays.surface.release(surface)
+    const firstHolder = element.parentElement
     expect(surface.contains(element)).toBe(false)
     expect(element.isConnected).toBe(true)
-    expect(element.parentElement?.hidden).toBe(true)
+    expect(firstHolder?.hidden).toBe(true)
+
+    plays.surface.attach(surface)
+    plays.surface.release(surface)
+    expect(element.parentElement).toBe(firstHolder)
+
+    firstHolder?.remove()
     surface.remove()
     other.remove()
+  })
+
+  it('leaves the container empty when the media element cannot be created', () => {
+    const plays = createMediaPlayer(() => {
+      throw new Error('no media')
+    })
+    const surface = document.createElement('div')
+
+    plays.surface.attach(surface)
+
+    expect(surface.childNodes).toHaveLength(0)
   })
 })

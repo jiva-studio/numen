@@ -43,6 +43,7 @@ const current = (view: EditorView): string[] =>
 
 afterEach(() => {
   for (const view of renderedViews.splice(0)) view.destroy()
+  vi.restoreAllMocks()
 })
 
 describe('the times of an editor', () => {
@@ -536,6 +537,36 @@ describe('the view following the line being returned', () => {
     expect(target.value.y).toBe('center')
   })
 
+  it('centres the first line when scrollToCurrent is called at line 0', () => {
+    const { times, view } = editor()
+    times.show({ ...TIMED, current: 0, isFollowing: false })
+    const observed = recordEffects(view)
+
+    times.scrollToCurrent()
+
+    expect(observed).toHaveLength(1)
+  })
+
+  it('does nothing when scrollToCurrent is called without a view or with out-of-range current', () => {
+    const detached = createTimeGutter(
+      () => undefined,
+      () => undefined,
+    )
+    expect(() => detached.scrollToCurrent()).not.toThrow()
+
+    const { times, view } = editor()
+    times.show({ ...TIMED, current: -1, isFollowing: false })
+    const observed = recordEffects(view)
+
+    times.scrollToCurrent()
+    expect(observed).toHaveLength(0)
+
+    times.show({ ...TIMED, current: 3, isFollowing: false })
+    observed.length = 0
+    times.scrollToCurrent()
+    expect(observed).toHaveLength(0)
+  })
+
   it('moves to the first line', () => {
     const { times, view } = editor()
     times.show({ ...TIMED, current: 2, isFollowing: true })
@@ -681,7 +712,11 @@ describe('the view scrolled by the user', () => {
     isFollowing: true,
   }
 
-  const scrollerOf = (onScrollAway: () => void, scrollTop: number) => {
+  const createScrollerView = (
+    onScrollAway: () => void,
+    scrollTop: number,
+    state: TimeGutterState = FOLLOWING,
+  ) => {
     const times = createTimeGutter(
       () => undefined,
       () => onScrollAway(),
@@ -693,8 +728,17 @@ describe('the view scrolled by the user', () => {
     renderedViews.push(view)
     Object.defineProperty(view.scrollDOM, 'clientHeight', { value: 100, configurable: true })
     Object.defineProperty(view.scrollDOM, 'scrollTop', { value: scrollTop, configurable: true })
-    times.show(FOLLOWING)
-    return view.scrollDOM
+    times.show(state)
+    return { view, scroller: view.scrollDOM, times }
+  }
+
+  const scrollerOf = (onScrollAway: () => void, scrollTop: number) =>
+    createScrollerView(onScrollAway, scrollTop).scroller
+
+  const createTimedEvent = (type: string, timeStamp: number, init?: EventInit) => {
+    const event = new Event(type, init)
+    Object.defineProperty(event, 'timeStamp', { value: timeStamp })
+    return event
   }
 
   it('turns following off when the line being read leaves the view', () => {
@@ -726,14 +770,124 @@ describe('the view scrolled by the user', () => {
     expect(away).not.toHaveBeenCalled()
   })
 
-  it('turns following off when the scrollbar is dragged away', () => {
+  it('turns following off when the scrollbar is dragged away and stops after pointerup', () => {
     const away = vi.fn()
     const scroller = scrollerOf(away, 0)
 
-    scroller.dispatchEvent(new Event('pointerdown', { bubbles: true }))
-    scroller.dispatchEvent(new Event('scroll'))
-    window.dispatchEvent(new Event('pointerup'))
+    scroller.dispatchEvent(createTimedEvent('pointerdown', 1000, { bubbles: true }))
+    scroller.dispatchEvent(createTimedEvent('scroll', 1500))
+    expect(away).toHaveBeenCalledOnce()
 
-    expect(away).toHaveBeenCalled()
+    away.mockClear()
+    window.dispatchEvent(new Event('pointerup'))
+    scroller.dispatchEvent(createTimedEvent('scroll', 1600))
+    expect(away).not.toHaveBeenCalled()
+  })
+
+  it('ignores pointerdown originating on a child element inside the scroller', () => {
+    const away = vi.fn()
+    const { view, scroller } = createScrollerView(away, 0)
+
+    view.contentDOM.dispatchEvent(createTimedEvent('pointerdown', 1000, { bubbles: true }))
+    scroller.dispatchEvent(createTimedEvent('scroll', 1050))
+
+    expect(away).not.toHaveBeenCalled()
+  })
+
+  it('treats touchmove as user scroll input', () => {
+    const away = vi.fn()
+    const scroller = scrollerOf(away, 0)
+
+    scroller.dispatchEvent(createTimedEvent('touchmove', 1000))
+    scroller.dispatchEvent(createTimedEvent('scroll', 1050))
+
+    expect(away).toHaveBeenCalledOnce()
+  })
+
+  it('requires user input to be strictly within 300ms of the scroll event', () => {
+    const away = vi.fn()
+    const scroller = scrollerOf(away, 0)
+
+    scroller.dispatchEvent(createTimedEvent('wheel', 1000))
+    scroller.dispatchEvent(createTimedEvent('scroll', 1300))
+    expect(away).not.toHaveBeenCalled()
+
+    scroller.dispatchEvent(createTimedEvent('scroll', 1299))
+    expect(away).toHaveBeenCalledOnce()
+  })
+
+  it('does not report scroll-away when current is out of range', () => {
+    const awayNegative = vi.fn()
+    const scrollerNegative = createScrollerView(awayNegative, 0, {
+      ...FOLLOWING,
+      current: -1,
+    }).scroller
+    scrollerNegative.dispatchEvent(new WheelEvent('wheel'))
+    scrollerNegative.dispatchEvent(new Event('scroll'))
+    expect(awayNegative).not.toHaveBeenCalled()
+
+    const awayPastEnd = vi.fn()
+    const scrollerPastEnd = createScrollerView(awayPastEnd, 0, {
+      ...FOLLOWING,
+      current: 80,
+    }).scroller
+    scrollerPastEnd.dispatchEvent(new WheelEvent('wheel'))
+    scrollerPastEnd.dispatchEvent(new Event('scroll'))
+    expect(awayPastEnd).not.toHaveBeenCalled()
+  })
+
+  it('reports scroll-away when line 0 is scrolled above the viewport', () => {
+    const away = vi.fn()
+    const { scroller } = createScrollerView(away, 500, { ...FOLLOWING, current: 0 })
+
+    scroller.dispatchEvent(new WheelEvent('wheel'))
+    scroller.dispatchEvent(new Event('scroll'))
+
+    expect(away).toHaveBeenCalledOnce()
+  })
+
+  it('treats exact top and bottom viewport edges as out of view', () => {
+    const awayTop = vi.fn()
+    const topCase = createScrollerView(awayTop, 0)
+    const block = topCase.view.lineBlockAt(topCase.view.state.doc.line(41).from)
+
+    Object.defineProperty(topCase.scroller, 'scrollTop', {
+      value: block.bottom,
+      configurable: true,
+    })
+    topCase.scroller.dispatchEvent(new WheelEvent('wheel'))
+    topCase.scroller.dispatchEvent(new Event('scroll'))
+    expect(awayTop).toHaveBeenCalledOnce()
+
+    awayTop.mockClear()
+    Object.defineProperty(topCase.scroller, 'scrollTop', {
+      value: block.top - 100,
+      configurable: true,
+    })
+    topCase.scroller.dispatchEvent(new WheelEvent('wheel'))
+    topCase.scroller.dispatchEvent(new Event('scroll'))
+    expect(awayTop).toHaveBeenCalledOnce()
+  })
+
+  it('attaches wheel and touchmove passively and removes all listeners on destroy', () => {
+    const addSpy = vi.spyOn(EventTarget.prototype, 'addEventListener')
+    const { view, scroller } = createScrollerView(vi.fn(), 0)
+
+    const scrollerAdds = addSpy.mock.calls.filter(
+      (_, index) => addSpy.mock.instances[index] === scroller,
+    )
+    expect(scrollerAdds).toContainEqual(['wheel', expect.any(Function), { passive: true }])
+    expect(scrollerAdds).toContainEqual(['touchmove', expect.any(Function), { passive: true }])
+
+    const removeDomSpy = vi.spyOn(scroller, 'removeEventListener')
+    const removeWinSpy = vi.spyOn(window, 'removeEventListener')
+
+    view.destroy()
+
+    expect(removeDomSpy).toHaveBeenCalledWith('wheel', expect.any(Function))
+    expect(removeDomSpy).toHaveBeenCalledWith('touchmove', expect.any(Function))
+    expect(removeDomSpy).toHaveBeenCalledWith('pointerdown', expect.any(Function))
+    expect(removeDomSpy).toHaveBeenCalledWith('scroll', expect.any(Function))
+    expect(removeWinSpy).toHaveBeenCalledWith('pointerup', expect.any(Function))
   })
 })
