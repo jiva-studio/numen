@@ -31,7 +31,7 @@ const PLANS = [
 
 const INCLUDED = [
   { icon: 'zap', title: 'Changes in seconds', text: 'An edit on one device shows up on the others within seconds.' },
-  { icon: 'git-merge', title: 'No lost edits', text: 'Edit the same note on two devices; both changes are kept.' },
+  { icon: 'merge', title: 'No lost edits', text: 'Edit the same note on two devices; both changes are kept.' },
   { icon: 'files', title: 'Any file', text: 'Notes, books, recordings and video, not just Markdown.' },
   { icon: 'share-2', title: 'Share a folder', text: 'Give someone read-only access. Reading is free for them.' },
   { icon: 'qr-code', title: 'Add a device by QR', text: 'Scan a code to bring a new device in, revoke it any time.' },
@@ -44,7 +44,10 @@ const INCLUDED = [
     <div class="section-head">
       <p class="section-kicker" data-i18n="pricing_kicker">Pricing</p>
       <h2 data-i18n="pricing_title">One subscription, every vault.</h2>
-      <p data-i18n="pricing_lede">Plans differ only in storage. You buy Numen Sync inside the app.</p>
+      <p data-i18n="pricing_lede">
+        Plans differ only in storage, and every plan has everything listed below. Numen Sync has no
+        account, so you choose and change a plan inside the Numen app, not on this page.
+      </p>
     </div>
 
     <div class="pricing">
@@ -88,7 +91,7 @@ const INCLUDED = [
 
     <div class="pricing__buy">
       <a class="button" href="#get" data-i18n="plan_cta">Download Numen</a>
-      <p data-i18n="pricing_foot">Choose or change plans inside Numen.</p>
+      <p data-i18n="pricing_foot">Download Numen, then choose your plan in the app.</p>
     </div>
   </div>
 </section>
