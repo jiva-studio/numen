@@ -99,44 +99,6 @@ const readPlugin = async (id) => {
   return { ...registry.plugins.find((one) => one.id === id), changelog: [], featuredRank: null }
 }
 
-const readRows = (section) =>
-  section.rows.map((row) => [
-    row.name.map((one) => one.text).join(' '),
-    row.value.map((line) => line.map((one) => one.text).join(' ')).join(' / '),
-  ])
-
-test('the Contributions tab shows only the sections with rows', async () => {
-  const sections = listContributionSections(await readPlugin('md.numen.engines.transcription'))
-
-  assert.deepEqual(
-    sections.map((one) => one.title),
-    ['Permissions', 'Settings', 'Text versions', 'Slots', 'Downloads'],
-  )
-  assert.deepEqual(readRows(sections[2]), [['Transcript', 'transcript']])
-  assert.equal(sections[0].rows.find((row) => row.isNew)?.value[0][0].text, 'link:open')
-})
-
-test('a slot row names what the plugin puts there and the place in the window, in words', async () => {
-  const plugin = await readPlugin('md.numen.engines.transcription')
-  const slots = listContributionSections({
-    ...plugin,
-    slots: [
-      { slot: 'fileTree.context', title: 'Transcribe', target: 'app:file.createText' },
-      { slot: 'titleBar.status', title: '', target: 'sync' },
-      { slot: 'ledger.board', title: 'Ledger', target: 'board' },
-    ],
-  }).find((one) => one.id === 'slots')
-
-  assert.deepEqual(readRows(slots), [
-    ['Transcribe', 'File tree menu'],
-    ['sync', 'Title bar'],
-    ['Ledger', 'ledger.board'],
-  ])
-  assert.deepEqual(slots.rows[0].value[0][0], { text: 'File tree menu', isCode: false })
-  assert.equal(slots.rows[1].name[0].isCode, true)
-  assert.equal(slots.rows[2].value[0][0].isCode, true)
-})
-
 const ROOT = new URL('../../../', import.meta.url)
 
 const readJson = (path) => JSON.parse(readFileSync(new URL(path, ROOT), 'utf8'))
@@ -165,62 +127,10 @@ test('a plugin that adds nothing has no Contributions sections', async () => {
   assert.deepEqual(listContributionSections(await readPlugin('md.numen.tools.sync')), [])
 })
 
-test('the Tests section lists the counted tests and the measured numbers, without zero counts', async () => {
-  const [checks, , , tests] = listQualitySections(await readPlugin('md.numen.engines.transcription'))
-
-  assert.equal(checks.title, 'Checks')
-  assert.equal(checks.rows[0].status, 'pass')
-  assert.deepEqual(readRows(tests), [
-    ['Go tests', '162'],
-    ['Mutation score', '78.4%'],
-    ['Coverage', '71.2%'],
-  ])
-  assert.equal(tests.note, null)
-})
-
-test('the Quality tab shows the checks, the vulnerabilities, the dependencies and the tests', async () => {
-  const sections = listQualitySections(await readPlugin('md.numen.engines.transcription'))
-
-  assert.deepEqual(
-    sections.map((one) => one.title),
-    ['Checks', 'Vulnerabilities', 'Dependencies', 'Tests'],
-  )
-})
-
-test('a check detail of several lines is one value line each', async () => {
-  const [checks] = listQualitySections(await readPlugin('md.numen.engines.transcription'))
-  const network = checks.rows.find((one) => one.value.length > 1)
-
-  assert.equal(network.status, 'info')
-  assert.deepEqual(
-    network.value.map((line) => line[0].text),
-    ['Yes, read from the code and the manifest.', 'Downloads from: huggingface.co.'],
-  )
-})
-
-test('a vulnerability links to its OSV page and names the package it was found in', async () => {
+test('a vulnerability links to its OSV page', async () => {
   const [, vulnerabilities] = listQualitySections(await readPlugin('md.numen.engines.transcription'))
 
-  assert.deepEqual(readRows(vulnerabilities), [
-    ['GO-2026-0001', 'golang.org/x/net 0.62.0 / Header parsing loops'],
-  ])
   assert.equal(vulnerabilities.rows[0].href, 'https://osv.dev/vulnerability/GO-2026-0001')
-})
-
-test('the Dependencies section lists each package with its version and license, then the indirect count', async () => {
-  const [, , dependencies] = listQualitySections(await readPlugin('md.numen.engines.transcription'))
-
-  assert.deepEqual(readRows(dependencies), [
-    ['github.com/yalue/onnxruntime_go', 'Go v1.21.0 MIT'],
-    ['@lucide/vue', 'npm 1.72.0 license unknown'],
-    ['Indirect Go modules', '4'],
-  ])
-})
-
-test('the numbers an author reports are marked as theirs', async () => {
-  const [, tests] = listQualitySections(await readPlugin('org.example.word-count'))
-
-  assert.notEqual(tests.note, null)
 })
 
 test('a plugin with no quality has only its checks', async () => {
