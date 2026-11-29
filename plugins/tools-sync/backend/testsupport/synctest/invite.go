@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/device"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/shareinvite"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/invitewire"
@@ -19,7 +19,7 @@ const eventuallyLimit = 10 * time.Second
 // computer. They share the hub, so a link made through one set of use cases is found by the others.
 func (c *Computer) NewInviteDeps(hub *shareinvite.Hub) shareinvite.Deps {
 	return shareinvite.Deps{
-		Relay: syncclient.NewLinkClient(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Identity: c.Account,
+		Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Identity: c.Account,
 		Device: device.Host{}, Sharing: sharewire.NewFolderSharer(c.ShareDeps()), Receiving: sharewire.NewInvitationReceiver(c.ReceiveDeps()), Random: rand.Reader, Server: c.Server.URL, Hub: hub,
 	}
 }

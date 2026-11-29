@@ -40,6 +40,8 @@ type Blobs interface {
 // Deps are what a pass needs.
 type Deps struct {
 	Catalog       ports.Catalog
+	CatalogAccess ports.CatalogAccess
+	CatalogFormat vaultlink.CatalogFormat
 	Chain         ports.Chain
 	Revisions     ports.Revisions
 	Blobs         Blobs

@@ -95,13 +95,13 @@ func (v *VaultList) setCloudTotals(ctx context.Context, listed []api.Vault) {
 	if !isSyncing {
 		return
 	}
-	rows, err := v.deps.Cloud.GetVaultUsage(ctx)
+	rows, err := v.deps.Cloud.GetUsage(ctx)
 	if err != nil {
 		return
 	}
 	usage := make(map[string]uint64, len(rows))
 	for _, row := range rows {
-		usage[hex.EncodeToString(row.GetVaultId())] = row.GetUsedBytes()
+		usage[hex.EncodeToString(row.VaultID)] = row.UsedBytes
 	}
 	for i := range listed {
 		if listed[i].Syncing && listed[i].RemoteID != "" {

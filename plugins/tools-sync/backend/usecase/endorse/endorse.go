@@ -11,8 +11,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -33,7 +31,8 @@ type Deps struct {
 	Identity  ports.Identity
 	Host      ports.Host
 	State     ports.Links
-	Revisions ports.Revisions
+	Revisions ports.RevisionHistory
+	Format    note.RevisionFormat
 }
 
 // Endorse signs the heads of the revoked devices.
@@ -97,34 +96,34 @@ func (u *Endorse) confirmVault(ctx context.Context, remote, own []byte, revoked 
 	return nil
 }
 
-func (u *Endorse) listHeads(ctx context.Context, remote []byte, revoked [][]byte) ([]*syncv1.StoredRevision, error) {
+func (u *Endorse) listHeads(ctx context.Context, remote []byte, revoked [][]byte) ([]*note.StoredRevision, error) {
 	isRevoked := func(sign []byte) bool {
 		return slices.ContainsFunc(revoked, func(key []byte) bool { return bytes.Equal(key, sign) })
 	}
-	var found []*syncv1.StoredRevision
+	var found []*note.StoredRevision
 	var since uint64
 	for pages := 1; ; pages++ {
-		page, err := u.deps.Revisions.GetChanges(ctx, remote, since, 0)
+		page, err := u.deps.Revisions.GetPage(ctx, remote, since, 0)
 		if err != nil {
 			return nil, err
 		}
-		for _, stored := range page.GetChanges() {
-			if note.CheckRevision(stored, remote, isRevoked) == nil {
+		for _, stored := range page.Changes {
+			if note.CheckStoredRevision(stored, remote, isRevoked, u.deps.Format) == nil {
 				found = append(found, stored)
 			}
 		}
-		if err := syncprotocol.CheckPage(pages, since, page.GetNextSeq(), page.GetHasMore()); err != nil {
+		if err := u.deps.Format.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
 			return nil, err
 		}
-		since = page.GetNextSeq()
-		if !page.GetHasMore() {
+		since = page.NextSeq
+		if !page.HasMore {
 			return found, nil
 		}
 	}
 }
 
-func (u *Endorse) commit(ctx context.Context, remote, own []byte, heads []*syncv1.StoredRevision) error {
-	revisions := make([]*syncv1.Revision, 0, len(heads))
+func (u *Endorse) commit(ctx context.Context, remote, own []byte, heads []*note.StoredRevision) error {
+	revisions := make([]*note.Revision, 0, len(heads))
 	for _, head := range heads {
 		revision, err := u.sign(ctx, own, head)
 		if err != nil {
@@ -133,17 +132,17 @@ func (u *Endorse) commit(ctx context.Context, remote, own []byte, heads []*syncv
 		revisions = append(revisions, revision)
 	}
 	for len(revisions) > 0 {
-		response, err := u.deps.Revisions.CommitRevisions(ctx, remote, revisions)
+		response, err := u.deps.Revisions.Commit(ctx, remote, revisions)
 		if err != nil {
 			return err
 		}
-		if response.GetCommitted() {
+		if response.IsCommitted {
 			return nil
 		}
-		if len(response.GetConflicts()) == 0 {
+		if len(response.Conflicts) == 0 {
 			return errNoConflict
 		}
-		rest := withoutConflicts(revisions, response.GetConflicts())
+		rest := withoutConflicts(revisions, response.Conflicts)
 		if len(rest) == len(revisions) {
 			return errUnknownConflict
 		}
@@ -152,14 +151,14 @@ func (u *Endorse) commit(ctx context.Context, remote, own []byte, heads []*syncv
 	return nil
 }
 
-func (u *Endorse) sign(ctx context.Context, own []byte, head *syncv1.StoredRevision) (*syncv1.Revision, error) {
-	old := head.GetRevision()
-	revision := &syncv1.Revision{
-		VaultId: old.GetVaultId(), FileId: old.GetFileId(), ParentRev: head.GetRevId(), BlobId: old.GetBlobId(), BlobHash: old.GetBlobHash(),
-		BlobSize: old.GetBlobSize(), EncMeta: old.GetEncMeta(), PathHash: old.GetPathHash(), ShareRootId: old.GetShareRootId(),
-		Deleted: old.GetDeleted(), Epoch: old.GetEpoch(), AuthorDeviceSignKey: own, FileVersion: old.GetFileVersion() + 1,
+func (u *Endorse) sign(ctx context.Context, own []byte, head *note.StoredRevision) (*note.Revision, error) {
+	old := head.Revision
+	revision := &note.Revision{
+		VaultID: old.VaultID, FileID: old.FileID, ParentID: head.ID, BlobID: old.BlobID, BlobHash: old.BlobHash,
+		BlobSize: old.BlobSize, EncryptedMeta: old.EncryptedMeta, PathHash: old.PathHash, ShareRootID: old.ShareRootID,
+		IsDeleted: old.IsDeleted, Epoch: old.Epoch, AuthorKey: own, FileVersion: old.FileVersion + 1, Signature: nil,
 	}
-	signature, err := u.deps.Identity.SignAsDevice(ctx, syncprotocol.GetRevisionMessage(revision))
+	signature, err := u.deps.Identity.SignAsDevice(ctx, u.deps.Format.GetRevisionMessage(revision))
 	if err != nil {
 		return nil, err
 	}
@@ -167,12 +166,12 @@ func (u *Endorse) sign(ctx context.Context, own []byte, head *syncv1.StoredRevis
 	return revision, nil
 }
 
-func withoutConflicts(revisions []*syncv1.Revision, conflicts []*syncv1.Conflict) []*syncv1.Revision {
-	var rest []*syncv1.Revision
+func withoutConflicts(revisions []*note.Revision, conflicts []note.RevisionConflict) []*note.Revision {
+	var rest []*note.Revision
 	for _, revision := range revisions {
 		isConflict := false
 		for _, conflict := range conflicts {
-			isConflict = isConflict || bytes.Equal(conflict.GetFileId(), revision.GetFileId())
+			isConflict = isConflict || bytes.Equal(conflict.FileID, revision.FileID)
 		}
 		if !isConflict {
 			rest = append(rest, revision)

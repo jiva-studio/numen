@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -24,11 +24,12 @@ const (
 
 // Deps are what the courier needs.
 type Deps struct {
-	Core   ports.LinkCore
-	Relay  ports.Relay
-	Health ports.Health
-	Clock  ports.Clock
-	Server string
+	Core          ports.LinkCore
+	Relay         ports.Relay
+	Health        ports.Health
+	Clock         ports.Clock
+	Server        string
+	IsSameAddress func(a, b string) bool
 }
 
 // Courier runs for as long as the plugin does.
@@ -47,7 +48,7 @@ func NewCourier(deps Deps) *Courier {
 // messages of the other side.
 type channelState struct {
 	id        []byte
-	side      ports.LinkSide
+	side      relay.Side
 	isClosed  bool
 	stopWaits context.CancelFunc
 	ended     chan struct{}
@@ -92,7 +93,7 @@ func stopWaits(current *channelState) {
 }
 
 func (u *Courier) carry(ctx context.Context, work ports.LinkWork, created *[]byte, current *channelState) bool {
-	if work.Server != "" && !syncprotocol.IsSameAddress(work.Server, u.deps.Server) {
+	if work.Server != "" && !u.deps.IsSameAddress(work.Server, u.deps.Server) {
 		u.reportOtherServer(ctx)
 		return true
 	}
@@ -116,18 +117,18 @@ func (u *Courier) carry(ctx context.Context, work ports.LinkWork, created *[]byt
 	return true
 }
 
-func getSide(id, created []byte) ports.LinkSide {
+func getSide(id, created []byte) relay.Side {
 	if bytes.Equal(id, created) {
-		return ports.LinkSideDisplayer
+		return relay.Displayer
 	}
-	return ports.LinkSideScanner
+	return relay.Scanner
 }
 
-func getOtherSide(side ports.LinkSide) ports.LinkSide {
-	if side == ports.LinkSideDisplayer {
-		return ports.LinkSideScanner
+func getOtherSide(side relay.Side) relay.Side {
+	if side == relay.Displayer {
+		return relay.Scanner
 	}
-	return ports.LinkSideDisplayer
+	return relay.Displayer
 }
 
 func (u *Courier) makeChannel(ctx context.Context, created *[]byte) bool {
@@ -147,7 +148,7 @@ func (u *Courier) makeChannel(ctx context.Context, created *[]byte) bool {
 func (u *Courier) sendBlobs(ctx context.Context, current *channelState, blobs [][]byte) bool {
 	for _, blob := range blobs {
 		_, err := u.deps.Relay.SendMessage(ctx, current.id, getOtherSide(current.side), blob)
-		if errors.Is(err, syncprotocol.ErrChannelGone) {
+		if errors.Is(err, relay.ErrChannelGone) {
 			return true
 		}
 		if err != nil {
@@ -164,7 +165,7 @@ func (u *Courier) close(ctx context.Context, current *channelState) bool {
 		return true
 	}
 	err := u.deps.Relay.CloseChannel(ctx, current.id)
-	if err != nil && !errors.Is(err, syncprotocol.ErrChannelGone) {
+	if err != nil && !errors.Is(err, relay.ErrChannelGone) {
 		u.report(ctx)
 		return false
 	}
@@ -186,11 +187,11 @@ func (u *Courier) startWaits(ctx context.Context, current *channelState) {
 	}()
 }
 
-func (u *Courier) readInbound(ctx context.Context, id []byte, side ports.LinkSide) {
+func (u *Courier) readInbound(ctx context.Context, id []byte, side relay.Side) {
 	var after uint32
 	for ctx.Err() == nil {
 		answer, err := u.deps.Relay.WaitMessages(ctx, id, side, after, inboundWait)
-		if errors.Is(err, syncprotocol.ErrChannelGone) {
+		if errors.Is(err, relay.ErrChannelGone) {
 			return
 		}
 		if err != nil {

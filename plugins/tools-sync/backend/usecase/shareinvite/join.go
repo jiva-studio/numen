@@ -9,8 +9,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 // Phase is how a request to read a folder stands, as the person who made it sees it.
@@ -124,8 +124,8 @@ func (u *Join) Execute(ctx context.Context, text, deviceName string) (JoinReques
 		return JoinRequest{}, domainshare.ErrBadLink
 	}
 	id := bytes.Clone(invitation.Payload.Channel[:])
-	if _, err := u.deps.Relay.SendMessage(ctx, id, ports.LinkSideDisplayer, first); err != nil {
-		if errors.Is(err, syncprotocol.ErrChannelGone) {
+	if _, err := u.deps.Relay.SendMessage(ctx, id, relay.Displayer, first); err != nil {
+		if errors.Is(err, relay.ErrChannelGone) {
 			return JoinRequest{}, domainshare.ErrLinkExpired
 		}
 		return JoinRequest{}, err
@@ -190,7 +190,7 @@ func watchJoin(ctx context.Context, deps Deps, mine *join) {
 			finishJoin(deps.Hub, mine, PhaseExpired, nil)
 			return
 		}
-		answer, err := deps.Relay.WaitMessages(ctx, mine.id, ports.LinkSideScanner, after, waitFor)
+		answer, err := deps.Relay.WaitMessages(ctx, mine.id, relay.Scanner, after, waitFor)
 		if err != nil {
 			if !retryJoin(ctx, deps, mine, err) {
 				return
@@ -210,10 +210,10 @@ func watchJoin(ctx context.Context, deps Deps, mine *join) {
 
 func retryJoin(ctx context.Context, deps Deps, mine *join, failure error) bool {
 	switch {
-	case errors.Is(failure, syncprotocol.ErrChannelGone):
+	case errors.Is(failure, relay.ErrChannelGone):
 		finishJoin(deps.Hub, mine, PhaseExpired, nil)
 		return false
-	case errors.Is(failure, syncprotocol.ErrLinkBusy) && mine.channel == nil:
+	case errors.Is(failure, relay.ErrLinkBusy) && mine.channel == nil:
 		finishJoin(deps.Hub, mine, PhaseUsed, domainshare.ErrLinkUsed)
 		return false
 	}
@@ -262,7 +262,7 @@ func bindJoin(ctx context.Context, deps Deps, mine *join, body []byte) {
 		return
 	}
 	request := channel.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{Kind: domainshare.MessageJoin, Chain: mine.chain, Name: mine.name, Invitation: ""}))
-	if _, err := deps.Relay.SendMessage(ctx, mine.id, ports.LinkSideDisplayer, request); err != nil {
+	if _, err := deps.Relay.SendMessage(ctx, mine.id, relay.Displayer, request); err != nil {
 		return
 	}
 	deps.Hub.mu.Lock()

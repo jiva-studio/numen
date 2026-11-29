@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
 
@@ -25,37 +23,38 @@ func (r reader) appendEntry(ctx context.Context, in entryInput) error {
 		if err != nil {
 			return err
 		}
-		response, err := r.deps.Catalog.AppendCatalogEntry(ctx, entry)
+		committed, err := r.deps.Catalog.AppendEntry(ctx, entry)
 		if err != nil {
 			return err
 		}
-		if response.GetCommitted() {
+		if committed {
 			return r.keep(ctx, append(entries, entry))
 		}
 	}
 	return ErrCatalogBusy
 }
 
-func (r reader) newEntry(ctx context.Context, entries []*syncv1.CatalogEntry, in entryInput) (*syncv1.CatalogEntry, error) {
+func (r reader) newEntry(ctx context.Context, entries []*vaultlink.CatalogEntry, in entryInput) (*vaultlink.CatalogEntry, error) {
 	public, err := r.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return nil, err
 	}
-	entry := &syncv1.CatalogEntry{
-		Version: uint64(len(entries)) + 1, VaultId: in.vaultID, CreatesVault: in.isCreating, AuthorDeviceSignKey: public.DeviceSignKey,
+	entry := &vaultlink.CatalogEntry{
+		Version: uint64(len(entries)) + 1, VaultID: in.vaultID, IsCreatingVault: in.isCreating, AuthorKey: public.DeviceSignKey,
+		PrevHash: nil, Signature: nil, EncryptedBody: nil, StoredBytes: nil,
 	}
 	if last := len(entries) - 1; last >= 0 {
-		previous := syncprotocol.GetCatalogEntryID(entries[last])
+		previous := r.deps.Format.GetEntryID(entries[last])
 		entry.PrevHash = previous[:]
 	}
 	plain, err := in.body.Encode()
 	if err != nil {
 		return nil, err
 	}
-	if entry.EncBody, err = r.deps.Crypto.SealData(ctx, vaultlink.GetCatalogContext(in.vaultID, entry.GetVersion()), plain); err != nil {
+	if entry.EncryptedBody, err = r.deps.Crypto.SealData(ctx, vaultlink.GetCatalogContext(in.vaultID, entry.Version), plain); err != nil {
 		return nil, fmt.Errorf("seal the body of a catalog entry: %w", err)
 	}
-	if entry.Signature, err = r.deps.Identity.SignAsDevice(ctx, syncprotocol.GetCatalogEntryMessage(entry)); err != nil {
+	if entry.Signature, err = r.deps.Identity.SignAsDevice(ctx, r.deps.Format.GetEntryMessage(entry)); err != nil {
 		return nil, err
 	}
 	return entry, nil
