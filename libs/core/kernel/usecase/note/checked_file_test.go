@@ -142,6 +142,45 @@ func TestMoveCheckedFile_MovesAFolder(t *testing.T) {
 	}
 }
 
+func TestMoveCheckedFile_MovesAnEmptyFolder(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, nil)
+	from := filepath.Join(c.vault.Path, "Food")
+	if err := os.Mkdir(from, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil, nil), vaultreader.Readers{})
+
+	count, err := move.Execute(t.Context(), c.vault, "Food", "Meals", nil)
+
+	if err != nil || count != 0 {
+		t.Fatalf("move returned count %d and error %v, want empty folder moved", count, err)
+	}
+	if _, err := os.Stat(from); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("stat of the old folder = %v, want no folder", err)
+	}
+	if info, err := os.Stat(filepath.Join(c.vault.Path, "Meals")); err != nil || !info.IsDir() {
+		t.Errorf("stat of the new folder = %v, %v, want a folder", info, err)
+	}
+}
+
+func TestMoveCheckedFile_RefusesAnIgnoredFile(t *testing.T) {
+	t.Parallel()
+	const path = ".shopping.md"
+	const content = "milk"
+	c := openChangeFixture(t, map[string]string{path: content})
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil, nil), vaultreader.Readers{})
+
+	count, err := move.Execute(t.Context(), c.vault, path, "Shopping.md", nil)
+
+	if count != 0 || !errors.Is(err, edit.ErrNotANote) {
+		t.Fatalf("move returned count %d and error %v, want no move and ErrNotANote", count, err)
+	}
+	if got := c.read(t, path); got != content {
+		t.Errorf("shopping list = %q, want %q", got, content)
+	}
+}
+
 func TestMoveCheckedFile_RefusesAFolderForAFileBaseline(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{

@@ -53,13 +53,17 @@ func countFiles(ctx context.Context, reader vaultport.VaultReader, path string, 
 	if err != nil {
 		return 0, err
 	}
-	if count == 0 {
-		if errors.Is(statErr, edit.ErrNotANote) {
-			return 0, statErr
-		}
+	if count > 0 {
+		return count, nil
+	}
+	if errors.Is(statErr, edit.ErrNotExist) {
 		return 0, fmt.Errorf("%s: %w", path, edit.ErrNotExist)
 	}
-	return count, nil
+	_, err = reader.List(ctx, path)
+	if errors.Is(err, edit.ErrNotExist) {
+		return 0, statErr
+	}
+	return 0, err
 }
 
 func hashFile(ctx context.Context, reader vaultport.VaultReader, path string) (_ string, err error) {
@@ -79,8 +83,8 @@ type fileMove interface {
 	moveAlias(ctx context.Context, v domain.Vault, from, to, hash string) (int, error)
 }
 
-// MoveCheckedFile moves a file, or a folder with everything under it, once the file matches the baseline the caller
-// read, and counts the files that moved.
+// MoveCheckedFile moves a file that matches its baseline. A nil baseline accepts
+// a file or folder and counts the files moved.
 type MoveCheckedFile struct {
 	move    fileMove
 	readers vaultport.VaultReaders
@@ -91,7 +95,7 @@ func NewMoveChecked(move fileMove, readers vaultport.VaultReaders) MoveCheckedFi
 }
 
 // Execute returns edit.ErrStale for a file that changed since the baseline, and edit.ErrNotExist for a path with
-// no file.
+// no file or folder.
 func (u MoveCheckedFile) Execute(ctx context.Context, v domain.Vault, from, to string, baseline *domain.FileStat) (int, error) {
 	if isDestinationBaseline(from, to, baseline) {
 		return u.move.moveAlias(ctx, v, from, to, baseline.Hash)
