@@ -353,7 +353,7 @@ export class Server {
         XDG_DATA_HOME: path.join(this.state, 'data'),
         XDG_STATE_HOME: path.join(this.state, 'state'),
         HOME: path.join(this.state, 'home'),
-        ...getWindowsEnvironment(this.state),
+        ...platform.getWindowsEnvironment(this.state),
         // The run has no session bus and no Secret Service, so the keys of its connections are kept in a file.
         XDG_RUNTIME_DIR: path.join(this.state, 'home', 'run'),
         DBUS_SESSION_BUS_ADDRESS: '',
