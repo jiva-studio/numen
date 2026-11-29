@@ -338,11 +338,12 @@ func TestReadReadAllAndCheckSize(t *testing.T) {
 		t.Fatalf("readAll(large) len=%d cap=%d err=%v, want len=600 cap=601", len(large), cap(large), err)
 	}
 
-	// Zero and negative size hints grow dynamically beyond 512.
+	// Zero and negative size hints clamp initial capacity to 512.
+	small := bytes.Repeat([]byte("y"), 100)
 	for _, hint := range []int64{0, -1} {
-		grown, err := readAll(bytes.NewReader(payload), hint)
-		if err != nil || !bytes.Equal(grown, payload) {
-			t.Fatalf("readAll(hint=%d) len=%d err=%v, want len=600", hint, len(grown), err)
+		gotSmall, err := readAll(bytes.NewReader(small), hint)
+		if err != nil || !bytes.Equal(gotSmall, small) || cap(gotSmall) != 512 {
+			t.Fatalf("readAll(hint=%d) len=%d cap=%d err=%v, want len=100 cap=512", hint, len(gotSmall), cap(gotSmall), err)
 		}
 	}
 

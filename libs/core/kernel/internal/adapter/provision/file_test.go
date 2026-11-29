@@ -50,15 +50,15 @@ func TestNewFileProvisionerDefaultsAndOverrides(t *testing.T) {
 
 	// Custom Discovery with only runLdconfig is preserved.
 	called := false
-	p3 := NewFileProvisioner(Config{Discovery: discovery{runLdconfig: func() ([]byte, error) {
+	p3 := NewFileProvisioner(Config{Discovery: discovery{runLdconfig: func() []byte {
 		called = true
-		return nil, nil
+		return nil
 	}}})
 	if p3.cfg.Discovery.dirs != nil {
 		t.Fatalf("custom runLdconfig Discovery had dirs overwritten: %v", p3.cfg.Discovery.dirs)
 	}
-	if _, err := p3.cfg.Discovery.runLdconfig(); err != nil || !called {
-		t.Fatalf("custom runLdconfig was not preserved: called=%v err=%v", called, err)
+	if out := p3.cfg.Discovery.runLdconfig(); out != nil || !called {
+		t.Fatalf("custom runLdconfig was not preserved: called=%v out=%v", called, out)
 	}
 }
 

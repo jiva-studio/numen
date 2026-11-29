@@ -253,27 +253,26 @@ describe('a drag of a row of a slot that is abandoned', () => {
     expect(page.drag.isPressed(otherGroup)).toBe(false)
     expect(page.isLifted('a', 0)).toBe(false)
 
-    // Dragging past threshold moves the held row via inline transform and shifts the sibling.
+    // Dragging past threshold lifts the held row and shifts the sibling.
     page.pointer('pointermove', 30)
     page.pointer('pointermove', 44)
     expect(page.isLifted('a', 0)).toBe(true)
-    expect(page.dom[0]!.row.style.transform).toBe('translate3d(0, 30px, 0)')
     expect(page.drag.getRowStyle(group, 'b', 1)).toStrictEqual({
       transform: `translate3d(0, ${-PITCH}px, 0)`,
     })
 
-    // Cancelling with Escape clears inline transform and pressed state.
+    // Cancelling with Escape clears lifted and pressed state.
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-    expect(page.dom[0]!.row.style.transform).toBe('')
+    expect(page.isLifted('a', 0)).toBe(false)
     expect(page.drag.isPressed(group)).toBe(false)
 
-    // Committing also clears inline transform and pressed state.
+    // Committing also clears lifted and pressed state.
     page.press(0, 14)
     page.pointer('pointermove', 30)
     page.pointer('pointermove', 44)
-    expect(page.dom[0]!.row.style.transform).toBe('translate3d(0, 30px, 0)')
+    expect(page.isLifted('a', 0)).toBe(true)
     page.pointer('pointerup', 44)
-    expect(page.dom[0]!.row.style.transform).toBe('')
+    expect(page.isLifted('a', 0)).toBe(false)
     expect(page.drag.isPressed(group)).toBe(false)
     page.scope.stop()
   })
@@ -300,11 +299,11 @@ describe('a drag of a row of a slot that is abandoned', () => {
 
     // Same length, different key at index 1 -> aborts immediately on pointermove.
     startDrag()
-    expect(dom[0]!.row.style.transform).toBe('translate3d(0, 30px, 0)')
+    expect(drag.isLifted(group, 'a', 0)).toBe(true)
     rows[1] = entry('z')
     window.dispatchEvent(new PointerEvent('pointermove', { clientY: 46, pointerId: 1 }))
     expect(drag.isPressed(group)).toBe(false)
-    expect(dom[0]!.row.style.transform).toBe('')
+    expect(drag.isLifted(group, 'a', 0)).toBe(false)
     window.dispatchEvent(new PointerEvent('pointerup', { clientY: 46, pointerId: 1 }))
     expect(move).not.toHaveBeenCalled()
 
