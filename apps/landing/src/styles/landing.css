@@ -457,7 +457,7 @@ a.mega-card:hover {
   padding: 0.75rem clamp(1.5rem, 5vw, 5rem) 1.25rem;
   background: var(--paper);
   border-bottom: 1px solid var(--header-border);
-  box-shadow: 0 1.25rem 2rem -1.5rem rgb(0 0 0 / 0.35);
+  box-shadow: var(--menu-shadow);
 }
 
 .mobile-nav[hidden] {
@@ -1429,8 +1429,8 @@ a.mega-card:hover {
   padding: 0;
   list-style: none;
   /* The last row fades into the band, as a catalog that goes on. */
-  -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, var(--ink) 62%, transparent 100%);
+  mask-image: linear-gradient(to bottom, var(--ink) 62%, transparent 100%);
 }
 
 .plugin-wall__item {

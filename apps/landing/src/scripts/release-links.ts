@@ -61,7 +61,6 @@ function writeNote(text: string): void {
   note.toggleAttribute('hidden', text === '')
 }
 
-/** Points the download links at the shelf of a channel and writes its version under them. */
 async function showChannel(channel: Channel): Promise<void> {
   for (const button of document.querySelectorAll<HTMLButtonElement>('.channels button')) {
     button.setAttribute('aria-pressed', String(button.dataset['channel'] === channel))

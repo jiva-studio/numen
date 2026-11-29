@@ -114,5 +114,9 @@ export const OnAPhone: Story = {
     frame: { place: 'phone', notePath: 'Computation/Shannon entropy.md' },
     screenshot: [{ name: 'sync-note-phone', width: 320, height: 640 }],
   },
-  render: InTheWindow.render,
+  render: (args) => ({
+    components: { SyncBadge },
+    setup: () => ({ args }),
+    template: '<SyncBadge v-bind="args" />',
+  }),
 }

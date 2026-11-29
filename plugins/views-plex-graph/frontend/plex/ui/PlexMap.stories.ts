@@ -296,6 +296,16 @@ export const OnWindows: Story = {
     },
     screenshot: [{ name: 'sync-note-plex-windows', plugin: 'tools-sync' }],
   },
-  render: InTheWindow.render,
-  play: InTheWindow.play,
+  render: () => ({
+    components: { Plex },
+    setup: () => ({ graph: ref<PlexGraph>(WIDE), creatable: RELATION_NAMES }),
+    template: `
+      <div style="height: 100%">
+        <Plex :graph="graph" :creatable="creatable" :duration="420" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(within(canvasElement).getAllByLabelText(/, focus$/)).toHaveLength(1))
+  },
 }

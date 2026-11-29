@@ -8,7 +8,7 @@
 
 /* A tile is tinted by the category of its plugin: a pale ground and the icon in the category colour. */
 .plugin-tile {
-  --tone: #8a6a3b;
+  --tone: var(--tone-other);
   display: grid;
   flex: none;
   place-items: center;
@@ -19,20 +19,12 @@
   color: var(--tone);
 }
 
-.plugin-tile[data-tone="agents"] { --tone: #7b4a6b; }
-.plugin-tile[data-tone="engines"] { --tone: #2f6b57; }
-.plugin-tile[data-tone="views"] { --tone: #b34d2b; }
-.plugin-tile[data-tone="tools"] { --tone: #3f5b7a; }
-.plugin-tile[data-tone="readers"] { --tone: #b97a1f; }
-.plugin-tile[data-tone="connections"] { --tone: #2d7a80; }
-
-:root[data-theme="dark"] .plugin-tile { --tone: #c9a874; }
-:root[data-theme="dark"] .plugin-tile[data-tone="agents"] { --tone: #c79bb8; }
-:root[data-theme="dark"] .plugin-tile[data-tone="engines"] { --tone: #7fc0a8; }
-:root[data-theme="dark"] .plugin-tile[data-tone="views"] { --tone: #e08a68; }
-:root[data-theme="dark"] .plugin-tile[data-tone="tools"] { --tone: #8fb0d6; }
-:root[data-theme="dark"] .plugin-tile[data-tone="readers"] { --tone: #e0b162; }
-:root[data-theme="dark"] .plugin-tile[data-tone="connections"] { --tone: #7dc3c9; }
+.plugin-tile[data-tone="agents"] { --tone: var(--tone-agents); }
+.plugin-tile[data-tone="engines"] { --tone: var(--tone-engines); }
+.plugin-tile[data-tone="views"] { --tone: var(--tone-views); }
+.plugin-tile[data-tone="tools"] { --tone: var(--tone-tools); }
+.plugin-tile[data-tone="readers"] { --tone: var(--tone-readers); }
+.plugin-tile[data-tone="connections"] { --tone: var(--tone-connections); }
 
 .plugin-icon {
   width: 1.3rem;

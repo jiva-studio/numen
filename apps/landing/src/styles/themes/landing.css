@@ -23,6 +23,14 @@
   --border-strong: #cbbda6;
   --offset-shadow: 0.4rem 0.4rem #dfd4c0;
   --offset-shadow-dark: 0.4rem 0.4rem #16110d;
+  --tone-other: #8a6a3b;
+  --tone-agents: #7b4a6b;
+  --tone-engines: #2f6b57;
+  --tone-views: #b34d2b;
+  --tone-tools: #3f5b7a;
+  --tone-readers: #b97a1f;
+  --tone-connections: #2d7a80;
+  --menu-shadow: 0 1.25rem 2rem -1.5rem #00000059;
   --lightbox-shadow: 0 1.5rem 4rem -1.5rem #00000059;
   --panel-shadow: 0 2rem 3rem -2rem #241c1640;
   --header-bg: #faf4e8f2;
@@ -50,6 +58,14 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --tone-other: #c9a874;
+  --tone-agents: #c79bb8;
+  --tone-engines: #7fc0a8;
+  --tone-views: #e08a68;
+  --tone-tools: #8fb0d6;
+  --tone-readers: #e0b162;
+  --tone-connections: #7dc3c9;
+  --menu-shadow: 0 1.25rem 2rem -1.5rem #000000a6;
   --on-accent: #ffffff;
   --ink: #ece0cd;
   --forest: #332920;
