@@ -53,8 +53,10 @@ const INCLUDED = [
     <div class="pricing">
       <div class="pricing__plans">
         {
-          PLANS.map((plan) => (
-            <div class="pricing__plan">
+          PLANS.map((plan, at) => (
+            <>
+              {at > 0 && <hr class="pricing__rule" />}
+              <div class="pricing__plan">
               <p class="pricing__size">
                 {plan.gigabytes}
                 <span>GB</span>
@@ -67,7 +69,8 @@ const INCLUDED = [
               <p class="pricing__fits">
                 {plan.fits}
               </p>
-            </div>
+              </div>
+            </>
           ))
         }
       </div>
@@ -91,7 +94,10 @@ const INCLUDED = [
           <p>
             Payments are processed by Creem. <a href="/sync/terms">Terms</a> · <a href="/sync/privacy">Privacy</a> · <a href="/sync/refunds">Refunds</a> · <a href="/sync/support">Support</a>
           </p>
-          <a class="button" href="#get">Download Numen</a>
+          <a class="button" href="#get">
+            <b>Download Numen</b>
+            <span>Choose your plan in the app</span>
+          </a>
         </div>
       </div>
     </div>

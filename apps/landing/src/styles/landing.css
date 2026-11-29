@@ -1503,22 +1503,23 @@ h2 {
 
 .pricing__plans {
   display: grid;
-  grid-auto-rows: 1fr;
+  grid-template-rows: repeat(2, auto 1fr) auto;
   border-right: 1px solid var(--border);
+}
+
+.pricing__rule {
+  align-self: center;
+  width: 100%;
+  margin: 1.4rem 0;
+  border: 0;
+  border-top: 1px solid var(--border);
 }
 
 .pricing__plan {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-content: center;
   align-items: baseline;
   gap: 0.3rem 1rem;
-  padding: 1.6rem 0;
-  border-top: 1px solid var(--border);
-}
-
-.pricing__plan:first-child {
-  border-top: 0;
 }
 
 .pricing__size {
@@ -1628,6 +1629,22 @@ h2 {
 .pricing__buy .button:hover {
   box-shadow: none;
   transform: none;
+}
+
+.pricing__buy .button {
+  flex-direction: column;
+  gap: 0.15rem;
+  padding-block: 0.6rem;
+}
+
+.pricing__buy .button b {
+  font-weight: 800;
+}
+
+.pricing__buy .button span {
+  font-size: 0.8rem;
+  font-weight: 600;
+  opacity: 0.75;
 }
 
 .pricing__buy p {
