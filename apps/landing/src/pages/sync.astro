@@ -5,9 +5,8 @@
 import Page from '../layouts/Page.astro'
 import SiteHeader from '../components/page/SiteHeader.astro'
 import HeroSection from '../components/page/HeroSection.astro'
-import PluginShot from '../components/page/PluginShot.astro'
+import SyncStage from '../components/page/SyncStage.astro'
 import SyncBand from '../components/page/SyncBand.astro'
-import SyncDevices from '../components/page/SyncDevices.astro'
 import PricingBand from '../components/page/PricingBand.astro'
 import FaqBand from '../components/page/FaqBand.astro'
 import DownloadBand from '../components/page/DownloadBand.astro'
@@ -63,10 +62,9 @@ const FAQ = [
       facts={FACTS}
     >
       <div class="hero-stage">
-        <PluginShot path="plugins/tools-sync/screenshots/sync" alt="Numen syncing a vault" />
+        <SyncStage />
       </div>
     </HeroSection>
-    <SyncDevices />
     <SyncBand />
     <PricingBand />
     <FaqBand tone="paper" items={FAQ} />

@@ -34,8 +34,6 @@ export interface Frame {
   readonly selected?: string
   readonly files?: boolean
   readonly title?: string
-  /** The controls of the title bar: traffic lights on the left (`mac`, the default) or caption buttons on the right. */
-  readonly platform?: 'mac' | 'windows'
 }
 
 /** Draws a story whose parameters name a `frame` inside the window, and any other story as it is. */

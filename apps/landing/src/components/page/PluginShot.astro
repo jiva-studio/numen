@@ -8,14 +8,15 @@ import { getRepositoryShot } from '../plugins/screenshots'
 interface Props {
   path: string
   alt: string
+  class?: string
 }
 
-const { path, alt } = Astro.props
+const { path, alt, class: className } = Astro.props
 const light = await getRepositoryShot(`${path}-light.webp`)
 const dark = await getRepositoryShot(`${path}-dark.webp`)
 ---
 
-<figure class="feature__media">
+<figure class:list={["feature__media", className]}>
   <img class="img-light" src={light.src} width={light.width} height={light.height} alt={alt} loading="lazy" />
   <img class="img-dark" src={dark.src} width={dark.width} height={dark.height} alt={alt} loading="lazy" />
 </figure>

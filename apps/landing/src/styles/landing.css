@@ -1084,6 +1084,27 @@ a.mega-card:hover {
   margin-top: 2.5rem;
 }
 
+/* The phone stands over the lower right corner of the window. */
+.sync-stage {
+  position: relative;
+  margin-bottom: 3rem;
+}
+
+.feature__media.sync-stage__phone {
+  position: absolute;
+  right: 4%;
+  bottom: -3rem;
+  width: clamp(7.5rem, 19%, 15rem);
+  border: 0.4rem solid var(--ink);
+  border-radius: 1.6rem;
+  background: var(--card-bg);
+  box-shadow: 0 1.2rem 2.4rem -0.8rem rgb(40 25 10 / 0.45);
+}
+
+.feature__media.sync-stage__phone img {
+  border-radius: 1.2rem;
+}
+
 /* ------------------------ Band backgrounds ------------------------ */
 /* Neighbouring light bands take different backgrounds. */
 .band--paper {
