@@ -195,7 +195,7 @@ func (p *pass) sendRemovals(ctx context.Context, vault transfer.Vault, records, 
 	return records, isRetry, p.keepRemoved(ctx, outcomes)
 }
 
-func (p *pass) keepRemoved(ctx context.Context, outcomes []transfer.Outcome) error {
+func (p *pass) keepRemoved(ctx context.Context, outcomes []ports.CommitOutcome) error {
 	var removed []vaultlink.RemovedFile
 	for _, outcome := range outcomes {
 		if outcome.Status == transfer.Committed {
@@ -270,11 +270,11 @@ func (p *pass) sendBatch(ctx context.Context, vault transfer.Vault, records []tr
 		}
 	}
 	p.recordClashes(outcomes)
-	p.isStaleEpoch = p.isStaleEpoch || slices.ContainsFunc(outcomes, func(o transfer.Outcome) bool { return o.Status == transfer.StaleEpoch })
+	p.isStaleEpoch = p.isStaleEpoch || slices.ContainsFunc(outcomes, func(o ports.CommitOutcome) bool { return o.Status == transfer.StaleEpoch })
 	return p.apply(records, outcomes), hasMismatch(outcomes), nil
 }
 
-func (p *pass) recordClashes(outcomes []transfer.Outcome) {
+func (p *pass) recordClashes(outcomes []ports.CommitOutcome) {
 	for _, outcome := range outcomes {
 		if outcome.Status == transfer.CaseClash && !slices.Contains(p.clashes, outcome.Path) {
 			p.clashes = append(p.clashes, outcome.Path)
@@ -292,7 +292,7 @@ type repeat struct {
 	replaced []byte
 }
 
-func getEditsOverRemovals(files []transfer.File, outcomes []transfer.Outcome) []repeat {
+func getEditsOverRemovals(files []transfer.File, outcomes []ports.CommitOutcome) []repeat {
 	var again []repeat
 	for i, outcome := range outcomes {
 		if outcome.Status != transfer.ParentMismatch {
@@ -304,8 +304,8 @@ func getEditsOverRemovals(files []transfer.File, outcomes []transfer.Outcome) []
 		case outcome.Head == nil && len(file.ParentRev) > 0:
 			replaced = file.FileID
 			file.FileID, file.ParentRev, file.ParentVersion = nil, nil, 0
-		case outcome.Head != nil && outcome.Head.GetRevision().GetDeleted():
-			file.ParentRev, file.ParentVersion = outcome.Head.GetRevId(), outcome.Head.GetRevision().GetFileVersion()
+		case isRemoved(outcome):
+			file.ParentRev, file.ParentVersion = outcome.Head.ID, outcome.Head.Revision.FileVersion
 		default:
 			continue
 		}
@@ -314,17 +314,17 @@ func getEditsOverRemovals(files []transfer.File, outcomes []transfer.Outcome) []
 	return again
 }
 
-func isRemoved(outcome transfer.Outcome) bool {
-	return outcome.Status == transfer.ParentMismatch && outcome.Head != nil && outcome.Head.GetRevision().GetDeleted()
+func isRemoved(outcome ports.CommitOutcome) bool {
+	return outcome.Status == transfer.ParentMismatch && outcome.Head != nil && outcome.Head.Revision != nil && outcome.Head.Revision.IsDeleted
 }
 
-func hasMismatch(outcomes []transfer.Outcome) bool {
-	return slices.ContainsFunc(outcomes, func(o transfer.Outcome) bool {
+func hasMismatch(outcomes []ports.CommitOutcome) bool {
+	return slices.ContainsFunc(outcomes, func(o ports.CommitOutcome) bool {
 		return o.Status == transfer.ParentMismatch || o.Status == transfer.PathTaken
 	})
 }
 
-func (p *pass) apply(records []transfer.FileRecord, outcomes []transfer.Outcome) []transfer.FileRecord {
+func (p *pass) apply(records []transfer.FileRecord, outcomes []ports.CommitOutcome) []transfer.FileRecord {
 	for _, outcome := range outcomes {
 		if outcome.Status == transfer.Committed {
 			records = setRecord(records, outcome.Record)

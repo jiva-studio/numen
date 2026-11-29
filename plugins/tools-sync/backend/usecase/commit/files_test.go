@@ -27,7 +27,7 @@ const (
 	pdfBytes = "%PDF-1.7 the bytes of a report"
 )
 
-func (s *setup) move(t *testing.T, moves ...transfer.Move) []transfer.Outcome {
+func (s *setup) move(t *testing.T, moves ...transfer.Move) []ports.CommitOutcome {
 	t.Helper()
 	outcomes, err := commit.NewCommitMoves(s.c.CommitDeps()).Execute(t.Context(), ports.MoveInput{Vault: s.vault, Moves: moves})
 	if err != nil {
@@ -36,7 +36,7 @@ func (s *setup) move(t *testing.T, moves ...transfer.Move) []transfer.Outcome {
 	return outcomes
 }
 
-func (s *setup) remove(t *testing.T, records ...transfer.FileRecord) []transfer.Outcome {
+func (s *setup) remove(t *testing.T, records ...transfer.FileRecord) []ports.CommitOutcome {
 	t.Helper()
 	outcomes, err := commit.NewCommitRemovals(s.c.CommitDeps()).Execute(t.Context(), transfer.RemoveInput{Vault: s.vault, Records: records})
 	if err != nil {
@@ -182,7 +182,8 @@ func TestCommitRemovals_DoesNotRemoveAFileWhoseHeadChangedSinceTheRecord(t *test
 
 	outcomes := s.remove(t, first.Record)
 
-	if outcomes[0].Status != transfer.ParentMismatch || outcomes[0].Head == nil || outcomes[0].Head.GetRevision().GetDeleted() || !bytes.Equal(outcomes[0].Head.GetRevId(), second.RevID) {
+	head := outcomes[0].Head
+	if outcomes[0].Status != transfer.ParentMismatch || head == nil || head.Revision == nil || head.Revision.IsDeleted || !bytes.Equal(head.ID, second.RevID) {
 		t.Errorf("outcome = %+v, want ParentMismatch with the live changed revision as head", outcomes[0])
 	}
 	if stored := s.read(t); len(stored) != 1 || stored[0].GetRevision().GetDeleted() || !bytes.Equal(stored[0].GetRevId(), second.RevID) {
@@ -220,7 +221,7 @@ func TestCommitRemovals_CommitsManyRemovalsInOneCall(t *testing.T) {
 	}
 }
 
-func (s *setup) runBig(t *testing.T, file transfer.File) []transfer.Outcome {
+func (s *setup) runBig(t *testing.T, file transfer.File) []ports.CommitOutcome {
 	t.Helper()
 	outcomes, err := commit.NewCommitRevisions(s.c.CommitDeps()).Execute(t.Context(), ports.CommitInput{VaultID: vaultID, Vault: s.vault, Files: []transfer.File{file}})
 	if err != nil {
@@ -303,7 +304,7 @@ func TestCommitRevisions_KeepsTheUploadOfABigFileWhenTheServerRefusesItsParent(t
 
 	outcomes := s.runBig(t, transfer.File{FileID: first.FileID, ParentRev: wrong, Path: source.GetPath(), ModifiedAt: stat.ModTime.UnixNano(), Stat: &stat})
 
-	if outcomes[0].Status != transfer.ParentMismatch || outcomes[0].Head == nil || !bytes.Equal(outcomes[0].Head.GetRevId(), first.RevID) {
+	if outcomes[0].Status != transfer.ParentMismatch || outcomes[0].Head == nil || !bytes.Equal(outcomes[0].Head.ID, first.RevID) {
 		t.Fatalf("outcome = %+v, want ParentMismatch with the first revision as head", outcomes[0])
 	}
 	kept, err := s.c.Host.Store(vaultID).Read(t.Context(), "uploads.json")

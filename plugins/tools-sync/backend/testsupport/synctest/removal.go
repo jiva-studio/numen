@@ -8,11 +8,12 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 // CommitRemoval commits a removal of the note as another computer does: a signed revision with no blob, over
 // the revision the outcome names.
-func (c *Computer) CommitRemoval(t *testing.T, vault transfer.Vault, notePath string, previous transfer.Outcome) {
+func (c *Computer) CommitRemoval(t *testing.T, vault transfer.Vault, notePath string, previous ports.CommitOutcome) {
 	t.Helper()
 	public, err := c.Account.GetPublicIdentity(t.Context())
 	if err != nil {

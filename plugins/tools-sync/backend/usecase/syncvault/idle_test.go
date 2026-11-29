@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/syncwire"
@@ -110,13 +110,13 @@ func TestSyncVault_ThePushOfManyNotesCommitsThemInBoundedBatches(t *testing.T) {
 }
 
 type commitProbe struct {
-	ports.Revisions
+	ports.RevisionWriter
 	onCommit func()
 }
 
-func (p *commitProbe) CommitRevisions(ctx context.Context, vaultID []byte, revisions []*syncv1.Revision) (*syncv1.CommitRevisionsResponse, error) {
+func (p *commitProbe) Commit(ctx context.Context, vaultID []byte, revisions []*note.Revision) (note.CommitResult, error) {
 	p.onCommit()
-	return p.Revisions.CommitRevisions(ctx, vaultID, revisions)
+	return p.RevisionWriter.Commit(ctx, vaultID, revisions)
 }
 
 func TestSyncVault_ThePushReadsOnlyTheNotesOfOneBatchBeforeItCommitsThem(t *testing.T) {
@@ -126,7 +126,7 @@ func TestSyncVault_ThePushReadsOnlyTheNotesOfOneBatchBeforeItCommitsThem(t *test
 	p.a.Clock.Advance(time.Minute)
 	deps := p.a.WireDeps()
 	readAtFirstCommit := -1
-	deps.Revisions = &commitProbe{Revisions: deps.Revisions, onCommit: func() {
+	deps.RevisionWriter = &commitProbe{RevisionWriter: deps.RevisionWriter, onCommit: func() {
 		if readAtFirstCommit < 0 {
 			readAtFirstCommit = spy.GetReadCalls()
 		}

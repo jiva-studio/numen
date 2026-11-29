@@ -275,7 +275,8 @@ func (c *Computer) LocalChangesDeps() localchanges.Deps {
 func (c *Computer) WireDeps() syncwire.Deps {
 	uploader := cloud.NewUploader(c.Cloud, c.Clock.Now)
 	wired := syncwire.Deps{
-		Deps: c.SyncDeps(), BlobEncoder: blobseal.Cipher{}, Uploads: uploader, UploadEntries: c.State, DownloadBlobs: cloud.NewBlobs(c.Cloud), DownloadEntries: c.State,
+		Deps: c.SyncDeps(), RevisionWriter: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, BlobUploader: c.Cloud,
+		BlobEncoder: blobseal.Cipher{}, Uploads: uploader, UploadEntries: c.State, DownloadBlobs: cloud.NewBlobs(c.Cloud), DownloadEntries: c.State,
 		Pending: c.State, Approvals: c.State, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Digests: digest.Sha256{},
 		Conflicts: conflict.New(conflict.Deps{Host: c.Host, Log: nil}), LazyHeavy: c.LazyHeavy,
 		Downloads: nil, Retries: c.retries,
@@ -290,7 +291,10 @@ func (c *Computer) CommitDeps() commit.Deps {
 	uploads := upload.NewUploadFile(upload.Deps{
 		Uploads: wired.Uploads, Cipher: wired.BlobEncoder, Entries: c.State, Crypto: c.Account, Host: c.Host, Random: rand.Reader, Digests: digest.Sha256{},
 	})
-	return commit.Deps{Revisions: c.Cloud, Blobs: c.Cloud, Sealer: wired.BlobEncoder, Identity: c.Account, Crypto: c.Account, Uploads: uploads, Random: rand.Reader}
+	return commit.Deps{
+		Revisions: wired.RevisionWriter, Format: wired.RevisionFormat, Blobs: wired.BlobUploader, Sealer: wired.BlobEncoder,
+		Identity: c.Account, Crypto: c.Account, Uploads: uploads, Random: rand.Reader,
+	}
 }
 
 func (c *Computer) PullDeps() pull.Deps {

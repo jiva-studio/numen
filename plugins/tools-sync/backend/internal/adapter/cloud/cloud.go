@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/epochtrust"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 )
 
 // Config is where the server is, what reaches it, the session token of each call and how to sign in again.
@@ -114,8 +115,16 @@ func (c *Cloud) GetChanges(ctx context.Context, vaultID []byte, sinceSeq uint64,
 }
 
 // ReserveBlobs reserves room for blobs of the stored sizes.
-func (c *Cloud) ReserveBlobs(ctx context.Context, vaultID []byte, sizes []uint64) ([]*syncv1.BlobUpload, error) {
-	return call(ctx, c, func() ([]*syncv1.BlobUpload, error) { return c.blobs.ReserveBlobs(ctx, vaultID, sizes) })
+func (c *Cloud) ReserveBlobs(ctx context.Context, vaultID []byte, sizes []uint64) ([]transfer.BlobReservation, error) {
+	uploads, err := call(ctx, c, func() ([]*syncv1.BlobUpload, error) { return c.blobs.ReserveBlobs(ctx, vaultID, sizes) })
+	if err != nil {
+		return nil, err
+	}
+	reservations := make([]transfer.BlobReservation, len(uploads))
+	for i, upload := range uploads {
+		reservations[i] = transfer.BlobReservation{ID: upload.GetBlobId(), URL: upload.GetUrl(), Size: upload.GetSize()}
+	}
+	return reservations, nil
 }
 
 func (c *Cloud) GetBlobUrls(ctx context.Context, vaultID []byte, blobIDs [][]byte) ([]*syncv1.BlobDownload, error) {

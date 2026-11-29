@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
 )
 
@@ -15,7 +16,7 @@ func TestPullChanges_AppliesARevisionThatContinuesARemovedFile(t *testing.T) {
 	p.a.CommitRemoval(t, p.vault, "Plan.md", first)
 	removal := p.a.ReadChanges(t, p.vault.ID)
 	p.pull(t, trustAll)
-	p.push(t, "Plan.md", "coffee", &transfer.Outcome{FileID: first.FileID, RevID: removal[0].GetRevId(), Record: transfer.FileRecord{Version: 2}})
+	p.push(t, "Plan.md", "coffee", &ports.CommitOutcome{FileID: first.FileID, RevID: removal[0].GetRevId(), Record: transfer.FileRecord{Version: 2}})
 
 	p.pull(t, trustAll)
 

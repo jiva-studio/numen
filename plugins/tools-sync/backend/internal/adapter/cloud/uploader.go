@@ -45,7 +45,7 @@ func (u *Uploader) Start(ctx context.Context, vault []byte, storedSize int64) (t
 		if len(reserved) != 1 {
 			return transfer.Upload{}, fmt.Errorf("reserve a blob: the server made %d reservations for one", len(reserved))
 		}
-		return transfer.Upload{Vault: vault, URL: reserved[0].GetUrl(), Blob: reserved[0].GetBlobId(), PartSize: storedSize, PartCount: 1, Done: nil}, nil
+		return transfer.Upload{Vault: vault, URL: reserved[0].URL, Blob: reserved[0].ID, PartSize: storedSize, PartCount: 1, Done: nil}, nil
 	}
 	partSize := syncprotocol.GetPartSize(storedSize)
 	reserved, err := call(ctx, u.cloud, func() (*syncv1.ReserveMultipartBlobResponse, error) {
@@ -77,7 +77,7 @@ func (u *Uploader) Resume(ctx context.Context, vault, blob []byte) (transfer.Upl
 
 func (u *Uploader) PutPart(ctx context.Context, up transfer.Upload, number int, body []byte) error {
 	if up.URL != "" {
-		return syncclient.PutBlob(ctx, u.cloud.storage, up.URL, body)
+		return u.cloud.PutBlob(ctx, up.URL, body)
 	}
 	url, err := u.getPartURL(ctx, up, number)
 	if err != nil {

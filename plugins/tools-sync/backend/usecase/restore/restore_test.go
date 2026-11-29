@@ -9,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/ownstacktest"
@@ -137,7 +136,7 @@ type renamingCommitter struct {
 	rename func()
 }
 
-func (r renamingCommitter) Execute(ctx context.Context, in ports.CommitInput) ([]transfer.Outcome, error) {
+func (r renamingCommitter) Execute(ctx context.Context, in ports.CommitInput) ([]ports.CommitOutcome, error) {
 	r.rename()
 	return r.Committer.Execute(ctx, in)
 }

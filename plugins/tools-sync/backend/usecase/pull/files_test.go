@@ -27,7 +27,7 @@ const (
 	bigSize = 65 << 20
 )
 
-func (p *pair) remove(t *testing.T, records ...transfer.FileRecord) []transfer.Outcome {
+func (p *pair) remove(t *testing.T, records ...transfer.FileRecord) []ports.CommitOutcome {
 	t.Helper()
 	outcomes, err := commit.NewCommitRemovals(p.a.CommitDeps()).Execute(t.Context(), transfer.RemoveInput{Vault: p.vault, Records: records})
 	if err != nil {
@@ -36,7 +36,7 @@ func (p *pair) remove(t *testing.T, records ...transfer.FileRecord) []transfer.O
 	return outcomes
 }
 
-func (p *pair) move(t *testing.T, moves ...transfer.Move) []transfer.Outcome {
+func (p *pair) move(t *testing.T, moves ...transfer.Move) []ports.CommitOutcome {
 	t.Helper()
 	outcomes, err := commit.NewCommitMoves(p.a.CommitDeps()).Execute(t.Context(), ports.MoveInput{Vault: p.vault, Moves: moves})
 	if err != nil {
@@ -45,7 +45,7 @@ func (p *pair) move(t *testing.T, moves ...transfer.Move) []transfer.Outcome {
 	return outcomes
 }
 
-func (p *pair) pushMany(t *testing.T, folder string, count int) []transfer.Outcome {
+func (p *pair) pushMany(t *testing.T, folder string, count int) []ports.CommitOutcome {
 	t.Helper()
 	files := make([]transfer.File, count)
 	for i := range files {

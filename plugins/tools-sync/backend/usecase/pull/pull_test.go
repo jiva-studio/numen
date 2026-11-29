@@ -58,7 +58,7 @@ func newOwnPair(t *testing.T) *pair {
 	return p
 }
 
-func (p *pair) push(t *testing.T, path, text string, previous *transfer.Outcome) transfer.Outcome {
+func (p *pair) push(t *testing.T, path, text string, previous *ports.CommitOutcome) ports.CommitOutcome {
 	t.Helper()
 	file := transfer.File{Path: path, Content: []byte(text)}
 	if previous != nil {

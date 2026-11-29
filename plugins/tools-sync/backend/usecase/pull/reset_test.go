@@ -16,8 +16,8 @@ const trash = ".trash/"
 // the server forgot the removal.
 type away struct {
 	*pair
-	shopping transfer.Outcome
-	plan     transfer.Outcome
+	shopping ports.CommitOutcome
+	plan     ports.CommitOutcome
 }
 
 func newAway(t *testing.T) *away {
@@ -28,7 +28,7 @@ func newAway(t *testing.T) *away {
 	return w
 }
 
-func (w *away) forgetRemoval(t *testing.T, removed string, outcome transfer.Outcome) {
+func (w *away) forgetRemoval(t *testing.T, removed string, outcome ports.CommitOutcome) {
 	t.Helper()
 	w.a.CommitRemoval(t, w.vault, removed, outcome)
 	w.own.ForgetRemovals(t)
@@ -202,7 +202,7 @@ func TestPullChanges_KeepsANoteWhoseHeadDoesNotVerifyOnAReset(t *testing.T) {
 	}
 }
 
-func commitAsAway(t *testing.T, w *away, path, text string) transfer.Outcome {
+func commitAsAway(t *testing.T, w *away, path, text string) ports.CommitOutcome {
 	t.Helper()
 	outcomes, err := commit.NewCommitRevisions(w.b.CommitDeps()).Execute(t.Context(), ports.CommitInput{
 		Vault: w.vault, Files: []transfer.File{{Path: path, Content: []byte(text)}},
@@ -216,7 +216,7 @@ func commitAsAway(t *testing.T, w *away, path, text string) transfer.Outcome {
 func TestPullChanges_RemovesNothingWhenAResetOmitsMostOfTheNotes(t *testing.T) {
 	p := newOwnPair(t)
 	paths := []string{"A.md", "B.md", "C.md", "D.md", "E.md", "F.md"}
-	outcomes := map[string]transfer.Outcome{}
+	outcomes := map[string]ports.CommitOutcome{}
 	for _, path := range paths {
 		outcomes[path] = p.push(t, path, "text of "+path, nil)
 	}

@@ -29,6 +29,14 @@ type StoredRevision struct {
 	Seq      uint64
 }
 
+// GetID returns the ID if the server returned a stored revision.
+func (s *StoredRevision) GetID() []byte {
+	if s == nil {
+		return nil
+	}
+	return s.ID
+}
+
 // RevisionPage is a page of changes in a vault.
 type RevisionPage struct {
 	Changes        []*StoredRevision
@@ -58,6 +66,13 @@ type RevisionConflict struct {
 
 // ConflictKind describes the server's reason for refusing a revision.
 type ConflictKind int32
+
+const (
+	// ConflictPathTaken means another file has the requested path.
+	ConflictPathTaken ConflictKind = 2
+	// ConflictShareEpoch means the revision uses a different epoch from the share.
+	ConflictShareEpoch ConflictKind = 3
+)
 
 // RevisionFormat describes the canonical, signed representation of a revision.
 type RevisionFormat interface {

@@ -15,7 +15,7 @@ const (
 	MassDeleteRatio    = 30
 	MassDeleteMinFiles = 5
 	BatchFiles         = 100
-	MovedBatchFiles    = 5000
+	MaxBatchRevisions  = 5000
 
 	maxPathBytes = 1000
 )
