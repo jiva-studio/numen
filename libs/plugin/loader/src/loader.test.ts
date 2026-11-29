@@ -1094,6 +1094,7 @@ describe('createPluginLoader lifecycle edge cases', () => {
     const secondFinish = createSignal()
     const host = createSimpleHost()
     const loader = createTestPluginLoader({ host, onError: vi.fn() })
+    await loader.start()
 
     const first = loader.activation.activatePlugin('overlap', {
       activate: async () => {

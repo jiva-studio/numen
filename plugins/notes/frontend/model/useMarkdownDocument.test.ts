@@ -87,6 +87,10 @@ describe('getEditorExtensions', () => {
     expect(Array.isArray(combined)).toBe(true)
     const combinedState = EditorState.create({ extensions: combined! })
     expect(combinedState.facet(editorNotePath)).toBe('notes/a.md')
+    expect(combinedState.facet(EditorView.editorAttributes)).toStrictEqual([
+      { 'data-own': '1' },
+      { 'data-plugin': '1' },
+    ])
 
     const withoutOwn = getEditorExtensions({})
     expect(withoutOwn).toBeDefined()

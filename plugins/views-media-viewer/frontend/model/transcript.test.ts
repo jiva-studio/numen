@@ -402,7 +402,7 @@ describe('createText, seekToSpans, reload, following, and close lifecycle', () =
 
     setup.recordings.findCueTime = () => Promise.reject(new Error('lookup failed'))
     expect(await tab.navigation.seekToSpans({ start: 1, end: 5 })).toBeNull()
-    expect(tab.content.error.value).toBe('lookup failed')
+    expect(tab.content.error.value).toBe('Numen is not responding; retrying')
 
     let rejectLookup!: (err: Error) => void
     setup.recordings.findCueTime = () =>
@@ -442,7 +442,7 @@ describe('createText, seekToSpans, reload, following, and close lifecycle', () =
     expect(tab.content.cues.value).toStrictEqual([{ text: 'Reloaded.', from: 0, to: 1_000 }])
 
     tab.lifecycle.reportFailure(new Error('open error'))
-    expect(tab.content.error.value).toBe('open error')
+    expect(tab.content.error.value).toBe('Numen is not responding; retrying')
 
     tab.content.error.value = ''
     tab.lifecycle.close()

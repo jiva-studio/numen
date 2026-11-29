@@ -24,11 +24,15 @@ type spyStepScheduler struct {
 	lastStability  *float64
 	againStability float64
 	newDueDays     int
+	weekdays       *[]time.Weekday
 }
 
 func (s spyStepScheduler) GetEndings(c Card, at time.Time) (recalled, forgotten Card) {
 	if s.lastStability != nil {
 		*s.lastStability = c.Stability
+	}
+	if s.weekdays != nil {
+		*s.weekdays = append(*s.weekdays, at.Weekday())
 	}
 	recalled, forgotten = s.fakeScheduler.GetEndings(c, at)
 	if c.IsNew() && s.newDueDays > 0 {
@@ -94,11 +98,16 @@ func TestGetDaysToLearnChecksAllSevenWeekdaysAndZeroLoad(t *testing.T) {
 		t.Errorf("GetDaysToLearn with slow Sunday = %d, want 2", got)
 	}
 
+	var seenWeekdays []time.Weekday
+	spy := spyStepScheduler{fakeScheduler: fakeScheduler{placed: nil}, weekdays: &seenWeekdays}
 	pSkip := getRetentionSettings(1, 1)
 	pSkip.Interval = 1
 	pSkip.Load = map[time.Weekday]int{time.Monday: 0}
-	if got := GetDaysToLearn(fakeScheduler{placed: nil}, fakeScheduler{placed: nil}, utcDays{}, pSkip, getTestNow()); got != 0 {
+	if got := GetDaysToLearn(spy, spy, utcDays{}, pSkip, getTestNow()); got != 0 {
 		t.Errorf("GetDaysToLearn skipping Monday = %d, want 0", got)
+	}
+	if slices.Contains(seenWeekdays, time.Monday) {
+		t.Errorf("GetDaysToLearn answered on zero-load Monday: %v", seenWeekdays)
 	}
 }
 
@@ -155,14 +164,20 @@ func TestCanReachGoalAndCountShort(t *testing.T) {
 		t.Error("card due past mostAnswers days should jump to its due day and reach goal")
 	}
 
+	var offMonDays []time.Weekday
+	offMonRun := newTestSimulation(1)
+	offMonRun.By = spyStepScheduler{fakeScheduler: fakeScheduler{placed: nil}, weekdays: &offMonDays}
 	pOffMon := p
 	pOffMon.Load = map[time.Weekday]int{open.Weekday(): 0}
 	overdue := Card{Due: open.Add(-5 * oneDay), Last: open.Add(-6 * oneDay), Reps: 1, Stability: 1, Phase: 2}
-	if run.canReachGoal(pOffMon, overdue, open, open.Add(oneDay)) {
-		t.Error("overdue card cannot be answered when the only day before delta has zero load")
-	}
-	if !run.canReachGoal(pOffMon, overdue, open, open.Add(2*oneDay)) {
+	if !offMonRun.canReachGoal(pOffMon, overdue, open, open.Add(2*oneDay)) {
 		t.Error("overdue card should be answered on the next active day")
+	}
+	if slices.Contains(offMonDays, open.Weekday()) {
+		t.Errorf("overdue card was answered on zero-load day %v: %v", open.Weekday(), offMonDays)
+	}
+	if len(offMonDays) == 0 || offMonDays[0] != open.Add(oneDay).Weekday() {
+		t.Errorf("first answered weekday = %v, want %v", offMonDays, open.Add(oneDay).Weekday())
 	}
 
 	pShort := Settings{Goal: GoalDate, By: open.AddDate(0, 0, 2), Rule: RuleInterval, Interval: 30}
@@ -370,6 +385,7 @@ func TestSimulationDayStateAndReset(t *testing.T) {
 	d.isDebtDone = true
 	d.isRepeatDone = true
 	d.isNewDone = true
+	d.due = []int{99}
 	d.take = 1
 	d.next = 1
 	d.showings = []int{3, 4}

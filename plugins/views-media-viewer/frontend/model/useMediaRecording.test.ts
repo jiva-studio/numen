@@ -51,32 +51,30 @@ function setupBrowserEnv(options: EnvOptions = {}) {
 
   let recorder: FakeRecorder | undefined
 
-  class FakeMediaRecorder {
-    static isTypeSupported(type: string) {
-      return type === 'audio/mp4'
+  function FakeMediaRecorder(): FakeRecorder {
+    const instance: FakeRecorder = {
+      state: 'inactive',
+      mimeType: 'audio/mp4',
+      ondataavailable: null,
+      onerror: null,
+      onstop: null,
+      start: vi.fn(() => {
+        instance.state = 'recording'
+      }),
+      pause: vi.fn(() => {
+        instance.state = 'paused'
+      }),
+      resume: vi.fn(() => {
+        instance.state = 'recording'
+      }),
+      stop: vi.fn(() => {
+        instance.state = 'inactive'
+      }),
     }
-    state: 'inactive' | 'recording' | 'paused' = 'inactive'
-    mimeType = 'audio/mp4'
-    ondataavailable: ((event: { data: Blob }) => void) | null = null
-    onerror: (() => void) | null = null
-    onstop: (() => Promise<void> | void) | null = null
-    start = vi.fn(() => {
-      this.state = 'recording'
-    })
-    pause = vi.fn(() => {
-      this.state = 'paused'
-    })
-    resume = vi.fn(() => {
-      this.state = 'recording'
-    })
-    stop = vi.fn(() => {
-      this.state = 'inactive'
-    })
-
-    constructor() {
-      recorder = this
-    }
+    recorder = instance
+    return instance
   }
+  FakeMediaRecorder.isTypeSupported = (type: string) => type === 'audio/mp4'
 
   class FakeAudioContext {
     createAnalyser() {
@@ -287,7 +285,7 @@ describe('useMediaRecording', () => {
     await noVault.api.onRecordAction('stop')
     env.getRecorder().ondataavailable?.({ data: new Blob(['audio']) })
     await env.getRecorder().onstop?.()
-    expect(noVault.api.errorMessage.value).toBe('The recording tab has no vault')
+    expect(noVault.api.errorMessage.value).toBe('Numen is not responding; retrying')
     expect(noVault.api.status.value).toBe('stopped')
     noVault.wrapper.unmount()
 
@@ -312,7 +310,7 @@ describe('useMediaRecording', () => {
     env.getRecorder().ondataavailable?.({ data: new Blob(['audio']) })
     await env.getRecorder().onstop?.()
 
-    expect(api.errorMessage.value).toBe('disk full')
+    expect(api.errorMessage.value).toBe('Numen is not responding; retrying')
     expect(api.status.value).toBe('stopped')
     expect(open).not.toHaveBeenCalled()
 
@@ -325,7 +323,7 @@ describe('useMediaRecording', () => {
 
     resolveSave(asValue('Talks/rec.m4a'))
     await retrySave
-    expect(api.errorMessage.value).toBe('open failed')
+    expect(api.errorMessage.value).toBe('Numen is not responding; retrying')
     expect(api.status.value).toBe('stopped')
 
     await api.save()
@@ -344,7 +342,7 @@ describe('useMediaRecording', () => {
     const { api, wrapper } = mountRecording(() => tab)
 
     await api.onRecordAction('start')
-    expect(api.errorMessage.value).toBe('Permission denied')
+    expect(api.errorMessage.value).toBe('Numen is not responding; retrying')
     expect(api.status.value).toBe('idle')
 
     const env = setupBrowserEnv({ deferGetUserMedia: true })

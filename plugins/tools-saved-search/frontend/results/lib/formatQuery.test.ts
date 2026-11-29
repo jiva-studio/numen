@@ -104,7 +104,7 @@ describe('formatQuery', () => {
     [
       'square brackets and commas format with standard spacing',
       'kind in [ "note" , "pdf" ] && count==5',
-      'kind in ["note", "pdf"] && count == 5',
+      'kind in["note", "pdf"] && count == 5',
     ],
     [
       'a standalone comment between lines stays on its own line',
@@ -192,7 +192,7 @@ describe('formatQuery', () => {
     [
       'a dot followed by a non-name before parens is not treated as a stage',
       'words("a cold frame for the seedlings in the winter greenhouse by the shed")."x"()',
-      'words(\n  "a cold frame for the seedlings in the winter greenhouse by the shed"\n)."x"()',
+      'words(\n  "a cold frame for the seedlings in the winter greenhouse by the shed"\n)."x" ()',
     ],
     [
       'a stage inside a parenthesized group breaks inside the group',

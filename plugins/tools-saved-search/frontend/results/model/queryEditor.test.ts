@@ -23,6 +23,7 @@ afterEach(() => {
 interface OpenOptions {
   readonly problems?: readonly QueryProblem[]
   readonly functions?: readonly QueryFunction[]
+  readonly onSave?: (payload: { query: string }) => void
 }
 
 const open = (query: string, options: OpenOptions = {}) => {
@@ -33,6 +34,7 @@ const open = (query: string, options: OpenOptions = {}) => {
       query,
       problems: options.problems ?? [],
       functions: options.functions ?? [],
+      ...(options.onSave ? { onSave: options.onSave } : {}),
     },
   })
   const dom = wrapper.element.querySelector('.cm-editor')
@@ -133,31 +135,34 @@ describe('saving edits after typing pauses', () => {
 
   it('flushes a pending edit once on unmount and destroys the view', () => {
     vi.useFakeTimers()
-    const view = open('words("gale")')
+    const onSave = vi.fn()
+    const view = open('words("gale")', { onSave })
     const destroySpy = vi.spyOn(view, 'destroy')
-    const emitted = wrapper!
+    const mounted = wrapper!
 
     view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: 'words("calm")' },
       userEvent: 'input.type',
     })
-    emitted.unmount()
+    mounted.unmount()
     wrapper = null
     vi.advanceTimersByTime(QUERY_PAUSE_MS * 2)
 
-    expect(emitted.emitted('save')).toStrictEqual([[{ query: 'words("calm")' }]])
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(onSave).toHaveBeenCalledWith({ query: 'words("calm")' })
     expect(destroySpy).toHaveBeenCalledTimes(1)
   })
 
   it('emits nothing on unmount when no edit is pending', () => {
     vi.useFakeTimers()
-    open('words("gale")')
-    const emitted = wrapper!
+    const onSave = vi.fn()
+    open('words("gale")', { onSave })
+    const mounted = wrapper!
 
-    emitted.unmount()
+    mounted.unmount()
     wrapper = null
 
-    expect(emitted.emitted('save')).toBeUndefined()
+    expect(onSave).not.toHaveBeenCalled()
   })
 
   it('does not dispatch when external query matches current doc and clamps caret when shorter', async () => {

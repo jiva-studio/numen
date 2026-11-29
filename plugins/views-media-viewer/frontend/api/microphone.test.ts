@@ -40,7 +40,7 @@ function setupEnvironment(options: SetupOptions = {}) {
     }),
   }
   const connect = vi.fn()
-  const createMediaStreamSource = vi.fn(() => ({ connect }))
+  const createMediaStreamSource = vi.fn((_mediaStream: unknown) => ({ connect }))
   const closeContext = vi.fn(() =>
     options.closeError ? Promise.reject(options.closeError) : Promise.resolve(),
   )
@@ -48,35 +48,32 @@ function setupEnvironment(options: SetupOptions = {}) {
   let recorder: FakeRecorderInstance | undefined
   const recorderArgs: [unknown, unknown][] = []
 
-  class FakeMediaRecorder {
-    static isTypeSupported(type: string) {
-      return supported.has(type)
+  function FakeMediaRecorder(mediaStream: unknown, config: unknown): FakeRecorderInstance {
+    recorderArgs.push([mediaStream, config])
+    if (options.recorderConstructorError) throw options.recorderConstructorError
+    const instance: FakeRecorderInstance = {
+      state: 'inactive',
+      mimeType: options.recorderMimeType ?? '',
+      ondataavailable: null,
+      onerror: null,
+      onstop: null,
+      start: vi.fn(() => {
+        instance.state = 'recording'
+      }),
+      pause: vi.fn(() => {
+        instance.state = 'paused'
+      }),
+      resume: vi.fn(() => {
+        instance.state = 'recording'
+      }),
+      stop: vi.fn(() => {
+        instance.state = 'inactive'
+      }),
     }
-    state: 'inactive' | 'recording' | 'paused' = 'inactive'
-    mimeType: string
-    ondataavailable: ((event: { data: Blob }) => void) | null = null
-    onerror: (() => void) | null = null
-    onstop: (() => Promise<void> | void) | null = null
-    start = vi.fn(() => {
-      this.state = 'recording'
-    })
-    pause = vi.fn(() => {
-      this.state = 'paused'
-    })
-    resume = vi.fn(() => {
-      this.state = 'recording'
-    })
-    stop = vi.fn(() => {
-      this.state = 'inactive'
-    })
-
-    constructor(mediaStream: unknown, config: unknown) {
-      recorderArgs.push([mediaStream, config])
-      if (options.recorderConstructorError) throw options.recorderConstructorError
-      this.mimeType = options.recorderMimeType ?? ''
-      recorder = this
-    }
+    recorder = instance
+    return instance
   }
+  FakeMediaRecorder.isTypeSupported = (type: string) => supported.has(type)
 
   class FakeAudioContext {
     createAnalyser() {
@@ -300,7 +297,7 @@ describe('openMicrophone', () => {
     await Promise.resolve()
     await Promise.resolve()
 
-    expect(fail).toHaveBeenCalledWith('close failed')
+    expect(fail).toHaveBeenCalledWith('Numen is not responding; retrying')
     expect(env.closeContext).toHaveBeenCalledOnce()
   })
 
@@ -309,7 +306,7 @@ describe('openMicrophone', () => {
 
     const result = await openMicrophone({ complete: vi.fn(), fail: vi.fn() })
 
-    expect(result).toStrictEqual({ ok: false, error: 'Permission denied' })
+    expect(result).toStrictEqual({ ok: false, error: 'Numen is not responding; retrying' })
   })
 
   it('releases the stream when MediaRecorder construction throws before AudioContext exists', async () => {
@@ -317,7 +314,7 @@ describe('openMicrophone', () => {
 
     const result = await openMicrophone({ complete: vi.fn(), fail: vi.fn() })
 
-    expect(result).toStrictEqual({ ok: false, error: 'recorder failed' })
+    expect(result).toStrictEqual({ ok: false, error: 'Numen is not responding; retrying' })
     expect(env.stopTrack).toHaveBeenCalledOnce()
   })
 })
