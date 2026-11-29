@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { LogLevel } from '@numen/plugin-sdk'
 import { createLogRow, filterRows, formatEntryProperties } from './format'
 
 describe('createLogRow', () => {
@@ -152,9 +153,13 @@ describe('filterRows', () => {
   ]
 
   it('filters by level and case-insensitive message or source text', () => {
-    expect(filterRows(rows, 'all', '').map((r) => r.id)).toStrictEqual([1, 2, 3])
-    expect(filterRows(rows, 'error', '').map((r) => r.id)).toStrictEqual([3])
-    expect(filterRows(rows, 'all', 'note').map((r) => r.id)).toStrictEqual([2, 3])
-    expect(filterRows(rows, 'debug', 'sql').map((r) => r.id)).toStrictEqual([1])
+    const levels = (...one: LogLevel[]) => new Set<LogLevel>(one)
+    const all = levels('debug', 'info', 'warning', 'error')
+    expect(filterRows(rows, all, '').map((r) => r.id)).toStrictEqual([1, 2, 3])
+    expect(filterRows(rows, levels('error'), '').map((r) => r.id)).toStrictEqual([3])
+    expect(filterRows(rows, levels('debug', 'error'), '').map((r) => r.id)).toStrictEqual([1, 3])
+    expect(filterRows(rows, levels(), '')).toStrictEqual([])
+    expect(filterRows(rows, all, 'note').map((r) => r.id)).toStrictEqual([2, 3])
+    expect(filterRows(rows, levels('debug'), 'sql').map((r) => r.id)).toStrictEqual([1])
   })
 })

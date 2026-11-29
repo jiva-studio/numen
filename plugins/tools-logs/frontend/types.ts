@@ -2,8 +2,8 @@ import type { LogEntry, LogLevel } from '@numen/plugin-sdk'
 
 export type { LogEntry }
 
-/** The level filter selected in the top bar: `'all'` or one of the four severity levels. */
-export type LevelFilter = 'all' | LogLevel
+/** The severity levels shown in the list. */
+export type LevelSelection = ReadonlySet<LogLevel>
 
 /** One syntax-highlighted token inside a formatted SQL or JSON property. */
 export interface SyntaxToken {

@@ -1,26 +1,26 @@
 /**
  * Reactive state of the Logs viewer tab: watches `host.work.logs`, keeps a bounded list of recent
- * rows (newest first), filters by severity level and search query, and tracks expanded rows.
+ * rows (newest first), filters by the selected severity levels and search query, and tracks expanded rows.
  */
 import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue'
 import type { Disposable, LogEntry, LogHost, LogLevel } from '@numen/plugin-sdk'
 import { createLogRow, filterRows } from '../lib/format'
-import type { LevelFilter, LogRow } from '../types'
+import type { LevelSelection, LogRow } from '../types'
 
 const MAX_ROWS = 1_000
+
+const LEVELS: readonly LogLevel[] = ['debug', 'info', 'warning', 'error']
 
 type LogsPhase = 'loading' | 'ready' | 'unavailable'
 
 /** Reactive state and actions of a Logs tab. */
 export interface LogsView {
   readonly phase: Readonly<Ref<LogsPhase>>
-  readonly levelFilter: Readonly<Ref<LevelFilter>>
-  readonly logLevel: Readonly<Ref<LogLevel>>
+  readonly levels: Readonly<Ref<LevelSelection>>
   readonly searchQuery: Readonly<Ref<string>>
   readonly visibleRows: ComputedRef<readonly LogRow[]>
   readonly expandedIds: Readonly<Ref<ReadonlySet<number>>>
-  setLevelFilter(level: LevelFilter): void
-  setLogLevel(level: Exclude<LevelFilter, 'all'>): Promise<void>
+  toggleLevel(level: LogLevel): void
   setSearchQuery(query: string): void
   toggleExpanded(id: number): void
 }
@@ -35,15 +35,14 @@ export interface LogsController {
 export function createLogsView(host: LogHost | undefined): LogsController {
   const phase = ref<LogsPhase>('loading')
   const allRows = shallowRef<readonly LogRow[]>([])
-  const levelFilter = ref<LevelFilter>('all')
-  const logLevel = ref<LogLevel>('info')
+  const levels = shallowRef<LevelSelection>(new Set(LEVELS))
   const searchQuery = ref('')
   const expandedIds = shallowRef<ReadonlySet<number>>(new Set())
   let nextId = 1
   let subscription: Disposable | undefined
 
   const visibleRows = computed(() =>
-    filterRows(allRows.value, levelFilter.value, searchQuery.value),
+    filterRows(allRows.value, levels.value, searchQuery.value),
   )
 
   const appendBatch = (entries: readonly LogEntry[]) => {
@@ -58,17 +57,18 @@ export function createLogsView(host: LogHost | undefined): LogsController {
   return {
     view: {
       phase,
-      levelFilter,
-      logLevel,
+      levels,
       searchQuery,
       visibleRows,
       expandedIds,
-      setLevelFilter: (level) => {
-        levelFilter.value = level
-      },
-      setLogLevel: async (level) => {
-        await host?.setLevel(level)
-        logLevel.value = level
+      toggleLevel: (level) => {
+        const next = new Set(levels.value)
+        if (next.has(level)) {
+          next.delete(level)
+        } else {
+          next.add(level)
+        }
+        levels.value = next
       },
       setSearchQuery: (query) => {
         searchQuery.value = query
@@ -90,12 +90,6 @@ export function createLogsView(host: LogHost | undefined): LogsController {
       }
       try {
         subscription = host.watch(appendBatch)
-        host.getLevel().then(
-          (level) => {
-            logLevel.value = level
-          },
-          () => undefined,
-        )
       } catch {
         phase.value = 'unavailable'
       }

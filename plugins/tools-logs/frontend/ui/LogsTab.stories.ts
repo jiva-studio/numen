@@ -81,13 +81,20 @@ export const Streaming: Story = {
   },
 }
 
-/** Only the warnings and the errors, after the person picks Warning. */
+/** Only the warnings, after the person turns off the other levels. */
 export const FiltersByLevel: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await waitFor(() => expect(getRows(canvasElement)).toHaveLength(ENTRIES.length))
-    const shown = within(canvas.getByRole('group', { name: 'Show' }))
-    await userEvent.click(shown.getByRole('button', { name: 'Warning' }))
+    const shown = within(canvas.getByRole('group', { name: 'Show levels' }))
+    for (const name of ['Debug', 'Info', 'Error']) {
+      await userEvent.click(shown.getByRole('button', { name }))
+      await expect(shown.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false')
+    }
+    await expect(shown.getByRole('button', { name: 'Warning' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     await waitFor(() => expect(getRows(canvasElement)).toHaveLength(1))
     await expect(getRows(canvasElement)[0]).toHaveTextContent('Sowing calendar missing')
   },

@@ -35,13 +35,6 @@
   gap: calc(var(--toolbar-gap) / 2);
 }
 
-.logs-tab__levels-label {
-  margin-inline-end: calc(var(--toolbar-gap) / 2);
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
-  white-space: nowrap;
-}
-
 .logs-tab__level-btn {
   padding: var(--pill-pad-block) var(--pill-pad-inline);
   background: transparent;
