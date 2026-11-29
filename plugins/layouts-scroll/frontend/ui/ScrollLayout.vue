@@ -43,7 +43,13 @@ const dragging = ref<string | null>(null)
 const drop = ref<Drop | null>(null)
 let dragged: string | null = null
 
-const getTitle = (id: string): string => props.tabs.find((one) => one.id === id)?.title ?? id
+/** The last title of each tab, so a window that is closing keeps its title while it fades out. */
+const titles = new Map<string, string>()
+const getTitle = (id: string): string => {
+  const now = props.tabs.find((one) => one.id === id)?.title
+  if (now !== undefined) titles.set(id, now)
+  return now ?? titles.get(id) ?? id
+}
 
 watch(
   () => props.tabs.map((one) => one.id).join('\u0000'),
@@ -157,7 +163,7 @@ function sizeColumn(column: Column, event: PointerEvent): void {
 }
 
 function sizeWin(column: Column, index: number, event: PointerEvent): void {
-  const height = (event.currentTarget as HTMLElement).parentElement?.clientHeight || 1
+  const height = (event.currentTarget as HTMLElement).closest('.column')?.clientHeight || 1
   const sum = column.wins.reduce((total, win) => total + win.weight, 0)
   const start = columns.value
   track(event, (_dx, dy) => {
@@ -182,35 +188,64 @@ function sizeWin(column: Column, index: number, event: PointerEvent): void {
     >
       <span />
     </div>
-    <template v-for="(column, at) in columns" :key="column.id">
-      <section class="column" :style="{ width: `${column.width}px` }">
-        <template v-for="(win, index) in column.wins" :key="win.id">
-          <article
-            class="win"
-            :class="{ front: win.id === front, lifted: win.id === dragging }"
-            :data-win="win.id"
-            :style="{ flex: `${win.weight} 1 0` }"
-            @pointerdown.capture="win.id !== front && emit('show', win.id)"
-            @dragover.prevent.stop="overWin(win.id, $event)"
-            @drop.prevent.stop="finishDrop"
-          >
-            <header
-              draggable="true"
-              @dragstart="startDrag(win.id, $event)"
-              @dragend="endDrag"
-            >
-              <span class="title">{{ getTitle(win.id) }}</span>
-              <button type="button" aria-label="Close" @click.stop="emit('close', win.id)">×</button>
-            </header>
-            <div class="body"><component :is="content" :id="win.id" /></div>
-            <div v-if="getSide(win.id)" class="drop" :class="getSide(win.id)" />
-          </article>
+    <TransitionGroup name="col" tag="div" class="columns">
+      <div
+        v-for="(column, at) in columns"
+        :key="column.id"
+        class="col-wrap"
+        :style="{ inlineSize: `calc(${column.width}px + 0.5rem)` }"
+      >
+        <TransitionGroup
+          name="win"
+          tag="section"
+          class="column"
+          :style="{ inlineSize: `${column.width}px` }"
+        >
           <div
-            v-if="index < column.wins.length - 1"
-            class="row-handle"
-            @pointerdown.prevent="sizeWin(column, index, $event)"
-          />
-        </template>
+            v-for="(win, index) in column.wins"
+            :key="win.id"
+            class="win-wrap"
+            :style="{ flex: `${win.weight} 1 0` }"
+          >
+            <article
+              class="win"
+              :class="{ front: win.id === front, lifted: win.id === dragging }"
+              :data-win="win.id"
+              @pointerdown.capture="win.id !== front && emit('show', win.id)"
+              @dragover.prevent.stop="overWin(win.id, $event)"
+              @drop.prevent.stop="finishDrop"
+            >
+              <header
+                draggable="true"
+                @dragstart="startDrag(win.id, $event)"
+                @dragend="endDrag"
+              >
+                <span class="title">{{ getTitle(win.id) }}</span>
+                <button type="button" aria-label="Close" @click.stop="emit('close', win.id)">×</button>
+              </header>
+              <div class="body"><component :is="content" :id="win.id" /></div>
+              <div v-if="getSide(win.id)" class="drop" :class="getSide(win.id)" />
+            </article>
+            <div
+              v-if="index < column.wins.length - 1"
+              class="row-handle"
+              @pointerdown.prevent="sizeWin(column, index, $event)"
+            />
+          </div>
+        </TransitionGroup>
+        <div class="col-handle" @pointerdown.prevent="sizeColumn(column, $event)" />
+        <div
+          class="gap"
+          :class="{ active: isGap(at + 1) }"
+          @dragover.prevent.stop="overGap(at + 1)"
+          @drop.prevent.stop="finishDrop"
+        >
+          <span />
+        </div>
+      </div>
+    </TransitionGroup>
+  </div>
+</template>
         <div class="col-handle" @pointerdown.prevent="sizeColumn(column, $event)" />
       </section>
       <div
@@ -275,6 +310,20 @@ function sizeWin(column: Column, index: number, event: PointerEvent): void {
   opacity: 1;
 }
 
+/* The columns are a row of their own; a column and the gutter after it are one item of it. */
+.columns {
+  display: flex;
+  flex: none;
+  min-height: 0;
+}
+
+.col-wrap {
+  position: relative;
+  display: flex;
+  flex: none;
+  min-height: 0;
+}
+
 .column {
   position: relative;
   display: flex;
@@ -283,9 +332,63 @@ function sizeWin(column: Column, index: number, event: PointerEvent): void {
   min-height: 0;
 }
 
+/* A window and the handle under it are one item of its column, and take its share of the height. */
+.win-wrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* A column and a window grow in from nothing and shrink out to nothing, so the others slide along. */
+.col-enter-active,
+.col-leave-active {
+  overflow: hidden;
+  transition:
+    inline-size 240ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 200ms;
+}
+
+.col-enter-from,
+.col-leave-to {
+  inline-size: 0 !important;
+  opacity: 0;
+}
+
+.col-leave-active {
+  pointer-events: none;
+}
+
+.win-enter-active,
+.win-leave-active {
+  overflow: hidden;
+  transition:
+    flex-grow 240ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 200ms;
+}
+
+.win-enter-from,
+.win-leave-to {
+  flex-grow: 0 !important;
+  opacity: 0;
+}
+
+.win-leave-active {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .col-enter-active,
+  .col-leave-active,
+  .win-enter-active,
+  .win-leave-active {
+    transition: none;
+  }
+}
+
 .win {
   position: relative;
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
