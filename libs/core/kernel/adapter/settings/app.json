@@ -2,7 +2,7 @@
   "settingGroups": [
     { "id": "font", "title": "Font" },
     { "id": "display", "title": "Display" },
-    { "id": "reranking", "title": "Reranking" },
+    { "id": "reranking", "title": "Reranking limits" },
     { "id": "results", "title": "Results" },
     { "id": "limits", "title": "Query limits" },
     { "id": "performance", "title": "Performance" }

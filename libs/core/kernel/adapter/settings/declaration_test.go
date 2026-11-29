@@ -272,7 +272,7 @@ func TestTheShellDeclaresTheGroupsOfItsEditorAndSearchSettings(t *testing.T) {
 	want := map[string]string{
 		"font":        "Font",
 		"display":     "Display",
-		"reranking":   "Reranking",
+		"reranking":   "Reranking limits",
 		"results":     "Results",
 		"limits":      "Query limits",
 		"performance": "Performance",

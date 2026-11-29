@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from 'playwright/test'
 import { escapeRegExp } from '../rules.js'
 
 const SETTING = 'section.connection-rows'
-const SETTING_NAME = '.settings__name'
+const SETTING_NAME = '.island-card__title'
 const ROW = 'li.connection-rows__row'
 const CONNECTION = 'Connection'
 /** A list the service gives may arrive after the search line is shown; a value it does not hold is typed after this time. */
