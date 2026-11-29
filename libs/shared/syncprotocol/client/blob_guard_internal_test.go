@@ -83,7 +83,7 @@ func TestCheckDialAddress(t *testing.T) {
 	// Missing port wraps net.AddrError and errBlobAddress.
 	if err := checkDialAddress("no-port", false); !errors.Is(err, errBlobAddress) {
 		t.Errorf("no-port: err = %v, want errBlobAddress", err)
-	} else if _, ok := errors.AsType[*net.AddrError](err); !ok {
+	} else if addrErr, ok := errors.AsType[*net.AddrError](err); !ok || addrErr == nil {
 		t.Errorf("no-port: err = %v, want wrapped *net.AddrError", err)
 	}
 
@@ -171,7 +171,11 @@ func TestGuardTransport_RefusesBadAddressWithoutCallingNext(t *testing.T) {
 
 	resp, err := transport.RoundTrip(req)
 	if resp != nil {
-		defer func() { _ = resp.Body.Close() }()
+		defer func() {
+			if closeErr := resp.Body.Close(); closeErr != nil {
+				t.Errorf("close body: %v", closeErr)
+			}
+		}()
 	}
 	if !errors.Is(err, errBlobAddress) || resp != nil {
 		t.Errorf("RoundTrip = (%v, %v), want (nil, errBlobAddress)", resp, err)

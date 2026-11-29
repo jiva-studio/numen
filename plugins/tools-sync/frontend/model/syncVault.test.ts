@@ -64,7 +64,10 @@ describe('syncVault', () => {
     expect(await startSync(client, 'v1')).toStrictEqual({ kind: 'synced' })
     expect(client.connectVault).toHaveBeenCalledWith({ vaultId: 'v1', mode: 'new' })
 
-    const missing = createClient([], [{ remoteId: 'r1', name: 'Notes', isConnected: false, sizeBytes: 0 }])
+    const missing = createClient(
+      [],
+      [{ remoteId: 'r1', name: 'Notes', isConnected: false, sizeBytes: 0 }],
+    )
     expect(await startSync(missing, 'unknown')).toStrictEqual({ kind: 'synced' })
     expect(missing.connectVault).toHaveBeenCalledWith({ vaultId: 'unknown', mode: 'new' })
   })

@@ -260,7 +260,11 @@ func TestProgressTransport_NoBodyAndErrorCleanup(t *testing.T) {
 	}
 	resp, err := pt.RoundTrip(req)
 	if resp != nil {
-		defer func() { _ = resp.Body.Close() }()
+		defer func() {
+			if closeErr := resp.Body.Close(); closeErr != nil {
+				t.Errorf("close body: %v", closeErr)
+			}
+		}()
 	}
 	if resp != nil || !errors.Is(err, boom) {
 		t.Fatalf("RoundTrip = (%v, %v), want (nil, %v)", resp, err, boom)

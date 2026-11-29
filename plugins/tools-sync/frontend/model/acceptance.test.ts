@@ -191,7 +191,11 @@ describe('the dialog that accepts a shared folder', () => {
     await view.accept()
     expect(view.error).toBe('first try')
 
-    let resolveAccept!: (value: { requestId: string; folder: string; ownerFingerprint: string }) => void
+    let resolveAccept!: (value: {
+      requestId: string
+      folder: string
+      ownerFingerprint: string
+    }) => void
     vi.mocked(client.acceptShareInvitation).mockImplementationOnce(
       () => new Promise((resolve) => (resolveAccept = resolve)),
     )

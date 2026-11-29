@@ -172,7 +172,13 @@ describe('createSyncState when the status cannot be read', () => {
     )
     client.listVaults.mockResolvedValue({
       vaults: [
-        createVault({ id: 'a', state: 'connected', syncing: true, syncedBytes: 50, totalBytes: 100 }),
+        createVault({
+          id: 'a',
+          state: 'connected',
+          syncing: true,
+          syncedBytes: 50,
+          totalBytes: 100,
+        }),
         createVault({ id: 'b', state: 'notConnected', syncing: false }),
       ],
     })
