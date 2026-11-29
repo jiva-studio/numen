@@ -102,7 +102,7 @@ export const OnAPhone: Story = {
   tags: ['screenshot'],
   parameters: {
     frame: { place: 'phone', notePath: 'Computation/Shannon entropy.md' },
-    screenshot: [{ name: 'sync-phone', width: 320, height: 640 }],
+    screenshot: [{ name: 'sync-note-phone', width: 320, height: 640 }],
   },
   render: InTheWindow.render,
 }
