@@ -1626,6 +1626,8 @@ h2 {
   justify-content: space-between;
   gap: 1rem 1.5rem;
   margin-top: 1.25rem;
+  /* the hard shadow of the button ends on the edge of the card above it */
+  padding-right: 0.3rem;
 }
 
 .pricing__buy p {
