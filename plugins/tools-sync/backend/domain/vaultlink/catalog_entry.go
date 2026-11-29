@@ -32,7 +32,11 @@ func CheckCatalog(entries []*CatalogEntry, authors Authors, format CatalogFormat
 	for i, entry := range entries {
 		err := format.CheckEntry(entry)
 		if err == nil {
-			err = checkEntryProof(entryProof{version: entry.Version, previous: entry.PrevHash, author: entry.AuthorKey, signature: entry.Signature, message: format.GetEntryMessage(entry)}, uint64(i)+1, previous, authors, format.VerifySignature)
+			proof := entryProof{
+				version: entry.Version, previous: entry.PrevHash, author: entry.AuthorKey,
+				signature: entry.Signature, message: format.GetEntryMessage(entry),
+			}
+			err = checkEntryProof(proof, uint64(i)+1, previous, authors, format.VerifySignature)
 		}
 		if err != nil {
 			return fmt.Errorf("%w: entry %d: %w", ErrInvalidCatalog, i+1, err)

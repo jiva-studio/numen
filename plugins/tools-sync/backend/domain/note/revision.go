@@ -43,7 +43,9 @@ func CheckRevision(stored *syncv1.StoredRevision, remoteID []byte, isTrusted fun
 	if !bytes.Equal(rev.GetVaultId(), remoteID) || syncprotocol.CheckRevision(rev) != nil {
 		return ErrUnverified
 	}
-	proof := revisionProof{version: rev.GetFileVersion(), author: rev.GetAuthorDeviceSignKey(), signature: rev.GetSignature()}
+	proof := revisionProof{
+		version: rev.GetFileVersion(), author: rev.GetAuthorDeviceSignKey(), signature: rev.GetSignature(), id: syncprotocol.GetRevisionID(rev),
+	}
 	if !verifyRevision(proof, stored.GetRevId(), syncprotocol.GetRevisionMessage(rev), isTrusted, verifyWireSignature) {
 		return ErrUnverified
 	}

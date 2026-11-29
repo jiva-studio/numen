@@ -98,6 +98,10 @@ func (RevisionFormat) CheckRevision(rev *note.Revision) error {
 	return syncprotocol.CheckRevision(convertWireRevision(rev))
 }
 
+func (RevisionFormat) GetRevisionID(rev *note.Revision) [32]byte {
+	return syncprotocol.GetRevisionID(convertWireRevision(rev))
+}
+
 func (RevisionFormat) GetRevisionMessage(rev *note.Revision) []byte {
 	return syncprotocol.GetRevisionMessage(convertWireRevision(rev))
 }

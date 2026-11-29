@@ -41,7 +41,10 @@ func checkEntry(entry *syncv1.CatalogEntry, version uint64, previous [32]byte, a
 	if err := syncprotocol.CheckCatalogEntry(entry); err != nil {
 		return err
 	}
-	proof := entryProof{version: entry.GetVersion(), previous: entry.GetPrevHash(), author: entry.GetAuthorDeviceSignKey(), signature: entry.GetSignature(), message: syncprotocol.GetCatalogEntryMessage(entry)}
+	proof := entryProof{
+		version: entry.GetVersion(), previous: entry.GetPrevHash(), author: entry.GetAuthorDeviceSignKey(),
+		signature: entry.GetSignature(), message: syncprotocol.GetCatalogEntryMessage(entry),
+	}
 	return checkEntryProof(proof, version, previous, authors, verifyWireSignature)
 }
 

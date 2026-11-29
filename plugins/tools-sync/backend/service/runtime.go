@@ -135,7 +135,8 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	})
 	catalogSide := cloud.NewCatalog(cloudSide, cloudSide)
 	deps := syncvault.Deps{
-		Catalog: cloudSide, CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Chain: cloudSide, Revisions: cloudSide, Blobs: cloudSide, BlobDecoder: blobseal.Cipher{}, Crypto: p.identity, Identity: p.identity,
+		Catalog: cloudSide, CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{},
+		Chain: cloudSide, Revisions: cloudSide, Blobs: cloudSide, BlobDecoder: blobseal.Cipher{}, Crypto: p.identity, Identity: p.identity,
 		Host: p.vaults, Notes: p.vaults, State: p.state, Progress: p.state, Health: p.getHealth(), Clock: p.clock, Random: loops.NewRandom(),
 		Subscriptions: cloudSide, Shop: cloudSide, Pauses: p.state, Shares: cloudSide, ShareStates: p.state, Box: p.identity, Vaults: p.vaults,
 		Folders: folders.NewReceivedFolders(r.received.Get), Forget: p.state, Cloud: catalogSide, Challenges: serverSide, Locker: p.state,
@@ -158,7 +159,8 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide}), p.clock)
 	fetching := downloadwire.Deps{
 		Fetch: fetchfile.Deps{
-			Stage: wired.Downloads, Revisions: cloud.NewRevisions(cloudSide), Format: cloud.RevisionFormat{}, Opener: deps.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: p.identity, Host: p.vaults, State: p.state,
+			Stage: wired.Downloads, Revisions: cloud.NewRevisions(cloudSide), Format: cloud.RevisionFormat{},
+			Opener: deps.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: p.identity, Host: p.vaults, State: p.state,
 			Shares: share.NewReadShares(sharewire.NewShareDeps(deps)), Identity: p.identity, Chain: cloudSide,
 		},
 		Entries: p.state,
@@ -183,7 +185,10 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	backend.SetLifecycle(life)
 	loopsOf := map[string]func(context.Context) error{
 		"sign-in": keep.Execute, "restore": watch.Execute,
-		"link": linkcourier.NewCourier(linkcourier.Deps{Core: p.client, Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Server: address, IsSameAddress: cloud.IsSameAddress}).Execute,
+		"link": linkcourier.NewCourier(linkcourier.Deps{
+			Core: p.client, Relay: cloud.NewRelay(address, newHTTPClient()),
+			Health: p.getHealth(), Clock: p.clock, Server: address, IsSameAddress: cloud.IsSameAddress,
+		}).Execute,
 		"chain": chaincourier.NewLoop(chaincourier.Deps{
 			Identity: p.identity, Core: p.client, Chain: cloudSide, Health: p.getHealth(), Clock: p.clock, Sightings: p.state,
 			IsIdle:  isIdle,

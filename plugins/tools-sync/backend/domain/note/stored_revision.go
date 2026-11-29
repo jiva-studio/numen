@@ -2,7 +2,6 @@ package note
 
 import (
 	"bytes"
-	"crypto/sha256"
 )
 
 // Revision describes a signed change to a file or a removal.
@@ -63,6 +62,7 @@ type ConflictKind int32
 // RevisionFormat describes the canonical, signed representation of a revision.
 type RevisionFormat interface {
 	CheckRevision(revision *Revision) error
+	GetRevisionID(revision *Revision) [32]byte
 	GetRevisionMessage(revision *Revision) []byte
 	CheckPage(pages int, since, next uint64, hasMore bool) error
 	VerifySignature(key, signature, message []byte) bool
@@ -74,8 +74,11 @@ func CheckStoredRevision(stored *StoredRevision, vaultID []byte, isTrusted func(
 		return ErrUnverified
 	}
 	rev := stored.Revision
-	if !bytes.Equal(rev.VaultID, vaultID) || format.CheckRevision(rev) != nil ||
-		!verifyRevision(revisionProof{version: rev.FileVersion, author: rev.AuthorKey, signature: rev.Signature}, stored.ID, format.GetRevisionMessage(rev), isTrusted, format.VerifySignature) {
+	if !bytes.Equal(rev.VaultID, vaultID) || format.CheckRevision(rev) != nil {
+		return ErrUnverified
+	}
+	proof := revisionProof{version: rev.FileVersion, author: rev.AuthorKey, signature: rev.Signature, id: format.GetRevisionID(rev)}
+	if !verifyRevision(proof, stored.ID, format.GetRevisionMessage(rev), isTrusted, format.VerifySignature) {
 		return ErrUnverified
 	}
 	return nil
@@ -85,10 +88,10 @@ type revisionProof struct {
 	version   uint64
 	author    []byte
 	signature []byte
+	id        [32]byte
 }
 
 func verifyRevision(proof revisionProof, storedID, message []byte, isTrusted func([]byte) bool, verify func([]byte, []byte, []byte) bool) bool {
-	id := sha256.Sum256(message)
-	return proof.version > 0 && bytes.Equal(storedID, id[:]) && len(proof.signature) == 64 &&
+	return proof.version > 0 && bytes.Equal(storedID, proof.id[:]) && len(proof.signature) == 64 &&
 		verify(proof.author, proof.signature, message) && isTrusted(proof.author)
 }
