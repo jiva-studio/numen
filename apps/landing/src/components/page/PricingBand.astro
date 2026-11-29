@@ -1,6 +1,7 @@
 ---
 /** The Numen Sync plans, which differ only in storage, and what every plan includes. */
 import LucideIcon from './LucideIcon.astro'
+import { DOCS } from './site'
 
 const PLANS = [
   {
@@ -98,7 +99,7 @@ const INCLUDED = [
       <div class="pricing__footer">
         <div class="pricing__buy">
           <div class="pricing__note">
-            <p>Download Numen and choose a plan in the app, or subscribe here and enter the key in the app.</p>
+            <p>Download Numen and <a href={`${DOCS}/sync/`}>choose a plan in the app</a>, or subscribe here and <a href={`${DOCS}/sync/`}>enter the key in the app</a>.</p>
             <p>
               Payments are processed by Creem. <a href="/sync/terms">Terms</a> · <a href="/sync/privacy">Privacy</a> · <a href="/sync/refunds">Refunds</a> · <a href="/sync/support">Support</a>
             </p>
