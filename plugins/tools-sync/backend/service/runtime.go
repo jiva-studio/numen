@@ -135,15 +135,15 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	})
 	catalogSide, revisions := cloud.NewCatalog(cloudSide, cloudSide), cloud.NewRevisions(cloudSide)
 	deps := syncvault.Deps{
-		Catalog: cloudSide, CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{},
-		Chain: cloudSide, Revisions: cloudSide, Blobs: cloudSide, BlobDecoder: blobseal.Cipher{}, Crypto: p.identity, Identity: p.identity,
+		CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{},
+		Chain: cloudSide, Revisions: cloudSide, RevisionReader: revisions, RevisionFormat: cloud.RevisionFormat{}, Blobs: cloudSide, BlobDecoder: blobseal.Cipher{}, Crypto: p.identity, Identity: p.identity,
 		Host: p.vaults, Notes: p.vaults, State: p.state, Progress: p.state, Health: p.getHealth(), Clock: p.clock, Random: loops.NewRandom(),
 		Subscriptions: cloudSide, Shop: cloudSide, Pauses: p.state, Shares: cloudSide, ShareStates: p.state, Box: p.identity, Vaults: p.vaults,
 		Folders: folders.NewReceivedFolders(r.received.Get), Forget: p.state, Cloud: catalogSide, Challenges: serverSide, Locker: p.state,
-		Restore: syncvault.RestoreDeps{Address: address, Epochs: cloudSide, Mirror: p.state},
+		Restore: syncvault.RestoreDeps{Address: address, Epochs: cloudSide, Mirror: p.state, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(cloudSide)},
 	}
 	wired := syncwire.Deps{
-		Deps: deps, RevisionWriter: revisions, RevisionReader: revisions, RevisionFormat: cloud.RevisionFormat{}, BlobUploader: cloudSide,
+		Deps: deps, RevisionWriter: revisions, BlobUploader: cloudSide,
 		BlobEncoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(cloudSide, p.clock.Now), UploadEntries: p.state, DownloadBlobs: cloud.NewBlobs(cloudSide),
 		DownloadEntries: p.state, Pending: p.state, Approvals: p.state, Absences: p.state, RemovalDelay: r.removal.Get,
 		Digests: digest.Sha256{}, Conflicts: conflict.New(conflict.Deps{Host: p.vaults, Log: nil}), LazyHeavy: r.isOnDemand.IsOn(), Downloads: nil, Retries: nil,
@@ -212,7 +212,7 @@ func (p parts) newLinkCourier(address string) *linkcourier.Courier {
 
 func rotateDeps(deps syncvault.Deps) rotatevaultkeys.Deps {
 	return rotatevaultkeys.Deps{
-		Catalog: deps.Catalog, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Host: deps.Host, State: deps.State, Random: deps.Random,
+		Catalog: deps.CatalogAccess, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Host: deps.Host, State: deps.State, Random: deps.Random,
 	}
 }
 

@@ -75,3 +75,9 @@ type VaultUsage struct {
 	VaultID   []byte
 	UsedBytes uint64
 }
+
+// JournalFormat stores catalog entries and reads them back from the local journal.
+type JournalFormat interface {
+	EncodeEntry(entry *CatalogEntry) ([]byte, error)
+	DecodeEntry(stored []byte) (*CatalogEntry, error)
+}

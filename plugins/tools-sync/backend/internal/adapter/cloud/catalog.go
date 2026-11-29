@@ -48,10 +48,14 @@ func convertCatalogEntry(entry *syncv1.CatalogEntry) (*vaultlink.CatalogEntry, e
 	if err != nil {
 		return nil, err
 	}
+	return mapCatalogEntry(entry, stored), nil
+}
+
+func mapCatalogEntry(entry *syncv1.CatalogEntry, stored []byte) *vaultlink.CatalogEntry {
 	return &vaultlink.CatalogEntry{
 		Version: entry.GetVersion(), PrevHash: entry.GetPrevHash(), VaultID: entry.GetVaultId(), IsCreatingVault: entry.GetCreatesVault(),
 		AuthorKey: entry.GetAuthorDeviceSignKey(), Signature: entry.GetSignature(), EncryptedBody: entry.GetEncBody(), StoredBytes: stored,
-	}, nil
+	}
 }
 
 func convertWireEntry(entry *vaultlink.CatalogEntry) *syncv1.CatalogEntry {
@@ -110,4 +114,22 @@ func (CatalogFormat) EncodeEntry(entry *vaultlink.CatalogEntry) ([]byte, error) 
 
 func (CatalogFormat) VerifySignature(key, signature, message []byte) bool {
 	return verifySignature(key, signature, message)
+}
+
+// ReplayEntry appends the journal entry in its stored format.
+func (c *Catalog) ReplayEntry(ctx context.Context, stored []byte) (bool, uint64, error) {
+	entry, err := syncprotocol.DecodeCatalogEntry(stored)
+	if err != nil {
+		return false, 0, err
+	}
+	answer, err := c.entries.AppendCatalogEntry(ctx, entry)
+	return answer.GetCommitted(), entry.GetVersion(), err
+}
+
+func (CatalogFormat) DecodeEntry(stored []byte) (*vaultlink.CatalogEntry, error) {
+	entry, err := syncprotocol.DecodeCatalogEntry(stored)
+	if err != nil {
+		return nil, err
+	}
+	return mapCatalogEntry(entry, stored), nil
 }

@@ -295,3 +295,24 @@ type FileRecord struct {
 	SealedKey  []byte `json:"revKey"`
 	Version    uint64 `json:"version"`
 }
+
+// MaxBlobLocations bounds each lookup of the locations of stored blobs.
+const MaxBlobLocations = 100
+
+// BlobLocation says whether a stored blob can be downloaded and where.
+type BlobLocation struct {
+	BlobID    []byte
+	IsFound   bool
+	URL       string
+	ExpiresAt time.Time
+}
+
+// LostBlobsError names blobs whose bodies are no longer in the server's store.
+type LostBlobsError struct {
+	IDs   [][]byte
+	Cause error
+}
+
+func (e LostBlobsError) Error() string { return "the sync server lost the body of a file" }
+
+func (e LostBlobsError) Unwrap() error { return e.Cause }

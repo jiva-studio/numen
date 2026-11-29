@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -32,46 +30,49 @@ func (u *RecoverVault) readHeads(ctx context.Context, vault transfer.Vault) (hea
 	found := heads{byFile: map[string]domain.Head{}, blobs: map[string][]byte{}, epochID: nil}
 	var since uint64
 	for pages, isFirst := 1, true; ; pages, isFirst = pages+1, false {
-		page, err := u.deps.Revisions.GetChanges(ctx, remote, since, 0)
+		page, err := u.deps.Revisions.GetPage(ctx, remote, since, 0)
 		if err != nil {
 			return heads{}, err
 		}
 		if isFirst {
-			found.epochID = page.GetRestoreEpochId()
-		} else if !bytes.Equal(found.epochID, page.GetRestoreEpochId()) {
+			found.epochID = page.RestoreEpochID
+		} else if !bytes.Equal(found.epochID, page.RestoreEpochID) {
 			return heads{}, errEpochMoved
 		}
-		found.add(vault, authors, page.GetChanges())
-		if err := syncprotocol.CheckPage(pages, since, page.GetNextSeq(), page.GetHasMore()); err != nil {
+		found.add(vault, authors, page.Changes, u.deps.RevisionFormat)
+		if err := u.deps.RevisionFormat.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
 			return heads{}, err
 		}
-		since = page.GetNextSeq()
-		if !page.GetHasMore() {
+		since = page.NextSeq
+		if !page.HasMore {
 			return found, nil
 		}
 	}
 }
 
-func (h heads) add(vault transfer.Vault, authors trust.Authors, changes []*syncv1.StoredRevision) {
+func (h heads) add(vault transfer.Vault, authors trust.Authors, changes []*note.StoredRevision, format note.RevisionFormat) {
 	for _, stored := range changes {
-		if note.CheckRevision(stored, vault.ID, authors.IsTrusted) != nil {
-			delete(h.byFile, string(stored.GetRevision().GetFileId()))
-			delete(h.blobs, string(stored.GetRevision().GetFileId()))
+		if stored == nil || stored.Revision == nil {
 			continue
 		}
-		rev := stored.GetRevision()
-		head := domain.Head{
-			FileID: rev.GetFileId(), Rev: stored.GetRevId(), ParentRev: rev.GetParentRev(), Version: rev.GetFileVersion(), Hash: "", Path: "",
-			IsDeleted: rev.GetDeleted(), IsBlobMissing: false,
+		if note.CheckStoredRevision(stored, vault.ID, authors.IsTrusted, format) != nil {
+			delete(h.byFile, string(stored.Revision.FileID))
+			delete(h.blobs, string(stored.Revision.FileID))
+			continue
 		}
-		if key, isKnown := vault.GetKey(rev.GetEpoch()); isKnown && !rev.GetDeleted() {
-			if meta, err := note.OpenMeta(key, vault.ID, rev.GetFileId(), rev.GetEncMeta()); err == nil {
+		rev := stored.Revision
+		head := domain.Head{
+			FileID: rev.FileID, Rev: stored.ID, ParentRev: rev.ParentID, Version: rev.FileVersion, Hash: "", Path: "",
+			IsDeleted: rev.IsDeleted, IsBlobMissing: false,
+		}
+		if key, isKnown := vault.GetKey(rev.Epoch); isKnown && !rev.IsDeleted {
+			if meta, err := note.OpenMeta(key, vault.ID, rev.FileID, rev.EncryptedMeta); err == nil {
 				head.Hash, head.Path = meta.Hash, meta.Path
 			}
 		}
-		h.byFile[string(rev.GetFileId())] = head
-		if !rev.GetDeleted() {
-			h.blobs[string(rev.GetFileId())] = rev.GetBlobId()
+		h.byFile[string(rev.FileID)] = head
+		if !rev.IsDeleted {
+			h.blobs[string(rev.FileID)] = rev.BlobID
 		}
 	}
 }
@@ -98,8 +99,8 @@ func (u *RecoverVault) markMissingBlobs(ctx context.Context, remote []byte, foun
 			ids = append(ids, found.blobs[string(record.FileID)])
 		}
 	}
-	for start := 0; start < len(ids); start += syncprotocol.MaxBlobURLs {
-		end := min(start+syncprotocol.MaxBlobURLs, len(ids))
+	for start := 0; start < len(ids); start += transfer.MaxBlobLocations {
+		end := min(start+transfer.MaxBlobLocations, len(ids))
 		missing, err := u.readMissingBlobs(ctx, remote, ids[start:end])
 		if err != nil {
 			return err
@@ -117,8 +118,8 @@ func (u *RecoverVault) markMissingBlobs(ctx context.Context, remote []byte, foun
 
 func (u *RecoverVault) readMissingBlobs(ctx context.Context, remote []byte, ids [][]byte) (map[string]bool, error) {
 	missing := map[string]bool{}
-	downloads, err := u.deps.Blobs.GetBlobUrls(ctx, remote, ids)
-	if gone, isGone := errors.AsType[syncprotocol.BlobMissingError](err); isGone {
+	downloads, err := u.deps.Blobs.GetBlobLocations(ctx, remote, ids)
+	if gone, isGone := errors.AsType[transfer.LostBlobsError](err); isGone {
 		for _, id := range gone.IDs {
 			missing[string(id)] = true
 		}
@@ -128,8 +129,8 @@ func (u *RecoverVault) readMissingBlobs(ctx context.Context, remote []byte, ids 
 		return nil, fmt.Errorf("check the bodies of the files: %w", err)
 	}
 	for _, download := range downloads {
-		if !download.GetFound() {
-			missing[string(download.GetBlobId())] = true
+		if !download.IsFound {
+			missing[string(download.BlobID)] = true
 		}
 	}
 	return missing, nil

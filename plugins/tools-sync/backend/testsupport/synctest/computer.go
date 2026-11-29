@@ -275,7 +275,7 @@ func (c *Computer) LocalChangesDeps() localchanges.Deps {
 func (c *Computer) WireDeps() syncwire.Deps {
 	uploader := cloud.NewUploader(c.Cloud, c.Clock.Now)
 	wired := syncwire.Deps{
-		Deps: c.SyncDeps(), RevisionWriter: cloud.NewRevisions(c.Cloud), RevisionReader: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, BlobUploader: c.Cloud,
+		Deps: c.SyncDeps(), RevisionWriter: cloud.NewRevisions(c.Cloud), BlobUploader: c.Cloud,
 		BlobEncoder: blobseal.Cipher{}, Uploads: uploader, UploadEntries: c.State, DownloadBlobs: cloud.NewBlobs(c.Cloud), DownloadEntries: c.State,
 		Pending: c.State, Approvals: c.State, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Digests: digest.Sha256{},
 		Conflicts: conflict.New(conflict.Deps{Host: c.Host, Log: nil}), LazyHeavy: c.LazyHeavy,
@@ -313,10 +313,10 @@ func (c *Computer) JoinDeps() join.Deps {
 func (c *Computer) SyncDeps() syncvault.Deps {
 	catalogSide := cloud.NewCatalog(c.Cloud, c.Cloud)
 	return syncvault.Deps{
-		Catalog: c.Cloud, CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{},
-		Chain: c.Cloud, Revisions: c.Cloud, Blobs: c.Cloud, BlobDecoder: blobseal.Cipher{}, Crypto: c.Account, Identity: c.Account,
+		CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{},
+		Chain: c.Cloud, Revisions: c.Cloud, RevisionReader: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Blobs: c.Cloud, BlobDecoder: blobseal.Cipher{}, Crypto: c.Account, Identity: c.Account,
 		Host: c.Host, Notes: c.Notes, State: c.State, Progress: c.State, Health: c.NewHealth(), Clock: c.Clock, Random: rand.Reader, Subscriptions: c.getSubscriptions(), Shop: c.Cloud,
-		Pauses: c.State, Restore: syncvault.RestoreDeps{Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State},
+		Pauses: c.State, Restore: syncvault.RestoreDeps{Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud)},
 		Shares: c.Cloud, ShareStates: c.State, Box: c.Account, Vaults: c.Vaults, Folders: c.Folders, Forget: c.State, Cloud: catalogSide, Challenges: c.Sessions, Locker: c.State,
 	}
 }
@@ -373,15 +373,15 @@ func (c *Computer) DeleteDeps() deletions.Deps {
 
 func (c *Computer) PreviewDeps() preview.Deps {
 	return preview.Deps{
-		Heads: heads.New(heads.Deps{Catalog: c.Cloud, Chain: c.Cloud, Revisions: c.Cloud, Crypto: c.Account, Identity: c.Account}),
+		Heads: heads.New(heads.Deps{Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Crypto: c.Account, Identity: c.Account}),
 		Host:  c.Host,
 	}
 }
 
 func (c *Computer) RestoreDeps() restore.Deps {
 	return restore.Deps{
-		Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: c.Cloud, Chain: c.Cloud, Identity: c.Account, Revisions: c.Cloud,
-		Blobs: c.Cloud, Crypto: c.Account, Host: c.Host, State: c.State, Commit: commit.NewCommitRevisions(c.CommitDeps()),
+		Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud, Identity: c.Account, Revisions: cloud.NewRevisions(c.Cloud),
+		RevisionFormat: cloud.RevisionFormat{}, Blobs: cloud.NewBlobs(c.Cloud), Crypto: c.Account, Host: c.Host, State: c.State, Commit: commit.NewCommitRevisions(c.CommitDeps()),
 		Remove: commit.NewCommitRemovals(c.CommitDeps()), Clock: c.Clock,
 	}
 }
@@ -397,7 +397,7 @@ func (c *Computer) NewCloud(address string, refresh func(context.Context) error)
 
 func (c *Computer) RotateDeps() rotatevaultkeys.Deps {
 	return rotatevaultkeys.Deps{
-		Catalog: c.Cloud, Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host, State: c.State, Random: rand.Reader,
+		Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), Format: cloud.CatalogFormat{}, Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host, State: c.State, Random: rand.Reader,
 	}
 }
 

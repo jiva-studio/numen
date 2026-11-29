@@ -169,6 +169,12 @@ func (c *Cloud) CreatePortalSession(ctx context.Context) (string, error) {
 	return call(ctx, c, func() (string, error) { return c.subscription.CreatePortalSession(ctx) })
 }
 
+// GetRestoreID returns the ID of the verified restore, or nil before the first restore.
+func (c *Cloud) GetRestoreID(ctx context.Context) ([]byte, error) {
+	epoch, _, err := c.GetRestoreEpoch(ctx)
+	return epoch.GetId(), err
+}
+
 // GetRestoreEpoch returns the current restore epoch, nil before the first restore, and the key that signs epochs.
 func (c *Cloud) GetRestoreEpoch(ctx context.Context) (*syncv1.RestoreEpoch, []byte, error) {
 	var key []byte

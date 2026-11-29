@@ -203,7 +203,7 @@ type Heads interface {
 
 // Epochs is the restore epoch of the server.
 type Epochs interface {
-	GetRestoreEpoch(ctx context.Context) (*syncv1.RestoreEpoch, []byte, error)
+	GetRestoreID(ctx context.Context) ([]byte, error)
 }
 
 // Pins keeps the key that signs the restore epochs of each server, by the address of the server.

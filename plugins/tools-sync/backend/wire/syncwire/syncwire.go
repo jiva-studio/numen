@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
@@ -27,8 +26,6 @@ import (
 type Deps struct {
 	syncvault.Deps
 	RevisionWriter  ports.RevisionWriter
-	RevisionReader  ports.RevisionReader
-	RevisionFormat  note.RevisionFormat
 	BlobUploader    ports.BlobUploader
 	BlobEncoder     ports.BlobEncoder
 	Uploads         ports.Uploads
@@ -86,7 +83,7 @@ func NewSyncVaultReading(deps Deps, shares syncvault.SharesReader) *syncvault.Sy
 	}
 	recovery := restore.Deps{
 		Address: deps.Restore.Address, Epochs: deps.Restore.Epochs, Mirror: deps.Restore.Mirror,
-		Catalog: deps.Catalog, Chain: deps.Chain, Identity: deps.Identity, Revisions: deps.Revisions, Blobs: deps.Blobs, Crypto: deps.Crypto, Host: deps.Host,
+		Catalog: deps.Restore.Catalog, CatalogFormat: deps.Restore.CatalogFormat, Chain: deps.Chain, Identity: deps.Identity, Revisions: deps.RevisionReader, RevisionFormat: deps.RevisionFormat, Blobs: deps.Restore.BlobLocations, Crypto: deps.Crypto, Host: deps.Host,
 		State: deps.State, Commit: commit.NewCommitRevisions(commitDeps), Remove: commit.NewCommitRemovals(commitDeps), Clock: deps.Clock,
 	}
 	recoverAccount := restore.NewRecoverAccount(recovery)

@@ -194,3 +194,20 @@ func (b *Blobs) OpenBlob(ctx context.Context, vault, blob []byte, from int64) (i
 	}
 	return syncclient.GetBlobRange(ctx, b.cloud.storage, url, from)
 }
+
+func (b *Blobs) GetBlobLocations(ctx context.Context, vaultID []byte, ids [][]byte) ([]transfer.BlobLocation, error) {
+	downloads, err := b.cloud.GetBlobUrls(ctx, vaultID, ids)
+	if gone, isGone := errors.AsType[syncprotocol.BlobMissingError](err); isGone {
+		return nil, transfer.LostBlobsError{IDs: gone.IDs, Cause: err}
+	}
+	if err != nil {
+		return nil, err
+	}
+	locations := make([]transfer.BlobLocation, len(downloads))
+	for i, download := range downloads {
+		locations[i] = transfer.BlobLocation{
+			BlobID: download.GetBlobId(), IsFound: download.GetFound(), URL: download.GetUrl(), ExpiresAt: time.Unix(download.GetExpiresAt(), 0),
+		}
+	}
+	return locations, nil
+}

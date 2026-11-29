@@ -7,6 +7,7 @@ import (
 	"io"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
@@ -33,43 +34,47 @@ type Progress interface {
 
 // Deps are what a pass needs.
 type Deps struct {
-	Catalog       ports.Catalog
-	CatalogAccess ports.CatalogAccess
-	CatalogFormat vaultlink.CatalogFormat
-	Chain         ports.Chain
-	Revisions     ports.Revisions
-	Blobs         ports.BlobDownloader
-	BlobDecoder   ports.BlobDecoder
-	Crypto        ports.Crypto
-	Identity      ports.Identity
-	Host          ports.Host
-	Notes         ports.NoteHost
-	State         State
-	Progress      Progress
-	Health        ports.Health
-	Clock         ports.Clock
-	Random        io.Reader
-	Subscriptions ports.Subscriptions
-	Shop          ports.Shop
-	Pauses        ports.Pauses
-	Restore       RestoreDeps
-	Shares        ports.Shares
-	ShareStates   ports.ShareStates
-	Box           ports.Box
-	Vaults        ports.VaultList
-	Folders       ports.Folders
-	Forget        ports.Forgetter
-	Locker        ports.VaultLocker
-	Cloud         ports.CloudVaults
-	Challenges    ports.DeleteChallenges
+	CatalogAccess  ports.CatalogAccess
+	CatalogFormat  vaultlink.CatalogFormat
+	Chain          ports.Chain
+	Revisions      ports.Revisions
+	RevisionReader ports.RevisionReader
+	RevisionFormat note.RevisionFormat
+	Blobs          ports.BlobDownloader
+	BlobDecoder    ports.BlobDecoder
+	Crypto         ports.Crypto
+	Identity       ports.Identity
+	Host           ports.Host
+	Notes          ports.NoteHost
+	State          State
+	Progress       Progress
+	Health         ports.Health
+	Clock          ports.Clock
+	Random         io.Reader
+	Subscriptions  ports.Subscriptions
+	Shop           ports.Shop
+	Pauses         ports.Pauses
+	Restore        RestoreDeps
+	Shares         ports.Shares
+	ShareStates    ports.ShareStates
+	Box            ports.Box
+	Vaults         ports.VaultList
+	Folders        ports.Folders
+	Forget         ports.Forgetter
+	Locker         ports.VaultLocker
+	Cloud          ports.CloudVaults
+	Challenges     ports.DeleteChallenges
 }
 
 // RestoreDeps are where the recovery after a restored server reads the epoch and keeps the pinned key and the copies of
 // the logs. Address is the address of the server, the name its key is pinned under.
 type RestoreDeps struct {
-	Address string
-	Epochs  ports.Epochs
-	Mirror  ports.Mirror
+	Address       string
+	Epochs        ports.Epochs
+	Catalog       ports.CatalogReplay
+	CatalogFormat vaultlink.JournalFormat
+	BlobLocations ports.BlobLocations
+	Mirror        ports.Mirror
 }
 
 // Renamer gives the synced vault the name of its local vault, and reports whether it did.
