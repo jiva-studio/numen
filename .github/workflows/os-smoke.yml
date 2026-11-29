@@ -28,11 +28,13 @@ jobs:
         shell: powershell
         run: |
           New-Item -ItemType Directory -Force -Path out | Out-Null
-          $recording = Start-Process -FilePath ffmpeg -ArgumentList '-y','-f','gdigrab','-framerate','10','-t','8','-i','desktop','-pix_fmt','yuv420p','out\screen.mp4' -PassThru -WindowStyle Hidden
+          $recording = Start-Process -FilePath ffmpeg -ArgumentList '-y','-f','gdigrab','-framerate','10','-t','8','-i','desktop','-pix_fmt','yuv420p','out\screen.mp4' -PassThru -WindowStyle Hidden -RedirectStandardError out\ffmpeg.log
           Start-Process notepad
           Start-Sleep -Seconds 4
           Start-Process explorer.exe
           $recording.WaitForExit()
+          "ffmpeg exit code: $($recording.ExitCode)"
+          Get-Content out\ffmpeg.log -Tail 15
           Get-Item out\screen.mp4 | Select-Object Name, Length
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
