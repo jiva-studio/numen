@@ -542,7 +542,6 @@ describe('the Search page of the shell settings', () => {
     const rerankingRows = wrapper.findAllComponents(ConnectionRows)
     expect(rerankingRows.map((one) => one.props('setting').title)).toStrictEqual(['Reranking'])
     expect(wrapper.findAllComponents(SettingRow).map((one) => one.props('name'))).toStrictEqual([
-      'Reranking',
       ...SEARCH_NAMES,
     ])
   })

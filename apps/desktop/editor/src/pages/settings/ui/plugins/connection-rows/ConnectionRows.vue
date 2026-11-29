@@ -21,19 +21,19 @@
  * row that is not complete changes nothing meanwhile.
  */
 import { computed, nextTick, useTemplateRef } from 'vue'
-import { Button, ConfirmDialog, runInBackground } from '@numen/ui'
-import { PluginSettingsCard } from '@numen/plugin-manager'
+import { Button, CardActions, ConfirmDialog, IslandCard, Switch, runInBackground } from '@numen/ui'
 import { getRowKey, readRows, type StoredRow } from '@/entities/connection'
 import type { PluginSettingInfo } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
 import type { InstallationConnections } from '../../../types'
 import { WORDS as words } from '../../../words'
 import ConnectionRowEditor from './ConnectionRowEditor.vue'
-import ConnectionRowsHeader from './ConnectionRowsHeader.vue'
+import SettingRow from '../../setting-row/SettingRow.vue'
 import { useConnectionEntries } from '../../../model/useConnectionEntries'
 import { INDEXING_OPERATION, useIndexQuestion } from '../../../model/useIndexQuestion'
 import { useRowDrafts } from '../../../model/useRowDrafts'
 import { useRowOrder } from '../../../model/useRowOrder'
+import { getAddActions } from '../../../model/getAddActions'
 import { useAutomaticRows } from '../../../model/useAutomaticRows'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -131,17 +131,28 @@ function isIndexChange(rows: readonly StoredRow[]): boolean {
 
 <template>
   <section class="connection-rows">
-    <PluginSettingsCard>
-      <ConnectionRowsHeader
-        :at="setting.key"
-        :name="setting.title"
-        :can-add="stored.length > 0 && (!isSingle || isAutomatic)"
-        :is-add-disabled="drafts.length >= limit"
-        :is-discover-shown="setting.discover === true"
-        :is-discovering="isDiscovering === true"
-        @add="onAdd"
-        @discover="(isOn) => emit('discover', isOn)"
-      />
+    <IslandCard :title="setting.title">
+      <template v-if="stored.length > 0 && (!isSingle || isAutomatic)" #aside>
+        <CardActions
+          :items="getAddActions(drafts.length >= limit)"
+          :more-label="words.moreActions"
+          @choose="onAdd"
+        />
+      </template>
+
+      <SettingRow
+        v-if="setting.discover === true"
+        v-slot="{ labelledBy }"
+        :at="`${setting.key}-discover`"
+        :name="words.connectionRowsDiscover"
+        detail=""
+      >
+        <Switch
+          :model-value="isDiscovering === true"
+          :aria-labelledby="labelledBy"
+          @update:model-value="(isOn) => emit('discover', isOn)"
+        />
+      </SettingRow>
 
       <div v-if="stored.length === 0" class="connection-rows__empty">
         <p class="connection-rows__note">{{ words.connectionRowsNone }}</p>
@@ -182,7 +193,7 @@ function isIndexChange(rows: readonly StoredRow[]): boolean {
           @grip-key="(event) => onGripKey(row.key, event)"
         />
       </ul>
-    </PluginSettingsCard>
+    </IslandCard>
 
     <p class="sr-only" role="status" aria-live="assertive">{{ announcement }}</p>
 

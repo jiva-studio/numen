@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * The card of the connections page: a row for each connection and the Add button below them.
+ * The group of the connections page: a row for each connection, and the Add button in the group header.
  */
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { Plus } from '@lucide/vue'
+import { CardActions, IslandCard, type CardActionItem } from '@numen/ui'
 import type { ConnectionInfo, ConnectionTypeInfo } from '@/entities/connection'
 import { WORDS as words } from '../../words'
 import ConnectionRow from './ConnectionRow.vue'
@@ -23,8 +24,18 @@ const emit = defineEmits<{
 defineExpose({ focusAdd, focusRow })
 
 /* --------------------------------- State ---------------------------------- */
-const addButton = useTemplateRef<HTMLButtonElement>('addButton')
+const group = useTemplateRef<InstanceType<typeof IslandCard>>('group')
 const list = useTemplateRef<HTMLElement>('list')
+const actions = computed<readonly CardActionItem[]>(() => [
+  {
+    id: 'add',
+    label: words.connectionAdd,
+    icon: Plus,
+    isDisabled: !props.hasType,
+    isPrimary: true,
+    isLabelKept: true,
+  },
+])
 
 /* -------------------------------- Handlers -------------------------------- */
 function onAdd(): void {
@@ -36,19 +47,28 @@ function getType(connection: ConnectionInfo): ConnectionTypeInfo | undefined {
   return props.types.find((one) => one.id === connection.typeId)
 }
 
+function getAddButton(): HTMLElement | null {
+  const element: unknown = group.value?.$el
+  if (!(element instanceof HTMLElement)) return null
+  return element.querySelector<HTMLElement>(`header button[aria-label="${words.connectionAdd}"]`)
+}
+
 function focusAdd(): void {
-  addButton.value?.focus()
+  getAddButton()?.focus()
 }
 
 function focusRow(at: number): void {
   const rows = Array.from(list.value?.children ?? [])
-  const element = rows[at] ?? rows[at - 1] ?? addButton.value
+  const element = rows[at] ?? rows[at - 1] ?? getAddButton()
   if (element instanceof HTMLElement) element.focus()
 }
 </script>
 
 <template>
-  <div class="settings-card connection-list">
+  <IslandCard ref="group" :title="words.connections">
+    <template #aside>
+      <CardActions :items="actions" :more-label="words.moreActions" @choose="onAdd" />
+    </template>
     <div ref="list" role="list" class="connection-list__rows">
       <ConnectionRow
         v-for="connection in connections"
@@ -58,71 +78,13 @@ function focusRow(at: number): void {
         @edit="(opener) => emit('edit', connection, opener)"
       />
     </div>
-    <button
-      ref="addButton"
-      type="button"
-      class="connection-list__add"
-      :disabled="!hasType"
-      @click="onAdd"
-    >
-      <Plus class="connection-list__add-glyph" :size="20" :stroke-width="1.75" aria-hidden="true" />
-      {{ words.connectionAdd }}
-    </button>
-  </div>
+  </IslandCard>
 </template>
 
 <style scoped>
-.connection-list {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-}
-
 .connection-list__rows {
   display: flex;
   flex-direction: column;
-}
-
-.connection-list__add {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-block-size: var(--settings-row-min);
-  padding: var(--settings-row-pad) var(--settings-card-pad);
-  border: none;
-  background: none;
-  color: var(--numen-ink);
-  font-family: inherit;
-  font-size: var(--numen-text-2);
-  font-weight: 500;
-  text-align: start;
-  cursor: pointer;
-  transition: background-color var(--numen-motion-hover) ease;
-}
-
-.connection-list__rows:not(:empty) + .connection-list__add {
-  border-block-start: var(--numen-stroke) solid var(--numen-rule);
-}
-
-.connection-list__add:hover:not(:disabled) {
-  background-color: var(--settings-hover-bg);
-}
-
-.connection-list__add:focus-visible {
-  outline: var(--numen-stroke) solid var(--numen-accent);
-  outline-offset: calc(-1 * var(--numen-stroke));
-}
-
-.connection-list__add:disabled {
-  color: var(--numen-hushed);
-  cursor: default;
-}
-
-.connection-list__add-glyph {
-  flex: none;
-  color: var(--numen-hushed);
+  margin: calc(-1 * var(--numen-card-inset)) calc(-1 * var(--numen-card-pad));
 }
 </style>
