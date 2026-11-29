@@ -138,6 +138,7 @@ func serve(o options) error {
 	if o.guestOS == "windows" {
 		guest = WindowsGuest{RunnerDir: o.runnerDir, Home: o.guestHome, User: o.sshUser}
 	}
+	jobs, stopJobs := context.WithCancel(context.Background())
 	scaler := &Scaler{
 		Client: client, ScaleSetID: set.ID, MaxRunners: o.maxRunners,
 		Image: o.image, ImagePrefix: o.imagePrefix,
@@ -145,12 +146,14 @@ func serve(o options) error {
 		Guest:         guest,
 		RunnerTimeout: o.runnerTimeout,
 		Logger:        logger,
+		Jobs:          jobs,
+		StopJobs:      stopJobs,
 		active:        map[string]Instance{},
 	}
 	if err := scaler.Backend.DestroyLeftovers(ctx, "numen-job-"); err != nil {
 		return fmt.Errorf("remove the leftovers of an earlier run: %w", err)
 	}
-	defer scaler.Shutdown(ctx)
+	defer scaler.Shutdown()
 
 	l, err := listener.New(session, listener.Config{ScaleSetID: set.ID, MaxRunners: o.maxRunners, Logger: logger})
 	if err != nil {

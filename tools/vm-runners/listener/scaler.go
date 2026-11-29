@@ -22,6 +22,8 @@ type Scaler struct {
 	Guest         Guest
 	RunnerTimeout time.Duration
 	Logger        *slog.Logger
+	Jobs          context.Context
+	StopJobs      context.CancelFunc
 
 	mutex  sync.Mutex
 	active map[string]Instance
@@ -38,7 +40,7 @@ func (s *Scaler) HandleJobStarted(context.Context, *scaleset.JobStarted) error {
 
 func (s *Scaler) HandleJobCompleted(context.Context, *scaleset.JobCompleted) error { return nil }
 
-func (s *Scaler) HandleDesiredRunnerCount(ctx context.Context, count int) (int, error) {
+func (s *Scaler) HandleDesiredRunnerCount(_ context.Context, count int) (int, error) {
 	s.mutex.Lock()
 	running := len(s.active)
 	s.mutex.Unlock()
@@ -50,7 +52,7 @@ func (s *Scaler) HandleDesiredRunnerCount(ctx context.Context, count int) (int, 
 		s.group.Add(1)
 		go func() {
 			defer s.group.Done()
-			s.runJob(context.WithoutCancel(ctx), name)
+			s.runJob(s.Jobs, name)
 		}()
 	}
 	s.mutex.Lock()
@@ -103,7 +105,8 @@ func (s *Scaler) runJob(ctx context.Context, name string) {
 	logger.Info("runner ended")
 }
 
-func (s *Scaler) Shutdown(ctx context.Context) {
+func (s *Scaler) Shutdown() {
+	s.StopJobs()
 	s.group.Wait()
 }
 

@@ -268,7 +268,7 @@ jobs:
   acceptance-live:
     name: Acceptance / Live / ${{ matrix.os }}
     needs: [build-macos, build-windows]
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.environments == 'live' }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.environments == 'live' }}
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
