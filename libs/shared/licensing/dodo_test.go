@@ -298,7 +298,7 @@ func TestDodoActivateValidatesInputsAndResponseEdgeCases(t *testing.T) {
 		if !errors.Is(err, licensing.ErrProviderUnavailable) {
 			t.Fatalf("Activate(bad json) error = %v, want ErrProviderUnavailable", err)
 		}
-		if _, ok := errors.AsType[*json.SyntaxError](err); !ok {
+		if syntaxErr, ok := errors.AsType[*json.SyntaxError](err); !ok || syntaxErr == nil {
 			t.Fatalf("Activate(bad json) error = %v, want wrapped *json.SyntaxError", err)
 		}
 	})
@@ -362,7 +362,7 @@ func TestDodoActivateValidatesInputsAndResponseEdgeCases(t *testing.T) {
 		if !errors.Is(err, licensing.ErrProviderUnavailable) {
 			t.Fatalf("Activate(bad expires_at) error = %v, want ErrProviderUnavailable", err)
 		}
-		if _, ok := errors.AsType[*time.ParseError](err); !ok {
+		if parseErr, ok := errors.AsType[*time.ParseError](err); !ok || parseErr == nil {
 			t.Fatalf("Activate(bad expires_at) error = %v, want wrapped *time.ParseError", err)
 		}
 	})
@@ -444,7 +444,7 @@ func TestDodoValidateHandlesErrorsAndEdgeCases(t *testing.T) {
 	if !errors.Is(err, licensing.ErrProviderUnavailable) {
 		t.Fatalf("Validate(bad json) = %v, want ErrProviderUnavailable", err)
 	}
-	if _, ok := errors.AsType[*json.SyntaxError](err); !ok {
+	if syntaxErr, ok := errors.AsType[*json.SyntaxError](err); !ok || syntaxErr == nil {
 		t.Fatalf("Validate(bad json) = %v, want wrapped *json.SyntaxError", err)
 	}
 
@@ -457,7 +457,7 @@ func TestDodoValidateHandlesErrorsAndEdgeCases(t *testing.T) {
 	if !errors.Is(err, licensing.ErrProviderUnavailable) {
 		t.Fatalf("Validate(bad expires_at) = %v, want ErrProviderUnavailable", err)
 	}
-	if _, ok := errors.AsType[*time.ParseError](err); !ok {
+	if parseErr, ok := errors.AsType[*time.ParseError](err); !ok || parseErr == nil {
 		t.Fatalf("Validate(bad expires_at) = %v, want wrapped *time.ParseError", err)
 	}
 }

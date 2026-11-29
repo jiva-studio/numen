@@ -2,6 +2,7 @@ package cloud_test
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"io"
 	"net/http"
@@ -9,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
@@ -18,24 +19,56 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 )
 
-type fakeWatchHandler struct {
-	syncv1connect.UnimplementedWatchServiceHandler
-	fn func(context.Context, *connect.ServerStream[syncv1.WatchChangesResponse]) error
+type watchStreamWriter struct {
+	w       http.ResponseWriter
+	flusher http.Flusher
 }
 
-func (h fakeWatchHandler) WatchChanges(
-	ctx context.Context,
-	_ *connect.Request[syncv1.WatchChangesRequest],
-	stream *connect.ServerStream[syncv1.WatchChangesResponse],
-) error {
-	return h.fn(ctx, stream)
+func (s *watchStreamWriter) send(msg *syncv1.WatchChangesResponse) error {
+	payload, err := proto.Marshal(msg)
+	if err != nil {
+		return err
+	}
+	return s.writeFrame(0x00, payload)
 }
 
-func newFakeWatchCloud(t *testing.T, fn func(context.Context, *connect.ServerStream[syncv1.WatchChangesResponse]) error) *cloud.Cloud {
+func (s *watchStreamWriter) end(errJSON string) error {
+	if errJSON == "" {
+		return s.writeFrame(0x02, []byte("{}"))
+	}
+	return s.writeFrame(0x02, []byte(errJSON))
+}
+
+func (s *watchStreamWriter) writeFrame(flags byte, payload []byte) error {
+	var header [5]byte
+	header[0] = flags
+	binary.BigEndian.PutUint32(header[1:], uint32(len(payload)))
+	if _, err := s.w.Write(header[:]); err != nil {
+		return err
+	}
+	if _, err := s.w.Write(payload); err != nil {
+		return err
+	}
+	if s.flusher != nil {
+		s.flusher.Flush()
+	}
+	return nil
+}
+
+func newFakeWatchCloud(t *testing.T, fn func(context.Context, *watchStreamWriter) string) *cloud.Cloud {
 	t.Helper()
 	mux := http.NewServeMux()
-	path, handler := syncv1connect.NewWatchServiceHandler(fakeWatchHandler{fn: fn})
-	mux.Handle(path, handler)
+	mux.HandleFunc(syncv1connect.WatchServiceWatchChangesProcedure, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/connect+proto")
+		w.Header().Set("Connect-Protocol-Version", "1")
+		w.WriteHeader(http.StatusOK)
+		flusher, _ := w.(http.Flusher)
+		sw := &watchStreamWriter{w: w, flusher: flusher}
+		errJSON := fn(r.Context(), sw)
+		if endErr := sw.end(errJSON); endErr != nil {
+			return
+		}
+	})
 	served := httptest.NewServer(mux)
 	t.Cleanup(served.Close)
 	return cloud.New(cloud.Config{
@@ -48,8 +81,8 @@ func newFakeWatchCloud(t *testing.T, fn func(context.Context, *connect.ServerStr
 }
 
 func TestWatch_ReturnsErrorWhenOpenFails(t *testing.T) {
-	c := newFakeWatchCloud(t, func(context.Context, *connect.ServerStream[syncv1.WatchChangesResponse]) error {
-		return connect.NewError(connect.CodeUnavailable, errors.New("unavailable"))
+	c := newFakeWatchCloud(t, func(context.Context, *watchStreamWriter) string {
+		return `{"error":{"code":"unavailable","message":"unavailable"}}`
 	})
 	w, err := c.Watch(t.Context())
 	if err == nil {
@@ -61,7 +94,7 @@ func TestWatch_ReturnsErrorWhenOpenFails(t *testing.T) {
 }
 
 func TestWatch_ForwardsHeartbeatsAndHintsAndSkipsUnknownOrEmptyVault(t *testing.T) {
-	c := newFakeWatchCloud(t, func(_ context.Context, stream *connect.ServerStream[syncv1.WatchChangesResponse]) error {
+	c := newFakeWatchCloud(t, func(_ context.Context, stream *watchStreamWriter) string {
 		msgs := []*syncv1.WatchChangesResponse{
 			{Event: &syncv1.WatchChangesResponse_Started{Started: &syncv1.Started{HeartbeatSeconds: 15}}},
 			{},
@@ -70,11 +103,11 @@ func TestWatch_ForwardsHeartbeatsAndHintsAndSkipsUnknownOrEmptyVault(t *testing.
 			{Event: &syncv1.WatchChangesResponse_Hint{Hint: &syncv1.ChangeHint{VaultId: []byte{0xab}, Seq: 7}}},
 		}
 		for _, m := range msgs {
-			if err := stream.Send(m); err != nil {
-				return err
+			if err := stream.send(m); err != nil {
+				return ""
 			}
 		}
-		return nil
+		return ""
 	})
 
 	w, err := c.Watch(t.Context())
@@ -113,13 +146,13 @@ func TestWatch_ForwardsHeartbeatsAndHintsAndSkipsUnknownOrEmptyVault(t *testing.
 }
 
 func TestWatch_PropagatesStreamErrorAndEndsStream(t *testing.T) {
-	c := newFakeWatchCloud(t, func(_ context.Context, stream *connect.ServerStream[syncv1.WatchChangesResponse]) error {
-		if err := stream.Send(&syncv1.WatchChangesResponse{
+	c := newFakeWatchCloud(t, func(_ context.Context, stream *watchStreamWriter) string {
+		if err := stream.send(&syncv1.WatchChangesResponse{
 			Event: &syncv1.WatchChangesResponse_Started{Started: &syncv1.Started{HeartbeatSeconds: 10}},
 		}); err != nil {
-			return err
+			return ""
 		}
-		return connect.NewError(connect.CodeInternal, errors.New("stream broke"))
+		return `{"error":{"code":"internal","message":"stream broke"}}`
 	})
 
 	w, err := c.Watch(t.Context())
@@ -144,14 +177,14 @@ func TestWatch_PropagatesStreamErrorAndEndsStream(t *testing.T) {
 }
 
 func TestWatch_ReceiveReturnsCanceledContextWhileBlockedAndBeforeSelect(t *testing.T) {
-	c := newFakeWatchCloud(t, func(ctx context.Context, stream *connect.ServerStream[syncv1.WatchChangesResponse]) error {
-		if err := stream.Send(&syncv1.WatchChangesResponse{
+	c := newFakeWatchCloud(t, func(ctx context.Context, stream *watchStreamWriter) string {
+		if err := stream.send(&syncv1.WatchChangesResponse{
 			Event: &syncv1.WatchChangesResponse_Started{Started: &syncv1.Started{HeartbeatSeconds: 10}},
 		}); err != nil {
-			return err
+			return ""
 		}
 		<-ctx.Done()
-		return nil
+		return ""
 	})
 
 	w, err := c.Watch(t.Context())
@@ -171,31 +204,30 @@ func TestWatch_ReceiveReturnsCanceledContextWhileBlockedAndBeforeSelect(t *testi
 		t.Fatalf("pre-canceled Receive = (%+v, %v), want (zero, context.Canceled)", ev, err)
 	}
 
-	blockedCtx, cancelBlocked := context.WithCancel(t.Context())
-	go func() {
-		time.Sleep(20 * time.Millisecond)
-		cancelBlocked()
-	}()
+	blockedCtx, cancelBlocked := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancelBlocked()
 	ev, err = w.Receive(blockedCtx)
-	if !errors.Is(err, context.Canceled) || ev != (ports.HintEvent{}) {
-		t.Fatalf("blocked Receive = (%+v, %v), want (zero, context.Canceled)", ev, err)
+	if !errors.Is(err, context.DeadlineExceeded) || ev != (ports.HintEvent{}) {
+		t.Fatalf("blocked Receive = (%+v, %v), want (zero, context.DeadlineExceeded)", ev, err)
 	}
 }
 
 func TestWatch_ReceivePreCanceledWinsOverReadyEvent(t *testing.T) {
-	c := newFakeWatchCloud(t, func(ctx context.Context, stream *connect.ServerStream[syncv1.WatchChangesResponse]) error {
-		if err := stream.Send(&syncv1.WatchChangesResponse{
+	sent := make(chan struct{})
+	c := newFakeWatchCloud(t, func(ctx context.Context, stream *watchStreamWriter) string {
+		if err := stream.send(&syncv1.WatchChangesResponse{
 			Event: &syncv1.WatchChangesResponse_Started{Started: &syncv1.Started{HeartbeatSeconds: 10}},
 		}); err != nil {
-			return err
+			return ""
 		}
-		if err := stream.Send(&syncv1.WatchChangesResponse{
+		if err := stream.send(&syncv1.WatchChangesResponse{
 			Event: &syncv1.WatchChangesResponse_Hint{Hint: &syncv1.ChangeHint{VaultId: []byte{0x01}, Seq: 1}},
 		}); err != nil {
-			return err
+			return ""
 		}
+		close(sent)
 		<-ctx.Done()
-		return nil
+		return ""
 	})
 
 	w, err := c.Watch(t.Context())
@@ -208,7 +240,7 @@ func TestWatch_ReceivePreCanceledWinsOverReadyEvent(t *testing.T) {
 		}
 	})
 
-	time.Sleep(20 * time.Millisecond)
+	<-sent
 	preCanceled, cancelPre := context.WithCancel(t.Context())
 	cancelPre()
 	for range 20 {
@@ -220,14 +252,14 @@ func TestWatch_ReceivePreCanceledWinsOverReadyEvent(t *testing.T) {
 }
 
 func TestWatch_CloseStopsReaderAndMakesReceiveReturnEOF(t *testing.T) {
-	c := newFakeWatchCloud(t, func(ctx context.Context, stream *connect.ServerStream[syncv1.WatchChangesResponse]) error {
-		if err := stream.Send(&syncv1.WatchChangesResponse{
+	c := newFakeWatchCloud(t, func(ctx context.Context, stream *watchStreamWriter) string {
+		if err := stream.send(&syncv1.WatchChangesResponse{
 			Event: &syncv1.WatchChangesResponse_Started{Started: &syncv1.Started{HeartbeatSeconds: 10}},
 		}); err != nil {
-			return err
+			return ""
 		}
 		<-ctx.Done()
-		return nil
+		return ""
 	})
 
 	w, err := c.Watch(t.Context())

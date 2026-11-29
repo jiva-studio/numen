@@ -72,9 +72,12 @@ func TestCleanDeviceName_ShortensAndNeverEmpty(t *testing.T) {
 	if got := share.CleanDeviceName(exact); got != exact {
 		t.Errorf("len(name) = %d, want 120", len(got))
 	}
-	exactInvalidUTF8 := strings.Repeat("a", 119) + "\xff"
-	if got := share.CleanDeviceName(exactInvalidUTF8); got != exactInvalidUTF8 {
-		t.Errorf("120-byte name was rewritten to %q, want unchanged", got)
+	exactUTF8 := strings.Repeat("é", 60)
+	if got := share.CleanDeviceName(exactUTF8); got != exactUTF8 {
+		t.Errorf("120-byte UTF-8 name = %q, want unchanged", got)
+	}
+	if got := share.CleanDeviceName(strings.Repeat("é", 61)); len(got) != 120 {
+		t.Errorf("trimmed UTF-8 name has %d bytes, want 120", len(got))
 	}
 	if got := share.CleanDeviceName(strings.Repeat("a", 500)); len(got) != 120 {
 		t.Errorf("name has %d bytes, want 120", len(got))

@@ -114,7 +114,7 @@ func TestSendJSONReturnsErrorsOnEncodeRequestTransportAndBodyFailures(t *testing
 		if code != 0 || raw != nil {
 			t.Fatalf("sendJSON() = (%d, %v), want (0, nil)", code, raw)
 		}
-		if _, ok := errors.AsType[*json.UnsupportedTypeError](err); !ok {
+		if typeErr, ok := errors.AsType[*json.UnsupportedTypeError](err); !ok || typeErr == nil {
 			t.Fatalf("sendJSON() error = %v, want wrapped *json.UnsupportedTypeError", err)
 		}
 	})
@@ -134,7 +134,7 @@ func TestSendJSONReturnsErrorsOnEncodeRequestTransportAndBodyFailures(t *testing
 		if !errors.Is(err, ErrInvalidArgument) {
 			t.Fatalf("sendJSON() error = %v, want ErrInvalidArgument", err)
 		}
-		if _, ok := errors.AsType[*url.Error](err); !ok {
+		if urlErr, ok := errors.AsType[*url.Error](err); !ok || urlErr == nil {
 			t.Fatalf("sendJSON() error = %v, want wrapped *url.Error", err)
 		}
 	})

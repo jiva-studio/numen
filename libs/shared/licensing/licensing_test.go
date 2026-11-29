@@ -74,7 +74,7 @@ func TestSelectErrorPicksMostSpecificFailure(t *testing.T) {
 	}
 	firstNotFound := fmt.Errorf("first: %w", licensing.ErrLicenseNotFound)
 	secondNotFound := fmt.Errorf("second: %w", licensing.ErrLicenseNotFound)
-	if got := licensing.SelectError([]error{firstNotFound, secondNotFound}); got != firstNotFound {
+	if got := licensing.SelectError([]error{firstNotFound, secondNotFound}); !errors.Is(got, firstNotFound) {
 		t.Fatalf("SelectError([first, second]) = %v, want first error %v", got, firstNotFound)
 	}
 	if got := licensing.SelectError(nil); got != nil {
