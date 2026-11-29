@@ -1,5 +1,9 @@
 # vm-runners
 
+GitHub Actions self-hosted runners in virtual machines on a Mac host. macOS guests run in Tart under runscaler; Windows and Linux guests run in Parallels under the listener in `listener/`. Every job gets a fresh clone of a golden image, and the clone is deleted after the job.
+
+## macOS guests (Tart)
+
 GitHub Actions self-hosted runners in Tart virtual machines on a Mac host. [runscaler](https://github.com/ysya/runscaler) registers a runner scale set, starts one fresh Tart clone of the image `numen-macos-26` for each job and deletes the clone after the job.
 
 | Path | Contents |
@@ -33,3 +37,36 @@ When GitHub retires the runner version in the image, jobs stop being picked up. 
 ```
 
 The service is the LaunchAgent `io.github.ysya.runner`. Restart it with `launchctl kickstart -k gui/$(id -u)/io.github.ysya.runner`.
+
+## Parallels guests (Windows and Linux)
+
+Needs Parallels Desktop Pro (the `prlctl` command line) on the host, and a key pair: the public key goes into the images, the private key stays with the listener. A guest is reached over SSH on the shared network of Parallels, so Parallels Tools are not needed for that.
+
+| Path | Contents |
+| --- | --- |
+| `images/windows/build.sh` | Installs Windows 11 ARM64 unattended from an iso, with a local user `admin`, automatic sign-in and OpenSSH |
+| `images/windows/Autounattend.template.xml` | The answer file of that install; the public key is put in at build time |
+| `images/windows/provision.ps1` | Installs Node.js, Git, the agent command line tools, yt-dlp, ffmpeg, the Playwright browsers and the runner |
+| `images/linux/provision.sh` | The same for Ubuntu, Debian, Fedora and Arch; the package names are in `packages/` |
+| `listener/` | The scale set listener (Go) |
+
+The Windows iso comes from Microsoft. A Windows that is not activated is enough for the tests.
+
+### Build a golden image
+
+1. Windows: `images/windows/build.sh <iso> <public key file> numen-windows-11-base`. Linux: boot a cloud image of the distribution and open it over SSH with the same key.
+2. Copy `provision.ps1` or `provision.sh` into the guest and run it with `NODE_VERSION` (from `.node-version`), `PLAYWRIGHT_VERSION` (from `package-lock.json`), `RUNNER_VERSION` and `RUNNER_SHA256` (from the runner release) in the environment.
+3. Shut the guest down from inside (`shutdown /s /t 0`, `systemctl poweroff`). A guest stopped with `prlctl stop --kill` right after its first boot loses what it had not written yet.
+4. Name the machine `numen-<system>-<version>-golden-<date>`. The listener clones the last name that starts with the prefix it is given, so a new image takes over when it is added, and the old one stays as the way back.
+
+Do not delete a machine with `prlctl delete` when its disk image lives outside the machine folder and another machine uses it: the command deletes the image. Use `prlctl unregister`.
+
+### Install the listener
+
+Build `listener/` with Go 1.27.3 or later (it is a module of its own, outside `go.work`) and put the binary at `~/.local/bin/numen-vm-listener`. Copy `listener/md.numen.vm-listener.plist.example` to `~/Library/LaunchAgents/md.numen.vm-listener.windows.plist`, fill in the organization, the runner group, the GitHub App client id and installation id, and the paths of the keys, then:
+
+```sh
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/md.numen.vm-listener.windows.plist
+```
+
+The listener registers the scale set named by `-name` (and reuses it after a restart), takes the jobs that ask for its label, clones the golden machine for each, starts the runner in the signed-in session of the guest, and deletes the clone when the runner ends. After a hard stop GitHub keeps the old session for a short time, and the listener waits for it. Run one listener per system, each with its own `-name`, `-image-prefix` and `-guest-os`.
