@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"testing"
 
@@ -173,16 +174,83 @@ func TestMoveCheckedFile_RefusesAnInvalidPath(t *testing.T) {
 	}
 }
 
+func TestMoveCheckedFile_RefusesAnAliasOfAFolder(t *testing.T) {
+	t.Parallel()
+	for _, example := range []struct{ original, alias string }{
+		{"Food", "food"},
+		{"Food/Drinks", "food/Drinks"},
+		{"Café", "Cafe\u0301"},
+	} {
+		t.Run(example.alias, func(t *testing.T) { checkFolderAlias(t, example.original, example.alias) })
+	}
+}
+
+func checkFolderAlias(t *testing.T, original, alias string) {
+	t.Helper()
+	const name = "List.md"
+	const content = "milk"
+	c := openChangeFixture(t, map[string]string{pathpkg.Join(original, name): content})
+	readers := vaultreader.Readers{}
+	reader, err := readers.Open(c.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var path string
+	if err := reader.WalkFiles(t.Context(), func(stat domain.FileStat) error {
+		path = stat.Path
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if path == "" {
+		t.Fatal("note missing from vault walk")
+	}
+	folder := pathpkg.Dir(path)
+	if folder == alias {
+		alias = original
+	}
+	aliasPath := filepath.Join(c.vault.Path, filepath.FromSlash(pathpkg.Join(alias, name)))
+	if _, err := os.Stat(aliasPath); errors.Is(err, fs.ErrNotExist) {
+		t.Skip("the filesystem distinguishes these spellings")
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil, nil), readers)
+
+	count, err := move.Execute(t.Context(), c.vault, alias, "Meals", nil)
+
+	if count != 0 || !errors.Is(err, edit.ErrNotANote) {
+		t.Errorf("move returned count %d and error %v, want no move and ErrNotANote", count, err)
+	}
+	if got := c.read(t, path); got != content {
+		t.Errorf("original note = %q, want %q", got, content)
+	}
+	if _, err := os.Stat(filepath.Join(c.vault.Path, "Meals")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("stat of the destination folder = %v, want no folder", err)
+	}
+	found, err := c.db.Sources().GetSourcesUnder(t.Context(), c.vault.ID, folder)
+	if err != nil || len(found) != 1 || found[0].Path != path {
+		t.Errorf("indexed files at the source = %v, %v, want the original path", found, err)
+	}
+}
+
 func TestMoveCheckedFile_MovesAnEmptyFolder(t *testing.T) {
 	t.Parallel()
+	for _, from := range []string{"Food", "./Food/Drinks/"} {
+		t.Run(from, func(t *testing.T) { checkEmptyFolderMove(t, from) })
+	}
+}
+
+func checkEmptyFolderMove(t *testing.T, source string) {
+	t.Helper()
 	c := openChangeFixture(t, nil)
-	from := filepath.Join(c.vault.Path, "Food")
-	if err := os.Mkdir(from, 0o755); err != nil {
+	from := filepath.Join(c.vault.Path, filepath.FromSlash(pathpkg.Clean(source)))
+	if err := os.MkdirAll(from, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Sources(), nil, nil), vaultreader.Readers{})
 
-	count, err := move.Execute(t.Context(), c.vault, "Food", "Meals", nil)
+	count, err := move.Execute(t.Context(), c.vault, source, "Meals", nil)
 
 	if err != nil || count != 0 {
 		t.Fatalf("move returned count %d and error %v, want empty folder moved", count, err)

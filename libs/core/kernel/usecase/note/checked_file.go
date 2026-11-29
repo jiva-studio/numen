@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	pathpkg "path"
+	"slices"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -64,11 +65,32 @@ func countFiles(ctx context.Context, reader vaultport.VaultReader, path string, 
 	if errors.Is(statErr, edit.ErrNotExist) {
 		return 0, fmt.Errorf("%s: %w", path, edit.ErrNotExist)
 	}
-	_, err = reader.List(ctx, path)
+	return 0, checkEmptyFolder(ctx, reader, path, statErr)
+}
+
+func checkEmptyFolder(ctx context.Context, reader vaultport.VaultReader, path string, statErr error) error {
+	_, err := reader.List(ctx, path)
 	if errors.Is(err, edit.ErrNotExist) {
-		return 0, statErr
+		return statErr
 	}
-	return 0, err
+	if err != nil {
+		return err
+	}
+
+	folder := pathpkg.Clean(path)
+	for folder != "" {
+		dir, name := pathpkg.Split(folder)
+		dir = strings.TrimSuffix(dir, "/")
+		entries, err := reader.List(ctx, dir)
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(entries, func(entry domain.Entry) bool { return entry.IsFolder && entry.Name == name }) {
+			return statErr
+		}
+		folder = dir
+	}
+	return nil
 }
 
 func hashFile(ctx context.Context, reader vaultport.VaultReader, path string) (_ string, err error) {
