@@ -13,7 +13,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -33,6 +32,7 @@ const (
 // Deps are what the use case needs.
 type Deps struct {
 	Blobs   ports.BlobReader
+	Cipher  ports.BlobDecoder
 	Entries ports.DownloadEntries
 	Records ports.Records
 	Host    ports.Host
@@ -204,7 +204,7 @@ func (r *run) stageWhole(ctx context.Context) error {
 	if sum := sha256.Sum256(blob); !bytes.Equal(sum[:], r.in.BlobHash) {
 		return ErrIntegrity
 	}
-	plain, err := blobcipher.Open(r.in.Key, [16]byte(r.in.FileID), blob)
+	plain, err := r.deps.Cipher.Open(r.in.Key, [16]byte(r.in.FileID), blob)
 	if err != nil || note.Hash(plain) != r.in.Hash {
 		return ErrIntegrity
 	}

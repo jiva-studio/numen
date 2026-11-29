@@ -27,7 +27,7 @@ func NewShareDeps(deps syncvault.Deps) share.Deps {
 // NewReceiveDeps returns the dependencies of the use cases of receiving over those of a pass.
 func NewReceiveDeps(deps syncvault.Deps) receive.Deps {
 	return receive.Deps{
-		Shares: deps.Shares, Blobs: deps.Blobs, Crypto: deps.Crypto, Box: deps.Box, Identity: deps.Identity, Host: deps.Host,
+		Shares: deps.Shares, Blobs: deps.Blobs, Opener: deps.BlobDecoder, Crypto: deps.Crypto, Box: deps.Box, Identity: deps.Identity, Host: deps.Host,
 		Notes: deps.Notes, Links: deps.State, Records: deps.State, Statuses: deps.Progress, Vaults: deps.Vaults, Folders: deps.Folders, Clock: deps.Clock, Locker: deps.Locker,
 	}
 }

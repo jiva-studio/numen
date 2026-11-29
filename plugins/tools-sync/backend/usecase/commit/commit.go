@@ -21,6 +21,7 @@ type Uploader interface {
 
 // Deps are what the use case needs.
 type Deps struct {
+	Sealer    ports.BlobSealer
 	Revisions ports.Revisions
 	Blobs     ports.BlobUploader
 	Identity  ports.Identity

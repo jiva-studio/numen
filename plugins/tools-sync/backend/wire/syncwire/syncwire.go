@@ -25,6 +25,7 @@ import (
 // Deps are the dependencies of a pass and what the transfers of files of any size need besides. Downloads is optional and, when set, the pass uses it instead of its own, so that a fetch on demand and the pass share its holds.
 type Deps struct {
 	syncvault.Deps
+	BlobEncoder     ports.BlobEncoder
 	Uploads         ports.Uploads
 	UploadEntries   ports.UploadEntries
 	DownloadBlobs   ports.BlobReader
@@ -52,7 +53,7 @@ func NewGuard(deps Deps) *deletions.GuardDeletions {
 
 // NewDownloads returns the use case that stages the files the pull brings down.
 func NewDownloads(deps Deps) *download.DownloadFile {
-	return download.NewDownloadFile(download.Deps{Blobs: deps.DownloadBlobs, Entries: deps.DownloadEntries, Records: deps.State, Host: deps.Host, Digests: deps.Digests})
+	return download.NewDownloadFile(download.Deps{Blobs: deps.DownloadBlobs, Cipher: deps.BlobDecoder, Entries: deps.DownloadEntries, Records: deps.State, Host: deps.Host, Digests: deps.Digests})
 }
 
 func newDeletionsDeps(deps Deps) deletions.Deps {
@@ -71,11 +72,11 @@ func NewSyncVaultReading(deps Deps, shares syncvault.SharesReader) *syncvault.Sy
 		downloads = NewDownloads(deps)
 	}
 	uploads := upload.NewUploadFile(upload.Deps{
-		Uploads: deps.Uploads, Entries: deps.UploadEntries, Crypto: deps.Crypto, Host: deps.Host, Random: deps.Random, Digests: deps.Digests,
+		Uploads: deps.Uploads, Cipher: deps.BlobEncoder, Entries: deps.UploadEntries, Crypto: deps.Crypto, Host: deps.Host, Random: deps.Random, Digests: deps.Digests,
 	})
 	guard := NewGuard(deps)
 	commitDeps := commit.Deps{
-		Revisions: deps.Revisions, Blobs: deps.Blobs, Identity: deps.Identity, Crypto: deps.Crypto, Uploads: uploads, Random: deps.Random,
+		Revisions: deps.Revisions, Blobs: deps.Blobs, Sealer: deps.BlobEncoder, Identity: deps.Identity, Crypto: deps.Crypto, Uploads: uploads, Random: deps.Random,
 	}
 	recovery := restore.Deps{
 		Address: deps.Restore.Address, Epochs: deps.Restore.Epochs, Mirror: deps.Restore.Mirror,

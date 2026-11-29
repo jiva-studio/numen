@@ -263,14 +263,12 @@ export const USECASE_SDK_PACKAGES = [
 /**
  * The libraries of `libs/shared` a use case may import: they are value and crypto code that reach no file, process or
  * network. `identity` is the keys and the device chain, `syncprotocol` the messages, limits and errors of the sync
- * protocol, `syncprotocol/blobcipher` the sealing of a blob and `syncprotocol/gen/numen/sync/v1` the generated
- * messages. The clients of the protocol live in `syncprotocol/client` and `syncv1connect`, which are not on the list: a
- * use case reaches the server through a port.
+ * protocol and `syncprotocol/gen/numen/sync/v1` its generated messages. A use case reaches the server and the
+ * blob cipher through ports.
  */
 export const USECASE_SHARED_PACKAGES = [
   `${GO_MODULE_ROOT}libs/shared/identity`,
   `${GO_MODULE_ROOT}libs/shared/syncprotocol`,
-  `${GO_MODULE_ROOT}libs/shared/syncprotocol/blobcipher`,
   `${GO_MODULE_ROOT}libs/shared/syncprotocol/gen/numen/sync/v1`,
 ]
 
