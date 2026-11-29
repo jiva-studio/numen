@@ -484,7 +484,7 @@ button {
 .col-handle {
   position: absolute;
   inset-block: 0;
-  inset-inline-end: -0.5rem;
+  inset-inline-end: 0;
   inline-size: 0.5rem;
   cursor: col-resize;
   z-index: 1;
