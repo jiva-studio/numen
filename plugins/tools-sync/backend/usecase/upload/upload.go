@@ -20,6 +20,7 @@ var ErrFileChanged = errors.New("the file changed while it was sent")
 // Deps are what the use case needs.
 type Deps struct {
 	Uploads ports.Uploads
+	Cipher  ports.BlobEncoder
 	Entries ports.UploadEntries
 	Crypto  ports.Crypto
 	Host    ports.Host

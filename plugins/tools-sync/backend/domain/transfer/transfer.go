@@ -278,6 +278,10 @@ var (
 	ErrIntegrity = errors.New("a file from the sync server is damaged")
 	// ErrBlobMissing means the server has no blob for a revision.
 	ErrBlobMissing = errors.New("the server has no blob for a revision")
+	// ErrBlobTooLarge means the size of a file exceeds what the blob cipher can seal.
+	ErrBlobTooLarge = errors.New("the file is too large to seal")
+	// ErrCannotOpenBlob means the file body does not open with the revision key.
+	ErrCannotOpenBlob = errors.New("the file body cannot be opened")
 )
 
 // FileRecord is what this device knows of a synced file: the file on the server, where it is, the hash both

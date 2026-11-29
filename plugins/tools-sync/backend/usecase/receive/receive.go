@@ -26,6 +26,7 @@ const (
 type Deps struct {
 	Shares   ports.Shares
 	Blobs    ports.BlobURLReader
+	Opener   ports.BlobOpener
 	Crypto   ports.Crypto
 	Box      ports.Box
 	Identity ports.Identity

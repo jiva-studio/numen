@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
@@ -42,7 +41,7 @@ func (r *batchRun) execute(ctx context.Context, files []transfer.File) ([]transf
 	var items []*sealedNote
 	for i, file := range files {
 		item, err := r.seal(ctx, file, i)
-		if errors.Is(err, blobcipher.ErrTooLarge) {
+		if errors.Is(err, transfer.ErrBlobTooLarge) {
 			outcomes[i] = transfer.Outcome{Path: file.Path, Status: transfer.TooLarge, FileID: nil, RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord()}
 			continue
 		}
@@ -79,7 +78,7 @@ func (r *batchRun) seal(ctx context.Context, file transfer.File, index int) (*se
 		return nil, err
 	}
 	kind := note.GetKind(path)
-	blob, err := blobcipher.Seal(r.deps.Random, [32]byte(key), [16]byte(fileID), file.Content, kind != note.KindBinary)
+	blob, err := r.deps.Sealer.Seal(r.deps.Random, [32]byte(key), [16]byte(fileID), file.Content, kind != note.KindBinary)
 	if err != nil {
 		return nil, err
 	}
