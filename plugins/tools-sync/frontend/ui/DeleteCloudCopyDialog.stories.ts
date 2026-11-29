@@ -3,6 +3,7 @@ import { expect, within } from 'storybook/test'
 import DeleteCloudCopyDialog from './DeleteCloudCopyDialog.vue'
 import { decorateWithFrame } from './testing/storyFrame'
 import '../styles.css'
+import '../settings.css'
 
 const meta = {
   title: 'NumenSync/DeleteCloudCopyDialog',

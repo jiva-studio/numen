@@ -9,8 +9,8 @@ import { Skeleton } from '@numen/ui'
       <Skeleton wide="100%" high="100%" />
     </span>
     <div class="vault-row__label">
-      <Skeleton wide="calc(10 * var(--numen-chrome-unit))" high="var(--vault-row-name-height)" />
-      <Skeleton wide="calc(15 * var(--numen-chrome-unit))" high="var(--vault-row-line-height)" />
+      <Skeleton wide="calc(20 * var(--numen-inset))" high="var(--vault-row-name-height)" />
+      <Skeleton wide="calc(30 * var(--numen-inset))" high="var(--vault-row-line-height)" />
     </div>
   </li>
 </template>
