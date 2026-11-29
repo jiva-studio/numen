@@ -3,6 +3,7 @@ syntax = "proto3";
 package numen.v1;
 
 import "numen/v1/health.proto";
+import "numen/v1/manifest.proto";
 import "numen/v1/shared.proto";
 
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
@@ -124,6 +125,7 @@ message PluginInfo {
   bool is_off_by_default = 16;
   // The islands the settings page draws the settings in, in the order they are shown.
   repeated PluginSettingGroup setting_groups = 17;
+  ManifestCompute compute = 19;
 }
 
 // PluginContribution is one section of a plugin's manifest and the entries it declares, in the
@@ -299,6 +301,13 @@ message PluginProcess {
 
   // The holders of the leases open now, oldest first.
   repeated PluginLeaseHolder holders = 11;
+  repeated ModelProvider model_providers = 12;
+}
+
+// ModelProvider identifies the execution provider an open model stage uses.
+message ModelProvider {
+  string stage = 1;
+  string provider = 2;
 }
 
 // PluginLeaseHolder is who holds a lease on a plugin process and why.

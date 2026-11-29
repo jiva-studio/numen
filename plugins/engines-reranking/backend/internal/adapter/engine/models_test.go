@@ -1,17 +1,17 @@
 package engine
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"context"
-
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/performance"
 	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
 )
@@ -136,7 +136,7 @@ func TestShippedProfilesScoreARelevantDocumentAboveAnUnrelatedOne(t *testing.T) 
 				}
 				return "", fmt.Errorf("%s declares no %s", p.ID, id)
 			}}
-			scorer, err := Open(t.Context(), onnx.NewLibrary(), p, fetch, hosttest.NewQueue().EnqueueWork)
+			scorer, err := Open(t.Context(), onnx.NewLibrary(), p, fetch, hosttest.NewQueue().EnqueueWork, performance.Compute{})
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}

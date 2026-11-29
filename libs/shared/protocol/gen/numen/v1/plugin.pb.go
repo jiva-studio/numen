@@ -809,6 +809,7 @@ type PluginInfo struct {
 	IsOffByDefault bool `protobuf:"varint,16,opt,name=is_off_by_default,json=isOffByDefault,proto3" json:"is_off_by_default,omitempty"`
 	// The islands the settings page draws the settings in, in the order they are shown.
 	SettingGroups []*PluginSettingGroup `protobuf:"bytes,17,rep,name=setting_groups,json=settingGroups,proto3" json:"setting_groups,omitempty"`
+	Compute       *ManifestCompute      `protobuf:"bytes,19,opt,name=compute,proto3" json:"compute,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -951,6 +952,13 @@ func (x *PluginInfo) GetIsOffByDefault() bool {
 func (x *PluginInfo) GetSettingGroups() []*PluginSettingGroup {
 	if x != nil {
 		return x.SettingGroups
+	}
+	return nil
+}
+
+func (x *PluginInfo) GetCompute() *ManifestCompute {
+	if x != nil {
+		return x.Compute
 	}
 	return nil
 }
@@ -1605,9 +1613,10 @@ type PluginProcess struct {
 	// The holder whose lease started the process.
 	StartedBy *PluginLeaseHolder `protobuf:"bytes,10,opt,name=started_by,json=startedBy,proto3" json:"started_by,omitempty"`
 	// The holders of the leases open now, oldest first.
-	Holders       []*PluginLeaseHolder `protobuf:"bytes,11,rep,name=holders,proto3" json:"holders,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Holders        []*PluginLeaseHolder `protobuf:"bytes,11,rep,name=holders,proto3" json:"holders,omitempty"`
+	ModelProviders []*ModelProvider     `protobuf:"bytes,12,rep,name=model_providers,json=modelProviders,proto3" json:"model_providers,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *PluginProcess) Reset() {
@@ -1717,6 +1726,66 @@ func (x *PluginProcess) GetHolders() []*PluginLeaseHolder {
 	return nil
 }
 
+func (x *PluginProcess) GetModelProviders() []*ModelProvider {
+	if x != nil {
+		return x.ModelProviders
+	}
+	return nil
+}
+
+// ModelProvider identifies the execution provider an open model stage uses.
+type ModelProvider struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Stage         string                 `protobuf:"bytes,1,opt,name=stage,proto3" json:"stage,omitempty"`
+	Provider      string                 `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelProvider) Reset() {
+	*x = ModelProvider{}
+	mi := &file_numen_v1_plugin_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelProvider) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelProvider) ProtoMessage() {}
+
+func (x *ModelProvider) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_plugin_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelProvider.ProtoReflect.Descriptor instead.
+func (*ModelProvider) Descriptor() ([]byte, []int) {
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ModelProvider) GetStage() string {
+	if x != nil {
+		return x.Stage
+	}
+	return ""
+}
+
+func (x *ModelProvider) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
 // PluginLeaseHolder is who holds a lease on a plugin process and why.
 type PluginLeaseHolder struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1730,7 +1799,7 @@ type PluginLeaseHolder struct {
 
 func (x *PluginLeaseHolder) Reset() {
 	*x = PluginLeaseHolder{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[24]
+	mi := &file_numen_v1_plugin_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1742,7 +1811,7 @@ func (x *PluginLeaseHolder) String() string {
 func (*PluginLeaseHolder) ProtoMessage() {}
 
 func (x *PluginLeaseHolder) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[24]
+	mi := &file_numen_v1_plugin_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1755,7 +1824,7 @@ func (x *PluginLeaseHolder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginLeaseHolder.ProtoReflect.Descriptor instead.
 func (*PluginLeaseHolder) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{24}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *PluginLeaseHolder) GetRequester() string {
@@ -1782,7 +1851,7 @@ type DeliverEventRequest struct {
 
 func (x *DeliverEventRequest) Reset() {
 	*x = DeliverEventRequest{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[25]
+	mi := &file_numen_v1_plugin_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1794,7 +1863,7 @@ func (x *DeliverEventRequest) String() string {
 func (*DeliverEventRequest) ProtoMessage() {}
 
 func (x *DeliverEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[25]
+	mi := &file_numen_v1_plugin_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1807,7 +1876,7 @@ func (x *DeliverEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliverEventRequest.ProtoReflect.Descriptor instead.
 func (*DeliverEventRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{25}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DeliverEventRequest) GetEvent() string {
@@ -1827,7 +1896,7 @@ type DeliverEventResponse struct {
 
 func (x *DeliverEventResponse) Reset() {
 	*x = DeliverEventResponse{}
-	mi := &file_numen_v1_plugin_proto_msgTypes[26]
+	mi := &file_numen_v1_plugin_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1839,7 +1908,7 @@ func (x *DeliverEventResponse) String() string {
 func (*DeliverEventResponse) ProtoMessage() {}
 
 func (x *DeliverEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_plugin_proto_msgTypes[26]
+	mi := &file_numen_v1_plugin_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1852,7 +1921,7 @@ func (x *DeliverEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliverEventResponse.ProtoReflect.Descriptor instead.
 func (*DeliverEventResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{26}
+	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DeliverEventResponse) GetError() ErrorCode {
@@ -1873,7 +1942,7 @@ var File_numen_v1_plugin_proto protoreflect.FileDescriptor
 
 const file_numen_v1_plugin_proto_rawDesc = "" +
 	"\n" +
-	"\x15numen/v1/plugin.proto\x12\bnumen.v1\x1a\x15numen/v1/health.proto\x1a\x15numen/v1/shared.proto\"\r\n" +
+	"\x15numen/v1/plugin.proto\x12\bnumen.v1\x1a\x15numen/v1/health.proto\x1a\x17numen/v1/manifest.proto\x1a\x15numen/v1/shared.proto\"\r\n" +
 	"\vPingRequest\"*\n" +
 	"\fPingResponse\x12\x1a\n" +
 	"\bprotocol\x18\x01 \x01(\x05R\bprotocol\"\x11\n" +
@@ -1932,7 +2001,7 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x1e.numen.v1.PluginSettingOptionsR\x05value:\x028\x01\"B\n" +
 	"\x16PluginSettingCondition\x12\x18\n" +
 	"\asetting\x18\x01 \x01(\tR\asetting\x12\x0e\n" +
-	"\x02is\x18\x02 \x03(\tR\x02is\"\xb5\x05\n" +
+	"\x02is\x18\x02 \x03(\tR\x02is\"\xea\x05\n" +
 	"\n" +
 	"PluginInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -1951,7 +2020,8 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"hasBackend\x12B\n" +
 	"\rcontributions\x18\x0f \x03(\v2\x1c.numen.v1.PluginContributionR\rcontributions\x12)\n" +
 	"\x11is_off_by_default\x18\x10 \x01(\bR\x0eisOffByDefault\x12C\n" +
-	"\x0esetting_groups\x18\x11 \x03(\v2\x1c.numen.v1.PluginSettingGroupR\rsettingGroups\"\x82\x01\n" +
+	"\x0esetting_groups\x18\x11 \x03(\v2\x1c.numen.v1.PluginSettingGroupR\rsettingGroups\x123\n" +
+	"\acompute\x18\x13 \x01(\v2\x19.numen.v1.ManifestComputeR\acompute\"\x82\x01\n" +
 	"\x12PluginContribution\x124\n" +
 	"\x04kind\x18\x01 \x01(\x0e2 .numen.v1.PluginContributionKindR\x04kind\x126\n" +
 	"\x05items\x18\x02 \x03(\v2 .numen.v1.PluginContributionItemR\x05items\"X\n" +
@@ -1987,7 +2057,7 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"\x1cWatchPluginProcessesResponse\x125\n" +
 	"\tprocesses\x18\x01 \x03(\v2\x17.numen.v1.PluginProcessR\tprocesses\x12 \n" +
 	"\ftime_unix_ms\x18\x02 \x01(\x03R\n" +
-	"timeUnixMs\"\xeb\x03\n" +
+	"timeUnixMs\"\xad\x04\n" +
 	"\rPluginProcess\x12\x1b\n" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12\x1f\n" +
 	"\vplugin_name\x18\x02 \x01(\tR\n" +
@@ -2004,7 +2074,11 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"\n" +
 	"started_by\x18\n" +
 	" \x01(\v2\x1b.numen.v1.PluginLeaseHolderR\tstartedBy\x125\n" +
-	"\aholders\x18\v \x03(\v2\x1b.numen.v1.PluginLeaseHolderR\aholders\"I\n" +
+	"\aholders\x18\v \x03(\v2\x1b.numen.v1.PluginLeaseHolderR\aholders\x12@\n" +
+	"\x0fmodel_providers\x18\f \x03(\v2\x17.numen.v1.ModelProviderR\x0emodelProviders\"A\n" +
+	"\rModelProvider\x12\x14\n" +
+	"\x05stage\x18\x01 \x01(\tR\x05stage\x12\x1a\n" +
+	"\bprovider\x18\x02 \x01(\tR\bprovider\"I\n" +
 	"\x11PluginLeaseHolder\x12\x1c\n" +
 	"\trequester\x18\x01 \x01(\tR\trequester\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\"+\n" +
@@ -2066,7 +2140,7 @@ func file_numen_v1_plugin_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_plugin_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_numen_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_numen_v1_plugin_proto_goTypes = []any{
 	(PluginContributionKind)(0),          // 0: numen.v1.PluginContributionKind
 	(*PingRequest)(nil),                  // 1: numen.v1.PingRequest
@@ -2093,58 +2167,62 @@ var file_numen_v1_plugin_proto_goTypes = []any{
 	(*RetryPluginResponse)(nil),          // 22: numen.v1.RetryPluginResponse
 	(*WatchPluginProcessesResponse)(nil), // 23: numen.v1.WatchPluginProcessesResponse
 	(*PluginProcess)(nil),                // 24: numen.v1.PluginProcess
-	(*PluginLeaseHolder)(nil),            // 25: numen.v1.PluginLeaseHolder
-	(*DeliverEventRequest)(nil),          // 26: numen.v1.DeliverEventRequest
-	(*DeliverEventResponse)(nil),         // 27: numen.v1.DeliverEventResponse
-	nil,                                  // 28: numen.v1.ConfigureRequest.ValuesEntry
-	nil,                                  // 29: numen.v1.PluginSettingOptionsBy.OptionsEntry
-	(*Option)(nil),                       // 30: numen.v1.Option
-	(ErrorCode)(0),                       // 31: numen.v1.ErrorCode
-	(HealthSeverity)(0),                  // 32: numen.v1.HealthSeverity
+	(*ModelProvider)(nil),                // 25: numen.v1.ModelProvider
+	(*PluginLeaseHolder)(nil),            // 26: numen.v1.PluginLeaseHolder
+	(*DeliverEventRequest)(nil),          // 27: numen.v1.DeliverEventRequest
+	(*DeliverEventResponse)(nil),         // 28: numen.v1.DeliverEventResponse
+	nil,                                  // 29: numen.v1.ConfigureRequest.ValuesEntry
+	nil,                                  // 30: numen.v1.PluginSettingOptionsBy.OptionsEntry
+	(*Option)(nil),                       // 31: numen.v1.Option
+	(*ManifestCompute)(nil),              // 32: numen.v1.ManifestCompute
+	(ErrorCode)(0),                       // 33: numen.v1.ErrorCode
+	(HealthSeverity)(0),                  // 34: numen.v1.HealthSeverity
 }
 var file_numen_v1_plugin_proto_depIdxs = []int32{
-	28, // 0: numen.v1.ConfigureRequest.values:type_name -> numen.v1.ConfigureRequest.ValuesEntry
-	30, // 1: numen.v1.PluginSetting.options:type_name -> numen.v1.Option
+	29, // 0: numen.v1.ConfigureRequest.values:type_name -> numen.v1.ConfigureRequest.ValuesEntry
+	31, // 1: numen.v1.PluginSetting.options:type_name -> numen.v1.Option
 	9,  // 2: numen.v1.PluginSetting.options_by:type_name -> numen.v1.PluginSettingOptionsBy
 	10, // 3: numen.v1.PluginSetting.when:type_name -> numen.v1.PluginSettingCondition
-	30, // 4: numen.v1.PluginSetting.active_options:type_name -> numen.v1.Option
-	30, // 5: numen.v1.PluginSettingOptions.options:type_name -> numen.v1.Option
-	29, // 6: numen.v1.PluginSettingOptionsBy.options:type_name -> numen.v1.PluginSettingOptionsBy.OptionsEntry
+	31, // 4: numen.v1.PluginSetting.active_options:type_name -> numen.v1.Option
+	31, // 5: numen.v1.PluginSettingOptions.options:type_name -> numen.v1.Option
+	30, // 6: numen.v1.PluginSettingOptionsBy.options:type_name -> numen.v1.PluginSettingOptionsBy.OptionsEntry
 	7,  // 7: numen.v1.PluginInfo.settings:type_name -> numen.v1.PluginSetting
 	17, // 8: numen.v1.PluginInfo.readers:type_name -> numen.v1.PluginReader
 	15, // 9: numen.v1.PluginInfo.settings_views:type_name -> numen.v1.PluginSettingsView
 	16, // 10: numen.v1.PluginInfo.settings_tabs:type_name -> numen.v1.PluginSettingsTab
 	12, // 11: numen.v1.PluginInfo.contributions:type_name -> numen.v1.PluginContribution
 	14, // 12: numen.v1.PluginInfo.setting_groups:type_name -> numen.v1.PluginSettingGroup
-	0,  // 13: numen.v1.PluginContribution.kind:type_name -> numen.v1.PluginContributionKind
-	13, // 14: numen.v1.PluginContribution.items:type_name -> numen.v1.PluginContributionItem
-	11, // 15: numen.v1.ListPluginsResponse.plugins:type_name -> numen.v1.PluginInfo
-	31, // 16: numen.v1.RetryPluginResponse.error:type_name -> numen.v1.ErrorCode
-	24, // 17: numen.v1.WatchPluginProcessesResponse.processes:type_name -> numen.v1.PluginProcess
-	32, // 18: numen.v1.PluginProcess.health:type_name -> numen.v1.HealthSeverity
-	25, // 19: numen.v1.PluginProcess.started_by:type_name -> numen.v1.PluginLeaseHolder
-	25, // 20: numen.v1.PluginProcess.holders:type_name -> numen.v1.PluginLeaseHolder
-	31, // 21: numen.v1.DeliverEventResponse.error:type_name -> numen.v1.ErrorCode
-	8,  // 22: numen.v1.PluginSettingOptionsBy.OptionsEntry.value:type_name -> numen.v1.PluginSettingOptions
-	1,  // 23: numen.v1.PluginLifecycleService.Ping:input_type -> numen.v1.PingRequest
-	3,  // 24: numen.v1.PluginLifecycleService.Shutdown:input_type -> numen.v1.ShutdownRequest
-	5,  // 25: numen.v1.PluginLifecycleService.Configure:input_type -> numen.v1.ConfigureRequest
-	18, // 26: numen.v1.PluginService.ListPlugins:input_type -> numen.v1.ListPluginsRequest
-	20, // 27: numen.v1.PluginProcessService.WatchPluginProcesses:input_type -> numen.v1.WatchPluginProcessesRequest
-	21, // 28: numen.v1.PluginProcessService.RetryPlugin:input_type -> numen.v1.RetryPluginRequest
-	26, // 29: numen.v1.PluginEventService.DeliverEvent:input_type -> numen.v1.DeliverEventRequest
-	2,  // 30: numen.v1.PluginLifecycleService.Ping:output_type -> numen.v1.PingResponse
-	4,  // 31: numen.v1.PluginLifecycleService.Shutdown:output_type -> numen.v1.ShutdownResponse
-	6,  // 32: numen.v1.PluginLifecycleService.Configure:output_type -> numen.v1.ConfigureResponse
-	19, // 33: numen.v1.PluginService.ListPlugins:output_type -> numen.v1.ListPluginsResponse
-	23, // 34: numen.v1.PluginProcessService.WatchPluginProcesses:output_type -> numen.v1.WatchPluginProcessesResponse
-	22, // 35: numen.v1.PluginProcessService.RetryPlugin:output_type -> numen.v1.RetryPluginResponse
-	27, // 36: numen.v1.PluginEventService.DeliverEvent:output_type -> numen.v1.DeliverEventResponse
-	30, // [30:37] is the sub-list for method output_type
-	23, // [23:30] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	32, // 13: numen.v1.PluginInfo.compute:type_name -> numen.v1.ManifestCompute
+	0,  // 14: numen.v1.PluginContribution.kind:type_name -> numen.v1.PluginContributionKind
+	13, // 15: numen.v1.PluginContribution.items:type_name -> numen.v1.PluginContributionItem
+	11, // 16: numen.v1.ListPluginsResponse.plugins:type_name -> numen.v1.PluginInfo
+	33, // 17: numen.v1.RetryPluginResponse.error:type_name -> numen.v1.ErrorCode
+	24, // 18: numen.v1.WatchPluginProcessesResponse.processes:type_name -> numen.v1.PluginProcess
+	34, // 19: numen.v1.PluginProcess.health:type_name -> numen.v1.HealthSeverity
+	26, // 20: numen.v1.PluginProcess.started_by:type_name -> numen.v1.PluginLeaseHolder
+	26, // 21: numen.v1.PluginProcess.holders:type_name -> numen.v1.PluginLeaseHolder
+	25, // 22: numen.v1.PluginProcess.model_providers:type_name -> numen.v1.ModelProvider
+	33, // 23: numen.v1.DeliverEventResponse.error:type_name -> numen.v1.ErrorCode
+	8,  // 24: numen.v1.PluginSettingOptionsBy.OptionsEntry.value:type_name -> numen.v1.PluginSettingOptions
+	1,  // 25: numen.v1.PluginLifecycleService.Ping:input_type -> numen.v1.PingRequest
+	3,  // 26: numen.v1.PluginLifecycleService.Shutdown:input_type -> numen.v1.ShutdownRequest
+	5,  // 27: numen.v1.PluginLifecycleService.Configure:input_type -> numen.v1.ConfigureRequest
+	18, // 28: numen.v1.PluginService.ListPlugins:input_type -> numen.v1.ListPluginsRequest
+	20, // 29: numen.v1.PluginProcessService.WatchPluginProcesses:input_type -> numen.v1.WatchPluginProcessesRequest
+	21, // 30: numen.v1.PluginProcessService.RetryPlugin:input_type -> numen.v1.RetryPluginRequest
+	27, // 31: numen.v1.PluginEventService.DeliverEvent:input_type -> numen.v1.DeliverEventRequest
+	2,  // 32: numen.v1.PluginLifecycleService.Ping:output_type -> numen.v1.PingResponse
+	4,  // 33: numen.v1.PluginLifecycleService.Shutdown:output_type -> numen.v1.ShutdownResponse
+	6,  // 34: numen.v1.PluginLifecycleService.Configure:output_type -> numen.v1.ConfigureResponse
+	19, // 35: numen.v1.PluginService.ListPlugins:output_type -> numen.v1.ListPluginsResponse
+	23, // 36: numen.v1.PluginProcessService.WatchPluginProcesses:output_type -> numen.v1.WatchPluginProcessesResponse
+	22, // 37: numen.v1.PluginProcessService.RetryPlugin:output_type -> numen.v1.RetryPluginResponse
+	28, // 38: numen.v1.PluginEventService.DeliverEvent:output_type -> numen.v1.DeliverEventResponse
+	32, // [32:39] is the sub-list for method output_type
+	25, // [25:32] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_plugin_proto_init() }
@@ -2153,6 +2231,7 @@ func file_numen_v1_plugin_proto_init() {
 		return
 	}
 	file_numen_v1_health_proto_init()
+	file_numen_v1_manifest_proto_init()
 	file_numen_v1_shared_proto_init()
 	file_numen_v1_plugin_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
@@ -2161,7 +2240,7 @@ func file_numen_v1_plugin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_plugin_proto_rawDesc), len(file_numen_v1_plugin_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   29,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   4,
 		},

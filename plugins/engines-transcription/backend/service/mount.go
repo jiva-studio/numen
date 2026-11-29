@@ -6,6 +6,8 @@ package service
 import (
 	"context"
 
+	modelprocess "github.com/jiva-studio/numen/libs/plugin/sdk-go/process"
+
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
@@ -51,7 +53,7 @@ func (a *App) Mount(s *server.Server) error {
 
 func mount(s *server.Server, hosted hostclient.Host, cfg settings.Config, isMock bool) (*feed.Automatic, error) {
 	env := process.Process{}
-	holder := model.NewHolder(cfg, newOpener(engine.NewRuntime(), isMock, hosted.FetchDependency), env)
+	holder := model.NewHolder(cfg, newOpener(engine.NewRuntime(), isMock, hosted.FetchDependency, modelprocess.NewModelSessions(s, env.ReportError)), env)
 	report := env.ReportError
 	transcriber := transcribe.NewTranscriber(hostclient.NewFiles(hosted.GetVault), hosted.Store, hosted.GetTexts, hosted.Queue, holder.GetRecognizer, report)
 	requests := transcribe.NewRequests(transcriber, func(id domain.VaultID) transcribe.Vault { return hosted.GetVault(id) })

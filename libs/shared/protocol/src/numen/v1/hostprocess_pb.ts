@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ModelProvider } from "./plugin_pb.js";
+import { file_numen_v1_plugin } from "./plugin_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file numen/v1/hostprocess.proto.
  */
 export const file_numen_v1_hostprocess: GenFile = /*@__PURE__*/
-  fileDesc("ChpudW1lbi92MS9ob3N0cHJvY2Vzcy5wcm90bxIIbnVtZW4udjEiFwoVUmVsZWFzZVByb2Nlc3NSZXF1ZXN0IhgKFlJlbGVhc2VQcm9jZXNzUmVzcG9uc2UyaQoSSG9zdFByb2Nlc3NTZXJ2aWNlElMKDlJlbGVhc2VQcm9jZXNzEh8ubnVtZW4udjEuUmVsZWFzZVByb2Nlc3NSZXF1ZXN0GiAubnVtZW4udjEuUmVsZWFzZVByb2Nlc3NSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM");
+  fileDesc("ChpudW1lbi92MS9ob3N0cHJvY2Vzcy5wcm90bxIIbnVtZW4udjEiFwoVUmVsZWFzZVByb2Nlc3NSZXF1ZXN0IhgKFlJlbGVhc2VQcm9jZXNzUmVzcG9uc2UiWwobUmVwb3J0TW9kZWxQcm92aWRlcnNSZXF1ZXN0EioKCXByb3ZpZGVycxgBIAMoCzIXLm51bWVuLnYxLk1vZGVsUHJvdmlkZXISEAoIcmV2aXNpb24YAiABKAQiHgocUmVwb3J0TW9kZWxQcm92aWRlcnNSZXNwb25zZTLQAQoSSG9zdFByb2Nlc3NTZXJ2aWNlElMKDlJlbGVhc2VQcm9jZXNzEh8ubnVtZW4udjEuUmVsZWFzZVByb2Nlc3NSZXF1ZXN0GiAubnVtZW4udjEuUmVsZWFzZVByb2Nlc3NSZXNwb25zZRJlChRSZXBvcnRNb2RlbFByb3ZpZGVycxIlLm51bWVuLnYxLlJlcG9ydE1vZGVsUHJvdmlkZXJzUmVxdWVzdBomLm51bWVuLnYxLlJlcG9ydE1vZGVsUHJvdmlkZXJzUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_plugin]);
 
 /**
  * @generated from message numen.v1.ReleaseProcessRequest
@@ -39,6 +41,43 @@ export const ReleaseProcessResponseSchema: GenMessage<ReleaseProcessResponse> = 
   messageDesc(file_numen_v1_hostprocess, 1);
 
 /**
+ * @generated from message numen.v1.ReportModelProvidersRequest
+ */
+export type ReportModelProvidersRequest = Message<"numen.v1.ReportModelProvidersRequest"> & {
+  /**
+   * @generated from field: repeated numen.v1.ModelProvider providers = 1;
+   */
+  providers: ModelProvider[];
+
+  /**
+   * Increases with each change to the open stages for this process.
+   *
+   * @generated from field: uint64 revision = 2;
+   */
+  revision: bigint;
+};
+
+/**
+ * Describes the message numen.v1.ReportModelProvidersRequest.
+ * Use `create(ReportModelProvidersRequestSchema)` to create a new message.
+ */
+export const ReportModelProvidersRequestSchema: GenMessage<ReportModelProvidersRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostprocess, 2);
+
+/**
+ * @generated from message numen.v1.ReportModelProvidersResponse
+ */
+export type ReportModelProvidersResponse = Message<"numen.v1.ReportModelProvidersResponse"> & {
+};
+
+/**
+ * Describes the message numen.v1.ReportModelProvidersResponse.
+ * Use `create(ReportModelProvidersResponseSchema)` to create a new message.
+ */
+export const ReportModelProvidersResponseSchema: GenMessage<ReportModelProvidersResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostprocess, 3);
+
+/**
  * HostProcessService is the process of a plugin, as the plugin ends it. The host endpoint names the plugin by
  * its token.
  *
@@ -57,6 +96,16 @@ export const HostProcessService: GenService<{
     methodKind: "unary";
     input: typeof ReleaseProcessRequestSchema;
     output: typeof ReleaseProcessResponseSchema;
+  },
+  /**
+   * ReportModelProviders reports the providers of the process's currently open model stages.
+   *
+   * @generated from rpc numen.v1.HostProcessService.ReportModelProviders
+   */
+  reportModelProviders: {
+    methodKind: "unary";
+    input: typeof ReportModelProvidersRequestSchema;
+    output: typeof ReportModelProvidersResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_hostprocess, 0);
