@@ -1,28 +1,25 @@
 ---
-/** How Numen Sync works, as three cards. */
-import IconCards from './IconCards.astro'
+/** How Numen Sync works: where the encryption happens, and the two terms of the account. */
+import LucideIcon from './LucideIcon.astro'
 
-const CARDS = [
-  {
-    icon: 'lock',
-    titleKey: 'sync_f1_t',
-    title: 'End-to-end encrypted',
-    key: 'sync_f1_p',
-    text: 'Data is encrypted on your device before it leaves. The server sees only random ids, sizes and times, and the files on your disk stay plain.',
-  },
+const PATH = [
+  { icon: 'laptop', key: 'sync_path_1', title: 'Your device', text: 'Encrypts the files' },
+  { icon: 'cloud', key: 'sync_path_2', title: 'Server', text: 'Holds only encrypted data' },
+  { icon: 'smartphone', key: 'sync_path_3', title: 'Your other devices', text: 'Decrypt them' },
+]
+
+const TERMS = [
   {
     icon: 'key-round',
-    titleKey: 'sync_f2_t',
+    key: 'sync_f2',
     title: 'No email, no password',
-    key: 'sync_f2_p',
     text: 'Your account is a key made from 12 recovery words. The words are stored nowhere: not on your devices and not with us.',
   },
   {
     icon: 'infinity',
-    titleKey: 'sync_f3_t',
-    title: 'One subscription, every vault',
-    key: 'sync_f3_p',
-    text: 'No device limit, and one subscription covers all your vaults. Reading what is shared with you is free. You buy it inside the app.',
+    key: 'sync_f3',
+    title: 'Free to read what is shared',
+    text: 'There is no device limit. Writing needs a subscription, but reading what is shared with you costs nothing.',
   },
 ]
 ---
@@ -33,10 +30,51 @@ const CARDS = [
       <p class="section-kicker" data-i18n="how_kicker">How it works</p>
       <h2 data-i18n="sync_how_title">Private by design.</h2>
       <p data-i18n="sync_how_lede">
-        It is optional: without it everything works locally, and you can still sync the folder with
-        Git, iCloud, Dropbox or Syncthing.
+        Your notes stay plain Markdown files on your disk. Sync carries only an encrypted copy from one
+        device to the others.
       </p>
     </div>
-    <IconCards cards={CARDS} />
+
+    <div class="how">
+      <article class="how__main">
+        <div class="how__copy">
+          <h3>
+            <LucideIcon name="lock" />
+            <span data-i18n="sync_f1_t">End-to-end encrypted</span>
+          </h3>
+          <p data-i18n="sync_f1_p">
+            Data is encrypted on your device before it leaves. The server sees only random ids, sizes and
+            times, and the files on your disk stay plain.
+          </p>
+        </div>
+        <ol class="how__path">
+          {
+            PATH.map((step) => (
+              <li>
+                <span class="how__node">
+                  <LucideIcon name={step.icon} />
+                </span>
+                <b data-i18n={`${step.key}_t`}>{step.title}</b>
+                <span data-i18n={`${step.key}_p`}>{step.text}</span>
+              </li>
+            ))
+          }
+        </ol>
+      </article>
+
+      <div class="how__terms">
+        {
+          TERMS.map((term) => (
+            <article>
+              <h3>
+                <LucideIcon name={term.icon} />
+                <span data-i18n={`${term.key}_t`}>{term.title}</span>
+              </h3>
+              <p data-i18n={`${term.key}_p`}>{term.text}</p>
+            </article>
+          ))
+        }
+      </div>
+    </div>
   </div>
 </section>

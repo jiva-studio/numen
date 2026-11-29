@@ -47,49 +47,46 @@ const INCLUDED = [
       <p data-i18n="pricing_lede">Plans differ only in storage. You buy Numen Sync inside the app.</p>
     </div>
 
-    <div class="plans">
-      {
-        PLANS.map((plan) => (
-          <article class:list={['plan', { 'plan--pick': plan.isPicked }]}>
-            <p class="plan__name">{plan.name}</p>
-            <p class="plan__size">
-              {plan.gigabytes}
-              <span>GB</span>
-            </p>
-            <p class="plan__fits" data-i18n={plan.key}>
-              {plan.fits}
-            </p>
-            <div class="plan__foot">
-              <p class="plan__price">
+    <div class="pricing">
+      <div class="pricing__plans">
+        <p class="pricing__label" data-i18n="plans_storage">Storage</p>
+        {
+          PLANS.map((plan) => (
+            <div class:list={['pricing__plan', { 'pricing__plan--pick': plan.isPicked }]}>
+              <p class="pricing__name">
+                {plan.name} <span>· {plan.gigabytes} GB</span>
+              </p>
+              <p class="pricing__price">
                 <b>{plan.price}</b>
                 <span data-i18n="plan_month">/ month</span>
               </p>
-              <a
-                class:list={[plan.isPicked ? 'button' : 'button-secondary', 'plan__cta']}
-                href="#get"
-                data-i18n="plan_cta"
-              >
-                Get Numen
-              </a>
+              <p class="pricing__fits" data-i18n={plan.key}>
+                {plan.fits}
+              </p>
             </div>
-          </article>
-        ))
-      }
-    </div>
+          ))
+        }
+      </div>
 
-    <p class="plans-common__label" data-i18n="plans_included">Every plan includes</p>
-    <div class="plans-common">
-      {
-        INCLUDED.map((item, index) => (
-          <div class="plans-common__item">
-            <LucideIcon name={item.icon} />
-            <div>
-              <h3 data-i18n={`included_${index + 1}_t`}>{item.title}</h3>
-              <p data-i18n={`included_${index + 1}_p`}>{item.text}</p>
-            </div>
-          </div>
-        ))
-      }
+      <div class="pricing__included">
+        <p class="pricing__label" data-i18n="plans_included">Every plan includes</p>
+        <ul class="pricing__list">
+          {
+            INCLUDED.map((item, index) => (
+              <li>
+                <LucideIcon name={item.icon} />
+                <h3 data-i18n={`included_${index + 1}_t`}>{item.title}</h3>
+                <p data-i18n={`included_${index + 1}_p`}>{item.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="pricing__foot">
+        <p data-i18n="pricing_foot">Choose or change plans inside Numen.</p>
+        <a class="button" href="#get" data-i18n="plan_cta">Download Numen</a>
+      </div>
     </div>
   </div>
 </section>

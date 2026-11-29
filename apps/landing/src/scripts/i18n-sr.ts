@@ -19,7 +19,7 @@ export const SR: Record<string, string> = {
   hero_eyebrow: 'Vaš drugi mozak koji zaista pamti',
   hero_title: 'Vaše beleške, povezane <em>onako kako mislite.</em>',
   hero_lead:
-    'Markdown beleške, usmerena mapa pojmova, PDF i EPUB čitač uz lokalni OCR, oflajn transkripcija zvuka, AI asistent i ponavljanje sa razmakom. Privatnost i lokalni rad na prvom mestu: bez naloga, bez telemetrije — samo obične Markdown datoteke na vašem disku.',
+    'Markdown beleške, usmerena mapa pojmova, PDF i EPUB čitač uz lokalni OCR, oflajn transkripcija zvuka, AI asistent i ponavljanje sa razmakom. Privatnost i lokalni rad na prvom mestu: samo obične Markdown datoteke na vašem disku.',
   fact_free: 'Besplatno i otvorenog koda',
   fact_account: 'Bez naloga i telemetrije',
   fact_lockin: 'Bez vezivanja za dobavljača',
@@ -154,16 +154,16 @@ export const SR: Record<string, string> = {
     'Numen Sync sinhronizuje vaše baze između uređaja, računara i telefona. Sve se šifruje na uređaju pre slanja, a datoteke na disku ostaju obični Markdown.',
   sync_how_title: 'Privatno od samog početka.',
   sync_how_lede:
-    'Nije obavezan: bez njega sve radi lokalno, a fasciklu i dalje možete sinhronizovati preko Git-a, iCloud-a, Dropbox-a ili Syncthing-a.',
+    'Vaše beleške ostaju obične Markdown datoteke na disku. Sync između uređaja prenosi samo šifrovanu kopiju.',
   sync_f1_t: 'Šifrovanje s kraja na kraj',
   sync_f1_p:
     'Podaci se šifruju na uređaju pre nego što ga napuste. Server vidi samo nasumične identifikatore, veličine i vremena, a datoteke na disku ostaju obične.',
   sync_f2_t: 'Bez e-pošte i lozinke',
   sync_f2_p:
     'Nalog je ključ napravljen od 12 reči za oporavak. Reči se nigde ne čuvaju: ni na vašim uređajima ni kod nas.',
-  sync_f3_t: 'Jedna pretplata za sve baze',
+  sync_f3_t: 'Čitanje podeljenog je besplatno',
   sync_f3_p:
-    'Bez ograničenja uređaja, a jedna pretplata pokriva sve vaše baze. Čitanje onoga što je podeljeno sa vama je besplatno. Kupuje se u aplikaciji.',
+    'Broj uređaja nije ograničen. Za pisanje je potrebna pretplata, a čitanje onoga što je podeljeno sa vama je besplatno.',
   pricing_kicker: 'Cene',
   pricing_title: 'Jedna pretplata za sve baze.',
   pricing_lede: 'Planovi se razlikuju samo po prostoru. Numen Sync se kupuje u aplikaciji.',
@@ -172,6 +172,14 @@ export const SR: Record<string, string> = {
   plan_fits_pro: '≈ 25.000 PDF knjiga, 4.300 sati predavanja ili 170 sati videa',
   plan_month: '/ mesečno',
   plan_cta: 'Preuzmi Numen',
+  plans_storage: 'Prostor',
+  pricing_foot: 'Plan se bira i menja u samom Numen-u.',
+  sync_path_1_t: 'Vaš uređaj',
+  sync_path_1_p: 'Šifruje datoteke',
+  sync_path_2_t: 'Server',
+  sync_path_2_p: 'Čuva samo šifrovano',
+  sync_path_3_t: 'Vaši drugi uređaji',
+  sync_path_3_p: 'Dešifruju ih',
   plans_included: 'Svaki plan uključuje',
   included_1_t: 'Promene za nekoliko sekundi',
   included_1_p: 'Izmena na jednom uređaju pojavljuje se na ostalima za nekoliko sekundi.',
