@@ -306,6 +306,14 @@
   padding-block: var(--row-pad);
 }
 
+.subscription__key {
+  padding-block: var(--row-pad);
+}
+
+.subscription__key .subscription__problem {
+  padding-block: calc(var(--numen-inset) / 2) 0;
+}
+
 .subscription__offer {
   inline-size: calc(100% + 2 * var(--settings-card-pad));
   margin-inline: calc(-1 * var(--settings-card-pad));

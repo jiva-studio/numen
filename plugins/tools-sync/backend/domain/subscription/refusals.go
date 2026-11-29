@@ -1,6 +1,10 @@
 package subscription
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+	"time"
+)
 
 var (
 	// ErrAlreadySubscribed means the account has an active subscription.
@@ -14,3 +18,24 @@ var (
 	// ErrUnknownPlan means the server does not sell the requested plan.
 	ErrUnknownPlan = errors.New("the sync server sells no such plan")
 )
+
+var (
+	// ErrNoSuchKey means the server knows no subscription with the license key.
+	ErrNoSuchKey = errors.New("the sync server knows no such license key")
+	// ErrKeyUsed means another account uses the license key.
+	ErrKeyUsed = errors.New("the license key is used by another account")
+	// ErrPaymentReversed means the payment of the subscription of the key was refunded or disputed.
+	ErrPaymentReversed = errors.New("the payment of the subscription was refunded")
+)
+
+// KeyRateLimitedError means the server refuses license keys of this account for now. RetryAfter is how long to wait.
+type KeyRateLimitedError struct {
+	RetryAfter time.Duration
+	Cause      error
+}
+
+func (e KeyRateLimitedError) Error() string {
+	return fmt.Sprintf("the sync server refuses license keys for %s", e.RetryAfter)
+}
+
+func (e KeyRateLimitedError) Unwrap() error { return e.Cause }

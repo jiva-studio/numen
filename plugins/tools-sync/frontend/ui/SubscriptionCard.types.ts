@@ -9,6 +9,7 @@ export interface SubscriptionCardProps {
   accountClient?: AccountClient | undefined
   saveFile?: SaveFile | undefined
   openExternal: PluginContext['identity']['openExternal']
+  isPurchaseBlocked?: boolean | undefined
   legal?: readonly LegalDocument[] | undefined
   now?: (() => Date) | undefined
   settings?: Pick<PluginSettings, 'get' | 'onChange'> | undefined

@@ -47,6 +47,22 @@ interface ChangePlanResponse {
   readonly subscription: SubscriptionResponse
 }
 
+/** Why the server did not link the key; a linked key has none. */
+export type LinkRefusal =
+  | 'noSuchKey'
+  | 'keyUsed'
+  | 'alreadySubscribed'
+  | 'paymentReversed'
+  | 'tooManyAttempts'
+  | 'billingUnavailable'
+
+/** The subscription of the account after the link, or the refusal and, for too many attempts, the seconds to wait. */
+interface LinkSubscriptionResponse {
+  readonly subscription: SubscriptionResponse
+  readonly refusal?: LinkRefusal | undefined
+  readonly retryAfterSeconds?: number | undefined
+}
+
 interface CreatePortalSessionResponse {
   readonly portalUrl: string
 }
@@ -59,6 +75,8 @@ export interface SubscriptionClient {
   createCheckout(plan: string): Promise<string>
   /** The subscription after the active subscription moved to the plan with this id. */
   changePlan(plan: string): Promise<SubscriptionResponse>
+  /** The answer of the server to the license key as the person typed it. */
+  linkSubscription(licenseKey: string): Promise<LinkSubscriptionResponse>
   /** The address of the page of the payment provider where the person manages the subscription. */
   createPortalSession(): Promise<string>
 }
@@ -106,6 +124,8 @@ export function createSubscriptionClient(api: Api): SubscriptionClient {
         .checkoutUrl,
     changePlan: async (plan) =>
       (await call<{ plan: string }, ChangePlanResponse>('ChangePlan', { plan })).subscription,
+    linkSubscription: (licenseKey) =>
+      call<{ licenseKey: string }, LinkSubscriptionResponse>('LinkSubscription', { licenseKey }),
     createPortalSession: async () =>
       (await call<Record<string, never>, CreatePortalSessionResponse>('CreatePortalSession', {}))
         .portalUrl,

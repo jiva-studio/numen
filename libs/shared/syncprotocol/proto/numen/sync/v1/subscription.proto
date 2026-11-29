@@ -30,6 +30,14 @@ service SubscriptionService {
   // CreatePortalSession returns the address of the customer portal of the payment provider, where the person manages the subscription.
   // It is FAILED_PRECONDITION for an account that never paid by payment and UNAVAILABLE when the payment provider fails.
   rpc CreatePortalSession(CreatePortalSessionRequest) returns (CreatePortalSessionResponse);
+
+  // LinkSubscription gives the subscription that the license key was bought with to the account of the session and returns
+  // the subscription of the account. The same account sending its key again gets the subscription and nothing changes.
+  // It is NOT_FOUND for a key the server does not know (a purchase may take a minute to arrive), ALREADY_EXISTS for a key
+  // another account uses, FAILED_PRECONDITION with the detail LinkRefused when the account has an active subscription of the
+  // product or the payment of the subscription was refunded, RESOURCE_EXHAUSTED with the detail RateLimited after too many
+  // refused keys, UNAVAILABLE when the payment provider fails and UNIMPLEMENTED on a server that sells no subscriptions.
+  rpc LinkSubscription(LinkSubscriptionRequest) returns (LinkSubscriptionResponse);
 }
 
 enum SubscriptionPhase {
@@ -143,4 +151,26 @@ message ChangePlanRequest {
 
 message ChangePlanResponse {
   GetSubscriptionResponse subscription = 1;
+}
+
+message LinkSubscriptionRequest {
+  // license_key is the key as the person typed it: the server ignores case, spaces and dashes.
+  string license_key = 1;
+}
+
+message LinkSubscriptionResponse {
+  GetSubscriptionResponse subscription = 1;
+}
+
+enum LinkRefusal {
+  LINK_REFUSAL_UNSPECIFIED = 0;
+  // LINK_REFUSAL_ALREADY_SUBSCRIBED: the account has an active subscription of the product.
+  LINK_REFUSAL_ALREADY_SUBSCRIBED = 1;
+  // LINK_REFUSAL_PAYMENT_REVERSED: the payment of the subscription was refunded or disputed.
+  LINK_REFUSAL_PAYMENT_REVERSED = 2;
+}
+
+// LinkRefused is the detail of FAILED_PRECONDITION of LinkSubscription.
+message LinkRefused {
+  LinkRefusal reason = 1;
 }

@@ -45,6 +45,9 @@ const createClient = (answer: () => Promise<SubscriptionResponse>) => ({
     Promise.resolve(createResponse({ ...ACTIVE_ON_PLUS, plan, quotaBytes: quotaOf(plan) })),
   ),
   createCheckout: vi.fn<SubscriptionClient['createCheckout']>(() => Promise.resolve(CHECKOUT_URL)),
+  linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
+    Promise.resolve({ subscription: ACTIVE_ON_PLUS }),
+  ),
   createPortalSession: vi.fn<SubscriptionClient['createPortalSession']>(() =>
     Promise.resolve(PORTAL_URL),
   ),
@@ -62,12 +65,15 @@ const mountCard = (props: InstanceType<typeof SubscriptionCard>['$props']) => {
   return wrapper
 }
 
-const render = async (response: SubscriptionResponse) => {
+const render = async (
+  response: SubscriptionResponse,
+  extra: { isPurchaseBlocked?: boolean } = {},
+) => {
   const client = createClient(() => Promise.resolve(response))
   const openExternal = vi.fn<PluginContext['identity']['openExternal']>(() =>
     Promise.resolve(asValue(null)),
   )
-  const wrapper = mountCard({ client, openExternal, now: () => NOW })
+  const wrapper = mountCard({ client, openExternal, now: () => NOW, ...extra })
   await flushPromises()
   return { wrapper, client, openExternal }
 }
@@ -573,6 +579,62 @@ describe('SubscriptionCard', () => {
 
     expect(wrapper.text()).toContain('50 GB')
     expect(wrapper.text()).not.toContain('gold')
+  })
+})
+
+const typeKey = async (wrapper: VueWrapper, key: string) => {
+  await wrapper.get('input#subscription-key').setValue(key)
+  await wrapper.get('form.subscription__key').trigger('submit')
+  await flushPromises()
+}
+
+describe('SubscriptionCard license key', () => {
+  it('offers the key input next to the plans while there is no subscription', async () => {
+    const { wrapper } = await render(createResponse({ phase: 'none' }))
+
+    expect(wrapper.find('label[for="subscription-key"]').text()).toBe('I have a key')
+    expect(wrapper.get('form.subscription__key button').attributes('disabled')).toBeDefined()
+    expect(findChoose(wrapper)).toBeDefined()
+  })
+
+  it('links the key and shows the plan it brings', async () => {
+    const { wrapper, client } = await render(createResponse({ phase: 'none' }))
+
+    await typeKey(wrapper, 'abcde-fghij')
+
+    expect(client.linkSubscription).toHaveBeenCalledExactlyOnceWith('ABCDEFGHIJ')
+    expect(getRow(wrapper, 'Plan')).toContain('Plus,')
+    expect(wrapper.find('form.subscription__key').exists()).toBe(false)
+  })
+
+  it('says why the server refused the key and keeps what was typed', async () => {
+    const { wrapper, client } = await render(createResponse({ phase: 'none' }))
+    client.linkSubscription.mockResolvedValue({
+      subscription: createResponse({ phase: 'none' }),
+      refusal: 'noSuchKey',
+    })
+
+    await typeKey(wrapper, 'ABCDE')
+
+    expect(wrapper.get('form.subscription__key [role="alert"]').text()).toContain(
+      'No subscription has this key.',
+    )
+    expect((wrapper.get('input#subscription-key').element as HTMLInputElement).value).toBe('ABCDE')
+  })
+
+  it('has no key input while the subscription is active', async () => {
+    const { wrapper } = await render(ACTIVE_ON_PLUS)
+
+    expect(wrapper.find('form.subscription__key').exists()).toBe(false)
+  })
+
+  it('offers only the key, with no plan to buy, where a purchase is not allowed', async () => {
+    const { wrapper } = await render(createResponse({ phase: 'none' }), { isPurchaseBlocked: true })
+
+    expect(wrapper.find('form.subscription__key').exists()).toBe(true)
+    expect(findChoose(wrapper)).toBeUndefined()
+    expect(wrapper.text()).toContain('Enter the license key of your subscription')
+    expect(wrapper.text()).not.toContain('Pick the storage you need')
   })
 })
 

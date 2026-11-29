@@ -5,9 +5,11 @@ description: How to cancel, change your card or get an invoice for Numen Sync, w
 
 Numen Sync keeps your vaults the same on all your computers. It is a subscription. Payments are handled by Creem, which sells it to you and sends you the receipt. Cancelling, changing your card and getting invoices are done on Creem's page for customers, called the customer portal.
 
+To buy it, or to enter a license key you bought on the website, see [Subscribe to Numen Sync](/subscribe-sync/).
+
 ## With the app
 
-Open the settings, go to **Identity and licenses**, and press **Manage subscription** on the card **Numen Sync**. The customer portal opens in your browser. Select your subscription there to cancel it, change your card or get an invoice.
+Open the settings, go to **Identity and licenses**, and press **Manage subscription** on the card **Numen Sync**. The customer portal opens in your browser. Select your subscription there to cancel it, change your card or get an invoice. A subscription you linked with a license key has no **Manage subscription** in the app; use the link in the Creem receipt email instead.
 
 ## Without the app
 

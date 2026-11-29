@@ -17,7 +17,11 @@ describe('createSubscriptionView', () => {
     const View = createSubscriptionView(
       {
         settings: context.settings,
-        identity: { openExternal: vi.fn(() => Promise.resolve(asValue(null))), legal: [] },
+        identity: {
+          openExternal: vi.fn(() => Promise.resolve(asValue(null))),
+          legal: [],
+          target: 'desktop.editor',
+        },
       },
       host,
       accountClient,

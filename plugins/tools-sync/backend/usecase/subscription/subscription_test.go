@@ -29,6 +29,10 @@ func (s server) CreateCheckout(context.Context, string) (string, error) { return
 
 func (s server) ListPlans(context.Context) ([]syncprotocol.Plan, error) { return s.plans, s.err }
 
+func (s server) LinkSubscription(context.Context, string) (syncprotocol.Subscription, error) {
+	return s.state, s.err
+}
+
 func (s server) ChangePlan(context.Context, string) (syncprotocol.Subscription, error) {
 	return s.state, s.err
 }
@@ -189,5 +193,28 @@ func TestChangePlan_ReturnsServerErrorsUnchanged(t *testing.T) {
 		if !errors.Is(err, want) {
 			t.Errorf("error = %v, want %v", err, want)
 		}
+	}
+}
+
+func TestLinkSubscription_ReturnsTheSubscriptionOfTheAccount(t *testing.T) {
+	state := syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "plus", QuotaBytes: 100 << 30}
+
+	got, err := subscription.NewLinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context(), "key")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Phase != domain.PhaseActive || got.PlanID != "plus" || got.QuotaBytes != 100<<30 {
+		t.Errorf("state = %+v, want active on the plan plus with 100 GiB", got)
+	}
+}
+
+func TestLinkSubscription_ReturnsTheWaitOfTheLimit(t *testing.T) {
+	refusing := server{err: syncprotocol.RateLimitedError{RetryAfter: 90 * time.Second}}
+	_, err := subscription.NewLinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(refusing)}).Execute(t.Context(), "key")
+
+	limited, ok := errors.AsType[domain.KeyRateLimitedError](err)
+	if !ok || limited.RetryAfter != 90*time.Second {
+		t.Errorf("error = %v, want KeyRateLimitedError after 90 seconds", err)
 	}
 }

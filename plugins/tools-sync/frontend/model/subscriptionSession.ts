@@ -1,13 +1,30 @@
 import { onScopeDispose, ref } from 'vue'
-import type { PluginContext, PluginSettings } from '@numen/plugin-sdk'
+import {
+  asFailure,
+  asValue,
+  type Failure,
+  type PluginContext,
+  type PluginSettings,
+  type Result,
+} from '@numen/plugin-sdk'
 import { runInBackground } from '@numen/ui'
-import { getFailureCode, type SubscriptionClient } from '../api/subscription'
+import { getFailureCode, type LinkRefusal, type SubscriptionClient } from '../api/subscription'
 import { subscriptionClient } from '../api/wire'
 import { WORDS as words } from '../words'
 import { applyAnswer, createAccount, getMessage } from './subscriptionAccount'
 
 const REFRESH_MS = { noIdentity: 3000, ready: 10_000, unreachable: 30_000 } as const
 const SERVER_SETTING = 'server'
+
+type LinkKeyError = LinkRefusal | 'emptyKey' | 'failed'
+
+type LinkKeyResult = Result<null, Failure<LinkKeyError>>
+
+function getLinkKeyText(refusal: LinkRefusal, retryAfterSeconds: number): string {
+  return refusal === 'tooManyAttempts' ? words.tooManyAttempts(retryAfterSeconds) : words[refusal]
+}
+
+const normalizeKey = (typed: string): string => typed.replace(/[\s-]/g, '').toUpperCase()
 
 /** refreshMs is the wait before the next read by the last status; settings hold the server address the card reads and follows. */
 export interface SubscriptionSessionOptions {
@@ -28,6 +45,9 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   const server = ref(settings?.get<string>(SERVER_SETTING) ?? '')
   const waiting = ref(false)
   const problem = ref('')
+  const typedKey = ref('')
+  const keyProblem = ref('')
+  const isLinking = ref(false)
   const plansProblem = ref('')
   let refreshTimer: ReturnType<typeof setTimeout> | undefined
   let isDisposed = false
@@ -113,6 +133,34 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     }
   }
 
+  async function linkKey(typed: string): Promise<LinkKeyResult> {
+    const key = normalizeKey(typed)
+    if (key === '') return asFailure({ error: 'emptyKey', message: words.keyIsEmpty })
+    try {
+      const answer = await client.linkSubscription(key)
+      if (answer.refusal !== undefined) {
+        const message = getLinkKeyText(answer.refusal, answer.retryAfterSeconds ?? 0)
+        return asFailure({ error: answer.refusal, message })
+      }
+      applyAnswer(account, answer.subscription)
+      return asValue(null)
+    } catch (failure) {
+      return asFailure({ error: 'failed', message: getMessage(failure) })
+    }
+  }
+
+  async function submitKey(): Promise<void> {
+    if (isLinking.value) return
+    isLinking.value = true
+    try {
+      const outcome = await linkKey(typedKey.value)
+      keyProblem.value = outcome.ok ? '' : outcome.error.message
+      if (outcome.ok) typedKey.value = ''
+    } finally {
+      isLinking.value = false
+    }
+  }
+
   async function manage(): Promise<void> {
     problem.value = ''
     try {
@@ -150,8 +198,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     waiting,
     problem,
     plansProblem,
-    load,
-    readIfReachable,
-    actions: { change, manage, openPage },
+    key: { typed: typedKey, problem: keyProblem, isLinking, link: linkKey, submit: submitKey },
+    actions: { load, readIfReachable, change, manage, openPage },
   }
 }

@@ -20,7 +20,7 @@ function createDeferred<T>() {
 }
 
 function createSession(
-  readIfReachable = vi.fn<Session['readIfReachable']>(() => Promise.resolve(true)),
+  readIfReachable = vi.fn<Session['actions']['readIfReachable']>(() => Promise.resolve(true)),
 ) {
   const account = createAccount()
   account.status.value = 'ready'
@@ -31,9 +31,16 @@ function createSession(
     waiting: ref(false),
     problem: ref(''),
     plansProblem: ref(''),
-    load: vi.fn<Session['load']>(() => Promise.resolve()),
-    readIfReachable,
+    key: {
+      typed: ref(''),
+      problem: ref(''),
+      isLinking: ref(false),
+      link: vi.fn(() => Promise.resolve(asValue(null))),
+      submit: vi.fn(() => Promise.resolve()),
+    },
     actions: {
+      load: vi.fn(() => Promise.resolve()),
+      readIfReachable,
       change: vi.fn(() => Promise.resolve()),
       manage: vi.fn(() => Promise.resolve()),
       openPage: vi.fn(() => Promise.resolve()),
@@ -50,6 +57,7 @@ function createClient(
     listPlans: vi.fn(),
     changePlan: vi.fn(),
     createCheckout,
+    linkSubscription: vi.fn(),
     createPortalSession: vi.fn(),
   }
 }
@@ -92,7 +100,7 @@ describe('useSubscriptionPayment', () => {
   it('stops scheduling polls when cancelled while a poll is in flight', async () => {
     const firstPoll = createDeferred<boolean>()
     const readIfReachable = vi
-      .fn<Session['readIfReachable']>()
+      .fn<Session['actions']['readIfReachable']>()
       .mockImplementationOnce(() => firstPoll.promise)
       .mockResolvedValue(true)
     const session = createSession(readIfReachable)
@@ -184,7 +192,7 @@ describe('useSubscriptionPayment', () => {
     await started
 
     expect(session.problem.value).toBe('')
-    expect(session.load).not.toHaveBeenCalled()
+    expect(session.actions.load).not.toHaveBeenCalled()
     scope.stop()
   })
 })

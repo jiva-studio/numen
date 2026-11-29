@@ -166,3 +166,55 @@ func ReadShareError(err error) error {
 	}
 	return ReadCallError(err)
 }
+
+// ReadLinkError is ReadError for the call of LinkSubscription: a server of another version stays ErrUpdateRequired, and it
+// maps NOT_FOUND to ErrKeyNotFound, ALREADY_EXISTS to ErrKeyUsed, FAILED_PRECONDITION with the detail LinkRefused to
+// ErrAlreadySubscribed or ErrPaymentReversed, RESOURCE_EXHAUSTED to RateLimitedError and a server that sells none to
+// ErrBillingUnavailable.
+func ReadLinkError(err error) error {
+	err = ReadError(err)
+	failure, ok := errors.AsType[*connect.Error](err)
+	if !ok {
+		return err
+	}
+	switch failure.Code() {
+	case connect.CodeNotFound:
+		return refusalError{sentinel: ErrKeyNotFound, cause: failure}
+	case connect.CodeAlreadyExists:
+		return refusalError{sentinel: ErrKeyUsed, cause: failure}
+	case connect.CodeFailedPrecondition:
+		if sentinel := readLinkRefusal(failure); sentinel != nil {
+			return refusalError{sentinel: sentinel, cause: failure}
+		}
+	case connect.CodeResourceExhausted:
+		for _, detail := range failure.Details() {
+			if value, valueErr := detail.Value(); valueErr == nil {
+				if limited, isLimited := value.(*syncv1.RateLimited); isLimited {
+					return RateLimitedError{RetryAfter: time.Duration(limited.GetRetryAfterSeconds()) * time.Second}
+				}
+			}
+		}
+	case connect.CodeUnimplemented:
+		return refusalError{sentinel: ErrBillingUnavailable, cause: failure}
+	}
+	return err
+}
+
+func readLinkRefusal(failure *connect.Error) error {
+	for _, detail := range failure.Details() {
+		value, valueErr := detail.Value()
+		if valueErr != nil {
+			continue
+		}
+		if refused, isRefused := value.(*syncv1.LinkRefused); isRefused {
+			switch refused.GetReason() {
+			case syncv1.LinkRefusal_LINK_REFUSAL_ALREADY_SUBSCRIBED:
+				return ErrAlreadySubscribed
+			case syncv1.LinkRefusal_LINK_REFUSAL_PAYMENT_REVERSED:
+				return ErrPaymentReversed
+			case syncv1.LinkRefusal_LINK_REFUSAL_UNSPECIFIED:
+			}
+		}
+	}
+	return nil
+}

@@ -30,13 +30,26 @@ const createResponse = (patch: Partial<SubscriptionResponse>): SubscriptionRespo
   ...patch,
 })
 
-const createArgs = (answer: () => Promise<SubscriptionResponse>) => ({
+const KEY = 'ABCDE-FGHIJ-KLMNO-PQRST-UVWXY'
+
+const LINKED = createResponse({
+  phase: 'active',
+  periodEndAt: '2026-12-23T12:00:00Z',
+  plan: 'plus',
+  quotaBytes: 100 * GIB,
+})
+
+const createArgs = (
+  answer: () => Promise<SubscriptionResponse>,
+  link: SubscriptionClient['linkSubscription'] = () => Promise.resolve({ subscription: LINKED }),
+) => ({
   client: {
     getSubscription: answer,
     listPlans: () => Promise.resolve(PLANS),
     changePlan: (plan: string) =>
       Promise.resolve(createResponse({ phase: 'active', plan, quotaBytes: 100 * GIB })),
     createCheckout: () => Promise.resolve('https://pay.example/checkout/abc'),
+    linkSubscription: link,
     createPortalSession: () => Promise.resolve('https://portal.example/session/1'),
   },
   openExternal: () => Promise.resolve(asValue(null)),
@@ -366,5 +379,47 @@ export const LegalDocuments: Story = {
     await expect(await page.findByRole('menuitem', { name: 'Terms' })).toBeVisible()
     await userEvent.click(await page.findByRole('menuitem', { name: 'Privacy' }))
     await expect(OPENED).toEqual(['https://numen.md/sync/privacy'])
+  },
+}
+
+export const KeyEmpty: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByLabelText('I have a key')).toHaveValue('')
+    await expect(await canvas.findByRole('button', { name: 'Link key' })).toBeDisabled()
+  },
+}
+
+export const KeyRefused: Story = {
+  args: createArgs(
+    () => Promise.resolve(createResponse({})),
+    () => Promise.resolve({ subscription: createResponse({}), refusal: 'keyUsed' as const }),
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.type(await canvas.findByLabelText('I have a key'), KEY)
+    await userEvent.click(await canvas.findByRole('button', { name: 'Link key' }))
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      'This key is already used by another identity.',
+    )
+  },
+}
+
+export const KeyLinked: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.type(await canvas.findByLabelText('I have a key'), KEY.toLowerCase())
+    await userEvent.click(await canvas.findByRole('button', { name: 'Link key' }))
+    await expect(await canvas.findByText('Plus, 100 GB, $15 / month')).toBeVisible()
+    await expect(canvas.queryByLabelText('I have a key')).toBeNull()
+  },
+}
+
+export const KeyOnlyWithoutPurchase: Story = {
+  args: { ...createArgs(() => Promise.resolve(createResponse({}))), isPurchaseBlocked: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByLabelText('I have a key')).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: /^Choose / })).toBeNull()
   },
 }

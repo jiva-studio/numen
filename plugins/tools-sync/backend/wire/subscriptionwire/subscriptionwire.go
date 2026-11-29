@@ -4,6 +4,7 @@ package subscriptionwire
 import (
 	"context"
 	"errors"
+	"math"
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
@@ -127,4 +128,45 @@ func (s *Subscription) CreatePortalSession(ctx context.Context, _ api.CreatePort
 	}
 	address, err := usecase.NewCreatePortalSession(usecase.ShopDeps{Shop: s.shop}).Execute(ctx)
 	return api.CreatePortalSessionResponse{PortalURL: address}, err
+}
+
+// LinkSubscription gives the subscription of the license key to the account and returns the subscription of the account.
+// A refusal of the server for the key is an answer with its reason, not an error. A device with no identity gets
+// ErrNoIdentity and the server is not asked.
+func (s *Subscription) LinkSubscription(ctx context.Context, request api.LinkSubscriptionRequest) (api.LinkSubscriptionResponse, error) {
+	none := createLinkResponse(getNoSubscriptionResponse(), "", 0)
+	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
+		return none, err
+	}
+	state, err := usecase.NewLinkSubscription(usecase.Deps{Subscriptions: s.subscriptions}).Execute(ctx, request.LicenseKey)
+	if err != nil {
+		return getLinkRefusal(err)
+	}
+	return createLinkResponse(getSubscriptionResponse(state), "", 0), nil
+}
+
+func createLinkResponse(state api.GetSubscriptionResponse, refusal api.LinkRefusal, retryAfterSeconds int) api.LinkSubscriptionResponse {
+	return api.LinkSubscriptionResponse{Subscription: state, Refusal: refusal, RetryAfterSeconds: retryAfterSeconds}
+}
+
+func getLinkRefusal(err error) (api.LinkSubscriptionResponse, error) {
+	refused := func(reason api.LinkRefusal) (api.LinkSubscriptionResponse, error) {
+		return createLinkResponse(getNoSubscriptionResponse(), reason, 0), nil
+	}
+	if limited, isLimited := errors.AsType[subscription.KeyRateLimitedError](err); isLimited {
+		return createLinkResponse(getNoSubscriptionResponse(), api.LinkRefusalTooManyAttempts, int(math.Ceil(limited.RetryAfter.Seconds()))), nil
+	}
+	switch {
+	case errors.Is(err, subscription.ErrNoSuchKey):
+		return refused(api.LinkRefusalNoSuchKey)
+	case errors.Is(err, subscription.ErrKeyUsed):
+		return refused(api.LinkRefusalKeyUsed)
+	case errors.Is(err, subscription.ErrAlreadySubscribed):
+		return refused(api.LinkRefusalAlreadySubscribed)
+	case errors.Is(err, subscription.ErrPaymentReversed):
+		return refused(api.LinkRefusalPaymentReversed)
+	case errors.Is(err, subscription.ErrBillingUnavailable):
+		return refused(api.LinkRefusalBillingUnavailable)
+	}
+	return createLinkResponse(getNoSubscriptionResponse(), "", 0), err
 }

@@ -2,6 +2,7 @@ package cloud
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
@@ -14,6 +15,7 @@ type subscriptionClient interface {
 	ListPlans(ctx context.Context) ([]syncprotocol.Plan, error)
 	CreateCheckout(ctx context.Context, plan string) (string, error)
 	ChangePlan(ctx context.Context, plan string) (syncprotocol.Subscription, error)
+	LinkSubscription(ctx context.Context, licenseKey string) (syncprotocol.Subscription, error)
 }
 
 // SubscriptionAccess reads the account's subscription and asks for a payment page or a plan change.
@@ -83,4 +85,15 @@ func getPhase(wire syncprotocol.SubscriptionPhase) (domain.Phase, error) {
 	case syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_UNSPECIFIED:
 	}
 	return 0, fmt.Errorf("the sync server sent the subscription phase %v that this version does not know", wire)
+}
+
+func (b *SubscriptionAccess) LinkSubscription(ctx context.Context, licenseKey string) (domain.State, error) {
+	read, err := b.client.LinkSubscription(ctx, licenseKey)
+	if limited, isLimited := errors.AsType[syncprotocol.RateLimitedError](err); isLimited {
+		return domain.State{}, domain.KeyRateLimitedError{RetryAfter: limited.RetryAfter, Cause: err}
+	}
+	if err != nil {
+		return domain.State{}, err
+	}
+	return getState(read)
 }

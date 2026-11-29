@@ -29,6 +29,7 @@ func mountMethods(service *server.API, r *runtime) {
 	mountCall(service, r, api.MethodResolveDeletions, (*Backend).ResolveDeletions)
 	mountCall(service, r, api.MethodCreateCheckout, (*Backend).CreateCheckout)
 	mountCall(service, r, api.MethodChangePlan, (*Backend).ChangePlan)
+	mountCall(service, r, api.MethodLinkSubscription, (*Backend).LinkSubscription)
 	mountCall(service, r, api.MethodCreatePortalSession, (*Backend).CreatePortalSession)
 	mountCall(service, r, api.MethodGetAccountState, (*Backend).GetAccountState)
 	mountCall(service, r, api.MethodDeleteCloudData, (*Backend).DeleteCloudData)

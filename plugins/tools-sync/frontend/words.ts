@@ -13,6 +13,23 @@ export const WORDS = {
   subscriptionLoading: 'Loading the subscription…',
   noSubscriptionText:
     'Sync your vaults between your devices. Pick the storage you need, change it any time.',
+  haveKey: 'I have a key',
+  keyPlaceholder: 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',
+  linkKey: 'Link key',
+  linkingKey: 'Linking…',
+  keyOnlyText:
+    'Enter the license key of your subscription to sync your vaults between your devices.',
+  keyIsEmpty: 'Enter the license key.',
+  noSuchKey:
+    'No subscription has this key. Check the key. A purchase can take a minute to arrive: try again shortly.',
+  keyUsed: 'This key is already used by another identity.',
+  alreadySubscribed: 'This identity already has a subscription.',
+  paymentReversed: 'The payment for this key was refunded. The key cannot be linked.',
+  tooManyAttempts: (seconds: number): string =>
+    seconds < 60
+      ? 'Too many wrong keys. Try again in a minute.'
+      : `Too many wrong keys. Try again in ${Math.ceil(seconds / 60)} minutes.`,
+  billingUnavailable: 'This sync server does not sell subscriptions.',
   renews: 'Renews',
   trialUntil: 'Trial until',
   planRow: 'Plan',

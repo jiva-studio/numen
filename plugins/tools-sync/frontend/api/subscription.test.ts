@@ -76,6 +76,24 @@ describe('the fixtures of the subscription methods', () => {
     })
   })
 
+  it('reads the LinkSubscription fixture as the key typed and the subscription after the link', () => {
+    expect(read('LinkSubscription.request')).toStrictEqual({
+      licenseKey: 'ABCDE-FGHIJ-KLMNO-PQRST-UVWXY',
+    })
+    expect(read('LinkSubscription.response')).toStrictEqual({
+      subscription: {
+        hasIdentity: true,
+        phase: 'active',
+        periodEndAt: '2026-12-20T12:00:00Z',
+        writesEndAt: '2026-12-27T12:00:00Z',
+        deleteAt: '2027-02-18T12:00:00Z',
+        plan: 'plus',
+        quotaBytes: 107374182400,
+        usedBytes: 0,
+      },
+    })
+  })
+
   it('reads the ChangePlan fixture as the subscription after the change', () => {
     expect(read('ChangePlan.request')).toStrictEqual({ plan: 'pro' })
     expect(read('ChangePlan.response')).toStrictEqual({
@@ -142,6 +160,36 @@ describe('the subscription client', () => {
 
     expect(sent).toStrictEqual([{ url: `${ORIGIN}/${SERVICE}/ChangePlan`, body: { plan: 'pro' } }])
     expect(subscription).toStrictEqual(answer.subscription)
+  })
+
+  it('asks LinkSubscription with the key and answers the subscription after the link', async () => {
+    const answer = read('LinkSubscription.response') as { subscription: SubscriptionResponse }
+    const { client, sent } = createClient(() => Response.json(answer))
+
+    const response = await client.linkSubscription('ABCDE-FGHIJ-KLMNO-PQRST-UVWXY')
+
+    expect(sent).toStrictEqual([
+      {
+        url: `${ORIGIN}/${SERVICE}/LinkSubscription`,
+        body: { licenseKey: 'ABCDE-FGHIJ-KLMNO-PQRST-UVWXY' },
+      },
+    ])
+    expect(response).toStrictEqual(answer)
+  })
+
+  it('answers the refusal of LinkSubscription with its reason and the wait', async () => {
+    const { client } = createClient(() =>
+      Response.json({
+        subscription: read('GetSubscription.response'),
+        refusal: 'tooManyAttempts',
+        retryAfterSeconds: 600,
+      }),
+    )
+
+    const response = await client.linkSubscription('ABCDE')
+
+    expect(response.refusal).toBe('tooManyAttempts')
+    expect(response.retryAfterSeconds).toBe(600)
   })
 
   it('throws the message and the code of a failed call', async () => {

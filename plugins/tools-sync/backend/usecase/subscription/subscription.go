@@ -77,3 +77,16 @@ func NewCreatePortalSession(deps ShopDeps) *CreatePortalSession {
 func (u *CreatePortalSession) Execute(ctx context.Context) (string, error) {
 	return u.deps.Shop.CreatePortalSession(ctx)
 }
+
+// LinkSubscription gives the subscription of a license key to the account.
+type LinkSubscription struct{ deps Deps }
+
+// NewLinkSubscription returns the use case over the dependencies.
+func NewLinkSubscription(deps Deps) *LinkSubscription { return &LinkSubscription{deps: deps} }
+
+// Execute returns the subscription of the account after the link. The refusals of the server are returned as it sent
+// them: domain.ErrNoSuchKey, ErrKeyUsed, ErrAlreadySubscribed, ErrPaymentReversed, KeyRateLimitedError and
+// ErrBillingUnavailable.
+func (u *LinkSubscription) Execute(ctx context.Context, licenseKey string) (domain.State, error) {
+	return u.deps.Subscriptions.LinkSubscription(ctx, licenseKey)
+}

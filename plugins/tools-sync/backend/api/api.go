@@ -15,6 +15,7 @@ const (
 	MethodCreateCheckout           = "CreateCheckout"
 	MethodListPlans                = "ListPlans"
 	MethodChangePlan               = "ChangePlan"
+	MethodLinkSubscription         = "LinkSubscription"
 	MethodCreatePortalSession      = "CreatePortalSession"
 	MethodGetAccountState          = "GetAccountState"
 	MethodDeleteCloudData          = "DeleteCloudData"
@@ -362,4 +363,28 @@ type ExportAccountDataRequest struct{}
 // ExportAccountDataResponse is the JSON document of what the server holds of the account, as text.
 type ExportAccountDataResponse struct {
 	Document string `json:"document"`
+}
+
+// LinkRefusal says why the server did not link a license key. The empty value means the key is linked.
+type LinkRefusal string
+
+const (
+	LinkRefusalNoSuchKey          LinkRefusal = "noSuchKey"
+	LinkRefusalKeyUsed            LinkRefusal = "keyUsed"
+	LinkRefusalAlreadySubscribed  LinkRefusal = "alreadySubscribed"
+	LinkRefusalPaymentReversed    LinkRefusal = "paymentReversed"
+	LinkRefusalTooManyAttempts    LinkRefusal = "tooManyAttempts"
+	LinkRefusalBillingUnavailable LinkRefusal = "billingUnavailable"
+)
+
+// LinkSubscriptionRequest asks to link the license key, as the person typed it, to the account.
+type LinkSubscriptionRequest struct {
+	LicenseKey string `json:"licenseKey"`
+}
+
+// LinkSubscriptionResponse is the subscription after the link, or the refusal and, for too many attempts, the seconds to wait.
+type LinkSubscriptionResponse struct {
+	Subscription      GetSubscriptionResponse `json:"subscription"`
+	Refusal           LinkRefusal             `json:"refusal,omitempty"`
+	RetryAfterSeconds int                     `json:"retryAfterSeconds,omitempty"`
 }
