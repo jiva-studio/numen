@@ -1,9 +1,12 @@
 ---
 /** The Numen Sync plans, which differ only in storage, and what every plan includes. */
 import LucideIcon from './LucideIcon.astro'
+import { DOCS } from './site'
 
 const PLANS = [
   {
+    id: 'gb10',
+    checkout: '#pricing',
     gigabytes: 10,
     price: '$4',
     key: 'plan_fits_basic',
@@ -11,6 +14,8 @@ const PLANS = [
     isPicked: false,
   },
   {
+    id: 'gb100',
+    checkout: '#pricing',
     gigabytes: 100,
     price: '$8',
     key: 'plan_fits_plus',
@@ -18,6 +23,8 @@ const PLANS = [
     isPicked: true,
   },
   {
+    id: 'gb250',
+    checkout: '#pricing',
     gigabytes: 250,
     price: '$12',
     key: 'plan_fits_pro',
@@ -28,7 +35,7 @@ const PLANS = [
 
 const INCLUDED = [
   { icon: 'lock', title: 'End-to-end encrypted', text: 'Unlimited devices, and the server never sees your files.' },
-  { icon: 'zap', title: 'Changes in seconds', text: 'An edit on one device shows up on the others within seconds.' },
+  { icon: 'zap', title: 'Changes in seconds', text: 'An edit on one device appears on the others in seconds.' },
   { icon: 'merge', title: 'No lost edits', text: 'Edit the same note on two devices; both changes are kept.' },
   { icon: 'share-2', title: 'Share a folder', text: 'Give someone read-only access. Reading is free for them.' },
   { icon: 'qr-code', title: 'Add a device by QR', text: 'Scan a code to bring a new device in, revoke it any time.' },
@@ -41,30 +48,35 @@ const INCLUDED = [
       <p class="section-kicker">Pricing</p>
       <h2>One subscription, every vault.</h2>
       <p>
-        Plans differ only in storage, and every plan has everything listed below. Numen Sync has no
-        account, so you choose and change a plan inside the Numen app, not on this page.
+        Plans differ only in storage, and every plan has everything listed below. Choose a plan, pay
+        at Creem and enter the key you receive in the Numen app.
       </p>
     </div>
 
     <div class="pricing">
       <div class="pricing__plans">
         {
-          PLANS.map((plan, at) => (
+          PLANS.map((plan) => (
             <>
-              {at > 0 && <hr class="pricing__rule" />}
-              <div class="pricing__plan">
-              <p class="pricing__size">
-                {plan.gigabytes}
-                <span>GB</span>
-              </p>
-              <p class="pricing__price">
-                <b>{plan.price}</b>
-                <span>/ month</span>
-              </p>
-              <p class="pricing__fits">
-                {plan.fits}
-              </p>
-              </div>
+              <label class="pricing__plan">
+                <input
+                  class="pricing__choice"
+                  type="radio"
+                  name="plan"
+                  value={plan.id}
+                  checked={plan.isPicked}
+                  data-checkout={plan.checkout}
+                />
+                <span class="pricing__size">
+                  {plan.gigabytes}
+                  <span>GB</span>
+                </span>
+                <span class="pricing__price">
+                  <b>{plan.price}</b>
+                  <span>/ month</span>
+                </span>
+                <span class="pricing__fits">{plan.fits}</span>
+              </label>
             </>
           ))
         }
@@ -86,16 +98,26 @@ const INCLUDED = [
 
       <div class="pricing__footer">
         <div class="pricing__buy">
-          <p>
-            Payments are processed by Creem. <a href="/sync/terms">Terms</a> · <a href="/sync/privacy">Privacy</a> · <a href="/sync/refunds">Refunds</a> · <a href="/sync/support">Support</a>
-          </p>
-          <a class="button" href="#get">
-            <LucideIcon name="download" />
-            <span class="pricing__buy-text">
-              <b>Download Numen</b>
-              <span>Choose your plan in the app</span>
-            </span>
-          </a>
+          <div class="pricing__note">
+            <p>Download Numen and <a href={`${DOCS}/sync/`}>choose a plan in the app</a>, or subscribe here and <a href={`${DOCS}/sync/`}>enter the key in the app</a>.</p>
+            <p>
+              Payments are processed by Creem. <a href="/sync/terms">Terms</a> · <a href="/sync/privacy">Privacy</a> · <a href="/sync/refunds">Refunds</a> · <a href="/sync/support">Support</a>
+            </p>
+          </div>
+          <div class="pricing__actions">
+            <a class="button pricing__download" href="#get">
+              <span class="pricing__buy-text">
+                <b>Download Numen</b>
+                <span>Choose your plan in the app</span>
+              </span>
+            </a>
+            <a class="button pricing__subscribe" href="#pricing">
+              <span class="pricing__buy-text">
+                <b>Subscribe</b>
+                <span>Enter the key in the app</span>
+              </span>
+            </a>
+          </div>
         </div>
       </div>
     </div>
