@@ -1,4 +1,4 @@
-import type { ComputerName, Holder } from '../drivers/computer.js'
+import type { ComputerName, Holder } from '../support/syncArguments.js'
 import { Given, Then, When } from '../support/bdd.js'
 
 Then('the second computer is asked to confirm {string}', async ({ person }, text: string) => {

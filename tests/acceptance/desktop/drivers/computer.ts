@@ -11,7 +11,8 @@ import { SubscriptionDriver } from './subscription.js'
 import { DEFAULT_VAULT } from './rules.js'
 import { Scenario } from './scenario.js'
 import { SettingsDriver } from './settings.js'
-import { getIntervalSeconds, SYNC_PLUGIN, type SyncDriver } from './sync.js'
+import { getIntervalSeconds, type ComputerName, type Holder, type Wait } from '../support/syncArguments.js'
+import { SYNC_PLUGIN, type SyncDriver } from './sync.js'
 import type { World } from './world.js'
 import { SyncVaultsDriver } from './sync-vaults.js'
 
@@ -27,55 +28,11 @@ const SYNC_PLUGIN_NAME = 'Numen Sync'
 const INTERVAL_SETTING = 'Sync interval'
 /** An interval so long that a computer asks for changes only when the server tells it to. */
 const NO_LOOK_INTERVAL = '1 hour'
-const ADDRESS_PATTERN = /^(?:the|its) vault "([^"]+)"$/
 
 /** The folders of a computer and the name of one vault in them. */
 export interface Place {
   readonly world: World
   readonly vault: string
-}
-
-export type ComputerName = 'first' | 'second'
-
-export interface Holder {
-  readonly computer: ComputerName
-  readonly vault: string | undefined
-}
-
-export const parseComputer = (text: string): ComputerName => {
-  if (text === 'the person') return 'first'
-  if (text === 'the second computer') return 'second'
-  throw new Error(`"${text}" does not name a computer: use the person or the second computer`)
-}
-
-/** The vault in "the vault "Name"" or "its vault "Name"". */
-export const parseOwnedVault = (text: string): string => {
-  const match = ADDRESS_PATTERN.exec(text)
-  if (match?.[1] === undefined) throw new Error(`"${text}" does not name a vault: write the vault "Name" or its vault "Name"`)
-  return match[1]
-}
-
-/** Who has a note: the second computer, or the vault of the person. */
-export const parseHolder = (text: string): Holder => {
-  if (text === 'the second computer') return { computer: 'second', vault: undefined }
-  return { computer: 'first', vault: parseOwnedVault(text) }
-}
-
-/** The vault after "in", or no vault where the step names none. */
-export const parseInside = (text: string): string | undefined => {
-  const trimmed = text.trim()
-  return trimmed === '' ? undefined : parseOwnedVault(trimmed.replace(/^in /, ''))
-}
-
-/** How long a step waits for a note, and the vault it names after the wait, if any. */
-export interface Wait {
-  readonly seconds: number | undefined
-  readonly vault: string | undefined
-}
-
-export const parseWait = (text: string): Wait => {
-  const match = /^(?: within "(\d+)" seconds)?(.*)$/.exec(text)
-  return { seconds: match?.[1] === undefined ? undefined : Number(match[1]), vault: parseInside(match?.[2] ?? text) }
 }
 
 /** The path of a note a scenario names by its title. */

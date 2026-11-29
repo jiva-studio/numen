@@ -4,7 +4,8 @@ import type { IdentityDriver } from './identity.js'
 import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
 import type { Scenario } from './scenario.js'
 import { ENV_ROOT_KEY, ENV_URL, NO_STACK_MESSAGE } from './sync-stack.js'
-import { findBackendPids, findChildBackendPids, getIntervalSeconds, parsePlans, SYNC_PLUGIN, SyncDriver } from './sync.js'
+import { getIntervalSeconds, parsePlans } from '../support/syncArguments.js'
+import { findBackendPids, findChildBackendPids, SYNC_PLUGIN, SyncDriver } from './sync.js'
 
 const LISTING = [
   '    1 /sbin/init',
