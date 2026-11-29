@@ -1521,19 +1521,15 @@ h2 {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 0.3rem 1rem;
-  margin: -0.7rem -0.9rem;
+  margin-inline: -0.9rem;
   padding: 0.7rem 0.9rem;
-  border-radius: 0.6rem;
+  border-radius: 0.5rem;
   cursor: pointer;
 }
 
-.pricing__plan:hover {
-  background: color-mix(in srgb, var(--rust) 5%, transparent);
-}
-
 .pricing__plan:has(.pricing__choice:checked) {
-  background: color-mix(in srgb, var(--rust) 9%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rust) 35%, transparent);
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
 .pricing__plan:has(.pricing__choice:focus-visible) {
@@ -1620,7 +1616,7 @@ h2 {
   width: 2.6rem;
   height: 2.6rem;
   padding: 0.65rem;
-  border-radius: 0.6rem;
+  border-radius: 0.5rem;
   background: var(--chip);
   fill: none;
   stroke: var(--rust);
