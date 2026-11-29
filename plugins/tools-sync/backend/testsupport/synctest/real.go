@@ -9,6 +9,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -61,7 +62,18 @@ func NewRealServer(t *testing.T, stack *Stack) *Server {
 	}
 	proxy := httputil.NewSingleHostReverseProxy(target)
 	proxy.FlushInterval = -1
-	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) { w.WriteHeader(http.StatusBadGateway) }
+	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, failure error) {
+		if strings.HasSuffix(r.URL.Path, "/WatchChanges") {
+			t.Logf("watch relay error: %T: %v", failure, failure)
+		}
+		w.WriteHeader(http.StatusBadGateway)
+	}
+	proxy.ModifyResponse = func(response *http.Response) error {
+		if strings.HasSuffix(response.Request.URL.Path, "/WatchChanges") {
+			t.Logf("watch relay response: HTTP %d, protocol %s, length %d", response.StatusCode, response.Proto, response.ContentLength)
+		}
+		return nil
+	}
 	s := NewProxy(t, proxy)
 	s.URL, s.roots, s.origin, s.Stack = stack.URL, stack.Roots, target.Host, stack
 	t.Cleanup(func() { s.closeChannels(t) })

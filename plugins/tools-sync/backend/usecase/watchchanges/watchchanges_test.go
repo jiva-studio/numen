@@ -93,6 +93,11 @@ func (w *world) countOpenings() int {
 
 func (w *world) awaitStream(t *testing.T) {
 	t.Helper()
+	defer func() {
+		if t.Failed() {
+			t.Logf("watch requests at failure = %d, open streams = %d", w.countOpenings(), w.streams())
+		}
+	}()
 	synctest.WaitUntil(t, "an open stream", func() bool { return w.streams() == 1 })
 }
 
