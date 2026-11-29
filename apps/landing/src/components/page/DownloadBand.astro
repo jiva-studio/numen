@@ -1,4 +1,5 @@
 ---
+import LucideIcon from './LucideIcon.astro'
 import { BUILDS, SHELF } from './site'
 
 type Text = { key: string; text: string }
@@ -9,41 +10,93 @@ interface Props {
 }
 
 const { title, lede } = Astro.props
+
+/** The icon of each platform: a screen for the systems with a window, a prompt for Linux. */
+const PLATFORM_ICONS: Readonly<Record<string, string>> = {
+  macos: 'monitor',
+  windows: 'monitor',
+  linux: 'terminal',
+}
+
+/** The phones the application is announced for. */
+const PHONES = [{ name: 'iOS' }, { name: 'Android' }]
 ---
 
 <section class="evidence band" id="get">
   <div class="container">
     <div class="evidence-grid">
       <div class="evidence-copy">
-        <p class="section-kicker" data-i18n="nav_download">Download</p>
-        <h2 data-i18n={title.key}>{title.text}</h2>
-        <p data-i18n={lede.key}>{lede.text}</p>
+        <p class="section-kicker">Download</p>
+        <h2>{title.text}</h2>
+        <p>{lede.text}</p>
       </div>
 
       <div class="resource-action">
-        {
-          BUILDS.map((build) => (
-            <div class="shelf-row">
-              <div class="shelf-what">{build.name}</div>
-              <div class="shelf-takes">
-                {build.takes.map((take) => (
-                  <a
-                    class="take-pill"
-                    href={`${SHELF}/${take.file}`}
-                    data-file={take.file}
-                    download
-                  >
-                    <b>{take.name}</b>
-                    <span>{take.note}</span>
-                    <em class="take__weight" />
-                  </a>
-                ))}
-              </div>
-            </div>
-          ))
-        }
+        <table class="builds">
+          <thead>
+            <tr>
+              <th>Platform</th>
+              <th>File</th>
+              <th class="builds__size">Size</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              BUILDS.map((build) =>
+                build.takes.map((take, at) => (
+                  <tr class:list={{ 'builds__first': at === 0 }} data-file={take.file}>
+                    <th scope="row" class="builds__os">
+                      {at === 0 && (
+                        <>
+                          <LucideIcon name={PLATFORM_ICONS[build.id] ?? 'monitor'} />
+                          {build.name}
+                        </>
+                      )}
+                    </th>
+                    <td>
+                      <a class="builds__link" href={`${SHELF}/${take.file}`} download>
+                        <b>{take.name}</b>
+                        <span>{take.note}</span>
+                      </a>
+                    </td>
+                    <td class="builds__size" />
+                  </tr>
+                )),
+              )
+            }
+            {
+              PHONES.map((phone) => (
+                <tr class="builds__first">
+                  <th scope="row" class="builds__os">
+                    <LucideIcon name="smartphone" />
+                    {phone.name}
+                  </th>
+                  <td />
+                  <td class="builds__size">
+                    <span class="builds__soon">Soon</span>
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
 
-        <p class="version-note" hidden></p>
+        <div class="builds__foot">
+          <p class="version-note" hidden></p>
+          <div
+            class="channels"
+            role="group"
+            aria-label="Channel"
+          >
+            <button type="button" data-channel="latest" aria-pressed="true">
+              Stable
+            </button>
+            <span aria-hidden="true">·</span>
+            <button type="button" data-channel="nightly" aria-pressed="false">
+              Nightly
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>

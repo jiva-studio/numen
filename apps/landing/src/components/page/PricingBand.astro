@@ -31,7 +31,7 @@ const PLANS = [
 
 const INCLUDED = [
   { icon: 'zap', title: 'Changes in seconds', text: 'An edit on one device shows up on the others within seconds.' },
-  { icon: 'git-merge', title: 'No lost edits', text: 'Edit the same note on two devices; both changes are kept.' },
+  { icon: 'merge', title: 'No lost edits', text: 'Edit the same note on two devices; both changes are kept.' },
   { icon: 'files', title: 'Any file', text: 'Notes, books, recordings and video, not just Markdown.' },
   { icon: 'share-2', title: 'Share a folder', text: 'Give someone read-only access. Reading is free for them.' },
   { icon: 'qr-code', title: 'Add a device by QR', text: 'Scan a code to bring a new device in, revoke it any time.' },
@@ -42,54 +42,56 @@ const INCLUDED = [
 <section class="band band--cream" id="pricing">
   <div class="container">
     <div class="section-head">
-      <p class="section-kicker" data-i18n="pricing_kicker">Pricing</p>
-      <h2 data-i18n="pricing_title">One subscription, every vault.</h2>
-      <p data-i18n="pricing_lede">Plans differ only in storage. You buy Numen Sync inside the app.</p>
+      <p class="section-kicker">Pricing</p>
+      <h2>One subscription, every vault.</h2>
+      <p>
+        Plans differ only in storage, and every plan has everything listed below. Numen Sync has no
+        account, so you choose and change a plan inside the Numen app, not on this page.
+      </p>
     </div>
 
-    <div class="plans">
-      {
-        PLANS.map((plan) => (
-          <article class:list={['plan', { 'plan--pick': plan.isPicked }]}>
-            <p class="plan__name">{plan.name}</p>
-            <p class="plan__size">
-              {plan.gigabytes}
-              <span>GB</span>
-            </p>
-            <p class="plan__fits" data-i18n={plan.key}>
-              {plan.fits}
-            </p>
-            <div class="plan__foot">
-              <p class="plan__price">
-                <b>{plan.price}</b>
-                <span data-i18n="plan_month">/ month</span>
+    <div class="pricing">
+      <div class="pricing__plans">
+        <p class="pricing__label">Storage</p>
+        {
+          PLANS.map((plan) => (
+            <div class="pricing__plan">
+              <p class="pricing__size">
+                {plan.gigabytes}
+                <span>GB</span>
+                <em>{plan.name}</em>
               </p>
-              <a
-                class:list={[plan.isPicked ? 'button' : 'button-secondary', 'plan__cta']}
-                href="#get"
-                data-i18n="plan_cta"
-              >
-                Get Numen
-              </a>
+              <p class="pricing__price">
+                <b>{plan.price}</b>
+                <span>/ month</span>
+              </p>
+              <p class="pricing__fits">
+                {plan.fits}
+              </p>
             </div>
-          </article>
-        ))
-      }
+          ))
+        }
+      </div>
+
+      <div class="pricing__included">
+        <p class="pricing__label">Every plan includes</p>
+        <ul class="pricing__list">
+          {
+            INCLUDED.map((item) => (
+              <li>
+                <LucideIcon name={item.icon} />
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
     </div>
 
-    <p class="plans-common__label" data-i18n="plans_included">Every plan includes</p>
-    <div class="plans-common">
-      {
-        INCLUDED.map((item, index) => (
-          <div class="plans-common__item">
-            <LucideIcon name={item.icon} />
-            <div>
-              <h3 data-i18n={`included_${index + 1}_t`}>{item.title}</h3>
-              <p data-i18n={`included_${index + 1}_p`}>{item.text}</p>
-            </div>
-          </div>
-        ))
-      }
+    <div class="pricing__buy">
+      <p>Download Numen, then choose your plan in the app.</p>
+      <a class="button" href="#get">Download Numen</a>
     </div>
   </div>
 </section>

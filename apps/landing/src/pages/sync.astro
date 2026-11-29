@@ -5,7 +5,7 @@
 import Page from '../layouts/Page.astro'
 import SiteHeader from '../components/page/SiteHeader.astro'
 import HeroSection from '../components/page/HeroSection.astro'
-import PluginShot from '../components/page/PluginShot.astro'
+import SyncStage from '../components/page/SyncStage.astro'
 import SyncBand from '../components/page/SyncBand.astro'
 import PricingBand from '../components/page/PricingBand.astro'
 import FaqBand from '../components/page/FaqBand.astro'
@@ -43,7 +43,8 @@ const FAQ = [
     question: 'Do I pay to read what is shared with me?',
     answer: 'No. A subscription is needed to write; reading what is shared with you is free.',
   },
-  { key: 'faq_sync_buy', question: 'Where do I buy it?', answer: 'Inside the app.' },
+  { key: 'faq_sync_buy', question: 'Where do I buy it?', answer:
+      'There is no account, so the payment is not tied to your name or email, and we hold nothing about you. That is why you can buy it only inside the app: the app pays with the key made from your recovery words, and no website can do that for you.' },
 ]
 ---
 
@@ -61,7 +62,7 @@ const FAQ = [
       facts={FACTS}
     >
       <div class="hero-stage">
-        <PluginShot path="plugins/tools-sync/screenshots/sync" alt="Numen syncing a vault" />
+        <SyncStage />
       </div>
     </HeroSection>
     <SyncBand />

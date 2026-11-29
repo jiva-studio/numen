@@ -1,0 +1,24 @@
+---
+/** The Sync hero picture: the vault in a Mac window above a Windows window, and on a phone beside them. */
+import PluginShot from './PluginShot.astro'
+---
+
+<div class="sync-stage">
+  <div class="sync-stage__windows">
+    <PluginShot
+      class="sync-stage__window"
+      path="plugins/tools-sync/screenshots/sync-mac"
+      alt="The vault on a Mac"
+    />
+    <PluginShot
+      class="sync-stage__window"
+      path="plugins/tools-sync/screenshots/sync-note-plex-windows"
+      alt="The same vault on a Windows PC"
+    />
+  </div>
+  <PluginShot
+    class="sync-stage__phone"
+    path="plugins/tools-sync/screenshots/sync-note-phone"
+    alt="The same note on a phone"
+  />
+</div>

@@ -1,6 +1,6 @@
 ---
 /** A featured plugin as a card: a crop of its first screenshot, then its icon, name and description. */
-import PluginIcon from './PluginIcon.astro'
+import PluginTile from './PluginTile.astro'
 import { type CatalogPlugin, getPluginPath } from './catalog'
 import { listShots } from './screenshots'
 
@@ -27,7 +27,7 @@ const alt = shot ? `${plugin.name}: ${shot.name}` : ''
     }
   </span>
   <span class="plugin-feature__body">
-    <span class="plugin-tile plugin-tile--filled"><PluginIcon name={plugin.icon} /></span>
+    <PluginTile class="plugin-tile--filled" plugin={plugin} />
     <span class="plugin-feature__text">
       <span class="plugin-feature__name">{plugin.name}</span>
       <span class="plugin-feature__description">{plugin.description}</span>

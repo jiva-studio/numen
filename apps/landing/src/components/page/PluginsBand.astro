@@ -1,63 +1,50 @@
 ---
-/** The plugins band of the home page: six plugins as cards and a link to the catalog. */
+/**
+ * The plugins band of the home page: the plugins of the registry as a dense grid, the featured
+ * ones first, the last row fading out, and a link to the whole catalog.
+ */
 import { getCollection } from 'astro:content'
-import IconCards from './IconCards.astro'
+import PluginTile from '../plugins/PluginTile.astro'
+import '../../styles/plugins.css'
+import { type CatalogPlugin, getCategoryName, listFeaturedPlugins } from '../plugins/catalog'
 
-const count = (await getCollection('plugins')).length
+const SHOWN = 16
 
-const CARDS = [
-  {
-    icon: 'waypoints',
-    title: 'Plex Graph',
-    key: 'pcard_graph',
-    text: 'Interactive visual map of connected notes and topics.',
-  },
-  {
-    icon: 'file-text',
-    title: 'PDF Reader',
-    key: 'pcard_pdf',
-    text: 'PDF document reader with highlights and passage links.',
-  },
-  {
-    icon: 'audio-lines',
-    title: 'Audio/Video Transcription',
-    key: 'pcard_transcription',
-    text: 'Offline speech-to-text for audio and video recordings.',
-  },
-  {
-    icon: 'sparkles',
-    title: 'Vector Embeddings',
-    key: 'pcard_embeddings',
-    text: 'Meaning-based search across your notes, books and recordings.',
-  },
-  {
-    icon: 'bot',
-    title: 'Numen Agent',
-    key: 'pcard_agent',
-    text: 'The built-in AI assistant, with local models or a service you connect.',
-  },
-  {
-    icon: 'palette',
-    title: 'Preset Themes',
-    key: 'pcard_themes',
-    text: 'Forty-four color themes for the editor and the flashcards window.',
-  },
-]
+const plugins = (await getCollection('plugins'))
+  .map((entry) => entry.data as CatalogPlugin)
+  .sort((a, b) => a.name.localeCompare(b.name))
+const featured = listFeaturedPlugins(plugins)
+const shown = [...featured, ...plugins.filter((one) => !featured.includes(one))].slice(0, SHOWN)
 ---
 
 <section class="band band--cream" id="plugins">
   <div class="container">
     <div class="section-head">
-      <p class="section-kicker" data-i18n="nav_plugins">Plugins</p>
-      <h2 data-i18n="plugins_band_title">Make it yours.</h2>
-      <p data-i18n="plugins_band_lede">
-        Everything in Numen is a plugin, from the editor to the map. Turn off what you do not need,
-        and add what you do.
+      <p class="section-kicker">Plugins</p>
+      <h2>Make it yours.</h2>
+      <p>
+        <span>
+          Everything in Numen is a plugin, from the editor to the map. Turn off what you do not need,
+          and add what you do.
+        </span>{' '}
+        <a class="text-link" href="/plugins">
+          Browse all {plugins.length} plugins →
+        </a>
       </p>
     </div>
-    <IconCards cards={CARDS} />
-    <a class="band-more" href="/plugins" data-i18n="plugins_browse" data-i18n-count={count}>
-      Browse all {count} plugins →
-    </a>
+    <ul class="plugin-wall">
+      {
+        shown.map((plugin) => (
+          <li>
+            <a class="plugin-wall__item" href={`/plugins/${plugin.id}`}>
+              <PluginTile class="plugin-tile--wall" plugin={plugin} />
+              <span class="plugin-wall__name">{plugin.name}</span>
+              <span class="plugin-wall__category">{getCategoryName(plugin.category)}</span>
+              <span class="plugin-wall__text">{plugin.description}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
   </div>
 </section>

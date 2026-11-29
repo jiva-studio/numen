@@ -6,17 +6,25 @@
   outline-offset: 2px;
 }
 
+/* A tile is tinted by the category of its plugin: a pale ground and the icon in the category colour. */
 .plugin-tile {
+  --tone: var(--tone-other);
   display: grid;
   flex: none;
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  border: 1px solid var(--border-strong);
   border-radius: 24%;
-  background: var(--card-bg);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--tone) 14%, var(--card-bg));
+  color: var(--tone);
 }
+
+.plugin-tile[data-tone="agents"] { --tone: var(--tone-agents); }
+.plugin-tile[data-tone="engines"] { --tone: var(--tone-engines); }
+.plugin-tile[data-tone="views"] { --tone: var(--tone-views); }
+.plugin-tile[data-tone="tools"] { --tone: var(--tone-tools); }
+.plugin-tile[data-tone="readers"] { --tone: var(--tone-readers); }
+.plugin-tile[data-tone="connections"] { --tone: var(--tone-connections); }
 
 .plugin-icon {
   width: 1.3rem;
@@ -33,11 +41,6 @@
   height: 1.2rem;
 }
 
-.plugin-tile--filled {
-  border-color: transparent;
-  background: var(--chip);
-}
-
 .plugin-tile--filled .plugin-icon {
   width: 1.375rem;
   height: 1.375rem;
@@ -46,7 +49,6 @@
 .plugin-tile--large {
   width: 7rem;
   height: 7rem;
-  box-shadow: var(--offset-shadow);
 }
 
 .plugin-tile--large .plugin-icon {
@@ -56,6 +58,7 @@
 
 /* ------------------------------ Plugin catalog ----------------------------- */
 .plugin-hero {
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -298,7 +301,7 @@
 
 .plugin-entry {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.875rem;
   padding: 0.625rem 0;
 }
@@ -309,11 +312,13 @@
 }
 
 .plugin-entry__description {
+  display: -webkit-box;
   overflow: hidden;
   color: var(--muted);
   font-size: 0.875rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .plugin-muted {
@@ -340,7 +345,7 @@
 
 .plugin-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 1.75rem;
 }
 
@@ -587,6 +592,17 @@ img.plugin-avatar {
   color: var(--ink);
 }
 
+.plugin-compat li a {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: inherit;
+}
+
+.plugin-compat li a:hover {
+  color: var(--rust);
+}
+
 .plugin-compat img {
   width: 1.25rem;
   height: 1.25rem;
@@ -637,8 +653,7 @@ img.plugin-avatar {
 }
 
 .plugin-source:hover .plugin-source__repo {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  color: var(--rust);
 }
 
 /* --------------------------------- Lightbox -------------------------------- */
@@ -817,8 +832,7 @@ img.plugin-avatar {
 }
 
 .plugin-links a:hover span {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  color: var(--rust);
 }
 
 .plugin-links .plugin-icon {
@@ -1080,9 +1094,6 @@ img.plugin-avatar {
 }
 
 @media (max-width: 60rem) {
-  .plugin-featured {
-    grid-template-columns: 1fr;
-  }
   .plugin-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1093,6 +1104,9 @@ img.plugin-avatar {
 }
 
 @media (max-width: 45rem) {
+  .plugin-featured {
+    grid-template-columns: 1fr;
+  }
   .plugin-hero {
     padding-top: 3rem;
   }

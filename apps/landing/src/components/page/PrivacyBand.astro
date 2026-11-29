@@ -33,9 +33,9 @@ const ITEMS = [
   <div class="container">
     <div class="problem-layout">
       <div class="problem-copy">
-        <p class="section-kicker" data-i18n="yours_eyebrow">Privacy-First &amp; Local-First</p>
-        <h2 data-i18n="yours_title">Your thoughts are yours.</h2>
-        <p data-i18n="yours_lede">
+        <p class="section-kicker">Privacy-First &amp; Local-First</p>
+        <h2>Your thoughts are yours.</h2>
+        <p>
           No sign-up, no email, no telemetry, no vendor lock-in, and no proprietary database.
           Your vault is an ordinary folder of plain Markdown files on your disk — backed by
           on-device AI models that run on your own hardware.
@@ -48,8 +48,8 @@ const ITEMS = [
             <li>
               <LucideIcon name={item.icon} />
               <div>
-                <h3 data-i18n={`${item.key}_t`}>{item.title}</h3>
-                <p data-i18n={`${item.key}_p`}>{item.text}</p>
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
               </div>
             </li>
           ))

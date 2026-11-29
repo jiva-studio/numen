@@ -5,11 +5,14 @@ export const GITHUB = 'https://github.com/jiva-studio/numen/'
 export const STUDIO = 'https://jiva.studio'
 export const DOWNLOAD = '/#get'
 
-/** The address of the latest release, from the configured base or the public default. */
-export function getShelfBase(configured: string | undefined): string {
+/** The two shelves of the downloads: the newest release and the newest nightly build. */
+export type Shelf = 'latest' | 'nightly'
+
+/** The address of a shelf, from the configured base or the public default. */
+export function getShelfBase(configured: string | undefined, shelf: Shelf = 'latest'): string {
   const base = configured?.replace(/\/+$/, '')
-  if (!base) return 'https://dl.numen.md/latest'
-  return base.endsWith('/latest') ? base : `${base}/latest`
+  if (!base) return `https://dl.numen.md/${shelf}`
+  return `${base.replace(/\/(latest|nightly)$/, '')}/${shelf}`
 }
 
 export const SHELF = getShelfBase(import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE)

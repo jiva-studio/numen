@@ -22,11 +22,11 @@ const { id, tone, head, rows } = Astro.props
     {
       head && (
         <div class="section-head">
-          <p class="section-kicker" data-i18n={head.kicker.key}>
+          <p class="section-kicker">
             {head.kicker.text}
           </p>
-          <h2 data-i18n={head.title.key}>{head.title.text}</h2>
-          <p data-i18n={head.lede.key}>{head.lede.text}</p>
+          <h2>{head.title.text}</h2>
+          <p>{head.lede.text}</p>
         </div>
       )
     }
@@ -34,21 +34,21 @@ const { id, tone, head, rows } = Astro.props
       rows.map((row, index) => (
         <div class:list={['feature', { 'feature--flip': index % 2 === 1 }]}>
           <div class="feature__copy">
-            <p class="section-kicker" data-i18n={`${row.key}_kicker`}>
+            <p class="section-kicker">
               {row.kicker}
             </p>
-            <h3 data-i18n={`${row.key}_title`}>{row.title}</h3>
-            <p data-i18n={`${row.key}_text`}>{row.text}</p>
+            <h3>{row.title}</h3>
+            <p>{row.text}</p>
             <ul class="feature__list">
-              {row.points.map((point, at) => (
+              {row.points.map((point) => (
                 <li>
                   <LucideIcon name="check" />
-                  <span data-i18n={`${row.key}_p${at + 1}`}>{point}</span>
+                  <span>{point}</span>
                 </li>
               ))}
             </ul>
             {row.more && (
-              <a class="band-more" href={row.more.href} data-i18n={row.more.key}>
+              <a class="band-more" href={row.more.href}>
                 {row.more.text}
               </a>
             )}

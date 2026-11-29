@@ -197,3 +197,60 @@ export function getBugReportUrl(plugin: CatalogPlugin): string {
 export function getFeatureRequestUrl(plugin: CatalogPlugin): string {
   return getIssueUrl(plugin, 'task.yml')
 }
+
+/** The icon drawn for a plugin: one of its own where the registry's icon repeats across plugins. */
+const GLYPHS: Readonly<Record<string, string>> = {
+  'agents.acp': 'network',
+  'agents.antigravity': 'orbit',
+  'agents.claude': 'terminal',
+  'agents.codex': 'code-xml',
+  'agents.mcp.server': 'server',
+  'agents.numen': 'bot',
+  'agents.tools.vault': 'library',
+  'agents.tools.window': 'app-window',
+  'connections.llm': 'plug-zap',
+  'engines.embeddings': 'sparkles',
+  'engines.ocr': 'scan-text',
+  'engines.reranking': 'arrow-down-wide-narrow',
+  'engines.transcription': 'audio-lines',
+  'notes': 'notebook-pen',
+  'readers.epub': 'book-open',
+  'readers.pdf': 'file-text',
+  'themes.presets': 'palette',
+  'todos': 'list-checks',
+  'tools.index.stats': 'database',
+  'tools.logs': 'scroll-text',
+  'tools.media.importer': 'download',
+  'tools.plugin.stats': 'activity',
+  'tools.proofreading': 'spell-check',
+  'tools.saved.search': 'bookmark',
+  'tools.search.relevance': 'sliders-horizontal',
+  'tools.sync': 'refresh-cw',
+  'tools.taxonomy': 'tags',
+  'tools.templates': 'layout-template',
+  'tools.updater': 'bell-ring',
+  'views.agent.chat': 'message-square',
+  'views.file.tree': 'folder-tree',
+  'views.flashcards.studio': 'layers',
+  'views.media.viewer': 'play',
+  'views.plex.graph': 'waypoints',
+  'views.plex.headings.dropdown': 'list-collapse',
+  'views.plex.headings.inline': 'heading-1',
+  'views.plex.navigation': 'arrow-left-right',
+  'views.plex.related.names': 'link',
+  'views.statusBar': 'panel-bottom',
+  'views.tasks': 'loader',
+  'views.titleBar': 'panel-top',
+}
+
+/** The lucide icon name to draw for `plugin`. */
+export function getPluginGlyph(plugin: { id: string; icon: string }): string {
+  return GLYPHS[plugin.id.replace(/^md\.numen\./, '')] ?? plugin.icon
+}
+
+const TONES: readonly string[] = ['agents', 'engines', 'views', 'tools', 'readers', 'connections']
+
+/** The colour family of a plugin's tile: its category when it has a colour of its own, else `other`. */
+export function getPluginTone(category: string): string {
+  return TONES.includes(category) ? category : 'other'
+}

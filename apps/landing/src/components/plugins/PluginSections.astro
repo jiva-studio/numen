@@ -1,5 +1,5 @@
 ---
-import type { PluginSection, RowText } from './sections'
+import type { PluginSection } from './sections'
 import { EN } from '../../scripts/i18n-en'
 
 interface Props {
@@ -16,13 +16,12 @@ const STATUS_MARKS: Readonly<Record<string, string>> = {
   skipped: 'M7 12h10',
 }
 
-const getI18n = (text: RowText) => (text.key ? { 'data-i18n': text.key } : {})
 ---
 
 {
   sections.map((section) => (
     <section class="plugin-section" aria-labelledby={`plugin-${section.id}`}>
-      <h2 id={`plugin-${section.id}`} data-i18n={section.key}>
+      <h2 id={`plugin-${section.id}`}>
         {section.title}
       </h2>
       <ul class="plugin-rows">
@@ -34,7 +33,7 @@ const getI18n = (text: RowText) => (text.key ? { 'data-i18n': text.key } : {})
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d={STATUS_MARKS[row.status] ?? STATUS_MARKS.info} />
                   </svg>
-                  <span class="plugin-sr" data-i18n={`plugin_status_${row.status}`}>
+                  <span class="plugin-sr">
                     {EN[`plugin_status_${row.status}`] ?? row.status}
                   </span>
                 </span>
@@ -46,16 +45,16 @@ const getI18n = (text: RowText) => (text.key ? { 'data-i18n': text.key } : {})
                     {text.isCode ? (
                       <code>{text.text}</code>
                     ) : row.href ? (
-                      <a href={row.href} {...getI18n(text)}>
+                      <a href={row.href}>
                         {text.text}
                       </a>
                     ) : (
-                      <span {...getI18n(text)}>{text.text}</span>
+                      <span>{text.text}</span>
                     )}
                   </>
                 ))}
                 {row.isNew && (
-                  <span class="plugin-new" data-i18n="plugin_permission_added">
+                  <span class="plugin-new">
                     New in this version
                   </span>
                 )}
@@ -67,7 +66,7 @@ const getI18n = (text: RowText) => (text.key ? { 'data-i18n': text.key } : {})
                   {line.map((text, index) => (
                     <>
                       {index > 0 && ' '}
-                      {text.isCode ? <code>{text.text}</code> : <span {...getI18n(text)}>{text.text}</span>}
+                      {text.isCode ? <code>{text.text}</code> : <span>{text.text}</span>}
                     </>
                   ))}
                 </span>
@@ -77,7 +76,7 @@ const getI18n = (text: RowText) => (text.key ? { 'data-i18n': text.key } : {})
         ))}
       </ul>
       {section.note && (
-        <p class="plugin-muted plugin-section__note" {...getI18n(section.note)}>
+        <p class="plugin-muted plugin-section__note">
           {section.note.text}
         </p>
       )}

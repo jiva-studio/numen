@@ -1,11 +1,11 @@
 ---
 /**
  * The header of every page: the product the page is about, the Products panel, the links, the
- * theme and language controls and the Download button. A page without a product (the plugin
+ * theme control and the Download button. A page without a product (the plugin
  * catalog) shows Numen and downloads from the home page.
  */
 import ProductsMenu from './ProductsMenu.astro'
-import { getProduct, type ProductId } from './products'
+import { getProduct, PRODUCTS, type ProductId } from './products'
 import { DOCS, DOWNLOAD, FORUM, GITHUB, GITHUB_ICON } from './site'
 
 interface Props {
@@ -26,11 +26,11 @@ const download = current ? '#get' : DOWNLOAD
     </span>
   </a>
 
-  <nav aria-label="Primary navigation" data-i18n-aria="aria_nav">
+  <nav aria-label="Primary navigation">
     <ProductsMenu current={current} />
-    <a href="/plugins" data-i18n="nav_plugins">Plugins</a>
-    <a href={DOCS} data-i18n="nav_docs">Docs</a>
-    <a href={FORUM} data-i18n="nav_forum">Forum</a>
+    <a href="/plugins">Plugins</a>
+    <a href={DOCS}>Docs</a>
+    <a href={FORUM}>Forum</a>
   </nav>
 
   <div class="header-right">
@@ -42,7 +42,6 @@ const download = current ? '#get' : DOWNLOAD
       class="theme-toggle"
       id="theme-toggle"
       aria-label="Toggle theme"
-      data-i18n-aria="aria_theme"
     >
       <span class="theme-toggle__thumb" aria-hidden="true"></span>
       <span class="theme-toggle__icon theme-toggle__icon--sun" aria-hidden="true">
@@ -60,60 +59,27 @@ const download = current ? '#get' : DOWNLOAD
       </span>
     </button>
 
-    <div class="lang-dropdown" id="lang-dropdown">
-      <button
-        type="button"
-        class="lang-dropdown__btn"
-        id="lang-dropdown-btn"
-        aria-haspopup="listbox"
-        aria-expanded="false"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path
-            d="M3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 0 0 0 18M12 3a14.5 14.5 0 0 1 0 18"
-          />
-        </svg>
-        <span id="lang-current-label">EN</span>
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M4.5 6.5 8 10l3.5-3.5" />
-        </svg>
-      </button>
+    <button
+      type="button"
+      class="menu-toggle"
+      id="menu-toggle"
+      aria-label="Menu"
+      aria-expanded="false"
+      aria-controls="mobile-nav"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+    </button>
 
-      <div class="lang-dropdown__menu" id="lang-menu" role="listbox" hidden>
-        <button
-          type="button"
-          class="lang-dropdown__item"
-          role="option"
-          data-lang="en"
-          aria-selected="true"
-        >
-          <span>English</span>
-          <span class="lang-dropdown__code">EN</span>
-        </button>
-        <button
-          type="button"
-          class="lang-dropdown__item"
-          role="option"
-          data-lang="ru"
-          aria-selected="false"
-        >
-          <span>Русский</span>
-          <span class="lang-dropdown__code">RU</span>
-        </button>
-        <button
-          type="button"
-          class="lang-dropdown__item"
-          role="option"
-          data-lang="sr"
-          aria-selected="false"
-        >
-          <span>Srpski</span>
-          <span class="lang-dropdown__code">SR</span>
-        </button>
-      </div>
-    </div>
+    <a class="button button-small" href={download}>Download</a>
+  </div>
 
-    <a class="button button-small" href={download} data-i18n="nav_download">Download</a>
+  <div class="mobile-nav" id="mobile-nav" role="navigation" aria-label="Menu" hidden>
+    {PRODUCTS.map((one) => <a href={one.href}>{one.name}</a>)}
+    <hr />
+    <a href="/plugins">Plugins</a>
+    <a href={DOCS}>Docs</a>
+    <a href={FORUM}>Forum</a>
+    <a href={GITHUB} target="_blank" rel="noopener">GitHub</a>
+    <a class="button" href={download}>Download</a>
   </div>
 </header>
