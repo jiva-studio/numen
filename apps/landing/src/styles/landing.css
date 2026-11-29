@@ -1012,6 +1012,21 @@ a.mega-card:hover {
   transition: all 0.15s;
 }
 
+.take-pill--soon {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+  cursor: default;
+}
+
+.take-pill.take-pill--soon em {
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--rust);
+}
+
 .take-pill[hidden] {
   display: none;
 }
