@@ -17,15 +17,15 @@ import { STAND_IN_CONNECTION, STAND_IN_MODEL, startStandIns } from '../../../e2e
 import { freeFromRemoval, holdForRemoval } from './reaper.js'
 import { applyEnvironment, type EnvironmentSetting, type EnvironmentTargets } from './environment.js'
 import { KEY_FILE_SETTINGS, writeSeedKeys, type IdentityComputer, type IdentitySeed } from './identity-seed.js'
-import { EXECUTABLE_SUFFIX, getWindowsEnvironment, readApplicationLog, stopProcessTree } from './platform.js'
+import * as platform from './platform.js'
 import type { Application } from './rules.js'
 import type { JsonObject } from '../../../e2e/desktop/tests/support/json.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(here, '../../../..')
 const BINARIES = {
-  editor: path.join(REPO_ROOT, `apps/desktop/numen-debug${EXECUTABLE_SUFFIX}`),
-  flashcards: path.join(REPO_ROOT, `apps/desktop/numen-flashcards-debug${EXECUTABLE_SUFFIX}`),
+  editor: path.join(REPO_ROOT, `apps/desktop/numen-debug${platform.EXECUTABLE_SUFFIX}`),
+  flashcards: path.join(REPO_ROOT, `apps/desktop/numen-flashcards-debug${platform.EXECUTABLE_SUFFIX}`),
 } as const
 const ARTICLE = path.join(REPO_ROOT, 'tests/e2e/desktop/fixtures/article.html')
 const HOST = '127.0.0.1'
@@ -37,7 +37,7 @@ const STAND_IN_AGENT_CONNECTION = 'c57a4d101'
  * presence is looked for.
  */
 const INSTALLED_PROGRAMS: Readonly<Record<string, { place: string; variable: string } | undefined>> = {
-  'Claude Code': { place: `.local/bin/claude${EXECUTABLE_SUFFIX}`, variable: 'NUMEN_CLAUDE_COMMAND' },
+  'Claude Code': { place: `.local/bin/claude${platform.EXECUTABLE_SUFFIX}`, variable: 'NUMEN_CLAUDE_COMMAND' },
 }
 /** The models and runtimes the application downloads; one folder for every live scenario, so they are fetched once. */
 const LIVE_MODELS_DIR = path.join(os.homedir(), '.cache', 'numen-acceptance', 'models')
@@ -247,7 +247,7 @@ export class Server {
   }
 
   readLog(): string {
-    return readApplicationLog(this.state, this.getSettingsFolder())
+    return platform.readApplicationLog(this.state)
   }
 
   /** Ends the binary and starts it again over the same state, which opens the vault it had open. */
@@ -275,21 +275,15 @@ export class Server {
     return isFirst ? [`-vault=${this.options.vault}`, ...common] : common
   }
 
-  private getSettingsFolder(): string {
-    return process.platform === 'darwin'
-      ? path.join(this.state, 'home', 'Library', 'Application Support', 'numen')
-      : path.join(this.state, 'config', 'numen')
-  }
-
   readPluginSetting(pluginId: string, setting: string): unknown {
-    const saved = JSON.parse(fs.readFileSync(path.join(this.getSettingsFolder(), 'numen.json'), 'utf8')) as Partial<
+    const saved = JSON.parse(fs.readFileSync(path.join(platform.getSettingsFolder(this.state), 'numen.json'), 'utf8')) as Partial<
       Record<string, Record<string, unknown>>
     >
     return saved[pluginId]?.[setting]
   }
 
   private writeSettings(standIns: Services['standIns']): void {
-    const folder = this.getSettingsFolder()
+    const folder = platform.getSettingsFolder(this.state)
     fs.mkdirSync(folder, { recursive: true })
     if (this.options.identity !== undefined) writeSeedKeys(folder, this.options.identity.computer, this.options.identity.seed)
     const settings = standIns === undefined ? this.getLiveSettings() : {
@@ -398,7 +392,7 @@ export class Server {
     if (child === undefined || child.exitCode !== null) return
     child.removeAllListeners('exit')
     const ended = new Promise((resolve) => child.once('exit', resolve))
-    stopProcessTree(child)
+    platform.stopProcessTree(child)
     await ended
     if (child.pid !== undefined) freeFromRemoval('pid', child.pid)
   }

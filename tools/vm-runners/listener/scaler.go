@@ -2,10 +2,10 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"crypto/rand"
+	"encoding/hex"
 	"log/slog"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/actions/scaleset"
@@ -23,10 +23,9 @@ type Scaler struct {
 	RunnerTimeout time.Duration
 	Logger        *slog.Logger
 
-	mutex    sync.Mutex
-	active   map[string]Instance
-	sequence atomic.Int64
-	group    sync.WaitGroup
+	mutex  sync.Mutex
+	active map[string]Instance
+	group  sync.WaitGroup
 }
 
 var _ listener.Scaler = (*Scaler)(nil)
@@ -44,7 +43,7 @@ func (s *Scaler) HandleDesiredRunnerCount(ctx context.Context, count int) (int, 
 	running := len(s.active)
 	s.mutex.Unlock()
 	for range getTargetCount(count, running, s.MaxRunners) {
-		name := fmt.Sprintf("numen-job-%d-%d", time.Now().Unix(), s.sequence.Add(1))
+		name := newRunnerName()
 		s.mutex.Lock()
 		s.active[name] = Instance{Name: name}
 		s.mutex.Unlock()
@@ -106,4 +105,10 @@ func (s *Scaler) runJob(ctx context.Context, name string) {
 
 func (s *Scaler) Shutdown(ctx context.Context) {
 	s.group.Wait()
+}
+
+func newRunnerName() string {
+	suffix := make([]byte, 6)
+	_, _ = rand.Read(suffix)
+	return "numen-job-" + hex.EncodeToString(suffix)
 }

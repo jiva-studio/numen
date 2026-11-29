@@ -164,19 +164,19 @@ func serve(o options) error {
 }
 
 func openSession(ctx context.Context, client *scaleset.Client, scaleSetID int, owner string, logger *slog.Logger) (*scaleset.MessageSessionClient, error) {
-	deadline := time.Now().Add(10 * time.Minute)
+	waiting, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
 	for {
 		session, err := client.MessageSessionClient(ctx, scaleSetID, owner)
 		if err == nil {
 			return session, nil
 		}
-		if time.Now().After(deadline) {
+		if waiting.Err() != nil {
 			return nil, err
 		}
 		logger.Warn("the session is not free, trying again", "error", err)
 		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
+		case <-waiting.Done():
 		case <-time.After(15 * time.Second):
 		}
 	}

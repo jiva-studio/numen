@@ -56,7 +56,12 @@ type PosixGuest struct {
 }
 
 func (g PosixGuest) StartRunner(ctx context.Context, backend Backend, instance Instance, jitConfig string) error {
-	script := fmt.Sprintf(`cat > /tmp/jit.txt && nohup sh -c 'export ACTIONS_RUNNER_INPUT_JITCONFIG=$(cat /tmp/jit.txt); rm -f /tmp/jit.txt; cd %s && ./run.sh; touch /tmp/runner-done' > /tmp/runner.log 2>&1 &`, g.RunnerDir)
+	script := fmt.Sprintf(`cat > /tmp/jit.txt && nohup sh -c '
+		export ACTIONS_RUNNER_INPUT_JITCONFIG=$(cat /tmp/jit.txt)
+		rm -f /tmp/jit.txt
+		cd %s && ./run.sh
+		touch /tmp/runner-done
+	' > /tmp/runner.log 2>&1 &`, g.RunnerDir)
 	if out, err := backend.RunCommand(ctx, instance, script, jitConfig); err != nil {
 		return fmt.Errorf("start the runner: %w: %s", err, strings.TrimSpace(out))
 	}
@@ -69,11 +74,12 @@ func (g PosixGuest) IsRunnerDone(ctx context.Context, backend Backend, instance 
 }
 
 func waitForRunnerEnd(ctx context.Context, guest Guest, backend Backend, instance Instance, limit time.Duration) error {
-	deadline := time.Now().Add(limit)
-	for time.Now().Before(deadline) {
+	limited, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	for limited.Err() == nil {
 		select {
-		case <-ctx.Done():
-			return ctx.Err()
+		case <-limited.Done():
+			continue
 		case <-time.After(5 * time.Second):
 		}
 		done, err := guest.IsRunnerDone(ctx, backend, instance)

@@ -27,9 +27,15 @@ export function stopProcessTree(child: ChildProcess): void {
   }
 }
 
-export function readApplicationLog(state: string, settingsFolder: string): string {
+export function getSettingsFolder(state: string): string {
+  return process.platform === 'darwin'
+    ? path.join(state, 'home', 'Library', 'Application Support', 'numen')
+    : path.join(state, 'config', 'numen')
+}
+
+export function readApplicationLog(state: string): string {
   const serverLog = fs.readFileSync(path.join(state, 'server.log'), 'utf8')
-  const folder = path.join(settingsFolder, 'logs')
+  const folder = path.join(getSettingsFolder(state), 'logs')
   if (!fs.existsSync(folder)) return serverLog
   const files = fs.readdirSync(folder).filter((name) => name.endsWith('.jsonl')).sort()
   return [serverLog, ...files.map((name) => `--- ${name}\n${fs.readFileSync(path.join(folder, name), 'utf8')}`)].join('\n')

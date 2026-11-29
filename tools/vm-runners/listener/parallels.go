@@ -43,8 +43,9 @@ func (p Parallels) CreateInstance(ctx context.Context, image, name string) (Inst
 	if err := run(ctx, "prlctl", "start", name); err != nil {
 		return instance, fmt.Errorf("start %s: %w", name, err)
 	}
-	deadline := time.Now().Add(p.BootWait)
-	for time.Now().Before(deadline) {
+	bootCtx, cancel := context.WithTimeout(ctx, p.BootWait)
+	defer cancel()
+	for bootCtx.Err() == nil {
 		host := p.readAddress(ctx, name)
 		if host != "" {
 			instance.Host = host
@@ -53,8 +54,7 @@ func (p Parallels) CreateInstance(ctx context.Context, image, name string) (Inst
 			}
 		}
 		select {
-		case <-ctx.Done():
-			return instance, ctx.Err()
+		case <-bootCtx.Done():
 		case <-time.After(2 * time.Second):
 		}
 	}
