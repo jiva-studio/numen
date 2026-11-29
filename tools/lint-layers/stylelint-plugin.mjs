@@ -4,8 +4,7 @@
  * keeps a border on one side of a box from sharing a rule with a radius. A fifth keeps the lengths to the scale:
  * a `rem` or `em` literal may stand on a property, a custom property outside the token files holds only a
  * length the token files declare, and only a 1px hairline border is written in `px`. A sixth keeps the window
- * chrome at one size: its stylesheets write no `rem` and read neither scale nor a token that follows the root font size,
- * except a file that only the settings views of a plugin mount, which follows the interface scale.
+ * chrome at one size: its stylesheets write no `rem` and read neither scale nor a token that follows the root font size.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -14,7 +13,6 @@ import postcss from "postcss";
 import selectorParser from "postcss-selector-parser";
 import valueParser from "postcss-value-parser";
 import stylelint from "stylelint";
-import ts from "typescript";
 
 const {
   createPlugin,
@@ -293,12 +291,10 @@ const chromeFixedSizeMessages = ruleMessages(CHROME_FIXED_SIZE, {
 
 const chromePlugins = new Map();
 
-function getPluginDir(file) {
-  return /^(.*[\\/]plugins[\\/][^\\/]+)[\\/]/.exec(file)?.[1];
-}
-
-/** The views the manifest of the plugin draws in a slot of one of the bars, or draws a bar itself with. */
-function getChromeViews(dir, bars) {
+/** True when the plugin the file belongs to draws a view in a slot of one of the bars, or draws a bar itself. */
+function isChromePlugin(file, bars) {
+  const dir = /^(.*[\\/]plugins[\\/][^\\/]+)[\\/]/.exec(file)?.[1];
+  if (!dir) return false;
   const key = `${dir}|${bars.join(",")}`;
   if (!chromePlugins.has(key)) {
     let slots = [];
@@ -307,122 +303,9 @@ function getChromeViews(dir, bars) {
     } catch {
       slots = [];
     }
-    const views = slots.filter((one) => one.view && bars.some((bar) => one.slot === bar || one.slot?.startsWith(`${bar}.`)));
-    chromePlugins.set(key, new Set(views.map((one) => one.view)));
+    chromePlugins.set(key, slots.some((one) => one.view && bars.some((bar) => one.slot === bar || one.slot?.startsWith(`${bar}.`))));
   }
   return chromePlugins.get(key);
-}
-
-const IMPORT_SPECIFIER = /(?:\bimport\s+(?:[^'"()]*?\s+from\s+)?|@import\s+(?:url\()?)['"]([^'"]+)['"]/g;
-const MODULE_SUFFIXES = ["", ".ts", ".vue", ".css", "/index.ts"];
-
-function resolveModule(from, specifier) {
-  if (!specifier.startsWith(".")) return undefined;
-  const base = path.resolve(path.dirname(from), specifier);
-  return MODULE_SUFFIXES.map((suffix) => base + suffix).find((one) => fs.statSync(one, { throwIfNoEntry: false })?.isFile());
-}
-
-/** The given modules and every module they import, directly or through other modules. */
-function getImportClosure(roots) {
-  const seen = new Set();
-  const queue = [...roots];
-  while (queue.length > 0) {
-    const file = queue.pop();
-    if (seen.has(file)) continue;
-    seen.add(file);
-    let source = "";
-    try {
-      source = fs.readFileSync(file, "utf8");
-    } catch {
-      continue;
-    }
-    for (const match of source.matchAll(IMPORT_SPECIFIER)) {
-      const target = resolveModule(file, match[1]);
-      if (target) queue.push(target);
-    }
-  }
-  return seen;
-}
-
-/** The text of a string literal or of a top-level string constant of the module, else undefined. */
-function readStringValue(node, source) {
-  if (ts.isStringLiteralLike(node)) return node.text;
-  if (!ts.isIdentifier(node)) return undefined;
-  for (const statement of source.statements) {
-    if (!ts.isVariableStatement(statement)) continue;
-    for (const declaration of statement.declarationList.declarations) {
-      if (ts.isIdentifier(declaration.name) && declaration.name.text === node.text && declaration.initializer && ts.isStringLiteralLike(declaration.initializer)) {
-        return declaration.initializer.text;
-      }
-    }
-  }
-  return undefined;
-}
-
-/** The calls `<x>.<method>({ id, component })` in the entry module: the id, and the plugin modules the names in the component expression are imported from, undefined when it names none. */
-function readRegistrations(entry, method) {
-  const source = ts.createSourceFile(entry, fs.readFileSync(entry, "utf8"), ts.ScriptTarget.Latest, true);
-  const imported = new Map();
-  for (const statement of source.statements) {
-    if (!ts.isImportDeclaration(statement) || !statement.importClause || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
-    const { name, namedBindings } = statement.importClause;
-    const target = resolveModule(entry, statement.moduleSpecifier.text);
-    if (name) imported.set(name.text, target);
-    if (namedBindings && ts.isNamedImports(namedBindings)) for (const element of namedBindings.elements) imported.set(element.name.text, target);
-  }
-  const found = [];
-  const visit = (node) => {
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === method && node.arguments[0] && ts.isObjectLiteralExpression(node.arguments[0])) {
-      const properties = new Map();
-      for (const property of node.arguments[0].properties) {
-        if (ts.isPropertyAssignment(property) && ts.isIdentifier(property.name)) properties.set(property.name.text, property.initializer);
-        else if (ts.isShorthandPropertyAssignment(property)) properties.set(property.name.text, property.name);
-      }
-      const names = [];
-      const collect = (child) => {
-        if (ts.isIdentifier(child)) names.push(child.text);
-        if (ts.isPropertyAccessExpression(child)) collect(child.expression);
-        else ts.forEachChild(child, collect);
-      };
-      if (properties.has("component")) collect(properties.get("component"));
-      const modules = names.map((name) => imported.get(name)).filter(Boolean);
-      found.push({
-        id: properties.has("id") ? readStringValue(properties.get("id"), source) : undefined,
-        modules: modules.length > 0 ? modules : undefined,
-      });
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return found;
-}
-
-const settingsOnlyFiles = new Map();
-
-/** The files that only the settings views of the plugin mount: imported, directly or transitively, by a settings view and neither by a view of a bar nor by a stylesheet import of the entry module. Empty when the entry module does not register every view of a bar in a way this can follow. */
-function getSettingsOnlyFiles(dir, bars) {
-  const key = `${dir}|${bars.join(",")}`;
-  if (!settingsOnlyFiles.has(key)) {
-    settingsOnlyFiles.set(key, findSettingsOnlyFiles(dir, getChromeViews(dir, bars)));
-  }
-  return settingsOnlyFiles.get(key);
-}
-
-function findSettingsOnlyFiles(dir, chromeViews) {
-  const entry = path.join(dir, "frontend", "index.ts");
-  if (!fs.existsSync(entry)) return new Set();
-  const slotViews = readRegistrations(entry, "slotView");
-  const chromeRegistrations = slotViews.filter((one) => one.id === undefined || chromeViews.has(one.id));
-  const isFollowable = chromeRegistrations.every((one) => one.modules) && [...chromeViews].every((view) => slotViews.some((one) => one.id === view));
-  if (!isFollowable) return new Set();
-  const own = [];
-  for (const match of fs.readFileSync(entry, "utf8").matchAll(/^import\s+['"]([^'"]+)['"]/gm)) {
-    const target = resolveModule(entry, match[1]);
-    if (target) own.push(target);
-  }
-  const chrome = getImportClosure([...own, ...chromeRegistrations.flatMap((one) => one.modules)]);
-  const settings = readRegistrations(entry, "settingsView").flatMap((one) => one.modules ?? []);
-  return new Set([...getImportClosure(settings)].filter((file) => !chrome.has(file)));
 }
 
 const POPOVER_CLASS = /(?:^|[-_])popover(?:-container)?$/;
@@ -463,11 +346,7 @@ const chromeFixedSize = (primary, secondary) => (root, result) => {
     },
   );
   if (!isValid) return;
-  const file = result.opts?.from ?? root.source?.input.file ?? "";
-  const bars = secondary?.slots ?? [];
-  const dir = getPluginDir(file);
-  if (!dir || getChromeViews(dir, bars).size === 0) return;
-  if (getSettingsOnlyFiles(dir, bars).has(path.resolve(file))) return;
+  if (!isChromePlugin(result.opts?.from ?? root.source?.input.file ?? "", secondary?.slots ?? [])) return;
   const scaled = findScaledTokens(readRootTokenValues(path.resolve(secondary?.root ?? process.cwd())));
   root.walkDecls((decl) => {
     if (isInPopover(decl)) return;

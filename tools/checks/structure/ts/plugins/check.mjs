@@ -815,7 +815,7 @@ export function verifyPluginConfigGoldenParity() {
   )
 }
 
-/** The files at the root of a plugin frontend: the entry, the words and types the slices share, and the stylesheets. */
+/** The files at the root of a plugin frontend: the entry, the words and types the slices share, and the stylesheet. */
 const FRONTEND_ROOT_FILES = ['index.ts', 'words.ts', 'types.ts', 'styles.css']
 
 /** The folders at the root of a frontend that belong to no slice: the shared `api` and `lib`, and the `ui` and `model` that compose the slices. */
