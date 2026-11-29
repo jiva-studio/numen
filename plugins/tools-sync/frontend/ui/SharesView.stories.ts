@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, within } from 'storybook/test'
+import { ReportedError } from '@numen/plugin-sdk'
 import type {
   FolderSharesClient,
   ReceivedShare,
@@ -9,6 +10,7 @@ import type {
 import { createSharesPage } from './sharesPage'
 import { decorateWithFrame } from './testing/storyFrame'
 import '../styles.css'
+import './settings.css'
 
 const OWNER = 'EEEE FFFF GGGG HHHH IIII'
 
@@ -104,7 +106,8 @@ export const Unavailable: Story = {
   args: {
     page: createSharesPage({
       given: {
-        listShares: () => Promise.reject(new Error('offline')),
+        listShares: () =>
+          Promise.reject(Object.assign(new ReportedError('offline'), { code: 'unavailable' })),
         removeReader: () => Promise.resolve(),
         stopShare: () => Promise.resolve(),
       },
@@ -114,7 +117,7 @@ export const Unavailable: Story = {
   },
   play: async ({ canvasElement }) => {
     const card = within(canvasElement)
-    await expect(await card.findByText('Shared folders are temporarily unavailable')).toBeVisible()
+    await expect(await card.findByText("Can't reach the sync server")).toBeVisible()
     await expect(card.queryByText('No folder is shared yet')).toBeNull()
   },
 }

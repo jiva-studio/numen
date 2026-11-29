@@ -132,19 +132,44 @@ describe('the page of the shared folders', () => {
     expect(view.error).toBe('')
   })
 
-  it('is unavailable, with no error text, when the list fails, and recovers on the next load', async () => {
-    const { given, view } = createClients()
-    vi.mocked(given.listShares).mockRejectedValueOnce(new ReportedError('No identity'))
+  it.each(['stopSharing', 'removeAccess'] as const)(
+    'says the server is unreachable when %s fails with code unavailable',
+    async (action) => {
+      const { given, view } = createClients()
+      await view.load()
+      const failure = Object.assign(new ReportedError('down'), { code: 'unavailable' })
+      vi.mocked(given.stopShare).mockRejectedValueOnce(failure)
+      vi.mocked(given.removeReader).mockRejectedValueOnce(failure)
 
-    await view.load()
+      if (action === 'stopSharing') await view.stopSharing(view.gives[0]!)
+      else await view.removeAccess(view.gives[0]!, view.gives[0]!.devices[0]!)
 
-    expect(view.isUnavailable).toBe(true)
-    expect(view.error).toBe('')
+      expect(view.error).toBe("Can't reach the sync server")
+    },
+  )
 
-    await view.load()
+  it.each([
+    ['requirement_unmet', 'noIdentity', 'No identity on this device'],
+    ['unavailable', 'unreachable', "Can't reach the sync server"],
+    ['internal', 'other', 'The vault index is damaged'],
+  ])(
+    'names the failure of code %s as %s, with no error text, and recovers on the next load',
+    async (code, kind, text) => {
+      const { given, view } = createClients()
+      vi.mocked(given.listShares).mockRejectedValueOnce(
+        Object.assign(new ReportedError('The vault index is damaged'), { code }),
+      )
 
-    expect(view.isUnavailable).toBe(false)
-  })
+      await view.load()
+
+      expect(view.loadFailure).toEqual({ kind, text })
+      expect(view.error).toBe('')
+
+      await view.load()
+
+      expect(view.loadFailure).toBeNull()
+    },
+  )
 
   it('records action errors and clears them on a subsequent successful load', async () => {
     const { given, view } = createClients()
