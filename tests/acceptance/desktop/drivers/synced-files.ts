@@ -5,7 +5,6 @@ import { callRPC, revealTreeRow } from '../../../e2e/desktop/tests/support/vault
 import type { ComputerDriver, ComputerName, Holder, Place } from './computer.js'
 import { appendToFixture, buildFixture } from './file-fixtures.js'
 import type { SyncDriver } from './sync.js'
-import type { SyncVaultsDriver } from './sync-vaults.js'
 import { TabDriver } from './tabs.js'
 import { getSampleKind } from './vault-files.js'
 
@@ -22,7 +21,6 @@ export class SyncedFilesDriver {
   constructor(
     private readonly computers: ComputerDriver,
     private readonly sync: SyncDriver,
-    private readonly vaults: SyncVaultsDriver,
   ) {}
 
   /** Puts a file in the vault: a sample when the file has an extension that has one and no size, else bytes of the size. */
@@ -109,10 +107,6 @@ export class SyncedFilesDriver {
   /** Makes the sync server break once 20 MiB of a blob went down to the second computer. */
   breakConnectionWhileReceiving(filePath: string): void {
     this.sync.breakAfter(filePath, 'sent', BREAK_AFTER_BYTES)
-  }
-
-  async choose(action: string): Promise<void> {
-    await this.vaults.choose(action)
   }
 
   private async expectSameBytes(mine: Place, other: Place, filePath: string): Promise<void> {

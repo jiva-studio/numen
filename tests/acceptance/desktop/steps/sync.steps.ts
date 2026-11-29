@@ -288,8 +288,8 @@ Given('the connection breaks while the second computer receives the file {string
   person.files.breakConnectionWhileReceiving(filePath)
 })
 
-When('the person chooses {string}', async ({ person }, action: string) => {
-  await person.files.choose(action)
+When('{computer} chooses {string}', async ({ person }, computer: ComputerName, action: string) => {
+  await person.computers.chooseSyncAction(computer, action)
 })
 
 When('the computers do not look for changes by themselves', async ({ person }) => {
