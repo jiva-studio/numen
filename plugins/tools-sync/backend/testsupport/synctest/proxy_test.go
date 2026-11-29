@@ -1,12 +1,15 @@
 package synctest_test
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 )
 
@@ -89,5 +92,74 @@ func TestProxy_SendsTheRequestForThePublicAddressToItself(t *testing.T) {
 
 	if response.StatusCode != http.StatusAccepted || server.CountCalls("/a") != 1 {
 		t.Errorf("status = %d, calls counted by the proxy = %d; want 202 and 1", response.StatusCode, server.CountCalls("/a"))
+	}
+}
+
+func TestRealServer_ForwardsTheWatchResponseWhileItReadsTheRequest(t *testing.T) {
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		response := http.NewResponseController(w)
+		if err := response.EnableFullDuplex(); err != nil {
+			t.Error(err)
+			return
+		}
+		var firstByte [1]byte
+		if _, err := io.ReadFull(r.Body, firstByte[:]); err != nil {
+			t.Error(err)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		if err := response.Flush(); err != nil {
+			t.Error(err)
+			return
+		}
+		if _, err := io.Copy(w, r.Body); err != nil {
+			t.Error(err)
+		}
+	}))
+	t.Cleanup(backend.Close)
+	server := synctest.NewRealServer(t, &synctest.Stack{URL: backend.URL, PaymentURL: "", BucketURL: "", Roots: nil})
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	request, writer := io.Pipe()
+	defer func() {
+		if err := writer.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+syncv1connect.WatchServiceWatchChangesProcedure, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wroteFirst := make(chan error, 1)
+	go func() {
+		_, err := io.WriteString(writer, "a")
+		wroteFirst <- err
+	}()
+
+	res, err := server.NewHTTP().Do(req)
+
+	if err != nil {
+		t.Fatalf("open the watch: %v", err)
+	}
+	defer func() {
+		if err := res.Body.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if err := <-wroteFirst; err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("watch response = %d, want 200", res.StatusCode)
+	}
+	if _, err := io.WriteString(writer, "b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(res.Body)
+	if err != nil || string(got) != "b" {
+		t.Errorf("watch response = %q, %v, want the rest of the forwarded request", got, err)
 	}
 }

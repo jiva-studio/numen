@@ -11,6 +11,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 )
 
 const (
@@ -62,7 +64,17 @@ func NewRealServer(t *testing.T, stack *Stack) *Server {
 	proxy := httputil.NewSingleHostReverseProxy(target)
 	proxy.FlushInterval = -1
 	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) { w.WriteHeader(http.StatusBadGateway) }
-	s := NewProxy(t, proxy)
+	s := NewProxy(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// WatchChanges can start its response while the request body is being forwarded.
+		if r.URL.Path == syncv1connect.WatchServiceWatchChangesProcedure {
+			if err := http.NewResponseController(w).EnableFullDuplex(); err != nil {
+				t.Errorf("enable full duplex for WatchChanges: %v", err)
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+		}
+		proxy.ServeHTTP(w, r)
+	}))
 	s.URL, s.roots, s.origin, s.Stack = stack.URL, stack.Roots, target.Host, stack
 	t.Cleanup(func() { s.closeChannels(t) })
 	if bucket, err := url.Parse(stack.BucketURL); err == nil {
