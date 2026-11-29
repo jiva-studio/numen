@@ -44,11 +44,7 @@ function onRemove(row: GivenRow, device: DeviceRow): void {
     <p v-if="view.error !== ''" class="sync-card__note sync-card__note--alarm" role="alert">
       {{ view.error }}
     </p>
-    <EmptyBlock
-      v-if="view.loadFailure !== null"
-      :icon="CloudOff"
-      :title="view.loadFailure.text"
-    />
+    <EmptyBlock v-if="view.loadFailure !== null" :icon="CloudOff" :title="view.loadFailure.text" />
     <EmptyBlock
       v-else-if="view.gives.length === 0 && view.receives.length === 0"
       :icon="FolderOpen"
