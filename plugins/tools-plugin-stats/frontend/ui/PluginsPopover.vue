@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
- * The plugins that run, one line each: whether it is in use, its name, the worst health item of an
+ * The plugins that run, one line each: whether it is in use, its name, a severity icon of an
  * unhealthy plugin, and when the core stops an idle one. How long it has run is in the tooltip of
- * the line. Clicking a line shows who started the plugin and who holds it now.
+ * the line. Clicking a line shows its health item, who started the plugin and who holds it now.
  */
 import { computed, ref } from 'vue'
 import { Tooltip, useTooltip } from '@numen/ui'
-import { ChevronIcon } from '../model/icons'
+import { ChevronIcon, WarningIcon } from '../model/icons'
 import type { PluginProcess } from '../types'
 import { getRows } from '../lib/rows'
 import { WORDS as words } from '../words'
@@ -111,8 +111,10 @@ function getCountdownHint(id: string): string {
             v-if="row.healthText"
             class="plugin-popover__health"
             :class="`plugin-popover__health--${row.health}`"
+            role="img"
+            :aria-label="words.health[row.health]"
           >
-            {{ row.healthText }}
+            <WarningIcon class="plugin-popover__health-icon" />
           </span>
         </span>
         <span
@@ -124,6 +126,15 @@ function getCountdownHint(id: string): string {
         </span>
         <ChevronIcon class="plugin-popover__chevron" aria-hidden="true" />
         <dl v-if="expandedIds.has(row.id)" class="plugin-popover__holders">
+          <template v-if="row.healthText">
+            <dt class="plugin-popover__holders-term">{{ words.health[row.health] }}</dt>
+            <dd
+              class="plugin-popover__holders-value"
+              :class="`plugin-popover__health-text--${row.health}`"
+            >
+              {{ row.healthText }}
+            </dd>
+          </template>
           <dt class="plugin-popover__holders-term">{{ words.startedBy }}</dt>
           <dd class="plugin-popover__holders-value">{{ row.startedBy }}</dd>
           <dt class="plugin-popover__holders-term">{{ words.heldBy }}</dt>

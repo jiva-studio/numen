@@ -120,7 +120,7 @@ describe('the settings opened at a setting of a plugin', () => {
     tab.unmount()
   })
 
-  it('list the plugin with the label of its worst item', async () => {
+  it('list the plugin with the severity of its worst item', async () => {
     const installation = createInstallation({
       plugins: ref([ATLAS]),
       items: ref([CONNECTION]),
@@ -131,8 +131,8 @@ describe('the settings opened at a setting of a plugin', () => {
     const tab = mount(SettingsTab, { props: { state: settings.state }, attachTo: document.body })
     await flushPromises()
 
-    const row = tab.get('button[aria-label="Atlas, Error"]')
-    expect(row.text()).toContain('Error')
+    const row = tab.get('button[aria-label="Atlas, Running with an error"]')
+    expect(row.get('[role="img"]').attributes('aria-label')).toBe('Running with an error')
     tab.unmount()
   })
 })

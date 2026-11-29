@@ -32,9 +32,9 @@ export const describePermission = (permission: string): string => {
 const PLUGIN_STATES: Readonly<Record<PluginState, string>> = {
   enabled: 'Running',
   disabled: 'Off',
-  stopped: 'Stopped',
-  error: 'Error',
-  warning: 'Warning',
+  stopped: 'Failed to start',
+  error: 'Running with an error',
+  warning: 'Running with a warning',
   available: 'Not installed',
 }
 
