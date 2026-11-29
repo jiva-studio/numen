@@ -4,7 +4,6 @@ import LucideIcon from './LucideIcon.astro'
 
 const PLANS = [
   {
-    name: 'Basic',
     gigabytes: 10,
     price: '$4',
     key: 'plan_fits_basic',
@@ -12,7 +11,6 @@ const PLANS = [
     isPicked: false,
   },
   {
-    name: 'Plus',
     gigabytes: 100,
     price: '$8',
     key: 'plan_fits_plus',
@@ -20,7 +18,6 @@ const PLANS = [
     isPicked: true,
   },
   {
-    name: 'Pro',
     gigabytes: 250,
     price: '$12',
     key: 'plan_fits_pro',
@@ -59,7 +56,6 @@ const INCLUDED = [
               <p class="pricing__size">
                 {plan.gigabytes}
                 <span>GB</span>
-                <em>{plan.name}</em>
               </p>
               <p class="pricing__price">
                 <b>{plan.price}</b>

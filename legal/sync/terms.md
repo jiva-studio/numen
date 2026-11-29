@@ -37,9 +37,9 @@ updated: 29 November 2026
 
 **3.1** The following Plans are available, each at the stated price per month (1 GB means one billion bytes):
 
-- Basic: 10 GB of storage, USD 4;
-- Plus: 100 GB of storage, USD 8;
-- Pro: 250 GB of storage, USD 12.
+- 10 GB of storage, USD 4;
+- 100 GB of storage, USD 8;
+- 250 GB of storage, USD 12.
 
 **3.2** A Subscription covers one Identity. The storage limit of the Plan applies to all Cloud Data of the Identity together. The Identity may be used on any number of devices, subject to clause 9.
 
