@@ -1,0 +1,85 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+)
+
+type Guest interface {
+	StartRunner(ctx context.Context, backend Backend, instance Instance, jitConfig string) error
+	IsRunnerDone(ctx context.Context, backend Backend, instance Instance) (bool, error)
+}
+
+type WindowsGuest struct {
+	RunnerDir string
+	Home      string
+	User      string
+}
+
+const windowsTask = "numen-runner"
+
+func (g WindowsGuest) getLauncherScript() string {
+	return fmt.Sprintf(`$env:ACTIONS_RUNNER_INPUT_JITCONFIG = (Get-Content -Raw '%[1]s\jit.txt').Trim()
+Remove-Item -Force '%[1]s\jit.txt'
+Set-Location '%[2]s'
+& '%[2]s\run.cmd'
+`, g.Home, g.RunnerDir)
+}
+
+func (g WindowsGuest) StartRunner(ctx context.Context, backend Backend, instance Instance, jitConfig string) error {
+	steps := []struct{ script, stdin string }{
+		{fmt.Sprintf(`$input | Set-Content -NoNewline -Path '%s\jit.txt'`, g.Home), jitConfig},
+		{fmt.Sprintf(`$input | Set-Content -Path '%s\start-runner.ps1'`, g.Home), g.getLauncherScript()},
+		{fmt.Sprintf(`schtasks /create /tn %s /tr "powershell -NoProfile -ExecutionPolicy Bypass -File %s\start-runner.ps1" /sc once /st 00:00 /ru %s /it /f`, windowsTask, g.Home, g.User), ""},
+		{fmt.Sprintf(`schtasks /run /tn %s`, windowsTask), ""},
+	}
+	for _, step := range steps {
+		if out, err := backend.RunCommand(ctx, instance, step.script, step.stdin); err != nil {
+			return fmt.Errorf("start the runner: %w: %s", err, strings.TrimSpace(out))
+		}
+	}
+	return nil
+}
+
+func (g WindowsGuest) IsRunnerDone(ctx context.Context, backend Backend, instance Instance) (bool, error) {
+	out, err := backend.RunCommand(ctx, instance, fmt.Sprintf(`schtasks /query /tn %s /fo csv /nh`, windowsTask), "")
+	if err != nil {
+		return false, err
+	}
+	return !strings.Contains(out, `"Running"`), nil
+}
+
+type PosixGuest struct {
+	RunnerDir string
+}
+
+func (g PosixGuest) StartRunner(ctx context.Context, backend Backend, instance Instance, jitConfig string) error {
+	script := fmt.Sprintf(`cat > /tmp/jit.txt && nohup sh -c 'export ACTIONS_RUNNER_INPUT_JITCONFIG=$(cat /tmp/jit.txt); rm -f /tmp/jit.txt; cd %s && ./run.sh; touch /tmp/runner-done' > /tmp/runner.log 2>&1 &`, g.RunnerDir)
+	if out, err := backend.RunCommand(ctx, instance, script, jitConfig); err != nil {
+		return fmt.Errorf("start the runner: %w: %s", err, strings.TrimSpace(out))
+	}
+	return nil
+}
+
+func (g PosixGuest) IsRunnerDone(ctx context.Context, backend Backend, instance Instance) (bool, error) {
+	_, err := backend.RunCommand(ctx, instance, "test -f /tmp/runner-done", "")
+	return err == nil, nil
+}
+
+func waitForRunnerEnd(ctx context.Context, guest Guest, backend Backend, instance Instance, limit time.Duration) error {
+	deadline := time.Now().Add(limit)
+	for time.Now().Before(deadline) {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(5 * time.Second):
+		}
+		done, err := guest.IsRunnerDone(ctx, backend, instance)
+		if err == nil && done {
+			return nil
+		}
+	}
+	return fmt.Errorf("the runner did not end in %s", limit)
+}

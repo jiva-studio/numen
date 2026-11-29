@@ -22,9 +22,10 @@ import type { JsonObject } from '../../../e2e/desktop/tests/support/json.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(here, '../../../..')
+const EXECUTABLE_SUFFIX = process.platform === 'win32' ? '.exe' : ''
 const BINARIES = {
-  editor: path.join(REPO_ROOT, 'apps/desktop/numen-debug'),
-  flashcards: path.join(REPO_ROOT, 'apps/desktop/numen-flashcards-debug'),
+  editor: path.join(REPO_ROOT, `apps/desktop/numen-debug${EXECUTABLE_SUFFIX}`),
+  flashcards: path.join(REPO_ROOT, `apps/desktop/numen-flashcards-debug${EXECUTABLE_SUFFIX}`),
 } as const
 const ARTICLE = path.join(REPO_ROOT, 'tests/e2e/desktop/fixtures/article.html')
 const HOST = '127.0.0.1'
@@ -36,7 +37,7 @@ const STAND_IN_AGENT_CONNECTION = 'c57a4d101'
  * presence is looked for.
  */
 const INSTALLED_PROGRAMS: Readonly<Record<string, { place: string; variable: string } | undefined>> = {
-  'Claude Code': { place: '.local/bin/claude', variable: 'NUMEN_CLAUDE_COMMAND' },
+  'Claude Code': { place: `.local/bin/claude${EXECUTABLE_SUFFIX}`, variable: 'NUMEN_CLAUDE_COMMAND' },
 }
 /** The models and runtimes the application downloads; one folder for every live scenario, so they are fetched once. */
 const LIVE_MODELS_DIR = path.join(os.homedir(), '.cache', 'numen-acceptance', 'models')
@@ -358,6 +359,13 @@ export class Server {
         XDG_DATA_HOME: path.join(this.state, 'data'),
         XDG_STATE_HOME: path.join(this.state, 'state'),
         HOME: path.join(this.state, 'home'),
+        ...(process.platform === 'win32'
+          ? {
+              APPDATA: path.join(this.state, 'config'),
+              LOCALAPPDATA: path.join(this.state, 'data'),
+              USERPROFILE: path.join(this.state, 'home'),
+            }
+          : {}),
         // The run has no session bus and no Secret Service, so the keys of its connections are kept in a file.
         XDG_RUNTIME_DIR: path.join(this.state, 'home', 'run'),
         DBUS_SESSION_BUS_ADDRESS: '',
