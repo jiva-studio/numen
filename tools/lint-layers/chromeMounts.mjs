@@ -118,21 +118,29 @@ function readStringValue(node, source) {
   return undefined;
 }
 
-/** Every name the module binds itself, at any depth and not by import: variables, parameters, functions and classes, destructured names included. */
-function readBoundNames(source) {
-  const names = new Set();
-  const addName = (name) => {
-    if (ts.isIdentifier(name)) names.add(name.text);
+/**
+ * Every name the module binds itself, at any depth and not by import. A variable declared with an initializer
+ * lists it; a parameter, a function, a class, a destructured name and a variable without one cannot be followed.
+ */
+function readBindings(source) {
+  const bindings = new Map();
+  const entryOf = (name) => {
+    if (!bindings.has(name)) bindings.set(name, { initializers: [], isOpaque: false });
+    return bindings.get(name);
+  };
+  const addOpaque = (name) => {
+    if (ts.isIdentifier(name)) entryOf(name.text).isOpaque = true;
     else if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) {
-      for (const element of name.elements) if (ts.isBindingElement(element)) addName(element.name);
+      for (const element of name.elements) if (ts.isBindingElement(element)) addOpaque(element.name);
     }
   };
   const visit = (node) => {
-    if ((ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isFunctionLike(node) || ts.isClassLike(node)) && node.name) addName(node.name);
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) entryOf(node.name.text).initializers.push(node.initializer);
+    else if ((ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isFunctionLike(node) || ts.isClassLike(node)) && node.name) addOpaque(node.name);
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return names;
+  return bindings;
 }
 
 /** The modules the entry imports by name, and the stylesheets it imports for their effect. */
@@ -152,8 +160,8 @@ function readEntryImports(entry, source) {
   return { modules, stylesheets };
 }
 
-/** The `register.slotView({ id, component })` calls of the entry: the id, or undefined where it cannot be read, and the modules the component expression names, and whether it names anything the entry binds itself. */
-function readSlotViews(source, boundNames, modules) {
+/** The `register.slotView({ id, component })` calls of the entry: the id, or undefined where it cannot be read, and the modules the component expression names, and whether it names a binding of the entry that cannot be followed to an import. */
+function readSlotViews(source, bindings, modules) {
   const found = [];
   const visit = (node) => {
     const callee = ts.isCallExpression(node) ? node.expression : undefined;
@@ -167,15 +175,25 @@ function readSlotViews(source, boundNames, modules) {
         }
       }
       const names = [];
+      const seen = new Set();
+      let isOpaque = !properties.has("component");
       const collect = (child) => {
-        if (ts.isIdentifier(child)) names.push(child.text);
+        if (ts.isIdentifier(child)) {
+          names.push(child.text);
+          const binding = bindings.get(child.text);
+          if (binding?.isOpaque) isOpaque = true;
+          if (binding && !seen.has(child.text)) {
+            seen.add(child.text);
+            for (const initializer of binding.initializers) collect(initializer);
+          }
+        }
         ts.forEachChild(child, collect);
       };
       if (properties.has("component")) collect(properties.get("component"));
       found.push({
         id: properties.has("id") ? readStringValue(properties.get("id"), source) : undefined,
         modules: names.map((name) => modules.get(name)).filter(Boolean),
-        isOpaque: !properties.has("component") || names.some((name) => boundNames.has(name)),
+        isOpaque,
       });
     }
     ts.forEachChild(node, visit);
@@ -201,7 +219,7 @@ export function readUnmountedFiles(dir, views) {
   if (!entry || !fs.statSync(entry, { throwIfNoEntry: false })?.isFile()) return new Set();
   const source = parseScript(entry, fs.readFileSync(entry, "utf8"));
   const { modules, stylesheets } = readEntryImports(entry, source);
-  const slotViews = readSlotViews(source, readBoundNames(source), modules);
+  const slotViews = readSlotViews(source, readBindings(source), modules);
   const chromeRegistrations = slotViews.filter((one) => one.id === undefined || views.has(one.id));
   const isFollowable = chromeRegistrations.every((one) => !one.isOpaque && one.modules.length > 0) && [...views].every((view) => slotViews.some((one) => one.id === view));
   if (!isFollowable) return new Set();

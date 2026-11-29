@@ -260,15 +260,26 @@ describe("the rule on the window chrome", () => {
       }
     });
 
-    it("judges every file when the component is a local binding wrapped by an imported function", async () => {
+    const registerWrapped = (declaration) => {
       mount({ page: "import './card.css'", widgetStyle: "<style>\np { --pad: 0.5rem; }\n</style>\n" });
       write(
         "plugins/p/frontend/index.ts",
-        "import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\nimport { wrap } from './ui/wrap.ts'\nexport const activate = (plugin) => {\n  const component = Widget\n  plugin.register.slotView({ id: 'bar', component: wrap(component) })\n  plugin.register.settingsView({ id: 'page', component: Page })\n}\n",
+        `import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\nimport { wrap } from './ui/wrap.ts'\nexport const activate = (plugin, extra) => {\n  ${declaration}\n  plugin.register.slotView({ id: 'bar', component: wrap(component) })\n  plugin.register.settingsView({ id: 'page', component: Page })\n}\n`,
       );
       write("plugins/p/frontend/ui/wrap.ts", "export const wrap = (one) => one\n");
-      assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), rejected);
+    };
+
+    it("follows a local binding of the component to the module it takes the widget from", async () => {
+      registerWrapped("const component = Widget");
       assert.deepEqual(await lintFile("plugins/p/frontend/ui/Widget.vue"), rejected);
+      assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), []);
+    });
+
+    it("judges every file when a local binding of the component cannot be followed to an import", async () => {
+      for (const declaration of ["const { component } = extra", "const component = extra", "let component\n  component = Widget"]) {
+        registerWrapped(declaration);
+        assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), rejected, declaration);
+      }
     });
 
     it("rejects a stylesheet both the widget and the settings view import, one the entry imports and one nothing imports", async () => {
