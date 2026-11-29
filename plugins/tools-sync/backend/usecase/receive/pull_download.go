@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 )
@@ -65,7 +64,7 @@ func (r *pullRun) fetch(ctx context.Context, rev *syncv1.Revision, meta note.Met
 	if !bytes.Equal(sum[:], rev.GetBlobHash()) {
 		return nil, fmt.Errorf("%w: its hash differs", errCorruptBlob)
 	}
-	plain, err := blobcipher.Open([32]byte(meta.Key), [16]byte(rev.GetFileId()), blob)
+	plain, err := r.deps.Opener.Open([32]byte(meta.Key), [16]byte(rev.GetFileId()), blob)
 	if err != nil || note.Hash(plain) != meta.Hash {
 		return nil, fmt.Errorf("%w: it does not open to the note", errCorruptBlob)
 	}

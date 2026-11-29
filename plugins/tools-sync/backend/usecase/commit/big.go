@@ -7,7 +7,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -27,7 +26,7 @@ func (r *batchRun) executeBig(ctx context.Context, vaultID domain.VaultID, file 
 	sent, err := r.deps.Uploads.Execute(ctx, transfer.UploadInput{
 		Vault: vaultID, RemoteID: r.vault.ID, Path: path, Stat: *file.Stat, FileID: fileID, ParentRev: file.ParentRev,
 	})
-	if errors.Is(err, blobcipher.ErrTooLarge) {
+	if errors.Is(err, transfer.ErrBlobTooLarge) {
 		return transfer.Outcome{
 			Path: file.Path, Status: transfer.TooLarge, FileID: nil, RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord(),
 		}, nil

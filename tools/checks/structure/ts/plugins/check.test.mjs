@@ -487,7 +487,7 @@ test('a use case imports its ports and domain, the listed standard and SDK packa
   )
 })
 
-test('a use case imports the pure shared libraries but not the clients of the sync protocol', () => {
+test('a use case imports identity and sync protocol data through the migration allowance', () => {
   const own = 'github.com/jiva-studio/numen/plugins/a/backend'
   const shared = 'github.com/jiva-studio/numen/libs/shared'
   assert.deepEqual(
@@ -502,6 +502,7 @@ test('a use case imports the pure shared libraries but not the clients of the sy
       `${own}/ports`,
     ]),
     [
+      `use case usecase/cards imports ${shared}/syncprotocol/blobcipher`,
       `use case usecase/cards imports ${shared}/syncprotocol/client`,
       `use case usecase/cards imports ${shared}/syncprotocol/gen/numen/sync/v1/syncv1connect`,
       `use case usecase/cards imports ${shared}/onnx`,

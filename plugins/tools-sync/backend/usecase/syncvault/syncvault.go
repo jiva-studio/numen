@@ -43,6 +43,7 @@ type Deps struct {
 	Chain         ports.Chain
 	Revisions     ports.Revisions
 	Blobs         Blobs
+	BlobDecoder   ports.BlobDecoder
 	Crypto        ports.Crypto
 	Identity      ports.Identity
 	Host          ports.Host
