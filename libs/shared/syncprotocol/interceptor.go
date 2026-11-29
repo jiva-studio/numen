@@ -21,7 +21,7 @@ func (versionClientInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryF
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 		req.Header().Set(HeaderVersion, strconv.FormatUint(uint64(Version), 10))
 		response, err := next(ctx, req)
-		return response, readResponseError(ctx, err)
+		return response, readResponseError(ctx.Err(), err)
 	}
 }
 
@@ -29,7 +29,7 @@ func (versionClientInterceptor) WrapStreamingClient(next connect.StreamingClient
 	return func(ctx context.Context, spec connect.Spec) connect.StreamingClientConn {
 		conn := next(ctx, spec)
 		conn.RequestHeader().Set(HeaderVersion, strconv.FormatUint(uint64(Version), 10))
-		return versionStreamConn{StreamingClientConn: conn, ctx: ctx}
+		return versionStreamConn{StreamingClientConn: conn, contextError: ctx.Err}
 	}
 }
 
@@ -37,23 +37,25 @@ func (versionClientInterceptor) WrapStreamingClient(next connect.StreamingClient
 // the refusal of a stream.
 type versionStreamConn struct {
 	connect.StreamingClientConn
-	ctx context.Context
+	contextError func() error
 }
 
 func (c versionStreamConn) Receive(message any) error {
-	return readResponseError(c.ctx, c.StreamingClientConn.Receive(message))
+	err := c.StreamingClientConn.Receive(message)
+	return readResponseError(c.contextError(), err)
 }
 
 func (c versionStreamConn) CloseResponse() error {
-	return readResponseError(c.ctx, c.StreamingClientConn.CloseResponse())
+	err := c.StreamingClientConn.CloseResponse()
+	return readResponseError(c.contextError(), err)
 }
 
 func (versionClientInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return next
 }
 
-func readResponseError(ctx context.Context, err error) error {
-	if ctx.Err() == context.Canceled && isCanceledSocketError(err) {
+func readResponseError(contextError, err error) error {
+	if contextError == context.Canceled && isCanceledSocketError(err) {
 		return errors.Join(err, context.Canceled)
 	}
 	return readUpdateRequired(err)
