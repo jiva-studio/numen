@@ -52,12 +52,9 @@ func (u *RecoverVault) readHeads(ctx context.Context, vault transfer.Vault) (hea
 
 func (h heads) add(vault transfer.Vault, authors trust.Authors, changes []*note.StoredRevision, format note.RevisionFormat) {
 	for _, stored := range changes {
-		if stored == nil || stored.Revision == nil {
-			continue
-		}
 		if note.CheckStoredRevision(stored, vault.ID, authors.IsTrusted, format) != nil {
-			delete(h.byFile, string(stored.Revision.FileID))
-			delete(h.blobs, string(stored.Revision.FileID))
+			delete(h.byFile, string(stored.GetFileID()))
+			delete(h.blobs, string(stored.GetFileID()))
 			continue
 		}
 		rev := stored.Revision

@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/besthealth"
@@ -85,7 +84,7 @@ type runtime struct {
 func newRuntime(p parts) *runtime {
 	r := &runtime{
 		parts: p, wakes: loops.NewWakes(wakeBuffer), interval: loops.NewInterval(defaultInterval), removal: loops.NewInterval(defaultRemovalDelay),
-		received: loops.NewText(), settings: settingswire.New(p.health, logging.Warn),
+		received: loops.NewText(), settings: settingswire.New(p.health, logging.Warn, cloud.CheckAddress),
 		epochRoot: loops.NewText(), failures: errorwire.NewFailures(), isForeground: loops.Flag{}, isOnDemand: loops.Flag{}, session: nil,
 	}
 	r.session = loops.NewSupervisor(r.start)
@@ -130,20 +129,20 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	r.settings.ReportEpochRoot(ctx, rootsErr)
 	cloudSide := cloud.New(cloud.Config{
 		Address: address, HTTP: newHTTPClient(), Token: keep.GetToken, Refresh: keep.Refresh, Stream: newStreamHTTPClient(),
-		Storage: syncclient.NewBlobHTTPClient(address, requestTimeout),
-		Roots:   roots, Now: p.clock.Now, Serials: cloud.NewSerials(p.state, address),
+		Storage: nil, StorageTimeout: requestTimeout,
+		Roots: roots, Now: p.clock.Now, Serials: cloud.NewSerials(p.state, address),
 	})
-	catalogSide, revisions := cloud.NewCatalog(cloudSide, cloudSide), cloud.NewRevisions(cloudSide)
+	catalogSide, revisions, billing := cloud.NewCatalog(cloudSide, cloudSide), cloud.NewRevisions(cloudSide), cloud.NewBilling(cloudSide)
 	deps := syncvault.Deps{
 		CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{},
-		Chain: cloudSide, Revisions: cloudSide, RevisionReader: revisions, RevisionFormat: cloud.RevisionFormat{}, Blobs: cloudSide, BlobDecoder: blobseal.Cipher{}, Crypto: p.identity, Identity: p.identity,
+		Chain: cloudSide, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, BlobDecoder: blobseal.Cipher{}, Crypto: p.identity, Identity: p.identity,
 		Host: p.vaults, Notes: p.vaults, State: p.state, Progress: p.state, Health: p.getHealth(), Clock: p.clock, Random: loops.NewRandom(),
-		Subscriptions: cloudSide, Shop: cloudSide, Pauses: p.state, Shares: cloudSide, ShareStates: p.state, Box: p.identity, Vaults: p.vaults,
+		Subscriptions: billing, Shop: cloudSide, Pauses: p.state, Shares: cloud.NewShares(cloudSide, cloudSide), ShareFormat: cloud.ShareFormat{}, ShareRevisionFormat: cloud.RevisionFormat{}, ShareStates: p.state, Box: p.identity, Vaults: p.vaults,
 		Folders: folders.NewReceivedFolders(r.received.Get), Forget: p.state, Cloud: catalogSide, Challenges: serverSide, Locker: p.state,
 		Restore: syncvault.RestoreDeps{Address: address, Epochs: cloudSide, Mirror: p.state, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(cloudSide)},
 	}
 	wired := syncwire.Deps{
-		Deps: deps, RevisionWriter: revisions, BlobUploader: cloudSide,
+		Deps: deps, BlobUploader: cloudSide,
 		BlobEncoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(cloudSide, p.clock.Now), UploadEntries: p.state, DownloadBlobs: cloud.NewBlobs(cloudSide),
 		DownloadEntries: p.state, Pending: p.state, Approvals: p.state, Absences: p.state, RemovalDelay: r.removal.Get,
 		Digests: digest.Sha256{}, Conflicts: conflict.New(conflict.Deps{Host: p.vaults, Log: nil}), LazyHeavy: r.isOnDemand.IsOn(), Downloads: nil, Retries: nil,
@@ -152,7 +151,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	pass := syncwire.NewSyncVault(wired)
 	loop := syncvault.NewRunSync(syncvault.RunDeps{
 		Pass: pass, Host: p.vaults, State: p.state, Health: p.getHealth(), Clock: p.clock,
-		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloudSide, Health: p.getHealth()}),
+		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: billing, Health: p.getHealth()}),
 		Interval: r.interval.Get, Changed: r.wakes.WatchVaults(), Describe: errorwire.GetText, Report: logging.ReportPassFailure,
 	})
 	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: cloudSide, Host: p.vaults, Links: p.state, Waker: r.wakes, Clock: p.clock, Jitter: jitter.NewSystem()})
@@ -163,7 +162,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 			Opener: deps.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: p.identity, Host: p.vaults, State: p.state,
 			Shares: share.NewReadShares(sharewire.NewShareDeps(deps)), Identity: p.identity, Chain: cloudSide,
 		},
-		Entries: p.state,
+		Entries: p.state, GetReceivedBytes: blobseal.GetReceivedBytes,
 	}
 	downloads := downloadwire.New(fetching)
 	hub := shareinvite.NewHub()
@@ -171,7 +170,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Identity: p.identity, Device: device.Host{},
 		Sharing:   sharewire.NewFolderSharer(sharewire.NewShareDeps(deps)),
 		Receiving: sharewire.NewInvitationReceiver(sharewire.NewReceiveDeps(deps)),
-		Random:    deps.Random, Server: address, Hub: hub,
+		Random:    deps.Random, Server: address, IsSameAddress: cloud.IsSameAddress, Hub: hub,
 	}
 	backend := NewBackend(deps).
 		WithInvites(invitewire.New(invites)).

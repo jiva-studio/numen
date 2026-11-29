@@ -10,9 +10,9 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 )
 
 func getLogShareID() []byte { return bytes.Repeat([]byte{7}, 16) }
@@ -56,7 +56,7 @@ func newPerson(t *testing.T) person {
 type world struct {
 	owner   person
 	reader  person
-	entries []*syncv1.ShareLogEntry
+	entries []*share.LogEntry
 	keys    [][32]byte
 }
 
@@ -64,52 +64,52 @@ func newWorld(t *testing.T) *world {
 	t.Helper()
 	w := &world{owner: newPerson(t), reader: newPerson(t)}
 	w.keys = append(w.keys, newKey(1))
-	w.append(t, &syncv1.ShareLogEntry{Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_CREATE, VaultId: bytes.Repeat([]byte{5}, 16)})
-	w.append(t, &syncv1.ShareLogEntry{
-		Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_ADD_READER, SubjectRootSignKey: w.reader.chain.Root().Sign,
-		Seals: []*syncv1.ShareSeal{w.seal(t, 0)},
+	w.append(t, &share.LogEntry{Kind: share.LogCreate, VaultID: bytes.Repeat([]byte{5}, 16)})
+	w.append(t, &share.LogEntry{
+		Kind: share.LogAddReader, SubjectKey: w.reader.chain.Root().Sign,
+		Seals: []*share.ReaderSeal{w.seal(t, 0)},
 	})
 	w.keys = append(w.keys, newKey(2))
 	previous, err := share.SealPreviousKey(rand.Reader, w.keys[1], w.keys[0], getLogShareID(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.append(t, &syncv1.ShareLogEntry{
-		Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE, Epoch: 1, PrevKeySeal: previous, Seals: []*syncv1.ShareSeal{w.seal(t, 1)},
+	w.append(t, &share.LogEntry{
+		Kind: share.LogRotate, Epoch: 1, PrevKeySeal: previous, Seals: []*share.ReaderSeal{w.seal(t, 1)},
 	})
 	return w
 }
 
-func (w *world) seal(t *testing.T, epoch uint32) *syncv1.ShareSeal {
+func (w *world) seal(t *testing.T, epoch uint32) *share.ReaderSeal {
 	t.Helper()
 	root := w.reader.chain.Root().Sign
 	sealed, err := share.SealToReader(rand.Reader, w.reader.chain.AccountBoxKey(), getLogShareID(), root, epoch, w.keys[epoch])
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &syncv1.ShareSeal{ReaderRootSignKey: root, Sealed: sealed}
+	return &share.ReaderSeal{ReaderKey: root, Sealed: sealed}
 }
 
-func (w *world) append(t *testing.T, entry *syncv1.ShareLogEntry) {
+func (w *world) append(t *testing.T, entry *share.LogEntry) {
 	t.Helper()
-	entry.ShareRootId, entry.Version = getLogShareID(), uint64(len(w.entries))+1
+	entry.ShareRootID, entry.Version = getLogShareID(), uint64(len(w.entries))+1
 	if len(w.entries) > 0 {
-		id := syncprotocol.GetShareLogEntryID(w.entries[len(w.entries)-1])
+		id := (cloud.ShareFormat{}).GetEntryID(w.entries[len(w.entries)-1])
 		entry.PrevHash = id[:]
 	}
-	key := w.keys[entry.GetEpoch()]
-	body, err := share.SealBody(rand.Reader, key, getLogShareID(), entry.GetEpoch(), share.Body{Name: "Food"})
+	key := w.keys[entry.Epoch]
+	body, err := share.SealBody(rand.Reader, key, getLogShareID(), entry.Epoch, share.Body{Name: "Food"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry.EncOwnerBody, entry.EncShareBody = []byte("owner body"), body
+	entry.OwnerBody, entry.ShareBody = []byte("owner body"), body
 	w.sign(entry, w.owner.device)
 	w.entries = append(w.entries, entry)
 }
 
-func (w *world) sign(entry *syncv1.ShareLogEntry, device identity.DeviceKey) {
-	entry.AuthorDeviceSignKey = device.Public().Sign
-	signature := device.SignForPlugin(syncprotocol.SignInPluginID, syncprotocol.GetShareLogEntryMessage(entry))
+func (w *world) sign(entry *share.LogEntry, device identity.DeviceKey) {
+	entry.AuthorKey = device.Public().Sign
+	signature := device.SignForPlugin(syncprotocol.SignInPluginID, (cloud.ShareFormat{}).GetEntryMessage(entry))
 	entry.Signature = signature[:]
 }
 
@@ -122,25 +122,21 @@ func (w *world) rules(t *testing.T) share.Rules {
 	open := func(_ context.Context, boxContext, sealed []byte) ([]byte, error) {
 		return w.reader.keys.OpenSealedBox(syncprotocol.SignInPluginID, boxContext, sealed)
 	}
-	return share.Rules{ShareRootID: getLogShareID(), Reader: w.reader.chain.Root().Sign, Authors: authors, Open: open}
+	return share.Rules{ShareRootID: getLogShareID(), Reader: w.reader.chain.Root().Sign, Authors: authors, Open: open, Format: cloud.ShareFormat{}}
 }
 
-func (w *world) follow(t *testing.T, entries []*syncv1.ShareLogEntry) (share.Position, error) {
+func (w *world) follow(t *testing.T, entries []*share.LogEntry) (share.Position, error) {
 	t.Helper()
 	follower := share.NewFollower(w.rules(t), share.Position{})
 	err := follower.Follow(t.Context(), entries)
 	return follower.GetPosition(), err
 }
 
-func clone(entries []*syncv1.ShareLogEntry) []*syncv1.ShareLogEntry {
-	copied := make([]*syncv1.ShareLogEntry, len(entries))
+func clone(entries []*share.LogEntry) []*share.LogEntry {
+	copied := make([]*share.LogEntry, len(entries))
 	for i, entry := range entries {
-		copied[i] = &syncv1.ShareLogEntry{
-			ShareRootId: entry.GetShareRootId(), Version: entry.GetVersion(), PrevHash: entry.GetPrevHash(), Kind: entry.GetKind(),
-			VaultId: entry.GetVaultId(), Epoch: entry.GetEpoch(), SubjectRootSignKey: entry.GetSubjectRootSignKey(),
-			EncOwnerBody: entry.GetEncOwnerBody(), EncShareBody: entry.GetEncShareBody(), Seals: entry.GetSeals(),
-			PrevKeySeal: entry.GetPrevKeySeal(), AuthorDeviceSignKey: entry.GetAuthorDeviceSignKey(), Signature: entry.GetSignature(),
-		}
+		cloned := *entry
+		copied[i] = &cloned
 	}
 	return copied
 }
@@ -167,15 +163,15 @@ func newLateWorld(t *testing.T) *world {
 	t.Helper()
 	w := &world{owner: newPerson(t), reader: newPerson(t)}
 	w.keys = [][32]byte{newKey(1), newKey(2)}
-	w.append(t, &syncv1.ShareLogEntry{Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_CREATE, VaultId: bytes.Repeat([]byte{5}, 16)})
+	w.append(t, &share.LogEntry{Kind: share.LogCreate, VaultID: bytes.Repeat([]byte{5}, 16)})
 	previous, err := share.SealPreviousKey(rand.Reader, w.keys[1], w.keys[0], getLogShareID(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.append(t, &syncv1.ShareLogEntry{Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE, Epoch: 1, PrevKeySeal: previous})
-	w.append(t, &syncv1.ShareLogEntry{
-		Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_ADD_READER, Epoch: 1, SubjectRootSignKey: w.reader.chain.Root().Sign,
-		Seals: []*syncv1.ShareSeal{w.seal(t, 1)},
+	w.append(t, &share.LogEntry{Kind: share.LogRotate, Epoch: 1, PrevKeySeal: previous})
+	w.append(t, &share.LogEntry{
+		Kind: share.LogAddReader, Epoch: 1, SubjectKey: w.reader.chain.Root().Sign,
+		Seals: []*share.ReaderSeal{w.seal(t, 1)},
 	})
 	return w
 }
@@ -195,8 +191,8 @@ func TestFollower_OpensTheEarlierEpochsOfAReaderThatJoinedLaterFromThePreviousKe
 	}
 }
 
-func mustPrev(entry *syncv1.ShareLogEntry) []byte {
-	id := syncprotocol.GetShareLogEntryID(entry)
+func mustPrev(entry *share.LogEntry) []byte {
+	id := (cloud.ShareFormat{}).GetEntryID(entry)
 	return id[:]
 }
 
@@ -207,10 +203,10 @@ func TestFollower_EndsTheShareAtTheRemovalAndFollowsTheLogOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.append(t, &syncv1.ShareLogEntry{
-		Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_REMOVE_READER, Epoch: 2, SubjectRootSignKey: w.reader.chain.Root().Sign, PrevKeySeal: previous,
+	w.append(t, &share.LogEntry{
+		Kind: share.LogRemoveReader, Epoch: 2, SubjectKey: w.reader.chain.Root().Sign, PrevKeySeal: previous,
 	})
-	w.append(t, &syncv1.ShareLogEntry{Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_UPDATE, Epoch: 2})
+	w.append(t, &share.LogEntry{Kind: share.LogUpdate, Epoch: 2})
 
 	position, err := w.follow(t, w.entries)
 
@@ -227,49 +223,49 @@ func TestFollower_EndsTheShareAtTheRemovalAndFollowsTheLogOn(t *testing.T) {
 
 func TestFollower_RefusesALogTheOwnerDidNotSignAsItIs(t *testing.T) {
 	stranger := newPerson(t)
-	for name, damage := range map[string]func(w *world, entries []*syncv1.ShareLogEntry) []*syncv1.ShareLogEntry{
-		"a gap in the versions": func(_ *world, entries []*syncv1.ShareLogEntry) []*syncv1.ShareLogEntry {
-			return []*syncv1.ShareLogEntry{entries[0], entries[2]}
+	for name, damage := range map[string]func(w *world, entries []*share.LogEntry) []*share.LogEntry{
+		"a gap in the versions": func(_ *world, entries []*share.LogEntry) []*share.LogEntry {
+			return []*share.LogEntry{entries[0], entries[2]}
 		},
-		"a previous hash that is not the entry before": func(w *world, entries []*syncv1.ShareLogEntry) []*syncv1.ShareLogEntry {
+		"a previous hash that is not the entry before": func(w *world, entries []*share.LogEntry) []*share.LogEntry {
 			entries[1].PrevHash = bytes.Repeat([]byte{9}, 32)
 			w.sign(entries[1], w.owner.device)
 			return entries
 		},
-		"a bad signature": func(_ *world, entries []*syncv1.ShareLogEntry) []*syncv1.ShareLogEntry {
-			entries[1].Signature = append([]byte(nil), entries[1].GetSignature()...)
+		"a bad signature": func(_ *world, entries []*share.LogEntry) []*share.LogEntry {
+			entries[1].Signature = append([]byte(nil), entries[1].Signature...)
 			entries[1].Signature[0] ^= 1
 			return entries
 		},
-		"an author outside the chain of the owner": func(w *world, entries []*syncv1.ShareLogEntry) []*syncv1.ShareLogEntry {
+		"an author outside the chain of the owner": func(w *world, entries []*share.LogEntry) []*share.LogEntry {
 			w.sign(entries[1], stranger.device)
 			return entries
 		},
-		"another share": func(w *world, entries []*syncv1.ShareLogEntry) []*syncv1.ShareLogEntry {
-			entries[1].ShareRootId = bytes.Repeat([]byte{8}, 16)
+		"another share": func(w *world, entries []*share.LogEntry) []*share.LogEntry {
+			entries[1].ShareRootID = bytes.Repeat([]byte{8}, 16)
 			w.sign(entries[1], w.owner.device)
 			return entries
 		},
-		"an epoch that goes down": func(w *world, entries []*syncv1.ShareLogEntry) []*syncv1.ShareLogEntry {
-			down := &syncv1.ShareLogEntry{
-				ShareRootId: getLogShareID(), Version: 4, PrevHash: mustPrev(entries[2]), Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_UPDATE, Epoch: 0,
-				EncOwnerBody: []byte("owner body"), EncShareBody: entries[1].GetEncShareBody(),
+		"an epoch that goes down": func(w *world, entries []*share.LogEntry) []*share.LogEntry {
+			down := &share.LogEntry{
+				ShareRootID: getLogShareID(), Version: 4, PrevHash: mustPrev(entries[2]), Kind: share.LogUpdate, Epoch: 0,
+				OwnerBody: []byte("owner body"), ShareBody: entries[1].ShareBody,
 			}
 			w.sign(down, w.owner.device)
 			return append(entries, down)
 		},
-		"a seal for another reader": func(w *world, entries []*syncv1.ShareLogEntry) []*syncv1.ShareLogEntry {
-			entries[2].Seals = []*syncv1.ShareSeal{{ReaderRootSignKey: stranger.chain.Root().Sign, Sealed: entries[2].GetSeals()[0].GetSealed()}}
+		"a seal for another reader": func(w *world, entries []*share.LogEntry) []*share.LogEntry {
+			entries[2].Seals = []*share.ReaderSeal{{ReaderKey: stranger.chain.Root().Sign, Sealed: entries[2].Seals[0].Sealed}}
 			w.sign(entries[2], w.owner.device)
 			return entries
 		},
-		"a seal of another epoch": func(w *world, entries []*syncv1.ShareLogEntry) []*syncv1.ShareLogEntry {
-			entries[2].Seals = []*syncv1.ShareSeal{w.seal(t, 0)}
+		"a seal of another epoch": func(w *world, entries []*share.LogEntry) []*share.LogEntry {
+			entries[2].Seals = []*share.ReaderSeal{w.seal(t, 0)}
 			w.sign(entries[2], w.owner.device)
 			return entries
 		},
-		"a creation after the first entry": func(w *world, entries []*syncv1.ShareLogEntry) []*syncv1.ShareLogEntry {
-			entries[1].Kind, entries[1].SubjectRootSignKey, entries[1].Seals = syncv1.ShareLogKind_SHARE_LOG_KIND_CREATE, nil, nil
+		"a creation after the first entry": func(w *world, entries []*share.LogEntry) []*share.LogEntry {
+			entries[1].Kind, entries[1].SubjectKey, entries[1].Seals = share.LogCreate, nil, nil
 			w.sign(entries[1], w.owner.device)
 			return entries
 		},

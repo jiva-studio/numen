@@ -8,9 +8,9 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	hostdomain "github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -44,12 +44,12 @@ func (r reporter) raise(ctx context.Context, key, text string) error {
 }
 
 func (r reporter) settle(ctx context.Context, id hostdomain.VaultID, err error) error {
-	var quota syncprotocol.QuotaExceededError
-	var notReady syncprotocol.BlobNotReadyError
+	var quota transfer.QuotaExceededError
+	var notReady transfer.BlobNotReadyError
 	switch {
 	case errors.As(err, &quota):
 		return r.raise(ctx, getKey(keyStorageFull, id), "Cloud storage is full: changes stay on this device")
-	case errors.Is(err, syncprotocol.ErrWriteNotAllowed):
+	case errors.Is(err, transfer.ErrWriteNotAllowed):
 		return r.raise(ctx, domain.WarningKey, r.getRefusedText(ctx))
 	case errors.As(err, &notReady):
 		return nil

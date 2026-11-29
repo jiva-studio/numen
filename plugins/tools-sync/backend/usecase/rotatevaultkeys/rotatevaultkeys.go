@@ -231,6 +231,7 @@ func (u *RotateVaultKeys) append(ctx context.Context, entries []*vaultlink.Catal
 func (u *RotateVaultKeys) newEntry(ctx context.Context, entries []*vaultlink.CatalogEntry, vaultID []byte, body vaultlink.CatalogBody, own session.Identity) (*vaultlink.CatalogEntry, error) {
 	entry := &vaultlink.CatalogEntry{
 		Version: uint64(len(entries)) + 1, VaultID: vaultID, IsCreatingVault: false, AuthorKey: own.DeviceSignKey,
+		PrevHash: nil, Signature: nil, EncryptedBody: nil, StoredBytes: nil,
 	}
 	if len(entries) > 0 {
 		previous := u.deps.Format.GetEntryID(entries[len(entries)-1])

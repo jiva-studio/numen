@@ -5,6 +5,9 @@ import (
 	"errors"
 )
 
+// ErrUnverified means the revision does not verify or its metadata cannot be opened.
+var ErrUnverified = errors.New("the revision does not verify")
+
 // Revision describes a signed change to a file or a removal.
 type Revision struct {
 	VaultID       []byte
@@ -38,6 +41,14 @@ func (s *StoredRevision) GetID() []byte {
 	return s.ID
 }
 
+// GetFileID returns the revision's file ID when the stored revision includes one.
+func (s *StoredRevision) GetFileID() []byte {
+	if s == nil || s.Revision == nil {
+		return nil
+	}
+	return s.Revision.FileID
+}
+
 // RevisionPage is a page of changes in a vault.
 type RevisionPage struct {
 	Changes        []*StoredRevision
@@ -69,6 +80,8 @@ type RevisionConflict struct {
 type ConflictKind int32
 
 const (
+	// ConflictParentMismatch means the revision uses a different parent from the vault head.
+	ConflictParentMismatch ConflictKind = 1
 	// ConflictPathTaken means another file has the requested path.
 	ConflictPathTaken ConflictKind = 2
 	// ConflictShareEpoch means the revision uses a different epoch from the share.

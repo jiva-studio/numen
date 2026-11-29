@@ -5,14 +5,14 @@ import (
 	"context"
 	"errors"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
 
 func (p *pass) pullOrRecover(ctx context.Context) (bool, error) {
 	err := p.pull(ctx)
 	switch {
-	case errors.Is(err, syncprotocol.ErrNoVault):
+	case errors.Is(err, vaultlink.ErrNoVault):
 		return p.recover(ctx)
 	case err != nil:
 		return false, err

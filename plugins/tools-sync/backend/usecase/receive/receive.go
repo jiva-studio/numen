@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -24,21 +25,22 @@ const (
 
 // Deps are what the use cases of receiving need.
 type Deps struct {
-	Shares   ports.Shares
-	Blobs    ports.BlobURLReader
-	Opener   ports.BlobOpener
-	Crypto   ports.Crypto
-	Box      ports.Box
-	Identity ports.Identity
-	Host     ports.Host
-	Notes    ports.NoteHost
-	Links    ports.Links
-	Records  ports.Records
-	Statuses ports.Statuses
-	Vaults   ports.VaultList
-	Folders  ports.Folders
-	Clock    ports.Clock
-	Locker   ports.VaultLocker
+	Shares         ports.ShareReader
+	ShareFormat    domainshare.LogFormat
+	RevisionFormat note.ShareRevisionFormat
+	Opener         ports.BlobOpener
+	Crypto         ports.Crypto
+	Box            ports.Box
+	Identity       ports.Identity
+	Host           ports.Host
+	Notes          ports.NoteHost
+	Links          ports.Links
+	Records        ports.Records
+	Statuses       ports.Statuses
+	Vaults         ports.VaultList
+	Folders        ports.Folders
+	Clock          ports.Clock
+	Locker         ports.VaultLocker
 }
 
 type base struct{ deps Deps }

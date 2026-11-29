@@ -25,16 +25,17 @@ const (
 
 // Deps are what the use cases of sharing by link need.
 type Deps struct {
-	Relay     ports.Relay
-	Health    ports.Health
-	Clock     ports.Clock
-	Identity  ports.Identity
-	Device    ports.Device
-	Sharing   ports.FolderSharer
-	Receiving ports.InvitationReceiver
-	Random    io.Reader
-	Server    string
-	Hub       *Hub
+	Relay         ports.Relay
+	Health        ports.Health
+	Clock         ports.Clock
+	Identity      ports.Identity
+	Device        ports.Device
+	Sharing       ports.FolderSharer
+	Receiving     ports.InvitationReceiver
+	Random        io.Reader
+	Server        string
+	IsSameAddress func(a, b string) bool
+	Hub           *Hub
 }
 
 // Hub keeps the links and requests of the plugin that run: it lives as long as the plugin does, and holds nothing

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	domaintransfer "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -227,7 +226,7 @@ func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.
 		return status, err
 	}
 	_, err = v.deps.Chain.GetAccountChain(ctx)
-	status.IsReachable = !errors.Is(err, syncprotocol.ErrUnreachable) && !errors.Is(err, sessiondomain.ErrUnreachable)
+	status.IsReachable = !errors.Is(err, sessiondomain.ErrUnreachable)
 	count, err := v.countConflicts(ctx)
 	if err != nil {
 		return status, err

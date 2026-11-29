@@ -6,27 +6,26 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 )
 
-const lengthPrefix = 8
-
 // Deps are what the methods need.
 type Deps struct {
-	Fetch   fetchfile.Deps
-	Entries ports.DownloadEntries
+	Fetch            fetchfile.Deps
+	Entries          ports.DownloadEntries
+	GetReceivedBytes func(header []byte, nextChunk uint64) int64
 }
 
 // Downloads answers the methods of the downloads.
 type Downloads struct {
-	fetch   *fetchfile.FetchFile
-	drop    *dropdownload.DropDownload
-	entries ports.DownloadEntries
-	host    ports.Host
+	fetch            *fetchfile.FetchFile
+	drop             *dropdownload.DropDownload
+	entries          ports.DownloadEntries
+	host             ports.Host
+	getReceivedBytes func(header []byte, nextChunk uint64) int64
 }
 
 // New returns the methods over the dependencies.
@@ -35,7 +34,7 @@ func New(deps Deps) *Downloads {
 		fetch:   fetchfile.NewFetchFile(deps.Fetch),
 		drop:    dropdownload.NewDropDownload(dropdownload.Deps{Host: deps.Fetch.Host, State: deps.Fetch.State}),
 		entries: deps.Entries,
-		host:    deps.Fetch.Host,
+		host:    deps.Fetch.Host, getReceivedBytes: deps.GetReceivedBytes,
 	}
 }
 
@@ -85,7 +84,7 @@ func (d *Downloads) getVaultDownloads(ctx context.Context, id domain.VaultID) ([
 	}
 	listed := make([]api.Download, 0, len(entries))
 	for _, entry := range entries {
-		listed = append(listed, api.Download{VaultID: string(id), Path: entry.Path, Bytes: getBytes(entry.Header, entry.NextChunk), Total: sizes[entry.Path]})
+		listed = append(listed, api.Download{VaultID: string(id), Path: entry.Path, Bytes: d.getReceivedBytes(entry.Header, entry.NextChunk), Total: sizes[entry.Path]})
 	}
 	return listed, nil
 }
@@ -115,16 +114,8 @@ func (d *Downloads) getStagedBytes(ctx context.Context, id domain.VaultID, path 
 	}
 	for _, entry := range entries {
 		if entry.Path == path {
-			return getBytes(entry.Header, entry.NextChunk), nil
+			return d.getReceivedBytes(entry.Header, entry.NextChunk), nil
 		}
 	}
 	return 0, nil
-}
-
-func getBytes(header []byte, next uint64) int64 {
-	parsed, err := blobcipher.ParseHeader(header)
-	if err != nil || next == 0 {
-		return 0
-	}
-	return int64(next)<<parsed.ChunkLog2 - lengthPrefix
 }

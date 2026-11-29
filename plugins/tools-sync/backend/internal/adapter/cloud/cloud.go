@@ -20,15 +20,16 @@ import (
 
 // Config is where the server is, what reaches it, the session token of each call and how to sign in again.
 type Config struct {
-	Address string
-	HTTP    *http.Client
-	Token   func() string
-	Refresh func(ctx context.Context) error
-	Stream  *http.Client
-	Storage *http.Client
-	Roots   Roots
-	Now     func() time.Time
-	Serials epochtrust.Serials
+	Address        string
+	HTTP           *http.Client
+	Token          func() string
+	Refresh        func(ctx context.Context) error
+	Stream         *http.Client
+	Storage        *http.Client
+	StorageTimeout time.Duration
+	Roots          Roots
+	Now            func() time.Time
+	Serials        epochtrust.Serials
 }
 
 // Cloud is the sync server at an address.
@@ -52,9 +53,13 @@ func New(cfg Config) *Cloud {
 	if cfg.Serials != nil {
 		restore.WithSerials(cfg.Serials)
 	}
+	storage := cfg.Storage
+	if storage == nil && cfg.StorageTimeout > 0 {
+		storage = syncclient.NewBlobHTTPClient(cfg.Address, cfg.StorageTimeout)
+	}
 	return &Cloud{
 		http:         cfg.HTTP,
-		storage:      cmp.Or(cfg.Storage, cfg.HTTP),
+		storage:      cmp.Or(storage, cfg.HTTP),
 		refresh:      cfg.Refresh,
 		catalog:      syncclient.NewCatalogClient(cfg.Address, cfg.HTTP, cfg.Token),
 		revisions:    syncclient.NewRevisionClient(cfg.Address, cfg.HTTP, cfg.Token),
@@ -70,13 +75,14 @@ func New(cfg Config) *Cloud {
 func call[T any](ctx context.Context, c *Cloud, do func() (T, error)) (T, error) {
 	result, err := do()
 	if !errors.Is(err, syncprotocol.ErrUnauthenticated) {
-		return result, err
+		return result, classifyError(err)
 	}
 	if refreshErr := c.refresh(ctx); refreshErr != nil {
 		var none T
-		return none, refreshErr
+		return none, classifyError(refreshErr)
 	}
-	return do()
+	result, err = do()
+	return result, classifyError(err)
 }
 
 func (c *Cloud) AppendCatalogEntry(ctx context.Context, entry *syncv1.CatalogEntry) (*syncv1.AppendCatalogEntryResponse, error) {
@@ -138,11 +144,12 @@ func (c *Cloud) GetAccountChain(ctx context.Context) ([]byte, error) {
 
 // PutBlob uploads a blob to the URL of its reservation.
 func (c *Cloud) PutBlob(ctx context.Context, url string, body []byte) error {
-	return syncclient.PutBlob(ctx, c.storage, url, body)
+	return classifyError(syncclient.PutBlob(ctx, c.storage, url, body))
 }
 
 func (c *Cloud) GetBlob(ctx context.Context, url string) ([]byte, error) {
-	return syncclient.GetBlob(ctx, c.storage, url)
+	blob, err := syncclient.GetBlob(ctx, c.storage, url)
+	return blob, classifyError(err)
 }
 
 func (c *Cloud) GetSubscription(ctx context.Context) (syncprotocol.Subscription, error) {

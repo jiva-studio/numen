@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 )
 
@@ -46,7 +47,7 @@ func TestReadSubscription_ReturnsThePhaseAndTheTimesTheServerSent(t *testing.T) 
 	} {
 		state := syncprotocol.Subscription{Phase: one.wire, PeriodEnd: periodEnd, WritesEnd: periodEnd.Add(7 * 24 * time.Hour), DeleteAt: periodEnd.Add(60 * 24 * time.Hour)}
 
-		got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: server{state: state}}).Execute(t.Context())
+		got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewBilling(server{state: state})}).Execute(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,7 +61,7 @@ func TestReadSubscription_ReturnsThePhaseAndTheTimesTheServerSent(t *testing.T) 
 func TestReadSubscription_RefusesAPhaseItDoesNotKnow(t *testing.T) {
 	state := syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase(42)}
 
-	_, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: server{state: state}}).Execute(t.Context())
+	_, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewBilling(server{state: state})}).Execute(t.Context())
 
 	if err == nil {
 		t.Error("Execute of an unknown phase succeeded, want an error")
@@ -68,7 +69,7 @@ func TestReadSubscription_RefusesAPhaseItDoesNotKnow(t *testing.T) {
 }
 
 func TestReadSubscription_ReturnsTheErrorOfTheServer(t *testing.T) {
-	_, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: server{err: syncprotocol.ErrUnreachable}}).Execute(t.Context())
+	_, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewBilling(server{err: syncprotocol.ErrUnreachable})}).Execute(t.Context())
 
 	if !errors.Is(err, syncprotocol.ErrUnreachable) {
 		t.Errorf("error = %v, want ErrUnreachable", err)
@@ -76,7 +77,7 @@ func TestReadSubscription_ReturnsTheErrorOfTheServer(t *testing.T) {
 }
 
 func TestCreateCheckout_ReturnsTheAddressOfThePaymentPage(t *testing.T) {
-	got, err := subscription.NewCreateCheckout(subscription.Deps{Subscriptions: server{checkout: "https://pay.example/checkout/abc"}}).Execute(t.Context(), "plus")
+	got, err := subscription.NewCreateCheckout(subscription.Deps{Subscriptions: cloud.NewBilling(server{checkout: "https://pay.example/checkout/abc"})}).Execute(t.Context(), "plus")
 
 	if err != nil || got != "https://pay.example/checkout/abc" {
 		t.Errorf("url = %q, error = %v, want the address of the server", got, err)
@@ -85,7 +86,7 @@ func TestCreateCheckout_ReturnsTheAddressOfThePaymentPage(t *testing.T) {
 
 func TestCreateCheckout_ReturnsAlreadySubscribedAndBillingUnavailableAsTheServerSentThem(t *testing.T) {
 	for _, want := range []error{syncprotocol.ErrAlreadySubscribed, syncprotocol.ErrBillingUnavailable} {
-		_, err := subscription.NewCreateCheckout(subscription.Deps{Subscriptions: server{err: want}}).Execute(t.Context(), "plus")
+		_, err := subscription.NewCreateCheckout(subscription.Deps{Subscriptions: cloud.NewBilling(server{err: want})}).Execute(t.Context(), "plus")
 
 		if !errors.Is(err, want) {
 			t.Errorf("error = %v, want %v", err, want)
@@ -98,7 +99,7 @@ func TestReadSubscription_ReturnsThePlanTheQuotaAndTheUsedBytes(t *testing.T) {
 		Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "plus", QuotaBytes: 100 << 30, UsedBytes: 2 << 30,
 	}
 
-	got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: server{state: state}}).Execute(t.Context())
+	got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewBilling(server{state: state})}).Execute(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +114,7 @@ func TestReadSubscription_KeepsTheUsedBytesAboveTheQuota(t *testing.T) {
 		Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "basic", QuotaBytes: 10 << 30, UsedBytes: 20 << 30,
 	}
 
-	got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: server{state: state}}).Execute(t.Context())
+	got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewBilling(server{state: state})}).Execute(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +127,7 @@ func TestReadSubscription_KeepsTheUsedBytesAboveTheQuota(t *testing.T) {
 func TestReadSubscription_KeepsThePlanOfAnEndedSubscription(t *testing.T) {
 	state := syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY, PlanID: "plus", QuotaBytes: 100 << 30}
 
-	got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: server{state: state}}).Execute(t.Context())
+	got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewBilling(server{state: state})}).Execute(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +143,7 @@ func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
 		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD"},
 	}
 
-	got, err := subscription.NewListPlans(subscription.Deps{Subscriptions: server{plans: plans}}).Execute(t.Context())
+	got, err := subscription.NewListPlans(subscription.Deps{Subscriptions: cloud.NewBilling(server{plans: plans})}).Execute(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +158,7 @@ func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
 }
 
 func TestListPlans_ReturnsTheErrorOfTheServer(t *testing.T) {
-	_, err := subscription.NewListPlans(subscription.Deps{Subscriptions: server{err: syncprotocol.ErrBillingUnavailable}}).Execute(t.Context())
+	_, err := subscription.NewListPlans(subscription.Deps{Subscriptions: cloud.NewBilling(server{err: syncprotocol.ErrBillingUnavailable})}).Execute(t.Context())
 
 	if !errors.Is(err, syncprotocol.ErrBillingUnavailable) {
 		t.Errorf("error = %v, want ErrBillingUnavailable", err)
@@ -169,7 +170,7 @@ func TestChangePlan_ReturnsTheSubscriptionAfterTheChange(t *testing.T) {
 		Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "pro", QuotaBytes: 250 << 30, UsedBytes: 1 << 30,
 	}
 
-	got, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: server{state: state}}).Execute(t.Context(), "pro")
+	got, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: cloud.NewBilling(server{state: state})}).Execute(t.Context(), "pro")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +184,7 @@ func TestChangePlan_ReturnsServerErrorsUnchanged(t *testing.T) {
 	for _, want := range []error{
 		syncprotocol.ErrNoActiveSubscription, syncprotocol.ErrSamePlan, syncprotocol.ErrUnknownPlan, syncprotocol.ErrBillingUnavailable, syncprotocol.ErrUnreachable,
 	} {
-		_, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: server{err: want}}).Execute(t.Context(), "plus")
+		_, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: cloud.NewBilling(server{err: want})}).Execute(t.Context(), "plus")
 
 		if !errors.Is(err, want) {
 			t.Errorf("error = %v, want %v", err, want)

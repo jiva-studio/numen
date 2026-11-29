@@ -2,7 +2,26 @@ package vaultlink
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+)
+
+// Authors tells which signing keys belong to the devices of the account.
+type Authors interface {
+	IsTrusted(signKey []byte) bool
+}
+
+// ErrNoVault means there is no remote vault with the requested id.
+var ErrNoVault = errors.New("the sync server has no such vault")
+
+// ErrInvalidCatalog means the catalog of the server is not a signed, unbroken log of the devices of the account.
+var ErrInvalidCatalog = errors.New("the catalog of the account is not valid")
+
+var (
+	errWrongVersion  = errors.New("the version does not follow the one before")
+	errWrongPrevious = errors.New("the previous hash is not the id of the entry before")
+	errBadSignature  = errors.New("the signature is not valid")
+	errUnknownAuthor = errors.New("the author is not a device of the account")
 )
 
 // CatalogEntry is one signed addition to the account's catalog. The journal keeps the server's encoding.

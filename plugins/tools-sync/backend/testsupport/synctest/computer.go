@@ -275,7 +275,7 @@ func (c *Computer) LocalChangesDeps() localchanges.Deps {
 func (c *Computer) WireDeps() syncwire.Deps {
 	uploader := cloud.NewUploader(c.Cloud, c.Clock.Now)
 	wired := syncwire.Deps{
-		Deps: c.SyncDeps(), RevisionWriter: cloud.NewRevisions(c.Cloud), BlobUploader: c.Cloud,
+		Deps: c.SyncDeps(), BlobUploader: c.Cloud,
 		BlobEncoder: blobseal.Cipher{}, Uploads: uploader, UploadEntries: c.State, DownloadBlobs: cloud.NewBlobs(c.Cloud), DownloadEntries: c.State,
 		Pending: c.State, Approvals: c.State, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Digests: digest.Sha256{},
 		Conflicts: conflict.New(conflict.Deps{Host: c.Host, Log: nil}), LazyHeavy: c.LazyHeavy,
@@ -292,7 +292,7 @@ func (c *Computer) CommitDeps() commit.Deps {
 		Uploads: wired.Uploads, Cipher: wired.BlobEncoder, Entries: c.State, Crypto: c.Account, Host: c.Host, Random: rand.Reader, Digests: digest.Sha256{},
 	})
 	return commit.Deps{
-		Revisions: wired.RevisionWriter, Format: wired.RevisionFormat, Blobs: wired.BlobUploader, Sealer: wired.BlobEncoder,
+		Revisions: wired.Revisions, Format: wired.RevisionFormat, Blobs: wired.BlobUploader, Sealer: wired.BlobEncoder,
 		Identity: c.Account, Crypto: c.Account, Uploads: uploads, Random: rand.Reader,
 	}
 }
@@ -300,7 +300,7 @@ func (c *Computer) CommitDeps() commit.Deps {
 func (c *Computer) PullDeps() pull.Deps {
 	wired := c.WireDeps()
 	return pull.Deps{
-		Revisions: wired.RevisionReader, Format: wired.RevisionFormat, Opener: wired.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: c.Account, Host: c.Host, State: c.State, Downloads: wired.Downloads,
+		Revisions: wired.Revisions, Format: wired.RevisionFormat, Opener: wired.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: c.Account, Host: c.Host, State: c.State, Downloads: wired.Downloads,
 		Guard: syncwire.NewGuard(wired), Health: c.NewHealth(),
 		Conflicts: conflict.New(conflict.Deps{Host: c.Host, Log: nil}), Clock: c.Clock, LazyHeavy: c.LazyHeavy, Retries: c.retries,
 	}
@@ -314,10 +314,10 @@ func (c *Computer) SyncDeps() syncvault.Deps {
 	catalogSide := cloud.NewCatalog(c.Cloud, c.Cloud)
 	return syncvault.Deps{
 		CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{},
-		Chain: c.Cloud, Revisions: c.Cloud, RevisionReader: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Blobs: c.Cloud, BlobDecoder: blobseal.Cipher{}, Crypto: c.Account, Identity: c.Account,
+		Chain: c.Cloud, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, BlobDecoder: blobseal.Cipher{}, Crypto: c.Account, Identity: c.Account,
 		Host: c.Host, Notes: c.Notes, State: c.State, Progress: c.State, Health: c.NewHealth(), Clock: c.Clock, Random: rand.Reader, Subscriptions: c.getSubscriptions(), Shop: c.Cloud,
 		Pauses: c.State, Restore: syncvault.RestoreDeps{Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud)},
-		Shares: c.Cloud, ShareStates: c.State, Box: c.Account, Vaults: c.Vaults, Folders: c.Folders, Forget: c.State, Cloud: catalogSide, Challenges: c.Sessions, Locker: c.State,
+		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, ShareRevisionFormat: cloud.RevisionFormat{}, ShareStates: c.State, Box: c.Account, Vaults: c.Vaults, Folders: c.Folders, Forget: c.State, Cloud: catalogSide, Challenges: c.Sessions, Locker: c.State,
 	}
 }
 
@@ -391,7 +391,7 @@ func (c *Computer) RestoreDeps() restore.Deps {
 func (c *Computer) NewCloud(address string, refresh func(context.Context) error) *cloud.Cloud {
 	return cloud.New(cloud.Config{
 		Address: address, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network},
-		Token: c.getToken, Refresh: refresh, Roots: c.Roots, Now: c.Clock.Now, Storage: nil, Serials: nil,
+		Token: c.getToken, Refresh: refresh, Roots: c.Roots, Now: c.Clock.Now, Storage: nil, StorageTimeout: 0, Serials: nil,
 	})
 }
 
@@ -419,14 +419,14 @@ func (c *Computer) LinkDeps() linkcourier.Deps {
 
 func (c *Computer) ShareDeps() share.Deps {
 	return share.Deps{
-		Shares: c.Cloud, Revisions: c.Cloud, Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Links: c.State, States: c.State,
+		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Links: c.State, States: c.State,
 		Clock: c.Clock, Random: rand.Reader,
 	}
 }
 
 func (c *Computer) ReceiveDeps() receive.Deps {
 	return receive.Deps{
-		Shares: c.Cloud, Blobs: c.Cloud, Opener: blobseal.Cipher{}, Crypto: c.Account, Box: c.Account, Identity: c.Account, Host: c.Host, Notes: c.Notes, Links: c.State,
+		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{}, Opener: blobseal.Cipher{}, Crypto: c.Account, Box: c.Account, Identity: c.Account, Host: c.Host, Notes: c.Notes, Links: c.State,
 		Records: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
 	}
 }

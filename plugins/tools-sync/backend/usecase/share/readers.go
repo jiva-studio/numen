@@ -7,7 +7,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 )
@@ -87,8 +86,8 @@ func (u *AddReader) prepareAdd(root domainshare.Root, chain identity.Chain, in A
 	}
 	body := domainshare.OwnerBody{Folder: root.Folder, Keys: root.Keys, Readers: domainshare.SetReader(root.Readers, reader)}
 	return draft{
-		kind: syncv1.ShareLogKind_SHARE_LOG_KIND_ADD_READER, subject: readerRoot, vaultID: nil, epoch: root.Epoch, body: body,
-		seals: []*syncv1.ShareSeal{{ReaderRootSignKey: readerRoot, Sealed: sealed}}, previous: nil,
+		kind: domainshare.LogAddReader, subject: readerRoot, vaultID: nil, epoch: root.Epoch, body: body,
+		seals: []*domainshare.ReaderSeal{{ReaderKey: readerRoot, Sealed: sealed}}, previous: nil,
 	}, nil
 }
 
@@ -127,7 +126,7 @@ func (b base) newRotation(root domainshare.Root, subject []byte, readers []domai
 	if err != nil {
 		return draft{}, err
 	}
-	var seals []*syncv1.ShareSeal
+	var seals []*domainshare.ReaderSeal
 	for _, reader := range readers {
 		if !reader.IsActive() {
 			continue
@@ -138,15 +137,15 @@ func (b base) newRotation(root domainshare.Root, subject []byte, readers []domai
 		}
 		seals = append(seals, seal)
 	}
-	kind := syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE
+	kind := domainshare.LogRotate
 	if len(subject) > 0 {
-		kind = syncv1.ShareLogKind_SHARE_LOG_KIND_REMOVE_READER
+		kind = domainshare.LogRemoveReader
 	}
 	body := domainshare.OwnerBody{Folder: root.Folder, Keys: root.Keys.Add(next, fresh), Readers: readers}
 	return draft{kind: kind, subject: subject, vaultID: nil, epoch: next, body: body, seals: seals, previous: previous}, nil
 }
 
-func (b base) sealTo(reader domainshare.Reader, shareID []byte, epoch uint32, key [32]byte) (*syncv1.ShareSeal, error) {
+func (b base) sealTo(reader domainshare.Reader, shareID []byte, epoch uint32, key [32]byte) (*domainshare.ReaderSeal, error) {
 	chain, err := identity.ParseChain(reader.Chain)
 	if err != nil {
 		return nil, err
@@ -155,7 +154,7 @@ func (b base) sealTo(reader domainshare.Reader, shareID []byte, epoch uint32, ke
 	if err != nil {
 		return nil, err
 	}
-	return &syncv1.ShareSeal{ReaderRootSignKey: reader.Root, Sealed: sealed}, nil
+	return &domainshare.ReaderSeal{ReaderKey: reader.Root, Sealed: sealed}, nil
 }
 
 // StopShare stops sharing a folder.
@@ -172,7 +171,7 @@ func (u *StopShare) Execute(ctx context.Context, id domain.VaultID, folder strin
 		body := domainshare.OwnerBody{
 			Folder: root.Folder, Keys: root.Keys, Readers: domainshare.MarkAllRemoved(root.Readers, u.deps.Clock.Now().UTC()),
 		}
-		return draft{kind: syncv1.ShareLogKind_SHARE_LOG_KIND_CLOSE, subject: nil, vaultID: nil, epoch: root.Epoch, body: body, seals: nil, previous: nil}, nil
+		return draft{kind: domainshare.LogClose, subject: nil, vaultID: nil, epoch: root.Epoch, body: body, seals: nil, previous: nil}, nil
 	})
 	return err
 }

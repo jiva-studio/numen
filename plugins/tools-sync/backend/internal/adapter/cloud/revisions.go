@@ -9,16 +9,20 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
+
+type revisionClient interface {
+	CommitRevisions(ctx context.Context, vaultID []byte, revisions []*syncv1.Revision) (*syncv1.CommitRevisionsResponse, error)
+	GetChanges(ctx context.Context, vaultID []byte, sinceSeq uint64, limit uint32) (*syncv1.GetChangesResponse, error)
+}
 
 // Revisions reads and commits the revisions of a vault.
 type Revisions struct {
-	client ports.Revisions
+	client revisionClient
 }
 
 // NewRevisions returns the revision history over the cloud operations.
-func NewRevisions(client ports.Revisions) *Revisions {
+func NewRevisions(client revisionClient) *Revisions {
 	return &Revisions{client: client}
 }
 
@@ -111,9 +115,9 @@ func (RevisionFormat) CheckPage(pages int, since, next uint64, hasMore bool) err
 	err := syncprotocol.CheckPage(pages, since, next, hasMore)
 	switch {
 	case errors.Is(err, syncprotocol.ErrPageStuck):
-		return note.ErrPageStuck
+		return classifiedError{error: err, kind: note.ErrPageStuck}
 	case errors.Is(err, syncprotocol.ErrTooManyPages):
-		return note.ErrTooManyPages
+		return classifiedError{error: err, kind: note.ErrTooManyPages}
 	default:
 		return err
 	}

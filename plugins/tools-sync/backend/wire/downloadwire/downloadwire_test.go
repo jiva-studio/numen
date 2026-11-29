@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
 )
@@ -11,7 +12,7 @@ import (
 const guidePath = "Books/Guide.pdf"
 
 func newDownloads(w *synctest.PhoneWorld) *downloadwire.Downloads {
-	return downloadwire.New(downloadwire.Deps{Fetch: w.Phone.FetchDeps(), Entries: w.Phone.State})
+	return downloadwire.New(downloadwire.Deps{Fetch: w.Phone.FetchDeps(), Entries: w.Phone.State, GetReceivedBytes: blobseal.GetReceivedBytes})
 }
 
 func TestFetchFile_PlacesTheFileThatTheRequestNames(t *testing.T) {

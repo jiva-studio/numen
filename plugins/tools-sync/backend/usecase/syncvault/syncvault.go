@@ -34,36 +34,36 @@ type Progress interface {
 
 // Deps are what a pass needs.
 type Deps struct {
-	CatalogAccess  ports.CatalogAccess
-	CatalogFormat  vaultlink.CatalogFormat
-	Chain          ports.Chain
-	Revisions      ports.Revisions
-	RevisionReader ports.RevisionReader
-	RevisionFormat note.RevisionFormat
-	Blobs          ports.BlobDownloader
-	BlobDecoder    ports.BlobDecoder
-	Crypto         ports.Crypto
-	Identity       ports.Identity
-	Host           ports.Host
-	Notes          ports.NoteHost
-	State          State
-	Progress       Progress
-	Health         ports.Health
-	Clock          ports.Clock
-	Random         io.Reader
-	Subscriptions  ports.Subscriptions
-	Shop           ports.Shop
-	Pauses         ports.Pauses
-	Restore        RestoreDeps
-	Shares         ports.Shares
-	ShareStates    ports.ShareStates
-	Box            ports.Box
-	Vaults         ports.VaultList
-	Folders        ports.Folders
-	Forget         ports.Forgetter
-	Locker         ports.VaultLocker
-	Cloud          ports.CloudVaults
-	Challenges     ports.DeleteChallenges
+	CatalogAccess       ports.CatalogAccess
+	CatalogFormat       vaultlink.CatalogFormat
+	Chain               ports.Chain
+	Revisions           ports.RevisionHistory
+	RevisionFormat      note.RevisionFormat
+	BlobDecoder         ports.BlobDecoder
+	Crypto              ports.Crypto
+	Identity            ports.Identity
+	Host                ports.Host
+	Notes               ports.NoteHost
+	State               State
+	Progress            Progress
+	Health              ports.Health
+	Clock               ports.Clock
+	Random              io.Reader
+	Subscriptions       ports.Subscriptions
+	Shop                ports.Shop
+	Pauses              ports.Pauses
+	Restore             RestoreDeps
+	Shares              ports.Shares
+	ShareFormat         share.LogFormat
+	ShareRevisionFormat note.ShareRevisionFormat
+	ShareStates         ports.ShareStates
+	Box                 ports.Box
+	Vaults              ports.VaultList
+	Folders             ports.Folders
+	Forget              ports.Forgetter
+	Locker              ports.VaultLocker
+	Cloud               ports.CloudVaults
+	Challenges          ports.DeleteChallenges
 }
 
 // RestoreDeps are where the recovery after a restored server reads the epoch and keeps the pinned key and the copies of

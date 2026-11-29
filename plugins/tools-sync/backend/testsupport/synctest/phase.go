@@ -5,24 +5,24 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 type phaseSource struct {
 	ports.Subscriptions
 
-	subscription syncprotocol.Subscription
+	subscription domain.State
 }
 
-func (p phaseSource) GetSubscription(context.Context) (syncprotocol.Subscription, error) {
+func (p phaseSource) GetSubscription(context.Context) (domain.State, error) {
 	return p.subscription, nil
 }
 
 func (c *Computer) getSubscriptions() ports.Subscriptions {
 	if c.subscriptions == nil {
-		return c.Cloud
+		return cloud.NewBilling(c.Cloud)
 	}
 	return c.subscriptions
 }
@@ -33,28 +33,28 @@ func (c *Computer) getSubscriptions() ports.Subscriptions {
 func (c *Computer) ShowPhase(t *testing.T, phase string) {
 	t.Helper()
 	now := c.Clock.Now()
-	subscription := syncprotocol.Subscription{
-		Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, PeriodEnd: time.Time{}, WritesEnd: time.Time{}, DeleteAt: time.Time{},
+	subscription := domain.State{
+		Phase: domain.PhaseNone, PeriodEnd: time.Time{}, WritesEnd: time.Time{}, DeleteAt: time.Time{},
 		PlanID: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false,
 	}
-	ended := func(phase syncv1.SubscriptionPhase, ago time.Duration) syncprotocol.Subscription {
+	ended := func(phase domain.Phase, ago time.Duration) domain.State {
 		end := now.Add(-ago)
-		return syncprotocol.Subscription{
+		return domain.State{
 			Phase: phase, PeriodEnd: end, WritesEnd: end.Add(7 * day), DeleteAt: end.Add(60 * day), PlanID: DefaultPlan, QuotaBytes: 10 << 30, UsedBytes: 0, IsTrial: false,
 		}
 	}
 	switch phase {
 	case "none":
 	case "active":
-		subscription = ended(syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, -subscribePeriod)
+		subscription = ended(domain.PhaseActive, -subscribePeriod)
 	case "grace":
-		subscription = ended(syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_GRACE, day)
+		subscription = ended(domain.PhaseGrace, day)
 	case "read_only":
-		subscription = ended(syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY, 8*day)
+		subscription = ended(domain.PhaseReadOnly, 8*day)
 	case "deleted":
-		subscription = ended(syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_DELETED, 61*day)
+		subscription = ended(domain.PhaseDeleted, 61*day)
 	default:
 		t.Fatalf("unknown phase %q", phase)
 	}
-	c.subscriptions = phaseSource{Subscriptions: c.Cloud, subscription: subscription}
+	c.subscriptions = phaseSource{Subscriptions: cloud.NewBilling(c.Cloud), subscription: subscription}
 }

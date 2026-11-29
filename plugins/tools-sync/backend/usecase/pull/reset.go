@@ -16,9 +16,7 @@ func (r *run) reconcile(ctx context.Context) error {
 			return err
 		}
 		for _, stored := range page.Changes {
-			if stored != nil && stored.Revision != nil {
-				present[string(stored.Revision.FileID)] = true
-			}
+			present[string(stored.GetFileID())] = true
 		}
 		if err := r.applyPage(ctx, page.Changes); err != nil {
 			return err

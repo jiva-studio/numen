@@ -12,10 +12,10 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
 
@@ -24,14 +24,14 @@ func TestGetCode_MapsTheErrorsOfTheSubscriptionMethodsToTheCodesTheFrontendReads
 		err  error
 		want server.ErrorCode
 	}{
-		"server away":            {err: syncprotocol.ErrUnreachable, want: server.CodeUnavailable},
+		"server away":            {err: sessiondomain.ErrUnreachable, want: server.CodeUnavailable},
 		"session unreachable":    {err: sessiondomain.ErrUnreachable, want: server.CodeUnavailable},
-		"already subscribed":     {err: fmt.Errorf("checkout: %w", syncprotocol.ErrAlreadySubscribed), want: server.CodeAlreadyExists},
-		"billing unavailable":    {err: syncprotocol.ErrBillingUnavailable, want: server.CodeFailedPrecondition},
+		"already subscribed":     {err: fmt.Errorf("checkout: %w", subscription.ErrAlreadySubscribed), want: server.CodeAlreadyExists},
+		"billing unavailable":    {err: subscription.ErrBillingUnavailable, want: server.CodeFailedPrecondition},
 		"no identity":            {err: sessiondomain.ErrNoIdentity, want: server.CodeFailedPrecondition},
-		"no active subscription": {err: syncprotocol.ErrNoActiveSubscription, want: server.CodeFailedPrecondition},
-		"same plan":              {err: fmt.Errorf("change: %w", syncprotocol.ErrSamePlan), want: server.CodeAlreadyExists},
-		"unknown plan":           {err: syncprotocol.ErrUnknownPlan, want: server.CodeInvalidArgument},
+		"no active subscription": {err: subscription.ErrNoActiveSubscription, want: server.CodeFailedPrecondition},
+		"same plan":              {err: fmt.Errorf("change: %w", subscription.ErrSamePlan), want: server.CodeAlreadyExists},
+		"unknown plan":           {err: subscription.ErrUnknownPlan, want: server.CodeInvalidArgument},
 		"another error":          {err: errors.New("broken"), want: server.CodeInternal},
 	} {
 		if got := GetCode(one.err); got != one.want {
@@ -109,9 +109,9 @@ func TestDescribe_ExplainsFirstSyncFailures(t *testing.T) {
 			err:  fmt.Errorf("connect: %w", vaultlink.FolderMissingError{Name: "Recipes", Path: "/home/anna/Recipes"}),
 			want: "The folder of the vault «Recipes» is missing: /home/anna/Recipes. Remove the vault from the list or restore the folder.",
 		},
-		"server away": {err: fmt.Errorf("get catalog: %w", syncprotocol.ErrUnreachable), want: "Can't connect right now. Check your internet connection and try again."},
-		"no plan":     {err: fmt.Errorf("append: %w", syncprotocol.ErrWriteNotAllowed), want: "Your plan does not allow syncing: choose a plan."},
-		"quota":       {err: fmt.Errorf("append: %w", syncprotocol.QuotaExceededError{Used: 5, Limit: 4}), want: textStorageFull},
+		"server away": {err: fmt.Errorf("get catalog: %w", sessiondomain.ErrUnreachable), want: "Can't connect right now. Check your internet connection and try again."},
+		"no plan":     {err: fmt.Errorf("append: %w", transfer.ErrWriteNotAllowed), want: "Your plan does not allow syncing: choose a plan."},
+		"quota":       {err: fmt.Errorf("append: %w", transfer.QuotaExceededError{Used: 5, Limit: 4}), want: textStorageFull},
 		"no vaults":   {err: fmt.Errorf("write: %w", vaultlink.ErrNoVaults), want: "There is no vault with a folder to sync. Add a vault, or restore the folder of one."},
 		"no identity": {err: sessiondomain.ErrNoIdentity, want: "Sync is not set up on this computer. Create an identity or restore one in the settings."},
 		"no server":   {err: sessiondomain.ErrNoServer, want: "No sync server is set. Enter the server address in the settings."},
@@ -149,7 +149,7 @@ func TestGetCodeAndGetText_AnswerAStoppedOrCanceledTransferWithAPlainSentence(t 
 		err      error
 		wantText string
 	}{
-		"stalled":   {err: fmt.Errorf("download a range: %w", syncclient.ErrTransferStalled), wantText: "The sync server stopped sending. Try again."},
+		"stalled":   {err: fmt.Errorf("download a range: %w", transfer.ErrTransferStalled), wantText: "The sync server stopped sending. Try again."},
 		"cut short": {err: fmt.Errorf("stopped: %w", io.ErrUnexpectedEOF), wantText: "The sync server stopped sending. Try again."},
 		"canceled":  {err: fmt.Errorf("download: %w", context.Canceled), wantText: "The transfer was canceled."},
 		"too late":  {err: context.DeadlineExceeded, wantText: "The sync server stopped sending. Try again."},

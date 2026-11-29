@@ -10,8 +10,6 @@ import (
 	"io"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
 
 const sealedKeySize = 4 + keySize
@@ -30,6 +28,7 @@ type Rules struct {
 	Reader      []byte
 	Authors     Authors
 	Open        Opener
+	Format      LogFormat
 }
 
 // Position is what a reader knows of a share log it has verified: its last entry, the keys it holds and whether the
@@ -63,7 +62,7 @@ func (f *Follower) GetPosition() Position { return f.position }
 // Follow verifies the entries, which must continue the position, and takes the seals addressed to the reader. The
 // entry that removes the reader ends its share; a later entry that adds the same reader again starts it anew, and the
 // keys of the epochs before stay with the reader.
-func (f *Follower) Follow(ctx context.Context, entries []*syncv1.ShareLogEntry) error {
+func (f *Follower) Follow(ctx context.Context, entries []*LogEntry) error {
 	for _, entry := range entries {
 		if err := f.apply(ctx, entry); err != nil {
 			return err
@@ -72,42 +71,42 @@ func (f *Follower) Follow(ctx context.Context, entries []*syncv1.ShareLogEntry) 
 	return f.walkBack()
 }
 
-func (f *Follower) apply(ctx context.Context, entry *syncv1.ShareLogEntry) error {
+func (f *Follower) apply(ctx context.Context, entry *LogEntry) error {
 	if err := f.check(entry); err != nil {
-		return fmt.Errorf("%w: entry %d: %w", ErrDamagedLog, entry.GetVersion(), err)
+		return fmt.Errorf("%w: entry %d: %w", ErrDamagedLog, entry.getVersion(), err)
 	}
-	f.position.Version = entry.GetVersion()
-	f.position.HeadID = syncprotocol.GetShareLogEntryID(entry)
-	f.position.Epoch = entry.GetEpoch()
-	if len(entry.GetPrevKeySeal()) > 0 {
-		f.previous[entry.GetEpoch()] = entry.GetPrevKeySeal()
+	f.position.Version = entry.getVersion()
+	f.position.HeadID = f.rules.Format.GetEntryID(entry)
+	f.position.Epoch = entry.Epoch
+	if len(entry.PrevKeySeal) > 0 {
+		f.previous[entry.Epoch] = entry.PrevKeySeal
 	}
 	if err := f.take(ctx, entry); err != nil {
-		return fmt.Errorf("%w: entry %d: %w", ErrDamagedLog, entry.GetVersion(), err)
+		return fmt.Errorf("%w: entry %d: %w", ErrDamagedLog, entry.getVersion(), err)
 	}
 	f.readName(entry)
 	return nil
 }
 
-func (f *Follower) take(ctx context.Context, entry *syncv1.ShareLogEntry) error {
-	isMe := bytes.Equal(entry.GetSubjectRootSignKey(), f.rules.Reader)
-	switch entry.GetKind() {
-	case syncv1.ShareLogKind_SHARE_LOG_KIND_CREATE:
-		f.position.VaultID = entry.GetVaultId()
-	case syncv1.ShareLogKind_SHARE_LOG_KIND_ADD_READER:
+func (f *Follower) take(ctx context.Context, entry *LogEntry) error {
+	isMe := bytes.Equal(entry.SubjectKey, f.rules.Reader)
+	switch entry.Kind {
+	case LogCreate:
+		f.position.VaultID = entry.VaultID
+	case LogAddReader:
 		if isMe {
 			f.position.IsActive, f.position.IsEnded = true, false
 			return f.takeSeal(ctx, entry)
 		}
-	case syncv1.ShareLogKind_SHARE_LOG_KIND_REMOVE_READER:
+	case LogRemoveReader:
 		if isMe {
 			f.end()
 			return nil
 		}
 		return f.takeIfActive(ctx, entry)
-	case syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE:
+	case LogRotate:
 		return f.takeIfActive(ctx, entry)
-	case syncv1.ShareLogKind_SHARE_LOG_KIND_CLOSE:
+	case LogClose:
 		if f.position.IsActive {
 			f.end()
 		}
@@ -121,69 +120,69 @@ func (f *Follower) end() {
 	f.position.IsEnded = true
 }
 
-func (f *Follower) takeIfActive(ctx context.Context, entry *syncv1.ShareLogEntry) error {
+func (f *Follower) takeIfActive(ctx context.Context, entry *LogEntry) error {
 	if !f.position.IsActive {
 		return nil
 	}
 	return f.takeSeal(ctx, entry)
 }
 
-func (f *Follower) takeSeal(ctx context.Context, entry *syncv1.ShareLogEntry) error {
-	for _, one := range entry.GetSeals() {
-		if !bytes.Equal(one.GetReaderRootSignKey(), f.rules.Reader) {
+func (f *Follower) takeSeal(ctx context.Context, entry *LogEntry) error {
+	for _, one := range entry.Seals {
+		if !bytes.Equal(one.ReaderKey, f.rules.Reader) {
 			continue
 		}
-		key, err := OpenSeal(ctx, f.rules.Open, f.rules.ShareRootID, f.rules.Reader, entry.GetEpoch(), one.GetSealed())
+		key, err := OpenSeal(ctx, f.rules.Open, f.rules.ShareRootID, f.rules.Reader, entry.Epoch, one.Sealed)
 		if err != nil {
 			return err
 		}
-		f.position.Keys = f.position.Keys.Add(entry.GetEpoch(), key)
+		f.position.Keys = f.position.Keys.Add(entry.Epoch, key)
 		return nil
 	}
 	return errNoSeal
 }
 
-func (f *Follower) check(entry *syncv1.ShareLogEntry) error {
-	if err := syncprotocol.CheckShareLogEntry(entry); err != nil {
+func (f *Follower) check(entry *LogEntry) error {
+	if err := f.rules.Format.CheckEntry(entry); err != nil {
 		return err
 	}
-	if entry.GetVersion() != f.position.Version+1 {
+	if entry.getVersion() != f.position.Version+1 {
 		return errWrongVersion
 	}
-	isFirst := entry.GetVersion() == 1
-	if isFirst != (entry.GetKind() == syncv1.ShareLogKind_SHARE_LOG_KIND_CREATE) {
+	isFirst := entry.getVersion() == 1
+	if isFirst != (entry.Kind == LogCreate) {
 		return errWrongKind
 	}
-	if !isFirst && !bytes.Equal(entry.GetPrevHash(), f.position.HeadID[:]) {
+	if !isFirst && !bytes.Equal(entry.PrevHash, f.position.HeadID[:]) {
 		return errWrongPrevious
 	}
-	if !bytes.Equal(entry.GetShareRootId(), f.rules.ShareRootID) {
+	if !bytes.Equal(entry.ShareRootID, f.rules.ShareRootID) {
 		return errWrongShare
 	}
-	if entry.GetEpoch() < f.position.Epoch {
+	if entry.Epoch < f.position.Epoch {
 		return errEpochDown
 	}
 	return f.checkAuthor(entry)
 }
 
-func (f *Follower) checkAuthor(entry *syncv1.ShareLogEntry) error {
-	author := entry.GetAuthorDeviceSignKey()
+func (f *Follower) checkAuthor(entry *LogEntry) error {
+	author := entry.AuthorKey
 	if !f.rules.Authors.IsTrusted(author) {
 		return errUnknownAuthor
 	}
-	if len(entry.GetSignature()) != 64 ||
-		!identity.VerifyForPlugin(author, syncprotocol.SignInPluginID, syncprotocol.GetShareLogEntryMessage(entry), [64]byte(entry.GetSignature())) {
+	if len(entry.Signature) != 64 ||
+		!f.rules.Format.VerifySignature(author, entry.Signature, f.rules.Format.GetEntryMessage(entry)) {
 		return errBadSignature
 	}
 	return nil
 }
 
-func (f *Follower) readName(entry *syncv1.ShareLogEntry) {
-	key, isKnown := f.position.Keys.Get(entry.GetEpoch())
+func (f *Follower) readName(entry *LogEntry) {
+	key, isKnown := f.position.Keys.Get(entry.Epoch)
 	if !f.position.IsActive || !isKnown {
 		return
 	}
-	if body, err := OpenBody(key, f.rules.ShareRootID, entry.GetEpoch(), entry.GetEncShareBody()); err == nil {
+	if body, err := OpenBody(key, f.rules.ShareRootID, entry.Epoch, entry.ShareBody); err == nil {
 		f.position.Name = body.Name
 	}
 }
@@ -210,7 +209,7 @@ func (f *Follower) walkBack() error {
 // SealToReader seals the key of the epoch to the account box key of the reader, for the sync plugin.
 func SealToReader(random io.Reader, box [32]byte, shareID, reader []byte, epoch uint32, key [32]byte) ([]byte, error) {
 	plain := append(getBigEndian(epoch), key[:]...)
-	return identity.SealToAccountBox(random, box, syncprotocol.SignInPluginID, GetSealContext(shareID, reader, epoch), plain)
+	return identity.SealToAccountBox(random, box, PluginID, GetSealContext(shareID, reader, epoch), plain)
 }
 
 // OpenSeal opens the seal of an epoch key addressed to the reader.
@@ -242,8 +241,8 @@ var (
 // ListEntriesAfter returns the entries after the one a reader verified last. The entries start at that one: the server
 // must serve it again, with the id the reader stored, or it has taken the log back to an older state or made another
 // one (ErrRolledBack).
-func ListEntriesAfter(entries []*syncv1.ShareLogEntry, version uint64, headID [32]byte) ([]*syncv1.ShareLogEntry, error) {
-	if len(entries) == 0 || entries[0].GetVersion() != version || syncprotocol.GetShareLogEntryID(entries[0]) != headID {
+func ListEntriesAfter(entries []*LogEntry, version uint64, headID [32]byte, format LogFormat) ([]*LogEntry, error) {
+	if len(entries) == 0 || entries[0].getVersion() != version || format.GetEntryID(entries[0]) != headID {
 		return nil, fmt.Errorf("%w: the entry %d the reader holds is not at the head of what the server serves", ErrRolledBack, version)
 	}
 	return entries[1:], nil
