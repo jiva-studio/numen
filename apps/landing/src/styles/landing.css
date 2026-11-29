@@ -1665,8 +1665,9 @@ h2 {
 }
 
 .pricing__buy .button {
+  justify-content: flex-start;
   width: 15rem;
-  padding: 0.7rem 1rem;
+  padding: 0.7rem 1rem 0.7rem 1.3rem;
 }
 
 .pricing__buy .pricing__download {
@@ -1678,7 +1679,6 @@ h2 {
 .pricing__buy-text {
   display: grid;
   line-height: 1.2;
-  text-align: center;
 }
 
 .pricing__buy-text b {
