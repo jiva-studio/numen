@@ -192,13 +192,47 @@ func TestSplit_DoesNotLeakTheSecretInAValue(t *testing.T) {
 	}
 }
 
+type failOnceReader struct {
+	prefix []byte
+	err    error
+	failed bool
+}
+
+func (r *failOnceReader) Read(p []byte) (int, error) {
+	if len(r.prefix) > 0 {
+		n := copy(p, r.prefix)
+		r.prefix = r.prefix[n:]
+		return n, nil
+	}
+	if !r.failed {
+		r.failed = true
+		return 0, r.err
+	}
+	clear(p)
+	return len(p), nil
+}
+
 func TestSplit_FailsWhenTheRandomSourceFails(t *testing.T) {
 	t.Parallel()
-	if _, err := slip39.Split(iotest.ErrReader(errors.New("no entropy")), secretOf(32), 2, 3); err == nil {
-		t.Error("Split ignores a failing random source")
+	wantErr := errors.New("no entropy")
+	if _, err := slip39.Split(iotest.ErrReader(wantErr), secretOf(32), 2, 3); !errors.Is(err, wantErr) {
+		t.Errorf("error = %v, want %v", err, wantErr)
 	}
-	if _, err := slip39.Split(bytes.NewReader([]byte{1, 2, 3}), secretOf(32), 2, 3); err == nil {
-		t.Error("Split ignores a short random source")
+	if _, err := slip39.Split(bytes.NewReader([]byte{1, 2, 3}), secretOf(32), 2, 3); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Errorf("error = %v, want io.ErrUnexpectedEOF", err)
+	}
+	reader := &failOnceReader{prefix: []byte{0x12, 0x34}, err: wantErr}
+	if _, err := slip39.Split(reader, secretOf(32), 3, 4); !errors.Is(err, wantErr) {
+		t.Errorf("threshold 3 error = %v, want %v", err, wantErr)
+	}
+}
+
+func TestSplit_DerivesIdentifierFromFirstTwoRandomBytes(t *testing.T) {
+	t.Parallel()
+	shares := mustSplit(t, bytes.NewReader([]byte{0xAB, 0xCD}), secretOf(16), 1, 1)
+	want := uint16(0x2BCD)
+	if shares[0].Identifier != want {
+		t.Errorf("Identifier = %#04x, want %#04x", shares[0].Identifier, want)
 	}
 }
 
@@ -223,10 +257,110 @@ func TestSplit_RefusesParametersOutsideTheRules(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			if shares, err := slip39.Split(repeating(1), secretOf(tt.size), tt.threshold, tt.count); err == nil {
-				t.Errorf("Split gave %d shares, want an error", len(shares))
+			if shares, err := slip39.Split(repeating(1), secretOf(tt.size), tt.threshold, tt.count); !errors.Is(err, slip39.ErrInvalidShare) {
+				t.Errorf("Split gave %d shares, error = %v, want ErrInvalidShare", len(shares), err)
 			}
 		})
+	}
+}
+
+func TestCombine_RefusesMismatchedSetMetadata(t *testing.T) {
+	t.Parallel()
+	shares := mustSplit(t, repeating(0x33), secretOf(16), 2, 3)
+
+	t.Run("extendable differs", func(t *testing.T) {
+		t.Parallel()
+		other := shares[1]
+		other.Extendable = !other.Extendable
+		if _, err := slip39.Combine([]slip39.Share{shares[0], other}, nil); !errors.Is(err, slip39.ErrMixedSets) {
+			t.Errorf("error = %v, want ErrMixedSets", err)
+		}
+	})
+
+	t.Run("value length differs", func(t *testing.T) {
+		t.Parallel()
+		other := shares[1]
+		other.Value = secretOf(32)
+		if _, err := slip39.Combine([]slip39.Share{shares[0], other}, nil); !errors.Is(err, slip39.ErrMixedSets) {
+			t.Errorf("error = %v, want ErrMixedSets", err)
+		}
+	})
+
+	t.Run("member threshold differs", func(t *testing.T) {
+		t.Parallel()
+		other := shares[1]
+		other.MemberThreshold = 3
+		if _, err := slip39.Combine([]slip39.Share{shares[0], other}, nil); !errors.Is(err, slip39.ErrMixedSets) {
+			t.Errorf("error = %v, want ErrMixedSets", err)
+		}
+	})
+}
+
+func TestCombine_RefusesTooManyMemberShares(t *testing.T) {
+	t.Parallel()
+	shares := mustSplit(t, repeating(0x33), secretOf(16), 2, 3)
+	if _, err := slip39.Combine(shares, nil); !errors.Is(err, slip39.ErrInvalidShare) {
+		t.Errorf("error = %v, want ErrInvalidShare", err)
+	}
+}
+
+func TestCombine_RefusesWrongGroupCount(t *testing.T) {
+	t.Parallel()
+	base := slip39.Share{
+		Identifier:        0x1234,
+		Extendable:        true,
+		IterationExponent: 1,
+		GroupIndex:        0,
+		GroupThreshold:    2,
+		GroupCount:        2,
+		MemberIndex:       0,
+		MemberThreshold:   1,
+		Value:             secretOf(16),
+	}
+	if _, err := slip39.Combine([]slip39.Share{base}, nil); !errors.Is(err, slip39.ErrNotEnoughShares) {
+		t.Errorf("1 of 2 groups: error = %v, want ErrNotEnoughShares", err)
+	}
+
+	first := base
+	first.GroupThreshold = 1
+	second := first
+	second.GroupIndex = 1
+	if _, err := slip39.Combine([]slip39.Share{first, second}, nil); !errors.Is(err, slip39.ErrInvalidShare) {
+		t.Errorf("2 groups for threshold 1: error = %v, want ErrInvalidShare", err)
+	}
+}
+
+func TestCombine_RefusesCorruptedGroupDigest(t *testing.T) {
+	t.Parallel()
+	first := slip39.Share{
+		Identifier:        0x1234,
+		Extendable:        true,
+		IterationExponent: 1,
+		GroupIndex:        0,
+		GroupThreshold:    2,
+		GroupCount:        2,
+		MemberIndex:       0,
+		MemberThreshold:   1,
+		Value:             secretOf(16),
+	}
+	second := first
+	second.GroupIndex = 1
+	second.Value = bytes.Repeat([]byte{0xAA}, 16)
+	if _, err := slip39.Combine([]slip39.Share{first, second}, nil); !errors.Is(err, slip39.ErrDigest) {
+		t.Errorf("error = %v, want ErrDigest", err)
+	}
+}
+
+func TestCombine_RefusesAnEmptyShareValue(t *testing.T) {
+	t.Parallel()
+	share := slip39.Share{
+		Extendable:      true,
+		GroupThreshold:  1,
+		GroupCount:      1,
+		MemberThreshold: 1,
+	}
+	if _, err := slip39.Combine([]slip39.Share{share}, nil); err == nil {
+		t.Error("Combine accepts an empty share value")
 	}
 }
 

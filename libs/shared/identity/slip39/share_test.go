@@ -133,6 +133,9 @@ func TestShare_PrintsAPlaceholderInsteadOfTheValue(t *testing.T) {
 	if got := fmt.Sprintf("%v", share); got != "[slip39 share]" {
 		t.Errorf("%%v = %q, want [slip39 share]", got)
 	}
+	if got := fmt.Sprintf("%#v", share); got != "[slip39 share]" {
+		t.Errorf("%%#v = %q, want [slip39 share]", got)
+	}
 	for _, text := range []string{fmt.Sprintf("%+v", share), fmt.Sprintf("%#v", share), fmt.Sprint(share)} {
 		for _, word := range share.Words() {
 			if strings.Contains(text, " "+word+" ") {
@@ -142,5 +145,62 @@ func TestShare_PrintsAPlaceholderInsteadOfTheValue(t *testing.T) {
 		if strings.Contains(text, fmt.Sprint(share.Value)) {
 			t.Errorf("%q prints the value", text)
 		}
+	}
+}
+
+func TestParseShare_RoundTripsBoundarySecretLengths(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		size      int
+		wordCount int
+	}{
+		{"20-byte secret with zero padding", 20, 23},
+		{"24-byte secret with 8-bit padding", 24, 27},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			value := make([]byte, tt.size)
+			for i := range value {
+				value[i] = byte(i*11 + 3)
+			}
+			share := slip39.Share{
+				Identifier:        0x1234,
+				Extendable:        true,
+				IterationExponent: 1,
+				GroupThreshold:    1,
+				GroupCount:        1,
+				MemberThreshold:   1,
+				Value:             value,
+			}
+			words := share.Words()
+			if len(words) != tt.wordCount {
+				t.Fatalf("Words() gave %d words, want %d", len(words), tt.wordCount)
+			}
+			parsed, err := slip39.ParseShare(words)
+			if err != nil {
+				t.Fatalf("ParseShare(%d words) error = %v", len(words), err)
+			}
+			if !bytes.Equal(parsed.Value, value) {
+				t.Errorf("parsed Value = %x, want %x", parsed.Value, value)
+			}
+		})
+	}
+}
+
+func TestParseShare_RefusesGroupThresholdAboveGroupCount(t *testing.T) {
+	t.Parallel()
+	share := slip39.Share{
+		Identifier:        0x1234,
+		Extendable:        true,
+		IterationExponent: 1,
+		GroupThreshold:    3,
+		GroupCount:        2,
+		MemberThreshold:   1,
+		Value:             make([]byte, 16),
+	}
+	if _, err := slip39.ParseShare(share.Words()); !errors.Is(err, slip39.ErrInvalidShare) {
+		t.Errorf("error = %v, want ErrInvalidShare", err)
 	}
 }
