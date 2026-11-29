@@ -1097,14 +1097,17 @@ a.mega-card:hover {
   right: 4cqw;
   bottom: calc(var(--phone) * -0.9);
   width: var(--phone);
-  border: 0.35rem solid var(--ink);
-  border-radius: 1.75rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 1.6rem;
   background: var(--card-bg);
-  box-shadow: 0.25rem 0.3rem 0 var(--border-strong);
+  box-shadow: var(--offset-shadow);
 }
 
 .feature__media.sync-stage__phone img {
-  border-radius: 1.4rem;
+  border-radius: 1.2rem;
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
 }
 
 @container (max-width: 52rem) {
@@ -1119,12 +1122,12 @@ a.mega-card:hover {
   }
 
   .feature__media.sync-stage__phone {
-    border-width: 0.25rem;
-    border-radius: 1.4rem;
+    padding: 0.3rem;
+    border-radius: 1.25rem;
   }
 
   .feature__media.sync-stage__phone img {
-    border-radius: 1.15rem;
+    border-radius: 0.95rem;
   }
 }
 
