@@ -82,7 +82,7 @@ export async function initReleaseLinks(): Promise<void> {
   if (document.querySelector('.builds tr[data-file]') === null) return
   for (const button of document.querySelectorAll<HTMLButtonElement>('.channels button')) {
     button.addEventListener('click', () => {
-      void showChannel(button.dataset['channel'] === 'nightly' ? 'nightly' : 'latest')
+      showChannel(button.dataset['channel'] === 'nightly' ? 'nightly' : 'latest').catch(() => undefined)
     })
   }
   await showChannel('latest')
