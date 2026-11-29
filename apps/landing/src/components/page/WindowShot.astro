@@ -15,6 +15,11 @@ interface Props {
 const { app, title, light, dark, alt, class: className, eager = false } = Astro.props
 const width = light.width / 2
 const height = light.height / 2
+// The shots carry a 2-pixel frame of their own; the crop takes it off so only the window frame shows.
+const EDGE = 2
+const cropWidth = light.width - 2 * EDGE
+const cropHeight = light.height - 2 * EDGE
+const crop = `--crop-scale:${(light.width / cropWidth) * 100}%;--crop-edge:${(EDGE / cropWidth) * 100}%;aspect-ratio:${cropWidth}/${cropHeight}`
 const loading = eager ? 'eager' : 'lazy'
 ---
 
@@ -24,6 +29,8 @@ const loading = eager ? 'eager' : 'lazy'
     <div class="window-titlebar__title"><strong>{app}</strong> — {title}</div>
     <span></span>
   </div>
+  <div class="window-crop" style={crop}>
   <img class="img-light" src={light.src} width={width} height={height} alt={alt} loading={loading} fetchpriority={eager ? 'high' : undefined} />
   <img class="img-dark" src={dark.src} width={width} height={height} alt={alt} loading={loading} fetchpriority={eager ? 'high' : undefined} />
+  </div>
 </figure>

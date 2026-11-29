@@ -195,7 +195,8 @@ export const SR: Record<string, string> = {
   faq_sync_read_q: 'Da li plaćam čitanje onoga što je podeljeno sa mnom?',
   faq_sync_read_a: 'Ne. Pretplata je potrebna za pisanje; čitanje onoga što je podeljeno sa vama je besplatno.',
   faq_sync_buy_q: 'Gde da ga kupim?',
-  faq_sync_buy_a: 'U aplikaciji.',
+  faq_sync_buy_a:
+    'Nema naloga, pa plaćanje nije vezano za vaše ime ili e-poštu, a kod nas nema ništa o vama. Zato se može kupiti samo u aplikaciji: aplikacija plaća ključem iz vaših reči za oporavak, a sajt to ne može.',
   close_title: 'Preuzmite Numen.',
   close_title_fc: 'Preuzmite Numen Flashcards.',
   close_title_sync: 'Preuzmite Numen, pa uključite Sync.',

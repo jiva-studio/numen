@@ -195,7 +195,8 @@ export const EN: Record<string, string> = {
   faq_sync_read_q: 'Do I pay to read what is shared with me?',
   faq_sync_read_a: 'No. A subscription is needed to write; reading what is shared with you is free.',
   faq_sync_buy_q: 'Where do I buy it?',
-  faq_sync_buy_a: 'Inside the app.',
+  faq_sync_buy_a:
+    'There is no account, so the payment is not tied to your name or email, and nothing about you sits on our side. That is why you can buy it only inside the app: the app pays with the key made from your recovery words, and no website can do that for you.',
   close_title: 'Download Numen.',
   close_title_fc: 'Download Numen Flashcards.',
   close_title_sync: 'Get Numen, then turn on Sync.',
