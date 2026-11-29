@@ -12,4 +12,5 @@ type Backend interface {
 	RunCommand(ctx context.Context, instance Instance, script, stdin string) (string, error)
 	DestroyInstance(ctx context.Context, instance Instance) error
 	FindImage(ctx context.Context, prefix string) (string, error)
+	DestroyLeftovers(ctx context.Context, prefix string) error
 }

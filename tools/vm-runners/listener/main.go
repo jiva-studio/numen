@@ -111,23 +111,24 @@ func serve(o options) error {
 	for _, label := range strings.Split(labels, ",") {
 		scaleSetLabels = append(scaleSetLabels, scaleset.Label{Type: "System", Name: strings.TrimSpace(label)})
 	}
-	set, err := client.CreateRunnerScaleSet(ctx, &scaleset.RunnerScaleSet{
-		Name:          o.name,
-		RunnerGroupID: group.ID,
-		Labels:        scaleSetLabels,
-		RunnerSetting: scaleset.RunnerSetting{DisableUpdate: true},
-	})
+	set, err := client.GetRunnerScaleSet(ctx, group.ID, o.name)
 	if err != nil {
-		return fmt.Errorf("create the scale set: %w", err)
+		return fmt.Errorf("look up the scale set: %w", err)
 	}
-	defer func() {
-		if err := client.DeleteRunnerScaleSet(context.WithoutCancel(ctx), set.ID); err != nil {
-			logger.Warn("delete the scale set", "error", err)
+	if set == nil {
+		set, err = client.CreateRunnerScaleSet(ctx, &scaleset.RunnerScaleSet{
+			Name:          o.name,
+			RunnerGroupID: group.ID,
+			Labels:        scaleSetLabels,
+			RunnerSetting: scaleset.RunnerSetting{DisableUpdate: true},
+		})
+		if err != nil {
+			return fmt.Errorf("create the scale set: %w", err)
 		}
-	}()
+	}
 
 	hostname, _ := os.Hostname()
-	session, err := client.MessageSessionClient(ctx, set.ID, hostname)
+	session, err := openSession(ctx, client, set.ID, hostname, logger)
 	if err != nil {
 		return fmt.Errorf("open the session: %w", err)
 	}
@@ -146,6 +147,9 @@ func serve(o options) error {
 		Logger:        logger,
 		active:        map[string]Instance{},
 	}
+	if err := scaler.Backend.DestroyLeftovers(ctx, "numen-job-"); err != nil {
+		return fmt.Errorf("remove the leftovers of an earlier run: %w", err)
+	}
 	defer scaler.Shutdown(ctx)
 
 	l, err := listener.New(session, listener.Config{ScaleSetID: set.ID, MaxRunners: o.maxRunners, Logger: logger})
@@ -157,4 +161,23 @@ func serve(o options) error {
 		return err
 	}
 	return nil
+}
+
+func openSession(ctx context.Context, client *scaleset.Client, scaleSetID int, owner string, logger *slog.Logger) (*scaleset.MessageSessionClient, error) {
+	deadline := time.Now().Add(10 * time.Minute)
+	for {
+		session, err := client.MessageSessionClient(ctx, scaleSetID, owner)
+		if err == nil {
+			return session, nil
+		}
+		if time.Now().After(deadline) {
+			return nil, err
+		}
+		logger.Warn("the session is not free, trying again", "error", err)
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(15 * time.Second):
+		}
+	}
 }

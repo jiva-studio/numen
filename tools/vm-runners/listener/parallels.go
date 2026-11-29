@@ -102,3 +102,19 @@ func run(ctx context.Context, name string, args ...string) error {
 	}
 	return nil
 }
+
+func (p Parallels) DestroyLeftovers(ctx context.Context, prefix string) error {
+	out, err := exec.CommandContext(ctx, "prlctl", "list", "-a", "-o", "name", "--no-header").Output()
+	if err != nil {
+		return fmt.Errorf("list the virtual machines: %w", err)
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		name := strings.TrimSpace(line)
+		if strings.HasPrefix(name, prefix) {
+			if err := p.DestroyInstance(ctx, Instance{Name: name}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
