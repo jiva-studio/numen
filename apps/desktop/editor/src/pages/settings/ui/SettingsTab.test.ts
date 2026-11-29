@@ -661,7 +661,7 @@ describe('the settings tab', () => {
       expect(tab.findAll('button').some((one) => one.text().includes('Buy'))).toBe(true)
     })
 
-    it('holds the state and the enabled switch of a plugin on its page', async () => {
+    it('holds the Enabled label and the switch of a plugin on its page', async () => {
       const { tab } = createTab({}, [OCR])
 
       await openPlugin(tab, 'Page Reader')
@@ -669,7 +669,7 @@ describe('the settings tab', () => {
       expect(getSegments(tab)).toStrictEqual(['Settings', 'Other'])
       expect(getCurrent(tab)).toBe('Page Reader')
       const actions = getToolbar(tab).get('.settings-toolbar__actions')
-      expect(actions.text()).toContain('Running')
+      expect(actions.text()).toContain('Enabled')
       expect(actions.get('[role="switch"]').attributes('aria-label')).toBe('Enabled Page Reader')
     })
 
