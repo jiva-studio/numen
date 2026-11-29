@@ -61,12 +61,16 @@ function writeNote(text: string): void {
   note.toggleAttribute('hidden', text === '')
 }
 
+let shownChannel: Channel = 'latest'
+
 async function showChannel(channel: Channel): Promise<void> {
+  shownChannel = channel
   for (const button of document.querySelectorAll<HTMLButtonElement>('.channels button')) {
     button.setAttribute('aria-pressed', String(button.dataset['channel'] === channel))
   }
   const rows = [...document.querySelectorAll<HTMLElement>('.builds tr[data-file]')]
   const shelf = await fetchShelf(channel)
+  if (shownChannel !== channel) return
   if (!shelf) {
     for (const row of rows) row.hidden = channel === 'nightly'
     writeNote(channel === 'nightly' ? (getWords()['download_no_nightly'] ?? '') : '')
