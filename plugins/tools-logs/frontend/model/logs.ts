@@ -1,6 +1,7 @@
 /**
  * Reactive state of the Logs viewer tab: watches `host.work.logs`, keeps a bounded list of recent
- * rows (newest first), filters by the selected severity levels and search query, and tracks expanded rows.
+ * rows (newest first), filters by the selected severity levels and search query, and tracks
+ * expanded rows.
  */
 import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue'
 import type { Disposable, LogEntry, LogHost, LogLevel } from '@numen/plugin-sdk'
@@ -41,9 +42,7 @@ export function createLogsView(host: LogHost | undefined): LogsController {
   let nextId = 1
   let subscription: Disposable | undefined
 
-  const visibleRows = computed(() =>
-    filterRows(allRows.value, levels.value, searchQuery.value),
-  )
+  const visibleRows = computed(() => filterRows(allRows.value, levels.value, searchQuery.value))
 
   const appendBatch = (entries: readonly LogEntry[]) => {
     if (entries.length > 0) {
