@@ -2,13 +2,34 @@ name: Reports
 
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        required: true
+        type: choice
+        options: [real-v1, structure]
+        default: real-v1
 
 permissions:
   contents: read
   packages: read
 
 jobs:
+  go-structure:
+    if: inputs.suite == 'structure'
+    uses: ./.github/workflows/go.yml
+    with:
+      core: false
+      structure: true
+      atomicfile: false
+      protocol: false
+      sdk_go: false
+      shared_go: false
+      desktop: false
+      mobile: false
+      platforms: '[]'
+
   sync-v1:
+    if: inputs.suite == 'real-v1'
     name: Check B5 against Sync v1
     runs-on: ubuntu-latest
     timeout-minutes: 35
