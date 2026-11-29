@@ -27,6 +27,7 @@ import {
 } from './issue.mjs'
 import {
   collectGoPackages,
+  createGoArgs,
   findTarget,
   formatSurvivors,
   getRunName,
@@ -149,20 +150,22 @@ test('a plugin whose code is all frontend is a TypeScript target named by its fo
 
 test('a plugin holding a Go module and a frontend names both by kind', () => {
   const todos = getTargets().filter((one) => one.at === 'plugins/todos')
-  assert.deepEqual(
-    todos.map((one) => [one.name, one.kind]).sort(),
-    [
-      ['plugins-todos-go', 'go'],
-      ['plugins-todos-ts', 'ts'],
-    ],
-  )
+  assert.deepEqual(todos.map((one) => [one.name, one.kind]).sort(), [
+    ['plugins-todos-go', 'go'],
+    ['plugins-todos-ts', 'ts'],
+  ])
 })
 
 test('packages with source under src stay TypeScript targets', () => {
   const names = getTargets()
     .filter((one) => one.kind === 'ts')
     .map((one) => one.name)
-  for (const name of ['apps-desktop-editor', 'apps-mobile-ts', 'libs-ui-components', 'libs-core-client']) {
+  for (const name of [
+    'apps-desktop-editor',
+    'apps-mobile-ts',
+    'libs-ui-components',
+    'libs-core-client',
+  ]) {
     assert.ok(names.includes(name), name)
   }
 })
@@ -603,7 +606,10 @@ test('the merge reads each shard cache by the shard name and writes where no cac
 
 /** Repository-relative TypeScript files, the first held by shard 1 of 2 and the second by shard 2. */
 const findTsFiles = () => {
-  const files = Array.from({ length: 20 }, (_, index) => `libs/ui/components/src/lib/file${index}.ts`)
+  const files = Array.from(
+    { length: 20 },
+    (_, index) => `libs/ui/components/src/lib/file${index}.ts`,
+  )
   return [1, 2].map((index) => files.find((file) => getShardOf(file, 2) === index))
 }
 
@@ -695,4 +701,33 @@ test('a test whose file changed since a report was written is dropped with the m
 test('a shard report keeps the files the shard mutated', () => {
   const report = { files: { 'a.ts': {}, 'b.ts': {} }, testFiles: {} }
   assert.deepEqual(Object.keys(keepFiles(report, ['b.ts']).files), ['b.ts'])
+})
+
+test('createGoArgs enables cross-package integration routing and disables cache for single-file runs', () => {
+  const shardArgs = createGoArgs({
+    packages: ['./usecase/receive'],
+    others: ['^usecase/receive/gen\\.pb\\.go$'],
+    report: '/tmp/report.json',
+    cache: '/tmp/cache.json',
+    result: '/tmp/result.json',
+    workers: 4,
+    isFile: false,
+  })
+  assert.ok(shardArgs.includes('--integration'))
+  assert.ok(shardArgs.includes('--cache=/tmp/cache.json'))
+  assert.ok(shardArgs.includes('-exclude-files'))
+  assert.equal(shardArgs.at(-1), './usecase/receive')
+
+  const fileArgs = createGoArgs({
+    packages: ['./usecase/receive'],
+    others: [],
+    report: '/tmp/report.json',
+    cache: '/tmp/cache.json',
+    result: '/tmp/result.json',
+    workers: 2,
+    isFile: true,
+  })
+  assert.ok(fileArgs.includes('--integration'))
+  assert.ok(fileArgs.includes('--cache=off'))
+  assert.ok(!fileArgs.includes('-exclude-files'))
 })

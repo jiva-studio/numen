@@ -111,7 +111,12 @@ const getGoShard = (target, shard) => {
     encoding: 'utf8',
   })
   const entries = collectGoPackages(target.at, listed)
-  const selected = new Set(pickShard(entries.map((one) => one.pkg), ...shard))
+  const selected = new Set(
+    pickShard(
+      entries.map((one) => one.pkg),
+      ...shard,
+    ),
+  )
   const kept = entries.filter((one) => selected.has(one.pkg))
   return {
     packages: kept.map((one) => one.pkg),
@@ -130,16 +135,30 @@ const getGoFile = (target, file) => {
   return { packages: [dir === '.' ? '.' : `./${dir}`], others }
 }
 
+/** Builds the `go` command arguments for running gomutants on a set of packages. */
+export const createGoArgs = ({ packages, others, report, cache, result, workers, isFile }) => {
+  const args = ['run', GOMUTANTS, '-w', String(workers), '-q', '--timeout-coefficient', '2']
+  args.push(isFile ? '--cache=off' : `--cache=${cache}`)
+  if (others.length > 0) args.push('-exclude-files', others.join(','))
+  args.push('--integration', '--detect-equivalent', '-o', result, '-stryker-output', report)
+  args.push('-html-output', report.replace(/\.json$/, '.html'))
+  return [...args, ...packages]
+}
+
 const runGo = (target, shard, { report, cache, result }, file) => {
   const { packages, others } = file ? getGoFile(target, file) : getGoShard(target, shard)
   if (packages.length === 0) return null
   // A mutant is cut off at twice its package's baseline test time.
-  const args = ['run', GOMUTANTS, '-w', String(getWorkers()), '-q', '--timeout-coefficient', '2']
-  args.push(file ? '--cache=off' : `--cache=${cache}`)
-  if (others.length > 0) args.push('-exclude-files', others.join(','))
-  args.push('--detect-equivalent', '-o', result, '-stryker-output', report)
-  args.push('-html-output', report.replace(/\.json$/, '.html'))
-  return run('go', [...args, ...packages], { cwd: join(root, target.at) })
+  const args = createGoArgs({
+    packages,
+    others,
+    report,
+    cache,
+    result,
+    workers: getWorkers(),
+    isFile: Boolean(file),
+  })
+  return run('go', args, { cwd: join(root, target.at) })
 }
 
 /* ------------------------------- TypeScript ------------------------------- */
