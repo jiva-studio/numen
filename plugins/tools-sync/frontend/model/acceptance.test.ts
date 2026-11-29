@@ -1,3 +1,4 @@
+import { effectScope } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AcceptInvitationClient, RequestStatus } from '../api/invitations'
 import { createAcceptanceView } from './acceptance'
@@ -33,6 +34,19 @@ const create = (client: AcceptInvitationClient) =>
 afterEach(() => vi.useRealTimers())
 
 describe('the dialog that accepts a shared folder', () => {
+  it('starts with empty fields in the link phase', () => {
+    const view = create(createClient([]))
+
+    expect([
+      view.text,
+      view.previewError,
+      view.phase,
+      view.code,
+      view.reason,
+      view.error,
+    ]).toStrictEqual(['', '', 'link', '', '', ''])
+  })
+
   it('shows what the pasted link offers, and trims the text', async () => {
     const client = createClient([])
     const view = create(client)
@@ -99,7 +113,7 @@ describe('the dialog that accepts a shared folder', () => {
 
     await view.accept()
 
-    expect(view.phase).toBe(phase)
+    expect([view.phase, view.code, view.reason]).toStrictEqual([phase, '', ''])
   })
 
   it('ends as failed with the reason the backend gives', async () => {
@@ -138,5 +152,94 @@ describe('the dialog that accepts a shared folder', () => {
     expect(vi.mocked(client.getShareInvitationStatus).mock.calls.length).toBe(asked)
     expect(asked).toBeLessThanOrEqual(10)
     expect(view.phase).toBe('failed')
+  })
+
+  it('clears preview error on whitespace-only link and drops stale preview rejections', async () => {
+    const rejectors = new Map<string, (err: Error) => void>()
+    const client = createClient([])
+    vi.mocked(client.readSharePreview).mockRejectedValueOnce(new ReportedError('bad link'))
+    const view = create(client)
+
+    await view.setLink('bad')
+    expect(view.previewError).toBe('bad link')
+
+    vi.mocked(client.readSharePreview).mockClear()
+    await view.setLink('   ')
+    expect(view.previewError).toBe('')
+    expect(client.readSharePreview).not.toHaveBeenCalled()
+
+    vi.mocked(client.readSharePreview).mockImplementation(
+      (link) =>
+        new Promise((resolve, reject) => {
+          if (link === 'first') rejectors.set(link, reject)
+          else resolve(PREVIEW)
+        }),
+    )
+    const first = view.setLink('first')
+    const second = view.setLink('second')
+    rejectors.get('first')?.(new ReportedError('stale error'))
+    await Promise.all([first, second])
+    expect(view.previewError).toBe('')
+  })
+
+  it('trims the link, clears prior error, and enters connecting phase while accepting', async () => {
+    const client = createClient([status({ phase: 'received' })])
+    vi.mocked(client.acceptShareInvitation).mockRejectedValueOnce(new ReportedError('first try'))
+    const view = create(client)
+    await view.setLink('  numen-share:abc  ')
+
+    await view.accept()
+    expect(view.error).toBe('first try')
+
+    let resolveAccept!: (value: { requestId: string; folder: string; ownerFingerprint: string }) => void
+    vi.mocked(client.acceptShareInvitation).mockImplementationOnce(
+      () => new Promise((resolve) => (resolveAccept = resolve)),
+    )
+    const pending = view.accept()
+    expect(view.error).toBe('')
+    expect(view.phase).toBe('connecting')
+    resolveAccept({ requestId: 'r1', folder: 'Food', ownerFingerprint: 'AAAA BBBB' })
+    await pending
+
+    expect(client.acceptShareInvitation).toHaveBeenLastCalledWith({
+      link: 'numen-share:abc',
+      deviceName: '',
+    })
+  })
+
+  it('records status errors, retries transient failures, and resets the failure streak on success', async () => {
+    vi.useFakeTimers()
+    const client = createClient([])
+    vi.mocked(client.getShareInvitationStatus)
+      .mockRejectedValueOnce(new ReportedError('blip 1'))
+      .mockRejectedValueOnce(new ReportedError('blip 2'))
+      .mockRejectedValueOnce(new ReportedError('blip 3'))
+      .mockResolvedValueOnce(status({ phase: 'waiting', code: '111222' }))
+      .mockRejectedValueOnce(new ReportedError('blip 4'))
+      .mockRejectedValueOnce(new ReportedError('blip 5'))
+      .mockRejectedValueOnce(new ReportedError('blip 6'))
+      .mockResolvedValueOnce(status({ phase: 'received', code: '111222' }))
+    const view = create(client)
+    await view.setLink('numen-share:abc')
+
+    await view.accept()
+    expect(view.error).toBe('blip 1')
+
+    await vi.advanceTimersByTimeAsync(7000)
+    expect(view.phase).toBe('received')
+  })
+
+  it('stops polling when its Vue effect scope is disposed', async () => {
+    vi.useFakeTimers()
+    const client = createClient([status({ phase: 'waiting', code: '482913' })])
+    const scope = effectScope()
+    const view = scope.run(() => create(client))!
+    await view.setLink('numen-share:abc')
+    await view.accept()
+
+    scope.stop()
+    const asked = vi.mocked(client.getShareInvitationStatus).mock.calls.length
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(vi.mocked(client.getShareInvitationStatus).mock.calls.length).toBe(asked)
   })
 })
