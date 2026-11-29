@@ -67,4 +67,5 @@ mkdir -p "$home/actions-runner"
 tar -C "$home/actions-runner" -xzf "$work/$runner_archive"
 printf 'PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin\nPLAYWRIGHT_BROWSERS_PATH=%s\n' "$browsers_path" > "$home/actions-runner/.env"
 test -x "$home/actions-runner/run.sh"
+sudo chown -R "$(id -u):$(id -g)" "$home/.npm" 2>/dev/null || true
 log "done"

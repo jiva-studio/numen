@@ -5,15 +5,19 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
 )
 
 type Parallels struct {
-	SSHKey   string
-	SSHUser  string
-	BootWait time.Duration
+	SSHKey        string
+	SSHUser       string
+	BootWait      time.Duration
+	NetworkPrefix string
+	CopyOnWrite   bool
 }
 
 func (p Parallels) FindImage(ctx context.Context, prefix string) (string, error) {
@@ -37,7 +41,7 @@ func (p Parallels) FindImage(ctx context.Context, prefix string) (string, error)
 
 func (p Parallels) CreateInstance(ctx context.Context, image, name string) (Instance, error) {
 	instance := Instance{Name: name}
-	if err := run(ctx, "prlctl", "clone", image, "--name", name, "--linked"); err != nil {
+	if err := p.cloneImage(ctx, image, name); err != nil {
 		return instance, fmt.Errorf("clone %s: %w", image, err)
 	}
 	if err := run(ctx, "prlctl", "start", name); err != nil {
@@ -47,6 +51,9 @@ func (p Parallels) CreateInstance(ctx context.Context, image, name string) (Inst
 	defer cancel()
 	for bootCtx.Err() == nil {
 		host := p.readAddress(ctx, name)
+		if host == "" && p.NetworkPrefix != "" {
+			host = p.findAddressByMAC(ctx, name)
+		}
 		if host != "" {
 			instance.Host = host
 			if _, err := p.RunCommand(ctx, instance, "hostname", ""); err == nil {
@@ -117,4 +124,102 @@ func (p Parallels) DestroyLeftovers(ctx context.Context, prefix string) error {
 		}
 	}
 	return nil
+}
+
+var macPattern = regexp.MustCompile(`mac=([0-9A-Fa-f]{12})`)
+
+func normalizeMAC(raw string) string {
+	pairs := make([]string, 0, 6)
+	for i := 0; i+2 <= len(raw); i += 2 {
+		pairs = append(pairs, strings.TrimPrefix(strings.ToLower(raw[i:i+2]), "0"))
+		if pairs[len(pairs)-1] == "" {
+			pairs[len(pairs)-1] = "0"
+		}
+	}
+	return strings.Join(pairs, ":")
+}
+
+func findAddressInTable(table, mac string) string {
+	for _, line := range strings.Split(table, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 4 && fields[2] == "at" && strings.EqualFold(fields[3], mac) {
+			return strings.Trim(fields[1], "()")
+		}
+	}
+	return ""
+}
+
+func (p Parallels) findAddressByMAC(ctx context.Context, name string) string {
+	out, err := exec.CommandContext(ctx, "prlctl", "list", "-i", name).Output()
+	if err != nil {
+		return ""
+	}
+	found := macPattern.FindStringSubmatch(string(out))
+	if found == nil {
+		return ""
+	}
+	sweep := fmt.Sprintf("for i in $(seq 2 254); do ping -c1 -t1 %s.$i >/dev/null 2>&1 & done; wait; arp -an", p.NetworkPrefix)
+	table, err := exec.CommandContext(ctx, "sh", "-c", sweep).Output()
+	if err != nil {
+		return ""
+	}
+	return findAddressInTable(string(table), normalizeMAC(found[1]))
+}
+
+func (p Parallels) cloneImage(ctx context.Context, image, name string) error {
+	if !p.CopyOnWrite {
+		return run(ctx, "prlctl", "clone", image, "--name", name, "--linked")
+	}
+	home, err := readHome(ctx, image)
+	if err != nil {
+		return err
+	}
+	target := filepath.Join(filepath.Dir(home), name+filepath.Ext(home))
+	before, err := listMachineIDs(ctx)
+	if err != nil {
+		return err
+	}
+	if err := run(ctx, "cp", "-Rc", home, target); err != nil {
+		return err
+	}
+	if err := run(ctx, "prlctl", "register", target, "--regenerate-src-uuid"); err != nil {
+		return err
+	}
+	after, err := listMachineIDs(ctx)
+	if err != nil {
+		return err
+	}
+	for id := range after {
+		if _, known := before[id]; !known {
+			return run(ctx, "prlctl", "set", id, "--name", name)
+		}
+	}
+	return fmt.Errorf("the copy %s was not registered", target)
+}
+
+func readHome(ctx context.Context, machine string) (string, error) {
+	out, err := exec.CommandContext(ctx, "prlctl", "list", "-i", machine).Output()
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", machine, err)
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if home, found := strings.CutPrefix(strings.TrimSpace(line), "Home: "); found {
+			return filepath.Clean(strings.TrimSpace(home)), nil
+		}
+	}
+	return "", fmt.Errorf("%s has no home folder", machine)
+}
+
+func listMachineIDs(ctx context.Context) (map[string]struct{}, error) {
+	out, err := exec.CommandContext(ctx, "prlctl", "list", "-a", "-o", "uuid", "--no-header").Output()
+	if err != nil {
+		return nil, fmt.Errorf("list the virtual machines: %w", err)
+	}
+	ids := map[string]struct{}{}
+	for _, line := range strings.Split(string(out), "\n") {
+		if id := strings.TrimSpace(line); id != "" {
+			ids[id] = struct{}{}
+		}
+	}
+	return ids, nil
 }

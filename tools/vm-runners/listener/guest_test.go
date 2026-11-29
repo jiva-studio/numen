@@ -30,7 +30,10 @@ func TestMacGuestStartsTheRunnerInTheSessionOfTheUser(t *testing.T) {
 	if err := guest.StartRunner(context.Background(), backend, Instance{Name: "job"}, "secret-config"); err != nil {
 		t.Fatal(err)
 	}
-	script := backend.scripts[0]
+	if !strings.Contains(backend.scripts[0], "/dev/console") {
+		t.Errorf("the runner does not wait for the user to sign in: %s", backend.scripts[0])
+	}
+	script := backend.scripts[len(backend.scripts)-1]
 	for _, want := range []string{`launchctl asuser "$(id -u)"`, "/Users/admin/actions-runner", "run.sh"} {
 		if !strings.Contains(script, want) {
 			t.Errorf("the script lacks %q: %s", want, script)
@@ -39,7 +42,7 @@ func TestMacGuestStartsTheRunnerInTheSessionOfTheUser(t *testing.T) {
 	if strings.Contains(script, "secret-config") {
 		t.Error("the configuration is in the command line")
 	}
-	if backend.input[0] != "secret-config" {
-		t.Errorf("the configuration is not sent on the input: %q", backend.input[0])
+	if backend.input[len(backend.input)-1] != "secret-config" {
+		t.Errorf("the configuration is not sent on the input: %q", backend.input[len(backend.input)-1])
 	}
 }

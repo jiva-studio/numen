@@ -23,6 +23,8 @@ type options struct {
 	image, imagePrefix                  string
 	guestOS, runnerDir, sshKey, sshUser string
 	guestHome                           string
+	networkPrefix                       string
+	copyOnWrite                         bool
 	bootWait, runnerTimeout             time.Duration
 }
 
@@ -41,6 +43,8 @@ func parseOptions() options {
 	flag.StringVar(&o.guestOS, "guest-os", "posix", "windows, macos or posix")
 	flag.StringVar(&o.runnerDir, "runner-dir", "", "folder of the runner inside the guest")
 	flag.StringVar(&o.guestHome, "guest-home", "", "home folder of the user inside a Windows guest")
+	flag.StringVar(&o.networkPrefix, "network-prefix", "", "first three numbers of the guest network, to find a guest that does not report its address")
+	flag.BoolVar(&o.copyOnWrite, "copy-on-write", false, "copy the image folder with APFS clones instead of a linked clone (macOS guests)")
 	flag.StringVar(&o.sshKey, "ssh-key", "", "private key that opens the guest")
 	flag.StringVar(&o.sshUser, "ssh-user", "admin", "user of the guest")
 	flag.DurationVar(&o.bootWait, "boot-wait", 3*time.Minute, "time a guest has to accept a connection")
@@ -142,7 +146,7 @@ func serve(o options) error {
 	scaler := &Scaler{
 		Client: client, ScaleSetID: set.ID, MaxRunners: o.maxRunners,
 		Image: o.image, ImagePrefix: o.imagePrefix,
-		Backend:       Parallels{SSHKey: o.sshKey, SSHUser: o.sshUser, BootWait: o.bootWait},
+		Backend:       Parallels{SSHKey: o.sshKey, SSHUser: o.sshUser, BootWait: o.bootWait, NetworkPrefix: o.networkPrefix, CopyOnWrite: o.copyOnWrite},
 		Guest:         guest,
 		RunnerTimeout: o.runnerTimeout,
 		Logger:        logger,

@@ -57,6 +57,12 @@ type PosixGuest struct {
 }
 
 func (g PosixGuest) StartRunner(ctx context.Context, backend Backend, instance Instance, jitConfig string) error {
+	if g.InSession {
+		wait := `for i in $(seq 1 90); do [ "$(stat -f %Su /dev/console)" = "$(id -un)" ] && exit 0; sleep 2; done; exit 1`
+		if out, err := backend.RunCommand(ctx, instance, wait, ""); err != nil {
+			return fmt.Errorf("wait for the user to sign in: %w: %s", err, strings.TrimSpace(out))
+		}
+	}
 	launch := fmt.Sprintf(`export ACTIONS_RUNNER_INPUT_JITCONFIG=$(cat /tmp/jit.txt); rm -f /tmp/jit.txt; cd %s && ./run.sh; touch /tmp/runner-done`, g.RunnerDir)
 	background := "nohup sh -c " + quoteShellText(launch) + " > /tmp/runner.log 2>&1 &"
 	script := "cat > /tmp/jit.txt && " + background
