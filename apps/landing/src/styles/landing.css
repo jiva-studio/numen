@@ -1506,6 +1506,7 @@ h2 {
   flex-direction: column;
   justify-content: space-between;
   gap: 2rem;
+  padding-block: 1.7rem;
   border-right: 1px solid var(--border);
 }
 
@@ -1515,8 +1516,8 @@ h2 {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 0.3rem 1rem;
-  margin: -0.9rem;
-  padding: 0.9rem;
+  margin: -0.6rem -0.9rem;
+  padding: 0.6rem 0.9rem;
   border-radius: 0.5rem;
   cursor: pointer;
 }
