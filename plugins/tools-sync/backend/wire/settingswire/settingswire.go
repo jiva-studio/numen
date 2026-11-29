@@ -6,7 +6,6 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 )
 
 const (
@@ -21,13 +20,14 @@ const (
 
 // Settings reports the two settings.
 type Settings struct {
-	health *health.Client
-	warn   func(message string, err error)
+	health       *health.Client
+	warn         func(message string, err error)
+	checkAddress func(address string) error
 }
 
 // New returns the settings that report to the health client, which may be nil, and write a failed report through warn.
-func New(client *health.Client, warn func(message string, err error)) *Settings {
-	return &Settings{health: client, warn: warn}
+func New(client *health.Client, warn func(message string, err error), checkAddress func(string) error) *Settings {
+	return &Settings{health: client, warn: warn, checkAddress: checkAddress}
 }
 
 // ReportEpochRoot reports the error of reading the epoch root key, and clears the report when the error is nil.
@@ -55,7 +55,7 @@ func (s *Settings) ReadServerAddress(address string) string {
 	if address == "" {
 		return ""
 	}
-	if err := syncprotocol.CheckServerAddress(address); err != nil {
+	if err := s.checkAddress(address); err != nil {
 		s.reportInsecureServer(address)
 		return ""
 	}

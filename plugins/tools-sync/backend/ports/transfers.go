@@ -70,3 +70,8 @@ type Approvals interface {
 type Device interface {
 	GetName() string
 }
+
+// BlobLocations looks up download locations in a vault.
+type BlobLocations interface {
+	GetBlobLocations(ctx context.Context, vaultID []byte, blobIDs [][]byte) ([]transfer.BlobLocation, error)
+}

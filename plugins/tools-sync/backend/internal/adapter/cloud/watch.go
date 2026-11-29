@@ -47,7 +47,7 @@ func (w *watch) forwardEvents() {
 	defer close(w.events)
 	for {
 		message, err := w.stream.Receive()
-		result := watchResult{event: ports.HintEvent{RemoteVaultID: "", Seq: 0}, err: err}
+		result := watchResult{event: ports.HintEvent{RemoteVaultID: "", Seq: 0}, err: classifyError(err)}
 		if err == nil {
 			var isEvent bool
 			if result.event, isEvent = readEvent(message); !isEvent {

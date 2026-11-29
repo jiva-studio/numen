@@ -11,8 +11,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 )
 
 const (
@@ -92,24 +92,24 @@ func (r *Retries) forget(key retryKey) {
 	delete(r.held, key)
 }
 
-func (r *run) getRetryKey(stored *syncv1.StoredRevision) retryKey {
-	return retryKey{vault: r.in.VaultID, file: string(stored.GetRevision().GetFileId())}
+func (r *run) getRetryKey(stored *note.StoredRevision) retryKey {
+	return retryKey{vault: r.in.VaultID, file: string(stored.Revision.FileID)}
 }
 
-func (r *run) skipFile(stored *syncv1.StoredRevision, refusal *fileError) {
-	r.retries.fail(r.getRetryKey(stored), string(stored.GetRevId()), r.deps.Clock.Now())
+func (r *run) skipFile(stored *note.StoredRevision, refusal *fileError) {
+	r.retries.fail(r.getRetryKey(stored), string(stored.ID), r.deps.Clock.Now())
 	r.keepUnsaved(stored, refusal.path)
 }
 
-func (r *run) keepUnsaved(stored *syncv1.StoredRevision, path string) {
-	r.hold(stored.GetSeq())
+func (r *run) keepUnsaved(stored *note.StoredRevision, path string) {
+	r.hold(stored.Seq)
 	if !slices.Contains(r.unsaved, path) {
 		r.unsaved = append(r.unsaved, path)
 	}
 }
 
-func (r *run) isWaiting(stored *syncv1.StoredRevision) bool {
-	return r.retries.isWaiting(r.getRetryKey(stored), string(stored.GetRevId()), r.deps.Clock.Now())
+func (r *run) isWaiting(stored *note.StoredRevision) bool {
+	return r.retries.isWaiting(r.getRetryKey(stored), string(stored.ID), r.deps.Clock.Now())
 }
 
 func (r *run) reportUnsaved(ctx context.Context) error {

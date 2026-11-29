@@ -14,7 +14,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -63,7 +63,7 @@ func (u *Publish) Execute(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	_, err = u.deps.Chain.AppendChain(ctx, pending.Chain)
-	if stale, isStale := errors.AsType[syncprotocol.ChainStaleError](err); isStale {
+	if stale, isStale := errors.AsType[session.ChainStaleError](err); isStale {
 		return true, u.deps.Core.PutChainPublished(ctx, false, stale.Head)
 	}
 	if err != nil {

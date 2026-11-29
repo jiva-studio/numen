@@ -13,10 +13,10 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 )
@@ -57,7 +57,7 @@ func GetText(err error) string {
 func findText(err error) (string, bool) {
 	var nesting share.NestingError
 	var missing vaultlink.FolderMissingError
-	var quota syncprotocol.QuotaExceededError
+	var quota transfer.QuotaExceededError
 	switch {
 	case errors.As(err, &nesting):
 		return convertFirstToUpper(nesting.Error()), true
@@ -81,7 +81,7 @@ func findText(err error) (string, bool) {
 
 // GetCode returns the code of the error an API method reports.
 func GetCode(err error) server.ErrorCode {
-	var quota syncprotocol.QuotaExceededError
+	var quota transfer.QuotaExceededError
 	var missing vaultlink.FolderMissingError
 	if errors.As(err, &quota) || errors.As(err, &missing) {
 		return server.CodeFailedPrecondition
@@ -119,17 +119,16 @@ type entry struct {
 
 func getEntries() []entry {
 	return []entry{
-		{syncprotocol.ErrUnreachable, server.CodeUnavailable, textUnreachable},
-		{syncclient.ErrTransferStalled, server.CodeUnavailable, textStalled},
+		{sessiondomain.ErrUnreachable, server.CodeUnavailable, textUnreachable},
+		{transfer.ErrTransferStalled, server.CodeUnavailable, textStalled},
 		{io.ErrUnexpectedEOF, server.CodeUnavailable, textStalled},
 		{context.Canceled, server.CodeUnavailable, "The transfer was canceled."},
 		{context.DeadlineExceeded, server.CodeUnavailable, textStalled},
-		{sessiondomain.ErrUnreachable, server.CodeUnavailable, textUnreachable},
 		{sessiondomain.ErrNoServer, server.CodeUnavailable, "No sync server is set. Enter the server address in the settings."},
-		{syncprotocol.ErrInsecureAddress, server.CodeInvalidArgument, "The server address must start with https://, or be an http address on this computer. Check the server address in the settings."},
-		{syncprotocol.ErrAlreadySubscribed, server.CodeAlreadyExists, "The account has a subscription already."},
-		{syncprotocol.ErrSamePlan, server.CodeAlreadyExists, "The account has this plan already."},
-		{syncprotocol.ErrUnknownPlan, server.CodeInvalidArgument, "The server does not sell this plan. Choose another plan."},
+		{sessiondomain.ErrInsecureAddress, server.CodeInvalidArgument, "The server address must start with https://, or be an http address on this computer. Check the server address in the settings."},
+		{subscription.ErrAlreadySubscribed, server.CodeAlreadyExists, "The account has a subscription already."},
+		{subscription.ErrSamePlan, server.CodeAlreadyExists, "The account has this plan already."},
+		{subscription.ErrUnknownPlan, server.CodeInvalidArgument, "The server does not sell this plan. Choose another plan."},
 		{share.ErrBadCode, server.CodeInvalidArgument, "This is not a reader code or an invitation."},
 		{share.ErrLinkExpired, server.CodeFailedPrecondition, "The link stopped working."},
 		{share.ErrUnknownShare, server.CodeNotFound, "This share does not exist or is not meant for you."},
@@ -140,15 +139,13 @@ func getEntries() []entry {
 		{fetchfile.ErrHeadChanged, server.CodeFailedPrecondition, "The file changed while it was fetched. Try again."},
 		{fetchfile.ErrNotAbsent, server.CodeFailedPrecondition, "This file is on this computer already."},
 		{sessiondomain.ErrNoIdentity, server.CodeFailedPrecondition, "Sync is not set up on this computer. Create an identity or restore one in the settings."},
-		{syncprotocol.ErrBillingUnavailable, server.CodeFailedPrecondition, "This sync server does not sell subscriptions."},
-		{syncprotocol.ErrNoActiveSubscription, server.CodeFailedPrecondition, textNoPlan},
-		{syncprotocol.ErrWriteNotAllowed, server.CodeFailedPrecondition, textNoPlan},
+		{subscription.ErrBillingUnavailable, server.CodeFailedPrecondition, "This sync server does not sell subscriptions."},
+		{subscription.ErrNoActiveSubscription, server.CodeFailedPrecondition, textNoPlan},
+		{transfer.ErrWriteNotAllowed, server.CodeFailedPrecondition, textNoPlan},
 		{sessiondomain.ErrUnauthenticated, server.CodeFailedPrecondition, textSignIn},
-		{syncprotocol.ErrUnauthenticated, server.CodeFailedPrecondition, textSignIn},
 		{sessiondomain.ErrUpdateRequired, server.CodeFailedPrecondition, textUpdate},
-		{syncprotocol.ErrUpdateRequired, server.CodeFailedPrecondition, textUpdate},
-		{syncprotocol.ErrRateLimited, server.CodeUnavailable, "The sync server is busy. Try again in a minute."},
-		{syncprotocol.ErrNoVault, server.CodeNotFound, "The sync server has no such vault. Choose the vault again."},
+		{sessiondomain.ErrRateLimited, server.CodeUnavailable, "The sync server is busy. Try again in a minute."},
+		{vaultlink.ErrNoVault, server.CodeNotFound, "The sync server has no such vault. Choose the vault again."},
 		{vaultlink.ErrNoVaults, server.CodeFailedPrecondition, "There is no vault with a folder to sync. Add a vault, or restore the folder of one."},
 	}
 }

@@ -6,7 +6,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
@@ -27,11 +27,11 @@ func getBaseline(stat domain.FileStat, isListed bool) *domain.FileStat {
 	return &stat
 }
 
-func (r *run) applyDeletion(ctx context.Context, stored *syncv1.StoredRevision, record transfer.FileRecord, isKnown bool) error {
-	version := stored.GetRevision().GetFileVersion()
+func (r *run) applyDeletion(ctx context.Context, stored *note.StoredRevision, record transfer.FileRecord, isKnown bool) error {
+	version := stored.Revision.FileVersion
 	if !isKnown {
-		if version > r.link.GetFloor(stored.GetRevision().GetFileId()) {
-			r.link.AddRetired(vaultlink.CreateRetiredFile(stored.GetRevision().GetFileId(), version, r.deps.Clock.Now()))
+		if version > r.link.GetFloor(stored.Revision.FileID) {
+			r.link.AddRetired(vaultlink.CreateRetiredFile(stored.Revision.FileID, version, r.deps.Clock.Now()))
 		}
 		return nil
 	}
@@ -44,10 +44,10 @@ func (r *run) applyDeletion(ctx context.Context, stored *syncv1.StoredRevision, 
 		r.removeRecord(record.FileID)
 		r.link.AddRetired(vaultlink.CreateRetiredFile(record.FileID, version, r.deps.Clock.Now()))
 	case hash != record.BaseHash:
-		record.HeadRev, record.Version = stored.GetRevId(), version
+		record.HeadRev, record.Version = stored.ID, version
 		r.setRecord(record)
 	default:
-		return r.queueRemoval(removal{record: record, stat: stat, revID: stored.GetRevId(), version: version, isListed: isListed}, stored.GetSeq())
+		return r.queueRemoval(removal{record: record, stat: stat, revID: stored.ID, version: version, isListed: isListed}, stored.Seq)
 	}
 	return nil
 }

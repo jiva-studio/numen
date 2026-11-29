@@ -1,6 +1,10 @@
 package share
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+	"time"
+)
 
 var (
 	// ErrNotConnected means the vault is not synced.
@@ -38,6 +42,8 @@ var (
 var (
 	// ErrUnknownReader means the folder has no reader with the fingerprint.
 	ErrUnknownReader = errors.New("this person does not read the folder")
+	// ErrNoShare means the server returned no share for this account.
+	ErrNoShare = errors.New("the sync server has no such share")
 	// ErrUnknownShare means the server has no such share for this account.
 	ErrUnknownShare = errors.New("this share does not exist or is not meant for you")
 	// ErrLogBusy means other devices of the owner changed the share log first, every time.
@@ -71,3 +77,31 @@ var (
 	// ErrNotReceived means the vault is not a folder another person shares with this account.
 	ErrNotReceived = errors.New("this folder is not shared with you")
 )
+
+// EndedError names the log entry at which a share ended.
+type EndedError struct {
+	Version uint64
+	Cause   error
+}
+
+func (e EndedError) Error() string {
+	if e.Cause != nil {
+		return e.Cause.Error()
+	}
+	return fmt.Sprintf("the share ended at version %d", e.Version)
+}
+func (e EndedError) Unwrap() error { return e.Cause }
+
+// RateLimitedError reports the wait before another share download.
+type RateLimitedError struct {
+	RetryAfter time.Duration
+	Cause      error
+}
+
+func (e RateLimitedError) Error() string {
+	if e.Cause != nil {
+		return e.Cause.Error()
+	}
+	return fmt.Sprintf("the share is rate limited for %s", e.RetryAfter)
+}
+func (e RateLimitedError) Unwrap() error { return e.Cause }

@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 )
 
 // Relay carries the sealed messages of a device link or invitation.
@@ -47,22 +48,14 @@ func (r *Relay) CloseChannel(ctx context.Context, channelID []byte) error {
 	return getRelayError(r.client.CloseChannel(ctx, channelID))
 }
 
-type relayError struct {
-	error
-	kind error
-}
-
-func (e relayError) Is(target error) bool { return target == e.kind }
-func (e relayError) Unwrap() error        { return e.error }
-
 func getRelayError(err error) error {
 	switch {
 	case errors.Is(err, syncprotocol.ErrChannelGone):
-		return relayError{error: err, kind: relay.ErrChannelGone}
+		return classifiedError{error: err, kind: relay.ErrChannelGone}
 	case errors.Is(err, syncprotocol.ErrLinkBusy):
-		return relayError{error: err, kind: relay.ErrLinkBusy}
+		return classifiedError{error: err, kind: relay.ErrLinkBusy}
 	default:
-		return err
+		return classifyError(err)
 	}
 }
 
@@ -70,4 +63,6 @@ func getRelayError(err error) error {
 func IsSameAddress(a, b string) bool { return syncprotocol.IsSameAddress(a, b) }
 
 // IsUnreachable reports whether the transport could not reach the sync server.
-func IsUnreachable(err error) bool { return errors.Is(err, syncprotocol.ErrUnreachable) }
+func IsUnreachable(err error) bool {
+	return errors.Is(err, session.ErrUnreachable) || errors.Is(err, syncprotocol.ErrUnreachable)
+}

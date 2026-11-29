@@ -75,7 +75,7 @@ func (Cipher) GetBlobOffsets(header []byte, nextChunk uint64) (int64, int64, boo
 	if err != nil {
 		chunkLog2 = 0
 	}
-	return blobcipher.GetChunkOffset(chunkLog2, nextChunk), int64(nextChunk)<<chunkLog2 - lengthPrefixSize, true
+	return blobcipher.GetChunkOffset(chunkLog2, nextChunk), getPlainOffset(chunkLog2, nextChunk), true
 }
 
 type plainBlob struct{ *blobcipher.PlainReader }
@@ -110,4 +110,17 @@ func mapError(err error) error {
 	default:
 		return err
 	}
+}
+
+// GetReceivedBytes reads the completed payload size from a valid stored header.
+func GetReceivedBytes(header []byte, nextChunk uint64) int64 {
+	parsed, err := blobcipher.ParseHeader(header)
+	if err != nil || nextChunk == 0 {
+		return 0
+	}
+	return getPlainOffset(parsed.ChunkLog2, nextChunk)
+}
+
+func getPlainOffset(chunkLog2 uint8, nextChunk uint64) int64 {
+	return int64(nextChunk)<<chunkLog2 - lengthPrefixSize
 }

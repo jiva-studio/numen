@@ -10,6 +10,7 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -152,7 +153,7 @@ func TestRecoverVault_SkipsRevisionWithBadSignature(t *testing.T) {
 		t.Fatal(err)
 	}
 	forged := p.a.RestoreDeps()
-	forged.Revisions = synctest.ForgedSignatures{Revisions: forged.Revisions}
+	forged.Revisions = cloud.NewRevisions(synctest.ForgedSignatures{Revisions: p.a.Cloud})
 
 	if err := usecase.NewRecoverVault(forged).Execute(t.Context(), source); err != nil {
 		t.Fatal(err)
@@ -329,7 +330,7 @@ func TestRecoverVault_RefusesAnEpochIdThatTheSignedAnnouncementDoesNotName(t *te
 	p.a.Connect(t, source)
 	p.own.CreateRestoreEpoch(t)
 	claimed := p.a.RestoreDeps()
-	claimed.Revisions = synctest.EpochClaim{Revisions: claimed.Revisions, ID: bytes.Repeat([]byte{0xAB}, 16)}
+	claimed.Revisions = cloud.NewRevisions(synctest.EpochClaim{Revisions: p.a.Cloud, ID: bytes.Repeat([]byte{0xAB}, 16)})
 
 	err := usecase.NewRecoverVault(claimed).Execute(t.Context(), source)
 

@@ -9,8 +9,6 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
@@ -58,7 +56,7 @@ func (u *CreateShare) create(ctx context.Context, id domain.VaultID, remote []by
 	keys := domainshare.Keys{}.Add(0, [32]byte(key))
 	body := domainshare.OwnerBody{Folder: folder, Keys: keys, Readers: nil}
 	entry, err := u.sign(ctx, id, shareID, 1, [32]byte{}, draft{
-		kind: syncv1.ShareLogKind_SHARE_LOG_KIND_CREATE, subject: nil, vaultID: remote, epoch: 0, body: body, seals: nil, previous: nil,
+		kind: domainshare.LogCreate, subject: nil, vaultID: remote, epoch: 0, body: body, seals: nil, previous: nil,
 	})
 	if err != nil {
 		return domainshare.Root{}, err
@@ -71,7 +69,7 @@ func (u *CreateShare) create(ctx context.Context, id domain.VaultID, remote []by
 	}
 	return domainshare.Root{
 		ID: shareID, VaultID: remote, Folder: folder, Epoch: 0, Keys: keys, Readers: nil, Version: 1,
-		HeadID: syncprotocol.GetShareLogEntryID(entry), IsClosed: false, Phase: domainshare.PhaseCreated,
+		HeadID: u.deps.ShareFormat.GetEntryID(entry), IsClosed: false, Phase: domainshare.PhaseCreated,
 	}, nil
 }
 
@@ -112,7 +110,7 @@ func (r *rewrap) run(ctx context.Context, id domain.VaultID, root domainshare.Ro
 	if err != nil {
 		return err
 	}
-	var revisions []*syncv1.Revision
+	var revisions []*note.Revision
 	for _, head := range heads {
 		revision, err := r.build(head)
 		if err != nil {
@@ -158,28 +156,31 @@ func (r *rewrap) open(ctx context.Context, id domain.VaultID, root domainshare.R
 	return nil
 }
 
-func (r *rewrap) readHeads(ctx context.Context) ([]*syncv1.StoredRevision, error) {
-	var heads []*syncv1.StoredRevision
+func (r *rewrap) readHeads(ctx context.Context) ([]*note.StoredRevision, error) {
+	var heads []*note.StoredRevision
 	var since uint64
 	for pages := 1; ; pages++ {
-		page, err := r.deps.Revisions.GetChanges(ctx, r.remote, since, 0)
+		page, err := r.deps.Revisions.GetPage(ctx, r.remote, since, 0)
 		if err != nil {
 			return nil, err
 		}
-		heads = append(heads, page.GetChanges()...)
-		if !page.GetHasMore() {
+		heads = append(heads, page.Changes...)
+		if !page.HasMore {
 			return heads, nil
 		}
-		if err := syncprotocol.CheckPage(pages, since, page.GetNextSeq(), page.GetHasMore()); err != nil {
+		if err := r.deps.RevisionFormat.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
 			return nil, err
 		}
-		since = page.GetNextSeq()
+		since = page.NextSeq
 	}
 }
 
-func (r *rewrap) build(head *syncv1.StoredRevision) (*syncv1.Revision, error) {
-	rev := head.GetRevision()
-	if rev == nil || rev.GetDeleted() || len(rev.GetShareRootId()) > 0 || !r.isVerified(head) {
+func (r *rewrap) build(head *note.StoredRevision) (*note.Revision, error) {
+	if head == nil {
+		return nil, nil
+	}
+	rev := head.Revision
+	if rev == nil || rev.IsDeleted || len(rev.ShareRootID) > 0 || !r.isVerified(head) {
 		return nil, nil
 	}
 	meta, isOpen := r.openMeta(rev)
@@ -191,66 +192,66 @@ func (r *rewrap) build(head *syncv1.StoredRevision) (*syncv1.Revision, error) {
 		return nil, nil
 	}
 	meta.Path = relative
-	sealed, err := domainshare.SealMeta(r.deps.Random, r.shareKey, r.root.ID, rev.GetFileId(), r.root.Epoch, meta)
+	sealed, err := domainshare.SealMeta(r.deps.Random, r.shareKey, r.root.ID, rev.FileID, r.root.Epoch, meta)
 	if err != nil {
 		return nil, err
 	}
-	next := &syncv1.Revision{
-		VaultId: rev.GetVaultId(), FileId: rev.GetFileId(), ParentRev: head.GetRevId(), BlobId: rev.GetBlobId(), BlobHash: rev.GetBlobHash(),
-		BlobSize: rev.GetBlobSize(), EncMeta: sealed, PathHash: rev.GetPathHash(), ShareRootId: r.root.ID, Epoch: r.root.Epoch,
-		AuthorDeviceSignKey: r.author, FileVersion: head.GetRevision().GetFileVersion() + 1,
+	next := &note.Revision{
+		VaultID: rev.VaultID, FileID: rev.FileID, ParentID: head.ID, BlobID: rev.BlobID, BlobHash: rev.BlobHash,
+		BlobSize: rev.BlobSize, EncryptedMeta: sealed, PathHash: rev.PathHash, ShareRootID: r.root.ID, Epoch: r.root.Epoch,
+		AuthorKey: r.author, FileVersion: head.Revision.FileVersion + 1, IsDeleted: false, Signature: nil,
 	}
 	return next, nil
 }
 
-func (r *rewrap) openMeta(rev *syncv1.Revision) (note.Meta, bool) {
-	at := slices.IndexFunc(r.vaultKeys, func(one vaultlink.VaultKey) bool { return one.Epoch == rev.GetEpoch() && len(one.Key) == 32 })
+func (r *rewrap) openMeta(rev *note.Revision) (note.Meta, bool) {
+	at := slices.IndexFunc(r.vaultKeys, func(one vaultlink.VaultKey) bool { return one.Epoch == rev.Epoch && len(one.Key) == 32 })
 	if at < 0 {
 		return note.Meta{}, false
 	}
-	meta, err := note.OpenMeta([32]byte(r.vaultKeys[at].Key), rev.GetVaultId(), rev.GetFileId(), rev.GetEncMeta())
+	meta, err := note.OpenMeta([32]byte(r.vaultKeys[at].Key), rev.VaultID, rev.FileID, rev.EncryptedMeta)
 	return meta, err == nil
 }
 
-func (r *rewrap) isVerified(head *syncv1.StoredRevision) bool {
-	return note.CheckRevision(head, r.remote, r.authors.IsTrusted) == nil
+func (r *rewrap) isVerified(head *note.StoredRevision) bool {
+	return note.CheckStoredRevision(head, r.remote, r.authors.IsTrusted, r.deps.RevisionFormat) == nil
 }
 
-func (r *rewrap) commit(ctx context.Context, batch []*syncv1.Revision) error {
+func (r *rewrap) commit(ctx context.Context, batch []*note.Revision) error {
 	for range maxTries {
 		for _, revision := range batch {
-			signature, err := r.deps.Identity.SignAsDevice(ctx, syncprotocol.GetRevisionMessage(revision))
+			signature, err := r.deps.Identity.SignAsDevice(ctx, r.deps.RevisionFormat.GetRevisionMessage(revision))
 			if err != nil {
 				return err
 			}
 			revision.Signature = signature
 		}
-		response, err := r.deps.Revisions.CommitRevisions(ctx, r.remote, batch)
+		response, err := r.deps.Revisions.Commit(ctx, r.remote, batch)
 		if err != nil {
 			return err
 		}
-		if response.GetCommitted() {
+		if response.IsCommitted {
 			return nil
 		}
-		if batch, err = r.resolve(batch, response.GetConflicts()); err != nil || len(batch) == 0 {
+		if batch, err = r.resolve(batch, response.Conflicts); err != nil || len(batch) == 0 {
 			return err
 		}
 	}
 	return domainshare.ErrLogBusy
 }
 
-func (r *rewrap) resolve(batch []*syncv1.Revision, conflicts []*syncv1.Conflict) ([]*syncv1.Revision, error) {
-	var next []*syncv1.Revision
+func (r *rewrap) resolve(batch []*note.Revision, conflicts []note.RevisionConflict) ([]*note.Revision, error) {
+	var next []*note.Revision
 	for _, revision := range batch {
-		at := findConflict(conflicts, revision.GetFileId())
+		at := findConflict(conflicts, revision.FileID)
 		if at == nil {
 			next = append(next, revision)
 			continue
 		}
-		if at.GetKind() != syncv1.ConflictKind_CONFLICT_KIND_PARENT_MISMATCH {
-			return nil, fmt.Errorf("%w: %v", errUnknownKind, at.GetKind())
+		if at.Kind != note.ConflictParentMismatch {
+			return nil, fmt.Errorf("%w: %v", errUnknownKind, at.Kind)
 		}
-		rebuilt, err := r.build(at.GetHead())
+		rebuilt, err := r.build(at.Head)
 		if err != nil {
 			return nil, err
 		}
@@ -261,10 +262,10 @@ func (r *rewrap) resolve(batch []*syncv1.Revision, conflicts []*syncv1.Conflict)
 	return next, nil
 }
 
-func findConflict(conflicts []*syncv1.Conflict, fileID []byte) *syncv1.Conflict {
-	for _, conflict := range conflicts {
-		if bytes.Equal(conflict.GetFileId(), fileID) {
-			return conflict
+func findConflict(conflicts []note.RevisionConflict, fileID []byte) *note.RevisionConflict {
+	for i := range conflicts {
+		if bytes.Equal(conflicts[i].FileID, fileID) {
+			return &conflicts[i]
 		}
 	}
 	return nil

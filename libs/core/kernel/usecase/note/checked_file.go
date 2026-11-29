@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	pathpkg "path"
+	"slices"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -14,18 +16,13 @@ import (
 )
 
 func countMatchingFiles(
-	ctx context.Context, readers vaultport.VaultReaders, v domain.Vault, path string, baseline *domain.FileStat,
+	ctx context.Context, reader vaultport.VaultReader, path string, baseline *domain.FileStat,
 ) (int, error) {
-	reader, err := readers.Open(v)
-	if err != nil {
-		return 0, err
+	if baseline == nil {
+		return countFiles(ctx, reader, path, true)
 	}
-	count, err := countFiles(ctx, reader, path)
-	if err != nil {
+	if _, err := reader.StatFile(ctx, path); err != nil {
 		return 0, err
-	}
-	if count != 1 || baseline == nil {
-		return count, nil
 	}
 	hash, err := hashFile(ctx, reader, path)
 	if errors.Is(err, edit.ErrNotExist) {
@@ -37,18 +34,24 @@ func countMatchingFiles(
 	if hash != baseline.Hash {
 		return 0, fmt.Errorf("%s changed since it was read: %w", path, edit.ErrStale)
 	}
-	return count, nil
+	return 1, nil
 }
 
-func countFiles(ctx context.Context, reader vaultport.VaultReader, path string) (int, error) {
-	if _, err := reader.StatFile(ctx, path); err == nil {
+func countFiles(ctx context.Context, reader vaultport.VaultReader, path string, canCountFolder bool) (int, error) {
+	_, statErr := reader.StatFile(ctx, path)
+	if statErr == nil {
 		return 1, nil
-	} else if !errors.Is(err, edit.ErrNotExist) {
-		return 0, err
+	}
+	if !errors.Is(statErr, edit.ErrNotExist) && !(canCountFolder && errors.Is(statErr, edit.ErrNotANote)) {
+		return 0, statErr
+	}
+	prefix := path + "/"
+	if errors.Is(statErr, edit.ErrNotANote) {
+		prefix = pathpkg.Clean(path) + "/"
 	}
 	count := 0
 	err := reader.WalkFiles(ctx, func(stat domain.FileStat) error {
-		if strings.HasPrefix(stat.Path, path+"/") {
+		if strings.HasPrefix(stat.Path, prefix) {
 			count++
 		}
 		return nil
@@ -56,10 +59,38 @@ func countFiles(ctx context.Context, reader vaultport.VaultReader, path string) 
 	if err != nil {
 		return 0, err
 	}
-	if count == 0 {
+	if count > 0 {
+		return count, nil
+	}
+	if errors.Is(statErr, edit.ErrNotExist) {
 		return 0, fmt.Errorf("%s: %w", path, edit.ErrNotExist)
 	}
-	return count, nil
+	return 0, checkEmptyFolder(ctx, reader, path, statErr)
+}
+
+func checkEmptyFolder(ctx context.Context, reader vaultport.VaultReader, path string, statErr error) error {
+	_, err := reader.List(ctx, path)
+	if errors.Is(err, edit.ErrNotExist) {
+		return statErr
+	}
+	if err != nil {
+		return err
+	}
+
+	folder := pathpkg.Clean(path)
+	for folder != "" {
+		dir, name := pathpkg.Split(folder)
+		dir = strings.TrimSuffix(dir, "/")
+		entries, err := reader.List(ctx, dir)
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(entries, func(entry domain.Entry) bool { return entry.IsFolder && entry.Name == name }) {
+			return statErr
+		}
+		folder = dir
+	}
+	return nil
 }
 
 func hashFile(ctx context.Context, reader vaultport.VaultReader, path string) (_ string, err error) {
@@ -79,8 +110,8 @@ type fileMove interface {
 	moveAlias(ctx context.Context, v domain.Vault, from, to, hash string) (int, error)
 }
 
-// MoveCheckedFile moves a file, or a folder with everything under it, once the file matches the baseline the caller
-// read, and counts the files that moved.
+// MoveCheckedFile moves a file that matches its baseline. A nil baseline accepts
+// a file or folder and counts the files moved.
 type MoveCheckedFile struct {
 	move    fileMove
 	readers vaultport.VaultReaders
@@ -91,14 +122,21 @@ func NewMoveChecked(move fileMove, readers vaultport.VaultReaders) MoveCheckedFi
 }
 
 // Execute returns edit.ErrStale for a file that changed since the baseline, and edit.ErrNotExist for a path with
-// no file.
+// no file or folder.
 func (u MoveCheckedFile) Execute(ctx context.Context, v domain.Vault, from, to string, baseline *domain.FileStat) (int, error) {
 	if isDestinationBaseline(from, to, baseline) {
 		return u.move.moveAlias(ctx, v, from, to, baseline.Hash)
 	}
-	count, err := countMatchingFiles(ctx, u.readers, v, from, baseline)
+	reader, err := u.readers.Open(v)
 	if err != nil {
 		return 0, err
+	}
+	count, err := countMatchingFiles(ctx, reader, from, baseline)
+	if err != nil {
+		return 0, err
+	}
+	if baseline == nil {
+		from = pathpkg.Clean(from)
 	}
 	_, _, err = u.move.Execute(ctx, v, from, to)
 	if errors.Is(err, edit.ErrNoNote) {
@@ -133,8 +171,11 @@ func NewRemoveChecked(remove RemoveFile, readers vaultport.VaultReaders) RemoveC
 func (u RemoveCheckedFile) Execute(ctx context.Context, v domain.Vault, path string, baseline *domain.FileStat) (int, error) {
 	count := 1
 	if baseline == nil {
-		var err error
-		count, err = countMatchingFiles(ctx, u.readers, v, path, nil)
+		reader, err := u.readers.Open(v)
+		if err != nil {
+			return 0, err
+		}
+		count, err = countFiles(ctx, reader, path, false)
 		if err != nil {
 			return 0, err
 		}

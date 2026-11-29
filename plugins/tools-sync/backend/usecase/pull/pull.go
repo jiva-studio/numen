@@ -8,8 +8,6 @@ import (
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -46,8 +44,10 @@ type Guard interface {
 
 // Deps are what the use case needs.
 type Deps struct {
-	Revisions ports.Revisions
-	Blobs     ports.BlobDownloader
+	Revisions ports.RevisionReader
+	Format    note.RevisionFormat
+	Opener    ports.BlobOpener
+	Blobs     ports.BlobReader
 	Crypto    ports.Crypto
 	Host      ports.Host
 	State     State
@@ -121,36 +121,36 @@ func (r *run) execute(ctx context.Context) error {
 		if r.result.Verdict != restore.Same {
 			return nil
 		}
-		if page.GetReset_() {
+		if page.IsReset {
 			return r.reconcile(ctx)
 		}
 		if err := r.takePage(ctx, page); err != nil {
 			return err
 		}
-		if !page.GetHasMore() {
+		if !page.HasMore {
 			return r.finish(ctx)
 		}
-		if err := syncprotocol.CheckPage(pages, since, page.GetNextSeq(), page.GetHasMore()); err != nil {
+		if err := r.deps.Format.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
 			return err
 		}
-		since = page.GetNextSeq()
+		since = page.NextSeq
 	}
 }
 
-func (r *run) fetchPage(ctx context.Context, since uint64) (*syncv1.GetChangesResponse, error) {
-	page, err := r.deps.Revisions.GetChanges(ctx, r.remote, since, 0)
+func (r *run) fetchPage(ctx context.Context, since uint64) (note.RevisionPage, error) {
+	page, err := r.deps.Revisions.GetPage(ctx, r.remote, since, 0)
 	if err != nil {
-		return nil, err
+		return note.RevisionPage{}, err
 	}
-	r.result.EpochID = page.GetRestoreEpochId()
+	r.result.EpochID = page.RestoreEpochID
 	r.result.Verdict = restore.GetVerdict(
 		restore.Memory{EpochID: r.link.RestoreEpochID, Cursor: r.link.ServerSeq, HighSeq: r.link.HighSeq, PinnedKey: nil},
-		restore.Look{EpochID: r.result.EpochID, HeadSeq: page.GetHeadSeq(), SignKey: nil},
+		restore.Look{EpochID: r.result.EpochID, HeadSeq: page.HeadSeq, SignKey: nil},
 	)
 	if r.result.Verdict != restore.Same {
 		return page, nil
 	}
-	return page, r.raiseHighSeq(ctx, page.GetHeadSeq())
+	return page, r.raiseHighSeq(ctx, page.HeadSeq)
 }
 
 func (r *run) raiseHighSeq(ctx context.Context, head uint64) error {
@@ -164,11 +164,11 @@ func (r *run) raiseHighSeq(ctx context.Context, head uint64) error {
 	})
 }
 
-func (r *run) takePage(ctx context.Context, page *syncv1.GetChangesResponse) error {
-	if err := r.applyPage(ctx, page.GetChanges()); err != nil {
+func (r *run) takePage(ctx context.Context, page note.RevisionPage) error {
+	if err := r.applyPage(ctx, page.Changes); err != nil {
 		return err
 	}
-	r.next = page.GetNextSeq()
+	r.next = page.NextSeq
 	return r.save(ctx)
 }
 

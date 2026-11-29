@@ -5,17 +5,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 )
 
 // limitedShares is the share service of a server that limits the downloads of the share.
-type limitedShares struct{ ports.Shares }
+type limitedShares struct{ ports.ShareReader }
 
-func (limitedShares) GetShareBlobUrls(_ context.Context, _ []byte, _ [][]byte) ([]*syncv1.BlobDownload, error) {
-	return nil, syncprotocol.RateLimitedError{RetryAfter: time.Minute}
+func (limitedShares) GetShareBlob(_ context.Context, _, _ []byte) ([]byte, error) {
+	return nil, share.RateLimitedError{RetryAfter: time.Minute}
 }
 
 func TestPullShare_StopsOnDownloadLimitAndPullsNoteOnNextPass(t *testing.T) {
@@ -26,7 +25,7 @@ func TestPullShare_StopsOnDownloadLimitAndPullsNoteOnNextPass(t *testing.T) {
 	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
 	w.syncOwner(t)
 	limited := w.reader.ReceiveDeps()
-	limited.Shares = limitedShares{Shares: limited.Shares}
+	limited.Shares = limitedShares{ShareReader: limited.Shares}
 
 	result, err := receive.NewPullShare(limited).Execute(t.Context(), received.VaultID)
 

@@ -110,13 +110,13 @@ func TestSyncVault_ThePushOfManyNotesCommitsThemInBoundedBatches(t *testing.T) {
 }
 
 type commitProbe struct {
-	ports.RevisionWriter
+	ports.RevisionHistory
 	onCommit func()
 }
 
 func (p *commitProbe) Commit(ctx context.Context, vaultID []byte, revisions []*note.Revision) (note.CommitResult, error) {
 	p.onCommit()
-	return p.RevisionWriter.Commit(ctx, vaultID, revisions)
+	return p.RevisionHistory.Commit(ctx, vaultID, revisions)
 }
 
 func TestSyncVault_ThePushReadsOnlyTheNotesOfOneBatchBeforeItCommitsThem(t *testing.T) {
@@ -126,7 +126,7 @@ func TestSyncVault_ThePushReadsOnlyTheNotesOfOneBatchBeforeItCommitsThem(t *test
 	p.a.Clock.Advance(time.Minute)
 	deps := p.a.WireDeps()
 	readAtFirstCommit := -1
-	deps.RevisionWriter = &commitProbe{RevisionWriter: deps.RevisionWriter, onCommit: func() {
+	deps.Revisions = &commitProbe{RevisionHistory: deps.Revisions, onCommit: func() {
 		if readAtFirstCommit < 0 {
 			readAtFirstCommit = spy.GetReadCalls()
 		}

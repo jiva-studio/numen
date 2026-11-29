@@ -9,9 +9,7 @@ import (
 	"io"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
@@ -35,15 +33,17 @@ var (
 
 // Deps are what the use cases of sharing need.
 type Deps struct {
-	Shares    ports.Shares
-	Revisions ports.Revisions
-	Chain     ports.Chain
-	Crypto    ports.Crypto
-	Identity  ports.Identity
-	Links     ports.Links
-	States    ports.ShareStates
-	Clock     ports.Clock
-	Random    io.Reader
+	Shares         ports.ShareOwner
+	ShareFormat    domainshare.LogFormat
+	RevisionFormat note.RevisionFormat
+	Revisions      ports.RevisionHistory
+	Chain          ports.Chain
+	Crypto         ports.Crypto
+	Identity       ports.Identity
+	Links          ports.Links
+	States         ports.ShareStates
+	Clock          ports.Clock
+	Random         io.Reader
 }
 
 type base struct{ deps Deps }
@@ -101,7 +101,7 @@ func (u *ReadShares) Execute(ctx context.Context, id domain.VaultID) ([]domainsh
 	if err != nil {
 		return nil, err
 	}
-	summaries, err := u.deps.Shares.ListShares(ctx)
+	summaries, err := u.deps.Shares.ListOwnedShares(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +115,7 @@ func (u *ReadShares) Execute(ctx context.Context, id domain.VaultID) ([]domainsh
 	}
 	var roots []domainshare.Root
 	for _, summary := range summaries {
-		if !bytes.Equal(summary.GetVaultId(), remote) {
+		if !bytes.Equal(summary.VaultID, remote) {
 			continue
 		}
 		root, err := u.readRoot(ctx, summary, own.Chain)
@@ -137,12 +137,12 @@ func getPhase(states []domainshare.Progress, id []byte) domainshare.Phase {
 	return domainshare.PhaseActive
 }
 
-func (u *ReadShares) readRoot(ctx context.Context, summary *syncv1.ShareSummary, ownChain []byte) (domainshare.Root, error) {
+func (u *ReadShares) readRoot(ctx context.Context, summary domainshare.Summary, ownChain []byte) (domainshare.Root, error) {
 	since := uint64(0)
-	if summary.GetHeadVersion() > 1 {
-		since = summary.GetHeadVersion() - 1
+	if summary.HeadVersion > 1 {
+		since = summary.HeadVersion - 1
 	}
-	entries, chain, err := u.deps.Shares.GetShareLog(ctx, summary.GetShareRootId(), since)
+	entries, chain, err := u.deps.Shares.GetLog(ctx, summary.ShareRootID, since)
 	if err != nil {
 		return domainshare.Root{}, err
 	}
@@ -154,28 +154,28 @@ func (u *ReadShares) readRoot(ctx context.Context, summary *syncv1.ShareSummary,
 	if err != nil {
 		return domainshare.Root{}, err
 	}
-	if err := checkHead(entry, summary.GetShareRootId(), authors); err != nil {
+	if err := u.checkHead(entry, summary.ShareRootID, authors); err != nil {
 		return domainshare.Root{}, err
 	}
-	plain, err := u.deps.Crypto.OpenData(ctx, domainshare.GetOwnerBodyContext(entry.GetShareRootId(), entry.GetVersion()), entry.GetEncOwnerBody())
+	plain, err := u.deps.Crypto.OpenData(ctx, domainshare.GetOwnerBodyContext(entry.ShareRootID, entry.Version), entry.OwnerBody)
 	if err != nil {
-		return domainshare.Root{}, fmt.Errorf("open the owner body of share entry %d: %w", entry.GetVersion(), err)
+		return domainshare.Root{}, fmt.Errorf("open the owner body of share entry %d: %w", entry.Version, err)
 	}
 	body, err := domainshare.ParseOwnerBody(plain)
 	if err != nil {
 		return domainshare.Root{}, err
 	}
 	return domainshare.Root{
-		ID: entry.GetShareRootId(), VaultID: summary.GetVaultId(), Folder: domainshare.NormalizeFolder(body.Folder), Epoch: entry.GetEpoch(),
-		Keys: body.Keys, Readers: body.Readers, Version: entry.GetVersion(), HeadID: syncprotocol.GetShareLogEntryID(entry),
-		IsClosed: summary.GetIsClosed() || entry.GetKind() == syncv1.ShareLogKind_SHARE_LOG_KIND_CLOSE, Phase: domainshare.PhaseActive,
+		ID: entry.ShareRootID, VaultID: summary.VaultID, Folder: domainshare.NormalizeFolder(body.Folder), Epoch: entry.Epoch,
+		Keys: body.Keys, Readers: body.Readers, Version: entry.Version, HeadID: u.deps.ShareFormat.GetEntryID(entry),
+		IsClosed: summary.IsClosed || entry.Kind == domainshare.LogClose, Phase: domainshare.PhaseActive,
 	}, nil
 }
 
-func checkHead(entry *syncv1.ShareLogEntry, id []byte, authors trust.Authors) error {
-	if syncprotocol.CheckShareLogEntry(entry) != nil || !bytes.Equal(entry.GetShareRootId(), id) || len(entry.GetSignature()) != 64 ||
-		!authors.IsTrusted(entry.GetAuthorDeviceSignKey()) ||
-		!identity.VerifyForPlugin(entry.GetAuthorDeviceSignKey(), syncprotocol.SignInPluginID, syncprotocol.GetShareLogEntryMessage(entry), [64]byte(entry.GetSignature())) {
+func (u *ReadShares) checkHead(entry *domainshare.LogEntry, id []byte, authors trust.Authors) error {
+	if u.deps.ShareFormat.CheckEntry(entry) != nil || !bytes.Equal(entry.ShareRootID, id) || len(entry.Signature) != 64 ||
+		!authors.IsTrusted(entry.AuthorKey) ||
+		!u.deps.ShareFormat.VerifySignature(entry.AuthorKey, entry.Signature, u.deps.ShareFormat.GetEntryMessage(entry)) {
 		return errBadHead
 	}
 	return nil
@@ -198,16 +198,16 @@ func (b base) getRoot(ctx context.Context, at ref) (domainshare.Root, error) {
 
 // draft is an entry of the share log before its place in the log, its bodies and its signature are set.
 type draft struct {
-	kind     syncv1.ShareLogKind
+	kind     domainshare.LogKind
 	subject  []byte
 	vaultID  []byte
 	epoch    uint32
 	body     domainshare.OwnerBody
-	seals    []*syncv1.ShareSeal
+	seals    []*domainshare.ReaderSeal
 	previous []byte
 }
 
-func (b base) sign(ctx context.Context, vault domain.VaultID, id []byte, version uint64, prev [32]byte, d draft) (*syncv1.ShareLogEntry, error) {
+func (b base) sign(ctx context.Context, vault domain.VaultID, id []byte, version uint64, prev [32]byte, d draft) (*domainshare.LogEntry, error) {
 	key, isKnown := d.body.Keys.Get(d.epoch)
 	if !isKnown {
 		return nil, errNoKey
@@ -232,28 +232,29 @@ func (b base) sign(ctx context.Context, vault domain.VaultID, id []byte, version
 	if err != nil {
 		return nil, err
 	}
-	entry := &syncv1.ShareLogEntry{
-		ShareRootId: id, Version: version, Kind: d.kind, VaultId: d.vaultID, Epoch: d.epoch, SubjectRootSignKey: d.subject,
-		EncOwnerBody: sealedOwner, EncShareBody: sealedShare, Seals: d.seals, PrevKeySeal: d.previous, AuthorDeviceSignKey: author.DeviceSignKey,
+	entry := &domainshare.LogEntry{
+		ShareRootID: id, Version: version, Kind: d.kind, VaultID: d.vaultID, Epoch: d.epoch, SubjectKey: d.subject,
+		OwnerBody: sealedOwner, ShareBody: sealedShare, Seals: d.seals, PrevKeySeal: d.previous, AuthorKey: author.DeviceSignKey,
+		PrevHash: nil, Signature: nil,
 	}
 	if version > 1 {
 		entry.PrevHash = prev[:]
 	}
-	if entry.Signature, err = b.deps.Identity.SignAsDevice(ctx, syncprotocol.GetShareLogEntryMessage(entry)); err != nil {
+	if entry.Signature, err = b.deps.Identity.SignAsDevice(ctx, b.deps.ShareFormat.GetEntryMessage(entry)); err != nil {
 		return nil, err
 	}
 	return entry, nil
 }
 
-func (b base) appendEntry(ctx context.Context, entry *syncv1.ShareLogEntry) error {
-	response, err := b.deps.Shares.AppendShareLogEntry(ctx, entry)
-	if errors.Is(err, syncprotocol.ErrReaderRefused) {
+func (b base) appendEntry(ctx context.Context, entry *domainshare.LogEntry) error {
+	isCommitted, err := b.deps.Shares.AppendLogEntry(ctx, entry)
+	if errors.Is(err, domainshare.ErrReaderNotAdded) {
 		return domainshare.ErrReaderNotAdded
 	}
 	if err != nil {
 		return err
 	}
-	if !response.GetCommitted() {
+	if !isCommitted {
 		return errMoved
 	}
 	return nil

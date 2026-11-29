@@ -9,9 +9,10 @@ import (
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -36,20 +37,22 @@ type Remover interface {
 
 // Deps are what the use cases need. Address is the address of the server, the name its key is pinned under.
 type Deps struct {
-	Address   string
-	Epochs    ports.Epochs
-	Mirror    ports.Mirror
-	Catalog   ports.Catalog
-	Chain     ports.Chain
-	Identity  ports.Identity
-	Revisions ports.Revisions
-	Blobs     ports.BlobDownloader
-	Crypto    ports.Crypto
-	Host      ports.Host
-	State     State
-	Commit    Committer
-	Remove    Remover
-	Clock     ports.Clock
+	Address        string
+	Epochs         ports.Epochs
+	Mirror         ports.Mirror
+	Catalog        ports.CatalogReplay
+	CatalogFormat  vaultlink.JournalFormat
+	Chain          ports.Chain
+	Identity       ports.Identity
+	Revisions      ports.RevisionReader
+	RevisionFormat note.RevisionFormat
+	Blobs          ports.BlobLocations
+	Crypto         ports.Crypto
+	Host           ports.Host
+	State          State
+	Commit         Committer
+	Remove         Remover
+	Clock          ports.Clock
 }
 
 // State is the link and the records of a vault.
@@ -67,11 +70,11 @@ func NewRecoverAccount(deps Deps) *RecoverAccount { return &RecoverAccount{deps:
 // Execute returns ErrEpochUntrusted for a missing announcement of a server that holds catalog entries, a forged or an expired one and ErrDiverged for a log that differs from
 // the copy, and sends nothing in either case.
 func (u *RecoverAccount) Execute(ctx context.Context) error {
-	epoch, _, err := u.deps.Epochs.GetRestoreEpoch(ctx)
+	id, err := u.deps.Epochs.GetRestoreID(ctx)
 	if err != nil {
 		return err
 	}
-	if epoch == nil {
+	if id == nil {
 		if err := u.requireEmptyCatalog(ctx); err != nil {
 			return err
 		}
@@ -83,7 +86,7 @@ func (u *RecoverAccount) Execute(ctx context.Context) error {
 }
 
 func (u *RecoverAccount) requireEmptyCatalog(ctx context.Context) error {
-	entries, err := u.deps.Catalog.GetCatalog(ctx, 0)
+	entries, err := u.deps.Catalog.GetEntries(ctx)
 	if err != nil {
 		return err
 	}
@@ -101,13 +104,13 @@ func (u *RecoverAccount) replayCatalog(ctx context.Context) error {
 	if err := u.checkAuthors(ctx, cache); err != nil {
 		return u.dropForeign(ctx, err)
 	}
-	entries, err := u.deps.Catalog.GetCatalog(ctx, 0)
+	entries, err := u.deps.Catalog.GetEntries(ctx)
 	if err != nil {
 		return err
 	}
 	server := domain.Journal{Kind: domain.KindCatalog, Entries: make([][]byte, len(entries))}
 	for i, entry := range entries {
-		if server.Entries[i], err = syncprotocol.EncodeCatalogEntry(entry); err != nil {
+		if server.Entries[i], err = u.deps.CatalogFormat.EncodeEntry(entry); err != nil {
 			return err
 		}
 	}
@@ -116,16 +119,12 @@ func (u *RecoverAccount) replayCatalog(ctx context.Context) error {
 		return err
 	}
 	for _, raw := range replay {
-		entry, err := syncprotocol.DecodeCatalogEntry(raw)
+		isCommitted, version, err := u.deps.Catalog.ReplayEntry(ctx, raw)
 		if err != nil {
 			return err
 		}
-		response, err := u.deps.Catalog.AppendCatalogEntry(ctx, entry)
-		if err != nil {
-			return err
-		}
-		if !response.GetCommitted() {
-			return fmt.Errorf("%w: another device appended entry %d first", ErrDiverged, entry.GetVersion())
+		if !isCommitted {
+			return fmt.Errorf("%w: another device appended entry %d first", ErrDiverged, version)
 		}
 	}
 	return nil
@@ -141,11 +140,11 @@ func (u *RecoverAccount) checkAuthors(ctx context.Context, cache domain.Journal)
 		return fmt.Errorf("read the chain of the account: %w", err)
 	}
 	for _, encoded := range cache.Entries {
-		entry, err := syncprotocol.DecodeCatalogEntry(encoded)
+		entry, err := u.deps.CatalogFormat.DecodeEntry(encoded)
 		if err != nil {
 			return err
 		}
-		if !chain.IsActiveDevice(entry.GetAuthorDeviceSignKey()) {
+		if !chain.IsActiveDevice(entry.AuthorKey) {
 			return domain.ErrForeignJournal
 		}
 	}

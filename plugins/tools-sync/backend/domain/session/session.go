@@ -16,6 +16,10 @@ var (
 	ErrUnauthenticated = errors.New("the sync server refused the sign-in")
 	// ErrUnreachable means the server did not answer.
 	ErrUnreachable = errors.New("the sync server could not be reached")
+	// ErrInsecureAddress means the server cannot be contacted without sending the session in clear text.
+	ErrInsecureAddress = errors.New("the sync server address must be https, or http on this computer")
+	// ErrRateLimited means the server refused a call to keep its limits.
+	ErrRateLimited = errors.New("the sync server limits the link calls")
 	// ErrNoServer means no sync server address is set.
 	ErrNoServer = errors.New("no sync server is set")
 )
@@ -61,3 +65,17 @@ type Session struct {
 func (Session) String() string { return "[session]" }
 
 func (s Session) GoString() string { return s.String() }
+
+// ChainStaleError carries the server's chain when the chain presented does not extend it.
+type ChainStaleError struct {
+	Head  []byte
+	Cause error
+}
+
+func (e ChainStaleError) Error() string {
+	if e.Cause != nil {
+		return e.Cause.Error()
+	}
+	return "the sync server holds a newer chain"
+}
+func (e ChainStaleError) Unwrap() error { return e.Cause }
