@@ -24,19 +24,19 @@ const props = defineProps<{
         :key="`${index}-${item.text}`"
         class="plugin-contributions__item"
       >
-        <template v-if="group.kind === 'permissions'">
-          <span class="plugin-contributions__text">{{ describePermission(item.text) }}</span>
-          <code class="plugin-contributions__detail">{{ item.text }}</code>
-        </template>
-        <template v-else>
-          <span class="plugin-contributions__text">{{ item.text }}</span>
-          <code
-            v-if="item.detail && item.detail !== item.text"
-            class="plugin-contributions__detail"
-          >
-            {{ item.detail }}
-          </code>
-        </template>
+        <span v-if="group.kind === 'permissions'" class="plugin-contributions__text">
+          {{ describePermission(item.text) }}
+        </span>
+        <span v-else class="plugin-contributions__text">{{ item.text }}</span>
+        <code v-if="group.kind === 'permissions'" class="plugin-contributions__detail">
+          {{ item.text }}
+        </code>
+        <code
+          v-else-if="item.detail && item.detail !== item.text"
+          class="plugin-contributions__detail"
+        >
+          {{ item.detail }}
+        </code>
         <KeyCap v-if="item.keys" :keys="parseKeystroke(item.keys, props.isApple)" />
       </dd>
     </div>
