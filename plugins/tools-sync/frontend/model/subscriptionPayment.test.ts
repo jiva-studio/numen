@@ -36,6 +36,7 @@ function createSession(
     actions: {
       change: vi.fn(() => Promise.resolve()),
       manage: vi.fn(() => Promise.resolve()),
+      openPage: vi.fn(() => Promise.resolve()),
     },
   }
   return session
