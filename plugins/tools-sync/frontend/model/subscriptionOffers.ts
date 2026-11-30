@@ -29,7 +29,7 @@ export function useSubscriptionOffers(account: SubscriptionAccount, isPurchaseBl
   const currentOffer = computed<PlanOffer | undefined>(() =>
     changeOffers.value.find((one) => one.id === account.plan.value),
   )
-  const canLinkKey = computed(() => canBuy.value)
+  const canLinkKey = computed(() => canBuy.value && !isPurchaseBlocked)
   const canManage = computed(
     () =>
       account.status.value === 'ready' &&

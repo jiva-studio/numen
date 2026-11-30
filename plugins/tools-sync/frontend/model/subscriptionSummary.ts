@@ -26,8 +26,8 @@ export function useSubscriptionSummary(
       dates: account.dates.value,
       server: server.value,
     })
-    const isKeyOnly = isPurchaseBlocked && status.value === 'ready' && phase.value === 'none'
-    return isKeyOnly ? { ...shown, text: words.keyOnlyText } : shown
+    const isBlocked = isPurchaseBlocked && status.value === 'ready' && phase.value === 'none'
+    return isBlocked ? { ...shown, text: words.noSubscriptionHereText } : shown
   })
   const planLine = computed(() => {
     if (plan.value === '') return ''
