@@ -17,7 +17,9 @@ Feature: Plex names
       | Orchard plan | Pear rows      | child |
       | Pear rows    | Rootstock list | child |
     And the application "editor" starts
-    And the person enables the plugin "Plex Related Names"
+    And the plugins have the following states:
+      | plugin             | state   |
+      | Plex Related Names     | enabled |
     And the person opens the note titled "Orchard plan"
     And the person runs the command "Show in plex" on the note tab titled "Orchard plan"
 
