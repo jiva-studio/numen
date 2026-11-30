@@ -124,7 +124,9 @@ describe('VaultsView', () => {
     expect(rows[0]).toContain('Synced')
     expect(rows[0]).toContain('1 MB in the cloud')
     expect(rows[1]).toContain('Work')
-    expect(wrapper.findAll('li')[1]?.find('[role="img"]').attributes('aria-label')).toBe('Not syncing')
+    expect(wrapper.findAll('li')[1]?.find('[role="img"]').attributes('aria-label')).toBe(
+      'Not syncing',
+    )
     expect(rows[1]).toContain('3.5 MB in the cloud')
   })
 
