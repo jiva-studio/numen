@@ -4,7 +4,7 @@ import { getPlanItems } from './planItems'
 
 const OFFERS = [
   { id: 'basic', name: 'Basic', size: '10 GB', price: '$5' },
-  { id: 'plus', name: 'Plus', size: '100 GB', price: '$15' },
+  { id: 'plus', name: 'Plus', size: '100 GB', price: '$10' },
 ] as const
 
 describe('getPlanItems', () => {

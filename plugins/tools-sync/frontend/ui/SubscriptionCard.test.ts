@@ -13,8 +13,8 @@ const PORTAL_URL = 'https://portal.example/session/1'
 const GIB = 2 ** 30
 const PLANS = [
   { id: 'basic', name: 'Basic', quotaBytes: 10 * GIB, priceCents: 500, currency: 'USD' },
-  { id: 'plus', name: 'Plus', quotaBytes: 100 * GIB, priceCents: 1500, currency: 'USD' },
-  { id: 'pro', name: 'Pro', quotaBytes: 250 * GIB, priceCents: 3000, currency: 'USD' },
+  { id: 'plus', name: 'Plus', quotaBytes: 100 * GIB, priceCents: 1000, currency: 'USD' },
+  { id: 'pro', name: 'Pro', quotaBytes: 250 * GIB, priceCents: 1500, currency: 'USD' },
 ] as const
 const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.quotaBytes ?? 0
 
@@ -195,7 +195,7 @@ describe('SubscriptionCard', () => {
   it('shows the plan, the space used as a bar and the end of the paid period as rows', async () => {
     const { wrapper } = await render(ACTIVE_ON_PLUS)
 
-    expect(getRow(wrapper, 'Plan')).toContain('Plus, 100 GB, $15 / month')
+    expect(getRow(wrapper, 'Plan')).toContain('Plus, 100 GB, $10 / month')
     expect(getRow(wrapper, 'Storage')).toContain('Space used by your synced vaults')
     expect(getRow(wrapper, 'Storage')).toContain('2 GB of 100 GB')
     expect(wrapper.find('.island-card__aside').text()).not.toContain('Change plan')
@@ -330,8 +330,8 @@ describe('SubscriptionCard', () => {
 
     const expected = [
       ['Basic', '10 GB of synced files', '$5', '/ month'],
-      ['Plus', '100 GB of synced files', '$15', '/ month'],
-      ['Pro', '250 GB of synced files', '$30', '/ month'],
+      ['Plus', '100 GB of synced files', '$10', '/ month'],
+      ['Pro', '250 GB of synced files', '$15', '/ month'],
     ] as const
     expect(wrapper.findAll('.subscription__row')).toHaveLength(expected.length)
     expected.forEach(([name, ...parts]) => {
@@ -339,8 +339,8 @@ describe('SubscriptionCard', () => {
     })
     expect(getChooseNames(wrapper)).toStrictEqual([
       'Choose Basic, 10 GB, $5 / month',
-      'Choose Plus, 100 GB, $15 / month',
-      'Choose Pro, 250 GB, $30 / month',
+      'Choose Plus, 100 GB, $10 / month',
+      'Choose Pro, 250 GB, $15 / month',
     ])
     expect(wrapper.text()).not.toContain('Choose')
   })
@@ -436,7 +436,7 @@ describe('SubscriptionCard', () => {
     expect(getPlanChoices()).toStrictEqual(['Basic', 'Plus', 'Pro'])
     expect(
       getPlanItems().map((one) => one.querySelector('.menu__detail')?.textContent),
-    ).toStrictEqual(['10 GB, $5 / month', '100 GB, $15 / month', '250 GB, $30 / month'])
+    ).toStrictEqual(['10 GB, $5 / month', '100 GB, $10 / month', '250 GB, $15 / month'])
     const current = getPlanItems().filter((one) => one.getAttribute('aria-checked') === 'true')
     expect(current.map(getPlanName)).toStrictEqual(['Plus'])
     expect(current[0]?.textContent).toContain('Current plan')
@@ -452,10 +452,10 @@ describe('SubscriptionCard', () => {
 
     expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to Pro?')
     expect(getSwitchFacts()).toStrictEqual([
-      'Now — Plus, 100 GB, $15 / month',
-      'New plan — Pro, 250 GB, $30 / month',
+      'Now — Plus, 100 GB, $10 / month',
+      'New plan — Pro, 250 GB, $15 / month',
       'Charged now — The difference for the rest of this period, to the card on file',
-      'Next payment — $30 on December 23, 2026',
+      'Next payment — $15 on December 23, 2026',
     ])
     expect(client.changePlan).not.toHaveBeenCalled()
     expect(getRow(wrapper, 'Plan')).toContain('Plus,')
@@ -494,7 +494,7 @@ describe('SubscriptionCard', () => {
 
     expect(client.changePlan).toHaveBeenCalledExactlyOnceWith('pro')
     expect(openExternal).not.toHaveBeenCalled()
-    expect(getRow(wrapper, 'Plan')).toContain('Pro, 250 GB, $30 / month')
+    expect(getRow(wrapper, 'Plan')).toContain('Pro, 250 GB, $15 / month')
     expect(findSwitchDialog()).toBeNull()
     expect(await hasMenuItem(wrapper, 'Change plan')).toBe(true)
   })
@@ -508,7 +508,7 @@ describe('SubscriptionCard', () => {
     await changePlanTo(wrapper, 'Pro')
 
     expect(wrapper.find('[role="alert"]').text()).toContain('Could not reach the sync server')
-    expect(getRow(wrapper, 'Plan')).toContain('100 GB, $15 / month')
+    expect(getRow(wrapper, 'Plan')).toContain('100 GB, $10 / month')
   })
 
   it('shows why the server refused the change when the subscription reads the same', async () => {
@@ -567,7 +567,7 @@ describe('SubscriptionCard', () => {
       }),
     )
 
-    expect(getRow(wrapper, 'Plan')).toContain('Plus, 100 GB, $15 / month')
+    expect(getRow(wrapper, 'Plan')).toContain('Plus, 100 GB, $10 / month')
     expect(findChoose(wrapper, 'Plus')).toBeDefined()
     expect(await hasMenuItem(wrapper, 'Change plan')).toBe(false)
   })

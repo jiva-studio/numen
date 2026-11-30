@@ -53,11 +53,11 @@ describe('ConfirmDialog', () => {
     mount(ConfirmDialog, {
       attachTo: document.body,
       props: { label: 'Switch to Pro?', confirmText: 'Switch to Pro', cancelText: 'Cancel' },
-      slots: { default: '<dl><dt>New plan</dt><dd>Pro, 250 GB, $30 / month</dd></dl>' },
+      slots: { default: '<dl><dt>New plan</dt><dd>Pro, 250 GB, $15 / month</dd></dl>' },
     })
     const describedBy = getBody().get('[role="alertdialog"]').attributes('aria-describedby')
     expect(document.getElementById(describedBy!)?.querySelector('dd')?.textContent).toBe(
-      'Pro, 250 GB, $30 / month',
+      'Pro, 250 GB, $15 / month',
     )
   })
 

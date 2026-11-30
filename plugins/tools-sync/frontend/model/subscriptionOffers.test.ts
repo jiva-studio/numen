@@ -3,7 +3,7 @@ import { createAccount } from './subscriptionAccount'
 import { useSubscriptionOffers } from './subscriptionOffers'
 
 const GIB = 2 ** 30
-const PLUS = { id: 'plus', name: 'Plus', quotaBytes: 100 * GIB, priceCents: 1500, currency: 'USD' }
+const PLUS = { id: 'plus', name: 'Plus', quotaBytes: 100 * GIB, priceCents: 1000, currency: 'USD' }
 
 describe('useSubscriptionOffers', () => {
   it('offers plan changes only when ready and active', () => {
@@ -17,7 +17,7 @@ describe('useSubscriptionOffers', () => {
 
     account.status.value = 'ready'
     expect(offers.changeOffers.value).toStrictEqual([
-      { id: 'plus', name: 'Plus', size: '100 GB', price: '$15' },
+      { id: 'plus', name: 'Plus', size: '100 GB', price: '$10' },
     ])
   })
 

@@ -35,8 +35,8 @@ const ACTIVE = createResponse({
 const GIB = 2 ** 30
 const PLANS = [
   { id: 'basic', name: 'Basic', quotaBytes: 10 * GIB, priceCents: 500, currency: 'USD' },
-  { id: 'plus', name: 'Plus', quotaBytes: 100 * GIB, priceCents: 1500, currency: 'USD' },
-  { id: 'pro', name: 'Pro', quotaBytes: 250 * GIB, priceCents: 3000, currency: 'USD' },
+  { id: 'plus', name: 'Plus', quotaBytes: 100 * GIB, priceCents: 1000, currency: 'USD' },
+  { id: 'pro', name: 'Pro', quotaBytes: 250 * GIB, priceCents: 1500, currency: 'USD' },
 ] as const
 const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.quotaBytes ?? 0
 
@@ -441,8 +441,8 @@ describe('useSubscription plans', () => {
 
     expect(subscription.offers.buyOffers.value).toStrictEqual([
       { id: 'basic', name: 'Basic', size: '10 GB', price: '$5' },
-      { id: 'plus', name: 'Plus', size: '100 GB', price: '$15' },
-      { id: 'pro', name: 'Pro', size: '250 GB', price: '$30' },
+      { id: 'plus', name: 'Plus', size: '100 GB', price: '$10' },
+      { id: 'pro', name: 'Pro', size: '250 GB', price: '$15' },
     ])
     expect(subscription.offers.changeOffers.value).toStrictEqual([])
   })
@@ -471,14 +471,14 @@ describe('useSubscription plans', () => {
     expect(subscription.offers.buyOffers.value).toStrictEqual([])
     expect(subscription.offers.changeOffers.value).toStrictEqual([
       { id: 'basic', name: 'Basic', size: '10 GB', price: '$5' },
-      { id: 'plus', name: 'Plus', size: '100 GB', price: '$15' },
-      { id: 'pro', name: 'Pro', size: '250 GB', price: '$30' },
+      { id: 'plus', name: 'Plus', size: '100 GB', price: '$10' },
+      { id: 'pro', name: 'Pro', size: '250 GB', price: '$15' },
     ])
     expect(subscription.offers.currentOffer.value).toStrictEqual({
       id: 'plus',
       name: 'Plus',
       size: '100 GB',
-      price: '$15',
+      price: '$10',
     })
   })
 
@@ -513,7 +513,7 @@ describe('useSubscription plans', () => {
 
     await subscription.session.actions.load()
 
-    expect(subscription.summary.planLine.value).toBe('Plus, 100 GB, $15 / month')
+    expect(subscription.summary.planLine.value).toBe('Plus, 100 GB, $10 / month')
   })
 
   it('names only the size of a plan the client does not know', async () => {
@@ -643,7 +643,7 @@ describe('useSubscription change of the plan', () => {
     await subscription.session.actions.change('pro')
 
     expect(client.changePlan).toHaveBeenCalledExactlyOnceWith('pro')
-    expect(subscription.summary.planLine.value).toBe('Pro, 250 GB, $30 / month')
+    expect(subscription.summary.planLine.value).toBe('Pro, 250 GB, $15 / month')
     expect(subscription.offers.currentOffer.value?.id).toBe('pro')
     expect(openExternal).not.toHaveBeenCalled()
     expect(subscription.payment.waiting.value).toBe(false)
@@ -660,7 +660,7 @@ describe('useSubscription change of the plan', () => {
     await subscription.session.actions.change('pro')
 
     expect(subscription.session.problem.value).toContain('Could not reach the sync server')
-    expect(subscription.summary.planLine.value).toBe('Plus, 100 GB, $15 / month')
+    expect(subscription.summary.planLine.value).toBe('Plus, 100 GB, $10 / month')
   })
 
   it('shows the refusal and reads the subscription again when the server says the plan is the plan of the identity', async () => {
@@ -676,7 +676,7 @@ describe('useSubscription change of the plan', () => {
 
     await subscription.session.actions.change('pro')
 
-    expect(subscription.summary.planLine.value).toBe('Pro, 250 GB, $30 / month')
+    expect(subscription.summary.planLine.value).toBe('Pro, 250 GB, $15 / month')
     expect(subscription.session.problem.value).toBe('the account has this plan already')
   })
 
@@ -711,7 +711,7 @@ describe('useSubscription change of the plan', () => {
     await subscription.session.actions.change('pro')
 
     expect(subscription.session.problem.value).toBe('the sync server does not sell subscriptions')
-    expect(subscription.summary.planLine.value).toBe('Plus, 100 GB, $15 / month')
+    expect(subscription.summary.planLine.value).toBe('Plus, 100 GB, $10 / month')
   })
 })
 
@@ -726,7 +726,7 @@ describe('useSubscription license key', () => {
     expect(outcome).toStrictEqual(asValue(null))
     expect(client.linkSubscription).toHaveBeenCalledExactlyOnceWith('ABCDEFGHIJKLMNOPQRSTUVWXY')
     expect(subscription.session.account.phase.value).toBe('active')
-    expect(subscription.summary.planLine.value).toBe('Plus, 100 GB, $15 / month')
+    expect(subscription.summary.planLine.value).toBe('Plus, 100 GB, $10 / month')
   })
 
   it('asks the server nothing for a key with no characters', async () => {
@@ -871,13 +871,13 @@ describe('useSubscription plan names from the server', () => {
   it('names the plan with the name the server lists for its id', async () => {
     const client = createClient([ACTIVE_ON_PLUS])
     client.listPlans.mockResolvedValue([
-      { id: 'plus', name: 'Standard', quotaBytes: 100 * GIB, priceCents: 1500, currency: 'USD' },
+      { id: 'plus', name: 'Standard', quotaBytes: 100 * GIB, priceCents: 1000, currency: 'USD' },
     ])
     const { subscription } = mountSubscription(client)
 
     await subscription.session.actions.load()
 
-    expect(subscription.summary.planLine.value).toBe('Standard, 100 GB, $15 / month')
+    expect(subscription.summary.planLine.value).toBe('Standard, 100 GB, $10 / month')
   })
 
   it('prices an offer in the currency of the plan', async () => {

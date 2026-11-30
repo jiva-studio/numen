@@ -111,22 +111,22 @@ describe('planAnswers', () => {
 
 describe('the names of the buttons of the card', () => {
   it('names the row that chooses a plan with the name, the size and the price of the plan', () => {
-    expect(getChoosePattern('Plus').test('Choose Plus, 100 GB, $15 / month')).toBe(true)
-    expect(getChoosePattern('Plus', 100).test('Choose Plus, 100 GB, $15 / month')).toBe(true)
-    expect(getChoosePattern('Plus', 10).test('Choose Plus, 100 GB, $15 / month')).toBe(false)
+    expect(getChoosePattern('Plus').test('Choose Plus, 100 GB, $10 / month')).toBe(true)
+    expect(getChoosePattern('Plus', 100).test('Choose Plus, 100 GB, $10 / month')).toBe(true)
+    expect(getChoosePattern('Plus', 10).test('Choose Plus, 100 GB, $10 / month')).toBe(false)
     expect(getChoosePattern('Plus').test('Choose Plus Pro, 100 GB')).toBe(false)
   })
 })
 
 describe('getPlanLinePattern', () => {
   it('matches the plan row with the name in front', () => {
-    expect(getPlanLinePattern('Plus', 100).test('Plus, 100 GB, $15 / month')).toBe(true)
+    expect(getPlanLinePattern('Plus', 100).test('Plus, 100 GB, $10 / month')).toBe(true)
     expect(getPlanLinePattern('Plus', 100).test('Plus, 100 GB')).toBe(true)
   })
 
   it('does not match another size or the detail of a plan to choose', () => {
     expect(getPlanLinePattern('Plus', 100).test('10 GB, $5 / month')).toBe(false)
-    expect(getPlanLinePattern('Plus', 100).test('100 GB, $15 / month')).toBe(false)
+    expect(getPlanLinePattern('Plus', 100).test('100 GB, $10 / month')).toBe(false)
     expect(getPlanLinePattern('Plus', 100).test('100 GB of synced files')).toBe(false)
   })
 })
@@ -239,8 +239,8 @@ describe('readKitSheets', () => {
 describe('getPlanItemPattern', () => {
   it('matches the item of the plan with or without its size and price', () => {
     expect(getPlanItemPattern('Pro').test('Pro')).toBe(true)
-    expect(getPlanItemPattern('Pro').test('Pro 250 GB, $30 / month')).toBe(true)
-    expect(getPlanItemPattern('Pro').test('Pro250 GB, $30 / month')).toBe(true)
+    expect(getPlanItemPattern('Pro').test('Pro 250 GB, $15 / month')).toBe(true)
+    expect(getPlanItemPattern('Pro').test('Pro250 GB, $15 / month')).toBe(true)
   })
 
   it('does not match a plan whose name only starts with the name', () => {
