@@ -121,10 +121,6 @@
   white-space: nowrap;
 }
 
-.vault-row__state {
-  color: var(--vault-row-tint);
-}
-
 .vault-row__actions {
   display: flex;
   align-items: center;
@@ -508,14 +504,14 @@
   margin: 0;
   font-size: var(--numen-font-size);
   line-height: var(--numen-line-height);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .empty-block__text {
   margin: 0;
   max-inline-size: calc(48 * var(--numen-inset));
   color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
+  font-size: var(--numen-text-2);
   line-height: var(--numen-line-height);
   overflow-wrap: anywhere;
 }

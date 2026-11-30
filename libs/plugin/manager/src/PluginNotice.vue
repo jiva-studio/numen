@@ -40,7 +40,7 @@ function onToggleDetail(): void {
     <TriangleAlert class="plugin-notice__icon" :size="20" :stroke-width="1.75" aria-hidden="true" />
     <div class="plugin-notice__text">
       <span class="plugin-notice__reason">{{ props.item.text }}</span>
-      <code v-if="isDetailExpanded" class="plugin-notice__detail">{{ props.item.detail }}</code>
+      <p v-if="isDetailExpanded" class="plugin-notice__detail">{{ props.item.detail }}</p>
       <span class="plugin-notice__actions">
         <button
           v-if="props.actionLabel"
@@ -96,10 +96,8 @@ function onToggleDetail(): void {
 }
 
 .plugin-notice__detail {
-  margin-block-start: 0.375rem;
+  margin: 0.375rem 0 0;
   color: var(--numen-hushed);
-  font-family: var(--numen-font-mono);
-  font-size: var(--numen-text-1);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }

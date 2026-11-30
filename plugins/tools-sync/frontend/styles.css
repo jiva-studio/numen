@@ -116,7 +116,6 @@
 }
 
 .sync-indicator__popover .vault-row {
-  --vault-row-icon: calc(3 * var(--numen-text-2) * var(--numen-line-height));
   --vault-row-glyph: var(--numen-text-3);
   --vault-row-gap: calc(2 * var(--numen-inset));
   --vault-row-pad: var(--numen-inset);
