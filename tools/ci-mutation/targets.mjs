@@ -21,8 +21,8 @@ export const OUTPUT = '.mutation'
 export const GOMUTANTS = 'github.com/gomutants/gomutants@v0.7.2'
 
 /** Lines of source one shard takes, by kind, and the most shards a target is split into. */
-export const SHARD_LINES = { go: 6000, ts: 4500 }
-export const MAX_SHARDS = 16
+export const SHARD_LINES = { go: 3000, ts: 4500 }
+export const MAX_SHARDS = 48
 
 /** Whether a path lies in a folder of helpers the tests are built with. */
 export const isTestSupport = (path) =>

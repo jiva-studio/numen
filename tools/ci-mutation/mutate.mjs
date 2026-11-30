@@ -136,21 +136,11 @@ const getGoFile = (target, file) => {
 }
 
 /** Builds the `go` command arguments for running gomutants on a set of packages. */
-export const createGoArgs = ({
-  packages,
-  others,
-  report,
-  cache,
-  result,
-  workers,
-  isFile,
-  isIntegration = true,
-}) => {
+export const createGoArgs = ({ packages, others, report, cache, result, workers, isFile }) => {
   const args = ['run', GOMUTANTS, '-w', String(workers), '-q', '--timeout-coefficient', '2']
   args.push(isFile ? '--cache=off' : `--cache=${cache}`)
   if (others.length > 0) args.push('-exclude-files', others.join(','))
-  if (isIntegration) args.push('--integration')
-  args.push('--detect-equivalent', '-o', result, '-stryker-output', report)
+  args.push('--integration', '--detect-equivalent', '-o', result, '-stryker-output', report)
   args.push('-html-output', report.replace(/\.json$/, '.html'))
   return [...args, ...packages]
 }
@@ -167,7 +157,6 @@ const runGo = (target, shard, { report, cache, result }, file) => {
     result,
     workers: getWorkers(),
     isFile: Boolean(file),
-    isIntegration: target.name !== 'libs-core-kernel',
   })
   return run('go', args, { cwd: join(root, target.at) })
 }

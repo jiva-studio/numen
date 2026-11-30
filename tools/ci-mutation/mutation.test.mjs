@@ -726,9 +726,8 @@ test('createGoArgs enables cross-package integration routing and disables cache 
     result: '/tmp/result.json',
     workers: 2,
     isFile: true,
-    isIntegration: false,
   })
-  assert.ok(!fileArgs.includes('--integration'))
+  assert.ok(fileArgs.includes('--integration'))
   assert.ok(fileArgs.includes('--cache=off'))
   assert.ok(!fileArgs.includes('-exclude-files'))
 })
