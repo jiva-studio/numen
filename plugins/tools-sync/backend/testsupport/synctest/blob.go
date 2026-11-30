@@ -114,7 +114,7 @@ func (e *blobEdge) takeGet() bool {
 }
 
 func (s *Server) putBlob(r *http.Request) (*http.Response, error) {
-	r, body, err := bufferUpload(r)
+	r, body, err := readUpload(r)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +210,7 @@ type errReader struct{ err error }
 
 func (r errReader) Read([]byte) (int, error) { return 0, r.err }
 
-func bufferUpload(r *http.Request) (*http.Request, []byte, error) {
+func readUpload(r *http.Request) (*http.Request, []byte, error) {
 	upload := r.Clone(r.Context())
 	if r.Body == nil {
 		upload.Body = http.NoBody

@@ -41,7 +41,7 @@ func serveLockedStorage(t *testing.T) string {
 	return storage.URL
 }
 
-func TestPutBlob_StoresTheBodyInABucketThatRequiresContentMD5(t *testing.T) {
+func TestBlobUpload_StoresTheBodyInABucketThatRequiresContentMD5(t *testing.T) {
 	t.Parallel()
 	address := serveLockedStorage(t)
 	blob := []byte("sealed blob")
@@ -56,7 +56,7 @@ func TestPutBlob_StoresTheBodyInABucketThatRequiresContentMD5(t *testing.T) {
 	}
 }
 
-func TestPutPart_StoresThePartInABucketThatRequiresContentMD5(t *testing.T) {
+func TestPartUpload_StoresThePartInABucketThatRequiresContentMD5(t *testing.T) {
 	t.Parallel()
 	address := serveLockedStorage(t)
 	part := []byte("sealed part")
@@ -71,7 +71,7 @@ func TestPutPart_StoresThePartInABucketThatRequiresContentMD5(t *testing.T) {
 	}
 }
 
-func TestBlobTransfers_ReportTheCodeAndMessageOfARefusalWithoutTheAddress(t *testing.T) {
+func TestBlobTransfers_ReportTheS3ErrorCodeAndMessageWithoutTheAddress(t *testing.T) {
 	t.Parallel()
 	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/xml")
@@ -95,7 +95,7 @@ func TestBlobTransfers_ReportTheCodeAndMessageOfARefusalWithoutTheAddress(t *tes
 	}
 }
 
-func TestPutBlob_ReportsTheStatusCodeOfARefusalWithoutAnS3Error(t *testing.T) {
+func TestBlobUpload_ReportsOnlyTheStatusCodeWhenTheBodyHasNoS3Error(t *testing.T) {
 	t.Parallel()
 	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
