@@ -941,7 +941,7 @@ func TestLoop_BackoffCapsAtLongestWaitAndResetsOnSuccess(t *testing.T) {
 		},
 	}
 
-	loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h, IsIdle: nil}, clock)
+	loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h}, clock)
 	err := loop.Execute(t.Context())
 
 	if !errors.Is(err, stopErr) {
@@ -971,60 +971,6 @@ func TestLoop_BackoffCapsAtLongestWaitAndResetsOnSuccess(t *testing.T) {
 	}
 	if len(h.cleared) != 1 || h.cleared[0] != failedKey {
 		t.Errorf("cleared = %v, want [%s] once", h.cleared, failedKey)
-	}
-}
-
-func TestLoop_IdleRespectsMinimumMinuteAndLargerBackoff(t *testing.T) {
-	t.Parallel()
-	f := newRotateFixture(t, 1)
-	f.chain.getErr = errors.New("still failing")
-	h := &fakeHealth{}
-	stopErr := errors.New("stop")
-	clock := &fakeClock{
-		now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
-		onNth: func(call int, _ time.Duration) error {
-			if call == 5 {
-				return stopErr
-			}
-			return nil
-		},
-	}
-
-	loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h, IsIdle: func() bool { return true }}, clock)
-	err := loop.Execute(t.Context())
-
-	if !errors.Is(err, stopErr) || !errors.Is(err, f.chain.getErr) {
-		t.Fatalf("err = %v, want joined stop and failure errors", err)
-	}
-	wantWaits := []time.Duration{
-		time.Minute,
-		time.Minute,
-		time.Minute,
-		80 * time.Second,
-		160 * time.Second,
-	}
-	if len(clock.waits) != len(wantWaits) {
-		t.Fatalf("waits = %v, want %v", clock.waits, wantWaits)
-	}
-	for i := range wantWaits {
-		if clock.waits[i] != wantWaits[i] {
-			t.Errorf("wait[%d] = %v, want %v", i, clock.waits[i], wantWaits[i])
-		}
-	}
-
-	activeClock := &fakeClock{
-		now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
-		onNth: func(int, time.Duration) error {
-			return stopErr
-		},
-	}
-	f.chain.getErr = nil
-	activeLoop := NewLoop(LoopDeps{Deps: f.deps(), Health: &fakeHealth{}, IsIdle: func() bool { return false }}, activeClock)
-	if activeErr := activeLoop.Execute(t.Context()); !errors.Is(activeErr, stopErr) {
-		t.Fatalf("active loop err = %v, want %v", activeErr, stopErr)
-	}
-	if len(activeClock.waits) != 1 || activeClock.waits[0] != roundInterval {
-		t.Errorf("active waits = %v, want [%v]", activeClock.waits, roundInterval)
 	}
 }
 

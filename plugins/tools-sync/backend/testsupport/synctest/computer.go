@@ -411,7 +411,7 @@ func (c *Computer) RotateDeps() rotatevaultkeys.Deps {
 
 func (c *Computer) ChainDeps() chaincourier.Deps {
 	return chaincourier.Deps{
-		Identity: c.Account, Core: c.Client, Chain: c.Cloud, Health: c.NewHealth(), Clock: c.Clock, Sightings: c.State, IsIdle: nil, Endorse: endorse.NewEndorse(c.EndorseDeps()),
+		Identity: c.Account, Core: c.Client, Chain: c.Cloud, Health: c.NewHealth(), Clock: c.Clock, Sightings: c.State, Endorse: endorse.NewEndorse(c.EndorseDeps()),
 	}
 }
 

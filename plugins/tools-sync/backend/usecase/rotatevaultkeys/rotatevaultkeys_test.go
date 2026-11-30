@@ -216,7 +216,7 @@ func TestLoop_ShowsAFailedRoundAndDoublesTheWaitUntilARoundSucceeds(t *testing.T
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	go func() {
-		loop := rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps, Health: c.NewHealth(), IsIdle: nil}, c.Clock)
+		loop := rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps, Health: c.NewHealth()}, c.Clock)
 		if err := loop.Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			t.Error(err)
 		}
@@ -231,22 +231,5 @@ func TestLoop_ShowsAFailedRoundAndDoublesTheWaitUntilARoundSucceeds(t *testing.T
 	}
 	if !c.HasItemKey("rotate-vault-keys-failed") {
 		t.Error("the failed round is not shown")
-	}
-}
-
-func TestLoop_WaitsAMinuteBetweenRoundsWhileTheApplicationIsIdle(t *testing.T) {
-	t.Parallel()
-	c := newComputer(t)
-	ctx, stop := context.WithCancel(t.Context())
-	defer stop()
-	go func() {
-		loop := rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: c.RotateDeps(), Health: c.NewHealth(), IsIdle: func() bool { return true }}, c.Clock)
-		if err := loop.Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
-			t.Error(err)
-		}
-	}()
-
-	if waited := c.Clock.AwaitWait(t); waited != time.Minute {
-		t.Errorf("waited %v, want 1m", waited)
 	}
 }

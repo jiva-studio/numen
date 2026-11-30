@@ -157,7 +157,6 @@ func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing
 	t.Cleanup(r.stop)
 
 	r.configure(map[string]string{
-		settingForeground:             "true",
 		settingInterval:               "45",
 		settingRemovalDelay:           "90",
 		settingReceivedFolder:         "Inbox",
@@ -165,9 +164,6 @@ func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing
 		settingswire.SettingServer:    "https://sync.example.test",
 	})
 
-	if !r.isForeground.IsOn() {
-		t.Error("isForeground = false, want true")
-	}
 	if got := r.interval.Get(); got != 45*time.Second {
 		t.Errorf("interval = %v, want 45s", got)
 	}
@@ -183,11 +179,6 @@ func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing
 	gotBackend, err := r.getBackend()
 	if err != nil || gotBackend != stub {
 		t.Fatalf("getBackend = (%v, %v), want (%v, nil)", gotBackend, err, stub)
-	}
-
-	r.configure(map[string]string{settingForeground: "false"})
-	if r.isForeground.IsOn() {
-		t.Error("isForeground = true, want false")
 	}
 
 	r.configure(map[string]string{settingswire.SettingServer: "https://sync.example.test"})
