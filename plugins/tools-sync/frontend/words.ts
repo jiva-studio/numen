@@ -34,9 +34,17 @@ export const WORDS = {
   planRow: 'Plan',
   storageRow: 'Storage',
   storageDetail: 'Space used by your synced vaults',
-  syncedFiles: (size: string): string => `${size} of synced files`,
   perMonth: '/ month',
   pricePerMonth: (price: string): string => `${price} / month`,
+  billedMonthly: 'billed monthly',
+  billedYearly: 'billed yearly',
+  billedYearlyPrice: (price: string): string => `billed ${price} yearly`,
+  billingPeriod: 'Billing period',
+  monthly: 'Monthly',
+  yearly: 'Yearly',
+  saveShare: (percent: number): string => `Save ${percent}%`,
+  planName: (size: string, isYearly: boolean): string =>
+    `${size} ${isYearly ? 'yearly' : 'monthly'}`,
   ended: 'Ended',
   graceText: (periodEnd: string, writesEnd: string): string =>
     `The subscription ended on ${periodEnd}. Changes are sent until ${writesEnd}, then the vaults in the cloud can only be read.`,
@@ -48,10 +56,8 @@ export const WORDS = {
   needsIdentity: 'Needs an identity',
   noIdentityText:
     'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them. Create an identity in the card above to start.',
-  chooseNamed: (name: string, detail: string): string =>
-    detail === '' ? `Choose ${name}` : `Choose ${name}, ${detail}`,
+  choosePlan: (line: string): string => `Choose ${line}`,
   changePlan: 'Change plan',
-  changePlanChoices: 'Plans',
   currentPlan: 'Current plan',
   switchQuestion: (name: string): string => `Switch to ${name}?`,
   switchTo: (name: string): string => `Switch to ${name}`,

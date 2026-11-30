@@ -2,13 +2,14 @@
 import { expect, type Locator, type Page } from 'playwright/test'
 import type { Scenario } from './scenario.js'
 import type { SettingsDriver } from './settings.js'
-import { getCheckoutId, sendPayment, requireStack } from './sync-stack.js'
+import { getCheckoutId, readPlans, sendPayment, requireStack } from './sync-stack.js'
 
 const PAGE = 'Identity and licenses'
 const SUBSCRIPTION_TITLE = 'Numen Sync'
 const CHOOSE = /^Choose /
 const CHANGE_PLAN = 'Change plan'
 const MORE_ACTIONS = 'More actions'
+const MONTHLY = 'monthly'
 const CURRENT_PLAN = 'Current plan'
 const SWITCH_QUESTION = /^Switch to .+\?$/
 const CANCEL = 'Cancel'
@@ -17,14 +18,21 @@ const PAYMENT_ROUTE = /\/pay\//
 /** The plugin reads the subscription when the card opens and every 3 seconds while a payment is awaited. */
 const SUBSCRIPTION_LIMIT_MS = 20_000
 
-/** The name of the row of the card that chooses the plan of a name, such as "Choose Plus, 100 GB, $10 / month"; with the size in GB when it is given. */
-export const getChoosePattern = (name: string, gigabytes?: number): RegExp => new RegExp(`^Choose ${name}, ${gigabytes === undefined ? '' : `${gigabytes} GB(,|$)`}`)
+/** The name of the row of the card that chooses the plan of a size in GB, such as "Choose 100 GB, $10 / month". */
+export const getChoosePattern = (gigabytes: number): RegExp => new RegExp(`^Choose ${gigabytes} GB(,|$)`)
 
-/** The plan row of the card: the size in GB and the price, with the name in front. */
-export const getPlanLinePattern = (name: string, gigabytes: number): RegExp => new RegExp(`^${name}, ${gigabytes} GB(,|$)`)
+/** The plan row of the card: the size in GB, then the price and how it is billed. */
+export const getPlanLinePattern = (gigabytes: number): RegExp => new RegExp(`^${gigabytes} GB(,|$)`)
 
-/** The name of the item of the menu "Change plan" of a plan: the name of the plan, then its size and price or nothing. */
-export const getPlanItemPattern = (name: string): RegExp => new RegExp(`^${name}(?![A-Za-z])`)
+/** The name of the row of "Change plan" of a plan of a size in GB: "Choose" and the size, or the size of the current plan. */
+export const getPlanItemPattern = (gigabytes: number): RegExp => new RegExp(`^(Choose )?${gigabytes} GB(,| |$)`)
+
+/** The size in GB of the plan of a name the stand-in sells; the card shows the size and not the name. */
+const getGigabytes = async (name: string): Promise<number> => {
+  const plan = (await readPlans(requireStack())).find((one) => one.name === name)
+  if (plan === undefined) throw new Error(`the stand-in sells no plan "${name}"`)
+  return plan.gigabytes
+}
 
 export class SubscriptionDriver {
   private purchasedSubscriptionId: string | undefined
@@ -42,10 +50,10 @@ export class SubscriptionDriver {
     return panel.getByRole('region', { name: SUBSCRIPTION_TITLE, exact: true })
   }
 
-  /** Expects the card to show the plan of a name and a size in GB: the name in front in the plan row. */
-  async expectPlan(name: string, gigabytes: number): Promise<void> {
+  /** Expects the card to show the plan of a size in GB: the size in front in the plan row. */
+  async expectPlan(gigabytes: number): Promise<void> {
     const card = this.getCard(await this.showPage())
-    await expect(card.getByText(getPlanLinePattern(name, gigabytes)).first()).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
+    await expect(card.getByText(getPlanLinePattern(gigabytes)).first()).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
   }
 
   /** Expects the card of the subscription to show the badge or the text; the plugin asks the server every 3 seconds while a payment is awaited. */
@@ -116,17 +124,18 @@ export class SubscriptionDriver {
     await this.expectSubscription(RENEWS)
   }
 
-  /** Buys the plan of a name at the stand-in and waits until the card shows the subscription as active. */
+  /** Buys the monthly plan of a name at the stand-in and waits until the card shows the subscription as active. */
   async choosePlan(name: string): Promise<void> {
+    const gigabytes = await getGigabytes(name)
     const card = this.getCard(await this.showPage())
-    await this.completePayment(await this.openCheckout(card.getByRole('button', { name: getChoosePattern(name) })))
+    await this.completePayment(await this.openCheckout(card.getByRole('button', { name: getChoosePattern(gigabytes) })))
     await this.expectActive()
   }
 
-  /** Expects the card to offer to choose the plan of a name on a row with its size in GB. */
-  async expectBuyOffer(name: string, gigabytes: number): Promise<void> {
+  /** Expects the card to offer to choose a monthly plan on a row with its size in GB. */
+  async expectBuyOffer(gigabytes: number): Promise<void> {
     const card = this.getCard(await this.showPage())
-    const row = card.getByRole('button', { name: getChoosePattern(name, gigabytes) }).filter({ hasText: `${gigabytes} GB of synced files` })
+    const row = card.getByRole('button', { name: getChoosePattern(gigabytes) })
     await expect(row).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
   }
 
@@ -147,11 +156,13 @@ export class SubscriptionDriver {
   }
 
   private async openChangeItem(card: Locator, name: string): Promise<Locator> {
+    const gigabytes = await getGigabytes(name)
     await (await this.openChangeAction(card)).click({ timeout: SUBSCRIPTION_LIMIT_MS })
-    return this.scenario.page.getByRole('menuitemradio', { name: getPlanItemPattern(name) })
+    const plans = this.scenario.page.getByRole('dialog', { name: CHANGE_PLAN, exact: true })
+    return plans.getByRole('button', { name: getPlanItemPattern(gigabytes) })
   }
 
-  /** Expects the menu "Change plan" of the card to offer, or not to offer, the plan of a name: the current plan is listed and cannot be chosen. */
+  /** Expects "Change plan" of the card to offer, or not to offer, the monthly plan of a name: the current plan is listed and cannot be chosen. */
   async expectChangeOffer(name: string, isOffered: boolean): Promise<void> {
     const card = this.getCard(await this.showPage())
     const item = await this.openChangeItem(card, name)
@@ -167,33 +178,33 @@ export class SubscriptionDriver {
     await this.scenario.page.keyboard.press('Escape')
   }
 
-  /** Expects the menu "Change plan" of the card to check the plan of a name as the current plan. */
+  /** Expects "Change plan" of the card to mark the plan of a name as the current plan. */
   async expectCurrentPlan(name: string): Promise<void> {
     const card = this.getCard(await this.showPage())
     const item = await this.openChangeItem(card, name)
-    await expect(item).toHaveAttribute('aria-checked', 'true')
+    await expect(item).toBeDisabled()
     await expect(item).toContainText(CURRENT_PLAN)
     await this.scenario.page.keyboard.press('Escape')
   }
 
-  /** Chooses the plan of a name in the menu "Change plan" of the card, which asks to confirm the switch. */
+  /** Chooses the monthly plan of a name in "Change plan" of the card, which asks to confirm the switch. */
   async chooseChange(name: string): Promise<void> {
     const card = this.getCard(await this.showPage())
     await (await this.openChangeItem(card, name)).click()
-    await expect(this.getSwitchQuestion(name)).toBeVisible()
+    await expect(this.getSwitchQuestion(await getGigabytes(name))).toBeVisible()
   }
 
-  private getSwitchQuestion(name: string): Locator {
-    return this.scenario.page.getByRole('alertdialog', { name: `Switch to ${name}?`, exact: true })
+  private getSwitchQuestion(gigabytes: number): Locator {
+    return this.scenario.page.getByRole('alertdialog', { name: `Switch to ${gigabytes} GB ${MONTHLY}?`, exact: true })
   }
 
-  /** Confirms the switch to the plan of a name and waits until the card shows that plan. */
+  /** Confirms the switch to the monthly plan of a name and waits until the card shows that plan. */
   async confirmChange(name: string): Promise<void> {
-    const question = this.getSwitchQuestion(name)
-    await question.getByRole('button', { name: `Switch to ${name}`, exact: true }).click()
+    const gigabytes = await getGigabytes(name)
+    const question = this.getSwitchQuestion(gigabytes)
+    await question.getByRole('button', { name: `Switch to ${gigabytes} GB ${MONTHLY}`, exact: true }).click()
     await expect(question).toHaveCount(0)
-    const card = this.getCard(await this.showPage())
-    await expect(card.getByText(new RegExp(`^${name}, `)).first()).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
+    await this.expectPlan(gigabytes)
   }
 
   /** Cancels the switch the card asks about. */

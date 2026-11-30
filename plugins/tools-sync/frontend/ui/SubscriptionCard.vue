@@ -2,21 +2,23 @@
 import { formatErrorMessage, type LegalDocument } from '@numen/plugin-sdk'
 /**
  * The card of the subscription of the identity on the page "Identity and licenses", an island card with
- * a row per plan that buys it on a click when there is no subscription, and the
+ * the plans that buy one on a click when there is no subscription, and the
  * rows of the plan, the end of the paid period and the space used with the actions to change or manage
- * it in the menu "..." when there is. A plan chosen in "Change plan" is changed to only after the person confirms
- * the switch. While a payment is awaited, a layer over the rows keeps them in place, says so and offers to
+ * it in the menu "..." when there is. "Change plan" opens the plans, and a plan chosen there is changed to only
+ * after the person confirms the switch. While a payment is awaited, a layer over the rows keeps them in place, says so and offers to
  * stop waiting.
  */
 import { computed, onMounted, ref } from 'vue'
-import { ChevronRight, ServerOff, Settings, UserRound } from '@lucide/vue'
+import { ServerOff, Settings, UserRound } from '@lucide/vue'
 import { Button, CardAction, IslandCard, Spinner } from '@numen/ui'
-import { getOfferDetail, getOfferLine, type PlanOffer } from '../lib/subscriptionView'
+import { getOfferLine, type PlanOffer } from '../lib/subscriptionView'
 import { useSubscription } from '../model/subscription'
 import { WORDS as words } from '../words'
 import AccountMenu from './AccountMenu.vue'
+import ChangePlanDialog from './ChangePlanDialog.vue'
 import EmptyBlock from './EmptyBlock.vue'
 import DeleteCloudDataDialog from './DeleteCloudDataDialog.vue'
+import PlanPicker from './PlanPicker.vue'
 import SwitchPlanDialog from './SwitchPlanDialog.vue'
 import type { SubscriptionCardProps } from './SubscriptionCard.types'
 import './settings.css'
@@ -39,7 +41,7 @@ const { problem, plansProblem } = session
 const { change, manage, openPage } = session.actions
 const { status } = session.account
 const { waiting, starting, startPurchase, cancel } = payment
-const { buyOffers, canLinkKey, changeOffers, currentOffer, canManage } = offers
+const { buyOffers, canLinkKey, changeOffers, currentOffer, canManage, saving } = offers
 const { view, planLine, usage, usedPercent, isFull, validity } = summary
 const { phase } = session.account
 const { typed: typedKey, problem: keyProblem, isLinking, submit: submitKey } = session.key
@@ -54,8 +56,9 @@ const canChangeAccount = computed(
   () => accountData !== undefined && status.value === 'ready' && !isDeleted.value,
 )
 const isConfirmingDelete = ref(false)
+const isChoosingChange = ref(false)
 
-/** The plan chosen in the menu "Change plan" that waits for the person to confirm the switch. */
+/** The plan chosen in "Change plan" that waits for the person to confirm the switch. */
 const pendingOffer = ref<PlanOffer | undefined>(undefined)
 const currentLine = computed(() =>
   currentOffer.value === undefined ? planLine.value : getOfferLine(currentOffer.value),
@@ -67,11 +70,12 @@ onMounted(() => {
 })
 
 /* -------------------------------- Handlers -------------------------------- */
-function onBuy(plan: string): void {
-  startPurchase(plan).catch(onFailure)
+function onBuy(offer: PlanOffer): void {
+  startPurchase(offer.id).catch(onFailure)
 }
 
 function onChoosePlan(offer: PlanOffer): void {
+  isChoosingChange.value = false
   pendingOffer.value = offer
 }
 
@@ -149,11 +153,10 @@ function onFailure(failure: unknown): void {
           v-if="canChangeAccount || canManage || changeOffers.length > 0 || legal.length > 0"
           :has-account-actions="canChangeAccount"
           :can-manage="canManage"
+          :can-change="changeOffers.length > 0"
           :legal="legal"
-          :offers="changeOffers"
-          :current-id="currentOffer?.id ?? ''"
           :is-exporting="accountData?.state.isExporting.value === true"
-          @choose-plan="onChoosePlan"
+          @change-plan="isChoosingChange = true"
           @manage="onManage"
           @open-legal="onOpenLegal"
           @export="onExport"
@@ -207,26 +210,7 @@ function onFailure(failure: unknown): void {
           </div>
         </div>
       </div>
-      <button
-        v-for="offer in buyOffers"
-        :key="offer.id"
-        type="button"
-        class="subscription__row subscription__offer"
-        :aria-label="words.chooseNamed(offer.name, getOfferDetail(offer))"
-        @click="onBuy(offer.id)"
-      >
-        <span class="subscription__label">
-          <span class="subscription__name">{{ offer.name }}</span>
-          <span class="subscription__detail">{{ words.syncedFiles(offer.size) }}</span>
-        </span>
-        <span class="subscription__value">
-          <span v-if="offer.price !== ''" class="subscription__price">
-            {{ offer.price }}
-            <small>{{ words.perMonth }}</small>
-          </span>
-          <ChevronRight class="subscription__chevron" :size="16" aria-hidden="true" />
-        </span>
-      </button>
+      <PlanPicker v-if="buyOffers.length > 0" :offers="buyOffers" :saving="saving" @choose="onBuy" />
       <form v-if="canLinkKey" class="subscription__key" @submit.prevent="onLinkKey">
         <div class="sync-field">
           <label class="sync-field__label" for="subscription-key">{{ words.haveKey }}</label>
@@ -281,6 +265,14 @@ function onFailure(failure: unknown): void {
       :has-subscription="phase === 'active'"
       @confirm="onConfirmDelete"
       @cancel="onCancelDelete"
+    />
+    <ChangePlanDialog
+      v-if="isChoosingChange"
+      :offers="changeOffers"
+      :saving="saving"
+      :current-id="currentOffer?.id ?? ''"
+      @choose="onChoosePlan"
+      @cancel="isChoosingChange = false"
     />
     <SwitchPlanDialog
       v-if="pendingOffer"

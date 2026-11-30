@@ -18,12 +18,19 @@ export interface SubscriptionDates {
   readonly deleteAt: string
 }
 
-/** A plan the person can buy or move to: its name, its size such as "100 GB" and its price for a month such as "$15", empty for a plan with no price. */
+/** How often a plan bills. */
+export type BillingPeriod = 'month' | 'year'
+
+/**
+ * A plan the person can buy or move to: its period, its size such as "100 GB", its price for a month such as "$8"
+ * and the price of its period such as "$96". The prices are empty for a plan with no price.
+ */
 export interface PlanOffer {
   readonly id: string
-  readonly name: string
+  readonly period: BillingPeriod
   readonly size: string
   readonly price: string
+  readonly periodPrice: string
 }
 
 /** What the card shows; the server address and the plan name are empty when the client does not know them. */
@@ -110,17 +117,18 @@ export function getValidity(dates: SubscriptionDates, isTrial: boolean): Validit
   }
 }
 
-/** A plan to show, as the server lists it. */
+/** A plan to show, as the server lists it; the price is for its period. */
 export interface PlanSize {
   readonly id: string
-  readonly name: string
   readonly quotaBytes: number
   readonly priceCents: number
   readonly currency: string
+  readonly period: BillingPeriod
 }
 
 const BYTES_IN_GB = 2 ** 30
 const CENTS_IN_UNIT = 100
+const MONTHS_IN_YEAR = 12
 const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = { USD: '$', EUR: '€', GBP: '£' }
 
 /** The size in GB, where 1 GB is 2^30 bytes, such as "10 GB" or "1.5 GB". */
@@ -137,15 +145,47 @@ export function formatPrice(cents: number, currency: string): string {
   return symbol === undefined ? `${amount} ${currency}` : `${symbol}${amount}`
 }
 
+/** The price for a month of a plan in cents: the price of a year is spread over its twelve months. */
+const getMonthCents = (plan: PlanSize): number =>
+  plan.period === 'year' ? Math.round(plan.priceCents / MONTHS_IN_YEAR) : plan.priceCents
+
+/** The plan to offer: its size, its price for a month and the price of its period. */
+export function getPlanOffer(plan: PlanSize): PlanOffer {
+  return {
+    id: plan.id,
+    period: plan.period,
+    size: formatSize(plan.quotaBytes),
+    price: formatPrice(getMonthCents(plan), plan.currency),
+    periodPrice: formatPrice(plan.priceCents, plan.currency),
+  }
+}
+
 /**
- * The plan row of the card: the name, the size and the price for a month, such as "Plus, 100 GB, $15 / month". An
- * empty price is left out.
+ * The plan row of the card: the size, the price for a month and how often it is billed, such as
+ * "100 GB, $8 / month, billed yearly". A plan with no price shows only its size.
  */
 export function getPlanLine(plan: PlanSize): string {
-  const price = formatPrice(plan.priceCents, plan.currency)
-  return [plan.name, formatSize(plan.quotaBytes), price === '' ? '' : words.pricePerMonth(price)]
-    .filter((part) => part !== '')
-    .join(', ')
+  const price = formatPrice(getMonthCents(plan), plan.currency)
+  const size = formatSize(plan.quotaBytes)
+  if (price === '') return size
+  const billed = plan.period === 'year' ? words.billedYearly : words.billedMonthly
+  return [size, words.pricePerMonth(price), billed].join(', ')
+}
+
+/**
+ * How much a year costs less when it is paid at once, such as "Save 20%": the smallest saving of a size, in whole
+ * percent. Empty unless every size is sold by the month and by the year and every size saves.
+ */
+export function getSavingText(plans: readonly PlanSize[]): string {
+  const sizes = new Set(plans.map((plan) => plan.quotaBytes))
+  const shares = [...sizes].map((quotaBytes) => {
+    const month = plans.find((plan) => plan.quotaBytes === quotaBytes && plan.period === 'month')
+    const year = plans.find((plan) => plan.quotaBytes === quotaBytes && plan.period === 'year')
+    if (month === undefined || year === undefined || month.priceCents === 0) return 0
+    return Math.round((1 - year.priceCents / (MONTHS_IN_YEAR * month.priceCents)) * 100)
+  })
+  const saving = Math.min(...shares)
+  return shares.length > 0 && saving > 0 ? words.saveShare(saving) : ''
 }
 
 /** The space in use against the quota, such as "2 GB of 100 GB". It may be above the quota. */
@@ -159,14 +199,36 @@ export function getUsagePercent(usedBytes: number, quotaBytes: number): number {
   return Math.min(100, Math.round((usedBytes / quotaBytes) * 100))
 }
 
-/** The size and the price for a month of a plan to choose, such as "100 GB, $15 / month"; a plan with no price shows only its size. */
-export function getOfferDetail(offer: PlanOffer): string {
-  return [offer.size, offer.price === '' ? '' : words.pricePerMonth(offer.price)]
+/** What a yearly plan charges for its year, such as "billed $96 yearly"; empty for a monthly plan or no price. */
+export function getBilledText(offer: PlanOffer): string {
+  return offer.period === 'year' && offer.periodPrice !== ''
+    ? words.billedYearlyPrice(offer.periodPrice)
+    : ''
+}
+
+/**
+ * A plan to choose: its size, its price for a month and, for a yearly plan, the price of the year, such as
+ * "100 GB, $8 / month, billed $96 yearly". A plan with no price shows only its size.
+ */
+export function getOfferLine(offer: PlanOffer): string {
+  return [offer.size, offer.price === '' ? '' : words.pricePerMonth(offer.price), getBilledText(offer)]
     .filter((part) => part !== '')
     .join(', ')
 }
 
-/** A plan to choose with its name in front, such as "Plus, 100 GB, $15 / month". */
-export function getOfferLine(offer: PlanOffer): string {
-  return [offer.name, getOfferDetail(offer)].filter((part) => part !== '').join(', ')
-}
+/** The plan by its size and its period, such as "100 GB yearly". */
+export const getOfferName = (offer: PlanOffer): string =>
+  words.planName(offer.size, offer.period === 'year')
+
+/** Whether the plans are sold by the month and by the year, so the person chooses the period. */
+export const hasBothPeriods = (offers: readonly PlanOffer[]): boolean =>
+  offers.some((offer) => offer.period === 'month') &&
+  offers.some((offer) => offer.period === 'year')
+
+/** The period a plan picker starts on: the period of the current plan, or a month. */
+export const getStartPeriod = (offers: readonly PlanOffer[], currentId: string): BillingPeriod =>
+  offers.find((offer) => offer.id === currentId)?.period ?? 'month'
+
+/** The plans a picker shows for the period chosen in its switch; every plan when it has no switch. */
+export const getShownOffers = (offers: readonly PlanOffer[], period: string): readonly PlanOffer[] =>
+  hasBothPeriods(offers) ? offers.filter((offer) => offer.period === period) : offers

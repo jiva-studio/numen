@@ -57,7 +57,7 @@ func getSubscriptionResponse(state subscription.State) api.GetSubscriptionRespon
 	}
 }
 
-// ListPlans returns the plans the server sells, ascending by quota. A device with no identity gets ErrNoIdentity
+// ListPlans returns the plans the server sells, ascending by quota and then by period. A device with no identity gets ErrNoIdentity
 // and the server is not asked.
 func (s *Subscription) ListPlans(ctx context.Context, _ api.ListPlansRequest) (api.ListPlansResponse, error) {
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
@@ -69,9 +69,19 @@ func (s *Subscription) ListPlans(ctx context.Context, _ api.ListPlansRequest) (a
 	}
 	response := api.ListPlansResponse{Plans: make([]api.Plan, 0, len(plans))}
 	for _, plan := range plans {
-		response.Plans = append(response.Plans, api.Plan{ID: plan.ID, Name: plan.Name, QuotaBytes: plan.QuotaBytes, PriceCents: plan.PriceCents, Currency: plan.Currency})
+		response.Plans = append(response.Plans, api.Plan{
+			ID: plan.ID, Name: plan.Name, QuotaBytes: plan.QuotaBytes, PriceCents: plan.PriceCents, Currency: plan.Currency,
+			Period: getPeriod(plan.Period),
+		})
 	}
 	return response, nil
+}
+
+func getPeriod(period subscription.Period) api.Period {
+	if period == subscription.PeriodYear {
+		return api.PeriodYear
+	}
+	return api.PeriodMonth
 }
 
 // CreateCheckout returns the address of a payment page for the plan. A device with no identity gets ErrNoIdentity

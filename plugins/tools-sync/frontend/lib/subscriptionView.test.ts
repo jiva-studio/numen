@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   formatPrice,
   formatSize,
-  getOfferDetail,
   getOfferLine,
+  getOfferName,
   getPlanLine,
+  getPlanOffer,
+  getSavingText,
+  getShownOffers,
+  getStartPeriod,
   getSubscriptionView,
   getUsagePercent,
   getUsageText,
@@ -13,7 +17,10 @@ import {
 } from './subscriptionView'
 
 const GIB = 2 ** 30
-const PLUS = { id: 'plus', name: 'Plus', quotaBytes: 100 * GIB, priceCents: 1000, currency: 'USD' }
+const PLUS = { id: 'plus', quotaBytes: 100 * GIB, priceCents: 1000, currency: 'USD', period: 'month' as const }
+const PLUS_YEARLY = { ...PLUS, id: 'plus-yearly', priceCents: 9600, period: 'year' as const }
+const BASIC = { id: 'basic', quotaBytes: 10 * GIB, priceCents: 500, currency: 'USD', period: 'month' as const }
+const BASIC_YEARLY = { ...BASIC, id: 'basic-yearly', priceCents: 4800, period: 'year' as const }
 
 describe('formatSize', () => {
   it('shows whole gibibytes as GB', () => {
@@ -31,13 +38,50 @@ describe('formatSize', () => {
 })
 
 describe('getPlanLine', () => {
-  it('joins the name, the size and the price for a month of a plan', () => {
-    expect(getPlanLine(PLUS)).toBe('Plus, 100 GB, $10 / month')
+  it('joins the size, the price for a month and how often a monthly plan is billed', () => {
+    expect(getPlanLine(PLUS)).toBe('100 GB, $10 / month, billed monthly')
   })
 
-  it('leaves out an empty name and an empty price', () => {
-    expect(getPlanLine({ ...PLUS, name: '' })).toBe('100 GB, $10 / month')
-    expect(getPlanLine({ ...PLUS, priceCents: 0 })).toBe('Plus, 100 GB')
+  it('spreads the price of a yearly plan over its months and says it is billed yearly', () => {
+    expect(getPlanLine(PLUS_YEARLY)).toBe('100 GB, $8 / month, billed yearly')
+  })
+
+  it('shows only the size of a plan with no price', () => {
+    expect(getPlanLine({ ...PLUS, priceCents: 0 })).toBe('100 GB')
+  })
+})
+
+describe('getPlanOffer', () => {
+  it('has the price for a month and the price of the year of a yearly plan', () => {
+    expect(getPlanOffer(BASIC_YEARLY)).toStrictEqual({
+      id: 'basic-yearly',
+      period: 'year',
+      size: '10 GB',
+      price: '$4',
+      periodPrice: '$48',
+    })
+  })
+
+  it('rounds the price of a year for a month to the cent', () => {
+    expect(getPlanOffer({ ...BASIC_YEARLY, priceCents: 5000 }).price).toBe('$4.17')
+  })
+})
+
+describe('getSavingText', () => {
+  it('says what a year saves against twelve months, in whole percent', () => {
+    expect(getSavingText([BASIC, BASIC_YEARLY, PLUS, PLUS_YEARLY])).toBe('Save 20%')
+  })
+
+  it('says the smallest saving of the sizes', () => {
+    expect(getSavingText([BASIC, { ...BASIC_YEARLY, priceCents: 5400 }, PLUS, PLUS_YEARLY])).toBe(
+      'Save 10%',
+    )
+  })
+
+  it('says nothing when a size is not sold by the year or a year saves nothing', () => {
+    expect(getSavingText([BASIC, BASIC_YEARLY, PLUS])).toBe('')
+    expect(getSavingText([BASIC, { ...BASIC_YEARLY, priceCents: 6000 }])).toBe('')
+    expect(getSavingText([])).toBe('')
   })
 })
 
@@ -170,19 +214,57 @@ describe('getUsageText', () => {
 })
 
 describe('getOfferLine', () => {
-  const PRO_OFFER = { id: 'pro', name: 'Pro', size: '250 GB', price: '$15' }
+  const PRO_OFFER = {
+    id: 'pro',
+    period: 'month' as const,
+    size: '250 GB',
+    price: '$15',
+    periodPrice: '$15',
+  }
+  const PRO_YEARLY_OFFER = {
+    id: 'pro-yearly',
+    period: 'year' as const,
+    size: '250 GB',
+    price: '$12',
+    periodPrice: '$144',
+  }
 
-  it('names the plan with its size and its price for a month', () => {
-    expect(getOfferLine(PRO_OFFER)).toBe('Pro, 250 GB, $15 / month')
-    expect(getOfferDetail(PRO_OFFER)).toBe('250 GB, $15 / month')
+  it('shows the size and the price for a month of a monthly plan', () => {
+    expect(getOfferLine(PRO_OFFER)).toBe('250 GB, $15 / month')
+  })
+
+  it('adds what a yearly plan charges for its year', () => {
+    expect(getOfferLine(PRO_YEARLY_OFFER)).toBe('250 GB, $12 / month, billed $144 yearly')
   })
 
   it('leaves out the price of a plan with no price', () => {
-    expect(getOfferLine({ ...PRO_OFFER, price: '' })).toBe('Pro, 250 GB')
+    expect(getOfferLine({ ...PRO_YEARLY_OFFER, price: '', periodPrice: '' })).toBe('250 GB')
   })
 
-  it('leaves out an empty name or empty detail', () => {
-    expect(getOfferLine({ ...PRO_OFFER, name: '' })).toBe('250 GB, $15 / month')
-    expect(getOfferLine({ ...PRO_OFFER, size: '', price: '' })).toBe('Pro')
+  it('names the plan by its size and its period', () => {
+    expect(getOfferName(PRO_OFFER)).toBe('250 GB monthly')
+    expect(getOfferName(PRO_YEARLY_OFFER)).toBe('250 GB yearly')
+  })
+})
+
+describe('getShownOffers', () => {
+  const OFFERS = [BASIC, BASIC_YEARLY, PLUS, PLUS_YEARLY].map((plan) => getPlanOffer(plan))
+
+  it('shows the plans of the period chosen when both periods are sold', () => {
+    expect(getShownOffers(OFFERS, 'year').map((offer) => offer.id)).toStrictEqual([
+      'basic-yearly',
+      'plus-yearly',
+    ])
+  })
+
+  it('shows every plan when one period only is sold', () => {
+    const monthly = [getPlanOffer(BASIC), getPlanOffer(PLUS)]
+    expect(getShownOffers(monthly, 'year')).toStrictEqual(monthly)
+  })
+
+  it('starts on the period of the current plan, or on a month', () => {
+    expect(getStartPeriod(OFFERS, 'plus-yearly')).toBe('year')
+    expect(getStartPeriod(OFFERS, 'plus')).toBe('month')
+    expect(getStartPeriod(OFFERS, '')).toBe('month')
   })
 })

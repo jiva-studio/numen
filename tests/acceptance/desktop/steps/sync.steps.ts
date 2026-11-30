@@ -152,16 +152,16 @@ When('the person buys the plan {string}', async ({ person }, name: string) => {
   await person.subscription.choosePlan(name)
 })
 
-Then('the page offers to buy the plan {string} with {int} GB', async ({ person }, name: string, gigabytes: number) => {
-  await person.subscription.expectBuyOffer(name, gigabytes)
+Then('the page offers to buy the plan {string} with {int} GB', async ({ person }, _name: string, gigabytes: number) => {
+  await person.subscription.expectBuyOffer(gigabytes)
 })
 
 Then('the page does not offer to buy a plan', async ({ person }) => {
   await person.subscription.expectNoBuyOffer()
 })
 
-Then('the subscription shows the plan {string} with {int} GB{on}', async ({ person }, name: string, gigabytes: number, computer: ComputerName) => {
-  await person.computers.expectPlan(computer, name, gigabytes)
+Then('the subscription shows the plan {string} with {int} GB{on}', async ({ person }, _name: string, gigabytes: number, computer: ComputerName) => {
+  await person.computers.expectPlan(computer, gigabytes)
 })
 
 When('the person changes the plan to {string}', async ({ person }, name: string) => {

@@ -41,9 +41,25 @@ func (b *SubscriptionAccess) ListPlans(ctx context.Context) ([]domain.Plan, erro
 	}
 	plans := make([]domain.Plan, 0, len(read))
 	for _, plan := range read {
-		plans = append(plans, domain.Plan{ID: plan.ID, Name: plan.Name, QuotaBytes: plan.QuotaBytes, PriceCents: plan.PriceCents, Currency: plan.Currency})
+		period, err := getPeriod(plan.Period)
+		if err != nil {
+			return nil, err
+		}
+		plans = append(plans, domain.Plan{ID: plan.ID, Name: plan.Name, QuotaBytes: plan.QuotaBytes, PriceCents: plan.PriceCents, Currency: plan.Currency, Period: period})
 	}
 	return plans, nil
+}
+
+// getPeriod reads no period as a month: a sync server without jiva-studio/numen-cloud#161 sells monthly plans only and
+// sends no period.
+func getPeriod(wire syncprotocol.BillingPeriod) (domain.Period, error) {
+	switch wire {
+	case syncv1.BillingPeriod_BILLING_PERIOD_UNSPECIFIED, syncv1.BillingPeriod_BILLING_PERIOD_MONTH:
+		return domain.PeriodMonth, nil
+	case syncv1.BillingPeriod_BILLING_PERIOD_YEAR:
+		return domain.PeriodYear, nil
+	}
+	return 0, fmt.Errorf("the sync server sent the billing period %v that this version does not know", wire)
 }
 
 func (b *SubscriptionAccess) CreateCheckout(ctx context.Context, plan string) (string, error) {
