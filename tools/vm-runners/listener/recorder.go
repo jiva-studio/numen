@@ -106,11 +106,11 @@ func (r *Recorder) start(host string) error {
 		r.recordings = map[string]*filmSession{}
 	}
 	r.recordings[host] = running
-	go r.film(ctx, instance, running)
+	go r.captureFrames(ctx, instance, running)
 	return nil
 }
 
-func (r *Recorder) film(ctx context.Context, instance Instance, running *filmSession) {
+func (r *Recorder) captureFrames(ctx context.Context, instance Instance, running *filmSession) {
 	defer close(running.done)
 	ticker := time.NewTicker(frameInterval)
 	defer ticker.Stop()
