@@ -564,27 +564,24 @@ func TestLockEntries_ReusesVaultMutexAndSerializesAccess(t *testing.T) {
 	}
 	unlockOther()
 
-	acquired := make(chan struct{})
-	done := make(chan struct{})
-	go func() {
-		unlock2 := h.use.lockEntries(unitVault)
-		close(acquired)
-		unlock2()
-		close(done)
-	}()
-
-	select {
-	case <-acquired:
-		t.Fatal("second caller entered critical section while first held vault lock")
-	default:
+	if firstLock.TryLock() {
+		firstLock.Unlock()
+		t.Fatal("vault mutex was not locked by lockEntries")
 	}
 
 	unlock1()
-	<-done
 
+	if !firstLock.TryLock() {
+		t.Fatal("vault mutex was not released by unlock")
+	}
+	firstLock.Unlock()
+
+	unlock2 := h.use.lockEntries(unitVault)
 	if h.use.vaults[unitVault] != firstLock {
+		unlock2()
 		t.Fatal("expected vault mutex to be reused across calls")
 	}
+	unlock2()
 }
 
 func TestExecute_SelectsWholeOrStreamAtBigFileLimitBoundary(t *testing.T) {
@@ -652,7 +649,7 @@ func TestExecute_SelectsWholeOrStreamAtBigFileLimitBoundary(t *testing.T) {
 	})
 }
 
-func TestExecute_HoldsStagedNameDuringDownloadAndReleasesAfter(t *testing.T) {
+func TestExecute_ProtectsStagedNameDuringDownloadAndReleasesAfter(t *testing.T) {
 	h := newUnitHarness()
 	blob := []byte("sealed")
 	plain := []byte("plain")

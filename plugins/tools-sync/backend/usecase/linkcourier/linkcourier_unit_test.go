@@ -14,7 +14,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-var fixedTime = time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+func getFixedTime() time.Time {
+	return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+}
 
 type workCall struct {
 	since uint64
@@ -97,7 +99,7 @@ func (f *fakeRelay) CreateChannel(ctx context.Context) (relay.Channel, error) {
 	if fn != nil {
 		return fn(ctx)
 	}
-	return relay.Channel{ID: []byte("chan-created-16b"), ExpiresAt: fixedTime.Add(5 * time.Minute)}, nil
+	return relay.Channel{ID: []byte("chan-created-16b"), ExpiresAt: getFixedTime().Add(5 * time.Minute)}, nil
 }
 
 func (f *fakeRelay) SendMessage(ctx context.Context, channelID []byte, to relay.Side, body []byte) (uint32, error) {
@@ -171,7 +173,7 @@ type fakeClock struct {
 	waitFn func(ctx context.Context, d time.Duration) error
 }
 
-func (f *fakeClock) Now() time.Time { return fixedTime }
+func (f *fakeClock) Now() time.Time { return getFixedTime() }
 
 func (f *fakeClock) Wait(ctx context.Context, d time.Duration) error {
 	f.mu.Lock()
@@ -585,12 +587,30 @@ func TestCourierExecuteLoopChannelSwitchAndCleanup(t *testing.T) {
 				return ports.LinkWork{Version: 2, IsActive: true, ChannelID: []byte("chan-created-16b"), Outbound: [][]byte{[]byte("hello")}}, nil
 			case 5:
 				// Wait until reader for first channel is running, then switch to a new channel (scanner side).
-				<-waitStarted
+				select {
+				case <-waitStarted:
+				case <-time.After(5 * time.Second):
+					t.Error("timed out waiting for first reader to start")
+					cancel()
+					return ports.LinkWork{}, ctx.Err()
+				}
 				return ports.LinkWork{Version: 3, IsActive: true, ChannelID: []byte("chan-scanner-16b"), Outbound: [][]byte{[]byte("reply")}}, nil
 			case 6:
 				// First channel reader must have ended before second channel started.
-				<-waitEnded
-				<-waitStarted
+				select {
+				case <-waitEnded:
+				case <-time.After(5 * time.Second):
+					t.Error("timed out waiting for first reader to end")
+					cancel()
+					return ports.LinkWork{}, ctx.Err()
+				}
+				select {
+				case <-waitStarted:
+				case <-time.After(5 * time.Second):
+					t.Error("timed out waiting for second reader to start")
+					cancel()
+					return ports.LinkWork{}, ctx.Err()
+				}
 				// Close second channel.
 				return ports.LinkWork{Version: 4, IsActive: true, ChannelID: []byte("chan-scanner-16b"), IsClosed: true}, nil
 			default:

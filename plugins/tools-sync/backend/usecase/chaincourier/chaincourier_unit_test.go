@@ -240,7 +240,7 @@ func (f *fakeSightings) WriteEntrySightings(_ context.Context, seen map[string]i
 
 func TestPublish_ReturnsFalseWhenNotPendingOrCoreFails(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	core := &fakeChainCore{pending: account.ChainPublish{IsPending: false}}
 	chain := &fakeChain{}
@@ -264,7 +264,7 @@ func TestPublish_ReturnsFalseWhenNotPendingOrCoreFails(t *testing.T) {
 
 func TestPublish_EndorsesRevokedDevicesAndReportsAccepted(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
 	fx := newTestChainFixture(t, at, "A", "B", "C")
 	fx.addAt(t, fx.recovery, "A", at)
@@ -301,7 +301,7 @@ func TestPublish_EndorsesRevokedDevicesAndReportsAccepted(t *testing.T) {
 
 func TestPublish_SkipsEndorseWhenPendingIsNotExtensionOfStored(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
 
 	storedFx := newTestChainFixture(t, at, "A", "B")
@@ -330,7 +330,7 @@ func TestPublish_SkipsEndorseWhenPendingIsNotExtensionOfStored(t *testing.T) {
 
 func TestPublish_HandlesConfirmRevokedErrors(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
 	fx := newTestChainFixture(t, at, "A", "B")
 	fx.addAt(t, fx.recovery, "A", at)
@@ -396,7 +396,7 @@ func TestPublish_HandlesConfirmRevokedErrors(t *testing.T) {
 
 func TestPublish_HandlesAppendStaleAndError(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
 	fx := newTestChainFixture(t, at, "A", "B")
 	fx.addAt(t, fx.recovery, "A", at)
@@ -458,7 +458,7 @@ func TestPublish_HandlesAppendStaleAndError(t *testing.T) {
 
 func TestAdopt_ReturnsErrorsOnIdentityChainAndCoreFailures(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
 	fx := newTestChainFixture(t, at, "A", "B")
 	fx.addAt(t, fx.recovery, "A", at)
@@ -526,7 +526,7 @@ func TestAdopt_ReturnsErrorsOnIdentityChainAndCoreFailures(t *testing.T) {
 
 func TestAdopt_SkipsAdoptWhenEqualOrShorterAndNotPreferred(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
 	fx := newTestChainFixture(t, at, "A", "B")
 	fx.addAt(t, fx.recovery, "A", at)
@@ -566,7 +566,7 @@ func TestAdopt_SkipsAdoptWhenEqualOrShorterAndNotPreferred(t *testing.T) {
 
 func TestAdopt_AdoptsLongerChainAndReportsRevocationNotice(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
 	fx := newTestChainFixture(t, at, "A", "B", "C")
 	fx.addAt(t, fx.recovery, "A", at)
@@ -629,7 +629,7 @@ func TestAdopt_AdoptsLongerChainAndReportsRevocationNotice(t *testing.T) {
 
 func TestAdopt_AdoptsPreferredShorterForkAndRecordsForkNotice(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
 
 	fx := newTestChainFixture(t, at, "A", "B", "C", "D")
@@ -705,7 +705,7 @@ func TestAdopt_AdoptsPreferredShorterForkAndRecordsForkNotice(t *testing.T) {
 
 func TestAdopt_SightingsFreshClampingReadErrorAndWriteRetry(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
 
 	t.Run("fresh sightings use signer time when older than now", func(t *testing.T) {
@@ -853,7 +853,7 @@ func TestAdopt_SightingsFreshClampingReadErrorAndWriteRetry(t *testing.T) {
 
 func TestAdopt_NotifyHealthClearAndReportStateTransitions(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
 	fx := newTestChainFixture(t, at, "A", "B", "C")
 	fx.addAt(t, fx.recovery, "A", at)
@@ -915,7 +915,7 @@ func TestAdopt_NotifyHealthClearAndReportStateTransitions(t *testing.T) {
 
 func TestLoop_RunsAdoptEveryThirtyRoundsAndRespectsIsIdle(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
 	fx := newTestChainFixture(t, at, "A")
 	fx.addAt(t, fx.recovery, "A", at)
@@ -973,7 +973,7 @@ func TestLoop_RunsAdoptEveryThirtyRoundsAndRespectsIsIdle(t *testing.T) {
 
 func TestLoop_BackoffDoublesCapsAtOneMinuteAndResetsOnSuccess(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
 	fx := newTestChainFixture(t, at, "A")
 	fx.addAt(t, fx.recovery, "A", at)
@@ -1039,7 +1039,7 @@ func TestLoop_BackoffDoublesCapsAtOneMinuteAndResetsOnSuccess(t *testing.T) {
 
 func TestLoop_JoinsWaitPublishAndAdoptErrors(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	core := &fakeChainCore{getErr: errFakeCore}
 	ident := &fakeIdentity{err: errFakeIdentity}
@@ -1069,7 +1069,7 @@ func TestLoop_JoinsWaitPublishAndAdoptErrors(t *testing.T) {
 
 func TestLoop_BacksOffOnAdoptFailureAlone(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	core := &fakeChainCore{
 		getPublishFunc: func(call int) (account.ChainPublish, error) {
@@ -1109,7 +1109,7 @@ func TestLoop_BacksOffOnAdoptFailureAlone(t *testing.T) {
 
 func TestLoop_ReportPublishHealthStateMachineAndTruncation(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	h := &fakeHealth{clearErr: errFakeHealth}
 	loop := NewLoop(Deps{Health: h}, &fakeClock{})

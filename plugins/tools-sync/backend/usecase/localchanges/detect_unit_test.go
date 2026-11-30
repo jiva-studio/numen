@@ -255,7 +255,7 @@ func TestDetectMovesExecuteErrors(t *testing.T) {
 	})
 }
 
-func TestDetectMovesNoGoneSkipsAbsentListingAndAbsenceWrite(t *testing.T) {
+func TestDetectMovesNoMissingSkipsAbsentListingAndAbsenceWrite(t *testing.T) {
 	df := newDetectFixture()
 	rec := makeDetectRecord(1, "notes/a.md", "alpha")
 	df.state.sightings["notes/a.md"] = makeSettledSnapshot(df.clock.now, "alpha")

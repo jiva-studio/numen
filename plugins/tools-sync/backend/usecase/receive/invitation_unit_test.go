@@ -420,7 +420,7 @@ func makeInvRemoveReaderEntry(logFmt *fakeLogFormat, prev *domainshare.LogEntry,
 
 func TestReadInvitation_RejectsBadInvitationAndWrongAccount(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	t.Run("malformed invitation text", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
@@ -478,7 +478,7 @@ func TestReadInvitation_RejectsBadInvitationAndWrongAccount(t *testing.T) {
 
 func TestReadInvitation_HandlesFindReceivedLinkAndFollowErrors(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	t.Run("GetVaults fails", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
@@ -555,8 +555,8 @@ func TestReadInvitation_HandlesFindReceivedLinkAndFollowErrors(t *testing.T) {
 			OwnerChain:        longerChain.Bytes(),
 		})
 		_, err = NewReadInvitation(h.deps).Execute(ctx, text)
-		if !errors.Is(err, domainshare.ErrRolledBack) {
-			t.Fatalf("err = %v, want %v", err, domainshare.ErrRolledBack)
+		if !errors.Is(err, errChainRolledBack) {
+			t.Fatalf("err = %v, want %v", err, errChainRolledBack)
 		}
 	})
 
@@ -601,7 +601,7 @@ func TestReadInvitation_HandlesFindReceivedLinkAndFollowErrors(t *testing.T) {
 
 func TestReadInvitation_PreviewsNewExistingAndEndedShares(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	t.Run("fresh share cleans name and skips unrelated vaults", func(t *testing.T) {
 		h := newInvitationHarness(t, "Team/Notes:2026")
@@ -729,7 +729,7 @@ func TestReadInvitation_PreviewsNewExistingAndEndedShares(t *testing.T) {
 
 func TestAcceptInvitation_ReceivesNewShareAndRunsFirstPass(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	h := newInvitationHarness(t, "Team/Docs")
 	h.folders.folder = ports.ReceivedFolder{Path: "/vaults/Team_Docs", Name: "Team_Docs"}
@@ -788,7 +788,7 @@ func TestAcceptInvitation_ReceivesNewShareAndRunsFirstPass(t *testing.T) {
 
 func TestAcceptInvitation_ValidationAndReceiveErrorPaths(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	t.Run("open error", func(t *testing.T) {
 		h := newInvitationHarness(t, "Docs")
@@ -972,9 +972,9 @@ func TestAcceptInvitation_ValidationAndReceiveErrorPaths(t *testing.T) {
 	})
 }
 
-func TestAcceptInvitation_RejoinsEndedSharePreservingSeenAndResettingServerSeq(t *testing.T) {
+func TestAcceptInvitation_RejoinsEndedSharePreservingHistoryAndResettingServerSeq(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	h := newInvitationHarness(t, "Rejoined/Docs")
 	// Log: create (1) -> add reader (2) -> remove reader (3) -> re-add reader at epoch 1 (4).
@@ -1036,7 +1036,7 @@ func TestAcceptInvitation_RejoinsEndedSharePreservingSeenAndResettingServerSeq(t
 
 func TestAcceptInvitation_RejoinErrorPathsAndNilFreshReceived(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	setupEnded := func(t *testing.T) *invitationHarness {
 		t.Helper()

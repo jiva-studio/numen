@@ -13,7 +13,9 @@ import (
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 )
 
-var fixedNow = time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+func getFixedNow() time.Time {
+	return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+}
 
 type fakeIdentity struct {
 	getFn  func(ctx context.Context) (domain.Identity, error)
@@ -76,7 +78,7 @@ func (f *fakeServer) SignIn(ctx context.Context, proof domain.Proof) (domain.Ses
 	}
 	return domain.Session{
 		Token:     "tok-1",
-		ExpiresAt: fixedNow.Add(10 * time.Minute),
+		ExpiresAt: getFixedNow().Add(10 * time.Minute),
 	}, nil
 }
 
@@ -146,7 +148,7 @@ func newKeepHarness() *keepHarness {
 	id := &fakeIdentity{}
 	srv := &fakeServer{}
 	hlth := &fakeHealth{}
-	clk := &fakeClock{now: fixedNow}
+	clk := &fakeClock{now: getFixedNow()}
 	ch := &fakeChains{}
 	k := NewKeep(Deps{
 		Identity: id,
@@ -209,7 +211,7 @@ func TestKeepRefreshSignInFlowAndTokenState(t *testing.T) {
 	}
 
 	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
-		return domain.Session{Token: "tok-2", ExpiresAt: fixedNow.Add(5 * time.Minute)}, nil
+		return domain.Session{Token: "tok-2", ExpiresAt: getFixedNow().Add(5 * time.Minute)}, nil
 	}
 	if err := h.keep.Refresh(t.Context()); err != nil {
 		t.Fatalf("second Refresh returned error: %v", err)
@@ -290,7 +292,7 @@ func TestKeepSignInRenewalDurationBounds(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newKeepHarness()
 			h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
-				return domain.Session{Token: "tok", ExpiresAt: fixedNow.Add(tc.expiresIn)}, nil
+				return domain.Session{Token: "tok", ExpiresAt: getFixedNow().Add(tc.expiresIn)}, nil
 			}
 			wait, isFailed := h.keep.signIn(t.Context())
 			if isFailed {
@@ -355,7 +357,7 @@ func TestKeepBackOffExponentialCapResetAndIdle(t *testing.T) {
 }
 
 func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
-	t.Run("cancelled context returns zero without reporting", func(t *testing.T) {
+	t.Run("canceled context returns zero without reporting", func(t *testing.T) {
 		h := newKeepHarness()
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
@@ -364,7 +366,7 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 			t.Errorf("wait = %v, want 0", wait)
 		}
 		if len(h.health.reported) != 0 || len(h.health.cleared) != 0 {
-			t.Errorf("expected no health calls on cancelled ctx")
+			t.Errorf("expected no health calls on canceled ctx")
 		}
 	})
 
@@ -606,7 +608,7 @@ func TestKeepExecuteLoopAndCancellation(t *testing.T) {
 		}
 	})
 
-	t.Run("stops before Wait when context cancelled during signIn", func(t *testing.T) {
+	t.Run("stops before Wait when context canceled during signIn", func(t *testing.T) {
 		h := newKeepHarness()
 		ctx, cancel := context.WithCancel(t.Context())
 		h.server.challengeFn = func(context.Context, []byte) (domain.Challenge, error) {
