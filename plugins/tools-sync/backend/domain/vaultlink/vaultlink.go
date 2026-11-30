@@ -22,6 +22,10 @@ const (
 // ErrNotConnected means a vault has no link.
 var ErrNotConnected = errors.New("the vault is not connected to a synced vault")
 
+// ErrOtherServer means the link of a vault was made with another sync server than the current one, so the vault is
+// not connected to the current one.
+var ErrOtherServer = fmt.Errorf("%w: its link belongs to another sync server", ErrNotConnected)
+
 var errNoKeys = errors.New("the vault has no key")
 
 // FeedCursor is the place in the file change feed of the host that the vault was read up to.
@@ -30,8 +34,9 @@ type FeedCursor struct {
 	Seq    int64  `json:"seq"`
 }
 
-// Link is link.json of a connected vault.
+// Link is link.json of a connected vault. Server is the normalized address of the sync server the link was made with.
 type Link struct {
+	Server         string            `json:"server"`
 	RemoteVaultID  string            `json:"remoteVaultId"`
 	SealedKey      []byte            `json:"sealedKey"`
 	LaterKeys      []SealedKey       `json:"laterKeys,omitempty"`
@@ -46,6 +51,9 @@ type Link struct {
 	Kind           string            `json:"kind,omitempty"`
 	Received       *ShareRecord      `json:"received,omitempty"`
 }
+
+// IsOnServer reports whether the link was made with the sync server at the normalized address.
+func (l Link) IsOnServer(address string) bool { return l.Server == address }
 
 // RemoteVault is a synced vault of the account, with its last name.
 type RemoteVault struct {

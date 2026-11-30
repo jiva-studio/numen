@@ -75,6 +75,9 @@ func (u *ConnectVault) ExecuteHeld(ctx context.Context, in ConnectInput) error {
 	if err := u.checkNotConnected(ctx, in); err != nil {
 		return err
 	}
+	if err := u.forgetOtherServer(ctx, in.VaultID); err != nil {
+		return err
+	}
 	vault, err := u.getVault(ctx, in.VaultID)
 	if err != nil {
 		return err
@@ -105,6 +108,17 @@ func (u *ConnectVault) checkNotReceived(ctx context.Context, id domain.VaultID) 
 		return share.ErrReceivedNotSynced
 	}
 	return nil
+}
+
+func (u *ConnectVault) forgetOtherServer(ctx context.Context, id domain.VaultID) error {
+	_, err := u.reader.deps.State.ReadLink(ctx, id)
+	switch {
+	case errors.Is(err, vaultlink.ErrOtherServer):
+		return u.reader.deps.Forget.ForgetVault(ctx, id)
+	case errors.Is(err, vaultlink.ErrNotConnected):
+		return nil
+	}
+	return err
 }
 
 func (u *ConnectVault) getVault(ctx context.Context, id domain.VaultID) (domain.Vault, error) {
@@ -187,7 +201,7 @@ func (u *ConnectVault) writeLink(ctx context.Context, id domain.VaultID, remoteI
 		return err
 	}
 	link := vaultlink.Link{
-		RemoteVaultID: hex.EncodeToString(remoteID), SealedKey: first, LaterKeys: later, CatalogName: name, ServerSeq: 0, HighSeq: 0, RestoreEpochID: nil,
+		Server: "", RemoteVaultID: hex.EncodeToString(remoteID), SealedKey: first, LaterKeys: later, CatalogName: name, ServerSeq: 0, HighSeq: 0, RestoreEpochID: nil,
 		FeedCursor: vaultlink.FeedCursor{FeedID: "", Seq: 0}, Recovery: nil, Removed: nil, Retired: nil, Kind: "", Received: nil,
 	}
 	return u.reader.deps.State.WriteLink(ctx, id, link)

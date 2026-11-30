@@ -17,6 +17,7 @@ type pinsDocument struct {
 }
 
 type journalDocument struct {
+	Server  string   `json:"server"`
 	Entries [][]byte `json:"entries"`
 }
 
@@ -102,7 +103,8 @@ func checkAnyKept(kept int) error {
 	return nil
 }
 
-// ReadJournal returns the longest copy of the log of the kind that any vault holds, empty when there is none.
+// ReadJournal returns the longest copy of the log of the kind that any vault holds for the sync server of s, empty when
+// there is none.
 func (s *State) ReadJournal(ctx context.Context, kind restore.Kind) (restore.Journal, error) {
 	ids, err := s.listVaults(ctx)
 	if err != nil {
@@ -114,14 +116,14 @@ func (s *State) ReadJournal(ctx context.Context, kind restore.Kind) (restore.Jou
 		if _, err := s.read(ctx, id, getJournalFile(kind), &document); err != nil {
 			return restore.Journal{}, err
 		}
-		if len(document.Entries) > len(longest.Entries) {
+		if document.Server == s.server && len(document.Entries) > len(longest.Entries) {
 			longest.Entries = document.Entries
 		}
 	}
 	return longest, nil
 }
 
-// WriteJournal replaces the copy of the log of the journal's kind in every vault.
+// WriteJournal replaces the copy of the log of the journal's kind in every vault with the one of the sync server of s.
 func (s *State) WriteJournal(ctx context.Context, journal restore.Journal) error {
 	ids, err := s.listVaults(ctx)
 	if err != nil {
@@ -133,7 +135,7 @@ func (s *State) WriteJournal(ctx context.Context, journal restore.Journal) error
 	}
 	kept := 0
 	for _, id := range ids {
-		isKept, err := s.writeCopy(ctx, id, getJournalFile(journal.Kind), journalDocument{Entries: journal.Entries})
+		isKept, err := s.writeCopy(ctx, id, getJournalFile(journal.Kind), journalDocument{Server: s.server, Entries: journal.Entries})
 		if err != nil {
 			return err
 		}

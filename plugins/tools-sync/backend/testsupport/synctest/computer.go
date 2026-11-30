@@ -212,7 +212,7 @@ func newComputer(t *testing.T, server *Server, clock *Clock, vault string) *Comp
 		Sessions:       serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: web, Now: clock.Now}),
 		healthEndpoint: healthEndpoint,
 	}
-	c.State = hoststore.New(c.Host)
+	c.State = hoststore.New(c.Host).WithServer(server.URL)
 	c.token.Store("")
 	c.Cloud = c.NewCloud(server.URL, c.SignIn)
 	return c
