@@ -11,10 +11,6 @@ export class TitleBar {
     return this.page.locator('[data-title-bar]').getByRole('button', { name: label, exact: true })
   }
 
-  getVaultButton(name: string): Locator {
-    return this.page.locator('[data-title-bar]').getByRole('button', { name })
-  }
-
   getUpdateButton(): Locator {
     return this.page.getByRole('button', { name: UPDATE_BUTTON })
   }

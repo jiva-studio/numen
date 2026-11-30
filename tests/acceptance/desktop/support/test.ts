@@ -4,10 +4,20 @@
  * also when it failed; a worker that is killed leaves that to the helper of drivers/reaper.ts.
  */
 import { test as bdd } from 'playwright-bdd'
+import { InstalledApp } from '../drivers/installed-app.js'
 import { Person } from '../drivers/person.js'
 import { createVideoRecorder, isVideoOn } from './video.js'
 
-export const test = bdd.extend<{ person: Person }>({
+export const test = bdd.extend<{ person: Person; installedApp: InstalledApp }>({
+  // eslint-disable-next-line no-empty-pattern
+  installedApp: async ({}, use) => {
+    const app = new InstalledApp()
+    try {
+      await use(app)
+    } finally {
+      app.stop()
+    }
+  },
   person: async ({ page, viewport }, use, testInfo) => {
     const recorder = isVideoOn() ? createVideoRecorder(testInfo, viewport) : undefined
     const isStand = testInfo.tags.includes('@stand')

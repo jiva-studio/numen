@@ -17,10 +17,6 @@ Then('the title bar has the button {string}', async ({ person }, label: string) 
   await person.window.expectButton(label)
 })
 
-Then('the title bar shows the vault {string}', async ({ person }, name: string) => {
-  await person.window.expectVaultShown(name)
-})
-
 Then('the title bar does not have the button {string}', async ({ person }, label: string) => {
   await person.window.expectNoButton(label)
 })

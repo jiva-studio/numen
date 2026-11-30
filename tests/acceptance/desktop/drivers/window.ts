@@ -62,11 +62,6 @@ export class WindowDriver {
     await expect(this.titleBar.getButton(label)).toBeVisible()
   }
 
-  async expectVaultShown(name: string): Promise<void> {
-    await this.scenario.ensureWorkspace()
-    await expect(this.titleBar.getVaultButton(name)).toBeVisible()
-  }
-
   async expectNoButton(label: string): Promise<void> {
     await expect(this.titleBar.getButton(label)).toHaveCount(0)
   }
