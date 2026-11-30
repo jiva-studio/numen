@@ -461,7 +461,7 @@ func (f *applyFixture) makeDeleteRevision(seq uint64, fileID []byte, version uin
 	return &note.StoredRevision{Revision: rev, ID: id[:], Seq: seq}
 }
 
-func TestApplyPageHandlesRefusalBlobFailureAndRoomLimits(t *testing.T) {
+func TestApplyPageHandlesErrorsBlobFailureAndRoomLimits(t *testing.T) {
 	t.Run("write refusal skips file and continues page", func(t *testing.T) {
 		f := newApplyFixture(t)
 		rev1, _ := f.makeVaultRevision(t, 5, makeFileID(1), 1, "bad.md", []byte("one"))
