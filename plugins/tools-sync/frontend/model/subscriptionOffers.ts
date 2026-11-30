@@ -22,7 +22,9 @@ export function useSubscriptionOffers(account: SubscriptionAccount, isPurchaseBl
     canBuy.value && !isPurchaseBlocked ? account.plans.value.map(toOffer) : [],
   )
   const changeOffers = computed<readonly PlanOffer[]>(() =>
-    account.status.value === 'ready' && account.phase.value === 'active'
+    account.status.value === 'ready' &&
+    account.phase.value === 'active' &&
+    !account.isLinkedByKey.value
       ? account.plans.value.map(toOffer)
       : [],
   )

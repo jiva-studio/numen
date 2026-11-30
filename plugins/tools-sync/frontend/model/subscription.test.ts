@@ -823,6 +823,27 @@ describe('useSubscription license key text', () => {
   })
 })
 
+describe('useSubscription portal of a key-linked subscription', () => {
+  it('opens the Creem portal login and asks the server for no portal session', async () => {
+    const client = createClient([{ ...ACTIVE_ON_PLUS, linkedByKey: true }])
+    const { subscription, openExternal } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    await subscription.session.actions.manage()
+
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://creem.io/portal/login')
+    expect(client.createPortalSession).not.toHaveBeenCalled()
+  })
+
+  it('offers no plan to change to', async () => {
+    const client = createClient([{ ...ACTIVE_ON_PLUS, linkedByKey: true }])
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    expect(subscription.offers.changeOffers.value).toStrictEqual([])
+  })
+})
+
 describe('useSubscription portal', () => {
   it('opens the portal the server gives in the browser', async () => {
     const client = createClient([ACTIVE_ON_PLUS])

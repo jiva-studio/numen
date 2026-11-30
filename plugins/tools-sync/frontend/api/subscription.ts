@@ -13,6 +13,7 @@ import type { SubscriptionPhase } from '../lib/subscriptionView'
  * The phase is empty when the device has no identity. A time is RFC 3339, and empty when the server sent none.
  * The plan is the id of the plan, empty while the phase is none. The used bytes may be above the quota.
  * isTrial is true while a trial runs that no payment has followed, and the backend leaves it out otherwise.
+ * linkedByKey is true for a subscription a license key gave to the account, and the backend leaves it out otherwise.
  */
 export interface SubscriptionResponse {
   readonly hasIdentity: boolean
@@ -24,6 +25,7 @@ export interface SubscriptionResponse {
   readonly quotaBytes: number
   readonly usedBytes: number
   readonly isTrial?: boolean | undefined
+  readonly linkedByKey?: boolean | undefined
 }
 
 /** A plan the server sells. The price is for one period in cents of the currency, tax included, and is information only. */

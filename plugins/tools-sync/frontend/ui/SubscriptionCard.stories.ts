@@ -301,6 +301,29 @@ export const EndedWithPlan: Story = {
   },
 }
 
+export const LinkedByKey: Story = {
+  args: createArgs(() =>
+    Promise.resolve(
+      createResponse({
+        phase: 'active',
+        periodEndAt: '2026-12-23T12:00:00Z',
+        plan: 'plus',
+        quotaBytes: 100 * GIB,
+        linkedByKey: true,
+      }),
+    ),
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Plus, 100 GB, $15 / month')).toBeVisible()
+    await userEvent.click(await canvas.findByRole('button', { name: 'More actions' }))
+    const page = within(canvasElement.ownerDocument.body)
+    await expect(await page.findByRole('menuitem', { name: 'Manage on Creem' })).toBeVisible()
+    await expect(page.queryByRole('menuitem', { name: 'Manage subscription' })).toBeNull()
+    await expect(page.queryByRole('menuitem', { name: 'Change plan' })).toBeNull()
+  },
+}
+
 export const Trial: Story = {
   args: createArgs(() =>
     Promise.resolve(

@@ -23,12 +23,13 @@ type Plan struct {
 // and QuotaBytes is 0 while the phase is none. UsedBytes may be above QuotaBytes after a change to a smaller plan. IsTrial
 // is true while a trial runs that no payment has followed; PeriodEnd is then the end of the trial.
 type Subscription struct {
-	Phase      SubscriptionPhase
-	PeriodEnd  time.Time
-	WritesEnd  time.Time
-	DeleteAt   time.Time
-	PlanID     string
-	QuotaBytes uint64
-	UsedBytes  uint64
-	IsTrial    bool
+	Phase       SubscriptionPhase
+	PeriodEnd   time.Time
+	WritesEnd   time.Time
+	DeleteAt    time.Time
+	PlanID      string
+	QuotaBytes  uint64
+	UsedBytes   uint64
+	IsTrial     bool
+	LinkedByKey bool
 }

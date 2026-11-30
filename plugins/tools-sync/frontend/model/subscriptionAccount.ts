@@ -18,6 +18,7 @@ export interface SubscriptionAccount {
   readonly quotaBytes: Ref<number>
   readonly usedBytes: Ref<number>
   readonly isTrial: Ref<boolean>
+  readonly isLinkedByKey: Ref<boolean>
   readonly plans: Ref<readonly PlanResponse[]>
 }
 
@@ -32,6 +33,7 @@ export function createAccount(): SubscriptionAccount {
     quotaBytes: ref(0),
     usedBytes: ref(0),
     isTrial: ref(false),
+    isLinkedByKey: ref(false),
     plans: ref<readonly PlanResponse[]>([]),
   }
 }
@@ -47,4 +49,5 @@ export function applyAnswer(account: SubscriptionAccount, answer: SubscriptionRe
   account.quotaBytes.value = answer.hasIdentity ? answer.quotaBytes : 0
   account.usedBytes.value = answer.hasIdentity ? answer.usedBytes : 0
   account.isTrial.value = answer.hasIdentity && answer.isTrial === true
+  account.isLinkedByKey.value = answer.hasIdentity && answer.linkedByKey === true
 }

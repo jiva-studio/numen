@@ -186,7 +186,10 @@ type GetSubscriptionResponse struct {
 	// above quota_bytes after a change to a smaller plan.
 	UsedBytes uint64 `protobuf:"varint,7,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
 	// is_trial is true while the subscription runs a trial that no payment has followed; period_end_at is then the end of the trial.
-	IsTrial       bool `protobuf:"varint,8,opt,name=is_trial,json=isTrial,proto3" json:"is_trial,omitempty"`
+	IsTrial bool `protobuf:"varint,8,opt,name=is_trial,json=isTrial,proto3" json:"is_trial,omitempty"`
+	// linked_by_key is true when a license key gave the subscription to the account. The server issues no portal session
+	// and changes no plan for it; the person manages it at the portal of the payment provider.
+	LinkedByKey   bool `protobuf:"varint,9,opt,name=linked_by_key,json=linkedByKey,proto3" json:"linked_by_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -273,6 +276,13 @@ func (x *GetSubscriptionResponse) GetUsedBytes() uint64 {
 func (x *GetSubscriptionResponse) GetIsTrial() bool {
 	if x != nil {
 		return x.IsTrial
+	}
+	return false
+}
+
+func (x *GetSubscriptionResponse) GetLinkedByKey() bool {
+	if x != nil {
+		return x.LinkedByKey
 	}
 	return false
 }
@@ -1163,7 +1173,7 @@ var File_numen_sync_v1_subscription_proto protoreflect.FileDescriptor
 const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"\n" +
 	" numen/sync/v1/subscription.proto\x12\rnumen.sync.v1\"\x18\n" +
-	"\x16GetSubscriptionRequest\"\xa5\x02\n" +
+	"\x16GetSubscriptionRequest\"\xc9\x02\n" +
 	"\x17GetSubscriptionResponse\x126\n" +
 	"\x05phase\x18\x01 \x01(\x0e2 .numen.sync.v1.SubscriptionPhaseR\x05phase\x12\"\n" +
 	"\rperiod_end_at\x18\x02 \x01(\x03R\vperiodEndAt\x12\"\n" +
@@ -1174,7 +1184,8 @@ const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"quotaBytes\x12\x1d\n" +
 	"\n" +
 	"used_bytes\x18\a \x01(\x04R\tusedBytes\x12\x19\n" +
-	"\bis_trial\x18\b \x01(\bR\aisTrial\"\x88\x01\n" +
+	"\bis_trial\x18\b \x01(\bR\aisTrial\x12\"\n" +
+	"\rlinked_by_key\x18\t \x01(\bR\vlinkedByKey\"\x88\x01\n" +
 	"\x04Plan\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vquota_bytes\x18\x02 \x01(\x04R\n" +

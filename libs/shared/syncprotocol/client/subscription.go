@@ -39,14 +39,15 @@ func readSubscription(message *syncv1.GetSubscriptionResponse) (syncprotocol.Sub
 		return syncprotocol.Subscription{}, errors.New("the sync server sent a subscription without a phase")
 	}
 	return syncprotocol.Subscription{
-		Phase:      message.GetPhase(),
-		PeriodEnd:  readUnixTime(message.GetPeriodEndAt()),
-		WritesEnd:  readUnixTime(message.GetWritesEndAt()),
-		DeleteAt:   readUnixTime(message.GetDeleteAt()),
-		PlanID:     message.GetPlan(),
-		QuotaBytes: message.GetQuotaBytes(),
-		UsedBytes:  message.GetUsedBytes(),
-		IsTrial:    message.GetIsTrial(),
+		Phase:       message.GetPhase(),
+		PeriodEnd:   readUnixTime(message.GetPeriodEndAt()),
+		WritesEnd:   readUnixTime(message.GetWritesEndAt()),
+		DeleteAt:    readUnixTime(message.GetDeleteAt()),
+		PlanID:      message.GetPlan(),
+		QuotaBytes:  message.GetQuotaBytes(),
+		UsedBytes:   message.GetUsedBytes(),
+		IsTrial:     message.GetIsTrial(),
+		LinkedByKey: message.GetLinkedByKey(),
 	}, nil
 }
 

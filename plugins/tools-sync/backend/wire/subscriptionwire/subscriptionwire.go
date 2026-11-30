@@ -46,14 +46,14 @@ func (s *Subscription) GetSubscription(ctx context.Context, _ api.GetSubscriptio
 }
 
 func getNoSubscriptionResponse() api.GetSubscriptionResponse {
-	return api.GetSubscriptionResponse{HasIdentity: false, Phase: "", PeriodEndAt: "", WritesEndAt: "", DeleteAt: "", Plan: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false}
+	return api.GetSubscriptionResponse{HasIdentity: false, Phase: "", PeriodEndAt: "", WritesEndAt: "", DeleteAt: "", Plan: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false, LinkedByKey: false}
 }
 
 func getSubscriptionResponse(state subscription.State) api.GetSubscriptionResponse {
 	return api.GetSubscriptionResponse{
 		HasIdentity: true, Phase: getPhase(state.Phase), PeriodEndAt: formatTime(state.PeriodEnd),
 		WritesEndAt: formatTime(state.WritesEnd), DeleteAt: formatTime(state.DeleteAt),
-		Plan: state.PlanID, QuotaBytes: state.QuotaBytes, UsedBytes: state.UsedBytes, IsTrial: state.IsTrial,
+		Plan: state.PlanID, QuotaBytes: state.QuotaBytes, UsedBytes: state.UsedBytes, IsTrial: state.IsTrial, LinkedByKey: state.LinkedByKey,
 	}
 }
 

@@ -48,6 +48,21 @@ func TestGetSubscription_ReadsTheTrialMark(t *testing.T) {
 	}
 }
 
+func TestGetSubscription_ReadsTheKeyLinkMark(t *testing.T) {
+	t.Parallel()
+	stub, address := serveSubscriptionStub(t, syncprotocol.Version)
+	stub.state = &syncv1.GetSubscriptionResponse{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "plus", LinkedByKey: true}
+
+	got, err := newSubscriptionClient(address).GetSubscription(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !got.LinkedByKey {
+		t.Errorf("subscription = %+v, want it linked by a key", got)
+	}
+}
+
 func TestCreatePortalSession_ReturnsTheAddress(t *testing.T) {
 	t.Parallel()
 	stub, address := serveSubscriptionStub(t, syncprotocol.Version)

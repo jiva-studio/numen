@@ -15,6 +15,7 @@ import { applyAnswer, createAccount, getMessage } from './subscriptionAccount'
 
 const REFRESH_MS = { noIdentity: 3000, ready: 10_000, unreachable: 30_000 } as const
 const SERVER_SETTING = 'server'
+const CREEM_PORTAL_URL = 'https://creem.io/portal/login'
 
 type LinkKeyError = LinkRefusal | 'emptyKey' | 'failed'
 
@@ -163,6 +164,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
 
   async function manage(): Promise<void> {
     problem.value = ''
+    if (account.isLinkedByKey.value) return openPage(CREEM_PORTAL_URL)
     try {
       const opened = await openExternal(await client.createPortalSession())
       if (!opened.ok) problem.value = words.pageNotOpened[opened.error.error]

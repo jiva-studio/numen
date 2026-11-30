@@ -179,6 +179,7 @@ type GetSubscriptionResponse struct {
 	QuotaBytes  uint64 `json:"quotaBytes"`
 	UsedBytes   uint64 `json:"usedBytes"`
 	IsTrial     bool   `json:"isTrial,omitempty"`
+	LinkedByKey bool   `json:"linkedByKey,omitempty"`
 }
 
 // CreateCheckoutRequest asks for a payment page for the plan with this id.

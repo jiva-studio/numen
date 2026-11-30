@@ -26,6 +26,7 @@ const props = defineProps<{
   isExporting?: boolean
   hasAccountActions?: boolean
   canManage?: boolean
+  isKeyLinked?: boolean
   legal: readonly LegalDocument[]
   offers?: readonly PlanOffer[]
   currentId?: string
@@ -49,10 +50,13 @@ const isChoosingPlan = ref(false)
 let isKeptOpen = false
 const offers = computed(() => props.offers ?? [])
 
+const getManageText = (): string =>
+  props.isKeyLinked === true ? words.manageOnCreem : words.manageSubscription
+
 const planActions = computed<readonly MenuItem[]>(() => [
   ...(offers.value.length > 0 ? [{ id: 'change', text: words.changePlan, group: 'plan' }] : []),
   ...(props.canManage === true
-    ? [{ id: 'manage', text: words.manageSubscription, group: 'plan' }]
+    ? [{ id: 'manage', text: getManageText(), group: 'plan' }]
     : []),
 ])
 const accountActions = computed<readonly MenuItem[]>(() =>

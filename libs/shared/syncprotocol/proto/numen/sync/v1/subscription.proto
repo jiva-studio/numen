@@ -71,6 +71,9 @@ message GetSubscriptionResponse {
   uint64 used_bytes = 7;
   // is_trial is true while the subscription runs a trial that no payment has followed; period_end_at is then the end of the trial.
   bool is_trial = 8;
+  // linked_by_key is true when a license key gave the subscription to the account. The server issues no portal session
+  // and changes no plan for it; the person manages it at the portal of the payment provider.
+  bool linked_by_key = 9;
 }
 
 message Plan {
