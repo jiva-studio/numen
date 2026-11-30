@@ -164,7 +164,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
 
   async function manage(): Promise<void> {
     problem.value = ''
-    if (account.isLinkedByKey.value) return openPage(CREEM_PORTAL_URL)
+    if (account.marks.value.isLinkedByKey) return openPage(CREEM_PORTAL_URL)
     try {
       const opened = await openExternal(await client.createPortalSession())
       if (!opened.ok) problem.value = words.pageNotOpened[opened.error.error]

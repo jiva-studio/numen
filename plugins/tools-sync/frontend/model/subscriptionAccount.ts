@@ -7,6 +7,13 @@ import type {
   SubscriptionStatus,
 } from '../lib/subscriptionView'
 
+/** isTrial is true while a trial runs that no payment has followed; isLinkedByKey is true for a subscription a license key gave to the account. */
+interface SubscriptionMarks {
+  readonly isTrial: boolean
+  readonly isLinkedByKey: boolean
+}
+
+const NO_MARKS: SubscriptionMarks = { isTrial: false, isLinkedByKey: false }
 const NO_DATES: SubscriptionDates = { periodEnd: '', writesEnd: '', deleteAt: '' }
 
 /** What the card knows of the identity: the last answer of the server and the plans it sells. */
@@ -17,8 +24,7 @@ export interface SubscriptionAccount {
   readonly plan: Ref<string>
   readonly quotaBytes: Ref<number>
   readonly usedBytes: Ref<number>
-  readonly isTrial: Ref<boolean>
-  readonly isLinkedByKey: Ref<boolean>
+  readonly marks: Ref<SubscriptionMarks>
   readonly plans: Ref<readonly PlanResponse[]>
 }
 
@@ -32,8 +38,7 @@ export function createAccount(): SubscriptionAccount {
     plan: ref(''),
     quotaBytes: ref(0),
     usedBytes: ref(0),
-    isTrial: ref(false),
-    isLinkedByKey: ref(false),
+    marks: ref<SubscriptionMarks>(NO_MARKS),
     plans: ref<readonly PlanResponse[]>([]),
   }
 }
@@ -48,6 +53,8 @@ export function applyAnswer(account: SubscriptionAccount, answer: SubscriptionRe
   account.plan.value = answer.hasIdentity ? answer.plan : ''
   account.quotaBytes.value = answer.hasIdentity ? answer.quotaBytes : 0
   account.usedBytes.value = answer.hasIdentity ? answer.usedBytes : 0
-  account.isTrial.value = answer.hasIdentity && answer.isTrial === true
-  account.isLinkedByKey.value = answer.hasIdentity && answer.linkedByKey === true
+  account.marks.value = {
+    isTrial: answer.hasIdentity && answer.isTrial === true,
+    isLinkedByKey: answer.hasIdentity && answer.linkedByKey === true,
+  }
 }
