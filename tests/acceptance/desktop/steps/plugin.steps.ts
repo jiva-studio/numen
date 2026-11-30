@@ -1,16 +1,8 @@
 import type { DataTable } from 'playwright-bdd'
 import { Given, Then, When } from '../support/bdd.js'
 
-const STATES = ['enabled', 'disabled']
-
 Given('the plugins have the following states:', async ({ person }, plugins: DataTable) => {
-  for (const { plugin, state } of plugins.hashes()) {
-    if (plugin === undefined || state === undefined || !STATES.includes(state)) {
-      throw new Error('every row of the plugins has a plugin and a state, "enabled" or "disabled"')
-    }
-    if (state === 'enabled') await person.plugin.enable(plugin)
-    else await person.plugin.disable(plugin)
-  }
+  await person.plugin.setStates(plugins.hashes())
 })
 
 When('the person disables the plugin {string}', async ({ person }, name: string) => {
