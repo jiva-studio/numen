@@ -149,8 +149,16 @@
 
 .sync-field__line {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: var(--numen-inset);
+}
+
+.sync-field__line > .sync-field__input {
+  border-radius: var(--numen-radius);
+}
+
+.sync-field__line > [data-slot='button'] {
+  block-size: auto;
 }
 
 .sync-field__input {
