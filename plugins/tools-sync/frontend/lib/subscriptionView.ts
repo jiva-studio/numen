@@ -137,7 +137,7 @@ export function formatSize(bytes: number): string {
 }
 
 /** The price in its currency, such as "$15", "€10" or "7 CHF"; empty for no price. */
-export function formatPrice(cents: number, currency: string): string {
+function formatPrice(cents: number, currency: string): string {
   if (cents === 0) return ''
   const units = cents / CENTS_IN_UNIT
   const amount = Number.isInteger(units) ? String(units) : units.toFixed(2)
@@ -145,11 +145,10 @@ export function formatPrice(cents: number, currency: string): string {
   return symbol === undefined ? `${amount} ${currency}` : `${symbol}${amount}`
 }
 
-/** The price for a month of a plan in cents: the price of a year is spread over its twelve months. */
 const getMonthCents = (plan: PlanSize): number =>
   plan.period === 'year' ? Math.round(plan.priceCents / MONTHS_IN_YEAR) : plan.priceCents
 
-/** The plan to offer: its size, its price for a month and the price of its period. */
+/** The plan to offer: its size, its price for a month, the price of a year spread over its twelve months, and the price of its period. */
 export function getPlanOffer(plan: PlanSize): PlanOffer {
   return {
     id: plan.id,

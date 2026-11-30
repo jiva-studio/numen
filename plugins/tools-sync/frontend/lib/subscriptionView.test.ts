@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatPrice,
   formatSize,
   getOfferLine,
   getOfferName,
@@ -97,7 +96,10 @@ describe('getSavingText', () => {
   })
 })
 
-describe('formatPrice', () => {
+const formatPrice = (cents: number, currency: string): string =>
+  getPlanOffer({ ...PLUS, priceCents: cents, currency }).price
+
+describe('the price of an offer', () => {
   it('has no price for no cents', () => {
     expect(formatPrice(0, 'USD')).toBe('')
   })

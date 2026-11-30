@@ -227,7 +227,6 @@ func TestCloud_ListsThePlansOfTheServer(t *testing.T) {
 	}
 }
 
-// isSamePlan compares all but the period, which a server sends for a monthly plan or leaves out.
 func isSamePlan(a, b syncprotocol.Plan) bool {
 	a.Period, b.Period = 0, 0
 	return a == b

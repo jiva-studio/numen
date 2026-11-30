@@ -34,6 +34,8 @@ func (b *SubscriptionAccess) GetSubscription(ctx context.Context) (domain.State,
 	return getState(read)
 }
 
+// ListPlans reads a plan with no period as a monthly plan: a sync server without jiva-studio/numen-cloud#161 sells
+// monthly plans only and sends no period.
 func (b *SubscriptionAccess) ListPlans(ctx context.Context) ([]domain.Plan, error) {
 	read, err := b.client.ListPlans(ctx)
 	if err != nil {
@@ -50,8 +52,6 @@ func (b *SubscriptionAccess) ListPlans(ctx context.Context) ([]domain.Plan, erro
 	return plans, nil
 }
 
-// getPeriod reads no period as a month: a sync server without jiva-studio/numen-cloud#161 sells monthly plans only and
-// sends no period.
 func getPeriod(wire syncprotocol.BillingPeriod) (domain.Period, error) {
 	switch wire {
 	case syncv1.BillingPeriod_BILLING_PERIOD_UNSPECIFIED, syncv1.BillingPeriod_BILLING_PERIOD_MONTH:

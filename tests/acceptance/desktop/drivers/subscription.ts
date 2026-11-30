@@ -27,7 +27,6 @@ export const getPlanLinePattern = (gigabytes: number): RegExp => new RegExp(`^${
 /** The name of the row of "Change plan" of a plan of a size in GB: "Choose" and the size, or the size of the current plan. */
 export const getPlanItemPattern = (gigabytes: number): RegExp => new RegExp(`^(Choose )?${gigabytes} GB(,| |$)`)
 
-/** The size in GB of the plan of a name the stand-in sells; the card shows the size and not the name. */
 const getGigabytes = async (name: string): Promise<number> => {
   const plan = (await readPlans(requireStack())).find((one) => one.name === name)
   if (plan === undefined) throw new Error(`the stand-in sells no plan "${name}"`)
