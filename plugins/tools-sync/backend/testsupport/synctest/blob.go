@@ -2,6 +2,8 @@ package synctest
 
 import (
 	"bytes"
+	"crypto/md5"
+	"encoding/base64"
 	"io"
 	"net/http"
 	"strconv"
@@ -76,10 +78,10 @@ func (s *Server) GetPartLog(t *testing.T) []PartLogEntry {
 
 func (s *Server) roundTripBlob(r *http.Request) (*http.Response, error) {
 	if s.isUnreachable() {
-		return refuseBlob(r), nil
+		return answerBlob(r, http.StatusServiceUnavailable), nil
 	}
 	if r.Method == http.MethodGet && s.blob.takeGet() {
-		return refuseBlob(r), nil
+		return answerBlob(r, http.StatusServiceUnavailable), nil
 	}
 	if r.Method == http.MethodPut {
 		return s.putBlob(r)
@@ -112,6 +114,14 @@ func (e *blobEdge) takeGet() bool {
 }
 
 func (s *Server) putBlob(r *http.Request) (*http.Response, error) {
+	r, body, err := bufferUpload(r)
+	if err != nil {
+		return nil, err
+	}
+	// The bucket of the sync storage has Object Lock, which refuses a write without the Content-MD5 of its body.
+	if !hasContentMD5(r, body) {
+		return answerBlob(r, http.StatusBadRequest), nil
+	}
 	response, err := http.DefaultTransport.RoundTrip(r)
 	if err != nil {
 		return nil, err
@@ -189,9 +199,9 @@ func getBlobName(r *http.Request) string {
 	return strings.TrimPrefix(r.URL.Path, "/")
 }
 
-func refuseBlob(r *http.Request) *http.Response {
+func answerBlob(r *http.Request, status int) *http.Response {
 	return &http.Response{
-		Status: "503 Service Unavailable", StatusCode: http.StatusServiceUnavailable, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
+		Status: strconv.Itoa(status) + " " + http.StatusText(status), StatusCode: status, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
 		Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: r, ContentLength: 0,
 	}
 }
@@ -199,3 +209,26 @@ func refuseBlob(r *http.Request) *http.Response {
 type errReader struct{ err error }
 
 func (r errReader) Read([]byte) (int, error) { return 0, r.err }
+
+func bufferUpload(r *http.Request) (*http.Request, []byte, error) {
+	upload := r.Clone(r.Context())
+	if r.Body == nil {
+		upload.Body = http.NoBody
+		return upload, nil, nil
+	}
+	body, err := io.ReadAll(r.Body)
+	if closeErr := r.Body.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	upload.Body = io.NopCloser(bytes.NewReader(body))
+	upload.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
+	return upload, body, nil
+}
+
+func hasContentMD5(r *http.Request, body []byte) bool {
+	sum := md5.Sum(body)
+	return r.Header.Get("Content-MD5") == base64.StdEncoding.EncodeToString(sum[:])
+}

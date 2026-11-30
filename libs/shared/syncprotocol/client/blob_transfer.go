@@ -3,6 +3,8 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/md5"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -14,7 +16,7 @@ import (
 // PutBlob uploads the body to a presigned URL with one PUT. It sends no bearer and no protocol version: the
 // URL carries the permission.
 func PutBlob(ctx context.Context, httpClient *http.Client, url string, body []byte) (err error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodPut, url, bytes.NewReader(body))
+	request, err := newUploadRequest(ctx, url, body)
 	if err != nil {
 		return fmt.Errorf("prepare the upload of a blob: %w", err)
 	}
@@ -67,7 +69,7 @@ func closeBody(response *http.Response, err *error) {
 // PutPart uploads one part of a multipart upload to a presigned URL with one PUT. It sends no bearer and no
 // protocol version.
 func PutPart(ctx context.Context, httpClient *http.Client, url string, body []byte) (err error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodPut, url, bytes.NewReader(body))
+	request, err := newUploadRequest(ctx, url, body)
 	if err != nil {
 		return fmt.Errorf("prepare the upload of a part: %w", err)
 	}
@@ -106,4 +108,15 @@ func takeRangeBody(response *http.Response, from int64) (io.ReadCloser, error) {
 		return nil, fmt.Errorf("download a range: the storage answered %s: %w", status, closeErr)
 	}
 	return nil, fmt.Errorf("download a range: the storage answered %s", status)
+}
+
+func newUploadRequest(ctx context.Context, url string, body []byte) (*http.Request, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodPut, url, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	// A bucket with Object Lock refuses a write without Content-MD5.
+	sum := md5.Sum(body)
+	request.Header.Set("Content-MD5", base64.StdEncoding.EncodeToString(sum[:]))
+	return request, nil
 }
