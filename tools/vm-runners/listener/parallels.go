@@ -203,11 +203,11 @@ func renameInConfig(path, oldName, newName string) error {
 	if err != nil {
 		return err
 	}
-	from := "<VmName>" + oldName + "</VmName>"
+	from := "<VmName>" + escapeXMLText(oldName) + "</VmName>"
 	if !strings.Contains(string(config), from) {
 		return fmt.Errorf("%s does not name the machine %s", path, oldName)
 	}
-	return os.WriteFile(path, []byte(strings.Replace(string(config), from, "<VmName>"+newName+"</VmName>", 1)), 0o600)
+	return os.WriteFile(path, []byte(strings.Replace(string(config), from, "<VmName>"+escapeXMLText(newName)+"</VmName>", 1)), 0o600)
 }
 
 func confirmRegistered(ctx context.Context, name string) error {
@@ -234,4 +234,8 @@ func readHome(ctx context.Context, machine string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("%s has no home folder", machine)
+}
+
+func escapeXMLText(text string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(text)
 }

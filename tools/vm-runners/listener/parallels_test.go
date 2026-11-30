@@ -40,3 +40,17 @@ func TestRenameInConfigChangesOnlyTheNameOfTheMachine(t *testing.T) {
 		t.Error("a config of another machine was changed")
 	}
 }
+
+func TestRenameInConfigEscapesTheNamesAsXml(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.pvs")
+	if err := os.WriteFile(path, []byte("<VmName>a &amp; b &lt;1&gt;</VmName>\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := renameInConfig(path, "a & b <1>", "c & d"); err != nil {
+		t.Fatal(err)
+	}
+	config, _ := os.ReadFile(path)
+	if !strings.Contains(string(config), "<VmName>c &amp; d</VmName>") {
+		t.Errorf("unexpected config: %s", config)
+	}
+}
