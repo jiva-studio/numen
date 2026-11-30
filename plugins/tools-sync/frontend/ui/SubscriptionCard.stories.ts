@@ -427,11 +427,12 @@ export const KeyLinked: Story = {
   },
 }
 
-export const KeyOnlyWithoutPurchase: Story = {
+export const NoSubscriptionWithoutPurchase: Story = {
   args: { ...createArgs(() => Promise.resolve(createResponse({}))), isPurchaseBlocked: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByLabelText('I have a key')).toBeVisible()
+    await expect(await canvas.findByText('This identity has no subscription.')).toBeVisible()
+    await expect(canvas.queryByLabelText('I have a key')).toBeNull()
     await expect(canvas.queryByRole('button', { name: /^Choose / })).toBeNull()
   },
 }

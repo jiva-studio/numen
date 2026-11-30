@@ -628,12 +628,12 @@ describe('SubscriptionCard license key', () => {
     expect(wrapper.find('form.subscription__key').exists()).toBe(false)
   })
 
-  it('offers only the key, with no plan to buy, where a purchase is not allowed', async () => {
+  it('offers neither a plan nor a key, and says there is no subscription, where a purchase is not allowed', async () => {
     const { wrapper } = await render(createResponse({ phase: 'none' }), { isPurchaseBlocked: true })
 
-    expect(wrapper.find('form.subscription__key').exists()).toBe(true)
+    expect(wrapper.find('form.subscription__key').exists()).toBe(false)
     expect(findChoose(wrapper)).toBeUndefined()
-    expect(wrapper.text()).toContain('Enter the license key of your subscription')
+    expect(wrapper.text()).toContain('This identity has no subscription.')
     expect(wrapper.text()).not.toContain('Pick the storage you need')
   })
 })

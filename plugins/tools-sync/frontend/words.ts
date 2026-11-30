@@ -17,8 +17,7 @@ export const WORDS = {
   keyPlaceholder: 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',
   linkKey: 'Link key',
   linkingKey: 'Linking…',
-  keyOnlyText:
-    'Enter the license key of your subscription to sync your vaults between your devices.',
+  noSubscriptionHereText: 'This identity has no subscription.',
   keyIsEmpty: 'Enter the license key.',
   noSuchKey:
     'No subscription has this key. Check the key. A purchase can take a minute to arrive: try again shortly.',
