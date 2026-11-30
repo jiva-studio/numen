@@ -53,7 +53,7 @@ type Link struct {
 }
 
 // IsOnServer reports whether the link was made with the sync server at the normalized address.
-func (l Link) IsOnServer(address string) bool { return l.Server == address }
+func (l *Link) IsOnServer(address string) bool { return l.Server == address }
 
 // RemoteVault is a synced vault of the account, with its last name.
 type RemoteVault struct {
