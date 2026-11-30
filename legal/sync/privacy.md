@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Privacy Policy
-updated: 29 November 2026
+updated: 30 November 2026
 ---
 
 Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
@@ -22,6 +22,8 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 **2.2** Cloud Data in encrypted form, and the information needed to store it: the number and size of the items and the times of change. We cannot read the content, the names or the paths of your files. Purpose: providing the Service. Basis: performance of the contract.
 
 **2.3** Subscription data: the Plan, the storage limit, the dates, and the reference numbers that Creem assigns to the Subscription, the checkout and the customer. Purpose: granting and ending access according to the Terms. Basis: performance of the contract.
+
+**2.3.1** For a license key entered in the Numen application, the Service stores a hash of the key and the identifier of the Subscription. It does not store the key itself, an email address or a name. Creem holds the email address and name and is a separate controller.
 
 **2.4** Technical records: sign-in challenges (60 seconds), sessions (1 hour), payment event and checkout records (up to 90 days) and server logs (30 days). The logs contain a pseudonym of the Identity, the name of the request, its result and its time. They contain no name, email address or network address. Purpose: security and operation of the Service. Basis: our legitimate interest.
 
@@ -56,6 +58,8 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 **7.2** The Identity data and the Subscription data are deleted 180 days after the Subscription ended, or after 180 days in which the Identity was not used.
 
 **7.3** If you delete the Identity, the Cloud Data and the Identity data are deleted without delay, and backup copies within 16 days. Server logs, which contain only a pseudonym of the Identity, are deleted after 30 days. If you shared a folder, the record kept by the owner of the folder retains the public key of the person given access until the owner deletes the share.
+
+**7.4** The hash of a license key is deleted 400 days after the last Paid Period ends.
 
 ## 8. Your rights
 
