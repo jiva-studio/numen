@@ -65,7 +65,6 @@ export const WORDS = {
   usagePercentName: 'Space used',
   moreActions: 'More actions',
   manageSubscription: 'Manage subscription',
-  manageOnCreem: 'Manage on Creem',
   deleteCloudData: 'Delete cloud data',
   exportAccountData: 'Export identity data',
   exportFileName: 'Numen Sync identity data.json',

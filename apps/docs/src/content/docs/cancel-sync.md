@@ -13,7 +13,7 @@ Numen Sync is paid through Creem, which takes the payment and keeps the subscrip
 
 The card shows the new state the next time it asks the sync server.
 
-A subscription you linked with a license key (see [Subscribe to Numen Sync](/subscribe-sync/)) is managed through the Creem customer portal too. Its menu has **Manage on Creem** instead of **Manage subscription**. It opens the portal sign-in page in your browser: enter the email you paid with, and Creem sends you a sign-in link. Cancel the subscription there.
+A subscription you linked with a license key (see [Subscribe to Numen Sync](/subscribe-sync/)) is managed through the Creem customer portal too. **Manage subscription** opens the Creem sign-in page in your browser: sign in with the email you paid with, and Creem sends you a sign-in link. Cancel the subscription there.
 
 ## Without the app
 

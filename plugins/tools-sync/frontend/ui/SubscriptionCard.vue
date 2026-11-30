@@ -41,7 +41,7 @@ const { status } = session.account
 const { waiting, starting, startPurchase, cancel } = payment
 const { buyOffers, canLinkKey, changeOffers, currentOffer, canManage } = offers
 const { view, planLine, usage, usedPercent, isFull, validity } = summary
-const { phase, isLinkedByKey } = session.account
+const { phase } = session.account
 const { typed: typedKey, problem: keyProblem, isLinking, submit: submitKey } = session.key
 
 const legal = computed(() => props.legal ?? [])
@@ -149,7 +149,6 @@ function onFailure(failure: unknown): void {
           v-if="canChangeAccount || canManage || changeOffers.length > 0 || legal.length > 0"
           :has-account-actions="canChangeAccount"
           :can-manage="canManage"
-          :is-key-linked="isLinkedByKey"
           :legal="legal"
           :offers="changeOffers"
           :current-id="currentOffer?.id ?? ''"

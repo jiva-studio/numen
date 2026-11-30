@@ -658,13 +658,12 @@ describe('SubscriptionCard trial and portal', () => {
     expect(openExternal).toHaveBeenCalledExactlyOnceWith(PORTAL_URL)
   })
 
-  it('opens the Creem portal login with the item Manage on Creem for a key-linked subscription', async () => {
+  it('opens the Creem portal login with the item Manage subscription for a key-linked subscription', async () => {
     const { wrapper, openExternal } = await render({ ...ACTIVE_ON_PLUS, linkedByKey: true })
 
     await toggleMenu(wrapper)
-    expect(findMenuItem('Manage subscription')).toBeUndefined()
     expect(findMenuItem('Change plan')).toBeUndefined()
-    findMenuItem('Manage on Creem')?.click()
+    findMenuItem('Manage subscription')?.click()
     await flushPromises()
 
     expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://creem.io/portal/login')
