@@ -234,7 +234,7 @@ function onFailure(failure: unknown): void {
             <input
               id="subscription-key"
               v-model="typedKey"
-              class="sync-field__input sync-field__input--code"
+              class="sync-field__input sync-field__input--code sync-field__input--key"
               type="text"
               autocomplete="off"
               autocapitalize="characters"
@@ -242,7 +242,11 @@ function onFailure(failure: unknown): void {
               :placeholder="words.keyPlaceholder"
               :aria-invalid="keyProblem !== ''"
             />
-            <Button type="submit" size="small" :disabled="isLinking || typedKey.trim() === ''">
+            <Button
+              type="submit"
+              class="sync-field__button--key"
+              :disabled="isLinking || typedKey.trim() === ''"
+            >
               {{ isLinking ? words.linkingKey : words.linkKey }}
             </Button>
           </div>

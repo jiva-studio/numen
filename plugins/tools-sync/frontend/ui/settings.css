@@ -149,16 +149,23 @@
 
 .sync-field__line {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: var(--numen-inset);
 }
 
-.sync-field__line > .sync-field__input {
+.sync-field__input.sync-field__input--key {
+  flex: 1;
+  block-size: var(--numen-action-size);
+  padding: 0 0.625rem;
+  background-color: var(--numen-field-bg);
   border-radius: var(--numen-radius);
+  font-size: var(--numen-text-2);
+  line-height: var(--numen-line-height);
 }
 
-.sync-field__line > [data-slot='button'] {
-  block-size: auto;
+.sync-field__button--key {
+  box-sizing: border-box;
+  block-size: var(--numen-action-size);
 }
 
 .sync-field__input {
