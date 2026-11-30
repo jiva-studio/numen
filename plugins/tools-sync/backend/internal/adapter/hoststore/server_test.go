@@ -75,7 +75,7 @@ func TestReadLink_ALinkWithNoSyncServerIsNotConnected(t *testing.T) {
 	}
 }
 
-func TestUpdateLink_LeavesTheLinkOfAnotherSyncServerAsItIs(t *testing.T) {
+func TestUpdateLink_DoesNotChangeTheLinkOfAnotherSyncServer(t *testing.T) {
 	state, _, id := newVault(t)
 	if err := state.WithServer(localServer).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00", ServerSeq: 12}); err != nil {
 		t.Fatal(err)
