@@ -136,7 +136,6 @@ export function formatSize(bytes: number): string {
   return `${Number((bytes / BYTES_IN_GB).toFixed(1))} GB`
 }
 
-/** The price in its currency, such as "$15", "€10" or "7 CHF"; empty for no price. */
 function formatPrice(cents: number, currency: string): string {
   if (cents === 0) return ''
   const units = cents / CENTS_IN_UNIT
