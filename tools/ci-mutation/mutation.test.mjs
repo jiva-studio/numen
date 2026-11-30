@@ -86,9 +86,9 @@ test('an added item moves no other between shards', () => {
 
 test('a target takes a shard per slice of its source, within the ceiling', () => {
   assert.equal(getShardCount('go', 1), 1)
-  assert.equal(getShardCount('go', 6001), 2)
+  assert.equal(getShardCount('go', 3001), 2)
   assert.equal(getShardCount('ts', 4500), 1)
-  assert.equal(getShardCount('go', 10_000_000), 16)
+  assert.equal(getShardCount('go', 10_000_000), 48)
 })
 
 test('a folder holding a Go module and a package names both by kind', () => {
