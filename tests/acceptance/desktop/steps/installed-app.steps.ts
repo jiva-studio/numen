@@ -7,7 +7,7 @@ Given('the latest nightly release of Numen is installed', async ({ person }) => 
   await person.installedApp.install()
 })
 
-When('the person starts the installed application', async ({ person }) => {
+When('the person starts the installed application', ({ person }) => {
   person.installedApp.start()
 })
 

@@ -1,5 +1,5 @@
 /** The application as a person gets it: the package of the latest nightly release, installed and started in the system. */
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -8,7 +8,7 @@ import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 
 const RELEASES = 'https://api.github.com/repos/jiva-studio/numen/releases?per_page=50'
-const PACKAGES: Readonly<Record<string, string>> = { darwin: 'numen-macos.dmg', win32: 'numen-windows-setup.exe' }
+const PACKAGES: Readonly<Partial<Record<string, string>>> = { darwin: 'numen-macos.dmg', win32: 'numen-windows-setup.exe' }
 const WINDOWS_PROGRAM = 'C:\\Program Files\\Numen\\numen.exe'
 const WINDOW_OWNER_SOURCE = fileURLToPath(new URL('../support/window-owner.swift', import.meta.url))
 const WINDOW_LIMIT_MS = 60_000
@@ -109,12 +109,8 @@ export class InstalledApp {
   }
 
   stop(): void {
-    try {
-      if (process.platform === 'win32') execFileSync('taskkill', ['/IM', 'numen.exe', '/F'], { stdio: 'ignore' })
-      else if (process.platform === 'darwin') execFileSync('pkill', ['-x', 'numen'], { stdio: 'ignore' })
-    } catch {
-      // The application was not running.
-    }
+    if (process.platform === 'win32') spawnSync('taskkill', ['/IM', 'numen.exe', '/F'], { stdio: 'ignore' })
+    else if (process.platform === 'darwin') spawnSync('pkill', ['-x', 'numen'], { stdio: 'ignore' })
     if (this.folder !== undefined) fs.rmSync(this.folder, { recursive: true, force: true })
   }
 }
