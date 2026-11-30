@@ -15,6 +15,7 @@ Feature: Plex headings
       | from | to   | role  |
       | Heat | Work | child |
     And the application "editor" starts
+    And the person enables the plugin "Plex Headings Dropdown"
     And the person opens the note titled "Heat"
     And the person runs the command "Show in plex" on the note tab titled "Heat"
 
