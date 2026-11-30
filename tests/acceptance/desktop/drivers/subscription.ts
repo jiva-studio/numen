@@ -17,7 +17,7 @@ const PAYMENT_ROUTE = /\/pay\//
 /** The plugin reads the subscription when the card opens and every 3 seconds while a payment is awaited. */
 const SUBSCRIPTION_LIMIT_MS = 20_000
 
-/** The name of the row of the card that chooses the plan of a name, such as "Choose Plus, 100 GB, $15 / month"; with the size in GB when it is given. */
+/** The name of the row of the card that chooses the plan of a name, such as "Choose Plus, 100 GB, $10 / month"; with the size in GB when it is given. */
 export const getChoosePattern = (name: string, gigabytes?: number): RegExp => new RegExp(`^Choose ${name}, ${gigabytes === undefined ? '' : `${gigabytes} GB(,|$)`}`)
 
 /** The plan row of the card: the size in GB and the price, with the name in front. */

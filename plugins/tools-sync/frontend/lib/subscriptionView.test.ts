@@ -13,7 +13,7 @@ import {
 } from './subscriptionView'
 
 const GIB = 2 ** 30
-const PLUS = { id: 'plus', name: 'Plus', quotaBytes: 100 * GIB, priceCents: 1500, currency: 'USD' }
+const PLUS = { id: 'plus', name: 'Plus', quotaBytes: 100 * GIB, priceCents: 1000, currency: 'USD' }
 
 describe('formatSize', () => {
   it('shows whole gibibytes as GB', () => {
@@ -32,11 +32,11 @@ describe('formatSize', () => {
 
 describe('getPlanLine', () => {
   it('joins the name, the size and the price for a month of a plan', () => {
-    expect(getPlanLine(PLUS)).toBe('Plus, 100 GB, $15 / month')
+    expect(getPlanLine(PLUS)).toBe('Plus, 100 GB, $10 / month')
   })
 
   it('leaves out an empty name and an empty price', () => {
-    expect(getPlanLine({ ...PLUS, name: '' })).toBe('100 GB, $15 / month')
+    expect(getPlanLine({ ...PLUS, name: '' })).toBe('100 GB, $10 / month')
     expect(getPlanLine({ ...PLUS, priceCents: 0 })).toBe('Plus, 100 GB')
   })
 })
@@ -170,11 +170,11 @@ describe('getUsageText', () => {
 })
 
 describe('getOfferLine', () => {
-  const PRO_OFFER = { id: 'pro', name: 'Pro', size: '250 GB', price: '$30' }
+  const PRO_OFFER = { id: 'pro', name: 'Pro', size: '250 GB', price: '$15' }
 
   it('names the plan with its size and its price for a month', () => {
-    expect(getOfferLine(PRO_OFFER)).toBe('Pro, 250 GB, $30 / month')
-    expect(getOfferDetail(PRO_OFFER)).toBe('250 GB, $30 / month')
+    expect(getOfferLine(PRO_OFFER)).toBe('Pro, 250 GB, $15 / month')
+    expect(getOfferDetail(PRO_OFFER)).toBe('250 GB, $15 / month')
   })
 
   it('leaves out the price of a plan with no price', () => {
@@ -182,7 +182,7 @@ describe('getOfferLine', () => {
   })
 
   it('leaves out an empty name or empty detail', () => {
-    expect(getOfferLine({ ...PRO_OFFER, name: '' })).toBe('250 GB, $30 / month')
+    expect(getOfferLine({ ...PRO_OFFER, name: '' })).toBe('250 GB, $15 / month')
     expect(getOfferLine({ ...PRO_OFFER, size: '', price: '' })).toBe('Pro')
   })
 })
