@@ -1487,49 +1487,95 @@ h2 {
 }
 
 /* ---------------------------- Pricing ---------------------------- */
-/* --------------------------- Pricing and how it works --------------------------- */
 .pricing {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  border: 1px solid var(--border-strong);
-  border-radius: 0.75rem;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 1.25rem 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
   overflow: hidden;
   background: var(--card-bg);
 }
 
-.pricing__plans,
-.pricing__included {
-  padding: 2rem;
+.pricing__period {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1px 1fr;
+  margin: -1.25rem -1.25rem 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--sage);
+}
+
+.pricing__period-divider {
+  background: var(--border);
+}
+
+.pricing__period-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 1rem;
+  background: var(--sage);
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pricing__period-option:has(.pricing__period-choice:checked) {
+  background: var(--card-bg);
+  color: var(--ink);
+}
+
+.pricing__period-option:has(.pricing__period-choice:focus-visible) {
+  outline: 2px solid var(--rust);
+  outline-offset: -4px;
+}
+
+.pricing__period-option small {
+  color: var(--rust);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.pricing__period-choice,
+.pricing__choice {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .pricing__plans {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 2rem;
-  padding-block: 1.7rem;
-  border-right: 1px solid var(--border);
+  gap: 0.75rem;
+  min-width: 0;
 }
 
 .pricing__plan {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 0.3rem 1rem;
-  margin: -0.6rem -0.9rem;
-  padding: 0.6rem 0.9rem;
-  border-radius: 0.5rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--card-bg);
   cursor: pointer;
-}
-
-.pricing__plan:hover {
-  background: color-mix(in srgb, var(--chip) 50%, transparent);
 }
 
 .pricing__plan:has(.pricing__choice:checked) {
   background: var(--chip);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  border-color: var(--rust);
+  box-shadow: inset 0 0 0 1px var(--rust);
 }
 
 .pricing__plan:has(.pricing__choice:focus-visible) {
@@ -1537,59 +1583,71 @@ h2 {
   outline-offset: 2px;
 }
 
-.pricing__choice {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.pricing__price,
-.pricing__fits {
-  display: block;
+.pricing__main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
 }
 
 .pricing__size {
-  display: flex;
-  align-items: baseline;
-  gap: 0.4rem;
   margin: 0;
-  font-size: 2rem;
+  font-size: 1.5rem;
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
 .pricing__size span {
-  font-size: 1.1rem;
+  margin-left: 0.3rem;
+  font-size: 1rem;
+  font-weight: 700;
   color: var(--muted);
-}
-
-.pricing__price {
-  margin: 0;
-  text-align: right;
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
-.pricing__price b {
-  margin-right: 0.15rem;
-  color: var(--ink);
-  font-size: 1.75rem;
-  font-weight: 800;
 }
 
 .pricing__fits {
-  grid-column: 1 / -1;
   margin: 0;
   font-size: 0.85rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.pricing__side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+  width: 8.5rem;
+  text-align: right;
+}
+
+.pricing__price {
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.pricing__price b {
+  margin-right: 0.25rem;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.pricing__billed {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  white-space: nowrap;
   color: var(--muted);
 }
 
 .pricing__included {
   display: flex;
   flex-direction: column;
-  padding-block: 1.1rem;
+  min-width: 0;
 }
 
 .pricing__list {
@@ -1598,6 +1656,7 @@ h2 {
   flex-direction: column;
   justify-content: space-between;
   gap: 1.1rem;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1641,25 +1700,27 @@ h2 {
   color: var(--muted);
 }
 
+.pricing__footer {
+  grid-column: 1 / -1;
+  margin: 0 -1.25rem -1.25rem;
+  padding: 1.25rem;
+  border-top: 1px solid var(--border);
+  background: var(--paper);
+}
+
 .pricing__buy {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem 1.5rem;
+  justify-content: flex-start;
+  gap: 1.25rem;
 }
 
 .pricing__actions {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
   gap: 0.75rem;
-}
-
-@media (max-width: 36rem) {
-  .pricing__actions {
-    grid-auto-flow: row;
-  }
 }
 
 .pricing__buy .button,
@@ -1671,16 +1732,13 @@ h2 {
 .pricing__buy .button {
   justify-content: flex-start;
   padding: 0.7rem 1.3rem;
+  transition: background-color 0.15s;
 }
 
 .pricing__buy .pricing__download {
   border-color: var(--border-strong);
   background: var(--chip);
   color: var(--ink);
-}
-
-.pricing__buy .button {
-  transition: background-color 0.15s;
 }
 
 .pricing__buy .pricing__subscribe:hover {
@@ -1697,6 +1755,7 @@ h2 {
 }
 
 .pricing__buy-text b {
+  font-size: 0.95rem;
   font-weight: 800;
 }
 
@@ -1709,13 +1768,66 @@ h2 {
 
 .pricing__note {
   display: grid;
-  flex: 1 1 22rem;
+  flex: 1 1 auto;
   gap: 0.2rem;
+  min-width: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
 }
 
 .pricing__buy p {
   margin: 0;
-  color: var(--muted);
+  color: var(--ink);
+}
+
+.pricing__buy p a {
+  color: var(--rust);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+@media (max-width: 1079px) {
+  .pricing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .pricing {
+    gap: 1rem;
+    padding: 1rem;
+  }
+
+  .pricing__period {
+    margin: -1rem -1rem 0;
+  }
+
+  .pricing__plan {
+    gap: 0.75rem;
+    padding: 0.85rem;
+  }
+
+  .pricing__side {
+    width: 6.9rem;
+  }
+
+  .pricing__price b,
+  .pricing__size {
+    font-size: 1.3rem;
+  }
+
+  .pricing__billed {
+    font-size: 0.75rem;
+  }
+
+  .pricing__fits {
+    font-size: 0.8rem;
+  }
+
+  .pricing__footer {
+    margin: 0 -1rem -1rem;
+    padding: 1rem;
+  }
 }
 
 .how {
@@ -1954,13 +2066,6 @@ body > footer a:hover {
   .faq {
     gap: 1.75rem;
   }
-  .pricing {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .pricing__plans {
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
   .how__main {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2024,10 +2129,6 @@ body > footer a:hover {
   .how__node {
     grid-row: span 2;
     margin: 0;
-  }
-  .pricing__plans,
-  .pricing__included {
-    padding-inline: 1.25rem;
   }
   .builds__os {
     width: 4.5rem;
@@ -2128,17 +2229,3 @@ body > footer a:hover {
   text-underline-offset: 0.15em;
 }
 
-.pricing__footer {
-  grid-column: 1 / -1;
-  display: grid;
-  gap: 1rem;
-  padding: 1.5rem 1.5rem 1.5rem 2rem;
-  border-top: 1px solid var(--border);
-  background: var(--paper);
-}
-
-.pricing__buy p a {
-  color: var(--rust);
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
