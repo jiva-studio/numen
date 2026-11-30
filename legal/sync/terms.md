@@ -35,11 +35,11 @@ updated: 30 November 2026
 
 ## 3. Plans, prices and payment
 
-**3.1** The following Plans are available, each at the stated price per month (1 GB means one billion bytes):
+**3.1** The following Plans are available, each at the stated price for a month or for a year (1 GB means one billion bytes):
 
-- 10 GB of storage, USD 4;
-- 100 GB of storage, USD 8;
-- 250 GB of storage, USD 12.
+- 10 GB of storage, USD 5 per month or USD 48 per year;
+- 100 GB of storage, USD 10 per month or USD 96 per year;
+- 250 GB of storage, USD 15 per month or USD 144 per year.
 
 **3.2** A Subscription covers one Identity. The storage limit of the Plan applies to all Cloud Data of the Identity together. The Identity may be used on any number of devices, subject to clause 9.
 
@@ -55,7 +55,7 @@ updated: 30 November 2026
 
 **3.5** Subscriptions are sold by Creem as merchant of record and reseller. We provide the Service. Creem collects the payment, remits the applicable taxes and issues the receipt. The buyer terms of Creem apply to the purchase.
 
-**3.6** A Subscription renews every month on the day of the first purchase, at the price then in force, and is charged to the payment method you provided, until you cancel it.
+**3.6** A Subscription renews every month, or every year if you chose yearly billing, on the day of the first purchase, at the price then in force, and is charged to the payment method you provided, until you cancel it.
 
 **3.7** We may change the prices and the Plans on at least 30 days’ notice given in the Numen application. A change applies to the first renewal after the notice period. You may cancel before it applies. If you do not, you accept the change.
 
