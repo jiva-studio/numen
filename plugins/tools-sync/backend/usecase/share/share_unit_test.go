@@ -1080,6 +1080,9 @@ func TestRewrapFolder_PaginationFilteringBatchingConflictsAndErrors(t *testing.T
 
 		revShared := env.makeStoredRevision(t, []byte{10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3}, "Docs/shared.md", 1, 0, env.vaultKey0)
 		revShared.Revision.ShareRootID = shareID
+		revShared.Revision.Signature = computeTestSig(env.acc.deviceKey, env.revFmt.GetRevisionMessage(revShared.Revision))
+		sharedRevID := env.revFmt.GetRevisionID(revShared.Revision)
+		revShared.ID = sharedRevID[:]
 
 		revBadSig := env.makeStoredRevision(t, []byte{10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4}, "Docs/badsig.md", 1, 0, env.vaultKey0)
 		revBadSig.Revision.Signature = make([]byte, 64)
@@ -1266,6 +1269,7 @@ func TestRewrapFolder_PaginationFilteringBatchingConflictsAndErrors(t *testing.T
 			}
 			env.chain.err = nil
 
+			env.id.idCalls = 0
 			env.id.idErr = sentinel
 			env.id.idErrAt = 2
 			if err := NewRewrapFolder(env.deps).Execute(t.Context(), unitShareVault, root); !errors.Is(err, sentinel) {

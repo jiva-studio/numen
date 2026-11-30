@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -1236,43 +1237,53 @@ func TestFetchFile_ConcurrencyProgressCancellationAndClose(t *testing.T) {
 
 	t.Run("concurrent callers share one download and clamp progress to total", func(t *testing.T) {
 		t.Parallel()
-		plain := []byte("shared-bytes-1234567890")
-		h := newFetchHarness(t, "Shared.pdf", plain)
-		// Entry size smaller than blob size tests min(bytes, total) clamping.
-		h.absent.listed[0].Size = 10
+		synctest.Test(t, func(t *testing.T) {
+			plain := []byte("shared-bytes-1234567890")
+			h := newFetchHarness(t, "Shared.pdf", plain)
+			// Entry size smaller than blob size tests min(bytes, total) clamping.
+			h.absent.listed[0].Size = 10
 
-		entered := make(chan struct{})
-		release := make(chan struct{})
-		h.blobs.onOpen = func(ctx context.Context, _ int64) error {
-			close(entered)
-			<-release
-			return nil
-		}
+			entered := make(chan struct{})
+			release := make(chan struct{})
+			var releaseOnce sync.Once
+			releaseWorker := func() { releaseOnce.Do(func() { close(release) }) }
+			defer releaseWorker()
 
-		errs := make(chan error, 2)
-		go func() { errs <- h.uc.Execute(t.Context(), testFetchVault, "Shared.pdf") }()
-		<-entered
+			h.blobs.onOpen = func(ctx context.Context, _ int64) error {
+				close(entered)
+				select {
+				case <-release:
+					return nil
+				case <-ctx.Done():
+					return ctx.Err()
+				}
+			}
 
-		// Verify GetProgress while running (and false for another path/vault), plus clamping when bytes > total.
-		if prog, ok := h.uc.GetProgress(testFetchVault, "Shared.pdf"); !ok || prog.Total != 10 || prog.Bytes != 0 || prog.IsStaged {
-			t.Fatalf("prog = %+v (ok=%v)", prog, ok)
-		}
-		h.uc.mu.Lock()
-		h.uc.running[string(testFetchVault)+"\x00Shared.pdf"].bytes.Store(25)
-		h.uc.mu.Unlock()
-		if prog, ok := h.uc.GetProgress(testFetchVault, "Shared.pdf"); !ok || prog.Bytes != 10 || prog.Total != 10 {
-			t.Fatalf("clamped prog = %+v (ok=%v), want Bytes=10 Total=10", prog, ok)
-		}
-		if _, ok := h.uc.GetProgress(testFetchVault, "Other.pdf"); ok {
-			t.Fatal("expected false for unrelated path")
-		}
-		if _, ok := h.uc.GetProgress("other-vault", "Shared.pdf"); ok {
-			t.Fatal("expected false for unrelated vault")
-		}
+			errs := make(chan error, 2)
+			go func() { errs <- h.uc.Execute(t.Context(), testFetchVault, "Shared.pdf") }()
+			<-entered
 
-		// Second caller joins the same in-flight download.
-		go func() { errs <- h.uc.Execute(t.Context(), testFetchVault, "Shared.pdf") }()
-		for {
+			// Verify GetProgress while running (and false for another path/vault), plus clamping when bytes > total.
+			if prog, ok := h.uc.GetProgress(testFetchVault, "Shared.pdf"); !ok || prog.Total != 10 || prog.Bytes != 0 || prog.IsStaged {
+				t.Fatalf("prog = %+v (ok=%v)", prog, ok)
+			}
+			h.uc.mu.Lock()
+			h.uc.running[string(testFetchVault)+"\x00Shared.pdf"].bytes.Store(25)
+			h.uc.mu.Unlock()
+			if prog, ok := h.uc.GetProgress(testFetchVault, "Shared.pdf"); !ok || prog.Bytes != 10 || prog.Total != 10 {
+				t.Fatalf("clamped prog = %+v (ok=%v), want Bytes=10 Total=10", prog, ok)
+			}
+			if _, ok := h.uc.GetProgress(testFetchVault, "Other.pdf"); ok {
+				t.Fatal("expected false for unrelated path")
+			}
+			if _, ok := h.uc.GetProgress("other-vault", "Shared.pdf"); ok {
+				t.Fatal("expected false for unrelated vault")
+			}
+
+			// Second caller joins the same in-flight download.
+			go func() { errs <- h.uc.Execute(t.Context(), testFetchVault, "Shared.pdf") }()
+			synctest.Wait()
+
 			h.uc.mu.Lock()
 			own := h.uc.running[string(testFetchVault)+"\x00Shared.pdf"]
 			waiters := 0
@@ -1280,48 +1291,52 @@ func TestFetchFile_ConcurrencyProgressCancellationAndClose(t *testing.T) {
 				waiters = own.waiters
 			}
 			h.uc.mu.Unlock()
-			if waiters == 2 {
-				break
+			if waiters != 2 {
+				t.Fatalf("waiters = %d, want 2", waiters)
 			}
-			time.Sleep(time.Millisecond)
-		}
 
-		close(release)
-		for range 2 {
-			if err := <-errs; err != nil {
-				t.Fatalf("caller err = %v, want nil", err)
+			releaseWorker()
+			for range 2 {
+				if err := <-errs; err != nil {
+					t.Fatalf("caller err = %v, want nil", err)
+				}
 			}
-		}
-		if h.absent.listCalls != 1 {
-			t.Fatalf("listCalls = %d, want 1 (deduplicated)", h.absent.listCalls)
-		}
+			if h.absent.listCalls != 1 {
+				t.Fatalf("listCalls = %d, want 1 (deduplicated)", h.absent.listCalls)
+			}
+		})
 	})
 
 	t.Run("canceling first caller keeps download alive for second caller", func(t *testing.T) {
 		t.Parallel()
-		plain := []byte("keep-alive")
-		h := newFetchHarness(t, "Keep.pdf", plain)
+		synctest.Test(t, func(t *testing.T) {
+			plain := []byte("keep-alive")
+			h := newFetchHarness(t, "Keep.pdf", plain)
 
-		entered := make(chan struct{})
-		release := make(chan struct{})
-		h.blobs.onOpen = func(ctx context.Context, _ int64) error {
-			close(entered)
-			select {
-			case <-release:
-				return nil
-			case <-ctx.Done():
-				return ctx.Err()
+			entered := make(chan struct{})
+			release := make(chan struct{})
+			var releaseOnce sync.Once
+			releaseWorker := func() { releaseOnce.Do(func() { close(release) }) }
+			defer releaseWorker()
+
+			h.blobs.onOpen = func(ctx context.Context, _ int64) error {
+				close(entered)
+				select {
+				case <-release:
+					return nil
+				case <-ctx.Done():
+					return ctx.Err()
+				}
 			}
-		}
 
-		ctx1, cancel1 := context.WithCancel(t.Context())
-		err1 := make(chan error, 1)
-		err2 := make(chan error, 1)
-		go func() { err1 <- h.uc.Execute(ctx1, testFetchVault, "Keep.pdf") }()
-		<-entered
-		go func() { err2 <- h.uc.Execute(t.Context(), testFetchVault, "Keep.pdf") }()
+			ctx1, cancel1 := context.WithCancel(t.Context())
+			err1 := make(chan error, 1)
+			err2 := make(chan error, 1)
+			go func() { err1 <- h.uc.Execute(ctx1, testFetchVault, "Keep.pdf") }()
+			<-entered
+			go func() { err2 <- h.uc.Execute(t.Context(), testFetchVault, "Keep.pdf") }()
+			synctest.Wait()
 
-		for {
 			h.uc.mu.Lock()
 			own := h.uc.running[string(testFetchVault)+"\x00Keep.pdf"]
 			waiters := 0
@@ -1329,20 +1344,19 @@ func TestFetchFile_ConcurrencyProgressCancellationAndClose(t *testing.T) {
 				waiters = own.waiters
 			}
 			h.uc.mu.Unlock()
-			if waiters == 2 {
-				break
+			if waiters != 2 {
+				t.Fatalf("waiters = %d, want 2", waiters)
 			}
-			time.Sleep(time.Millisecond)
-		}
 
-		cancel1()
-		if err := <-err1; !errors.Is(err, context.Canceled) {
-			t.Fatalf("first caller err = %v, want context.Canceled", err)
-		}
-		close(release)
-		if err := <-err2; err != nil {
-			t.Fatalf("second caller err = %v, want nil", err)
-		}
+			cancel1()
+			if err := <-err1; !errors.Is(err, context.Canceled) {
+				t.Fatalf("first caller err = %v, want context.Canceled", err)
+			}
+			releaseWorker()
+			if err := <-err2; err != nil {
+				t.Fatalf("second caller err = %v, want nil", err)
+			}
+		})
 	})
 
 	t.Run("canceling sole caller drains download and new caller waits then starts fresh", func(t *testing.T) {

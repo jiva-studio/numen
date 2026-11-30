@@ -606,7 +606,7 @@ func (h *pullHarness) makeShareChange(t *testing.T, seq uint64, fileID, blobID [
 }
 
 func (h *pullHarness) makeRemovalChange(seq uint64, fileID []byte, version uint64, hasLeft bool) *note.SharedRevision {
-	metaHash := sha256.Sum256([]byte("removed"))
+	metaHash := sha256.Sum256(nil)
 	shareRootID := h.shareID
 	if hasLeft {
 		shareRootID = nil

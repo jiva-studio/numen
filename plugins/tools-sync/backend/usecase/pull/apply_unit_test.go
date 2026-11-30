@@ -1062,16 +1062,14 @@ func TestDownloadPrepareFetchAndSettleFailures(t *testing.T) {
 		rawErr := errors.New("disk locked")
 
 		got := f.r.settleWrite(t.Context(), rev, meta, rawErr)
-		var fe *fileError
-		if !errors.As(got, &fe) || fe.path != "a.md" {
+		if fe, ok := errors.AsType[*fileError](got); !ok || fe.path != "a.md" {
 			t.Fatalf("settleWrite(active ctx) = %T (%v), want *fileError", got, got)
 		}
 
 		canceled, cancel := context.WithCancel(t.Context())
 		cancel()
 		gotCanceled := f.r.settleWrite(canceled, rev, meta, rawErr)
-		var feCanceled *fileError
-		if errors.As(gotCanceled, &feCanceled) {
+		if feCanceled, ok := errors.AsType[*fileError](gotCanceled); ok || feCanceled != nil {
 			t.Fatalf("settleWrite(canceled ctx) wrapped in *fileError unexpectedly")
 		}
 	})
