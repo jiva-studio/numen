@@ -314,8 +314,8 @@ type VaultList interface {
 	RemoveVault(ctx context.Context, id domain.VaultID) (string, error)
 }
 
-// Forgetter drops everything Numen Sync keeps of one vault in its store folder, the link included, and leaves the
-// files of the vault alone.
+// Forgetter drops everything Numen Sync keeps of one vault: its store folder, the link included, and the entries of
+// the files the vault lists and does not hold. The files of the vault stay.
 type Forgetter interface {
 	ForgetVault(ctx context.Context, id domain.VaultID) error
 }

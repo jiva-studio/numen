@@ -268,14 +268,31 @@ func (s *State) WriteShareStates(ctx context.Context, id domain.VaultID, states 
 	return s.write(ctx, id, sharesFile, sharesDocument{Shares: states})
 }
 
-// ForgetVault deletes the files of the vault in its store folder that belong to the vault itself, its link last, so a
-// failure in between leaves a vault that is still linked. The pinned keys and the journals of the account stay.
+// ForgetVault takes the files the vault lists and does not hold off its list, then deletes the files of the vault in
+// its store folder that belong to the vault itself, its link last, so a failure in between leaves a vault that is still
+// linked. The pinned keys and the journals of the account stay.
 func (s *State) ForgetVault(ctx context.Context, id domain.VaultID) error {
+	if err := s.removeAbsentFiles(ctx, id); err != nil {
+		return err
+	}
 	for _, name := range []string{
 		recordsFile, statusFile, sightingsFile, feedFile, uploadsFile, downloadsFile, pendingFile, answerFile, absencesFile, sharesFile, linkFile,
 	} {
 		if err := s.delete(ctx, id, name); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+func (s *State) removeAbsentFiles(ctx context.Context, id domain.VaultID) error {
+	listed, err := s.host.GetAbsent(id).ListAbsentFiles(ctx)
+	if err != nil {
+		return fmt.Errorf("list the absent files: %w", err)
+	}
+	for _, file := range listed {
+		if _, err := s.host.GetTransfers(id).RemoveFile(ctx, file.Path, nil); err != nil && !errors.Is(err, host.ErrNotExist) {
+			return fmt.Errorf("remove the absent file %s: %w", file.Path, err)
 		}
 	}
 	return nil

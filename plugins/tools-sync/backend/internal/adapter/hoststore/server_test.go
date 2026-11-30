@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
+	sdkhost "github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
@@ -108,5 +110,31 @@ func TestReadJournal_SkipsTheJournalOfAnotherSyncServer(t *testing.T) {
 	same, err := state.WithServer(localServer).ReadJournal(t.Context(), restore.KindCatalog)
 	if err != nil || len(same.Entries) != 1 {
 		t.Errorf("journal of the first server = %d entries, %v, want 1", len(same.Entries), err)
+	}
+}
+
+func TestForgetVault_TakesTheFilesListedFromTheCloudOffTheVault(t *testing.T) {
+	state, host, id := newVault(t)
+	host.Root.WriteFile("Shopping list.md", "milk")
+	listed := []sdkhost.AbsentFile{
+		{Path: "Lecture.mp3", Size: 4, ModTime: time.Unix(1, 0), Hash: domain.HashContent([]byte("song"))},
+		{Path: "Trips/Map.pdf", Size: 3, ModTime: time.Unix(1, 0), Hash: domain.HashContent([]byte("map"))},
+	}
+	if err := host.GetAbsent(id).PutAbsentFiles(t.Context(), listed); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.WithServer(localServer).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := state.WithServer(localServer).ForgetVault(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+
+	if left, err := host.GetAbsent(id).ListAbsentFiles(t.Context()); err != nil || len(left) != 0 {
+		t.Errorf("listed files = %+v, %v, want none after the vault is forgotten", left, err)
+	}
+	if content, _, err := host.GetFiles(id).Read(t.Context(), "Shopping list.md"); err != nil || string(content) != "milk" {
+		t.Errorf("Shopping list.md = %q, %v, want milk kept", content, err)
 	}
 }
