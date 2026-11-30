@@ -24,7 +24,7 @@ on:
       live-guests:
         description: 'JSON list of the guests the live scenarios run in: the name of the system, the label of its runners, the artifact of its build, and optionally the engines to run and the way to record its screen'
         type: string
-        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]'
+        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","capture":"screencapture"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]'
       publish:
         description: 'publish the report to Pages'
         type: boolean
@@ -45,7 +45,7 @@ on:
         default: linux
       live-guests:
         type: string
-        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]'
+        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","capture":"screencapture"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]'
       publish:
         type: boolean
         default: false
@@ -266,7 +266,7 @@ jobs:
           cache-key: ${{ steps.go.outputs.cache-key }}
 
   acceptance-live:
-    name: Acceptance / Live / ${{ matrix.os }}
+    name: Acceptance / OS / ${{ matrix.os }}
     needs: [build-macos, build-windows]
     if: ${{ !cancelled() && contains(inputs.environments, 'live') && github.event_name != 'push' && github.event_name != 'pull_request' }}
     runs-on: ${{ matrix.runner }}
@@ -278,7 +278,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.live-guests || '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]') }}
+        include: ${{ fromJSON(inputs.live-guests || '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","capture":"screencapture"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]') }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -313,14 +313,21 @@ jobs:
           sleep 3
           test -s "$RUNNER_TEMP/os-video/screen.mp4"
 
-      - name: Run the live scenarios
+      - name: Record the screen of the macOS system
+        if: ${{ matrix.capture == 'screencapture' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/os-video"
+          nohup screencapture -v -V 3300 "$RUNNER_TEMP/os-video/screen.mov" > "$RUNNER_TEMP/os-video/screencapture.log" 2>&1 &
+          sleep 3
+          pgrep -x screencapture
+
+      - name: Run the scenarios of the real system
         working-directory: tests/acceptance/desktop
         env:
           GUEST_ENGINES: ${{ matrix.engines }}
           GUEST_CAPTURE: ${{ matrix.capture }}
           PLAYWRIGHT_VIDEO: '1'
           PWTEST_BLOB_DO_NOT_REMOVE: '1'
-          NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY: ${{ secrets.NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY }}
         run: |
           read -ra engines <<< "${GUEST_ENGINES:-$ENGINES}"
           read -ra features <<< "$FEATURES"
@@ -328,7 +335,7 @@ jobs:
           for engine in "${engines[@]}"; do projects+=("--project=$engine"); done
           if [ -n "${GUEST_CAPTURE:-}" ]; then projects+=(--headed); fi
           if [ "${#features[@]}" -gt 0 ]; then projects+=(--pass-with-no-tests); fi
-          npm run acceptance:live -- --workers=1 "${projects[@]}" "${features[@]}"
+          npm run acceptance:os -- --workers=1 "${projects[@]}" "${features[@]}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -342,8 +349,14 @@ jobs:
         if: ${{ always() && matrix.capture == 'gdigrab' }}
         run: taskkill //IM ffmpeg.exe //F || true
 
+      - name: Stop the screen recording of the macOS system
+        if: ${{ always() && matrix.capture == 'screencapture' }}
+        run: |
+          pkill -INT -x screencapture || true
+          sleep 5
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() && matrix.capture == 'gdigrab' }}
+        if: ${{ always() && matrix.capture != '' }}
         with:
           name: os-video-${{ matrix.os }}
           path: ${{ runner.temp }}/os-video/

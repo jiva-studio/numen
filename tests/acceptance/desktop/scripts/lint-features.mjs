@@ -10,7 +10,7 @@ import { IdGenerator } from '@cucumber/messages'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const features = path.resolve(root, '../../../features')
-const allowedTags = new Set(['@smoke', '@live', '@stand'])
+const allowedTags = new Set(['@smoke', '@live', '@stand', '@os'])
 const files = fs
   .readdirSync(features, { recursive: true })
   .map(String)
