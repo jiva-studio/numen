@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -67,5 +68,43 @@ func TestPutPart_StoresThePartInABucketThatRequiresContentMD5(t *testing.T) {
 
 	if err != nil || !bytes.Equal(got, part) {
 		t.Errorf("stored %q, error = %v, want %q", got, err, part)
+	}
+}
+
+func TestBlobTransfers_ReportTheCodeAndMessageOfARefusalWithoutTheAddress(t *testing.T) {
+	t.Parallel()
+	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/xml")
+		w.WriteHeader(http.StatusBadRequest)
+		writeBody(t, w, `<?xml version="1.0" encoding="UTF-8"?><Error><Code>InvalidRequest</Code>`+
+			`<Message>Missing required header for this request: Content-MD5</Message><Resource>`+r.URL.String()+`</Resource></Error>`)
+	}))
+	t.Cleanup(storage.Close)
+	address := storage.URL + "/blob?X-Amz-Signature=secret-signature"
+
+	_, getErr := syncclient.GetBlob(t.Context(), http.DefaultClient, address)
+	putErr := syncclient.PutBlob(t.Context(), http.DefaultClient, address, []byte("sealed"))
+	partErr := syncclient.PutPart(t.Context(), http.DefaultClient, address, []byte("sealed"))
+	_, rangeErr := syncclient.GetBlobRange(t.Context(), http.DefaultClient, address, 10)
+
+	want := "the storage answered 400 InvalidRequest: Missing required header for this request: Content-MD5"
+	for name, err := range map[string]error{"GetBlob": getErr, "PutBlob": putErr, "PutPart": partErr, "GetBlobRange": rangeErr} {
+		if err == nil || !strings.HasSuffix(err.Error(), want) || strings.Contains(err.Error(), "secret-signature") {
+			t.Errorf("%s: error = %v, want one that ends with %q and has no address", name, err, want)
+		}
+	}
+}
+
+func TestPutBlob_ReportsTheStatusCodeOfARefusalWithoutAnS3Error(t *testing.T) {
+	t.Parallel()
+	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(storage.Close)
+
+	err := syncclient.PutBlob(t.Context(), http.DefaultClient, storage.URL+"/blob", []byte("sealed"))
+
+	if err == nil || err.Error() != "upload a blob: the storage answered 403" {
+		t.Errorf("error = %v, want %q", err, "upload a blob: the storage answered 403")
 	}
 }

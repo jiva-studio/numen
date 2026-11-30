@@ -126,7 +126,7 @@ func TestCheckTransferStatus_Boundaries(t *testing.T) {
 		{299, false},
 		{300, true},
 	} {
-		err := checkTransferStatus("upload", &http.Response{StatusCode: tc.code, Status: http.StatusText(tc.code)})
+		err := checkTransferStatus("upload a blob", &http.Response{StatusCode: tc.code, Status: http.StatusText(tc.code)})
 		if (err != nil) != tc.wantErr {
 			t.Errorf("status %d: err = %v, wantErr = %v", tc.code, err, tc.wantErr)
 		}

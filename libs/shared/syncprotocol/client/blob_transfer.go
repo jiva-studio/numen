@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/md5"
 	"encoding/base64"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 )
+
+const maxRefusalSize = 64 << 10
 
 // PutBlob uploads the body to a presigned URL with one PUT. It sends no bearer and no protocol version: the
 // URL carries the permission.
@@ -25,7 +28,7 @@ func PutBlob(ctx context.Context, httpClient *http.Client, url string, body []by
 		return fmt.Errorf("upload a blob: %w", redactURL(err))
 	}
 	defer closeBody(response, &err)
-	return checkTransferStatus("upload", response)
+	return checkTransferStatus("upload a blob", response)
 }
 
 // GetBlob downloads the body from a presigned URL with one GET, with no bearer and no protocol version. It
@@ -40,7 +43,7 @@ func GetBlob(ctx context.Context, httpClient *http.Client, url string) (blob []b
 		return nil, fmt.Errorf("download a blob: %w", redactURL(err))
 	}
 	defer closeBody(response, &err)
-	if err := checkTransferStatus("download", response); err != nil {
+	if err := checkTransferStatus("download a blob", response); err != nil {
 		return nil, err
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, syncprotocol.MaxBlobSize+1))
@@ -53,11 +56,25 @@ func GetBlob(ctx context.Context, httpClient *http.Client, url string) (blob []b
 	return body, nil
 }
 
-func checkTransferStatus(action string, response *http.Response) error {
+func checkTransferStatus(operation string, response *http.Response) error {
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("%s a blob: the storage answered %s", action, response.Status)
+		return describeRefusal(operation, response)
 	}
 	return nil
+}
+
+func describeRefusal(operation string, response *http.Response) error {
+	if response.Body == nil {
+		return fmt.Errorf("%s: the storage answered %d", operation, response.StatusCode)
+	}
+	var refusal struct {
+		Code    string `xml:"Code"`
+		Message string `xml:"Message"`
+	}
+	if xml.NewDecoder(io.LimitReader(response.Body, maxRefusalSize)).Decode(&refusal) != nil || refusal.Code == "" {
+		return fmt.Errorf("%s: the storage answered %d", operation, response.StatusCode)
+	}
+	return fmt.Errorf("%s: the storage answered %d %s: %s", operation, response.StatusCode, refusal.Code, refusal.Message)
 }
 
 func closeBody(response *http.Response, err *error) {
@@ -78,10 +95,7 @@ func PutPart(ctx context.Context, httpClient *http.Client, url string, body []by
 		return fmt.Errorf("upload a part: %w", redactURL(err))
 	}
 	defer closeBody(response, &err)
-	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("upload a part: the storage answered %s", response.Status)
-	}
-	return nil
+	return checkTransferStatus("upload a part", response)
 }
 
 // GetBlobRange starts a presigned GET at the byte from and returns the streamed body; the caller closes it. It
@@ -103,11 +117,11 @@ func takeRangeBody(response *http.Response, from int64) (io.ReadCloser, error) {
 	if response.StatusCode == http.StatusPartialContent || (response.StatusCode == http.StatusOK && from == 0) {
 		return response.Body, nil
 	}
-	status := response.Status
+	refusal := describeRefusal("download a range", response)
 	if closeErr := response.Body.Close(); closeErr != nil {
-		return nil, fmt.Errorf("download a range: the storage answered %s: %w", status, closeErr)
+		return nil, fmt.Errorf("%w: %w", refusal, closeErr)
 	}
-	return nil, fmt.Errorf("download a range: the storage answered %s", status)
+	return nil, refusal
 }
 
 func newUploadRequest(ctx context.Context, url string, body []byte) (*http.Request, error) {
