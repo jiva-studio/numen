@@ -17,9 +17,21 @@ import {
 } from './subscriptionView'
 
 const GIB = 2 ** 30
-const PLUS = { id: 'plus', quotaBytes: 100 * GIB, priceCents: 1000, currency: 'USD', period: 'month' as const }
+const PLUS = {
+  id: 'plus',
+  quotaBytes: 100 * GIB,
+  priceCents: 1000,
+  currency: 'USD',
+  period: 'month' as const,
+}
 const PLUS_YEARLY = { ...PLUS, id: 'plus-yearly', priceCents: 9600, period: 'year' as const }
-const BASIC = { id: 'basic', quotaBytes: 10 * GIB, priceCents: 500, currency: 'USD', period: 'month' as const }
+const BASIC = {
+  id: 'basic',
+  quotaBytes: 10 * GIB,
+  priceCents: 500,
+  currency: 'USD',
+  period: 'month' as const,
+}
 const BASIC_YEARLY = { ...BASIC, id: 'basic-yearly', priceCents: 4800, period: 'year' as const }
 
 describe('formatSize', () => {

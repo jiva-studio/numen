@@ -171,9 +171,7 @@ describe('the sync plugin frontend', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     await flushPromises()
 
-    expect(wrapper.find('button[aria-label="Choose 100 GB, $10 / month"]').exists()).toBe(
-      true,
-    )
+    expect(wrapper.find('button[aria-label="Choose 100 GB, $10 / month"]').exists()).toBe(true)
     wrapper.unmount()
   })
 

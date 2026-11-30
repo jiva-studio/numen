@@ -14,8 +14,22 @@ const NOW = new Date('2026-11-23T12:00:00Z')
 
 const GIB = 2 ** 30
 const createPlans = (id: string, name: string, gigabytes: number, cents: readonly number[]) => [
-  { id, name, quotaBytes: gigabytes * GIB, priceCents: cents[0] ?? 0, currency: 'USD', period: 'month' as const },
-  { id: `${id}-yearly`, name, quotaBytes: gigabytes * GIB, priceCents: cents[1] ?? 0, currency: 'USD', period: 'year' as const },
+  {
+    id,
+    name,
+    quotaBytes: gigabytes * GIB,
+    priceCents: cents[0] ?? 0,
+    currency: 'USD',
+    period: 'month' as const,
+  },
+  {
+    id: `${id}-yearly`,
+    name,
+    quotaBytes: gigabytes * GIB,
+    priceCents: cents[1] ?? 0,
+    currency: 'USD',
+    period: 'year' as const,
+  },
 ]
 const PLANS = [
   ...createPlans('basic', 'Basic', 10, [500, 4800]),
@@ -294,9 +308,7 @@ export const ConfirmSwitch: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'More actions' }))
     const page = within(canvasElement.ownerDocument.body)
     await userEvent.click(await page.findByRole('menuitem', { name: 'Change plan' }))
-    await userEvent.click(
-      await page.findByRole('button', { name: 'Choose 250 GB, $15 / month' }),
-    )
+    await userEvent.click(await page.findByRole('button', { name: 'Choose 250 GB, $15 / month' }))
     const dialog = await page.findByRole('alertdialog', { name: 'Switch to 250 GB monthly?' })
     await expect(dialog).toHaveTextContent('100 GB, $10 / month')
     await expect(dialog).toHaveTextContent('250 GB, $15 / month')

@@ -34,9 +34,30 @@ const ACTIVE = createResponse({
 
 const GIB = 2 ** 30
 const PLANS = [
-  { id: 'basic', name: 'Basic', quotaBytes: 10 * GIB, priceCents: 500, currency: 'USD', period: 'month' },
-  { id: 'plus', name: 'Plus', quotaBytes: 100 * GIB, priceCents: 1000, currency: 'USD', period: 'month' },
-  { id: 'pro', name: 'Pro', quotaBytes: 250 * GIB, priceCents: 1500, currency: 'USD', period: 'month' },
+  {
+    id: 'basic',
+    name: 'Basic',
+    quotaBytes: 10 * GIB,
+    priceCents: 500,
+    currency: 'USD',
+    period: 'month',
+  },
+  {
+    id: 'plus',
+    name: 'Plus',
+    quotaBytes: 100 * GIB,
+    priceCents: 1000,
+    currency: 'USD',
+    period: 'month',
+  },
+  {
+    id: 'pro',
+    name: 'Pro',
+    quotaBytes: 250 * GIB,
+    priceCents: 1500,
+    currency: 'USD',
+    period: 'month',
+  },
 ] as const
 const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.quotaBytes ?? 0
 
@@ -872,7 +893,14 @@ describe('useSubscription plans from the server', () => {
   it('describes the plan with the period the server lists for its id', async () => {
     const client = createClient([ACTIVE_ON_PLUS])
     client.listPlans.mockResolvedValue([
-      { id: 'plus', name: 'Plus', quotaBytes: 100 * GIB, priceCents: 9600, currency: 'USD', period: 'year' },
+      {
+        id: 'plus',
+        name: 'Plus',
+        quotaBytes: 100 * GIB,
+        priceCents: 9600,
+        currency: 'USD',
+        period: 'year',
+      },
     ])
     const { subscription } = mountSubscription(client)
 
@@ -884,7 +912,14 @@ describe('useSubscription plans from the server', () => {
   it('prices an offer in the currency of the plan', async () => {
     const client = createClient([createResponse()])
     client.listPlans.mockResolvedValue([
-      { id: 'basic', name: 'Basic', quotaBytes: 10 * GIB, priceCents: 999, currency: 'EUR', period: 'month' },
+      {
+        id: 'basic',
+        name: 'Basic',
+        quotaBytes: 10 * GIB,
+        priceCents: 999,
+        currency: 'EUR',
+        period: 'month',
+      },
     ])
     const { subscription } = mountSubscription(client)
 

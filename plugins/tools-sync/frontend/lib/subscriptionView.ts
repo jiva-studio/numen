@@ -211,7 +211,11 @@ export function getBilledText(offer: PlanOffer): string {
  * "100 GB, $8 / month, billed $96 yearly". A plan with no price shows only its size.
  */
 export function getOfferLine(offer: PlanOffer): string {
-  return [offer.size, offer.price === '' ? '' : words.pricePerMonth(offer.price), getBilledText(offer)]
+  return [
+    offer.size,
+    offer.price === '' ? '' : words.pricePerMonth(offer.price),
+    getBilledText(offer),
+  ]
     .filter((part) => part !== '')
     .join(', ')
 }
@@ -230,5 +234,8 @@ export const getStartPeriod = (offers: readonly PlanOffer[], currentId: string):
   offers.find((offer) => offer.id === currentId)?.period ?? 'month'
 
 /** The plans a picker shows for the period chosen in its switch; every plan when it has no switch. */
-export const getShownOffers = (offers: readonly PlanOffer[], period: string): readonly PlanOffer[] =>
+export const getShownOffers = (
+  offers: readonly PlanOffer[],
+  period: string,
+): readonly PlanOffer[] =>
   hasBothPeriods(offers) ? offers.filter((offer) => offer.period === period) : offers

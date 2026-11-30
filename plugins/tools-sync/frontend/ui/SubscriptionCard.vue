@@ -210,7 +210,12 @@ function onFailure(failure: unknown): void {
           </div>
         </div>
       </div>
-      <PlanPicker v-if="buyOffers.length > 0" :offers="buyOffers" :saving="saving" @choose="onBuy" />
+      <PlanPicker
+        v-if="buyOffers.length > 0"
+        :offers="buyOffers"
+        :saving="saving"
+        @choose="onBuy"
+      />
       <form v-if="canLinkKey" class="subscription__key" @submit.prevent="onLinkKey">
         <div class="sync-field">
           <label class="sync-field__label" for="subscription-key">{{ words.haveKey }}</label>

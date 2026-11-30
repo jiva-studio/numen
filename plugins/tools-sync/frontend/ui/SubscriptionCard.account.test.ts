@@ -12,7 +12,14 @@ const ACCOUNT = '0123456789abcdef0123456789abcdef'
 const EXPORT_DOCUMENT = '{"account":"0123456789abcdef0123456789abcdef","vaults":[]}'
 
 const PLANS = [
-  { id: 'plus', name: 'Plus', quotaBytes: 100 * 2 ** 30, priceCents: 1000, currency: 'USD', period: 'month' as const },
+  {
+    id: 'plus',
+    name: 'Plus',
+    quotaBytes: 100 * 2 ** 30,
+    priceCents: 1000,
+    currency: 'USD',
+    period: 'month' as const,
+  },
 ]
 
 const ACTIVE: SubscriptionResponse = {

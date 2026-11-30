@@ -509,9 +509,7 @@ describe('SubscriptionCard', () => {
       .find((one) => getPlanName(one) === '100 GB')
       ?.click()
     await flushPromises()
-    expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe(
-      'Switch to 100 GB monthly?',
-    )
+    expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to 100 GB monthly?')
   })
 
   it('asks before it changes the plan, with the plan now, the new plan, the charge and the next payment', async () => {
