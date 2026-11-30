@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>md.numen.vm-listener.windows</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/USER/.local/bin/numen-vm-listener</string>
+    <string>-url</string><string>https://github.com/ORGANIZATION</string>
+    <string>-name</string><string>numen-windows-11</string>
+    <string>-runner-group</string><string>RUNNER_GROUP</string>
+    <string>-max-runners</string><string>1</string>
+    <string>-app-client-id</string><string>CLIENT_ID</string>
+    <string>-app-installation-id</string><string>INSTALLATION_ID</string>
+    <string>-app-private-key-file</string><string>/Users/USER/.config/runner/app.pem</string>
+    <string>-image-prefix</string><string>numen-windows-11-golden-</string>
+    <string>-guest-os</string><string>windows</string>
+    <string>-runner-dir</string><string>C:\actions-runner</string>
+    <string>-guest-home</string><string>C:\Users\admin</string>
+    <string>-ssh-key</string><string>/Users/USER/.config/runner/guest_ed25519</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>StandardOutPath</key>
+  <string>/Users/USER/Library/Logs/numen-vm-listener/windows.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/USER/Library/Logs/numen-vm-listener/windows.log</string>
+</dict>
+</plist>

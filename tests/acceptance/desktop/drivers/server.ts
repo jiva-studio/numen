@@ -17,14 +17,15 @@ import { STAND_IN_CONNECTION, STAND_IN_MODEL, startStandIns } from '../../../e2e
 import { freeFromRemoval, holdForRemoval } from './reaper.js'
 import { applyEnvironment, type EnvironmentSetting, type EnvironmentTargets } from './environment.js'
 import { KEY_FILE_SETTINGS, writeSeedKeys, type IdentityComputer, type IdentitySeed } from './identity-seed.js'
+import * as platform from './platform.js'
 import type { Application } from './rules.js'
 import type { JsonObject } from '../../../e2e/desktop/tests/support/json.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(here, '../../../..')
 const BINARIES = {
-  editor: path.join(REPO_ROOT, 'apps/desktop/numen-debug'),
-  flashcards: path.join(REPO_ROOT, 'apps/desktop/numen-flashcards-debug'),
+  editor: path.join(REPO_ROOT, `apps/desktop/numen-debug${platform.EXECUTABLE_SUFFIX}`),
+  flashcards: path.join(REPO_ROOT, `apps/desktop/numen-flashcards-debug${platform.EXECUTABLE_SUFFIX}`),
 } as const
 const ARTICLE = path.join(REPO_ROOT, 'tests/e2e/desktop/fixtures/article.html')
 const HOST = '127.0.0.1'
@@ -223,10 +224,7 @@ export class Server {
     }
     if (this.options.isLive) {
       const command = path.basename(program.place)
-      const isFound = (process.env.PATH ?? '')
-        .split(path.delimiter)
-        .some((folder) => folder !== '' && fs.existsSync(path.join(folder, command)))
-      if (!isFound) throw new Error(`the program "${name}" is not installed on this computer: "${command}" is not on the PATH`)
+      if (!platform.isCommandOnPath(command)) throw new Error(`the program "${name}" is not installed on this computer: "${command}" is not on the PATH`)
       return
     }
     const target = path.join(this.state, 'home', program.place)
@@ -246,7 +244,7 @@ export class Server {
   }
 
   readLog(): string {
-    return fs.readFileSync(path.join(this.state, 'server.log'), 'utf8')
+    return platform.readApplicationLog(this.state)
   }
 
   /** Ends the binary and starts it again over the same state, which opens the vault it had open. */
@@ -274,21 +272,15 @@ export class Server {
     return isFirst ? [`-vault=${this.options.vault}`, ...common] : common
   }
 
-  private getSettingsFolder(): string {
-    return process.platform === 'darwin'
-      ? path.join(this.state, 'home', 'Library', 'Application Support', 'numen')
-      : path.join(this.state, 'config', 'numen')
-  }
-
   readPluginSetting(pluginId: string, setting: string): unknown {
-    const saved = JSON.parse(fs.readFileSync(path.join(this.getSettingsFolder(), 'numen.json'), 'utf8')) as Partial<
+    const saved = JSON.parse(fs.readFileSync(path.join(platform.getSettingsFolder(this.state), 'numen.json'), 'utf8')) as Partial<
       Record<string, Record<string, unknown>>
     >
     return saved[pluginId]?.[setting]
   }
 
   private writeSettings(standIns: Services['standIns']): void {
-    const folder = this.getSettingsFolder()
+    const folder = platform.getSettingsFolder(this.state)
     fs.mkdirSync(folder, { recursive: true })
     if (this.options.identity !== undefined) writeSeedKeys(folder, this.options.identity.computer, this.options.identity.seed)
     const settings = standIns === undefined ? this.getLiveSettings() : {
@@ -358,6 +350,7 @@ export class Server {
         XDG_DATA_HOME: path.join(this.state, 'data'),
         XDG_STATE_HOME: path.join(this.state, 'state'),
         HOME: path.join(this.state, 'home'),
+        ...platform.getWindowsEnvironment(this.state),
         // The run has no session bus and no Secret Service, so the keys of its connections are kept in a file.
         XDG_RUNTIME_DIR: path.join(this.state, 'home', 'run'),
         DBUS_SESSION_BUS_ADDRESS: '',
@@ -396,7 +389,7 @@ export class Server {
     if (child === undefined || child.exitCode !== null) return
     child.removeAllListeners('exit')
     const ended = new Promise((resolve) => child.once('exit', resolve))
-    child.kill('SIGTERM')
+    platform.stopProcessTree(child)
     await ended
     if (child.pid !== undefined) freeFromRemoval('pid', child.pid)
   }

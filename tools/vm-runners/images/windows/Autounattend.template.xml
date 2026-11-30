@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="utf-8"?>
+<unattend xmlns="urn:schemas-microsoft-com:unattend">
+
+
+<settings pass="windowsPE">
+
+<component name="Microsoft-Windows-Setup" processorArchitecture="arm64"
+ publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<DiskConfiguration>
+<Disk wcm:action="add">
+<DiskID>0</DiskID>
+<WillWipeDisk>true</WillWipeDisk>
+<CreatePartitions>
+<CreatePartition>
+<Order>1</Order>
+<Type>Primary</Type>
+<Size>300</Size>
+</CreatePartition>
+<CreatePartition>
+<Order>2</Order>
+<Type>EFI</Type>
+<Size>300</Size>
+</CreatePartition>
+<CreatePartition>
+<Order>3</Order>
+<Type>MSR</Type>
+<Size>128</Size>
+</CreatePartition>
+<CreatePartition>
+<Order>4</Order>
+<Type>Primary</Type>
+<Extend>true</Extend>
+</CreatePartition>
+</CreatePartitions>
+<ModifyPartitions>
+<ModifyPartition>
+<Order>1</Order>
+<PartitionID>1</PartitionID>
+<Format>NTFS</Format>
+<Label></Label>
+<TypeID>de94bba4-06d1-4d40-a16a-bfd50179d6ac</TypeID>
+</ModifyPartition>
+<ModifyPartition>
+<Order>2</Order>
+<PartitionID>2</PartitionID>
+<Format>FAT32</Format>
+<Label></Label>
+</ModifyPartition>
+<ModifyPartition>
+<Order>3</Order>
+<PartitionID>4</PartitionID>
+<Label></Label>
+<Letter>C</Letter>
+<Format>NTFS</Format>
+</ModifyPartition>
+</ModifyPartitions>
+</Disk>
+<WillShowUI>OnError</WillShowUI>
+</DiskConfiguration>
+<UserData>
+<ProductKey>
+<Key></Key>
+<WillShowUI>OnError</WillShowUI>
+</ProductKey>
+<AcceptEula>true</AcceptEula>
+<FullName>admin</FullName>
+<Organization>numen</Organization>
+</UserData>
+<ImageInstall>
+<OSImage>
+<InstallFrom>
+<MetaData wcm:action="add">
+<Key>/IMAGE/NAME</Key>
+<Value>Windows 11 Pro</Value>
+</MetaData>
+</InstallFrom>
+<InstallTo>
+<DiskID>0</DiskID>
+<PartitionID>4</PartitionID>
+</InstallTo>
+<WillShowUI>OnError</WillShowUI>
+<InstallToAvailablePartition>false</InstallToAvailablePartition>
+</OSImage>
+</ImageInstall>
+</component>
+
+<component name="Microsoft-Windows-International-Core-WinPE" processorArchitecture="arm64"
+ publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<SetupUILanguage>
+<UILanguage>en-US</UILanguage>
+</SetupUILanguage>
+<InputLocale>en-US</InputLocale>
+<SystemLocale>en-US</SystemLocale>
+<UILanguage>en-US</UILanguage>
+<UserLocale>en-US</UserLocale>
+<!--JISKBD
+<LayeredDriver>6</LayeredDriver>
+JISKBD-->
+</component>
+
+<!--netkvm
+<component name="Microsoft-Windows-PnpCustomizationsWinPE" processorArchitecture="arm64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <DriverPaths>
+    <PathAndCredentials wcm:keyValue="1" wcm:action="add">
+      <Path>E:\netkvm\arm64</Path>
+    </PathAndCredentials>
+  </DriverPaths>
+</component>
+netkvm-->
+
+</settings>
+
+
+<settings pass="oobeSystem">
+
+<component name="Microsoft-Windows-Shell-Setup" processorArchitecture="arm64"
+ publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<OOBE>
+<HideEULAPage>true</HideEULAPage>
+<HideOEMRegistrationScreen>true</HideOEMRegistrationScreen>
+<HideOnlineAccountScreens>true</HideOnlineAccountScreens>
+<HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE>
+<HideLocalAccountScreen>true</HideLocalAccountScreen>
+<!--do_skip_macine
+<SkipMachineOOBE>true</SkipMachineOOBE>
+<SkipUserOOBE>true</SkipUserOOBE>
+do_skip_macine-->
+<ProtectYourPC>3</ProtectYourPC>
+</OOBE>
+<Display>
+<ColorDepth>32</ColorDepth>
+<HorizontalResolution>1920</HorizontalResolution>
+<VerticalResolution>1200</VerticalResolution>
+</Display>
+<AutoLogon>
+<Password>
+<Value>admin</Value>
+<PlainText>true</PlainText>
+</Password>
+<Enabled>true</Enabled>
+<Username>admin</Username>
+</AutoLogon>
+<UserAccounts>
+<AdministratorPassword>
+<Value>admin</Value>
+<PlainText>true</PlainText>
+</AdministratorPassword>
+<LocalAccounts>
+<LocalAccount wcm:action="add">
+<Password>
+<Value>admin</Value>
+<PlainText>true</PlainText>
+</Password>
+<Description>Runner</Description>
+<DisplayName>admin</DisplayName>
+<Group>Administrators</Group>
+<Name>admin</Name>
+</LocalAccount>
+</LocalAccounts>
+</UserAccounts>
+<FirstLogonCommands>
+<SynchronousCommand wcm:action="add">
+<CommandLine>powershell.exe -NoProfile -Command "Set-LocalUser -Name $env:USERNAME -PasswordNeverExpires $true"</CommandLine>
+<Description>Turn off password expires</Description>
+<Order>1</Order>
+</SynchronousCommand>
+<SynchronousCommand wcm:action="add">
+<CommandLine>reg add HKCU\Software\Microsoft\OneDrive /v UserInitiatedUninstall /t REG_DWORD /d 1 /f</CommandLine>
+<Description>Disable OneDrive setup</Description>
+<Order>2</Order>
+</SynchronousCommand>
+<SynchronousCommand wcm:action="add">
+<CommandLine>reg add "HKLM\System\CurrentControlSet\Control\Network\NewNetworkWindowOff" /f</CommandLine>
+<Description>No New Network Block</Description>
+<Order>3</Order>
+</SynchronousCommand>
+<SynchronousCommand wcm:action="add">
+<CommandLine>cmd /c mklink %systemroot%\System32\OneDrive.ico %systemroot%\SysWOW64\OneDriveSetup.exe &amp;&amp; mkdir %localappdata%\Microsoft\OneDrive &amp;&amp; mklink %localappdata%\Microsoft\OneDrive\OneDrive.exe %systemroot%\SysWOW64\OneDriveSetup.exe</CommandLine>
+<Description>Fix OneDrive icon</Description>
+<Order>4</Order>
+</SynchronousCommand>
+<!--do_ppkg_oobe
+<SynchronousCommand wcm:action="add">
+<CommandLine>cmd /q /C IF EXIST "%WINDIR%\Temp\prl_oobe_ppkg.cmd" CALL "%WINDIR%\Temp\prl_oobe_ppkg.cmd"</CommandLine>
+<Description>Install Parallel tools</Description>
+<RequiresUserInput>false</RequiresUserInput>
+<Order>5</Order>
+</SynchronousCommand>
+do_ppkg_oobe-->
+<SynchronousCommand wcm:action="add">
+<CommandLine>powercfg /change standby-timeout-ac 0</CommandLine>
+<Description>numen step 1</Description>
+<Order>5</Order>
+</SynchronousCommand>
+<SynchronousCommand wcm:action="add">
+<CommandLine>powercfg /change monitor-timeout-ac 0</CommandLine>
+<Description>numen step 2</Description>
+<Order>6</Order>
+</SynchronousCommand>
+<SynchronousCommand wcm:action="add">
+<CommandLine>powershell -NoProfile -ExecutionPolicy Bypass -Command "Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; Set-Service sshd -StartupType Automatic; Start-Service sshd; New-ItemProperty -Path HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -PropertyType String -Force; Set-NetFirewallRule -Name OpenSSH-Server-In-TCP -Profile Any; (Get-Content C:\ProgramData\ssh\sshd_config) -replace '^#?PasswordAuthentication .*', 'PasswordAuthentication no' | Set-Content C:\ProgramData\ssh\sshd_config; Restart-Service sshd"</CommandLine>
+<Description>numen step 3</Description>
+<Order>7</Order>
+</SynchronousCommand>
+<SynchronousCommand wcm:action="add">
+<CommandLine>powershell -NoProfile -ExecutionPolicy Bypass -Command "Set-Content -Path C:\ProgramData\ssh\administrators_authorized_keys -Value ('__PUBLIC_KEY__') -Encoding ascii; icacls C:\ProgramData\ssh\administrators_authorized_keys /inheritance:r /grant Administrators:F /grant SYSTEM:F"</CommandLine>
+<Description>numen step 4</Description>
+<Order>8</Order>
+</SynchronousCommand>
+</FirstLogonCommands>
+</component>
+
+<component name="Microsoft-Windows-International-Core" processorArchitecture="arm64"
+ publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<InputLocale>en-US</InputLocale>
+<SystemLocale>en-US</SystemLocale>
+<UILanguage>en-US</UILanguage>
+<UserLocale>en-US</UserLocale>
+</component>
+</settings>
+
+
+<settings pass="specialize">
+
+<component name="Microsoft-Windows-Deployment" processorArchitecture="arm64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<RunSynchronous>
+<RunSynchronousCommand wcm:action="add">
+<Description>Disable automatic BitLocker drive encryption</Description>
+<Order>1</Order>
+<Path>reg add HKLM\SYSTEM\CurrentControlSet\Control\BitLocker /v PreventDeviceEncryption /t REG_DWORD /d 1 /f</Path>
+<WillReboot>Never</WillReboot>
+</RunSynchronousCommand>
+<RunSynchronousCommand wcm:action="add">
+<Description>Install Parallels Toolgate</Description>
+<Order>2</Order>
+<Path>cmd /q /C "FOR %I IN (A D E F G H I J K L N M O P Q R S T U V W X Y Z) DO IF EXIST %I:\prl_tg\DrvInARM64.exe %I:\prl_tg\DrvInARM64.exe -installPrlTg %I:\prl_tg\arm64\prl_tg.inf"</Path>
+<WillReboot>Never</WillReboot>
+</RunSynchronousCommand>
+<RunSynchronousCommand wcm:action="add">
+<Description>Copy Parallels Tools</Description>
+<Order>3</Order>
+<Path>cmd /q /C "FOR %I IN (A D E F G H I J K L N M O P Q R S T U V W X Y Z) DO IF EXIST %I:\IGT_ARM64.exe COPY %I:\IGT_ARM64.exe %TEMP%\IGT.exe"</Path>
+<WillReboot>Never</WillReboot>
+</RunSynchronousCommand>
+<RunSynchronousCommand wcm:action="add">
+<Description>Install Parallels Tools</Description>
+<Order>4</Order>
+<Path>%TEMP%\IGT.exe</Path>
+<WillReboot>Never</WillReboot>
+</RunSynchronousCommand>
+<!--do_ppkg_specialize
+<RunSynchronousCommand wcm:action="add">
+<Description>Copy Provision Package</Description>
+<Order>5</Order>
+<Path>cmd /q /C "FOR %I IN (A D E F G H I J K L N M O P Q R S T U V W X Y Z) DO IF EXIST %I:\prl_specialize_ppkg.cmd CALL %I:\prl_specialize_ppkg.cmd"</Path>
+<WillReboot>Never</WillReboot>
+</RunSynchronousCommand>
+do_ppkg_specialize-->
+<!--do_zt_specialize
+<RunSynchronousCommand wcm:action="add">
+<Description>Setup Zero touch install</Description>
+<Order>5</Order>
+<Path>cmd /q /C "FOR %I IN (A D E F G H I J K L N M O P Q R S T U V W X Y Z) DO IF EXIST %I:\prl_specialize_zero_touch.cmd CALL %I:\prl_specialize_zero_touch.cmd"</Path>
+<WillReboot>Never</WillReboot>
+</RunSynchronousCommand>
+do_zt_specialize-->
+</RunSynchronous>
+</component>
+
+<component name="Microsoft-Windows-Shell-Setup" processorArchitecture="arm64"
+ publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<ComputerName>NUMEN-WIN</ComputerName>
+<TimeZone>UTC</TimeZone>
+</component>
+
+<component name="Microsoft-Windows-SQMAPI" processorArchitecture="arm64"
+ publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<CEIPEnabled>0</CEIPEnabled>
+</component>
+
+</settings>
+
+
+</unattend>
