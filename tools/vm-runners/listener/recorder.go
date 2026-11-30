@@ -29,10 +29,10 @@ type Recorder struct {
 
 	mutex      sync.Mutex
 	instances  map[string]Instance
-	recordings map[string]*recording
+	recordings map[string]*filmSession
 }
 
-type recording struct {
+type filmSession struct {
 	folder string
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -101,16 +101,16 @@ func (r *Recorder) start(host string) error {
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	running := &recording{folder: folder, cancel: cancel, done: make(chan struct{})}
+	running := &filmSession{folder: folder, cancel: cancel, done: make(chan struct{})}
 	if r.recordings == nil {
-		r.recordings = map[string]*recording{}
+		r.recordings = map[string]*filmSession{}
 	}
 	r.recordings[host] = running
 	go r.film(ctx, instance, running)
 	return nil
 }
 
-func (r *Recorder) film(ctx context.Context, instance Instance, running *recording) {
+func (r *Recorder) film(ctx context.Context, instance Instance, running *filmSession) {
 	defer close(running.done)
 	ticker := time.NewTicker(frameInterval)
 	defer ticker.Stop()

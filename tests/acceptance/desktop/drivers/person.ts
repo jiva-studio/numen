@@ -14,6 +14,7 @@ import { parseEnvironment } from './environment.js'
 import { FileTreeDriver } from './file-tree.js'
 import { DevicesDriver } from './devices.js'
 import { IdentityDriver } from './identity.js'
+import { InstalledApp } from './installed-app.js'
 import { AccountDriver } from './account.js'
 import { SubscriptionDriver } from './subscription.js'
 import { ComputerDriver } from './computer.js'
@@ -46,6 +47,7 @@ export class Person {
   readonly note: NoteDriver
   readonly fileTree: FileTreeDriver
   readonly search: SearchDriver
+  readonly installedApp = new InstalledApp()
   readonly plex: PlexDriver
   readonly plugin: PluginDriver
   readonly web: WebDriver
