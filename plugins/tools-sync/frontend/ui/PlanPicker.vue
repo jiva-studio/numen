@@ -69,8 +69,8 @@ const shown = computed(() => getShownOffers(props.offers, period.value))
           </small>
         </span>
         <ChevronRight
-          v-if="offer.id !== currentId"
           class="subscription__chevron"
+          :class="{ 'subscription__chevron--hidden': offer.id === currentId }"
           :size="16"
           aria-hidden="true"
         />

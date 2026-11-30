@@ -435,7 +435,7 @@ export const LegalDocuments: Story = {
 export const KeyEmpty: Story = {
   tags: ['screenshot'],
   parameters: {
-    screenshot: [{ name: 'sync-key', app: 'docs', width: 640, height: 342 }],
+    screenshot: [{ name: 'sync-key', app: 'docs', width: 640, height: 334 }],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -447,7 +447,7 @@ export const KeyEmpty: Story = {
 export const KeyRefused: Story = {
   tags: ['screenshot'],
   parameters: {
-    screenshot: [{ name: 'sync-key-refused', app: 'docs', width: 640, height: 364 }],
+    screenshot: [{ name: 'sync-key-refused', app: 'docs', width: 640, height: 358 }],
   },
   args: createArgs(
     () => Promise.resolve(createResponse({})),

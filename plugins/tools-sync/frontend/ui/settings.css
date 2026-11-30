@@ -361,6 +361,10 @@
   color: var(--numen-hushed);
 }
 
+.subscription__chevron--hidden {
+  visibility: hidden;
+}
+
 .subscription__label {
   display: flex;
   flex-direction: column;
