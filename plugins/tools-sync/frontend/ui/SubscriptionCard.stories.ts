@@ -383,6 +383,10 @@ export const LegalDocuments: Story = {
 }
 
 export const KeyEmpty: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [{ name: 'sync-key', app: 'docs', width: 640, height: 342 }],
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByLabelText('I have a key')).toHaveValue('')
@@ -391,6 +395,10 @@ export const KeyEmpty: Story = {
 }
 
 export const KeyRefused: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [{ name: 'sync-key-refused', app: 'docs', width: 640, height: 364 }],
+  },
   args: createArgs(
     () => Promise.resolve(createResponse({})),
     () => Promise.resolve({ subscription: createResponse({}), refusal: 'keyUsed' as const }),
@@ -406,6 +414,10 @@ export const KeyRefused: Story = {
 }
 
 export const KeyLinked: Story = {
+  tags: ['screenshot'],
+  parameters: {
+    screenshot: [{ name: 'sync-key-linked', app: 'docs', width: 640, height: 236 }],
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.type(await canvas.findByLabelText('I have a key'), KEY.toLowerCase())
