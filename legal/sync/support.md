@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Support
-updated: 29 November 2026
+updated: 30 November 2026
 ---
 
 ## 1. Contact
@@ -38,3 +38,27 @@ updated: 29 November 2026
 ## 5. Security reports
 
 **5.1** Report a security problem to [{{seller.email}}](mailto:{{seller.email}}) with the word “Security” in the subject.
+
+## 6. License key
+
+**6.1** A license key is issued by Creem after a payment on the website. It is in the receipt that Creem sends by email and in the customer portal at [creem.io/portal/login](https://creem.io/portal/login), signing in with the email address used for the payment.
+
+**6.2** Enter the key on a computer in the Numen application: Settings, Sync, I have a key. The Subscription then shows on the phone after the same Identity is linked there. The phone has no field for a key.
+
+**6.3** Keep the key private. The first Identity that enters it receives the Subscription.
+
+**6.4** A key does not recover data or an Identity. Only the Recovery Words do, and we do not hold them.
+
+## 7. Lost key
+
+**7.1** Resend the receipt from the customer portal of Creem, described in clause 6.1.
+
+## 8. This key is already used by another identity
+
+**8.1** The key has already been entered by another Identity. If it was not you, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment, and we can release the key.
+
+## 9. Paid, but nothing on the card
+
+**9.1** Check that the key was entered on a computer, and that the same Identity is linked on the phone.
+
+**9.2** If the Subscription still does not show, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment.

@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Refund Policy
-updated: 29 November 2026
+updated: 30 November 2026
 ---
 
 This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalised terms have the meaning given in the Terms.
@@ -19,7 +19,7 @@ This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalise
 
 ## 3. How to request a refund
 
-**3.1** Write to [{{seller.email}}](mailto:{{seller.email}}) and state the email address used at checkout or the Creem order number, so that we can locate the payment.
+**3.1** Write to [{{seller.email}}](mailto:{{seller.email}}) and state the email address used at checkout or the Creem order number, so that we can locate the payment. A refund is identified by the Creem order number.
 
 **3.2** Never include your Recovery Words in a message. We will never ask for them.
 
@@ -31,7 +31,7 @@ This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalise
 
 ## 5. Effect on the Subscription
 
-**5.1** On a refund the Subscription ends on the date of the refund, and clause 5 of the Terms applies from that date.
+**5.1** On a refund the Subscription ends on the date of the refund, and clause 5 of the Terms applies from that date. A refunded Subscription cannot be linked to an Identity.
 
 ## 6. Statutory rights
 

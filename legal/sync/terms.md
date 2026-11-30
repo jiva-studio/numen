@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Terms of Service
-updated: 29 November 2026
+updated: 30 November 2026
 ---
 
 ## 1. Parties and definitions
@@ -45,6 +45,12 @@ updated: 29 November 2026
 
 **3.3** A Plan is purchased in the Numen application or on the website numen.md. A purchase made on the website is linked to an Identity with the license key that Creem issues with it.
 
+**3.3.1** The key is entered in the Numen application on a computer. The Subscription then shows on a phone after the same Identity is linked there.
+
+**3.3.2** The first Identity that enters a key receives the Subscription. A key is a bearer secret: keep it private. Another Identity cannot use a key that has been used, and we can release a key on proof of purchase, which is the Creem order number or the email address used at checkout.
+
+**3.3.3** A key does not recover Cloud Data or an Identity. Only the Recovery Words do, and we do not hold them.
+
 **3.4** Prices include value-added tax and similar sales taxes where they apply to your purchase.
 
 **3.5** Subscriptions are sold by Creem as merchant of record and reseller. We provide the Service. Creem collects the payment, remits the applicable taxes and issues the receipt. The buyer terms of Creem apply to the purchase.
@@ -76,6 +82,8 @@ updated: 29 November 2026
 ## 6. Deleting the Identity
 
 **6.1** You may delete the Identity at any time in the Numen application. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel all Subscriptions of the Identity. Deleting the Identity does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
+
+**6.2** Deleting the Identity forfeits the Subscription linked to it and its license key.
 
 ## 7. Personal data
 
