@@ -113,7 +113,7 @@ func TestReadJournal_SkipsTheJournalOfAnotherSyncServer(t *testing.T) {
 	}
 }
 
-func TestForgetVault_TakesTheFilesListedFromTheCloudOffTheVault(t *testing.T) {
+func TestForgetVault_RemovesTheAbsentFileEntriesOfTheVault(t *testing.T) {
 	state, host, id := newVault(t)
 	host.Root.WriteFile("Shopping list.md", "milk")
 	listed := []sdkhost.AbsentFile{
