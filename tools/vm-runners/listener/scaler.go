@@ -23,7 +23,6 @@ type Scaler struct {
 	RunnerTimeout time.Duration
 	Logger        *slog.Logger
 	NamePrefix    string
-	Recorder      *Recorder
 	Jobs          context.Context
 	StopJobs      context.CancelFunc
 
@@ -89,10 +88,6 @@ func (s *Scaler) runJob(ctx context.Context, name string) {
 		return
 	}
 	logger.Info("instance ready", "image", image, "host", instance.Host)
-	if s.Recorder != nil {
-		s.Recorder.Add(instance)
-		defer s.Recorder.Remove(instance)
-	}
 	jit, err := s.Client.GenerateJitRunnerConfig(ctx, &scaleset.RunnerScaleSetJitRunnerSetting{Name: name}, s.ScaleSetID)
 	if err != nil {
 		logger.Error("generate the runner configuration", "error", err)

@@ -22,7 +22,6 @@ type options struct {
 	installationID                      int64
 	image, imagePrefix                  string
 	guestOS, runnerDir, sshKey, sshUser string
-	recordAddr, ffmpeg                  string
 	guestHome                           string
 	networkPrefix                       string
 	copyOnWrite                         bool
@@ -46,8 +45,6 @@ func parseOptions() options {
 	flag.StringVar(&o.guestHome, "guest-home", "", "home folder of the user inside a Windows guest")
 	flag.StringVar(&o.networkPrefix, "network-prefix", "", "first three numbers of the guest network, to find a guest that does not report its address")
 	flag.BoolVar(&o.copyOnWrite, "copy-on-write", false, "copy the image folder with APFS clones instead of a linked clone (macOS guests)")
-	flag.StringVar(&o.recordAddr, "record-addr", "", "address to serve the screen recording of the guests on, such as 10.211.55.2:8099")
-	flag.StringVar(&o.ffmpeg, "ffmpeg", "ffmpeg", "ffmpeg program that encodes the recording")
 	flag.StringVar(&o.sshKey, "ssh-key", "", "private key that opens the guest")
 	flag.StringVar(&o.sshUser, "ssh-user", "admin", "user of the guest")
 	flag.DurationVar(&o.bootWait, "boot-wait", 3*time.Minute, "time a guest has to accept a connection")
@@ -154,7 +151,6 @@ func serve(o options) error {
 		RunnerTimeout: o.runnerTimeout,
 		Logger:        logger,
 		NamePrefix:    "numen-job-" + o.name + "--",
-		Recorder:      startRecorder(ctx, o, logger),
 		Jobs:          jobs,
 		StopJobs:      stopJobs,
 		active:        map[string]Instance{},
