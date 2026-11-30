@@ -55,7 +55,7 @@ updated: 30 November 2026
 
 ## 8. This key is already used by another identity
 
-**8.1** The key has already been entered by another Identity. If it was not you, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment, and we will release the key.
+**8.1** The key has already been entered by another Identity. If it was not you, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment, and we can release the key.
 
 ## 9. Paid, but nothing on the card
 
