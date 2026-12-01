@@ -120,7 +120,7 @@ func getSessionOptions(values map[string]string) string {
 }
 
 func (r *runtime) start(ctx context.Context, address string) (*Backend, map[string]func(context.Context) error) {
-	p := r.parts
+	p := r.parts.withServer(address)
 	var life *lifecycle.Lifecycle
 	isIdle := func() bool { return r.isForeground.IsOn() && (life == nil || !life.IsResumed()) }
 	serverSide := serveradapter.New(serveradapter.Config{Address: address, HTTP: newHTTPClient(), Now: p.clock.Now})
@@ -216,3 +216,8 @@ func rotateDeps(deps syncvault.Deps) rotatevaultkeys.Deps {
 }
 
 func (p parts) getHealth() ports.Health { return besthealth.New(p.health, logging.Warn) }
+
+func (p parts) withServer(address string) parts {
+	p.state = p.state.WithServer(address)
+	return p
+}

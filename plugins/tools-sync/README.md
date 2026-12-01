@@ -47,7 +47,7 @@ The plugin connects a vault to a synced vault of the identity and keeps its mark
 
 A pass over a vault pulls the changes of the server, applies each by the rule of three hashes (local, base, head) and never overwrites a note that both computers changed, then pushes the notes that changed here. The server holds only sealed blobs and sealed metadata.
 
-State lives in the store folder of the plugin in each vault: `link.json` (the synced vault and its sealed key), `files.json` (the base and the head revision of each note), `feed.json` (the position in the file change feed), `notes.json` (the notes as the last look found them) and `status.json` (when the last pass ended and how many notes wait on a conflict).
+State lives in the store folder of the plugin in each vault: `link.json` (the sync server, the synced vault and its sealed key), `files.json` (the base and the head revision of each note), `feed.json` (the position in the file change feed), `notes.json` (the notes as the last look found them) and `status.json` (when the last pass ended and how many notes wait on a conflict). A link belongs to the sync server it was made with: after the setting `server` changes, the vault is not synced until the person syncs it again, which starts it on the new server with nothing marked as sent.
 
 ## How fast changes arrive
 
