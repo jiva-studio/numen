@@ -3,6 +3,16 @@ import { flushPromises } from '@vue/test-utils'
 import type { SlotCommand } from '@numen/plugin-sdk'
 import { BAR, useBarSlotMenu } from './useBarSlotMenu'
 
+const COUNT: SlotCommand = {
+  kind: 'command',
+  key: 'org.example.words/command/count',
+  pluginId: 'org.example.words',
+  command: 'org.example.words:count',
+  title: 'Count words',
+  shortcut: '',
+  hasItems: false,
+}
+
 const LANGUAGE: SlotCommand = {
   kind: 'command',
   key: 'org.example.words/command/lang',
@@ -21,11 +31,11 @@ describe('useBarSlotMenu', () => {
       words: { loadingText: 'Loading…' },
     })
 
-    slotMenu.open(() => ({ target: BAR, entries: [LANGUAGE] }))
+    slotMenu.open(() => ({ target: BAR, entries: [COUNT, LANGUAGE] }))
     await flushPromises()
 
     expect(slotMenu.target.value).toBe(BAR)
-    expect(slotMenu.menu.value).not.toBeNull()
+    expect(slotMenu.menu.value?.items).toHaveLength(1)
     slotMenu.close()
   })
 })
