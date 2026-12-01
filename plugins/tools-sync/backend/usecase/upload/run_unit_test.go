@@ -554,7 +554,7 @@ func TestHelpers_ReadAllIsBigIsText(t *testing.T) {
 func TestExecute_SendWholeSuccessAndErrors(t *testing.T) {
 	t.Parallel()
 	plain := []byte("hello world")
-	stat := domain.FileStat{Hash: "h-plain", Size: int64(len(plain)), ModTime: fixedTime()}
+	stat := domain.FileStat{Hash: note.Hash(plain), Size: int64(len(plain)), ModTime: fixedTime()}
 	fileID := unitFileID(10)
 	remote := unitRemoteID()
 
@@ -607,6 +607,14 @@ func TestExecute_SendWholeSuccessAndErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("rejects bytes inconsistent with the returned stat", func(t *testing.T) {
+		u, uploads, _, h, in := newFixture("report.pdf")
+		h.transfers = memoryTransfers(bytes.Repeat([]byte("x"), len(plain)), stat)
+		_, err := u.Execute(t.Context(), in)
+		if !errors.Is(err, ErrFileChanged) || uploads.startCalls != 0 {
+			t.Fatalf("upload error = %v, reservations = %d", err, uploads.startCalls)
+		}
+	})
 	t.Run("uploads binary file with compressible false", func(t *testing.T) {
 		t.Parallel()
 		u, _, cipher, _, in := newFixture("media/image.png")
@@ -723,7 +731,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 	for i := range stored {
 		stored[i] = byte(i%251 + 1)
 	}
-	stat := domain.FileStat{Hash: "h-big", Size: int64(len(stored)), ModTime: fixedTime()}
+	stat := domain.FileStat{Hash: note.Hash(stored), Size: int64(len(stored)), ModTime: fixedTime()}
 	fileID := unitFileID(20)
 	otherID := unitFileID(99)
 	remote := unitRemoteID()
@@ -787,7 +795,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 			},
 		}
 		entries := &fakeUploadEntries{}
-		h := &fakeHost{transfers: memoryTransfers([]byte("x"), stat)}
+		h := &fakeHost{transfers: memoryTransfers(stored, stat)}
 		u := NewUploadFile(Deps{
 			Uploads: uploads,
 			Cipher:  cipher,
@@ -807,6 +815,57 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("aborts when the bytes differ from the stat", func(t *testing.T) {
+		r, uploads, _, entries, _, _ := newBigRun(t)
+		r.plain.read = func(start, length int64) (host.ByteRange, error) {
+			b := slices.Clone(stored[start:min(start+length, int64(len(stored)))])
+			if start == 0 {
+				b[0]++
+			}
+			return host.ByteRange{Content: b, Stat: stat}, nil
+		}
+		_, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2})
+		if !errors.Is(err, ErrFileChanged) || uploads.finishCalls != 0 || uploads.abortCalls != 1 || len(entries.entries) != 0 {
+			t.Fatalf("upload error = %v, completions = %d, aborts = %d, entries = %d", err, uploads.finishCalls, uploads.abortCalls, len(entries.entries))
+		}
+	})
+	t.Run("rejects changed bytes when resuming an unchanged stat", func(t *testing.T) {
+		r, uploads, _, entries, _, _ := newBigRun(t)
+		uploads.putErr = errors.New("offline")
+		uploads.putErrAt = 2
+		if _, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); err == nil || len(entries.entries) != 1 {
+			t.Fatalf("could not interrupt multipart upload: %v", err)
+		}
+		uploads.resumeOut = uploads.startOut
+		uploads.resumeOut.Done = []int{1}
+		uploads.putErr = nil
+		r.plain.read = func(start, length int64) (host.ByteRange, error) {
+			b := slices.Clone(stored[start:min(start+length, int64(len(stored)))])
+			if start == 0 {
+				b[0]++
+			}
+			return host.ByteRange{Content: b, Stat: stat}, nil
+		}
+		_, err := r.sendParts(t.Context(), [32]byte{3}, [16]byte{4})
+		if !errors.Is(err, ErrFileChanged) || uploads.abortCalls != 1 || uploads.finishCalls != 0 {
+			t.Fatalf("resume error = %v, aborts = %d, completions = %d", err, uploads.abortCalls, uploads.finishCalls)
+		}
+	})
+	t.Run("restarts an upload from a previous format with a fresh key", func(t *testing.T) {
+		r, uploads, _, entries, _, _ := newBigRun(t)
+		uploads.putErr = errors.New("offline")
+		uploads.putErrAt = 2
+		if _, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); err == nil || len(entries.entries) != 1 {
+			t.Fatalf("could not interrupt multipart upload: %v", err)
+		}
+		entries.entries[0].Version = 0
+		uploads.resumeOut = uploads.startOut
+		uploads.putErr = nil
+		result, err := r.sendParts(t.Context(), [32]byte{3}, [16]byte{4})
+		if err != nil || result.Key != [32]byte{3} || uploads.startCalls != 2 || uploads.abortCalls != 1 {
+			t.Fatalf("restart error = %v, reservations = %d, aborts = %d", err, uploads.startCalls, uploads.abortCalls)
+		}
+	})
 	t.Run("fresh multipart upload sends 100, 100, 50 byte parts and hashes all", func(t *testing.T) {
 		t.Parallel()
 		r, uploads, _, entries, crypto, digest := newBigRun(t)
@@ -863,6 +922,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 			FileID:          fileID,
 			Path:            "video.mp4",
 			PlainSize:       stat.Size,
+			Version:         uploadVersion,
 			PlainHash:       stat.Hash,
 			MTime:           stat.ModTime.UnixNano(),
 			BlobID:          []byte("blob-resumed"),
@@ -910,6 +970,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		entries.entries = []transfer.UploadEntry{{
 			FileID:     fileID,
 			PlainSize:  stat.Size,
+			Version:    uploadVersion,
 			PlainHash:  stat.Hash,
 			MTime:      stat.ModTime.UnixNano(),
 			BlobID:     []byte("blob-zero"),
@@ -943,6 +1004,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		entries.entries = []transfer.UploadEntry{{
 			FileID:          fileID,
 			PlainSize:       stat.Size,
+			Version:         uploadVersion,
 			PlainHash:       stat.Hash,
 			MTime:           stat.ModTime.UnixNano(),
 			BlobID:          []byte("blob-gap"),
@@ -1007,6 +1069,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 			r, uploads, _, entries, _, _ := newBigRun(t)
 			e := transfer.UploadEntry{
 				FileID:    fileID,
+				Version:   uploadVersion,
 				PlainHash: stat.Hash,
 				PlainSize: stat.Size,
 				MTime:     stat.ModTime.UnixNano(),
@@ -1062,7 +1125,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		calls := 0
 		r.plain.read = func(start, length int64) (host.ByteRange, error) {
 			calls++
-			if calls == 4 {
+			if start == 0 && length == 1 {
 				changed := stat
 				changed.Size = stat.Size + 5
 				return host.ByteRange{Content: stored[:1], Stat: changed}, nil
@@ -1151,7 +1214,10 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		t.Run("resume OpenData error", func(t *testing.T) {
 			t.Parallel()
 			r, uploads, _, entries, crypto, _ := newBigRun(t)
-			entries.entries = []transfer.UploadEntry{{FileID: fileID, PlainHash: stat.Hash, PlainSize: stat.Size, MTime: stat.ModTime.UnixNano(), BlobID: []byte("b"), Salt: make([]byte, 16)}}
+			entries.entries = []transfer.UploadEntry{{
+				FileID: fileID, Version: uploadVersion, PlainHash: stat.Hash, PlainSize: stat.Size,
+				MTime: stat.ModTime.UnixNano(), BlobID: []byte("b"), Salt: make([]byte, 16),
+			}}
 			uploads.resumeOut = transfer.Upload{Blob: []byte("b")}
 			crypto.openErr = sentinel
 			if _, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
@@ -1167,7 +1233,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 				t.Fatal(err)
 			}
 			entries.entries = []transfer.UploadEntry{{
-				FileID: fileID, PlainHash: stat.Hash, PlainSize: stat.Size, MTime: stat.ModTime.UnixNano(),
+				FileID: fileID, Version: uploadVersion, PlainHash: stat.Hash, PlainSize: stat.Size, MTime: stat.ModTime.UnixNano(),
 				BlobID: []byte("b"), Salt: make([]byte, 16), SealedKey: sealedKey,
 			}}
 			uploads.resumeOut = transfer.Upload{Blob: []byte("b")}
@@ -1185,7 +1251,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 				t.Fatal(err)
 			}
 			entries.entries = []transfer.UploadEntry{{
-				FileID: fileID, PlainHash: stat.Hash, PlainSize: stat.Size, MTime: stat.ModTime.UnixNano(),
+				FileID: fileID, Version: uploadVersion, PlainHash: stat.Hash, PlainSize: stat.Size, MTime: stat.ModTime.UnixNano(),
 				BlobID: []byte("b"), PartSize: 100, PartCount: 3, Salt: make([]byte, 16),
 				SealedKey: sealedKey, PartsDone: 1, StoredHashState: []byte("bad"),
 			}}
@@ -1204,7 +1270,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 				t.Fatal(err)
 			}
 			entries.entries = []transfer.UploadEntry{{
-				FileID: fileID, PlainHash: stat.Hash, PlainSize: stat.Size, MTime: stat.ModTime.UnixNano(),
+				FileID: fileID, Version: uploadVersion, PlainHash: stat.Hash, PlainSize: stat.Size, MTime: stat.ModTime.UnixNano(),
 				BlobID: []byte("b"), PartSize: 100, PartCount: 3, Salt: make([]byte, 16),
 				SealedKey: sealedKey, PartsDone: 2,
 			}}
@@ -1229,16 +1295,19 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 				t.Fatalf("Start err = %v, want %v", err, sentinel)
 			}
 
-			r3, _, _, _, crypto3, _ := newBigRun(t)
+			r3, uploads3, _, _, crypto3, _ := newBigRun(t)
 			crypto3.sealErr = sentinel
 			if _, err := r3.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
 				t.Fatalf("SealData err = %v, want %v", err, sentinel)
 			}
 
-			r4, _, _, entries4, _, _ := newBigRun(t)
+			r4, uploads4, _, entries4, _, _ := newBigRun(t)
 			entries4.writeErr = sentinel
 			if _, err := r4.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
 				t.Fatalf("WriteUploads err = %v, want %v", err, sentinel)
+			}
+			if uploads3.startCalls != 0 || uploads4.abortCalls != 1 {
+				t.Errorf("reservations after sealing failed = %d, aborts after persistence failed = %d", uploads3.startCalls, uploads4.abortCalls)
 			}
 		})
 

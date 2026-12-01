@@ -8,11 +8,15 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
+
+const uploadVersion = 1
 
 const keyContext = "numen-sync/upload-key/v1"
 
@@ -58,6 +62,9 @@ func (r *run) sendWhole(ctx context.Context, key [32]byte) (transfer.UploadResul
 	if err != nil {
 		return transfer.UploadResult{}, err
 	}
+	if note.Hash(whole) != r.in.Stat.Hash {
+		return transfer.UploadResult{}, ErrFileChanged
+	}
 	if err := r.plain.check(); err != nil {
 		return transfer.UploadResult{}, err
 	}
@@ -85,6 +92,7 @@ type session struct {
 	key    [32]byte
 	sealer ports.StoredBlob
 	hasher ports.Digest
+	source io.ReaderAt
 }
 
 func (r *run) sendParts(ctx context.Context, key [32]byte, salt [16]byte) (transfer.UploadResult, error) {
@@ -92,11 +100,23 @@ func (r *run) sendParts(ctx context.Context, key [32]byte, salt [16]byte) (trans
 	if err != nil {
 		return transfer.UploadResult{}, err
 	}
-	result, err := r.sendRest(ctx, s)
+	result, err := r.sendVerified(ctx, s)
 	if errors.Is(err, ErrFileChanged) {
 		return transfer.UploadResult{}, errors.Join(err, r.drop(ctx, s))
 	}
 	return result, err
+}
+
+func (r *run) sendVerified(ctx context.Context, s *session) (transfer.UploadResult, error) {
+	source, err := verifySource(r.plain, r.in.Stat.Size, r.in.Stat.Hash)
+	if err != nil {
+		return transfer.UploadResult{}, err
+	}
+	s.source = source
+	if err := r.restoreHash(s); err != nil {
+		return transfer.UploadResult{}, err
+	}
+	return r.sendRest(ctx, s)
 }
 
 func (r *run) open(ctx context.Context, key [32]byte, salt [16]byte) (*session, error) {
@@ -127,18 +147,21 @@ func (r *run) resume(ctx context.Context, e transfer.UploadEntry) (*session, err
 		return nil, err
 	}
 	up.PartSize, up.PartCount = e.PartSize, e.PartCount
-	if !r.isSame(e) {
-		return nil, errors.Join(transfer.ErrUploadGone, r.deps.Uploads.Abort(ctx, up), r.removeEntry(ctx, e))
+	if !r.isSame(e) || e.Version != uploadVersion {
+		if err := r.deps.Uploads.Abort(ctx, up); err != nil {
+			return nil, err
+		}
+		return nil, transfer.ErrUploadGone
 	}
 	opened, err := r.deps.Crypto.OpenData(ctx, r.getKeyContext(), e.SealedKey)
 	if err != nil {
 		return nil, fmt.Errorf("open the key of an upload: %w", err)
 	}
-	s := &session{up: up, entry: e, key: [32]byte(opened), sealer: nil, hasher: r.deps.Digests.Create()}
+	s := &session{up: up, entry: e, key: [32]byte(opened), sealer: nil, hasher: r.deps.Digests.Create(), source: nil}
 	if s.sealer, err = r.deps.Cipher.NewSealer(s.key, [16]byte(r.in.FileID), [16]byte(e.Salt), e.PlainSize); err != nil {
 		return nil, err
 	}
-	return s, r.restoreHash(s)
+	return s, nil
 }
 
 func (r *run) getKeyContext() []byte {
@@ -162,23 +185,25 @@ func (r *run) start(ctx context.Context, entries []transfer.UploadEntry, key [32
 	if err != nil {
 		return nil, err
 	}
-	up, err := r.deps.Uploads.Start(ctx, r.in.RemoteID, sealer.GetStoredSize())
-	if err != nil {
-		return nil, err
-	}
 	sealed, err := r.deps.Crypto.SealData(ctx, r.getKeyContext(), key[:])
 	if err != nil {
 		return nil, fmt.Errorf("seal the key of an upload: %w", err)
 	}
+	up, err := r.deps.Uploads.Start(ctx, r.in.RemoteID, sealer.GetStoredSize())
+	if err != nil {
+		return nil, err
+	}
 	entry := transfer.UploadEntry{
 		FileID: r.in.FileID, Path: r.in.Path, PlainSize: r.in.Stat.Size, PlainHash: r.in.Stat.Hash, MTime: r.in.Stat.ModTime.UnixNano(),
 		ParentRev: r.in.ParentRev, BlobID: up.Blob, PartSize: up.PartSize, PartCount: up.PartCount, StoredSize: sealer.GetStoredSize(),
-		Salt: salt[:], SealedKey: sealed, PartsDone: 0, StoredHashState: nil,
+		Version: uploadVersion, Salt: salt[:], SealedKey: sealed, PartsDone: 0, StoredHashState: nil,
 	}
 	if err := r.deps.Entries.WriteUploads(ctx, r.in.Vault, append(entries, entry)); err != nil {
-		return nil, err
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		return nil, errors.Join(err, r.deps.Uploads.Abort(cleanup, up))
 	}
-	return &session{up: up, entry: entry, key: key, sealer: sealer, hasher: r.deps.Digests.Create()}, nil
+	return &session{up: up, entry: entry, key: key, sealer: sealer, hasher: r.deps.Digests.Create(), source: nil}, nil
 }
 
 func (r *run) restoreHash(s *session) error {
@@ -214,7 +239,7 @@ func (r *run) getPartLength(s *session, number int) int64 {
 }
 
 func (r *run) readPart(s *session, number int, buffer []byte) ([]byte, error) {
-	if _, err := s.sealer.ReadStoredAt(buffer, int64(number-1)*s.up.PartSize, r.plain); err != nil && !errors.Is(err, io.EOF) {
+	if _, err := s.sealer.ReadStoredAt(buffer, int64(number-1)*s.up.PartSize, s.source); err != nil && !errors.Is(err, io.EOF) {
 		return nil, err
 	}
 	if _, err := s.hasher.Write(buffer); err != nil {
