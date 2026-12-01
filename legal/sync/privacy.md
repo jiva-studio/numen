@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Privacy Policy
-updated: 30 November 2026
+updated: 1 December 2026
 ---
 
 Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
@@ -27,6 +27,10 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **2.4** Technical records: sign-in challenges (60 seconds), sessions (1 hour), payment event and checkout records (up to 90 days) and server logs (30 days). The logs contain a pseudonym of the Identity, the name of the request, its result and its time. They contain no name, email address or network address. Purpose: security and operation of the Service. Basis: our legitimate interest.
 
+**2.4.1** To find abuse of the Service, the logs also contain counts of bytes and requests of each Identity under a keyed pseudonym, and, when an Identity is created, a keyed hash of the network address of the device. The address itself cannot be read from the hash and is not recorded. Purpose: finding abuse and protecting the Service. Basis: our legitimate interest.
+
+**2.4.2** When we restrict an Identity under clause 9 of the Terms, the Service records the kind of restriction, the reason and the dates, linked to the Identity. Purpose: applying the restriction, telling you the reason and answering your questions about it. Basis: our legitimate interest.
+
 **2.5** Correspondence: if you write to us, your email address, your name if you give it, and the content of your message. Purpose: answering you. Basis: performance of the contract or our legitimate interest. We keep it for 12 months after the matter is closed.
 
 **2.6** Through Creem we can see the email address, name and country of a buyer. We use them to handle refunds and support requests and to meet legal obligations. We do not store them in the Service.
@@ -43,7 +47,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 ## 5. Network addresses
 
-**5.1** When your device connects to the Service, our hosting provider and our storage provider receive the network address of the device. The Service does not write it into its database or its logs.
+**5.1** When your device connects to the Service, our hosting provider and our storage provider receive the network address of the device. The Service does not write it into its database or its logs, except as the keyed hash described in clause 2.4.1.
 
 ## 6. Recipients and transfers
 
@@ -58,6 +62,10 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 **7.2** The Identity data and the Subscription data are deleted 180 days after the Subscription ended, or after 180 days in which the Identity was not used.
 
 **7.3** If you delete the Identity, the Cloud Data and the Identity data are deleted without delay, and backup copies within 16 days. Server logs, which contain only a pseudonym of the Identity, are deleted after 30 days. If you shared a folder, the record kept by the owner of the folder retains the public key of the person given access until the owner deletes the share.
+
+**7.3.1** The counts and the keyed hash in clause 2.4.1 are part of the server logs and are deleted after 30 days.
+
+**7.3.2** The record of a restriction is kept as long as it is needed to apply the restriction and to answer a question about it.
 
 **7.4** The hash of a license key is deleted 400 days after the last Paid Period ends.
 

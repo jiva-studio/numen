@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Support
-updated: 30 November 2026
+updated: 1 December 2026
 ---
 
 ## 1. Contact
@@ -47,6 +47,8 @@ updated: 30 November 2026
 
 **6.3** Keep the key private. The first Identity that enters it receives the Subscription.
 
+**6.3.1** A key may be linked to a different Identity once in 30 days and at most three times in 12 months. The earlier Identity then loses the Subscription at once. Entering the key again in the Identity that holds it does not count.
+
 **6.4** A key does not recover data or an Identity. Only the Recovery Words do, and we do not hold them.
 
 ## 7. Lost key
@@ -55,10 +57,24 @@ updated: 30 November 2026
 
 ## 8. This key is already used by another identity
 
-**8.1** The key has already been entered by another Identity. If it was not you, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment, and we can release the key.
+**8.1** The key has been entered by another Identity. If you enter it in your Identity, it moves to your Identity when the limit in clause 6.3.1 allows, and the other Identity loses the Subscription at once.
+
+**8.2** If the limit is reached, the Numen application says that the key cannot be linked now. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment. We may ask you to show that you control the Identity.
+
+**8.3** If the key was entered by someone else and not by you, write to the same address with the same details, and we can release the key.
 
 ## 9. Paid, but nothing on the card
 
 **9.1** Check that the key was entered on a computer, and that the same Identity is linked on the phone.
 
 **9.2** If the Subscription still does not show, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment.
+
+## 10. Limit or restriction on an Identity
+
+**10.1** If the Numen application says that use of the Service is slowed down or read-only, it shows the reason and how to contact us.
+
+**10.2** Write to [{{seller.email}}](mailto:{{seller.email}}) with the reason shown. We may ask you to show that you control the Identity. We reply within 3 business days.
+
+**10.3** During a restriction you can still read, export and delete your own data. A restriction ends at the time stated when it was set, or when we lift it.
+
+**10.4** We judge use by amounts and patterns, not by the content of files, which we cannot read. The rules are in clause 9 of the [Terms of Service](/sync/terms).
