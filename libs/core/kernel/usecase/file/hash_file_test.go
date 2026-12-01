@@ -3,6 +3,8 @@ package file_test
 import (
 	"errors"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -49,5 +51,30 @@ func TestAStatOfAFileThatIsNotThereReturnsNotExist(t *testing.T) {
 
 	if !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a stat of a file that is not there returned %v", err)
+	}
+}
+
+func TestFullHashRefreshesRangedReadsAfterARewriteWithTheSameSizeAndTime(t *testing.T) {
+	const path = "report.pdf"
+	v := vaulttest.NewVault(t, map[string]string{path: "old"})
+	u := file.NewHashFile(vaultreader.Readers{}, vaultwriter.VaultWriters{})
+	before, err := u.ExecuteKnown(t.Context(), v, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(v.Path, path)
+	if err := os.WriteFile(name, []byte("new"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(name, before.ModTime, before.ModTime); err != nil {
+		t.Fatal(err)
+	}
+	current, err := u.Execute(t.Context(), v, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ranged, err := u.ExecuteKnown(t.Context(), v, path)
+	if err != nil || ranged.Hash != current.Hash || ranged.Hash == before.Hash {
+		t.Fatalf("cached = %s, actual = %s, old = %s, err = %v", ranged.Hash, current.Hash, before.Hash, err)
 	}
 }
