@@ -1,7 +1,7 @@
 package synctest
 
 import (
-	"bytes" //nolint:gosec // Content-MD5 is the integrity header the Object Lock bucket requires, not a security hash.
+	"bytes"
 	"io"
 	"net/http"
 	"strconv"
