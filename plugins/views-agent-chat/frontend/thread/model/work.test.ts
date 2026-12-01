@@ -112,4 +112,24 @@ describe('the lines that say what the agent has in hand', () => {
     line.write('c1', 40)
     expect(sendTurn).not.toHaveBeenCalled()
   })
+
+  it('clears the stored path when an existing call is updated without a path', () => {
+    const { line, put: sendTurn, paths } = create()
+    line.reach('c1', { title: 'Read note', subject: 's', path: 'notes/Orchard.md' })
+    expect(paths.get('call-0')).toBe('notes/Orchard.md')
+
+    line.reach('c1', { title: 'Read note', subject: 's', path: '' })
+    expect(paths.has('call-0')).toBe(false)
+    expect(sendTurn.mock.lastCall?.[0]).not.toHaveProperty('canOpen')
+  })
+
+  it('does not re-emit already ended calls on clear', () => {
+    const { line, put: sendTurn } = create()
+    line.reach('c1', { title: 'Read note', subject: 's', path: '' })
+    line.end('c1')
+    sendTurn.mockClear()
+
+    line.clear()
+    expect(sendTurn).not.toHaveBeenCalled()
+  })
 })

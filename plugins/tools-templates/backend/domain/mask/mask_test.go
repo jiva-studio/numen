@@ -83,3 +83,20 @@ func TestFindUsesTheFirstMaskThatMatches(t *testing.T) {
 		}
 	}
 }
+
+func TestParseSingleAndGroupBoundaries(t *testing.T) {
+	single := mask.Parse("Custom/**")
+	if len(single) != 1 || !single[0].Match("Custom/a.md") || single[0].Match("Templates/a.md") {
+		t.Fatalf("Parse(Custom/**) = %v, want 1 custom mask", single)
+	}
+
+	literal := mask.Parse("Templates/Daily.md")[0]
+	if got := literal.Group("Templates/Sub/Daily.md"); got != "Sub" {
+		t.Errorf("literal mask Group = %q, want Sub", got)
+	}
+
+	deep := mask.Parse("Templates/Work/**")[0]
+	if got := deep.Group("Other/a.md"); got != "" {
+		t.Errorf("shallower path Group = %q, want empty", got)
+	}
+}

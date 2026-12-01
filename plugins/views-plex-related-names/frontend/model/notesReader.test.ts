@@ -256,6 +256,7 @@ describe('the reader while views come and go', () => {
     first.release()
     const third = reader.acquire(PEAR)
 
+    expect(third.noteGraph.value).not.toBeNull()
     expect(getReads(PEAR)).toHaveLength(1)
     second.release()
     third.release()
@@ -484,5 +485,118 @@ describe('the reader when a note is read again before the first read is answered
 
     expect(reported).toHaveLength(0)
     expect(getRelatedPaths(lease)).toStrictEqual(['notes/Compost.md'])
+  })
+})
+
+describe('the reader edge cases for batching, caching, timers, and disposal', () => {
+  it('batches multiple paths acquired in one tick into a single listRelatedNotes call', async () => {
+    const listRelatedNotes = vi.fn(async (paths: readonly string[]) =>
+      paths.map((path) => createGraph(path, [], 1)),
+    )
+    const reader = createNotesReader({
+      notes: { listRelatedNotes },
+      events: { onVaultChange: () => ({ dispose: () => undefined }) },
+      reportFailure: () => undefined,
+    })
+
+    reader.acquire(PEAR)
+    reader.acquire(QUINCE)
+    await flushPromises()
+
+    expect(listRelatedNotes).toHaveBeenCalledTimes(1)
+    expect(listRelatedNotes).toHaveBeenCalledWith([PEAR, QUINCE], 1)
+  })
+
+  it('does not start a second read while an in-flight read is still running', async () => {
+    const { reader, getReads } = createRig()
+
+    reader.acquire(PEAR)
+    await flushPromises()
+    expect(getReads(PEAR)).toHaveLength(1)
+
+    reader.acquire(PEAR)
+    await flushPromises()
+    expect(getReads(PEAR)).toHaveLength(1)
+  })
+
+  it('handles missing answer entries and clears isReading so a later acquire reads again', async () => {
+    const listRelatedNotes = vi.fn(async () => [] as NoteGraph[])
+    const reader = createNotesReader({
+      notes: { listRelatedNotes },
+      events: { onVaultChange: () => ({ dispose: () => undefined }) },
+      reportFailure: () => undefined,
+    })
+
+    const first = reader.acquire(PEAR)
+    await flushPromises()
+    expect(first.noteGraph.value).toBeNull()
+    expect(first.isLoaded.value).toBe(true)
+
+    reader.acquire(PEAR)
+    await flushPromises()
+    expect(listRelatedNotes).toHaveBeenCalledTimes(2)
+  })
+
+  it('marks a cached note from peekRelatedNote as loaded immediately', () => {
+    const cached = createGraph(PEAR, ['notes/Rootstock list.md'], 1)
+    const listRelatedNotes = vi.fn(async () => [cached])
+    const reader = createNotesReader({
+      notes: {
+        listRelatedNotes,
+        peekRelatedNote: (path) => (path === PEAR ? cached : undefined),
+      },
+      events: { onVaultChange: () => ({ dispose: () => undefined }) },
+      reportFailure: () => undefined,
+    })
+
+    const lease = reader.acquire(PEAR)
+    expect(lease.isLoaded.value).toBe(true)
+    expect(lease.noteGraph.value).toStrictEqual(cached)
+  })
+
+  it('schedules no timer when no entries exist, debounces bursts, and clears changed after flushing', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout')
+    const { reader, answer, emit, settle, getReads } = createRig()
+
+    await emit({ paths: [PEAR] })
+    expect(vi.getTimerCount()).toBe(0)
+    expect(clearSpy).not.toHaveBeenCalled()
+
+    const lease = reader.acquire(PEAR)
+    await answer(PEAR, [])
+
+    await emit({ paths: [PEAR] })
+    expect(clearSpy).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(300)
+    await emit({ paths: [PEAR] })
+    expect(clearSpy).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(300)
+    expect(getReads(PEAR)).toHaveLength(1)
+
+    await settle()
+    expect(getReads(PEAR)).toHaveLength(2)
+
+    lease.release()
+    await emit({ paths: [PEAR] })
+    expect(vi.getTimerCount()).toBe(0)
+    clearSpy.mockRestore()
+  })
+
+  it('clears queued reads on dispose and does not call clearTimeout when no timer is pending', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout')
+    const { reader, getReads } = createRig()
+
+    reader.acquire(PEAR)
+    reader.dispose()
+    await flushPromises()
+
+    expect(getReads(PEAR)).toHaveLength(0)
+    expect(clearSpy).not.toHaveBeenCalled()
+    clearSpy.mockRestore()
   })
 })

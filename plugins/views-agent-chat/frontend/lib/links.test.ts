@@ -11,6 +11,11 @@ const REMUNA = 'numen:library%2FA%20Book.pdf?start=62690&length=1246'
 describe('a link to a target', () => {
   it('reads back as the target the agent wrote it from', () => {
     expect(parseLinkTarget(REMUNA)).toStrictEqual(remuna)
+    expect(parseLinkTarget('numen:book.pdf?start=0&length=5')).toStrictEqual({
+      path: 'book.pdf',
+      start: 0,
+      length: 5,
+    })
   })
 
   it('is nothing where the link is not one of ours', () => {
@@ -104,10 +109,17 @@ describe('a link with a broken escape', () => {
 describe('parseVaultFileLink', () => {
   it('parses numen: links without span parameters and relative markdown note paths', () => {
     expect(parseVaultFileLink('numen:notes%2FAmazon%20river.md')).toBe('notes/Amazon river.md')
+    expect(parseVaultFileLink('  numen:notes/a.md  ')).toBe('notes/a.md')
+    expect(parseVaultFileLink('numen:%20notes/a.md%20')).toBe('notes/a.md')
     expect(parseVaultFileLink('notes/Amazon%20river.md')).toBe('notes/Amazon river.md')
     expect(parseVaultFileLink('./notes/Amazon%20river.md#heading')).toBe('notes/Amazon river.md')
+    expect(parseVaultFileLink('.///notes/a.md')).toBe('notes/a.md')
     expect(parseVaultFileLink('/Amazon%20river.md')).toBe('Amazon river.md')
+    expect(parseVaultFileLink('///notes/a.md')).toBe('notes/a.md')
     expect(parseVaultFileLink('https://example.com/page')).toBeNull()
     expect(parseVaultFileLink('#section')).toBeNull()
+    expect(parseVaultFileLink('')).toBeNull()
+    expect(parseVaultFileLink('   ')).toBeNull()
+    expect(parseVaultFileLink('numen:?a=1')).toBeNull()
   })
 })

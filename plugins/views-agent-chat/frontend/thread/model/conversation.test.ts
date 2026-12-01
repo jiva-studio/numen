@@ -70,6 +70,7 @@ describe('the request', () => {
     expect(calls[0]?.operation).toBe('acp.task')
     expect(calls[0]?.request.prompt).toBe('what is here?')
     expect(calls[0]?.request.conversation).toBe(called)
+    expect(calls[0]?.request.vaultId).toBe('')
     expect(calls[0]?.options?.priority).toBe('interactive')
   })
 
@@ -643,5 +644,242 @@ describe('the names of the turns', () => {
       ['prompt', 'why so long?'],
       ['response', 'Fresh reply'],
     ])
+    expect(conversation.turns.value[2]?.id).toBe('1')
+    expect(conversation.turns.value[3]?.id).toBe('4')
+  })
+})
+
+describe('edge cases for settling, failures, tool calls, and cancellation', () => {
+  it('settles a partial answer on abort without adding a failure or nothing turn', async () => {
+    const { hold, release } = createHold()
+    const { conversation } = open({ frames: [say('Partial reply')], hold })
+    const asked = conversation.ask('q')
+    await flushPromises()
+
+    conversation.stop()
+    release()
+    await asked
+
+    expect(getDrawnTurns(conversation)).toEqual([
+      ['prompt', 'q', undefined],
+      ['response', 'Partial reply', undefined],
+    ])
+  })
+
+  it('settles in-flight tool calls immediately when stopped', async () => {
+    const { hold, release } = createHold()
+    const { conversation } = open({ frames: [callTool('c1', 'Read note')], hold })
+    const asked = conversation.ask('q')
+    await flushPromises()
+
+    conversation.stop()
+    expect(conversation.turns.value.find((turn) => turn.text === 'Read note')?.state).toBe(
+      'settled',
+    )
+    release()
+    await asked
+  })
+
+  it('settles plan and answer turns when the stream throws, and suppresses unreachable when aborted', async () => {
+    const { conversation } = open({
+      frames: [
+        showPlan({ content: 'Step 1', status: acp.PlanEntryStatus.IN_PROGRESS }),
+        say('Partial'),
+        say('Never'),
+      ],
+      delay: async (index) => {
+        if (index === 2) throw new Error('transport broke')
+      },
+    })
+
+    await conversation.ask('q')
+
+    const planTurn = conversation.turns.value.find((turn) => turn.voice === 'plan')
+    expect(planTurn?.state).toBe('settled')
+    expect(planTurn?.text).toBe('')
+    expect(conversation.turns.value.find((turn) => turn.text === 'Partial')?.state).toBeUndefined()
+    expect(conversation.turns.value.at(-1)).toMatchObject({
+      voice: 'response',
+      text: words.unreachable,
+      state: 'failed',
+    })
+
+    const { hold, release } = createHold()
+    const aborted = open({
+      frames: [say('Before abort'), say('After')],
+      delay: async (index) => {
+        if (index === 1) {
+          await hold
+          throw new Error('aborted transport')
+        }
+      },
+    })
+    const pending = aborted.conversation.ask('q2')
+    await flushPromises()
+    aborted.conversation.stop()
+    release()
+    await pending
+
+    expect(aborted.conversation.turns.value.some((turn) => turn.text === words.unreachable)).toBe(
+      false,
+    )
+  })
+
+  it('matches trimmed failure messages against trimmed answer text and handles empty messages', async () => {
+    const matched = open({
+      frames: [say('prefix: rate limited  ')],
+      end: failWith('allFailed', '  rate limited  '),
+    })
+    await matched.conversation.ask('q')
+    expect(getDrawnTurns(matched.conversation)).toEqual([
+      ['prompt', 'q', undefined],
+      ['response', 'prefix: rate limited  ', 'failed'],
+    ])
+
+    const emptyMsgNoAnswer = open({
+      frames: [],
+      end: failWith('allFailed', ''),
+    })
+    await emptyMsgNoAnswer.conversation.ask('q')
+    expect(getDrawnTurns(emptyMsgNoAnswer.conversation)).toEqual([
+      ['prompt', 'q', undefined],
+      ['response', '', 'failed'],
+    ])
+
+    const emptyMsgWithAnswer = open({
+      frames: [say('Hello')],
+      end: failWith('allFailed', ''),
+    })
+    await emptyMsgWithAnswer.conversation.ask('q')
+    expect(getDrawnTurns(emptyMsgWithAnswer.conversation)).toEqual([
+      ['prompt', 'q', undefined],
+      ['response', 'Hello', undefined],
+      ['response', '', 'failed'],
+    ])
+
+    const distinctError = open({
+      frames: [say('Hello')],
+      end: failWith('allFailed', 'other error'),
+    })
+    await distinctError.conversation.ask('q')
+    expect(getDrawnTurns(distinctError.conversation)).toEqual([
+      ['prompt', 'q', undefined],
+      ['response', 'Hello', undefined],
+      ['response', 'other error', 'failed'],
+    ])
+  })
+
+  it('settles partial answers on canceled and noConnection results, and sets response voice on empty end', async () => {
+    const canceled = open({
+      frames: [say('Partial')],
+      end: failWith('canceled', 'canceled'),
+    })
+    await canceled.conversation.ask('q')
+    expect(getDrawnTurns(canceled.conversation)).toEqual([
+      ['prompt', 'q', undefined],
+      ['response', 'Partial', undefined],
+    ])
+
+    const noConn = open({
+      frames: [say('Partial')],
+      end: failWith('noConnection', ''),
+    })
+    await noConn.conversation.ask('q')
+    expect(getDrawnTurns(noConn.conversation)).toEqual([
+      ['prompt', 'q', undefined],
+      ['response', 'Partial', undefined],
+      ['response', words.noAgentMessage, 'failed'],
+    ])
+
+    const nothing = open({ frames: [] })
+    await nothing.conversation.ask('q')
+    expect(nothing.conversation.turns.value[1]?.voice).toBe('response')
+    expect(nothing.conversation.turns.value[1]?.text).toBe(words.nothing)
+  })
+
+  it('ends open tool calls on text or thought, ignores empty chunks and zero writes, and settles completed tool calls', async () => {
+    const { hold, release } = createHold()
+    const onText = open({
+      frames: [callTool('c1', 'Read note'), say(''), writeTool('c1', 'a.md', ''), say('Answer')],
+      hold,
+    })
+    const askedText = onText.conversation.ask('q')
+    await flushPromises()
+    const readTurn = onText.conversation.turns.value.find((turn) => turn.text === 'Read note')
+    expect(readTurn?.state).toBe('settled')
+    expect(readTurn?.subject).toBe('')
+    expect(readTurn).not.toHaveProperty('aside')
+    release()
+    await askedText
+
+    const emptyHold = createHold()
+    const emptyChunk = open({
+      frames: [callTool('c1', 'Read note'), say(''), writeTool('c1', 'a.md', '')],
+      hold: emptyHold.hold,
+    })
+    const askedEmpty = emptyChunk.conversation.ask('q')
+    await flushPromises()
+    const arrivingRead = emptyChunk.conversation.turns.value.find(
+      (turn) => turn.text === 'Read note',
+    )
+    expect(arrivingRead?.state).toBe('arriving')
+    expect(arrivingRead?.subject).toBe('')
+    expect(arrivingRead).not.toHaveProperty('aside')
+    emptyHold.release()
+    await askedEmpty
+
+    const thoughtHold = createHold()
+    const onThought = open({
+      frames: [callTool('c1', 'Read note'), think('hmm')],
+      hold: thoughtHold.hold,
+    })
+    const askedThought = onThought.conversation.ask('q')
+    await flushPromises()
+    expect(
+      onThought.conversation.turns.value.find((turn) => turn.text === 'Read note')?.state,
+    ).toBe('settled')
+    thoughtHold.release()
+    await askedThought
+
+    const planHold = createHold()
+    const onPlan = open({
+      frames: [
+        showPlan({ content: 'Step 1', status: acp.PlanEntryStatus.PENDING }),
+        {
+          update: {
+            case: 'toolCall',
+            value: {
+              toolCallId: 'done-1',
+              title: 'Instant tool',
+              status: acp.ToolCallStatus.COMPLETED,
+              content: [],
+              locations: [],
+            },
+          },
+        },
+      ],
+      hold: planHold.hold,
+    })
+    const askedPlan = onPlan.conversation.ask('q')
+    await flushPromises()
+    expect(onPlan.conversation.turns.value.some((turn) => turn.text === words.thinking)).toBe(true)
+    expect(
+      onPlan.conversation.turns.value.find((turn) => turn.text === 'Instant tool')?.state,
+    ).toBe('settled')
+    planHold.release()
+    await askedPlan
+
+    const planOnlyHold = createHold()
+    const planOnly = open({
+      frames: [showPlan({ content: 'Step 1', status: acp.PlanEntryStatus.PENDING })],
+      hold: planOnlyHold.hold,
+    })
+    const askedPlanOnly = planOnly.conversation.ask('q')
+    await flushPromises()
+    expect(planOnly.conversation.turns.value.some((turn) => turn.text === words.thinking)).toBe(
+      false,
+    )
+    planOnlyHold.release()
+    await askedPlanOnly
   })
 })

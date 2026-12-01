@@ -3,6 +3,7 @@ import { FLOOR_SOURCE } from './codes'
 import { CALIBRATION, createState } from './fixtures'
 import { formatCalibrationSummary } from './calibrationSummary'
 import {
+  describeHistogram,
   describeProbe,
   formatNoise,
   getCalibrationNote,
@@ -60,6 +61,12 @@ describe('present', () => {
     expect(getInitialManual(createState({ manualFloor: 0, floor: 0.41 }))).toBe(0.41)
     expect(getInitialManual(createState({ manualFloor: 0, floor: 0.99 }))).toBe(0.95)
     expect(getInitialManual(createState({ manualFloor: 0, floor: 0 }))).toBe(0.05)
+  })
+
+  it('describes the histogram with a lowercase marker label', () => {
+    expect(describeHistogram(CALIBRATION, 0.41)).toBe(
+      'Distribution of similarities between unrelated texts: median 0.27 · spread 0.07; threshold 0.41',
+    )
   })
 
   it('describes the probe', () => {
