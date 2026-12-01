@@ -3,6 +3,7 @@
  * through the calls that make and use them.
  */
 import { shallowRef } from 'vue'
+import { ChainOutdatedError } from '@numen/core-client'
 import { createRequestGuard } from '@numen/ui'
 import { ReportedError, type Result } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
@@ -48,6 +49,9 @@ const waitForIdentity = async (
       if (found !== undefined) return found
     } catch (caughtError) {
       if (signal?.aborted === true) throw caughtError
+      if (caughtError instanceof ChainOutdatedError) {
+        throw new ReportedError(IDENTITY_WORDS.chainOutdated)
+      }
       failures += 1
       if (failures >= RESTORE_READ_FAILURES) throw caughtError
     }

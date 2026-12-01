@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ChainOutdatedError } from '@numen/core-client'
 import type { Result } from '@numen/result'
 import type { IdentityFailure, IdentityInfo } from '../lib/types'
 import { IDENTITY_WORDS } from '../words'
@@ -277,6 +278,18 @@ describe('the identity store restoring from words', () => {
     await vi.advanceTimersByTimeAsync(10_000)
 
     expect(isDone).toBe(false)
+    expect(store.identity.value).toBeUndefined()
+  })
+
+  it('ends the wait with the words for an outdated chain at once', async () => {
+    vi.useFakeTimers()
+    const get = vi.fn(() => Promise.reject(new ChainOutdatedError('the server holds no chain')))
+    const { store } = createStore(createClient({ get }))
+
+    const answer = await settle(store.restore({ words: WORDS }))
+
+    expect(answer).toStrictEqual({ ok: false, error: IDENTITY_WORDS.chainOutdated })
+    expect(get).toHaveBeenCalledOnce()
     expect(store.identity.value).toBeUndefined()
   })
 
