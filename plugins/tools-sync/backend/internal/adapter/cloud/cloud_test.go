@@ -45,7 +45,10 @@ func newVaultID(t *testing.T) []byte {
 }
 
 func newCloud(c *synctest.Computer, token string, refresh func(context.Context) error) *cloud.Cloud {
-	return cloud.New(cloud.Config{Address: c.Server.URL, HTTP: c.NewHTTP(), Token: func() string { return token }, Refresh: refresh, Roots: c.Roots, Now: c.Clock.Now})
+	return cloud.New(cloud.Config{
+		Address: c.Server.URL, HTTP: c.NewHTTP(), Token: func() string { return token }, Refresh: refresh, Roots: c.Roots,
+		Now: c.Clock.Now, Clock: c.Clock, Jitter: synctest.NewJitter(0),
+	})
 }
 
 func TestCloud_AppendsACatalogEntryAndReadsItBack(t *testing.T) {
@@ -84,10 +87,10 @@ func TestCloud_ReservesABlobAndUploadsItsBodyToTheURL(t *testing.T) {
 	if len(uploads) != 1 || uploads[0].Size != 4096 || uploads[0].URL == "" {
 		t.Fatalf("uploads = %v, want one of 4096 bytes with a URL", uploads)
 	}
-	if err := c.Cloud.PutBlob(t.Context(), uploads[0].URL, make([]byte, 4096)); err != nil {
+	if err := c.Cloud.PutBlob(t.Context(), uploads[0], make([]byte, 4096)); err != nil {
 		t.Errorf("PutBlob of the reserved size: %v", err)
 	}
-	if err := c.Cloud.PutBlob(t.Context(), uploads[0].URL, make([]byte, 10)); err == nil {
+	if err := c.Cloud.PutBlob(t.Context(), uploads[0], make([]byte, 10)); err == nil {
 		t.Error("PutBlob of another size succeeded, want an error")
 	}
 }
@@ -221,10 +224,15 @@ func TestCloud_ListsThePlansOfTheServer(t *testing.T) {
 	}
 
 	for _, plan := range want {
-		if !slices.Contains(got, plan) {
+		if !slices.ContainsFunc(got, func(one syncprotocol.Plan) bool { return isSamePlan(one, plan) }) {
 			t.Errorf("plans = %+v, want the plan %+v among them", got, plan)
 		}
 	}
+}
+
+func isSamePlan(a, b syncprotocol.Plan) bool {
+	a.Period, b.Period = 0, 0
+	return a == b
 }
 
 func TestCloud_SignsInAgainOnceAndReportsAnAccountWithoutASubscriptionOnAPlanChange(t *testing.T) {

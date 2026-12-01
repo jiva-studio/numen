@@ -68,24 +68,24 @@ type parts struct {
 // runtime keeps the sign-in, the restore of an identity and the sync loop running against the server of the
 // setting server, and runs them again when that address changes.
 type runtime struct {
-	parts        parts
-	wakes        *loops.Wakes
-	interval     *loops.Interval
-	removal      *loops.Interval
-	received     *loops.Text
-	session      *loops.Supervisor[*Backend]
-	isForeground loops.Flag
-	isOnDemand   loops.Flag
-	settings     *settingswire.Settings
-	epochRoot    *loops.Text
-	failures     *errorwire.Failures
+	parts      parts
+	wakes      *loops.Wakes
+	hints      *loops.Wakes
+	interval   *loops.Interval
+	removal    *loops.Interval
+	received   *loops.Text
+	session    *loops.Supervisor[*Backend]
+	isOnDemand loops.Flag
+	settings   *settingswire.Settings
+	epochRoot  *loops.Text
+	failures   *errorwire.Failures
 }
 
 func newRuntime(p parts) *runtime {
 	r := &runtime{
-		parts: p, wakes: loops.NewWakes(wakeBuffer), interval: loops.NewInterval(defaultInterval), removal: loops.NewInterval(defaultRemovalDelay),
+		parts: p, wakes: loops.NewWakes(wakeBuffer), hints: loops.NewWakes(wakeBuffer), interval: loops.NewInterval(defaultInterval), removal: loops.NewInterval(defaultRemovalDelay),
 		received: loops.NewText(), settings: settingswire.New(p.health, logging.Warn, cloud.CheckAddress),
-		epochRoot: loops.NewText(), failures: errorwire.NewFailures(), isForeground: loops.Flag{}, isOnDemand: loops.Flag{}, session: nil,
+		epochRoot: loops.NewText(), failures: errorwire.NewFailures(), isOnDemand: loops.Flag{}, session: nil,
 	}
 	r.session = loops.NewSupervisor(r.start)
 	return r
@@ -104,7 +104,6 @@ func (r *runtime) getBackend() (*Backend, error) {
 }
 
 func (r *runtime) configure(values map[string]string) {
-	r.isForeground.Set(values[settingForeground] == "true")
 	r.interval.Set(values[settingInterval])
 	r.removal.Set(values[settingRemovalDelay])
 	r.received.Set(values[settingReceivedFolder])
@@ -116,20 +115,18 @@ func (r *runtime) configure(values map[string]string) {
 func isOnDemandOn(values map[string]string) bool { return values[settingOnDemand] != "false" }
 
 func getSessionOptions(values map[string]string) string {
-	return values[settingForeground] + "\x00" + values[settingswire.SettingEpochRoot] + "\x00" + strconv.FormatBool(isOnDemandOn(values))
+	return values[settingswire.SettingEpochRoot] + "\x00" + strconv.FormatBool(isOnDemandOn(values))
 }
 
 func (r *runtime) start(ctx context.Context, address string) (*Backend, map[string]func(context.Context) error) {
-	p := r.parts
-	var life *lifecycle.Lifecycle
-	isIdle := func() bool { return r.isForeground.IsOn() && (life == nil || !life.IsResumed()) }
+	p := r.parts.withServer(address)
 	serverSide := serveradapter.New(serveradapter.Config{Address: address, HTTP: newHTTPClient(), Now: p.clock.Now})
-	keep := session.NewKeep(session.Deps{Identity: p.identity, Server: serverSide, Health: p.getHealth(), Clock: p.clock, Chains: p.client, IsIdle: isIdle})
+	keep := session.NewKeep(session.Deps{Identity: p.identity, Server: serverSide, Health: p.getHealth(), Clock: p.clock, Chains: p.client})
 	roots, rootsErr := cloud.GetRoots(address, r.epochRoot.Get())
 	r.settings.ReportEpochRoot(ctx, rootsErr)
 	cloudSide := cloud.New(cloud.Config{
 		Address: address, HTTP: newHTTPClient(), Token: keep.GetToken, Refresh: keep.Refresh, Stream: newStreamHTTPClient(),
-		Storage: nil, StorageTimeout: requestTimeout,
+		Storage: nil, StorageTimeout: requestTimeout, Clock: p.clock, Jitter: jitter.NewSystem(),
 		Roots: roots, Now: p.clock.Now, Serials: cloud.NewSerials(p.state, address),
 	})
 	catalogSide, revisions, billing := cloud.NewCatalog(cloudSide, cloudSide), cloud.NewRevisions(cloudSide), cloud.NewSubscriptionAccess(cloudSide)
@@ -150,11 +147,11 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	wired.Downloads = syncwire.NewDownloads(wired)
 	pass := syncwire.NewSyncVault(wired)
 	loop := syncvault.NewRunSync(syncvault.RunDeps{
-		Pass: pass, Host: p.vaults, State: p.state, Health: p.getHealth(), Clock: p.clock,
+		Pass: pass, Host: p.vaults, State: p.state, Health: p.getHealth(), Clock: p.clock, Jitter: jitter.NewSystem(), Hinted: r.hints.WatchVaults(),
 		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: billing, Health: p.getHealth()}),
 		Interval: r.interval.Get, Changed: r.wakes.WatchVaults(), Describe: errorwire.GetText, Report: logging.ReportPassFailure,
 	})
-	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: cloudSide, Host: p.vaults, Links: p.state, Waker: r.wakes, Clock: p.clock, Jitter: jitter.NewSystem()})
+	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: cloudSide, Host: p.vaults, Links: p.state, Waker: r.hints, Clock: p.clock, Jitter: jitter.NewSystem()})
 	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide}), p.clock)
 	fetching := downloadwire.Deps{
 		Fetch: fetchfile.Deps{
@@ -178,7 +175,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		WithTransfers(p.state, p.state).
 		WithDownloads(downloads).
 		WithAccountData(accountdata.Deps{Identity: p.identity, Challenges: serverSide, Account: cloudSide, Deletion: keep})
-	life = lifecycle.NewLifecycle(lifecycle.Deps{
+	life := lifecycle.NewLifecycle(lifecycle.Deps{
 		Pass: pass, Loop: loop, Stream: idleStream{}, Host: p.vaults, State: p.state, Clock: p.clock, IsUnreachable: cloud.IsUnreachable,
 	})
 	backend.SetLifecycle(life)
@@ -187,17 +184,14 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		"link": p.newLinkCourier(address).Execute,
 		"chain": chaincourier.NewLoop(chaincourier.Deps{
 			Identity: p.identity, Core: p.client, Chain: cloudSide, Health: p.getHealth(), Clock: p.clock, Sightings: p.state,
-			IsIdle:  isIdle,
 			Endorse: endorse.NewEndorse(endorse.Deps{Identity: p.identity, Host: p.vaults, State: p.state, Revisions: revisions, Format: wired.RevisionFormat}),
 		}, p.clock).Execute,
 		"share-invite": shareinvite.NewCourier(hub).Execute,
 		"downloads":    func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },
 		"lifecycle":    func(ctx context.Context) error { <-ctx.Done(); return errors.Join(ctx.Err(), life.Close()) },
-		"rotate":       rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: rotateDeps(deps), Health: p.getHealth(), IsIdle: isIdle}, p.clock).Execute,
-	}
-	if !r.isForeground.IsOn() {
-		loopsOf["sync"] = loop.Execute
-		loopsOf["watch"] = push.Execute
+		"rotate":       rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: rotateDeps(deps), Health: p.getHealth()}, p.clock).Execute,
+		"sync":         loop.Execute,
+		"watch":        push.Execute,
 	}
 	return backend, loopsOf
 }
@@ -216,3 +210,8 @@ func rotateDeps(deps syncvault.Deps) rotatevaultkeys.Deps {
 }
 
 func (p parts) getHealth() ports.Health { return besthealth.New(p.health, logging.Warn) }
+
+func (p parts) withServer(address string) parts {
+	p.state = p.state.WithServer(address)
+	return p
+}

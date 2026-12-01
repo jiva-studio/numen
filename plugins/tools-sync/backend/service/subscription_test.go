@@ -212,9 +212,9 @@ func TestListPlans_ReturnsThePlansOfTheServerAscendingByQuota(t *testing.T) {
 	}
 
 	want := []api.Plan{
-		{ID: "prod_basic", Name: "Basic", QuotaBytes: 10 * gib, PriceCents: 500, Currency: "USD"},
-		{ID: "prod_plus", Name: "Plus", QuotaBytes: 100 * gib, PriceCents: 1500, Currency: "USD"},
-		{ID: "prod_pro", Name: "Pro", QuotaBytes: 250 * gib, PriceCents: 3000, Currency: "USD"},
+		{ID: "prod_basic", Name: "Basic", QuotaBytes: 10 * gib, PriceCents: 500, Currency: "USD", Period: api.PeriodMonth},
+		{ID: "prod_plus", Name: "Plus", QuotaBytes: 100 * gib, PriceCents: 1500, Currency: "USD", Period: api.PeriodMonth},
+		{ID: "prod_pro", Name: "Pro", QuotaBytes: 250 * gib, PriceCents: 3000, Currency: "USD", Period: api.PeriodMonth},
 	}
 	for _, plan := range want {
 		if !slices.Contains(got.Plans, plan) {

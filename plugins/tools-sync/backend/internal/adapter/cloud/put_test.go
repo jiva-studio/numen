@@ -1,0 +1,143 @@
+package cloud_test
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
+)
+
+// bucket is a stand-in for the S3 storage behind the presigned URLs: it answers each PUT with the next status of its
+// list and 200 once the list is used up.
+type bucket struct {
+	t        *testing.T
+	mu       sync.Mutex
+	statuses []int
+	puts     int
+}
+
+func (b *bucket) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if _, err := io.Copy(io.Discard, r.Body); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	b.mu.Lock()
+	b.puts++
+	status := http.StatusOK
+	if len(b.statuses) > 0 {
+		status, b.statuses = b.statuses[0], b.statuses[1:]
+	}
+	b.mu.Unlock()
+	w.WriteHeader(status)
+	if status != http.StatusOK {
+		if _, err := io.WriteString(w, `<?xml version="1.0" encoding="UTF-8"?><Error><Code>`+http.StatusText(status)+`</Code><Message>the bucket of the test</Message></Error>`); err != nil {
+			b.t.Error(err)
+		}
+	}
+}
+
+func (b *bucket) countPuts() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.puts
+}
+
+// stepClock moves its time by each wait at once and keeps the waits.
+type stepClock struct {
+	mu    sync.Mutex
+	now   time.Time
+	waits []time.Duration
+}
+
+func (c *stepClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *stepClock) Wait(ctx context.Context, d time.Duration) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+	c.waits = append(c.waits, d)
+	return ctx.Err()
+}
+
+func newStorageCloud(t *testing.T, statuses ...int) (*cloud.Cloud, *bucket, *stepClock, string) {
+	t.Helper()
+	storage := &bucket{t: t, statuses: statuses}
+	server := httptest.NewServer(storage)
+	t.Cleanup(server.Close)
+	clock := &stepClock{now: synctest.GetStart()}
+	c := cloud.New(cloud.Config{Address: server.URL, StorageTimeout: time.Minute, Now: clock.Now, Clock: clock, Jitter: synctest.NewJitter(1)})
+	return c, storage, clock, server.URL + "/blob"
+}
+
+func TestCloud_SendsTheBodyAgainToTheSameURLAfterAFaultOfTheStorage(t *testing.T) {
+	c, storage, clock, url := newStorageCloud(t, http.StatusServiceUnavailable)
+	reservation := transfer.BlobReservation{ID: []byte("blob"), URL: url, Size: 4, ExpiresAt: clock.Now().Add(time.Hour)}
+
+	err := c.PutBlob(t.Context(), reservation, []byte("milk"))
+
+	if err != nil {
+		t.Fatalf("PutBlob: %v, want the second attempt to succeed", err)
+	}
+	if storage.countPuts() != 2 || len(clock.waits) != 1 || clock.waits[0] != time.Second {
+		t.Errorf("puts = %d after waits %v, want 2 puts after one wait of a second", storage.countPuts(), clock.waits)
+	}
+}
+
+func TestCloud_StopsAfterThreeRetriesWithWaitsThatDouble(t *testing.T) {
+	c, storage, clock, url := newStorageCloud(t, http.StatusInternalServerError, http.StatusTooManyRequests, http.StatusRequestTimeout, http.StatusBadGateway)
+	reservation := transfer.BlobReservation{ID: []byte("blob"), URL: url, Size: 4, ExpiresAt: clock.Now().Add(time.Hour)}
+
+	err := c.PutBlob(t.Context(), reservation, []byte("milk"))
+
+	storageError, isStorage := errors.AsType[transfer.StorageError](err)
+	if !isStorage || storageError.Status != http.StatusBadGateway {
+		t.Fatalf("error = %v, want the StorageError of the last answer", err)
+	}
+	want := []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
+	if storage.countPuts() != 4 || len(clock.waits) != len(want) || clock.waits[0] != want[0] || clock.waits[1] != want[1] || clock.waits[2] != want[2] {
+		t.Errorf("puts = %d after waits %v, want 4 puts after waits %v", storage.countPuts(), clock.waits, want)
+	}
+}
+
+func TestCloud_SendsABodyTheStorageRejectsOnlyOnce(t *testing.T) {
+	c, storage, clock, url := newStorageCloud(t, http.StatusBadRequest)
+	reservation := transfer.BlobReservation{ID: []byte("blob"), URL: url, Size: 4, ExpiresAt: clock.Now().Add(time.Hour)}
+
+	err := c.PutBlob(t.Context(), reservation, []byte("milk"))
+
+	if !transfer.IsRejectedByStorage(err) {
+		t.Fatalf("error = %v, want a rejection of the storage", err)
+	}
+	if storageError, _ := errors.AsType[transfer.StorageError](err); storageError.Code != "Bad Request" {
+		t.Errorf("code = %q, want the code of the error document", storageError.Code)
+	}
+	if storage.countPuts() != 1 || len(clock.waits) != 0 {
+		t.Errorf("puts = %d after waits %v, want one put and no wait", storage.countPuts(), clock.waits)
+	}
+}
+
+func TestCloud_StopsRetryingWhenTheURLExpiresBeforeTheNextAttempt(t *testing.T) {
+	c, storage, clock, url := newStorageCloud(t, http.StatusServiceUnavailable)
+	reservation := transfer.BlobReservation{ID: []byte("blob"), URL: url, Size: 4, ExpiresAt: clock.Now().Add(transfer.URLMargin)}
+
+	err := c.PutBlob(t.Context(), reservation, []byte("milk"))
+
+	if storageError, isStorage := errors.AsType[transfer.StorageError](err); !isStorage || storageError.Status != http.StatusServiceUnavailable {
+		t.Fatalf("error = %v, want the 503 of the storage", err)
+	}
+	if storage.countPuts() != 1 {
+		t.Errorf("puts = %d, want one: the URL is no longer usable for a second", storage.countPuts())
+	}
+}

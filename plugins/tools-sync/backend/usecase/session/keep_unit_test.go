@@ -305,7 +305,7 @@ func TestKeepSignInRenewalDurationBounds(t *testing.T) {
 	}
 }
 
-func TestKeepBackOffExponentialCapResetAndIdle(t *testing.T) {
+func TestKeepBackOffExponentialCapAndReset(t *testing.T) {
 	t.Run("doubles up to longestRetry and resets on success", func(t *testing.T) {
 		h := newKeepHarness()
 		want := []time.Duration{
@@ -327,31 +327,6 @@ func TestKeepBackOffExponentialCapResetAndIdle(t *testing.T) {
 		}
 		if got := h.keep.backOff(retryAfterFailure, true); got != 30*time.Second {
 			t.Errorf("after reset wait = %v, want 30s", got)
-		}
-	})
-
-	t.Run("idle raises short failure wait but not success or longer backoff", func(t *testing.T) {
-		isIdle := true
-		h := newKeepHarness()
-		h.keep.deps.IsIdle = func() bool { return isIdle }
-
-		if got := h.keep.backOff(30*time.Second, false); got != 30*time.Second {
-			t.Errorf("success while idle = %v, want 30s", got)
-		}
-		if got := h.keep.backOff(retryAfterFailure, true); got != idleRetry {
-			t.Errorf("first failure while idle = %v, want %v", got, idleRetry)
-		}
-		// Advance failures to 3 so 30s * 2^3 = 4m > idleRetry.
-		h.keep.backOff(retryAfterFailure, true)
-		h.keep.backOff(retryAfterFailure, true)
-		if got := h.keep.backOff(retryAfterFailure, true); got != 4*time.Minute {
-			t.Errorf("fourth failure while idle = %v, want 4m", got)
-		}
-
-		isIdle = false
-		h.keep.backOff(time.Minute, false)
-		if got := h.keep.backOff(retryAfterFailure, true); got != retryAfterFailure {
-			t.Errorf("first failure while active = %v, want %v", got, retryAfterFailure)
 		}
 	})
 }

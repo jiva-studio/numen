@@ -3,12 +3,20 @@ import { createAccount } from './subscriptionAccount'
 import { useSubscriptionOffers } from './subscriptionOffers'
 
 const GIB = 2 ** 30
-const PLUS = { id: 'plus', name: 'Plus', quotaBytes: 100 * GIB, priceCents: 1000, currency: 'USD' }
+const PLUS = {
+  id: 'plus',
+  name: 'Plus',
+  quotaBytes: 100 * GIB,
+  priceCents: 1000,
+  currency: 'USD',
+  period: 'month' as const,
+}
+const PLUS_YEARLY = { ...PLUS, id: 'plus-yearly', priceCents: 9600, period: 'year' as const }
 
 describe('useSubscriptionOffers', () => {
   it('offers plan changes only when ready and active', () => {
     const account = createAccount()
-    account.plans.value = [PLUS]
+    account.plans.value = [PLUS, PLUS_YEARLY]
     account.phase.value = 'active'
     account.status.value = 'unreachable'
     const offers = useSubscriptionOffers(account)
@@ -17,8 +25,21 @@ describe('useSubscriptionOffers', () => {
 
     account.status.value = 'ready'
     expect(offers.changeOffers.value).toStrictEqual([
-      { id: 'plus', name: 'Plus', size: '100 GB', price: '$10' },
+      { id: 'plus', period: 'month', size: '100 GB', price: '$10', periodPrice: '$10' },
+      { id: 'plus-yearly', period: 'year', size: '100 GB', price: '$8', periodPrice: '$96' },
     ])
+  })
+
+  it('finds the current plan by its id among the plans of both periods', () => {
+    const account = createAccount()
+    account.plans.value = [PLUS, PLUS_YEARLY]
+    account.phase.value = 'active'
+    account.status.value = 'ready'
+    account.plan.value = 'plus-yearly'
+    const offers = useSubscriptionOffers(account)
+
+    expect(offers.currentOffer.value?.id).toBe('plus-yearly')
+    expect(offers.saving.value).toBe('Save 20%')
   })
 
   it('allows managing only when ready with a known non-empty, non-none phase', () => {

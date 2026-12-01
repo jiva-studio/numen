@@ -284,9 +284,9 @@ func (u *AcceptInvitation) writeLink(ctx context.Context, id domain.VaultID, o o
 		return err
 	}
 	link := vaultlink.Link{
-		RemoteVaultID: "", SealedKey: nil, LaterKeys: nil, CatalogName: read.position.Name, ServerSeq: 0, HighSeq: 0, FeedCursor: vaultlink.FeedCursor{FeedID: "", Seq: 0},
+		Server: "", RemoteVaultID: "", SealedKey: nil, LaterKeys: nil, CatalogName: read.position.Name, ServerSeq: 0, HighSeq: 0, FeedCursor: vaultlink.FeedCursor{FeedID: "", Seq: 0},
 		RestoreEpochID: nil, Recovery: nil, Removed: nil, Retired: nil,
-		Kind: vaultlink.KindReceived, Received: &received,
+		Kind: vaultlink.KindReceived, Received: &received, UploadFailures: nil,
 	}
 	return u.deps.Links.WriteLink(ctx, id, link)
 }

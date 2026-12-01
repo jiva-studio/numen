@@ -78,7 +78,7 @@ func NewSyncVaultReading(deps Deps, shares syncvault.SharesReader) *syncvault.Sy
 	guard := NewGuard(deps)
 	commitDeps := commit.Deps{
 		Revisions: deps.Revisions, Format: deps.RevisionFormat, Blobs: deps.BlobUploader, Sealer: deps.BlobEncoder,
-		Identity: deps.Identity, Crypto: deps.Crypto, Uploads: uploads, Random: deps.Random,
+		Identity: deps.Identity, Crypto: deps.Crypto, Uploads: uploads, Random: deps.Random, Clock: deps.Clock,
 	}
 	recovery := restore.Deps{
 		Address: deps.Restore.Address, Epochs: deps.Restore.Epochs, Mirror: deps.Restore.Mirror,

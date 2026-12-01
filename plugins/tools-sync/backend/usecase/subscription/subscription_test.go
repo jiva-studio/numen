@@ -143,7 +143,8 @@ func TestReadSubscription_KeepsThePlanOfAnEndedSubscription(t *testing.T) {
 
 func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
 	plans := []syncprotocol.Plan{
-		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD"},
+		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: syncv1.BillingPeriod_BILLING_PERIOD_MONTH},
+		{ID: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 4800, Currency: "USD", Period: syncv1.BillingPeriod_BILLING_PERIOD_YEAR},
 		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD"},
 	}
 
@@ -153,11 +154,22 @@ func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
 	}
 
 	want := []domain.Plan{
-		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD"},
-		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD"},
+		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: domain.PeriodMonth},
+		{ID: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 4800, Currency: "USD", Period: domain.PeriodYear},
+		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", Period: domain.PeriodMonth},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("plans = %+v, want %+v", got, want)
+	}
+}
+
+func TestListPlans_RefusesAPeriodItDoesNotKnow(t *testing.T) {
+	plans := []syncprotocol.Plan{{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: syncv1.BillingPeriod(42)}}
+
+	_, err := subscription.NewListPlans(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{plans: plans})}).Execute(t.Context())
+
+	if err == nil {
+		t.Error("Execute of an unknown period succeeded, want an error")
 	}
 }
 

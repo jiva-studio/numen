@@ -1,7 +1,7 @@
 {
   "id": "md.numen.tools.sync",
   "name": "Numen Sync",
-  "version": "2026.11.4",
+  "version": "2026.11.5",
   "protocol": 1,
   "description": "Synchronizes your vaults across devices",
   "targets": ["desktop.editor", "mobile.app"],
@@ -97,19 +97,11 @@
       "default": ""
     },
     {
-      "key": "syncOnlyWhileOpen",
-      "type": "boolean",
-      "title": "Sync only while the app is open",
-      "description": "Stops the sync while the app is off the screen",
-      "details": "Stops the sync when the app leaves the screen and starts it when it returns.",
-      "default": false
-    },
-    {
       "key": "downloadOnDemand",
       "type": "boolean",
-      "title": "Download big files when opened",
-      "description": "Keeps large files in the cloud until you open them",
-      "details": "Notes and small images are still downloaded at once. Files already on this device stay.",
+      "title": "Keep big files in the cloud",
+      "description": "Downloads a big file only when you open it",
+      "details": "Notes and small images are downloaded at once. Files already on this device stay.",
       "default": true
     }
   ],

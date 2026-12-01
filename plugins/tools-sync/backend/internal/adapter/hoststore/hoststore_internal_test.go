@@ -64,6 +64,12 @@ type memHost struct {
 
 func (h memHost) Store(domain.VaultID) ports.Store { return h.store }
 
+func (h memHost) GetAbsent(domain.VaultID) ports.Absent { return noAbsentFiles{} }
+
+type noAbsentFiles struct{ ports.Absent }
+
+func (noAbsentFiles) ListAbsentFiles(context.Context) ([]host.AbsentFile, error) { return nil, nil }
+
 func TestIsLocked_TracksVaultLockState(t *testing.T) {
 	t.Parallel()
 	state := New(memHost{store: newMemStore()})

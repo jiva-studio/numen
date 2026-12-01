@@ -118,7 +118,8 @@ export class SyncVaultsDriver {
 
   async expectNotConnected(vault: string): Promise<void> {
     const panel = await this.show()
-    await expect(this.getRow(panel, vault).filter({ hasNotText: NOT_SYNCING })).toHaveCount(0, { timeout: SYNC_LIMIT_MS })
+    const notSyncing = this.scenario.page.getByRole('img', { name: NOT_SYNCING, exact: true })
+    await expect(this.getRow(panel, vault).filter({ hasNot: notSyncing })).toHaveCount(0, { timeout: SYNC_LIMIT_MS })
   }
 
   /** Expects the card to list the vault as synced. */

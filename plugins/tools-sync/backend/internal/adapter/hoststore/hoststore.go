@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -31,8 +32,15 @@ const (
 
 // State is the state of each vault in its store folder. It is the only writer of those files: every read and write of
 // a vault runs under the lock of that vault, a write whose bytes equal the bytes last read or written is skipped, and
-// UpdateLink reads, changes and writes the link as one step.
+// UpdateLink reads, changes and writes the link as one step. The links and the journals belong to one sync server:
+// State writes its address into them and reads those of another server as absent.
 type State struct {
+	*stores
+
+	server string
+}
+
+type stores struct {
 	host ports.Host
 
 	pins   sync.Mutex
@@ -46,12 +54,25 @@ type vaultFiles struct {
 	digests map[string][sha256.Size]byte
 }
 
-// New returns the state kept through the host.
+// New returns the state kept through the host, for no sync server.
 func New(vaults ports.Host) *State {
-	return &State{host: vaults, pins: sync.Mutex{}, mu: sync.Mutex{}, vaults: map[domain.VaultID]*vaultFiles{}}
+	return &State{
+		stores: &stores{host: vaults, pins: sync.Mutex{}, mu: sync.Mutex{}, vaults: map[domain.VaultID]*vaultFiles{}},
+		server: "",
+	}
 }
 
-func (s *State) getVault(id domain.VaultID) *vaultFiles {
+// WithServer returns the state for the sync server at the address. It shares the files and the locks of the vaults
+// with s.
+func (s *State) WithServer(address string) *State {
+	normalized, err := syncprotocol.NormalizeAddress(address)
+	if err != nil {
+		normalized = address
+	}
+	return &State{stores: s.stores, server: normalized}
+}
+
+func (s *stores) getVault(id domain.VaultID) *vaultFiles {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	files, isKnown := s.vaults[id]
@@ -141,25 +162,29 @@ func (s *State) writeUnderLock(ctx context.Context, id domain.VaultID, files *va
 	return nil
 }
 
-// ReadLink returns the link of the vault, or vaultlink.ErrNotConnected when it has none.
+// ReadLink returns the link of the vault, vaultlink.ErrNotConnected when it has none, or vaultlink.ErrOtherServer when
+// its link was made with another sync server.
 func (s *State) ReadLink(ctx context.Context, id domain.VaultID) (vaultlink.Link, error) {
 	var link vaultlink.Link
 	found, err := s.read(ctx, id, linkFile, &link)
 	if err != nil {
 		return vaultlink.Link{}, err
 	}
-	if !found {
-		return vaultlink.Link{}, vaultlink.ErrNotConnected
+	if err := s.checkLink(found, link); err != nil {
+		return vaultlink.Link{}, err
 	}
 	return link, nil
 }
 
+// WriteLink replaces the link of the vault with one made with the sync server of s.
 func (s *State) WriteLink(ctx context.Context, id domain.VaultID, link vaultlink.Link) error {
+	link.Server = s.server
 	return s.write(ctx, id, linkFile, link)
 }
 
 // UpdateLink reads the link of the vault, runs change on it and writes the result as one step, so no other write of the
-// link falls between the read and the write. It returns vaultlink.ErrNotConnected when the vault has no link.
+// link falls between the read and the write. It returns the error of ReadLink for a vault that has no link of the sync
+// server of s.
 func (s *State) UpdateLink(ctx context.Context, id domain.VaultID, change func(*vaultlink.Link) error) error {
 	files := s.getVault(id)
 	files.mu.Lock()
@@ -169,13 +194,23 @@ func (s *State) UpdateLink(ctx context.Context, id domain.VaultID, change func(*
 	if err != nil {
 		return err
 	}
-	if !found {
-		return vaultlink.ErrNotConnected
+	if err := s.checkLink(found, link); err != nil {
+		return err
 	}
 	if err := change(&link); err != nil {
 		return err
 	}
 	return s.writeUnderLock(ctx, id, files, linkFile, link)
+}
+
+func (s *State) checkLink(found bool, link vaultlink.Link) error {
+	if !found {
+		return vaultlink.ErrNotConnected
+	}
+	if !link.IsOnServer(s.server) {
+		return vaultlink.ErrOtherServer
+	}
+	return nil
 }
 
 // ReadRecords returns what is known of the synced notes of the vault.
@@ -233,14 +268,31 @@ func (s *State) WriteShareStates(ctx context.Context, id domain.VaultID, states 
 	return s.write(ctx, id, sharesFile, sharesDocument{Shares: states})
 }
 
-// ForgetVault deletes the files of the vault in its store folder that belong to the vault itself, its link last, so a
-// failure in between leaves a vault that is still linked. The pinned keys and the journals of the account stay.
+// ForgetVault takes the files the vault lists and does not hold off its list, then deletes the files of the vault in
+// its store folder that belong to the vault itself, its link last, so a failure in between leaves a vault that is still
+// linked. The pinned keys and the journals of the account stay.
 func (s *State) ForgetVault(ctx context.Context, id domain.VaultID) error {
+	if err := s.removeAbsentFiles(ctx, id); err != nil {
+		return err
+	}
 	for _, name := range []string{
 		recordsFile, statusFile, sightingsFile, feedFile, uploadsFile, downloadsFile, pendingFile, answerFile, absencesFile, sharesFile, linkFile,
 	} {
 		if err := s.delete(ctx, id, name); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+func (s *State) removeAbsentFiles(ctx context.Context, id domain.VaultID) error {
+	listed, err := s.host.GetAbsent(id).ListAbsentFiles(ctx)
+	if err != nil {
+		return fmt.Errorf("list the absent files: %w", err)
+	}
+	for _, file := range listed {
+		if _, err := s.host.GetTransfers(id).RemoveFile(ctx, file.Path, nil); err != nil && !errors.Is(err, host.ErrNotExist) {
+			return fmt.Errorf("remove the absent file %s: %w", file.Path, err)
 		}
 	}
 	return nil

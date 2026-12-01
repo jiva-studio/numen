@@ -44,6 +44,7 @@ const stubServer = (server: Server) => {
                 quotaBytes: 10 * 2 ** 30,
                 priceCents: 500,
                 currency: 'USD',
+                period: 'month',
               },
               {
                 id: 'plus',
@@ -51,6 +52,7 @@ const stubServer = (server: Server) => {
                 quotaBytes: 100 * 2 ** 30,
                 priceCents: 1000,
                 currency: 'USD',
+                period: 'month',
               },
             ],
           }),
@@ -169,9 +171,7 @@ describe('the sync plugin frontend', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     await flushPromises()
 
-    expect(wrapper.find('button[aria-label="Choose Plus, 100 GB, $10 / month"]').exists()).toBe(
-      true,
-    )
+    expect(wrapper.find('button[aria-label="Choose 100 GB, $10 / month"]').exists()).toBe(true)
     wrapper.unmount()
   })
 
@@ -182,7 +182,7 @@ describe('the sync plugin frontend', () => {
     await vi.advanceTimersByTimeAsync(0)
     await flushPromises()
 
-    await wrapper.get('button[aria-label="Choose Plus, 100 GB, $10 / month"]').trigger('click')
+    await wrapper.get('button[aria-label="Choose 100 GB, $10 / month"]').trigger('click')
     await flushPromises()
 
     expect(context.getOpenedAddresses()).toStrictEqual([CHECKOUT_URL])

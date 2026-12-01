@@ -16,6 +16,7 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 // Config is where the server is, what reaches it, the session token of each call and how to sign in again.
@@ -27,6 +28,8 @@ type Config struct {
 	Stream         *http.Client
 	Storage        *http.Client
 	StorageTimeout time.Duration
+	Clock          ports.Clock
+	Jitter         ports.Jitter
 	Roots          Roots
 	Now            func() time.Time
 	Serials        epochtrust.Serials
@@ -36,6 +39,8 @@ type Config struct {
 type Cloud struct {
 	http         *http.Client
 	storage      *http.Client
+	clock        ports.Clock
+	jitter       ports.Jitter
 	refresh      func(ctx context.Context) error
 	catalog      *syncclient.CatalogClient
 	revisions    *syncclient.RevisionClient
@@ -60,6 +65,8 @@ func New(cfg Config) *Cloud {
 	return &Cloud{
 		http:         cfg.HTTP,
 		storage:      cmp.Or(storage, cfg.HTTP),
+		clock:        cfg.Clock,
+		jitter:       cfg.Jitter,
 		refresh:      cfg.Refresh,
 		catalog:      syncclient.NewCatalogClient(cfg.Address, cfg.HTTP, cfg.Token),
 		revisions:    syncclient.NewRevisionClient(cfg.Address, cfg.HTTP, cfg.Token),
@@ -128,7 +135,7 @@ func (c *Cloud) ReserveBlobs(ctx context.Context, vaultID []byte, sizes []uint64
 	}
 	reservations := make([]transfer.BlobReservation, len(uploads))
 	for i, upload := range uploads {
-		reservations[i] = transfer.BlobReservation{ID: upload.GetBlobId(), URL: upload.GetUrl(), Size: upload.GetSize()}
+		reservations[i] = transfer.BlobReservation{ID: upload.GetBlobId(), URL: upload.GetUrl(), Size: upload.GetSize(), ExpiresAt: readExpiry(upload.GetExpiresAt())}
 	}
 	return reservations, nil
 }
@@ -142,9 +149,12 @@ func (c *Cloud) GetAccountChain(ctx context.Context) ([]byte, error) {
 	return call(ctx, c, func() ([]byte, error) { return c.account.GetAccountChain(ctx) })
 }
 
-// PutBlob uploads a blob to the URL of its reservation.
-func (c *Cloud) PutBlob(ctx context.Context, url string, body []byte) error {
-	return classifyError(syncclient.PutBlob(ctx, c.storage, url, body))
+// PutBlob uploads a blob to the URL of its reservation and sends it again after a transient failure while the URL
+// is usable. An answer of the storage outside 2xx is a transfer.StorageError.
+func (c *Cloud) PutBlob(ctx context.Context, reservation transfer.BlobReservation, body []byte) error {
+	return c.putWithRetries(ctx, reservation.ExpiresAt, func() error {
+		return classifyError(syncclient.PutBlob(ctx, c.storage, reservation.URL, body))
+	})
 }
 
 func (c *Cloud) GetBlob(ctx context.Context, url string) ([]byte, error) {

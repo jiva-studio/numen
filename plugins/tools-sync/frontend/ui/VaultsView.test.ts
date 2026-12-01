@@ -124,11 +124,13 @@ describe('VaultsView', () => {
     expect(rows[0]).toContain('Synced')
     expect(rows[0]).toContain('1 MB in the cloud')
     expect(rows[1]).toContain('Work')
-    expect(rows[1]).toContain('Not syncing')
+    expect(wrapper.findAll('li')[1]?.find('[role="img"]').attributes('aria-label')).toBe(
+      'Not syncing',
+    )
     expect(rows[1]).toContain('3.5 MB in the cloud')
   })
 
-  it('puts the state word with its qualifier on one line and the facts on another, one unit per fact', async () => {
+  it('puts the last sync and the facts on one line under the name, one unit per piece', async () => {
     const { wrapper } = await render({
       vaults: [
         createVault({
@@ -151,14 +153,15 @@ describe('VaultsView', () => {
         .findAll(selector)
         .flatMap((line) => line.findAll('.vault-row__piece'))
         .map((one) => one.text())
-    expect(getPieces('[role="status"]')).toStrictEqual(['Last sync 5 minutes ago'])
-    expect(getPieces('.vault-row__line--facts')).toStrictEqual([
+    expect(label.findAll('.vault-row__line')).toHaveLength(1)
+    expect(getPieces('[role="status"]')).toStrictEqual([
+      'Last sync 5 minutes ago ·',
       '151 files on demand ·',
       '1 MB in the cloud',
     ])
   })
 
-  it('shows no line of facts for a vault that syncs now', async () => {
+  it('shows the progress as the only line under the name of a vault that syncs now', async () => {
     const { wrapper } = await render({
       vaults: [
         createVault({ state: 'connected', syncing: true, syncedBytes: 1, totalBytes: 4_194_304 }),
@@ -166,7 +169,10 @@ describe('VaultsView', () => {
       remote: [],
     })
 
-    expect(wrapper.findAll('li .vault-row__line')).toHaveLength(1)
+    const lines = wrapper.findAll('li .vault-row__line')
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.text()).toContain('of 4 MB')
+    expect(wrapper.text()).not.toContain('Syncing')
   })
 
   it('shows one placeholder row without text on the first load, then the rows', async () => {
@@ -303,7 +309,8 @@ describe('VaultsView', () => {
       remote: [],
     })
 
-    expect(wrapper.text()).toContain('Needs attention')
+    expect(wrapper.get('li [role="img"]').attributes('aria-label')).toBe('Needs attention')
+    expect(wrapper.text()).not.toContain('Needs attention')
     expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
   })
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
@@ -78,24 +79,25 @@ func TestRunSync_RunsAPassAtOnceWhenFilesOfAConnectedVaultChange(t *testing.T) {
 	synctest.WaitUntil(t, "the note on the server", hasHeadOf(t, p.a, "milk"))
 }
 
-func TestRunSync_WarnsWhileTheServerIsAwayAndWaitsTheSameIntervalEachTime(t *testing.T) {
+func TestRunSync_BacksOffWhileTheServerIsAwayAndWaitsTheIntervalAgainAfterASuccess(t *testing.T) {
 	p := newPair(t)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
 	p.server.SetDown(true)
 	startRun(t, p.a, nil)
 	synctest.WaitUntil(t, "the warning", func() bool { return p.a.HasItem("Could not reach the sync server") })
 	first := p.a.Clock.AwaitWait(t)
-	p.a.Clock.Advance(interval)
+	p.a.Clock.Advance(first)
 	second := p.a.Clock.AwaitWait(t)
 
 	p.server.SetDown(false)
-	p.a.Clock.Advance(interval)
+	p.a.Clock.Advance(second)
 
-	if first != interval || second != interval {
-		t.Errorf("waits = %v then %v, want %v each time with no backoff", first, second, interval)
-	}
 	synctest.WaitUntil(t, "the note on the server", hasHeadOf(t, p.a, "milk"))
 	synctest.WaitUntil(t, "the warning cleared", func() bool { return !p.a.HasItemKey("server-unreachable") })
+	third := p.a.Clock.AwaitWait(t)
+	if first != 2*interval || second != 4*interval || third != interval {
+		t.Errorf("waits = %v, %v, then %v, want %v and %v after the failed passes and %v after the success", first, second, third, 2*interval, 4*interval, interval)
+	}
 }
 
 func TestRunSync_PassesOverNoVaultThatIsNotConnected(t *testing.T) {
@@ -183,7 +185,92 @@ func TestRunSync_NamesTheVaultAndTheReasonOfAFailedPassAndClearsThemOnSuccess(t 
 		t.Error("the failure of the pass was not reported to the log")
 	}
 	failing.err.Store(nil)
-	p.a.Clock.AwaitWait(t)
-	p.a.Clock.Advance(interval)
+	p.a.Clock.Advance(p.a.Clock.AwaitWait(t))
 	synctest.WaitUntil(t, "the item cleared", func() bool { return !p.a.HasItemKey("sync-failed") })
+}
+
+// timedPass is a pass that fails while err is set and sends the time of the clock at each start.
+type timedPass struct {
+	flakyPass
+	clock  *synctest.Clock
+	starts chan time.Time
+}
+
+func (p *timedPass) Execute(ctx context.Context, id domain.VaultID) error {
+	p.starts <- p.clock.Now()
+	return p.flakyPass.Execute(ctx, id)
+}
+
+func (p *timedPass) takeStart(t *testing.T) time.Time {
+	t.Helper()
+	select {
+	case at := <-p.starts:
+		return at
+	case <-time.After(5 * time.Second):
+		t.Fatal("no pass started")
+		return time.Time{}
+	}
+}
+
+func startFailingRun(t *testing.T, p *pair, changed, hinted <-chan domain.VaultID) *timedPass {
+	t.Helper()
+	deps := p.a.RunDeps(interval, changed)
+	deps.Hinted = hinted
+	failing := &timedPass{flakyPass: flakyPass{Pass: deps.Pass}, clock: p.a.Clock, starts: make(chan time.Time, 16)}
+	unreachable := sessiondomain.ErrUnreachable
+	failing.err.Store(&unreachable)
+	deps.Pass = failing
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- syncvault.NewRunSync(deps).Execute(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+			t.Error(err)
+		}
+	})
+	return failing
+}
+
+func TestRunSync_PassesOnAHintOfTheServerOnlyAfterTheBackoffOfAFailedPass(t *testing.T) {
+	p := newPair(t)
+	hinted := make(chan domain.VaultID)
+	failing := startFailingRun(t, p, nil, hinted)
+	start := p.a.Clock.Now()
+	backoff := p.a.Clock.AwaitWait(t)
+	taken := make(chan struct{})
+	go func() {
+		hinted <- source
+		close(taken)
+	}()
+
+	failing.err.Store(nil)
+	p.a.Clock.Advance(backoff)
+	<-taken
+
+	failing.takeStart(t)
+	for i, at := range []time.Time{failing.takeStart(t), failing.takeStart(t)} {
+		if !at.Equal(start.Add(backoff)) {
+			t.Errorf("pass %d started %v after the failed one, want %v: a hint does not end the backoff", i+2, at.Sub(start), backoff)
+		}
+	}
+}
+
+func TestRunSync_AChangeOfFilesEndsTheBackoffOfAFailedPass(t *testing.T) {
+	p := newPair(t)
+	changed := make(chan domain.VaultID, 1)
+	failing := startFailingRun(t, p, changed, nil)
+	if backoff := p.a.Clock.AwaitWait(t); backoff != 2*interval {
+		t.Fatalf("wait after the failed pass = %v, want %v", backoff, 2*interval)
+	}
+
+	failing.err.Store(nil)
+	changed <- source
+
+	if waited := p.a.Clock.AwaitWait(t); waited != interval {
+		t.Errorf("wait after the pass of the change = %v, want the interval of %v", waited, interval)
+	}
+	if first, second := failing.takeStart(t), failing.takeStart(t); !second.Equal(first) {
+		t.Errorf("passes started at %v and %v, want the second at once on the change", first, second)
+	}
 }

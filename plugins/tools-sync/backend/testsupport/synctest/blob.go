@@ -1,15 +1,15 @@
 package synctest
 
 import (
-	"bytes"
-	"crypto/md5" //nolint:gosec // Content-MD5 is the integrity header the Object Lock bucket requires, not a security hash.
-	"encoding/base64"
+	"bytes" //nolint:gosec // Content-MD5 is the integrity header the Object Lock bucket requires, not a security hash.
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/bucketedge"
 )
 
 type PartLogEntry struct {
@@ -33,6 +33,7 @@ type blobEdge struct {
 	downLimit    int64
 	hasDownLimit bool
 	log          []PartLogEntry
+	putStatuses  []int
 }
 
 func (s *Server) CountBlobGets() int {
@@ -78,12 +79,15 @@ func (s *Server) GetPartLog(t *testing.T) []PartLogEntry {
 
 func (s *Server) roundTripBlob(r *http.Request) (*http.Response, error) {
 	if s.isUnreachable() {
-		return answerBlob(r, http.StatusServiceUnavailable), nil
+		return bucketedge.AnswerError(r, http.StatusServiceUnavailable), nil
 	}
 	if r.Method == http.MethodGet && s.blob.takeGet() {
-		return answerBlob(r, http.StatusServiceUnavailable), nil
+		return bucketedge.AnswerError(r, http.StatusServiceUnavailable), nil
 	}
 	if r.Method == http.MethodPut {
+		if status := s.blob.takePutStatus(); status != 0 {
+			return bucketedge.AnswerError(r, status), nil
+		}
 		return s.putBlob(r)
 	}
 	response, err := http.DefaultTransport.RoundTrip(r)
@@ -114,13 +118,13 @@ func (e *blobEdge) takeGet() bool {
 }
 
 func (s *Server) putBlob(r *http.Request) (*http.Response, error) {
-	r, body, err := readUpload(r)
+	r, body, err := bucketedge.ReadUpload(r)
 	if err != nil {
 		return nil, err
 	}
 	// The bucket of the sync storage has Object Lock, which refuses a write without the Content-MD5 of its body.
-	if !hasContentMD5(r, body) {
-		return answerBlob(r, http.StatusBadRequest), nil
+	if !bucketedge.HasContentMD5(r, body) {
+		return bucketedge.AnswerError(r, http.StatusBadRequest), nil
 	}
 	response, err := http.DefaultTransport.RoundTrip(r)
 	if err != nil {
@@ -199,36 +203,25 @@ func getBlobName(r *http.Request) string {
 	return strings.TrimPrefix(r.URL.Path, "/")
 }
 
-func answerBlob(r *http.Request, status int) *http.Response {
-	return &http.Response{
-		Status: strconv.Itoa(status) + " " + http.StatusText(status), StatusCode: status, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
-		Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: r, ContentLength: 0,
-	}
-}
-
 type errReader struct{ err error }
 
 func (r errReader) Read([]byte) (int, error) { return 0, r.err }
 
-func readUpload(r *http.Request) (*http.Request, []byte, error) {
-	upload := r.Clone(r.Context())
-	if r.Body == nil {
-		upload.Body = http.NoBody
-		return upload, nil, nil
-	}
-	body, err := io.ReadAll(r.Body)
-	if closeErr := r.Body.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return nil, nil, err
-	}
-	upload.Body = io.NopCloser(bytes.NewReader(body))
-	upload.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
-	return upload, body, nil
+// AnswerBlobPuts makes the bucket answer the next uploads with the statuses in turn, each with an S3 error document;
+// a status of 0 lets that upload through.
+func (s *Server) AnswerBlobPuts(statuses ...int) {
+	s.blob.mu.Lock()
+	defer s.blob.mu.Unlock()
+	s.blob.putStatuses = append(s.blob.putStatuses, statuses...)
 }
 
-func hasContentMD5(r *http.Request, body []byte) bool {
-	sum := md5.Sum(body) //nolint:gosec // Content-MD5 is the integrity header the Object Lock bucket requires, not a security hash.
-	return r.Header.Get("Content-MD5") == base64.StdEncoding.EncodeToString(sum[:])
+func (e *blobEdge) takePutStatus() int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if len(e.putStatuses) == 0 {
+		return 0
+	}
+	status := e.putStatuses[0]
+	e.putStatuses = e.putStatuses[1:]
+	return status
 }

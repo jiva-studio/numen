@@ -17,7 +17,7 @@ Synchronizes your vaults across devices when you have a subscription. The plugin
 
 ## The subscription
 
-The sync server tells where the subscription of your identity stands, and the card shows it: no badge and a row per plan to choose, the plan as the badge with the rows Plan, Renews and Storage, **Ended** (changes are still sent until a date), **Read only** (the vaults in the cloud can only be read, changes stay on this device, and the cloud deletes them on a date) or **Deleted**. The plans to choose are shown in every phase but active, where **Change plan** and **Manage subscription** are shown instead. **Change plan** lists every plan, the current one checked; choosing another one asks to confirm the switch with the plan now, the new plan, the charge for the rest of the period and the next payment. After a click on a plan row the card asks the server every 3 seconds for up to 10 minutes whether you paid.
+The sync server tells where the subscription of your identity stands, and the card shows it: no badge and a row per plan to choose, the plan as the badge with the rows Plan, Renews and Storage, **Ended** (changes are still sent until a date), **Read only** (the vaults in the cloud can only be read, changes stay on this device, and the cloud deletes them on a date) or **Deleted**. The plans to choose are shown in every phase but active, where **Change plan** and **Manage subscription** are shown instead. The plans show the size and the price for a month, a yearly plan with the price billed for its year, under a **Monthly** | **Yearly** switch when the server sells both periods. **Change plan** opens every plan of both periods, the current one marked and the switch on its period; choosing another one asks to confirm the switch with the plan now, the new plan, the charge for the rest of the period and the next payment. After a click on a plan row the card asks the server every 3 seconds for up to 10 minutes whether you paid.
 
 To cancel, in the app or without it, see [Cancel Numen Sync](https://docs.numen.md/cancel-sync/).
 
@@ -47,7 +47,7 @@ The plugin connects a vault to a synced vault of the identity and keeps its mark
 
 A pass over a vault pulls the changes of the server, applies each by the rule of three hashes (local, base, head) and never overwrites a note that both computers changed, then pushes the notes that changed here. The server holds only sealed blobs and sealed metadata.
 
-State lives in the store folder of the plugin in each vault: `link.json` (the synced vault and its sealed key), `files.json` (the base and the head revision of each note), `feed.json` (the position in the file change feed), `notes.json` (the notes as the last look found them) and `status.json` (when the last pass ended and how many notes wait on a conflict).
+State lives in the store folder of the plugin in each vault: `link.json` (the sync server, the synced vault and its sealed key), `files.json` (the base and the head revision of each note), `feed.json` (the position in the file change feed), `notes.json` (the notes as the last look found them) and `status.json` (when the last pass ended and how many notes wait on a conflict). A link belongs to the sync server it was made with: after the setting `server` changes, the vault is not synced until the person syncs it again, which starts it on the new server with nothing marked as sent.
 
 ## How fast changes arrive
 

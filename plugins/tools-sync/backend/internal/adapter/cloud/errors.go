@@ -56,6 +56,9 @@ func findErrorKind(err error) (error, bool) {
 }
 
 func classifyDetail(err error) error {
+	if storage, ok := errors.AsType[syncclient.StorageError](err); ok {
+		return transfer.StorageError{Status: storage.Status, Code: storage.Code, Cause: err}
+	}
 	if quota, ok := errors.AsType[syncprotocol.QuotaExceededError](err); ok {
 		return transfer.QuotaExceededError{Used: quota.Used, Limit: quota.Limit, Cause: err}
 	}

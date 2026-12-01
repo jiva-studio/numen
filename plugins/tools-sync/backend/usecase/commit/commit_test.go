@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -346,5 +347,39 @@ func TestCommitRemovals_RefusesACommitThatAnswersFewerRevisionsThanItems(t *test
 
 	if err == nil {
 		t.Error("error = nil, want an error for a commit with no stored revision for its item")
+	}
+}
+
+func TestCommitRevisions_CommitsTheRestOfABatchWhenTheStorageRejectsOneFile(t *testing.T) {
+	s := newSetup(t)
+	s.server.AnswerBlobPuts(0, http.StatusBadRequest)
+	files := []transfer.File{
+		{Path: "Groceries.md", Content: []byte("milk")},
+		{Path: "Scan.pdf", Content: []byte("%PDF-1.7 a scan")},
+		{Path: "Recipes/Bread.md", Content: []byte("flour")},
+	}
+
+	outcomes := s.run(t, files...)
+
+	if outcomes[1].Status != transfer.StorageRejected || !transfer.IsRejectedByStorage(outcomes[1].Failure) {
+		t.Errorf("outcome of Scan.pdf = %+v, want StorageRejected with the answer of the storage", outcomes[1])
+	}
+	if outcomes[0].Status != transfer.Committed || outcomes[2].Status != transfer.Committed || len(s.read(t)) != 2 {
+		t.Errorf("outcomes %v and %v with %d revisions on the server, want the other two committed", outcomes[0].Status, outcomes[2].Status, len(s.read(t)))
+	}
+}
+
+func TestCommitRevisions_SendsABodyAgainToItsURLAfterAFaultOfTheStorage(t *testing.T) {
+	s := newSetup(t)
+	s.server.AnswerBlobPuts(http.StatusServiceUnavailable)
+	reserved := s.server.CountCalls(syncv1connect.BlobServiceReserveBlobsProcedure)
+
+	outcomes := s.run(t, transfer.File{Path: "Groceries.md", Content: []byte("milk")})
+
+	if outcomes[0].Status != transfer.Committed {
+		t.Fatalf("outcome = %+v, want committed after the second upload", outcomes[0])
+	}
+	if got := s.server.CountCalls(syncv1connect.BlobServiceReserveBlobsProcedure) - reserved; got != 1 {
+		t.Errorf("reservations = %d, want the one of the batch: the same URL takes the body again", got)
 	}
 }

@@ -31,7 +31,7 @@ type Chain interface {
 // BlobUploader reserves room for blobs and uploads them.
 type BlobUploader interface {
 	ReserveBlobs(ctx context.Context, vaultID []byte, sizes []uint64) ([]transfer.BlobReservation, error)
-	PutBlob(ctx context.Context, url string, body []byte) error
+	PutBlob(ctx context.Context, reservation transfer.BlobReservation, body []byte) error
 }
 
 // Crypto seals and opens data with the keys of the account.
@@ -314,8 +314,8 @@ type VaultList interface {
 	RemoveVault(ctx context.Context, id domain.VaultID) (string, error)
 }
 
-// Forgetter drops everything Numen Sync keeps of one vault in its store folder, the link included, and leaves the
-// files of the vault alone.
+// Forgetter drops everything Numen Sync keeps of one vault: its store folder, the link included, and the entries of
+// the files the vault lists and does not hold. The files of the vault stay.
 type Forgetter interface {
 	ForgetVault(ctx context.Context, id domain.VaultID) error
 }
@@ -366,7 +366,7 @@ type CommitInput struct {
 
 // CommitOutcome is what became of one file. Head is the head of the file the server holds for ParentMismatch and for
 // PathTaken, and ExistingFileID is the file that has the path for PathTaken. Record is what this device keeps of a
-// Committed file.
+// Committed file. Failure is the error of the storage for StorageRejected.
 type CommitOutcome struct {
 	Path           string
 	Status         transfer.CommitStatus
@@ -375,6 +375,7 @@ type CommitOutcome struct {
 	Head           *note.StoredRevision
 	ExistingFileID []byte
 	Record         transfer.FileRecord
+	Failure        error
 }
 
 // MoveInput is the moves to commit to a vault, with the shares of the vault, whose folders seal the metadata of the files moved into or inside them.

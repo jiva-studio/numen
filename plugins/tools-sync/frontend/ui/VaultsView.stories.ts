@@ -172,7 +172,7 @@ export const NotSyncingHere: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('Recipes')).toBeVisible()
-    await expect(canvas.getByText('Not syncing')).toBeVisible()
+    await expect(canvas.getByRole('img', { name: 'Not syncing' })).toBeVisible()
     await expect(canvas.getByText('1 MB in the cloud')).toBeVisible()
     await expect(canvas.getByText('3.5 MB in the cloud')).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Actions for Recipes' })).toBeVisible()

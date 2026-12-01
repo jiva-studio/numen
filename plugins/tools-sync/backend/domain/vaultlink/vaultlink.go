@@ -22,6 +22,10 @@ const (
 // ErrNotConnected means a vault has no link.
 var ErrNotConnected = errors.New("the vault is not connected to a synced vault")
 
+// ErrOtherServer means the link of a vault was made with another sync server than the current one, so the vault is
+// not connected to the current one.
+var ErrOtherServer = fmt.Errorf("%w: its link belongs to another sync server", ErrNotConnected)
+
 var errNoKeys = errors.New("the vault has no key")
 
 // FeedCursor is the place in the file change feed of the host that the vault was read up to.
@@ -30,8 +34,9 @@ type FeedCursor struct {
 	Seq    int64  `json:"seq"`
 }
 
-// Link is link.json of a connected vault.
+// Link is link.json of a connected vault. Server is the normalized address of the sync server the link was made with.
 type Link struct {
+	Server         string            `json:"server"`
 	RemoteVaultID  string            `json:"remoteVaultId"`
 	SealedKey      []byte            `json:"sealedKey"`
 	LaterKeys      []SealedKey       `json:"laterKeys,omitempty"`
@@ -45,7 +50,11 @@ type Link struct {
 	Retired        []RetiredFile     `json:"retired,omitempty"`
 	Kind           string            `json:"kind,omitempty"`
 	Received       *ShareRecord      `json:"received,omitempty"`
+	UploadFailures []UploadFailure   `json:"uploadFailures,omitempty"`
 }
+
+// IsOnServer reports whether the link was made with the sync server at the normalized address.
+func (l *Link) IsOnServer(address string) bool { return l.Server == address }
 
 // RemoteVault is a synced vault of the account, with its last name.
 type RemoteVault struct {
@@ -323,4 +332,22 @@ func (l *Link) MergeRetired(others []RetiredFile) {
 			l.AddRetired(one)
 		}
 	}
+}
+
+// UploadRetryAfter is how long a file whose body the storage rejected waits before the same content is sent again.
+const UploadRetryAfter = 6 * time.Hour
+
+// UploadFailure is a file whose body the storage rejected: its path, the hash of the content sent, the answer of the
+// storage and the unix time of the upload.
+type UploadFailure struct {
+	Path     string `json:"path"`
+	Hash     string `json:"hash"`
+	Reason   string `json:"reason"`
+	FailedAt int64  `json:"failedAt"`
+}
+
+// IsWaiting reports whether content of the hash is held back at now: it is the content the storage rejected and
+// UploadRetryAfter has not passed since.
+func (f UploadFailure) IsWaiting(hash string, now time.Time) bool {
+	return f.Hash == hash && now.Before(time.Unix(f.FailedAt, 0).Add(UploadRetryAfter))
 }

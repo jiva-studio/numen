@@ -16,8 +16,24 @@ import (
 
 const maxErrorBodySize = 64 << 10
 
+// StorageError is an answer of the blob storage outside 2xx: its HTTP status and, when the body is an S3 error
+// document, its Code and Message.
+type StorageError struct {
+	Operation string
+	Status    int
+	Code      string
+	Message   string
+}
+
+func (e StorageError) Error() string {
+	if e.Code == "" {
+		return fmt.Sprintf("%s: the storage answered %d", e.Operation, e.Status)
+	}
+	return fmt.Sprintf("%s: the storage answered %d %s: %s", e.Operation, e.Status, e.Code, e.Message)
+}
+
 // PutBlob uploads the body to a presigned URL with one PUT. It sends no bearer and no protocol version: the
-// URL carries the permission.
+// URL carries the permission. An answer outside 2xx is a StorageError.
 func PutBlob(ctx context.Context, httpClient *http.Client, url string, body []byte) (err error) {
 	request, err := newUploadRequest(ctx, url, body)
 	if err != nil {
@@ -63,18 +79,19 @@ func checkTransferStatus(operation string, response *http.Response) error {
 	return nil
 }
 
-func describeTransferError(operation string, response *http.Response) error {
+func describeTransferError(operation string, response *http.Response) StorageError {
+	failure := StorageError{Operation: operation, Status: response.StatusCode, Code: "", Message: ""}
 	if response.Body == nil {
-		return fmt.Errorf("%s: the storage answered %d", operation, response.StatusCode)
+		return failure
 	}
-	var storageError struct {
+	var document struct {
 		Code    string `xml:"Code"`
 		Message string `xml:"Message"`
 	}
-	if xml.NewDecoder(io.LimitReader(response.Body, maxErrorBodySize)).Decode(&storageError) != nil || storageError.Code == "" {
-		return fmt.Errorf("%s: the storage answered %d", operation, response.StatusCode)
+	if xml.NewDecoder(io.LimitReader(response.Body, maxErrorBodySize)).Decode(&document) == nil {
+		failure.Code, failure.Message = document.Code, document.Message
 	}
-	return fmt.Errorf("%s: the storage answered %d %s: %s", operation, response.StatusCode, storageError.Code, storageError.Message)
+	return failure
 }
 
 func closeBody(response *http.Response, err *error) {
@@ -84,7 +101,7 @@ func closeBody(response *http.Response, err *error) {
 }
 
 // PutPart uploads one part of a multipart upload to a presigned URL with one PUT. It sends no bearer and no
-// protocol version.
+// protocol version. An answer outside 2xx is a StorageError.
 func PutPart(ctx context.Context, httpClient *http.Client, url string, body []byte) (err error) {
 	request, err := newUploadRequest(ctx, url, body)
 	if err != nil {

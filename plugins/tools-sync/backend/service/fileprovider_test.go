@@ -9,12 +9,13 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/fileprovider"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/clock"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/errorwire"
 )
 
 func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}})
+	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
 	mux := http.NewServeMux()
 	mux.Handle(fileprovider.NewHandler(newFileProvider(r)))
 	web := httptest.NewServer(mux)

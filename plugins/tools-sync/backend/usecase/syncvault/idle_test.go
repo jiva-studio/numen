@@ -59,7 +59,7 @@ func TestSyncVault_APassOverAnUnchangedVaultWritesNothingToTheStore(t *testing.T
 	p.a.WriteNote(source, "Notes/One.md", "one")
 	p.a.Clock.Advance(time.Minute)
 	writes := &writeLog{}
-	p.a.State = hoststore.New(writeSpyHost{Host: p.a.Host, log: writes})
+	p.a.State = hoststore.New(writeSpyHost{Host: p.a.Host, log: writes}).WithServer(p.server.URL)
 	sync(t, p.a, source)
 	sync(t, p.a, source)
 	writes.take()

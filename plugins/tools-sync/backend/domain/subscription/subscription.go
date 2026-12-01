@@ -34,11 +34,22 @@ type State struct {
 	IsTrial    bool
 }
 
-// Plan is a plan the server sells.
+// Period is how often a plan bills.
+type Period int
+
+const (
+	// PeriodMonth is a plan that bills every month.
+	PeriodMonth Period = iota + 1
+	// PeriodYear is a plan that bills every year.
+	PeriodYear
+)
+
+// Plan is a plan the server sells. PriceCents is the price of one Period.
 type Plan struct {
 	ID         string
 	Name       string
 	QuotaBytes uint64
 	PriceCents uint64
 	Currency   string
+	Period     Period
 }

@@ -1,7 +1,10 @@
 {
   "plans": [
-    { "id": "basic", "name": "Basic", "quotaBytes": 10737418240, "priceCents": 500, "currency": "USD" },
-    { "id": "plus", "name": "Plus", "quotaBytes": 107374182400, "priceCents": 1000, "currency": "USD" },
-    { "id": "pro", "name": "Pro", "quotaBytes": 268435456000, "priceCents": 1500, "currency": "USD" }
+    { "id": "basic", "name": "Basic", "quotaBytes": 10737418240, "priceCents": 500, "currency": "USD", "period": "month" },
+    { "id": "basic-yearly", "name": "Basic", "quotaBytes": 10737418240, "priceCents": 4800, "currency": "USD", "period": "year" },
+    { "id": "plus", "name": "Plus", "quotaBytes": 107374182400, "priceCents": 1000, "currency": "USD", "period": "month" },
+    { "id": "plus-yearly", "name": "Plus", "quotaBytes": 107374182400, "priceCents": 9600, "currency": "USD", "period": "year" },
+    { "id": "pro", "name": "Pro", "quotaBytes": 268435456000, "priceCents": 1500, "currency": "USD", "period": "month" },
+    { "id": "pro-yearly", "name": "Pro", "quotaBytes": 268435456000, "priceCents": 14400, "currency": "USD", "period": "year" }
   ]
 }

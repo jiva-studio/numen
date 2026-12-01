@@ -309,11 +309,12 @@ func TestGetSubscription_ReadsUsedBytesAboveTheQuota(t *testing.T) {
 
 func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
 	t.Parallel()
+	month, year := syncv1.BillingPeriod_BILLING_PERIOD_MONTH, syncv1.BillingPeriod_BILLING_PERIOD_YEAR
 	stub, address := serveSubscriptionStub(t, syncprotocol.Version)
 	stub.plans = []*syncv1.Plan{
-		{Id: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD"},
-		{Id: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD"},
-		{Id: "pro", Name: "Pro", QuotaBytes: 250 << 30, PriceCents: 3000, Currency: "USD"},
+		{Id: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: month},
+		{Id: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 4800, Currency: "USD", Period: year},
+		{Id: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", Period: month},
 	}
 
 	got, err := newSubscriptionClient(address).ListPlans(t.Context())
@@ -322,9 +323,9 @@ func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
 	}
 
 	want := []syncprotocol.Plan{
-		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD"},
-		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD"},
-		{ID: "pro", Name: "Pro", QuotaBytes: 250 << 30, PriceCents: 3000, Currency: "USD"},
+		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: month},
+		{ID: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 4800, Currency: "USD", Period: year},
+		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", Period: month},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("plans = %+v, want %+v", got, want)

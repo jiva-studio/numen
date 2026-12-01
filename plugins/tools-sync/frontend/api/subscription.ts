@@ -7,7 +7,7 @@ import { ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
 
 import { REQUIREMENT_UNMET } from './call'
 
-import type { SubscriptionPhase } from '../lib/subscriptionView'
+import type { BillingPeriod, SubscriptionPhase } from '../lib/subscriptionView'
 
 /**
  * The phase is empty when the device has no identity. A time is RFC 3339, and empty when the server sent none.
@@ -33,6 +33,7 @@ export interface PlanResponse {
   readonly quotaBytes: number
   readonly priceCents: number
   readonly currency: string
+  readonly period: BillingPeriod
 }
 
 interface ListPlansResponse {
@@ -69,7 +70,7 @@ interface CreatePortalSessionResponse {
 
 export interface SubscriptionClient {
   getSubscription(): Promise<SubscriptionResponse>
-  /** The plans ascending by quota. */
+  /** The plans ascending by quota and then by period. */
   listPlans(): Promise<readonly PlanResponse[]>
   /** The address of the payment page for the plan with this id. */
   createCheckout(plan: string): Promise<string>

@@ -6,12 +6,13 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/clock"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/errorwire"
 )
 
 func TestVaultProvider_ListsNoVaultsWhileNoServerIsSet(t *testing.T) {
 	t.Parallel()
-	provider := newVaultProvider(newRuntime(parts{clock: clock.System{}}))
+	provider := newVaultProvider(newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)}))
 
 	listed, err := provider.ListRemoteVaults(t.Context())
 	if err != nil {
@@ -24,7 +25,7 @@ func TestVaultProvider_ListsNoVaultsWhileNoServerIsSet(t *testing.T) {
 
 func TestVaultProvider_ConnectKeepsTheProductTextOfTheFailure(t *testing.T) {
 	t.Parallel()
-	provider := newVaultProvider(newRuntime(parts{clock: clock.System{}}))
+	provider := newVaultProvider(newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)}))
 
 	err := provider.ConnectRemoteVault(t.Context(), "ab12", domain.VaultID("v-1"))
 	if err == nil {

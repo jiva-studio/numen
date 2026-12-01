@@ -17,7 +17,6 @@ const (
 	renewBeforeExpiry    = 60 * time.Second
 	shortestRenewal      = 5 * time.Second
 	longestRetry         = 5 * time.Minute
-	idleRetry            = 2 * time.Minute
 	hostCallTimeout      = 30 * time.Second
 )
 
@@ -58,14 +57,13 @@ type Chains interface {
 	AdoptChain(ctx context.Context, chain []byte) error
 }
 
-// Deps are what Keep signs in with. Chains and IsIdle are optional; while IsIdle is true Keep tries again no sooner than every two minutes.
+// Deps are what Keep signs in with. Chains is optional.
 type Deps struct {
 	Identity Identity
 	Server   Server
 	Health   Health
 	Clock    Clock
 	Chains   Chains
-	IsIdle   func() bool
 }
 
 // concern is an item of health the plugin raises, and how long it waits before it tries again.
@@ -151,9 +149,6 @@ func (u *Keep) backOff(wait time.Duration, isFailed bool) time.Duration {
 		wait = min(2*wait, longestRetry)
 	}
 	u.failures++
-	if u.deps.IsIdle != nil && u.deps.IsIdle() {
-		wait = max(wait, idleRetry)
-	}
 	return wait
 }
 

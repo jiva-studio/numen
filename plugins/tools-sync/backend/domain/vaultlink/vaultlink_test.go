@@ -15,7 +15,7 @@ import (
 
 func TestLink_HasTheKeysOfLinkJSON(t *testing.T) {
 	link := vaultlink.Link{
-		RemoteVaultID: "0a0b0c", SealedKey: []byte{1, 2, 3}, CatalogName: "Test", ServerSeq: 7,
+		Server: "https://sync.example.com", RemoteVaultID: "0a0b0c", SealedKey: []byte{1, 2, 3}, CatalogName: "Test", ServerSeq: 7,
 		FeedCursor: vaultlink.FeedCursor{FeedID: "feed-1", Seq: 9},
 	}
 
@@ -28,13 +28,13 @@ func TestLink_HasTheKeysOfLinkJSON(t *testing.T) {
 	if err := json.Unmarshal(raw, &keys); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"remoteVaultId", "sealedKey", "catalogName", "serverSeq", "feedCursor"} {
+	for _, key := range []string{"server", "remoteVaultId", "sealedKey", "catalogName", "serverSeq", "feedCursor"} {
 		if _, ok := keys[key]; !ok {
 			t.Errorf("link.json has no key %q in %s", key, raw)
 		}
 	}
-	if len(keys) != 5 {
-		t.Errorf("link.json has %d keys, want 5: %s", len(keys), raw)
+	if len(keys) != 6 {
+		t.Errorf("link.json has %d keys, want 6: %s", len(keys), raw)
 	}
 	var cursor map[string]any
 	if err := json.Unmarshal(keys["feedCursor"], &cursor); err != nil {
