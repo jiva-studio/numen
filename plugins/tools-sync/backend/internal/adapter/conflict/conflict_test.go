@@ -231,7 +231,7 @@ func TestResolve_NumbersTheCopyOfAFileThatIsNotANoteOnASecondConflictTheSameDay(
 	}
 }
 
-func TestResolve_ReusesTheCopyOfAFileThatHoldsTheSameBytes(t *testing.T) {
+func TestResolve_ReusesTheCopyOfAFileWithTheSameBytes(t *testing.T) {
 	s := newSetup(t)
 	s.root.WriteFile(pdf, "edited here")
 	s.root.WriteFile("Papers/Report (conflict 2026-11-23).pdf", "edited here")
