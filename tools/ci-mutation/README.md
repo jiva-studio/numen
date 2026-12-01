@@ -34,7 +34,7 @@ The Go shards read the build cache their module's own CI saves (`go-build-core-u
 
 ## The issues
 
-Each target has one issue labelled `mutation`, titled `Mutation survivors: <target>`. Every night its body is rewritten with the current survivors and the count of the run before, and a comment names the survivors that are new. The body lists one survivor per line, with the count of the others on that line. The issue closes when no survivor is left and reopens when one comes back. A target with a shard that did not finish keeps its issue unchanged.
+Each target has one issue labelled `mutation`, titled `Mutation survivors: <target>`. Every night its body is rewritten with the current survivors and the count of the run before, and a comment names the survivors that are new. The issue closes when efficacy reaches 85% (or no survivor is left) and reopens when efficacy drops below 85%. A target with a shard that did not finish keeps its issue unchanged.
 
 A survivor is killed by a new or stronger test. For the survivor `budget.go:42 CONDITIONALS_BOUNDARY: a > b → a >= b`, a test calls the function with `a == b` and asserts the result; the pull request is `test(flashcards-studio): ...` and changes `budget_test.go` only.
 
