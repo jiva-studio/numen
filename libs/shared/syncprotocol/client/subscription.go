@@ -72,7 +72,7 @@ func readUnixTime(seconds int64) time.Time {
 	return time.Unix(seconds, 0)
 }
 
-// ListPlans returns the plans the server sells, ascending by quota. A server that sells none is
+// ListPlans returns the plans the server sells, ascending by quota and then by period. A server that sells none is
 // ErrBillingUnavailable.
 func (c *SubscriptionClient) ListPlans(ctx context.Context) ([]syncprotocol.Plan, error) {
 	response, err := c.rpc.ListPlans(ctx, connect.NewRequest(&syncv1.ListPlansRequest{}))
@@ -83,6 +83,7 @@ func (c *SubscriptionClient) ListPlans(ctx context.Context) ([]syncprotocol.Plan
 	for _, plan := range response.Msg.GetPlans() {
 		plans = append(plans, syncprotocol.Plan{
 			ID: plan.GetId(), Name: plan.GetName(), QuotaBytes: plan.GetQuotaBytes(), PriceCents: plan.GetPriceCents(), Currency: plan.GetCurrency(),
+			Period: plan.GetPeriod(),
 		})
 	}
 	return plans, nil

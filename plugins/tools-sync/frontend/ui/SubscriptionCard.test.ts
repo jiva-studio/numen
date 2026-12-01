@@ -11,11 +11,18 @@ const CHECKOUT_URL = 'https://pay.example/checkout/abc'
 const PORTAL_URL = 'https://portal.example/session/1'
 
 const GIB = 2 ** 30
+const createPlans = (id: string, gigabytes: number, monthCents: number, yearCents: number) => {
+  const plan = { name: id, quotaBytes: gigabytes * GIB, currency: 'USD' }
+  return [
+    { ...plan, id, priceCents: monthCents, period: 'month' as const },
+    { ...plan, id: `${id}-yearly`, priceCents: yearCents, period: 'year' as const },
+  ]
+}
 const PLANS = [
-  { id: 'basic', name: 'Basic', quotaBytes: 10 * GIB, priceCents: 500, currency: 'USD' },
-  { id: 'plus', name: 'Plus', quotaBytes: 100 * GIB, priceCents: 1000, currency: 'USD' },
-  { id: 'pro', name: 'Pro', quotaBytes: 250 * GIB, priceCents: 1500, currency: 'USD' },
-] as const
+  ...createPlans('basic', 10, 500, 4800),
+  ...createPlans('plus', 100, 1000, 9600),
+  ...createPlans('pro', 250, 1500, 14400),
+]
 const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.quotaBytes ?? 0
 
 const createResponse = (patch: Partial<SubscriptionResponse> = {}): SubscriptionResponse => ({
@@ -68,8 +75,10 @@ const mountCard = (props: InstanceType<typeof SubscriptionCard>['$props']) => {
 const render = async (
   response: SubscriptionResponse,
   extra: { isPurchaseBlocked?: boolean } = {},
+  selectPlans: (plans: typeof PLANS) => typeof PLANS = (plans) => plans,
 ) => {
   const client = createClient(() => Promise.resolve(response))
+  client.listPlans.mockResolvedValue(selectPlans(PLANS))
   const openExternal = vi.fn<PluginContext['identity']['openExternal']>(() =>
     Promise.resolve(asValue(null)),
   )
@@ -78,10 +87,17 @@ const render = async (
   return { wrapper, client, openExternal }
 }
 
-const findChoose = (wrapper: VueWrapper, name?: string) =>
+const findChoose = (wrapper: VueWrapper, size?: string) =>
   wrapper
     .findAll('button')
-    .find((one) => one.attributes('aria-label')?.startsWith(`Choose ${name ?? ''}`) === true)
+    .find((one) => one.attributes('aria-label')?.startsWith(`Choose ${size ?? ''}`) === true)
+
+const choosePeriod = async (root: ParentNode, text: string) => {
+  Array.from(root.querySelectorAll<HTMLElement>('[role="radio"]'))
+    .find((one) => one.textContent?.trim() === text)
+    ?.click()
+  await flushPromises()
+}
 
 const getChooseNames = (wrapper: VueWrapper): string[] =>
   wrapper
@@ -97,6 +113,14 @@ const getRow = (wrapper: VueWrapper, name: string): string =>
     .findAll('.subscription__row')
     .find((row) => row.find('.subscription__name').text() === name)
     ?.text() ?? ''
+
+const getRowText = (wrapper: VueWrapper, name: string): string =>
+  wrapper
+    .findAll('.subscription__row')
+    .find((row) => row.find('.subscription__name').text() === name)
+    ?.findAll('.subscription__name, .subscription__price, .subscription__billed')
+    .map((part) => part.text().replace(/\s+/g, ' '))
+    .join(' ') ?? ''
 
 const getContent = (wrapper: VueWrapper) => wrapper.get('.subscription__content')
 
@@ -121,11 +145,13 @@ const hasMenuItem = async (wrapper: VueWrapper, text: string) => {
   return isThere
 }
 
+const findChangeDialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
+
 const getPlanItems = () =>
-  Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'))
+  Array.from(findChangeDialog()?.querySelectorAll<HTMLButtonElement>('.subscription__offer') ?? [])
 
 const getPlanName = (item: Element): string => {
-  const name = Array.from(item.querySelector('.menu__text')?.childNodes ?? []).find(
+  const name = Array.from(item.querySelector('.subscription__name')?.childNodes ?? []).find(
     (node) => node.textContent?.trim() !== '',
   )
   return name?.textContent?.trim() ?? ''
@@ -139,10 +165,11 @@ const openPlans = async (wrapper: VueWrapper) => {
   await flushPromises()
 }
 
-const choosePlan = async (wrapper: VueWrapper, name: string) => {
+const choosePlan = async (wrapper: VueWrapper, size: string, period = 'Monthly') => {
   await openPlans(wrapper)
+  await choosePeriod(findChangeDialog() ?? document.body, period)
   getPlanItems()
-    .find((one) => getPlanName(one) === name)
+    .find((one) => getPlanName(one) === size)
     ?.click()
   await flushPromises()
 }
@@ -161,9 +188,9 @@ const answerSwitch = async (text: string) => {
   await flushPromises()
 }
 
-const changePlanTo = async (wrapper: VueWrapper, name: string) => {
-  await choosePlan(wrapper, name)
-  await answerSwitch(`Switch to ${name}`)
+const changePlanTo = async (wrapper: VueWrapper, size: string) => {
+  await choosePlan(wrapper, size)
+  await answerSwitch(`Switch to ${size} monthly`)
 }
 
 describe('SubscriptionCard', () => {
@@ -195,7 +222,7 @@ describe('SubscriptionCard', () => {
   it('shows the plan, the space used as a bar and the end of the paid period as rows', async () => {
     const { wrapper } = await render(ACTIVE_ON_PLUS)
 
-    expect(getRow(wrapper, 'Plan')).toContain('Plus, 100 GB, $10 / month')
+    expect(getRow(wrapper, 'Plan')).toContain('100 GB, $10 / month, billed monthly')
     expect(getRow(wrapper, 'Storage')).toContain('Space used by your synced vaults')
     expect(getRow(wrapper, 'Storage')).toContain('2 GB of 100 GB')
     expect(wrapper.find('.island-card__aside').text()).not.toContain('Change plan')
@@ -299,7 +326,7 @@ describe('SubscriptionCard', () => {
   it('opens the payment page in the browser and waits when the person buys', async () => {
     const { wrapper, client, openExternal } = await render(createResponse({ phase: 'none' }))
 
-    await findChoose(wrapper, 'Plus')?.trigger('click')
+    await findChoose(wrapper, '100 GB')?.trigger('click')
     await flushPromises()
 
     expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus')
@@ -314,7 +341,7 @@ describe('SubscriptionCard', () => {
 
   it('gives the plan rows back and stops waiting when the person cancels', async () => {
     const { wrapper } = await render(createResponse({ phase: 'none' }))
-    await findChoose(wrapper, 'Plus')?.trigger('click')
+    await findChoose(wrapper, '100 GB')?.trigger('click')
     await flushPromises()
 
     await findCancel(wrapper)?.trigger('click')
@@ -325,31 +352,57 @@ describe('SubscriptionCard', () => {
     expect(getChooseNames(wrapper)).toHaveLength(3)
   })
 
-  it('shows each plan as a row to click with the name, the size and the price', async () => {
+  it('shows each monthly plan as a row to click with the size and the price, and no name', async () => {
     const { wrapper } = await render(createResponse({ phase: 'none' }))
 
-    const expected = [
-      ['Basic', '10 GB of synced files', '$5', '/ month'],
-      ['Plus', '100 GB of synced files', '$10', '/ month'],
-      ['Pro', '250 GB of synced files', '$15', '/ month'],
-    ] as const
-    expect(wrapper.findAll('.subscription__row')).toHaveLength(expected.length)
-    expected.forEach(([name, ...parts]) => {
-      parts.forEach((part) => expect(getRow(wrapper, name)).toContain(part))
-    })
+    expect(wrapper.findAll('.subscription__row')).toHaveLength(3)
+    expect(getRowText(wrapper, '10 GB')).toBe('10 GB $5 / month')
+    expect(getRowText(wrapper, '100 GB')).toBe('100 GB $10 / month')
+    expect(getRowText(wrapper, '250 GB')).toBe('250 GB $15 / month')
     expect(getChooseNames(wrapper)).toStrictEqual([
-      'Choose Basic, 10 GB, $5 / month',
-      'Choose Plus, 100 GB, $10 / month',
-      'Choose Pro, 250 GB, $15 / month',
+      'Choose 10 GB, $5 / month',
+      'Choose 100 GB, $10 / month',
+      'Choose 250 GB, $15 / month',
     ])
     expect(wrapper.text()).not.toContain('Choose')
+    expect(wrapper.text()).not.toContain('plus')
+  })
+
+  it('switches the plans to yearly with the price for a month and the price of the year under it', async () => {
+    const { wrapper, client } = await render(createResponse({ phase: 'none' }))
+    const monthly = wrapper.findAll('[role="radio"]').find((one) => one.text() === 'Monthly')
+    expect(monthly?.attributes('aria-checked')).toBe('true')
+    expect(wrapper.get('.subscription__period').text()).toContain('Save 20%')
+
+    await choosePeriod(wrapper.element, 'Yearly')
+
+    expect(getRowText(wrapper, '10 GB')).toBe('10 GB $4 / month billed $48 yearly')
+    expect(getChooseNames(wrapper)).toStrictEqual([
+      'Choose 10 GB, $4 / month, billed $48 yearly',
+      'Choose 100 GB, $8 / month, billed $96 yearly',
+      'Choose 250 GB, $12 / month, billed $144 yearly',
+    ])
+    await findChoose(wrapper, '100 GB')?.trigger('click')
+    await flushPromises()
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus-yearly')
+  })
+
+  it('has no switch and no saving when the server sells one period only', async () => {
+    const { wrapper, client } = await render(createResponse({ phase: 'none' }), {}, (plans) =>
+      plans.filter((plan) => plan.period === 'month'),
+    )
+
+    expect(client.listPlans).toHaveBeenCalledOnce()
+    expect(wrapper.find('[role="radiogroup"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Save')
+    expect(getChooseNames(wrapper)).toHaveLength(3)
   })
 
   it('keeps the plan rows in place under the waiting layer while the payment page is being opened', async () => {
     const { wrapper, client, openExternal } = await render(createResponse({ phase: 'none' }))
     client.createCheckout.mockReturnValue(new Promise<string>(() => undefined))
 
-    await findChoose(wrapper, 'Plus')?.trigger('click')
+    await findChoose(wrapper, '100 GB')?.trigger('click')
     await flushPromises()
 
     expect(getChooseNames(wrapper)).toHaveLength(3)
@@ -383,7 +436,7 @@ describe('SubscriptionCard', () => {
     )
 
     answer = createResponse({ phase: 'none' })
-    await vi.waitFor(() => expect(findChoose(wrapper, 'Plus')).toBeDefined())
+    await vi.waitFor(() => expect(findChoose(wrapper, '100 GB')).toBeDefined())
 
     expect(wrapper.text()).not.toContain('Create an identity')
   })
@@ -419,63 +472,78 @@ describe('SubscriptionCard', () => {
     expect(openSettings).toHaveBeenCalledOnce()
   })
 
-  it('offers every plan to choose with its name when there is no subscription', async () => {
+  it('offers every plan to choose with its size when there is no subscription', async () => {
     const { wrapper } = await render(createResponse({ phase: 'none' }))
 
-    expect(findChoose(wrapper, 'Basic')).toBeDefined()
-    expect(findChoose(wrapper, 'Plus')).toBeDefined()
-    expect(findChoose(wrapper, 'Pro')).toBeDefined()
+    expect(findChoose(wrapper, '10 GB')).toBeDefined()
+    expect(findChoose(wrapper, '100 GB')).toBeDefined()
+    expect(findChoose(wrapper, '250 GB')).toBeDefined()
     expect(await hasMenuItem(wrapper, 'Change plan')).toBe(false)
   })
 
-  it('lists every plan in the menu Change plan with its size and price, the current one checked and not to choose', async () => {
+  it('lists every plan in Change plan with its size and price, the current one marked and not to choose', async () => {
     const { wrapper } = await render(ACTIVE_ON_PLUS)
 
     await openPlans(wrapper)
 
-    expect(getPlanChoices()).toStrictEqual(['Basic', 'Plus', 'Pro'])
+    expect(findChangeDialog()?.querySelector('h2')?.textContent).toBe('Change plan')
+    expect(getPlanChoices()).toStrictEqual(['10 GB', '100 GB', '250 GB'])
     expect(
-      getPlanItems().map((one) => one.querySelector('.menu__detail')?.textContent),
-    ).toStrictEqual(['10 GB, $5 / month', '100 GB, $10 / month', '250 GB, $15 / month'])
-    const current = getPlanItems().filter((one) => one.getAttribute('aria-checked') === 'true')
-    expect(current.map(getPlanName)).toStrictEqual(['Plus'])
+      getPlanItems().map((one) => one.querySelector('.subscription__price')?.textContent?.trim()),
+    ).toStrictEqual(['$5 / month', '$10 / month', '$15 / month'])
+    const current = getPlanItems().filter((one) => one.disabled)
+    expect(current.map(getPlanName)).toStrictEqual(['100 GB'])
     expect(current[0]?.textContent).toContain('Current plan')
-    expect(current[0]?.disabled).toBe(true)
-    expect(current[0]?.querySelector('.menu__icon svg')).not.toBeNull()
-    expect(getPlanItems().filter((one) => one.disabled)).toHaveLength(1)
+  })
+
+  it('offers the same size with the other period and starts on the period of a yearly plan', async () => {
+    const { wrapper } = await render(createResponse({ ...ACTIVE_ON_PLUS, plan: 'plus-yearly' }))
+
+    await openPlans(wrapper)
+
+    expect(getRow(wrapper, 'Plan')).toContain('100 GB, $8 / month, billed yearly')
+    expect(getPlanItems().find((one) => one.disabled)?.textContent).toContain('$96')
+    await choosePeriod(findChangeDialog() ?? document.body, 'Monthly')
+    expect(getPlanItems().filter((one) => one.disabled)).toStrictEqual([])
+    getPlanItems()
+      .find((one) => getPlanName(one) === '100 GB')
+      ?.click()
+    await flushPromises()
+    expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to 100 GB monthly?')
   })
 
   it('asks before it changes the plan, with the plan now, the new plan, the charge and the next payment', async () => {
     const { wrapper, client } = await render(ACTIVE_ON_PLUS)
 
-    await choosePlan(wrapper, 'Pro')
+    await choosePlan(wrapper, '250 GB', 'Yearly')
 
-    expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to Pro?')
+    expect(findChangeDialog()).toBeNull()
+    expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to 250 GB yearly?')
     expect(getSwitchFacts()).toStrictEqual([
-      'Now — Plus, 100 GB, $10 / month',
-      'New plan — Pro, 250 GB, $15 / month',
+      'Now — 100 GB, $10 / month',
+      'New plan — 250 GB, $12 / month, billed $144 yearly',
       'Charged now — The difference for the rest of this period, to the card on file',
-      'Next payment — $15 on December 23, 2026',
+      'Next payment — $144 on December 23, 2026',
     ])
     expect(client.changePlan).not.toHaveBeenCalled()
-    expect(getRow(wrapper, 'Plan')).toContain('Plus,')
+    expect(getRow(wrapper, 'Plan')).toContain('100 GB,')
   })
 
   it('keeps the plan and asks the server nothing when the switch is cancelled', async () => {
     const { wrapper, client } = await render(ACTIVE_ON_PLUS)
-    await choosePlan(wrapper, 'Pro')
+    await choosePlan(wrapper, '250 GB')
 
     await answerSwitch('Cancel')
 
     expect(findSwitchDialog()).toBeNull()
     expect(client.changePlan).not.toHaveBeenCalled()
-    expect(getRow(wrapper, 'Plan')).toContain('Plus,')
+    expect(getRow(wrapper, 'Plan')).toContain('100 GB,')
   })
 
   it('does not ask to switch to the current plan', async () => {
     const { wrapper } = await render(ACTIVE_ON_PLUS)
 
-    await choosePlan(wrapper, 'Plus')
+    await choosePlan(wrapper, '100 GB')
 
     expect(findSwitchDialog()).toBeNull()
   })
@@ -490,11 +558,11 @@ describe('SubscriptionCard', () => {
   it('changes the plan once the switch is confirmed, without opening a browser', async () => {
     const { wrapper, client, openExternal } = await render(ACTIVE_ON_PLUS)
 
-    await changePlanTo(wrapper, 'Pro')
+    await changePlanTo(wrapper, '250 GB')
 
     expect(client.changePlan).toHaveBeenCalledExactlyOnceWith('pro')
     expect(openExternal).not.toHaveBeenCalled()
-    expect(getRow(wrapper, 'Plan')).toContain('Pro, 250 GB, $15 / month')
+    expect(getRow(wrapper, 'Plan')).toContain('250 GB, $15 / month, billed monthly')
     expect(findSwitchDialog()).toBeNull()
     expect(await hasMenuItem(wrapper, 'Change plan')).toBe(true)
   })
@@ -505,7 +573,7 @@ describe('SubscriptionCard', () => {
       Object.assign(new ReportedError('Could not reach the sync server'), { code: 'unavailable' }),
     )
 
-    await changePlanTo(wrapper, 'Pro')
+    await changePlanTo(wrapper, '250 GB')
 
     expect(wrapper.find('[role="alert"]').text()).toContain('Could not reach the sync server')
     expect(getRow(wrapper, 'Plan')).toContain('100 GB, $10 / month')
@@ -519,12 +587,12 @@ describe('SubscriptionCard', () => {
       }),
     )
 
-    await changePlanTo(wrapper, 'Pro')
+    await changePlanTo(wrapper, '250 GB')
 
     expect(wrapper.find('[role="alert"]').text()).toBe(
       'the account has no active subscription to change',
     )
-    expect(getRow(wrapper, 'Plan')).toContain('Plus,')
+    expect(getRow(wrapper, 'Plan')).toContain('100 GB,')
   })
 
   it('shows the used space above the plan, says the cloud is full and offers a larger plan', async () => {
@@ -547,7 +615,7 @@ describe('SubscriptionCard', () => {
       getPlanItems()
         .filter((one) => !one.disabled)
         .map(getPlanName),
-    ).toStrictEqual(['Plus', 'Pro'])
+    ).toStrictEqual(['100 GB', '250 GB'])
   })
 
   it('does not say the cloud is full while there is room', async () => {
@@ -567,8 +635,8 @@ describe('SubscriptionCard', () => {
       }),
     )
 
-    expect(getRow(wrapper, 'Plan')).toContain('Plus, 100 GB, $10 / month')
-    expect(findChoose(wrapper, 'Plus')).toBeDefined()
+    expect(getRow(wrapper, 'Plan')).toContain('100 GB, $10 / month, billed monthly')
+    expect(findChoose(wrapper, '100 GB')).toBeDefined()
     expect(await hasMenuItem(wrapper, 'Change plan')).toBe(false)
   })
 
@@ -603,7 +671,7 @@ describe('SubscriptionCard license key', () => {
     await typeKey(wrapper, 'abcde-fghij')
 
     expect(client.linkSubscription).toHaveBeenCalledExactlyOnceWith('ABCDEFGHIJ')
-    expect(getRow(wrapper, 'Plan')).toContain('Plus,')
+    expect(getRow(wrapper, 'Plan')).toContain('100 GB,')
     expect(wrapper.find('form.subscription__key').exists()).toBe(false)
   })
 

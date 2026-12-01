@@ -5,7 +5,7 @@
  */
 import { computed } from 'vue'
 import { ConfirmDialog } from '@numen/ui'
-import { getOfferLine, type PlanOffer } from '../lib/subscriptionView'
+import { getOfferLine, getOfferName, type PlanOffer } from '../lib/subscriptionView'
 import { WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -25,16 +25,22 @@ const facts = computed(() => [
   { name: words.nowFact, text: props.currentLine },
   { name: words.newPlanFact, text: getOfferLine(props.offer) },
   { name: words.chargedNowFact, text: words.chargedNowText },
-  ...(props.offer.price !== '' && props.renewal !== ''
-    ? [{ name: words.nextPaymentFact, text: words.nextPayment(props.offer.price, props.renewal) }]
+  ...(props.offer.periodPrice !== '' && props.renewal !== ''
+    ? [
+        {
+          name: words.nextPaymentFact,
+          text: words.nextPayment(props.offer.periodPrice, props.renewal),
+        },
+      ]
     : []),
 ])
+const name = computed(() => getOfferName(props.offer))
 </script>
 
 <template>
   <ConfirmDialog
-    :label="words.switchQuestion(offer.name)"
-    :confirm-text="words.switchTo(offer.name)"
+    :label="words.switchQuestion(name)"
+    :confirm-text="words.switchTo(name)"
     :cancel-text="words.cancelSwitch"
     @confirm="emit('confirm')"
     @cancel="emit('cancel')"

@@ -224,10 +224,15 @@ func TestCloud_ListsThePlansOfTheServer(t *testing.T) {
 	}
 
 	for _, plan := range want {
-		if !slices.Contains(got, plan) {
+		if !slices.ContainsFunc(got, func(one syncprotocol.Plan) bool { return isSamePlan(one, plan) }) {
 			t.Errorf("plans = %+v, want the plan %+v among them", got, plan)
 		}
 	}
+}
+
+func isSamePlan(a, b syncprotocol.Plan) bool {
+	a.Period, b.Period = 0, 0
+	return a == b
 }
 
 func TestCloud_SignsInAgainOnceAndReportsAnAccountWithoutASubscriptionOnAPlanChange(t *testing.T) {

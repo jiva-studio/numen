@@ -110,24 +110,23 @@ describe('planAnswers', () => {
 })
 
 describe('the names of the buttons of the card', () => {
-  it('names the row that chooses a plan with the name, the size and the price of the plan', () => {
-    expect(getChoosePattern('Plus').test('Choose Plus, 100 GB, $10 / month')).toBe(true)
-    expect(getChoosePattern('Plus', 100).test('Choose Plus, 100 GB, $10 / month')).toBe(true)
-    expect(getChoosePattern('Plus', 10).test('Choose Plus, 100 GB, $10 / month')).toBe(false)
-    expect(getChoosePattern('Plus').test('Choose Plus Pro, 100 GB')).toBe(false)
+  it('names the row that chooses a plan with the size and the price of the plan', () => {
+    expect(getChoosePattern(100).test('Choose 100 GB, $10 / month')).toBe(true)
+    expect(getChoosePattern(100).test('Choose 100 GB, $8 / month, billed $96 yearly')).toBe(true)
+    expect(getChoosePattern(10).test('Choose 100 GB, $10 / month')).toBe(false)
   })
 })
 
 describe('getPlanLinePattern', () => {
-  it('matches the plan row with the name in front', () => {
-    expect(getPlanLinePattern('Plus', 100).test('Plus, 100 GB, $10 / month')).toBe(true)
-    expect(getPlanLinePattern('Plus', 100).test('Plus, 100 GB')).toBe(true)
+  it('matches the plan row with the size in front', () => {
+    expect(getPlanLinePattern(100).test('100 GB, $10 / month, billed monthly')).toBe(true)
+    expect(getPlanLinePattern(100).test('100 GB')).toBe(true)
   })
 
-  it('does not match another size or the detail of a plan to choose', () => {
-    expect(getPlanLinePattern('Plus', 100).test('10 GB, $5 / month')).toBe(false)
-    expect(getPlanLinePattern('Plus', 100).test('100 GB, $10 / month')).toBe(false)
-    expect(getPlanLinePattern('Plus', 100).test('100 GB of synced files')).toBe(false)
+  it('does not match another size or the name of a row to choose', () => {
+    expect(getPlanLinePattern(100).test('10 GB, $5 / month, billed monthly')).toBe(false)
+    expect(getPlanLinePattern(10).test('100 GB, $10 / month, billed monthly')).toBe(false)
+    expect(getPlanLinePattern(100).test('Choose 100 GB, $10 / month')).toBe(false)
   })
 })
 
@@ -237,14 +236,13 @@ describe('readKitSheets', () => {
 })
 
 describe('getPlanItemPattern', () => {
-  it('matches the item of the plan with or without its size and price', () => {
-    expect(getPlanItemPattern('Pro').test('Pro')).toBe(true)
-    expect(getPlanItemPattern('Pro').test('Pro 250 GB, $15 / month')).toBe(true)
-    expect(getPlanItemPattern('Pro').test('Pro250 GB, $15 / month')).toBe(true)
+  it('matches the row of a plan to choose and the row of the current plan by the size', () => {
+    expect(getPlanItemPattern(250).test('Choose 250 GB, $15 / month')).toBe(true)
+    expect(getPlanItemPattern(250).test('250 GB Current plan $15 / month')).toBe(true)
   })
 
-  it('does not match a plan whose name only starts with the name', () => {
-    expect(getPlanItemPattern('Pro').test('Professional 1 TB')).toBe(false)
-    expect(getPlanItemPattern('Plus').test('Pro 250 GB')).toBe(false)
+  it('does not match a size that only starts with the size', () => {
+    expect(getPlanItemPattern(10).test('Choose 100 GB, $10 / month')).toBe(false)
+    expect(getPlanItemPattern(10).test('100 GB Current plan')).toBe(false)
   })
 })

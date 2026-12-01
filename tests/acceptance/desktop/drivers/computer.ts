@@ -356,9 +356,9 @@ export class ComputerDriver {
     await this.getVaults(computer).expectConnected(vault)
   }
 
-  async expectPlan(computer: ComputerName, name: string, gigabytes: number): Promise<void> {
+  async expectPlan(computer: ComputerName, gigabytes: number): Promise<void> {
     const subscription = computer === 'first' ? this.owner.subscription : this.requireSecond().subscription
-    await subscription.expectPlan(name, gigabytes)
+    await subscription.expectPlan(gigabytes)
   }
 
   async expectActive(computer: ComputerName): Promise<void> {
