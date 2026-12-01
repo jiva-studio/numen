@@ -133,11 +133,8 @@ func TestAResultThatIsNotAMessageIsAnError(t *testing.T) {
 			t.Errorf("%s: no error", name)
 			continue
 		}
-		if multi, ok := errors.AsType[interface {
-			error
-			Unwrap() []error
-		}](err); !ok || len(multi.Unwrap()) != 2 {
-			t.Errorf("%s: expected dual-wrapped error, got %v", name, err)
+		if !errors.Is(err, proto.Error) {
+			t.Errorf("%s: error does not wrap proto.Error: %v", name, err)
 		}
 	}
 }
@@ -147,7 +144,7 @@ func TestATextThatIsNotUTF8CannotBeSent(t *testing.T) {
 	if err == nil {
 		t.Fatal("no error for a document that is not UTF-8")
 	}
-	if errors.Unwrap(err) == nil {
-		t.Error("error does not wrap the marshal error")
+	if !errors.Is(err, proto.Error) {
+		t.Errorf("error does not wrap proto.Error: %v", err)
 	}
 }
