@@ -211,7 +211,7 @@ func (d *Delivery) sendConfigure(ctx context.Context, snapshot Snapshot) (bool, 
 
 func getConfigureFailureText(err error) string {
 	if connect.CodeOf(err) == connect.CodeDeadlineExceeded {
-		return "timed out"
+		return fmt.Sprintf("did not take its settings within %d seconds", int(ConfigureTimeout.Seconds()))
 	}
 	if connectErr, isConnect := errors.AsType[*connect.Error](err); isConnect && connectErr.Message() != "" {
 		return connectErr.Message()

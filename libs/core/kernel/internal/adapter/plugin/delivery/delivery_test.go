@@ -18,3 +18,11 @@ func TestOnlyAnEndedContextOrATimeoutIsAFailureOfTheCaller(t *testing.T) {
 		t.Error("an answer of the plugin is a failure of the caller")
 	}
 }
+
+func TestConfigureTimeoutTextSaysWhatDidNotHappenAndHowLongTheCoreWaited(t *testing.T) {
+	got := getConfigureFailureText(connect.NewError(connect.CodeDeadlineExceeded, errors.New("late")))
+	want := "did not take its settings within 3 seconds"
+	if got != want {
+		t.Errorf("text = %q, want %q", got, want)
+	}
+}
