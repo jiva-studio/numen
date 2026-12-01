@@ -337,7 +337,7 @@ describe('VaultsView cloud row menu', () => {
     await flushPromises()
   }
 
-  it('offers Sync to this device next to Delete cloud copy and hands the cloud vault over', async () => {
+  it('lists Sync to this device before Delete cloud copy and passes the remote id', async () => {
     const getVault = vi.fn<(remoteId: string) => void>()
     const client = createClient({ vaults: [] })
     const wrapper = mount(VaultsView, {

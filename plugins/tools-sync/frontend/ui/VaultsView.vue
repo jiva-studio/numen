@@ -7,7 +7,7 @@ import { computed, onMounted, onUnmounted } from 'vue'
 import { Cloud, TriangleAlert } from '@lucide/vue'
 import { Button, getCurrentDate, IslandCard, type MenuItem } from '@numen/ui'
 import type { VaultsClient } from '../api/vaults'
-import { getErrorMessage, useVaults, type VaultRow } from '../model/vaults'
+import { getErrorMessage, useVaults, type VaultRow as CloudRow } from '../model/vaults'
 import { WORDS as words } from '../words'
 import DeleteCloudCopyDialog from './DeleteCloudCopyDialog.vue'
 import EndSyncDialog from './EndSyncDialog.vue'
@@ -64,7 +64,7 @@ function onResolve(vaultId: string, choice: 'remove' | 'keep'): void {
   resolveDeletions(vaultId, choice).catch(report)
 }
 
-function onChooseCloud(row: VaultRow, itemId: string): void {
+function onChooseCloud(row: CloudRow, itemId: string): void {
   if (itemId === 'sync') props.getVault?.(row.remoteId)
   else askDelete(row)
 }
