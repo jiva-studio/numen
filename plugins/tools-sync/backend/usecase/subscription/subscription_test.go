@@ -27,6 +27,8 @@ func (s server) GetSubscription(context.Context) (syncprotocol.Subscription, err
 
 func (s server) CreateCheckout(context.Context, string) (string, error) { return s.checkout, s.err }
 
+func (s server) CreatePortalSession(context.Context) (string, error) { return "", s.err }
+
 func (s server) ListPlans(context.Context) ([]syncprotocol.Plan, error) { return s.plans, s.err }
 
 func (s server) LinkSubscription(context.Context, string) (syncprotocol.Subscription, error) {
@@ -85,7 +87,7 @@ func TestReadSubscription_ReturnsTheErrorOfTheServer(t *testing.T) {
 }
 
 func TestCreateCheckout_ReturnsTheAddressOfThePaymentPage(t *testing.T) {
-	got, err := subscription.NewCreateCheckout(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{checkout: "https://pay.example/checkout/abc"})}).Execute(t.Context(), "plus")
+	got, err := subscription.NewCreateCheckout(subscription.ShopDeps{Shop: server{checkout: "https://pay.example/checkout/abc"}}).Execute(t.Context(), "plus")
 
 	if err != nil || got != "https://pay.example/checkout/abc" {
 		t.Errorf("url = %q, error = %v, want the address of the server", got, err)
@@ -94,7 +96,7 @@ func TestCreateCheckout_ReturnsTheAddressOfThePaymentPage(t *testing.T) {
 
 func TestCreateCheckout_ReturnsAlreadySubscribedAndBillingUnavailableAsTheServerSentThem(t *testing.T) {
 	for _, want := range []error{syncprotocol.ErrAlreadySubscribed, syncprotocol.ErrBillingUnavailable} {
-		_, err := subscription.NewCreateCheckout(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: want})}).Execute(t.Context(), "plus")
+		_, err := subscription.NewCreateCheckout(subscription.ShopDeps{Shop: server{err: want}}).Execute(t.Context(), "plus")
 
 		if !errors.Is(err, want) {
 			t.Errorf("error = %v, want %v", err, want)
@@ -255,9 +257,12 @@ func TestReadSubscription_ReturnsTheRoleAndTheActionsTheServerSent(t *testing.T)
 			wantRole:    domain.RoleMember,
 			wantActions: []domain.Action{domain.ActionUnlink},
 		},
-		"nothing sent":       {role: syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED, actions: nil, wantRole: domain.RoleNone, wantActions: nil},
-		"unknown role":       {role: syncv1.SubscriptionRole(99), actions: nil, wantRole: domain.RoleNone, wantActions: nil},
-		"unspecified action": {role: syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER, actions: []syncv1.SubscriptionAction{syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNSPECIFIED}, wantRole: domain.RoleOwner, wantActions: nil},
+		"nothing sent": {role: syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED, actions: nil, wantRole: domain.RoleNone, wantActions: nil},
+		"unknown role": {role: syncv1.SubscriptionRole(99), actions: nil, wantRole: domain.RoleNone, wantActions: nil},
+		"unspecified action": {
+			role: syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER, actions: []syncv1.SubscriptionAction{syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNSPECIFIED},
+			wantRole: domain.RoleOwner, wantActions: nil,
+		},
 		"unknown action kept out": {
 			role:        syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER,
 			actions:     []syncv1.SubscriptionAction{syncv1.SubscriptionAction(99), syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_CHANGE_PLAN},

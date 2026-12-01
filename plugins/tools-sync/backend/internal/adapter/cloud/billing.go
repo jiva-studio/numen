@@ -13,7 +13,6 @@ import (
 type subscriptionClient interface {
 	GetSubscription(ctx context.Context) (syncprotocol.Subscription, error)
 	ListPlans(ctx context.Context) ([]syncprotocol.Plan, error)
-	CreateCheckout(ctx context.Context, plan string) (string, error)
 	ChangePlan(ctx context.Context, plan string) (syncprotocol.Subscription, error)
 	LinkSubscription(ctx context.Context, licenseKey string) (syncprotocol.Subscription, error)
 	UnlinkSubscription(ctx context.Context) (syncprotocol.Subscription, error)
@@ -63,11 +62,6 @@ func getPeriod(wire syncprotocol.BillingPeriod) (domain.Period, error) {
 	return 0, fmt.Errorf("the sync server sent the billing period %v that this version does not know", wire)
 }
 
-func (b *SubscriptionAccess) CreateCheckout(ctx context.Context, plan string) (string, error) {
-	address, err := b.client.CreateCheckout(ctx, plan)
-	return address, err
-}
-
 func (b *SubscriptionAccess) ChangePlan(ctx context.Context, plan string) (domain.State, error) {
 	read, err := b.client.ChangePlan(ctx, plan)
 	if err != nil {
@@ -98,7 +92,6 @@ func getRole(wire syncv1.SubscriptionRole) domain.Role {
 	return domain.RoleNone
 }
 
-// getActions drops an action this version does not know: the account is then offered less, never more than the server allowed.
 func getActions(wire []syncv1.SubscriptionAction) []domain.Action {
 	var actions []domain.Action
 	for _, one := range wire {

@@ -170,7 +170,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     if (
       account.status.value !== 'ready' ||
       isUnlinking.value ||
-      !account.actions.value.includes('unlink')
+      account.billing.value.actions?.includes('unlink') !== true
     )
       return
     const address = server.value

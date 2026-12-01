@@ -102,7 +102,7 @@ func TestUnlinkSubscriptionReadsTheRemainingRoleAndActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Role != stub.state.Role || !slices.Equal(got.Actions, stub.state.Actions) {
-		t.Errorf("role and actions = %v %v, want %v %v", got.Role, got.Actions, stub.state.Role, stub.state.Actions)
+	if got.Role != stub.state.GetRole() || !slices.Equal(got.Actions, stub.state.GetActions()) {
+		t.Errorf("role and actions = %v %v, want %v %v", got.Role, got.Actions, stub.state.GetRole(), stub.state.GetActions())
 	}
 }

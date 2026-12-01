@@ -117,7 +117,7 @@ func (s *Subscription) CreateCheckout(ctx context.Context, request api.CreateChe
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
 		return api.CreateCheckoutResponse{CheckoutURL: ""}, err
 	}
-	address, err := usecase.NewCreateCheckout(usecase.Deps{Subscriptions: s.subscriptions}).Execute(ctx, request.Plan)
+	address, err := usecase.NewCreateCheckout(usecase.ShopDeps{Shop: s.shop}).Execute(ctx, request.Plan)
 	return api.CreateCheckoutResponse{CheckoutURL: address}, err
 }
 

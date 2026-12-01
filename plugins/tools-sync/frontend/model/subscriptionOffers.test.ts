@@ -16,7 +16,7 @@ const PLUS_YEARLY = { ...PLUS, id: 'plus-yearly', priceCents: 9600, period: 'yea
 describe('useSubscriptionOffers', () => {
   it('offers plan changes when ready with the server action', () => {
     const account = createAccount()
-    account.actions.value = ['changePlan']
+    account.billing.value = { actions: ['changePlan'] }
     account.plans.value = [PLUS, PLUS_YEARLY]
     account.phase.value = 'active'
     account.status.value = 'unreachable'
@@ -33,7 +33,7 @@ describe('useSubscriptionOffers', () => {
 
   it('finds the current plan by its id among the plans of both periods', () => {
     const account = createAccount()
-    account.actions.value = ['changePlan']
+    account.billing.value = { actions: ['changePlan'] }
     account.plans.value = [PLUS, PLUS_YEARLY]
     account.phase.value = 'active'
     account.status.value = 'ready'
@@ -50,18 +50,18 @@ describe('useSubscriptionOffers', () => {
 
     account.status.value = 'unreachable'
     account.phase.value = 'active'
-    expect(offers.canManage.value).toBe(false)
+    expect(offers.actions.canManage.value).toBe(false)
 
     account.status.value = 'ready'
     account.phase.value = ''
-    expect(offers.canManage.value).toBe(false)
+    expect(offers.actions.canManage.value).toBe(false)
 
     account.phase.value = 'none'
-    expect(offers.canManage.value).toBe(false)
+    expect(offers.actions.canManage.value).toBe(false)
 
-    account.actions.value = ['openBillingPortal']
-    expect(offers.canManage.value).toBe(true)
+    account.billing.value = { actions: ['openBillingPortal'] }
+    expect(offers.actions.canManage.value).toBe(true)
     account.status.value = 'unreachable'
-    expect(offers.canManage.value).toBe(false)
+    expect(offers.actions.canManage.value).toBe(false)
   })
 })

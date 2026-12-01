@@ -26,15 +26,15 @@ func (u *ReadSubscription) Execute(ctx context.Context) (domain.State, error) {
 }
 
 // CreateCheckout asks the server for a payment page.
-type CreateCheckout struct{ deps Deps }
+type CreateCheckout struct{ deps ShopDeps }
 
 // NewCreateCheckout returns the use case over the dependencies.
-func NewCreateCheckout(deps Deps) *CreateCheckout { return &CreateCheckout{deps: deps} }
+func NewCreateCheckout(deps ShopDeps) *CreateCheckout { return &CreateCheckout{deps: deps} }
 
 // Execute returns the address of the payment page for the plan. An account with an active subscription gets
 // domain.ErrAlreadySubscribed.
 func (u *CreateCheckout) Execute(ctx context.Context, plan string) (string, error) {
-	return u.deps.Subscriptions.CreateCheckout(ctx, plan)
+	return u.deps.Shop.CreateCheckout(ctx, plan)
 }
 
 // ListPlans asks the server for the plans it sells.
@@ -60,7 +60,7 @@ func (u *ChangePlan) Execute(ctx context.Context, plan string) (domain.State, er
 	return u.deps.Subscriptions.ChangePlan(ctx, plan)
 }
 
-// ShopDeps are what the use case of the portal needs.
+// ShopDeps supply the checkout and portal operations.
 type ShopDeps struct {
 	Shop ports.Shop
 }

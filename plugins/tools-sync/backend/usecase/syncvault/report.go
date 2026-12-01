@@ -132,7 +132,10 @@ func (r reporter) getRefusedText(ctx context.Context) string {
 			return text
 		}
 	}
-	return domain.GetWarningText(domain.State{Phase: domain.PhaseNone, PeriodEnd: time.Time{}, WritesEnd: time.Time{}, DeleteAt: time.Time{}, PlanID: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false, Role: domain.RoleNone, Actions: nil})
+	return domain.GetWarningText(domain.State{
+		Phase: domain.PhaseNone, PeriodEnd: time.Time{}, WritesEnd: time.Time{}, DeleteAt: time.Time{},
+		PlanID: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false, Role: domain.RoleNone, Actions: nil,
+	})
 }
 
 func (r reporter) clearRestore(ctx context.Context, id hostdomain.VaultID) error {

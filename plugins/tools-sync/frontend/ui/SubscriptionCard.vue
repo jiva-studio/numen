@@ -27,32 +27,14 @@ import './settings.css'
 const props = defineProps<SubscriptionCardProps>()
 
 /* --------------------------------- State ---------------------------------- */
-const { session, payment, offers, summary, accountData, start } = useSubscription({
-  openExternal: props.openExternal,
-  client: props.client,
-  accountClient: props.accountClient,
-  saveFile: props.saveFile,
-  isPurchaseBlocked: props.isPurchaseBlocked,
-  now: props.now,
-  settings: props.settings,
-  refreshMs: props.refreshMs,
-})
+const { session, payment, offers, summary, accountData, start } = useSubscription(props)
 const { problem, plansProblem } = session
 const { change, manage, unlink, openPage } = session.actions
-const { status } = session.account
+const { status, billing } = session.account
 const { waiting, starting, startPurchase, cancel } = payment
-const {
-  buyOffers,
-  canLinkKey,
-  changeOffers,
-  currentOffer,
-  canManage,
-  canUnlink,
-  canChange,
-  saving,
-} = offers
+const { buyOffers, canLinkKey, changeOffers, currentOffer, saving } = offers
+const { canManage, canUnlink, canChange } = offers.actions
 const { view, planLine, usage, usedPercent, isFull, validity } = summary
-const { role } = session.account
 const { typed: typedKey, problem: keyProblem, isLinking, submit: submitKey } = session.key
 
 const legal = computed(() => props.legal ?? [])
@@ -168,11 +150,11 @@ function onFailure(failure: unknown): void {
           :can-manage="canManage"
           :can-change="canChange"
           :can-unlink="canUnlink"
-          @unlink="onUnlink"
           :legal="legal"
           :is-exporting="accountData?.state.isExporting.value === true"
           @change-plan="isChoosingChange = true"
           @manage="onManage"
+          @unlink="onUnlink"
           @open-legal="onOpenLegal"
           @export="onExport"
           @delete="onAskDelete"
@@ -192,7 +174,7 @@ function onFailure(failure: unknown): void {
         :text="view.text"
       />
       <p v-else-if="view.text !== ''" class="subscription__text">{{ view.text }}</p>
-      <p v-if="status === 'ready' && role === 'member'" class="subscription__text">
+      <p v-if="status === 'ready' && billing.role === 'member'" class="subscription__text">
         {{ words.paidByBuyer }}
       </p>
       <div v-if="planLine !== ''" class="subscription__row">
@@ -285,7 +267,7 @@ function onFailure(failure: unknown): void {
     </p>
     <DeleteCloudDataDialog
       v-if="isConfirmingDelete"
-      :role="role"
+      :role="billing.role"
       @confirm="onConfirmDelete"
       @cancel="onCancelDelete"
     />
