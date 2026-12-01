@@ -319,7 +319,7 @@ export function findSuppressions(sources) {
     const comments = getComments(file, text);
     for (const { line, value } of comments) {
       const match = SUPPRESSION_COMMENT.exec(value);
-      if (match && file.endsWith(".go") && value.trim() === CONTENT_MD5_REASON) contentMD5.push({ file, line, symbol: match[1] });
+      if (match && file.endsWith(".go") && value.replace(/^\/\/\s*/, "").trim() === CONTENT_MD5_REASON) contentMD5.push({ file, line, symbol: match[1] });
       else if (match) found.push({ file, line, symbol: match[1] });
     }
     found.push(...findMarkersWithoutIssue(file, comments));
