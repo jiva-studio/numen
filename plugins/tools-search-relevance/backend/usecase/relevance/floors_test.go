@@ -754,7 +754,7 @@ func (s *unfoundRecordStore) Write(_ context.Context, record relevance.Record) e
 func TestEnsureIgnoresRecordWhenNotFound(t *testing.T) {
 	search, vault := newHost(0.4)
 	fill(search, vault, 25, sampledChunksOf(60, 3))
-	records := &unfoundRecordStore{record: relevance.Record{Recipe: modelRecipe, IsManual: true, ManualFloor: 0.9}}
+	records := &unfoundRecordStore{record: relevance.Record{Recipe: modelRecipe, Calibration: &relevance.Calibration{Floor: 0.9}}}
 	floors := relevance.New(relevance.Host{
 		Search:   searchOf(search),
 		GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) },
