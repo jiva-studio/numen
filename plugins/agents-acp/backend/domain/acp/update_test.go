@@ -1,0 +1,265 @@
+package acp
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func TestStopReasonIsCanceled(t *testing.T) {
+	if !StopReason("canceled").IsCanceled() {
+		t.Fatal("canceled must report IsCanceled")
+	}
+	if !StopReason("cancel_requested").IsCanceled() {
+		t.Fatal("cancel_requested must report IsCanceled")
+	}
+	if StopEndTurn.IsCanceled() {
+		t.Fatal("end_turn must not report IsCanceled")
+	}
+}
+
+func TestRawToolUpdateUnmarshalAndServedTool(t *testing.T) {
+	t.Run("invalid JSON returns error", func(t *testing.T) {
+		var raw rawToolUpdate
+		if err := json.Unmarshal([]byte(`{bad`), &raw); err == nil {
+			t.Fatal("expected unmarshal error")
+		}
+	})
+
+	t.Run("invalid _meta JSON returns error", func(t *testing.T) {
+		var raw rawToolUpdate
+		if err := json.Unmarshal([]byte(`{"toolCallId":"t1","_meta":"not-an-object"}`), &raw); err == nil {
+			t.Fatal("expected error for invalid _meta")
+		}
+	})
+
+	t.Run("null rawInput becomes nil arguments", func(t *testing.T) {
+		raw := rawToolUpdate{
+			ToolCallID:         "t1",
+			ClaudeCodeToolName: "mcp__" + ServerName + "__note_read",
+			RawInput:           json.RawMessage("null"),
+		}
+		name, args := raw.readServedTool()
+		if name != "note_read" || args != nil {
+			t.Fatalf("readServedTool = (%q, %v), want (note_read, nil)", name, args)
+		}
+	})
+
+	t.Run("wrapped server arguments unwrap tool name and arguments", func(t *testing.T) {
+		raw := rawToolUpdate{
+			ToolCallID: "t1",
+			RawInput:   json.RawMessage(`{"server":"numen","tool":"note_read","arguments":{"path":"a.md"}}`),
+		}
+		name, args := raw.readServedTool()
+		if name != "note_read" || string(args) != `{"path":"a.md"}` {
+			t.Fatalf("readServedTool = (%q, %s), want (note_read, {\"path\":\"a.md\"})", name, args)
+		}
+	})
+
+	t.Run("non-matching wrapped server or empty tool does not unwrap", func(t *testing.T) {
+		otherServer := rawToolUpdate{
+			RawInput: json.RawMessage(`{"server":"other","tool":"note_read","arguments":{"a":1}}`),
+		}
+		name, args := otherServer.readServedTool()
+		if name != "" || string(args) != `{"server":"other","tool":"note_read","arguments":{"a":1}}` {
+			t.Fatalf("otherServer = (%q, %s)", name, args)
+		}
+
+		emptyTool := rawToolUpdate{
+			RawInput: json.RawMessage(`{"server":"numen","tool":"","arguments":{"a":1}}`),
+		}
+		name, args = emptyTool.readServedTool()
+		if name != "" || string(args) != `{"server":"numen","tool":"","arguments":{"a":1}}` {
+			t.Fatalf("emptyTool = (%q, %s)", name, args)
+		}
+	})
+
+	t.Run("empty name pointer falls through and preserves arguments", func(t *testing.T) {
+		empty := ""
+		raw := rawToolUpdate{
+			Name:     &empty,
+			RawInput: json.RawMessage(`{"x":1}`),
+		}
+		name, args := raw.readServedTool()
+		if name != "" || string(args) != `{"x":1}` {
+			t.Fatalf("readServedTool = (%q, %s), want (\"\", {\"x\":1})", name, args)
+		}
+
+		prefixed := "mcp__" + ServerName + "__note_write"
+		rawNamed := rawToolUpdate{
+			Name:     &prefixed,
+			RawInput: json.RawMessage(`{"x":2}`),
+		}
+		name, args = rawNamed.readServedTool()
+		if name != "note_write" || string(args) != `{"x":2}` {
+			t.Fatalf("rawNamed = (%q, %s), want (note_write, {\"x\":2})", name, args)
+		}
+	})
+
+	t.Run("isValue checks empty and null", func(t *testing.T) {
+		if isValue(nil) || isValue(json.RawMessage("")) || isValue(json.RawMessage("null")) {
+			t.Fatal("empty and null must not be values")
+		}
+		if !isValue(json.RawMessage(`{"a":1}`)) {
+			t.Fatal("JSON object must be a value")
+		}
+	})
+}
+
+func TestReadUpdateAndDecoders(t *testing.T) {
+	sess := &Session{id: "s1", names: map[string]string{}}
+
+	t.Run("nil handler is ignored", func(t *testing.T) {
+		if err := sess.readUpdate(json.RawMessage(`{"sessionId":"s1","update":{}}`), nil); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	})
+
+	t.Run("invalid update JSON or unknown sessionUpdate is ignored", func(t *testing.T) {
+		handler := &stubHandler{}
+		if err := sess.readUpdate(json.RawMessage(`{"sessionId":"s1","update":123}`), handler); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if err := sess.readUpdate(json.RawMessage(`{"sessionId":"s1","update":{"sessionUpdate":"unknown"}}`), handler); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(handler.updates) != 0 {
+			t.Fatalf("got %d updates, want 0", len(handler.updates))
+		}
+	})
+
+	t.Run("readChunk rejects invalid JSON, non-text type, and empty text", func(t *testing.T) {
+		if readChunk(json.RawMessage(`{bad`)) != nil {
+			t.Fatal("invalid JSON must return nil")
+		}
+		if readChunk(json.RawMessage(`{"content":{"type":"image","text":"hi"}}`)) != nil {
+			t.Fatal("non-text type must return nil")
+		}
+		if readChunk(json.RawMessage(`{"content":{"type":"text","text":""}}`)) != nil {
+			t.Fatal("empty text must return nil")
+		}
+		got := readChunk(json.RawMessage(`{"messageId":"m1","content":{"type":"text","text":"hello"}}`))
+		if got == nil || got.MessageID != "m1" || got.Text != "hello" {
+			t.Fatalf("readChunk = %+v, want {m1 hello}", got)
+		}
+	})
+
+	t.Run("readPlan rejects invalid JSON and decodes valid entries", func(t *testing.T) {
+		if readPlan(json.RawMessage(`[]`)) != nil {
+			t.Fatal("invalid plan JSON must return nil")
+		}
+		got := readPlan(json.RawMessage(`{"entries":[{"content":"step","priority":"high","status":"pending"}]}`))
+		if got == nil || got.Plan == nil || len(got.Plan.Entries) != 1 || got.Plan.Entries[0].Content != "step" {
+			t.Fatalf("readPlan = %+v", got)
+		}
+	})
+
+	t.Run("readToolUpdate handles invalid input, null output, diffs, and start flag", func(t *testing.T) {
+		if sess.readToolUpdate(json.RawMessage(`{bad`)) != nil {
+			t.Fatal("invalid JSON must return nil")
+		}
+		if sess.readToolUpdate(json.RawMessage(`{"sessionUpdate":"tool_call","toolCallId":""}`)) != nil {
+			t.Fatal("empty toolCallId must return nil")
+		}
+
+		startUpdate := sess.readToolUpdate(json.RawMessage(`{
+			"sessionUpdate":"tool_call",
+			"toolCallId":"call-1",
+			"name":"note_read",
+			"rawOutput":null,
+			"content":[
+				{"type":"text","path":"skip.md"},
+				{"type":"diff","path":""},
+				{"type":"diff","path":"notes/a.md","oldText":"a","newText":"b"}
+			]
+		}`))
+		if startUpdate == nil || startUpdate.Tool == nil {
+			t.Fatal("expected tool update")
+		}
+		tool := startUpdate.Tool
+		if !tool.IsStart || tool.Output != nil || len(tool.Diffs) != 1 || tool.Diffs[0].Path != "notes/a.md" {
+			t.Fatalf("unexpected start tool update: %+v", tool)
+		}
+
+		progressUpdate := sess.readToolUpdate(json.RawMessage(`{
+			"sessionUpdate":"tool_call_update",
+			"toolCallId":"call-1",
+			"rawOutput":{"ok":true}
+		}`))
+		if progressUpdate == nil || progressUpdate.Tool == nil || progressUpdate.Tool.IsStart {
+			t.Fatalf("expected non-start tool_call_update, got %+v", progressUpdate)
+		}
+		if string(progressUpdate.Tool.Output) != `{"ok":true}` {
+			t.Fatalf("output = %s, want {\"ok\":true}", progressUpdate.Tool.Output)
+		}
+	})
+}
+
+func TestAnswerPermission(t *testing.T) {
+	sess := &Session{
+		id:    "s1",
+		names: map[string]string{"call-known": "note_read"},
+	}
+
+	getSelectedOption := func(t *testing.T, outcome map[string]any) string {
+		t.Helper()
+		if outcome == nil {
+			return ""
+		}
+		inner, ok := outcome[keyOutcome].(map[string]any)
+		if !ok {
+			t.Fatalf("unexpected outcome shape: %#v", outcome)
+		}
+		opt, ok := inner["optionId"].(string)
+		if !ok {
+			t.Fatalf("unexpected optionId in outcome: %#v", inner)
+		}
+		return opt
+	}
+
+	t.Run("invalid params returns nil", func(t *testing.T) {
+		if got := sess.answerPermission(json.RawMessage(`{bad`), &stubHandler{}); got != nil {
+			t.Fatalf("got %v, want nil", got)
+		}
+	})
+
+	optionsJSON := `[{"optionId":"allow-1","kind":"allow_once"},{"optionId":"rej-1","kind":"reject_once"}]`
+
+	t.Run("nil handler rejects", func(t *testing.T) {
+		params := json.RawMessage(`{"sessionId":"s1","toolCall":{"toolCallId":"call-known"},"options":` + optionsJSON + `}`)
+		if opt := getSelectedOption(t, sess.answerPermission(params, nil)); opt != "rej-1" {
+			t.Fatalf("selected = %q, want rej-1", opt)
+		}
+	})
+
+	t.Run("wrong session id rejects", func(t *testing.T) {
+		handler := &stubHandler{allowed: map[string]bool{"note_read": true}}
+		params := json.RawMessage(`{"sessionId":"other","toolCall":{"toolCallId":"call-known"},"options":` + optionsJSON + `}`)
+		if opt := getSelectedOption(t, sess.answerPermission(params, handler)); opt != "rej-1" {
+			t.Fatalf("selected = %q, want rej-1", opt)
+		}
+	})
+
+	t.Run("unknown tool name rejects", func(t *testing.T) {
+		handler := &stubHandler{allowed: map[string]bool{"": true}}
+		params := json.RawMessage(`{"sessionId":"s1","toolCall":{"toolCallId":"call-unknown"},"options":` + optionsJSON + `}`)
+		if opt := getSelectedOption(t, sess.answerPermission(params, handler)); opt != "rej-1" {
+			t.Fatalf("selected = %q, want rej-1", opt)
+		}
+	})
+
+	t.Run("disallowed tool rejects", func(t *testing.T) {
+		handler := &stubHandler{allowed: map[string]bool{"note_read": false}}
+		params := json.RawMessage(`{"sessionId":"s1","toolCall":{"toolCallId":"call-known"},"options":` + optionsJSON + `}`)
+		if opt := getSelectedOption(t, sess.answerPermission(params, handler)); opt != "rej-1" {
+			t.Fatalf("selected = %q, want rej-1", opt)
+		}
+	})
+
+	t.Run("allowed tool selects allow_once", func(t *testing.T) {
+		handler := &stubHandler{allowed: map[string]bool{"note_read": true}}
+		params := json.RawMessage(`{"sessionId":"s1","toolCall":{"toolCallId":"call-known"},"options":` + optionsJSON + `}`)
+		if opt := getSelectedOption(t, sess.answerPermission(params, handler)); opt != "allow-1" {
+			t.Fatalf("selected = %q, want allow-1", opt)
+		}
+	})
+}

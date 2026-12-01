@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -97,5 +98,164 @@ func TestARebuiltIndexIsReviewedAgain(t *testing.T) {
 	}
 	if f.reviews != 2 {
 		t.Errorf("reviewed %d times, want once more after the index was rebuilt", f.reviews)
+	}
+}
+
+type fakeChangeStore struct {
+	data     []byte
+	readErr  error
+	writeErr error
+	writes   int
+}
+
+func (s *fakeChangeStore) Read(context.Context, string) ([]byte, error) {
+	if s.readErr != nil {
+		return nil, s.readErr
+	}
+	return s.data, nil
+}
+
+func (s *fakeChangeStore) Write(_ context.Context, _ string, content []byte) error {
+	s.writes++
+	if s.writeErr != nil {
+		return s.writeErr
+	}
+	s.data = slices.Clone(content)
+	return nil
+}
+
+type fakeChangeFeed struct {
+	pages  []host.FileChangePage
+	err    error
+	calls  int
+	sinces []host.FileChangeCursor
+}
+
+func (f *fakeChangeFeed) ListFileChanges(_ context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
+	f.calls++
+	f.sinces = append(f.sinces, q.Since)
+	if f.err != nil {
+		return host.FileChangePage{}, f.err
+	}
+	if f.calls > len(f.pages) {
+		return host.FileChangePage{}, errors.New("unexpected extra feed call")
+	}
+	return f.pages[f.calls-1], nil
+}
+
+func TestReadCursorHandlesErrorsAndPartialJSON(t *testing.T) {
+	readErr := errors.New("io error")
+	from := changes.Source{Store: &fakeChangeStore{readErr: readErr}, CursorFile: "c.json"}
+	if _, err := changes.ReadCursor(t.Context(), from); !errors.Is(err, readErr) {
+		t.Fatalf("got %v, want %v", err, readErr)
+	}
+
+	partial := changes.Source{
+		Store:      &fakeChangeStore{data: []byte(`{"feedId":"f1","seq":"bad"}`)},
+		CursorFile: "c.json",
+	}
+	cursor, err := changes.ReadCursor(t.Context(), partial)
+	if err != nil || cursor != (host.FileChangeCursor{}) {
+		t.Errorf("partial json cursor = %+v (%v), want zero cursor", cursor, err)
+	}
+}
+
+func TestFollowPropagatesStoreAndFeedErrors(t *testing.T) {
+	readErr := errors.New("store read failed")
+	feed := &fakeChangeFeed{}
+	from := changes.Source{Feed: feed, Store: &fakeChangeStore{readErr: readErr}, CursorFile: "c.json"}
+	if err := changes.Follow(t.Context(), from, []string{host.EventFileAdded}, nil, nil); !errors.Is(err, readErr) {
+		t.Fatalf("got %v, want %v", err, readErr)
+	}
+	if feed.calls != 0 {
+		t.Errorf("feed called %d times after ReadCursor error, want 0", feed.calls)
+	}
+
+	feedErr := errors.New("feed unavailable")
+	from = changes.Source{
+		Feed:       &fakeChangeFeed{err: feedErr},
+		Store:      &fakeChangeStore{readErr: host.ErrNotExist},
+		CursorFile: "c.json",
+	}
+	if err := changes.Follow(t.Context(), from, []string{host.EventFileAdded}, nil, nil); !errors.Is(err, feedErr) {
+		t.Fatalf("got %v, want %v", err, feedErr)
+	}
+
+	writeErr := errors.New("store write failed")
+	from = changes.Source{
+		Feed: &fakeChangeFeed{pages: []host.FileChangePage{
+			{Next: host.FileChangeCursor{FeedID: "f1", Seq: 1}},
+		}},
+		Store:      &fakeChangeStore{data: []byte(`{"feedId":"f1","seq":0}`), writeErr: writeErr},
+		CursorFile: "c.json",
+	}
+	if err := changes.Follow(t.Context(), from, []string{host.EventFileAdded}, nil, nil); !errors.Is(err, writeErr) {
+		t.Fatalf("got %v, want %v", err, writeErr)
+	}
+}
+
+func TestFollowSkipsCursorWriteWhenUnchangedAndPaginates(t *testing.T) {
+	store := &fakeChangeStore{data: []byte(`{"feedId":"f1","seq":5}`)}
+	feed := &fakeChangeFeed{pages: []host.FileChangePage{
+		{Next: host.FileChangeCursor{FeedID: "f1", Seq: 5}},
+	}}
+	from := changes.Source{Feed: feed, Store: store, CursorFile: "c.json"}
+	if err := changes.Follow(t.Context(), from, []string{host.EventFileAdded}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if store.writes != 0 {
+		t.Errorf("wrote cursor %d times when unchanged, want 0", store.writes)
+	}
+
+	// Reset followed by a change page, plus HasMore pagination.
+	f := &follower{}
+	pagedStore := &fakeChangeStore{data: []byte(`{"feedId":"f0","seq":1}`)}
+	pagedFeed := &fakeChangeFeed{pages: []host.FileChangePage{
+		{IsReset: true, HasMore: false, Next: host.FileChangeCursor{FeedID: "f1", Seq: 1}},
+		{Changes: []host.FileChange{{Path: "p1.md"}}, HasMore: true, Next: host.FileChangeCursor{FeedID: "f1", Seq: 2}},
+		{Changes: []host.FileChange{{Path: "p2.md"}}, HasMore: false, Next: host.FileChangeCursor{FeedID: "f1", Seq: 3}},
+	}}
+	pagedFrom := changes.Source{Feed: pagedFeed, Store: pagedStore, CursorFile: "c.json"}
+	if err := changes.Follow(t.Context(), pagedFrom, []string{host.EventFileAdded}, f.apply, f.review); err != nil {
+		t.Fatal(err)
+	}
+	if f.reviews != 1 || !slices.EqualFunc(f.batches, [][]string{{"p1.md"}, {"p2.md"}}, slices.Equal) {
+		t.Errorf("reviews=%d batches=%v, want 1 review and p1.md, p2.md", f.reviews, f.batches)
+	}
+	wantSinces := []host.FileChangeCursor{
+		{FeedID: "f0", Seq: 1},
+		{FeedID: "f1", Seq: 1},
+		{FeedID: "f1", Seq: 2},
+	}
+	if !slices.Equal(pagedFeed.sinces, wantSinces) {
+		t.Errorf("queried cursors = %+v, want %+v", pagedFeed.sinces, wantSinces)
+	}
+}
+
+func TestFollowFailsOnRepeatedResetAndForgetWritesZeroCursor(t *testing.T) {
+	f := &follower{}
+	feed := &fakeChangeFeed{pages: []host.FileChangePage{
+		{IsReset: true, Next: host.FileChangeCursor{FeedID: "f1", Seq: 1}},
+		{IsReset: true, Next: host.FileChangeCursor{FeedID: "f2", Seq: 1}},
+	}}
+	store := &fakeChangeStore{data: []byte(`{"feedId":"f0","seq":1}`)}
+	from := changes.Source{Feed: feed, Store: store, CursorFile: "c.json"}
+	err := changes.Follow(t.Context(), from, []string{host.EventFileAdded}, f.apply, f.review)
+	if err == nil || !strings.Contains(err.Error(), "reset again after a review") || f.reviews != 1 {
+		t.Fatalf("got err=%v reviews=%d, want repeated reset error after 1 review", err, f.reviews)
+	}
+
+	if err := changes.Forget(t.Context(), from); err != nil {
+		t.Fatal(err)
+	}
+	cursor, err := changes.ReadCursor(t.Context(), from)
+	if err != nil || cursor != (host.FileChangeCursor{}) {
+		t.Errorf("after Forget cursor = %+v (%v), want zero", cursor, err)
+	}
+
+	writeErr := errors.New("read only")
+	errFrom := changes.Source{Store: &fakeChangeStore{writeErr: writeErr}, CursorFile: "c.json"}
+	if err := changes.Forget(t.Context(), errFrom); !errors.Is(err, writeErr) {
+		t.Errorf("Forget error = %v, want %v", err, writeErr)
 	}
 }
