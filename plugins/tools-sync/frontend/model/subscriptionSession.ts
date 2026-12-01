@@ -8,7 +8,12 @@ import {
   type Result,
 } from '@numen/plugin-sdk'
 import { runInBackground } from '@numen/ui'
-import { getFailureCode, type LinkRefusal, type SubscriptionClient } from '../api/subscription'
+import {
+  getFailureCode,
+  type LinkRefusal,
+  type SubscriptionClient,
+  type SubscriptionResponse,
+} from '../api/subscription'
 import { subscriptionClient } from '../api/wire'
 import { WORDS as words } from '../words'
 import { applyAnswer, createAccount, getMessage } from './subscriptionAccount'
@@ -50,6 +55,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   const isLinking = ref(false)
   const isUnlinking = ref(false)
   let readVersion = 0
+  let catalogVersion = 0
   const plansProblem = ref('')
   let refreshTimer: ReturnType<typeof setTimeout> | undefined
   let isDisposed = false
@@ -57,18 +63,49 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   async function read(): Promise<void> {
     const version = readVersion
     const answer = await client.getSubscription()
-    if (version === readVersion) applyAnswer(account, answer)
+    if (version !== readVersion) return
+    await applySubscription(answer)
+  }
+
+  function hasBillingChange(answer: SubscriptionResponse): boolean {
+    return (
+      account.phase.value !== answer.phase ||
+      account.plan.value !== answer.plan ||
+      account.billing.value.role !== answer.role ||
+      account.billing.value.isTrial !== answer.isTrial
+    )
+  }
+
+  function clearCatalog(): void {
+    catalogVersion++
+    account.plans.value = []
+    plansProblem.value = ''
+  }
+
+  async function applySubscription(
+    answer: SubscriptionResponse,
+    shouldReloadPlans = false,
+  ): Promise<void> {
+    if (
+      shouldReloadPlans ||
+      !answer.hasIdentity ||
+      account.status.value !== 'ready' ||
+      hasBillingChange(answer)
+    )
+      clearCatalog()
+    applyAnswer(account, answer)
+    if (answer.hasIdentity && account.plans.value.length === 0) await loadPlans()
   }
 
   async function loadPlans(): Promise<void> {
-    const version = readVersion
+    const version = ++catalogVersion
     try {
       const plans = await client.listPlans()
-      if (version !== readVersion) return
+      if (version !== catalogVersion) return
       account.plans.value = plans
       plansProblem.value = account.plans.value.length === 0 ? words.noPlans : ''
     } catch (failure) {
-      if (version !== readVersion) return
+      if (version !== catalogVersion) return
       account.plans.value = []
       plansProblem.value = words.plansNotLoaded(getMessage(failure))
     }
@@ -85,12 +122,6 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
       return
     }
     if (before === 'unreachable') problem.value = ''
-    if (
-      account.status.value === 'ready' &&
-      (before !== 'ready' || account.plans.value.length === 0)
-    ) {
-      await loadPlans()
-    }
   }
 
   function reportProblem(failure: unknown): void {
@@ -134,7 +165,11 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   async function change(offer: string): Promise<void> {
     problem.value = ''
     try {
-      applyAnswer(account, await client.changePlan(offer))
+      const version = readVersion
+      const answer = await client.changePlan(offer)
+      if (version !== readVersion) return
+      readVersion++
+      await applySubscription(answer, true)
     } catch (failure) {
       const code = getFailureCode(failure)
       if (code === 'already_exists' || code === 'failed_precondition') await readIfReachable()
@@ -146,12 +181,16 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     const key = normalizeKey(typed)
     if (key === '') return asFailure({ error: 'emptyKey', message: words.keyIsEmpty })
     try {
+      const version = readVersion
       const answer = await client.linkSubscription(key)
       if (answer.refusal !== undefined) {
         const message = getLinkKeyText(answer.refusal, answer.retryAfterSeconds ?? 0)
         return asFailure({ error: answer.refusal, message })
       }
-      applyAnswer(account, answer.subscription)
+      if (version === readVersion) {
+        readVersion++
+        await applySubscription(answer.subscription, true)
+      }
       return asValue(null)
     } catch (failure) {
       return asFailure({ error: 'failed', message: getMessage(failure) })
@@ -184,7 +223,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
       const answer = await client.unlinkSubscription()
       if (version !== readVersion) return
       readVersion++
-      applyAnswer(account, answer)
+      await applySubscription(answer, true)
     } catch (failure) {
       if (version !== readVersion) return
       const recoveryVersion = ++readVersion
@@ -217,9 +256,8 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
 
   const followServer = settings?.onChange<string>(SERVER_SETTING, (address) => {
     readVersion++
+    clearCatalog()
     account.status.value = 'loading'
-    account.plans.value = []
-    plansProblem.value = ''
     problem.value = ''
     server.value = address
     runInBackground(load(), reportProblem)

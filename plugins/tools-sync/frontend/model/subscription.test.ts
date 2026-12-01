@@ -284,6 +284,44 @@ describe('useSubscription following the account and the server', () => {
     expect(subscription.summary.view.value.text).toBe('The sync server is not available.')
   })
 
+  it('loads the charge timing for the next change from the new plan catalog', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+    client.listPlans.mockResolvedValueOnce(PLANS.map((plan) => ({ ...plan, isChargedNow: false })))
+    await subscription.session.actions.change('pro')
+    expect(subscription.session.account.plan.value).toBe('pro')
+    expect(subscription.offers.changeOffers.value.map((plan) => plan.isChargedNow)).toStrictEqual([
+      false,
+      false,
+      false,
+    ])
+  })
+
+  it('loads the new catalog after unlink and ignores prices from a pending member catalog', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    const { subscription } = mountSubscription(client)
+    let finishCatalog!: (plans: readonly (typeof PLANS)[number][]) => void
+    client.listPlans.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishCatalog = resolve
+      }),
+    )
+    const loading = subscription.session.actions.load()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(client.listPlans).toHaveBeenCalledOnce()
+
+    const plansAfterUnlink = PLANS.map((plan) => ({ ...plan, isChargedNow: false }))
+    client.listPlans.mockResolvedValueOnce(plansAfterUnlink)
+    await subscription.session.actions.unlink()
+    expect(subscription.session.account.plans.value).toStrictEqual(plansAfterUnlink)
+
+    finishCatalog(PLANS)
+    await loading
+    expect(subscription.session.account.plans.value).toStrictEqual(plansAfterUnlink)
+  })
+
   it('keeps the recovered subscription when a refresh started before a lost unlink response', async () => {
     const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
     const client = createClient([member])
