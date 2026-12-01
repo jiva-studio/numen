@@ -43,6 +43,7 @@ function createSession(
       readIfReachable,
       change: vi.fn(() => Promise.resolve()),
       manage: vi.fn(() => Promise.resolve()),
+      unlink: vi.fn(() => Promise.resolve()),
       openPage: vi.fn(() => Promise.resolve()),
     },
   }
@@ -58,6 +59,7 @@ function createClient(
     changePlan: vi.fn(),
     createCheckout,
     linkSubscription: vi.fn(),
+    unlinkSubscription: vi.fn(),
     createPortalSession: vi.fn(),
   }
 }

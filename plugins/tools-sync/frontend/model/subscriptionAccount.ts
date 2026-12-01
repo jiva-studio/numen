@@ -9,6 +9,8 @@ import type {
 
 const NO_DATES: SubscriptionDates = { periodEnd: '', writesEnd: '', deleteAt: '' }
 
+type Billing = Pick<SubscriptionResponse, 'role' | 'actions' | 'isTrial'>
+
 /** What the card knows of the identity: the last answer of the server and the plans it sells. */
 export interface SubscriptionAccount {
   readonly status: Ref<SubscriptionStatus>
@@ -17,7 +19,7 @@ export interface SubscriptionAccount {
   readonly plan: Ref<string>
   readonly quotaBytes: Ref<number>
   readonly usedBytes: Ref<number>
-  readonly isTrial: Ref<boolean>
+  readonly billing: Ref<Billing>
   readonly plans: Ref<readonly PlanResponse[]>
 }
 
@@ -31,13 +33,16 @@ export function createAccount(): SubscriptionAccount {
     plan: ref(''),
     quotaBytes: ref(0),
     usedBytes: ref(0),
-    isTrial: ref(false),
+    billing: ref<Billing>({}),
     plans: ref<readonly PlanResponse[]>([]),
   }
 }
 
 /** Takes the answer of the server: an account without an identity has no phase, plan or space. */
 export function applyAnswer(account: SubscriptionAccount, answer: SubscriptionResponse): void {
+  account.billing.value = answer.hasIdentity
+    ? { role: answer.role, actions: answer.actions, isTrial: answer.isTrial }
+    : {}
   account.status.value = answer.hasIdentity ? 'ready' : 'noIdentity'
   account.phase.value = answer.hasIdentity ? answer.phase : ''
   account.dates.value = answer.hasIdentity
@@ -46,5 +51,4 @@ export function applyAnswer(account: SubscriptionAccount, answer: SubscriptionRe
   account.plan.value = answer.hasIdentity ? answer.plan : ''
   account.quotaBytes.value = answer.hasIdentity ? answer.quotaBytes : 0
   account.usedBytes.value = answer.hasIdentity ? answer.usedBytes : 0
-  account.isTrial.value = answer.hasIdentity && answer.isTrial === true
 }

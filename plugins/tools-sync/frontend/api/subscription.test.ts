@@ -46,6 +46,8 @@ describe('the fixtures of the subscription methods', () => {
     const response: SubscriptionResponse = {
       hasIdentity: true,
       phase: 'grace',
+      role: 'owner',
+      actions: ['changePlan', 'openBillingPortal'],
       periodEndAt: '2026-11-20T12:00:00Z',
       writesEndAt: '2026-11-27T12:00:00Z',
       deleteAt: '2027-01-19T12:00:00Z',
@@ -207,6 +209,13 @@ describe('the subscription client', () => {
 
     expect(sent).toStrictEqual([{ url: `${ORIGIN}/${SERVICE}/ChangePlan`, body: { plan: 'pro' } }])
     expect(subscription).toStrictEqual(answer.subscription)
+  })
+
+  it('unlinks the key and returns the new subscription', async () => {
+    const answer = read('UnlinkSubscription.response') as { subscription: SubscriptionResponse }
+    const { client, sent } = createClient(() => Response.json(answer))
+    expect(await client.unlinkSubscription()).toStrictEqual(answer.subscription)
+    expect(sent).toStrictEqual([{ url: `${ORIGIN}/${SERVICE}/UnlinkSubscription`, body: {} }])
   })
 
   it('asks LinkSubscription with the key and answers the subscription after the link', async () => {

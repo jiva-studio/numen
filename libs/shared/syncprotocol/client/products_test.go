@@ -3,6 +3,7 @@ package client_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -79,5 +80,29 @@ func TestCreatePortalSession_MapsFailedPreconditionToErrNoActiveSubscription(t *
 
 	if !errors.Is(err, syncprotocol.ErrNoActiveSubscription) {
 		t.Errorf("error = %v, want ErrNoActiveSubscription", err)
+	}
+}
+
+func (s *subscriptionStub) UnlinkSubscription(_ context.Context, req *connect.Request[syncv1.UnlinkSubscriptionRequest]) (*connect.Response[syncv1.UnlinkSubscriptionResponse], error) {
+	if err := s.record(req.Header()); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&syncv1.UnlinkSubscriptionResponse{Subscription: s.state}), nil
+}
+
+func TestUnlinkSubscriptionReadsTheRemainingRoleAndActions(t *testing.T) {
+	t.Parallel()
+	stub, address := serveSubscriptionStub(t, syncprotocol.Version)
+	stub.state = &syncv1.GetSubscriptionResponse{
+		Phase:   syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE,
+		Role:    syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER,
+		Actions: []syncv1.SubscriptionAction{syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL},
+	}
+	got, err := newSubscriptionClient(address).UnlinkSubscription(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Role != stub.state.GetRole() || !slices.Equal(got.Actions, stub.state.GetActions()) {
+		t.Errorf("role and actions = %v %v, want %v %v", got.Role, got.Actions, stub.state.GetRole(), stub.state.GetActions())
 	}
 }

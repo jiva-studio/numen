@@ -46,7 +46,7 @@ func (s *Subscription) GetSubscription(ctx context.Context, _ api.GetSubscriptio
 }
 
 func getNoSubscriptionResponse() api.GetSubscriptionResponse {
-	return api.GetSubscriptionResponse{HasIdentity: false, Phase: "", PeriodEndAt: "", WritesEndAt: "", DeleteAt: "", Plan: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false}
+	return api.GetSubscriptionResponse{HasIdentity: false, Phase: "", PeriodEndAt: "", WritesEndAt: "", DeleteAt: "", Plan: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false, Role: "", Actions: nil}
 }
 
 func getSubscriptionResponse(state subscription.State) api.GetSubscriptionResponse {
@@ -54,7 +54,34 @@ func getSubscriptionResponse(state subscription.State) api.GetSubscriptionRespon
 		HasIdentity: true, Phase: getPhase(state.Phase), PeriodEndAt: formatTime(state.PeriodEnd),
 		WritesEndAt: formatTime(state.WritesEnd), DeleteAt: formatTime(state.DeleteAt),
 		Plan: state.PlanID, QuotaBytes: state.QuotaBytes, UsedBytes: state.UsedBytes, IsTrial: state.IsTrial,
+		Role: getRole(state.Role), Actions: getActions(state.Actions),
 	}
+}
+
+func getRole(role subscription.Role) api.Role {
+	switch role {
+	case subscription.RoleOwner:
+		return api.RoleOwner
+	case subscription.RoleMember:
+		return api.RoleMember
+	case subscription.RoleNone:
+	}
+	return ""
+}
+
+func getActions(actions []subscription.Action) []api.Action {
+	var wire []api.Action
+	for _, action := range actions {
+		switch action {
+		case subscription.ActionChangePlan:
+			wire = append(wire, api.ActionChangePlan)
+		case subscription.ActionOpenBillingPortal:
+			wire = append(wire, api.ActionOpenBillingPortal)
+		case subscription.ActionUnlink:
+			wire = append(wire, api.ActionUnlink)
+		}
+	}
+	return wire
 }
 
 // ListPlans returns the plans the server sells, ascending by quota and then by period. A device with no identity gets ErrNoIdentity
@@ -90,7 +117,7 @@ func (s *Subscription) CreateCheckout(ctx context.Context, request api.CreateChe
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
 		return api.CreateCheckoutResponse{CheckoutURL: ""}, err
 	}
-	address, err := usecase.NewCreateCheckout(usecase.Deps{Subscriptions: s.subscriptions}).Execute(ctx, request.Plan)
+	address, err := usecase.NewCreateCheckout(usecase.ShopDeps{Shop: s.shop}).Execute(ctx, request.Plan)
 	return api.CreateCheckoutResponse{CheckoutURL: address}, err
 }
 
@@ -153,6 +180,20 @@ func (s *Subscription) LinkSubscription(ctx context.Context, request api.LinkSub
 		return getLinkRefusal(err)
 	}
 	return createLinkResponse(getSubscriptionResponse(state), "", 0), nil
+}
+
+// UnlinkSubscription releases the subscription the account was given and returns the subscription of the account.
+// A device with no identity gets ErrNoIdentity and the server is not asked.
+func (s *Subscription) UnlinkSubscription(ctx context.Context, _ api.UnlinkSubscriptionRequest) (api.UnlinkSubscriptionResponse, error) {
+	none := api.UnlinkSubscriptionResponse{Subscription: getNoSubscriptionResponse()}
+	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
+		return none, err
+	}
+	state, err := usecase.NewUnlinkSubscription(usecase.Deps{Subscriptions: s.subscriptions}).Execute(ctx)
+	if err != nil {
+		return none, err
+	}
+	return api.UnlinkSubscriptionResponse{Subscription: getSubscriptionResponse(state)}, nil
 }
 
 func createLinkResponse(state api.GetSubscriptionResponse, refusal api.LinkRefusal, retryAfterSeconds int) api.LinkSubscriptionResponse {

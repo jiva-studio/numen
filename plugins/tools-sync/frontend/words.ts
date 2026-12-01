@@ -15,6 +15,10 @@ export const WORDS = {
     'Sync your vaults between your devices. Pick the storage you need, change it any time.',
   haveKey: 'I have a key',
   keyPlaceholder: 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',
+  unlinkKey: 'Unlink key',
+  paidByBuyer: 'Paid by the buyer of the key',
+  deleteMemberKey:
+    'Your key is released and can be linked to another identity. The buyer’s subscription continues.',
   linkKey: 'Link key',
   linkingKey: 'Linking…',
   noSubscriptionHereText: 'This identity has no subscription.',

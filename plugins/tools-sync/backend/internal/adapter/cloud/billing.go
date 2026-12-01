@@ -13,9 +13,9 @@ import (
 type subscriptionClient interface {
 	GetSubscription(ctx context.Context) (syncprotocol.Subscription, error)
 	ListPlans(ctx context.Context) ([]syncprotocol.Plan, error)
-	CreateCheckout(ctx context.Context, plan string) (string, error)
 	ChangePlan(ctx context.Context, plan string) (syncprotocol.Subscription, error)
 	LinkSubscription(ctx context.Context, licenseKey string) (syncprotocol.Subscription, error)
+	UnlinkSubscription(ctx context.Context) (syncprotocol.Subscription, error)
 }
 
 // SubscriptionAccess reads the account's subscription and asks for a payment page or a plan change.
@@ -62,11 +62,6 @@ func getPeriod(wire syncprotocol.BillingPeriod) (domain.Period, error) {
 	return 0, fmt.Errorf("the sync server sent the billing period %v that this version does not know", wire)
 }
 
-func (b *SubscriptionAccess) CreateCheckout(ctx context.Context, plan string) (string, error) {
-	address, err := b.client.CreateCheckout(ctx, plan)
-	return address, err
-}
-
 func (b *SubscriptionAccess) ChangePlan(ctx context.Context, plan string) (domain.State, error) {
 	read, err := b.client.ChangePlan(ctx, plan)
 	if err != nil {
@@ -81,9 +76,36 @@ func getState(read syncprotocol.Subscription) (domain.State, error) {
 		return domain.State{}, err
 	}
 	return domain.State{
-		Phase: phase, PeriodEnd: read.PeriodEnd, WritesEnd: read.WritesEnd, DeleteAt: read.DeleteAt,
+		Role: getRole(read.Role), Actions: getActions(read.Actions), Phase: phase, PeriodEnd: read.PeriodEnd, WritesEnd: read.WritesEnd, DeleteAt: read.DeleteAt,
 		PlanID: read.PlanID, QuotaBytes: read.QuotaBytes, UsedBytes: read.UsedBytes, IsTrial: read.IsTrial,
 	}, nil
+}
+
+func getRole(wire syncv1.SubscriptionRole) domain.Role {
+	switch wire {
+	case syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER:
+		return domain.RoleOwner
+	case syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_MEMBER:
+		return domain.RoleMember
+	case syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED:
+	}
+	return domain.RoleNone
+}
+
+func getActions(wire []syncv1.SubscriptionAction) []domain.Action {
+	var actions []domain.Action
+	for _, one := range wire {
+		switch one {
+		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_CHANGE_PLAN:
+			actions = append(actions, domain.ActionChangePlan)
+		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL:
+			actions = append(actions, domain.ActionOpenBillingPortal)
+		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNLINK:
+			actions = append(actions, domain.ActionUnlink)
+		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNSPECIFIED:
+		}
+	}
+	return actions
 }
 
 func getPhase(wire syncprotocol.SubscriptionPhase) (domain.Phase, error) {
@@ -108,6 +130,14 @@ func (b *SubscriptionAccess) LinkSubscription(ctx context.Context, licenseKey st
 	if limited, isLimited := errors.AsType[syncprotocol.RateLimitedError](err); isLimited {
 		return domain.State{}, domain.KeyRateLimitedError{RetryAfter: limited.RetryAfter, Cause: err}
 	}
+	if err != nil {
+		return domain.State{}, err
+	}
+	return getState(read)
+}
+
+func (b *SubscriptionAccess) UnlinkSubscription(ctx context.Context) (domain.State, error) {
+	read, err := b.client.UnlinkSubscription(ctx)
 	if err != nil {
 		return domain.State{}, err
 	}

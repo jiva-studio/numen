@@ -16,6 +16,7 @@ const (
 	MethodListPlans                = "ListPlans"
 	MethodChangePlan               = "ChangePlan"
 	MethodLinkSubscription         = "LinkSubscription"
+	MethodUnlinkSubscription       = "UnlinkSubscription"
 	MethodCreatePortalSession      = "CreatePortalSession"
 	MethodGetAccountState          = "GetAccountState"
 	MethodDeleteCloudData          = "DeleteCloudData"
@@ -163,22 +164,47 @@ const (
 	PhaseDeleted Phase = "deleted"
 )
 
+// Role is what the account is to the subscription.
+type Role string
+
+const (
+	// RoleOwner is the account that purchased the subscription.
+	RoleOwner Role = "owner"
+	// RoleMember is an account the subscription was linked to.
+	RoleMember Role = "member"
+)
+
+// Action is an operation on the subscription that the server allows the account.
+type Action string
+
+const (
+	// ActionChangePlan moves the subscription to another plan.
+	ActionChangePlan Action = "changePlan"
+	// ActionOpenBillingPortal opens the page where the subscription is managed.
+	ActionOpenBillingPortal Action = "openBillingPortal"
+	// ActionUnlink releases the subscription the account was given.
+	ActionUnlink Action = "unlink"
+)
+
 // GetSubscriptionRequest asks for the subscription of the account.
 type GetSubscriptionRequest struct{}
 
 // GetSubscriptionResponse is the subscription of the account. HasIdentity is false when this device has none;
 // then the server is not asked and Phase is empty. A time is RFC 3339, and empty when the server sent none. Plan is the
-// id of the plan, empty while the phase is none; QuotaBytes is 0 then. UsedBytes may be above QuotaBytes.
+// id of the plan, empty while the phase is none; QuotaBytes is 0 then. UsedBytes may be above QuotaBytes. Role and Actions
+// are what the server sent: Role is empty and Actions has none when it sent none, and the view offers only the listed actions.
 type GetSubscriptionResponse struct {
-	HasIdentity bool   `json:"hasIdentity"`
-	Phase       Phase  `json:"phase"`
-	PeriodEndAt string `json:"periodEndAt"`
-	WritesEndAt string `json:"writesEndAt"`
-	DeleteAt    string `json:"deleteAt"`
-	Plan        string `json:"plan"`
-	QuotaBytes  uint64 `json:"quotaBytes"`
-	UsedBytes   uint64 `json:"usedBytes"`
-	IsTrial     bool   `json:"isTrial,omitempty"`
+	HasIdentity bool     `json:"hasIdentity"`
+	Phase       Phase    `json:"phase"`
+	PeriodEndAt string   `json:"periodEndAt"`
+	WritesEndAt string   `json:"writesEndAt"`
+	DeleteAt    string   `json:"deleteAt"`
+	Plan        string   `json:"plan"`
+	QuotaBytes  uint64   `json:"quotaBytes"`
+	UsedBytes   uint64   `json:"usedBytes"`
+	IsTrial     bool     `json:"isTrial,omitempty"`
+	Role        Role     `json:"role,omitempty"`
+	Actions     []Action `json:"actions,omitempty"`
 }
 
 // CreateCheckoutRequest asks for a payment page for the plan with this id.
@@ -399,4 +425,12 @@ type LinkSubscriptionResponse struct {
 	Subscription      GetSubscriptionResponse `json:"subscription"`
 	Refusal           LinkRefusal             `json:"refusal,omitempty"`
 	RetryAfterSeconds int                     `json:"retryAfterSeconds,omitempty"`
+}
+
+// UnlinkSubscriptionRequest asks to release the subscription the account was given.
+type UnlinkSubscriptionRequest struct{}
+
+// UnlinkSubscriptionResponse is the subscription of the account after the release.
+type UnlinkSubscriptionResponse struct {
+	Subscription GetSubscriptionResponse `json:"subscription"`
 }

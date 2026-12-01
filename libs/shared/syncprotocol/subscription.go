@@ -29,6 +29,8 @@ type Plan struct {
 // and QuotaBytes is 0 while the phase is none. UsedBytes may be above QuotaBytes after a change to a smaller plan. IsTrial
 // is true while a trial runs that no payment has followed; PeriodEnd is then the end of the trial.
 type Subscription struct {
+	Role       syncv1.SubscriptionRole
+	Actions    []syncv1.SubscriptionAction
 	Phase      SubscriptionPhase
 	PeriodEnd  time.Time
 	WritesEnd  time.Time

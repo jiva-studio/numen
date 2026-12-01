@@ -9,12 +9,17 @@ import { REQUIREMENT_UNMET } from './call'
 
 import type { BillingPeriod, SubscriptionPhase } from '../lib/subscriptionView'
 
+export type SubscriptionRole = 'owner' | 'member'
+export type SubscriptionAction = 'changePlan' | 'openBillingPortal' | 'unlink'
+
 /**
  * The phase is empty when the device has no identity. A time is RFC 3339, and empty when the server sent none.
  * The plan is the id of the plan, empty while the phase is none. The used bytes may be above the quota.
  * isTrial is true while a trial runs that no payment has followed, and the backend leaves it out otherwise.
  */
 export interface SubscriptionResponse {
+  readonly role?: SubscriptionRole | undefined
+  readonly actions?: readonly SubscriptionAction[] | undefined
   readonly hasIdentity: boolean
   readonly phase: SubscriptionPhase | ''
   readonly periodEndAt: string
@@ -45,7 +50,7 @@ interface CreateCheckoutResponse {
   readonly checkoutUrl: string
 }
 
-interface ChangePlanResponse {
+interface SubscriptionMutationResponse {
   readonly subscription: SubscriptionResponse
 }
 
@@ -77,6 +82,7 @@ export interface SubscriptionClient {
   createCheckout(plan: string): Promise<string>
   /** The subscription after the active subscription moved to the plan with this id. */
   changePlan(plan: string): Promise<SubscriptionResponse>
+  unlinkSubscription(): Promise<SubscriptionResponse>
   /** The answer of the server to the license key as the person typed it. */
   linkSubscription(licenseKey: string): Promise<LinkSubscriptionResponse>
   /** The address of the page of the payment provider where the person manages the subscription. */
@@ -125,7 +131,11 @@ export function createSubscriptionClient(api: Api): SubscriptionClient {
       (await call<{ plan: string }, CreateCheckoutResponse>('CreateCheckout', { plan }))
         .checkoutUrl,
     changePlan: async (plan) =>
-      (await call<{ plan: string }, ChangePlanResponse>('ChangePlan', { plan })).subscription,
+      (await call<{ plan: string }, SubscriptionMutationResponse>('ChangePlan', { plan }))
+        .subscription,
+    unlinkSubscription: async () =>
+      (await call<Record<string, never>, SubscriptionMutationResponse>('UnlinkSubscription', {}))
+        .subscription,
     linkSubscription: (licenseKey) =>
       call<{ licenseKey: string }, LinkSubscriptionResponse>('LinkSubscription', { licenseKey }),
     createPortalSession: async () =>

@@ -25,6 +25,8 @@ const PLANS = [
 const ACTIVE: SubscriptionResponse = {
   hasIdentity: true,
   phase: 'active',
+  role: 'owner',
+  actions: ['changePlan', 'openBillingPortal'],
   periodEndAt: '2026-12-23T12:00:00Z',
   writesEndAt: '',
   deleteAt: '',
@@ -73,6 +75,9 @@ const render = async (state: AccountStateResponse, subscription = ACTIVE) => {
     createCheckout: vi.fn<SubscriptionClient['createCheckout']>(() => Promise.resolve('')),
     linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
       Promise.resolve({ subscription }),
+    ),
+    unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
+      Promise.resolve(subscription),
     ),
     createPortalSession: vi.fn<SubscriptionClient['createPortalSession']>(() =>
       Promise.resolve(''),
@@ -142,6 +147,7 @@ describe('SubscriptionCard account actions', () => {
           changePlan: () => Promise.resolve(ACTIVE),
           createCheckout: () => Promise.resolve(''),
           linkSubscription: () => Promise.resolve({ subscription: ACTIVE }),
+          unlinkSubscription: () => Promise.resolve(ACTIVE),
           createPortalSession: () => Promise.resolve(''),
         },
         openExternal: () => Promise.resolve(asValue(null)),
@@ -170,11 +176,25 @@ describe('SubscriptionCard account actions', () => {
   })
 
   it('does not mention a subscription to cancel when there is none', async () => {
-    await render(createState(), { ...ACTIVE, phase: 'none', plan: '', quotaBytes: 0 })
+    await render(createState(), {
+      ...ACTIVE,
+      role: undefined,
+      actions: [],
+      phase: 'none',
+      plan: '',
+      quotaBytes: 0,
+    })
 
     await pressMenu('Delete cloud data')
 
     expect(getDialogText()).not.toContain('Your subscription is cancelled now')
+  })
+
+  it('explains that deletion releases a member’s key and the buyer keeps paying', async () => {
+    await render(createState(), { ...ACTIVE, role: 'member', actions: ['unlink'] })
+    await pressMenu('Delete cloud data')
+    expect(getDialogText()).toContain('Your key is released')
+    expect(getDialogText()).not.toContain('Your subscription is cancelled')
   })
 
   it('deletes the cloud data when the person confirms and shows that it is deleted', async () => {

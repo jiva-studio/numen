@@ -10,7 +10,7 @@ describe('subscriptionAccount', () => {
     expect(account.plan.value).toBe('')
     expect(account.quotaBytes.value).toBe(0)
     expect(account.usedBytes.value).toBe(0)
-    expect(account.isTrial.value).toBe(false)
+    expect(account.billing.value).toStrictEqual({})
     expect(account.plans.value).toStrictEqual([])
   })
 
@@ -21,7 +21,7 @@ describe('subscriptionAccount', () => {
     account.plan.value = 'plus'
     account.quotaBytes.value = 100
     account.usedBytes.value = 50
-    account.isTrial.value = true
+    account.billing.value = { isTrial: true, role: 'owner', actions: ['changePlan'] }
 
     applyAnswer(account, {
       hasIdentity: false,
@@ -41,6 +41,6 @@ describe('subscriptionAccount', () => {
     expect(account.dates.value).toStrictEqual({ periodEnd: '', writesEnd: '', deleteAt: '' })
     expect(account.quotaBytes.value).toBe(0)
     expect(account.usedBytes.value).toBe(0)
-    expect(account.isTrial.value).toBe(false)
+    expect(account.billing.value).toStrictEqual({})
   })
 })

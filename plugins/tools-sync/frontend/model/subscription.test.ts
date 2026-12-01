@@ -27,6 +27,8 @@ const createResponse = (patch: Partial<SubscriptionResponse> = {}): Subscription
 
 const ACTIVE = createResponse({
   phase: 'active',
+  role: 'owner',
+  actions: ['changePlan', 'openBillingPortal'],
   periodEndAt: '2026-12-23T12:00:00Z',
   writesEndAt: '2026-12-30T12:00:00Z',
   deleteAt: '2027-02-28T12:00:00Z',
@@ -63,6 +65,8 @@ const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.
 
 const ACTIVE_ON_PLUS = createResponse({
   phase: 'active',
+  role: 'owner',
+  actions: ['changePlan', 'openBillingPortal'],
   periodEndAt: '2026-12-23T12:00:00Z',
   plan: 'plus',
   quotaBytes: 100 * GIB,
@@ -89,6 +93,9 @@ const createClient = (answers: readonly SubscriptionResponse[]) => {
     ),
     linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
       Promise.resolve({ subscription: ACTIVE_ON_PLUS }),
+    ),
+    unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
+      Promise.resolve(createResponse()),
     ),
     createPortalSession: vi.fn<SubscriptionClient['createPortalSession']>(() =>
       Promise.resolve(PORTAL_URL),
@@ -275,6 +282,99 @@ describe('useSubscription following the account and the server', () => {
 
     expect(subscription.session.server.value).toBe('http://127.0.0.1:8787')
     expect(subscription.summary.view.value.text).toBe('The sync server is not available.')
+  })
+
+  it('loads the charge timing for the next change from the new plan catalog', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+    client.listPlans.mockResolvedValueOnce(PLANS.map((plan) => ({ ...plan, isChargedNow: false })))
+    await subscription.session.actions.change('pro')
+    expect(subscription.session.account.plan.value).toBe('pro')
+    expect(subscription.offers.changeOffers.value.map((plan) => plan.isChargedNow)).toStrictEqual([
+      false,
+      false,
+      false,
+    ])
+  })
+
+  it('loads the new catalog after unlink and ignores prices from a pending member catalog', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    const { subscription } = mountSubscription(client)
+    let finishCatalog!: (plans: readonly (typeof PLANS)[number][]) => void
+    client.listPlans.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishCatalog = resolve
+      }),
+    )
+    const loading = subscription.session.actions.load()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(client.listPlans).toHaveBeenCalledOnce()
+
+    const plansAfterUnlink = PLANS.map((plan) => ({ ...plan, isChargedNow: false }))
+    client.listPlans.mockResolvedValueOnce(plansAfterUnlink)
+    await subscription.session.actions.unlink()
+    expect(subscription.session.account.plans.value).toStrictEqual(plansAfterUnlink)
+
+    finishCatalog(PLANS)
+    await loading
+    expect(subscription.session.account.plans.value).toStrictEqual(plansAfterUnlink)
+  })
+
+  it('keeps the recovered subscription when a refresh started before a lost unlink response', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    const { subscription } = mountSubscription(client)
+    const { actions, account } = subscription.session
+    await actions.load()
+    let finishRead!: (state: SubscriptionResponse) => void
+    client.getSubscription.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRead = resolve
+      }),
+    )
+    const earlier = actions.readIfReachable()
+    client.unlinkSubscription.mockRejectedValueOnce(unreachable())
+    client.getSubscription.mockResolvedValueOnce(createResponse())
+    await actions.unlink()
+    finishRead(member)
+    await earlier
+    expect(account.phase.value).toBe('none')
+    expect(subscription.offers.actions.canUnlink.value).toBe(false)
+  })
+
+  it('keeps the new server clear of an unlink error during recovery', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    let notify!: (address: string) => void
+    const { subscription } = mountSubscription(client, createOpen(), {
+      settings: {
+        get: () => '' as never,
+        onChange: (_key, handler) => {
+          notify = handler as (address: string) => void
+          return { dispose: vi.fn() }
+        },
+      },
+    })
+    const { actions, problem, account } = subscription.session
+    await actions.load()
+    let finishRecovery!: (state: SubscriptionResponse) => void
+    client.unlinkSubscription.mockRejectedValueOnce(unreachable())
+    client.getSubscription.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRecovery = resolve
+      }),
+    )
+    const pending = actions.unlink()
+    await Promise.resolve()
+    client.getSubscription.mockResolvedValueOnce(ACTIVE_ON_PLUS)
+    notify('https://other.example')
+    await vi.advanceTimersByTimeAsync(0)
+    finishRecovery(member)
+    await pending
+    expect(account.billing.value.role).toBe('owner')
+    expect(problem.value).toBe('')
   })
 
   it('reads again at once when the server setting changes', async () => {

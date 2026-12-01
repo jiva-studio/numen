@@ -8,7 +8,7 @@ import { formatErrorMessage, type LegalDocument } from '@numen/plugin-sdk'
  * after the person confirms the switch. While a payment is awaited, a layer over the rows keeps them in place, says so and offers to
  * stop waiting.
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ServerOff, Settings, UserRound } from '@lucide/vue'
 import { Button, CardAction, IslandCard, Spinner } from '@numen/ui'
 import { getOfferLine, type PlanOffer } from '../lib/subscriptionView'
@@ -27,23 +27,14 @@ import './settings.css'
 const props = defineProps<SubscriptionCardProps>()
 
 /* --------------------------------- State ---------------------------------- */
-const { session, payment, offers, summary, accountData, start } = useSubscription({
-  openExternal: props.openExternal,
-  client: props.client,
-  accountClient: props.accountClient,
-  saveFile: props.saveFile,
-  isPurchaseBlocked: props.isPurchaseBlocked,
-  now: props.now,
-  settings: props.settings,
-  refreshMs: props.refreshMs,
-})
+const { session, payment, offers, summary, accountData, start } = useSubscription(props)
 const { problem, plansProblem } = session
-const { change, manage, openPage } = session.actions
-const { status } = session.account
+const { change, manage, unlink, openPage } = session.actions
+const { status, billing } = session.account
 const { waiting, starting, startPurchase, cancel } = payment
-const { buyOffers, canLinkKey, changeOffers, currentOffer, canManage, saving } = offers
+const { buyOffers, canLinkKey, changeOffers, currentOffer, saving } = offers
+const { canManage, canUnlink, canChange } = offers.actions
 const { view, planLine, usage, usedPercent, isFull, validity } = summary
-const { phase } = session.account
 const { typed: typedKey, problem: keyProblem, isLinking, submit: submitKey } = session.key
 
 const legal = computed(() => props.legal ?? [])
@@ -69,6 +60,15 @@ onMounted(() => {
   start().catch(onFailure)
 })
 
+watch(
+  session.server,
+  () => {
+    isChoosingChange.value = false
+    pendingOffer.value = undefined
+  },
+  { flush: 'sync' },
+)
+
 /* -------------------------------- Handlers -------------------------------- */
 function onBuy(offer: PlanOffer): void {
   startPurchase(offer.id).catch(onFailure)
@@ -91,6 +91,10 @@ function onCancelSwitch(): void {
 
 function onLinkKey(): void {
   submitKey().catch(onFailure)
+}
+
+function onUnlink(): void {
+  unlink().catch(onFailure)
 }
 
 function onManage(): void {
@@ -150,14 +154,16 @@ function onFailure(failure: unknown): void {
           <Settings :size="14" aria-hidden="true" />
         </CardAction>
         <AccountMenu
-          v-if="canChangeAccount || canManage || changeOffers.length > 0 || legal.length > 0"
+          v-if="canChangeAccount || canManage || canUnlink || canChange || legal.length > 0"
           :has-account-actions="canChangeAccount"
           :can-manage="canManage"
-          :can-change="changeOffers.length > 0"
+          :can-change="canChange"
+          :can-unlink="canUnlink"
           :legal="legal"
           :is-exporting="accountData?.state.isExporting.value === true"
           @change-plan="isChoosingChange = true"
           @manage="onManage"
+          @unlink="onUnlink"
           @open-legal="onOpenLegal"
           @export="onExport"
           @delete="onAskDelete"
@@ -177,6 +183,9 @@ function onFailure(failure: unknown): void {
         :text="view.text"
       />
       <p v-else-if="view.text !== ''" class="subscription__text">{{ view.text }}</p>
+      <p v-if="status === 'ready' && billing.role === 'member'" class="subscription__text">
+        {{ words.paidByBuyer }}
+      </p>
       <div v-if="planLine !== ''" class="subscription__row">
         <div class="subscription__label">
           <span class="subscription__name">{{ words.planRow }}</span>
@@ -267,12 +276,12 @@ function onFailure(failure: unknown): void {
     </p>
     <DeleteCloudDataDialog
       v-if="isConfirmingDelete"
-      :has-subscription="phase === 'active'"
+      :role="billing.role"
       @confirm="onConfirmDelete"
       @cancel="onCancelDelete"
     />
     <ChangePlanDialog
-      v-if="isChoosingChange"
+      v-if="isChoosingChange && canChange"
       :offers="changeOffers"
       :saving="saving"
       :current-id="currentOffer?.id ?? ''"
@@ -280,7 +289,7 @@ function onFailure(failure: unknown): void {
       @cancel="isChoosingChange = false"
     />
     <SwitchPlanDialog
-      v-if="pendingOffer"
+      v-if="pendingOffer && canChange"
       :offer="pendingOffer"
       :current-line="currentLine"
       @confirm="onConfirmSwitch"

@@ -53,6 +53,8 @@ const KEY = 'ABCDE-FGHIJ-KLMNO-PQRST-UVWXY'
 
 const LINKED = createResponse({
   phase: 'active',
+  role: 'member',
+  actions: ['unlink'],
   periodEndAt: '2026-12-23T12:00:00Z',
   plan: 'plus',
   quotaBytes: 100 * GIB,
@@ -69,6 +71,7 @@ const createArgs = (
       Promise.resolve(createResponse({ phase: 'active', plan, quotaBytes: 100 * GIB })),
     createCheckout: () => Promise.resolve('https://pay.example/checkout/abc'),
     linkSubscription: link,
+    unlinkSubscription: () => Promise.resolve(createResponse({})),
     createPortalSession: () => Promise.resolve('https://portal.example/session/1'),
   },
   openExternal: () => Promise.resolve(asValue(null)),
@@ -98,6 +101,8 @@ export const Active: Story = {
     Promise.resolve(
       createResponse({
         phase: 'active',
+        role: 'owner',
+        actions: ['changePlan', 'openBillingPortal'],
         periodEndAt: '2026-12-23T12:00:00Z',
         plan: 'plus',
         quotaBytes: 100 * GIB,
@@ -121,6 +126,8 @@ export const Grace: Story = {
     Promise.resolve(
       createResponse({
         phase: 'grace',
+        role: 'owner',
+        actions: ['openBillingPortal'],
         periodEndAt: '2026-11-20T12:00:00Z',
         writesEndAt: '2026-11-27T12:00:00Z',
       }),
@@ -227,6 +234,8 @@ export const ActiveWithPlanAndUsage: Story = {
     Promise.resolve(
       createResponse({
         phase: 'active',
+        role: 'owner',
+        actions: ['changePlan', 'openBillingPortal'],
         periodEndAt: '2026-12-23T12:00:00Z',
         plan: 'plus',
         quotaBytes: 100 * GIB,
@@ -249,6 +258,8 @@ const changePlanArgs = createArgs(() =>
   Promise.resolve(
     createResponse({
       phase: 'active',
+      role: 'owner',
+      actions: ['changePlan', 'openBillingPortal'],
       periodEndAt: '2026-12-23T12:00:00Z',
       plan: 'plus',
       quotaBytes: 100 * GIB,
@@ -282,6 +293,8 @@ export const ChangeYearlyPlanOpen: Story = {
     Promise.resolve(
       createResponse({
         phase: 'active',
+        role: 'owner',
+        actions: ['changePlan', 'openBillingPortal'],
         periodEndAt: '2027-11-23T12:00:00Z',
         plan: 'plus-yearly',
         quotaBytes: 100 * GIB,
@@ -325,6 +338,8 @@ export const FullPlan: Story = {
     Promise.resolve(
       createResponse({
         phase: 'active',
+        role: 'owner',
+        actions: ['changePlan', 'openBillingPortal'],
         periodEndAt: '2026-12-23T12:00:00Z',
         plan: 'basic',
         quotaBytes: 10 * GIB,
@@ -346,6 +361,8 @@ export const EndedWithPlan: Story = {
     Promise.resolve(
       createResponse({
         phase: 'grace',
+        role: 'owner',
+        actions: ['openBillingPortal'],
         periodEndAt: '2026-11-20T12:00:00Z',
         writesEndAt: '2026-11-27T12:00:00Z',
         plan: 'plus',
@@ -368,6 +385,8 @@ export const Trial: Story = {
     Promise.resolve(
       createResponse({
         phase: 'active',
+        role: 'owner',
+        actions: ['changePlan', 'openBillingPortal'],
         periodEndAt: '2026-12-07T12:00:00Z',
         plan: 'plus',
         quotaBytes: 100 * GIB,
@@ -417,6 +436,8 @@ export const LegalDocuments: Story = {
       Promise.resolve(
         createResponse({
           phase: 'active',
+          role: 'owner',
+          actions: ['changePlan', 'openBillingPortal'],
           periodEndAt: '2026-12-23T12:00:00Z',
           plan: 'plus',
           quotaBytes: 100 * GIB,
