@@ -239,7 +239,7 @@ func TestPullChanges_KeepsTheLocalBytesOfAFileThatIsNotANoteInACopy(t *testing.T
 
 	p.pull(t, trustAll)
 
-	copyPath := "Papers/Report (conflict " + synctest.GetStart().Format(time.DateOnly) + ").pdf"
+	copyPath := "Papers/Report (conflict " + p.b.Clock.Now().Format(time.DateOnly) + ").pdf"
 	if text, ok := p.b.ReadNote(target, copyPath); !ok || text != pdfText+" here" {
 		t.Errorf("copy = %q (there: %v), want the local bytes", text, ok)
 	}
@@ -367,7 +367,7 @@ func TestPullChanges_SettlesAFileMovedOntoAPathTheLocalFileHasWithTheHeadAndACop
 	if len(result.Conflicts) != 0 || !slices.Contains(result.Resolved, "Papers/Old report.pdf") {
 		t.Errorf("result = %+v, want the file resolved with a copy", result)
 	}
-	copyPath := "Papers/Old report (conflict " + synctest.GetStart().Format(time.DateOnly) + ").pdf"
+	copyPath := "Papers/Old report (conflict " + p.b.Clock.Now().Format(time.DateOnly) + ").pdf"
 	if got := p.readNote(t, copyPath); got != "another file" {
 		t.Errorf("copy = %q, want the local bytes", got)
 	}
