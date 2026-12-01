@@ -28,7 +28,7 @@ service SubscriptionService {
   rpc GetEntitlements(GetEntitlementsRequest) returns (GetEntitlementsResponse);
 
   // CreatePortalSession returns the address of the customer portal of the payment provider, where the person manages the subscription.
-  // It is FAILED_PRECONDITION for an account that never paid by payment and UNAVAILABLE when the payment provider fails.
+  // It is FAILED_PRECONDITION when the account cannot open the portal and UNAVAILABLE when the payment provider fails.
   rpc CreatePortalSession(CreatePortalSessionRequest) returns (CreatePortalSessionResponse);
 
   // LinkSubscription gives the subscription that the license key was bought with to the account of the session and returns
@@ -38,6 +38,10 @@ service SubscriptionService {
   // product or the payment of the subscription was refunded, RESOURCE_EXHAUSTED with the detail RateLimited after too many
   // refused keys, UNAVAILABLE when the payment provider fails and UNIMPLEMENTED on a server that sells no subscriptions.
   rpc LinkSubscription(LinkSubscriptionRequest) returns (LinkSubscriptionResponse);
+
+  // UnlinkSubscription releases the member’s grant and returns the subscription of the account after unlinking.
+  // An owner receives FAILED_PRECONDITION.
+  rpc UnlinkSubscription(UnlinkSubscriptionRequest) returns (UnlinkSubscriptionResponse);
 }
 
 enum SubscriptionPhase {
@@ -52,6 +56,19 @@ enum SubscriptionPhase {
   SUBSCRIPTION_PHASE_READ_ONLY = 4;
   // DELETED: the server deleted the vaults of the account.
   SUBSCRIPTION_PHASE_DELETED = 5;
+}
+
+enum SubscriptionRole {
+  SUBSCRIPTION_ROLE_UNSPECIFIED = 0;
+  SUBSCRIPTION_ROLE_OWNER = 1;
+  SUBSCRIPTION_ROLE_MEMBER = 2;
+}
+
+enum SubscriptionAction {
+  SUBSCRIPTION_ACTION_UNSPECIFIED = 0;
+  SUBSCRIPTION_ACTION_CHANGE_PLAN = 1;
+  SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL = 2;
+  SUBSCRIPTION_ACTION_UNLINK = 3;
 }
 
 message GetSubscriptionRequest {}
@@ -71,6 +88,12 @@ message GetSubscriptionResponse {
   uint64 used_bytes = 7;
   // is_trial is true while the subscription runs a trial that no payment has followed; period_end_at is then the end of the trial.
   bool is_trial = 8;
+  reserved 9;
+  reserved "linked_by_key";
+  // role identifies the account as the purchaser or a member of this subscription.
+  SubscriptionRole role = 10;
+  // actions lists the operations the server currently allows this account to perform.
+  repeated SubscriptionAction actions = 11;
 }
 
 enum BillingPeriod {
@@ -92,6 +115,8 @@ message Plan {
   string currency = 5;
   // period is how often the plan bills; price_cents is the price of one period. A size is sold once per period.
   BillingPeriod period = 6;
+  // is_charged_now indicates whether choosing this offer incurs an immediate charge. Omit it when the timing is unknown.
+  optional bool is_charged_now = 7;
 }
 
 message ListPlansRequest {}
@@ -167,6 +192,12 @@ message LinkSubscriptionRequest {
 }
 
 message LinkSubscriptionResponse {
+  GetSubscriptionResponse subscription = 1;
+}
+
+message UnlinkSubscriptionRequest {}
+
+message UnlinkSubscriptionResponse {
   GetSubscriptionResponse subscription = 1;
 }
 
