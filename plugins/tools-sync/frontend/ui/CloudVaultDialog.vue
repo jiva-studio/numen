@@ -15,7 +15,7 @@ const props = defineProps<{
   freeVaults: readonly Vault[]
   question: string
   problem?: string
-  remoteId?: string
+  remoteId?: string | undefined
 }>()
 
 const emit = defineEmits<{
