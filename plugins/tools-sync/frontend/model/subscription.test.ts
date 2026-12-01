@@ -491,30 +491,9 @@ describe('useSubscription plans', () => {
 
     expect(subscription.offers.buyOffers.value).toStrictEqual([])
     expect(subscription.offers.changeOffers.value).toStrictEqual([
-      {
-        id: 'basic',
-        period: 'month',
-        size: '10 GB',
-        price: '$5',
-        periodPrice: '$5',
-        isChargedNow: false,
-      },
-      {
-        id: 'plus',
-        period: 'month',
-        size: '100 GB',
-        price: '$10',
-        periodPrice: '$10',
-        isChargedNow: false,
-      },
-      {
-        id: 'pro',
-        period: 'month',
-        size: '250 GB',
-        price: '$15',
-        periodPrice: '$15',
-        isChargedNow: true,
-      },
+      { id: 'basic', period: 'month', size: '10 GB', price: '$5', periodPrice: '$5' },
+      { id: 'plus', period: 'month', size: '100 GB', price: '$10', periodPrice: '$10' },
+      { id: 'pro', period: 'month', size: '250 GB', price: '$15', periodPrice: '$15' },
     ])
     expect(subscription.offers.currentOffer.value).toStrictEqual({
       id: 'plus',
@@ -522,7 +501,6 @@ describe('useSubscription plans', () => {
       size: '100 GB',
       price: '$10',
       periodPrice: '$10',
-      isChargedNow: false,
     })
   })
 

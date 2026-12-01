@@ -34,7 +34,7 @@ const createPlans = (id: string, name: string, gigabytes: number, cents: readonl
 const PLANS = [
   ...createPlans('basic', 'Basic', 10, [500, 4800]),
   ...createPlans('plus', 'Plus', 100, [1000, 9600]),
-  ...createPlans('pro', 'Pro', 250, [1500, 14400]),
+  ...createPlans('pro', 'Pro', 250, [1500, 14400]).map((plan) => ({ ...plan, isChargedNow: true })),
 ]
 
 const createResponse = (patch: Partial<SubscriptionResponse>): SubscriptionResponse => ({

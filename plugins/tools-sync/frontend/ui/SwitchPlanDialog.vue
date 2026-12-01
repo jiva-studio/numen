@@ -21,9 +21,13 @@ const emit = defineEmits<{
 const facts = computed(() => [
   { name: words.nowFact, text: props.currentLine },
   { name: words.newPlanFact, text: getOfferLine(props.offer) },
-  props.offer.isChargedNow
-    ? { name: words.chargedNowFact, text: words.chargedNowText }
-    : { name: words.nextInvoiceFact, text: words.nextInvoiceText },
+  ...(props.offer.isChargedNow === undefined
+    ? []
+    : [
+        props.offer.isChargedNow
+          ? { name: words.chargedNowFact, text: words.chargedNowText }
+          : { name: words.nextInvoiceFact, text: words.nextInvoiceText },
+      ]),
 ])
 const name = computed(() => getOfferName(props.offer))
 </script>

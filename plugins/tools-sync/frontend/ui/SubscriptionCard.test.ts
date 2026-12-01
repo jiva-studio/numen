@@ -20,8 +20,8 @@ const createPlans = (id: string, gigabytes: number, monthCents: number, yearCent
 }
 const PLANS = [
   ...createPlans('basic', 10, 500, 4800),
-  ...createPlans('plus', 100, 1000, 9600),
-  ...createPlans('pro', 250, 1500, 14400),
+  ...createPlans('plus', 100, 1000, 9600).map((plan) => ({ ...plan, isChargedNow: false })),
+  ...createPlans('pro', 250, 1500, 14400).map((plan) => ({ ...plan, isChargedNow: true })),
 ]
 const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.quotaBytes ?? 0
 
@@ -529,6 +529,15 @@ describe('SubscriptionCard', () => {
     ])
     expect(client.changePlan).not.toHaveBeenCalled()
     expect(getRow(wrapper, 'Plan')).toContain('100 GB,')
+  })
+
+  it('omits the adjustment when the server provides no timing', async () => {
+    const { wrapper } = await render(ACTIVE_ON_PLUS)
+    await choosePlan(wrapper, '10 GB')
+    expect(getSwitchFacts()).toStrictEqual([
+      'Now — 100 GB, $10 / month',
+      'New plan — 10 GB, $5 / month',
+    ])
   })
 
   it('keeps the plan and asks the server nothing when the switch is cancelled', async () => {

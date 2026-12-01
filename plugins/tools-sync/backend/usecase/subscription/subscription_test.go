@@ -142,9 +142,10 @@ func TestReadSubscription_KeepsThePlanOfAnEndedSubscription(t *testing.T) {
 }
 
 func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
+	immediate, deferred := true, false
 	plans := []syncprotocol.Plan{
-		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: syncv1.BillingPeriod_BILLING_PERIOD_MONTH},
-		{ID: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 4800, Currency: "USD", Period: syncv1.BillingPeriod_BILLING_PERIOD_YEAR},
+		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, IsChargedNow: &deferred, PriceCents: 500, Currency: "USD", Period: syncv1.BillingPeriod_BILLING_PERIOD_MONTH},
+		{ID: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, IsChargedNow: &immediate, PriceCents: 4800, Currency: "USD", Period: syncv1.BillingPeriod_BILLING_PERIOD_YEAR},
 		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD"},
 	}
 
@@ -154,8 +155,8 @@ func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
 	}
 
 	want := []domain.Plan{
-		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: domain.PeriodMonth},
-		{ID: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 4800, Currency: "USD", Period: domain.PeriodYear},
+		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, IsChargedNow: &deferred, PriceCents: 500, Currency: "USD", Period: domain.PeriodMonth},
+		{ID: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, IsChargedNow: &immediate, PriceCents: 4800, Currency: "USD", Period: domain.PeriodYear},
 		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", Period: domain.PeriodMonth},
 	}
 	if !slices.Equal(got, want) {

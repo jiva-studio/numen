@@ -33,6 +33,7 @@ export interface PlanResponse {
   readonly quotaBytes: number
   readonly priceCents: number
   readonly currency: string
+  readonly isChargedNow?: boolean
   readonly period: BillingPeriod
 }
 

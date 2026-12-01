@@ -14,16 +14,11 @@ export function useSubscriptionOffers(account: SubscriptionAccount, isPurchaseBl
   const buyOffers = computed<readonly PlanOffer[]>(() =>
     canBuy.value && !isPurchaseBlocked ? account.plans.value.map((plan) => getPlanOffer(plan)) : [],
   )
-  const changeOffers = computed<readonly PlanOffer[]>(() => {
-    if (account.status.value !== 'ready' || account.phase.value !== 'active') return []
-    const current = account.plans.value.find((plan) => plan.id === account.plan.value)
-    return account.plans.value.map((plan) => ({
-      ...getPlanOffer(plan),
-      isChargedNow:
-        plan.quotaBytes > account.quotaBytes.value ||
-        (current !== undefined && plan.priceCents > current.priceCents),
-    }))
-  })
+  const changeOffers = computed<readonly PlanOffer[]>(() =>
+    account.status.value === 'ready' && account.phase.value === 'active'
+      ? account.plans.value.map((plan) => getPlanOffer(plan))
+      : [],
+  )
   const currentOffer = computed<PlanOffer | undefined>(() =>
     changeOffers.value.find((one) => one.id === account.plan.value),
   )
