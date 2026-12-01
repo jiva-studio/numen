@@ -26,6 +26,9 @@ Do not delete a machine with `prlctl delete` when its disk image lives outside t
 
 A macOS guest cannot start from a linked clone (its disk becomes a delta image that the virtualization framework of Apple cannot read), and a full `prlctl clone` asks for as much free space as the whole image. The listener therefore copies the image folder with APFS clones (`cp -Rc`), which takes no space until the guest writes, and registers the copy (`-copy-on-write`). A macOS guest also does not report its address, so the listener finds it by its MAC address in the ARP table of the host (`-network-prefix`).
 
+A macOS guest films its own screen with ffmpeg. The golden image holds `/usr/local/bin/ffmpeg`, the app `/Applications/NumenRecorder.app` and the script `/usr/local/bin/numen-record start|stop`. The permission to record the screen belongs to that app, and any change of the app takes it back. A job opens the app and runs `numen-record stop` at the end. Windows films itself with ffmpeg too.
+
+
 ## Install the listener
 
 Build `listener/` with Go 1.26.11 or later (it is a module of the workspace) and put the binary at `~/.local/bin/numen-vm-listener`. Copy `listener/md.numen.vm-listener.plist.example` to `~/Library/LaunchAgents/md.numen.vm-listener.<system>.plist`, fill in the organization, the runner group, the GitHub App client id and installation id, and the paths of the keys, then:

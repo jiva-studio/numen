@@ -24,7 +24,7 @@ on:
       live-guests:
         description: 'JSON list of the guests the live scenarios run in: the name of the system, the label of its runners, the artifact of its build, and optionally the engines to run and the way to record its screen'
         type: string
-        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]'
+        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","capture":"screen"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]'
       publish:
         description: 'publish the report to Pages'
         type: boolean
@@ -45,7 +45,7 @@ on:
         default: linux
       live-guests:
         type: string
-        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]'
+        default: '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","capture":"screen"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]'
       publish:
         type: boolean
         default: false
@@ -278,7 +278,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.live-guests || '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]') }}
+        include: ${{ fromJSON(inputs.live-guests || '[{"os":"macOS","runner":"numen-macos-26","build":"e2e-build-darwin-arm64","capture":"screen"},{"os":"Windows","runner":"numen-windows-11","build":"e2e-build-windows-arm64","engines":"chromium","capture":"gdigrab"}]') }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -313,6 +313,13 @@ jobs:
           sleep 3
           test -s "$RUNNER_TEMP/os-video/screen.mp4"
 
+      - name: Record the screen of the system with the recorder of the guest
+        if: ${{ matrix.capture == 'screen' }}
+        run: |
+          open -a /Applications/NumenRecorder.app
+          for _ in $(seq 1 20); do test -s /tmp/os-video/screen.mp4 && break; sleep 1; done
+          test -s /tmp/os-video/screen.mp4
+
       - name: Run the live scenarios
         working-directory: tests/acceptance/desktop
         env:
@@ -342,8 +349,15 @@ jobs:
         if: ${{ always() && matrix.capture == 'gdigrab' }}
         run: taskkill //IM ffmpeg.exe //F || true
 
+      - name: Stop the screen recording of the guest
+        if: ${{ always() && matrix.capture == 'screen' }}
+        run: |
+          /usr/local/bin/numen-record stop
+          mkdir -p "$RUNNER_TEMP/os-video"
+          cp /tmp/os-video/screen.mp4 "$RUNNER_TEMP/os-video/screen.mp4"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() && matrix.capture == 'gdigrab' }}
+        if: ${{ always() && matrix.capture != '' }}
         with:
           name: os-video-${{ matrix.os }}
           path: ${{ runner.temp }}/os-video/
