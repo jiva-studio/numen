@@ -387,11 +387,23 @@ func TestGetShareName_ReturnsEmptyForRoot(t *testing.T) {
 func TestCleanName_ReplacesSeparatorsAndFallbacks(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
-		"":          "Shared",
-		"   ":       "Shared",
-		".":         "Shared",
-		"..":        "Shared",
-		" a/b\\c:d": "a_b_c_d",
+		"":               "Shared",
+		"   ":            "Shared",
+		".":              "Shared",
+		"..":             "Shared",
+		" a/b\\c:d":      "a_b_c_d",
+		"a*b?c\"d<e>f|g": "a_b_c_d_e_f_g",
+		"a\x00b":         "a_b",
+		"a\tb\u007fc":    "a_b_c",
+		"Food.":          "Food",
+		"Food. . ":       "Food",
+		"...":            "Shared",
+		"CON":            "_CON",
+		"nul.txt":        "_nul.txt",
+		"com1":           "_com1",
+		"LPT9.log":       "_LPT9.log",
+		"COM0":           "COM0",
+		"CONSOLE":        "CONSOLE",
 	} {
 		if got := share.CleanName(in); got != want {
 			t.Errorf("CleanName(%q) = %q, want %q", in, got, want)

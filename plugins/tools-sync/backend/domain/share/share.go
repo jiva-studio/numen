@@ -15,6 +15,7 @@ import (
 	"golang.org/x/crypto/chacha20poly1305"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 )
 
 const (
@@ -120,12 +121,21 @@ func GetShareName(folder string) string {
 	return segments[len(segments)-1]
 }
 
-// CleanName returns the name a received vault gets on this computer: a name from an owner that holds no separator
-// and is not empty.
+// CleanName returns the name a received vault gets on this computer: a name from an owner that holds no separator and
+// no character a platform refuses, does not end in a dot, is no Windows device name and is not empty.
 func CleanName(name string) string {
-	cleaned := strings.TrimSpace(strings.NewReplacer("/", "_", "\\", "_", ":", "_").Replace(name))
-	if cleaned == "" || cleaned == "." || cleaned == ".." {
+	replaced := strings.Map(func(r rune) rune {
+		if r == '/' || note.IsForbiddenRune(r) {
+			return '_'
+		}
+		return r
+	}, name)
+	cleaned := strings.TrimRight(strings.TrimSpace(replaced), ". ")
+	if cleaned == "" {
 		return "Shared"
+	}
+	if note.IsDeviceName(cleaned) {
+		return "_" + cleaned
 	}
 	return cleaned
 }
