@@ -87,3 +87,40 @@ func TestLoadKeepsTheShippedProfilesWhenTheFolderIsMissing(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestLoadEmptyDirectorySkipsRead(t *testing.T) {
+	table, err := Directory{path: ""}.Load(func(file string, err error) { t.Errorf("reported %s: %v", file, err) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := table.GetLocal(profile.DefaultModel); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestLoadReportsUnreadableDirectoryAndFile(t *testing.T) {
+	dir := t.TempDir()
+	notADir := filepath.Join(dir, "file.txt")
+	if err := os.WriteFile(notADir, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var dirReports []string
+	if _, err := (Directory{path: notADir}).Load(func(file string, _ error) { dirReports = append(dirReports, file) }); err != nil {
+		t.Fatal(err)
+	}
+	if len(dirReports) != 1 || dirReports[0] != notADir {
+		t.Errorf("dir reports = %v, want [%s]", dirReports, notADir)
+	}
+
+	broken := filepath.Join(dir, "broken.json")
+	if err := os.Symlink(filepath.Join(dir, "missing.json"), broken); err != nil {
+		t.Fatal(err)
+	}
+	var fileReports []string
+	if _, err := (Directory{path: dir}).Load(func(file string, _ error) { fileReports = append(fileReports, file) }); err != nil {
+		t.Fatal(err)
+	}
+	if len(fileReports) != 1 || fileReports[0] != broken {
+		t.Errorf("file reports = %v, want [%s]", fileReports, broken)
+	}
+}

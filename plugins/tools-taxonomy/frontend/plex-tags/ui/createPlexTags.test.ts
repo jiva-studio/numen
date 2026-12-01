@@ -88,4 +88,14 @@ describe('the tag chips view of a plex node', () => {
     expect(feed.getTagMap).toHaveBeenCalledTimes(1)
     map.stop()
   })
+
+  it('declares its component name and reads tags during setup and render', () => {
+    const getTags = vi.fn(() => ['Port'])
+    const view = createPlexTags({ getTags })
+
+    expect(view.name).toBe('PlexTagsView')
+    mount(view, { props: { path: 'notes/Quay.md' } })
+    expect(getTags).toHaveBeenCalledTimes(2)
+    expect(getTags).toHaveBeenCalledWith('notes/Quay.md')
+  })
 })

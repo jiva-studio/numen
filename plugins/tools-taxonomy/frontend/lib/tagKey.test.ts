@@ -9,4 +9,10 @@ describe('getTagKey', () => {
   it('joins the Unicode forms of one letter', () => {
     expect(getTagKey('Café')).toBe(getTagKey('Café'))
   })
+
+  it('preserves non-leading hashes and drops empty slash segments', () => {
+    expect(getTagKey('a#b')).toBe('a#b')
+    expect(getTagKey('a//b')).toBe('a/b')
+    expect(getTagKey('/a/ /b/')).toBe('a/b')
+  })
 })

@@ -1,11 +1,17 @@
 package engine
 
 import (
+	"errors"
 	"math"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/performance"
+	"github.com/jiva-studio/numen/libs/shared/tokenizer"
+	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
 )
 
 func sigmoid(logit float64) float64 { return 1 / (1 + math.Exp(-logit)) }
@@ -85,12 +91,18 @@ func TestLoadPairTokenizerRejectsAFileWithoutAPairTemplate(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "tokenizer.json has no pair template") {
 		t.Errorf("loadPairTokenizer error = %v, want tokenizer.json has no pair template", err)
 	}
+	if !errors.Is(err, tokenizer.ErrNoPairTemplate) {
+		t.Errorf("loadPairTokenizer error = %v, want wrapped ErrNoPairTemplate", err)
+	}
 }
 
 func TestEncodeTruncatesAPairToTheTokenLimitOfTheProfile(t *testing.T) {
 	pairs, err := loadPairTokenizer(filepath.Join("testdata", "pair-template.json"), 9)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if pairs.pad != 3 {
+		t.Errorf("pad = %d, want 3", pairs.pad)
 	}
 
 	long := strings.Repeat("hello world abc ", 20)
@@ -104,5 +116,39 @@ func TestEncodeTruncatesAPairToTheTokenLimitOfTheProfile(t *testing.T) {
 	}
 	if enc.IDs[0] != 5 || enc.IDs[len(enc.IDs)-1] != 7 || slices.Index(enc.TypeIDs, 1) < 0 {
 		t.Errorf("encoding %v %v is not <s> A </s></s> B </s> of the pair template", enc.IDs, enc.TypeIDs)
+	}
+}
+
+func TestReadScoresShapeAndCountBoundaries(t *testing.T) {
+	if _, err := readScores([]float32{0.1, 0.2}, []int64{2, 2}); err == nil {
+		t.Error("readScores accepted shape [2 2] when len matched shape[0]")
+	}
+	if _, err := readScores([]float32{0.1}, []int64{3, 1}); err == nil {
+		t.Error("readScores accepted 1 logit for shape [3 1]")
+	}
+}
+
+func TestLoadPairTokenizerMissingFile(t *testing.T) {
+	_, err := loadPairTokenizer(filepath.Join(t.TempDir(), "missing.json"), 64)
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("error = %v, want os.ErrNotExist", err)
+	}
+}
+
+func TestOpenReturnsLocateError(t *testing.T) {
+	p := profile.Profile{
+		ID:           "owner/broken",
+		OnnxFile:     "m.onnx",
+		Dependencies: map[string]string{tokenizerFile: "dep-tok"},
+	}
+	if _, err := Open(t.Context(), nil, p, Fetch{}, nil, performance.Compute{}); err == nil {
+		t.Fatal("Open succeeded when Locate failed")
+	}
+}
+
+func TestGetCacheRootEmptyWhenUnset(t *testing.T) {
+	t.Setenv("NUMEN_SHARED_CACHE_DIR", "")
+	if got := getCacheRoot(); got != "" {
+		t.Errorf("getCacheRoot() = %q, want empty", got)
 	}
 }

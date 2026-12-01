@@ -37,6 +37,14 @@ describe('the rows of a list', () => {
     expect(getRows(levels, 10).map((row) => row.indent)).toStrictEqual([0, 10, 20, 30, 30, 30])
   })
 
+  it('ranks levels numerically regardless of document order', () => {
+    expect(
+      getRows([heading('C', 3, 0), heading('A', 1, 1), heading('B', 2, 2)], 10).map(
+        (row) => row.indent,
+      ),
+    ).toStrictEqual([20, 0, 10])
+  })
+
   it('are none for a note with no heading', () => {
     expect(getRows([], 10)).toStrictEqual([])
   })

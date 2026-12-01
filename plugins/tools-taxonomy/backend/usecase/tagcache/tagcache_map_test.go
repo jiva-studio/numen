@@ -1,6 +1,7 @@
 package tagcache_test
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"testing"
@@ -88,5 +89,42 @@ func TestGetMapUpdatesPathOfMovedNote(t *testing.T) {
 	want := map[string][]string{"rivers/a.md": {"river"}}
 	if got := s.getMap(t); !maps.EqualFunc(got, want, slices.Equal) {
 		t.Errorf("map = %v, want %v", got, want)
+	}
+}
+
+func TestListTaggedPathsAndStaleFallback(t *testing.T) {
+	s := newScene(map[string]string{
+		"a.md": "---\ntags: [Projects]\n---\n",
+		"b.md": "---\ntags: [Projects/Web]\n---\n",
+	})
+
+	paths, isStale, err := s.cache.ListTaggedPaths(t.Context(), "garden", "Projects")
+	if err != nil || isStale || !slices.Equal(paths, []string{"a.md", "b.md"}) {
+		t.Fatalf("ListTaggedPaths = (%v, %v, %v), want ([a.md b.md], false, nil)", paths, isStale, err)
+	}
+	exact, isStale, err := s.cache.ListExactlyTaggedPaths(t.Context(), "garden", "Projects")
+	if err != nil || isStale || !slices.Equal(exact, []string{"a.md"}) {
+		t.Fatalf("ListExactlyTaggedPaths = (%v, %v, %v), want ([a.md], false, nil)", exact, isStale, err)
+	}
+
+	s.vault.WriteFile("c.md", "---\ntags: [Projects]\n---\n")
+	s.reads.failing = true
+	stalePaths, isStale, err := s.cache.ListTaggedPaths(t.Context(), "garden", "Projects")
+	if err != nil || !isStale || !slices.Equal(stalePaths, []string{"a.md", "b.md"}) {
+		t.Fatalf("stale ListTaggedPaths = (%v, %v, %v), want ([a.md b.md], true, nil)", stalePaths, isStale, err)
+	}
+
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	gotPaths, isStale, err := s.cache.ListTaggedPaths(canceled, "garden", "Projects")
+	if err == nil || isStale || gotPaths != nil {
+		t.Fatalf("canceled ListTaggedPaths = (%v, %v, %v), want (nil, false, err)", gotPaths, isStale, err)
+	}
+
+	empty := newScene(map[string]string{"a.md": "---\ntags: [Projects]\n---\n"})
+	empty.reads.failing = true
+	gotPaths, isStale, err = empty.cache.ListTaggedPaths(t.Context(), "garden", "Projects")
+	if err == nil || isStale || gotPaths != nil {
+		t.Fatalf("empty failing ListTaggedPaths = (%v, %v, %v), want (nil, false, err)", gotPaths, isStale, err)
 	}
 }

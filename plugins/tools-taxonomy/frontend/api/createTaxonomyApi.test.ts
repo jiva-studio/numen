@@ -29,6 +29,27 @@ describe('the taxonomy API client', () => {
     })
   })
 
+  it('calls the GetTagMap method and forwards API errors directly', async () => {
+    const calledUrls: string[] = []
+    const api = createApi(SERVICE, {
+      origin: 'http://window',
+      fetch: async (url) => {
+        calledUrls.push(String(url))
+        return new Response(JSON.stringify({ code: 'unavailable', message: 'offline' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      },
+    })
+
+    const result = await createTaxonomyApi(api).getTagMap()
+
+    expect(calledUrls).toHaveLength(1)
+    expect(calledUrls[0]).toMatch(/\/GetTagMap$/)
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error.message).not.toBe('Invalid GetTagMap response')
+  })
+
   it('rejects a reply whose tags field is null or not a map of string arrays', async () => {
     for (const malformed of [
       null,
@@ -37,6 +58,7 @@ describe('the taxonomy API client', () => {
       { tags: [] },
       { tags: { 'notes/Quay.md': 'Port' } },
       { tags: { 'notes/Quay.md': [123] } },
+      { tags: { 'notes/Quay.md': ['Port', 123] } },
     ]) {
       const result = await callWithBody(malformed)
 

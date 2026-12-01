@@ -100,4 +100,75 @@ describe('the field cache', () => {
 
     expect(cache.get().projects).toEqual([{ name: 'work', count: 1 }])
   })
+
+  it('keeps the latest refresh when an older refresh settles afterward', async () => {
+    const answers: ((value: unknown) => void)[] = []
+    const listFields = vi.fn(() => new Promise((resolve) => answers.push(resolve)))
+    const cache = createFieldCache({ listFields } as never, { now: () => 0 })
+
+    const first = cache.refresh()
+    const second = cache.refresh()
+    answers[1]?.({
+      ok: true,
+      value: { projects: [{ name: 'newer', count: 1 }], contexts: [], tags: [] },
+    })
+    await second
+    answers[0]?.({
+      ok: true,
+      value: { projects: [{ name: 'older', count: 1 }], contexts: [], tags: [] },
+    })
+    await first
+
+    expect(cache.get().projects).toEqual([{ name: 'newer', count: 1 }])
+  })
+
+  it('does not resolve ensure until chained in-flight refreshes finish', async () => {
+    const answers: ((value: unknown) => void)[] = []
+    const listFields = vi.fn(() => new Promise((resolve) => answers.push(resolve)))
+    const cache = createFieldCache({ listFields } as never, { now: () => 0 })
+
+    const first = cache.refresh()
+    let isDone = false
+    const ensured = cache.ensure().then(() => {
+      isDone = true
+    })
+    const second = cache.refresh()
+
+    answers[0]?.({ ok: true, value: { projects: [], contexts: [], tags: [] } })
+    await first
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(isDone).toBe(false)
+
+    answers[1]?.({
+      ok: true,
+      value: { projects: [], contexts: [{ name: 'desk', count: 1 }], tags: [] },
+    })
+    await second
+    await ensured
+    expect(isDone).toBe(true)
+    expect(listFields).toHaveBeenCalledTimes(2)
+  })
+
+  it('treats any non-empty field list as populated and retries exactly at the 2000ms boundary', async () => {
+    const listWithTag = vi.fn(async () => ({
+      ok: true as const,
+      value: { projects: [], contexts: [], tags: [{ name: 'urgent', count: 1 }] },
+    }))
+    const populated = createFieldCache({ listFields: listWithTag } as never, { now: () => 0 })
+    await populated.refresh()
+    await populated.ensure()
+    expect(listWithTag).toHaveBeenCalledTimes(1)
+
+    let at = 0
+    const listEmptyFields = vi.fn(async () => ({
+      ok: true as const,
+      value: { projects: [], contexts: [], tags: [] },
+    }))
+    const empty = createFieldCache({ listFields: listEmptyFields } as never, { now: () => at })
+    await empty.ensure()
+    at = 2000
+    await empty.ensure()
+    expect(listEmptyFields).toHaveBeenCalledTimes(2)
+  })
 })

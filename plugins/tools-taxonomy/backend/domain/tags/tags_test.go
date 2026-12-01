@@ -21,6 +21,8 @@ func TestTheTagsOfAValueOfTheKeyTags(t *testing.T) {
 		"a list keeps its strings and numbers": {value: []any{"river", nil, []any{"x"}, float64(2.5)}, want: []string{"river", "2.5"}},
 		"empty segments are dropped":           {value: "//delta//mouth/", want: []string{"delta/mouth"}},
 		"a hash and spaces alone are no tag":   {value: []any{"#", "  ", "/"}, want: nil},
+		"empty tag before valid tag":           {value: []any{"#", "river"}, want: []string{"river"}},
+		"duplicate tag before valid tag":       {value: []any{"river", "River", "lake"}, want: []string{"river", "lake"}},
 		"only one leading hash is dropped":     {value: "##river", want: []string{"#river"}},
 		"a doubled hash is another tag":        {value: []any{"##river", "river"}, want: []string{"#river", "river"}},
 	} {
@@ -82,10 +84,54 @@ func TestTheTreeOfOneTagIsThatTagAndItsNestedTags(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("tree = %+v\nwant %+v", got, want)
 	}
-	if got := tags.GetTree(notes, "Lake"); len(got) != 0 {
-		t.Errorf("a tag no note has gave %+v", got)
+	if got := tags.GetTree(notes, "Lake"); got == nil || len(got) != 0 {
+		t.Errorf("a tag no note has gave %#v", got)
 	}
-	if got := tags.GetTree(notes, "Projects/Web/Api"); len(got) != 0 {
-		t.Errorf("a tag below every tag gave %+v", got)
+	if got := tags.GetTree(notes, "Projects/Web/Api"); got == nil || len(got) != 0 {
+		t.Errorf("a tag below every tag gave %#v", got)
+	}
+}
+
+func TestGetTreeSortsSiblings(t *testing.T) {
+	notes := map[string][]string{
+		"1.md": {"zeta", "echo", "delta", "charlie", "bravo", "alpha"},
+		"2.md": {"zeta", "echo", "delta"},
+		"3.md": {"zeta", "echo"},
+		"4.md": {"zeta"},
+	}
+
+	got := tags.GetTree(notes, "")
+
+	wantOrder := []string{"zeta", "echo", "delta", "alpha", "bravo", "charlie"}
+	if len(got) != len(wantOrder) {
+		t.Fatalf("len(tree) = %d, want %d", len(got), len(wantOrder))
+	}
+	for i, name := range wantOrder {
+		if got[i].Name != name {
+			t.Fatalf("tree[%d].Name = %q, want %q (all: %+v)", i, got[i].Name, name, got)
+		}
+	}
+}
+
+func TestGetCountsOrder(t *testing.T) {
+	notes := map[string][]string{
+		"1.md": {"zeta", "echo", "delta", "charlie", "bravo", "alpha"},
+		"2.md": {"zeta", "echo", "delta"},
+		"3.md": {"zeta", "echo"},
+		"4.md": {"zeta"},
+	}
+
+	got := tags.GetCounts(notes)
+
+	want := []tags.Count{
+		{Tag: "zeta", Count: 4},
+		{Tag: "echo", Count: 3},
+		{Tag: "delta", Count: 2},
+		{Tag: "alpha", Count: 1},
+		{Tag: "bravo", Count: 1},
+		{Tag: "charlie", Count: 1},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("GetCounts = %+v, want %+v", got, want)
 	}
 }
