@@ -15,11 +15,11 @@ func CheckRemotePath(notePath string) error {
 	if notePath == "" || path.Clean(notePath) != notePath || strings.HasPrefix(notePath, "/") || strings.HasPrefix(notePath, "../") || notePath == ".." {
 		return fmt.Errorf("%w: the path is not clean and relative", ErrInvalidPath)
 	}
-	if strings.ContainsFunc(notePath, IsForbiddenRune) {
+	if strings.ContainsFunc(notePath, isForbiddenRune) {
 		return fmt.Errorf("%w: the path holds a character no platform accepts", ErrInvalidPath)
 	}
 	for segment := range strings.SplitSeq(notePath, "/") {
-		if IsDeviceName(segment) || strings.HasSuffix(segment, ".") || strings.HasSuffix(segment, " ") {
+		if isDeviceName(segment) || strings.HasSuffix(segment, ".") || strings.HasSuffix(segment, " ") {
 			return fmt.Errorf("%w: a name that Windows cannot hold", ErrInvalidPath)
 		}
 	}
@@ -29,13 +29,11 @@ func CheckRemotePath(notePath string) error {
 	return nil
 }
 
-// IsForbiddenRune reports whether no platform accepts r in a path.
-func IsForbiddenRune(r rune) bool {
+func isForbiddenRune(r rune) bool {
 	return r == '\\' || unicode.IsControl(r) || strings.ContainsRune(`:*?"<>|`, r)
 }
 
-// IsDeviceName reports whether a segment is a Windows device name, with or without an extension.
-func IsDeviceName(segment string) bool {
+func isDeviceName(segment string) bool {
 	stem, _, _ := strings.Cut(segment, ".")
 	switch upper := strings.ToUpper(strings.TrimRight(stem, " ")); upper {
 	case "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$":

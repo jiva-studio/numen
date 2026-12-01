@@ -11,11 +11,11 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode"
 
 	"golang.org/x/crypto/chacha20poly1305"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 )
 
 const (
@@ -125,7 +125,7 @@ func GetShareName(folder string) string {
 // no character a platform refuses, does not end in a dot, is no Windows device name and is not empty.
 func CleanName(name string) string {
 	replaced := strings.Map(func(r rune) rune {
-		if r == '/' || note.IsForbiddenRune(r) {
+		if r == '/' || isForbiddenRune(r) {
 			return '_'
 		}
 		return r
@@ -134,7 +134,7 @@ func CleanName(name string) string {
 	if cleaned == "" {
 		return "Shared"
 	}
-	if note.IsDeviceName(cleaned) {
+	if isDeviceName(cleaned) {
 		return "_" + cleaned
 	}
 	return cleaned
@@ -321,4 +321,18 @@ func ParseInvitation(text string) (Invitation, error) {
 		ReaderFingerprint: identity.Fingerprint(raw[idSize : idSize+fingerprintSize]),
 		OwnerChain:        raw[idSize+fingerprintSize:],
 	}, nil
+}
+
+func isForbiddenRune(r rune) bool {
+	return unicode.IsControl(r) || strings.ContainsRune(`\:*?"<>|`, r)
+}
+
+func isDeviceName(name string) bool {
+	stem, _, _ := strings.Cut(name, ".")
+	switch upper := strings.ToUpper(strings.TrimRight(stem, " ")); upper {
+	case "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$":
+		return true
+	default:
+		return len(upper) == 4 && (strings.HasPrefix(upper, "COM") || strings.HasPrefix(upper, "LPT")) && upper[3] >= '1' && upper[3] <= '9'
+	}
 }
