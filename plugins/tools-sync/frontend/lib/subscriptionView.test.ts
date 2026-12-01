@@ -64,13 +64,6 @@ describe('formatSize', () => {
     expect(formatSize(512 * 2 ** 10)).toBe('512 KB')
   })
 })
-
-describe('getUsageText', () => {
-  it('shows a small use in MB against the quota in GB', () => {
-    expect(getUsageText(25 * 2 ** 20, 10 * GIB)).toBe('25 MB of 10 GB')
-  })
-})
-
 describe('getPlanLine', () => {
   it('joins the size, the price for a month and how often a monthly plan is billed', () => {
     expect(getPlanLine(PLUS)).toBe('100 GB, $10 / month, billed monthly')
@@ -243,6 +236,10 @@ describe('getUsagePercent', () => {
 describe('getUsageText', () => {
   it('says how much of the plan is used', () => {
     expect(getUsageText(2 * GIB, 100 * GIB)).toBe('2 GB of 100 GB')
+  })
+
+  it('shows a small use in MB against the quota in GB', () => {
+    expect(getUsageText(25 * 2 ** 20, 10 * GIB)).toBe('25 MB of 10 GB')
   })
 
   it('shows the used space above the quota as it is', () => {
