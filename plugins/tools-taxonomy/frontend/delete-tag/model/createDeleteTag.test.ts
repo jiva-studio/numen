@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Api, CommandNote } from '@numen/plugin-sdk'
+import { createApi, type Api, type CommandNote } from '@numen/plugin-sdk'
 import { createDeleteTag } from './createDeleteTag'
 
 const NOTE: CommandNote = {
@@ -86,5 +86,80 @@ describe('the command Delete tag', () => {
     ])
 
     await expect(createDeleteTag({ api }).handler(NOTE, 'Port')).rejects.toThrow('b.md: locked')
+  })
+
+  it('prefers the spelling from the earliest sorted path, drops blank tags, and deduplicates per note', async () => {
+    const { api } = createFakeApi({
+      'z.md': ['port'],
+      'a.md': ['', '   ', '#', 'Port', 'port'],
+    })
+
+    const items = await createDeleteTag({ api }).listItems(NOTE)
+
+    expect(items).toStrictEqual([{ id: 'Port', title: 'Port', detail: '2 notes' }])
+  })
+
+  it('does nothing when handler is invoked without an itemId', async () => {
+    const { api, calls } = createFakeApi(MAP)
+
+    await createDeleteTag({ api }).handler(NOTE, '')
+    await createDeleteTag({ api }).handler(NOTE, undefined)
+
+    expect(calls).toStrictEqual([])
+  })
+
+  it('throws the backend message when GetTagMap or SetTags fails and closes beginWrite on write failure', async () => {
+    const failRead = createApi('md.numen.tools.taxonomy', {
+      origin: 'http://window',
+      fetch: async () =>
+        new Response(JSON.stringify({ code: 'internal', message: 'read failed' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    })
+    await expect(createDeleteTag({ api: failRead }).listItems(NOTE)).rejects.toThrow('read failed')
+
+    const finished: (Record<string, readonly string[]> | undefined)[] = []
+    const failWrite = createApi('md.numen.tools.taxonomy', {
+      origin: 'http://window',
+      fetch: async (url) =>
+        String(url).endsWith('/GetTagMap')
+          ? new Response(JSON.stringify({ tags: MAP }), {
+              headers: { 'Content-Type': 'application/json' },
+            })
+          : new Response(JSON.stringify({ code: 'internal', message: 'write failed' }), {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+    })
+
+    await expect(
+      createDeleteTag({
+        api: failWrite,
+        beginWrite: () => (changed) => finished.push(changed),
+      }).handler(NOTE, 'Port'),
+    ).rejects.toThrow('write failed')
+    expect(finished).toStrictEqual([undefined])
+  })
+
+  it('commits only successful notes through beginWrite instead of setTags and joins multiple note errors', async () => {
+    const { api } = createFakeApi(MAP, [
+      { path: 'a.md', tags: ['Sea'] },
+      { path: 'b.md', tags: ['port'], error: 'locked' },
+      { path: 'c.md', tags: ['port'], error: 'readonly' },
+    ])
+    const setTagsCalls: Record<string, readonly string[]>[] = []
+    const finishCalls: (Record<string, readonly string[]> | undefined)[] = []
+
+    await expect(
+      createDeleteTag({
+        api,
+        setTags: (changed) => setTagsCalls.push(changed),
+        beginWrite: () => (changed) => finishCalls.push(changed),
+      }).handler(NOTE, 'Port'),
+    ).rejects.toThrow('b.md: locked; c.md: readonly')
+
+    expect(finishCalls).toStrictEqual([{ 'a.md': ['Sea'] }])
+    expect(setTagsCalls).toStrictEqual([])
   })
 })

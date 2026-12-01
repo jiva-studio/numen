@@ -18,4 +18,8 @@ describe('the fresh task of a stored task', () => {
     expect(createTaskLine([at(3, 'other')], at(7))).toBeUndefined()
     expect(createTaskLine([], at(7))).toBeUndefined()
   })
+
+  it('keeps the first task when two matching tasks are equally close', () => {
+    expect(createTaskLine([at(5), at(9)], at(7))).toEqual(at(5))
+  })
 })

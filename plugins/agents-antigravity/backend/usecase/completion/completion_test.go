@@ -100,7 +100,64 @@ func TestCompleteAnswersAndClassifiesFailures(t *testing.T) {
 	}
 	if _, err := slowComp.Complete(t.Context(), connection.Call{}, req); err == nil {
 		t.Error("Complete timeout succeeded, want try-next error")
-	} else if _, isTryNext := connection.IsTryNext(err); !isTryNext {
-		t.Errorf("Complete timeout = %v, want try-next error", err)
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {
+		t.Errorf("Complete timeout = %v (tryNext=%v wait=%v), want try-next wait 0", err, isTryNext, wait)
+	}
+}
+
+type missingProgram struct{}
+
+func (missingProgram) FindProgram() string { return "" }
+func (missingProgram) Answer(context.Context, connection.Call, string) (string, error) {
+	return "", nil
+}
+
+type stubFamilies struct{ items []reasoning.Family }
+
+func (f stubFamilies) List(context.Context, string) []reasoning.Family { return f.items }
+
+func TestCompleteValidationAndFamilyListing(t *testing.T) {
+	values := new(settings.Settings)
+	families := stubFamilies{items: []reasoning.Family{
+		{Name: "f1", Title: ""},
+		{Name: "f2", Title: "Family Two", Levels: []reasoning.Level{{Name: "low", Title: "Low"}, {Name: "high", Title: "High"}}},
+	}}
+
+	subj, err := New(Dependencies{Settings: values, Answerer: slowProgram{}, Models: families})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := subj.Complete(t.Context(), connection.Call{}, &llm.CompleteRequest{}); !connection.IsStop(err) {
+		t.Errorf("empty messages err = %v, want stop", err)
+	}
+	if _, err := writeRequest([]*llm.Message{{Role: "system", Text: "sys"}}); !errors.Is(err, errNoQuestion) {
+		t.Errorf("system-only err = %v, want errNoQuestion", err)
+	}
+	if _, err := writeRequest([]*llm.Message{{Role: "tool", Text: "x"}}); err == nil {
+		t.Error("expected error for unknown role")
+	}
+
+	listed, err := subj.ListModels(t.Context(), connection.Call{}, connection.OptionsQuery{})
+	if err != nil || len(listed.Options) != 2 || listed.Options[0].Title != "f1" || listed.Options[1].Title != "Family Two" {
+		t.Errorf("ListModels = (%+v, %v)", listed, err)
+	}
+	levels, err := subj.ListReasoningLevels(t.Context(), connection.Call{Options: map[string]string{llm.OptionModel: "f2"}})
+	if err != nil || len(levels) != 2 || levels[0].Value != "low" || levels[1].Value != "high" {
+		t.Errorf("ListReasoningLevels(f2) = (%+v, %v)", levels, err)
+	}
+
+	missing, err := New(Dependencies{Settings: values, Answerer: missingProgram{}, Models: families})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := missing.Complete(t.Context(), connection.Call{}, &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hi"}}}); err == nil {
+		t.Fatal("expected error for missing program")
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {
+		t.Errorf("missing Complete = (tryNext=%v wait=%v)", isTryNext, wait)
+	}
+	if _, err := missing.ListReasoningLevels(t.Context(), connection.Call{Options: map[string]string{llm.OptionModel: "f2"}}); err == nil {
+		t.Fatal("expected error for missing program in ListReasoningLevels")
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {
+		t.Errorf("missing ListReasoningLevels = (tryNext=%v wait=%v)", isTryNext, wait)
 	}
 }

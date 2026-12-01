@@ -221,4 +221,166 @@ describe('the tag map', () => {
 
     expect(signals[0]?.aborted).toBe(true)
   })
+
+  it('updates a path when a tag list of equal length changes one element and deletes emptied paths on reload', async () => {
+    const feed = createFeed({ 'a.md': ['Port', 'Sea'], 'b.md': ['Quay'] })
+    const map = createTagMap({ api: feed.api, events: feed.events })
+    const scope = effectScope()
+    scope.run(() => watchEffect(() => map.getTags('a.md')))
+    await flush()
+
+    map.setTags({ 'a.md': ['Port', 'Dock'] })
+    expect(map.getTags('a.md')).toStrictEqual(['Port', 'Dock'])
+
+    map.setTags({ 'a.md': [] })
+    expect(map.getTags('a.md')).toBe(map.getTags('missing.md'))
+
+    await feed.changeVault({ 'a.md': [] })
+    expect(map.getTags('b.md')).toStrictEqual([])
+    expect(map.getTags('a.md')).toStrictEqual([])
+
+    scope.stop()
+    map.stop()
+  })
+
+  it('recovers when getTagMap rejects and retries on the next load', async () => {
+    const getTagMap = vi
+      .fn<() => Promise<Result<TagMapResponse, ApiError>>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ ok: true, value: { tags: { 'a.md': ['Port'] } } })
+    const map = createTagMap({ api: { getTagMap } })
+
+    await map.waitForLoad()
+    expect(map.getTags('a.md')).toStrictEqual([])
+
+    await map.waitForLoad()
+    expect(map.getTags('a.md')).toStrictEqual(['Port'])
+    expect(getTagMap).toHaveBeenCalledTimes(2)
+    map.stop()
+  })
+
+  it('ignores late read results after stop and does not reload on vault change or waitForLoad once stopped', async () => {
+    let resolveRead!: (res: Result<TagMapResponse, ApiError>) => void
+    const listeners: ((event: VaultChangeEvent) => void | Promise<void>)[] = []
+    const getTagMap = vi.fn(
+      () =>
+        new Promise<Result<TagMapResponse, ApiError>>((resolve) => {
+          resolveRead = resolve
+        }),
+    )
+    const map = createTagMap({
+      api: { getTagMap },
+      events: {
+        onVaultChange: (handler) => {
+          listeners.push(handler)
+          return { dispose: () => undefined }
+        },
+      },
+    })
+    const scope = effectScope()
+    scope.run(() => watchEffect(() => map.getTags('a.md')))
+
+    await listeners[0]?.({})
+    map.stop()
+    resolveRead({ ok: true, value: { tags: { 'a.md': ['Port'] } } })
+    await flush()
+
+    expect(map.getTags('a.md')).toStrictEqual([])
+    await listeners[0]?.({})
+    await map.waitForLoad()
+    expect(getTagMap).toHaveBeenCalledTimes(1)
+    scope.stop()
+  })
+
+  it('reloads after an in-flight read is invalidated only when a scope is active', async () => {
+    let resolveRead!: (res: Result<TagMapResponse, ApiError>) => void
+    const listeners: ((event: VaultChangeEvent) => void | Promise<void>)[] = []
+    const getTagMap = vi
+      .fn<() => Promise<Result<TagMapResponse, ApiError>>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<Result<TagMapResponse, ApiError>>((resolve) => {
+            resolveRead = resolve
+          }),
+      )
+      .mockResolvedValue({ ok: true, value: { tags: { 'a.md': ['Fresh'] } } })
+    const map = createTagMap({
+      api: { getTagMap },
+      events: {
+        onVaultChange: (handler) => {
+          listeners.push(handler)
+          return { dispose: () => undefined }
+        },
+      },
+    })
+
+    const pending = map.waitForLoad()
+    await listeners[0]?.({})
+    resolveRead({ ok: true, value: { tags: { 'a.md': ['Stale'] } } })
+    await pending
+    await flush()
+
+    expect(getTagMap).toHaveBeenCalledTimes(1)
+
+    await map.waitForLoad()
+    expect(getTagMap).toHaveBeenCalledTimes(2)
+    expect(map.getTags('a.md')).toStrictEqual(['Fresh'])
+    map.stop()
+  })
+
+  it('aborts an in-flight read on setTags and handles beginWrite version, duplicate, empty, and stopped finishes', async () => {
+    let resolveRead!: (res: Result<TagMapResponse, ApiError>) => void
+    const signals: (AbortSignal | undefined)[] = []
+    const getTagMap = vi
+      .fn<(options?: { signal?: AbortSignal }) => Promise<Result<TagMapResponse, ApiError>>>()
+      .mockImplementationOnce((options) => {
+        signals.push(options?.signal)
+        return new Promise<Result<TagMapResponse, ApiError>>((resolve) => {
+          resolveRead = resolve
+        })
+      })
+      .mockResolvedValue({ ok: true, value: { tags: { 'a.md': ['Server'] } } })
+    const map = createTagMap({ api: { getTagMap } })
+
+    const loading = map.waitForLoad()
+    map.setTags({ 'a.md': ['Local'] })
+    expect(signals[0]?.aborted).toBe(true)
+    resolveRead({ ok: true, value: { tags: { 'a.md': ['Stale'] } } })
+    await loading
+    expect(map.getTags('a.md')).toStrictEqual(['Local'])
+
+    // beginWrite -> finish applies once and ignores duplicate or empty calls
+    const finishEmpty = map.beginWrite()
+    finishEmpty(undefined)
+    finishEmpty({ 'a.md': ['Ignored'] })
+    expect(map.getTags('a.md')).toStrictEqual(['Local'])
+
+    const finishOnce = map.beginWrite()
+    finishOnce({ 'a.md': ['Written'] })
+    finishOnce({ 'a.md': ['Second'] })
+    expect(map.getTags('a.md')).toStrictEqual(['Written'])
+
+    // finish after stop is ignored
+    const finishAfterStop = map.beginWrite()
+    map.stop()
+    finishAfterStop({ 'a.md': ['AfterStop'] })
+    expect(map.getTags('a.md')).toStrictEqual(['Written'])
+  })
+
+  it('detects version advances across both setTags and readOnce when a pending write finishes', async () => {
+    const getTagMap = vi.fn(async (): Promise<Result<TagMapResponse, ApiError>> => ({
+      ok: true,
+      value: { tags: { 'a.md': ['Server'] } },
+    }))
+    const map = createTagMap({ api: { getTagMap } })
+
+    const finishStale = map.beginWrite()
+    map.setTags({ 'a.md': ['Mid'] })
+    await map.waitForLoad()
+    expect(map.getTags('a.md')).toStrictEqual(['Server'])
+
+    finishStale({ 'a.md': ['StaleWrite'] })
+    expect(map.getTags('a.md')).toStrictEqual(['Server'])
+    map.stop()
+  })
 })

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -156,9 +157,12 @@ func callFor(model string) connection.Call {
 
 func checkFailure(t *testing.T, err error, isTryNext bool, reason connection.Reason) {
 	t.Helper()
-	_, gotTryNext := connection.IsTryNext(err)
+	retryAfter, gotTryNext := connection.IsTryNext(err)
 	if isTryNext && !gotTryNext {
 		t.Fatalf("error = %v, want a try-next failure", err)
+	}
+	if isTryNext && retryAfter != 0 {
+		t.Errorf("retryAfter = %v, want 0", retryAfter)
 	}
 	if !isTryNext && !connection.IsStop(err) {
 		t.Fatalf("error = %v, want a stop failure", err)
@@ -457,5 +461,413 @@ func TestLocalRerankingWaitsAtTheProviderCallsPriority(t *testing.T) {
 	}
 	if got := len(open.opened[0].getCalls()); got != 0 {
 		t.Fatalf("scored %d times without a turn", got)
+	}
+}
+
+type dynamicSource struct {
+	mu    sync.Mutex
+	files []profile.UserFile
+	err   error
+}
+
+func (s *dynamicSource) Load(report func(file string, err error)) (*profile.Profiles, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.err != nil {
+		return nil, s.err
+	}
+	table, err := profile.GetShippedProfiles()
+	if err != nil {
+		return nil, err
+	}
+	return table.WithUserProfiles("/data/profiles", s.files, report), nil
+}
+
+func TestRerankReloadsWhenProfileFilesChange(t *testing.T) {
+	src := &dynamicSource{
+		files: []profile.UserFile{{
+			Path: "m.json",
+			Data: []byte(`{"id":"owner/dyn","maxTokens":256,"onnxFile":"m.onnx","dependencies":{"m.onnx":"d1","tokenizer.json":"t1"},"sha256":{"m.onnx":"s1"}}`),
+		}},
+	}
+	open := newOpener()
+	r, err := reranking.New(src, open.open, hosttest.NewQueue().EnqueueWork, (&reports{}).report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := r.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	if _, err := r.Rerank(t.Context(), callFor("owner/dyn"), "q", []string{"d"}); err != nil {
+		t.Fatal(err)
+	}
+	src.mu.Lock()
+	src.files = []profile.UserFile{{
+		Path: "m.json",
+		Data: []byte(`{"id":"owner/dyn","maxTokens":256,"onnxFile":"m.onnx","dependencies":{"m.onnx":"d2","tokenizer.json":"t1"},"sha256":{"m.onnx":"s1"}}`),
+	}}
+	src.mu.Unlock()
+	if _, err := r.Rerank(t.Context(), callFor("owner/dyn"), "q", []string{"d"}); err != nil {
+		t.Fatal(err)
+	}
+	src.mu.Lock()
+	src.files = []profile.UserFile{{
+		Path: "m.json",
+		Data: []byte(`{"id":"owner/dyn","maxTokens":256,"onnxFile":"m.onnx","dependencies":{"m.onnx":"d2","tokenizer.json":"t1"},"sha256":{"m.onnx":"s2"}}`),
+	}}
+	src.mu.Unlock()
+	if _, err := r.Rerank(t.Context(), callFor("owner/dyn"), "q", []string{"d"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(open.getScorers()); got != 3 {
+		t.Errorf("opened %d models, want 3 after dependency and sha256 changes", got)
+	}
+}
+
+func TestRerankAfterCloseReturnsTryNext(t *testing.T) {
+	open := newOpener()
+	r, err := reranking.New(shippedSource{}, open.open, hosttest.NewQueue().EnqueueWork, (&reports{}).report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	_, err = r.Rerank(t.Context(), callFor(""), "q", []string{"d"})
+	checkFailure(t, err, true, connection.ReasonUnavailable)
+	if got := len(open.getScorers()); got != 0 {
+		t.Errorf("opened %d models after Close", got)
+	}
+}
+
+type watchDoneCtx struct {
+	context.Context
+	onDone func()
+}
+
+func (w watchDoneCtx) Done() <-chan struct{} {
+	w.onDone()
+	return w.Context.Done()
+}
+
+func TestRerankOtherModelIgnoresFailedLoad(t *testing.T) {
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	openFn := func(_ context.Context, p profile.Profile) (ports.Scorer, error) {
+		if p.ID == gteID {
+			started <- struct{}{}
+			<-release
+			return nil, errors.New("gte failed")
+		}
+		return &fakeScorer{profile: p, score: scoreByLength}, nil
+	}
+	r, err := reranking.New(shippedSource{}, openFn, hosttest.NewQueue().EnqueueWork, (&reports{}).report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := r.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	gteErr := make(chan error, 1)
+	go func() {
+		_, err := r.Rerank(t.Context(), callFor(gteID), "q", []string{"d"})
+		gteErr <- err
+	}()
+	select {
+	case <-started:
+	case <-time.After(waitLimit):
+		t.Fatal("gte load did not start")
+	}
+
+	bgeWaiting := make(chan struct{})
+	bgeCtx := watchDoneCtx{Context: t.Context(), onDone: sync.OnceFunc(func() { close(bgeWaiting) })}
+	bgeErr := make(chan error, 1)
+	go func() {
+		_, err := r.Rerank(bgeCtx, callFor(bgeID), "q", []string{"d"})
+		bgeErr <- err
+	}()
+	select {
+	case <-bgeWaiting:
+	case <-time.After(waitLimit):
+		t.Fatal("bge call did not wait on active load")
+	}
+	close(release)
+
+	select {
+	case err := <-gteErr:
+		checkFailure(t, err, true, connection.ReasonUnavailable)
+	case <-time.After(waitLimit):
+		t.Fatal("gte call did not return")
+	}
+	select {
+	case err := <-bgeErr:
+		if err != nil {
+			t.Fatalf("bge call failed after gte load error: %v", err)
+		}
+	case <-time.After(waitLimit):
+		t.Fatal("bge call did not return")
+	}
+}
+
+func TestConcurrentRerankSharesActiveLoad(t *testing.T) {
+	open := newOpener()
+	open.started = make(chan context.Context, 4)
+	open.release = make(chan struct{})
+	r := newRerankingUseCase(t, open, &reports{})
+
+	firstErr := make(chan error, 1)
+	go func() {
+		_, err := r.Rerank(t.Context(), callFor(bgeID), "q", []string{"d"})
+		firstErr <- err
+	}()
+	select {
+	case <-open.started:
+	case <-time.After(waitLimit):
+		t.Fatal("load did not start")
+	}
+
+	secondWaiting := make(chan struct{})
+	secondCtx := watchDoneCtx{Context: t.Context(), onDone: sync.OnceFunc(func() { close(secondWaiting) })}
+	secondErr := make(chan error, 1)
+	go func() {
+		_, err := r.Rerank(secondCtx, callFor(bgeID), "q", []string{"d"})
+		secondErr <- err
+	}()
+	select {
+	case <-secondWaiting:
+	case <-time.After(waitLimit):
+		t.Fatal("second call did not wait on active load")
+	}
+	close(open.release)
+
+	for _, ch := range []chan error{firstErr, secondErr} {
+		select {
+		case err := <-ch:
+			if err != nil {
+				t.Fatalf("concurrent Rerank: %v", err)
+			}
+		case <-time.After(waitLimit):
+			t.Fatal("concurrent Rerank timed out")
+		}
+	}
+	if got := len(open.getScorers()); got != 1 {
+		t.Errorf("opened %d models for concurrent calls, want 1", got)
+	}
+}
+
+func TestCloseCancelsAndWaitsForActiveLoad(t *testing.T) {
+	started := make(chan struct{}, 1)
+	var finished atomic.Bool
+	var ctxCanceled atomic.Bool
+	openFn := func(ctx context.Context, _ profile.Profile) (ports.Scorer, error) {
+		started <- struct{}{}
+		<-ctx.Done()
+		ctxCanceled.Store(errors.Is(ctx.Err(), context.Canceled))
+		finished.Store(true)
+		return nil, ctx.Err()
+	}
+	r, err := reranking.New(shippedSource{}, openFn, hosttest.NewQueue().EnqueueWork, (&reports{}).report)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	callErr := make(chan error, 1)
+	go func() {
+		_, err := r.Rerank(t.Context(), callFor(bgeID), "q", []string{"d"})
+		callErr <- err
+	}()
+	select {
+	case <-started:
+	case <-time.After(waitLimit):
+		t.Fatal("load did not start")
+	}
+	if err := r.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if !finished.Load() {
+		t.Error("Close returned before active load finished")
+	}
+	if !ctxCanceled.Load() {
+		t.Error("Close did not cancel the load context")
+	}
+	select {
+	case <-callErr:
+	case <-time.After(waitLimit):
+		t.Fatal("blocked call did not return after Close")
+	}
+}
+
+type failingCloseScorer struct {
+	fakeScorer
+	closeErr error
+}
+
+func (f *failingCloseScorer) Close() error {
+	if err := f.fakeScorer.Close(); err != nil && f.closeErr == nil {
+		return err
+	}
+	return f.closeErr
+}
+
+func TestModelSwitchReportsCloseError(t *testing.T) {
+	report := &reports{}
+	openFn := func(_ context.Context, p profile.Profile) (ports.Scorer, error) {
+		var closeErr error
+		if p.ID == gteID {
+			closeErr = errors.New("close failed")
+		}
+		return &failingCloseScorer{
+			fakeScorer: fakeScorer{profile: p, score: scoreByLength},
+			closeErr:   closeErr,
+		}, nil
+	}
+	r, err := reranking.New(shippedSource{}, openFn, hosttest.NewQueue().EnqueueWork, report.report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := r.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := r.Rerank(t.Context(), callFor(gteID), "q", []string{"d"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Rerank(t.Context(), callFor(bgeID), "q", []string{"d"}); err != nil {
+		t.Fatal(err)
+	}
+	texts := report.getTexts()
+	if len(texts) != 1 || !strings.Contains(texts[0], "close the model") || !strings.Contains(texts[0], "close failed") {
+		t.Errorf("reported %v, want close the model error", texts)
+	}
+}
+
+type failingTurn struct {
+	err error
+}
+
+func (f failingTurn) Release() error                { return f.err }
+func (f failingTurn) WatchWaiting() <-chan struct{} { return nil }
+
+func TestRerankJoinsTurnReleaseError(t *testing.T) {
+	releaseErr := errors.New("release failed")
+	queue := func(context.Context, host.Work) (host.Turn, error) {
+		return failingTurn{err: releaseErr}, nil
+	}
+	open := newOpener()
+	r, err := reranking.New(shippedSource{}, open.open, queue, (&reports{}).report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := r.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	_, err = r.Rerank(t.Context(), callFor(""), "q", []string{"d"})
+	if !errors.Is(err, releaseErr) {
+		t.Errorf("error = %v, want %v", err, releaseErr)
+	}
+}
+
+type errorScorer struct {
+	err    error
+	onCall func()
+}
+
+func (e *errorScorer) ScorePairs(context.Context, string, []string) ([]float32, error) {
+	if e.onCall != nil {
+		e.onCall()
+	}
+	return nil, e.err
+}
+
+func (e *errorScorer) Close() error { return nil }
+
+func TestRerankReportsScorerErrorAndCancel(t *testing.T) {
+	report := &reports{}
+	scorerErr := errors.New("inference crash")
+	openFn := func(context.Context, profile.Profile) (ports.Scorer, error) {
+		return &errorScorer{err: scorerErr}, nil
+	}
+	r, err := reranking.New(shippedSource{}, openFn, hosttest.NewQueue().EnqueueWork, report.report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := r.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	_, err = r.Rerank(t.Context(), callFor(""), "q", []string{"a", "b"})
+	checkFailure(t, err, true, connection.ReasonUnavailable)
+	texts := report.getTexts()
+	if len(texts) != 1 || !strings.Contains(texts[0], "inference crash") {
+		t.Errorf("reported %v, want inference crash", texts)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	openCancel := func(context.Context, profile.Profile) (ports.Scorer, error) {
+		return &errorScorer{err: errors.New("aborted"), onCall: cancel}, nil
+	}
+	rc, err := reranking.New(shippedSource{}, openCancel, hosttest.NewQueue().EnqueueWork, (&reports{}).report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := rc.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := rc.Rerank(ctx, callFor(""), "q", []string{"a"}); !errors.Is(err, context.Canceled) {
+		t.Errorf("canceled during scoring: err = %v, want context.Canceled", err)
+	}
+}
+
+func TestProfileSourceFailureAfterInit(t *testing.T) {
+	src := &dynamicSource{}
+	report := &reports{}
+	r, err := reranking.New(src, newOpener().open, hosttest.NewQueue().EnqueueWork, report.report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := r.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	src.mu.Lock()
+	src.err = errors.New("disk unreadable")
+	src.mu.Unlock()
+
+	_, err = r.Rerank(t.Context(), callFor(""), "q", []string{"a"})
+	checkFailure(t, err, true, connection.ReasonUnavailable)
+	if texts := report.getTexts(); len(texts) != 1 || !strings.Contains(texts[0], "profiles") {
+		t.Errorf("reported %v, want profiles error", texts)
+	}
+
+	_, err = r.ListModels(t.Context(), callFor(""), connection.OptionsQuery{})
+	checkFailure(t, err, true, connection.ReasonUnavailable)
+}
+
+func TestListModelsAndDetectCanceledContext(t *testing.T) {
+	r := newRerankingUseCase(t, newOpener(), &reports{})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if _, err := r.ListModels(ctx, callFor(""), connection.OptionsQuery{}); !errors.Is(err, context.Canceled) {
+		t.Errorf("ListModels canceled: err = %v, want context.Canceled", err)
+	}
+	if _, err := r.DetectConnections(ctx, connection.Call{Type: "local-reranker"}); !errors.Is(err, context.Canceled) {
+		t.Errorf("DetectConnections canceled: err = %v, want context.Canceled", err)
 	}
 }

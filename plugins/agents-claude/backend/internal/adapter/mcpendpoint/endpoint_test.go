@@ -1,6 +1,7 @@
 package mcpendpoint
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net"
@@ -229,4 +230,83 @@ func getTrackedCount(served *Endpoint) int {
 	served.statesMu.Lock()
 	defer served.statesMu.Unlock()
 	return len(served.states)
+}
+
+func TestToolInvocationReadResultAndAuthEdges(t *testing.T) {
+	listed := []*tools.ToolInfo{{Name: "echo", Effect: tools.ReadOnly}}
+	served, err := serve(t.Context(), listed, func(_ context.Context, name string, args []byte) (*tools.CallResponse, error) {
+		if strings.Contains(string(args), "fail") {
+			return nil, errors.New("invoke boom")
+		}
+		return &tools.CallResponse{Result: &tools.CallResult{Text: "ok:" + name}}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := served.Close(t.Context()); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+
+	sessionID := initializeSession(t, served)
+	okBody := postMCP(t, served, sessionID, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"echo","arguments":{"msg":"hi"}}}`)
+	if !strings.Contains(okBody, "ok:echo") {
+		t.Errorf("ok tool call = %s", okBody)
+	}
+	errBody := postMCP(t, served, sessionID, `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"echo","arguments":{"msg":"fail"}}}`)
+	if !strings.Contains(errBody, "invoke boom") || !strings.Contains(errBody, `"isError":true`) {
+		t.Errorf("err tool call = %s", errBody)
+	}
+
+	// Token without "Bearer " prefix must be rejected even if the raw value equals the token.
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, served.GetURL(), strings.NewReader(initializeBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", served.GetToken())
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if closeErr := resp.Body.Close(); closeErr != nil {
+		t.Error(closeErr)
+	}
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("raw token without Bearer = %d, want 401", resp.StatusCode)
+	}
+
+	// readResult cases.
+	if res := readResult("t1", &tools.CallResponse{Error: tools.ErrorCodeUnknownTool}); !res.IsError || len(res.Content) != 1 {
+		t.Errorf("unknown tool result = %+v", res)
+	}
+	if res := readResult("t1", &tools.CallResponse{Error: tools.ErrorCodeBadArguments}); !res.IsError || len(res.Content) != 1 {
+		t.Errorf("bad args result = %+v", res)
+	}
+	if res := readResult("t1", &tools.CallResponse{Result: &tools.CallResult{}}); res.StructuredContent != nil || len(res.Content) != 0 {
+		t.Errorf("empty result = %+v", res)
+	}
+	if res := readResult("t1", &tools.CallResponse{Result: &tools.CallResult{Structured: []byte(`{"x":1}`)}}); res.StructuredContent == nil || len(res.Content) != 1 {
+		t.Errorf("structured-only result = %+v", res)
+	}
+	if res := readResult("t1", &tools.CallResponse{Result: &tools.CallResult{Text: "hello", Structured: []byte(`{"x":1}`)}}); res.StructuredContent == nil || len(res.Content) != 1 {
+		t.Errorf("text+structured result = %+v", res)
+	}
+
+	// readObject and declareTool output schema edge cases.
+	if _, ok := readObject([]byte("null")); ok {
+		t.Error("readObject(null) = true, want false")
+	}
+	if _, ok := readObject([]byte("{bad")); ok {
+		t.Error("readObject({bad) = true, want false")
+	}
+	declared := declareTool(&tools.ToolInfo{Name: "t", OutputSchema: []byte("null")})
+	if declared.OutputSchema != nil {
+		t.Errorf("OutputSchema for null = %v, want nil", declared.OutputSchema)
+	}
+
+	// isLoopbackOrigin edge cases.
+	if isLoopbackOrigin("://bad") || isLoopbackOrigin("http://not-an-ip") || !isLoopbackOrigin("http://127.0.0.1:8080") {
+		t.Error("isLoopbackOrigin mismatch")
+	}
 }

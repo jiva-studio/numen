@@ -23,6 +23,11 @@ describe('formatShortcut', () => {
   it('writes nothing for a command without a shortcut', () => {
     expect(formatShortcut('', 'linux')).toBe('')
   })
+
+  it('drops empty segments around extra plus signs', () => {
+    expect(formatShortcut('mod++e', 'linux')).toBe('Ctrl+E')
+    expect(formatShortcut(' + mod + ', 'linux')).toBe('Ctrl')
+  })
 })
 
 describe('formatTooltip', () => {

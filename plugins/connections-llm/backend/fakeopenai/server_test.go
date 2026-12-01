@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -302,5 +303,187 @@ func TestRoutesChatStreamAndValidationErrors(t *testing.T) {
 	}
 	if len(fake.Requests()) == 0 {
 		t.Error("expected recorded requests")
+	}
+}
+
+type failingWriter struct {
+	header http.Header
+	failAt int
+	writes int
+}
+
+func (w *failingWriter) Header() http.Header { return w.header }
+func (w *failingWriter) WriteHeader(int)     {}
+func (w *failingWriter) Write(p []byte) (int, error) {
+	w.writes++
+	if w.writes >= w.failAt {
+		return 0, errors.New("write failed")
+	}
+	return len(p), nil
+}
+
+func TestStreamScriptsRerankModelsAndMalformedJSON(t *testing.T) {
+	// Dimensions == 1 must keep 1 (not fall back to DefaultDimensions).
+	if got := len(New(Config{Dimensions: 1}).BuildVector("a")); got != 1 {
+		t.Errorf("Dimensions=1 vector len = %d, want 1", got)
+	}
+
+	fake := New(Config{
+		Models:       []Model{{ID: "m1", Name: "Model 1"}},
+		RerankModels: []Model{{ID: "r1", Name: "Rerank 1"}},
+		IsLabeled:    true,
+	})
+
+	// Unreadable body must not record a request.
+	badBodyReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/models", brokenReader{})
+	badBodyRec := httptest.NewRecorder()
+	fake.ServeHTTP(badBodyRec, badBodyReq)
+	if badBodyRec.Code != http.StatusBadRequest || len(fake.Requests()) != 0 {
+		t.Errorf("unreadable body: code=%d recorded=%d", badBodyRec.Code, len(fake.Requests()))
+	}
+
+	// GET /models?output_modalities=rerank returns labeled rerank models with full metadata.
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/models?output_modalities=rerank", nil)
+	rec := httptest.NewRecorder()
+	fake.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("rerank models status = %d", rec.Code)
+	}
+	var modelsResp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &modelsResp); err != nil {
+		t.Fatal(err)
+	}
+	dataList, ok := modelsResp["data"].([]any)
+	if !ok || len(dataList) != 1 {
+		t.Fatalf("rerank models data = %+v", modelsResp)
+	}
+	firstModel, ok := dataList[0].(map[string]any)
+	if !ok {
+		t.Fatalf("first model = %T", dataList[0])
+	}
+	arch, ok := firstModel["architecture"].(map[string]any)
+	if !ok {
+		t.Fatalf("architecture = %T", firstModel["architecture"])
+	}
+	outMods, ok := arch["output_modalities"].([]any)
+	if !ok {
+		t.Fatalf("output_modalities = %T", arch["output_modalities"])
+	}
+	supParams, ok := firstModel["supported_parameters"].([]any)
+	if !ok {
+		t.Fatalf("supported_parameters = %T", firstModel["supported_parameters"])
+	}
+	if firstModel["id"] != "r1" || firstModel["context_length"] != float64(128000) ||
+		len(supParams) != 2 || len(outMods) != 1 || outMods[0] != "rerank" {
+		t.Errorf("rerank model = %+v", firstModel)
+	}
+
+	// DELETE /models?output_modalities=rerank must be 404.
+	delReq := httptest.NewRequestWithContext(t.Context(), http.MethodDelete, "/v1/models?output_modalities=rerank", nil)
+	delRec := httptest.NewRecorder()
+	fake.ServeHTTP(delRec, delReq)
+	if delRec.Code != http.StatusNotFound {
+		t.Errorf("DELETE rerank models = %d, want 404", delRec.Code)
+	}
+
+	// Unlabeled server serves regular models on ?output_modalities=rerank.
+	unlabeled := New(Config{Models: []Model{{ID: "m1"}}, RerankModels: []Model{{ID: "r1"}}})
+	uRec := httptest.NewRecorder()
+	unlabeled.ServeHTTP(uRec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/models?output_modalities=rerank", nil))
+	if uRec.Code != http.StatusOK || !strings.Contains(uRec.Body.String(), `"m1"`) {
+		t.Errorf("unlabeled rerank models = %d %s", uRec.Code, uRec.Body.String())
+	}
+
+	// Malformed JSON where required fields are still populated must return 400.
+	if got := post(t, fake, "/v1/chat/completions", "", `{"model":"m","stream":"bad","messages":[{"role":"user","content":"hi"}]}`).Code; got != http.StatusBadRequest {
+		t.Errorf("chat bad stream type = %d, want 400", got)
+	}
+	if got := post(t, fake, "/v1/embeddings", "", `{"model":"m","input":["a",123]}`).Code; got != http.StatusBadRequest {
+		t.Errorf("embeddings bad input element = %d, want 400", got)
+	}
+	if got := post(t, fake, "/v1/rerank", "", `{"model":"m","query":123,"documents":["a"]}`).Code; got != http.StatusBadRequest {
+		t.Errorf("rerank bad query type = %d, want 400", got)
+	}
+
+	// QueueStream consumes scripts in order, then falls back to echo, and sets SSE headers.
+	fake.QueueStream(
+		Stream{Chunks: []string{`{"choices":[{"delta":{"content":"one"}}]}`, "[DONE]"}},
+		Stream{Chunks: []string{`{"choices":[{"delta":{"content":"two"}}]}`, "[DONE]"}},
+	)
+	s1 := post(t, fake, "/v1/chat/completions", "", `{"model":"m","stream":true,"messages":[{"role":"user","content":"hi"}]}`)
+	s2 := post(t, fake, "/v1/chat/completions", "", `{"model":"m","stream":true,"messages":[{"role":"user","content":"hi"}]}`)
+	s3 := post(t, fake, "/v1/chat/completions", "", `{"model":"m","stream":true,"messages":[{"role":"user","content":"hi"}]}`)
+	if s1.Code != http.StatusOK || s1.Header().Get("Content-Type") != "text/event-stream" || !strings.Contains(s1.Body.String(), `"one"`) {
+		t.Errorf("stream 1 = %d %q %s", s1.Code, s1.Header().Get("Content-Type"), s1.Body.String())
+	}
+	if !strings.Contains(s2.Body.String(), `"two"`) || !strings.Contains(s3.Body.String(), `"echo"`) || !strings.Contains(s3.Body.String(), `": hi"`) {
+		t.Errorf("stream 2=%s stream 3=%s", s2.Body.String(), s3.Body.String())
+	}
+
+	// encodeDelta with unmarshalable value returns "{}".
+	if got := encodeDelta(map[string]any{"bad": make(chan int)}, ""); got != "{}" {
+		t.Errorf("encodeDelta(bad) = %q, want {}", got)
+	}
+	if got := encodeDelta(map[string]any{"content": "x"}, ""); !strings.Contains(got, `"index":0`) {
+		t.Errorf("encodeDelta(ok) = %q, want index 0", got)
+	}
+
+	// writeChunks returns false on write error and on canceled pause.
+	fw := &failingWriter{header: http.Header{}, failAt: 1}
+	ctrl := http.NewResponseController(fw)
+	reqOK := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/chat/completions", nil)
+	if fake.writeChunks(fw, reqOK, ctrl, Stream{Chunks: []string{"a"}}) {
+		t.Error("expected writeChunks to return false on write error")
+	}
+
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	reqCanceled := httptest.NewRequestWithContext(canceled, http.MethodPost, "/v1/chat/completions", nil)
+	recPause := httptest.NewRecorder()
+	if fake.writeChunks(recPause, reqCanceled, http.NewResponseController(recPause), Stream{Chunks: []string{"a", "b"}, Pause: time.Second}) {
+		t.Error("expected writeChunks to return false on canceled pause")
+	}
+	if strings.Contains(recPause.Body.String(), "data: b") {
+		t.Errorf("second chunk should not be written after canceled pause: %s", recPause.Body.String())
+	}
+
+	// Delayed request with already-canceled context aborts immediately without serving 200 body.
+	fake.Delay("/models", time.Minute)
+	abortRec := httptest.NewRecorder()
+	fake.ServeHTTP(abortRec, httptest.NewRequestWithContext(canceled, http.MethodGet, "/v1/models", nil))
+	if abortRec.Body.Len() != 0 {
+		t.Errorf("aborted delayed request wrote body: %q", abortRec.Body.String())
+	}
+}
+
+func TestBrokenStreamClosesConnection(t *testing.T) {
+	fake := New(Config{})
+	fake.QueueStream(Stream{Chunks: []string{`{"choices":[]}`}, IsBroken: true})
+	ts := httptest.NewServer(fake)
+	t.Cleanup(ts.Close)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL+"/v1/chat/completions",
+		strings.NewReader(`{"model":"m","stream":true,"messages":[{"role":"user","content":"hi"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := ts.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := resp.Body.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	body, readErr := io.ReadAll(resp.Body)
+	if !strings.Contains(string(body), `data: {"choices":[]}`) {
+		t.Errorf("body = %q, want scripted chunk", string(body))
+	}
+	if readErr == nil || errors.Is(readErr, io.EOF) || errors.Is(readErr, context.DeadlineExceeded) {
+		t.Errorf("readErr = %v, want premature termination error distinct from EOF and DeadlineExceeded", readErr)
 	}
 }

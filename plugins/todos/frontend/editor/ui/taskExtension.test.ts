@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Compartment, EditorState } from '@codemirror/state'
+import { Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { editorNotePath } from '@numen/plugin-sdk'
 import { WORDS } from '../../words'
@@ -181,5 +181,57 @@ describe('the task extension', () => {
 
     view.dispatch({ effects: readOnly.reconfigure(EditorState.readOnly.of(false)) })
     expect(boxes(view)[0]?.disabled).toBe(false)
+  })
+
+  it('renders checkbox inputs that prevent default on mousedown and click, and reuses identical widgets', () => {
+    const { view: editor } = open('- [ ] write\nplain')
+    const initialBox = boxes(editor)[0]!
+
+    expect(initialBox.type).toBe('checkbox')
+
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    initialBox.dispatchEvent(down)
+    expect(down.defaultPrevented).toBe(true)
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    initialBox.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(true)
+
+    // Editing another line keeps the same TaskBox DOM node via eq().
+    editor.dispatch({ changes: { from: editor.state.doc.length, insert: '!' } })
+    expect(boxes(editor)[0]).toBe(initialBox)
+
+    // Editing the task label updates aria-label via eq().
+    editor.dispatch({ changes: { from: 6, to: 11, insert: 'draft' } })
+    expect(boxes(editor)[0]?.getAttribute('aria-label')).toBe('draft')
+  })
+
+  it('handles indented tasks on later lines, leading hidden fields, and multiple selections', () => {
+    const doc = 'plain\n  - [ ] +home\n- [ ] second @desk'
+    view = new EditorView({
+      state: EditorState.create({
+        doc,
+        extensions: [
+          EditorState.allowMultipleSelections.of(true),
+          editorNotePath.of('Projects/Home.md'),
+          createTaskExtension({ tick: vi.fn(), hideFields: true, showError: vi.fn() }),
+        ],
+      }),
+      parent: document.body,
+    })
+
+    expect(boxes(view)).toHaveLength(2)
+    expect(view.dom.querySelector('.cm-content')?.textContent).toBe('plain  second')
+
+    // Multi-selection on line 2 and line 3 reveals fields on both lines.
+    const line2 = view.state.doc.line(2)
+    const line3 = view.state.doc.line(3)
+    view.dispatch({
+      selection: EditorSelection.create([
+        EditorSelection.cursor(line2.from),
+        EditorSelection.cursor(line3.to),
+      ]),
+    })
+    expect(view.dom.querySelector('.cm-content')?.textContent).toBe('plain  +homesecond @desk')
   })
 })

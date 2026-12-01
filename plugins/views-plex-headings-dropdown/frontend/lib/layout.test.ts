@@ -26,8 +26,14 @@ describe('the layout of the list', () => {
     expect(layoutOf({ count: 2 }).visibleCount).toBe(2)
   })
 
-  it('is as tall as its rows', () => {
-    expect(layoutOf().height).toBe(6 * 20)
+  it('is as tall as its rows and hangs from the bottom of the node', () => {
+    const layout = layoutOf()
+
+    expect(layout.height).toBe(6 * 20)
+    expect(layout.top).toBe(NODE.y + NODE.height)
+    expect(layout.nodeLeft).toBe(NODE.x)
+    expect(layout.nodeWidth).toBe(NODE.width)
+    expect(layout.roomWidth).toBe(ROOM.width)
   })
 
   it('holds only the rows the depth below the node holds, inside the margin of the window', () => {
@@ -58,6 +64,13 @@ describe('the layout of the list', () => {
     expect(larger.rowHeight).toBe(designed.rowHeight * 2)
     expect(larger.indentStep).toBe(designed.indentStep * 2)
     expect(larger.margin).toBe(designed.margin * 2)
+  })
+
+  it('falls back to the designed scale for non-positive type sizes', () => {
+    const designed = getMeasures(13)
+
+    expect(getMeasures(0)).toStrictEqual(designed)
+    expect(getMeasures(-10)).toStrictEqual(designed)
   })
 })
 

@@ -394,4 +394,146 @@ describe('a tag made from the typed text', () => {
     ])
     await close(opened)
   })
+
+  it('matches the canonical spelling returned by the backend or trims the typed text when absent', async () => {
+    const opened = await start({
+      note: createNote(PIER),
+      writes: [[{ path: PIER, tags: ['Harbour'] }], [{ path: PIER, tags: [] }]],
+    })
+
+    await opened.picker.create(' #harbour ')
+    expect(opened.picker.getItems()).toContainEqual({
+      id: 'Harbour',
+      title: 'Harbour',
+      state: 'set',
+      color: getColor('Harbour'),
+    })
+
+    await opened.picker.create('  Lagoon  ')
+    expect(opened.picker.getItems()).toContainEqual({
+      id: 'Lagoon',
+      title: 'Lagoon',
+      state: 'unset',
+      color: getColor('Lagoon'),
+    })
+    await close(opened)
+  })
+})
+
+describe('Set tags error handling and write ordering', () => {
+  it('throws the backend error when GetTags fails', async () => {
+    const api = createApi(SERVICE, {
+      origin: 'http://window',
+      fetch: async () =>
+        new Response(JSON.stringify({ code: 'internal', message: 'cannot list tags' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    })
+    const command = createSetTags({
+      api,
+      picker: createMockPickerHost(),
+      getTags: () => [],
+    })
+
+    await expect(command.handler(createNote(PIER))).rejects.toThrow('cannot list tags')
+  })
+
+  it('commits successful notes through beginWrite, skips errored notes, and tolerates missing setTags', async () => {
+    const finishCalls: (Record<string, readonly string[]> | undefined)[] = []
+    const setTagsCalls: Record<string, readonly string[]>[] = []
+    const api = createApi(SERVICE, {
+      origin: 'http://window',
+      fetch: async (url) => {
+        if (String(url).endsWith('/GetTags')) {
+          return answerJson(readFixture<TagList>('GetTags.response'))
+        }
+        return answerJson({
+          notes: [
+            { path: QUAY, tags: ['Sea'] },
+            { path: DOCK, tags: ['Sea'], error: 'locked' },
+          ],
+        })
+      },
+    })
+    const picker = createMockPickerHost()
+    const command = createSetTags({
+      api,
+      picker,
+      getTags: (path) => TAGS_BY_PATH[path] ?? [],
+      setTags: (changed) => setTagsCalls.push(changed),
+      beginWrite: () => (changed) => finishCalls.push(changed),
+    })
+    const closed = Promise.resolve(command.handler(createNote(QUAY, [DOCK])))
+    await vi.waitFor(() => expect(picker.getOpened()).toBeDefined())
+
+    await picker.toggle('Port')
+
+    expect(finishCalls).toStrictEqual([{ [QUAY]: ['Sea'] }])
+    expect(setTagsCalls).toStrictEqual([])
+    expect(picker.getItems().find((one) => one.id === 'Port')?.state).toBe('mixed')
+
+    picker.close()
+    await closed
+
+    // Without beginWrite or setTags, toggle still succeeds.
+    const pickerOnly = createMockPickerHost()
+    const bareCommand = createSetTags({
+      api,
+      picker: pickerOnly,
+      getTags: (path) => TAGS_BY_PATH[path] ?? [],
+    })
+    const bareClosed = Promise.resolve(bareCommand.handler(createNote(QUAY, [DOCK])))
+    await vi.waitFor(() => expect(pickerOnly.getOpened()).toBeDefined())
+    await pickerOnly.toggle('Port')
+    pickerOnly.close()
+    await bareClosed
+  })
+
+  it('discards failed writes and out-of-order older writes without overwriting newer state', async () => {
+    const finishCalls: (Record<string, readonly string[]> | undefined)[] = []
+    let resolveFirst!: (res: Response) => void
+    let setCalls = 0
+    const api = createApi(SERVICE, {
+      origin: 'http://window',
+      fetch: async (url) => {
+        if (String(url).endsWith('/GetTags')) {
+          return answerJson(readFixture<TagList>('GetTags.response'))
+        }
+        setCalls += 1
+        if (setCalls === 1) {
+          return new Promise<Response>((resolve) => {
+            resolveFirst = resolve
+          })
+        }
+        if (setCalls === 2) {
+          return answerJson({ notes: [{ path: PIER, tags: ['Port', 'Sea'] }] })
+        }
+        return new Response(JSON.stringify({ code: 'internal', message: 'write failed' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      },
+    })
+    const picker = createMockPickerHost()
+    const command = createSetTags({
+      api,
+      picker,
+      getTags: () => [],
+      beginWrite: () => (changed) => finishCalls.push(changed),
+    })
+    const closed = Promise.resolve(command.handler(createNote(PIER)))
+    await vi.waitFor(() => expect(picker.getOpened()).toBeDefined())
+
+    const first = picker.toggle('Port')
+    await picker.toggle('Sea')
+    resolveFirst(answerJson({ notes: [{ path: PIER, tags: ['Port'] }] }))
+    await first
+
+    await picker.toggle('Quay')
+
+    expect(finishCalls).toStrictEqual([{ [PIER]: ['Port', 'Sea'] }, undefined, undefined])
+    picker.close()
+    await closed
+  })
 })

@@ -81,4 +81,15 @@ describe('fitBar', () => {
 
     expect(fit).toStrictEqual({ hidden: new Set(), overflow: [] })
   })
+
+  it('hides leading and consecutive separators even when all entries fit', () => {
+    const fit = fitBar(
+      [[separator('lead'), command('a'), separator('s1'), separator('s2'), command('b')]],
+      FULL,
+      MORE,
+    )
+
+    expect(fit.hidden).toStrictEqual(new Set(['lead', 's2']))
+    expect(fit.overflow).toStrictEqual([])
+  })
 })

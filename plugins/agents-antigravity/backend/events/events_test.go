@@ -153,3 +153,43 @@ func TestASinkThatRefusedAReportIsHandedNoOther(t *testing.T) {
 		t.Errorf("tool reports = %q, err = %v", toolSink.reports, toolHandler.Err())
 	}
 }
+
+func TestHandleInvalidFieldTypesAndSequentialToolArgs(t *testing.T) {
+	if got := getString(nil, "k"); got != "" {
+		t.Errorf("getString(nil) = %q", got)
+	}
+	if got := getMap(nil, "k"); got != nil {
+		t.Errorf("getMap(nil) = %v", got)
+	}
+
+	sink := &recorder{}
+	h := New(sink)
+
+	// Non-matching field types must not panic or emit reports.
+	h.Handle(map[string]any{"type": 123, "content": 123, "tool_calls": 123, "delta": 123, "result": 123, "stopped": 123})
+	h.Handle(map[string]any{"delta": map[string]any{"text": 123}})
+	h.Handle(map[string]any{"type": "stream_event", "event": 123})
+	h.Handle(map[string]any{"type": "stream_event", "event": map[string]any{"type": "content_block_start", "content_block": 123}})
+	h.Handle(map[string]any{"type": "stream_event", "event": map[string]any{"type": "content_block_delta", "delta": 123}})
+	h.Handle(map[string]any{"type": "stream_event", "event": map[string]any{"type": "content_block_delta", "delta": map[string]any{"text": 123}}})
+	if len(sink.reports) != 0 {
+		t.Errorf("unexpected reports from invalid types: %v", sink.reports)
+	}
+
+	// Unmarshalable tool_calls arguments falls back to empty string.
+	h.Handle(map[string]any{"tool_calls": []any{map[string]any{"name": "t1", "arguments": make(chan int)}}})
+	if len(sink.reports) != 1 || sink.reports[0] != "call t1 " {
+		t.Errorf("unmarshalable args report = %v", sink.reports)
+	}
+
+	// Sequential streamed tool calls reset currentArgs on stop.
+	sink.reports = nil
+	h.Handle(map[string]any{"type": "stream_event", "event": map[string]any{"type": "content_block_start", "content_block": map[string]any{"type": "tool_use", "name": "t1"}}})
+	h.Handle(map[string]any{"type": "stream_event", "event": map[string]any{"type": "content_block_delta", "delta": map[string]any{"partial_json": `{"a":1}`}}})
+	h.Handle(map[string]any{"type": "stream_event", "event": map[string]any{"type": "content_block_stop"}})
+	h.Handle(map[string]any{"type": "stream_event", "event": map[string]any{"type": "content_block_start", "content_block": map[string]any{"type": "tool_use", "name": "t2"}}})
+	h.Handle(map[string]any{"type": "stream_event", "event": map[string]any{"type": "content_block_stop"}})
+	if len(sink.reports) != 2 || sink.reports[0] != `call t1 {"a":1}` || sink.reports[1] != "call t2 " {
+		t.Errorf("sequential streamed tool calls = %#v", sink.reports)
+	}
+}

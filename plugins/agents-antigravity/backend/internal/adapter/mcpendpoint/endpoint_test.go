@@ -172,3 +172,79 @@ func TestServedToolsInvokeAndReportErrors(t *testing.T) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestConstantsStatesAuthAndSchemaEdges(t *testing.T) {
+	if shutdownLimit != 2*time.Second || shutdownPoll != 10*time.Millisecond || tokenBytes != 32 {
+		t.Fatalf("constants = (%v, %v, %d)", shutdownLimit, shutdownPoll, tokenBytes)
+	}
+	served, err := serve(t.Context(), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := served.Close(t.Context()); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	if served.server.ReadHeaderTimeout != 10*time.Second {
+		t.Errorf("ReadHeaderTimeout = %v, want 10s", served.server.ReadHeaderTimeout)
+	}
+
+	// Verify trackConnection deletes from states map on both Closed and Hijacked.
+	c1, c2 := net.Pipe()
+	t.Cleanup(func() {
+		if err := errors.Join(c1.Close(), c2.Close()); err != nil {
+			t.Log(err)
+		}
+	})
+	served.trackConnection(c1, http.StateNew)
+	served.trackConnection(c1, http.StateClosed)
+	served.statesMu.Lock()
+	afterClosed := len(served.states)
+	served.statesMu.Unlock()
+	if afterClosed != 0 {
+		t.Errorf("states after StateClosed = %d, want 0", afterClosed)
+	}
+	served.trackConnection(c1, http.StateNew)
+	served.trackConnection(c1, http.StateHijacked)
+	served.statesMu.Lock()
+	afterHijacked := len(served.states)
+	served.statesMu.Unlock()
+	if afterHijacked != 0 {
+		t.Errorf("states after StateHijacked = %d, want 0", afterHijacked)
+	}
+
+	// Raw token without "Bearer " prefix returns 401 with WWW-Authenticate header.
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, served.GetURL(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", served.GetToken())
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if closeErr := resp.Body.Close(); closeErr != nil {
+		t.Error(closeErr)
+	}
+	if resp.StatusCode != http.StatusUnauthorized || resp.Header.Get("WWW-Authenticate") != `Bearer realm="numen"` {
+		t.Errorf("raw token auth = %d header=%q", resp.StatusCode, resp.Header.Get("WWW-Authenticate"))
+	}
+
+	// readResult with 1-byte structured payload, readObject, declareTool, isLoopbackOrigin.
+	if res := readResult("t1", &tools.CallResponse{Result: &tools.CallResult{Structured: []byte("1")}}); res.StructuredContent == nil {
+		t.Error("expected non-nil StructuredContent for 1-byte structured payload")
+	}
+	if _, ok := readObject([]byte("null")); ok {
+		t.Error("readObject(null) = true")
+	}
+	if _, ok := readObject([]byte("{bad")); ok {
+		t.Error("readObject({bad) = true")
+	}
+	if declared := declareTool(&tools.ToolInfo{Name: "t", OutputSchema: []byte("null")}); declared.OutputSchema != nil {
+		t.Errorf("OutputSchema for null = %v", declared.OutputSchema)
+	}
+	if isLoopbackOrigin("http://not-an-ip") {
+		t.Error("isLoopbackOrigin(http://not-an-ip) = true")
+	}
+}
