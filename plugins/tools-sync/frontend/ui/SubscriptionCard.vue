@@ -283,7 +283,6 @@ function onFailure(failure: unknown): void {
       v-if="pendingOffer"
       :offer="pendingOffer"
       :current-line="currentLine"
-      :renewal="validity?.date ?? ''"
       @confirm="onConfirmSwitch"
       @cancel="onCancelSwitch"
     />

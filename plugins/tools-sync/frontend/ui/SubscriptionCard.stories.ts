@@ -34,7 +34,7 @@ const createPlans = (id: string, name: string, gigabytes: number, cents: readonl
 const PLANS = [
   ...createPlans('basic', 'Basic', 10, [500, 4800]),
   ...createPlans('plus', 'Plus', 100, [1000, 9600]),
-  ...createPlans('pro', 'Pro', 250, [1500, 14400]),
+  ...createPlans('pro', 'Pro', 250, [1500, 14400]).map((plan) => ({ ...plan, isChargedNow: true })),
 ]
 
 const createResponse = (patch: Partial<SubscriptionResponse>): SubscriptionResponse => ({
@@ -312,7 +312,7 @@ export const ConfirmSwitch: Story = {
     const dialog = await page.findByRole('alertdialog', { name: 'Switch to 250 GB monthly?' })
     await expect(dialog).toHaveTextContent('100 GB, $10 / month')
     await expect(dialog).toHaveTextContent('250 GB, $15 / month')
-    await expect(dialog).toHaveTextContent('$15 on December 23, 2026')
+    await expect(dialog).toHaveTextContent('Charged now')
     await expect(
       within(dialog).getByRole('button', { name: 'Switch to 250 GB monthly' }),
     ).toBeVisible()

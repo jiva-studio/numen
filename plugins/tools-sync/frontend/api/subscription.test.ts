@@ -76,6 +76,7 @@ describe('the fixtures of the subscription methods', () => {
           priceCents: 500,
           currency: 'USD',
           period: 'month',
+          isChargedNow: false,
         },
         {
           id: 'basic-yearly',
@@ -116,6 +117,7 @@ describe('the fixtures of the subscription methods', () => {
           priceCents: 14400,
           currency: 'USD',
           period: 'year',
+          isChargedNow: true,
         },
       ],
     })

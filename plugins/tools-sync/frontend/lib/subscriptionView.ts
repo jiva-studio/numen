@@ -26,6 +26,7 @@ export type BillingPeriod = 'month' | 'year'
  * and the price of its period such as "$96". The prices are empty for a plan with no price.
  */
 export interface PlanOffer {
+  readonly isChargedNow?: boolean
   readonly id: string
   readonly period: BillingPeriod
   readonly size: string
@@ -119,6 +120,7 @@ export function getValidity(dates: SubscriptionDates, isTrial: boolean): Validit
 
 /** A plan to show, as the server lists it; the price is for its period. */
 export interface PlanSize {
+  readonly isChargedNow?: boolean
   readonly id: string
   readonly quotaBytes: number
   readonly priceCents: number
@@ -150,6 +152,7 @@ const getMonthCents = (plan: PlanSize): number =>
 /** The plan to offer: its size, its price for a month, the price of a year spread over its twelve months, and the price of its period. */
 export function getPlanOffer(plan: PlanSize): PlanOffer {
   return {
+    ...(plan.isChargedNow === undefined ? {} : { isChargedNow: plan.isChargedNow }),
     id: plan.id,
     period: plan.period,
     size: formatSize(plan.quotaBytes),
