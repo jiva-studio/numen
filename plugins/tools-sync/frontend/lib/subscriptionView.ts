@@ -136,7 +136,8 @@ const CENTS_IN_UNIT = 100
 const MONTHS_IN_YEAR = 12
 const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = { USD: '$', EUR: '€', GBP: '£' }
 
-const formatFigure = (bytes: number, unit: number): string => String(Number((bytes / unit).toFixed(1)))
+const formatFigure = (bytes: number, unit: number): string =>
+  String(Number((bytes / unit).toFixed(1)))
 
 /**
  * The size in GB, where 1 GB is 2^30 bytes, such as "10 GB" or "1.5 GB"; below 0.05 GB it is in MB, such as
