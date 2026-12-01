@@ -2,6 +2,7 @@ package client_test
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"io"
 	"net/http"
@@ -175,17 +176,18 @@ func TestGetBlobRange_ABodyThatStopsArrivingEndsTheReadOfItsBody(t *testing.T) {
 	}
 }
 
-// trickle is a request body that takes pause of the clock to produce each chunk.
+// trickle is a request body that takes pause of the clock, or the pause of the package when it is zero, to produce each chunk.
 type trickle struct {
 	left   int
 	timers *fakeTimers
+	pause  time.Duration
 }
 
 func (t *trickle) Read(p []byte) (int, error) {
 	if t.left == 0 {
 		return 0, io.EOF
 	}
-	t.timers.Advance(pause)
+	t.timers.Advance(cmp.Or(t.pause, pause))
 	t.left--
 	return copy(p, bytes.Repeat([]byte{2}, chunk)), nil
 }
@@ -215,5 +217,26 @@ func closeBody(t *testing.T, body io.Closer) {
 	t.Helper()
 	if err := body.Close(); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestBlobClient_EndsAnUploadThatKeepsMovingPastTheDeadlineOfItsSize(t *testing.T) {
+	t.Parallel()
+	address, _ := serveByStep(t, -1, nil)
+	timers := &fakeTimers{}
+	client := syncclient.NewBlobHTTPClientWithTimers(address, time.Hour, timers)
+	slow := &trickle{left: steps, timers: timers, pause: 20 * time.Second}
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPut, address+"/blob", io.NopCloser(slow))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := client.Do(request)
+	if err == nil {
+		defer closeBody(t, response.Body)
+	}
+
+	if !errors.Is(err, syncclient.ErrTransferStalled) {
+		t.Fatalf("error = %v, want ErrTransferStalled once the upload ran past a minute", err)
 	}
 }

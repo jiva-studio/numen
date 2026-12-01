@@ -202,7 +202,7 @@ func (u *ConnectVault) writeLink(ctx context.Context, id domain.VaultID, remoteI
 	}
 	link := vaultlink.Link{
 		Server: "", RemoteVaultID: hex.EncodeToString(remoteID), SealedKey: first, LaterKeys: later, CatalogName: name, ServerSeq: 0, HighSeq: 0, RestoreEpochID: nil,
-		FeedCursor: vaultlink.FeedCursor{FeedID: "", Seq: 0}, Recovery: nil, Removed: nil, Retired: nil, Kind: "", Received: nil,
+		FeedCursor: vaultlink.FeedCursor{FeedID: "", Seq: 0}, Recovery: nil, Removed: nil, Retired: nil, Kind: "", Received: nil, UploadFailures: nil,
 	}
 	return u.reader.deps.State.WriteLink(ctx, id, link)
 }

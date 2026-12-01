@@ -3,6 +3,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -11,8 +12,26 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 )
 
+const maxErrorBodySize = 64 << 10
+
+// StorageError is an answer of the blob storage outside 2xx: its HTTP status and, when the body is an S3 error
+// document, its Code and Message.
+type StorageError struct {
+	Operation string
+	Status    int
+	Code      string
+	Message   string
+}
+
+func (e StorageError) Error() string {
+	if e.Code == "" {
+		return fmt.Sprintf("%s: the storage answered %d", e.Operation, e.Status)
+	}
+	return fmt.Sprintf("%s: the storage answered %d %s: %s", e.Operation, e.Status, e.Code, e.Message)
+}
+
 // PutBlob uploads the body to a presigned URL with one PUT. It sends no bearer and no protocol version: the
-// URL carries the permission.
+// URL carries the permission. An answer outside 2xx is a StorageError.
 func PutBlob(ctx context.Context, httpClient *http.Client, url string, body []byte) (err error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPut, url, bytes.NewReader(body))
 	if err != nil {
@@ -23,7 +42,7 @@ func PutBlob(ctx context.Context, httpClient *http.Client, url string, body []by
 		return fmt.Errorf("upload a blob: %w", redactURL(err))
 	}
 	defer closeBody(response, &err)
-	return checkTransferStatus("upload", response)
+	return checkTransferStatus("upload a blob", response)
 }
 
 // GetBlob downloads the body from a presigned URL with one GET, with no bearer and no protocol version. It
@@ -38,7 +57,7 @@ func GetBlob(ctx context.Context, httpClient *http.Client, url string) (blob []b
 		return nil, fmt.Errorf("download a blob: %w", redactURL(err))
 	}
 	defer closeBody(response, &err)
-	if err := checkTransferStatus("download", response); err != nil {
+	if err := checkTransferStatus("download a blob", response); err != nil {
 		return nil, err
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, syncprotocol.MaxBlobSize+1))
@@ -51,11 +70,26 @@ func GetBlob(ctx context.Context, httpClient *http.Client, url string) (blob []b
 	return body, nil
 }
 
-func checkTransferStatus(action string, response *http.Response) error {
+func checkTransferStatus(operation string, response *http.Response) error {
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("%s a blob: the storage answered %s", action, response.Status)
+		return describeTransferError(operation, response)
 	}
 	return nil
+}
+
+func describeTransferError(operation string, response *http.Response) StorageError {
+	failure := StorageError{Operation: operation, Status: response.StatusCode, Code: "", Message: ""}
+	if response.Body == nil {
+		return failure
+	}
+	var document struct {
+		Code    string `xml:"Code"`
+		Message string `xml:"Message"`
+	}
+	if xml.NewDecoder(io.LimitReader(response.Body, maxErrorBodySize)).Decode(&document) == nil {
+		failure.Code, failure.Message = document.Code, document.Message
+	}
+	return failure
 }
 
 func closeBody(response *http.Response, err *error) {
@@ -65,7 +99,7 @@ func closeBody(response *http.Response, err *error) {
 }
 
 // PutPart uploads one part of a multipart upload to a presigned URL with one PUT. It sends no bearer and no
-// protocol version.
+// protocol version. An answer outside 2xx is a StorageError.
 func PutPart(ctx context.Context, httpClient *http.Client, url string, body []byte) (err error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPut, url, bytes.NewReader(body))
 	if err != nil {
@@ -76,10 +110,7 @@ func PutPart(ctx context.Context, httpClient *http.Client, url string, body []by
 		return fmt.Errorf("upload a part: %w", redactURL(err))
 	}
 	defer closeBody(response, &err)
-	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("upload a part: the storage answered %s", response.Status)
-	}
-	return nil
+	return checkTransferStatus("upload a part", response)
 }
 
 // GetBlobRange starts a presigned GET at the byte from and returns the streamed body; the caller closes it. It
@@ -101,9 +132,9 @@ func takeRangeBody(response *http.Response, from int64) (io.ReadCloser, error) {
 	if response.StatusCode == http.StatusPartialContent || (response.StatusCode == http.StatusOK && from == 0) {
 		return response.Body, nil
 	}
-	status := response.Status
+	storageError := describeTransferError("download a range", response)
 	if closeErr := response.Body.Close(); closeErr != nil {
-		return nil, fmt.Errorf("download a range: the storage answered %s: %w", status, closeErr)
+		return nil, fmt.Errorf("%w: %w", storageError, closeErr)
 	}
-	return nil, fmt.Errorf("download a range: the storage answered %s", status)
+	return nil, storageError
 }

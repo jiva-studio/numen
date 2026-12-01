@@ -26,6 +26,9 @@ const (
 	TooLarge
 	// StaleEpoch means the share the note belongs to moved to another epoch, so the device must read the share log.
 	StaleEpoch
+	// StorageRejected means the blob storage answered the upload of the body with an error a repeat of the same body
+	// gets again; the Failure of the outcome says which.
+	StorageRejected
 )
 
 // EpochKey is a key of the synced vault made under the account keys of an epoch.
@@ -214,18 +217,33 @@ type Approval struct {
 	GivenAt   time.Time `json:"givenAt"`
 }
 
-// BlobReservation identifies a blob and the URL for sending its body in one request.
+// URLMargin is how long before its expiry a presigned URL is no longer used for a new request.
+const URLMargin = 5 * time.Minute
+
+// BlobReservation identifies a blob and the URL for sending its body in one request, valid until ExpiresAt. A zero
+// ExpiresAt means the server named no expiry.
 type BlobReservation struct {
-	ID   []byte
-	URL  string
-	Size uint64
+	ID        []byte
+	URL       string
+	Size      uint64
+	ExpiresAt time.Time
+}
+
+// IsUsableAt reports whether a request started at now may still use the URL.
+func (r BlobReservation) IsUsableAt(now time.Time) bool { return IsURLUsable(r.ExpiresAt, now) }
+
+// IsURLUsable reports whether a request started at now may still use a presigned URL that expires at expiresAt. A
+// zero expiresAt never expires.
+func IsURLUsable(expiresAt, now time.Time) bool {
+	return expiresAt.IsZero() || now.Add(URLMargin).Before(expiresAt)
 }
 
 // Upload is one reservation on the server: its blob, the size of its parts and the parts the server holds. URL is
-// set for a body sent in one request.
+// set for a body sent in one request, valid until ExpiresAt.
 type Upload struct {
 	Vault     []byte
 	URL       string
+	ExpiresAt time.Time
 	Blob      []byte
 	PartSize  int64
 	PartCount int
@@ -357,3 +375,41 @@ func (e BlobNotReadyError) Error() string {
 	return fmt.Sprintf("the blob of revision %d is not uploaded", e.Index)
 }
 func (e BlobNotReadyError) Unwrap() error { return e.Cause }
+
+const (
+	statusRequestTimeout  = 408
+	statusTooManyRequests = 429
+	statusForbidden       = 403
+	statusServerError     = 500
+)
+
+// StorageError is an answer of the blob storage to an upload outside 2xx: its HTTP status and its S3 error code,
+// empty when the storage sent none.
+type StorageError struct {
+	Status int
+	Code   string
+	Cause  error
+}
+
+func (e StorageError) Error() string {
+	if e.Cause != nil {
+		return e.Cause.Error()
+	}
+	return fmt.Sprintf("the storage answered %d %s", e.Status, e.Code)
+}
+
+func (e StorageError) Unwrap() error { return e.Cause }
+
+// IsTransient reports whether the same request may succeed later: a timeout, a throttle or a fault of the storage.
+func (e StorageError) IsTransient() bool {
+	return e.Status == statusRequestTimeout || e.Status == statusTooManyRequests || e.Status >= statusServerError
+}
+
+// IsAccessDenied reports whether the storage denied the signature of the URL, which it also does to an expired URL.
+func (e StorageError) IsAccessDenied() bool { return e.Status == statusForbidden }
+
+// IsRejectedByStorage reports whether err is an answer of the storage that a repeat of the same body gets again.
+func IsRejectedByStorage(err error) bool {
+	storageError, isStorage := errors.AsType[StorageError](err)
+	return isStorage && !storageError.IsTransient()
+}

@@ -29,6 +29,7 @@ type Deps struct {
 	Crypto    ports.Crypto
 	Uploads   Uploader
 	Random    io.Reader
+	Clock     ports.Clock
 }
 
 func (d Deps) signRevision(ctx context.Context, revision *note.Revision) error {

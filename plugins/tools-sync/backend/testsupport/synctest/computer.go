@@ -293,7 +293,7 @@ func (c *Computer) CommitDeps() commit.Deps {
 	})
 	return commit.Deps{
 		Revisions: wired.Revisions, Format: wired.RevisionFormat, Blobs: wired.BlobUploader, Sealer: wired.BlobEncoder,
-		Identity: c.Account, Crypto: c.Account, Uploads: uploads, Random: rand.Reader,
+		Identity: c.Account, Crypto: c.Account, Uploads: uploads, Random: rand.Reader, Clock: c.Clock,
 	}
 }
 
@@ -348,7 +348,7 @@ func NewPendingComputer(t *testing.T, server *Server, clock *Clock, vault string
 
 func (c *Computer) RunDeps(interval time.Duration, changed <-chan domain.VaultID) syncvault.RunDeps {
 	return syncvault.RunDeps{
-		Pass: c.NewSyncVault(), Host: c.Host, State: c.State, Health: c.NewHealth(), Clock: c.Clock,
+		Pass: c.NewSyncVault(), Host: c.Host, State: c.State, Health: c.NewHealth(), Clock: c.Clock, Jitter: NewJitter(1), Hinted: nil,
 		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: c.getSubscriptions(), Health: c.NewHealth()}),
 		Interval: func() time.Duration { return interval }, Changed: changed,
 		Describe: errorwire.GetText, Report: func(context.Context, domain.VaultID, error) {},
@@ -399,7 +399,7 @@ func (c *Computer) RestoreDeps() restore.Deps {
 func (c *Computer) NewCloud(address string, refresh func(context.Context) error) *cloud.Cloud {
 	return cloud.New(cloud.Config{
 		Address: address, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network},
-		Token: c.getToken, Refresh: refresh, Roots: c.Roots, Now: c.Clock.Now, Storage: nil, StorageTimeout: 0, Serials: nil,
+		Token: c.getToken, Refresh: refresh, Roots: c.Roots, Now: c.Clock.Now, Storage: nil, StorageTimeout: 0, Serials: nil, Clock: instantClock{Clock: c.Clock}, Jitter: NewJitter(0),
 	})
 }
 

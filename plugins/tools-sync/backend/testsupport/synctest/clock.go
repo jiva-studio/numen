@@ -101,3 +101,9 @@ func WaitUntil(tb testing.TB, what string, condition func() bool) {
 		}
 	}
 }
+
+// instantClock reads the time of the shared clock and ends each wait at once, for the retries of an upload, whose
+// waits no test steps through.
+type instantClock struct{ *Clock }
+
+func (instantClock) Wait(ctx context.Context, _ time.Duration) error { return ctx.Err() }

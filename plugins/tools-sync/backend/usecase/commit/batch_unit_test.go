@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
@@ -73,11 +74,11 @@ func (f *fakeBlobUploader) ReserveBlobs(_ context.Context, vaultID []byte, sizes
 	return res, nil
 }
 
-func (f *fakeBlobUploader) PutBlob(_ context.Context, url string, body []byte) error {
+func (f *fakeBlobUploader) PutBlob(_ context.Context, reservation transfer.BlobReservation, body []byte) error {
 	idx := len(f.puts)
-	f.puts = append(f.puts, putCall{url: url, body: bytes.Clone(body)})
+	f.puts = append(f.puts, putCall{url: reservation.URL, body: bytes.Clone(body)})
 	if f.putFn != nil {
-		return f.putFn(idx, url, body)
+		return f.putFn(idx, reservation.URL, body)
 	}
 	return nil
 }
@@ -217,7 +218,17 @@ type batchHarness struct {
 	identity  *fakeIdentity
 	crypto    *fakeCrypto
 	random    *seqReader
+	clock     *fakeClock
 	run       *batchRun
+}
+
+type fakeClock struct{ now time.Time }
+
+func (f *fakeClock) Now() time.Time { return f.now }
+
+func (f *fakeClock) Wait(ctx context.Context, d time.Duration) error {
+	f.now = f.now.Add(d)
+	return ctx.Err()
 }
 
 func newBatchHarness() *batchHarness {
@@ -229,6 +240,7 @@ func newBatchHarness() *batchHarness {
 	id := &fakeIdentity{public: session.Identity{DeviceSignKey: []byte("author-key")}}
 	crypto := &fakeCrypto{}
 	random := newSeqReader()
+	clock := &fakeClock{now: time.Date(2026, time.November, 30, 9, 0, 0, 0, time.UTC)}
 	run := &batchRun{
 		deps: Deps{
 			Sealer:    sealer,
@@ -238,6 +250,7 @@ func newBatchHarness() *batchHarness {
 			Identity:  id,
 			Crypto:    crypto,
 			Random:    random,
+			Clock:     clock,
 		},
 		vault: transfer.Vault{
 			ID:  []byte("vault-id-16bytes"),
@@ -253,6 +266,7 @@ func newBatchHarness() *batchHarness {
 		identity:  id,
 		crypto:    crypto,
 		random:    random,
+		clock:     clock,
 		run:       run,
 	}
 }
@@ -827,5 +841,119 @@ func TestGetStatusMapsConflictKinds(t *testing.T) {
 	}
 	if got := getStatus(note.ConflictKind(99)); got != transfer.ParentMismatch {
 		t.Errorf("unknown ConflictKind -> %v, want ParentMismatch", got)
+	}
+}
+
+func TestBatchExecuteSkipsAFileTheStorageRejectsAndCommitsTheOthers(t *testing.T) {
+	h := newBatchHarness()
+	rejection := transfer.StorageError{Status: 400, Code: "InvalidRequest", Cause: errors.New("upload a blob: the storage answered 400 InvalidRequest")}
+	h.blobs.putFn = func(_ int, url string, _ []byte) error {
+		if url == "https://blobs.example/b" {
+			return rejection
+		}
+		return nil
+	}
+	files := []transfer.File{
+		{Path: "Groceries.md", Content: []byte("milk")},
+		{Path: "Scan.pdf", Content: []byte("%PDF-1.7")},
+		{Path: "Recipes/Bread.md", Content: []byte("flour")},
+	}
+
+	outcomes, err := h.run.execute(t.Context(), files)
+
+	if err != nil {
+		t.Fatalf("execute: %v, want the batch committed without the rejected file", err)
+	}
+	if outcomes[1].Status != transfer.StorageRejected || !errors.Is(outcomes[1].Failure, rejection) {
+		t.Errorf("outcome of Scan.pdf = %v with failure %v, want StorageRejected with the answer of the storage", outcomes[1].Status, outcomes[1].Failure)
+	}
+	if outcomes[0].Status != transfer.Committed || outcomes[2].Status != transfer.Committed {
+		t.Errorf("outcomes of the other files = %v and %v, want both committed", outcomes[0].Status, outcomes[2].Status)
+	}
+	if len(h.revisions.calls) != 1 || len(h.revisions.calls[0].revisions) != 2 {
+		t.Fatalf("commits = %+v, want one commit of the two stored files", h.revisions.calls)
+	}
+	if h.blobs.reserveCalls != 1 {
+		t.Errorf("reservations = %d, want the one of the batch", h.blobs.reserveCalls)
+	}
+}
+
+func TestBatchExecuteReservesABlobAgainWhenItsURLExpiresBeforeItsUpload(t *testing.T) {
+	h := newBatchHarness()
+	expiresAt := h.clock.now.Add(10 * time.Minute)
+	h.blobs.reserveFn = func(_ []byte, sizes []uint64) ([]transfer.BlobReservation, error) {
+		if len(sizes) == 1 {
+			return []transfer.BlobReservation{{ID: []byte("renewed"), URL: "https://blobs.example/renewed", Size: sizes[0], ExpiresAt: h.clock.now.Add(time.Hour)}}, nil
+		}
+		return []transfer.BlobReservation{
+			{ID: []byte("first"), URL: "https://blobs.example/a", Size: sizes[0], ExpiresAt: expiresAt},
+			{ID: []byte("second"), URL: "https://blobs.example/b", Size: sizes[1], ExpiresAt: expiresAt},
+		}, nil
+	}
+	h.blobs.putFn = func(callIndex int, _ string, _ []byte) error {
+		if callIndex == 0 {
+			h.clock.now = h.clock.now.Add(6 * time.Minute)
+		}
+		return nil
+	}
+	files := []transfer.File{{Path: "Groceries.md", Content: []byte("milk")}, {Path: "Recipes/Bread.md", Content: []byte("flour")}}
+
+	outcomes, err := h.run.execute(t.Context(), files)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h.blobs.puts) != 2 || h.blobs.puts[1].url != "https://blobs.example/renewed" {
+		t.Fatalf("puts = %+v, want the second body sent to the URL of a new reservation", h.blobs.puts)
+	}
+	if got := h.revisions.calls[0].revisions[1].BlobID; string(got) != "renewed" {
+		t.Errorf("blob of the second revision = %q, want the renewed one", got)
+	}
+	if outcomes[1].Status != transfer.Committed {
+		t.Errorf("outcome = %v, want committed", outcomes[1].Status)
+	}
+}
+
+func TestBatchExecuteReservesAgainAfterTheStorageDeniesAnExpiredURL(t *testing.T) {
+	h := newBatchHarness()
+	expiresAt := h.clock.now.Add(10 * time.Minute)
+	h.blobs.reserveFn = func(_ []byte, sizes []uint64) ([]transfer.BlobReservation, error) {
+		if h.blobs.reserveCalls > 1 {
+			return []transfer.BlobReservation{{ID: []byte("renewed"), URL: "https://blobs.example/renewed", Size: sizes[0], ExpiresAt: h.clock.now.Add(time.Hour)}}, nil
+		}
+		return []transfer.BlobReservation{{ID: []byte("first"), URL: "https://blobs.example/a", Size: sizes[0], ExpiresAt: expiresAt}}, nil
+	}
+	h.blobs.putFn = func(callIndex int, _ string, _ []byte) error {
+		if callIndex == 0 {
+			h.clock.now = expiresAt
+			return transfer.StorageError{Status: 403, Code: "AccessDenied", Cause: nil}
+		}
+		return nil
+	}
+
+	outcomes, err := h.run.execute(t.Context(), []transfer.File{{Path: "Groceries.md", Content: []byte("milk")}})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcomes[0].Status != transfer.Committed || h.blobs.reserveCalls != 2 {
+		t.Errorf("outcome = %v after %d reservations, want committed after a second reservation", outcomes[0].Status, h.blobs.reserveCalls)
+	}
+}
+
+func TestBatchExecuteSkipsAFileWhoseUsableURLTheStorageDenies(t *testing.T) {
+	h := newBatchHarness()
+	h.blobs.putFn = func(int, string, []byte) error {
+		return transfer.StorageError{Status: 403, Code: "AccessDenied", Cause: nil}
+	}
+
+	outcomes, err := h.run.execute(t.Context(), []transfer.File{{Path: "Groceries.md", Content: []byte("milk")}})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcomes[0].Status != transfer.StorageRejected || h.blobs.reserveCalls != 1 || len(h.revisions.calls) != 0 {
+		t.Errorf("outcome = %v, reservations = %d, commits = %d, want the file skipped with no new reservation and no commit",
+			outcomes[0].Status, h.blobs.reserveCalls, len(h.revisions.calls))
 	}
 }

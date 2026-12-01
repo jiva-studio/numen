@@ -118,7 +118,7 @@ func commitBatch(ctx context.Context, deps Deps, vault transfer.Vault, revisions
 	outcomes := make([]ports.CommitOutcome, len(revisions))
 	for i, revision := range revisions {
 		outcomes[i] = ports.CommitOutcome{
-			Path: "", Status: transfer.Committed, FileID: revision.FileID, RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord(),
+			Path: "", Status: transfer.Committed, FileID: revision.FileID, RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord(), Failure: nil,
 		}
 		if response.IsCommitted {
 			outcomes[i].RevID = response.Revisions[i].GetID()

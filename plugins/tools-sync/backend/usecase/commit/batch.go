@@ -41,7 +41,7 @@ func (r *batchRun) execute(ctx context.Context, files []transfer.File) ([]ports.
 	for i, file := range files {
 		item, err := r.seal(ctx, file, i)
 		if errors.Is(err, transfer.ErrBlobTooLarge) {
-			outcomes[i] = ports.CommitOutcome{Path: file.Path, Status: transfer.TooLarge, FileID: nil, RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord()}
+			outcomes[i] = ports.CommitOutcome{Path: file.Path, Status: transfer.TooLarge, FileID: nil, RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord(), Failure: nil}
 			continue
 		}
 		if err != nil {
@@ -52,10 +52,11 @@ func (r *batchRun) execute(ctx context.Context, files []transfer.File) ([]ports.
 	if len(items) == 0 {
 		return outcomes, nil
 	}
-	if err := r.upload(ctx, items); err != nil {
+	stored, err := r.upload(ctx, items, files, outcomes)
+	if err != nil {
 		return nil, err
 	}
-	if err := r.commit(ctx, items, files, outcomes); err != nil {
+	if err := r.commit(ctx, stored, files, outcomes); err != nil {
 		return nil, err
 	}
 	return outcomes, nil
@@ -103,28 +104,66 @@ func (r *batchRun) seal(ctx context.Context, file transfer.File, index int) (*se
 	return &sealedNote{index: index, blob: blob, revision: revision, record: record}, nil
 }
 
-func (r *batchRun) upload(ctx context.Context, items []*sealedNote) error {
+func (r *batchRun) upload(ctx context.Context, items []*sealedNote, files []transfer.File, outcomes []ports.CommitOutcome) ([]*sealedNote, error) {
 	sizes := make([]uint64, len(items))
 	for i, item := range items {
 		sizes[i] = uint64(len(item.blob))
 	}
 	uploads, err := r.deps.Blobs.ReserveBlobs(ctx, r.vault.ID, sizes)
 	if err != nil {
-		return fmt.Errorf("reserve blobs: %w", err)
+		return nil, fmt.Errorf("reserve blobs: %w", err)
 	}
 	if len(uploads) != len(items) {
-		return fmt.Errorf("reserve blobs: the server made %d reservations for %d blobs", len(uploads), len(items))
+		return nil, fmt.Errorf("reserve blobs: the server made %d reservations for %d blobs", len(uploads), len(items))
 	}
+	stored := make([]*sealedNote, 0, len(items))
 	for i, item := range items {
-		item.revision.BlobID = uploads[i].ID
-		if err := r.deps.Blobs.PutBlob(ctx, uploads[i].URL, item.blob); err != nil {
-			return err
+		reservation, err := r.putBlob(ctx, uploads[i], item.blob)
+		if transfer.IsRejectedByStorage(err) {
+			outcomes[item.index] = ports.CommitOutcome{
+				Path: files[item.index].Path, Status: transfer.StorageRejected, FileID: nil, RevID: nil, Head: nil, ExistingFileID: nil,
+				Record: transfer.NewEmptyRecord(), Failure: err,
+			}
+			continue
 		}
+		if err != nil {
+			return nil, err
+		}
+		item.revision.BlobID = reservation.ID
 		if err := r.deps.signRevision(ctx, item.revision); err != nil {
-			return err
+			return nil, err
+		}
+		stored = append(stored, item)
+	}
+	return stored, nil
+}
+
+func (r *batchRun) putBlob(ctx context.Context, reservation transfer.BlobReservation, body []byte) (transfer.BlobReservation, error) {
+	var err error
+	if !reservation.IsUsableAt(r.deps.Clock.Now()) {
+		if reservation, err = r.reserveOne(ctx, body); err != nil {
+			return reservation, err
 		}
 	}
-	return nil
+	err = r.deps.Blobs.PutBlob(ctx, reservation, body)
+	if storageError, isStorage := errors.AsType[transfer.StorageError](err); !isStorage || !storageError.IsAccessDenied() || reservation.IsUsableAt(r.deps.Clock.Now()) {
+		return reservation, err
+	}
+	if reservation, err = r.reserveOne(ctx, body); err != nil {
+		return reservation, err
+	}
+	return reservation, r.deps.Blobs.PutBlob(ctx, reservation, body)
+}
+
+func (r *batchRun) reserveOne(ctx context.Context, body []byte) (transfer.BlobReservation, error) {
+	uploads, err := r.deps.Blobs.ReserveBlobs(ctx, r.vault.ID, []uint64{uint64(len(body))})
+	if err != nil {
+		return transfer.BlobReservation{}, fmt.Errorf("reserve a blob: %w", err)
+	}
+	if len(uploads) != 1 {
+		return transfer.BlobReservation{}, fmt.Errorf("reserve a blob: the server made %d reservations for one", len(uploads))
+	}
+	return uploads[0], nil
 }
 
 func (r *batchRun) commit(ctx context.Context, items []*sealedNote, files []transfer.File, outcomes []ports.CommitOutcome) error {
@@ -162,7 +201,7 @@ func (r *batchRun) recordCommitted(items []*sealedNote, files []transfer.File, o
 		item.record.HeadRev, item.record.BlobID = stored[i].GetID(), item.revision.BlobID
 		outcomes[item.index] = ports.CommitOutcome{
 			Path: files[item.index].Path, Status: transfer.Committed, FileID: item.revision.FileID, RevID: stored[i].GetID(),
-			Head: nil, ExistingFileID: nil, Record: item.record,
+			Head: nil, ExistingFileID: nil, Record: item.record, Failure: nil,
 		}
 	}
 }
@@ -181,7 +220,7 @@ func (r *batchRun) recordConflicts(items []*sealedNote, files []transfer.File, o
 		status := getStatus(conflict.Kind)
 		outcomes[item.index] = r.settleClash(ports.CommitOutcome{
 			Path: files[item.index].Path, Status: status, FileID: item.revision.FileID, RevID: nil,
-			Head: conflict.Head, ExistingFileID: conflict.ExistingFileID, Record: transfer.NewEmptyRecord(),
+			Head: conflict.Head, ExistingFileID: conflict.ExistingFileID, Record: transfer.NewEmptyRecord(), Failure: nil,
 		})
 	}
 	return rest, nil

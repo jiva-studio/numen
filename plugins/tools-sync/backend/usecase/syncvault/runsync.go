@@ -29,28 +29,36 @@ type Pass interface {
 	Execute(ctx context.Context, id domain.VaultID) error
 }
 
-// RunDeps are what the loop needs. Interval is read before each wait. Changed names a vault whose files changed.
+// RunDeps are what the loop needs. Interval is read before each wait. Changed names a vault whose files changed, and
+// Hinted a vault the server has changes of. Jitter picks the random part of a wait after a failed pass.
 type RunDeps struct {
 	Pass     Pass
 	Host     ports.Host
 	State    ports.Links
 	Health   ports.Health
 	Clock    ports.Clock
+	Jitter   ports.Jitter
 	Warn     Warner
 	Interval func() time.Duration
 	Changed  <-chan domain.VaultID
+	Hinted   <-chan domain.VaultID
 	Describe func(err error) string
 	Report   func(ctx context.Context, vault domain.VaultID, err error)
 }
 
-// RunSync passes over every connected vault at a fixed interval, and at once over a vault whose files changed.
+// MaxBackoff is the longest wait after failed passes.
+const MaxBackoff = 30 * time.Minute
+
+// RunSync passes over every connected vault at an interval, and at once over a vault whose files changed or that the
+// server has changes of. After a failed pass the wait doubles from the interval up to MaxBackoff, picked at random
+// from its upper half; a pass that succeeds or a change of files ends that, and a hint of the server waits for it.
 type RunSync struct{ deps RunDeps }
 
 // NewRunSync returns the use case over the dependencies.
 func NewRunSync(deps RunDeps) *RunSync { return &RunSync{deps: deps} }
 
-// Execute runs until ctx ends and returns its error. A server that is away raises a warning and the loop waits the
-// same interval again.
+// Execute runs until ctx ends and returns its error. A server that is away raises a warning and the loop waits longer
+// after each failed pass.
 func (u *RunSync) Execute(ctx context.Context) error {
 	err := u.runLoop(ctx)
 	if ctxErr := ctx.Err(); ctxErr != nil {
@@ -59,46 +67,97 @@ func (u *RunSync) Execute(ctx context.Context) error {
 	return err
 }
 
+// schedule is when the loop passes over every vault next and how many passes in a row failed.
+type schedule struct {
+	next     time.Time
+	failures int
+}
+
 func (u *RunSync) runLoop(ctx context.Context) error {
-	if err := u.passAll(ctx); err != nil {
+	isFailed, err := u.passAll(ctx)
+	if err != nil {
 		return err
 	}
-	next := u.deps.Clock.Now().Add(u.deps.Interval())
+	plan := u.reschedule(schedule{next: time.Time{}, failures: 0}, isFailed)
 	for {
-		id, isChange, err := u.wait(ctx, next)
+		id, kind, err := u.wait(ctx, plan.next, plan.failures > 0)
 		if err != nil {
 			return err
 		}
-		if isChange {
-			err = u.passOne(ctx, id)
+		if kind == wakeTimer {
+			isFailed, err = u.passAll(ctx)
 		} else {
-			err = u.passAll(ctx)
-			next = u.deps.Clock.Now().Add(u.deps.Interval())
+			if kind == wakeChange && plan.failures > 0 {
+				plan = u.reschedule(plan, false)
+			}
+			isFailed, err = u.passOne(ctx, id)
 		}
 		if err != nil {
 			return err
+		}
+		if kind == wakeTimer || isFailed {
+			plan = u.reschedule(plan, isFailed)
 		}
 	}
 }
 
-func (u *RunSync) wait(ctx context.Context, next time.Time) (domain.VaultID, bool, error) {
+func (u *RunSync) reschedule(plan schedule, isFailed bool) schedule {
+	now := u.deps.Clock.Now()
+	if !isFailed {
+		return schedule{next: now.Add(u.deps.Interval()), failures: 0}
+	}
+	failures := plan.failures + 1
+	return schedule{next: now.Add(u.getBackoff(failures)), failures: failures}
+}
+
+func (u *RunSync) getBackoff(failures int) time.Duration {
+	interval := u.deps.Interval()
+	limit, ceiling := interval, max(MaxBackoff, interval)
+	for range failures {
+		if limit >= ceiling {
+			break
+		}
+		limit *= 2
+	}
+	limit = min(limit, ceiling)
+	return limit - limit/2 + u.deps.Jitter.Pick(limit/2)
+}
+
+// wakeKind is what ended a wait of the loop.
+type wakeKind int
+
+const (
+	wakeTimer wakeKind = iota + 1
+	wakeChange
+	wakeHint
+)
+
+func (u *RunSync) wait(ctx context.Context, next time.Time, isBackingOff bool) (domain.VaultID, wakeKind, error) {
 	waitCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ended := make(chan error, 1)
 	go func() { ended <- u.deps.Clock.Wait(waitCtx, max(0, next.Sub(u.deps.Clock.Now()))) }()
+	hints := u.deps.Hinted
+	if isBackingOff {
+		hints = nil
+	}
+	var id domain.VaultID
+	kind := wakeChange
 	select {
 	case err := <-ended:
-		return "", false, err
-	case id := <-u.deps.Changed:
-		cancel()
-		if err := <-ended; err != nil && !errors.Is(err, context.Canceled) {
-			return "", false, err
-		}
-		return id, true, ctx.Err()
+		return "", wakeTimer, err
+	case id = <-u.deps.Changed:
+	case id = <-hints:
+		kind = wakeHint
 	}
+	cancel()
+	if err := <-ended; err != nil && !errors.Is(err, context.Canceled) {
+		return "", kind, err
+	}
+	return id, kind, ctx.Err()
 }
 
-func (u *RunSync) passAll(ctx context.Context) error {
+func (u *RunSync) passAll(ctx context.Context) (bool, error) {
 	vaults, err := u.deps.Host.GetVaults(ctx)
 	if err != nil {
 		return u.finish(ctx, &failure{vault: domain.Vault{}, err: err}, false)
@@ -115,7 +174,7 @@ func (u *RunSync) passAll(ctx context.Context) error {
 	return u.finish(ctx, u.pick(ctx, failed), isConnected)
 }
 
-func (u *RunSync) passOne(ctx context.Context, id domain.VaultID) error {
+func (u *RunSync) passOne(ctx context.Context, id domain.VaultID) (bool, error) {
 	isConnected, err := u.pass(ctx, id)
 	if err == nil {
 		return u.finish(ctx, nil, isConnected)
@@ -162,9 +221,9 @@ func (u *RunSync) pass(ctx context.Context, id domain.VaultID) (bool, error) {
 	return true, err
 }
 
-func (u *RunSync) finish(ctx context.Context, failed *failure, isConnected bool) error {
+func (u *RunSync) finish(ctx context.Context, failed *failure, isConnected bool) (bool, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return false, err
 	}
 	if failed == nil && isConnected {
 		if err := u.deps.Warn.Execute(ctx); err != nil {
@@ -173,16 +232,16 @@ func (u *RunSync) finish(ctx context.Context, failed *failure, isConnected bool)
 		}
 	}
 	if failed == nil {
-		return u.clear(ctx)
+		return false, u.clear(ctx)
 	}
 	if isUnreachable(failed.err) {
-		return u.raise(ctx, health.Item{Key: keyUnreachable, Text: "Could not reach the sync server", Detail: "", Action: nil, Severity: health.Warning})
+		return true, u.raise(ctx, health.Item{Key: keyUnreachable, Text: "Could not reach the sync server", Detail: "", Action: nil, Severity: health.Warning})
 	}
 	text := textFailed
 	if name := failed.vault.Name; name != "" {
 		text = "Could not sync the vault «" + truncate(name, maxName) + "»"
 	}
-	return u.raise(ctx, health.Item{Key: keyFailed, Text: text, Detail: truncate(u.deps.Describe(failed.err), maxDetail), Action: nil, Severity: health.Warning})
+	return true, u.raise(ctx, health.Item{Key: keyFailed, Text: text, Detail: truncate(u.deps.Describe(failed.err), maxDetail), Action: nil, Severity: health.Warning})
 }
 
 func truncate(text string, limit int) string {

@@ -221,7 +221,7 @@ func (u *SyncVault) Execute(ctx context.Context, id domain.VaultID) error {
 	}
 	p := &pass{
 		use: u, id: id, authors: authors, shares: shares, conflicts: nil, resolved: 0, clashes: nil, unverified: 0, verdict: restore.Same, epochID: nil,
-		isSent: false, isStaleEpoch: false,
+		isSent: false, isStaleEpoch: false, failures: nil, keptFailures: nil,
 	}
 	if err := p.wrapKeysForShares(ctx); err != nil {
 		return err
