@@ -10,7 +10,9 @@ import (
 
 func TestCheckRemotePath_AcceptsOrdinaryPaths(t *testing.T) {
 	t.Parallel()
-	for _, path := range []string{"Journal/2026-11-23.md", "Рецепты/борщ.md", "a b/c.d.md", "Конспект/console.md", "com10.md", "attachments/photo.png", strings.Repeat("a", 252) + ".md", strings.Repeat("я", 126) + ".md"} {
+	paths := []string{"Journal/2026-11-23.md", "Рецепты/борщ.md", "a b/c.d.md", "Конспект/console.md", "com10.md", "attachments/photo.png"}
+	paths = append(paths, strings.Repeat("a", 252)+".md", strings.Repeat("я", 126)+".md")
+	for _, path := range paths {
 		if err := note.CheckRemotePath(path); err != nil {
 			t.Errorf("CheckRemotePath(%q) = %v, want nil", path, err)
 		}
