@@ -165,7 +165,7 @@ func TestFetchFailsOnAnEndpointThatIsNoWebAddress(t *testing.T) {
 	if err := CheckEndpoint("https://dl.numen.md/latest/latest.json"); err != nil {
 		t.Fatalf("CheckEndpoint(https) = %v", err)
 	}
-	for _, endpoint := range []string{"", "latest.json", "file:///etc/passwd", "ftp://example.org/latest.json", "http://"} {
+	for _, endpoint := range []string{"", "latest.json", "file:///etc/passwd", "ftp://example.org/latest.json", "http://", "://bad"} {
 		_, err := New().Fetch(t.Context(), endpoint)
 
 		if !errors.Is(err, ErrNotWebAddress) {

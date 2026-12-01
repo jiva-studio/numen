@@ -127,6 +127,13 @@ func isPlatformError(err error) bool {
 	return ok && failure != nil
 }
 
+func TestPlatformErrorFormatsMessage(t *testing.T) {
+	err := &PlatformError{Platform: "plan9"}
+	if got := err.Error(); got != "unknown platform plan9" {
+		t.Errorf("Error() = %q, want %q", got, "unknown platform plan9")
+	}
+}
+
 func isUnknownVersion(err error) bool { return errors.Is(err, ErrUnknownVersion) }
 
 func TestTheStatusIsTheResultOfTheLastCheck(t *testing.T) {
