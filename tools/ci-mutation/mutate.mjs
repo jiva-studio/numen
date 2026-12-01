@@ -22,12 +22,12 @@ import { execTool, runTool } from '../shared/tools.mjs'
 import {
   GOMUTANTS,
   OUTPUT,
+  getShardOwners,
   getTarget,
   getTargets,
   isMutatedGo,
   isMutatedGoFile,
   isMutatedSource,
-  pickShard,
   root,
 } from './targets.mjs'
 
@@ -104,20 +104,15 @@ export const collectGoPackages = (targetAt, listed, isMutated = isMutatedGoFile)
   return entries.sort((a, b) => (a.pkg < b.pkg ? -1 : a.pkg > b.pkg ? 1 : 0))
 }
 
-const getGoShard = (target, shard) => {
+const getGoShard = (target, [index, count]) => {
   const at = join(root, target.at)
   const listed = execTool('go', ['list', '-f', '{{.Dir}} {{join .GoFiles " "}}', './...'], {
     cwd: at,
     encoding: 'utf8',
   })
   const entries = collectGoPackages(target.at, listed)
-  const selected = new Set(
-    pickShard(
-      entries.map((one) => one.pkg),
-      ...shard,
-    ),
-  )
-  const kept = entries.filter((one) => selected.has(one.pkg))
+  const owners = getShardOwners(target, count)
+  const kept = entries.filter((one) => owners.get(one.pkg) === index)
   return {
     packages: kept.map((one) => one.pkg),
     others: kept.flatMap((one) => one.excluded).map(toExcludePattern),
@@ -203,8 +198,9 @@ const writeVitestConfig = (target) => {
   return relative(root, path)
 }
 
-const runTs = (target, shard, { report, cache }, file) => {
-  const sources = file ? [file] : pickShard(listSources(target), ...shard)
+const runTs = (target, [index, count], { report, cache }, file) => {
+  const owners = file ? null : getShardOwners(target, count)
+  const sources = file ? [file] : listSources(target).filter((one) => owners.get(one) === index)
   const mutate = sources
   if (mutate.length === 0) return null
   const settings = {

@@ -9,7 +9,7 @@
  * the size of its source.
  */
 import { readFileSync } from 'node:fs'
-import { dirname, join, normalize } from 'node:path'
+import { dirname, join, normalize, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execTool } from '../shared/tools.mjs'
 
@@ -21,7 +21,7 @@ export const OUTPUT = '.mutation'
 export const GOMUTANTS = 'github.com/gomutants/gomutants@v0.7.2'
 
 /** Lines of source one shard takes, by kind, and the most shards a target is split into. */
-export const SHARD_LINES = { go: 3000, ts: 4500 }
+export const SHARD_LINES = { go: 2000, ts: 3000 }
 export const MAX_SHARDS = 48
 
 /** Whether a path lies in a folder of helpers the tests are built with. */
@@ -55,21 +55,33 @@ export const isMutatedGo = (path) =>
 export const isMutatedGoFile = (repoPath) =>
   isMutatedGo(repoPath) && !isGeneratedGoSource(readFileSync(join(root, repoPath), 'utf8'))
 
-const hash = (text) => {
-  let value = 2166136261
-  for (const char of text) value = Math.imul(value ^ char.codePointAt(0), 16777619) >>> 0
-  return value
+/**
+ * Maps each weighted `{ item, lines }` entry to a 1-based shard of `count`,
+ * placing the largest entries first into the lightest shard and breaking ties
+ * by item name.
+ */
+export const assignShards = (entries, count) => {
+  const sorted = [...entries].sort(
+    (a, b) => b.lines - a.lines || (a.item < b.item ? -1 : a.item > b.item ? 1 : 0),
+  )
+  const loads = Array.from({ length: count }, () => 0)
+  const owners = new Map()
+  for (const { item, lines } of sorted) {
+    let lightest = 0
+    for (let index = 1; index < count; index++) {
+      if (loads[index] < loads[lightest]) lightest = index
+    }
+    loads[lightest] += lines
+    owners.set(item, lightest + 1)
+  }
+  return owners
 }
 
-/**
- * The shard of `count`, numbered from 1, that holds an item. It depends on the
- * item's name and the count only, so adding an item moves no other.
- */
-export const getShardOf = (item, count) => (hash(item) % count) + 1
-
-/** The items of shard `index` of `count`. */
-export const pickShard = (items, index, count) =>
-  items.filter((item) => getShardOf(item, count) === index)
+/** The items of shard `index` of `count`, balanced by line count. */
+export const pickShard = (entries, index, count) => {
+  const owners = assignShards(entries, count)
+  return entries.filter((one) => owners.get(one.item) === index).map((one) => one.item)
+}
 
 export const getShardCount = (kind, lines) =>
   Math.min(MAX_SHARDS, Math.max(1, Math.ceil(lines / SHARD_LINES[kind])))
@@ -119,8 +131,19 @@ const listTrackedFiles = () =>
     .split('\n')
     .filter(Boolean)
 
-const countLines = (paths) =>
-  paths.reduce((sum, path) => sum + readFileSync(join(root, path), 'utf8').split('\n').length, 0)
+const countFileLines = (path) => readFileSync(join(root, path), 'utf8').split('\n').length
+
+const sumLines = (weights) => weights.reduce((sum, one) => sum + one.lines, 0)
+
+const groupGoPackages = (at, sources) => {
+  const byPackage = new Map()
+  for (const path of sources) {
+    const dir = dirname(relative(at, path))
+    const item = dir === '.' ? '.' : `./${dir}`
+    byPackage.set(item, (byPackage.get(item) ?? 0) + countFileLines(path))
+  }
+  return [...byPackage.entries()].map(([item, lines]) => ({ item, lines }))
+}
 
 const isUnder = (path, at) => path.startsWith(`${at}/`)
 
@@ -132,10 +155,12 @@ const findGoTargets = (tracked) => {
     .map((at) => {
       const files = tracked.filter((path) => path.endsWith('.go') && getOwner(path) === at)
       const sources = files.filter(isMutatedGoFile)
+      const weights = groupGoPackages(at, sources)
       return {
         kind: 'go',
         at,
-        lines: countLines(sources),
+        lines: sumLines(weights),
+        weights,
         testdata: [],
         hasTests: files.some((path) => path.endsWith('_test.go')),
       }
@@ -195,11 +220,13 @@ const findTsTargets = (tracked) => {
           source: readFileSync(join(root, 'libs/ui/workbench/src/vite.ts'), 'utf8'),
         })
       }
+      const weights = sources.map((item) => ({ item, lines: countFileLines(item) }))
       return {
         kind: 'ts',
         at,
         source,
-        lines: countLines(sources),
+        lines: sumLines(weights),
+        weights,
         testdata: findTestdata(at, tests, folders),
       }
     })
@@ -207,6 +234,7 @@ const findTsTargets = (tracked) => {
 }
 
 let found = null
+const weightsByTarget = new Map()
 
 /**
  * Every target, with `name`, `kind`, `at`, `shards`, the `testdata` folders its
@@ -215,10 +243,18 @@ let found = null
 export const getTargets = () => {
   if (found) return found
   const tracked = listTrackedFiles()
-  found = nameTargets([...findGoTargets(tracked), ...findTsTargets(tracked)])
-    .map(({ lines, ...one }) => ({ ...one, shards: getShardCount(one.kind, lines) }))
+  const named = nameTargets([...findGoTargets(tracked), ...findTsTargets(tracked)])
+  for (const one of named) weightsByTarget.set(one.name, one.weights)
+  found = named
+    .map(({ lines, weights: _, ...one }) => ({ ...one, shards: getShardCount(one.kind, lines) }))
     .sort((a, b) => a.name.localeCompare(b.name))
   return found
+}
+
+/** Map from each mutated item (Go package or TS file) of `target` to its 1-based shard index. */
+export const getShardOwners = (target, count = target.shards) => {
+  getTargets()
+  return assignShards(weightsByTarget.get(target.name) ?? [], count)
 }
 
 export const getTarget = (name) => {

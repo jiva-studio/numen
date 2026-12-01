@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
-  getGoShardOf,
+  getGoPackage,
   keepFiles,
   mergeGoCaches,
   mergeStrykerReports,
@@ -36,9 +36,10 @@ import {
 import { listShards } from './shards.mjs'
 import { getOriginalText, readMutants, summarize } from './report.mjs'
 import {
+  assignShards,
   findTestdata,
   getShardCount,
-  getShardOf,
+  getShardOwners,
   getTarget,
   getTargets,
   isGeneratedGoSource,
@@ -67,27 +68,40 @@ const link = (one) => `https://example.test/${one.path}#L${one.line}`
 
 /* --------------------------------- Shards --------------------------------- */
 
-test('every item lands in exactly one shard', () => {
-  const items = Array.from({ length: 40 }, (_, index) => `./pkg/item-${index}`)
-  const shards = [1, 2, 3, 4].map((index) => pickShard(items, index, 4))
-  assert.deepEqual(shards.flat().sort(), [...items].sort())
-  assert.ok(shards.every((one) => one.length > 0))
+test('every item lands in exactly one shard, balanced by line count', () => {
+  const entries = Array.from({ length: 40 }, (_, index) => ({
+    item: `./pkg/item-${index}`,
+    lines: (index + 1) * 25,
+  }))
+  const shards = [1, 2, 3, 4].map((index) => pickShard(entries, index, 4))
+  assert.deepEqual(
+    shards.flat().sort(),
+    entries.map((one) => one.item).sort(),
+  )
+  const linesByItem = new Map(entries.map((one) => [one.item, one.lines]))
+  const totals = shards.map((one) => one.reduce((sum, item) => sum + linesByItem.get(item), 0))
+  assert.ok(Math.max(...totals) - Math.min(...totals) <= 100)
 })
 
-test('an added item moves no other between shards', () => {
-  const items = Array.from({ length: 40 }, (_, index) => `./pkg/item-${index}`)
-  const before = pickShard(items, 2, 4)
-  const after = pickShard([...items, './pkg/added'], 2, 4)
-  assert.deepEqual(
-    after.filter((one) => one !== './pkg/added'),
-    before,
+test('largest items are placed into separate shards first', () => {
+  const owners = assignShards(
+    [
+      { item: './a', lines: 3000 },
+      { item: './b', lines: 2900 },
+      { item: './c', lines: 400 },
+      { item: './d', lines: 300 },
+    ],
+    2,
   )
+  assert.notEqual(owners.get('./a'), owners.get('./b'))
+  assert.equal(owners.get('./c'), owners.get('./b'))
 })
 
 test('a target takes a shard per slice of its source, within the ceiling', () => {
   assert.equal(getShardCount('go', 1), 1)
-  assert.equal(getShardCount('go', 3001), 2)
-  assert.equal(getShardCount('ts', 4500), 1)
+  assert.equal(getShardCount('go', 2001), 2)
+  assert.equal(getShardCount('ts', 3000), 1)
+  assert.equal(getShardCount('ts', 3001), 2)
   assert.equal(getShardCount('go', 10_000_000), 48)
 })
 
@@ -509,11 +523,10 @@ test('the mutants a file run prints are the unnoticed ones, in line order', () =
 
 /* ---------------------------------- Cache --------------------------------- */
 
-/** Module-relative Go files, the first held by shard 1 of 2 and the second by shard 2. */
-const findGoFiles = () => {
-  const files = Array.from({ length: 20 }, (_, index) => `pkg${index}/a.go`)
-  return [1, 2].map((index) => files.find((file) => getGoShardOf(file, 2) === index))
-}
+const GO_OWNERS = new Map([
+  ['./pkg0', 1],
+  ['./pkg1', 2],
+])
 
 const goCache = (entries, toolchain = 'go1.26.0') => ({
   schema_version: 7,
@@ -528,9 +541,11 @@ const goCache = (entries, toolchain = 'go1.26.0') => ({
 const entry = (rel_file, status) => ({ rel_file, line: 1, col: 1, type: 'NEGATE', status })
 
 test('a Go cache takes each package from the shard that holds it', () => {
-  const [first, second] = findGoFiles()
+  const [first, second] = ['pkg0/a.go', 'pkg1/a.go']
+  assert.equal(getGoPackage(first), './pkg0')
+  assert.equal(getGoPackage('root.go'), '.')
   const previous = goCache([entry(first, 'LIVED'), entry(second, 'LIVED')])
-  const merged = mergeGoCaches(2, previous, [
+  const merged = mergeGoCaches(GO_OWNERS, previous, [
     { index: 1, cache: goCache([entry(first, 'KILLED'), entry(second, 'LIVED')]) },
     { index: 2, cache: goCache([entry(first, 'LIVED'), entry(second, 'KILLED')]) },
   ])
@@ -547,9 +562,9 @@ test('a Go cache takes each package from the shard that holds it', () => {
 })
 
 test('a Go shard that wrote nothing keeps its packages from the previous cache', () => {
-  const [first, second] = findGoFiles()
+  const [first, second] = ['pkg0/a.go', 'pkg1/a.go']
   const previous = goCache([entry(first, 'LIVED'), entry(second, 'LIVED')])
-  const merged = mergeGoCaches(2, previous, [
+  const merged = mergeGoCaches(GO_OWNERS, previous, [
     { index: 1, cache: goCache([entry(first, 'KILLED')]) },
   ])
   assert.deepEqual(
@@ -562,24 +577,27 @@ test('a Go shard that wrote nothing keeps its packages from the previous cache',
 })
 
 test('a Go cache written under another toolchain is dropped from the merge', () => {
-  const [first, second] = findGoFiles()
+  const [first, second] = ['pkg0/a.go', 'pkg1/a.go']
   const previous = goCache([entry(second, 'LIVED')], 'go1.25.0')
-  const merged = mergeGoCaches(2, previous, [
+  const merged = mergeGoCaches(GO_OWNERS, previous, [
     { index: 1, cache: goCache([entry(first, 'KILLED')]) },
   ])
   assert.deepEqual(
     merged.entries.map((one) => one.rel_file),
     [first],
   )
-  assert.equal(mergeGoCaches(2, null, []), null)
+  assert.equal(mergeGoCaches(GO_OWNERS, null, []), null)
 })
 
 test('the merge reads each shard cache by the shard name and writes where no cache was before', () => {
   const target = getTarget('libs-core-kernel')
   const [first, second] = listShards(target.name)
-  const files = Array.from({ length: 200 }, (_, index) => `pkg${index}/a.go`)
-  const held = (shard) =>
-    files.find((file) => getGoShardOf(file, target.shards) === Number(shard.shard.split('/')[0]))
+  const owners = getShardOwners(target)
+  const held = (shard) => {
+    const index = Number(shard.shard.split('/')[0])
+    const [pkg] = [...owners.entries()].find(([, owner]) => owner === index)
+    return `${pkg.replace(/^\.\//, '')}/a.go`
+  }
   const dir = mkdtempSync(join(tmpdir(), 'mutation-merge-'))
   try {
     writeFileSync(
@@ -604,14 +622,12 @@ test('the merge reads each shard cache by the shard name and writes where no cac
   }
 })
 
-/** Repository-relative TypeScript files, the first held by shard 1 of 2 and the second by shard 2. */
-const findTsFiles = () => {
-  const files = Array.from(
-    { length: 20 },
-    (_, index) => `libs/ui/components/src/lib/file${index}.ts`,
-  )
-  return [1, 2].map((index) => files.find((file) => getShardOf(file, 2) === index))
-}
+const TS_FIRST = 'libs/ui/components/src/lib/file0.ts'
+const TS_SECOND = 'libs/ui/components/src/lib/file1.ts'
+const TS_OWNERS = new Map([
+  [TS_FIRST, 1],
+  [TS_SECOND, 2],
+])
 
 const TESTS = 'libs/ui/components/src/lib/span.test.ts'
 const TEST_SOURCE = "it('grows', () => {})\nit('shrinks', () => {})\n"
@@ -643,9 +659,9 @@ const getKillers = (report, file) =>
   )
 
 test('a Stryker report takes each file from the shard that holds it and renames its tests', () => {
-  const [first, second] = findTsFiles()
+  const [first, second] = [TS_FIRST, TS_SECOND]
   const merged = mergeStrykerReports(
-    2,
+    TS_OWNERS,
     null,
     [
       {
@@ -669,13 +685,13 @@ test('a Stryker report takes each file from the shard that holds it and renames 
 })
 
 test('a Stryker shard that wrote nothing keeps its files from the previous report', () => {
-  const [first, second] = findTsFiles()
+  const [first, second] = [TS_FIRST, TS_SECOND]
   const previous = strykerReport(['grows', 'shrinks'], {
     [first]: strykerFile('Survived', []),
     [second]: strykerFile('Killed', ['0']),
   })
   const merged = mergeStrykerReports(
-    2,
+    TS_OWNERS,
     previous,
     [
       {
@@ -690,10 +706,10 @@ test('a Stryker shard that wrote nothing keeps its files from the previous repor
 })
 
 test('a test whose file changed since a report was written is dropped with the mutants that name it', () => {
-  const [, second] = findTsFiles()
+  const second = TS_SECOND
   const before = "it('grows', () => { expect(1) })\nit('shrinks', () => {})\n"
   const previous = strykerReport(['grows'], { [second]: strykerFile('Killed', ['0']) }, before)
-  const merged = mergeStrykerReports(2, previous, [], () => TEST_SOURCE)
+  const merged = mergeStrykerReports(TS_OWNERS, previous, [], () => TEST_SOURCE)
   assert.deepEqual(merged.files[second].mutants[0].killedBy, [])
   assert.equal(merged.testFiles[TESTS], undefined)
 })
