@@ -342,6 +342,9 @@ func (e LostBlobsError) Error() string {
 
 func (e LostBlobsError) Unwrap() error { return e.Cause }
 
+// ErrUploadReservationsFull means unfinished uploads occupy the available reservations.
+var ErrUploadReservationsFull = errors.New("too many unfinished uploads")
+
 // ErrWriteNotAllowed means the sync server refused a write to the account.
 var ErrWriteNotAllowed = errors.New("the sync server does not allow this write")
 

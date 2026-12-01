@@ -273,6 +273,10 @@ func TestTheClientsMapServerFailuresToTheErrorsOfThePackage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	reservationsDetail, err := connect.NewErrorDetail(&syncv1.UploadReservationsFull{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	notReadyDetail, err := connect.NewErrorDetail(&syncv1.BlobNotReady{RevisionIndex: 3})
 	if err != nil {
 		t.Fatal(err)
@@ -287,16 +291,17 @@ func TestTheClientsMapServerFailuresToTheErrorsOfThePackage(t *testing.T) {
 		err  error
 		want error
 	}{
-		"unauthenticated":  {err: connect.NewError(connect.CodeUnauthenticated, errors.New("no")), want: syncprotocol.ErrUnauthenticated},
-		"unavailable":      {err: connect.NewError(connect.CodeUnavailable, errors.New("down")), want: syncprotocol.ErrUnreachable},
-		"deadline":         {err: connect.NewError(connect.CodeDeadlineExceeded, errors.New("slow")), want: syncprotocol.ErrUnreachable},
-		"permission":       {err: connect.NewError(connect.CodePermissionDenied, errors.New("no")), want: syncprotocol.ErrWriteNotAllowed},
-		"no vault":         {err: connect.NewError(connect.CodeNotFound, errors.New("no")), want: syncprotocol.ErrNoVault},
-		"vault exists":     {err: connect.NewError(connect.CodeAlreadyExists, errors.New("no")), want: syncprotocol.ErrVaultExists},
-		"invalid revision": {err: connect.NewError(connect.CodeInvalidArgument, errors.New("invalid revision")), want: nil},
-		"server canceled":  {err: connect.NewError(connect.CodeCanceled, errors.New("canceled")), want: nil},
-		"quota":            {err: withDetail(connect.CodeResourceExhausted, quotaDetail), want: syncprotocol.QuotaExceededError{Used: 7, Limit: 5}},
-		"blob not ready":   {err: withDetail(connect.CodeFailedPrecondition, notReadyDetail), want: syncprotocol.BlobNotReadyError{Index: 3}},
+		"unauthenticated":   {err: connect.NewError(connect.CodeUnauthenticated, errors.New("no")), want: syncprotocol.ErrUnauthenticated},
+		"unavailable":       {err: connect.NewError(connect.CodeUnavailable, errors.New("down")), want: syncprotocol.ErrUnreachable},
+		"deadline":          {err: connect.NewError(connect.CodeDeadlineExceeded, errors.New("slow")), want: syncprotocol.ErrUnreachable},
+		"permission":        {err: connect.NewError(connect.CodePermissionDenied, errors.New("no")), want: syncprotocol.ErrWriteNotAllowed},
+		"no vault":          {err: connect.NewError(connect.CodeNotFound, errors.New("no")), want: syncprotocol.ErrNoVault},
+		"vault exists":      {err: connect.NewError(connect.CodeAlreadyExists, errors.New("no")), want: syncprotocol.ErrVaultExists},
+		"invalid revision":  {err: connect.NewError(connect.CodeInvalidArgument, errors.New("invalid revision")), want: nil},
+		"server canceled":   {err: connect.NewError(connect.CodeCanceled, errors.New("canceled")), want: nil},
+		"reservation limit": {err: withDetail(connect.CodeResourceExhausted, reservationsDetail), want: syncprotocol.ErrUploadReservationsFull},
+		"quota":             {err: withDetail(connect.CodeResourceExhausted, quotaDetail), want: syncprotocol.QuotaExceededError{Used: 7, Limit: 5}},
+		"blob not ready":    {err: withDetail(connect.CodeFailedPrecondition, notReadyDetail), want: syncprotocol.BlobNotReadyError{Index: 3}},
 	} {
 		stub, address := serveStub(t, syncprotocol.Version)
 		stub.fail = one.err

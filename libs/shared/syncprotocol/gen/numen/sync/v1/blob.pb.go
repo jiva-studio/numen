@@ -1190,6 +1190,43 @@ func (x *MultipartIncomplete) GetWrongSize() []uint32 {
 	return nil
 }
 
+// UploadReservationsFull means unfinished uploads occupy the available reservations.
+type UploadReservationsFull struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UploadReservationsFull) Reset() {
+	*x = UploadReservationsFull{}
+	mi := &file_numen_sync_v1_blob_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UploadReservationsFull) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UploadReservationsFull) ProtoMessage() {}
+
+func (x *UploadReservationsFull) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_sync_v1_blob_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UploadReservationsFull.ProtoReflect.Descriptor instead.
+func (*UploadReservationsFull) Descriptor() ([]byte, []int) {
+	return file_numen_sync_v1_blob_proto_rawDescGZIP(), []int{22}
+}
+
 var File_numen_sync_v1_blob_proto protoreflect.FileDescriptor
 
 const file_numen_sync_v1_blob_proto_rawDesc = "" +
@@ -1272,7 +1309,8 @@ const file_numen_sync_v1_blob_proto_rawDesc = "" +
 	"\x13MultipartIncomplete\x12\x18\n" +
 	"\amissing\x18\x01 \x03(\rR\amissing\x12\x1d\n" +
 	"\n" +
-	"wrong_size\x18\x02 \x03(\rR\twrongSize2\xb2\x05\n" +
+	"wrong_size\x18\x02 \x03(\rR\twrongSize\"\x18\n" +
+	"\x16UploadReservationsFull2\xb2\x05\n" +
 	"\vBlobService\x12W\n" +
 	"\fReserveBlobs\x12\".numen.sync.v1.ReserveBlobsRequest\x1a#.numen.sync.v1.ReserveBlobsResponse\x12T\n" +
 	"\vGetBlobUrls\x12!.numen.sync.v1.GetBlobUrlsRequest\x1a\".numen.sync.v1.GetBlobUrlsResponse\x12o\n" +
@@ -1294,7 +1332,7 @@ func file_numen_sync_v1_blob_proto_rawDescGZIP() []byte {
 	return file_numen_sync_v1_blob_proto_rawDescData
 }
 
-var file_numen_sync_v1_blob_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_numen_sync_v1_blob_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_numen_sync_v1_blob_proto_goTypes = []any{
 	(*ReserveBlobsRequest)(nil),           // 0: numen.sync.v1.ReserveBlobsRequest
 	(*ReserveBlobsResponse)(nil),          // 1: numen.sync.v1.ReserveBlobsResponse
@@ -1318,6 +1356,7 @@ var file_numen_sync_v1_blob_proto_goTypes = []any{
 	(*AbortMultipartBlobRequest)(nil),     // 19: numen.sync.v1.AbortMultipartBlobRequest
 	(*AbortMultipartBlobResponse)(nil),    // 20: numen.sync.v1.AbortMultipartBlobResponse
 	(*MultipartIncomplete)(nil),           // 21: numen.sync.v1.MultipartIncomplete
+	(*UploadReservationsFull)(nil),        // 22: numen.sync.v1.UploadReservationsFull
 }
 var file_numen_sync_v1_blob_proto_depIdxs = []int32{
 	2,  // 0: numen.sync.v1.ReserveBlobsResponse.uploads:type_name -> numen.sync.v1.BlobUpload
@@ -1356,7 +1395,7 @@ func file_numen_sync_v1_blob_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_sync_v1_blob_proto_rawDesc), len(file_numen_sync_v1_blob_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   22,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
