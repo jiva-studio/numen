@@ -6,7 +6,7 @@ Feature: Sync a file changed on two computers
   I want both computers to hold the same file after two changes
   So that a file is never different on two computers
 
-  Rule: The latest version of a file takes its path and the other version stays in a copy
+  Rule: The latest version keeps the path and the other version a copy
 
     @stand
     Scenario: A file changed on two computers keeps the latest version

@@ -175,15 +175,17 @@ func TestResolve_ReusesACopyOfTheSameTextAfterACrash(t *testing.T) {
 	}
 }
 
-var otherFiles = []struct{ path, copy, copy2 string }{
-	{"Docs/todo.txt", "Docs/todo (conflict 2026-11-23).txt", "Docs/todo (conflict 2026-11-23 2).txt"},
-	{"Data/table.json", "Data/table (conflict 2026-11-23).json", "Data/table (conflict 2026-11-23 2).json"},
-	{pdf, "Papers/Report (conflict 2026-11-23).pdf", "Papers/Report (conflict 2026-11-23 2).pdf"},
-	{"Images/logo.png", "Images/logo (conflict 2026-11-23).png", "Images/logo (conflict 2026-11-23 2).png"},
+func getOtherFiles() []struct{ path, copy, copy2 string } {
+	return []struct{ path, copy, copy2 string }{
+		{"Docs/todo.txt", "Docs/todo (conflict 2026-11-23).txt", "Docs/todo (conflict 2026-11-23 2).txt"},
+		{"Data/table.json", "Data/table (conflict 2026-11-23).json", "Data/table (conflict 2026-11-23 2).json"},
+		{pdf, "Papers/Report (conflict 2026-11-23).pdf", "Papers/Report (conflict 2026-11-23 2).pdf"},
+		{"Images/logo.png", "Images/logo (conflict 2026-11-23).png", "Images/logo (conflict 2026-11-23 2).png"},
+	}
 }
 
 func TestResolve_WritesTheHeadOverAFileThatIsNotANoteAndKeepsTheLocalBytesInACopy(t *testing.T) {
-	for _, file := range otherFiles {
+	for _, file := range getOtherFiles() {
 		t.Run(file.path, func(t *testing.T) {
 			s := newSetup(t)
 			s.root.WriteFile(file.path, "edited here \x89\x00\xff")
@@ -207,7 +209,7 @@ func TestResolve_WritesTheHeadOverAFileThatIsNotANoteAndKeepsTheLocalBytesInACop
 }
 
 func TestResolve_NumbersTheCopyOfAFileThatIsNotANoteOnASecondConflictTheSameDay(t *testing.T) {
-	for _, file := range otherFiles {
+	for _, file := range getOtherFiles() {
 		t.Run(file.path, func(t *testing.T) {
 			s := newSetup(t)
 			s.root.WriteFile(file.path, "first local")
