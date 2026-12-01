@@ -125,6 +125,157 @@ describe('formatEntryProperties', () => {
     expect(formatted[0]?.display).toContain('{\n  "tabs": [\n    {\n      "id": "logs:logs"')
     expect(formatted[0]?.tokens.some((t) => t.kind === 'key' && t.text === '"tabs"')).toBe(true)
   })
+
+  it('handles empty, whitespace-padded, indented-comment, and quoted SQL statements', () => {
+    const empty = formatEntryProperties({ sql: JSON.stringify('  -- comment only\n   \n') })
+    expect(empty[0]?.display).toBe('')
+    expect(empty[0]?.tokens).toStrictEqual([])
+
+    const padded = formatEntryProperties({ sql: JSON.stringify('  foo   bar  ') })
+    expect(padded[0]?.display).toBe('foo bar')
+
+    const indentedComment = formatEntryProperties({
+      sql: JSON.stringify('  -- indented comment\n  select   1   from   t'),
+    })
+    expect(indentedComment[0]?.display).toBe('SELECT 1\nFROM t')
+
+    const quoted = formatEntryProperties({
+      sql: JSON.stringify(`select 'from where and', "from where" from t`),
+    })
+    expect(quoted[0]?.display).toBe(`SELECT 'from where and', "from where"\nFROM t`)
+  })
+
+  it('tracks parenthesis depth accurately including clauses after closing and unmatched parens', () => {
+    const afterParen = formatEntryProperties({
+      sql: JSON.stringify('select a from t where x in (select 1) and y = 2'),
+    })
+    expect(afterParen[0]?.display).toBe(
+      ['SELECT a', 'FROM t', 'WHERE x in (SELECT 1)', '  AND y = 2'].join('\n'),
+    )
+
+    const unmatchedClose = formatEntryProperties({
+      sql: JSON.stringify('select a) from (select 1) where x = 1'),
+    })
+    expect(unmatchedClose[0]?.display).toBe(
+      ['SELECT a)', 'FROM (SELECT 1)', 'WHERE x = 1'].join('\n'),
+    )
+  })
+
+  it('unwraps nested JSON objects and trimmed JSON strings while leaving primitives and invalid JSON intact', () => {
+    const formatted = formatEntryProperties({
+      args: JSON.stringify([
+        '  {"a":1}  ',
+        '123',
+        'true',
+        'null',
+        '"hello"',
+        '{not json}',
+        '[not json]',
+        '{incomplete',
+        'incomplete]',
+        null,
+        42,
+        { deep: '{"inner":"[1,2]"}' },
+      ]),
+      quotedNull: '"null"',
+      quotedNumber: '"42"',
+      rawNull: 'null',
+    })
+
+    const byKey = new Map(formatted.map((item) => [item.key, item]))
+
+    expect(byKey.get('args')?.kind).toBe('json')
+    expect(byKey.get('args')?.display).toBe(
+      JSON.stringify(
+        [
+          { a: 1 },
+          '123',
+          'true',
+          'null',
+          '"hello"',
+          '{not json}',
+          '[not json]',
+          '{incomplete',
+          'incomplete]',
+          null,
+          42,
+          { deep: { inner: [1, 2] } },
+        ],
+        null,
+        2,
+      ),
+    )
+
+    expect(byKey.get('quotedNull')).toStrictEqual({
+      key: 'quotedNull',
+      kind: 'scalar',
+      display: 'null',
+      tokens: [],
+    })
+    expect(byKey.get('quotedNumber')).toStrictEqual({
+      key: 'quotedNumber',
+      kind: 'scalar',
+      display: '42',
+      tokens: [],
+    })
+    expect(byKey.get('rawNull')).toStrictEqual({
+      key: 'rawNull',
+      kind: 'scalar',
+      display: 'null',
+      tokens: [],
+    })
+  })
+
+  it('formats truncated JSON objects and arrays with escapes, closing braces, and whitespace stripping', () => {
+    const escapedObj = formatEntryProperties({
+      payload: JSON.stringify(
+        '  {"":"","msg":"he said \\"hi\\"\\\\","arr":[1, 2], "nested":{"k":"v"}}... [truncated]',
+      ),
+    })
+    expect(escapedObj[0]?.kind).toBe('json')
+    expect(escapedObj[0]?.display).toBe(
+      [
+        '{',
+        '  "": "",',
+        '  "msg": "he said \\"hi\\"\\\\",',
+        '  "arr": [',
+        '    1,',
+        '    2',
+        '  ],',
+        '  "nested": {',
+        '    "k": "v"',
+        '  }',
+        '}...[',
+        '  truncated',
+        ']',
+      ].join('\n'),
+    )
+
+    const truncatedArray = formatEntryProperties({
+      items: JSON.stringify('[1, 2, {"a":3... [truncated]'),
+    })
+    expect(truncatedArray[0]?.kind).toBe('json')
+    expect(truncatedArray[0]?.display).toBe(
+      ['[', '  1,', '  2,', '  {', '    "a": 3...[', '      truncated', '    ]'].join('\n'),
+    )
+
+    const extraClose = formatEntryProperties({
+      extra: JSON.stringify('{}}... [truncated]'),
+    })
+    expect(extraClose[0]?.kind).toBe('json')
+    expect(extraClose[0]?.display).toBe('{\n  \n}\n}...[\n  truncated\n]')
+
+    const plainTruncated = formatEntryProperties({
+      note: JSON.stringify('plain text... [truncated]'),
+      unclosed: JSON.stringify('{"a":1'),
+    })
+    expect(
+      plainTruncated.map(({ key, kind, display, tokens }) => ({ key, kind, display, tokens })),
+    ).toStrictEqual([
+      { key: 'note', kind: 'scalar', display: 'plain text... [truncated]', tokens: [] },
+      { key: 'unclosed', kind: 'scalar', display: '{"a":1', tokens: [] },
+    ])
+  })
 })
 
 describe('filterRows', () => {
@@ -160,6 +311,10 @@ describe('filterRows', () => {
     expect(filterRows(rows, levels('debug', 'error'), '').map((r) => r.id)).toStrictEqual([1, 3])
     expect(filterRows(rows, levels(), '')).toStrictEqual([])
     expect(filterRows(rows, all, 'note').map((r) => r.id)).toStrictEqual([2, 3])
+    expect(filterRows(rows, all, '  note  ').map((r) => r.id)).toStrictEqual([2, 3])
+    expect(filterRows(rows, all, '   ').map((r) => r.id)).toStrictEqual([1, 2, 3])
     expect(filterRows(rows, levels('debug'), 'sql').map((r) => r.id)).toStrictEqual([1])
+    expect(filterRows(rows, all, 'MD.NUMEN.NOTES').map((r) => r.id)).toStrictEqual([3])
+    expect(filterRows(rows, all, 'RPC').map((r) => r.id)).toStrictEqual([2])
   })
 })
