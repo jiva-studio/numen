@@ -7,6 +7,7 @@ import {
   getTabElementId,
   getTabIndexForKey,
 } from './tabs'
+import { PLUGIN_WORDS } from './words'
 
 describe('getPluginTabs', () => {
   it('lists Settings, Slots, About, Contributes and Data in that order', () => {
@@ -97,6 +98,18 @@ describe('the tabs a plugin contributes', () => {
   it('get element ids from their own id', () => {
     expect(getTabElementId('plugin-a', 'sync')).toBe('plugin-a-tab-sync')
     expect(getPanelElementId('plugin-a', 'sync')).toBe('plugin-a-panel-sync')
+  })
+
+  it('lists only contributed tabs when no built-in tabs are configured', () => {
+    const saved = PLUGIN_WORDS.pluginTabs
+    PLUGIN_WORDS.pluginTabs = {} as typeof PLUGIN_WORDS.pluginTabs
+    try {
+      expect(
+        getPluginTabs({ hasSettings: false, hasData: false, contributed }).map((one) => one.id),
+      ).toStrictEqual(['sync'])
+    } finally {
+      PLUGIN_WORDS.pluginTabs = saved
+    }
   })
 })
 

@@ -160,4 +160,22 @@ describe('a fault from another copy of the transport', () => {
     })
     expect(formatErrorMessage(fault)).toBe('the vault is closing')
   })
+
+  it('falls back to the generic text when code is not a number', () => {
+    const fault = {
+      name: 'ConnectError',
+      code: '5',
+      rawMessage: 'the vault is closing',
+    }
+    expect(formatErrorMessage(fault)).toBe('Numen is not responding; retrying')
+  })
+
+  it('falls back to the generic text when rawMessage is not a string', () => {
+    const fault = {
+      name: 'ConnectError',
+      code: Code.Unavailable,
+      rawMessage: 42,
+    }
+    expect(formatErrorMessage(fault)).toBe('Numen is not responding; retrying')
+  })
 })
