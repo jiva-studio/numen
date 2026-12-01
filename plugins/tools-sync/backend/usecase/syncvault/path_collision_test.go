@@ -37,6 +37,8 @@ func TestSyncVault_ANoteWhereTheVaultHasAFolderIsSkippedAndTheRestOfThePullIsApp
 	sync(t, p.a, source)
 	p.a.WriteNote(source, "Taken.md", "taken")
 	sync(t, p.a, source)
+	p.a.WriteNote(source, "After.md", "after")
+	sync(t, p.a, source)
 	vaultPath := p.b.Vaults.With(target).Vault().Path
 	if err := os.Mkdir(filepath.Join(vaultPath, "Taken.md"), 0o755); err != nil {
 		t.Fatal(err)
@@ -44,6 +46,7 @@ func TestSyncVault_ANoteWhereTheVaultHasAFolderIsSkippedAndTheRestOfThePullIsApp
 
 	sync(t, p.b, target)
 	first := p.b.Link(t, target).ServerSeq
+	wantNote(t, p.b, target, "After.md", "after")
 	sync(t, p.b, target)
 
 	wantNote(t, p.b, target, "Plain.md", "plain")
@@ -65,6 +68,8 @@ func TestSyncVault_ANoteBelowAFileOfTheVaultIsSkippedAndTheRestOfThePullIsApplie
 	sync(t, p.a, source)
 	p.a.WriteNote(source, "Taken/Inner.md", "inner")
 	sync(t, p.a, source)
+	p.a.WriteNote(source, "After.md", "after")
+	sync(t, p.a, source)
 	vaultPath := p.b.Vaults.With(target).Vault().Path
 	if err := os.WriteFile(filepath.Join(vaultPath, "Taken"), []byte("a file"), 0o600); err != nil {
 		t.Fatal(err)
@@ -72,6 +77,7 @@ func TestSyncVault_ANoteBelowAFileOfTheVaultIsSkippedAndTheRestOfThePullIsApplie
 
 	sync(t, p.b, target)
 	first := p.b.Link(t, target).ServerSeq
+	wantNote(t, p.b, target, "After.md", "after")
 	sync(t, p.b, target)
 
 	wantNote(t, p.b, target, "Plain.md", "plain")
