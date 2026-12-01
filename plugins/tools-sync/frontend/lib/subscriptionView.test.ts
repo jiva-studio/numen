@@ -63,6 +63,10 @@ describe('formatSize', () => {
   it('shows a size below 1 MB as KB', () => {
     expect(formatSize(512 * 2 ** 10)).toBe('512 KB')
   })
+
+  it('shows a size that rounds up to 1024 KB as 1 MB', () => {
+    expect(formatSize(2 ** 20 - 1)).toBe('1 MB')
+  })
 })
 
 describe('getPlanLine', () => {

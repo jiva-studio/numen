@@ -130,6 +130,7 @@ export interface PlanSize {
 
 const BYTES_IN_KB = 2 ** 10
 const BYTES_IN_MB = 2 ** 20
+const KB_IN_MB = BYTES_IN_MB / BYTES_IN_KB
 const BYTES_IN_GB = 2 ** 30
 const MIN_BYTES_IN_GB = 0.05 * BYTES_IN_GB
 const CENTS_IN_UNIT = 100
@@ -144,7 +145,8 @@ const formatFigure = (bytes: number, unit: number): string =>
  * "25 MB", and below 1 MB in KB.
  */
 export function formatSize(bytes: number): string {
-  if (bytes > 0 && bytes < BYTES_IN_MB) return `${formatFigure(bytes, BYTES_IN_KB)} KB`
+  const kilobytes = Number((bytes / BYTES_IN_KB).toFixed(1))
+  if (bytes > 0 && kilobytes < KB_IN_MB) return `${formatFigure(bytes, BYTES_IN_KB)} KB`
   if (bytes > 0 && bytes < MIN_BYTES_IN_GB) return `${formatFigure(bytes, BYTES_IN_MB)} MB`
   return `${Number((bytes / BYTES_IN_GB).toFixed(1))} GB`
 }
