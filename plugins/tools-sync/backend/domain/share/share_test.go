@@ -464,3 +464,42 @@ func TestPreviousKey_ChecksEpochZeroLengthAndFrozenAAD(t *testing.T) {
 		t.Errorf("short previous key err = %v, want ErrCannotOpen", err)
 	}
 }
+
+func TestSealMeta_PadsTheMetadataToAMultipleOf64Bytes(t *testing.T) {
+	t.Parallel()
+	key, shareID, fileID := newKey(1), bytes.Repeat([]byte{2}, 16), bytes.Repeat([]byte{3}, 16)
+	overhead := 1 + chacha20poly1305.NonceSizeX + chacha20poly1305.Overhead
+	for _, path := range []string{"a.md", "Dinner/Soup.md", strings.Repeat("deep/", 40) + "note.md"} {
+		meta := newMeta()
+		meta.Path = path
+		sealed, err := share.SealMeta(rand.Reader, key, shareID, fileID, 2, meta)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (len(sealed)-overhead)%64 != 0 {
+			t.Errorf("path %q: sealed length %d is not a multiple of 64 plus %d", path, len(sealed), overhead)
+		}
+		opened, err := share.OpenMeta[note.Meta](key, shareID, fileID, 2, sealed)
+		if err != nil || opened.Path != path || !bytes.Equal(opened.Key, meta.Key) {
+			t.Errorf("path %q: opened %+v, %v", path, opened, err)
+		}
+	}
+}
+
+func TestSealMeta_LengthIsEqualWithinOneBucket(t *testing.T) {
+	t.Parallel()
+	key, shareID, fileID := newKey(1), bytes.Repeat([]byte{2}, 16), bytes.Repeat([]byte{3}, 16)
+	lengths := map[int]bool{}
+	for _, path := range []string{"Soup.md", "Dinner/Soup.md"} {
+		meta := newMeta()
+		meta.Path = path
+		sealed, err := share.SealMeta(rand.Reader, key, shareID, fileID, 2, meta)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lengths[len(sealed)] = true
+	}
+	if len(lengths) != 1 {
+		t.Errorf("sealed lengths differ within one bucket: %v", lengths)
+	}
+}

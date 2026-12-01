@@ -19,6 +19,7 @@ import (
 
 const (
 	sealVersion      = 0x01
+	metaPadStep      = 64
 	metaLabel        = "numen-sync/share-meta/v1"
 	bodyLabel        = "numen-sync/share-body/v1"
 	previousKeyLabel = "numen-sync/share-prevkey/v1"
@@ -174,12 +175,14 @@ func getMetaData(shareID, fileID []byte, epoch uint32) []byte {
 }
 
 // SealMeta returns the metadata of a file under a share sealed with the key of the epoch, bound to the share, the
-// file and the epoch. The path in meta is relative to the shared folder.
+// file and the epoch. The path in meta is relative to the shared folder. The JSON is padded
+// with spaces to a multiple of 64 bytes, as the metadata of an ordinary file is.
 func SealMeta[M any](random io.Reader, key [32]byte, shareID, fileID []byte, epoch uint32, meta M) ([]byte, error) {
 	plain, err := json.Marshal(meta)
 	if err != nil {
 		return nil, fmt.Errorf("encode the metadata: %w", err)
 	}
+	plain = append(plain, bytes.Repeat([]byte{' '}, (metaPadStep-len(plain)%metaPadStep)%metaPadStep)...)
 	return seal(random, key, getMetaData(shareID, fileID, epoch), plain)
 }
 
