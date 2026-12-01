@@ -5,29 +5,27 @@ const pickRun = (scenario) =>
   scenario.runs.find((run) => run.status === 'failed') ??
   scenario.runs[0]
 
-const createEnvironmentButton = (run, current) =>
+const createEnvironmentOption = (run, current) =>
   createElement(
-    'button',
+    'option',
     {
-      type: 'button',
-      'data-environment': run.environment.id,
-      'aria-pressed': String(run === current),
+      value: run.environment.id,
+      ...(run === current && { selected: '' }),
     },
-    [createStatusDot(run.status), run.environment.label],
+    [run.status === 'failed' ? `${run.environment.label} (failed)` : run.environment.label],
   )
 
+/* The runs of more systems and browsers than fit in a row are chosen from a list. */
 const createEnvironments = (scenario, current) => {
-  const group = createElement(
-    'div',
-    { class: 'environments', role: 'group', 'aria-label': 'Environment' },
-    scenario.runs.map((run) => createEnvironmentButton(run, current)),
+  const list = createElement(
+    'select',
+    { 'aria-label': 'Environment' },
+    scenario.runs.map((run) => createEnvironmentOption(run, current)),
   )
-  group.addEventListener('click', (event) => {
-    const button = event.target.closest('button')
-    if (!button) return
-    state.environment = button.dataset.environment
+  list.addEventListener('change', () => {
+    state.environment = list.value
     writeDetail(scenario)
-    document.querySelector('.environments [aria-pressed="true"]')?.focus()
+    document.querySelector('.environments select')?.focus()
   })
-  return group
+  return createElement('div', { class: 'environments' }, [createStatusDot(current.status), list])
 }
