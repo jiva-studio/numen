@@ -73,6 +73,8 @@ func readDetail(failure *connect.Error) error {
 		switch refusal := value.(type) {
 		case *syncv1.ChainStale:
 			return refusalError{sentinel: ChainStaleError{Head: refusal.GetChain()}, cause: failure}
+		case *syncv1.UploadReservationsFull:
+			return refusalError{sentinel: ErrUploadReservationsFull, cause: failure}
 		case *syncv1.QuotaExceeded:
 			return QuotaExceededError{Used: refusal.GetUsedBytes(), Limit: refusal.GetLimitBytes()}
 		case *syncv1.BlobNotReady:

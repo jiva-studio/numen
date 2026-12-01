@@ -151,3 +151,6 @@ message MultipartIncomplete {
   repeated uint32 missing = 1;
   repeated uint32 wrong_size = 2;
 }
+
+// UploadReservationsFull means unfinished uploads occupy the available reservations.
+message UploadReservationsFull {}

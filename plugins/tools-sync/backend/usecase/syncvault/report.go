@@ -17,14 +17,15 @@ import (
 )
 
 const (
-	keyConflicts      = "conflicts"
-	keyUnverified     = "unverified-changes"
-	keyCaseClash      = "case-clash"
-	keyStorageFull    = "storage-full"
-	keyWentBack       = "restore-went-back"
-	keyEpochUntrusted = "restore-epoch-untrusted"
-	keyDiverged       = "restore-diverged"
-	keyRejected       = "storage-rejected"
+	keyConflicts              = "conflicts"
+	keyUnverified             = "unverified-changes"
+	keyCaseClash              = "case-clash"
+	keyUploadReservationsFull = "upload-reservations-full"
+	keyStorageFull            = "storage-full"
+	keyWentBack               = "restore-went-back"
+	keyEpochUntrusted         = "restore-epoch-untrusted"
+	keyDiverged               = "restore-diverged"
+	keyRejected               = "storage-rejected"
 
 	keyOtherIdentity = "other-identity"
 
@@ -50,6 +51,8 @@ func (r reporter) settle(ctx context.Context, id hostdomain.VaultID, err error) 
 	var quota transfer.QuotaExceededError
 	var notReady transfer.BlobNotReadyError
 	switch {
+	case errors.Is(err, transfer.ErrUploadReservationsFull):
+		return r.raise(ctx, getKey(keyUploadReservationsFull, id), "Too many uploads are unfinished. Try again later.")
 	case errors.As(err, &quota):
 		return r.raise(ctx, getKey(keyStorageFull, id), "Cloud storage is full: changes stay on this device")
 	case errors.Is(err, transfer.ErrWriteNotAllowed):
@@ -70,6 +73,9 @@ type tally struct {
 
 func (r reporter) report(ctx context.Context, id hostdomain.VaultID, found tally) error {
 	if err := r.health.Clear(ctx, domain.WarningKey); err != nil {
+		return err
+	}
+	if err := r.health.Clear(ctx, getKey(keyUploadReservationsFull, id)); err != nil {
 		return err
 	}
 	if err := r.health.Clear(ctx, getKey(keyStorageFull, id)); err != nil {

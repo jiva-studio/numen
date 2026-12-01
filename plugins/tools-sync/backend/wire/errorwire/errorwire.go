@@ -120,6 +120,7 @@ type entry struct {
 func getEntries() []entry {
 	return []entry{
 		{sessiondomain.ErrUnreachable, server.CodeUnavailable, textUnreachable},
+		{transfer.ErrUploadReservationsFull, server.CodeUnavailable, "Too many uploads are unfinished. Try again later."},
 		{transfer.ErrTransferStalled, server.CodeUnavailable, textStalled},
 		{io.ErrUnexpectedEOF, server.CodeUnavailable, textStalled},
 		{context.Canceled, server.CodeUnavailable, "The transfer was canceled."},

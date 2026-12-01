@@ -15,6 +15,8 @@ var (
 	ErrChallengeOutOfRange = errors.New("the challenge expires too far from the clock of this device")
 	// ErrMalformedChallenge means the id or the nonce of the challenge has the wrong size.
 	ErrMalformedChallenge = errors.New("the challenge is malformed")
+	// ErrUploadReservationsFull means unfinished uploads occupy the available reservations.
+	ErrUploadReservationsFull = errors.New("too many unfinished uploads")
 	// ErrWriteNotAllowed means the server refused a write, for example because the plan of the account has none.
 	ErrWriteNotAllowed = errors.New("the sync server does not allow this write")
 	// ErrNoVault means the server has no such vault in the account.

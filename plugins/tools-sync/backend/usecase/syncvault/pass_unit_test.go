@@ -621,6 +621,20 @@ func TestPassRunSettlesPushErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("unfinished uploads raise a retry warning", func(t *testing.T) {
+		f := newPassFixture(t)
+		f.scan.changes = []transfer.Change{{Path: "a.md", Size: 2}}
+		f.addSmallFile("a.md", []byte("hi"))
+		f.commit.err = transfer.ErrUploadReservationsFull
+		if err := f.p.run(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		item := f.health.reported[healthkey.Create(keyUploadReservationsFull, "vault-1")]
+		if item.Text != "Too many uploads are unfinished. Try again later." {
+			t.Errorf("warning = %q", item.Text)
+		}
+	})
+
 	t.Run("write not allowed raises subscription warning and returns nil", func(t *testing.T) {
 		f := newPassFixture(t)
 		f.scan.changes = []transfer.Change{{Path: "a.md", Size: 2}}
