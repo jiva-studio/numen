@@ -520,6 +520,30 @@ describe('SubscriptionCard', () => {
     )
   })
 
+  it('discards a plan chosen on the previous server before confirming a switch', async () => {
+    const client = createClient(() => Promise.resolve(ACTIVE_ON_PLUS))
+    let notify!: (address: string) => void
+    const wrapper = mountCard({
+      client,
+      openExternal: () => Promise.resolve(asValue(null)),
+      settings: {
+        get: () => '' as never,
+        onChange: (_key, handler) => {
+          notify = handler as (address: string) => void
+          return { dispose: vi.fn() }
+        },
+      },
+    })
+    await flushPromises()
+    await choosePlan(wrapper, '250 GB')
+    expect(findSwitchDialog()).not.toBeNull()
+    notify('https://other.example')
+    await flushPromises()
+    expect(findSwitchDialog()).toBeNull()
+    expect(findChangeDialog()).toBeNull()
+    expect(client.changePlan).not.toHaveBeenCalled()
+  })
+
   it('asks before it changes the plan, with the plan now, the new plan, when the adjustment applies', async () => {
     const { wrapper, client } = await render(ACTIVE_ON_PLUS)
 

@@ -284,6 +284,61 @@ describe('useSubscription following the account and the server', () => {
     expect(subscription.summary.view.value.text).toBe('The sync server is not available.')
   })
 
+  it('keeps the recovered subscription when a refresh started before a lost unlink response', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    const { subscription } = mountSubscription(client)
+    const { actions, account } = subscription.session
+    await actions.load()
+    let finishRead!: (state: SubscriptionResponse) => void
+    client.getSubscription.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRead = resolve
+      }),
+    )
+    const earlier = actions.readIfReachable()
+    client.unlinkSubscription.mockRejectedValueOnce(unreachable())
+    client.getSubscription.mockResolvedValueOnce(createResponse())
+    await actions.unlink()
+    finishRead(member)
+    await earlier
+    expect(account.phase.value).toBe('none')
+    expect(subscription.offers.actions.canUnlink.value).toBe(false)
+  })
+
+  it('keeps the new server clear of an unlink error during recovery', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    let notify!: (address: string) => void
+    const { subscription } = mountSubscription(client, createOpen(), {
+      settings: {
+        get: () => '' as never,
+        onChange: (_key, handler) => {
+          notify = handler as (address: string) => void
+          return { dispose: vi.fn() }
+        },
+      },
+    })
+    const { actions, problem, account } = subscription.session
+    await actions.load()
+    let finishRecovery!: (state: SubscriptionResponse) => void
+    client.unlinkSubscription.mockRejectedValueOnce(unreachable())
+    client.getSubscription.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRecovery = resolve
+      }),
+    )
+    const pending = actions.unlink()
+    await Promise.resolve()
+    client.getSubscription.mockResolvedValueOnce(ACTIVE_ON_PLUS)
+    notify('https://other.example')
+    await vi.advanceTimersByTimeAsync(0)
+    finishRecovery(member)
+    await pending
+    expect(account.billing.value.role).toBe('owner')
+    expect(problem.value).toBe('')
+  })
+
   it('reads again at once when the server setting changes', async () => {
     const client = createClient([createResponse()])
     client.getSubscription.mockRejectedValueOnce(unreachable())

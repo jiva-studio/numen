@@ -61,10 +61,14 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   }
 
   async function loadPlans(): Promise<void> {
+    const version = readVersion
     try {
-      account.plans.value = await client.listPlans()
+      const plans = await client.listPlans()
+      if (version !== readVersion) return
+      account.plans.value = plans
       plansProblem.value = account.plans.value.length === 0 ? words.noPlans : ''
     } catch (failure) {
+      if (version !== readVersion) return
       account.plans.value = []
       plansProblem.value = words.plansNotLoaded(getMessage(failure))
     }
@@ -173,18 +177,19 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
       account.billing.value.actions?.includes('unlink') !== true
     )
       return
-    const address = server.value
+    const version = readVersion
     isUnlinking.value = true
     problem.value = ''
     try {
       const answer = await client.unlinkSubscription()
-      if (address !== server.value) return
+      if (version !== readVersion) return
       readVersion++
       applyAnswer(account, answer)
     } catch (failure) {
-      if (address !== server.value) return
+      if (version !== readVersion) return
+      const recoveryVersion = ++readVersion
       await readIfReachable()
-      problem.value = getMessage(failure)
+      if (recoveryVersion === readVersion) problem.value = getMessage(failure)
     } finally {
       isUnlinking.value = false
     }
@@ -213,6 +218,9 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   const followServer = settings?.onChange<string>(SERVER_SETTING, (address) => {
     readVersion++
     account.status.value = 'loading'
+    account.plans.value = []
+    plansProblem.value = ''
+    problem.value = ''
     server.value = address
     runInBackground(load(), reportProblem)
   })

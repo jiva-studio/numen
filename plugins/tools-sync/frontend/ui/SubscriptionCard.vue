@@ -8,7 +8,7 @@ import { formatErrorMessage, type LegalDocument } from '@numen/plugin-sdk'
  * after the person confirms the switch. While a payment is awaited, a layer over the rows keeps them in place, says so and offers to
  * stop waiting.
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ServerOff, Settings, UserRound } from '@lucide/vue'
 import { Button, CardAction, IslandCard, Spinner } from '@numen/ui'
 import { getOfferLine, type PlanOffer } from '../lib/subscriptionView'
@@ -59,6 +59,15 @@ const currentLine = computed(() =>
 onMounted(() => {
   start().catch(onFailure)
 })
+
+watch(
+  session.server,
+  () => {
+    isChoosingChange.value = false
+    pendingOffer.value = undefined
+  },
+  { flush: 'sync' },
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onBuy(offer: PlanOffer): void {
