@@ -14,7 +14,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { listShards } from './shards.mjs'
-import { OUTPUT, getShardOf, getTarget, root } from './targets.mjs'
+import { OUTPUT, getShardOwners, getTarget, root } from './targets.mjs'
 
 /** The name of a target's cache file, as each tool writes it, or of a shard's copy of it. */
 export const getCacheFile = (target, name = target.name) =>
@@ -34,30 +34,35 @@ const GO_IDENTITY = [
 
 const getGoIdentity = (cache) => JSON.stringify(GO_IDENTITY.map((field) => cache[field] ?? ''))
 
-/** The shard of `count` holding the package of a module-relative Go file. */
-export const getGoShardOf = (relFile, count) => {
+/** The package path of a module-relative Go file. */
+export const getGoPackage = (relFile) => {
   const dir = dirname(relFile)
-  return getShardOf(dir === '.' ? '.' : `./${dir}`, count)
+  return dir === '.' ? '.' : `./${dir}`
 }
 
 /**
  * The gomutants cache of a target: each shard's entries for its own packages,
  * and the previous entries for the packages of shards that wrote nothing.
- * `outputs` are `{ index, cache }`. The coverage profile belongs to one
- * shard's package set and is left out.
+ * `owners` maps each package path to its 1-based shard index; `outputs` are
+ * `{ index, cache }`. The coverage profile belongs to one shard's package set
+ * and is left out.
  */
-export const mergeGoCaches = (count, previous, outputs) => {
+export const mergeGoCaches = (owners, previous, outputs) => {
   const newest = outputs.at(-1)?.cache ?? previous
   if (!newest) return null
   const identity = getGoIdentity(newest)
   const current = outputs.filter((one) => getGoIdentity(one.cache) === identity)
   const ran = new Set(current.map((one) => one.index))
+  const getOwner = (entry) => owners.get(getGoPackage(entry.rel_file))
   const carried =
     previous && getGoIdentity(previous) === identity
-      ? (previous.entries ?? []).filter((entry) => !ran.has(getGoShardOf(entry.rel_file, count)))
+      ? (previous.entries ?? []).filter((entry) => {
+          const owner = getOwner(entry)
+          return owner !== undefined && !ran.has(owner)
+        })
       : []
   const fresh = current.flatMap(({ index, cache }) =>
-    (cache.entries ?? []).filter((entry) => getGoShardOf(entry.rel_file, count) === index),
+    (cache.entries ?? []).filter((entry) => getOwner(entry) === index),
   )
   const { coverage_key: _key, coverage_profile: _profile, entries: _entries, ...meta } = newest
   return { ...meta, entries: [...carried, ...fresh] }
@@ -77,12 +82,14 @@ const getTestKey = (file, test) => {
  * ids are numbered anew; a test is kept, and named by a mutant, only where
  * its file's recorded source equals `readSource(file)`, the source now.
  */
-export const mergeStrykerReports = (count, previous, outputs, readSource) => {
+export const mergeStrykerReports = (owners, previous, outputs, readSource) => {
   const newest = outputs.at(-1)?.report ?? previous
   if (!newest) return null
   const ran = new Set(outputs.map((one) => one.index))
   const sources = [
-    ...(previous ? [{ report: previous, isOwner: (index) => !ran.has(index) }] : []),
+    ...(previous
+      ? [{ report: previous, isOwner: (owner) => owner !== undefined && !ran.has(owner) }]
+      : []),
     ...outputs.map(({ index, report }) => ({ report, isOwner: (owner) => owner === index })),
   ]
 
@@ -110,7 +117,7 @@ export const mergeStrykerReports = (count, previous, outputs, readSource) => {
     const remap = (testIds) =>
       testIds?.map((id) => ids.get(keysBySource[at].get(id))).filter((id) => id !== undefined)
     for (const [file, result] of Object.entries(report.files ?? {})) {
-      if (!isOwner(getShardOf(file, count))) continue
+      if (!isOwner(owners.get(file))) continue
       files[file] = {
         ...result,
         mutants: result.mutants.map((mutant) => ({
@@ -150,6 +157,7 @@ const readSource = (file) => {
  */
 export const writeMergedCache = (target, dir, path) => {
   const previous = readJson(path)
+  const owners = getShardOwners(target)
   const outputs = listShards(target.name)
     .map((shard) => ({
       index: Number(shard.shard.split('/')[0]),
@@ -159,12 +167,12 @@ export const writeMergedCache = (target, dir, path) => {
   const merged =
     target.kind === 'go'
       ? mergeGoCaches(
-          target.shards,
+          owners,
           previous,
           outputs.map(({ index, data }) => ({ index, cache: data })),
         )
       : mergeStrykerReports(
-          target.shards,
+          owners,
           previous,
           outputs.map(({ index, data }) => ({ index, report: data })),
           readSource,

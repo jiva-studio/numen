@@ -99,22 +99,23 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-          cache: ${{ matrix.kind == 'ts' && 'npm' || '' }}
+          cache: ${{ (matrix.kind == 'ts' || matrix.target == 'tools-checks-structure-go') && 'npm' || '' }}
           cache-dependency-path: package-lock.json
 
       # Go tests compare the plugin index with the manifests it is written from.
       - uses: ./.github/actions/install-lock-packages
-        if: matrix.kind == 'go'
+        if: matrix.kind == 'go' && matrix.target != 'tools-checks-structure-go'
         with:
           packages: "@bufbuild/protobuf"
+
+      # TypeScript targets and tools/checks/structure/go (dead-exports, api-types) need the workspace node_modules.
+      - name: Install dependencies
+        if: matrix.kind == 'ts' || matrix.target == 'tools-checks-structure-go'
+        uses: ./.github/actions/install-node-modules
 
       - name: Write the plugin index
         if: matrix.kind == 'go'
         run: node tools/build-plugin-index/build.mjs
-
-      - name: Install dependencies
-        if: matrix.kind == 'ts'
-        uses: ./.github/actions/install-node-modules
 
       # The windows reach the shared components through their build.
       - name: Build the components
