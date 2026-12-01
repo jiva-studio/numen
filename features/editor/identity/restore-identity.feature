@@ -32,6 +32,8 @@ Feature: Restore an identity
       Then the person is told "13 words"
       And this device has no identity
 
-    Scenario: Numbered words are read without their numbers
-      When the person pastes the recovery words as a numbered list
-      Then the field recognizes "12 words"
+    Scenario: Numbered words give back the same identity
+      Given the person creates an identity
+      And the person deletes the identity from this device
+      When the person restores the identity from its recovery words as a numbered list
+      Then the identity fingerprint is the same as before

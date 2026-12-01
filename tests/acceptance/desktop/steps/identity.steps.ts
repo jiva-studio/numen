@@ -51,6 +51,13 @@ When('the person restores the identity from its recovery words', async ({ person
   await person.identity.restoreFromRecoveryWords()
 })
 
+When(
+  'the person restores the identity from its recovery words as a numbered list',
+  async ({ person }) => {
+    await person.identity.restoreFromNumberedWords()
+  },
+)
+
 When('the person restores the identity from {int} wrong words', async ({ person }, count: number) => {
   await person.identity.restoreFromWrongWords(count)
 })

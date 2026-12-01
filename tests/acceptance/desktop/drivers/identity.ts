@@ -295,6 +295,10 @@ export class IdentityDriver {
     await this.restore(this.words.join(' '))
   }
 
+  async restoreFromNumberedWords(): Promise<void> {
+    await this.restore(this.words.map((word, index) => `${index + 1}. ${word}`).join('\n'))
+  }
+
   async restoreFromWords(text: string): Promise<void> {
     await this.restore(text)
   }
