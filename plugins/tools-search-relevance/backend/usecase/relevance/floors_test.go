@@ -736,3 +736,46 @@ func searchOf(search *searchtest.Search) func(domain.VaultID) relevance.Search {
 func foldersOf(vault *hosttest.Vault) func(domain.VaultID) relevance.Records {
 	return func(id domain.VaultID) relevance.Records { return floorrecords.New(vault.Store().With(id)) }
 }
+
+type unfoundRecordStore struct {
+	record  relevance.Record
+	written []relevance.Record
+}
+
+func (s *unfoundRecordStore) Read(context.Context, string) (relevance.Record, bool, error) {
+	return s.record, false, nil
+}
+
+func (s *unfoundRecordStore) Write(_ context.Context, record relevance.Record) error {
+	s.written = append(s.written, record)
+	return nil
+}
+
+func TestEnsureIgnoresRecordWhenNotFound(t *testing.T) {
+	search, vault := newHost(0.4)
+	fill(search, vault, 25, sampledChunksOf(60, 3))
+	records := &unfoundRecordStore{record: relevance.Record{Recipe: modelRecipe, IsManual: true, ManualFloor: 0.9}}
+	floors := relevance.New(relevance.Host{
+		Search:   searchOf(search),
+		GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) },
+		Store:    func(domain.VaultID) relevance.Records { return records },
+	}, newClock())
+
+	if err := floors.Ensure(t.Context(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if stored, found := search.GetStoredFloor(modelRecipe); !found || abs(stored-0.52) > 1e-6 {
+		t.Errorf("stored floor = %v (%v), want calibrated 0.52", stored, found)
+	}
+	if len(records.written) != 1 {
+		t.Errorf("written records = %d, want 1", len(records.written))
+	}
+}
+
+func TestSessionCalibrateBeforeStartReturnsNotStarted(t *testing.T) {
+	session := relevance.NewSession()
+	outcome, _, err := session.Calibrate(t.Context())
+	if outcome != 0 || !errors.Is(err, relevance.ErrNotStarted) {
+		t.Errorf("Calibrate before start = %v, %v, want 0 and ErrNotStarted", outcome, err)
+	}
+}

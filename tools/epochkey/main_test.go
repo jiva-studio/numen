@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,6 +18,10 @@ import (
 type errWriter struct{ err error }
 
 func (w errWriter) Write([]byte) (int, error) { return 0, w.err }
+
+type errReader struct{ err error }
+
+func (r errReader) Read([]byte) (int, error) { return 0, r.err }
 
 var testNow = func() time.Time { return time.Unix(1_800_000_000, 0) }
 
@@ -290,5 +296,35 @@ func TestMain_ExecutesKeygen(t *testing.T) {
 
 	if _, err := os.Stat(keyPath); err != nil {
 		t.Errorf("main did not write key file: %v", err)
+	}
+}
+
+func TestMain_ExitsWithErrorWhenArgsMissing(t *testing.T) {
+	if os.Getenv("EPOCHKEY_MAIN_ERROR_HELPER") == "1" {
+		os.Args = []string{"epochkey"}
+		main()
+		return
+	}
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestMain_ExitsWithErrorWhenArgsMissing$")
+	cmd.Env = append(os.Environ(), "EPOCHKEY_MAIN_ERROR_HELPER=1")
+	output, err := cmd.CombinedOutput()
+	exitErr, ok := errors.AsType[*exec.ExitError](err)
+	if !ok || exitErr.ExitCode() != 1 {
+		t.Fatalf("main() exit = %v (output=%q), want exit code 1", err, string(output))
+	}
+	if !strings.Contains(string(output), "epochkey:") {
+		t.Errorf("output = %q, want epochkey: prefix", string(output))
+	}
+}
+
+func TestKeygen_ReturnsErrorWhenRandFails(t *testing.T) {
+	origReader := rand.Reader
+	t.Cleanup(func() { rand.Reader = origReader })
+	wantErr := errors.New("entropy unavailable")
+	rand.Reader = errReader{err: wantErr}
+
+	path := filepath.Join(t.TempDir(), "root.key")
+	if _, err := runTool(t, testNow, "keygen", "-out", path); !errors.Is(err, wantErr) {
+		t.Errorf("keygen with failing rand = %v, want %v", err, wantErr)
 	}
 }

@@ -26,3 +26,12 @@ func TestTheEndpointIsTheFeedOfTheChannelOrTheSettingOfTheCustomChannel(t *testi
 		}
 	}
 }
+
+func TestGetBuildChannelDistinguishesStableAndNightly(t *testing.T) {
+	if got := getBuildChannel("2026.11.5"); got != "stable" {
+		t.Errorf("getBuildChannel(stable) = %q, want %q", got, "stable")
+	}
+	if got := getBuildChannel("2026.11.5-nightly.2113"); got != channelNightly {
+		t.Errorf("getBuildChannel(nightly) = %q, want %q", got, channelNightly)
+	}
+}

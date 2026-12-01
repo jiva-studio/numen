@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -124,6 +125,14 @@ func TestTheHostConfiguresThePluginThatThenAnswersTheAPI(t *testing.T) {
 	}
 	if status != http.StatusOK || got.Vectors != 12480 || got.Profile != "low" || got.Threads != 4 {
 		t.Errorf("GetStats = %d %s", status, body)
+	}
+	wantKinds := []api.KindCount{
+		{Kind: api.KindNotes, Sources: 70, Chunks: 4100},
+		{Kind: api.KindPDF, Sources: 9, Chunks: 7000},
+		{Kind: api.KindEPUB, Sources: 5, Chunks: 2000},
+	}
+	if !slices.Equal(got.Kinds, wantKinds) {
+		t.Errorf("GetStats kinds = %+v, want %+v", got.Kinds, wantKinds)
 	}
 }
 
