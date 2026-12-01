@@ -1214,7 +1214,10 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		t.Run("resume OpenData error", func(t *testing.T) {
 			t.Parallel()
 			r, uploads, _, entries, crypto, _ := newBigRun(t)
-			entries.entries = []transfer.UploadEntry{{FileID: fileID, Version: uploadVersion, PlainHash: stat.Hash, PlainSize: stat.Size, MTime: stat.ModTime.UnixNano(), BlobID: []byte("b"), Salt: make([]byte, 16)}}
+			entries.entries = []transfer.UploadEntry{{
+				FileID: fileID, Version: uploadVersion, PlainHash: stat.Hash, PlainSize: stat.Size,
+				MTime: stat.ModTime.UnixNano(), BlobID: []byte("b"), Salt: make([]byte, 16),
+			}}
 			uploads.resumeOut = transfer.Upload{Blob: []byte("b")}
 			crypto.openErr = sentinel
 			if _, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
