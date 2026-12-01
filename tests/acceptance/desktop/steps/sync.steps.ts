@@ -112,6 +112,13 @@ Then(
   },
 )
 
+Then(
+  '{holder} has a conflict copy of the file {string} with the version it changed{inside}',
+  async ({ person }, holder: Holder, filePath: string, vault: string | undefined) => {
+    await person.files.expectConflictCopyOfFile(holder, filePath, vault)
+  },
+)
+
 Then('{holder} has no conflict copy of the note {string}{inside}', async ({ person }, holder: Holder, title: string, vault: string | undefined) => {
   await person.computers.expectNoConflictCopy(holder, title, vault)
 })

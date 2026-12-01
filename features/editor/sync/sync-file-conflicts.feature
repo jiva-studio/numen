@@ -32,7 +32,9 @@ Feature: Sync a file changed on two computers
       And the second computer replaces the file "Papers/Report.pdf" with a new version in its vault "Copy"
       And the second computer is the first to reach the sync server
       When the sync server runs again
-      Then the vault "Test" has 2 files in its folder "Papers"
+      Then the vault "Test" has the same file "Papers/Report.pdf" as the second computer
+      And the vault "Test" has a conflict copy of the file "Papers/Report.pdf" with the version it changed
+      And the vault "Test" has 2 files in its folder "Papers"
 
   Rule: A rename is not a conflict
 
