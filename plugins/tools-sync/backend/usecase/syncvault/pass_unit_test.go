@@ -608,6 +608,8 @@ func TestPassRunSettlesPushErrors(t *testing.T) {
 		f := newPassFixture(t)
 		f.scan.changes = []transfer.Change{{Path: "a.md", Size: 2}}
 		f.addSmallFile("a.md", []byte("hi"))
+		previous := healthkey.Create(keyUploadReservationsFull, "vault-1")
+		f.health.reported[previous] = health.Item{Key: previous}
 		f.commit.err = transfer.QuotaExceededError{Used: 100, Limit: 50}
 
 		if err := f.p.run(t.Context()); err != nil {
@@ -615,6 +617,9 @@ func TestPassRunSettlesPushErrors(t *testing.T) {
 		}
 		if _, ok := f.health.reported[healthkey.Create(keyStorageFull, "vault-1")]; !ok {
 			t.Errorf("missing storage-full health warning")
+		}
+		if _, present := f.health.reported[previous]; present {
+			t.Error("the previous unfinished uploads warning is still active")
 		}
 		if len(f.progress.statuses) != 0 {
 			t.Errorf("status writes = %d, want 0", len(f.progress.statuses))
@@ -625,6 +630,8 @@ func TestPassRunSettlesPushErrors(t *testing.T) {
 		f := newPassFixture(t)
 		f.scan.changes = []transfer.Change{{Path: "a.md", Size: 2}}
 		f.addSmallFile("a.md", []byte("hi"))
+		previous := healthkey.Create(keyStorageFull, "vault-1")
+		f.health.reported[previous] = health.Item{Key: previous}
 		f.commit.err = transfer.ErrUploadReservationsFull
 		if err := f.p.run(t.Context()); err != nil {
 			t.Fatal(err)
@@ -632,6 +639,9 @@ func TestPassRunSettlesPushErrors(t *testing.T) {
 		item := f.health.reported[healthkey.Create(keyUploadReservationsFull, "vault-1")]
 		if item.Text != "Too many uploads are unfinished. Try again later." {
 			t.Errorf("warning = %q", item.Text)
+		}
+		if _, present := f.health.reported[previous]; present {
+			t.Error("the previous storage-full warning is still active")
 		}
 	})
 

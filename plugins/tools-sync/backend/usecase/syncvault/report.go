@@ -52,8 +52,14 @@ func (r reporter) settle(ctx context.Context, id hostdomain.VaultID, err error) 
 	var notReady transfer.BlobNotReadyError
 	switch {
 	case errors.Is(err, transfer.ErrUploadReservationsFull):
+		if err := r.health.Clear(ctx, getKey(keyStorageFull, id)); err != nil {
+			return err
+		}
 		return r.raise(ctx, getKey(keyUploadReservationsFull, id), "Too many uploads are unfinished. Try again later.")
 	case errors.As(err, &quota):
+		if err := r.health.Clear(ctx, getKey(keyUploadReservationsFull, id)); err != nil {
+			return err
+		}
 		return r.raise(ctx, getKey(keyStorageFull, id), "Cloud storage is full: changes stay on this device")
 	case errors.Is(err, transfer.ErrWriteNotAllowed):
 		return r.raise(ctx, domain.WarningKey, r.getRefusedText(ctx))
