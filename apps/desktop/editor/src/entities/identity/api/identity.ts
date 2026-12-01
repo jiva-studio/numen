@@ -3,7 +3,12 @@
  * from them or from the sheets of a recovery kit, saving a new kit as a PDF, and deleting it from this
  * device; the link of a device; the devices of the identity.
  */
-import { ChainOutdatedError, type AccountClient, type DevicesClient, type LinkClient } from '@numen/core-client'
+import {
+  ChainOutdatedError,
+  type AccountClient,
+  type DevicesClient,
+  type LinkClient,
+} from '@numen/core-client'
 import { ReportedError, type Result } from '@numen/result'
 import type { IdentityFailure, IdentityInfo, KitProof, LinkMode, LinkRole } from '../lib/types'
 import { IDENTITY_WORDS } from '../words'

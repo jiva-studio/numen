@@ -7,7 +7,9 @@ const createApi = (get: AccountClient['get']) => createAccountApi({ get } as Acc
 
 describe('the identity read of a restore the core ended', () => {
   it('is worded for the person when the server holds an older chain than the kit', async () => {
-    const api = createApi(() => Promise.reject(new ChainOutdatedError('the server holds no chain')))
+    const api = createApi(() =>
+      Promise.reject(new ChainOutdatedError('the server holds no chain')),
+    )
 
     const error = await api.getIdentity().catch((caught: unknown) => caught)
 
