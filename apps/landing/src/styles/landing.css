@@ -1686,8 +1686,10 @@ h2 {
   stroke-linejoin: round;
 }
 
-.pricing__list li:last-child svg {
-  align-self: end;
+@media (min-width: 1080px) {
+  .pricing__list li:last-child svg {
+    align-self: end;
+  }
 }
 
 .pricing__list h3 {
