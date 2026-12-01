@@ -7,8 +7,9 @@
  *
  * The issue is found by the marker in its body. Its body is rewritten on every
  * run; a comment is added only when a mutant survives that did not survive
- * before. With no survivor left the issue is closed, and a survivor that
- * returns reopens it. `--dry-run` prints the body and touches no issue.
+ * before. Once efficacy reaches `MIN_EFFICACY` (or no survivor is left) the
+ * issue is closed, and dropping below the threshold reopens it. `--dry-run`
+ * prints the body and touches no issue.
  *
  * Needs `gh` and `GH_TOKEN`; reads `GITHUB_REPOSITORY`, `GITHUB_SHA`,
  * `GITHUB_SERVER_URL` and `GITHUB_RUN_ID`.
@@ -18,6 +19,9 @@ import { getTarget } from './targets.mjs'
 import { execTool } from '../shared/tools.mjs'
 
 export const LABEL = 'mutation'
+
+/** Minimum efficacy (percent) required to close or omit a target's issue. */
+export const MIN_EFFICACY = 85
 
 /** The most lines the body lists; the rest are in the run's HTML report. */
 const LISTED = 150
@@ -121,10 +125,10 @@ export const renderBody = ({ name, summary, survivors, link, runUrl, previous = 
  * What to do with the target's issue: `create`, `update`, `reopen`, `close` or
  * nothing, and the survivors that are new since the body was last written.
  */
-export const planIssue = (existing, survivors) => {
+export const planIssue = (existing, survivors, efficacy = null) => {
   const before = existing ? readKeys(existing.body) : new Set()
   const fresh = survivors.filter((one) => !before.has(shorten(one.key)))
-  if (survivors.length === 0)
+  if (survivors.length === 0 || (efficacy !== null && efficacy >= MIN_EFFICACY))
     return { action: existing && existing.state === 'OPEN' ? 'close' : 'none', fresh }
   if (!existing) return { action: 'create', fresh }
   return { action: existing.state === 'OPEN' ? 'update' : 'reopen', fresh }
@@ -168,7 +172,7 @@ const main = () => {
   const runUrl = `${server}/${repo}/actions/runs/${runId}`
 
   if (isDryRun) {
-    const { action, fresh } = planIssue(undefined, survivors)
+    const { action, fresh } = planIssue(undefined, survivors, summary.efficacy)
     console.log(
       `${target.name}: ${survivors.length} survivors, ${fresh.length} new, issue ${action}\n`,
     )
@@ -203,7 +207,7 @@ const main = () => {
   const existing = issues
     .filter((one) => isTargetIssue(target.name, one.body))
     .sort((a, b) => b.number - a.number)[0]
-  const { action, fresh } = planIssue(existing, survivors)
+  const { action, fresh } = planIssue(existing, survivors, summary.efficacy)
   const previous = existing ? readCount(existing.body) : null
   const body = renderBody({ name: target.name, summary, survivors, link, runUrl, previous })
   console.log(`${target.name}: ${survivors.length} survivors, ${fresh.length} new, issue ${action}`)
@@ -228,7 +232,11 @@ const main = () => {
   const number = String(existing.number)
   if (action === 'close') {
     gh(['issue', 'edit', number, '--body-file', '-'], body)
-    gh(['issue', 'close', number, '--comment', `Every mutant is killed or silenced as of ${runUrl}.`])
+    const reason =
+      survivors.length === 0
+        ? `Every mutant is killed or silenced as of ${runUrl}.`
+        : `Efficacy reached ${summary.efficacy.toFixed(1)}% (threshold ${MIN_EFFICACY}%) as of ${runUrl}.`
+    gh(['issue', 'close', number, '--comment', reason])
     return
   }
   if (action === 'reopen') gh(['issue', 'reopen', number])

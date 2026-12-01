@@ -13,7 +13,7 @@ name: Mutation
 #
 # The mutants the tests do not notice are kept in one issue per target,
 # labelled `mutation`: its body is rewritten each night, a comment names the
-# survivors that are new, and it closes when none is left.
+# survivors that are new, and it closes once efficacy reaches 85%.
 #
 # The targets and their shards are found in the tree by
 # `tools/ci-mutation/shards.mjs`: every Go module with tests and every

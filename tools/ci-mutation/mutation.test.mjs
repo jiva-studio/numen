@@ -16,6 +16,7 @@ import {
 } from './cache.mjs'
 import {
   GH_MAX_BUFFER,
+  MIN_EFFICACY,
   gh,
   groupByLine,
   isTargetIssue,
@@ -75,10 +76,7 @@ test('every item lands in exactly one shard, balanced by line count', () => {
     lines: (index + 1) * 25,
   }))
   const shards = [1, 2, 3, 4].map((index) => pickShard(entries, index, 4))
-  assert.deepEqual(
-    shards.flat().sort(),
-    entries.map((one) => one.item).sort(),
-  )
+  assert.deepEqual(shards.flat().sort(), entries.map((one) => one.item).sort())
   const linesByItem = new Map(entries.map((one) => [one.item, one.lines]))
   const totals = shards.map((one) => one.reduce((sum, item) => sum + linesByItem.get(item), 0))
   assert.ok(Math.max(...totals) - Math.min(...totals) <= 100)
@@ -114,8 +112,15 @@ test('untracked items absent from owners are still assigned to shards without mo
   assert.ok(shard2.includes('src/b.ts'))
   assert.deepEqual([...shard1, ...shard2].sort(), [...items].sort())
   assert.deepEqual(
-    selectShardItems(items, new Map([['src/a.ts', 1], ['src/b.ts', 1]]), 1, 1, (item) =>
-      lines.get(item),
+    selectShardItems(
+      items,
+      new Map([
+        ['src/a.ts', 1],
+        ['src/b.ts', 1],
+      ]),
+      1,
+      1,
+      (item) => lines.get(item),
     ),
     items,
   )
@@ -458,6 +463,21 @@ test('a survivor on a closed issue reopens it', () => {
     planIssue({ state: 'CLOSED', body: bodyWith([]) }, [survivor('aaaaaa1111')]).action,
     'reopen',
   )
+})
+
+test('reaching the efficacy threshold closes an open issue and leaves others untouched', () => {
+  const one = [survivor('aaaaaa1111')]
+  const open = { state: 'OPEN', body: bodyWith(['aaaaaa1111']) }
+  const closed = { state: 'CLOSED', body: bodyWith(['aaaaaa1111']) }
+
+  assert.equal(planIssue(open, one, MIN_EFFICACY).action, 'close')
+  assert.equal(planIssue(closed, one, MIN_EFFICACY).action, 'none')
+  assert.equal(planIssue(undefined, one, MIN_EFFICACY).action, 'none')
+  assert.equal(planIssue(open, one, MIN_EFFICACY + 5).action, 'close')
+
+  assert.equal(planIssue(open, one, MIN_EFFICACY - 0.1).action, 'update')
+  assert.equal(planIssue(closed, one, MIN_EFFICACY - 0.1).action, 'reopen')
+  assert.equal(planIssue(undefined, one, MIN_EFFICACY - 0.1).action, 'create')
 })
 
 test('gh passes a buffer large enough for every target issue body', () => {
