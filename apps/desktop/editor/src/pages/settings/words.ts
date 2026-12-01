@@ -172,6 +172,9 @@ export const WORDS = {
   proofWordsRecognized: '12 words recognized',
   proofWrongCount: (count: number) =>
     `${count} words: the recovery words are 12 and a sheet has 33. Remove the extra words.`,
+  proofWordsOnlyWrongCount: (count: number) =>
+    `${count} words: the recovery words are 12. Remove the extra words.`,
+  proofWordsPlaceholder: 'Type or paste the 12 words',
   proofSheetShort: (sheet: number, count: number) => `Sheet ${sheet} has ${count} of 33 words`,
   proofSheetLong: (sheet: number, count: number) =>
     `Sheet ${sheet} has ${count} words, a sheet has 33. Put one sheet on each line.`,

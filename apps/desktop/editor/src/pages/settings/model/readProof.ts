@@ -13,9 +13,9 @@ export interface ProofReading {
 
 const splitWords = (text: string): string[] =>
   text
-    .split(/\s+/)
+    .split(/[\s,]+/)
+    .map((word) => word.replace(/^\d+[.):]?/, '').toLowerCase())
     .filter((word) => word !== '')
-    .map((word) => word.toLowerCase())
 
 const getReading = (note: string, isProblem = false, proof?: KitProof): ProofReading => ({
   proof,
@@ -23,12 +23,15 @@ const getReading = (note: string, isProblem = false, proof?: KitProof): ProofRea
   isProblem,
 })
 
-function readPhrase(entered: readonly string[]): ProofReading {
+function readPhrase(
+  entered: readonly string[],
+  getWrongCount: (count: number) => string = words.proofWrongCount,
+): ProofReading {
   const count = entered.length
   if (count < WORDS_IN_PHRASE) return getReading(words.proofWordsSoFar(count))
   return count === WORDS_IN_PHRASE
     ? getReading(words.proofWordsRecognized, false, { words: entered })
-    : getReading(words.proofWrongCount(count), true)
+    : getReading(getWrongCount(count), true)
 }
 
 function readSheetLine(sheets: readonly (readonly string[])[], at: number): ProofReading | null {
@@ -76,7 +79,7 @@ export function readProof(text: string): ProofReading {
 /** What a text proves as the recovery words alone: the 12 words and no sheet. */
 export function readWordsOnly(text: string): ProofReading {
   const entered = splitWords(text)
-  return entered.length === 0 ? getReading('') : readPhrase(entered)
+  return entered.length === 0 ? getReading('') : readPhrase(entered, words.proofWordsOnlyWrongCount)
 }
 
 /** What two typed sheets prove: the words of one sheet in each field. */

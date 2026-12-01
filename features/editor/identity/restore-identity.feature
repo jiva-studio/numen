@@ -31,3 +31,7 @@ Feature: Restore an identity
       When the person restores the identity from 13 wrong words
       Then the person is told "13 words"
       And this device has no identity
+
+    Scenario: Numbered words are read without their numbers
+      When the person pastes the recovery words as a numbered list
+      Then the field recognizes "12 words"
