@@ -35,7 +35,8 @@ const detail = computed(() => {
       class="sync-badge__dot"
       :class="{
         'sync-badge__dot--syncing': phase === 'syncing',
-        'sync-badge__dot--waiting': phase === 'waiting' || phase === 'conflict' || phase === 'paused',
+        'sync-badge__dot--waiting':
+          phase === 'waiting' || phase === 'conflict' || phase === 'paused',
       }"
       aria-hidden="true"
     />
