@@ -32,6 +32,7 @@ import {
   formatSurvivors,
   getRunName,
   renderVitestConfig,
+  selectShardItems,
 } from './mutate.mjs'
 import { listShards } from './shards.mjs'
 import { getOriginalText, readMutants, summarize } from './report.mjs'
@@ -95,6 +96,29 @@ test('largest items are placed into separate shards first', () => {
   )
   assert.notEqual(owners.get('./a'), owners.get('./b'))
   assert.equal(owners.get('./c'), owners.get('./b'))
+})
+
+test('untracked items absent from owners are still assigned to shards without moving tracked items', () => {
+  const owners = new Map([
+    ['src/a.ts', 1],
+    ['src/b.ts', 2],
+  ])
+  const items = ['src/a.ts', 'src/b.ts', 'src/new-big.ts', 'src/new-small.ts']
+  const lines = new Map([
+    ['src/new-big.ts', 400],
+    ['src/new-small.ts', 100],
+  ])
+  const shard1 = selectShardItems(items, owners, 1, 2, (item) => lines.get(item))
+  const shard2 = selectShardItems(items, owners, 2, 2, (item) => lines.get(item))
+  assert.ok(shard1.includes('src/a.ts'))
+  assert.ok(shard2.includes('src/b.ts'))
+  assert.deepEqual([...shard1, ...shard2].sort(), [...items].sort())
+  assert.deepEqual(
+    selectShardItems(items, new Map([['src/a.ts', 1], ['src/b.ts', 1]]), 1, 1, (item) =>
+      lines.get(item),
+    ),
+    items,
+  )
 })
 
 test('a target takes a shard per slice of its source, within the ceiling', () => {

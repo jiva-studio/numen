@@ -22,6 +22,7 @@ import { execTool, runTool } from '../shared/tools.mjs'
 import {
   GOMUTANTS,
   OUTPUT,
+  assignShards,
   getShardOwners,
   getTarget,
   getTargets,
@@ -104,6 +105,33 @@ export const collectGoPackages = (targetAt, listed, isMutated = isMutatedGoFile)
   return entries.sort((a, b) => (a.pkg < b.pkg ? -1 : a.pkg > b.pkg ? 1 : 0))
 }
 
+/**
+ * Selects the items belonging to shard `index` of `count`, placing tracked
+ * items by `owners` and balancing any extra untracked items across shards.
+ */
+export const selectShardItems = (items, owners, index, count, getLines) => {
+  const extra = items.filter((item) => !owners.has(item))
+  const extraOwners =
+    extra.length > 0
+      ? assignShards(
+          extra.map((item) => ({ item, lines: getLines(item) })),
+          count,
+        )
+      : null
+  return items.filter((item) => (owners.get(item) ?? extraOwners?.get(item)) === index)
+}
+
+const countGoPackageLines = (targetAt, pkg) => {
+  const dir = join(root, targetAt, pkg)
+  return readdirSync(dir)
+    .map((name) => (pkg === '.' ? name : join(pkg.slice(2), name)))
+    .filter((rel) => isMutatedGoFile(join(targetAt, rel)))
+    .reduce(
+      (sum, rel) => sum + readFileSync(join(root, targetAt, rel), 'utf8').split('\n').length,
+      0,
+    )
+}
+
 const getGoShard = (target, [index, count]) => {
   const at = join(root, target.at)
   const listed = execTool('go', ['list', '-f', '{{.Dir}} {{join .GoFiles " "}}', './...'], {
@@ -111,8 +139,16 @@ const getGoShard = (target, [index, count]) => {
     encoding: 'utf8',
   })
   const entries = collectGoPackages(target.at, listed)
-  const owners = getShardOwners(target, count)
-  const kept = entries.filter((one) => owners.get(one.pkg) === index)
+  const selected = new Set(
+    selectShardItems(
+      entries.map((one) => one.pkg),
+      getShardOwners(target, count),
+      index,
+      count,
+      (pkg) => countGoPackageLines(target.at, pkg),
+    ),
+  )
+  const kept = entries.filter((one) => selected.has(one.pkg))
   return {
     packages: kept.map((one) => one.pkg),
     others: kept.flatMap((one) => one.excluded).map(toExcludePattern),
@@ -199,8 +235,15 @@ const writeVitestConfig = (target) => {
 }
 
 const runTs = (target, [index, count], { report, cache }, file) => {
-  const owners = file ? null : getShardOwners(target, count)
-  const sources = file ? [file] : listSources(target).filter((one) => owners.get(one) === index)
+  const sources = file
+    ? [file]
+    : selectShardItems(
+        listSources(target),
+        getShardOwners(target, count),
+        index,
+        count,
+        (path) => readFileSync(join(root, path), 'utf8').split('\n').length,
+      )
   const mutate = sources
   if (mutate.length === 0) return null
   const settings = {
