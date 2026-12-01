@@ -53,7 +53,7 @@ updated: 1 December 2026
 
 **3.3.4** Linking a key to an Identity other than the one that holds it now is a move. A move includes a return to an Identity that held the key before. A key may be moved at most once in 30 days and at most three times in 12 months, whichever Identities are involved. The first link of a key and entering the key again in the Identity that holds it are not moves and do not count.
 
-**3.3.5** When a key is linked to a different Identity, the Subscription moves with it. The earlier Identity loses the Subscription at once and becomes read-only at once: you can still read and export its Cloud Data, but not write to it. The period of read and write access in clause 5.1 does not apply. The other provisions of clause 5 on read-only access and on deletion of the Cloud Data apply to the earlier Identity, counted from the day of the move.
+**3.3.5** When a key is linked to a different Identity, the Subscription moves with it. The earlier Identity loses the Subscription at once and is read-only from the day of the move, as clause 5.1 states. Clause 5.1.1 does not apply to a move: there is no period of write access after it.
 
 **3.3.6** If the limit in clause 3.3.4 is reached, the Numen application tells you that the key cannot be linked now, and the key stays with the Identity that holds it. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used at checkout. We may ask you to show that you control the Identity, as the Privacy Policy describes.
 
@@ -75,11 +75,12 @@ updated: 1 December 2026
 
 ## 5. End of the Subscription
 
-**5.1** When a Subscription ends for any reason, including cancellation, failed payment and refund, the following applies from the end of the Paid Period:
+**5.1** When a Subscription ends for any reason, including cancellation, failed payment, refund and a move of the key under clause 3.3.5, the right to write to the Cloud Data ends. From the end of the Paid Period, or from the day of the move, the Identity is read-only until the Cloud Data is deleted:
 
-- on days 1 to 7, you have read and write access to the Cloud Data;
-- on days 8 to 59, you have read-only access to the Cloud Data;
+- on days 1 to 59, you can read and export the Cloud Data, and cannot write to it;
 - on day 60, we delete the Cloud Data.
+
+**5.1.1** Where the Subscription ends because a payment failed, you also have read and write access on days 1 to 7, and the Identity is read-only on days 8 to 59. No other reason for the end of a Subscription gives read and write access after it ends.
 
 **5.2** You are responsible for ensuring, before the Cloud Data is deleted, that you hold a complete copy of your data. Copies on your devices are not affected by the deletion.
 

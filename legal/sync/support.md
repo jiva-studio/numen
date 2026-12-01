@@ -27,6 +27,8 @@ updated: 1 December 2026
 
 **3.3** By writing to [{{seller.email}}](mailto:{{seller.email}}) from the email address used for the payment.
 
+**3.4** When a Subscription ends, the Identity is read-only from the end of the Paid Period, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export the Cloud Data and cannot write to it. Only after a failed payment are there 7 days of read and write access first. We delete the Cloud Data on day 60.
+
 ## 4. Lost Recovery Words
 
 **4.1** We do not hold the key of an Identity and cannot restore access to it. The Cloud Data cannot be decrypted without it.
@@ -49,7 +51,7 @@ updated: 1 December 2026
 
 **6.3.1** Linking a key to an Identity other than the one that holds it now is a move, also when the key returns to an Identity that held it before. A key may be moved at most once in 30 days and at most three times in 12 months, whichever Identities are involved. The first link of a key and entering the key again in the Identity that holds it do not count.
 
-**6.3.2** After a move the earlier Identity loses the Subscription and becomes read-only at once. You can still read and export its data. Its data are then kept and deleted as clause 5 of the [Terms of Service](/sync/terms) provides.
+**6.3.2** After a move the earlier Identity loses the Subscription and is read-only from the day of the move, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export its data and cannot write to it. There is no period of write access after a move. The data are deleted on day 60.
 
 **6.4** A key does not recover data or an Identity. Only the Recovery Words do, and we do not hold them.
 
@@ -59,7 +61,7 @@ updated: 1 December 2026
 
 ## 8. This key is already used by another identity
 
-**8.1** The key has been entered by another Identity. If you enter it in your Identity, it moves to your Identity when the limit in clause 6.3.1 allows, also if your Identity held the key before. The other Identity then loses the Subscription and becomes read-only at once.
+**8.1** The key has been entered by another Identity. If you enter it in your Identity, it moves to your Identity when the limit in clause 6.3.1 allows, also if your Identity held the key before. The other Identity then loses the Subscription and is read-only from the day of the move, with no period of write access.
 
 **8.2** If the limit is reached, the Numen application says that the key cannot be linked now. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment. We may ask you to show that you control the Identity.
 
