@@ -913,7 +913,7 @@ func TestAdopt_NotifyHealthClearAndReportStateTransitions(t *testing.T) {
 	}
 }
 
-func TestLoop_RunsAdoptEveryThirtyRoundsAndRespectsIsIdle(t *testing.T) {
+func TestLoop_RunsAdoptEveryThirtyRounds(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
@@ -927,7 +927,6 @@ func TestLoop_RunsAdoptEveryThirtyRoundsAndRespectsIsIdle(t *testing.T) {
 	h := &fakeHealth{}
 	sightings := &fakeSightings{stored: map[string]int64{}}
 
-	idle := false
 	clock := &fakeClock{
 		now: at.Add(time.Hour),
 		onWait: func(call int, _ time.Duration) error {
@@ -935,8 +934,6 @@ func TestLoop_RunsAdoptEveryThirtyRoundsAndRespectsIsIdle(t *testing.T) {
 			if call >= 31 {
 				return errFakeWaitStop
 			}
-			// Mark round 15 idle to verify runRound skips publish.
-			idle = call == 15
 			return nil
 		},
 	}
@@ -948,7 +945,6 @@ func TestLoop_RunsAdoptEveryThirtyRoundsAndRespectsIsIdle(t *testing.T) {
 		Endorse:   &fakeEndorser{},
 		Health:    h,
 		Clock:     clock,
-		IsIdle:    func() bool { return idle },
 		Sightings: sightings,
 	}, clock)
 
@@ -956,9 +952,8 @@ func TestLoop_RunsAdoptEveryThirtyRoundsAndRespectsIsIdle(t *testing.T) {
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
 	}
-	// 31 rounds minus 1 idle round = 30 publish checks.
-	if core.getCalls != 30 {
-		t.Fatalf("core.getCalls = %d, want 30", core.getCalls)
+	if core.getCalls != 31 {
+		t.Fatalf("core.getCalls = %d, want 31", core.getCalls)
 	}
 	// Adopt ran on round 0 and round 30 only.
 	if chain.getCalls != 2 {

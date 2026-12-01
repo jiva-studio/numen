@@ -132,7 +132,7 @@ describe('PluginDetail', () => {
 
     const buttons = stoppedCard.findAll('button')
     await buttons.find((btn) => btn.text() === words.pluginShowDetails)!.trigger('click')
-    expect(stoppedCard.get('code').text()).toBe('handshake timeout after 10s')
+    expect(stoppedCard.get('.plugin-notice__detail').text()).toBe('handshake timeout after 10s')
 
     await buttons.find((btn) => btn.text() === words.pluginRetry)!.trigger('click')
     expect(retryPlugin).toHaveBeenCalledExactlyOnceWith('test.plugin')

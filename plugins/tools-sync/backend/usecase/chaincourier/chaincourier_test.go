@@ -7,7 +7,6 @@ import (
 	"errors"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -281,32 +280,6 @@ func TestLoop_DoublesTheWaitAfterEachFailedRoundUpToAMinute(t *testing.T) {
 		current.Clock.Advance(want)
 		want = min(2*want, time.Minute)
 	}
-}
-
-func TestLoop_DoesNothingWhileIdleAndWorksAgainWhenNotIdle(t *testing.T) {
-	t.Parallel()
-	earlier, current := newThreeRestores(t)
-	if err := current.Fake.RevokeDevice(earlier.GetDeviceSignKey(t)); err != nil {
-		t.Fatal(err)
-	}
-	current.GoOffline()
-	var isIdle atomic.Bool
-	isIdle.Store(true)
-	deps := current.ChainDeps()
-	deps.IsIdle = isIdle.Load
-	startLoop(t, deps, current.Clock)
-
-	for range 3 {
-		current.Clock.AwaitWait(t)
-		current.Clock.Advance(time.Second)
-	}
-	if items := current.Health.List(); len(items) != 0 {
-		t.Fatalf("health items = %+v while idle, want none", items)
-	}
-
-	isIdle.Store(false)
-	current.Clock.Advance(time.Second)
-	synctest.WaitUntil(t, "the failed publish", func() bool { return len(current.Health.List()) == 1 })
 }
 
 func newBackdatedAddition(t *testing.T) (observer *synctest.Computer, clock *synctest.Clock) {

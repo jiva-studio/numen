@@ -252,20 +252,17 @@ func (u *RotateVaultKeys) newEntry(ctx context.Context, entries []*vaultlink.Cat
 
 const (
 	roundInterval = 10 * time.Second
-	idleInterval  = time.Minute
 	longestWait   = 5 * time.Minute
 	maxDetail     = 500
 	failedKey     = "rotate-vault-keys-failed"
 	failedText    = "Could not give a vault its new key"
 )
 
-// LoopDeps are what the loop needs besides the use case. IsIdle is optional: while it is true the loop rounds no more
-// often than once a minute.
+// LoopDeps are what the loop needs besides the use case.
 type LoopDeps struct {
 	Deps
 
 	Health ports.Health
-	IsIdle func() bool
 }
 
 // Loop gives the vaults the keys of a new epoch as soon as the device holds the account keys of it, and again at each round.
@@ -273,14 +270,13 @@ type Loop struct {
 	rotate   *RotateVaultKeys
 	clock    ports.Clock
 	health   ports.Health
-	isIdle   func() bool
 	isFailed bool
 	isClean  bool
 }
 
 // NewLoop returns the loop over the dependencies and the clock it waits on.
 func NewLoop(deps LoopDeps, clock ports.Clock) *Loop {
-	return &Loop{rotate: NewRotateVaultKeys(deps.Deps), clock: clock, health: deps.Health, isIdle: deps.IsIdle, isFailed: false, isClean: false}
+	return &Loop{rotate: NewRotateVaultKeys(deps.Deps), clock: clock, health: deps.Health, isFailed: false, isClean: false}
 }
 
 // Execute runs until ctx ends and returns its error. A failed round is shown to the person and tried again after twice
@@ -294,11 +290,7 @@ func (u *Loop) Execute(ctx context.Context) error {
 		if failure == nil {
 			wait = roundInterval
 		}
-		delay := wait
-		if u.isIdle != nil && u.isIdle() {
-			delay = max(delay, idleInterval)
-		}
-		if err := u.clock.Wait(ctx, delay); err != nil {
+		if err := u.clock.Wait(ctx, wait); err != nil {
 			return errors.Join(err, failure)
 		}
 		if failure != nil {

@@ -217,26 +217,6 @@ func TestClose_ClosesTheStreamWithoutAPassAndAsksForNothingMore(t *testing.T) {
 	}
 }
 
-func TestIsResumed_FollowsResumeAndSuspend(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	life := newLifecycle(w, &synctest.Stream{})
-	if life.IsResumed() {
-		t.Fatal("resumed before Resume")
-	}
-	if err := life.Resume(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if !life.IsResumed() {
-		t.Error("not resumed after Resume")
-	}
-	if err := life.Suspend(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if life.IsResumed() {
-		t.Error("resumed after Suspend")
-	}
-}
-
 func TestResume_StartsNothingAfterClose(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	s := &synctest.Stream{}
@@ -249,7 +229,7 @@ func TestResume_StartsNothingAfterClose(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if life.IsResumed() || s.CountOpened() != 0 {
-		t.Errorf("resumed = %v, streams opened = %d, want nothing started after Close", life.IsResumed(), s.CountOpened())
+	if got := s.CountOpened(); got != 0 {
+		t.Errorf("streams opened = %d, want nothing started after Close", got)
 	}
 }

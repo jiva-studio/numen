@@ -37,7 +37,6 @@ type Deps struct {
 	Endorse   Endorser
 	Health    ports.Health
 	Clock     ports.Clock
-	IsIdle    func() bool
 	Sightings ports.EntrySightings
 }
 
@@ -237,14 +236,13 @@ type Loop struct {
 	adopt    *Adopt
 	clock    ports.Clock
 	health   ports.Health
-	isIdle   func() bool
 	isFailed bool
 	isClean  bool
 }
 
 // NewLoop returns the loop over the dependencies and the clock it waits on.
 func NewLoop(deps Deps, clock ports.Clock) *Loop {
-	return &Loop{publish: NewPublish(deps), adopt: NewAdopt(deps), clock: clock, health: deps.Health, isIdle: deps.IsIdle, isFailed: false, isClean: false}
+	return &Loop{publish: NewPublish(deps), adopt: NewAdopt(deps), clock: clock, health: deps.Health, isFailed: false, isClean: false}
 }
 
 // Execute runs until ctx ends and returns its error with the failures of the last round. A failed round is tried again at the next one;
@@ -267,9 +265,6 @@ func (u *Loop) Execute(ctx context.Context) error {
 }
 
 func (u *Loop) runRound(ctx context.Context, round int) (published, adopted error) {
-	if u.isIdle != nil && u.isIdle() {
-		return nil, nil
-	}
 	_, published = u.publish.Execute(ctx)
 	u.reportPublish(ctx, published)
 	if round%adoptEvery == 0 {

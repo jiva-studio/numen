@@ -23,7 +23,6 @@ import (
 const (
 	settingInterval       = "syncIntervalSeconds"
 	settingRemovalDelay   = "removalDelaySeconds"
-	settingForeground     = "syncOnlyWhileOpen"
 	settingReceivedFolder = "receivedFolder"
 	settingOnDemand       = "downloadOnDemand"
 	requestTimeout        = 30 * time.Second

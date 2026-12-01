@@ -29,7 +29,6 @@ type setup struct {
 	isDown      bool
 	serverSkew  time.Duration
 	leftItem    string
-	isIdle      bool
 	isDeleted   bool
 }
 
@@ -83,7 +82,6 @@ func newKit(t *testing.T, s setup) *kit {
 		Server:   serveradapter.New(serveradapter.Config{Address: address, HTTP: k.server.NewHTTP(), Now: k.clock.Now}),
 		Health:   health.NewClient(healthEndpoint),
 		Clock:    k.clock,
-		IsIdle:   func() bool { return s.isIdle },
 	})
 	if s.isDeleted {
 		keep.SetDeleted()
@@ -172,14 +170,6 @@ func TestKeep_AsksForTheIdentityAgainAfterFiveSecondsAndDoublesTheWaitAtEachFail
 
 	if first != 5*time.Second || second != 10*time.Second || third != 20*time.Second {
 		t.Errorf("waits = %v, %v, %v, want 5s, 10s and 20s", first, second, third)
-	}
-}
-
-func TestKeep_WaitsAtLeastTwoMinutesAfterAFailureWhileTheApplicationIsIdle(t *testing.T) {
-	k := newKit(t, setup{noIdentity: true, isIdle: true})
-
-	if waited := k.clock.awaitWait(t); waited != 2*time.Minute {
-		t.Errorf("waited %v, want 2m", waited)
 	}
 }
 
