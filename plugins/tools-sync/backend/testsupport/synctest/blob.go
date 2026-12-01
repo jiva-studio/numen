@@ -2,7 +2,7 @@ package synctest
 
 import (
 	"bytes"
-	"crypto/md5" //nolint:gosec // the stand-in bucket checks the Content-MD5 header the real bucket requires.
+	"crypto/md5" //nolint:gosec // Content-MD5 is the integrity header the Object Lock bucket requires, not a security hash.
 	"encoding/base64"
 	"io"
 	"net/http"
@@ -229,6 +229,6 @@ func readUpload(r *http.Request) (*http.Request, []byte, error) {
 }
 
 func hasContentMD5(r *http.Request, body []byte) bool {
-	sum := md5.Sum(body) //nolint:gosec // the stand-in bucket checks the Content-MD5 header the real bucket requires.
+	sum := md5.Sum(body) //nolint:gosec // Content-MD5 is the integrity header the Object Lock bucket requires, not a security hash.
 	return r.Header.Get("Content-MD5") == base64.StdEncoding.EncodeToString(sum[:])
 }

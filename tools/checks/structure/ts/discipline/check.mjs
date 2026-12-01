@@ -104,6 +104,12 @@ export function verifyPluginsHoldNoSchema() {
 
 /* ------------------------------ Suppressions ------------------------------ */
 
+/** The reason of the one allowed suppression: gosec flags the MD5 that the Object Lock bucket requires as Content-MD5 on every upload. */
+export const CONTENT_MD5_REASON = "nolint:gosec // Content-MD5 is the integrity header the Object Lock bucket requires, not a security hash.";
+
+/** The most Content-MD5 suppressions the code holds: the count when the exemption was allowed, so it only falls. */
+export const CONTENT_MD5_CAP = 6;
+
 const SUPPRESSION_COMMENT = /(?<![\w-])(nolint(?::\S+)?|eslint-disable(?:-next-line|-line)?|eslint-enable|@ts-expect-error|@ts-ignore|@ts-nocheck)(?![\w-])/;
 const GOLANGCI_CONFIG = /(^|\/)\.golangci[^/]*\.ya?ml$/;
 const GOLANGCI_EXCLUSION_KEYS = new Set([
@@ -307,12 +313,14 @@ export function findFileListsInCheckData(file, text) {
  */
 export function findSuppressions(sources) {
   const found = [];
+  const contentMD5 = [];
   for (const { file, text } of sources) {
     if (isGenerated(text)) continue;
     const comments = getComments(file, text);
     for (const { line, value } of comments) {
       const match = SUPPRESSION_COMMENT.exec(value);
-      if (match) found.push({ file, line, symbol: match[1] });
+      if (match && file.endsWith(".go") && value.trim() === CONTENT_MD5_REASON) contentMD5.push({ file, line, symbol: match[1] });
+      else if (match) found.push({ file, line, symbol: match[1] });
     }
     found.push(...findMarkersWithoutIssue(file, comments));
     if (GOLANGCI_CONFIG.test(file)) {
@@ -324,6 +332,7 @@ export function findSuppressions(sources) {
     if (CHECK_SCRIPT.test(file) && !file.endsWith(".test.mjs")) found.push(...findFileListsInChecks(file, text));
     if (CHECK_DATA.test(file)) found.push(...findFileListsInCheckData(file, text));
   }
+  if (contentMD5.length > CONTENT_MD5_CAP) found.push(...contentMD5);
   return found;
 }
 

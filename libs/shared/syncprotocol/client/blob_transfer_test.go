@@ -2,7 +2,7 @@ package client_test
 
 import (
 	"bytes"
-	"crypto/md5" //nolint:gosec // the test computes the Content-MD5 header the bucket requires.
+	"crypto/md5" //nolint:gosec // Content-MD5 is the integrity header the Object Lock bucket requires, not a security hash.
 	"encoding/base64"
 	"io"
 	"net/http"
@@ -30,7 +30,7 @@ func serveLockedStorage(t *testing.T) string {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		sum := md5.Sum(body) //nolint:gosec // the test computes the Content-MD5 header the bucket requires.
+		sum := md5.Sum(body) //nolint:gosec // Content-MD5 is the integrity header the Object Lock bucket requires, not a security hash.
 		if r.Header.Get("Content-MD5") != base64.StdEncoding.EncodeToString(sum[:]) {
 			http.Error(w, "missing or wrong Content-MD5", http.StatusBadRequest)
 			return
