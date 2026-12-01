@@ -1964,3 +1964,49 @@ func TestStageStream_FinishChecksBlobHashAndPlainSize(t *testing.T) {
 		}
 	})
 }
+
+func TestStageStream_RefusesAHeaderThatStopsParsing(t *testing.T) {
+	cases := []struct {
+		name         string
+		validCalls   int
+		wantOpenBlob int
+	}{
+		{name: "before_the_body_is_opened", validCalls: 1, wantOpenBlob: 0},
+		{name: "before_the_chunks_are_copied", validCalls: 2, wantOpenBlob: 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newUnitHarness()
+			fileID := makeFileID(0x51)
+			stagedName := note.GetStoredName(fileID)
+			header := []byte("HDR-CORRUPT")
+			h.host.storeFor(unitVault).files[stagedName] = []byte("12345")
+			h.entries.byVault[unitVault] = []transfer.DownloadEntry{{
+				FileID: fileID, BlobID: []byte("b"), Header: header, NextChunk: 1, StoredHashState: []byte("state"),
+				StagedName: stagedName, MetaHash: "h",
+			}}
+			calls := 0
+			h.cipher.offsetsFn = func(_ []byte, _ uint64) (int64, int64, bool) {
+				calls++
+				return 10, 5, calls <= tc.validCalls
+			}
+			h.blobs.openBody = &fakeReadCloser{data: []byte("suffix")}
+			h.cipher.openStreamFromFn = func(_ [32]byte, _ [16]byte, _ []byte, _ uint64, _ int64, r io.Reader) (ports.PlainBlob, error) {
+				return &fakePlainBlob{header: header, source: r, steps: []fakePlainStep{{plain: []byte("x"), err: io.EOF}}}, nil
+			}
+			in := makeStreamInput(fileID, []byte("b"), nil, note.BigFileLimit+10, 20, "h")
+
+			_, err := h.use.Execute(t.Context(), in)
+
+			if !errors.Is(err, ErrIntegrity) {
+				t.Fatalf("error = %v, want ErrIntegrity", err)
+			}
+			if h.blobs.openCalls != tc.wantOpenBlob {
+				t.Fatalf("OpenBlob calls = %d, want %d", h.blobs.openCalls, tc.wantOpenBlob)
+			}
+			if got := h.host.storeFor(unitVault).appendCalls; len(got) != 0 {
+				t.Fatalf("appended %v, want nothing after a header that does not parse", got)
+			}
+		})
+	}
+}
