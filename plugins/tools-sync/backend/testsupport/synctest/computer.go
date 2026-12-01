@@ -186,6 +186,26 @@ func NewRestoredComputer(t *testing.T, server *Server, clock *Clock, vault strin
 
 func newComputer(t *testing.T, server *Server, clock *Clock, vault string) *Computer {
 	t.Helper()
+	return newComputerOver(t, server, clock, hosttest.New(vault))
+}
+
+// NewSecondComputerOnDisk is NewSecondComputer with a vault whose files are in a folder of the test, where a test can
+// put what only a disk holds, such as a folder at the path of a note.
+func NewSecondComputerOnDisk(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
+	t.Helper()
+	c := newComputerOver(t, server, clock, hosttest.CreateOnDisk(t, vault, nil))
+	c.Fake.StartRestore(words)
+	if _, err := join.NewJoin(c.JoinDeps()).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SignIn(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func newComputerOver(t *testing.T, server *Server, clock *Clock, root *hosttest.Vault) *Computer {
+	t.Helper()
 	fake := accounttest.NewFake(t, syncprotocol.SignInPluginID)
 	fake.SetClock(clock)
 	healthHost := healthtest.NewHost(t)
@@ -198,7 +218,6 @@ func newComputer(t *testing.T, server *Server, clock *Clock, vault string) *Comp
 		t.Fatal(err)
 	}
 	client := account.NewClient(accountEndpoint)
-	root := hosttest.New(vault)
 	host := Host{Root: root, Names: vaultnames.New()}
 	network := &link{isOffline: atomic.Bool{}, origin: server.origin, dial: server.dial, server: server}
 	web := &http.Client{Transport: network}

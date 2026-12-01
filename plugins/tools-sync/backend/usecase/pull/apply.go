@@ -111,6 +111,9 @@ func (r *run) apply(ctx context.Context, stored *note.StoredRevision) error {
 
 func (r *run) applyContent(ctx context.Context, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) error {
 	local, stat, isListed, err := r.readLocal(ctx, meta.Path)
+	if errors.Is(err, host.ErrNotANote) {
+		return &fileError{path: meta.Path, cause: err}
+	}
 	if err != nil {
 		return err
 	}
