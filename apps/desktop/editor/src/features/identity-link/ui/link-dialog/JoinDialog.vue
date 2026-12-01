@@ -36,9 +36,13 @@ const draft = { text: ref('') }
 const isPasting = computed(() => scan.phase.value === 'paste')
 const actions = useLinkActions(session, 'joiner', draft)
 const { view } = actions
+const isRetrying = computed(() => session.problem.value !== '')
 const extra = computed(() =>
-  view.value === 'scan' && scan.phase.value === 'camera' && session.problem.value !== ''
-    ? { label: words.linkTryAgain, isDisabled: session.isBusy.value }
+  view.value === 'scan' && scan.phase.value === 'camera'
+    ? {
+        label: isRetrying.value ? words.linkTryAgain : words.linkPasteInstead,
+        isDisabled: session.isBusy.value,
+      }
     : undefined,
 )
 const hasInput = computed(() => view.value === 'scan' && draft.text.value !== '')
@@ -50,7 +54,11 @@ watch(
 )
 
 /* -------------------------------- Handlers -------------------------------- */
-function onScanAgain(): void {
+function onExtra(): void {
+  if (!isRetrying.value) {
+    scan.showPaste()
+    return
+  }
   session.problem.value = ''
   scan.restart()
 }
@@ -95,7 +103,7 @@ function getHint(): string {
         :has-input="hasInput"
         :is-pasting="isPasting"
         v-bind="extra === undefined ? {} : { extra }"
-        @extra="onScanAgain"
+        @extra="onExtra"
         @close="emit('close')"
         @decline="actions.decline"
       />

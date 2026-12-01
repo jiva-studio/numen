@@ -39,4 +39,11 @@ describe('useLinkScan', () => {
     expect(vi.getTimerCount()).toBe(0)
     expect(scan.phase.value).toBe('checking')
   })
+
+  it('shows the paste field on request when a camera is found', async () => {
+    const { scan } = mountScan(() => Promise.resolve(true))
+    await vi.advanceTimersByTimeAsync(0)
+    scan.showPaste()
+    expect(scan.phase.value).toBe('paste')
+  })
 })
