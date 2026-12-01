@@ -77,10 +77,10 @@ func (s *Server) GetPartLog(t *testing.T) []PartLogEntry {
 
 func (s *Server) roundTripBlob(r *http.Request) (*http.Response, error) {
 	if s.isUnreachable() {
-		return refuseBlob(r), nil
+		return answerBlob(r, http.StatusServiceUnavailable), nil
 	}
 	if r.Method == http.MethodGet && s.blob.takeGet() {
-		return refuseBlob(r), nil
+		return answerBlob(r, http.StatusServiceUnavailable), nil
 	}
 	if r.Method == http.MethodPut {
 		if status := s.blob.takePutStatus(); status != 0 {
@@ -191,13 +191,6 @@ func (s *Server) readBlob(r *http.Request, response *http.Response) (*http.Respo
 
 func getBlobName(r *http.Request) string {
 	return strings.TrimPrefix(r.URL.Path, "/")
-}
-
-func refuseBlob(r *http.Request) *http.Response {
-	return &http.Response{
-		Status: "503 Service Unavailable", StatusCode: http.StatusServiceUnavailable, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
-		Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: r, ContentLength: 0,
-	}
 }
 
 type errReader struct{ err error }
