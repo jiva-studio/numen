@@ -6,7 +6,7 @@
   "description": "The structural, style and documentation checks of the repository, with the registry that selects and runs them.",
   "dependencies": {
     "@vue/compiler-sfc": "^3.5.46",
-    "dependency-cruiser": "^18.8.0",
+    "dependency-cruiser": "^18.9.0",
     "postcss": "^8.5.33",
     "postcss-html": "^2.0.1",
     "postcss-value-parser": "^4.2.0",

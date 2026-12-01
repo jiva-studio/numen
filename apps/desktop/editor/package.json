@@ -15,7 +15,7 @@
     "test:stories": "node ../../../tools/ci-stories/run.mjs apps/desktop/editor apps/desktop/editor/src"
   },
   "dependencies": {
-    "@lucide/vue": "^1.77.0",
+    "@lucide/vue": "^1.79.0",
     "@numen/core-client": "*",
     "@numen/plugin-loader": "*",
     "@numen/plugin-manager": "*",
@@ -39,7 +39,7 @@
     "playwright": "^1.65.1",
     "storybook": "^10.0.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.73.0",
+    "typescript-eslint": "^8.74.0",
     "uqr": "^0.1.2",
     "vite": "^8.3.8",
     "vitest": "^5.0.3",

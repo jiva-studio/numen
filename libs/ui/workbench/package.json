@@ -37,7 +37,7 @@
     "reka-ui": "^2.10.3"
   },
   "devDependencies": {
-    "@lucide/vue": "^1.77.0",
+    "@lucide/vue": "^1.79.0",
     "@storybook/addon-docs": "^10.6.8",
     "@storybook/addon-vitest": "^10.6.8",
     "@storybook/vue3-vite": "^10.6.8",
@@ -57,7 +57,7 @@
     "storybook": "^10.0.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.73.0",
+    "typescript-eslint": "^8.74.0",
     "vite": "^8.3.8",
     "vite-plugin-dts": "^5.1.2",
     "vitest": "^5.0.3",
