@@ -10,7 +10,8 @@ import { IdGenerator } from '@cucumber/messages'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const features = path.resolve(root, '../../../features')
-const allowedTags = new Set(['@smoke', '@live', '@stand'])
+const groupTags = new Set(['@smoke', '@live', '@stand'])
+const allowedTags = new Set([...groupTags, '@os'])
 const files = fs
   .readdirSync(features, { recursive: true })
   .map(String)
@@ -54,7 +55,8 @@ for (const file of files) {
     const where = path.relative(features, file) + ':' + line
     const unknown = tags.filter((tag) => !allowedTags.has(tag))
     if (unknown.length > 0) problems.push(where + ': unknown tags ' + unknown.join(', '))
-    const groups = new Set(tags.filter((tag) => allowedTags.has(tag)))
+    const groups = new Set(tags.filter((tag) => groupTags.has(tag)))
+    if (tags.includes('@os') && !groups.has('@live')) problems.push(where + ': @os needs @live')
     if (groups.size > 1) problems.push(where + ': scenario belongs to multiple groups ' + [...groups].join(', '))
   }
 }

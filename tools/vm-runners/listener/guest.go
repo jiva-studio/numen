@@ -33,7 +33,7 @@ func (g WindowsGuest) StartRunner(ctx context.Context, backend Backend, instance
 	steps := []struct{ script, stdin string }{
 		{fmt.Sprintf(`$input | Set-Content -NoNewline -Path '%s\jit.txt'`, g.Home), jitConfig},
 		{fmt.Sprintf(`$input | Set-Content -Path '%s\start-runner.ps1'`, g.Home), g.getLauncherScript()},
-		{fmt.Sprintf(`schtasks /create /tn %s /tr "powershell -NoProfile -ExecutionPolicy Bypass -File %s\start-runner.ps1" /sc once /st 00:00 /ru %s /it /f`, windowsTask, g.Home, g.User), ""},
+		{fmt.Sprintf(`schtasks /create /tn %s /tr "powershell -NoProfile -ExecutionPolicy Bypass -File %s\start-runner.ps1" /sc once /st 00:00 /ru %s /it /rl highest /f`, windowsTask, g.Home, g.User), ""},
 		{fmt.Sprintf(`schtasks /run /tn %s`, windowsTask), ""},
 	}
 	for _, step := range steps {

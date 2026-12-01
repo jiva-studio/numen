@@ -22,6 +22,7 @@ export const test = bdd.extend<{ person: Person }>({
       }
     } finally {
       try {
+        person.installedApp.stop()
         await person.removeNotes()
       } finally {
         await recorder?.attachVideos()
