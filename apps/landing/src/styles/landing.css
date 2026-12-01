@@ -740,7 +740,7 @@ a.mega-card:hover {
   margin: calc(-1 * var(--crop-edge)) 0 0 calc(-1 * var(--crop-edge));
 }
 
-.window-artifact--bare .window-crop {
+.window-artifact--no-title-bar .window-crop {
   border-radius: 0.45rem;
 }
 
