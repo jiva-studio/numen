@@ -207,8 +207,9 @@ export const LECTURE_MEDIA_URL = '/lecture-4.mp3'
 
 /** The line being spoken at a moment: the last one that has begun, or the first before any has. */
 export function getActiveCueIndex(cues: readonly Cue[], ms: number): number {
-  return Math.max(
-    0,
-    cues.findLastIndex((cue) => cue.from <= ms),
-  )
+  let active = 0
+  for (const [index, cue] of cues.entries()) {
+    if (cue.from <= ms) active = index
+  }
+  return active
 }

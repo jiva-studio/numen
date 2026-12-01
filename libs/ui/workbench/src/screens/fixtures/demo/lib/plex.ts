@@ -1,4 +1,4 @@
-import layout from './plex.json'
+import { LAYOUT } from './layout'
 
 /** The size of the plex drawing, in the units of its view box. */
 export const PLEX_WIDTH = 630
@@ -30,4 +30,4 @@ export interface PlexLayout {
 }
 
 /** The notes drawn around Entropy and the curves that join them. */
-export const PLEX_LAYOUT: PlexLayout = layout
+export const PLEX_LAYOUT: PlexLayout = LAYOUT

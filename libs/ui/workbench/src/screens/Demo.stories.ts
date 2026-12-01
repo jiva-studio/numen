@@ -5,7 +5,7 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, within } from 'storybook/test'
-import DemoWindow from './demo/ui/DemoWindow.vue'
+import DemoWindow from './fixtures/demo/ui/DemoWindow.vue'
 
 const meta: Meta = {
   title: 'Application/Demo',
@@ -29,6 +29,8 @@ export const Demo: Story = {
     await expect(canvas.getByRole('img', { name: 'Plex' })).toBeVisible()
     await expect(canvasElement.querySelectorAll('.tag-dots').length).toBeGreaterThan(0)
     await expect(canvasElement.querySelectorAll('.plex__chip').length).toBeGreaterThan(0)
-    await expect(canvasElement.querySelectorAll('[data-relation="reference"]').length).toBeGreaterThan(0)
+    await expect(
+      canvasElement.querySelectorAll('[data-relation="reference"]').length,
+    ).toBeGreaterThan(0)
   },
 }

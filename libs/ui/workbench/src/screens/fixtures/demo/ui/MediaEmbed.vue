@@ -67,7 +67,12 @@ function seek(ms: number): void {
     runInBackground(player.value.play(), reportFailure)
     return
   }
-  seekFrame(frame.value?.contentWindow, props.embed, ms)
+  const target = frame.value?.contentWindow
+  seekFrame(
+    target ? (message, origin) => target.postMessage(message, origin) : null,
+    props.embed,
+    ms,
+  )
 }
 </script>
 

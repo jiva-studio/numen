@@ -7,13 +7,22 @@ defineProps<{ title: string; sync: string }>()
 
 <template>
   <header class="title-bar">
-    <span class="title-bar__lights" aria-hidden="true"><i /><i /><i /></span>
+    <span class="title-bar__lights" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+    </span>
     <span class="title-bar__commands" aria-hidden="true">
-      <FolderTree :size="15" /><Waypoints :size="15" /><FilePlus :size="15" />
+      <FolderTree :size="15" />
+      <Waypoints :size="15" />
+      <FilePlus :size="15" />
     </span>
     <span class="title-bar__title">{{ title }}</span>
     <span class="title-bar__status">
-      <span class="title-bar__sync" role="status"><i />{{ sync }}</span>
+      <span class="title-bar__sync" role="status">
+        <i />
+        {{ sync }}
+      </span>
     </span>
   </header>
 </template>

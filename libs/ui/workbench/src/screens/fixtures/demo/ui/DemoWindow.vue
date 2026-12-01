@@ -25,7 +25,6 @@ const { agent, player, workspace, tabs, close, getKind } = useDemoWindow()
 <template>
   <div class="demo-window numen" tabindex="-1" @contextmenu.prevent>
     <DemoTitleBar title="numen — ~/Vault/Physics" sync="Synced" />
-    <div class="demo-window__body">
     <WorkspaceLayout v-model="workspace" :tabs="tabs" :minimum="140" @close="close">
       <template #icon="{ id }">
         <component :is="getTabIcon(getKind(id) ?? 'note')" class="tab-icon" />
@@ -42,15 +41,14 @@ const { agent, player, workspace, tabs, close, getKind } = useDemoWindow()
         <AgentView v-else-if="getKind(id) === 'agent'" :agent="agent" />
       </template>
     </WorkspaceLayout>
-    </div>
   </div>
 </template>
 
 <style scoped>
 .demo-window {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   width: 100%;
   height: 100%;
   border-radius: 0 0 0.45rem 0.45rem;
@@ -61,11 +59,6 @@ const { agent, player, workspace, tabs, close, getKind } = useDemoWindow()
   text-align: left;
   user-select: none;
   -webkit-user-select: none;
-}
-
-.demo-window__body {
-  flex: 1;
-  min-block-size: 0;
 }
 
 .tab-icon {

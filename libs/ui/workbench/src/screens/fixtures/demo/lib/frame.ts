@@ -73,19 +73,14 @@ function createSeekMessage(ms: number): string {
   return JSON.stringify({ event: 'command', func: 'seekTo', args: [ms / 1000, true] })
 }
 
-/** The window a seek message is posted to. */
-export interface MessageTarget {
-  postMessage(message: string, targetOrigin: string): void
-}
-
-/** Posts a seek to the moment to the frame of the embed only. */
+/** Sends a seek to the moment to the frame of the embed only, through `send`, which posts a message to an origin. */
 export function seekFrame(
-  target: MessageTarget | null | undefined,
+  send: ((message: string, targetOrigin: string) => void) | null,
   embed: string,
   ms: number,
 ): void {
   const origin = getFrameOrigin(embed)
   if (origin === null) return
-  target?.postMessage(createSeekMessage(ms), origin)
-  target?.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), origin)
+  send?.(createSeekMessage(ms), origin)
+  send?.(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), origin)
 }

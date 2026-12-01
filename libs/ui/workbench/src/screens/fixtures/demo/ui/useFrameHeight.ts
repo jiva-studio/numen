@@ -11,10 +11,7 @@ interface HeldBar {
 }
 
 function findPane(root: HTMLElement | null): HTMLElement | null {
-  for (let at = root?.parentElement ?? null; at; at = at.parentElement) {
-    if (getComputedStyle(at).containerType.split(' ').includes('size')) return at
-  }
-  return null
+  return root?.closest<HTMLElement>('[data-workspace-pane]') ?? null
 }
 
 /**
