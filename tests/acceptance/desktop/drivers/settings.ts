@@ -1,6 +1,7 @@
 /** The person at the Settings tab: the settings of the window and of each plugin, read and changed. */
 import { expect, type Locator } from 'playwright/test'
 import type { ApplicationDriver } from './application.js'
+import { ConnectionRows } from './components/ConnectionRows.js'
 import { ConnectionsPage } from './components/ConnectionsPage.js'
 import { SettingsPage, type WindowPage } from './components/SettingsPage.js'
 import { escapeRegExp } from './rules.js'
@@ -116,7 +117,8 @@ export class SettingsDriver {
   }
 
   async expectField(plugin: string, name: string, has: boolean): Promise<void> {
-    const row = this.settings.getRow(await this.showPageOf(name, plugin), name)
-    await expect(row).toHaveCount(has ? 1 : 0)
+    const panel = await this.showPageOf(name, plugin)
+    const field = this.settings.getRow(panel, name).or(new ConnectionRows(this.scenario.page).getSetting(panel, name))
+    await expect(field).toHaveCount(has ? 1 : 0)
   }
 }

@@ -1,4 +1,9 @@
-import { Then, When } from '../support/bdd.js'
+import type { DataTable } from 'playwright-bdd'
+import { Given, Then, When } from '../support/bdd.js'
+
+Given('the plugins have the following states:', async ({ person }, plugins: DataTable) => {
+  await person.plugin.setStates(plugins.hashes())
+})
 
 When('the person disables the plugin {string}', async ({ person }, name: string) => {
   await person.plugin.disable(name)

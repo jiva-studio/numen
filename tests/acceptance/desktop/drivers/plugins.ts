@@ -21,6 +21,16 @@ export class PluginDriver {
     this.disabled.delete(name)
   }
 
+  /** Each row names a plugin and its state, "enabled" or "disabled". */
+  async setStates(rows: readonly Readonly<Record<string, string>>[]): Promise<void> {
+    for (const row of rows) {
+      const { plugin = '', state = '' } = row
+      if (state !== 'enabled' && state !== 'disabled') throw new Error(`the state of the plugin "${plugin}" is "enabled" or "disabled", not "${state}"`)
+      if (state === 'enabled') await this.enable(plugin)
+      else await this.disable(plugin)
+    }
+  }
+
   async expectEnabled(name: string, isEnabled: boolean): Promise<void> {
     await this.scenario.ensureWorkspace()
     const toggle = await this.showToggle(name)
