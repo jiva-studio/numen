@@ -45,7 +45,10 @@ func newVaultID(t *testing.T) []byte {
 }
 
 func newCloud(c *synctest.Computer, token string, refresh func(context.Context) error) *cloud.Cloud {
-	return cloud.New(cloud.Config{Address: c.Server.URL, HTTP: c.NewHTTP(), Token: func() string { return token }, Refresh: refresh, Roots: c.Roots, Now: c.Clock.Now, Clock: c.Clock, Jitter: synctest.NewJitter(0)})
+	return cloud.New(cloud.Config{
+		Address: c.Server.URL, HTTP: c.NewHTTP(), Token: func() string { return token }, Refresh: refresh, Roots: c.Roots,
+		Now: c.Clock.Now, Clock: c.Clock, Jitter: synctest.NewJitter(0),
+	})
 }
 
 func TestCloud_AppendsACatalogEntryAndReadsItBack(t *testing.T) {
