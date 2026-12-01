@@ -3,6 +3,7 @@ package subscriptionwire_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -28,6 +29,15 @@ type subscriptions struct {
 	state subscription.State
 	err   error
 	asked []string
+}
+
+func (s *subscriptions) UnlinkSubscription(context.Context) (subscription.State, error) {
+	s.asked = append(s.asked, "unlink")
+	return s.state, s.err
+}
+
+func (s *subscriptions) GetSubscription(context.Context) (subscription.State, error) {
+	return s.state, s.err
 }
 
 func (s *subscriptions) LinkSubscription(_ context.Context, key string) (subscription.State, error) {
@@ -107,5 +117,70 @@ func TestLinkSubscription_AsksNoServerWhenThisDeviceHasNoIdentity(t *testing.T) 
 
 	if !errors.Is(err, sessiondomain.ErrNoIdentity) || len(source.asked) != 0 {
 		t.Errorf("error = %v and %d keys asked, want ErrNoIdentity and none", err, len(source.asked))
+	}
+}
+
+func TestGetSubscription_AnswersTheRoleAndTheActionsOfTheServer(t *testing.T) {
+	source := &subscriptions{state: subscription.State{
+		Phase: subscription.PhaseActive, Role: subscription.RoleOwner,
+		Actions: []subscription.Action{subscription.ActionChangePlan, subscription.ActionOpenBillingPortal, subscription.ActionUnlink},
+	}}
+
+	got, err := newMethods(identity{}, source).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Role != api.RoleOwner || !slices.Equal(got.Actions, []api.Action{api.ActionChangePlan, api.ActionOpenBillingPortal, api.ActionUnlink}) {
+		t.Errorf("role %q and actions %v, want owner with changePlan, openBillingPortal and unlink", got.Role, got.Actions)
+	}
+}
+
+func TestGetSubscription_AnswersAMemberRoleAndNoRoleWhenTheServerSentNone(t *testing.T) {
+	member := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, Role: subscription.RoleMember, Actions: []subscription.Action{subscription.ActionUnlink}}}
+	legacy := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive}}
+
+	gotMember, err := newMethods(identity{}, member).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotLegacy, err := newMethods(identity{}, legacy).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if gotMember.Role != api.RoleMember || !slices.Equal(gotMember.Actions, []api.Action{api.ActionUnlink}) {
+		t.Errorf("member: role %q and actions %v, want member with unlink", gotMember.Role, gotMember.Actions)
+	}
+	if gotLegacy.Role != "" || len(gotLegacy.Actions) != 0 {
+		t.Errorf("legacy: role %q and actions %v, want none", gotLegacy.Role, gotLegacy.Actions)
+	}
+}
+
+func TestUnlinkSubscription_ReturnsTheSubscriptionAfterTheRelease(t *testing.T) {
+	source := &subscriptions{state: subscription.State{Phase: subscription.PhaseNone}}
+
+	got, err := newMethods(identity{}, source).UnlinkSubscription(t.Context(), api.UnlinkSubscriptionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Subscription.Phase != api.PhaseNone || !got.Subscription.HasIdentity || got.Subscription.Role != "" || len(source.asked) != 1 {
+		t.Errorf("response = %+v after %d calls, want the subscription of the account with no role after one call", got, len(source.asked))
+	}
+}
+
+func TestUnlinkSubscription_ReturnsServerErrorsAndAsksNoServerWithoutIdentity(t *testing.T) {
+	want := errors.New("the server is down")
+	source := &subscriptions{}
+
+	_, errServer := newMethods(identity{}, &subscriptions{err: want}).UnlinkSubscription(t.Context(), api.UnlinkSubscriptionRequest{})
+	_, errIdentity := newMethods(identity{err: sessiondomain.ErrNoIdentity}, source).UnlinkSubscription(t.Context(), api.UnlinkSubscriptionRequest{})
+
+	if !errors.Is(errServer, want) {
+		t.Errorf("error = %v, want %v", errServer, want)
+	}
+	if !errors.Is(errIdentity, sessiondomain.ErrNoIdentity) || len(source.asked) != 0 {
+		t.Errorf("error = %v and %d calls, want ErrNoIdentity and none", errIdentity, len(source.asked))
 	}
 }

@@ -48,12 +48,16 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   const typedKey = ref('')
   const keyProblem = ref('')
   const isLinking = ref(false)
+  const isUnlinking = ref(false)
+  let readVersion = 0
   const plansProblem = ref('')
   let refreshTimer: ReturnType<typeof setTimeout> | undefined
   let isDisposed = false
 
   async function read(): Promise<void> {
-    applyAnswer(account, await client.getSubscription())
+    const version = readVersion
+    const answer = await client.getSubscription()
+    if (version === readVersion) applyAnswer(account, answer)
   }
 
   async function loadPlans(): Promise<void> {
@@ -69,10 +73,11 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   async function refresh(): Promise<void> {
     if (options.isPaused?.() === true) return
     const before = account.status.value
+    const version = readVersion
     try {
       await read()
     } catch {
-      account.status.value = 'unreachable'
+      if (version === readVersion) account.status.value = 'unreachable'
       return
     }
     if (before === 'unreachable') problem.value = ''
@@ -161,6 +166,30 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     }
   }
 
+  async function unlink(): Promise<void> {
+    if (
+      account.status.value !== 'ready' ||
+      isUnlinking.value ||
+      !account.actions.value.includes('unlink')
+    )
+      return
+    const address = server.value
+    isUnlinking.value = true
+    problem.value = ''
+    try {
+      const answer = await client.unlinkSubscription()
+      if (address !== server.value) return
+      readVersion++
+      applyAnswer(account, answer)
+    } catch (failure) {
+      if (address !== server.value) return
+      await readIfReachable()
+      problem.value = getMessage(failure)
+    } finally {
+      isUnlinking.value = false
+    }
+  }
+
   async function manage(): Promise<void> {
     problem.value = ''
     try {
@@ -182,6 +211,8 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   }
 
   const followServer = settings?.onChange<string>(SERVER_SETTING, (address) => {
+    readVersion++
+    account.status.value = 'loading'
     server.value = address
     runInBackground(load(), reportProblem)
   })
@@ -199,6 +230,6 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     problem,
     plansProblem,
     key: { typed: typedKey, problem: keyProblem, isLinking, link: linkKey, submit: submitKey },
-    actions: { load, readIfReachable, change, manage, openPage },
+    actions: { load, readIfReachable, change, manage, unlink, openPage },
   }
 }

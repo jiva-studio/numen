@@ -27,6 +27,8 @@ const createResponse = (patch: Partial<SubscriptionResponse> = {}): Subscription
 
 const ACTIVE = createResponse({
   phase: 'active',
+  role: 'owner',
+  actions: ['changePlan', 'openBillingPortal'],
   periodEndAt: '2026-12-23T12:00:00Z',
   writesEndAt: '2026-12-30T12:00:00Z',
   deleteAt: '2027-02-28T12:00:00Z',
@@ -63,6 +65,8 @@ const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.
 
 const ACTIVE_ON_PLUS = createResponse({
   phase: 'active',
+  role: 'owner',
+  actions: ['changePlan', 'openBillingPortal'],
   periodEndAt: '2026-12-23T12:00:00Z',
   plan: 'plus',
   quotaBytes: 100 * GIB,
@@ -89,6 +93,9 @@ const createClient = (answers: readonly SubscriptionResponse[]) => {
     ),
     linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
       Promise.resolve({ subscription: ACTIVE_ON_PLUS }),
+    ),
+    unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
+      Promise.resolve(createResponse()),
     ),
     createPortalSession: vi.fn<SubscriptionClient['createPortalSession']>(() =>
       Promise.resolve(PORTAL_URL),

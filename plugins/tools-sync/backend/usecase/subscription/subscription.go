@@ -90,3 +90,14 @@ func NewLinkSubscription(deps Deps) *LinkSubscription { return &LinkSubscription
 func (u *LinkSubscription) Execute(ctx context.Context, licenseKey string) (domain.State, error) {
 	return u.deps.Subscriptions.LinkSubscription(ctx, licenseKey)
 }
+
+// UnlinkSubscription releases the subscription the account was given.
+type UnlinkSubscription struct{ deps Deps }
+
+// NewUnlinkSubscription returns the use case over the dependencies.
+func NewUnlinkSubscription(deps Deps) *UnlinkSubscription { return &UnlinkSubscription{deps: deps} }
+
+// Execute returns the subscription of the account after the release. The server refuses an account that holds no such subscription.
+func (u *UnlinkSubscription) Execute(ctx context.Context) (domain.State, error) {
+	return u.deps.Subscriptions.UnlinkSubscription(ctx)
+}

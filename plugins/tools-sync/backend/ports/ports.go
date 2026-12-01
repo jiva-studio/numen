@@ -165,6 +165,7 @@ type Subscriptions interface {
 	CreateCheckout(ctx context.Context, plan string) (string, error)
 	ChangePlan(ctx context.Context, plan string) (subscription.State, error)
 	LinkSubscription(ctx context.Context, licenseKey string) (subscription.State, error)
+	UnlinkSubscription(ctx context.Context) (subscription.State, error)
 }
 
 // Shop is the page where the person manages the subscription.

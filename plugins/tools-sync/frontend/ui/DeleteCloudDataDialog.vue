@@ -1,12 +1,14 @@
 <script setup lang="ts">
 /**
  * The question the card asks before it deletes the cloud data of the identity: that the deletion cannot be undone,
- * what stays on the devices and that an active subscription is cancelled.
+ * what stays on the devices and how deletion affects the subscription.
  */
 import { ConfirmDialog } from '@numen/ui'
+import type { SubscriptionRole } from '../api/subscription'
 import { WORDS as words } from '../words'
 
-defineProps<{ hasSubscription: boolean }>()
+/* ----------------------------- Props & Emits ------------------------------ */
+defineProps<{ role?: SubscriptionRole | undefined }>()
 
 const emit = defineEmits<{
   (event: 'confirm'): void
@@ -26,7 +28,8 @@ const emit = defineEmits<{
     <div class="subscription__delete">
       <p>{{ words.deleteWhen }}</p>
       <p>{{ words.deleteLocal }}</p>
-      <p v-if="hasSubscription">{{ words.deleteSubscription }}</p>
+      <p v-if="role === 'owner'">{{ words.deleteSubscription }}</p>
+      <p v-else-if="role === 'member'">{{ words.deleteMemberKey }}</p>
     </div>
   </ConfirmDialog>
 </template>

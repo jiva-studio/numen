@@ -259,6 +259,11 @@ func (c *Cloud) ExportAccount(ctx context.Context) ([]byte, error) {
 	return call(ctx, c, func() ([]byte, error) { return c.account.ExportAccount(ctx) })
 }
 
+// UnlinkSubscription releases the subscription the account was given and returns the subscription of the account.
+func (c *Cloud) UnlinkSubscription(ctx context.Context) (syncprotocol.Subscription, error) {
+	return call(ctx, c, func() (syncprotocol.Subscription, error) { return c.subscription.UnlinkSubscription(ctx) })
+}
+
 // LinkSubscription gives the subscription of the license key to the account and returns the subscription of the account.
 func (c *Cloud) LinkSubscription(ctx context.Context, licenseKey string) (syncprotocol.Subscription, error) {
 	return call(ctx, c, func() (syncprotocol.Subscription, error) { return c.subscription.LinkSubscription(ctx, licenseKey) })

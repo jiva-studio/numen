@@ -3,6 +3,7 @@ package service_test
 import (
 	"cmp"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -41,7 +42,7 @@ func TestGetSubscription_ReportsNoPhaseAndAsksNoServerWhenThisDeviceHasNoIdentit
 		t.Fatal(err)
 	}
 
-	if got != (api.GetSubscriptionResponse{}) {
+	if !reflect.DeepEqual(got, api.GetSubscriptionResponse{}) {
 		t.Errorf("response = %+v, want no identity, no phase and no times", got)
 	}
 	if calls := w.server.CountCalls(syncv1connect.SubscriptionServiceGetSubscriptionProcedure); calls != 0 {
@@ -58,7 +59,7 @@ func TestGetSubscription_ReportsNoSubscriptionForANewAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if want := (api.GetSubscriptionResponse{HasIdentity: true, Phase: api.PhaseNone}); got != want {
+	if want := (api.GetSubscriptionResponse{HasIdentity: true, Phase: api.PhaseNone}); !reflect.DeepEqual(got, want) {
 		t.Errorf("response = %+v, want %+v", got, want)
 	}
 }
@@ -78,7 +79,7 @@ func TestGetSubscription_ReportsTheActivePhaseWithTheTimesAsRFC3339(t *testing.T
 		WritesEndAt: rfc3339(periodEnd.Add(7 * 24 * time.Hour)), DeleteAt: rfc3339(periodEnd.Add(60 * 24 * time.Hour)),
 		Plan: "prod_basic", QuotaBytes: 10 << 30,
 	}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("response = %+v, want %+v", got, want)
 	}
 }

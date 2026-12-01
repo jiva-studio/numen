@@ -38,12 +38,21 @@ const { session, payment, offers, summary, accountData, start } = useSubscriptio
   refreshMs: props.refreshMs,
 })
 const { problem, plansProblem } = session
-const { change, manage, openPage } = session.actions
+const { change, manage, unlink, openPage } = session.actions
 const { status } = session.account
 const { waiting, starting, startPurchase, cancel } = payment
-const { buyOffers, canLinkKey, changeOffers, currentOffer, canManage, saving } = offers
+const {
+  buyOffers,
+  canLinkKey,
+  changeOffers,
+  currentOffer,
+  canManage,
+  canUnlink,
+  canChange,
+  saving,
+} = offers
 const { view, planLine, usage, usedPercent, isFull, validity } = summary
-const { phase } = session.account
+const { role } = session.account
 const { typed: typedKey, problem: keyProblem, isLinking, submit: submitKey } = session.key
 
 const legal = computed(() => props.legal ?? [])
@@ -91,6 +100,10 @@ function onCancelSwitch(): void {
 
 function onLinkKey(): void {
   submitKey().catch(onFailure)
+}
+
+function onUnlink(): void {
+  unlink().catch(onFailure)
 }
 
 function onManage(): void {
@@ -150,10 +163,12 @@ function onFailure(failure: unknown): void {
           <Settings :size="14" aria-hidden="true" />
         </CardAction>
         <AccountMenu
-          v-if="canChangeAccount || canManage || changeOffers.length > 0 || legal.length > 0"
+          v-if="canChangeAccount || canManage || canUnlink || canChange || legal.length > 0"
           :has-account-actions="canChangeAccount"
           :can-manage="canManage"
-          :can-change="changeOffers.length > 0"
+          :can-change="canChange"
+          :can-unlink="canUnlink"
+          @unlink="onUnlink"
           :legal="legal"
           :is-exporting="accountData?.state.isExporting.value === true"
           @change-plan="isChoosingChange = true"
@@ -177,6 +192,9 @@ function onFailure(failure: unknown): void {
         :text="view.text"
       />
       <p v-else-if="view.text !== ''" class="subscription__text">{{ view.text }}</p>
+      <p v-if="status === 'ready' && role === 'member'" class="subscription__text">
+        {{ words.paidByBuyer }}
+      </p>
       <div v-if="planLine !== ''" class="subscription__row">
         <div class="subscription__label">
           <span class="subscription__name">{{ words.planRow }}</span>
@@ -267,12 +285,12 @@ function onFailure(failure: unknown): void {
     </p>
     <DeleteCloudDataDialog
       v-if="isConfirmingDelete"
-      :has-subscription="phase === 'active'"
+      :role="role"
       @confirm="onConfirmDelete"
       @cancel="onCancelDelete"
     />
     <ChangePlanDialog
-      v-if="isChoosingChange"
+      v-if="isChoosingChange && canChange"
       :offers="changeOffers"
       :saving="saving"
       :current-id="currentOffer?.id ?? ''"
@@ -280,7 +298,7 @@ function onFailure(failure: unknown): void {
       @cancel="isChoosingChange = false"
     />
     <SwitchPlanDialog
-      v-if="pendingOffer"
+      v-if="pendingOffer && canChange"
       :offer="pendingOffer"
       :current-line="currentLine"
       @confirm="onConfirmSwitch"

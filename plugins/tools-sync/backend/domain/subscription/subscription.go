@@ -20,10 +20,36 @@ const (
 	PhaseDeleted
 )
 
+// Role is what the account is to the subscription: its purchaser or a member it was given to.
+type Role int
+
+const (
+	// RoleNone is a role the server did not send or this version does not know.
+	RoleNone Role = iota
+	// RoleOwner is the account that purchased the subscription.
+	RoleOwner
+	// RoleMember is an account the subscription was linked to.
+	RoleMember
+)
+
+// Action is an operation on the subscription that the server allows the account.
+type Action int
+
+const (
+	// ActionChangePlan moves the subscription to another plan.
+	ActionChangePlan Action = iota + 1
+	// ActionOpenBillingPortal opens the page where the subscription is managed.
+	ActionOpenBillingPortal
+	// ActionUnlink releases the subscription the account was given.
+	ActionUnlink
+)
+
 // State is the subscription with its times. A time the server did not send is the zero time. PlanID is empty while
 // the phase is none, and UsedBytes may be above QuotaBytes. IsTrial is true while a trial runs that no payment has followed; PeriodEnd is then the
-// end of the trial.
+// end of the trial. Role is RoleNone and Actions is empty when the server sent none; the server alone decides what an account may do.
 type State struct {
+	Role       Role
+	Actions    []Action
 	Phase      Phase
 	PeriodEnd  time.Time
 	WritesEnd  time.Time

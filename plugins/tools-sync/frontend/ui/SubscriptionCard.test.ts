@@ -39,6 +39,8 @@ const createResponse = (patch: Partial<SubscriptionResponse> = {}): Subscription
 
 const ACTIVE_ON_PLUS = createResponse({
   phase: 'active',
+  role: 'owner',
+  actions: ['changePlan', 'openBillingPortal'],
   periodEndAt: '2026-12-23T12:00:00Z',
   plan: 'plus',
   quotaBytes: 100 * GIB,
@@ -54,6 +56,9 @@ const createClient = (answer: () => Promise<SubscriptionResponse>) => ({
   createCheckout: vi.fn<SubscriptionClient['createCheckout']>(() => Promise.resolve(CHECKOUT_URL)),
   linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
     Promise.resolve({ subscription: ACTIVE_ON_PLUS }),
+  ),
+  unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
+    Promise.resolve(createResponse()),
   ),
   createPortalSession: vi.fn<SubscriptionClient['createPortalSession']>(() =>
     Promise.resolve(PORTAL_URL),
@@ -557,6 +562,56 @@ describe('SubscriptionCard', () => {
     await choosePlan(wrapper, '100 GB')
 
     expect(findSwitchDialog()).toBeNull()
+  })
+
+  it('unlinks a member’s key and renders the entitlement returned by the server', async () => {
+    const { wrapper, client, openExternal } = await render({
+      ...ACTIVE_ON_PLUS,
+      role: 'member',
+      actions: ['unlink'],
+    })
+    expect(wrapper.text()).toContain('Paid by the buyer of the key')
+    await toggleMenu(wrapper)
+    expect(findMenuItem('Manage subscription')).toBeUndefined()
+    expect(findMenuItem('Change plan')).toBeUndefined()
+    findMenuItem('Unlink key')?.click()
+    await flushPromises()
+    expect(client.unlinkSubscription).toHaveBeenCalledOnce()
+    expect(wrapper.find('#subscription-key').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Paid by the buyer of the key')
+    expect(openExternal).not.toHaveBeenCalled()
+  })
+
+  it('keeps the entitlement and reports the error if unlink fails', async () => {
+    const { wrapper, client } = await render({
+      ...ACTIVE_ON_PLUS,
+      role: 'member',
+      actions: ['unlink'],
+    })
+    client.unlinkSubscription.mockRejectedValueOnce(new ReportedError('Could not unlink the key'))
+    await toggleMenu(wrapper)
+    findMenuItem('Unlink key')?.click()
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Could not unlink the key')
+    expect(await hasMenuItem(wrapper, 'Unlink key')).toBe(true)
+  })
+
+  it('shows no subscription actions when an older server omits them', async () => {
+    const { wrapper } = await render({ ...ACTIVE_ON_PLUS, actions: undefined })
+    expect(wrapper.find('button[aria-label="More actions"]').exists()).toBe(false)
+  })
+
+  it('uses the supplied actions even when the role or phase changes', async () => {
+    const { wrapper } = await render({
+      ...ACTIVE_ON_PLUS,
+      phase: 'grace',
+      role: 'member',
+      actions: ['changePlan', 'openBillingPortal'],
+    })
+    await toggleMenu(wrapper)
+    expect(findMenuItem('Change plan')).toBeDefined()
+    expect(findMenuItem('Manage subscription')).toBeDefined()
+    expect(findMenuItem('Unlink key')).toBeUndefined()
   })
 
   it('offers one Manage subscription and no plan to choose while the subscription is active', async () => {

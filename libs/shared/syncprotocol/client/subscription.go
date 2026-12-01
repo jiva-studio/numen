@@ -40,6 +40,8 @@ func readSubscription(message *syncv1.GetSubscriptionResponse) (syncprotocol.Sub
 	}
 	return syncprotocol.Subscription{
 		Phase:      message.GetPhase(),
+		Role:       message.GetRole(),
+		Actions:    message.GetActions(),
 		PeriodEnd:  readUnixTime(message.GetPeriodEndAt()),
 		WritesEnd:  readUnixTime(message.GetWritesEndAt()),
 		DeleteAt:   readUnixTime(message.GetDeleteAt()),
@@ -120,6 +122,15 @@ func (c *SubscriptionClient) LinkSubscription(ctx context.Context, licenseKey st
 	response, err := c.rpc.LinkSubscription(ctx, connect.NewRequest(&syncv1.LinkSubscriptionRequest{LicenseKey: licenseKey}))
 	if err != nil {
 		return syncprotocol.Subscription{}, syncprotocol.ReadLinkError(err)
+	}
+	return readSubscription(response.Msg.GetSubscription())
+}
+
+// UnlinkSubscription releases the member grant and reads the account's resulting subscription.
+func (c *SubscriptionClient) UnlinkSubscription(ctx context.Context) (syncprotocol.Subscription, error) {
+	response, err := c.rpc.UnlinkSubscription(ctx, connect.NewRequest(&syncv1.UnlinkSubscriptionRequest{}))
+	if err != nil {
+		return syncprotocol.Subscription{}, syncprotocol.ReadSubscriptionError(err)
 	}
 	return readSubscription(response.Msg.GetSubscription())
 }

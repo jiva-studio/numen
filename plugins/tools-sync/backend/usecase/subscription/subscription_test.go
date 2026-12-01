@@ -33,6 +33,10 @@ func (s server) LinkSubscription(context.Context, string) (syncprotocol.Subscrip
 	return s.state, s.err
 }
 
+func (s server) UnlinkSubscription(context.Context) (syncprotocol.Subscription, error) {
+	return s.state, s.err
+}
+
 func (s server) ChangePlan(context.Context, string) (syncprotocol.Subscription, error) {
 	return s.state, s.err
 }
@@ -229,5 +233,70 @@ func TestLinkSubscription_ReturnsTheWaitOfTheLimit(t *testing.T) {
 	limited, ok := errors.AsType[domain.KeyRateLimitedError](err)
 	if !ok || limited.RetryAfter != 90*time.Second {
 		t.Errorf("error = %v, want KeyRateLimitedError after 90 seconds", err)
+	}
+}
+
+func TestReadSubscription_ReturnsTheRoleAndTheActionsTheServerSent(t *testing.T) {
+	for name, one := range map[string]struct {
+		role        syncv1.SubscriptionRole
+		actions     []syncv1.SubscriptionAction
+		wantRole    domain.Role
+		wantActions []domain.Action
+	}{
+		"owner": {
+			role:        syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER,
+			actions:     []syncv1.SubscriptionAction{syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_CHANGE_PLAN, syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL},
+			wantRole:    domain.RoleOwner,
+			wantActions: []domain.Action{domain.ActionChangePlan, domain.ActionOpenBillingPortal},
+		},
+		"member": {
+			role:        syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_MEMBER,
+			actions:     []syncv1.SubscriptionAction{syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNLINK},
+			wantRole:    domain.RoleMember,
+			wantActions: []domain.Action{domain.ActionUnlink},
+		},
+		"nothing sent":       {role: syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED, actions: nil, wantRole: domain.RoleNone, wantActions: nil},
+		"unknown role":       {role: syncv1.SubscriptionRole(99), actions: nil, wantRole: domain.RoleNone, wantActions: nil},
+		"unspecified action": {role: syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER, actions: []syncv1.SubscriptionAction{syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNSPECIFIED}, wantRole: domain.RoleOwner, wantActions: nil},
+		"unknown action kept out": {
+			role:        syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER,
+			actions:     []syncv1.SubscriptionAction{syncv1.SubscriptionAction(99), syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_CHANGE_PLAN},
+			wantRole:    domain.RoleOwner,
+			wantActions: []domain.Action{domain.ActionChangePlan},
+		},
+	} {
+		state := syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Role: one.role, Actions: one.actions}
+
+		got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context())
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+
+		if got.Role != one.wantRole || !slices.Equal(got.Actions, one.wantActions) {
+			t.Errorf("%s: role %v and actions %v, want %v and %v", name, got.Role, got.Actions, one.wantRole, one.wantActions)
+		}
+	}
+}
+
+func TestUnlinkSubscription_ReturnsTheSubscriptionOfTheAccountAfterTheRelease(t *testing.T) {
+	state := syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, Role: syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED}
+
+	got, err := subscription.NewUnlinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Phase != domain.PhaseNone || got.Role != domain.RoleNone || len(got.Actions) != 0 {
+		t.Errorf("state = %+v, want none with no role and no actions", got)
+	}
+}
+
+func TestUnlinkSubscription_ReturnsServerErrorsUnchanged(t *testing.T) {
+	want := syncprotocol.ErrUnreachable
+
+	_, err := subscription.NewUnlinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: want})}).Execute(t.Context())
+
+	if !errors.Is(err, want) {
+		t.Errorf("error = %v, want %v", err, want)
 	}
 }

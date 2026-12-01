@@ -58,6 +58,7 @@ function createClient(
     changePlan: vi.fn(),
     createCheckout,
     linkSubscription: vi.fn(),
+    unlinkSubscription: vi.fn(),
     createPortalSession: vi.fn(),
   }
 }

@@ -3,6 +3,7 @@ package service_test
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
@@ -150,7 +151,7 @@ func TestGetSubscription_ReportsNoSubscriptionAfterCloudDataDeletion(t *testing.
 	after, err := backend.GetSubscription(t.Context(), request)
 
 	want := api.GetSubscriptionResponse{HasIdentity: true, Phase: api.PhaseNone}
-	if err != nil || after != want {
+	if err != nil || !reflect.DeepEqual(after, want) {
 		t.Errorf("subscription after deletion = %+v, %v, want %+v", after, err, want)
 	}
 }

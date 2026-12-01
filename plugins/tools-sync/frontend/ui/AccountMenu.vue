@@ -5,23 +5,33 @@
  * an item emits it; nothing is done here.
  */
 import { computed, ref, useTemplateRef } from 'vue'
-import { ArrowLeftRight, Download, Ellipsis, FileText, Trash2, WalletCards } from '@lucide/vue'
+import {
+  ArrowLeftRight,
+  Download,
+  Ellipsis,
+  FileText,
+  Unlink,
+  Trash2,
+  WalletCards,
+} from '@lucide/vue'
 import { CardAction, Menu, measureRect, type MenuItem, type Position } from '@numen/ui'
 import type { LegalDocument } from '@numen/plugin-sdk'
 import { WORDS as words } from '../words'
 import { DANGER_ITEM, getLegalItems } from './planItems'
 
-/* --------------------------------- Props ---------------------------------- */
+/* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
   isExporting?: boolean
   hasAccountActions?: boolean
   canManage?: boolean
+  canUnlink?: boolean
   canChange?: boolean
   legal: readonly LegalDocument[]
 }>()
 const emit = defineEmits<{
   (event: 'change-plan'): void
   (event: 'manage'): void
+  (event: 'unlink'): void
   (event: 'open-legal', document: LegalDocument): void
   (event: 'export'): void
   (event: 'delete'): void
@@ -36,6 +46,7 @@ const getTrigger = (): HTMLElement | null => {
 
 const planActions = computed<readonly MenuItem[]>(() => [
   ...(props.canChange === true ? [{ id: 'change', text: words.changePlan, group: 'plan' }] : []),
+  ...(props.canUnlink === true ? [{ id: 'unlink', text: words.unlinkKey, group: 'plan' }] : []),
   ...(props.canManage === true
     ? [{ id: 'manage', text: words.manageSubscription, group: 'plan' }]
     : []),
@@ -79,6 +90,7 @@ function onChoose(id: string): void {
   onClose()
   const legalDocument = props.legal.find((one) => `legal:${one.id}` === id)
   if (id === 'change') emit('change-plan')
+  else if (id === 'unlink') emit('unlink')
   else if (id === 'manage') emit('manage')
   else if (legalDocument !== undefined) emit('open-legal', legalDocument)
   else if (id === 'export') emit('export')
@@ -112,6 +124,7 @@ function onChoose(id: string): void {
   >
     <template #icon="{ id }">
       <ArrowLeftRight v-if="id === 'change'" :size="14" aria-hidden="true" />
+      <Unlink v-else-if="id === 'unlink'" :size="14" aria-hidden="true" />
       <WalletCards v-else-if="id === 'manage'" :size="14" aria-hidden="true" />
       <FileText v-else-if="id.startsWith('legal:')" :size="14" aria-hidden="true" />
       <Download v-else-if="id === 'export'" :size="14" aria-hidden="true" />
