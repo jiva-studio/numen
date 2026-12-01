@@ -29,11 +29,11 @@ const emit = defineEmits<{
 const pickedRemote = ref(props.remoteId ?? '')
 const pickedVault = ref('')
 const remoteId = computed({
-  get: () =>
-    getChoice(
-      pickedRemote.value,
-      props.cloudVaults.map((one) => one.remoteId),
-    ),
+  get: () => {
+    const offered = props.cloudVaults.map((one) => one.remoteId)
+    if (props.remoteId && !offered.includes(pickedRemote.value)) return ''
+    return getChoice(pickedRemote.value, offered)
+  },
   set: (next: string) => (pickedRemote.value = next),
 })
 const vaultId = computed({
