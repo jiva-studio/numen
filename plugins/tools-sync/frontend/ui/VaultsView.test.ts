@@ -324,3 +324,40 @@ describe('VaultsView', () => {
     expect(row.findAll('.vault-row__label .skeleton')).toHaveLength(2)
   })
 })
+
+describe('VaultsView cloud row menu', () => {
+  const openMenu = async (name: string) => {
+    await wrapperButton(`Actions for ${name}`)
+  }
+  const wrapperButton = async (label: string) => {
+    const found = [...document.body.querySelectorAll('button')].find(
+      (one) => (one.getAttribute('aria-label') ?? one.textContent.trim()) === label,
+    )
+    found?.click()
+    await flushPromises()
+  }
+
+  it('offers Sync to this device next to Delete cloud copy and hands the cloud vault over', async () => {
+    const getVault = vi.fn<(remoteId: string) => void>()
+    const client = createClient({ vaults: [] })
+    const wrapper = mount(VaultsView, {
+      attachTo: document.body,
+      props: { client, now: () => NOW, getVault },
+    })
+    await flushPromises()
+
+    await openMenu('Work')
+    const items = [...document.body.querySelectorAll('[role="menuitem"]')].map((one) =>
+      one.textContent.trim(),
+    )
+    expect(items).toStrictEqual(['Sync to this device', 'Delete cloud copy'])
+
+    await wrapperButton('Sync to this device')
+
+    expect(getVault).toHaveBeenCalledExactlyOnceWith('aa11')
+    expect(client.connectVault).not.toHaveBeenCalled()
+    expect(client.deleteCloudVault).not.toHaveBeenCalled()
+    wrapper.unmount()
+    document.body.innerHTML = ''
+  })
+})

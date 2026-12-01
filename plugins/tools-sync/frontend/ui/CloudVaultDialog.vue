@@ -15,6 +15,7 @@ const props = defineProps<{
   freeVaults: readonly Vault[]
   question: string
   problem?: string
+  remoteId?: string
 }>()
 
 const emit = defineEmits<{
@@ -25,7 +26,7 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const pickedRemote = ref('')
+const pickedRemote = ref(props.remoteId ?? '')
 const pickedVault = ref('')
 const remoteId = computed({
   get: () =>

@@ -7,7 +7,7 @@ import { computed, onMounted, onUnmounted } from 'vue'
 import { Cloud, TriangleAlert } from '@lucide/vue'
 import { Button, getCurrentDate, IslandCard, type MenuItem } from '@numen/ui'
 import type { VaultsClient } from '../api/vaults'
-import { getErrorMessage, useVaults } from '../model/vaults'
+import { getErrorMessage, useVaults, type VaultRow } from '../model/vaults'
 import { WORDS as words } from '../words'
 import DeleteCloudCopyDialog from './DeleteCloudCopyDialog.vue'
 import EndSyncDialog from './EndSyncDialog.vue'
@@ -21,6 +21,7 @@ import './settings.css'
 const props = defineProps<{
   client?: VaultsClient
   now?: () => Date
+  getVault?: (remoteId: string) => void
 }>()
 
 /* --------------------------------- State ---------------------------------- */
@@ -41,9 +42,10 @@ const {
   confirmDelete,
 } = model.actions
 const STOP_ITEMS: readonly MenuItem[] = [{ id: 'stop', text: words.stopSyncing, group: 'danger' }]
-const DELETE_ITEMS: readonly MenuItem[] = [
-  { id: 'delete', text: words.deleteCloudItem, group: 'danger' },
-]
+const DELETE_ITEM: MenuItem = { id: 'delete', text: words.deleteCloudItem, group: 'danger' }
+const SYNC_ITEM: MenuItem = { id: 'sync', text: words.syncToDevice }
+const CLOUD_ITEMS: readonly MenuItem[] =
+  props.getVault === undefined ? [DELETE_ITEM] : [SYNC_ITEM, DELETE_ITEM]
 const hasProblem = computed(() => error.value !== '' && status.value !== 'error')
 
 /* --------------------------------- Hooks ---------------------------------- */
@@ -60,6 +62,11 @@ onUnmounted(() => {
 /* -------------------------------- Handlers -------------------------------- */
 function onResolve(vaultId: string, choice: 'remove' | 'keep'): void {
   resolveDeletions(vaultId, choice).catch(report)
+}
+
+function onChooseCloud(row: VaultRow, itemId: string): void {
+  if (itemId === 'sync') props.getVault?.(row.remoteId)
+  else askDelete(row)
 }
 
 function onConfirmStop(deleteCloudCopy: boolean): void {
@@ -135,8 +142,8 @@ function report(failure: unknown): void {
             <RowMenu
               v-else
               :label="words.rowActions(row.name)"
-              :items="DELETE_ITEMS"
-              @choose="askDelete(row)"
+              :items="CLOUD_ITEMS"
+              @choose="onChooseCloud(row, $event)"
             />
           </template>
         </VaultRow>

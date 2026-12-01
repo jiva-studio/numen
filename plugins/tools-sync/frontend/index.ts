@@ -27,7 +27,7 @@ import GetVaultDialog from './ui/GetVaultDialog.vue'
 import ShareInvitationDialog from './ui/ShareInvitationDialog.vue'
 import SyncChoiceDialog from './ui/SyncChoiceDialog.vue'
 import { createSyncView } from './ui/syncStatusView'
-import VaultsView from './ui/VaultsView.vue'
+import { createVaultsView } from './ui/vaultsView'
 import { WORDS as words } from './words'
 import './styles.css'
 
@@ -177,7 +177,7 @@ const registerSync = (
 export const activate = (plugin: PluginContext, host: HostServices): void => {
   const state = createSyncState(vaultsClient)
   plugin.register.slotView({ id: SYNC_VIEW, component: createSyncView(state) })
-  plugin.register.settingsView({ id: VAULTS_VIEW, component: VaultsView })
+  plugin.register.settingsView({ id: VAULTS_VIEW, component: createVaultsView(host) })
   plugin.register.settingsView({ id: SHARES_VIEW, component: createSharesPage() })
   plugin.register.settingsView({
     id: SUBSCRIPTION_VIEW,
