@@ -20,7 +20,7 @@ const (
 	keyConflicts              = "conflicts"
 	keyUnverified             = "unverified-changes"
 	keyCaseClash              = "case-clash"
-	keyUploadReservationsFull = "upload-reservations-full"
+	keyUploadReservationsFull = "unfinished-uploads"
 	keyStorageFull            = "storage-full"
 	keyWentBack               = "restore-went-back"
 	keyEpochUntrusted         = "restore-epoch-untrusted"

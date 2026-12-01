@@ -11,7 +11,7 @@ import (
 func TestEveryHealthKeyOfAVaultIsValid(t *testing.T) {
 	const ulid = "01M7WEFFR86SKR8EG3SV5HF4XS"
 	prefixes := []string{
-		keyConflicts, keyUnverified, keyCaseClash, keyStorageFull, keyWentBack, keyEpochUntrusted, keyDiverged,
+		keyConflicts, keyUnverified, keyCaseClash, keyStorageFull, keyUploadReservationsFull, keyWentBack, keyEpochUntrusted, keyDiverged,
 		keySharedConflicts, keyShareEnded, keySharedUnverified,
 	}
 	for _, prefix := range prefixes {
