@@ -458,7 +458,9 @@ type Plan struct {
 	// currency is the ISO 4217 code, such as USD.
 	Currency string `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
 	// period is how often the plan bills; price_cents is the price of one period. A size is sold once per period.
-	Period        BillingPeriod `protobuf:"varint,6,opt,name=period,proto3,enum=numen.sync.v1.BillingPeriod" json:"period,omitempty"`
+	Period BillingPeriod `protobuf:"varint,6,opt,name=period,proto3,enum=numen.sync.v1.BillingPeriod" json:"period,omitempty"`
+	// is_charged_now indicates whether choosing this offer incurs an immediate charge. Omit it when the timing is unknown.
+	IsChargedNow  *bool `protobuf:"varint,7,opt,name=is_charged_now,json=isChargedNow,proto3,oneof" json:"is_charged_now,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -533,6 +535,13 @@ func (x *Plan) GetPeriod() BillingPeriod {
 		return x.Period
 	}
 	return BillingPeriod_BILLING_PERIOD_UNSPECIFIED
+}
+
+func (x *Plan) GetIsChargedNow() bool {
+	if x != nil && x.IsChargedNow != nil {
+		return *x.IsChargedNow
+	}
+	return false
 }
 
 type ListPlansRequest struct {
@@ -1435,7 +1444,7 @@ const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"\x04role\x18\n" +
 	" \x01(\x0e2\x1f.numen.sync.v1.SubscriptionRoleR\x04role\x12;\n" +
 	"\aactions\x18\v \x03(\x0e2!.numen.sync.v1.SubscriptionActionR\aactionsJ\x04\b\t\x10\n" +
-	"R\rlinked_by_key\"\xbe\x01\n" +
+	"R\rlinked_by_key\"\xfc\x01\n" +
 	"\x04Plan\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vquota_bytes\x18\x02 \x01(\x04R\n" +
@@ -1444,7 +1453,9 @@ const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"\vprice_cents\x18\x04 \x01(\x04R\n" +
 	"priceCents\x12\x1a\n" +
 	"\bcurrency\x18\x05 \x01(\tR\bcurrency\x124\n" +
-	"\x06period\x18\x06 \x01(\x0e2\x1c.numen.sync.v1.BillingPeriodR\x06period\"\x12\n" +
+	"\x06period\x18\x06 \x01(\x0e2\x1c.numen.sync.v1.BillingPeriodR\x06period\x12)\n" +
+	"\x0eis_charged_now\x18\a \x01(\bH\x00R\fisChargedNow\x88\x01\x01B\x11\n" +
+	"\x0f_is_charged_now\"\x12\n" +
 	"\x10ListPlansRequest\">\n" +
 	"\x11ListPlansResponse\x12)\n" +
 	"\x05plans\x18\x01 \x03(\v2\x13.numen.sync.v1.PlanR\x05plans\"+\n" +
@@ -1614,6 +1625,7 @@ func file_numen_sync_v1_subscription_proto_init() {
 	if File_numen_sync_v1_subscription_proto != nil {
 		return
 	}
+	file_numen_sync_v1_subscription_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

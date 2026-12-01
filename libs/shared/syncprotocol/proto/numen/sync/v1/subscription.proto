@@ -115,6 +115,8 @@ message Plan {
   string currency = 5;
   // period is how often the plan bills; price_cents is the price of one period. A size is sold once per period.
   BillingPeriod period = 6;
+  // is_charged_now indicates whether choosing this offer incurs an immediate charge. Omit it when the timing is unknown.
+  optional bool is_charged_now = 7;
 }
 
 message ListPlansRequest {}
