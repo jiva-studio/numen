@@ -44,6 +44,7 @@ func (u *HashFile) Execute(ctx context.Context, v domain.Vault, path string) (_ 
 	}
 	stat.Hash = hash
 	stat.Version = version
+	u.known.put(knownKey{vault: v.ID, path: path, size: stat.Size, mtime: stat.ModTime.UnixNano()}, hash)
 	return stat, nil
 }
 
@@ -95,12 +96,5 @@ func (u *HashFile) ExecuteKnown(ctx context.Context, v domain.Vault, path string
 		stat.Hash, stat.Version = hash, u.versions.GetVersion(v)
 		return stat, nil
 	}
-	hashed, err := u.Execute(ctx, v, path)
-	if err != nil {
-		return domain.FileStat{}, err
-	}
-	if hashed.Size == stat.Size && hashed.ModTime.Equal(stat.ModTime) {
-		u.known.put(key, hashed.Hash)
-	}
-	return hashed, nil
+	return u.Execute(ctx, v, path)
 }

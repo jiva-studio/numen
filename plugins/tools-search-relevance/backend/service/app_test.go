@@ -437,3 +437,17 @@ func TestACallOfTheSettingsViewKeepsTheProcess(t *testing.T) {
 		t.Errorf("releases = %d, want none", releases)
 	}
 }
+
+func TestNewAppReadsReleaserFromEnvironment(t *testing.T) {
+	processes := processtest.NewHost(t)
+	for key, value := range processes.GetLaunchVars() {
+		t.Setenv(key, value)
+	}
+	app := service.NewApp()
+	if err := app.HandleEvent(t.Context(), "onVaultOpened:physics"); err != nil {
+		t.Fatal(err)
+	}
+	if releases := processes.CountReleases(); releases != 1 {
+		t.Errorf("releases = %d, want 1", releases)
+	}
+}

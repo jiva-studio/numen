@@ -253,6 +253,7 @@ type Upload struct {
 // UploadEntry is an upload of a big file that is not finished, kept between runs. Its key is sealed and its hash
 // state is the state of the hash of ciphertext only.
 type UploadEntry struct {
+	Version         int    `json:"version,omitempty"`
 	FileID          []byte `json:"fileId"`
 	Path            string `json:"path"`
 	PlainSize       int64  `json:"plainSize"`
