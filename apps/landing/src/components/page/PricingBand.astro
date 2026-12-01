@@ -1,6 +1,5 @@
 ---
 /** The Numen Sync plans, which differ only in storage, and what every plan includes. */
-import LucideIcon from './LucideIcon.astro'
 import { DOCS } from './site'
 
 const PLANS = [
@@ -40,11 +39,11 @@ const PLANS = [
 ]
 
 const INCLUDED = [
-  { icon: 'lock', title: 'End-to-end encrypted', text: 'Unlimited devices, and the server never sees your files.' },
-  { icon: 'zap', title: 'Changes in seconds', text: 'An edit on one device appears on the others in seconds.' },
-  { icon: 'merge', title: 'No lost edits', text: 'Edit the same note on two devices; both changes are kept.' },
-  { icon: 'share-2', title: 'Share a folder', text: 'Give someone read-only access. Reading is free for them.' },
-  { icon: 'qr-code', title: 'Add a device by QR', text: 'Scan a code to bring a new device in, revoke it any time.' },
+  { title: 'End-to-end encrypted', text: 'Unlimited devices, and the server never sees your files.' },
+  { title: 'Changes in seconds', text: 'An edit on one device appears on the others in seconds.' },
+  { title: 'No lost edits', text: 'Edit the same note on two devices; both changes are kept.' },
+  { title: 'Share a folder', text: 'Give someone read-only access. Reading is free for them.' },
+  { title: 'Add a device by QR', text: 'Scan a code to bring a new device in, revoke it any time.' },
 ]
 ---
 
@@ -113,7 +112,6 @@ const INCLUDED = [
           {
             INCLUDED.map((item) => (
               <li>
-                <LucideIcon name={item.icon} />
                 <h3>{item.title}</h3>
                 <p>{item.text}</p>
               </li>
