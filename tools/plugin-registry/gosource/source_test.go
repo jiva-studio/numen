@@ -1,6 +1,8 @@
 package main
 
 import (
+	"go/ast"
+	"go/token"
 	"reflect"
 	"testing"
 )
@@ -171,5 +173,145 @@ func TestReadSourceReadsAFileWithSyntaxErrorsAsFarAsItParses(t *testing.T) {
 	facts := readSource("feed.go", []byte(src))
 	if want := []call{{Name: "http.Get", Target: "https://dl.numen.md"}}; !reflect.DeepEqual(facts.Calls, want) {
 		t.Fatalf("calls = %v, want %v", facts.Calls, want)
+	}
+}
+
+func TestReadSourceUnparseableFile(t *testing.T) {
+	facts := readSource("broken.go", []byte("!!!"))
+	if facts.Tests != 0 || len(facts.Calls) != 0 || len(facts.URLs) != 0 || len(facts.Addresses) != 0 {
+		t.Fatalf("facts = %+v, want empty", facts)
+	}
+}
+
+func TestReadSourceNonClientHTTPCall(t *testing.T) {
+	src := `package feed
+
+import "net/http"
+
+func serve() { _ = http.ListenAndServe(":8080", nil) }
+`
+	facts := readSource("feed.go", []byte(src))
+	if len(facts.Calls) != 0 {
+		t.Fatalf("calls = %v, want none", facts.Calls)
+	}
+}
+
+func TestReadSourceDotImportReference(t *testing.T) {
+	src := `package feed
+
+import . "net/http"
+
+var client = DefaultClient
+`
+	facts := readSource("feed.go", []byte(src))
+	want := []call{{Name: "http.Client"}}
+	if !reflect.DeepEqual(facts.Calls, want) {
+		t.Fatalf("calls = %v, want %v", facts.Calls, want)
+	}
+}
+
+func TestReadSourceSkipsImportSpecLiterals(t *testing.T) {
+	src := `package feed
+
+import _ "http://example.com/pkg"
+import _ "example.com:8080"
+`
+	facts := readSource("feed.go", []byte(src))
+	if len(facts.URLs) != 0 || len(facts.Addresses) != 0 {
+		t.Fatalf("urls = %v, addresses = %v, want none", facts.URLs, facts.Addresses)
+	}
+}
+
+func TestReadSourceTestSignatures(t *testing.T) {
+	src := `package notes
+
+import (
+	"testing"
+	fake "example.com/fake/testing"
+)
+
+var helperVar = 1
+
+func Test(*testing.T) {}
+func TestUnnamed(*testing.T) {}
+func TestGeneric[T any](t *testing.T) {}
+func TestWithResult(t *testing.T) int { return 0 }
+func TestNoParams() {}
+func TestTwoParams(t *testing.T, extra int) {}
+func TestGroupedParams(a, b *testing.T) {}
+func TestNonPointer(t testing.T) {}
+func TestFakeTesting(t *fake.T) {}
+func NotAFuzz(f *testing.F) {}
+`
+	if got := readSource("notes_test.go", []byte(src)).Tests; got != 2 {
+		t.Fatalf("tests = %d, want 2", got)
+	}
+}
+
+func TestReadSourceTargetAfterNonLiteralArg(t *testing.T) {
+	src := `package feed
+
+import "net/http"
+
+func fetch(ctx any) {
+	_, _ = http.NewRequestWithContext(ctx, "GET", "https://dl.numen.md/items", nil)
+}
+`
+	facts := readSource("feed.go", []byte(src))
+	want := []call{{Name: "http.NewRequest", Target: "https://dl.numen.md/items"}}
+	if !reflect.DeepEqual(facts.Calls, want) {
+		t.Fatalf("calls = %v, want %v", facts.Calls, want)
+	}
+}
+
+func TestReadImportsSkipsMalformedPath(t *testing.T) {
+	file := &ast.File{
+		Imports: []*ast.ImportSpec{
+			{Path: &ast.BasicLit{Kind: token.STRING, Value: "unquoted"}},
+			{Path: &ast.BasicLit{Kind: token.STRING, Value: `"net/http"`}},
+		},
+	}
+	in := readImports(file)
+	if len(in.named) != 1 || in.named["http"] != "net/http" {
+		t.Fatalf("named = %v, want only http", in.named)
+	}
+}
+
+func TestReadQualifiedNameUnknownPkg(t *testing.T) {
+	in := imports{named: map[string]string{"http": "net/http"}}
+	expr := &ast.SelectorExpr{X: ast.NewIdent("cache"), Sel: ast.NewIdent("Get")}
+	paths, name := in.readQualifiedName(expr)
+	if paths != nil || name != "" {
+		t.Fatalf("got (%v, %q), want (nil, \"\")", paths, name)
+	}
+}
+
+func TestReadStringRejectsNonStringAndBadQuote(t *testing.T) {
+	if val, ok := readString(&ast.BasicLit{Kind: token.CHAR, Value: "'a'"}); ok || val != "" {
+		t.Fatalf("char literal: got (%q, %v), want (\"\", false)", val, ok)
+	}
+	if val, ok := readString(&ast.BasicLit{Kind: token.STRING, Value: "unquoted"}); ok || val != "" {
+		t.Fatalf("bad string: got (%q, %v), want (\"\", false)", val, ok)
+	}
+}
+
+func TestIsAddressBoundaries(t *testing.T) {
+	cases := []struct {
+		input string
+		want  bool
+	}{
+		{input: ":8080", want: false},
+		{input: "no-port", want: false},
+		{input: "host:8080:extra", want: false},
+		{input: "example.com:9", want: true},
+		{input: "example.com:a", want: false},
+		{input: "example.com:32768", want: true},
+		{input: "example.com:65535", want: true},
+		{input: "example.com:65536", want: false},
+	}
+	for _, tc := range cases {
+		if got := isAddress(tc.input); got != tc.want {
+			t.Errorf("isAddress(%q) = %v, want %v", tc.input, got, tc.want)
+		}
 	}
 }

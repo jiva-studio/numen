@@ -8,33 +8,37 @@ import { RETRY_DELAYS_MS, SETTLE_DELAY_MS, getIntervalMs } from './waits'
 const APP: AppInfo = { name: 'numen', version: '2026.9.0', build: 900, platform: 'windows' }
 const HOUR = 60 * 60 * 1000
 
+const UPDATE: NonNullable<Status['update']> = {
+  version: '2026.10.1',
+  build: 950,
+  channel: 'stable',
+  releasedAt: '2026-10-15T12:00:00Z',
+  notesUrl: 'https://github.com/jiva-studio/numen/releases/tag/v2026.10.1',
+  downloadUrl: 'https://dl.numen.md/numen-windows-setup.exe',
+}
+
 const AVAILABLE: Status = {
   state: 'available',
-  update: {
-    version: '2026.10.1',
-    build: 950,
-    channel: 'stable',
-    releasedAt: '2026-10-15T12:00:00Z',
-    notesUrl: 'https://github.com/jiva-studio/numen/releases/tag/v2026.10.1',
-    downloadUrl: 'https://dl.numen.md/numen-windows-setup.exe',
-  },
+  update: UPDATE,
 }
 
 const createFakeTimer = () => {
   const waits = new Map<number, { run: () => void; delayMs: number }>()
   let next = 1
+  const clear = vi.fn((handle: number) => {
+    waits.delete(handle)
+  })
   const timer: Timer = {
     set: (run, delayMs) => {
       const handle = next++
       waits.set(handle, { run, delayMs })
       return handle
     },
-    clear: (handle) => {
-      waits.delete(handle)
-    },
+    clear,
   }
   return {
     timer,
+    clear,
     delays: () => [...waits.values()].map((one) => one.delayMs),
     runNext: async () => {
       const [handle, wait] = [...waits.entries()][0] ?? []
@@ -50,7 +54,11 @@ const flush = async () => {
   for (let i = 0; i < 5; i++) await Promise.resolve()
 }
 
-const create = (answers: Array<Status | 'fail' | 'reject'>, hours: JsonValue | undefined = 4) => {
+const create = (
+  answers: Array<Status | 'fail' | 'reject'>,
+  initialHours: JsonValue | undefined = 4,
+) => {
+  let hours: JsonValue | undefined = initialHours
   const clock = createFakeTimer()
   const queue = [...answers]
   const check = vi.fn(async () => {
@@ -69,11 +77,15 @@ const create = (answers: Array<Status | 'fail' | 'reject'>, hours: JsonValue | u
     getIntervalHours: () => hours,
     timer: clock.timer,
   })
-  return { updates, clock, check, openExternal }
+  const setHours = (next: JsonValue | undefined) => {
+    hours = next
+  }
+  return { updates, clock, check, openExternal, setHours }
 }
 
 describe('the interval between checks', () => {
   it('is the hours of the setting', () => {
+    expect(getIntervalMs(1)).toBe(1 * HOUR)
     expect(getIntervalMs(2)).toBe(2 * HOUR)
     expect(getIntervalMs('6')).toBe(6 * HOUR)
   })
@@ -86,6 +98,17 @@ describe('the interval between checks', () => {
 })
 
 describe('starting the checks', () => {
+  it('starts in the unchecked state with no timer scheduled', () => {
+    const { updates, clock } = create([AVAILABLE])
+
+    expect(updates.status.value).toEqual({ state: 'unchecked' })
+    expect(updates.announced.value).toBeNull()
+    updates.schedule.reschedule()
+    updates.schedule.checkSoon()
+    expect(clock.delays()).toEqual([])
+    expect(clock.clear).not.toHaveBeenCalled()
+  })
+
   it('checks the running build at once and announces what it finds', async () => {
     const { updates, check } = create([AVAILABLE])
 
@@ -108,7 +131,16 @@ describe('starting the checks', () => {
   })
 
   it('announces nothing for a build that is current', async () => {
-    const { updates } = create([{ state: 'current' }])
+    const { updates } = create([{ state: 'current', update: UPDATE }])
+
+    updates.schedule.start()
+    await flush()
+
+    expect(updates.announced.value).toBeNull()
+  })
+
+  it('announces nothing when the update version is empty', async () => {
+    const { updates } = create([{ state: 'available', update: { ...UPDATE, version: '' } }])
 
     updates.schedule.start()
     await flush()
@@ -140,7 +172,9 @@ describe('a check that reaches no answer', () => {
     updates.schedule.start()
     await flush()
 
+    expect(updates.status.value).toEqual({ state: 'unchecked' })
     expect(updates.announced.value).toBeNull()
+    expect(clock.delays()).toEqual([RETRY_DELAYS_MS[0]])
     await clock.runNext()
 
     expect(updates.announced.value?.version).toBe('2026.10.1')
@@ -184,6 +218,12 @@ describe('dismissing the announcement', () => {
 
     expect(updates.announced.value?.version).toBe('2026.10.2')
   })
+  it('does not throw when dismissing with no update present', () => {
+    const { updates } = create([{ state: 'current' }])
+
+    expect(() => updates.announcement.dismiss()).not.toThrow()
+    expect(updates.announced.value).toBeNull()
+  })
 })
 
 describe('opening the pages of the update', () => {
@@ -206,19 +246,21 @@ describe('opening the pages of the update', () => {
     const { updates, openExternal } = create([{ state: 'current' }])
 
     expect(await updates.announcement.openDownload()).toEqual({ ok: true, value: null })
+    expect(await updates.announcement.openNotes()).toEqual({ ok: true, value: null })
     expect(openExternal).not.toHaveBeenCalled()
   })
 })
 
 describe('changing the settings', () => {
   it('counts the interval again from the change', async () => {
-    const { updates, clock } = create([AVAILABLE], 3)
+    const { updates, clock, setHours } = create([AVAILABLE], 3)
     updates.schedule.start()
     await flush()
 
+    setHours(5)
     updates.schedule.reschedule()
 
-    expect(clock.delays()).toEqual([3 * HOUR])
+    expect(clock.delays()).toEqual([5 * HOUR])
   })
 
   it('checks soon after the feed changed, from an unchecked state', async () => {

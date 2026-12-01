@@ -40,8 +40,8 @@ describe('the client of the relevance service', () => {
 
   it('fails with the code and the text the backend gave', async () => {
     const { api } = createFakeApi({ error: { code: 'unavailable', message: 'no embedder' } })
-    await expect(createFloorClient(api).probeFloor({ query: 'x' })).rejects.toThrow(
-      '[unavailable] no embedder',
-    )
+    const failure = createFloorClient(api).probeFloor({ query: 'x' })
+    await expect(failure).rejects.toBeInstanceOf(Error)
+    await expect(failure).rejects.toThrow('[unavailable] no embedder')
   })
 })

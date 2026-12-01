@@ -21,10 +21,15 @@ describe('the conversation an agent tab saves', () => {
   })
 
   it('reads back as saved, and as empty where the value is no saved conversation', () => {
-    const saved = createSavedConversation('', [{ id: '1', voice: 'prompt', text: 'Why?' }], {
-      connectionId: 'c-lantern',
-      modelId: 'c-meadow|clover',
-    })
+    const saved = createSavedConversation(
+      'follow-up?',
+      [{ id: '1', voice: 'prompt', text: 'Why?' }],
+      {
+        connectionId: 'c-lantern',
+        modelId: 'c-meadow|clover',
+        reasoningId: 'high',
+      },
+    )
 
     expect(parseSavedConversation(JSON.parse(JSON.stringify(saved)))).toStrictEqual(saved)
     expect(parseSavedConversation(undefined)).toStrictEqual({
@@ -32,8 +37,30 @@ describe('the conversation an agent tab saves', () => {
       turns: [],
       model: null,
     })
+    expect(parseSavedConversation(null)).toStrictEqual({
+      question: '',
+      turns: [],
+      model: null,
+    })
     expect(
-      parseSavedConversation({ turns: [{ id: 1, voice: 'x' }], model: { connectionId: 7 } }),
-    ).toStrictEqual({ question: '', turns: [], model: null })
+      parseSavedConversation({
+        question: 42,
+        turns: [
+          null,
+          ['not-an-object'],
+          { id: 1, text: 'valid', voice: 'prompt' },
+          { id: '2', text: 99, voice: 'prompt' },
+          { id: '3', text: 'valid', voice: 'doing' },
+          { id: '4', text: 'kept', voice: 'response' },
+        ],
+        model: { connectionId: '', modelId: 'm1' },
+      }),
+    ).toStrictEqual({
+      question: '',
+      turns: [{ id: '4', text: 'kept', voice: 'response' }],
+      model: null,
+    })
+    expect(parseSavedConversation({ model: { connectionId: 7, modelId: 'm1' } }).model).toBeNull()
+    expect(parseSavedConversation({ model: { connectionId: 'c1', modelId: 7 } }).model).toBeNull()
   })
 })

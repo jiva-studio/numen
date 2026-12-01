@@ -81,6 +81,12 @@ describe('getRows', () => {
     expect(valueOf(stats, 'kind-other')).toBe('0 chunks · 2 files')
   })
 
+  it('shows a kind that holds chunks with no source', () => {
+    const stats: Stats = { ...BASE, kinds: [{ kind: 'notes', sources: 0, chunks: 5 }] }
+
+    expect(valueOf(stats, 'kind-notes')).toBe('5 chunks · 0 files')
+  })
+
   it('shows the speed only while chunks wait, and a dash before it is measured', () => {
     const embedded: Stats = { ...BASE, vectors: 13100, waiting: 0 }
     expect(ids(embedded)).not.toContain('speed')
@@ -111,8 +117,20 @@ describe('getRows', () => {
 
   it('gives a hint to the rows whose meaning is not obvious only', () => {
     const rows = getRows(BASE, 'en-US')
+    const hintedIds = [
+      'vectors',
+      'chunks',
+      'waiting',
+      'sources',
+      'profile',
+      'speed',
+      'changed-at',
+      'vector-size',
+    ]
 
-    expect(rows.find((one) => one.id === 'waiting')?.hint).not.toBe('')
+    for (const id of hintedIds) {
+      expect(rows.find((one) => one.id === id)?.hint).not.toBe('')
+    }
     expect(rows.find((one) => one.id === 'model')?.hint).toBe('')
     expect(rows.find((one) => one.id === 'kind-pdf')?.hint).toBe('')
   })

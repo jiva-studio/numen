@@ -38,15 +38,16 @@ const flush = async () => {
 const setup = (answers: Array<Result<Stats, ApiError>>, isActive = true) => {
   const waits: Array<{ run: () => void; delayMs: number; id: number }> = []
   let nextId = 0
+  const clear = vi.fn((handle: number) => {
+    const index = waits.findIndex((one) => one.id === handle)
+    if (index !== -1) waits.splice(index, 1)
+  })
   const timer: Timer = {
     set: (run, delayMs) => {
       waits.push({ run, delayMs, id: nextId })
       return nextId++
     },
-    clear: (handle) => {
-      const index = waits.findIndex((one) => one.id === handle)
-      if (index !== -1) waits.splice(index, 1)
-    },
+    clear,
   }
   const state = { isActive }
   const wakes = new Set<() => void>()
@@ -63,7 +64,7 @@ const setup = (answers: Array<Result<Stats, ApiError>>, isActive = true) => {
   const { events } = createMockHostServices()
   const model = createIndexStats({ api: { get }, timer, activity, tasks, events })
   const tickAll = () => waits.splice(0).forEach((one) => one.run())
-  return { model, get, waits, state, wakes, tickAll, tasks, events }
+  return { model, get, waits, clear, state, wakes, tickAll, tasks, events }
 }
 
 const ok = (stats: Stats): Result<Stats, ApiError> => ({ ok: true, value: stats })
@@ -171,6 +172,7 @@ describe('the index stats model', () => {
     await flush()
     expect(get).toHaveBeenCalledTimes(3)
     expect(model.stats.value?.vectors).toBe(11)
+    expect(waits.map((one) => one.delayMs)).toEqual([REFRESH_MS])
   })
 
   it('stops the asks every two seconds when the popover closes', async () => {
@@ -263,5 +265,162 @@ describe('the index stats model', () => {
     await flush()
 
     expect(model.stats.value).toBeNull()
+  })
+
+  it('ignores open before start, ignores duplicate open, and can reopen after close', async () => {
+    const { model, get, waits, clear, wakes } = setup([ok(STATS)])
+
+    model.open()
+    expect(get).not.toHaveBeenCalled()
+    expect(waits).toEqual([])
+    expect(wakes.size).toBe(0)
+
+    model.close()
+    expect(clear).not.toHaveBeenCalled()
+
+    model.start()
+    await flush()
+    expect(get).toHaveBeenCalledTimes(1)
+
+    model.open()
+    model.open()
+    await flush()
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(waits.map((one) => one.delayMs)).toEqual([REFRESH_MS])
+    expect(wakes.size).toBe(1)
+
+    model.close()
+    expect(waits).toEqual([])
+
+    model.open()
+    await flush()
+    expect(get).toHaveBeenCalledTimes(3)
+    expect(waits.map((one) => one.delayMs)).toEqual([REFRESH_MS])
+  })
+
+  it('tracks cancelling tasks, ignores task order, and separates task ids', async () => {
+    const { model, get, tasks } = setup([ok(STATS)])
+    model.start()
+    await flush()
+    expect(get).toHaveBeenCalledTimes(1)
+
+    tasks.setTasks([task('a', 'running')])
+    await flush()
+    expect(get).toHaveBeenCalledTimes(2)
+
+    tasks.setTasks([task('b', 'cancelling'), task('a', 'running')])
+    await flush()
+    expect(get).toHaveBeenCalledTimes(3)
+
+    tasks.setTasks([task('a', 'running'), task('b', 'cancelling')])
+    await flush()
+    expect(get).toHaveBeenCalledTimes(3)
+
+    tasks.setTasks([task('a', 'running')])
+    await flush()
+    expect(get).toHaveBeenCalledTimes(4)
+
+    tasks.setTasks([task('a'), task('bc')])
+    await flush()
+    expect(get).toHaveBeenCalledTimes(5)
+
+    tasks.setTasks([task('ab'), task('c')])
+    await flush()
+    expect(get).toHaveBeenCalledTimes(6)
+  })
+
+  it('does not clear an absent settle timer, and clears a pending settle timer on stop', async () => {
+    const { model, waits, clear, events } = setup([ok(STATS)])
+    model.start()
+    await flush()
+
+    events.emitVaultChange({ paths: ['Garden/Roses.md'] })
+    expect(clear).not.toHaveBeenCalled()
+    expect(waits.map((one) => one.delayMs)).toEqual([SETTLE_MS])
+
+    model.stop()
+    expect(waits).toEqual([])
+    expect(clear).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not schedule another refresh if closed or stopped during a tick', async () => {
+    const waits: Array<{ run: () => void; delayMs: number; id: number }> = []
+    let nextId = 0
+    const timer: Timer = {
+      set: (run, delayMs) => {
+        waits.push({ run, delayMs, id: nextId })
+        return nextId++
+      },
+      clear: (handle) => {
+        const index = waits.findIndex((one) => one.id === handle)
+        if (index !== -1) waits.splice(index, 1)
+      },
+    }
+    let onCheck: () => void = () => undefined
+    const model = createIndexStats({
+      api: { get: vi.fn(async () => ok(STATS)) },
+      timer,
+      activity: {
+        isActive: () => {
+          onCheck()
+          return false
+        },
+        onActive: () => () => undefined,
+      },
+    })
+
+    model.start()
+    await flush()
+    model.open()
+    await flush()
+
+    onCheck = () => model.close()
+    waits.splice(0).forEach((one) => one.run())
+    expect(waits).toEqual([])
+
+    model.open()
+    await flush()
+    onCheck = () => model.stop()
+    waits.splice(0).forEach((one) => one.run())
+    expect(waits).toEqual([])
+  })
+
+  it('ignores vault change callbacks fired after stop and stops cleanly without watchers', async () => {
+    let vaultListener: (() => void | Promise<void>) | undefined
+    const get = vi.fn(async () => ok(STATS))
+    const waits: Array<{ run: () => void; delayMs: number; id: number }> = []
+    const model = createIndexStats({
+      api: { get },
+      timer: {
+        set: (run, delayMs) => {
+          waits.push({ run, delayMs, id: waits.length })
+          return waits.length - 1
+        },
+        clear: () => undefined,
+      },
+      activity: { isActive: () => true, onActive: () => () => undefined },
+      events: {
+        onVaultChange: (listener) => {
+          vaultListener = () => listener({ paths: ['a.md'] })
+          return { dispose: () => undefined }
+        },
+      },
+    })
+
+    model.start()
+    await flush()
+    model.stop()
+    await vaultListener?.()
+    await flush()
+
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(waits).toEqual([])
+
+    const bare = createIndexStats({
+      api: { get },
+      timer: { set: () => 0, clear: () => undefined },
+      activity: { isActive: () => true, onActive: () => () => undefined },
+    })
+    expect(() => bare.stop()).not.toThrow()
   })
 })

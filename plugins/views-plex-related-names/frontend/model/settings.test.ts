@@ -34,3 +34,26 @@ describe('the setting showRelationArrows', () => {
     expect(settings.showRelationArrows.value).toBe(true)
   })
 })
+
+describe('the setting namesPerNote', () => {
+  it('defaults to 6 where nothing is set or the value is not a finite number', () => {
+    expect(readSettings(createContext()).namesPerNote.value).toBe(6)
+    expect(readSettings(createContext({ namesPerNote: '8' })).namesPerNote.value).toBe(6)
+    expect(readSettings(createContext({ namesPerNote: Number.NaN })).namesPerNote.value).toBe(6)
+    expect(
+      readSettings(createContext({ namesPerNote: Number.POSITIVE_INFINITY })).namesPerNote.value,
+    ).toBe(6)
+  })
+
+  it('rounds and clamps a finite number between 1 and 12 and follows changes', () => {
+    const context = createContext({ namesPerNote: 4.6 })
+    const settings = readSettings(context)
+    expect(settings.namesPerNote.value).toBe(5)
+
+    context.setSetting('namesPerNote', 0)
+    expect(settings.namesPerNote.value).toBe(1)
+
+    context.setSetting('namesPerNote', 20)
+    expect(settings.namesPerNote.value).toBe(12)
+  })
+})

@@ -185,3 +185,9 @@ func TestAListingOfTheConnectionsThatFailsIsTheError(t *testing.T) {
 		t.Errorf("err = %v, want the failure of the listing", err)
 	}
 }
+
+func TestNewListerRejectsNilModels(t *testing.T) {
+	if lister, err := models.NewLister(nil); lister != nil || err == nil {
+		t.Fatalf("NewLister(nil) = (%v, %v), want nil, error", lister, err)
+	}
+}

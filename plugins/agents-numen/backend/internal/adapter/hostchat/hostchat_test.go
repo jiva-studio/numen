@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 )
 
@@ -216,5 +217,37 @@ func TestTheSubjectOfACallIsItsQueryAboutOrTitleElseItsPath(t *testing.T) {
 				t.Errorf("about %q, path %q, want %q, %q", call.About, call.Path, c.about, c.path)
 			}
 		})
+	}
+}
+
+func TestNewFromEnvironment(t *testing.T) {
+	t.Setenv(hostcall.HostPortEnv, "")
+	if chat, conns, err := NewFromEnvironment(); chat != nil || conns != nil || err == nil {
+		t.Fatalf("missing env: got (%v, %v, %v), want nil, nil, error", chat, conns, err)
+	}
+
+	t.Setenv(hostcall.HostPortEnv, "19090")
+	if chat, conns, err := NewFromEnvironment(); chat == nil || conns == nil || err != nil {
+		t.Fatalf("valid env: got (%v, %v, %v), want non-nil, non-nil, nil", chat, conns, err)
+	}
+}
+
+func TestStreamEmitErrorKeepsPartialReply(t *testing.T) {
+	emitErr := errors.New("emit failed")
+	chat := New(func(context.Context, *llm.ChatRequest, connection.Priority, connection.PreferredRow) (Stream, error) {
+		return &fakeStream{
+			frames: []*llm.ChatFrame{
+				{Event: &llm.ChatFrame_ToolCall{ToolCall: &llm.ToolCall{Id: "c1", Name: "note_read", ArgumentsJson: `{}`}}},
+				text("hello"),
+			},
+			finish: &llm.ChatFinish{},
+		}, nil
+	})
+	reply, err := chat.Stream(t.Context(), conversation.Turn{}, func(string) error { return emitErr })
+	if !errors.Is(err, emitErr) {
+		t.Fatalf("err = %v, want %v", err, emitErr)
+	}
+	if reply.Message.Role != "assistant" || len(reply.Message.ToolCalls) != 1 {
+		t.Errorf("reply = %+v, want assistant role with 1 tool call", reply)
 	}
 }
