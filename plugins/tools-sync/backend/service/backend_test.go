@@ -329,7 +329,30 @@ func TestListVaults_ReportsAnIdleVaultWithEveryFileAtItsHeadAsNotSyncing(t *test
 	}
 }
 
-func TestListVaults_ReportsAbsentFilesAsOnDemandAndNotAsPendingWork(t *testing.T) {
+func TestListVaults_ReportsCommittedAbsentFilesAsOnDemandAndNotAsPendingWork(t *testing.T) {
+	w := synctest.NewPhoneWorld(t)
+	w.Computer.WriteNote(synctest.ComputerVault, "Soup.md", "carrots")
+	w.Computer.WriteFileOfSize(synctest.ComputerVault, "Archive.pdf", 5000)
+	w.Computer.WriteFileOfSize(synctest.ComputerVault, "Atlas.pdf", 700)
+	w.Clock.Advance(time.Minute)
+	w.SyncComputer(t)
+	w.SyncPhone(t)
+	backend := service.NewBackend(w.Phone.SyncDeps()).WithTransfers(w.Phone.State, w.Phone.State)
+
+	one := findVault(t, listVaults(t, backend), synctest.PhoneVault)
+
+	if one.Syncing || one.PendingFiles != 0 {
+		t.Errorf("vault = %+v, want it idle with nothing pending", one)
+	}
+	if one.OnDemandFiles != 2 || one.OnDemandBytes != 5700 {
+		t.Errorf("on demand = %d files, %d bytes, want 2 files, 5700 bytes", one.OnDemandFiles, one.OnDemandBytes)
+	}
+	if one.SyncedBytes == 0 || one.TotalBytes != one.SyncedBytes+5700 {
+		t.Errorf("synced = %d, total = %d, want total as synced plus the 5700 bytes in the cloud", one.SyncedBytes, one.TotalBytes)
+	}
+}
+
+func TestListVaults_ReportsAbsentFilesWithNoCommittedRevisionAsPendingAndNotInTheCloud(t *testing.T) {
 	w := newWorld(t)
 	w.c.Connect(t, "Test")
 	w.c.WriteNote("Test", "Soup.md", "carrots")
@@ -347,14 +370,14 @@ func TestListVaults_ReportsAbsentFilesAsOnDemandAndNotAsPendingWork(t *testing.T
 
 	one := findVault(t, listVaults(t, backend), "Test")
 
-	if one.Syncing || one.PendingFiles != 0 {
-		t.Errorf("vault = %+v, want it idle with nothing pending", one)
+	if one.OnDemandFiles != 0 || one.OnDemandBytes != 0 {
+		t.Errorf("on demand = %d files, %d bytes, want none", one.OnDemandFiles, one.OnDemandBytes)
 	}
-	if one.OnDemandFiles != 2 || one.OnDemandBytes != 5700 {
-		t.Errorf("on demand = %d files, %d bytes, want 2 files, 5700 bytes", one.OnDemandFiles, one.OnDemandBytes)
+	if one.PendingFiles != 2 {
+		t.Errorf("pending = %d, want the 2 files no revision of the server confirms", one.PendingFiles)
 	}
-	if one.SyncedBytes == 0 || one.TotalBytes != one.SyncedBytes+5700 {
-		t.Errorf("synced = %d, total = %d, want total as synced plus the 5700 bytes in the cloud", one.SyncedBytes, one.TotalBytes)
+	if one.SyncedBytes == 0 || one.TotalBytes != one.SyncedBytes {
+		t.Errorf("synced = %d, total = %d, want the total to be the synced bytes alone", one.SyncedBytes, one.TotalBytes)
 	}
 }
 

@@ -25,30 +25,36 @@ func (v *VaultList) setProgress(ctx context.Context, id domain.VaultID, one *api
 	if err != nil {
 		return err
 	}
-	onDemand := map[string]bool{}
-	for _, file := range absent {
-		onDemand[file.Path] = true
-		one.OnDemandBytes += uint64(max(file.Size, 0))
-	}
 	records, err := v.deps.State.ReadRecords(ctx, id)
 	if err != nil {
 		return err
+	}
+	waiting, err := v.getWaitingPaths(ctx, id)
+	if err != nil {
+		return err
+	}
+	confirmed := getConfirmedPaths(records)
+	onDemand := map[string]bool{}
+	unconfirmed := 0
+	for _, file := range absent {
+		if !confirmed[file.Path] {
+			if !waiting[file.Path] {
+				unconfirmed++
+			}
+			continue
+		}
+		onDemand[file.Path] = true
+		one.OnDemandBytes += uint64(max(file.Size, 0))
+		if !waiting[file.Path] {
+			one.OnDemandFiles++
+		}
 	}
 	for _, record := range records {
 		if !onDemand[record.Path] {
 			one.SyncedBytes += getStoredSize(record)
 		}
 	}
-	waiting, err := v.getWaitingPaths(ctx, id)
-	if err != nil {
-		return err
-	}
-	for path := range onDemand {
-		if !waiting[path] {
-			one.OnDemandFiles++
-		}
-	}
-	one.PendingFiles = len(waiting)
+	one.PendingFiles = len(waiting) + unconfirmed
 	one.Syncing = v.deps.Locker.IsLocked(id) || len(waiting) > 0
 	one.TotalBytes = one.SyncedBytes + one.OnDemandBytes
 	return nil
@@ -108,4 +114,14 @@ func (v *VaultList) setCloudTotals(ctx context.Context, listed []api.Vault) {
 			listed[i].TotalBytes = max(listed[i].TotalBytes, usage[listed[i].RemoteID])
 		}
 	}
+}
+
+func getConfirmedPaths(records []transfer.FileRecord) map[string]bool {
+	confirmed := make(map[string]bool, len(records))
+	for _, record := range records {
+		if len(record.HeadRev) > 0 {
+			confirmed[record.Path] = true
+		}
+	}
+	return confirmed
 }
