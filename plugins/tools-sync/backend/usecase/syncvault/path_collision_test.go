@@ -6,7 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/join"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
 )
 
@@ -17,7 +19,14 @@ func newDiskPair(t *testing.T) *pair {
 	words := synctest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	a.Connect(t, source)
-	b := synctest.NewSecondComputerOnDisk(t, server, clock, string(target), words)
+	b := synctest.NewComputer(t, server, clock, hosttest.CreateOnDisk(t, string(target), nil))
+	b.Fake.StartRestore(words)
+	if _, err := join.NewJoin(b.JoinDeps()).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.SignIn(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
 	return &pair{server: server, a: a, b: b}
 }
