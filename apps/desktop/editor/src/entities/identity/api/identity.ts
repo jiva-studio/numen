@@ -3,16 +3,27 @@
  * from them or from the sheets of a recovery kit, saving a new kit as a PDF, and deleting it from this
  * device; the link of a device; the devices of the identity.
  */
-import type { AccountClient, DevicesClient, LinkClient } from '@numen/core-client'
-import type { Result } from '@numen/result'
+import { ChainOutdatedError, type AccountClient, type DevicesClient, type LinkClient } from '@numen/core-client'
+import { ReportedError, type Result } from '@numen/result'
 import type { IdentityFailure, IdentityInfo, KitProof, LinkMode, LinkRole } from '../lib/types'
+import { IDENTITY_WORDS } from '../words'
+
+/** The core ended the restore because the server holds an older chain than the kit names, or none. */
+export class RestoreRefusedError extends ReportedError {}
 
 /** The calls that keep the identity of this device. */
 export const createAccountApi = (identity: AccountClient) => ({
   /** The identity of this device, or undefined when it has none. */
   getIdentity: async (): Promise<IdentityInfo | undefined> => {
-    const found = await identity.get()
-    return found === undefined ? undefined : { ...found }
+    try {
+      const found = await identity.get()
+      return found === undefined ? undefined : { ...found }
+    } catch (caughtError) {
+      if (caughtError instanceof ChainOutdatedError) {
+        throw new RestoreRefusedError(IDENTITY_WORDS.chainOutdated)
+      }
+      throw caughtError
+    }
   },
 
   /** Twelve new recovery words; the core keeps none of them. */
