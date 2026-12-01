@@ -2,7 +2,6 @@
 package conflict
 
 import (
-	"context"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
