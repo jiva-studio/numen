@@ -42,8 +42,8 @@ func isCanceledSocketError(err error) bool {
 		(errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE))
 }
 
-// ReadCallError is ReadError for the calls of a session: it also maps the refusals of the server to ErrWriteNotAllowed (AccountRestrictedError when PERMISSION_DENIED carries the detail AccountRestricted),
-// ErrNoVault, ErrVaultExists, QuotaExceededError, BlobNotReadyError, BlobMissingError and MultipartIncompleteError, keeping the Connect error where there is one.
+// ReadCallError is ReadError for the calls of a session: it also maps the refusals of the server to ErrWriteNotAllowed,
+// AccountRestrictedError (PERMISSION_DENIED with the detail AccountRestricted), ErrNoVault, ErrVaultExists, QuotaExceededError, BlobNotReadyError, BlobMissingError and MultipartIncompleteError, keeping the Connect error where there is one.
 func ReadCallError(err error) error {
 	err = ReadError(err)
 	var failure *connect.Error
