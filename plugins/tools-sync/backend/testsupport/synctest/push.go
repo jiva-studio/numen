@@ -20,10 +20,12 @@ func (c *Computer) WatchDeps(waker ports.Waker) watchchanges.Deps {
 // plugin runs them, until the test ends.
 func (c *Computer) StartPush(t *testing.T, interval time.Duration) {
 	t.Helper()
-	wakes := loops.NewWakes(16)
+	hints := loops.NewWakes(16)
 	ctx, cancel := context.WithCancel(t.Context())
-	run := syncvault.NewRunSync(c.RunDeps(interval, wakes.WatchVaults()))
-	watch := watchchanges.NewWatchChanges(c.WatchDeps(wakes))
+	deps := c.RunDeps(interval, nil)
+	deps.Hinted = hints.WatchVaults()
+	run := syncvault.NewRunSync(deps)
+	watch := watchchanges.NewWatchChanges(c.WatchDeps(hints))
 	done := make(chan error, 2)
 	go func() { done <- run.Execute(ctx) }()
 	go func() { done <- watch.Execute(ctx) }()

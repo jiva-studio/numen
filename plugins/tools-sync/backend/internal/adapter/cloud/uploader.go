@@ -16,10 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 )
 
-const (
-	partURLBatch  = 50
-	partURLMargin = 5 * time.Minute
-)
+const partURLBatch = 50
 
 // Uploader sends a body to the sync server in one request or in parts, the way the server wants it for its size.
 type Uploader struct {
@@ -45,7 +42,9 @@ func (u *Uploader) Start(ctx context.Context, vault []byte, storedSize int64) (t
 		if len(reserved) != 1 {
 			return transfer.Upload{}, fmt.Errorf("reserve a blob: the server made %d reservations for one", len(reserved))
 		}
-		return transfer.Upload{Vault: vault, URL: reserved[0].URL, Blob: reserved[0].ID, PartSize: storedSize, PartCount: 1, Done: nil}, nil
+		return transfer.Upload{
+			Vault: vault, URL: reserved[0].URL, ExpiresAt: reserved[0].ExpiresAt, Blob: reserved[0].ID, PartSize: storedSize, PartCount: 1, Done: nil,
+		}, nil
 	}
 	partSize := syncprotocol.GetPartSize(storedSize)
 	reserved, err := call(ctx, u.cloud, func() (*syncv1.ReserveMultipartBlobResponse, error) {
@@ -55,7 +54,7 @@ func (u *Uploader) Start(ctx context.Context, vault []byte, storedSize int64) (t
 		return transfer.Upload{}, err
 	}
 	return transfer.Upload{
-		Vault: vault, URL: "", Blob: reserved.GetBlobId(), PartSize: int64(reserved.GetPartSize()), PartCount: int(reserved.GetPartCount()), Done: nil,
+		Vault: vault, URL: "", ExpiresAt: time.Time{}, Blob: reserved.GetBlobId(), PartSize: int64(reserved.GetPartSize()), PartCount: int(reserved.GetPartCount()), Done: nil,
 	}, nil
 }
 
@@ -72,28 +71,32 @@ func (u *Uploader) Resume(ctx context.Context, vault, blob []byte) (transfer.Upl
 	for i, part := range parts {
 		done[i] = int(part.GetPartNumber())
 	}
-	return transfer.Upload{Vault: vault, URL: "", Blob: blob, PartSize: 0, PartCount: 0, Done: done}, nil
+	return transfer.Upload{Vault: vault, URL: "", ExpiresAt: time.Time{}, Blob: blob, PartSize: 0, PartCount: 0, Done: done}, nil
 }
 
+// PutPart uploads one part, or the whole body of an upload in one request, and sends it again after a transient
+// failure while its URL is usable.
 func (u *Uploader) PutPart(ctx context.Context, up transfer.Upload, number int, body []byte) error {
 	if up.URL != "" {
-		return u.cloud.PutBlob(ctx, up.URL, body)
+		return u.cloud.PutBlob(ctx, transfer.BlobReservation{ID: up.Blob, URL: up.URL, Size: uint64(len(body)), ExpiresAt: up.ExpiresAt}, body)
 	}
-	url, err := u.getPartURL(ctx, up, number)
+	part, err := u.getPartURL(ctx, up, number)
 	if err != nil {
 		return err
 	}
-	return classifyError(syncclient.PutPart(ctx, u.cloud.storage, url, body))
+	return u.cloud.putWithRetries(ctx, readExpiry(part.GetExpiresAt()), func() error {
+		return classifyError(syncclient.PutPart(ctx, u.cloud.storage, part.GetUrl(), body))
+	})
 }
 
-func (u *Uploader) getPartURL(ctx context.Context, up transfer.Upload, number int) (string, error) {
+func (u *Uploader) getPartURL(ctx context.Context, up transfer.Upload, number int) (*syncv1.PartUpload, error) {
 	key := fmt.Sprintf("%x/%d", up.Blob, number)
 	if found, ok := u.getFreshURL(key); ok {
 		return found, nil
 	}
 	last := min(up.PartCount, number+partURLBatch-1)
 	if number < 1 || last >= math.MaxUint32 {
-		return "", fmt.Errorf("part %d of %d is not a part number of a blob", number, up.PartCount)
+		return nil, fmt.Errorf("part %d of %d is not a part number of a blob", number, up.PartCount)
 	}
 	numbers := make([]uint32, 0, partURLBatch)
 	for next := uint32(number); next <= uint32(last); next++ {
@@ -103,7 +106,7 @@ func (u *Uploader) getPartURL(ctx context.Context, up transfer.Upload, number in
 		return u.cloud.blobs.GetPartUrls(ctx, up.Vault, up.Blob, numbers)
 	})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -112,19 +115,19 @@ func (u *Uploader) getPartURL(ctx context.Context, up transfer.Upload, number in
 	}
 	found, ok := u.urls[key]
 	if !ok {
-		return "", fmt.Errorf("the server gave no URL for part %d", number)
+		return nil, fmt.Errorf("the server gave no URL for part %d", number)
 	}
-	return found.GetUrl(), nil
+	return found, nil
 }
 
-func (u *Uploader) getFreshURL(key string) (string, bool) {
+func (u *Uploader) getFreshURL(key string) (*syncv1.PartUpload, bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	found, ok := u.urls[key]
-	if !ok || found.GetExpiresAt()-u.now().Unix() <= int64(partURLMargin/time.Second) {
-		return "", false
+	if !ok || !transfer.IsURLUsable(readExpiry(found.GetExpiresAt()), u.now()) {
+		return nil, false
 	}
-	return found.GetUrl(), true
+	return found, true
 }
 
 func (u *Uploader) evictURLs(blob []byte) {

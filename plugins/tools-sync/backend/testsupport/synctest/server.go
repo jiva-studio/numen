@@ -168,7 +168,7 @@ func newServer() *Server {
 		URL: "", Stack: nil, backend: nil, dial: "", origin: "", roots: nil, calls: map[string]int{}, mu: sync.Mutex{}, isDown: false,
 		lostPath: "", hookPath: "", hookCallback: nil, requests: 0, protocol: "", seen: map[string]bool{}, ended: map[string]bool{}, streams: map[int]context.CancelFunc{},
 		nextStream: 0, channels: nil, bucketHost: "",
-		blob: blobEdge{mu: sync.Mutex{}, gets: 0, budget: 0, hasBudget: false, isCorrupted: false, uploadLimit: 0, hasUpLimit: false, downLimit: 0, hasDownLimit: false, log: nil},
+		blob: blobEdge{mu: sync.Mutex{}, gets: 0, budget: 0, hasBudget: false, isCorrupted: false, uploadLimit: 0, hasUpLimit: false, downLimit: 0, hasDownLimit: false, log: nil, putStatuses: nil},
 	}
 }
 

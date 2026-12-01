@@ -50,6 +50,7 @@ type Link struct {
 	Retired        []RetiredFile     `json:"retired,omitempty"`
 	Kind           string            `json:"kind,omitempty"`
 	Received       *ShareRecord      `json:"received,omitempty"`
+	UploadFailures []UploadFailure   `json:"uploadFailures,omitempty"`
 }
 
 // IsOnServer reports whether the link was made with the sync server at the normalized address.
@@ -331,4 +332,22 @@ func (l *Link) MergeRetired(others []RetiredFile) {
 			l.AddRetired(one)
 		}
 	}
+}
+
+// UploadRetryAfter is how long a file whose body the storage rejected waits before the same content is sent again.
+const UploadRetryAfter = 6 * time.Hour
+
+// UploadFailure is a file whose body the storage rejected: its path, the hash of the content sent, the answer of the
+// storage and the unix time of the upload.
+type UploadFailure struct {
+	Path     string `json:"path"`
+	Hash     string `json:"hash"`
+	Reason   string `json:"reason"`
+	FailedAt int64  `json:"failedAt"`
+}
+
+// IsWaiting reports whether content of the hash is held back at now: it is the content the storage rejected and
+// UploadRetryAfter has not passed since.
+func (f UploadFailure) IsWaiting(hash string, now time.Time) bool {
+	return f.Hash == hash && now.Before(time.Unix(f.FailedAt, 0).Add(UploadRetryAfter))
 }

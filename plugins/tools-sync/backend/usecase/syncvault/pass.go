@@ -36,6 +36,8 @@ type pass struct {
 	epochID      []byte
 	isSent       bool
 	isStaleEpoch bool
+	failures     []vaultlink.UploadFailure
+	keptFailures []vaultlink.UploadFailure
 }
 
 func (p *pass) run(ctx context.Context) error {
@@ -62,7 +64,7 @@ func (p *pass) run(ctx context.Context) error {
 
 func (p *pass) finish(ctx context.Context) error {
 	conflicts := len(p.conflicts) + p.resolved
-	found := tally{conflicts: conflicts, unverified: p.unverified, clashes: len(p.clashes)}
+	found := tally{conflicts: conflicts, unverified: p.unverified, clashes: len(p.clashes), failures: p.failures}
 	if err := p.use.reports.report(ctx, p.id, found); err != nil {
 		return err
 	}
@@ -96,6 +98,9 @@ func (p *pass) push(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if changes, err = p.holdBackRejected(ctx, changes); err != nil {
+		return false, err
+	}
 	vault, err := p.openVault(ctx)
 	if err != nil {
 		return false, err
@@ -122,11 +127,11 @@ func (p *pass) push(ctx context.Context) (bool, error) {
 	} {
 		var retry bool
 		if records, retry, err = step(ctx, vault, records); err != nil {
-			return false, errors.Join(err, p.use.deps.State.WriteRecords(ctx, p.id, records))
+			return false, errors.Join(err, p.use.deps.State.WriteRecords(ctx, p.id, records), p.writeFailures(ctx))
 		}
 		isRetry = isRetry || retry
 	}
-	return isRetry, p.use.deps.State.WriteRecords(ctx, p.id, records)
+	return isRetry, errors.Join(p.use.deps.State.WriteRecords(ctx, p.id, records), p.writeFailures(ctx))
 }
 
 func hasWork(changes []transfer.Change, moves []transfer.Move, removals []transfer.FileRecord) bool {
@@ -270,6 +275,7 @@ func (p *pass) sendBatch(ctx context.Context, vault transfer.Vault, records []tr
 		}
 	}
 	p.recordClashes(outcomes)
+	p.recordFailures(changes, outcomes)
 	p.isStaleEpoch = p.isStaleEpoch || slices.ContainsFunc(outcomes, func(o ports.CommitOutcome) bool { return o.Status == transfer.StaleEpoch })
 	return p.apply(records, outcomes), hasMismatch(outcomes), nil
 }

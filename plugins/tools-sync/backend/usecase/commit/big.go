@@ -27,7 +27,12 @@ func (r *batchRun) executeBig(ctx context.Context, vaultID domain.VaultID, file 
 	})
 	if errors.Is(err, transfer.ErrBlobTooLarge) {
 		return ports.CommitOutcome{
-			Path: file.Path, Status: transfer.TooLarge, FileID: nil, RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord(),
+			Path: file.Path, Status: transfer.TooLarge, FileID: nil, RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord(), Failure: nil,
+		}, nil
+	}
+	if transfer.IsRejectedByStorage(err) {
+		return ports.CommitOutcome{
+			Path: file.Path, Status: transfer.StorageRejected, FileID: nil, RevID: nil, Head: nil, ExistingFileID: nil, Record: transfer.NewEmptyRecord(), Failure: err,
 		}, nil
 	}
 	if err != nil {

@@ -70,6 +70,7 @@ type parts struct {
 type runtime struct {
 	parts      parts
 	wakes      *loops.Wakes
+	hints      *loops.Wakes
 	interval   *loops.Interval
 	removal    *loops.Interval
 	received   *loops.Text
@@ -82,7 +83,7 @@ type runtime struct {
 
 func newRuntime(p parts) *runtime {
 	r := &runtime{
-		parts: p, wakes: loops.NewWakes(wakeBuffer), interval: loops.NewInterval(defaultInterval), removal: loops.NewInterval(defaultRemovalDelay),
+		parts: p, wakes: loops.NewWakes(wakeBuffer), hints: loops.NewWakes(wakeBuffer), interval: loops.NewInterval(defaultInterval), removal: loops.NewInterval(defaultRemovalDelay),
 		received: loops.NewText(), settings: settingswire.New(p.health, logging.Warn, cloud.CheckAddress),
 		epochRoot: loops.NewText(), failures: errorwire.NewFailures(), isOnDemand: loops.Flag{}, session: nil,
 	}
@@ -125,7 +126,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	r.settings.ReportEpochRoot(ctx, rootsErr)
 	cloudSide := cloud.New(cloud.Config{
 		Address: address, HTTP: newHTTPClient(), Token: keep.GetToken, Refresh: keep.Refresh, Stream: newStreamHTTPClient(),
-		Storage: nil, StorageTimeout: requestTimeout,
+		Storage: nil, StorageTimeout: requestTimeout, Clock: p.clock, Jitter: jitter.NewSystem(),
 		Roots: roots, Now: p.clock.Now, Serials: cloud.NewSerials(p.state, address),
 	})
 	catalogSide, revisions, billing := cloud.NewCatalog(cloudSide, cloudSide), cloud.NewRevisions(cloudSide), cloud.NewSubscriptionAccess(cloudSide)
@@ -146,11 +147,11 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	wired.Downloads = syncwire.NewDownloads(wired)
 	pass := syncwire.NewSyncVault(wired)
 	loop := syncvault.NewRunSync(syncvault.RunDeps{
-		Pass: pass, Host: p.vaults, State: p.state, Health: p.getHealth(), Clock: p.clock,
+		Pass: pass, Host: p.vaults, State: p.state, Health: p.getHealth(), Clock: p.clock, Jitter: jitter.NewSystem(), Hinted: r.hints.WatchVaults(),
 		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: billing, Health: p.getHealth()}),
 		Interval: r.interval.Get, Changed: r.wakes.WatchVaults(), Describe: errorwire.GetText, Report: logging.ReportPassFailure,
 	})
-	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: cloudSide, Host: p.vaults, Links: p.state, Waker: r.wakes, Clock: p.clock, Jitter: jitter.NewSystem()})
+	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: cloudSide, Host: p.vaults, Links: p.state, Waker: r.hints, Clock: p.clock, Jitter: jitter.NewSystem()})
 	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide}), p.clock)
 	fetching := downloadwire.Deps{
 		Fetch: fetchfile.Deps{

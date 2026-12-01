@@ -31,6 +31,7 @@ type blobEdge struct {
 	downLimit    int64
 	hasDownLimit bool
 	log          []PartLogEntry
+	putStatuses  []int
 }
 
 func (s *Server) CountBlobGets() int {
@@ -76,12 +77,15 @@ func (s *Server) GetPartLog(t *testing.T) []PartLogEntry {
 
 func (s *Server) roundTripBlob(r *http.Request) (*http.Response, error) {
 	if s.isUnreachable() {
-		return refuseBlob(r), nil
+		return answerBlob(r, http.StatusServiceUnavailable), nil
 	}
 	if r.Method == http.MethodGet && s.blob.takeGet() {
-		return refuseBlob(r), nil
+		return answerBlob(r, http.StatusServiceUnavailable), nil
 	}
 	if r.Method == http.MethodPut {
+		if status := s.blob.takePutStatus(); status != 0 {
+			return answerBlob(r, status), nil
+		}
 		return s.putBlob(r)
 	}
 	response, err := http.DefaultTransport.RoundTrip(r)
@@ -189,13 +193,35 @@ func getBlobName(r *http.Request) string {
 	return strings.TrimPrefix(r.URL.Path, "/")
 }
 
-func refuseBlob(r *http.Request) *http.Response {
-	return &http.Response{
-		Status: "503 Service Unavailable", StatusCode: http.StatusServiceUnavailable, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
-		Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: r, ContentLength: 0,
-	}
-}
-
 type errReader struct{ err error }
 
 func (r errReader) Read([]byte) (int, error) { return 0, r.err }
+
+// AnswerBlobPuts makes the bucket answer the next uploads with the statuses in turn, each with an S3 error document;
+// a status of 0 lets that upload through.
+func (s *Server) AnswerBlobPuts(statuses ...int) {
+	s.blob.mu.Lock()
+	defer s.blob.mu.Unlock()
+	s.blob.putStatuses = append(s.blob.putStatuses, statuses...)
+}
+
+func (e *blobEdge) takePutStatus() int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if len(e.putStatuses) == 0 {
+		return 0
+	}
+	status := e.putStatuses[0]
+	e.putStatuses = e.putStatuses[1:]
+	return status
+}
+
+func answerBlob(r *http.Request, status int) *http.Response {
+	document := `<?xml version="1.0" encoding="UTF-8"?><Error><Code>` + strings.ReplaceAll(http.StatusText(status), " ", "") +
+		`</Code><Message>the bucket of the test</Message></Error>`
+	return &http.Response{
+		Status: strconv.Itoa(status) + " " + http.StatusText(status), StatusCode: status, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
+		Header: http.Header{"Content-Type": {"application/xml"}}, Body: io.NopCloser(strings.NewReader(document)), Request: r,
+		ContentLength: int64(len(document)),
+	}
+}

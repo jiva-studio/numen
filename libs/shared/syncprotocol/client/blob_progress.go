@@ -9,8 +9,22 @@ import (
 	"time"
 )
 
-// ErrTransferStalled means a transfer of a blob moved no byte for the idle time of the client.
+// ErrTransferStalled means a transfer of a blob moved no byte for the idle time of the client, or an upload ran
+// past the deadline of its size.
 var ErrTransferStalled = errors.New("the transfer of a blob stalled")
+
+const (
+	minUploadDeadline = time.Minute
+	maxUploadDeadline = time.Hour
+	minUploadRate     = 64 << 10
+)
+
+func getUploadDeadline(size int64) time.Duration {
+	if size <= 0 {
+		return minUploadDeadline
+	}
+	return min(maxUploadDeadline, minUploadDeadline+time.Duration(size/minUploadRate)*time.Second)
+}
 
 // Timer is a started timer of a Timers.
 type Timer interface {
@@ -27,17 +41,18 @@ type systemTimers struct{}
 
 func (systemTimers) StartTimer(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) }
 
-// progressTimer cancels a transfer that moves no byte for its idle time.
+// progressTimer cancels a transfer that moves no byte for its idle time, and an upload that runs past its deadline.
 type progressTimer struct {
-	idle   time.Duration
-	timer  Timer
-	cancel context.CancelCauseFunc
-	mu     sync.Mutex
-	isDone bool
+	idle     time.Duration
+	timer    Timer
+	deadline Timer
+	cancel   context.CancelCauseFunc
+	mu       sync.Mutex
+	isDone   bool
 }
 
 func newProgressTimer(timers Timers, idle time.Duration, cancel context.CancelCauseFunc) *progressTimer {
-	t := &progressTimer{idle: idle, cancel: cancel, mu: sync.Mutex{}, isDone: false, timer: nil}
+	t := &progressTimer{idle: idle, cancel: cancel, mu: sync.Mutex{}, isDone: false, timer: nil, deadline: nil}
 	t.timer = timers.StartTimer(idle, func() { cancel(ErrTransferStalled) })
 	return t
 }
@@ -50,11 +65,21 @@ func (t *progressTimer) touch() {
 	}
 }
 
+func (t *progressTimer) startDeadline(timers Timers, d time.Duration) {
+	deadline := timers.StartTimer(d, func() { t.cancel(ErrTransferStalled) })
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.deadline = deadline
+}
+
 func (t *progressTimer) stop() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.isDone = true
 	t.timer.Stop()
+	if t.deadline != nil {
+		t.deadline.Stop()
+	}
 }
 
 func readStall(ctx context.Context, err error) error {
@@ -114,6 +139,9 @@ func (p progressTransport) RoundTrip(request *http.Request) (*http.Response, err
 	ctx, cancel := context.WithCancelCause(request.Context())
 	timer := newProgressTimer(p.timers, p.idle, cancel)
 	request = request.WithContext(ctx)
+	if request.Method == http.MethodPut {
+		timer.startDeadline(p.timers, getUploadDeadline(request.ContentLength))
+	}
 	if request.Body != nil && request.Body != http.NoBody {
 		request.Body = &progressRequestBody{source: request.Body, timer: timer}
 	}

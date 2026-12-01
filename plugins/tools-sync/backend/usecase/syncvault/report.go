@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -11,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -22,6 +24,7 @@ const (
 	keyWentBack       = "restore-went-back"
 	keyEpochUntrusted = "restore-epoch-untrusted"
 	keyDiverged       = "restore-diverged"
+	keyRejected       = "storage-rejected"
 
 	keyOtherIdentity = "other-identity"
 
@@ -62,6 +65,7 @@ type tally struct {
 	conflicts  int
 	unverified int
 	clashes    int
+	failures   []vaultlink.UploadFailure
 }
 
 func (r reporter) report(ctx context.Context, id hostdomain.VaultID, found tally) error {
@@ -78,6 +82,9 @@ func (r reporter) report(ctx context.Context, id hostdomain.VaultID, found tally
 		return err
 	}
 	if err := r.toggle(ctx, getKey(keyCaseClash, id), found.clashes, GetCaseClashText(found.clashes)); err != nil {
+		return err
+	}
+	if err := r.reportFailures(ctx, getKey(keyRejected, id), found.failures); err != nil {
 		return err
 	}
 	return r.toggle(ctx, getKey(keyUnverified, id), found.unverified, "Some changes of your other computers could not be verified")
@@ -123,4 +130,25 @@ func (r reporter) clearRestore(ctx context.Context, id hostdomain.VaultID) error
 		}
 	}
 	return nil
+}
+
+func (r reporter) reportFailures(ctx context.Context, key string, failures []vaultlink.UploadFailure) error {
+	if len(failures) == 0 {
+		return r.health.Clear(ctx, key)
+	}
+	lines := make([]string, len(failures))
+	for i, failure := range failures {
+		lines[i] = failure.Path + ": " + failure.Reason
+	}
+	return r.health.Report(ctx, health.Item{
+		Key: key, Severity: health.Warning, Text: GetRejectedText(len(failures)), Detail: truncate(strings.Join(lines, "\n"), maxDetail), Action: nil,
+	})
+}
+
+// GetRejectedText is what the warning of files whose body the storage rejected says.
+func GetRejectedText(count int) string {
+	if count == 1 {
+		return "1 file is not synced: the cloud storage rejected it"
+	}
+	return fmt.Sprintf("%d files are not synced: the cloud storage rejected them", count)
 }

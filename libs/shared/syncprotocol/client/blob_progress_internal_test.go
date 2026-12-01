@@ -279,3 +279,20 @@ func TestProgressTransport_NoBodyAndErrorCleanup(t *testing.T) {
 		t.Error("request context was not canceled on RoundTrip error")
 	}
 }
+
+func TestGetUploadDeadline_GrowsWithTheSizeBetweenAMinuteAndAnHour(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		size int64
+		want time.Duration
+	}{
+		{0, time.Minute},
+		{minUploadRate - 1, time.Minute},
+		{64 << 20, time.Minute + 1024*time.Second},
+		{1 << 40, time.Hour},
+	} {
+		if got := getUploadDeadline(tc.size); got != tc.want {
+			t.Errorf("getUploadDeadline(%d) = %v, want %v", tc.size, got, tc.want)
+		}
+	}
+}
