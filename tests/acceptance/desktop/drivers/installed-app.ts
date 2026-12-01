@@ -38,6 +38,7 @@ const fetchOk = async (address: string): Promise<Response> => {
 export class InstalledApp {
   private folder: string | undefined
   private owner: string | undefined
+  private isStarted = false
 
   async install(): Promise<void> {
     const name = PACKAGES[process.platform]
@@ -69,6 +70,7 @@ export class InstalledApp {
   }
 
   start(): void {
+    this.isStarted = true
     if (process.platform === 'darwin') {
       execFileSync('open', [this.getMacApp()])
       return
@@ -108,9 +110,13 @@ export class InstalledApp {
     return program
   }
 
-  stop(): void {
+  private kill(): void {
     if (process.platform === 'win32') spawnSync('taskkill', ['/IM', 'numen.exe', '/F'], { stdio: 'ignore' })
     else if (process.platform === 'darwin') spawnSync('pkill', ['-x', 'numen'], { stdio: 'ignore' })
+  }
+
+  stop(): void {
+    if (this.isStarted) this.kill()
     if (this.folder !== undefined) fs.rmSync(this.folder, { recursive: true, force: true })
   }
 }
