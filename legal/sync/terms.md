@@ -51,9 +51,9 @@ updated: 1 December 2026
 
 **3.3.3** A key does not recover Cloud Data or an Identity. Only the Recovery Words do, and we do not hold them.
 
-**3.3.4** A key may be linked to a different Identity once in 30 days and at most three times in 12 months. Entering a key in the Identity that already holds it is not a move and does not count.
+**3.3.4** Linking a key to an Identity other than the one that holds it now is a move. A move includes a return to an Identity that held the key before. A key may be moved at most once in 30 days and at most three times in 12 months, whichever Identities are involved. The first link of a key and entering the key again in the Identity that holds it are not moves and do not count.
 
-**3.3.5** When a key is linked to a different Identity, the Subscription moves with it. The earlier Identity loses the Subscription at once. Clause 5 then applies to the Cloud Data of the earlier Identity as if the Subscription had ended on the day of the move.
+**3.3.5** When a key is linked to a different Identity, the Subscription moves with it. The earlier Identity loses the Subscription at once and becomes read-only at once: you can still read and export its Cloud Data, but not write to it. The period of read and write access in clause 5.1 does not apply. The other provisions of clause 5 on read-only access and on deletion of the Cloud Data apply to the earlier Identity, counted from the day of the move.
 
 **3.3.6** If the limit in clause 3.3.4 is reached, the Numen application tells you that the key cannot be linked now, and the key stays with the Identity that holds it. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used at checkout. We may ask you to show that you control the Identity, as the Privacy Policy describes.
 
