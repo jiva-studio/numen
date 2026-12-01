@@ -60,7 +60,7 @@ describe('createIdentityClient', () => {
     expect(await client.account.get()).toStrictEqual(EXPECTED)
   })
 
-  it('refuses to read an identity of a restore the core ended as outdated', async () => {
+  it('throws when the core ended the restore as outdated', async () => {
     const client = createClient({
       getIdentity: () => create(GetIdentityResponseSchema, { error: ErrorCode.CHAIN_OUTDATED }),
     })

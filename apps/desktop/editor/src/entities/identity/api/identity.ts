@@ -14,18 +14,24 @@ import type { IdentityFailure, IdentityInfo, KitProof, LinkMode, LinkRole } from
 import { IDENTITY_WORDS } from '../words'
 
 /** The core ended the restore because the server holds an older chain than the kit names, or none. */
-export class RestoreRefusedError extends ReportedError {}
+export class RestoreChainOutdatedError extends ReportedError {}
 
 /** The calls that keep the identity of this device. */
 export const createAccountApi = (identity: AccountClient) => ({
   /** The identity of this device, or undefined when it has none. */
   getIdentity: async (): Promise<IdentityInfo | undefined> => {
+    const found = await identity.get()
+    return found === undefined ? undefined : { ...found }
+  },
+
+  /** The identity of this device while a restore runs; throws `RestoreChainOutdatedError` once the core ended the restore as outdated. */
+  getRestoredIdentity: async (): Promise<IdentityInfo | undefined> => {
     try {
       const found = await identity.get()
       return found === undefined ? undefined : { ...found }
     } catch (caughtError) {
       if (caughtError instanceof ChainOutdatedError) {
-        throw new RestoreRefusedError(IDENTITY_WORDS.chainOutdated)
+        throw new RestoreChainOutdatedError(IDENTITY_WORDS.chainOutdated)
       }
       throw caughtError
     }

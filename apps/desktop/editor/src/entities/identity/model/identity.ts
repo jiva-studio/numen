@@ -7,7 +7,7 @@ import { createRequestGuard } from '@numen/ui'
 import { ReportedError, type Result } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
-import { type IdentityApi, RestoreRefusedError } from '../api/identity'
+import { type IdentityApi, RestoreChainOutdatedError } from '../api/identity'
 import type { IdentityFailure, IdentityInfo, KitProof } from '../lib/types'
 import { IDENTITY_WORDS } from '../words'
 import { createDeviceStore } from './devices'
@@ -42,13 +42,13 @@ const waitForIdentity = async (
   for (let polls = 0; polls < RESTORE_LIMIT_MS / RESTORE_POLL_MS; polls += 1) {
     await sleep(RESTORE_POLL_MS, signal)
     try {
-      const found = await api.account.getIdentity()
+      const found = await api.account.getRestoredIdentity()
       failures = 0
       signal?.throwIfAborted()
       if (found !== undefined) return found
     } catch (caughtError) {
       if (signal?.aborted === true) throw caughtError
-      if (caughtError instanceof RestoreRefusedError) throw caughtError
+      if (caughtError instanceof RestoreChainOutdatedError) throw caughtError
       failures += 1
       if (failures >= RESTORE_READ_FAILURES) throw caughtError
     }

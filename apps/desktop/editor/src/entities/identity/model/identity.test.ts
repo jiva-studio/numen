@@ -3,7 +3,7 @@ import type { Result } from '@numen/result'
 import type { IdentityFailure, IdentityInfo } from '../lib/types'
 import { IDENTITY_WORDS } from '../words'
 import { createIdentityStore } from './identity'
-import { RestoreRefusedError } from '../api/identity'
+import { RestoreChainOutdatedError } from '../api/identity'
 import { type IdentityCalls, wrapIdentityClient } from '@/testing/identityClient'
 
 const asValue = <T>(value: T): Result<T, IdentityFailure> => ({ ok: true, value })
@@ -283,7 +283,7 @@ describe('the identity store restoring from words', () => {
 
   it('ends the wait with the words for an outdated chain at once', async () => {
     vi.useFakeTimers()
-    const get = vi.fn(() => Promise.reject(new RestoreRefusedError(IDENTITY_WORDS.chainOutdated)))
+    const get = vi.fn(() => Promise.reject(new RestoreChainOutdatedError(IDENTITY_WORDS.chainOutdated)))
     const { store } = createStore(createClient({ get }))
 
     const answer = await settle(store.restore({ words: WORDS }))
