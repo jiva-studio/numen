@@ -30,7 +30,7 @@ export default defineConfig({
     // today, so a change may only raise it.
     coverage: {
       include: ['src/**'],
-      exclude: [...coverageConfigDefaults.exclude, '**/*.stories.ts', 'src/vite.ts'],
+      exclude: [...coverageConfigDefaults.exclude, '**/*.stories.ts', 'src/**/fixtures/**', 'src/vite.ts'],
       reporter: ['text-summary'],
       thresholds: { statements: 95, branches: 91, functions: 94, lines: 95 },
     },
