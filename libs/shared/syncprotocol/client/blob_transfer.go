@@ -14,7 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 )
 
-const maxRefusalSize = 64 << 10
+const maxErrorBodySize = 64 << 10
 
 // PutBlob uploads the body to a presigned URL with one PUT. It sends no bearer and no protocol version: the
 // URL carries the permission.
@@ -58,23 +58,23 @@ func GetBlob(ctx context.Context, httpClient *http.Client, url string) (blob []b
 
 func checkTransferStatus(operation string, response *http.Response) error {
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return describeRefusal(operation, response)
+		return describeTransferError(operation, response)
 	}
 	return nil
 }
 
-func describeRefusal(operation string, response *http.Response) error {
+func describeTransferError(operation string, response *http.Response) error {
 	if response.Body == nil {
 		return fmt.Errorf("%s: the storage answered %d", operation, response.StatusCode)
 	}
-	var refusal struct {
+	var storageError struct {
 		Code    string `xml:"Code"`
 		Message string `xml:"Message"`
 	}
-	if xml.NewDecoder(io.LimitReader(response.Body, maxRefusalSize)).Decode(&refusal) != nil || refusal.Code == "" {
+	if xml.NewDecoder(io.LimitReader(response.Body, maxErrorBodySize)).Decode(&storageError) != nil || storageError.Code == "" {
 		return fmt.Errorf("%s: the storage answered %d", operation, response.StatusCode)
 	}
-	return fmt.Errorf("%s: the storage answered %d %s: %s", operation, response.StatusCode, refusal.Code, refusal.Message)
+	return fmt.Errorf("%s: the storage answered %d %s: %s", operation, response.StatusCode, storageError.Code, storageError.Message)
 }
 
 func closeBody(response *http.Response, err *error) {
@@ -117,11 +117,11 @@ func takeRangeBody(response *http.Response, from int64) (io.ReadCloser, error) {
 	if response.StatusCode == http.StatusPartialContent || (response.StatusCode == http.StatusOK && from == 0) {
 		return response.Body, nil
 	}
-	refusal := describeRefusal("download a range", response)
+	storageError := describeTransferError("download a range", response)
 	if closeErr := response.Body.Close(); closeErr != nil {
-		return nil, fmt.Errorf("%w: %w", refusal, closeErr)
+		return nil, fmt.Errorf("%w: %w", storageError, closeErr)
 	}
-	return nil, refusal
+	return nil, storageError
 }
 
 func newUploadRequest(ctx context.Context, url string, body []byte) (*http.Request, error) {
