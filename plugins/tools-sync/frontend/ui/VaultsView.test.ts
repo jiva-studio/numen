@@ -235,7 +235,7 @@ describe('VaultsView', () => {
   })
 
   describe('Remove the files', () => {
-    const renderPaused = () =>
+    const renderPausedVault = () =>
       render({
         vaults: [
           createVault({
@@ -256,7 +256,7 @@ describe('VaultsView', () => {
     }
 
     it('removes nothing until the person confirms', async () => {
-      const { wrapper, client } = await renderPaused()
+      const { wrapper, client } = await renderPausedVault()
 
       await findButton(wrapper, 'Remove the files')?.trigger('click')
 
@@ -270,7 +270,7 @@ describe('VaultsView', () => {
     })
 
     it('removes nothing when the person cancels', async () => {
-      const { wrapper, client } = await renderPaused()
+      const { wrapper, client } = await renderPausedVault()
       await findButton(wrapper, 'Remove the files')?.trigger('click')
 
       await answer('Cancel')

@@ -95,14 +95,6 @@ function onLinkKey(): void {
   submitKey().catch(onFailure)
 }
 
-function onAskUnlink(): void {
-  isConfirmingUnlink.value = true
-}
-
-function onCancelUnlink(): void {
-  isConfirmingUnlink.value = false
-}
-
 function onConfirmUnlink(): void {
   isConfirmingUnlink.value = false
   unlink().catch(onFailure)
@@ -174,7 +166,7 @@ function onFailure(failure: unknown): void {
           :is-exporting="accountData?.state.isExporting.value === true"
           @change-plan="isChoosingChange = true"
           @manage="onManage"
-          @unlink="onAskUnlink"
+          @unlink="isConfirmingUnlink = true"
           @open-legal="onOpenLegal"
           @export="onExport"
           @delete="onAskDelete"
@@ -294,7 +286,7 @@ function onFailure(failure: unknown): void {
     <UnlinkKeyDialog
       v-if="isConfirmingUnlink"
       @confirm="onConfirmUnlink"
-      @cancel="onCancelUnlink"
+      @cancel="isConfirmingUnlink = false"
     />
     <ChangePlanDialog
       v-if="isChoosingChange && canChange"
