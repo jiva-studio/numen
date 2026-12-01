@@ -2,6 +2,7 @@ package host_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http/httptest"
 	"reflect"
@@ -18,17 +19,31 @@ import (
 // frontmatterHost answers ReadFrontmatter with the notes it holds and records the request.
 type frontmatterHost struct {
 	unimplementedHost
-	asked   *v1.ReadFrontmatterRequest
-	vault   string
-	refused bool
+	asked     *v1.ReadFrontmatterRequest
+	vault     string
+	refused   bool
+	rpcErr    error
+	callError v1.ErrorCode
+	isBadJSON bool
 }
 
 func (h *frontmatterHost) ReadFrontmatter(
 	_ context.Context, req *connect.Request[v1.ReadFrontmatterRequest],
 ) (*connect.Response[v1.ReadFrontmatterResponse], error) {
 	h.asked, h.vault = req.Msg, req.Header().Get("Numen-Vault")
+	if h.rpcErr != nil {
+		return nil, h.rpcErr
+	}
 	if h.refused {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("1001 paths, at most 1000"))
+	}
+	if h.callError != 0 {
+		return connect.NewResponse(&v1.ReadFrontmatterResponse{Error: h.callError}), nil
+	}
+	if h.isBadJSON {
+		return connect.NewResponse(&v1.ReadFrontmatterResponse{
+			Notes: []*v1.NoteFrontmatter{{Path: "bad.md", Values: []byte("{bad")}},
+		}), nil
 	}
 	return connect.NewResponse(&v1.ReadFrontmatterResponse{
 		Notes:         []*v1.NoteFrontmatter{{Path: "a.md", Values: []byte(`{"tags":["river","lake"]}`)}, {Path: "b.md", Values: []byte(`{}`)}},
@@ -66,7 +81,35 @@ func TestReadFrontmatterSendsTheQueryAndReadsTheValues(t *testing.T) {
 func TestReadFrontmatterOverTheLimitsIsItsOwnError(t *testing.T) {
 	_, err := frontmatterClientTo(t, &frontmatterHost{refused: true}).ReadFrontmatter(t.Context(), host.FrontmatterQuery{})
 
-	if !errors.Is(err, host.ErrInvalidFrontmatterQuery) {
-		t.Errorf("got %v, want ErrInvalidFrontmatterQuery", err)
+	if !errors.Is(err, host.ErrInvalidFrontmatterQuery) || connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("got %v, want wrapped ErrInvalidFrontmatterQuery with CodeInvalidArgument", err)
+	}
+}
+
+func TestReadFrontmatterClampsPageSizeAndHandlesErrors(t *testing.T) {
+	h := &frontmatterHost{}
+	if _, err := frontmatterClientTo(t, h).ReadFrontmatter(t.Context(), host.FrontmatterQuery{PageSize: (1 << 30) + 1}); err != nil {
+		t.Fatal(err)
+	}
+	if h.asked.GetPageSize() != 1<<30 {
+		t.Errorf("pageSize = %d, want %d", h.asked.GetPageSize(), 1<<30)
+	}
+
+	_, err := frontmatterClientTo(t, &frontmatterHost{rpcErr: connect.NewError(connect.CodeNotFound, errors.New("missing"))}).
+		ReadFrontmatter(t.Context(), host.FrontmatterQuery{})
+	if !errors.Is(err, host.ErrUnknownVault) {
+		t.Errorf("rpc error = %v, want ErrUnknownVault", err)
+	}
+
+	_, err = frontmatterClientTo(t, &frontmatterHost{callError: v1.ErrorCode_ERROR_CODE_NO_VAULT}).
+		ReadFrontmatter(t.Context(), host.FrontmatterQuery{})
+	if !errors.Is(err, host.ErrNoVault) {
+		t.Errorf("response error = %v, want ErrNoVault", err)
+	}
+
+	_, err = frontmatterClientTo(t, &frontmatterHost{isBadJSON: true}).
+		ReadFrontmatter(t.Context(), host.FrontmatterQuery{})
+	if syntaxErr, ok := errors.AsType[*json.SyntaxError](err); !ok {
+		t.Fatalf("bad json error = %v (%v), want wrapped *json.SyntaxError", err, syntaxErr)
 	}
 }

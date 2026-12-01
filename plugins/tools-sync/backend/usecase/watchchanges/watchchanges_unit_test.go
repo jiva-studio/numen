@@ -1,0 +1,491 @@
+package watchchanges
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+)
+
+type stubJitter struct {
+	pick func(limit time.Duration) time.Duration
+}
+
+func (j stubJitter) Pick(limit time.Duration) time.Duration {
+	if j.pick == nil {
+		return limit
+	}
+	return j.pick(limit)
+}
+
+type waitRequest struct {
+	duration time.Duration
+	release  chan error
+}
+
+type stubClock struct {
+	mu       sync.Mutex
+	requests chan waitRequest
+	waits    []time.Duration
+	autoErr  error
+	autoPass bool
+}
+
+func createBlockingClock() *stubClock {
+	return &stubClock{requests: make(chan waitRequest, 32)}
+}
+
+func createAutoClock(err error) *stubClock {
+	return &stubClock{autoPass: true, autoErr: err}
+}
+
+func (c *stubClock) Now() time.Time { return time.Unix(1_700_000_000, 0) }
+
+func (c *stubClock) Wait(ctx context.Context, d time.Duration) error {
+	c.mu.Lock()
+	c.waits = append(c.waits, d)
+	autoPass := c.autoPass
+	autoErr := c.autoErr
+	c.mu.Unlock()
+	if autoPass {
+		if autoErr != nil {
+			return autoErr
+		}
+		return ctx.Err()
+	}
+	req := waitRequest{duration: d, release: make(chan error, 1)}
+	c.requests <- req
+	select {
+	case err := <-req.release:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (c *stubClock) getWaits() []time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.waits)
+}
+
+type stubWatch struct {
+	heartbeat time.Duration
+	receive   func(ctx context.Context) (ports.HintEvent, error)
+	closeErr  error
+	mu        sync.Mutex
+	closeCnt  int
+}
+
+func (w *stubWatch) GetHeartbeat() time.Duration { return w.heartbeat }
+
+func (w *stubWatch) Receive(ctx context.Context) (ports.HintEvent, error) {
+	return w.receive(ctx)
+}
+
+func (w *stubWatch) Close() error {
+	w.mu.Lock()
+	w.closeCnt++
+	w.mu.Unlock()
+	return w.closeErr
+}
+
+func (w *stubWatch) getCloseCount() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.closeCnt
+}
+
+type stubHints struct {
+	watch func(ctx context.Context) (ports.Watch, error)
+}
+
+func (h stubHints) Watch(ctx context.Context) (ports.Watch, error) {
+	return h.watch(ctx)
+}
+
+type stubHost struct {
+	ports.Host
+	vaults []domain.Vault
+	err    error
+	calls  int
+}
+
+func (h *stubHost) GetVaults(context.Context) ([]domain.Vault, error) {
+	h.calls++
+	return h.vaults, h.err
+}
+
+type stubLinks struct {
+	ports.Links
+	links map[domain.VaultID]vaultlink.Link
+	errs  map[domain.VaultID]error
+}
+
+func (l *stubLinks) ReadLink(_ context.Context, id domain.VaultID) (vaultlink.Link, error) {
+	if err, ok := l.errs[id]; ok {
+		return vaultlink.Link{}, err
+	}
+	return l.links[id], nil
+}
+
+type stubWaker struct {
+	mu     sync.Mutex
+	woken  []domain.VaultID
+	notify chan domain.VaultID
+}
+
+func (w *stubWaker) Wake(vault domain.VaultID) {
+	w.mu.Lock()
+	w.woken = append(w.woken, vault)
+	w.mu.Unlock()
+	if w.notify != nil {
+		w.notify <- vault
+	}
+}
+
+func (w *stubWaker) getWoken() []domain.VaultID {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Clone(w.woken)
+}
+
+func TestPickWait_BoundsAndOddDuration(t *testing.T) {
+	t.Parallel()
+	uZero := NewWatchChanges(Deps{Jitter: stubJitter{pick: func(time.Duration) time.Duration { return 0 }}})
+	if got := uZero.pickWait(10 * time.Second); got != 5*time.Second {
+		t.Errorf("pickWait(10s, jitter=0) = %v, want 5s", got)
+	}
+
+	uFull := NewWatchChanges(Deps{Jitter: stubJitter{pick: func(limit time.Duration) time.Duration { return limit }}})
+	if got := uFull.pickWait(5); got != 5 {
+		t.Errorf("pickWait(5ns, jitter=limit) = %v, want 5ns", got)
+	}
+
+	var receivedLimit time.Duration
+	uMid := NewWatchChanges(Deps{Jitter: stubJitter{pick: func(limit time.Duration) time.Duration {
+		receivedLimit = limit
+		return limit / 2
+	}}})
+	if got := uMid.pickWait(10 * time.Second); got != 7500*time.Millisecond || receivedLimit != 5*time.Second {
+		t.Errorf("pickWait(10s, half) = %v (limit=%v), want 7.5s (limit=5s)", got, receivedLimit)
+	}
+}
+
+func TestWakeFor_FiltersByHeartbeatHostErrorLinkErrorRemoteAndSeq(t *testing.T) {
+	t.Parallel()
+	host := &stubHost{
+		vaults: []domain.Vault{
+			{ID: "v-err"},
+			{ID: "v-other"},
+			{ID: "v-equal"},
+			{ID: "v-ahead"},
+			{ID: "v-behind-1"},
+			{ID: "v-behind-2"},
+		},
+	}
+	links := &stubLinks{
+		errs: map[domain.VaultID]error{"v-err": errors.New("no link")},
+		links: map[domain.VaultID]vaultlink.Link{
+			"v-other":    {RemoteVaultID: "remote-other", ServerSeq: 1},
+			"v-equal":    {RemoteVaultID: "remote-a", ServerSeq: 10},
+			"v-ahead":    {RemoteVaultID: "remote-a", ServerSeq: 11},
+			"v-behind-1": {RemoteVaultID: "remote-a", ServerSeq: 9},
+			"v-behind-2": {RemoteVaultID: "remote-a", ServerSeq: 0},
+		},
+	}
+	waker := &stubWaker{}
+	u := NewWatchChanges(Deps{Host: host, Links: links, Waker: waker})
+
+	// Heartbeat does not query host or wake anything.
+	u.wakeFor(t.Context(), ports.HintEvent{RemoteVaultID: "", Seq: 99})
+	if host.calls != 0 || len(waker.getWoken()) != 0 {
+		t.Fatalf("heartbeat calls=%d woken=%v, want 0, empty", host.calls, waker.getWoken())
+	}
+
+	// Host error returns early without waking.
+	host.err = errors.New("host down")
+	u.wakeFor(t.Context(), ports.HintEvent{RemoteVaultID: "remote-a", Seq: 10})
+	if len(waker.getWoken()) != 0 {
+		t.Fatalf("host error woken=%v, want empty", waker.getWoken())
+	}
+
+	// Matching remote vaults with strictly lower ServerSeq are woken.
+	host.err = nil
+	u.wakeFor(t.Context(), ports.HintEvent{RemoteVaultID: "remote-a", Seq: 10})
+	want := []domain.VaultID{"v-behind-1", "v-behind-2"}
+	if got := waker.getWoken(); !slices.Equal(got, want) {
+		t.Errorf("woken = %v, want %v", got, want)
+	}
+}
+
+func TestExecute_BackoffDoublesToCapAndResetsAfterOpen(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	clock := createBlockingClock()
+	attempt := 0
+	hints := stubHints{
+		watch: func(context.Context) (ports.Watch, error) {
+			attempt++
+			// Fail 8 times to reach longestRetryWait (3, 6, 12, 24, 48, 96, 120, 120), then succeed once.
+			if attempt <= 8 {
+				return nil, errors.New("dial failed")
+			}
+			return &stubWatch{
+				heartbeat: 5 * time.Second,
+				receive: func(context.Context) (ports.HintEvent, error) {
+					return ports.HintEvent{}, errors.New("stream ended")
+				},
+			}, nil
+		},
+	}
+
+	u := NewWatchChanges(Deps{
+		Hints:  hints,
+		Clock:  clock,
+		Jitter: stubJitter{},
+	})
+
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+
+	wantWaits := []time.Duration{
+		3 * time.Second,
+		6 * time.Second,
+		12 * time.Second,
+		24 * time.Second,
+		48 * time.Second,
+		96 * time.Second,
+		120 * time.Second,
+		120 * time.Second,
+	}
+	for i, want := range wantWaits {
+		req := <-clock.requests
+		if req.duration != want {
+			t.Fatalf("backoff[%d] = %v, want %v", i, req.duration, want)
+		}
+		req.release <- nil
+	}
+
+	// Attempt 9 opens the stream, starts a silence timer of 3*5s=15s, then Receive returns error.
+	// Consume silence timer wait (canceled when Receive errors) and then retry wait (must reset to 3s).
+	var gotResetWait time.Duration
+	for {
+		req := <-clock.requests
+		if req.duration == 3*time.Second {
+			gotResetWait = req.duration
+			waitErr := errors.New("clock aborted")
+			req.release <- waitErr
+			err := <-finished
+			if !errors.Is(err, waitErr) {
+				t.Fatalf("Execute() error = %v, want %v", err, waitErr)
+			}
+			break
+		}
+		if req.duration != 15*time.Second {
+			t.Fatalf("unexpected wait duration %v", req.duration)
+		}
+	}
+	if gotResetWait != retryWait {
+		t.Errorf("post-open wait = %v, want %v", gotResetWait, retryWait)
+	}
+}
+
+func TestExecute_SilenceTimeoutUsesMinHeartbeatAndReopens(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	clock := createBlockingClock()
+	var watches []*stubWatch
+	var mu sync.Mutex
+	secondOpened := make(chan struct{}, 1)
+
+	hints := stubHints{
+		watch: func(context.Context) (ports.Watch, error) {
+			w := &stubWatch{
+				heartbeat: 200 * time.Millisecond, // below minHeartbeat (1s) -> silence = 3 * 1s = 3s
+				receive: func(rctx context.Context) (ports.HintEvent, error) {
+					<-rctx.Done()
+					return ports.HintEvent{}, rctx.Err()
+				},
+			}
+			mu.Lock()
+			watches = append(watches, w)
+			count := len(watches)
+			mu.Unlock()
+			if count == 2 {
+				secondOpened <- struct{}{}
+			}
+			return w, nil
+		},
+	}
+
+	u := NewWatchChanges(Deps{
+		Hints:  hints,
+		Clock:  clock,
+		Jitter: stubJitter{},
+	})
+
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+
+	// First silence timer must be silenceBeats * minHeartbeat = 3s.
+	silenceReq := <-clock.requests
+	if silenceReq.duration != silenceBeats*minHeartbeat {
+		t.Fatalf("silence wait = %v, want %v", silenceReq.duration, silenceBeats*minHeartbeat)
+	}
+	// Fire silence timeout.
+	silenceReq.release <- nil
+
+	// Retry wait after opened stream ended is retryWait (3s).
+	retryReq := <-clock.requests
+	if retryReq.duration != retryWait {
+		t.Fatalf("retry wait = %v, want %v", retryReq.duration, retryWait)
+	}
+	retryReq.release <- nil
+
+	<-secondOpened
+	cancel()
+	err := <-finished
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute() error = %v, want context.Canceled", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(watches) != 2 || watches[0].getCloseCount() != 1 || watches[1].getCloseCount() != 1 {
+		t.Errorf("watches opened=%d closeCounts=[%d, %d], want 2, [1, 1]", len(watches), watches[0].getCloseCount(), watches[1].getCloseCount())
+	}
+}
+
+func TestExecute_JoinsCloseErrorOnCancel(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+
+	closeErr := errors.New("close failed")
+	opened := make(chan struct{}, 1)
+	w := &stubWatch{
+		heartbeat: 5 * time.Second,
+		closeErr:  closeErr,
+		receive: func(rctx context.Context) (ports.HintEvent, error) {
+			select {
+			case opened <- struct{}{}:
+			default:
+			}
+			<-rctx.Done()
+			return ports.HintEvent{}, rctx.Err()
+		},
+	}
+	u := NewWatchChanges(Deps{
+		Hints:  stubHints{watch: func(context.Context) (ports.Watch, error) { return w, nil }},
+		Clock:  createBlockingClock(),
+		Jitter: stubJitter{},
+	})
+
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+
+	<-opened
+	cancel()
+	err := <-finished
+	if !errors.Is(err, context.Canceled) || !errors.Is(err, closeErr) {
+		t.Errorf("Execute() error = %v, want joined context.Canceled and %v", err, closeErr)
+	}
+}
+
+func TestExecute_ReceivesHeartbeatAndHintEventsAndResetsSilence(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	clock := createBlockingClock()
+	eventCh := make(chan ports.HintEvent, 2)
+	waker := &stubWaker{notify: make(chan domain.VaultID, 2)}
+	host := &stubHost{vaults: []domain.Vault{{ID: "vault-1"}}}
+	links := &stubLinks{links: map[domain.VaultID]vaultlink.Link{
+		"vault-1": {RemoteVaultID: "remote-1", ServerSeq: 1},
+	}}
+
+	w := &stubWatch{
+		heartbeat: 4 * time.Second,
+		receive: func(rctx context.Context) (ports.HintEvent, error) {
+			select {
+			case ev := <-eventCh:
+				return ev, nil
+			case <-rctx.Done():
+				return ports.HintEvent{}, rctx.Err()
+			}
+		},
+	}
+	u := NewWatchChanges(Deps{
+		Hints:  stubHints{watch: func(context.Context) (ports.Watch, error) { return w, nil }},
+		Host:   host,
+		Links:  links,
+		Waker:  waker,
+		Clock:  clock,
+		Jitter: stubJitter{},
+	})
+
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+
+	// Initial silence timer: 3 * 4s = 12s.
+	firstSilence := <-clock.requests
+	if firstSilence.duration != 12*time.Second {
+		t.Fatalf("first silence = %v, want 12s", firstSilence.duration)
+	}
+
+	// Send heartbeat -> resets silence timer (starts second 12s timer), no wake.
+	eventCh <- ports.HintEvent{}
+	secondSilence := <-clock.requests
+	if secondSilence.duration != 12*time.Second {
+		t.Fatalf("second silence = %v, want 12s", secondSilence.duration)
+	}
+	if len(waker.getWoken()) != 0 {
+		t.Fatalf("heartbeat woke %v, want none", waker.getWoken())
+	}
+
+	// Send real hint -> resets silence timer (starts third 12s timer) and wakes vault-1.
+	eventCh <- ports.HintEvent{RemoteVaultID: "remote-1", Seq: 2}
+	thirdSilence := <-clock.requests
+	if thirdSilence.duration != 12*time.Second {
+		t.Fatalf("third silence = %v, want 12s", thirdSilence.duration)
+	}
+	if woke := <-waker.notify; woke != "vault-1" {
+		t.Errorf("woke = %q, want vault-1", woke)
+	}
+
+	cancel()
+	if err := <-finished; !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute() error = %v, want context.Canceled", err)
+	}
+}
+
+func TestExecute_AlreadyCanceledBeforeFirstOpenReturnsImmediately(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	clock := createAutoClock(nil)
+	u := NewWatchChanges(Deps{
+		Hints:  stubHints{watch: func(context.Context) (ports.Watch, error) { return nil, errors.New("canceled") }},
+		Clock:  clock,
+		Jitter: stubJitter{},
+	})
+
+	err := u.Execute(ctx)
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute(canceled) = %v, want context.Canceled", err)
+	}
+	if len(clock.getWaits()) != 0 {
+		t.Errorf("clock waits = %v, want none", clock.getWaits())
+	}
+}

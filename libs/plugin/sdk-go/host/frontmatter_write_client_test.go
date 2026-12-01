@@ -25,6 +25,7 @@ type frontmatterWriter struct {
 	asked     *v1.WriteFrontmatterRequest
 	vault     string
 	callError v1.ErrorCode
+	rpcErr    error
 	denied    bool
 }
 
@@ -32,6 +33,9 @@ func (h *frontmatterWriter) WriteFrontmatter(
 	_ context.Context, req *connect.Request[v1.WriteFrontmatterRequest],
 ) (*connect.Response[v1.WriteFrontmatterResponse], error) {
 	h.asked, h.vault = req.Msg, req.Header().Get("Numen-Vault")
+	if h.rpcErr != nil {
+		return nil, h.rpcErr
+	}
 	if h.denied {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("needs vault:write"))
 	}
@@ -122,7 +126,32 @@ func TestWriteFrontmatterWithoutAVaultIsNoVault(t *testing.T) {
 func TestWriteFrontmatterWithoutVaultWriteIsDenied(t *testing.T) {
 	_, err := frontmatterWriterClient(t, &frontmatterWriter{denied: true}).WriteFrontmatter(t.Context(), []host.FrontmatterWrite{{Path: "a.md", Values: map[string]any{"tags": "river"}}})
 
-	if !errors.Is(err, host.ErrPermissionDenied) {
-		t.Errorf("got %v, want a permission denied error", err)
+	if !errors.Is(err, host.ErrPermissionDenied) || connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("got %v, want wrapped ErrPermissionDenied with CodePermissionDenied", err)
+	}
+}
+
+func TestWriteFrontmatterNormalizesNilValuesAndHandlesErrors(t *testing.T) {
+	h := &frontmatterWriter{}
+	if _, err := frontmatterWriterClient(t, h).WriteFrontmatter(t.Context(), []host.FrontmatterWrite{
+		{Path: "nil.md", Values: nil},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(h.asked.GetNotes()[0].GetValues()); got != "{}" {
+		t.Errorf("nil values encoded as %q, want {}", got)
+	}
+
+	_, err := frontmatterWriterClient(t, &frontmatterWriter{}).WriteFrontmatter(t.Context(), []host.FrontmatterWrite{
+		{Path: "bad.md", Values: map[string]any{"ch": make(chan int)}},
+	})
+	if typeErr, ok := errors.AsType[*json.UnsupportedTypeError](err); !ok || !strings.Contains(err.Error(), "bad.md") {
+		t.Fatalf("marshal error = %v (%v), want wrapped *json.UnsupportedTypeError naming bad.md", err, typeErr)
+	}
+
+	_, err = frontmatterWriterClient(t, &frontmatterWriter{rpcErr: connect.NewError(connect.CodeNotFound, errors.New("missing"))}).
+		WriteFrontmatter(t.Context(), []host.FrontmatterWrite{{Path: "a.md", Values: map[string]any{"k": "v"}}})
+	if !errors.Is(err, host.ErrUnknownVault) {
+		t.Errorf("rpc error = %v, want ErrUnknownVault", err)
 	}
 }
