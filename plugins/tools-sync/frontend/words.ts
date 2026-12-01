@@ -80,7 +80,8 @@ export const WORDS = {
   deleteQuestion: 'Delete cloud data',
   deleteWhen: 'The cloud copies of your vaults are deleted now. They cannot be restored.',
   deleteLocal: 'Your notes stay on your devices.',
-  deleteSubscription: 'Your subscription is cancelled now and is not charged again.',
+  deleteSubscription:
+    'Bought your subscription in the app? Your subscription is cancelled now. If you activated a license key, the purchaser keeps the subscription and can use the key again while it is valid.',
   deleteConfirm: 'Delete cloud data',
   deleteCancel: 'Cancel',
   cloudDataDeletedBadge: 'Deleted',

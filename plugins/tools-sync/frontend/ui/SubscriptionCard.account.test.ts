@@ -167,6 +167,7 @@ describe('SubscriptionCard account actions', () => {
     expect(text).toContain('They cannot be restored')
     expect(text).toContain('Your notes stay on your devices')
     expect(text).toContain('Your subscription is cancelled now')
+    expect(text).toContain('the purchaser keeps the subscription and can use the key again')
   })
 
   it('does not mention a subscription to cancel when there is none', async () => {
