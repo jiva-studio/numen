@@ -110,10 +110,7 @@ updated: 1 December 2026
 
 **9.4** We watch the volume of storage, transfer and requests of each Identity. We judge by amounts and patterns of use. We cannot read Cloud Data and do not judge by its content.
 
-**9.5** If use breaches clause 9.3, we may take one or more of these steps, starting with the mildest that is enough:
-
-- slow down requests of the Identity;
-- make the Identity read-only for a time, so that new uploads are refused.
+**9.5** If use breaches clause 9.3, we may slow down the Identity or make it read-only for a time.
 
 **9.6** During a restriction under clause 9.5 you can still read, export and delete your own Cloud Data and delete the Identity.
 
