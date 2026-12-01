@@ -2,7 +2,7 @@ package synctest
 
 import (
 	"bytes"
-	"crypto/md5"
+	"crypto/md5" //nolint:gosec // the stand-in bucket checks the Content-MD5 header the real bucket requires.
 	"encoding/base64"
 	"io"
 	"net/http"
@@ -229,6 +229,6 @@ func readUpload(r *http.Request) (*http.Request, []byte, error) {
 }
 
 func hasContentMD5(r *http.Request, body []byte) bool {
-	sum := md5.Sum(body)
+	sum := md5.Sum(body) //nolint:gosec // the stand-in bucket checks the Content-MD5 header the real bucket requires.
 	return r.Header.Get("Content-MD5") == base64.StdEncoding.EncodeToString(sum[:])
 }

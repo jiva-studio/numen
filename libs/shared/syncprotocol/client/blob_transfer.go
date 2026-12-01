@@ -3,7 +3,7 @@ package client
 import (
 	"bytes"
 	"context"
-	"crypto/md5"
+	"crypto/md5" //nolint:gosec // Content-MD5 is the integrity header the Object Lock bucket requires, not a security hash.
 	"encoding/base64"
 	"encoding/xml"
 	"errors"
@@ -130,7 +130,7 @@ func newUploadRequest(ctx context.Context, url string, body []byte) (*http.Reque
 		return nil, err
 	}
 	// A bucket with Object Lock refuses a write without Content-MD5.
-	sum := md5.Sum(body)
+	sum := md5.Sum(body) //nolint:gosec // Content-MD5 is the integrity header the Object Lock bucket requires, not a security hash.
 	request.Header.Set("Content-MD5", base64.StdEncoding.EncodeToString(sum[:]))
 	return request, nil
 }
