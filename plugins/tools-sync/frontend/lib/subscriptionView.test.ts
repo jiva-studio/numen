@@ -64,6 +64,7 @@ describe('formatSize', () => {
     expect(formatSize(512 * 2 ** 10)).toBe('512 KB')
   })
 })
+
 describe('getPlanLine', () => {
   it('joins the size, the price for a month and how often a monthly plan is billed', () => {
     expect(getPlanLine(PLUS)).toBe('100 GB, $10 / month, billed monthly')
