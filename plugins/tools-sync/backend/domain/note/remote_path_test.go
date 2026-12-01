@@ -2,6 +2,7 @@ package note_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
@@ -9,7 +10,7 @@ import (
 
 func TestCheckRemotePath_AcceptsOrdinaryPaths(t *testing.T) {
 	t.Parallel()
-	for _, path := range []string{"Journal/2026-11-23.md", "Рецепты/борщ.md", "a b/c.d.md", "Конспект/console.md", "com10.md", "attachments/photo.png"} {
+	for _, path := range []string{"Journal/2026-11-23.md", "Рецепты/борщ.md", "a b/c.d.md", "Конспект/console.md", "com10.md", "attachments/photo.png", strings.Repeat("a", 252) + ".md", strings.Repeat("я", 126) + ".md"} {
 		if err := note.CheckRemotePath(path); err != nil {
 			t.Errorf("CheckRemotePath(%q) = %v, want nil", path, err)
 		}
@@ -48,6 +49,9 @@ func TestCheckRemotePath_RefusesPathsThatLeaveOrBreakAVault(t *testing.T) {
 		"nested mixed case git":      "notes/.Git/x",
 		"upper case trash folder":    ".TRASH/a.md",
 		"temporary file":             "a.tmp",
+		"segment of 256 bytes":       strings.Repeat("a", 253) + ".md",
+		"folder of 256 bytes":        strings.Repeat("a", 256) + "/x.md",
+		"multi-byte segment of 256":  strings.Repeat("я", 126) + "abcd.md",
 	} {
 		if err := note.CheckRemotePath(path); !errors.Is(err, note.ErrInvalidPath) {
 			t.Errorf("%s: CheckRemotePath(%q) = %v, want ErrInvalidPath", name, path, err)

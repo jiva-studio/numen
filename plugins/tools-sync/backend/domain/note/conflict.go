@@ -5,21 +5,34 @@ import (
 	"path"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 )
 
 // GetConflictCopyPath returns the path of the copy that keeps the other text of a note changed on two computers, in the
-// folder of the note, in normal form C. Number 1 has no number in its name.
+// folder of the note, in normal form C. Number 1 has no number in its name. The stem is cut on a rune boundary so the
+// name stays within maxSegmentBytes.
 func GetConflictCopyPath(notePath string, day time.Time, number int) string {
 	composed := norm.NFC.String(notePath)
 	stem := strings.TrimSuffix(path.Base(composed), path.Ext(composed))
-	name := fmt.Sprintf("%s (conflict %s", stem, day.Format(time.DateOnly))
+	suffix := fmt.Sprintf(" (conflict %s", day.Format(time.DateOnly))
 	if number > 1 {
-		name = fmt.Sprintf("%s %d", name, number)
+		suffix = fmt.Sprintf("%s %d", suffix, number)
 	}
-	return path.Join(path.Dir(composed), name+").md")
+	suffix += ").md"
+	return path.Join(path.Dir(composed), cutOnRune(stem, maxSegmentBytes-len(suffix))+suffix)
+}
+
+func cutOnRune(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	for limit > 0 && !utf8.RuneStart(text[limit]) {
+		limit--
+	}
+	return text[:limit]
 }
 
 // IsCaseClash reports whether two paths are different names that differ in letter case once both are in normal form C.

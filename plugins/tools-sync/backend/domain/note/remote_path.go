@@ -9,8 +9,10 @@ import (
 
 // CheckRemotePath returns nil for a path that a device of the account may write into the vault: the path is
 // clean and relative, has no backslash, control character or any of : * ? " < > |, no segment is a Windows device
-// name (CON, NUL, COM1 and the like, with or without an extension) or ends in a dot or a space, and the path is one
+// name (CON, NUL, COM1 and the like, with or without an extension) or ends in a dot or a space, no segment is over 255 bytes, and the path is one
 // that IsSyncable names. The error wraps ErrInvalidPath.
+const maxSegmentBytes = 255
+
 func CheckRemotePath(notePath string) error {
 	if notePath == "" || path.Clean(notePath) != notePath || strings.HasPrefix(notePath, "/") || strings.HasPrefix(notePath, "../") || notePath == ".." {
 		return fmt.Errorf("%w: the path is not clean and relative", ErrInvalidPath)
@@ -19,6 +21,9 @@ func CheckRemotePath(notePath string) error {
 		return fmt.Errorf("%w: the path holds a character no platform accepts", ErrInvalidPath)
 	}
 	for segment := range strings.SplitSeq(notePath, "/") {
+		if len(segment) > maxSegmentBytes {
+			return fmt.Errorf("%w: a name over %d bytes", ErrInvalidPath, maxSegmentBytes)
+		}
 		if isDeviceName(segment) || strings.HasSuffix(segment, ".") || strings.HasSuffix(segment, " ") {
 			return fmt.Errorf("%w: a name that Windows cannot hold", ErrInvalidPath)
 		}

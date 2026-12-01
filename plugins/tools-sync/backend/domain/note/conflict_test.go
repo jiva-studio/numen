@@ -1,8 +1,10 @@
 package note_test
 
 import (
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 )
@@ -85,5 +87,39 @@ func TestIsCaseClash(t *testing.T) {
 				t.Errorf("IsCaseClash(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
 			}
 		})
+	}
+}
+
+func TestGetConflictCopyPath_KeepsTheNameWithinTheLimitOfASegment(t *testing.T) {
+	for _, number := range []int{1, 2, 12} {
+		got := note.GetConflictCopyPath("Food/"+strings.Repeat("a", 252)+".md", day(), number)
+
+		name := strings.TrimPrefix(got, "Food/")
+		if len(name) > 255 {
+			t.Errorf("copy name %d has %d bytes, want at most 255", number, len(name))
+		}
+		if !strings.HasSuffix(name, ".md") || !strings.Contains(name, " (conflict 2026-11-23") {
+			t.Errorf("copy name %d = %q, want the day and the extension kept", number, name)
+		}
+	}
+}
+
+func TestGetConflictCopyPath_DoesNotCutARuneInHalf(t *testing.T) {
+	for _, stem := range []string{strings.Repeat("я", 126), "a" + strings.Repeat("я", 126), strings.Repeat("😀", 63)} {
+		got := note.GetConflictCopyPath(stem+".md", day(), 1)
+
+		if len(got) > 255 || !utf8.ValidString(got) {
+			t.Errorf("copy name of %d bytes, valid %v, want at most 255 bytes and valid UTF-8", len(got), utf8.ValidString(got))
+		}
+	}
+}
+
+func TestGetConflictCopyPath_KeepsAShortNameWhole(t *testing.T) {
+	stem := strings.Repeat("я", 100)
+
+	got := note.GetConflictCopyPath(stem+".md", day(), 1)
+
+	if want := stem + " (conflict 2026-11-23).md"; got != want {
+		t.Errorf("copy path = %q, want %q", got, want)
 	}
 }
