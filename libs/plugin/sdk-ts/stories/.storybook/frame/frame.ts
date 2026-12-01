@@ -23,7 +23,8 @@ export interface FrameTab {
  *
  * The window around it holds the file tree of the Physics vault, with the row `selected` chosen, unless
  * `files` is false, and the note `notePath` in the panes a story does not take. `selected` is that note
- * when not given, and the folder of the chosen row is drawn open.
+ * when not given, and the folder of the chosen row is drawn open. `tagged` draws the tags of the notes at the end of their rows,
+ * and `synced` the sync badge in the status slot of the title bar, unless the story fills it.
  */
 export interface Frame {
   readonly place: 'tab' | 'files' | 'title-bar' | 'title-status' | 'status-bar' | 'phone'
@@ -34,6 +35,8 @@ export interface Frame {
   readonly share?: number
   readonly selected?: string
   readonly files?: boolean
+  readonly tagged?: boolean
+  readonly synced?: boolean
   readonly title?: string
   readonly platform?: 'mac' | 'windows'
 }

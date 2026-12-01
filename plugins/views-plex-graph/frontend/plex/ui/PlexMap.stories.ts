@@ -17,7 +17,7 @@ import {
   Type,
   Waypoints,
 } from '@lucide/vue'
-import { ref } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { Menu, type MenuItem } from '@numen/ui'
 import Plex from './Plex.vue'
 import { RELATION_NAMES } from '../lib/relation'
@@ -65,6 +65,7 @@ const createPair = (from: string, to: string, texts: readonly [string, string]):
 const createEdge = (neighbor: PlexNode): PlexEdge => {
   const label = LABELS[neighbor.id]
   if (neighbor.relation === 'sibling') return { from: 'thermodynamics', to: neighbor.id }
+  if (neighbor.relation === 'reference') return { from: 'focus', to: neighbor.id, arrows: ['to'] }
   if (neighbor.relation === 'parent' || neighbor.relation === 'jump') {
     return label
       ? createLine(neighbor.id, 'focus', label, 'from')
@@ -86,6 +87,63 @@ const WIDE = createGraph([
   node('volume', 'Volume', 'sibling'),
   node('work', 'Work', 'sibling'),
 ])
+
+/** The window's graph: the wide one, with two notes that cite Entropy in their text. */
+const WITH_REFERENCES = createGraph([
+  ...WIDE.nodes.filter((one) => one.relation !== 'focus'),
+  node('boltzmann-1877', 'Boltzmann 1877', 'reference'),
+  node('on-heat', 'On Heat and Order', 'reference'),
+])
+
+const TAGGED_NODES: Readonly<Record<string, readonly { name: string; color: number }[]>> = {
+  'Physics/Entropy.md': [
+    { name: 'Thermodynamics', color: 2 },
+    { name: 'Information', color: 8 },
+  ],
+  'Physics/The second law.md': [{ name: 'Thermodynamics', color: 2 }],
+  "Computation/Landauer's principle.md": [{ name: 'Information', color: 8 }],
+  'Reading/Boltzmann 1877.pdf': [{ name: 'Source', color: 4 }],
+}
+
+const NODE_PATHS: Readonly<Record<string, string>> = {
+  focus: 'Physics/Entropy.md',
+  'second-law': 'Physics/The second law.md',
+  landauer: "Computation/Landauer's principle.md",
+  'boltzmann-1877': 'Reading/Boltzmann 1877.pdf',
+}
+
+/** Stands in for the chips of the tags plugin under a node. */
+const TagChips = defineComponent({
+  props: { path: { type: String, required: true } },
+  render() {
+    const chips = (TAGGED_NODES[this.path] ?? []).map((tag) =>
+      h(
+        'span',
+        {
+          style: `display:inline-flex;align-items:center;gap:0.25rem;padding:0.0625rem 0.375rem;border-radius:var(--numen-radius-pill);background:color-mix(in srgb, var(--numen-tag-${tag.color}) 18%, transparent);white-space:nowrap`,
+        },
+        [
+          h('span', {
+            style: `inline-size:0.5rem;block-size:0.5rem;border-radius:50%;background:var(--numen-tag-${tag.color})`,
+          }),
+          tag.name,
+        ],
+      ),
+    )
+    return h(
+      'span',
+      {
+        style:
+          'display:flex;flex-wrap:wrap;justify-content:center;gap:var(--numen-node-gap);margin-block-start:var(--numen-node-gap);font-size:var(--numen-text-1);line-height:1.2',
+      },
+      chips,
+    )
+  },
+})
+
+const TAG_WIDGETS = [{ key: 'org.example.tags/view/tags', component: TagChips }]
+
+const getPathOf = (id: string): string => NODE_PATHS[id] ?? `${id}.md`
 
 /**
  * The menu items of a node, in display groups: open the note, file actions,
@@ -264,15 +322,28 @@ export const InTheWindow: Story = {
       note: 'after',
       share: 0.6,
       selected: 'Physics/Entropy.md',
+      tagged: true,
+      synced: true,
     },
     screenshot: [{ name: 'map', over: '[aria-label="The second law, child"]' }],
   },
   render: () => ({
     components: { Plex },
-    setup: () => ({ graph: ref<PlexGraph>(WIDE), creatable: RELATION_NAMES }),
+    setup: () => ({
+      graph: ref<PlexGraph>(WITH_REFERENCES),
+      creatable: RELATION_NAMES,
+      widgets: TAG_WIDGETS,
+      getPathOf,
+    }),
     template: `
       <div style="height: 100%">
-        <Plex :graph="graph" :creatable="creatable" :duration="420" />
+        <Plex
+          :graph="graph"
+          :creatable="creatable"
+          :duration="420"
+          :get-path="getPathOf"
+          :widgets-below="widgets"
+        />
       </div>
     `,
   }),

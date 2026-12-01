@@ -349,3 +349,15 @@ export const DEFAULT_NOTE: NotePath = 'Physics/Entropy.md'
 /** Returns the title a tab gives the note at `path`: its file name without the extension. */
 export const getNoteTitle = (path: string): string =>
   (path.split('/').pop() ?? path).replace(/\.md$/, '')
+
+/** The tags of the notes that carry any, with the number of the color token each is drawn in. */
+export const TAGS: Readonly<Record<string, readonly { name: string; color: number }[]>> = {
+  'Physics/Entropy.md': [
+    { name: 'Thermodynamics', color: 2 },
+    { name: 'Information', color: 8 },
+  ],
+  'Physics/The second law.md': [{ name: 'Thermodynamics', color: 2 }],
+  "Computation/Landauer's principle.md": [{ name: 'Information', color: 8 }],
+  'Reading/Boltzmann 1877.pdf': [{ name: 'Source', color: 4 }],
+  'Reading list.md': [{ name: 'Draft', color: 2 }],
+}

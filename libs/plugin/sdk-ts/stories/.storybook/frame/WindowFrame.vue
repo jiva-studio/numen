@@ -21,7 +21,7 @@ import {
 } from '@lucide/vue'
 import { Prose, Tree } from '@numen/ui'
 import type { Frame, TabIcon } from './frame'
-import { DEFAULT_NOTE, getNoteTitle, NOTES, OPEN, ROWS, VAULT_NAME } from './vault'
+import { DEFAULT_NOTE, getNoteTitle, NOTES, OPEN, ROWS, TAGS, VAULT_NAME } from './vault'
 
 const props = defineProps<{ frame: Frame }>()
 
@@ -87,6 +87,9 @@ const getRowIcon = (id: string, isOpen: boolean) => {
       <span class="window-frame__title">{{ title }}</span>
       <span class="window-frame__status">
         <slot v-if="frame.place === 'title-status'" />
+        <span v-else-if="frame.synced" class="window-frame__sync" role="status">
+          <i class="window-frame__sync-dot" />Synced
+        </span>
       </span>
       <span v-if="isWindows" class="window-frame__caption" aria-hidden="true">
         <Minus :size="15" />
@@ -115,6 +118,16 @@ const getRowIcon = (id: string, isOpen: boolean) => {
             >
               <template #icon="{ id, isOpen }">
                 <component :is="getRowIcon(id, isOpen)" class="window-frame__row-icon" />
+              </template>
+              <template v-if="frame.tagged" #end="{ id }">
+                <span v-if="TAGS[id]" class="window-frame__tags">
+                  <i
+                    v-for="tag in TAGS[id]"
+                    :key="tag.name"
+                    class="window-frame__tag"
+                    :style="{ '--tag': `var(--numen-tag-${tag.color})` }"
+                  />
+                </span>
               </template>
             </Tree>
           </div>
@@ -264,6 +277,41 @@ const getRowIcon = (id: string, isOpen: boolean) => {
   block-size: 100%;
   min-inline-size: 7rem;
   padding-inline-end: calc(0.5 * var(--numen-chrome-unit));
+}
+
+.window-frame__sync {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.5 * var(--numen-chrome-unit));
+  block-size: calc(1.25 * var(--numen-chrome-unit));
+  padding-inline: calc(0.5 * var(--numen-chrome-unit));
+  font-size: var(--numen-chrome-text-2);
+  white-space: nowrap;
+}
+
+.window-frame__sync-dot {
+  inline-size: calc(0.4375 * var(--numen-chrome-unit));
+  block-size: calc(0.4375 * var(--numen-chrome-unit));
+  border-radius: var(--numen-radius-pill);
+  background: var(--numen-positive);
+}
+
+.window-frame__tags {
+  display: inline-flex;
+  align-items: center;
+}
+
+.window-frame__tag {
+  box-sizing: content-box;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border-radius: 50%;
+  background: var(--tag);
+  box-shadow: 0 0 0 0.125rem var(--tree-row-bg);
+}
+
+.window-frame__tag + .window-frame__tag {
+  margin-inline-start: -0.3125rem;
 }
 
 .window-frame__body {
