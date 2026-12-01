@@ -25,9 +25,37 @@ describe('useSubscriptionOffers', () => {
 
     account.status.value = 'ready'
     expect(offers.changeOffers.value).toStrictEqual([
-      { id: 'plus', period: 'month', size: '100 GB', price: '$10', periodPrice: '$10' },
-      { id: 'plus-yearly', period: 'year', size: '100 GB', price: '$8', periodPrice: '$96' },
+      {
+        id: 'plus',
+        period: 'month',
+        size: '100 GB',
+        price: '$10',
+        periodPrice: '$10',
+        isChargedNow: true,
+      },
+      {
+        id: 'plus-yearly',
+        period: 'year',
+        size: '100 GB',
+        price: '$8',
+        periodPrice: '$96',
+        isChargedNow: true,
+      },
     ])
+  })
+
+  it('uses the full period price for a change at the same quota', () => {
+    const account = createAccount()
+    account.plans.value = [PLUS, PLUS_YEARLY]
+    account.quotaBytes.value = PLUS.quotaBytes
+    account.phase.value = 'active'
+    account.status.value = 'ready'
+    account.plan.value = PLUS.id
+    const offers = useSubscriptionOffers(account)
+
+    expect(offers.changeOffers.value.map((offer) => offer.isChargedNow)).toEqual([false, true])
+    account.plan.value = 'retired'
+    expect(offers.changeOffers.value.map((offer) => offer.isChargedNow)).toEqual([false, false])
   })
 
   it('finds the current plan by its id among the plans of both periods', () => {

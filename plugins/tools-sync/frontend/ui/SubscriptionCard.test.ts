@@ -510,9 +510,12 @@ describe('SubscriptionCard', () => {
       ?.click()
     await flushPromises()
     expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to 100 GB monthly?')
+    expect(getSwitchFacts()).toContain(
+      'Next invoice — The adjustment will be applied to your next invoice',
+    )
   })
 
-  it('asks before it changes the plan, with the plan now, the new plan, the charge and the next payment', async () => {
+  it('asks before it changes the plan, with the plan now, the new plan, when the adjustment applies', async () => {
     const { wrapper, client } = await render(ACTIVE_ON_PLUS)
 
     await choosePlan(wrapper, '250 GB', 'Yearly')
@@ -523,7 +526,6 @@ describe('SubscriptionCard', () => {
       'Now — 100 GB, $10 / month',
       'New plan — 250 GB, $12 / month, billed $144 yearly',
       'Charged now — The difference for the rest of this period, to the card on file',
-      'Next payment — $144 on December 23, 2026',
     ])
     expect(client.changePlan).not.toHaveBeenCalled()
     expect(getRow(wrapper, 'Plan')).toContain('100 GB,')

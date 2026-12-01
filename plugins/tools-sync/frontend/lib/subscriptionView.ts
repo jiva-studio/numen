@@ -26,6 +26,7 @@ export type BillingPeriod = 'month' | 'year'
  * and the price of its period such as "$96". The prices are empty for a plan with no price.
  */
 export interface PlanOffer {
+  readonly isChargedNow?: boolean
   readonly id: string
   readonly period: BillingPeriod
   readonly size: string
