@@ -1666,13 +1666,13 @@ h2 {
 .pricing__list li {
   display: grid;
   grid-template-columns: 2.6rem minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: 0 0.85rem;
 }
 
 .pricing__list svg {
   grid-row: 1 / span 2;
-  align-self: center;
+  align-self: start;
   box-sizing: border-box;
   width: 2.6rem;
   height: 2.6rem;
