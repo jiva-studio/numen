@@ -29,7 +29,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **2.4.1** To find abuse of the Service, the logs also contain counts of bytes and requests of each Identity under a keyed pseudonym, and, when an Identity is created, a keyed hash of the network address of the device. The address itself cannot be read from the hash and is not recorded. Purpose: finding abuse and protecting the Service. Basis: our legitimate interest.
 
-**2.4.2** When we restrict an Identity under clause 9 of the Terms, the Service records the kind of restriction, the reason and the dates, linked to the Identity. Purpose: applying the restriction, telling you the reason and answering your questions about it. Basis: our legitimate interest.
+**2.4.2** When we restrict an Identity under clause 9 of the Terms, the Service records the kind of restriction, the reason and the dates, linked to the fingerprint of the key of the Identity and not to the Subscription or the payer. It holds no name, email address or payment data. Purpose: applying the restriction, telling you the reason, answering your questions about it and stopping a restricted Identity from being deleted and created again with the same Recovery Words. Basis: our legitimate interest.
 
 **2.5** Correspondence: if you write to us, your email address, your name if you give it, and the content of your message. Purpose: answering you. Basis: performance of the contract or our legitimate interest. We keep it for 12 months after the matter is closed.
 
@@ -59,13 +59,13 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **7.1** Cloud Data is kept while the Subscription is active and after it ends for the periods stated in clause 5 of the Terms.
 
-**7.2** The Identity data and the Subscription data are deleted 180 days after the Subscription ended, or after 180 days in which the Identity was not used.
+**7.2** The Identity data and the Subscription data are deleted 180 days after the Subscription ended, or after 180 days in which the Identity was not used. The record of a restriction is kept as clause 7.3.2 states.
 
-**7.3** If you delete the Identity, the Cloud Data and the Identity data are deleted without delay, and backup copies within 16 days. Server logs, which contain only a pseudonym of the Identity, are deleted after 30 days. If you shared a folder, the record kept by the owner of the folder retains the public key of the person given access until the owner deletes the share.
+**7.3** If you delete the Identity, the Cloud Data and the Identity data are deleted without delay, and backup copies within 16 days. Every link between the Identity and the Subscription and the payer is removed. The record of a restriction is kept as clause 7.3.2 states. Server logs, which contain only a pseudonym of the Identity, are deleted after 30 days. If you shared a folder, the record kept by the owner of the folder retains the public key of the person given access until the owner deletes the share.
 
 **7.3.1** The counts and the keyed hash in clause 2.4.1 are part of the server logs and are deleted after 30 days.
 
-**7.3.2** The record of a restriction is kept as long as it is needed to apply the restriction and to answer a question about it.
+**7.3.2** The record of a restriction is kept after the Identity is deleted, until 24 months after the restriction ends.
 
 **7.4** The hash of a license key is deleted 400 days after the last Paid Period ends.
 
