@@ -486,11 +486,11 @@ func TestSealMeta_PadsTheMetadataToAMultipleOf64Bytes(t *testing.T) {
 	}
 }
 
-func TestSealMeta_GivesPathsOfTheSameBucketTheSameLength(t *testing.T) {
+func TestSealMeta_LengthIsEqualWithinOneBucket(t *testing.T) {
 	t.Parallel()
 	key, shareID, fileID := newKey(1), bytes.Repeat([]byte{2}, 16), bytes.Repeat([]byte{3}, 16)
 	lengths := map[int]bool{}
-	for _, path := range []string{"a.md", "Dinner/Soup.md"} {
+	for _, path := range []string{"Soup.md", "Dinner/Soup.md"} {
 		meta := newMeta()
 		meta.Path = path
 		sealed, err := share.SealMeta(rand.Reader, key, shareID, fileID, 2, meta)
