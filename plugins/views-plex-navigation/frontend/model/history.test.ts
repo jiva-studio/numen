@@ -67,4 +67,13 @@ describe('the history of a board', () => {
 
     expect(history.canBack('a')).toBe(false)
   })
+
+  it('does not move past the last visited node when going forward', () => {
+    const history = createBoardHistories()
+    history.visit('a', 'one.md')
+    history.visit('a', 'two.md')
+
+    expect(history.forward('a')).toBeNull()
+    expect(history.back('a')).toBe('one.md')
+  })
 })

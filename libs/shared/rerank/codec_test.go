@@ -1,6 +1,7 @@
 package rerank_test
 
 import (
+	"errors"
 	"math"
 	"slices"
 	"testing"
@@ -127,14 +128,23 @@ func TestAResultThatIsNotAMessageIsAnError(t *testing.T) {
 		"a score cut short":       {0x0a, 0x03, 0x00, 0x00, 0x00},
 		"a number that is no tag": {0x00},
 	} {
-		if _, err := rerank.DecodeResult(payload); err == nil {
+		_, err := rerank.DecodeResult(payload)
+		if err == nil {
 			t.Errorf("%s: no error", name)
+			continue
+		}
+		if !errors.Is(err, proto.Error) {
+			t.Errorf("%s: error does not wrap proto.Error: %v", name, err)
 		}
 	}
 }
 
 func TestATextThatIsNotUTF8CannotBeSent(t *testing.T) {
-	if _, err := rerank.EncodeRequest("tide", "", []string{"a\xffb"}); err == nil {
-		t.Error("no error for a document that is not UTF-8")
+	_, err := rerank.EncodeRequest("tide", "", []string{"a\xffb"})
+	if err == nil {
+		t.Fatal("no error for a document that is not UTF-8")
+	}
+	if !errors.Is(err, proto.Error) {
+		t.Errorf("error does not wrap proto.Error: %v", err)
 	}
 }
