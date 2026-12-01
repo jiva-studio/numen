@@ -3,7 +3,7 @@
  * The card "Synced vaults" of the plugin's settings: the vaults of this device that sync, each with a calm
  * status in words. It only reads: a vault gets in the list from the file tree.
  */
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Cloud, TriangleAlert } from '@lucide/vue'
 import { Button, getCurrentDate, IslandCard, type MenuItem } from '@numen/ui'
 import type { VaultsClient } from '../api/vaults'
@@ -12,6 +12,7 @@ import { WORDS as words } from '../words'
 import DeleteCloudCopyDialog from './DeleteCloudCopyDialog.vue'
 import EndSyncDialog from './EndSyncDialog.vue'
 import EmptyBlock from './EmptyBlock.vue'
+import RemoveFilesDialog from './RemoveFilesDialog.vue'
 import RowMenu from './RowMenu.vue'
 import VaultRow from './VaultRow.vue'
 import VaultRowSkeleton from './VaultRowSkeleton.vue'
@@ -44,6 +45,7 @@ const STOP_ITEMS: readonly MenuItem[] = [{ id: 'stop', text: words.stopSyncing, 
 const DELETE_ITEMS: readonly MenuItem[] = [
   { id: 'delete', text: words.deleteCloudItem, group: 'danger' },
 ]
+const pendingRemoval = ref<{ id: string; name: string } | null>(null)
 const hasProblem = computed(() => error.value !== '' && status.value !== 'error')
 
 /* --------------------------------- Hooks ---------------------------------- */
@@ -60,6 +62,20 @@ onUnmounted(() => {
 /* -------------------------------- Handlers -------------------------------- */
 function onResolve(vaultId: string, choice: 'remove' | 'keep'): void {
   resolveDeletions(vaultId, choice).catch(report)
+}
+
+function onAskRemove(id: string, name: string): void {
+  pendingRemoval.value = { id, name }
+}
+
+function onCancelRemove(): void {
+  pendingRemoval.value = null
+}
+
+function onConfirmRemove(): void {
+  const removal = pendingRemoval.value
+  pendingRemoval.value = null
+  if (removal !== null) onResolve(removal.id, 'remove')
 }
 
 function onConfirmStop(deleteCloudCopy: boolean): void {
@@ -119,7 +135,7 @@ function report(failure: unknown): void {
         >
           <template #actions>
             <template v-if="row.canResolve">
-              <Button variant="outline" size="small" @click="onResolve(row.id, 'remove')">
+              <Button variant="outline" size="small" @click="onAskRemove(row.id, row.name)">
                 {{ words.removeFiles }}
               </Button>
               <Button variant="ghost" size="small" @click="onResolve(row.id, 'keep')">
@@ -148,6 +164,12 @@ function report(failure: unknown): void {
       :name="pendingStop.name"
       @confirm="onConfirmStop"
       @cancel="cancelStop"
+    />
+    <RemoveFilesDialog
+      v-if="pendingRemoval !== null"
+      :name="pendingRemoval.name"
+      @confirm="onConfirmRemove"
+      @cancel="onCancelRemove"
     />
     <DeleteCloudCopyDialog
       v-if="pendingDelete !== null"
