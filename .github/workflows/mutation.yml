@@ -267,7 +267,7 @@ jobs:
           exit "$failed"
 
       - name: Update mutation score badge
-        if: always()
+        if: always() && (inputs.target == '' || inputs.target == 'all')
         env:
           GIST_TOKEN: ${{ secrets.GIST_TOKEN || github.token }}
           GH_TOKEN: ${{ secrets.GIST_TOKEN || github.token }}
