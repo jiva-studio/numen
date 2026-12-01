@@ -7,7 +7,7 @@ const DEFAULT_POLL_EVERY_MS = 10_000
 
 const ignore = (): void => undefined
 
-export type SyncPhase = 'hidden' | 'syncing' | 'synced' | 'waiting'
+export type SyncPhase = 'hidden' | 'syncing' | 'synced' | 'waiting' | 'conflict' | 'paused'
 
 export interface SyncState {
   readonly phase: Readonly<Ref<SyncPhase>>
@@ -46,6 +46,8 @@ export function createSyncState(
       const isSyncing = status.isReachable && connected.some((vault) => vault.syncing)
       percent.value = isSyncing ? getSyncPercent(connected) : null
       if (!status.isReachable) phase.value = 'waiting'
+      else if (connected.some((vault) => vault.pausedDeletions)) phase.value = 'paused'
+      else if (connected.some((vault) => vault.conflictCount > 0)) phase.value = 'conflict'
       else phase.value = isSyncing ? 'syncing' : 'synced'
       return true
     } catch {
