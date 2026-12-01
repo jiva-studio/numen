@@ -1556,6 +1556,7 @@ h2 {
 .pricing__plans {
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 0.75rem;
   min-width: 0;
 }
@@ -1683,6 +1684,12 @@ h2 {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+@media (min-width: 1080px) {
+  .pricing__list li:last-child svg {
+    align-self: end;
+  }
 }
 
 .pricing__list h3 {
