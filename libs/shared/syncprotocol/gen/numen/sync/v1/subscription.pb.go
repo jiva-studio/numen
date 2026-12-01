@@ -84,6 +84,107 @@ func (SubscriptionPhase) EnumDescriptor() ([]byte, []int) {
 	return file_numen_sync_v1_subscription_proto_rawDescGZIP(), []int{0}
 }
 
+type SubscriptionRole int32
+
+const (
+	SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED SubscriptionRole = 0
+	SubscriptionRole_SUBSCRIPTION_ROLE_OWNER       SubscriptionRole = 1
+	SubscriptionRole_SUBSCRIPTION_ROLE_MEMBER      SubscriptionRole = 2
+)
+
+// Enum value maps for SubscriptionRole.
+var (
+	SubscriptionRole_name = map[int32]string{
+		0: "SUBSCRIPTION_ROLE_UNSPECIFIED",
+		1: "SUBSCRIPTION_ROLE_OWNER",
+		2: "SUBSCRIPTION_ROLE_MEMBER",
+	}
+	SubscriptionRole_value = map[string]int32{
+		"SUBSCRIPTION_ROLE_UNSPECIFIED": 0,
+		"SUBSCRIPTION_ROLE_OWNER":       1,
+		"SUBSCRIPTION_ROLE_MEMBER":      2,
+	}
+)
+
+func (x SubscriptionRole) Enum() *SubscriptionRole {
+	p := new(SubscriptionRole)
+	*p = x
+	return p
+}
+
+func (x SubscriptionRole) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SubscriptionRole) Descriptor() protoreflect.EnumDescriptor {
+	return file_numen_sync_v1_subscription_proto_enumTypes[1].Descriptor()
+}
+
+func (SubscriptionRole) Type() protoreflect.EnumType {
+	return &file_numen_sync_v1_subscription_proto_enumTypes[1]
+}
+
+func (x SubscriptionRole) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SubscriptionRole.Descriptor instead.
+func (SubscriptionRole) EnumDescriptor() ([]byte, []int) {
+	return file_numen_sync_v1_subscription_proto_rawDescGZIP(), []int{1}
+}
+
+type SubscriptionAction int32
+
+const (
+	SubscriptionAction_SUBSCRIPTION_ACTION_UNSPECIFIED         SubscriptionAction = 0
+	SubscriptionAction_SUBSCRIPTION_ACTION_CHANGE_PLAN         SubscriptionAction = 1
+	SubscriptionAction_SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL SubscriptionAction = 2
+	SubscriptionAction_SUBSCRIPTION_ACTION_UNLINK              SubscriptionAction = 3
+)
+
+// Enum value maps for SubscriptionAction.
+var (
+	SubscriptionAction_name = map[int32]string{
+		0: "SUBSCRIPTION_ACTION_UNSPECIFIED",
+		1: "SUBSCRIPTION_ACTION_CHANGE_PLAN",
+		2: "SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL",
+		3: "SUBSCRIPTION_ACTION_UNLINK",
+	}
+	SubscriptionAction_value = map[string]int32{
+		"SUBSCRIPTION_ACTION_UNSPECIFIED":         0,
+		"SUBSCRIPTION_ACTION_CHANGE_PLAN":         1,
+		"SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL": 2,
+		"SUBSCRIPTION_ACTION_UNLINK":              3,
+	}
+)
+
+func (x SubscriptionAction) Enum() *SubscriptionAction {
+	p := new(SubscriptionAction)
+	*p = x
+	return p
+}
+
+func (x SubscriptionAction) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SubscriptionAction) Descriptor() protoreflect.EnumDescriptor {
+	return file_numen_sync_v1_subscription_proto_enumTypes[2].Descriptor()
+}
+
+func (SubscriptionAction) Type() protoreflect.EnumType {
+	return &file_numen_sync_v1_subscription_proto_enumTypes[2]
+}
+
+func (x SubscriptionAction) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SubscriptionAction.Descriptor instead.
+func (SubscriptionAction) EnumDescriptor() ([]byte, []int) {
+	return file_numen_sync_v1_subscription_proto_rawDescGZIP(), []int{2}
+}
+
 type BillingPeriod int32
 
 const (
@@ -117,11 +218,11 @@ func (x BillingPeriod) String() string {
 }
 
 func (BillingPeriod) Descriptor() protoreflect.EnumDescriptor {
-	return file_numen_sync_v1_subscription_proto_enumTypes[1].Descriptor()
+	return file_numen_sync_v1_subscription_proto_enumTypes[3].Descriptor()
 }
 
 func (BillingPeriod) Type() protoreflect.EnumType {
-	return &file_numen_sync_v1_subscription_proto_enumTypes[1]
+	return &file_numen_sync_v1_subscription_proto_enumTypes[3]
 }
 
 func (x BillingPeriod) Number() protoreflect.EnumNumber {
@@ -130,7 +231,7 @@ func (x BillingPeriod) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BillingPeriod.Descriptor instead.
 func (BillingPeriod) EnumDescriptor() ([]byte, []int) {
-	return file_numen_sync_v1_subscription_proto_rawDescGZIP(), []int{1}
+	return file_numen_sync_v1_subscription_proto_rawDescGZIP(), []int{3}
 }
 
 type LinkRefusal int32
@@ -168,11 +269,11 @@ func (x LinkRefusal) String() string {
 }
 
 func (LinkRefusal) Descriptor() protoreflect.EnumDescriptor {
-	return file_numen_sync_v1_subscription_proto_enumTypes[2].Descriptor()
+	return file_numen_sync_v1_subscription_proto_enumTypes[4].Descriptor()
 }
 
 func (LinkRefusal) Type() protoreflect.EnumType {
-	return &file_numen_sync_v1_subscription_proto_enumTypes[2]
+	return &file_numen_sync_v1_subscription_proto_enumTypes[4]
 }
 
 func (x LinkRefusal) Number() protoreflect.EnumNumber {
@@ -181,7 +282,7 @@ func (x LinkRefusal) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LinkRefusal.Descriptor instead.
 func (LinkRefusal) EnumDescriptor() ([]byte, []int) {
-	return file_numen_sync_v1_subscription_proto_rawDescGZIP(), []int{2}
+	return file_numen_sync_v1_subscription_proto_rawDescGZIP(), []int{4}
 }
 
 type GetSubscriptionRequest struct {
@@ -235,7 +336,11 @@ type GetSubscriptionResponse struct {
 	// above quota_bytes after a change to a smaller plan.
 	UsedBytes uint64 `protobuf:"varint,7,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
 	// is_trial is true while the subscription runs a trial that no payment has followed; period_end_at is then the end of the trial.
-	IsTrial       bool `protobuf:"varint,8,opt,name=is_trial,json=isTrial,proto3" json:"is_trial,omitempty"`
+	IsTrial bool `protobuf:"varint,8,opt,name=is_trial,json=isTrial,proto3" json:"is_trial,omitempty"`
+	// role identifies the account as the purchaser or a member of this subscription.
+	Role SubscriptionRole `protobuf:"varint,10,opt,name=role,proto3,enum=numen.sync.v1.SubscriptionRole" json:"role,omitempty"`
+	// actions lists the operations the server currently allows this account to perform.
+	Actions       []SubscriptionAction `protobuf:"varint,11,rep,packed,name=actions,proto3,enum=numen.sync.v1.SubscriptionAction" json:"actions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -324,6 +429,20 @@ func (x *GetSubscriptionResponse) GetIsTrial() bool {
 		return x.IsTrial
 	}
 	return false
+}
+
+func (x *GetSubscriptionResponse) GetRole() SubscriptionRole {
+	if x != nil {
+		return x.Role
+	}
+	return SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED
+}
+
+func (x *GetSubscriptionResponse) GetActions() []SubscriptionAction {
+	if x != nil {
+		return x.Actions
+	}
+	return nil
 }
 
 type Plan struct {
@@ -1171,6 +1290,86 @@ func (x *LinkSubscriptionResponse) GetSubscription() *GetSubscriptionResponse {
 	return nil
 }
 
+type UnlinkSubscriptionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnlinkSubscriptionRequest) Reset() {
+	*x = UnlinkSubscriptionRequest{}
+	mi := &file_numen_sync_v1_subscription_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnlinkSubscriptionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnlinkSubscriptionRequest) ProtoMessage() {}
+
+func (x *UnlinkSubscriptionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_sync_v1_subscription_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnlinkSubscriptionRequest.ProtoReflect.Descriptor instead.
+func (*UnlinkSubscriptionRequest) Descriptor() ([]byte, []int) {
+	return file_numen_sync_v1_subscription_proto_rawDescGZIP(), []int{19}
+}
+
+type UnlinkSubscriptionResponse struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Subscription  *GetSubscriptionResponse `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnlinkSubscriptionResponse) Reset() {
+	*x = UnlinkSubscriptionResponse{}
+	mi := &file_numen_sync_v1_subscription_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnlinkSubscriptionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnlinkSubscriptionResponse) ProtoMessage() {}
+
+func (x *UnlinkSubscriptionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_sync_v1_subscription_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnlinkSubscriptionResponse.ProtoReflect.Descriptor instead.
+func (*UnlinkSubscriptionResponse) Descriptor() ([]byte, []int) {
+	return file_numen_sync_v1_subscription_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *UnlinkSubscriptionResponse) GetSubscription() *GetSubscriptionResponse {
+	if x != nil {
+		return x.Subscription
+	}
+	return nil
+}
+
 // LinkRefused is the detail of FAILED_PRECONDITION of LinkSubscription.
 type LinkRefused struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1181,7 +1380,7 @@ type LinkRefused struct {
 
 func (x *LinkRefused) Reset() {
 	*x = LinkRefused{}
-	mi := &file_numen_sync_v1_subscription_proto_msgTypes[19]
+	mi := &file_numen_sync_v1_subscription_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1193,7 +1392,7 @@ func (x *LinkRefused) String() string {
 func (*LinkRefused) ProtoMessage() {}
 
 func (x *LinkRefused) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_sync_v1_subscription_proto_msgTypes[19]
+	mi := &file_numen_sync_v1_subscription_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1206,7 +1405,7 @@ func (x *LinkRefused) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkRefused.ProtoReflect.Descriptor instead.
 func (*LinkRefused) Descriptor() ([]byte, []int) {
-	return file_numen_sync_v1_subscription_proto_rawDescGZIP(), []int{19}
+	return file_numen_sync_v1_subscription_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *LinkRefused) GetReason() LinkRefusal {
@@ -1221,7 +1420,7 @@ var File_numen_sync_v1_subscription_proto protoreflect.FileDescriptor
 const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"\n" +
 	" numen/sync/v1/subscription.proto\x12\rnumen.sync.v1\"\x18\n" +
-	"\x16GetSubscriptionRequest\"\xa5\x02\n" +
+	"\x16GetSubscriptionRequest\"\xac\x03\n" +
 	"\x17GetSubscriptionResponse\x126\n" +
 	"\x05phase\x18\x01 \x01(\x0e2 .numen.sync.v1.SubscriptionPhaseR\x05phase\x12\"\n" +
 	"\rperiod_end_at\x18\x02 \x01(\x03R\vperiodEndAt\x12\"\n" +
@@ -1232,7 +1431,11 @@ const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"quotaBytes\x12\x1d\n" +
 	"\n" +
 	"used_bytes\x18\a \x01(\x04R\tusedBytes\x12\x19\n" +
-	"\bis_trial\x18\b \x01(\bR\aisTrial\"\xbe\x01\n" +
+	"\bis_trial\x18\b \x01(\bR\aisTrial\x123\n" +
+	"\x04role\x18\n" +
+	" \x01(\x0e2\x1f.numen.sync.v1.SubscriptionRoleR\x04role\x12;\n" +
+	"\aactions\x18\v \x03(\x0e2!.numen.sync.v1.SubscriptionActionR\aactionsJ\x04\b\t\x10\n" +
+	"R\rlinked_by_key\"\xbe\x01\n" +
 	"\x04Plan\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vquota_bytes\x18\x02 \x01(\x04R\n" +
@@ -1283,6 +1486,9 @@ const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"\vlicense_key\x18\x01 \x01(\tR\n" +
 	"licenseKey\"f\n" +
 	"\x18LinkSubscriptionResponse\x12J\n" +
+	"\fsubscription\x18\x01 \x01(\v2&.numen.sync.v1.GetSubscriptionResponseR\fsubscription\"\x1b\n" +
+	"\x19UnlinkSubscriptionRequest\"h\n" +
+	"\x1aUnlinkSubscriptionResponse\x12J\n" +
 	"\fsubscription\x18\x01 \x01(\v2&.numen.sync.v1.GetSubscriptionResponseR\fsubscription\"A\n" +
 	"\vLinkRefused\x122\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x1a.numen.sync.v1.LinkRefusalR\x06reason*\xd3\x01\n" +
@@ -1292,7 +1498,16 @@ const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"\x19SUBSCRIPTION_PHASE_ACTIVE\x10\x02\x12\x1c\n" +
 	"\x18SUBSCRIPTION_PHASE_GRACE\x10\x03\x12 \n" +
 	"\x1cSUBSCRIPTION_PHASE_READ_ONLY\x10\x04\x12\x1e\n" +
-	"\x1aSUBSCRIPTION_PHASE_DELETED\x10\x05*b\n" +
+	"\x1aSUBSCRIPTION_PHASE_DELETED\x10\x05*p\n" +
+	"\x10SubscriptionRole\x12!\n" +
+	"\x1dSUBSCRIPTION_ROLE_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17SUBSCRIPTION_ROLE_OWNER\x10\x01\x12\x1c\n" +
+	"\x18SUBSCRIPTION_ROLE_MEMBER\x10\x02*\xab\x01\n" +
+	"\x12SubscriptionAction\x12#\n" +
+	"\x1fSUBSCRIPTION_ACTION_UNSPECIFIED\x10\x00\x12#\n" +
+	"\x1fSUBSCRIPTION_ACTION_CHANGE_PLAN\x10\x01\x12+\n" +
+	"'SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL\x10\x02\x12\x1e\n" +
+	"\x1aSUBSCRIPTION_ACTION_UNLINK\x10\x03*b\n" +
 	"\rBillingPeriod\x12\x1e\n" +
 	"\x1aBILLING_PERIOD_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14BILLING_PERIOD_MONTH\x10\x01\x12\x17\n" +
@@ -1300,7 +1515,7 @@ const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"\vLinkRefusal\x12\x1c\n" +
 	"\x18LINK_REFUSAL_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fLINK_REFUSAL_ALREADY_SUBSCRIBED\x10\x01\x12!\n" +
-	"\x1dLINK_REFUSAL_PAYMENT_REVERSED\x10\x022\x87\x06\n" +
+	"\x1dLINK_REFUSAL_PAYMENT_REVERSED\x10\x022\xf2\x06\n" +
 	"\x13SubscriptionService\x12`\n" +
 	"\x0fGetSubscription\x12%.numen.sync.v1.GetSubscriptionRequest\x1a&.numen.sync.v1.GetSubscriptionResponse\x12N\n" +
 	"\tListPlans\x12\x1f.numen.sync.v1.ListPlansRequest\x1a .numen.sync.v1.ListPlansResponse\x12]\n" +
@@ -1310,7 +1525,8 @@ const file_numen_sync_v1_subscription_proto_rawDesc = "" +
 	"\fListProducts\x12\".numen.sync.v1.ListProductsRequest\x1a#.numen.sync.v1.ListProductsResponse\x12`\n" +
 	"\x0fGetEntitlements\x12%.numen.sync.v1.GetEntitlementsRequest\x1a&.numen.sync.v1.GetEntitlementsResponse\x12l\n" +
 	"\x13CreatePortalSession\x12).numen.sync.v1.CreatePortalSessionRequest\x1a*.numen.sync.v1.CreatePortalSessionResponse\x12c\n" +
-	"\x10LinkSubscription\x12&.numen.sync.v1.LinkSubscriptionRequest\x1a'.numen.sync.v1.LinkSubscriptionResponseBPZNgithub.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1;syncv1b\x06proto3"
+	"\x10LinkSubscription\x12&.numen.sync.v1.LinkSubscriptionRequest\x1a'.numen.sync.v1.LinkSubscriptionResponse\x12i\n" +
+	"\x12UnlinkSubscription\x12(.numen.sync.v1.UnlinkSubscriptionRequest\x1a).numen.sync.v1.UnlinkSubscriptionResponseBPZNgithub.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1;syncv1b\x06proto3"
 
 var (
 	file_numen_sync_v1_subscription_proto_rawDescOnce sync.Once
@@ -1324,64 +1540,73 @@ func file_numen_sync_v1_subscription_proto_rawDescGZIP() []byte {
 	return file_numen_sync_v1_subscription_proto_rawDescData
 }
 
-var file_numen_sync_v1_subscription_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_numen_sync_v1_subscription_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_numen_sync_v1_subscription_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_numen_sync_v1_subscription_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_numen_sync_v1_subscription_proto_goTypes = []any{
 	(SubscriptionPhase)(0),              // 0: numen.sync.v1.SubscriptionPhase
-	(BillingPeriod)(0),                  // 1: numen.sync.v1.BillingPeriod
-	(LinkRefusal)(0),                    // 2: numen.sync.v1.LinkRefusal
-	(*GetSubscriptionRequest)(nil),      // 3: numen.sync.v1.GetSubscriptionRequest
-	(*GetSubscriptionResponse)(nil),     // 4: numen.sync.v1.GetSubscriptionResponse
-	(*Plan)(nil),                        // 5: numen.sync.v1.Plan
-	(*ListPlansRequest)(nil),            // 6: numen.sync.v1.ListPlansRequest
-	(*ListPlansResponse)(nil),           // 7: numen.sync.v1.ListPlansResponse
-	(*CreateCheckoutRequest)(nil),       // 8: numen.sync.v1.CreateCheckoutRequest
-	(*CreateCheckoutResponse)(nil),      // 9: numen.sync.v1.CreateCheckoutResponse
-	(*Product)(nil),                     // 10: numen.sync.v1.Product
-	(*ListProductsRequest)(nil),         // 11: numen.sync.v1.ListProductsRequest
-	(*ListProductsResponse)(nil),        // 12: numen.sync.v1.ListProductsResponse
-	(*Entitlement)(nil),                 // 13: numen.sync.v1.Entitlement
-	(*GetEntitlementsRequest)(nil),      // 14: numen.sync.v1.GetEntitlementsRequest
-	(*GetEntitlementsResponse)(nil),     // 15: numen.sync.v1.GetEntitlementsResponse
-	(*CreatePortalSessionRequest)(nil),  // 16: numen.sync.v1.CreatePortalSessionRequest
-	(*CreatePortalSessionResponse)(nil), // 17: numen.sync.v1.CreatePortalSessionResponse
-	(*ChangePlanRequest)(nil),           // 18: numen.sync.v1.ChangePlanRequest
-	(*ChangePlanResponse)(nil),          // 19: numen.sync.v1.ChangePlanResponse
-	(*LinkSubscriptionRequest)(nil),     // 20: numen.sync.v1.LinkSubscriptionRequest
-	(*LinkSubscriptionResponse)(nil),    // 21: numen.sync.v1.LinkSubscriptionResponse
-	(*LinkRefused)(nil),                 // 22: numen.sync.v1.LinkRefused
+	(SubscriptionRole)(0),               // 1: numen.sync.v1.SubscriptionRole
+	(SubscriptionAction)(0),             // 2: numen.sync.v1.SubscriptionAction
+	(BillingPeriod)(0),                  // 3: numen.sync.v1.BillingPeriod
+	(LinkRefusal)(0),                    // 4: numen.sync.v1.LinkRefusal
+	(*GetSubscriptionRequest)(nil),      // 5: numen.sync.v1.GetSubscriptionRequest
+	(*GetSubscriptionResponse)(nil),     // 6: numen.sync.v1.GetSubscriptionResponse
+	(*Plan)(nil),                        // 7: numen.sync.v1.Plan
+	(*ListPlansRequest)(nil),            // 8: numen.sync.v1.ListPlansRequest
+	(*ListPlansResponse)(nil),           // 9: numen.sync.v1.ListPlansResponse
+	(*CreateCheckoutRequest)(nil),       // 10: numen.sync.v1.CreateCheckoutRequest
+	(*CreateCheckoutResponse)(nil),      // 11: numen.sync.v1.CreateCheckoutResponse
+	(*Product)(nil),                     // 12: numen.sync.v1.Product
+	(*ListProductsRequest)(nil),         // 13: numen.sync.v1.ListProductsRequest
+	(*ListProductsResponse)(nil),        // 14: numen.sync.v1.ListProductsResponse
+	(*Entitlement)(nil),                 // 15: numen.sync.v1.Entitlement
+	(*GetEntitlementsRequest)(nil),      // 16: numen.sync.v1.GetEntitlementsRequest
+	(*GetEntitlementsResponse)(nil),     // 17: numen.sync.v1.GetEntitlementsResponse
+	(*CreatePortalSessionRequest)(nil),  // 18: numen.sync.v1.CreatePortalSessionRequest
+	(*CreatePortalSessionResponse)(nil), // 19: numen.sync.v1.CreatePortalSessionResponse
+	(*ChangePlanRequest)(nil),           // 20: numen.sync.v1.ChangePlanRequest
+	(*ChangePlanResponse)(nil),          // 21: numen.sync.v1.ChangePlanResponse
+	(*LinkSubscriptionRequest)(nil),     // 22: numen.sync.v1.LinkSubscriptionRequest
+	(*LinkSubscriptionResponse)(nil),    // 23: numen.sync.v1.LinkSubscriptionResponse
+	(*UnlinkSubscriptionRequest)(nil),   // 24: numen.sync.v1.UnlinkSubscriptionRequest
+	(*UnlinkSubscriptionResponse)(nil),  // 25: numen.sync.v1.UnlinkSubscriptionResponse
+	(*LinkRefused)(nil),                 // 26: numen.sync.v1.LinkRefused
 }
 var file_numen_sync_v1_subscription_proto_depIdxs = []int32{
 	0,  // 0: numen.sync.v1.GetSubscriptionResponse.phase:type_name -> numen.sync.v1.SubscriptionPhase
-	1,  // 1: numen.sync.v1.Plan.period:type_name -> numen.sync.v1.BillingPeriod
-	5,  // 2: numen.sync.v1.ListPlansResponse.plans:type_name -> numen.sync.v1.Plan
-	10, // 3: numen.sync.v1.ListProductsResponse.products:type_name -> numen.sync.v1.Product
-	0,  // 4: numen.sync.v1.Entitlement.phase:type_name -> numen.sync.v1.SubscriptionPhase
-	13, // 5: numen.sync.v1.GetEntitlementsResponse.entitlements:type_name -> numen.sync.v1.Entitlement
-	4,  // 6: numen.sync.v1.ChangePlanResponse.subscription:type_name -> numen.sync.v1.GetSubscriptionResponse
-	4,  // 7: numen.sync.v1.LinkSubscriptionResponse.subscription:type_name -> numen.sync.v1.GetSubscriptionResponse
-	2,  // 8: numen.sync.v1.LinkRefused.reason:type_name -> numen.sync.v1.LinkRefusal
-	3,  // 9: numen.sync.v1.SubscriptionService.GetSubscription:input_type -> numen.sync.v1.GetSubscriptionRequest
-	6,  // 10: numen.sync.v1.SubscriptionService.ListPlans:input_type -> numen.sync.v1.ListPlansRequest
-	8,  // 11: numen.sync.v1.SubscriptionService.CreateCheckout:input_type -> numen.sync.v1.CreateCheckoutRequest
-	18, // 12: numen.sync.v1.SubscriptionService.ChangePlan:input_type -> numen.sync.v1.ChangePlanRequest
-	11, // 13: numen.sync.v1.SubscriptionService.ListProducts:input_type -> numen.sync.v1.ListProductsRequest
-	14, // 14: numen.sync.v1.SubscriptionService.GetEntitlements:input_type -> numen.sync.v1.GetEntitlementsRequest
-	16, // 15: numen.sync.v1.SubscriptionService.CreatePortalSession:input_type -> numen.sync.v1.CreatePortalSessionRequest
-	20, // 16: numen.sync.v1.SubscriptionService.LinkSubscription:input_type -> numen.sync.v1.LinkSubscriptionRequest
-	4,  // 17: numen.sync.v1.SubscriptionService.GetSubscription:output_type -> numen.sync.v1.GetSubscriptionResponse
-	7,  // 18: numen.sync.v1.SubscriptionService.ListPlans:output_type -> numen.sync.v1.ListPlansResponse
-	9,  // 19: numen.sync.v1.SubscriptionService.CreateCheckout:output_type -> numen.sync.v1.CreateCheckoutResponse
-	19, // 20: numen.sync.v1.SubscriptionService.ChangePlan:output_type -> numen.sync.v1.ChangePlanResponse
-	12, // 21: numen.sync.v1.SubscriptionService.ListProducts:output_type -> numen.sync.v1.ListProductsResponse
-	15, // 22: numen.sync.v1.SubscriptionService.GetEntitlements:output_type -> numen.sync.v1.GetEntitlementsResponse
-	17, // 23: numen.sync.v1.SubscriptionService.CreatePortalSession:output_type -> numen.sync.v1.CreatePortalSessionResponse
-	21, // 24: numen.sync.v1.SubscriptionService.LinkSubscription:output_type -> numen.sync.v1.LinkSubscriptionResponse
-	17, // [17:25] is the sub-list for method output_type
-	9,  // [9:17] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	1,  // 1: numen.sync.v1.GetSubscriptionResponse.role:type_name -> numen.sync.v1.SubscriptionRole
+	2,  // 2: numen.sync.v1.GetSubscriptionResponse.actions:type_name -> numen.sync.v1.SubscriptionAction
+	3,  // 3: numen.sync.v1.Plan.period:type_name -> numen.sync.v1.BillingPeriod
+	7,  // 4: numen.sync.v1.ListPlansResponse.plans:type_name -> numen.sync.v1.Plan
+	12, // 5: numen.sync.v1.ListProductsResponse.products:type_name -> numen.sync.v1.Product
+	0,  // 6: numen.sync.v1.Entitlement.phase:type_name -> numen.sync.v1.SubscriptionPhase
+	15, // 7: numen.sync.v1.GetEntitlementsResponse.entitlements:type_name -> numen.sync.v1.Entitlement
+	6,  // 8: numen.sync.v1.ChangePlanResponse.subscription:type_name -> numen.sync.v1.GetSubscriptionResponse
+	6,  // 9: numen.sync.v1.LinkSubscriptionResponse.subscription:type_name -> numen.sync.v1.GetSubscriptionResponse
+	6,  // 10: numen.sync.v1.UnlinkSubscriptionResponse.subscription:type_name -> numen.sync.v1.GetSubscriptionResponse
+	4,  // 11: numen.sync.v1.LinkRefused.reason:type_name -> numen.sync.v1.LinkRefusal
+	5,  // 12: numen.sync.v1.SubscriptionService.GetSubscription:input_type -> numen.sync.v1.GetSubscriptionRequest
+	8,  // 13: numen.sync.v1.SubscriptionService.ListPlans:input_type -> numen.sync.v1.ListPlansRequest
+	10, // 14: numen.sync.v1.SubscriptionService.CreateCheckout:input_type -> numen.sync.v1.CreateCheckoutRequest
+	20, // 15: numen.sync.v1.SubscriptionService.ChangePlan:input_type -> numen.sync.v1.ChangePlanRequest
+	13, // 16: numen.sync.v1.SubscriptionService.ListProducts:input_type -> numen.sync.v1.ListProductsRequest
+	16, // 17: numen.sync.v1.SubscriptionService.GetEntitlements:input_type -> numen.sync.v1.GetEntitlementsRequest
+	18, // 18: numen.sync.v1.SubscriptionService.CreatePortalSession:input_type -> numen.sync.v1.CreatePortalSessionRequest
+	22, // 19: numen.sync.v1.SubscriptionService.LinkSubscription:input_type -> numen.sync.v1.LinkSubscriptionRequest
+	24, // 20: numen.sync.v1.SubscriptionService.UnlinkSubscription:input_type -> numen.sync.v1.UnlinkSubscriptionRequest
+	6,  // 21: numen.sync.v1.SubscriptionService.GetSubscription:output_type -> numen.sync.v1.GetSubscriptionResponse
+	9,  // 22: numen.sync.v1.SubscriptionService.ListPlans:output_type -> numen.sync.v1.ListPlansResponse
+	11, // 23: numen.sync.v1.SubscriptionService.CreateCheckout:output_type -> numen.sync.v1.CreateCheckoutResponse
+	21, // 24: numen.sync.v1.SubscriptionService.ChangePlan:output_type -> numen.sync.v1.ChangePlanResponse
+	14, // 25: numen.sync.v1.SubscriptionService.ListProducts:output_type -> numen.sync.v1.ListProductsResponse
+	17, // 26: numen.sync.v1.SubscriptionService.GetEntitlements:output_type -> numen.sync.v1.GetEntitlementsResponse
+	19, // 27: numen.sync.v1.SubscriptionService.CreatePortalSession:output_type -> numen.sync.v1.CreatePortalSessionResponse
+	23, // 28: numen.sync.v1.SubscriptionService.LinkSubscription:output_type -> numen.sync.v1.LinkSubscriptionResponse
+	25, // 29: numen.sync.v1.SubscriptionService.UnlinkSubscription:output_type -> numen.sync.v1.UnlinkSubscriptionResponse
+	21, // [21:30] is the sub-list for method output_type
+	12, // [12:21] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_numen_sync_v1_subscription_proto_init() }
@@ -1394,8 +1619,8 @@ func file_numen_sync_v1_subscription_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_sync_v1_subscription_proto_rawDesc), len(file_numen_sync_v1_subscription_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   20,
+			NumEnums:      5,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

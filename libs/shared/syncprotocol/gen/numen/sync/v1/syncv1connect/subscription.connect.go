@@ -57,6 +57,9 @@ const (
 	// SubscriptionServiceLinkSubscriptionProcedure is the fully-qualified name of the
 	// SubscriptionService's LinkSubscription RPC.
 	SubscriptionServiceLinkSubscriptionProcedure = "/numen.sync.v1.SubscriptionService/LinkSubscription"
+	// SubscriptionServiceUnlinkSubscriptionProcedure is the fully-qualified name of the
+	// SubscriptionService's UnlinkSubscription RPC.
+	SubscriptionServiceUnlinkSubscriptionProcedure = "/numen.sync.v1.SubscriptionService/UnlinkSubscription"
 )
 
 // SubscriptionServiceClient is a client for the numen.sync.v1.SubscriptionService service.
@@ -77,7 +80,7 @@ type SubscriptionServiceClient interface {
 	// GetEntitlements returns every product the account of the session owns right now: the phase is ACTIVE or GRACE.
 	GetEntitlements(context.Context, *connect.Request[v1.GetEntitlementsRequest]) (*connect.Response[v1.GetEntitlementsResponse], error)
 	// CreatePortalSession returns the address of the customer portal of the payment provider, where the person manages the subscription.
-	// It is FAILED_PRECONDITION for an account that never paid by payment and UNAVAILABLE when the payment provider fails.
+	// It is FAILED_PRECONDITION when the account cannot open the portal and UNAVAILABLE when the payment provider fails.
 	CreatePortalSession(context.Context, *connect.Request[v1.CreatePortalSessionRequest]) (*connect.Response[v1.CreatePortalSessionResponse], error)
 	// LinkSubscription gives the subscription that the license key was bought with to the account of the session and returns
 	// the subscription of the account. The same account sending its key again gets the subscription and nothing changes.
@@ -86,6 +89,9 @@ type SubscriptionServiceClient interface {
 	// product or the payment of the subscription was refunded, RESOURCE_EXHAUSTED with the detail RateLimited after too many
 	// refused keys, UNAVAILABLE when the payment provider fails and UNIMPLEMENTED on a server that sells no subscriptions.
 	LinkSubscription(context.Context, *connect.Request[v1.LinkSubscriptionRequest]) (*connect.Response[v1.LinkSubscriptionResponse], error)
+	// UnlinkSubscription releases the member’s grant and returns the subscription of the account after unlinking.
+	// An owner receives FAILED_PRECONDITION.
+	UnlinkSubscription(context.Context, *connect.Request[v1.UnlinkSubscriptionRequest]) (*connect.Response[v1.UnlinkSubscriptionResponse], error)
 }
 
 // NewSubscriptionServiceClient constructs a client for the numen.sync.v1.SubscriptionService
@@ -147,6 +153,12 @@ func NewSubscriptionServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(subscriptionServiceMethods.ByName("LinkSubscription")),
 			connect.WithClientOptions(opts...),
 		),
+		unlinkSubscription: connect.NewClient[v1.UnlinkSubscriptionRequest, v1.UnlinkSubscriptionResponse](
+			httpClient,
+			baseURL+SubscriptionServiceUnlinkSubscriptionProcedure,
+			connect.WithSchema(subscriptionServiceMethods.ByName("UnlinkSubscription")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -160,6 +172,7 @@ type subscriptionServiceClient struct {
 	getEntitlements     *connect.Client[v1.GetEntitlementsRequest, v1.GetEntitlementsResponse]
 	createPortalSession *connect.Client[v1.CreatePortalSessionRequest, v1.CreatePortalSessionResponse]
 	linkSubscription    *connect.Client[v1.LinkSubscriptionRequest, v1.LinkSubscriptionResponse]
+	unlinkSubscription  *connect.Client[v1.UnlinkSubscriptionRequest, v1.UnlinkSubscriptionResponse]
 }
 
 // GetSubscription calls numen.sync.v1.SubscriptionService.GetSubscription.
@@ -202,6 +215,11 @@ func (c *subscriptionServiceClient) LinkSubscription(ctx context.Context, req *c
 	return c.linkSubscription.CallUnary(ctx, req)
 }
 
+// UnlinkSubscription calls numen.sync.v1.SubscriptionService.UnlinkSubscription.
+func (c *subscriptionServiceClient) UnlinkSubscription(ctx context.Context, req *connect.Request[v1.UnlinkSubscriptionRequest]) (*connect.Response[v1.UnlinkSubscriptionResponse], error) {
+	return c.unlinkSubscription.CallUnary(ctx, req)
+}
+
 // SubscriptionServiceHandler is an implementation of the numen.sync.v1.SubscriptionService service.
 type SubscriptionServiceHandler interface {
 	// GetSubscription returns the phase of the subscription of the account of the session, its plan and its times.
@@ -220,7 +238,7 @@ type SubscriptionServiceHandler interface {
 	// GetEntitlements returns every product the account of the session owns right now: the phase is ACTIVE or GRACE.
 	GetEntitlements(context.Context, *connect.Request[v1.GetEntitlementsRequest]) (*connect.Response[v1.GetEntitlementsResponse], error)
 	// CreatePortalSession returns the address of the customer portal of the payment provider, where the person manages the subscription.
-	// It is FAILED_PRECONDITION for an account that never paid by payment and UNAVAILABLE when the payment provider fails.
+	// It is FAILED_PRECONDITION when the account cannot open the portal and UNAVAILABLE when the payment provider fails.
 	CreatePortalSession(context.Context, *connect.Request[v1.CreatePortalSessionRequest]) (*connect.Response[v1.CreatePortalSessionResponse], error)
 	// LinkSubscription gives the subscription that the license key was bought with to the account of the session and returns
 	// the subscription of the account. The same account sending its key again gets the subscription and nothing changes.
@@ -229,6 +247,9 @@ type SubscriptionServiceHandler interface {
 	// product or the payment of the subscription was refunded, RESOURCE_EXHAUSTED with the detail RateLimited after too many
 	// refused keys, UNAVAILABLE when the payment provider fails and UNIMPLEMENTED on a server that sells no subscriptions.
 	LinkSubscription(context.Context, *connect.Request[v1.LinkSubscriptionRequest]) (*connect.Response[v1.LinkSubscriptionResponse], error)
+	// UnlinkSubscription releases the member’s grant and returns the subscription of the account after unlinking.
+	// An owner receives FAILED_PRECONDITION.
+	UnlinkSubscription(context.Context, *connect.Request[v1.UnlinkSubscriptionRequest]) (*connect.Response[v1.UnlinkSubscriptionResponse], error)
 }
 
 // NewSubscriptionServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -286,6 +307,12 @@ func NewSubscriptionServiceHandler(svc SubscriptionServiceHandler, opts ...conne
 		connect.WithSchema(subscriptionServiceMethods.ByName("LinkSubscription")),
 		connect.WithHandlerOptions(opts...),
 	)
+	subscriptionServiceUnlinkSubscriptionHandler := connect.NewUnaryHandler(
+		SubscriptionServiceUnlinkSubscriptionProcedure,
+		svc.UnlinkSubscription,
+		connect.WithSchema(subscriptionServiceMethods.ByName("UnlinkSubscription")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.sync.v1.SubscriptionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SubscriptionServiceGetSubscriptionProcedure:
@@ -304,6 +331,8 @@ func NewSubscriptionServiceHandler(svc SubscriptionServiceHandler, opts ...conne
 			subscriptionServiceCreatePortalSessionHandler.ServeHTTP(w, r)
 		case SubscriptionServiceLinkSubscriptionProcedure:
 			subscriptionServiceLinkSubscriptionHandler.ServeHTTP(w, r)
+		case SubscriptionServiceUnlinkSubscriptionProcedure:
+			subscriptionServiceUnlinkSubscriptionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -343,4 +372,8 @@ func (UnimplementedSubscriptionServiceHandler) CreatePortalSession(context.Conte
 
 func (UnimplementedSubscriptionServiceHandler) LinkSubscription(context.Context, *connect.Request[v1.LinkSubscriptionRequest]) (*connect.Response[v1.LinkSubscriptionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.sync.v1.SubscriptionService.LinkSubscription is not implemented"))
+}
+
+func (UnimplementedSubscriptionServiceHandler) UnlinkSubscription(context.Context, *connect.Request[v1.UnlinkSubscriptionRequest]) (*connect.Response[v1.UnlinkSubscriptionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.sync.v1.SubscriptionService.UnlinkSubscription is not implemented"))
 }
