@@ -287,10 +287,6 @@ Then(
   },
 )
 
-Then('{holder} has 1 file in its folder {string}{inside}', async ({ person }, holder: Holder, folder: string, vault: string | undefined) => {
-  await person.files.expectFileCount(holder, 1, folder, vault)
-})
-
 Given('the connection breaks while the file {string} is sent', ({ person }, filePath: string) => {
   person.files.breakConnectionWhileSending(filePath)
 })

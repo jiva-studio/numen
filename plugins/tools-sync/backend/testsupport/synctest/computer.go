@@ -278,7 +278,7 @@ func (c *Computer) WireDeps() syncwire.Deps {
 		Deps: c.SyncDeps(), BlobUploader: c.Cloud,
 		BlobEncoder: blobseal.Cipher{}, Uploads: uploader, UploadEntries: c.State, DownloadBlobs: cloud.NewBlobs(c.Cloud), DownloadEntries: c.State,
 		Pending: c.State, Approvals: c.State, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Digests: digest.Sha256{},
-		Conflicts: conflict.New(conflict.Deps{Host: c.Host, Log: nil}), LazyHeavy: c.LazyHeavy,
+		Conflicts: conflict.New(conflict.Deps{Host: c.Host}), LazyHeavy: c.LazyHeavy,
 		Downloads: nil, Retries: c.retries,
 	}
 	c.downloadsOnce.Do(func() { c.downloads = syncwire.NewDownloads(wired) })
@@ -302,7 +302,7 @@ func (c *Computer) PullDeps() pull.Deps {
 	return pull.Deps{
 		Revisions: wired.Revisions, Format: wired.RevisionFormat, Opener: wired.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: c.Account, Host: c.Host, State: c.State, Downloads: wired.Downloads,
 		Guard: syncwire.NewGuard(wired), Health: c.NewHealth(),
-		Conflicts: conflict.New(conflict.Deps{Host: c.Host, Log: nil}), Clock: c.Clock, LazyHeavy: c.LazyHeavy, Retries: c.retries,
+		Conflicts: conflict.New(conflict.Deps{Host: c.Host}), Clock: c.Clock, LazyHeavy: c.LazyHeavy, Retries: c.retries,
 	}
 }
 

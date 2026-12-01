@@ -1,12 +1,12 @@
 Feature: Sync a file changed on two computers
 
-  Numen Sync keeps the latest version of a file that is not a note and does not keep the other version.
+  Numen Sync keeps the latest version of a file at its path and the other version in a copy next to it.
 
   As a person who uses Numen on more than one computer
   I want both computers to hold the same file after two changes
   So that a file is never different on two computers
 
-  Rule: The latest version of a file replaces the other version
+  Rule: The latest version of a file takes its path and the other version stays in a copy
 
     @stand
     Scenario: A file changed on two computers keeps the latest version
@@ -22,7 +22,7 @@ Feature: Sync a file changed on two computers
       Then the vault "Test" has the same file "Papers/Report.pdf" as the second computer
 
     @stand
-    Scenario: A file changed on two computers has no copy
+    Scenario: A file changed on two computers keeps the other version in a copy
       Given both computers download files as soon as they arrive
       And the person has the synced vault "Test" on two computers
       And the person adds the file "Papers/Report.pdf" to the vault "Test"
@@ -30,9 +30,9 @@ Feature: Sync a file changed on two computers
       And the sync server stops
       And the person replaces the file "Papers/Report.pdf" with a new version in the vault "Test"
       And the second computer replaces the file "Papers/Report.pdf" with a new version in its vault "Copy"
+      And the second computer is the first to reach the sync server
       When the sync server runs again
-      Then the vault "Test" has 1 file in its folder "Papers"
-      And the second computer has 1 file in its folder "Papers" in its vault "Copy"
+      Then the vault "Test" has 2 files in its folder "Papers"
 
   Rule: A rename is not a conflict
 

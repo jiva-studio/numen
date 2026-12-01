@@ -37,11 +37,16 @@ func TestGetConflictCopyPath_AddsTheNumberAfterTheDayFromTheSecondName(t *testin
 	}
 }
 
-func TestGetConflictCopyPath_KeepsTheExtensionInTheCaseOfTheNote(t *testing.T) {
-	got := note.GetConflictCopyPath("Shopping list.MD", day(), 1)
-
-	if want := "Shopping list (conflict 2026-11-23).md"; got != want {
-		t.Errorf("copy path = %q, want the markdown extension in lower case", got)
+func TestGetConflictCopyPath_KeepsTheExtensionOfTheFile(t *testing.T) {
+	for path, want := range map[string]string{
+		"Shopping list.MD":  "Shopping list (conflict 2026-11-23).MD",
+		"Papers/Report.pdf": "Papers/Report (conflict 2026-11-23).pdf",
+		"Data/a.tar.gz":     "Data/a.tar (conflict 2026-11-23).gz",
+		"Notes/README":      "Notes/README (conflict 2026-11-23)",
+	} {
+		if got := note.GetConflictCopyPath(path, day(), 1); got != want {
+			t.Errorf("copy path of %q = %q, want %q", path, got, want)
+		}
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
@@ -224,22 +225,23 @@ func TestPullChanges_ReplacesAFileChangedOnBothComputersWithTheHeadThroughPlaceF
 	if len(places) != 2 || places[1].Baseline == nil || places[1].Baseline.Hash != note.Hash([]byte("edited here")) {
 		t.Errorf("placements = %+v, want the second to replace the local file it read", places)
 	}
-	if len(result.Resolved) != 0 || len(result.Conflicts) != 0 {
-		t.Errorf("result = %+v, want no copy and no hold for a file that is not a note", result)
+	if !slices.Equal(result.Resolved, []string{pdf}) || len(result.Conflicts) != 0 {
+		t.Errorf("result = %+v, want the file resolved with a copy and no hold", result)
 	}
 	if row, ok := p.b.GetFileRow(t, target, pdf); !ok || row.BaseHash != note.Hash([]byte(pdfText+" edited there")) {
 		t.Errorf("row = %+v (there: %v), want the head as base", row, ok)
 	}
 }
 
-func TestPullChanges_MakesNoCopyOfAFileThatIsNotANote(t *testing.T) {
+func TestPullChanges_KeepsTheLocalBytesOfAFileThatIsNotANoteInACopy(t *testing.T) {
 	p := newPair(t)
 	p.conflictOn(t, pdf, pdfText+" there", pdfText+" here")
 
 	p.pull(t, trustAll)
 
-	if _, ok := p.b.ReadNote(target, synctest.GetConflictCopy("Papers/Report", 1)); ok {
-		t.Error("a copy of a file that is not a note was made")
+	copyPath := "Papers/Report (conflict " + synctest.GetNow().Format(time.DateOnly) + ").pdf"
+	if text, ok := p.b.ReadNote(target, copyPath); !ok || text != pdfText+" here" {
+		t.Errorf("copy = %q (there: %v), want the local bytes", text, ok)
 	}
 }
 
@@ -350,7 +352,7 @@ func TestPullChanges_SettlesANoteMovedOntoAPathTheLocalNoteHasWithTheHeadAndACop
 	}
 }
 
-func TestPullChanges_SettlesAFileMovedOntoAPathTheLocalFileHasWithTheHeadAndNoCopy(t *testing.T) {
+func TestPullChanges_SettlesAFileMovedOntoAPathTheLocalFileHasWithTheHeadAndACopy(t *testing.T) {
 	p := newPair(t)
 	first := p.push(t, pdf, pdfText, nil)
 	p.pull(t, trustAll)
@@ -362,8 +364,12 @@ func TestPullChanges_SettlesAFileMovedOntoAPathTheLocalFileHasWithTheHeadAndNoCo
 	if got := p.readNote(t, "Papers/Old report.pdf"); got != pdfText {
 		t.Errorf("file at the new path = %q, want the head", got)
 	}
-	if len(result.Conflicts) != 0 || len(result.Resolved) != 0 {
-		t.Errorf("result = %+v, want the file settled with no copy", result)
+	if len(result.Conflicts) != 0 || !slices.Contains(result.Resolved, "Papers/Old report.pdf") {
+		t.Errorf("result = %+v, want the file resolved with a copy", result)
+	}
+	copyPath := "Papers/Old report (conflict " + synctest.GetNow().Format(time.DateOnly) + ").pdf"
+	if got := p.readNote(t, copyPath); got != "another file" {
+		t.Errorf("copy = %q, want the local bytes", got)
 	}
 }
 
