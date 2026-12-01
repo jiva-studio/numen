@@ -79,6 +79,14 @@ describe("the suppressions", () => {
     assert.deepEqual(found("a.go", "package a\nfunc f() {} //nolint:errcheck\n"), ["nolint:errcheck"]);
     assert.deepEqual(found("a.go", "package a\n/* nolint */\n"), ["nolint"]);
   });
+  it("allows the Content-MD5 gosec suppression up to its cap and finds every one above it", () => {
+    const line = "\tsum := md5.Sum(body) //nolint:gosec // Content-MD5 is the integrity header the Object Lock bucket requires, not a security hash.\n";
+    assert.deepEqual(found("a.go", "package a\n" + line.repeat(6)), []);
+    assert.equal(found("a.go", "package a\n" + line.repeat(7)).length, 7);
+  });
+  it("finds a gosec suppression with another reason", () => {
+    assert.deepEqual(found("a.go", "package a\nvar s = md5.Sum(b) //nolint:gosec // a hash\n"), ["nolint:gosec"]);
+  });
   it("finds TypeScript suppression comments", () => {
     assert.deepEqual(found("a.ts", "// eslint-disable-next-line no-console\nconsole.log(1)"), ["eslint-disable-next-line"]);
     assert.deepEqual(found("a.ts", "/* eslint-disable */\nconst a = 1"), ["eslint-disable"]);

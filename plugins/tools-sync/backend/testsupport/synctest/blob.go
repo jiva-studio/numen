@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/bucketedge"
 )
 
 type PartLogEntry struct {
@@ -77,14 +79,14 @@ func (s *Server) GetPartLog(t *testing.T) []PartLogEntry {
 
 func (s *Server) roundTripBlob(r *http.Request) (*http.Response, error) {
 	if s.isUnreachable() {
-		return answerBlob(r, http.StatusServiceUnavailable), nil
+		return bucketedge.AnswerError(r, http.StatusServiceUnavailable), nil
 	}
 	if r.Method == http.MethodGet && s.blob.takeGet() {
-		return answerBlob(r, http.StatusServiceUnavailable), nil
+		return bucketedge.AnswerError(r, http.StatusServiceUnavailable), nil
 	}
 	if r.Method == http.MethodPut {
 		if status := s.blob.takePutStatus(); status != 0 {
-			return answerBlob(r, status), nil
+			return bucketedge.AnswerError(r, status), nil
 		}
 		return s.putBlob(r)
 	}
@@ -116,6 +118,14 @@ func (e *blobEdge) takeGet() bool {
 }
 
 func (s *Server) putBlob(r *http.Request) (*http.Response, error) {
+	r, body, err := bucketedge.ReadUpload(r)
+	if err != nil {
+		return nil, err
+	}
+	// The bucket of the sync storage has Object Lock, which refuses a write without the Content-MD5 of its body.
+	if !bucketedge.HasContentMD5(r, body) {
+		return bucketedge.AnswerError(r, http.StatusBadRequest), nil
+	}
 	response, err := http.DefaultTransport.RoundTrip(r)
 	if err != nil {
 		return nil, err
@@ -214,14 +224,4 @@ func (e *blobEdge) takePutStatus() int {
 	status := e.putStatuses[0]
 	e.putStatuses = e.putStatuses[1:]
 	return status
-}
-
-func answerBlob(r *http.Request, status int) *http.Response {
-	document := `<?xml version="1.0" encoding="UTF-8"?><Error><Code>` + strings.ReplaceAll(http.StatusText(status), " ", "") +
-		`</Code><Message>the bucket of the test</Message></Error>`
-	return &http.Response{
-		Status: strconv.Itoa(status) + " " + http.StatusText(status), StatusCode: status, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
-		Header: http.Header{"Content-Type": {"application/xml"}}, Body: io.NopCloser(strings.NewReader(document)), Request: r,
-		ContentLength: int64(len(document)),
-	}
 }
