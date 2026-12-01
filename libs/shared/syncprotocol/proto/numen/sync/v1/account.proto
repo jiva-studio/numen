@@ -101,3 +101,17 @@ message ExportAccountResponse {
   // a note. A chunk is at most 256 KiB and may end inside a JSON token.
   bytes data = 1;
 }
+
+enum AccountRestrictionKind {
+  ACCOUNT_RESTRICTION_KIND_UNSPECIFIED = 0;
+  // ACCOUNT_RESTRICTION_KIND_READ_ONLY: the account can read and cannot write, whatever its subscription says.
+  ACCOUNT_RESTRICTION_KIND_READ_ONLY = 1;
+}
+
+// AccountRestricted is the detail of PERMISSION_DENIED of a call that writes on an account the operator restricted.
+// It changes nothing in the subscription of the account.
+message AccountRestricted {
+  AccountRestrictionKind kind = 1;
+  // reason_code is the short code of the operator for the cause, for a message to support. It is not shown as a sentence.
+  string reason_code = 2;
+}

@@ -112,6 +112,7 @@ func TestDescribe_ExplainsFirstSyncFailures(t *testing.T) {
 		"server away": {err: fmt.Errorf("get catalog: %w", sessiondomain.ErrUnreachable), want: "Can't connect right now. Check your internet connection and try again."},
 		"no plan":     {err: fmt.Errorf("append: %w", transfer.ErrWriteNotAllowed), want: "Your plan does not allow syncing: choose a plan."},
 		"quota":       {err: fmt.Errorf("append: %w", transfer.QuotaExceededError{Used: 5, Limit: 4}), want: textStorageFull},
+		"restricted":  {err: fmt.Errorf("append: %w", transfer.AccountRestrictedError{ReasonCode: "abuse_review", Cause: nil}), want: "Writing is limited for this account. Write to support to find out why."},
 		"no vaults":   {err: fmt.Errorf("write: %w", vaultlink.ErrNoVaults), want: "There is no vault with a folder to sync. Add a vault, or restore the folder of one."},
 		"no identity": {err: sessiondomain.ErrNoIdentity, want: "Sync is not set up on this computer. Create an identity or restore one in the settings."},
 		"no server":   {err: sessiondomain.ErrNoServer, want: "No sync server is set. Enter the server address in the settings."},

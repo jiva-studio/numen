@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
 
 var (
@@ -50,6 +52,20 @@ type QuotaExceededError struct {
 func (e QuotaExceededError) Error() string {
 	return fmt.Sprintf("the sync quota is exceeded: %d of %d bytes used", e.Used, e.Limit)
 }
+
+// AccountRestrictedError means the operator restricted the account: it can read and cannot write, whatever its
+// subscription says. ReasonCode is the code of the operator for the cause.
+type AccountRestrictedError struct {
+	Kind       syncv1.AccountRestrictionKind
+	ReasonCode string
+	cause      error
+}
+
+func (e AccountRestrictedError) Error() string {
+	return fmt.Sprintf("the sync account is restricted: %s: %s", e.Kind, e.ReasonCode)
+}
+
+func (e AccountRestrictedError) Unwrap() error { return e.cause }
 
 // BlobNotReadyError means the blob of a revision of a batch was not uploaded. Index is the position of the
 // revision in the batch.

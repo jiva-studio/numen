@@ -3,8 +3,11 @@ package subscription
 // WarningKey is the key of the health item that tells the subscription does not allow changes, or will not for long.
 const WarningKey = "subscription-needed"
 
+// RestrictedText is what the person reads when the operator restricted the account to reading.
+const RestrictedText = "Writing is limited for this account. Write to support to find out why."
+
 const (
-	needsText  = "Sync needs a subscription"
+	needsText = "Sync needs a subscription"
 	stayText   = "Subscription ended: changes stay on this device"
 	graceHead  = "Subscription ended: changes are sent until "
 	dateLayout = "2 Jan 2006"

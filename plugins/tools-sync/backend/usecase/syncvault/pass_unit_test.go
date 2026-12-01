@@ -659,6 +659,21 @@ func TestPassRunSettlesPushErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("restricted account raises the restriction warning and returns nil", func(t *testing.T) {
+		f := newPassFixture(t)
+		f.scan.changes = []transfer.Change{{Path: "a.md", Size: 2}}
+		f.addSmallFile("a.md", []byte("hi"))
+		f.commit.err = transfer.AccountRestrictedError{ReasonCode: "abuse_review", Cause: nil}
+
+		if err := f.p.run(t.Context()); err != nil {
+			t.Fatalf("run() err = %v, want nil", err)
+		}
+		item, ok := f.health.reported[subscriptiondomain.WarningKey]
+		if !ok || item.Text != subscriptiondomain.RestrictedText {
+			t.Errorf("warning = %q (present %v), want the restriction text", item.Text, ok)
+		}
+	})
+
 	t.Run("blob not ready returns nil without warning", func(t *testing.T) {
 		f := newPassFixture(t)
 		f.scan.changes = []transfer.Change{{Path: "a.md", Size: 2}}

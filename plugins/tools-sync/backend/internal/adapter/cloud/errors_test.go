@@ -61,6 +61,14 @@ func TestClassifyError_MapsWireSentinelsDetailsAndPassthrough(t *testing.T) {
 		t.Errorf("classifyError(QuotaExceeded) = (%+v, %v), want Used=100 Limit=200", q, ok)
 	}
 
+	restrictedWire := syncprotocol.AccountRestrictedError{ReasonCode: "abuse_review"}
+	if r, ok := errors.AsType[transfer.AccountRestrictedError](classifyError(restrictedWire)); !ok || r.ReasonCode != "abuse_review" {
+		t.Errorf("classifyError(AccountRestricted) = (%+v, %v), want ReasonCode=abuse_review", r, ok)
+	}
+	if errors.Is(classifyError(restrictedWire), transfer.ErrWriteNotAllowed) {
+		t.Error("classifyError(AccountRestricted) reads as ErrWriteNotAllowed, want a restricted account")
+	}
+
 	blobWire := syncprotocol.BlobNotReadyError{Index: 3}
 	if b, ok := errors.AsType[transfer.BlobNotReadyError](classifyError(blobWire)); !ok || b.Index != 3 || !errors.Is(b.Cause, blobWire) {
 		t.Errorf("classifyError(BlobNotReady) = (%+v, %v), want Index=3", b, ok)
