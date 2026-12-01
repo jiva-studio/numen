@@ -104,7 +104,7 @@ func TestGetConflictCopyPath_KeepsTheNameWithinTheLimitOfASegment(t *testing.T) 
 	}
 }
 
-func TestGetConflictCopyPath_DoesNotCutARuneInHalf(t *testing.T) {
+func TestGetConflictCopyPath_KeepsEveryRuneWhole(t *testing.T) {
 	for _, stem := range []string{strings.Repeat("я", 126), "a" + strings.Repeat("я", 126), strings.Repeat("😀", 63)} {
 		got := note.GetConflictCopyPath(stem+".md", day(), 1)
 
