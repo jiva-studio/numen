@@ -60,7 +60,7 @@ func newQuerySession(t *testing.T, change func(db *index.DB, deps *searchqueryte
 	}
 	v := vaulttest.NewVault(t, notes)
 	v.Name = "shelf"
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}

@@ -15,8 +15,10 @@ type SourceRecords interface {
 }
 
 // RemovalLookup answers what the index holds about the sources at and under a
-// path that left the vault: where each sat, and the text it was read with.
+// path that left the vault: where each sat, the text it was read with, and what
+// recognizes it at another path.
 type RemovalLookup interface {
+	MoveKeys
 	GetSourcesUnder(ctx context.Context, vaultID domain.VaultID, path string) ([]domain.FileStat, error)
 	GetSourceText(ctx context.Context, vaultID domain.VaultID, path string) (source.Text, bool, error)
 }

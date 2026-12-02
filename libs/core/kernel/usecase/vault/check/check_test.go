@@ -26,7 +26,7 @@ func scanVault(t *testing.T, notes map[string]string) (check.Checks, domain.Vaul
 	}
 	testsupport.CloseAfter(t, db)
 
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}

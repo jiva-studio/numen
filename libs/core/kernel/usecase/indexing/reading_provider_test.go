@@ -46,7 +46,7 @@ func TestWorker(t *testing.T) {
 			return createReadWholeVault(db, &walks, ledger, source, v, rebuild)
 		}
 		index := &indexing.WorkerIndex{
-			Vaults: db.Vaults(), Notes: db.Notes(), FileStats: db.NoteQueries(),
+			Vaults: db.Vaults(), Notes: db.Notes(), FileStats: db.NoteQueries(), Sources: db.Sources(),
 			Maintenance: db.Maintenance(), Progress: db.ChunkVectors(), Vectors: db.VectorIndex(), Closer: db,
 		}
 		return read, vaultreader.Readers{}, index

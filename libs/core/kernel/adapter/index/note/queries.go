@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -41,6 +42,11 @@ func (q *Queries) getVaultRow(ctx context.Context, vaultID domain.VaultID) (int6
 // GetFileStats is what the index records about each note of the vault, keyed by path.
 func (q *Queries) GetFileStats(ctx context.Context, vaultID domain.VaultID) (map[string]domain.FileStat, error) {
 	return chunk.NewFiles(q.db).GetFileStats(ctx, vaultID, kind)
+}
+
+// GetMoveKeys is what the index recorded to recognize the files at the paths at another path.
+func (q *Queries) GetMoveKeys(ctx context.Context, vaultID domain.VaultID, paths []string) ([]source.FileKey, error) {
+	return chunk.NewFiles(q.db).GetMoveKeys(ctx, vaultID, paths)
 }
 
 // Has reports whether the index carries this vault at all.

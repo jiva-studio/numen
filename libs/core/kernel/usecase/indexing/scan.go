@@ -26,7 +26,7 @@ type Scan struct {
 	notes       noteport.NoteRepository
 	indexedVal  FileStats
 	maintenance IndexMaintenance
-	backlog     SourceBacklog
+	sources     ScanSources
 
 	Cut chunking.CutNotes
 
@@ -37,9 +37,17 @@ type Scan struct {
 	ShouldRebuildIndex bool
 }
 
+// ScanSources is the source rows a scan reads and moves: the notes cut by another
+// recipe, and the move of a note's rows to the path it was found at.
+type ScanSources interface {
+	SourceBacklog
+	MoveSources(ctx context.Context, vaultID domain.VaultID, from, to string) error
+}
+
 // NewScan returns a Scan that reads and writes through: the vault reader, the
 // vault repository, the note repository, the file stat queries of the index,
-// the maintenance run after the index changed, and the backlog that names the notes cut by another recipe.
+// the maintenance run after the index changed, and the source rows that name the notes cut by another
+// recipe and follow a note found at another path.
 //
 // Maintenance runs only when the walk found a change.
 func NewScan(
@@ -48,11 +56,11 @@ func NewScan(
 	notes noteport.NoteRepository,
 	queries FileStats,
 	maintenance IndexMaintenance,
-	backlog SourceBacklog,
+	sources ScanSources,
 ) Scan {
 	return Scan{
 		readers: readers, vaults: vaults, notes: notes,
-		indexedVal: queries, maintenance: maintenance, backlog: backlog,
+		indexedVal: queries, maintenance: maintenance, sources: sources,
 	}
 }
 
@@ -83,6 +91,9 @@ func (u Scan) run(
 
 	walk, err := u.readWalk(ctx, v)
 	if err != nil {
+		return vaultreading.ScanResult{}, err
+	}
+	if err := u.followMoves(ctx, v, &walk); err != nil {
 		return vaultreading.ScanResult{}, err
 	}
 
@@ -149,7 +160,7 @@ func (u Scan) getRecutPaths(ctx context.Context, v domain.Vault) (map[string]boo
 		return nil, nil
 	}
 	recipes := []string{u.Cut.Recipe(), chunking.GetTextVersionRecipe(u.Cut.Sizes)}
-	paths, err := u.backlog.GetSourcesWithOtherRecipe(ctx, v.ID, domain.KindNote, recipes, math.MaxInt32)
+	paths, err := u.sources.GetSourcesWithOtherRecipe(ctx, v.ID, domain.KindNote, recipes, math.MaxInt32)
 	if err != nil {
 		return nil, fmt.Errorf("the notes of %s chunked with another method cannot be read: %w", v.Name, err)
 	}
@@ -213,11 +224,56 @@ func (u Scan) indexChanged(
 		if !isRead {
 			continue
 		}
+		ref.Hash = domain.HashContent(raw)
 		if err := group.add(ctx, markdown.Parse(ref, raw), len(raw)); err != nil {
 			return nil, err
 		}
 	}
 	return observed, nil
+}
+
+func (u Scan) followMoves(ctx context.Context, v domain.Vault, walk *vaultWalk) error {
+	vanished, added := getMoveCandidates(walk.recognized, walk.found)
+	follower := moveFollower{keys: u.indexedVal, mover: u.sources, reader: walk.reader}
+	moves, err := follower.follow(ctx, v, vanished, added)
+	if err != nil {
+		return fmt.Errorf("the moved notes of %s cannot be followed: %w", v.Name, err)
+	}
+	for _, move := range moves {
+		ref := walk.recognized[move.From]
+		delete(walk.recognized, move.From)
+		ref.Path = move.To
+		walk.recognized[move.To] = ref
+		if move.IsEdited || walk.recutPaths[move.From] {
+			if walk.recutPaths == nil {
+				walk.recutPaths = map[string]bool{}
+			}
+			walk.recutPaths[move.To] = true
+		}
+	}
+	return nil
+}
+
+func getMoveCandidates(indexed map[string]domain.FileStat, found []domain.FileStat) ([]string, []domain.FileStat) {
+	isFound := make(map[string]bool, len(found))
+	var added []domain.FileStat
+	for _, ref := range found {
+		if ref.Kind != domain.KindNote || ref.IsAbsent {
+			continue
+		}
+		isFound[ref.Path] = true
+		if _, isIndexed := indexed[ref.Path]; !isIndexed {
+			added = append(added, ref)
+		}
+	}
+	var vanished []string
+	for path := range indexed {
+		if !isFound[path] {
+			vanished = append(vanished, path)
+		}
+	}
+	slices.Sort(vanished)
+	return vanished, added
 }
 
 func readNoteBytes(ctx context.Context, reader vaultport.VaultReader, path string, res *vaultreading.ScanResult) ([]byte, bool) {

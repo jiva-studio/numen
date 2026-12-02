@@ -53,7 +53,7 @@ func TestLoad(t *testing.T) {
 	}
 	defer testsupport.Close(t, db)
 
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
 
 	coldStart := testsupport.GetMachine().Now()
 	res, err := scan.Execute(ctx, v)

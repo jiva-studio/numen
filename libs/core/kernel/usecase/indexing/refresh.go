@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
-	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 	"github.com/jiva-studio/numen/libs/shared/note/markdown"
@@ -187,8 +187,12 @@ func (u Refresh) Execute(ctx context.Context, v domain.Vault, paths []string) (R
 		return u.notes.Save(ctx, v.ID, u.Cut.Execute(notes))
 	}}
 
+	edited, err := u.followMoves(ctx, v, reader, paths)
+	if err != nil {
+		return RefreshResult{}, fmt.Errorf("the moved files of %s cannot be followed: %w", v.Name, err)
+	}
 	recorded := make(map[string]*ledgerEntry)
-	run := refreshRun{v: v, reader: reader, group: &group, recorded: recorded, res: &res}
+	run := refreshRun{v: v, reader: reader, group: &group, recorded: recorded, edited: edited, res: &res}
 	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
 			return res, err
@@ -202,9 +206,6 @@ func (u Refresh) Execute(ctx context.Context, v domain.Vault, paths []string) (R
 		return res, fmt.Errorf("the notes of %s cannot be indexed: %w", v.Name, err)
 	}
 	u.writeLedger(v, recorded)
-	if err := u.followRenames(ctx, v, reader, res); err != nil {
-		return res, fmt.Errorf("the renamed notes of %s cannot be tracked: %w", v.Name, err)
-	}
 	// Both leave the index, and they leave it for different reasons: one path
 	// has nothing at it, the other has something that is not a note.
 	removed := append(append([]string(nil), res.Removed...), res.LeftAlone...)
@@ -223,6 +224,7 @@ type refreshRun struct {
 	reader   vaultport.VaultReader
 	group    *grouper
 	recorded map[string]*ledgerEntry
+	edited   map[string]bool
 	res      *RefreshResult
 }
 
@@ -232,7 +234,7 @@ func (u Refresh) refreshPath(ctx context.Context, run *refreshRun, path string) 
 	if !isNote {
 		return nil
 	}
-	if !u.Force && u.isCurrent(ctx, reader, v, ref) {
+	if !u.Force && !run.edited[path] && u.isCurrent(ctx, reader, v, ref) {
 		res.Indexed = append(res.Indexed, path)
 		return nil
 	}
@@ -240,6 +242,7 @@ func (u Refresh) refreshPath(ctx context.Context, run *refreshRun, path string) 
 	if !isRead {
 		return nil
 	}
+	ref.Hash = domain.HashContent(raw)
 	if err := group.add(ctx, markdown.Parse(ref, raw), len(raw)); err != nil {
 		return fmt.Errorf("%s cannot be indexed: %w", path, err)
 	}
@@ -320,27 +323,65 @@ func (u Refresh) dropSources(ctx context.Context, v domain.Vault, paths []string
 	return nil
 }
 
-func (u Refresh) followRenames(ctx context.Context, v domain.Vault, reader vaultport.VaultReader, res RefreshResult) error {
-	if len(res.Removed) == 0 || len(res.Assets) == 0 {
-		return nil
+func (u Refresh) followMoves(ctx context.Context, v domain.Vault, reader vaultport.VaultReader, paths []string) (map[string]bool, error) {
+	gone, present := splitGonePaths(ctx, reader, paths)
+	if len(gone) == 0 || len(present) == 0 {
+		return nil, nil
 	}
-	removed, err := sourcedomain.FindRemoved(res.Removed,
-		func(path string) ([]domain.FileStat, error) { return u.queries.GetSourcesUnder(ctx, v.ID, path) },
-		func(path string) (sourcedomain.Text, bool, error) { return u.queries.GetSourceText(ctx, v.ID, path) })
+	added, err := u.getUnindexedFiles(ctx, v, present)
+	if err != nil || len(added) == 0 {
+		return nil, err
+	}
+	var vanished []string
+	for _, path := range gone {
+		under, err := u.queries.GetSourcesUnder(ctx, v.ID, path)
+		if err != nil {
+			return nil, err
+		}
+		for _, one := range under {
+			vanished = append(vanished, one.Path)
+		}
+	}
+	follower := moveFollower{keys: u.queries, mover: u.sources, reader: reader}
+	moves, err := follower.follow(ctx, v, vanished, added)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	_, err = sourcedomain.MoveRenamed(removed, res.Assets,
-		func(path string) (domain.FileStat, error) { return reader.StatFile(ctx, path) },
-		func(path string) (string, error) {
-			raw, err := reader.Read(ctx, path)
-			if err != nil {
-				return "", err
-			}
-			return domain.HashContent(raw), nil
-		},
-		func(from, to string) error { return u.sources.MoveSources(ctx, v.ID, from, to) })
-	return err
+	edited := make(map[string]bool, len(moves))
+	for _, move := range moves {
+		edited[move.To] = move.IsEdited
+	}
+	return edited, nil
+}
+
+func splitGonePaths(ctx context.Context, reader vaultport.VaultReader, paths []string) ([]string, []domain.FileStat) {
+	var gone []string
+	var present []domain.FileStat
+	for _, path := range paths {
+		ref, err := reader.StatFile(ctx, path)
+		// refreshPath reports a path that is not a note or cannot be read.
+		switch {
+		case errors.Is(err, edit.ErrNotExist):
+			gone = append(gone, path)
+		case err == nil:
+			present = append(present, ref)
+		}
+	}
+	return gone, present
+}
+
+func (u Refresh) getUnindexedFiles(ctx context.Context, v domain.Vault, present []domain.FileStat) ([]domain.FileStat, error) {
+	paths := make([]string, 0, len(present))
+	for _, ref := range present {
+		paths = append(paths, ref.Path)
+	}
+	indexed, err := u.queries.GetMoveKeys(ctx, v.ID, paths)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(present, func(ref domain.FileStat) bool {
+		return slices.ContainsFunc(indexed, func(key source.FileKey) bool { return key.Path == ref.Path })
+	}), nil
 }
 
 func (u Refresh) isCurrent(ctx context.Context, reader vaultport.VaultReader, v domain.Vault, ref domain.FileStat) bool {

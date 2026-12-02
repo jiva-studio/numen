@@ -2,7 +2,6 @@ package indexing
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
@@ -143,13 +142,8 @@ type noTexts struct {
 }
 
 // GetContentHash hashes the file from a stream on every call: with no versions there is no record to keep.
-func (t noTexts) GetContentHash(ctx context.Context, path string) (_ string, err error) {
-	file, err := t.files.Open(ctx, path)
-	if err != nil {
-		return "", err
-	}
-	defer func() { err = errors.Join(err, file.Close()) }()
-	return domain.HashReader(file)
+func (t noTexts) GetContentHash(ctx context.Context, path string) (string, error) {
+	return hashStream(ctx, t.files, path)
 }
 
 func (noTexts) FindLiveVersion(context.Context, string, string) (domain.TextVersionID, error) {

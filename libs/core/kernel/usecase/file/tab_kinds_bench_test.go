@@ -25,7 +25,7 @@ func BenchmarkTabKinds(b *testing.B) {
 	}
 	testsupport.CloseAfter(b, db)
 	v := vaulttest.GenerateVault(b, 3431)
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
 	if _, err := scan.Execute(b.Context(), v); err != nil {
 		b.Fatal(err)
 	}

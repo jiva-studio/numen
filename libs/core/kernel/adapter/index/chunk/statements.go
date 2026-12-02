@@ -50,6 +50,9 @@ var sectionsSQL string
 //go:embed sql/sections_kinds.sql
 var sectionsKindsSQL string
 
+//go:embed sql/move_keys.sql
+var moveKeysSQL string
+
 //go:embed sql/sizes.sql
 var sizesSQL string
 

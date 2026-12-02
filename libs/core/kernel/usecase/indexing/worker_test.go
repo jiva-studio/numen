@@ -88,7 +88,7 @@ func newPass(
 func cut(t *testing.T, made reading, db *WorkerIndex, v domain.Vault) {
 	t.Helper()
 
-	scan := NewScan(made.GetVaultReaders(), db.Vaults, db.Notes, db.FileStats, db.Maintenance, noBacklog{})
+	scan := NewScan(made.GetVaultReaders(), db.Vaults, db.Notes, db.FileStats, db.Maintenance, db.Sources)
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
@@ -605,6 +605,7 @@ type WorkerIndex struct {
 	Vaults      indexport.VaultRepository
 	Notes       noteport.NoteRepository
 	FileStats   FileStats
+	Sources     ScanSources
 	Maintenance IndexMaintenance
 	Progress    IndexProgress
 	Vectors     fitindex.VectorIndex
@@ -616,15 +617,4 @@ type testPass struct {
 	session *Session
 	*pass
 	worker *Worker
-}
-
-// noBacklog is an index with no source to cut again.
-type noBacklog struct{}
-
-func (noBacklog) GetUnchunkedSources(context.Context, domain.VaultID, domain.SourceKind, int) ([]string, error) {
-	return nil, nil
-}
-
-func (noBacklog) GetSourcesWithOtherRecipe(context.Context, domain.VaultID, domain.SourceKind, []string, int) ([]string, error) {
-	return nil, nil
 }
