@@ -3,11 +3,18 @@ package plugin_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
@@ -48,6 +55,9 @@ func TestAPluginWhoseStartFailedIsListedWithItsReason(t *testing.T) {
 	}
 	if got.Severity != plugindomain.HealthError || got.Detail == "" {
 		t.Fatalf("failure = %+v, want an error with the cause as its detail", got)
+	}
+	if strings.Contains(got.Detail, "\n\n") {
+		t.Fatalf("detail = %q, want the cause alone for a launch without stderr", got.Detail)
 	}
 	if want := lifecycle.DescribeFailure(manifest.ErrUnsupportedProtocol); got.Text != want {
 		t.Fatalf("reason = %q, want %q", got.Text, want)
@@ -200,5 +210,135 @@ func TestDisablingAFailedPluginClearsItsFailure(t *testing.T) {
 	}
 	if got := getFailure(host.Supervision, failingPluginID); got != nil {
 		t.Fatalf("failure after disabling = %+v, want none", got)
+	}
+}
+
+func createPluginRootInPackage(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp(".", "stderr-plugin-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Error(err)
+		}
+	})
+	root, err := filepath.Abs(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func copyTestBinary(t *testing.T, to string) {
+	t.Helper()
+	from, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(to, data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func newHostOfAPluginWritingToStderr(t *testing.T) *pluginhost.Host {
+	t.Helper()
+	root := createPluginRootInPackage(t)
+	wiretest.CreateTestPluginTree(t, root)
+	binary := filepath.Join(root, "sample", "bin", "sample")
+	if runtime.GOOS == "windows" {
+		binary += ".exe"
+	}
+	copyTestBinary(t, binary)
+	return newDiscoveredHostAt(t, testsupport.GetMachine(), root)
+}
+
+const handshakeFailurePrefix = "handshake plugin " + failingPluginID + ": "
+
+func TestAPluginThatFailedToStartShowsTheLinesItWroteToStderr(t *testing.T) {
+	host := newHostOfAPluginWritingToStderr(t)
+	t.Setenv(stderrLinesVariable, "loading model kestrel-small\nerror: model file kestrel-small.bin is missing\n")
+
+	_, err := host.Management.Activation.EnsureActive(t.Context(), failingPluginID, getTestHolder())
+	if err == nil {
+		t.Fatal("EnsureActive() of a plugin that exits before its ready line succeeded")
+	}
+	if strings.Contains(err.Error(), "kestrel") {
+		t.Fatalf("EnsureActive() = %q, want the error without the lines of stderr", err)
+	}
+
+	got := getFailure(host.Supervision, failingPluginID)
+	if got == nil {
+		t.Fatal("the failed start is not listed")
+	}
+	if got.Text != "Failed to start" {
+		t.Fatalf("reason = %q, want %q", got.Text, "Failed to start")
+	}
+	if !strings.HasPrefix(got.Detail, handshakeFailurePrefix) {
+		t.Fatalf("detail = %q, want it to start with the handshake error", got.Detail)
+	}
+	if want := "\n\nloading model kestrel-small\nerror: model file kestrel-small.bin is missing"; !strings.HasSuffix(got.Detail, want) {
+		t.Fatalf("detail = %q, want it to end with %q", got.Detail, want)
+	}
+}
+
+func TestTheDetailsOfAFailedStartKeepOnlyTheLastTenLines(t *testing.T) {
+	host := newHostOfAPluginWritingToStderr(t)
+	var lines []string
+	for step := 1; step <= 12; step++ {
+		lines = append(lines, fmt.Sprintf("step-%02d", step))
+	}
+	t.Setenv(stderrLinesVariable, strings.Join(lines, "\n"))
+
+	if _, err := host.Management.Activation.EnsureActive(t.Context(), failingPluginID, getTestHolder()); err == nil {
+		t.Fatal("EnsureActive() of a plugin that exits before its ready line succeeded")
+	}
+
+	got := getFailure(host.Supervision, failingPluginID)
+	if got == nil {
+		t.Fatal("the failed start is not listed")
+	}
+	if want := "\n\n" + strings.Join(lines[2:], "\n"); !strings.HasSuffix(got.Detail, want) {
+		t.Fatalf("detail = %q, want it to end with %q", got.Detail, want)
+	}
+	if strings.Contains(got.Detail, "step-01") || strings.Contains(got.Detail, "step-02") {
+		t.Fatalf("detail = %q, want no step-01 and no step-02", got.Detail)
+	}
+}
+
+func TestAnotherStartOfAFailedPluginDropsTheLinesOfTheLastOne(t *testing.T) {
+	host := newHostOfAPluginWritingToStderr(t)
+	t.Setenv(stderrLinesVariable, "loading model kestrel-small")
+	if _, err := host.Management.Activation.EnsureActive(t.Context(), failingPluginID, getTestHolder()); err == nil {
+		t.Fatal("EnsureActive() of a plugin that exits before its ready line succeeded")
+	}
+
+	t.Setenv(stderrLinesVariable, "error: port 7311 is taken")
+	failure, err := host.Management.Retry.RetryPlugin(t.Context(), failingPluginID)
+	if err != nil || failure == nil {
+		t.Fatalf("RetryPlugin() = %+v, %v, want the failure of the second start", failure, err)
+	}
+	if !strings.HasSuffix(failure.Detail, "\n\nerror: port 7311 is taken") || strings.Contains(failure.Detail, "kestrel") {
+		t.Fatalf("detail after the retry = %q, want the line of the second start alone", failure.Detail)
+	}
+	if got := getFailure(host.Supervision, failingPluginID); got == nil || got.Detail != failure.Detail {
+		t.Fatalf("listed failure = %+v, want the detail %q", got, failure.Detail)
+	}
+
+	t.Setenv(stderrLinesVariable, "")
+	failure, err = host.Management.Retry.RetryPlugin(t.Context(), failingPluginID)
+	if err != nil || failure == nil {
+		t.Fatalf("RetryPlugin() = %+v, %v, want the failure of the third start", failure, err)
+	}
+	if !strings.HasPrefix(failure.Detail, handshakeFailurePrefix) || strings.Contains(failure.Detail, "\n") {
+		t.Fatalf("detail of a start that wrote nothing = %q, want the handshake error alone", failure.Detail)
 	}
 }

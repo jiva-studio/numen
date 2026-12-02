@@ -192,3 +192,21 @@ func TestACoreKeyCannotBeClearedByThePlugin(t *testing.T) {
 		t.Error("the plugin cleared an item of the core")
 	}
 }
+
+func TestAPluginReportsADetailOfFiveHundredCharactersAndNoMore(t *testing.T) {
+	report, items := newReport()
+	item := connectionItem()
+	item.Detail = strings.Repeat("ж", 500)
+	if err := report.Execute(atlasID, item); err != nil {
+		t.Fatalf("report of a 500-character detail = %v, want it taken", err)
+	}
+
+	item.Detail = strings.Repeat("ж", 501)
+	if err := report.Execute(atlasID, item); !errors.Is(err, plugin.ErrInvalidHealth) {
+		t.Fatalf("report of a 501-character detail = %v, want %v", err, plugin.ErrInvalidHealth)
+	}
+
+	if list := items.List(); len(list) != 1 || len([]rune(list[0].Detail)) != 500 {
+		t.Fatalf("items = %+v, want the item with the 500-character detail", list)
+	}
+}
