@@ -252,20 +252,10 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 	list := settingsusecase.NewListSettingValues(
 		settingsadapter.JSONCodec{}, store, settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, none.PluginInfos{},
 	)
-	feed := settingevents.Feed{
-		Events:  settingevents.New(),
-		GetPath: getPath,
-		Read:    list.Execute,
-		GetInitial: func() settingsdomain.Values {
-			values, err := list.ListDefaults()
-			if err != nil {
-				return settingsdomain.Values{}
-			}
-			return values
-		},
-		Report: func(error) {},
-		Hub:    hub.GetShared(),
-	}
+	feed := settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
+		Broker: settingevents.New(), Watcher: settingevents.FileWatcher{Hub: hub.GetShared()}, GetPath: getPath,
+		AddDetected: func(settingsdomain.Values) {}, Report: func(error) {},
+	})
 	check := settingsusecase.NewCheckSettings(
 		settingsadapter.JSONCodec{}, declarations, registries, none.PluginSettings{},
 	)

@@ -8,11 +8,11 @@ import (
 
 // Clear takes a health item a plugin reported about itself out of the list.
 type Clear struct {
-	items *Items
+	items Items
 }
 
 // NewClear returns the use case over the list.
-func NewClear(items *Items) *Clear {
+func NewClear(items Items) *Clear {
 	return &Clear{items: items}
 }
 

@@ -161,27 +161,6 @@ func createSettingsStore(c settingsParts) *settingsadapter.Store {
 	return settingsadapter.NewStore(c.SettingsFiles, func() (string, error) { return getSettingsFile(c) }, declared, getRegistries(c))
 }
 
-func getFeed(c settingsParts) settingevents.Feed {
-	infos := cmp.Or[settingsusecase.PluginInfos](c.PluginInfos, none.PluginInfos{})
-	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, createSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, infos)
-	return settingevents.Feed{
-		Events: c.SettingEvents, Hub: c.Watches.GetShared(), Report: c.HandleError,
-		GetPath: func() (string, error) { return getSettingsFile(c) },
-		Read: func() (settingsdomain.Values, error) {
-			values, err := list.Execute()
-			settingsadapter.AddDetectedConnectionIDs(values, c.Detection)
-			return values, err
-		},
-		GetInitial: func() settingsdomain.Values {
-			values, err := list.ListDefaults()
-			if err != nil {
-				c.HandleError(err)
-			}
-			return values
-		},
-	}
-}
-
 func openWriteSettings(c settingsParts) *settingsusecase.WriteSettings {
 	check := settingsusecase.NewCheckSettings(settingsadapter.JSONCodec{}, getDeclarations(c), getRegistries(c), cmp.Or[settingsusecase.PluginSettings](c.Checks, none.PluginSettings{}))
 	return settingsusecase.NewWriteSettings(check, createSettingsStore(c), getFeed(c))
@@ -253,4 +232,14 @@ func getPluginChangeSubscriber(c settingsParts) themeusecase.PluginChangeSubscri
 		return nil
 	}
 	return c.PluginChanges.Subscribe
+}
+
+func getFeed(c settingsParts) *settingsusecase.PublishSettingChanges {
+	infos := cmp.Or[settingsusecase.PluginInfos](c.PluginInfos, none.PluginInfos{})
+	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, createSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, infos)
+	return settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
+		Broker: c.SettingEvents, Watcher: settingevents.FileWatcher{Hub: c.Watches.GetShared()}, Report: c.HandleError,
+		GetPath:     func() (string, error) { return getSettingsFile(c) },
+		AddDetected: func(values settingsdomain.Values) { settingsadapter.AddDetectedConnectionIDs(values, c.Detection) },
+	})
 }

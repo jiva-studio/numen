@@ -22,7 +22,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/vaultbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
@@ -134,7 +133,7 @@ type windowStartup struct {
 }
 
 type windowPlugins struct {
-	source          sourcebridge.Binding
+	openSource      sourceOpener
 	tasks           *run.Tasks
 	events          pluginEventEmitter
 	vault           windowsession.PluginVaultPath
@@ -146,15 +145,15 @@ type windowPlugins struct {
 	newVaultsFolder vaultusecase.NewVaultsFolder
 }
 
-func openWindowPlugins(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, db *vaultIndex, source sourcebridge.Binding) windowPlugins {
+func openWindowPlugins(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, db *vaultIndex, openSource sourceOpener) windowPlugins {
 	tasks := run.NewTasks()
 	exec.Runtime.SetOnFailureCleared(func(string) { settingsDeps.PluginChanges.Signal() })
 	reportDependencies(exec.Watch.dependencyReporter, tasks, vaultDeps.RecordLog)
 	openPluginWork(install, exec, tasks)
 	setModelCalls(install, exec, settingsDeps, vaultDeps, run.NewConnectionNoticeTasks(tasks).Execute)
 	return windowPlugins{
-		source: source,
-		tasks:  tasks, events: exec.Runtime.pluginEventEmitter, vault: exec.Runtime.pluginBinding,
+		openSource: openSource,
+		tasks:      tasks, events: exec.Runtime.pluginEventEmitter, vault: exec.Runtime.pluginBinding,
 		triggers:  getTriggerSource(install, exec, settingsDeps, vaultDeps, db.FrontmatterChanges()),
 		startFeed: getFeedStart(exec, settingsDeps, vaultDeps, db), kinds: newTabKinds(exec, settingsDeps, vaultDeps, db),
 		files:           filebridge.NewProvider(exec.Runtime.Activator, exec.Runtime.Resolver),
@@ -172,7 +171,7 @@ func buildWindow(
 	// compiled behind this, so the window is drawn while it arrives. A source that cannot describe itself
 	// yet is opened all the same: the search item of its plugin shows why, and the source joins search and
 	// indexing once a configuration of its plugin lets it describe itself.
-	embedder, closeEmbedder, why := plugins.source.OpenWatching(ctx)
+	embedder, closeEmbedder, why := plugins.openSource(ctx, true)
 	source := getSourceAccess(embedder)
 	embedding := indexing.NewEmbedding(source.searchSource, source.watcher, db.ChunkVectors())
 	state := editor.NewSession(opening.Frame)

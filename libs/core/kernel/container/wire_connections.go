@@ -10,15 +10,17 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
+	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
 func openConnectionRepository(c settingsParts) *settingsadapter.ConnectionRepository {
-	return settingsadapter.NewConnectionRepository(
+	repository := settingsadapter.NewConnectionRepository(
 		c.SettingsFiles,
 		func() (string, error) { return getSettingsFile(c) },
 		func() (settingsadapter.File, error) { return createSettingsStore(c).ReadCheckedFile() },
-		func() { getFeed(c).Refresh() },
 	)
+	settingsusecase.NewRefreshOnChange(getFeed(c), c.HandleError).FollowWrites(repository)
+	return repository
 }
 
 func openConnectionRows(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts) *settingsadapter.ConnectionRows {
@@ -53,7 +55,7 @@ func openDetection(install pluginInstall, exec *PluginExecution, settingsDeps se
 		source := providerbridge.NewQuestionSource(exec.Runtime.Activator)
 		return providerbridge.NewDetection(settingsDeps.ConnectionTypes, source, vaultDeps.Clock)
 	}
-	detection.Follow(func() { getFeed(settingsDeps).Refresh() }, settingsDeps.HandleError)
+	settingsusecase.NewRefreshOnChange(getFeed(settingsDeps), settingsDeps.HandleError).FollowDetection(detection)
 	return detection
 }
 
@@ -79,13 +81,14 @@ func setModelCalls(install pluginInstall, exec *PluginExecution, settingsDeps se
 	if !ok {
 		return
 	}
+	connections := connection.Connections{
+		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
+		Rows:         connection.NewListRows(deps, openConnectionRows(install, exec, settingsDeps, vaultDeps)).Execute,
+		Titles:       install.OperationTitles,
+		HandleAnswer: openRowOptions(install, exec, deps).RefreshRunning,
+	}
 	calls := connection.NewCalls(
-		connection.Connections{
-			Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
-			Rows:   connection.NewListRows(deps, openConnectionRows(install, exec, settingsDeps, vaultDeps)).Execute,
-			Titles: install.OperationTitles,
-		},
-		openCallSource(install, exec, deps), vaultDeps.Clock, connection.NewWait(vaultDeps.Clock.StartTimer), notices,
+		connections, openCallSource(install, exec), vaultDeps.Clock, connection.NewWait(vaultDeps.Clock.StartTimer), notices,
 	)
 	lists := openRowLists(install, exec, settingsDeps, vaultDeps)
 	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) {
@@ -128,13 +131,10 @@ func openRowOptions(install pluginInstall, exec *PluginExecution, deps connectio
 	})
 }
 
-func openCallSource(install pluginInstall, exec *PluginExecution, deps connection.Deps) connectionport.ProviderSource {
+func openCallSource(install pluginInstall, exec *PluginExecution) connectionport.ProviderSource {
 	var source connectionport.ProviderSource = providerbridge.NewSource(exec.Runtime.Activator)
 	if install.Endpoints.Detection != nil {
 		source = providerbridge.NewRedetectingSource(source, install.Endpoints.Detection)
-	}
-	if options := openRowOptions(install, exec, deps); options != nil {
-		source = providerbridge.NewCallReportingSource(source, options.RefreshRunning)
 	}
 	return source
 }

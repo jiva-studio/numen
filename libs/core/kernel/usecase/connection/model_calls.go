@@ -15,24 +15,27 @@ import (
 // later row answers, notices receives each connection set aside before it, except a row that discovery made
 // rather than the person.
 type Calls struct {
-	resolve     connectionport.ResolveConnection
-	readSecrets ReadConnectionSecrets
-	rows        RowLister
-	titles      OperationTitles
-	source      connectionport.ProviderSource
-	clock       machineport.Clock
-	queues      *queues
-	notices     ReportSetAside
-	cooldown    *connection.Cooldowns
+	resolve      connectionport.ResolveConnection
+	readSecrets  ReadConnectionSecrets
+	rows         RowLister
+	titles       OperationTitles
+	source       connectionport.ProviderSource
+	clock        machineport.Clock
+	queues       *queues
+	notices      ReportSetAside
+	cooldown     *connection.Cooldowns
+	handleAnswer func(connectionID string)
 }
 
 // Connections is where the calls find a connection, its secrets and the rows of the plugins that name it.
 // Titles names the operations in the list of running plugins; a nil Titles names them by their ids.
+// HandleAnswer, where set, receives the id of a connection each time its provider answered a call.
 type Connections struct {
-	Resolve     connectionport.ResolveConnection
-	ReadSecrets ReadConnectionSecrets
-	Rows        RowLister
-	Titles      OperationTitles
+	Resolve      connectionport.ResolveConnection
+	ReadSecrets  ReadConnectionSecrets
+	Rows         RowLister
+	Titles       OperationTitles
+	HandleAnswer func(connectionID string)
 }
 
 // NewCalls returns the calls over the connections and the providers the source
@@ -40,8 +43,13 @@ type Connections struct {
 func NewCalls(
 	connections Connections, source connectionport.ProviderSource, clock machineport.Clock, wait Wait, notices ReportSetAside,
 ) *Calls {
-	return &Calls{
-		resolve: connections.Resolve, readSecrets: connections.ReadSecrets, rows: connections.Rows, titles: connections.Titles, source: source, clock: clock, queues: newQueues(wait), notices: notices,
+	calls := &Calls{
+		resolve: connections.Resolve, readSecrets: connections.ReadSecrets, rows: connections.Rows, titles: connections.Titles,
+		handleAnswer: connections.HandleAnswer, source: source, clock: clock, queues: newQueues(wait), notices: notices,
 		cooldown: connection.NewCooldowns(),
 	}
+	if calls.handleAnswer == nil {
+		calls.handleAnswer = func(string) {}
+	}
+	return calls
 }

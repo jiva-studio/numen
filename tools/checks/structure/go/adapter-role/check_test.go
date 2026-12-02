@@ -17,8 +17,8 @@ func TestEveryAdapterHasOneRoleAndADrivingOneReachesNoPort(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks libs/core/kernel and apps/desktop")
 	}
-	adapters, core := loadAdapterUniverse(t)
-	roles := getAdapterRoles(adapters, core, load.CoreImportPath)
+	adapters, core := load.LoadAdapterUniverse(t)
+	roles := load.ListAdapterRoles(adapters, core, load.CoreImportPath)
 	t.Run("AnAdapterIsDrivingOrDrivenNotBoth", func(t *testing.T) {
 		checkAdapterHasOneRole(t, roles)
 	})
@@ -38,10 +38,10 @@ func TestAdapterRoleRule_ClassifiesByStructure(t *testing.T) {
 			adapters = append(adapters, pkg)
 		}
 	}
-	roles := getAdapterRoles(adapters, pkgs, "fixture")
+	roles := load.ListAdapterRoles(adapters, pkgs, "fixture")
 	var got []string
 	for _, role := range roles {
-		got = append(got, role.pkgPath+" "+strings.Join(describeRole(role), "+"))
+		got = append(got, role.PkgPath+" "+strings.Join(describeRole(role), "+"))
 	}
 	want := []string{
 		"fixture/adapter/aliased ",

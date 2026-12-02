@@ -302,6 +302,23 @@
       "target": "domain-layer"
     },
     {
+      "name": "go/driven-no-usecase",
+      "paths": [
+        "libs/core/kernel/**",
+        "apps/desktop/**",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "fast"
+      ],
+      "selftest": "structure/go/driven-no-usecase/check_test.go",
+      "runner": "go",
+      "target": "driven-no-usecase"
+    },
+    {
       "name": "go/driving-calls",
       "paths": [
         "libs/core/kernel/**",

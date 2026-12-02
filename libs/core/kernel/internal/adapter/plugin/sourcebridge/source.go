@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"connectrpc.com/connect"
 
@@ -41,12 +42,12 @@ type Source struct {
 	mu      sync.Mutex
 	current description
 
-	announceMu      sync.Mutex
-	changeMu        sync.Mutex
-	announced       searchsource.Description
-	listeners       []func()
-	handleReadError func(error)
-	stopWatch       func()
+	announceMu sync.Mutex
+	changeMu   sync.Mutex
+	announced  searchsource.Description
+	listeners  []func()
+	reads      atomic.Pointer[readReports]
+	stopWatch  func()
 }
 
 // Open finds the plugin that declares the search source capability and takes its description from kept, or
@@ -78,7 +79,7 @@ func OpenWatching(
 	if err != nil {
 		return nil, err
 	}
-	b.handleReadError = handleReadError
+	b.updateReads(func(reads *readReports) { reads.handle = handleReadError })
 	b.stopWatch = plugins.WatchPluginConfig(b.service.PluginID, b.announceDescriptionChange)
 	b.reportReadError(readErr)
 	return b, nil
@@ -265,15 +266,51 @@ func (b *Source) WatchDescription(fn func()) {
 // failed read the description and the listeners stay as they were, and the next read that succeeds
 // announces the change.
 func (b *Source) SetDescriptionReadErrorHandler(fn func(error)) {
-	b.changeMu.Lock()
-	defer b.changeMu.Unlock()
-	b.handleReadError = fn
+	b.updateReads(func(reads *readReports) { reads.handle = fn })
 }
 
 func (b *Source) reportReadError(err error) {
-	if b.handleReadError != nil {
-		b.handleReadError(err)
+	next := b.updateReads(func(reads *readReports) { reads.last = readOutcome{err: err, isRead: true} })
+	if next.handle != nil {
+		next.handle(err)
 	}
+}
+
+func (b *Source) updateReads(change func(*readReports)) readReports {
+	for {
+		current := b.reads.Load()
+		var next readReports
+		if current != nil {
+			next = *current
+		}
+		change(&next)
+		if b.reads.CompareAndSwap(current, &next) {
+			return next
+		}
+	}
+}
+
+// PluginID is the plugin that provides the capability, as resolved when the source was opened.
+func (b *Source) PluginID() string { return b.service.PluginID }
+
+// WatchReadError registers fn as SetDescriptionReadErrorHandler does, and passes it the outcome of the last read
+// at once, so that no outcome is lost between the open of the source and the registration.
+func (b *Source) WatchReadError(fn func(error)) {
+	last := b.updateReads(func(reads *readReports) { reads.handle = fn }).last
+	if last.isRead {
+		fn(last.err)
+	}
+}
+
+// readReports is the handler of the outcomes of the reads of the description and the last outcome.
+type readReports struct {
+	handle func(error)
+	last   readOutcome
+}
+
+type readOutcome struct {
+	err    error
+	isRead bool
 }
 
 func (b *Source) announceDescriptionChange() {

@@ -34,7 +34,7 @@ func TestContainerSafeModeDegradation(t *testing.T) {
 	ctx := t.Context()
 
 	t.Run("embedder reports not ready", func(t *testing.T) {
-		if embedderReady(sourceOf(cfg)) {
+		if embedderReady(cfg) {
 			t.Fatal("expected EmbedderReady to report false in safe mode")
 		}
 		indexing, asking, closer, err := cfg.Embedders(ctx)
@@ -106,14 +106,14 @@ func TestTheConfigurationSetsItsPluginHost(t *testing.T) {
 	if got := host.Management.Mode.GetVaultPath(); got != "vault" {
 		t.Errorf("the host holds the vault %q", got)
 	}
-	if !embedderReady(sourceOf(cfg)) {
+	if !embedderReady(cfg) {
 		t.Fatal("an installed plugin is not ready")
 	}
 	safe := NewTestInstallation(Config{SafeMode: true}, cfg.TestPlugins)
-	if embedderReady(sourceOf(safe)) {
+	if embedderReady(safe) {
 		t.Error("the host started a plugin in safe mode")
 	}
-	if !embedderReady(sourceOf(NewTestInstallation(Config{}, cfg.TestPlugins))) {
+	if !embedderReady(NewTestInstallation(Config{}, cfg.TestPlugins)) {
 		t.Error("the host stayed in safe mode once it was left")
 	}
 }
