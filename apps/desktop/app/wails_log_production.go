@@ -2,4 +2,12 @@
 
 package app
 
-const isProductionBuild = true
+import (
+	"log/slog"
+	"os"
+)
+
+// A release build of Wails discards its own log when no logger is given.
+func getWailsLogger() *slog.Logger {
+	return newWailsLogger(os.Stderr)
+}
