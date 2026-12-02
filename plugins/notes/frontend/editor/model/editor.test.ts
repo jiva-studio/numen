@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref, shallowReactive, type Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import { syntaxTree } from '@codemirror/language'
 import { EditorView } from '@codemirror/view'
 import { previewCompartment } from './setup'
 import { useEditor, type EditorProps } from './editor'
@@ -150,41 +149,5 @@ describe('useEditor reactive reconfiguration', () => {
     expect(previewCompartment.get(view!.state)).toHaveLength(3)
 
     wrapper.unmount()
-  })
-
-  it('reconfigures language on change and returns to prose when cleared or unknown', async () => {
-    const props = shallowReactive<EditorProps>({ language: undefined, isLive: false })
-    const { wrapper, view } = mountUseEditor(props, { text: ref('{ "a": 1 }') })
-    expect(view).not.toBeNull()
-    expect(syntaxTree(view!.state).topNode.name).toBe('Document')
-
-    props.language = 'json'
-    await vi.waitFor(() => {
-      expect(syntaxTree(view!.state).topNode.name).toBe('JsonText')
-    })
-
-    props.language = ''
-    await vi.waitFor(() => {
-      expect(syntaxTree(view!.state).topNode.name).toBe('Document')
-    })
-
-    props.language = 'json'
-    await vi.waitFor(() => {
-      expect(syntaxTree(view!.state).topNode.name).toBe('JsonText')
-    })
-
-    props.language = 'unknown-language'
-    await vi.waitFor(() => {
-      expect(syntaxTree(view!.state).topNode.name).toBe('Document')
-    })
-
-    wrapper.unmount()
-  })
-
-  it('does not throw when unmounted while a language load is pending', async () => {
-    const props = shallowReactive<EditorProps>({ language: 'json', isLive: false })
-    const { wrapper } = mountUseEditor(props, { text: ref('{ "a": 1 }') })
-    wrapper.unmount()
-    await flushPromises()
   })
 })

@@ -6,7 +6,6 @@ import { EditorView } from '@codemirror/view'
 import { editorNotePath, type EditorHandle, type NoteTabState } from '@numen/plugin-sdk'
 import {
   getEditorExtensions,
-  getEditorLanguage,
   useMarkdownDocument,
   type DocumentEmit,
   type DocumentOptions,
@@ -52,23 +51,6 @@ afterEach(() => {
   pluginExtensionEntries.value = []
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
-})
-
-describe('getEditorLanguage', () => {
-  it('resolves language from filePath, path, or state path', () => {
-    expect(getEditorLanguage({ filePath: 'notes/a.txt' })).toBe('plaintext')
-    expect(getEditorLanguage({ path: 'notes/a.txt' })).toBe('plaintext')
-    expect(getEditorLanguage({ filePath: 'config/a.json' })).toBe('json')
-    expect(getEditorLanguage({ path: 'config/a.json' })).toBe('json')
-    expect(getEditorLanguage({ state: createNoteState({ path: 'data.json' }) })).toBe('json')
-    expect(
-      getEditorLanguage({ filePath: 'a.json', state: createNoteState({ path: 'b.md' }) }),
-    ).toBe('json')
-    expect(getEditorLanguage({ filePath: 'notes/a.md' })).toBe('markdown')
-    expect(getEditorLanguage({ path: '.txt.md' })).toBe('markdown')
-    expect(getEditorLanguage({ path: '.json.md' })).toBe('markdown')
-    expect(getEditorLanguage({})).toBe('markdown')
-  })
 })
 
 describe('getEditorExtensions', () => {

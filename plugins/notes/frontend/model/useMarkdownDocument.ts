@@ -1,11 +1,5 @@
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
-import {
-  editorNotePath,
-  type EditorHandle,
-  type NoteTabState,
-  formatErrorMessage,
-} from '@numen/plugin-sdk'
-import { readTextAsset } from '../api/readTextAsset'
+import { editorNotePath, type EditorHandle, type NoteTabState } from '@numen/plugin-sdk'
 import { parseFrontmatter, type FrontmatterResult } from '../lib/frontmatter'
 import { getFrontmatterError } from '../lib/frontmatterError'
 import { createWikilinkExtension } from '../lib/wikilinks'
@@ -34,13 +28,6 @@ function getDocumentPath(props: DocumentOptions): string {
   return props.filePath || props.path || props.state?.path || ''
 }
 
-export function getEditorLanguage(props: DocumentOptions): 'markdown' | 'json' | 'plaintext' {
-  const path = getDocumentPath(props)
-  if (path.endsWith('.txt')) return 'plaintext'
-  if (path.endsWith('.json')) return 'json'
-  return 'markdown'
-}
-
 /** The extensions the caller passes, else the wikilink completion over the notes the host offers, then those other plugins add. */
 export function getEditorExtensions(
   props: DocumentOptions & { readonly extensions?: Extension | readonly Extension[] | undefined },
@@ -66,7 +53,7 @@ export function useMarkdownDocument(
 
   const getInitialBody = (): string => props.modelValue || getNoteState(props)?.body.value || ''
 
-  /** A host tab supplies the body from its store, so the editor does not read the file itself. */
+  /** A host tab supplies the body from its store, empty prose included. */
   const isHostOwned = (): boolean => getNoteState(props) !== undefined
 
   const docContent = ref(getInitialBody())
@@ -74,7 +61,6 @@ export function useMarkdownDocument(
 
   const isDirty = computed(() => docContent.value !== initialContent.value)
   const frontmatter = computed<FrontmatterResult>(() => parseFrontmatter(docContent.value))
-  const loadError = ref('')
   const frontmatterError = computed(() => getFrontmatterError(docContent.value))
 
   const isLoading = computed(() => getNoteState(props)?.isLoading.value === true)
@@ -83,8 +69,7 @@ export function useMarkdownDocument(
     () =>
       props.errorMessage?.trim() ||
       getNoteState(props)?.errorMessage.value.trim() ||
-      frontmatterError.value ||
-      loadError.value,
+      frontmatterError.value,
   )
 
   watch(getInitialBody, (next) => {
@@ -94,29 +79,10 @@ export function useMarkdownDocument(
     }
   })
 
-  function loadContentFromPath(filePath: string): void {
-    readTextAsset(filePath).then(
-      (read) => {
-        if (!read.ok) {
-          loadError.value = read.error
-        } else if (!docContent.value) {
-          docContent.value = read.value
-          initialContent.value = read.value
-        }
-      },
-      (error: unknown) => {
-        loadError.value = formatErrorMessage(error)
-      },
-    )
-  }
-
   watch(editorRef, (editor) => getNoteState(props)?.attachEditor?.(editor), { immediate: true })
 
   onMounted(() => {
     getNoteState(props)?.attachEditor?.(editorRef.value)
-    if (!docContent.value && activePath.value && !isHostOwned()) {
-      loadContentFromPath(activePath.value)
-    }
   })
 
   watch(activePath, (newPath, oldPath) => {
@@ -124,9 +90,6 @@ export function useMarkdownDocument(
       const nextBody = getInitialBody()
       docContent.value = nextBody
       initialContent.value = nextBody
-    }
-    if (newPath && !docContent.value && !isHostOwned()) {
-      loadContentFromPath(newPath)
     }
   })
 

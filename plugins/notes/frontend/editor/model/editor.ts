@@ -3,14 +3,12 @@
  */
 import { doc } from '@numen/ui'
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
-import type { LanguageSupport } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import type { EditorChange } from '../lib/change/change'
 import {
   extensionsCompartment,
-  createCodeExtension,
   previewCompartment,
   createEditableExtension,
   editableCompartment,
@@ -19,21 +17,17 @@ import {
   getWrapExtension,
   lineNumbersCompartment,
   createPreviewExtension,
-  createProseExtension,
   setup,
   showChange,
   changeCompartment,
-  languageCompartment,
   tabSizeCompartment,
   wrapCompartment,
 } from './setup'
-import { loadLanguage } from '../lib/config/languages'
 import { addressOpener, addressResolver, saveHandler } from '../lib/outside'
 import { replace } from '../lib/change/replace'
 
 export interface EditorProps {
   isLive?: boolean | undefined
-  language?: string | undefined
   isReadonly?: boolean | undefined
   placeholder?: string | undefined
   name?: string | undefined
@@ -72,24 +66,6 @@ export function useEditor(options: EditorStateOptions) {
     options.shouldShowLineNumbers ? options.shouldShowLineNumbers() : options.props.lineNumbers
   const readTabSize = () => (options.getTabSize ? options.getTabSize() : options.props.tabSize)
 
-  function setLanguage(name: string, support: LanguageSupport | null): void {
-    if (!view || name !== options.props.language) return
-    view.dispatch({
-      effects: languageCompartment.reconfigure(
-        support ? createCodeExtension(support) : createProseExtension(),
-      ),
-    })
-  }
-
-  /** Loads the language pack of the name; a pack that fails to load leaves the document plain. */
-  function applyLanguage(name: string): void {
-    const loading = name ? loadLanguage(name) : Promise.resolve(null)
-    loading.then(
-      (support) => setLanguage(name, support),
-      () => setLanguage(name, null),
-    )
-  }
-
   onMounted(() => {
     if (!options.host.value) return
     const rootNode = options.host.value.getRootNode()
@@ -127,7 +103,6 @@ export function useEditor(options: EditorStateOptions) {
         ],
       }),
     })
-    if (options.props.language) applyLanguage(options.props.language)
   })
 
   onBeforeUnmount(() => {
@@ -146,13 +121,6 @@ export function useEditor(options: EditorStateOptions) {
       view?.dispatch({
         effects: previewCompartment.reconfigure(createPreviewExtension(on ?? true)),
       }),
-  )
-
-  watch(
-    () => options.props.language,
-    (name) => {
-      applyLanguage(name ?? '')
-    },
   )
 
   watch(

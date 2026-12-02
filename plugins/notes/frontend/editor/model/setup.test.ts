@@ -4,8 +4,9 @@ import { EditorState, type Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import type { Tree } from '@lezer/common'
 import { LANGUAGES } from '../lib/config/languages'
+import { createProseExtension } from '../lib/config/prose'
 import { live } from './live/live'
-import { createPreviewExtension, createProseExtension, setup, type Settings } from './setup'
+import { createPreviewExtension, setup, type Settings } from './setup'
 import { escapeKeyBinding, tabKeyBinding } from './tabCapture'
 
 // Nothing here has a size, and the editor measures anyway.

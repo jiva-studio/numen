@@ -1,9 +1,8 @@
 /**
  * The languages a fence can name.
  *
- * Names and aliases resolve to one description each, every description loads a
- * LanguageSupport on first use, and a grammar that fails to load fails only its
- * own language. Each test reads a freshly evaluated module.
+ * Names and aliases resolve to one description each, and every description loads a
+ * LanguageSupport on first use. Each test reads a freshly evaluated module.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LanguageDescription } from '@codemirror/language'
@@ -46,7 +45,6 @@ const getNodeNames = (support: LanguageSupport, code: string): Set<string> => {
 }
 
 afterEach(() => {
-  vi.doUnmock('@codemirror/lang-python')
   vi.resetModules()
 })
 
@@ -91,14 +89,14 @@ describe('LANGUAGES', () => {
 
   it('loads javascript with JSX', async () => {
     const languages = await loadFreshLanguages()
-    const js = await languages.loadLanguage('javascript')
-    expect(getNodeNames(js!, 'const a = <i>x</i>').has('JSXElement')).toBe(true)
+    const js = await find(languages, 'javascript')!.load()
+    expect(getNodeNames(js, 'const a = <i>x</i>').has('JSXElement')).toBe(true)
   })
 
   it('loads typescript with JSX and with types', async () => {
     const languages = await loadFreshLanguages()
-    const ts = await languages.loadLanguage('typescript')
-    const names = getNodeNames(ts!, 'const a: number = 1; const b = <i>x</i>')
+    const ts = await find(languages, 'typescript')!.load()
+    const names = getNodeNames(ts, 'const a: number = 1; const b = <i>x</i>')
     expect(names.has('TypeAnnotation')).toBe(true)
     expect(names.has('JSXElement')).toBe(true)
   })
@@ -109,34 +107,5 @@ describe('LANGUAGES', () => {
     const first = await description.load()
     const second = await description.load()
     expect(second).toBe(first)
-  })
-})
-
-describe('loadLanguage', () => {
-  it('loads a language by alias', async () => {
-    const languages = await loadFreshLanguages()
-    const byAlias = await languages.loadLanguage('golang')
-    expect(byAlias).toBe(await find(languages, 'go')!.load())
-  })
-
-  it('loads a language by a word that contains its name', async () => {
-    const languages = await loadFreshLanguages()
-    const fuzzy = await languages.loadLanguage('python3')
-    expect(fuzzy).toBe(await find(languages, 'python')!.load())
-  })
-
-  it('answers none for an unknown name', async () => {
-    const languages = await loadFreshLanguages()
-    expect(await languages.loadLanguage('brainfuck')).toBeNull()
-  })
-
-  it('rejects when a grammar fails to import and leaves the other languages loading', async () => {
-    vi.resetModules()
-    vi.doMock('@codemirror/lang-python', () => {
-      throw new Error('chunk failed')
-    })
-    const reloaded = await import('./languages')
-    await expect(reloaded.loadLanguage('python')).rejects.toThrow()
-    expect((await reloaded.loadLanguage('rust'))?.language).toBeDefined()
   })
 })

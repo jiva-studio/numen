@@ -430,18 +430,6 @@ describe('what the caller draws into the editor', () => {
 })
 
 describe('a document written in one language', () => {
-  it('is read as that language once the language is loaded', async () => {
-    const { view } = editor({
-      modelValue: '{ "agent": { "use": "claude" } }',
-      isLive: false,
-      language: 'json',
-    })
-    // The language is loaded when it is first wanted.
-    await vi.waitFor(() => {
-      expect(syntaxTree(view.state).topNode.name).toBe('JsonText')
-    })
-  })
-
   it('is markdown where no language is named', () => {
     const { view } = editor({ modelValue: '# A heading' })
     expect(syntaxTree(view.state).topNode.name).toBe('Document')
