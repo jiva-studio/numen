@@ -7,7 +7,7 @@
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_google_protobuf_struct } from "@bufbuild/protobuf/wkt";
-import type { ErrorCode } from "./shared_pb.js";
+import type { ErrorCode, FileStat } from "./shared_pb.js";
 import { file_numen_v1_shared } from "./shared_pb.js";
 import type { JsonObject, Message } from "@bufbuild/protobuf";
 
@@ -15,7 +15,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/file.proto.
  */
 export const file_numen_v1_file: GenFile = /*@__PURE__*/
-  fileDesc("ChNudW1lbi92MS9maWxlLnByb3RvEghudW1lbi52MSIgChBMaXN0RmlsZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkiNQoRTGlzdEZpbGVzUmVzcG9uc2USIAoHZW50cmllcxgBIAMoCzIPLm51bWVuLnYxLkVudHJ5IqYBCgVFbnRyeRIMCgRwYXRoGAEgASgJEgwKBG5hbWUYAiABKAkSEQoJaXNfZm9sZGVyGAMgASgIEg8KB2lzX25vdGUYBiABKAgSDAoEdHlwZRgFIAEoCRIQCgh0YWJfa2luZBgHIAEoCRIYChBtb2RpZmllZF91bml4X21zGAggASgDEhEKCWlzX2Fic2VudBgJIAEoCBIQCghwcm92aWRlchgKIAEoCSIlChRMaXN0RmlsZUtpbmRzUmVxdWVzdBINCgVwYXRocxgBIAMoCSI6ChVMaXN0RmlsZUtpbmRzUmVzcG9uc2USIQoFa2luZHMYASADKAsyEi5udW1lbi52MS5GaWxlS2luZCJ2CghGaWxlS2luZBIMCgRwYXRoGAEgASgJEg8KB2lzX25vdGUYBSABKAgSDAoEdHlwZRgDIAEoCRIrCgpwcm9wZXJ0aWVzGAYgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIQCgh0YWJfa2luZBgHIAEoCSIrCg9Nb3ZlRmlsZVJlcXVlc3QSDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCSKRAQoQTW92ZUZpbGVSZXNwb25zZRIuCgttb3ZlX3Jlc3VsdBgBIAEoCzIULm51bWVuLnYxLk1vdmVSZXN1bHRIAIgBARIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIZChFpc19pbmRleF9vdXRkYXRlZBgDIAEoCEIOCgxfbW92ZV9yZXN1bHQiVgoKTW92ZVJlc3VsdBIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJEhYKDnJlcGFpcmVkX25vdGVzGAMgAygJEhYKDmRhbmdsaW5nX25vdGVzGAQgAygJIiEKEVJlbW92ZUZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkiEwoRRW1wdHlUcmFzaFJlcXVlc3QiKgoSRW1wdHlUcmFzaFJlc3BvbnNlEhQKDGZhaWxlZF9wYXRocxgBIAMoCSJ/ChJSZW1vdmVGaWxlUmVzcG9uc2USEgoKdHJhc2hfcGF0aBgBIAEoCRIWCg5kYW5nbGluZ19ub3RlcxgCIAMoCRIiCgVlcnJvchgDIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIZChFpc19pbmRleF9vdXRkYXRlZBgEIAEoCCIjChNDcmVhdGVGb2xkZXJSZXF1ZXN0EgwKBHBhdGgYASABKAkiOgoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiIAoQRmV0Y2hGaWxlUmVxdWVzdBIMCgRwYXRoGAEgASgJIhMKEUZldGNoRmlsZVJlc3BvbnNlIiMKE0Ryb3BEb3dubG9hZFJlcXVlc3QSDAoEcGF0aBgBIAEoCSIWChREcm9wRG93bmxvYWRSZXNwb25zZSIqChpHZXREb3dubG9hZFByb2dyZXNzUmVxdWVzdBIMCgRwYXRoGAEgASgJIlgKG0dldERvd25sb2FkUHJvZ3Jlc3NSZXNwb25zZRIQCghpc19rbm93bhgBIAEoCBISCgpieXRlc19kb25lGAIgASgDEhMKC2J5dGVzX3RvdGFsGAMgASgDMsIFCgtGaWxlU2VydmljZRJECglMaXN0RmlsZXMSGi5udW1lbi52MS5MaXN0RmlsZXNSZXF1ZXN0GhsubnVtZW4udjEuTGlzdEZpbGVzUmVzcG9uc2USUAoNTGlzdEZpbGVLaW5kcxIeLm51bWVuLnYxLkxpc3RGaWxlS2luZHNSZXF1ZXN0Gh8ubnVtZW4udjEuTGlzdEZpbGVLaW5kc1Jlc3BvbnNlEkEKCE1vdmVGaWxlEhkubnVtZW4udjEuTW92ZUZpbGVSZXF1ZXN0GhoubnVtZW4udjEuTW92ZUZpbGVSZXNwb25zZRJHCgpSZW1vdmVGaWxlEhsubnVtZW4udjEuUmVtb3ZlRmlsZVJlcXVlc3QaHC5udW1lbi52MS5SZW1vdmVGaWxlUmVzcG9uc2USRwoKRW1wdHlUcmFzaBIbLm51bWVuLnYxLkVtcHR5VHJhc2hSZXF1ZXN0GhwubnVtZW4udjEuRW1wdHlUcmFzaFJlc3BvbnNlEk0KDENyZWF0ZUZvbGRlchIdLm51bWVuLnYxLkNyZWF0ZUZvbGRlclJlcXVlc3QaHi5udW1lbi52MS5DcmVhdGVGb2xkZXJSZXNwb25zZRJECglGZXRjaEZpbGUSGi5udW1lbi52MS5GZXRjaEZpbGVSZXF1ZXN0GhsubnVtZW4udjEuRmV0Y2hGaWxlUmVzcG9uc2USTQoMRHJvcERvd25sb2FkEh0ubnVtZW4udjEuRHJvcERvd25sb2FkUmVxdWVzdBoeLm51bWVuLnYxLkRyb3BEb3dubG9hZFJlc3BvbnNlEmIKE0dldERvd25sb2FkUHJvZ3Jlc3MSJC5udW1lbi52MS5HZXREb3dubG9hZFByb2dyZXNzUmVxdWVzdBolLm51bWVuLnYxLkdldERvd25sb2FkUHJvZ3Jlc3NSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_google_protobuf_struct, file_numen_v1_shared]);
+  fileDesc("ChNudW1lbi92MS9maWxlLnByb3RvEghudW1lbi52MSIgChBMaXN0RmlsZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkiNQoRTGlzdEZpbGVzUmVzcG9uc2USIAoHZW50cmllcxgBIAMoCzIPLm51bWVuLnYxLkVudHJ5IqYBCgVFbnRyeRIMCgRwYXRoGAEgASgJEgwKBG5hbWUYAiABKAkSEQoJaXNfZm9sZGVyGAMgASgIEg8KB2lzX25vdGUYBiABKAgSDAoEdHlwZRgFIAEoCRIQCgh0YWJfa2luZBgHIAEoCRIYChBtb2RpZmllZF91bml4X21zGAggASgDEhEKCWlzX2Fic2VudBgJIAEoCBIQCghwcm92aWRlchgKIAEoCSIlChRMaXN0RmlsZUtpbmRzUmVxdWVzdBINCgVwYXRocxgBIAMoCSI6ChVMaXN0RmlsZUtpbmRzUmVzcG9uc2USIQoFa2luZHMYASADKAsyEi5udW1lbi52MS5GaWxlS2luZCJ2CghGaWxlS2luZBIMCgRwYXRoGAEgASgJEg8KB2lzX25vdGUYBSABKAgSDAoEdHlwZRgDIAEoCRIrCgpwcm9wZXJ0aWVzGAYgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIQCgh0YWJfa2luZBgHIAEoCSIrCg9Nb3ZlRmlsZVJlcXVlc3QSDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCSKRAQoQTW92ZUZpbGVSZXNwb25zZRIuCgttb3ZlX3Jlc3VsdBgBIAEoCzIULm51bWVuLnYxLk1vdmVSZXN1bHRIAIgBARIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIZChFpc19pbmRleF9vdXRkYXRlZBgDIAEoCEIOCgxfbW92ZV9yZXN1bHQiVgoKTW92ZVJlc3VsdBIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJEhYKDnJlcGFpcmVkX25vdGVzGAMgAygJEhYKDmRhbmdsaW5nX25vdGVzGAQgAygJIiEKEVJlbW92ZUZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkiEwoRRW1wdHlUcmFzaFJlcXVlc3QiKgoSRW1wdHlUcmFzaFJlc3BvbnNlEhQKDGZhaWxlZF9wYXRocxgBIAMoCSJ/ChJSZW1vdmVGaWxlUmVzcG9uc2USEgoKdHJhc2hfcGF0aBgBIAEoCRIWCg5kYW5nbGluZ19ub3RlcxgCIAMoCRIiCgVlcnJvchgDIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIZChFpc19pbmRleF9vdXRkYXRlZBgEIAEoCCIjChNDcmVhdGVGb2xkZXJSZXF1ZXN0EgwKBHBhdGgYASABKAkiOgoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiIAoQRmV0Y2hGaWxlUmVxdWVzdBIMCgRwYXRoGAEgASgJIhMKEUZldGNoRmlsZVJlc3BvbnNlIiMKE0Ryb3BEb3dubG9hZFJlcXVlc3QSDAoEcGF0aBgBIAEoCSIWChREcm9wRG93bmxvYWRSZXNwb25zZSIqChpHZXREb3dubG9hZFByb2dyZXNzUmVxdWVzdBIMCgRwYXRoGAEgASgJIlgKG0dldERvd25sb2FkUHJvZ3Jlc3NSZXNwb25zZRIQCghpc19rbm93bhgBIAEoCBISCgpieXRlc19kb25lGAIgASgDEhMKC2J5dGVzX3RvdGFsGAMgASgDIiMKE1JlYWRUZXh0RmlsZVJlcXVlc3QSDAoEcGF0aBgBIAEoCSKCAQoUUmVhZFRleHRGaWxlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDAoEdGV4dBgCIAEoCRIqCglmaWxlX3N0YXQYAyABKAsyEi5udW1lbi52MS5GaWxlU3RhdEgAiAEBQgwKCl9maWxlX3N0YXQiagoUV3JpdGVUZXh0RmlsZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRIMCgR0ZXh0GAIgASgJEikKCGJhc2VsaW5lGAMgASgLMhIubnVtZW4udjEuRmlsZVN0YXRIAIgBAUILCglfYmFzZWxpbmUikAEKFVdyaXRlVGV4dEZpbGVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIqCglmaWxlX3N0YXQYAiABKAsyEi5udW1lbi52MS5GaWxlU3RhdEgAiAEBEhkKEWlzX2luZGV4X291dGRhdGVkGAMgASgIQgwKCl9maWxlX3N0YXQy4wYKC0ZpbGVTZXJ2aWNlEkQKCUxpc3RGaWxlcxIaLm51bWVuLnYxLkxpc3RGaWxlc1JlcXVlc3QaGy5udW1lbi52MS5MaXN0RmlsZXNSZXNwb25zZRJQCg1MaXN0RmlsZUtpbmRzEh4ubnVtZW4udjEuTGlzdEZpbGVLaW5kc1JlcXVlc3QaHy5udW1lbi52MS5MaXN0RmlsZUtpbmRzUmVzcG9uc2USQQoITW92ZUZpbGUSGS5udW1lbi52MS5Nb3ZlRmlsZVJlcXVlc3QaGi5udW1lbi52MS5Nb3ZlRmlsZVJlc3BvbnNlEkcKClJlbW92ZUZpbGUSGy5udW1lbi52MS5SZW1vdmVGaWxlUmVxdWVzdBocLm51bWVuLnYxLlJlbW92ZUZpbGVSZXNwb25zZRJHCgpFbXB0eVRyYXNoEhsubnVtZW4udjEuRW1wdHlUcmFzaFJlcXVlc3QaHC5udW1lbi52MS5FbXB0eVRyYXNoUmVzcG9uc2USTQoMQ3JlYXRlRm9sZGVyEh0ubnVtZW4udjEuQ3JlYXRlRm9sZGVyUmVxdWVzdBoeLm51bWVuLnYxLkNyZWF0ZUZvbGRlclJlc3BvbnNlEkQKCUZldGNoRmlsZRIaLm51bWVuLnYxLkZldGNoRmlsZVJlcXVlc3QaGy5udW1lbi52MS5GZXRjaEZpbGVSZXNwb25zZRJNCgxEcm9wRG93bmxvYWQSHS5udW1lbi52MS5Ecm9wRG93bmxvYWRSZXF1ZXN0Gh4ubnVtZW4udjEuRHJvcERvd25sb2FkUmVzcG9uc2USYgoTR2V0RG93bmxvYWRQcm9ncmVzcxIkLm51bWVuLnYxLkdldERvd25sb2FkUHJvZ3Jlc3NSZXF1ZXN0GiUubnVtZW4udjEuR2V0RG93bmxvYWRQcm9ncmVzc1Jlc3BvbnNlEk0KDFJlYWRUZXh0RmlsZRIdLm51bWVuLnYxLlJlYWRUZXh0RmlsZVJlcXVlc3QaHi5udW1lbi52MS5SZWFkVGV4dEZpbGVSZXNwb25zZRJQCg1Xcml0ZVRleHRGaWxlEh4ubnVtZW4udjEuV3JpdGVUZXh0RmlsZVJlcXVlc3QaHy5udW1lbi52MS5Xcml0ZVRleHRGaWxlUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_google_protobuf_struct, file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.ListFilesRequest
@@ -560,6 +560,120 @@ export const GetDownloadProgressResponseSchema: GenMessage<GetDownloadProgressRe
   messageDesc(file_numen_v1_file, 20);
 
 /**
+ * @generated from message numen.v1.ReadTextFileRequest
+ */
+export type ReadTextFileRequest = Message<"numen.v1.ReadTextFileRequest"> & {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message numen.v1.ReadTextFileRequest.
+ * Use `create(ReadTextFileRequestSchema)` to create a new message.
+ */
+export const ReadTextFileRequestSchema: GenMessage<ReadTextFileRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_file, 21);
+
+/**
+ * @generated from message numen.v1.ReadTextFileResponse
+ */
+export type ReadTextFileResponse = Message<"numen.v1.ReadTextFileResponse"> & {
+  /**
+   * NOT_FOUND, NOT_TEXT for bytes that are not UTF-8, TOO_LARGE for a file over 16 MiB, NOT_A_NOTE
+   * for a folder or a path the vault ignores, OUTSIDE_VAULT.
+   *
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
+
+  /**
+   * The text of the file as it is: line endings and a byte order mark are kept.
+   *
+   * @generated from field: string text = 2;
+   */
+  text: string;
+
+  /**
+   * Absent when error is set.
+   *
+   * @generated from field: optional numen.v1.FileStat file_stat = 3;
+   */
+  fileStat?: FileStat | undefined;
+};
+
+/**
+ * Describes the message numen.v1.ReadTextFileResponse.
+ * Use `create(ReadTextFileResponseSchema)` to create a new message.
+ */
+export const ReadTextFileResponseSchema: GenMessage<ReadTextFileResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_file, 22);
+
+/**
+ * @generated from message numen.v1.WriteTextFileRequest
+ */
+export type WriteTextFileRequest = Message<"numen.v1.WriteTextFileRequest"> & {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * @generated from field: string text = 2;
+   */
+  text: string;
+
+  /**
+   * The file stat a read or the last write answered. Absent: nothing is compared.
+   *
+   * @generated from field: optional numen.v1.FileStat baseline = 3;
+   */
+  baseline?: FileStat | undefined;
+};
+
+/**
+ * Describes the message numen.v1.WriteTextFileRequest.
+ * Use `create(WriteTextFileRequestSchema)` to create a new message.
+ */
+export const WriteTextFileRequestSchema: GenMessage<WriteTextFileRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_file, 23);
+
+/**
+ * @generated from message numen.v1.WriteTextFileResponse
+ */
+export type WriteTextFileResponse = Message<"numen.v1.WriteTextFileResponse"> & {
+  /**
+   * CONFLICT, READ_ONLY, NOT_A_NOTE for a path in the service folder or one the vault ignores,
+   * INVALID_NAME, ALREADY_EXISTS for a file in the way of a folder of the path, OUTSIDE_VAULT.
+   *
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
+
+  /**
+   * The file the write produced, with its hash. Absent when nothing was written.
+   *
+   * @generated from field: optional numen.v1.FileStat file_stat = 2;
+   */
+  fileStat?: FileStat | undefined;
+
+  /**
+   * The text is on disk, but the index did not follow it.
+   *
+   * @generated from field: bool is_index_outdated = 3;
+   */
+  isIndexOutdated: boolean;
+};
+
+/**
+ * Describes the message numen.v1.WriteTextFileResponse.
+ * Use `create(WriteTextFileResponseSchema)` to create a new message.
+ */
+export const WriteTextFileResponseSchema: GenMessage<WriteTextFileResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_file, 24);
+
+/**
  * FileService answers what the vault holds at a path, and moves it about.
  *
  * @generated from service numen.v1.FileService
@@ -668,6 +782,29 @@ export const FileService: GenService<{
     methodKind: "unary";
     input: typeof GetDownloadProgressRequestSchema;
     output: typeof GetDownloadProgressResponseSchema;
+  },
+  /**
+   * ReadTextFile reads a whole file of the vault as UTF-8 text, with the file stat it had when it was
+   * read. The stat carries the hash of the text, and is what WriteTextFile takes as its baseline.
+   *
+   * @generated from rpc numen.v1.FileService.ReadTextFile
+   */
+  readTextFile: {
+    methodKind: "unary";
+    input: typeof ReadTextFileRequestSchema;
+    output: typeof ReadTextFileResponseSchema;
+  },
+  /**
+   * WriteTextFile replaces a whole file of the vault with text, if the file still has the hash of the
+   * baseline. A file changed or removed since returns CONFLICT and nothing is written. No baseline
+   * writes over whatever is there, or makes the file. A note is written as it is given.
+   *
+   * @generated from rpc numen.v1.FileService.WriteTextFile
+   */
+  writeTextFile: {
+    methodKind: "unary";
+    input: typeof WriteTextFileRequestSchema;
+    output: typeof WriteTextFileResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_file, 0);

@@ -40,7 +40,7 @@ func (p *provider) DropDownload(_ context.Context, v domain.Vault, path string) 
 }
 
 func newDownloadsHandler(shown window, p *provider) *filewindow.Handler {
-	return filewindow.NewHandler(nil, nil, filewindow.NewDownloads(shown, file.NewFetchFile(p), file.NewDropDownload(p), file.NewGetDownloadProgress(p)))
+	return filewindow.NewHandler(nil, nil, filewindow.NewDownloads(shown, file.NewFetchFile(p), file.NewDropDownload(p), file.NewGetDownloadProgress(p)), nil)
 }
 
 func TestFetchingAFileAsksTheProviderForTheFileOfTheShownVault(t *testing.T) {

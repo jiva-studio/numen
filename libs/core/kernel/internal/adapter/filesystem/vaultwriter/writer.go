@@ -62,11 +62,23 @@ const newFileMode fs.FileMode = 0o644
 
 // Write replaces a note. A baseline that is not the zero stat must have the hash of the note on disk, read at
 // the write, or the write changes nothing and returns edit.ErrStale.
-func (w *VaultWriter) Write(ctx context.Context, path string, content []byte, stat domain.FileStat) (_ vault.WriteResult, err error) {
+func (w *VaultWriter) Write(ctx context.Context, path string, content []byte, stat domain.FileStat) (vault.WriteResult, error) {
+	return w.replaceFile(ctx, path, content, stat, w.isWritableNote)
+}
+
+// WriteFile replaces any file outside the service folder that the vault does not ignore, as Write replaces
+// a note.
+func (w *VaultWriter) WriteFile(ctx context.Context, path string, content []byte, stat domain.FileStat) (vault.WriteResult, error) {
+	return w.replaceFile(ctx, path, content, stat, w.isWritableFile)
+}
+
+func (w *VaultWriter) replaceFile(
+	ctx context.Context, path string, content []byte, stat domain.FileStat, isWritable func(string) bool,
+) (_ vault.WriteResult, err error) {
 	if ctx.Err() != nil {
 		return vault.WriteResult{}, ctx.Err()
 	}
-	target, err := w.resolveWritableFile(path, w.isWritableNote)
+	target, err := w.resolveWritableFile(path, isWritable)
 	if err != nil {
 		return vault.WriteResult{}, err
 	}

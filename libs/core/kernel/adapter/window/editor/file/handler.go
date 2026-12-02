@@ -1,5 +1,5 @@
-// Package file serves a window's FileService: the tree of the shown vault, the folders in it, and
-// the moves and removals that change it.
+// Package file serves a window's FileService: the tree of the shown vault, the folders in it, the
+// moves and removals that change it, and the whole text files read and written in it.
 package file
 
 import (
@@ -37,11 +37,12 @@ type Handler struct {
 	*Folders
 	*Changes
 	*Downloads
+	*Texts
 }
 
 // NewHandler is the handler of FileService made of its parts.
-func NewHandler(folders *Folders, changes *Changes, downloads *Downloads) *Handler {
-	return &Handler{Folders: folders, Changes: changes, Downloads: downloads}
+func NewHandler(folders *Folders, changes *Changes, downloads *Downloads, texts *Texts) *Handler {
+	return &Handler{Folders: folders, Changes: changes, Downloads: downloads, Texts: texts}
 }
 
 // Folders lists what the folders of the vault hold and makes folders.

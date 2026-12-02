@@ -9,13 +9,13 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
-// WriteFile replaces a file of a vault and updates the index for it.
+// WriteFile replaces a file of a vault, a note or any other file, and updates the index for it.
 type WriteFile struct {
-	writers vaultport.NoteWriters
+	writers vaultport.FileWriters
 	index   edit.IndexUpdater
 }
 
-func NewWriteFile(writers vaultport.NoteWriters, index edit.IndexUpdater) WriteFile {
+func NewWriteFile(writers vaultport.FileWriters, index edit.IndexUpdater) WriteFile {
 	return WriteFile{writers: writers, index: index}
 }
 
@@ -28,11 +28,11 @@ func (u WriteFile) Execute(
 	if err := vaultport.CheckWrite(ctx, v); err != nil {
 		return domain.FileStat{}, err
 	}
-	writer, err := u.writers.OpenNoteWriter(v)
+	writer, err := u.writers.OpenFileWriter(v)
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	written, err := writer.Write(ctx, path, content, baseline)
+	written, err := writer.WriteFile(ctx, path, content, baseline)
 	if err != nil {
 		return domain.FileStat{}, err
 	}

@@ -102,6 +102,14 @@ func (w VaultWriters) OpenNoteWriter(v domain.Vault) (vaultport.NoteWriter, erro
 	return opened, nil
 }
 
+func (w VaultWriters) OpenFileWriter(v domain.Vault) (vaultport.FileWriter, error) {
+	opened, err := w.Open(v)
+	if err != nil {
+		return nil, err
+	}
+	return opened, nil
+}
+
 func (w VaultWriters) OpenFolderWriter(v domain.Vault) (vaultport.FolderWriter, error) {
 	opened, err := w.Open(v)
 	if err != nil {
