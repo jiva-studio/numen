@@ -26,7 +26,7 @@ const readScripts = (file, text) => {
   const { descriptor } = parseVue(text, { filename: file });
   return [descriptor.script, descriptor.scriptSetup]
     .filter(Boolean)
-    .map((block) => ({ file: file.replace(/\.vue$/, ".ts"), text: block.content, lineOffset: block.loc.start.line - 1 }));
+    .map((block) => ({ file, text: block.content, lineOffset: block.loc.start.line - 1 }));
 };
 
 /**
@@ -36,7 +36,7 @@ const readScripts = (file, text) => {
  * at the import.
  */
 function findReferences({ file, text, lineOffset }) {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const source = ts.createSourceFile(file.replace(/\.vue$/, ".ts"), text, ts.ScriptTarget.Latest, true);
   const found = [];
   const namespaces = new Set();
   const add = (node, name) => {
