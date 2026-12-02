@@ -125,10 +125,15 @@ func (p *Processes) getLauncher() Launcher {
 // Start starts the plugin, in a process of its own or, for a built-in plugin, in this one, and
 // returns its endpoint.
 func (p *Processes) Start(ctx context.Context, launch Launch, sup *lifecycle.Supervisor) (transport.Endpoint, error) {
+	start := p.startBuiltIn
 	if p.getLauncher() != nil || launch.BuiltIn == nil {
-		return p.startPluginProcess(ctx, launch, sup)
+		start = p.startPluginProcess
 	}
-	return p.startBuiltIn(ctx, launch, sup)
+	endpoint, err := start(ctx, launch, sup)
+	if err == nil {
+		RecordPluginStart(p.Output.Record, launch.Plugin.Manifest.ID, launch.Lease.Holder)
+	}
+	return endpoint, err
 }
 
 func (p *Processes) cleanupAbortedProcess(proc *os.Process, stdout io.Closer, pluginID string) {

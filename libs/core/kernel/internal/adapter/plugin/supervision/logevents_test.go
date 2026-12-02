@@ -1,0 +1,58 @@
+package supervision
+
+import (
+	"errors"
+	"maps"
+	"strconv"
+	"testing"
+
+	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+)
+
+func quoteAll(values map[string]string) map[string]string {
+	quoted := make(map[string]string, len(values))
+	for key, value := range values {
+		quoted[key] = strconv.Quote(value)
+	}
+	return quoted
+}
+
+func checkOneEntry(t *testing.T, rec *outputRecorder, message string, properties map[string]string) {
+	t.Helper()
+	entries := rec.List()
+	if len(entries) != 1 {
+		t.Fatalf("recorded %d entries, want one: %+v", len(entries), entries)
+	}
+	want := quoteAll(properties)
+	if got := entries[0]; got.Level != domainlogs.LevelInfo || got.Source != domainlogs.SourceCore || got.Message != message || !maps.Equal(got.Properties, want) {
+		t.Errorf("entry = %+v, want an info entry of the core %q with properties %v", got, message, want)
+	}
+}
+
+func TestAStartEntryNamesTheRequestingPluginAndConnection(t *testing.T) {
+	byPlugin := &outputRecorder{}
+	RecordPluginStart(byPlugin.Record, "md.test.outline", plugin.Holder{Who: plugin.WhoConnections, PluginID: "md.test.chat", ConnectionID: "orchard-assistant", Why: "call tool"})
+	checkOneEntry(t, byPlugin, "Plugin started", map[string]string{
+		"plugin": "md.test.outline", "requester": plugin.WhoConnections, "reason": "call tool",
+		"requester_plugin": "md.test.chat", "requester_connection": "orchard-assistant",
+	})
+
+	byEvents := &outputRecorder{}
+	RecordPluginStart(byEvents.Record, "md.test.outline", plugin.Holder{Who: plugin.WhoEvents, Why: "files changed"})
+	checkOneEntry(t, byEvents, "Plugin started", map[string]string{"plugin": "md.test.outline", "requester": "Events", "reason": "files changed"})
+}
+
+func TestADeliveryEntryNamesTheVaultAndTheFailure(t *testing.T) {
+	rec := &outputRecorder{}
+	RecordEventDelivery(rec.Record, "md.test.outline", "onFilesChanged:vault-1", "vault-1", errors.New("the index is closed"))
+	checkOneEntry(t, rec, "Plugin event delivered", map[string]string{
+		"plugin": "md.test.outline", "event": "onFilesChanged:vault-1", "vault": "vault-1", "error": "the index is closed",
+	})
+}
+
+func TestADeliveryEntryOmitsTheVaultOfAnEventWithoutOne(t *testing.T) {
+	rec := &outputRecorder{}
+	RecordEventDelivery(rec.Record, "md.test.outline", "onCommand:run", "", nil)
+	checkOneEntry(t, rec, "Plugin event delivered", map[string]string{"plugin": "md.test.outline", "event": "onCommand:run"})
+}

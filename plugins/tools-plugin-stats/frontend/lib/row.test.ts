@@ -69,6 +69,15 @@ describe('the row of a running plugin', () => {
     expect(getRow({ ...IDLE, pluginName: '' }, NOW).name).toBe('org.example.atlas')
   })
 
+  it('shows the cause of a start by an event in words', () => {
+    const woken = getRow(
+      { ...IDLE, startedBy: { requester: 'Events', reason: 'files changed' } },
+      NOW,
+    )
+
+    expect(woken.startedBy).toBe('Events · files changed')
+  })
+
   it('writes the health only while the plugin is not healthy', () => {
     expect(getRow(IDLE, NOW).healthText).toBe('The tiles are old')
     expect(getRow({ ...IDLE, health: 'ok', healthText: 'All good' }, NOW).healthText).toBe('')
