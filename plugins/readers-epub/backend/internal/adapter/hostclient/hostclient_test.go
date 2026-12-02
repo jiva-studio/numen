@@ -49,10 +49,10 @@ func TestOpenFromEnvAndAccessors(t *testing.T) {
 	h.ReportError("nothing", nil)
 	h.ReportError("sample", errors.New("boom"))
 
-	// GetShownVault returns an error immediately when the context is cancelled.
+	// GetShownVault returns an error immediately when the context is canceled.
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if _, err := h.GetShownVault(ctx); !errors.Is(err, context.Canceled) {
-		t.Fatalf("GetShownVault(cancelled) = %v, want %v", err, context.Canceled)
+		t.Fatalf("GetShownVault(canceled) = %v, want %v", err, context.Canceled)
 	}
 }
