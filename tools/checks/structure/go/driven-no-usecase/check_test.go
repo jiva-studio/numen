@@ -69,9 +69,11 @@ type Repository interface{ ListUses(id string) ([]string, error) }
 `,
 		"usecase/configure/configure.go": `package configure
 
+import "context"
+
 type Configure struct{}
 
-func (*Configure) Execute(ids ...string) error { return nil }
+func (*Configure) Execute(ctx context.Context, ids ...string) error { return nil }
 
 func (*Configure) Reload(id string) error { return nil }
 
@@ -97,13 +99,17 @@ func Each(run func(id string) error) error { return run("") }
 `,
 		"adapter/typed/typed.go": `package typed
 
-import "fixture/usecase/configure"
+import (
+	"context"
+
+	"fixture/usecase/configure"
+)
 
 type Typed struct{ Use *configure.Configure }
 
 func (Typed) ListUses(id string) ([]string, error) { return nil, nil }
 
-func (t Typed) Reset() error { return t.Use.Execute() }
+func (t Typed) Reset() error { return t.Use.Execute(context.Background()) }
 
 func Size() int { return configure.Count() }
 `,
@@ -119,10 +125,14 @@ func (Clean) ListUses(id string) ([]string, error) { return nil, nil }
 `,
 		"adapter/cli/cli.go": `package cli
 
-import "fixture/usecase/configure"
+import (
+	"context"
+
+	"fixture/usecase/configure"
+)
 
 func Run(use *configure.Configure, each func(id string) error) error {
-	_ = use.Execute()
+	_ = use.Execute(context.Background())
 	return each("")
 }
 `,
@@ -139,7 +149,7 @@ import (
 
 func Wire(use *configure.Configure) {
 	rows.New(rows.Source{Refresh: use.Execute})
-	rows.New(rows.Source{Refresh: func(ctx context.Context, ids ...string) error { return use.Execute(ids...) }})
+	rows.New(rows.Source{Refresh: func(ctx context.Context, ids ...string) error { return use.Execute(ctx, ids...) }})
 	var source rows.Source
 	source.Refresh = use.Execute
 	_ = rows.Each(use.Reload)
