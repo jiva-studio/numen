@@ -133,7 +133,7 @@ func TestTriggerEventStartsOnlyPluginsDeclaringTheEvent(t *testing.T) {
 	vectors, onDemand := &eventRecorder{}, &eventRecorder{}
 	host := newEventHost(t,
 		map[string]catalogmanifest.Manifest{
-			"md.test.vectors":  {ActivationEvents: []string{catalogmanifest.ActivationEventIndexChanged}},
+			"md.test.vectors":  {ActivationEvents: []catalogmanifest.ActivationEvent{{Event: catalogmanifest.ActivationEventIndexChanged}}},
 			"md.test.ondemand": {},
 		},
 		map[string]int{
@@ -219,7 +219,7 @@ func TestToolsSearchRelevanceRunsOnIndexChangedAndEvictsWhenIdle(t *testing.T) {
 func TestAnEventPublishedOnTheBusReachesTheSubscribedPlugin(t *testing.T) {
 	vectors := &eventRecorder{}
 	host := newEventHost(t,
-		map[string]catalogmanifest.Manifest{"md.test.vectors": {ActivationEvents: []string{catalogmanifest.ActivationEventIndexChanged}}},
+		map[string]catalogmanifest.Manifest{"md.test.vectors": {ActivationEvents: []catalogmanifest.ActivationEvent{{Event: catalogmanifest.ActivationEventIndexChanged}}}},
 		map[string]int{"md.test.vectors": servePlugin(t, vectors)},
 	)
 
@@ -235,7 +235,7 @@ func TestAnEventPublishedOnTheBusReachesTheSubscribedPlugin(t *testing.T) {
 
 func TestAPluginThatConsumesNoEventsIsActivatedWithoutAnError(t *testing.T) {
 	host := newEventHost(t,
-		map[string]catalogmanifest.Manifest{"md.test.silent": {ActivationEvents: []string{catalogmanifest.ActivationEventIndexChanged}}},
+		map[string]catalogmanifest.Manifest{"md.test.silent": {ActivationEvents: []catalogmanifest.ActivationEvent{{Event: catalogmanifest.ActivationEventIndexChanged}}}},
 		map[string]int{"md.test.silent": servePlugin(t, nil)},
 	)
 
@@ -253,8 +253,8 @@ func TestTriggerEvent_PluginErrorDoesNotBlockOtherPlugins(t *testing.T) {
 	working := &eventRecorder{}
 	host := newEventHost(t,
 		map[string]catalogmanifest.Manifest{
-			"a.refusing": {ActivationEvents: []string{catalogmanifest.ActivationEventIndexChanged}},
-			"b.working":  {ActivationEvents: []string{catalogmanifest.ActivationEventIndexChanged}},
+			"a.refusing": {ActivationEvents: []catalogmanifest.ActivationEvent{{Event: catalogmanifest.ActivationEventIndexChanged}}},
+			"b.working":  {ActivationEvents: []catalogmanifest.ActivationEvent{{Event: catalogmanifest.ActivationEventIndexChanged}}},
 		},
 		map[string]int{"a.refusing": servePlugin(t, refusing), "b.working": servePlugin(t, working)},
 	)
@@ -272,7 +272,7 @@ func TestTriggerEvent_PluginErrorDoesNotBlockOtherPlugins(t *testing.T) {
 func TestAPluginWhoseEventCallFailsIsReportedApartFromAError(t *testing.T) {
 	failing := &eventRecorder{failure: connect.NewError(connect.CodeInternal, errors.New("the handler panicked"))}
 	host := newEventHost(t,
-		map[string]catalogmanifest.Manifest{"md.test.failing": {ActivationEvents: []string{catalogmanifest.ActivationEventIndexChanged}}},
+		map[string]catalogmanifest.Manifest{"md.test.failing": {ActivationEvents: []catalogmanifest.ActivationEvent{{Event: catalogmanifest.ActivationEventIndexChanged}}}},
 		map[string]int{"md.test.failing": servePlugin(t, failing)},
 	)
 

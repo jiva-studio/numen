@@ -45,7 +45,7 @@ func newRequiringHost(t *testing.T) requiringHost {
 		requiringPlugin: {
 			Backend:          catalogmanifest.Backend{Lifecycle: catalogmanifest.LifecyclePersistent, Requires: []string{catalogmanifest.RequirementIdentity}},
 			Services:         []string{requiringService},
-			ActivationEvents: []string{requiringEvent},
+			ActivationEvents: []catalogmanifest.ActivationEvent{{Event: requiringEvent}},
 		},
 	}, map[string]int{requiringPlugin: servePlugin(t, nil)})
 	launcher := &keptLauncher{t: t, port: servePlugin(t, nil)}

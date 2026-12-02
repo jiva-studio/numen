@@ -448,12 +448,24 @@ func TestPluginValidate_ReportsCoreRules(t *testing.T) {
 		{"capability no host resolves", `{"id":"md.numen.x","name":"X","version":"1.0.0","capabilities":["agent"]}`, "invalid capability"},
 		{
 			"wildcard activation event",
-			`{"id":"md.numen.x","name":"X","version":"1.0.0","backend":{"entrypoint":"bin/x"},"activationEvents":["*"]}`,
+			`{"id":"md.numen.x","name":"X","version":"1.0.0","backend":{"entrypoint":"bin/x"},"activationEvents":[{"event":"*"}]}`,
 			"invalid activation event",
 		},
 		{
 			"unknown activation event",
-			`{"id":"md.numen.x","name":"X","version":"1.0.0","backend":{"entrypoint":"bin/x"},"activationEvents":["onCommand:run"]}`,
+			`{"id":"md.numen.x","name":"X","version":"1.0.0","backend":{"entrypoint":"bin/x"},"activationEvents":[{"event":"onCommand:run"}]}`,
+			"invalid activation event",
+		},
+		{
+			"activation condition over the target",
+			`{"id":"md.numen.x","name":"X","version":"1.0.0","backend":{"entrypoint":"bin/x"},` +
+				`"activationEvents":[{"event":"onFilesChanged:application/pdf","when":"target.isNote"}]}`,
+			"invalid activation event",
+		},
+		{
+			"activation condition that does not parse",
+			`{"id":"md.numen.x","name":"X","version":"1.0.0","backend":{"entrypoint":"bin/x"},` +
+				`"activationEvents":[{"event":"onFilesChanged:application/pdf","when":"config.md.numen.x.isOn =="}]}`,
 			"invalid activation event",
 		},
 		{"setting without title", `{"id":"md.numen.x","name":"X","version":"1.0.0","settings":[{"key":"k","type":"boolean"}]}`, "title"},
