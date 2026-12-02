@@ -45,7 +45,7 @@ func TestCreateMakesNoFileForALinkWithNowhereToGo(t *testing.T) {
 	}
 }
 
-func TestCreateWithABlankTitleTakesTheLowestFreeUntitledName(t *testing.T) {
+func TestCreateWithABlankTitleNumbersTheNoteFromTheLowestFreeUntitledName(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Untitled note.md": "# one\n"})
 

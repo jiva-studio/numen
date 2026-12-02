@@ -66,7 +66,7 @@ func mountCatalog(w *windowRoutes, install pluginInstall, exec *PluginExecution,
 }
 
 func mountMedia(w *windowRoutes, vaultDeps vaultParts) {
-	resolve := file.NewResolveAddress(file.NewStatFile(vaultDeps.Readers), openPluginFile(vaultDeps.Options), getMediaType(), &w.page.Media)
+	resolve := file.NewResolveAddress(file.NewStatFile(vaultDeps.Readers), openPluginFile(vaultDeps.Options), getMediaType(), w.page.Media.GetMediaAddress, w.page.Media.GetPluginFileAddress)
 	handler := mediawindow.NewHandler(&w.session.Runtime, resolve)
 	w.Installation.Mount(editor.NewRoute(mediawindow.NewRoute(handler, w.page.Gate.CountQuestions())))
 }

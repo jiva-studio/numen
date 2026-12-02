@@ -10,27 +10,27 @@ import (
 // ResolveAddress finds the file an address names: plugin://<plugin id>/<path>, a file of that
 // plugin's store of the vault, or any other text, a path of the vault.
 type ResolveAddress struct {
-	stat      *StatFile
-	open      pluginFileOpener
-	types     MediaTyper
-	addresses FileLocator
-}
-
-// FileLocator gives the loopback address a file is loaded from, or nothing while the window has no
-// socket that answers.
-type FileLocator interface {
-	GetMediaAddress(v domain.Vault, stat domain.FileStat) string
-	GetPluginFileAddress(v domain.Vault, address Address, size int64) string
+	stat             *StatFile
+	open             pluginFileOpener
+	types            MediaTyper
+	locateFile       func(v domain.Vault, stat domain.FileStat) string
+	locatePluginFile func(v domain.Vault, address Address, size int64) string
 }
 
 // ErrNoPluginFiles is a plugin:// address where the installation keeps no plugin stores.
 var ErrNoPluginFiles = errors.New("the installation keeps no files of plugins")
 
 // NewResolveAddress resolves the vault's files with stat and the plugins' files with open, names the
-// media type of a file with types, which may be nothing, and locates the bytes with addresses; without
-// open a plugin:// address is ErrNoPluginFiles.
-func NewResolveAddress(stat *StatFile, open *OpenPluginFile, types MediaTyper, addresses FileLocator) *ResolveAddress {
-	return &ResolveAddress{stat: stat, open: getPluginFileOpener(open), types: types, addresses: addresses}
+// media type of a file with types, which may be nothing, and locates the bytes of a vault file with locateFile and of a plugin
+// file with locatePluginFile; without open a plugin:// address is ErrNoPluginFiles.
+func NewResolveAddress(
+	stat *StatFile, open *OpenPluginFile, types MediaTyper,
+	locateFile func(v domain.Vault, stat domain.FileStat) string,
+	locatePluginFile func(v domain.Vault, address Address, size int64) string,
+) *ResolveAddress {
+	return &ResolveAddress{
+		stat: stat, open: getPluginFileOpener(open), types: types, locateFile: locateFile, locatePluginFile: locatePluginFile,
+	}
 }
 
 // ResolvedFile is the file an address names: where its bytes are loaded from, and the media type it is
@@ -52,7 +52,7 @@ func (u *ResolveAddress) Execute(ctx context.Context, v domain.Vault, text strin
 		if err != nil {
 			return ResolvedFile{}, err
 		}
-		return ResolvedFile{Src: u.addresses.GetMediaAddress(v, stat), MediaType: getMediaType(u.types, address.Path)}, nil
+		return ResolvedFile{Src: u.locateFile(v, stat), MediaType: getMediaType(u.types, address.Path)}, nil
 	}
 	opened, err := u.open.Execute(ctx, v, address.PluginID, address.Path)
 	if err != nil {
@@ -61,5 +61,5 @@ func (u *ResolveAddress) Execute(ctx context.Context, v domain.Vault, text strin
 	if err := opened.Body.Close(); err != nil {
 		return ResolvedFile{}, err
 	}
-	return ResolvedFile{Src: u.addresses.GetPluginFileAddress(v, address, opened.Size), MediaType: getMediaType(u.types, address.Path)}, nil
+	return ResolvedFile{Src: u.locatePluginFile(v, address, opened.Size), MediaType: getMediaType(u.types, address.Path)}, nil
 }

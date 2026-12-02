@@ -57,7 +57,7 @@ func newResolveAddress(t *testing.T) (*file.ResolveAddress, domain.Vault) {
 	t.Helper()
 	v := vaulttest.NewVault(t, map[string]string{"talks/river.mp3": "sound"})
 	stores := clipStores{"org.example.links": {"river.mp4": "a clip"}}
-	return file.NewResolveAddress(file.NewStatFile(vaultreader.Readers{}), file.NewOpenPluginFile(stores), nil, locator{}), v
+	return file.NewResolveAddress(file.NewStatFile(vaultreader.Readers{}), file.NewOpenPluginFile(stores), nil, locator{}.GetMediaAddress, locator{}.GetPluginFileAddress), v
 }
 
 func TestResolveAddressFindsAFileOfTheVault(t *testing.T) {

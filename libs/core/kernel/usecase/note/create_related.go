@@ -56,9 +56,6 @@ func (u CreateInRelation) Execute(ctx context.Context, v domain.Vault, in domain
 	return u.create.Execute(ctx, v, NewNote{Title: in.Title, Path: folder, Links: links})
 }
 
-// executeUntitled creates a note under the lowest free "Untitled note N". The
-// title of the input is ignored. It fails with domain.ErrNoFreeName when every
-// numbered name is taken.
 func (u Create) executeUntitled(ctx context.Context, v domain.Vault, in NewNote) (CreateResult, error) {
 	in, err := u.resolveNamedNote(ctx, v, in)
 	if err != nil {

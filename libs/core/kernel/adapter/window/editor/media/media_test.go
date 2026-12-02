@@ -29,7 +29,7 @@ func (window) GetPluginFileAddress(_ domain.Vault, address file.Address, _ int64
 }
 
 func newHandler(open window) *mediawindow.Handler {
-	resolve := file.NewResolveAddress(file.NewStatFile(vaultreader.Readers{}), nil, nil, open)
+	resolve := file.NewResolveAddress(file.NewStatFile(vaultreader.Readers{}), nil, nil, open.GetMediaAddress, open.GetPluginFileAddress)
 	return mediawindow.NewHandler(open, resolve)
 }
 

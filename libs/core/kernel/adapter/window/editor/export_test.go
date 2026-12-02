@@ -96,7 +96,7 @@ func createServices(state *testWindow) *Services {
 			nil, nil,
 		),
 		Command: newEmptyCommandHandler(state),
-		Media:   mediawindow.NewHandler(state, &state.Media, nil),
+		Media:   mediawindow.NewHandler(state, nil),
 		Plugin:  numenv1connect.UnimplementedPluginProcessServiceHandler{},
 		server:  NewFileServer(state, state.Window, nil),
 	}
@@ -160,7 +160,7 @@ func (s *Services) storePlayingLoopback(playing *Loopback) { s.state.Media.playi
 func (s *Services) readFiles(readers vaultport.VaultReaders, openPluginFile *file.OpenPluginFile, mediaTypes *file.GetMediaType) {
 	s.readers, s.pluginFiles, s.mediaTypes = readers, openPluginFile, mediaTypes
 	s.findVaults(nil)
-	s.resolve = file.NewResolveAddress(file.NewStatFile(readers), openPluginFile, mediaTypes, &s.state.Media)
+	s.resolve = file.NewResolveAddress(file.NewStatFile(readers), openPluginFile, mediaTypes, s.state.Media.GetMediaAddress, s.state.Media.GetPluginFileAddress)
 	s.Media = mediawindow.NewHandler(s.state, s.resolve)
 }
 
