@@ -43,7 +43,7 @@ func isCanceledSocketError(err error) bool {
 }
 
 // ReadCallError is ReadError for the calls of a session: it also maps the refusals of the server to ErrWriteNotAllowed,
-// ErrNoVault, ErrVaultExists, QuotaExceededError, BlobNotReadyError, BlobMissingError and MultipartIncompleteError, keeping the Connect error where there is one.
+// AccountRestrictedError (PERMISSION_DENIED with the detail AccountRestricted), ErrNoVault, ErrVaultExists, QuotaExceededError, BlobNotReadyError, BlobMissingError and MultipartIncompleteError, keeping the Connect error where there is one.
 func ReadCallError(err error) error {
 	err = ReadError(err)
 	var failure *connect.Error
@@ -77,6 +77,8 @@ func readDetail(failure *connect.Error) error {
 			return refusalError{sentinel: ErrUploadReservationsFull, cause: failure}
 		case *syncv1.QuotaExceeded:
 			return QuotaExceededError{Used: refusal.GetUsedBytes(), Limit: refusal.GetLimitBytes()}
+		case *syncv1.AccountRestricted:
+			return AccountRestrictedError{Kind: refusal.GetKind(), ReasonCode: refusal.GetReasonCode(), cause: failure}
 		case *syncv1.BlobNotReady:
 			return BlobNotReadyError{Index: refusal.GetRevisionIndex()}
 		case *syncv1.BlobMissing:

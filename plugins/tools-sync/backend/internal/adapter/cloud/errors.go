@@ -63,6 +63,9 @@ func classifyDetail(err error) error {
 	if quota, ok := errors.AsType[syncprotocol.QuotaExceededError](err); ok {
 		return transfer.QuotaExceededError{Used: quota.Used, Limit: quota.Limit, Cause: err}
 	}
+	if restricted, ok := errors.AsType[syncprotocol.AccountRestrictedError](err); ok {
+		return transfer.AccountRestrictedError{ReasonCode: restricted.ReasonCode, Cause: err}
+	}
 	if blob, ok := errors.AsType[syncprotocol.BlobNotReadyError](err); ok {
 		return transfer.BlobNotReadyError{Index: blob.Index, Cause: err}
 	}

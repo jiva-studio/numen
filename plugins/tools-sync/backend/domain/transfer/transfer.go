@@ -366,6 +366,20 @@ func (e QuotaExceededError) Error() string {
 }
 func (e QuotaExceededError) Unwrap() error { return e.Cause }
 
+// AccountRestrictedError means the operator restricted the account to reading. It says nothing of the subscription.
+type AccountRestrictedError struct {
+	ReasonCode string
+	Cause      error
+}
+
+func (e AccountRestrictedError) Error() string {
+	if e.Cause != nil {
+		return e.Cause.Error()
+	}
+	return "the sync account is restricted: " + e.ReasonCode
+}
+func (e AccountRestrictedError) Unwrap() error { return e.Cause }
+
 // BlobNotReadyError names the position of a revision in its batch whose blob is not yet stored.
 type BlobNotReadyError struct {
 	Index uint32

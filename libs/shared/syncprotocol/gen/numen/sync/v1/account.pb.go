@@ -21,6 +21,53 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type AccountRestrictionKind int32
+
+const (
+	AccountRestrictionKind_ACCOUNT_RESTRICTION_KIND_UNSPECIFIED AccountRestrictionKind = 0
+	// ACCOUNT_RESTRICTION_KIND_READ_ONLY: the account can read and cannot write, whatever its subscription says.
+	AccountRestrictionKind_ACCOUNT_RESTRICTION_KIND_READ_ONLY AccountRestrictionKind = 1
+)
+
+// Enum value maps for AccountRestrictionKind.
+var (
+	AccountRestrictionKind_name = map[int32]string{
+		0: "ACCOUNT_RESTRICTION_KIND_UNSPECIFIED",
+		1: "ACCOUNT_RESTRICTION_KIND_READ_ONLY",
+	}
+	AccountRestrictionKind_value = map[string]int32{
+		"ACCOUNT_RESTRICTION_KIND_UNSPECIFIED": 0,
+		"ACCOUNT_RESTRICTION_KIND_READ_ONLY":   1,
+	}
+)
+
+func (x AccountRestrictionKind) Enum() *AccountRestrictionKind {
+	p := new(AccountRestrictionKind)
+	*p = x
+	return p
+}
+
+func (x AccountRestrictionKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AccountRestrictionKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_numen_sync_v1_account_proto_enumTypes[0].Descriptor()
+}
+
+func (AccountRestrictionKind) Type() protoreflect.EnumType {
+	return &file_numen_sync_v1_account_proto_enumTypes[0]
+}
+
+func (x AccountRestrictionKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AccountRestrictionKind.Descriptor instead.
+func (AccountRestrictionKind) EnumDescriptor() ([]byte, []int) {
+	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{0}
+}
+
 type GetAccountChainRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -592,6 +639,61 @@ func (x *ExportAccountResponse) GetData() []byte {
 	return nil
 }
 
+// AccountRestricted is the detail of PERMISSION_DENIED of a call that writes on an account the operator restricted.
+// It changes nothing in the subscription of the account.
+type AccountRestricted struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  AccountRestrictionKind `protobuf:"varint,1,opt,name=kind,proto3,enum=numen.sync.v1.AccountRestrictionKind" json:"kind,omitempty"`
+	// reason_code is the short code of the operator for the cause, for a message to support. It is not shown as a sentence.
+	ReasonCode    string `protobuf:"bytes,2,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountRestricted) Reset() {
+	*x = AccountRestricted{}
+	mi := &file_numen_sync_v1_account_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountRestricted) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountRestricted) ProtoMessage() {}
+
+func (x *AccountRestricted) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_sync_v1_account_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountRestricted.ProtoReflect.Descriptor instead.
+func (*AccountRestricted) Descriptor() ([]byte, []int) {
+	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *AccountRestricted) GetKind() AccountRestrictionKind {
+	if x != nil {
+		return x.Kind
+	}
+	return AccountRestrictionKind_ACCOUNT_RESTRICTION_KIND_UNSPECIFIED
+}
+
+func (x *AccountRestricted) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
 var File_numen_sync_v1_account_proto protoreflect.FileDescriptor
 
 const file_numen_sync_v1_account_proto_rawDesc = "" +
@@ -624,7 +726,14 @@ const file_numen_sync_v1_account_proto_rawDesc = "" +
 	"\tdelete_at\x18\x01 \x01(\x03R\bdeleteAt\"\x16\n" +
 	"\x14ExportAccountRequest\"+\n" +
 	"\x15ExportAccountResponse\x12\x12\n" +
-	"\x04data\x18\x01 \x01(\fR\x04data2\xf6\x03\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\"o\n" +
+	"\x11AccountRestricted\x129\n" +
+	"\x04kind\x18\x01 \x01(\x0e2%.numen.sync.v1.AccountRestrictionKindR\x04kind\x12\x1f\n" +
+	"\vreason_code\x18\x02 \x01(\tR\n" +
+	"reasonCode*j\n" +
+	"\x16AccountRestrictionKind\x12(\n" +
+	"$ACCOUNT_RESTRICTION_KIND_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"ACCOUNT_RESTRICTION_KIND_READ_ONLY\x10\x012\xf6\x03\n" +
 	"\x0eAccountService\x12`\n" +
 	"\x0fGetAccountChain\x12%.numen.sync.v1.GetAccountChainRequest\x1a&.numen.sync.v1.GetAccountChainResponse\x12r\n" +
 	"\x15GetAccountChainByRoot\x12+.numen.sync.v1.GetAccountChainByRootRequest\x1a,.numen.sync.v1.GetAccountChainByRootResponse\x12T\n" +
@@ -644,37 +753,41 @@ func file_numen_sync_v1_account_proto_rawDescGZIP() []byte {
 	return file_numen_sync_v1_account_proto_rawDescData
 }
 
-var file_numen_sync_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_numen_sync_v1_account_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_numen_sync_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_numen_sync_v1_account_proto_goTypes = []any{
-	(*GetAccountChainRequest)(nil),        // 0: numen.sync.v1.GetAccountChainRequest
-	(*GetAccountChainResponse)(nil),       // 1: numen.sync.v1.GetAccountChainResponse
-	(*GetAccountChainByRootRequest)(nil),  // 2: numen.sync.v1.GetAccountChainByRootRequest
-	(*GetAccountChainByRootResponse)(nil), // 3: numen.sync.v1.GetAccountChainByRootResponse
-	(*AppendChainRequest)(nil),            // 4: numen.sync.v1.AppendChainRequest
-	(*AppendChainResponse)(nil),           // 5: numen.sync.v1.AppendChainResponse
-	(*ChainStale)(nil),                    // 6: numen.sync.v1.ChainStale
-	(*DeviceRevoked)(nil),                 // 7: numen.sync.v1.DeviceRevoked
-	(*DeleteAccountRequest)(nil),          // 8: numen.sync.v1.DeleteAccountRequest
-	(*DeleteAccountResponse)(nil),         // 9: numen.sync.v1.DeleteAccountResponse
-	(*ExportAccountRequest)(nil),          // 10: numen.sync.v1.ExportAccountRequest
-	(*ExportAccountResponse)(nil),         // 11: numen.sync.v1.ExportAccountResponse
+	(AccountRestrictionKind)(0),           // 0: numen.sync.v1.AccountRestrictionKind
+	(*GetAccountChainRequest)(nil),        // 1: numen.sync.v1.GetAccountChainRequest
+	(*GetAccountChainResponse)(nil),       // 2: numen.sync.v1.GetAccountChainResponse
+	(*GetAccountChainByRootRequest)(nil),  // 3: numen.sync.v1.GetAccountChainByRootRequest
+	(*GetAccountChainByRootResponse)(nil), // 4: numen.sync.v1.GetAccountChainByRootResponse
+	(*AppendChainRequest)(nil),            // 5: numen.sync.v1.AppendChainRequest
+	(*AppendChainResponse)(nil),           // 6: numen.sync.v1.AppendChainResponse
+	(*ChainStale)(nil),                    // 7: numen.sync.v1.ChainStale
+	(*DeviceRevoked)(nil),                 // 8: numen.sync.v1.DeviceRevoked
+	(*DeleteAccountRequest)(nil),          // 9: numen.sync.v1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),         // 10: numen.sync.v1.DeleteAccountResponse
+	(*ExportAccountRequest)(nil),          // 11: numen.sync.v1.ExportAccountRequest
+	(*ExportAccountResponse)(nil),         // 12: numen.sync.v1.ExportAccountResponse
+	(*AccountRestricted)(nil),             // 13: numen.sync.v1.AccountRestricted
 }
 var file_numen_sync_v1_account_proto_depIdxs = []int32{
-	0,  // 0: numen.sync.v1.AccountService.GetAccountChain:input_type -> numen.sync.v1.GetAccountChainRequest
-	2,  // 1: numen.sync.v1.AccountService.GetAccountChainByRoot:input_type -> numen.sync.v1.GetAccountChainByRootRequest
-	4,  // 2: numen.sync.v1.AccountService.AppendChain:input_type -> numen.sync.v1.AppendChainRequest
-	8,  // 3: numen.sync.v1.AccountService.DeleteAccount:input_type -> numen.sync.v1.DeleteAccountRequest
-	10, // 4: numen.sync.v1.AccountService.ExportAccount:input_type -> numen.sync.v1.ExportAccountRequest
-	1,  // 5: numen.sync.v1.AccountService.GetAccountChain:output_type -> numen.sync.v1.GetAccountChainResponse
-	3,  // 6: numen.sync.v1.AccountService.GetAccountChainByRoot:output_type -> numen.sync.v1.GetAccountChainByRootResponse
-	5,  // 7: numen.sync.v1.AccountService.AppendChain:output_type -> numen.sync.v1.AppendChainResponse
-	9,  // 8: numen.sync.v1.AccountService.DeleteAccount:output_type -> numen.sync.v1.DeleteAccountResponse
-	11, // 9: numen.sync.v1.AccountService.ExportAccount:output_type -> numen.sync.v1.ExportAccountResponse
-	5,  // [5:10] is the sub-list for method output_type
-	0,  // [0:5] is the sub-list for method input_type
-	0,  // [0:0] is the sub-list for extension type_name
-	0,  // [0:0] is the sub-list for extension extendee
-	0,  // [0:0] is the sub-list for field type_name
+	0,  // 0: numen.sync.v1.AccountRestricted.kind:type_name -> numen.sync.v1.AccountRestrictionKind
+	1,  // 1: numen.sync.v1.AccountService.GetAccountChain:input_type -> numen.sync.v1.GetAccountChainRequest
+	3,  // 2: numen.sync.v1.AccountService.GetAccountChainByRoot:input_type -> numen.sync.v1.GetAccountChainByRootRequest
+	5,  // 3: numen.sync.v1.AccountService.AppendChain:input_type -> numen.sync.v1.AppendChainRequest
+	9,  // 4: numen.sync.v1.AccountService.DeleteAccount:input_type -> numen.sync.v1.DeleteAccountRequest
+	11, // 5: numen.sync.v1.AccountService.ExportAccount:input_type -> numen.sync.v1.ExportAccountRequest
+	2,  // 6: numen.sync.v1.AccountService.GetAccountChain:output_type -> numen.sync.v1.GetAccountChainResponse
+	4,  // 7: numen.sync.v1.AccountService.GetAccountChainByRoot:output_type -> numen.sync.v1.GetAccountChainByRootResponse
+	6,  // 8: numen.sync.v1.AccountService.AppendChain:output_type -> numen.sync.v1.AppendChainResponse
+	10, // 9: numen.sync.v1.AccountService.DeleteAccount:output_type -> numen.sync.v1.DeleteAccountResponse
+	12, // 10: numen.sync.v1.AccountService.ExportAccount:output_type -> numen.sync.v1.ExportAccountResponse
+	6,  // [6:11] is the sub-list for method output_type
+	1,  // [1:6] is the sub-list for method input_type
+	1,  // [1:1] is the sub-list for extension type_name
+	1,  // [1:1] is the sub-list for extension extendee
+	0,  // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_numen_sync_v1_account_proto_init() }
@@ -687,13 +800,14 @@ func file_numen_sync_v1_account_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_sync_v1_account_proto_rawDesc), len(file_numen_sync_v1_account_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   12,
+			NumEnums:      1,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_numen_sync_v1_account_proto_goTypes,
 		DependencyIndexes: file_numen_sync_v1_account_proto_depIdxs,
+		EnumInfos:         file_numen_sync_v1_account_proto_enumTypes,
 		MessageInfos:      file_numen_sync_v1_account_proto_msgTypes,
 	}.Build()
 	File_numen_sync_v1_account_proto = out.File
