@@ -1111,7 +1111,7 @@ jobs:
         with:
           name: release-feed
           path: ${{ runner.temp }}/upload/latest.json
-          retention-days: 1
+          retention-days: 30
 
   # What the release is called and what it holds. The tag is made when the
   # builds are staged and not before, so nothing names a build that failed.

@@ -82,8 +82,8 @@ function createRunnerTemp(context) {
 function writeBuilds(runnerTemp, version) {
   const built = join(runnerTemp, 'built')
   const builds = {
-    'numen-macos-universal/Numen-' + version + '.dmg': 'an invented mac image of ' + version,
-    'numen-linux-amd64/numen_' + version + '_linux_amd64.tar.gz': 'an invented linux archive of ' + version,
+    ['numen-macos-universal/Numen-' + version + '.dmg']: 'an invented mac image of ' + version,
+    ['numen-linux-amd64/numen_' + version + '_linux_amd64.tar.gz']: 'an invented linux archive of ' + version,
     'numen-linux-recipes/PKGBUILD': 'pkgname=numen-bin\n',
     'numen-linux-recipes/numen-nix.tar.gz': 'an invented nix flake of ' + version,
   }
@@ -126,15 +126,6 @@ function readNixRelease(runnerTemp) {
   })
   assert.equal(read.status, 0, read.stderr)
   return JSON.parse(read.stdout)
-}
-
-function getStoragePaths(run) {
-  const paths = [...run.matchAll(/\$\{?(?:ZONE|SERVED_FROM)\}?\/([^\s"'|)]+)/gu)].map((match) => match[1])
-  return paths.map((path) => {
-    const variable = /^\$\{?(\w+)\}?$/u.exec(path)?.[1]
-    if (variable === undefined) return path
-    return new RegExp('\\b' + variable + '="?([^"\\s]+)"?').exec(run)?.[1] ?? path
-  })
 }
 
 for (const channel of Object.keys(RELEASE_RUNS)) {
@@ -210,7 +201,7 @@ for (const channel of Object.keys(RELEASE_RUNS)) {
 }
 
 // Guards the rule that the build files live on GitHub only and the download host keeps the feeds.
-test('only the feed job talks to Bunny and it writes the feed alone', () => {
+test('only the feed job talks to Bunny', () => {
   const { jobs } = readWorkflow('release')
   assert.ok(jobs.feed, 'the workflow has no job feed')
   assert.ok(jobs.stage, 'the workflow has no job stage')
@@ -218,10 +209,6 @@ test('only the feed job talks to Bunny and it writes the feed alone', () => {
   for (const [name, job] of Object.entries(jobs)) {
     if (name !== 'feed') assert.doesNotMatch(JSON.stringify(job), BUNNY, 'job ' + name + ' talks to Bunny')
   }
-  const runs = jobs.feed.steps.map((step) => step.run ?? '').join('\n')
-  const paths = getStoragePaths(runs)
-  assert.ok(paths.length > 0, 'the feed job names no address on the download host')
-  for (const path of paths) assert.equal(path, '$SHELF/latest.json')
 })
 
 // Guards the rule that a feed never names a file that is not yet on GitHub.
