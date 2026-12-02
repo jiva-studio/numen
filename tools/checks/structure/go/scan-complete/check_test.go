@@ -93,11 +93,17 @@ func TestUseCaseImportRule_RejectsASharedPackageOutsideDomainPortAndHelpers(t *t
 	}
 }
 
-func TestUseCasesImportOnlyDomainAndPorts(t *testing.T) {
+func TestKernelImports(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks the modules of the workspace")
 	}
-	checkUseCasesImportOnlyDomainAndPorts(t, load.LoadWorkspace(t, "libs/core/kernel"))
+	workspace := load.LoadWorkspace(t, "libs/core/kernel")
+	t.Run("UseCasesImportOnlyDomainAndPorts", func(t *testing.T) {
+		checkUseCasesImportOnlyDomainAndPorts(t, workspace)
+	})
+	t.Run("HelperPackagesImportNothingAndKeepNoState", func(t *testing.T) {
+		checkHelperPackagesImportNothingAndKeepNoState(t, workspace)
+	})
 }
 
 // A pure helper package is a leaf: it imports no port, no use case and no technology package, and exports no type
@@ -105,11 +111,9 @@ func TestUseCasesImportOnlyDomainAndPorts(t *testing.T) {
 // A package of internal/testsupport may hold state and import ports, since its fakes implement them; it imports
 // no use case and reaches no technology. A package of internal/adapterlib is the technology code several adapters
 // share: it may hold state and reach technology, and imports no port, no use case and no adapter.
-func TestHelperPackagesImportNothingAndKeepNoState(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	pkgs := load.GetModulePackages(t, load.LoadWorkspace(t, "libs/core/kernel"), "libs/core/kernel")
+func checkHelperPackagesImportNothingAndKeepNoState(t *testing.T, workspace load.WorkspacePackages) {
+	t.Helper()
+	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
 	found, read := getHelperFindings(pkgs, load.CoreImportPath)
 	for _, one := range found {
 		t.Error(one)

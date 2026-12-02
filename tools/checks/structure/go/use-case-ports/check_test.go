@@ -125,18 +125,17 @@ func Wire() window.Start {
 	}
 }
 
-func TestNoUseCaseImplementsAnInterfaceOfAnotherPackage(t *testing.T) {
+func TestUseCasesAreCalledDirectly(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks the kernel")
 	}
-	checkNoUseCaseIsBehindAnInterface(t, load.LoadWorkspace(t, "libs/core/kernel"))
-}
-
-func TestNoUseCaseIsPassedAsAFunction(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the kernel")
-	}
-	checkNoUseCaseIsPassedAsAFunction(t, load.LoadWorkspace(t, "libs/core/kernel"))
+	workspace := load.LoadWorkspace(t, "libs/core/kernel")
+	t.Run("NoUseCaseImplementsAnInterfaceOfAnotherPackage", func(t *testing.T) {
+		checkNoUseCaseIsBehindAnInterface(t, workspace)
+	})
+	t.Run("NoUseCaseIsPassedAsAFunction", func(t *testing.T) {
+		checkNoUseCaseIsPassedAsAFunction(t, workspace)
+	})
 }
 
 func TestMain(m *testing.M) {

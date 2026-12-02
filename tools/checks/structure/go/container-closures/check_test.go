@@ -72,18 +72,17 @@ func (b Box[T]) Get() T { return b.value }
 	}
 }
 
-func TestTheContainerAssignsNoCapturedVariable(t *testing.T) {
+func TestTheContainerClosures(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks the modules of the workspace")
 	}
-	checkTheContainerAssignsNoCapturedVariable(t, load.LoadWorkspace(t, "libs/core/kernel"))
-}
-
-func TestTheContainerDeclaresNoGenericFunction(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkTheContainerDeclaresNoGenericFunction(t, load.LoadWorkspace(t, "libs/core/kernel"))
+	workspace := load.LoadWorkspace(t, "libs/core/kernel")
+	t.Run("AssignsNoCapturedVariable", func(t *testing.T) {
+		checkTheContainerAssignsNoCapturedVariable(t, workspace)
+	})
+	t.Run("DeclaresNoGenericFunction", func(t *testing.T) {
+		checkTheContainerDeclaresNoGenericFunction(t, workspace)
+	})
 }
 
 func TestMain(m *testing.M) {

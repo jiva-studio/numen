@@ -92,11 +92,24 @@ func Wire() *store.Store {
 	}
 }
 
-func TestConstructorsReportCounts(t *testing.T) {
+func TestUseCasesAreNotChangedAfterConstruction(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks every module of the workspace")
 	}
 	workspace := load.LoadWorkspace(t)
+	t.Run("ConstructorsReportCounts", func(t *testing.T) {
+		reportConstructorCounts(t, workspace)
+	})
+	t.Run("NoUseCaseHasAMutatingWithMethod", func(t *testing.T) {
+		checkNoUseCaseHasAMutatingWithMethod(t, workspace)
+	})
+	t.Run("NoFunctionFieldIsAssignedAfterConstruction", func(t *testing.T) {
+		checkNoFunctionFieldIsAssignedAfterConstruction(t, workspace)
+	})
+}
+
+func reportConstructorCounts(t *testing.T, workspace load.WorkspacePackages) {
+	t.Helper()
 	kernelDir, err := filepath.Abs(filepath.Join(load.RepoRootDir, "libs/core/kernel"))
 	if err != nil {
 		t.Fatal(err)
@@ -122,20 +135,6 @@ func TestConstructorsReportCounts(t *testing.T) {
 		}
 	}
 	t.Logf("constructors of use cases and adapters that return an error: %d, that do not: %d", withError, withoutError)
-}
-
-func TestNoUseCaseHasAMutatingWithMethod(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkNoUseCaseHasAMutatingWithMethod(t, load.LoadWorkspace(t))
-}
-
-func TestNoFunctionFieldIsAssignedAfterConstruction(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkNoFunctionFieldIsAssignedAfterConstruction(t, load.LoadWorkspace(t))
 }
 
 func TestMain(m *testing.M) {
