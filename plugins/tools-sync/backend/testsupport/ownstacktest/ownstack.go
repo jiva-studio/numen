@@ -31,6 +31,7 @@ const EnvRequired = "NUMEN_SYNC_OWN_STACK_REQUIRED"
 
 const (
 	ownDatabase    = "numen_sync"
+	ownPostgres    = "postgres"
 	ownOwner       = "numen_sync_owner"
 	ownCommandWait = 2 * time.Minute
 	ownStartWait   = 90 * time.Second
@@ -75,8 +76,8 @@ func (o *Stack) CreateSnapshot(t *testing.T) Snapshot {
 		t.Fatal(err)
 	}
 	snapshot := Snapshot{file: "/tmp/numen-test-" + hex.EncodeToString(id) + ".dump"}
-	o.run(t, "", "exec", "-T", "postgres", "pg_dump", "-U", "postgres", "--format=custom", "--file", snapshot.file, ownDatabase)
-	t.Cleanup(func() { o.runQuietly(t, "exec", "-T", "postgres", "rm", "-f", snapshot.file) })
+	o.run(t, "", "exec", "-T", ownPostgres, "pg_dump", "-U", ownPostgres, "--format=custom", "--file", snapshot.file, ownDatabase)
+	t.Cleanup(func() { o.runQuietly(t, "exec", "-T", ownPostgres, "rm", "-f", snapshot.file) })
 	return snapshot
 }
 
@@ -84,27 +85,53 @@ func (o *Stack) CreateSnapshot(t *testing.T) Snapshot {
 // back to the state of the snapshot.
 func (o *Stack) RollBack(t *testing.T, snapshot Snapshot) {
 	t.Helper()
-	o.run(t, "", "stop", "--timeout", "2", "sync")
-	o.runSQL(t, "DROP DATABASE IF EXISTS "+ownDatabase+" WITH (FORCE)", "postgres")
-	o.runSQL(t, "CREATE DATABASE "+ownDatabase+" OWNER "+ownOwner, "postgres")
-	o.run(t, "", "exec", "-T", "postgres", "pg_restore", "-U", "postgres", "--exit-on-error", "--dbname", ownDatabase, snapshot.file)
-	o.run(t, "", "start", "sync")
-	o.waitHealthy(t)
+	if err := o.TryRollBack(snapshot); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TryRollBack is RollBack for a caller that is not the goroutine of the test, such as a hook of the proxy.
+func (o *Stack) TryRollBack(snapshot Snapshot) error {
+	psql := []string{"exec", "-T", ownPostgres, "psql", "-U", ownPostgres, "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", ownPostgres}
+	steps := []struct {
+		stdin string
+		args  []string
+	}{
+		{"", []string{"stop", "--timeout", "2", "sync"}},
+		{"DROP DATABASE IF EXISTS " + ownDatabase + " WITH (FORCE)", psql},
+		{"CREATE DATABASE " + ownDatabase + " OWNER " + ownOwner, psql},
+		{"", []string{"exec", "-T", ownPostgres, "pg_restore", "-U", ownPostgres, "--exit-on-error", "--dbname", ownDatabase, snapshot.file}},
+		{"", []string{"start", "sync"}},
+	}
+	for _, step := range steps {
+		if _, err := o.runE(step.stdin, step.args...); err != nil {
+			return err
+		}
+	}
+	return o.waitHealthy()
 }
 
 // CreateRestoreEpoch makes the server sign and store a restore epoch, as the operator does after a restore, and returns its id.
 func (o *Stack) CreateRestoreEpoch(t *testing.T) []byte {
 	t.Helper()
-	out := o.run(t, "", "exec", "-T", "sync", "/numen-sync", "admin", "issue-restore-epoch")
-	found := ownEpochLine.FindSubmatch(out)
-	if found == nil {
-		t.Fatalf("issue-restore-epoch printed %q, want a line with the id of the epoch", out)
-	}
-	id, err := hex.DecodeString(string(found[1]))
+	id, err := o.TryCreateRestoreEpoch()
 	if err != nil {
 		t.Fatal(err)
 	}
 	return id
+}
+
+// TryCreateRestoreEpoch is CreateRestoreEpoch for a caller that is not the goroutine of the test, such as a hook of the proxy.
+func (o *Stack) TryCreateRestoreEpoch() ([]byte, error) {
+	out, err := o.runE("", "exec", "-T", "sync", "/numen-sync", "admin", "issue-restore-epoch")
+	if err != nil {
+		return nil, err
+	}
+	found := ownEpochLine.FindSubmatch(out)
+	if found == nil {
+		return nil, fmt.Errorf("issue-restore-epoch printed %q, want a line with the id of the epoch", out)
+	}
+	return hex.DecodeString(string(found[1]))
 }
 
 // DeleteAccountData removes the vaults, the catalogs and the usage of every account and keeps the accounts, their device chains and their subscriptions, as the
@@ -126,7 +153,7 @@ func (o *Stack) ForgetRemovals(t *testing.T) {
 // TryForgetRemovals is ForgetRemovals for a caller that is not the goroutine of the test, such as a hook of the proxy.
 func (o *Stack) TryForgetRemovals() error {
 	age := "UPDATE files SET committed_at = now() - interval '91 days' WHERE deleted"
-	if _, err := o.runE(age, "exec", "-T", "postgres", "psql", "-U", "postgres", "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", ownDatabase); err != nil {
+	if _, err := o.runE(age, "exec", "-T", ownPostgres, "psql", "-U", ownPostgres, "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", ownDatabase); err != nil {
 		return err
 	}
 	_, err := o.runE("", "exec", "-T", "sync", "/numen-sync", "admin", "prune-tombstones")
@@ -141,7 +168,7 @@ func (o *Stack) EndSubscriptions(t *testing.T, ago time.Duration) {
 
 func (o *Stack) runSQL(t *testing.T, statements, database string) {
 	t.Helper()
-	o.run(t, statements, "exec", "-T", "postgres", "psql", "-U", "postgres", "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", database)
+	o.run(t, statements, "exec", "-T", ownPostgres, "psql", "-U", ownPostgres, "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", database)
 }
 
 func (o *Stack) run(t *testing.T, stdin string, args ...string) []byte {
@@ -174,18 +201,17 @@ func (o *Stack) runQuietly(t *testing.T, args ...string) {
 	}
 }
 
-func (o *Stack) waitHealthy(t *testing.T) {
-	t.Helper()
+func (o *Stack) waitHealthy() error {
 	deadline := synctest.GetNow().Add(ownStartWait)
 	for {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		err := exec.CommandContext(ctx, "docker", "compose", "-p", o.Project, "exec", "-T", "sync", "/numen-sync", "healthcheck").Run()
 		cancel()
 		if err == nil {
-			return
+			return nil
 		}
 		if synctest.GetNow().After(deadline) {
-			t.Fatalf("the server of %s is not healthy %s after the start: %v", o.Project, ownStartWait, err)
+			return fmt.Errorf("the server of %s is not healthy %s after the start: %w", o.Project, ownStartWait, err)
 		}
 		time.Sleep(250 * time.Millisecond)
 	}

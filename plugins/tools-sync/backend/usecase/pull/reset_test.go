@@ -2,12 +2,23 @@ package pull_test
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
 )
 
 const trash = ".trash/"
@@ -247,5 +258,242 @@ func TestPullChanges_KeepsTheVersionOfANoteTheServerNoLongerHasAsAFloorOnAReset(
 	link := w.b.Link(t, target)
 	if floor := link.GetFloor(w.shopping.FileID); floor < w.shopping.Record.Version || floor == 0 {
 		t.Errorf("floor = %d, want at least the version %d the note had: an old signed revision must stay refused", floor, w.shopping.Record.Version)
+	}
+}
+
+type issuedEpoch struct {
+	id  []byte
+	err error
+}
+
+func (p *pair) issueEpochOnNextChanges() <-chan issuedEpoch {
+	issued := make(chan issuedEpoch, 1)
+	p.server.RunAfterNext("/GetChanges", func() {
+		id, err := p.own.TryCreateRestoreEpoch()
+		issued <- issuedEpoch{id: id, err: err}
+	})
+	return issued
+}
+
+func takeEpoch(t *testing.T, issued <-chan issuedEpoch) []byte {
+	t.Helper()
+	select {
+	case got := <-issued:
+		if got.err != nil {
+			t.Fatal(got.err)
+		}
+		return got.id
+	default:
+		t.Fatal("the server answered no listing page after which a restore epoch was issued")
+		return nil
+	}
+}
+
+func (p *pair) commitMany(t *testing.T, count int) {
+	t.Helper()
+	files := make([]transfer.File, count)
+	for i := range files {
+		files[i] = transfer.File{Path: fmt.Sprintf("n%03d.md", i), Content: []byte(fmt.Sprintf("note %d", i))}
+	}
+	if _, err := commit.NewCommitRevisions(p.a.CommitDeps()).Execute(t.Context(), ports.CommitInput{Vault: p.vault, Files: files}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func wantListingStopped(t *testing.T, w *away, result restore.PullResult, id []byte, before vaultlink.Link) {
+	t.Helper()
+	if result.Verdict != restore.Changed || !bytes.Equal(result.EpochID, id) {
+		t.Errorf("result = verdict %v epoch %x, want Changed with the new epoch id %x", result.Verdict, result.EpochID, id)
+	}
+	if _, isThere := w.b.GetFileRow(t, target, "Shopping list.md"); !isThere {
+		t.Error("the record of a note the interrupted listing lacks was dropped")
+	}
+	link := w.b.Link(t, target)
+	if floor := link.GetFloor(w.shopping.FileID); floor != 0 {
+		t.Errorf("floor = %d, want none: an interrupted listing retires no file", floor)
+	}
+	if link.ServerSeq != before.ServerSeq || len(link.RestoreEpochID) != 0 {
+		t.Errorf("link = position %d epoch %x, want position %d and no epoch id", link.ServerSeq, link.RestoreEpochID, before.ServerSeq)
+	}
+}
+
+func TestPullChanges_AppliesNothingWhenTheEpochChangesBeforeTheFirstPageOfAListing(t *testing.T) {
+	w := newAway(t)
+	w.push(t, "restored.md", "eggs", nil)
+	w.forgetRemoval(t, "Shopping list.md", w.shopping)
+	before := w.b.Link(t, target)
+	issued := w.issueEpochOnNextChanges()
+
+	result := w.pull(t, trustAll)
+
+	id := takeEpoch(t, issued)
+	wantListingStopped(t, w, result, id, before)
+	if len(result.Applied) != 0 {
+		t.Errorf("applied = %v, want none", result.Applied)
+	}
+	if _, isThere := w.b.ReadNote(target, "restored.md"); isThere {
+		t.Error("a note of a listing page under the new epoch was written")
+	}
+}
+
+func TestPullChanges_StopsAListingWhoseSecondPageCarriesANewEpoch(t *testing.T) {
+	w := newAway(t)
+	w.commitMany(t, 205)
+	w.forgetRemoval(t, "Shopping list.md", w.shopping)
+	before := w.b.Link(t, target)
+	armed := make(chan (<-chan issuedEpoch), 1)
+	w.server.RunAfterNext("/GetChanges", func() { armed <- w.issueEpochOnNextChanges() })
+
+	result := w.pull(t, trustAll)
+
+	var issued <-chan issuedEpoch
+	select {
+	case issued = <-armed:
+	default:
+		t.Fatal("the server gave no reset answer")
+	}
+	id := takeEpoch(t, issued)
+	wantListingStopped(t, w, result, id, before)
+	if _, isThere := w.b.ReadNote(target, "n204.md"); isThere {
+		t.Error("a note of the second listing page, under the new epoch, was written")
+	}
+	if text, isThere := w.b.ReadNote(target, "n000.md"); !isThere || text != "note 0" {
+		t.Errorf("note n000 = %q (there: %v), want note 0 from the first page, read under the known epoch", text, isThere)
+	}
+}
+
+func (w *away) refuse(path string) {
+	w.b.Vaults.With(target).RefuseWriting(path, errors.New("permission denied"))
+}
+
+func (w *away) lift(path string) {
+	w.b.Vaults.With(target).RefuseWriting(path, nil)
+}
+
+func findUnsavedItem(c *synctest.Computer) (health.Item, bool) {
+	at := slices.IndexFunc(c.Health.List(), func(item health.Item) bool {
+		return item.Key == healthkey.Create(pull.KeyUnsaved, string(target))
+	})
+	if at < 0 {
+		return health.Item{}, false
+	}
+	return c.Health.List()[at], true
+}
+
+func wantUnsaved(t *testing.T, c *synctest.Computer, named, notNamed []string) {
+	t.Helper()
+	item, isThere := findUnsavedItem(c)
+	if !isThere {
+		t.Errorf("health items = %+v, want the unsaved warning of %v", c.Health.List(), named)
+		return
+	}
+	if item.Text != pull.GetUnsavedText(len(named)) {
+		t.Errorf("text = %q, want %q", item.Text, pull.GetUnsavedText(len(named)))
+	}
+	for _, path := range named {
+		if !strings.Contains(item.Detail, path) {
+			t.Errorf("detail = %q, want it to name %s", item.Detail, path)
+		}
+	}
+	for _, path := range notNamed {
+		if strings.Contains(item.Detail, path) {
+			t.Errorf("detail = %q, want it not to name %s", item.Detail, path)
+		}
+	}
+}
+
+func readSeq(t *testing.T, w *away, fileID []byte) uint64 {
+	t.Helper()
+	for _, stored := range w.a.ReadChanges(t, w.vault.ID) {
+		if bytes.Equal(stored.GetRevision().GetFileId(), fileID) {
+			return stored.GetSeq()
+		}
+	}
+	t.Fatalf("the server holds no revision of the file %x", fileID)
+	return 0
+}
+
+func TestPullChanges_NamesAFileTheHostRefusesDuringAListing(t *testing.T) {
+	w := newAway(t)
+	blocked := w.push(t, "blocked.md", "milk", nil)
+	w.push(t, "Other.md", "tea", nil)
+	seq := readSeq(t, w, blocked.FileID)
+	w.refuse("blocked.md")
+	w.forgetRemoval(t, "Shopping list.md", w.shopping)
+
+	w.pull(t, trustAll)
+
+	wantUnsaved(t, w.b, []string{"blocked.md"}, nil)
+	if text, isThere := w.b.ReadNote(target, "Other.md"); !isThere || text != "tea" {
+		t.Errorf("note Other = %q (there: %v), want tea", text, isThere)
+	}
+	if link := w.b.Link(t, target); link.ServerSeq >= seq {
+		t.Errorf("position = %d, want it below %d, the revision the host refused", link.ServerSeq, seq)
+	}
+}
+
+func TestPullChanges_ClearsTheUnsavedWarningWhenAListingWritesTheFile(t *testing.T) {
+	w := newAway(t)
+	w.push(t, "blocked.md", "milk", nil)
+	w.push(t, "Other.md", "tea", nil)
+	w.refuse("blocked.md")
+	w.forgetRemoval(t, "Shopping list.md", w.shopping)
+	w.pull(t, trustAll)
+	wantUnsaved(t, w.b, []string{"blocked.md"}, nil)
+	w.lift("blocked.md")
+	w.b.Clock.Advance(time.Hour)
+
+	w.pull(t, trustAll)
+
+	if text, isThere := w.b.ReadNote(target, "blocked.md"); !isThere || text != "milk" {
+		t.Errorf("note blocked = %q (there: %v), want milk", text, isThere)
+	}
+	if item, isThere := findUnsavedItem(w.b); isThere {
+		t.Errorf("unsaved warning = %+v, want it cleared", item)
+	}
+}
+
+func TestPullChanges_NamesOnlyTheFileStillRefusedAfterAListing(t *testing.T) {
+	w := newAway(t)
+	w.push(t, "blocked.md", "milk", nil)
+	w.push(t, "locked.md", "tea", nil)
+	w.refuse("blocked.md")
+	w.refuse("locked.md")
+	w.forgetRemoval(t, "Shopping list.md", w.shopping)
+	w.pull(t, trustAll)
+	wantUnsaved(t, w.b, []string{"blocked.md", "locked.md"}, nil)
+	w.lift("blocked.md")
+	w.b.Clock.Advance(time.Hour)
+
+	w.pull(t, trustAll)
+
+	if text, isThere := w.b.ReadNote(target, "blocked.md"); !isThere || text != "milk" {
+		t.Errorf("note blocked = %q (there: %v), want milk", text, isThere)
+	}
+	wantUnsaved(t, w.b, []string{"locked.md"}, []string{"blocked.md"})
+	w.lift("locked.md")
+	w.b.Clock.Advance(time.Hour)
+	w.pull(t, trustAll)
+	if text, isThere := w.b.ReadNote(target, "locked.md"); !isThere || text != "tea" {
+		t.Errorf("note locked = %q (there: %v), want tea", text, isThere)
+	}
+	if item, isThere := findUnsavedItem(w.b); isThere {
+		t.Errorf("unsaved warning = %+v, want it cleared", item)
+	}
+}
+
+func TestPullChanges_ReturnsTheBlobErrorOfAListing(t *testing.T) {
+	w := newAway(t)
+	w.push(t, "Ideas.md", "eggs", nil)
+	w.forgetRemoval(t, "Shopping list.md", w.shopping)
+	w.server.SetBlobCorruption(true)
+
+	_, err := pull.NewPullChanges(w.b.PullDeps()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+
+	if !errors.Is(err, pull.ErrCorruptBlob) {
+		t.Errorf("error = %v, want ErrCorruptBlob", err)
+	}
+	if _, isThere := w.b.ReadNote(target, "Ideas.md"); isThere {
+		t.Error("a note was written from a damaged blob")
 	}
 }
