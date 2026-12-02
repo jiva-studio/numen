@@ -88,7 +88,10 @@ var _ store.Repo
 			if len(sigs) != 1 {
 				t.Errorf("ListExecuteSignatures = %d, want 1 (excluding zero-param ExecuteNoop)", len(sigs))
 			}
-			driverObj := pkg.Types.Scope().Lookup("Driver").Type().Underlying().(*types.Struct)
+			driverObj, ok := pkg.Types.Scope().Lookup("Driver").Type().Underlying().(*types.Struct)
+			if !ok {
+				t.Fatal("Driver is not a struct")
+			}
 			if !IsUseCaseFieldType(driverObj.Field(0).Type(), "fixture") {
 				t.Error("IsUseCaseFieldType(*save.Service) = false, want true")
 			}

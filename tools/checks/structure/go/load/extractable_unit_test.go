@@ -11,7 +11,7 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
-func TestExtractableAndSharedLeafRefusals(t *testing.T) {
+func TestExtractableAndSharedLeafRules(t *testing.T) {
 	if got := GetSharedLeafRefusal("github.com/other/pkg"); got != "" {
 		t.Errorf("third-party dep refused: %q", got)
 	}
@@ -78,7 +78,7 @@ replace (
 	}
 }
 
-func TestGetPluginDependencyRefusalCoversEveryBranch(t *testing.T) {
+func TestPluginDependencyRules(t *testing.T) {
 	mod := NumenRoot + "plugins/demo"
 	cases := []struct {
 		dep       string
