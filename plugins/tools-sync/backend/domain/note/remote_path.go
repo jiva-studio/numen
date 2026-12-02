@@ -9,10 +9,10 @@ import (
 
 const maxSegmentBytes = 255
 
-// CheckRemotePath returns nil for a path that a device of the account may write into the vault: the path is
-// clean and relative, has no backslash, control character or any of : * ? " < > |, no segment is a Windows device
-// name (CON, NUL, COM1 and the like, with or without an extension) or ends in a dot or a space, no segment is over 255 bytes, and the path is one
-// that IsSyncable names. The error wraps ErrInvalidPath.
+// CheckRemotePath returns nil for a path that a device of the account may write into the vault, and an error that wraps
+// ErrInvalidPath for any other. The path is clean and relative and has no backslash, control character or any of
+// : * ? " < > |. No segment is a Windows device name (CON, NUL, COM1 and the like, with or without an extension), ends in a
+// dot or a space, or is over 255 bytes. IsSyncable must name the path.
 func CheckRemotePath(notePath string) error {
 	if notePath == "" || path.Clean(notePath) != notePath || strings.HasPrefix(notePath, "/") || strings.HasPrefix(notePath, "../") || notePath == ".." {
 		return fmt.Errorf("%w: the path is not clean and relative", ErrInvalidPath)

@@ -128,3 +128,19 @@ func TestGetConflictCopyPath_KeepsAShortNameWhole(t *testing.T) {
 		t.Errorf("copy path = %q, want %q", got, want)
 	}
 }
+
+func TestGetConflictCopyPath_CutsAnExtensionThatLeavesNoRoomForTheDay(t *testing.T) {
+	for _, ext := range []string{"." + strings.Repeat("x", 253), "." + strings.Repeat("я", 126), "." + strings.Repeat("x", 300)} {
+		for _, number := range []int{1, 12} {
+			got := note.GetConflictCopyPath("Food/a"+ext, day(), number)
+
+			name := strings.TrimPrefix(got, "Food/")
+			if len(name) > 255 || !utf8.ValidString(name) {
+				t.Errorf("copy name of %d bytes, valid %v, want at most 255 bytes and valid UTF-8", len(name), utf8.ValidString(name))
+			}
+			if !strings.Contains(name, " (conflict 2026-11-23") {
+				t.Errorf("copy name %q, want the day kept", name)
+			}
+		}
+	}
+}
