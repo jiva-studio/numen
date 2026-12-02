@@ -2,6 +2,7 @@ package plugin_test
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -215,8 +216,8 @@ func TestDisablingAFailedPluginClearsItsFailure(t *testing.T) {
 
 func createPluginRootInPackage(t *testing.T) string {
 	t.Helper()
-	dir, err := os.MkdirTemp(".", "stderr-plugin-*")
-	if err != nil {
+	dir := "stderr-plugin-" + rand.Text()
+	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
