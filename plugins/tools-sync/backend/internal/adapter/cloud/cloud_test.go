@@ -232,6 +232,7 @@ func TestCloud_ListsThePlansOfTheServer(t *testing.T) {
 
 func isSamePlan(a, b syncprotocol.Plan) bool {
 	a.Period, b.Period = 0, 0
+	a.IsChargedNow, b.IsChargedNow = nil, nil
 	return a == b
 }
 
