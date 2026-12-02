@@ -48,3 +48,15 @@ export function getLinkView(state: LinkViewState): LinkView {
   if (state.isScanning) return 'scan'
   return state.hasProblem ? 'refused' : 'preparing'
 }
+
+const STEP_VIEWS: ReadonlySet<LinkView> = new Set(['qr', 'preparing', 'peer', 'linking', 'linked'])
+const OWN_FACT_VIEWS: ReadonlySet<LinkView> = new Set(['waiting', 'account'])
+
+/** Whether the view draws the steps of the link above its status. */
+export const isStepsView = (view: LinkView): boolean => STEP_VIEWS.has(view)
+
+/** Whether the view draws the name and the fingerprint of this device. */
+export const isOwnFactsView = (view: LinkView): boolean => OWN_FACT_VIEWS.has(view)
+
+/** Whether the view draws the QR code the other device scans. */
+export const isQrView = (view: LinkView): boolean => view === 'qr' || view === 'preparing'
