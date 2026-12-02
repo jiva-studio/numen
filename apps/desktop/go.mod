@@ -9,7 +9,7 @@ require (
 	github.com/sabhiram/go-gitignore v0.0.0-20210923224102-525f6e181f06 // indirect
 	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261103
 	gopkg.in/yaml.v3 v3.0.1 // indirect
-	modernc.org/sqlite v1.62.0 // indirect
+	modernc.org/sqlite v1.63.0 // indirect
 )
 
 require (
