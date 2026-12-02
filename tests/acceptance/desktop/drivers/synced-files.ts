@@ -52,7 +52,7 @@ export class SyncedFilesDriver {
     const { world, vault: name } = this.computers.getPlace(computer, vault)
     const content = world.readBytes(name, filePath)
     if (content === undefined) throw new Error(`the vault "${name}" has no file "${filePath}" to change`)
-    const changed = appendToFixture(content, CHANGE_BYTES)
+    const changed = appendToFixture(content, CHANGE_BYTES, computer)
     this.changedVersions.set(`${computer}:${filePath}`, changed)
     world.writeBytes(name, filePath, changed)
   }
