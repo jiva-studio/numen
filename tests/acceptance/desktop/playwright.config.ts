@@ -14,6 +14,8 @@ const testDir = defineBddConfig({
 
 const isVideoOn = Boolean(process.env.PLAYWRIGHT_VIDEO)
 const isLive = process.env.NUMEN_ACCEPTANCE_LIVE === '1'
+// A CI shard names its blob, so the blobs of the shards do not overwrite each other when merged.
+const blobName = process.env.PLAYWRIGHT_BLOB_OUTPUT_NAME
 
 // Every scenario starts a world of its own (drivers/world.ts), with a server and a vault of its own,
 // so the scenarios run side by side and need none of the e2e suite's shared servers.
@@ -35,13 +37,13 @@ export default defineConfig({
   reporter: [
     ['list'],
     ['html', { open: 'never', outputFolder: 'playwright-report' }],
-    ...(isVideoOn
+    ...(isVideoOn || blobName
       ? [
           [
             'blob',
             {
               outputDir: 'acceptance-blobs',
-              fileName: `run-${process.platform}-${process.pid}.zip`,
+              fileName: blobName ?? `run-${process.platform}-${process.pid}.zip`,
             },
           ] as const,
         ]

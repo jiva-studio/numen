@@ -90,16 +90,18 @@ test('the live runner works without stand settings', (context) => {
   assert.match(run.stdout, /^run\nacceptance:live\n/u)
 })
 
-test('offline acceptance uploads its own failure results', () => {
+test('offline acceptance runs in shards and merges their blobs into one failure report', () => {
   const { jobs } = readWorkflow('desktop-acceptance')
-  const config = readFileSync(new URL('../../tests/acceptance/desktop/playwright.config.ts', import.meta.url), 'utf8')
-  assert.match(config, /\boutputDir: 'test-results'/u)
-  const artifact = jobs.acceptance.steps.find((step) => step.with?.name === 'playwright-report-acceptance')
-  assert.equal(artifact?.if, 'failure()')
-  assert.deepEqual(artifact.with.path.trim().split('\n'), [
-    'tests/acceptance/desktop/playwright-report/',
-    'tests/acceptance/desktop/test-results/',
-  ])
+  assert.equal(jobs.acceptance.strategy['fail-fast'], false)
+  assert.equal(jobs.acceptance.strategy.matrix, '${{ fromJSON(needs.plan.outputs.matrix) }}')
+  const run = jobs.acceptance.steps.find((step) => step.name === 'Run the scenarios')
+  assert.match(run.run, /--shard=\$SHARD/u)
+  assert.match(run.env.PLAYWRIGHT_BLOB_OUTPUT_NAME, /matrix\.engine.*matrix\.shard/u)
+  const blob = jobs.acceptance.steps.find((step) => step.with?.name?.startsWith('acceptance-blobs-linux-'))
+  assert.match(blob?.if ?? '', /failure\(\)/u)
+  assert.match(blob.with.name, /matrix\.engine.*matrix\.shard/u)
+  assert.match(jobs.report.if, /needs\.acceptance\.result == 'failure'/u)
+  assert.ok(jobs.report.steps.some((step) => step.with?.name === 'playwright-report-acceptance'))
 })
 
 test('stand pins the server images before the first stack comes up', () => {
