@@ -292,6 +292,7 @@ func getFatalPage() *template.Template {
   <details><summary>Details</summary><pre>{{ .Error }}</pre></details>
   {{- end }}
 <script type="module">
+  document.addEventListener('contextmenu', (event) => event.preventDefault(), true)
   if (navigator.userAgent.includes('Mac')) document.querySelector('header').classList.add('mac')
   document.querySelector('[data-close]').addEventListener('click', async () => {
     const runtime = await import('/wails/runtime.js')

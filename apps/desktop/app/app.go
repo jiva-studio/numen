@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"runtime"
 	"runtime/debug"
 
 	"github.com/jiva-studio/numen/apps/desktop/internal/folderdialog"
@@ -173,7 +174,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 
 	app := makeApplication(installation, pages, shutdownSeq, going, observed)
 	enableMediaCapture(app)
-	app.Menu.SetApplicationMenu(makeApplicationMenu())
+	app.Menu.SetApplicationMenu(makeApplicationMenu(runtime.GOOS))
 	window = makeWindow(app, installation)
 	tracker.addWindow()
 	connectWindow(ctx, app, window, installation, frame, windowHooks{tracker: tracker, going: going})

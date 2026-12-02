@@ -3,18 +3,13 @@ import { createOriginTransport } from '@numen/core-client'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createFrameRuntimeLoader, openExternalUrl } from '@numen/plugin-loader'
 import { interceptExternalLinks } from './features/external-links'
+import { refuseBrowserMenu } from './features/browser-menu'
 import { createRoot } from './app/createRoot'
 import './app/app.css'
 
-const loadFrameRuntime = createFrameRuntimeLoader()
+refuseBrowserMenu()
 
-// The webview's default menu carries browser entries (inspect, reload, view source),
-// and none of them belongs in an application. Over selected text the system menu is
-// kept, so the selection can be copied.
-document.addEventListener('contextmenu', (event) => {
-  if (!document.getSelection()?.isCollapsed) return
-  event.preventDefault()
-})
+const loadFrameRuntime = createFrameRuntimeLoader()
 
 // The window has no address bar: an external address opens in the system browser.
 interceptExternalLinks((href) => {

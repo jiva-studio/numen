@@ -3,6 +3,7 @@ package model
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -513,5 +514,55 @@ func TestAUserProfileMergedOverAShippedOneKeepsItsTokenizer(t *testing.T) {
 		if got := getTokenizerKind(t, p); got != kind {
 			t.Errorf("%s: tokenizer %q after a merge, want %q", id, got, kind)
 		}
+	}
+}
+
+const pinnedRevision = "0123456789abcdef0123456789abcdef01234567"
+
+func getMergedDefault(t *testing.T, entry string) Profile {
+	t.Helper()
+	table := getShippedProfiles(t).WithUserProfiles(
+		"/data/profiles",
+		[]UserFile{{Path: "e5.json", Data: []byte(entry)}},
+		func(file string, err error) { t.Errorf("reported %s: %v", file, err) },
+	)
+	p, err := table.GetLocal(DefaultModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestUserProfileThatPinsARevisionDropsTheShippedDependencies(t *testing.T) {
+	p := getMergedDefault(t, `{"id":"Xenova/multilingual-e5-small","revision":"`+pinnedRevision+`"}`)
+
+	if p.Dependencies != nil {
+		t.Errorf("dependencies = %v, want none: the shipped files would be fetched instead of the pinned revision", p.Dependencies)
+	}
+	if p.Revision != pinnedRevision || p.OnnxFile != "onnx/model_quantized.onnx" {
+		t.Errorf("revision %q, onnxFile %q; want the pin and the shipped file", p.Revision, p.OnnxFile)
+	}
+}
+
+func TestUserProfileThatPinsSumsDropsTheShippedDependencies(t *testing.T) {
+	p := getMergedDefault(t, `{"id":"Xenova/multilingual-e5-small","sha256":{"onnx/model_quantized.onnx":"abc"}}`)
+
+	if p.Dependencies != nil {
+		t.Errorf("dependencies = %v, want none: the shipped files would be fetched instead of the pinned sums", p.Dependencies)
+	}
+	if p.SHA256["onnx/model_quantized.onnx"] != "abc" {
+		t.Errorf("sha256 = %v, want the abc of the file", p.SHA256)
+	}
+}
+
+func TestUserProfileThatPinsARevisionKeepsTheDependenciesItNames(t *testing.T) {
+	p := getMergedDefault(t, `{"id":"Xenova/multilingual-e5-small","revision":"`+pinnedRevision+`","dependencies":{"onnx/model_quantized.onnx":"mine-graph","tokenizer.json":"mine-tok"}}`)
+
+	want := map[string]string{"onnx/model_quantized.onnx": "mine-graph", "tokenizer.json": "mine-tok"}
+	if !maps.Equal(p.Dependencies, want) {
+		t.Errorf("dependencies = %v, want the %v of the file", p.Dependencies, want)
+	}
+	if p.Revision != pinnedRevision {
+		t.Errorf("revision = %q, want %q", p.Revision, pinnedRevision)
 	}
 }
