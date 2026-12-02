@@ -18,7 +18,6 @@ type scope struct {
 	useCases *regexp.Regexp
 }
 
-// newCoreScope is the scope of a core module: `adapter`, `internal/adapter` and `internal/adapterlib` hold adapters.
 func newCoreScope(root string) scope {
 	quoted := regexp.QuoteMeta(root)
 	return scope{
@@ -27,8 +26,6 @@ func newCoreScope(root string) scope {
 	}
 }
 
-// newPluginScope is the scope of the plugins below prefix: `wire` and `internal/adapter` of a backend hold adapters;
-// `service` is the composition root of a plugin backend and builds use cases.
 func newPluginScope(prefix string) scope {
 	quoted := regexp.QuoteMeta(prefix)
 	return scope{
@@ -71,7 +68,6 @@ func listResultTypes(t types.Type) []types.Type {
 	return []types.Type{t}
 }
 
-// getUseCaseType returns the named type, declared in a use case package, that a result is or points to.
 func getUseCaseType(result types.Type, useCases *regexp.Regexp) *types.Named {
 	if pointer, ok := types.Unalias(result).(*types.Pointer); ok {
 		result = pointer.Elem()
@@ -83,9 +79,6 @@ func getUseCaseType(result types.Type, useCases *regexp.Regexp) *types.Named {
 	return named
 }
 
-// getUseCaseConstructions lists the calls, in the non-test code of the adapter packages of the layout, of a function,
-// method or function-valued field named `New...` or `With...` whose result is a type declared in a use case package.
-// The decision is by the type of the result.
 func getUseCaseConstructions(pkgs []*packages.Package, layout scope) ([]load.Finding, int) {
 	var found []load.Finding
 	read := 0
