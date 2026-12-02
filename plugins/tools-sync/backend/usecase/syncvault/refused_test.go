@@ -166,20 +166,24 @@ func TestRunSync_RetriesSendingWithBackoffWhileWritesAreRefused(t *testing.T) {
 
 func TestRunSync_KeepsTheOtherWarningsAndTheLastSyncTimeOfARefusedPass(t *testing.T) {
 	p := newPair(t)
+	clash := healthkey.Create("case-clash", string(source))
+	p.b.WriteNote(target, "Papers/Report.md", "the report")
+	sync(t, p.b, target)
+	p.a.WriteNote(source, "Papers/report.md", "another report")
 	sync(t, p.a, source)
+	if !p.a.HasItemKey(clash) {
+		t.Fatalf("health items = %+v, want the warning of the name that matches another name after the accepted pass", p.a.Health.List())
+	}
 	before, err := p.a.State.ReadStatus(t.Context(), source)
 	if err != nil {
 		t.Fatal(err)
 	}
 	p.a.Clock.Advance(time.Minute)
-	p.b.WriteNote(target, "Papers/Report.md", "the report")
-	sync(t, p.b, target)
-	p.a.WriteNote(source, "Papers/report.md", "another report")
 
 	startRefusedRun(t, p, nil)
 
-	if !p.a.HasItemKey(healthkey.Create("case-clash", string(source))) {
-		t.Errorf("health items = %+v, want the warning of the name that matches another name", p.a.Health.List())
+	if !p.a.HasItemKey(clash) {
+		t.Errorf("health items = %+v, want the warning of the name that matches another name next to %s", p.a.Health.List(), keyRefused)
 	}
 	after, err := p.a.State.ReadStatus(t.Context(), source)
 	if err != nil {
