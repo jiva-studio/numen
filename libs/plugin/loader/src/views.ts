@@ -120,6 +120,18 @@ function startDeclaringPlugins(deps: ViewRegistryDeps, capability: string): void
     .catch(() => undefined)
 }
 
+function requireFreeCapability(
+  declared: readonly DeclaredView[],
+  pluginId: string,
+  capability: string,
+): void {
+  const registrant = declared.find((one) => one.registration.capability === capability)
+  if (!registrant) return
+  throw new Error(
+    `Plugin "${pluginId}" registers a view of "${capability}", which plugin "${registrant.pluginId}" already draws`,
+  )
+}
+
 export function createViewRegistry(deps: ViewRegistryDeps) {
   const declared: DeclaredView[] = []
   const mounts = new Set<Mount>()
@@ -134,14 +146,7 @@ export function createViewRegistry(deps: ViewRegistryDeps) {
     registration: DeclaredViewRegistration,
     permissions: readonly string[] = [],
   ): Disposable => {
-    const registrant = declared.find(
-      (one) => one.registration.capability === registration.capability,
-    )
-    if (registrant) {
-      throw new Error(
-        `Plugin "${pluginId}" registers a view of "${registration.capability}", which plugin "${registrant.pluginId}" already draws`,
-      )
-    }
+    requireFreeCapability(declared, pluginId, registration.capability)
     const vaultPermissions = permissions.filter((one) => one.startsWith('vault:'))
     const view: DeclaredView = { pluginId, vaultPermissions, registration }
     declared.push(view)
@@ -174,13 +179,8 @@ export function createViewRegistry(deps: ViewRegistryDeps) {
       access.requirePerm(permission, 'mountView')
     }
     const mount: Mount = { capability, element, context, access }
+    draw(mount)
     mounts.add(mount)
-    try {
-      draw(mount)
-    } catch (error) {
-      mounts.delete(mount)
-      throw error
-    }
     if (!declaredView) startDeclaringPlugins(deps, capability)
     return {
       focus: () => mount.instance?.exposed.focus?.(),

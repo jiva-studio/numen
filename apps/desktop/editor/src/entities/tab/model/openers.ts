@@ -110,6 +110,45 @@ const openDownloadedFile = async (
   vault.downloadTabs?.finish(path)
 }
 
+type NoteTarget = { readonly tabKind: string } | { readonly fallback: ReaderFallback | null }
+
+const findNoteTarget = (kind: FileKind | null): NoteTarget => {
+  if (!kind) return { fallback: { reason: 'no-file-kind' } }
+  if (!kind.isNote) return { fallback: null }
+  if (!kind.tabKind) return { fallback: { reason: 'no-tab-kind' } }
+  return { tabKind: kind.tabKind }
+}
+
+interface NoteOpening {
+  readonly path: string
+  readonly kind: FileKind | null
+  readonly title: string
+  readonly placement?: OpenPlacement | undefined
+}
+
+const openNote = async (
+  vault: FileOpenerDeps,
+  editors: ReadonlyMap<string, FileOpener>,
+  note: NoteOpening,
+): Promise<boolean> => {
+  const target = findNoteTarget(note.kind)
+  if (!('tabKind' in target)) {
+    if (target.fallback) vault.reportReaderFallback?.(note.path, target.fallback)
+    return false
+  }
+  const { tabKind } = target
+  if (!editors.has(tabKind)) await vault.startTabKind?.(tabKind)
+  const editor = editors.get(tabKind)
+  if (!editor) {
+    vault.reportReaderFallback?.(note.path, { reason: 'no-editor', tabKind })
+    return false
+  }
+  vault.reconcileTab?.(note.path, tabKind)
+  const { selector: _selector, ...rest } = note.placement ?? {}
+  editor(note.path, note.title, rest)
+  return true
+}
+
 export function createFileOpeners(vault: FileOpenerDeps) {
   /** How each tab kind opens a file, by the kind. */
   const editors = new Map<string, FileOpener>()
@@ -161,38 +200,6 @@ export function createFileOpeners(vault: FileOpenerDeps) {
   }
 
   /**
-   * Opens the note in the tab kind the core chose for it, once the plugin of the kind has started;
-   * false where the core knows no kind of the path, no tab kind takes it or no frontend has
-   * registered that kind.
-   */
-  const openNote = async (
-    path: string,
-    kind: FileKind | null,
-    title: string,
-    placement?: OpenPlacement,
-  ): Promise<boolean> => {
-    if (!kind) {
-      vault.reportReaderFallback?.(path, { reason: 'no-file-kind' })
-      return false
-    }
-    if (!kind.isNote) return false
-    if (!kind.tabKind) {
-      vault.reportReaderFallback?.(path, { reason: 'no-tab-kind' })
-      return false
-    }
-    if (!editors.has(kind.tabKind)) await vault.startTabKind?.(kind.tabKind)
-    const editor = editors.get(kind.tabKind)
-    if (!editor) {
-      vault.reportReaderFallback?.(path, { reason: 'no-editor', tabKind: kind.tabKind })
-      return false
-    }
-    vault.reconcileTab?.(path, kind.tabKind)
-    const { selector: _selector, ...rest } = placement ?? {}
-    editor(path, title, rest)
-    return true
-  }
-
-  /**
    * Opens a file: a note in the tab kind the core chose for it, a note no tab kind takes and any
    * other file in its reader at the given selector. A failed kind query rejects and opens nothing.
    */
@@ -205,7 +212,7 @@ export function createFileOpeners(vault: FileOpenerDeps) {
     if (!(await downloadFile(vault, path, title))) return
     await openDownloadedFile(vault, path, async () => {
       const kind = await fetchFileKind(vault, path)
-      if (await openNote(path, kind, title, placement)) return
+      if (await openNote(vault, editors, { path, kind, title, placement })) return
       await readFile(path, placement?.selector ?? null)
     })
   }
@@ -215,7 +222,7 @@ export function createFileOpeners(vault: FileOpenerDeps) {
     if (!(await downloadFile(vault, path, ''))) return
     await openDownloadedFile(vault, path, async () => {
       const kind = await fetchFileKind(vault, path)
-      if (await openNote(path, kind, '')) return
+      if (await openNote(vault, editors, { path, kind, title: '' })) return
       await readFile(path, null, spans)
     })
   }
