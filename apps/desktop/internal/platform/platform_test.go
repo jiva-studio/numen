@@ -171,6 +171,7 @@ func TestCredentialsFilePassphraseChoiceIsAppliedToTheKeyStore(t *testing.T) {
 	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("AppData", t.TempDir())
 	path, err := settings.GetPath()
 	if err != nil {
 		t.Fatal(err)
