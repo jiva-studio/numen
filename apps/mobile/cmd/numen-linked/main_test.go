@@ -2,10 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -97,4 +101,101 @@ func TestLinkedPluginIsListedAsRunningInProcess(t *testing.T) {
 	if len(processes) != 1 || !processes[0].GetIsInProcess() {
 		t.Errorf("the plugins that run are %v, want the linked plugin in process", processes)
 	}
+}
+
+func TestStartCoreConfiguresReadHeaderTimeoutAndStopsServerOnClose(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"} {
+		t.Setenv(name, dir)
+	}
+	var errOut bytes.Buffer
+	core, err := startCore(dir, &errOut)
+	if err != nil {
+		t.Fatalf("startCore: %v\n%s", err, errOut.String())
+	}
+	if core.server.ReadHeaderTimeout != 10*time.Second {
+		t.Errorf("ReadHeaderTimeout = %v, want 10s", core.server.ReadHeaderTimeout)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	origStop := core.stop
+	core.stop = func() {
+		cancel()
+		origStop()
+	}
+
+	if err := core.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if errOut.Len() != 0 {
+		t.Errorf("unexpected error output on clean Close: %q", errOut.String())
+	}
+	if ctx.Err() == nil {
+		t.Error("Close did not invoke stop()")
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, core.url+"/"+api.Service+"/"+api.MethodGetStatus, bytes.NewReader([]byte("{}")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := http.DefaultClient.Do(req); err == nil {
+		if closeErr := res.Body.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+		t.Error("HTTP request succeeded after Close(), want connection refused")
+	}
+}
+
+func TestStartCoreReturnsErrorOnInvalidFilesystemPaths(t *testing.T) {
+	t.Run("vault path is a regular file", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "vault"), []byte("block"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var errOut bytes.Buffer
+		core, err := startCore(dir, &errOut)
+		if err == nil {
+			if closeErr := core.Close(); closeErr != nil {
+				t.Error(closeErr)
+			}
+			t.Fatal("startCore succeeded when vault path is a file, want error")
+		}
+		if core != nil {
+			t.Errorf("core = %v, want nil on error", core)
+		}
+	})
+
+	t.Run("index path is a directory", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.Mkdir(filepath.Join(dir, "index.db"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		var errOut bytes.Buffer
+		core, err := startCore(dir, &errOut)
+		if err == nil {
+			if closeErr := core.Close(); closeErr != nil {
+				t.Error(closeErr)
+			}
+			t.Fatal("startCore succeeded when index.db is a directory, want error")
+		}
+		if core != nil {
+			t.Errorf("core = %v, want nil on error", core)
+		}
+	})
+
+	t.Run("registry path is a directory", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.Mkdir(filepath.Join(dir, "vaults.json"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		var errOut bytes.Buffer
+		core, err := startCore(dir, &errOut)
+		if err == nil {
+			if closeErr := core.Close(); closeErr != nil {
+				t.Error(closeErr)
+			}
+			t.Fatal("startCore succeeded when vaults.json is a directory, want error")
+		}
+		if core != nil {
+			t.Errorf("core = %v, want nil on error", core)
+		}
+	})
 }

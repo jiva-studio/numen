@@ -3,11 +3,14 @@ package bind
 import (
 	"context"
 	"errors"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 )
@@ -152,5 +155,61 @@ func TestTheKeyStoreOfACoreKeepsKeysInTheVaultThePlatformGave(t *testing.T) {
 	}
 	if keys.keys["identity"] != "secret" {
 		t.Errorf("the platform vault holds %v, want the key the store was given", keys.keys)
+	}
+}
+
+func TestSuspendSetsLifecycleTimeoutDeadlineOnPluginContext(t *testing.T) {
+	clock := container.GetClock(container.NewResources())
+	var gotRemaining time.Duration
+	var hasDeadline bool
+	handler, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: "plugin-token"}, func(s *server.Server) error {
+		service := s.NewAPI(lifecycleService)
+		server.Handle(service, "Suspend", func(ctx context.Context, _ noRequest) (noAnswer, error) {
+			if deadline, ok := ctx.Deadline(); ok {
+				hasDeadline = true
+				gotRemaining = deadline.Sub(clock.Now())
+			}
+			return noAnswer{}, nil
+		})
+		return service.Err()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	core := newRunningWith(lifecycleCall{handler: handler, service: lifecycleService, token: "plugin-token"})
+
+	if err := core.Suspend(); err != nil {
+		t.Fatal(err)
+	}
+	if !hasDeadline {
+		t.Fatal("Suspend did not set a deadline on the plugin call context")
+	}
+	if gotRemaining <= 24*time.Second || gotRemaining > 25*time.Second {
+		t.Errorf("Suspend deadline remaining = %v, want in (24s, 25s]", gotRemaining)
+	}
+}
+
+func TestLifecycleCallSendReturnsErrorOnInvalidServiceURL(t *testing.T) {
+	call := lifecycleCall{service: "bad\x7fservice"}
+	if err := call.send(t.Context(), "Suspend"); err == nil {
+		t.Error("send() with control character in service returned nil, want URL parse error")
+	}
+}
+
+func TestLifecycleCallSendSetsJSONContentTypeHeader(t *testing.T) {
+	var gotContentType string
+	call := lifecycleCall{
+		service: lifecycleService,
+		token:   "tok",
+		handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			gotContentType = r.Header.Get("Content-Type")
+			w.WriteHeader(http.StatusOK)
+		}),
+	}
+	if err := call.send(t.Context(), "Suspend"); err != nil {
+		t.Fatal(err)
+	}
+	if gotContentType != "application/json" {
+		t.Errorf("Content-Type = %q, want application/json", gotContentType)
 	}
 }
