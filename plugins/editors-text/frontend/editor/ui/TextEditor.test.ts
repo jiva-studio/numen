@@ -54,7 +54,6 @@ const createDisk = (files: Record<string, string>) => {
 
 type Disk = ReturnType<typeof createDisk>
 
-/** Holds the answer of the next read of the disk until the returned function is called. */
 const holdNextRead = (disk: Disk) => {
   const read = disk.files.readText.getMockImplementation()!
   let answer!: () => void
