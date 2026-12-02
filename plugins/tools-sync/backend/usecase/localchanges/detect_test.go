@@ -261,7 +261,7 @@ func TestDetectMoves_ListsNoRemovalForANoteSavedThroughABackupName(t *testing.T)
 	}
 }
 
-func TestDetectMoves_ListsNoRemovalWhenTheNoteIsWrittenAgainWithinTheDelay(t *testing.T) {
+func TestDetectMoves_ListsNoRemovalForANoteSavedAgainWithinTheDelay(t *testing.T) {
 	c := newComputer(t)
 	c.WriteNote(vault, "Notes/a.md", "milk")
 	records := []transfer.FileRecord{newRecord(1, "Notes/a.md", "milk")}
