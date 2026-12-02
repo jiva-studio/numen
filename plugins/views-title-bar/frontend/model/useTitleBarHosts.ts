@@ -18,7 +18,7 @@ import {
 const NO_VAULTS: VaultsState = { vaults: [], current: null }
 const RESTORED: WindowState = { isMaximized: false, isFullscreen: false }
 
-export function useTitleBarHosts(host: { readonly ui: PluginUi; readonly vault: Pick<PluginVault, 'vaults'> }) {
+export function useTitleBarHosts(host: { readonly ui: PluginUi; readonly vault: PluginVault }) {
   const commands = shallowRef<readonly SlotItem[]>([])
   const status = shallowRef<readonly SlotItem[]>([])
   const vaults = shallowRef<VaultsState>(NO_VAULTS)

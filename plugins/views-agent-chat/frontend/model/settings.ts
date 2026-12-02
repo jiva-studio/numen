@@ -11,7 +11,7 @@ import {
 export const createSettingsOpener =
   (
     plugin: { readonly identity: Pick<PluginIdentity, 'id'> },
-    host: { readonly ui: Pick<PluginUi, 'commands' | 'notices'> },
+    host: { readonly ui: PluginUi },
   ) =>
   (): void => {
     host.ui.commands

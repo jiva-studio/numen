@@ -7,7 +7,7 @@ import EndSyncDialog from './EndSyncDialog.vue'
 
 interface UnsyncHost {
   readonly ui: Pick<PluginUi, 'notices' | 'dialogs'>
-  readonly vault: Pick<PluginVault, 'vaults'>
+  readonly vault: PluginVault
 }
 
 const getCurrentVault = (host: UnsyncHost): string =>

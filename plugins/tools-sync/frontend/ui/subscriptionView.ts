@@ -11,7 +11,7 @@ export function createSubscriptionView(
     readonly settings: PluginSettings
     readonly identity: Pick<PluginIdentity, 'openExternal' | 'legal' | 'target'>
   },
-  host: { readonly ui: Pick<PluginUi, 'dialogs'> },
+  host: { readonly ui: PluginUi },
   accountClient: AccountClient,
   openSettings?: (() => void) | undefined,
 ) {
