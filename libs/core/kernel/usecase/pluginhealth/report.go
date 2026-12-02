@@ -14,12 +14,12 @@ import (
 
 // Report puts a health item a plugin reports about itself in the list.
 type Report struct {
-	items   *Items
+	items   Items
 	plugins pluginport.PluginManifests
 }
 
 // NewReport returns the use case over the list and the plugins.
-func NewReport(items *Items, plugins pluginport.PluginManifests) *Report {
+func NewReport(items Items, plugins pluginport.PluginManifests) *Report {
 	return &Report{items: items, plugins: plugins}
 }
 
@@ -105,4 +105,13 @@ func (u *Report) findOwnCommand(pluginID, fullID string) (manifest.Command, bool
 		}
 	}
 	return manifest.Command{}, false
+}
+
+// Items is the list of the health items of every plugin.
+type Items interface {
+	Set(item plugin.HealthItem)
+	// SetWithin sets the item unless it is a new key of a plugin that reported maxKeys items of its own already,
+	// and reports whether it set it.
+	SetWithin(item plugin.HealthItem, maxKeys int) bool
+	Remove(pluginID, key string)
 }

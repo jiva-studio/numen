@@ -154,6 +154,9 @@ func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callR
 	for tries := 1; ; tries++ {
 		value, err := call.callOnce(ctx)
 		if err == nil {
+			if c.afterAnswer != nil {
+				c.afterAnswer(resolved.ID)
+			}
 			return rowOutcome{value: value, name: resolved.Name, isDone: true}, false
 		}
 		if ctxErr := ctx.Err(); ctxErr != nil {

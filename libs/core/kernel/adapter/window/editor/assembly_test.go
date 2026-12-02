@@ -252,13 +252,10 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 	list := settingsusecase.NewListSettingValues(
 		settingsadapter.JSONCodec{}, store, settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, none.PluginInfos{},
 	)
-	feed := settingevents.Feed{
-		Events:  settingevents.New(),
-		GetPath: getPath,
-		Values:  listedValues{list: list},
-		Report:  func(error) {},
-		Hub:     hub.GetShared(),
-	}
+	feed := settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
+		Broker: settingevents.New(), Watcher: settingevents.FileWatcher{Hub: hub.GetShared()}, GetPath: getPath,
+		AddDetected: func(settingsdomain.Values) {}, Report: func(error) {},
+	})
 	check := settingsusecase.NewCheckSettings(
 		settingsadapter.JSONCodec{}, declarations, registries, none.PluginSettings{},
 	)
@@ -279,18 +276,4 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 		themeusecase.NewWriteAppearance(sources, appearance, appearance, scales),
 		themeusecase.NewWatchThemes(sources, files, 0, nil),
 	), err
-}
-
-type listedValues struct {
-	list *settingsusecase.ListSettingValues
-}
-
-func (l listedValues) Read() (settingsdomain.Values, error) { return l.list.Execute() }
-
-func (l listedValues) GetInitial() settingsdomain.Values {
-	values, err := l.list.ListDefaults()
-	if err != nil {
-		return settingsdomain.Values{}
-	}
-	return values
 }

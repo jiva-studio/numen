@@ -6,6 +6,7 @@
 package container
 
 import (
+	"context"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
@@ -231,15 +232,41 @@ func openVaultTextVersions(v vaultParts, db *vaultIndex, plugins textversion.Tex
 	return setVaultSearch(v, chunks)
 }
 
-func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources) sourcebridge.Binding {
+// sourceOpening opens the search source of the installation and hands it to the use cases that follow it.
+type sourceOpening struct {
+	Binding sourcebridge.Binding
+	Chunks  *note.ChunkTokens
+	Health  *pluginhealth.FollowSearchSource
+}
+
+func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources) sourceOpening {
 	runtime := getRunningExecution(exec, safeMode).Runtime
-	return sourcebridge.Binding{
-		Activator:    runtime.Activator,
-		Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
-		Descriptions: getPluginEndpoints(endpoints).SourceDescriptions,
-		Reporter:     pluginhealth.NewReportSearchSource(exec.Health),
-		Follower:     res.Chunks,
+	return sourceOpening{
+		Binding: sourcebridge.Binding{
+			Activator:    runtime.Activator,
+			Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
+			Descriptions: getPluginEndpoints(endpoints).SourceDescriptions,
+		},
+		Chunks: res.Chunks,
+		Health: pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health)),
 	}
+}
+
+func openSource(s sourceOpening, ctx context.Context) (*sourcebridge.Source, func() error, error) {
+	source, closeSource, err := s.Binding.Open(ctx)
+	if source != nil {
+		s.Chunks.Follow(source, source.WatchDescription)
+	}
+	return source, closeSource, err
+}
+
+func openWatchedSource(s sourceOpening, ctx context.Context) (*sourcebridge.Source, func() error, error) {
+	source, closeSource, err := s.Binding.OpenWatching(ctx)
+	if source != nil {
+		s.Chunks.Follow(source, source.WatchDescription)
+		s.Health.Execute(source)
+	}
+	return source, closeSource, err
 }
 
 func newPluginInstall(c Config, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources) pluginInstall {

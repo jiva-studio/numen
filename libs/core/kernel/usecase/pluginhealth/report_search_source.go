@@ -5,11 +5,11 @@ import "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 // ReportSearchSource lists a failed read of the description of the search source as the search item of
 // the plugin behind the source.
 type ReportSearchSource struct {
-	items *Items
+	items Items
 }
 
 // NewReportSearchSource returns the use case over the list.
-func NewReportSearchSource(items *Items) *ReportSearchSource {
+func NewReportSearchSource(items Items) *ReportSearchSource {
 	return &ReportSearchSource{items: items}
 }
 
@@ -33,6 +33,3 @@ func (u *ReportSearchSource) Execute(pluginID string, readErr error) {
 		},
 	})
 }
-
-// ReportRead reports the outcome of a read of the description of the search source of the plugin.
-func (u *ReportSearchSource) ReportRead(pluginID string, readErr error) { u.Execute(pluginID, readErr) }

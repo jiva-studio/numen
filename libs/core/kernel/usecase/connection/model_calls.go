@@ -24,6 +24,7 @@ type Calls struct {
 	queues      *queues
 	notices     ReportSetAside
 	cooldown    *connection.Cooldowns
+	afterAnswer func(connectionID string)
 }
 
 // Connections is where the calls find a connection, its secrets and the rows of the plugins that name it.
@@ -33,6 +34,8 @@ type Connections struct {
 	ReadSecrets ReadConnectionSecrets
 	Rows        RowLister
 	Titles      OperationTitles
+	// AfterAnswer receives the id of a connection each time its provider answered a call. It may be nil.
+	AfterAnswer func(connectionID string)
 }
 
 // NewCalls returns the calls over the connections and the providers the source
@@ -41,7 +44,7 @@ func NewCalls(
 	connections Connections, source connectionport.ProviderSource, clock machineport.Clock, wait Wait, notices ReportSetAside,
 ) *Calls {
 	return &Calls{
-		resolve: connections.Resolve, readSecrets: connections.ReadSecrets, rows: connections.Rows, titles: connections.Titles, source: source, clock: clock, queues: newQueues(wait), notices: notices,
+		resolve: connections.Resolve, readSecrets: connections.ReadSecrets, rows: connections.Rows, titles: connections.Titles, afterAnswer: connections.AfterAnswer, source: source, clock: clock, queues: newQueues(wait), notices: notices,
 		cooldown: connection.NewCooldowns(),
 	}
 }

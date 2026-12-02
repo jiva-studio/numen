@@ -1,6 +1,6 @@
-// Package pluginhealth keeps what the plugins and the core say about whether each plugin works: one
-// list of health items for the whole installation, which the windows list and watch.
-package pluginhealth
+// Package healthitems keeps the health items of the plugins in memory: one list for the whole installation,
+// which the windows list and watch.
+package healthitems
 
 import (
 	"context"

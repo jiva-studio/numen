@@ -46,6 +46,8 @@ type Source struct {
 	announced       searchsource.Description
 	listeners       []func()
 	handleReadError func(error)
+	readMu          sync.Mutex
+	lastRead        readOutcome
 	stopWatch       func()
 }
 
@@ -265,15 +267,39 @@ func (b *Source) WatchDescription(fn func()) {
 // failed read the description and the listeners stay as they were, and the next read that succeeds
 // announces the change.
 func (b *Source) SetDescriptionReadErrorHandler(fn func(error)) {
-	b.changeMu.Lock()
-	defer b.changeMu.Unlock()
+	b.readMu.Lock()
+	defer b.readMu.Unlock()
 	b.handleReadError = fn
 }
 
 func (b *Source) reportReadError(err error) {
-	if b.handleReadError != nil {
-		b.handleReadError(err)
+	b.readMu.Lock()
+	b.lastRead = readOutcome{err: err, isRead: true}
+	handle := b.handleReadError
+	b.readMu.Unlock()
+	if handle != nil {
+		handle(err)
 	}
+}
+
+// PluginID is the id of the plugin the source reads.
+func (b *Source) PluginID() string { return b.service.PluginID }
+
+// WatchReadError registers fn as SetDescriptionReadErrorHandler does, and passes it the outcome of the last read
+// at once, so that no outcome is lost between the open of the source and the registration.
+func (b *Source) WatchReadError(fn func(error)) {
+	b.readMu.Lock()
+	b.handleReadError = fn
+	last := b.lastRead
+	b.readMu.Unlock()
+	if last.isRead {
+		fn(last.err)
+	}
+}
+
+type readOutcome struct {
+	err    error
+	isRead bool
 }
 
 func (b *Source) announceDescriptionChange() {

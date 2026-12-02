@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
@@ -97,7 +96,7 @@ func newCLIPluginWork(install pluginInstall, exec *PluginExecution, r *cliRun) c
 }
 
 type cliIndex struct {
-	source   sourcebridge.Binding
+	source   sourceOpening
 	workers  int
 	openWork cliPluginWork
 	closers  *[]func() error
@@ -201,8 +200,8 @@ func reportSearchFallback(errorHandler window.ErrorHandler, err error) {
 	}
 }
 
-func openCLIEmbedder(closers *[]func() error, source sourcebridge.Binding, ctx context.Context) (sourceAccess, error) {
-	embedder, closeEmbedder, why := source.Open(ctx)
+func openCLIEmbedder(closers *[]func() error, source sourceOpening, ctx context.Context) (sourceAccess, error) {
+	embedder, closeEmbedder, why := openSource(source, ctx)
 	if closeEmbedder != nil {
 		*closers = append(*closers, closeEmbedder)
 	}

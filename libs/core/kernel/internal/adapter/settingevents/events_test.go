@@ -1,8 +1,6 @@
 package settingevents_test
 
 import (
-	"errors"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -11,13 +9,12 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
 )
 
-func newSource(t *testing.T, read func() (settings.Values, error)) settingevents.Source {
-	t.Helper()
-	return settingevents.Source{
-		Values: readValues{read: read},
-		Report: func(error) {},
-		Path:   filepath.Join(t.TempDir(), "numen.json"),
+func join(events *settingevents.Events, values settings.Values) (<-chan []settings.Setting, func()) {
+	changes, leave, isFirst := events.Join()
+	if isFirst {
+		events.Start(values, func() {})
 	}
+	return changes, leave
 }
 
 func receive(t *testing.T, changes <-chan []settings.Setting) []settings.Setting {
@@ -31,14 +28,12 @@ func receive(t *testing.T, changes <-chan []settings.Setting) []settings.Setting
 	}
 }
 
-func TestRefreshDeliversOnlyTheSettingsWhoseValueDiffers(t *testing.T) {
-	values := settings.Values{"a\x00x": "1", "a\x00y": "2"}
+func TestPublishDeliversOnlyTheSettingsWhoseValueDiffers(t *testing.T) {
 	events := settingevents.New()
-	changes, stop := events.Subscribe(newSource(t, func() (settings.Values, error) { return values, nil }))
-	defer stop()
+	changes, leave := join(events, settings.Values{"a\x00x": "1", "a\x00y": "2"})
+	defer leave()
 
-	next := settings.Values{"a\x00x": "1", "a\x00y": "3"}
-	events.Refresh(func() (settings.Values, error) { return next, nil })
+	events.Publish(settings.Values{"a\x00x": "1", "a\x00y": "3"})
 
 	batch := receive(t, changes)
 	if len(batch) != 1 || !slices.Equal(batch[0].Path, []string{"a", "y"}) || batch[0].JSON != "3" {
@@ -46,32 +41,12 @@ func TestRefreshDeliversOnlyTheSettingsWhoseValueDiffers(t *testing.T) {
 	}
 }
 
-func TestRefreshAfterAReadFailureChangesNothing(t *testing.T) {
-	var reported []error
-	source := newSource(t, func() (settings.Values, error) { return settings.Values{"a\x00x": "1"}, nil })
-	source.Report = func(err error) { reported = append(reported, err) }
-	events := settingevents.New()
-	changes, stop := events.Subscribe(source)
-	defer stop()
-
-	events.Refresh(func() (settings.Values, error) { return nil, errors.New("unreadable") })
-
-	select {
-	case batch := <-changes:
-		t.Errorf("a batch arrived: %v", batch)
-	case <-time.After(100 * time.Millisecond):
-	}
-	if len(reported) == 0 {
-		t.Error("the failure was not reported")
-	}
-}
-
 func TestAReaderThatLeftHasItsChannelClosed(t *testing.T) {
 	events := settingevents.New()
-	changes, stop := events.Subscribe(newSource(t, func() (settings.Values, error) { return settings.Values{}, nil }))
+	changes, leave := join(events, settings.Values{})
 
-	stop()
-	stop()
+	leave()
+	leave()
 
 	select {
 	case _, open := <-changes:
@@ -85,12 +60,10 @@ func TestAReaderThatLeftHasItsChannelClosed(t *testing.T) {
 
 func TestASettingWithNoValueIsReportedAsNull(t *testing.T) {
 	events := settingevents.New()
-	changes, stop := events.Subscribe(newSource(t, func() (settings.Values, error) {
-		return settings.Values{"a\x00x": "1"}, nil
-	}))
-	defer stop()
+	changes, leave := join(events, settings.Values{"a\x00x": "1"})
+	defer leave()
 
-	events.Refresh(func() (settings.Values, error) { return settings.Values{}, nil })
+	events.Publish(settings.Values{})
 
 	batch := receive(t, changes)
 	if len(batch) != 1 || !slices.Equal(batch[0].Path, []string{"a", "x"}) || batch[0].JSON != "null" {
@@ -98,10 +71,25 @@ func TestASettingWithNoValueIsReportedAsNull(t *testing.T) {
 	}
 }
 
-type readValues struct {
-	read func() (settings.Values, error)
+func TestOnlyTheFirstReaderStartsTheWatchAndTheLastOneStopsIt(t *testing.T) {
+	events := settingevents.New()
+	stopped := 0
+	_, first, isFirst := events.Join()
+	if !isFirst {
+		t.Fatal("the first reader is not first")
+	}
+	events.Start(settings.Values{}, func() { stopped++ })
+	_, second, isSecondFirst := events.Join()
+	if isSecondFirst {
+		t.Error("the second reader is first")
+	}
+
+	first()
+	if stopped != 0 || !events.IsActive() {
+		t.Errorf("the watch stopped with a reader left: stopped %d", stopped)
+	}
+	second()
+	if stopped != 1 || events.IsActive() {
+		t.Errorf("the watch did not stop after the last reader: stopped %d", stopped)
+	}
 }
-
-func (r readValues) Read() (settings.Values, error) { return r.read() }
-
-func (readValues) GetInitial() settings.Values { return settings.Values{} }

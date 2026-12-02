@@ -53,3 +53,12 @@ func joinSaves(name string, raw <-chan notify.EventInfo, quit <-chan struct{}, c
 		}
 	}
 }
+
+// FileWatcher watches a settings file through the shared watch hub.
+type FileWatcher struct{ Hub *watchhub.Hub }
+
+// WatchFile calls changed after the file at path was saved, and returns the function that ends the watch. A
+// failure to watch goes to report.
+func (w FileWatcher) WatchFile(path string, report func(error), changed func()) func() {
+	return watchFile(w.Hub, path, report, changed)
+}

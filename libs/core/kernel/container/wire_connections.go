@@ -79,13 +79,16 @@ func setModelCalls(install pluginInstall, exec *PluginExecution, settingsDeps se
 	if !ok {
 		return
 	}
+	connections := connection.Connections{
+		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
+		Rows:   connection.NewListRows(deps, openConnectionRows(install, exec, settingsDeps, vaultDeps)).Execute,
+		Titles: install.OperationTitles,
+	}
+	if options := openRowOptions(install, exec, deps); options != nil {
+		connections.AfterAnswer = options.RefreshRunning
+	}
 	calls := connection.NewCalls(
-		connection.Connections{
-			Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
-			Rows:   connection.NewListRows(deps, openConnectionRows(install, exec, settingsDeps, vaultDeps)).Execute,
-			Titles: install.OperationTitles,
-		},
-		openCallSource(install, exec, deps), vaultDeps.Clock, connection.NewWait(vaultDeps.Clock.StartTimer), notices,
+		connections, openCallSource(install, exec), vaultDeps.Clock, connection.NewWait(vaultDeps.Clock.StartTimer), notices,
 	)
 	lists := openRowLists(install, exec, settingsDeps, vaultDeps)
 	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) {
@@ -128,13 +131,10 @@ func openRowOptions(install pluginInstall, exec *PluginExecution, deps connectio
 	})
 }
 
-func openCallSource(install pluginInstall, exec *PluginExecution, deps connection.Deps) connectionport.ProviderSource {
+func openCallSource(install pluginInstall, exec *PluginExecution) connectionport.ProviderSource {
 	var source connectionport.ProviderSource = providerbridge.NewSource(exec.Runtime.Activator)
 	if install.Endpoints.Detection != nil {
 		source = providerbridge.NewRedetectingSource(source, install.Endpoints.Detection)
-	}
-	if options := openRowOptions(install, exec, deps); options != nil {
-		source = providerbridge.NewCallReportingSource(source, connection.NewRefreshOnAnswer(options))
 	}
 	return source
 }
