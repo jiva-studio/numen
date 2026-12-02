@@ -21,19 +21,6 @@ type foldersCalls interface {
 	) (*connect.Response[v1.CreateFolderResponse], error)
 }
 
-// changesCalls are the calls the Changes part answers: it moves and removes files.
-type changesCalls interface {
-	MoveFile(
-		ctx context.Context, r *connect.Request[v1.MoveFileRequest],
-	) (*connect.Response[v1.MoveFileResponse], error)
-	RemoveFile(
-		ctx context.Context, r *connect.Request[v1.RemoveFileRequest],
-	) (*connect.Response[v1.RemoveFileResponse], error)
-	EmptyTrash(
-		ctx context.Context, r *connect.Request[v1.EmptyTrashRequest],
-	) (*connect.Response[v1.EmptyTrashResponse], error)
-}
-
 // downloadsCalls are the calls the Downloads part answers: it fills and drops the files the provider keeps.
 type downloadsCalls interface {
 	FetchFile(
