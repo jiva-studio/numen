@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
@@ -153,17 +154,18 @@ func TestHandlersReadNoClock(t *testing.T) {
 }
 
 func relativize(root, position string) string {
-	if resolved, err := filepath.EvalSymlinks(root); err == nil {
-		root = resolved
+	cut := strings.LastIndex(position, ":")
+	file, line := position[:cut], position[cut:]
+	for _, path := range []*string{&root, &file} {
+		if resolved, err := filepath.EvalSymlinks(*path); err == nil {
+			*path = resolved
+		}
 	}
-	if absolute, err := filepath.Abs(position); err == nil {
-		position = absolute
-	}
-	rel, err := filepath.Rel(root, position)
+	rel, err := filepath.Rel(root, file)
 	if err != nil {
 		return position
 	}
-	return rel
+	return filepath.ToSlash(rel) + line
 }
 
 func TestMain(m *testing.M) {
