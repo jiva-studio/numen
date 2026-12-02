@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
@@ -36,7 +35,7 @@ func scanAt(db *scanIndex, tokens int) indexing.Scan {
 	return scanAtBacklog(db, tokens, db.Sources())
 }
 
-func scanAtBacklog(db *scanIndex, tokens int, backlog indexing.SourceBacklog) indexing.Scan {
+func scanAtBacklog(db *scanIndex, tokens int, backlog indexing.ScanSources) indexing.Scan {
 	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), backlog)
 	scan.Walks = &db.walks
 	scan.Cut = chunking.NewCutNotes(tokens)
@@ -46,12 +45,21 @@ func scanAtBacklog(db *scanIndex, tokens int, backlog indexing.SourceBacklog) in
 
 // forbiddenBacklog fails the test when it is asked which sources were cut by another recipe.
 type forbiddenBacklog struct {
-	indexing.SourceBacklog
+	indexing.ScanSources
 	t *testing.T
 }
 
 func (b forbiddenBacklog) GetSourcesWithOtherRecipe(context.Context, domain.VaultID, domain.SourceKind, []string, int) ([]string, error) {
 	b.t.Error("a scan that does not know the chunk size asked for the paths to cut again")
+	return nil, nil
+}
+
+// emptyBacklog names no note cut by another recipe.
+type emptyBacklog struct {
+	indexing.ScanSources
+}
+
+func (emptyBacklog) GetSourcesWithOtherRecipe(context.Context, domain.VaultID, domain.SourceKind, []string, int) ([]string, error) {
 	return nil, nil
 }
 
@@ -108,7 +116,7 @@ func TestAScanWithNoCheckGivenReadsNoUnchangedNoteWhateverItsSize(t *testing.T) 
 	v, db := newOrchardVault(t), openIndex(t)
 	runScan(t, scanAt(db, 256), v)
 
-	scan := scanAtBacklog(db, 512, testsupport.EmptySourceBacklog{})
+	scan := scanAtBacklog(db, 512, emptyBacklog{ScanSources: db.Sources()})
 	if res := runScan(t, scan, v); res.Indexed != 0 || res.Unchanged != 3 {
 		t.Errorf("indexed %d, unchanged %d; want 0 and 3", res.Indexed, res.Unchanged)
 	}
@@ -119,7 +127,7 @@ func TestAScanWithoutAChunkSizeNeitherAsksForRecutPathsNorReadsAnyNote(t *testin
 	v, db := newOrchardVault(t), openIndex(t)
 	runScan(t, scanAt(db, 512), v)
 
-	scan := scanAtBacklog(db, 0, forbiddenBacklog{SourceBacklog: db.Sources(), t: t})
+	scan := scanAtBacklog(db, 0, forbiddenBacklog{ScanSources: db.Sources(), t: t})
 	if res := runScan(t, scan, v); res.Indexed != 0 || res.Unchanged != 3 {
 		t.Errorf("indexed %d, unchanged %d; want 0 and 3", res.Indexed, res.Unchanged)
 	}
@@ -167,7 +175,7 @@ func (r recipeless) Save(ctx context.Context, v domain.VaultID, notes []domain.N
 func TestNotesWithoutARecordedChunkingAreChunkedOnceWhenTheSizeIsKnown(t *testing.T) {
 	t.Parallel()
 	v, db := newOrchardVault(t), openIndex(t)
-	old := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), recipeless{db.Notes()}, db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
+	old := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), recipeless{db.Notes()}, db.NoteQueries(), db.Maintenance(), db.Sources())
 	old.Walks = &db.walks
 	old.Cut = chunking.NewCutNotes(512)
 	runScan(t, old, v)

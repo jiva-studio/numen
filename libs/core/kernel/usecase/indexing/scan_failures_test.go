@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
@@ -31,6 +32,8 @@ type scanFile struct {
 // scanVault is an in-memory vault that serves as the reader for a scan and as
 // every repository that the scan writes rows to.
 type scanVault struct {
+	testsupport.EmptySourceBacklog
+
 	files   map[string]scanFile
 	openErr error
 	walkErr error
@@ -90,6 +93,12 @@ func (m *scanVault) GetFileStats(context.Context, domain.VaultID) (map[string]do
 	return m.indexedVal, m.knownErr
 }
 
+func (m *scanVault) GetMoveKeys(context.Context, domain.VaultID, []string) ([]source.FileKey, error) {
+	return nil, nil
+}
+
+func (m *scanVault) MoveSources(context.Context, domain.VaultID, string, string) error { return nil }
+
 func (m *scanVault) Save(_ context.Context, _ domain.VaultID, notes []domain.NoteChunks) error {
 	m.saveCalls++
 	if m.saveErr != nil && m.saveCalls >= m.failSaveAt {
@@ -114,7 +123,7 @@ func (m *scanVault) ReportChanges(context.Context) error {
 }
 
 func (m *scanVault) scan() indexing.Scan {
-	return indexing.NewScan(scanReaders{m}, m, m, m, m, testsupport.EmptySourceBacklog{})
+	return indexing.NewScan(scanReaders{m}, m, m, m, m, m)
 }
 
 type scanReaders struct{ vault *scanVault }

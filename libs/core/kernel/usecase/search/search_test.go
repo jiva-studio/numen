@@ -62,7 +62,7 @@ func newCorpus(t *testing.T) corpus {
 	testsupport.CloseAfter(t, db)
 
 	readers := vaultreader.Readers{}
-	scan := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
+	scan := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
 
 	c := corpus{db: db}
 	for i, notes := range []map[string]string{getFirstNotes(), getSecondNotes()} {
@@ -434,7 +434,7 @@ func TestAResultCarriesTheLineItExistsOnInTheProse(t *testing.T) {
 	const path = "notes/Isotherm.md"
 	const target = "The curve holds throughout."
 	v := vaulttest.NewVault(t, map[string]string{path: getIsotherm()})
-	scan := indexing.NewScan(vaultreader.Readers{}, c.db.Vaults(), c.db.Notes(), c.db.NoteQueries(), c.db.Maintenance(), testsupport.EmptySourceBacklog{})
+	scan := indexing.NewScan(vaultreader.Readers{}, c.db.Vaults(), c.db.Notes(), c.db.NoteQueries(), c.db.Maintenance(), c.db.Sources())
 	if _, err := scan.Execute(ctx, v); err != nil {
 		t.Fatal(err)
 	}

@@ -122,7 +122,7 @@ type testIndex struct {
 	Source struct {
 		Sources       sourceport.SourceRepository
 		SourceRecords indexing.SourceRecords
-		SourceBacklog indexing.SourceBacklog
+		SourceBacklog indexing.ScanSources
 		RemovalLookup indexing.RemovalLookup
 	}
 }

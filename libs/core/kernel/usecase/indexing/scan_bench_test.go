@@ -37,7 +37,7 @@ func openIndexFor(b *testing.B) *scanIndex {
 }
 
 func scanFor(db *scanIndex) indexing.Scan {
-	return indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
+	return indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
 }
 
 // BenchmarkColdScan is the full rebuild: an empty index and every note read,

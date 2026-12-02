@@ -129,7 +129,7 @@ func newTabKindWorld(t *testing.T, notes map[string]string) tabKindWorld {
 	}
 	testsupport.CloseAfter(t, db)
 	v := vaulttest.NewVault(t, notes)
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}

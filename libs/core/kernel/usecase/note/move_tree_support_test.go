@@ -29,7 +29,7 @@ func openIndex(t *testing.T) *scanIndex {
 }
 
 func scanner(readers vaultport.VaultReaders, db *scanIndex) indexing.Scan {
-	scan := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
+	scan := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
 	scan.Walks = &db.walks
 	return scan
 }

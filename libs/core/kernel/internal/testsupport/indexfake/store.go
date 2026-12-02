@@ -268,6 +268,18 @@ func (s *Store) GetSourceText(_ context.Context, vaultID domain.VaultID, path st
 	}, true, nil
 }
 
+// GetMoveKeys returns the kind, size and content hash of the sources at the paths, ordered by path.
+func (s *Store) GetMoveKeys(_ context.Context, vaultID domain.VaultID, paths []string) ([]source.FileKey, error) {
+	var out []source.FileKey
+	for _, path := range paths {
+		if src, ok := s.Sources[vaultID][path]; ok {
+			out = append(out, source.FileKey{Path: path, Kind: src.FileStat.Kind, Size: src.FileStat.Size, Hash: src.ContentHash})
+		}
+	}
+	slices.SortFunc(out, func(a, b source.FileKey) int { return cmp.Compare(a.Path, b.Path) })
+	return out, nil
+}
+
 func (s *Store) GetRecognizedSources(_ context.Context, vaultID domain.VaultID, kind domain.SourceKind) ([]source.Text, error) {
 	var out []source.Text
 	for path, src := range s.Sources[vaultID] {

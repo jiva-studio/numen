@@ -8,9 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
-	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
 type sourceQueries struct {
@@ -204,28 +202,25 @@ func (u discoverer) moveRenamed(ctx context.Context, v domain.Vault, on openVaul
 		return nil, nil
 	}
 	slices.Sort(added)
-	sources, err := sourcedomain.FindRemoved(removed,
-		func(path string) ([]domain.FileStat, error) { return u.lookup.GetSourcesUnder(ctx, v.ID, path) },
-		func(path string) (sourcedomain.Text, bool, error) { return u.lookup.GetSourceText(ctx, v.ID, path) })
-	if err != nil {
-		return nil, fmt.Errorf("read index: %w", err)
+	stats := make([]domain.FileStat, 0, len(added))
+	for _, path := range added {
+		ref, err := on.files.StatFile(ctx, path)
+		if err != nil {
+			// A file that cannot be stated stays where the walk recorded it, and pairs with nothing.
+			continue
+		}
+		stats = append(stats, ref)
 	}
-	moved, err := sourcedomain.MoveRenamed(sources, added,
-		func(path string) (domain.FileStat, error) { return on.files.StatFile(ctx, path) },
-		func(path string) (string, error) { return getContentHash(ctx, on.files, path) },
-		func(from, to string) error { return u.sources.MoveSources(ctx, v.ID, from, to) })
+	follower := moveFollower{keys: u.lookup, mover: u.sources, reader: on.files}
+	moves, err := follower.follow(ctx, v, removed, stats)
 	if err != nil {
 		return nil, fmt.Errorf("move: %w", err)
 	}
-	return moved, nil
-}
-
-func getContentHash(ctx context.Context, reader vaultport.VaultReader, path string) (string, error) {
-	raw, err := reader.Read(ctx, path)
-	if err != nil {
-		return "", err
+	moved := make([]string, 0, len(moves))
+	for _, move := range moves {
+		moved = append(moved, move.From)
 	}
-	return domain.HashContent(raw), nil
+	return moved, nil
 }
 
 func getAddedPaths(stats map[string]domain.FileStat, found map[string]bool) []string {

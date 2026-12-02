@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -187,6 +188,21 @@ func (q memQueries) GetSourcesUnder(_ context.Context, _ domain.VaultID, path st
 		return nil, q.w.queriesErr
 	}
 	return q.w.item[path], nil
+}
+
+func (q memQueries) GetMoveKeys(_ context.Context, _ domain.VaultID, paths []string) ([]source.FileKey, error) {
+	if q.w.queriesErr != nil {
+		return nil, q.w.queriesErr
+	}
+	var out []source.FileKey
+	for _, path := range paths {
+		for _, one := range q.w.item[path] {
+			if one.Path == path {
+				out = append(out, source.FileKey{Path: path, Kind: one.Kind, Size: one.Size})
+			}
+		}
+	}
+	return out, nil
 }
 
 type memSources struct {

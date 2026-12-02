@@ -222,3 +222,8 @@ func (s queries) GetRecognizedSources(ctx context.Context, vaultID domain.VaultI
 	}
 	return out, nil
 }
+
+// GetMoveKeys is what the index recorded to recognize the sources at the paths at another path.
+func (s queries) GetMoveKeys(ctx context.Context, vaultID domain.VaultID, paths []string) ([]sourcedomain.FileKey, error) {
+	return s.files.GetMoveKeys(ctx, vaultID, paths)
+}

@@ -133,7 +133,7 @@ func (s *session) openIndexedSession(
 	readers := vaultreader.Readers{Options: vaultOptions}
 	find := parts.ports.Lookup
 
-	notes := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), testsupport.EmptySourceBacklog{})
+	notes := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
 	notes = notes.SetRebuild(options.Rebuild)
 	books := indexing.NewIndex(indexing.IndexDeps{
 		Readers: readers, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
