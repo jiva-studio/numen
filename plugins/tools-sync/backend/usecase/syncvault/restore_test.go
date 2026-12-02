@@ -547,29 +547,23 @@ func readStateAtRecovery(ctx context.Context, c *synctest.Computer) stateAtRecov
 	return stateAtRecovery{seq: link.ServerSeq, hasShopping: hasShopping, err: err}
 }
 
-func readServerFileID(t *testing.T, p *pair, path string) []byte {
-	t.Helper()
-	key := p.a.GetVaultKey(t, source)
-	for _, head := range p.a.ReadChanges(t, p.a.GetRemoteID(t, source)) {
-		if !head.GetRevision().GetDeleted() && synctest.OpenMeta(t, key, head.GetRevision()).Path == path {
-			return head.GetRevision().GetFileId()
-		}
-	}
-	return nil
-}
-
 type epochOnSecondPage struct {
 	issued    chan []byte
 	recovered chan stateAtRecovery
 	failures  chan error
 }
 
-// A hook runs after the server computed its answer and before the computer reads it.
-func armEpochOnSecondPage(ctx context.Context, p *pair) epochOnSecondPage {
+func armRestoreOnSecondPage(t *testing.T, p *pair, kept ownstacktest.Snapshot) epochOnSecondPage {
+	t.Helper()
+	ctx := t.Context()
 	hooks := epochOnSecondPage{issued: make(chan []byte, 1), recovered: make(chan stateAtRecovery, 1), failures: make(chan error, 1)}
 	readAtRecovery := func() { hooks.recovered <- readStateAtRecovery(ctx, p.b) }
 	onSecondPage := func() { p.server.RunAfterNext("/GetChanges", readAtRecovery) }
 	onFirstPage := func() {
+		if err := p.own.TryRollBack(kept); err != nil {
+			hooks.failures <- err
+			return
+		}
 		id, err := p.own.TryCreateRestoreEpoch()
 		if err != nil {
 			hooks.failures <- err
@@ -588,18 +582,18 @@ func TestSyncVault_RecoversWhenTheEpochChangesOnTheSecondPageOfAListing(t *testi
 	p.a.WriteNote(source, "Plan.md", "tea")
 	sync(t, p.a, source)
 	sync(t, p.b, target)
-	oldFileID := readServerFileID(t, p, "Shopping list.md")
 	for i := range 205 {
 		p.a.WriteNote(source, fmt.Sprintf("n%03d.md", i), fmt.Sprintf("note %d", i))
 	}
 	sync(t, p.a, source)
+	kept := backup(t, p)
 	p.a.Vaults.With(source).Remove("Shopping list.md")
 	sync(t, p.a, source)
 	p.afterDelay()
 	sync(t, p.a, source)
 	p.own.ForgetRemovals(t)
 	before := p.b.Link(t, target).ServerSeq
-	hooks := armEpochOnSecondPage(t.Context(), p)
+	hooks := armRestoreOnSecondPage(t, p, kept)
 
 	sync(t, p.b, target)
 
@@ -609,7 +603,7 @@ func TestSyncVault_RecoversWhenTheEpochChangesOnTheSecondPageOfAListing(t *testi
 		t.Fatal(err)
 	case id = <-hooks.issued:
 	default:
-		t.Fatal("no restore epoch was issued after the first listing page")
+		t.Fatal("the server was not restored after the first listing page")
 	}
 	select {
 	case state := <-hooks.recovered:
@@ -623,8 +617,8 @@ func TestSyncVault_RecoversWhenTheEpochChangesOnTheSecondPageOfAListing(t *testi
 	if link := p.b.Link(t, target); !bytes.Equal(link.RestoreEpochID, id) {
 		t.Errorf("epoch id of the link = %x, want %x: the pass did not run the restore handling", link.RestoreEpochID, id)
 	}
-	if got := readServerFileID(t, p, "Shopping list.md"); len(oldFileID) == 0 || !bytes.Equal(got, oldFileID) {
-		t.Errorf("file id of Shopping list on the server = %x, want the old %x", got, oldFileID)
-	}
+	wantNote(t, p.b, target, "Shopping list.md", "milk")
 	wantNote(t, p.b, target, "n204.md", "note 204")
+	wantServerNote(t, p, "Shopping list.md", "milk")
+	wantServerNote(t, p, "n204.md", "note 204")
 }

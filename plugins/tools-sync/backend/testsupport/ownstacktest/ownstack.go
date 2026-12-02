@@ -84,12 +84,30 @@ func (o *Stack) CreateSnapshot(t *testing.T) Snapshot {
 // back to the state of the snapshot.
 func (o *Stack) RollBack(t *testing.T, snapshot Snapshot) {
 	t.Helper()
-	o.run(t, "", "stop", "--timeout", "2", "sync")
-	o.runSQL(t, "DROP DATABASE IF EXISTS "+ownDatabase+" WITH (FORCE)", "postgres")
-	o.runSQL(t, "CREATE DATABASE "+ownDatabase+" OWNER "+ownOwner, "postgres")
-	o.run(t, "", "exec", "-T", "postgres", "pg_restore", "-U", "postgres", "--exit-on-error", "--dbname", ownDatabase, snapshot.file)
-	o.run(t, "", "start", "sync")
-	o.waitHealthy(t)
+	if err := o.TryRollBack(snapshot); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TryRollBack is RollBack for a caller that is not the goroutine of the test, such as a hook of the proxy.
+func (o *Stack) TryRollBack(snapshot Snapshot) error {
+	psql := []string{"exec", "-T", "postgres", "psql", "-U", "postgres", "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", "postgres"}
+	steps := []struct {
+		stdin string
+		args  []string
+	}{
+		{"", []string{"stop", "--timeout", "2", "sync"}},
+		{"DROP DATABASE IF EXISTS " + ownDatabase + " WITH (FORCE)", psql},
+		{"CREATE DATABASE " + ownDatabase + " OWNER " + ownOwner, psql},
+		{"", []string{"exec", "-T", "postgres", "pg_restore", "-U", "postgres", "--exit-on-error", "--dbname", ownDatabase, snapshot.file}},
+		{"", []string{"start", "sync"}},
+	}
+	for _, step := range steps {
+		if _, err := o.runE(step.stdin, step.args...); err != nil {
+			return err
+		}
+	}
+	return o.waitHealthy()
 }
 
 // CreateRestoreEpoch makes the server sign and store a restore epoch, as the operator does after a restore, and returns its id.
@@ -182,18 +200,17 @@ func (o *Stack) runQuietly(t *testing.T, args ...string) {
 	}
 }
 
-func (o *Stack) waitHealthy(t *testing.T) {
-	t.Helper()
+func (o *Stack) waitHealthy() error {
 	deadline := synctest.GetNow().Add(ownStartWait)
 	for {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		err := exec.CommandContext(ctx, "docker", "compose", "-p", o.Project, "exec", "-T", "sync", "/numen-sync", "healthcheck").Run()
 		cancel()
 		if err == nil {
-			return
+			return nil
 		}
 		if synctest.GetNow().After(deadline) {
-			t.Fatalf("the server of %s is not healthy %s after the start: %v", o.Project, ownStartWait, err)
+			return fmt.Errorf("the server of %s is not healthy %s after the start: %w", o.Project, ownStartWait, err)
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
