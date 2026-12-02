@@ -70,7 +70,10 @@ describe('the row of a running plugin', () => {
   })
 
   it('shows the cause of a start by an event in words', () => {
-    const woken = getRow({ ...IDLE, startedBy: { requester: 'Events', reason: 'files changed' } }, NOW)
+    const woken = getRow(
+      { ...IDLE, startedBy: { requester: 'Events', reason: 'files changed' } },
+      NOW,
+    )
 
     expect(woken.startedBy).toBe('Events · files changed')
   })
