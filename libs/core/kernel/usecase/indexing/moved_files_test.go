@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-const entropyNote = "---\nid: 01JENTROPY0000000000000000\n---\n\n# Entropy\n\nThe heat death of the universe.\n"
+const entropyNote = "---\nid: 01JF8ZQ3WG4E7NTRPY5B2KD6CA\n---\n\n# Entropy\n\nThe heat death of the universe.\n"
 
 func getFeedSeq(t *testing.T, db *scanIndex, v domain.Vault) int64 {
 	t.Helper()
@@ -143,7 +143,7 @@ func TestAScanReportsANoteMovedAndEditedWhileTheAppWasOffAsMovedAndChanged(t *te
 func TestAScanKeepsTheTextVersionsOfALinkNoteMovedWhileTheAppWasOff(t *testing.T) {
 	t.Parallel()
 	v := vaulttest.NewVault(t, map[string]string{
-		"Links/Talk.md": "---\nid: 01JTALK000000000000000000000\nurl: https://example.org/talks/entropy\n---\n\n# Talk on entropy\n",
+		"Links/Talk.md": "---\nid: 01JF8ZQ3WG4E7NTRPY5B2KD6CB\nurl: https://example.org/talks/entropy\n---\n\n# Talk on entropy\n",
 	})
 	db := openIndex(t)
 	runScan(t, scanner(vaultreader.Readers{}, db), v)
