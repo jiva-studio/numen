@@ -1,7 +1,7 @@
 {
   "id": "md.numen.engines.ocr",
   "name": "Document OCR",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "protocol": 1,
   "description": "Text recognition for scanned PDFs and images",
   "capabilities": ["tools"],
@@ -47,7 +47,7 @@
       }
     ]
   },
-  "permissions": ["vault:read", "vault:write", "link:open"],
+  "permissions": ["vault:read", "vault:write"],
   "compute": { "accelerator": true, "threads": true },
   "dependencies": [
     {
