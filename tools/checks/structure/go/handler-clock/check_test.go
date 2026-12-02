@@ -42,7 +42,7 @@ import "fixture/clock"
 
 type Service struct{ clock clock.Clock }
 
-func (s Service) Read() { _ = s.clock.Now }
+func (s Service) Read() { _ = s.clock.Now() }
 `,
 		"libs/core/kernel/adapter/window/window.go": `package window
 
@@ -79,7 +79,7 @@ func Read() time.Duration { return time.Until(time.Time{}) }
 	}
 }
 
-// A clock passed to a use case, a read outside the handler folders and a read in a test are accepted.
+// A clock method passed on without a call, a clock passed to a use case, a read outside the handler folders and a read in a test are accepted.
 func TestHandlerClockRule_AcceptsAClockPassedOn(t *testing.T) {
 	dir := writeFixture(t, map[string]string{
 		"clock/clock.go": `package clock
@@ -90,13 +90,25 @@ type Clock interface{ Now() time.Time }
 `,
 		"plugins/todos/backend/wire/tasktools/tools.go": `package tasktools
 
-import "fixture/clock"
+import (
+	"time"
+
+	"fixture/clock"
+)
 
 type UseCase struct{ clock clock.Clock }
 
 type Tools struct{ clock clock.Clock }
 
 func (t Tools) SetDone() UseCase { return UseCase{clock: t.clock} }
+
+type Config struct{ Now func() time.Time }
+
+func (t Tools) Configure() Config { return Config{Now: t.clock.Now} }
+
+func (t Tools) Pass() func() time.Time { return take(time.Now) }
+
+func take(now func() time.Time) func() time.Time { return now }
 `,
 		"plugins/todos/backend/usecase/usecase.go": `package usecase
 
@@ -143,6 +155,9 @@ func TestHandlersReadNoClock(t *testing.T) {
 func relativize(root, position string) string {
 	if resolved, err := filepath.EvalSymlinks(root); err == nil {
 		root = resolved
+	}
+	if absolute, err := filepath.Abs(position); err == nil {
+		position = absolute
 	}
 	rel, err := filepath.Rel(root, position)
 	if err != nil {

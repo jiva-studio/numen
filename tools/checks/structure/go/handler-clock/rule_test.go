@@ -16,7 +16,7 @@ import (
 
 var handlerPath = regexp.MustCompile(`/plugins/[^/]+/backend/(wire|service)/|/libs/core/[^/]+/adapter/(window|plugin/host[^/]*)/`)
 
-// handlerClockRead is a use of the machine clock or of a clock port method in a handler.
+// handlerClockRead is a call of the machine clock or of a clock port method in a handler. A method value handed on is not a call.
 type handlerClockRead struct {
 	position string
 	name     string
@@ -52,6 +52,16 @@ func getClockReadName(object types.Object) string {
 	return ""
 }
 
+func getCalledIdent(call *ast.CallExpr) *ast.Ident {
+	switch fun := ast.Unparen(call.Fun).(type) {
+	case *ast.Ident:
+		return fun
+	case *ast.SelectorExpr:
+		return fun.Sel
+	}
+	return nil
+}
+
 func getHandlerClockReads(pkgs []*packages.Package) (reads []handlerClockRead, scanned int) {
 	visited := map[string]bool{}
 	for _, pkg := range pkgs {
@@ -68,8 +78,12 @@ func getHandlerClockReads(pkgs []*packages.Package) (reads []handlerClockRead, s
 				scanned++
 			}
 			ast.Inspect(file, func(node ast.Node) bool {
-				ident, ok := node.(*ast.Ident)
+				call, ok := node.(*ast.CallExpr)
 				if !ok {
+					return true
+				}
+				ident := getCalledIdent(call)
+				if ident == nil {
 					return true
 				}
 				name := getClockReadName(pkg.TypesInfo.Uses[ident])
