@@ -27,7 +27,7 @@ func TestParseStateRefusesInvalidJSON(t *testing.T) {
 	}
 }
 
-func TestStateHasProgressOnceABatchIsKept(t *testing.T) {
+func TestStateHasProgress(t *testing.T) {
 	cases := []struct {
 		state transcript.State
 		want  bool
