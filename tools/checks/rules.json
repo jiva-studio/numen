@@ -1300,6 +1300,29 @@
       "export": "LINT_CONFIG_VERIFIERS"
     },
     {
+      "name": "ts/no-domain-words",
+      "paths": [
+        "libs/core/kernel/**/*.go",
+        "libs/core/kernel/adapter/settings/app.json",
+        "libs/plugin/sdk-go/**/*.go",
+        "libs/plugin/sdk-ts/src/**/*.ts",
+        "libs/shared/protocol/proto/**/*.proto",
+        "plugins/*/manifest.json",
+        "tools/checks/structure/ts/no-domain-words/allowed.json"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "library",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/ts/no-domain-words/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/no-domain-words/check.mjs",
+      "export": "NO_DOMAIN_WORDS_VERIFIERS"
+    },
+    {
       "name": "ts/plugins",
       "paths": [
         "**/eslint.config.{js,mjs}",
