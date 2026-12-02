@@ -7,8 +7,8 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-// makeMacMenu builds the macOS menu. The role constructors read the application name, so the application exists first.
 func makeMacMenu(t *testing.T) *application.Menu {
+	// The role constructors read the application name, so the application exists first.
 	t.Helper()
 	application.New(application.Options{Name: appName})
 	return makeApplicationMenu("darwin")
@@ -56,7 +56,6 @@ type menuEntry struct {
 	key  string
 }
 
-// checkEntries fails unless the menu holds exactly these items, in this order, each with its key.
 func checkEntries(t *testing.T, menuName string, menu *application.Menu, want []menuEntry) {
 	t.Helper()
 	items := listItems(menu)
@@ -125,7 +124,7 @@ func TestApplicationMenu_OnMacOSHasNoBrowserOrWindowItems(t *testing.T) {
 		"PasteAndMatchStyle": application.PasteAndMatchStyle,
 		"Speech":             application.SpeechMenu,
 		"WindowMenu":         application.WindowMenu,
-		"Minimise":           application.Minimise,
+		"Minimize":           application.Minimise,
 		"Zoom":               application.Zoom,
 		"BringAllToFront":    application.BringAllToFront,
 		"FileMenu":           application.FileMenu,
@@ -152,7 +151,7 @@ func TestApplicationMenu_OnMacOSHasNoBrowserOrWindowItems(t *testing.T) {
 	}
 }
 
-func TestApplicationMenu_OnMacOSTakesOnlyTheSystemKeys(t *testing.T) {
+func TestApplicationMenu_OnMacOSHasOnlyTheSystemKeys(t *testing.T) {
 	var want []string
 	for _, accelerator := range []string{
 		"CmdOrCtrl+q",
