@@ -45,12 +45,12 @@ func TestDrivenRule_FindsTheUseCaseRunByADrivenAdapter(t *testing.T) {
 	}
 	got := load.FormatFindings(listViolations(adapters, pkgs, "fixture"))
 	want := []string{
-		"typed.go fixture/usecase/configure.Count",
-		"typed.go fixture/usecase/configure.Execute",
-		"wire.go Each",
-		"wire.go rows.Refresh",
-		"wire.go rows.Refresh",
-		"wire.go rows.Refresh",
+		"typed.go:13 fixture/usecase/configure.Execute",
+		"typed.go:15 fixture/usecase/configure.Count",
+		"wire.go:13 rows.Refresh",
+		"wire.go:14 rows.Refresh",
+		"wire.go:16 rows.Refresh",
+		"wire.go:17 Each",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the rule rejects %v, want %v", got, want)
