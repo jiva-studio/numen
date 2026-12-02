@@ -18,7 +18,6 @@ func (r WriteReporter) report(v domain.VaultID, outcomes ...error) {
 	}
 }
 
-// ReportedMove is Move that reports each file it moved.
 type ReportedMove struct {
 	move   Move
 	report WriteReporter
@@ -36,7 +35,6 @@ func (u ReportedMove) Execute(ctx context.Context, v domain.Vault, from, to stri
 	return res, err
 }
 
-// ReportedRename is Rename that reports each rename that reached a file.
 type ReportedRename struct {
 	rename Rename
 	report WriteReporter
@@ -56,7 +54,7 @@ func (u ReportedRename) Execute(ctx context.Context, v domain.Vault, path, title
 	return res, err
 }
 
-// ReportedRemoveNote is RemoveNote that reports each note it removed and answers a folder with a detail error.
+// ReportedRemoveNote answers a folder with an error that names the path and wraps ErrFolder.
 type ReportedRemoveNote struct {
 	remove RemoveNote
 	report WriteReporter
