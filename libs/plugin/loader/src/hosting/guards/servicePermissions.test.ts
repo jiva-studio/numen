@@ -208,6 +208,16 @@ describe('the services of a plugin context', () => {
     expect(needs('ui.drops.drop')).toStrictEqual(['vault:write'])
   })
 
+  it('read a whole text file with vault:read and write one, and the prose of a note, with vault:write', () => {
+    const needs = (path: string) =>
+      MEMBERS.find((one) => label(one.path) === path)?.rule.permissions
+
+    expect(needs('vault.files.readText')).toStrictEqual(['vault:read'])
+    expect(needs('vault.files.writeText')).toStrictEqual(['vault:write'])
+    expect(needs('vault.notes.writeBody')).toStrictEqual(['vault:write'])
+    expect(Object.keys(SERVICE_RULES.vault.notes)).not.toContain('write')
+  })
+
   it('leave out a member of a service the table does not list', () => {
     const notes = { read: vi.fn(), purge: vi.fn() }
     const host = createHost(createFakes(), {

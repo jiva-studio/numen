@@ -258,7 +258,7 @@ describe('the notes of the vault a plugin is handed', () => {
 
     expect(await notes.read('Root.md')).toStrictEqual({ body: 'Prose.' })
     const observed = { body: 'Prose.', at: 'first' }
-    expect(await notes.write('Root.md', 'More prose.', observed)).toBe('next')
+    expect(await notes.writeBody('Root.md', 'More prose.', observed)).toBe('next')
 
     expect(pluginNotes.readNote).toHaveBeenCalledWith('Root.md')
     expect(pluginNotes.write).toHaveBeenCalledWith('Root.md', 'More prose.', observed)

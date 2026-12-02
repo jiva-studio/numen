@@ -103,6 +103,28 @@ describe('a path opened', () => {
     expect(startTabKind).not.toHaveBeenCalled()
   })
 
+  it('opens a plain text file and a markdown file that is no note in the text reader, and a note in its note tab', async () => {
+    const one = vault({
+      'lists/todo.txt': OTHER,
+      'exports/readme.md': { isNote: false, type: 'note' },
+      'Entropy.md': note('note'),
+    })
+    const tabOpeners = createFileOpeners(one.core)
+    const activeEditors = editors(tabOpeners)
+    for (const extension of ['txt', 'md'])
+      tabOpeners.registerExtensionReader(extension, (path) => activeEditors.push(`text ${path}`))
+
+    await tabOpeners.openFile('lists/todo.txt', 'todo')
+    await tabOpeners.openFile('exports/readme.md', 'readme')
+    await tabOpeners.openFile('Entropy.md', 'Entropy')
+
+    expect(activeEditors).toStrictEqual([
+      'text lists/todo.txt',
+      'text exports/readme.md',
+      'note Entropy.md Entropy current —',
+    ])
+  })
+
   it('opens a file that is no note in the reader of its extension, at no place', async () => {
     const one = vault({ 'Physics.bin': OTHER })
     const tabOpeners = createFileOpeners(one.core)

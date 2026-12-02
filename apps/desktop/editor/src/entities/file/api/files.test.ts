@@ -13,6 +13,8 @@ const request = {
   moveFile: vi.fn(),
   createFolder: vi.fn(),
   listFileKinds: vi.fn(),
+  readTextFile: vi.fn(),
+  writeTextFile: vi.fn(),
 }
 
 const createApi = () => createFileApi(createHandledClients(request).files)
@@ -146,5 +148,97 @@ describe('a file not on this device', () => {
 
     expect(absent).toMatchObject({ isAbsent: true, provider: 'p' })
     expect(here).not.toHaveProperty('isAbsent')
+  })
+})
+
+const readStat = { path: 'lists/todo.txt', size: 13n, mtime: 1700000000000000000n, hash: 'h1', version: 4n }
+const readAt = '13:4:h1 1700000000000000000 lists/todo.txt'
+
+describe('a text file read whole', () => {
+  it('is its text as it is on disk, with the fingerprint of the file it came from', async () => {
+    const api = createApi()
+    request.readTextFile.mockResolvedValue({ text: 'Milk\r\nBread\r\n', fileStat: readStat })
+
+    expect(await api.readTextFile('lists/todo.txt')).toStrictEqual({
+      ok: true,
+      value: { text: 'Milk\r\nBread\r\n', at: readAt },
+    })
+    expect(request.readTextFile.mock.calls.at(-1)?.[0]).toMatchObject({ path: 'lists/todo.txt' })
+  })
+
+  it('is refused with the reason it could not be read', async () => {
+    const api = createApi()
+
+    request.readTextFile.mockResolvedValue({ error: NOTE_ERROR_CODE.NOT_FOUND })
+    expect(await api.readTextFile('lists/gone.txt')).toStrictEqual({ ok: false, error: 'notFound' })
+    request.readTextFile.mockResolvedValue({ error: NOTE_ERROR_CODE.NOT_TEXT })
+    expect(await api.readTextFile('photo.txt')).toStrictEqual({ ok: false, error: 'notText' })
+    request.readTextFile.mockResolvedValue({ error: NOTE_ERROR_CODE.TOO_LARGE })
+    expect(await api.readTextFile('server.log.txt')).toStrictEqual({ ok: false, error: 'tooLarge' })
+  })
+})
+
+describe('a text file written whole', () => {
+  it('is written over the file of the fingerprint it was read with, and answers the fingerprint of the file written', async () => {
+    const api = createApi()
+    request.writeTextFile.mockResolvedValue({
+      fileStat: { path: 'lists/todo.txt', size: 19n, mtime: 1700000000000000001n, hash: 'h2', version: 5n },
+    })
+
+    expect(await api.writeTextFile('lists/todo.txt', 'Milk\r\nBread\r\nEggs\r\n', readAt)).toStrictEqual({
+      ok: true,
+      value: '19:5:h2 1700000000000000001 lists/todo.txt',
+    })
+    expect(request.writeTextFile.mock.calls.at(-1)?.[0]).toMatchObject({
+      path: 'lists/todo.txt',
+      text: 'Milk\r\nBread\r\nEggs\r\n',
+      baseline: readStat,
+    })
+  })
+
+  it('carries no baseline where there is no fingerprint', async () => {
+    const api = createApi()
+    request.writeTextFile.mockResolvedValue({
+      fileStat: { path: 'lists/todo.txt', size: 5n, mtime: 1n, hash: 'h3', version: 6n },
+    })
+
+    expect(await api.writeTextFile('lists/todo.txt', 'Milk\n', null)).toStrictEqual({
+      ok: true,
+      value: '5:6:h3 1 lists/todo.txt',
+    })
+    expect(request.writeTextFile.mock.calls.at(-1)?.[0].baseline).toBeUndefined()
+  })
+
+  it('is refused as changed where the file is not the one of the fingerprint', async () => {
+    const api = createApi()
+    request.writeTextFile.mockResolvedValue({ error: NOTE_ERROR_CODE.CONFLICT })
+
+    expect(await api.writeTextFile('lists/todo.txt', 'Milk\n', readAt)).toStrictEqual({
+      ok: false,
+      error: 'changed',
+    })
+  })
+
+  it('is refused with the reason the vault gives', async () => {
+    const api = createApi()
+    request.writeTextFile.mockResolvedValue({ error: NOTE_ERROR_CODE.READ_ONLY })
+
+    expect(await api.writeTextFile('lists/todo.txt', 'Milk\n', readAt)).toStrictEqual({
+      ok: false,
+      error: 'readOnly',
+    })
+  })
+
+  it('is written where the index did not follow it', async () => {
+    const api = createApi()
+    request.writeTextFile.mockResolvedValue({
+      isIndexOutdated: true,
+      fileStat: { path: 'lists/todo.txt', size: 5n, mtime: 1n, hash: 'h3', version: 6n },
+    })
+
+    expect(await api.writeTextFile('lists/todo.txt', 'Milk\n', readAt)).toStrictEqual({
+      ok: true,
+      value: '5:6:h3 1 lists/todo.txt',
+    })
   })
 })
