@@ -17,6 +17,24 @@
   },
   "checks": [
     {
+      "name": "go/adapter-builds-no-use-case",
+      "paths": [
+        "**/*.go",
+        "**/go.mod",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "plugin",
+        "slow"
+      ],
+      "selftest": "structure/go/adapter-builds-no-use-case/check_test.go",
+      "runner": "go",
+      "target": "adapter-builds-no-use-case"
+    },
+    {
       "name": "go/adapter-role",
       "paths": [
         "libs/core/kernel/**",
