@@ -33,7 +33,6 @@ func getServerPort(t *testing.T, rawURL string) string {
 	return port
 }
 
-// serveHost serves PluginToolService over h on a loopback port and returns the port.
 func serveHost(t *testing.T, h toolstest.ServiceHandler) string {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -66,8 +65,6 @@ func (h *unansweringHost) ListTools(ctx context.Context, header http.Header) (to
 	}
 }
 
-// listToolNames connects an MCP client to the listener of the served plugin and returns the names of the
-// tools it is offered.
 func listToolNames(t *testing.T, stdout *lockedBuffer) []string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -141,7 +138,7 @@ func TestAClientIsOfferedTheToolsOfTheHostThatConfigureNames(t *testing.T) {
 	}
 }
 
-func TestConfigureWithoutAHostTakesTheHostOfTheEnvironment(t *testing.T) {
+func TestConfigureWithoutAHostUsesTheHostOfTheEnvironment(t *testing.T) {
 	host := &standInHost{}
 	hostPort := serveHost(t, host)
 	s, stdout := serveMounted(t)

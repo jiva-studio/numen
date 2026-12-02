@@ -206,7 +206,7 @@ func TestARefusedConfigureIsTheConfigureItemUntilAConfigureIsTaken(t *testing.T)
 	}
 }
 
-func TestAConfigureThePluginDoesNotAnswerInTimeSaysItDidNotTakeItsSettingsWithinThreeSeconds(t *testing.T) {
+func TestSlowConfigureFailsWithTheThreeSecondTimeoutText(t *testing.T) {
 	host, _ := newConfiguredHost(t)
 
 	err := updateSetting(t.Context(), host, configuredPluginID, "model", slowModel)

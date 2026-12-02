@@ -45,7 +45,6 @@ func serveMounted(t *testing.T) (*server.Server, *lockedBuffer) {
 	return serveMountedWithHost(t, "")
 }
 
-// serveMountedWithHost serves the mounted plugin with NUMEN_HOST_PORT set to hostPort in its environment.
 func serveMountedWithHost(t *testing.T, hostPort string) (*server.Server, *lockedBuffer) {
 	t.Helper()
 	t.Setenv("NUMEN_HOST_PORT", hostPort)

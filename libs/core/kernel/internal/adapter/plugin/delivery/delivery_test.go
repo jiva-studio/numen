@@ -20,7 +20,7 @@ func TestOnlyAnEndedContextOrATimeoutIsAFailureOfTheCaller(t *testing.T) {
 	}
 }
 
-func TestATimedOutConfigureSaysItDidNotTakeItsSettingsWithinTheTimeout(t *testing.T) {
+func TestDeadlineExceededConfigureTextUsesConfigureTimeout(t *testing.T) {
 	got := getConfigureFailureText(connect.NewError(connect.CodeDeadlineExceeded, errors.New("context deadline exceeded")))
 
 	if got != "Did not take its settings within 3 seconds" {
