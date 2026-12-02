@@ -20,6 +20,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/jiva-studio/numen/ci.yml?branch=main&label=CI)](https://github.com/jiva-studio/numen/actions/workflows/ci.yml)
 [![Acceptance](https://img.shields.io/endpoint?url=https://jiva-studio.github.io/numen/acceptance/badge.json)](https://jiva-studio.github.io/numen/acceptance/)
 [![Scorecard](https://img.shields.io/ossf-scorecard/github.com/jiva-studio/numen?label=Scorecard)](https://securityscorecards.dev/viewer/?uri=github.com/jiva-studio/numen)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15543/badge)](https://www.bestpractices.dev/projects/15543)
 [![CodeQL](https://github.com/jiva-studio/numen/actions/workflows/codeql.yml/badge.svg)](https://github.com/jiva-studio/numen/actions/workflows/codeql.yml)
 
 **[Download](#download)** · [Website](https://numen.md) · [User Manual](https://docs.numen.md) · [Forum](https://forum.numen.md)
