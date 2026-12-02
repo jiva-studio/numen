@@ -10,6 +10,7 @@ import { computed } from 'vue'
 import { SettingsPage } from '@numen/plugin-manager'
 import PluginSettings from './plugins/PluginSettings.vue'
 import PluginConnectionSections from './plugins/PluginConnectionSections.vue'
+import { getAppSettingPage, type AppSettingPage } from '../lib/appSettingPage'
 import type { PluginInfo } from '@/entities/settings'
 import type { InstallationConnections, InstallationPlugin, InstallationSettings } from '../types'
 import { WORDS as words } from '../words'
@@ -19,7 +20,7 @@ const props = defineProps<{
   settings: InstallationSettings
   manager: InstallationPlugin
   connections: InstallationConnections
-  section: 'system' | 'appearance' | 'editor' | 'search'
+  section: AppSettingPage
 }>()
 
 /* --------------------------------- Events --------------------------------- */
@@ -29,21 +30,6 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const SECTION_PREFIXES = {
-  appearance: 'appearance.',
-  editor: 'editor.',
-  search: 'search.',
-} as const
-
-const getSectionOf = (key: string): 'system' | 'appearance' | 'editor' | 'search' =>
-  key.startsWith(SECTION_PREFIXES.appearance)
-    ? 'appearance'
-    : key.startsWith(SECTION_PREFIXES.editor)
-      ? 'editor'
-      : key.startsWith(SECTION_PREFIXES.search)
-        ? 'search'
-        : 'system'
-
 const TITLES = {
   system: words.systemSettings,
   appearance: words.appearanceSettings,
@@ -61,7 +47,9 @@ const owner = computed<PluginInfo>(() => ({
   capabilities: [],
   hasFrontend: false,
   hasBackend: false,
-  settings: props.settings.app.value.filter((one) => getSectionOf(one.key) === props.section),
+  settings: props.settings.app.value.filter(
+    (one) => getAppSettingPage(one.key) === props.section,
+  ),
   settingGroups: props.manager.appGroups.value,
 }))
 

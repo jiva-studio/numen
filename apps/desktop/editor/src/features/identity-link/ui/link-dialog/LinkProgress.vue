@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { ErrorState } from '@numen/ui'
 import type { LinkInfo, LinkRole } from '@/entities/identity'
 import type { Fact } from '../../lib/types'
-import type { LinkView } from '../../lib/phases'
+import { isOwnFactsView, isQrView, isStepsView, type LinkView } from '../../lib/phases'
 import { WORDS as words } from '../../words'
 import LinkFacts from './LinkFacts.vue'
 import LinkPeerView from './LinkPeerView.vue'
@@ -29,14 +29,9 @@ const ownFacts = computed<Fact[]>(() =>
       ]
     : [],
 )
-const isQrShown = computed(
-  () => props.role === 'host' && (props.view === 'qr' || props.view === 'preparing'),
-)
-const isStepsShown = computed(
-  () =>
-    props.role === 'host' && ['qr', 'preparing', 'peer', 'linking', 'linked'].includes(props.view),
-)
-const isOwnShown = computed(() => ['waiting', 'account'].includes(props.view))
+const isQrShown = computed(() => props.role === 'host' && isQrView(props.view))
+const isStepsShown = computed(() => props.role === 'host' && isStepsView(props.view))
+const isOwnShown = computed(() => isOwnFactsView(props.view))
 </script>
 
 <template>
