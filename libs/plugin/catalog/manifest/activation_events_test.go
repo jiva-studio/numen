@@ -145,7 +145,7 @@ func TestListActivationEventsLetsABareFilesEventTakeEveryType(t *testing.T) {
 }
 
 func TestAnActivationConditionOverConfigIsValid(t *testing.T) {
-	m := Manifest{ID: "a.b", Backend: Backend{Entrypoint: "bin/a"}, ActivationEvents: []ActivationEvent{
+	m := Manifest{ID: "a.b", Name: "A", Version: "2026.12.2", Backend: Backend{Entrypoint: "bin/a"}, ActivationEvents: []ActivationEvent{
 		{Event: "onFilesChanged:application/pdf", When: recognizeAutomatically},
 		{Event: ActivationEventIndexChanged, When: "config.app.language == 'en'"},
 	}}
