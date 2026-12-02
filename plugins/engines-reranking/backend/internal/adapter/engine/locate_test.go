@@ -158,3 +158,43 @@ func TestLocateDependencyErrors(t *testing.T) {
 		}
 	})
 }
+
+func TestAPinnedProfileFetchesItsRevisionByAddress(t *testing.T) {
+	t.Setenv("NUMEN_SHARED_CACHE_DIR", t.TempDir())
+	t.Setenv("HF_ENDPOINT", "")
+	const id = "onnx-community/gte-multilingual-reranker-base"
+	const revision = "0123456789abcdef0123456789abcdef01234567"
+	shipped, err := profile.GetShippedProfiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := shipped.WithUserProfiles("/data/profiles",
+		[]profile.UserFile{{Path: "gte.json", Data: []byte(`{"id":"` + id + `","revision":"` + revision + `"}`)}},
+		func(file string, err error) { t.Errorf("reported %s: %v", file, err) })
+	p, err := table.GetLocal(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offline := errors.New("offline")
+	var addresses []string
+	fetch := Fetch{
+		Dependency: func(_ context.Context, dependency string) (string, error) {
+			t.Fatalf("the shipped file %s is fetched instead of the pinned revision", dependency)
+			return "", nil
+		},
+		File: func(_ context.Context, address, _ string) (string, error) {
+			addresses = append(addresses, address)
+			return "", offline
+		},
+	}
+
+	_, err = Locate(t.Context(), p, fetch)
+
+	if !errors.Is(err, offline) {
+		t.Errorf("error = %v, want the fetch error %v", err, offline)
+	}
+	want := "https://huggingface.co/api/models/" + id + "/revision/" + revision + "?blobs=true"
+	if len(addresses) == 0 || addresses[0] != want {
+		t.Errorf("fetched %v, want first %s", addresses, want)
+	}
+}

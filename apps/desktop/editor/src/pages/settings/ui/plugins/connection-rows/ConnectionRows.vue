@@ -42,6 +42,7 @@ const props = defineProps<{
   value: JsonValue | undefined
   connections: InstallationConnections
   isDiscovering?: boolean
+  isPending?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -130,7 +131,7 @@ function isIndexChange(rows: readonly StoredRow[]): boolean {
 </script>
 
 <template>
-  <section class="connection-rows">
+  <section class="connection-rows" :aria-busy="isPending || undefined">
     <IslandCard :title="setting.title">
       <template v-if="stored.length > 0 && (!isSingle || isAutomatic)" #aside>
         <CardActions

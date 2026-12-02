@@ -669,7 +669,7 @@ func TestPassRunSettlesPushErrors(t *testing.T) {
 			t.Fatalf("run() err = %v, want nil", err)
 		}
 		item, ok := f.health.reported[subscriptiondomain.WarningKey]
-		if !ok || item.Text != subscriptiondomain.RestrictedText {
+		if !ok || item.Text != subscriptiondomain.GetRestrictedText("abuse_review") {
 			t.Errorf("warning = %q (present %v), want the restriction text", item.Text, ok)
 		}
 	})

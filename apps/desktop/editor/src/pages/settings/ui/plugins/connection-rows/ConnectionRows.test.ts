@@ -121,6 +121,7 @@ interface Options {
   readonly create?: InstallationConnections['edits']['create']
   readonly discover?: boolean
   readonly isDiscovering?: boolean
+  readonly isPending?: boolean
 }
 
 const mountRows = (options: Options = {}) => {
@@ -144,6 +145,7 @@ const mountRows = (options: Options = {}) => {
       value: options.value ?? [],
       connections: installation.connections,
       ...(options.isDiscovering === undefined ? {} : { isDiscovering: options.isDiscovering }),
+      ...(options.isPending === undefined ? {} : { isPending: options.isPending }),
     },
   })
   return { wrapper, installation, listRowOptions }
@@ -155,7 +157,8 @@ const changes = (wrapper: VueWrapper): unknown[] =>
 const problemOf = (label: string): string =>
   getRoot().querySelector(`button[aria-label="${label}"]`)?.getAttribute('aria-description') ?? ''
 
-const grips = (): HTMLElement[] => Array.from(getRoot().querySelectorAll<HTMLElement>('[data-grip]'))
+const grips = (): HTMLElement[] =>
+  Array.from(getRoot().querySelectorAll<HTMLElement>('[data-grip]'))
 
 const press = (element: HTMLElement, key: string): void => {
   element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
@@ -473,7 +476,9 @@ describe('the rows of a setting of connections', () => {
     expect(changes(wrapper)).toStrictEqual([
       [stored(HOME.id, 'beta'), stored(WORK.id, 'alpha'), stored(WORK.id, 'beta')],
     ])
-    expect(getRoot().querySelector('[role="status"]')?.textContent).toBe('Dropped at position 2 of 3.')
+    expect(getRoot().querySelector('[role="status"]')?.textContent).toBe(
+      'Dropped at position 2 of 3.',
+    )
     dispose(wrapper)
   })
 
@@ -721,6 +726,15 @@ describe('the rows of embeddings, whose change indexes the vault again', () => {
     expect(getRoot().querySelector('[role="alertdialog"]')?.textContent).toContain(
       'The vault will be indexed again through Home. This can take a while and may cost money.',
     )
+    dispose(wrapper)
+  })
+
+  it('marks the section busy while a write is pending', async () => {
+    const { wrapper } = mountRows({ isPending: true })
+    expect(wrapper.get('section.connection-rows').attributes('aria-busy')).toBe('true')
+
+    await wrapper.setProps({ isPending: false })
+    expect(wrapper.get('section.connection-rows').attributes('aria-busy')).toBeUndefined()
     dispose(wrapper)
   })
 })

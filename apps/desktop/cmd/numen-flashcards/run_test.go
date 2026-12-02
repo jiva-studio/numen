@@ -1,0 +1,134 @@
+package main
+
+import (
+	"errors"
+	"flag"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
+	"github.com/jiva-studio/numen/libs/core/kernel/container"
+)
+
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) {
+	return 0, errors.New("write failed")
+}
+
+func TestMainVersion(t *testing.T) {
+	origArgs := os.Args
+	origFlags := flag.CommandLine
+	origStdout := os.Stdout
+	t.Cleanup(func() {
+		os.Args = origArgs
+		flag.CommandLine = origFlags
+		os.Stdout = origStdout
+	})
+
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if closeErr := r.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	}()
+
+	os.Stdout = w
+	os.Args = []string{"numen-flashcards", "-version"}
+	flag.CommandLine = flag.NewFlagSet("numen-flashcards", flag.ContinueOnError)
+
+	main()
+
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	out, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(out), "numen-flashcards ") {
+		t.Errorf("stdout = %q, want prefix %q", string(out), "numen-flashcards ")
+	}
+}
+
+func TestMakeServices_IgnoresWriteFailure(t *testing.T) {
+	services := makeServices(failingWriter{})
+	services.Resources.ErrorHandler(errors.New("ignored"))
+}
+
+func TestNotifyUser(t *testing.T) {
+	origStderr := os.Stderr
+	t.Cleanup(func() {
+		os.Stderr = origStderr
+	})
+
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if closeErr := r.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	}()
+
+	os.Stderr = w
+	notifyUser("plugin ready")
+
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	out, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(out), "plugin ready\n"; got != want {
+		t.Errorf("stderr = %q, want %q", got, want)
+	}
+}
+
+func TestRun_InvalidSettings(t *testing.T) {
+	dir := t.TempDir()
+	badSettings := filepath.Join(dir, "numen.json")
+	if err := os.WriteFile(badSettings, []byte("{bad"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := container.Config{
+		Paths: container.Paths{
+			IndexPath:    filepath.Join(dir, "index.db"),
+			RegistryPath: filepath.Join(dir, "vaults.json"),
+			SettingsPath: badSettings,
+		},
+	}
+	services := makeServices(io.Discard)
+	if err := run(cfg, services, debugOptions{}); err == nil {
+		t.Fatal("run() with invalid settings = nil, want error")
+	}
+}
+
+func TestRun_OpenShellFailure(t *testing.T) {
+	dir := t.TempDir()
+	cfg := container.Config{
+		Paths: container.Paths{
+			IndexPath:    dir,
+			RegistryPath: filepath.Join(dir, "vaults.json"),
+			SettingsPath: filepath.Join(dir, "numen.json"),
+		},
+	}
+	execution, preferences, endpoints := container.PreparePluginHost(nil, nil, nil, false)
+	services := platform.Installation{
+		Execution:   execution,
+		Preferences: preferences,
+		Endpoints:   endpoints,
+		Resources:   container.NewResources(),
+	}
+	if err := run(cfg, services, debugOptions{}); err == nil {
+		t.Fatal("run() with directory as index path = nil, want error")
+	}
+}

@@ -150,6 +150,7 @@ export class ConnectionsDriver {
       }
     }
     while ((await this.rows.getRows(block).count()) > wanted.length) await this.rows.removeLast(block)
+    await this.rows.waitUntilSaved(block)
   }
 
   /** The setting has the rows of the table, in its order, and no other. */

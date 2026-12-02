@@ -26,4 +26,12 @@ func TestMockRecognizerReturnsTextInsidePage(t *testing.T) {
 	if _, err := (MockRecognizer{}).Recognize(ctx, page); !errors.Is(err, context.Canceled) {
 		t.Errorf("canceled MockRecognizer returned %v, want context.Canceled", err)
 	}
+
+	model := MockRecognizer{}.GetRecognitionModel()
+	if model.Layout != "mock" || model.Recognizer != "mock" || model.DPI != 72 || model.From != "mock" {
+		t.Errorf("GetRecognitionModel() = %+v", model)
+	}
+	if err := (MockRecognizer{}).Close(); err != nil {
+		t.Errorf("Close() = %v, want nil", err)
+	}
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -55,6 +56,7 @@ func TestTimeSelectorEncodeRejectsNaN(t *testing.T) {
 
 type hookStore struct {
 	*hosttest.Store
+	mu        sync.Mutex
 	withVault domain.VaultID
 	readErr   func(name string) error
 	writeErr  func(name string) error
@@ -63,6 +65,18 @@ type hookStore struct {
 	listErr   func(call int) error
 	renameErr error
 	listCalls int
+}
+
+func (s *hookStore) setWithVault(id domain.VaultID) {
+	s.mu.Lock()
+	s.withVault = id
+	s.mu.Unlock()
+}
+
+func (s *hookStore) getWithVault() domain.VaultID {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.withVault
 }
 
 func (s *hookStore) Read(ctx context.Context, name string) ([]byte, error) {
@@ -102,9 +116,12 @@ func (s *hookStore) Delete(ctx context.Context, name string) error {
 }
 
 func (s *hookStore) List(ctx context.Context) ([]host.StoreFile, error) {
+	s.mu.Lock()
 	s.listCalls++
+	calls := s.listCalls
+	s.mu.Unlock()
 	if s.listErr != nil {
-		if err := s.listErr(s.listCalls); err != nil {
+		if err := s.listErr(calls); err != nil {
 			return nil, err
 		}
 	}
@@ -121,8 +138,21 @@ func (s *hookStore) Rename(ctx context.Context, from, to string) error {
 type hookTexts struct {
 	Texts
 	fake      *hosttest.Texts
+	mu        sync.Mutex
 	withVault domain.VaultID
 	putErr    error
+}
+
+func (x *hookTexts) setWithVault(id domain.VaultID) {
+	x.mu.Lock()
+	x.withVault = id
+	x.mu.Unlock()
+}
+
+func (x *hookTexts) getWithVault() domain.VaultID {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return x.withVault
 }
 
 func (x *hookTexts) PutVersion(ctx context.Context, req host.TextPut) (domain.TextVersion, error) {
@@ -180,8 +210,11 @@ func (v *hookVault) ListPathsOfType(ctx context.Context, noteType domain.NoteTyp
 
 type hookQueue struct {
 	host.Queue
+	mu         sync.Mutex
 	enqueueErr error
 	releaseErr error
+	reportErr  error
+	finishErr  error
 	tasks      []host.Task
 	finishCtx  context.Context
 }
@@ -207,12 +240,24 @@ func (q *hookQueue) EnqueueWork(ctx context.Context, work host.Work) (host.Turn,
 }
 
 func (q *hookQueue) ReportTask(ctx context.Context, task host.Task) error {
+	q.mu.Lock()
 	q.tasks = append(q.tasks, task)
+	reportErr := q.reportErr
+	q.mu.Unlock()
+	if reportErr != nil {
+		return reportErr
+	}
 	return q.Queue.ReportTask(ctx, task)
 }
 
 func (q *hookQueue) FinishTask(ctx context.Context, id string) error {
+	q.mu.Lock()
 	q.finishCtx = ctx
+	finishErr := q.finishErr
+	q.mu.Unlock()
+	if finishErr != nil {
+		return finishErr
+	}
 	return q.Queue.FinishTask(ctx, id)
 }
 
@@ -434,10 +479,10 @@ func createTestLinks() (l *Links, v *hosttest.Vault, hv *hookVault, hs *hookStor
 		other := v.With(id)
 		return Vault{Files: other, Writer: other}
 	}, Store: func(id domain.VaultID) Folder {
-		hs.withVault = id
+		hs.setWithVault(id)
 		return Folder{Files: hs, Writer: hs}
 	}, GetTexts: func(id domain.VaultID) Texts {
-		ht.withVault = id
+		ht.setWithVault(id)
 		return ht
 	}, Queue: hq, Clock: newFakeClock(time.Unix(1_700_000_000, 0)), Entropy: random.Entropy{}},
 		func() ports.Fetcher { return sf },
@@ -450,23 +495,23 @@ func TestLinksCloseReadAndStoreScoping(t *testing.T) {
 	l, v, hv, hs, ht, _, sf, _ := createTestLinks()
 
 	// Scoping with empty vs non-empty Vault.
-	hs.withVault = "dirty"
+	hs.setWithVault("dirty")
 	_ = l.getStore(Link{Vault: ""})
-	if hs.withVault != "" {
-		t.Errorf("getStore(empty) asked for the folder of %q", hs.withVault)
+	if got := hs.getWithVault(); got != "" {
+		t.Errorf("getStore(empty) asked for the folder of %q", got)
 	}
 	_ = l.getStore(Link{Vault: "v-1"})
-	if hs.withVault != "v-1" {
-		t.Errorf("getStore(v-1) withVault = %q", hs.withVault)
+	if got := hs.getWithVault(); got != "v-1" {
+		t.Errorf("getStore(v-1) withVault = %q", got)
 	}
-	ht.withVault = "dirty"
+	ht.setWithVault("dirty")
 	_ = l.getTexts(Link{Vault: ""})
-	if ht.withVault != "" {
-		t.Errorf("getTexts(empty) asked for the texts of %q", ht.withVault)
+	if got := ht.getWithVault(); got != "" {
+		t.Errorf("getTexts(empty) asked for the texts of %q", got)
 	}
 	_ = l.getTexts(Link{Vault: "v-1"})
-	if ht.withVault != "v-1" {
-		t.Errorf("getTexts(v-1) withVault = %q", ht.withVault)
+	if got := ht.getWithVault(); got != "v-1" {
+		t.Errorf("getTexts(v-1) withVault = %q", got)
 	}
 
 	// Read edge cases.

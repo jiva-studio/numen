@@ -26,3 +26,31 @@ func TestHasTokenBytesSingleCharacter(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeSpaces(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"   \t\n  ", ""},
+		{"hello   world\t\nagain", "hello world again"},
+	}
+	for _, tc := range cases {
+		if got := words.NormalizeSpaces(tc.in); got != tc.want {
+			t.Errorf("NormalizeSpaces(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestHasToken(t *testing.T) {
+	if !words.HasToken("nav  TOC  other", "toc") {
+		t.Errorf("HasToken expected true for case-insensitive match")
+	}
+	if words.HasToken("nav other", "toc") {
+		t.Errorf("HasToken expected false when token absent")
+	}
+	if words.HasToken("   ", "toc") {
+		t.Errorf("HasToken expected false on whitespace-only input")
+	}
+}

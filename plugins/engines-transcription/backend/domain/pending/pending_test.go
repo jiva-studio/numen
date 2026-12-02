@@ -28,3 +28,10 @@ func TestParseRefusesContentOfAnotherVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestParseReturnsEmptyMapWhenFilesFieldIsNull(t *testing.T) {
+	got, ok := pending.Parse([]byte(`{"version":1}`))
+	if !ok || got == nil || len(got) != 0 {
+		t.Errorf("Parse({version:1}) = %v, %v; want empty non-nil map, true", got, ok)
+	}
+}
