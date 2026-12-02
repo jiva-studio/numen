@@ -30,7 +30,7 @@ func (p *pair) syncFolderComputer(t *testing.T) {
 	sync(t, p.a, source)
 }
 
-func TestSyncVault_ARemovalOfAFileThatIsAFolderHereLeavesTheFolderAndSyncsTheRest(t *testing.T) {
+func TestSyncVault_ARemovalOfAFileThatIsAFolderHereKeepsTheFolderAndSyncsTheRest(t *testing.T) {
 	p := newDiskPair(t)
 	p.a.WriteNote(source, projects, projectList)
 	sync(t, p.a, source)
@@ -50,7 +50,7 @@ func TestSyncVault_ARemovalOfAFileThatIsAFolderHereLeavesTheFolderAndSyncsTheRes
 	wantNote(t, p.a, source, inFolder, "tea")
 }
 
-func TestSyncVault_ARenameOfAFileThatIsAFolderHereLeavesTheFolderAndSyncsTheRest(t *testing.T) {
+func TestSyncVault_ARenameOfAFileThatIsAFolderHereKeepsTheFolderAndSyncsTheRest(t *testing.T) {
 	p := newDiskPair(t)
 	p.a.WriteNote(source, projects, projectList)
 	sync(t, p.a, source)
@@ -68,7 +68,7 @@ func TestSyncVault_ARenameOfAFileThatIsAFolderHereLeavesTheFolderAndSyncsTheRest
 	wantNote(t, p.a, source, inFolder, "tea")
 }
 
-func TestSyncVault_AFolderMoveWithAFileThatIsAFolderHereLeavesTheFolderAndSyncsTheRest(t *testing.T) {
+func TestSyncVault_AFolderMoveWithAFileThatIsAFolderHereKeepsTheFolderAndSyncsTheRest(t *testing.T) {
 	p := newDiskPair(t)
 	p.a.WriteNote(source, "Work/Projects", projectList)
 	p.a.WriteNote(source, "Work/Notes.md", "notes")

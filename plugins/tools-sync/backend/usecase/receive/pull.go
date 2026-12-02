@@ -106,7 +106,8 @@ func (u *PullShare) prepare(ctx context.Context, id domain.VaultID, link vaultli
 	}
 	return &pullRun{
 		deps: u.deps, id: id, files: u.deps.Host.GetFiles(id), shareID: shareID, reader: chain.Root().Sign, link: link, keys: keys,
-		authors: trust.Authors{}, records: records, result: restore.PullResult{Verdict: restore.Same, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil, Unsaved: nil}, holdSeq: 0, isHeld: false,
+		authors: trust.Authors{}, records: records, holdSeq: 0, isHeld: false,
+		result: restore.PullResult{Verdict: restore.Same, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil, Unsaved: nil},
 	}, nil
 }
 
