@@ -120,14 +120,14 @@ func TestDownloaderNewOpenCanHandleAndModel(t *testing.T) {
 	}
 	web := fakeWeb{page: "<html><head><title>Article Title</title></head><body><article><p>Body text.</p></article></body></html>"}
 
-	real := Open(false, Tools{Runner: runner, Files: newFakeFiles(), Paths: fakePaths{}, Web: web}, fetch.NewDefaultConfig())
-	if !real.CanHandle("https://youtu.be/abc") || !real.CanHandle("https://example.com/post") {
+	dl := Open(false, Tools{Runner: runner, Files: newFakeFiles(), Paths: fakePaths{}, Web: web}, fetch.NewDefaultConfig())
+	if !dl.CanHandle("https://youtu.be/abc") || !dl.CanHandle("https://example.com/post") {
 		t.Fatal("real downloader should handle both video and web pages")
 	}
-	if got := real.GetDownloadModel("https://youtu.be/abc"); got.Tool != "yt-dlp" || got.Version != "2026.01.01" {
+	if got := dl.GetDownloadModel("https://youtu.be/abc"); got.Tool != "yt-dlp" || got.Version != "2026.01.01" {
 		t.Errorf("video model = %+v, want yt-dlp 2026.01.01", got)
 	}
-	if got := real.GetDownloadModel("https://example.com/post"); got.Tool != "go-readability" || got.Producer != "article" {
+	if got := dl.GetDownloadModel("https://example.com/post"); got.Tool != "go-readability" || got.Producer != "article" {
 		t.Errorf("page model = %+v, want go-readability/article", got)
 	}
 
