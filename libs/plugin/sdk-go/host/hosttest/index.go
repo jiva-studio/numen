@@ -120,27 +120,6 @@ func (v *Vault) resolve(notes map[string]domain.Note, from string, r *domain.Res
 
 func (v *Vault) vaultsHolding() []*Vault { return v.world.members }
 
-func dedupe(links []domain.ResolvedLink) []domain.ResolvedLink {
-	observed := map[string]int{}
-	var out []domain.ResolvedLink
-	for _, l := range links {
-		key := l.To
-		if key == "" {
-			key = "\x00" + l.Target.String()
-		}
-		at, recognized := observed[key]
-		if !recognized {
-			observed[key] = len(out)
-			out = append(out, l)
-			continue
-		}
-		if out[at].Role == domain.RoleRef && l.Role != domain.RoleRef {
-			out[at] = l
-		}
-	}
-	return out
-}
-
 func (v *Vault) SetIndexState(state host.IndexState) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()

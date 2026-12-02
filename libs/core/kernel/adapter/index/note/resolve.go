@@ -57,31 +57,7 @@ func (r *resolution) getLinks(ctx context.Context, from string) (_ []domain.Reso
 			return nil, err
 		}
 	}
-	return dedupe(out), nil
-}
-
-func dedupe(links []domain.ResolvedLink) []domain.ResolvedLink {
-	observed := map[string]int{}
-	var out []domain.ResolvedLink
-	for _, l := range links {
-		key := l.To
-		if key == "" {
-			// Unresolved links are equal only when written identically; their target is
-			// unknown here.
-			key = "\x00" + l.Target.String()
-		}
-		pos, recognized := observed[key]
-		if !recognized {
-			observed[key] = len(out)
-			out = append(out, l)
-			continue
-		}
-		if out[pos].Role == domain.RoleRef && l.Role != domain.RoleRef {
-			// A mention in prose gives way to the record that carries a role.
-			out[pos] = l
-		}
-	}
-	return out
+	return domain.DedupeLinks(out), nil
 }
 
 // ResolveLinks returns the note each address written in one note resolves to,

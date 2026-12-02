@@ -97,7 +97,7 @@ func (r *vaultLinkResolver) resolveAt(from string, raws []rawVaultLink) []domain
 			r.backlinksOf[link.To] = append(r.backlinksOf[link.To], link)
 		}
 	}
-	return dedupe(links)
+	return domain.DedupeLinks(links)
 }
 
 func setVaultGraph(cache *Cache, gen uint64, vaultID domain.VaultID, vault int64, graph vaultGraph) {
