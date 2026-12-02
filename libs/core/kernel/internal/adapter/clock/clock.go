@@ -37,3 +37,9 @@ func (System) Wait(ctx context.Context, d time.Duration) error {
 		return nil
 	}
 }
+
+// Schedule runs fn in its own goroutine once d has passed. The returned stop prevents the run and reports
+// whether it did.
+func (System) Schedule(d time.Duration, fn func()) func() bool {
+	return time.AfterFunc(d, fn).Stop
+}

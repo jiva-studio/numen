@@ -8,14 +8,14 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/hold"
 )
 
 type fakeLocks struct {
-	mu       sync.Mutex
-	count    int
-	maximum  int
-	released chan struct{}
+	mu      sync.Mutex
+	count   int
+	maximum int
 }
 
 func (l *fakeLocks) Lock(_ context.Context, _ domain.Vault) (func(), error) {
@@ -27,9 +27,6 @@ func (l *fakeLocks) Lock(_ context.Context, _ domain.Vault) (func(), error) {
 		l.mu.Lock()
 		l.count--
 		l.mu.Unlock()
-		if l.released != nil {
-			l.released <- struct{}{}
-		}
 	}, nil
 }
 
@@ -41,7 +38,7 @@ func (l *fakeLocks) getCount() int {
 
 func TestAHoldIsReleasedByItsID(t *testing.T) {
 	locks := &fakeLocks{}
-	hold := hold.NewLocks(locks, hold.LockHold)
+	hold := hold.NewLocks(locks, testsupport.NewClock(), hold.LockHold)
 
 	id, err := hold.Execute(t.Context(), domain.Vault{})
 	if err != nil {
@@ -58,18 +55,65 @@ func TestAHoldIsReleasedByItsID(t *testing.T) {
 }
 
 func TestAHoldThatEndedIsReleasedWithoutTheHolder(t *testing.T) {
-	locks := &fakeLocks{released: make(chan struct{}, 1)}
-	hold := hold.NewLocks(locks, 20*time.Millisecond)
+	locks := &fakeLocks{}
+	clock := testsupport.NewClock()
+	hold := hold.NewLocks(locks, clock, time.Minute)
 
 	if _, err := hold.Execute(t.Context(), domain.Vault{}); err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case <-locks.released:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the hold was not released after it ended")
+	clock.Advance(time.Minute - time.Nanosecond)
+	if locks.getCount() != 1 {
+		t.Fatalf("count %d locks before the hold ended, want 1", locks.getCount())
 	}
+	clock.Advance(time.Nanosecond)
 	if locks.getCount() != 0 {
 		t.Errorf("count %d locks after the hold ended, want 0", locks.getCount())
+	}
+}
+
+func TestAHoldReleasedBeforeItsEndIsReleasedOnce(t *testing.T) {
+	locks := &fakeLocks{}
+	clock := testsupport.NewClock()
+	hold := hold.NewLocks(locks, clock, time.Minute)
+
+	id, err := hold.Execute(t.Context(), domain.Vault{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hold.Release(id)
+	next, err := hold.Execute(t.Context(), domain.Vault{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock.Advance(time.Minute)
+
+	if locks.getCount() != 0 {
+		t.Errorf("count %d locks after both holds ended, want 0", locks.getCount())
+	}
+	hold.Release(next)
+	if locks.getCount() != 0 {
+		t.Errorf("count %d locks after a release of a hold that ended, want 0", locks.getCount())
+	}
+}
+
+func TestAHoldKeepsTheLockOfALaterHoldWhenItsOwnTimerWasStopped(t *testing.T) {
+	locks := &fakeLocks{}
+	clock := testsupport.NewClock()
+	hold := hold.NewLocks(locks, clock, time.Minute)
+
+	id, err := hold.Execute(t.Context(), domain.Vault{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hold.Release(id)
+	clock.Advance(30 * time.Second)
+	if _, err := hold.Execute(t.Context(), domain.Vault{}); err != nil {
+		t.Fatal(err)
+	}
+	clock.Advance(30 * time.Second)
+
+	if locks.getCount() != 1 {
+		t.Errorf("count %d locks, want the later hold kept", locks.getCount())
 	}
 }
