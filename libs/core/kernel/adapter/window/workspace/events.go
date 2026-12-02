@@ -1,6 +1,8 @@
 package workspace
 
 import (
+	"time"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/broadcast"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/tablinks"
 )
@@ -19,6 +21,8 @@ func NewLinkEvents() *broadcast.Broadcaster[tablinks.Event] {
 		Capacity: maxPendingEvents,
 	}
 }
+
+func ScheduleAfter(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }
 
 func getEventTopic(e tablinks.Event) string {
 	switch {

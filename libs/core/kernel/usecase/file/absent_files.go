@@ -284,7 +284,6 @@ func NewFillFromStore(stores StoreOpeners, newFill func(store StoreFiles) *FillF
 	return &FillFromStore{stores: stores, newFill: newFill}
 }
 
-// Execute opens the store of the plugin in the vault and fills the path as FillFile does.
 func (u *FillFromStore) Execute(ctx context.Context, v domain.Vault, pluginID, path, storeName string) error {
 	opener, err := u.stores(v, pluginID)
 	if err != nil {

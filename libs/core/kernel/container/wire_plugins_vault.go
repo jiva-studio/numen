@@ -103,7 +103,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultParts,
 			Remove:       note.NewRemoveChecked(note.NewRemoveFile(&useCases.Place.Remove, nil), vaultDeps.Readers),
 			Place:        file.NewPlaceStaged(stat, scan, vaultDeps.Writers),
 			StoreReaders: storeReaders, StoreWriters: storeWriters,
-			Absent: hostvault.NewAbsent(file.NewAbsent(vaultDeps.Readers, vaultDeps.AbsentFiles, vaultDeps.Writers, index, hooks.ReportListed, openStoreFiles(storeReaders))),
+			Absent: hostvault.NewAbsent(file.NewAbsent(vaultDeps.Readers, vaultDeps.AbsentFiles, vaultDeps.Writers, index, hooks.ReportListed, hostvault.OpenStoreFiles(storeReaders))),
 		},
 		getPluginLookups(db),
 		newArranger(useCases, db, hooks.Notes, current, hooks.WriteWake),
@@ -178,14 +178,4 @@ func getProblemChecks(u *vault.GetProblems) func(ctx context.Context, v domain.V
 func getPluginDir(resolver pluginResolver, id string) (string, bool) {
 	p, ok := resolver.GetPlugin(id)
 	return p.Dir, ok
-}
-
-func openStoreFiles(readers func(v domain.Vault, pluginID string) (pluginvault.StoreReader, error)) file.StoreOpeners {
-	return func(v domain.Vault, pluginID string) (file.StoreOpener, error) {
-		store, err := readers(v, pluginID)
-		if err != nil {
-			return nil, err
-		}
-		return store, nil
-	}
 }

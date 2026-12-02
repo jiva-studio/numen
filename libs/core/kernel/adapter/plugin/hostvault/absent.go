@@ -3,6 +3,8 @@ package hostvault
 import (
 	"context"
 
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
@@ -72,4 +74,15 @@ func NewAbsent(cases *file.Absent) *Absent {
 		return nil
 	}
 	return &Absent{Absent: *cases}
+}
+
+// OpenStoreFiles opens the store of a plugin in a vault for the fill of an absent file.
+func OpenStoreFiles(readers func(v domain.Vault, pluginID string) (vault.StoreReader, error)) file.StoreOpeners {
+	return func(v domain.Vault, pluginID string) (file.StoreOpener, error) {
+		store, err := readers(v, pluginID)
+		if err != nil {
+			return nil, err
+		}
+		return store, nil
+	}
 }

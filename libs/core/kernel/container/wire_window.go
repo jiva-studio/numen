@@ -242,9 +242,7 @@ func newWindowNotes(vaultDeps vaultParts, db *vaultIndex, state *editor.Session,
 
 func newTabKinds(exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, db *vaultIndex) tabKinds {
 	files := file.NewGetFileKinds(vaultDeps.Readers, db.NoteQueries())
-	choice := plugin.NewTabKindChoice(
-		exec.Runtime.Manifests.ListTabKinds, exec.Watch.ContentTypeTable.GetContentType, getWhenConfig(settingsDeps, exec.Runtime.Listing).GetWhenConfig,
-	)
+	choice := plugin.NewTabKindChoice(exec.Runtime.Manifests.ListTabKinds, exec.Watch.ContentTypeTable.GetContentType, getWhenConfig(settingsDeps, exec.Runtime.Listing).GetWhenConfig)
 	return tabKinds{files: files, choice: choice, list: indexnote.NewTabKinds(db.NoteQueries(), choice)}
 }
 
@@ -260,9 +258,7 @@ func mountServices(w *windowRoutes, install pluginInstall, exec *PluginExecution
 	w.Installation.Mount(editor.NewRoute(windowlicense.NewRoute(licenseHandler, w.page.Gate.CountQuestions())))
 	mountText(w, vaultDeps)
 	mountPlugin(w, install, exec, settingsDeps, vaultDeps)
-	healthHandler := windowhealth.NewHandler(
-		exec.Health, pluginhealth.NewReport(exec.Health, exec.Runtime.Resolver), pluginhealth.NewClear(exec.Health),
-	)
+	healthHandler := windowhealth.NewHandler(exec.Health, pluginhealth.NewReport(exec.Health, exec.Runtime.Resolver), pluginhealth.NewClear(exec.Health))
 	w.Installation.Mount(editor.NewRoute(windowhealth.NewRoute(healthHandler, w.page.Gate.CountQuestions())))
 	mountCatalog(w, install, exec, settingsDeps)
 }

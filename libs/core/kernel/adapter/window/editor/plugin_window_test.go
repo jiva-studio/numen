@@ -52,7 +52,7 @@ func (m memoryTabs) WriteOpenTabs(_ context.Context, v domain.Vault, open window
 
 func newWorkspace(t *testing.T, state *testWindow) *workspace.Handler {
 	t.Helper()
-	links := tablinks.New(workspace.LinkGrace, func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }, workspace.NewLinkEvents())
+	links := tablinks.New(workspace.LinkGrace, workspace.ScheduleAfter, workspace.NewLinkEvents())
 	store := memoryTabs{}
 	return workspace.NewHandler(state, state.Notices, state, vaults.NewWriteOpenTabs(store), vaults.NewReadOpenTabs(store), links)
 }
