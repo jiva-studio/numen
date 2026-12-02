@@ -10,6 +10,7 @@ on:
       - .github/actions/cache-apt/**
       - .github/actions/setup-playwright/**
       - .github/actions/setup-webkit/**
+      - .github/scripts/apt-retry.sh
       - .github/workflows/caches.yml
   workflow_dispatch:
 
