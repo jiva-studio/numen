@@ -333,6 +333,7 @@ workflows:
   - *ci_router
   - *node_lock
   - .github/**
+  - tests/server/**
 staging:
   - *ci_router
   - .github/workflows/checks.yml

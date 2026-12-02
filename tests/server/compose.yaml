@@ -1,4 +1,5 @@
-# The real sync server and what it needs, for the tests of Numen Sync. The two images are private packages, tagged main; NUMEN_SYNC_IMAGE and NUMEN_SYNC_DEVTOOLS_IMAGE name others, such as a local build.
+# The real sync server and what it needs, for the tests of Numen Sync. The two images are private packages, tagged main; NUMEN_SYNC_IMAGE and NUMEN_SYNC_DEVTOOLS_IMAGE name others,
+# such as a local build or the pair of digests `eval "$(tests/server/stack.sh resolve)"` pins for a whole run.
 # Bring it up with `make sync_stack_up`; `make sync_stack_env` prints the settings the tests read.
 # The ports are on 127.0.0.1 only. A second stack beside this one takes other ports: stack.sh derives the four from NUMEN_SYNC_PORT_BASE (default 8787). Development keys and passwords: this stack holds no real data.
 # The real server cannot delete uploaded files: a full test run leaves about 1.8 GB in the bucket, and the Docker disk fills. After a full run recreate the stand

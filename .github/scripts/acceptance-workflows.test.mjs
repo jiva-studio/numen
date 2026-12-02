@@ -102,6 +102,16 @@ test('offline acceptance uploads its own failure results', () => {
   ])
 })
 
+test('stand pins the server images before the first stack comes up', () => {
+  const { jobs } = readWorkflow('stand')
+  const steps = jobs.stand.steps
+  const pin = steps.findIndex((step) => step.run?.includes('stack.sh resolve'))
+  const first = steps.findIndex((step) => step.run?.includes('stack.sh fresh'))
+  assert.ok(pin >= 0 && first > pin)
+  assert.match(steps[pin].run, /GITHUB_ENV/u)
+  assert.match(steps[pin].run, /GITHUB_STEP_SUMMARY/u)
+})
+
 test('stand saves the Go server diagnostics before resetting the stack', () => {
   const { jobs } = readWorkflow('stand')
   const steps = jobs.stand.steps
