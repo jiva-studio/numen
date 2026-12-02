@@ -41,7 +41,7 @@ func TestMatchMovesPairsAFileBySizeAndHash(t *testing.T) {
 	}
 }
 
-func TestMatchMovesLeavesAHashTwoFilesShareUnpaired(t *testing.T) {
+func TestMatchMovesPairsNoFileByASharedHash(t *testing.T) {
 	cases := map[string]struct{ vanished, added []source.FileKey }{
 		"two vanished": {
 			vanished: []source.FileKey{file("a.pdf", 10, "h"), file("b.pdf", 10, "h")},
@@ -59,7 +59,7 @@ func TestMatchMovesLeavesAHashTwoFilesShareUnpaired(t *testing.T) {
 	}
 }
 
-func TestMatchMovesLeavesAnIdentifierTwoNotesShareUnpaired(t *testing.T) {
+func TestMatchMovesPairsNoNoteByASharedIdentifier(t *testing.T) {
 	vanished := []source.FileKey{note("a.md", "01JCOPY", 10, "h-a"), note("b.md", "01JCOPY", 20, "h-b")}
 	added := []source.FileKey{note("c.md", "01JCOPY", 30, "h-c")}
 
@@ -68,7 +68,7 @@ func TestMatchMovesLeavesAnIdentifierTwoNotesShareUnpaired(t *testing.T) {
 	}
 }
 
-func TestMatchMovesLeavesAnEditedNoteWithoutIdentifierUnpaired(t *testing.T) {
+func TestMatchMovesPairsNoEditedNoteWithoutIdentifier(t *testing.T) {
 	vanished := []source.FileKey{note("Inbox/Draft.md", "", 40, "h-before")}
 	added := []source.FileKey{note("Notes/Draft.md", "", 52, "h-after")}
 
@@ -86,7 +86,7 @@ func TestMatchMovesPairsNoNoteWithAFileOfTheSameBytes(t *testing.T) {
 	}
 }
 
-func TestMatchMovesLeavesAFileWithoutHashUnpaired(t *testing.T) {
+func TestMatchMovesPairsNoFileWithoutHash(t *testing.T) {
 	vanished := []source.FileKey{file("a.pdf", 10, "")}
 	added := []source.FileKey{file("b.pdf", 10, "")}
 

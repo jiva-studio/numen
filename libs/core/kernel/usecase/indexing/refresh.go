@@ -326,7 +326,7 @@ func (u Refresh) followMoves(ctx context.Context, v domain.Vault, reader vaultpo
 	if len(gone) == 0 || len(present) == 0 {
 		return nil
 	}
-	added, err := u.getUnindexed(ctx, v, present)
+	added, err := u.getUnindexedFiles(ctx, v, present)
 	if err != nil || len(added) == 0 {
 		return err
 	}
@@ -361,7 +361,7 @@ func splitGonePaths(ctx context.Context, reader vaultport.VaultReader, paths []s
 	return gone, present
 }
 
-func (u Refresh) getUnindexed(ctx context.Context, v domain.Vault, present []domain.FileStat) ([]domain.FileStat, error) {
+func (u Refresh) getUnindexedFiles(ctx context.Context, v domain.Vault, present []domain.FileStat) ([]domain.FileStat, error) {
 	paths := make([]string, 0, len(present))
 	for _, ref := range present {
 		paths = append(paths, ref.Path)
