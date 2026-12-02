@@ -33,6 +33,9 @@ var (
 	ErrReadOnly = errors.New("this vault is read only")
 	// ErrNotANote is what a path gets when the file is not a note the vault holds.
 	ErrNotANote = notesedit.ErrNotANote
+	// ErrIsFolder is what a path gets when a folder is there, or a file is where a folder of the path should be.
+	// It is an ErrNotANote too.
+	ErrIsFolder = notesedit.ErrIsFolder
 	// ErrUnknownVault is what a call gets when it names a vault the installation does not know.
 	ErrUnknownVault = errors.New("the vault is not on the list")
 	// ErrNotExist is fs.ErrNotExist: a file, a note or a name that is not there.

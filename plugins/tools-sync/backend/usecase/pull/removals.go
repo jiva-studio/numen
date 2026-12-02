@@ -36,11 +36,12 @@ func (r *run) applyDeletion(ctx context.Context, stored *note.StoredRevision, re
 		return nil
 	}
 	hash, stat, isListed, err := r.readLocal(ctx, record.Path)
-	if err != nil {
+	isNotAFile := errors.Is(err, host.ErrNotANote)
+	if err != nil && !isNotAFile {
 		return err
 	}
 	switch {
-	case hash == "":
+	case hash == "" || isNotAFile:
 		r.removeRecord(record.FileID)
 		r.link.AddRetired(vaultlink.CreateRetiredFile(record.FileID, version, r.deps.Clock.Now()))
 	case hash != record.BaseHash:

@@ -229,7 +229,7 @@ func (v *Vault) StatFile(ctx context.Context, filePath string) (domain.FileStat,
 	if err != nil {
 		err = v.checkAbsent(filePath, err)
 	}
-	if err == nil && isIgnored(filePath) {
+	if (err == nil || errors.Is(err, host.ErrIsFolder)) && isIgnored(filePath) {
 		return domain.FileStat{}, host.ErrNotANote
 	}
 	if err != nil {

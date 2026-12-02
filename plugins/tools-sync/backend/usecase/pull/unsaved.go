@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -14,25 +13,18 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/unsaved"
 )
 
 const (
 	// KeyUnsaved is the prefix of the health item of files the host could not write.
-	KeyUnsaved = "unsaved-files"
+	KeyUnsaved = unsaved.Key
 
 	firstRetry = time.Minute
 	lastRetry  = 30 * time.Minute
 	// lastShift is the first doubling of firstRetry that reaches lastRetry; a longer shift can overflow.
 	lastShift = 5
 )
-
-// GetUnsavedText is what the warning of files this computer cannot write says.
-func GetUnsavedText(count int) string {
-	if count == 1 {
-		return "1 file from the sync server could not be saved on this computer"
-	}
-	return fmt.Sprintf("%d files from the sync server could not be saved on this computer", count)
-}
 
 // fileError is a refusal of the host to write one file. It stops that file only.
 type fileError struct {
@@ -120,11 +112,9 @@ func (r *run) reportUnsaved(ctx context.Context) error {
 	if len(r.unsaved) == 0 {
 		return r.deps.Health.Clear(ctx, key)
 	}
-	detail := strings.Join(r.unsaved, ", ")
-	if len(detail) > health.MaxDetailLength {
-		detail = strings.ToValidUTF8(detail[:health.MaxDetailLength], "")
-	}
-	return r.deps.Health.Report(ctx, health.Item{Key: key, Severity: health.Warning, Text: GetUnsavedText(len(r.unsaved)), Detail: detail, Action: nil})
+	return r.deps.Health.Report(ctx, health.Item{
+		Key: key, Severity: health.Warning, Text: unsaved.GetText(len(r.unsaved)), Detail: unsaved.GetDetail(r.unsaved, health.MaxDetailLength), Action: nil,
+	})
 }
 
 func refuseNotANote(path string, err error) error {

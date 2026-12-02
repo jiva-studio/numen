@@ -98,7 +98,7 @@ func (u *PullChanges) Execute(ctx context.Context, in ports.PullInput) (restore.
 	r := &run{
 		deps: u.deps, in: in, files: u.deps.Host.GetFiles(in.VaultID), moves: u.deps.Host.GetTransfers(in.VaultID), remote: remote,
 		keys: keys, link: link, records: records,
-		result:  restore.PullResult{Verdict: restore.Same, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil},
+		result:  restore.PullResult{Verdict: restore.Same, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil, Unsaved: nil},
 		holdSeq: 0, isHeld: false, next: 0,
 		listed: nil, removals: nil, removalSeq: 0, isListing: false, rolledBack: nil, jumped: nil, failures: nil, unsaved: nil, retries: u.retries,
 	}

@@ -98,6 +98,7 @@ func getHostVaultErrors() map[v1.ErrorCode]error {
 		v1.ErrorCode_ERROR_CODE_LOCKED:         ErrLockedByAnother,
 		v1.ErrorCode_ERROR_CODE_READ_ONLY:      ErrReadOnly,
 		v1.ErrorCode_ERROR_CODE_NOT_A_NOTE:     ErrNotANote,
+		v1.ErrorCode_ERROR_CODE_IS_FOLDER:      ErrIsFolder,
 		v1.ErrorCode_ERROR_CODE_INVALID_NAME:   domain.ErrInvalidName,
 		v1.ErrorCode_ERROR_CODE_NOT_TEXT:       ErrNotText,
 		v1.ErrorCode_ERROR_CODE_NOT_ATTEMPTED:  ErrNotAttempted,

@@ -251,7 +251,7 @@ func planUnknown(head Head, local map[string]string) Action {
 // PullResult is how the log of the server stands to the one this device read and the restore epoch the server sent,
 // the files written, the files whose conflict kept the other text in a copy, the files left as they were because a
 // conflict could not be settled, the number of revisions skipped because their author or their content could not be
-// verified.
+// verified, and the files of a received share this computer could not save.
 type PullResult struct {
 	Verdict    Verdict
 	EpochID    []byte
@@ -259,4 +259,5 @@ type PullResult struct {
 	Conflicts  []string
 	Unverified int
 	Resolved   []string
+	Unsaved    []string
 }
