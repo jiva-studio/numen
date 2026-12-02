@@ -20,9 +20,8 @@ type ResolveAddress struct {
 // ErrNoPluginFiles is a plugin:// address where the installation keeps no plugin stores.
 var ErrNoPluginFiles = errors.New("the installation keeps no files of plugins")
 
-// NewResolveAddress resolves the vault's files with stat and the plugins' files with open, names the
-// media type of a file with types, which may be nothing, and locates the bytes of a vault file with locateFile and of a plugin
-// file with locatePluginFile; without open a plugin:// address is ErrNoPluginFiles.
+// NewResolveAddress takes the functions that locate the bytes of a vault file and of a plugin file. Without
+// open a plugin:// address is ErrNoPluginFiles; types may be nothing.
 func NewResolveAddress(
 	stat *StatFile, open *OpenPluginFile, types MediaTyper,
 	locateFile func(v domain.Vault, stat domain.FileStat) string,

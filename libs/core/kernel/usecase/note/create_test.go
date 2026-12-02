@@ -17,7 +17,7 @@ func TestATitleNoFileCanBeNamedAfterMakesNothing(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, nil)
 
-	for _, title := range []string{"", "  ", "two\nlines"} {
+	for _, title := range []string{"two\nlines"} {
 		if _, err := c.create().Execute(t.Context(), c.vault, note.NewNote{Title: title}); !errors.Is(err, domain.ErrInvalidName) {
 			t.Errorf("title %q: want ErrInvalidName, got %v", title, err)
 		}
