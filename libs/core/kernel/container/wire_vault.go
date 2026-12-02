@@ -53,7 +53,7 @@ type vaultParts struct {
 	Readers      vaultport.VaultReaders
 	Writers      vaultwriter.VaultWriters
 	Watcher      vaultwatch.Watcher
-	Clock        timeSource
+	Clock        TimeSource
 	TextVersions *textVersions
 	SyncSetting  naming.SyncSetting
 	CutNotes     chunking.CutNotes
@@ -62,7 +62,7 @@ type vaultParts struct {
 	AbsentFiles  vaultport.AbsentFiles
 }
 
-func openVaultAccess(paths Paths, timer timeSource, locks *vaultwriter.Locks, watches *vaultwatch.Hub, texts *textVersions) vaultParts {
+func openVaultAccess(paths Paths, timer TimeSource, locks *vaultwriter.Locks, watches *vaultwatch.Hub, texts *textVersions) vaultParts {
 	options := vaultconfig.Options{ServiceDir: paths.ServiceDir}
 	return vaultParts{
 		IndexPath:    paths.IndexPath,

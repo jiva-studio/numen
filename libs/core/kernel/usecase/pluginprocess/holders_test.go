@@ -28,7 +28,7 @@ func TestTheHoldersOfAProcessAreNamedByTheirPluginOrConnection(t *testing.T) {
 			{PluginID: "org.example.unknown", Why: "search"},
 		},
 	}
-	watch := pluginprocess.NewWatchProcesses(newProcesses(atlas), newHealth(), getNames(), resolveOrchardKeeper, clock{})
+	watch := pluginprocess.NewWatchProcesses(newProcesses(atlas), newHealth(), getNames(), resolveOrchardKeeper, getClock())
 	watch.Interval = 0
 
 	got := receive(t, watch.Execute(t.Context()))

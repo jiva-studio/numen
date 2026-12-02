@@ -32,7 +32,7 @@ type windowSearch struct {
 
 func newSearchRuns(
 	tasks *run.Tasks, generations *indexgeneration.Generations, find *queryusecase.FindSearchResults,
-	resolver pluginResolver, manifests pluginmanifest.Manifests, clock timeSource,
+	resolver pluginResolver, manifests pluginmanifest.Manifests, clock TimeSource,
 ) *queryusecase.SearchRuns {
 	runs := queryusecase.NewSearchRuns(queryusecase.Deps{
 		Store:       searchstore.New(),

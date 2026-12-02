@@ -2,6 +2,7 @@ package testsupport
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -30,12 +31,13 @@ func NewClockAt(start time.Time) *ManualClock {
 type ManualClock struct {
 	mu      sync.Mutex
 	now     time.Time
-	waiters []manualWaiter
+	waiters []*manualWaiter
 }
 
 type manualWaiter struct {
 	end   time.Time
 	fired chan time.Time
+	run   func()
 }
 
 // Now gets the configured time.
@@ -48,28 +50,56 @@ func (f *ManualClock) Now() time.Time {
 // Set moves the clock to t.
 func (f *ManualClock) Set(t time.Time) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.now = t
-	f.fireDue()
+	due := f.takeDueWaiters()
+	f.mu.Unlock()
+	fireAll(due, t)
 }
 
 // Advance moves the clock forward by d and gets the new time.
 func (f *ManualClock) Advance(d time.Duration) time.Time {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.now = f.now.Add(d)
-	f.fireDue()
-	return f.now
+	now := f.now
+	due := f.takeDueWaiters()
+	f.mu.Unlock()
+	fireAll(due, now)
+	return now
 }
 
 // StartTimer returns a channel that receives the time once the clock has moved d past the time it reads now.
 func (f *ManualClock) StartTimer(d time.Duration) <-chan time.Time {
-	f.mu.Lock()
-	defer f.mu.Unlock()
 	fired := make(chan time.Time, 1)
-	f.waiters = append(f.waiters, manualWaiter{end: f.now.Add(d), fired: fired})
-	f.fireDue()
+	f.mu.Lock()
+	f.waiters = append(f.waiters, &manualWaiter{end: f.now.Add(d), fired: fired})
+	now := f.now
+	due := f.takeDueWaiters()
+	f.mu.Unlock()
+	fireAll(due, now)
 	return fired
+}
+
+// Schedule runs fn once the clock has moved d past the time it reads now. fn runs in the goroutine that
+// moves the clock, after the clock has released its lock, so fn may use the clock; where d is zero or less
+// it runs in a goroutine of its own. The returned stop prevents the run and reports whether it did.
+func (f *ManualClock) Schedule(d time.Duration, fn func()) func() bool {
+	one := &manualWaiter{run: fn}
+	f.mu.Lock()
+	one.end = f.now.Add(d)
+	if d <= 0 {
+		f.mu.Unlock()
+		go fn()
+		return func() bool { return false }
+	}
+	f.waiters = append(f.waiters, one)
+	f.mu.Unlock()
+	return func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		before := len(f.waiters)
+		f.waiters = slices.DeleteFunc(f.waiters, func(w *manualWaiter) bool { return w == one })
+		return len(f.waiters) < before
+	}
 }
 
 // Wait waits until the clock has moved d past the time it reads now, and returns early with the error of ctx
@@ -91,23 +121,30 @@ func (f *ManualClock) Wait(ctx context.Context, d time.Duration) error {
 func (f *ManualClock) drop(fired <-chan time.Time) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	pending := f.waiters[:0]
-	for _, one := range f.waiters {
-		if one.fired != fired {
-			pending = append(pending, one)
-		}
-	}
-	f.waiters = pending
+	f.waiters = slices.DeleteFunc(f.waiters, func(w *manualWaiter) bool { return w.fired == fired })
 }
 
-func (f *ManualClock) fireDue() {
+func (f *ManualClock) takeDueWaiters() []*manualWaiter {
+	var due []*manualWaiter
 	pending := f.waiters[:0]
 	for _, one := range f.waiters {
 		if one.end.After(f.now) {
 			pending = append(pending, one)
 			continue
 		}
-		one.fired <- f.now
+		due = append(due, one)
 	}
+	clear(f.waiters[len(pending):])
 	f.waiters = pending
+	return due
+}
+
+func fireAll(due []*manualWaiter, now time.Time) {
+	for _, one := range due {
+		if one.run != nil {
+			one.run()
+			continue
+		}
+		one.fired <- now
+	}
 }

@@ -33,6 +33,12 @@ type HealthItems interface {
 	Watch(ctx context.Context) <-chan []plugin.HealthItem
 }
 
+// WatchClock stamps each list and waits out the interval between two lists.
+type WatchClock interface {
+	machineport.Clock
+	machineport.Timer
+}
+
 // WatchProcesses lists the plugins that run each time they or their health change, with the time the
 // list was taken. Interval is the shortest time between two lists; changes within it are sent together
 // after it.
@@ -40,7 +46,7 @@ type WatchProcesses struct {
 	processes Processes
 	health    HealthItems
 	plugins   pluginport.PluginManifests
-	clock     machineport.Clock
+	clock     WatchClock
 	resolve   connectionport.ResolveConnection
 	Interval  time.Duration
 }
@@ -49,7 +55,7 @@ type WatchProcesses struct {
 // and the clock that stamps each list, sending at most one list a second. resolve names the connections
 // that hold leases; a nil resolve names them by the plugin that asked.
 func NewWatchProcesses(
-	processes Processes, health HealthItems, plugins pluginport.PluginManifests, resolve connectionport.ResolveConnection, clock machineport.Clock,
+	processes Processes, health HealthItems, plugins pluginport.PluginManifests, resolve connectionport.ResolveConnection, clock WatchClock,
 ) *WatchProcesses {
 	if resolve == nil {
 		resolve = func(string) (connection.Resolution, error) { return connection.Resolution{}, errNoConnections }
@@ -87,7 +93,7 @@ func (r *watchRun) sendLists(ctx context.Context) {
 	if !r.sendList(ctx, true) {
 		return
 	}
-	for waitInterval(ctx, r.use.Interval) && r.awaitChange(ctx) {
+	for r.use.clock.Wait(ctx, r.use.Interval) == nil && r.awaitChange(ctx) {
 		if !r.sendList(ctx, false) {
 			return
 		}
@@ -139,20 +145,6 @@ func (u *WatchProcesses) listStatuses(items []plugin.HealthItem) []plugin.Proces
 		statuses = append(statuses, status)
 	}
 	return statuses
-}
-
-func waitInterval(ctx context.Context, interval time.Duration) bool {
-	if interval <= 0 {
-		return ctx.Err() == nil
-	}
-	timer := time.NewTimer(interval)
-	defer timer.Stop()
-	select {
-	case <-timer.C:
-		return true
-	case <-ctx.Done():
-		return false
-	}
 }
 
 func (u *WatchProcesses) fillHolderName(holder plugin.Holder) plugin.Holder {

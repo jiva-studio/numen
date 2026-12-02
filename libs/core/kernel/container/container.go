@@ -7,7 +7,6 @@ package container
 
 import (
 	"context"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
@@ -28,6 +27,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -78,7 +78,7 @@ type Resources struct {
 	KeyFile       keyfileusecase.File
 	Stores        identity.Stores
 	ErrorHandler  window.ErrorHandler
-	Now           identity.Clock
+	Now           TimeSource
 	Chunks        *note.ChunkTokens
 	TextReaders   textport.Readers
 
@@ -166,7 +166,7 @@ func getRunningExecution(exec *PluginExecution, safeMode bool) *PluginExecution 
 }
 
 // GetClock returns the clock every use case assembled here is handed.
-func GetClock(res *Resources) identity.Clock {
+func GetClock(res *Resources) TimeSource {
 	if res.Now != nil {
 		return res.Now
 	}
@@ -269,7 +269,8 @@ func newPluginInstall(c Config, prefs *PluginPreferences, endpoints *PluginEndpo
 	}
 }
 
-type timeSource interface {
-	Now() time.Time
-	StartTimer(d time.Duration) <-chan time.Time
+// TimeSource is the clock and the timer of an installation.
+type TimeSource interface {
+	machineport.Clock
+	machineport.Timer
 }
