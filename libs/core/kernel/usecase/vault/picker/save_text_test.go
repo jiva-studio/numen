@@ -94,7 +94,7 @@ func TestSaveTextReportsADialogThisMachineCannotShow(t *testing.T) {
 	}
 }
 
-func TestSaveTextReportsAFileThatCannotBeWritten(t *testing.T) {
+func TestSaveTextFailsWhenTheFileCannotBeMade(t *testing.T) {
 	failure := errors.New("disk full")
 
 	saved, err := picker.NewSaveText(&saveDialog{path: "/chosen/a.json", isChosen: true}, &textFiles{fails: failure}).Execute(t.Context(), picker.TextFile{})

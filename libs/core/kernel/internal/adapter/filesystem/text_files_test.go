@@ -1,4 +1,4 @@
-package textfile_test
+package filesystem_test
 
 import (
 	"os"
@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/textfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem"
 )
 
 func TestWriteTextReplacesTheFile(t *testing.T) {
@@ -15,7 +15,7 @@ func TestWriteTextReplacesTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := (textfile.Writer{}).WriteText(t.Context(), path, `{"a":1}`); err != nil {
+	if err := (filesystem.TextFiles{}).WriteText(t.Context(), path, `{"a":1}`); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(path)
@@ -27,13 +27,13 @@ func TestWriteTextReplacesTheFile(t *testing.T) {
 	}
 	info, err := os.Stat(path)
 	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Errorf("the mode is %v, %v", info.Mode(), err)
+		t.Errorf("the mode is %v, %v", info, err)
 	}
 }
 
 func TestWriteTextFailsInAMissingFolder(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "gone", "account.json")
-	if err := (textfile.Writer{}).WriteText(t.Context(), path, "x"); err == nil {
+	if err := (filesystem.TextFiles{}).WriteText(t.Context(), path, "x"); err == nil {
 		t.Error("a file was written")
 	}
 }
