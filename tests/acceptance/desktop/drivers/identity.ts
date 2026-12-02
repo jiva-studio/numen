@@ -271,13 +271,17 @@ export class IdentityDriver {
     await submitRestore(dialog, keyStorage, fingerprint)
   }
 
-  private async restore(text: string): Promise<void> {
+  private async fillRestore(text: string): Promise<Locator> {
     const panel = await this.showPage()
     await panel.getByRole('button', { name: 'Restore', exact: true }).click()
     await panel.page().getByRole('menuitem', { name: 'Type the 12 words' }).click()
     const dialog = this.getRestoreDialog('Recovery words')
     await dialog.getByRole('textbox', { name: PROOF_FIELD, exact: true }).fill(text)
-    await this.submitRestore(dialog)
+    return dialog
+  }
+
+  private async restore(text: string): Promise<void> {
+    await this.submitRestore(await this.fillRestore(text))
   }
 
   private async restoreSheets(texts: readonly string[]): Promise<void> {
@@ -293,6 +297,20 @@ export class IdentityDriver {
 
   async restoreFromRecoveryWords(): Promise<void> {
     await this.restore(this.words.join(' '))
+  }
+
+  /** Presses Restore and does not wait for the result: with no sync server the restore stays pending. */
+  async startRestoreFromRecoveryWords(): Promise<void> {
+    const dialog = await this.fillRestore(this.words.join(' '))
+    await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
+  }
+
+  /** The dialog of the words stays open with the restore running, and no identity is kept. */
+  async expectRestoreWaits(): Promise<void> {
+    const dialog = this.getRestoreDialog('Recovery words')
+    await expect(dialog.getByRole('button', { name: 'Restoring…', exact: true })).toBeVisible()
+    await expect(this.getRestoreDialog('Key storage')).toHaveCount(0)
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
   }
 
   async restoreFromNumberedWords(): Promise<void> {
