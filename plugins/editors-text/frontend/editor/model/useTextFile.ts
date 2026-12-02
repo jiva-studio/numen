@@ -175,23 +175,26 @@ export function useTextFile(path: string, files: TextFiles) {
     keepMine,
     takeFile,
 
-    /**
-     * Holds the text of an editor that goes away, writes it, and answers whether nothing is left
-     * unwritten. Text that stays unwritten is kept for the flush of the window to ask about.
-     */
-    release: async (): Promise<boolean> => {
-      if (!isOpen || !shown) return true
-      shown = holdText(shown.getText())
-      await save()
-      return conflict.value === null && !isDirty()
-    },
+    /** The text the file holds unwritten, as the window and the closing of the tab see it. */
+    buffer: {
+      /**
+       * Holds the text of an editor that goes away, writes it, and returns whether nothing is left
+       * unwritten. Text that stays unwritten is kept for the flush of the window to ask about.
+       */
+      release: async (): Promise<boolean> => {
+        if (!isOpen || !shown) return true
+        shown = holdText(shown.getText())
+        await save()
+        return conflict.value === null && !isDirty()
+      },
 
-    /** Writes what is not written yet, and rejects with what stays unwritten. */
-    flush: async (): Promise<void> => {
-      if (!isOpen) return
-      await save()
-      if (conflict.value === null && !isDirty()) return
-      throw new UnsavedBuffersError([{ name: path, keep: keepMine, take: takeFile }])
+      /** Writes what is not written yet, and rejects with what stays unwritten. */
+      flush: async (): Promise<void> => {
+        if (!isOpen) return
+        await save()
+        if (conflict.value === null && !isDirty()) return
+        throw new UnsavedBuffersError([{ name: path, keep: keepMine, take: takeFile }])
+      },
     },
   }
 }

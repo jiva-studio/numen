@@ -43,7 +43,7 @@ export function useTextTab(
         event.paths?.includes(path) ? file.checkDisk() : undefined,
       ),
     )
-    if (deps.buffers) subscriptions.push(deps.buffers.track({ flush: file.flush }))
+    if (deps.buffers) subscriptions.push(deps.buffers.track(file.buffer))
     file.open(showText).catch(() => undefined)
   })
 
@@ -53,7 +53,7 @@ export function useTextTab(
 
   onBeforeUnmount(() => {
     isUnmounted = true
-    const released = file.release()
+    const released = file.buffer.release()
     textView?.destroy()
     textView = null
     released.then((isWritten) => (isWritten ? dispose() : undefined), dispose)
