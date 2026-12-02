@@ -22,6 +22,7 @@ func NewLinkEvents() *broadcast.Broadcaster[tablinks.Event] {
 	}
 }
 
+// ScheduleAfter runs f once after d and returns the function that cancels it, which reports whether f had not yet started.
 func ScheduleAfter(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }
 
 func getEventTopic(e tablinks.Event) string {

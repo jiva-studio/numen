@@ -62,6 +62,10 @@ func openConnectionUseCases(install pluginInstall, exec *PluginExecution, settin
 	if !ok {
 		return nil
 	}
+	rowOptions := windowconnection.RowOptions(windowconnection.NoRowOptions{})
+	if options := openRowOptions(install, exec, deps); options != nil {
+		rowOptions = options
+	}
 	return &windowconnection.UseCases{
 		Edits: windowconnection.Edits{
 			Create: connection.NewCreate(deps, settingsadapter.CreateConnectionID), Update: connection.NewUpdate(deps),
@@ -69,7 +73,7 @@ func openConnectionUseCases(install pluginInstall, exec *PluginExecution, settin
 		},
 		Reads: windowconnection.Reads{
 			List: connection.NewList(deps), ListTypes: connection.NewListTypes(deps, cmp.Or[connection.OperationTitles](install.OperationTitles, none.OperationTitles{})),
-			RowOptions: getRowOptions(install, exec, deps),
+			RowOptions: rowOptions,
 		},
 	}
 }
@@ -137,11 +141,4 @@ func openCallSource(install pluginInstall, exec *PluginExecution, deps connectio
 		source = providerbridge.NewCallReportingSource(source, options.RefreshRunning)
 	}
 	return source
-}
-
-func getRowOptions(install pluginInstall, exec *PluginExecution, deps connection.Deps) windowconnection.RowOptions {
-	if options := openRowOptions(install, exec, deps); options != nil {
-		return options
-	}
-	return windowconnection.NoRowOptions{}
 }

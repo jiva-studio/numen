@@ -280,10 +280,12 @@ type FillFromStore struct {
 	newFill func(store StoreFiles) *FillFile
 }
 
+// NewFillFromStore is the fill that opens the store of the calling plugin through stores and builds the fill over it for each call.
 func NewFillFromStore(stores StoreOpeners, newFill func(store StoreFiles) *FillFile) *FillFromStore {
 	return &FillFromStore{stores: stores, newFill: newFill}
 }
 
+// Execute fills the path from the store of the plugin in the vault: the store is opened for this call, never kept between calls.
 func (u *FillFromStore) Execute(ctx context.Context, v domain.Vault, pluginID, path, storeName string) error {
 	opener, err := u.stores(v, pluginID)
 	if err != nil {
@@ -292,7 +294,7 @@ func (u *FillFromStore) Execute(ctx context.Context, v domain.Vault, pluginID, p
 	return u.newFill(NewStoreFiles(opener)).Execute(ctx, v, path, storeName)
 }
 
-// NewAbsent returns the use cases over the registry, or nil where there is no registry.
+// NewAbsent returns the use cases over the registry, or nil where there is no registry. openStore opens the store of the calling plugin in the vault of each fill.
 func NewAbsent[S StoreOpener](
 	readers vaultport.VaultReaders, registry vaultport.AbsentFiles, writers AbsentWriters, index edit.IndexUpdater, reportListed func(domain.VaultID, []string),
 	openStore func(v domain.Vault, pluginID string) (S, error),
