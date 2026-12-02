@@ -15,9 +15,9 @@ import (
 // NoteChanges has the use cases that rename, move and remove the notes of a vault, repairing the
 // links that stop resolving.
 type NoteChanges struct {
-	Rename   note.Rename
-	Move     note.Move
-	Remove   note.RemoveNote
+	Rename   note.ReportedRename
+	Move     note.ReportedMove
+	Remove   note.ReportedRemoveNote
 	Links    note.EditLinks
 	AddLinks note.AddLinks
 }

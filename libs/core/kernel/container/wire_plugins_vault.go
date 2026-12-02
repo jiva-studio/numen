@@ -40,8 +40,8 @@ type pluginVaultHooks struct {
 
 func getNoteChanges(notes noteUseCases, report note.WriteReporter) hostvault.NoteChanges {
 	return hostvault.NoteChanges{
-		Rename: notes.Place.Rename.WithReporter(report), Move: notes.Place.Move.WithReporter(report),
-		Remove: notes.Place.RemoveNote.WithReporter(report), Links: notes.Edit.Linking,
+		Rename: note.NewReportedRename(notes.Place.Rename, report), Move: note.NewReportedMove(notes.Place.Move, report),
+		Remove: note.NewReportedRemoveNote(notes.Place.RemoveNote, report), Links: notes.Edit.Linking,
 		AddLinks: note.NewAddLinks(notes.Edit.Linking),
 	}
 }
@@ -119,7 +119,7 @@ func newArranger(
 	useCases noteUseCases, db *vaultIndex, window *hostvault.NoteChanges, current func() (domain.Vault, bool), wake indexing.WriteWake,
 ) hostvault.Arranger {
 	arranger := hostvault.Arranger{
-		Notes:       getNoteChanges(useCases, wake),
+		Notes:       getNoteChanges(useCases, wake.ReportWrites),
 		Frontmatter: useCases.Properties.Frontmatter,
 		RunChecks:   getProblemChecks(getProblems(db.NoteProblems())),
 		Problems:    vault.NewListParseProblems(db.NoteProblems()),

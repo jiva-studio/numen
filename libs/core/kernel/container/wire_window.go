@@ -237,7 +237,7 @@ func newWindowNotes(vaultDeps vaultParts, db *vaultIndex, state *editor.Session,
 	views.Moves = moves
 	notes := createNoteUseCases(vaultDeps, db, update, views)
 	pluginNotes := createNoteUseCases(vaultDeps, db, update, noteViews{Moves: moves})
-	return notes, getNoteChanges(pluginNotes, wake)
+	return notes, getNoteChanges(pluginNotes, wake.ReportWrites)
 }
 
 func newTabKinds(exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, db *vaultIndex) tabKinds {
