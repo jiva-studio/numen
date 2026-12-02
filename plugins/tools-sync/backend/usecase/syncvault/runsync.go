@@ -139,7 +139,6 @@ func (u *RunSync) reschedule(plan schedule, isFailed bool) schedule {
 	return plan
 }
 
-// countRefusals puts off the next send after a refused one, and ends that once a whole round passed without a refusal.
 func (u *RunSync) countRefusals(plan schedule, isWhole bool) schedule {
 	switch {
 	case u.round.isRefused && u.round.isSending:

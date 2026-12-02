@@ -188,7 +188,8 @@ func NewSyncVault(deps Deps, steps Steps) *SyncVault {
 }
 
 // Execute pulls, then pushes, and keeps the warnings of the vault. It returns ErrNotConnected for a vault that is
-// not connected, and subscription.ErrWritesRefused when the server refused the changes.
+// not connected, and subscription.ErrWritesRefused when the server refused the changes; such a pass keeps the time of
+// the last pass whose changes were sent.
 func (u *SyncVault) Execute(ctx context.Context, id domain.VaultID) error {
 	return u.execute(ctx, id, true)
 }

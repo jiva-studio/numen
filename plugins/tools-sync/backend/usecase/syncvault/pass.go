@@ -64,7 +64,6 @@ func (p *pass) run(ctx context.Context) error {
 	return p.finish(ctx)
 }
 
-// pullOnly pulls and sends nothing. A vault with changes left to send ends as one whose writes are refused.
 func (p *pass) pullOnly(ctx context.Context) error {
 	if isReady, err := p.prepare(ctx); err != nil || !isReady {
 		return err
@@ -124,7 +123,6 @@ func (p *pass) finish(ctx context.Context) error {
 	return p.writeStatus(ctx, p.use.deps.Clock.Now(), true)
 }
 
-// finishRefused keeps the time of the last pass whose changes were sent.
 func (p *pass) finishRefused(ctx context.Context) error {
 	status, err := p.use.deps.Progress.ReadStatus(ctx, p.id)
 	if err != nil {
