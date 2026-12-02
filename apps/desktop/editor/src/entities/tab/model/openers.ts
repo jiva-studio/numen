@@ -44,7 +44,19 @@ export interface FileOpenerDeps {
   /** Brings the bytes of an absent file onto this device; rejects with the reason to show. */
   fetchFile?(path: string): Promise<void>
   downloadTabs?: DownloadTabs
+  /** Records why a file that may be a note opens in the reader of its extension. */
+  reportReaderFallback?(path: string, fallback: ReaderFallback): void
 }
+
+/**
+ * Why a file opens in the reader of its extension where a note editor could take it: the core knows
+ * no kind of the path, the core names it a note with no tab kind, or no editor of its tab kind is
+ * registered after the plugin of the kind was started.
+ */
+export type ReaderFallback =
+  | { readonly reason: 'no-file-kind' }
+  | { readonly reason: 'no-tab-kind' }
+  | { readonly reason: 'no-editor'; readonly tabKind: string }
 
 /** A reader registered for an extension, with the icon its files carry. */
 interface ExtensionReader {
@@ -52,7 +64,8 @@ interface ExtensionReader {
   readonly icon: Component | undefined
 }
 
-const getExtension = (path: string): string => {
+/** The lower-case extension of the file name of the path, empty where the name has none. */
+export const getExtension = (path: string): string => {
   // Stryker disable next-line LogicalOperator: split('/').pop() on a string always returns a string.
   const name = path.split('/').pop() ?? path
   const dot = name.lastIndexOf('.')
@@ -149,18 +162,30 @@ export function createFileOpeners(vault: FileOpenerDeps) {
 
   /**
    * Opens the note in the tab kind the core chose for it, once the plugin of the kind has started;
-   * false where no tab kind takes it or no frontend has registered that kind.
+   * false where the core knows no kind of the path, no tab kind takes it or no frontend has
+   * registered that kind.
    */
   const openNote = async (
     path: string,
-    kind: FileKind,
+    kind: FileKind | null,
     title: string,
     placement?: OpenPlacement,
   ): Promise<boolean> => {
-    if (!kind.isNote || !kind.tabKind) return false
+    if (!kind) {
+      vault.reportReaderFallback?.(path, { reason: 'no-file-kind' })
+      return false
+    }
+    if (!kind.isNote) return false
+    if (!kind.tabKind) {
+      vault.reportReaderFallback?.(path, { reason: 'no-tab-kind' })
+      return false
+    }
     if (!editors.has(kind.tabKind)) await vault.startTabKind?.(kind.tabKind)
     const editor = editors.get(kind.tabKind)
-    if (!editor) return false
+    if (!editor) {
+      vault.reportReaderFallback?.(path, { reason: 'no-editor', tabKind: kind.tabKind })
+      return false
+    }
     vault.reconcileTab?.(path, kind.tabKind)
     const { selector: _selector, ...rest } = placement ?? {}
     editor(path, title, rest)
@@ -180,7 +205,7 @@ export function createFileOpeners(vault: FileOpenerDeps) {
     if (!(await downloadFile(vault, path, title))) return
     await openDownloadedFile(vault, path, async () => {
       const kind = await fetchFileKind(vault, path)
-      if (kind && (await openNote(path, kind, title, placement))) return
+      if (await openNote(path, kind, title, placement)) return
       await readFile(path, placement?.selector ?? null)
     })
   }
@@ -190,7 +215,7 @@ export function createFileOpeners(vault: FileOpenerDeps) {
     if (!(await downloadFile(vault, path, ''))) return
     await openDownloadedFile(vault, path, async () => {
       const kind = await fetchFileKind(vault, path)
-      if (kind && (await openNote(path, kind, ''))) return
+      if (await openNote(path, kind, '')) return
       await readFile(path, null, spans)
     })
   }
