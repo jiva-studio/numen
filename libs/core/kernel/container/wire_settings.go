@@ -239,7 +239,7 @@ func getFeed(c settingsParts) *settingsusecase.PublishSettingChanges {
 	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, createSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, infos)
 	return settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
 		Broker: c.SettingEvents, Watcher: settingevents.FileWatcher{Hub: c.Watches.GetShared()}, Report: c.HandleError,
-		GetPath: func() (string, error) { return getSettingsFile(c) },
+		GetPath:     func() (string, error) { return getSettingsFile(c) },
 		AddDetected: func(values settingsdomain.Values) { settingsadapter.AddDetectedConnectionIDs(values, c.Detection) },
 	})
 }
