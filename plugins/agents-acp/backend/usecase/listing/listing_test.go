@@ -218,10 +218,12 @@ func TestGetListingJoinsCloseError(t *testing.T) {
 }
 
 func TestGetListingAsyncModeReturnsEmptyThenPopulates(t *testing.T) {
-	done := make(chan struct{})
+	started := make(chan struct{})
+	proceed := make(chan struct{})
 	launcher := &stubLauncher{
 		fn: func(context.Context, string, []string) (acp.Process, error) {
-			defer close(done)
+			close(started)
+			<-proceed
 			return newStubProcess(`{"sessionId":"s1","models":{"currentModelId":"m1","availableModels":[{"modelId":"m1","name":"M1"}]}}`, nil), nil
 		},
 	}
@@ -237,22 +239,16 @@ func TestGetListingAsyncModeReturnsEmptyThenPopulates(t *testing.T) {
 		t.Fatalf("async first GetListing = %+v, want empty", first)
 	}
 
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("timed out waiting for async launch")
-	}
+	<-started
+	// Switch to synchronous mode so the next GetListing joins the in-flight load deterministically.
+	lister.listings.SetAsync(false)
+	close(proceed)
 
-	// Poll briefly for cache store after background read completes.
-	var second acp.SessionModels
-	for range 50 {
-		second = lister.GetListing(t.Context(), agent)
-		if len(second.Models) == 1 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	second := lister.GetListing(t.Context(), agent)
 	if len(second.Models) != 1 || second.Current != "m1" {
 		t.Fatalf("async second GetListing = %+v, want m1", second)
+	}
+	if calls := launcher.calls.Load(); calls != 1 {
+		t.Fatalf("launcher calls = %d, want 1", calls)
 	}
 }
