@@ -256,7 +256,7 @@ func TestSaveRecoveryKit_AnswersInvalidArgumentWithoutAProofOrWithoutSheets(t *t
 	}
 }
 
-func TestStartRestoreFromKit_RestoresTheSameAccountAfterADelete(t *testing.T) {
+func TestStartRestoreFromKit_KeepsTheRestorePendingAfterADeleteUntilTheServerAnswers(t *testing.T) {
 	t.Parallel()
 	keys := newKeys()
 	saver := &kitSaver{}
@@ -270,17 +270,19 @@ func TestStartRestoreFromKit_RestoresTheSameAccountAfterADelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	answer := restoreKit(t, h, pickSheets(t, made, 2, 3))
-	if answer.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || len(keys.keys) != 0 {
-		t.Fatalf("answer = %v, keys = %v, want no error and nothing kept while the restore is pending", answer, keys.keys)
+	if answer.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || len(keys.keys) != 1 {
+		t.Fatalf("answer = %v, keys = %v, want no error and only the pending restore kept", answer, keys.keys)
 	}
 
-	clock.Advance(30 * time.Second)
+	clock.Advance(72 * time.Hour)
 
-	testsupport.WaitFor(t, func() bool {
-		got, err := h.GetIdentity(t.Context(), connect.NewRequest(&v1.GetIdentityRequest{}))
-		info := got.Msg.GetIdentity()
-		return err == nil && info.GetAccountFingerprint() == made.AccountFingerprint && info.GetDeviceName() == "Laptop"
-	})
+	if _, hasIdentity := keys.keys["identity"]; hasIdentity || len(keys.keys) != 1 {
+		t.Errorf("keys = %v after 72 hours, want only the pending restore and no identity", keys.keys)
+	}
+	got, err := h.GetIdentity(t.Context(), connect.NewRequest(&v1.GetIdentityRequest{}))
+	if err != nil || got.Msg.GetIdentity() != nil {
+		t.Errorf("GetIdentity() = %v, %v, want no identity while the server has not answered", got, err)
+	}
 }
 
 func TestStartRestoreFromKit_RefusesOneSheetAndKeepsNothing(t *testing.T) {

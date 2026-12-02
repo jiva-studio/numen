@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 )
@@ -158,6 +159,7 @@ func TestTheKeyStoreOfACoreKeepsKeysInTheVaultThePlatformGave(t *testing.T) {
 }
 
 func TestSuspendSetsLifecycleTimeoutDeadlineOnPluginContext(t *testing.T) {
+	clock := container.GetClock(container.NewResources())
 	var gotRemaining time.Duration
 	var hasDeadline bool
 	handler, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: "plugin-token"}, func(s *server.Server) error {
@@ -165,7 +167,7 @@ func TestSuspendSetsLifecycleTimeoutDeadlineOnPluginContext(t *testing.T) {
 		server.Handle(service, "Suspend", func(ctx context.Context, _ noRequest) (noAnswer, error) {
 			if deadline, ok := ctx.Deadline(); ok {
 				hasDeadline = true
-				gotRemaining = time.Until(deadline)
+				gotRemaining = deadline.Sub(clock.Now())
 			}
 			return noAnswer{}, nil
 		})

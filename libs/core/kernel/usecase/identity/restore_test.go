@@ -15,8 +15,6 @@ import (
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-const restoreFallback = 30 * time.Second
-
 func getOtherWords() []string {
 	return strings.Fields("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about")
 }
@@ -87,7 +85,7 @@ func (k restoreKit) getRootSignKey(tb testing.TB, words []string) []byte {
 	return root.Public().Sign
 }
 
-func TestStartRestore_KeepsAPendingRestoreInMemoryAndWritesNothing(t *testing.T) {
+func TestStartRestore_KeepsAPendingRestoreInTheKeyStoreAndWritesNoIdentity(t *testing.T) {
 	t.Parallel()
 	k := newRestoreKit(t, "Phone")
 
@@ -96,7 +94,10 @@ func TestStartRestore_KeepsAPendingRestoreInMemoryAndWritesNothing(t *testing.T)
 	}
 
 	if got := k.keys.snapshot(); len(got) != 0 || k.keys.setCalled != 0 {
-		t.Errorf("the key store holds %v after %d writes, want nothing", got, k.keys.setCalled)
+		t.Errorf("the key store holds %v after %d writes of an identity, want none", got, k.keys.setCalled)
+	}
+	if _, isKept := k.keys.getPendingRestore(); !isKept {
+		t.Error("the key store keeps nothing of the pending restore")
 	}
 	pending, err := k.pending.Execute(t.Context())
 	if err != nil {
@@ -456,6 +457,9 @@ func TestCompleteRestore_NeverOverwritesAnIdentityMadeWhileTheRestoreWasPending(
 	if !errors.Is(err, identitydomain.ErrIdentityExists) || k.keys.snapshot()[keyName] != before[keyName] {
 		t.Errorf("error = %v, want ErrIdentityExists and the identity as it was", err)
 	}
+	if _, isKept := k.keys.getPendingRestore(); isKept {
+		t.Error("the key store keeps a restore that can no longer complete")
+	}
 }
 
 func TestCompleteRestore_ClearsThePendingRestoreSoThatSigningIsRefusedAgain(t *testing.T) {
@@ -476,80 +480,6 @@ func TestCompleteRestore_ClearsThePendingRestoreSoThatSigningIsRefusedAgain(t *t
 	}
 }
 
-func TestStartRestore_CompletesAsAnOfflineRestoreWhenNoPluginCompletesItIn30Seconds(t *testing.T) {
-	t.Parallel()
-	expected, err := newKit("Desktop").create.Execute(t.Context(), getLegalWords())
-	if err != nil {
-		t.Fatal(err)
-	}
-	k := newRestoreKit(t, "Phone")
-	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
-		t.Fatal(err)
-	}
-
-	k.clock.Advance(restoreFallback - time.Second)
-	if pending, err := k.pending.Execute(t.Context()); err != nil || !pending.IsPending || len(k.keys.snapshot()) != 0 {
-		t.Fatalf("after 29 seconds: pending = %+v, error = %v, keys = %v, want the restore still pending and nothing written", pending, err, k.keys.snapshot())
-	}
-	k.clock.Advance(time.Second)
-
-	testsupport.WaitFor(t, func() bool {
-		got, err := k.get.Execute(t.Context())
-		return err == nil && got.AccountFingerprint == expected.AccountFingerprint
-	})
-	if pending, err := k.pending.Execute(t.Context()); err != nil || pending.IsPending {
-		t.Errorf("pending = %+v, error = %v, want nothing pending after the fallback", pending, err)
-	}
-	if k.keys.setCalled != 1 {
-		t.Errorf("the record was written %d times, want once", k.keys.setCalled)
-	}
-}
-
-func TestStartRestore_ADeadlineThatPassesAfterTheRestoreCompletedChangesNothing(t *testing.T) {
-	t.Parallel()
-	k := newRestoreKit(t, "Phone")
-	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
-		t.Fatal(err)
-	}
-	if err := k.complete.Execute(t.Context(), syncPlugin, nil); err != nil {
-		t.Fatal(err)
-	}
-	before := k.keys.snapshot()
-
-	k.clock.Advance(2 * restoreFallback)
-
-	if k.keys.setCalled != 1 || k.keys.snapshot()[keyName] != before[keyName] {
-		t.Errorf("the record was written %d times and changed, want the one write of CompleteRestore", k.keys.setCalled)
-	}
-}
-
-func TestStartRestore_ANewStartMovesTheDeadlineOfTheFallback(t *testing.T) {
-	t.Parallel()
-	expected, err := newKit("Desktop").create.Execute(t.Context(), getOtherWords())
-	if err != nil {
-		t.Fatal(err)
-	}
-	k := newRestoreKit(t, "Phone")
-	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
-		t.Fatal(err)
-	}
-	k.clock.Advance(20 * time.Second)
-	if err := k.start.Execute(t.Context(), getOtherWords(), "", true); err != nil {
-		t.Fatal(err)
-	}
-
-	k.clock.Advance(15 * time.Second)
-	if pending, err := k.pending.Execute(t.Context()); err != nil || !pending.IsPending || len(k.keys.snapshot()) != 0 {
-		t.Fatalf("35 seconds after the first start: pending = %+v, error = %v, keys = %v, want the second restore pending and nothing written", pending, err, k.keys.snapshot())
-	}
-	k.clock.Advance(15 * time.Second)
-
-	testsupport.WaitFor(t, func() bool {
-		got, err := k.get.Execute(t.Context())
-		return err == nil && got.AccountFingerprint == expected.AccountFingerprint
-	})
-}
-
 func (k restoreKit) kitOf(tb testing.TB, words []string) identitydomain.Kit {
 	tb.Helper()
 	if isSaved, err := k.saveKit.Execute(tb.Context(), words, nil); err != nil || !isSaved {
@@ -560,37 +490,6 @@ func (k restoreKit) kitOf(tb testing.TB, words []string) identitydomain.Kit {
 		tb.Fatal("no kit reached the saver")
 	}
 	return made
-}
-
-func TestStartRestore_DropsAPendingRestoreThatStaysUncompletedFor10Minutes(t *testing.T) {
-	t.Parallel()
-	k := newRestoreKit(t, "Phone")
-	k.keys.setFails = errors.New("key store is locked")
-	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
-		t.Fatal(err)
-	}
-	k.clock.Advance(restoreFallback)
-	if pending, err := k.pending.Execute(t.Context()); err != nil || !pending.IsPending {
-		t.Fatalf("pending = %+v, error = %v, want the restore to stay pending after a failed completion", pending, err)
-	}
-
-	areKeysZeroed := identity.GetPendingKeyCheck(k.deps)
-	if areKeysZeroed() {
-		t.Fatal("keys of the pending restore are zero before the expiry")
-	}
-
-	k.clock.Advance(10 * time.Minute)
-
-	testsupport.WaitFor(t, func() bool {
-		pending, err := k.pending.Execute(t.Context())
-		return err == nil && !pending.IsPending
-	})
-	if !areKeysZeroed() {
-		t.Error("keys of the expired restore are not zeroed")
-	}
-	if _, err := k.sign.Execute(t.Context(), syncPlugin, []byte("message")); !errors.Is(err, identitydomain.ErrNoPendingRestore) {
-		t.Errorf("SignAsRecovery after the expiry: error = %v, want ErrNoPendingRestore", err)
-	}
 }
 
 func TestCompleteRestore_ConcurrentCreateResultsInOneIdentity(t *testing.T) {
@@ -639,27 +538,110 @@ func TestCompleteRestore_ConcurrentCreateResultsInOneIdentity(t *testing.T) {
 	}
 }
 
-func TestStartRestore_TriesTheFallbackAgainWhenTheKeyStoreRefusedIt(t *testing.T) {
+func TestStartRestore_NoTimerCompletesOrDropsThePendingRestore(t *testing.T) {
 	t.Parallel()
-	expected, err := newKit("Desktop").create.Execute(t.Context(), getLegalWords())
-	if err != nil {
-		t.Fatal(err)
-	}
 	k := newRestoreKit(t, "Phone")
 	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
 		t.Fatal(err)
 	}
-	k.keys.failSets(errBroken)
-	k.clock.Advance(restoreFallback)
-	testsupport.WaitFor(t, func() bool {
-		pending, err := k.pending.Execute(t.Context())
-		return err == nil && pending.IsPending && k.keys.writes() == 1
-	})
-	k.keys.failSets(nil)
 
-	testsupport.WaitFor(t, func() bool {
-		k.clock.Advance(restoreFallback)
-		got, err := k.get.Execute(t.Context())
-		return err == nil && got.AccountFingerprint == expected.AccountFingerprint
-	})
+	k.clock.Advance(72 * time.Hour)
+
+	if pending, err := k.pending.Execute(t.Context()); err != nil || !pending.IsPending {
+		t.Errorf("pending = %+v, error = %v, want the restore still pending", pending, err)
+	}
+	if got := k.keys.snapshot(); len(got) != 0 || k.keys.setCalled != 0 {
+		t.Errorf("the key store holds %v after %d writes of an identity, want none", got, k.keys.setCalled)
+	}
+	if _, err := k.get.Execute(t.Context()); !errors.Is(err, identitydomain.ErrNoIdentity) {
+		t.Errorf("GetIdentity() error = %v, want ErrNoIdentity", err)
+	}
+}
+
+func TestStartRestore_RefusesWhenTheKeyStoreCannotKeepTheRestore(t *testing.T) {
+	t.Parallel()
+	k := newRestoreKit(t, "Phone")
+	k.keys.failSets(errBroken)
+
+	err := k.start.Execute(t.Context(), getLegalWords(), "", true)
+
+	if !errors.Is(err, identitydomain.ErrKeyStore) || !errors.Is(err, errBroken) {
+		t.Errorf("error = %v, want ErrKeyStore wrapping the failure", err)
+	}
+	if pending, perr := k.pending.Execute(t.Context()); perr != nil || pending.IsPending {
+		t.Errorf("pending = %+v, error = %v, want nothing pending", pending, perr)
+	}
+}
+
+func TestGetPendingRestore_ReadsTheRestoreBackAfterTheAppStartedAgain(t *testing.T) {
+	t.Parallel()
+	k := newRestoreKit(t, "Phone")
+	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
+		t.Fatal(err)
+	}
+	before, err := k.pending.Execute(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, err := newKit("Desktop").create.Execute(t.Context(), getLegalWords())
+	if err != nil {
+		t.Fatal(err)
+	}
+	restarted := identity.NewDeps(k.keys, fakeNames{name: "Phone"}, k.clock).WithChains(&fakeChainStore{})
+
+	after, err := identity.NewGetPendingRestore(restarted).Execute(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !after.IsPending || !bytes.Equal(after.RootSignKey, before.RootSignKey) || !bytes.Equal(after.DeviceSignKey, before.DeviceSignKey) {
+		t.Fatalf("pending = %+v, want the root key and the device key the restore had before the restart (%+v)", after, before)
+	}
+	if err := identity.NewCompleteRestore(restarted).Execute(t.Context(), syncPlugin, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := identity.NewGetIdentity(restarted).Execute(t.Context())
+	if err != nil || got.AccountFingerprint != expected.AccountFingerprint {
+		t.Errorf("identity = %+v, error = %v, want the account of the words", got, err)
+	}
+	if _, isKept := k.keys.getPendingRestore(); isKept {
+		t.Error("the key store keeps the restore after it completed")
+	}
+}
+
+func TestCompleteRestore_ForgetsTheRestoreInTheKeyStoreAfterAnOutdatedAnswer(t *testing.T) {
+	t.Parallel()
+	_, _, made := kitOfRestoredPhone(t)
+	k := newRestoreKit(t, "Tablet")
+	if err := k.start.Execute(t.Context(), getLegalWords(), made.ChainMark, false); err != nil {
+		t.Fatal(err)
+	}
+
+	err := k.complete.Execute(t.Context(), syncPlugin, nil)
+
+	if !errors.Is(err, identitydomain.ErrChainOutdated) {
+		t.Fatalf("error = %v, want ErrChainOutdated", err)
+	}
+	if _, isKept := k.keys.getPendingRestore(); isKept {
+		t.Error("the key store keeps the restore after the server refused it")
+	}
+}
+
+func TestDeleteIdentity_DropsThePendingRestoreAndItsSecret(t *testing.T) {
+	t.Parallel()
+	k := newRestoreKit(t, "Phone")
+	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := identity.NewDeleteIdentity(k.deps).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if pending, err := k.pending.Execute(t.Context()); err != nil || pending.IsPending {
+		t.Errorf("pending = %+v, error = %v, want nothing pending", pending, err)
+	}
+	if _, isKept := k.keys.getPendingRestore(); isKept {
+		t.Error("the key store keeps the secret of the words")
+	}
 }

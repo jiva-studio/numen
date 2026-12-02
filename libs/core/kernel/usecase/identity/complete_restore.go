@@ -24,8 +24,8 @@ func NewCompleteRestore(d Deps) *CompleteRestore {
 // Execute joins the account of chainBytes: the chain must verify, have the root of the pending words and contain the chain mark of the
 // kit when one was given, the recovery key unwraps the account keys of the latest epoch and they must be the keys of the account box of the
 // chain. This device is appended and the recovery key starts a new epoch of keys for every device of the chain, which only the words can
-// do, so what the chain wrapped for the words is not the keys in use. Empty chainBytes means the server has no such account, and the
-// result is a new identity of the words, unless the kit named a chain mark. The record is written with one SetKey and the pending restore
+// do, so what the chain wrapped for the words is not the keys in use. Empty chainBytes means the sync server answered that it has no such account, and the
+// result is a new identity of the words, unless the kit named a chain mark. A server that did not answer is no reason to call it: the restore stays pending. The record is written with one SetKey and the pending restore
 // is cleared. ErrNoPendingRestore, ErrInvalidChain, ErrIdentityExists and ErrChainOutdated refuse it; after
 // ErrChainOutdated the restore is over and GetIdentity reports the refusal.
 func (u *CompleteRestore) Execute(ctx context.Context, pluginID string, chainBytes []byte) error {
@@ -59,12 +59,17 @@ func (c restoreCompletion) complete(ctx context.Context, restore *pendingRestore
 	}
 	defer write()
 	if err := c.records.checkAbsent(ctx); err != nil {
+		if errors.Is(err, identitydomain.ErrIdentityExists) {
+			store.clearLocked()
+			return errors.Join(err, store.forgetLocked(ctx))
+		}
 		return err
 	}
 	state, err := c.buildRestoredState(ctx, restore, chainBytes)
 	if err != nil {
 		if errors.Is(err, identitydomain.ErrChainOutdated) {
 			store.refuseLocked(restore, err)
+			return errors.Join(err, store.forgetLocked(ctx))
 		}
 		return err
 	}
@@ -72,7 +77,7 @@ func (c restoreCompletion) complete(ctx context.Context, restore *pendingRestore
 		return err
 	}
 	store.clearLocked()
-	return nil
+	return store.forgetLocked(ctx)
 }
 
 func (c restoreCompletion) buildRestoredState(ctx context.Context, restore *pendingRestore, chainBytes []byte) (identitylib.State, error) {
