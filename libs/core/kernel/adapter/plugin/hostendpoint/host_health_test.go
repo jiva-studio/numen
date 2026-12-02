@@ -1,7 +1,7 @@
 package hostendpoint
 
 import (
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/healthitems"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/healthitems"
 	"net/http"
 	"net/http/httptest"
 	"testing"

@@ -83,11 +83,9 @@ func setModelCalls(install pluginInstall, exec *PluginExecution, settingsDeps se
 	}
 	connections := connection.Connections{
 		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
-		Rows:   connection.NewListRows(deps, openConnectionRows(install, exec, settingsDeps, vaultDeps)).Execute,
-		Titles: install.OperationTitles,
-	}
-	if options := openRowOptions(install, exec, deps); options != nil {
-		connections.AfterAnswer = options.RefreshRunning
+		Rows:    connection.NewListRows(deps, openConnectionRows(install, exec, settingsDeps, vaultDeps)).Execute,
+		Titles:  install.OperationTitles,
+		Options: openRowOptions(install, exec, deps),
 	}
 	calls := connection.NewCalls(
 		connections, openCallSource(install, exec), vaultDeps.Clock, connection.NewWait(vaultDeps.Clock.StartTimer), notices,

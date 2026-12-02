@@ -232,16 +232,15 @@ func openVaultTextVersions(v vaultParts, db *vaultIndex, plugins textversion.Tex
 	return setVaultSearch(v, chunks)
 }
 
-// sourceOpening opens the search source of the installation and hands it to the use cases that follow it.
-type sourceOpening struct {
+type sourceOpener struct {
 	Binding sourcebridge.Binding
 	Chunks  *note.ChunkTokens
 	Health  *pluginhealth.FollowSearchSource
 }
 
-func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources) sourceOpening {
+func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources) *sourceOpener {
 	runtime := getRunningExecution(exec, safeMode).Runtime
-	return sourceOpening{
+	return &sourceOpener{
 		Binding: sourcebridge.Binding{
 			Activator:    runtime.Activator,
 			Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
@@ -252,7 +251,7 @@ func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEnd
 	}
 }
 
-func openSource(s sourceOpening, ctx context.Context) (*sourcebridge.Source, func() error, error) {
+func openSource(s *sourceOpener, ctx context.Context) (*sourcebridge.Source, func() error, error) {
 	source, closeSource, err := s.Binding.Open(ctx)
 	if source != nil {
 		s.Chunks.Follow(source, source.WatchDescription)
@@ -260,7 +259,7 @@ func openSource(s sourceOpening, ctx context.Context) (*sourcebridge.Source, fun
 	return source, closeSource, err
 }
 
-func openWatchedSource(s sourceOpening, ctx context.Context) (*sourcebridge.Source, func() error, error) {
+func openWatchedSource(s *sourceOpener, ctx context.Context) (*sourcebridge.Source, func() error, error) {
 	source, closeSource, err := s.Binding.OpenWatching(ctx)
 	if source != nil {
 		s.Chunks.Follow(source, source.WatchDescription)

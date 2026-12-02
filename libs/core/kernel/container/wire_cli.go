@@ -96,7 +96,7 @@ func newCLIPluginWork(install pluginInstall, exec *PluginExecution, r *cliRun) c
 }
 
 type cliIndex struct {
-	source   sourceOpening
+	source   *sourceOpener
 	workers  int
 	openWork cliPluginWork
 	closers  *[]func() error
@@ -200,7 +200,7 @@ func reportSearchFallback(errorHandler window.ErrorHandler, err error) {
 	}
 }
 
-func openCLIEmbedder(closers *[]func() error, source sourceOpening, ctx context.Context) (sourceAccess, error) {
+func openCLIEmbedder(closers *[]func() error, source *sourceOpener, ctx context.Context) (sourceAccess, error) {
 	embedder, closeEmbedder, why := openSource(source, ctx)
 	if closeEmbedder != nil {
 		*closers = append(*closers, closeEmbedder)

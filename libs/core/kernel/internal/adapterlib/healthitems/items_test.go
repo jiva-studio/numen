@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/healthitems"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/healthitems"
 )
 
 const (

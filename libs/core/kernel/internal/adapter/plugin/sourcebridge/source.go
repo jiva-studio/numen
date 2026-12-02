@@ -41,14 +41,12 @@ type Source struct {
 	mu      sync.Mutex
 	current description
 
-	announceMu      sync.Mutex
-	changeMu        sync.Mutex
-	announced       searchsource.Description
-	listeners       []func()
-	handleReadError func(error)
-	readMu          sync.Mutex
-	lastRead        readOutcome
-	stopWatch       func()
+	announceMu sync.Mutex
+	changeMu   sync.Mutex
+	announced  searchsource.Description
+	listeners  []func()
+	reads      readReports
+	stopWatch  func()
 }
 
 // Open finds the plugin that declares the search source capability and takes its description from kept, or
@@ -80,7 +78,7 @@ func OpenWatching(
 	if err != nil {
 		return nil, err
 	}
-	b.handleReadError = handleReadError
+	b.reads.handle = handleReadError
 	b.stopWatch = plugins.WatchPluginConfig(b.service.PluginID, b.announceDescriptionChange)
 	b.reportReadError(readErr)
 	return b, nil
@@ -267,34 +265,41 @@ func (b *Source) WatchDescription(fn func()) {
 // failed read the description and the listeners stay as they were, and the next read that succeeds
 // announces the change.
 func (b *Source) SetDescriptionReadErrorHandler(fn func(error)) {
-	b.readMu.Lock()
-	defer b.readMu.Unlock()
-	b.handleReadError = fn
+	b.reads.mu.Lock()
+	defer b.reads.mu.Unlock()
+	b.reads.handle = fn
 }
 
 func (b *Source) reportReadError(err error) {
-	b.readMu.Lock()
-	b.lastRead = readOutcome{err: err, isRead: true}
-	handle := b.handleReadError
-	b.readMu.Unlock()
+	b.reads.mu.Lock()
+	b.reads.last = readOutcome{err: err, isRead: true}
+	handle := b.reads.handle
+	b.reads.mu.Unlock()
 	if handle != nil {
 		handle(err)
 	}
 }
 
-// PluginID is the id of the plugin the source reads.
+// PluginID is the plugin that provides the capability, as resolved when the source was opened.
 func (b *Source) PluginID() string { return b.service.PluginID }
 
 // WatchReadError registers fn as SetDescriptionReadErrorHandler does, and passes it the outcome of the last read
 // at once, so that no outcome is lost between the open of the source and the registration.
 func (b *Source) WatchReadError(fn func(error)) {
-	b.readMu.Lock()
-	b.handleReadError = fn
-	last := b.lastRead
-	b.readMu.Unlock()
+	b.reads.mu.Lock()
+	b.reads.handle = fn
+	last := b.reads.last
+	b.reads.mu.Unlock()
 	if last.isRead {
 		fn(last.err)
 	}
+}
+
+// readReports is the handler of the outcomes of the reads of the description and the last outcome.
+type readReports struct {
+	mu     sync.Mutex
+	handle func(error)
+	last   readOutcome
 }
 
 type readOutcome struct {

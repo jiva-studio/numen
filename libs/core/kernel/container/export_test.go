@@ -97,11 +97,11 @@ func NotesShowingMoves(
 
 func GetNoteChanges(notes NoteUseCases) hostvault.NoteChanges { return getNoteChanges(notes) }
 
-func sourceOf(c TestInstallation) sourceOpening {
+func sourceOf(c TestInstallation) *sourceOpener {
 	return newSourceBinding(c.Execution, c.SafeMode, c.Endpoints, c.Resources)
 }
 
-func embedderReady(c sourceOpening) bool {
+func embedderReady(c *sourceOpener) bool {
 	_, err := c.Binding.Plugins.ResolveCapability(bridge.CapabilitySearchSource)
 	return err == nil
 }

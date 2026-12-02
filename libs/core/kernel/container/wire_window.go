@@ -133,7 +133,7 @@ type windowStartup struct {
 }
 
 type windowPlugins struct {
-	source          sourceOpening
+	source          *sourceOpener
 	tasks           *run.Tasks
 	events          pluginEventEmitter
 	vault           windowsession.PluginVaultPath
@@ -145,7 +145,7 @@ type windowPlugins struct {
 	newVaultsFolder vaultusecase.NewVaultsFolder
 }
 
-func openWindowPlugins(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, db *vaultIndex, source sourceOpening) windowPlugins {
+func openWindowPlugins(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, db *vaultIndex, source *sourceOpener) windowPlugins {
 	tasks := run.NewTasks()
 	exec.Runtime.SetOnFailureCleared(func(string) { settingsDeps.PluginChanges.Signal() })
 	reportDependencies(exec.Watch.dependencyReporter, tasks, vaultDeps.RecordLog)

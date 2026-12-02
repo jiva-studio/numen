@@ -46,8 +46,8 @@ func (e *Events) Join() (changes <-chan []settings.Setting, leave func(), isFirs
 	}, isFirst
 }
 
-// Start sets the values the readers are told changes against, and the function that stops the watch of the
-// file when the last reader leaves.
+// Start sets the values that a change is measured against, and the function that stops the watch of the
+// file once the last reader is gone.
 func (e *Events) Start(values settings.Values, stop func()) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
