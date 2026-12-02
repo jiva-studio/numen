@@ -6,13 +6,13 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchfunction"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
+	getday "github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
 )
 
 const notReadyWarning = "the task index is still being built, so the answer may be incomplete"
@@ -135,12 +135,13 @@ func newInvalidError(format string, args ...any) error {
 }
 
 func newFunction(build buildFilter, vaults Vaults, clock ports.Clock) searchfunction.Function {
+	getToday := getday.New(clock)
 	list := func(ctx context.Context, call searchfunction.Call, query func(tasks Tasks, today string, f filter.Filter) index.PathList) ([]string, string, error) {
 		tasks, err := vaults.GetTasks(ctx, call.VaultID)
 		if err != nil {
 			return nil, "", err
 		}
-		today := clock.Now().Format(time.DateOnly)
+		today := getToday.Execute()
 		f, err := build(call, today)
 		if err != nil {
 			return nil, "", err

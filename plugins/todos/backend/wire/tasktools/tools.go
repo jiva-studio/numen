@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
@@ -56,7 +55,7 @@ func (t *Tools) addTaskList(registry *tools.Registry) error {
 		if err != nil {
 			return TaskListOutput{}, err
 		}
-		listing := scope.Tasks.List(t.clock.Now().Format(time.DateOnly), f, filter.ClampLimit(in.Limit, defaultLimit, maxLimit))
+		listing := scope.Tasks.List(t.today.Execute(), f, filter.ClampLimit(in.Limit, defaultLimit, maxLimit))
 		out := TaskListOutput{Tasks: make([]TaskOutput, 0, len(listing.Tasks)), Total: listing.Total}
 		for _, task := range listing.Tasks {
 			out.Tasks = append(out.Tasks, encodeTask(task))
@@ -178,7 +177,7 @@ func (t *Tools) addTaskSetDone(registry *tools.Registry) error {
 			return TaskOutput{}, describe(in.Path, err)
 		}
 		result, err := scope.Completer.Execute(ctx, complete.Request{
-			Path: in.Path, Line: in.Line, IsProseLine: false, Raw: found.Raw, IsDone: in.IsDone, Today: t.clock.Now().Format(time.DateOnly),
+			Path: in.Path, Line: in.Line, IsProseLine: false, Raw: found.Raw, IsDone: in.IsDone, Today: t.today.Execute(),
 		})
 		if err != nil {
 			return TaskOutput{}, err

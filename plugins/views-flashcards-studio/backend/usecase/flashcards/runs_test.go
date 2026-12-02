@@ -31,7 +31,7 @@ func TestGetRunReturnsErrNoRunForAnUnopenedRun(t *testing.T) {
 	}
 
 	log := flashcards.Log{Stores: stubLogStores{}, Entropy: machineclock.Entropy{}}
-	run, err := r.Open(t.Context(), log, domain.Vault{ID: "v1"}, time.Unix(1700000000, 0))
+	run, err := r.Open(t.Context(), log, domain.Vault{ID: "v1"}, newFakeClock(time.Unix(1700000000, 0)))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

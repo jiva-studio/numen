@@ -372,6 +372,26 @@
       "target": "extractable-requirements"
     },
     {
+      "name": "go/handler-clock",
+      "paths": [
+        "plugins/*/backend/wire/**",
+        "plugins/*/backend/service/**",
+        "libs/core/*/adapter/window/**",
+        "libs/core/*/adapter/plugin/**",
+        "**/go.mod",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "plugin",
+        "slow"
+      ],
+      "selftest": "structure/go/handler-clock/check_test.go",
+      "runner": "go",
+      "target": "handler-clock"
+    },
+    {
       "name": "go/identities",
       "paths": [
         "libs/core/kernel/domain/**",

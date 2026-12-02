@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
+	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
 )
 
 const (
@@ -52,12 +53,12 @@ type Vaults interface {
 // Tools provides the task tools over the vault each call names.
 type Tools struct {
 	vaults Vaults
-	clock  ports.Clock
+	today  today.GetToday
 }
 
 // New returns the tools; the clock gives the day the due filters compare with.
 func New(vaults Vaults, clock ports.Clock) *Tools {
-	return &Tools{vaults: vaults, clock: clock}
+	return &Tools{vaults: vaults, today: today.New(clock)}
 }
 
 func (t *Tools) getScope(ctx context.Context) (Scope, error) {
