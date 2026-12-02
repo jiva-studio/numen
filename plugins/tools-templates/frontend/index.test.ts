@@ -52,6 +52,8 @@ const createFiles = (folders: Record<string, readonly VaultEntry[]>): VaultFiles
   move: () => Promise.reject(new Error('unused')),
   createFolder: () => Promise.reject(new Error('unused')),
   createNote: () => Promise.reject(new Error('unused')),
+  readText: () => Promise.reject(new Error('unused')),
+  writeText: () => Promise.reject(new Error('unused')),
 })
 
 const invented = {

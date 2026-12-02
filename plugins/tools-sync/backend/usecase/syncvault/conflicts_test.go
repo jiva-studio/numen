@@ -2,6 +2,7 @@ package syncvault_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -141,17 +142,20 @@ func TestSyncVault_ASecondConflictKeepsTheFirstCopyAndCreatesAnotherWithANumber(
 	wantNote(t, p.b, target, synctest.GetConflictCopy("Shopping list", 2), "tea")
 }
 
-func TestSyncVault_AFileChangedOnTwoComputersKeepsTheHeadAndMakesNoCopyAndNoWarning(t *testing.T) {
+func TestSyncVault_AFileChangedOnTwoComputersKeepsTheHeadAndTheOtherBytesInACopyOnBoth(t *testing.T) {
 	p := newPair(t)
 	p.conflict(t, pdf, pdfText+" there", pdfText+" here")
+	copyPath := "Papers/Report (conflict " + synctest.GetNow().Format(time.DateOnly) + ").pdf"
 
 	sync(t, p.b, target)
 	sync(t, p.a, source)
 
 	wantNote(t, p.b, target, pdf, pdfText+" there")
+	wantNote(t, p.b, target, copyPath, pdfText+" here")
 	wantNote(t, p.a, source, pdf, pdfText+" there")
-	if p.b.HasItemKey(healthkey.Create("conflicts", string(target))) || len(p.heads(t)) != 1 {
-		t.Errorf("health items = %+v with %d files on the server, want no warning and no copy", p.b.Health.List(), len(p.heads(t)))
+	wantNote(t, p.a, source, copyPath, pdfText+" here")
+	if !p.b.HasItem(syncvault.GetConflictText(1)) || len(p.heads(t)) != 2 {
+		t.Errorf("health items = %+v with %d files on the server, want the warning and the file with its copy", p.b.Health.List(), len(p.heads(t)))
 	}
 }
 

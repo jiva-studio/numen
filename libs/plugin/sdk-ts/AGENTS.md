@@ -23,4 +23,4 @@ A module creates no transport and no client when it loads. A client is made in t
 
 ## Names and types
 
-A function is an imperative verb phrase (`getAssetUrl`, `createApi`, `formatFingerprint`) or a predicate (`isWebAddress`). A caught value or a value read from outside is `unknown`, narrowed where it is read; the SDK has no alias of it.
+A function is an imperative verb phrase (`getBytesQuery`, `createApi`, `formatFingerprint`) or a predicate (`isWebAddress`). A caught value or a value read from outside is `unknown`, narrowed where it is read; the SDK has no alias of it.

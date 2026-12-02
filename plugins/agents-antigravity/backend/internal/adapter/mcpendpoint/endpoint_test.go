@@ -182,7 +182,7 @@ func TestConstantsStatesAuthAndSchemaEdges(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if closeErr := served.Close(t.Context()); closeErr != nil {
+		if closeErr := served.Close(context.WithoutCancel(t.Context())); closeErr != nil {
 			t.Error(closeErr)
 		}
 	})

@@ -56,6 +56,12 @@ const (
 	// FileServiceGetDownloadProgressProcedure is the fully-qualified name of the FileService's
 	// GetDownloadProgress RPC.
 	FileServiceGetDownloadProgressProcedure = "/numen.v1.FileService/GetDownloadProgress"
+	// FileServiceReadTextFileProcedure is the fully-qualified name of the FileService's ReadTextFile
+	// RPC.
+	FileServiceReadTextFileProcedure = "/numen.v1.FileService/ReadTextFile"
+	// FileServiceWriteTextFileProcedure is the fully-qualified name of the FileService's WriteTextFile
+	// RPC.
+	FileServiceWriteTextFileProcedure = "/numen.v1.FileService/WriteTextFile"
 )
 
 // FileServiceClient is a client for the numen.v1.FileService service.
@@ -92,6 +98,13 @@ type FileServiceClient interface {
 	// GetDownloadProgress says how much of the file at the path the provider has downloaded so far. It is
 	// not known when the provider runs no download of that path.
 	GetDownloadProgress(context.Context, *connect.Request[v1.GetDownloadProgressRequest]) (*connect.Response[v1.GetDownloadProgressResponse], error)
+	// ReadTextFile reads a whole file of the vault as UTF-8 text, with the file stat it had when it was
+	// read. The stat carries the hash of the text, and is what WriteTextFile takes as its baseline.
+	ReadTextFile(context.Context, *connect.Request[v1.ReadTextFileRequest]) (*connect.Response[v1.ReadTextFileResponse], error)
+	// WriteTextFile replaces a whole file of the vault with text, if the file still has the hash of the
+	// baseline. A file changed or removed since returns CONFLICT and nothing is written. No baseline
+	// writes over whatever is there, or makes the file. A note is written as it is given.
+	WriteTextFile(context.Context, *connect.Request[v1.WriteTextFileRequest]) (*connect.Response[v1.WriteTextFileResponse], error)
 }
 
 // NewFileServiceClient constructs a client for the numen.v1.FileService service. By default, it
@@ -159,6 +172,18 @@ func NewFileServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(fileServiceMethods.ByName("GetDownloadProgress")),
 			connect.WithClientOptions(opts...),
 		),
+		readTextFile: connect.NewClient[v1.ReadTextFileRequest, v1.ReadTextFileResponse](
+			httpClient,
+			baseURL+FileServiceReadTextFileProcedure,
+			connect.WithSchema(fileServiceMethods.ByName("ReadTextFile")),
+			connect.WithClientOptions(opts...),
+		),
+		writeTextFile: connect.NewClient[v1.WriteTextFileRequest, v1.WriteTextFileResponse](
+			httpClient,
+			baseURL+FileServiceWriteTextFileProcedure,
+			connect.WithSchema(fileServiceMethods.ByName("WriteTextFile")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -173,6 +198,8 @@ type fileServiceClient struct {
 	fetchFile           *connect.Client[v1.FetchFileRequest, v1.FetchFileResponse]
 	dropDownload        *connect.Client[v1.DropDownloadRequest, v1.DropDownloadResponse]
 	getDownloadProgress *connect.Client[v1.GetDownloadProgressRequest, v1.GetDownloadProgressResponse]
+	readTextFile        *connect.Client[v1.ReadTextFileRequest, v1.ReadTextFileResponse]
+	writeTextFile       *connect.Client[v1.WriteTextFileRequest, v1.WriteTextFileResponse]
 }
 
 // ListFiles calls numen.v1.FileService.ListFiles.
@@ -220,6 +247,16 @@ func (c *fileServiceClient) GetDownloadProgress(ctx context.Context, req *connec
 	return c.getDownloadProgress.CallUnary(ctx, req)
 }
 
+// ReadTextFile calls numen.v1.FileService.ReadTextFile.
+func (c *fileServiceClient) ReadTextFile(ctx context.Context, req *connect.Request[v1.ReadTextFileRequest]) (*connect.Response[v1.ReadTextFileResponse], error) {
+	return c.readTextFile.CallUnary(ctx, req)
+}
+
+// WriteTextFile calls numen.v1.FileService.WriteTextFile.
+func (c *fileServiceClient) WriteTextFile(ctx context.Context, req *connect.Request[v1.WriteTextFileRequest]) (*connect.Response[v1.WriteTextFileResponse], error) {
+	return c.writeTextFile.CallUnary(ctx, req)
+}
+
 // FileServiceHandler is an implementation of the numen.v1.FileService service.
 type FileServiceHandler interface {
 	// ListFiles is what one folder of the vault holds. A tree asks for a folder
@@ -254,6 +291,13 @@ type FileServiceHandler interface {
 	// GetDownloadProgress says how much of the file at the path the provider has downloaded so far. It is
 	// not known when the provider runs no download of that path.
 	GetDownloadProgress(context.Context, *connect.Request[v1.GetDownloadProgressRequest]) (*connect.Response[v1.GetDownloadProgressResponse], error)
+	// ReadTextFile reads a whole file of the vault as UTF-8 text, with the file stat it had when it was
+	// read. The stat carries the hash of the text, and is what WriteTextFile takes as its baseline.
+	ReadTextFile(context.Context, *connect.Request[v1.ReadTextFileRequest]) (*connect.Response[v1.ReadTextFileResponse], error)
+	// WriteTextFile replaces a whole file of the vault with text, if the file still has the hash of the
+	// baseline. A file changed or removed since returns CONFLICT and nothing is written. No baseline
+	// writes over whatever is there, or makes the file. A note is written as it is given.
+	WriteTextFile(context.Context, *connect.Request[v1.WriteTextFileRequest]) (*connect.Response[v1.WriteTextFileResponse], error)
 }
 
 // NewFileServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -317,6 +361,18 @@ func NewFileServiceHandler(svc FileServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(fileServiceMethods.ByName("GetDownloadProgress")),
 		connect.WithHandlerOptions(opts...),
 	)
+	fileServiceReadTextFileHandler := connect.NewUnaryHandler(
+		FileServiceReadTextFileProcedure,
+		svc.ReadTextFile,
+		connect.WithSchema(fileServiceMethods.ByName("ReadTextFile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	fileServiceWriteTextFileHandler := connect.NewUnaryHandler(
+		FileServiceWriteTextFileProcedure,
+		svc.WriteTextFile,
+		connect.WithSchema(fileServiceMethods.ByName("WriteTextFile")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.FileService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case FileServiceListFilesProcedure:
@@ -337,6 +393,10 @@ func NewFileServiceHandler(svc FileServiceHandler, opts ...connect.HandlerOption
 			fileServiceDropDownloadHandler.ServeHTTP(w, r)
 		case FileServiceGetDownloadProgressProcedure:
 			fileServiceGetDownloadProgressHandler.ServeHTTP(w, r)
+		case FileServiceReadTextFileProcedure:
+			fileServiceReadTextFileHandler.ServeHTTP(w, r)
+		case FileServiceWriteTextFileProcedure:
+			fileServiceWriteTextFileHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -380,4 +440,12 @@ func (UnimplementedFileServiceHandler) DropDownload(context.Context, *connect.Re
 
 func (UnimplementedFileServiceHandler) GetDownloadProgress(context.Context, *connect.Request[v1.GetDownloadProgressRequest]) (*connect.Response[v1.GetDownloadProgressResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.FileService.GetDownloadProgress is not implemented"))
+}
+
+func (UnimplementedFileServiceHandler) ReadTextFile(context.Context, *connect.Request[v1.ReadTextFileRequest]) (*connect.Response[v1.ReadTextFileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.FileService.ReadTextFile is not implemented"))
+}
+
+func (UnimplementedFileServiceHandler) WriteTextFile(context.Context, *connect.Request[v1.WriteTextFileRequest]) (*connect.Response[v1.WriteTextFileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.FileService.WriteTextFile is not implemented"))
 }

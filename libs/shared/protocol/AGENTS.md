@@ -38,6 +38,7 @@ A pair of window and host methods merges when one handler answers both from the 
 - `NoteService.RenameNote` renames the note a window has open and answers a conflict with prose the caller never saw and `is_index_outdated`. `HostNoteService.RenameNote` renames a path of the vault the plugin's identity works through the arranger and has neither.
 - `VaultService.GetVaultState` and `GetCurrentVault` answer for one window: its vault, its scan and its id by `window_id`. `HostVaultService.GetHostVault` answers for the plugin's identity, with the vault unset when none is shown. Mounting `VaultService` whole on the host endpoint would need a host `WatchVaultChanges`, which no plugin asks for.
 - `NoteService.ResolveAddresses` resolves addresses and the wikilinks of a text across vaults (`vault_id`, `is_crossed`). `HostLinkService.ResolveLinks` resolves the links of one note path into `HostLink`s. `MediaService.ResolveAddress` resolves a media address and is another subject.
+- `FileService.ReadTextFile` and `WriteTextFile` move the UTF-8 text of a file of the vault the window shows, with a size limit and `is_index_outdated`. `HostFileService.ReadFile` and `WriteFile` move the bytes of a file of the vault the plugin's identity works in.
 
 ## An error code is a successful response; a status code is not
 

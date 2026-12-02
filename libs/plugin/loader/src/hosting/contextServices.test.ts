@@ -44,7 +44,7 @@ const createServices = () => {
     read: vi.fn(() => Promise.resolve({ body: 'Example prose.' })),
     readProperties: vi.fn(() => Promise.resolve({ title: 'Example' })),
     createUntitledNote: vi.fn(() => Promise.resolve('Untitled.md')),
-    write: vi.fn(() => Promise.resolve('next')),
+    writeBody: vi.fn(() => Promise.resolve('next')),
   } as unknown as VaultNotes
   const relations = {
     roles: ['parent', 'child', 'jump'],
@@ -62,6 +62,8 @@ const createServices = () => {
     move: vi.fn(() => Promise.resolve()),
     createFolder: vi.fn(() => Promise.resolve()),
     createNote: vi.fn(() => Promise.resolve('a.md')),
+    readText: vi.fn(() => Promise.resolve(asValue({ text: 'Milk\n', at: 'first' }))),
+    writeText: vi.fn(() => Promise.resolve(asValue('next'))),
   } as unknown as VaultFiles
   const buffers = {
     track: vi.fn(() => ({ dispose: vi.fn() })),
@@ -102,7 +104,7 @@ type Call = (services: HostServices) => unknown
 
 const NOTE_WRITES: Record<string, Call> = {
   createUntitledNote: (c) => c.vault.notes!.createUntitledNote(),
-  write: (c) => c.vault.notes!.write('a.md', 'Prose.', { body: '', at: 'original' }),
+  writeBody: (c) => c.vault.notes!.writeBody('a.md', 'Prose.', { body: '', at: 'original' }),
 }
 
 const NOTE_READS: Record<string, Call> = {
@@ -262,12 +264,53 @@ describe('a note a plugin reads and writes', () => {
     const { context, notes } = createContext(['vault:write'])
 
     const observed = { body: 'Example prose.', at: 'first' }
-    await context.host.vault.notes!.write('Notes/Example.md', 'New prose.', observed)
+    await context.host.vault.notes!.writeBody('Notes/Example.md', 'New prose.', observed)
 
-    expect(notes.write).toHaveBeenCalledWith('Notes/Example.md', 'New prose.', observed)
+    expect(notes.writeBody).toHaveBeenCalledWith('Notes/Example.md', 'New prose.', observed)
     await expect(context.host.vault.notes!.read('Notes/Example.md')).rejects.toThrowError(
       'Plugin "md.numen.sample" lacks required permission "vault:read" for notes.read',
     )
+  })
+
+  it('has no write of the whole note, only of its prose', () => {
+    const { context } = createContext(['vault:read', 'vault:write'])
+
+    expect(Object.keys(context.host.vault.notes ?? {})).not.toContain('write')
+    expect(Object.keys(context.host.vault.notes ?? {})).toContain('writeBody')
+  })
+})
+
+describe('a text file a plugin reads and writes whole', () => {
+  it('is read with vault:read, as the window answers it', async () => {
+    const { context, files } = createContext(['vault:read'])
+
+    expect(await context.host.vault.files!.readText('lists/todo.txt')).toStrictEqual(
+      asValue({ text: 'Milk\n', at: 'first' }),
+    )
+    expect(files.readText).toHaveBeenCalledWith('lists/todo.txt')
+  })
+
+  it('is written with vault:write over the fingerprint it was read with', async () => {
+    const { context, files } = createContext(['vault:write'])
+
+    expect(
+      await context.host.vault.files!.writeText('lists/todo.txt', 'Milk\nBread\n', 'first'),
+    ).toStrictEqual(asValue('next'))
+    expect(files.writeText).toHaveBeenCalledWith('lists/todo.txt', 'Milk\nBread\n', 'first')
+  })
+
+  it('is neither read nor written without the permissions', async () => {
+    const { context, files } = createContext([])
+
+    await Promise.resolve(context.host.vault.files?.readText('lists/todo.txt')).catch(
+      () => undefined,
+    )
+    await Promise.resolve(
+      context.host.vault.files?.writeText('lists/todo.txt', 'Milk\n', 'first'),
+    ).catch(() => undefined)
+
+    expect(files.readText).not.toHaveBeenCalled()
+    expect(files.writeText).not.toHaveBeenCalled()
   })
 })
 

@@ -1,17 +1,13 @@
 <script setup lang="ts">
 /**
- * Standalone Markdown and plain text editor tab component using CodeMirror 6.
+ * The editor of a note tab: its Markdown prose in CodeMirror 6.
  */
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { Editor } from '../editor'
 import type { Extension } from '@codemirror/state'
 import type { EditorHandle, NoteTabState } from '@numen/plugin-sdk'
 import { editorPreferences } from '../model/preferences'
-import {
-  getEditorExtensions,
-  getEditorLanguage,
-  useMarkdownDocument,
-} from '../model/useMarkdownDocument'
+import { getEditorExtensions, useMarkdownDocument } from '../model/useMarkdownDocument'
 import { Button } from '@numen/ui'
 import { WORDS } from '../words'
 
@@ -77,7 +73,6 @@ const {
 
 const editorExtensions = computed(() => getEditorExtensions(props))
 
-const editorLanguage = computed(() => getEditorLanguage(props))
 const fileConflict = computed(() => props.state?.fileConflict?.value ?? null)
 
 const DEFAULT_TAB_SIZE = 2
@@ -128,7 +123,6 @@ function onOpen(url: string) {
       v-if="editorPreferences"
       ref="editorRef"
       :model-value="docContent"
-      :language="editorLanguage"
       is-live
       :is-readonly="isReadOnly || state?.isReadOnly?.value === true || isLoading"
       :soft-wrap="editorPreferences.softWrap"

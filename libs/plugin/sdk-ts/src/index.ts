@@ -74,6 +74,8 @@ export type {
   WorkspaceHost,
   VaultEntry,
   VaultFiles,
+  FileText,
+  FileFailure,
   PathRename,
 } from './workspace'
 export { CONVERSATION, VAULT_SUMMARY, NOTE_EDITOR } from './views'
@@ -206,6 +208,6 @@ export {
   type Failure,
   type Result,
 } from '@numen/result'
-export { formatFingerprint, getAssetUrl, getBytesQuery, getRelationErrorWords } from './errors'
+export { formatFingerprint, getBytesQuery, getRelationErrorWords } from './errors'
 export { isWebAddress } from './webAddress'
 export { resolveAddress, type AddressSource } from './media'

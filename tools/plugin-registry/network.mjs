@@ -78,13 +78,12 @@ const listReachableHosts = (texts) =>
     .map((url) => url.host.toLowerCase())
 
 /**
- * The target of a frontend call: `local` for a relative path, a URL the host builds or a loopback
- * URL, `external` with its host for an absolute URL of another host, `unknown` when the start of
- * the target is not a literal.
+ * The target of a frontend call: `local` for a relative path or a loopback URL, `external` with its
+ * host for an absolute URL of another host, `unknown` when the start of the target is not a
+ * literal.
  */
 const readFrontendTarget = (target) => {
   if (target.kind === 'unknown') return target
-  if (target.kind === 'helper') return { kind: 'local' }
   const url = readUrlHost(target.text)
   if (url === null || isLoopbackHost(url.host)) return { kind: 'local' }
   return { kind: 'external', host: url.host.toLowerCase() }
@@ -143,9 +142,9 @@ const sortUnique = (values) => [...new Set(values.filter(Boolean))].sort()
  *
  * A Go client call counts unless every URL or `host:port` literal of its file is a loopback host;
  * a file without such a literal calls an address it is given, so its calls count. A frontend call
- * counts when its target is an absolute URL of a host that is not loopback; a relative path, a
- * `getAssetUrl(…)` of the SDK and a loopback URL do not. A frontend call whose target is not a
- * literal counts when the frontend code names a reachable host in a URL literal.
+ * counts when its target is an absolute URL of a host that is not loopback; a relative path and a
+ * loopback URL do not. A frontend call whose target is not a literal counts when the frontend
+ * code names a reachable host in a URL literal.
  *
  * @param {string} dir - the plugin folder
  * @param {Record<string, any>} json - the manifest in the schema's JSON form

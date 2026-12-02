@@ -29,7 +29,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	machineport "github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	catalogmanifest "github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
@@ -89,7 +88,7 @@ func newEventHost(t *testing.T, manifests map[string]catalogmanifest.Manifest, p
 	return newEventHostWithClock(t, testsupport.GetMachine(), manifests, ports)
 }
 
-func newEventHostWithClock(t *testing.T, clock machineport.Clock, manifests map[string]catalogmanifest.Manifest, ports map[string]int) *pluginhost.Host {
+func newEventHostWithClock(t *testing.T, clock supervision.Clock, manifests map[string]catalogmanifest.Manifest, ports map[string]int) *pluginhost.Host {
 	t.Helper()
 	host := pluginhost.New(clock, "desktop.editor")
 	host.Management.ContentTypes.SetContentTypeTable(contenttype.Open())

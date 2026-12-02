@@ -50,3 +50,6 @@ var ErrReadOnly = errors.New("this vault is read only")
 
 // ErrInvalidPath is a path that cannot be the folder of a new vault. Its text says why.
 var ErrInvalidPath = errors.New("the path cannot be the folder of a vault")
+
+// ErrNotText is a file read as text whose bytes are not UTF-8.
+var ErrNotText = errors.New("the file is not UTF-8 text")

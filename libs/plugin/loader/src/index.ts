@@ -55,6 +55,8 @@ export {
   type Disposable,
   type EditorSettings,
   type FileBuffers,
+  type FileFailure,
+  type FileText,
   type JsonObject,
   type JsonValue,
   type LinkDirection,

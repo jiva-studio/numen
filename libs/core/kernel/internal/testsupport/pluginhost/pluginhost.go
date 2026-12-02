@@ -5,8 +5,6 @@ package pluginhost
 import (
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
@@ -52,7 +50,7 @@ type Host struct {
 	Supervision *container.PluginSupervision
 }
 
-func New(clock machineport.Clock, target string, dirs ...string) *Host {
+func New(clock supervision.Clock, target string, dirs ...string) *Host {
 	management, supervision := container.NewPluginRoles(clock, target, dirs...)
 	return &Host{Management: management, Supervision: supervision}
 }

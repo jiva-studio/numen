@@ -154,6 +154,8 @@ export function createHost({ linked = {}, folders = {} }: HostOptions = {}) {
       recorded.made.push(`createFolder ${path}`)
     },
     createNote: record(NOTE_TYPE),
+    readText: () => Promise.reject(new Error('a files tab reads no text')),
+    writeText: () => Promise.reject(new Error('a files tab writes no text')),
   }
 
   const slots = createMockSlotHost()
