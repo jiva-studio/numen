@@ -489,18 +489,13 @@ func getFilesChangedMask(event string) (domain.FileType, bool) {
 // without a mask, or with a mask one of the types matches, or declares no onFilesChanged event and so
 // filters nothing.
 func (m Manifest) IsTakingFileTypes(types []domain.FileType) bool {
-	isMasked := false
-	for _, declared := range m.ActivationEvents {
-		if declared.Event == ActivationEventFilesChanged {
-			return true
-		}
-		mask, hasMask := getFilesChangedMask(declared.Event)
-		if hasMask && isMaskTakingFileTypes(mask, types) {
-			return true
-		}
-		isMasked = isMasked || hasMask
+	if len(m.ListActivationEvents(ActivationEventFilesChanged, types, true)) > 0 {
+		return true
 	}
-	return !isMasked
+	return !slices.ContainsFunc(m.ActivationEvents, func(declared ActivationEvent) bool {
+		_, hasMask := getFilesChangedMask(declared.Event)
+		return hasMask
+	})
 }
 
 func isMaskTakingFileTypes(mask domain.FileType, types []domain.FileType) bool {

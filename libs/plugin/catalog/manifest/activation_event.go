@@ -3,6 +3,7 @@ package manifest
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/when"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -16,10 +17,8 @@ type ActivationEvent struct {
 	When string
 }
 
-// activationConditionVariable is the only variable a condition of an activation event reads: an event
-// comes from no window and has no target.
-const activationConditionVariable = "config"
-
+// errNotOverConfig refuses a condition over another variable: an activation event comes from no window and has
+// no target.
 var errNotOverConfig = errors.New("the condition reads a variable other than config")
 
 // ListActivationEvents lists the declared activation events that match event and, where the event carries file
@@ -27,13 +26,10 @@ var errNotOverConfig = errors.New("the condition reads a variable other than con
 func (m Manifest) ListActivationEvents(event string, types []domain.FileType, isFiltered bool) []ActivationEvent {
 	var matching []ActivationEvent
 	for _, declared := range m.ActivationEvents {
-		if !isMatchingActivationEvent(declared.Event, event) {
-			continue
+		mask, hasMask := getFilesChangedMask(declared.Event)
+		if isMatchingActivationEvent(declared.Event, event) && (!isFiltered || !hasMask || isMaskTakingFileTypes(mask, types)) {
+			matching = append(matching, declared)
 		}
-		if mask, hasMask := getFilesChangedMask(declared.Event); isFiltered && hasMask && !isMaskTakingFileTypes(mask, types) {
-			continue
-		}
-		matching = append(matching, declared)
 	}
 	return matching
 }
@@ -56,10 +52,8 @@ func checkActivationCondition(text string) error {
 	if err != nil {
 		return err
 	}
-	for _, name := range condition.ListNames() {
-		if name != activationConditionVariable {
-			return fmt.Errorf("%w: %s", errNotOverConfig, name)
-		}
+	if names := condition.ListNames(); slices.ContainsFunc(names, func(name string) bool { return name != "config" }) {
+		return fmt.Errorf("%w: %v", errNotOverConfig, names)
 	}
 	return nil
 }
