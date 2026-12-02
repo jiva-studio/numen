@@ -2,11 +2,9 @@ package hostvault
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
-	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -17,9 +15,9 @@ import (
 // NoteChanges has the use cases that rename, move and remove the notes of a vault, repairing the
 // links that stop resolving.
 type NoteChanges struct {
-	Rename   note.Rename
-	Move     note.Move
-	Remove   note.RemoveNote
+	Rename   note.ReportedRename
+	Move     note.ReportedMove
+	Remove   note.ReportedRemoveNote
 	Links    note.EditLinks
 	AddLinks note.AddLinks
 }
@@ -52,11 +50,6 @@ func (a Arranger) RenameNote(ctx context.Context, path, title string) (string, b
 		return "", false, nil, err
 	}
 	rename, err := a.getChanges(v).Rename.Execute(ctx, v, path, title)
-	if rename.Moved != nil {
-		a.session.ReportWrites(v.ID, nil)
-	} else {
-		a.session.ReportWrites(v.ID, err)
-	}
 	return rename.Path, rename.By == naming.ByFilename, rename.Moved, err
 }
 
@@ -65,11 +58,7 @@ func (a Arranger) MoveNote(ctx context.Context, from, to string) (domain.MoveRes
 	if err != nil {
 		return domain.MoveResult{From: from, To: to}, err
 	}
-	move, err := a.getChanges(v).Move.Execute(ctx, v, from, to)
-	if move.IsMoved {
-		a.session.ReportWrites(v.ID, nil)
-	}
-	return move, err
+	return a.getChanges(v).Move.Execute(ctx, v, from, to)
 }
 
 func (a Arranger) RemoveNote(ctx context.Context, path string) (string, []string, error) {
@@ -78,12 +67,6 @@ func (a Arranger) RemoveNote(ctx context.Context, path string) (string, []string
 		return "", nil, err
 	}
 	removal, err := a.getChanges(v).Remove.Execute(ctx, v, path, false)
-	if errors.Is(err, note.ErrFolder) {
-		return "", nil, domain.NewDetailError(fmt.Sprintf("%s is a folder; pass the paths of the notes to remove", path), edit.ErrNotANote, err)
-	}
-	if removal.Trashed != "" {
-		a.session.ReportWrites(v.ID, nil)
-	}
 	return removal.Trashed, removal.Dangling, err
 }
 

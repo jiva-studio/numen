@@ -190,7 +190,7 @@ func buildWindow(
 		v.CutNotes = cutNotes(searchDeps.ChunkPolicy)
 		return createRefresh(v, db, db.Notes())
 	}}
-	notes, pluginNotes := newWindowNotes(vaultDeps, db, state, noteViews{Admission: page.Writes.AdmitWrite, Follow: page.Writes}, current)
+	notes, pluginNotes := newWindowNotes(vaultDeps, db, state, noteViews{Admission: page.Writes.AdmitWrite, Follow: page.Writes}, current, writeWake)
 	moves := createVaultUseCases(vaultDeps, ports, db)
 
 	diag := windowsession.NewDiagnostics(opening.Out, page.Window)
@@ -231,13 +231,13 @@ func buildWindow(
 	}
 }
 
-func newWindowNotes(vaultDeps vaultParts, db *vaultIndex, state *editor.Session, views noteViews, current *indexing.CurrentRefresh) (noteUseCases, hostvault.NoteChanges) {
+func newWindowNotes(vaultDeps vaultParts, db *vaultIndex, state *editor.Session, views noteViews, current *indexing.CurrentRefresh, wake indexing.WriteWake) (noteUseCases, hostvault.NoteChanges) {
 	update := indexing.NewUpdateIndex(current.Get).Execute
 	moves := note.NewTellMoveInShownVault(state.GetShownVault, createWindowView(state.Notices))
 	views.Moves = moves
 	notes := createNoteUseCases(vaultDeps, db, update, views)
 	pluginNotes := createNoteUseCases(vaultDeps, db, update, noteViews{Moves: moves})
-	return notes, getNoteChanges(pluginNotes)
+	return notes, getNoteChanges(pluginNotes, wake.ReportWrites)
 }
 
 func newTabKinds(exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, db *vaultIndex) tabKinds {
