@@ -14,6 +14,8 @@ const (
 	// SourcePlugin marks a log entry that is a line a plugin process wrote to its output.
 	SourcePlugin = "plugin"
 
+	pluginProperty = "plugin"
+
 	maxOutputLineBytes = 8 * 1024
 	outputQueueLines   = 256
 )
@@ -30,7 +32,7 @@ func forwardOutput(out io.Reader, record func(domainlogs.Entry), pluginID string
 		for line := range queue {
 			record(domainlogs.Entry{
 				Level: level, Source: SourcePlugin, Message: line,
-				Properties: map[string]string{"plugin": strconv.Quote(pluginID)},
+				Properties: map[string]string{pluginProperty: strconv.Quote(pluginID)},
 			})
 		}
 	}()
