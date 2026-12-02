@@ -42,7 +42,7 @@ func readShippedManifest(t *testing.T, plugin string) catalogmanifest.Manifest {
 func configOf(pluginID, key string, value any) map[string]any {
 	config := map[string]any{}
 	level := config
-	for _, part := range strings.Split(pluginID, ".") {
+	for part := range strings.SplitSeq(pluginID, ".") {
 		next := map[string]any{}
 		level[part] = next
 		level = next
