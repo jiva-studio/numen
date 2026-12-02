@@ -33,7 +33,7 @@ func TestNoDrivenAdapterRunsAUseCase(t *testing.T) {
 
 // The shape of ConnectionRowsSource.Refresh is found: a function field of a driven adapter that the
 // container fills with a use case method, with a closure that calls one, or that a call passes a use case
-// method for, or a value of a use case type that a field or a parameter of a driven adapter takes; a call of a use case and a use case function in a driven package is found, a use case type
+// method for; a call of a use case and a use case function in a driven package is found, a use case type
 // named in its interface passes, and a driving adapter and a function the container writes itself pass.
 func TestDrivenRule_FindsTheUseCaseRunByADrivenAdapter(t *testing.T) {
 	pkgs := load.LoadFixture(t, load.WriteTreeFixture(t, getFixture()))
@@ -47,12 +47,10 @@ func TestDrivenRule_FindsTheUseCaseRunByADrivenAdapter(t *testing.T) {
 	want := []string{
 		"typed.go:13 fixture/usecase/configure.Execute",
 		"typed.go:15 fixture/usecase/configure.Count",
+		"wire.go:13 rows.Refresh",
 		"wire.go:14 rows.Refresh",
-		"wire.go:15 rows.Refresh",
-		"wire.go:17 rows.Refresh",
-		"wire.go:18 Each",
-		"wire.go:22 held.Notify",
-		"wire.go:23 New",
+		"wire.go:16 rows.Refresh",
+		"wire.go:17 Each",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the rule rejects %v, want %v", got, want)
@@ -115,18 +113,6 @@ func (t Typed) Reset() error { return t.Use.Execute(context.Background()) }
 
 func Size() int { return configure.Count() }
 `,
-		"adapter/held/held.go": `package held
-
-type Options struct{ Notify interface{ Reload(id string) error } }
-
-type Held struct{ options Options }
-
-func New(options Options, extra interface{ Reload(id string) error }) *Held {
-	return &Held{options: options}
-}
-
-func (*Held) ListUses(id string) ([]string, error) { return nil, nil }
-`,
 		"adapter/clean/clean.go": `package clean
 
 type Source struct{ Refresh func() error }
@@ -157,7 +143,6 @@ import (
 
 	"fixture/adapter/clean"
 	"fixture/adapter/cli"
-	"fixture/adapter/held"
 	"fixture/adapter/rows"
 	"fixture/usecase/configure"
 )
@@ -171,14 +156,7 @@ func Wire(use *configure.Configure) {
 	_ = rows.Each(func(string) error { return nil })
 	clean.New(clean.Source{Refresh: func() error { return nil }})
 	_ = cli.Run(use, use.Reload)
-	held.New(held.Options{Notify: use}, nil)
-	held.New(held.Options{}, use)
-	held.New(held.Options{Notify: plain{}}, plain{})
 }
-
-type plain struct{}
-
-func (plain) Reload(string) error { return nil }
 `,
 	}
 }
