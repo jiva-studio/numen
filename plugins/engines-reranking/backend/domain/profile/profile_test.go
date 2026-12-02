@@ -340,3 +340,49 @@ func TestGetLocalUnknownModelUsesDefaultFolderText(t *testing.T) {
 		t.Errorf("error %q does not contain %q", err, want)
 	}
 }
+
+const pinnedRevision = "0123456789abcdef0123456789abcdef01234567"
+
+func getMergedLocal(t *testing.T, entry string) profile.Profile {
+	t.Helper()
+	table := getShippedProfiles(t).WithUserProfiles(
+		"/data/profiles",
+		[]profile.UserFile{{Path: "gte.json", Data: []byte(entry)}},
+		func(file string, err error) { t.Errorf("reported %s: %v", file, err) },
+	)
+	return getLocal(t, table, gteID)
+}
+
+func TestUserProfileThatPinsARevisionDropsTheShippedDependencies(t *testing.T) {
+	p := getMergedLocal(t, `{"id":"`+gteID+`","revision":"`+pinnedRevision+`"}`)
+
+	if p.Dependencies != nil {
+		t.Errorf("dependencies = %v, want none: the shipped files would be fetched instead of the pinned revision", p.Dependencies)
+	}
+	if p.Revision != pinnedRevision || p.OnnxFile != "onnx/model_quantized.onnx" {
+		t.Errorf("revision %q, onnxFile %q; want the pin and the shipped file", p.Revision, p.OnnxFile)
+	}
+}
+
+func TestUserProfileThatPinsSumsDropsTheShippedDependencies(t *testing.T) {
+	p := getMergedLocal(t, `{"id":"`+gteID+`","sha256":{"onnx/model_quantized.onnx":"abc"}}`)
+
+	if p.Dependencies != nil {
+		t.Errorf("dependencies = %v, want none: the shipped files would be fetched instead of the pinned sums", p.Dependencies)
+	}
+	if p.SHA256["onnx/model_quantized.onnx"] != "abc" {
+		t.Errorf("sha256 = %v, want the abc of the file", p.SHA256)
+	}
+}
+
+func TestUserProfileThatPinsARevisionKeepsTheDependenciesItNames(t *testing.T) {
+	p := getMergedLocal(t, `{"id":"`+gteID+`","revision":"`+pinnedRevision+`","dependencies":{"onnx/model_quantized.onnx":"mine-graph","tokenizer.json":"mine-tok"}}`)
+
+	want := map[string]string{"onnx/model_quantized.onnx": "mine-graph", "tokenizer.json": "mine-tok"}
+	if !maps.Equal(p.Dependencies, want) {
+		t.Errorf("dependencies = %v, want the %v of the file", p.Dependencies, want)
+	}
+	if p.Revision != pinnedRevision {
+		t.Errorf("revision = %q, want %q", p.Revision, pinnedRevision)
+	}
+}
