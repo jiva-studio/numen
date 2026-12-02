@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -98,9 +99,13 @@ func TestParallelsFindImageSelectsLatestMatchingName(t *testing.T) {
 		t.Error("expected error for missing prefix")
 	}
 
-	installFakeBin(t, binDir, "prlctl", `exit 1`)
-	if _, err := p.FindImage(t.Context(), "img-"); err == nil {
-		t.Error("expected error when prlctl fails")
+	installFakeBin(t, binDir, "prlctl", `printf "img-2026\n"; exit 1`)
+	_, err = p.FindImage(t.Context(), "img-")
+	if err == nil {
+		t.Fatal("expected error when prlctl fails")
+	}
+	if _, ok := errors.AsType[*exec.ExitError](err); !ok {
+		t.Errorf("FindImage error = %v, want wrapped *exec.ExitError", err)
 	}
 }
 
@@ -119,12 +124,17 @@ func TestParallelsReadAddressParsesListOutput(t *testing.T) {
 		t.Errorf("dash address: got %q, want empty", got)
 	}
 
+	installFakeBin(t, binDir, "prlctl", `printf "UUID STATUS IP_ADDR NAME\n{1} running\n"`)
+	if got := p.readAddress(t.Context(), "job1"); got != "" {
+		t.Errorf("short second line: got %q, want empty", got)
+	}
+
 	installFakeBin(t, binDir, "prlctl", `printf "UUID STATUS\n"`)
 	if got := p.readAddress(t.Context(), "job1"); got != "" {
 		t.Errorf("single line: got %q, want empty", got)
 	}
 
-	installFakeBin(t, binDir, "prlctl", `exit 1`)
+	installFakeBin(t, binDir, "prlctl", `printf "UUID STATUS IP_ADDR NAME\n{1} running 10.211.55.9 job1\n"; exit 1`)
 	if got := p.readAddress(t.Context(), "job1"); got != "" {
 		t.Errorf("prlctl error: got %q, want empty", got)
 	}
@@ -133,7 +143,7 @@ func TestParallelsReadAddressParsesListOutput(t *testing.T) {
 func TestParallelsRunCommandAndDestroyOperations(t *testing.T) {
 	binDir := t.TempDir()
 	logFile := filepath.Join(t.TempDir(), "calls.log")
-	installFakeBin(t, binDir, "ssh", `cat; printf "ok"`)
+	installFakeBin(t, binDir, "ssh", `cat; printf "ok"; printf ":err" >&2`)
 	installFakeBin(t, binDir, "prlctl", `
 if [ "$1" = "list" ]; then
   printf "keep-vm\njob-1\njob-2\n"
@@ -145,8 +155,8 @@ printf "%s\n" "$*" >> "`+logFile+`"
 
 	p := Parallels{SSHKey: "/tmp/key", SSHUser: "admin"}
 	out, err := p.RunCommand(t.Context(), Instance{Name: "job-1", Host: "10.0.0.2"}, "echo hi", "stdin-data:")
-	if err != nil || out != "stdin-data:ok" {
-		t.Fatalf("RunCommand got (%q, %v), want (stdin-data:ok, nil)", out, err)
+	if err != nil || out != "stdin-data:ok:err" {
+		t.Fatalf("RunCommand got (%q, %v), want (stdin-data:ok:err, nil)", out, err)
 	}
 
 	if err := p.DestroyLeftovers(t.Context(), "job-"); err != nil {
@@ -226,11 +236,105 @@ esac
 		t.Errorf("expected failed copy directory to be removed, stat err = %v", err)
 	}
 
-	// Boot timeout after clone and start succeeds returns the boot-wait error.
+	// Boot timeout after clone and start succeeds returns the boot-wait error and preserves instance name.
 	pBootTimeout := Parallels{SSHKey: "/tmp/k", SSHUser: "admin", BootWait: 50 * time.Millisecond}
-	if _, err := pBootTimeout.CreateInstance(t.Context(), "golden", "job-timeout"); err == nil || !strings.Contains(err.Error(), "did not accept a connection") {
+	timedOutInst, err := pBootTimeout.CreateInstance(t.Context(), "golden", "job-timeout")
+	if err == nil || !strings.Contains(err.Error(), "did not accept a connection") {
 		t.Errorf("boot timeout error = %v, want connection timeout error", err)
 	}
+	if timedOutInst.Name != "job-timeout" {
+		t.Errorf("timedOutInst.Name = %q, want job-timeout", timedOutInst.Name)
+	}
+}
+
+func TestParallelsCreateInstanceAndCloneErrorPaths(t *testing.T) {
+	t.Run("linked clone failure stops before start", func(t *testing.T) {
+		binDir := t.TempDir()
+		logFile := filepath.Join(t.TempDir(), "calls.log")
+		installFakeBin(t, binDir, "prlctl", `
+printf "%s\n" "$*" >> "`+logFile+`"
+if [ "$1" = "clone" ]; then exit 1; fi
+exit 0
+`)
+		useFakePath(t, binDir)
+
+		p := Parallels{BootWait: time.Second, CopyOnWrite: false}
+		inst, err := p.CreateInstance(t.Context(), "golden", "job-fail")
+		if err == nil || !strings.Contains(err.Error(), "clone golden") {
+			t.Fatalf("CreateInstance error = %v, want clone error", err)
+		}
+		if inst.Name != "job-fail" {
+			t.Errorf("inst.Name = %q, want job-fail", inst.Name)
+		}
+		raw, _ := os.ReadFile(logFile)
+		if strings.Contains(string(raw), "start") {
+			t.Errorf("prlctl start was called after clone failure:\n%s", raw)
+		}
+	})
+
+	t.Run("start failure returns start error", func(t *testing.T) {
+		binDir := t.TempDir()
+		installFakeBin(t, binDir, "prlctl", `
+if [ "$1" = "start" ]; then exit 1; fi
+exit 0
+`)
+		useFakePath(t, binDir)
+
+		p := Parallels{BootWait: time.Second, CopyOnWrite: false}
+		inst, err := p.CreateInstance(t.Context(), "golden", "job-start-fail")
+		if err == nil || !strings.Contains(err.Error(), "start job-start-fail") {
+			t.Fatalf("CreateInstance error = %v, want start error", err)
+		}
+		if inst.Name != "job-start-fail" {
+			t.Errorf("inst.Name = %q, want job-start-fail", inst.Name)
+		}
+	})
+
+	t.Run("copy-on-write clone propagates readHome, cp, rename, and register errors", func(t *testing.T) {
+		binDir := t.TempDir()
+		vmRoot := t.TempDir()
+		sourceHome := filepath.Join(vmRoot, "golden.pvm")
+		if err := os.MkdirAll(sourceHome, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(sourceHome, "config.pvs"), []byte("<VmName>golden</VmName>\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		useFakePath(t, binDir)
+		p := Parallels{CopyOnWrite: true}
+
+		// 1. readHome fails
+		installFakeBin(t, binDir, "prlctl", `exit 1`)
+		if err := p.cloneImage(t.Context(), "golden", "job-1"); err == nil {
+			t.Error("expected error when readHome fails")
+		}
+
+		// 2. cp fails
+		installFakeBin(t, binDir, "prlctl", `printf "Home: `+sourceHome+`/\n"`)
+		installFakeBin(t, binDir, "cp", `exit 1`)
+		if err := p.cloneImage(t.Context(), "golden", "job-2"); err == nil {
+			t.Error("expected error when cp fails")
+		}
+
+		// 3. renameInConfig fails (copied config does not contain source name)
+		installFakeBin(t, binDir, "cp", `mkdir -p "$3" && printf "<VmName>other</VmName>\n" > "$3/config.pvs"`)
+		if err := p.cloneImage(t.Context(), "golden", "job-3"); err == nil {
+			t.Error("expected error when renameInConfig fails")
+		}
+
+		// 4. prlctl register fails
+		installFakeBin(t, binDir, "cp", `mkdir -p "$3" && cat "$2/config.pvs" > "$3/config.pvs"`)
+		installFakeBin(t, binDir, "prlctl", `
+case "$1:$2" in
+  list:-i) printf "Home: `+sourceHome+`/\n" ;;
+  register:*) exit 1 ;;
+  list:-a) printf "golden\njob-4\n" ;;
+esac
+`)
+		if err := p.cloneImage(t.Context(), "golden", "job-4"); err == nil {
+			t.Error("expected error when prlctl register fails")
+		}
+	})
 }
 
 func TestReadHomeAndConfirmRegisteredErrors(t *testing.T) {
@@ -245,11 +349,19 @@ func TestReadHomeAndConfirmRegisteredErrors(t *testing.T) {
 		t.Error("expected error when VM is not in list")
 	}
 
-	installFakeBin(t, binDir, "prlctl", `exit 1`)
-	if _, err := readHome(t.Context(), "golden"); err == nil {
-		t.Error("expected error when prlctl fails in readHome")
+	installFakeBin(t, binDir, "prlctl", `printf "Home: /tmp/golden.pvm\ngolden\n"; exit 1`)
+	_, err := readHome(t.Context(), "golden")
+	if err == nil {
+		t.Fatal("expected error when prlctl fails in readHome")
 	}
-	if err := confirmRegistered(t.Context(), "golden"); err == nil {
-		t.Error("expected error when prlctl fails in confirmRegistered")
+	if _, ok := errors.AsType[*exec.ExitError](err); !ok {
+		t.Errorf("readHome error = %v, want wrapped *exec.ExitError", err)
+	}
+	err = confirmRegistered(t.Context(), "golden")
+	if err == nil {
+		t.Fatal("expected error when prlctl fails in confirmRegistered")
+	}
+	if _, ok := errors.AsType[*exec.ExitError](err); !ok {
+		t.Errorf("confirmRegistered error = %v, want wrapped *exec.ExitError", err)
 	}
 }
