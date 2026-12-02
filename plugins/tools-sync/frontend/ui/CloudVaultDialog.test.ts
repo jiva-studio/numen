@@ -65,6 +65,29 @@ describe('CloudVaultDialog', () => {
 
     expect(wrapper.emitted('choose')).toStrictEqual([['Plain', 'bb22']])
   })
+
+  it('selects no other vault when the requested one is not offered', async () => {
+    const wrapper = mount(CloudVaultDialog, {
+      attachTo: document.body,
+      props: { cloudVaults: cloud, freeVaults: [device('Plain')], question: '', remoteId: 'zz99' },
+    })
+    await wrapper.vm.$nextTick()
+
+    expect(getButton().disabled).toBe(true)
+    getButton().click()
+    expect(wrapper.emitted('choose')).toBeUndefined()
+  })
+
+  it('selects the requested vault when it is offered', async () => {
+    const wrapper = mount(CloudVaultDialog, {
+      attachTo: document.body,
+      props: { cloudVaults: cloud, freeVaults: [device('Plain')], question: '', remoteId: 'bb22' },
+    })
+    getButton().click()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.emitted('choose')).toStrictEqual([['Plain', 'bb22']])
+  })
 })
 
 describe('CloudVaultDialog cancel', () => {

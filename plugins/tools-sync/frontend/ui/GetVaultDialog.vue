@@ -7,7 +7,7 @@ import { getErrorMessage, useVaults } from '../model/vaults'
 import CloudVaultDialog from './CloudVaultDialog.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ client?: VaultsClient }>()
+const props = defineProps<{ client?: VaultsClient; remoteId?: string }>()
 
 const emit = defineEmits<{ (event: 'close'): void }>()
 
@@ -46,6 +46,7 @@ function onFail(failure: unknown): void {
     :free-vaults="freeVaults"
     :question="pendingConfirm?.text ?? ''"
     :problem="error"
+    :remote-id="remoteId"
     @choose="onChoose"
     @confirm="onConfirm"
     @back="actions.cancelConnect"

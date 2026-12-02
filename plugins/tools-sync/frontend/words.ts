@@ -146,6 +146,7 @@ export const WORDS = {
   keepCloudCopy: 'Keep the cloud copy',
   deleteCloudCopy: 'Delete the cloud copy',
   deleteCloudItem: 'Delete cloud copy',
+  syncToDevice: 'Sync to this device',
   deleteCloudQuestion: (name: string): string =>
     `Delete the cloud copy of ${name}? It cannot be restored.`,
   deleteCloudConfirm: 'Delete',
