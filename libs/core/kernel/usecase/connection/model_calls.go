@@ -43,9 +43,13 @@ type Connections struct {
 func NewCalls(
 	connections Connections, source connectionport.ProviderSource, clock machineport.Clock, wait Wait, notices ReportSetAside,
 ) *Calls {
-	return &Calls{
+	calls := &Calls{
 		resolve: connections.Resolve, readSecrets: connections.ReadSecrets, rows: connections.Rows, titles: connections.Titles,
 		handleAnswer: connections.HandleAnswer, source: source, clock: clock, queues: newQueues(wait), notices: notices,
 		cooldown: connection.NewCooldowns(),
 	}
+	if calls.handleAnswer == nil {
+		calls.handleAnswer = func(string) {}
+	}
+	return calls
 }
