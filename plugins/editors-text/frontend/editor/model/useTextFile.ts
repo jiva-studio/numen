@@ -32,10 +32,12 @@ export function useTextFile(path: string, files: TextFiles) {
   let onDisk: FileText | null = null
   let running: Promise<void> | null = null
   let isCheckWaiting = false
+  let isWriteForced = false
+  let diskGeneration = 0
 
   const toDocumentText = (text: string): string => text.replace(/\r\n?/g, '\n')
 
-  const isDirty = (): boolean => shown !== null && shown.getText() !== saved
+  const isDirty = (): boolean => shown !== null && (isWriteForced || shown.getText() !== saved)
 
   const holdText = (text: string): TextDocument => {
     let held = text
@@ -53,6 +55,7 @@ export function useTextFile(path: string, files: TextFiles) {
     baseline = file.at
     saved = toDocumentText(file.text)
     onDisk = null
+    isWriteForced = false
     conflict.value = null
     failure.value = null
     shown?.replace(file.text)
@@ -73,10 +76,12 @@ export function useTextFile(path: string, files: TextFiles) {
 
   async function writeOnce(edited: TextDocument): Promise<boolean> {
     const lines = edited.getLines()
+    diskGeneration += 1
     const written = await files.writeText(path, joinLines(lines, lineBreak), baseline)
     if (written.ok) {
       baseline = written.value
       saved = lines.join('\n')
+      isWriteForced = false
       failure.value = null
       return true
     }
@@ -115,7 +120,10 @@ export function useTextFile(path: string, files: TextFiles) {
       return
     }
     if (conflict.value !== null || !isOpen) return
+    // A read that answers after a later read or write has started holds an older state of the file.
+    const generation = ++diskGeneration
     const read = await files.readText(path)
+    if (generation !== diskGeneration) return
     if (!read.ok) {
       if (read.error === 'notFound') conflict.value = 'gone'
       return
@@ -130,6 +138,7 @@ export function useTextFile(path: string, files: TextFiles) {
   }
 
   async function keepMine(): Promise<void> {
+    isWriteForced ||= conflict.value === 'gone'
     baseline = conflict.value === 'gone' ? null : (onDisk?.at ?? baseline)
     onDisk = null
     conflict.value = null
