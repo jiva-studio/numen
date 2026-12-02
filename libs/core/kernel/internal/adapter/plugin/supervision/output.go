@@ -18,9 +18,12 @@ const (
 	outputQueueLines   = 256
 )
 
-func forwardOutput(out io.Reader, record func(domainlogs.Entry), pluginID string, level domainlogs.Level) {
+// forwardOutput gives each line to tail before the log queue, so a full queue drops a log line and never a
+// line of the tail.
+func forwardOutput(out io.Reader, record func(domainlogs.Entry), pluginID string, level domainlogs.Level, tail *stderrTail) {
 	if record == nil {
-		discardOutput(out)
+		readLines(out, tail.add)
+		tail.finish()
 		return
 	}
 	queue := make(chan string, outputQueueLines)
@@ -35,11 +38,13 @@ func forwardOutput(out io.Reader, record func(domainlogs.Entry), pluginID string
 		}
 	}()
 	readLines(out, func(line string) {
+		tail.add(line)
 		select {
 		case queue <- line:
 		default:
 		}
 	})
+	tail.finish()
 	close(queue)
 	<-done
 }
@@ -68,12 +73,6 @@ func cutLine(chunk []byte, truncated bool) string {
 		line = strings.TrimRight(line, "�") + "... [truncated]"
 	}
 	return line
-}
-
-func discardOutput(out io.Reader) {
-	if _, err := io.Copy(io.Discard, out); err != nil {
-		return
-	}
 }
 
 // OutputLog holds where the lines a plugin process writes to its output are recorded.
