@@ -31,6 +31,7 @@ const EnvRequired = "NUMEN_SYNC_OWN_STACK_REQUIRED"
 
 const (
 	ownDatabase    = "numen_sync"
+	ownPostgres    = "postgres"
 	ownOwner       = "numen_sync_owner"
 	ownCommandWait = 2 * time.Minute
 	ownStartWait   = 90 * time.Second
@@ -75,8 +76,8 @@ func (o *Stack) CreateSnapshot(t *testing.T) Snapshot {
 		t.Fatal(err)
 	}
 	snapshot := Snapshot{file: "/tmp/numen-test-" + hex.EncodeToString(id) + ".dump"}
-	o.run(t, "", "exec", "-T", "postgres", "pg_dump", "-U", "postgres", "--format=custom", "--file", snapshot.file, ownDatabase)
-	t.Cleanup(func() { o.runQuietly(t, "exec", "-T", "postgres", "rm", "-f", snapshot.file) })
+	o.run(t, "", "exec", "-T", ownPostgres, "pg_dump", "-U", ownPostgres, "--format=custom", "--file", snapshot.file, ownDatabase)
+	t.Cleanup(func() { o.runQuietly(t, "exec", "-T", ownPostgres, "rm", "-f", snapshot.file) })
 	return snapshot
 }
 
@@ -91,7 +92,7 @@ func (o *Stack) RollBack(t *testing.T, snapshot Snapshot) {
 
 // TryRollBack is RollBack for a caller that is not the goroutine of the test, such as a hook of the proxy.
 func (o *Stack) TryRollBack(snapshot Snapshot) error {
-	psql := []string{"exec", "-T", "postgres", "psql", "-U", "postgres", "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", "postgres"}
+	psql := []string{"exec", "-T", ownPostgres, "psql", "-U", ownPostgres, "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", ownPostgres}
 	steps := []struct {
 		stdin string
 		args  []string
@@ -99,7 +100,7 @@ func (o *Stack) TryRollBack(snapshot Snapshot) error {
 		{"", []string{"stop", "--timeout", "2", "sync"}},
 		{"DROP DATABASE IF EXISTS " + ownDatabase + " WITH (FORCE)", psql},
 		{"CREATE DATABASE " + ownDatabase + " OWNER " + ownOwner, psql},
-		{"", []string{"exec", "-T", "postgres", "pg_restore", "-U", "postgres", "--exit-on-error", "--dbname", ownDatabase, snapshot.file}},
+		{"", []string{"exec", "-T", ownPostgres, "pg_restore", "-U", ownPostgres, "--exit-on-error", "--dbname", ownDatabase, snapshot.file}},
 		{"", []string{"start", "sync"}},
 	}
 	for _, step := range steps {
@@ -152,7 +153,7 @@ func (o *Stack) ForgetRemovals(t *testing.T) {
 // TryForgetRemovals is ForgetRemovals for a caller that is not the goroutine of the test, such as a hook of the proxy.
 func (o *Stack) TryForgetRemovals() error {
 	age := "UPDATE files SET committed_at = now() - interval '91 days' WHERE deleted"
-	if _, err := o.runE(age, "exec", "-T", "postgres", "psql", "-U", "postgres", "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", ownDatabase); err != nil {
+	if _, err := o.runE(age, "exec", "-T", ownPostgres, "psql", "-U", ownPostgres, "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", ownDatabase); err != nil {
 		return err
 	}
 	_, err := o.runE("", "exec", "-T", "sync", "/numen-sync", "admin", "prune-tombstones")
@@ -167,7 +168,7 @@ func (o *Stack) EndSubscriptions(t *testing.T, ago time.Duration) {
 
 func (o *Stack) runSQL(t *testing.T, statements, database string) {
 	t.Helper()
-	o.run(t, statements, "exec", "-T", "postgres", "psql", "-U", "postgres", "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", database)
+	o.run(t, statements, "exec", "-T", ownPostgres, "psql", "-U", ownPostgres, "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", database)
 }
 
 func (o *Stack) run(t *testing.T, stdin string, args ...string) []byte {
