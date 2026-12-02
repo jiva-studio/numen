@@ -1,22 +1,25 @@
 package app
 
-import (
-	"runtime"
+import "github.com/wailsapp/wails/v3/pkg/application"
 
-	"github.com/wailsapp/wails/v3/pkg/application"
-)
-
-func makeApplicationMenu() *application.Menu {
+func makeApplicationMenu(goos string) *application.Menu {
 	// Empty everywhere but on macOS, where the system needs a menu for Cmd+C, Cmd+V and Cmd+Q.
-	// A menu item takes its key before the page sees it, so the Delete item loses Backspace there.
-	if runtime.GOOS != "darwin" {
-		return application.NewMenu()
+	menu := application.NewMenu()
+	if goos != "darwin" {
+		return menu
 	}
-	menu := application.DefaultApplicationMenu()
-	for _, role := range []application.Role{application.CloseWindow, application.Delete} {
-		if item := menu.FindByRole(role); item != nil {
-			item.RemoveAccelerator()
-		}
-	}
+
+	appMenu := menu.AddSubmenu(appName)
+	appMenu.AddRole(application.Quit)
+
+	editMenu := menu.AddSubmenu("Edit")
+	editMenu.AddRole(application.Undo)
+	editMenu.AddRole(application.Redo)
+	editMenu.AddSeparator()
+	editMenu.AddRole(application.Cut)
+	editMenu.AddRole(application.Copy)
+	editMenu.AddRole(application.Paste)
+	editMenu.AddRole(application.SelectAll)
+
 	return menu
 }
