@@ -3,6 +3,7 @@ package container
 import (
 	"context"
 	"errors"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
@@ -96,7 +97,7 @@ func newCLIPluginWork(install pluginInstall, exec *PluginExecution, r *cliRun) c
 }
 
 type cliIndex struct {
-	source   sourceOpener
+	source   func(ctx context.Context, isWatching bool) (*sourcebridge.Source, func() error, error)
 	workers  int
 	openWork cliPluginWork
 	closers  *[]func() error
@@ -200,9 +201,8 @@ func reportSearchFallback(errorHandler window.ErrorHandler, err error) {
 	}
 }
 
-func openCLIEmbedder(closers *[]func() error, source sourceOpener, ctx context.Context) (sourceAccess, error) {
-	embedder, closeEmbedder, why := source.Binding.Open(ctx)
-	source.Follow(embedder)
+func openCLIEmbedder(closers *[]func() error, source func(context.Context, bool) (*sourcebridge.Source, func() error, error), ctx context.Context) (sourceAccess, error) {
+	embedder, closeEmbedder, why := source(ctx, false)
 	if closeEmbedder != nil {
 		*closers = append(*closers, closeEmbedder)
 	}

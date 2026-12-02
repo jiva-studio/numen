@@ -3,6 +3,7 @@ package container
 import (
 	"context"
 	"errors"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"io"
 	"strconv"
 
@@ -133,7 +134,7 @@ type windowStartup struct {
 }
 
 type windowPlugins struct {
-	source          sourceOpener
+	source          func(ctx context.Context, isWatching bool) (*sourcebridge.Source, func() error, error)
 	tasks           *run.Tasks
 	events          pluginEventEmitter
 	vault           windowsession.PluginVaultPath
@@ -145,7 +146,7 @@ type windowPlugins struct {
 	newVaultsFolder vaultusecase.NewVaultsFolder
 }
 
-func openWindowPlugins(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, db *vaultIndex, source sourceOpener) windowPlugins {
+func openWindowPlugins(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts, db *vaultIndex, source func(context.Context, bool) (*sourcebridge.Source, func() error, error)) windowPlugins {
 	tasks := run.NewTasks()
 	exec.Runtime.SetOnFailureCleared(func(string) { settingsDeps.PluginChanges.Signal() })
 	reportDependencies(exec.Watch.dependencyReporter, tasks, vaultDeps.RecordLog)
@@ -171,8 +172,7 @@ func buildWindow(
 	// compiled behind this, so the window is drawn while it arrives. A source that cannot describe itself
 	// yet is opened all the same: the search item of its plugin shows why, and the source joins search and
 	// indexing once a configuration of its plugin lets it describe itself.
-	embedder, closeEmbedder, why := plugins.source.Binding.OpenWatching(ctx)
-	plugins.source.Follow(embedder)
+	embedder, closeEmbedder, why := plugins.source(ctx, true)
 	source := getSourceAccess(embedder)
 	embedding := indexing.NewEmbedding(source.searchSource, source.watcher, db.ChunkVectors())
 	state := editor.NewSession(opening.Frame)

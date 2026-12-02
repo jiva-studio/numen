@@ -235,12 +235,11 @@ func getPluginChangeSubscriber(c settingsParts) themeusecase.PluginChangeSubscri
 }
 
 func getFeed(c settingsParts) *settingsusecase.PublishSettingChanges {
-	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, createSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, cmp.Or[settingsusecase.PluginInfos](c.PluginInfos, none.PluginInfos{}))
+	infos := cmp.Or[settingsusecase.PluginInfos](c.PluginInfos, none.PluginInfos{})
+	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, createSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, infos)
 	return settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
 		Broker: c.SettingEvents, Watcher: settingevents.FileWatcher{Hub: c.Watches.GetShared()}, Report: c.HandleError,
 		GetPath: func() (string, error) { return getSettingsFile(c) },
-		AddDetected: func(values settingsdomain.Values) {
-			settingsadapter.AddDetectedConnectionIDs(values, c.Detection)
-		},
+		AddDetected: func(values settingsdomain.Values) { settingsadapter.AddDetectedConnectionIDs(values, c.Detection) },
 	})
 }

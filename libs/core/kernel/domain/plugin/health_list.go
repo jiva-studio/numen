@@ -5,7 +5,6 @@ import (
 	"maps"
 	"slices"
 	"sync"
-
 )
 
 // HealthList is the health items of every plugin, in memory. It outlives the processes of the plugins:

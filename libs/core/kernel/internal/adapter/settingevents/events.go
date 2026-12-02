@@ -52,7 +52,7 @@ func (e *Events) Join() (changes <-chan []settings.Setting, leave func(), isFirs
 }
 
 // Start sets the values that a change is measured against, and the function that stops the watch of the
-// file once the last reader is gone.
+// file after the last reader is removed.
 func (e *Events) Start(values settings.Values, stop func()) {
 	if e == nil {
 		return

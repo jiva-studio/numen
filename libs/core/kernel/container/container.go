@@ -6,6 +6,7 @@
 package container
 
 import (
+	"context"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
@@ -231,25 +232,25 @@ func openVaultTextVersions(v vaultParts, db *vaultIndex, plugins textversion.Tex
 	return setVaultSearch(v, chunks)
 }
 
-type sourceOpener struct {
-	Binding sourcebridge.Binding
-	Follow  func(*sourcebridge.Source)
-}
-
-func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources) sourceOpener {
+// newSourceBinding returns the function that opens the search source of the installation, with its description changes watched or not, and follows the source with the chunk size and the health of its plugin.
+func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources) func(ctx context.Context, isWatching bool) (*sourcebridge.Source, func() error, error) {
 	runtime := getRunningExecution(exec, safeMode).Runtime
-	return sourceOpener{
-		Binding: sourcebridge.Binding{
-			Activator:    runtime.Activator,
-			Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
-			Descriptions: getPluginEndpoints(endpoints).SourceDescriptions,
-		},
-		Follow: func(source *sourcebridge.Source) {
-			if source != nil {
-				res.Chunks.Follow(source, source.WatchDescription)
-				pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health)).Execute(source)
-			}
-		},
+	binding := sourcebridge.Binding{
+		Activator:    runtime.Activator,
+		Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
+		Descriptions: getPluginEndpoints(endpoints).SourceDescriptions,
+	}
+	return func(ctx context.Context, isWatching bool) (*sourcebridge.Source, func() error, error) {
+		open := binding.Open
+		if isWatching {
+			open = binding.OpenWatching
+		}
+		source, closeSource, err := open(ctx)
+		if source != nil {
+			res.Chunks.Follow(source, source.WatchDescription)
+			pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health)).Execute(source)
+		}
+		return source, closeSource, err
 	}
 }
 
