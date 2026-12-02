@@ -149,7 +149,7 @@ export const WORDS = {
   yesterday: 'yesterday',
   daysAgo: (count: number): string => `${count} days ago`,
   conflicts: (count: number): string =>
-    `${count} ${count === 1 ? 'note' : 'notes'} changed on two devices`,
+    `${count} ${count === 1 ? 'file' : 'files'} changed on two devices`,
   deletionsPausedSend: (count: number, total: number): string =>
     `${count} of ${total} files are removed here`,
   deletionsPausedApply: (count: number, total: number): string =>
