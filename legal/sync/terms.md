@@ -116,7 +116,7 @@ updated: 1 December 2026
 
 **9.7** A restriction ends at the time we state when we set it, or when we lift it.
 
-**9.8** We tell you the reason for a restriction and how to contact us, in the Numen application as clause 8.1 provides, and by email where you have written to us. We hold no email address of an Identity, so we cannot write to you first.
+**9.8** For a read-only restriction, the Numen application shows the reason and how to contact us, as clause 8.1 provides, and we tell you by email where you have written to us. A slowdown shows in the application as a request limit: it asks you to try again later. We give the reason for a slowdown on request at [{{seller.email}}](mailto:{{seller.email}}). We hold no email address of an Identity, so we cannot write to you first.
 
 **9.9** A restriction under clause 9.5 does not replace clause 9.2. We may suspend or terminate access to an Identity for a repeated or serious breach as clause 9.2 states, with or without an earlier restriction.
 

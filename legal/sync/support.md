@@ -75,9 +75,9 @@ updated: 1 December 2026
 
 ## 10. Limit or restriction on an Identity
 
-**10.1** If the Numen application says that use of the Service is slowed down or read-only, it shows the reason and how to contact us.
+**10.1** If the Numen application says that use of the Service is read-only, it shows the reason and how to contact us. A slowdown shows as a request limit: the application asks you to try again later and shows no reason. We give the reason on request at [{{seller.email}}](mailto:{{seller.email}}).
 
-**10.2** Write to [{{seller.email}}](mailto:{{seller.email}}) with the reason shown. We may ask you to show that you control the Identity. We reply within 3 business days.
+**10.2** Write to [{{seller.email}}](mailto:{{seller.email}}) with the reason shown, if the application shows one. We may ask you to show that you control the Identity. We reply within 3 business days.
 
 **10.3** During a restriction you can still read, export and delete your own data. A restriction ends at the time stated when it was set, or when we lift it.
 
