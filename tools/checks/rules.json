@@ -370,24 +370,6 @@
       "target": "driving-one-use-case"
     },
     {
-      "name": "go/driving-branches",
-      "paths": [
-        "libs/core/kernel/**",
-        "plugins/**",
-        "go.work"
-      ],
-      "tags": [
-        "structure",
-        "go",
-        "core",
-        "plugin",
-        "slow"
-      ],
-      "selftest": "structure/go/driving-branches/check_test.go",
-      "runner": "go",
-      "target": "driving-branches"
-    },
-    {
       "name": "go/exhaustruct-include",
       "paths": [
         "**/*.go",

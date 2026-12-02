@@ -2,6 +2,7 @@ package load
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"slices"
 	"strings"
@@ -10,7 +11,8 @@ import (
 )
 
 // BranchScope names the packages whose functions decode, call and encode: the window adapters, the host
-// adapters of the plugin adapter, the wire library of the adapters, and the service and wire packages of a plugin.
+// adapters of the plugin adapter, the wire library of the adapters, and the wire packages of a plugin. The service package
+// of a plugin is its composition root and is not read.
 type BranchScope struct {
 	kernelRoot    string
 	pluginsPrefix string
@@ -35,7 +37,7 @@ func (s BranchScope) ContainsPackage(path string) bool {
 		return false
 	}
 	_, below, ok := strings.Cut(rest, "/backend/")
-	return ok && (IsWithin(below, "service") || IsWithin(below, "wire"))
+	return ok && IsWithin(below, "wire")
 }
 
 // ListBranchesOverData returns each if, switch and range of a function in the scope whose condition, tag or
@@ -230,9 +232,16 @@ func (r *branchReader) isData(expr ast.Expr) bool {
 			return false
 		}
 		switch one := node.(type) {
+		case *ast.BinaryExpr:
+			if r.isAbsenceGuard(one) {
+				return false
+			}
 		case *ast.Ident:
 			found = r.tainted[info.ObjectOf(one)]
 		case *ast.CallExpr:
+			if r.isLookupOfTransport(one) {
+				return false
+			}
 			_, found = r.getCollaborator(one)
 		}
 		if one, ok := node.(ast.Expr); ok && !found {
@@ -245,8 +254,8 @@ func (r *branchReader) isData(expr ast.Expr) bool {
 	return found
 }
 
-// isActing reports whether the nodes call a collaborator, start work, or change state that is not a local of the
-// function: a field copied into a result or a local is neither.
+// isActing reports whether the nodes call a collaborator that is no query, start work, drop a row with continue,
+// or change state that is not a local of the function: a field copied into a result or a local is none of these.
 func (r *branchReader) isActing(nodes ...ast.Node) bool {
 	acting := false
 	for _, root := range nodes {
@@ -256,7 +265,10 @@ func (r *branchReader) isActing(nodes ...ast.Node) bool {
 			}
 			switch one := node.(type) {
 			case *ast.CallExpr:
-				_, acting = r.getCollaborator(one)
+				_, isCollaborator := r.getCollaborator(one)
+				acting = isCollaborator && !r.isQuery(one)
+			case *ast.BranchStmt:
+				acting = one.Tok == token.CONTINUE
 			case *ast.GoStmt, *ast.DeferStmt, *ast.SendStmt:
 				acting = true
 			case *ast.AssignStmt:
@@ -268,6 +280,76 @@ func (r *branchReader) isActing(nodes ...ast.Node) bool {
 		})
 	}
 	return acting
+}
+
+// isAbsenceGuard reports whether the expression compares a value with nil: whether an optional collaborator or
+// result is there says nothing about the data in it.
+func (r *branchReader) isAbsenceGuard(expr *ast.BinaryExpr) bool {
+	if expr.Op != token.EQL && expr.Op != token.NEQ {
+		return false
+	}
+	info := r.pkg.TypesInfo
+	return info.Types[expr.X].IsNil() || info.Types[expr.Y].IsNil()
+}
+
+// isLookupOfTransport reports whether the call gives a collaborator nothing but values of the transport: a route
+// found for a request path is dispatch, not a decision over data.
+func (r *branchReader) isLookupOfTransport(call *ast.CallExpr) bool {
+	if _, ok := r.getCollaborator(call); !ok || len(call.Args) == 0 {
+		return false
+	}
+	return !slices.ContainsFunc(call.Args, func(arg ast.Expr) bool { return !r.isTransport(arg) })
+}
+
+// isTransport reports whether the expression reads from a request, a response writer, a context or a stream.
+func (r *branchReader) isTransport(expr ast.Expr) bool {
+	for {
+		switch one := expr.(type) {
+		case *ast.ParenExpr:
+			expr = one.X
+		case *ast.StarExpr:
+			expr = one.X
+		case *ast.SelectorExpr:
+			expr = one.X
+		case *ast.IndexExpr:
+			expr = one.X
+		case *ast.CallExpr:
+			selector, ok := ast.Unparen(one.Fun).(*ast.SelectorExpr)
+			if !ok {
+				return false
+			}
+			expr = selector.X
+		case *ast.Ident:
+			object := r.pkg.TypesInfo.ObjectOf(one)
+			if object == nil {
+				return false
+			}
+			named := getNamedType(object.Type())
+			if named == nil || named.Obj().Pkg() == nil {
+				return false
+			}
+			path := named.Obj().Pkg().Path()
+			return path == "net/http" || path == "context" ||
+				(strings.HasSuffix(path, "connectrpc.com/connect") && strings.HasSuffix(named.Obj().Name(), "Stream"))
+		default:
+			return false
+		}
+	}
+}
+
+// isQuery reports whether the call answers a value and no error: a lookup that cannot fail changes nothing the
+// caller learns of, so a branch that only runs one acts on nothing.
+func (r *branchReader) isQuery(call *ast.CallExpr) bool {
+	signature, ok := types.Unalias(r.pkg.TypesInfo.TypeOf(call.Fun)).Underlying().(*types.Signature)
+	if !ok || signature.Results().Len() == 0 {
+		return false
+	}
+	for result := range signature.Results().Variables() {
+		if isErrorType(result.Type()) {
+			return false
+		}
+	}
+	return true
 }
 
 func (r *branchReader) isOuterState(target ast.Expr) bool {
