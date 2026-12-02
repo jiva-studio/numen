@@ -1,6 +1,7 @@
 package document
 
 import (
+	"context"
 	"errors"
 	"image"
 	"image/color"
@@ -70,7 +71,7 @@ func TestRuntimeConfig(t *testing.T) {
 	}
 	cache := wazero.NewCompilationCache()
 	t.Cleanup(func() {
-		if err := cache.Close(t.Context()); err != nil {
+		if err := cache.Close(context.WithoutCancel(t.Context())); err != nil {
 			t.Error(err)
 		}
 	})
