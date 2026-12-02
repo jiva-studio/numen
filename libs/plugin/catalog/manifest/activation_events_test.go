@@ -110,7 +110,7 @@ func TestAGatedMaskStillSelectsTheRowsOfTheFileChangeFeed(t *testing.T) {
 	}
 }
 
-func TestListActivationEventsGivesTheEntriesThatTakeTheChangedTypes(t *testing.T) {
+func TestListActivationEventsMatchesTheChangedTypes(t *testing.T) {
 	pdf := ActivationEvent{Event: "onFilesChanged:application/pdf", When: recognizeAutomatically}
 	images := ActivationEvent{Event: "onFilesChanged:image/*", When: recognizeAutomatically}
 	notes := ActivationEvent{Event: "onFilesChanged:text/markdown"}

@@ -161,7 +161,7 @@ func TestAGatedPluginIsNotWokenBeforeTheSettingsAreGiven(t *testing.T) {
 	}
 }
 
-func TestAConditionOverASettingThatHoldsNoSwitchIsFalse(t *testing.T) {
+func TestAConditionOverANonBooleanSettingIsFalse(t *testing.T) {
 	recorder := &eventRecorder{}
 	host := newEventHost(t,
 		map[string]catalogmanifest.Manifest{scansPlugin: {ActivationEvents: []catalogmanifest.ActivationEvent{{Event: gatedPDF, When: scansSwitch}}}},

@@ -30,7 +30,7 @@ func TestAnActivationEventIsReadWithItsCondition(t *testing.T) {
 	}
 }
 
-func TestAnActivationEventWrittenAsAPlainNameIsRefused(t *testing.T) {
+func TestAnActivationEventAsAPlainStringIsRefused(t *testing.T) {
 	if _, err := manifestjson.Read(strings.NewReader(scansHead + `["onFilesChanged:application/pdf"]}`)); err == nil {
 		t.Error("a plain name is read as an activation event")
 	}

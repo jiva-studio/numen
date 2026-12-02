@@ -30,7 +30,7 @@ func (r *launchRecorder) launch(_ context.Context, p manifest.DiscoveredPlugin, 
 	return nil, nil, errors.New("no process in this test")
 }
 
-func (r *launchRecorder) listLaunched() []string {
+func (r *launchRecorder) listLaunchedPlugins() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.launched)
@@ -78,7 +78,7 @@ func TestTheStoredRecognizeAutomaticallyDecidesWhetherAPDFStartsOCR(t *testing.T
 	if err := addPDF(t, host); err != nil {
 		t.Fatalf("a pdf added while Recognize automatically is off: %v", err)
 	}
-	if got := recorder.listLaunched(); len(got) != 0 {
+	if got := recorder.listLaunchedPlugins(); len(got) != 0 {
 		t.Fatalf("started %v while Recognize automatically is off, want nothing", got)
 	}
 
@@ -87,7 +87,7 @@ func TestTheStoredRecognizeAutomaticallyDecidesWhetherAPDFStartsOCR(t *testing.T
 	}
 	err := addPDF(t, host)
 
-	if got := recorder.listLaunched(); !slices.Equal(got, []string{ocrPlugin}) {
+	if got := recorder.listLaunchedPlugins(); !slices.Equal(got, []string{ocrPlugin}) {
 		t.Errorf("started %v after Recognize automatically was switched on (delivery: %v), want [%s]", got, err, ocrPlugin)
 	}
 }
