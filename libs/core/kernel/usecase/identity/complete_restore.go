@@ -61,7 +61,7 @@ func (c restoreCompletion) complete(ctx context.Context, restore *pendingRestore
 	if err := c.records.checkAbsent(ctx); err != nil {
 		if errors.Is(err, identitydomain.ErrIdentityExists) {
 			store.clearLocked()
-			store.forgetLocked(ctx)
+			return errors.Join(err, store.forgetLocked(ctx))
 		}
 		return err
 	}
@@ -69,7 +69,7 @@ func (c restoreCompletion) complete(ctx context.Context, restore *pendingRestore
 	if err != nil {
 		if errors.Is(err, identitydomain.ErrChainOutdated) {
 			store.refuseLocked(restore, err)
-			store.forgetLocked(ctx)
+			return errors.Join(err, store.forgetLocked(ctx))
 		}
 		return err
 	}
@@ -77,8 +77,7 @@ func (c restoreCompletion) complete(ctx context.Context, restore *pendingRestore
 		return err
 	}
 	store.clearLocked()
-	store.forgetLocked(ctx)
-	return nil
+	return store.forgetLocked(ctx)
 }
 
 func (c restoreCompletion) buildRestoredState(ctx context.Context, restore *pendingRestore, chainBytes []byte) (identitylib.State, error) {

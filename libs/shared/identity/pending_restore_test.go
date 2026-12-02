@@ -30,8 +30,14 @@ func TestParsePendingRestore_RoundTripWithAndWithoutAMark(t *testing.T) {
 		if !bytes.Equal(parsed.Bytes(), pending.Bytes()) || parsed.Mark != mark {
 			t.Errorf("the parsed restore writes other bytes or mark %v, want %v", parsed.Mark, mark)
 		}
-		want, _ := pending.Secret.DeriveRecoveryKey()
-		got, _ := parsed.Secret.DeriveRecoveryKey()
+		want, err := pending.Secret.DeriveRecoveryKey()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := parsed.Secret.DeriveRecoveryKey()
+		if err != nil {
+			t.Fatal(err)
+		}
 		if !bytes.Equal(got.Public().Sign, want.Public().Sign) || !bytes.Equal(parsed.Device.Public().Sign, pending.Device.Public().Sign) {
 			t.Error("the recovery key or the device key changed")
 		}

@@ -78,7 +78,6 @@ func (s *fakeKeyStore) snapshot() map[string]string {
 	return out
 }
 
-// getPendingRestore returns what the key store keeps of the restore that waits for the server, which snapshot leaves out.
 func (s *fakeKeyStore) getPendingRestore() (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -121,12 +120,6 @@ func (s *fakeKitSaver) getLast() (identitydomain.Kit, bool) {
 		return identitydomain.Kit{}, false
 	}
 	return s.kits[len(s.kits)-1], true
-}
-
-func (s *fakeKeyStore) writes() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.setCalled
 }
 
 func (s *fakeKeyStore) failSets(err error) {

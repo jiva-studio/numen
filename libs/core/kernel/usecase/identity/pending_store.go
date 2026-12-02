@@ -22,7 +22,8 @@ type pendingRestore struct {
 // lock of the store themselves, and hold waits for the lock and returns the store with the function that gives it back.
 type restoreHold interface {
 	replace(next *pendingRestore)
-	discard(ctx context.Context)
+	discard(ctx context.Context) error
+	attach(keys pluginport.KeyStore)
 	hold() (*pendingStore, func())
 }
 
@@ -55,11 +56,11 @@ func (s *pendingStore) attach(keys pluginport.KeyStore) {
 
 func (s *pendingStore) hold() (*pendingStore, func()) {
 	s.mu.Lock()
-	s.loadLocked()
+	s.loadFromKeyStore()
 	return s, s.mu.Unlock
 }
 
-func (s *pendingStore) loadLocked() {
+func (s *pendingStore) loadFromKeyStore() {
 	if s.keys == nil || s.loaded {
 		return
 	}
@@ -77,7 +78,9 @@ func (s *pendingStore) loadLocked() {
 		s.signal.notify()
 		return
 	}
-	_ = s.keys.DeleteKey(context.Background(), pendingRestoreKeyName)
+	if err := s.keys.DeleteKey(context.Background(), pendingRestoreKeyName); err != nil && !isNoKey(err) {
+		s.loaded = false
+	}
 }
 
 func readPendingRestore(value string) (*pendingRestore, bool) {
@@ -96,10 +99,14 @@ func readPendingRestore(value string) (*pendingRestore, bool) {
 	return &pendingRestore{recovery: recovery, device: pending.Device, mark: pending.Mark}, true
 }
 
-func (s *pendingStore) forgetLocked(ctx context.Context) {
-	if s.keys != nil {
-		_ = s.keys.DeleteKey(ctx, pendingRestoreKeyName)
+func (s *pendingStore) forgetLocked(ctx context.Context) error {
+	if s.keys == nil {
+		return nil
 	}
+	if err := s.keys.DeleteKey(ctx, pendingRestoreKeyName); err != nil && !isNoKey(err) {
+		return err
+	}
+	return nil
 }
 
 func (s *pendingStore) clearLocked() { s.current = nil }
@@ -112,21 +119,22 @@ func (s *pendingStore) replace(next *pendingRestore) {
 	s.signal.notify()
 }
 
-func (s *pendingStore) discard(ctx context.Context) {
+func (s *pendingStore) discard(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loaded = true
-	s.forgetLocked(ctx)
+	err := s.forgetLocked(ctx)
 	if s.current != nil {
 		s.clearLocked()
 		s.signal.notify()
 	}
+	return err
 }
 
 func (s *pendingStore) read() *pendingRestore {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	s.loadFromKeyStore()
 	if s.current == nil || s.current.refusal != nil {
 		return nil
 	}
@@ -136,7 +144,7 @@ func (s *pendingStore) read() *pendingRestore {
 func (s *pendingStore) readRefusal() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	s.loadFromKeyStore()
 	if s.current == nil {
 		return nil
 	}

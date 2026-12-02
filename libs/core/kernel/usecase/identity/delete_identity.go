@@ -15,7 +15,9 @@ func NewDeleteIdentity(d Deps) *DeleteIdentity {
 // Execute removes the record, then the chain file, and drops the pending restore with the secret the key store keeps for it; a missing
 // record is not an error.
 func (u *DeleteIdentity) Execute(ctx context.Context) error {
-	u.restores.discard(ctx)
+	if err := u.restores.discard(ctx); err != nil {
+		return err
+	}
 	if err := u.records.keys.DeleteKey(ctx, keyName); err != nil && !isNoKey(err) {
 		return err
 	}
