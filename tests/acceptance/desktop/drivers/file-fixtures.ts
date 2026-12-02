@@ -35,9 +35,9 @@ export const buildFixture = (filePath: string, megabytes?: number): Buffer => {
   return content
 }
 
-/** The bytes after a change of the file: the old bytes with others appended. */
-export const appendToFixture = (content: Buffer, count: number): Buffer => {
+/** The bytes after a change of the file: the old bytes with others appended. Two people who change the same bytes get different results by their names. */
+export const appendToFixture = (content: Buffer, count: number, author = ''): Buffer => {
   const added = Buffer.alloc(count)
-  fillFrom(added, 0, createHash('sha256').update(content).digest())
+  fillFrom(added, 0, createHash('sha256').update(content).update(author).digest())
   return Buffer.concat([content, added])
 }
