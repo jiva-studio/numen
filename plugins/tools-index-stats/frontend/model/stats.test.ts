@@ -111,7 +111,10 @@ describe('the index stats model', () => {
   })
 
   it('asks when a background task starts or ends, and not on its progress', async () => {
-    const { model, get, tasks } = setup([ok(STATS), ok({ ...STATS, vectorCount: 11, chunkCount: 40 })])
+    const { model, get, tasks } = setup([
+      ok(STATS),
+      ok({ ...STATS, vectorCount: 11, chunkCount: 40 }),
+    ])
     model.start()
     await flush()
 
