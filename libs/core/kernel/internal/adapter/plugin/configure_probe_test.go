@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -29,10 +30,12 @@ import (
 
 const configuredPluginID = "md.numen.agents.numen"
 
-// refusedModel is the model the probe refuses its configuration for, with refusalText.
+// refusedModel is the model the probe refuses its configuration for, with refusalText. slowModel is the
+// model the probe does not answer its configuration for until the core gives up the call.
 const (
 	refusedModel = "retired-model"
 	refusalText  = "Choose a model that is still offered"
+	slowModel    = "model-still-loading"
 )
 
 // configured records the Configure calls a plugin receives.
@@ -50,12 +53,16 @@ func (c *configured) count() int {
 }
 
 func (c *configured) Configure(
-	_ context.Context, req *connect.Request[v1.ConfigureRequest],
+	ctx context.Context, req *connect.Request[v1.ConfigureRequest],
 ) (*connect.Response[v1.ConfigureResponse], error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.calls = append(c.calls, req.Msg)
-	if req.Msg.GetValues()["model"] == refusedModel {
+	c.mu.Unlock()
+	switch req.Msg.GetValues()["model"] {
+	case slowModel:
+		<-ctx.Done()
+		return nil, connect.NewError(connect.CodeCanceled, ctx.Err())
+	case refusedModel:
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(refusalText))
 	}
 	return connect.NewResponse(&v1.ConfigureResponse{}), nil
@@ -196,6 +203,20 @@ func TestARefusedConfigureIsTheConfigureItemUntilAConfigureIsTaken(t *testing.T)
 	}
 	if item := getHealthItem(host.Supervision, configuredPluginID, plugindomain.HealthKeyConfigure); item != nil {
 		t.Errorf("configure item after a taken Configure = %+v, want none", item)
+	}
+}
+
+func TestAConfigureThePluginDoesNotAnswerInTimeSaysItDidNotTakeItsSettingsWithinThreeSeconds(t *testing.T) {
+	host, _ := newConfiguredHost(t)
+
+	err := updateSetting(t.Context(), host, configuredPluginID, "model", slowModel)
+
+	if err == nil || !strings.Contains(err.Error(), "Did not take its settings within 3 seconds") {
+		t.Errorf("error = %v, want one that says the plugin did not take its settings within 3 seconds", err)
+	}
+	item := getHealthItem(host.Supervision, configuredPluginID, plugindomain.HealthKeyConfigure)
+	if item == nil || item.Severity != plugindomain.HealthError || item.Text != "Did not take its settings within 3 seconds" {
+		t.Fatalf("configure item = %+v, want an error that says the plugin did not take its settings within 3 seconds", item)
 	}
 }
 

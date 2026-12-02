@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -15,6 +17,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+const mountMCPToken = "configured-token"
 
 func getServerPort(t *testing.T, rawURL string) string {
 	t.Helper()
@@ -29,89 +33,65 @@ func getServerPort(t *testing.T, rawURL string) string {
 	return port
 }
 
-func TestMountAndConfigure(t *testing.T) {
-	t.Setenv("NUMEN_HOST_PORT", "")
-	t.Setenv("NUMEN_PLUGIN_TOKEN", "")
-
-	host := &standInHost{}
+// serveHost serves PluginToolService over h on a loopback port and returns the port.
+func serveHost(t *testing.T, h toolstest.ServiceHandler) string {
+	t.Helper()
 	mux := http.NewServeMux()
-	mux.Handle(toolstest.NewServiceHandler(host))
+	mux.Handle(toolstest.NewServiceHandler(h))
 	served := httptest.NewServer(mux)
 	t.Cleanup(served.Close)
-	hostPort := getServerPort(t, served.URL)
+	return getServerPort(t, served.URL)
+}
 
-	s := server.New()
-	if err := Mount(s); err != nil {
-		t.Fatalf("Mount failed: %v", err)
-	}
+func countHostRequests(h *standInHost) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.headers)
+}
 
-	_, err := s.Lifecycle().ApplyConfig(t.Context(), map[string]string{
-		"token":              "configured-token",
-		"NUMEN_HOST_PORT":    hostPort,
-		"NUMEN_PLUGIN_TOKEN": "plugin-token",
-	})
-	if err != nil {
-		t.Fatalf("configure failed: %v", err)
-	}
+// unansweringHost is a host whose tools service takes a ListTools request and does not answer it until
+// the caller gives up or the test ends.
+type unansweringHost struct {
+	standInHost
+	release chan struct{}
+}
 
-	host.mu.Lock()
-	syncCalls := len(host.headers)
-	host.mu.Unlock()
-	if syncCalls == 0 {
-		t.Fatal("expected SyncTools to query host during ApplyConfig")
-	}
-
-	if err := s.Close(); err != nil {
-		t.Errorf("close failed: %v", err)
+func (h *unansweringHost) ListTools(ctx context.Context, header http.Header) (tools.ToolList, error) {
+	h.record(header, nil)
+	select {
+	case <-ctx.Done():
+		return tools.ToolList{}, ctx.Err()
+	case <-h.release:
+		return tools.ToolList{}, nil
 	}
 }
 
-func TestMountFromEnv(t *testing.T) {
-	host := &standInHost{}
-	mux := http.NewServeMux()
-	mux.Handle(toolstest.NewServiceHandler(host))
-	served := httptest.NewServer(mux)
-	t.Cleanup(served.Close)
-	hostPort := getServerPort(t, served.URL)
-
-	t.Setenv("NUMEN_HOST_PORT", hostPort)
-	t.Setenv("NUMEN_PLUGIN_TOKEN", "plugin-token")
-
-	s := server.New()
-	if err := Mount(s); err != nil {
-		t.Fatalf("Mount with env host failed: %v", err)
-	}
-
-	// ApplyConfig with an unreachable host port keeps the initial client created from env.
-	_, err := s.Lifecycle().ApplyConfig(t.Context(), map[string]string{
-		"NUMEN_HOST_PORT": "1",
-	})
+// listToolNames connects an MCP client to the listener of the served plugin and returns the names of the
+// tools it is offered.
+func listToolNames(t *testing.T, stdout *lockedBuffer) []string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	mcpURL := "http://127.0.0.1:" + strconv.Itoa(waitForMCPListenerPort(t, stdout)) + "/mcp"
+	session := connectStreamableClient(ctx, t, mcpURL, mountMCPToken)
+	defer closeAndCheck(t, session)
+	listed, err := session.ListTools(ctx, nil)
 	if err != nil {
-		t.Fatalf("configure failed: %v", err)
+		t.Fatalf("ListTools failed: %v", err)
 	}
-	if err := s.Close(); err != nil {
-		t.Fatal(err)
+	names := make([]string, 0, len(listed.Tools))
+	for _, tool := range listed.Tools {
+		names = append(names, tool.Name)
 	}
-
-	host.mu.Lock()
-	syncCalls := len(host.headers)
-	host.mu.Unlock()
-	if syncCalls < 2 {
-		t.Fatalf("expected at least 2 host sync calls (initial + configure), got %d", syncCalls)
-	}
+	return names
 }
 
-func TestMountConfigureFallsBackToEnv(t *testing.T) {
+func TestConfigureReturnsWhileTheHostToolsDoNotAnswer(t *testing.T) {
 	t.Setenv("NUMEN_HOST_PORT", "")
 	t.Setenv("NUMEN_PLUGIN_TOKEN", "")
-
-	host := &standInHost{}
-	mux := http.NewServeMux()
-	mux.Handle(toolstest.NewServiceHandler(host))
-	served := httptest.NewServer(mux)
-	t.Cleanup(served.Close)
-	hostPort := getServerPort(t, served.URL)
-
+	host := &unansweringHost{release: make(chan struct{})}
+	hostPort := serveHost(t, host)
+	t.Cleanup(func() { close(host.release) })
 	s := server.New()
 	if err := Mount(s); err != nil {
 		t.Fatalf("Mount failed: %v", err)
@@ -122,26 +102,79 @@ func TestMountConfigureFallsBackToEnv(t *testing.T) {
 		}
 	}()
 
-	if _, err := s.Lifecycle().ApplyConfig(t.Context(), map[string]string{
-		"token": "configured-token",
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	if _, err := s.Lifecycle().ApplyConfig(ctx, map[string]string{
+		"token":              mountMCPToken,
+		"NUMEN_HOST_PORT":    hostPort,
+		"NUMEN_PLUGIN_TOKEN": "plugin-token",
 	}); err != nil {
-		t.Fatalf("configure without host endpoint failed: %v", err)
+		t.Fatalf("configure failed: %v", err)
 	}
+
+	if ctx.Err() != nil {
+		t.Error("Configure returned only when the time of the call ran out")
+	}
+	if got := countHostRequests(&host.standInHost); got != 0 {
+		t.Errorf("Configure asked the host for its tools %d times, want none", got)
+	}
+}
+
+func TestAClientIsOfferedTheToolsOfTheHostThatConfigureNames(t *testing.T) {
+	host := &standInHost{}
+	hostPort := serveHost(t, host)
+	s, stdout := serveMounted(t)
+
+	if _, err := s.Lifecycle().ApplyConfig(t.Context(), map[string]string{
+		"token":              mountMCPToken,
+		"NUMEN_HOST_PORT":    hostPort,
+		"NUMEN_PLUGIN_TOKEN": "plugin-token",
+	}); err != nil {
+		t.Fatalf("configure failed: %v", err)
+	}
+	if got := countHostRequests(host); got != 0 {
+		t.Errorf("Configure asked the host for its tools %d times, want none", got)
+	}
+
+	if names := listToolNames(t, stdout); !slices.Contains(names, "note_read") {
+		t.Errorf("the client was offered %v, want note_read of the host", names)
+	}
+}
+
+func TestConfigureWithoutAHostTakesTheHostOfTheEnvironment(t *testing.T) {
+	host := &standInHost{}
+	hostPort := serveHost(t, host)
+	s, stdout := serveMounted(t)
+	configureToken(t, s, mountMCPToken)
 
 	t.Setenv("NUMEN_HOST_PORT", hostPort)
-	t.Setenv("NUMEN_PLUGIN_TOKEN", "plugin-token")
-
-	if _, err := s.Lifecycle().ApplyConfig(t.Context(), map[string]string{
-		"token": "configured-token",
-	}); err != nil {
-		t.Fatalf("configure with env host endpoint failed: %v", err)
+	configureToken(t, s, mountMCPToken)
+	if got := countHostRequests(host); got != 0 {
+		t.Errorf("Configure asked the host for its tools %d times, want none", got)
 	}
 
-	host.mu.Lock()
-	syncCalls := len(host.headers)
-	host.mu.Unlock()
-	if syncCalls != 1 {
-		t.Fatalf("got %d host sync calls, want 1", syncCalls)
+	if names := listToolNames(t, stdout); !slices.Contains(names, "note_read") {
+		t.Errorf("the client was offered %v, want note_read of the host of the environment", names)
+	}
+}
+
+func TestConfigureNamingAnUnreachableHostKeepsTheHostOfTheEnvironment(t *testing.T) {
+	host := &standInHost{}
+	hostPort := serveHost(t, host)
+	s, stdout := serveMountedWithHost(t, hostPort)
+
+	if _, err := s.Lifecycle().ApplyConfig(t.Context(), map[string]string{
+		"token":           mountMCPToken,
+		"NUMEN_HOST_PORT": "1",
+	}); err != nil {
+		t.Fatalf("configure failed: %v", err)
+	}
+	if got := countHostRequests(host); got != 1 {
+		t.Errorf("the host was asked for its tools %d times by the mount and Configure, want once by the mount", got)
+	}
+
+	if names := listToolNames(t, stdout); !slices.Contains(names, "note_read") {
+		t.Errorf("the client was offered %v, want note_read of the host of the environment", names)
 	}
 }
 
