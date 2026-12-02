@@ -1,5 +1,5 @@
 import { onScopeDispose, ref } from 'vue'
-import type { PluginContext } from '@numen/plugin-sdk'
+import type { PluginIdentity } from '@numen/plugin-sdk'
 import { runInBackground } from '@numen/ui'
 import { getFailureCode, type SubscriptionClient } from '../api/subscription'
 import { subscriptionClient } from '../api/wire'
@@ -12,7 +12,7 @@ const DEFAULT_POLL_LIMIT_MS = 600_000
 
 export interface SubscriptionPaymentOptions {
   readonly client?: SubscriptionClient | undefined
-  readonly openExternal: PluginContext['identity']['openExternal']
+  readonly openExternal: PluginIdentity['openExternal']
   readonly pollEveryMs?: number | undefined
   readonly pollLimitMs?: number | undefined
 }

@@ -1,5 +1,5 @@
 import { defineComponent, h } from 'vue'
-import type { HostServices, PluginContext } from '@numen/plugin-sdk'
+import type { PluginIdentity, PluginSettings, PluginUi } from '@numen/plugin-sdk'
 import type { AccountClient } from '../api/account'
 import { createSaveFile } from '../api/saveFile'
 import SubscriptionCard from './SubscriptionCard.vue'
@@ -7,10 +7,11 @@ import SubscriptionCard from './SubscriptionCard.vue'
 const MOBILE_TARGET = 'mobile.app'
 
 export function createSubscriptionView(
-  plugin: Pick<PluginContext, 'settings'> & {
-    identity: Pick<PluginContext['identity'], 'openExternal' | 'legal' | 'target'>
+  plugin: {
+    readonly settings: PluginSettings
+    readonly identity: Pick<PluginIdentity, 'openExternal' | 'legal' | 'target'>
   },
-  host: Pick<HostServices, 'ui'>,
+  host: { readonly ui: Pick<PluginUi, 'dialogs'> },
   accountClient: AccountClient,
   openSettings?: (() => void) | undefined,
 ) {

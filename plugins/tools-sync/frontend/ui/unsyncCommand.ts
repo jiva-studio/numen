@@ -1,11 +1,16 @@
 import { formatErrorMessage } from '@numen/plugin-sdk'
-import type { HostServices, PluginContext } from '@numen/plugin-sdk'
+import type { PluginRegistrations, PluginUi, PluginVault } from '@numen/plugin-sdk'
 import type { ReceivedSharesClient } from '../api/shares'
 import type { VaultsClient } from '../api/vaults'
 import { WORDS as words } from '../words'
 import EndSyncDialog from './EndSyncDialog.vue'
 
-const getCurrentVault = (host: HostServices): string =>
+interface UnsyncHost {
+  readonly ui: Pick<PluginUi, 'notices' | 'dialogs'>
+  readonly vault: Pick<PluginVault, 'vaults'>
+}
+
+const getCurrentVault = (host: UnsyncHost): string =>
   host.vault.vaults?.getState().current?.id ?? ''
 
 /**
@@ -13,8 +18,8 @@ const getCurrentVault = (host: HostServices): string =>
  * syncing and a received folder is left, and any other vault gets a notice that it is not synced. The files stay.
  */
 export const registerUnsync = (
-  plugin: PluginContext,
-  host: HostServices,
+  plugin: { readonly register: Pick<PluginRegistrations, 'command'> },
+  host: UnsyncHost,
   clients: { vaults: VaultsClient; shareInbox: ReceivedSharesClient },
 ): void => {
   const { vaults: vaultsClient, shareInbox: shareInboxClient } = clients
