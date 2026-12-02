@@ -66,11 +66,11 @@ func ask(tb testing.TB, handler http.Handler, url string) *httptest.ResponseReco
 
 func statOf(t *testing.T, api *Services, v domain.Vault, path string) domain.FileStat {
 	t.Helper()
-	resolved, err := api.resolve.Execute(t.Context(), v, path)
+	stat, err := file.NewStatFile(api.readers).Execute(t.Context(), v, path)
 	if err != nil {
 		return domain.FileStat{Path: path}
 	}
-	return resolved.Stat
+	return stat
 }
 
 // takenAway is a listener that stops accepting on request, as when the

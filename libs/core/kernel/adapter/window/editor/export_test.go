@@ -160,8 +160,8 @@ func (s *Services) storePlayingLoopback(playing *Loopback) { s.state.Media.playi
 func (s *Services) readFiles(readers vaultport.VaultReaders, openPluginFile *file.OpenPluginFile, mediaTypes *file.GetMediaType) {
 	s.readers, s.pluginFiles, s.mediaTypes = readers, openPluginFile, mediaTypes
 	s.findVaults(nil)
-	s.resolve = file.NewResolveAddress(file.NewStatFile(readers), openPluginFile, mediaTypes)
-	s.Media = mediawindow.NewHandler(s.state, &s.state.Media, s.resolve)
+	s.resolve = file.NewResolveAddress(file.NewStatFile(readers), openPluginFile, mediaTypes, &s.state.Media)
+	s.Media = mediawindow.NewHandler(s.state, s.resolve)
 }
 
 func (s *Services) findVaults(find vaultport.VaultLookup) {
