@@ -588,7 +588,7 @@ func TestSyncVault_RecoversWhenTheEpochChangesOnTheSecondPageOfAListing(t *testi
 	p.a.WriteNote(source, "Plan.md", "tea")
 	sync(t, p.a, source)
 	sync(t, p.b, target)
-	shopping, _ := p.b.GetFileRow(t, target, "Shopping list.md")
+	oldFileID := readServerFileID(t, p, "Shopping list.md")
 	for i := range 205 {
 		p.a.WriteNote(source, fmt.Sprintf("n%03d.md", i), fmt.Sprintf("note %d", i))
 	}
@@ -623,8 +623,8 @@ func TestSyncVault_RecoversWhenTheEpochChangesOnTheSecondPageOfAListing(t *testi
 	if link := p.b.Link(t, target); !bytes.Equal(link.RestoreEpochID, id) {
 		t.Errorf("epoch id of the link = %x, want %x: the pass did not run the restore handling", link.RestoreEpochID, id)
 	}
-	if got := readServerFileID(t, p, "Shopping list.md"); !bytes.Equal(got, shopping.FileID) {
-		t.Errorf("file id of Shopping list on the server = %x, want the old %x", got, shopping.FileID)
+	if got := readServerFileID(t, p, "Shopping list.md"); len(oldFileID) == 0 || !bytes.Equal(got, oldFileID) {
+		t.Errorf("file id of Shopping list on the server = %x, want the old %x", got, oldFileID)
 	}
 	wantNote(t, p.b, target, "n204.md", "note 204")
 }
