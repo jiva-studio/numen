@@ -46,6 +46,27 @@ describe('formatSize', () => {
   it('shows 0 GB for no bytes', () => {
     expect(formatSize(0)).toBe('0 GB')
   })
+
+  it('shows exactly 1 GB as GB', () => {
+    expect(formatSize(GIB)).toBe('1 GB')
+  })
+
+  it('shows a size below 0.05 GB as MB', () => {
+    expect(formatSize(25 * 2 ** 20)).toBe('25 MB')
+    expect(formatSize(1.5 * 2 ** 20)).toBe('1.5 MB')
+  })
+
+  it('shows a size from 0.05 GB as GB', () => {
+    expect(formatSize(0.5 * GIB)).toBe('0.5 GB')
+  })
+
+  it('shows a size below 1 MB as KB', () => {
+    expect(formatSize(512 * 2 ** 10)).toBe('512 KB')
+  })
+
+  it('shows a size that rounds up to 1024 KB as 1 MB', () => {
+    expect(formatSize(2 ** 20 - 1)).toBe('1 MB')
+  })
 })
 
 describe('getPlanLine', () => {
@@ -220,6 +241,10 @@ describe('getUsagePercent', () => {
 describe('getUsageText', () => {
   it('says how much of the plan is used', () => {
     expect(getUsageText(2 * GIB, 100 * GIB)).toBe('2 GB of 100 GB')
+  })
+
+  it('shows a small use in MB against the quota in GB', () => {
+    expect(getUsageText(25 * 2 ** 20, 10 * GIB)).toBe('25 MB of 10 GB')
   })
 
   it('shows the used space above the quota as it is', () => {
