@@ -42,7 +42,7 @@ func startRefusedRun(t *testing.T, p *pair, changed <-chan domain.VaultID) {
 	}
 }
 
-func TestRunSync_RaisesOneRefusalItemWhenTheAccountIsRestricted(t *testing.T) {
+func TestRunSync_RaisesTheWritesRefusedItemWhenTheAccountIsRestricted(t *testing.T) {
 	p := newPair(t)
 
 	startRefusedRun(t, p, nil)
@@ -79,7 +79,7 @@ func TestRunSync_ShowsOnlyTheSubscriptionItemWhenTheServerDoesNotAllowWrites(t *
 	}
 }
 
-func TestRunSync_ASuccessfulPassOfAnotherVaultLeavesTheRefusalItem(t *testing.T) {
+func TestRunSync_ASuccessfulPassOfAnotherVaultDoesNotClearTheWritesRefusedItem(t *testing.T) {
 	p := newPair(t)
 	p.a.AddVault(t, "Second")
 	p.a.Connect(t, "Second")
@@ -94,7 +94,6 @@ func TestRunSync_ASuccessfulPassOfAnotherVaultLeavesTheRefusalItem(t *testing.T)
 	}
 }
 
-// advanceUntil runs the rounds of the loop until the condition holds, at most rounds of them.
 func advanceUntil(t *testing.T, c *synctest.Computer, waited time.Duration, rounds int, condition func() bool) {
 	t.Helper()
 	for range rounds {
@@ -109,7 +108,7 @@ func advanceUntil(t *testing.T, c *synctest.Computer, waited time.Duration, roun
 	}
 }
 
-func TestRunSync_ClearsTheRefusalItemWhenAWriteIsAccepted(t *testing.T) {
+func TestRunSync_ClearsTheWritesRefusedItemWhenAWriteIsAccepted(t *testing.T) {
 	p := newPair(t)
 	startRefusedRun(t, p, nil)
 
@@ -119,7 +118,7 @@ func TestRunSync_ClearsTheRefusalItemWhenAWriteIsAccepted(t *testing.T) {
 	synctest.WaitUntil(t, "the item cleared", func() bool { return !p.a.HasItemKey(keyRefused) })
 }
 
-func TestRunSync_ClearsTheRefusalItemWhenNothingIsLeftToSend(t *testing.T) {
+func TestRunSync_ClearsTheWritesRefusedItemWhenNoChangeIsUnsent(t *testing.T) {
 	p := newPair(t)
 	startRefusedRun(t, p, nil)
 
