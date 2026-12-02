@@ -18,8 +18,6 @@ const (
 	outputQueueLines   = 256
 )
 
-// forwardOutput gives each line to tail before the log queue, so a full queue drops a log line and never a
-// line of the tail.
 func forwardOutput(out io.Reader, record func(domainlogs.Entry), pluginID string, level domainlogs.Level, tail *stderrTail) {
 	if record == nil {
 		readLines(out, tail.add)
@@ -38,6 +36,7 @@ func forwardOutput(out io.Reader, record func(domainlogs.Entry), pluginID string
 		}
 	}()
 	readLines(out, func(line string) {
+		// The tail takes the line before the queue: a full queue drops a log line, never a line of the tail.
 		tail.add(line)
 		select {
 		case queue <- line:

@@ -69,8 +69,9 @@ func newFailure(pluginID, name string, sup *lifecycle.Supervisor, cause error) p
 	}
 }
 
-// maxStartDetailRunes is the room for the detail of a failed start that holds lines of stderr; the
-// detail of any other health item stays within plugindomain.MaxHealthDetail.
+// maxStartDetailRunes is the room for the detail of a failed start that holds lines of stderr: the cause
+// is kept whole, the oldest lines go first, and a newest line too long for the room left keeps its end
+// behind "…". The detail of any other health item stays within plugindomain.MaxHealthDetail.
 const maxStartDetailRunes = 2000
 
 func createStartDetail(cause error) string {
@@ -81,8 +82,6 @@ func createStartDetail(cause error) string {
 	return cutRunes(cause.Error(), plugindomain.MaxHealthDetail)
 }
 
-// fitStartDetail joins the cause and the lines within maxStartDetailRunes. The cause is kept whole, the
-// oldest lines go first, and a newest line too long for the room left keeps its end behind "…".
 func fitStartDetail(cause string, lines []string) string {
 	const separator = "\n\n"
 	room := maxStartDetailRunes - utf8.RuneCountInString(cause) - utf8.RuneCountInString(separator)

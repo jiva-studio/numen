@@ -43,7 +43,6 @@ func (t *stderrTail) finish() {
 	}
 }
 
-// getLines returns the lines once stderr ended, or the lines read so far once wait passed.
 func (t *stderrTail) getLines(wait time.Duration) []string {
 	if t == nil {
 		return nil
