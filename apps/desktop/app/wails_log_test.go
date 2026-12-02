@@ -20,7 +20,7 @@ func TestNewWailsLogger_WritesWarningsAndErrors(t *testing.T) {
 	}
 }
 
-func TestNewWailsLogger_LeavesOutInfo(t *testing.T) {
+func TestNewWailsLogger_DropsInfo(t *testing.T) {
 	var out strings.Builder
 	logger := newWailsLogger(&out)
 

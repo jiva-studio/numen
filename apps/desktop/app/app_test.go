@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -216,7 +217,7 @@ func TestApplicationAndWindows(t *testing.T) {
 		t.Fatal("makeApplication() returned nil")
 	}
 
-	menu := makeApplicationMenu()
+	menu := makeApplicationMenu(runtime.GOOS)
 	if menu == nil {
 		t.Fatal("makeApplicationMenu() returned nil")
 	}
