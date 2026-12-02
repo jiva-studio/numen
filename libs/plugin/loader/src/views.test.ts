@@ -255,4 +255,51 @@ describe('createViewRegistry', () => {
     views.mountView(CONVERSATION, secondElement, { focus: 'Second.md' }, NO_ACCESS)
     expect(startPluginsOf).not.toHaveBeenCalled()
   })
+
+  it('leaves the capability free when a waiting view fails to draw, and draws the next registration of it', () => {
+    const views = createViewRegistry({ styles })
+    const element = document.createElement('section')
+    views.mountView(CONVERSATION, element, { focus: 'Decks/Physics.md' }, NO_ACCESS)
+    const broken = defineComponent({
+      setup() {
+        throw new Error('cannot draw the chat')
+      },
+    })
+
+    expect(() =>
+      views.registerView('chat.plugin', { capability: CONVERSATION, component: broken }),
+    ).toThrowError('cannot draw the chat')
+    expect(element.childElementCount).toBe(0)
+
+    views.registerView('chat.plugin', {
+      capability: CONVERSATION,
+      component: createView('chat').component,
+    })
+    expect(element.textContent).toBe('chat: Decks/Physics.md')
+  })
+
+  it('forgets a mount whose view fails to draw, so no later view of the capability draws into it', () => {
+    const views = createViewRegistry({ styles })
+    const broken = defineComponent({
+      setup() {
+        throw new Error('cannot draw the chat')
+      },
+    })
+    const declared = views.registerView('chat.plugin', {
+      capability: CONVERSATION,
+      component: broken,
+    })
+    const element = document.createElement('section')
+
+    expect(() =>
+      views.mountView(CONVERSATION, element, { focus: 'Decks/Physics.md' }, NO_ACCESS),
+    ).toThrowError('cannot draw the chat')
+    declared.dispose()
+    views.registerView('chat.plugin', {
+      capability: CONVERSATION,
+      component: createView('chat').component,
+    })
+
+    expect(element.childElementCount).toBe(0)
+  })
 })
