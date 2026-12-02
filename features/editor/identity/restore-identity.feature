@@ -11,11 +11,9 @@ Feature: Restore an identity
 
   Rule: A deleted identity leaves this device
 
-    Background:
-      Given the application "editor" starts
-
     Scenario: A deleted identity leaves this device
-      Given the person creates an identity
+      Given the application "editor" starts
+      And the person creates an identity
       When the person deletes the identity from this device
       Then this device has no identity
 
@@ -40,11 +38,9 @@ Feature: Restore an identity
 
   Rule: The restore waits while no sync server answers
 
-    Background:
-      Given the application "editor" starts
-
     Scenario: No identity is made while the restore waits
-      Given the person creates an identity
+      Given the application "editor" starts
+      And the person creates an identity
       And the person deletes the identity from this device
       When the person starts restoring the identity from its recovery words
       Then the restore waits for the sync server
