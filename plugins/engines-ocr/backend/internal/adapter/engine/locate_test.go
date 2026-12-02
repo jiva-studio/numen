@@ -125,3 +125,43 @@ func TestMissingModelIsNamedWithItsID(t *testing.T) {
 		t.Fatalf("error = %v", shown)
 	}
 }
+
+func TestResolveCustomWithoutPathAndModelHelpers(t *testing.T) {
+	files := modelFiles{dir: t.TempDir(), shouldDownload: true}
+	if _, err := files.resolve(t.Context(), "", settings.RecognizerCustom, "pp-ocr-rec.onnx"); err == nil {
+		t.Fatal("custom recognizer without path succeeded")
+	}
+
+	if got := getModelName("/opt/models/pp-doclayout.onnx"); got != "pp-doclayout" {
+		t.Fatalf("getModelName = %q, want pp-doclayout", got)
+	}
+	_ = getCacheRoot()
+
+	depths := getDepths([]string{"doc_title", "paragraph_title"})
+	if depths["doc_title"] != 0 || depths["paragraph_title"] != 1 || len(depths) != 2 {
+		t.Fatalf("getDepths = %v", depths)
+	}
+	set := createSet([]string{"text", "table"})
+	if !set["text"] || !set["table"] || len(set) != 2 {
+		t.Fatalf("createSet = %v", set)
+	}
+
+	rec := &Recognizer{model: Model{Layout: "l", Recognizer: "r", DPI: 150, From: "dir"}}
+	if got := rec.GetRecognitionModel(); got != rec.model {
+		t.Fatalf("GetRecognitionModel = %+v, want %+v", got, rec.model)
+	}
+	if err := rec.Close(); err != nil {
+		t.Fatalf("Close on empty Recognizer = %v, want nil", err)
+	}
+
+	lib := NewLibrary()
+	if lib == nil {
+		t.Fatal("NewLibrary() = nil")
+	}
+	cfg := settings.NewDefaultConfig()
+	cfg.Runtime = filepath.Join(t.TempDir(), "missing-onnxruntime.so")
+	cfg.ShouldDownload = false
+	if _, err := Open(t.Context(), lib, cfg, nil); err == nil {
+		t.Fatal("Open with missing runtime succeeded")
+	}
+}
