@@ -34,3 +34,28 @@ func ReportPluginFailure(record func(domainlogs.Entry)) func(plugin.Failure) {
 		})
 	}
 }
+
+// RecordPluginStart records that the plugin started, and who started it and why.
+func RecordPluginStart(record func(domainlogs.Entry), pluginID string, starter plugin.Holder) {
+	properties := map[string]string{"plugin": strconv.Quote(pluginID), "requester": strconv.Quote(starter.Who), "reason": strconv.Quote(starter.Why)}
+	if starter.PluginID != "" {
+		properties["requester_plugin"] = strconv.Quote(starter.PluginID)
+	}
+	if starter.ConnectionID != "" {
+		properties["requester_connection"] = strconv.Quote(starter.ConnectionID)
+	}
+	record(domainlogs.Entry{Level: domainlogs.LevelInfo, Source: domainlogs.SourceCore, Message: "Plugin started", Properties: properties})
+}
+
+// RecordEventDelivery records that the event was delivered to the plugin, with the vault the event names and
+// the failure of the delivery.
+func RecordEventDelivery(record func(domainlogs.Entry), pluginID, event, vaultID string, err error) {
+	properties := map[string]string{"plugin": strconv.Quote(pluginID), "event": strconv.Quote(event)}
+	if vaultID != "" {
+		properties["vault"] = strconv.Quote(vaultID)
+	}
+	if err != nil {
+		properties["error"] = strconv.Quote(err.Error())
+	}
+	record(domainlogs.Entry{Level: domainlogs.LevelInfo, Source: domainlogs.SourceCore, Message: "Plugin event delivered", Properties: properties})
+}

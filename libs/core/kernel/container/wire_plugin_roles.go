@@ -70,6 +70,7 @@ func NewPluginRoles(clock machineport.Clock, target string, dirs ...string) (*Pl
 	})
 	events := plugin.NewEvents(plugin.EventsDeps{
 		Set: set, Mode: mode, Supervisors: sups, Activation: activation, Clock: clock, Report: errs.Report, Requirements: requirements,
+		Log: &processes.Output,
 	})
 	listeners := plugin.NewListeners(plugin.ListenersDeps{
 		Set: set, Mode: mode, Supervisors: sups, Activation: activation, Failures: failures, Clock: clock, Report: errs.Report,

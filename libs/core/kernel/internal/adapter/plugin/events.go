@@ -31,13 +31,14 @@ type Events struct {
 	activator pluginActivator
 	bus       *eventbus.Bus
 	requires  *Requirements
+	log       *supervision.OutputLog
 
 	mu        sync.Mutex
 	fileTypes map[string][]domain.FileType
 }
 
-// EventsDeps are what Events reads and starts, the clock that times the event bus, and where the failures of the
-// deliveries that run after an event was emitted are reported.
+// EventsDeps are what Events reads and starts, the clock that times the event bus, where the failures of the
+// deliveries that run after an event was emitted are reported, and the log that records each delivery.
 type EventsDeps struct {
 	Set          pluginViews
 	Mode         safeModeReader
@@ -46,11 +47,12 @@ type EventsDeps struct {
 	Clock        machineport.Clock
 	Report       func(error)
 	Requirements *Requirements
+	Log          *supervision.OutputLog
 }
 
 // NewEvents creates the events and the bus that debounces and throttles them.
 func NewEvents(d EventsDeps) *Events {
-	e := &Events{set: d.Set, mode: d.Mode, sups: d.Supervisors, activator: d.Activation, requires: d.Requirements, fileTypes: map[string][]domain.FileType{}}
+	e := &Events{set: d.Set, mode: d.Mode, sups: d.Supervisors, activator: d.Activation, requires: d.Requirements, log: d.Log, fileTypes: map[string][]domain.FileType{}}
 	e.bus = eventbus.New(e, d.Clock, 50*time.Millisecond, 250*time.Millisecond, d.Report)
 	return e
 }
@@ -125,7 +127,7 @@ func (e *Events) TriggerEvent(ctx context.Context, event string) ([]string, erro
 	activated := make([]string, 0, len(candidates))
 	var errs []error
 	for _, id := range candidates {
-		holder := plugindomain.GetHolder(ctx, "handle event "+event)
+		holder := plugindomain.GetHolder(ctx, describeEvent(event))
 		endpoint, err := e.activator.EnsureActive(withoutProvisioning(ctx), id, holder)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("activate plugin %s on %s: %w", id, event, err))
@@ -133,10 +135,29 @@ func (e *Events) TriggerEvent(ctx context.Context, event string) ([]string, erro
 		}
 		deliverErr := transport.DeliverPluginEvent(ctx, e.sups.Clients().Get(endpoint), endpoint, event)
 		e.activator.Release(id, endpoint.Token, holder)
+		supervision.RecordEventDelivery(e.log.Record, id, event, getEventVault(event), deliverErr)
 		activated = append(activated, id)
 		if deliverErr != nil {
 			errs = append(errs, fmt.Errorf("deliver %s to plugin %s: %w", event, id, deliverErr))
 		}
 	}
 	return activated, errors.Join(errs...)
+}
+
+func describeEvent(event string) string {
+	if _, isFilesChanged := protocol.ReadFilesChangedEvent(event); isFilesChanged {
+		return "files changed"
+	}
+	if _, isIndexChanged := protocol.ReadIndexChangedEvent(event); isIndexChanged {
+		return "index changed"
+	}
+	return "handle event"
+}
+
+func getEventVault(event string) string {
+	if vaultID, isFilesChanged := protocol.ReadFilesChangedEvent(event); isFilesChanged {
+		return vaultID
+	}
+	vaultID, _ := protocol.ReadIndexChangedEvent(event)
+	return vaultID
 }

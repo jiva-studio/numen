@@ -76,13 +76,14 @@ func discardOutput(out io.Reader) {
 	}
 }
 
-// OutputLog holds where the lines a plugin process writes to its output are recorded.
+// OutputLog holds where the plugin host records its entries: the lines a plugin process writes to its output,
+// the starts of plugins and the events delivered to them.
 type OutputLog struct {
 	outputMu sync.RWMutex
 	record   func(domainlogs.Entry)
 }
 
-// Set sets where the lines a plugin process writes to its output are recorded. Without it they are dropped.
+// Set sets where the entries are recorded. Without it they are dropped.
 func (l *OutputLog) Set(record func(domainlogs.Entry)) {
 	l.outputMu.Lock()
 	defer l.outputMu.Unlock()
@@ -93,4 +94,11 @@ func (l *OutputLog) get() func(domainlogs.Entry) {
 	l.outputMu.RLock()
 	defer l.outputMu.RUnlock()
 	return l.record
+}
+
+// Record records the entry where Set pointed the log.
+func (l *OutputLog) Record(entry domainlogs.Entry) {
+	if record := l.get(); record != nil {
+		record(entry)
+	}
 }
