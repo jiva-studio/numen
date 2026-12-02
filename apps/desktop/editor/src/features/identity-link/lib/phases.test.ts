@@ -20,7 +20,7 @@ describe('the views of a link dialog', () => {
     expect(ALL.filter(isStepsView)).toStrictEqual(['preparing', 'qr', 'peer', 'linking', 'linked'])
   })
 
-  it('draws the facts of this device while it waits and when it is asked to join', () => {
+  it('shows the device facts in the waiting and account views', () => {
     expect(ALL.filter(isOwnFactsView)).toStrictEqual(['waiting', 'account'])
   })
 
