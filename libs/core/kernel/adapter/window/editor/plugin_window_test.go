@@ -22,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/tablinks"
 	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -51,7 +52,7 @@ func (m memoryTabs) WriteOpenTabs(_ context.Context, v domain.Vault, open window
 
 func newWorkspace(t *testing.T, state *testWindow) *workspace.Handler {
 	t.Helper()
-	links := workspace.NewLinks()
+	links := tablinks.New(workspace.LinkGrace, func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }, workspace.NewLinkEvents())
 	store := memoryTabs{}
 	return workspace.NewHandler(state, state.Notices, state, vaults.NewWriteOpenTabs(store), vaults.NewReadOpenTabs(store), links)
 }

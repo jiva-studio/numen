@@ -28,17 +28,10 @@ type RowOptions interface {
 	RefreshOptions(ctx context.Context, connectionID, field string, options map[string]string, operations []string) ([]modelcall.Option, error)
 }
 
-// NewRowOptions is options, or the list with no options where the installation has no provider to ask.
-func NewRowOptions(options *connections.Options) RowOptions {
-	if options == nil {
-		return noRowOptions{}
-	}
-	return options
-}
+// NoRowOptions is the list with no options, where the installation has no provider to ask.
+type NoRowOptions struct{}
 
-type noRowOptions struct{}
-
-func (noRowOptions) RefreshOptions(context.Context, string, string, map[string]string, []string) ([]modelcall.Option, error) {
+func (NoRowOptions) RefreshOptions(context.Context, string, string, map[string]string, []string) ([]modelcall.Option, error) {
 	return nil, nil
 }
 

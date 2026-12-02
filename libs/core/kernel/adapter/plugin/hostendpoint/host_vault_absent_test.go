@@ -90,6 +90,9 @@ func newPhoneVault(t *testing.T, held map[string]string) phoneVault {
 		return store, nil
 	}
 	noIndex := func(context.Context, domain.Vault, []string) error { return nil }
+	openStore := func(v domain.Vault, pluginID string) (file.StoreOpener, error) {
+		return storeReaders(v, pluginID)
+	}
 	access := hostvault.NewAccess(
 		hostvault.Session{GetCurrent: func() (domain.Vault, bool) { return v, true }},
 		hostvault.Files{
@@ -97,7 +100,7 @@ func newPhoneVault(t *testing.T, held map[string]string) phoneVault {
 			ReadFile:    file.NewReadFile(readers, writers),
 			RangeReader: file.Read{Readers: readers},
 		},
-		hostvault.Writer{Absent: hostvault.NewAbsent(file.NewAbsent(readers, registry, writers, noIndex, nil), storeReaders)},
+		hostvault.Writer{Absent: hostvault.NewAbsent(file.NewAbsent(readers, registry, writers, noIndex, nil, openStore))},
 		hostvault.Lookups{}, hostvault.Arranger{}, hostvault.Stores{},
 	)
 	return phoneVault{client: openReadEndpoint(t, access), root: v.Path, store: store}

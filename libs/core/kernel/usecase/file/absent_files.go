@@ -265,15 +265,38 @@ type AbsentWriters interface {
 
 // Absent is the use cases over the registry of the absent files of the vaults of a host.
 type Absent struct {
-	Put     *PutAbsentFiles
-	List    *ListAbsentFiles
-	Evict   *EvictFile
-	NewFill func(store StoreFiles) *FillFile
+	Put   *PutAbsentFiles
+	List  *ListAbsentFiles
+	Evict *EvictFile
+	Fill  *FillFromStore
+}
+
+// StoreOpeners opens the store of one plugin in a vault.
+type StoreOpeners func(v domain.Vault, pluginID string) (StoreOpener, error)
+
+// FillFromStore fills an absent path from a file in the store of the calling plugin in the vault.
+type FillFromStore struct {
+	stores  StoreOpeners
+	newFill func(store StoreFiles) *FillFile
+}
+
+func NewFillFromStore(stores StoreOpeners, newFill func(store StoreFiles) *FillFile) *FillFromStore {
+	return &FillFromStore{stores: stores, newFill: newFill}
+}
+
+// Execute opens the store of the plugin in the vault and fills the path as FillFile does.
+func (u *FillFromStore) Execute(ctx context.Context, v domain.Vault, pluginID, path, storeName string) error {
+	opener, err := u.stores(v, pluginID)
+	if err != nil {
+		return err
+	}
+	return u.newFill(NewStoreFiles(opener)).Execute(ctx, v, path, storeName)
 }
 
 // NewAbsent returns the use cases over the registry, or nil where there is no registry.
 func NewAbsent(
 	readers vaultport.VaultReaders, registry vaultport.AbsentFiles, writers AbsentWriters, index edit.IndexUpdater, reportListed func(domain.VaultID, []string),
+	stores StoreOpeners,
 ) *Absent {
 	if registry == nil {
 		return nil
@@ -282,8 +305,8 @@ func NewAbsent(
 		Put:   NewPutAbsentFiles(readers, registry, reportListed),
 		List:  NewListAbsentFiles(registry),
 		Evict: NewEvictFile(readers, registry, writers),
-		NewFill: func(store StoreFiles) *FillFile {
+		Fill: NewFillFromStore(stores, func(store StoreFiles) *FillFile {
 			return NewFillFile(readers, registry, writers, store, index)
-		},
+		}),
 	}
 }

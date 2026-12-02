@@ -1,8 +1,6 @@
 package workspace
 
 import (
-	"time"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/broadcast"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/tablinks"
 )
@@ -10,7 +8,8 @@ import (
 // maxPendingEvents is the queue size of one watch.
 const maxPendingEvents = 1024
 
-func newLinkEvents() *broadcast.Broadcaster[tablinks.Event] {
+// NewLinkEvents is the broadcast of the tab link events of one window.
+func NewLinkEvents() *broadcast.Broadcaster[tablinks.Event] {
 	return &broadcast.Broadcaster[tablinks.Event]{
 		IsLatest:  true,
 		IsOrdered: true,
@@ -33,5 +32,3 @@ func getEventTopic(e tablinks.Event) string {
 		return "snapshot"
 	}
 }
-
-func scheduleAfter(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }

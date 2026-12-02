@@ -3,8 +3,6 @@ package hostvault
 import (
 	"context"
 
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
@@ -14,7 +12,6 @@ import (
 // file has none.
 type Absent struct {
 	file.Absent
-	StoreReaders func(v domain.Vault, pluginID string) (vault.StoreReader, error)
 }
 
 // absentFiles is Absent over the vault of a call.
@@ -54,11 +51,7 @@ func (a absentFiles) FillFile(ctx context.Context, pluginID, path, storeName str
 	if err != nil {
 		return err
 	}
-	store, err := a.StoreReaders(v, pluginID)
-	if err != nil {
-		return err
-	}
-	err = a.Absent.NewFill(file.NewStoreFiles(store)).Execute(ctx, v, path, storeName)
+	err = a.Absent.Fill.Execute(ctx, v, pluginID, path, storeName)
 	a.session.ReportWrites(v.ID, err)
 	return err
 }
@@ -74,11 +67,9 @@ func (a absentFiles) EvictFile(ctx context.Context, pluginID, path, expectedHash
 }
 
 // NewAbsent returns the absent files over the use cases, or nil where there are none.
-func NewAbsent(
-	cases *file.Absent, storeReaders func(v domain.Vault, pluginID string) (vault.StoreReader, error),
-) *Absent {
+func NewAbsent(cases *file.Absent) *Absent {
 	if cases == nil {
 		return nil
 	}
-	return &Absent{Absent: *cases, StoreReaders: storeReaders}
+	return &Absent{Absent: *cases}
 }

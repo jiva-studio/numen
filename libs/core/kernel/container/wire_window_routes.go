@@ -2,6 +2,7 @@ package container
 
 import (
 	"context"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	indexnote "github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
@@ -39,6 +40,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/tablinks"
 	keyfileusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/keyfile"
 	logsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
@@ -149,7 +151,7 @@ func mountFile(w *windowRoutes, vaultDeps vaultParts, db *vaultIndex, plugins wi
 }
 
 func mountWorkspace(w *windowRoutes, db *vaultIndex) {
-	links := workspace.NewLinks()
+	links := tablinks.New(workspace.LinkGrace, scheduleAfter, workspace.NewLinkEvents())
 	store := index.NewOpenTabs(db.DB)
 	handler := workspace.NewHandler(
 		w.session, w.session.Notices, w.session, vault.NewWriteOpenTabs(store), vault.NewReadOpenTabs(store), links,
@@ -381,3 +383,5 @@ func mountRemoteVaults(w *windowRoutes, ports registry.Ports, add vault.Add, plu
 		vault.NewOpenRemoteVault(ports.Vaults, ports.Remover, vault.RemoteVaultPlaces{Paths: folders, Folders: folders, User: user}, add, plugins.remoteVaults, now),
 	), w.page.Gate.CountQuestions())))
 }
+
+func scheduleAfter(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }
