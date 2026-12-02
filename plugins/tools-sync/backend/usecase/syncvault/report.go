@@ -34,6 +34,7 @@ const (
 	textDiverged       = "The sync server holds another history than this computer"
 	textEpochMismatch  = "The sync server reported a restore that its signed announcement does not confirm, so nothing was changed"
 	textOtherIdentity  = "This vault was synced with another identity, so it is synced again with the current one."
+	textReadOnly       = "the account is read-only"
 )
 
 type reporter struct {
@@ -63,7 +64,13 @@ func (r reporter) settle(ctx context.Context, id hostdomain.VaultID, err error) 
 		}
 		return r.raise(ctx, getKey(keyStorageFull, id), "Cloud storage is full: changes stay on this device")
 	case errors.As(err, &restricted):
-		return r.raise(ctx, domain.WarningKey, domain.GetRestrictedText(restricted.ReasonCode))
+		item := health.Item{
+			Key: domain.RefusedKey, Severity: health.Warning, Text: domain.GetRefusedText(textReadOnly), Detail: domain.GetRestrictedDetail(restricted.ReasonCode), Action: nil,
+		}
+		if err := r.health.Report(ctx, item); err != nil {
+			return err
+		}
+		return domain.ErrWritesRefused
 	case errors.Is(err, transfer.ErrWriteNotAllowed):
 		return r.raise(ctx, domain.WarningKey, r.getRefusedText(ctx))
 	case errors.As(err, &notReady):
@@ -139,6 +146,10 @@ func (r reporter) getRefusedText(ctx context.Context) string {
 		Phase: domain.PhaseNone, PeriodEnd: time.Time{}, WritesEnd: time.Time{}, DeleteAt: time.Time{},
 		PlanID: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false, Role: domain.RoleNone, Actions: nil,
 	})
+}
+
+func (r reporter) clearRefused(ctx context.Context) error {
+	return r.health.Clear(ctx, domain.RefusedKey)
 }
 
 func (r reporter) clearRestore(ctx context.Context, id hostdomain.VaultID) error {

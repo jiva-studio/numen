@@ -6,12 +6,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	subscriptiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
@@ -36,23 +38,23 @@ type pass struct {
 	epochID      []byte
 	isSent       bool
 	isStaleEpoch bool
+	isAccepted   bool
 	failures     []vaultlink.UploadFailure
 	keptFailures []vaultlink.UploadFailure
 }
 
 func (p *pass) run(ctx context.Context) error {
-	if err := p.use.steps.Sweep.Sweep(ctx, p.id); err != nil {
-		return err
-	}
-	if isPaused, err := p.use.deps.Pauses.HasPending(ctx, p.id); isPaused || err != nil {
-		return err
-	}
-	if isReady, err := p.pullOrRecover(ctx); err != nil || !isReady {
+	if isReady, err := p.prepare(ctx); err != nil || !isReady {
 		return err
 	}
 	isRetry, err := p.pushAgain(ctx)
+	if p.isAccepted {
+		if err := p.use.reports.clearRefused(ctx); err != nil {
+			return err
+		}
+	}
 	if err != nil {
-		return p.use.reports.settle(ctx, p.id, err)
+		return p.settle(ctx, err)
 	}
 	if isRetry || p.isSent {
 		if err := p.pull(ctx); err != nil {
@@ -62,13 +64,85 @@ func (p *pass) run(ctx context.Context) error {
 	return p.finish(ctx)
 }
 
+// pullOnly pulls and sends nothing. A vault with changes left to send ends as one whose writes are refused.
+func (p *pass) pullOnly(ctx context.Context) error {
+	if isReady, err := p.prepare(ctx); err != nil || !isReady {
+		return err
+	}
+	isUnsent, err := p.hasUnsent(ctx)
+	if err != nil {
+		return err
+	}
+	if isUnsent {
+		return p.finishRefused(ctx)
+	}
+	return p.finish(ctx)
+}
+
+func (p *pass) prepare(ctx context.Context) (bool, error) {
+	if err := p.use.steps.Sweep.Sweep(ctx, p.id); err != nil {
+		return false, err
+	}
+	if isPaused, err := p.use.deps.Pauses.HasPending(ctx, p.id); isPaused || err != nil {
+		return false, err
+	}
+	return p.pullOrRecover(ctx)
+}
+
+func (p *pass) settle(ctx context.Context, err error) error {
+	err = p.use.reports.settle(ctx, p.id, err)
+	if !errors.Is(err, subscriptiondomain.ErrWritesRefused) {
+		return err
+	}
+	return p.finishRefused(ctx)
+}
+
+func (p *pass) hasUnsent(ctx context.Context) (bool, error) {
+	_, changes, scan, err := p.readChanges(ctx)
+	return err == nil && hasWork(changes, scan.Moves, scan.Removals), err
+}
+
+func (p *pass) readChanges(ctx context.Context) ([]transfer.FileRecord, []transfer.Change, transfer.Scan, error) {
+	var scan transfer.Scan
+	records, err := p.use.deps.State.ReadRecords(ctx, p.id)
+	if err != nil {
+		return nil, nil, scan, err
+	}
+	input := transfer.ScanInput{VaultID: p.id, Bases: getBases(records), Records: records}
+	changes, err := p.use.steps.Scan.Execute(ctx, input)
+	if err != nil {
+		return nil, nil, scan, err
+	}
+	if scan, err = p.use.steps.Detect.Execute(ctx, input); err != nil {
+		return nil, nil, scan, err
+	}
+	changes, err = p.holdBackRejected(ctx, changes)
+	return records, changes, scan, err
+}
+
 func (p *pass) finish(ctx context.Context) error {
+	return p.writeStatus(ctx, p.use.deps.Clock.Now())
+}
+
+// finishRefused keeps the time of the last pass whose changes were sent.
+func (p *pass) finishRefused(ctx context.Context) error {
+	status, err := p.use.deps.Progress.ReadStatus(ctx, p.id)
+	if err != nil {
+		return err
+	}
+	if err := p.writeStatus(ctx, status.LastSyncedAt); err != nil {
+		return err
+	}
+	return subscriptiondomain.ErrWritesRefused
+}
+
+func (p *pass) writeStatus(ctx context.Context, syncedAt time.Time) error {
 	conflicts := len(p.conflicts) + p.resolved
 	found := tally{conflicts: conflicts, unverified: p.unverified, clashes: len(p.clashes), failures: p.failures}
 	if err := p.use.reports.report(ctx, p.id, found); err != nil {
 		return err
 	}
-	return p.use.deps.Progress.WriteStatus(ctx, p.id, ports.Status{LastSyncedAt: p.use.deps.Clock.Now(), ConflictCount: conflicts})
+	return p.use.deps.Progress.WriteStatus(ctx, p.id, ports.Status{LastSyncedAt: syncedAt, ConflictCount: conflicts})
 }
 
 func (p *pass) pull(ctx context.Context) error {
@@ -85,20 +159,8 @@ func (p *pass) pull(ctx context.Context) error {
 }
 
 func (p *pass) push(ctx context.Context) (bool, error) {
-	records, err := p.use.deps.State.ReadRecords(ctx, p.id)
+	records, changes, scan, err := p.readChanges(ctx)
 	if err != nil {
-		return false, err
-	}
-	input := transfer.ScanInput{VaultID: p.id, Bases: getBases(records), Records: records}
-	changes, err := p.use.steps.Scan.Execute(ctx, input)
-	if err != nil {
-		return false, err
-	}
-	scan, err := p.use.steps.Detect.Execute(ctx, input)
-	if err != nil {
-		return false, err
-	}
-	if changes, err = p.holdBackRejected(ctx, changes); err != nil {
 		return false, err
 	}
 	vault, err := p.openVault(ctx)
@@ -191,6 +253,7 @@ func (p *pass) sendRemovals(ctx context.Context, vault transfer.Vault, records, 
 	}
 	isRetry := false
 	for _, outcome := range outcomes {
+		p.isAccepted = p.isAccepted || outcome.Status == transfer.Committed
 		if outcome.Status == transfer.Committed || isRemoved(outcome) {
 			records = slices.DeleteFunc(records, func(one transfer.FileRecord) bool { return bytes.Equal(one.FileID, outcome.FileID) })
 			continue
@@ -333,6 +396,7 @@ func hasMismatch(outcomes []ports.CommitOutcome) bool {
 func (p *pass) apply(records []transfer.FileRecord, outcomes []ports.CommitOutcome) []transfer.FileRecord {
 	for _, outcome := range outcomes {
 		if outcome.Status == transfer.Committed {
+			p.isAccepted = true
 			records = setRecord(records, outcome.Record)
 		}
 	}

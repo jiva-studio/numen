@@ -1,15 +1,32 @@
 package subscription
 
+import "errors"
+
 // WarningKey is the key of the health item that tells the subscription does not allow changes, or will not for long.
 const WarningKey = "subscription-needed"
 
+// RefusedKey is the key of the health item that tells the sync server refuses the writes of the account.
+const RefusedKey = "writes-refused"
+
+// ErrWritesRefused means the sync server refused the writes of the account: the changes stay on this device.
+var ErrWritesRefused = errors.New("the sync server refuses the writes of the account")
+
+// GetRefusedText is what the person reads when the sync server refuses the writes of the account for the reason.
+func GetRefusedText(reason string) string {
+	return "Your changes cannot be sent: " + reason + ". They stay on this device."
+}
+
 // GetRestrictedText is what the person reads when the operator restricted the account to reading: the reason code and where to write. An empty code is left out.
 func GetRestrictedText(reasonCode string) string {
-	const head = "Sync is read-only for this account: writing is limited."
+	return "Sync is read-only for this account: writing is limited. " + GetRestrictedDetail(reasonCode)
+}
+
+// GetRestrictedDetail is where the person writes about an account the operator restricted to reading, with the reason code. An empty code is left out.
+func GetRestrictedDetail(reasonCode string) string {
 	if reasonCode == "" {
-		return head + " Write to support@jiva.studio."
+		return "Write to support@jiva.studio."
 	}
-	return head + " Reason: " + reasonCode + ". Write to support@jiva.studio and give this reason."
+	return "Reason: " + reasonCode + ". Write to support@jiva.studio and give this reason."
 }
 
 const (
