@@ -22,6 +22,8 @@ const (
 
 	firstRetry = time.Minute
 	lastRetry  = 30 * time.Minute
+	// lastShift is the first doubling of firstRetry that reaches lastRetry; a longer shift can overflow.
+	lastShift = 5
 )
 
 // GetUnsavedText is what the warning of files this computer cannot write says.
@@ -83,7 +85,7 @@ func (r *Retries) fail(key retryKey, rev string, now time.Time) {
 		one = retry{rev: rev, failures: 0, until: time.Time{}}
 	}
 	one.failures++
-	one.until = now.Add(min(firstRetry<<(one.failures-1), lastRetry))
+	one.until = now.Add(min(firstRetry<<min(one.failures-1, lastShift), lastRetry))
 	r.held[key] = one
 }
 
