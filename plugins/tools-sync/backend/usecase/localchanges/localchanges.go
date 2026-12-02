@@ -164,10 +164,13 @@ func applyChanges(seen map[string]note.FileSnapshot, batch []host.FileChange) {
 	}
 	for _, change := range batch {
 		if !note.IsSyncable(change.Path) {
+			if change.Event == host.EventFileMoved && change.SourceID != 0 {
+				dropSource(seen, bySource, change.SourceID)
+			}
 			continue
 		}
 		if change.Event == host.EventFileRemoved {
-			delete(seen, change.Path)
+			dropPath(seen, bySource, change.Path)
 			continue
 		}
 		if old, isMoved := bySource[change.SourceID]; isMoved && old != change.Path && change.Event == host.EventFileMoved {
@@ -176,4 +179,18 @@ func applyChanges(seen map[string]note.FileSnapshot, batch []host.FileChange) {
 		bySource[change.SourceID] = change.Path
 		seen[change.Path] = note.FileSnapshot{Hash: change.Hash, Size: change.Size, ModifiedAt: change.ModifiedAt, SourceID: change.SourceID, SeenAt: 0}
 	}
+}
+
+func dropSource(seen map[string]note.FileSnapshot, bySource map[int64]string, sourceID int64) {
+	if old, isSeen := bySource[sourceID]; isSeen {
+		delete(seen, old)
+		delete(bySource, sourceID)
+	}
+}
+
+func dropPath(seen map[string]note.FileSnapshot, bySource map[int64]string, path string) {
+	if one, isSeen := seen[path]; isSeen && bySource[one.SourceID] == path {
+		delete(bySource, one.SourceID)
+	}
+	delete(seen, path)
 }

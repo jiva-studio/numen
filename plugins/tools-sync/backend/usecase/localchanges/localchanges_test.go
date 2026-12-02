@@ -376,3 +376,19 @@ func TestScanLocalChanges_WaitsAgainForANoteWithATimeInTheFutureThatChanged(t *t
 		t.Errorf("changes right after an edit = %+v and 3 seconds later = %+v, want none yet", changed, soon)
 	}
 }
+
+func TestScanLocalChanges_ListsANoteSavedThroughABackupNameAsAChange(t *testing.T) {
+	c := newComputer(t)
+	c.WriteNote(vault, "a.md", "milk")
+	bases := map[string]string{"a.md": note.Hash([]byte("milk"))}
+	scan(t, c, bases)
+	moveFile(t, c, "a.md", "a.md~")
+	c.WriteNote(vault, "a.md", "milk and bread")
+	c.Clock.Advance(10 * time.Second)
+
+	changes := scan(t, c, bases)
+
+	if len(changes) != 1 || changes[0].Path != "a.md" || changes[0].Hash != note.Hash([]byte("milk and bread")) {
+		t.Errorf("changes = %+v, want a.md with its new text", changes)
+	}
+}
