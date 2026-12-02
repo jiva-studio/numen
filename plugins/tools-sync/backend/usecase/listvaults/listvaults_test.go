@@ -28,8 +28,11 @@ type rig struct {
 
 func newRig() *rig {
 	r := &rig{
-		host:     &fakeHost{absents: map[domain.VaultID]*fakeAbsent{}},
-		state:    &fakeState{links: map[domain.VaultID]vaultlink.Link{}, linkErrs: map[domain.VaultID]error{}, records: map[domain.VaultID][]domaintransfer.FileRecord{}, recordErrs: map[domain.VaultID]error{}},
+		host: &fakeHost{absents: map[domain.VaultID]*fakeAbsent{}},
+		state: &fakeState{
+			links: map[domain.VaultID]vaultlink.Link{}, linkErrs: map[domain.VaultID]error{},
+			records: map[domain.VaultID][]domaintransfer.FileRecord{}, recordErrs: map[domain.VaultID]error{},
+		},
 		progress: &fakeProgress{statuses: map[domain.VaultID]ports.Status{}, statusErrs: map[domain.VaultID]error{}},
 		locker:   &fakeLocker{locked: map[domain.VaultID]bool{}},
 		crypto:   &fakeCrypto{},

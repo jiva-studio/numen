@@ -1,4 +1,4 @@
-// Package vaultstatus tells whether this device has an identity, whether the server answers and how many conflicts
+// Package vaultstatus reports whether this device has an identity, whether the server is reachable and how many conflicts
 // the vaults hold.
 package vaultstatus
 
@@ -25,7 +25,7 @@ type Status struct {
 	ConflictCount int
 }
 
-// GetStatus reads the status of the sync.
+// GetStatus reports the sync of this device from the identity, the account chain and the status of each vault.
 type GetStatus struct{ deps Deps }
 
 // NewGetStatus returns the use case over the dependencies.

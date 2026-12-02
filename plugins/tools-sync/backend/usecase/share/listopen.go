@@ -7,7 +7,7 @@ import (
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 )
 
-// VaultLister lists the vaults of the installation.
+// VaultLister is satisfied by ports.Host.
 type VaultLister interface {
 	GetVaults(ctx context.Context) ([]domain.Vault, error)
 }
