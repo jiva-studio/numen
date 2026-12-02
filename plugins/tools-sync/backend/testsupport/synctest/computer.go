@@ -200,7 +200,9 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	}
 	client := account.NewClient(accountEndpoint)
 	host := Host{Root: root, Names: vaultnames.New()}
-	network := &link{isOffline: atomic.Bool{}, origin: server.origin, dial: server.dial, server: server}
+	network := &link{
+		isOffline: atomic.Bool{}, origin: server.origin, dial: server.dial, server: server, refusal: atomic.Pointer[writeRefusal]{}, refused: atomic.Int32{},
+	}
 	web := &http.Client{Transport: network}
 	receivedRoot := t.TempDir()
 	c := &Computer{

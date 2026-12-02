@@ -250,7 +250,9 @@ func (s *Server) SetProtocol(version uint32) {
 }
 
 func (s *Server) NewHTTP() *http.Client {
-	return &http.Client{Transport: &link{isOffline: atomic.Bool{}, origin: s.origin, dial: s.dial, server: s}}
+	return &http.Client{Transport: &link{
+		isOffline: atomic.Bool{}, origin: s.origin, dial: s.dial, server: s, refusal: atomic.Pointer[writeRefusal]{}, refused: atomic.Int32{},
+	}}
 }
 
 func (s *Server) ReadSession(t *testing.T, token string) (string, bool) {

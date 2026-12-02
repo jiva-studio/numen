@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -659,18 +660,21 @@ func TestPassRunSettlesPushErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("restricted account raises the restriction warning and returns nil", func(t *testing.T) {
+	t.Run("restricted account raises the refusal warning and returns the refusal", func(t *testing.T) {
 		f := newPassFixture(t)
 		f.scan.changes = []transfer.Change{{Path: "a.md", Size: 2}}
 		f.addSmallFile("a.md", []byte("hi"))
 		f.commit.err = transfer.AccountRestrictedError{ReasonCode: "abuse_review", Cause: nil}
 
-		if err := f.p.run(t.Context()); err != nil {
-			t.Fatalf("run() err = %v, want nil", err)
+		if err := f.p.run(t.Context()); err == nil {
+			t.Fatal("run() err = nil, want the refusal")
 		}
-		item, ok := f.health.reported[subscriptiondomain.WarningKey]
-		if !ok || item.Text != subscriptiondomain.GetRestrictedText("abuse_review") {
-			t.Errorf("warning = %q (present %v), want the restriction text", item.Text, ok)
+		item, ok := f.health.reported["writes-refused"]
+		if !ok || !strings.HasPrefix(item.Text, "Your changes cannot be sent: ") || !strings.Contains(item.Detail, "abuse_review") {
+			t.Errorf("warning = %+v (present %v), want the refusal text and the reason code in the detail", item, ok)
+		}
+		if _, ok := f.health.reported[subscriptiondomain.WarningKey]; ok {
+			t.Error("the subscription warning is raised, want only the refusal")
 		}
 	})
 
