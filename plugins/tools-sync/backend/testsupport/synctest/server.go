@@ -23,6 +23,7 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/writegate"
 )
 
 // Server is a proxy of the test in front of the real sync server: a switch that makes it unreachable, a hook that loses one response, a hook that runs after the server answered, and the counters of the calls.
@@ -250,9 +251,7 @@ func (s *Server) SetProtocol(version uint32) {
 }
 
 func (s *Server) NewHTTP() *http.Client {
-	return &http.Client{Transport: &link{
-		isOffline: atomic.Bool{}, origin: s.origin, dial: s.dial, server: s, refusal: atomic.Pointer[writeRefusal]{}, refused: atomic.Int32{},
-	}}
+	return &http.Client{Transport: &link{isOffline: atomic.Bool{}, origin: s.origin, dial: s.dial, server: s, writes: writegate.New()}}
 }
 
 func (s *Server) ReadSession(t *testing.T, token string) (string, bool) {

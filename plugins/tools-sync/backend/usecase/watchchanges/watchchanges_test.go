@@ -3,6 +3,8 @@ package watchchanges_test
 import (
 	"context"
 	"errors"
+	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -26,7 +28,7 @@ const (
 type world struct {
 	server *synctest.Server
 	a, b   *synctest.Computer
-	wakes  *synctest.WakeLog
+	wakes  *wakeLog
 }
 
 func newWorld(t *testing.T) *world {
@@ -38,7 +40,7 @@ func newWorld(t *testing.T) *world {
 	a.Connect(t, source)
 	b := synctest.NewSecondComputer(t, server, clock, string(target), words)
 	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
-	return &world{server: server, a: a, b: b, wakes: &synctest.WakeLog{}}
+	return &world{server: server, a: a, b: b, wakes: &wakeLog{mu: sync.Mutex{}, vaults: nil}}
 }
 
 type running struct {
@@ -330,4 +332,21 @@ func TestWatchChanges_SpreadsTheWaitOfManyDevicesOverTheRetryWait(t *testing.T) 
 			t.Errorf("wait = %v, want within %v and %v", got, retryWait/2, retryWait)
 		}
 	}
+}
+
+type wakeLog struct {
+	mu     sync.Mutex
+	vaults []domain.VaultID
+}
+
+func (w *wakeLog) Wake(vault domain.VaultID) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.vaults = append(w.vaults, vault)
+}
+
+func (w *wakeLog) Count(vault domain.VaultID) int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return len(slices.DeleteFunc(slices.Clone(w.vaults), func(one domain.VaultID) bool { return one != vault }))
 }

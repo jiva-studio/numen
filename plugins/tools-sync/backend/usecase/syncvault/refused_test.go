@@ -33,7 +33,7 @@ func isRefused(c *synctest.Computer) func() bool {
 
 func startRefusedRun(t *testing.T, p *pair, changed <-chan domain.VaultID) {
 	t.Helper()
-	p.a.RestrictWrites(reasonCode)
+	p.a.GetWrites().Restrict(reasonCode)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
 	startRun(t, p.a, changed)
 	synctest.WaitUntil(t, "the item of the refused writes", isRefused(p.a))
@@ -65,13 +65,13 @@ func TestRunSync_RaisesTheWritesRefusedItemWhenTheAccountIsRestricted(t *testing
 func TestRunSync_ShowsOnlyTheSubscriptionItemWhenTheServerDoesNotAllowWrites(t *testing.T) {
 	p := newPair(t)
 	p.a.ShowPhase(t, "read_only")
-	p.a.RefuseWrites()
+	p.a.GetWrites().Refuse()
 	p.a.WriteNote(source, "Shopping list.md", "milk")
 
 	startRun(t, p.a, nil)
 	p.a.Clock.AwaitWait(t)
 
-	if p.a.CountRefusedWrites() == 0 {
+	if p.a.GetWrites().CountRefused() == 0 {
 		t.Fatal("the pass sent no write, want one refused")
 	}
 	if keys := getKeys(p.a); !slices.Equal(keys, []string{keyNeeded}) {
@@ -112,7 +112,7 @@ func TestRunSync_ClearsTheWritesRefusedItemWhenAWriteIsAccepted(t *testing.T) {
 	p := newPair(t)
 	startRefusedRun(t, p, nil)
 
-	p.a.AllowWrites()
+	p.a.GetWrites().Allow()
 
 	advanceUntil(t, p.a, interval, 4, hasHeadOf(t, p.a, "milk"))
 	synctest.WaitUntil(t, "the item cleared", func() bool { return !p.a.HasItemKey(keyRefused) })
@@ -149,14 +149,14 @@ func TestRunSync_ReceivesNotesOnTheNormalScheduleWhileWritesAreRefused(t *testin
 func TestRunSync_RetriesSendingWithBackoffWhileWritesAreRefused(t *testing.T) {
 	p := newPair(t)
 	startRefusedRun(t, p, nil)
-	first := p.a.CountRefusedWrites()
+	first := p.a.GetWrites().CountRefused()
 
 	p.a.Clock.Advance(interval)
 	p.a.Clock.AwaitWait(t)
-	second := p.a.CountRefusedWrites()
+	second := p.a.GetWrites().CountRefused()
 	p.a.Clock.Advance(interval)
 	p.a.Clock.AwaitWait(t)
-	third := p.a.CountRefusedWrites()
+	third := p.a.GetWrites().CountRefused()
 
 	if first == 0 || second != first || third <= second {
 		t.Errorf("refused writes after the rounds at 0, +%v and +%v = %d, %d and %d, want some, none more, then more", interval, 2*interval, first, second, third)
