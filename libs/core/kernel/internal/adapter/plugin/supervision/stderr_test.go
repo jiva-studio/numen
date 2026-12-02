@@ -81,8 +81,8 @@ func TestALaunchWithoutATailHasNoLines(t *testing.T) {
 		t.Fatalf("lines = %q, want none", got)
 	}
 	cause := errors.New("launch plugin org.example.sample: exec format error")
-	if got := addStderrLines(cause, nil); got != cause {
-		t.Fatalf("addStderrLines(cause, nil) = %v, want the cause itself", got)
+	if got := addStderrLines(cause, nil); !errors.Is(got, cause) || got.Error() != cause.Error() || errors.Unwrap(got) != nil {
+		t.Fatalf("addStderrLines(cause, nil) = %v, want the cause unwrapped", got)
 	}
 }
 
