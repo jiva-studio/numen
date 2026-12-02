@@ -49,7 +49,6 @@ func openHostLog(host *pluginhost.Host) *hostLog {
 	return log
 }
 
-// markdownTaker takes changed markdown files and changes of the index.
 func markdownTaker() catalogmanifest.Manifest {
 	return catalogmanifest.Manifest{ActivationEvents: []string{
 		catalogmanifest.ActivationEventFilesChanged + ":text/markdown",

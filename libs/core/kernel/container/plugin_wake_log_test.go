@@ -104,8 +104,6 @@ func serveOutlinePlugin(t *testing.T, plugin *outlinePlugin) (pluginDir string, 
 	return pluginDir, wiretest.GetPort(t, server)
 }
 
-// openOutlineHost opens the plugin host with the outline plugin, whose process is a stand-in that answers on
-// port, and writes the entries of the host to log.
 func openOutlineHost(t *testing.T, pluginDir string, port int, log *applicationLog) *pluginhost.Host {
 	t.Helper()
 	roles := pluginhost.New(testsupport.GetMachine(), "desktop.editor", pluginDir)
