@@ -14,7 +14,8 @@ export interface TextEditorDeps {
 
 /**
  * The text file of a tab shown in an editor over `host`: opened on mount, checked again when a change
- * of the vault names it, flushed when the window quits; the editor is destroyed on unmount.
+ * of the vault names it, flushed when the window quits. On unmount the editor is destroyed and its
+ * text written; text that stays unwritten is kept for the flush of the window.
  */
 export function useTextTab(
   path: string,
@@ -46,11 +47,16 @@ export function useTextTab(
     file.open(showText).catch(() => undefined)
   })
 
+  const dispose = (): void => {
+    for (const one of subscriptions) one.dispose()
+  }
+
   onBeforeUnmount(() => {
     isUnmounted = true
-    for (const one of subscriptions) one.dispose()
+    const released = file.release()
     textView?.destroy()
     textView = null
+    released.then((isWritten) => (isWritten ? dispose() : undefined), dispose)
   })
 
   return {

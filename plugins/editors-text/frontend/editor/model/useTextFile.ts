@@ -37,6 +37,17 @@ export function useTextFile(path: string, files: TextFiles) {
 
   const isDirty = (): boolean => shown !== null && shown.getText() !== saved
 
+  const holdText = (text: string): TextDocument => {
+    let held = text
+    return {
+      getLines: () => held.split('\n'),
+      getText: () => held,
+      replace: (next) => {
+        held = toDocumentText(next)
+      },
+    }
+  }
+
   const showFile = (file: FileText): void => {
     lineBreak = findLineBreak(file.text)
     baseline = file.at
@@ -163,6 +174,17 @@ export function useTextFile(path: string, files: TextFiles) {
     checkDisk,
     keepMine,
     takeFile,
+
+    /**
+     * Holds the text of an editor that goes away, writes it, and answers whether nothing is left
+     * unwritten. Text that stays unwritten is kept for the flush of the window to ask about.
+     */
+    release: async (): Promise<boolean> => {
+      if (!isOpen || !shown) return true
+      shown = holdText(shown.getText())
+      await save()
+      return conflict.value === null && !isDirty()
+    },
 
     /** Writes what is not written yet, and rejects with what stays unwritten. */
     flush: async (): Promise<void> => {
