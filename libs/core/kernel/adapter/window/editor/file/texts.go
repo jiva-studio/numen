@@ -11,6 +11,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
@@ -66,6 +67,9 @@ func (h *Texts) WriteTextFile(
 	written, err := h.write.Execute(
 		ctx, showing, r.Msg.GetPath(), []byte(r.Msg.GetText()), convertFileStatFromWire(r.Msg.GetBaseline()),
 	)
+	if errors.Is(err, windowdomain.ErrClosing) {
+		return nil, connect.NewError(connect.CodeUnavailable, errClosing)
+	}
 	isIndexOutdated := h.isIndexOutdated(err)
 	h.wake.ReportWrites(showing.ID, err)
 	// A write the index did not follow is on disk, so its stat is what the next write compares.

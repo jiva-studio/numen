@@ -139,7 +139,7 @@ func mountFile(w *windowRoutes, vaultDeps vaultParts, db *vaultIndex, plugins wi
 	removeFile := note.NewRemoveFile(&placing.Remove, w.page.Writes)
 	changes := filewindow.NewChanges(&w.session.Runtime, w.session.Notices, &moveFile, &removeFile, &placing.EmptyTrash)
 	downloads := filewindow.NewDownloads(&w.session.Runtime, file.NewFetchFile(files), file.NewDropDownload(files), file.NewGetDownloadProgress(files))
-	write := file.NewWriteFile(vaultDeps.Writers, writes.index)
+	write := file.NewWriteFile(vaultDeps.Writers, writes.index).WithAdmission(w.page.Writes.AdmitWrite)
 	texts := filewindow.NewTexts(&w.session.Runtime, file.NewReadText(readers, vaultDeps.Writers), &write, w.page.Writes.IsIndexOutdated, writes.wake)
 	handler := filewindow.NewHandler(folders, changes, downloads, texts)
 	path, served := filewindow.NewRoute(handler, w.page.Gate.CountQuestions())

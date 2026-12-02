@@ -11,12 +11,19 @@ import (
 
 // WriteFile replaces a file of a vault, a note or any other file, and updates the index for it.
 type WriteFile struct {
-	writers vaultport.FileWriters
-	index   edit.IndexUpdater
+	writers   vaultport.FileWriters
+	index     edit.IndexUpdater
+	admission vaultport.WriteAdmission
 }
 
 func NewWriteFile(writers vaultport.FileWriters, index edit.IndexUpdater) WriteFile {
 	return WriteFile{writers: writers, index: index}
+}
+
+// WithAdmission returns the use case that writes only what admission admits.
+func (u WriteFile) WithAdmission(admission vaultport.WriteAdmission) WriteFile {
+	u.admission = admission
+	return u
 }
 
 // Execute replaces the file if it still matches the baseline and returns the new file stat, with its
@@ -28,6 +35,11 @@ func (u WriteFile) Execute(
 	if err := vaultport.CheckWrite(ctx, v); err != nil {
 		return domain.FileStat{}, err
 	}
+	release, err := u.admission.Begin()
+	if err != nil {
+		return domain.FileStat{}, err
+	}
+	defer release()
 	writer, err := u.writers.OpenFileWriter(v)
 	if err != nil {
 		return domain.FileStat{}, err
