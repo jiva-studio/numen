@@ -51,7 +51,7 @@ jobs:
           CLIENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           pins=$(bash tests/server/stack.sh resolve)
-          sed 's/^export //' <<< "$pins" >> "$GITHUB_ENV"
+          printf '%s\n' "${pins//export /}" >> "$GITHUB_ENV"
           eval "$pins"
           {
             echo '### Stand'
