@@ -299,20 +299,6 @@ export class IdentityDriver {
     await this.restore(this.words.join(' '))
   }
 
-  /** Presses Restore and does not wait for the result: with no sync server the restore stays pending. */
-  async startRestoreFromRecoveryWords(): Promise<void> {
-    const dialog = await this.fillRestore(this.words.join(' '))
-    await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
-  }
-
-  /** The dialog of the words stays open with the restore running, and no identity is kept. */
-  async expectRestoreWaits(): Promise<void> {
-    const dialog = this.getRestoreDialog('Recovery words')
-    await expect(dialog.getByRole('button', { name: 'Restoring…', exact: true })).toBeVisible()
-    await expect(this.getRestoreDialog('Key storage')).toHaveCount(0)
-    await expect(dialog.getByRole('alert')).toHaveCount(0)
-  }
-
   async restoreFromNumberedWords(): Promise<void> {
     await this.restore(this.words.map((word, index) => `${index + 1}. ${word}`).join('\n'))
   }

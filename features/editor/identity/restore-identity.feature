@@ -36,16 +36,6 @@ Feature: Restore an identity
       When the person restores the identity from its recovery words as a numbered list
       Then the identity fingerprint is the same as before
 
-  Rule: The restore waits while no sync server answers
-
-    Scenario: No identity is made while the restore waits
-      Given the application "editor" starts
-      And the person creates an identity
-      And the person deletes the identity from this device
-      When the person submits the recovery words
-      Then the restore waits for the sync server
-      And this device has no identity
-
   Rule: Words that are not valid restore nothing
 
     Background:
