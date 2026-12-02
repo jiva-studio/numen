@@ -364,6 +364,7 @@ jobs:
         uses: ./.github/actions/save-go-cache
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
+          trim: ${{ job.status == 'success' }}
 
   # The tests of the desktop app, its command line binary, the mobile app, the Go plugin SDK and libs/shared. A
   # part runs when its area changed, and after a failed part.
