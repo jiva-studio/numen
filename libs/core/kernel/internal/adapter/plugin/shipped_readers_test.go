@@ -11,7 +11,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
 
-// readShippedManifests reads the manifests of every plugin the repository ships.
 func readShippedManifests(t *testing.T) []catalogmanifest.Manifest {
 	t.Helper()
 	paths, err := filepath.Glob(filepath.Join("..", "..", "..", "..", "..", "..", "plugins", "*", "manifest.json"))

@@ -7,8 +7,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { Component } from 'vue'
 import { EditorView } from '@codemirror/view'
-import { asFailure, asValue } from '@numen/result'
 import {
+  asFailure,
+  asValue,
   isUnsavedBuffersError,
   type FileFailure,
   type FileText,
@@ -24,7 +25,6 @@ import { activate } from '../../index'
 
 const PATH = 'lists/todo.txt'
 
-/** A vault in memory: each file holds its text and the fingerprint of its last write. */
 const createDisk = (files: Record<string, string>) => {
   const held = new Map<string, FileText>()
   let writes = 0
@@ -231,7 +231,7 @@ describe('typing in a text file', () => {
 })
 
 describe('a text file changed on disk while its tab has typed text', () => {
-  const openStale = async () => {
+  const openStaleFile = async () => {
     const disk = createDisk({ [PATH]: 'Milk\n' })
     const opened = await openEditor(disk)
     disk.change(PATH, 'Milk\nTea\n')
@@ -241,7 +241,7 @@ describe('a text file changed on disk while its tab has typed text', () => {
   }
 
   it('pauses saving, overwrites nothing, and offers to keep the typed text or take the disk version', async () => {
-    const { disk, editor } = await openStale()
+    const { disk, editor } = await openStaleFile()
 
     expect(getAlert().text()).toContain('changed on disk')
     expect(getButtons().map((one) => one.text())).toStrictEqual([
@@ -253,7 +253,7 @@ describe('a text file changed on disk while its tab has typed text', () => {
   })
 
   it('writes the typed text over the disk version when the person keeps it', async () => {
-    const { disk } = await openStale()
+    const { disk } = await openStaleFile()
 
     await getButtons()[0]!.trigger('click')
 
@@ -262,7 +262,7 @@ describe('a text file changed on disk while its tab has typed text', () => {
   })
 
   it('shows the disk version and writes nothing when the person takes it', async () => {
-    const { disk, editor } = await openStale()
+    const { disk, editor } = await openStaleFile()
     const writes = disk.files.writeText.mock.calls.length
 
     await getButtons()[1]!.trigger('click')
@@ -274,7 +274,7 @@ describe('a text file changed on disk while its tab has typed text', () => {
   })
 
   it('writes later edits over the disk version it took', async () => {
-    const { disk, editor } = await openStale()
+    const { disk, editor } = await openStaleFile()
     await getButtons()[1]!.trigger('click')
     await vi.waitFor(() => expect(editor.state.doc.toString()).toBe('Milk\nTea\n'))
 

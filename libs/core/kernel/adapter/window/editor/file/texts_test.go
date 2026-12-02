@@ -21,8 +21,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 )
 
-// newTexts is the part of FileService that reads and writes whole text files, over a vault on disk
-// with the real reader and writer; the index answers as index says.
 func newTexts(t *testing.T, files map[string]string, index edit.IndexUpdater) (*filewindow.Texts, domain.Vault) {
 	t.Helper()
 	v := vaulttest.NewVault(t, files)

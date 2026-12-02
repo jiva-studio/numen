@@ -78,7 +78,7 @@ func TestATextFileThatIsNotThereIsNotRead(t *testing.T) {
 	}
 }
 
-func TestATextFileIsWrittenOverTheHashItWasRead(t *testing.T) {
+func TestWriteFileAcceptsTheStatOfAReadTextFile(t *testing.T) {
 	v := vaulttest.NewVault(t, map[string]string{"lists/todo.txt": "Milk\n"})
 	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
 	var indexed []string
@@ -104,6 +104,6 @@ func TestATextFileIsWrittenOverTheHashItWasRead(t *testing.T) {
 		t.Errorf("the write answered %+v, want the hash of the bytes written", written)
 	}
 	if len(indexed) != 1 || indexed[0] != "lists/todo.txt" {
-		t.Errorf("the index was told of %v", indexed)
+		t.Errorf("indexed paths %v, want [lists/todo.txt]", indexed)
 	}
 }

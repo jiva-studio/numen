@@ -2,26 +2,29 @@
  * What the manifest of the Text Editor declares: the reader of plain text and markdown files, its
  * tab kind and the permissions it reads and writes the vault with.
  */
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const manifest = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, '../manifest.json'), 'utf8'),
-) as {
-  id: string
-  name: string
-  version: string
-  permissions: readonly string[]
-  contributes: {
-    tabKinds?: readonly { kind: string; title: string; icon?: string }[]
-    readers?: readonly { id: string; contentTypes: readonly string[]; rank?: string }[]
+interface Manifest {
+  readonly id: string
+  readonly name: string
+  readonly version: string
+  readonly permissions: readonly string[]
+  readonly contributes: {
+    readonly tabKinds?: readonly { kind: string; title: string; icon?: string }[]
+    readonly readers?: readonly { id: string; contentTypes: readonly string[]; rank?: string }[]
   }
 }
 
-const packageJson = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8'),
-) as { version: string }
+const manifests = import.meta.glob('../manifest.json', {
+  eager: true,
+  import: 'default',
+}) as Record<string, Manifest>
+const packages = import.meta.glob('../package.json', { eager: true, import: 'default' }) as Record<
+  string,
+  { version: string }
+>
+const manifest = Object.values(manifests)[0] as Manifest
+const packageJson = Object.values(packages)[0] as { version: string }
 
 describe('the manifest of the Text Editor', () => {
   it('is the plugin Text Editor', () => {
