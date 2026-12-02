@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 )
 
 func newFiles(lectures *hosttest.Vault) Files {
@@ -31,5 +32,24 @@ func TestGetActiveVaultIDIsTheVaultTheHostShows(t *testing.T) {
 
 	if err != nil || id != lectures.Vault().ID {
 		t.Fatalf("GetActiveVaultID = %q, %v, want %q", id, err, lectures.Vault().ID)
+	}
+}
+
+func TestOpenWiresAllHostClients(t *testing.T) {
+	hosted := Open(hostcall.Endpoint{BaseURL: "http://127.0.0.1:1", Token: "tok"})
+	if hosted.GetVault == nil || hosted.GetVault("v1") == nil {
+		t.Error("GetVault returned nil")
+	}
+	if hosted.Store == nil || hosted.Store("v1") == nil {
+		t.Error("Store returned nil")
+	}
+	if hosted.GetTexts == nil || hosted.GetTexts("v1") == nil {
+		t.Error("GetTexts returned nil")
+	}
+	if hosted.Queue == nil {
+		t.Error("Queue is nil")
+	}
+	if hosted.FetchDependency == nil {
+		t.Error("FetchDependency is nil")
 	}
 }
