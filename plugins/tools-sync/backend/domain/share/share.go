@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode"
 
 	"golang.org/x/crypto/chacha20poly1305"
 
@@ -19,6 +20,7 @@ import (
 
 const (
 	sealVersion      = 0x01
+	metaPadStep      = 64
 	metaLabel        = "numen-sync/share-meta/v1"
 	bodyLabel        = "numen-sync/share-body/v1"
 	previousKeyLabel = "numen-sync/share-prevkey/v1"
@@ -120,12 +122,21 @@ func GetShareName(folder string) string {
 	return segments[len(segments)-1]
 }
 
-// CleanName returns the name a received vault gets on this computer: a name from an owner that holds no separator
-// and is not empty.
+// CleanName returns the name a received vault gets on this computer: a name from an owner that holds no separator and
+// no character a platform refuses, does not end in a dot, is no Windows device name and is not empty.
 func CleanName(name string) string {
-	cleaned := strings.TrimSpace(strings.NewReplacer("/", "_", "\\", "_", ":", "_").Replace(name))
-	if cleaned == "" || cleaned == "." || cleaned == ".." {
+	replaced := strings.Map(func(r rune) rune {
+		if r == '/' || isForbiddenRune(r) {
+			return '_'
+		}
+		return r
+	}, name)
+	cleaned := strings.TrimRight(strings.TrimSpace(replaced), ". ")
+	if cleaned == "" {
 		return "Shared"
+	}
+	if isDeviceName(cleaned) {
+		return "_" + cleaned
 	}
 	return cleaned
 }
@@ -174,12 +185,14 @@ func getMetaData(shareID, fileID []byte, epoch uint32) []byte {
 }
 
 // SealMeta returns the metadata of a file under a share sealed with the key of the epoch, bound to the share, the
-// file and the epoch. The path in meta is relative to the shared folder.
+// file and the epoch. The path in meta is relative to the shared folder. The JSON is padded
+// with spaces to a multiple of 64 bytes, as the metadata of an ordinary file is.
 func SealMeta[M any](random io.Reader, key [32]byte, shareID, fileID []byte, epoch uint32, meta M) ([]byte, error) {
 	plain, err := json.Marshal(meta)
 	if err != nil {
 		return nil, fmt.Errorf("encode the metadata: %w", err)
 	}
+	plain = append(plain, bytes.Repeat([]byte{' '}, (metaPadStep-len(plain)%metaPadStep)%metaPadStep)...)
 	return seal(random, key, getMetaData(shareID, fileID, epoch), plain)
 }
 
@@ -311,4 +324,18 @@ func ParseInvitation(text string) (Invitation, error) {
 		ReaderFingerprint: identity.Fingerprint(raw[idSize : idSize+fingerprintSize]),
 		OwnerChain:        raw[idSize+fingerprintSize:],
 	}, nil
+}
+
+func isForbiddenRune(r rune) bool {
+	return unicode.IsControl(r) || strings.ContainsRune(`\:*?"<>|`, r)
+}
+
+func isDeviceName(name string) bool {
+	stem, _, _ := strings.Cut(name, ".")
+	switch upper := strings.ToUpper(strings.TrimRight(stem, " ")); upper {
+	case "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$":
+		return true
+	default:
+		return len(upper) == 4 && (strings.HasPrefix(upper, "COM") || strings.HasPrefix(upper, "LPT")) && upper[3] >= '1' && upper[3] <= '9'
+	}
 }

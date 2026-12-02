@@ -49,6 +49,7 @@ type SharedKeys struct {
 // NewDeps constructs the shared identity use case dependencies. Keys are drawn from crypto/rand.
 func NewDeps(keys pluginport.KeyStore, names DeviceName, clock Clock) Deps {
 	progress := NewProgress()
+	progress.restores.attach(keys)
 	return Deps{records: records{keys: keys, clock: clock}, names: names, random: rand.Reader, progress: progress, createLock: progress.gate}
 }
 
@@ -67,6 +68,7 @@ func (d Deps) WithProgress(progress *Progress) Deps {
 	if progress != nil {
 		d.progress = progress
 		if d.records.keys != nil {
+			progress.restores.attach(d.records.keys)
 			d.records.keys = watchedKeys{KeyStore: d.records.keys, signal: progress.changes}
 		}
 		d.createLock = progress.gate

@@ -41,6 +41,7 @@ const isComplete = computed(() => props.reading.proof !== undefined)
       :reading="reading"
       :problem="problem"
       :is-disabled="isBusy"
+      :placeholder="words.proofWordsPlaceholder"
       @change="(value) => emit('change', value)"
     />
     <template #actions>

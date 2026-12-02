@@ -14,6 +14,7 @@ export const WORDS = {
   linkQr: 'QR code',
   linkPaste: 'Link from the other device',
   linkUse: 'Use link',
+  linkPasteInstead: 'Paste link',
   linkCopy: 'Copy link',
   linkCopied: 'Copied',
   linkApprove: 'Link device',

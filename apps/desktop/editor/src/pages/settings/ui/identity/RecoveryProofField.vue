@@ -13,6 +13,7 @@ const props = defineProps<{
   reading: ProofReading
   problem: string
   isDisabled: boolean
+  placeholder?: string
 }>()
 
 const emit = defineEmits<{
@@ -41,7 +42,7 @@ function onInput(event: Event): void {
       spellcheck="false"
       :value="text"
       :disabled="isDisabled"
-      :placeholder="words.proofPlaceholder"
+      :placeholder="placeholder ?? words.proofPlaceholder"
       :aria-label="words.proofField"
       :aria-describedby="note !== '' ? noteId : undefined"
       :aria-invalid="isProblem || undefined"

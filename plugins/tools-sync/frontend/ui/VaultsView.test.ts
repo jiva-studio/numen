@@ -234,6 +234,53 @@ describe('VaultsView', () => {
     expect(client.resolveDeletions).toHaveBeenCalledWith({ vaultId: 'Test', choice: 'keep' })
   })
 
+  describe('Remove the files', () => {
+    const renderPausedVault = () =>
+      render({
+        vaults: [
+          createVault({
+            state: 'connected',
+            pausedDeletions: { count: 5, tracked: 10, direction: 'send' },
+          }),
+        ],
+        remote: [],
+      })
+
+    const findDialog = () => document.body.querySelector<HTMLElement>('[role="alertdialog"]')
+
+    const answer = async (text: string) => {
+      Array.from(findDialog()?.querySelectorAll('button') ?? [])
+        .find((one) => one.textContent?.trim() === text)
+        ?.click()
+      await flushPromises()
+    }
+
+    it('removes nothing until the person confirms', async () => {
+      const { wrapper, client } = await renderPausedVault()
+
+      await findButton(wrapper, 'Remove the files')?.trigger('click')
+
+      expect(findDialog()?.querySelector('h2')?.textContent).toBe('Remove the files of Test?')
+      expect(client.resolveDeletions).not.toHaveBeenCalled()
+      await answer('Remove the files')
+      expect(client.resolveDeletions).toHaveBeenCalledOnce()
+      expect(client.resolveDeletions).toHaveBeenCalledWith({ vaultId: 'Test', choice: 'remove' })
+      expect(findDialog()).toBeNull()
+      wrapper.unmount()
+    })
+
+    it('removes nothing when the person cancels', async () => {
+      const { wrapper, client } = await renderPausedVault()
+      await findButton(wrapper, 'Remove the files')?.trigger('click')
+
+      await answer('Cancel')
+
+      expect(findDialog()).toBeNull()
+      expect(client.resolveDeletions).not.toHaveBeenCalled()
+      wrapper.unmount()
+    })
+  })
+
   it('offers to try again when the vaults cannot be read', async () => {
     const client = createClient()
     client.listVaults.mockRejectedValueOnce(new ReportedError('boom'))
@@ -322,5 +369,42 @@ describe('VaultsView', () => {
     const row = wrapper.find('.vault-row--loading')
     expect(row.find('.vault-row__icon .skeleton').exists()).toBe(true)
     expect(row.findAll('.vault-row__label .skeleton')).toHaveLength(2)
+  })
+})
+
+describe('VaultsView cloud row menu', () => {
+  const openMenu = async (name: string) => {
+    await wrapperButton(`Actions for ${name}`)
+  }
+  const wrapperButton = async (label: string) => {
+    const found = [...document.body.querySelectorAll('button')].find(
+      (one) => (one.getAttribute('aria-label') ?? one.textContent.trim()) === label,
+    )
+    found?.click()
+    await flushPromises()
+  }
+
+  it('lists Sync to this device before Delete cloud copy and passes the remote id', async () => {
+    const getVault = vi.fn<(remoteId: string) => void>()
+    const client = createClient({ vaults: [] })
+    const wrapper = mount(VaultsView, {
+      attachTo: document.body,
+      props: { client, now: () => NOW, getVault },
+    })
+    await flushPromises()
+
+    await openMenu('Work')
+    const items = [...document.body.querySelectorAll('[role="menuitem"]')].map((one) =>
+      one.textContent.trim(),
+    )
+    expect(items).toStrictEqual(['Sync to this device', 'Delete cloud copy'])
+
+    await wrapperButton('Sync to this device')
+
+    expect(getVault).toHaveBeenCalledExactlyOnceWith('aa11')
+    expect(client.connectVault).not.toHaveBeenCalled()
+    expect(client.deleteCloudVault).not.toHaveBeenCalled()
+    wrapper.unmount()
+    document.body.innerHTML = ''
   })
 })

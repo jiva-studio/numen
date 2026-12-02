@@ -181,6 +181,18 @@ func (u *Keep) GetToken() string {
 }
 
 func (u *Keep) open(ctx context.Context) (domain.Session, error) {
+	current, err := u.signInOnce(ctx)
+	stale, isStale := errors.AsType[domain.ChainStaleError](err)
+	if !isStale || u.deps.Chains == nil {
+		return current, err
+	}
+	if err := u.deps.Chains.AdoptChain(ctx, stale.Head); err != nil {
+		return domain.Session{}, err
+	}
+	return u.signInOnce(ctx)
+}
+
+func (u *Keep) signInOnce(ctx context.Context) (domain.Session, error) {
 	identityCtx, cancelIdentity := context.WithTimeout(ctx, hostCallTimeout)
 	public, err := u.deps.Identity.GetPublicIdentity(identityCtx)
 	cancelIdentity()

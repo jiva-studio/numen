@@ -182,6 +182,12 @@ func TestWindowsGuestLifecycle(t *testing.T) {
 		t.Fatalf("got (%v, %v), want (true, nil)", isFinished, err)
 	}
 
+	runningBackend := &recordingBackend{outputs: []string{"Status: Running\r\nLast Result: 267009\r\n"}}
+	isFinished, err = guest.IsRunnerDone(t.Context(), runningBackend, Instance{Name: "win"})
+	if err != nil || isFinished {
+		t.Fatalf("got (%v, %v), want (false, nil)", isFinished, err)
+	}
+
 	queryErr := errors.New("query error")
 	errBackend := &recordingBackend{errs: []error{queryErr}}
 	isFinished, err = guest.IsRunnerDone(t.Context(), errBackend, Instance{Name: "win"})

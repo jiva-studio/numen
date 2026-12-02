@@ -44,6 +44,27 @@ describe('stand recovery', () => {
     ])
   })
 
+  it('ends a subscription through subscription_grants and updates its entitlement', async () => {
+    const compose = vi.fn().mockResolvedValue('1\n')
+    const stack = new OwnStack('test', compose)
+    const account = '0000 1111 2222 3333 4444 5555 6666 7777'
+
+    await stack.endSubscription(account, 3)
+
+    expect(compose).toHaveBeenCalledOnce()
+    const sql = compose.mock.calls[0]?.[1] as string
+    expect(sql).toContain('WHERE provider_id IN (SELECT subscription_id FROM subscription_grants WHERE account_id = decode(\'00001111222233334444555566667777\', \'hex\'))')
+    expect(sql).toContain('UPDATE entitlements SET period_end = now() - make_interval(days => 3)')
+  })
+
+  it('fails when ending a subscription updates no entitlement', async () => {
+    const compose = vi.fn().mockResolvedValue('')
+    const stack = new OwnStack('test', compose)
+    const account = '0000 1111 2222 3333 4444 5555 6666 7777'
+
+    await expect(stack.endSubscription(account, 3)).rejects.toThrow('the stand did not end the subscription of this account')
+  })
+
   it('restarts the bucket only after the transfer was interrupted', async () => {
     const traffic = createGate()
     const kill = createGate()

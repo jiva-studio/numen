@@ -67,11 +67,18 @@ describe('the dialog that joins an identity', () => {
     expect(getScreen().get('input').attributes('aria-label')).toBe('Link from the other device')
   })
 
-  it('offers no field and no way to paste where the machine has a camera', async () => {
-    await mountDialog(createLinkInfo({ role: 'joiner' }), {}, true)
+  it('offers the field only after the person chooses to paste where the machine has a camera', async () => {
+    const startLink = vi.fn(() => ok(createLinkInfo({ phase: 'waitingForAccept', mode: 'scan' })))
+    await mountDialog(createLinkInfo({ role: 'joiner' }), { startLink }, true)
     expect(getScreen().find('input').exists()).toBe(false)
-    expect(findButtons(/paste|^Use link$/i)).toHaveLength(0)
-    expect(findButtons(/^Cancel$|^Close$/)).toHaveLength(1)
+    expect(findButtons(/^Use link$/)).toHaveLength(0)
+
+    await click(findButton(/^Paste link$/))
+    expect(getScreen().find('video').exists()).toBe(false)
+    expect(getScreen().text()).toContain('Paste the link shown on your other device.')
+    await enterText(textInputs()[0] as HTMLInputElement, 'numen://link?v=1')
+    await click(findButton(/^Use link$/))
+    expect(startLink).toHaveBeenCalledWith('joiner', 'scan', 'numen://link?v=1')
   })
 
   it('shows the camera and says where to point it', async () => {

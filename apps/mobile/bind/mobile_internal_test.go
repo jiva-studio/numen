@@ -87,6 +87,9 @@ func setUmask(t *testing.T, mask int) {
 func TestStart_WhenAlreadyRunning_ReturnsAssignedPort(t *testing.T) {
 	core := NewCore()
 	first := startIn(t, core, t.TempDir())
+	if got := core.running.server.ReadHeaderTimeout; got != 10*time.Second {
+		t.Errorf("server.ReadHeaderTimeout = %v, want 10s", got)
+	}
 	second, err := core.Start(t.TempDir())
 	if err != nil {
 		t.Fatalf("starting again: %v", err)
@@ -97,6 +100,11 @@ func TestStart_WhenAlreadyRunning_ReturnsAssignedPort(t *testing.T) {
 	if got := core.Port(); got != first {
 		t.Errorf("Port() = %d, want %d", got, first)
 	}
+	core.running.isDown.Store(true)
+	if got := core.Token(); got != "" {
+		t.Errorf("Token() when isDown = %q, want empty", got)
+	}
+	core.running.isDown.Store(false)
 }
 
 func TestStartPointsEveryFolderLookupAtTheFolderItWasGiven(t *testing.T) {

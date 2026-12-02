@@ -6,8 +6,8 @@
 
 <p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="apps/landing/src/assets/window-filing-dark.webp">
-  <img alt="A note in Numen, with its graph and the agent panel" src="apps/landing/src/assets/window-filing-light.webp" width="920">
+  <source media="(prefers-color-scheme: dark)" srcset="apps/landing/src/assets/window-demo-dark.webp">
+  <img alt="A note in Numen, with its graph and the agent panel" src="apps/landing/src/assets/window-demo-light.webp" width="920">
 </picture>
 </p>
 

@@ -148,7 +148,7 @@ export class OwnStack {
     const affected = await this.runSQL(`
       WITH ended AS (
         UPDATE subscriptions SET current_period_end = ${periodEnd}
-        WHERE account_id = ${account}
+        WHERE provider_id IN (SELECT subscription_id FROM subscription_grants WHERE account_id = ${account})
         RETURNING provider_id
       )
       UPDATE entitlements SET period_end = ${periodEnd}, ends_at = ${periodEnd} + grace_days * interval '1 day'

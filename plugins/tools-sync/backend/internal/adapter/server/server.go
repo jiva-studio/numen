@@ -59,6 +59,9 @@ func readError(err error) error {
 	if revoked, ok := errors.AsType[syncprotocol.DeviceRevokedError](err); ok {
 		return session.DeviceRevokedError{Chain: revoked.Chain}
 	}
+	if stale, ok := errors.AsType[syncprotocol.ChainStaleError](err); ok {
+		return session.ChainStaleError{Head: stale.Head, Cause: err}
+	}
 	switch {
 	case errors.Is(err, syncprotocol.ErrUpdateRequired):
 		return session.ErrUpdateRequired

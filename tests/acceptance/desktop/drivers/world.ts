@@ -89,6 +89,17 @@ export class World {
     return fs.existsSync(root) ? count(root) : 0
   }
 
+  /** The names of the files that lie directly in the folder. */
+  listFileNames(vault: string, folder: string): string[] {
+    assertVaultPath(folder)
+    const root = path.join(this.getFolder(vault), folder)
+    if (!fs.existsSync(root)) return []
+    return fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name)
+  }
+
   /** Moves a file of the vault to another path, with the folders above it, as a program that is not Numen does. */
   moveFile(vault: string, from: string, to: string): void {
     assertVaultPath(from)

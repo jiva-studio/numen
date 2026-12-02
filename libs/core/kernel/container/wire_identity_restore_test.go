@@ -39,8 +39,8 @@ func TestTheAccountOfThePluginsSeesTheRestoreTheWindowStarted(t *testing.T) {
 	if err != nil || !identitylib.VerifyForRecovery(pending.RootSignKey, syncPluginID, []byte("chain read"), [64]byte(signature)) {
 		t.Errorf("signature = %x, error = %v, want a signature of the recovery key of the words", signature, err)
 	}
-	if len(keys) != 0 {
-		t.Errorf("the key store holds %v, want nothing before the restore completes", keys)
+	if _, hasIdentity := keys["identity"]; hasIdentity || len(keys) != 1 {
+		t.Errorf("the key store holds %d entries, identity among them: %v, want only the pending restore before it completes", len(keys), hasIdentity)
 	}
 }
 

@@ -38,4 +38,10 @@ describe('appendToFixture', () => {
     expect(appendToFixture(first, 50).equals(appendToFixture(first, 50))).toBe(true)
     expect(appendToFixture(first, 50).equals(appendToFixture(buildFixture('Papers/Plan.pdf'), 50))).toBe(false)
   })
+
+  it('appends other bytes to the same file for another author', () => {
+    const first = buildFixture('Papers/Report.pdf')
+    expect(appendToFixture(first, 50, 'first').equals(appendToFixture(first, 50, 'first'))).toBe(true)
+    expect(appendToFixture(first, 50, 'first').equals(appendToFixture(first, 50, 'second'))).toBe(false)
+  })
 })
