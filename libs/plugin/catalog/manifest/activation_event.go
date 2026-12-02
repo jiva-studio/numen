@@ -9,12 +9,12 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// ActivationEvent is an event that starts the plugin's backend, while its condition holds.
+// ActivationEvent is an event that starts the plugin's backend, while its condition holds. Event is
+// onIndexChanged, onFilesChanged or onFilesChanged:<mask>; When is a when condition over config, and an empty one
+// always holds.
 type ActivationEvent struct {
-	// Event is onIndexChanged, onFilesChanged or onFilesChanged:<mask>.
 	Event string
-	// When is a when condition over config. Empty always holds.
-	When string
+	When  string
 }
 
 // errNotOverConfig refuses a condition over another variable: an activation event comes from no window and has
