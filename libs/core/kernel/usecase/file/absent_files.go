@@ -293,9 +293,9 @@ func (u *FillFromStore) Execute(ctx context.Context, v domain.Vault, pluginID, p
 }
 
 // NewAbsent returns the use cases over the registry, or nil where there is no registry.
-func NewAbsent(
+func NewAbsent[S StoreOpener](
 	readers vaultport.VaultReaders, registry vaultport.AbsentFiles, writers AbsentWriters, index edit.IndexUpdater, reportListed func(domain.VaultID, []string),
-	stores StoreOpeners,
+	stores func(v domain.Vault, pluginID string) (S, error),
 ) *Absent {
 	if registry == nil {
 		return nil
@@ -304,8 +304,18 @@ func NewAbsent(
 		Put:   NewPutAbsentFiles(readers, registry, reportListed),
 		List:  NewListAbsentFiles(registry),
 		Evict: NewEvictFile(readers, registry, writers),
-		Fill: NewFillFromStore(stores, func(store StoreFiles) *FillFile {
+		Fill: NewFillFromStore(openStoreOpener(stores), func(store StoreFiles) *FillFile {
 			return NewFillFile(readers, registry, writers, store, index)
 		}),
+	}
+}
+
+func openStoreOpener[S StoreOpener](stores func(v domain.Vault, pluginID string) (S, error)) StoreOpeners {
+	return func(v domain.Vault, pluginID string) (StoreOpener, error) {
+		store, err := stores(v, pluginID)
+		if err != nil {
+			return nil, err
+		}
+		return store, nil
 	}
 }
