@@ -137,7 +137,9 @@ func TestStartCoreConfiguresReadHeaderTimeoutAndStopsServerOnClose(t *testing.T)
 		t.Fatal(err)
 	}
 	if res, err := http.DefaultClient.Do(req); err == nil {
-		_ = res.Body.Close()
+		if closeErr := res.Body.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
 		t.Error("HTTP request succeeded after Close(), want connection refused")
 	}
 }
@@ -151,7 +153,9 @@ func TestStartCoreReturnsErrorOnInvalidFilesystemPaths(t *testing.T) {
 		var errOut bytes.Buffer
 		core, err := startCore(dir, &errOut)
 		if err == nil {
-			_ = core.Close()
+			if closeErr := core.Close(); closeErr != nil {
+				t.Error(closeErr)
+			}
 			t.Fatal("startCore succeeded when vault path is a file, want error")
 		}
 		if core != nil {
@@ -167,7 +171,9 @@ func TestStartCoreReturnsErrorOnInvalidFilesystemPaths(t *testing.T) {
 		var errOut bytes.Buffer
 		core, err := startCore(dir, &errOut)
 		if err == nil {
-			_ = core.Close()
+			if closeErr := core.Close(); closeErr != nil {
+				t.Error(closeErr)
+			}
 			t.Fatal("startCore succeeded when index.db is a directory, want error")
 		}
 		if core != nil {
@@ -183,7 +189,9 @@ func TestStartCoreReturnsErrorOnInvalidFilesystemPaths(t *testing.T) {
 		var errOut bytes.Buffer
 		core, err := startCore(dir, &errOut)
 		if err == nil {
-			_ = core.Close()
+			if closeErr := core.Close(); closeErr != nil {
+				t.Error(closeErr)
+			}
 			t.Fatal("startCore succeeded when vaults.json is a directory, want error")
 		}
 		if core != nil {
