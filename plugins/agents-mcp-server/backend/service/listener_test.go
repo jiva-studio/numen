@@ -42,7 +42,12 @@ func (b *lockedBuffer) String() string {
 
 func serveMounted(t *testing.T) (*server.Server, *lockedBuffer) {
 	t.Helper()
-	t.Setenv("NUMEN_HOST_PORT", "")
+	return serveMountedWithHost(t, "")
+}
+
+func serveMountedWithHost(t *testing.T, hostPort string) (*server.Server, *lockedBuffer) {
+	t.Helper()
+	t.Setenv("NUMEN_HOST_PORT", hostPort)
 	t.Setenv("NUMEN_PLUGIN_TOKEN", "plugin-token")
 	t.Setenv("NUMEN_PLUGIN_PORT", "")
 	t.Setenv("MCP_PORT", "")
