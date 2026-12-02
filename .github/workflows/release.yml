@@ -270,13 +270,20 @@ jobs:
           # neither flag touches.
           stamp="-s -w -X '$into.version=$VERSION (build $BUILD, commit $COMMIT)'"
 
-          CGO_ENABLED=1 go build -trimpath -ldflags "$stamp" \
+          # Without the production tag Wails runs in debug mode and its windows
+          # open the web inspector.
+          CGO_ENABLED=1 go build -trimpath -tags production -ldflags "$stamp" \
             -o "$RUNNER_TEMP/numen" ./cmd/numen
 
           # The two windows are always the same build: they ship together, one
           # version, one package.
-          CGO_ENABLED=1 go build -trimpath -ldflags "$stamp" \
+          CGO_ENABLED=1 go build -trimpath -tags production -ldflags "$stamp" \
             -o "$RUNNER_TEMP/numen-flashcards" ./cmd/numen-flashcards
+
+          for window in numen numen-flashcards; do
+            go version -m "$RUNNER_TEMP/$window" | grep -q -- '-tags=production' ||
+              { echo "::error::$window was built without the production tag"; exit 1; }
+          done
 
           # A name the linker does not find is one it passes over in silence.
           # What the binary answers with is what says the three went in.
@@ -685,8 +692,12 @@ jobs:
           for window in numen numen-flashcards; do
             rsrc -arch amd64 -ico "build/windows/$window.ico" \
               -o "cmd/$window/rsrc_windows_amd64.syso"
-            GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$stamp" \
+            # Without the production tag Wails runs in debug mode and its
+            # windows open the web inspector.
+            GOOS=windows GOARCH=amd64 go build -trimpath -tags production -ldflags "$stamp" \
               -o "$RUNNER_TEMP/$window.exe" "./cmd/$window"
+            go version -m "$RUNNER_TEMP/$window.exe" | grep -q -- '-tags=production' ||
+              { echo "::error::$window.exe was built without the production tag"; exit 1; }
           done
 
           mkdir -p "$RUNNER_TEMP/plugins"
@@ -804,8 +815,14 @@ jobs:
           # The two windows are always the same build: they ship together, one
           # version, one image.
           for window in numen numen-flashcards; do
-            CGO_ENABLED=1 GOARCH=arm64 go build -trimpath -ldflags "$stamp" -o "$RUNNER_TEMP/$window-arm64" "./cmd/$window"
-            CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -ldflags "$stamp" -o "$RUNNER_TEMP/$window-amd64" "./cmd/$window"
+            # Without the production tag Wails runs in debug mode and its
+            # windows open the web inspector.
+            CGO_ENABLED=1 GOARCH=arm64 go build -trimpath -tags production -ldflags "$stamp" -o "$RUNNER_TEMP/$window-arm64" "./cmd/$window"
+            CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -tags production -ldflags "$stamp" -o "$RUNNER_TEMP/$window-amd64" "./cmd/$window"
+            for arch in arm64 amd64; do
+              go version -m "$RUNNER_TEMP/$window-$arch" | grep -q -- '-tags=production' ||
+                { echo "::error::$window-$arch was built without the production tag"; exit 1; }
+            done
             lipo -create "$RUNNER_TEMP/$window-arm64" "$RUNNER_TEMP/$window-amd64" -output "$RUNNER_TEMP/$window"
             lipo -info "$RUNNER_TEMP/$window"
             rm "$RUNNER_TEMP/$window-arm64" "$RUNNER_TEMP/$window-amd64"
