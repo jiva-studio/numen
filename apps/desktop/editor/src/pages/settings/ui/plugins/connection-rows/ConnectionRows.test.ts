@@ -121,6 +121,7 @@ interface Options {
   readonly create?: InstallationConnections['edits']['create']
   readonly discover?: boolean
   readonly isDiscovering?: boolean
+  readonly isPending?: boolean
 }
 
 const mountRows = (options: Options = {}) => {
@@ -144,6 +145,7 @@ const mountRows = (options: Options = {}) => {
       value: options.value ?? [],
       connections: installation.connections,
       ...(options.isDiscovering === undefined ? {} : { isDiscovering: options.isDiscovering }),
+      ...(options.isPending === undefined ? {} : { isPending: options.isPending }),
     },
   })
   return { wrapper, installation, listRowOptions }
@@ -721,6 +723,15 @@ describe('the rows of embeddings, whose change indexes the vault again', () => {
     expect(getRoot().querySelector('[role="alertdialog"]')?.textContent).toContain(
       'The vault will be indexed again through Home. This can take a while and may cost money.',
     )
+    dispose(wrapper)
+  })
+
+  it('marks the section busy while a write is pending', async () => {
+    const { wrapper } = mountRows({ isPending: true })
+    expect(wrapper.get('section.connection-rows').attributes('aria-busy')).toBe('true')
+
+    await wrapper.setProps({ isPending: false })
+    expect(wrapper.get('section.connection-rows').attributes('aria-busy')).toBeUndefined()
     dispose(wrapper)
   })
 })
