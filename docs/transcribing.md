@@ -6,7 +6,7 @@ The recording itself is never moved, copied or renamed. It is played from where 
 
 ## Asking for a transcript
 
-A recording is transcribed when a person asks: **Transcribe** on the recording's menu and under **Create text** in the palette, the button where the transcript would be shown, or `numen-cli app:file.createText <vault> <file>`. All of them run the plugin's handler of the shared command `app:file.createText`, which the manifest declares over audio and video files and which waits until the transcript is written. The plugin runs on its own only with its setting `transcribeAutomatically`: it declares the activation event `onFilesChanged`, and on each `onFilesChanged:<vault id>` event, and over the shown vault when it starts with the setting on and when the setting is turned on, it reads the file change feed of the vault from the cursor the plugin keeps and transcribes the recordings added or changed since that have no valid transcript, as work nobody requested, which waits behind a person's request. On the first run, and when the feed resets, it reads every recording of the feed. A recording moved or renamed keeps its transcript, which the core moves with it, and is not transcribed again. A transcription that had not ended when the plugin stopped starts again on its next run. A recording whose transcription failed is not transcribed automatically again while its bytes are the same: the plugin keeps the reason in `<key>.failed` of its folder, and asking for the transcript removes it and tries again. A transcript removed with Delete text is made again only when the recording changes or is asked for. **Delete text** (`app:version.delete`) is a command of the application: it lists every text version of the file, and the core deletes the one picked, its record and its file.
+A recording is transcribed when a person asks: **Transcribe** on the recording's menu and under **Create text** in the palette, the button where the transcript would be shown, or `numen-cli app:file.createText <vault> <file>`. All of them run the plugin's handler of the shared command `app:file.createText`, which the manifest declares over audio and video files and which waits until the transcript is written. The plugin runs on its own only with its setting `transcribeAutomatically`: it declares the activation event `onFilesChanged`, and on each `onFilesChanged:<vault id>` event, and over the shown vault when it starts with the setting on and when the setting is turned on, it reads the file change feed of the vault from the cursor the plugin keeps and transcribes the recordings added or changed since that have no valid transcript, as work nobody requested, which waits behind a person's request. On the first run, and when the feed resets, it reads every recording of the feed. A recording moved or renamed keeps its transcript, which the core moves with it, and is not transcribed again. A transcription that had not ended when the plugin stopped starts again on its next run. A recording whose transcription failed is not transcribed automatically again while its bytes are the same: the plugin keeps the reason in `<hash>.state.json` of its folder, and asking for the transcript removes it and tries again from where the failed run stopped. A transcript removed with Delete text is made again only when the recording changes or is asked for. **Delete text** (`app:version.delete`) is a command of the application: it lists every text version of the file, and the core deletes the one picked, its record and its file.
 
 The run waits in the core's shared queue as a person's request, after any other work using the models and before work nobody requested, and is shown in the list of background tasks of the title bar as a task with the seconds transcribed out of the recording's total seconds. A run that cannot open the recording stays in that list with the reason.
 
@@ -14,11 +14,11 @@ The run waits in the core's shared queue as a person's request, after any other 
 
 Every file is named by the hash of the recording's bytes, so a file renamed or moved keeps its transcript, and two copies of one recording share it.
 
-| File                   | What it holds                                   |
-| ---------------------- | ----------------------------------------------- |
-| `<hash>.jsonl`         | the transcript, complete                        |
-| `<hash>.partial.jsonl` | a run still going, or one that stopped part way |
-| `<hash>.reached`       | how far a partial run got, and its size then    |
+| File                   | What it holds                                                         |
+| ---------------------- | --------------------------------------------------------------------- |
+| `<hash>.jsonl`         | the transcript, complete                                              |
+| `<hash>.partial.jsonl` | a run still going, or one that stopped part way                       |
+| `<hash>.state.json`    | how far a partial run got, its size then, and why the last run failed |
 
 A recording asked for again whose transcript is complete is not transcribed again.
 
@@ -35,7 +35,7 @@ The version's text is the cues' words, one to a line. A search hit in a recordin
 
 ## A run
 
-Speech segments are detected first, and the model receives one segment at a time. Cues are appended to the partial file as they are produced, and after each batch `<hash>.reached` records how many milliseconds have been reached and how many bytes the partial file held then. A batch that was not written completely extends the file beyond that size: the next run truncates the partial file to that size and repeats that batch.
+Speech segments are detected first, and the model receives one segment at a time. Cues are appended to the partial file as they are produced, and after each batch `<hash>.state.json` records how many milliseconds have been reached and how many bytes the partial file held then. A batch that was not written completely extends the file beyond that size: the next run truncates the partial file to that size and repeats that batch.
 
 The version is stored after every batch, so the core splits the transcript into chunks again and a search finds what has been transcribed while the rest of the recording is still being processed. Work waiting for the queue runs between two batches.
 
