@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Resolve keeps the local bytes of the file in a copy next to it, then writes the head over the file.
@@ -38,6 +39,9 @@ func (r *Resolver) Resolve(ctx context.Context, in ports.ConflictInput) (ports.C
 func findCopy(ctx context.Context, files ports.Files, filePath string, day time.Time, hash string) (string, bool, error) {
 	for number := 1; ; number++ {
 		name := note.GetConflictCopyPath(filePath, day, number)
+		if name == norm.NFC.String(filePath) {
+			continue
+		}
 		stat, err := files.StatFile(ctx, name)
 		if errors.Is(err, host.ErrNotExist) {
 			return name, false, nil
