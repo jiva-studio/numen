@@ -115,7 +115,9 @@ func (p *stubACPProcess) Send(line []byte) error {
 		var cfg struct {
 			ConfigID string `json:"configId"`
 		}
-		_ = json.Unmarshal(msg.Params, &cfg)
+		if err := json.Unmarshal(msg.Params, &cfg); err != nil {
+			return err
+		}
 		if cfg.ConfigID == "model" && p.setModelErr {
 			p.out <- []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"error":{"code":-1,"message":"bad model"}}`, msg.ID))
 			return nil
@@ -142,7 +144,7 @@ func (p *stubACPProcess) Send(line []byte) error {
 	case "session/cancel":
 		// Cancel notification; if hanging, answer pending prompt as canceled.
 		if p.hangPrompt {
-			p.out <- []byte(`{"jsonrpc":"2.0","id":3,"result":{"stopReason":"cancelled"}}`)
+			p.out <- []byte(`{"jsonrpc":"2.0","id":3,"result":{"stopReason":"canceled"}}`)
 		}
 	}
 	return nil
@@ -248,12 +250,12 @@ func TestReadFailureBranches(t *testing.T) {
 	}
 
 	tryNextErr := connection.NewTryNextError(connection.ReasonUnavailable, 0)
-	if got := readFailure(t.Context(), tryNextErr); got != tryNextErr {
+	if got := readFailure(t.Context(), tryNextErr); !errors.Is(got, tryNextErr) {
 		t.Fatalf("TryNext passthrough = %v, want %v", got, tryNextErr)
 	}
 
 	stopErr := connection.NewStopError(connection.ReasonInvalidRequest)
-	if got := readFailure(t.Context(), stopErr); got != stopErr {
+	if got := readFailure(t.Context(), stopErr); !errors.Is(got, stopErr) {
 		t.Fatalf("Stop passthrough = %v, want %v", got, stopErr)
 	}
 

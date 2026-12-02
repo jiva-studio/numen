@@ -9,8 +9,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/acp"
 )
 
-func strPtr(s string) *string { return &s }
-
 func TestSendErrorFormattingAndUnwrap(t *testing.T) {
 	inner := errors.New("stream closed")
 	err := &sendError{err: inner}
@@ -171,13 +169,13 @@ func TestTurnHandleUpdateToolLifecycle(t *testing.T) {
 	// Update c1 to in_progress, then completed.
 	if err := tr.HandleUpdate(acp.Update{Tool: &acp.ToolUpdate{
 		ID:     "c1",
-		Status: strPtr("in_progress"),
+		Status: new("in_progress"),
 	}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tr.HandleUpdate(acp.Update{Tool: &acp.ToolUpdate{
 		ID:     "c1",
-		Status: strPtr("completed"),
+		Status: new("completed"),
 		Output: []byte(`{"ok":true}`),
 	}}); err != nil {
 		t.Fatal(err)
@@ -185,7 +183,7 @@ func TestTurnHandleUpdateToolLifecycle(t *testing.T) {
 	// Further update after completed is ignored.
 	if err := tr.HandleUpdate(acp.Update{Tool: &acp.ToolUpdate{
 		ID:     "c1",
-		Status: strPtr("failed"),
+		Status: new("failed"),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +195,7 @@ func TestTurnHandleUpdateToolLifecycle(t *testing.T) {
 	if err := tr.HandleUpdate(acp.Update{Tool: &acp.ToolUpdate{
 		ID:        "c2",
 		Name:      "note_write",
-		Status:    strPtr("pending"),
+		Status:    new("pending"),
 		Arguments: []byte(`{}`),
 		Diffs:     []acp.Diff{{Path: "notes/b.md", OldText: "old", NewText: "new"}},
 	}}); err != nil {
@@ -218,17 +216,17 @@ func TestTurnHandleUpdateToolLifecycle(t *testing.T) {
 	// 3. Unserved tool starting with title/kind and changing them on update, ending as failed.
 	if err := tr.HandleUpdate(acp.Update{Tool: &acp.ToolUpdate{
 		ID:     "c3",
-		Title:  strPtr("Run command"),
-		Kind:   strPtr("execute"),
-		Status: strPtr("in_progress"),
+		Title:  new("Run command"),
+		Kind:   new("execute"),
+		Status: new("in_progress"),
 	}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tr.HandleUpdate(acp.Update{Tool: &acp.ToolUpdate{
 		ID:     "c3",
-		Title:  strPtr("Search files"),
-		Kind:   strPtr("search"),
-		Status: strPtr("failed"),
+		Title:  new("Search files"),
+		Kind:   new("search"),
+		Status: new("failed"),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +240,7 @@ func TestTurnHandleUpdateToolLifecycle(t *testing.T) {
 	before := len(frames)
 	if err := tr.HandleUpdate(acp.Update{Tool: &acp.ToolUpdate{
 		ID:     "c4",
-		Status: strPtr("completed"),
+		Status: new("completed"),
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +281,7 @@ func TestReadKindStatusAndStopReason(t *testing.T) {
 	if got := readStatus(nil); got != contract.ToolCallStatus_TOOL_CALL_STATUS_UNSPECIFIED {
 		t.Errorf("readStatus(nil) = %v, want UNSPECIFIED", got)
 	}
-	if got := readStatus(strPtr("unknown")); got != contract.ToolCallStatus_TOOL_CALL_STATUS_UNSPECIFIED {
+	if got := readStatus(new("unknown")); got != contract.ToolCallStatus_TOOL_CALL_STATUS_UNSPECIFIED {
 		t.Errorf("readStatus(unknown) = %v, want UNSPECIFIED", got)
 	}
 
@@ -291,7 +289,7 @@ func TestReadKindStatusAndStopReason(t *testing.T) {
 		in   acp.StopReason
 		want contract.StopReason
 	}{
-		{acp.StopReason("cancelled"), contract.StopReason_STOP_REASON_CANCELED},
+		{acp.StopReason("canceled"), contract.StopReason_STOP_REASON_CANCELED},
 		{acp.StopEndTurn, contract.StopReason_STOP_REASON_END_TURN},
 		{acp.StopMaxTokens, contract.StopReason_STOP_REASON_MAX_TOKENS},
 		{acp.StopMaxTurnRequests, contract.StopReason_STOP_REASON_MAX_TURN_REQUESTS},
