@@ -72,11 +72,17 @@ func (Runtime) IsPluginEnabled(string) bool { return false }
 // IsEnabled reports that no plugin is enabled.
 func (Runtime) IsEnabled(string) bool { return false }
 
+// Events are the events of a plugin host that runs nothing: they reach no plugin.
+type Events struct{}
+
 // EmitEvent has no plugin to tell.
-func (Runtime) EmitEvent(string) {}
+func (Events) EmitEvent(string) {}
 
 // EmitFilesChanged has no plugin to tell.
-func (Runtime) EmitFilesChanged(string, []domain.FileType) {}
+func (Events) EmitFilesChanged(string, []domain.FileType) {}
+
+// SetWhenConfig is accepted and ignored: no event starts a plugin.
+func (Events) SetWhenConfig(func() map[string]any) {}
 
 // SetOnFailureCleared is accepted and ignored: no failure is cleared.
 func (Runtime) SetOnFailureCleared(func(string)) {}

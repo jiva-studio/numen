@@ -83,6 +83,23 @@ func TestListContributions_TitleFallsBackToID(t *testing.T) {
 	}
 }
 
+func TestListContributions_ActivationEventShowsItsCondition(t *testing.T) {
+	got := plugin.ListContributions(manifest.Manifest{
+		ActivationEvents: []manifest.ActivationEvent{
+			{Event: "onFilesChanged:application/pdf", When: "config.org.example.scans.recognizeAutomatically == true"},
+			{Event: "onIndexChanged"},
+		},
+	})
+
+	want := []plugin.Contribution{{Kind: plugin.ContributionActivationEvents, Items: []plugin.ContributionItem{
+		{Text: "onFilesChanged:application/pdf", Detail: "config.org.example.scans.recognizeAutomatically == true"},
+		{Text: "onIndexChanged"},
+	}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the contributions are %+v, want %+v", got, want)
+	}
+}
+
 func TestListContributions_ListsNothingForAnEmptyManifest(t *testing.T) {
 	if got := plugin.ListContributions(manifest.Manifest{ID: "org.example.empty"}); len(got) != 0 {
 		t.Errorf("an empty manifest lists %+v", got)

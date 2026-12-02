@@ -696,7 +696,7 @@ func newEventPlugin(t *testing.T, source *modelSource) (*pluginhost.Host, *event
 	recorder := &eventRecorder{}
 	manifest := fmt.Appendf(nil, `{
 		"id": %q, "name": "Example Events", "version": "1.0.0", "targets": ["desktop.editor"], "permissions": [],
-		"activationEvents": [%q], "dependencies": [{"id": %q, "kind": "runtime"}],
+		"activationEvents": [{"event": %q}], "dependencies": [{"id": %q, "kind": "runtime"}],
 		"backend": {"entrypoint": "bin/example"}
 	}`, firstBuiltInID, catalogmanifest.ActivationEventIndexChanged, sampleRuntime)
 	registerBuiltIn(t, host.Management, manifest, func(map[string]string) (http.Handler, error) {

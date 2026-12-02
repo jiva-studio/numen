@@ -23,7 +23,7 @@ func checkFeedTypes(t *testing.T, id string, takes, ignores []domain.ContentType
 			continue
 		}
 		for _, declared := range one.ActivationEvents {
-			if declared == manifest.ActivationEventFilesChanged {
+			if declared.Event == manifest.ActivationEventFilesChanged {
 				t.Errorf("%s declares onFilesChanged without a mask", id)
 			}
 		}

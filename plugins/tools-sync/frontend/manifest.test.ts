@@ -17,7 +17,7 @@ interface Setting {
 interface Manifest {
   readonly permissions: readonly string[]
   readonly services?: readonly string[]
-  readonly activationEvents?: readonly string[]
+  readonly activationEvents?: readonly { readonly event: string; readonly when?: string }[]
   readonly settings: readonly Setting[]
   readonly settingsViews?: readonly {
     readonly id: string
@@ -42,7 +42,7 @@ describe('the manifest of the sync plugin', () => {
 
   it('serves its own service and wakes on a change of any file', () => {
     expect(manifest.services).toStrictEqual(['md.numen.tools.sync'])
-    expect(manifest.activationEvents).toStrictEqual(['onFilesChanged'])
+    expect(manifest.activationEvents).toStrictEqual([{ event: 'onFilesChanged' }])
   })
 
   it('has a setting of how often this device asks the server for changes', () => {

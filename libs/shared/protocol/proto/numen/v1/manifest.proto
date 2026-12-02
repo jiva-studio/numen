@@ -22,7 +22,7 @@ message Manifest {
   repeated string targets = 7;
   // activation_events are the events that start the plugin's backend and deliver the event to it, such
   // as `onIndexChanged` when indexing changed the index of a vault.
-  repeated string activation_events = 8;
+  repeated ManifestActivationEvent activation_events = 8;
   repeated string permissions = 9;
   // dependencies are what the host provisions for the plugin: runtimes, models, binaries and datasets.
   repeated ManifestDependency dependencies = 11;
@@ -44,6 +44,15 @@ message Manifest {
   ManifestCompute compute = 30;
   // legal are the legal documents of the plugin, kept on the web.
   repeated ManifestLegalDocument legal = 31;
+}
+
+// ManifestActivationEvent is an event that starts the plugin's backend, while its condition holds.
+message ManifestActivationEvent {
+  // event is onIndexChanged, onFilesChanged or onFilesChanged:<mask>.
+  string event = 1;
+  // when is a CEL condition over the variable config of libs/shared/protocol/when.json. Empty is always
+  // true. While it is false the event does not start the plugin.
+  string when = 2;
 }
 
 message ManifestCompute {

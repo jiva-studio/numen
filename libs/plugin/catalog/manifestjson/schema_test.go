@@ -22,7 +22,7 @@ import (
 const everyFieldManifest = `{
  "compute": {"accelerator": true, "threads": true},
 	"id": "org.example.full", "name": "Full", "version": "1.2.3", "protocol": 1, "description": "d", "isOffByDefault": true,
-	"capabilities": ["tools"], "targets": ["desktop.editor"], "activationEvents": ["onIndexChanged"],
+	"capabilities": ["tools"], "targets": ["desktop.editor"], "activationEvents": [{"event": "onIndexChanged", "when": "config.org.example.full.mode == 'a'"}],
 	"permissions": ["vault:read"],
 	"dependencies": [{"id": "weights", "kind": "model", "version": "1", "sourceUrl": "https://example.org/w", "sourceUrls": ["https://example.org/w"],
 		"checksumSha256": "0000000000000000000000000000000000000000000000000000000000000000", "sizeBytes": 4096, "metadata": {"k": "v"}},
@@ -233,7 +233,7 @@ func isUnmappedByDesign(name string) bool {
 }
 
 func TestOnlyTheJSONNameOfAFieldIsRead(t *testing.T) {
-	m, err := manifestjson.Decode([]byte(`{"id":"a.b","activation_events":["on-edit"],"settings_views":[{"id":"v"}]}`))
+	m, err := manifestjson.Decode([]byte(`{"id":"a.b","activation_events":[{"event":"on-edit"}],"settings_views":[{"id":"v"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}

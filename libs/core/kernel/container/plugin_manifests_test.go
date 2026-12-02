@@ -223,12 +223,12 @@ func TestTheActivationEventsTheGuideListsAreTheValidators(t *testing.T) {
 		t.Error(difference)
 	}
 	for _, name := range valid {
-		if hasIssue(manifest.Manifest{ActivationEvents: []string{name}}, manifest.ErrInvalidActivationEvent) {
+		if hasIssue(manifest.Manifest{ActivationEvents: []manifest.ActivationEvent{{Event: name}}}, manifest.ErrInvalidActivationEvent) {
 			t.Errorf("the validator refuses %s", name)
 		}
 	}
 	for _, invalid := range []string{"*", "onStartup", "onFile:pdf", "onCommand:run"} {
-		if !hasIssue(manifest.Manifest{ActivationEvents: []string{invalid}}, manifest.ErrInvalidActivationEvent) {
+		if !hasIssue(manifest.Manifest{ActivationEvents: []manifest.ActivationEvent{{Event: invalid}}}, manifest.ErrInvalidActivationEvent) {
 			t.Errorf("the validator accepts %s", invalid)
 		}
 	}
@@ -237,7 +237,7 @@ func TestTheActivationEventsTheGuideListsAreTheValidators(t *testing.T) {
 func TestShippedPluginsDeclareNoWildcardActivationEvent(t *testing.T) {
 	byID := map[string]manifest.Manifest{}
 	for _, one := range getPluginManifests(t) {
-		if slices.Contains(one.ActivationEvents, "*") {
+		if slices.ContainsFunc(one.ActivationEvents, func(declared manifest.ActivationEvent) bool { return declared.Event == "*" }) {
 			t.Errorf("%s declares the wildcard activation event", one.ID)
 		}
 		byID[one.ID] = one.Manifest
@@ -255,7 +255,7 @@ func TestShippedPluginsDeclareNoWildcardActivationEvent(t *testing.T) {
 	if !ok {
 		t.Fatal("missing plugin md.numen.tools.search.relevance")
 	}
-	if !slices.Equal(relevance.ActivationEvents, []string{manifest.ActivationEventIndexChanged}) {
+	if !slices.Equal(relevance.ActivationEvents, []manifest.ActivationEvent{{Event: manifest.ActivationEventIndexChanged}}) {
 		t.Errorf("md.numen.tools.search.relevance activationEvents = %v, want [onIndexChanged]", relevance.ActivationEvents)
 	}
 }

@@ -123,7 +123,7 @@ func newManifest(wire *v1.Manifest) (manifest.Manifest, error) {
 		Description:      wire.GetDescription(),
 		Capabilities:     wire.GetCapabilities(),
 		Targets:          wire.GetTargets(),
-		ActivationEvents: wire.GetActivationEvents(),
+		ActivationEvents: newActivationEvents(wire.GetActivationEvents()),
 		Permissions:      wire.GetPermissions(),
 		Dependencies:     newDependencies(wire.GetDependencies()),
 		Backend:          newBackend(wire.GetBackend()),
@@ -404,4 +404,12 @@ func pruneOptionList(value any, path string, unknown []string) []string {
 		unknown = pruneUnknown(item, descriptor, fmt.Sprintf("%s[%d]", path, index), unknown)
 	}
 	return unknown
+}
+
+func newActivationEvents(wire []*v1.ManifestActivationEvent) []manifest.ActivationEvent {
+	var out []manifest.ActivationEvent
+	for _, one := range wire {
+		out = append(out, manifest.ActivationEvent{Event: one.GetEvent(), When: one.GetWhen()})
+	}
+	return out
 }

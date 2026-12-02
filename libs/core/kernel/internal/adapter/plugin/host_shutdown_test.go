@@ -219,7 +219,7 @@ func TestTriggerEventContinuesPastAFailingPlugin(t *testing.T) {
 	host := pluginhost.New(testsupport.GetMachine(), "desktop.editor")
 	for _, id := range []string{"a.failing", "b.working"} {
 		setPlugin(host.Management, id, manifest.DiscoveredPlugin{Manifest: manifest.Manifest{
-			ID: id, ActivationEvents: []string{manifest.ActivationEventIndexChanged}, Backend: manifest.Backend{Entrypoint: "bin/plugin"},
+			ID: id, ActivationEvents: []manifest.ActivationEvent{{Event: manifest.ActivationEventIndexChanged}}, Backend: manifest.Backend{Entrypoint: "bin/plugin"},
 		}})
 	}
 	var started atomic.Int32
