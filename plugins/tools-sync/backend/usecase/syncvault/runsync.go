@@ -84,32 +84,21 @@ func (u *RunSync) runLoop(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		plan, err = u.runWakePass(ctx, plan, id, kind)
+		if kind == wakeTimer {
+			isFailed, err = u.passAll(ctx)
+		} else {
+			if kind == wakeChange && plan.failures > 0 {
+				plan = u.reschedule(plan, false)
+			}
+			isFailed, err = u.passOne(ctx, id)
+		}
 		if err != nil {
 			return err
 		}
-	}
-}
-
-func (u *RunSync) runWakePass(ctx context.Context, plan schedule, id domain.VaultID, kind wakeKind) (schedule, error) {
-	if kind == wakeTimer {
-		isFailed, err := u.passAll(ctx)
-		if err != nil {
-			return plan, err
+		if kind == wakeTimer || isFailed {
+			plan = u.reschedule(plan, isFailed)
 		}
-		return u.reschedule(plan, isFailed), nil
 	}
-	if kind == wakeChange && plan.failures > 0 {
-		plan = u.reschedule(plan, false)
-	}
-	isFailed, err := u.passOne(ctx, id)
-	if err != nil {
-		return plan, err
-	}
-	if isFailed {
-		plan = u.reschedule(plan, true)
-	}
-	return plan, nil
 }
 
 func (u *RunSync) reschedule(plan schedule, isFailed bool) schedule {
