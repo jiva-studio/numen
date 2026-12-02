@@ -16,7 +16,7 @@ func listViolations(adapters, core []*packages.Package, root string) []load.Find
 		if !ok || fn.Pkg() == nil || !load.IsInLayer(fn.Pkg().Path(), root, "usecase") {
 			return false
 		}
-		if recv := fn.Type().(*types.Signature).Recv(); recv != nil {
+		if recv := fn.Signature().Recv(); recv != nil {
 			if named, ok := types.Unalias(load.GetElementType(recv.Type())).(*types.Named); ok && load.IsPortType(named.Obj(), ports) {
 				return false
 			}
@@ -59,7 +59,7 @@ func listInterfaceTypes(pkg *packages.Package) map[types.Object]bool {
 		}
 		switch object := object.(type) {
 		case *types.Func, *types.Var:
-			collectNamed(object.Type(), set)
+			collectNamedTypes(object.Type(), set)
 		case *types.TypeName:
 			collectDeclaredTypes(object, set)
 		}
@@ -74,47 +74,47 @@ func collectDeclaredTypes(object *types.TypeName, set map[types.Object]bool) {
 	}
 	for method := range named.Methods() {
 		if method.Exported() {
-			collectNamed(method.Type(), set)
+			collectNamedTypes(method.Type(), set)
 		}
 	}
 	switch underlying := named.Underlying().(type) {
 	case *types.Struct:
 		for field := range underlying.Fields() {
 			if field.Exported() {
-				collectNamed(field.Type(), set)
+				collectNamedTypes(field.Type(), set)
 			}
 		}
 	case *types.Interface:
 		for method := range underlying.ExplicitMethods() {
-			collectNamed(method.Type(), set)
+			collectNamedTypes(method.Type(), set)
 		}
 	}
 }
 
-func collectNamed(t types.Type, set map[types.Object]bool) {
+func collectNamedTypes(t types.Type, set map[types.Object]bool) {
 	switch next := types.Unalias(t).(type) {
 	case *types.Named:
 		set[next.Obj()] = true
 		for arg := range next.TypeArgs().Types() {
-			collectNamed(arg, set)
+			collectNamedTypes(arg, set)
 		}
 	case *types.Pointer:
-		collectNamed(next.Elem(), set)
+		collectNamedTypes(next.Elem(), set)
 	case *types.Slice:
-		collectNamed(next.Elem(), set)
+		collectNamedTypes(next.Elem(), set)
 	case *types.Array:
-		collectNamed(next.Elem(), set)
+		collectNamedTypes(next.Elem(), set)
 	case *types.Chan:
-		collectNamed(next.Elem(), set)
+		collectNamedTypes(next.Elem(), set)
 	case *types.Map:
-		collectNamed(next.Key(), set)
-		collectNamed(next.Elem(), set)
+		collectNamedTypes(next.Key(), set)
+		collectNamedTypes(next.Elem(), set)
 	case *types.Signature:
 		for param := range next.Params().Variables() {
-			collectNamed(param.Type(), set)
+			collectNamedTypes(param.Type(), set)
 		}
 		for result := range next.Results().Variables() {
-			collectNamed(result.Type(), set)
+			collectNamedTypes(result.Type(), set)
 		}
 	}
 }
@@ -161,7 +161,7 @@ func listFilledCallbacks(pkg *packages.Package, driven map[string]bool, isUseCas
 				if fn == nil || fn.Pkg() == nil || !driven[fn.Pkg().Path()] {
 					return true
 				}
-				params := fn.Type().(*types.Signature).Params()
+				params := fn.Signature().Params()
 				for i, arg := range node.Args {
 					if params.Len() == 0 {
 						break
@@ -198,8 +198,10 @@ func getCallee(info *types.Info, call *ast.CallExpr) *types.Func {
 	default:
 		return nil
 	}
-	fn, _ := info.Uses[ident].(*types.Func)
-	return fn
+	if fn, ok := info.Uses[ident].(*types.Func); ok {
+		return fn
+	}
+	return nil
 }
 
 func callsUseCase(info *types.Info, value ast.Expr, isUseCaseFunc func(types.Object) bool) bool {

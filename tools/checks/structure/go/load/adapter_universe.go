@@ -39,7 +39,7 @@ func ListAdapterRoles(adapters, core []*packages.Package, root string) []Adapter
 	return roles
 }
 
-// LoadAdapterUniverse loads the packages of the core and the adapters of the core and of apps/desktop.
+// LoadAdapterUniverse loads the packages of the core and of apps/desktop with their syntax, without tests.
 func LoadAdapterUniverse(t *testing.T) (adapters, core []*packages.Package) {
 	t.Helper()
 	config := NewTypedConfig(RepoRootDir, nil)

@@ -11,12 +11,12 @@ import (
 // provider answered.
 type CallReportingSource struct {
 	source  connectionport.ProviderSource
-	handler connectionport.AnswerHandler
+	handler AnswerHandler
 }
 
 // NewCallReportingSource returns the source over source that passes the connection of every answered call
 // to handler.
-func NewCallReportingSource(source connectionport.ProviderSource, handler connectionport.AnswerHandler) *CallReportingSource {
+func NewCallReportingSource(source connectionport.ProviderSource, handler AnswerHandler) *CallReportingSource {
 	return &CallReportingSource{source: source, handler: handler}
 }
 
@@ -31,7 +31,7 @@ func (s *CallReportingSource) OpenProvider(ctx context.Context, pluginID string)
 
 type callReportingProvider struct {
 	connectionport.Provider
-	handler connectionport.AnswerHandler
+	handler AnswerHandler
 }
 
 func (p *callReportingProvider) Call(
@@ -42,4 +42,9 @@ func (p *callReportingProvider) Call(
 		p.handler.HandleAnswer(call.ConnectionID)
 	}
 	return done, err
+}
+
+// AnswerHandler receives the connection of every call a provider answered.
+type AnswerHandler interface {
+	HandleAnswer(connectionID string)
 }

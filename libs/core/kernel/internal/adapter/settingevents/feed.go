@@ -3,7 +3,6 @@ package settingevents
 import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/settingeventport"
 )
 
 // Feed delivers the changes of the settings file at GetPath. A Feed without Events delivers
@@ -11,7 +10,7 @@ import (
 type Feed struct {
 	Events  *Events
 	GetPath func() (string, error)
-	Values  settingeventport.ValueReader
+	Values  ValueReader
 	Report  func(error)
 	Hub     *watchhub.Hub
 }

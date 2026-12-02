@@ -7,12 +7,11 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/settingeventport"
 )
 
 // Source is where the events come from.
 type Source struct {
-	Values settingeventport.ValueReader
+	Values ValueReader
 	Report func(error)
 	Hub    *watchhub.Hub
 	Path   string
@@ -128,4 +127,12 @@ func merge(first, second settings.Values) map[string]struct{} {
 		keys[key] = struct{}{}
 	}
 	return keys
+}
+
+// ValueReader reads the settings the changes are measured against.
+type ValueReader interface {
+	// Read returns the values in force.
+	Read() (settings.Values, error)
+	// GetInitial returns the values to start from when Read fails.
+	GetInitial() settings.Values
 }

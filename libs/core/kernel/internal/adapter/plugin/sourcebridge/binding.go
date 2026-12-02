@@ -26,8 +26,8 @@ type Binding struct {
 	Activator    bridge.Activator
 	Plugins      PluginAccess
 	Descriptions *Descriptions
-	Reporter     searchsourceport.ReadReporter
-	Follower     searchsourceport.DescriptionFollower
+	Reporter     ReadReporter
+	Follower     DescriptionFollower
 }
 
 // Open resolves the configured source and returns its initial description error to the caller.
@@ -60,4 +60,15 @@ func (b Binding) open(openSource func(string) (*Source, error)) (*Source, func()
 	}
 	b.Follower.Follow(source, source.WatchDescription)
 	return source, source.Close, nil
+}
+
+// ReadReporter receives the outcome of every read of the description of the source of a plugin.
+type ReadReporter interface {
+	ReportRead(pluginID string, readErr error)
+}
+
+// DescriptionFollower keeps what depends on the description of a source up to date: watch subscribes the
+// callback it receives to every change of the description.
+type DescriptionFollower interface {
+	Follow(source searchsourceport.Source, watch func(func()))
 }

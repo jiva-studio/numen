@@ -237,7 +237,7 @@ func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEnd
 		Activator:    runtime.Activator,
 		Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
 		Descriptions: getPluginEndpoints(endpoints).SourceDescriptions,
-		Reporter:     reportSearchSourceRead{report: pluginhealth.NewReportSearchSource(exec.Health)},
+		Reporter:     pluginhealth.NewReportSearchSource(exec.Health),
 		Follower:     res.Chunks,
 	}
 }

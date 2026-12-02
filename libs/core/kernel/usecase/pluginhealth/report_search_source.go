@@ -33,3 +33,6 @@ func (u *ReportSearchSource) Execute(pluginID string, readErr error) {
 		},
 	})
 }
+
+// ReportRead reports the outcome of a read of the description of the search source of the plugin.
+func (u *ReportSearchSource) ReportRead(pluginID string, readErr error) { u.Execute(pluginID, readErr) }
