@@ -10,10 +10,10 @@ import (
 func checkObject(raw []byte) error {
 	var whole map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &whole); err != nil {
-		return fmt.Errorf("%w: numen.json: %s", settingsdomain.ErrNotASetting, describeErrorLocation(err))
+		return settingsdomain.NewNotASettingError(fmt.Errorf("numen.json: %s", describeErrorLocation(err)))
 	}
 	if whole == nil {
-		return fmt.Errorf("%w: numen.json: the file is not a JSON object", settingsdomain.ErrNotASetting)
+		return settingsdomain.NewNotASettingError(errors.New("numen.json: the file is not a JSON object"))
 	}
 	return nil
 }

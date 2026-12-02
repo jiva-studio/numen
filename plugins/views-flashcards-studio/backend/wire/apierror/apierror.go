@@ -4,7 +4,6 @@ package apierror
 
 import (
 	"errors"
-	"syscall"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -60,9 +59,7 @@ func GetErrorCode(err error) (api.ErrorCode, bool) {
 		return api.ErrorCodeBodyUnwritable, true
 	case errors.Is(err, ports.ErrNotANote):
 		return api.ErrorCodeNotANote, true
-	// A file standing where a folder of the path must be is a file in the way, the same as a file
-	// standing where the note itself would go.
-	case errors.Is(err, ports.ErrAlreadyExists), errors.Is(err, syscall.ENOTDIR):
+	case errors.Is(err, ports.ErrAlreadyExists):
 		return api.ErrorCodeAlreadyExists, true
 	}
 	// gomutants:disable-next-line RETURN_ZERO reason="ErrorCodeUnspecified is the zero value of ErrorCode."

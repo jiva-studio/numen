@@ -1,8 +1,6 @@
 package settings
 
 import (
-	"fmt"
-
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
@@ -28,7 +26,7 @@ func NewCheckSettings(
 func (u *CheckSettings) Execute(entries []settingsdomain.Setting) error {
 	for _, one := range entries {
 		if err := u.check(one); err != nil {
-			return fmt.Errorf("%w: %w", settingsdomain.ErrNotASetting, err)
+			return settingsdomain.NewNotASettingError(err)
 		}
 	}
 	return nil

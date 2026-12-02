@@ -13,7 +13,7 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/jiva-studio/numen/plugins/agents-mcp-server/backend/access"
+	"github.com/jiva-studio/numen/plugins/agents-mcp-server/backend/internal/adapter/mcphttp/access"
 )
 
 // Server is the HTTP transport of an MCP server.
