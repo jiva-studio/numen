@@ -85,8 +85,14 @@ function drawView(styles: PluginStyles, mount: Mount, view: DeclaredView): ViewI
   const nodes = release ? [root] : [...createStyle(styles, view.pluginId), root]
   mount.element.append(...nodes)
   const app = createApp(view.registration.component, { context: mount.context })
-  const exposed = app.mount(root) as { focus?: () => void }
-  return { view, app, nodes, exposed, release }
+  try {
+    const exposed = app.mount(root) as { focus?: () => void }
+    return { view, app, nodes, exposed, release }
+  } catch (error) {
+    for (const node of nodes) node.remove()
+    release?.()
+    throw error
+  }
 }
 
 function eraseView(mount: Mount): void {
@@ -139,19 +145,23 @@ export function createViewRegistry(deps: ViewRegistryDeps) {
     const vaultPermissions = permissions.filter((one) => one.startsWith('vault:'))
     const view: DeclaredView = { pluginId, vaultPermissions, registration }
     declared.push(view)
-    for (const mount of mounts) if (!mount.instance) draw(mount)
-    return {
-      dispose: () => {
-        const index = declared.indexOf(view)
-        if (index === -1) return
-        declared.splice(index, 1)
-        for (const mount of mounts) {
-          if (mount.instance?.view !== view) continue
-          eraseView(mount)
-          draw(mount)
-        }
-      },
+    const dispose = () => {
+      const index = declared.indexOf(view)
+      if (index === -1) return
+      declared.splice(index, 1)
+      for (const mount of mounts) {
+        if (mount.instance?.view !== view) continue
+        eraseView(mount)
+        draw(mount)
+      }
     }
+    try {
+      for (const mount of mounts) if (!mount.instance) draw(mount)
+    } catch (error) {
+      dispose()
+      throw error
+    }
+    return { dispose }
   }
 
   const mountView = (
@@ -165,7 +175,12 @@ export function createViewRegistry(deps: ViewRegistryDeps) {
     }
     const mount: Mount = { capability, element, context, access }
     mounts.add(mount)
-    draw(mount)
+    try {
+      draw(mount)
+    } catch (error) {
+      mounts.delete(mount)
+      throw error
+    }
     if (!declaredView) startDeclaringPlugins(deps, capability)
     return {
       focus: () => mount.instance?.exposed.focus?.(),

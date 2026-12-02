@@ -31,13 +31,19 @@ export function useTabKinds(store: TabStore) {
   const registerKind = (kind: AnyTabKind): (() => void) => {
     requireFree(byKind.value, kind)
     byKind.value = new Map(byKind.value).set(kind.kind, kind)
-    placeholders.reopenTabsOf(kind)
-    return () => {
+    const unregister = () => {
       if (byKind.value.get(kind.kind) !== kind) return
       const registered = new Map(byKind.value)
       registered.delete(kind.kind)
       byKind.value = registered
     }
+    try {
+      placeholders.reopenTabsOf(kind)
+    } catch (error) {
+      unregister()
+      throw error
+    }
+    return unregister
   }
   const hasKind = (kind: string): boolean => byKind.value.has(kind)
   /** The first kind registered that answers yes, and nothing where none does. */

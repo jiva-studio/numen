@@ -36,7 +36,12 @@ export function createEditorExtensionRegistry(
       }
       const entry = { pluginId, id: registration.id, extension: registration.extension }
       held.push(entry)
-      notify()
+      try {
+        notify()
+      } catch (error) {
+        held.splice(held.indexOf(entry), 1)
+        throw error
+      }
       return {
         dispose: () => {
           const index = held.indexOf(entry)
