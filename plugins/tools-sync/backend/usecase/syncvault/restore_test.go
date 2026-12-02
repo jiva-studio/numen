@@ -2,7 +2,10 @@ package syncvault_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -10,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
@@ -525,4 +529,102 @@ func TestSyncVault_ResetsTheHighestHeadWithTheRestore(t *testing.T) {
 	if link := p.a.Link(t, source); link.HighSeq != head {
 		t.Errorf("highest head = %d, want the head %d of the restored server: the restore lowers it", link.HighSeq, head)
 	}
+}
+
+type stateAtRecovery struct {
+	seq         uint64
+	hasShopping bool
+	err         error
+}
+
+func readStateAtRecovery(ctx context.Context, c *synctest.Computer) stateAtRecovery {
+	link, err := c.State.ReadLink(ctx, target)
+	if err != nil {
+		return stateAtRecovery{err: err}
+	}
+	records, err := c.State.ReadRecords(ctx, target)
+	hasShopping := slices.ContainsFunc(records, func(record transfer.FileRecord) bool { return record.Path == "Shopping list.md" })
+	return stateAtRecovery{seq: link.ServerSeq, hasShopping: hasShopping, err: err}
+}
+
+func readServerFileID(t *testing.T, p *pair, path string) []byte {
+	t.Helper()
+	key := p.a.GetVaultKey(t, source)
+	for _, head := range p.a.ReadChanges(t, p.a.GetRemoteID(t, source)) {
+		if !head.GetRevision().GetDeleted() && synctest.OpenMeta(t, key, head.GetRevision()).Path == path {
+			return head.GetRevision().GetFileId()
+		}
+	}
+	return nil
+}
+
+type epochOnSecondPage struct {
+	issued    chan []byte
+	recovered chan stateAtRecovery
+	failures  chan error
+}
+
+// A hook runs after the server computed its answer and before the computer reads it.
+func armEpochOnSecondPage(ctx context.Context, p *pair) epochOnSecondPage {
+	hooks := epochOnSecondPage{issued: make(chan []byte, 1), recovered: make(chan stateAtRecovery, 1), failures: make(chan error, 1)}
+	readAtRecovery := func() { hooks.recovered <- readStateAtRecovery(ctx, p.b) }
+	onSecondPage := func() { p.server.RunAfterNext("/GetChanges", readAtRecovery) }
+	onFirstPage := func() {
+		id, err := p.own.TryCreateRestoreEpoch()
+		if err != nil {
+			hooks.failures <- err
+			return
+		}
+		hooks.issued <- id
+		p.server.RunAfterNext("/GetChanges", onSecondPage)
+	}
+	p.server.RunAfterNext("/GetChanges", func() { p.server.RunAfterNext("/GetChanges", onFirstPage) })
+	return hooks
+}
+
+func TestSyncVault_RecoversWhenTheEpochChangesOnTheSecondPageOfAListing(t *testing.T) {
+	p := newOwnPair(t)
+	p.a.WriteNote(source, "Shopping list.md", "milk")
+	p.a.WriteNote(source, "Plan.md", "tea")
+	sync(t, p.a, source)
+	sync(t, p.b, target)
+	shopping, _ := p.b.GetFileRow(t, target, "Shopping list.md")
+	for i := range 205 {
+		p.a.WriteNote(source, fmt.Sprintf("n%03d.md", i), fmt.Sprintf("note %d", i))
+	}
+	sync(t, p.a, source)
+	p.a.Vaults.With(source).Remove("Shopping list.md")
+	sync(t, p.a, source)
+	p.afterDelay()
+	sync(t, p.a, source)
+	p.own.ForgetRemovals(t)
+	before := p.b.Link(t, target).ServerSeq
+	hooks := armEpochOnSecondPage(t.Context(), p)
+
+	sync(t, p.b, target)
+
+	var id []byte
+	select {
+	case err := <-hooks.failures:
+		t.Fatal(err)
+	case id = <-hooks.issued:
+	default:
+		t.Fatal("no restore epoch was issued after the first listing page")
+	}
+	select {
+	case state := <-hooks.recovered:
+		if state.err != nil || state.seq != before || !state.hasShopping {
+			t.Errorf("at the recovery: position %d, record of Shopping list %v, error %v; want position %d and the record kept",
+				state.seq, state.hasShopping, state.err, before)
+		}
+	default:
+		t.Error("no request for changes followed the second listing page")
+	}
+	if link := p.b.Link(t, target); !bytes.Equal(link.RestoreEpochID, id) {
+		t.Errorf("epoch id of the link = %x, want %x: the pass did not run the restore handling", link.RestoreEpochID, id)
+	}
+	if got := readServerFileID(t, p, "Shopping list.md"); !bytes.Equal(got, shopping.FileID) {
+		t.Errorf("file id of Shopping list on the server = %x, want the old %x", got, shopping.FileID)
+	}
+	wantNote(t, p.b, target, "n204.md", "note 204")
 }

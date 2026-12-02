@@ -95,16 +95,24 @@ func (o *Stack) RollBack(t *testing.T, snapshot Snapshot) {
 // CreateRestoreEpoch makes the server sign and store a restore epoch, as the operator does after a restore, and returns its id.
 func (o *Stack) CreateRestoreEpoch(t *testing.T) []byte {
 	t.Helper()
-	out := o.run(t, "", "exec", "-T", "sync", "/numen-sync", "admin", "issue-restore-epoch")
-	found := ownEpochLine.FindSubmatch(out)
-	if found == nil {
-		t.Fatalf("issue-restore-epoch printed %q, want a line with the id of the epoch", out)
-	}
-	id, err := hex.DecodeString(string(found[1]))
+	id, err := o.TryCreateRestoreEpoch()
 	if err != nil {
 		t.Fatal(err)
 	}
 	return id
+}
+
+// TryCreateRestoreEpoch is CreateRestoreEpoch for a caller that is not the goroutine of the test, such as a hook of the proxy.
+func (o *Stack) TryCreateRestoreEpoch() ([]byte, error) {
+	out, err := o.runE("", "exec", "-T", "sync", "/numen-sync", "admin", "issue-restore-epoch")
+	if err != nil {
+		return nil, err
+	}
+	found := ownEpochLine.FindSubmatch(out)
+	if found == nil {
+		return nil, fmt.Errorf("issue-restore-epoch printed %q, want a line with the id of the epoch", out)
+	}
+	return hex.DecodeString(string(found[1]))
 }
 
 // DeleteAccountData removes the vaults, the catalogs and the usage of every account and keeps the accounts, their device chains and their subscriptions, as the
