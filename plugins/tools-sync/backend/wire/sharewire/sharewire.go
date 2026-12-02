@@ -9,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
@@ -34,8 +33,7 @@ func NewReceiveDeps(deps syncvault.Deps) receive.Deps {
 
 // Shares answers the methods of the settings view about the folders this account shares.
 type Shares struct {
-	host   ports.Host
-	read   *share.ReadShares
+	list   *share.ListOpenShares
 	get    *share.GetShare
 	remove *share.RemoveReader
 	stop   *share.StopShare
@@ -45,7 +43,7 @@ type Shares struct {
 func New(deps syncvault.Deps) *Shares {
 	sharing := NewShareDeps(deps)
 	return &Shares{
-		host: deps.Host, read: share.NewReadShares(sharing),
+		list:   share.NewListOpenShares(sharing, deps.Host),
 		get:    share.NewGetShare(sharing),
 		remove: share.NewRemoveReader(sharing), stop: share.NewStopShare(sharing),
 	}
@@ -109,23 +107,14 @@ func (s *ReceivedShares) ListReceived(ctx context.Context, _ api.ListReceivedReq
 
 // ListShares returns the open shares of every vault of this account.
 func (s *Shares) ListShares(ctx context.Context, _ api.ListSharesRequest) (api.ListSharesResponse, error) {
-	vaults, err := s.host.GetVaults(ctx)
+	open, err := s.list.Execute(ctx)
 	if err != nil {
 		return api.ListSharesResponse{}, err
 	}
-	shares := []api.SharedFolder{}
-	for _, vault := range vaults {
-		roots, err := s.read.Execute(ctx, vault.ID)
-		if err != nil {
-			return api.ListSharesResponse{}, err
-		}
-		for _, root := range roots {
-			if root.IsClosed {
-				continue
-			}
-			shares = append(shares, api.SharedFolder{
-				VaultID: string(vault.ID), Folder: root.Folder, State: api.ShareState(root.GetState()), Readers: getReaders(root.Readers),
-			})
+	shares := make([]api.SharedFolder, len(open))
+	for i, one := range open {
+		shares[i] = api.SharedFolder{
+			VaultID: string(one.VaultID), Folder: one.Root.Folder, State: api.ShareState(one.Root.GetState()), Readers: getReaders(one.Root.Readers),
 		}
 	}
 	return api.ListSharesResponse{Shares: shares}, nil
