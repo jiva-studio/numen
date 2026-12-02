@@ -1,12 +1,12 @@
 {
   "id": "md.numen.readers.pdf",
   "name": "PDF Reader",
-  "version": "2026.11.21",
+  "version": "2026.12.1",
   "protocol": 1,
   "description": "PDF document reader with highlights and passage links",
   "capabilities": [],
   "targets": ["desktop.editor"],
-  "activationEvents": ["onFilesChanged:application/pdf"],
+  "activationEvents": [{ "event": "onFilesChanged:application/pdf" }],
   "contributes": {
     "textKinds": [{ "kind": "page-text", "title": "Text layer" }],
     "tabKinds": [

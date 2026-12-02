@@ -129,7 +129,9 @@ func listManifestSections(m manifest.Manifest) []Contribution {
 		})},
 		{ContributionServices, mapItems(m.Services, newNameItem)},
 		{ContributionCapabilities, mapItems(m.Capabilities, newNameItem)},
-		{ContributionActivationEvents, mapItems(m.ActivationEvents, newNameItem)},
+		{ContributionActivationEvents, mapItems(m.ActivationEvents, func(one manifest.ActivationEvent) ContributionItem {
+			return ContributionItem{Text: one.Event, Detail: one.When}
+		})},
 	}
 }
 

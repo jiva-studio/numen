@@ -306,7 +306,7 @@ type Manifest struct {
 	Description      string
 	Capabilities     []string
 	Targets          []string
-	ActivationEvents []string
+	ActivationEvents []ActivationEvent
 	Permissions      []string
 	Dependencies     []DependencyRequirement
 	Backend          Backend
@@ -465,16 +465,6 @@ func (m Manifest) listCapabilityIssues() []error {
 	return issues
 }
 
-func (m Manifest) listActivationEventIssues() []error {
-	var issues []error
-	for _, e := range m.ActivationEvents {
-		if !isValidActivationEvent(e) {
-			issues = append(issues, fmt.Errorf("%w: %s", ErrInvalidActivationEvent, e))
-		}
-	}
-	return issues
-}
-
 func isValidActivationEvent(event string) bool {
 	if slices.Contains(ListPluginActivationEvents(), event) {
 		return true
@@ -501,21 +491,25 @@ func getFilesChangedMask(event string) (domain.FileType, bool) {
 func (m Manifest) IsTakingFileTypes(types []domain.FileType) bool {
 	isMasked := false
 	for _, declared := range m.ActivationEvents {
-		if declared == ActivationEventFilesChanged {
+		if declared.Event == ActivationEventFilesChanged {
 			return true
 		}
-		mask, hasMask := getFilesChangedMask(declared)
-		if hasMask && slices.ContainsFunc(types, func(file domain.FileType) bool {
-			if mask.Note != "" {
-				return mask.Note == file.Note
-			}
-			return mask.Content.IsMatch(file.Content)
-		}) {
+		mask, hasMask := getFilesChangedMask(declared.Event)
+		if hasMask && isMaskTakingFileTypes(mask, types) {
 			return true
 		}
 		isMasked = isMasked || hasMask
 	}
 	return !isMasked
+}
+
+func isMaskTakingFileTypes(mask domain.FileType, types []domain.FileType) bool {
+	return slices.ContainsFunc(types, func(file domain.FileType) bool {
+		if mask.Note != "" {
+			return mask.Note == file.Note
+		}
+		return mask.Content.IsMatch(file.Content)
+	})
 }
 
 // HasPermission reports whether this plugin requests the given permission.
@@ -547,7 +541,7 @@ func (m Manifest) HasService(service string) bool {
 // IsActivatedBy reports whether the plugin declares an activation event that matches event.
 func (m Manifest) IsActivatedBy(event string) bool {
 	for _, declared := range m.ActivationEvents {
-		if isMatchingActivationEvent(declared, event) {
+		if isMatchingActivationEvent(declared.Event, event) {
 			return true
 		}
 	}

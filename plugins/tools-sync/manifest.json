@@ -1,11 +1,11 @@
 {
   "id": "md.numen.tools.sync",
   "name": "Numen Sync",
-  "version": "2026.12.2",
+  "version": "2026.12.3",
   "protocol": 1,
   "description": "Synchronizes your vaults across devices",
   "targets": ["desktop.editor", "mobile.app"],
-  "activationEvents": ["onFilesChanged"],
+  "activationEvents": [{ "event": "onFilesChanged" }],
   "contributes": {
     "category": "tools",
     "commands": [

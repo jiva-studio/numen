@@ -66,7 +66,11 @@ const listCommands = (contributes: NonNullable<Manifest['contributes']>) => {
     if (!keys.has(command)) keys.set(command, getText(one.key))
   }
   return (contributes.commands ?? []).map((one) =>
-    createItem(getText(one.title) || getText(one.id), getText(one.id), keys.get(getText(one.id)) ?? ''),
+    createItem(
+      getText(one.title) || getText(one.id),
+      getText(one.id),
+      keys.get(getText(one.id)) ?? '',
+    ),
   )
 }
 
@@ -100,7 +104,10 @@ const fromText: ToItem = (one) => createItem(getText(one))
 /** The kinds of contributes, in the order a page lists them, each with how an entry becomes an item. */
 const CONTRIBUTION_KINDS: readonly (readonly [PluginContributionKind, ToItem])[] = [
   ['tabKinds', fromEntry((one) => createTitledItem(one.title, one.kind))],
-  ['readers', fromEntry((one) => createItem(getText(one.id), getList(one.contentTypes).join(', ')))],
+  [
+    'readers',
+    fromEntry((one) => createItem(getText(one.id), getList(one.contentTypes).join(', '))),
+  ],
   ['handlers', fromEntry((one) => createTitledItem(one.title, one.command))],
   ['triggers', fromEntry((one) => createItem(getText(one.event), getText(one.command)))],
   ['textKinds', fromEntry((one) => createTitledItem(one.title, one.kind))],
@@ -122,7 +129,7 @@ const MANIFEST_KINDS: readonly (readonly [PluginContributionKind, ToItem])[] = [
   ['dependencies', fromEntry((one) => createItem(getText(one.id), getText(one.kind)))],
   ['services', fromText],
   ['capabilities', fromText],
-  ['activationEvents', fromText],
+  ['activationEvents', fromEntry((one) => createItem(getText(one.event), getText(one.when)))],
 ]
 
 const listItems = (source: Entry, key: string, toItem: ToItem) => {

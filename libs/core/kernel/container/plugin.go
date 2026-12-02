@@ -27,6 +27,8 @@ type pluginEventEmitter interface {
 	// EmitFilesChanged emits the onFilesChanged event of the vault to the plugins that take a file of one of
 	// the types.
 	EmitFilesChanged(vaultID string, types []domain.FileType)
+	// SetWhenConfig gives the settings the conditions of activation events read as config.
+	SetWhenConfig(getConfig func() map[string]any)
 }
 
 // pluginRetrier starts a plugin once, as any use of it does.
