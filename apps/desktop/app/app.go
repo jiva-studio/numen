@@ -212,8 +212,7 @@ func makeApplication(
 	going *vaultFlush, windowVis visibility,
 ) *application.App {
 	return application.New(application.Options{
-		Name:   appName,
-		Logger: getWailsLogger(),
+		Name: appName,
 		Assets: application.AssetOptions{
 			Handler: opened.NewHandler(pages),
 		},
