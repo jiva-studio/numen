@@ -48,6 +48,7 @@ await test('a change to the window, the support code or the lock file selects ev
     '.github/actions/fetch-e2e-build/action.yml',
     '.github/scripts/hash-e2e-build.sh',
     '.github/scripts/run-e2e-build.sh',
+    '.github/scripts/apt-retry.sh',
   ]) {
     assert.equal(getScope(['plugins/notes/frontend/index.ts', file]), 'all')
   }
