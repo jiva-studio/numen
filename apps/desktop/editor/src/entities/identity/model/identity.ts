@@ -53,7 +53,7 @@ const waitForIdentity = async (
       if (failures >= RESTORE_READ_FAILURES) throw caughtError
     }
   }
-  throw new ReportedError(IDENTITY_WORDS.loadFailed)
+  throw new ReportedError(IDENTITY_WORDS.restoreWaiting)
 }
 
 const attempt = async <T>(call: () => Promise<T>): Promise<Result<T, string>> => {

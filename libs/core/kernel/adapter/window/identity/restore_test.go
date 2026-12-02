@@ -29,8 +29,8 @@ func TestStartRestore_AnswersWithoutAnErrorAndKeepsNoIdentityYet(t *testing.T) {
 	if answer.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || answer.GetDetail() != "" {
 		t.Errorf("answer = %v, want no error", answer)
 	}
-	if len(keys.keys) != 0 {
-		t.Errorf("the key store holds %v, want nothing while the restore is pending", keys.keys)
+	if _, hasIdentity := keys.keys["identity"]; hasIdentity || len(keys.keys) != 1 {
+		t.Errorf("the key store holds %d entries, identity among them: %v, want only the pending restore", len(keys.keys), hasIdentity)
 	}
 	got, err := h.GetIdentity(t.Context(), connect.NewRequest(&v1.GetIdentityRequest{}))
 	if err != nil || got.Msg.GetIdentity() != nil {

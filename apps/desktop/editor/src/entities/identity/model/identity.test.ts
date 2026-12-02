@@ -311,14 +311,14 @@ describe('the identity store restoring from words', () => {
     expect(store.identity.value).toBeUndefined()
   })
 
-  it('gives up with a text of the person after one minute without an identity', async () => {
+  it('stops waiting after one minute and says the sync server has not answered', async () => {
     vi.useFakeTimers()
     const { store } = createStore(createClient({ get: () => Promise.resolve(undefined) }))
 
     const pending = store.restore({ words: WORDS })
     await vi.advanceTimersByTimeAsync(61_000)
 
-    expect(await pending).toStrictEqual({ ok: false, error: IDENTITY_WORDS.loadFailed })
+    expect(await pending).toStrictEqual({ ok: false, error: IDENTITY_WORDS.restoreWaiting })
     expect(store.identity.value).toBeUndefined()
   })
 

@@ -1,27 +1,28 @@
 package identity
 
 import (
+	"context"
+	"encoding/base64"
 	"sync"
-	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
+const pendingRestoreKeyName = "pending-restore"
+
 type pendingRestore struct {
-	recovery  identitylib.RecoveryKey
-	device    identitylib.DeviceKey
-	mark      identitylib.Mark
-	startedAt time.Time
-	replaced  chan struct{}
-	refusal   error
+	recovery identitylib.RecoveryKey
+	device   identitylib.DeviceKey
+	mark     identitylib.Mark
+	refusal  error
 }
 
-// restoreHold changes the restore that waits for the account chain of a sync plugin: replace, isCurrent and expire take the
+// restoreHold changes the restore that waits for the account chain of a sync plugin: replace and discard take the
 // lock of the store themselves, and hold waits for the lock and returns the store with the function that gives it back.
 type restoreHold interface {
 	replace(next *pendingRestore)
-	isCurrent(restore *pendingRestore) bool
-	expire(restore *pendingRestore)
+	discard(ctx context.Context)
 	hold() (*pendingStore, func())
 }
 
@@ -32,44 +33,100 @@ type restoreReader interface {
 	readRefusal() error
 }
 
-// pendingStore keeps the one restore that waits for the account chain of a sync plugin. Its keys stay in memory.
+// pendingStore keeps the one restore that waits for the account chain of a sync plugin. The key store holds it too, so that a restart of
+// the app does not end it: the first read after the start of the app reads it back.
 type pendingStore struct {
 	mu      sync.Mutex
 	current *pendingRestore
+	keys    pluginport.KeyStore
+	loaded  bool
 	signal  *changeSignal
 }
 
 func newPendingStore(signal *changeSignal) *pendingStore { return &pendingStore{signal: signal} }
 
+func (s *pendingStore) attach(keys pluginport.KeyStore) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.keys == nil {
+		s.keys = keys
+	}
+}
+
 func (s *pendingStore) hold() (*pendingStore, func()) {
 	s.mu.Lock()
+	s.loadLocked()
 	return s, s.mu.Unlock
 }
+
+func (s *pendingStore) loadLocked() {
+	if s.keys == nil || s.loaded {
+		return
+	}
+	value, err := s.keys.GetKey(context.Background(), pendingRestoreKeyName)
+	if isNoKey(err) {
+		s.loaded = true
+		return
+	}
+	if err != nil {
+		return
+	}
+	s.loaded = true
+	if restore, ok := readPendingRestore(value); ok {
+		s.current = restore
+		s.signal.notify()
+		return
+	}
+	_ = s.keys.DeleteKey(context.Background(), pendingRestoreKeyName)
+}
+
+func readPendingRestore(value string) (*pendingRestore, bool) {
+	raw, err := base64.RawURLEncoding.DecodeString(value)
+	if err != nil {
+		return nil, false
+	}
+	pending, err := identitylib.ParsePendingRestore(raw)
+	if err != nil {
+		return nil, false
+	}
+	recovery, err := pending.Secret.DeriveRecoveryKey()
+	if err != nil {
+		return nil, false
+	}
+	return &pendingRestore{recovery: recovery, device: pending.Device, mark: pending.Mark}, true
+}
+
+func (s *pendingStore) forgetLocked(ctx context.Context) {
+	if s.keys != nil {
+		_ = s.keys.DeleteKey(ctx, pendingRestoreKeyName)
+	}
+}
+
+func (s *pendingStore) clearLocked() { s.current = nil }
 
 func (s *pendingStore) replace(next *pendingRestore) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.clearLocked()
+	s.loaded = true
 	s.current = next
 	s.signal.notify()
 }
 
-func (s *pendingStore) clearLocked() {
-	if s.current != nil {
-		close(s.current.replaced)
-		s.current = nil
-	}
-}
-
-func (s *pendingStore) isCurrent(restore *pendingRestore) bool {
+func (s *pendingStore) discard(ctx context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.current == restore && s.current.refusal == nil
+	s.loaded = true
+	s.forgetLocked(ctx)
+	if s.current != nil {
+		s.clearLocked()
+		s.signal.notify()
+	}
 }
 
 func (s *pendingStore) read() *pendingRestore {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.loadLocked()
 	if s.current == nil || s.current.refusal != nil {
 		return nil
 	}
@@ -79,6 +136,7 @@ func (s *pendingStore) read() *pendingRestore {
 func (s *pendingStore) readRefusal() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.loadLocked()
 	if s.current == nil {
 		return nil
 	}
@@ -92,13 +150,6 @@ func (s *pendingStore) refuseLocked(restore *pendingRestore, reason error) {
 	s.signal.notify()
 }
 
-func (s *pendingStore) expire(restore *pendingRestore) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.current == restore {
-		s.clearLocked()
-		restore.recovery = identitylib.RecoveryKey{}
-		restore.device = identitylib.DeviceKey{}
-		s.signal.notify()
-	}
+func encodePendingRestore(pending identitylib.PendingRestore) string {
+	return base64.RawURLEncoding.EncodeToString(pending.Bytes())
 }

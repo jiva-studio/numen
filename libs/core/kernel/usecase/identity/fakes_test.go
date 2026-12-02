@@ -10,6 +10,8 @@ import (
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
+const pendingRestoreName = "pending-restore"
+
 // fakeKeyStore is the key store of the machine kept in memory, with the answers of the real one:
 // a missing key is plugin.ErrNoKey.
 type fakeKeyStore struct {
@@ -47,7 +49,9 @@ func (s *fakeKeyStore) GetKey(_ context.Context, name string) (string, error) {
 func (s *fakeKeyStore) SetKey(_ context.Context, name, key string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.setCalled++
+	if name != pendingRestoreName {
+		s.setCalled++
+	}
 	if s.setFails != nil {
 		return s.setFails
 	}
@@ -70,7 +74,16 @@ func (s *fakeKeyStore) snapshot() map[string]string {
 	defer s.mu.Unlock()
 	out := make(map[string]string, len(s.keys))
 	maps.Copy(out, s.keys)
+	delete(out, pendingRestoreName)
 	return out
+}
+
+// getPendingRestore returns what the key store keeps of the restore that waits for the server, which snapshot leaves out.
+func (s *fakeKeyStore) getPendingRestore() (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	value, ok := s.keys[pendingRestoreName]
+	return value, ok
 }
 
 type fakeNames struct{ name string }

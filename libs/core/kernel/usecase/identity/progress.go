@@ -4,6 +4,7 @@ package identity
 // sync plugin, and the link and the revoke that wait for the other device and the server. The use cases of the
 // windows and of the plugins of one installation share one.
 type Progress struct {
+	store    *pendingStore
 	restores restoreHold
 	pending  restoreReader
 	links    linkHold
@@ -16,7 +17,7 @@ type Progress struct {
 func NewProgress() *Progress {
 	signal := &changeSignal{}
 	store := newPendingStore(signal)
-	return &Progress{restores: store, pending: store, links: newLinkStore(signal), gate: NewCreateGate(), created: &generatedWords{}, changes: signal}
+	return &Progress{store: store, restores: store, pending: store, links: newLinkStore(signal), gate: NewCreateGate(), created: &generatedWords{}, changes: signal}
 }
 
 // GetCreateGate returns the gate that serializes the check for an absent identity and the write of one over every use case of this progress.
