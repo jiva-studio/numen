@@ -18,7 +18,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/security"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/storage"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -45,6 +44,12 @@ type stdinKey struct {
 	pid      int
 }
 
+// Clock is the time source of the processes: the time now and a signal after a delay.
+type Clock interface {
+	Now() time.Time
+	StartTimer(d time.Duration) <-chan time.Time
+}
+
 // processTable is what a start of a process reads and writes of the supervisors.
 type processTable interface {
 	Clients() *transport.Clients
@@ -64,7 +69,7 @@ type Processes struct {
 	Output OutputLog
 
 	sups     processTable
-	clock    machineport.Clock
+	clock    Clock
 	report   func(error)
 	services launchServices
 	storage  *storage.Storage
@@ -81,7 +86,7 @@ type Processes struct {
 }
 
 // NewProcesses returns the starter of the processes the supervisors track.
-func NewProcesses(sups processTable, clock machineport.Clock, report func(error), services launchServices, files *storage.Storage, getNice func() int) *Processes {
+func NewProcesses(sups processTable, clock Clock, report func(error), services launchServices, files *storage.Storage, getNice func() int) *Processes {
 	return &Processes{
 		sups: sups, clock: clock, report: report, services: services, storage: files,
 		starter: process.NewStarter(), getNice: getNice,
@@ -224,9 +229,11 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 		return CreateNoEndpoint(), errors.New("empty auth token")
 	}
 	launcher := p.getLauncher()
+	var tail *stderrTail
 	if launcher == nil {
+		tail = newStderrTail(stderrTailLines, p.clock.StartTimer)
 		launcher = func(ctx context.Context, _ manifest.DiscoveredPlugin, port int, token string) (*os.Process, io.ReadCloser, error) {
-			return p.launchDefault(ctx, launch, port, token)
+			return p.launchDefault(ctx, launch, port, token, tail)
 		}
 	}
 
@@ -241,11 +248,11 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 	}
 	if err != nil {
 		p.cleanupAbortedProcess(proc, stdout, plug.Manifest.ID)
-		return CreateNoEndpoint(), fmt.Errorf("handshake plugin %s: %w", plug.Manifest.ID, err)
+		return CreateNoEndpoint(), addStderrLines(fmt.Errorf("handshake plugin %s: %w", plug.Manifest.ID, err), tail.getLines(stderrDrainWait))
 	}
 
 	go func() {
-		forwardOutput(stdout, p.Output.get(), plug.Manifest.ID, domainlogs.LevelInfo)
+		forwardOutput(stdout, p.Output.get(), plug.Manifest.ID, domainlogs.LevelInfo, nil)
 		closeResource(p.report, "stdout of plugin "+plug.Manifest.ID, stdout)
 	}()
 
@@ -254,7 +261,7 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 	if err := transport.CheckPluginProtocol(ctx, p.sups.Clients().Get(endpoint), plug.Manifest, endpoint); err != nil {
 		p.sups.Clients().Remove(token)
 		p.cleanupAbortedProcess(proc, stdout, plug.Manifest.ID)
-		return CreateNoEndpoint(), err
+		return CreateNoEndpoint(), addStderrLines(err, tail.getLines(stderrDrainWait))
 	}
 
 	err = p.sups.AttachProcess(ctx, ProcessAttachment{
@@ -265,7 +272,7 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 	})
 	if err != nil {
 		p.cleanupAbortedProcess(proc, stdout, plug.Manifest.ID)
-		return CreateNoEndpoint(), err
+		return CreateNoEndpoint(), addStderrLines(err, tail.getLines(stderrDrainWait))
 	}
 	return endpoint, nil
 }
@@ -287,7 +294,7 @@ func resolvePluginBinary(plug manifest.DiscoveredPlugin) (string, error) {
 	return binPath, nil
 }
 
-func (p *Processes) launchDefault(ctx context.Context, launch Launch, port int, token string) (*os.Process, io.ReadCloser, error) {
+func (p *Processes) launchDefault(ctx context.Context, launch Launch, port int, token string, tail *stderrTail) (*os.Process, io.ReadCloser, error) {
 	plug := launch.Plugin
 	binPath, err := resolvePluginBinary(plug)
 	if err != nil {
@@ -339,7 +346,7 @@ func (p *Processes) launchDefault(ctx context.Context, launch Launch, port int, 
 		return nil, nil, errors.Join(fmt.Errorf("apply process limits: %w", err), stdin.Close(), stdout.Close())
 	}
 
-	go forwardOutput(stderr, p.Output.get(), plug.Manifest.ID, domainlogs.LevelWarning)
+	go forwardOutput(stderr, p.Output.get(), plug.Manifest.ID, domainlogs.LevelWarning, tail)
 	p.HoldStdin(plug.Manifest.ID, cmd.Process.Pid, stdin)
 	return cmd.Process, stdout, nil
 }

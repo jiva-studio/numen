@@ -37,7 +37,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	machineport "github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -45,7 +44,7 @@ func getTestHolder() plugindomain.Holder {
 	return plugindomain.Holder{Who: plugindomain.WhoWindow, Why: "open view"}
 }
 
-func newDiscoveredHostAt(t *testing.T, clock machineport.Clock, root string) *pluginhost.Host {
+func newDiscoveredHostAt(t *testing.T, clock supervision.Clock, root string) *pluginhost.Host {
 	t.Helper()
 	host := pluginhost.New(clock, "desktop.editor", root)
 	if err := host.Management.Discovery.Discover(); err != nil {
