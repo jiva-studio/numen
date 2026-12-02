@@ -19,6 +19,8 @@ const CHANGE_BYTES = 100
 const BREAK_AFTER_BYTES = 20 * 1024 * 1024
 
 export class SyncedFilesDriver {
+  private readonly changedVersions = new Map<string, Buffer>()
+
   constructor(
     private readonly computers: ComputerDriver,
     private readonly sync: SyncDriver,
@@ -50,7 +52,9 @@ export class SyncedFilesDriver {
     const { world, vault: name } = this.computers.getPlace(computer, vault)
     const content = world.readBytes(name, filePath)
     if (content === undefined) throw new Error(`the vault "${name}" has no file "${filePath}" to change`)
-    world.writeBytes(name, filePath, appendToFixture(content, CHANGE_BYTES))
+    const changed = appendToFixture(content, CHANGE_BYTES, computer)
+    this.changedVersions.set(`${computer}:${filePath}`, changed)
+    world.writeBytes(name, filePath, changed)
   }
 
   /** Moves a file or a folder as the person does in the application, so a note that moves has its links repaired. */
@@ -80,6 +84,26 @@ export class SyncedFilesDriver {
 
   async expectSameFileAsSecond(vault: string, filePath: string): Promise<void> {
     await this.expectSameBytes(this.computers.getPlace('first', vault), this.computers.getPlace('second', undefined), filePath)
+  }
+
+  async expectConflictCopyOfFile(holder: Holder, filePath: string, vault: string | undefined): Promise<void> {
+    const { world, vault: name } = this.computers.getPlace(holder.computer, holder.vault ?? vault)
+    const changed = this.changedVersions.get(`${holder.computer}:${filePath}`)
+    if (changed === undefined) throw new Error(`the file "${filePath}" was not changed on the ${holder.computer} computer`)
+    const folder = path.posix.dirname(filePath)
+    const extension = path.posix.extname(filePath)
+    const stem = path.posix.basename(filePath, extension)
+    const isCopy = (fileName: string): boolean => fileName.startsWith(`${stem} (conflict `) && fileName.endsWith(`)${extension}`)
+    await expect
+      .poll(
+        () =>
+          world
+            .listFileNames(name, folder)
+            .filter(isCopy)
+            .some((one) => world.readBytes(name, path.posix.join(folder, one))?.equals(changed) === true),
+        { timeout: ARRIVAL_LIMIT_MS },
+      )
+      .toBe(true)
   }
 
   async expectFileInCloud(computer: ComputerName, filePath: string, vault: string): Promise<void> {

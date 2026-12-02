@@ -20,6 +20,7 @@ import EmptyBlock from './EmptyBlock.vue'
 import DeleteCloudDataDialog from './DeleteCloudDataDialog.vue'
 import PlanPicker from './PlanPicker.vue'
 import SwitchPlanDialog from './SwitchPlanDialog.vue'
+import UnlinkKeyDialog from './UnlinkKeyDialog.vue'
 import type { SubscriptionCardProps } from './SubscriptionCard.types'
 import './settings.css'
 
@@ -48,6 +49,7 @@ const canChangeAccount = computed(
 )
 const isConfirmingDelete = ref(false)
 const isChoosingChange = ref(false)
+const isConfirmingUnlink = ref(false)
 
 /** The plan chosen in "Change plan" that waits for the person to confirm the switch. */
 const pendingOffer = ref<PlanOffer | undefined>(undefined)
@@ -93,7 +95,8 @@ function onLinkKey(): void {
   submitKey().catch(onFailure)
 }
 
-function onUnlink(): void {
+function onConfirmUnlink(): void {
+  isConfirmingUnlink.value = false
   unlink().catch(onFailure)
 }
 
@@ -163,7 +166,7 @@ function onFailure(failure: unknown): void {
           :is-exporting="accountData?.state.isExporting.value === true"
           @change-plan="isChoosingChange = true"
           @manage="onManage"
-          @unlink="onUnlink"
+          @unlink="isConfirmingUnlink = true"
           @open-legal="onOpenLegal"
           @export="onExport"
           @delete="onAskDelete"
@@ -279,6 +282,11 @@ function onFailure(failure: unknown): void {
       :role="billing.role"
       @confirm="onConfirmDelete"
       @cancel="onCancelDelete"
+    />
+    <UnlinkKeyDialog
+      v-if="isConfirmingUnlink"
+      @confirm="onConfirmUnlink"
+      @cancel="isConfirmingUnlink = false"
     />
     <ChangePlanDialog
       v-if="isChoosingChange && canChange"

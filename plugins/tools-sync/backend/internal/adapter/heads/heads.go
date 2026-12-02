@@ -35,7 +35,7 @@ type Heads struct{ deps Deps }
 // New returns the adapter over the dependencies.
 func New(deps Deps) *Heads { return &Heads{deps: deps} }
 
-// ListHeads reads every page from the first revision, checks each revision like a pull and returns the live ones. A
+// ListHeads reads every page from the first revision, checks each page and each revision like a pull and returns the live ones. A
 // revision that does not verify is left out.
 func (h *Heads) ListHeads(ctx context.Context, remoteID string) ([]ports.Head, error) {
 	vaultID, err := hex.DecodeString(remoteID)
@@ -51,12 +51,15 @@ func (h *Heads) ListHeads(ctx context.Context, remoteID string) ([]ports.Head, e
 		return nil, err
 	}
 	var listed []ports.Head
-	for since := uint64(0); ; {
+	for pages, since := 1, uint64(0); ; pages++ {
 		page, err := h.deps.Revisions.GetPage(ctx, vaultID, since, 0)
 		if err != nil {
 			return nil, err
 		}
 		listed = h.appendHeads(listed, page.Changes, vaultID, keys, authors)
+		if err := h.deps.RevisionFormat.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
+			return nil, err
+		}
 		if !page.HasMore {
 			return listed, nil
 		}

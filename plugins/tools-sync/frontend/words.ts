@@ -16,6 +16,7 @@ export const WORDS = {
   haveKey: 'I have a key',
   keyPlaceholder: 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',
   unlinkKey: 'Unlink key',
+  unlinkKeyQuestion: 'Unlink the key?',
   paidByBuyer: 'Paid by the buyer of the key',
   deleteMemberKey:
     'Your key is released and can be linked to another identity. The buyer’s subscription continues.',
@@ -146,6 +147,7 @@ export const WORDS = {
   keepCloudCopy: 'Keep the cloud copy',
   deleteCloudCopy: 'Delete the cloud copy',
   deleteCloudItem: 'Delete cloud copy',
+  syncToDevice: 'Sync to this device',
   deleteCloudQuestion: (name: string): string =>
     `Delete the cloud copy of ${name}? It cannot be restored.`,
   deleteCloudConfirm: 'Delete',
@@ -157,6 +159,7 @@ export const WORDS = {
   leaveTitle: 'Leave folder',
   leaveText: 'You stop receiving changes. Files stay on this device.',
   removeFiles: 'Remove the files',
+  removeFilesQuestion: (name: string): string => `Remove the files of ${name}?`,
   keepFiles: 'Keep the files',
   syncVault: 'Sync this vault',
   syncVaultTitle: (name: string): string => `Sync ${name}`,

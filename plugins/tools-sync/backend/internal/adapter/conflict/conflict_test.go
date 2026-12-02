@@ -1,12 +1,9 @@
 package conflict_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"log/slog"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -30,18 +27,16 @@ const (
 type setup struct {
 	root *hosttest.Vault
 	host ports.Host
-	logs *bytes.Buffer
 	res  *conflict.Resolver
 }
 
 func newSetup(t *testing.T) *setup {
 	t.Helper()
 	root := hosttest.New(string(vaultID))
-	logs := &bytes.Buffer{}
 	h := synctest.Host{Root: root}
 	return &setup{
-		root: root, host: h, logs: logs,
-		res: conflict.New(conflict.Deps{Host: h, Log: slog.New(slog.NewTextHandler(logs, nil))}),
+		root: root, host: h,
+		res: conflict.New(conflict.Deps{Host: h}),
 	}
 }
 
@@ -202,24 +197,79 @@ func TestResolve_ReusesACopyOfTheSameTextAfterACrash(t *testing.T) {
 	}
 }
 
-func TestResolve_WritesTheHeadOverAnotherKindOfFileAndMakesNoCopy(t *testing.T) {
+func getOtherFiles() []struct{ path, copy, copy2 string } {
+	return []struct{ path, copy, copy2 string }{
+		{"Docs/todo.txt", "Docs/todo (conflict 2026-11-23).txt", "Docs/todo (conflict 2026-11-23 2).txt"},
+		{"Data/table.json", "Data/table (conflict 2026-11-23).json", "Data/table (conflict 2026-11-23 2).json"},
+		{pdf, "Papers/Report (conflict 2026-11-23).pdf", "Papers/Report (conflict 2026-11-23 2).pdf"},
+		{"Images/logo.png", "Images/logo (conflict 2026-11-23).png", "Images/logo (conflict 2026-11-23 2).png"},
+	}
+}
+
+func TestResolve_WritesTheHeadOverAFileThatIsNotANoteAndKeepsTheLocalBytesInACopy(t *testing.T) {
+	for _, file := range getOtherFiles() {
+		t.Run(file.path, func(t *testing.T) {
+			s := newSetup(t)
+			s.root.WriteFile(file.path, "edited here \x89\x00\xff")
+
+			outcome, err := s.res.Resolve(t.Context(), s.input(t, file.path, "edited there", new(int)))
+
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := s.text(file.path); got != "edited there" {
+				t.Errorf("file = %q, want the head", got)
+			}
+			if got, ok := s.text(file.copy); !ok || got != "edited here \x89\x00\xff" {
+				t.Errorf("copy = %q (there: %v), want the local bytes", got, ok)
+			}
+			if outcome.Copy != file.copy || !slices.Equal(outcome.Applied, []string{file.path, file.copy}) {
+				t.Errorf("outcome = %+v, want the copy and the paths of both files written", outcome)
+			}
+		})
+	}
+}
+
+func TestResolve_NumbersTheCopyOfAFileThatIsNotANoteOnASecondConflictTheSameDay(t *testing.T) {
+	for _, file := range getOtherFiles() {
+		t.Run(file.path, func(t *testing.T) {
+			s := newSetup(t)
+			s.root.WriteFile(file.path, "first local")
+			if _, err := s.res.Resolve(t.Context(), s.input(t, file.path, "first head", new(int))); err != nil {
+				t.Fatal(err)
+			}
+			s.root.WriteFile(file.path, "second local")
+
+			outcome, err := s.res.Resolve(t.Context(), s.input(t, file.path, "second head", new(int)))
+
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := s.text(file.copy); got != "first local" {
+				t.Errorf("first copy = %q, want first local untouched", got)
+			}
+			if got, _ := s.text(file.copy2); got != "second local" || outcome.Copy != file.copy2 {
+				t.Errorf("second copy = %q at %q, want second local at %q", got, outcome.Copy, file.copy2)
+			}
+		})
+	}
+}
+
+func TestResolve_ReusesTheCopyOfAFileWithTheSameBytes(t *testing.T) {
 	s := newSetup(t)
 	s.root.WriteFile(pdf, "edited here")
-	in := s.input(t, pdf, "edited there", new(int))
+	s.root.WriteFile("Papers/Report (conflict 2026-11-23).pdf", "edited here")
 
-	outcome, err := s.res.Resolve(t.Context(), in)
+	outcome, err := s.res.Resolve(t.Context(), s.input(t, pdf, "edited there", new(int)))
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := s.text(pdf); got != "edited there" {
-		t.Errorf("file = %q, want the head", got)
+	if _, ok := s.text("Papers/Report (conflict 2026-11-23 2).pdf"); ok {
+		t.Error("a second copy of the same bytes was made")
 	}
-	if outcome.Copy != "" || !slices.Equal(outcome.Applied, []string{pdf}) {
-		t.Errorf("outcome = %+v, want only the file written and no copy", outcome)
-	}
-	if _, ok := s.text("Papers/Report (conflict 2026-11-23).md"); ok {
-		t.Error("a copy of a file that is not a note was made")
+	if got, _ := s.text(pdf); got != "edited there" || outcome.Copy != "Papers/Report (conflict 2026-11-23).pdf" {
+		t.Errorf("file = %q with the copy %q, want the head and the copy that exists", got, outcome.Copy)
 	}
 }
 
@@ -239,21 +289,6 @@ func TestResolve_ReplacesAFileWithTheBaselineOfTheLocalStat(t *testing.T) {
 
 	if baseline != in.Local.Stat {
 		t.Errorf("baseline = %+v, want the stat of the local file %+v", baseline, in.Local.Stat)
-	}
-}
-
-func TestResolve_LogsOneLineWithThePathAndBothHashesForAFileThatIsNotANote(t *testing.T) {
-	s := newSetup(t)
-	s.root.WriteFile(pdf, "edited here")
-	in := s.input(t, pdf, "edited there", new(int))
-
-	if _, err := s.res.Resolve(t.Context(), in); err != nil {
-		t.Fatal(err)
-	}
-
-	lines := strings.Split(strings.TrimSpace(s.logs.String()), "\n")
-	if len(lines) != 1 || !strings.Contains(lines[0], pdf) || !strings.Contains(lines[0], in.Local.Hash) || !strings.Contains(lines[0], in.Head.Hash) {
-		t.Errorf("log = %q, want one line with the path, the local hash and the head hash", lines)
 	}
 }
 

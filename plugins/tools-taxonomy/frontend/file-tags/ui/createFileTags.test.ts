@@ -96,4 +96,14 @@ describe('the tag dots view of a file tree row', () => {
     expect(feed.getTagMap).toHaveBeenCalledTimes(1)
     map.stop()
   })
+
+  it('declares its component name and reads tags during setup and render', () => {
+    const getTags = vi.fn(() => ['Port'])
+    const view = createFileTags({ getTags })
+
+    expect(view.name).toBe('FileTagsView')
+    mount(view, { props: { path: 'notes/Quay.md' } })
+    expect(getTags).toHaveBeenCalledTimes(2)
+    expect(getTags).toHaveBeenCalledWith('notes/Quay.md')
+  })
 })

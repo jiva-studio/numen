@@ -3,15 +3,16 @@
  * The card "Synced vaults" of the plugin's settings: the vaults of this device that sync, each with a calm
  * status in words. It only reads: a vault gets in the list from the file tree.
  */
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Cloud, TriangleAlert } from '@lucide/vue'
 import { Button, getCurrentDate, IslandCard, type MenuItem } from '@numen/ui'
 import type { VaultsClient } from '../api/vaults'
-import { getErrorMessage, useVaults } from '../model/vaults'
+import { getErrorMessage, useVaults, type VaultRow as CloudRow } from '../model/vaults'
 import { WORDS as words } from '../words'
 import DeleteCloudCopyDialog from './DeleteCloudCopyDialog.vue'
 import EndSyncDialog from './EndSyncDialog.vue'
 import EmptyBlock from './EmptyBlock.vue'
+import RemoveFilesDialog from './RemoveFilesDialog.vue'
 import RowMenu from './RowMenu.vue'
 import VaultRow from './VaultRow.vue'
 import VaultRowSkeleton from './VaultRowSkeleton.vue'
@@ -21,6 +22,7 @@ import './settings.css'
 const props = defineProps<{
   client?: VaultsClient
   now?: () => Date
+  getVault?: (remoteId: string) => void
 }>()
 
 /* --------------------------------- State ---------------------------------- */
@@ -41,9 +43,11 @@ const {
   confirmDelete,
 } = model.actions
 const STOP_ITEMS: readonly MenuItem[] = [{ id: 'stop', text: words.stopSyncing, group: 'danger' }]
-const DELETE_ITEMS: readonly MenuItem[] = [
-  { id: 'delete', text: words.deleteCloudItem, group: 'danger' },
-]
+const DELETE_ITEM: MenuItem = { id: 'delete', text: words.deleteCloudItem, group: 'danger' }
+const SYNC_ITEM: MenuItem = { id: 'sync', text: words.syncToDevice }
+const CLOUD_ITEMS: readonly MenuItem[] =
+  props.getVault === undefined ? [DELETE_ITEM] : [SYNC_ITEM, DELETE_ITEM]
+const pendingRemoval = ref<{ id: string; name: string } | null>(null)
 const hasProblem = computed(() => error.value !== '' && status.value !== 'error')
 
 /* --------------------------------- Hooks ---------------------------------- */
@@ -60,6 +64,25 @@ onUnmounted(() => {
 /* -------------------------------- Handlers -------------------------------- */
 function onResolve(vaultId: string, choice: 'remove' | 'keep'): void {
   resolveDeletions(vaultId, choice).catch(report)
+}
+
+function onAskRemove(id: string, name: string): void {
+  pendingRemoval.value = { id, name }
+}
+
+function onCancelRemove(): void {
+  pendingRemoval.value = null
+}
+
+function onConfirmRemove(): void {
+  const removal = pendingRemoval.value
+  pendingRemoval.value = null
+  if (removal !== null) onResolve(removal.id, 'remove')
+}
+
+function onChooseCloud(row: CloudRow, itemId: string): void {
+  if (itemId === 'sync') props.getVault?.(row.remoteId)
+  else askDelete(row)
 }
 
 function onConfirmStop(deleteCloudCopy: boolean): void {
@@ -119,7 +142,7 @@ function report(failure: unknown): void {
         >
           <template #actions>
             <template v-if="row.canResolve">
-              <Button variant="outline" size="small" @click="onResolve(row.id, 'remove')">
+              <Button variant="outline" size="small" @click="onAskRemove(row.id, row.name)">
                 {{ words.removeFiles }}
               </Button>
               <Button variant="ghost" size="small" @click="onResolve(row.id, 'keep')">
@@ -135,8 +158,8 @@ function report(failure: unknown): void {
             <RowMenu
               v-else
               :label="words.rowActions(row.name)"
-              :items="DELETE_ITEMS"
-              @choose="askDelete(row)"
+              :items="CLOUD_ITEMS"
+              @choose="onChooseCloud(row, $event)"
             />
           </template>
         </VaultRow>
@@ -148,6 +171,12 @@ function report(failure: unknown): void {
       :name="pendingStop.name"
       @confirm="onConfirmStop"
       @cancel="cancelStop"
+    />
+    <RemoveFilesDialog
+      v-if="pendingRemoval !== null"
+      :name="pendingRemoval.name"
+      @confirm="onConfirmRemove"
+      @cancel="onCancelRemove"
     />
     <DeleteCloudCopyDialog
       v-if="pendingDelete !== null"

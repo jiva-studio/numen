@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
@@ -122,4 +123,11 @@ func (r *run) reportUnsaved(ctx context.Context) error {
 		detail = strings.ToValidUTF8(detail[:health.MaxDetailLength], "")
 	}
 	return r.deps.Health.Report(ctx, health.Item{Key: key, Severity: health.Warning, Text: GetUnsavedText(len(r.unsaved)), Detail: detail, Action: nil})
+}
+
+func refuseNotANote(path string, err error) error {
+	if errors.Is(err, host.ErrNotANote) {
+		return &fileError{path: path, cause: err}
+	}
+	return err
 }

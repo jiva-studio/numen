@@ -136,3 +136,74 @@ func TestCompleteHandlesTimeoutAndRunErrors(t *testing.T) {
 		t.Errorf("Complete = (%v, %v), want (\"done\", nil)", res, err)
 	}
 }
+
+type missingProgram struct{}
+
+func (missingProgram) FindProgram() string      { return "" }
+func (missingProgram) GetEnvironment() []string { return nil }
+func (missingProgram) Answer(context.Context, connection.Call, string, string) (string, error) {
+	return "", nil
+}
+
+type stubModels struct{ items []model.Model }
+
+func (m stubModels) List(context.Context, string, []string, []string) []model.Model { return m.items }
+
+func TestCompleteValidationAndModelListing(t *testing.T) {
+	values := new(settings.Settings)
+	models := stubModels{items: []model.Model{
+		{Value: "m1", DisplayName: "", SupportsEffort: false},
+		{Value: "m2", DisplayName: "Model Two", SupportsEffort: true, EffortLevels: []string{"low", "high"}},
+	}}
+
+	// Invalid request: empty messages and unknown role.
+	subj, err := New(Dependencies{Settings: values, Answerer: slowProgram{}, Models: models})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := subj.Complete(t.Context(), connection.Call{}, &llm.CompleteRequest{}); !connection.IsStop(err) {
+		t.Errorf("empty messages err = %v, want stop", err)
+	}
+	if _, _, err := splitMessages([]*llm.Message{{Role: "system", Text: "sys"}}); !errors.Is(err, errNoQuestion) {
+		t.Errorf("system-only err = %v, want errNoQuestion", err)
+	}
+	if _, _, err := splitMessages([]*llm.Message{{Role: "tool", Text: "x"}}); err == nil {
+		t.Error("expected error for unknown role")
+	}
+
+	// Timeout returns TryNext with zero wait.
+	values.Apply(map[string]string{"requestTimeout": "1e-4"})
+	if _, err := subj.Complete(t.Context(), connection.Call{}, &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hi"}}}); err == nil {
+		t.Fatal("expected timeout error")
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {
+		t.Errorf("timeout err = %v (tryNext=%v wait=%v), want try-next wait 0", err, isTryNext, wait)
+	}
+
+	// ListModels falls back to Value when DisplayName is empty.
+	listed, err := subj.ListModels(t.Context(), connection.Call{}, connection.OptionsQuery{})
+	if err != nil || len(listed.Options) != 2 || listed.Options[0].Title != "m1" || listed.Options[1].Title != "Model Two" {
+		t.Errorf("ListModels = (%+v, %v)", listed, err)
+	}
+
+	// ListReasoningLevels skips non-matching first model and returns levels of second.
+	levels, err := subj.ListReasoningLevels(t.Context(), connection.Call{Options: map[string]string{llm.OptionModel: "m2"}})
+	if err != nil || len(levels) != 2 || levels[0].Value != "low" || levels[1].Value != "high" {
+		t.Errorf("ListReasoningLevels(m2) = (%+v, %v)", levels, err)
+	}
+
+	// Missing program returns TryNext with zero wait for Complete and ListReasoningLevels.
+	missing, err := New(Dependencies{Settings: values, Answerer: missingProgram{}, Models: models})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := missing.Complete(t.Context(), connection.Call{}, &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hi"}}}); err == nil {
+		t.Fatal("expected error for missing program")
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {
+		t.Errorf("missing Complete = (tryNext=%v wait=%v)", isTryNext, wait)
+	}
+	if _, err := missing.ListReasoningLevels(t.Context(), connection.Call{Options: map[string]string{llm.OptionModel: "m2"}}); err == nil {
+		t.Fatal("expected error for missing program in ListReasoningLevels")
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {
+		t.Errorf("missing ListReasoningLevels = (tryNext=%v wait=%v)", isTryNext, wait)
+	}
+}

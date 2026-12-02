@@ -28,6 +28,7 @@ func TestApplyTogglesTags(t *testing.T) {
 		"a nested tag is compared whole":                    {current: []string{"Projects/Web"}, toggles: []string{"projects/web"}, want: nil},
 		"a parent of a nested tag is another tag":           {current: []string{"Projects/Web"}, toggles: []string{"Projects"}, want: []string{"Projects/Web", "Projects"}},
 		"a toggle that cleans to nothing is ignored":        {current: []string{"Port"}, toggles: []string{"#", "  ", "/"}, want: []string{"Port"}},
+		"empty toggle before valid toggle is skipped":       {current: []string{"Port"}, toggles: []string{"#", "Wharf"}, want: []string{"Port", "Wharf"}},
 		"a tag keeps the spelling the note has":             {current: []string{"PORT", "Sea"}, toggles: []string{"Wharf"}, want: []string{"PORT", "Sea", "Wharf"}},
 		"a new tag is spelled as it is cleaned":             {current: nil, toggles: []string{" #Wharf / Quay "}, want: []string{"Wharf/Quay"}},
 	} {

@@ -114,4 +114,36 @@ describe('the refresh relay', () => {
 
     expect(getRefreshed()).toBe(0)
   })
+
+  it('debounces rename-only events instead of triggering an immediate full refresh', () => {
+    const { fake, clock, relay } = setup()
+
+    relay.push({ renamed: [{ from: 'a.md', to: 'b.md' }] })
+
+    expect(fake.calls.refreshIndex).toEqual([])
+    expect(clock.waits).toHaveLength(1)
+    clock.fire()
+    expect(fake.calls.refreshIndex).toEqual([
+      { paths: [], renamed: [{ from: 'a.md', to: 'b.md' }] },
+    ])
+  })
+
+  it('does not clear a timer when disposed with no pending wait', () => {
+    const fake = createFakeApi()
+    const cleared: number[] = []
+    const relay = createRefreshRelay(
+      fake.api,
+      {
+        set: () => 1,
+        clear: (id) => {
+          cleared.push(id)
+        },
+      },
+      () => undefined,
+    )
+
+    relay.dispose()
+
+    expect(cleared).toEqual([])
+  })
 })

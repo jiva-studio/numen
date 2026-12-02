@@ -132,6 +132,12 @@ export class SyncVaultsDriver {
   async choose(action: string): Promise<void> {
     const panel = await this.show()
     await panel.getByRole('button', { name: action, exact: true }).click()
+    if (action === 'Remove the files') {
+      await this.scenario.page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: action, exact: true })
+        .click()
+    }
   }
 
   async open(): Promise<void> {

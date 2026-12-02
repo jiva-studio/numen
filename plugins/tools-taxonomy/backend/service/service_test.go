@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -124,5 +125,39 @@ func TestAnEventOfAnotherKindReadsNothing(t *testing.T) {
 	p.deliver(t, hosttest.GetIndexChangedEvent("garden"))
 	if _, err := p.vault.Store().With("garden").Read(t.Context(), tagcache.FileName); err == nil {
 		t.Error("an onIndexChanged event read the tags")
+	}
+}
+
+func TestTagListErrors(t *testing.T) {
+	p := newPlugin(t, map[string]string{"a.md": "---\ntags: [river]\n---\n"})
+
+	res, err := p.app.Tools().InvokeTool(t.Context(), tools.Call{Name: "tag_list", Arguments: []byte(`{}`), VaultID: ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.GetResult().GetIsError() || !strings.Contains(res.GetResult().GetText(), "the call names no vault") {
+		t.Fatalf("empty vault result = %+v, want error naming no vault", res.GetResult())
+	}
+
+	v := hosttest.New("garden")
+	v.WriteFile("a.md", "---\ntags: [river]\n---\n")
+	isFailing := &atomic.Bool{}
+	isFailing.Store(true)
+	app, err := service.NewApp(func(id domain.VaultID) tagcache.Vault {
+		return tagcache.Vault{
+			Frontmatter: failingFrontmatter{Frontmatter: v.With(id), isFailing: isFailing},
+			Feed:        v.With(id),
+			Store:       v.Store().With(id),
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err = app.Tools().InvokeTool(t.Context(), tools.Call{Name: "tag_list", Arguments: []byte(`{}`), VaultID: "garden"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.GetResult().GetIsError() {
+		t.Fatalf("failing frontmatter result = %+v, want error", res.GetResult())
 	}
 }

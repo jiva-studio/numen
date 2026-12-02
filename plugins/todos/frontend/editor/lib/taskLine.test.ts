@@ -37,11 +37,17 @@ describe('readTaskLine', () => {
   })
 
   it('takes a priority in brackets only first, and leaves a lone prefix alone', () => {
-    expect(kinds('- [ ] call (A) due: + @')).toEqual([])
+    expect(kinds('- [ ] call (A) due: + @ #')).toEqual([])
   })
 
-  it('leaves the fields written in a code span alone', () => {
+  it('leaves the fields written in a code span alone, including double-backtick spans', () => {
     expect(kinds('- [ ] run `due:2026-11-20 @x` now')).toEqual([])
+    expect(kinds('- [ ] run `` ` +home `` now')).toEqual([])
+  })
+
+  it('rejects a closing bracket inside the checkbox and whitespace-only task text', () => {
+    expect(readTaskLine('- []] text')).toBeNull()
+    expect(readTaskLine('- [ ]   \t  ')).toBeNull()
   })
 })
 
@@ -65,6 +71,26 @@ describe('createFenceTracker', () => {
 
   it('keeps a block open until a fence as long as its opening', () => {
     expect(findFencedLines(['````', '```', 'x', '````', 'y'])).toEqual([
+      true,
+      true,
+      true,
+      true,
+      false,
+    ])
+  })
+
+  it('enforces CommonMark fence opening and closing rules for info strings and fence characters', () => {
+    // Backtick info strings containing backticks do not open a fence; tilde fences may contain backticks.
+    expect(findFencedLines(['```foo`bar', '- [ ] x'])).toEqual([false, false])
+    expect(findFencedLines(['~~~foo`bar', '- [ ] x', '~~~', 'after'])).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ])
+
+    // Closing fences must match the opening character and have only trailing whitespace.
+    expect(findFencedLines(['```', '~~~', '``` text', '```   ', 'after'])).toEqual([
       true,
       true,
       true,

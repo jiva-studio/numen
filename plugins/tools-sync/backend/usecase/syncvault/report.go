@@ -61,6 +61,8 @@ func (r reporter) settle(ctx context.Context, id hostdomain.VaultID, err error) 
 			return err
 		}
 		return r.raise(ctx, getKey(keyStorageFull, id), "Cloud storage is full: changes stay on this device")
+	case errors.As(err, new(transfer.AccountRestrictedError)):
+		return r.raise(ctx, domain.WarningKey, domain.RestrictedText)
 	case errors.Is(err, transfer.ErrWriteNotAllowed):
 		return r.raise(ctx, domain.WarningKey, r.getRefusedText(ctx))
 	case errors.As(err, &notReady):

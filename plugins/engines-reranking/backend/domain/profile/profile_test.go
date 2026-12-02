@@ -257,3 +257,86 @@ func TestGetScoreIsTheSigmoidOfTheLogit(t *testing.T) {
 		}
 	}
 }
+
+func TestReadProfilesRejectsMalformedArray(t *testing.T) {
+	if _, err := profile.ReadProfiles([]byte(`[`)); err == nil {
+		t.Fatal("ReadProfiles accepted a truncated array")
+	}
+}
+
+func TestUserFilesReportMalformedArray(t *testing.T) {
+	var reported string
+	getShippedProfiles(t).WithUserProfiles(
+		"/data/profiles",
+		[]profile.UserFile{{Path: "bad-array.json", Data: []byte(`[{`)}},
+		func(file string, _ error) { reported = file },
+	)
+	if reported != "bad-array.json" {
+		t.Errorf("reported = %q, want bad-array.json", reported)
+	}
+}
+
+func TestUserProfileOnnxChangePinRules(t *testing.T) {
+	baseFile := profile.UserFile{
+		Path: "base.json",
+		Data: []byte(`{"id":"owner/pin","aliases":["pin-a"],"maxTokens":256,"onnxFile":"v1.onnx","revision":"rev1","sha256":{"v1.onnx":"sum1"},"dependencies":{"v1.onnx":"dep1"}}`),
+	}
+	base := getShippedProfiles(t).WithUserProfiles("/data/profiles", []profile.UserFile{baseFile}, func(file string, err error) {
+		t.Fatalf("unexpected report %s: %v", file, err)
+	})
+
+	// Changing onnxFile with sha256 keeps sha256 and revision.
+	withSum := base.WithUserProfiles("/data/profiles", []profile.UserFile{
+		{Path: "sum.json", Data: []byte(`{"id":"owner/pin","onnxFile":"v2.onnx","sha256":{"v2.onnx":"sum2"}}`)},
+	}, ignoreReports)
+	p := getLocal(t, withSum, "owner/pin")
+	if p.SHA256["v2.onnx"] != "sum2" || p.Revision != "rev1" {
+		t.Errorf("with sha256: sha256=%v revision=%q, want sum2 and rev1", p.SHA256, p.Revision)
+	}
+
+	// Changing onnxFile with revision clears sha256 and keeps the new revision.
+	withRev := base.WithUserProfiles("/data/profiles", []profile.UserFile{
+		{Path: "rev.json", Data: []byte(`{"id":"owner/pin","onnxFile":"v2.onnx","revision":"rev2"}`)},
+	}, ignoreReports)
+	p = getLocal(t, withRev, "owner/pin")
+	if p.SHA256 != nil || p.Revision != "rev2" {
+		t.Errorf("with revision: sha256=%v revision=%q, want nil and rev2", p.SHA256, p.Revision)
+	}
+
+	// Changing onnxFile alone clears sha256 and revision.
+	plain := base.WithUserProfiles("/data/profiles", []profile.UserFile{
+		{Path: "plain.json", Data: []byte(`{"id":"owner/pin","onnxFile":"v2.onnx"}`)},
+	}, ignoreReports)
+	p = getLocal(t, plain, "owner/pin")
+	if p.SHA256 != nil || p.Revision != "" {
+		t.Errorf("plain override: sha256=%v revision=%q, want nil and empty", p.SHA256, p.Revision)
+	}
+}
+
+func TestGetLocalClonesSlicesAndMaps(t *testing.T) {
+	table := getShippedProfiles(t).WithUserProfiles("/data/profiles", []profile.UserFile{{
+		Path: "clone.json",
+		Data: []byte(`{"id":"owner/clone","aliases":["c1"],"maxTokens":256,"onnxFile":"m.onnx","sha256":{"m.onnx":"s1"},"dependencies":{"m.onnx":"d1"}}`),
+	}}, ignoreReports)
+
+	first := getLocal(t, table, "owner/clone")
+	first.Aliases[0] = "changed"
+	first.Dependencies["m.onnx"] = "changed"
+	first.SHA256["m.onnx"] = "changed"
+
+	second := getLocal(t, table, "owner/clone")
+	if second.Aliases[0] != "c1" || second.Dependencies["m.onnx"] != "d1" || second.SHA256["m.onnx"] != "s1" {
+		t.Errorf("table mutated through returned profile: %+v", second)
+	}
+}
+
+func TestGetLocalUnknownModelUsesDefaultFolderText(t *testing.T) {
+	_, err := getShippedProfiles(t).GetLocal("owner/missing")
+	if !errors.Is(err, profile.ErrNoProfile) {
+		t.Fatalf("error = %v, want ErrNoProfile", err)
+	}
+	want := "the " + profile.ProfilesFolder + " folder of the plugin data directory"
+	if !strings.Contains(err.Error(), want) {
+		t.Errorf("error %q does not contain %q", err, want)
+	}
+}

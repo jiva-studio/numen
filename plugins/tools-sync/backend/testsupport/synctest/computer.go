@@ -143,7 +143,7 @@ func NewFirstComputerOnPlan(t *testing.T, server *Server, clock *Clock, vault st
 
 func NewUnsubscribedComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
 	t.Helper()
-	c := newComputer(t, server, clock, vault)
+	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestore(words)
 	if err := c.Client.CompleteRestore(t.Context(), nil); err != nil {
 		t.Fatal(err)
@@ -158,7 +158,7 @@ func NewUnsubscribedComputer(t *testing.T, server *Server, clock *Clock, vault s
 // computer made on the server, with a vault of the name, and signs it in.
 func NewSecondComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
 	t.Helper()
-	c := newComputer(t, server, clock, vault)
+	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestore(words)
 	if _, err := join.NewJoin(c.JoinDeps()).Execute(t.Context()); err != nil {
 		t.Fatal(err)
@@ -173,7 +173,7 @@ func NewSecondComputer(t *testing.T, server *Server, clock *Clock, vault string,
 // the keys move to a new epoch. It joins the account on the server, has a vault of the name, and signs in.
 func NewRestoredComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
 	t.Helper()
-	c := newComputer(t, server, clock, vault)
+	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestoreAsCore(words)
 	if _, err := join.NewJoin(c.JoinDeps()).Execute(t.Context()); err != nil {
 		t.Fatal(err)
@@ -184,7 +184,8 @@ func NewRestoredComputer(t *testing.T, server *Server, clock *Clock, vault strin
 	return c
 }
 
-func newComputer(t *testing.T, server *Server, clock *Clock, vault string) *Computer {
+// NewComputer makes a computer over the vault the test made, in memory or on disk, that holds no identity.
+func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vault) *Computer {
 	t.Helper()
 	fake := accounttest.NewFake(t, syncprotocol.SignInPluginID)
 	fake.SetClock(clock)
@@ -198,7 +199,6 @@ func newComputer(t *testing.T, server *Server, clock *Clock, vault string) *Comp
 		t.Fatal(err)
 	}
 	client := account.NewClient(accountEndpoint)
-	root := hosttest.New(vault)
 	host := Host{Root: root, Names: vaultnames.New()}
 	network := &link{isOffline: atomic.Bool{}, origin: server.origin, dial: server.dial, server: server}
 	web := &http.Client{Transport: network}
@@ -278,7 +278,7 @@ func (c *Computer) WireDeps() syncwire.Deps {
 		Deps: c.SyncDeps(), BlobUploader: c.Cloud,
 		BlobEncoder: blobseal.Cipher{}, Uploads: uploader, UploadEntries: c.State, DownloadBlobs: cloud.NewBlobs(c.Cloud), DownloadEntries: c.State,
 		Pending: c.State, Approvals: c.State, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Digests: digest.Sha256{},
-		Conflicts: conflict.New(conflict.Deps{Host: c.Host, Log: nil}), LazyHeavy: c.LazyHeavy,
+		Conflicts: conflict.New(conflict.Deps{Host: c.Host}), LazyHeavy: c.LazyHeavy,
 		Downloads: nil, Retries: c.retries,
 	}
 	c.downloadsOnce.Do(func() { c.downloads = syncwire.NewDownloads(wired) })
@@ -302,7 +302,7 @@ func (c *Computer) PullDeps() pull.Deps {
 	return pull.Deps{
 		Revisions: wired.Revisions, Format: wired.RevisionFormat, Opener: wired.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: c.Account, Host: c.Host, State: c.State, Downloads: wired.Downloads,
 		Guard: syncwire.NewGuard(wired), Health: c.NewHealth(),
-		Conflicts: conflict.New(conflict.Deps{Host: c.Host, Log: nil}), Clock: c.Clock, LazyHeavy: c.LazyHeavy, Retries: c.retries,
+		Conflicts: conflict.New(conflict.Deps{Host: c.Host}), Clock: c.Clock, LazyHeavy: c.LazyHeavy, Retries: c.retries,
 	}
 }
 
@@ -341,7 +341,7 @@ func (c *Computer) Sync(ctx context.Context, id domain.VaultID) error {
 // in, as a second computer is before the plugin joins the account.
 func NewPendingComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
 	t.Helper()
-	c := newComputer(t, server, clock, vault)
+	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestore(words)
 	return c
 }

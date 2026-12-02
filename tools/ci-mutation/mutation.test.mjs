@@ -774,6 +774,7 @@ test('createGoArgs enables cross-package integration routing and disables cache 
     isFile: false,
   })
   assert.ok(shardArgs.includes('--integration'))
+  assert.ok(shardArgs.includes('--test-flags=-short'))
   assert.ok(shardArgs.includes('--cache=/tmp/cache.json'))
   assert.ok(shardArgs.includes('-exclude-files'))
   assert.equal(shardArgs.at(-1), './usecase/receive')

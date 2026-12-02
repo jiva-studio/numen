@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
@@ -55,7 +56,7 @@ func NewReaderComputer(t *testing.T, server *Server, clock *Clock, vault string)
 
 func NewUnsignedComputer(t *testing.T, server *Server, clock *Clock, vault string) *Computer {
 	t.Helper()
-	c := newComputer(t, server, clock, vault)
+	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestore(NewWords(t))
 	if err := c.Client.CompleteRestore(t.Context(), nil); err != nil {
 		t.Fatal(err)

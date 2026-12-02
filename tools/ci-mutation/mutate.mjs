@@ -171,7 +171,15 @@ export const createGoArgs = ({ packages, others, report, cache, result, workers,
   const args = ['run', GOMUTANTS, '-w', String(workers), '-q', '--timeout-coefficient', '2']
   args.push(isFile ? '--cache=off' : `--cache=${cache}`)
   if (others.length > 0) args.push('-exclude-files', others.join(','))
-  args.push('--integration', '--detect-equivalent', '-o', result, '-stryker-output', report)
+  args.push(
+    '--integration',
+    '--detect-equivalent',
+    '--test-flags=-short',
+    '-o',
+    result,
+    '-stryker-output',
+    report,
+  )
   args.push('-html-output', report.replace(/\.json$/, '.html'))
   return [...args, ...packages]
 }

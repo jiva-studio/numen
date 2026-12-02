@@ -3,6 +3,7 @@ package settags_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -236,6 +237,9 @@ func TestExecuteWritesTheOtherNotesWhenOneNoteFails(t *testing.T) {
 	if got := s.getTags(t, pier); !slices.Equal(got, []string{"Sea"}) {
 		t.Errorf("the pier has the tags %q, want Sea", got)
 	}
+	if got := s.getRecent(t); !slices.Equal(got, []string{"Sea"}) {
+		t.Errorf("recent = %q, want [Sea]", got)
+	}
 }
 
 func TestExecuteReportsANoteThatIsNotThereAndWritesTheOthers(t *testing.T) {
@@ -248,6 +252,9 @@ func TestExecuteReportsANoteThatIsNotThereAndWritesTheOthers(t *testing.T) {
 	}
 	if got := s.getTags(t, pier); !slices.Equal(got, []string{"Sea"}) {
 		t.Errorf("the pier has the tags %q, want Sea", got)
+	}
+	if got := s.getRecent(t); !slices.Equal(got, []string{"Sea"}) {
+		t.Errorf("recent = %q, want [Sea]", got)
 	}
 }
 
@@ -313,5 +320,186 @@ func TestListRecentIsEmptyBeforeAnyTagIsSet(t *testing.T) {
 
 	if got := s.getRecent(t); len(got) != 0 {
 		t.Errorf("recent = %q, want none", got)
+	}
+}
+
+type stubReader struct {
+	tags map[string][]string
+	err  error
+}
+
+func (r stubReader) GetMap(context.Context, domain.VaultID) (map[string][]string, error) {
+	return r.tags, r.err
+}
+
+type stubWriter struct {
+	writes   []host.FrontmatterWrite
+	calls    int
+	outcomes []host.FrontmatterResult
+	err      error
+}
+
+func (w *stubWriter) WriteFrontmatter(_ context.Context, writes []host.FrontmatterWrite) ([]host.FrontmatterResult, error) {
+	w.calls++
+	w.writes = append(w.writes, writes...)
+	if w.err != nil {
+		return nil, w.err
+	}
+	if w.outcomes != nil {
+		return w.outcomes, nil
+	}
+	return make([]host.FrontmatterResult, len(writes)), nil
+}
+
+type stubStore struct {
+	data      []byte
+	readErr   error
+	writeErr  error
+	readCalls int
+}
+
+func (s *stubStore) Read(context.Context, string) ([]byte, error) {
+	s.readCalls++
+	if s.readErr != nil {
+		return nil, s.readErr
+	}
+	if s.data == nil {
+		return nil, host.ErrNotExist
+	}
+	return s.data, nil
+}
+
+func (s *stubStore) Write(_ context.Context, _ string, content []byte) error {
+	if s.writeErr != nil {
+		return s.writeErr
+	}
+	s.data = slices.Clone(content)
+	return nil
+}
+
+func TestExecuteErrorPaths(t *testing.T) {
+	errRead := errors.New("read failed")
+	errWrite := errors.New("write failed")
+
+	t.Run("reader error", func(t *testing.T) {
+		uc := settags.New(stubReader{err: errRead}, func(domain.VaultID) settags.Vault {
+			return settags.Vault{Properties: &stubWriter{}, Store: &stubStore{}}
+		})
+		if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, []string{"Port"}); !errors.Is(err, errRead) {
+			t.Fatalf("err = %v, want %v", err, errRead)
+		}
+	})
+
+	t.Run("writer error", func(t *testing.T) {
+		uc := settags.New(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
+			return settags.Vault{Properties: &stubWriter{err: errWrite}, Store: &stubStore{}}
+		})
+		if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, []string{"Port"}); !errors.Is(err, errWrite) {
+			t.Fatalf("err = %v, want %v", err, errWrite)
+		}
+	})
+
+	t.Run("writer wrong outcome count", func(t *testing.T) {
+		uc := settags.New(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
+			return settags.Vault{Properties: &stubWriter{outcomes: []host.FrontmatterResult{}}, Store: &stubStore{}}
+		})
+		if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, []string{"Port"}); err == nil {
+			t.Fatal("expected error for mismatched outcome count")
+		}
+	})
+
+	t.Run("store read error on ListRecent and Execute", func(t *testing.T) {
+		st := &stubStore{readErr: errRead}
+		uc := settags.New(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
+			return settags.Vault{Properties: &stubWriter{}, Store: st}
+		})
+		if _, err := uc.ListRecent(t.Context(), vaultID); !errors.Is(err, errRead) {
+			t.Fatalf("ListRecent err = %v, want %v", err, errRead)
+		}
+		if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, []string{"Port"}); !errors.Is(err, errRead) {
+			t.Fatalf("Execute err = %v, want %v", err, errRead)
+		}
+	})
+
+	t.Run("store write error on Execute", func(t *testing.T) {
+		st := &stubStore{writeErr: errWrite}
+		uc := settags.New(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
+			return settags.Vault{Properties: &stubWriter{}, Store: st}
+		})
+		if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, []string{"Port"}); !errors.Is(err, errWrite) {
+			t.Fatalf("Execute err = %v, want %v", err, errWrite)
+		}
+	})
+
+	t.Run("no changes skips writer and store", func(t *testing.T) {
+		w := &stubWriter{err: errWrite}
+		st := &stubStore{readErr: errRead}
+		uc := settags.New(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
+			return settags.Vault{Properties: w, Store: st}
+		})
+		if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, nil); err != nil {
+			t.Fatalf("Execute err = %v, want nil", err)
+		}
+		if w.calls != 0 || st.readCalls != 0 {
+			t.Fatalf("calls = (write %d, read %d), want (0, 0)", w.calls, st.readCalls)
+		}
+	})
+
+	t.Run("clearing only skips recent store", func(t *testing.T) {
+		w := &stubWriter{}
+		st := &stubStore{readErr: errRead}
+		uc := settags.New(stubReader{tags: map[string][]string{pier: {"Port"}}}, func(domain.VaultID) settags.Vault {
+			return settags.Vault{Properties: w, Store: st}
+		})
+		if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, []string{"Port"}); err != nil {
+			t.Fatalf("Execute err = %v, want nil", err)
+		}
+		if st.readCalls != 0 {
+			t.Fatalf("readCalls = %d, want 0", st.readCalls)
+		}
+		if len(w.writes) != 1 || w.writes[0].Values[tags.FrontmatterKey] != nil {
+			t.Fatalf("writes = %+v, want nil tags value on last tag removal", w.writes)
+		}
+	})
+}
+
+func TestExecuteDeduplicatesAndCapsRecent(t *testing.T) {
+	w := &stubWriter{}
+	st := &stubStore{}
+	uc := settags.New(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
+		return settags.Vault{Properties: w, Store: st}
+	})
+
+	results, err := uc.Execute(t.Context(), vaultID, []string{quay, pier}, []string{"#", "Port", "port"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 2 || !slices.Equal(results[0].Tags, []string{"Port"}) || !slices.Equal(results[1].Tags, []string{"Port"}) {
+		t.Fatalf("results = %+v, want [Port] for both notes", results)
+	}
+	if len(w.writes) != 2 || w.writes[0].Values[tags.FrontmatterKey] == nil {
+		t.Fatalf("writes = %+v, want non-nil tags value", w.writes)
+	}
+	recent, err := uc.ListRecent(t.Context(), vaultID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(recent, []string{"Port"}) {
+		t.Fatalf("recent = %q, want [Port] once", recent)
+	}
+
+	var many []string
+	for i := 1; i <= 21; i++ {
+		many = append(many, fmt.Sprintf("tag%02d", i))
+	}
+	if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, many); err != nil {
+		t.Fatal(err)
+	}
+	recent, err = uc.ListRecent(t.Context(), vaultID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recent) != 20 {
+		t.Fatalf("len(recent) = %d, want 20", len(recent))
 	}
 }

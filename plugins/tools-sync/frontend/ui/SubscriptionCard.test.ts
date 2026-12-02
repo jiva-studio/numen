@@ -600,10 +600,30 @@ describe('SubscriptionCard', () => {
     expect(findMenuItem('Change plan')).toBeUndefined()
     findMenuItem('Unlink key')?.click()
     await flushPromises()
+    expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Unlink the key?')
+    expect(client.unlinkSubscription).not.toHaveBeenCalled()
+    await answerSwitch('Unlink key')
     expect(client.unlinkSubscription).toHaveBeenCalledOnce()
     expect(wrapper.find('#subscription-key').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('Paid by the buyer of the key')
     expect(openExternal).not.toHaveBeenCalled()
+  })
+
+  it('does not unlink the key when the person cancels the question', async () => {
+    const { wrapper, client } = await render({
+      ...ACTIVE_ON_PLUS,
+      role: 'member',
+      actions: ['unlink'],
+    })
+    await toggleMenu(wrapper)
+    findMenuItem('Unlink key')?.click()
+    await flushPromises()
+
+    await answerSwitch('Cancel')
+
+    expect(findSwitchDialog()).toBeNull()
+    expect(client.unlinkSubscription).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Paid by the buyer of the key')
   })
 
   it('keeps the entitlement and reports the error if unlink fails', async () => {
@@ -616,6 +636,7 @@ describe('SubscriptionCard', () => {
     await toggleMenu(wrapper)
     findMenuItem('Unlink key')?.click()
     await flushPromises()
+    await answerSwitch('Unlink key')
     expect(wrapper.get('[role="alert"]').text()).toContain('Could not unlink the key')
     expect(await hasMenuItem(wrapper, 'Unlink key')).toBe(true)
   })

@@ -28,16 +28,20 @@ type recordedReads struct {
 	hold    chan struct{}
 	started chan struct{}
 	failing bool
+	readErr error
 }
 
 func (r *recordedReads) ReadFrontmatter(ctx context.Context, q host.FrontmatterQuery) (host.FrontmatterPage, error) {
 	r.mu.Lock()
 	r.asked = append(r.asked, q)
-	hold, started, failing := r.hold, r.started, r.failing
+	hold, started, failing, readErr := r.hold, r.started, r.failing, r.readErr
 	r.mu.Unlock()
 	if hold != nil {
 		started <- struct{}{}
 		<-hold
+	}
+	if readErr != nil {
+		return host.FrontmatterPage{}, readErr
 	}
 	if failing {
 		return host.FrontmatterPage{}, errors.New("the index is busy")
@@ -70,12 +74,28 @@ func (r *recordedReads) getFeedReads() int {
 // isRefused is set.
 type cursorStore struct {
 	*hosttest.Store
-	isRefused bool
+	isRefused    bool
+	readErr      error
+	writeTagsErr error
+	readCount    int
+}
+
+func (c *cursorStore) Read(ctx context.Context, name string) ([]byte, error) {
+	if name == tagcache.FileName {
+		c.readCount++
+		if c.readErr != nil {
+			return nil, c.readErr
+		}
+	}
+	return c.Store.Read(ctx, name)
 }
 
 func (c *cursorStore) Write(ctx context.Context, name string, content []byte) error {
 	if c.isRefused && name == tagcache.CursorFile {
 		return errors.New("disk full")
+	}
+	if c.writeTagsErr != nil && name == tagcache.FileName {
+		return c.writeTagsErr
 	}
 	return c.Store.Write(ctx, name, content)
 }
@@ -355,4 +375,82 @@ func TestARebuiltIndexReadsEveryNoteAgain(t *testing.T) {
 	if asked := s.reads.take(); len(asked) != 1 || len(asked[0].Paths) != 0 {
 		t.Errorf("asked %+v, want every note read again", asked)
 	}
+}
+
+func TestCacheReuseAndReloadOnError(t *testing.T) {
+	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+
+	s.getCounts(t)
+	if s.store.readCount != 1 {
+		t.Fatalf("readCount = %d, want 1", s.store.readCount)
+	}
+	s.getCounts(t)
+	if s.store.readCount != 1 {
+		t.Fatalf("second call readCount = %d, want 1", s.store.readCount)
+	}
+
+	errBusy := errors.New("index busy")
+	s.vault.WriteFile("a.md", "---\ntags: lake\n---\n")
+	s.reads.readErr = errBusy
+	err := s.cache.UpdateVault(t.Context(), "garden")
+	if !errors.Is(err, errBusy) {
+		t.Fatalf("UpdateVault err = %v, want %v", err, errBusy)
+	}
+	s.reads.readErr = nil
+
+	s.getCounts(t)
+	if s.store.readCount != 2 {
+		t.Fatalf("readCount after failed update = %d, want 2", s.store.readCount)
+	}
+}
+
+func TestCacheErrorPathsAndCorruptRecovery(t *testing.T) {
+	errBusy := errors.New("index busy")
+	errStore := errors.New("store read failed")
+	errDisk := errors.New("store write failed")
+
+	t.Run("GetMap and GetTree propagate review error", func(t *testing.T) {
+		s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+		s.reads.readErr = errBusy
+		if _, err := s.cache.GetMap(t.Context(), "garden"); !errors.Is(err, errBusy) {
+			t.Fatalf("GetMap err = %v, want %v", err, errBusy)
+		}
+		if _, err := s.cache.GetTree(t.Context(), "garden", ""); !errors.Is(err, errBusy) {
+			t.Fatalf("GetTree err = %v, want %v", err, errBusy)
+		}
+	})
+
+	t.Run("store read error", func(t *testing.T) {
+		s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+		s.store.readErr = errStore
+		if err := s.cache.UpdateVault(t.Context(), "garden"); !errors.Is(err, errStore) {
+			t.Fatalf("UpdateVault err = %v, want %v", err, errStore)
+		}
+	})
+
+	t.Run("store write error", func(t *testing.T) {
+		s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+		s.store.writeTagsErr = errDisk
+		if err := s.cache.UpdateVault(t.Context(), "garden"); !errors.Is(err, errDisk) {
+			t.Fatalf("UpdateVault err = %v, want %v", err, errDisk)
+		}
+	})
+
+	t.Run("corrupt tags file forgets cursor and recovers", func(t *testing.T) {
+		s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+		s.getCounts(t)
+		if err := s.vault.Store().Write(t.Context(), tagcache.FileName, []byte("not json")); err != nil {
+			t.Fatal(err)
+		}
+		s.restart()
+		s.store.isRefused = true
+		if err := s.cache.UpdateVault(t.Context(), "garden"); err == nil {
+			t.Fatal("expected error when forgetting cursor fails")
+		}
+		s.store.isRefused = false
+		counts := s.getCounts(t)
+		if counts["river"] != 1 {
+			t.Fatalf("counts = %v, want river=1 after recovery", counts)
+		}
+	})
 }

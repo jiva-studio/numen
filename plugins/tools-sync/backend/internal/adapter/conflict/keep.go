@@ -12,22 +12,21 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// markdown keeps the local text of a note in a copy next to it, then writes the head over the note.
-type markdown struct{ host ports.Host }
-
-func (s markdown) Resolve(ctx context.Context, in ports.ConflictInput) (ports.ConflictOutcome, error) {
+// Resolve keeps the local bytes of the file in a copy next to it, then writes the head over the file.
+// The host has no call that copies a file, so the bytes pass through memory once.
+func (r *Resolver) Resolve(ctx context.Context, in ports.ConflictInput) (ports.ConflictOutcome, error) {
 	none := ports.ConflictOutcome{Applied: nil, Copy: ""}
-	files := s.host.GetFiles(in.Vault)
-	text, _, err := files.Read(ctx, in.Path)
+	files := r.deps.Host.GetFiles(in.Vault)
+	content, _, err := files.Read(ctx, in.Path)
 	if err != nil {
-		return none, fmt.Errorf("read the local note: %w", err)
+		return none, fmt.Errorf("read the local file: %w", err)
 	}
-	copyPath, isMade, err := findCopy(ctx, files, in.Path, in.Day, note.Hash(text))
+	copyPath, isMade, err := findCopy(ctx, files, in.Path, in.Day, note.Hash(content))
 	if err != nil {
 		return none, err
 	}
 	if !isMade {
-		if err := files.Create(ctx, copyPath, text); err != nil {
+		if err := files.Create(ctx, copyPath, content); err != nil {
 			return none, fmt.Errorf("write the copy: %w", err)
 		}
 	}
@@ -37,10 +36,10 @@ func (s markdown) Resolve(ctx context.Context, in ports.ConflictInput) (ports.Co
 	return ports.ConflictOutcome{Applied: []string{in.Path, copyPath}, Copy: copyPath}, nil
 }
 
-func findCopy(ctx context.Context, files ports.Files, notePath string, day time.Time, hash string) (string, bool, error) {
+func findCopy(ctx context.Context, files ports.Files, filePath string, day time.Time, hash string) (string, bool, error) {
 	for number := 1; ; number++ {
-		name := note.GetConflictCopyPath(notePath, day, number)
-		if name == norm.NFC.String(notePath) {
+		name := note.GetConflictCopyPath(filePath, day, number)
+		if name == norm.NFC.String(filePath) {
 			continue
 		}
 		stat, err := files.StatFile(ctx, name)

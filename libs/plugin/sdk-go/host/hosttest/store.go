@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -137,6 +138,9 @@ func (d disk) stat(filePath string) (domain.FileStat, error) {
 		return domain.FileStat{}, err
 	}
 	info, err := os.Stat(target)
+	if errors.Is(err, syscall.ENOTDIR) {
+		return domain.FileStat{}, host.ErrNotANote
+	}
 	if err != nil {
 		return domain.FileStat{}, err
 	}

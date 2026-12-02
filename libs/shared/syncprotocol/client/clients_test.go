@@ -601,3 +601,39 @@ func TestDeleteAccountSucceedsAndExportAccountReturnsTheDocument(t *testing.T) {
 		t.Errorf("document = %q, error = %v, want the JSON of the server", document, err)
 	}
 }
+
+func TestAPermissionDeniedWithTheRestrictionDetailIsNotWriteNotAllowed(t *testing.T) {
+	t.Parallel()
+	detail, err := connect.NewErrorDetail(&syncv1.AccountRestricted{Kind: syncv1.AccountRestrictionKind_ACCOUNT_RESTRICTION_KIND_READ_ONLY, ReasonCode: "abuse_review"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	restricted := connect.NewError(connect.CodePermissionDenied, errors.New("account_restricted: read_only: abuse_review"))
+	restricted.AddDetail(detail)
+	plain := connect.NewError(connect.CodePermissionDenied, errors.New("no plan"))
+
+	for name, one := range map[string]struct {
+		err          error
+		wantRestrict bool
+	}{
+		"with the detail": {err: restricted, wantRestrict: true},
+		"plain":           {err: plain, wantRestrict: false},
+	} {
+		stub, address := serveStub(t, syncprotocol.Version)
+		stub.fail = one.err
+		calls := newStubCalls(address, func() string { return "t" })
+
+		for method, got := range calls.callAll(t.Context()) {
+			var restrictedErr syncprotocol.AccountRestrictedError
+			if errors.As(got, &restrictedErr) != one.wantRestrict {
+				t.Errorf("%s of %s: error = %v, want restricted %v", method, name, got, one.wantRestrict)
+			}
+			if errors.Is(got, syncprotocol.ErrWriteNotAllowed) == one.wantRestrict {
+				t.Errorf("%s of %s: error = %v, want ErrWriteNotAllowed %v", method, name, got, !one.wantRestrict)
+			}
+			if one.wantRestrict && (restrictedErr.Kind != syncv1.AccountRestrictionKind_ACCOUNT_RESTRICTION_KIND_READ_ONLY || restrictedErr.ReasonCode != "abuse_review") {
+				t.Errorf("%s of %s: error = %+v, want read only and abuse_review", method, name, restrictedErr)
+			}
+		}
+	}
+}

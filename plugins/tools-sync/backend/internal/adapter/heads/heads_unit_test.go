@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
@@ -481,5 +482,30 @@ func TestListHeads_PageErrorPropagates(t *testing.T) {
 	}
 	if len(revs.calls) != 2 {
 		t.Errorf("GetPage calls = %d, want 2", len(revs.calls))
+	}
+}
+
+type protocolPageFormat struct{ stubRevisionFormat }
+
+func (protocolPageFormat) CheckPage(pages int, since, next uint64, hasMore bool) error {
+	return syncprotocol.CheckPage(pages, since, next, hasMore)
+}
+
+func TestListHeads_StuckPageReturnsError(t *testing.T) {
+	t.Parallel()
+	vaultID := bytes.Repeat([]byte{0x10}, 16)
+	remoteID := hex.EncodeToString(vaultID)
+	key0 := [32]byte{8, 9, 10}
+	deps, _, validSig, _, revs := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
+	deps.RevisionFormat = protocolPageFormat{stubRevisionFormat{validSig: validSig}}
+	revs.pages = []note.RevisionPage{{NextSeq: 0, HasMore: true}, {NextSeq: 0, HasMore: true}}
+
+	got, err := New(deps).ListHeads(t.Context(), remoteID)
+
+	if !errors.Is(err, syncprotocol.ErrPageStuck) || got != nil {
+		t.Errorf("ListHeads() = %v, %v, want nil, ErrPageStuck", got, err)
+	}
+	if len(revs.calls) != 1 {
+		t.Errorf("GetPage calls = %d, want 1", len(revs.calls))
 	}
 }

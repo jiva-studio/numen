@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
 import { activate } from './index'
-import VaultsView from './ui/VaultsView.vue'
 
 describe('the settings views of the sync plugin', () => {
   it('registers the vaults, shares and subscription views the manifest declares', () => {
@@ -14,7 +13,7 @@ describe('the settings views of the sync plugin', () => {
 
     const views = context.getRegisteredSettingsViews()
     expect(views.map((one) => one.id)).toStrictEqual(['vaults', 'shares', 'subscription'])
-    expect(views.at(0)).toMatchObject({ component: VaultsView })
+    expect(views.at(0)).toMatchObject({ component: { name: 'VaultsView' } })
     expect(views.at(1)).toMatchObject({ component: { name: 'SharesPage' } })
     context.dispose()
     vi.unstubAllGlobals()

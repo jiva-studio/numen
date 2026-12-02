@@ -1,6 +1,7 @@
 package onnx
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -43,7 +44,31 @@ func TestALibraryThatWasNotOpenedPasses(t *testing.T) {
 }
 
 func TestAGPUProviderOnALibraryThatDoesNotOpenFails(t *testing.T) {
-	if err := checkProvider("/no/such/libonnxruntime.so", ProviderCUDA); err == nil {
+	err := checkProvider("/no/such/libonnxruntime.so", ProviderCUDA)
+	if err == nil {
 		t.Error("a library that is not there passed the check")
+	}
+	if errors.Unwrap(err) == nil {
+		t.Errorf("error %v does not wrap underlying open failure", err)
+	}
+}
+
+func TestGetRuntimeNameValues(t *testing.T) {
+	cases := []struct {
+		provider Provider
+		want     string
+		isGPU    bool
+	}{
+		{ProviderCUDA, "CUDAExecutionProvider", true},
+		{ProviderROCm, "ROCMExecutionProvider", true},
+		{ProviderDirectML, "DmlExecutionProvider", true},
+		{ProviderCPU, "", false},
+		{"unknown", "", false},
+	}
+	for _, tc := range cases {
+		got, isGPU := getRuntimeName(tc.provider)
+		if got != tc.want || isGPU != tc.isGPU {
+			t.Errorf("getRuntimeName(%q) = (%q, %v), want (%q, %v)", tc.provider, got, isGPU, tc.want, tc.isGPU)
+		}
 	}
 }

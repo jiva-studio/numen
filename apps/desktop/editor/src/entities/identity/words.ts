@@ -17,6 +17,8 @@ const FAILURE_TEXTS: Readonly<Partial<Record<IdentityErrorCode, string>>> = {
 
 export const IDENTITY_WORDS = {
   loadFailed: 'The identity could not be read.',
+  chainOutdated:
+    'The server has an older state of this account than your recovery kit, or none. Nothing was restored. Check the server and try again.',
   describeFailure: (
     failure: { readonly error: IdentityErrorCode; readonly message: string },
     proves: 'words' | 'sheets' = 'sheets',

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The "..." button of a row and the menu it opens; choosing an item emits its id and nothing else happens here. */
 import { ref, useTemplateRef } from 'vue'
-import { Ellipsis, LogOut, Trash2, Unplug } from '@lucide/vue'
+import { Ellipsis, LogOut, RefreshCw, Trash2, Unplug } from '@lucide/vue'
 import { Menu, measureRect, type MenuItem, type Position } from '@numen/ui'
 import HeaderAction from './HeaderAction.vue'
 
@@ -61,7 +61,8 @@ function onChoose(id: string): void {
     @dismiss="onClose"
   >
     <template #icon="{ id }">
-      <Unplug v-if="id === 'stop'" :size="14" aria-hidden="true" />
+      <RefreshCw v-if="id === 'sync'" :size="14" aria-hidden="true" />
+      <Unplug v-else-if="id === 'stop'" :size="14" aria-hidden="true" />
       <LogOut v-else-if="id === 'leave'" :size="14" aria-hidden="true" />
       <Trash2 v-else-if="id === 'delete'" :size="14" aria-hidden="true" />
     </template>

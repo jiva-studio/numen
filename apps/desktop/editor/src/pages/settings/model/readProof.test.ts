@@ -2,7 +2,7 @@
  * What the field of a proof recognizes in the text typed or pasted into it. Every word is invented.
  */
 import { describe, expect, it } from 'vitest'
-import { readProof } from './readProof'
+import { readProof, readWordsOnly } from './readProof'
 
 const createWords = (prefix: string, count: number): string[] =>
   Array.from({ length: count }, (_, index) => `${prefix}${index + 1}`)
@@ -110,5 +110,23 @@ describe('readProof of the sheets of a kit', () => {
     expect(found.proof).toBeUndefined()
     expect(found.note).toContain('33 words')
     expect(found.isProblem).toBe(true)
+  })
+})
+
+describe('readWordsOnly', () => {
+  it('reads a pasted numbered list as the 12 words', () => {
+    const numbered = PHRASE.map((word, index) => `${index + 1}. ${word}`).join('\n')
+    expect(readWordsOnly(numbered).proof).toStrictEqual({ words: PHRASE })
+  })
+
+  it('reads numbers with a bracket or a colon and words with commas', () => {
+    const numbered = PHRASE.map((word, index) => `${index + 1}${index % 2 ? ')' : ':'}${word},`)
+    expect(readWordsOnly(numbered.join(' ')).proof).toStrictEqual({ words: PHRASE })
+  })
+
+  it('does not mention sheets when the count is wrong', () => {
+    const found = readWordsOnly(createWords('w', 13).join(' '))
+    expect(found.isProblem).toBe(true)
+    expect(found.note).toBe('13 words: the recovery words are 12. Remove the extra words.')
   })
 })
