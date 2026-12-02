@@ -65,6 +65,8 @@ func findText(err error) (string, bool) {
 		return "The folder of the vault «" + missing.Name + "» is missing: " + missing.Path + ". Remove the vault from the list or restore the folder.", true
 	case errors.As(err, &quota):
 		return textStorageFull, true
+	case errors.As(err, new(transfer.AccountRestrictedError)):
+		return subscription.RestrictedText, true
 	case errors.As(err, new(sessiondomain.DeviceRevokedError)):
 		return "This computer was removed from the identity. Sign in again in the settings.", true
 	}
@@ -83,7 +85,7 @@ func findText(err error) (string, bool) {
 func GetCode(err error) server.ErrorCode {
 	var quota transfer.QuotaExceededError
 	var missing vaultlink.FolderMissingError
-	if errors.As(err, &quota) || errors.As(err, &missing) {
+	if errors.As(err, &quota) || errors.As(err, &missing) || errors.As(err, new(transfer.AccountRestrictedError)) {
 		return server.CodeFailedPrecondition
 	}
 	for _, one := range getEntries() {

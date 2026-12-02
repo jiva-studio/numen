@@ -44,6 +44,10 @@ export function useLinkScan(findCamera: () => Promise<boolean>) {
     attempt.value += 1
   }
 
+  function showPaste(): void {
+    phase.value = 'paste'
+  }
+
   function setUnavailable(): void {
     phase.value = 'paste'
   }
@@ -54,5 +58,5 @@ export function useLinkScan(findCamera: () => Promise<boolean>) {
     cancelCheck()
   })
 
-  return { phase, attempt, restart, setUnavailable }
+  return { phase, attempt, restart, showPaste, setUnavailable }
 }

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"os"
 	"path"
@@ -85,4 +86,75 @@ func TestCustomRerankerFetchesOnlyItsGraphAndExternalData(t *testing.T) {
 			t.Fatalf("%s = %q, %v", name, got, err)
 		}
 	}
+}
+
+func TestLocateDependencyErrors(t *testing.T) {
+	t.Run("single dependency without tokenizer uses dependency path", func(t *testing.T) {
+		p := profile.Profile{
+			ID:           "owner/one-dep",
+			OnnxFile:     "m.onnx",
+			Dependencies: map[string]string{"m.onnx": "dep-m"},
+		}
+		fetch := Fetch{
+			Dependency: func(_ context.Context, id string) (string, error) { return "/files/" + id, nil },
+			File: func(context.Context, string, string) (string, error) {
+				t.Fatal("unexpected File fetch for dependency profile")
+				return "", nil
+			},
+		}
+		_, err := Locate(t.Context(), p, fetch)
+		if err == nil || !strings.Contains(err.Error(), tokenizerFile) {
+			t.Errorf("error = %v, want missing %s", err, tokenizerFile)
+		}
+	})
+
+	t.Run("missing onnxFile in dependencies", func(t *testing.T) {
+		p := profile.Profile{
+			ID:           "owner/no-graph",
+			OnnxFile:     "m.onnx",
+			Dependencies: map[string]string{tokenizerFile: "dep-tok"},
+		}
+		_, err := Locate(t.Context(), p, Fetch{})
+		if err == nil || !strings.Contains(err.Error(), "m.onnx") {
+			t.Errorf("error = %v, want missing m.onnx", err)
+		}
+	})
+
+	t.Run("dependency fetch error wraps cause", func(t *testing.T) {
+		cause := errors.New("network down")
+		p := profile.Profile{
+			ID:           "owner/fail",
+			OnnxFile:     "m.onnx",
+			Dependencies: map[string]string{"m.onnx": "dep-m", tokenizerFile: "dep-tok"},
+		}
+		fetch := Fetch{
+			Dependency: func(context.Context, string) (string, error) { return "", cause },
+		}
+		_, err := Locate(t.Context(), p, fetch)
+		if !errors.Is(err, cause) {
+			t.Errorf("error = %v, want wrapped %v", err, cause)
+		}
+	})
+
+	t.Run("place model files error propagates", func(t *testing.T) {
+		t.Setenv("NUMEN_SHARED_CACHE_DIR", t.TempDir())
+		p := profile.Profile{
+			ID:       "owner/place-fail",
+			OnnxFile: "m.onnx",
+			Dependencies: map[string]string{
+				"m.onnx":      "dep-m",
+				"m.onnx_data": "dep-data",
+				tokenizerFile: "dep-tok",
+			},
+		}
+		missingDir := filepath.Join(t.TempDir(), "absent")
+		fetch := Fetch{
+			Dependency: func(_ context.Context, id string) (string, error) {
+				return filepath.Join(missingDir, id), nil
+			},
+		}
+		if _, err := Locate(t.Context(), p, fetch); err == nil {
+			t.Fatal("Locate succeeded with missing local files")
+		}
+	})
 }

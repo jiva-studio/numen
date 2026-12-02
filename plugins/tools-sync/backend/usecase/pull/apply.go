@@ -112,7 +112,7 @@ func (r *run) apply(ctx context.Context, stored *note.StoredRevision) error {
 func (r *run) applyContent(ctx context.Context, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) error {
 	local, stat, isListed, err := r.readLocal(ctx, meta.Path)
 	if err != nil {
-		return err
+		return refuseNotANote(meta.Path, err)
 	}
 	if isKnown && record.Path != meta.Path && isMetadataOnly(stored.Revision, record, meta) {
 		isHandled, err := r.applyMove(ctx, stored, meta, record, local, stat)

@@ -76,6 +76,20 @@ describe('the task completion', () => {
   it('answers nothing when no field matches', () => {
     expect(run('- [ ] pay +zzz|')).toBeNull()
   })
+
+  it('assigns completion types, disables CodeMirror filtering, slices before cursor, and ignores marker positions', () => {
+    const project = run('- [ ] pay +| tomorrow')
+    expect(labels(project)).toEqual(['home', 'work'])
+    expect(project?.filter).toBe(false)
+    expect(project?.options[0]?.type).toBe('project')
+    expect(run('- [x] call @|')?.options[0]?.type).toBe('context')
+    expect(run('- [ ] pay #|')?.options[0]?.type).toBe('tag')
+    expect(run('- [ ] pay due:|')?.options[0]?.type).toBe('date')
+    expect(run('- [ ] pay pri:|')?.options[0]?.type).toBe('priority')
+
+    expect(run('+|[ ] pay')).toBeNull()
+    expect(project).not.toBeInstanceOf(Promise)
+  })
 })
 
 describe('the task completion before the fields are loaded', () => {
@@ -106,6 +120,21 @@ describe('the task completion before the fields are loaded', () => {
       load,
     })
     const doc = '- [ ] pay now'
+    const state = EditorState.create({ doc })
+
+    await lazy(new CompletionContext(state, doc.length, true))
+
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('does not load fields when a sigil appears in the middle of a word', async () => {
+    const load = vi.fn(async () => undefined)
+    const lazy = createTaskCompletion({
+      getFields: () => ({ projects: [], contexts: [], tags: [] }),
+      getToday: () => '2026-11-22',
+      load,
+    })
+    const doc = '- [ ] pay foo+bar'
     const state = EditorState.create({ doc })
 
     await lazy(new CompletionContext(state, doc.length, true))

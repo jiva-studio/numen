@@ -256,3 +256,15 @@ func TestTheOldNameIsTaggedIsAnUnknownFunction(t *testing.T) {
 		t.Errorf("err = %v, want NotFound", err)
 	}
 }
+
+func TestFunctionErrorsWhenCacheEmpty(t *testing.T) {
+	s := newFunctionScene(t, getTagsVault())
+	s.isFailing.Store(true)
+
+	if _, _, err := s.client.MatchDocuments(t.Context(), callTags("a"), []string{"a.md"}); err == nil {
+		t.Error("MatchDocuments = nil, want error when cache is empty and update fails")
+	}
+	if _, _, _, err := s.client.FindDocuments(t.Context(), callTags("a"), 10); err == nil {
+		t.Error("FindDocuments = nil, want error when cache is empty and update fails")
+	}
+}

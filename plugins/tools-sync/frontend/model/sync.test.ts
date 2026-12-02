@@ -64,6 +64,33 @@ describe('createSyncState', () => {
     state.stop()
   })
 
+  it('shows a conflict when a connected vault has conflicts', async () => {
+    const client = createClient(() => Promise.resolve(createStatus()))
+    client.listVaults.mockResolvedValue({ vaults: [createVault({ conflictCount: 2 })] })
+    const state = createSyncState(client)
+
+    state.start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(state.phase.value).toBe('conflict')
+    state.stop()
+  })
+
+  it('shows a pause when a connected vault holds back deletions', async () => {
+    const client = createClient(() => Promise.resolve(createStatus()))
+    const pausedDeletions = { count: 5, tracked: 9, direction: 'send' } as const
+    client.listVaults.mockResolvedValue({
+      vaults: [createVault({ conflictCount: 1, pausedDeletions })],
+    })
+    const state = createSyncState(client)
+
+    state.start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(state.phase.value).toBe('paused')
+    state.stop()
+  })
+
   it('is hidden while the device has no identity', async () => {
     const state = createSyncState(
       createClient(() => Promise.resolve(createStatus({ hasIdentity: false }))),

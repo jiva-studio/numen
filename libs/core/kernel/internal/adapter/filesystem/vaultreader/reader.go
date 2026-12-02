@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -322,6 +323,9 @@ func (s *VaultReader) StatFile(ctx context.Context, path string) (domain.FileSta
 		return domain.FileStat{}, err
 	}
 	info, err := os.Stat(target)
+	if errors.Is(err, syscall.ENOTDIR) {
+		return domain.FileStat{}, fmt.Errorf("%s: %w", path, edit.ErrNotANote)
+	}
 	if err != nil {
 		return domain.FileStat{}, err
 	}

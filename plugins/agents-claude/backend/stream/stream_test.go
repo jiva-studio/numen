@@ -2,6 +2,7 @@ package stream
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"slices"
@@ -277,5 +278,72 @@ func TestLinesThatAreNotEventsAreSkipped(t *testing.T) {
 	)
 	if len(reports) != 0 || reason != "" {
 		t.Errorf("got %q and reason %q from lines that are not events", reports, reason)
+	}
+}
+
+func TestUnmarshalErrorsDeltaTypesAndPrefixStripping(t *testing.T) {
+	// Direct UnmarshalJSON error checks for event, streamEvent, streamDelta, and readFields.
+	var ev event
+	if err := json.Unmarshal([]byte(`{"type":123}`), &ev); err == nil {
+		t.Error("expected error for non-string event.type")
+	}
+	if err := json.Unmarshal([]byte(`{"type":"system","session_id":123}`), &ev); err == nil {
+		t.Error("expected error for non-string session_id")
+	}
+	if _, err := readFields([]byte("{bad")); err == nil {
+		t.Error("expected error from readFields on invalid json")
+	}
+
+	var se streamEvent
+	if err := json.Unmarshal([]byte(`{"type":123}`), &se); err == nil {
+		t.Error("expected error for non-string streamEvent.type")
+	}
+	if err := json.Unmarshal([]byte(`{"type":"content_block_start","content_block":123}`), &se); err == nil {
+		t.Error("expected error for invalid content_block")
+	}
+
+	var sd streamDelta
+	if err := json.Unmarshal([]byte(`{"type":123}`), &sd); err == nil {
+		t.Error("expected error for non-string streamDelta.type")
+	}
+	if err := json.Unmarshal([]byte(`{"type":"input_json_delta","partial_json":123}`), &sd); err == nil {
+		t.Error("expected error for non-string partial_json")
+	}
+
+	// Sequential tool calls reset arguments and callID; unknown delta type emits nothing.
+	reports, reason := parseLines(t,
+		`{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"tool_use","id":"c1","name":"mcp__numen__a__b"}}}`,
+		`{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"input_json_delta","partial_json":"{\"k\":1}"}}}`,
+		`{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"other_delta","text":"t","thinking":"th","partial_json":"ignored"}}}`,
+		`{"type":"stream_event","event":{"type":"content_block_stop"}}`,
+		`{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"tool_use","id":"c2","name":"mcp__other__x__y"}}}`,
+		`{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"input_json_delta","partial_json":"{\"m\":2}"}}}`,
+		`{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"tool_use","id":"c3","name":"plain"}}}`,
+		`{"type":"stream_event","event":{"type":"content_block_stop"}}`,
+	)
+	if reason != "" {
+		t.Fatalf("unexpected reason %q", reason)
+	}
+	want := []string{
+		"call c1 a__b ",
+		`input c1 a__b {"k":1}`,
+		`call c1 a__b {"k":1}`,
+		"call c2 x__y ",
+		`input c2 x__y {"m":2}`,
+		"call c3 plain ",
+		"call c3 plain ",
+	}
+	if !slices.Equal(reports, want) {
+		t.Errorf("reports = %#v, want %#v", reports, want)
+	}
+
+	if got := stripServerPrefix("mcp__numen__a__b"); got != "a__b" {
+		t.Errorf("stripServerPrefix(numen) = %q, want a__b", got)
+	}
+	if got := stripServerPrefix("mcp__other__a__b"); got != "a__b" {
+		t.Errorf("stripServerPrefix(other) = %q, want a__b", got)
+	}
+	if got := stripServerPrefix("mcp__onlytwo"); got != "mcp__onlytwo" {
+		t.Errorf("stripServerPrefix(onlytwo) = %q", got)
 	}
 }

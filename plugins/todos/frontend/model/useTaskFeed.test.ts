@@ -136,4 +136,85 @@ describe('the task feed', () => {
 
     expect(feed.summary.value?.todayCount).toBe(4)
   })
+
+  it('invokes onChanged after each message, ignores duplicate start, and tolerates stop before start', async () => {
+    const fake = createFakeApi()
+    const cleared: number[] = []
+    const timer = {
+      set: () => 1,
+      clear: (id: number) => {
+        cleared.push(id)
+      },
+    }
+    let changed = 0
+    const feed = useTaskFeed(
+      fake.api,
+      () => '2026-11-14',
+      timer,
+      () => {
+        changed += 1
+      },
+    )
+
+    feed.stop()
+    expect(cleared).toEqual([])
+
+    feed.start()
+    feed.start()
+    expect(fake.calls.watchStarts).toBe(1)
+
+    fake.push({ revision: 1, isReady: true })
+    await settle()
+    expect(changed).toBe(1)
+
+    feed.stop()
+    expect(cleared).toEqual([])
+  })
+
+  it('ignores yielded messages when the stream signal is already aborted and does not reconnect a superseded controller', async () => {
+    const clock = createFakeTimer()
+    const summaryCalls: string[] = []
+    let changed = 0
+    let releaseFirst!: () => void
+    let streamCount = 0
+    const api = {
+      getSummary: async (today: string) => {
+        summaryCalls.push(today)
+        return { ok: true as const, value: SUMMARY }
+      },
+      watchTasks: async function* (signal: AbortSignal) {
+        streamCount += 1
+        if (streamCount === 1) {
+          await new Promise<void>((resolve) => {
+            releaseFirst = resolve
+          })
+          yield { revision: 1, isReady: true }
+          return null
+        }
+        await new Promise<void>((resolve) => {
+          signal.addEventListener('abort', () => resolve(), { once: true })
+        })
+        return null
+      },
+    }
+    const feed = useTaskFeed(
+      api,
+      () => '2026-11-14',
+      clock.timer,
+      () => {
+        changed += 1
+      },
+    )
+
+    feed.start()
+    feed.stop()
+    feed.start()
+    releaseFirst()
+    await settle()
+
+    expect(summaryCalls).toEqual([])
+    expect(changed).toBe(0)
+    expect(clock.waits).toEqual([])
+    feed.stop()
+  })
 })

@@ -1,6 +1,6 @@
 /**
  * The dialog of a new device that joins an account, : it opens the camera for the QR code of the
- * other device, shows a field for a pasted link only without a camera, and walks through the waiting and the end.
+ * other device, shows a field for a pasted link without a camera or on request, and walks through the waiting and the end.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
@@ -90,7 +90,7 @@ export const CameraReady: Story = {
     const canvas = within(canvasElement.ownerDocument.body)
     await expect(await canvas.findByText('Scan the code shown on your other device.')).toBeVisible()
     await expect(canvas.queryByRole('textbox')).toBeNull()
-    await expect(canvas.queryByRole('button', { name: /paste/i })).toBeNull()
+    await expect(canvas.getByRole('button', { name: 'Paste link' })).toBeVisible()
     await waitFor(() => expect(args.calls.start).toHaveBeenCalledWith('joiner', 'scan', QR_TEXT), {
       timeout: 10_000,
     })

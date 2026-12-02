@@ -1,18 +1,29 @@
 package service_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchfunction/searchfunctiontest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/api"
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/service"
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/tagcache"
 )
 
 func (p plugin) serve(t *testing.T) *httptest.Server {
@@ -104,5 +115,126 @@ func TestGetTagMapOfAVaultWithoutTagsAnswersAnEmptyMap(t *testing.T) {
 
 	if got.Tags == nil || len(got.Tags) != 0 {
 		t.Errorf("GetTagMap = %v, want an empty map", got.Tags)
+	}
+}
+
+func postWithVault(t *testing.T, web *httptest.Server, method, vault, payload string) (int, []byte) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, web.URL+"/"+api.Service+"/"+method, strings.NewReader(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer plugin-token")
+	if vault != "" {
+		req.Header.Set("Numen-Vault", vault)
+	}
+	res, err := web.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeBody(t, res)
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.StatusCode, raw
+}
+
+func TestMountExposesToolsAndFunctions(t *testing.T) {
+	p := newPlugin(t, map[string]string{"a.md": "---\ntags: [river]\n---\n"})
+	web := p.serve(t)
+
+	toolsClient := tools.NewClient(hostcall.Endpoint{BaseURL: web.URL, Token: "plugin-token"})
+	list, err := toolsClient.ListTools(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Tools) != 1 || list.Tools[0].GetName() != "tag_list" {
+		t.Fatalf("ListTools = %+v, want [tag_list]", list.Tools)
+	}
+
+	fnClient := searchfunctiontest.NewClient(web.Client(), web.URL, "plugin-token")
+	paths, _, _, err := fnClient.FindDocuments(t.Context(), searchfunctiontest.Call{Function: "hasAnyTag", VaultID: "garden"}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(paths, []string{"a.md"}) {
+		t.Fatalf("FindDocuments = %v, want [a.md]", paths)
+	}
+}
+
+func TestAPIMissingVaultHeader(t *testing.T) {
+	p := newPlugin(t, map[string]string{"a.md": "---\ntags: [river]\n---\n"})
+	web := p.serve(t)
+
+	for _, method := range []string{api.MethodGetTagMap, api.MethodGetTags, api.MethodSetTags} {
+		status, body := postWithVault(t, web, method, "", "{}")
+		if status == http.StatusOK || !strings.Contains(string(body), "the request names no vault") {
+			t.Errorf("%s without vault = %d %s, want error naming no vault", method, status, body)
+		}
+	}
+}
+
+type failingRecentStore struct {
+	tagcache.Store
+	err error
+}
+
+func (s failingRecentStore) Read(ctx context.Context, name string) ([]byte, error) {
+	if name == "recent.json" && s.err != nil {
+		return nil, s.err
+	}
+	return s.Store.Read(ctx, name)
+}
+
+func TestAPIErrorPaths(t *testing.T) {
+	v := hosttest.New("garden")
+	v.WriteFile("a.md", "---\ntags: [river]\n---\n")
+	isFailing := &atomic.Bool{}
+	isFailing.Store(true)
+	app, err := service.NewApp(func(id domain.VaultID) tagcache.Vault {
+		return tagcache.Vault{
+			Frontmatter: failingFrontmatter{Frontmatter: v.With(id), isFailing: isFailing},
+			Feed:        v.With(id),
+			Store:       v.Store().With(id),
+			Properties:  v.With(id),
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	web := (plugin{vault: v, app: app}).serve(t)
+
+	cases := []struct {
+		method string
+		want   string
+	}{
+		{api.MethodGetTagMap, "get the tag map"},
+		{api.MethodGetTags, "get the tags"},
+		{api.MethodSetTags, "set the tags"},
+	}
+	for _, c := range cases {
+		status, body := postWithVault(t, web, c.method, "garden", "{}")
+		if status == http.StatusOK || !strings.Contains(string(body), c.want) {
+			t.Errorf("%s error = %d %s, want error containing %q", c.method, status, body, c.want)
+		}
+	}
+
+	recentApp, err := service.NewApp(func(id domain.VaultID) tagcache.Vault {
+		return tagcache.Vault{
+			Frontmatter: v.With(id),
+			Feed:        v.With(id),
+			Store:       failingRecentStore{Store: v.Store().With(id), err: errors.New("recent read failed")},
+			Properties:  v.With(id),
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recentWeb := (plugin{vault: v, app: recentApp}).serve(t)
+	status, body := postWithVault(t, recentWeb, api.MethodGetTags, "garden", "{}")
+	if status == http.StatusOK || !strings.Contains(string(body), "get the recent tags") {
+		t.Errorf("GetTags recent error = %d %s, want error containing %q", status, body, "get the recent tags")
 	}
 }

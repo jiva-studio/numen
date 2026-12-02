@@ -53,4 +53,40 @@ describe('the color of a tag', () => {
       new Set(['Port', 'Sea', 'Quay', 'Dock', 'Pier', 'Harbour'].map(getTagColor)).size,
     ).toBeGreaterThan(1)
   })
+
+  it('normalizes hierarchical segments by trimming and dropping empty segments', () => {
+    expect(getTagColor('Projects / Web')).toBe(getTagColor('projects/web'))
+    expect(getTagColor('Projects//Web')).toBe(getTagColor('projects/web'))
+    expect(getTagColor('/Projects/ /Web/')).toBe(getTagColor('projects/web'))
+  })
+
+  it('preserves non-leading hashes and segment slashes in the color key', () => {
+    const hashPairs: readonly (readonly [string, string])[] = [
+      ['a#b', 'ab'],
+      ['c#d', 'cd'],
+      ['e#f', 'ef'],
+      ['g#h', 'gh'],
+      ['i#j', 'ij'],
+      ['k#l', 'kl'],
+      ['m#n', 'mn'],
+      ['o#p', 'op'],
+      ['q#r', 'qr'],
+      ['s#t', 'st'],
+    ]
+    const slashPairs: readonly (readonly [string, string])[] = [
+      ['a/b', 'ab'],
+      ['c/d', 'cd'],
+      ['e/f', 'ef'],
+      ['g/h', 'gh'],
+      ['i/j', 'ij'],
+      ['k/l', 'kl'],
+      ['m/n', 'mn'],
+      ['o/p', 'op'],
+      ['q/r', 'qr'],
+      ['s/t', 'st'],
+    ]
+
+    expect(hashPairs.some(([left, right]) => getTagColor(left) !== getTagColor(right))).toBe(true)
+    expect(slashPairs.some(([left, right]) => getTagColor(left) !== getTagColor(right))).toBe(true)
+  })
 })

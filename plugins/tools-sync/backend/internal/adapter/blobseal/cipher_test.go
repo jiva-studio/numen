@@ -58,3 +58,14 @@ func TestCipher_RefusesAStoredHeaderOfTheWrongLength(t *testing.T) {
 		t.Fatalf("error = %v, want ErrCannotOpenBlob", err)
 	}
 }
+
+func TestCipher_RefusesAHeaderThatDoesNotParse(t *testing.T) {
+	cipher := blobseal.Cipher{}
+	header := make([]byte, 56)
+	if _, err := blobcipher.ParseHeader(header); err == nil {
+		t.Fatal("a zeroed header parses, want a header that does not")
+	}
+	if storedOffset, plainOffset, isValid := cipher.GetBlobOffsets(header, 1); isValid || storedOffset != 0 || plainOffset != 0 {
+		t.Fatalf("offsets = %d, %d, %v, want 0, 0, false", storedOffset, plainOffset, isValid)
+	}
+}

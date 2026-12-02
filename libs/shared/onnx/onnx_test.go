@@ -89,7 +89,7 @@ func TestSessionProviderUsesTheSharedSelectionUnlessOverridden(t *testing.T) {
 }
 
 func TestSessionThreadsRespectTheHostLimit(t *testing.T) {
-	for _, one := range []struct{ requested, limit, want int }{{8, 2, 2}, {2, 8, 2}, {4, 0, 4}} {
+	for _, one := range []struct{ requested, limit, want int }{{8, 2, 2}, {2, 8, 2}, {4, 0, 4}, {4, 1, 1}} {
 		if got := LimitThreads(one.requested, one.limit); got != one.want {
 			t.Fatalf("LimitThreads(%d,%d)=%d", one.requested, one.limit, got)
 		}
