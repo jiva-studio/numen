@@ -30,11 +30,12 @@ import {
   mergeQualityFile,
   roundScore,
 } from '../shared/plugin-quality.mjs'
-import { getTargets, root } from '../ci-mutation/targets.mjs'
+import { getTargets, isGeneratedGoSource, isMutatedGo, root } from '../ci-mutation/targets.mjs'
 import { renderVitestConfig } from '../ci-mutation/mutate.mjs'
 
 const TMP = '.coverage_tmp'
 const tmpDir = join(root, TMP)
+const GO_MODULE_PREFIX = 'github.com/jiva-studio/numen/'
 
 export const KINDS = ['go', 'ts']
 
@@ -44,12 +45,23 @@ export const listCoverageModules = (kind = null) =>
     .filter((one) => kind === null || one.kind === kind)
     .map(({ name, kind, at }) => ({ name, kind, at }))
 
+/** Whether a Go coverprofile file entry is handwritten production source under `baseDir`. */
+export const isCoveredGoFile = (file, baseDir = root) => {
+  const repoPath = file.startsWith(GO_MODULE_PREFIX) ? file.slice(GO_MODULE_PREFIX.length) : file
+  if (!isMutatedGo(repoPath)) return false
+  const fullPath = join(baseDir, repoPath)
+  if (!existsSync(fullPath)) return true
+  return !isGeneratedGoSource(readFileSync(fullPath, 'utf8'))
+}
+
 /**
- * Parses a Go coverprofile file and returns { total, covered } statements.
+ * Parses a Go coverprofile file and returns { total, covered } statements for
+ * handwritten production Go files.
  */
-export const parseGoProfile = (profilePath) => {
+export const parseGoProfile = (profilePath, baseDir = root) => {
   if (!existsSync(profilePath)) return { total: 0, covered: 0 }
   const lines = readFileSync(profilePath, 'utf8').split('\n')
+  const included = new Map()
   let total = 0
   let covered = 0
 
@@ -57,6 +69,14 @@ export const parseGoProfile = (profilePath) => {
     if (!line || line.startsWith('mode:')) continue
     const parts = line.trim().split(' ')
     if (parts.length === 3) {
+      const colon = parts[0].lastIndexOf(':')
+      const file = colon === -1 ? parts[0] : parts[0].slice(0, colon)
+      let isIncluded = included.get(file)
+      if (isIncluded === undefined) {
+        isIncluded = isCoveredGoFile(file, baseDir)
+        included.set(file, isIncluded)
+      }
+      if (!isIncluded) continue
       const stmts = Number.parseInt(parts[1], 10)
       const count = Number.parseInt(parts[2], 10)
       if (!Number.isNaN(stmts)) {
