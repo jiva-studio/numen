@@ -124,7 +124,7 @@ func TestApplicationMenu_OnMacOSHasNoBrowserOrWindowItems(t *testing.T) {
 		"PasteAndMatchStyle": application.PasteAndMatchStyle,
 		"Speech":             application.SpeechMenu,
 		"WindowMenu":         application.WindowMenu,
-		"Minimize":           application.Minimise,
+		"Minimize":           application.Minimise, //nolint:misspell // Wails names the role constant.
 		"Zoom":               application.Zoom,
 		"BringAllToFront":    application.BringAllToFront,
 		"FileMenu":           application.FileMenu,
