@@ -63,8 +63,12 @@ func NewWriteOpenTabs(store OpenTabsStore) WriteOpenTabs {
 	return WriteOpenTabs{store: store}
 }
 
-// Execute replaces the tabs kept for the vault.
+// Execute replaces the tabs kept for the vault. A vault with no path keeps nothing, and writing for it is a
+// no-op.
 func (u WriteOpenTabs) Execute(ctx context.Context, v domain.Vault, open windowdomain.OpenTabs) error {
+	if v.Path == "" {
+		return nil
+	}
 	return u.store.WriteOpenTabs(ctx, v, open)
 }
 
