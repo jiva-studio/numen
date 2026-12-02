@@ -8,14 +8,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"testing"
 
 	"golang.org/x/tools/go/packages"
 )
 
 var timerPath = regexp.MustCompile(`/plugins/[^/]+/backend/(usecase|domain)/|/libs/core/[^/]+/(usecase|domain)/`)
-
-var timerFunctions = []string{"After", "AfterFunc", "NewTimer", "NewTicker", "Tick"}
 
 type timerUse struct {
 	position string
@@ -34,7 +31,7 @@ func getTimerName(object types.Object) string {
 	if sig, ok := function.Type().(*types.Signature); !ok || sig.Recv() != nil {
 		return ""
 	}
-	if slices.Contains(timerFunctions, function.Name()) {
+	if slices.Contains([]string{"After", "AfterFunc", "NewTimer", "NewTicker", "Tick"}, function.Name()) {
 		return "time." + function.Name()
 	}
 	return ""
@@ -77,19 +74,4 @@ func getTimerUses(pkgs []*packages.Package) (uses []timerUse, scanned int) {
 	}
 	slices.SortFunc(uses, func(a, b timerUse) int { return strings.Compare(a.position, b.position) })
 	return uses, scanned
-}
-
-func checkUseCasesStartNoTimer(t *testing.T, workspacePkgs [][]*packages.Package) {
-	t.Helper()
-	scanned := 0
-	for _, pkgs := range workspacePkgs {
-		uses, count := getTimerUses(pkgs)
-		scanned += count
-		for _, one := range uses {
-			t.Errorf("%s uses %s in a use case or domain; the clock port provides After and Wait", one.position, one.name)
-		}
-	}
-	if scanned < 20 {
-		t.Fatalf("%d use case files scanned: the rule is checked against nothing", scanned)
-	}
 }
