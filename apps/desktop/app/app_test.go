@@ -236,9 +236,15 @@ func TestApplicationAndWindows(t *testing.T) {
 		Tabs:     []windowdomain.Tab{{ID: "a", Kind: "note", Path: "Notes/Alpha.md"}},
 	})
 
-	_, _, _ = frame.ChooseFolder(t.Context(), "Folder", "")
-	_, _, _ = frame.ChooseFile(t.Context(), "File", "", []string{".md"})
-	_, _, _ = frame.ChooseSaveFile(t.Context(), "Save", "note.md", []string{".md"})
+	if _, _, err := frame.ChooseFolder(t.Context(), "Folder", ""); err != nil && !errors.Is(err, machine.ErrNoFolderDialog) {
+		t.Errorf("ChooseFolder() = %v", err)
+	}
+	if _, _, err := frame.ChooseFile(t.Context(), "File", "", []string{".md"}); err != nil && !errors.Is(err, machine.ErrNoFolderDialog) {
+		t.Errorf("ChooseFile() = %v", err)
+	}
+	if _, _, err := frame.ChooseSaveFile(t.Context(), "Save", "note.md", []string{".md"}); err != nil && !errors.Is(err, machine.ErrNoFolderDialog) {
+		t.Errorf("ChooseSaveFile() = %v", err)
+	}
 
 	if err := frame.DetachTab(t.Context(), windowdomain.DetachedTab{ID: "a", Width: 800, Height: 600}); err != nil {
 		t.Fatalf("DetachTab() = %v, want nil", err)

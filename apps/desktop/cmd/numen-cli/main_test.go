@@ -96,8 +96,12 @@ func TestRunHelp(t *testing.T) {
 	}
 	errR, errW, err := os.Pipe()
 	if err != nil {
-		_ = outR.Close()
-		_ = outW.Close()
+		if closeErr := outR.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+		if closeErr := outW.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
 		t.Fatal(err)
 	}
 	defer func() {
@@ -121,8 +125,12 @@ func TestRunHelp(t *testing.T) {
 	if err := errW.Close(); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = io.ReadAll(outR)
-	_, _ = io.ReadAll(errR)
+	if _, err := io.ReadAll(outR); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadAll(errR); err != nil {
+		t.Fatal(err)
+	}
 
 	if code != 1 {
 		t.Errorf("run(--help) = %d, want 1", code)
@@ -168,7 +176,9 @@ func TestRunInvalidSettings(t *testing.T) {
 	if err := errW.Close(); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = io.ReadAll(errR)
+	if _, err := io.ReadAll(errR); err != nil {
+		t.Fatal(err)
+	}
 
 	if code != 1 {
 		t.Errorf("run() with invalid settings = %d, want 1", code)
