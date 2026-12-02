@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/types"
 	"strings"
-	"testing"
 
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 	"golang.org/x/tools/go/packages"
