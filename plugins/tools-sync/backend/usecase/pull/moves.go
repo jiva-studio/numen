@@ -18,6 +18,9 @@ func (r *run) applyMove(ctx context.Context, stored *note.StoredRevision, meta n
 		return true, r.adopt(ctx, stored, meta, record, true)
 	}
 	oldHash, oldStat, isListed, err := r.readLocal(ctx, record.Path)
+	if errors.Is(err, host.ErrNotANote) {
+		return false, nil
+	}
 	if err != nil || oldHash == "" {
 		return false, err
 	}
@@ -125,6 +128,9 @@ func (r *run) countInFolder(folder string) int {
 func (r *run) hasAllLocal(ctx context.Context, moved []transfer.FileRecord) (bool, error) {
 	for _, record := range moved {
 		hash, _, _, err := r.readLocal(ctx, record.Path)
+		if errors.Is(err, host.ErrNotANote) {
+			return false, nil
+		}
 		if err != nil || hash == "" {
 			return false, err
 		}

@@ -2,6 +2,7 @@ package vault
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 func TestAnErrorTheHostCannotNameIsInternal(t *testing.T) {
@@ -30,5 +32,18 @@ func TestAFingerprintCarriesWhetherTheFileIsANote(t *testing.T) {
 	}
 	if got := readFileStat(&v1.FileStat{}); got.Kind != "" {
 		t.Errorf("got %+v, want a fingerprint naming no file to have no kind", got)
+	}
+}
+
+func TestAFolderAtThePathHasItsOwnCodeApartFromNotANote(t *testing.T) {
+	for want, failure := range map[v1.ErrorCode]error{
+		v1.ErrorCode_ERROR_CODE_IS_FOLDER:  fmt.Errorf("Projects: %w", edit.ErrIsFolder),
+		v1.ErrorCode_ERROR_CODE_NOT_A_NOTE: fmt.Errorf(".Projects/Plan.md: %w", edit.ErrNotANote),
+	} {
+		code, err := answer(t.Context(), failure)
+
+		if err != nil || code != want {
+			t.Errorf("%v was answered with %s (%v), want %s", failure, code, err, want)
+		}
 	}
 }

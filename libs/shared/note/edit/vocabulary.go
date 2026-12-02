@@ -22,6 +22,9 @@ var (
 	// ErrNotANote is returned for a path that holds a file the vault does not
 	// treat as a note.
 	ErrNotANote = errors.New("not a note this vault holds")
+	// ErrIsFolder is returned for a path that is a folder, or one that runs
+	// through a file where a folder should be. It is an ErrNotANote too.
+	ErrIsFolder = fmt.Errorf("a folder is at this path: %w", ErrNotANote)
 	// ErrNoNote is returned when the vault holds no note at the given path.
 	ErrNoNote = errors.New("the vault holds no note at this path")
 	// ErrIndexOutdated is returned when a file was written but the index could not

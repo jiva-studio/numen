@@ -106,7 +106,7 @@ func (u *PullShare) prepare(ctx context.Context, id domain.VaultID, link vaultli
 	}
 	return &pullRun{
 		deps: u.deps, id: id, files: u.deps.Host.GetFiles(id), shareID: shareID, reader: chain.Root().Sign, link: link, keys: keys,
-		authors: trust.Authors{}, records: records, result: restore.PullResult{Verdict: restore.Same, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil}, holdSeq: 0, isHeld: false,
+		authors: trust.Authors{}, records: records, result: restore.PullResult{Verdict: restore.Same, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil, Unsaved: nil}, holdSeq: 0, isHeld: false,
 	}, nil
 }
 
@@ -240,6 +240,13 @@ func (r *pullRun) hold(seq uint64) {
 	}
 }
 
+func (r *pullRun) keepUnsaved(path string, seq uint64) {
+	if !slices.Contains(r.result.Unsaved, path) {
+		r.result.Unsaved = append(r.result.Unsaved, path)
+	}
+	r.hold(seq)
+}
+
 func (r *pullRun) addConflict(path string, seq uint64) {
 	if !slices.Contains(r.result.Conflicts, path) {
 		r.result.Conflicts = append(r.result.Conflicts, path)
@@ -339,6 +346,10 @@ func (r *pullRun) place(ctx context.Context, stored *note.StoredRevision) error 
 		return nil
 	}
 	local, stat, err := r.readLocal(ctx, meta.Path)
+	if errors.Is(err, host.ErrNotANote) {
+		r.keepUnsaved(meta.Path, stored.Seq)
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -360,6 +371,9 @@ func (r *pullRun) retire(ctx context.Context, previous transfer.FileRecord, isKn
 		return nil
 	}
 	local, _, err := r.readLocal(ctx, previous.Path)
+	if errors.Is(err, host.ErrNotANote) {
+		return nil
+	}
 	if err != nil || local == "" {
 		return err
 	}
@@ -376,6 +390,10 @@ func (r *pullRun) remove(ctx context.Context, fileID []byte, seq uint64) error {
 		return nil
 	}
 	local, _, err := r.readLocal(ctx, record.Path)
+	if errors.Is(err, host.ErrNotANote) {
+		r.removeRecord(fileID)
+		return nil
+	}
 	if err != nil {
 		return err
 	}

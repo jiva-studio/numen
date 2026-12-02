@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/unsaved"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/join"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
 )
 
 func newDiskPair(t *testing.T) *pair {
@@ -57,8 +57,8 @@ func TestSyncVault_ANoteWhereTheVaultHasAFolderIsSkippedAndTheRestOfThePullIsApp
 		t.Error("the position on the server stayed at 0, want it moved past the applied note")
 	}
 	item, isRaised := findUnsavedItem(p.b)
-	if !isRaised || item.Text != pull.GetUnsavedText(1) || !strings.Contains(item.Detail, "Taken.md") {
-		t.Errorf("health item = %+v (raised: %v), want %q naming Taken.md", item, isRaised, pull.GetUnsavedText(1))
+	if !isRaised || item.Text != unsaved.GetText(1) || !strings.Contains(item.Detail, "Taken.md") {
+		t.Errorf("health item = %+v (raised: %v), want %q naming Taken.md", item, isRaised, unsaved.GetText(1))
 	}
 }
 
@@ -88,7 +88,7 @@ func TestSyncVault_ANoteBelowAFileOfTheVaultIsSkippedAndTheRestOfThePullIsApplie
 		t.Error("the position on the server stayed at 0, want it moved past the applied note")
 	}
 	item, isRaised := findUnsavedItem(p.b)
-	if !isRaised || item.Text != pull.GetUnsavedText(1) || !strings.Contains(item.Detail, "Taken/Inner.md") {
-		t.Errorf("health item = %+v (raised: %v), want %q naming Taken/Inner.md", item, isRaised, pull.GetUnsavedText(1))
+	if !isRaised || item.Text != unsaved.GetText(1) || !strings.Contains(item.Detail, "Taken/Inner.md") {
+		t.Errorf("health item = %+v (raised: %v), want %q naming Taken/Inner.md", item, isRaised, unsaved.GetText(1))
 	}
 }

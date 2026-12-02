@@ -463,7 +463,7 @@ func TestStatFileKindAndSkipped(t *testing.T) {
 	}
 }
 
-func TestStatFileReportsAFileWhereAFolderOfThePathMustBeAsNotANote(t *testing.T) {
+func TestStatFileReportsAFileWhereAFolderOfThePathMustBeAsAFolder(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "foo"), []byte("text"), 0o600); err != nil {
 		t.Fatal(err)
@@ -475,7 +475,41 @@ func TestStatFileReportsAFileWhereAFolderOfThePathMustBeAsNotANote(t *testing.T)
 
 	_, err = reader.StatFile(t.Context(), "foo/bar.md")
 
-	if !errors.Is(err, edit.ErrNotANote) {
-		t.Fatalf("StatFile(under a file) err = %v, want edit.ErrNotANote", err)
+	if !errors.Is(err, edit.ErrIsFolder) || !errors.Is(err, edit.ErrNotANote) {
+		t.Fatalf("StatFile(under a file) err = %v, want edit.ErrIsFolder, an edit.ErrNotANote", err)
+	}
+}
+
+func TestStatFileReportsAFolderAtThePathAsAFolder(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "Projects"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := Open(root, vaultconfig.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = reader.StatFile(t.Context(), "Projects")
+
+	if !errors.Is(err, edit.ErrIsFolder) || !errors.Is(err, edit.ErrNotANote) {
+		t.Fatalf("StatFile(folder) err = %v, want edit.ErrIsFolder, an edit.ErrNotANote", err)
+	}
+}
+
+func TestStatFileReportsAnIgnoredFolderAsNotANoteAndNotAFolder(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "Projects"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := Open(root, vaultconfig.Options{Ignore: []string{"Projects"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = reader.StatFile(t.Context(), "Projects")
+
+	if !errors.Is(err, edit.ErrNotANote) || errors.Is(err, edit.ErrIsFolder) {
+		t.Fatalf("StatFile(ignored folder) err = %v, want edit.ErrNotANote only", err)
 	}
 }

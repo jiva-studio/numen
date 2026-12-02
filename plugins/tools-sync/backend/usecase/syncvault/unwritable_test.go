@@ -9,8 +9,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/unsaved"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
 )
 
 const lockedNote = "Locked/Plan.md"
@@ -60,8 +60,8 @@ func TestSyncVault_AFileTheHostCannotWriteIsNamedInAHealthItem(t *testing.T) {
 	sync(t, p.b, target)
 
 	item, isRaised := findUnsavedItem(p.b)
-	if !isRaised || item.Text != pull.GetUnsavedText(1) || !strings.Contains(item.Detail, lockedNote) {
-		t.Errorf("health item = %+v (raised: %v), want %q naming %s", item, isRaised, pull.GetUnsavedText(1), lockedNote)
+	if !isRaised || item.Text != unsaved.GetText(1) || !strings.Contains(item.Detail, lockedNote) {
+		t.Errorf("health item = %+v (raised: %v), want %q naming %s", item, isRaised, unsaved.GetText(1), lockedNote)
 	}
 }
 

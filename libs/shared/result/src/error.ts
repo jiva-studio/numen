@@ -186,6 +186,7 @@ const ERROR_CODE_MESSAGES: Readonly<Partial<Record<number, string>>> = {
   57: 'the passphrase does not open the file',
   58: 'the passphrase is empty',
   59: 'the text is not the text of a link',
+  60: 'a folder is at this path',
 }
 
 /** The message for one error code; empty when there was no error. */
