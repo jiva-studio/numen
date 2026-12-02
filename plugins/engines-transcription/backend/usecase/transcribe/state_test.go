@@ -122,3 +122,52 @@ func TestUnreadableStateDropsThePartialTranscript(t *testing.T) {
 		t.Errorf("the folder holds %v, want the transcript alone", names)
 	}
 }
+
+func TestProgressWithoutItsPartialTranscriptKeepsTheFailure(t *testing.T) {
+	s := newScene(t)
+	key := getLectureKey()
+	s.store.WriteFile(key+".state.json", []byte(`{"ms":500,"size":10,"failure":"the model crashed"}`))
+	store := transcripts{store: s.store}
+
+	if ms, err := store.readProgress(t.Context(), key); ms != 0 || err != nil {
+		t.Fatalf("readProgress = (%d, %v), want (0, nil)", ms, err)
+	}
+	raw, err := s.store.Read(t.Context(), key+".state.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != `{"failure":"the model crashed"}` {
+		t.Errorf("the state reads %s, want the failure alone", raw)
+	}
+	if err := store.clearFailure(t.Context(), key); err != nil {
+		t.Fatal(err)
+	}
+	if names := s.listFolder(t); len(names) != 0 {
+		t.Errorf("the folder holds %v, want nothing once the state is empty", names)
+	}
+}
+
+func TestUnreadableStateFolderFailsTheStateOperations(t *testing.T) {
+	s := newScene(t)
+	errDisk := errors.New("disk error")
+	store := transcripts{store: &faultyStore{Folder: s.store, readErr: func(name string) error {
+		if strings.HasSuffix(name, ".state.json") {
+			return errDisk
+		}
+		return nil
+	}}}
+	ctx := t.Context()
+
+	if isFailed, err := store.hasFailed(ctx, "k"); isFailed || !errors.Is(err, errDisk) {
+		t.Errorf("hasFailed = (%v, %v), want (false, errDisk)", isFailed, err)
+	}
+	if err := store.writeFailure(ctx, "k", errModelCrashed); !errors.Is(err, errDisk) {
+		t.Errorf("writeFailure = %v, want errDisk", err)
+	}
+	if err := store.clearFailure(ctx, "k"); !errors.Is(err, errDisk) {
+		t.Errorf("clearFailure = %v, want errDisk", err)
+	}
+	if err := store.appendBatch(ctx, "k", []transcript.Cue{{Text: "hi", From: 0, To: 100}}, 100); !errors.Is(err, errDisk) {
+		t.Errorf("appendBatch = %v, want errDisk", err)
+	}
+}

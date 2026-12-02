@@ -16,16 +16,16 @@ func getTranscriptionKey(fileHash string) string { return fileHash }
 
 // transcripts are the transcripts kept in the plugin's folder of a vault's store, in the common
 // format of text versions: `<key>.jsonl` whole, and `<key>.partial.jsonl` while a transcription is
-// under way. `<key>.reached` records how far the partial transcript got and how many of its bytes
-// that is, after every batch of cues it claims.
+// under way. `<key>.state.json` keeps how far the partial transcript got and how many of its bytes
+// that is, after every batch of cues it claims, and the reason the last run failed. A whole
+// transcript has no state file.
 type transcripts struct {
 	store Folder
 }
 
 func getFileName(key string) string    { return key + ".jsonl" }
 func getPartialName(key string) string { return key + ".partial.jsonl" }
-func getReachedName(key string) string { return key + ".reached" }
-func getFailedName(key string) string  { return key + ".failed" }
+func getStateName(key string) string   { return key + ".state.json" }
 
 func isWholeFile(version domain.TextVersion) bool { return version.File == getFileName(version.Key) }
 
@@ -37,37 +37,64 @@ func (t transcripts) hasWhole(ctx context.Context, key string) (bool, error) {
 	return err == nil, err
 }
 
-func (t transcripts) readReachedPosition(ctx context.Context, key string) (int, error) {
-	raw, err := t.store.Read(ctx, getReachedName(key))
+func (t transcripts) readState(ctx context.Context, key string) (transcript.State, error) {
+	raw, err := t.store.Read(ctx, getStateName(key))
 	if errors.Is(err, host.ErrNotExist) {
-		return 0, t.store.Delete(ctx, getPartialName(key))
+		return transcript.State{}, nil
 	}
+	if err != nil {
+		return transcript.State{}, err
+	}
+	state, err := transcript.ParseState(raw)
+	if err != nil {
+		return transcript.State{}, errors.Join(t.store.Delete(ctx, getPartialName(key)), t.store.Delete(ctx, getStateName(key)))
+	}
+	return state, nil
+}
+
+func (t transcripts) writeState(ctx context.Context, key string, state transcript.State) error {
+	if state == (transcript.State{}) {
+		return t.store.Delete(ctx, getStateName(key))
+	}
+	raw, err := state.Encode()
+	// gomutants:disable-next-line BRANCH_IF reason="encoding two integers and a string cannot fail"
+	if err != nil {
+		return err
+	}
+	return t.store.Write(ctx, getStateName(key), raw)
+}
+
+func (t transcripts) readProgress(ctx context.Context, key string) (int, error) {
+	state, err := t.readState(ctx, key)
 	if err != nil {
 		return 0, err
 	}
-	progress, err := transcript.ParseReached(raw)
-	if err != nil {
-		return 0, errors.Join(t.store.Delete(ctx, getPartialName(key)), t.store.Delete(ctx, getReachedName(key)))
+	if !state.HasProgress() {
+		return 0, t.store.Delete(ctx, getPartialName(key))
 	}
 	partial, err := t.store.Read(ctx, getPartialName(key))
 	if errors.Is(err, host.ErrNotExist) {
-		return 0, t.store.Delete(ctx, getReachedName(key))
+		return 0, t.writeState(ctx, key, transcript.State{MS: 0, Size: 0, Failure: state.Failure})
 	}
 	if err != nil {
 		return 0, err
 	}
-	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="writing partial[:progress.Size] when len(partial) equals progress.Size writes identical bytes"
-	if int64(len(partial)) > progress.Size {
-		if err := t.store.Write(ctx, getPartialName(key), partial[:progress.Size]); err != nil {
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="writing partial[:state.Size] when len(partial) equals state.Size writes identical bytes"
+	if int64(len(partial)) > state.Size {
+		if err := t.store.Write(ctx, getPartialName(key), partial[:state.Size]); err != nil {
 			return 0, err
 		}
 	}
-	return progress.MS, nil
+	return state.MS, nil
 }
 
 func (t transcripts) appendBatch(ctx context.Context, key string, cues []transcript.Cue, ms int) error {
 	segments, err := transcript.GetSegments(cues)
 	// gomutants:disable-next-line BRANCH_IF reason="transcript.GetSegments on finite integer timestamps cannot fail"
+	if err != nil {
+		return err
+	}
+	state, err := t.readState(ctx, key)
 	if err != nil {
 		return err
 	}
@@ -78,33 +105,35 @@ func (t transcripts) appendBatch(ctx context.Context, key string, cues []transcr
 	if err != nil {
 		return err
 	}
-	raw, err := transcript.PartialProgress{MS: ms, Size: int64(len(partial))}.Encode()
-	// gomutants:disable-next-line BRANCH_IF reason="Reached encodes two integers cannot fail"
-	if err != nil {
-		return err
-	}
-	return t.store.Write(ctx, getReachedName(key), raw)
+	return t.writeState(ctx, key, transcript.State{MS: ms, Size: int64(len(partial)), Failure: state.Failure})
 }
 
 func (t transcripts) finish(ctx context.Context, key string) error {
 	if err := t.store.Rename(ctx, getPartialName(key), getFileName(key)); err != nil {
 		return err
 	}
-	return t.store.Delete(ctx, getReachedName(key))
+	return t.store.Delete(ctx, getStateName(key))
 }
 
 func (t transcripts) hasFailed(ctx context.Context, key string) (bool, error) {
-	_, err := t.store.Read(ctx, getFailedName(key))
-	if errors.Is(err, host.ErrNotExist) {
-		return false, nil
-	}
-	return err == nil, err
+	state, err := t.readState(ctx, key)
+	return state.Failure != "", err
 }
 
 func (t transcripts) writeFailure(ctx context.Context, key string, reason error) error {
-	return t.store.Write(ctx, getFailedName(key), []byte(reason.Error()))
+	state, err := t.readState(ctx, key)
+	if err != nil {
+		return err
+	}
+	state.Failure = reason.Error()
+	return t.writeState(ctx, key, state)
 }
 
 func (t transcripts) clearFailure(ctx context.Context, key string) error {
-	return t.store.Delete(ctx, getFailedName(key))
+	state, err := t.readState(ctx, key)
+	if err != nil || state.Failure == "" {
+		return err
+	}
+	state.Failure = ""
+	return t.writeState(ctx, key, state)
 }
