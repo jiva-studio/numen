@@ -277,11 +277,9 @@ test('a plugin that serves HTTP but makes no request has no network use', () => 
   })
 })
 
-test('a frontend fetch of a relative path, a host asset or a loopback address is no network request', () => {
+test('a frontend fetch of a relative path or a loopback address is no network request', () => {
   withTree(
     {
-      'frontend/api/readTextAsset.ts':
-        "import { getAssetUrl } from '@numen/plugin-sdk'\nexport const read = (path: string) => fetch(getAssetUrl(path))\n",
       'frontend/api/notes.ts': "export const list = () => fetch('/notes/list')\nexport const one = (id: string) => fetch(`./notes/${id}`)\n",
       'frontend/api/local.ts':
         "export const ask = () => fetch('http://127.0.0.1:11434/api')\nexport const events = () => new EventSource(`http://localhost:8080/events`)\n",

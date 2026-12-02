@@ -14,9 +14,6 @@ const CONSTRUCTED_CLIENTS = new Set(['WebSocket', 'EventSource'])
 
 const UNTARGETED_CLIENTS = new Set(['XMLHttpRequest'])
 
-/** Helpers of `@numen/plugin-sdk` that build a URL of the host's own server for the plugin. */
-const HOST_URL_HELPERS = new Set(['getAssetUrl'])
-
 const SCRIPT_OPEN = '<script'
 
 const SCRIPT_CLOSE = '</script>'
@@ -73,20 +70,13 @@ export const listStringTexts = (sourceFile) => {
 }
 
 /**
- * What a client call is given as its target: `helper` for a URL a host helper builds, `literal`
- * with the text a string or template literal starts with, `unknown` for anything else.
+ * What a client call is given as its target: `literal` with the text a string or template literal
+ * starts with, `unknown` for anything else.
  *
- * @returns {{ kind: 'helper' } | { kind: 'literal', text: string } | { kind: 'unknown' }}
+ * @returns {{ kind: 'literal', text: string } | { kind: 'unknown' }}
  */
 const readTarget = (argument) => {
   if (argument === undefined) return { kind: 'unknown' }
-  if (
-    ts.isCallExpression(argument) &&
-    ts.isIdentifier(argument.expression) &&
-    HOST_URL_HELPERS.has(argument.expression.text)
-  ) {
-    return { kind: 'helper' }
-  }
   if (ts.isStringLiteral(argument) || ts.isNoSubstitutionTemplateLiteral(argument)) {
     return { kind: 'literal', text: argument.text }
   }

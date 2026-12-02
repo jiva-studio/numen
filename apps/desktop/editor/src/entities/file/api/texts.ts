@@ -29,3 +29,5 @@ export const createTextFileApi = (files: WindowClients['files']) => ({
       }),
     ),
 })
+
+export type TextFileApi = ReturnType<typeof createTextFileApi>

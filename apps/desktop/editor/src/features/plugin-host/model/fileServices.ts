@@ -5,7 +5,7 @@
  */
 import type { Component } from 'vue'
 import type { VaultFiles, WorkspaceIcons } from '@numen/plugin-loader'
-import type { DownloadBytes, DownloadRegistry, Entry, FileApi } from '@/entities/file'
+import type { DownloadBytes, DownloadRegistry, Entry, FileApi, TextFileApi } from '@/entities/file'
 import { COMMAND, findIcon, type CommandTarget } from '@/shared/model/command'
 import type { NoteCreator } from '@/entities/note'
 import { getEntryIcon } from './window/entryIcon'
@@ -13,8 +13,8 @@ import { getEntryIcon } from './window/entryIcon'
 /** What the files of the vault are listed, made and moved through. */
 export interface VaultFilesDeps {
   readonly listFiles: FileApi['listFiles']
-  readonly readTextFile: FileApi['readTextFile']
-  readonly writeTextFile: FileApi['writeTextFile']
+  readonly readTextFile: TextFileApi['readTextFile']
+  readonly writeTextFile: TextFileApi['writeTextFile']
   readonly downloads: DownloadRegistry
   readonly making: NoteCreator
   readonly getTarget: () => CommandTarget
