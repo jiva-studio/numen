@@ -28,7 +28,8 @@ func failWithDialog(cfg container.Config, why error) error {
 	writeErrs := make(chan error, 1)
 
 	app := application.New(application.Options{
-		Name: appName,
+		Name:   appName,
+		Logger: getWailsLogger(),
 		Assets: application.AssetOptions{
 			Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
