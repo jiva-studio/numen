@@ -12,7 +12,7 @@ runs:
   using: "composite"
   steps:
     - id: paths
-      if: inputs.cache-key != ''
+      if: inputs.cache-key != '' || inputs.trim == 'true'
       shell: bash
       run: |
         echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
@@ -20,7 +20,7 @@ runs:
 
     # go touches a cache file it uses when the file is older than an hour, so every entry this job used
     # is newer than an hour and a minute before the restore.
-    - if: inputs.cache-key != '' && inputs.trim == 'true'
+    - if: inputs.trim == 'true'
       shell: bash
       env:
         BUILD: ${{ steps.paths.outputs.build }}
