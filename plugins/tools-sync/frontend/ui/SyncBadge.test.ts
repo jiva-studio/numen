@@ -41,6 +41,19 @@ describe('SyncBadge', () => {
     expect(badge.attributes('aria-label')).toBe(WORDS.syncedDetail)
   })
 
+  it('names a conflict and a paused deletion instead of Synced', () => {
+    const cases = [
+      ['conflict', WORDS.statusProblem],
+      ['paused', WORDS.statusPaused],
+    ] as const
+    for (const [phase, text] of cases) {
+      const wrapper = mount(SyncBadge, { props: { phase } })
+
+      expect(wrapper.get('.sync-badge__label').text()).toBe(text)
+      expect(wrapper.get('.sync-badge').attributes('aria-label')).toBe(text)
+    }
+  })
+
   it('renders nothing when hidden', () => {
     const wrapper = mount(SyncBadge, {
       props: { phase: 'hidden' },
