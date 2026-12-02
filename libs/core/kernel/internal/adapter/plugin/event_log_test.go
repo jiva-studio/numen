@@ -50,9 +50,9 @@ func openHostLog(host *pluginhost.Host) *hostLog {
 }
 
 func markdownTaker() catalogmanifest.Manifest {
-	return catalogmanifest.Manifest{ActivationEvents: []string{
-		catalogmanifest.ActivationEventFilesChanged + ":text/markdown",
-		catalogmanifest.ActivationEventIndexChanged,
+	return catalogmanifest.Manifest{ActivationEvents: []catalogmanifest.ActivationEvent{
+		{Event: catalogmanifest.ActivationEventFilesChanged + ":text/markdown"},
+		{Event: catalogmanifest.ActivationEventIndexChanged},
 	}}
 }
 

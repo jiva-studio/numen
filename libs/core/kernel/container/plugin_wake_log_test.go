@@ -97,7 +97,7 @@ func serveOutlinePlugin(t *testing.T, plugin *outlinePlugin) (pluginDir string, 
 		t.Fatal(err)
 	}
 	text := `{"id": "` + outlinePluginID + `", "name": "Outline", "version": "1.0.0", "targets": ["desktop.editor"],
-		"activationEvents": ["onFilesChanged:text/markdown"], "backend": {"entrypoint": "bin/outline"}}`
+		"activationEvents": [{"event": "onFilesChanged:text/markdown"}], "backend": {"entrypoint": "bin/outline"}}`
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
