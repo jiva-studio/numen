@@ -302,7 +302,9 @@ describe('a text file a plugin reads and writes whole', () => {
   it('is neither read nor written without the permissions', async () => {
     const { context, files } = createContext([])
 
-    await Promise.resolve(context.host.vault.files?.readText('lists/todo.txt')).catch(() => undefined)
+    await Promise.resolve(context.host.vault.files?.readText('lists/todo.txt')).catch(
+      () => undefined,
+    )
     await Promise.resolve(
       context.host.vault.files?.writeText('lists/todo.txt', 'Milk\n', 'first'),
     ).catch(() => undefined)

@@ -171,11 +171,7 @@ describe('typing in a text file', () => {
     typeAtEnd(editor, 'Eggs\n')
 
     await vi.waitFor(() =>
-      expect(disk.files.writeText).toHaveBeenLastCalledWith(
-        PATH,
-        'Milk\nBread\nEggs\n',
-        written,
-      ),
+      expect(disk.files.writeText).toHaveBeenLastCalledWith(PATH, 'Milk\nBread\nEggs\n', written),
     )
     expect(disk.getText(PATH)).toBe('Milk\nBread\nEggs\n')
   })

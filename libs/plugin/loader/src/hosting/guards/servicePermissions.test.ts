@@ -167,17 +167,17 @@ describe('every member of a service that lists a permission', () => {
       const failure = member.rule.isResult
         ? await Promise.resolve(call(denied.host, member.path)).then(readDenial)
         : member.rule.isAsync
-        ? await Promise.resolve()
-            .then(() => call(denied.host, member.path))
-            .catch((error: unknown) => error)
-        : (() => {
-            try {
-              call(denied.host, member.path)
-            } catch (error) {
-              return error
-            }
-            return undefined
-          })()
+          ? await Promise.resolve()
+              .then(() => call(denied.host, member.path))
+              .catch((error: unknown) => error)
+          : (() => {
+              try {
+                call(denied.host, member.path)
+              } catch (error) {
+                return error
+              }
+              return undefined
+            })()
       expect(String(failure)).toContain(`lacks required permission "${missing}"`)
 
       const allowed = createPluginParts('md.numen.sample', host, MANIFEST(member.rule.permissions))

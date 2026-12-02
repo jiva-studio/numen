@@ -151,7 +151,13 @@ describe('a file not on this device', () => {
   })
 })
 
-const readStat = { path: 'lists/todo.txt', size: 13n, mtime: 1700000000000000000n, hash: 'h1', version: 4n }
+const readStat = {
+  path: 'lists/todo.txt',
+  size: 13n,
+  mtime: 1700000000000000000n,
+  hash: 'h1',
+  version: 4n,
+}
 const readAt = '13:4:h1 1700000000000000000 lists/todo.txt'
 
 describe('a text file read whole', () => {
@@ -182,10 +188,18 @@ describe('a text file written whole', () => {
   it('is written over the file of the fingerprint it was read with, and answers the fingerprint of the file written', async () => {
     const api = createApi()
     request.writeTextFile.mockResolvedValue({
-      fileStat: { path: 'lists/todo.txt', size: 19n, mtime: 1700000000000000001n, hash: 'h2', version: 5n },
+      fileStat: {
+        path: 'lists/todo.txt',
+        size: 19n,
+        mtime: 1700000000000000001n,
+        hash: 'h2',
+        version: 5n,
+      },
     })
 
-    expect(await api.writeTextFile('lists/todo.txt', 'Milk\r\nBread\r\nEggs\r\n', readAt)).toStrictEqual({
+    expect(
+      await api.writeTextFile('lists/todo.txt', 'Milk\r\nBread\r\nEggs\r\n', readAt),
+    ).toStrictEqual({
       ok: true,
       value: '19:5:h2 1700000000000000001 lists/todo.txt',
     })
