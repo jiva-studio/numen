@@ -1,6 +1,8 @@
 package lintconfig
 
 import (
+	"go/scanner"
+	"go/token"
 	"go/types"
 	"io/fs"
 	"os"
@@ -168,17 +170,42 @@ func getUnexplainedDirectives(directives []string) []string {
 	return found
 }
 
+var generatedHeader = regexp.MustCompile(`^// Code generated .* DO NOT EDIT\.$`)
+
+// getDirectiveLines reads the line comments of a source that name a gomutants directive. A generated file holds none, and
+// text inside a string is not a comment.
 func getDirectiveLines(path string) ([]string, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
+	fset := token.NewFileSet()
+	file := fset.AddFile(path, fset.Base(), len(raw))
+	var scan scanner.Scanner
+	scan.Init(file, raw, nil, scanner.ScanComments)
 	var found []string
-	for i, line := range strings.Split(string(raw), "\n") {
-		text := strings.TrimSpace(line)
-		if strings.HasPrefix(text, "//") && strings.Contains(text, "gomutants:disable") {
-			found = append(found, strconv.Itoa(i+1)+": "+text)
+	inHeader := true
+	for {
+		pos, tok, lit := scan.Scan()
+		if tok == token.EOF {
+			break
+		}
+		if tok == token.PACKAGE {
+			inHeader = false
+		}
+		if tok != token.COMMENT || !strings.HasPrefix(lit, "//") {
+			continue
+		}
+		if inHeader && generatedHeader.MatchString(lit) {
+			return nil, nil
+		}
+		if strings.Contains(lit, "gomutants:disable") {
+			found = append(found, strconv.Itoa(file.Line(pos))+": "+strings.TrimSpace(lit))
 		}
 	}
 	return found, nil
+}
+
+func getDirectivesOverCeiling(count, ceiling int) int {
+	return max(count-ceiling, 0)
 }
