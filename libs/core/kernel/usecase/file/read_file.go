@@ -2,8 +2,10 @@ package file
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
@@ -30,6 +32,10 @@ type FileContent struct {
 }
 
 func (u *ReadFile) Execute(ctx context.Context, v domain.Vault, path string) (FileContent, error) {
+	return u.readWithin(ctx, v, path, 0)
+}
+
+func (u *ReadFile) readWithin(ctx context.Context, v domain.Vault, path string, limit int64) (FileContent, error) {
 	version := u.versions.GetVersion(v)
 	reader, err := u.readers.Open(v)
 	if err != nil {
@@ -38,6 +44,9 @@ func (u *ReadFile) Execute(ctx context.Context, v domain.Vault, path string) (Fi
 	stat, err := reader.StatFile(ctx, path)
 	if err != nil {
 		return FileContent{}, err
+	}
+	if limit > 0 && stat.Size > limit {
+		return FileContent{}, fmt.Errorf("%s: %w", path, edit.ErrTooLarge)
 	}
 	content, err := reader.Read(ctx, path)
 	if err != nil {

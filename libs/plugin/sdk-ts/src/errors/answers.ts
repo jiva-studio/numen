@@ -52,12 +52,6 @@ const parseFingerprint = (stat: string) => {
 }
 
 /**
- * The address of a vault file query. The path is written in full, so a file in
- * a folder is one part of the address and the queried facet is the next.
- */
-export const getAssetUrl = (path: string): string => `/assets/${encodeURIComponent(path)}`
-
-/**
  * Which bytes an address refers to, as the address spells them. The path is
  * already part of the address, so this holds the remaining parts that identify
  * the file.

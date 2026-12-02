@@ -8,6 +8,7 @@ import { Folder, FolderOpen } from '@lucide/vue'
 import { COMMAND, findIcon } from '@/shared/model/command'
 import { createDownloads } from '@/entities/file'
 import { asValue } from '@numen/result'
+import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { createIconHost, createVaultFiles } from './fileServices'
 
 const target = {
@@ -30,6 +31,22 @@ const api = createAnsweredApi({
         { path: `${request.path}/a.md`, name: 'a.md', isFolder: false, isNote: true, type: '' },
       ],
     }),
+    readTextFile: (request) => ({
+      text: 'Milk\r\nBread\r\n',
+      fileStat: { path: request.path, size: 13n, mtime: 7n, hash: 'h1', version: 2n },
+    }),
+    writeTextFile: (request) =>
+      request.baseline && request.baseline.hash !== 'h1'
+        ? { error: NOTE_ERROR_CODE.CONFLICT }
+        : {
+            fileStat: {
+              path: request.path,
+              size: BigInt(request.text.length),
+              mtime: 8n,
+              hash: 'h2',
+              version: 3n,
+            },
+          },
   },
 })
 
@@ -42,6 +59,8 @@ const setup = () => {
   const runCommand = vi.fn(() => Promise.resolve())
   const files = createVaultFiles({
     listFiles: api.vault.file.listFiles,
+    readTextFile: api.vault.file.readTextFile,
+    writeTextFile: api.vault.file.writeTextFile,
     downloads,
     making: { createUntitledNote } as never,
     getTarget: () => target as never,
@@ -91,6 +110,35 @@ describe('the files of the vault a plugin is handed', () => {
     expect(await files.createNote('dir')).toBe('')
     expect(createUntitledNote).toHaveBeenCalledWith('dir')
   })
+
+  it('read a text file whole, with the fingerprint of the file it came from', async () => {
+    const { files } = setup()
+
+    expect(await files.readText('lists/todo.txt')).toStrictEqual({
+      ok: true,
+      value: { text: 'Milk\r\nBread\r\n', at: '13:2:h1 7 lists/todo.txt' },
+    })
+  })
+
+  it('write a text file over the fingerprint it was read with, and answer the fingerprint of the file written', async () => {
+    const { files } = setup()
+
+    expect(
+      await files.writeText('lists/todo.txt', 'Milk\r\n', '13:2:h1 7 lists/todo.txt'),
+    ).toStrictEqual({ ok: true, value: '6:3:h2 8 lists/todo.txt' })
+    expect(await files.writeText('lists/new.txt', 'Tea\n', null)).toStrictEqual({
+      ok: true,
+      value: '4:3:h2 8 lists/new.txt',
+    })
+  })
+
+  it('refuse a text file written over a file that changed since it was read', async () => {
+    const { files } = setup()
+
+    expect(
+      await files.writeText('lists/todo.txt', 'Milk\n', '13:2:h0 7 lists/todo.txt'),
+    ).toStrictEqual({ ok: false, error: 'changed' })
+  })
 })
 
 describe('the icons the window draws with', () => {
@@ -124,6 +172,8 @@ describe('the icons the window draws with', () => {
 describe('the files kept on demand', () => {
   const listed = (entries: object[]) => ({
     listFiles: async () => entries as never,
+    readTextFile: () => Promise.reject(new Error('a listing reads no text')),
+    writeTextFile: () => Promise.reject(new Error('a listing writes no text')),
   })
   const absent = {
     path: 'a.mp4',

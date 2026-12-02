@@ -1,10 +1,11 @@
 /**
  * The files of the vault as a plugin's tabs are given them: the folders listed,
- * the files made and moved, and the icons the window draws commands and entries with.
+ * the files made and moved, the whole text files read and written, and the icons the window draws
+ * commands and entries with.
  */
 import type { Component } from 'vue'
 import type { VaultFiles, WorkspaceIcons } from '@numen/plugin-loader'
-import type { DownloadBytes, DownloadRegistry, Entry, FileApi } from '@/entities/file'
+import type { DownloadBytes, DownloadRegistry, Entry, FileApi, TextFileApi } from '@/entities/file'
 import { COMMAND, findIcon, type CommandTarget } from '@/shared/model/command'
 import type { NoteCreator } from '@/entities/note'
 import { getEntryIcon } from './window/entryIcon'
@@ -12,6 +13,8 @@ import { getEntryIcon } from './window/entryIcon'
 /** What the files of the vault are listed, made and moved through. */
 export interface VaultFilesDeps {
   readonly listFiles: FileApi['listFiles']
+  readonly readTextFile: TextFileApi['readTextFile']
+  readonly writeTextFile: TextFileApi['writeTextFile']
   readonly downloads: DownloadRegistry
   readonly making: NoteCreator
   readonly getTarget: () => CommandTarget
@@ -56,6 +59,8 @@ export function createVaultFiles(deps: VaultFilesDeps): VaultFiles {
     move: (from, to) => run(COMMAND.moveFile, { ...getTarget(), path: from }, to),
     createFolder: (path) => run(COMMAND.createFolder, getTarget(), path),
     createNote: (folder) => making.createUntitledNote(folder),
+    readText: (path) => deps.readTextFile(path),
+    writeText: (path, text, baseline) => deps.writeTextFile(path, text, baseline),
   }
 }
 

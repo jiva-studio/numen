@@ -197,7 +197,7 @@ export function createVaultNotes(deps: VaultNotesDeps): CachedVaultNotes {
       (await search.searchNames(query, limit)).map(({ path, title }) => ({ path, title })),
     createUntitledNote: () => making.createUntitledNote(''),
     read: (path) => pluginNotes.readNote(path),
-    write: pluginNotes.write,
+    writeBody: pluginNotes.write,
     readProperties: async (path) => (await deps.getFileKinds([path])).get(path)?.properties ?? {},
   }
 }

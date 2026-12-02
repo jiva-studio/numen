@@ -9,14 +9,26 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
-// WriteFile replaces a file of a vault and updates the index for it.
-type WriteFile struct {
-	writers vaultport.NoteWriters
-	index   edit.IndexUpdater
+// FileWriters opens a vault for replacing its files.
+type FileWriters interface {
+	OpenFileWriter(v domain.Vault) (vaultport.FileWriter, error)
 }
 
-func NewWriteFile(writers vaultport.NoteWriters, index edit.IndexUpdater) WriteFile {
+// WriteFile replaces a file of a vault, a note or any other file, and updates the index for it.
+type WriteFile struct {
+	writers   FileWriters
+	index     edit.IndexUpdater
+	admission vaultport.WriteAdmission
+}
+
+func NewWriteFile(writers FileWriters, index edit.IndexUpdater) WriteFile {
 	return WriteFile{writers: writers, index: index}
+}
+
+// WithAdmission returns the use case that writes only what admission admits.
+func (u WriteFile) WithAdmission(admission vaultport.WriteAdmission) WriteFile {
+	u.admission = admission
+	return u
 }
 
 // Execute replaces the file if it still matches the baseline and returns the new file stat, with its
@@ -28,11 +40,16 @@ func (u WriteFile) Execute(
 	if err := vaultport.CheckWrite(ctx, v); err != nil {
 		return domain.FileStat{}, err
 	}
-	writer, err := u.writers.OpenNoteWriter(v)
+	release, err := u.admission.Begin()
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	written, err := writer.Write(ctx, path, content, baseline)
+	defer release()
+	writer, err := u.writers.OpenFileWriter(v)
+	if err != nil {
+		return domain.FileStat{}, err
+	}
+	written, err := writer.WriteFile(ctx, path, content, baseline)
 	if err != nil {
 		return domain.FileStat{}, err
 	}

@@ -7,7 +7,6 @@
  */
 import { browserClock, doc } from '@numen/ui'
 import { history, historyKeymap, defaultKeymap } from '@codemirror/commands'
-import { markdown } from '@codemirror/lang-markdown'
 import { bracketMatching, indentUnit, syntaxHighlighting, syntaxTree } from '@codemirror/language'
 import {
   type Extension,
@@ -40,20 +39,18 @@ import {
   type EditorChange,
 } from '../lib/change/change'
 import { highlighting } from '../lib/config/highlight'
-import { LANGUAGES } from '../lib/config/languages'
+import { createProseExtension } from '../lib/config/prose'
 import { live, sourceWikilinks, wholeLines } from './live/live'
 import { renderBracketMatch } from '../lib/live/wikilinks'
 import { HEADING } from '../lib/live/styles'
-import { GFM } from '@lezer/markdown'
 import { saveHandler } from '../lib/outside'
-import { monospaced, theme } from '../lib/config/theme'
+import { theme } from '../lib/config/theme'
 
 /** What can be changed without the editor being built again. */
 export const previewCompartment = new Compartment()
 export const editableCompartment = new Compartment()
 export const changeCompartment = new Compartment()
 export const extensionsCompartment = new Compartment()
-export const languageCompartment = new Compartment()
 export const wrapCompartment = new Compartment()
 export const lineNumbersCompartment = new Compartment()
 export const tabSizeCompartment = new Compartment()
@@ -173,13 +170,6 @@ const saveKeyBinding: KeyBinding = {
   },
 }
 
-/** Markdown, which is what a document naming no language is written in. */
-export const createProseExtension = (): Extension =>
-  markdown({ extensions: GFM, codeLanguages: LANGUAGES })
-
-/** One whole document of code: how it reads, and the face it is set in. */
-export const createCodeExtension = (support: Extension): Extension => [support, monospaced]
-
 const getLayout = (settings: Settings): Extension[] => [
   wrapCompartment.of(getWrapExtension(settings.softWrap ?? true)),
   lineNumbersCompartment.of(getLineNumbersExtension(settings.lineNumbers ?? false)),
@@ -203,7 +193,7 @@ export const setup = (settings: Settings = {}): Extension => [
   tabCapture,
   restoreTabCapture,
   keymap.of([saveKeyBinding, escapeKeyBinding, ...defaultKeymap, ...historyKeymap, tabKeyBinding]),
-  languageCompartment.of(createProseExtension()),
+  createProseExtension(),
   syntaxHighlighting(highlighting),
   theme,
   placeholder(settings.placeholder ?? ''),

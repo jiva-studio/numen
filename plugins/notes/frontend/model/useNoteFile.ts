@@ -4,7 +4,7 @@ import type { VaultNotes } from '@numen/plugin-sdk'
 const getErrorMessage = (error: unknown): string => formatErrorMessage(error)
 
 /** Each save starts from the last version read or successfully written by this editor. */
-export function useNoteFile(path: string, notes: Pick<VaultNotes, 'read' | 'write'>) {
+export function useNoteFile(path: string, notes: Pick<VaultNotes, 'read' | 'writeBody'>) {
   const body = ref('')
   const errorMessage = ref('')
   const isLoading = ref(true)
@@ -17,7 +17,7 @@ export function useNoteFile(path: string, notes: Pick<VaultNotes, 'read' | 'writ
     try {
       while (body.value !== observed.body) {
         const text: string = body.value
-        const at = await notes.write(path, text, observed)
+        const at = await notes.writeBody(path, text, observed)
         observed = { body: text, at }
         errorMessage.value = ''
       }

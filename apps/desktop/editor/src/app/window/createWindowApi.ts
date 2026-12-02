@@ -5,7 +5,12 @@
  */
 import { createFrameRuntimeLoader } from '@numen/plugin-loader'
 import { createConnectionApi } from '@/entities/connection'
-import { createDownloadApi, createDownloads, createFileApi } from '@/entities/file'
+import {
+  createDownloadApi,
+  createDownloads,
+  createFileApi,
+  createTextFileApi,
+} from '@/entities/file'
 import { createAccountApi, createDevicesApi, createDeviceLinkApi } from '@/entities/identity'
 import { createKeyFileApi } from '@/entities/key-file'
 import { createLicenseApi } from '@/entities/license'
@@ -57,12 +62,13 @@ export function createWindowApi(transports: WindowTransports) {
   const windowVaultApi = createShownVaultApi(workspaceClients.windowService)
   const file = createFileApi(vaultClients.files)
   const download = createDownloadApi(vaultClients.files)
+  const texts = createTextFileApi(vaultClients.files)
   return {
     vault: {
       note: createNoteApi(vaultClients.notes),
       links: linkApi,
       relations: createRelations(vaultClients.notes, linkApi.resolveLinks),
-      file: { ...file, ...download },
+      file: { ...file, ...download, ...texts },
       downloads: createDownloads(download),
       vaults,
       remoteVaults: createRemoteVaults(vaultClients.remoteVaults),

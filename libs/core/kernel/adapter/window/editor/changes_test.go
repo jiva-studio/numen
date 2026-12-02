@@ -394,7 +394,7 @@ func (h *held) release() { h.once.Do(func() { close(h.until) }) }
 // recording wraps the vault's writers, records the time of each write, and
 // holds the write where a test requests it.
 type recording struct {
-	vaultport.NoteWriters
+	note.NoteWriters
 	vaultport.VaultLocks
 	order *order
 	hold  *held

@@ -11,6 +11,8 @@ const manifest = JSON.parse(
   settings?: readonly { key: string }[]
   contributes: {
     commands?: readonly unknown[]
+    tabKinds?: readonly { kind: string }[]
+    readers?: readonly unknown[]
     slots?: readonly {
       slot: string
       command?: string
@@ -38,6 +40,11 @@ describe('the manifest', () => {
 
   it('declares no command of its own', () => {
     expect(Object.keys(manifest.contributes)).not.toContain('commands')
+  })
+
+  it('declares the note tab kind alone and no reader, since it opens only notes', () => {
+    expect((manifest.contributes.tabKinds ?? []).map((one) => one.kind)).toStrictEqual(['note'])
+    expect(Object.keys(manifest.contributes)).not.toContain('readers')
   })
 
   it('places nothing in the menu of a search result', () => {
