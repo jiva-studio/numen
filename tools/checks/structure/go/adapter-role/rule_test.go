@@ -2,46 +2,16 @@ package adapterrole
 
 import (
 	"go/types"
-	"slices"
-	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 	"golang.org/x/tools/go/packages"
 )
 
-// adapterRole is what the structure of one adapter package shows it to be.
-type adapterRole struct {
-	pkgPath   string
-	drivingBy load.Finding
-	drivenBy  load.Finding
-}
-
-func (r adapterRole) isDriving() bool { return r.drivingBy.Name != "" }
-
-func (r adapterRole) isDriven() bool { return r.drivenBy.Name != "" }
-
-func getAdapterRoles(adapters, core []*packages.Package, root string) []adapterRole {
-	ports := load.ListPortInterfaces(core, root)
-	isUseCase := func(object types.Object) bool {
-		return load.IsInLayer(object.Pkg().Path(), root, "usecase") && !load.IsPortType(object, ports)
-	}
-	roles := make([]adapterRole, 0, len(adapters))
-	for _, pkg := range adapters {
-		role := adapterRole{pkgPath: pkg.PkgPath, drivingBy: load.Finding{Position: "", Name: ""}, drivenBy: load.GetImplementation(pkg, ports)}
-		if uses := load.ListReferences(pkg, isUseCase, load.GetDeclaredObject); len(uses) > 0 {
-			role.drivingBy = uses[0]
-		}
-		roles = append(roles, role)
-	}
-	slices.SortFunc(roles, func(a, b adapterRole) int { return strings.Compare(a.pkgPath, b.pkgPath) })
-	return roles
-}
-
-func getPortReferences(adapters, core []*packages.Package, roles []adapterRole, root string) []load.Finding {
+func getPortReferences(adapters, core []*packages.Package, roles []load.AdapterRole, root string) []load.Finding {
 	driving := map[string]bool{}
 	for _, role := range roles {
-		driving[role.pkgPath] = role.isDriving()
+		driving[role.PkgPath] = role.IsDriving()
 	}
 	ports := load.ListPortInterfaces(core, root)
 	isPort := func(object types.Object) bool {
@@ -56,44 +26,19 @@ func getPortReferences(adapters, core []*packages.Package, roles []adapterRole, 
 	return load.SortFindings(found)
 }
 
-func loadAdapterUniverse(t *testing.T) (adapters, core []*packages.Package) {
-	t.Helper()
-	config := load.NewTypedConfig(load.RepoRootDir, nil)
-	config.Tests = false
-	pkgs, err := packages.Load(config, load.CoreImportPath+"/...", load.NumenRoot+"apps/desktop/...")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, pkg := range load.ListProductionPackages(pkgs) {
-		for _, one := range pkg.Errors {
-			t.Errorf("%s does not load: %v", pkg.ID, one)
-		}
-		switch {
-		case load.IsWithin(pkg.PkgPath, load.CoreImportPath):
-			core = append(core, pkg)
-			if load.IsInLayer(pkg.PkgPath, load.CoreImportPath, "adapter") || load.IsInLayer(pkg.PkgPath, load.CoreImportPath, "internal/adapter") {
-				adapters = append(adapters, pkg)
-			}
-		case load.IsWithin(pkg.PkgPath, load.NumenRoot+"apps/desktop"):
-			adapters = append(adapters, pkg)
-		}
-	}
-	return adapters, core
-}
-
-func checkAdapterHasOneRole(t *testing.T, roles []adapterRole) {
+func checkAdapterHasOneRole(t *testing.T, roles []load.AdapterRole) {
 	t.Helper()
 	driving, driven := 0, 0
 	for _, role := range roles {
-		if role.isDriving() {
+		if role.IsDriving() {
 			driving++
 		}
-		if role.isDriven() {
+		if role.IsDriven() {
 			driven++
 		}
-		if role.isDriving() && role.isDriven() {
+		if role.IsDriving() && role.IsDriven() {
 			t.Errorf("%s is driving and driven: %s references %s, and %s %s",
-				role.pkgPath, role.drivingBy.Position, role.drivingBy.Name, role.drivenBy.Position, role.drivenBy.Name)
+				role.PkgPath, role.DrivingBy.Position, role.DrivingBy.Name, role.DrivenBy.Position, role.DrivenBy.Name)
 		}
 	}
 
@@ -103,14 +48,14 @@ func checkAdapterHasOneRole(t *testing.T, roles []adapterRole) {
 	}
 }
 
-func checkDrivingAdapterReferencesNoPort(t *testing.T, adapters, core []*packages.Package, roles []adapterRole) {
+func checkDrivingAdapterReferencesNoPort(t *testing.T, adapters, core []*packages.Package, roles []load.AdapterRole) {
 	t.Helper()
 	for _, one := range getPortReferences(adapters, core, roles, load.CoreImportPath) {
 		t.Errorf("%s references %s: a driving adapter reaches the core through a use case", one.Position, one.Name)
 	}
 	driving := 0
 	for _, role := range roles {
-		if role.isDriving() {
+		if role.IsDriving() {
 			driving++
 		}
 	}
@@ -215,12 +160,12 @@ func Title(n findcontract.Note) string { return n.Title }
 	}
 }
 
-func describeRole(role adapterRole) []string {
+func describeRole(role load.AdapterRole) []string {
 	var kinds []string
-	if role.isDriving() {
+	if role.IsDriving() {
 		kinds = append(kinds, "driving")
 	}
-	if role.isDriven() {
+	if role.IsDriven() {
 		kinds = append(kinds, "driven")
 	}
 	return kinds
