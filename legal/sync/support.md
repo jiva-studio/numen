@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Support
-updated: 30 November 2026
+updated: 1 December 2026
 ---
 
 ## 1. Contact
@@ -27,6 +27,8 @@ updated: 30 November 2026
 
 **3.3** By writing to [{{seller.email}}](mailto:{{seller.email}}) from the email address used for the payment.
 
+**3.4** When a Subscription ends, the Identity is read-only from the end of the Paid Period, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export the Cloud Data and cannot write to it. Only after a failed payment are there 7 days of read and write access first. We delete the Cloud Data on day 60.
+
 ## 4. Lost Recovery Words
 
 **4.1** We do not hold the key of an Identity and cannot restore access to it. The Cloud Data cannot be decrypted without it.
@@ -47,6 +49,10 @@ updated: 30 November 2026
 
 **6.3** Keep the key private. The first Identity that enters it receives the Subscription.
 
+**6.3.1** Linking a key to an Identity other than the one that holds it now is a move, also when the key returns to an Identity that held it before. A key may be moved at most once in 30 days and at most three times in 12 months, whichever Identities are involved. The first link of a key and entering the key again in the Identity that holds it do not count.
+
+**6.3.2** After a move the earlier Identity loses the Subscription and is read-only from the day of the move, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export its data and cannot write to it. There is no period of write access after a move. The data are deleted on day 60.
+
 **6.4** A key does not recover data or an Identity. Only the Recovery Words do, and we do not hold them.
 
 ## 7. Lost key
@@ -55,10 +61,24 @@ updated: 30 November 2026
 
 ## 8. This key is already used by another identity
 
-**8.1** The key has already been entered by another Identity. If it was not you, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment, and we can release the key.
+**8.1** The key has been entered by another Identity. If you enter it in your Identity, it moves to your Identity when the limit in clause 6.3.1 allows, also if your Identity held the key before. The other Identity then loses the Subscription and is read-only from the day of the move, with no period of write access.
+
+**8.2** If the limit is reached, the Numen application says that the key cannot be linked now. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment. We may ask you to show that you control the Identity.
+
+**8.3** If the key was entered by someone else and not by you, write to the same address with the same details, and we can release the key.
 
 ## 9. Paid, but nothing on the card
 
 **9.1** Check that the key was entered on a computer, and that the same Identity is linked on the phone.
 
 **9.2** If the Subscription still does not show, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment.
+
+## 10. Limit or restriction on an Identity
+
+**10.1** If the Numen application says that use of the Service is read-only, it shows the reason and how to contact us. A slowdown shows as a request limit: the application asks you to try again later and shows no reason. We give the reason on request at [{{seller.email}}](mailto:{{seller.email}}).
+
+**10.2** Write to [{{seller.email}}](mailto:{{seller.email}}) with the reason shown, if the application shows one. We may ask you to show that you control the Identity. We reply within 3 business days.
+
+**10.3** During a restriction you can still read, export and delete your own data. A restriction ends at the time stated when it was set, or when we lift it.
+
+**10.4** We judge use by amounts and patterns, not by the content of files, which we cannot read. The rules are in clause 9 of the [Terms of Service](/sync/terms).
