@@ -103,7 +103,7 @@ When(
   },
 )
 
-When('the person types the recovery words and presses Restore', async ({ person }) => {
+When('the person submits the recovery words', async ({ person }) => {
   await person.identity.startRestoreFromRecoveryWords()
 })
 
