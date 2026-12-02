@@ -52,8 +52,7 @@ func OpenCLI(c Config, exec *PluginExecution, prefs *PluginPreferences, endpoint
 			if err != nil {
 				return cli.IndexRun{}, err
 			}
-			index := newCLIIndex(r, db, options.ErrorHandler, newCLIPluginWork(install, exec, r))
-			index.source = newSourceBinding(exec, config.SafeMode, install.Endpoints, res)
+			index := newCLIIndex(r, db, options.ErrorHandler, newCLIPluginWork(install, exec, r), newSourceBinding(exec, config.SafeMode, install.Endpoints, res))
 			index.workers = config.machine.ResolvedCompute.Workers
 			prepare := newCLIPreparations(index, install, exec, settingsDeps, plan, vaultDeps)
 			return newCLIIndexed(ports, db, vaultDeps, prepare, run.NewConnectionNoticeTasks(r.tasks).Execute), nil
@@ -97,18 +96,18 @@ func newCLIPluginWork(install pluginInstall, exec *PluginExecution, r *cliRun) c
 }
 
 type cliIndex struct {
-	source   func(ctx context.Context, isWatching bool) (*sourcebridge.Source, func() error, error)
-	workers  int
-	openWork cliPluginWork
-	closers  *[]func() error
-	db       *vaultIndex
-	report   window.ErrorHandler
+	openSource sourceOpener
+	workers    int
+	openWork   cliPluginWork
+	closers    *[]func() error
+	db         *vaultIndex
+	report     window.ErrorHandler
 }
 
-func newCLIIndex(r *cliRun, db *vaultIndex, report window.ErrorHandler, openWork cliPluginWork) cliIndex {
+func newCLIIndex(r *cliRun, db *vaultIndex, report window.ErrorHandler, openWork cliPluginWork, openSource sourceOpener) cliIndex {
 	r.closers = append(r.closers, db.Close)
 	return cliIndex{
-		db: db, report: report, openWork: openWork,
+		db: db, report: report, openWork: openWork, openSource: openSource,
 		closers: &r.closers,
 	}
 }
@@ -169,7 +168,7 @@ func prepareCLIScan(i cliIndex, ctx context.Context, v domain.Vault, plan vaultI
 	if _, err := i.openWork(vaultDeps, i.db, v); err != nil {
 		return indexing.ReadWholeVault{}, err
 	}
-	embedder, why := openCLIEmbedder(i.closers, i.source, ctx)
+	embedder, why := openCLIEmbedder(i.closers, i.openSource, ctx)
 	read, err := readWholeVault(plan, ctx, i.db, embedder.searchSource, v, createRefresh(vaultDeps, i.db, i.db.Notes()))
 	if err != nil {
 		return indexing.ReadWholeVault{}, err
@@ -190,7 +189,7 @@ func openCLISearchSource(i cliIndex, ctx context.Context, v domain.Vault, vaultD
 	if _, err := i.openWork(vaultDeps, i.db, v); err != nil {
 		return sourceAccess{}, err
 	}
-	embedder, why := openCLIEmbedder(i.closers, i.source, ctx)
+	embedder, why := openCLIEmbedder(i.closers, i.openSource, ctx)
 	reportSearchFallback(i.report, why)
 	return embedder, nil
 }
@@ -201,8 +200,8 @@ func reportSearchFallback(errorHandler window.ErrorHandler, err error) {
 	}
 }
 
-func openCLIEmbedder(closers *[]func() error, source func(context.Context, bool) (*sourcebridge.Source, func() error, error), ctx context.Context) (sourceAccess, error) {
-	embedder, closeEmbedder, why := source(ctx, false)
+func openCLIEmbedder(closers *[]func() error, openSource sourceOpener, ctx context.Context) (sourceAccess, error) {
+	embedder, closeEmbedder, why := openSource(ctx, false)
 	if closeEmbedder != nil {
 		*closers = append(*closers, closeEmbedder)
 	}

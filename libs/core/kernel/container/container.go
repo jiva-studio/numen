@@ -232,8 +232,10 @@ func openVaultTextVersions(v vaultParts, db *vaultIndex, plugins textversion.Tex
 	return setVaultSearch(v, chunks)
 }
 
-// newSourceBinding returns the function that opens the search source of the installation, with its description changes watched or not, and follows the source with the chunk size and the health of its plugin.
-func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources) func(ctx context.Context, isWatching bool) (*sourcebridge.Source, func() error, error) {
+// sourceOpener opens the search source of the installation and follows it with the chunk size and the health of its plugin; isWatching also reports the failed reads of its description.
+type sourceOpener func(ctx context.Context, isWatching bool) (*sourcebridge.Source, func() error, error)
+
+func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources) sourceOpener {
 	runtime := getRunningExecution(exec, safeMode).Runtime
 	binding := sourcebridge.Binding{
 		Activator:    runtime.Activator,

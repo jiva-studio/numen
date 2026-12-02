@@ -98,7 +98,7 @@ func NotesShowingMoves(
 
 func GetNoteChanges(notes NoteUseCases) hostvault.NoteChanges { return getNoteChanges(notes) }
 
-func sourceOf(c TestInstallation) func(context.Context, bool) (*sourcebridge.Source, func() error, error) {
+func sourceOf(c TestInstallation) sourceOpener {
 	return newSourceBinding(c.Execution, c.SafeMode, c.Endpoints, c.Resources)
 }
 
