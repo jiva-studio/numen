@@ -28,8 +28,8 @@ permissions:
   contents: read
 
 jobs:
-  # A full run of one engine is about 20 minutes of scenarios on two workers, so each engine is
-  # split into shards of runners of their own. Smoke and named features take one runner per engine.
+  # A full run of one engine takes 10 to 12 minutes on the two workers of one runner, so each engine
+  # is split across four runners. Smoke and named features take one runner per engine.
   plan:
     name: Plan
     runs-on: ubuntu-latest
@@ -40,7 +40,7 @@ jobs:
     steps:
       - id: matrix
         run: |
-          shards=3
+          shards=4
           if [ "$SMOKE" = true ] || [ -n "$FEATURES" ]; then shards=1; fi
           jq -cn --arg engines "$ENGINES" --argjson shards "$shards" \
             '{include: [$engines | splits(" +") | select(. != "") as $engine | range(1; $shards + 1) | {engine: $engine, shard: ., shards: $shards}]}' \
