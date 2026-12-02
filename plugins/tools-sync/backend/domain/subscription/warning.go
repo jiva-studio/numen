@@ -3,8 +3,14 @@ package subscription
 // WarningKey is the key of the health item that tells the subscription does not allow changes, or will not for long.
 const WarningKey = "subscription-needed"
 
-// RestrictedText is what the person reads when the operator restricted the account to reading.
-const RestrictedText = "Writing is limited for this account. Write to support to find out why."
+// GetRestrictedText is what the person reads when the operator restricted the account to reading: the reason code and where to write. An empty code is left out.
+func GetRestrictedText(reasonCode string) string {
+	const head = "Sync is read-only for this account: writing is limited."
+	if reasonCode == "" {
+		return head + " Write to support@jiva.studio."
+	}
+	return head + " Reason: " + reasonCode + ". Write to support@jiva.studio and give this reason."
+}
 
 const (
 	needsText  = "Sync needs a subscription"

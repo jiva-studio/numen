@@ -1,6 +1,8 @@
 package serving
 
 import (
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -53,8 +55,16 @@ func getLocalKey(info model.ModelInfo, local model.LocalModel, err error) string
 	return strings.Join([]string{
 		info.Name, strconv.Itoa(info.Dimensions), strconv.Itoa(info.MaxTokens), info.Pooling,
 		info.Handling.Hash(info.MaxTokens), strings.Join(info.Handling.ExtraInputs, ","),
-		local.Name, local.Dir, local.File, local.Revision,
+		local.Name, local.Dir, local.File, local.Revision, joinFiles(local.Sums), joinFiles(local.Dependencies),
 	}, "|")
+}
+
+func joinFiles(files map[string]string) string {
+	entries := make([]string, 0, len(files))
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		entries = append(entries, name+"="+files[name])
+	}
+	return strings.Join(entries, ",")
 }
 
 func (s *Server) resolveLocalModel(name string) (model.ModelInfo, model.LocalModel, error) {

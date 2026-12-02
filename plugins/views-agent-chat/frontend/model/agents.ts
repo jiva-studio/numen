@@ -51,6 +51,7 @@ export interface ModelChoice {
  */
 export interface AgentList {
   readonly agents: Readonly<Ref<readonly Agent[] | null>>
+  readonly isReloadingRows: Readonly<Ref<boolean>>
   readonly reload: () => Promise<void>
   readonly listModels: () => Promise<void>
   readonly lastChoice: Ref<ModelChoice | null>
@@ -131,6 +132,7 @@ export function createAgentList(
   titles: UnnamedModelTitles,
 ): AgentList {
   const agents = shallowRef<readonly Agent[] | null>(null)
+  const isReloadingRows = shallowRef(false)
   const lastChoice = shallowRef<ModelChoice | null>(null)
   const listedModels = new Map<string, readonly ConnectionRowOption[]>()
   const failedModels = new Set<string>()
@@ -141,6 +143,7 @@ export function createAgentList(
     if (!connections.listRows) return
     const request = ++latest
     isLoading = true
+    isReloadingRows.value = true
     let rows: readonly ConnectionRow[]
     try {
       const all = await connections.listRows(acp.OPERATION_TASK)
@@ -150,6 +153,7 @@ export function createAgentList(
     } catch {
       if (request === latest) {
         agents.value = null
+        isReloadingRows.value = false
         isLoading = false
       }
       return
@@ -166,6 +170,7 @@ export function createAgentList(
       )
     }
     update()
+    isReloadingRows.value = false
     await Promise.all(
       rows.map(async (row) => {
         try {
@@ -197,7 +202,7 @@ export function createAgentList(
     await reload()
   }
 
-  return { agents, reload, listModels, lastChoice }
+  return { agents, isReloadingRows, reload, listModels, lastChoice }
 }
 
 /**
@@ -367,12 +372,13 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
       canSubmit: computed(
         () =>
           !connections.listRows ||
-          options.value.some(
-            (one) =>
-              one.isAvailable &&
-              one.agentId === current.value?.agentId &&
-              one.modelId === current.value.modelId,
-          ),
+          (!list.isReloadingRows.value &&
+            options.value.some(
+              (one) =>
+                one.isAvailable &&
+                one.agentId === current.value?.agentId &&
+                one.modelId === current.value.modelId,
+            )),
       ),
     },
     stopReasoning,

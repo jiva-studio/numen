@@ -241,3 +241,63 @@ func TestCloseJoinsServeErrorAndShutdownCloseError(t *testing.T) {
 		t.Fatalf("Close with listener close error = %v, want %v", err, errClose)
 	}
 }
+
+func TestReadResultCases(t *testing.T) {
+	t.Run("unknown tool error", func(t *testing.T) {
+		res := readResult("note_read", &tools.CallResponse{Error: tools.ErrorCodeUnknownTool})
+		if !res.IsError || len(res.Content) != 1 {
+			t.Fatalf("res = %+v, want IsError with 1 content", res)
+		}
+		if tc, ok := res.Content[0].(*sdk.TextContent); !ok || tc.Text != "unknown tool: note_read" {
+			t.Fatalf("content = %#v, want unknown tool: note_read", res.Content[0])
+		}
+	})
+
+	t.Run("bad arguments error", func(t *testing.T) {
+		res := readResult("note_read", &tools.CallResponse{Error: tools.ErrorCodeBadArguments})
+		if !res.IsError || len(res.Content) != 1 {
+			t.Fatalf("res = %+v, want IsError with 1 content", res)
+		}
+		if tc, ok := res.Content[0].(*sdk.TextContent); !ok || tc.Text != "the arguments are not a JSON object" {
+			t.Fatalf("content = %#v, want bad arguments message", res.Content[0])
+		}
+	})
+
+	t.Run("text and structured content", func(t *testing.T) {
+		res := readResult("note_read", &tools.CallResponse{
+			Result: &tools.CallResult{
+				Text:       "hello",
+				Structured: []byte(`{"ok":true}`),
+				IsError:    false,
+			},
+		})
+		if res.IsError || res.StructuredContent == nil || len(res.Content) != 1 {
+			t.Fatalf("res = %+v", res)
+		}
+		if tc, ok := res.Content[0].(*sdk.TextContent); !ok || tc.Text != "hello" {
+			t.Fatalf("content = %#v, want hello", res.Content[0])
+		}
+	})
+
+	t.Run("structured fallback when text is empty", func(t *testing.T) {
+		res := readResult("note_read", &tools.CallResponse{
+			Result: &tools.CallResult{
+				Structured: []byte(`{"count":3}`),
+				IsError:    true,
+			},
+		})
+		if !res.IsError || len(res.Content) != 1 {
+			t.Fatalf("res = %+v", res)
+		}
+		if tc, ok := res.Content[0].(*sdk.TextContent); !ok || tc.Text != `{"count":3}` {
+			t.Fatalf("content = %#v, want structured JSON fallback", res.Content[0])
+		}
+	})
+
+	t.Run("empty result omits content", func(t *testing.T) {
+		res := readResult("note_read", &tools.CallResponse{Result: &tools.CallResult{}})
+		if res.IsError || len(res.Content) != 0 || res.StructuredContent != nil {
+			t.Fatalf("res = %+v, want empty non-error result", res)
+		}
+	})
+}

@@ -1,4 +1,20 @@
 // Stryker disable StringLiteral: interface copy
+const SUPPORT_EMAIL = 'support@jiva.studio'
+
+function getWaitText(seconds: number): string {
+  if (seconds <= 0) {
+    return ''
+  }
+  if (seconds < 3600) {
+    const minutes = Math.ceil(seconds / 60)
+    return ` Try again in ${minutes === 1 ? 'a minute' : `${minutes} minutes`}.`
+  }
+  if (seconds < 48 * 3600) {
+    return ` Try again in ${Math.ceil(seconds / 3600)} hours.`
+  }
+  return ` Try again in ${Math.ceil(seconds / 86_400)} days.`
+}
+
 export const WORDS = {
   syncingLabel: 'Syncing…',
   statusSyncing: 'Syncing',
@@ -30,9 +46,7 @@ export const WORDS = {
   alreadySubscribed: 'This identity already has a subscription.',
   paymentReversed: 'The payment for this key was refunded. The key cannot be linked.',
   tooManyAttempts: (seconds: number): string =>
-    seconds < 60
-      ? 'Too many wrong keys. Try again in a minute.'
-      : `Too many wrong keys. Try again in ${Math.ceil(seconds / 60)} minutes.`,
+    `The key cannot be linked now.${getWaitText(seconds)} To ask us to clear the limit, write to ${SUPPORT_EMAIL} with the Creem order number or the email address used at checkout.`,
   billingUnavailable: 'This sync server does not sell subscriptions.',
   renews: 'Renews',
   trialUntil: 'Trial until',

@@ -609,3 +609,38 @@ func TestReadErrorAndFailureMessage(t *testing.T) {
 		}
 	})
 }
+
+func TestConfigOptionsReadModelsAndLevels(t *testing.T) {
+	sess := &Session{}
+	sess.readConfigOptions([]configOption{
+		{
+			ID:           "model",
+			Category:     "model",
+			Type:         "select",
+			CurrentValue: "m2",
+			Options: []optionValue{
+				{Name: "Group", Options: []optionValue{
+					{Value: "m1", Name: "Model One"},
+					{Value: "m2", Name: "Model Two"},
+				}},
+			},
+		},
+		{
+			ID:           "thought",
+			Category:     "thought_level",
+			Type:         "select",
+			CurrentValue: "high",
+			Options: []optionValue{
+				{Value: "low", Name: ""},
+				{Value: "high", Name: "High"},
+			},
+		},
+	})
+	listing := sess.GetListing()
+	if listing.Current != "m2" || len(listing.Models) != 2 || listing.Models[0].ID != "m1" || listing.Models[1].Name != "Model Two" {
+		t.Fatalf("models listing = %+v", listing)
+	}
+	if listing.Level != "high" || len(listing.Levels) != 2 || listing.Levels[0].Title != "low" || listing.Levels[1].Title != "High" {
+		t.Fatalf("levels listing = %+v", listing)
+	}
+}

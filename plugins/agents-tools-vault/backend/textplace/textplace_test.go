@@ -177,3 +177,60 @@ func TestCheckReadRejectsAPageWithAStart(t *testing.T) {
 		}
 	}
 }
+
+func TestIsPastPage(t *testing.T) {
+	spans := []textplace.Span{
+		{Start: 0, End: 5, Selector: textplace.Selector{Page: 1}},
+		{Start: 5, End: 10, Selector: textplace.Selector{Page: 2}},
+		{Start: 10, End: 15, Selector: textplace.Selector{Page: 3}},
+	}
+	if !textplace.IsPastPage(spans, 1) {
+		t.Error("IsPastPage(spans, 1) = false, want true")
+	}
+	if !textplace.IsPastPage(spans, 2) {
+		t.Error("IsPastPage(spans, 2) = false, want true")
+	}
+	if textplace.IsPastPage(spans, 3) {
+		t.Error("IsPastPage(spans, 3) = true, want false")
+	}
+	if textplace.IsPastPage(spans, 4) {
+		t.Error("IsPastPage(spans, 4) = true, want false")
+	}
+	if textplace.IsPastPage(nil, 1) {
+		t.Error("IsPastPage(nil, 1) = true, want false")
+	}
+}
+
+func TestGetNextStartAndCheckStart(t *testing.T) {
+	if got := textplace.GetNextStart(10, 10); got != nil {
+		t.Errorf("GetNextStart(10, 10) = %v, want nil", *got)
+	}
+	if got := textplace.GetNextStart(12, 10); got != nil {
+		t.Errorf("GetNextStart(12, 10) = %v, want nil", *got)
+	}
+	if got := textplace.GetNextStart(4, 10); got == nil || *got != 4 {
+		t.Errorf("GetNextStart(4, 10) = %v, want 4", got)
+	}
+
+	if err := textplace.CheckStart(0, 0); err != nil {
+		t.Errorf("CheckStart(0, 0) = %v, want nil", err)
+	}
+	if err := textplace.CheckStart(4, 10); err != nil {
+		t.Errorf("CheckStart(4, 10) = %v, want nil", err)
+	}
+	if err := textplace.CheckStart(10, 10); err == nil {
+		t.Error("CheckStart(10, 10) = nil, want error")
+	}
+	if err := textplace.CheckStart(11, 10); err == nil {
+		t.Error("CheckStart(11, 10) = nil, want error")
+	}
+}
+
+func TestFormatAddresses(t *testing.T) {
+	if got := textplace.FormatAddress("books/my book.pdf", 12, 34); got != "numen:books%2Fmy%20book.pdf?start=12&length=34" {
+		t.Errorf("FormatAddress = %q, want escaped passage address", got)
+	}
+	if got := textplace.FormatFileAddress("books/my book.pdf"); got != "numen:books%2Fmy%20book.pdf" {
+		t.Errorf("FormatFileAddress = %q, want escaped file address", got)
+	}
+}

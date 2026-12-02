@@ -6,7 +6,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, mount, flushPromises } from '@vue/test-utils'
 import { h, nextTick } from 'vue'
 import { MessageComposer } from '../message-composer'
-import type { ConnectionRow, JsonValue } from '@numen/plugin-sdk'
+import type {
+  ConnectionHost,
+  ConnectionRow,
+  ConnectionRowOption,
+  JsonValue,
+} from '@numen/plugin-sdk'
 import { createAgentList, useAgentChoice } from './agents'
 import { createAgentKind } from './kind'
 import { useAgentConversation, type AgentTabState } from './useAgentConversation'
@@ -674,5 +679,71 @@ describe('a model listing that fails', () => {
 
     expect(choice.offered.failedAgentIds.value).toStrictEqual([])
     expect(readOptions(choice)).toStrictEqual(['Meadow agent · Clover'])
+  })
+
+  it('withholds submission while rows are reloading after a settings change', async () => {
+    let releaseReload!: (rows: readonly ConnectionRow[]) => void
+    const modelResolvers: ((options: readonly ConnectionRowOption[]) => void)[] = []
+    let call = 0
+    const host: ConnectionHost = {
+      ...createAgentConnections({ frames: [] }).host,
+      listRows: () => {
+        call++
+        if (call === 1) return Promise.resolve([row('c-old', 'Old agent', { model: 'old-model' })])
+        return new Promise<readonly ConnectionRow[]>((resolve) => {
+          releaseReload = resolve
+        })
+      },
+      listRowOptions: () =>
+        new Promise<readonly ConnectionRowOption[]>((resolve) => {
+          modelResolvers.push(resolve)
+        }),
+    }
+    const list = createAgentList(host, WORDS)
+    const choice = useAgentChoice(host, list)
+
+    const initial = list.reload()
+    await flushPromises()
+    expect(choice.selected.canSubmit.value).toBe(true)
+    expect(choice.selected.agentId.value).toBe('c-old')
+
+    const reloading = list.reload()
+    expect(choice.selected.canSubmit.value).toBe(false)
+
+    releaseReload([row('c-new', 'New agent', { model: 'new-model' })])
+    await flushPromises()
+    expect(choice.selected.agentId.value).toBe('c-new')
+    expect(choice.selected.modelId.value).toBe('new-model')
+    expect(choice.selected.canSubmit.value).toBe(true)
+
+    for (const resolve of modelResolvers) resolve([])
+    await Promise.all([initial, reloading])
+  })
+
+  it('keeps submission withheld when an older row reload settles during a newer reload', async () => {
+    const resolvers: ((rows: readonly ConnectionRow[]) => void)[] = []
+    const host: ConnectionHost = {
+      ...createAgentConnections({ frames: [] }).host,
+      listRows: () =>
+        new Promise<readonly ConnectionRow[]>((resolve) => {
+          resolvers.push(resolve)
+        }),
+      listRowOptions: () => Promise.resolve([]),
+    }
+    const list = createAgentList(host, WORDS)
+    const choice = useAgentChoice(host, list)
+
+    const first = list.reload()
+    const second = list.reload()
+    expect(choice.selected.canSubmit.value).toBe(false)
+
+    resolvers[0]!([row('c-stale', 'Stale agent', { model: 'stale' })])
+    await flushPromises()
+    expect(choice.selected.canSubmit.value).toBe(false)
+
+    resolvers[1]!([row('c-fresh', 'Fresh agent', { model: 'fresh' })])
+    await Promise.all([first, second])
+    expect(choice.selected.agentId.value).toBe('c-fresh')
+    expect(choice.selected.canSubmit.value).toBe(true)
   })
 })

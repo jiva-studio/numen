@@ -47,7 +47,7 @@ func (k kind) getType() *cel.Type {
 type Result int
 
 const (
-	// False is a condition that does not hold.
+	// False is a condition that does not hold or that fails to evaluate.
 	False Result = iota
 	// True is a condition that holds.
 	True
@@ -166,7 +166,8 @@ func (c Condition) hasVariablePrefix(prefix string) bool {
 
 // Evaluate gives the value of the condition over the values, by the qualified names of the variables,
 // such as "target.isNote", and "config" for the map of the settings. A variable the values do not give
-// makes the condition Unknown where its value decides it. A setting config does not hold makes it False.
+// makes the condition Unknown where its value decides it. A condition that fails to evaluate,
+// such as over a setting config does not hold, is False: it fails closed.
 func (c Condition) Evaluate(values map[string]any) Result {
 	if c.program == nil {
 		return True
@@ -181,8 +182,9 @@ func (c Condition) Evaluate(values map[string]any) Result {
 		}
 	}
 	partial, err := cel.PartialVars(activation, unknown...)
+	// gomutants:disable-next-line BRANCH_IF reason="PartialVars fails only on nil or non-map bindings, and the activation is always a non-nil map"
 	if err != nil {
-		return Unknown
+		return False
 	}
 	out, _, err := c.program.Eval(partial)
 	switch {

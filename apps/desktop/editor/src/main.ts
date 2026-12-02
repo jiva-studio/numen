@@ -3,12 +3,10 @@ import { createKeepaliveTransport, createOriginTransport } from '@numen/core-cli
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createFrameRuntimeLoader, openExternalUrl } from '@numen/plugin-loader'
 import { interceptExternalLinks } from './features/external-links'
+import { refuseBrowserMenu } from './features/browser-menu'
 import { createRoot } from './app/createRoot'
 
-// The window draws its own menus. The one the webview draws carries a browser's
-// idea of what is here — inspect, reload, view source — and refusing it
-// everywhere leaves the right button to the application.
-document.addEventListener('contextmenu', (event) => event.preventDefault())
+refuseBrowserMenu()
 
 const loadFrameRuntime = createFrameRuntimeLoader()
 
