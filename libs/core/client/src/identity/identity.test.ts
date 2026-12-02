@@ -23,7 +23,7 @@ import {
 } from '@numen/protocol'
 import { createIdentityRpc } from '../clients'
 import { createCoreTransport, type CoreAnswers } from '../testing'
-import { createIdentityClient, type IdentityInfo } from './identity'
+import { ChainOutdatedError, createIdentityClient, type IdentityInfo } from './identity'
 
 const WORDS = [
   'legal',
@@ -58,6 +58,13 @@ describe('createIdentityClient', () => {
       getIdentity: () => create(GetIdentityResponseSchema, { identity: INFO }),
     })
     expect(await client.account.get()).toStrictEqual(EXPECTED)
+  })
+
+  it('throws when the core ended the restore as outdated', async () => {
+    const client = createClient({
+      getIdentity: () => create(GetIdentityResponseSchema, { error: ErrorCode.CHAIN_OUTDATED }),
+    })
+    await expect(client.account.get()).rejects.toBeInstanceOf(ChainOutdatedError)
   })
 
   it('reads no identity when the core answers none', async () => {

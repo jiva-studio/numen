@@ -180,6 +180,14 @@ export interface IdentityClient {
   readonly devices: DevicesClient
 }
 
+/** The sync server holds an older chain than the recovery kit names, or none: the restore ended and kept nothing. */
+export class ChainOutdatedError extends Error {
+  constructor(detail: string) {
+    super(detail)
+    this.name = 'ChainOutdatedError'
+  }
+}
+
 const readInfo = (info: ProtoIdentityInfo): IdentityInfo => ({
   accountFingerprint: info.accountFingerprint,
   deviceFingerprint: info.deviceFingerprint,
@@ -310,6 +318,7 @@ const createAccountClient = (rpc: AccountRpc): AccountClient => ({
   get: async () => {
     const { identity, error, detail } = await rpc.getIdentity({})
     if (error === ProtoErrorCode.KEY_STORE_FAILED) throw new Error(detail)
+    if (error === ProtoErrorCode.CHAIN_OUTDATED) throw new ChainOutdatedError(detail)
     return identity === undefined ? undefined : readInfo(identity)
   },
   generateWords: async () => [...(await rpc.generateRecoveryWords({})).words],
