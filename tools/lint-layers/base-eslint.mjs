@@ -329,21 +329,26 @@ export function createPureSegmentConfig(options = {}) {
 }
 
 /**
- * The block that bans, in the sources of `files`, the calls that read the clock, randomness or the
- * window. It sets no `no-restricted-globals`: the base configuration bans the globals, and a list
- * set here would replace the one of the base.
+ * The blocks that ban, in the sources of `files`, the calls that read the clock, randomness or the
+ * window, and the pure segments' own block after them. A block replaces the `no-restricted-syntax`
+ * of an earlier one instead of merging with it, so the port block alone would drop the timers the
+ * base bans in `lib/` and `domain/`. It sets no `no-restricted-globals`: the base configuration bans
+ * the globals, and a list set here would replace the one of the base.
  *
  * @param {{ files: string[], ignores?: string[], clockFunction?: string, monotonicFunction?: string, measureFunction?: string }} options
- * @returns {object}
+ * @returns {Array<object>}
  */
 export function createPortConfig({ files, ignores = [], ...clockFunctions }) {
-  return {
-    files,
-    ignores,
-    rules: {
-      'no-restricted-syntax': ['error', ...createDeterminismSelectors(clockFunctions)],
+  return [
+    {
+      files,
+      ignores,
+      rules: {
+        'no-restricted-syntax': ['error', ...createDeterminismSelectors(clockFunctions)],
+      },
     },
-  }
+    createPureSegmentConfig(clockFunctions),
+  ]
 }
 
 /**
