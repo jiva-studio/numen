@@ -21,7 +21,7 @@ func TestMatchMovesPairsAnEditedNoteByItsIdentifier(t *testing.T) {
 	added := []source.FileKey{note("science/Entropy.md", "01JENTROPY", 180, "h-new")}
 
 	got := source.MatchMoves(vanished, added)
-	want := []source.Move{{From: "physics/Entropy.md", To: "science/Entropy.md"}}
+	want := []source.Move{{From: "physics/Entropy.md", To: "science/Entropy.md", IsEdited: true}}
 	if !slices.Equal(got, want) {
 		t.Errorf("moves %v, want %v", got, want)
 	}
@@ -92,5 +92,27 @@ func TestMatchMovesPairsNoFileWithoutHash(t *testing.T) {
 
 	if got := source.MatchMoves(vanished, added); len(got) != 0 {
 		t.Errorf("moves %v, want none", got)
+	}
+}
+
+func TestMatchMovesMarksANoteMatchedByIdentifierAsEditedWhenOnlyItsBytesDiffer(t *testing.T) {
+	vanished := []source.FileKey{note("physics/Entropy.md", "01JENTROPY", 120, "h-old")}
+	added := []source.FileKey{note("science/Entropy.md", "01JENTROPY", 120, "h-new")}
+
+	got := source.MatchMoves(vanished, added)
+	want := []source.Move{{From: "physics/Entropy.md", To: "science/Entropy.md", IsEdited: true}}
+	if !slices.Equal(got, want) {
+		t.Errorf("moves %v, want %v", got, want)
+	}
+}
+
+func TestMatchMovesMarksANoteMatchedByIdentifierAsEditedWhenItsOldHashIsUnknown(t *testing.T) {
+	vanished := []source.FileKey{note("physics/Entropy.md", "01JENTROPY", 120, "")}
+	added := []source.FileKey{note("science/Entropy.md", "01JENTROPY", 120, "h-new")}
+
+	got := source.MatchMoves(vanished, added)
+	want := []source.Move{{From: "physics/Entropy.md", To: "science/Entropy.md", IsEdited: true}}
+	if !slices.Equal(got, want) {
+		t.Errorf("moves %v, want %v", got, want)
 	}
 }
