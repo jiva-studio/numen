@@ -46,14 +46,18 @@ func (c TestInstallation) Themes(say func(string)) (*theme.Service, error) {
 func (c TestInstallation) CutNotes() chunking.CutNotes { return cutNotes(indexPlanOf(c).ChunkPolicy) }
 
 func (c TestInstallation) Embedder(ctx context.Context) (searchsourceport.Source, func() error, error) {
-	source, closeSource, err := openSource(sourceOf(c), ctx)
+	opener := sourceOf(c)
+	source, closeSource, err := opener.Binding.Open(ctx)
+	opener.Follow(source)
 	return getSourceAccess(source).searchSource, closeSource, err
 }
 
 func (c TestInstallation) EmbedderReady() bool { return embedderReady(sourceOf(c)) }
 
 func (c TestInstallation) Embedders(ctx context.Context) (indexing, asking searchsourceport.Source, closer func() error, why error) {
-	source, closer, err := openWatchedSource(sourceOf(c), ctx)
+	opener := sourceOf(c)
+	source, closer, err := opener.Binding.OpenWatching(ctx)
+	opener.Follow(source)
 	access := getSourceAccess(source)
 	return access.searchSource, access.searchSource, closer, err
 }
@@ -97,11 +101,11 @@ func NotesShowingMoves(
 
 func GetNoteChanges(notes NoteUseCases) hostvault.NoteChanges { return getNoteChanges(notes) }
 
-func sourceOf(c TestInstallation) *sourceOpener {
+func sourceOf(c TestInstallation) sourceOpener {
 	return newSourceBinding(c.Execution, c.SafeMode, c.Endpoints, c.Resources)
 }
 
-func embedderReady(c *sourceOpener) bool {
+func embedderReady(c sourceOpener) bool {
 	_, err := c.Binding.Plugins.ResolveCapability(bridge.CapabilitySearchSource)
 	return err == nil
 }

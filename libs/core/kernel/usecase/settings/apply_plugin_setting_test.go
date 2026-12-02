@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/healthitems"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
@@ -21,11 +20,11 @@ type pluginRuntime struct {
 	syncError      error
 	stopError      error
 	valuesAtNotify map[string]any
-	health         *healthitems.Items
+	health         *plugin.HealthList
 }
 
 func newPluginRuntime() *pluginRuntime {
-	return &pluginRuntime{values: map[string]any{"mode": "a"}, health: healthitems.NewItems()}
+	return &pluginRuntime{values: map[string]any{"mode": "a"}, health: plugin.NewHealthList()}
 }
 
 func (r *pluginRuntime) ReplaceSetting(_, key string, value any) (any, bool, bool) {

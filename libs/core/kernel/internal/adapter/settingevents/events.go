@@ -8,7 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
-// Events delivers the settings that change to the readers that joined. It keeps the values the readers were
+// Events delivers the settings that change to the readers that joined. Nil events have no reader, and they deliver nothing. It keeps the values the readers were
 // last told, and it holds the stop function of the watch of the file while a reader is joined.
 type Events struct {
 	mu          sync.Mutex
@@ -26,6 +26,11 @@ func New() *Events {
 // of the file and passes the values and the stop function of the watch to Start. The returned function stops
 // the delivery and closes the channel; the last reader to leave stops the watch.
 func (e *Events) Join() (changes <-chan []settings.Setting, leave func(), isFirst bool) {
+	if e == nil {
+		closed := make(chan []settings.Setting)
+		close(closed)
+		return closed, func() {}, false
+	}
 	one := newSubscriber()
 	e.mu.Lock()
 	isFirst = len(e.subscribers) == 0
@@ -49,6 +54,9 @@ func (e *Events) Join() (changes <-chan []settings.Setting, leave func(), isFirs
 // Start sets the values that a change is measured against, and the function that stops the watch of the
 // file once the last reader is gone.
 func (e *Events) Start(values settings.Values, stop func()) {
+	if e == nil {
+		return
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if len(e.subscribers) == 0 {
@@ -60,6 +68,9 @@ func (e *Events) Start(values settings.Values, stop func()) {
 
 // IsActive reports whether a reader waits for changes.
 func (e *Events) IsActive() bool {
+	if e == nil {
+		return false
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.values != nil
@@ -74,6 +85,9 @@ func (e *Events) end() {
 
 // Publish delivers every setting of now that differs from what the readers were last told, as one batch.
 func (e *Events) Publish(now settings.Values) {
+	if e == nil {
+		return
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.values == nil {

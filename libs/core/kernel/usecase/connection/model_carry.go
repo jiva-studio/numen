@@ -154,8 +154,8 @@ func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callR
 	for tries := 1; ; tries++ {
 		value, err := call.callOnce(ctx)
 		if err == nil {
-			if c.options != nil {
-				c.options.RefreshRunning(resolved.ID)
+			if c.handleAnswer != nil {
+				c.handleAnswer(resolved.ID)
 			}
 			return rowOutcome{value: value, name: resolved.Name, isDone: true}, false
 		}

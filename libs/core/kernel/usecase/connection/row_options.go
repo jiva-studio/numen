@@ -141,8 +141,11 @@ func (o *Options) DropConnection(pluginID, connectionID string) {
 
 // RefreshRunning asks the provider again, in the background, for every listing kept for the connection,
 // only while the plugin of the connection runs: a plugin that does not run is not started. While such a
-// refresh of the connection runs, another is not started.
+// refresh of the connection runs, another is not started. It does nothing on nil options.
 func (o *Options) RefreshRunning(connectionID string) {
+	if o == nil {
+		return
+	}
 	if !o.deps.Lists.begin(connectionID) {
 		return
 	}

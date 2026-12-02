@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"connectrpc.com/connect"
 
@@ -45,7 +46,7 @@ type Source struct {
 	changeMu   sync.Mutex
 	announced  searchsource.Description
 	listeners  []func()
-	reads      readReports
+	reads      atomic.Pointer[readReports]
 	stopWatch  func()
 }
 
@@ -78,7 +79,7 @@ func OpenWatching(
 	if err != nil {
 		return nil, err
 	}
-	b.reads.handle = handleReadError
+	b.updateReads(func(reads *readReports) { reads.handle = handleReadError })
 	b.stopWatch = plugins.WatchPluginConfig(b.service.PluginID, b.announceDescriptionChange)
 	b.reportReadError(readErr)
 	return b, nil
@@ -265,18 +266,27 @@ func (b *Source) WatchDescription(fn func()) {
 // failed read the description and the listeners stay as they were, and the next read that succeeds
 // announces the change.
 func (b *Source) SetDescriptionReadErrorHandler(fn func(error)) {
-	b.reads.mu.Lock()
-	defer b.reads.mu.Unlock()
-	b.reads.handle = fn
+	b.updateReads(func(reads *readReports) { reads.handle = fn })
 }
 
 func (b *Source) reportReadError(err error) {
-	b.reads.mu.Lock()
-	b.reads.last = readOutcome{err: err, isRead: true}
-	handle := b.reads.handle
-	b.reads.mu.Unlock()
-	if handle != nil {
-		handle(err)
+	next := b.updateReads(func(reads *readReports) { reads.last = readOutcome{err: err, isRead: true} })
+	if next.handle != nil {
+		next.handle(err)
+	}
+}
+
+func (b *Source) updateReads(change func(*readReports)) readReports {
+	for {
+		current := b.reads.Load()
+		var next readReports
+		if current != nil {
+			next = *current
+		}
+		change(&next)
+		if b.reads.CompareAndSwap(current, &next) {
+			return next
+		}
 	}
 }
 
@@ -286,10 +296,7 @@ func (b *Source) PluginID() string { return b.service.PluginID }
 // WatchReadError registers fn as SetDescriptionReadErrorHandler does, and passes it the outcome of the last read
 // at once, so that no outcome is lost between the open of the source and the registration.
 func (b *Source) WatchReadError(fn func(error)) {
-	b.reads.mu.Lock()
-	b.reads.handle = fn
-	last := b.reads.last
-	b.reads.mu.Unlock()
+	last := b.updateReads(func(reads *readReports) { reads.handle = fn }).last
 	if last.isRead {
 		fn(last.err)
 	}
@@ -297,7 +304,6 @@ func (b *Source) WatchReadError(fn func(error)) {
 
 // readReports is the handler of the outcomes of the reads of the description and the last outcome.
 type readReports struct {
-	mu     sync.Mutex
 	handle func(error)
 	last   readOutcome
 }
