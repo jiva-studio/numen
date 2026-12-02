@@ -36,6 +36,8 @@ export type {
   Disposable,
   EditorSettings,
   FileBuffers,
+  FileFailure,
+  FileText,
   JsonObject,
   JsonValue,
   LinkDirection,

@@ -43,11 +43,9 @@ test('a call written inside a string is a literal and not a call', () => {
 
 test('a network call carries the target its first argument starts with', () => {
   const tree = parseTypeScript(`
-import { getAssetUrl } from '@numen/plugin-sdk'
 fetch('https://api.numen.md/a')
 fetch(\`https://api.numen.md/\${id}\`)
 fetch(\`\${base}/b\`)
-fetch(getAssetUrl(path))
 new EventSource(url)
 new XMLHttpRequest()
 cache.fetch('https://cache.numen.md')
@@ -58,7 +56,6 @@ window.fetch('https://window.numen.md')
     { name: 'fetch', target: { kind: 'literal', text: 'https://api.numen.md/a' } },
     { name: 'fetch', target: { kind: 'literal', text: 'https://api.numen.md/' } },
     { name: 'fetch', target: { kind: 'unknown' } },
-    { name: 'fetch', target: { kind: 'helper' } },
     { name: 'EventSource', target: { kind: 'unknown' } },
     { name: 'XMLHttpRequest', target: { kind: 'unknown' } },
   ])

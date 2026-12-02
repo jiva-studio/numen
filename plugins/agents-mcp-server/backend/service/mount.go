@@ -23,7 +23,7 @@ func Mount(s *server.Server) error {
 		return srv.Close(context.Background())
 	})
 
-	s.SetConfigure(func(ctx context.Context, values map[string]string) error {
+	s.SetUpdateConfig(func(values map[string]string) {
 		if !srv.host.Aggregator.HasClient() {
 			if endpoint, err := hostcall.ReadVars(values); err == nil {
 				srv.host.Aggregator.SetClient(tools.NewClient(endpoint))
@@ -33,8 +33,6 @@ func Mount(s *server.Server) error {
 		}
 
 		srv.SetToken(exposetools.ParseSettings(values).Token)
-		srv.host.Sync(ctx)
-		return nil
 	})
 
 	s.Register("/mcp", srv.Handler())

@@ -1043,6 +1043,31 @@ describe('the choice to discover the connections of a plugin', () => {
       [['org.example.chat', 'discover'], { agents: true }],
     ])
   })
+
+  it('marks the connection rows section busy while its setting write is pending', async () => {
+    const pending = ref(true)
+    const installation = createInstallation({
+      isPending: (path) => pending.value && path.join('.') === 'org.example.chat.agents',
+      plugins: ref([chat]),
+    })
+    const wrapper = mount(PluginDetail, {
+      props: {
+        settings: installation.settings,
+        manager: installation.plugin,
+        connections: installation.connections,
+        plugin: chat,
+      },
+    })
+
+    expect(findRows(wrapper).props('isPending')).toBe(true)
+    expect(findRows(wrapper).get('section.connection-rows').attributes('aria-busy')).toBe('true')
+
+    pending.value = false
+    await flushPromises()
+
+    expect(findRows(wrapper).props('isPending')).toBe(false)
+    expect(findRows(wrapper).get('section.connection-rows').attributes('aria-busy')).toBeUndefined()
+  })
 })
 
 describe('PluginDetail setting groups', () => {

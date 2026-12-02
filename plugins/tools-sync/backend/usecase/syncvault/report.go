@@ -49,6 +49,7 @@ func (r reporter) raise(ctx context.Context, key, text string) error {
 
 func (r reporter) settle(ctx context.Context, id hostdomain.VaultID, err error) error {
 	var quota transfer.QuotaExceededError
+	var restricted transfer.AccountRestrictedError
 	var notReady transfer.BlobNotReadyError
 	switch {
 	case errors.Is(err, transfer.ErrUploadReservationsFull):
@@ -61,8 +62,8 @@ func (r reporter) settle(ctx context.Context, id hostdomain.VaultID, err error) 
 			return err
 		}
 		return r.raise(ctx, getKey(keyStorageFull, id), "Cloud storage is full: changes stay on this device")
-	case errors.As(err, new(transfer.AccountRestrictedError)):
-		return r.raise(ctx, domain.WarningKey, domain.RestrictedText)
+	case errors.As(err, &restricted):
+		return r.raise(ctx, domain.WarningKey, domain.GetRestrictedText(restricted.ReasonCode))
 	case errors.Is(err, transfer.ErrWriteNotAllowed):
 		return r.raise(ctx, domain.WarningKey, r.getRefusedText(ctx))
 	case errors.As(err, &notReady):

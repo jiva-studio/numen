@@ -8,7 +8,11 @@
 import { writeRows, type StoredRow } from '@/entities/connection'
 import type { PluginInfo, PluginSettingInfo } from '@/entities/settings'
 import type { JsonObject, JsonValue } from '@/shared/api/json'
-import { useEnumFields, usePluginFields } from '../../model/usePluginFields'
+import {
+  useEnumFields,
+  usePendingPluginSettings,
+  usePluginFields,
+} from '../../model/usePluginFields'
 import type { InstallationConnections, InstallationSettings, PluginFieldsHost } from '../../types'
 import ConnectionRows from './connection-rows/ConnectionRows.vue'
 
@@ -32,6 +36,7 @@ const deps = {
   getPlugin: () => props.plugin,
 }
 const { getValue, setSetting } = usePluginFields(deps)
+const { isPending } = usePendingPluginSettings(deps)
 const { getShownSettings } = useEnumFields(deps)
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -68,6 +73,7 @@ function isDiscovering(setting: PluginSettingInfo): boolean {
       :value="getValue(setting.key)"
       :connections="props.connections"
       :is-discovering="isDiscovering(setting)"
+      :is-pending="isPending(setting.key)"
       @change="(rows) => onRowsChange(setting.key, rows)"
       @discover="(isOn) => onDiscover(setting.key, isOn)"
       @open-connections="emit('open-connections')"

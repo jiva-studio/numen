@@ -17,6 +17,8 @@ const FAILURE_TEXTS: Readonly<Partial<Record<IdentityErrorCode, string>>> = {
 
 export const IDENTITY_WORDS = {
   loadFailed: 'The identity could not be read.',
+  restoreWaiting:
+    'The sync server has not answered yet. The restore is kept on this device and finishes when the server answers. You can wait, or restore again.',
   chainOutdated:
     'The server has an older state of this account than your recovery kit, or none. Nothing was restored. Check the server and try again.',
   describeFailure: (

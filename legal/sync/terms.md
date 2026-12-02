@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Terms of Service
-updated: 30 November 2026
+updated: 1 December 2026
 ---
 
 ## 1. Parties and definitions
@@ -47,9 +47,15 @@ updated: 30 November 2026
 
 **3.3.1** The key is entered in the Numen application on a computer. The Subscription then shows on a phone after the same Identity is linked there.
 
-**3.3.2** The first Identity that enters a key receives the Subscription. A key is a bearer secret: keep it private. Another Identity cannot use a key that has been used, and we can release a key on proof of purchase, which is the Creem order number or the email address used at checkout.
+**3.3.2** The first Identity that enters a key receives the Subscription. A key is a bearer secret: keep it private. We can release a key on proof of purchase, which is the Creem order number or the email address used at checkout.
 
 **3.3.3** A key does not recover Cloud Data or an Identity. Only the Recovery Words do, and we do not hold them.
+
+**3.3.4** Linking a key to an Identity other than the one that holds it now is a move. A move includes a return to an Identity that held the key before. A key may be moved at most once in 30 days and at most three times in 12 months, whichever Identities are involved. The first link of a key and entering the key again in the Identity that holds it are not moves and do not count.
+
+**3.3.5** When a key is linked to a different Identity, the Subscription moves with it. The earlier Identity loses the Subscription at once and is read-only from the day of the move, as clause 5.1 states. Clause 5.1.1 does not apply to a move: there is no period of write access after it.
+
+**3.3.6** If the limit in clause 3.3.4 is reached, the Numen application tells you that the key cannot be linked now, and the key stays with the Identity that holds it. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used at checkout. We may ask you to show that you control the Identity, as the Privacy Policy describes.
 
 **3.4** Prices include value-added tax and similar sales taxes where they apply to your purchase.
 
@@ -69,11 +75,12 @@ updated: 30 November 2026
 
 ## 5. End of the Subscription
 
-**5.1** When a Subscription ends for any reason, including cancellation, failed payment and refund, the following applies from the end of the Paid Period:
+**5.1** When a Subscription ends for any reason, including cancellation, failed payment, refund and a move of the key under clause 3.3.5, the right to write to the Cloud Data ends. From the end of the Paid Period, or from the day of the move, the Identity is read-only until the Cloud Data is deleted:
 
-- on days 1 to 7, you have read and write access to the Cloud Data;
-- on days 8 to 59, you have read-only access to the Cloud Data;
+- on days 1 to 59, you can read and export the Cloud Data, and cannot write to it;
 - on day 60, we delete the Cloud Data.
+
+**5.1.1** Where the Subscription ends because a payment failed, you also have read and write access on days 1 to 7, and the Identity is read-only on days 8 to 59. No other reason for the end of a Subscription gives read and write access after it ends.
 
 **5.2** You are responsible for ensuring, before the Cloud Data is deleted, that you hold a complete copy of your data. Copies on your devices are not affected by the deletion.
 
@@ -99,7 +106,21 @@ updated: 30 November 2026
 
 **9.2** We may suspend or terminate access to an Identity that materially or repeatedly breaches clause 9.1, or where a court or the law requires it. We give notice where this is practicable.
 
-**9.3** We may discontinue the Service on at least 60 days’ notice. In that case we refund the unused part of the Paid Period.
+**9.3** Fair use. Use of storage, transfer or requests far above the normal use of a personal sync service breaches clause 9.1, and so does use meant to avoid quotas. Examples are uploading and deleting vaults in a loop, using one link or key for several people, and creating Identities to multiply a quota.
+
+**9.4** We watch the volume of storage, transfer and requests of each Identity. We judge by amounts and patterns of use. We cannot read Cloud Data and do not judge by its content.
+
+**9.5** If use breaches clause 9.3, we may slow down the Identity or make it read-only for a time.
+
+**9.6** During a restriction under clause 9.5 you can still read, export and delete your own Cloud Data and delete the Identity.
+
+**9.7** A restriction ends at the time we state when we set it, or when we lift it.
+
+**9.8** For a read-only restriction, the Numen application shows the reason and how to contact us, as clause 8.1 provides, and we tell you by email where you have written to us. A slowdown shows in the application as a request limit: it asks you to try again later. We give the reason for a slowdown on request at [{{seller.email}}](mailto:{{seller.email}}). We hold no email address of an Identity, so we cannot write to you first.
+
+**9.9** A restriction under clause 9.5 does not replace clause 9.2. We may suspend or terminate access to an Identity for a repeated or serious breach as clause 9.2 states, with or without an earlier restriction.
+
+**9.10** We may discontinue the Service on at least 60 days’ notice. In that case we refund the unused part of the Paid Period.
 
 ## 10. Quality of the Service and liability
 

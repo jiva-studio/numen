@@ -14,6 +14,13 @@ type NoteWriter interface {
 	Create(ctx context.Context, path string, content []byte) error
 }
 
+// FileWriter replaces whole files of a vault, notes or not, outside its service folder and its ignored files.
+type FileWriter interface {
+	// WriteFile replaces the file at path. A baseline that is not the zero stat must have the hash of the file on
+	// disk, or nothing is written and edit.ErrStale is returned; a missing file is stale against such a baseline.
+	WriteFile(ctx context.Context, path string, content []byte, baseline domain.FileStat) (vault.WriteResult, error)
+}
+
 type FolderWriter interface {
 	MakeFolder(ctx context.Context, path string) error
 	Import(ctx context.Context, path string, content io.Reader) error
@@ -41,12 +48,6 @@ type FileMover interface {
 type TrashEmptier interface {
 	// ClearTrash deletes everything under the vault's trash and returns the paths it could not delete.
 	ClearTrash(ctx context.Context) (undeleted []string, err error)
-}
-
-// NoteWriters opens a vault for writing notes. Which vault a use case works on
-// is decided while it runs.
-type NoteWriters interface {
-	OpenNoteWriter(v domain.Vault) (NoteWriter, error)
 }
 
 // FolderWriters opens a vault for filling its folders.

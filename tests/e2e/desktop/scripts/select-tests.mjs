@@ -48,6 +48,7 @@ const SPECS = 'specs'
 export const PLUGIN_TESTS = {
   'agents-numen': ['agents.chat', ACCEPTANCE],
   'connections-llm': [ACCEPTANCE],
+  'editors-text': [ACCEPTANCE],
   'agents-tools-vault': ['agents.chat', ACCEPTANCE],
   'agents-tools-window': ['agents.chat', ACCEPTANCE],
   'engines-embeddings': [ACCEPTANCE],
@@ -74,7 +75,8 @@ export const PLUGIN_TESTS = {
 }
 
 /** The scenarios and the code that runs them. */
-const ACCEPTANCE_INPUT = /^(features\/|tests\/acceptance\/|\.github\/workflows\/desktop-acceptance\.yml$)/
+const ACCEPTANCE_INPUT =
+  /^(features\/|tests\/acceptance\/|\.github\/workflows\/desktop-acceptance\.yml$)/
 
 const isAcceptanceInput = (file) => ACCEPTANCE_INPUT.test(file) && !isDocumentation(file)
 
@@ -198,9 +200,9 @@ export const getScopePaths = (scope) => {
   if (tokens.includes('all') || tokens.includes(SPECS)) return undefined
   const named = tokens.filter((one) => one !== 'none' && one !== ACCEPTANCE)
   if (named.length === 0) return []
-  return [...new Set(['tests/shell/', ...named.filter((one) => one !== FLASHCARDS).map(getTokenPath)])].sort((a, b) =>
-    a.localeCompare(b),
-  )
+  return [
+    ...new Set(['tests/shell/', ...named.filter((one) => one !== FLASHCARDS).map(getTokenPath)]),
+  ].sort((a, b) => a.localeCompare(b))
 }
 
 /** The jobs that run `paths` (every test when undefined): each engine split into shards of SHARD_SECONDS. */

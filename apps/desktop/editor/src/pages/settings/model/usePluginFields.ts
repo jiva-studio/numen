@@ -80,6 +80,23 @@ export function usePluginFields(deps: PluginFieldsDeps) {
   }
 }
 
+/** Whether a write of a setting of the plugin is in flight. */
+export function usePendingPluginSettings(deps: PluginFieldsDeps) {
+  const pluginSettings = createFieldSettings(deps)
+  const pendingKeys = computed(
+    () =>
+      new Set(
+        deps
+          .getPlugin()
+          .settings.filter((one) => pluginSettings.isPending(one.key))
+          .map((one) => one.key),
+      ),
+  )
+  return {
+    isPending: (key: string): boolean => pendingKeys.value.has(key),
+  }
+}
+
 /** Whether each setting holds a value other than its default, and the write of the default back. */
 export function useSettingDefaults(deps: PluginFieldsDeps) {
   const pluginSettings = createFieldSettings(deps)

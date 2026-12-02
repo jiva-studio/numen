@@ -66,8 +66,9 @@ export interface VaultNotes {
   read(
     path: string,
   ): Promise<{ readonly body: string; readonly at?: string; readonly error?: string }>
-  // Writes against the observed prose and file fingerprint, returning the fingerprint of the saved note.
-  write(path: string, body: string, observed: { body: string; at: string }): Promise<string>
+  // Writes the prose below the frontmatter against the observed prose and file fingerprint, returning the
+  // fingerprint of the saved note.
+  writeBody(path: string, body: string, observed: { body: string; at: string }): Promise<string>
   // The frontmatter of the note at the path by its keys, and empty for a path holding no note.
   readProperties(path: string): Promise<Readonly<Record<string, JsonValue>>>
 }
@@ -250,6 +251,16 @@ export interface VaultEntry {
   readonly downloadProgress?: number
 }
 
+// FileText is the text of a vault file and the fingerprint of the file it was read from.
+export interface FileText {
+  readonly text: string
+  readonly at: string
+}
+
+// FileFailure is why a file was not read or written: a vault error, or 'changed' where the file is not the
+// one of the baseline, so nothing was written.
+export type FileFailure = ErrorCode | 'changed'
+
 // VaultFiles is what a plugin lists of the folders of the vault, and makes and moves in them.
 export interface VaultFiles {
   list(folder: string): Promise<readonly VaultEntry[]>
@@ -257,6 +268,15 @@ export interface VaultFiles {
   createFolder(path: string): Promise<void>
   // Each answers with the path of what was made, and empty where nothing was.
   createNote(folder: string): Promise<string>
+  // The whole file as UTF-8 text, as it is on disk, with its fingerprint. A note is read with its frontmatter.
+  readText(path: string): Promise<Result<FileText, FileFailure>>
+  // Replaces the whole file with the text if it is still the file of the baseline, the `at` of a read or of the
+  // last write; null writes over whatever is there, or makes the file. The value is the `at` of the file written.
+  writeText(
+    path: string,
+    text: string,
+    baseline: string | null,
+  ): Promise<Result<string, FileFailure>>
   // Calls the handler with the paths whose download starts or ends; the files of those paths are listed again.
   watchDownloads?(handler: (paths: readonly string[]) => void): Disposable
 }

@@ -734,29 +734,6 @@ export const ChangedInAnotherScript: Story = {
   }),
 }
 
-const SETTINGS = `{
-  // The window
-  "app": {
-    "appearance": { "theme": "preset:numen", "textScale": 1 },
-    "agent": { "use": "claude", "serve_tools": false }
-  },
-  "md.numen.engines.embeddings": { "model": "held/tiny-e5-small" }
-}
-`
-
-/**
- * A whole document written in one language: read as that language, and set in
- * the face code is set in. This is what a settings file is opened in.
- */
-export const AWholeDocumentOfCode: Story = {
-  render: renderEditor(SETTINGS, { isLive: false, language: 'json' }),
-}
-
-/** A language no fence answers to leaves the document plain. */
-export const ALanguageNothingAnswersTo: Story = {
-  render: renderEditor(SETTINGS, { isLive: false, language: 'not-a-language' }),
-}
-
 /* ------------------------------- Wikilinks -------------------------------- */
 
 /** One of each form of a wikilink on its own line, then a line to park the caret on. */

@@ -1,8 +1,10 @@
 package supervision
 
 import (
+	"fmt"
 	"io"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -10,6 +12,7 @@ import (
 	"time"
 
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
 
 type outputRecorder struct {
@@ -49,10 +52,13 @@ func TestProcessOutputIsRecordedWithPluginID(t *testing.T) {
 	rec := &outputRecorder{}
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() { defer wg.Done(); forwardOutput(stdout, rec.Record, "org.example.sync", domainlogs.LevelInfo) }()
 	go func() {
 		defer wg.Done()
-		forwardOutput(stderr, rec.Record, "org.example.sync", domainlogs.LevelWarning)
+		forwardOutput(stdout, rec.Record, "org.example.sync", domainlogs.LevelInfo, nil)
+	}()
+	go func() {
+		defer wg.Done()
+		forwardOutput(stderr, rec.Record, "org.example.sync", domainlogs.LevelWarning, nil)
 	}()
 	wg.Wait()
 	if err := cmd.Wait(); err != nil {
@@ -72,7 +78,7 @@ func TestProcessOutputIsRecordedWithPluginID(t *testing.T) {
 
 func TestLongOutputLineIsTruncated(t *testing.T) {
 	rec := &outputRecorder{}
-	forwardOutput(strings.NewReader(strings.Repeat("x", 3*maxOutputLineBytes)+"\nnext\n"), rec.Record, "p", domainlogs.LevelInfo)
+	forwardOutput(strings.NewReader(strings.Repeat("x", 3*maxOutputLineBytes)+"\nnext\n"), rec.Record, "p", domainlogs.LevelInfo, nil)
 	entries := rec.List()
 	if len(entries) != 2 || len(entries[0].Message) > maxOutputLineBytes+32 || !strings.HasSuffix(entries[0].Message, "[truncated]") || entries[1].Message != "next" {
 		t.Fatalf("entries = %d", len(entries))
@@ -84,7 +90,7 @@ func TestSlowLogDoesNotBlockPluginOutput(t *testing.T) {
 	reader, writer := io.Pipe()
 	finished := make(chan struct{})
 	go func() {
-		forwardOutput(reader, func(domainlogs.Entry) { <-release }, "p", domainlogs.LevelInfo)
+		forwardOutput(reader, func(domainlogs.Entry) { <-release }, "p", domainlogs.LevelInfo, nil)
 		close(finished)
 	}()
 	for range 10 * outputQueueLines {
@@ -100,5 +106,49 @@ func TestSlowLogDoesNotBlockPluginOutput(t *testing.T) {
 	case <-finished:
 	case <-time.After(10 * time.Second):
 		t.Fatal("pump did not finish")
+	}
+}
+
+func TestOutputLinesReachTheTailWhenNoLogIsSet(t *testing.T) {
+	tail := newStderrTail(stderrTailLines, testsupport.NewClock().StartTimer)
+
+	forwardOutput(strings.NewReader("loading model kestrel-small\nerror: model file kestrel-small.bin is missing\n"), nil, "p", domainlogs.LevelWarning, tail)
+
+	got := getLinesWithin(t, tail, time.Hour, 10*time.Second)
+	if want := []string{"loading model kestrel-small", "error: model file kestrel-small.bin is missing"}; !slices.Equal(got, want) {
+		t.Fatalf("lines = %q, want %q", got, want)
+	}
+}
+
+func TestOutputLinesReachTheTailWhenTheLogQueueIsFull(t *testing.T) {
+	release := make(chan struct{})
+	reader, writer := io.Pipe()
+	tail := newStderrTail(stderrTailLines, testsupport.NewClock().StartTimer)
+	finished := make(chan struct{})
+	go func() {
+		forwardOutput(reader, func(domainlogs.Entry) { <-release }, "p", domainlogs.LevelWarning, tail)
+		close(finished)
+	}()
+	t.Cleanup(func() {
+		if err := writer.Close(); err != nil {
+			t.Error(err)
+		}
+		close(release)
+		<-finished
+	})
+	var lines []string
+	for index := 1; index <= 300; index++ {
+		line := fmt.Sprintf("line-%03d", index)
+		lines = append(lines, line)
+		if _, err := io.WriteString(writer, line+"\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := getLinesWithin(t, tail, time.Hour, 10*time.Second); !slices.Equal(got, lines[290:]) {
+		t.Fatalf("lines = %q, want %q", got, lines[290:])
 	}
 }

@@ -19,20 +19,12 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     editorPreferences.value = settings
   })
   if (host.editor) followPluginExtensions(host.editor)
-  const icon = createNamedIcon('file-text')
-
-  plugin.register.reader({
-    id: 'markdown',
-    component: MarkdownNoteEditor,
-    title: 'Markdown Note Editor',
-    icon,
-  })
 
   plugin.register.tabKind({
     kind: 'note',
     component: MarkdownNoteEditor,
     title: 'Note',
-    icon,
+    icon: createNamedIcon('file-text'),
   })
 
   if (host.vault.notes) plugin.register.view(createNoteEditorView(host.vault.notes))

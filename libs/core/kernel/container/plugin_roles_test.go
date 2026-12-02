@@ -3,7 +3,7 @@ package container
 import (
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 )
 
 func openPluginRoles(tb testing.TB, target string, dirs ...string) *testPluginRoles {
@@ -21,7 +21,7 @@ type testPluginRoles struct {
 	Supervision *PluginSupervision
 }
 
-func newTestPluginRoles(clock machineport.Clock, target string, dirs ...string) *testPluginRoles {
+func newTestPluginRoles(clock supervision.Clock, target string, dirs ...string) *testPluginRoles {
 	management, supervision := NewPluginRoles(clock, target, dirs...)
 	return &testPluginRoles{Management: management, Supervision: supervision}
 }

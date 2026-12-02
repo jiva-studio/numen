@@ -114,7 +114,11 @@ func TestDescribe_ExplainsFirstSyncFailures(t *testing.T) {
 		"quota":       {err: fmt.Errorf("append: %w", transfer.QuotaExceededError{Used: 5, Limit: 4}), want: textStorageFull},
 		"restricted": {
 			err:  fmt.Errorf("append: %w", transfer.AccountRestrictedError{ReasonCode: "abuse_review", Cause: nil}),
-			want: "Writing is limited for this account. Write to support to find out why.",
+			want: "Sync is read-only for this account: writing is limited. Reason: abuse_review. Write to support@jiva.studio and give this reason.",
+		},
+		"restricted without a code": {
+			err:  transfer.AccountRestrictedError{ReasonCode: "", Cause: nil},
+			want: "Sync is read-only for this account: writing is limited. Write to support@jiva.studio.",
 		},
 		"no vaults":   {err: fmt.Errorf("write: %w", vaultlink.ErrNoVaults), want: "There is no vault with a folder to sync. Add a vault, or restore the folder of one."},
 		"no identity": {err: sessiondomain.ErrNoIdentity, want: "Sync is not set up on this computer. Create an identity or restore one in the settings."},

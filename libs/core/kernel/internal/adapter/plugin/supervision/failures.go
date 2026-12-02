@@ -2,6 +2,9 @@ package supervision
 
 import (
 	"context"
+	"errors"
+	"strings"
+	"unicode/utf8"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
@@ -61,9 +64,53 @@ func newFailure(pluginID, name string, sup *lifecycle.Supervisor, cause error) p
 		PluginID: pluginID,
 		Name:     name,
 		Reason:   lifecycle.DescribeFailure(cause),
-		Detail:   cause.Error(),
+		Detail:   createStartDetail(cause),
 		At:       sup.Failure.GetFailedAt(),
 	}
+}
+
+// maxStartDetailRunes is the room for the detail of a failed start that holds lines of stderr: the cause
+// is kept whole, the oldest lines go first, and a newest line too long for the room left keeps its end
+// behind "…". The detail of any other health item stays within plugindomain.MaxHealthDetail.
+const maxStartDetailRunes = 2000
+
+func createStartDetail(cause error) string {
+	if withLines, ok := errors.AsType[*stderrLinesError](cause); ok {
+		return fitStartDetail(cause.Error(), withLines.lines)
+	}
+	return cutRunes(cause.Error(), plugindomain.MaxHealthDetail)
+}
+
+func fitStartDetail(cause string, lines []string) string {
+	const separator = "\n\n"
+	room := maxStartDetailRunes - utf8.RuneCountInString(cause) - utf8.RuneCountInString(separator)
+	if len(lines) == 0 || room < 2 {
+		return cutRunes(cause, maxStartDetailRunes)
+	}
+	first, used := len(lines), 0
+	for first > 0 {
+		size := utf8.RuneCountInString(lines[first-1])
+		if first < len(lines) {
+			size++
+		}
+		if used+size > room {
+			break
+		}
+		used += size
+		first--
+	}
+	if first == len(lines) {
+		newest := []rune(lines[len(lines)-1])
+		return cause + separator + "…" + string(newest[len(newest)-(room-1):])
+	}
+	return cause + separator + strings.Join(lines[first:], "\n")
+}
+
+func cutRunes(text string, limit int) string {
+	if runes := []rune(text); len(runes) > limit {
+		return string(runes[:limit])
+	}
+	return text
 }
 
 // Get returns the failure of the plugin's last start, or nil.
@@ -81,16 +128,12 @@ func (f *Failures) Get(pluginID, name string) *plugindomain.Failure {
 }
 
 func (f *Failures) list(failure plugindomain.Failure) {
-	detail := failure.Detail
-	if runes := []rune(detail); len(runes) > plugindomain.MaxHealthDetail {
-		detail = string(runes[:plugindomain.MaxHealthDetail])
-	}
 	f.health.Set(plugindomain.HealthItem{
 		PluginID: failure.PluginID,
 		Key:      plugindomain.HealthKeyStart,
 		Severity: plugindomain.HealthError,
 		Text:     failure.Reason,
-		Detail:   detail,
+		Detail:   failure.Detail,
 		Action: &plugindomain.HealthAction{
 			Command: plugindomain.AppCommandOpenSettings,
 			Values:  map[string]string{plugindomain.OpenSettingsPlugin: failure.PluginID},

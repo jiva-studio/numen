@@ -14,7 +14,6 @@ import type { EditorProps } from './Editor.types'
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<EditorProps>(), {
   isLive: true,
-  language: '',
   isReadonly: false,
   placeholder: 'Write',
   name: 'Editor',

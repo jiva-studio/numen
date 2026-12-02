@@ -153,3 +153,19 @@ func TestTwoPluginsDeclaringOneFileShareOneDownload(t *testing.T) {
 		t.Error("two files of different checksums are one download")
 	}
 }
+
+func TestAManifestRefusesAModelDeclaredWithPerPlatformSources(t *testing.T) {
+	_, err := manifestjson.Read(strings.NewReader(`{
+		"id": "md.example.speech", "name": "Speech", "version": "1.0.0",
+		"backend": {"entrypoint": "bin/speech"},
+		"dependencies": [
+			{"id": "large-encoder", "kind": "model", "sizeBytes": 4096, "sources": [
+				{"platform": "linux/amd64", "sourceUrl": "https://models.example.org/large/encoder.onnx", "checksumSha256": "` + encoderSum + `"}
+			]}
+		]
+	}`))
+
+	if !errors.Is(err, manifest.ErrInvalidDependency) || !strings.Contains(err.Error(), "large-encoder") {
+		t.Errorf("err = %v, want ErrInvalidDependency naming large-encoder", err)
+	}
+}

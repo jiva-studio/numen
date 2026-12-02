@@ -44,7 +44,7 @@ type PluginSupervision struct {
 }
 
 // NewPluginRoles shares one supervisor set and activation mode across discovery, execution and teardown.
-func NewPluginRoles(clock machineport.Clock, target string, dirs ...string) (*PluginManagement, *PluginSupervision) {
+func NewPluginRoles(clock supervision.Clock, target string, dirs ...string) (*PluginManagement, *PluginSupervision) {
 	errs := plugin.NewErrorSink()
 	mode := plugin.NewMode()
 	values := plugin.NewSettingValues()

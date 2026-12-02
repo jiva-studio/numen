@@ -78,3 +78,23 @@ func TestRecordSurvivesEncoding(t *testing.T) {
 		t.Fatal("ParseRecord accepted invalid JSON")
 	}
 }
+
+func TestRecordAndVersionNamesHashThePath(t *testing.T) {
+	recName := GetRecordName("books/scan.pdf")
+	verName := GetVersionName("books/scan.pdf")
+	if len(recName) != 64+len(".progress.json") {
+		t.Fatalf("GetRecordName length = %d (%q)", len(recName), recName)
+	}
+	if len(verName) != 64+len(".jsonl") {
+		t.Fatalf("GetVersionName length = %d (%q)", len(verName), verName)
+	}
+	if recName[:64] != verName[:64] {
+		t.Fatalf("hash prefix mismatch: record %q vs version %q", recName, verName)
+	}
+	if GetRecordName("books/other.pdf") == recName {
+		t.Fatal("different paths produced the same record name")
+	}
+	if GetVersionName("books/other.pdf") == verName {
+		t.Fatal("different paths produced the same version name")
+	}
+}

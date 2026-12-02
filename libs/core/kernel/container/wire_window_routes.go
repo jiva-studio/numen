@@ -54,6 +54,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 func mountCatalog(w *windowRoutes, install pluginInstall, exec *PluginExecution, settingsDeps settingsParts) {
@@ -120,8 +121,14 @@ func mountSearch(w *windowRoutes, session windowSearch, searchDeps textSearch, l
 	w.Installation.Mount(editor.NewRoute(windowsearch.NewRoute(handler, w.page.Gate.CountQuestions())))
 }
 
-func mountFile(w *windowRoutes, vaultDeps vaultParts, db *vaultIndex, kinds tabKinds, placing *notePlacementUseCases, files file.FileProvider) {
-	readers := vaultDeps.Readers
+// textWrites is what a whole text file written by the window updates: the index, and the vector pass.
+type textWrites struct {
+	index edit.IndexUpdater
+	wake  indexing.WriteWake
+}
+
+func mountFile(w *windowRoutes, vaultDeps vaultParts, db *vaultIndex, plugins windowPlugins, placing *notePlacementUseCases, writes textWrites) {
+	readers, kinds, files := vaultDeps.Readers, plugins.kinds, plugins.files
 	folders := filewindow.NewFolders(
 		&w.session.Runtime,
 		file.NewListFolder(file.NewGetFolderEntries(readers, db.NoteQueries()), kinds.list),
@@ -132,7 +139,9 @@ func mountFile(w *windowRoutes, vaultDeps vaultParts, db *vaultIndex, kinds tabK
 	removeFile := note.NewRemoveFile(&placing.Remove, w.page.Writes)
 	changes := filewindow.NewChanges(&w.session.Runtime, w.session.Notices, &moveFile, &removeFile, &placing.EmptyTrash)
 	downloads := filewindow.NewDownloads(&w.session.Runtime, file.NewFetchFile(files), file.NewDropDownload(files), file.NewGetDownloadProgress(files))
-	handler := filewindow.NewHandler(folders, changes, downloads)
+	write := file.NewWriteFile(vaultDeps.Writers, writes.index).WithAdmission(w.page.Writes.AdmitWrite)
+	texts := filewindow.NewTexts(&w.session.Runtime, file.NewReadText(readers, vaultDeps.Writers), &write, w.page.Writes.IsIndexOutdated, writes.wake)
+	handler := filewindow.NewHandler(folders, changes, downloads, texts)
 	path, served := filewindow.NewRoute(handler, w.page.Gate.CountQuestions())
 	w.Installation.Mount(editor.NewRoute(path, served))
 }

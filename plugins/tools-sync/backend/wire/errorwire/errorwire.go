@@ -58,6 +58,7 @@ func findText(err error) (string, bool) {
 	var nesting share.NestingError
 	var missing vaultlink.FolderMissingError
 	var quota transfer.QuotaExceededError
+	var restricted transfer.AccountRestrictedError
 	switch {
 	case errors.As(err, &nesting):
 		return convertFirstToUpper(nesting.Error()), true
@@ -65,8 +66,8 @@ func findText(err error) (string, bool) {
 		return "The folder of the vault «" + missing.Name + "» is missing: " + missing.Path + ". Remove the vault from the list or restore the folder.", true
 	case errors.As(err, &quota):
 		return textStorageFull, true
-	case errors.As(err, new(transfer.AccountRestrictedError)):
-		return subscription.RestrictedText, true
+	case errors.As(err, &restricted):
+		return subscription.GetRestrictedText(restricted.ReasonCode), true
 	case errors.As(err, new(sessiondomain.DeviceRevokedError)):
 		return "This computer was removed from the identity. Sign in again in the settings.", true
 	}

@@ -166,3 +166,26 @@ func TestTheDesktopCoreKeepsTheRegistryOfAbsentFiles(t *testing.T) {
 		t.Error("the desktop config does not open the registry of absent files")
 	}
 }
+
+func TestCredentialsFilePassphraseChoiceIsAppliedToTheKeyStore(t *testing.T) {
+	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("AppData", t.TempDir())
+	path, err := settings.GetPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.WriteCredentialsFile(path, settings.CredentialsFilePassphrase); err != nil {
+		t.Fatal(err)
+	}
+	store := getKeyStore()
+	passphrase := &keychain.Passphrase{}
+	passphrase.Set("secret-pass")
+
+	applyCredentialsFile(store, passphrase)
+
+	if err := store.SetKey(t.Context(), "test-key", "test-val"); err != nil {
+		t.Fatalf("SetKey after the passphrase choice: %v", err)
+	}
+}

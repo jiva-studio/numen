@@ -10,7 +10,7 @@ import {
   type WindowControls,
   type WindowHost,
 } from '@numen/plugin-loader'
-import type { DownloadRegistry, FileApi } from '@/entities/file'
+import type { DownloadRegistry, FileApi, TextFileApi } from '@/entities/file'
 import { getNoteInFocus, type WindowTabs } from '@/entities/tab'
 import { formatError } from '@/shared/api/errors'
 import type { MessageLog, MessageWriter } from '@/shared/model/notices/messages'
@@ -68,7 +68,7 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps): PluginServic
 /** What the notes and files a plugin's tabs are given are made from. */
 export interface VaultAccessDeps {
   readonly notes: VaultNotesDeps['notes']
-  readonly files: Pick<FileApi, 'getFileKinds' | 'listFiles'>
+  readonly files: Pick<FileApi, 'getFileKinds' | 'listFiles'> & TextFileApi
   readonly downloads: DownloadRegistry
   readonly relations: VaultRelations
   readonly search: VaultNotesDeps['search']
@@ -92,6 +92,8 @@ export function createVaultAccess(
     relations: deps.relations,
     files: createVaultFiles({
       listFiles: deps.files.listFiles,
+      readTextFile: deps.files.readTextFile,
+      writeTextFile: deps.files.writeTextFile,
       downloads: deps.downloads,
       making: deps.making,
       ...deps.invoking,

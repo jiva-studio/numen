@@ -24,50 +24,28 @@ const drawIcon = (icon: Component): Promise<string> => {
 }
 
 describe('the icon of the notes in the tab strip', () => {
-  const getRegisteredIcons = (): { reader: Component; tabKind: Component } => {
-    const { context } = createEditorSettingsContext()
-    activate(context, NO_NOTES)
-    const reader = vi.mocked(context.register.reader).mock.calls[0]?.[0].icon
-    const tabKind = vi.mocked(context.register.tabKind).mock.calls[0]?.[0].icon
-    if (!reader || !tabKind)
-      throw new Error('the plugin registered a reader or a tab kind without an icon')
-    return { reader, tabKind }
-  }
-
   it(
     'is drawn for the note tab kind as the file-text icon the manifest names',
     async () => {
-      const { tabKind } = getRegisteredIcons()
+      const { context } = createEditorSettingsContext()
+      activate(context, NO_NOTES)
+      const tabKind = vi.mocked(context.register.tabKind).mock.calls[0]?.[0].icon
+      if (!tabKind) throw new Error('the plugin registered a tab kind without an icon')
 
       expect(await drawIcon(tabKind)).toBe(await drawIcon(createNamedIcon('file-text')))
-    },
-    ICON_LOAD_TIMEOUT * 1.5,
-  )
-
-  it(
-    'is drawn for the markdown reader as the file-text icon the manifest names',
-    async () => {
-      const { reader } = getRegisteredIcons()
-
-      expect(await drawIcon(reader)).toBe(await drawIcon(createNamedIcon('file-text')))
     },
     ICON_LOAD_TIMEOUT * 1.5,
   )
 })
 
 describe('notes plugin lifecycle', () => {
-  it('registers markdown reader and note tab kind on activation', () => {
+  it('registers the note tab kind and no reader on activation, since it opens only notes', () => {
     const { context } = createEditorSettingsContext({ lineNumbers: false, softWrap: true })
 
     activate(context, NO_NOTES)
 
-    expect(context.register.reader).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'markdown',
-        title: 'Markdown Note Editor',
-      }),
-    )
-
+    expect(context.register.reader).not.toHaveBeenCalled()
+    expect(context.register.tabKind).toHaveBeenCalledOnce()
     expect(context.register.tabKind).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'note',
@@ -76,12 +54,12 @@ describe('notes plugin lifecycle', () => {
     )
   })
 
-  it('registers markdown reader and note tab kind before the editor settings have arrived', () => {
+  it('registers the note tab kind before the editor settings have arrived', () => {
     const { context } = createEditorSettingsContext(undefined)
 
     activate(context, NO_NOTES)
 
-    expect(context.register.reader).toHaveBeenCalledOnce()
+    expect(context.register.reader).not.toHaveBeenCalled()
     expect(context.register.tabKind).toHaveBeenCalledOnce()
   })
 
@@ -96,7 +74,7 @@ describe('notes plugin lifecycle', () => {
   it('registers the note-editor view where the host offers the notes of the vault', () => {
     const { context } = createEditorSettingsContext({ lineNumbers: false, softWrap: true })
     const host = {
-      vault: { notes: { read: vi.fn(), write: vi.fn() } },
+      vault: { notes: { read: vi.fn(), writeBody: vi.fn() } },
       ui: {},
     } as unknown as HostServices
 

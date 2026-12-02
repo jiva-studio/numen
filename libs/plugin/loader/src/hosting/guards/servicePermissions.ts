@@ -219,7 +219,7 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
       findNotes: requirePermissionsAsync(READ),
       createUntitledNote: requirePermissionsAsync(WRITE),
       read: requirePermissionsAsync(READ),
-      write: requirePermissionsAsync(WRITE),
+      writeBody: requirePermissionsAsync(WRITE),
       readProperties: requirePermissionsAsync(READ),
     },
     relations: {
@@ -238,6 +238,8 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
       move: requirePermissionsAsync(WRITE),
       createFolder: requirePermissionsAsync(WRITE),
       createNote: requirePermissionsAsync(WRITE),
+      readText: requirePermissionsAsync(READ),
+      writeText: requirePermissionsAsync(WRITE),
       watchDownloads: requirePermissions(READ),
     },
     texts: {
@@ -315,10 +317,14 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
     },
     dialogs: {
       open: requireNothing('it draws the view the plugin gives and holds no vault data'),
-      saveText: requireNothing('the person chooses the file in the native dialog and it holds no vault data'),
+      saveText: requireNothing(
+        'the person chooses the file in the native dialog and it holds no vault data',
+      ),
     },
     vaultFlags: {
-      setFlag: requireNothing('it marks a vault for the menus of the window and holds no vault data'),
+      setFlag: requireNothing(
+        'it marks a vault for the menus of the window and holds no vault data',
+      ),
     },
     drops: {
       canDrop: requireNothing('it tells whether some plugin takes the types, nothing more'),

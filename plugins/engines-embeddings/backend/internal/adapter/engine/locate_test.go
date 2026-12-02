@@ -119,3 +119,43 @@ func TestLocateFromDir(t *testing.T) {
 		t.Errorf("tokenizer = %q, want %q", got.Tokenizer, tokenPath)
 	}
 }
+
+func TestAPinnedProfileFetchesItsRevisionByAddress(t *testing.T) {
+	plugintest.GrantStorage(t)
+	t.Setenv("HF_ENDPOINT", "")
+	const revision = "0123456789abcdef0123456789abcdef01234567"
+	shipped, err := model.GetShippedProfiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := shipped.WithUserProfiles("/data/profiles",
+		[]model.UserFile{{Path: "e5.json", Data: []byte(`{"id":"` + model.DefaultModel + `","revision":"` + revision + `"}`)}},
+		func(file string, err error) { t.Errorf("reported %s: %v", file, err) })
+	p, err := table.GetLocal(model.DefaultModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, local := model.NewConfig(p)
+	offline := errors.New("offline")
+	var addresses []string
+	fetch := Fetch{
+		Dependency: func(_ context.Context, dependency string) (string, error) {
+			t.Fatalf("the shipped file %s is fetched instead of the pinned revision", dependency)
+			return "", nil
+		},
+		File: func(_ context.Context, address, _ string) (string, error) {
+			addresses = append(addresses, address)
+			return "", offline
+		},
+	}
+
+	_, err = Locate(t.Context(), local, fetch)
+
+	if !errors.Is(err, offline) {
+		t.Errorf("error = %v, want the fetch error %v", err, offline)
+	}
+	want := "https://huggingface.co/api/models/" + model.DefaultModel + "/revision/" + revision + "?blobs=true"
+	if len(addresses) == 0 || addresses[0] != want {
+		t.Errorf("fetched %v, want first %s", addresses, want)
+	}
+}
