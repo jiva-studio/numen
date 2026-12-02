@@ -1256,6 +1256,23 @@
       "export": "FRONTEND_GRAPH_VERIFIERS"
     },
     {
+      "name": "ts/frontend-host-types",
+      "paths": [
+        "plugins/*/frontend/**/*.{ts,vue}",
+        "tools/checks/structure/ts/frontend-graph/check.mjs"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/ts/frontend-host-types/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/frontend-host-types/check.mjs",
+      "export": "FRONTEND_HOST_TYPES_VERIFIERS"
+    },
+    {
       "name": "ts/frontend-layout",
       "paths": [
         "apps/**",

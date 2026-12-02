@@ -2,7 +2,7 @@
  * The PDF reader settings, read from the plugin settings and kept current while the plugin is active.
  */
 import { reactive } from 'vue'
-import type { JsonValue, PluginContext } from '@numen/plugin-sdk'
+import type { JsonValue, PluginSettings } from '@numen/plugin-sdk'
 import type { Fit } from '../types'
 
 export interface PDFReaderPreferences {
@@ -25,9 +25,9 @@ export function readPDFReaderPreferences(
 export const readerPreferences = reactive<PDFReaderPreferences>({ defaultZoom: 'page' })
 
 /** Reads the settings into `readerPreferences`, and again whenever one of them changes. */
-export function bindPDFReaderPreferences(
-  context: Pick<Partial<PluginContext>, 'settings'>,
-): PDFReaderPreferences {
+export function bindPDFReaderPreferences(context: {
+  readonly settings?: PluginSettings | undefined
+}): PDFReaderPreferences {
   const getSetting = context.settings?.get.bind(context.settings)
   readerPreferences.defaultZoom = readPDFReaderPreferences(getSetting).defaultZoom
   context.settings?.onChange(DEFAULT_ZOOM, (value) => {

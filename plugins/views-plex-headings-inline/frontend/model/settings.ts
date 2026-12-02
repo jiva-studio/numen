@@ -1,6 +1,6 @@
 /** How many headings a node shows, as the plugin's own setting holds it. */
 import { shallowRef, type Ref } from 'vue'
-import type { JsonValue, PluginContext } from '@numen/plugin-sdk'
+import type { JsonValue, PluginSettings } from '@numen/plugin-sdk'
 const HEADING_LIMIT = 6
 const HEADING_LIMIT_MIN = 1
 const HEADING_LIMIT_MAX = 12
@@ -16,7 +16,7 @@ const parseHeadingLimit = (value: unknown): number =>
     : HEADING_LIMIT
 
 function follow<T>(
-  context: Pick<PluginContext, 'settings'>,
+  context: { readonly settings: PluginSettings },
   key: string,
   parse: (value: JsonValue | undefined) => T,
 ): Ref<T> {
@@ -28,7 +28,7 @@ function follow<T>(
 }
 
 /** The settings read from the context, and followed while the plugin is active. */
-export function readSettings(context: Pick<PluginContext, 'settings'>): HeadingsSettings {
+export function readSettings(context: { readonly settings: PluginSettings }): HeadingsSettings {
   return {
     headingLimit: follow(context, 'headingLimit', parseHeadingLimit),
   }

@@ -1,9 +1,9 @@
 import { defineComponent, h } from 'vue'
-import type { HostServices } from '@numen/plugin-sdk'
+import type { PluginUi } from '@numen/plugin-sdk'
 import GetVaultDialog from './GetVaultDialog.vue'
 import VaultsView from './VaultsView.vue'
 
-export function createVaultsView(host: Pick<HostServices, 'ui'>) {
+export function createVaultsView(host: { readonly ui: PluginUi }) {
   const getVault = (remoteId: string): void => {
     const dialog = host.ui.dialogs?.open({
       component: GetVaultDialog,

@@ -8,7 +8,8 @@ import { onScopeDispose, shallowRef } from 'vue'
 import {
   SLOT,
   type Disposable,
-  type HostServices,
+  type PluginUi,
+  type PluginVault,
   type SlotItem,
   type VaultsState,
   type WindowState,
@@ -17,7 +18,7 @@ import {
 const NO_VAULTS: VaultsState = { vaults: [], current: null }
 const RESTORED: WindowState = { isMaximized: false, isFullscreen: false }
 
-export function useTitleBarHosts(host: Pick<HostServices, 'ui' | 'vault'>) {
+export function useTitleBarHosts(host: { readonly ui: PluginUi; readonly vault: PluginVault }) {
   const commands = shallowRef<readonly SlotItem[]>([])
   const status = shallowRef<readonly SlotItem[]>([])
   const vaults = shallowRef<VaultsState>(NO_VAULTS)
