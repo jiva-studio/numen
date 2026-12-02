@@ -112,12 +112,12 @@ func (r reporter) toggle(ctx context.Context, key string, count int, text string
 	return r.raise(ctx, key, text)
 }
 
-// GetConflictText is what the warning of notes changed on two computers says.
+// GetConflictText is what the warning of files changed on two computers says.
 func GetConflictText(count int) string {
 	if count == 1 {
-		return "1 note changed on two computers"
+		return "1 file changed on two computers"
 	}
-	return fmt.Sprintf("%d notes changed on two computers", count)
+	return fmt.Sprintf("%d files changed on two computers", count)
 }
 
 // GetCaseClashText is what the warning of files whose names match other names says.

@@ -234,7 +234,7 @@ describe('useVaults', () => {
     expect(model.state.rows.value.at(0)?.qualifier).toBe('')
   })
 
-  it('counts the notes changed on two devices as a problem', async () => {
+  it('counts the files changed on two devices as a problem', async () => {
     const model = createModel(createClient([createVault({ state: 'connected', conflictCount: 2 })]))
 
     await model.actions.load()
@@ -243,7 +243,7 @@ describe('useVaults', () => {
       status: 'Needs attention',
       tone: 'alarm',
       kind: 'conflict',
-      qualifier: '2 notes changed on two devices',
+      qualifier: '2 files changed on two devices',
       canResolve: false,
     })
   })

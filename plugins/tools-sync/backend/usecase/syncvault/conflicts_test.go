@@ -56,7 +56,7 @@ func TestSyncVault_WarnsOfTheNotesResolvedWithACopyAndClearsTheWarningOnTheNextP
 	sync(t, p.b, target)
 
 	if !p.b.HasItem(syncvault.GetConflictText(1)) {
-		t.Fatalf("health items = %+v, want the warning of 1 note changed on two computers", p.b.Health.List())
+		t.Fatalf("health items = %+v, want the warning of 1 file changed on two computers", p.b.Health.List())
 	}
 	sync(t, p.b, target)
 	if p.b.HasItemKey(healthkey.Create("conflicts", string(target))) {
@@ -90,8 +90,8 @@ func TestSyncVault_CountsOneConflictForEachNoteResolvedWithACopy(t *testing.T) {
 
 	sync(t, p.b, target)
 
-	if !p.b.HasItem("2 notes changed on two computers") {
-		t.Errorf("health items = %+v, want 2 notes changed on two computers", p.b.Health.List())
+	if !p.b.HasItem("2 files changed on two computers") {
+		t.Errorf("health items = %+v, want 2 files changed on two computers", p.b.Health.List())
 	}
 }
 
