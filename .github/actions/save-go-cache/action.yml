@@ -4,6 +4,10 @@ inputs:
   cache-key:
     description: "The cache-key output of setup-go"
     required: true
+  trim:
+    description: "Whether to save only the build and golangci-lint cache entries this job used; for a job that runs all of its work on main"
+    required: false
+    default: "false"
 runs:
   using: "composite"
   steps:
@@ -13,6 +17,18 @@ runs:
       run: |
         echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
         echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+
+    # go touches a cache file it uses when the file is older than an hour, so every entry this job used
+    # is newer than an hour and a minute before the restore.
+    - if: inputs.cache-key != '' && inputs.trim == 'true'
+      shell: bash
+      env:
+        BUILD: ${{ steps.paths.outputs.build }}
+      run: |
+        touch -d "@$((GO_CACHE_RESTORED_AT - 3660))" "$RUNNER_TEMP/go-cache-used-after"
+        du -sh "$BUILD" "$GOLANGCI_LINT_CACHE"
+        find "$BUILD" "$GOLANGCI_LINT_CACHE" -type f ! -newer "$RUNNER_TEMP/go-cache-used-after" -delete
+        du -sh "$BUILD" "$GOLANGCI_LINT_CACHE"
 
     - if: inputs.cache-key != ''
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

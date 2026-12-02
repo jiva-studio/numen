@@ -28,6 +28,7 @@ runs:
       run: |
         mkdir -p "$HOME/.cache/golangci-lint"
         echo "GOLANGCI_LINT_CACHE=$HOME/.cache/golangci-lint" >> "$GITHUB_ENV"
+        echo "GO_CACHE_RESTORED_AT=$(date +%s)" >> "$GITHUB_ENV"
         {
           echo "prefix=$PREFIX-"
           echo "key=$PREFIX-$GITHUB_SHA"
