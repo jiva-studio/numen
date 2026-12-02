@@ -77,7 +77,7 @@ func TestReadTextFileOfAFileThatIsNotUTF8AnswersNotText(t *testing.T) {
 
 	read := readText(t, texts, "lists/todo.txt")
 
-	if read.GetError() != v1.ErrorCode_ERROR_CODE_NOT_TEXT || read.GetText() != "" || read.FileStat != nil {
+	if read.GetError() != v1.ErrorCode_ERROR_CODE_NOT_TEXT || read.GetText() != "" || read.GetFileStat() != nil {
 		t.Errorf("a file that is not UTF-8 was answered %v", read)
 	}
 }
@@ -97,7 +97,7 @@ func TestReadTextFileOverTheLimitAnswersTooLarge(t *testing.T) {
 
 	read := readText(t, texts, "log.txt")
 
-	if read.GetError() != v1.ErrorCode_ERROR_CODE_TOO_LARGE || read.FileStat != nil {
+	if read.GetError() != v1.ErrorCode_ERROR_CODE_TOO_LARGE || read.GetFileStat() != nil {
 		t.Errorf("a file over the limit was answered with the error %v", read.GetError())
 	}
 }
@@ -107,7 +107,7 @@ func TestReadTextFileOfAMissingFileAnswersNotFound(t *testing.T) {
 
 	read := readText(t, texts, "lists/gone.txt")
 
-	if read.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND || read.FileStat != nil {
+	if read.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND || read.GetFileStat() != nil {
 		t.Errorf("a missing file was answered %v", read)
 	}
 }
@@ -157,7 +157,7 @@ func TestWriteTextFileWithAStaleBaselineAnswersConflictAndWritesNothing(t *testi
 
 	written := writeText(t, texts, "lists/todo.txt", "Milk\nBread\n", read.GetFileStat())
 
-	if written.GetError() != v1.ErrorCode_ERROR_CODE_CONFLICT || written.FileStat != nil {
+	if written.GetError() != v1.ErrorCode_ERROR_CODE_CONFLICT || written.GetFileStat() != nil {
 		t.Errorf("a write over a file changed on disk was answered %v", written)
 	}
 	if got := readDisk(t, v, "lists/todo.txt"); got != "Milk\nTea\n" {
