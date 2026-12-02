@@ -111,6 +111,19 @@ describe("the suppressions", () => {
     assert.equal(found("eslint.config.js", "export default [{ files: ['src/app/thing.ts'] }]").length, 1);
     assert.equal(found("eslint.config.js", "export default [{ files: ['**/*.ts'], ignores: ['dist/**'] }]").length, 0);
   });
+  it("finds a file named in an eslint entry through a constant, a spread or a shorthand", () => {
+    const entries = (text) => found("eslint.config.js", text);
+    assert.deepEqual(entries("const port = 'src/api/dom.ts'\nexport default [{ ignores: [port] }]"), ['file entry "src/api/dom.ts"']);
+    assert.equal(entries("const port = 'src/api/dom.ts'\nconst skipped = ['dist/**', port]\nexport default [{ ignores: [...skipped] }]").length, 1);
+    assert.equal(entries("const skipped = ['src/api/dom.ts']\nconst ignores = skipped\nexport default [{ ignores }]").length, 1);
+    assert.equal(entries("const a = 'src/api/dom.ts'\nexport default [{ files: [...[a]] }]").length, 1);
+    assert.equal(entries("const a = 'src/api/dom.ts'\nexport default [{ ignores: [a, a] }]").length, 1);
+  });
+  it("does not follow a constant that is not an entry of ignores or files", () => {
+    assert.equal(found("eslint.config.js", "const note = 'src/api/dom.ts'\nexport default [{ rules: { x: [note] }, ignores: ['dist/**'] }]").length, 0);
+    assert.equal(found("eslint.config.js", "const globs = ['**/*.ts', 'dist/**']\nexport default [{ ignores: globs }]").length, 0);
+    assert.equal(found("eslint.config.js", "const a = b\nconst b = a\nexport default [{ ignores: [a] }]").length, 0);
+  });
   it("finds a list of repository files in a check, in a constant or inline", () => {
     assert.equal(found("tools/checks/structure/ts/x/check.mjs", 'const EXEMPT = ["apps/desktop/a.ts", "libs/x/b.go"]').length, 1);
     assert.equal(found("tools/checks/structure/ts/x/check.mjs", 'for (const one of ["plugins/vite.shared.ts", "plugins/vitest.config.ts"]) check(one)').length, 1);

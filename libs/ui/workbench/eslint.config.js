@@ -20,8 +20,8 @@ const outsideLayers = [
   'src/**/fixtures/**',
 ]
 
-/** The port itself, which alone measures elements on screen. */
-const portFile = 'src/features/workspace/api/rect.ts'
+/** The one function declaration that measures an element on screen. */
+const measureFunction = 'getRect'
 
 const domainImports = createDomainImports({
   message:
@@ -31,7 +31,7 @@ const domainImports = createDomainImports({
 
 export default tseslint.config(
   ...createBaseConfig(import.meta.dirname, {
-    portIgnores: [portFile],
+    measureFunction,
     defaultProject: ['eslint.config.js'],
   }),
 
@@ -46,7 +46,8 @@ export default tseslint.config(
   // Anything with a lifetime a test must hold still is a port.
   createPortConfig({
     files: ['src/**/*.ts'],
-    ignores: ['src/**/*.test.ts', 'src/**/*.stories.ts', 'src/**/fixtures/**', portFile],
+    ignores: ['src/**/*.test.ts', 'src/**/*.stories.ts', 'src/**/fixtures/**'],
+    measureFunction,
   }),
 
   ...createStoryConfig(storybook),
