@@ -26,8 +26,8 @@ type Binding struct {
 	Activator    bridge.Activator
 	Plugins      PluginAccess
 	Descriptions *Descriptions
-	ReportRead   func(string, error)
-	Follow       func(searchsourceport.Source, func(func()))
+	Reporter     searchsourceport.ReadReporter
+	Follower     searchsourceport.DescriptionFollower
 }
 
 // Open resolves the configured source and returns its initial description error to the caller.
@@ -38,7 +38,7 @@ func (b Binding) Open(ctx context.Context) (*Source, func() error, error) {
 // OpenWatching reports description errors as the source's configuration changes.
 func (b Binding) OpenWatching(ctx context.Context) (*Source, func() error, error) {
 	source, closeSource, err := b.open(func(pluginID string) (*Source, error) {
-		return OpenWatching(ctx, b.Activator, b.Plugins, b.Descriptions, func(err error) { b.ReportRead(pluginID, err) })
+		return OpenWatching(ctx, b.Activator, b.Plugins, b.Descriptions, func(err error) { b.Reporter.ReportRead(pluginID, err) })
 	})
 	if err != nil {
 		return nil, func() error { return nil }, err
@@ -58,6 +58,6 @@ func (b Binding) open(openSource func(string) (*Source, error)) (*Source, func()
 	if err != nil {
 		return nil, nil, err
 	}
-	b.Follow(source, source.WatchDescription)
+	b.Follower.Follow(source, source.WatchDescription)
 	return source, source.Close, nil
 }

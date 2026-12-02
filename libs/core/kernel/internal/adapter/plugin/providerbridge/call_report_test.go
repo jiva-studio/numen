@@ -13,9 +13,7 @@ import (
 func reportCall(t *testing.T, service *scriptedService) ([]string, error) {
 	t.Helper()
 	var reported []string
-	source := providerbridge.NewCallReportingSource(providerbridge.NewSource(newActivator(t, service)), func(connectionID string) {
-		reported = append(reported, connectionID)
-	})
+	source := providerbridge.NewCallReportingSource(providerbridge.NewSource(newActivator(t, service)), &answers{ids: &reported})
 	provider, release, err := source.OpenProvider(t.Context(), pluginID)
 	if err != nil {
 		t.Fatal(err)
@@ -42,3 +40,7 @@ func TestCallReportingSourceDoesNotReportAFailedCall(t *testing.T) {
 		t.Errorf("reported = %v, %v, want a failure and no report", reported, err)
 	}
 }
+
+type answers struct{ ids *[]string }
+
+func (a *answers) HandleAnswer(connectionID string) { *a.ids = append(*a.ids, connectionID) }

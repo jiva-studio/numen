@@ -255,16 +255,9 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 	feed := settingevents.Feed{
 		Events:  settingevents.New(),
 		GetPath: getPath,
-		Read:    list.Execute,
-		GetInitial: func() settingsdomain.Values {
-			values, err := list.ListDefaults()
-			if err != nil {
-				return settingsdomain.Values{}
-			}
-			return values
-		},
-		Report: func(error) {},
-		Hub:    hub.GetShared(),
+		Values:  listedValues{list: list},
+		Report:  func(error) {},
+		Hub:     hub.GetShared(),
 	}
 	check := settingsusecase.NewCheckSettings(
 		settingsadapter.JSONCodec{}, declarations, registries, none.PluginSettings{},
@@ -286,4 +279,18 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 		themeusecase.NewWriteAppearance(sources, appearance, appearance, scales),
 		themeusecase.NewWatchThemes(sources, files, 0, nil),
 	), err
+}
+
+type listedValues struct {
+	list *settingsusecase.ListSettingValues
+}
+
+func (l listedValues) Read() (settingsdomain.Values, error) { return l.list.Execute() }
+
+func (l listedValues) GetInitial() settingsdomain.Values {
+	values, err := l.list.ListDefaults()
+	if err != nil {
+		return settingsdomain.Values{}
+	}
+	return values
 }

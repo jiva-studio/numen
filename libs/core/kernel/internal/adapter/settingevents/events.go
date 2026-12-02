@@ -7,15 +7,15 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/settingeventport"
 )
 
 // Source is where the events come from.
 type Source struct {
-	Read       func() (settings.Values, error)
-	GetInitial func() settings.Values
-	Report     func(error)
-	Hub        *watchhub.Hub
-	Path       string
+	Values settingeventport.ValueReader
+	Report func(error)
+	Hub    *watchhub.Hub
+	Path   string
 }
 
 // Events delivers the settings that change to the readers subscribed. The file is watched while
@@ -61,10 +61,10 @@ func (e *Events) Subscribe(source Source) (<-chan []settings.Setting, func()) {
 func (e *Events) begin(source Source) {
 	e.source = source
 	e.stop = watchFile(source.Hub, source.Path, source.Report, e.refreshAfterSave)
-	values, err := source.Read()
+	values, err := source.Values.Read()
 	if err != nil {
 		source.Report(err)
-		values = source.GetInitial()
+		values = source.Values.GetInitial()
 	}
 	e.values = values
 }
@@ -78,10 +78,10 @@ func (e *Events) end() {
 
 func (e *Events) refreshAfterSave() {
 	e.mu.Lock()
-	read := e.source.Read
+	values := e.source.Values
 	e.mu.Unlock()
-	if read != nil {
-		e.Refresh(read)
+	if values != nil {
+		e.Refresh(values.Read)
 	}
 }
 

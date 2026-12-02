@@ -14,10 +14,9 @@ import (
 func newSource(t *testing.T, read func() (settings.Values, error)) settingevents.Source {
 	t.Helper()
 	return settingevents.Source{
-		Read:       read,
-		GetInitial: func() settings.Values { return settings.Values{} },
-		Report:     func(error) {},
-		Path:       filepath.Join(t.TempDir(), "numen.json"),
+		Values: readValues{read: read},
+		Report: func(error) {},
+		Path:   filepath.Join(t.TempDir(), "numen.json"),
 	}
 }
 
@@ -98,3 +97,11 @@ func TestASettingWithNoValueIsReportedAsNull(t *testing.T) {
 		t.Errorf("the batch is %v", batch)
 	}
 }
+
+type readValues struct {
+	read func() (settings.Values, error)
+}
+
+func (r readValues) Read() (settings.Values, error) { return r.read() }
+
+func (readValues) GetInitial() settings.Values { return settings.Values{} }

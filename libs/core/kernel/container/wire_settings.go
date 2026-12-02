@@ -167,18 +167,7 @@ func getFeed(c settingsParts) settingevents.Feed {
 	return settingevents.Feed{
 		Events: c.SettingEvents, Hub: c.Watches.GetShared(), Report: c.HandleError,
 		GetPath: func() (string, error) { return getSettingsFile(c) },
-		Read: func() (settingsdomain.Values, error) {
-			values, err := list.Execute()
-			settingsadapter.AddDetectedConnectionIDs(values, c.Detection)
-			return values, err
-		},
-		GetInitial: func() settingsdomain.Values {
-			values, err := list.ListDefaults()
-			if err != nil {
-				c.HandleError(err)
-			}
-			return values
-		},
+		Values:  settingValues{list: list, parts: c},
 	}
 }
 

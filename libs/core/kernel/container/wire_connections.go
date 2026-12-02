@@ -134,7 +134,7 @@ func openCallSource(install pluginInstall, exec *PluginExecution, deps connectio
 		source = providerbridge.NewRedetectingSource(source, install.Endpoints.Detection)
 	}
 	if options := openRowOptions(install, exec, deps); options != nil {
-		source = providerbridge.NewCallReportingSource(source, options.RefreshRunning)
+		source = providerbridge.NewCallReportingSource(source, refreshOnAnswer{options: options})
 	}
 	return source
 }
