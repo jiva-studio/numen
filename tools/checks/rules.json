@@ -376,8 +376,8 @@
       "paths": [
         "plugins/*/backend/wire/**",
         "plugins/*/backend/service/**",
-        "libs/core/kernel/adapter/window/**",
-        "libs/core/kernel/adapter/plugin/**",
+        "libs/core/*/adapter/window/**",
+        "libs/core/*/adapter/plugin/**",
         "**/go.mod",
         "go.work"
       ],
