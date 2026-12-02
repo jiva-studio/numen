@@ -153,6 +153,30 @@ type ResolvedLink struct {
 	IsAmbiguous bool
 }
 
+// DedupeLinks keeps one link per note, in first-seen order. A mention in prose
+// gives way to a link that carries a role. An unresolved link is keyed by its
+// target.
+func DedupeLinks(links []ResolvedLink) []ResolvedLink {
+	observed := map[string]int{}
+	var out []ResolvedLink
+	for _, l := range links {
+		key := l.To
+		if key == "" {
+			key = "\x00" + l.Target.String()
+		}
+		pos, recognized := observed[key]
+		if !recognized {
+			observed[key] = len(out)
+			out = append(out, l)
+			continue
+		}
+		if out[pos].Role == RoleRef && l.Role != RoleRef {
+			out[pos] = l
+		}
+	}
+	return out
+}
+
 // ResolveVault returns the vault the link resolved into, which is not always the vault it
 // was written in: an identifier names one note in the world, so a link may cross
 // a boundary the user put there on purpose.

@@ -157,7 +157,7 @@ func (v *Vault) ListLinks(ctx context.Context, from string) ([]domain.ResolvedLi
 		v.resolve(notes, from, &r)
 		out = append(out, r)
 	}
-	return dedupe(out), nil
+	return notesdomain.DedupeLinks(out), nil
 }
 
 func (v *Vault) ListBacklinks(ctx context.Context, to string) ([]domain.ResolvedLink, error) {
