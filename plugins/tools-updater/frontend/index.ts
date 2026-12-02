@@ -90,6 +90,10 @@ export const activate = (
     id: UPDATE_VIEW,
     component: createStatusView(plugin, host, updateModel),
   })
+  plugin.register.command({
+    id: 'updates.check',
+    handler: () => updateModel.schedule.checkNow(),
+  })
   plugin.settings.onChange('checkIntervalHours', () => updateModel.schedule.reschedule())
   const warnOfMissingAddress = () => showMissingAddress(plugin, host)
   plugin.settings.onChange('endpoint', () => {

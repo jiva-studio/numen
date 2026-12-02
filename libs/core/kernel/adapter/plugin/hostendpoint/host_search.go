@@ -16,6 +16,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 )
 
 // searchEndpoint answers HostSearchService for the plugins that call the host.
@@ -25,7 +26,7 @@ type searchEndpoint struct {
 
 var _ numenv1connect.HostSearchServiceHandler = (*searchEndpoint)(nil)
 
-// searchTextEndpoint answers SearchService.SearchText for the plugins that call the host.
+// searchTextEndpoint answers SearchService.SearchText and SearchService.GetIndexStats for the plugins that call the host.
 type searchTextEndpoint struct {
 	numenv1connect.UnimplementedSearchServiceHandler
 	searchEndpoint
@@ -118,7 +119,7 @@ func (e *searchEndpoint) GetEmbeddingState(
 	}), nil
 }
 
-func (e *searchEndpoint) GetIndexStats(
+func (e *searchTextEndpoint) GetIndexStats(
 	ctx context.Context, req *connect.Request[v1.GetIndexStatsRequest],
 ) (*connect.Response[v1.GetIndexStatsResponse], error) {
 	call, err := e.begin(req.Header(), true)
@@ -133,21 +134,7 @@ func (e *searchEndpoint) GetIndexStats(
 	if err != nil || code != 0 {
 		return connect.NewResponse(&v1.GetIndexStatsResponse{Error: code}), err
 	}
-	extensions := make([]*v1.ExtensionStats, len(stats.Extensions))
-	for i, one := range stats.Extensions {
-		extensions[i] = &v1.ExtensionStats{Extension: one.Extension, SourceCount: one.Sources, ChunkCount: one.Chunks}
-	}
-	return connect.NewResponse(&v1.GetIndexStatsResponse{
-		Recipe:        stats.Recipe,
-		Model:         stats.Model,
-		Dimensions:    stats.Dimensions,
-		ChunkCount:    stats.Chunks,
-		VectorCount:   stats.Vectors,
-		SourceCount:   stats.Sources,
-		Extensions:    extensions,
-		DatabaseBytes: stats.DatabaseBytes,
-		VectorBytes:   stats.VectorBytes,
-	}), nil
+	return connect.NewResponse(wire.ConvertIndexStatsToWire(stats)), nil
 }
 
 func (e *searchEndpoint) EmbedTexts(

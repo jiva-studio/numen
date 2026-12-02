@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Stats } from '../api/stats'
+import type { Stats } from '../types'
 import { getRows } from './rows'
 
 const BASE: Stats = {
@@ -15,8 +15,6 @@ const BASE: Stats = {
   model: 'bge-m3',
   recipe: 'local|bge-m3|1024|512|mean|int8@0.4',
   dimensions: 1024,
-  profile: 'balanced',
-  threads: 4,
   speed: 18.46,
   changedAt: '2026-11-02T12:00:07Z',
   databaseBytes: 73400320,
@@ -39,7 +37,6 @@ describe('getRows', () => {
       'kind-epub',
       'model',
       'dimensions',
-      'profile',
       'speed',
       'changed-at',
       'database',
@@ -47,14 +44,13 @@ describe('getRows', () => {
     ])
   })
 
-  it('writes the counts, the profile and the sizes', () => {
+  it('writes the counts and the sizes', () => {
     expect(valueOf(BASE, 'vectors')).toBe('12,480')
     expect(valueOf(BASE, 'chunks')).toBe('13,100')
     expect(valueOf(BASE, 'waiting')).toBe('620')
     expect(valueOf(BASE, 'sources')).toBe('84')
     expect(valueOf(BASE, 'kind-pdf')).toBe('7,000 chunks · 9 files')
     expect(valueOf(BASE, 'dimensions')).toBe('1,024 dimensions')
-    expect(valueOf(BASE, 'profile')).toBe('Balanced · 4 threads')
     expect(valueOf(BASE, 'speed')).toBe('18.5 per second')
     expect(valueOf(BASE, 'database')).toBe('70.0 MB')
     expect(valueOf(BASE, 'vector-size')).toBe('50.0 MB')
@@ -102,19 +98,6 @@ describe('getRows', () => {
     expect(valueOf(BASE, 'changed-at')).not.toBe('–')
   })
 
-  it('says thread in the singular for one thread, and names a profile it does not know as given', () => {
-    expect(valueOf({ ...BASE, profile: 'eco', threads: 1 }, 'profile')).toBe('Eco · 1 thread')
-    expect(valueOf({ ...BASE, profile: 'turbo' }, 'profile')).toBe('turbo · 4 threads')
-  })
-
-  it('names each of the five profiles', () => {
-    expect(valueOf({ ...BASE, profile: 'low' }, 'profile')).toBe('Low · 4 threads')
-    expect(valueOf({ ...BASE, profile: 'high', threads: 12 }, 'profile')).toBe('High · 12 threads')
-    expect(valueOf({ ...BASE, profile: 'maximum', threads: 16 }, 'profile')).toBe(
-      'Maximum · 16 threads',
-    )
-  })
-
   it('gives a hint to the rows whose meaning is not obvious only', () => {
     const rows = getRows(BASE, 'en-US')
     const hintedIds = [
@@ -122,7 +105,6 @@ describe('getRows', () => {
       'chunks',
       'waiting',
       'sources',
-      'profile',
       'speed',
       'changed-at',
       'vector-size',

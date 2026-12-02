@@ -4,7 +4,7 @@
  */
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { Tooltip, isPageMove, useMenuDismissal, useTooltip } from '@numen/ui'
-import type { Stats } from '../api/stats'
+import type { Stats } from '../types'
 import type { Phase } from '../model/stats'
 import { formatSummary, formatVectors, MARK } from '../lib/format'
 import StatsPopover from './StatsPopover.vue'

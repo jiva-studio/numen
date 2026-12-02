@@ -78,6 +78,7 @@ func newHandler(vault domain.Vault, found names, kinds tabKinds) *Handler {
 		search.NewFindNames(found, kinds),
 		search.NewFindText(search.Search{}, titles{}, types{}, kinds),
 		searchcancel.NewSearches(testsupport.NewClock()),
+		IndexStats{Stats: nil, Source: nil},
 	)
 }
 

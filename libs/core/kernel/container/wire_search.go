@@ -2,7 +2,6 @@ package container
 
 import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostsearch"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -37,7 +36,7 @@ func newFloorPolicy(db *vaultIndex, hint searchusecase.FloorHint, errorHandler f
 }
 
 func buildPluginSearch(
-	c textSearch, db *vaultIndex, source sourceAccess, errorHandler func(error), clock machineport.Clock,
+	c textSearch, db *vaultIndex, source sourceAccess, errorHandler func(error), stats *searchusecase.Stats,
 ) hostsearch.Search {
 	policy := newFloorPolicy(db, source.floorHint, errorHandler)
 	return hostsearch.Search{
@@ -45,7 +44,7 @@ func buildPluginSearch(
 		Nearest:    searchusecase.NewGetBestSimilarity(db.ChunkSearch()),
 		Places:     searchusecase.NewFindNearest(db.ChunkSearch()),
 		Progress:   db.ChunkVectors(),
-		Stats:      searchusecase.NewStats(db.ChunkVectors(), clock),
+		Stats:      stats,
 		Policy:     policy,
 		TextSearch: searchusecase.NewSearchText(newSearch(c, db, source.searchSource, errorHandler, nil)),
 		Source:     source.searchSource,

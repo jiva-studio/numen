@@ -56,6 +56,7 @@ func newWaitingHandler(t *testing.T, source waitingSource) *Handler {
 		search.NewFindNames(names{}, tabKinds{}),
 		search.NewFindText(finds, titles{}, types{}, tabKinds{}),
 		searchcancel.NewSearches(testsupport.NewClock()),
+		IndexStats{Stats: nil, Source: nil},
 	)
 }
 
@@ -121,6 +122,7 @@ func TestCancelSearchEndsTheNameSearchWithItsID(t *testing.T) {
 		search.NewFindNames(index, tabKinds{}),
 		search.NewFindText(search.Search{}, titles{}, types{}, tabKinds{}),
 		searchcancel.NewSearches(testsupport.NewClock()),
+		IndexStats{Stats: nil, Source: nil},
 	)
 
 	answered := make(chan error, 1)

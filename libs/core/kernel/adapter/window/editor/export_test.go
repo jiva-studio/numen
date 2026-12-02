@@ -101,7 +101,7 @@ func createServices(state *testWindow) *Services {
 		server:  NewFileServer(state, state.Window, nil),
 	}
 	services.Extra = []Route{
-		RouteOf(state, search.NewHandler(state, nil, nil, searchcancel.NewSearches(testsupport.NewClock())), search.NewRoute),
+		RouteOf(state, search.NewHandler(state, nil, nil, searchcancel.NewSearches(testsupport.NewClock()), search.IndexStats{Stats: nil, Source: nil}), search.NewRoute),
 		RouteOf(state, settings.NewHandler(settings.Values{}, settings.NewUnavailablePathChoice()), settings.NewRoute),
 		RouteOf[windowtext.Service](state, windowtext.NewHandler(state, nil), windowtext.NewRoute),
 	}

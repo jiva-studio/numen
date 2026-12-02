@@ -1,23 +1,27 @@
 /**
- * What the title bar shows of the index: the last answer of the backend.
+ * What the title bar shows of the index: the last answer of the host, with the speed of embedding and
+ * the time of the last change measured from the answers.
  *
- * The core emits no event with the counts of the index, so the model asks the backend. It asks once at
+ * The core emits no event with the counts of the index, so the model asks the host. It asks once at
  * start and again each time the vault changes or a background task of the window starts or ends, which
  * is when the counts move. Only while the popover is open, the window is visible and has the focus, it
- * asks every two seconds, which is what the backend measures the speed of embedding from. With the
- * popover closed no timer runs past the last change, so the backend is called only on changes.
+ * asks every two seconds, which is what the speed of embedding is measured from. With the popover
+ * closed no timer runs past the last change, so the host is called only on changes.
  */
 import { ref, type Ref } from 'vue'
 import type {
-  ApiError,
   BackgroundTask,
   BackgroundTaskHost,
   Disposable,
+  Failure,
+  IndexStats as HostIndexStats,
   PluginEvents,
   Result,
 } from '@numen/plugin-sdk'
-import type { StatsApi } from '../api/wire'
-import type { Stats } from '../api/stats'
+import type { StatsApi } from '../api/stats'
+import { EMPTY_METER, observe, type MeterState } from '../lib/meter'
+import { createStats, getMeterCounts } from '../lib/stats'
+import type { Stats } from '../types'
 import { REFRESH_MS, SETTLE_MS } from './waits'
 
 /** Starts and stops the waits between asks. */
@@ -33,12 +37,18 @@ export interface Activity {
   onActive(run: () => void): () => void
 }
 
+/** The wall clock, in milliseconds since the epoch. */
+export interface Clock {
+  now(): number
+}
+
 /** Where the model is: before the first answer, with an answer, or with no index to show. */
 export type Phase = 'loading' | 'ready' | 'unavailable'
 
 export interface StatsDeps {
   readonly api: StatsApi
   readonly timer: Timer
+  readonly clock: Clock
   readonly activity: Activity
   readonly tasks?: Pick<BackgroundTaskHost, 'watch'> | undefined
   readonly events?: Pick<PluginEvents, 'onVaultChange'> | undefined
@@ -77,12 +87,15 @@ export function createIndexStats(deps: StatsDeps): IndexStats {
   let stopWatching: (() => void) | undefined
   let taskWatch: Disposable | undefined
   let vaultWatch: Disposable | undefined
+  let meter: MeterState = EMPTY_METER
 
-  const settle = (result: Result<Stats, ApiError>) => {
+  const settle = (result: Result<HostIndexStats, Failure>) => {
     isAsking = false
     if (isStopped) return
     if (result.ok) {
-      stats.value = result.value
+      const observed = observe(meter, deps.clock.now(), getMeterCounts(result.value))
+      meter = observed.state
+      stats.value = createStats(result.value, observed.reading)
       phase.value = 'ready'
     } else {
       phase.value = 'unavailable'
@@ -94,7 +107,7 @@ export function createIndexStats(deps: StatsDeps): IndexStats {
     isAsking = true
     deps.api
       .get()
-      .then(settle, () => settle({ ok: false, error: { code: 'unavailable', message: '' } }))
+      .then(settle, () => settle({ ok: false, error: { error: 'unavailable', message: '' } }))
   }
 
   const clearWait = () => {

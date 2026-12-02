@@ -1,6 +1,9 @@
 import type { JsonValue } from '@numen/plugin-sdk'
 import { DEFAULT_INTERVAL_HOURS } from './intervalDefault'
 
+/** The wait before the first check, which keeps the backend from starting with the window. */
+export const FIRST_CHECK_DELAY_MS = 5 * 60_000
+
 /** The waits before a check is repeated after one that reached no answer, the last repeating. */
 export const RETRY_DELAYS_MS: readonly number[] = [10_000, 60_000, 15 * 60_000]
 

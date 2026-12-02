@@ -267,7 +267,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 ### index stats
 
 - Is: A title bar item that shows how many vectors the index holds, with a popover of numbers. Plugin "Index stats".
-- Texts: "Index stats", "vectors", "indexing"; rows "Vectors", "Chunks", "Waiting for a vector", "Notes and files", "Model", "Recipe", "Vector size", "Performance profile" ("Eco", "Balanced", "Maximum"), "Index file size".
+- Texts: "Index stats", "vectors", "indexing"; rows "Vectors", "Chunks", "Waiting for a vector", "Notes and files", "Model", "Recipe", "Vector size", "Index file size".
 - Not: not a notification.
 
 ### search relevance

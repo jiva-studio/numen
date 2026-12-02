@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AppInfo, JsonValue } from '@numen/plugin-sdk'
 import type { Status } from '../api/updater'
-import { createUpdates, type Timer } from './updates'
+import { createUpdates, type Timer, type Updates } from './updates'
 import { DEFAULT_INTERVAL_HOURS } from './intervalDefault'
-import { RETRY_DELAYS_MS, SETTLE_DELAY_MS, getIntervalMs } from './waits'
+import { FIRST_CHECK_DELAY_MS, RETRY_DELAYS_MS, SETTLE_DELAY_MS, getIntervalMs } from './waits'
 
 const APP: AppInfo = { name: 'numen', version: '2026.9.0', build: 900, platform: 'windows' }
 const HOUR = 60 * 60 * 1000
@@ -52,6 +52,14 @@ const createFakeTimer = () => {
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) await Promise.resolve()
+}
+
+const startAndCheck = async (
+  updates: Updates,
+  clock: ReturnType<typeof createFakeTimer>,
+): Promise<void> => {
+  updates.schedule.start()
+  await clock.runNext()
 }
 
 const create = (
@@ -109,20 +117,46 @@ describe('starting the checks', () => {
     expect(clock.clear).not.toHaveBeenCalled()
   })
 
-  it('checks the running build at once and announces what it finds', async () => {
-    const { updates, check } = create([AVAILABLE])
+  it('makes no check at the start and checks after the first delay', async () => {
+    const { updates, clock, check } = create([AVAILABLE])
 
     updates.schedule.start()
     await flush()
+
+    expect(check).not.toHaveBeenCalled()
+    expect(clock.delays()).toEqual([FIRST_CHECK_DELAY_MS])
+    await clock.runNext()
 
     expect(check).toHaveBeenCalledWith(APP)
     expect(updates.announced.value?.version).toBe('2026.10.1')
   })
 
-  it('waits the interval of the setting before the next check', async () => {
+  it('checks now on request and waits the interval after it', async () => {
     const { updates, clock, check } = create([AVAILABLE], 2)
     updates.schedule.start()
+
+    updates.schedule.checkNow()
     await flush()
+
+    expect(check).toHaveBeenCalledTimes(1)
+    expect(updates.announced.value?.version).toBe('2026.10.1')
+    expect(clock.delays()).toEqual([2 * HOUR])
+  })
+
+  it('makes no check on request once stopped', async () => {
+    const { updates, check } = create([AVAILABLE])
+    updates.schedule.start()
+    updates.schedule.stop()
+
+    updates.schedule.checkNow()
+    await flush()
+
+    expect(check).not.toHaveBeenCalled()
+  })
+
+  it('waits the interval of the setting before the next check', async () => {
+    const { updates, clock, check } = create([AVAILABLE], 2)
+    await startAndCheck(updates, clock)
 
     expect(clock.delays()).toEqual([2 * HOUR])
     await clock.runNext()
@@ -131,19 +165,17 @@ describe('starting the checks', () => {
   })
 
   it('announces nothing for a build that is current', async () => {
-    const { updates } = create([{ state: 'current', update: UPDATE }])
+    const { updates, clock } = create([{ state: 'current', update: UPDATE }])
 
-    updates.schedule.start()
-    await flush()
+    await startAndCheck(updates, clock)
 
     expect(updates.announced.value).toBeNull()
   })
 
   it('announces nothing when the update version is empty', async () => {
-    const { updates } = create([{ state: 'available', update: { ...UPDATE, version: '' } }])
+    const { updates, clock } = create([{ state: 'available', update: { ...UPDATE, version: '' } }])
 
-    updates.schedule.start()
-    await flush()
+    await startAndCheck(updates, clock)
 
     expect(updates.announced.value).toBeNull()
   })
@@ -152,8 +184,7 @@ describe('starting the checks', () => {
 describe('a check that reaches no answer', () => {
   it('shows nothing and is repeated after growing waits', async () => {
     const { updates, clock, check } = create(['fail'])
-    updates.schedule.start()
-    await flush()
+    await startAndCheck(updates, clock)
 
     expect(updates.announced.value).toBeNull()
     expect(clock.delays()).toEqual([RETRY_DELAYS_MS[0]])
@@ -169,8 +200,7 @@ describe('a check that reaches no answer', () => {
 
   it('is treated as unreachable when the backend says so', async () => {
     const { updates, clock } = create([{ state: 'unreachable' }, AVAILABLE])
-    updates.schedule.start()
-    await flush()
+    await startAndCheck(updates, clock)
 
     expect(updates.status.value).toEqual({ state: 'unchecked' })
     expect(updates.announced.value).toBeNull()
@@ -183,8 +213,7 @@ describe('a check that reaches no answer', () => {
   it('is repeated when the call itself rejects', async () => {
     const { updates, clock } = create(['reject'])
 
-    updates.schedule.start()
-    await flush()
+    await startAndCheck(updates, clock)
 
     expect(updates.announced.value).toBeNull()
     expect(clock.delays()).toEqual([RETRY_DELAYS_MS[0]])
@@ -192,8 +221,7 @@ describe('a check that reaches no answer', () => {
 
   it('is never repeated later than the interval', async () => {
     const { updates, clock } = create(['fail'], 1)
-    updates.schedule.start()
-    await flush()
+    await startAndCheck(updates, clock)
     for (let i = 0; i < 4; i++) await clock.runNext()
 
     expect(clock.delays()[0]).toBeLessThanOrEqual(HOUR)
@@ -207,8 +235,7 @@ describe('dismissing the announcement', () => {
       update: { ...(AVAILABLE.update as NonNullable<Status['update']>), version: '2026.10.2' },
     }
     const { updates, clock } = create([AVAILABLE, AVAILABLE, newer])
-    updates.schedule.start()
-    await flush()
+    await startAndCheck(updates, clock)
 
     updates.announcement.dismiss()
     expect(updates.announced.value).toBeNull()
@@ -228,9 +255,8 @@ describe('dismissing the announcement', () => {
 
 describe('opening the pages of the update', () => {
   it('opens the download and the release notes in the system browser', async () => {
-    const { updates, openExternal } = create([AVAILABLE])
-    updates.schedule.start()
-    await flush()
+    const { updates, clock, openExternal } = create([AVAILABLE])
+    await startAndCheck(updates, clock)
 
     await updates.announcement.openDownload()
     await updates.announcement.openNotes()
@@ -254,8 +280,7 @@ describe('opening the pages of the update', () => {
 describe('changing the settings', () => {
   it('counts the interval again from the change', async () => {
     const { updates, clock, setHours } = create([AVAILABLE], 3)
-    updates.schedule.start()
-    await flush()
+    await startAndCheck(updates, clock)
 
     setHours(5)
     updates.schedule.reschedule()
@@ -265,8 +290,7 @@ describe('changing the settings', () => {
 
   it('checks soon after the feed changed, from an unchecked state', async () => {
     const { updates, clock, check } = create([AVAILABLE, { state: 'current' }])
-    updates.schedule.start()
-    await flush()
+    await startAndCheck(updates, clock)
 
     updates.schedule.checkSoon()
 

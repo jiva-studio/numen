@@ -1,24 +1,22 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ApiError, BackgroundTask, Result } from '@numen/plugin-sdk'
+import type { BackgroundTask, Failure, IndexStats, Result } from '@numen/plugin-sdk'
 import { createMockBackgroundTaskHost, createMockHostServices } from '@numen/plugin-sdk/testing'
-import type { Stats } from '../api/stats'
 import { createIndexStats, type Activity, type Timer } from './stats'
 import { REFRESH_MS, SETTLE_MS } from './waits'
 
-const STATS: Stats = {
-  vectors: 10,
-  chunks: 10,
-  waiting: 0,
-  sources: 2,
-  kinds: [],
-  model: 'bge-m3',
+const STATS: IndexStats = {
   recipe: 'local|bge-m3|1024|512|mean|int8@0.4',
+  model: 'bge-m3',
   dimensions: 1024,
-  profile: 'balanced',
-  threads: 4,
+  chunkCount: 10,
+  vectorCount: 10,
+  sourceCount: 2,
+  extensions: [{ extension: 'md', sourceCount: 2, chunkCount: 10 }],
   databaseBytes: 0,
   vectorBytes: 0,
 }
+
+const START = Date.UTC(2026, 10, 2, 12)
 
 const task = (id: string, state: BackgroundTask['state'] = 'running'): BackgroundTask => ({
   id,
@@ -35,7 +33,7 @@ const flush = async () => {
   for (let i = 0; i < 5; i++) await Promise.resolve()
 }
 
-const setup = (answers: Array<Result<Stats, ApiError>>, isActive = true) => {
+const setup = (answers: Array<Result<IndexStats, Failure>>, isActive = true) => {
   const waits: Array<{ run: () => void; delayMs: number; id: number }> = []
   let nextId = 0
   const clear = vi.fn((handle: number) => {
@@ -62,15 +60,16 @@ const setup = (answers: Array<Result<Stats, ApiError>>, isActive = true) => {
   const get = vi.fn(async () => answers[Math.min(calls++, answers.length - 1)]!)
   const tasks = createMockBackgroundTaskHost()
   const { events } = createMockHostServices()
-  const model = createIndexStats({ api: { get }, timer, activity, tasks, events })
+  const clock = { at: START, now: () => clock.at }
+  const model = createIndexStats({ api: { get }, timer, activity, clock, tasks, events })
   const tickAll = () => waits.splice(0).forEach((one) => one.run())
-  return { model, get, waits, clear, state, wakes, tickAll, tasks, events }
+  return { model, get, waits, clear, state, wakes, tickAll, tasks, events, clock }
 }
 
-const ok = (stats: Stats): Result<Stats, ApiError> => ({ ok: true, value: stats })
-const failed: Result<Stats, ApiError> = {
+const ok = (stats: IndexStats): Result<IndexStats, Failure> => ({ ok: true, value: stats })
+const failed: Result<IndexStats, Failure> = {
   ok: false,
-  error: { code: 'failed_precondition', message: 'no model' },
+  error: { error: 'noModel', message: 'no embedding model is installed' },
 }
 
 describe('the index stats model', () => {
@@ -82,7 +81,18 @@ describe('the index stats model', () => {
     await flush()
 
     expect(get).toHaveBeenCalledTimes(1)
-    expect(model.stats.value).toEqual(STATS)
+    expect(model.stats.value).toEqual({
+      vectors: 10,
+      chunks: 10,
+      waiting: 0,
+      sources: 2,
+      kinds: [{ kind: 'notes', sources: 2, chunks: 10 }],
+      model: 'bge-m3',
+      recipe: 'local|bge-m3|1024|512|mean|int8@0.4',
+      dimensions: 1024,
+      databaseBytes: 0,
+      vectorBytes: 0,
+    })
     expect(model.phase.value).toBe('ready')
     expect(waits).toEqual([])
   })
@@ -101,7 +111,7 @@ describe('the index stats model', () => {
   })
 
   it('asks when a background task starts or ends, and not on its progress', async () => {
-    const { model, get, tasks } = setup([ok(STATS), ok({ ...STATS, vectors: 11, chunks: 40 })])
+    const { model, get, tasks } = setup([ok(STATS), ok({ ...STATS, vectorCount: 11, chunkCount: 40 })])
     model.start()
     await flush()
 
@@ -125,7 +135,7 @@ describe('the index stats model', () => {
     const { model, get, waits, tickAll, events } = setup([
       ok(STATS),
       ok(STATS),
-      ok({ ...STATS, vectors: 9, chunks: 9 }),
+      ok({ ...STATS, vectorCount: 9, chunkCount: 9 }),
     ])
     model.start()
     await flush()
@@ -158,7 +168,7 @@ describe('the index stats model', () => {
     const { model, get, waits, tickAll } = setup([
       ok(STATS),
       ok(STATS),
-      ok({ ...STATS, vectors: 11, chunks: 11 }),
+      ok({ ...STATS, vectorCount: 11, chunkCount: 11 }),
     ])
     model.start()
     await flush()
@@ -234,6 +244,7 @@ describe('the index stats model', () => {
       api: { get: () => Promise.reject(new Error('offline')) },
       timer: { set: () => 0, clear: () => undefined },
       activity: { isActive: () => true, onActive: () => () => undefined },
+      clock: { now: () => START },
     })
 
     model.start()
@@ -367,6 +378,7 @@ describe('the index stats model', () => {
         },
         onActive: () => () => undefined,
       },
+      clock: { now: () => START },
     })
 
     model.start()
@@ -399,6 +411,7 @@ describe('the index stats model', () => {
         clear: () => undefined,
       },
       activity: { isActive: () => true, onActive: () => () => undefined },
+      clock: { now: () => START },
       events: {
         onVaultChange: (listener) => {
           vaultListener = () => listener({ paths: ['a.md'] })
@@ -420,7 +433,30 @@ describe('the index stats model', () => {
       api: { get },
       timer: { set: () => 0, clear: () => undefined },
       activity: { isActive: () => true, onActive: () => () => undefined },
+      clock: { now: () => START },
     })
     expect(() => bare.stop()).not.toThrow()
+  })
+
+  it('measures the speed of embedding and the last change from the answers it reads', async () => {
+    const { model, tickAll, clock } = setup([
+      ok({ ...STATS, vectorCount: 100, chunkCount: 1000 }),
+      ok({ ...STATS, vectorCount: 100, chunkCount: 1000 }),
+      ok({ ...STATS, vectorCount: 140, chunkCount: 1000 }),
+    ])
+    model.start()
+    await flush()
+    expect(model.stats.value?.speed).toBeUndefined()
+    expect(model.stats.value?.changedAt).toBeUndefined()
+
+    model.open()
+    await flush()
+    clock.at = START + 2_000
+    tickAll()
+    await flush()
+
+    expect(model.stats.value?.waiting).toBe(860)
+    expect(model.stats.value?.speed).toBe(20)
+    expect(model.stats.value?.changedAt).toBe('2026-11-02T12:00:02.000Z')
   })
 })

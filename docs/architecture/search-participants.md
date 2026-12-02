@@ -33,7 +33,7 @@ The core emits `onIndexChanged:<vault id>` after an indexing pass that changed t
 
 ## Calibration
 
-`HostSearchService` keeps `GetEmbeddingState`, `GetIndexStats`, `EmbedTexts`, `SampleSimilarities`, `GetBestSimilarity` and the floor calls for tools-search-relevance and tools-index-stats. `EmbedTexts` is answered by the source's `EmbedQueries`.
+`HostSearchService` keeps `GetEmbeddingState`, `EmbedTexts`, `SampleSimilarities`, `GetBestSimilarity` and the floor calls for tools-search-relevance. `GetIndexStats` is on `SearchService`, mounted on the window and the host endpoint, and tools-index-stats reads it from its frontend. `EmbedTexts` is answered by the source's `EmbedQueries`.
 
 ## Limits
 

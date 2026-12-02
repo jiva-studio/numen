@@ -118,9 +118,20 @@ func dialSearch(t *testing.T, h *searchHost) *host.SearchClient {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewHostSearchServiceHandler(h))
+	mux.Handle(numenv1connect.NewSearchServiceHandler(indexStatsHost{search: h}))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return host.NewSearchClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+}
+
+// indexStatsHost answers SearchService.GetIndexStats from the search host.
+type indexStatsHost struct {
+	numenv1connect.UnimplementedSearchServiceHandler
+	search *searchHost
+}
+
+func (h indexStatsHost) GetIndexStats(ctx context.Context, req *connect.Request[v1.GetIndexStatsRequest]) (*connect.Response[v1.GetIndexStatsResponse], error) {
+	return h.search.GetIndexStats(ctx, req)
 }
 
 func TestASearchClientReadsTheStateAndSamplesSimilarities(t *testing.T) {

@@ -117,3 +117,6 @@ export type NoteErrorCodeValue = ProtoErrorCode
 
 /** The calls of TextService the texts are read and edited through. */
 export type TextClient = Pick<Client<typeof TextService>, 'readLiveText' | 'createTextEdit'>
+
+/** The call of SearchService the statistics of the search index are read through. */
+export type IndexStatsClient = Pick<Client<typeof SearchService>, 'getIndexStats'>

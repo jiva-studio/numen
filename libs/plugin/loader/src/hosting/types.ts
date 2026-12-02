@@ -17,6 +17,7 @@ import type {
   PickerHost,
   DialogHost,
   ProcessHost,
+  SearchHost,
   EditorSettings,
   CommandTarget,
   TaskHost,
@@ -226,7 +227,7 @@ export interface HostTabs {
   readonly getTabState: (id: string) => object | undefined
 }
 
-/** The vault services of the window, and how it resolves a link between notes. */
+/** The vault services and the search index of the window, and how it resolves a link between notes. */
 export interface HostVault {
   readonly getNotes: () => VaultNotes | undefined
   readonly getRelations: () => VaultRelations | undefined
@@ -234,6 +235,7 @@ export interface HostVault {
   readonly getVaults: () => VaultsHost | undefined
   readonly getBuffers: () => BufferHost | undefined
   readonly getTexts: (pluginId: string) => VaultTexts | undefined
+  readonly getSearch: () => SearchHost | undefined
   readonly resolveLink: (from: string, address: string) => Promise<string>
 }
 

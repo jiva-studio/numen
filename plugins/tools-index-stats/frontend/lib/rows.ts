@@ -22,14 +22,6 @@ const KIND_LABELS: Readonly<Record<Kind, string>> = {
   other: words.other,
 }
 
-const PROFILE_LABELS: Readonly<Record<string, string>> = {
-  eco: words.eco,
-  low: words.low,
-  balanced: words.balanced,
-  high: words.high,
-  maximum: words.maximum,
-}
-
 const row = (
   id: string,
   label: string,
@@ -41,12 +33,6 @@ function getKindRow(one: KindCount, locale?: string): Row[] {
   if (one.sources <= 0 && one.chunks <= 0) return []
   const value = `${formatCount(one.chunks, locale)} ${words.chunkUnit} · ${formatCount(one.sources, locale)} ${words.fileUnit}`
   return [row(`kind-${one.kind}`, KIND_LABELS[one.kind], value, { isNested: true })]
-}
-
-function getProfileValue(stats: Stats, locale?: string): string {
-  const name = PROFILE_LABELS[stats.profile] ?? stats.profile
-  const unit = stats.threads === 1 ? words.thread : words.threadUnit
-  return `${name} · ${formatCount(stats.threads, locale)} ${unit}`
 }
 
 function getActivityRows(stats: Stats, locale?: string): Row[] {
@@ -79,7 +65,6 @@ export function getRows(stats: Stats, locale?: string): Row[] {
       words.dimensions,
       `${formatCount(stats.dimensions, locale)} ${words.dimensionUnit}`,
     ),
-    row('profile', words.profile, getProfileValue(stats, locale), { hint: words.profileHint }),
     ...getActivityRows(stats, locale),
     row('database', words.databaseSize, formatBytes(stats.databaseBytes, locale)),
     row('vector-size', words.vectorSize, formatBytes(stats.vectorBytes, locale), {
