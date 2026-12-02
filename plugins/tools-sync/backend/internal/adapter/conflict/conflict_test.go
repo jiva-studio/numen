@@ -88,6 +88,28 @@ func TestResolve_WritesTheHeadOverTheNoteAndKeepsTheLocalTextInACopy(t *testing.
 	}
 }
 
+func TestResolve_KeepsTheLocalTextInAnotherCopyWhenTheNoteHasTheNameOfTheCopy(t *testing.T) {
+	s := newSetup(t)
+	named := strings.Repeat("a", 230) + " (conflict 2026-11-23).md"
+	s.root.WriteFile(named, "eggs")
+	var replaced int
+
+	outcome, err := s.res.Resolve(t.Context(), s.input(t, named, "bread", &replaced))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.Copy == named {
+		t.Fatalf("copy = the note itself %q, want another file", outcome.Copy)
+	}
+	if got, _ := s.text(outcome.Copy); got != "eggs" {
+		t.Errorf("copy = %q, want the local text eggs", got)
+	}
+	if got, _ := s.text(named); got != "bread" {
+		t.Errorf("note = %q, want the head bread", got)
+	}
+}
+
 func TestResolve_WritesTheCopyBeforeTheHeadReplacesTheNote(t *testing.T) {
 	s := newSetup(t)
 	s.root.WriteFile(list, "eggs")
