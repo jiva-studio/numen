@@ -21,6 +21,9 @@ const [rootArg, protocolDir, sdkDir, ...libraryDirs] = process.argv.slice(2);
 const ROOT = fs.realpathSync(rootArg);
 const SKIPPED_DIRS = new Set(["node_modules", "dist", "build", ".git"]);
 const VIRTUAL_SUFFIX = ".vue.ts";
+// The programs share a parsed file when the settings that parse and bind it match, as the language service does.
+const DOCUMENT_REGISTRY = ts.createDocumentRegistry();
+const parsedFiles = new Map();
 
 const toRelative = (file) => path.relative(ROOT, file).split(path.sep).join("/");
 const isWithin = (rel, dir) => rel === dir || rel.startsWith(dir + "/");
@@ -88,8 +91,16 @@ function createPackageProgram(dir) {
   const getSourceFile = host.getSourceFile.bind(host);
   const fileExists = host.fileExists.bind(host);
   const readFile = host.readFile.bind(host);
-  host.getSourceFile = (name, language, onError, create) =>
-    virtual.has(name) ? ts.createSourceFile(name, virtual.get(name), language, true, ts.ScriptKind.TS) : getSourceFile(name, language, onError, create);
+  const settingsKey = DOCUMENT_REGISTRY.getKeyForCompilationSettings(options);
+  host.getSourceFile = (name, language, onError, create) => {
+    if (virtual.has(name)) return ts.createSourceFile(name, virtual.get(name), language, true, ts.ScriptKind.TS);
+    const parse = typeof language === "object" ? language : { languageVersion: language };
+    const key = JSON.stringify([name, settingsKey, parse.languageVersion, parse.impliedNodeFormat, parse.jsDocParsingMode]);
+    if (!create && parsedFiles.has(key)) return parsedFiles.get(key);
+    const file = getSourceFile(name, language, onError, create);
+    if (file) parsedFiles.set(key, file);
+    return file;
+  };
   host.fileExists = (name) => virtual.has(name) || fileExists(name);
   host.readFile = (name) => (virtual.has(name) ? virtual.get(name) : readFile(name));
   const rootNames = [...new Set([...fileNames, ...configs, ...virtual.keys()])];
@@ -356,6 +367,14 @@ function readSdkItems(program, dir) {
   return [...items.values()];
 }
 
+/** Whether the program holds a file a target can be declared in; without one, its files use nothing. */
+function hasTargetFile(program) {
+  return program.getSourceFiles().some((source) => {
+    const rel = toRelative(getRealFile(source.fileName));
+    return isProtocolSchemaFile(rel) || isLibraryFile(rel);
+  });
+}
+
 function main() {
   const dirs = listPackageDirs();
   const uses = new Set();
@@ -366,6 +385,7 @@ function main() {
     const program = createPackageProgram(dir);
     const others = dirs.filter((one) => one !== dir && one.startsWith(dir + path.sep));
     if (toRelative(dir) === sdkDir) items = readSdkItems(program, dir);
+    if (!hasTargetFile(program)) continue;
     for (const source of program.getSourceFiles()) {
       if (source.isDeclarationFile) continue;
       const real = getRealFile(source.fileName);

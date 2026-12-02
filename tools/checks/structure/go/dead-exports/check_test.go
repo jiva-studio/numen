@@ -17,7 +17,7 @@ func TestEveryProtocolAndSDKItemHasAConsumer(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks the modules of the workspace and every TypeScript package")
 	}
-	checkDeadExports(t, load.LoadWorkspace(t))
+	checkDeadExports(t)
 }
 
 func listPlantedFiles() map[string]string {
@@ -352,8 +352,9 @@ func newPlantedLayout(t *testing.T, dir string) layout {
 func TestDeadExportsWalk_FindsThePlantedItems(t *testing.T) {
 	dir := load.WriteTreeFixture(t, listPlantedFiles())
 	l := newPlantedLayout(t, dir)
+	ts := startTSUsage(t, l)
 	goUsage := collectGoUsage([][]*packages.Package{load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./...")}, l)
-	tsUsage, read := collectTSUsage(t, l)
+	tsUsage, read := ts.wait(t)
 	if read.Files == 0 {
 		t.Fatal("the TypeScript walk read no file")
 	}

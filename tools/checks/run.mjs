@@ -119,16 +119,17 @@ function runGo(entries) {
       const results = new Map();
       let buffer = [];
       for (const line of text.split("\n")) {
-        const status = /^(ok|FAIL|\?)\s+\S+\/structure\/go\/(\S+)\s/.exec(line);
+        const status = /^(ok|FAIL|\?)\s+\S+\/structure\/go\/(\S+)\s+(?:(\d+(?:\.\d+)?)s)?/.exec(line);
         if (status) {
-          results.set(status[2], { ok: status[1] !== "FAIL", output: buffer.join("\n") });
+          const ms = status[3] === undefined ? null : Math.round(Number(status[3]) * 1000);
+          results.set(status[2], { ok: status[1] !== "FAIL", ms, output: buffer.join("\n") });
           buffer = [];
         } else buffer.push(line);
       }
       resolve(
         entries.map((e) => {
           const one = results.get(e.target);
-          if (one) return { name: e.name, status: one.ok ? "pass" : "fail", ms: Date.now() - started, output: one.output };
+          if (one) return { name: e.name, status: one.ok ? "pass" : "fail", ms: one.ms ?? Date.now() - started, output: one.output };
           return { name: e.name, status: code === 0 ? "pass" : "fail", ms: Date.now() - started, output: code === 0 ? "" : text };
         }),
       );
