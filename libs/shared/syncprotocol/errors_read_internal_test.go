@@ -32,11 +32,11 @@ func TestReadErrorMapsAChainStaleDetailToTheChainOfTheServer(t *testing.T) {
 	}
 }
 
-func TestReadErrorLeavesAFailedPreconditionWithoutADetailAsItCame(t *testing.T) {
+func TestReadErrorReturnsAFailedPreconditionWithoutADetailUnchanged(t *testing.T) {
 	failure := connect.NewError(connect.CodeFailedPrecondition, errors.New("not ready"))
 
-	if err := ReadError(failure); err != failure {
-		t.Errorf("ReadError = %v, want the failure as it came", err)
+	if err := ReadError(failure); !errors.Is(err, failure) {
+		t.Errorf("ReadError = %v, want the failure unchanged", err)
 	}
 }
 

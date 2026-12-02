@@ -630,7 +630,7 @@ func TestKeepRefreshAdoptsTheChainOfAServerThatRefusedTheFirstSignInAndSignsInAg
 	}
 }
 
-func TestKeepRefreshReturnsTheRefusalOfTheAdoptionAndSignsInOnce(t *testing.T) {
+func TestKeepRefreshReturnsTheAdoptionErrorAndSignsInOnce(t *testing.T) {
 	h := newKeepHarness()
 	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
 		return domain.Session{}, domain.ChainStaleError{Head: []byte("winner-chain")}
@@ -653,7 +653,7 @@ func TestKeepRefreshSignsInAgainOnceWhenTheServerStaysStale(t *testing.T) {
 
 	err := h.keep.Refresh(t.Context())
 
-	if _, isStale := errors.AsType[domain.ChainStaleError](err); !isStale || len(h.server.proofs) != 2 {
+	if stale, isStale := errors.AsType[domain.ChainStaleError](err); !isStale || string(stale.Head) != "winner-chain" || len(h.server.proofs) != 2 {
 		t.Errorf("Refresh = %v after %d sign-ins, want the stale refusal after two", err, len(h.server.proofs))
 	}
 }
