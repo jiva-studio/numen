@@ -599,3 +599,61 @@ func TestKeepExecuteLoopAndCancellation(t *testing.T) {
 		}
 	})
 }
+
+func TestKeepRefreshAdoptsTheChainOfAServerThatRefusedTheFirstSignInAndSignsInAgain(t *testing.T) {
+	h := newKeepHarness()
+	h.server.signInFn = func(_ context.Context, proof domain.Proof) (domain.Session, error) {
+		if bytes.Equal(proof.Chain, []byte("dev-chain")) {
+			return domain.Session{}, domain.ChainStaleError{Head: []byte("winner-chain")}
+		}
+		return domain.Session{Token: "tok-2", ExpiresAt: getFixedNow().Add(10 * time.Minute)}, nil
+	}
+	h.chains.adoptFn = func(context.Context, []byte) error {
+		h.identity.getFn = func(context.Context) (domain.Identity, error) {
+			return domain.Identity{DeviceSignKey: []byte("dev-sign-key"), Chain: []byte("winner-chain")}, nil
+		}
+		return nil
+	}
+
+	if err := h.keep.Refresh(t.Context()); err != nil {
+		t.Fatalf("Refresh = %v, want a sign-in with the adopted chain", err)
+	}
+
+	if len(h.chains.adopted) != 1 || !bytes.Equal(h.chains.adopted[0], []byte("winner-chain")) {
+		t.Errorf("adopted = %q, want the chain of the server", h.chains.adopted)
+	}
+	if len(h.server.proofs) != 2 || !bytes.Equal(h.server.proofs[1].Chain, []byte("winner-chain")) {
+		t.Errorf("proofs = %+v, want a second sign-in with the adopted chain", h.server.proofs)
+	}
+	if h.keep.GetToken() != "tok-2" {
+		t.Errorf("token = %q, want tok-2", h.keep.GetToken())
+	}
+}
+
+func TestKeepRefreshReturnsTheAdoptionErrorAndSignsInOnce(t *testing.T) {
+	h := newKeepHarness()
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		return domain.Session{}, domain.ChainStaleError{Head: []byte("winner-chain")}
+	}
+	refused := errors.New("the chain voids this device")
+	h.chains.adoptFn = func(context.Context, []byte) error { return refused }
+
+	err := h.keep.Refresh(t.Context())
+
+	if !errors.Is(err, refused) || len(h.server.proofs) != 1 {
+		t.Errorf("Refresh = %v after %d sign-ins, want the refusal after one", err, len(h.server.proofs))
+	}
+}
+
+func TestKeepRefreshSignsInAgainOnceWhenTheServerStaysStale(t *testing.T) {
+	h := newKeepHarness()
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		return domain.Session{}, domain.ChainStaleError{Head: []byte("winner-chain")}
+	}
+
+	err := h.keep.Refresh(t.Context())
+
+	if stale, isStale := errors.AsType[domain.ChainStaleError](err); !isStale || string(stale.Head) != "winner-chain" || len(h.server.proofs) != 2 {
+		t.Errorf("Refresh = %v after %d sign-ins, want the stale refusal after two", err, len(h.server.proofs))
+	}
+}

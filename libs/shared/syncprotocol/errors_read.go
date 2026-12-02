@@ -19,10 +19,13 @@ var (
 )
 
 // ReadError maps the failure of a call to the server to the errors of the protocol: a server of another version,
-// a refused sign-in, a server that is not there. Any other failure is returned as it came.
+// a sign-in or a chain refused with the chain of the server (ChainStaleError), a refused sign-in, a server that is not there. Any other failure is returned as it came.
 func ReadError(err error) error {
 	if revoked, ok := readDeviceRevoked(err); ok {
 		return revoked
+	}
+	if stale, ok := readChainStale(err); ok {
+		return stale
 	}
 	switch {
 	case errors.Is(err, ErrUpdateRequired):
@@ -125,6 +128,21 @@ func ReadChangePlanError(err error) error {
 		}
 	}
 	return ReadError(err)
+}
+
+func readChainStale(err error) (error, bool) {
+	failure, ok := errors.AsType[*connect.Error](err)
+	if !ok {
+		return nil, false
+	}
+	for _, detail := range failure.Details() {
+		if value, valueErr := detail.Value(); valueErr == nil {
+			if stale, isStale := value.(*syncv1.ChainStale); isStale {
+				return refusalError{sentinel: ChainStaleError{Head: stale.GetChain()}, cause: failure}, true
+			}
+		}
+	}
+	return nil, false
 }
 
 func readDeviceRevoked(err error) (error, bool) {
