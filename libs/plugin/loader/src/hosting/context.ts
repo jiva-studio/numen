@@ -293,7 +293,8 @@ function createHostServices(scope: PartsScope, host: PluginContextHost): HostSer
   const { target, add, check } = scope
   const { pluginId } = target
   const rules = SERVICE_RULES
-  return {
+  const search = host.vault.getSearch()
+  return pickDefinedParts<HostServices>({
     vault: guardService(createVault(pluginId, host, add), rules.vault, { check }),
     tabs: guardService(createTabs(host), rules.tabs, { check }),
     ui: addMountView(createUiService(pluginId, host, { check, add }), createMountView(host, scope)),
@@ -302,18 +303,8 @@ function createHostServices(scope: PartsScope, host: PluginContextHost): HostSer
     editor: guardService(trackEditorExtensions(host.views.editorExtensions, add), rules.editor, {
       check,
     }),
-    ...createSearch(host, { check }),
-  }
-}
-
-function createSearch(
-  host: PluginContextHost,
-  tracking: { check: RequirePermission },
-): Pick<HostServices, 'search'> {
-  const search = host.vault.getSearch()
-  return search
-    ? { search: guardService(search, SERVICE_RULES.search, { ...tracking, path: 'search' }) }
-    : {}
+    search: search && guardService(search, rules.search, { check, path: 'search' }),
+  })
 }
 
 /** The parts a plugin is given, with the list of its subscriptions that only the host reaches. */

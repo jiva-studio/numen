@@ -47,7 +47,7 @@ func newStatsHandler(vault domain.Vault, rows *indexRows, source Source) *Handle
 	)
 }
 
-func TestGetIndexStatsAnswersWhatTheIndexOfTheShownVaultHolds(t *testing.T) {
+func TestGetIndexStatsReturnsTheCountsOfTheShownVault(t *testing.T) {
 	rows := &indexRows{
 		counts: map[domain.VaultID]index.Counts{
 			"v1": {Chunks: 12, Vectors: 9, Sources: 3, Extensions: []index.ExtensionCount{

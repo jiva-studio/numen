@@ -35,9 +35,7 @@ func newFloorPolicy(db *vaultIndex, hint searchusecase.FloorHint, errorHandler f
 	return searchusecase.NewFloorPolicy(db.SearchFloors(), hint, errorHandler)
 }
 
-func buildPluginSearch(
-	c textSearch, db *vaultIndex, source sourceAccess, errorHandler func(error), stats *searchusecase.Stats,
-) hostsearch.Search {
+func buildPluginSearch(c textSearch, db *vaultIndex, source sourceAccess, errorHandler func(error), stats *searchusecase.Stats) hostsearch.Search {
 	policy := newFloorPolicy(db, source.floorHint, errorHandler)
 	return hostsearch.Search{
 		Samples:    db.SearchFloors(),

@@ -1,12 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { getKind, groupByKind } from './kinds'
+import { groupByKind } from './kinds'
 
 describe('the kind of a source', () => {
-  it('is told by its file extension', () => {
-    const kinds = { md: 'notes', markdown: 'notes', txt: 'notes', pdf: 'pdf', epub: 'epub' }
-    for (const [extension, kind] of Object.entries(kinds)) expect(getKind(extension)).toBe(kind)
-    for (const extension of ['mp3', 'mp4', 'm4a', 'webm']) expect(getKind(extension)).toBe('media')
-    for (const extension of ['docx', '']) expect(getKind(extension)).toBe('other')
+  it('is derived from the file extension of the source', () => {
+    const kinds = Object.entries({
+      md: 'notes',
+      markdown: 'notes',
+      txt: 'notes',
+      pdf: 'pdf',
+      epub: 'epub',
+      mp3: 'media',
+      mp4: 'media',
+      m4a: 'media',
+      webm: 'media',
+      docx: 'other',
+      '': 'other',
+    })
+    for (const [extension, kind] of kinds) {
+      expect(groupByKind([{ extension, sourceCount: 1, chunkCount: 1 }])).toStrictEqual([
+        { kind, sources: 1, chunks: 1 },
+      ])
+    }
   })
 
   it('adds the extensions up by kind in the fixed order and leaves out a kind with no source', () => {

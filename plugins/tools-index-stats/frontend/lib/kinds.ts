@@ -37,8 +37,7 @@ const EXTENSION_KINDS: ReadonlyMap<string, Kind> = new Map<string, Kind>([
 
 const KIND_ORDER: readonly Kind[] = ['notes', 'pdf', 'epub', 'media', 'other']
 
-/** The kind of source a file extension tells, in lower case and without the dot. */
-export function getKind(extension: string): Kind {
+function getKind(extension: string): Kind {
   return EXTENSION_KINDS.get(extension) ?? 'other'
 }
 

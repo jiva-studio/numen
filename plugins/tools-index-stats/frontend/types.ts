@@ -23,8 +23,8 @@ export interface Stats {
   readonly model: string
   readonly recipe: string
   readonly dimensions: number
-  readonly speed?: number
-  readonly changedAt?: string
+  readonly speed?: number | undefined
+  readonly changedAt?: string | undefined
   readonly databaseBytes: number
   readonly vectorBytes: number
 }

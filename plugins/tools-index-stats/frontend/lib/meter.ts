@@ -3,8 +3,7 @@
  * reads. The meter knows only the changes that happened while the view asked.
  */
 
-/** How far back the speed of embedding is measured. */
-export const SPEED_WINDOW_MS = 10_000
+const SPEED_WINDOW_MS = 10_000
 
 const MIN_SPAN_MS = 1_000
 

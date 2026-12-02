@@ -22,10 +22,9 @@ export function createStats(raw: IndexStats, reading: MeterReading): Stats {
     model: raw.model,
     recipe: raw.recipe,
     dimensions: raw.dimensions,
-    ...(reading.speed === undefined ? {} : { speed: reading.speed }),
-    ...(reading.changedAt === undefined
-      ? {}
-      : { changedAt: new Date(reading.changedAt).toISOString() }),
+    speed: reading.speed,
+    changedAt:
+      reading.changedAt === undefined ? undefined : new Date(reading.changedAt).toISOString(),
     databaseBytes: raw.databaseBytes,
     vectorBytes: raw.vectorBytes,
   }
