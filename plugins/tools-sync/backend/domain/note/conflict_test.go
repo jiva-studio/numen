@@ -129,7 +129,7 @@ func TestGetConflictCopyPath_KeepsAShortNameWhole(t *testing.T) {
 	}
 }
 
-func TestGetConflictCopyPath_CutsAnExtensionThatLeavesNoRoomForTheDay(t *testing.T) {
+func TestGetConflictCopyPath_TruncatesAnExtensionLongerThanTheLimitAndKeepsTheDay(t *testing.T) {
 	for _, ext := range []string{"." + strings.Repeat("x", 253), "." + strings.Repeat("я", 126), "." + strings.Repeat("x", 300)} {
 		for _, number := range []int{1, 12} {
 			got := note.GetConflictCopyPath("Food/a"+ext, day(), number)
