@@ -71,4 +71,9 @@ export class ConnectionRows {
   getField(row: Locator, field: string): Locator {
     return row.getByRole('button', { name: field, exact: true })
   }
+
+  /** Waits until any write of the setting in flight has been answered by the vault. */
+  async waitUntilSaved(setting: Locator): Promise<void> {
+    await expect(setting).not.toHaveAttribute('aria-busy', 'true')
+  }
 }
