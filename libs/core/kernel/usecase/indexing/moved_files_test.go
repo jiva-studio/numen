@@ -246,3 +246,35 @@ func TestAScanReportsANoteMovedAndEditedToTheSameSizeAndTimeAsMovedAndChanged(t 
 		}
 	}
 }
+
+func TestARefreshReindexesANoteMovedAndEditedToTheSameSizeAndTime(t *testing.T) {
+	t.Parallel()
+	refresh, db, v := newRefresh(t, map[string]string{"physics/Entropy.md": entropyNote})
+	source, after := getNoteSourceID(t, db, v, "physics/Entropy.md"), getFeedSeq(t, db, v)
+	old, err := os.Stat(filepath.Join(v.Path, "physics", "Entropy.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Remove(filepath.Join(v.Path, "physics", "Entropy.md")); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, v, "science/Entropy.md", strings.Replace(entropyNote, "heat death", "cold death", 1))
+	if err := os.Chtimes(filepath.Join(v.Path, "science", "Entropy.md"), old.ModTime(), old.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := refresh.Execute(t.Context(), v, []string{"physics/Entropy.md", "science/Entropy.md"}); err != nil {
+		t.Fatal(err)
+	}
+
+	changes := listChangesAfter(t, db, v, after)
+	want := []string{"science/Entropy.md file.changed", "science/Entropy.md file.moved"}
+	if got := getChangeLines(changes); !slices.Equal(got, want) {
+		t.Fatalf("the feed holds %v, want %v", got, want)
+	}
+	for _, one := range changes {
+		if one.SourceID != source {
+			t.Errorf("%s is source %d, want %d", one.Event, one.SourceID, source)
+		}
+	}
+}
