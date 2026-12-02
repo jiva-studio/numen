@@ -102,11 +102,3 @@ When(
     await person.identity.restoreFromSheets(numbers, sheet)
   },
 )
-
-When('the person submits the recovery words', async ({ person }) => {
-  await person.identity.startRestoreFromRecoveryWords()
-})
-
-Then('the restore waits for the sync server', async ({ person }) => {
-  await person.identity.expectRestoreWaits()
-})
