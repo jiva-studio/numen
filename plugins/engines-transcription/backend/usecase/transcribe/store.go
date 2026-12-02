@@ -53,7 +53,7 @@ func (t transcripts) readState(ctx context.Context, key string) (transcript.Stat
 }
 
 func (t transcripts) writeState(ctx context.Context, key string, state transcript.State) error {
-	if state == (transcript.State{}) {
+	if !state.HasProgress() && state.Failure == "" {
 		return t.store.Delete(ctx, getStateName(key))
 	}
 	raw, err := state.Encode()
