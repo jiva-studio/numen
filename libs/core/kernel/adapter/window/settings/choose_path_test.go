@@ -47,7 +47,7 @@ func TestChoosePluginPathAnswersTheReasonTheSettingRefusesThePath(t *testing.T) 
 	}
 }
 
-func TestChoosePluginPathAnswersNoProblemForAWrittenPath(t *testing.T) {
+func TestChoosePluginPathAnswersNoProblemForAChosenPath(t *testing.T) {
 	chooser := choosePathWith(func([]settingsdomain.Setting) error { return nil })
 
 	response, err := chooser.ChoosePluginPath(t.Context(), connect.NewRequest(&v1.ChoosePluginPathRequest{PluginId: "tools", Key: "binary"}))
