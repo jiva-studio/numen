@@ -157,7 +157,8 @@ const changes = (wrapper: VueWrapper): unknown[] =>
 const problemOf = (label: string): string =>
   getRoot().querySelector(`button[aria-label="${label}"]`)?.getAttribute('aria-description') ?? ''
 
-const grips = (): HTMLElement[] => Array.from(getRoot().querySelectorAll<HTMLElement>('[data-grip]'))
+const grips = (): HTMLElement[] =>
+  Array.from(getRoot().querySelectorAll<HTMLElement>('[data-grip]'))
 
 const press = (element: HTMLElement, key: string): void => {
   element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
@@ -475,7 +476,9 @@ describe('the rows of a setting of connections', () => {
     expect(changes(wrapper)).toStrictEqual([
       [stored(HOME.id, 'beta'), stored(WORK.id, 'alpha'), stored(WORK.id, 'beta')],
     ])
-    expect(getRoot().querySelector('[role="status"]')?.textContent).toBe('Dropped at position 2 of 3.')
+    expect(getRoot().querySelector('[role="status"]')?.textContent).toBe(
+      'Dropped at position 2 of 3.',
+    )
     dispose(wrapper)
   })
 

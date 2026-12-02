@@ -6,7 +6,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, mount, flushPromises } from '@vue/test-utils'
 import { h, nextTick } from 'vue'
 import { MessageComposer } from '../message-composer'
-import type { ConnectionHost, ConnectionRow, ConnectionRowOption, JsonValue } from '@numen/plugin-sdk'
+import type {
+  ConnectionHost,
+  ConnectionRow,
+  ConnectionRowOption,
+  JsonValue,
+} from '@numen/plugin-sdk'
 import { createAgentList, useAgentChoice } from './agents'
 import { createAgentKind } from './kind'
 import { useAgentConversation, type AgentTabState } from './useAgentConversation'
