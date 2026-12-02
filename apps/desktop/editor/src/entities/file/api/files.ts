@@ -2,12 +2,13 @@
  * The calls of the file service: what a folder holds, which file is which, and what moves or
  * leaves the vault.
  */
-import { findErrorCode } from '@numen/core-client'
+import { findErrorCode, parseFingerprint } from '@numen/core-client'
+import type { FileFailure, FileText } from '@numen/plugin-loader'
 import { asFailure, asValue, type ErrorCode, type Result } from '@numen/result'
 import type { WindowClients } from '@/shared/api/clients'
 import { mapMoveResult, mapNoteType } from '@/shared/api/wire'
 import type { Entry, FileKind, Movement, RemoveResult } from '@/shared/model/fileTypes'
-import { mapEntry } from './fileWords'
+import { mapEntry, mapTextRead, mapTextWrite } from './fileWords'
 
 /** The calls of the file service over `files`. */
 export const createFileApi = (files: WindowClients['files']) => ({
@@ -51,6 +52,27 @@ export const createFileApi = (files: WindowClients['files']) => ({
     const error = findErrorCode(await files.createFolder({ path }))
     return error ? asFailure(error) : asValue(null)
   },
+
+  /** A whole file of the vault as UTF-8 text, as it is on disk, with the fingerprint of the file. */
+  readTextFile: async (path: string): Promise<Result<FileText, FileFailure>> =>
+    mapTextRead(await files.readTextFile({ path })),
+
+  /**
+   * A whole file of the vault replaced with text, if it is still the file of the fingerprint `baseline`;
+   * null writes over whatever is there. The value is the fingerprint of the file written.
+   */
+  writeTextFile: async (
+    path: string,
+    text: string,
+    baseline: string | null,
+  ): Promise<Result<string, FileFailure>> =>
+    mapTextWrite(
+      await files.writeTextFile({
+        path,
+        text,
+        ...(baseline === null ? {} : { baseline: parseFingerprint(baseline) }),
+      }),
+    ),
 
   /**
    * Kind is read from the vault itself, so a path not yet scanned returns what exists there; a path

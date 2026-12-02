@@ -68,7 +68,7 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps): PluginServic
 /** What the notes and files a plugin's tabs are given are made from. */
 export interface VaultAccessDeps {
   readonly notes: VaultNotesDeps['notes']
-  readonly files: Pick<FileApi, 'getFileKinds' | 'listFiles'>
+  readonly files: Pick<FileApi, 'getFileKinds' | 'listFiles' | 'readTextFile' | 'writeTextFile'>
   readonly downloads: DownloadRegistry
   readonly relations: VaultRelations
   readonly search: VaultNotesDeps['search']
@@ -92,6 +92,8 @@ export function createVaultAccess(
     relations: deps.relations,
     files: createVaultFiles({
       listFiles: deps.files.listFiles,
+      readTextFile: deps.files.readTextFile,
+      writeTextFile: deps.files.writeTextFile,
       downloads: deps.downloads,
       making: deps.making,
       ...deps.invoking,

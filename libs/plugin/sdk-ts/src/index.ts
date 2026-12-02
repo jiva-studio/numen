@@ -74,6 +74,8 @@ export type {
   WorkspaceHost,
   VaultEntry,
   VaultFiles,
+  FileText,
+  FileFailure,
   PathRename,
 } from './workspace'
 export { CONVERSATION, VAULT_SUMMARY, NOTE_EDITOR } from './views'

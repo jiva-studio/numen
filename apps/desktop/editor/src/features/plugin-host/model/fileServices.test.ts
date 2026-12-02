@@ -39,7 +39,13 @@ const api = createAnsweredApi({
       request.baseline && request.baseline.hash !== 'h1'
         ? { error: NOTE_ERROR_CODE.CONFLICT }
         : {
-            fileStat: { path: request.path, size: BigInt(request.text.length), mtime: 8n, hash: 'h2', version: 3n },
+            fileStat: {
+              path: request.path,
+              size: BigInt(request.text.length),
+              mtime: 8n,
+              hash: 'h2',
+              version: 3n,
+            },
           },
   },
 })
@@ -166,6 +172,8 @@ describe('the icons the window draws with', () => {
 describe('the files kept on demand', () => {
   const listed = (entries: object[]) => ({
     listFiles: async () => entries as never,
+    readTextFile: () => Promise.reject(new Error('a listing reads no text')),
+    writeTextFile: () => Promise.reject(new Error('a listing writes no text')),
   })
   const absent = {
     path: 'a.mp4',

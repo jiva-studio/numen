@@ -81,7 +81,7 @@ export function createHost({ opening = 'Opening.md', linked = {} }: HostOptions 
     findNotes: async () => [],
     createUntitledNote: async () => 'Untitled.md',
     read: async () => ({ body: '' }),
-    write: async () => 'next',
+    writeBody: async () => 'next',
     readProperties: async () => ({}),
   }
 
