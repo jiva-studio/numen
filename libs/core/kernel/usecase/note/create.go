@@ -53,10 +53,14 @@ type CreateResult struct {
 	Shares []string
 }
 
-// Execute creates the note. A note that is on disk is answered with where it is, whether or not the index
-// followed.
+// Execute creates the note. A blank title makes an untitled note under the lowest free "Untitled note N",
+// and fails with domain.ErrNoFreeName when every numbered name is taken.
+// A note that is on disk is answered with where it is, whether or not the index followed.
 // A link in Named that names no note, or one with no address, is ErrInvalidLink and nothing is created.
 func (u Create) Execute(ctx context.Context, v domain.Vault, in NewNote) (CreateResult, error) {
+	if strings.TrimSpace(in.Title) == "" {
+		return u.executeUntitled(ctx, v, in)
+	}
 	in, err := u.resolveNamedNote(ctx, v, in)
 	if err != nil {
 		return CreateResult{}, err

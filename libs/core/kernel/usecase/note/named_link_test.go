@@ -44,3 +44,17 @@ func TestCreateMakesNoFileForALinkWithNowhereToGo(t *testing.T) {
 		t.Errorf("a note was made anyway: %v", statErr)
 	}
 }
+
+func TestCreateWithABlankTitleTakesTheLowestFreeUntitledName(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Untitled note.md": "# one\n"})
+
+	made, err := c.create().Execute(t.Context(), c.vault, note.NewNote{Title: "  "})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if made.Path != "Untitled note 2.md" {
+		t.Errorf("path = %s", made.Path)
+	}
+}

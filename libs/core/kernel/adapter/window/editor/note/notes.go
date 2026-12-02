@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 
@@ -95,7 +94,7 @@ func (h *Prose) CreateNote(
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	creating := note.NewNote{Title: r.Msg.GetTitle(), Path: r.Msg.GetPath(), Named: links}
-	made, err := h.createNote(ctx, showing, creating)
+	made, err := h.create.Execute(ctx, showing, creating)
 	indexOutdated := h.writes.IsIndexOutdated(err)
 	switch {
 	case errors.Is(err, note.ErrInvalidLink):
@@ -422,11 +421,4 @@ func newMoveResult(moved domain.MoveResult) *v1.MoveResult {
 		From: moved.From, To: moved.To,
 		RepairedNotes: moved.Repaired, DanglingNotes: moved.Dangling,
 	}
-}
-
-func (h *Prose) createNote(ctx context.Context, v domain.Vault, in note.NewNote) (note.CreateResult, error) {
-	if strings.TrimSpace(in.Title) == "" {
-		return h.create.ExecuteUntitled(ctx, v, in)
-	}
-	return h.create.Execute(ctx, v, in)
 }
