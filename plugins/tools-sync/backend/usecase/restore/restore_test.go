@@ -433,7 +433,7 @@ func checkStillListed(t *testing.T, phone *synctest.Computer, path string, befor
 	}
 }
 
-func TestRecoverVault_KeepsAFileThatIsNotDownloadedWhenTheServerHoldsItsHead(t *testing.T) {
+func TestRecoverVault_KeepsAFileThatIsNotDownloadedWhenTheServerHasItsHead(t *testing.T) {
 	t.Parallel()
 	p := newFirst(t)
 	p.a.Connect(t, source)

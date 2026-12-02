@@ -797,7 +797,7 @@ func isSameRecord(a, b transfer.FileRecord) bool {
 	return bytes.Equal(a.FileID, b.FileID) && a.Path == b.Path && a.BaseHash == b.BaseHash && bytes.Equal(a.HeadRev, b.HeadRev) && a.Version == b.Version
 }
 
-func (f *restoreFixture) checkFinished(t *testing.T) {
+func (f *restoreFixture) checkRecoveryFinished(t *testing.T) {
 	t.Helper()
 	if f.state.link.Recovery != nil || f.state.link.ServerSeq != 0 {
 		t.Errorf("link = recovery %+v server seq %d, want the recovery finished", f.state.link.Recovery, f.state.link.ServerSeq)
@@ -1081,7 +1081,7 @@ func TestRecoverVault_ReadHashesAndReadFileErrorsAndSkips(t *testing.T) {
 		if got, _ := f.findRecord(record.FileID); !isSameRecord(got, record) {
 			t.Errorf("record = %+v, want %+v unchanged", got, record)
 		}
-		f.checkFinished(t)
+		f.checkRecoveryFinished(t)
 	})
 
 	t.Run("readFile skips ErrFileAbsent from Read", func(t *testing.T) {
@@ -1101,7 +1101,7 @@ func TestRecoverVault_ReadHashesAndReadFileErrorsAndSkips(t *testing.T) {
 		if got, _ := f.findRecord(record.FileID); !isSameRecord(got, record) {
 			t.Errorf("record = %+v, want %+v unchanged", got, record)
 		}
-		f.checkFinished(t)
+		f.checkRecoveryFinished(t)
 	})
 
 	t.Run("readFile read error", func(t *testing.T) {
@@ -1302,7 +1302,7 @@ func TestRecovery_GetAdoptedRecordAndGetRemovalCreateEmptyRecordWhenMissing(t *t
 	}
 }
 
-func TestRecoverVault_TakesTheHashOfAnAbsentFileFromTheList(t *testing.T) {
+func TestRecoverVault_ReadsTheHashOfAnAbsentFileFromTheList(t *testing.T) {
 	t.Parallel()
 	f := newRestoreFixture(t)
 	guideID, receiptID := makeTestID(0x10), makeTestID(0x11)
@@ -1334,7 +1334,7 @@ func TestRecoverVault_TakesTheHashOfAnAbsentFileFromTheList(t *testing.T) {
 	if f.absent.listCalls != 1 {
 		t.Errorf("reads of the absent list = %d, want 1", f.absent.listCalls)
 	}
-	f.checkFinished(t)
+	f.checkRecoveryFinished(t)
 }
 
 func TestRecoverVault_SendsNothingForAnAbsentFileTheServerLost(t *testing.T) {
@@ -1392,7 +1392,7 @@ func TestRecoverVault_SendsNothingForAnAbsentFileTheServerLost(t *testing.T) {
 			if got, _ := f.findRecord(guideID); !isSameRecord(got, record) {
 				t.Errorf("record of Books/Guide.pdf = %+v, want %+v unchanged", got, record)
 			}
-			f.checkFinished(t)
+			f.checkRecoveryFinished(t)
 		})
 	}
 }
@@ -1420,7 +1420,7 @@ func TestRecoverVault_SendsNoRemovalForAnAbsentFileThatIsNotListed(t *testing.T)
 	if len(f.state.link.Removed) != 0 {
 		t.Errorf("removed files of the link = %+v, want none", f.state.link.Removed)
 	}
-	f.checkFinished(t)
+	f.checkRecoveryFinished(t)
 }
 
 func TestRecoverVault_ReturnsTheErrorOfTheAbsentList(t *testing.T) {
