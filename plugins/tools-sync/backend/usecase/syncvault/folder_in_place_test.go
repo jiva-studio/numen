@@ -1,6 +1,9 @@
 package syncvault_test
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 const (
 	projects    = "Projects"
@@ -18,6 +21,11 @@ func (p *pair) syncFolderComputer(t *testing.T) {
 	t.Helper()
 	if err := p.b.Sync(t.Context(), target); err != nil {
 		t.Errorf("pass of the computer with the folder: %v, want none", err)
+	}
+	// Disk files carry the time of the machine, not of the test clock, so a new file settles from its first sighting.
+	p.b.Clock.Advance(time.Minute)
+	if err := p.b.Sync(t.Context(), target); err != nil {
+		t.Errorf("second pass of the computer with the folder: %v, want none", err)
 	}
 	sync(t, p.a, source)
 }
