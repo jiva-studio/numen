@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	subscriptiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -24,9 +25,11 @@ type Warner interface {
 	Execute(ctx context.Context) error
 }
 
-// Pass is one pass over one vault.
+// Pass is one pass over one vault. Execute pulls and sends, Pull only pulls. Both return subscription.ErrWritesRefused
+// when changes of the vault stay unsent because the server refuses the writes of the account.
 type Pass interface {
 	Execute(ctx context.Context, id domain.VaultID) error
+	Pull(ctx context.Context, id domain.VaultID) error
 }
 
 // RunDeps are what the loop needs. Interval is read before each wait. Changed names a vault whose files changed, and
@@ -52,10 +55,17 @@ const MaxBackoff = 30 * time.Minute
 // RunSync passes over every connected vault at an interval, and at once over a vault whose files changed or that the
 // server has changes of. After a failed pass the wait doubles from the interval up to MaxBackoff, picked at random
 // from its upper half; a pass that succeeds or a change of files ends that, and a hint of the server waits for it.
-type RunSync struct{ deps RunDeps }
+// While the server refuses the writes of the account, the loop keeps the interval, and the passes send again after the
+// same backoff and only pull before it.
+type RunSync struct {
+	deps  RunDeps
+	round round
+}
 
 // NewRunSync returns the use case over the dependencies.
-func NewRunSync(deps RunDeps) *RunSync { return &RunSync{deps: deps} }
+func NewRunSync(deps RunDeps) *RunSync {
+	return &RunSync{deps: deps, round: round{isSending: true, isRefused: false}}
+}
 
 // Execute runs until ctx ends and returns its error. A server that is away raises a warning and the loop waits longer
 // after each failed pass.
@@ -67,47 +77,77 @@ func (u *RunSync) Execute(ctx context.Context) error {
 	return err
 }
 
-// schedule is when the loop passes over every vault next and how many passes in a row failed.
+// schedule is when the loop passes over every vault next, how many passes in a row failed, and how many rounds in a row
+// had their writes refused and when the passes send again.
 type schedule struct {
 	next     time.Time
 	failures int
+	refusals int
+	sendAt   time.Time
+}
+
+// round is what the passes of one round of the loop may do and what they found: whether they send, and whether the
+// server refused the writes of one of them.
+type round struct {
+	isSending bool
+	isRefused bool
 }
 
 func (u *RunSync) runLoop(ctx context.Context) error {
-	isFailed, err := u.passAll(ctx)
-	if err != nil {
-		return err
-	}
-	plan := u.reschedule(schedule{next: time.Time{}, failures: 0}, isFailed)
+	plan := schedule{next: time.Time{}, failures: 0, refusals: 0, sendAt: time.Time{}}
+	id, kind := domain.VaultID(""), wakeTimer
 	for {
-		id, kind, err := u.wait(ctx, plan.next, plan.failures > 0)
-		if err != nil {
+		var err error
+		if plan, err = u.runRound(ctx, plan, id, kind); err != nil {
 			return err
 		}
-		if kind == wakeTimer {
-			isFailed, err = u.passAll(ctx)
-		} else {
-			if kind == wakeChange && plan.failures > 0 {
-				plan = u.reschedule(plan, false)
-			}
-			isFailed, err = u.passOne(ctx, id)
-		}
-		if err != nil {
+		if id, kind, err = u.wait(ctx, plan.next, plan.failures > 0); err != nil {
 			return err
-		}
-		if kind == wakeTimer || isFailed {
-			plan = u.reschedule(plan, isFailed)
 		}
 	}
+}
+
+func (u *RunSync) runRound(ctx context.Context, plan schedule, id domain.VaultID, kind wakeKind) (schedule, error) {
+	u.round = round{isSending: plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt), isRefused: false}
+	var isFailed bool
+	var err error
+	if kind == wakeTimer {
+		isFailed, err = u.passAll(ctx)
+	} else {
+		if kind == wakeChange && plan.failures > 0 {
+			plan = u.reschedule(plan, false)
+		}
+		isFailed, err = u.passOne(ctx, id)
+	}
+	if err != nil {
+		return plan, err
+	}
+	if kind == wakeTimer || isFailed {
+		plan = u.reschedule(plan, isFailed)
+	}
+	return u.countRefusals(plan, kind == wakeTimer && !isFailed), nil
 }
 
 func (u *RunSync) reschedule(plan schedule, isFailed bool) schedule {
 	now := u.deps.Clock.Now()
 	if !isFailed {
-		return schedule{next: now.Add(u.deps.Interval()), failures: 0}
+		plan.next, plan.failures = now.Add(u.deps.Interval()), 0
+		return plan
 	}
-	failures := plan.failures + 1
-	return schedule{next: now.Add(u.getBackoff(failures)), failures: failures}
+	plan.failures++
+	plan.next = now.Add(u.getBackoff(plan.failures))
+	return plan
+}
+
+func (u *RunSync) countRefusals(plan schedule, isWhole bool) schedule {
+	switch {
+	case u.round.isRefused && u.round.isSending:
+		plan.refusals++
+		plan.sendAt = u.deps.Clock.Now().Add(u.getBackoff(plan.refusals))
+	case !u.round.isRefused && isWhole:
+		plan.refusals, plan.sendAt = 0, time.Time{}
+	}
+	return plan
 }
 
 func (u *RunSync) getBackoff(failures int) time.Duration {
@@ -171,7 +211,11 @@ func (u *RunSync) passAll(ctx context.Context) (bool, error) {
 			failed = append(failed, failure{vault: vault, err: err})
 		}
 	}
-	return u.finish(ctx, u.pick(ctx, failed), isConnected)
+	isFailed, err := u.finish(ctx, u.pick(ctx, failed), isConnected)
+	if err != nil || isFailed || u.round.isRefused {
+		return isFailed, err
+	}
+	return false, u.deps.Health.Clear(ctx, subscriptiondomain.RefusedKey)
 }
 
 func (u *RunSync) passOne(ctx context.Context, id domain.VaultID) (bool, error) {
@@ -214,11 +258,22 @@ func (u *RunSync) pass(ctx context.Context, id domain.VaultID) (bool, error) {
 		}
 		return false, nil
 	}
-	err = u.deps.Pass.Execute(ctx, id)
+	err = u.runPass(ctx, id)
 	if errors.Is(err, vaultlink.ErrNotConnected) {
 		return false, nil
 	}
+	if errors.Is(err, subscriptiondomain.ErrWritesRefused) {
+		u.round.isRefused = true
+		return true, nil
+	}
 	return true, err
+}
+
+func (u *RunSync) runPass(ctx context.Context, id domain.VaultID) error {
+	if u.round.isSending {
+		return u.deps.Pass.Execute(ctx, id)
+	}
+	return u.deps.Pass.Pull(ctx, id)
 }
 
 func (u *RunSync) finish(ctx context.Context, failed *failure, isConnected bool) (bool, error) {

@@ -188,8 +188,19 @@ func NewSyncVault(deps Deps, steps Steps) *SyncVault {
 }
 
 // Execute pulls, then pushes, and keeps the warnings of the vault. It returns ErrNotConnected for a vault that is
-// not connected.
+// not connected, and subscription.ErrWritesRefused when the server refused the changes; such a pass keeps the time of
+// the last pass whose changes were sent.
 func (u *SyncVault) Execute(ctx context.Context, id domain.VaultID) error {
+	return u.execute(ctx, id, true)
+}
+
+// Pull pulls and keeps the warnings of the vault, and sends nothing. It returns subscription.ErrWritesRefused when changes
+// are left to send.
+func (u *SyncVault) Pull(ctx context.Context, id domain.VaultID) error {
+	return u.execute(ctx, id, false)
+}
+
+func (u *SyncVault) execute(ctx context.Context, id domain.VaultID, isSending bool) error {
 	unlock, err := u.deps.Locker.LockVault(ctx, id)
 	if err != nil {
 		return err
@@ -221,7 +232,10 @@ func (u *SyncVault) Execute(ctx context.Context, id domain.VaultID) error {
 	}
 	p := &pass{
 		use: u, id: id, authors: authors, shares: shares, conflicts: nil, resolved: 0, clashes: nil, unverified: 0, verdict: restore.Same, epochID: nil,
-		isSent: false, isStaleEpoch: false, failures: nil, keptFailures: nil,
+		isSent: false, isStaleEpoch: false, isAccepted: false, failures: nil, keptFailures: nil,
+	}
+	if !isSending {
+		return p.pullOnly(ctx)
 	}
 	if err := p.wrapKeysForShares(ctx); err != nil {
 		return err

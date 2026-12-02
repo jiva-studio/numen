@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	subscriptiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -190,7 +191,7 @@ func (u *Lifecycle) getConnectedIDs(ctx context.Context) ([]domain.VaultID, erro
 
 func (u *Lifecycle) isIgnored(err error) bool {
 	return err == nil || errors.Is(err, context.Canceled) || u.deps.IsUnreachable(err) ||
-		errors.Is(err, sessiondomain.ErrUnreachable)
+		errors.Is(err, sessiondomain.ErrUnreachable) || errors.Is(err, subscriptiondomain.ErrWritesRefused)
 }
 
 func (u *Lifecycle) joinFailures(failures <-chan error) error {

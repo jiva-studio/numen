@@ -34,6 +34,7 @@ const (
 	textDiverged       = "The sync server holds another history than this computer"
 	textEpochMismatch  = "The sync server reported a restore that its signed announcement does not confirm, so nothing was changed"
 	textOtherIdentity  = "This vault was synced with another identity, so it is synced again with the current one."
+	textReadOnly       = "the account is read-only"
 )
 
 type reporter struct {
@@ -63,7 +64,13 @@ func (r reporter) settle(ctx context.Context, id hostdomain.VaultID, err error) 
 		}
 		return r.raise(ctx, getKey(keyStorageFull, id), "Cloud storage is full: changes stay on this device")
 	case errors.As(err, &restricted):
-		return r.raise(ctx, domain.WarningKey, domain.GetRestrictedText(restricted.ReasonCode))
+		item := health.Item{
+			Key: domain.RefusedKey, Severity: health.Warning, Text: domain.GetRefusedText(textReadOnly), Detail: domain.GetRestrictedDetail(restricted.ReasonCode), Action: nil,
+		}
+		if err := r.health.Report(ctx, item); err != nil {
+			return err
+		}
+		return domain.ErrWritesRefused
 	case errors.Is(err, transfer.ErrWriteNotAllowed):
 		return r.raise(ctx, domain.WarningKey, r.getRefusedText(ctx))
 	case errors.As(err, &notReady):
@@ -72,12 +79,14 @@ func (r reporter) settle(ctx context.Context, id hostdomain.VaultID, err error) 
 	return err
 }
 
-// tally is what a pass found to warn of.
+// tally is what a pass found to warn of. The server tells the clashes in its answers to
+// commits, so a pass whose changes stay unsent does not know them and leaves their warning as it is.
 type tally struct {
-	conflicts  int
-	unverified int
-	clashes    int
-	failures   []vaultlink.UploadFailure
+	conflicts    int
+	unverified   int
+	clashes      int
+	isClashKnown bool
+	failures     []vaultlink.UploadFailure
 }
 
 func (r reporter) report(ctx context.Context, id hostdomain.VaultID, found tally) error {
@@ -96,13 +105,20 @@ func (r reporter) report(ctx context.Context, id hostdomain.VaultID, found tally
 	if err := r.toggle(ctx, getKey(keyConflicts, id), found.conflicts, GetConflictText(found.conflicts)); err != nil {
 		return err
 	}
-	if err := r.toggle(ctx, getKey(keyCaseClash, id), found.clashes, GetCaseClashText(found.clashes)); err != nil {
+	if err := r.toggleClashes(ctx, id, found); err != nil {
 		return err
 	}
 	if err := r.reportFailures(ctx, getKey(keyRejected, id), found.failures); err != nil {
 		return err
 	}
 	return r.toggle(ctx, getKey(keyUnverified, id), found.unverified, "Some changes of your other computers could not be verified")
+}
+
+func (r reporter) toggleClashes(ctx context.Context, id hostdomain.VaultID, found tally) error {
+	if !found.isClashKnown {
+		return nil
+	}
+	return r.toggle(ctx, getKey(keyCaseClash, id), found.clashes, GetCaseClashText(found.clashes))
 }
 
 func (r reporter) toggle(ctx context.Context, key string, count int, text string) error {
@@ -139,6 +155,10 @@ func (r reporter) getRefusedText(ctx context.Context) string {
 		Phase: domain.PhaseNone, PeriodEnd: time.Time{}, WritesEnd: time.Time{}, DeleteAt: time.Time{},
 		PlanID: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false, Role: domain.RoleNone, Actions: nil,
 	})
+}
+
+func (r reporter) clearRefused(ctx context.Context) error {
+	return r.health.Clear(ctx, domain.RefusedKey)
 }
 
 func (r reporter) clearRestore(ctx context.Context, id hostdomain.VaultID) error {

@@ -33,6 +33,8 @@ func (f *runFakePass) Execute(ctx context.Context, id domain.VaultID) error {
 	return nil
 }
 
+func (f *runFakePass) Pull(ctx context.Context, id domain.VaultID) error { return f.Execute(ctx, id) }
+
 type runFakeHost struct {
 	vaults []domain.Vault
 	err    error
