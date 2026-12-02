@@ -245,6 +245,9 @@ func (u Scan) followMoves(ctx context.Context, v domain.Vault, walk *vaultWalk) 
 		ref.Path = move.To
 		walk.recognized[move.To] = ref
 		if move.IsEdited || walk.recutPaths[move.From] {
+			if walk.recutPaths == nil {
+				walk.recutPaths = map[string]bool{}
+			}
 			walk.recutPaths[move.To] = true
 		}
 	}
