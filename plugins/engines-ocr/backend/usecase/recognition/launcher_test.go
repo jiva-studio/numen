@@ -268,7 +268,7 @@ func TestLauncherCreateValidationAndStates(t *testing.T) {
 	}
 }
 
-func TestLauncherCreateReturnsDoneWhenLiveVersionExists(t *testing.T) {
+func TestLauncherCreateWithLiveVersion(t *testing.T) {
 	vault := hosttest.New("Physics")
 	vault.WriteFile("books/scan.pdf", "fake pdf")
 	recVer := domain.TextVersion{
