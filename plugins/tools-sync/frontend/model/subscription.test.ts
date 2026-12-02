@@ -895,9 +895,32 @@ describe('useSubscription license key', () => {
     expect(outcome).toStrictEqual(
       asFailure({
         error: 'tooManyAttempts',
-        message: 'Too many wrong keys. Try again in 10 minutes.',
+        message:
+          'The key cannot be linked now. Try again in 10 minutes. To ask us to clear the limit, write to support@jiva.studio with the Creem order number or the email address used at checkout.',
       }),
     )
+  })
+
+  it('names a wait of weeks in days and gives no time when the server sent none', async () => {
+    const client = createClient([createResponse()])
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+    const none = createResponse()
+    const submit = async (retryAfterSeconds: number) => {
+      client.linkSubscription.mockResolvedValueOnce({
+        subscription: none,
+        refusal: 'tooManyAttempts',
+        retryAfterSeconds,
+      })
+      subscription.session.key.typed.value = 'ABCDE'
+      await subscription.session.key.submit()
+      return subscription.session.key.problem.value
+    }
+
+    expect(await submit(29 * 86_400 + 3600)).toContain(
+      'The key cannot be linked now. Try again in 30 days. To ask us',
+    )
+    expect(await submit(0)).toContain('The key cannot be linked now. To ask us')
   })
 
   it('returns the message of a failed call', async () => {
@@ -934,7 +957,9 @@ describe('useSubscription license key text', () => {
     )
     expect(
       await submit({ subscription: none, refusal: 'tooManyAttempts', retryAfterSeconds: 600 }),
-    ).toBe('Too many wrong keys. Try again in 10 minutes.')
+    ).toBe(
+      'The key cannot be linked now. Try again in 10 minutes. To ask us to clear the limit, write to support@jiva.studio with the Creem order number or the email address used at checkout.',
+    )
     expect(await submit({ subscription: none, refusal: 'noSuchKey' })).toContain(
       'a minute to arrive',
     )
