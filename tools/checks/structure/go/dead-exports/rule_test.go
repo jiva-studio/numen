@@ -1,6 +1,7 @@
 package deadexports
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"go/ast"
@@ -521,19 +522,34 @@ type tsOutput struct {
 	Files    int         `json:"files"`
 }
 
-func collectTSUsage(t *testing.T, l layout) (usage, tsOutput) {
+// tsRun is uses.mjs reading the TypeScript side while the Go side is read.
+type tsRun struct {
+	script  string
+	command *exec.Cmd
+	output  bytes.Buffer
+}
+
+func startTSUsage(t *testing.T, l layout) *tsRun {
 	t.Helper()
 	script := filepath.Join(getRealDir(t, load.RepoRootDir), "tools", "checks", "structure", "go", "dead-exports", "uses.mjs")
 	args := append([]string{script, l.root, l.protocolDir, l.sdkTSDir}, l.libraryDirs...)
-	command := exec.CommandContext(t.Context(), "node", args...)
-	command.Stderr = os.Stderr
-	output, err := command.Output()
-	if err != nil {
+	run := &tsRun{script: script, command: exec.CommandContext(t.Context(), "node", args...)}
+	run.command.Stdout = &run.output
+	run.command.Stderr = os.Stderr
+	if err := run.command.Start(); err != nil {
 		t.Fatalf("node %s: %v", script, err)
 	}
+	return run
+}
+
+func (r *tsRun) wait(t *testing.T) (usage, tsOutput) {
+	t.Helper()
+	if err := r.command.Wait(); err != nil {
+		t.Fatalf("node %s: %v", r.script, err)
+	}
 	var read tsOutput
-	if err := json.Unmarshal(output, &read); err != nil {
-		t.Fatalf("the output of %s: %v", script, err)
+	if err := json.Unmarshal(r.output.Bytes(), &read); err != nil {
+		t.Fatalf("the output of %s: %v", r.script, err)
 	}
 	found := usage{items: read.Items}
 	for _, one := range read.Uses {
@@ -730,15 +746,17 @@ func findDeadExports(parts []usage, l layout) []finding {
 	return found
 }
 
-func checkDeadExports(t *testing.T, workspace load.WorkspacePackages) {
+func checkDeadExports(t *testing.T) {
 	t.Helper()
 	l := newRepositoryLayout(t)
+	ts := startTSUsage(t, l)
+	workspace := load.LoadWorkspace(t)
 	var modules [][]*packages.Package
 	for _, dir := range load.ListWorkspaceModules(t) {
 		modules = append(modules, workspace.ListModule(t, dir))
 	}
 	goUsage := collectGoUsage(modules, l)
-	tsUsage, read := collectTSUsage(t, l)
+	tsUsage, read := ts.wait(t)
 	counts := map[string]int{}
 	for _, one := range append(slices.Clone(goUsage.items), tsUsage.items...) {
 		kind, _, _ := strings.Cut(one.Key, ":")
