@@ -462,3 +462,20 @@ func TestStatFileKindAndSkipped(t *testing.T) {
 		t.Fatalf("getKind(a/note.md) = (%q, %v), want (note, true)", kind, ok)
 	}
 }
+
+func TestStatFileReportsAFileWhereAFolderOfThePathMustBeAsNotANote(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "foo"), []byte("text"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := Open(root, vaultconfig.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = reader.StatFile(t.Context(), "foo/bar.md")
+
+	if !errors.Is(err, edit.ErrNotANote) {
+		t.Fatalf("StatFile(under a file) err = %v, want edit.ErrNotANote", err)
+	}
+}
