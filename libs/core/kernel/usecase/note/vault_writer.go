@@ -9,3 +9,9 @@ import (
 type TrashEmptiers interface {
 	OpenTrashEmptier(v domain.Vault) (vaultport.TrashEmptier, error)
 }
+
+// NoteWriters opens a vault for writing notes. Which vault a use case works on
+// is decided while it runs.
+type NoteWriters interface {
+	OpenNoteWriter(v domain.Vault) (vaultport.NoteWriter, error)
+}

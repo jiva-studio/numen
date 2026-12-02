@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { getAssetUrl, getBytesQuery, retryWhileBusy, formatFingerprint } from './answers'
+import { getBytesQuery, retryWhileBusy, formatFingerprint } from './answers'
 
 describe('the file an answer came out of', () => {
   it('arrives back out as the size and modification time it went in with', () => {
@@ -46,14 +46,6 @@ describe('the file an answer came out of', () => {
   it('is an error where the string is not a fingerprint', () => {
     expect(() => getBytesQuery('')).toThrow()
     expect(() => getBytesQuery('1234 1700000000 physics/Entropy.md')).toThrow()
-  })
-})
-
-describe('the address a file is requested about at', () => {
-  it('escapes characters in the path', () => {
-    expect(getAssetUrl('notes/Maxwell’s demon.md')).toBe(
-      '/assets/notes%2FMaxwell%E2%80%99s%20demon.md',
-    )
   })
 })
 

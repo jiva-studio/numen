@@ -50,17 +50,6 @@ type TrashEmptier interface {
 	ClearTrash(ctx context.Context) (undeleted []string, err error)
 }
 
-// NoteWriters opens a vault for writing notes. Which vault a use case works on
-// is decided while it runs.
-type NoteWriters interface {
-	OpenNoteWriter(v domain.Vault) (NoteWriter, error)
-}
-
-// FileWriters opens a vault for replacing its files.
-type FileWriters interface {
-	OpenFileWriter(v domain.Vault) (FileWriter, error)
-}
-
 // FolderWriters opens a vault for filling its folders.
 type FolderWriters interface {
 	OpenFolderWriter(v domain.Vault) (FolderWriter, error)

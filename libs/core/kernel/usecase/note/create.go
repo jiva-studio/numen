@@ -22,7 +22,7 @@ import (
 // is shown by its `title`, else by its filename. A title the filename cannot
 // carry whole is written into the frontmatter, and nothing else writes that key.
 type Create struct {
-	writers   vaultport.NoteWriters
+	writers   NoteWriters
 	names     edit.NameQueries
 	index     edit.IndexUpdater
 	now       machineport.Clock
@@ -31,7 +31,7 @@ type Create struct {
 
 // NewCreate builds the use case that creates notes.
 func NewCreate(
-	writers vaultport.NoteWriters, names edit.NameQueries, index edit.IndexUpdater, now machineport.Clock, admission vaultport.WriteAdmission,
+	writers NoteWriters, names edit.NameQueries, index edit.IndexUpdater, now machineport.Clock, admission vaultport.WriteAdmission,
 ) Create {
 	return Create{writers: writers, names: names, index: getIndexUpdater(index), now: now, admission: admission}
 }

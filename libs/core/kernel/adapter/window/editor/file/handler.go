@@ -34,15 +34,15 @@ func getShownVault(window Vault) (domain.Vault, error) {
 
 // Handler answers FileService. Each question it answers is held by one of the parts it is made of.
 type Handler struct {
-	*Folders
-	*Changes
-	*Downloads
-	*Texts
+	folderCalls
+	changeCalls
+	downloadCalls
+	textCalls
 }
 
 // NewHandler is the handler of FileService made of its parts.
 func NewHandler(folders *Folders, changes *Changes, downloads *Downloads, texts *Texts) *Handler {
-	return &Handler{Folders: folders, Changes: changes, Downloads: downloads, Texts: texts}
+	return &Handler{folderCalls: folders, changeCalls: changes, downloadCalls: downloads, textCalls: texts}
 }
 
 // Folders lists what the folders of the vault hold and makes folders.

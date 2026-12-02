@@ -9,14 +9,19 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
+// FileWriters opens a vault for replacing its files.
+type FileWriters interface {
+	OpenFileWriter(v domain.Vault) (vaultport.FileWriter, error)
+}
+
 // WriteFile replaces a file of a vault, a note or any other file, and updates the index for it.
 type WriteFile struct {
-	writers   vaultport.FileWriters
+	writers   FileWriters
 	index     edit.IndexUpdater
 	admission vaultport.WriteAdmission
 }
 
-func NewWriteFile(writers vaultport.FileWriters, index edit.IndexUpdater) WriteFile {
+func NewWriteFile(writers FileWriters, index edit.IndexUpdater) WriteFile {
 	return WriteFile{writers: writers, index: index}
 }
 

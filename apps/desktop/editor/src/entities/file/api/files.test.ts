@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { createHandledClients } from '@/testing/coreAnswers'
 import { createFileApi } from './files'
+import { createTextFileApi } from './texts'
 
 const request = {
   removeFile: vi.fn(),
@@ -18,6 +19,7 @@ const request = {
 }
 
 const createApi = () => createFileApi(createHandledClients(request).files)
+const createTextApi = () => createTextFileApi(createHandledClients(request).files)
 
 describe('a file removed', () => {
   it('is moved to the trash, and rejected with error', async () => {
@@ -162,7 +164,7 @@ const readAt = '13:4:h1 1700000000000000000 lists/todo.txt'
 
 describe('a text file read whole', () => {
   it('is its text as it is on disk, with the fingerprint of the file it came from', async () => {
-    const api = createApi()
+    const api = createTextApi()
     request.readTextFile.mockResolvedValue({ text: 'Milk\r\nBread\r\n', fileStat: readStat })
 
     expect(await api.readTextFile('lists/todo.txt')).toStrictEqual({
@@ -173,7 +175,7 @@ describe('a text file read whole', () => {
   })
 
   it('is refused with the reason it could not be read', async () => {
-    const api = createApi()
+    const api = createTextApi()
 
     request.readTextFile.mockResolvedValue({ error: NOTE_ERROR_CODE.NOT_FOUND })
     expect(await api.readTextFile('lists/gone.txt')).toStrictEqual({ ok: false, error: 'notFound' })
@@ -186,7 +188,7 @@ describe('a text file read whole', () => {
 
 describe('a text file written whole', () => {
   it('is written over the file of the fingerprint it was read with, and answers the fingerprint of the file written', async () => {
-    const api = createApi()
+    const api = createTextApi()
     request.writeTextFile.mockResolvedValue({
       fileStat: {
         path: 'lists/todo.txt',
@@ -211,7 +213,7 @@ describe('a text file written whole', () => {
   })
 
   it('carries no baseline where there is no fingerprint', async () => {
-    const api = createApi()
+    const api = createTextApi()
     request.writeTextFile.mockResolvedValue({
       fileStat: { path: 'lists/todo.txt', size: 5n, mtime: 1n, hash: 'h3', version: 6n },
     })
@@ -224,7 +226,7 @@ describe('a text file written whole', () => {
   })
 
   it('is refused as changed where the file is not the one of the fingerprint', async () => {
-    const api = createApi()
+    const api = createTextApi()
     request.writeTextFile.mockResolvedValue({ error: NOTE_ERROR_CODE.CONFLICT })
 
     expect(await api.writeTextFile('lists/todo.txt', 'Milk\n', readAt)).toStrictEqual({
@@ -234,7 +236,7 @@ describe('a text file written whole', () => {
   })
 
   it('is refused with the reason the vault gives', async () => {
-    const api = createApi()
+    const api = createTextApi()
     request.writeTextFile.mockResolvedValue({ error: NOTE_ERROR_CODE.READ_ONLY })
 
     expect(await api.writeTextFile('lists/todo.txt', 'Milk\n', readAt)).toStrictEqual({
@@ -244,7 +246,7 @@ describe('a text file written whole', () => {
   })
 
   it('is written where the index did not follow it', async () => {
-    const api = createApi()
+    const api = createTextApi()
     request.writeTextFile.mockResolvedValue({
       isIndexOutdated: true,
       fileStat: { path: 'lists/todo.txt', size: 5n, mtime: 1n, hash: 'h3', version: 6n },
