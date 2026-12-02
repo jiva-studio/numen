@@ -19,7 +19,14 @@ describe('a tab kind whose saved tab fails to open as it registers', () => {
   it('stays unregistered, and its plugin registers it again on the next start', () => {
     const window = createTestTabs()
     window.restored.restoreTabs(
-      [{ id: 'paged:Lectures/Gita.pdf', kind: 'paged', path: 'Lectures/Gita.pdf', saved: { page: 4 } }],
+      [
+        {
+          id: 'paged:Lectures/Gita.pdf',
+          kind: 'paged',
+          path: 'Lectures/Gita.pdf',
+          saved: { page: 4 },
+        },
+      ],
       '',
     )
 
