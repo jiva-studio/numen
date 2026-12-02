@@ -88,8 +88,8 @@ func TestSetKeyAcceptsAKeyOfTheLimitAndRefusesALongerOne(t *testing.T) {
 	}
 	tooLong := atLimit + "v"
 	err := store.SetKey(t.Context(), "provider", tooLong)
-	if err == nil || !strings.Contains(err.Error(), "2560") || strings.Contains(err.Error(), tooLong) {
-		t.Fatalf("got %v, want an error that names 2560 and not the value", err)
+	if err == nil || !strings.Contains(err.Error(), "takes is 2560") || strings.Contains(err.Error(), tooLong) {
+		t.Fatalf("got %v, want an error that names limit 2560 and not the value", err)
 	}
 	if _, err := store.GetKey(t.Context(), "provider"); !errors.Is(err, plugin.ErrNoKey) {
 		t.Fatalf("got %v, want nothing stored for a key that was refused", err)
