@@ -196,6 +196,9 @@ func listSizeIssues(req DependencyRequirement) []error {
 }
 
 func listPlatformSourceIssues(req DependencyRequirement) []error {
+	if req.Kind == DependencyKindModel && len(req.Sources) > 0 {
+		return []error{fmt.Errorf("%w: %s is a model and declares sources; a model has one sourceUrl or sourceUrls for every platform", ErrInvalidDependency, req.ID)}
+	}
 	var issues []error
 	observed := make(map[string]bool, len(req.Sources))
 	for _, source := range req.Sources {

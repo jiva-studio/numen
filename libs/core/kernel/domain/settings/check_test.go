@@ -1,0 +1,327 @@
+package settings_test
+
+import (
+	"errors"
+	"math"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+)
+
+func TestCheckValuePathAndOwnerValidation(t *testing.T) {
+	declared := func(owner string) ([]manifest.Setting, bool) {
+		switch owner {
+		case settings.AppOwner:
+			return []manifest.Setting{
+				{Key: "appearance.theme", Type: "string"},
+			}, true
+		case "plugin-a":
+			return []manifest.Setting{
+				{Key: "limit", Type: "number", Min: new(float64(1)), Max: new(float64(10))},
+				{Key: "providers", Type: manifest.SettingTypeConnections, Discover: true},
+				{Key: "fixed", Type: manifest.SettingTypeConnections, Discover: false},
+			}, true
+		default:
+			return nil, false
+		}
+	}
+
+	if err := settings.CheckValue(declared, nil, []string{"only-owner"}, "x"); !errors.Is(err, settings.ErrUndeclared) {
+		t.Fatalf("short path gave %v, want ErrUndeclared", err)
+	}
+
+	err := settings.CheckValue(declared, nil, []string{"unknown-owner", "k"}, "x")
+	if !errors.Is(err, settings.ErrUndeclared) || !strings.Contains(err.Error(), "no plugin declares settings") {
+		t.Fatalf("unknown owner gave %v, want ErrUndeclared", err)
+	}
+
+	if err := settings.CheckValue(declared, nil, []string{settings.AppOwner, "appearance", ""}, "dark"); !errors.Is(err, settings.ErrUndeclared) {
+		t.Fatalf("empty key segment gave %v, want ErrUndeclared", err)
+	}
+
+	if err := settings.CheckValue(declared, nil, []string{settings.AppOwner, "appearance", "theme"}, "dark"); err != nil {
+		t.Fatalf("valid app nested key gave %v", err)
+	}
+
+	if err := settings.CheckValue(declared, nil, []string{"plugin-a", "nested", "key"}, "x"); !errors.Is(err, settings.ErrUndeclared) {
+		t.Fatalf("plugin nested key gave %v, want ErrUndeclared", err)
+	}
+
+	if err := settings.CheckValue(declared, nil, []string{"plugin-a", "missing"}, "x"); !errors.Is(err, settings.ErrUndeclared) {
+		t.Fatalf("undeclared key gave %v, want ErrUndeclared", err)
+	}
+
+	if err := settings.CheckValue(declared, nil, []string{"plugin-a", "limit"}, 5); err != nil {
+		t.Fatalf("valid plugin setting gave %v", err)
+	}
+	if err := settings.CheckValue(declared, nil, []string{"plugin-a", "limit"}, 99); !errors.Is(err, settings.ErrOutOfRange) {
+		t.Fatalf("out-of-range plugin setting gave %v, want ErrOutOfRange", err)
+	}
+}
+
+func TestCheckValueHostFields(t *testing.T) {
+	declared := func(owner string) ([]manifest.Setting, bool) {
+		if owner != "plugin-a" {
+			return nil, false
+		}
+		return []manifest.Setting{
+			{Key: "providers", Type: manifest.SettingTypeConnections, Discover: true},
+			{Key: "fixed", Type: manifest.SettingTypeConnections, Discover: false},
+		}, true
+	}
+
+	// HostFieldEnabled
+	for _, valid := range []any{true, false, nil} {
+		if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldEnabled}, valid); err != nil {
+			t.Fatalf("enabled=%v gave %v", valid, err)
+		}
+	}
+	if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldEnabled}, "yes"); !errors.Is(err, settings.ErrWrongType) {
+		t.Fatalf("non-bool enabled gave %v, want ErrWrongType", err)
+	}
+
+	// HostFieldDiscover
+	if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldDiscover}, nil); err != nil {
+		t.Fatalf("discover=nil gave %v", err)
+	}
+	if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldDiscover}, map[string]any{"providers": true}); err != nil {
+		t.Fatalf("valid discover gave %v", err)
+	}
+	if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldDiscover}, "not-a-map"); !errors.Is(err, settings.ErrWrongType) {
+		t.Fatalf("non-map discover gave %v, want ErrWrongType", err)
+	}
+	if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldDiscover}, map[string]any{"fixed": true}); !errors.Is(err, settings.ErrUndeclared) {
+		t.Fatalf("non-discoverable key gave %v, want ErrUndeclared", err)
+	}
+	if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldDiscover}, map[string]any{"providers": "yes"}); !errors.Is(err, settings.ErrWrongType) {
+		t.Fatalf("non-bool discover value gave %v, want ErrWrongType", err)
+	}
+}
+
+func TestCheckDeclaredScalarAndListTypes(t *testing.T) {
+	if err := settings.CheckDeclared(manifest.Setting{Type: "boolean"}, nil, nil); err != nil {
+		t.Fatalf("nil value gave %v", err)
+	}
+
+	// boolean
+	if err := settings.CheckDeclared(manifest.Setting{Type: "boolean"}, nil, true); err != nil {
+		t.Fatalf("bool gave %v", err)
+	}
+	if err := settings.CheckDeclared(manifest.Setting{Type: "boolean"}, nil, "true"); !errors.Is(err, settings.ErrWrongType) {
+		t.Fatalf("non-bool gave %v, want ErrWrongType", err)
+	}
+
+	// string and file
+	for _, typ := range []string{"string", "file"} {
+		if err := settings.CheckDeclared(manifest.Setting{Type: typ}, nil, "abc"); err != nil {
+			t.Fatalf("%s valid gave %v", typ, err)
+		}
+		if err := settings.CheckDeclared(manifest.Setting{Type: typ}, nil, 123); !errors.Is(err, settings.ErrWrongType) {
+			t.Fatalf("%s non-string gave %v, want ErrWrongType", typ, err)
+		}
+	}
+
+	// number and range
+	numSetting := manifest.Setting{Type: "range", Min: new(float64(0)), Max: new(float64(10))}
+	for _, v := range []any{float64(5), float32(2.5), int(3), int64(10)} {
+		if err := settings.CheckDeclared(numSetting, nil, v); err != nil {
+			t.Fatalf("number %T(%v) gave %v", v, v, err)
+		}
+	}
+	for _, v := range []any{"5", math.NaN(), math.Inf(1), math.Inf(-1)} {
+		if err := settings.CheckDeclared(numSetting, nil, v); !errors.Is(err, settings.ErrWrongType) {
+			t.Fatalf("invalid number %v gave %v, want ErrWrongType", v, err)
+		}
+	}
+	if err := settings.CheckDeclared(manifest.Setting{Type: "number", Min: new(float64(5))}, nil, 4); !errors.Is(err, settings.ErrOutOfRange) || !strings.Contains(err.Error(), "+inf") {
+		t.Fatalf("below min gave %v", err)
+	}
+	if err := settings.CheckDeclared(manifest.Setting{Type: "number", Max: new(float64(5))}, nil, 6); !errors.Is(err, settings.ErrOutOfRange) || !strings.Contains(err.Error(), "-inf") {
+		t.Fatalf("above max gave %v", err)
+	}
+
+	// list
+	listSetting := manifest.Setting{Type: manifest.SettingTypeList}
+	if err := settings.CheckDeclared(listSetting, nil, []any{"a", "b"}); err != nil {
+		t.Fatalf("valid list gave %v", err)
+	}
+	if err := settings.CheckDeclared(listSetting, nil, "a"); !errors.Is(err, settings.ErrWrongType) {
+		t.Fatalf("non-slice list gave %v, want ErrWrongType", err)
+	}
+	if err := settings.CheckDeclared(listSetting, nil, []any{1}); !errors.Is(err, settings.ErrWrongType) {
+		t.Fatalf("non-string list item gave %v, want ErrWrongType", err)
+	}
+	if err := settings.CheckDeclared(listSetting, nil, []any{"   "}); !errors.Is(err, settings.ErrInvalidListItem) {
+		t.Fatalf("blank list item gave %v, want ErrInvalidListItem", err)
+	}
+	if err := settings.CheckDeclared(listSetting, nil, []any{"a", "a"}); !errors.Is(err, settings.ErrInvalidListItem) {
+		t.Fatalf("duplicate list item gave %v, want ErrInvalidListItem", err)
+	}
+
+	// unknown type is ignored
+	if err := settings.CheckDeclared(manifest.Setting{Type: "custom"}, nil, 123); err != nil {
+		t.Fatalf("unknown type gave %v", err)
+	}
+}
+
+func TestCheckDeclaredEnum(t *testing.T) {
+	staticEnum := manifest.Setting{
+		Type: "enum",
+		Options: manifest.SettingOptions{
+			{Value: "light"},
+			{Value: "dark"},
+		},
+	}
+	if err := settings.CheckDeclared(staticEnum, nil, "dark"); err != nil {
+		t.Fatalf("valid static enum gave %v", err)
+	}
+	if err := settings.CheckDeclared(staticEnum, nil, 42); !errors.Is(err, settings.ErrWrongType) {
+		t.Fatalf("non-string enum gave %v, want ErrWrongType", err)
+	}
+	if err := settings.CheckDeclared(staticEnum, nil, "sepia"); !errors.Is(err, settings.ErrNotAnOption) {
+		t.Fatalf("unknown static enum gave %v, want ErrNotAnOption", err)
+	}
+
+	regEnum := manifest.Setting{Type: "enum", OptionsFrom: settings.RegistryThemes}
+	if err := settings.CheckDeclared(regEnum, nil, "any"); err != nil {
+		t.Fatalf("nil registries gave %v", err)
+	}
+	registries := func(name string) ([]string, bool) {
+		if name == settings.RegistryThemes {
+			return []string{"nord", "solarized"}, true
+		}
+		return nil, false
+	}
+	if err := settings.CheckDeclared(regEnum, registries, "nord"); err != nil {
+		t.Fatalf("valid registry enum gave %v", err)
+	}
+	if err := settings.CheckDeclared(regEnum, registries, "missing"); !errors.Is(err, settings.ErrNotAnOption) {
+		t.Fatalf("unknown registry enum gave %v, want ErrNotAnOption", err)
+	}
+
+	byEnum := manifest.Setting{Type: "enum", OptionsBy: &manifest.OptionsBy{Setting: "other"}}
+	if err := settings.CheckDeclared(byEnum, nil, "anything"); err != nil {
+		t.Fatalf("optionsBy enum gave %v", err)
+	}
+}
+
+func TestCheckDeclaredConnectionsAndFilterRows(t *testing.T) {
+	typeID := manifest.GetConnectionTypeID("plugin-a", "ollama")
+	pendingConn := connection.GetDetectedID(typeID, "llama3")
+
+	registries := func(name string) ([]string, bool) {
+		switch name {
+		case settings.RegistryConnections:
+			return []string{"c11111111"}, true
+		case settings.RegistryDetectedConnections:
+			return []string{"plugin-a/local/detected1"}, true
+		case settings.RegistryPendingDetections:
+			return []string{typeID}, true
+		default:
+			return nil, false
+		}
+	}
+
+	declared := manifest.Setting{
+		Key:  "models",
+		Type: manifest.SettingTypeConnections,
+		Max:  new(float64(3)),
+	}
+
+	// Valid rows: stored, detected, pending detected, plus same connection with different options
+	validRows := []any{
+		map[string]any{settings.RowConnectionKey: "c11111111", "model": "a"},
+		map[string]any{settings.RowConnectionKey: "plugin-a/local/detected1"},
+		map[string]any{settings.RowConnectionKey: pendingConn, "model": "b"},
+	}
+	if err := settings.CheckDeclared(declared, registries, validRows); err != nil {
+		t.Fatalf("valid rows gave %v", err)
+	}
+
+	// Non-list and too many rows
+	if err := settings.CheckDeclared(declared, registries, "not-a-list"); !errors.Is(err, settings.ErrWrongType) {
+		t.Fatalf("non-list gave %v, want ErrWrongType", err)
+	}
+	if err := settings.CheckDeclared(manifest.Setting{Type: manifest.SettingTypeConnections, Max: new(float64(1))}, registries, validRows); !errors.Is(err, settings.ErrOutOfRange) {
+		t.Fatalf("too many rows gave %v, want ErrOutOfRange", err)
+	}
+
+	// Row-level validation errors
+	badCases := map[string]struct {
+		row  any
+		want error
+	}{
+		"not object":         {row: "x", want: settings.ErrWrongType},
+		"missing connection": {row: map[string]any{"model": "a"}, want: settings.ErrWrongType},
+		"non-string conn":    {row: map[string]any{settings.RowConnectionKey: 123}, want: settings.ErrWrongType},
+		"empty connection":   {row: map[string]any{settings.RowConnectionKey: ""}, want: settings.ErrWrongType},
+		"non-string option":  {row: map[string]any{settings.RowConnectionKey: "c11111111", "model": 1}, want: settings.ErrWrongType},
+		"unknown connection": {row: map[string]any{settings.RowConnectionKey: "c99999999"}, want: settings.ErrNotAnOption},
+	}
+	for name, tc := range badCases {
+		err := settings.CheckDeclared(declared, registries, []any{tc.row})
+		if !errors.Is(err, tc.want) {
+			t.Errorf("%s: got %v, want %v", name, err, tc.want)
+		}
+	}
+
+	// Duplicate connection+options
+	dupRows := []any{
+		map[string]any{settings.RowConnectionKey: "c11111111", "model": "a"},
+		map[string]any{settings.RowConnectionKey: "c11111111", "model": "a"},
+	}
+	if err := settings.CheckDeclared(declared, registries, dupRows); !errors.Is(err, settings.ErrWrongType) {
+		t.Fatalf("duplicate row gave %v, want ErrWrongType", err)
+	}
+
+	// Unchecked when registries is nil or lacks RegistryConnections
+	unknownRow := []any{map[string]any{settings.RowConnectionKey: "c99999999"}}
+	if err := settings.CheckDeclared(declared, nil, unknownRow); err != nil {
+		t.Fatalf("nil registries gave %v", err)
+	}
+	emptyReg := func(string) ([]string, bool) { return nil, false }
+	if err := settings.CheckDeclared(declared, emptyReg, unknownRow); err != nil {
+		t.Fatalf("missing connections registry gave %v", err)
+	}
+
+	// FilterRows
+	filterSetting := manifest.Setting{Type: manifest.SettingTypeConnections, Max: new(float64(2))}
+	mixed := []any{
+		map[string]any{settings.RowConnectionKey: "c11111111", "model": "a"},
+		"bad-row",
+		map[string]any{settings.RowConnectionKey: "c11111111", "model": "a"},
+		map[string]any{settings.RowConnectionKey: "plugin-a/local/detected1"},
+		map[string]any{settings.RowConnectionKey: pendingConn},
+	}
+	kept, issues := settings.FilterRows(filterSetting, registries, mixed)
+	if len(kept) != 2 {
+		t.Fatalf("FilterRows kept %d rows, want 2", len(kept))
+	}
+	if len(issues) != 3 {
+		t.Fatalf("FilterRows reported %d issues, want 3: %+v", len(issues), issues)
+	}
+	if issues[0].Index != 2 || issues[1].Index != 3 || issues[2].Index != 5 {
+		t.Fatalf("unexpected issue indices: %+v", issues)
+	}
+}
+
+func TestPathHelpers(t *testing.T) {
+	path := []string{"app", "appearance", "theme"}
+	joined := settings.JoinPath(path)
+	if got := settings.SplitPath(joined); !slices.Equal(got, path) {
+		t.Fatalf("SplitPath(JoinPath(%v)) = %v", path, got)
+	}
+	if settings.IsPluginSetting([]string{settings.AppOwner, "theme"}) {
+		t.Fatalf("app setting reported as plugin setting")
+	}
+	if settings.IsPluginSetting([]string{"plugin-a", "a", "b"}) {
+		t.Fatalf("3-element path reported as plugin setting")
+	}
+	if !settings.IsPluginSetting([]string{"plugin-a", "limit"}) {
+		t.Fatalf("plugin setting not reported as plugin setting")
+	}
+}

@@ -327,17 +327,23 @@ func (t *Profiles) parseLayer(entry json.RawMessage) (Profile, error) {
 }
 
 func dropStalePins(p *Profile, base Profile, entry json.RawMessage) {
+	hasDependencies := bytes.Contains(entry, []byte(`"dependencies"`))
+	hasSums := bytes.Contains(entry, []byte(`"sha256"`))
+	hasRevision := bytes.Contains(entry, []byte(`"revision"`))
+	if !hasDependencies && (hasSums || hasRevision) {
+		p.Dependencies = nil
+	}
 	if p.OnnxFile == base.OnnxFile {
 		return
 	}
-	if !bytes.Contains(entry, []byte(`"dependencies"`)) {
+	if !hasDependencies {
 		p.Dependencies = nil
 	}
-	if bytes.Contains(entry, []byte(`"sha256"`)) {
+	if hasSums {
 		return
 	}
 	p.SHA256 = nil
-	if !bytes.Contains(entry, []byte(`"revision"`)) {
+	if !hasRevision {
 		p.Revision = ""
 	}
 }

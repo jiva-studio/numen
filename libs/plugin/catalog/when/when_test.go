@@ -132,6 +132,19 @@ func TestAConditionOverAValueNotGivenIsUnknown(t *testing.T) {
 	}
 }
 
+func TestAConditionThatFailsToEvaluateIsFalse(t *testing.T) {
+	condition := parse(t, "config.editor.lineNumbers == true")
+
+	for _, values := range []map[string]any{
+		{"config": map[string]any{}},
+		{"config": map[string]any{"editor": map[string]any{}}},
+	} {
+		if got := condition.Evaluate(values); got != when.False {
+			t.Errorf("over %v = %v, want false", values, got)
+		}
+	}
+}
+
 func TestAConditionIsCompiledOnceForItsText(t *testing.T) {
 	const text = "target.isNote && !target.versions.exists(v, v.kind == 'recognition' && v.isLive)"
 	compiler := when.NewConditions()
