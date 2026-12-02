@@ -28,6 +28,7 @@ import (
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/logfiles"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/textfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfolder"
 	machineadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
@@ -102,7 +103,7 @@ func mountVaults(w *windowRoutes, ports registry.Ports, readers vaultport.VaultR
 	path, served := vaults.NewRoute(handler, w.page.Gate.CountQuestions())
 	w.Installation.Mount(editor.NewRoute(path, served))
 	if dialog != nil {
-		path, served = vaults.NewDialogRoute(picker.NewChooseFolder(dialog), picker.NewSaveText(dialog), w.page.Gate.CountQuestions())
+		path, served = vaults.NewDialogRoute(picker.NewChooseFolder(dialog), picker.NewSaveText(dialog, textfile.Writer{}), w.page.Gate.CountQuestions())
 		w.Installation.Mount(editor.NewRoute(path, served))
 	}
 }

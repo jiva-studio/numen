@@ -3,8 +3,6 @@ package picker_test
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
@@ -24,22 +22,37 @@ func (d *saveDialog) ChooseSaveFile(_ context.Context, _, name string, accept []
 	return d.path, d.isChosen, d.fails
 }
 
-func TestSaveTextWritesTheTextWhereThePersonChose(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "account.json")
-	dialog := &saveDialog{path: path, isChosen: true}
+type textFiles struct {
+	fails   error
+	written map[string]string
+}
 
-	saved, err := picker.NewSaveText(dialog).Execute(t.Context(), picker.TextFile{
+func (f *textFiles) WriteText(_ context.Context, path, text string) error {
+	if f.fails != nil {
+		return f.fails
+	}
+	if f.written == nil {
+		f.written = map[string]string{}
+	}
+	f.written[path] = text
+	return nil
+}
+
+func TestSaveTextWritesTheTextWhereThePersonChose(t *testing.T) {
+	dialog := &saveDialog{path: "/chosen/account.json", isChosen: true}
+	files := &textFiles{}
+
+	saved, err := picker.NewSaveText(dialog, files).Execute(t.Context(), picker.TextFile{
 		Title: "Save", Name: "account.json", Extension: ".json", Content: `{"a":1}`,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !saved.IsSaved || saved.Path != path {
+	if !saved.IsSaved || saved.Path != "/chosen/account.json" {
 		t.Errorf("the answer is %+v", saved)
 	}
-	got, err := os.ReadFile(path)
-	if err != nil || string(got) != `{"a":1}` {
-		t.Errorf("the file holds %q, %v", got, err)
+	if got := files.written["/chosen/account.json"]; got != `{"a":1}` {
+		t.Errorf("the file holds %q", got)
 	}
 	if dialog.name != "account.json" || len(dialog.accept) != 1 || dialog.accept[0] != ".json" {
 		t.Errorf("the dialog proposed %q and offered %v", dialog.name, dialog.accept)
@@ -49,7 +62,7 @@ func TestSaveTextWritesTheTextWhereThePersonChose(t *testing.T) {
 func TestSaveTextOffersEveryFileWithoutAnExtension(t *testing.T) {
 	dialog := &saveDialog{}
 
-	if _, err := picker.NewSaveText(dialog).Execute(t.Context(), picker.TextFile{Name: "notes"}); err != nil {
+	if _, err := picker.NewSaveText(dialog, &textFiles{}).Execute(t.Context(), picker.TextFile{Name: "notes"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(dialog.accept) != 0 {
@@ -58,29 +71,34 @@ func TestSaveTextOffersEveryFileWithoutAnExtension(t *testing.T) {
 }
 
 func TestSaveTextWritesNothingWhenThePersonClosedTheDialog(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "account.json")
+	files := &textFiles{}
 
-	saved, err := picker.NewSaveText(&saveDialog{path: path}).Execute(t.Context(), picker.TextFile{Content: "x"})
+	saved, err := picker.NewSaveText(&saveDialog{path: "/chosen/account.json"}, files).Execute(t.Context(), picker.TextFile{Content: "x"})
 	if err != nil || saved.IsSaved {
 		t.Fatalf("the answer is %+v, %v", saved, err)
 	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Errorf("a file was written: %v", err)
+	if len(files.written) != 0 {
+		t.Errorf("files were written: %v", files.written)
 	}
 }
 
 func TestSaveTextReportsADialogThisMachineCannotShow(t *testing.T) {
-	_, err := picker.NewSaveText(&saveDialog{fails: machine.ErrNoFolderDialog}).Execute(t.Context(), picker.TextFile{})
+	files := &textFiles{}
+
+	_, err := picker.NewSaveText(&saveDialog{fails: machine.ErrNoFolderDialog}, files).Execute(t.Context(), picker.TextFile{})
 	if !errors.Is(err, machine.ErrNoFolderDialog) {
 		t.Errorf("the error is %v", err)
 	}
+	if len(files.written) != 0 {
+		t.Errorf("files were written: %v", files.written)
+	}
 }
 
-func TestSaveTextFailsInAMissingFolder(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "gone", "account.json")
+func TestSaveTextReportsAFileThatCannotBeWritten(t *testing.T) {
+	failure := errors.New("disk full")
 
-	saved, err := picker.NewSaveText(&saveDialog{path: path, isChosen: true}).Execute(t.Context(), picker.TextFile{})
-	if err == nil || saved.IsSaved {
+	saved, err := picker.NewSaveText(&saveDialog{path: "/chosen/a.json", isChosen: true}, &textFiles{fails: failure}).Execute(t.Context(), picker.TextFile{})
+	if !errors.Is(err, failure) || saved.IsSaved {
 		t.Errorf("the answer is %+v, %v", saved, err)
 	}
 }

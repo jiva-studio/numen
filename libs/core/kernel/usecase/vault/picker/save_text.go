@@ -1,11 +1,6 @@
 package picker
 
-import (
-	"context"
-	"strings"
-
-	"github.com/jiva-studio/numen/libs/shared/atomicfile"
-)
+import "context"
 
 // TextFile is a text the person keeps as a file: the dialog is titled Title, proposes Name, and offers files of
 // Extension, with its dot, or every file when it is empty.
@@ -36,16 +31,23 @@ type SaveFileDialog interface {
 	ChooseSaveFile(ctx context.Context, title, name string, accept []string) (string, bool, error)
 }
 
+// TextWriter writes a text to a file that only the user can read.
+type TextWriter interface {
+	// WriteText replaces the file at path with text.
+	WriteText(ctx context.Context, path, text string) error
+}
+
 // SaveText asks the person for a file in this machine's save dialog and writes a text there.
 type SaveText struct {
 	dialog SaveFileDialog
+	files  TextWriter
 }
 
-func NewSaveText(dialog SaveFileDialog) SaveText {
-	return SaveText{dialog: dialog}
+func NewSaveText(dialog SaveFileDialog, files TextWriter) SaveText {
+	return SaveText{dialog: dialog, files: files}
 }
 
-// Execute writes the text to the file the user chose. Only the user can read the file.
+// Execute writes the text to the file the user chose.
 func (u SaveText) Execute(ctx context.Context, file TextFile) (SavedFile, error) {
 	var accept []string
 	if file.Extension != "" {
@@ -55,7 +57,7 @@ func (u SaveText) Execute(ctx context.Context, file TextFile) (SavedFile, error)
 	if err != nil || !isChosen {
 		return SavedFile{}, err
 	}
-	if err := atomicfile.WriteFile(path, strings.NewReader(file.Content), 0o600); err != nil {
+	if err := u.files.WriteText(ctx, path, file.Content); err != nil {
 		return SavedFile{}, err
 	}
 	return SavedFile{Path: path, IsSaved: true}, nil
