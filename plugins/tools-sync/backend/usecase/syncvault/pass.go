@@ -121,7 +121,7 @@ func (p *pass) readChanges(ctx context.Context) ([]transfer.FileRecord, []transf
 }
 
 func (p *pass) finish(ctx context.Context) error {
-	return p.writeStatus(ctx, p.use.deps.Clock.Now())
+	return p.writeStatus(ctx, p.use.deps.Clock.Now(), true)
 }
 
 // finishRefused keeps the time of the last pass whose changes were sent.
@@ -130,15 +130,15 @@ func (p *pass) finishRefused(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := p.writeStatus(ctx, status.LastSyncedAt); err != nil {
+	if err := p.writeStatus(ctx, status.LastSyncedAt, false); err != nil {
 		return err
 	}
 	return subscriptiondomain.ErrWritesRefused
 }
 
-func (p *pass) writeStatus(ctx context.Context, syncedAt time.Time) error {
+func (p *pass) writeStatus(ctx context.Context, syncedAt time.Time, isSent bool) error {
 	conflicts := len(p.conflicts) + p.resolved
-	found := tally{conflicts: conflicts, unverified: p.unverified, clashes: len(p.clashes), failures: p.failures}
+	found := tally{conflicts: conflicts, unverified: p.unverified, clashes: len(p.clashes), isClashKnown: isSent, failures: p.failures}
 	if err := p.use.reports.report(ctx, p.id, found); err != nil {
 		return err
 	}

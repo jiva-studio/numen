@@ -79,12 +79,14 @@ func (r reporter) settle(ctx context.Context, id hostdomain.VaultID, err error) 
 	return err
 }
 
-// tally is what a pass found to warn of.
+// tally is what a pass found to warn of. The server tells the clashes in its answers to
+// commits, so a pass whose changes stay unsent does not know them and leaves their warning as it is.
 type tally struct {
-	conflicts  int
-	unverified int
-	clashes    int
-	failures   []vaultlink.UploadFailure
+	conflicts    int
+	unverified   int
+	clashes      int
+	isClashKnown bool
+	failures     []vaultlink.UploadFailure
 }
 
 func (r reporter) report(ctx context.Context, id hostdomain.VaultID, found tally) error {
@@ -103,13 +105,20 @@ func (r reporter) report(ctx context.Context, id hostdomain.VaultID, found tally
 	if err := r.toggle(ctx, getKey(keyConflicts, id), found.conflicts, GetConflictText(found.conflicts)); err != nil {
 		return err
 	}
-	if err := r.toggle(ctx, getKey(keyCaseClash, id), found.clashes, GetCaseClashText(found.clashes)); err != nil {
+	if err := r.toggleClashes(ctx, id, found); err != nil {
 		return err
 	}
 	if err := r.reportFailures(ctx, getKey(keyRejected, id), found.failures); err != nil {
 		return err
 	}
 	return r.toggle(ctx, getKey(keyUnverified, id), found.unverified, "Some changes of your other computers could not be verified")
+}
+
+func (r reporter) toggleClashes(ctx context.Context, id hostdomain.VaultID, found tally) error {
+	if !found.isClashKnown {
+		return nil
+	}
+	return r.toggle(ctx, getKey(keyCaseClash, id), found.clashes, GetCaseClashText(found.clashes))
 }
 
 func (r reporter) toggle(ctx context.Context, key string, count int, text string) error {
