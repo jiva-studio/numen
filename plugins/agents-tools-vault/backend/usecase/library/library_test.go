@@ -1,0 +1,261 @@
+package library
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+)
+
+type stubNoteLookupWithFn struct {
+	getNotesFn func(ctx context.Context, paths []string) (map[string]domain.NoteRef, error)
+}
+
+func (s *stubNoteLookupWithFn) GetNotes(ctx context.Context, paths []string) (map[string]domain.NoteRef, error) {
+	if s.getNotesFn != nil {
+		return s.getNotesFn(ctx, paths)
+	}
+	return map[string]domain.NoteRef{}, nil
+}
+
+func (s *stubNoteLookupWithFn) ListNamedPaths(_ context.Context, _ string) ([]string, error) {
+	return nil, nil
+}
+
+func (s *stubNoteLookupWithFn) ListPathsOfType(_ context.Context, _ domain.NoteType) ([]string, error) {
+	return nil, nil
+}
+
+type stubTextSearchWithFn struct {
+	searchFn func(ctx context.Context, query host.SearchResultQuery) ([]host.SearchResult, error)
+}
+
+func (s *stubTextSearchWithFn) SearchText(ctx context.Context, query host.SearchResultQuery) ([]host.SearchResult, error) {
+	if s.searchFn != nil {
+		return s.searchFn(ctx, query)
+	}
+	return nil, nil
+}
+
+func TestSearch(t *testing.T) {
+	errSearch := errors.New("search failed")
+	errNotes := errors.New("notes failed")
+
+	t.Run("empty query returns empty slice without calling search", func(t *testing.T) {
+		uc := New(&stubFileReader{}, &stubNoteLookup{}, &stubVersionLister{}, &stubTextReader{}, nil)
+		matches, err := uc.Search(t.Context(), Query{Query: "   "})
+		if err != nil || len(matches) != 0 {
+			t.Fatalf("Search = (%+v, %v), want ([], nil)", matches, err)
+		}
+	})
+
+	t.Run("nil search port returns no library error", func(t *testing.T) {
+		uc := New(&stubFileReader{}, &stubNoteLookup{}, &stubVersionLister{}, &stubTextReader{}, nil)
+		_, err := uc.Search(t.Context(), Query{Query: "tide"})
+		if !errors.Is(err, errNoLibrary) {
+			t.Fatalf("got error %v, want %v", err, errNoLibrary)
+		}
+	})
+
+	t.Run("search error is wrapped", func(t *testing.T) {
+		search := &stubTextSearchWithFn{
+			searchFn: func(_ context.Context, _ host.SearchResultQuery) ([]host.SearchResult, error) {
+				return nil, errSearch
+			},
+		}
+		uc := New(&stubFileReader{}, &stubNoteLookup{}, &stubVersionLister{}, &stubTextReader{}, search)
+		_, err := uc.Search(t.Context(), Query{Query: "tide"})
+		if !errors.Is(err, errSearch) {
+			t.Fatalf("got error %v, want wrapped %v", err, errSearch)
+		}
+	})
+
+	t.Run("getTitles error is wrapped", func(t *testing.T) {
+		search := &stubTextSearchWithFn{
+			searchFn: func(_ context.Context, _ host.SearchResultQuery) ([]host.SearchResult, error) {
+				return []host.SearchResult{{Path: "notes/a.md", Text: "tide"}}, nil
+			},
+		}
+		notes := &stubNoteLookupWithFn{
+			getNotesFn: func(_ context.Context, _ []string) (map[string]domain.NoteRef, error) {
+				return nil, errNotes
+			},
+		}
+		uc := New(&stubFileReader{}, notes, &stubVersionLister{}, &stubTextReader{}, search)
+		_, err := uc.Search(t.Context(), Query{Query: "tide"})
+		if !errors.Is(err, errNotes) {
+			t.Fatalf("got error %v, want wrapped %v", err, errNotes)
+		}
+	})
+
+	t.Run("maps kinds, folder prefix, titles, and selectors", func(t *testing.T) {
+		var gotQuery host.SearchResultQuery
+		var gotNotePaths []string
+		search := &stubTextSearchWithFn{
+			searchFn: func(_ context.Context, query host.SearchResultQuery) ([]host.SearchResult, error) {
+				gotQuery = query
+				return []host.SearchResult{
+					{
+						Path:       "notes/a.md",
+						Text:       "note passage",
+						Start:      10,
+						Length:     12,
+						MatchLine:  2,
+						Selector:   "",
+						PlaceLabel: "ignored",
+					},
+					{
+						Path:       "books/book.epub",
+						Text:       "chapter passage",
+						Start:      20,
+						Length:     15,
+						MatchLine:  0,
+						Selector:   `{"cfi":"/6/4"}`,
+						PlaceLabel: "Chapter 2",
+					},
+					{
+						Path:       "audio/talk.mp3",
+						Text:       "spoken passage",
+						Start:      0,
+						Length:     14,
+						MatchLine:  4,
+						Selector:   `{"t":[12.5,25.0]}`,
+						PlaceLabel: "",
+					},
+					{
+						Path:       "notes/fallback.md",
+						Text:       "single time",
+						Start:      1,
+						Length:     5,
+						MatchLine:  0,
+						Selector:   `{"t":[3.5]}`,
+						PlaceLabel: "",
+					},
+				}, nil
+			},
+		}
+		notes := &stubNoteLookupWithFn{
+			getNotesFn: func(_ context.Context, paths []string) (map[string]domain.NoteRef, error) {
+				gotNotePaths = paths
+				return map[string]domain.NoteRef{
+					"notes/a.md":        {Title: "Custom Title"},
+					"notes/fallback.md": {Title: ""},
+				}, nil
+			},
+		}
+		uc := New(&stubFileReader{}, notes, &stubVersionLister{}, &stubTextReader{}, search)
+		matches, err := uc.Search(t.Context(), Query{
+			Query:  "passage",
+			Limit:  5,
+			Kinds:  []string{"note", "book"},
+			Folder: "books",
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if gotQuery.Query != "passage" || gotQuery.Limit != 5 || gotQuery.PathPrefix != "books/" || len(gotQuery.Kinds) != 2 {
+			t.Fatalf("unexpected SearchResultQuery: %+v", gotQuery)
+		}
+		if len(gotNotePaths) != 2 || gotNotePaths[0] != "notes/a.md" || gotNotePaths[1] != "notes/fallback.md" {
+			t.Fatalf("gotNotePaths = %v", gotNotePaths)
+		}
+		if len(matches) != 4 {
+			t.Fatalf("len(matches) = %d, want 4", len(matches))
+		}
+		if matches[0].Title != "Custom Title" || matches[0].Place != nil || matches[0].Line != 3 {
+			t.Fatalf("matches[0] = %+v", matches[0])
+		}
+		if matches[1].Title != "book" || matches[1].Place == nil || matches[1].Place.CFI != "/6/4" || matches[1].Place.Chapter != "Chapter 2" {
+			t.Fatalf("matches[1] = %+v", matches[1])
+		}
+		if matches[2].Place == nil || matches[2].Place.PositionSeconds == nil || *matches[2].Place.PositionSeconds != 12.5 ||
+			matches[2].Place.EndSeconds == nil || *matches[2].Place.EndSeconds != 25.0 {
+			t.Fatalf("matches[2].Place = %+v", matches[2].Place)
+		}
+		if matches[3].Title != "fallback" || matches[3].Place == nil || matches[3].Place.PositionSeconds == nil ||
+			*matches[3].Place.PositionSeconds != 3.5 || matches[3].Place.EndSeconds != nil {
+			t.Fatalf("matches[3] = %+v", matches[3])
+		}
+	})
+}
+
+func TestReadAdditionalEdgeCases(t *testing.T) {
+	liveVersion := domain.TextVersion{Path: "books/sample.pdf", PluginID: "ocr", Key: "v1", Kind: "ocr"}
+	liveID := liveVersion.GetID()
+	versions := &stubVersionLister{
+		listFn: func(_ context.Context, _ string) (host.TextVersionList, error) {
+			return host.TextVersionList{Versions: []domain.TextVersion{liveVersion}, Live: liveID}, nil
+		},
+	}
+
+	t.Run("rejects empty path and invalid read parameters", func(t *testing.T) {
+		uc := New(&stubFileReader{}, &stubNoteLookup{}, &stubVersionLister{}, &stubTextReader{}, &stubTextSearch{})
+		if _, err := uc.Read(t.Context(), ReadRequest{Path: "   "}); err == nil {
+			t.Fatal("expected error for empty path")
+		}
+		if _, err := uc.Read(t.Context(), ReadRequest{Path: "notes/a.md", Page: 1, Start: 1}); err == nil {
+			t.Fatal("expected error for page and start together")
+		}
+	})
+
+	t.Run("plain text returns guidance on ErrNotText", func(t *testing.T) {
+		files := &stubFileReader{
+			readRangeFn: func(_ context.Context, _ string, _, _ int) (host.FileRange, error) {
+				return host.FileRange{}, host.ErrNotText
+			},
+		}
+		uc := New(files, &stubNoteLookup{}, &stubVersionLister{}, &stubTextReader{}, &stubTextSearch{})
+		_, err := uc.Read(t.Context(), ReadRequest{Path: "books/scan.pdf"})
+		if err == nil || !strings.Contains(err.Error(), "no text version") {
+			t.Fatalf("got error %v, want no text version guidance", err)
+		}
+	})
+
+	t.Run("readVersion rejects start past end and invalid range selector", func(t *testing.T) {
+		texts := &stubTextReader{
+			readTextRangeFn: func(_ context.Context, _ string, _ domain.TextVersionID, start, _ int) (host.TextRange, error) {
+				return host.TextRange{Start: start, Size: 5}, nil
+			},
+		}
+		uc := New(&stubFileReader{}, &stubNoteLookup{}, versions, texts, &stubTextSearch{})
+		if _, err := uc.Read(t.Context(), ReadRequest{Path: "books/sample.pdf", Start: 10}); err == nil {
+			t.Fatal("expected error for start past end")
+		}
+
+		badTexts := &stubTextReader{
+			readTextRangeFn: func(_ context.Context, _ string, _ domain.TextVersionID, start, _ int) (host.TextRange, error) {
+				return host.TextRange{
+					Segments: []domain.TextSegment{{Text: "abc", Selector: domain.Selector("{bad")}},
+					Start:    start,
+					Size:     3,
+				}, nil
+			},
+		}
+		ucBad := New(&stubFileReader{}, &stubNoteLookup{}, versions, badTexts, &stubTextSearch{})
+		if _, err := ucBad.Read(t.Context(), ReadRequest{Path: "books/sample.pdf"}); err == nil {
+			t.Fatal("expected error for invalid selector in readVersion")
+		}
+	})
+
+	t.Run("readEmptyPage propagates ReadTextRange error", func(t *testing.T) {
+		errRange := errors.New("empty page range failed")
+		texts := &stubTextReader{
+			readTextFn: func(_ context.Context, _ string, _ domain.TextVersionID, _ string) (host.TextPage, error) {
+				return host.TextPage{
+					Segments: []domain.TextSegment{{Text: "", Selector: domain.Selector(`{"page":1}`)}},
+				}, nil
+			},
+			readTextRangeFn: func(_ context.Context, _ string, _ domain.TextVersionID, _, _ int) (host.TextRange, error) {
+				return host.TextRange{}, errRange
+			},
+		}
+		uc := New(&stubFileReader{}, &stubNoteLookup{}, versions, texts, &stubTextSearch{})
+		_, err := uc.Read(t.Context(), ReadRequest{Path: "books/sample.pdf", Page: 1})
+		if !errors.Is(err, errRange) {
+			t.Fatalf("got error %v, want wrapped %v", err, errRange)
+		}
+	})
+}
