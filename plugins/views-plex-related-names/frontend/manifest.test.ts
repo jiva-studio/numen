@@ -27,7 +27,7 @@ const manifest = JSON.parse(
   readonly targets: readonly string[]
   readonly permissions: readonly string[]
   readonly isOffByDefault?: boolean
-  readonly activationEvents?: readonly string[]
+  readonly activationEvents?: readonly { readonly event: string; readonly when?: string }[]
   readonly backend?: unknown
   readonly frontend?: unknown
   readonly contributes: {

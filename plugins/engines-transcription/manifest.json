@@ -1,12 +1,21 @@
 {
   "id": "md.numen.engines.transcription",
   "name": "Audio/Video Transcription",
-  "version": "2026.11.24",
+  "version": "2026.12.1",
   "protocol": 1,
   "description": "Offline speech-to-text transcription for audio and video recordings",
   "capabilities": ["tools"],
   "targets": ["desktop.editor"],
-  "activationEvents": ["onFilesChanged:audio/*", "onFilesChanged:video/*"],
+  "activationEvents": [
+    {
+      "event": "onFilesChanged:audio/*",
+      "when": "config.md.numen.engines.transcription.transcribeAutomatically == true"
+    },
+    {
+      "event": "onFilesChanged:video/*",
+      "when": "config.md.numen.engines.transcription.transcribeAutomatically == true"
+    }
+  ],
   "contributes": {
     "textKinds": [{ "kind": "transcript", "title": "Transcript" }],
     "category": "engines",

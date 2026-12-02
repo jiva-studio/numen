@@ -1,12 +1,17 @@
 {
   "id": "md.numen.tools.media.importer",
   "name": "Media Importer",
-  "version": "2026.11.26",
+  "version": "2026.12.1",
   "protocol": 1,
   "description": "Saves web articles and downloads online videos for offline playback",
   "capabilities": ["tools"],
   "targets": ["desktop.editor"],
-  "activationEvents": ["onFilesChanged:note:link"],
+  "activationEvents": [
+    {
+      "event": "onFilesChanged:note:link",
+      "when": "config.md.numen.tools.media.importer.downloadCaptionsAutomatically == true"
+    }
+  ],
   "contributes": {
     "textKinds": [
       {

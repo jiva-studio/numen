@@ -21,7 +21,7 @@ func TestReadManifest(t *testing.T) {
 		"description": "Optical character recognition",
 		"capabilities": ["tools"],
 		"targets": ["desktop.editor"],
-		"activationEvents": ["onIndexChanged"],
+		"activationEvents": [{"event": "onIndexChanged"}],
 		"permissions": ["vault:read"],
 		"backend": {
 			"entrypoint": "bin/engines.ocr"
@@ -194,28 +194,28 @@ func TestManifestRulesReportTheirSentinel(t *testing.T) {
 		{"backend with a blank entrypoint", `{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":" "}}`, manifest.ErrInvalidBackend},
 		{
 			"the wildcard activation event",
-			`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"activationEvents":["*"]}`,
+			`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"activationEvents":[{"event":"*"}]}`,
 			manifest.ErrInvalidActivationEvent,
 		},
 		{
 			"the removed startup event",
-			`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"activationEvents":["onStartup"]}`,
+			`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"activationEvents":[{"event":"onStartup"}]}`,
 			manifest.ErrInvalidActivationEvent,
 		},
 		{
 			"the removed file event",
-			`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"activationEvents":["onFile:pdf"]}`,
+			`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"activationEvents":[{"event":"onFile:pdf"}]}`,
 			manifest.ErrInvalidActivationEvent,
 		},
 		{
 			"an activation event that is not declared in the guide",
-			`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"activationEvents":["onCommand:a"]}`,
+			`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"activationEvents":[{"event":"onCommand:a"}]}`,
 			manifest.ErrInvalidActivationEvent,
 		},
 		{"a capability no host resolves", `{"id":"a.b","name":"A","version":"1.0.0","capabilities":["agent"]}`, manifest.ErrInvalidCapability},
 		{
 			"activation events without a backend",
-			`{"id":"a.b","name":"A","version":"1.0.0","activationEvents":["onIndexChanged"],"frontend":{}}`,
+			`{"id":"a.b","name":"A","version":"1.0.0","activationEvents":[{"event":"onIndexChanged"}],"frontend":{}}`,
 			manifest.ErrNoBackend,
 		},
 		{"services without a backend", `{"id":"a.b","name":"A","version":"1.0.0","services":["numen.v1.SketchService"]}`, manifest.ErrNoBackend},

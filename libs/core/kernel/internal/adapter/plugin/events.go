@@ -8,6 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/when"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/protocol"
 
@@ -25,16 +27,18 @@ type pluginViews interface {
 
 // Events sends the events of the application to the plugins that declare an activation event for them.
 type Events struct {
-	set       pluginViews
-	mode      safeModeReader
-	sups      *supervision.Supervisors
-	activator pluginActivator
-	bus       *eventbus.Bus
-	requires  *Requirements
-	log       *supervision.OutputLog
+	set        pluginViews
+	mode       safeModeReader
+	sups       *supervision.Supervisors
+	activator  pluginActivator
+	bus        *eventbus.Bus
+	requires   *Requirements
+	conditions *when.Conditions
+	log        *supervision.OutputLog
 
 	mu        sync.Mutex
 	fileTypes map[string][]domain.FileType
+	getConfig func() map[string]any
 }
 
 // EventsDeps are what Events reads and starts, the clock that times the event bus, where the failures of the
@@ -52,9 +56,30 @@ type EventsDeps struct {
 
 // NewEvents creates the events and the bus that debounces and throttles them.
 func NewEvents(d EventsDeps) *Events {
-	e := &Events{set: d.Set, mode: d.Mode, sups: d.Supervisors, activator: d.Activation, requires: d.Requirements, log: d.Log, fileTypes: map[string][]domain.FileType{}}
+	e := &Events{
+		set: d.Set, mode: d.Mode, sups: d.Supervisors, activator: d.Activation, requires: d.Requirements, conditions: when.NewConditions(), log: d.Log,
+		fileTypes: map[string][]domain.FileType{},
+	}
 	e.bus = eventbus.New(e, d.Clock, 50*time.Millisecond, 250*time.Millisecond, d.Report)
 	return e
+}
+
+// SetWhenConfig gives the settings the when conditions of activation events read as config. Before it is called,
+// config is empty and a condition over it is false.
+func (e *Events) SetWhenConfig(getConfig func() map[string]any) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.getConfig = getConfig
+}
+
+func (e *Events) readWhenConfig() map[string]any {
+	e.mu.Lock()
+	getConfig := e.getConfig
+	e.mu.Unlock()
+	if getConfig == nil {
+		return map[string]any{}
+	}
+	return getConfig()
 }
 
 // EmitEvent queues an event into the debounced and throttled event bus.
@@ -106,18 +131,41 @@ func (e *Events) listActivatedBy(ctx context.Context, event string) []string {
 	if _, isFilesChanged := protocol.ReadFilesChangedEvent(event); isFilesChanged && !isFiltered {
 		return nil
 	}
-	v, release := e.set.getView()
-	defer release()
+	// The set is released before the conditions are evaluated: reading the config reads the set again.
+	readConfig := sync.OnceValue(e.readWhenConfig)
 	candidates := make([]string, 0)
-	for _, p := range v.enabled() {
-		if p.Manifest.IsActivatedBy(event) && (!isFiltered || p.Manifest.IsTakingFileTypes(types)) && e.requires.GetUnmet(ctx, p.Manifest.Backend) == "" {
+	for _, p := range e.listDeclaringPlugins(event, types, isFiltered) {
+		if e.isAnyConditionTrue(p.Manifest.ListActivationEvents(event, types, isFiltered), readConfig) && e.requires.GetUnmet(ctx, p.Manifest.Backend) == "" {
 			candidates = append(candidates, p.Manifest.ID)
 		}
 	}
 	return candidates
 }
 
-// TriggerEvent activates every enabled plugin whose manifest declares an activation event matching event, and delivers the event to it.
+func (e *Events) listDeclaringPlugins(event string, types []domain.FileType, isFiltered bool) []manifest.DiscoveredPlugin {
+	v, release := e.set.getView()
+	defer release()
+	var declaring []manifest.DiscoveredPlugin
+	for _, p := range v.enabled() {
+		if len(p.Manifest.ListActivationEvents(event, types, isFiltered)) > 0 {
+			declaring = append(declaring, p)
+		}
+	}
+	return declaring
+}
+
+func (e *Events) isAnyConditionTrue(declared []manifest.ActivationEvent, readConfig func() map[string]any) bool {
+	return slices.ContainsFunc(declared, func(one manifest.ActivationEvent) bool {
+		if one.When == "" {
+			return true
+		}
+		condition, err := e.conditions.Parse(one.When)
+		return err == nil && condition.Evaluate(map[string]any{"config": readConfig()}) == when.True
+	})
+}
+
+// TriggerEvent activates every enabled plugin whose manifest declares an activation event matching event whose
+// condition holds, and delivers the event to it.
 func (e *Events) TriggerEvent(ctx context.Context, event string) ([]string, error) {
 	if e.mode.IsSafeMode() {
 		return nil, nil

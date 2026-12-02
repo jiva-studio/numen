@@ -10,7 +10,7 @@ import (
 )
 
 func takerOf(contentType domain.ContentType) catalogmanifest.Manifest {
-	return catalogmanifest.Manifest{ActivationEvents: []string{catalogmanifest.ActivationEventFilesChanged + ":" + string(contentType)}}
+	return catalogmanifest.Manifest{ActivationEvents: []catalogmanifest.ActivationEvent{{Event: catalogmanifest.ActivationEventFilesChanged + ":" + string(contentType)}}}
 }
 
 func TestFilesChangedWakesOnlyThePluginsThatTakeTheChangedTypes(t *testing.T) {
@@ -19,7 +19,7 @@ func TestFilesChangedWakesOnlyThePluginsThatTakeTheChangedTypes(t *testing.T) {
 		map[string]catalogmanifest.Manifest{
 			"md.test.pdf":  takerOf("application/pdf"),
 			"md.test.epub": takerOf("application/epub+zip"),
-			"md.test.tags": {ActivationEvents: []string{catalogmanifest.ActivationEventFilesChanged}},
+			"md.test.tags": {ActivationEvents: []catalogmanifest.ActivationEvent{{Event: catalogmanifest.ActivationEventFilesChanged}}},
 		},
 		map[string]int{
 			"md.test.pdf":  servePlugin(t, pdf),
@@ -49,7 +49,7 @@ func TestIsTakingFileMatchesTheMasksOfTheActivationEvent(t *testing.T) {
 	host := newEventHost(t,
 		map[string]catalogmanifest.Manifest{
 			"md.test.pdf":  takerOf("application/pdf"),
-			"md.test.tags": {ActivationEvents: []string{catalogmanifest.ActivationEventFilesChanged}},
+			"md.test.tags": {ActivationEvents: []catalogmanifest.ActivationEvent{{Event: catalogmanifest.ActivationEventFilesChanged}}},
 		},
 		map[string]int{},
 	)
@@ -71,7 +71,7 @@ func TestNoteTypeMaskSelectsEventsAndFeedRows(t *testing.T) {
 	const id = "md.test.articles"
 	recorder := &eventRecorder{}
 	host := newEventHost(t,
-		map[string]catalogmanifest.Manifest{id: {ActivationEvents: []string{"onFilesChanged:note:article"}}},
+		map[string]catalogmanifest.Manifest{id: {ActivationEvents: []catalogmanifest.ActivationEvent{{Event: "onFilesChanged:note:article"}}}},
 		map[string]int{id: servePlugin(t, recorder)},
 	)
 	for _, kind := range []domain.NoteType{domain.TypeNote, "article"} {
