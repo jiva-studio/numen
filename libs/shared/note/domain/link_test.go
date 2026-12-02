@@ -160,7 +160,7 @@ func TestDedupeLinksKeysAnUnresolvedLinkByItsTarget(t *testing.T) {
 	}
 }
 
-func TestDedupeLinksKeepsFirstSeenOrder(t *testing.T) {
+func TestDedupeLinksOrdersByFirstOccurrence(t *testing.T) {
 	var in []domain.ResolvedLink
 	for _, to := range []string{"c.md", "a.md", "b.md", "a.md"} {
 		in = append(in, domain.ResolvedLink{To: to})
