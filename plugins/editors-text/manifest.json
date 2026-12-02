@@ -1,7 +1,7 @@
 {
   "id": "md.numen.editors.text",
   "name": "Text Editor",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "protocol": 1,
   "description": "Plain text editor for text files that are not notes",
   "capabilities": [],

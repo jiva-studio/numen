@@ -1,6 +1,6 @@
 {
   "name": "@numen/editors.text",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "private": true,
   "type": "module",
   "description": "Plain text files that are not notes, opened and saved in a text editor",
