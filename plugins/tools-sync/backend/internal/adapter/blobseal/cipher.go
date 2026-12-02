@@ -71,11 +71,10 @@ func (Cipher) GetBlobOffsets(header []byte, nextChunk uint64) (int64, int64, boo
 		return 0, 0, false
 	}
 	parsed, err := blobcipher.ParseHeader(header)
-	chunkLog2 := parsed.ChunkLog2
 	if err != nil {
-		chunkLog2 = 0
+		return 0, 0, false
 	}
-	return blobcipher.GetChunkOffset(chunkLog2, nextChunk), getPlainOffset(chunkLog2, nextChunk), true
+	return blobcipher.GetChunkOffset(parsed.ChunkLog2, nextChunk), getPlainOffset(parsed.ChunkLog2, nextChunk), true
 }
 
 type plainBlob struct{ *blobcipher.PlainReader }

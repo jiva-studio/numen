@@ -15,6 +15,8 @@ import (
 
 const chunkBufferSize = 1<<20 + 8
 
+var errUnparsedHeader = fmt.Errorf("%w: the stored header does not parse", ErrIntegrity)
+
 // position is where a download stands: the chunks taken and the hash of the stored bytes of them. state is the
 // marshaled hash after next chunks, so a break can keep the position of the last whole chunk.
 type position struct {
@@ -45,7 +47,10 @@ func (r *run) stageStream(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	offset, _, _ := r.deps.Cipher.GetBlobOffsets(at.header, at.next)
+	offset, _, isValid := r.deps.Cipher.GetBlobOffsets(at.header, at.next)
+	if !isValid {
+		return errUnparsedHeader
+	}
 	body, err := r.deps.Blobs.OpenBlob(ctx, r.in.RemoteID, r.in.BlobID, offset)
 	if err != nil {
 		return err
@@ -122,7 +127,10 @@ func (r *run) stageBody(ctx context.Context, body *byteCounter, at *position) er
 
 func (r *run) copyChunks(ctx context.Context, plain ports.PlainBlob, at *position, body *byteCounter) error {
 	buffer := make([]byte, chunkBufferSize)
-	_, total, _ := r.deps.Cipher.GetBlobOffsets(at.header, at.next)
+	_, total, isValid := r.deps.Cipher.GetBlobOffsets(at.header, at.next)
+	if !isValid {
+		return errUnparsedHeader
+	}
 	for {
 		n, err := plain.Read(buffer)
 		if n > 0 {
