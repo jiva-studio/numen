@@ -20,7 +20,11 @@ import (
 
 // Texts reads and writes whole text files of the vault, notes or not.
 type Texts struct {
-	vault           Vault
+	vault Vault
+	files textFiles
+}
+
+type textFiles struct {
 	read            *file.ReadText
 	write           *file.WriteFile
 	isIndexOutdated func(error) bool
@@ -32,7 +36,7 @@ type Texts struct {
 func NewTexts(
 	window Vault, read *file.ReadText, write *file.WriteFile, isIndexOutdated func(error) bool, wake indexing.WriteWake,
 ) *Texts {
-	return &Texts{vault: window, read: read, write: write, isIndexOutdated: isIndexOutdated, wake: wake}
+	return &Texts{vault: window, files: textFiles{read: read, write: write, isIndexOutdated: isIndexOutdated, wake: wake}}
 }
 
 // ReadTextFile reads the file at the path as text, with its stat.
@@ -43,7 +47,7 @@ func (h *Texts) ReadTextFile(
 	if err != nil {
 		return nil, err
 	}
-	read, err := h.read.Execute(ctx, showing, r.Msg.GetPath())
+	read, err := h.files.read.Execute(ctx, showing, r.Msg.GetPath())
 	if err != nil {
 		reason, ok := getTextErrorCode(err)
 		if !ok {
@@ -64,14 +68,14 @@ func (h *Texts) WriteTextFile(
 	if err != nil {
 		return nil, err
 	}
-	written, err := h.write.Execute(
+	written, err := h.files.write.Execute(
 		ctx, showing, r.Msg.GetPath(), []byte(r.Msg.GetText()), convertFileStatFromWire(r.Msg.GetBaseline()),
 	)
 	if errors.Is(err, windowdomain.ErrClosing) {
 		return nil, connect.NewError(connect.CodeUnavailable, errClosing)
 	}
-	isIndexOutdated := h.isIndexOutdated(err)
-	h.wake.ReportWrites(showing.ID, err)
+	isIndexOutdated := h.files.isIndexOutdated(err)
+	h.files.wake.ReportWrites(showing.ID, err)
 	// A write the index did not follow is on disk, so its stat is what the next write compares.
 	if err == nil || isIndexOutdated {
 		return connect.NewResponse(&v1.WriteTextFileResponse{
