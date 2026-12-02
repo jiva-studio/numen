@@ -42,7 +42,7 @@ Feature: Restore an identity
       Given the application "editor" starts
       And the person creates an identity
       And the person deletes the identity from this device
-      When the person starts restoring the identity from its recovery words
+      When the person types the recovery words and presses Restore
       Then the restore waits for the sync server
       And this device has no identity
 
