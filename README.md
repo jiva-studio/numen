@@ -11,10 +11,8 @@
 </picture>
 </p>
 
-[![Latest Release](https://img.shields.io/github/v/release/jiva-studio/numen?logo=github&color=blue)](https://github.com/jiva-studio/numen/releases/latest)
 [![Total Downloads](https://img.shields.io/github/downloads/jiva-studio/numen/total?color=2ea44f&logo=github)](https://github.com/jiva-studio/numen/releases)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
-[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)](https://github.com/jiva-studio/numen/releases/latest)
 [![Coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/akdasa/d232b23b1b45234f6fd6570b93f2e63a/raw/coverage.json)](https://github.com/jiva-studio/numen)
 [![Mutation Score](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/akdasa/d232b23b1b45234f6fd6570b93f2e63a/raw/mutation.json)](https://github.com/jiva-studio/numen)
 [![CI](https://img.shields.io/github/actions/workflow/status/jiva-studio/numen/ci.yml?branch=main&label=CI)](https://github.com/jiva-studio/numen/actions/workflows/ci.yml)
