@@ -3,11 +3,15 @@ package restore_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
@@ -354,4 +358,189 @@ func TestRecoverVault_StoresTheEpochIdOfTheSignedAnnouncement(t *testing.T) {
 	if got := p.a.Link(t, source).RestoreEpochID; !bytes.Equal(got, announced) {
 		t.Errorf("epoch id of the link = %x, want %x of the announcement", got, announced)
 	}
+}
+
+const phoneVault = "Phone"
+
+func (p *pair) addPhone(t *testing.T) *synctest.Computer {
+	t.Helper()
+	phone := synctest.NewPhone(t, p.server, p.clock, phoneVault, p.words)
+	phone.ConnectExisting(t, phoneVault, p.a.Link(t, source).RemoteVaultID)
+	return phone
+}
+
+func (p *pair) writeAbsentFile(t *testing.T, phone *synctest.Computer, path string, size int) synctest.FileRow {
+	t.Helper()
+	p.a.WriteFileOfSize(source, path, size)
+	p.clock.Advance(time.Minute)
+	if err := p.a.Sync(t.Context(), source); err != nil {
+		t.Fatal(err)
+	}
+	if err := phone.Sync(t.Context(), phoneVault); err != nil {
+		t.Fatal(err)
+	}
+	if !phone.IsAbsent(t, phoneVault, path) {
+		t.Fatalf("the phone does not list %s as not downloaded", path)
+	}
+	row, isThere := phone.GetFileRow(t, phoneVault, path)
+	if !isThere {
+		t.Fatalf("the phone has no record of %s", path)
+	}
+	return row
+}
+
+func readFileID(t *testing.T, row synctest.FileRow) []byte {
+	t.Helper()
+	var id []byte
+	if err := json.Unmarshal(row.FileID, &id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func readHead(t *testing.T, c *synctest.Computer, id domain.VaultID, fileID []byte) (*syncv1.StoredRevision, bool) {
+	t.Helper()
+	for _, head := range c.ReadChanges(t, c.GetRemoteID(t, id)) {
+		if bytes.Equal(head.GetRevision().GetFileId(), fileID) {
+			return head, true
+		}
+	}
+	return nil, false
+}
+
+func hasLiveHead(t *testing.T, c *synctest.Computer, id domain.VaultID, path string) bool {
+	t.Helper()
+	key := c.GetVaultKey(t, id)
+	for _, head := range c.ReadChanges(t, c.GetRemoteID(t, id)) {
+		if !head.GetRevision().GetDeleted() && synctest.OpenMeta(t, key, head.GetRevision()).Path == path {
+			return true
+		}
+	}
+	return false
+}
+
+func isSameRow(a, b synctest.FileRow) bool {
+	return bytes.Equal(a.FileID, b.FileID) && a.Path == b.Path && a.BaseHash == b.BaseHash && bytes.Equal(a.HeadRev, b.HeadRev)
+}
+
+func checkStillListed(t *testing.T, phone *synctest.Computer, path string, before synctest.FileRow) {
+	t.Helper()
+	if !phone.IsAbsent(t, phoneVault, path) {
+		t.Errorf("the phone no longer lists %s", path)
+	}
+	if row, isThere := phone.GetFileRow(t, phoneVault, path); !isThere || !isSameRow(row, before) {
+		t.Errorf("record of %s = %+v (there: %v), want %+v unchanged", path, row, isThere, before)
+	}
+}
+
+func TestRecoverVault_KeepsAFileThatIsNotDownloadedWhenTheServerHasItsHead(t *testing.T) {
+	t.Parallel()
+	p := newFirst(t)
+	p.a.Connect(t, source)
+	phone := p.addPhone(t)
+	row := p.writeAbsentFile(t, phone, "Books/Guide.pdf", 5<<20)
+	before := p.a.ReadChanges(t, p.a.GetRemoteID(t, source))
+	commits := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
+
+	if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure) - commits; got != 0 {
+		t.Errorf("commit calls of the recovery = %d, want none", got)
+	}
+	after := p.a.ReadChanges(t, p.a.GetRemoteID(t, source))
+	if len(after) != len(before) || !bytes.Equal(after[0].GetRevId(), before[0].GetRevId()) || after[0].GetRevision().GetDeleted() {
+		t.Errorf("heads after the recovery = %v, want %v unchanged", after, before)
+	}
+	checkStillListed(t, phone, "Books/Guide.pdf", row)
+	if link := phone.Link(t, phoneVault); link.Recovery != nil {
+		t.Errorf("recovery of the link = %+v, want it finished", link.Recovery)
+	}
+}
+
+func TestRecoverVault_SendsNoRemovalForAFileThatIsNotDownloadedAndThatTheServerLost(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		path string
+		size int
+	}{
+		{name: "small", path: "Books/Receipt.pdf", size: 1 << 10},
+		{name: "large", path: "Books/Guide.pdf", size: 5 << 20},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := newOwnFirst(t)
+			p.a.Connect(t, source)
+			phone := p.addPhone(t)
+			kept := p.own.CreateSnapshot(t)
+			row := p.writeAbsentFile(t, phone, tc.path, tc.size)
+			p.own.RollBack(t, kept)
+			announced := p.own.CreateRestoreEpoch(t)
+
+			if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
+				t.Fatal(err)
+			}
+
+			link := phone.Link(t, phoneVault)
+			if !bytes.Equal(link.RestoreEpochID, announced) || link.Recovery != nil {
+				t.Errorf("link = epoch %x recovery %+v, want epoch %x and the recovery finished", link.RestoreEpochID, link.Recovery, announced)
+			}
+			if head, isThere := readHead(t, phone, phoneVault, readFileID(t, row)); isThere {
+				t.Errorf("server holds %v for %s, want no head", head, tc.path)
+			}
+			checkStillListed(t, phone, tc.path, row)
+		})
+	}
+}
+
+func TestRecoverVault_SendsTheOtherNotesOfAVaultWithAFileThatIsNotDownloaded(t *testing.T) {
+	p := newOwnFirst(t)
+	p.a.Connect(t, source)
+	phone := p.addPhone(t)
+	kept := p.own.CreateSnapshot(t)
+	row := p.writeAbsentFile(t, phone, "Books/Guide.pdf", 5<<20)
+	phone.WriteNote(phoneVault, "Shopping list.md", "milk")
+	if err := phone.Sync(t.Context(), phoneVault); err != nil {
+		t.Fatal(err)
+	}
+	p.restoreAndAnnounce(t, kept)
+
+	if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
+		t.Fatal(err)
+	}
+
+	if !hasLiveHead(t, phone, phoneVault, "Shopping list.md") {
+		t.Error("server holds no head of Shopping list.md, want the note sent again")
+	}
+	if head, isThere := readHead(t, phone, phoneVault, readFileID(t, row)); isThere {
+		t.Errorf("server holds %v for Books/Guide.pdf, want no head", head)
+	}
+	checkStillListed(t, phone, "Books/Guide.pdf", row)
+}
+
+func TestRecoverVault_SendsNothingForAFileThatIsNotDownloadedWhoseBodyTheServerLost(t *testing.T) {
+	t.Parallel()
+	p := newFirst(t)
+	p.a.Connect(t, source)
+	phone := p.addPhone(t)
+	row := p.writeAbsentFile(t, phone, "Books/Guide.pdf", 5<<20)
+	remote := p.a.GetRemoteID(t, source)
+	head, isThere := readHead(t, p.a, source, readFileID(t, row))
+	if !isThere {
+		t.Fatal("server holds no head of Books/Guide.pdf")
+	}
+	p.a.DropBlob(t, remote, head.GetRevision().GetBlobId())
+	commits := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
+
+	if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure) - commits; got != 0 {
+		t.Errorf("commit calls of the recovery = %d, want none", got)
+	}
+	if after, isThere := readHead(t, p.a, source, readFileID(t, row)); !isThere || !bytes.Equal(after.GetRevId(), head.GetRevId()) {
+		t.Errorf("head of Books/Guide.pdf after the recovery = %v, want %v unchanged", after, head)
+	}
+	checkStillListed(t, phone, "Books/Guide.pdf", row)
 }

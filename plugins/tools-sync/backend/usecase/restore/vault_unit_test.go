@@ -217,13 +217,44 @@ func (*fakeFiles) ListFileChanges(context.Context, host.FileChangeQuery) (host.F
 	return host.FileChangePage{}, nil
 }
 
+type fakeAbsent struct {
+	files     []host.AbsentFile
+	listErr   error
+	listCalls int
+	changes   int
+}
+
+func (a *fakeAbsent) PutAbsentFiles(context.Context, []host.AbsentFile) error {
+	a.changes++
+	return nil
+}
+
+func (a *fakeAbsent) ListAbsentFiles(context.Context) ([]host.AbsentFile, error) {
+	a.listCalls++
+	if a.listErr != nil {
+		return nil, a.listErr
+	}
+	return slices.Clone(a.files), nil
+}
+
+func (a *fakeAbsent) FillFile(context.Context, string, string) error {
+	a.changes++
+	return nil
+}
+
+func (a *fakeAbsent) EvictFile(context.Context, string, string) error {
+	a.changes++
+	return nil
+}
+
 type fakeHost struct {
-	files *fakeFiles
+	files  *fakeFiles
+	absent *fakeAbsent
 }
 
 func (*fakeHost) GetVaults(context.Context) ([]domain.Vault, error) { return nil, nil }
 func (h *fakeHost) GetFiles(domain.VaultID) ports.Files             { return h.files }
-func (*fakeHost) GetAbsent(domain.VaultID) ports.Absent             { return nil }
+func (h *fakeHost) GetAbsent(domain.VaultID) ports.Absent           { return h.absent }
 func (*fakeHost) GetTransfers(domain.VaultID) ports.Transfers       { return nil }
 func (*fakeHost) Store(domain.VaultID) ports.Store                  { return nil }
 
@@ -392,6 +423,7 @@ type restoreFixture struct {
 	blobs     *fakeBlobs
 	crypto    *fakeCrypto
 	files     *fakeFiles
+	absent    *fakeAbsent
 	host      *fakeHost
 	state     *fakeState
 	commit    *fakeCommitter
@@ -415,6 +447,7 @@ func newRestoreFixture(t *testing.T) *restoreFixture {
 	}
 	now := time.Date(2026, 3, 15, 10, 30, 0, 0, time.UTC)
 	files := newFakeFiles()
+	absent := &fakeAbsent{}
 	return &restoreFixture{
 		epochs:    &fakeEpochs{},
 		chain:     &fakeChain{raw: chainBytes},
@@ -424,7 +457,8 @@ func newRestoreFixture(t *testing.T) *restoreFixture {
 		blobs:     &fakeBlobs{},
 		crypto:    crypto,
 		files:     files,
-		host:      &fakeHost{files: files},
+		absent:    absent,
+		host:      &fakeHost{files: files, absent: absent},
 		state: &fakeState{
 			link: vaultlink.Link{
 				RemoteVaultID: hex.EncodeToString(remoteID),
@@ -743,6 +777,36 @@ func TestRecoverVault_PropagatesHeadReadingErrors(t *testing.T) {
 	})
 }
 
+func (f *restoreFixture) addAbsentFile(path, hash string, isListed bool) {
+	f.files.statErr[path] = host.ErrFileAbsent
+	f.files.readErr[path] = host.ErrFileAbsent
+	if isListed {
+		f.absent.files = append(f.absent.files, host.AbsentFile{Path: path, Size: note.SmallFileLimit + 1, ModTime: f.now, Hash: hash})
+	}
+}
+
+func (f *restoreFixture) findRecord(fileID []byte) (transfer.FileRecord, bool) {
+	at := slices.IndexFunc(f.state.records, func(r transfer.FileRecord) bool { return bytes.Equal(r.FileID, fileID) })
+	if at < 0 {
+		return transfer.FileRecord{}, false
+	}
+	return f.state.records[at], true
+}
+
+func isSameRecord(a, b transfer.FileRecord) bool {
+	return bytes.Equal(a.FileID, b.FileID) && a.Path == b.Path && a.BaseHash == b.BaseHash && bytes.Equal(a.HeadRev, b.HeadRev) && a.Version == b.Version
+}
+
+func (f *restoreFixture) checkRecoveryFinished(t *testing.T) {
+	t.Helper()
+	if f.state.link.Recovery != nil || f.state.link.ServerSeq != 0 {
+		t.Errorf("link = recovery %+v server seq %d, want the recovery finished", f.state.link.Recovery, f.state.link.ServerSeq)
+	}
+	if f.absent.changes != 0 {
+		t.Errorf("changes of the absent list = %d, want none", f.absent.changes)
+	}
+}
+
 func TestRecoverVault_MarksMissingBlobsAndBatchesLookups(t *testing.T) {
 	t.Parallel()
 
@@ -999,6 +1063,47 @@ func TestRecoverVault_ReadHashesAndReadFileErrorsAndSkips(t *testing.T) {
 		}
 	})
 
+	t.Run("readFile skips ErrFileAbsent from StatFile", func(t *testing.T) {
+		t.Parallel()
+		f := newRestoreFixture(t)
+		f.addLocalFile("Books/Guide.pdf", []byte("guide"), note.SmallFileLimit+1)
+		f.files.statErr["Books/Guide.pdf"] = host.ErrFileAbsent
+		f.files.statErrOnN["Books/Guide.pdf"] = 2
+		record := transfer.FileRecord{FileID: makeTestID(0x01), Path: "Books/Guide.pdf", BaseHash: "h1", HeadRev: makeTestID(0x91), Version: 1}
+		f.state.records = []transfer.FileRecord{record}
+
+		if err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1"); err != nil {
+			t.Fatal(err)
+		}
+		if len(f.commit.inputs) != 0 || len(f.remove.inputs) != 0 {
+			t.Errorf("commits %d removals %d, want none for a file evicted before the send", len(f.commit.inputs), len(f.remove.inputs))
+		}
+		if got, _ := f.findRecord(record.FileID); !isSameRecord(got, record) {
+			t.Errorf("record = %+v, want %+v unchanged", got, record)
+		}
+		f.checkRecoveryFinished(t)
+	})
+
+	t.Run("readFile skips ErrFileAbsent from Read", func(t *testing.T) {
+		t.Parallel()
+		f := newRestoreFixture(t)
+		f.addLocalFile("Books/Receipt.pdf", []byte("receipt"), 7)
+		f.files.readErr["Books/Receipt.pdf"] = host.ErrFileAbsent
+		record := transfer.FileRecord{FileID: makeTestID(0x01), Path: "Books/Receipt.pdf", BaseHash: "h1", HeadRev: makeTestID(0x91), Version: 1}
+		f.state.records = []transfer.FileRecord{record}
+
+		if err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1"); err != nil {
+			t.Fatal(err)
+		}
+		if len(f.commit.inputs) != 0 || len(f.remove.inputs) != 0 {
+			t.Errorf("commits %d removals %d, want none for a file evicted before the read", len(f.commit.inputs), len(f.remove.inputs))
+		}
+		if got, _ := f.findRecord(record.FileID); !isSameRecord(got, record) {
+			t.Errorf("record = %+v, want %+v unchanged", got, record)
+		}
+		f.checkRecoveryFinished(t)
+	})
+
 	t.Run("readFile read error", func(t *testing.T) {
 		t.Parallel()
 		f := newRestoreFixture(t)
@@ -1194,5 +1299,146 @@ func TestRecovery_GetAdoptedRecordAndGetRemovalCreateEmptyRecordWhenMissing(t *t
 	run.setRecord(adopted)
 	if len(run.records) != 1 || !bytes.Equal(run.records[0].FileID, fileID) {
 		t.Fatalf("records = %+v, want 1 appended record", run.records)
+	}
+}
+
+func TestRecoverVault_ReadsTheHashOfAnAbsentFileFromTheList(t *testing.T) {
+	t.Parallel()
+	f := newRestoreFixture(t)
+	guideID, receiptID := makeTestID(0x10), makeTestID(0x11)
+	older := f.newSignedRevision(t, f.key0, 0, guideID, nil, makeTestID(0x20), 2, "Books/Guide.pdf", "guide-hash", false)
+	receipt := f.newSignedRevision(t, f.key0, 0, receiptID, nil, makeTestID(0x21), 1, "Books/Receipt.pdf", "receipt-hash", false)
+	f.addAbsentFile("Books/Guide.pdf", "guide-hash", true)
+	f.addAbsentFile("Books/Receipt.pdf", "receipt-hash", true)
+	kept := transfer.FileRecord{FileID: receiptID, Path: "Books/Receipt.pdf", BaseHash: "receipt-hash", HeadRev: receipt.ID, Version: 1}
+	f.state.records = []transfer.FileRecord{
+		{FileID: guideID, Path: "Books/Guide.pdf", BaseHash: "guide-hash", HeadRev: makeTestID(0x92), Version: 3},
+		kept,
+	}
+	f.revisions.pages = []note.RevisionPage{{Changes: []*note.StoredRevision{older, receipt}}}
+
+	if err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1"); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(f.commit.inputs) != 0 || len(f.remove.inputs) != 0 {
+		t.Errorf("commits %d removals %d, want none", len(f.commit.inputs), len(f.remove.inputs))
+	}
+	adopted := transfer.FileRecord{FileID: guideID, Path: "Books/Guide.pdf", BaseHash: "guide-hash", HeadRev: older.ID, Version: 2}
+	if got, _ := f.findRecord(guideID); !isSameRecord(got, adopted) {
+		t.Errorf("record of Books/Guide.pdf = %+v, want %+v adopted at the head the server holds", got, adopted)
+	}
+	if got, _ := f.findRecord(receiptID); !isSameRecord(got, kept) {
+		t.Errorf("record of Books/Receipt.pdf = %+v, want %+v unchanged", got, kept)
+	}
+	if f.absent.listCalls != 1 {
+		t.Errorf("reads of the absent list = %d, want 1", f.absent.listCalls)
+	}
+	f.checkRecoveryFinished(t)
+}
+
+func TestRecoverVault_SendsNothingForAnAbsentFileTheServerLost(t *testing.T) {
+	t.Parallel()
+	guideID, guideBlob := makeTestID(0x10), makeTestID(0x20)
+	cases := []struct {
+		name  string
+		heads func(t *testing.T, f *restoreFixture, record *transfer.FileRecord) []*note.StoredRevision
+	}{
+		{name: "head lost", heads: func(t *testing.T, _ *restoreFixture, _ *transfer.FileRecord) []*note.StoredRevision {
+			t.Helper()
+			return nil
+		}},
+		{name: "body lost", heads: func(t *testing.T, f *restoreFixture, record *transfer.FileRecord) []*note.StoredRevision {
+			t.Helper()
+			head := f.newSignedRevision(t, f.key0, 0, guideID, nil, guideBlob, 3, "Books/Guide.pdf", "guide-hash", false)
+			record.HeadRev = head.ID
+			f.blobs.fn = func(_ []byte, ids [][]byte) ([]transfer.BlobLocation, error) {
+				out := make([]transfer.BlobLocation, len(ids))
+				for i, id := range ids {
+					out[i] = transfer.BlobLocation{BlobID: id, IsFound: !bytes.Equal(id, guideBlob)}
+				}
+				return out, nil
+			}
+			return []*note.StoredRevision{head}
+		}},
+		{name: "older head of another hash", heads: func(t *testing.T, f *restoreFixture, _ *transfer.FileRecord) []*note.StoredRevision {
+			t.Helper()
+			return []*note.StoredRevision{f.newSignedRevision(t, f.key0, 0, guideID, nil, guideBlob, 2, "Books/Guide.pdf", "old-hash", false)}
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newRestoreFixture(t)
+			f.addAbsentFile("Books/Guide.pdf", "guide-hash", true)
+			f.addLocalFile("Shopping list.md", []byte("milk"), 4)
+			record := transfer.FileRecord{FileID: guideID, Path: "Books/Guide.pdf", BaseHash: "guide-hash", HeadRev: makeTestID(0x92), Version: 3}
+			f.revisions.pages = []note.RevisionPage{{Changes: tc.heads(t, f, &record)}}
+			f.state.records = []transfer.FileRecord{
+				record,
+				{FileID: makeTestID(0x12), Path: "Shopping list.md", BaseHash: note.Hash([]byte("milk")), HeadRev: makeTestID(0x93), Version: 1},
+			}
+
+			if err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1"); err != nil {
+				t.Fatal(err)
+			}
+
+			if len(f.commit.inputs) != 1 || len(f.commit.inputs[0].Files) != 1 || f.commit.inputs[0].Files[0].Path != "Shopping list.md" {
+				t.Errorf("commit inputs = %+v, want only Shopping list.md sent", f.commit.inputs)
+			}
+			if len(f.remove.inputs) != 0 {
+				t.Errorf("removals = %+v, want none", f.remove.inputs)
+			}
+			if got, _ := f.findRecord(guideID); !isSameRecord(got, record) {
+				t.Errorf("record of Books/Guide.pdf = %+v, want %+v unchanged", got, record)
+			}
+			f.checkRecoveryFinished(t)
+		})
+	}
+}
+
+func TestRecoverVault_SendsNoRemovalForAnAbsentFileThatIsNotListed(t *testing.T) {
+	t.Parallel()
+	f := newRestoreFixture(t)
+	fileID := makeTestID(0x10)
+	head := f.newSignedRevision(t, f.key0, 0, fileID, nil, makeTestID(0x20), 1, "Books/Guide.pdf", "guide-hash", false)
+	f.addAbsentFile("Books/Guide.pdf", "guide-hash", false)
+	record := transfer.FileRecord{FileID: fileID, Path: "Books/Guide.pdf", BaseHash: "guide-hash", HeadRev: head.ID, Version: 1}
+	f.state.records = []transfer.FileRecord{record}
+	f.revisions.pages = []note.RevisionPage{{Changes: []*note.StoredRevision{head}}}
+
+	if err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1"); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(f.commit.inputs) != 0 || len(f.remove.inputs) != 0 {
+		t.Errorf("commits %d removals %d, want none", len(f.commit.inputs), len(f.remove.inputs))
+	}
+	if got, isThere := f.findRecord(fileID); !isThere || !isSameRecord(got, record) {
+		t.Errorf("record = %+v (there: %v), want %+v unchanged", got, isThere, record)
+	}
+	if len(f.state.link.Removed) != 0 {
+		t.Errorf("removed files of the link = %+v, want none", f.state.link.Removed)
+	}
+	f.checkRecoveryFinished(t)
+}
+
+func TestRecoverVault_ReturnsTheErrorOfTheAbsentList(t *testing.T) {
+	t.Parallel()
+	f := newRestoreFixture(t)
+	wantErr := errors.New("absent list unreadable")
+	f.absent.listErr = wantErr
+	f.addAbsentFile("Books/Guide.pdf", "guide-hash", true)
+	f.state.records = []transfer.FileRecord{{FileID: makeTestID(0x10), Path: "Books/Guide.pdf", BaseHash: "guide-hash", HeadRev: makeTestID(0x92), Version: 1}}
+
+	if err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1"); !errors.Is(err, wantErr) {
+		t.Fatalf("err = %v, want %v", err, wantErr)
+	}
+
+	if f.state.link.ServerSeq != 42 || f.state.link.Recovery != nil {
+		t.Errorf("link = server seq %d recovery %+v, want it untouched", f.state.link.ServerSeq, f.state.link.Recovery)
+	}
+	if len(f.commit.inputs) != 0 || len(f.remove.inputs) != 0 {
+		t.Errorf("commits %d removals %d, want none", len(f.commit.inputs), len(f.remove.inputs))
 	}
 }

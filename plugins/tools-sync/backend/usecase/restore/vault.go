@@ -34,6 +34,8 @@ type recovery struct {
 	link    vaultlink.Link
 	records []transfer.FileRecord
 	hashes  map[string]string
+	absent  map[string]bool
+	listed  map[string]string
 	removed []vaultlink.RemovedFile
 }
 
@@ -70,7 +72,7 @@ func (u *RecoverVault) Execute(ctx context.Context, id domain.VaultID) error {
 	if err := u.markMissingBlobs(ctx, remote, found, records); err != nil {
 		return err
 	}
-	run := &recovery{deps: u.deps, id: id, vault: vault, link: link, records: records, hashes: nil, removed: nil}
+	run := &recovery{deps: u.deps, id: id, vault: vault, link: link, records: records, hashes: nil, absent: map[string]bool{}, listed: nil, removed: nil}
 	if run.hashes, err = run.readHashes(ctx, found); err != nil {
 		return err
 	}
@@ -101,12 +103,30 @@ func (r *recovery) readHashes(ctx context.Context, found heads) (map[string]stri
 		if errors.Is(err, host.ErrNotExist) || errors.Is(err, host.ErrNotANote) {
 			continue
 		}
+		if errors.Is(err, host.ErrFileAbsent) {
+			r.absent[path] = true
+			stat.Hash, err = r.getListedHash(ctx, path)
+		}
 		if err != nil {
 			return nil, err
 		}
 		hashes[path] = stat.Hash
 	}
 	return hashes, nil
+}
+
+func (r *recovery) getListedHash(ctx context.Context, path string) (string, error) {
+	if r.listed == nil {
+		files, err := r.deps.Host.GetAbsent(r.id).ListAbsentFiles(ctx)
+		if err != nil {
+			return "", err
+		}
+		r.listed = make(map[string]string, len(files))
+		for _, file := range files {
+			r.listed[file.Path] = file.Hash
+		}
+	}
+	return r.listed[path], nil
 }
 
 func (r *recovery) getWork(plan []domainrestore.Action) []domainrestore.Action {
@@ -178,6 +198,9 @@ func (r *recovery) executeBatch(ctx context.Context, batch []domainrestore.Actio
 		case domainrestore.Adopt:
 			r.setRecord(r.getAdoptedRecord(action))
 		case domainrestore.Send, domainrestore.Recreate:
+			if r.absent[action.Path] {
+				continue
+			}
 			file, isThere, err := r.readFile(ctx, action)
 			if err != nil {
 				return err
@@ -199,7 +222,7 @@ func (r *recovery) executeBatch(ctx context.Context, batch []domainrestore.Actio
 func (r *recovery) readFile(ctx context.Context, action domainrestore.Action) (transfer.File, bool, error) {
 	files := r.deps.Host.GetFiles(r.id)
 	stat, err := files.StatFile(ctx, action.Path)
-	if errors.Is(err, host.ErrNotExist) || errors.Is(err, host.ErrNotANote) {
+	if errors.Is(err, host.ErrNotExist) || errors.Is(err, host.ErrNotANote) || errors.Is(err, host.ErrFileAbsent) {
 		return transfer.File{}, false, nil
 	}
 	if err != nil {
@@ -211,7 +234,7 @@ func (r *recovery) readFile(ctx context.Context, action domainrestore.Action) (t
 		return file, true, nil
 	}
 	content, _, err := files.Read(ctx, action.Path)
-	if errors.Is(err, host.ErrNotExist) {
+	if errors.Is(err, host.ErrNotExist) || errors.Is(err, host.ErrFileAbsent) {
 		return transfer.File{}, false, nil
 	}
 	if err != nil {
