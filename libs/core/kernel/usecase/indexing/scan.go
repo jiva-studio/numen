@@ -244,7 +244,7 @@ func (u Scan) followMoves(ctx context.Context, v domain.Vault, walk *vaultWalk) 
 		delete(walk.recognized, move.From)
 		ref.Path = move.To
 		walk.recognized[move.To] = ref
-		if walk.recutPaths[move.From] {
+		if move.IsEdited || walk.recutPaths[move.From] {
 			walk.recutPaths[move.To] = true
 		}
 	}

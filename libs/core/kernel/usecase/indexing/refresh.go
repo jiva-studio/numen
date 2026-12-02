@@ -187,11 +187,12 @@ func (u Refresh) Execute(ctx context.Context, v domain.Vault, paths []string) (R
 		return u.notes.Save(ctx, v.ID, u.Cut.Execute(notes))
 	}}
 
-	if err := u.followMoves(ctx, v, reader, paths); err != nil {
+	edited, err := u.followMoves(ctx, v, reader, paths)
+	if err != nil {
 		return RefreshResult{}, fmt.Errorf("the moved files of %s cannot be followed: %w", v.Name, err)
 	}
 	recorded := make(map[string]*ledgerEntry)
-	run := refreshRun{v: v, reader: reader, group: &group, recorded: recorded, res: &res}
+	run := refreshRun{v: v, reader: reader, group: &group, recorded: recorded, edited: edited, res: &res}
 	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
 			return res, err
@@ -223,6 +224,7 @@ type refreshRun struct {
 	reader   vaultport.VaultReader
 	group    *grouper
 	recorded map[string]*ledgerEntry
+	edited   map[string]bool
 	res      *RefreshResult
 }
 
@@ -232,7 +234,7 @@ func (u Refresh) refreshPath(ctx context.Context, run *refreshRun, path string) 
 	if !isNote {
 		return nil
 	}
-	if !u.Force && u.isCurrent(ctx, reader, v, ref) {
+	if !u.Force && !run.edited[path] && u.isCurrent(ctx, reader, v, ref) {
 		res.Indexed = append(res.Indexed, path)
 		return nil
 	}
@@ -321,28 +323,35 @@ func (u Refresh) dropSources(ctx context.Context, v domain.Vault, paths []string
 	return nil
 }
 
-func (u Refresh) followMoves(ctx context.Context, v domain.Vault, reader vaultport.VaultReader, paths []string) error {
+func (u Refresh) followMoves(ctx context.Context, v domain.Vault, reader vaultport.VaultReader, paths []string) (map[string]bool, error) {
 	gone, present := splitGonePaths(ctx, reader, paths)
 	if len(gone) == 0 || len(present) == 0 {
-		return nil
+		return nil, nil
 	}
 	added, err := u.getUnindexedFiles(ctx, v, present)
 	if err != nil || len(added) == 0 {
-		return err
+		return nil, err
 	}
 	var vanished []string
 	for _, path := range gone {
 		under, err := u.queries.GetSourcesUnder(ctx, v.ID, path)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		for _, one := range under {
 			vanished = append(vanished, one.Path)
 		}
 	}
 	follower := moveFollower{keys: u.queries, mover: u.sources, reader: reader}
-	_, err = follower.follow(ctx, v, vanished, added)
-	return err
+	moves, err := follower.follow(ctx, v, vanished, added)
+	if err != nil {
+		return nil, err
+	}
+	edited := make(map[string]bool, len(moves))
+	for _, move := range moves {
+		edited[move.To] = move.IsEdited
+	}
+	return edited, nil
 }
 
 func splitGonePaths(ctx context.Context, reader vaultport.VaultReader, paths []string) ([]string, []domain.FileStat) {

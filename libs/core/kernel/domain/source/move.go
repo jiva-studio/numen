@@ -18,10 +18,12 @@ type FileKey struct {
 	Hash string
 }
 
-// Move is a file that left one path and was found at another.
+// Move is a file that left one path and was found at another. IsEdited is set when its bytes differ
+// from the indexed ones, or when either hash is unknown.
 type Move struct {
-	From string
-	To   string
+	From     string
+	To       string
+	IsEdited bool
 }
 
 type moveKey struct {
@@ -37,6 +39,7 @@ type moveKey struct {
 // added file of the same kind carry it; every other file stays unpaired. The moves
 // are ordered by their new path.
 func MatchMoves(vanished, added []FileKey) []Move {
+	oldHashes, newHashes := getHashes(vanished), getHashes(added)
 	moves := matchByKey(vanished, added, getIDKey)
 	vanished = slices.DeleteFunc(slices.Clone(vanished), func(f FileKey) bool {
 		return slices.ContainsFunc(moves, func(m Move) bool { return m.From == f.Path })
@@ -45,8 +48,20 @@ func MatchMoves(vanished, added []FileKey) []Move {
 		return slices.ContainsFunc(moves, func(m Move) bool { return m.To == f.Path })
 	})
 	moves = append(moves, matchByKey(vanished, added, getContentKey)...)
+	for i, move := range moves {
+		oldHash, newHash := oldHashes[move.From], newHashes[move.To]
+		moves[i].IsEdited = oldHash == "" || oldHash != newHash
+	}
 	slices.SortFunc(moves, func(a, b Move) int { return strings.Compare(a.To, b.To) })
 	return moves
+}
+
+func getHashes(files []FileKey) map[string]string {
+	hashes := make(map[string]string, len(files))
+	for _, f := range files {
+		hashes[f.Path] = f.Hash
+	}
+	return hashes
 }
 
 func getIDKey(f FileKey) (moveKey, bool) {
