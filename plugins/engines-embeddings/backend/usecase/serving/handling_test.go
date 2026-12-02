@@ -151,6 +151,37 @@ func TestAChangeOfTheProfileDropsTheLoadedModel(t *testing.T) {
 	}
 }
 
+func TestAChangeOfTheFilesOfTheProfileOpensTheModelAgain(t *testing.T) {
+	srv := newEmbeddingServer()
+	dir := useProfileFolder(t)
+	srv.profileSrc = profilefiles.GetDefaultDirectory()
+	var opened []model.LocalModel
+	srv.open = func(_ context.Context, _ model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
+		opened = append(opened, local)
+		return mockembedder.Embedder{}, nil
+	}
+	t.Cleanup(func() { closeServer(t, srv) })
+	entries := []string{
+		`{"id":"Xenova/multilingual-e5-small","dependencies":{"onnx/model_quantized.onnx":"g1","tokenizer.json":"t1"}}`,
+		`{"id":"Xenova/multilingual-e5-small","dependencies":{"onnx/model_quantized.onnx":"g2","tokenizer.json":"t1"}}`,
+		`{"id":"Xenova/multilingual-e5-small","dependencies":{"onnx/model_quantized.onnx":"g2","tokenizer.json":"t1"},"sha256":{"onnx/model_quantized.onnx":"s2"}}`,
+	}
+
+	for _, entry := range entries {
+		writeFile(t, filepath.Join(dir, "e5.json"), entry)
+		srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel})
+		embedText(t.Context(), t, srv)
+	}
+
+	if len(opened) != 3 {
+		t.Fatalf("opened the model %d times, want 3 after the dependencies and then the sums changed", len(opened))
+	}
+	last := opened[2]
+	if last.Dependencies["onnx/model_quantized.onnx"] != "g2" || last.Sums["onnx/model_quantized.onnx"] != "s2" {
+		t.Errorf("the last open got dependencies %v and sums %v, want g2 and s2", last.Dependencies, last.Sums)
+	}
+}
+
 func TestAUserProfileAddsALocalModelWithoutRecompiling(t *testing.T) {
 	srv := newEmbeddingServer()
 	dir := useProfileFolder(t)
