@@ -10,15 +10,17 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
+	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
 func openConnectionRepository(c settingsParts) *settingsadapter.ConnectionRepository {
-	return settingsadapter.NewConnectionRepository(
+	repository := settingsadapter.NewConnectionRepository(
 		c.SettingsFiles,
 		func() (string, error) { return getSettingsFile(c) },
 		func() (settingsadapter.File, error) { return createSettingsStore(c).ReadCheckedFile() },
-		func() { getFeed(c).Refresh() },
 	)
+	settingsusecase.NewRefreshOnChange(getFeed(c), c.HandleError).FollowWrites(repository)
+	return repository
 }
 
 func openConnectionRows(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts) *settingsadapter.ConnectionRows {
@@ -53,7 +55,7 @@ func openDetection(install pluginInstall, exec *PluginExecution, settingsDeps se
 		source := providerbridge.NewQuestionSource(exec.Runtime.Activator)
 		return providerbridge.NewDetection(settingsDeps.ConnectionTypes, source, vaultDeps.Clock)
 	}
-	detection.Follow(func() { getFeed(settingsDeps).Refresh() }, settingsDeps.HandleError)
+	settingsusecase.NewRefreshOnChange(getFeed(settingsDeps), settingsDeps.HandleError).FollowDetection(detection)
 	return detection
 }
 

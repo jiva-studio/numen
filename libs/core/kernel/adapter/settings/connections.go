@@ -10,6 +10,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"sync"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 )
@@ -131,16 +132,25 @@ func (f *File) WriteConnectionsJSON() (string, error) {
 
 // ConnectionRepository is the list of connections in the settings file.
 type ConnectionRepository struct {
-	files        *Files
-	getPath      func() (string, error)
-	read         func() (File, error)
-	handleChange func()
+	files   *Files
+	getPath func() (string, error)
+	read    func() (File, error)
+
+	mu        sync.Mutex
+	listeners []func()
 }
 
 // NewConnectionRepository returns the list of connections in the file at path. read answers the
-// settings as they are in force, and changed is called after each write.
-func NewConnectionRepository(files *Files, getPath func() (string, error), read func() (File, error), handleChange func()) *ConnectionRepository {
-	return &ConnectionRepository{files: files, getPath: getPath, read: read, handleChange: handleChange}
+// settings as they are in force, and the listeners of WatchChange are called after each write.
+func NewConnectionRepository(files *Files, getPath func() (string, error), read func() (File, error)) *ConnectionRepository {
+	return &ConnectionRepository{files: files, getPath: getPath, read: read}
+}
+
+// WatchChange registers fn to be called after each write of the connections.
+func (r *ConnectionRepository) WatchChange(fn func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.listeners = append(r.listeners, fn)
 }
 
 // ListConnections returns the valid connections of the file in list order.
@@ -162,7 +172,12 @@ func (r *ConnectionRepository) ChangeConnections(change func([]connection.Connec
 	if err := r.files.ChangeConnections(path, change); err != nil {
 		return err
 	}
-	r.handleChange()
+	r.mu.Lock()
+	listeners := slices.Clone(r.listeners)
+	r.mu.Unlock()
+	for _, listener := range listeners {
+		listener()
+	}
 	return nil
 }
 
