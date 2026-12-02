@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
 
 const (
@@ -41,7 +42,7 @@ func createSteps(count int) []string {
 }
 
 func TestTheTailKeepsTheLastTenLines(t *testing.T) {
-	tail := newStderrTail(stderrTailLines)
+	tail := newStderrTail(stderrTailLines, testsupport.NewClock().StartTimer)
 	steps := createSteps(12)
 	for _, step := range steps {
 		tail.add(step)
@@ -54,7 +55,7 @@ func TestTheTailKeepsTheLastTenLines(t *testing.T) {
 }
 
 func TestTheTailReturnsTheLinesOnceTheOutputEnds(t *testing.T) {
-	tail := newStderrTail(stderrTailLines)
+	tail := newStderrTail(stderrTailLines, testsupport.NewClock().StartTimer)
 	tail.add("loading model kestrel-small")
 	tail.add("error: model file kestrel-small.bin is missing")
 	tail.finish()
@@ -66,10 +67,24 @@ func TestTheTailReturnsTheLinesOnceTheOutputEnds(t *testing.T) {
 }
 
 func TestTheTailReturnsTheLinesReadSoFarWhenTheOutputStaysOpen(t *testing.T) {
-	tail := newStderrTail(stderrTailLines)
+	clock := testsupport.NewClock()
+	tail := newStderrTail(stderrTailLines, clock.StartTimer)
 	tail.add("loading model kestrel-small")
 
-	got := getLinesWithin(t, tail, 20*time.Millisecond, 10*time.Second)
+	returned := make(chan []string, 1)
+	go func() { returned <- tail.getLines(stderrDrainWait) }()
+	deadline := time.NewTimer(10 * time.Second)
+	defer deadline.Stop()
+	var got []string
+	for got == nil {
+		select {
+		case got = <-returned:
+		case <-deadline.C:
+			t.Fatalf("getLines(%v) did not return after the clock moved past the wait", stderrDrainWait)
+		case <-time.After(time.Millisecond):
+			clock.Advance(stderrDrainWait)
+		}
+	}
 	if want := []string{"loading model kestrel-small"}; !slices.Equal(got, want) {
 		t.Fatalf("lines = %q, want %q", got, want)
 	}

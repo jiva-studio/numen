@@ -12,6 +12,7 @@ import (
 	"time"
 
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
 
 type outputRecorder struct {
@@ -109,7 +110,7 @@ func TestSlowLogDoesNotBlockPluginOutput(t *testing.T) {
 }
 
 func TestOutputLinesReachTheTailWhenNoLogIsSet(t *testing.T) {
-	tail := newStderrTail(stderrTailLines)
+	tail := newStderrTail(stderrTailLines, testsupport.NewClock().StartTimer)
 
 	forwardOutput(strings.NewReader("loading model kestrel-small\nerror: model file kestrel-small.bin is missing\n"), nil, "p", domainlogs.LevelWarning, tail)
 
@@ -122,7 +123,7 @@ func TestOutputLinesReachTheTailWhenNoLogIsSet(t *testing.T) {
 func TestOutputLinesReachTheTailWhenTheLogQueueIsFull(t *testing.T) {
 	release := make(chan struct{})
 	reader, writer := io.Pipe()
-	tail := newStderrTail(stderrTailLines)
+	tail := newStderrTail(stderrTailLines, testsupport.NewClock().StartTimer)
 	finished := make(chan struct{})
 	go func() {
 		forwardOutput(reader, func(domainlogs.Entry) { <-release }, "p", domainlogs.LevelWarning, tail)

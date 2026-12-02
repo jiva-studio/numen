@@ -19,10 +19,12 @@ type stderrTail struct {
 	lines []string
 	limit int
 	done  chan struct{}
+
+	startTimer func(d time.Duration) <-chan time.Time
 }
 
-func newStderrTail(limit int) *stderrTail {
-	return &stderrTail{limit: limit, done: make(chan struct{})}
+func newStderrTail(limit int, startTimer func(d time.Duration) <-chan time.Time) *stderrTail {
+	return &stderrTail{limit: limit, done: make(chan struct{}), startTimer: startTimer}
 }
 
 func (t *stderrTail) add(line string) {
@@ -47,11 +49,9 @@ func (t *stderrTail) getLines(wait time.Duration) []string {
 	if t == nil {
 		return nil
 	}
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
 	select {
 	case <-t.done:
-	case <-timer.C:
+	case <-t.startTimer(wait):
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
