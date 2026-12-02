@@ -182,3 +182,35 @@ func TestAnOpenThatFailedForMissingFilesIsTriedAgainAtTheNextPage(t *testing.T) 
 		t.Errorf("GetEngine() after the files arrived = %v, %v", engine, err)
 	}
 }
+
+type failingCloseRecognizer struct {
+	fakeRecognizer
+	err error
+}
+
+func (f failingCloseRecognizer) Close() error { return f.err }
+
+type recordingReporter struct {
+	errs []error
+}
+
+func (r *recordingReporter) ReportCloseError(err error) {
+	r.errs = append(r.errs, err)
+}
+
+func TestUpdateSettingsReportsCloseError(t *testing.T) {
+	closeErr := errors.New("session close failed")
+	reporter := &recordingReporter{}
+	models := NewHolder(settings.NewDefaultConfig(), func(context.Context, settings.Config) (Recognizer, error) {
+		return failingCloseRecognizer{err: closeErr}, nil
+	}, reporter)
+
+	if _, err := models.GetEngine(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	models.UpdateSettings(map[string]string{"dpi": "450"})
+
+	if len(reporter.errs) != 1 || !errors.Is(reporter.errs[0], closeErr) {
+		t.Fatalf("reported close errors = %v, want [%v]", reporter.errs, closeErr)
+	}
+}

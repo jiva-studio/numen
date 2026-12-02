@@ -1,6 +1,7 @@
 package frame
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -60,5 +61,15 @@ func TestApplyKeepsTheRestOfTheOptions(t *testing.T) {
 	}
 	if BarHeight != 32 {
 		t.Errorf("BarHeight = %d, want 32", BarHeight)
+	}
+}
+
+func TestApplyPlatformFrame(t *testing.T) {
+	in := application.WebviewWindowOptions{Title: "numen", Width: 800, Height: 600}
+	got := ApplyPlatformFrame(in)
+	want := Apply(in, runtime.GOOS)
+	if got.Frameless != want.Frameless || got.Mac.TitleBar != want.Mac.TitleBar ||
+		got.Windows.WebView2CompositionHosting != want.Windows.WebView2CompositionHosting {
+		t.Errorf("ApplyPlatformFrame() = %+v, want %+v", got, want)
 	}
 }
