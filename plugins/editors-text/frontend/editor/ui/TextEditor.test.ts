@@ -384,3 +384,69 @@ describe('a text file when the window quits', () => {
     expect(disk.getText(PATH)).toBe('Milk\nBread\n')
   })
 })
+
+describe('a text file whose tab closes', () => {
+  const closeTab = () => {
+    wrapper!.unmount()
+    wrapper = null
+  }
+
+  it('writes the text the tab has not written yet, and lets the file go', async () => {
+    const disk = createDisk({ [PATH]: 'a' })
+    const write = disk.files.writeText.getMockImplementation()!
+    let finish!: () => void
+    disk.files.writeText.mockImplementationOnce(
+      (path, text, baseline) =>
+        new Promise((resolve) => {
+          finish = () => resolve(write(path, text, baseline))
+        }),
+    )
+    const { editor, buffers } = await openEditor(disk)
+    typeAtEnd(editor, 'b')
+    await vi.waitFor(() => expect(disk.files.writeText).toHaveBeenCalledTimes(1))
+    typeAtEnd(editor, 'c')
+
+    closeTab()
+    finish()
+
+    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('abc'))
+    await vi.waitFor(() => expect(buffers.getTracked()).toStrictEqual([]))
+  })
+
+  it('keeps the typed text it cannot write, so the quit stops on it and writes it when the person keeps it', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { editor, buffers } = await openEditor(disk)
+    disk.change(PATH, 'Milk\nTea\n')
+    typeAtEnd(editor, 'Bread\n')
+    await vi.waitFor(() => expect(getAlert().exists()).toBe(true))
+
+    closeTab()
+    const failure = await buffers.flush().then(
+      () => null,
+      (error: unknown) => error,
+    )
+
+    if (!isUnsavedBuffersError(failure)) throw new Error(`the quit went on with ${String(failure)}`)
+    expect(failure.unsaved.map((one) => one.name)).toStrictEqual([PATH])
+    expect(disk.getText(PATH)).toBe('Milk\nTea\n')
+
+    await failure.unsaved[0]!.keep()
+
+    expect(disk.getText(PATH)).toBe('Milk\nBread\n')
+  })
+
+  it('keeps the typed text a failed write left, and writes it when the window quits', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    disk.files.writeText.mockResolvedValueOnce(asFailure<FileFailure>('unreachable'))
+    disk.files.writeText.mockResolvedValueOnce(asFailure<FileFailure>('unreachable'))
+    const { editor, buffers } = await openEditor(disk)
+    typeAtEnd(editor, 'Bread\n')
+    await vi.waitFor(() => expect(getAlert().exists()).toBe(true))
+
+    closeTab()
+    await vi.waitFor(() => expect(disk.files.writeText).toHaveBeenCalledTimes(2))
+    await buffers.flush()
+
+    expect(disk.getText(PATH)).toBe('Milk\nBread\n')
+  })
+})
