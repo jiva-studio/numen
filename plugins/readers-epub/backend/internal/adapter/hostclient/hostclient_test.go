@@ -1,6 +1,7 @@
 package hostclient_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -48,8 +49,10 @@ func TestOpenFromEnvAndAccessors(t *testing.T) {
 	h.ReportError("nothing", nil)
 	h.ReportError("sample", errors.New("boom"))
 
-	// GetShownVault against closed port returns an error.
-	if _, err := h.GetShownVault(t.Context()); err == nil {
-		t.Fatal("expected GetShownVault error against unreachable port")
+	// GetShownVault returns an error immediately when the context is cancelled.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := h.GetShownVault(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("GetShownVault(cancelled) = %v, want %v", err, context.Canceled)
 	}
 }
