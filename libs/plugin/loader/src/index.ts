@@ -21,6 +21,7 @@ export { createPluginStyles } from './styles'
 export { SlotViewHost, usePluginStyles } from './slot-views'
 export { createAppInfo } from './appInfo'
 export { createPluginConnections } from './pluginConnections'
+export { createPluginSearch } from './pluginSearch'
 export { createPluginTexts } from './pluginTexts'
 export { APP_COMMAND_OWNER, formatCommandId, getCommandOwner } from './commandId'
 export {

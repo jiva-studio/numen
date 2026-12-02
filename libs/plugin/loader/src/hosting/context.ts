@@ -293,7 +293,8 @@ function createHostServices(scope: PartsScope, host: PluginContextHost): HostSer
   const { target, add, check } = scope
   const { pluginId } = target
   const rules = SERVICE_RULES
-  return {
+  const search = host.vault.getSearch()
+  return pickDefinedParts<HostServices>({
     vault: guardService(createVault(pluginId, host, add), rules.vault, { check }),
     tabs: guardService(createTabs(host), rules.tabs, { check }),
     ui: addMountView(createUiService(pluginId, host, { check, add }), createMountView(host, scope)),
@@ -302,7 +303,8 @@ function createHostServices(scope: PartsScope, host: PluginContextHost): HostSer
     editor: guardService(trackEditorExtensions(host.views.editorExtensions, add), rules.editor, {
       check,
     }),
-  }
+    search: search && guardService(search, rules.search, { check, path: 'search' }),
+  })
 }
 
 /** The parts a plugin is given, with the list of its subscriptions that only the host reaches. */
@@ -312,7 +314,8 @@ export interface HostedParts extends PluginParts {
 
 /**
  * The arguments of `activate`: the context the plugin owns (identity, registrations, settings,
- * health) and the services the host lends it (vault, tabs, window, background work, events). Every
+ * health) and the services the host lends it (vault, tabs, window, background work, events, search
+ * index). Every
  * service in both is built from the table of SERVICE_RULES: a member the table does not list is not
  * reachable, and a member that lists a permission throws, or rejects, where the manifest of the
  * plugin does not declare it. What the plugin is handed through them is tracked in its

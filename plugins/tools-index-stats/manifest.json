@@ -1,7 +1,7 @@
 {
   "id": "md.numen.tools.index.stats",
   "name": "Index stats",
-  "version": "2026.11.19",
+  "version": "2026.12.1",
   "protocol": 1,
   "description": "Shows in the title bar how many vectors the search index holds",
   "targets": ["desktop.editor"],
@@ -18,7 +18,5 @@
     ]
   },
   "permissions": ["index:read", "vault:read"],
-  "services": ["md.numen.tools.index.stats"],
-  "backend": { "entrypoint": "bin/tools-index-stats" },
   "frontend": {}
 }

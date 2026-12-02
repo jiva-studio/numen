@@ -58,6 +58,7 @@ const IDLE: PluginContextHost = {
     getBuffers: () => undefined,
     getVaults: () => undefined,
     getTexts: () => undefined,
+    getSearch: () => undefined,
   },
   ui: {
     app: { name: 'numen', version: '2026.10.1', build: 884, platform: 'linux' },

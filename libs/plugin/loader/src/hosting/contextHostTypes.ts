@@ -24,6 +24,7 @@ import type {
   DialogHost,
   ProcessHost,
   ReaderRegistration,
+  SearchHost,
   SettingsViewRegistration,
   SlotHost,
   SlotViewRegistration,
@@ -125,7 +126,7 @@ interface ContextTabHost {
   readonly closeTab: (id: string) => void
 }
 
-/** The services that read and write the vault; a service the window lacks answers undefined. */
+/** The services that read and write the vault, and its search index; a service the window lacks answers undefined. */
 interface ContextVaultHost {
   readonly getNotes: () => VaultNotes | undefined
   readonly getRelations: () => VaultRelations | undefined
@@ -133,6 +134,7 @@ interface ContextVaultHost {
   readonly getBuffers: () => BufferHost | undefined
   readonly getVaults: () => VaultsHost | undefined
   readonly getTexts: (pluginId: string) => VaultTexts | undefined
+  readonly getSearch: () => SearchHost | undefined
 }
 
 /**

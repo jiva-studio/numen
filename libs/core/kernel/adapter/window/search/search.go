@@ -11,6 +11,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
@@ -21,6 +22,19 @@ type VaultProvider interface {
 	GetCurrentVault() domain.Vault
 }
 
+// Source is the search source that fills the index.
+type Source interface {
+	// Describe is the description every vector of the source belongs to.
+	Describe() searchsource.Description
+}
+
+// IndexStats reads what the index of a vault holds, with the model of the search source. A nil Source
+// is an installation with no search source.
+type IndexStats struct {
+	Stats  *search.Stats
+	Source Source
+}
+
 // Handler answers SearchService over the shown vault.
 type Handler struct {
 	numenv1connect.UnimplementedSearchServiceHandler
@@ -29,13 +43,14 @@ type Handler struct {
 	findNames *search.FindNames
 	findText  *search.FindText
 	searches  *searchcancel.Searches
+	stats     IndexStats
 }
 
-// NewHandler is the handler of SearchService over the names and the text of the shown vault.
+// NewHandler is the handler of SearchService over the names, the text and the index of the shown vault.
 func NewHandler(
-	vaults VaultProvider, names *search.FindNames, texts *search.FindText, searches *searchcancel.Searches,
+	vaults VaultProvider, names *search.FindNames, texts *search.FindText, searches *searchcancel.Searches, stats IndexStats,
 ) *Handler {
-	return &Handler{vaults: vaults, findNames: names, findText: texts, searches: searches}
+	return &Handler{vaults: vaults, findNames: names, findText: texts, searches: searches, stats: stats}
 }
 
 // errNoMode is a search that named no mode to ask it in.
@@ -142,6 +157,29 @@ func (h *Handler) CancelSearch(
 ) (*connect.Response[v1.CancelSearchResponse], error) {
 	h.searches.Cancel(r.Msg.GetSearchId())
 	return connect.NewResponse(&v1.CancelSearchResponse{}), nil
+}
+
+// GetIndexStats answers what the index of the shown vault holds, with the model in use. A window with no
+// search source answers NO_MODEL, and one showing no vault NO_VAULT.
+func (h *Handler) GetIndexStats(
+	ctx context.Context, _ *connect.Request[v1.GetIndexStatsRequest],
+) (*connect.Response[v1.GetIndexStatsResponse], error) {
+	var model searchsource.Description
+	if h.stats.Source != nil {
+		model = h.stats.Source.Describe()
+	}
+	if !model.IsDescribed() {
+		return connect.NewResponse(&v1.GetIndexStatsResponse{Error: v1.ErrorCode_ERROR_CODE_NO_MODEL}), nil
+	}
+	showing := h.vaults.GetCurrentVault()
+	if showing.ID == "" {
+		return connect.NewResponse(&v1.GetIndexStatsResponse{Error: v1.ErrorCode_ERROR_CODE_NO_VAULT}), nil
+	}
+	stats, err := h.stats.Stats.Execute(ctx, showing, model)
+	if err != nil {
+		return nil, wire.NewInternalError(err)
+	}
+	return connect.NewResponse(wire.ConvertIndexStatsToWire(stats)), nil
 }
 
 func convertNoteTypeToWire(noteType domain.NoteType) string {

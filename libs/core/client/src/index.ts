@@ -48,6 +48,7 @@ export {
   NOTE_ERROR_CODE,
   type NoteErrorCodeValue,
   type TextClient,
+  type IndexStatsClient,
 } from './clients'
 export {
   type CatalogEntry,

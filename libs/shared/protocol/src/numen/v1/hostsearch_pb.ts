@@ -20,7 +20,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/hostsearch.proto.
  */
 export const file_numen_v1_hostsearch: GenFile = /*@__PURE__*/
-  fileDesc("ChludW1lbi92MS9ob3N0c2VhcmNoLnByb3RvEghudW1lbi52MSIaChhHZXRFbWJlZGRpbmdTdGF0ZVJlcXVlc3QisQEKGUdldEVtYmVkZGluZ1N0YXRlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGcmVjaXBlGAIgASgJEg0KBW1vZGVsGAMgASgJEhIKCmZsb29yX2hpbnQYBCABKAESEwoLY2h1bmtfY291bnQYBSABKAMSFgoOZW1iZWRkZWRfY291bnQYBiABKAMSEAoIaXNfcmVhZHkYByABKAgiFgoUR2V0SW5kZXhTdGF0c1JlcXVlc3QiTgoORXh0ZW5zaW9uU3RhdHMSEQoJZXh0ZW5zaW9uGAEgASgJEhQKDHNvdXJjZV9jb3VudBgCIAEoAxITCgtjaHVua19jb3VudBgDIAEoAyKLAgoVR2V0SW5kZXhTdGF0c1Jlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg4KBnJlY2lwZRgCIAEoCRINCgVtb2RlbBgDIAEoCRISCgpkaW1lbnNpb25zGAQgASgDEhMKC2NodW5rX2NvdW50GAUgASgDEhQKDHZlY3Rvcl9jb3VudBgGIAEoAxIUCgxzb3VyY2VfY291bnQYByABKAMSLAoKZXh0ZW5zaW9ucxgIIAMoCzIYLm51bWVuLnYxLkV4dGVuc2lvblN0YXRzEhYKDmRhdGFiYXNlX2J5dGVzGAkgASgDEhQKDHZlY3Rvcl9ieXRlcxgKIAEoAyIiChFFbWJlZFRleHRzUmVxdWVzdBINCgV0ZXh0cxgBIAMoCSJwChJFbWJlZFRleHRzUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGcmVjaXBlGAIgASgJEiYKB3ZlY3RvcnMYAyADKAsyFS5udW1lbi52MS5GbG9hdFZlY3RvciJGCg9TaW1pbGFyaXR5UXVlcnkSJQoGdmVjdG9yGAEgASgLMhUubnVtZW4udjEuRmxvYXRWZWN0b3ISDAoEcGF0aBgCIAEoCSJXChlTYW1wbGVTaW1pbGFyaXRpZXNSZXF1ZXN0Eg4KBnJlY2lwZRgBIAEoCRIqCgdxdWVyaWVzGAIgAygLMhkubnVtZW4udjEuU2ltaWxhcml0eVF1ZXJ5Ih8KDVNpbWlsYXJpdHlSb3cSDgoGdmFsdWVzGAEgAygBIpIBChpTYW1wbGVTaW1pbGFyaXRpZXNSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRITCgtjaHVua19jb3VudBgCIAEoBRIUCgxzb3VyY2VfY291bnQYAyABKAUSJQoEcm93cxgEIAMoCzIXLm51bWVuLnYxLlNpbWlsYXJpdHlSb3ciOQoYR2V0QmVzdFNpbWlsYXJpdHlSZXF1ZXN0Eg4KBnJlY2lwZRgBIAEoCRINCgVxdWVyeRgCIAMoAiJTChlHZXRCZXN0U2ltaWxhcml0eVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEhIKCnNpbWlsYXJpdHkYAiABKAEikgEKGEZpbmROZWFyZXN0Q2h1bmtzUmVxdWVzdBIkCgVwbGFjZRgBIAEoCzIVLm51bWVuLnYxLlNlYXJjaFBsYWNlEg4KBnZlY3RvchgCIAMoAhINCgVsaW1pdBgDIAEoBRINCgVraW5kcxgEIAMoCRITCgtwYXRoX3ByZWZpeBgFIAEoCRINCgVmbG9vchgGIAEoASJmChlGaW5kTmVhcmVzdENodW5rc1Jlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEiUKB21hdGNoZXMYAiADKAsyFC5udW1lbi52MS5DaHVua01hdGNoIicKFUdldFNlYXJjaEZsb29yUmVxdWVzdBIOCgZyZWNpcGUYASABKAkiuQEKFkdldFNlYXJjaEZsb29yUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDQoFZmxvb3IYAiABKAESKwoGc291cmNlGAMgASgOMhsubnVtZW4udjEuU2VhcmNoRmxvb3JTb3VyY2USFAoMc3RvcmVkX2Zsb29yGAQgASgBEhIKCmhpbnRfZmxvb3IYBSABKAESFQoNZGVmYXVsdF9mbG9vchgGIAEoASI2ChVTZXRTZWFyY2hGbG9vclJlcXVlc3QSDgoGcmVjaXBlGAEgASgJEg0KBWZsb29yGAIgASgBIjwKFlNldFNlYXJjaEZsb29yUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiYAoSU3RhcnRTZWFyY2hSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEiQKCHByaW9yaXR5GAIgASgOMhIubnVtZW4udjEuUHJpb3JpdHkSFQoNaXNfYmFja2dyb3VuZBgDIAEoCCJFChNTdGFydFNlYXJjaFJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEgoKAmlkGAIgASgJIlYKEEdldFNlYXJjaFJlcXVlc3QSCgoCaWQYASABKAkSDwoHd2FpdF9tcxgCIAEoAxIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCSJeChFHZXRTZWFyY2hSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIlCgZzZWFyY2gYAiABKAsyFS5udW1lbi52MS5TZWFyY2hTdGF0ZSL5AgoLU2VhcmNoU3RhdGUSCgoCaWQYASABKAkSEgoKaXNfcnVubmluZxgCIAEoCBISCgppc19wYXJ0aWFsGAMgASgIEhAKCGlzX3N0YWxlGAQgASgIEioKCHByb2dyZXNzGAUgASgLMhgubnVtZW4udjEuU2VhcmNoUHJvZ3Jlc3MSJwoHcmVzdWx0cxgGIAMoCzIWLm51bWVuLnYxLlNlYXJjaFJlc3VsdBInCgZlcnJvcnMYByADKAsyFy5udW1lbi52MS5TZWFyY2hQcm9ibGVtEhAKCHdhcm5pbmdzGAggAygJEhcKD25leHRfcGFnZV90b2tlbhgJIAEoCRIVCg10b3RhbF9yZXN1bHRzGAogASgFEicKB3JlcmFua3MYCyADKAsyFi5udW1lbi52MS5TZWFyY2hSZXJhbmsSEgoKc2NvcmVfa2luZBgMIAEoCRINCgVmbG9vchgNIAEoARIYChBpbmRleF9nZW5lcmF0aW9uGA4gASgJIh4KDlNlYXJjaFByb2dyZXNzEgwKBHN0ZXAYASABKAkieAoNU2VhcmNoUHJvYmxlbRIMCgRsaW5lGAEgASgFEg4KBmNvbHVtbhgCIAEoBRIPCgdtZXNzYWdlGAMgASgJEhIKCnN1Z2dlc3Rpb24YBCABKAkSEAoIZW5kX2xpbmUYBSABKAUSEgoKZW5kX2NvbHVtbhgGIAEoBSJRCgxTZWFyY2hSZXJhbmsSFwoPY29ubmVjdGlvbl9uYW1lGAEgASgJEhIKCnNlbnRfY291bnQYAiABKAUSFAoMcmV1c2VkX2NvdW50GAMgASgFIiEKE0RlbGV0ZVNlYXJjaFJlcXVlc3QSCgoCaWQYASABKAkiOgoURGVsZXRlU2VhcmNoUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiHAoaTGlzdFNlYXJjaEZ1bmN0aW9uc1JlcXVlc3QigAEKG0xpc3RTZWFyY2hGdW5jdGlvbnNSZXNwb25zZRIiCgVlcnJvchgDIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIrCglmdW5jdGlvbnMYASADKAsyGC5udW1lbi52MS5TZWFyY2hGdW5jdGlvbhIQCghyZXZpc2lvbhgCIAEoCSKGAQoOU2VhcmNoRnVuY3Rpb24SDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJEg0KBWxldmVsGAMgASgJEhIKCnNpZ25hdHVyZXMYBCADKAkSEwoLZGVzY3JpcHRpb24YBSABKAkSDwoHZXhhbXBsZRgGIAEoCRIPCgdzdW1tYXJ5GAcgASgJKp0BChFTZWFyY2hGbG9vclNvdXJjZRIjCh9TRUFSQ0hfRkxPT1JfU09VUkNFX1VOU1BFQ0lGSUVEEAASHgoaU0VBUkNIX0ZMT09SX1NPVVJDRV9TVE9SRUQQARIiCh5TRUFSQ0hfRkxPT1JfU09VUkNFX01PREVMX0hJTlQQAhIfChtTRUFSQ0hfRkxPT1JfU09VUkNFX0RFRkFVTFQQAzKYCAoRSG9zdFNlYXJjaFNlcnZpY2USXAoRR2V0RW1iZWRkaW5nU3RhdGUSIi5udW1lbi52MS5HZXRFbWJlZGRpbmdTdGF0ZVJlcXVlc3QaIy5udW1lbi52MS5HZXRFbWJlZGRpbmdTdGF0ZVJlc3BvbnNlElAKDUdldEluZGV4U3RhdHMSHi5udW1lbi52MS5HZXRJbmRleFN0YXRzUmVxdWVzdBofLm51bWVuLnYxLkdldEluZGV4U3RhdHNSZXNwb25zZRJHCgpFbWJlZFRleHRzEhsubnVtZW4udjEuRW1iZWRUZXh0c1JlcXVlc3QaHC5udW1lbi52MS5FbWJlZFRleHRzUmVzcG9uc2USXwoSU2FtcGxlU2ltaWxhcml0aWVzEiMubnVtZW4udjEuU2FtcGxlU2ltaWxhcml0aWVzUmVxdWVzdBokLm51bWVuLnYxLlNhbXBsZVNpbWlsYXJpdGllc1Jlc3BvbnNlElwKEUdldEJlc3RTaW1pbGFyaXR5EiIubnVtZW4udjEuR2V0QmVzdFNpbWlsYXJpdHlSZXF1ZXN0GiMubnVtZW4udjEuR2V0QmVzdFNpbWlsYXJpdHlSZXNwb25zZRJcChFGaW5kTmVhcmVzdENodW5rcxIiLm51bWVuLnYxLkZpbmROZWFyZXN0Q2h1bmtzUmVxdWVzdBojLm51bWVuLnYxLkZpbmROZWFyZXN0Q2h1bmtzUmVzcG9uc2USUwoOR2V0U2VhcmNoRmxvb3ISHy5udW1lbi52MS5HZXRTZWFyY2hGbG9vclJlcXVlc3QaIC5udW1lbi52MS5HZXRTZWFyY2hGbG9vclJlc3BvbnNlElMKDlNldFNlYXJjaEZsb29yEh8ubnVtZW4udjEuU2V0U2VhcmNoRmxvb3JSZXF1ZXN0GiAubnVtZW4udjEuU2V0U2VhcmNoRmxvb3JSZXNwb25zZRJKCgtTdGFydFNlYXJjaBIcLm51bWVuLnYxLlN0YXJ0U2VhcmNoUmVxdWVzdBodLm51bWVuLnYxLlN0YXJ0U2VhcmNoUmVzcG9uc2USRAoJR2V0U2VhcmNoEhoubnVtZW4udjEuR2V0U2VhcmNoUmVxdWVzdBobLm51bWVuLnYxLkdldFNlYXJjaFJlc3BvbnNlEk0KDERlbGV0ZVNlYXJjaBIdLm51bWVuLnYxLkRlbGV0ZVNlYXJjaFJlcXVlc3QaHi5udW1lbi52MS5EZWxldGVTZWFyY2hSZXNwb25zZRJiChNMaXN0U2VhcmNoRnVuY3Rpb25zEiQubnVtZW4udjEuTGlzdFNlYXJjaEZ1bmN0aW9uc1JlcXVlc3QaJS5udW1lbi52MS5MaXN0U2VhcmNoRnVuY3Rpb25zUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_embedding, file_numen_v1_provider, file_numen_v1_search, file_numen_v1_search_source, file_numen_v1_shared]);
+  fileDesc("ChludW1lbi92MS9ob3N0c2VhcmNoLnByb3RvEghudW1lbi52MSIaChhHZXRFbWJlZGRpbmdTdGF0ZVJlcXVlc3QisQEKGUdldEVtYmVkZGluZ1N0YXRlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGcmVjaXBlGAIgASgJEg0KBW1vZGVsGAMgASgJEhIKCmZsb29yX2hpbnQYBCABKAESEwoLY2h1bmtfY291bnQYBSABKAMSFgoOZW1iZWRkZWRfY291bnQYBiABKAMSEAoIaXNfcmVhZHkYByABKAgiIgoRRW1iZWRUZXh0c1JlcXVlc3QSDQoFdGV4dHMYASADKAkicAoSRW1iZWRUZXh0c1Jlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg4KBnJlY2lwZRgCIAEoCRImCgd2ZWN0b3JzGAMgAygLMhUubnVtZW4udjEuRmxvYXRWZWN0b3IiRgoPU2ltaWxhcml0eVF1ZXJ5EiUKBnZlY3RvchgBIAEoCzIVLm51bWVuLnYxLkZsb2F0VmVjdG9yEgwKBHBhdGgYAiABKAkiVwoZU2FtcGxlU2ltaWxhcml0aWVzUmVxdWVzdBIOCgZyZWNpcGUYASABKAkSKgoHcXVlcmllcxgCIAMoCzIZLm51bWVuLnYxLlNpbWlsYXJpdHlRdWVyeSIfCg1TaW1pbGFyaXR5Um93Eg4KBnZhbHVlcxgBIAMoASKSAQoaU2FtcGxlU2ltaWxhcml0aWVzUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSEwoLY2h1bmtfY291bnQYAiABKAUSFAoMc291cmNlX2NvdW50GAMgASgFEiUKBHJvd3MYBCADKAsyFy5udW1lbi52MS5TaW1pbGFyaXR5Um93IjkKGEdldEJlc3RTaW1pbGFyaXR5UmVxdWVzdBIOCgZyZWNpcGUYASABKAkSDQoFcXVlcnkYAiADKAIiUwoZR2V0QmVzdFNpbWlsYXJpdHlSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRISCgpzaW1pbGFyaXR5GAIgASgBIpIBChhGaW5kTmVhcmVzdENodW5rc1JlcXVlc3QSJAoFcGxhY2UYASABKAsyFS5udW1lbi52MS5TZWFyY2hQbGFjZRIOCgZ2ZWN0b3IYAiADKAISDQoFbGltaXQYAyABKAUSDQoFa2luZHMYBCADKAkSEwoLcGF0aF9wcmVmaXgYBSABKAkSDQoFZmxvb3IYBiABKAEiZgoZRmluZE5lYXJlc3RDaHVua3NSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIlCgdtYXRjaGVzGAIgAygLMhQubnVtZW4udjEuQ2h1bmtNYXRjaCInChVHZXRTZWFyY2hGbG9vclJlcXVlc3QSDgoGcmVjaXBlGAEgASgJIrkBChZHZXRTZWFyY2hGbG9vclJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg0KBWZsb29yGAIgASgBEisKBnNvdXJjZRgDIAEoDjIbLm51bWVuLnYxLlNlYXJjaEZsb29yU291cmNlEhQKDHN0b3JlZF9mbG9vchgEIAEoARISCgpoaW50X2Zsb29yGAUgASgBEhUKDWRlZmF1bHRfZmxvb3IYBiABKAEiNgoVU2V0U2VhcmNoRmxvb3JSZXF1ZXN0Eg4KBnJlY2lwZRgBIAEoCRINCgVmbG9vchgCIAEoASI8ChZTZXRTZWFyY2hGbG9vclJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlImAKElN0YXJ0U2VhcmNoUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIkCghwcmlvcml0eRgCIAEoDjISLm51bWVuLnYxLlByaW9yaXR5EhUKDWlzX2JhY2tncm91bmQYAyABKAgiRQoTU3RhcnRTZWFyY2hSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIKCgJpZBgCIAEoCSJWChBHZXRTZWFyY2hSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3dhaXRfbXMYAiABKAMSEQoJcGFnZV9zaXplGAMgASgFEhIKCnBhZ2VfdG9rZW4YBCABKAkiXgoRR2V0U2VhcmNoUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSJQoGc2VhcmNoGAIgASgLMhUubnVtZW4udjEuU2VhcmNoU3RhdGUi+QIKC1NlYXJjaFN0YXRlEgoKAmlkGAEgASgJEhIKCmlzX3J1bm5pbmcYAiABKAgSEgoKaXNfcGFydGlhbBgDIAEoCBIQCghpc19zdGFsZRgEIAEoCBIqCghwcm9ncmVzcxgFIAEoCzIYLm51bWVuLnYxLlNlYXJjaFByb2dyZXNzEicKB3Jlc3VsdHMYBiADKAsyFi5udW1lbi52MS5TZWFyY2hSZXN1bHQSJwoGZXJyb3JzGAcgAygLMhcubnVtZW4udjEuU2VhcmNoUHJvYmxlbRIQCgh3YXJuaW5ncxgIIAMoCRIXCg9uZXh0X3BhZ2VfdG9rZW4YCSABKAkSFQoNdG90YWxfcmVzdWx0cxgKIAEoBRInCgdyZXJhbmtzGAsgAygLMhYubnVtZW4udjEuU2VhcmNoUmVyYW5rEhIKCnNjb3JlX2tpbmQYDCABKAkSDQoFZmxvb3IYDSABKAESGAoQaW5kZXhfZ2VuZXJhdGlvbhgOIAEoCSIeCg5TZWFyY2hQcm9ncmVzcxIMCgRzdGVwGAEgASgJIngKDVNlYXJjaFByb2JsZW0SDAoEbGluZRgBIAEoBRIOCgZjb2x1bW4YAiABKAUSDwoHbWVzc2FnZRgDIAEoCRISCgpzdWdnZXN0aW9uGAQgASgJEhAKCGVuZF9saW5lGAUgASgFEhIKCmVuZF9jb2x1bW4YBiABKAUiUQoMU2VhcmNoUmVyYW5rEhcKD2Nvbm5lY3Rpb25fbmFtZRgBIAEoCRISCgpzZW50X2NvdW50GAIgASgFEhQKDHJldXNlZF9jb3VudBgDIAEoBSIhChNEZWxldGVTZWFyY2hSZXF1ZXN0EgoKAmlkGAEgASgJIjoKFERlbGV0ZVNlYXJjaFJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIhwKGkxpc3RTZWFyY2hGdW5jdGlvbnNSZXF1ZXN0IoABChtMaXN0U2VhcmNoRnVuY3Rpb25zUmVzcG9uc2USIgoFZXJyb3IYAyABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSKwoJZnVuY3Rpb25zGAEgAygLMhgubnVtZW4udjEuU2VhcmNoRnVuY3Rpb24SEAoIcmV2aXNpb24YAiABKAkihgEKDlNlYXJjaEZ1bmN0aW9uEgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCRINCgVsZXZlbBgDIAEoCRISCgpzaWduYXR1cmVzGAQgAygJEhMKC2Rlc2NyaXB0aW9uGAUgASgJEg8KB2V4YW1wbGUYBiABKAkSDwoHc3VtbWFyeRgHIAEoCSqdAQoRU2VhcmNoRmxvb3JTb3VyY2USIwofU0VBUkNIX0ZMT09SX1NPVVJDRV9VTlNQRUNJRklFRBAAEh4KGlNFQVJDSF9GTE9PUl9TT1VSQ0VfU1RPUkVEEAESIgoeU0VBUkNIX0ZMT09SX1NPVVJDRV9NT0RFTF9ISU5UEAISHwobU0VBUkNIX0ZMT09SX1NPVVJDRV9ERUZBVUxUEAMyxgcKEUhvc3RTZWFyY2hTZXJ2aWNlElwKEUdldEVtYmVkZGluZ1N0YXRlEiIubnVtZW4udjEuR2V0RW1iZWRkaW5nU3RhdGVSZXF1ZXN0GiMubnVtZW4udjEuR2V0RW1iZWRkaW5nU3RhdGVSZXNwb25zZRJHCgpFbWJlZFRleHRzEhsubnVtZW4udjEuRW1iZWRUZXh0c1JlcXVlc3QaHC5udW1lbi52MS5FbWJlZFRleHRzUmVzcG9uc2USXwoSU2FtcGxlU2ltaWxhcml0aWVzEiMubnVtZW4udjEuU2FtcGxlU2ltaWxhcml0aWVzUmVxdWVzdBokLm51bWVuLnYxLlNhbXBsZVNpbWlsYXJpdGllc1Jlc3BvbnNlElwKEUdldEJlc3RTaW1pbGFyaXR5EiIubnVtZW4udjEuR2V0QmVzdFNpbWlsYXJpdHlSZXF1ZXN0GiMubnVtZW4udjEuR2V0QmVzdFNpbWlsYXJpdHlSZXNwb25zZRJcChFGaW5kTmVhcmVzdENodW5rcxIiLm51bWVuLnYxLkZpbmROZWFyZXN0Q2h1bmtzUmVxdWVzdBojLm51bWVuLnYxLkZpbmROZWFyZXN0Q2h1bmtzUmVzcG9uc2USUwoOR2V0U2VhcmNoRmxvb3ISHy5udW1lbi52MS5HZXRTZWFyY2hGbG9vclJlcXVlc3QaIC5udW1lbi52MS5HZXRTZWFyY2hGbG9vclJlc3BvbnNlElMKDlNldFNlYXJjaEZsb29yEh8ubnVtZW4udjEuU2V0U2VhcmNoRmxvb3JSZXF1ZXN0GiAubnVtZW4udjEuU2V0U2VhcmNoRmxvb3JSZXNwb25zZRJKCgtTdGFydFNlYXJjaBIcLm51bWVuLnYxLlN0YXJ0U2VhcmNoUmVxdWVzdBodLm51bWVuLnYxLlN0YXJ0U2VhcmNoUmVzcG9uc2USRAoJR2V0U2VhcmNoEhoubnVtZW4udjEuR2V0U2VhcmNoUmVxdWVzdBobLm51bWVuLnYxLkdldFNlYXJjaFJlc3BvbnNlEk0KDERlbGV0ZVNlYXJjaBIdLm51bWVuLnYxLkRlbGV0ZVNlYXJjaFJlcXVlc3QaHi5udW1lbi52MS5EZWxldGVTZWFyY2hSZXNwb25zZRJiChNMaXN0U2VhcmNoRnVuY3Rpb25zEiQubnVtZW4udjEuTGlzdFNlYXJjaEZ1bmN0aW9uc1JlcXVlc3QaJS5udW1lbi52MS5MaXN0U2VhcmNoRnVuY3Rpb25zUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_embedding, file_numen_v1_provider, file_numen_v1_search, file_numen_v1_search_source, file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.GetEmbeddingStateRequest
@@ -93,126 +93,6 @@ export const GetEmbeddingStateResponseSchema: GenMessage<GetEmbeddingStateRespon
   messageDesc(file_numen_v1_hostsearch, 1);
 
 /**
- * @generated from message numen.v1.GetIndexStatsRequest
- */
-export type GetIndexStatsRequest = Message<"numen.v1.GetIndexStatsRequest"> & {
-};
-
-/**
- * Describes the message numen.v1.GetIndexStatsRequest.
- * Use `create(GetIndexStatsRequestSchema)` to create a new message.
- */
-export const GetIndexStatsRequestSchema: GenMessage<GetIndexStatsRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 2);
-
-/**
- * ExtensionStats is the sources of one file extension and the chunks they hold.
- *
- * @generated from message numen.v1.ExtensionStats
- */
-export type ExtensionStats = Message<"numen.v1.ExtensionStats"> & {
-  /**
-   * The extension in lower case, without the dot. Empty for a file with none.
-   *
-   * @generated from field: string extension = 1;
-   */
-  extension: string;
-
-  /**
-   * @generated from field: int64 source_count = 2;
-   */
-  sourceCount: bigint;
-
-  /**
-   * How many chunks that can carry a vector belong to those sources.
-   *
-   * @generated from field: int64 chunk_count = 3;
-   */
-  chunkCount: bigint;
-};
-
-/**
- * Describes the message numen.v1.ExtensionStats.
- * Use `create(ExtensionStatsSchema)` to create a new message.
- */
-export const ExtensionStatsSchema: GenMessage<ExtensionStats> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 3);
-
-/**
- * @generated from message numen.v1.GetIndexStatsResponse
- */
-export type GetIndexStatsResponse = Message<"numen.v1.GetIndexStatsResponse"> & {
-  /**
-   * @generated from field: numen.v1.ErrorCode error = 1;
-   */
-  error: ErrorCode;
-
-  /**
-   * The recipe, the name and the dimension count of the model in use.
-   *
-   * @generated from field: string recipe = 2;
-   */
-  recipe: string;
-
-  /**
-   * @generated from field: string model = 3;
-   */
-  model: string;
-
-  /**
-   * @generated from field: int64 dimensions = 4;
-   */
-  dimensions: bigint;
-
-  /**
-   * How many chunks of the vault can carry a vector, and how many of them do
-   * under the recipe.
-   *
-   * @generated from field: int64 chunk_count = 5;
-   */
-  chunkCount: bigint;
-
-  /**
-   * @generated from field: int64 vector_count = 6;
-   */
-  vectorCount: bigint;
-
-  /**
-   * How many sources, notes and files, the vault holds.
-   *
-   * @generated from field: int64 source_count = 7;
-   */
-  sourceCount: bigint;
-
-  /**
-   * The sources and chunks by extension, the most sources first.
-   *
-   * @generated from field: repeated numen.v1.ExtensionStats extensions = 8;
-   */
-  extensions: ExtensionStats[];
-
-  /**
-   * The size of the index database on disk, and of the tables that hold
-   * vectors, in bytes. Both are read at most once every 30 seconds.
-   *
-   * @generated from field: int64 database_bytes = 9;
-   */
-  databaseBytes: bigint;
-
-  /**
-   * @generated from field: int64 vector_bytes = 10;
-   */
-  vectorBytes: bigint;
-};
-
-/**
- * Describes the message numen.v1.GetIndexStatsResponse.
- * Use `create(GetIndexStatsResponseSchema)` to create a new message.
- */
-export const GetIndexStatsResponseSchema: GenMessage<GetIndexStatsResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 4);
-
-/**
  * @generated from message numen.v1.EmbedTextsRequest
  */
 export type EmbedTextsRequest = Message<"numen.v1.EmbedTextsRequest"> & {
@@ -227,7 +107,7 @@ export type EmbedTextsRequest = Message<"numen.v1.EmbedTextsRequest"> & {
  * Use `create(EmbedTextsRequestSchema)` to create a new message.
  */
 export const EmbedTextsRequestSchema: GenMessage<EmbedTextsRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 5);
+  messageDesc(file_numen_v1_hostsearch, 2);
 
 /**
  * @generated from message numen.v1.EmbedTextsResponse
@@ -258,7 +138,7 @@ export type EmbedTextsResponse = Message<"numen.v1.EmbedTextsResponse"> & {
  * Use `create(EmbedTextsResponseSchema)` to create a new message.
  */
 export const EmbedTextsResponseSchema: GenMessage<EmbedTextsResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 6);
+  messageDesc(file_numen_v1_hostsearch, 3);
 
 /**
  * @generated from message numen.v1.SimilarityQuery
@@ -286,7 +166,7 @@ export type SimilarityQuery = Message<"numen.v1.SimilarityQuery"> & {
  * Use `create(SimilarityQuerySchema)` to create a new message.
  */
 export const SimilarityQuerySchema: GenMessage<SimilarityQuery> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 7);
+  messageDesc(file_numen_v1_hostsearch, 4);
 
 /**
  * @generated from message numen.v1.SampleSimilaritiesRequest
@@ -308,7 +188,7 @@ export type SampleSimilaritiesRequest = Message<"numen.v1.SampleSimilaritiesRequ
  * Use `create(SampleSimilaritiesRequestSchema)` to create a new message.
  */
 export const SampleSimilaritiesRequestSchema: GenMessage<SampleSimilaritiesRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 8);
+  messageDesc(file_numen_v1_hostsearch, 5);
 
 /**
  * @generated from message numen.v1.SimilarityRow
@@ -328,7 +208,7 @@ export type SimilarityRow = Message<"numen.v1.SimilarityRow"> & {
  * Use `create(SimilarityRowSchema)` to create a new message.
  */
 export const SimilarityRowSchema: GenMessage<SimilarityRow> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 9);
+  messageDesc(file_numen_v1_hostsearch, 6);
 
 /**
  * @generated from message numen.v1.SampleSimilaritiesResponse
@@ -364,7 +244,7 @@ export type SampleSimilaritiesResponse = Message<"numen.v1.SampleSimilaritiesRes
  * Use `create(SampleSimilaritiesResponseSchema)` to create a new message.
  */
 export const SampleSimilaritiesResponseSchema: GenMessage<SampleSimilaritiesResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 10);
+  messageDesc(file_numen_v1_hostsearch, 7);
 
 /**
  * @generated from message numen.v1.GetBestSimilarityRequest
@@ -386,7 +266,7 @@ export type GetBestSimilarityRequest = Message<"numen.v1.GetBestSimilarityReques
  * Use `create(GetBestSimilarityRequestSchema)` to create a new message.
  */
 export const GetBestSimilarityRequestSchema: GenMessage<GetBestSimilarityRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 11);
+  messageDesc(file_numen_v1_hostsearch, 8);
 
 /**
  * @generated from message numen.v1.GetBestSimilarityResponse
@@ -408,7 +288,7 @@ export type GetBestSimilarityResponse = Message<"numen.v1.GetBestSimilarityRespo
  * Use `create(GetBestSimilarityResponseSchema)` to create a new message.
  */
 export const GetBestSimilarityResponseSchema: GenMessage<GetBestSimilarityResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 12);
+  messageDesc(file_numen_v1_hostsearch, 9);
 
 /**
  * @generated from message numen.v1.FindNearestChunksRequest
@@ -456,7 +336,7 @@ export type FindNearestChunksRequest = Message<"numen.v1.FindNearestChunksReques
  * Use `create(FindNearestChunksRequestSchema)` to create a new message.
  */
 export const FindNearestChunksRequestSchema: GenMessage<FindNearestChunksRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 13);
+  messageDesc(file_numen_v1_hostsearch, 10);
 
 /**
  * @generated from message numen.v1.FindNearestChunksResponse
@@ -480,7 +360,7 @@ export type FindNearestChunksResponse = Message<"numen.v1.FindNearestChunksRespo
  * Use `create(FindNearestChunksResponseSchema)` to create a new message.
  */
 export const FindNearestChunksResponseSchema: GenMessage<FindNearestChunksResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 14);
+  messageDesc(file_numen_v1_hostsearch, 11);
 
 /**
  * @generated from message numen.v1.GetSearchFloorRequest
@@ -497,7 +377,7 @@ export type GetSearchFloorRequest = Message<"numen.v1.GetSearchFloorRequest"> & 
  * Use `create(GetSearchFloorRequestSchema)` to create a new message.
  */
 export const GetSearchFloorRequestSchema: GenMessage<GetSearchFloorRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 15);
+  messageDesc(file_numen_v1_hostsearch, 12);
 
 /**
  * @generated from message numen.v1.GetSearchFloorResponse
@@ -547,7 +427,7 @@ export type GetSearchFloorResponse = Message<"numen.v1.GetSearchFloorResponse"> 
  * Use `create(GetSearchFloorResponseSchema)` to create a new message.
  */
 export const GetSearchFloorResponseSchema: GenMessage<GetSearchFloorResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 16);
+  messageDesc(file_numen_v1_hostsearch, 13);
 
 /**
  * @generated from message numen.v1.SetSearchFloorRequest
@@ -572,7 +452,7 @@ export type SetSearchFloorRequest = Message<"numen.v1.SetSearchFloorRequest"> & 
  * Use `create(SetSearchFloorRequestSchema)` to create a new message.
  */
 export const SetSearchFloorRequestSchema: GenMessage<SetSearchFloorRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 17);
+  messageDesc(file_numen_v1_hostsearch, 14);
 
 /**
  * @generated from message numen.v1.SetSearchFloorResponse
@@ -589,7 +469,7 @@ export type SetSearchFloorResponse = Message<"numen.v1.SetSearchFloorResponse"> 
  * Use `create(SetSearchFloorResponseSchema)` to create a new message.
  */
 export const SetSearchFloorResponseSchema: GenMessage<SetSearchFloorResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 18);
+  messageDesc(file_numen_v1_hostsearch, 15);
 
 /**
  * @generated from message numen.v1.StartSearchRequest
@@ -622,7 +502,7 @@ export type StartSearchRequest = Message<"numen.v1.StartSearchRequest"> & {
  * Use `create(StartSearchRequestSchema)` to create a new message.
  */
 export const StartSearchRequestSchema: GenMessage<StartSearchRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 19);
+  messageDesc(file_numen_v1_hostsearch, 16);
 
 /**
  * @generated from message numen.v1.StartSearchResponse
@@ -644,7 +524,7 @@ export type StartSearchResponse = Message<"numen.v1.StartSearchResponse"> & {
  * Use `create(StartSearchResponseSchema)` to create a new message.
  */
 export const StartSearchResponseSchema: GenMessage<StartSearchResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 20);
+  messageDesc(file_numen_v1_hostsearch, 17);
 
 /**
  * @generated from message numen.v1.GetSearchRequest
@@ -680,7 +560,7 @@ export type GetSearchRequest = Message<"numen.v1.GetSearchRequest"> & {
  * Use `create(GetSearchRequestSchema)` to create a new message.
  */
 export const GetSearchRequestSchema: GenMessage<GetSearchRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 21);
+  messageDesc(file_numen_v1_hostsearch, 18);
 
 /**
  * @generated from message numen.v1.GetSearchResponse
@@ -702,7 +582,7 @@ export type GetSearchResponse = Message<"numen.v1.GetSearchResponse"> & {
  * Use `create(GetSearchResponseSchema)` to create a new message.
  */
 export const GetSearchResponseSchema: GenMessage<GetSearchResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 22);
+  messageDesc(file_numen_v1_hostsearch, 19);
 
 /**
  * @generated from message numen.v1.SearchState
@@ -798,7 +678,7 @@ export type SearchState = Message<"numen.v1.SearchState"> & {
  * Use `create(SearchStateSchema)` to create a new message.
  */
 export const SearchStateSchema: GenMessage<SearchState> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 23);
+  messageDesc(file_numen_v1_hostsearch, 20);
 
 /**
  * @generated from message numen.v1.SearchProgress
@@ -817,7 +697,7 @@ export type SearchProgress = Message<"numen.v1.SearchProgress"> & {
  * Use `create(SearchProgressSchema)` to create a new message.
  */
 export const SearchProgressSchema: GenMessage<SearchProgress> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 24);
+  messageDesc(file_numen_v1_hostsearch, 21);
 
 /**
  * @generated from message numen.v1.SearchProblem
@@ -865,7 +745,7 @@ export type SearchProblem = Message<"numen.v1.SearchProblem"> & {
  * Use `create(SearchProblemSchema)` to create a new message.
  */
 export const SearchProblemSchema: GenMessage<SearchProblem> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 25);
+  messageDesc(file_numen_v1_hostsearch, 22);
 
 /**
  * @generated from message numen.v1.SearchRerank
@@ -892,7 +772,7 @@ export type SearchRerank = Message<"numen.v1.SearchRerank"> & {
  * Use `create(SearchRerankSchema)` to create a new message.
  */
 export const SearchRerankSchema: GenMessage<SearchRerank> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 26);
+  messageDesc(file_numen_v1_hostsearch, 23);
 
 /**
  * @generated from message numen.v1.DeleteSearchRequest
@@ -909,7 +789,7 @@ export type DeleteSearchRequest = Message<"numen.v1.DeleteSearchRequest"> & {
  * Use `create(DeleteSearchRequestSchema)` to create a new message.
  */
 export const DeleteSearchRequestSchema: GenMessage<DeleteSearchRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 27);
+  messageDesc(file_numen_v1_hostsearch, 24);
 
 /**
  * @generated from message numen.v1.DeleteSearchResponse
@@ -926,7 +806,7 @@ export type DeleteSearchResponse = Message<"numen.v1.DeleteSearchResponse"> & {
  * Use `create(DeleteSearchResponseSchema)` to create a new message.
  */
 export const DeleteSearchResponseSchema: GenMessage<DeleteSearchResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 28);
+  messageDesc(file_numen_v1_hostsearch, 25);
 
 /**
  * @generated from message numen.v1.ListSearchFunctionsRequest
@@ -939,7 +819,7 @@ export type ListSearchFunctionsRequest = Message<"numen.v1.ListSearchFunctionsRe
  * Use `create(ListSearchFunctionsRequestSchema)` to create a new message.
  */
 export const ListSearchFunctionsRequestSchema: GenMessage<ListSearchFunctionsRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 29);
+  messageDesc(file_numen_v1_hostsearch, 26);
 
 /**
  * @generated from message numen.v1.ListSearchFunctionsResponse
@@ -968,7 +848,7 @@ export type ListSearchFunctionsResponse = Message<"numen.v1.ListSearchFunctionsR
  * Use `create(ListSearchFunctionsResponseSchema)` to create a new message.
  */
 export const ListSearchFunctionsResponseSchema: GenMessage<ListSearchFunctionsResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 30);
+  messageDesc(file_numen_v1_hostsearch, 27);
 
 /**
  * @generated from message numen.v1.SearchFunction
@@ -1023,7 +903,7 @@ export type SearchFunction = Message<"numen.v1.SearchFunction"> & {
  * Use `create(SearchFunctionSchema)` to create a new message.
  */
 export const SearchFunctionSchema: GenMessage<SearchFunction> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearch, 31);
+  messageDesc(file_numen_v1_hostsearch, 28);
 
 /**
  * SearchFloorSource is where the floor a search applies comes from.
@@ -1067,8 +947,8 @@ export const SearchFloorSourceSchema: GenEnum<SearchFloorSource> = /*@__PURE__*/
 /**
  * HostSearchService is the search index and the search floor of a vault, as a
  * plugin reads and sets them. The host identifies the plugin by its token.
- * GetEmbeddingState, GetIndexStats, EmbedTexts, SampleSimilarities,
- * GetBestSimilarity, FindNearestChunks, StartSearch, GetSearch, DeleteSearch and
+ * GetEmbeddingState, EmbedTexts, SampleSimilarities, GetBestSimilarity,
+ * FindNearestChunks, StartSearch, GetSearch, DeleteSearch and
  * ListSearchFunctions need index:read; GetSearchFloor and
  * SetSearchFloor need search:policy.
  *
@@ -1096,19 +976,6 @@ export const HostSearchService: GenService<{
     methodKind: "unary";
     input: typeof GetEmbeddingStateRequestSchema;
     output: typeof GetEmbeddingStateResponseSchema;
-  },
-  /**
-   * GetIndexStats is what the index of the vault holds: its vectors, chunks and
-   * sources, the sources and chunks by file extension, and the size on disk of
-   * the index. Counts are read at most once a second, and the sizes at most
-   * once every 30 seconds.
-   *
-   * @generated from rpc numen.v1.HostSearchService.GetIndexStats
-   */
-  getIndexStats: {
-    methodKind: "unary";
-    input: typeof GetIndexStatsRequestSchema;
-    output: typeof GetIndexStatsResponseSchema;
   },
   /**
    * EmbedTexts embeds texts with the model in use. At most 256 texts of at most

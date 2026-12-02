@@ -4,8 +4,15 @@
  */
 import { defineComponent, h } from 'vue'
 import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
-import { statsApi, type StatsApi } from './api/wire'
-import { createIndexStats, type Activity, type IndexStats, type Timer } from './model/stats'
+import { getNow } from '@numen/ui'
+import { createStatsApi } from './api/stats'
+import {
+  createIndexStats,
+  type Activity,
+  type Clock,
+  type IndexStats,
+  type Timer,
+} from './model/stats'
 import StatsIndicator from './ui/StatsIndicator.vue'
 import './styles.css'
 
@@ -16,9 +23,9 @@ export const STATS_VIEW = 'stats'
 
 /** What the plugin is made of outside the window, replaced by a test. */
 export interface StatsParts {
-  readonly api: StatsApi
   readonly timer: Timer
   readonly activity: Activity
+  readonly clock: Clock
 }
 
 const browserTimer: Timer = {
@@ -42,7 +49,11 @@ const browserActivity: Activity = {
   },
 }
 
-const browserParts: StatsParts = { api: statsApi, timer: browserTimer, activity: browserActivity }
+const browserParts: StatsParts = {
+  timer: browserTimer,
+  activity: browserActivity,
+  clock: { now: getNow },
+}
 
 /** The component of the title bar view: the indicator over the stats of the model. */
 export function createStatusView(model: IndexStats) {
@@ -66,6 +77,7 @@ export const activate = (
 ): void => {
   const model = createIndexStats({
     ...parts,
+    api: createStatsApi(host.search),
     tasks: host.work.backgroundTasks,
     events: host.events,
   })

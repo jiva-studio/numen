@@ -71,7 +71,7 @@ func getIndexPermissions() map[string]string {
 		numenv1connect.HostTextServiceReadTextProcedure:              manifest.PermissionVaultRead,
 		numenv1connect.HostTextServicePutTextVersionProcedure:        manifest.PermissionVaultWrite,
 		numenv1connect.HostSearchServiceGetEmbeddingStateProcedure:   manifest.PermissionIndexRead,
-		numenv1connect.HostSearchServiceGetIndexStatsProcedure:       manifest.PermissionIndexRead,
+		numenv1connect.SearchServiceGetIndexStatsProcedure:           manifest.PermissionIndexRead,
 		numenv1connect.HostSearchServiceEmbedTextsProcedure:          manifest.PermissionIndexRead,
 		numenv1connect.HostSearchServiceSampleSimilaritiesProcedure:  manifest.PermissionIndexRead,
 		numenv1connect.HostSearchServiceGetBestSimilarityProcedure:   manifest.PermissionIndexRead,

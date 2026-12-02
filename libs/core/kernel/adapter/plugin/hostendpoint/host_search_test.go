@@ -269,7 +269,7 @@ func TestHostSearchAnswersTheIndexStatistics(t *testing.T) {
 	ctx := t.Context()
 	search := &recordingSearch{}
 	fakeCallers := newSearchCallers(search)
-	client := newSearchClient(t, fakeCallers, "token-a")
+	client := newTextSearchClient(t, fakeCallers, "token-a")
 
 	stats, err := client.GetIndexStats(ctx, connect.NewRequest(&v1.GetIndexStatsRequest{}))
 	if err != nil {
@@ -293,7 +293,7 @@ func TestHostSearchAnswersTheIndexStatistics(t *testing.T) {
 		t.Errorf("the call worked the vaults %v, want the shown v1", search.vaults)
 	}
 
-	failing := newSearchClient(t, newSearchCallers(&recordingSearch{err: plugin.ErrNoModel}), "token-a")
+	failing := newTextSearchClient(t, newSearchCallers(&recordingSearch{err: plugin.ErrNoModel}), "token-a")
 	noModel, err := failing.GetIndexStats(ctx, connect.NewRequest(&v1.GetIndexStatsRequest{}))
 	if err != nil || noModel.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_MODEL || noModel.Msg.GetChunkCount() != 0 {
 		t.Errorf("an installation with no model answered %v (%v)", noModel.Msg, err)
