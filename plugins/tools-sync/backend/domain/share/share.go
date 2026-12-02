@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode"
 
 	"golang.org/x/crypto/chacha20poly1305"
 
@@ -121,12 +122,21 @@ func GetShareName(folder string) string {
 	return segments[len(segments)-1]
 }
 
-// CleanName returns the name a received vault gets on this computer: a name from an owner that holds no separator
-// and is not empty.
+// CleanName returns the name a received vault gets on this computer: a name from an owner that holds no separator and
+// no character a platform refuses, does not end in a dot, is no Windows device name and is not empty.
 func CleanName(name string) string {
-	cleaned := strings.TrimSpace(strings.NewReplacer("/", "_", "\\", "_", ":", "_").Replace(name))
-	if cleaned == "" || cleaned == "." || cleaned == ".." {
+	replaced := strings.Map(func(r rune) rune {
+		if r == '/' || isForbiddenRune(r) {
+			return '_'
+		}
+		return r
+	}, name)
+	cleaned := strings.TrimRight(strings.TrimSpace(replaced), ". ")
+	if cleaned == "" {
 		return "Shared"
+	}
+	if isDeviceName(cleaned) {
+		return "_" + cleaned
 	}
 	return cleaned
 }
@@ -314,4 +324,18 @@ func ParseInvitation(text string) (Invitation, error) {
 		ReaderFingerprint: identity.Fingerprint(raw[idSize : idSize+fingerprintSize]),
 		OwnerChain:        raw[idSize+fingerprintSize:],
 	}, nil
+}
+
+func isForbiddenRune(r rune) bool {
+	return unicode.IsControl(r) || strings.ContainsRune(`\:*?"<>|`, r)
+}
+
+func isDeviceName(name string) bool {
+	stem, _, _ := strings.Cut(name, ".")
+	switch upper := strings.ToUpper(strings.TrimRight(stem, " ")); upper {
+	case "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$":
+		return true
+	default:
+		return len(upper) == 4 && (strings.HasPrefix(upper, "COM") || strings.HasPrefix(upper, "LPT")) && upper[3] >= '1' && upper[3] <= '9'
+	}
 }
