@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -290,5 +293,54 @@ func TestMainWritesJSONMapForDirectories(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("main() JSON = %#v, want %#v", got, want)
+	}
+}
+
+func TestMainExitsWithErrorWhenDirectoryIsMissing(t *testing.T) {
+	if missing := os.Getenv("LICENSES_MAIN_MISSING_DIR"); missing != "" {
+		os.Args = []string{"licenses", missing}
+		main()
+		return
+	}
+	missing := filepath.Join(t.TempDir(), "does-not-exist")
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestMainExitsWithErrorWhenDirectoryIsMissing$")
+	cmd.Env = append(os.Environ(), "LICENSES_MAIN_MISSING_DIR="+missing)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	err := cmd.Run()
+	exitErr, ok := errors.AsType[*exec.ExitError](err)
+	if !ok || exitErr.ExitCode() != 1 {
+		t.Fatalf("main() exit = %v (stderr=%q), want exit code 1", err, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "does-not-exist") {
+		t.Errorf("stderr = %q, want missing path in message", stderr.String())
+	}
+}
+
+func TestMainExitsWithErrorWhenStdoutWriteFails(t *testing.T) {
+	if dir := os.Getenv("LICENSES_MAIN_CLOSED_STDOUT_DIR"); dir != "" {
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = r.Close()
+		_ = w.Close()
+		os.Stdout = w
+		os.Args = []string{"licenses", dir}
+		main()
+		return
+	}
+	dir := t.TempDir()
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestMainExitsWithErrorWhenStdoutWriteFails$")
+	cmd.Env = append(os.Environ(), "LICENSES_MAIN_CLOSED_STDOUT_DIR="+dir)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	err := cmd.Run()
+	exitErr, ok := errors.AsType[*exec.ExitError](err)
+	if !ok || exitErr.ExitCode() != 1 {
+		t.Fatalf("main() exit = %v (stderr=%q), want exit code 1", err, stderr.String())
+	}
+	if strings.TrimSpace(stderr.String()) == "" {
+		t.Errorf("stderr is empty, want encode error message")
 	}
 }
