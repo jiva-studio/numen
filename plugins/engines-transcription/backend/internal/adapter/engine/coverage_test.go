@@ -66,7 +66,7 @@ func TestMockTranscriberLifecycle(t *testing.T) {
 	}
 }
 
-func TestRecordingOpenSegmentsCutAndClose(t *testing.T) {
+func TestTranscriberOpenAndGetSegments(t *testing.T) {
 	tr := &Transcriber{runner: ortraw.NewRunner()}
 	tr.cutter = segmenter.New(nil, settings.SegmenterModel{}, &tr.mu, tr.runner)
 
