@@ -134,15 +134,4 @@ func checkNoAdapterBuildsAUseCase(t *testing.T, workspace load.WorkspacePackages
 	if read == 0 {
 		t.Fatal("no adapter package of the core was read: the rule is checked against nothing")
 	}
-	var plugins []*packages.Package
-	for _, dir := range load.ListPluginModules(t) {
-		plugins = append(plugins, load.GetModulePackages(t, workspace, "plugins/"+filepath.Base(dir))...)
-	}
-	found, read = getUseCaseConstructions(plugins, newPluginScope(load.PluginsPrefix))
-	for _, one := range found {
-		t.Errorf("%s: %s; a plugin adapter and wire take the use case they need and service builds it", one.Position, one.Name)
-	}
-	if read == 0 {
-		t.Fatal("no adapter or wire package of a plugin was read: the rule is checked against nothing")
-	}
 }

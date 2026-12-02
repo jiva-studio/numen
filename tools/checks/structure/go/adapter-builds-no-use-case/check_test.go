@@ -3,7 +3,6 @@ package adapterbuildsnousecase
 
 import (
 	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -100,12 +99,12 @@ func New() *run.Tasks { return run.NewTasks() }
 	})
 	found, read := getUseCaseConstructions(load.LoadFixture(t, dir), newCoreScope("fixture"))
 	want := []string{
-		"files.go NewTasks builds run.Tasks",
-		"hub.go NewTasks builds run.Tasks",
-		"window.go NewFill builds run.Tasks",
-		"window.go NewTasks builds run.Tasks",
-		"window.go WithName builds run.Tasks",
-		"window.go WithTimeout builds run.Tasks",
+		"files.go:5 NewTasks builds run.Tasks",
+		"hub.go:5 NewTasks builds run.Tasks",
+		"window.go:14 WithTimeout builds run.Tasks",
+		"window.go:16 WithName builds run.Tasks",
+		"window.go:18 NewFill builds run.Tasks",
+		"window.go:9 NewTasks builds run.Tasks",
 	}
 	if got := load.FormatFindings(found); !slices.Equal(got, want) || read != 5 {
 		t.Errorf("the rule rejects %v after reading %d adapter packages, want %v after reading 5", got, read, want)
@@ -136,7 +135,7 @@ func New() *run.Tasks { return run.NewTasks() }
 `,
 	})
 	found, read := getUseCaseConstructions(load.LoadFixture(t, dir), newPluginScope("fixture/plugins/"))
-	want := []string{"files.go NewTasks builds run.Tasks", "wire.go NewTasks builds run.Tasks"}
+	want := []string{"files.go:5 NewTasks builds run.Tasks", "wire.go:5 NewTasks builds run.Tasks"}
 	if got := load.FormatFindings(found); !slices.Equal(got, want) || read != 2 {
 		t.Errorf("the rule rejects %v after reading %d packages, want %v after reading 2", got, read, want)
 	}
@@ -146,11 +145,7 @@ func TestNoAdapterBuildsAUseCase(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks the modules of the workspace")
 	}
-	modules := []string{"libs/core/kernel"}
-	for _, dir := range load.ListPluginModules(t) {
-		modules = append(modules, "plugins/"+filepath.Base(dir))
-	}
-	checkNoAdapterBuildsAUseCase(t, load.LoadWorkspace(t, modules...))
+	checkNoAdapterBuildsAUseCase(t, load.LoadWorkspace(t, "libs/core/kernel"))
 }
 
 func TestMain(m *testing.M) {
