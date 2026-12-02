@@ -172,8 +172,6 @@ func getUnexplainedDirectives(directives []string) []string {
 
 var generatedHeader = regexp.MustCompile(`^// Code generated .* DO NOT EDIT\.$`)
 
-// getDirectiveLines reads the line comments of a source that name a gomutants directive. A generated file holds none, and
-// text inside a string is not a comment.
 func getDirectiveLines(path string) ([]string, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {

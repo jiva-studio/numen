@@ -44,7 +44,7 @@ func TestMutationDirectiveRule_RejectsMissingReasons(t *testing.T) {
 // code it covers is tested instead.
 const mutationDirectiveCeiling = 763
 
-func TestMutationDirectiveRule_HoldsTheCeiling(t *testing.T) {
+func TestMutationDirectiveRule_RejectsMoreDirectivesThanTheCeiling(t *testing.T) {
 	root, err := filepath.Abs(load.RepoRootDir)
 	if err != nil {
 		t.Fatal(err)
