@@ -691,6 +691,228 @@ func (x *SearchResult) GetIsWholeFile() bool {
 	return false
 }
 
+type GetIndexStatsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetIndexStatsRequest) Reset() {
+	*x = GetIndexStatsRequest{}
+	mi := &file_numen_v1_search_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetIndexStatsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetIndexStatsRequest) ProtoMessage() {}
+
+func (x *GetIndexStatsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_search_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetIndexStatsRequest.ProtoReflect.Descriptor instead.
+func (*GetIndexStatsRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_search_proto_rawDescGZIP(), []int{8}
+}
+
+// ExtensionStats is the sources of one file extension and the chunks they hold.
+type ExtensionStats struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The extension in lower case, without the dot. Empty for a file with none.
+	Extension   string `protobuf:"bytes,1,opt,name=extension,proto3" json:"extension,omitempty"`
+	SourceCount int64  `protobuf:"varint,2,opt,name=source_count,json=sourceCount,proto3" json:"source_count,omitempty"`
+	// How many chunks that can carry a vector belong to those sources.
+	ChunkCount    int64 `protobuf:"varint,3,opt,name=chunk_count,json=chunkCount,proto3" json:"chunk_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExtensionStats) Reset() {
+	*x = ExtensionStats{}
+	mi := &file_numen_v1_search_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExtensionStats) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExtensionStats) ProtoMessage() {}
+
+func (x *ExtensionStats) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_search_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExtensionStats.ProtoReflect.Descriptor instead.
+func (*ExtensionStats) Descriptor() ([]byte, []int) {
+	return file_numen_v1_search_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ExtensionStats) GetExtension() string {
+	if x != nil {
+		return x.Extension
+	}
+	return ""
+}
+
+func (x *ExtensionStats) GetSourceCount() int64 {
+	if x != nil {
+		return x.SourceCount
+	}
+	return 0
+}
+
+func (x *ExtensionStats) GetChunkCount() int64 {
+	if x != nil {
+		return x.ChunkCount
+	}
+	return 0
+}
+
+type GetIndexStatsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	// The recipe, the name and the dimension count of the model in use.
+	Recipe     string `protobuf:"bytes,2,opt,name=recipe,proto3" json:"recipe,omitempty"`
+	Model      string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	Dimensions int64  `protobuf:"varint,4,opt,name=dimensions,proto3" json:"dimensions,omitempty"`
+	// How many chunks of the vault can carry a vector, and how many of them do
+	// under the recipe.
+	ChunkCount  int64 `protobuf:"varint,5,opt,name=chunk_count,json=chunkCount,proto3" json:"chunk_count,omitempty"`
+	VectorCount int64 `protobuf:"varint,6,opt,name=vector_count,json=vectorCount,proto3" json:"vector_count,omitempty"`
+	// How many sources, notes and files, the vault holds.
+	SourceCount int64 `protobuf:"varint,7,opt,name=source_count,json=sourceCount,proto3" json:"source_count,omitempty"`
+	// The sources and chunks by extension, the most sources first.
+	Extensions []*ExtensionStats `protobuf:"bytes,8,rep,name=extensions,proto3" json:"extensions,omitempty"`
+	// The size of the index database on disk, and of the tables that hold
+	// vectors, in bytes. Both are read at most once every 30 seconds.
+	DatabaseBytes int64 `protobuf:"varint,9,opt,name=database_bytes,json=databaseBytes,proto3" json:"database_bytes,omitempty"`
+	VectorBytes   int64 `protobuf:"varint,10,opt,name=vector_bytes,json=vectorBytes,proto3" json:"vector_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetIndexStatsResponse) Reset() {
+	*x = GetIndexStatsResponse{}
+	mi := &file_numen_v1_search_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetIndexStatsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetIndexStatsResponse) ProtoMessage() {}
+
+func (x *GetIndexStatsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_search_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetIndexStatsResponse.ProtoReflect.Descriptor instead.
+func (*GetIndexStatsResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_search_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GetIndexStatsResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *GetIndexStatsResponse) GetRecipe() string {
+	if x != nil {
+		return x.Recipe
+	}
+	return ""
+}
+
+func (x *GetIndexStatsResponse) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *GetIndexStatsResponse) GetDimensions() int64 {
+	if x != nil {
+		return x.Dimensions
+	}
+	return 0
+}
+
+func (x *GetIndexStatsResponse) GetChunkCount() int64 {
+	if x != nil {
+		return x.ChunkCount
+	}
+	return 0
+}
+
+func (x *GetIndexStatsResponse) GetVectorCount() int64 {
+	if x != nil {
+		return x.VectorCount
+	}
+	return 0
+}
+
+func (x *GetIndexStatsResponse) GetSourceCount() int64 {
+	if x != nil {
+		return x.SourceCount
+	}
+	return 0
+}
+
+func (x *GetIndexStatsResponse) GetExtensions() []*ExtensionStats {
+	if x != nil {
+		return x.Extensions
+	}
+	return nil
+}
+
+func (x *GetIndexStatsResponse) GetDatabaseBytes() int64 {
+	if x != nil {
+		return x.DatabaseBytes
+	}
+	return 0
+}
+
+func (x *GetIndexStatsResponse) GetVectorBytes() int64 {
+	if x != nil {
+		return x.VectorBytes
+	}
+	return 0
+}
+
 var File_numen_v1_search_proto protoreflect.FileDescriptor
 
 const file_numen_v1_search_proto_rawDesc = "" +
@@ -745,19 +967,43 @@ const file_numen_v1_search_proto_rawDesc = "" +
 	"\x05score\x18\x12 \x01(\x01H\x01R\x05score\x88\x01\x01\x12\"\n" +
 	"\ris_whole_file\x18\x13 \x01(\bR\visWholeFileB\a\n" +
 	"\x05_noteB\b\n" +
-	"\x06_score*\x88\x01\n" +
+	"\x06_score\"\x16\n" +
+	"\x14GetIndexStatsRequest\"r\n" +
+	"\x0eExtensionStats\x12\x1c\n" +
+	"\textension\x18\x01 \x01(\tR\textension\x12!\n" +
+	"\fsource_count\x18\x02 \x01(\x03R\vsourceCount\x12\x1f\n" +
+	"\vchunk_count\x18\x03 \x01(\x03R\n" +
+	"chunkCount\"\xfb\x02\n" +
+	"\x15GetIndexStatsResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06recipe\x18\x02 \x01(\tR\x06recipe\x12\x14\n" +
+	"\x05model\x18\x03 \x01(\tR\x05model\x12\x1e\n" +
+	"\n" +
+	"dimensions\x18\x04 \x01(\x03R\n" +
+	"dimensions\x12\x1f\n" +
+	"\vchunk_count\x18\x05 \x01(\x03R\n" +
+	"chunkCount\x12!\n" +
+	"\fvector_count\x18\x06 \x01(\x03R\vvectorCount\x12!\n" +
+	"\fsource_count\x18\a \x01(\x03R\vsourceCount\x128\n" +
+	"\n" +
+	"extensions\x18\b \x03(\v2\x18.numen.v1.ExtensionStatsR\n" +
+	"extensions\x12%\n" +
+	"\x0edatabase_bytes\x18\t \x01(\x03R\rdatabaseBytes\x12!\n" +
+	"\fvector_bytes\x18\n" +
+	" \x01(\x03R\vvectorBytes*\x88\x01\n" +
 	"\n" +
 	"SearchMode\x12\x1b\n" +
 	"\x17SEARCH_MODE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11SEARCH_MODE_WORDS\x10\x01\x12\x17\n" +
 	"\x13SEARCH_MODE_MEANING\x10\x02\x12\x15\n" +
 	"\x11SEARCH_MODE_NAMES\x10\x03\x12\x16\n" +
-	"\x12SEARCH_MODE_HYBRID\x10\x042\xf3\x01\n" +
+	"\x12SEARCH_MODE_HYBRID\x10\x042\xc5\x02\n" +
 	"\rSearchService\x12J\n" +
 	"\vSearchNames\x12\x1c.numen.v1.SearchNamesRequest\x1a\x1d.numen.v1.SearchNamesResponse\x12G\n" +
 	"\n" +
 	"SearchText\x12\x1b.numen.v1.SearchTextRequest\x1a\x1c.numen.v1.SearchTextResponse\x12M\n" +
-	"\fCancelSearch\x12\x1d.numen.v1.CancelSearchRequest\x1a\x1e.numen.v1.CancelSearchResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\fCancelSearch\x12\x1d.numen.v1.CancelSearchRequest\x1a\x1e.numen.v1.CancelSearchResponse\x12P\n" +
+	"\rGetIndexStats\x12\x1e.numen.v1.GetIndexStatsRequest\x1a\x1f.numen.v1.GetIndexStatsResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_search_proto_rawDescOnce sync.Once
@@ -772,44 +1018,51 @@ func file_numen_v1_search_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_search_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_v1_search_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_numen_v1_search_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_numen_v1_search_proto_goTypes = []any{
-	(SearchMode)(0),              // 0: numen.v1.SearchMode
-	(*SearchNamesRequest)(nil),   // 1: numen.v1.SearchNamesRequest
-	(*SearchNamesResponse)(nil),  // 2: numen.v1.SearchNamesResponse
-	(*NameMatch)(nil),            // 3: numen.v1.NameMatch
-	(*SearchTextRequest)(nil),    // 4: numen.v1.SearchTextRequest
-	(*CancelSearchRequest)(nil),  // 5: numen.v1.CancelSearchRequest
-	(*CancelSearchResponse)(nil), // 6: numen.v1.CancelSearchResponse
-	(*SearchTextResponse)(nil),   // 7: numen.v1.SearchTextResponse
-	(*SearchResult)(nil),         // 8: numen.v1.SearchResult
-	(*Note)(nil),                 // 9: numen.v1.Note
-	(*Heading)(nil),              // 10: numen.v1.Heading
-	(*Range)(nil),                // 11: numen.v1.Range
-	(ErrorCode)(0),               // 12: numen.v1.ErrorCode
+	(SearchMode)(0),               // 0: numen.v1.SearchMode
+	(*SearchNamesRequest)(nil),    // 1: numen.v1.SearchNamesRequest
+	(*SearchNamesResponse)(nil),   // 2: numen.v1.SearchNamesResponse
+	(*NameMatch)(nil),             // 3: numen.v1.NameMatch
+	(*SearchTextRequest)(nil),     // 4: numen.v1.SearchTextRequest
+	(*CancelSearchRequest)(nil),   // 5: numen.v1.CancelSearchRequest
+	(*CancelSearchResponse)(nil),  // 6: numen.v1.CancelSearchResponse
+	(*SearchTextResponse)(nil),    // 7: numen.v1.SearchTextResponse
+	(*SearchResult)(nil),          // 8: numen.v1.SearchResult
+	(*GetIndexStatsRequest)(nil),  // 9: numen.v1.GetIndexStatsRequest
+	(*ExtensionStats)(nil),        // 10: numen.v1.ExtensionStats
+	(*GetIndexStatsResponse)(nil), // 11: numen.v1.GetIndexStatsResponse
+	(*Note)(nil),                  // 12: numen.v1.Note
+	(*Heading)(nil),               // 13: numen.v1.Heading
+	(*Range)(nil),                 // 14: numen.v1.Range
+	(ErrorCode)(0),                // 15: numen.v1.ErrorCode
 }
 var file_numen_v1_search_proto_depIdxs = []int32{
 	3,  // 0: numen.v1.SearchNamesResponse.matches:type_name -> numen.v1.NameMatch
-	9,  // 1: numen.v1.NameMatch.note:type_name -> numen.v1.Note
-	10, // 2: numen.v1.NameMatch.heading:type_name -> numen.v1.Heading
-	11, // 3: numen.v1.NameMatch.ranges:type_name -> numen.v1.Range
+	12, // 1: numen.v1.NameMatch.note:type_name -> numen.v1.Note
+	13, // 2: numen.v1.NameMatch.heading:type_name -> numen.v1.Heading
+	14, // 3: numen.v1.NameMatch.ranges:type_name -> numen.v1.Range
 	0,  // 4: numen.v1.SearchTextRequest.mode:type_name -> numen.v1.SearchMode
 	8,  // 5: numen.v1.SearchTextResponse.results:type_name -> numen.v1.SearchResult
-	12, // 6: numen.v1.SearchTextResponse.error:type_name -> numen.v1.ErrorCode
-	9,  // 7: numen.v1.SearchResult.note:type_name -> numen.v1.Note
-	11, // 8: numen.v1.SearchResult.match_ranges:type_name -> numen.v1.Range
-	11, // 9: numen.v1.SearchResult.byte_range:type_name -> numen.v1.Range
-	1,  // 10: numen.v1.SearchService.SearchNames:input_type -> numen.v1.SearchNamesRequest
-	4,  // 11: numen.v1.SearchService.SearchText:input_type -> numen.v1.SearchTextRequest
-	5,  // 12: numen.v1.SearchService.CancelSearch:input_type -> numen.v1.CancelSearchRequest
-	2,  // 13: numen.v1.SearchService.SearchNames:output_type -> numen.v1.SearchNamesResponse
-	7,  // 14: numen.v1.SearchService.SearchText:output_type -> numen.v1.SearchTextResponse
-	6,  // 15: numen.v1.SearchService.CancelSearch:output_type -> numen.v1.CancelSearchResponse
-	13, // [13:16] is the sub-list for method output_type
-	10, // [10:13] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	15, // 6: numen.v1.SearchTextResponse.error:type_name -> numen.v1.ErrorCode
+	12, // 7: numen.v1.SearchResult.note:type_name -> numen.v1.Note
+	14, // 8: numen.v1.SearchResult.match_ranges:type_name -> numen.v1.Range
+	14, // 9: numen.v1.SearchResult.byte_range:type_name -> numen.v1.Range
+	15, // 10: numen.v1.GetIndexStatsResponse.error:type_name -> numen.v1.ErrorCode
+	10, // 11: numen.v1.GetIndexStatsResponse.extensions:type_name -> numen.v1.ExtensionStats
+	1,  // 12: numen.v1.SearchService.SearchNames:input_type -> numen.v1.SearchNamesRequest
+	4,  // 13: numen.v1.SearchService.SearchText:input_type -> numen.v1.SearchTextRequest
+	5,  // 14: numen.v1.SearchService.CancelSearch:input_type -> numen.v1.CancelSearchRequest
+	9,  // 15: numen.v1.SearchService.GetIndexStats:input_type -> numen.v1.GetIndexStatsRequest
+	2,  // 16: numen.v1.SearchService.SearchNames:output_type -> numen.v1.SearchNamesResponse
+	7,  // 17: numen.v1.SearchService.SearchText:output_type -> numen.v1.SearchTextResponse
+	6,  // 18: numen.v1.SearchService.CancelSearch:output_type -> numen.v1.CancelSearchResponse
+	11, // 19: numen.v1.SearchService.GetIndexStats:output_type -> numen.v1.GetIndexStatsResponse
+	16, // [16:20] is the sub-list for method output_type
+	12, // [12:16] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_search_proto_init() }
@@ -827,7 +1080,7 @@ func file_numen_v1_search_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_search_proto_rawDesc), len(file_numen_v1_search_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   8,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
