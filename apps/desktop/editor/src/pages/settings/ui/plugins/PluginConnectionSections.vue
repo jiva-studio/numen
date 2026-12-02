@@ -8,7 +8,11 @@
 import { writeRows, type StoredRow } from '@/entities/connection'
 import type { PluginInfo, PluginSettingInfo } from '@/entities/settings'
 import type { JsonObject, JsonValue } from '@/shared/api/json'
-import { useEnumFields, usePluginFields } from '../../model/usePluginFields'
+import {
+  useEnumFields,
+  usePendingPluginSettings,
+  usePluginFields,
+} from '../../model/usePluginFields'
 import type { InstallationConnections, InstallationSettings, PluginFieldsHost } from '../../types'
 import ConnectionRows from './connection-rows/ConnectionRows.vue'
 
@@ -32,6 +36,7 @@ const deps = {
   getPlugin: () => props.plugin,
 }
 const { getValue, setSetting } = usePluginFields(deps)
+const { isPending } = usePendingPluginSettings(deps)
 const { getShownSettings } = useEnumFields(deps)
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -57,10 +62,6 @@ function isDiscovering(setting: PluginSettingInfo): boolean {
   if (setting.discover !== true) return false
   const choice = getDiscoverChoices()[setting.key]
   return typeof choice === 'boolean' ? choice : true
-}
-
-function isPending(key: string): boolean {
-  return props.settings.isPending([props.plugin.id, ...key.split('.')])
 }
 </script>
 
