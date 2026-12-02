@@ -28,10 +28,32 @@ permissions:
   contents: read
 
 jobs:
-  acceptance:
-    name: Linux
+  # A full run of one engine is about 20 minutes of scenarios on two workers, so each engine is
+  # split into shards of runners of their own. Smoke and named features take one runner per engine.
+  plan:
+    name: Plan
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - id: matrix
+        run: |
+          shards=3
+          if [ "$SMOKE" = true ] || [ -n "$FEATURES" ]; then shards=1; fi
+          jq -cn --arg engines "$ENGINES" --argjson shards "$shards" \
+            '{include: [$engines | splits(" +") | select(. != "") as $engine | range(1; $shards + 1) | {engine: $engine, shard: ., shards: $shards}]}' \
+            | sed 's/^/matrix=/' | tee -a "$GITHUB_OUTPUT"
+
+  acceptance:
+    name: Linux ${{ matrix.engine }} ${{ matrix.shard }}/${{ matrix.shards }}
+    needs: [plan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,7 +70,7 @@ jobs:
 
       - uses: ./.github/actions/setup-playwright
         with:
-          browsers: ${{ env.ENGINES }}
+          browsers: ${{ matrix.engine }}
           packages: libgtk-4-1 libwebkitgtk-6.0-4
 
       - uses: ./.github/actions/fetch-e2e-build
@@ -69,30 +91,65 @@ jobs:
       - name: Run the scenarios
         working-directory: tests/acceptance/desktop
         env:
+          ENGINE: ${{ matrix.engine }}
+          SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
           PLAYWRIGHT_VIDEO: ${{ inputs.video && '1' || '' }}
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: run-linux-${{ matrix.engine }}-${{ matrix.shard }}.zip
           PWTEST_BLOB_DO_NOT_REMOVE: '1'
         run: |
-          read -ra engines <<< "$ENGINES"
           read -ra features <<< "$FEATURES"
-          args=()
-          if [ "${#engines[@]}" -eq 1 ]; then args=("--project=${engines[0]}"); fi
+          args=("--project=$ENGINE" "--shard=$SHARD")
           if [ "${#features[@]}" -gt 0 ]; then args+=(--pass-with-no-tests); fi
           script=acceptance:test
           if [ "$SMOKE" = true ]; then script=acceptance:smoke; fi
           npm run "$script" -- "${args[@]}" "${features[@]}"
 
+      # The report job merges the blobs of the shards into one HTML report when a shard fails;
+      # reports.yml merges the recorded ones into the scenario report.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+        if: ${{ !cancelled() && (failure() || inputs.video) }}
         with:
-          name: playwright-report-acceptance
-          path: |
-            tests/acceptance/desktop/playwright-report/
-            tests/acceptance/desktop/test-results/
+          name: acceptance-blobs-linux-${{ matrix.engine }}-${{ matrix.shard }}
+          path: tests/acceptance/desktop/acceptance-blobs/
           retention-days: 7
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && inputs.video }}
+  report:
+    name: Report
+    needs: [acceptance]
+    if: ${{ !cancelled() && needs.acceptance.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: acceptance-blobs-linux
-          path: tests/acceptance/desktop/acceptance-blobs/
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/
+            /.node-version
+            /package-lock.json
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - uses: ./.github/actions/install-lock-packages
+        with:
+          packages: playwright playwright-core
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: acceptance-blobs-linux-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/acceptance-blobs
+
+      - name: Merge the shard reports
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ runner.temp }}/playwright-report
+        run: node node_modules/playwright/cli.js merge-reports --reporter html "$RUNNER_TEMP/acceptance-blobs"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-acceptance
+          path: ${{ runner.temp }}/playwright-report/
           retention-days: 7
