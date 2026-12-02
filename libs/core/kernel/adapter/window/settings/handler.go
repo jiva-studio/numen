@@ -4,7 +4,6 @@ package settings
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -209,9 +208,10 @@ func (h *PathChooser) ChoosePluginPath(
 ) (*connect.Response[v1.ChoosePluginPathResponse], error) {
 	chosen, err := h.choosePath.Execute(ctx, r.Msg.GetPluginId(), r.Msg.GetKey())
 	reply := &v1.ChoosePluginPathResponse{Path: chosen.Path, IsChosen: chosen.IsChosen}
+	var refused *settingsdomain.NotASettingError
 	switch {
-	case errors.Is(err, settingsdomain.ErrNotASetting):
-		reply.Problem = strings.TrimPrefix(err.Error(), settingsdomain.ErrNotASetting.Error()+": ")
+	case errors.As(err, &refused):
+		reply.Problem = refused.Reason.Error()
 	case errors.Is(err, setting.ErrNoPathSetting):
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	case err != nil:

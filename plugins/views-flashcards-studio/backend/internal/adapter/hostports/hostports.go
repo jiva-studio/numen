@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"strings"
+	"syscall"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -82,11 +83,11 @@ type writer struct{ vault host.FileWriter }
 
 func (w writer) Write(ctx context.Context, path string, content []byte, stat domain.FileStat) (domain.FileStat, error) {
 	pos, err := w.vault.Write(ctx, path, content, stat)
-	return pos, readError(err)
+	return pos, writeError(err)
 }
 
 func (w writer) Create(ctx context.Context, path string, content []byte) error {
-	return readError(w.vault.Create(ctx, path, content))
+	return writeError(w.vault.Create(ctx, path, content))
 }
 
 func readError(err error) error {
@@ -97,6 +98,15 @@ func readError(err error) error {
 		return ports.ErrLockedByAnother
 	}
 	return err
+}
+
+func writeError(err error) error {
+	// A file standing where a folder of the path must be is a file in the way, the same as a file
+	// standing where the note itself would go.
+	if errors.Is(err, syscall.ENOTDIR) {
+		return ports.ErrAlreadyExists
+	}
+	return readError(err)
 }
 
 // Notes answers queries about a vault's notes from the index.

@@ -63,7 +63,7 @@ func (f *Files) SaveVersioned(path string, into Document, settings ...Setting) (
 		}
 
 		if err := compareWrittenSettings(raw, settings, into); err != nil {
-			return fmt.Errorf("%s: %w: %w", path, settingsdomain.ErrNotASetting, err)
+			return fmt.Errorf("%s: %w", path, settingsdomain.NewNotASettingError(err))
 		}
 		return writeFileAtomically(path, raw)
 	})

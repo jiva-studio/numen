@@ -10,3 +10,21 @@ var ErrNotASetting = errors.New("the settings cannot be read out of that value")
 
 // ErrWrittenNotAnswered is the error of a write that is persisted and whose answer cannot be made.
 var ErrWrittenNotAnswered = errors.New("the settings are written and cannot be answered")
+
+// NotASettingError is ErrNotASetting with the reason the value is refused. It matches ErrNotASetting and
+// Reason through errors.Is.
+type NotASettingError struct {
+	Reason error
+}
+
+func NewNotASettingError(reason error) *NotASettingError {
+	return &NotASettingError{Reason: reason}
+}
+
+func (e *NotASettingError) Error() string {
+	return ErrNotASetting.Error() + ": " + e.Reason.Error()
+}
+
+func (e *NotASettingError) Unwrap() []error {
+	return []error{ErrNotASetting, e.Reason}
+}
