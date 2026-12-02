@@ -217,3 +217,63 @@ func TestDetectMoves_CallsAFileFromTheFutureAMoveTenSecondsAfterFirstSight(t *te
 		t.Errorf("moves 10 seconds after the first sight = %+v, want the move", later.Moves)
 	}
 }
+
+func moveFile(t *testing.T, c *synctest.Computer, from, to string) {
+	t.Helper()
+	if _, err := c.Vaults.With(vault).MoveFile(t.Context(), from, to, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDetectMoves_ListsAFileRenamedToABackupNameAsRemovedOnceTheDelayPassed(t *testing.T) {
+	c := newComputer(t)
+	c.WriteNote(vault, "Notes/a.md", "milk")
+	records := []transfer.FileRecord{newRecord(1, "Notes/a.md", "milk")}
+	detect(t, c, records)
+	moveFile(t, c, "Notes/a.md", "Notes/a.md~")
+
+	first := detect(t, c, records)
+	c.Clock.Advance(synctest.RemovalDelay)
+	waited := detect(t, c, records)
+
+	if len(first.Removals) != 0 {
+		t.Errorf("removals at the first look = %v, want none before the delay", getRemovedPaths(first))
+	}
+	if paths := getRemovedPaths(waited); len(paths) != 1 || paths[0] != "Notes/a.md" {
+		t.Errorf("removals after the delay = %v, want [Notes/a.md]", paths)
+	}
+}
+
+func TestDetectMoves_ListsNoRemovalForANoteSavedThroughABackupName(t *testing.T) {
+	c := newComputer(t)
+	c.WriteNote(vault, "Notes/a.md", "milk")
+	records := []transfer.FileRecord{newRecord(1, "Notes/a.md", "milk")}
+	detect(t, c, records)
+	moveFile(t, c, "Notes/a.md", "Notes/a.md~")
+	c.WriteNote(vault, "Notes/a.md", "milk and bread")
+
+	first := detect(t, c, records)
+	c.Clock.Advance(synctest.RemovalDelay)
+	waited := detect(t, c, records)
+
+	if len(first.Removals) != 0 || len(waited.Removals) != 0 {
+		t.Errorf("removals = %v and %v, want none for a note saved again", getRemovedPaths(first), getRemovedPaths(waited))
+	}
+}
+
+func TestDetectMoves_ListsNoRemovalWhenTheNoteIsWrittenAgainWithinTheDelay(t *testing.T) {
+	c := newComputer(t)
+	c.WriteNote(vault, "Notes/a.md", "milk")
+	records := []transfer.FileRecord{newRecord(1, "Notes/a.md", "milk")}
+	detect(t, c, records)
+	moveFile(t, c, "Notes/a.md", "Notes/a.md~")
+	gone := detect(t, c, records)
+	c.WriteNote(vault, "Notes/a.md", "milk and bread")
+	c.Clock.Advance(synctest.RemovalDelay)
+
+	waited := detect(t, c, records)
+
+	if len(gone.Removals) != 0 || len(waited.Removals) != 0 {
+		t.Errorf("removals = %v and %v, want none for a note written again within the delay", getRemovedPaths(gone), getRemovedPaths(waited))
+	}
+}

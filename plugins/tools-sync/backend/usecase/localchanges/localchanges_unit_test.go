@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -479,6 +480,105 @@ func TestApplyChanges(t *testing.T) {
 		})
 		if snapshots["same.md"].Hash != "h2" || snapshots["same.md"].SeenAt != 0 {
 			t.Fatalf("same.md snapshot = %+v", snapshots["same.md"])
+		}
+	})
+
+	t.Run("moved to unsyncable target drops the sighting of the source", func(t *testing.T) {
+		snapshots := map[string]note.FileSnapshot{
+			"Notes/a.md": {Hash: "h1", SourceID: 1},
+			"keep.md":    {Hash: "h2", SourceID: 2},
+		}
+		applyChanges(snapshots, []host.FileChange{
+			{Event: host.EventFileMoved, Path: "Notes/a.md~", Hash: "h1", SourceID: 1},
+		})
+		want := map[string]note.FileSnapshot{"keep.md": {Hash: "h2", SourceID: 2}}
+		if !maps.Equal(snapshots, want) {
+			t.Fatalf("snapshots = %+v, want only keep.md", snapshots)
+		}
+	})
+
+	t.Run("moved over 1000 bytes drops the sighting", func(t *testing.T) {
+		long := strings.Repeat("Long folder name/", 60) + "a.md"
+		snapshots := map[string]note.FileSnapshot{
+			"Food/a.md": {Hash: "h1", SourceID: 1},
+		}
+		applyChanges(snapshots, []host.FileChange{
+			{Event: host.EventFileMoved, Path: long, Hash: "h1", SourceID: 1},
+		})
+		if len(snapshots) != 0 {
+			t.Fatalf("snapshots = %+v, want none", snapshots)
+		}
+	})
+
+	t.Run("moved with SourceID 0 to unsyncable target drops nothing", func(t *testing.T) {
+		snapshots := map[string]note.FileSnapshot{
+			"x.md": {Hash: "h1", SourceID: 0},
+		}
+		applyChanges(snapshots, []host.FileChange{
+			{Event: host.EventFileMoved, Path: "y.md~", Hash: "h2", SourceID: 0},
+		})
+		want := map[string]note.FileSnapshot{"x.md": {Hash: "h1", SourceID: 0}}
+		if !maps.Equal(snapshots, want) {
+			t.Fatalf("snapshots = %+v, want x.md", snapshots)
+		}
+	})
+
+	t.Run("unsyncable removed added and changed change nothing", func(t *testing.T) {
+		snapshots := map[string]note.FileSnapshot{
+			"a.md": {Hash: "h1", SourceID: 1},
+		}
+		applyChanges(snapshots, []host.FileChange{
+			{Event: host.EventFileRemoved, Path: "a.md~", SourceID: 1},
+			{Event: host.EventFileAdded, Path: "b.tmp", Hash: "h3", SourceID: 3},
+			{Event: host.EventFileChanged, Path: "desktop.ini", Hash: "h4", SourceID: 4},
+		})
+		want := map[string]note.FileSnapshot{"a.md": {Hash: "h1", SourceID: 1}}
+		if !maps.Equal(snapshots, want) {
+			t.Fatalf("snapshots = %+v, want a.md", snapshots)
+		}
+	})
+
+	t.Run("backup-rename save in one batch", func(t *testing.T) {
+		snapshots := map[string]note.FileSnapshot{
+			"a.md": {Hash: "h1", SourceID: 1},
+		}
+		applyChanges(snapshots, []host.FileChange{
+			{Event: host.EventFileMoved, Path: "a.md~", Hash: "h1", SourceID: 1},
+			{Event: host.EventFileAdded, Path: "a.md", Hash: "h2", SourceID: 2},
+		})
+		want := map[string]note.FileSnapshot{"a.md": {Hash: "h2", SourceID: 2}}
+		if !maps.Equal(snapshots, want) {
+			t.Fatalf("snapshots = %+v, want the new a.md", snapshots)
+		}
+	})
+
+	t.Run("stale source after an unsyncable move", func(t *testing.T) {
+		snapshots := map[string]note.FileSnapshot{
+			"a.md": {Hash: "h1", SourceID: 1},
+		}
+		applyChanges(snapshots, []host.FileChange{
+			{Event: host.EventFileMoved, Path: "a.md~", Hash: "h1", SourceID: 1},
+			{Event: host.EventFileAdded, Path: "a.md", Hash: "h2", SourceID: 2},
+			{Event: host.EventFileMoved, Path: "b.md", Hash: "h1", SourceID: 1},
+		})
+		want := map[string]note.FileSnapshot{"a.md": {Hash: "h2", SourceID: 2}, "b.md": {Hash: "h1", SourceID: 1}}
+		if !maps.Equal(snapshots, want) {
+			t.Fatalf("snapshots = %+v, want the new a.md and b.md", snapshots)
+		}
+	})
+
+	t.Run("stale source after a removal", func(t *testing.T) {
+		snapshots := map[string]note.FileSnapshot{
+			"a.md": {Hash: "h1", SourceID: 1},
+		}
+		applyChanges(snapshots, []host.FileChange{
+			{Event: host.EventFileRemoved, Path: "a.md", SourceID: 1},
+			{Event: host.EventFileAdded, Path: "a.md", Hash: "h2", SourceID: 2},
+			{Event: host.EventFileMoved, Path: "b.md", Hash: "h1", SourceID: 1},
+		})
+		want := map[string]note.FileSnapshot{"a.md": {Hash: "h2", SourceID: 2}, "b.md": {Hash: "h1", SourceID: 1}}
+		if !maps.Equal(snapshots, want) {
+			t.Fatalf("snapshots = %+v, want the new a.md and b.md", snapshots)
 		}
 	})
 }

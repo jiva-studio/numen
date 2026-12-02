@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -210,6 +211,77 @@ func TestSyncVault_ARemovedFileIsRemovedOnTheSecondComputerOnceItStayedMissingFo
 	}
 	if _, ok := p.b.GetFileRow(t, target, pdf); ok {
 		t.Error("the second computer still has a record of the removed file")
+	}
+}
+
+func (p *pair) moveFile(t *testing.T, from, to string) {
+	t.Helper()
+	if _, err := p.a.Vaults.With(source).MoveFile(t.Context(), from, to, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSyncVault_ANoteRenamedToABackupNameIsRemovedOnTheSecondComputer(t *testing.T) {
+	p := newPair(t)
+	p.a.WriteNote(source, "Notes/a.md", "milk")
+	sync(t, p.a, source)
+	sync(t, p.b, target)
+	p.moveFile(t, "Notes/a.md", "Notes/a.md~")
+
+	sync(t, p.a, source)
+
+	if live := p.getLiveHeads(t); len(live) != 1 {
+		t.Fatalf("live files on the server after the first look = %d, want the removal to wait", len(live))
+	}
+	p.afterDelay()
+	sync(t, p.a, source)
+	sync(t, p.b, target)
+
+	if live := p.getLiveHeads(t); len(live) != 0 {
+		t.Errorf("live files on the server = %d, want the note removed", len(live))
+	}
+	wantNoFile(t, p.b, target, "Notes/a.md")
+}
+
+func TestSyncVault_AFileWhosePathPassesTheLimitAfterAFolderMoveIsRemovedOnTheSecondComputer(t *testing.T) {
+	p := newPair(t)
+	p.a.WriteNote(source, "Food/a.md", "milk")
+	sync(t, p.a, source)
+	sync(t, p.b, target)
+	deep := strings.TrimSuffix(strings.Repeat("Old recipes from grandmother/", 35), "/")
+	p.moveFile(t, "Food", deep)
+
+	sync(t, p.a, source)
+
+	if live := p.getLiveHeads(t); len(live) != 1 {
+		t.Fatalf("live files on the server after the first look = %d, want the removal to wait", len(live))
+	}
+	p.afterDelay()
+	sync(t, p.a, source)
+	sync(t, p.b, target)
+
+	if live := p.getLiveHeads(t); len(live) != 0 {
+		t.Errorf("live files on the server = %d, want the file removed", len(live))
+	}
+	wantNoFile(t, p.b, target, "Food/a.md")
+}
+
+func TestSyncVault_ANoteSavedThroughABackupNameKeepsItsNewTextOnTheSecondComputer(t *testing.T) {
+	p := newPair(t)
+	p.a.WriteNote(source, "Notes/a.md", "milk")
+	sync(t, p.a, source)
+	sync(t, p.b, target)
+	p.moveFile(t, "Notes/a.md", "Notes/a.md~")
+	p.a.WriteNote(source, "Notes/a.md", "milk and bread")
+
+	sync(t, p.a, source)
+	p.afterDelay()
+	sync(t, p.a, source)
+	sync(t, p.b, target)
+
+	wantNote(t, p.b, target, "Notes/a.md", "milk and bread")
+	if live := p.getLiveHeads(t); len(live) != 1 {
+		t.Errorf("live files on the server = %d, want the note to stay", len(live))
 	}
 }
 
