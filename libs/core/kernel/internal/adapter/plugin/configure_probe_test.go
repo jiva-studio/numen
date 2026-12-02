@@ -61,7 +61,7 @@ func (c *configured) Configure(
 	switch req.Msg.GetValues()["model"] {
 	case slowModel:
 		<-ctx.Done()
-		return nil, connect.NewError(connect.CodeCanceled, ctx.Err())
+		return nil, ctx.Err()
 	case refusedModel:
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(refusalText))
 	}

@@ -206,11 +206,12 @@ func (d *Delivery) sendConfigure(ctx context.Context, snapshot Snapshot) (bool, 
 	if errors.As(err, &connectErr) && connectErr.Code() == connect.CodeUnimplemented {
 		return false, nil
 	}
-	return false, &RefusedError{PluginID: snapshot.PluginID, Text: getConfigureFailureText(err)}
+	isTimedOut := errors.Is(callCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil
+	return false, &RefusedError{PluginID: snapshot.PluginID, Text: getConfigureFailureText(err, isTimedOut)}
 }
 
-func getConfigureFailureText(err error) string {
-	if connect.CodeOf(err) == connect.CodeDeadlineExceeded {
+func getConfigureFailureText(err error, isTimedOut bool) string {
+	if isTimedOut || connect.CodeOf(err) == connect.CodeDeadlineExceeded {
 		return fmt.Sprintf("Did not take its settings within %d seconds", int(ConfigureTimeout.Seconds()))
 	}
 	if connectErr, isConnect := errors.AsType[*connect.Error](err); isConnect && connectErr.Message() != "" {
