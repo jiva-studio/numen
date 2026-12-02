@@ -210,6 +210,10 @@ describe('the filters of the changed areas', () => {
     assert.deepEqual(getAreas('.github/workflows/release.yml'), ['workflows'])
   })
 
+  it('tests the script of the sync stand for a change to it', () => {
+    assert.ok(getAreas('tests/server/stack.sh').includes('workflows'))
+  })
+
   it('runs the mutation tool tests for a change to the tool', () => {
     assert.ok(getAreas('tools/ci-mutation/shards.mjs').includes('mutation_tool'))
   })

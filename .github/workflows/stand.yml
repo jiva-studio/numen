@@ -45,6 +45,25 @@ jobs:
             exit 1
           fi
 
+      # Every stack of the run uses these digests, so a server image published during the run does not reach it.
+      - name: Pin the server images
+        env:
+          CLIENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          pins=$(bash tests/server/stack.sh resolve)
+          sed 's/^export //' <<< "$pins" >> "$GITHUB_ENV"
+          eval "$pins"
+          {
+            echo '### Stand'
+            echo
+            echo '| | |'
+            echo '| --- | --- |'
+            echo "| Client | \`$CLIENT_SHA\` |"
+            echo "| Server commit | \`$NUMEN_SYNC_SOURCE_SHA\` |"
+            echo "| numen-sync | \`$NUMEN_SYNC_IMAGE\` |"
+            echo "| numen-sync-devtools | \`$NUMEN_SYNC_DEVTOOLS_IMAGE\` |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - id: go-tests-shared
         name: Run the Go tests of the sync plugin
         continue-on-error: true

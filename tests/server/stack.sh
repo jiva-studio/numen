@@ -1,25 +1,42 @@
 #!/usr/bin/env bash
 # Brings the test stack of the real sync server up and down, and prints the settings the tests read.
-# Usage: stack.sh {up|down|env} [PROJECT] | stack.sh fresh PROJECT [COMPOSE_FILE]
+# Usage: stack.sh {up|down|env} [PROJECT] | stack.sh fresh PROJECT [COMPOSE_FILE] | stack.sh resolve
 # The four published ports are NUMEN_SYNC_PORT_BASE (default 8787) and the next three: the server, the payment page, the payment control, the bucket. A stack beside another takes a different project name and base.
 # fresh drops the containers and volumes of the named project, then brings it up again from COMPOSE_FILE (default: compose.yaml here) and prints its settings.
 # The real server cannot delete uploaded files, so a stack that ran a full test run holds gigabytes in its bucket; fresh empties it.
+# resolve prints export lines that pin both images to digests of one numen-cloud commit: numen-sync:main, and numen-sync-devtools tagged
+# sha-<the commit in the label org.opencontainers.image.revision of that numen-sync>. After `eval "$(stack.sh resolve)"` every up and fresh uses
+# that pair; without it the images are the newest main. resolve waits for the devtools tag NUMEN_SYNC_RESOLVE_TRIES times (default 40),
+# NUMEN_SYNC_RESOLVE_INTERVAL seconds apart (default 30), then fails naming the commit. It needs docker buildx, jq and read access to ghcr.io.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 project=${2:-numen-sync-test}
 file=$here/compose.yaml
+registry=ghcr.io/jiva-studio
+access_error="::error title=No access to the server images::The images cannot be read. Add the repository jiva-studio/numen with Read in the package settings of both numen-sync and numen-sync-devtools (Packages, package settings, Manage Actions access), or log in to ghcr.io with a token that can read them."
 
-# The newest images of the private packages, unless the environment names others.
+# Whether an image reference names a digest; any other image named in the environment is a local build.
+is_pinned() { [[ $1 == *@sha256:* ]]; }
+
+# Pulls the newest main of both private packages, or the digests the environment pins. An image named by a tag in the environment is not pulled.
 pull_images() {
-  if [ -n "${NUMEN_SYNC_IMAGE:-}" ] || [ -n "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" ]; then
+  local services=()
+  if [ -z "${NUMEN_SYNC_IMAGE:-}" ] && [ -z "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" ]; then
+    compose pull --quiet || { echo "$access_error" >&2; exit 1; }
+    return
+  fi
+  if [ -z "${NUMEN_SYNC_IMAGE:-}" ] || is_pinned "$NUMEN_SYNC_IMAGE"; then
+    services+=(sync)
+  fi
+  if [ -z "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" ] || is_pinned "$NUMEN_SYNC_DEVTOOLS_IMAGE"; then
+    services+=(keys payment)
+  fi
+  if [ ${#services[@]} -eq 0 ]; then
     echo "using the images named in the environment; nothing is pulled" >&2
     return
   fi
-  if ! compose pull --quiet; then
-    echo "::error title=No access to the server images::The images cannot be pulled. Add the repository jiva-studio/numen with Read in the package settings of both numen-sync and numen-sync-devtools (Packages, package settings, Manage Actions access), or log in to ghcr.io with a token that can read them." >&2
-    exit 1
-  fi
+  compose pull --quiet "${services[@]}" || { echo "$access_error" >&2; exit 1; }
 }
 
 base=${NUMEN_SYNC_PORT_BASE:-8787}
@@ -29,11 +46,61 @@ compose() { docker compose -p "$project" -f "$file" "$@"; }
 
 print_env() {
   local root
-  root=$(docker run --rm -v "${project}_keys:/keys:ro" --entrypoint cat "${NUMEN_SYNC_DEVTOOLS_IMAGE:-ghcr.io/jiva-studio/numen-sync-devtools:main}" /keys/root-public.hex)
+  root=$(docker run --rm -v "${project}_keys:/keys:ro" --entrypoint cat "${NUMEN_SYNC_DEVTOOLS_IMAGE:-$registry/numen-sync-devtools:main}" /keys/root-public.hex)
   echo "export NUMEN_SYNC_TEST_URL=http://127.0.0.1:$NUMEN_SYNC_PORT_SERVER"
   echo "export NUMEN_SYNC_TEST_ROOT_KEY=$root"
   echo "export NUMEN_SYNC_TEST_PAYMENT_URL=http://127.0.0.1:$NUMEN_SYNC_PORT_CONTROL"
   echo "export NUMEN_SYNC_TEST_BUCKET_URL=http://127.0.0.1:$NUMEN_SYNC_PORT_BUCKET"
+}
+
+# Prints the digest of the image index of a reference, which names the image on every platform.
+get_digest() {
+  local digest
+  digest=$(docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -r .digest)
+  if [[ ! $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    echo "no digest for $1: '$digest'" >&2
+    return 1
+  fi
+  printf '%s\n' "$digest"
+}
+
+# Prints the numen-cloud commit an image was built from, from its label org.opencontainers.image.revision.
+get_revision() {
+  local revision
+  revision=$(docker buildx imagetools inspect "$1" --format '{{json .Image}}' |
+    jq -r 'if has("config") then . else .["linux/amd64"] end | .config.Labels["org.opencontainers.image.revision"] // empty')
+  if [[ ! $revision =~ ^[0-9a-f]{40}$ ]]; then
+    echo "$1 has no commit in the label org.opencontainers.image.revision: '$revision'" >&2
+    return 1
+  fi
+  printf '%s\n' "$revision"
+}
+
+resolve_images() {
+  local server revision tag devtools
+  local tries=${NUMEN_SYNC_RESOLVE_TRIES:-40} interval=${NUMEN_SYNC_RESOLVE_INTERVAL:-30} try=1
+  server=$(get_digest "$registry/numen-sync:main") || { echo "$access_error" >&2; exit 1; }
+  revision=$(get_revision "$registry/numen-sync@$server")
+  tag=$registry/numen-sync-devtools:sha-$revision
+  errors=$(mktemp)
+  trap 'rm -f "$errors"' EXIT
+  until devtools=$(get_digest "$tag" 2> "$errors"); do
+    if ! grep -q 'not found' "$errors"; then
+      cat "$errors" >&2
+      echo "$access_error" >&2
+      exit 1
+    fi
+    if [ "$try" -ge "$tries" ]; then
+      echo "::error title=No devtools image of the server commit::numen-sync:main is the numen-cloud commit $revision, and $tag is still missing after $tries tries." >&2
+      exit 1
+    fi
+    echo "waiting for $tag ($try of $tries)" >&2
+    try=$((try + 1))
+    sleep "$interval"
+  done
+  echo "export NUMEN_SYNC_IMAGE=$registry/numen-sync@$server"
+  echo "export NUMEN_SYNC_DEVTOOLS_IMAGE=$registry/numen-sync-devtools@$devtools"
+  echo "export NUMEN_SYNC_SOURCE_SHA=$revision"
 }
 
 case "${1:-}" in
@@ -61,8 +128,11 @@ case "${1:-}" in
     compose up --detach --wait --quiet-pull
     print_env
     ;;
+  resolve)
+    resolve_images
+    ;;
   *)
-    echo "usage: stack.sh {up|down|env} [PROJECT] | stack.sh fresh PROJECT [COMPOSE_FILE]" >&2
+    echo "usage: stack.sh {up|down|env} [PROJECT] | stack.sh fresh PROJECT [COMPOSE_FILE] | stack.sh resolve" >&2
     exit 2
     ;;
 esac
