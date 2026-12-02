@@ -96,7 +96,9 @@ func NotesShowingMoves(
 	return createNoteUseCases(c.buildVaultWiring(), db, index, noteViews{Moves: note.NewTellMoveInShownVault(showing, view)})
 }
 
-func GetNoteChanges(notes NoteUseCases) hostvault.NoteChanges { return getNoteChanges(notes) }
+func GetNoteChanges(notes NoteUseCases, report note.WriteReporter) hostvault.NoteChanges {
+	return getNoteChanges(notes, report)
+}
 
 func sourceOf(c TestInstallation) sourcebridge.Binding {
 	return newSourceBinding(c.Execution, c.SafeMode, c.Endpoints, c.Resources)

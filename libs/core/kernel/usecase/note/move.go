@@ -32,6 +32,7 @@ type Move struct {
 	now     machineport.Clock
 	drawing TellMove
 	sync    naming.SyncSetting
+	report  WriteReporter
 }
 
 // MoveDeps is what NewMove takes: the vault readers and writers, the queries that find the links to a
@@ -57,7 +58,21 @@ func NewMove(d MoveDeps) Move {
 	}
 }
 
+// WithReporter returns the use case that tells the reporter of each file it moved.
+func (u Move) WithReporter(r WriteReporter) Move {
+	u.report = r
+	return u
+}
+
 func (u Move) Execute(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, error) {
+	res, err := u.move(ctx, v, from, to)
+	if res.IsMoved {
+		reportWrites(u.report, v.ID, nil)
+	}
+	return res, err
+}
+
+func (u Move) move(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, error) {
 	if err := vaultport.CheckWrite(ctx, v); err != nil {
 		return domain.MoveResult{From: from, To: to}, err
 	}

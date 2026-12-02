@@ -49,7 +49,7 @@ func TestTheWindowFollowsANoteAPluginRenamesOrMoves(t *testing.T) {
 		_, err := refresh.Execute(ctx, v, paths)
 		return err
 	}, current, window)
-	changes := container.GetNoteChanges(useCases)
+	changes := container.GetNoteChanges(useCases, nil)
 	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{Notes: &changes})
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +99,7 @@ func TestWindowIgnoresPluginMoveInOtherVault(t *testing.T) {
 		_, err := refresh.Execute(ctx, v, paths)
 		return err
 	}, current, window)
-	changes := container.GetNoteChanges(useCases)
+	changes := container.GetNoteChanges(useCases, nil)
 	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{Notes: &changes})
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +171,7 @@ func TestWindowIgnoresPluginRenameCompletingAfterVaultSwitch(t *testing.T) {
 		isSwitched.Store(true)
 		return err
 	}, current, window)
-	changes := container.GetNoteChanges(useCases)
+	changes := container.GetNoteChanges(useCases, nil)
 	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{Notes: &changes})
 	if err != nil {
 		t.Fatal(err)
@@ -203,7 +203,7 @@ func TestWindowMoveAfterPluginMoveIsShownToTheWindow(t *testing.T) {
 		_, err := refresh.Execute(ctx, v, paths)
 		return err
 	}, current, window)
-	changes := container.GetNoteChanges(useCases)
+	changes := container.GetNoteChanges(useCases, nil)
 	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{Notes: &changes})
 	if err != nil {
 		t.Fatal(err)

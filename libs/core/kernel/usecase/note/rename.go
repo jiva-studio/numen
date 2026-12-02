@@ -31,6 +31,7 @@ type Rename struct {
 	sync      naming.SyncSetting
 	moveNote  func(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, error)
 	admission vaultport.WriteAdmission
+	report    WriteReporter
 }
 
 // NewRename builds the use case that updates a note title and its path. A note that traveled because it was
@@ -52,8 +53,20 @@ type RenameResult struct {
 // has nothing in it to bring into line, and is moved and not edited.
 var errFilenameNamesIt = errors.New("the filename determines the title")
 
+// WithReporter returns the use case that tells the reporter of each rename that reached a file.
+func (u Rename) WithReporter(r WriteReporter) Rename {
+	u.report = r
+	return u
+}
+
 func (u Rename) Execute(ctx context.Context, v domain.Vault, path, title string) (RenameResult, error) {
-	return writeUnder(ctx, v, u.admission, func() (RenameResult, error) { return u.rename(ctx, v, path, title) })
+	res, err := writeUnder(ctx, v, u.admission, func() (RenameResult, error) { return u.rename(ctx, v, path, title) })
+	if res.Moved != nil {
+		reportWrites(u.report, v.ID, nil)
+	} else {
+		reportWrites(u.report, v.ID, err)
+	}
+	return res, err
 }
 
 func (u Rename) rename(ctx context.Context, v domain.Vault, path, title string) (RenameResult, error) {

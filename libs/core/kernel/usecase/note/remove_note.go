@@ -3,8 +3,10 @@ package note
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
@@ -23,13 +25,33 @@ type noteRemover interface {
 type RemoveNote struct {
 	remove  noteRemover
 	readers vaultport.VaultReaders
+	report  WriteReporter
 }
 
 func NewRemoveNote(remove noteRemover, readers vaultport.VaultReaders) RemoveNote {
 	return RemoveNote{remove: remove, readers: readers}
 }
 
+// WithReporter returns the use case that tells the reporter of each note it removed.
+func (u RemoveNote) WithReporter(r WriteReporter) RemoveNote {
+	u.report = r
+	return u
+}
+
 func (u RemoveNote) Execute(
+	ctx context.Context, v domain.Vault, path string, shouldDestroy bool,
+) (RemoveResult, error) {
+	res, err := u.removeOne(ctx, v, path, shouldDestroy)
+	if errors.Is(err, ErrFolder) {
+		return RemoveResult{}, domain.NewDetailError(fmt.Sprintf("%s is a folder; pass the paths of the notes to remove", path), edit.ErrNotANote, err)
+	}
+	if res.Trashed != "" {
+		reportWrites(u.report, v.ID, nil)
+	}
+	return res, err
+}
+
+func (u RemoveNote) removeOne(
 	ctx context.Context, v domain.Vault, path string, shouldDestroy bool,
 ) (RemoveResult, error) {
 	reader, err := u.readers.Open(v)
