@@ -93,6 +93,11 @@ func TestUseCaseImportRule_RejectsASharedPackageOutsideDomainPortAndHelpers(t *t
 	}
 }
 
+// A pure helper package is a leaf: it imports no port, no use case and no technology package, and exports no type
+// whose methods change its state. A helper that does is an adapter or a use case under a helper's name.
+// A package of internal/testsupport may hold state and import ports, since its fakes implement them; it imports
+// no use case and reaches no technology. A package of internal/adapterlib is the technology code several adapters
+// share: it may hold state and reach technology, and imports no port, no use case and no adapter.
 func TestKernelImports(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks the modules of the workspace")
@@ -106,11 +111,6 @@ func TestKernelImports(t *testing.T) {
 	})
 }
 
-// A pure helper package is a leaf: it imports no port, no use case and no technology package, and exports no type
-// whose methods change its state. A helper that does is an adapter or a use case under a helper's name.
-// A package of internal/testsupport may hold state and import ports, since its fakes implement them; it imports
-// no use case and reaches no technology. A package of internal/adapterlib is the technology code several adapters
-// share: it may hold state and reach technology, and imports no port, no use case and no adapter.
 func checkHelperPackagesImportNothingAndKeepNoState(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
