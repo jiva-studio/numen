@@ -15,7 +15,9 @@ import (
 
 const testVaultID domain.VaultID = "vault-1"
 
-var testVault = domain.Vault{ID: testVaultID, Name: "Garden", Path: "/vaults/garden"}
+func getTestVault() domain.Vault {
+	return domain.Vault{ID: testVaultID, Name: "Garden", Path: "/vaults/garden"}
+}
 
 type stubLinkBatches struct {
 	links     map[string][]domain.ResolvedLink
@@ -287,13 +289,13 @@ func TestListRelatedNotesAndGetRelatedNotesView(t *testing.T) {
 	viewUC := query.NewGetRelatedNotesView(batches, notes, types, tabKinds)
 
 	// Empty paths
-	empty, err := viewUC.Execute(t.Context(), testVault, nil, domain.DepthNear)
+	empty, err := viewUC.Execute(t.Context(), getTestVault(), nil, domain.DepthNear)
 	if err != nil || len(empty) != 0 {
 		t.Fatalf("empty paths gave %+v, %v", empty, err)
 	}
 
 	// DepthFar with both a known focus and an unknown focus
-	views, err := viewUC.Execute(t.Context(), testVault, []string{"focus.md", "missing.md"}, domain.DepthFar)
+	views, err := viewUC.Execute(t.Context(), getTestVault(), []string{"focus.md", "missing.md"}, domain.DepthFar)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +342,7 @@ func TestListRelatedNotesAndGetRelatedNotesView(t *testing.T) {
 		"a.md": {Path: "a.md"},
 		"b.md": {Path: "b.md"},
 	}}
-	graphs, err := query.NewListRelatedNotes(rankBatches, rankNotes).Execute(t.Context(), testVault, []string{"a.md"}, domain.DepthNear)
+	graphs, err := query.NewListRelatedNotes(rankBatches, rankNotes).Execute(t.Context(), getTestVault(), []string{"a.md"}, domain.DepthNear)
 	if err != nil || len(graphs) != 1 || len(graphs[0].Related) != 1 || graphs[0].Related[0].Relation != domain.RelationParent {
 		t.Fatalf("rank upgrade gave %+v, %v", graphs, err)
 	}
@@ -348,23 +350,29 @@ func TestListRelatedNotesAndGetRelatedNotesView(t *testing.T) {
 
 func TestGetRelatedNotesViewErrorPropagation(t *testing.T) {
 	boom := errors.New("boom")
+	vault := getTestVault()
 	okNotes := stubNoteRefs{notes: map[string]domain.NoteRef{"a.md": {Path: "a.md"}}}
 	okTypes := stubNoteTypes{}
 	okTabs := stubTabKinds{}
 
-	if _, err := query.NewGetRelatedNotesView(&stubLinkBatches{linksErr: boom}, okNotes, okTypes, okTabs).Execute(t.Context(), testVault, []string{"a.md"}, domain.DepthNear); !errors.Is(err, boom) {
+	if _, err := query.NewGetRelatedNotesView(&stubLinkBatches{linksErr: boom}, okNotes, okTypes, okTabs).
+		Execute(t.Context(), vault, []string{"a.md"}, domain.DepthNear); !errors.Is(err, boom) {
 		t.Errorf("linksErr: got %v", err)
 	}
-	if _, err := query.NewGetRelatedNotesView(&stubLinkBatches{backErr: boom}, okNotes, okTypes, okTabs).Execute(t.Context(), testVault, []string{"a.md"}, domain.DepthNear); !errors.Is(err, boom) {
+	if _, err := query.NewGetRelatedNotesView(&stubLinkBatches{backErr: boom}, okNotes, okTypes, okTabs).
+		Execute(t.Context(), vault, []string{"a.md"}, domain.DepthNear); !errors.Is(err, boom) {
 		t.Errorf("backErr: got %v", err)
 	}
-	if _, err := query.NewGetRelatedNotesView(&stubLinkBatches{}, stubNoteRefs{err: boom}, okTypes, okTabs).Execute(t.Context(), testVault, []string{"a.md"}, domain.DepthNear); !errors.Is(err, boom) {
+	if _, err := query.NewGetRelatedNotesView(&stubLinkBatches{}, stubNoteRefs{err: boom}, okTypes, okTabs).
+		Execute(t.Context(), vault, []string{"a.md"}, domain.DepthNear); !errors.Is(err, boom) {
 		t.Errorf("notesErr: got %v", err)
 	}
-	if _, err := query.NewGetRelatedNotesView(&stubLinkBatches{}, okNotes, stubNoteTypes{err: boom}, okTabs).Execute(t.Context(), testVault, []string{"a.md"}, domain.DepthNear); !errors.Is(err, boom) {
+	if _, err := query.NewGetRelatedNotesView(&stubLinkBatches{}, okNotes, stubNoteTypes{err: boom}, okTabs).
+		Execute(t.Context(), vault, []string{"a.md"}, domain.DepthNear); !errors.Is(err, boom) {
 		t.Errorf("typesErr: got %v", err)
 	}
-	if _, err := query.NewGetRelatedNotesView(&stubLinkBatches{}, okNotes, okTypes, stubTabKinds{err: boom}).Execute(t.Context(), testVault, []string{"a.md"}, domain.DepthNear); !errors.Is(err, boom) {
+	if _, err := query.NewGetRelatedNotesView(&stubLinkBatches{}, okNotes, okTypes, stubTabKinds{err: boom}).
+		Execute(t.Context(), vault, []string{"a.md"}, domain.DepthNear); !errors.Is(err, boom) {
 		t.Errorf("tabKindsErr: got %v", err)
 	}
 }
@@ -381,21 +389,21 @@ func TestReadFrontmatter(t *testing.T) {
 	uc := query.NewReadFrontmatter(fm, feed, limits)
 
 	// Validation errors
-	if _, err := uc.Execute(t.Context(), testVault, frontmatter.Query{Paths: []string{"a", "b", "c"}}); !errors.Is(err, frontmatter.ErrInvalidQuery) {
+	if _, err := uc.Execute(t.Context(), getTestVault(), frontmatter.Query{Paths: []string{"a", "b", "c"}}); !errors.Is(err, frontmatter.ErrInvalidQuery) {
 		t.Errorf("too many paths: %v", err)
 	}
-	if _, err := uc.Execute(t.Context(), testVault, frontmatter.Query{Keys: []string{"k1", "k2", "k3"}}); !errors.Is(err, frontmatter.ErrInvalidQuery) {
+	if _, err := uc.Execute(t.Context(), getTestVault(), frontmatter.Query{Keys: []string{"k1", "k2", "k3"}}); !errors.Is(err, frontmatter.ErrInvalidQuery) {
 		t.Errorf("too many keys: %v", err)
 	}
-	if _, err := uc.Execute(t.Context(), testVault, frontmatter.Query{Limit: -1}); !errors.Is(err, frontmatter.ErrInvalidQuery) {
+	if _, err := uc.Execute(t.Context(), getTestVault(), frontmatter.Query{Limit: -1}); !errors.Is(err, frontmatter.ErrInvalidQuery) {
 		t.Errorf("negative limit: %v", err)
 	}
-	if _, err := uc.Execute(t.Context(), testVault, frontmatter.Query{Limit: 3}); !errors.Is(err, frontmatter.ErrInvalidQuery) {
+	if _, err := uc.Execute(t.Context(), getTestVault(), frontmatter.Query{Limit: 3}); !errors.Is(err, frontmatter.ErrInvalidQuery) {
 		t.Errorf("limit over page size: %v", err)
 	}
 
 	// Default limit (0 -> 2) with full page sets After
-	page, err := uc.Execute(t.Context(), testVault, frontmatter.Query{})
+	page, err := uc.Execute(t.Context(), getTestVault(), frontmatter.Query{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,10 +413,10 @@ func TestReadFrontmatter(t *testing.T) {
 
 	// Error propagation
 	boom := errors.New("boom")
-	if _, err := query.NewReadFrontmatter(fm, stubFeed{headErr: boom}, limits).Execute(t.Context(), testVault, frontmatter.Query{}); !errors.Is(err, boom) {
+	if _, err := query.NewReadFrontmatter(fm, stubFeed{headErr: boom}, limits).Execute(t.Context(), getTestVault(), frontmatter.Query{}); !errors.Is(err, boom) {
 		t.Errorf("headErr: %v", err)
 	}
-	if _, err := query.NewReadFrontmatter(stubFrontmatter{err: boom}, feed, limits).Execute(t.Context(), testVault, frontmatter.Query{}); !errors.Is(err, boom) {
+	if _, err := query.NewReadFrontmatter(stubFrontmatter{err: boom}, feed, limits).Execute(t.Context(), getTestVault(), frontmatter.Query{}); !errors.Is(err, boom) {
 		t.Errorf("listErr: %v", err)
 	}
 }
@@ -426,21 +434,21 @@ func TestListFileChanges(t *testing.T) {
 	})
 
 	// Validation errors
-	if _, err := uc.Execute(t.Context(), testVault, filechange.Query{Events: validEvents, Limit: -1}); !errors.Is(err, filechange.ErrInvalidQuery) {
+	if _, err := uc.Execute(t.Context(), getTestVault(), filechange.Query{Events: validEvents, Limit: -1}); !errors.Is(err, filechange.ErrInvalidQuery) {
 		t.Errorf("negative limit: %v", err)
 	}
-	if _, err := uc.Execute(t.Context(), testVault, filechange.Query{Events: validEvents, Limit: query.FileChangePageSize + 1}); !errors.Is(err, filechange.ErrInvalidQuery) {
+	if _, err := uc.Execute(t.Context(), getTestVault(), filechange.Query{Events: validEvents, Limit: query.FileChangePageSize + 1}); !errors.Is(err, filechange.ErrInvalidQuery) {
 		t.Errorf("limit over page size: %v", err)
 	}
-	if _, err := uc.Execute(t.Context(), testVault, filechange.Query{}); !errors.Is(err, filechange.ErrInvalidQuery) {
+	if _, err := uc.Execute(t.Context(), getTestVault(), filechange.Query{}); !errors.Is(err, filechange.ErrInvalidQuery) {
 		t.Errorf("empty events: %v", err)
 	}
-	if _, err := uc.Execute(t.Context(), testVault, filechange.Query{Events: []string{"unknown.event"}}); !errors.Is(err, filechange.ErrInvalidQuery) {
+	if _, err := uc.Execute(t.Context(), getTestVault(), filechange.Query{Events: []string{"unknown.event"}}); !errors.Is(err, filechange.ErrInvalidQuery) {
 		t.Errorf("unknown event: %v", err)
 	}
 
 	// Reset cursor
-	resetPage, err := uc.Execute(t.Context(), testVault, filechange.Query{
+	resetPage, err := uc.Execute(t.Context(), getTestVault(), filechange.Query{
 		Events: validEvents,
 		Since:  filechange.Cursor{FeedID: "old-feed", Seq: 5},
 	})
@@ -449,7 +457,7 @@ func TestListFileChanges(t *testing.T) {
 	}
 
 	// HasMore == true when len(changes) > limit
-	morePage, err := uc.Execute(t.Context(), testVault, filechange.Query{
+	morePage, err := uc.Execute(t.Context(), getTestVault(), filechange.Query{
 		Events: validEvents,
 		Since:  filechange.Cursor{FeedID: "f1", Seq: 3},
 		Limit:  2,
@@ -459,7 +467,7 @@ func TestListFileChanges(t *testing.T) {
 	}
 
 	// HasMore == false with default limit (0 -> FileChangePageSize)
-	donePage, err := uc.Execute(t.Context(), testVault, filechange.Query{
+	donePage, err := uc.Execute(t.Context(), getTestVault(), filechange.Query{
 		Events: validEvents,
 		Since:  filechange.Cursor{FeedID: "f1", Seq: 3},
 	})
@@ -469,10 +477,13 @@ func TestListFileChanges(t *testing.T) {
 
 	// Error propagation
 	boom := errors.New("boom")
-	if _, err := query.NewListFileChanges(stubFeed{headErr: boom}).Execute(t.Context(), testVault, filechange.Query{Events: validEvents}); !errors.Is(err, boom) {
+	if _, err := query.NewListFileChanges(stubFeed{headErr: boom}).
+		Execute(t.Context(), getTestVault(), filechange.Query{Events: validEvents}); !errors.Is(err, boom) {
 		t.Errorf("headErr: %v", err)
 	}
-	if _, err := query.NewListFileChanges(stubFeed{head: head, changesErr: boom}).Execute(t.Context(), testVault, filechange.Query{Events: validEvents, Since: filechange.Cursor{FeedID: "f1", Seq: 3}}); !errors.Is(err, boom) {
+	qSince := filechange.Query{Events: validEvents, Since: filechange.Cursor{FeedID: "f1", Seq: 3}}
+	if _, err := query.NewListFileChanges(stubFeed{head: head, changesErr: boom}).
+		Execute(t.Context(), getTestVault(), qSince); !errors.Is(err, boom) {
 		t.Errorf("changesErr: %v", err)
 	}
 }
@@ -482,22 +493,22 @@ func TestFocusNote(t *testing.T) {
 	focus := &stubFocus{}
 	uc := query.NewFocusNote(notes, focus)
 
-	if _, err := uc.Execute(t.Context(), testVault, ""); !errors.Is(err, query.ErrNoNotePath) {
+	if _, err := uc.Execute(t.Context(), getTestVault(), ""); !errors.Is(err, query.ErrNoNotePath) {
 		t.Errorf("empty path: %v", err)
 	}
-	if _, err := uc.Execute(t.Context(), testVault, "missing.md"); !errors.Is(err, edit.ErrNotExist) {
+	if _, err := uc.Execute(t.Context(), getTestVault(), "missing.md"); !errors.Is(err, edit.ErrNotExist) {
 		t.Errorf("missing path: %v", err)
 	}
-	ref, err := uc.Execute(t.Context(), testVault, "a.md")
+	ref, err := uc.Execute(t.Context(), getTestVault(), "a.md")
 	if err != nil || ref.Path != "a.md" || len(focus.focused) != 1 || focus.focused[0].Path != "a.md" {
 		t.Fatalf("happy path: ref=%+v focused=%+v err=%v", ref, focus.focused, err)
 	}
 
 	boom := errors.New("boom")
-	if _, err := query.NewFocusNote(stubNoteRefs{err: boom}, focus).Execute(t.Context(), testVault, "a.md"); !errors.Is(err, boom) {
+	if _, err := query.NewFocusNote(stubNoteRefs{err: boom}, focus).Execute(t.Context(), getTestVault(), "a.md"); !errors.Is(err, boom) {
 		t.Errorf("query err: %v", err)
 	}
-	if _, err := query.NewFocusNote(notes, &stubFocus{err: boom}).Execute(t.Context(), testVault, "a.md"); !errors.Is(err, boom) {
+	if _, err := query.NewFocusNote(notes, &stubFocus{err: boom}).Execute(t.Context(), getTestVault(), "a.md"); !errors.Is(err, boom) {
 		t.Errorf("focus err: %v", err)
 	}
 }
@@ -518,31 +529,31 @@ func TestLinkAndMetadataQueryUseCases(t *testing.T) {
 	}
 
 	// GetConnection
-	conn, err := query.NewGetConnection(lq).Execute(t.Context(), testVault, "a.md", "b.md", "part")
+	conn, err := query.NewGetConnection(lq).Execute(t.Context(), getTestVault(), "a.md", "b.md", "part")
 	if err != nil || conn.AB == nil || conn.BA == nil {
 		t.Fatalf("GetConnection gave %+v, %v", conn, err)
 	}
-	if _, err := query.NewGetConnection(&stubLinkQueries{linksErr: boom, failOn: "a.md"}).Execute(t.Context(), testVault, "a.md", "b.md", ""); !errors.Is(err, boom) {
+	if _, err := query.NewGetConnection(&stubLinkQueries{linksErr: boom, failOn: "a.md"}).Execute(t.Context(), getTestVault(), "a.md", "b.md", ""); !errors.Is(err, boom) {
 		t.Errorf("GetConnection first err: %v", err)
 	}
-	if _, err := query.NewGetConnection(&stubLinkQueries{linksErr: boom, failOn: "b.md"}).Execute(t.Context(), testVault, "a.md", "b.md", ""); !errors.Is(err, boom) {
+	if _, err := query.NewGetConnection(&stubLinkQueries{linksErr: boom, failOn: "b.md"}).Execute(t.Context(), getTestVault(), "a.md", "b.md", ""); !errors.Is(err, boom) {
 		t.Errorf("GetConnection second err: %v", err)
 	}
 
 	// ShowLinks & ShowLinksByName
 	show := query.NewShowLinks(lq)
-	nl, err := show.Execute(t.Context(), testVault, "b.md")
+	nl, err := show.Execute(t.Context(), getTestVault(), "b.md")
 	if err != nil || nl.Vault.ID != testVaultID || len(nl.Links) != 1 || len(nl.Backlinks) != 1 {
 		t.Fatalf("ShowLinks gave %+v, %v", nl, err)
 	}
-	if _, err := query.NewShowLinks(&stubLinkQueries{linksErr: boom}).Execute(t.Context(), testVault, "b.md"); !errors.Is(err, boom) {
+	if _, err := query.NewShowLinks(&stubLinkQueries{linksErr: boom}).Execute(t.Context(), getTestVault(), "b.md"); !errors.Is(err, boom) {
 		t.Errorf("ShowLinks linksErr: %v", err)
 	}
-	if _, err := query.NewShowLinks(&stubLinkQueries{backErr: boom}).Execute(t.Context(), testVault, "b.md"); !errors.Is(err, boom) {
+	if _, err := query.NewShowLinks(&stubLinkQueries{backErr: boom}).Execute(t.Context(), getTestVault(), "b.md"); !errors.Is(err, boom) {
 		t.Errorf("ShowLinks backErr: %v", err)
 	}
 
-	byName := query.NewShowLinksByName(stubVaultLookup{vaults: []domain.Vault{testVault}}, show)
+	byName := query.NewShowLinksByName(stubVaultLookup{vaults: []domain.Vault{getTestVault()}}, show)
 	if nl, err := byName.ExecuteByName(t.Context(), "Garden", "b.md"); err != nil || nl.Vault.ID != testVaultID {
 		t.Fatalf("ShowLinksByName gave %+v, %v", nl, err)
 	}
@@ -551,14 +562,14 @@ func TestLinkAndMetadataQueryUseCases(t *testing.T) {
 	}
 
 	// ListBacklinks & ListLinks
-	backlinks, err := query.NewListBacklinks(lq).Execute(t.Context(), testVault, "b.md")
+	backlinks, err := query.NewListBacklinks(lq).Execute(t.Context(), getTestVault(), "b.md")
 	if err != nil || len(backlinks) != 1 || backlinks[0].SourceRole != domain.RoleParent {
 		t.Fatalf("ListBacklinks gave %+v, %v", backlinks, err)
 	}
-	if _, err := query.NewListBacklinks(&stubLinkQueries{backErr: boom}).Execute(t.Context(), testVault, "b.md"); !errors.Is(err, boom) {
+	if _, err := query.NewListBacklinks(&stubLinkQueries{backErr: boom}).Execute(t.Context(), getTestVault(), "b.md"); !errors.Is(err, boom) {
 		t.Errorf("ListBacklinks err: %v", err)
 	}
-	if links, err := query.NewListLinks(lq).Execute(t.Context(), testVault, "a.md"); err != nil || len(links) != 1 {
+	if links, err := query.NewListLinks(lq).Execute(t.Context(), getTestVault(), "a.md"); err != nil || len(links) != 1 {
 		t.Fatalf("ListLinks gave %+v, %v", links, err)
 	}
 
@@ -567,7 +578,7 @@ func TestLinkAndMetadataQueryUseCases(t *testing.T) {
 	if res, err := resolve.Execute(t.Context(), testVaultID, "a.md", []string{"b"}); err != nil || len(res) != 1 {
 		t.Fatalf("ResolveLinks gave %+v, %v", res, err)
 	}
-	rvl := query.NewResolveVaultLinks(stubVaultLookup{vaults: []domain.Vault{testVault}}, resolve)
+	rvl := query.NewResolveVaultLinks(stubVaultLookup{vaults: []domain.Vault{getTestVault()}}, resolve)
 	if res, err := rvl.Execute(t.Context(), testVaultID, "a.md", []string{"b"}); err != nil || len(res) != 1 {
 		t.Fatalf("ResolveVaultLinks gave %+v, %v", res, err)
 	}
@@ -579,27 +590,31 @@ func TestLinkAndMetadataQueryUseCases(t *testing.T) {
 	}
 
 	// GetNotes, GetOpeningNote, GetTypes, ListNamedPaths, ListPathsOfType
-	if got, err := query.NewGetNotes(stubNoteRefs{notes: map[string]domain.NoteRef{"a.md": {Path: "a.md"}}}).Execute(t.Context(), testVault, []string{"a.md"}); err != nil || len(got) != 1 {
+	vault := getTestVault()
+	if got, err := query.NewGetNotes(stubNoteRefs{notes: map[string]domain.NoteRef{"a.md": {Path: "a.md"}}}).
+		Execute(t.Context(), vault, []string{"a.md"}); err != nil || len(got) != 1 {
 		t.Fatalf("GetNotes gave %+v, %v", got, err)
 	}
-	if ref, ok, err := query.NewGetOpeningNote(stubOpeningNote{ref: domain.NoteRef{Path: "a.md"}, found: true}).Execute(t.Context(), testVault); err != nil || !ok || ref.Path != "a.md" {
+	if ref, ok, err := query.NewGetOpeningNote(stubOpeningNote{ref: domain.NoteRef{Path: "a.md"}, found: true}).
+		Execute(t.Context(), vault); err != nil || !ok || ref.Path != "a.md" {
 		t.Fatalf("GetOpeningNote gave %+v, %v, %v", ref, ok, err)
 	}
-	if got, err := query.NewGetTypes(stubNoteTypes{types: map[string]domain.NoteType{"a.md": "note"}}).Execute(t.Context(), testVault, []string{"a.md"}); err != nil || got["a.md"] != "note" {
+	if got, err := query.NewGetTypes(stubNoteTypes{types: map[string]domain.NoteType{"a.md": "note"}}).
+		Execute(t.Context(), vault, []string{"a.md"}); err != nil || got["a.md"] != "note" {
 		t.Fatalf("GetTypes gave %+v, %v", got, err)
 	}
 	var nilNamed *query.ListNamedPaths
-	if got, err := nilNamed.Execute(t.Context(), testVault, "a"); err != nil || got != nil {
+	if got, err := nilNamed.Execute(t.Context(), getTestVault(), "a"); err != nil || got != nil {
 		t.Fatalf("nil ListNamedPaths gave %+v, %v", got, err)
 	}
 	namedUC := query.NewListNamedPaths(stubNamedPaths{paths: []string{"a.md"}})
-	if got, err := namedUC.Execute(t.Context(), testVault, ""); err != nil || got != nil {
+	if got, err := namedUC.Execute(t.Context(), getTestVault(), ""); err != nil || got != nil {
 		t.Fatalf("empty name ListNamedPaths gave %+v, %v", got, err)
 	}
-	if got, err := namedUC.Execute(t.Context(), testVault, "a"); err != nil || len(got) != 1 {
+	if got, err := namedUC.Execute(t.Context(), getTestVault(), "a"); err != nil || len(got) != 1 {
 		t.Fatalf("ListNamedPaths gave %+v, %v", got, err)
 	}
-	if got, err := query.NewListPathsOfType(stubTypedPaths{paths: []string{"a.md"}}).Execute(t.Context(), testVault, "article"); err != nil || len(got) != 1 {
+	if got, err := query.NewListPathsOfType(stubTypedPaths{paths: []string{"a.md"}}).Execute(t.Context(), getTestVault(), "article"); err != nil || len(got) != 1 {
 		t.Fatalf("ListPathsOfType gave %+v, %v", got, err)
 	}
 }

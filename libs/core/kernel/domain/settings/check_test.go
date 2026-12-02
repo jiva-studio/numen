@@ -12,8 +12,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-func floatPtr(v float64) *float64 { return &v }
-
 func TestCheckValuePathAndOwnerValidation(t *testing.T) {
 	declared := func(owner string) ([]manifest.Setting, bool) {
 		switch owner {
@@ -23,7 +21,7 @@ func TestCheckValuePathAndOwnerValidation(t *testing.T) {
 			}, true
 		case "plugin-a":
 			return []manifest.Setting{
-				{Key: "limit", Type: "number", Min: floatPtr(1), Max: floatPtr(10)},
+				{Key: "limit", Type: "number", Min: new(float64(1)), Max: new(float64(10))},
 				{Key: "providers", Type: manifest.SettingTypeConnections, Discover: true},
 				{Key: "fixed", Type: manifest.SettingTypeConnections, Discover: false},
 			}, true
@@ -128,7 +126,7 @@ func TestCheckDeclaredScalarAndListTypes(t *testing.T) {
 	}
 
 	// number and range
-	numSetting := manifest.Setting{Type: "range", Min: floatPtr(0), Max: floatPtr(10)}
+	numSetting := manifest.Setting{Type: "range", Min: new(float64(0)), Max: new(float64(10))}
 	for _, v := range []any{float64(5), float32(2.5), int(3), int64(10)} {
 		if err := settings.CheckDeclared(numSetting, nil, v); err != nil {
 			t.Fatalf("number %T(%v) gave %v", v, v, err)
@@ -139,10 +137,10 @@ func TestCheckDeclaredScalarAndListTypes(t *testing.T) {
 			t.Fatalf("invalid number %v gave %v, want ErrWrongType", v, err)
 		}
 	}
-	if err := settings.CheckDeclared(manifest.Setting{Type: "number", Min: floatPtr(5)}, nil, 4); !errors.Is(err, settings.ErrOutOfRange) || !strings.Contains(err.Error(), "+inf") {
+	if err := settings.CheckDeclared(manifest.Setting{Type: "number", Min: new(float64(5))}, nil, 4); !errors.Is(err, settings.ErrOutOfRange) || !strings.Contains(err.Error(), "+inf") {
 		t.Fatalf("below min gave %v", err)
 	}
-	if err := settings.CheckDeclared(manifest.Setting{Type: "number", Max: floatPtr(5)}, nil, 6); !errors.Is(err, settings.ErrOutOfRange) || !strings.Contains(err.Error(), "-inf") {
+	if err := settings.CheckDeclared(manifest.Setting{Type: "number", Max: new(float64(5))}, nil, 6); !errors.Is(err, settings.ErrOutOfRange) || !strings.Contains(err.Error(), "-inf") {
 		t.Fatalf("above max gave %v", err)
 	}
 
@@ -231,7 +229,7 @@ func TestCheckDeclaredConnectionsAndFilterRows(t *testing.T) {
 	declared := manifest.Setting{
 		Key:  "models",
 		Type: manifest.SettingTypeConnections,
-		Max:  floatPtr(3),
+		Max:  new(float64(3)),
 	}
 
 	// Valid rows: stored, detected, pending detected, plus same connection with different options
@@ -248,7 +246,7 @@ func TestCheckDeclaredConnectionsAndFilterRows(t *testing.T) {
 	if err := settings.CheckDeclared(declared, registries, "not-a-list"); !errors.Is(err, settings.ErrWrongType) {
 		t.Fatalf("non-list gave %v, want ErrWrongType", err)
 	}
-	if err := settings.CheckDeclared(manifest.Setting{Type: manifest.SettingTypeConnections, Max: floatPtr(1)}, registries, validRows); !errors.Is(err, settings.ErrOutOfRange) {
+	if err := settings.CheckDeclared(manifest.Setting{Type: manifest.SettingTypeConnections, Max: new(float64(1))}, registries, validRows); !errors.Is(err, settings.ErrOutOfRange) {
 		t.Fatalf("too many rows gave %v, want ErrOutOfRange", err)
 	}
 
@@ -291,7 +289,7 @@ func TestCheckDeclaredConnectionsAndFilterRows(t *testing.T) {
 	}
 
 	// FilterRows
-	filterSetting := manifest.Setting{Type: manifest.SettingTypeConnections, Max: floatPtr(2)}
+	filterSetting := manifest.Setting{Type: manifest.SettingTypeConnections, Max: new(float64(2))}
 	mixed := []any{
 		map[string]any{settings.RowConnectionKey: "c11111111", "model": "a"},
 		"bad-row",

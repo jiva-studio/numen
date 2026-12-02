@@ -29,7 +29,7 @@ const (
 	unknownVault domain.VaultID = "01VAULTUNKNOWN000000000000"
 )
 
-var fixedModTime = time.Date(2025, 3, 15, 10, 0, 0, 0, time.UTC)
+func getFixedModTime() time.Time { return time.Date(2025, 3, 15, 10, 0, 0, 0, time.UTC) }
 
 func openNoteDB(t *testing.T) *sql.DB {
 	t.Helper()
@@ -59,7 +59,7 @@ func seedVault(t *testing.T, repo *note.Repository) {
 	notes := []domain.NoteChunks{
 		{
 			Note: domain.Note{
-				FileStat: domain.FileStat{Path: "alpha.md", Size: 120, ModTime: fixedModTime, Hash: "h-alpha"},
+				FileStat: domain.FileStat{Path: "alpha.md", Size: 120, ModTime: getFixedModTime(), Hash: "h-alpha"},
 				Title:    "Alpha Guide",
 				Type:     "article",
 				ID:       "note-alpha",
@@ -103,7 +103,7 @@ func seedVault(t *testing.T, repo *note.Repository) {
 		},
 		{
 			Note: domain.Note{
-				FileStat: domain.FileStat{Path: "sub/beta.md", Size: 80, ModTime: fixedModTime, Hash: "h-beta"},
+				FileStat: domain.FileStat{Path: "sub/beta.md", Size: 80, ModTime: getFixedModTime(), Hash: "h-beta"},
 				Title:    "Beta Notes",
 				ID:       "note-beta",
 				Links: []domain.Link{
@@ -117,21 +117,21 @@ func seedVault(t *testing.T, repo *note.Repository) {
 		},
 		{
 			Note: domain.Note{
-				FileStat: domain.FileStat{Path: "a/dup.md", Size: 30, ModTime: fixedModTime, Hash: "h-dup1"},
+				FileStat: domain.FileStat{Path: "a/dup.md", Size: 30, ModTime: getFixedModTime(), Hash: "h-dup1"},
 				Title:    "Dup One",
 				Type:     "concept",
 			},
 		},
 		{
 			Note: domain.Note{
-				FileStat: domain.FileStat{Path: "b/dup.md", Size: 30, ModTime: fixedModTime, Hash: "h-dup2"},
+				FileStat: domain.FileStat{Path: "b/dup.md", Size: 30, ModTime: getFixedModTime(), Hash: "h-dup2"},
 				Title:    "Dup Two",
 				Type:     "concept",
 			},
 		},
 		{
 			Note: domain.Note{
-				FileStat:       domain.FileStat{Path: "broken.md", Size: 40, ModTime: fixedModTime, Hash: "h-broken"},
+				FileStat:       domain.FileStat{Path: "broken.md", Size: 40, ModTime: getFixedModTime(), Hash: "h-broken"},
 				Title:          "Broken FM",
 				FrontmatterErr: "yaml: invalid syntax",
 				Frontmatter:    map[string]any{"bad": math.NaN()},
@@ -144,7 +144,7 @@ func seedVault(t *testing.T, repo *note.Repository) {
 	if err := repo.Save(t.Context(), vaultTwo, []domain.NoteChunks{
 		{
 			Note: domain.Note{
-				FileStat: domain.FileStat{Path: "other.md", Size: 20, ModTime: fixedModTime, Hash: "h-other"},
+				FileStat: domain.FileStat{Path: "other.md", Size: 20, ModTime: getFixedModTime(), Hash: "h-other"},
 				Title:    "Other Vault Note",
 				ID:       "note-other-vault",
 			},
@@ -189,7 +189,7 @@ func TestRepositorySaveUpdateRemoveAndNotifications(t *testing.T) {
 	// Save initial note with frontmatter.
 	n := domain.NoteChunks{
 		Note: domain.Note{
-			FileStat:    domain.FileStat{Path: "doc.md", Size: 50, ModTime: fixedModTime, Hash: "h1"},
+			FileStat:    domain.FileStat{Path: "doc.md", Size: 50, ModTime: getFixedModTime(), Hash: "h1"},
 			Title:       "Doc",
 			Frontmatter: map[string]any{"k": "v1"},
 			Problems:    []string{"p1"},
@@ -236,7 +236,7 @@ func TestBufferedNoteRepository(t *testing.T) {
 	buffered := &note.BufferedNoteRepository{NoteRepository: note.NewRepository(db)}
 	buffered.StartRecording()
 
-	n := domain.NoteChunks{Note: domain.Note{FileStat: domain.FileStat{Path: "a.md", Size: 10, ModTime: fixedModTime}}}
+	n := domain.NoteChunks{Note: domain.Note{FileStat: domain.FileStat{Path: "a.md", Size: 10, ModTime: getFixedModTime()}}}
 	if err := buffered.Save(t.Context(), vaultOne, []domain.NoteChunks{n, n}); err != nil {
 		t.Fatal(err)
 	}
