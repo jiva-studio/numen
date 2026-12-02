@@ -22,9 +22,5 @@ func (u *StartRestoreFromKit) Execute(ctx context.Context, sheets [][]string, ma
 	if err := u.completion.records.checkAbsent(ctx); err != nil {
 		return err
 	}
-	recovery, err := secret.DeriveRecoveryKey()
-	if err != nil {
-		return err
-	}
-	return u.completion.start(ctx, recovery, mark, confirmUnmarked)
+	return u.completion.start(ctx, secret, mark, confirmUnmarked)
 }

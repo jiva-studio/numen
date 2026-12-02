@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/identity/slip39"
 )
@@ -359,7 +358,7 @@ func TestStartRestoreFromKit_JoinsTheAccountOfTheSheetsOnAnotherDevice(t *testin
 	}
 }
 
-func TestStartRestoreFromKit_CompletesOfflineAsTheAccountOfTheWords(t *testing.T) {
+func TestStartRestoreFromKit_CompletesAsTheAccountOfTheWordsWhenTheServerHasNone(t *testing.T) {
 	t.Parallel()
 	first := newRestoreKit(t, "Desktop")
 	if _, err := first.create.Execute(t.Context(), getLegalWords()); err != nil {
@@ -371,13 +370,14 @@ func TestStartRestoreFromKit_CompletesOfflineAsTheAccountOfTheWords(t *testing.T
 		t.Fatal(err)
 	}
 
-	fresh.clock.Advance(restoreFallback)
+	if err := fresh.complete.Execute(t.Context(), syncPlugin, nil); err != nil {
+		t.Fatal(err)
+	}
 
 	want := accountOfWords(t, getLegalWords())
-	testsupport.WaitFor(t, func() bool {
-		got, err := fresh.get.Execute(t.Context())
-		return err == nil && got.AccountFingerprint == want
-	})
+	if got, err := fresh.get.Execute(t.Context()); err != nil || got.AccountFingerprint != want {
+		t.Errorf("identity = %+v, error = %v, want the account of the words", got, err)
+	}
 }
 
 func TestStartRestoreFromKit_RefusesOneSheetAndNothingIsPending(t *testing.T) {
