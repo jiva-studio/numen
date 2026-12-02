@@ -74,8 +74,7 @@ func newFailure(pluginID, name string, sup *lifecycle.Supervisor, cause error) p
 // behind "…". The detail of any other health item stays within plugindomain.MaxHealthDetail.
 const maxStartDetailRunes = 2000
 
-func createStartDetail(cause error) string {
-	var withLines *stderrLinesError
+	if withLines, ok := errors.AsType[*stderrLinesError](cause); ok {
 	if errors.As(cause, &withLines) {
 		return fitStartDetail(cause.Error(), withLines.lines)
 	}
