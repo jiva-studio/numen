@@ -32,7 +32,11 @@ const section = useIdentitySection(() => props.identity, kit.actions.hold)
 const { identity: current, step, setup, call, confirmation, restore, deletion, actions } = section
 const { words: restoring, typed: typing, scanning } = restore
 const { stage, recoveryWords } = setup
-const { join, open: openJoin, close: closeJoin } = useIdentityJoin({
+const {
+  join,
+  open: openJoin,
+  close: closeJoin,
+} = useIdentityJoin({
   getCalls: () => props.identity.devices.link,
   canJoin: () => current.value === undefined && step.value === 'idle',
   onLinked: onLoadLinkedIdentity,
@@ -68,12 +72,20 @@ const noneActions = computed<readonly CardActionItem[]>(() => {
       ],
     },
     { id: 'join', label: words.identityJoin, icon: QrCode, isDisabled },
-    { id: 'create', label: words.identityCreate, icon: Plus, isDisabled, isPrimary: true, isLabelKept: true },
+    {
+      id: 'create',
+      label: words.identityCreate,
+      icon: Plus,
+      isDisabled,
+      isPrimary: true,
+      isLabelKept: true,
+    },
   ]
 })
 
 function onChooseNone(id: string): void {
-  if (id === 'restore-words' || id === 'restore-sheets' || id === 'restore-typed') actions.startRestore(id)
+  if (id === 'restore-words' || id === 'restore-sheets' || id === 'restore-typed')
+    actions.startRestore(id)
   else if (id === 'join') openJoin()
   else runInBackground(actions.startSetup(), (caught) => (call.problem.value = formatError(caught)))
 }
@@ -120,11 +132,7 @@ function onLoadLinkedIdentity(): void {
 
   <IslandCard v-else :title="words.identitySection">
     <template #aside>
-      <CardActions
-        :items="noneActions"
-        :more-label="words.moreActions"
-        @choose="onChooseNone"
-      />
+      <CardActions :items="noneActions" :more-label="words.moreActions" @choose="onChooseNone" />
     </template>
     <div class="identity-section__body">
       <p class="identity-section__detail">{{ words.identityNoneDetail }}</p>

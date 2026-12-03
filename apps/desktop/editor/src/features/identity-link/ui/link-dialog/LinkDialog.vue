@@ -23,13 +23,15 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <Dialog is-form :label="words.linkHostTitle" size="md" :step="state.view" @submit="emit('submit')" @cancel="emit('close')">
-    <LinkProgress
-      :view="state.view"
-      :link="state.link"
-      role="host"
-      :problem="state.problem"
-    />
+  <Dialog
+    is-form
+    :label="words.linkHostTitle"
+    size="md"
+    :step="state.view"
+    @submit="emit('submit')"
+    @cancel="emit('close')"
+  >
+    <LinkProgress :view="state.view" :link="state.link" role="host" :problem="state.problem" />
     <template #actions>
       <LinkActions
         :view="state.view"

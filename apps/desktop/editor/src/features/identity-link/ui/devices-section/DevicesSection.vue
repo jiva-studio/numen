@@ -31,7 +31,6 @@ const shown = computed(() => {
   return [props.current]
 })
 
-
 /* -------------------------------- Handlers -------------------------------- */
 function onClose(): void {
   emit('update:is-linking', false)

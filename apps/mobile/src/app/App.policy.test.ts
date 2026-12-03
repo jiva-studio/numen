@@ -41,7 +41,10 @@ describe('a picture written into a note', () => {
       ReadNote: { body: 'A note synced from elsewhere.\n\n![](https://evil.example/pixel.png)\n' },
     }
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
-      const method = String(input instanceof Request ? input.url : input).split('/').pop() ?? ''
+      const method =
+        String(input instanceof Request ? input.url : input)
+          .split('/')
+          .pop() ?? ''
       return new Response(JSON.stringify(answers[method] ?? {}), {
         headers: { 'content-type': 'application/json' },
       })
