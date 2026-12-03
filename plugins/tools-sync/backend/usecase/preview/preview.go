@@ -15,9 +15,14 @@ import (
 
 var errFeedReset = errors.New("the file change feed reset while the notes were read")
 
+// Heads lists the verified heads of the live notes of a synced vault of the account.
+type Heads interface {
+	Execute(ctx context.Context, remoteID string) ([]ports.Head, error)
+}
+
 // Deps are what the use case needs.
 type Deps struct {
-	Heads ports.Heads
+	Heads Heads
 	Host  ports.Host
 }
 
@@ -40,7 +45,7 @@ func NewPreviewConnect(deps Deps) *PreviewConnect { return &PreviewConnect{deps:
 
 // Execute reads the heads of the synced vault and the notes of the folder and pairs them by path.
 func (u *PreviewConnect) Execute(ctx context.Context, in Input) (Preview, error) {
-	heads, err := u.deps.Heads.ListHeads(ctx, in.RemoteID)
+	heads, err := u.deps.Heads.Execute(ctx, in.RemoteID)
 	if err != nil {
 		return Preview{}, err
 	}

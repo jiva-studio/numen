@@ -298,7 +298,7 @@ type fakeHeads struct {
 	err   error
 }
 
-func (h *fakeHeads) ListHeads(_ context.Context, remoteID string) ([]ports.Head, error) {
+func (h *fakeHeads) Execute(_ context.Context, remoteID string) ([]ports.Head, error) {
 	if h.err != nil {
 		return nil, h.err
 	}

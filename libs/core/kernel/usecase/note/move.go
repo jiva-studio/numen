@@ -76,21 +76,30 @@ func (u Move) Execute(ctx context.Context, v domain.Vault, from, to string) (dom
 		return res, err
 	}
 
-	mover, err := u.writers.OpenFileMover(v)
-	if err != nil {
-		return res, err
-	}
-	if err := mover.Move(ctx, from, to); err != nil {
-		if errors.Is(err, vault.ErrAlreadyExists) {
-			return res, domain.NewDetailError(fmt.Sprintf("%s already exists; %s is not moved", to, from), err)
-		}
-		return res, edit.MapMissingNote(err)
-	}
-	res.IsMoved = true
-	if err := u.moveInIndex(ctx, v, from, to); err != nil {
+	if err := u.moveFile(ctx, v, &res); err != nil {
 		return res, err
 	}
 	return u.RepairLinks(ctx, v, from, to, pointing)
+}
+
+func (u Move) moveFile(ctx context.Context, v domain.Vault, res *domain.MoveResult) error {
+	release, err := u.writers.LockMove(ctx, v)
+	if err != nil {
+		return err
+	}
+	defer release()
+	mover, err := u.writers.OpenFileMover(v)
+	if err != nil {
+		return err
+	}
+	if err := mover.Move(ctx, res.From, res.To); err != nil {
+		if errors.Is(err, vault.ErrAlreadyExists) {
+			return domain.NewDetailError(fmt.Sprintf("%s already exists; %s is not moved", res.To, res.From), err)
+		}
+		return edit.MapMissingNote(err)
+	}
+	res.IsMoved = true
+	return u.moveInIndex(ctx, v, res.From, res.To)
 }
 
 func (u Move) moveInIndex(ctx context.Context, v domain.Vault, from, to string) error {
