@@ -187,7 +187,7 @@ func createQuestionLease(holder plugindomain.Holder) lifecycle.Lease {
 	return lifecycle.Lease{Kind: lifecycle.QuestionLease, Holder: holder}
 }
 
-func (a *Activation) prepareSupervisor(ctx context.Context, pluginID string) (manifest.DiscoveredPlugin, *lifecycle.Supervisor, error) {
+func (a *Activation) prepareSupervisor(pluginID string) (manifest.DiscoveredPlugin, *lifecycle.Supervisor, error) {
 	if a.mode.IsClosed() {
 		return manifest.DiscoveredPlugin{}, nil, errHostClosed
 	}
@@ -315,7 +315,7 @@ func (a *Activation) ensureActiveDuringDiscovery(
 	defer a.scan.releaseStart()
 
 	for {
-		p, sup, err := a.prepareSupervisor(ctx, pluginID)
+		p, sup, err := a.prepareSupervisor(pluginID)
 		if err != nil {
 			return supervision.CreateNoEndpoint(), err
 		}
