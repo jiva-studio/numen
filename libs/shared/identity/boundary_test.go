@@ -38,7 +38,6 @@ func (m team) revokeSecondAt(tb testing.TB, boundaries []identity.LogPosition) i
 	return chain
 }
 
-// phoneBoundaries puts the catalog at version 5 and a share log at version 3.
 func phoneBoundaries() []identity.LogPosition {
 	return []identity.LogPosition{position(catalogLog(), 5, fill(0xa7)), position(shareLog(), 3, fill(0xb8))}
 }
@@ -78,7 +77,7 @@ func TestRevokeDevice_RoundTripsARevokeWithoutBoundaries(t *testing.T) {
 	}
 }
 
-func TestRevokeDevice_SortsBoundariesByLogAndLeavesTheCallerSliceAlone(t *testing.T) {
+func TestRevokeDevice_SortsBoundariesByLogWithoutChangingTheCallerSlice(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
 	given := []identity.LogPosition{position(shareLog(), 3, fill(0xb8)), position(catalogLog(), 5, fill(0xa7))}

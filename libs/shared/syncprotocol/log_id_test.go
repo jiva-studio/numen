@@ -14,7 +14,7 @@ func TestCatalogLogIDIsTheByteOne(t *testing.T) {
 	}
 }
 
-func TestGetShareLogIDPutsTheByteTwoBeforeTheShareRootID(t *testing.T) {
+func TestGetShareLogIDIsTheByteTwoAndTheShareRootID(t *testing.T) {
 	t.Parallel()
 	root := bytes.Repeat([]byte{0x5c}, 16)
 	want := append([]byte{0x02}, root...)

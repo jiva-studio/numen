@@ -20,7 +20,8 @@ const (
 	previousKeysSize = sealNonceSize + plainSize + 16
 )
 
-// Revoke is the entry that removes a device and moves the account to the next epoch of keys.
+// Revoke is the entry that removes a device and moves the account to the next epoch of keys. The revoke of a device records in
+// Boundaries the head of each log that held an entry of the device when it was signed; a rotation records none.
 type Revoke struct {
 	Device             ed25519.PublicKey
 	Epoch              uint32
@@ -28,8 +29,7 @@ type Revoke struct {
 	WrappedForRecovery WrappedAccountKeys
 	PreviousKeys       []byte
 	Wrapped            []DeviceWrap
-	// Boundaries is set on the revoke of a device only: the head of each log that holds an entry of Device when the revoke was signed.
-	Boundaries []LogPosition
+	Boundaries         []LogPosition
 }
 
 // DeviceWrap holds the keys of an epoch wrapped for one device.
