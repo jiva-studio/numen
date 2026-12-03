@@ -38,8 +38,13 @@ Two things are not settings and are not in here: which files count as notes, and
 | | | |
 | --- | --- | --- |
 | `profile` | text | how much of the hardware indexing and models may use. One of `eco`, `low`, `balanced`, `high`, `maximum`. |
-| `provider` | text | auto keeps the default of each engine. A model-specific provider or NUMEN_ONNX_PROVIDER takes precedence. An open session keeps its provider until it closes. One of `auto`, `cpu`, `coreml`, `cuda`, `directml`, `rocm`. |
 | `disableDmabufRenderer` | yes or no | on Linux the webview can pass finished frames to the screen through GPU buffers (DMABUF, the fastest way) or through ordinary memory. With this on, ordinary memory is used, which avoids drawing faults some graphics drivers and webview versions show, such as flicker, stale frames and vanishing elements, at the cost of a little more processor time on large repaints. Applies after a restart; has effect on Linux only. |
+
+### `app.compute`
+
+| | | |
+| --- | --- | --- |
+| `device` | text | hardware used for local computation. auto keeps the default of each feature. An open session keeps its hardware until it closes. One of `auto`, `cpu`, `coreml`, `cuda`, `directml`, `rocm`. |
 
 ### `app.editor`
 

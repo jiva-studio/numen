@@ -8,9 +8,13 @@ import (
 
 // Performance is the settings section for workload and resource profile.
 type Performance struct {
-	Provider              string `json:"provider"`
 	Profile               string `json:"profile"`
 	DisableDmabufRenderer bool   `json:"disableDmabufRenderer"`
+}
+
+// Compute is the settings section for the hardware that local computation uses.
+type Compute struct {
+	Device string `json:"device"`
 }
 
 // ReadDisableDmabufRenderer reads performance.disableDmabufRenderer from the settings file at path without

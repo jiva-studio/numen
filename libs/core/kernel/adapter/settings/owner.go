@@ -101,8 +101,8 @@ func (f *File) resetApp(declared manifest.Setting) {
 		f.Titles = DefaultTitles()
 	case keyProfile:
 		f.Performance.Profile = getAppString(keyProfile)
-	case keyProvider:
-		f.Performance.Provider = getAppString(keyProvider)
+	case keyDevice:
+		f.Compute.Device = getAppString(keyDevice)
 	default:
 		f.Editor.reset(declared.Key)
 		f.Search.reset(declared.Key)
