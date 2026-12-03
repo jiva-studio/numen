@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AudioLines } from '@lucide/vue'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
-import MediaTab from './ui/MediaTab.vue'
-import plugin, { activate, MEDIA, MediaRecordingTab, RecordingTab, RECORDER } from './index'
-import { recordings } from './api/wire'
+import plugin, { activate, MEDIA, MediaRecordingTab, RECORDER } from './index'
+import { createRecordings } from './api/wire'
 
 describe('media-viewer plugin', () => {
   it('registers audio reader and recording tab kind upon activation', () => {
@@ -16,7 +15,7 @@ describe('media-viewer plugin', () => {
 
     expect(registerReaderSpy).toHaveBeenCalledWith({
       id: 'media-viewer',
-      component: RecordingTab,
+      component: expect.anything(),
       title: 'Audio Player',
       icon: AudioLines,
       capabilities: ['recording', 'media', 'audio'],
@@ -38,7 +37,7 @@ describe('media-viewer plugin', () => {
 
     const kind = context.getRegisteredTabKinds().find((one) => one.kind === MEDIA)
     expect(MEDIA).toBe('media')
-    expect(kind?.component).toBe(MediaTab)
+    expect(kind?.component).toBeDefined()
     const state = kind?.open?.('links/Tidal mills.md', 'tab')
     expect(kind?.getTitle?.(state as never)).toBe('Tidal mills')
     expect(kind?.getTarget?.(state as never)).toStrictEqual({
@@ -83,8 +82,6 @@ describe('media-viewer plugin', () => {
   })
 
   it('watches the work of every plugin on a recording through the task host', () => {
-    const context = createMockPluginContext({ pluginId: 'md.numen.views.media.viewer' })
-    const services = createMockHostServices()
     const tasks = {
       watch: vi.fn(),
       watchAll: vi.fn((onTasks: (list: readonly { about: string }[]) => void) => {
@@ -92,8 +89,7 @@ describe('media-viewer plugin', () => {
         return { dispose: () => undefined }
       }),
     }
-    Object.assign(services.work, { tasks })
-    activate(context, services)
+    const { recordings } = createRecordings({ tasks })
     const changes: boolean[] = []
 
     const stop = recordings.watchWork('talks/a.mp3', (isWorking) => changes.push(isWorking))

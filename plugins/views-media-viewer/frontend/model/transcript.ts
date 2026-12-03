@@ -11,7 +11,6 @@ import { useTranscriptLines } from './lines'
 import { usePlayback } from './playback'
 import { createMediaTypeProbe, player, type MediaTypeProbe } from './player'
 import type { Player } from './mediaPlayer'
-import { recordings as servedRecordings } from '../api/wire'
 import type { Recordings, TextRange, Cue } from '../types'
 import { WORDS } from '../words'
 
@@ -42,11 +41,10 @@ function createRequestGuard() {
 }
 
 export function useTranscript(
-  recordingsParam: Recordings | undefined,
+  recordings: Recordings,
   path: string,
   how: TranscriptOptions = {},
 ) {
-  const recordings = recordingsParam ?? servedRecordings
   const audioPlayer = how.audioPlayer ?? player
   const idleMs = how.idleMs ?? WRITE_IDLE_MS
   const plays = how.plays ?? createMediaTypeProbe()
