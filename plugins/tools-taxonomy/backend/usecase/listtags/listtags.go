@@ -32,7 +32,6 @@ type UseCase struct {
 	recents Recents
 }
 
-// New returns the use case over the tags reader gives and the recent tags recents gives.
 func New(reader Reader, recents Recents) *UseCase {
 	return &UseCase{reader: reader, recents: recents}
 }
