@@ -339,6 +339,9 @@ func TestWatchChanges_SpreadsTheWaitOfManyDevicesOverTheRetryWait(t *testing.T) 
 
 func (w *world) expectNoReopen(t *testing.T) {
 	t.Helper()
+	started := w.b.Clock.Now()
+	// The real server signs challenges by the clock of the machine; a sign-in 40 minutes ahead of it is refused.
+	defer w.b.Clock.Set(started)
 	for range 20 {
 		w.b.Clock.Advance(longestRetryWait)
 		time.Sleep(5 * time.Millisecond)
