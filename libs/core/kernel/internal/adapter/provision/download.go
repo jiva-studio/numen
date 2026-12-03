@@ -124,14 +124,10 @@ func (t transfer) append(ctx context.Context, part string) (err error) {
 	if total >= 0 {
 		total += offset
 	}
-	limit := t.maxBytes
-	if limit <= 0 {
-		limit = defaultMaxBytes
+	body, err := t.limitBody(answer.Body, offset, total)
+	if err != nil {
+		return err
 	}
-	if total > limit {
-		return fmt.Errorf("fetching %s: %w of %d bytes", t.address, ErrTooLarge, limit)
-	}
-	body := &limitReader{body: answer.Body, left: limit - offset, limit: limit}
 	byteCount, err := t.store(part, body, hasher, offset, total)
 	if err != nil {
 		return fmt.Errorf("fetching %s: %w", t.address, err)

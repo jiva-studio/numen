@@ -76,3 +76,14 @@ func (r *limitReader) Read(p []byte) (int, error) {
 	r.left -= int64(n)
 	return n, err
 }
+
+func (t transfer) limitBody(body io.Reader, offset, total int64) (io.Reader, error) {
+	limit := t.maxBytes
+	if limit <= 0 {
+		limit = defaultMaxBytes
+	}
+	if total > limit {
+		return nil, fmt.Errorf("fetching %s: %w of %d bytes", t.address, ErrTooLarge, limit)
+	}
+	return &limitReader{body: body, left: limit - offset, limit: limit}, nil
+}
