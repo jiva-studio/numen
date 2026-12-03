@@ -1,4 +1,4 @@
-package Package
+package reranking
 
 import (
 	"encoding/json"

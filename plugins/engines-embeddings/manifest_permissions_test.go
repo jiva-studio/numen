@@ -1,4 +1,4 @@
-package Package
+package embeddings
 
 import (
 	"encoding/json"
