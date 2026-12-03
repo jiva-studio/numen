@@ -229,23 +229,47 @@ function getComments(file, text) {
   return [];
 }
 
-/** The string literals of a script that sit in a configuration array of file names: `ignores` and `files`. */
+/**
+ * The string literals that sit in a configuration entry of file names (`ignores` and `files`), whether the entry holds
+ * them, names a constant that holds them, or spreads one. A constant is followed to the literals of its value.
+ */
 function findFileEntriesInConfig(file, text) {
   const ts = require("typescript");
   const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const found = [];
-  const visit = (node) => {
-    if (ts.isPropertyAssignment(node) && ts.isArrayLiteralExpression(node.initializer) && ["ignores", "files"].includes(node.name.getText(sourceFile))) {
-      for (const element of node.initializer.elements) {
-        if (ts.isStringLiteralLike(element) && SOURCE_FILE_NAME.test(path.posix.basename(element.text))) {
-          found.push({ file, line: sourceFile.getLineAndCharacterOfPosition(element.getStart(sourceFile)).line + 1, symbol: `file entry ${JSON.stringify(element.text)}` });
-        }
+  const bindings = new Map();
+  const bind = (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && ts.getCombinedNodeFlags(node) & ts.NodeFlags.Const) {
+      bindings.set(node.name.text, node.initializer);
+    }
+    ts.forEachChild(node, bind);
+  };
+  bind(sourceFile);
+  const found = new Map();
+  const collect = (node, followed) => {
+    if (ts.isStringLiteralLike(node)) {
+      if (SOURCE_FILE_NAME.test(path.posix.basename(node.text)) && !found.has(node.pos)) {
+        found.set(node.pos, { file, line: sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1, symbol: `file entry ${JSON.stringify(node.text)}` });
       }
+    } else if (ts.isIdentifier(node)) {
+      const value = bindings.get(node.text);
+      if (value && !followed.has(node.text)) collect(value, new Set(followed).add(node.text));
+    } else if (ts.isArrayLiteralExpression(node)) {
+      node.elements.forEach((element) => collect(element, followed));
+    } else if (ts.isSpreadElement(node) || ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)) {
+      collect(node.expression, followed);
+    } else if (ts.isConditionalExpression(node)) {
+      collect(node.whenTrue, followed);
+      collect(node.whenFalse, followed);
+    }
+  };
+  const visit = (node) => {
+    if ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) && ["ignores", "files"].includes(node.name.getText(sourceFile))) {
+      collect(ts.isPropertyAssignment(node) ? node.initializer : node.name, new Set());
     }
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
-  return found;
+  return [...found.values()].sort((a, b) => a.line - b.line);
 }
 
 /**

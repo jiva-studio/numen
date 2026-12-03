@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Linter } from "eslint";
-import { createClockSelectors, createPureSegmentConfig } from "./base-eslint.mjs";
+import { createClockSelectors, createDeterminismSelectors, createPureSegmentConfig } from "./base-eslint.mjs";
 
 /** Lines of the clock violations that the selectors report in the source. */
 function findClockLines(source, clockFunction, monotonicFunction) {
@@ -71,5 +71,27 @@ describe("the pure segment config", () => {
   it("applies to nothing outside lib/ and domain/ and to no test", () => {
     assert.deepEqual(findPureLines("setTimeout(run, 1)", "src/features/tree/model/debounce.ts"), []);
     assert.deepEqual(findPureLines("setTimeout(run, 1)", "src/shared/lib/wait.test.ts"), []);
+  });
+});
+
+describe("the measuring selector", () => {
+  const config = [{ rules: { "no-restricted-syntax": ["error", ...createDeterminismSelectors({ measureFunction: "getRect" })] } }];
+
+  /** Lines of the measuring violations that the selector reports in the source. */
+  function findMeasureLines(source) {
+    return new Linter().verify(source, config).map((message) => message.line);
+  }
+
+  it("passes the declaration of the sanctioned measuring function", () => {
+    assert.deepEqual(findMeasureLines("export function getRect(el) { return el.getBoundingClientRect() }"), []);
+  });
+
+  it("fails a measurement outside it, in an arrow or another function", () => {
+    const source = [
+      "export function getRect(el) { return el.getBoundingClientRect() }",
+      "const other = (el) => el.getBoundingClientRect()",
+      "function measure(el) { return el.getBoundingClientRect() }",
+    ].join("\n");
+    assert.deepEqual(findMeasureLines(source), [2, 3]);
   });
 });
