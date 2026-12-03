@@ -16,7 +16,7 @@ import (
 // Search lends the search index and the search floors of the vaults to the plugins. It implements the
 // capabilities of hostendpoint.SearchAccess.
 type Search struct {
-	*search.PluginSearch
+	search.PluginSearch
 	TextSearch *search.SearchText
 }
 

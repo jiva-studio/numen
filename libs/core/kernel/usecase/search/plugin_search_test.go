@@ -135,12 +135,14 @@ func (m pluginFloors) DeleteFloor(_ context.Context, v domain.Vault, recipe stri
 }
 
 type pluginFixture struct {
-	search   search.PluginSearch
+	deps     search.PluginSearchDeps
 	embedder *stubEmbedder
 	samples  *stubSamples
 	nearest  *stubNearest
 	floors   pluginFloors
 }
+
+func (f *pluginFixture) search() search.PluginSearch { return search.NewPluginSearch(f.deps) }
 
 func newPluginFixture() *pluginFixture {
 	f := &pluginFixture{
@@ -149,7 +151,7 @@ func newPluginFixture() *pluginFixture {
 		nearest:  &stubNearest{best: 0.7},
 		floors:   pluginFloors{},
 	}
-	f.search = search.PluginSearch{
+	f.deps = search.PluginSearchDeps{
 		Source:       f.embedder,
 		EmbedQueries: embedqueries.New(f.embedder).EmbedTexts,
 		Samples:      f.samples,
@@ -166,7 +168,7 @@ func unitQuery(path string) plugin.SimilarityQuery {
 
 func TestSampleSimilaritiesCapsTheChunks(t *testing.T) {
 	f := newPluginFixture()
-	got, err := f.search.SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), []plugin.SimilarityQuery{unitQuery("")})
+	got, err := f.search().SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), []plugin.SimilarityQuery{unitQuery("")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,11 +193,11 @@ func TestSampleSimilaritiesCapsTheChunks(t *testing.T) {
 func TestSampleSimilaritiesIsDeterministic(t *testing.T) {
 	f := newPluginFixture()
 	queries := []plugin.SimilarityQuery{unitQuery("note-3.md"), {Path: "", Vector: []float32{0.5, 0.5, 0.5, 0.5}}}
-	first, err := f.search.SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), queries)
+	first, err := f.search().SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), queries)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := f.search.SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), queries)
+	second, err := f.search().SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), queries)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +209,7 @@ func TestSampleSimilaritiesIsDeterministic(t *testing.T) {
 func TestSampleSimilaritiesExcludesTheNoteOfTheQuery(t *testing.T) {
 	f := newPluginFixture()
 	f.samples.vectors = 10
-	got, err := f.search.SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), []plugin.SimilarityQuery{
+	got, err := f.search().SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), []plugin.SimilarityQuery{
 		unitQuery("note-4.md"), unitQuery("missing.md"), unitQuery(""),
 	})
 	if err != nil {
@@ -223,7 +225,7 @@ func TestSampleSimilaritiesExcludesTheNoteOfTheQuery(t *testing.T) {
 
 func TestSampleSimilaritiesReturnsAnEmptyRowWithoutAVector(t *testing.T) {
 	f := newPluginFixture()
-	got, err := f.search.SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), []plugin.SimilarityQuery{{Path: "a.md"}})
+	got, err := f.search().SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), []plugin.SimilarityQuery{{Path: "a.md"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +236,7 @@ func TestSampleSimilaritiesReturnsAnEmptyRowWithoutAVector(t *testing.T) {
 
 func TestSampleSimilaritiesRejectsAQueryOfAnotherWidth(t *testing.T) {
 	f := newPluginFixture()
-	_, err := f.search.SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), []plugin.SimilarityQuery{
+	_, err := f.search().SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), []plugin.SimilarityQuery{
 		{Vector: []float32{1, 0, 0}},
 	})
 	if !errors.Is(err, plugin.ErrInvalidQuery) {
@@ -245,7 +247,7 @@ func TestSampleSimilaritiesRejectsAQueryOfAnotherWidth(t *testing.T) {
 func TestSampleSimilaritiesCapsTheQueries(t *testing.T) {
 	f := newPluginFixture()
 	queries := make([]plugin.SimilarityQuery, plugin.MaxSampledQueries+1)
-	_, err := f.search.SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), queries)
+	_, err := f.search().SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), queries)
 	if !errors.Is(err, plugin.ErrLimitExceeded) {
 		t.Errorf("got %v, want ErrLimitExceeded", err)
 	}
@@ -259,16 +261,16 @@ func TestACallWithARecipeOfAnotherModelIsRefused(t *testing.T) {
 	other := "another|recipe"
 	ctx := t.Context()
 
-	if _, err := f.search.SampleSimilarities(ctx, getPluginVault(), other, nil); !errors.Is(err, plugin.ErrRecipeMismatch) {
+	if _, err := f.search().SampleSimilarities(ctx, getPluginVault(), other, nil); !errors.Is(err, plugin.ErrRecipeMismatch) {
 		t.Errorf("sampling under another recipe gave %v", err)
 	}
-	if _, err := f.search.GetBestSimilarity(ctx, getPluginVault(), other, []float32{1}); !errors.Is(err, plugin.ErrRecipeMismatch) {
+	if _, err := f.search().GetBestSimilarity(ctx, getPluginVault(), other, []float32{1}); !errors.Is(err, plugin.ErrRecipeMismatch) {
 		t.Errorf("a best similarity under another recipe gave %v", err)
 	}
-	if _, err := f.search.GetSearchFloor(ctx, getPluginVault(), other); !errors.Is(err, plugin.ErrRecipeMismatch) {
+	if _, err := f.search().GetSearchFloor(ctx, getPluginVault(), other); !errors.Is(err, plugin.ErrRecipeMismatch) {
 		t.Errorf("a floor read under another recipe gave %v", err)
 	}
-	if err := f.search.SetSearchFloor(ctx, getPluginVault(), other, 0.5); !errors.Is(err, plugin.ErrRecipeMismatch) {
+	if err := f.search().SetSearchFloor(ctx, getPluginVault(), other, 0.5); !errors.Is(err, plugin.ErrRecipeMismatch) {
 		t.Errorf("a floor set under another recipe gave %v", err)
 	}
 	if len(f.floors) != 0 || len(f.nearest.recipes) != 0 || f.samples.vectorRecipe != "" {
@@ -278,19 +280,19 @@ func TestACallWithARecipeOfAnotherModelIsRefused(t *testing.T) {
 
 func TestACallThatNeedsAModelIsRefusedWhereThereIsNone(t *testing.T) {
 	f := newPluginFixture()
-	f.search.Source = nil
+	f.deps.Source = nil
 	ctx := t.Context()
 
-	if _, err := f.search.GetEmbeddingState(ctx, getPluginVault()); !errors.Is(err, plugin.ErrNoSearchSource) {
+	if _, err := f.search().GetEmbeddingState(ctx, getPluginVault()); !errors.Is(err, plugin.ErrNoSearchSource) {
 		t.Errorf("state gave %v", err)
 	}
-	if _, err := f.search.EmbedTexts(ctx, []string{"a"}); !errors.Is(err, plugin.ErrNoSearchSource) {
+	if _, err := f.search().EmbedTexts(ctx, []string{"a"}); !errors.Is(err, plugin.ErrNoSearchSource) {
 		t.Errorf("embedding gave %v", err)
 	}
-	if _, err := f.search.SampleSimilarities(ctx, getPluginVault(), "r", nil); !errors.Is(err, plugin.ErrNoSearchSource) {
+	if _, err := f.search().SampleSimilarities(ctx, getPluginVault(), "r", nil); !errors.Is(err, plugin.ErrNoSearchSource) {
 		t.Errorf("sampling gave %v", err)
 	}
-	if err := f.search.SetSearchFloor(ctx, getPluginVault(), "r", 0.5); !errors.Is(err, plugin.ErrNoSearchSource) {
+	if err := f.search().SetSearchFloor(ctx, getPluginVault(), "r", 0.5); !errors.Is(err, plugin.ErrNoSearchSource) {
 		t.Errorf("setting a floor gave %v", err)
 	}
 }
@@ -299,14 +301,14 @@ func TestAFloorOutsideTheRangeIsRefusedAndStoresNothing(t *testing.T) {
 	f := newPluginFixture()
 	recipe := getSourceModel().Recipe()
 	for _, floor := range []float64{-0.01, 1.0001, 7} {
-		if err := f.search.SetSearchFloor(t.Context(), getPluginVault(), recipe, floor); !errors.Is(err, plugin.ErrInvalidFloor) {
+		if err := f.search().SetSearchFloor(t.Context(), getPluginVault(), recipe, floor); !errors.Is(err, plugin.ErrInvalidFloor) {
 			t.Errorf("floor %v gave %v, want ErrInvalidFloor", floor, err)
 		}
 	}
 	if len(f.floors) != 0 {
 		t.Errorf("a refused floor was stored: %v", f.floors)
 	}
-	if err := f.search.SetSearchFloor(t.Context(), getPluginVault(), recipe, 1); err != nil {
+	if err := f.search().SetSearchFloor(t.Context(), getPluginVault(), recipe, 1); err != nil {
 		t.Errorf("a floor of one gave %v", err)
 	}
 }
@@ -316,11 +318,11 @@ func TestSettingTheStoredFloorAgainChangesNothingAndZeroRemovesIt(t *testing.T) 
 	recipe := getSourceModel().Recipe()
 	ctx := t.Context()
 	for range 3 {
-		if err := f.search.SetSearchFloor(ctx, getPluginVault(), recipe, 0.55); err != nil {
+		if err := f.search().SetSearchFloor(ctx, getPluginVault(), recipe, 0.55); err != nil {
 			t.Fatal(err)
 		}
 	}
-	got, err := f.search.GetSearchFloor(ctx, getPluginVault(), recipe)
+	got, err := f.search().GetSearchFloor(ctx, getPluginVault(), recipe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,10 +333,10 @@ func TestSettingTheStoredFloorAgainChangesNothingAndZeroRemovesIt(t *testing.T) 
 		t.Errorf("%d floors are stored after three identical sets, want one", len(f.floors))
 	}
 
-	if err := f.search.SetSearchFloor(ctx, getPluginVault(), recipe, 0); err != nil {
+	if err := f.search().SetSearchFloor(ctx, getPluginVault(), recipe, 0); err != nil {
 		t.Fatal(err)
 	}
-	got, err = f.search.GetSearchFloor(ctx, getPluginVault(), recipe)
+	got, err = f.search().GetSearchFloor(ctx, getPluginVault(), recipe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,7 +344,7 @@ func TestSettingTheStoredFloorAgainChangesNothingAndZeroRemovesIt(t *testing.T) 
 		t.Errorf("after removing the stored floor: %+v, want the hint", got)
 	}
 	f.embedder.hint = 0
-	got, err = f.search.GetSearchFloor(ctx, getPluginVault(), recipe)
+	got, err = f.search().GetSearchFloor(ctx, getPluginVault(), recipe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -355,8 +357,8 @@ func TestTheEmbeddingStateIsReadFromTheIndexAtEachCall(t *testing.T) {
 	f := newPluginFixture()
 	ctx := t.Context()
 
-	f.search.Progress = stubProgress{total: 10, embedded: 4}
-	state, err := f.search.GetEmbeddingState(ctx, getPluginVault())
+	f.deps.Progress = stubProgress{total: 10, embedded: 4}
+	state, err := f.search().GetEmbeddingState(ctx, getPluginVault())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,9 +367,9 @@ func TestTheEmbeddingStateIsReadFromTheIndexAtEachCall(t *testing.T) {
 		t.Errorf("state while embedding: %+v", state)
 	}
 
-	f.search.Progress = stubProgress{total: 10, embedded: 10}
+	f.deps.Progress = stubProgress{total: 10, embedded: 10}
 	for range 2 {
-		state, err = f.search.GetEmbeddingState(ctx, getPluginVault())
+		state, err = f.search().GetEmbeddingState(ctx, getPluginVault())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -376,14 +378,14 @@ func TestTheEmbeddingStateIsReadFromTheIndexAtEachCall(t *testing.T) {
 		}
 	}
 
-	f.search.Progress = stubProgress{}
-	if state, err = f.search.GetEmbeddingState(ctx, getPluginVault()); err != nil || state.IsReady() {
+	f.deps.Progress = stubProgress{}
+	if state, err = f.search().GetEmbeddingState(ctx, getPluginVault()); err != nil || state.IsReady() {
 		t.Errorf("an empty vault is ready: %+v (%v)", state, err)
 	}
 
 	progressErr := errors.New("index closed")
-	f.search.Progress = stubProgress{err: progressErr}
-	if _, err = f.search.GetEmbeddingState(ctx, getPluginVault()); !errors.Is(err, progressErr) {
+	f.deps.Progress = stubProgress{err: progressErr}
+	if _, err = f.search().GetEmbeddingState(ctx, getPluginVault()); !errors.Is(err, progressErr) {
 		t.Errorf("a progress that cannot be read gave %v", err)
 	}
 }
@@ -392,27 +394,27 @@ func TestTextsAreEmbeddedWithinTheLimits(t *testing.T) {
 	f := newPluginFixture()
 	ctx := t.Context()
 
-	got, err := f.search.EmbedTexts(ctx, []string{"a", "abc"})
+	got, err := f.search().EmbedTexts(ctx, []string{"a", "abc"})
 	if err != nil || got.Recipe != getSourceModel().Recipe() || len(got.Vectors) != 2 || got.Vectors[1][0] != 3 {
 		t.Fatalf("embedded %+v (%v)", got, err)
 	}
-	empty, err := f.search.EmbedTexts(ctx, nil)
+	empty, err := f.search().EmbedTexts(ctx, nil)
 	if err != nil || len(empty.Vectors) != 0 || empty.Recipe != getSourceModel().Recipe() {
 		t.Errorf("no texts gave %+v (%v)", empty, err)
 	}
 
 	many := make([]string, plugin.MaxEmbeddedTexts+1)
-	if _, err := f.search.EmbedTexts(ctx, many); !errors.Is(err, plugin.ErrLimitExceeded) {
+	if _, err := f.search().EmbedTexts(ctx, many); !errors.Is(err, plugin.ErrLimitExceeded) {
 		t.Errorf("%d texts gave %v", len(many), err)
 	}
-	if _, err := f.search.EmbedTexts(ctx, []string{strings.Repeat("x", plugin.MaxEmbeddedBytes+1)}); !errors.Is(err, plugin.ErrLimitExceeded) {
+	if _, err := f.search().EmbedTexts(ctx, []string{strings.Repeat("x", plugin.MaxEmbeddedBytes+1)}); !errors.Is(err, plugin.ErrLimitExceeded) {
 		t.Errorf("a long text gave %v", err)
 	}
 	atLimit := make([]string, plugin.MaxEmbeddedTexts)
 	for i := range atLimit {
 		atLimit[i] = strings.Repeat("x", plugin.MaxEmbeddedBytes)
 	}
-	if _, err := f.search.EmbedTexts(ctx, atLimit); err != nil {
+	if _, err := f.search().EmbedTexts(ctx, atLimit); err != nil {
 		t.Errorf("texts at the limit gave %v", err)
 	}
 }
@@ -422,20 +424,20 @@ func TestAnEmbeddingThatFailsOrChangesTheModelIsRefused(t *testing.T) {
 
 	f := newPluginFixture()
 	f.embedder.err = errors.New("the plugin is not running")
-	if _, err := f.search.EmbedTexts(ctx, []string{"a"}); !errors.Is(err, plugin.ErrEmbeddingFailed) {
+	if _, err := f.search().EmbedTexts(ctx, []string{"a"}); !errors.Is(err, plugin.ErrEmbeddingFailed) {
 		t.Errorf("a failed embedding gave %v", err)
 	}
 
 	f = newPluginFixture()
 	f.embedder.short = true
-	if _, err := f.search.EmbedTexts(ctx, []string{"a", "b"}); !errors.Is(err, plugin.ErrEmbeddingFailed) {
+	if _, err := f.search().EmbedTexts(ctx, []string{"a", "b"}); !errors.Is(err, plugin.ErrEmbeddingFailed) {
 		t.Errorf("a short answer gave %v", err)
 	}
 
 	f = newPluginFixture()
 	changed := searchsource.Description{Name: "other-model", Width: 4, SourceRecipe: "other"}
 	f.embedder.switchTo = &changed
-	if _, err := f.search.EmbedTexts(ctx, []string{"a"}); !errors.Is(err, plugin.ErrRecipeMismatch) {
+	if _, err := f.search().EmbedTexts(ctx, []string{"a"}); !errors.Is(err, plugin.ErrRecipeMismatch) {
 		t.Errorf("a model that changed during the call gave %v", err)
 	}
 
@@ -443,14 +445,14 @@ func TestAnEmbeddingThatFailsOrChangesTheModelIsRefused(t *testing.T) {
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
 	f.embedder.err = context.Canceled
-	if _, err := f.search.EmbedTexts(canceled, []string{"a"}); !errors.Is(err, context.Canceled) {
+	if _, err := f.search().EmbedTexts(canceled, []string{"a"}); !errors.Is(err, context.Canceled) {
 		t.Errorf("a canceled call gave %v, want the cancellation", err)
 	}
 }
 
 func TestTheBestSimilarityIsReadForTheModelRecipe(t *testing.T) {
 	f := newPluginFixture()
-	got, err := f.search.GetBestSimilarity(t.Context(), getPluginVault(), getSourceModel().Recipe(), []float32{1, 0, 0, 0})
+	got, err := f.search().GetBestSimilarity(t.Context(), getPluginVault(), getSourceModel().Recipe(), []float32{1, 0, 0, 0})
 	if err != nil || got != 0.7 {
 		t.Errorf("got %v (%v)", got, err)
 	}
@@ -461,7 +463,7 @@ func TestTheBestSimilarityIsReadForTheModelRecipe(t *testing.T) {
 
 func TestEmbedTextsEmbedsTheTextsAsQueries(t *testing.T) {
 	f := newPluginFixture()
-	if _, err := f.search.EmbedTexts(t.Context(), []string{"a", "abc"}); err != nil {
+	if _, err := f.search().EmbedTexts(t.Context(), []string{"a", "abc"}); err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"a", "abc"}; !slices.Equal(f.embedder.queried, want) {
@@ -496,8 +498,8 @@ func TestTheNearestChunksOfAPlaceStopAtTheFloorOfTheQueryElseAtTheFloorOfTheVaul
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newPluginFixture()
-			f.search.Places = search.NewFindNearest(storedPlace{})
-			found, err := f.search.FindNearestChunks(t.Context(), getPluginVault(), sourcedomain.NearestQuery{
+			f.deps.Places = search.NewFindNearest(storedPlace{})
+			found, err := f.search().FindNearestChunks(t.Context(), getPluginVault(), sourcedomain.NearestQuery{
 				Recipe: getSourceModel().Recipe(), Vector: []float32{1, 0, 0, 0}, Limit: 5, Floor: tc.floor,
 			})
 			if err != nil {
@@ -516,8 +518,8 @@ func TestTheNearestChunksOfAPlaceStopAtTheFloorOfTheQueryElseAtTheFloorOfTheVaul
 
 func TestTheNearestChunksOfAPlaceOfAnotherRecipeAreRefused(t *testing.T) {
 	f := newPluginFixture()
-	f.search.Places = search.NewFindNearest(storedPlace{})
-	_, err := f.search.FindNearestChunks(t.Context(), getPluginVault(), sourcedomain.NearestQuery{Recipe: "other", Vector: []float32{1, 0, 0, 0}, Limit: 5})
+	f.deps.Places = search.NewFindNearest(storedPlace{})
+	_, err := f.search().FindNearestChunks(t.Context(), getPluginVault(), sourcedomain.NearestQuery{Recipe: "other", Vector: []float32{1, 0, 0, 0}, Limit: 5})
 	if !errors.Is(err, plugin.ErrRecipeMismatch) {
 		t.Errorf("err = %v, want ErrRecipeMismatch", err)
 	}

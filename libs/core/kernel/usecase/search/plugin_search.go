@@ -45,11 +45,11 @@ type SearchFloors interface {
 	Set(ctx context.Context, v domain.Vault, recipe string, floor float64) error
 }
 
-// PluginSearch lends the search index and the search floors of the vaults to the plugins, over the index of
-// the installation and the search source that fills it. A call that needs the search source fails with
+// PluginSearchDeps are the index of the installation and the search source that fills it, which PluginSearch lends
+// to the plugins with the search floors of the vaults. A call that needs the search source fails with
 // plugin.ErrNoSearchSource where there is none, and a call that names a recipe other than the one of the source
 // fails with plugin.ErrRecipeMismatch.
-type PluginSearch struct {
+type PluginSearchDeps struct {
 	Source       ModelSource
 	EmbedQueries EmbedTexts
 	Samples      Samples
@@ -60,11 +60,17 @@ type PluginSearch struct {
 	Policy       SearchFloors
 }
 
+// PluginSearch is the search of the plugins over PluginSearchDeps.
+type PluginSearch struct{ d PluginSearchDeps }
+
+// NewPluginSearch returns the search of the plugins over the deps.
+func NewPluginSearch(d PluginSearchDeps) PluginSearch { return PluginSearch{d: d} }
+
 func (s PluginSearch) describe() (searchsource.Description, error) {
-	if s.Source == nil {
+	if s.d.Source == nil {
 		return searchsource.Description{}, plugin.ErrNoSearchSource
 	}
-	described := s.Source.Describe()
+	described := s.d.Source.Describe()
 	if !described.IsDescribed() {
 		return searchsource.Description{}, plugin.ErrNoSearchSource
 	}
@@ -96,7 +102,7 @@ func (s PluginSearch) GetEmbeddingState(ctx context.Context, v domain.Vault) (pl
 	if err != nil {
 		return plugin.EmbeddingState{}, err
 	}
-	return s.Policy.GetEmbeddingState(ctx, v, s.Progress, described)
+	return s.d.Policy.GetEmbeddingState(ctx, v, s.d.Progress, described)
 }
 
 // GetIndexStats reads what the index holds for the vault and the space it takes, with the search source in use.
@@ -105,16 +111,16 @@ func (s PluginSearch) GetIndexStats(ctx context.Context, v domain.Vault) (plugin
 	if err != nil {
 		return plugin.IndexStats{}, err
 	}
-	return s.Stats.Execute(ctx, v, described)
+	return s.d.Stats.Execute(ctx, v, described)
 }
 
 // EmbedTexts embeds the texts as queries of the search source in use. More than MaxEmbeddedTexts texts, or
 // a text longer than MaxEmbeddedBytes, returns ErrLimitExceeded.
 func (s PluginSearch) EmbedTexts(ctx context.Context, texts []string) (plugin.EmbeddedTexts, error) {
-	if _, err := s.describe(); err != nil || s.EmbedQueries == nil {
+	if _, err := s.describe(); err != nil || s.d.EmbedQueries == nil {
 		return plugin.EmbeddedTexts{}, plugin.ErrNoSearchSource
 	}
-	return s.EmbedQueries(ctx, s.Source.Describe, texts)
+	return s.d.EmbedQueries(ctx, s.d.Source.Describe, texts)
 }
 
 // SampleSimilarities compares each query with the sampled small chunks of the vault. At most
@@ -124,7 +130,7 @@ func (s PluginSearch) SampleSimilarities(ctx context.Context, v domain.Vault, re
 	if err := s.checkRecipe(recipe); err != nil {
 		return plugin.SimilaritySample{}, err
 	}
-	return SampleSimilarities(ctx, s.Samples, v, recipe, queries)
+	return SampleSimilarities(ctx, s.d.Samples, v, recipe, queries)
 }
 
 // GetBestSimilarity is the similarity of the chunk of the vault nearest the query.
@@ -132,7 +138,7 @@ func (s PluginSearch) GetBestSimilarity(ctx context.Context, v domain.Vault, rec
 	if err := s.checkRecipe(recipe); err != nil {
 		return 0, err
 	}
-	return s.Nearest.Execute(ctx, v.ID, recipe, query)
+	return s.d.Nearest.Execute(ctx, v.ID, recipe, query)
 }
 
 // FindNearestChunks returns the small chunks of the vault nearest the vector under the recipe of the place,
@@ -146,9 +152,9 @@ func (s PluginSearch) FindNearestChunks(ctx context.Context, v domain.Vault, q s
 		return nil, nil
 	}
 	if q.Floor <= 0 {
-		q.Floor = s.Policy.GetFloor(ctx, v, q.Recipe)
+		q.Floor = s.d.Policy.GetFloor(ctx, v, q.Recipe)
 	}
-	return s.Places.Execute(ctx, v.ID, q)
+	return s.d.Places.Execute(ctx, v.ID, q)
 }
 
 // GetSearchFloor is the floor a search applies to the vault under the recipe.
@@ -156,7 +162,7 @@ func (s PluginSearch) GetSearchFloor(ctx context.Context, v domain.Vault, recipe
 	if err := s.checkRecipe(recipe); err != nil {
 		return plugin.SearchFloor{}, err
 	}
-	got := s.Policy.Get(ctx, v, recipe)
+	got := s.d.Policy.Get(ctx, v, recipe)
 	return plugin.SearchFloor{
 		Floor: got.Floor, Source: getFloorSource(got.Source),
 		Stored: got.Stored, Hint: got.Hint, Default: got.Default,
@@ -169,7 +175,7 @@ func (s PluginSearch) SetSearchFloor(ctx context.Context, v domain.Vault, recipe
 	if err := s.checkRecipe(recipe); err != nil {
 		return err
 	}
-	if err := s.Policy.Set(ctx, v, recipe, floor); err != nil {
+	if err := s.d.Policy.Set(ctx, v, recipe, floor); err != nil {
 		if errors.Is(err, ErrInvalidFloor) {
 			return fmt.Errorf("%w: %w", plugin.ErrInvalidFloor, err)
 		}
