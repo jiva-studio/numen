@@ -20,7 +20,7 @@ var (
 	// ErrInvalidCatalog means the catalog of the server is not a signed, unbroken log of the devices of the account.
 	ErrInvalidCatalog = vaultlink.ErrInvalidCatalog
 	// ErrUnknownRemoteVault means the account has no synced vault of the id.
-	ErrUnknownRemoteVault = errors.New("the account has no such synced vault")
+	ErrUnknownRemoteVault = vaultlink.ErrUnknownRemoteVault
 	// ErrCopyOfConnectedVault means a vault is a copy of a folder that is connected already.
 	ErrCopyOfConnectedVault = errors.New("a copy of a connected vault")
 	// errAlreadyConnected means the vault is connected.

@@ -179,11 +179,6 @@ type Head struct {
 	Hash string
 }
 
-// Heads lists the verified heads of the live notes of a synced vault of the account.
-type Heads interface {
-	ListHeads(ctx context.Context, remoteID string) ([]Head, error)
-}
-
 // Epochs is the restore epoch of the server.
 type Epochs interface {
 	GetRestoreID(ctx context.Context) ([]byte, error)
