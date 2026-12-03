@@ -39,3 +39,14 @@ func (u *ResolveVaultLinks) Execute(
 	}
 	return nil, fmt.Errorf("%w %q", ErrUnknownVault, vaultID)
 }
+
+// ListResolved resolves each address like Execute and lists them as ResolveLinks.ListResolved does.
+func (u *ResolveVaultLinks) ListResolved(
+	ctx context.Context, vaultID domain.VaultID, from string, targets []string,
+) ([]ResolvedAddress, error) {
+	found, err := u.Execute(ctx, vaultID, from, targets)
+	if err != nil {
+		return nil, err
+	}
+	return listResolvedInOrder(targets, found), nil
+}

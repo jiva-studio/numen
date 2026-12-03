@@ -1,6 +1,9 @@
 package tablinks
 
-import "slices"
+import (
+	"context"
+	"slices"
+)
 
 // expiry is a pending removal of a window and the cancel func of its run.
 // hasAccepted marks a window that accepted a tab while it had no watch.
@@ -71,4 +74,24 @@ func (w *Watch) Close() {
 	s.owners.moveClaimedTabs(w.windowID)
 	s.publishSnapshot()
 	s.expiries.scheduleWindowRemoval(s, w.windowID)
+}
+
+// Next waits for the next event the window receives. It answers false when the context ends, the watch is
+// canceled or the subscription is closed.
+func (w *Watch) Next(ctx context.Context) (Event, bool) {
+	for {
+		select {
+		case <-ctx.Done():
+			return Event{}, false
+		case <-w.Stop:
+			return Event{}, false
+		case event, isOpen := <-w.Events:
+			if !isOpen {
+				return Event{}, false
+			}
+			if event.IsFor(w.windowID) {
+				return event, true
+			}
+		}
+	}
 }

@@ -411,6 +411,17 @@ func TestReadFrontmatter(t *testing.T) {
 		t.Fatalf("unexpected full page: %+v", page)
 	}
 
+	// IsTaken keeps the changes of the page it answers true for, and the cursor moves past the others
+	takenPage, err := uc.Execute(t.Context(), getTestVault(), filechange.Query{
+		Events:  validEvents,
+		Since:   filechange.Cursor{FeedID: "f1", Seq: 3},
+		Limit:   2,
+		IsTaken: func(one filechange.Change) bool { return one.Path != "a.md" },
+	})
+	if err != nil || len(takenPage.Changes) != 1 || takenPage.Changes[0].Path != "b.md" || !takenPage.HasMore || takenPage.Next.Seq != 5 {
+		t.Fatalf("unexpected takenPage: %+v, %v", takenPage, err)
+	}
+
 	// Error propagation
 	boom := errors.New("boom")
 	if _, err := query.NewReadFrontmatter(fm, stubFeed{headErr: boom}, limits).Execute(t.Context(), getTestVault(), frontmatter.Query{}); !errors.Is(err, boom) {
@@ -577,6 +588,9 @@ func TestLinkAndMetadataQueryUseCases(t *testing.T) {
 	resolve := query.NewResolveLinks(lq)
 	if res, err := resolve.Execute(t.Context(), testVaultID, "a.md", []string{"b"}); err != nil || len(res) != 1 {
 		t.Fatalf("ResolveLinks gave %+v, %v", res, err)
+	}
+	if listed, err := resolve.ListResolved(t.Context(), testVaultID, "a.md", []string{"x", "b", "b"}); err != nil || len(listed) != 1 || listed[0].Address != "b" {
+		t.Fatalf("ListResolved gave %+v, %v, want b once and x omitted", listed, err)
 	}
 	rvl := query.NewResolveVaultLinks(stubVaultLookup{vaults: []domain.Vault{getTestVault()}}, resolve)
 	if res, err := rvl.Execute(t.Context(), testVaultID, "a.md", []string{"b"}); err != nil || len(res) != 1 {

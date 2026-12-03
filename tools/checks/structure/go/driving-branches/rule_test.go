@@ -42,6 +42,8 @@ func TestBranchScope_ReadsTheDrivingPaths(t *testing.T) {
 var fixtureTree = map[string]string{
 	"domain/vault/vault.go": `package vault
 
+type Span struct{ Start int }
+
 type Vault struct {
 	Name string
 	Open bool
@@ -74,6 +76,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"net/http"
 
 	"fixture/adapter/driven/arrange"
@@ -256,6 +259,52 @@ func (h *Handler) ServeVault(ctx context.Context, v vault.Vault) {
 	}
 }
 
+func (h *Handler) Lease(ctx context.Context) error {
+	if h.arrange.Acquire() {
+		defer h.arrange.Release()
+	}
+	_, err := h.list.Execute(ctx)
+	return err
+}
+
+func (h *Handler) LeaseAndClose(ctx context.Context) error {
+	if h.arrange.Acquire() {
+		defer h.arrange.Release()
+		_ = h.close.Execute(ctx, vault.Vault{})
+	}
+	return nil
+}
+
+func (h *Handler) MapRows(vaults []vault.Vault) []string {
+	out := make([]string, len(vaults))
+	for i, v := range vaults {
+		if v.Open {
+			out[i] = "open"
+			continue
+		}
+		out[i] = v.Name
+	}
+	return out
+}
+
+func (h *Handler) Reroute(w http.ResponseWriter, r *http.Request) {
+	r = r.WithContext(context.WithValue(r.Context(), "key", h.arrange.Current()))
+	if h.arrange.Allows(r.URL.Path) {
+		_ = h.close.Execute(r.Context(), vault.Vault{})
+	}
+}
+
+func narrow(spans []vault.Span) []int32 {
+	var out []int32
+	for _, s := range spans {
+		if s.Start < math.MinInt32 || s.Start > math.MaxInt32 {
+			continue
+		}
+		out = append(out, int32(s.Start))
+	}
+	return out
+}
+
 func (h *Handler) Names(vaults []vault.Vault) []string {
 	var out []string
 	for _, v := range vaults {
@@ -298,6 +347,10 @@ func (Arranger) Place(ctx context.Context, v vault.Vault) error { return nil }
 func (Arranger) Current() vault.Vault { return vault.Vault{} }
 
 func (Arranger) Pointer() *vault.Vault { return nil }
+
+func (Arranger) Acquire() bool { return true }
+
+func (Arranger) Release() {}
 
 func (Arranger) Allows(name string) bool { return name != "" }
 
@@ -436,15 +489,15 @@ func TestBranchRule_RejectsABranchOverDomainDataThatActs(t *testing.T) {
 		"Remember if over v.Open",
 		"Remember range over res.Vaults",
 		"Route switch over res.Vaults[0].Name",
+		"LeaseAndClose if over h.arrange.Acquire()",
 		"ServeVault if over h.arrange.Allows(v.Name)",
 		"Visible if over !h.arrange.Allows(v.Name)",
-		"Visible range over vaults",
 	}
 	if !slices.Equal(getNames(found), want) {
 		t.Errorf("the rule refuses %v, want %v", getNames(found), want)
 	}
-	if functions != 26 {
-		t.Errorf("%d functions read, want 26: the package outside the scope is read or one in it is not", functions)
+	if functions != 31 {
+		t.Errorf("%d functions read, want 31: the package outside the scope is read or one in it is not", functions)
 	}
 }
 
@@ -459,7 +512,7 @@ func TestSequenceRule_RejectsAMethodCallingTwoHeldCollaborators(t *testing.T) {
 	if !slices.Equal(getNames(found), want) {
 		t.Errorf("the rule refuses %v, want %v", getNames(found), want)
 	}
-	if functions != 22 {
-		t.Errorf("%d methods read, want 22", functions)
+	if functions != 26 {
+		t.Errorf("%d methods read, want 26", functions)
 	}
 }

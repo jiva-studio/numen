@@ -122,11 +122,11 @@ func (r *branchReader) listBranches() []Finding {
 			if block, ok := one.Else.(*ast.BlockStmt); ok {
 				body = append(body, block)
 			}
-			if r.isData(one.Cond) && r.isActing(body...) {
+			if r.isData(one.Cond) && !isBracket(one) && (r.isActing(body...) || isDrop(one.Body.List) || isDropElse(one.Else)) {
 				add(one, "if", one.Cond)
 			}
 		case *ast.SwitchStmt:
-			if over := r.getSwitchData(one); over != nil && r.isActing(one.Body) {
+			if over := r.getSwitchData(one); over != nil && (r.isActing(one.Body) || hasDropClause(one)) {
 				add(one, "switch", over)
 			}
 		case *ast.TypeSwitchStmt:
@@ -141,6 +141,34 @@ func (r *branchReader) listBranches() []Finding {
 		return true
 	})
 	return found
+}
+
+// isDrop reports whether the statements are one continue: the row is left out of the result, a decision over it.
+// A continue after the row was written to the result only ends the mapping of it.
+func isDrop(statements []ast.Stmt) bool {
+	if len(statements) != 1 {
+		return false
+	}
+	branch, ok := statements[0].(*ast.BranchStmt)
+	return ok && branch.Tok == token.CONTINUE
+}
+
+func isDropElse(statement ast.Stmt) bool {
+	block, ok := statement.(*ast.BlockStmt)
+	return ok && isDrop(block.List)
+}
+
+func hasDropClause(statement *ast.SwitchStmt) bool {
+	return slices.ContainsFunc(statement.Body.List, func(clause ast.Stmt) bool { return isDrop(clause.(*ast.CaseClause).Body) })
+}
+
+// isBracket reports whether the branch only defers: it holds a resource for the rest of the call, as a lease
+// taken when the collaborator grants it, and decides nothing about data.
+func isBracket(statement *ast.IfStmt) bool {
+	if statement.Else != nil || len(statement.Body.List) == 0 {
+		return false
+	}
+	return !slices.ContainsFunc(statement.Body.List, func(one ast.Stmt) bool { _, ok := one.(*ast.DeferStmt); return !ok })
 }
 
 func (r *branchReader) getSwitchData(statement *ast.SwitchStmt) ast.Expr {
@@ -209,7 +237,7 @@ func (r *branchReader) readTaint() {
 }
 
 func (r *branchReader) markTainted(object types.Object) bool {
-	if object == nil || r.tainted[object] || isErrorType(object.Type()) {
+	if object == nil || r.tainted[object] || isErrorType(object.Type()) || isTransportType(object.Type()) {
 		return false
 	}
 	r.tainted[object] = true
@@ -233,7 +261,7 @@ func (r *branchReader) isData(expr ast.Expr) bool {
 		}
 		switch one := node.(type) {
 		case *ast.BinaryExpr:
-			if r.isAbsenceGuard(one) {
+			if r.isAbsenceGuard(one) || r.isBoundGuard(one) {
 				return false
 			}
 		case *ast.Ident:
@@ -254,7 +282,7 @@ func (r *branchReader) isData(expr ast.Expr) bool {
 	return found
 }
 
-// isActing reports whether the nodes call a collaborator that is no query, start work, drop a row with continue,
+// isActing reports whether the nodes call a collaborator that is no query, start work,
 // or change state that is not a local of the function: a field copied into a result or a local is none of these.
 func (r *branchReader) isActing(nodes ...ast.Node) bool {
 	acting := false
@@ -267,8 +295,6 @@ func (r *branchReader) isActing(nodes ...ast.Node) bool {
 			case *ast.CallExpr:
 				_, isCollaborator := r.getCollaborator(one)
 				acting = isCollaborator && !r.isQuery(one)
-			case *ast.BranchStmt:
-				acting = one.Tok == token.CONTINUE
 			case *ast.GoStmt, *ast.DeferStmt, *ast.SendStmt:
 				acting = true
 			case *ast.AssignStmt:
@@ -324,17 +350,48 @@ func (r *branchReader) isTransport(expr ast.Expr) bool {
 			if object == nil {
 				return false
 			}
-			named := getNamedType(object.Type())
-			if named == nil || named.Obj().Pkg() == nil {
-				return false
-			}
-			path := named.Obj().Pkg().Path()
-			return path == "net/http" || path == "context" ||
-				(strings.HasSuffix(path, "connectrpc.com/connect") && strings.HasSuffix(named.Obj().Name(), "Stream"))
+			return isTransportType(object.Type())
 		default:
 			return false
 		}
 	}
+}
+
+// isTransportType reports whether t is a type of net/http or context, or a stream of connect: a request
+// carries the path and the headers, whatever the handler derives from them.
+func isTransportType(t types.Type) bool {
+	named := getNamedType(t)
+	if named == nil || named.Obj().Pkg() == nil {
+		return false
+	}
+	path := named.Obj().Pkg().Path()
+	return path == "net/http" || path == "context" ||
+		(strings.HasSuffix(path, "connectrpc.com/connect") && strings.HasSuffix(named.Obj().Name(), "Stream"))
+}
+
+// isBoundGuard reports whether the expression only compares values with the bounds of package math: it guards
+// a conversion between sizes of numbers and says nothing of the domain.
+func (r *branchReader) isBoundGuard(expr ast.Expr) bool {
+	binary, ok := ast.Unparen(expr).(*ast.BinaryExpr)
+	if !ok {
+		return false
+	}
+	switch binary.Op {
+	case token.LOR, token.LAND:
+		return r.isBoundGuard(binary.X) && r.isBoundGuard(binary.Y)
+	case token.LSS, token.LEQ, token.GTR, token.GEQ, token.EQL, token.NEQ:
+		return r.isMathConstant(binary.X) || r.isMathConstant(binary.Y)
+	}
+	return false
+}
+
+func (r *branchReader) isMathConstant(expr ast.Expr) bool {
+	selector, ok := ast.Unparen(expr).(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	constant, ok := r.pkg.TypesInfo.Uses[selector.Sel].(*types.Const)
+	return ok && constant.Pkg() != nil && constant.Pkg().Path() == "math"
 }
 
 // isQuery reports whether the call answers a value and no error: a lookup that cannot fail changes nothing the
