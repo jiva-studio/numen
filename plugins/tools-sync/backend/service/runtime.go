@@ -151,7 +151,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: billing, Health: p.getHealth()}),
 		Interval: r.interval.Get, Changed: r.wakes.WatchVaults(), Describe: errorwire.GetText, Report: logging.ReportPassFailure,
 	})
-	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: cloudSide, Host: p.vaults, Links: p.state, Waker: r.hints, Clock: p.clock, Jitter: jitter.NewSystem()})
+	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: cloudSide, SignIns: keep, Host: p.vaults, Links: p.state, Waker: r.hints, Clock: p.clock, Jitter: jitter.NewSystem()})
 	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide}), p.clock)
 	fetching := downloadwire.Deps{
 		Fetch: fetchfile.Deps{

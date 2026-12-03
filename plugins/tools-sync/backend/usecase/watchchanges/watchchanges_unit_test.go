@@ -102,6 +102,10 @@ func (w *stubWatch) getCloseCount() int {
 	return w.closeCnt
 }
 
+type stubSignIns struct{}
+
+func (stubSignIns) WatchSignIn() <-chan struct{} { return make(chan struct{}) }
+
 type stubHints struct {
 	watch func(ctx context.Context) (ports.Watch, error)
 }
@@ -249,9 +253,10 @@ func TestExecute_BackoffDoublesToCapAndResetsAfterOpen(t *testing.T) {
 	}
 
 	u := NewWatchChanges(Deps{
-		Hints:  hints,
-		Clock:  clock,
-		Jitter: stubJitter{},
+		Hints:   hints,
+		SignIns: stubSignIns{},
+		Clock:   clock,
+		Jitter:  stubJitter{},
 	})
 
 	finished := make(chan error, 1)
@@ -330,9 +335,10 @@ func TestExecute_SilenceTimeoutUsesMinHeartbeatAndReopens(t *testing.T) {
 	}
 
 	u := NewWatchChanges(Deps{
-		Hints:  hints,
-		Clock:  clock,
-		Jitter: stubJitter{},
+		Hints:   hints,
+		SignIns: stubSignIns{},
+		Clock:   clock,
+		Jitter:  stubJitter{},
 	})
 
 	finished := make(chan error, 1)
@@ -385,9 +391,10 @@ func TestExecute_JoinsCloseErrorOnCancel(t *testing.T) {
 		},
 	}
 	u := NewWatchChanges(Deps{
-		Hints:  stubHints{watch: func(context.Context) (ports.Watch, error) { return w, nil }},
-		Clock:  createBlockingClock(),
-		Jitter: stubJitter{},
+		Hints:   stubHints{watch: func(context.Context) (ports.Watch, error) { return w, nil }},
+		SignIns: stubSignIns{},
+		Clock:   createBlockingClock(),
+		Jitter:  stubJitter{},
 	})
 
 	finished := make(chan error, 1)
@@ -426,12 +433,13 @@ func TestExecute_ReceivesHeartbeatAndHintEventsAndResetsSilence(t *testing.T) {
 		},
 	}
 	u := NewWatchChanges(Deps{
-		Hints:  stubHints{watch: func(context.Context) (ports.Watch, error) { return w, nil }},
-		Host:   host,
-		Links:  links,
-		Waker:  waker,
-		Clock:  clock,
-		Jitter: stubJitter{},
+		Hints:   stubHints{watch: func(context.Context) (ports.Watch, error) { return w, nil }},
+		SignIns: stubSignIns{},
+		Host:    host,
+		Links:   links,
+		Waker:   waker,
+		Clock:   clock,
+		Jitter:  stubJitter{},
 	})
 
 	finished := make(chan error, 1)
@@ -476,9 +484,10 @@ func TestExecute_AlreadyCanceledBeforeFirstOpenReturnsImmediately(t *testing.T) 
 
 	clock := createAutoClock(nil)
 	u := NewWatchChanges(Deps{
-		Hints:  stubHints{watch: func(context.Context) (ports.Watch, error) { return nil, errors.New("canceled") }},
-		Clock:  clock,
-		Jitter: stubJitter{},
+		Hints:   stubHints{watch: func(context.Context) (ports.Watch, error) { return nil, errors.New("canceled") }},
+		SignIns: stubSignIns{},
+		Clock:   clock,
+		Jitter:  stubJitter{},
 	})
 
 	err := u.Execute(ctx)

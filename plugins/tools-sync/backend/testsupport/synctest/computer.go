@@ -115,6 +115,8 @@ type Computer struct {
 	network        *link
 	healthEndpoint hostcall.Endpoint
 	token          atomic.Value
+	signInMu       sync.Mutex
+	signedIn       chan struct{}
 	downloadsOnce  sync.Once
 	downloads      *download.DownloadFile
 	retries        *pull.Retries
@@ -207,7 +209,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	c := &Computer{
 		Clock: clock, Server: server, Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
 		Cloud: nil, Roots: server.getRoots(), State: nil,
-		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{},
+		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signInMu: sync.Mutex{}, signedIn: make(chan struct{}),
 		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: pull.NewRetries(), subscriptions: nil,
 		Account:        accountadapter.New(client),
 		Sessions:       serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: web, Now: clock.Now}),
@@ -247,7 +249,18 @@ func (c *Computer) SignIn(ctx context.Context) error {
 		return err
 	}
 	c.token.Store(opened.Token)
+	c.signInMu.Lock()
+	defer c.signInMu.Unlock()
+	close(c.signedIn)
+	c.signedIn = make(chan struct{})
 	return nil
+}
+
+// WatchSignIn returns a channel that closes at the next SignIn that succeeds.
+func (c *Computer) WatchSignIn() <-chan struct{} {
+	c.signInMu.Lock()
+	defer c.signInMu.Unlock()
+	return c.signedIn
 }
 
 func (c *Computer) AddVault(t *testing.T, name string) {

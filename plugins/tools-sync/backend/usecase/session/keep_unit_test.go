@@ -224,6 +224,38 @@ func TestKeepRefreshSignInFlowAndTokenState(t *testing.T) {
 	}
 }
 
+func TestKeepClosesTheSignInChannelAtASignInThatSucceedsOnly(t *testing.T) {
+	h := newKeepHarness()
+	refused := h.keep.WatchSignIn()
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		return domain.Session{}, domain.ErrUnauthenticated
+	}
+	if err := h.keep.Refresh(t.Context()); !errors.Is(err, domain.ErrUnauthenticated) {
+		t.Fatalf("Refresh = %v, want the refusal", err)
+	}
+	select {
+	case <-refused:
+		t.Fatal("the channel closed at a refused sign-in")
+	default:
+	}
+
+	h.server.signInFn = nil
+	if err := h.keep.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case <-refused:
+	default:
+		t.Fatal("the channel stayed open after a sign-in that succeeded")
+	}
+	select {
+	case <-h.keep.WatchSignIn():
+		t.Fatal("the channel of the next sign-in is closed already")
+	default:
+	}
+}
+
 func TestKeepOpenErrorPathsPreserveState(t *testing.T) {
 	t.Run("GetPublicIdentity error stops early", func(t *testing.T) {
 		h := newKeepHarness()

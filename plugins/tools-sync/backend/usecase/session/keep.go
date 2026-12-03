@@ -110,11 +110,12 @@ type Keep struct {
 	mu        sync.Mutex
 	token     string
 	isDeleted bool
+	signedIn  chan struct{}
 }
 
 // NewKeep returns the use case over the dependencies.
 func NewKeep(deps Deps) *Keep {
-	return &Keep{deps: deps, reportMu: sync.Mutex{}, raised: "", isClean: false, failures: 0, mu: sync.Mutex{}, token: "", isDeleted: false}
+	return &Keep{deps: deps, reportMu: sync.Mutex{}, raised: "", isClean: false, failures: 0, mu: sync.Mutex{}, token: "", isDeleted: false, signedIn: make(chan struct{})}
 }
 
 // Execute runs until ctx ends and returns its error.
@@ -173,6 +174,13 @@ func (u *Keep) SetDeleted() {
 	u.isDeleted, u.token = true, ""
 }
 
+// WatchSignIn returns a channel that closes at the next sign-in that succeeds.
+func (u *Keep) WatchSignIn() <-chan struct{} {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.signedIn
+}
+
 // GetToken returns the token of the session, empty before the first sign-in.
 func (u *Keep) GetToken() string {
 	u.mu.Lock()
@@ -219,6 +227,8 @@ func (u *Keep) signInOnce(ctx context.Context) (domain.Session, error) {
 	}
 	u.isDeleted = false
 	u.token = current.Token
+	close(u.signedIn)
+	u.signedIn = make(chan struct{})
 	return current, nil
 }
 

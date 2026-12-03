@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -19,12 +20,13 @@ const (
 
 // Deps are the ports WatchChanges needs.
 type Deps struct {
-	Hints  ports.Hints
-	Host   ports.Host
-	Links  ports.Links
-	Waker  ports.Waker
-	Clock  ports.Clock
-	Jitter ports.Jitter
+	Hints   ports.Hints
+	SignIns ports.SignIns
+	Host    ports.Host
+	Links   ports.Links
+	Waker   ports.Waker
+	Clock   ports.Clock
+	Jitter  ports.Jitter
 }
 
 // WatchChanges reads the stream of hints until its context ends.
@@ -35,27 +37,49 @@ type WatchChanges struct {
 // NewWatchChanges returns the use case over deps.
 func NewWatchChanges(deps Deps) *WatchChanges { return &WatchChanges{deps: deps} }
 
-// Execute opens the stream, wakes the vaults it names and opens it again after each end, until ctx ends. It
-// writes nothing and raises no health item: a stream that does not work only costs the speed, and the pass at
-// the interval reports a server that is away.
+// Execute opens the stream, wakes the vaults it names and opens it again after each end, until ctx ends. An open
+// refused because the server needs another version, the device was revoked or it holds no identity is not tried
+// again before the next sign-in that succeeds. It writes nothing and raises no health item: a stream that does not
+// work only costs the speed, the sign-in reports those refusals, and the pass at the interval reports a server that
+// is away.
 func (u *WatchChanges) Execute(ctx context.Context) error {
-	var closeErr error
 	wait := retryWait
 	for {
-		var isOpened bool
-		isOpened, closeErr = u.runOnce(ctx)
-		if isOpened {
-			wait = retryWait
-		}
+		signedIn := u.deps.SignIns.WatchSignIn()
+		openErr, closeErr := u.runOnce(ctx)
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, closeErr)
+		}
+		if isTerminal(openErr) {
+			if err := waitForSignIn(ctx, signedIn); err != nil {
+				return err
+			}
+			wait = retryWait
+			continue
+		}
+		if openErr == nil {
+			wait = retryWait
 		}
 		if err := u.deps.Clock.Wait(ctx, u.pickWait(wait)); err != nil {
 			return err
 		}
-		if !isOpened {
+		if openErr != nil {
 			wait = min(2*wait, longestRetryWait)
 		}
+	}
+}
+
+func isTerminal(err error) bool {
+	_, isRevoked := errors.AsType[session.DeviceRevokedError](err)
+	return isRevoked || errors.Is(err, session.ErrUpdateRequired) || errors.Is(err, session.ErrNoIdentity)
+}
+
+func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {
+	select {
+	case <-signedIn:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 
@@ -63,14 +87,14 @@ func (u *WatchChanges) pickWait(d time.Duration) time.Duration {
 	return d/2 + u.deps.Jitter.Pick(d-d/2)
 }
 
-func (u *WatchChanges) runOnce(ctx context.Context) (isOpened bool, closeErr error) {
+func (u *WatchChanges) runOnce(ctx context.Context) (openErr, closeErr error) {
 	watch, err := u.deps.Hints.Watch(ctx)
 	if err != nil {
-		return false, nil
+		return err, nil
 	}
 	defer func() { closeErr = watch.Close() }()
 	u.read(ctx, watch)
-	return true, nil
+	return nil, nil
 }
 
 type hintResult struct {
