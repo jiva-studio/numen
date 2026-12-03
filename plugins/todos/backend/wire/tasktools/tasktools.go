@@ -8,7 +8,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
-	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
@@ -56,9 +55,9 @@ type Tools struct {
 	today  today.GetToday
 }
 
-// New returns the tools; the clock gives the day the due filters compare with.
-func New(vaults Vaults, clock ports.Clock) *Tools {
-	return &Tools{vaults: vaults, today: today.New(clock)}
+// New returns the tools; getToday gives the day the due filters compare with.
+func New(vaults Vaults, getToday today.GetToday) *Tools {
+	return &Tools{vaults: vaults, today: getToday}
 }
 
 func (t *Tools) getScope(ctx context.Context) (Scope, error) {
