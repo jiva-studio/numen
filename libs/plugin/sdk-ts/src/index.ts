@@ -179,7 +179,6 @@ export type {
   SlotLoadingDeps,
   SlotLoading,
   SlotLoadingEntry,
-  PlexBoardViewProps,
 } from './slots'
 export type { VaultFlagsHost } from './vaultFlags'
 export type {
