@@ -1,6 +1,8 @@
 package syncvault_test
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -190,5 +192,86 @@ func TestRunSync_KeepsTheOtherWarningsAndTheLastSyncTimeOfARefusedPass(t *testin
 	}
 	if !after.LastSyncedAt.Equal(before.LastSyncedAt) {
 		t.Errorf("last sync = %v, want %v of the last pass whose changes were sent", after.LastSyncedAt, before.LastSyncedAt)
+	}
+}
+
+func startRefusedDiskRun(t *testing.T, p *pair) {
+	t.Helper()
+	p.b.GetWrites().Restrict(reasonCode)
+	p.b.WriteNote(target, "Shopping list.md", "milk")
+	startRun(t, p.b, nil)
+	advanceUntil(t, p.b, p.b.Clock.AwaitWait(t), 4, isRefused(p.b))
+}
+
+func writeNoteOfAgeAtNextRound(t *testing.T, c *synctest.Computer, path, text string, age time.Duration) {
+	t.Helper()
+	c.WriteNote(target, path, text)
+	at := c.Clock.Now().Add(interval - age)
+	if err := os.Chtimes(filepath.Join(c.Vaults.With(target).Vault().Path, path), at, at); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readLastSync(t *testing.T, c *synctest.Computer) time.Time {
+	t.Helper()
+	status, err := c.State.ReadStatus(t.Context(), target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return status.LastSyncedAt
+}
+
+func TestRunSync_KeepsTheWritesRefusedItemWhileAnEditIsYoungerThanTenSeconds(t *testing.T) {
+	p := newDiskPair(t)
+	startRefusedDiskRun(t, p)
+	before := readLastSync(t, p.b)
+	p.b.Vaults.With(target).Remove("Shopping list.md")
+	writeNoteOfAgeAtNextRound(t, p.b, "Recipes.md", "soup", 3*time.Second)
+
+	p.b.Clock.Advance(interval)
+	p.b.Clock.AwaitWait(t)
+
+	if !p.b.HasItemKey(keyRefused) {
+		t.Errorf("health items = %+v, want %s while the new note is unsent", p.b.Health.List(), keyRefused)
+	}
+	if after := readLastSync(t, p.b); !after.Equal(before) {
+		t.Errorf("last sync = %v, want %v of the last pass whose changes were sent", after, before)
+	}
+}
+
+func TestRunSync_KeepsTheBackoffOfRefusedWritesWhileAnEditIsYoungerThanTenSeconds(t *testing.T) {
+	p := newDiskPair(t)
+	startRefusedDiskRun(t, p)
+	p.b.Vaults.With(target).Remove("Shopping list.md")
+	writeNoteOfAgeAtNextRound(t, p.b, "Recipes.md", "soup", 3*time.Second)
+	p.b.Clock.Advance(interval)
+	p.b.Clock.AwaitWait(t)
+
+	p.b.Clock.Advance(interval)
+	p.b.Clock.AwaitWait(t)
+	second := p.b.GetWrites().CountRefused()
+	p.b.Clock.Advance(interval)
+	p.b.Clock.AwaitWait(t)
+	p.b.Clock.Advance(interval)
+	p.b.Clock.AwaitWait(t)
+
+	if third := p.b.GetWrites().CountRefused(); third != second {
+		t.Errorf("refused writes after the rounds at +%v and +%v = %d and %d, want none more before the doubled backoff ends", 2*interval, 4*interval, second, third)
+	}
+}
+
+func TestRunSync_ClearsTheWritesRefusedItemWhenNothingIsLeftToSend(t *testing.T) {
+	p := newDiskPair(t)
+	startRefusedDiskRun(t, p)
+	p.b.Vaults.With(target).Remove("Shopping list.md")
+
+	p.b.Clock.Advance(interval)
+	p.b.Clock.AwaitWait(t)
+
+	if p.b.HasItemKey(keyRefused) {
+		t.Errorf("health items = %+v, want no %s when nothing is left to send", p.b.Health.List(), keyRefused)
+	}
+	if after, now := readLastSync(t, p.b), p.b.Clock.Now(); !after.Equal(now) {
+		t.Errorf("last sync = %v, want %v of the round that had nothing to send", after, now)
 	}
 }
