@@ -64,6 +64,11 @@ service HostAccountService {
   // AdoptChain gives the core a chain the server holds. A chain that does not parse or does not extend the chain
   // of this device answers INVALID_ARGUMENT with the reason INVALID_CHAIN.
   rpc AdoptChain(AdoptChainRequest) returns (AdoptChainResponse);
+
+  // PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish, which
+  // the core then waits to have accepted. No pending revoke of the device answers FAILED_PRECONDITION; a boundary that is not a
+  // position of a log answers INVALID_ARGUMENT.
+  rpc PutRevokeBoundaries(PutRevokeBoundariesRequest) returns (PutRevokeBoundariesResponse);
 }
 
 message SignAsDeviceRequest {
@@ -204,3 +209,21 @@ message AdoptChainRequest {
 }
 
 message AdoptChainResponse {}
+
+// LogPosition is an entry of a log a plugin keeps outside the chain: the id of the log (1 to 32 bytes), the version of the entry
+// (1 or more) and its hash (32 bytes).
+message LogPosition {
+  bytes log = 1;
+  uint64 version = 2;
+  bytes hash = 3;
+}
+
+message PutRevokeBoundariesRequest {
+  bytes device_sign_key = 1;
+  // boundaries is the head of each log that holds an entry of the device; their order does not matter.
+  repeated LogPosition boundaries = 2;
+}
+
+message PutRevokeBoundariesResponse {
+  bytes chain = 1;
+}

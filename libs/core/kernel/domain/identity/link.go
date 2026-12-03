@@ -20,6 +20,8 @@ var (
 	ErrNoChain = errors.New("this device has no chain file")
 	// ErrDeviceRevoked means the account revoked this device, which no link or revoke can start from.
 	ErrDeviceRevoked = errors.New("this device was revoked")
+	// ErrNoPendingRevoke means no revoke of the device waits for the server.
+	ErrNoPendingRevoke = errors.New("no revoke of the device is pending")
 )
 
 type LinkRole string

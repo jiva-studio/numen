@@ -20,6 +20,8 @@ var (
 	ErrInsecureAddress = errors.New("the sync server address must be https, or http on this computer")
 	// ErrRateLimited means the server refused a call to keep its limits.
 	ErrRateLimited = errors.New("the sync server limits the link calls")
+	// ErrRevokeBoundaryStale means the server refused a revoke because a log of the account moved past the head the revoke recorded.
+	ErrRevokeBoundaryStale = errors.New("the logs of the account moved since the revoke read them")
 	// ErrNoServer means no sync server address is set.
 	ErrNoServer = errors.New("no sync server is set")
 )

@@ -284,6 +284,7 @@ type ChainCore interface {
 	GetChainPublish(ctx context.Context) (account.ChainPublish, error)
 	PutChainPublished(ctx context.Context, accepted bool, latest []byte) error
 	AdoptChain(ctx context.Context, chain []byte) error
+	PutRevokeBoundaries(ctx context.Context, device []byte, boundaries []account.LogPosition) ([]byte, error)
 }
 
 // Relay is the link relay of the sync server.

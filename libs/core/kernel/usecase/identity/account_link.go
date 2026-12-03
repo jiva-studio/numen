@@ -5,6 +5,7 @@ import (
 	"time"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
+	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
 // AccountLink is what a plugin with the identity permission may ask of the link in progress and of the chain the
@@ -66,4 +67,13 @@ func (a *AccountLink) AdoptChain(ctx context.Context, chain []byte) error {
 		return err
 	}
 	return NewAdoptChain(deps).Execute(ctx, chain)
+}
+
+// PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish.
+func (a *AccountLink) PutRevokeBoundaries(ctx context.Context, device []byte, boundaries []identitylib.LogPosition) ([]byte, error) {
+	deps, err := a.account.open()
+	if err != nil {
+		return nil, err
+	}
+	return NewPutRevokeBoundaries(deps).Execute(ctx, device, boundaries)
 }
