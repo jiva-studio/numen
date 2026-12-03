@@ -49,9 +49,6 @@ defineExpose({
   get isDirty() {
     return isDirty.value
   },
-  get frontmatter() {
-    return frontmatter.value
-  },
   getContent: () => docContent.value,
   setContent: (value: string) => setContent(value),
 })
@@ -63,7 +60,6 @@ const isDismissed = ref(false)
 const {
   docContent,
   isDirty,
-  frontmatter,
   isLoading,
   displayErrorMessage,
   onUpdateModelValue,

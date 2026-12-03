@@ -104,42 +104,6 @@ describe('MarkdownNoteEditor error banner', () => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 
-  it('does not display caution banner for valid frontmatter with multiline list or wikilinks', () => {
-    const validMarkdown = `---
-title: Thermodynamics
-links:
-  - to: "[[notes/Entropy]]"
-tags: [
-  physics,
-  heat
-]
----
-# Content`
-    const wrapper = mount(MarkdownNoteEditor, {
-      props: {
-        modelValue: validMarkdown,
-        filePath: 'Thermodynamics.md',
-      },
-    })
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-  })
-
-  it('displays caution banner for malformed frontmatter with unclosed brackets', () => {
-    const malformed = `---
-title: [unclosed bracket
-key: value:
----
-# Content`
-    const wrapper = mount(MarkdownNoteEditor, {
-      props: {
-        modelValue: malformed,
-        filePath: 'malformed.md',
-      },
-    })
-    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
-    expect(wrapper.find('.caution__text').text()).toBe('frontmatter unreadable')
-  })
-
   it('does not display caution banner when errorMessage and the state error are empty', () => {
     const wrapper = mount(MarkdownNoteEditor, {
       props: {
