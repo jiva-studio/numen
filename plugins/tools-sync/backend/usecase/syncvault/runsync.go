@@ -68,7 +68,7 @@ type RunSync struct {
 
 // NewRunSync returns the use case over the dependencies.
 func NewRunSync(deps RunDeps) *RunSync {
-	return &RunSync{deps: deps, round: round{isSending: true, isRefused: false, limited: nil}}
+	return &RunSync{deps: deps, round: round{isSending: true, isRefused: false, limited: nil, retryAfter: 0}}
 }
 
 // Execute runs until ctx ends and returns its error. A server that is away raises a warning and the loop waits longer
@@ -93,11 +93,12 @@ type schedule struct {
 
 // round is what the passes of one round of the loop may do and what they found: whether they send, whether the
 // server refused the writes of one of them, and the failed pass the server refused to keep its limits, reported once
-// the wait before the next pass is known.
+// the wait before the next pass is known, and the longest wait that a server that limits the calls named for any failed pass.
 type round struct {
-	isSending bool
-	isRefused bool
-	limited   *failure
+	isSending  bool
+	isRefused  bool
+	limited    *failure
+	retryAfter time.Duration
 }
 
 func (u *RunSync) runLoop(ctx context.Context) error {
@@ -118,7 +119,7 @@ func (u *RunSync) runLoop(ctx context.Context) error {
 }
 
 func (u *RunSync) runRound(ctx context.Context, plan schedule, id domain.VaultID, kind wakeKind) (schedule, error) {
-	u.round = round{isSending: plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt), isRefused: false, limited: nil}
+	u.round = round{isSending: plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt), isRefused: false, limited: nil, retryAfter: 0}
 	var isFailed bool
 	var err error
 	if kind == wakeTimer {
@@ -152,8 +153,7 @@ func (u *RunSync) reschedule(plan schedule, isFailed bool) schedule {
 	}
 	plan.failures++
 	wait := u.getBackoff(plan.failures)
-	if limited := u.round.limited; limited != nil {
-		retryAfter := getRetryAfter(limited.err)
+	if retryAfter := u.round.retryAfter; retryAfter > 0 {
 		wait, plan.retryAt = max(wait, retryAfter), now.Add(retryAfter)
 	}
 	plan.next = now.Add(wait)
@@ -269,6 +269,7 @@ func (u *RunSync) pick(ctx context.Context, failed []failure) *failure {
 	var picked *failure
 	for i := range failed {
 		u.deps.Report(ctx, failed[i].vault.ID, failed[i].err)
+		u.round.retryAfter = max(u.round.retryAfter, getRetryAfter(failed[i].err))
 		if picked == nil || (isUnreachable(failed[i].err) && !isUnreachable(picked.err)) {
 			picked = &failed[i]
 		}
@@ -327,6 +328,7 @@ func (u *RunSync) finish(ctx context.Context, failed *failure, isConnected bool)
 	}
 	if errors.As(failed.err, new(sessiondomain.RateLimitedError)) {
 		u.round.limited = failed
+		u.round.retryAfter = max(u.round.retryAfter, getRetryAfter(failed.err))
 		return true, nil
 	}
 	return true, u.raiseFailed(ctx, failed.vault, failed.err)

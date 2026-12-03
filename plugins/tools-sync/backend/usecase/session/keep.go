@@ -178,24 +178,32 @@ func (u *Keep) backOff(wait time.Duration) time.Duration {
 // when the session changed since. Callers of the same moment share one sign-in, which a caller that ends does not end.
 func (u *Keep) Refresh(ctx context.Context, failed string) error {
 	u.mu.Lock()
-	isChanged := u.token != "" && u.token != failed
-	u.mu.Unlock()
-	if isChanged {
+	if u.token != "" && u.token != failed {
+		u.mu.Unlock()
 		return nil
 	}
-	_, err := u.joinSignIn(ctx)
+	current := u.getSignIn(ctx)
+	u.mu.Unlock()
+	_, err := waitSignIn(ctx, current)
 	return err
 }
 
 func (u *Keep) joinSignIn(ctx context.Context) (domain.Session, error) {
 	u.mu.Lock()
-	current := u.running
-	if current == nil {
-		current = &sharedSignIn{done: make(chan struct{}), session: domain.Session{Token: "", ExpiresAt: time.Time{}, AccountFingerprint: ""}, err: nil}
-		u.running = current
-		go u.runSignIn(context.WithoutCancel(ctx), current)
-	}
+	current := u.getSignIn(ctx)
 	u.mu.Unlock()
+	return waitSignIn(ctx, current)
+}
+
+func (u *Keep) getSignIn(ctx context.Context) *sharedSignIn {
+	if u.running == nil {
+		u.running = &sharedSignIn{done: make(chan struct{}), session: domain.Session{Token: "", ExpiresAt: time.Time{}, AccountFingerprint: ""}, err: nil}
+		go u.runSignIn(context.WithoutCancel(ctx), u.running)
+	}
+	return u.running
+}
+
+func waitSignIn(ctx context.Context, current *sharedSignIn) (domain.Session, error) {
 	select {
 	case <-current.done:
 		return current.session, current.err
