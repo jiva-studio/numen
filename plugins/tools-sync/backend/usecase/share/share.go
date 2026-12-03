@@ -183,8 +183,6 @@ func (u *ReadShares) checkHead(entry *domainshare.LogEntry, id []byte, authors t
 	return nil
 }
 
-// isHeadPinned is false for a head of a revoked device below its boundary: the log ends at the head, before the boundary
-// that would fix it.
 func (u *ReadShares) isHeadPinned(entry *domainshare.LogEntry, log []byte, authors trust.Authors) bool {
 	pins := authors.NewBoundaryPins(log)
 	return pins.Pin(entry.AuthorKey, entry.Version, u.deps.ShareFormat.GetEntryID(entry)) == nil && pins.CheckReached(entry.Version) == nil
