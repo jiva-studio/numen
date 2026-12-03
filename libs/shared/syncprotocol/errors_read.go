@@ -21,7 +21,10 @@ var (
 )
 
 // ReadError maps the failure of a call to the server to the errors of the protocol: a server of another version,
-// a sign-in or a chain refused with the chain of the server (ChainStaleError), a revoke whose log heads moved (ErrRevokeBoundaryStale), a limit of the server that names a wait (RateLimitedError), a refused sign-in, a server that is not there. Each keeps the Connect error, so GetRequestID and the Retry-After of the server still answer. Any other failure is returned as it came.
+// a sign-in or a chain refused with the chain of the server (ChainStaleError), a revoke whose log heads moved
+// (ErrRevokeBoundaryStale), a limit of the server that names a wait (RateLimitedError), a refused sign-in, a server that
+// is not there. Each keeps the Connect error, so GetRequestID and the Retry-After of the server still answer. Any other
+// failure is returned as it came.
 func ReadError(err error) error {
 	if revoked, ok := readDeviceRevoked(err); ok {
 		return revoked
