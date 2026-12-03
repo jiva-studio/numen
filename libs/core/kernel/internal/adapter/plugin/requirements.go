@@ -1,10 +1,4 @@
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	for _, requirement := range backend.Requires {
-		if !r.met[requirement] {	r.mu.RLock()
-	defer r.mu.RUnlock()
-	for _, requirement := range backend.Requires {
-		if !r.met[requirement] {package plugin
+package plugin
 
 import (
 	"sync"
@@ -37,10 +31,9 @@ func (r *Requirements) GetUnmet(backend manifest.Backend) string {
 		return backend.Requires[0]
 	}
 	r.mu.RLock()
-	source := r.source
-	r.mu.RUnlock()
+	defer r.mu.RUnlock()
 	for _, requirement := range backend.Requires {
-		if source == nil || !source.IsRequirementMet(ctx, requirement) {
+		if !r.met[requirement] {
 			return requirement
 		}
 	}
