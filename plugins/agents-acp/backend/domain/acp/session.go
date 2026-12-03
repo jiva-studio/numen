@@ -60,6 +60,13 @@ type Launcher interface {
 	Launch(ctx context.Context, program string, command []string) (Process, error)
 }
 
+// Timer waits for time to pass. A session whose turn is canceled waits on it for the program to end the
+// turn before it stops the program.
+type Timer interface {
+	// StartTimer returns a channel that receives the time once d has passed.
+	StartTimer(d time.Duration) <-chan time.Time
+}
+
 // Server is an MCP server over HTTP that the session offers the agent, with the token it is reached with.
 type Server struct {
 	Name  string
@@ -86,6 +93,7 @@ type Handler interface {
 // is reported by the first line of its error output that starts with "error:", else by its last line.
 type Session struct {
 	proc           Process
+	timer          Timer
 	program        string
 	sendMu         sync.Mutex
 	nextID         int
@@ -106,7 +114,7 @@ type Session struct {
 
 // Open starts the program and opens a session with it. The program outlives ctx, which bounds the
 // opening alone; Close ends it.
-func Open(ctx context.Context, launcher Launcher, start Start) (*Session, error) {
+func Open(ctx context.Context, launcher Launcher, timer Timer, start Start) (*Session, error) {
 	if len(start.Command) == 0 {
 		return nil, errors.New("no command starts the agent")
 	}
@@ -116,7 +124,7 @@ func Open(ctx context.Context, launcher Launcher, start Start) (*Session, error)
 		return nil, err
 	}
 	s := &Session{
-		proc: proc, program: program, sendMu: sync.Mutex{}, nextID: 0, id: "", canClose: false, hasHTTPServers: false,
+		proc: proc, timer: timer, program: program, sendMu: sync.Mutex{}, nextID: 0, id: "", canClose: false, hasHTTPServers: false,
 		models: nil, current: "", modelOption: "",
 		thoughtOption: "", thoughtLevels: nil, thoughtCurrent: "",
 		names:    map[string]string{},

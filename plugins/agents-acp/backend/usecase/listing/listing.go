@@ -20,14 +20,15 @@ const failureBackoff = 30 * time.Second
 // Lister reads the listing of a program from a session and keeps it.
 type Lister struct {
 	launcher acp.Launcher
+	timer    acp.Timer
 	listings *cache.Cache[acp.SessionModels]
 }
 
-// New returns a Lister that starts programs with launcher. When isAsync is set, a program whose listing
-// is not kept yet is listed with none and read in the background.
-func New(launcher acp.Launcher, source cache.Clock, isAsync bool) (*Lister, error) {
-	if launcher == nil || source == nil {
-		return nil, errors.New("listing: a launcher and a clock are required")
+// New returns a Lister that starts programs with launcher, whose sessions wait on timer. When isAsync is
+// set, a program whose listing is not kept yet is listed with none and read in the background.
+func New(launcher acp.Launcher, timer acp.Timer, source cache.Clock, isAsync bool) (*Lister, error) {
+	if launcher == nil || timer == nil || source == nil {
+		return nil, errors.New("listing: a launcher, a timer and a clock are required")
 	}
 	listings := cache.New[acp.SessionModels](
 		"models",
@@ -36,7 +37,7 @@ func New(launcher acp.Launcher, source cache.Clock, isAsync bool) (*Lister, erro
 		cache.WithAsync(isAsync),
 		cache.WithClock(source),
 	)
-	return &Lister{launcher: launcher, listings: listings}, nil
+	return &Lister{launcher: launcher, timer: timer, listings: listings}, nil
 }
 
 // GetListing returns the models the program of the agent reports, from the cache when they are kept. A
@@ -54,7 +55,7 @@ func (l *Lister) GetListing(ctx context.Context, agent agents.Agent) acp.Session
 func (l *Lister) readListing(ctx context.Context, agent agents.Agent) (listing acp.SessionModels, err error) {
 	asking, stop := context.WithTimeout(ctx, listLimit)
 	defer stop()
-	session, err := acp.Open(asking, l.launcher, acp.Start{Command: agent.Command, Servers: nil})
+	session, err := acp.Open(asking, l.launcher, l.timer, acp.Start{Command: agent.Command, Servers: nil})
 	if err != nil {
 		return acp.SessionModels{}, err
 	}

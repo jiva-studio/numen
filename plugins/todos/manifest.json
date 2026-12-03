@@ -1,7 +1,7 @@
 {
   "id": "md.numen.todos",
   "name": "Todos",
-  "version": "2026.12.2",
+  "version": "2026.12.3",
   "protocol": 1,
   "description": "Lists the tasks written in notes, in a widget and in a tab",
   "capabilities": ["tools"],

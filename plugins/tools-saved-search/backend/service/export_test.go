@@ -7,9 +7,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/ports"
 )
 
-// NewAppOver returns the backend over the hosts given, with the settings of current and the time of clk.
-func NewAppOver(hosts Hosts, current *settings.Store, clk ports.Clock) *App {
-	app := &App{open: func() (Hosts, error) { return hosts, nil }, settings: current, clock: clk, parts: nil}
+// NewAppOver returns the backend over the hosts given, with the settings of current and the time and timers of clk.
+func NewAppOver(hosts Hosts, current *settings.Store, clk interface {
+	ports.Clock
+	ports.Timer
+}) *App {
+	app := &App{open: func() (Hosts, error) { return hosts, nil }, settings: current, clock: clk, timer: clk, parts: nil}
 	app.parts = app.newParts(hosts)
 	return app
 }

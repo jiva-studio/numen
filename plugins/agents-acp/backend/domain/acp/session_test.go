@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 )
 
 type stubProcess struct {
@@ -144,7 +146,7 @@ func TestSessionOpen(t *testing.T) {
 				return &stubProcess{}, nil
 			},
 		}
-		if _, err := Open(t.Context(), launcher, Start{}); err == nil {
+		if _, err := Open(t.Context(), launcher, new(clocktest.Fake), Start{}); err == nil {
 			t.Fatal("expected error for empty command")
 		}
 		if launched {
@@ -160,7 +162,7 @@ func TestSessionOpen(t *testing.T) {
 		launcher := &stubLauncher{
 			launchFn: func(_ context.Context, _ string, _ []string) (Process, error) { return proc, nil },
 		}
-		_, err := Open(t.Context(), launcher, Start{Command: []string{"/bin/agent.bin"}})
+		_, err := Open(t.Context(), launcher, new(clocktest.Fake), Start{Command: []string{"/bin/agent.bin"}})
 		if err == nil || !errors.Is(err, errClose) || !strings.Contains(err.Error(), "init failed") {
 			t.Fatalf("got error %v, want init failed joined with errClose", err)
 		}
@@ -176,7 +178,7 @@ func TestSessionOpen(t *testing.T) {
 		launcher := &stubLauncher{
 			launchFn: func(_ context.Context, _ string, _ []string) (Process, error) { return proc, nil },
 		}
-		_, err := Open(t.Context(), launcher, Start{
+		_, err := Open(t.Context(), launcher, new(clocktest.Fake), Start{
 			Command: []string{"/bin/agent"},
 			Servers: []Server{{Name: ServerName, URL: "http://127.0.0.1:9999", Token: "tok"}},
 		})
@@ -199,7 +201,7 @@ func TestSessionOpen(t *testing.T) {
 		launcher := &stubLauncher{
 			launchFn: func(_ context.Context, _ string, _ []string) (Process, error) { return proc, nil },
 		}
-		_, err := Open(t.Context(), launcher, Start{Command: []string{"/bin/agent"}})
+		_, err := Open(t.Context(), launcher, new(clocktest.Fake), Start{Command: []string{"/bin/agent"}})
 		if err == nil || !errors.Is(err, errClose) || !strings.Contains(err.Error(), "create failed") {
 			t.Fatalf("got error %v, want create failed joined with errClose", err)
 		}
@@ -219,7 +221,7 @@ func TestSessionOpen(t *testing.T) {
 		launcher := &stubLauncher{
 			launchFn: func(_ context.Context, _ string, _ []string) (Process, error) { return proc, nil },
 		}
-		sess, err := Open(t.Context(), launcher, Start{Command: []string{"/bin/agent.sh"}})
+		sess, err := Open(t.Context(), launcher, new(clocktest.Fake), Start{Command: []string{"/bin/agent.sh"}})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -500,13 +502,49 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 			<-cancelSent
 			return []byte(`{"jsonrpc":"2.0","id":1,"result":{"stopReason":"canceled"}}`), nil
 		}
-		sess := &Session{proc: proc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := &Session{proc: proc, timer: new(clocktest.Fake), program: "agent", id: "s1", names: map[string]string{}}
 		reason, err := sess.Prompt(ctx, []string{"hi"}, nil)
 		if err != nil || !reason.IsCanceled() {
 			t.Fatalf("Prompt = (%q, %v), want canceled reason", reason, err)
 		}
 		if proc.closeCount() != 0 {
 			t.Fatalf("closeCount = %d, want 0 when turn ends gracefully", proc.closeCount())
+		}
+	})
+
+	t.Run("prompt cancellation halts the program when the grace passes before the turn ends", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		timer := &startedTimer{Fake: new(clocktest.Fake), started: make(chan struct{})}
+		cancelSent := make(chan struct{})
+		halted := make(chan struct{})
+		proc := &stubProcess{}
+		proc.sendFn = func(line []byte) error {
+			if strings.Contains(string(line), methodCancel) {
+				close(cancelSent)
+			}
+			return nil
+		}
+		proc.recvFn = func() ([]byte, error) {
+			cancel()
+			<-cancelSent
+			<-timer.started
+			timer.Advance(cancelGrace - time.Nanosecond)
+			if proc.closeCount() != 0 {
+				t.Errorf("closeCount = %d before the grace passed, want 0", proc.closeCount())
+			}
+			timer.Advance(time.Nanosecond)
+			<-halted
+			return nil, io.EOF
+		}
+		wrapProc := &hookCloseProcess{stubProcess: proc, onClose: func() { close(halted) }}
+		sess := &Session{proc: wrapProc, timer: timer, program: "agent", id: "s1", names: map[string]string{}}
+
+		_, err := sess.Prompt(ctx, []string{"hi"}, nil)
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("got error %v, want context.Canceled", err)
+		}
+		if proc.closeCount() != 1 {
+			t.Fatalf("closeCount = %d, want 1 once the grace passed", proc.closeCount())
 		}
 	})
 
@@ -643,4 +681,16 @@ func TestConfigOptionsReadModelsAndLevels(t *testing.T) {
 	if listing.Level != "high" || len(listing.Levels) != 2 || listing.Levels[0].Title != "low" || listing.Levels[1].Title != "High" {
 		t.Fatalf("levels listing = %+v", listing)
 	}
+}
+
+// startedTimer is a fake timer that tells when a wait on it has begun, so a test moves the time only after.
+type startedTimer struct {
+	*clocktest.Fake
+	started chan struct{}
+}
+
+func (s *startedTimer) StartTimer(d time.Duration) <-chan time.Time {
+	fired := s.Fake.StartTimer(d)
+	close(s.started)
+	return fired
 }
