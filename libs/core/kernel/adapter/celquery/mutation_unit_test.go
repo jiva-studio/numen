@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 )
 
-func parseRaw(text string) (searchquery.RawNode, error) {
+func parseRawQuery(text string) (searchquery.RawNode, error) {
 	return NewParser(searchquery.DefaultLimits()).ParseQuery(text, searchquery.GetBuiltinCatalog())
 }
 
@@ -23,7 +23,7 @@ func parseRawWithCatalog(text string, catalog searchquery.Catalog) (searchquery.
 
 func mustParseProblems(t *testing.T, text string) []searchquery.Problem {
 	t.Helper()
-	_, err := parseRaw(text)
+	_, err := parseRawQuery(text)
 	pe, ok := errors.AsType[*searchquery.ParseError](err)
 	if !ok {
 		t.Fatalf("%q returned %v, want *searchquery.ParseError", text, err)
@@ -105,103 +105,83 @@ func TestCompareHelpersAndParserCases(t *testing.T) {
 	// Valid comparisons: reversed operands, methods, property values of all literal kinds, text lists.
 	validQueries := []struct {
 		query string
-		check func(t *testing.T, node searchquery.RawNode)
+		ok    func(node searchquery.RawNode) bool
 	}{
 		{
 			query: `date("2026-01-01") < modified`,
-			check: func(t *testing.T, node searchquery.RawNode) {
-				if node.Leaf.Attribute != searchquery.AttributeModified || node.Leaf.Comparison != searchquery.ComparisonGreater {
-					t.Errorf("got %+v", node.Leaf)
-				}
+			ok: func(node searchquery.RawNode) bool {
+				return node.Leaf.Attribute == searchquery.AttributeModified && node.Leaf.Comparison == searchquery.ComparisonGreater
 			},
 		},
 		{
 			query: `title.startsWith("A")`,
-			check: func(t *testing.T, node searchquery.RawNode) {
-				if node.Leaf.Comparison != searchquery.ComparisonStartsWith || node.Leaf.Operands[0].Text != "A" {
-					t.Errorf("got %+v", node.Leaf)
-				}
+			ok: func(node searchquery.RawNode) bool {
+				return node.Leaf.Comparison == searchquery.ComparisonStartsWith && node.Leaf.Operands[0].Text == "A"
 			},
 		},
 		{
 			query: `title.endsWith("Z")`,
-			check: func(t *testing.T, node searchquery.RawNode) {
-				if node.Leaf.Comparison != searchquery.ComparisonEndsWith || node.Leaf.Operands[0].Text != "Z" {
-					t.Errorf("got %+v", node.Leaf)
-				}
+			ok: func(node searchquery.RawNode) bool {
+				return node.Leaf.Comparison == searchquery.ComparisonEndsWith && node.Leaf.Operands[0].Text == "Z"
 			},
 		},
 		{
 			query: `title.contains("M")`,
-			check: func(t *testing.T, node searchquery.RawNode) {
-				if node.Leaf.Comparison != searchquery.ComparisonSubstring || node.Leaf.Operands[0].Text != "M" {
-					t.Errorf("got %+v", node.Leaf)
-				}
+			ok: func(node searchquery.RawNode) bool {
+				return node.Leaf.Comparison == searchquery.ComparisonSubstring && node.Leaf.Operands[0].Text == "M"
 			},
 		},
 		{
 			query: `title in ["one", "two"]`,
-			check: func(t *testing.T, node searchquery.RawNode) {
-				if node.Leaf.Attribute != searchquery.AttributeTitle || len(node.Leaf.Operands) != 2 || node.Leaf.Operands[0].Text != "one" || node.Leaf.Operands[1].Text != "two" {
-					t.Errorf("got %+v", node.Leaf)
-				}
+			ok: func(node searchquery.RawNode) bool {
+				return node.Leaf.Attribute == searchquery.AttributeTitle && len(node.Leaf.Operands) == 2 && node.Leaf.Operands[0].Text == "one" && node.Leaf.Operands[1].Text == "two"
 			},
 		},
 		{
 			query: `noteType in ["essay", "book"]`,
-			check: func(t *testing.T, node searchquery.RawNode) {
-				if node.Leaf.Attribute != searchquery.AttributeNoteType || len(node.Leaf.Operands) != 2 {
-					t.Errorf("got %+v", node.Leaf)
-				}
+			ok: func(node searchquery.RawNode) bool {
+				return node.Leaf.Attribute == searchquery.AttributeNoteType && len(node.Leaf.Operands) == 2
 			},
 		},
 		{
 			query: `property("s") == "v"`,
-			check: func(t *testing.T, node searchquery.RawNode) {
-				if node.Leaf.Operands[0].Kind != searchquery.ValueString || node.Leaf.Operands[0].Text != "v" {
-					t.Errorf("got %+v", node.Leaf)
-				}
+			ok: func(node searchquery.RawNode) bool {
+				return node.Leaf.Operands[0].Kind == searchquery.ValueString && node.Leaf.Operands[0].Text == "v"
 			},
 		},
 		{
 			query: `property("d") == 3.5`,
-			check: func(t *testing.T, node searchquery.RawNode) {
-				if node.Leaf.Operands[0].Kind != searchquery.ValueDouble || node.Leaf.Operands[0].Double != 3.5 {
-					t.Errorf("got %+v", node.Leaf)
-				}
+			ok: func(node searchquery.RawNode) bool {
+				return node.Leaf.Operands[0].Kind == searchquery.ValueDouble && node.Leaf.Operands[0].Double == 3.5
 			},
 		},
 		{
 			query: `property("b") == true`,
-			check: func(t *testing.T, node searchquery.RawNode) {
-				if node.Leaf.Operands[0].Kind != searchquery.ValueBool || !node.Leaf.Operands[0].Bool {
-					t.Errorf("got %+v", node.Leaf)
-				}
+			ok: func(node searchquery.RawNode) bool {
+				return node.Leaf.Operands[0].Kind == searchquery.ValueBool && node.Leaf.Operands[0].Bool
 			},
 		},
 		{
 			query: `property("n") == null`,
-			check: func(t *testing.T, node searchquery.RawNode) {
-				if node.Leaf.Operands[0].Kind != searchquery.ValueNull {
-					t.Errorf("got %+v", node.Leaf)
-				}
+			ok: func(node searchquery.RawNode) bool {
+				return node.Leaf.Operands[0].Kind == searchquery.ValueNull
 			},
 		},
 		{
 			query: `size > 10`,
-			check: func(t *testing.T, node searchquery.RawNode) {
-				if node.Leaf.Comparison != searchquery.ComparisonGreater || node.Leaf.Operands[0].Int != 10 {
-					t.Errorf("got %+v", node.Leaf)
-				}
+			ok: func(node searchquery.RawNode) bool {
+				return node.Leaf.Comparison == searchquery.ComparisonGreater && node.Leaf.Operands[0].Int == 10
 			},
 		},
 	}
 	for _, tc := range validQueries {
-		node, err := parseRaw(tc.query)
+		node, err := parseRawQuery(tc.query)
 		if err != nil {
-			t.Fatalf("parseRaw(%q) unexpected error: %v", tc.query, err)
+			t.Fatalf("parseRawQuery(%q) unexpected error: %v", tc.query, err)
 		}
-		tc.check(t, node)
+		if !tc.ok(node) {
+			t.Errorf("parseRawQuery(%q) got %+v", tc.query, node.Leaf)
+		}
 	}
 
 	// Rejected comparisons / methods / literals.
