@@ -107,6 +107,7 @@ func NewSyncVaultReading(deps PassDeps, shares syncvault.SharesReader) *syncvaul
 		RecoverVault:   restore.NewRecoverVault(recovery),
 		Shares:         shares,
 		Rewrap:         share.NewRewrapFolder(sharing),
+		Rotate:         share.NewRotateDueKey(sharing),
 		Receive:        receive.NewPullShare(NewReceiveDeps(deps.Deps)),
 	})
 }

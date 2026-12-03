@@ -147,6 +147,11 @@ type Rewrapper interface {
 	Execute(ctx context.Context, id domain.VaultID, root share.Root) error
 }
 
+// Rotator rotates the key of a share one of whose readers revoked a device, and reports whether it appended a rotation.
+type Rotator interface {
+	Execute(ctx context.Context, id domain.VaultID, root share.Root) (bool, error)
+}
+
 // Receiver brings the files of a received share into its vault.
 type Receiver interface {
 	Execute(ctx context.Context, id domain.VaultID) (restore.PullResult, error)
@@ -174,6 +179,7 @@ type Steps struct {
 	RecoverVault   VaultRecoverer
 	Shares         SharesReader
 	Rewrap         Rewrapper
+	Rotate         Rotator
 	Receive        Receiver
 }
 

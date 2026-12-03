@@ -361,6 +361,9 @@ func (b base) appendEntry(ctx context.Context, entry *domainshare.LogEntry, seal
 	return nil
 }
 
+// change appends the entry that build makes from the share as its log stands, reading the log again when another device appended first.
+// A share whose reader revoked a device gets a rotation first, unless the entry is one itself or ends the share (the rule of MLS, RFC 9420:
+// nothing is written under a key a revoked device holds).
 func (b base) change(ctx context.Context, at ref, build func(root domainshare.Root) (draft, error)) (domainshare.Root, error) {
 	for range maxTries {
 		root, err := b.getRoot(ctx, at)
@@ -371,19 +374,33 @@ func (b base) change(ctx context.Context, at ref, build func(root domainshare.Ro
 		if err != nil {
 			return domainshare.Root{}, err
 		}
-		entry, err := b.sign(ctx, at.vault, root.ID, root.Version+1, root.HeadID, d)
-		if err != nil {
-			return domainshare.Root{}, err
+		isRotatingFirst := root.IsRotationDue() && !isRekeyOrClose(d.kind)
+		if isRotatingFirst {
+			if d, err = b.newRotation(ctx, root, nil); err != nil {
+				return domainshare.Root{}, err
+			}
 		}
-		err = b.appendEntry(ctx, entry, d.seals)
-		if err == nil {
+		err = b.commit(ctx, at.vault, root, d)
+		if err == nil && !isRotatingFirst {
 			return root, nil
 		}
-		if !errors.Is(err, errMoved) {
+		if err != nil && !errors.Is(err, errMoved) {
 			return domainshare.Root{}, err
 		}
 	}
 	return domainshare.Root{}, domainshare.ErrLogBusy
+}
+
+func (b base) commit(ctx context.Context, vault domain.VaultID, root domainshare.Root, d draft) error {
+	entry, err := b.sign(ctx, vault, root.ID, root.Version+1, root.HeadID, d)
+	if err != nil {
+		return err
+	}
+	return b.appendEntry(ctx, entry, d.seals)
+}
+
+func isRekeyOrClose(kind domainshare.LogKind) bool {
+	return kind == domainshare.LogRotate || kind == domainshare.LogRemoveReader || kind == domainshare.LogClose
 }
 
 func (b base) setPhase(ctx context.Context, id domain.VaultID, shareID []byte, phase domainshare.Phase) error {

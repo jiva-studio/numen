@@ -98,3 +98,47 @@ func TestAddReader_AppendsNoRotationToAShareThatPassedTheMark(t *testing.T) {
 		t.Errorf("appended kinds = %v, want only ADD_READER: the removal of Bo moved the key past the mark", got)
 	}
 }
+
+func readMarkedRoot(t *testing.T, env *shareEnv) domainshare.Root {
+	t.Helper()
+	roots, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	if err != nil || len(roots) != 1 || !roots[0].IsRotationDue() {
+		t.Fatalf("shares = %+v, error = %v, want one share due for a rotation", roots, err)
+	}
+	return roots[0]
+}
+
+func TestRotateDueKey_AppendsARotationToAMarkedShare(t *testing.T) {
+	env := newShareEnv(t)
+	anna, _ := makeReaderAccount(t)
+	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
+
+	isRotated, err := NewRotateDueKey(env.deps).Execute(t.Context(), unitShareVault, readMarkedRoot(t, env))
+
+	if err != nil || !isRotated {
+		t.Fatalf("rotated = %v, error = %v, want a rotation", isRotated, err)
+	}
+	if got := listAppendedKinds(env); !slices.Equal(got, []domainshare.LogKind{domainshare.LogRotate}) || env.shares.appended[0].Epoch != 1 {
+		t.Errorf("appended kinds = %v, want one ROTATE at epoch 1", got)
+	}
+}
+
+func TestRotateDueKey_AppendsNothingWhenAnotherComputerOfTheOwnerRotatedFirst(t *testing.T) {
+	env := newShareEnv(t)
+	anna, _ := makeReaderAccount(t)
+	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
+	root := readMarkedRoot(t, env)
+	env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) {
+		env.shares.summaries[0].Rotation = domainshare.RotationMark{Epoch: 0, IsSet: false}
+		return false, nil
+	}
+
+	isRotated, err := NewRotateDueKey(env.deps).Execute(t.Context(), unitShareVault, root)
+
+	if err != nil || isRotated {
+		t.Errorf("rotated = %v, error = %v, want nothing appended once the mark is gone", isRotated, err)
+	}
+	if env.shares.appendCalls != 1 {
+		t.Errorf("%d appends, want the one the other computer won", env.shares.appendCalls)
+	}
+}

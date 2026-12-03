@@ -123,7 +123,7 @@ func classifyShareError(err error) error {
 	case errors.Is(err, syncprotocol.ErrReaderRefused):
 		return classifiedError{error: err, kind: share.ErrReaderNotAdded}
 	default:
-		return err
+		return classifyError(err)
 	}
 }
 
