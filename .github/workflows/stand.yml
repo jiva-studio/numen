@@ -24,7 +24,7 @@ env:
 
 jobs:
   # A @stand scenario stops, restores and recreates the whole stack, so one stack takes one scenario at a time.
-  # The scenarios took 56 minutes in a row on one runner, so they are split across six, each with a stack of its own.
+  # So each shard starts a stack of its own.
   plan:
     name: Plan
     if: ${{ github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
