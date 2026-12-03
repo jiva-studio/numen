@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,17 +25,7 @@ const (
 	requiringEvent   = "onCommand:run"
 )
 
-// fakeIdentity is the identity of the device at the outer edge of the host: the one thing a test flips.
-type fakeIdentity struct{ isPresent atomic.Bool }
-
-func (f *fakeIdentity) IsRequirementMet(_ context.Context, requirement string) bool {
-	return requirement == catalogmanifest.RequirementIdentity && f.isPresent.Load()
-}
-
-type requiringHost struct {
-	keptHost
-	identity *fakeIdentity
-}
+type requiringHost struct{ keptHost }
 
 func newRequiringHost(t *testing.T) requiringHost {
 	t.Helper()
@@ -55,13 +44,11 @@ func newRequiringHost(t *testing.T) requiringHost {
 	policy := lifecycle.DefaultActivationPolicy()
 	policy.Timeout = keptStartLimit
 	host.Supervision.Processes.SetActivationPolicy(policy)
-	identity := &fakeIdentity{}
-	host.Management.Requirements.SetSource(identity)
-	return requiringHost{keptHost: keptHost{Host: host, clock: clock, launcher: launcher}, identity: identity}
+	return requiringHost{keptHost: keptHost{Host: host, clock: clock, launcher: launcher}}
 }
 
 func (h requiringHost) setPresent(isPresent bool) {
-	h.identity.isPresent.Store(isPresent)
+	h.Management.Requirements.SetMet(catalogmanifest.RequirementIdentity, isPresent)
 	h.Management.Keeper.Refresh(context.Background())
 }
 

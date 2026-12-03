@@ -23,6 +23,16 @@ func listViolations(adapters, core []*packages.Package, root string) []load.Find
 		}
 		return true
 	}
+	isUseCaseType := func(t types.Type) bool {
+		if t == nil {
+			return false
+		}
+		if pointer, ok := types.Unalias(t).(*types.Pointer); ok {
+			t = pointer.Elem()
+		}
+		named, ok := types.Unalias(t).(*types.Named)
+		return ok && named.Obj().Pkg() != nil && load.IsInLayer(named.Obj().Pkg().Path(), root, "usecase") && !load.IsPortType(named.Obj(), ports)
+	}
 	driven := map[string]bool{}
 	var found []load.Finding
 	for _, role := range load.ListAdapterRoles(adapters, core, root) {
@@ -35,7 +45,7 @@ func listViolations(adapters, core []*packages.Package, root string) []load.Find
 	for _, pkg := range append(append([]*packages.Package{}, core...), adapters...) {
 		if !seen[pkg.PkgPath] {
 			seen[pkg.PkgPath] = true
-			found = append(found, listFilledCallbacks(pkg, driven, isUseCaseFunc)...)
+			found = append(found, listFilledCallbacks(pkg, driven, isUseCaseFunc, isUseCaseType)...)
 		}
 	}
 	return load.SortFindings(found)
@@ -119,10 +129,10 @@ func collectNamedTypes(t types.Type, set map[types.Object]bool) {
 	}
 }
 
-func listFilledCallbacks(pkg *packages.Package, driven map[string]bool, isUseCaseFunc func(types.Object) bool) []load.Finding {
+func listFilledCallbacks(pkg *packages.Package, driven map[string]bool, isUseCaseFunc func(types.Object) bool, isUseCaseType func(types.Type) bool) []load.Finding {
 	var found []load.Finding
-	add := func(value ast.Expr, name string) {
-		if callsUseCase(pkg.TypesInfo, value, isUseCaseFunc) {
+	add := func(value ast.Expr, name string, isFunc bool) {
+		if isUseCaseType(pkg.TypesInfo.TypeOf(value)) || isFunc && callsUseCase(pkg.TypesInfo, value, isUseCaseFunc) {
 			found = append(found, load.NewFinding(pkg.Fset, value.Pos(), name))
 		}
 	}
@@ -142,8 +152,8 @@ func listFilledCallbacks(pkg *packages.Package, driven map[string]bool, isUseCas
 					if !ok {
 						continue
 					}
-					if name := getDrivenCallbackField(pkg.TypesInfo.Uses[key], driven); name != "" {
-						add(pair.Value, name)
+					if name := getDrivenField(pkg.TypesInfo.Uses[key], driven); name != "" {
+						add(pair.Value, name, isFuncField(pkg.TypesInfo.Uses[key]))
 					}
 				}
 			case *ast.AssignStmt:
@@ -152,8 +162,8 @@ func listFilledCallbacks(pkg *packages.Package, driven map[string]bool, isUseCas
 					if !ok || len(node.Lhs) != len(node.Rhs) {
 						continue
 					}
-					if name := getDrivenCallbackField(pkg.TypesInfo.Uses[selector.Sel], driven); name != "" {
-						add(node.Rhs[i], name)
+					if name := getDrivenField(pkg.TypesInfo.Uses[selector.Sel], driven); name != "" {
+						add(node.Rhs[i], name, isFuncField(pkg.TypesInfo.Uses[selector.Sel]))
 					}
 				}
 			case *ast.CallExpr:
@@ -166,9 +176,8 @@ func listFilledCallbacks(pkg *packages.Package, driven map[string]bool, isUseCas
 					if params.Len() == 0 {
 						break
 					}
-					if _, ok := params.At(min(i, params.Len()-1)).Type().Underlying().(*types.Signature); ok {
-						add(arg, fn.Name())
-					}
+					_, isFunc := params.At(min(i, params.Len()-1)).Type().Underlying().(*types.Signature)
+					add(arg, fn.Name(), isFunc)
 				}
 			}
 			return true
@@ -177,15 +186,17 @@ func listFilledCallbacks(pkg *packages.Package, driven map[string]bool, isUseCas
 	return found
 }
 
-func getDrivenCallbackField(object types.Object, driven map[string]bool) string {
+func getDrivenField(object types.Object, driven map[string]bool) string {
 	field, ok := object.(*types.Var)
 	if !ok || !field.IsField() || field.Pkg() == nil || !driven[field.Pkg().Path()] {
 		return ""
 	}
-	if _, ok := field.Type().Underlying().(*types.Signature); !ok {
-		return ""
-	}
 	return field.Pkg().Name() + "." + field.Name()
+}
+
+func isFuncField(object types.Object) bool {
+	_, ok := object.Type().Underlying().(*types.Signature)
+	return ok
 }
 
 func getCallee(info *types.Info, call *ast.CallExpr) *types.Func {
