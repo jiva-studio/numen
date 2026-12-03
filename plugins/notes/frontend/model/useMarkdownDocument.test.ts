@@ -82,14 +82,10 @@ describe('getEditorExtensions', () => {
 })
 
 describe('useMarkdownDocument', () => {
-  it('parses frontmatter and tracks dirty state across edits and saves', () => {
+  it('tracks dirty state across edits and saves', () => {
     const state = createNoteState({ body: ref('---\ntitle: Demo\n---\nBody') })
     const { wrapper, doc, emitted } = mountDocument({ filePath: 'demo.md', state })
 
-    expect(doc.frontmatter.value).toStrictEqual({
-      data: { title: 'Demo' },
-      content: 'Body',
-    })
     expect(doc.isDirty.value).toBe(false)
 
     doc.onUpdateModelValue('---\ntitle: Demo\n---\nEdited')
@@ -125,18 +121,15 @@ describe('useMarkdownDocument', () => {
     wrapper.unmount()
   })
 
-  it('trims whitespace-only error messages before falling back to state or frontmatter error', () => {
+  it('trims whitespace-only error messages before falling back to the error of the state', () => {
     const state = createNoteState({ errorMessage: ref('state failure') })
     const first = mountDocument({ errorMessage: '   ', state })
     expect(first.doc.displayErrorMessage.value).toBe('state failure')
     first.wrapper.unmount()
 
-    const stateBlank = createNoteState({
-      body: ref('---\ntitle: [broken\n---\nBody'),
-      errorMessage: ref('   '),
-    })
+    const stateBlank = createNoteState({ errorMessage: ref('   ') })
     const second = mountDocument({ state: stateBlank })
-    expect(second.doc.displayErrorMessage.value).toBe('frontmatter unreadable')
+    expect(second.doc.displayErrorMessage.value).toBe('')
     second.wrapper.unmount()
   })
 

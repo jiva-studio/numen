@@ -1,7 +1,5 @@
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { editorNotePath, type EditorHandle, type NoteTabState } from '@numen/plugin-sdk'
-import { parseFrontmatter, type FrontmatterResult } from '../lib/frontmatter'
-import { getFrontmatterError } from '../lib/frontmatterError'
 import { createWikilinkExtension } from '../lib/wikilinks'
 import type { Extension } from '@codemirror/state'
 import { getPluginExtensions, pluginExtensionEntries } from './pluginExtensions'
@@ -60,16 +58,11 @@ export function useMarkdownDocument(
   const initialContent = ref(getInitialBody())
 
   const isDirty = computed(() => docContent.value !== initialContent.value)
-  const frontmatter = computed<FrontmatterResult>(() => parseFrontmatter(docContent.value))
-  const frontmatterError = computed(() => getFrontmatterError(docContent.value))
 
   const isLoading = computed(() => getNoteState(props)?.isLoading.value === true)
 
   const displayErrorMessage = computed<string>(
-    () =>
-      props.errorMessage?.trim() ||
-      getNoteState(props)?.errorMessage.value.trim() ||
-      frontmatterError.value,
+    () => props.errorMessage?.trim() || getNoteState(props)?.errorMessage.value.trim() || '',
   )
 
   watch(getInitialBody, (next) => {
@@ -114,7 +107,6 @@ export function useMarkdownDocument(
   return {
     docContent,
     isDirty,
-    frontmatter,
     isLoading,
     displayErrorMessage,
     onUpdateModelValue,
