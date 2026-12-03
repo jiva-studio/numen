@@ -366,29 +366,38 @@ func (b base) appendEntry(ctx context.Context, entry *domainshare.LogEntry, seal
 // nothing is written under a key a revoked device holds).
 func (b base) change(ctx context.Context, at ref, build func(root domainshare.Root) (draft, error)) (domainshare.Root, error) {
 	for range maxTries {
-		root, err := b.getRoot(ctx, at)
+		root, isDone, err := b.changeOnce(ctx, at, build)
 		if err != nil {
 			return domainshare.Root{}, err
 		}
-		d, err := build(root)
-		if err != nil {
-			return domainshare.Root{}, err
-		}
-		isRotatingFirst := root.IsRotationDue() && !isRekeyOrClose(d.kind)
-		if isRotatingFirst {
-			if d, err = b.newRotation(ctx, root, nil); err != nil {
-				return domainshare.Root{}, err
-			}
-		}
-		err = b.commit(ctx, at.vault, root, d)
-		if err == nil && !isRotatingFirst {
+		if isDone {
 			return root, nil
-		}
-		if err != nil && !errors.Is(err, errMoved) {
-			return domainshare.Root{}, err
 		}
 	}
 	return domainshare.Root{}, domainshare.ErrLogBusy
+}
+
+// changeOnce appends one entry: the one build makes, or a rotation before it. It reports whether the entry of build was committed.
+func (b base) changeOnce(ctx context.Context, at ref, build func(root domainshare.Root) (draft, error)) (domainshare.Root, bool, error) {
+	root, err := b.getRoot(ctx, at)
+	if err != nil {
+		return domainshare.Root{}, false, err
+	}
+	d, err := build(root)
+	if err != nil {
+		return domainshare.Root{}, false, err
+	}
+	isRotatingFirst := root.IsRotationDue() && !isRekeyOrClose(d.kind)
+	if isRotatingFirst {
+		if d, err = b.newRotation(ctx, root, nil); err != nil {
+			return domainshare.Root{}, false, err
+		}
+	}
+	err = b.commit(ctx, at.vault, root, d)
+	if errors.Is(err, errMoved) {
+		return root, false, nil
+	}
+	return root, err == nil && !isRotatingFirst, err
 }
 
 func (b base) commit(ctx context.Context, vault domain.VaultID, root domainshare.Root, d draft) error {
