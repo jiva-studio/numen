@@ -82,8 +82,8 @@ func (s *Services) UseNotes() {
 		s.state.Notices,
 		notewindow.NewProse(s.state, use.Read, use.Write, use.Create, use.Rename, &s.state.writeReport),
 		notewindow.NewOutline(s.state, use.OpeningNote, use.RelatedNotes, use.Headings),
-		notewindow.NewLinks(s.state, use.ResolveLinks, nil, nil, writes.IsIndexOutdated),
-		notewindow.NewConnections(s.state, nil, nil, nil, nil, nil),
+		notewindow.NewLinks(s.state, use.ResolveLinks, nil, nil, writes.ReportIndex),
+		notewindow.NewConnections(s.state, nil, nil, nil, nil, nil, nil),
 	)
 }
 
@@ -92,7 +92,7 @@ func createServices(state *testWindow) *Services {
 		state: state,
 		File: filewindow.NewHandler(
 			filewindow.NewFolders(state, nil, nil, nil),
-			filewindow.NewChanges(state, state.Notices, nil, nil, nil),
+			filewindow.NewChanges(state, state.Notices, nil, nil, nil, nil),
 			nil, nil,
 		),
 		Command: newEmptyCommandHandler(state),

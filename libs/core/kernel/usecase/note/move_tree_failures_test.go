@@ -94,7 +94,7 @@ func (f filing) moveOver(w wiring) tree {
 			return nil
 		},
 	})
-	return tree{note.NewMoveFile(notes, w.queries, nil, indexedAlways{})}
+	return tree{note.NewMoveFile(notes, w.queries, nil)}
 }
 
 func (f filing) recordBooks(t *testing.T) {
