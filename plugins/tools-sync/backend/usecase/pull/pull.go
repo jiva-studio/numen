@@ -53,11 +53,16 @@ type Deps struct {
 	State     State
 	Downloads Downloader
 	Guard     Guard
-	Conflicts ports.ConflictResolver
+	Conflicts Resolver
 	Clock     ports.Clock
 	Health    ports.Health
 	LazyHeavy bool
 	Retries   *Retries
+}
+
+// Resolver settles a file both computers changed.
+type Resolver interface {
+	Execute(ctx context.Context, in ports.ConflictInput) (ports.ConflictOutcome, error)
 }
 
 // PullChanges reads the changes after the position of the vault and applies them.

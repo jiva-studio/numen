@@ -1,4 +1,5 @@
-package conflict
+// Package resolveconflict settles a file both computers changed: it keeps the local bytes in a copy next to the file and writes the head over the file.
+package resolveconflict
 
 import (
 	"context"
@@ -12,9 +13,20 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Resolve keeps the local bytes of the file in a copy next to it, then writes the head over the file.
+// Deps are what the use case needs.
+type Deps struct {
+	Host ports.Host
+}
+
+// ResolveConflict keeps the local bytes of a file in a copy next to it and writes the head over the file.
+type ResolveConflict struct{ deps Deps }
+
+// NewResolveConflict returns the use case over the dependencies.
+func NewResolveConflict(deps Deps) *ResolveConflict { return &ResolveConflict{deps: deps} }
+
+// Execute keeps the local bytes of the file in a copy next to it, then writes the head over the file.
 // The host has no call that copies a file, so the bytes pass through memory once.
-func (r *Resolver) Resolve(ctx context.Context, in ports.ConflictInput) (ports.ConflictOutcome, error) {
+func (r *ResolveConflict) Execute(ctx context.Context, in ports.ConflictInput) (ports.ConflictOutcome, error) {
 	none := ports.ConflictOutcome{Applied: nil, Copy: ""}
 	files := r.deps.Host.GetFiles(in.Vault)
 	content, _, err := files.Read(ctx, in.Path)

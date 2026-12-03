@@ -248,11 +248,6 @@ type ConflictOutcome struct {
 	Copy    string
 }
 
-// ConflictResolver settles a file both computers changed.
-type ConflictResolver interface {
-	Resolve(ctx context.Context, in ConflictInput) (ConflictOutcome, error)
-}
-
 // HintEvent is a message of the stream: a hint of a synced vault, or a heartbeat.
 type HintEvent struct {
 	RemoteVaultID string

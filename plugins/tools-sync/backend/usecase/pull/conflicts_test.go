@@ -25,7 +25,7 @@ type countingResolver struct {
 	calls int
 }
 
-func (c *countingResolver) Resolve(ctx context.Context, in ports.ConflictInput) (ports.ConflictOutcome, error) {
+func (c *countingResolver) Execute(ctx context.Context, in ports.ConflictInput) (ports.ConflictOutcome, error) {
 	c.calls++
 	return c.inner.Resolve(ctx, in)
 }
@@ -33,7 +33,7 @@ func (c *countingResolver) Resolve(ctx context.Context, in ports.ConflictInput) 
 // failingResolver is a resolver that cannot settle a conflict.
 type failingResolver struct{}
 
-func (failingResolver) Resolve(context.Context, ports.ConflictInput) (ports.ConflictOutcome, error) {
+func (failingResolver) Execute(context.Context, ports.ConflictInput) (ports.ConflictOutcome, error) {
 	return ports.ConflictOutcome{Applied: nil, Copy: ""}, errors.New("the resolver cannot settle the conflict")
 }
 

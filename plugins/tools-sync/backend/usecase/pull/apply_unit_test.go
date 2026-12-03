@@ -300,7 +300,7 @@ type fakeConflicts struct {
 	err     error
 }
 
-func (f *fakeConflicts) Resolve(ctx context.Context, in ports.ConflictInput) (ports.ConflictOutcome, error) {
+func (f *fakeConflicts) Execute(ctx context.Context, in ports.ConflictInput) (ports.ConflictOutcome, error) {
 	f.calls = append(f.calls, in)
 	if f.err != nil {
 		return ports.ConflictOutcome{}, f.err
