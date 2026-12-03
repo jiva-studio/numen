@@ -135,7 +135,7 @@ func (m pluginFloors) DeleteFloor(_ context.Context, v domain.Vault, recipe stri
 }
 
 type pluginFixture struct {
-	search   Search
+	search   search.PluginSearch
 	embedder *stubEmbedder
 	samples  *stubSamples
 	nearest  *stubNearest
