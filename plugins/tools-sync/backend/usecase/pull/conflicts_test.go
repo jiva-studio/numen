@@ -37,7 +37,7 @@ func (failingResolver) Execute(context.Context, ports.ConflictInput) (ports.Conf
 	return ports.ConflictOutcome{Applied: nil, Copy: ""}, errors.New("the resolver cannot settle the conflict")
 }
 
-func (p *pair) pullWith(t *testing.T, resolver ports.ConflictResolver) restore.PullResult {
+func (p *pair) pullWith(t *testing.T, resolver pull.Resolver) restore.PullResult {
 	t.Helper()
 	deps := p.b.PullDeps()
 	deps.Conflicts = resolver
