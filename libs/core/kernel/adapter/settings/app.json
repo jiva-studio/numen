@@ -180,13 +180,13 @@
       ]
     },
     {
-      "key": "performance.provider",
+      "key": "compute.device",
       "group": "performance",
       "type": "enum",
-      "title": "Model execution provider",
+      "title": "Hardware for local computation",
       "icon": "cpu",
-      "description": "Hardware used when opening local model sessions.",
-      "details": "Auto keeps the default of each engine. A model-specific provider or NUMEN_ONNX_PROVIDER takes precedence. An open session keeps its provider until it closes.",
+      "description": "Hardware used for local computation.",
+      "details": "Auto keeps the default of each feature. An open session keeps its hardware until it closes.",
       "default": "auto",
       "palette": true,
       "options": [

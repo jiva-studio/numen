@@ -22,6 +22,7 @@ type File struct {
 	Titles      Titles      `json:"naming"`
 	Editor      Editor      `json:"editor"`
 	Performance Performance `json:"performance"`
+	Compute     Compute     `json:"compute"`
 	Search      Search      `json:"search"`
 	Texts       Texts
 	Plugins     map[string]map[string]any
@@ -34,6 +35,7 @@ type appObject struct {
 	Titles      Titles           `json:"naming"`
 	Editor      Editor           `json:"editor"`
 	Performance Performance      `json:"performance"`
+	Compute     Compute          `json:"compute"`
 	Search      *Search          `json:"search"`
 	Logging     *LoggingSettings `json:"logging"`
 	Keys        *Keys            `json:"keys"`
@@ -47,6 +49,7 @@ type appSections struct {
 	Titles      *Titles          `json:"naming"`
 	Editor      *Editor          `json:"editor"`
 	Performance *Performance     `json:"performance"`
+	Compute     *Compute         `json:"compute"`
 	Search      *Search          `json:"search"`
 	Logging     *LoggingSettings `json:"logging"`
 	Keys        *Keys            `json:"keys"`
@@ -86,7 +89,7 @@ func (f *File) MarshalJSON() ([]byte, error) {
 	}{
 		{keyVersion, f.Header.Version},
 		{settings.AppOwner, appObject{
-			f.Appearance, f.Titles, f.Editor, f.Performance, &f.Search,
+			f.Appearance, f.Titles, f.Editor, f.Performance, f.Compute, &f.Search,
 			&LoggingSettings{f.Texts[keyLogLevel]}, &Keys{f.Texts[keyCredentialsFile]}, &Vaults{f.Texts[keyVaultsFolder]},
 		}},
 	}
@@ -183,7 +186,7 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 		return false, err
 	}
 	logging, keys, vaults := LoggingSettings{f.Texts[keyLogLevel]}, Keys{f.Texts[keyCredentialsFile]}, Vaults{f.Texts[keyVaultsFolder]}
-	sections := appSections{&f.Appearance, &f.Titles, &f.Editor, &f.Performance, &f.Search, &logging, &keys, &vaults}
+	sections := appSections{&f.Appearance, &f.Titles, &f.Editor, &f.Performance, &f.Compute, &f.Search, &logging, &keys, &vaults}
 	err = json.Unmarshal(content, &sections)
 	f.Texts = Texts{keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder}
 	return hasInterfaceScale, err
@@ -282,6 +285,7 @@ func DefaultFile() File {
 		Titles:      DefaultTitles(),
 		Editor:      DefaultEditor(),
 		Performance: DefaultPerformance(),
+		Compute:     DefaultCompute(),
 		Search:      DefaultSearch(),
 		Texts:       DefaultTexts(),
 		Plugins:     map[string]map[string]any{},

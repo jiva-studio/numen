@@ -29,7 +29,7 @@ func TestTheShellDeclaresItsSettingsInTheFormatOfAManifest(t *testing.T) {
 		"appearance.textScale",
 		"naming.syncTitleAndFilename",
 		"performance.profile",
-		"performance.provider",
+		"compute.device",
 	} {
 		declared := findDeclaredSetting(t, key)
 		if declared.Title == "" {
@@ -75,9 +75,9 @@ func TestTheScalesAreRangesWithTheirBoundsAndDefaults(t *testing.T) {
 
 func TestTheModeAndTheProfileAreEnumsOfTheWordsTheFileUses(t *testing.T) {
 	for key, want := range map[string][]string{
-		"appearance.mode":      {"system", "light", "dark"},
-		"performance.provider": {"auto", "cpu", "coreml", "cuda", "directml", "rocm"},
-		"performance.profile":  {"eco", "low", "balanced", "high", "maximum"},
+		"appearance.mode":     {"system", "light", "dark"},
+		"compute.device":      {"auto", "cpu", "coreml", "cuda", "directml", "rocm"},
+		"performance.profile": {"eco", "low", "balanced", "high", "maximum"},
 	} {
 		declared := findDeclaredSetting(t, key)
 		var got []string
@@ -149,7 +149,7 @@ func TestTheSettingsOfTheShellAreDeclaredForThePaletteWithTheirIcon(t *testing.T
 		"appearance.textScale",
 		"naming.syncTitleAndFilename",
 		"performance.profile",
-		"performance.provider",
+		"compute.device",
 	} {
 		declared := findDeclaredSetting(t, key)
 		if !declared.Palette {
@@ -314,7 +314,7 @@ func TestEverySettingOfTheShellNamesADeclaredGroupOrNone(t *testing.T) {
 		"search.mergeGapBytes":              "limits",
 		"search.maxQueryBytes":              "limits",
 		"performance.profile":               "performance",
-		"performance.provider":              "performance",
+		"compute.device":                    "performance",
 		"performance.disableDmabufRenderer": "performance",
 	}
 	for _, one := range settings.GetAppDeclaration() {

@@ -81,7 +81,7 @@ func configurePluginHost(c settingsParts, prefs *PluginPreferences, hosts *setti
 	settingsusecase.NewApplyToPlugins(settingsusecase.ApplyToPluginsDeps{
 		Codec: settingsadapter.JSONCodec{}, Config: prefs.Configuration, Write: openWriteSettings(c), Notify: notifyPlugins(c, prefs),
 		Subscribe: prefs.Views.Follow(subscribe), Hosts: hosts,
-	}).Execute(s.Plugins, getPluginPerformance(compute, s.Performance.Provider))
+	}).Execute(s.Plugins, getPluginPerformance(compute, s.Compute.Device))
 }
 
 func getDeclarations(c settingsParts) settingsdomain.Declarations {
@@ -175,7 +175,7 @@ func notifyPlugins(c settingsParts, prefs *PluginPreferences) *settingsusecase.N
 			if err != nil {
 				return plugindomain.Performance{}, err
 			}
-			return getPluginPerformance(settingsusecase.NewResolveCompute(machineadapter.SpecsReader{}).Execute(selected.Performance.Profile), selected.Performance.Provider), nil
+			return getPluginPerformance(settingsusecase.NewResolveCompute(machineadapter.SpecsReader{}).Execute(selected.Performance.Profile), selected.Compute.Device), nil
 		},
 	})
 }
