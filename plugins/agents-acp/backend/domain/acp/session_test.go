@@ -446,7 +446,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 				`{"jsonrpc":"2.0","id":1,"result":{"stopReason":"end_turn"}}`,
 			),
 		}
-		sess := &Session{proc: proc, timer: new(clocktest.Fake), program: "agent", id: "s1", names: map[string]string{}}
+		sess := &Session{proc: proc, program: "agent", id: "s1", names: map[string]string{}}
 		reason, err := sess.Prompt(t.Context(), []string{"hi"}, &stubHandler{})
 		if err != nil || reason != StopEndTurn {
 			t.Fatalf("Prompt = (%q, %v), want (%q, nil)", reason, err, StopEndTurn)
@@ -502,7 +502,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 			<-cancelSent
 			return []byte(`{"jsonrpc":"2.0","id":1,"result":{"stopReason":"canceled"}}`), nil
 		}
-		sess := &Session{proc: proc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := &Session{proc: proc, timer: new(clocktest.Fake), program: "agent", id: "s1", names: map[string]string{}}
 		reason, err := sess.Prompt(ctx, []string{"hi"}, nil)
 		if err != nil || !reason.IsCanceled() {
 			t.Fatalf("Prompt = (%q, %v), want canceled reason", reason, err)
