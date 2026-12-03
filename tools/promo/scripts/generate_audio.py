@@ -30,7 +30,7 @@ def main() -> None:
         raise SystemExit("Set ELEVENLABS_API_KEY before running generate_audio.py")
 
     stamp = time.strftime("%H%M%S")
-    proj_path = PROJ_DIR / "numen-promo.openscreen"
+    proj_path = PROJ_DIR / "promo.openscreen"
     proj = json.loads(proj_path.read_text())
     clips = proj["timeline"]["clips"]
     starts = {c["reason"]: c["timelineStartSec"] for c in clips}

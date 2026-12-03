@@ -7,8 +7,8 @@ import sys
 
 def main() -> None:
     proj_dir = pathlib.Path(__file__).resolve().parent
-    src = proj_dir / "numen-promo.openscreen"
-    dst = pathlib.Path(sys.argv[1]).expanduser().resolve() if len(sys.argv) > 1 else pathlib.Path.home() / "Desktop" / "numen-promo.openscreen"
+    src = proj_dir / "promo.openscreen"
+    dst = pathlib.Path(sys.argv[1]).expanduser().resolve() if len(sys.argv) > 1 else pathlib.Path.home() / "Desktop" / "promo.openscreen"
 
     project = json.loads(src.read_text())
     for asset in project.get("assets", []):

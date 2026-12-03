@@ -12,7 +12,7 @@ Reproducible macOS pipeline for recording 2560×1440 @ 60 FPS Retina promo scene
 - `scripts/generate_audio.py` — ElevenLabs `eleven_v4` voiceover generator (reads `ELEVENLABS_API_KEY` from env) + Mixkit BGM processor.
 - `config/numen.json` — clean promo settings (`md.numen.tools.taxonomy` enabled; title-bar status plugins disabled).
 - `vault/` — deterministic `Physics` seed vault (18 linked markdown notes + 47s `Lectures/Lecture 4.mp3`).
-- `project/` — portable `numen-promo.openscreen` project, `prepare_openscreen.py`, and organized assets under `project/assets/{cards,scenes,audio}/`.
+- `project/` — portable `promo.openscreen` project, `prepare_openscreen.py`, and organized assets under `project/assets/{cards,scenes,audio}/`.
 
 ## Open the included Openscreen project
 
@@ -22,7 +22,7 @@ On macOS with [Openscreen](https://github.com/siddharthvaddem/openscreen) instal
 python3 tools/promo/project/prepare_openscreen.py
 ```
 
-This writes `~/Desktop/numen-promo.openscreen` with local absolute paths to `tools/promo/project/assets/`. Open Openscreen and choose **File → Load Project…**.
+This writes `~/Desktop/promo.openscreen` with local absolute paths to `tools/promo/project/assets/`. Open Openscreen and choose **File → Load Project…**.
 
 ## Regenerate voiceover & music
 
