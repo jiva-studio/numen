@@ -117,3 +117,29 @@ func TestAHoldKeepsTheLockOfALaterHoldWhenItsOwnTimerWasStopped(t *testing.T) {
 		t.Errorf("count %d locks, want the later hold kept", locks.getCount())
 	}
 }
+
+type cancelingLocks struct {
+	fakeLocks
+	cancel context.CancelFunc
+}
+
+func (l *cancelingLocks) Lock(ctx context.Context, v domain.Vault) (func(), error) {
+	release, err := l.fakeLocks.Lock(ctx, v)
+	l.cancel()
+	return release, err
+}
+
+func TestAHoldForACallerCanceledDuringTheLockIsReleased(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	locks := &cancelingLocks{cancel: cancel}
+	hold := hold.NewLocks(locks, testsupport.NewClock(), hold.LockHold)
+
+	id, err := hold.Execute(ctx, domain.Vault{})
+
+	if err == nil {
+		t.Errorf("a canceled caller got the hold %q", id)
+	}
+	if locks.getCount() != 0 {
+		t.Errorf("count %d locks after the cancel, want 0", locks.getCount())
+	}
+}

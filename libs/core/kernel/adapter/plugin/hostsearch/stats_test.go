@@ -138,7 +138,7 @@ func TestGetIndexStatsRefusesNoModelAndFailsWhenIndexFails(t *testing.T) {
 	}
 
 	f.search.Source = nil
-	if _, err := f.search.GetIndexStats(t.Context(), getVault()); !errors.Is(err, plugin.ErrNoModel) {
+	if _, err := f.search.GetIndexStats(t.Context(), getVault()); !errors.Is(err, plugin.ErrNoSearchSource) {
 		t.Errorf("an installation with no model gave %v", err)
 	}
 }

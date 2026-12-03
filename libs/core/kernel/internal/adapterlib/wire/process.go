@@ -25,7 +25,7 @@ func DescribePluginProcesses(statuses []plugin.ProcessStatus) []*v1.PluginProces
 			HealthText:         status.HealthText,
 			StartedBy:          describeHolder(status.StartedBy),
 			Holders:            describeHolders(status.Holders),
-			ModelProviders:     describeModelProviders(status.ModelProviders),
+			Details:            describeDetails(status.Details),
 		})
 	}
 	return out
@@ -50,10 +50,10 @@ func describeHolders(holders []plugin.Holder) []*v1.PluginLeaseHolder {
 	return out
 }
 
-func describeModelProviders(providers []plugin.ModelProvider) []*v1.ModelProvider {
-	out := make([]*v1.ModelProvider, 0, len(providers))
-	for _, row := range providers {
-		out = append(out, &v1.ModelProvider{Stage: row.Stage, Provider: row.Provider})
+func describeDetails(details []plugin.ProcessDetail) []*v1.ProcessDetail {
+	out := make([]*v1.ProcessDetail, 0, len(details))
+	for _, row := range details {
+		out = append(out, &v1.ProcessDetail{Label: row.Label, Value: row.Value})
 	}
 	return out
 }

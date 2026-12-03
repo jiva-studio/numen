@@ -281,16 +281,16 @@ func TestACallThatNeedsAModelIsRefusedWhereThereIsNone(t *testing.T) {
 	f.search.Source = nil
 	ctx := t.Context()
 
-	if _, err := f.search.GetEmbeddingState(ctx, getVault()); !errors.Is(err, plugin.ErrNoModel) {
+	if _, err := f.search.GetEmbeddingState(ctx, getVault()); !errors.Is(err, plugin.ErrNoSearchSource) {
 		t.Errorf("state gave %v", err)
 	}
-	if _, err := f.search.EmbedTexts(ctx, []string{"a"}); !errors.Is(err, plugin.ErrNoModel) {
+	if _, err := f.search.EmbedTexts(ctx, []string{"a"}); !errors.Is(err, plugin.ErrNoSearchSource) {
 		t.Errorf("embedding gave %v", err)
 	}
-	if _, err := f.search.SampleSimilarities(ctx, getVault(), "r", nil); !errors.Is(err, plugin.ErrNoModel) {
+	if _, err := f.search.SampleSimilarities(ctx, getVault(), "r", nil); !errors.Is(err, plugin.ErrNoSearchSource) {
 		t.Errorf("sampling gave %v", err)
 	}
-	if err := f.search.SetSearchFloor(ctx, getVault(), "r", 0.5); !errors.Is(err, plugin.ErrNoModel) {
+	if err := f.search.SetSearchFloor(ctx, getVault(), "r", 0.5); !errors.Is(err, plugin.ErrNoSearchSource) {
 		t.Errorf("setting a floor gave %v", err)
 	}
 }

@@ -180,22 +180,22 @@ type ProcessRelease interface {
 	ReleaseProcess(ctx context.Context, pluginID string)
 }
 
-// ModelProviderReport records the providers of the running model stages of a plugin process.
-type ModelProviderReport interface {
-	SetModelProviders(pluginID, token string, revision uint64, rows []plugin.ModelProvider) bool
+// DetailReport records the details a plugin reports about its process.
+type DetailReport interface {
+	SetDetails(pluginID, token string, revision uint64, rows []plugin.ProcessDetail) bool
 }
 
 // ProcessCalls is what a plugin reports about its own process. A host without them answers that it does
 // not manage plugin processes on request.
 type ProcessCalls interface {
 	ReleaseProcess(ctx context.Context, pluginID string)
-	ReportModelProviders(pluginID, token string, revision uint64, rows []plugin.ModelProvider) bool
+	ReportDetails(pluginID, token string, revision uint64, rows []plugin.ProcessDetail) bool
 }
 
-// ProcessUseCases serves ProcessCalls with the host's process release and model provider store.
+// ProcessUseCases serves ProcessCalls with the host's process release and detail store.
 type ProcessUseCases struct {
-	Release   ProcessRelease
-	Providers ModelProviderReport
+	Release ProcessRelease
+	Details DetailReport
 }
 
 func (p ProcessUseCases) ReleaseProcess(ctx context.Context, pluginID string) {
@@ -204,11 +204,11 @@ func (p ProcessUseCases) ReleaseProcess(ctx context.Context, pluginID string) {
 	}
 }
 
-func (p ProcessUseCases) ReportModelProviders(pluginID, token string, revision uint64, rows []plugin.ModelProvider) bool {
-	if p.Providers == nil {
+func (p ProcessUseCases) ReportDetails(pluginID, token string, revision uint64, rows []plugin.ProcessDetail) bool {
+	if p.Details == nil {
 		return false
 	}
-	return p.Providers.SetModelProviders(pluginID, token, revision, rows)
+	return p.Details.SetDetails(pluginID, token, revision, rows)
 }
 
 // HealthReport puts a health item in the list as the plugin's. It returns plugin.ErrInvalidHealth for an
@@ -260,7 +260,7 @@ type TextVersions interface {
 
 // SearchIndex is the search index of the vaults, as the plugins that call the host read it. Each
 // call works the vault it is given. A call that names a recipe other than the one of the model in use
-// returns plugin.ErrRecipeMismatch, and one on an installation with no model returns plugin.ErrNoModel.
+// returns plugin.ErrRecipeMismatch, and one on an installation with no model returns plugin.ErrNoSearchSource.
 type SearchIndex interface {
 	// GetEmbeddingState is the model in use and how far the vault is embedded under it.
 	GetEmbeddingState(ctx context.Context, v domain.Vault) (plugin.EmbeddingState, error)

@@ -93,29 +93,29 @@ func (*ReleaseProcessResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostprocess_proto_rawDescGZIP(), []int{1}
 }
 
-type ReportModelProvidersRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	Providers []*ModelProvider       `protobuf:"bytes,1,rep,name=providers,proto3" json:"providers,omitempty"`
-	// Increases with each change to the open stages for this process.
+type ReportDetailsRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Details []*ProcessDetail       `protobuf:"bytes,1,rep,name=details,proto3" json:"details,omitempty"`
+	// Increases with each change to the details of this process.
 	Revision      uint64 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ReportModelProvidersRequest) Reset() {
-	*x = ReportModelProvidersRequest{}
+func (x *ReportDetailsRequest) Reset() {
+	*x = ReportDetailsRequest{}
 	mi := &file_numen_v1_hostprocess_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ReportModelProvidersRequest) String() string {
+func (x *ReportDetailsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ReportModelProvidersRequest) ProtoMessage() {}
+func (*ReportDetailsRequest) ProtoMessage() {}
 
-func (x *ReportModelProvidersRequest) ProtoReflect() protoreflect.Message {
+func (x *ReportDetailsRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_hostprocess_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -127,45 +127,45 @@ func (x *ReportModelProvidersRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ReportModelProvidersRequest.ProtoReflect.Descriptor instead.
-func (*ReportModelProvidersRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use ReportDetailsRequest.ProtoReflect.Descriptor instead.
+func (*ReportDetailsRequest) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostprocess_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *ReportModelProvidersRequest) GetProviders() []*ModelProvider {
+func (x *ReportDetailsRequest) GetDetails() []*ProcessDetail {
 	if x != nil {
-		return x.Providers
+		return x.Details
 	}
 	return nil
 }
 
-func (x *ReportModelProvidersRequest) GetRevision() uint64 {
+func (x *ReportDetailsRequest) GetRevision() uint64 {
 	if x != nil {
 		return x.Revision
 	}
 	return 0
 }
 
-type ReportModelProvidersResponse struct {
+type ReportDetailsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ReportModelProvidersResponse) Reset() {
-	*x = ReportModelProvidersResponse{}
+func (x *ReportDetailsResponse) Reset() {
+	*x = ReportDetailsResponse{}
 	mi := &file_numen_v1_hostprocess_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ReportModelProvidersResponse) String() string {
+func (x *ReportDetailsResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ReportModelProvidersResponse) ProtoMessage() {}
+func (*ReportDetailsResponse) ProtoMessage() {}
 
-func (x *ReportModelProvidersResponse) ProtoReflect() protoreflect.Message {
+func (x *ReportDetailsResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_hostprocess_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -177,8 +177,8 @@ func (x *ReportModelProvidersResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ReportModelProvidersResponse.ProtoReflect.Descriptor instead.
-func (*ReportModelProvidersResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use ReportDetailsResponse.ProtoReflect.Descriptor instead.
+func (*ReportDetailsResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostprocess_proto_rawDescGZIP(), []int{3}
 }
 
@@ -188,14 +188,14 @@ const file_numen_v1_hostprocess_proto_rawDesc = "" +
 	"\n" +
 	"\x1anumen/v1/hostprocess.proto\x12\bnumen.v1\x1a\x15numen/v1/plugin.proto\"\x17\n" +
 	"\x15ReleaseProcessRequest\"\x18\n" +
-	"\x16ReleaseProcessResponse\"p\n" +
-	"\x1bReportModelProvidersRequest\x125\n" +
-	"\tproviders\x18\x01 \x03(\v2\x17.numen.v1.ModelProviderR\tproviders\x12\x1a\n" +
-	"\brevision\x18\x02 \x01(\x04R\brevision\"\x1e\n" +
-	"\x1cReportModelProvidersResponse2\xd0\x01\n" +
+	"\x16ReleaseProcessResponse\"e\n" +
+	"\x14ReportDetailsRequest\x121\n" +
+	"\adetails\x18\x01 \x03(\v2\x17.numen.v1.ProcessDetailR\adetails\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\x04R\brevision\"\x17\n" +
+	"\x15ReportDetailsResponse2\xbb\x01\n" +
 	"\x12HostProcessService\x12S\n" +
-	"\x0eReleaseProcess\x12\x1f.numen.v1.ReleaseProcessRequest\x1a .numen.v1.ReleaseProcessResponse\x12e\n" +
-	"\x14ReportModelProviders\x12%.numen.v1.ReportModelProvidersRequest\x1a&.numen.v1.ReportModelProvidersResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\x0eReleaseProcess\x12\x1f.numen.v1.ReleaseProcessRequest\x1a .numen.v1.ReleaseProcessResponse\x12P\n" +
+	"\rReportDetails\x12\x1e.numen.v1.ReportDetailsRequest\x1a\x1f.numen.v1.ReportDetailsResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_hostprocess_proto_rawDescOnce sync.Once
@@ -211,18 +211,18 @@ func file_numen_v1_hostprocess_proto_rawDescGZIP() []byte {
 
 var file_numen_v1_hostprocess_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_numen_v1_hostprocess_proto_goTypes = []any{
-	(*ReleaseProcessRequest)(nil),        // 0: numen.v1.ReleaseProcessRequest
-	(*ReleaseProcessResponse)(nil),       // 1: numen.v1.ReleaseProcessResponse
-	(*ReportModelProvidersRequest)(nil),  // 2: numen.v1.ReportModelProvidersRequest
-	(*ReportModelProvidersResponse)(nil), // 3: numen.v1.ReportModelProvidersResponse
-	(*ModelProvider)(nil),                // 4: numen.v1.ModelProvider
+	(*ReleaseProcessRequest)(nil),  // 0: numen.v1.ReleaseProcessRequest
+	(*ReleaseProcessResponse)(nil), // 1: numen.v1.ReleaseProcessResponse
+	(*ReportDetailsRequest)(nil),   // 2: numen.v1.ReportDetailsRequest
+	(*ReportDetailsResponse)(nil),  // 3: numen.v1.ReportDetailsResponse
+	(*ProcessDetail)(nil),          // 4: numen.v1.ProcessDetail
 }
 var file_numen_v1_hostprocess_proto_depIdxs = []int32{
-	4, // 0: numen.v1.ReportModelProvidersRequest.providers:type_name -> numen.v1.ModelProvider
+	4, // 0: numen.v1.ReportDetailsRequest.details:type_name -> numen.v1.ProcessDetail
 	0, // 1: numen.v1.HostProcessService.ReleaseProcess:input_type -> numen.v1.ReleaseProcessRequest
-	2, // 2: numen.v1.HostProcessService.ReportModelProviders:input_type -> numen.v1.ReportModelProvidersRequest
+	2, // 2: numen.v1.HostProcessService.ReportDetails:input_type -> numen.v1.ReportDetailsRequest
 	1, // 3: numen.v1.HostProcessService.ReleaseProcess:output_type -> numen.v1.ReleaseProcessResponse
-	3, // 4: numen.v1.HostProcessService.ReportModelProviders:output_type -> numen.v1.ReportModelProvidersResponse
+	3, // 4: numen.v1.HostProcessService.ReportDetails:output_type -> numen.v1.ReportDetailsResponse
 	3, // [3:5] is the sub-list for method output_type
 	1, // [1:3] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name

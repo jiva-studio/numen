@@ -4,7 +4,6 @@ package search
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"connectrpc.com/connect"
 
@@ -102,9 +101,8 @@ func (h *Handler) SearchNames(
 func (h *Handler) SearchText(
 	ctx context.Context, r *connect.Request[v1.SearchTextRequest],
 ) (*connect.Response[v1.SearchTextResponse], error) {
-	query := r.Msg.GetQuery()
 	showing := h.vaults.GetCurrentVault()
-	if strings.TrimSpace(query) == "" || showing.ID == "" {
+	if showing.ID == "" {
 		return connect.NewResponse(&v1.SearchTextResponse{}), nil
 	}
 
@@ -118,7 +116,7 @@ func (h *Handler) SearchText(
 	if err := ctx.Err(); err != nil {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
-	found, err := h.findText.Execute(ctx, showing, query, mode, int(r.Msg.GetLimit()))
+	found, err := h.findText.Execute(ctx, showing, r.Msg.GetQuery(), mode, int(r.Msg.GetLimit()))
 	if errors.Is(err, context.Canceled) {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
@@ -160,7 +158,7 @@ func (h *Handler) CancelSearch(
 }
 
 // GetIndexStats answers what the index of the shown vault holds, with the model in use. A window with no
-// search source answers NO_MODEL, and one showing no vault NO_VAULT.
+// search source answers NO_SEARCH_SOURCE, and one showing no vault NO_VAULT.
 func (h *Handler) GetIndexStats(
 	ctx context.Context, _ *connect.Request[v1.GetIndexStatsRequest],
 ) (*connect.Response[v1.GetIndexStatsResponse], error) {
@@ -169,7 +167,7 @@ func (h *Handler) GetIndexStats(
 		model = h.stats.Source.Describe()
 	}
 	if !model.IsDescribed() {
-		return connect.NewResponse(&v1.GetIndexStatsResponse{Error: v1.ErrorCode_ERROR_CODE_NO_MODEL}), nil
+		return connect.NewResponse(&v1.GetIndexStatsResponse{Error: v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE}), nil
 	}
 	showing := h.vaults.GetCurrentVault()
 	if showing.ID == "" {

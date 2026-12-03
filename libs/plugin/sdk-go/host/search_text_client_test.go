@@ -81,7 +81,7 @@ func TestSearchClientReturnsErrorsOfTextSearch(t *testing.T) {
 		want error
 	}{
 		"no vault":          {&textSearchHost{code: v1.ErrorCode_ERROR_CODE_NO_VAULT}, host.ErrNoVault},
-		"no search index":   {&textSearchHost{code: v1.ErrorCode_ERROR_CODE_NO_MODEL}, host.ErrNoModel},
+		"no search index":   {&textSearchHost{code: v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE}, host.ErrNoSearchSource},
 		"permission denied": {&textSearchHost{status: connect.NewError(connect.CodePermissionDenied, errors.New("no"))}, host.ErrPermissionDenied},
 	} {
 		t.Run(name, func(t *testing.T) {
