@@ -26,8 +26,10 @@ export function useTextFile(path: string, files: TextFiles) {
   let isOpen = false
 
   let shown: TextDocument | null = null
+  // Stryker disable next-line StringLiteral: `open` reads the file's break before any editor is shown
   let lineBreak: LineBreak = '\n'
   let baseline: string | null = null
+  // Stryker disable next-line StringLiteral: `open` reads the saved text before any editor is shown
   let saved = ''
   let onDisk: FileText | null = null
   let running: Promise<void> | null = null
@@ -37,6 +39,7 @@ export function useTextFile(path: string, files: TextFiles) {
 
   const toDocumentText = (text: string): string => text.replace(/\r\n?/g, '\n')
 
+  // Stryker disable next-line ConditionalExpression: the text is asked about only once an editor is shown
   const isDirty = (): boolean => shown !== null && (isWriteForced || shown.getText() !== saved)
 
   const holdText = (text: string): TextDocument => {
@@ -176,6 +179,7 @@ export function useTextFile(path: string, files: TextFiles) {
 
     /** Starts the write of an edit, unless saving is paused. */
     edit: (): void => {
+      // Stryker disable next-line ConditionalExpression,LogicalOperator: a write loop writes nothing while saving is paused or before an editor is shown
       if (isOpen && conflict.value === null) save().catch(() => undefined)
     },
 
@@ -191,6 +195,7 @@ export function useTextFile(path: string, files: TextFiles) {
        * unwritten. Text that stays unwritten is kept for the flush of the window to ask about.
        */
       release: async (): Promise<boolean> => {
+        // Stryker disable next-line LogicalOperator: the file is open exactly when an editor is shown
         if (!isOpen || !shown) return true
         shown = holdText(shown.getText())
         await save()
@@ -199,6 +204,7 @@ export function useTextFile(path: string, files: TextFiles) {
 
       /** Writes what is not written yet, and rejects with what stays unwritten. */
       flush: async (): Promise<void> => {
+        // Stryker disable next-line ConditionalExpression: a write loop writes nothing before an editor is shown, and nothing is left unwritten then
         if (!isOpen) return
         await save()
         if (conflict.value === null && !isDirty()) return

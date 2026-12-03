@@ -59,7 +59,7 @@ const open = async (disk: Disk, path = PATH, hasBuffers = true) => {
   await flushPromises()
   const element = wrapper.element.querySelector('.cm-editor')
   const editor = element ? EditorView.findFromDOM(element as HTMLElement) : null
-  return { editor, host, buffers }
+  return { editor, host, buffers, context }
 }
 
 const openEditor = async (disk: Disk, path = PATH, hasBuffers = true) => {
@@ -114,6 +114,21 @@ describe('a text file opened in the Text Editor', () => {
     expect(getAlert().exists()).toBe(true)
     expect(wrapper!.find('.cm-content[contenteditable="true"]').exists()).toBe(false)
     expect(disk.files.writeText).not.toHaveBeenCalled()
+  })
+})
+
+describe('the settings of the editor changed while a text file is open', () => {
+  it('show the line numbers and stop wrapping long lines when the person asks for that', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\nBread\n' })
+    const { context } = await openEditor(disk)
+    expect(wrapper!.find('.cm-lineNumbers').exists()).toBe(false)
+    expect(wrapper!.find('.cm-content.cm-lineWrapping').exists()).toBe(true)
+
+    context.setEditorSettings({ lineNumbers: true, softWrap: false })
+    await flushPromises()
+
+    expect(wrapper!.find('.cm-lineNumbers').exists()).toBe(true)
+    expect(wrapper!.find('.cm-content.cm-lineWrapping').exists()).toBe(false)
   })
 })
 

@@ -10,10 +10,11 @@ export const createDisk = (files: Record<string, string>) => {
   let writes = 0
   const stamp = () => `at-${++writes}`
   for (const [path, text] of Object.entries(files)) held.set(path, { text, at: stamp() })
-  const readText = vi.fn(async (path: string) => {
+  const read = async (path: string) => {
     const one = held.get(path)
     return one ? asValue({ ...one }) : asFailure<FileFailure>('notFound')
-  })
+  }
+  const readText = vi.fn(read)
   const writeText = vi.fn(async (path: string, text: string, baseline: string | null) => {
     const one = held.get(path)
     if (baseline !== null && one?.at !== baseline) return asFailure<FileFailure>('changed')
@@ -23,6 +24,7 @@ export const createDisk = (files: Record<string, string>) => {
   })
   return {
     files: { readText, writeText },
+    read,
     getText: (path: string) => held.get(path)?.text,
     getAt: (path: string) => held.get(path)?.at,
     /** Another program writes the file. */
@@ -36,10 +38,9 @@ export type Disk = ReturnType<typeof createDisk>
 
 /** The next read of the disk reads the file now and answers when the returned function is called. */
 export const holdNextRead = (disk: Disk) => {
-  const read = disk.files.readText.getMockImplementation()!
   let answer!: () => void
   disk.files.readText.mockImplementationOnce((path) => {
-    const held = read(path)
+    const held = disk.read(path)
     return new Promise((resolve) => {
       answer = () => resolve(held)
     })

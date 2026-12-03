@@ -157,6 +157,30 @@ describe('a text file that is written', () => {
     expect(shown.document.getText()).toBe('ab')
   })
 
+  it('checks the vault once for each change that came while a write went on', async () => {
+    const disk = createDisk({ [PATH]: 'a' })
+    const write = disk.files.writeText.getMockImplementation()!
+    let finish!: () => void
+    disk.files.writeText.mockImplementationOnce(
+      (path, text, baseline) =>
+        new Promise((resolve) => {
+          finish = () => resolve(write(path, text, baseline))
+        }),
+    )
+    const { file, shown } = await open(disk)
+    typeAtEnd(shown, 'b')
+    await vi.waitFor(() => expect(disk.files.writeText).toHaveBeenCalledTimes(1))
+    await file.checkDisk()
+    finish()
+    await vi.waitFor(() => expect(disk.files.readText).toHaveBeenCalledTimes(2))
+
+    typeAtEnd(shown, 'c')
+    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('abc'))
+    await flushPromises()
+
+    expect(disk.files.readText).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps the place of the cursor when a change of the vault is its own write', async () => {
     const disk = createDisk({ [PATH]: 'Milk\nBread\n' })
     const { file, shown } = await open(disk)
@@ -210,6 +234,47 @@ describe('a text file that is written', () => {
 
     await vi.waitFor(() => expect(file.failure.value).toBe('unreachable'))
     expect(file.conflict.value).toBeNull()
+  })
+})
+
+describe('a text file whose write fails', () => {
+  it('shows that the file is not reachable where the write itself fails', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { file, shown } = await open(disk)
+    disk.files.writeText.mockRejectedValueOnce(new Error('the vault is gone'))
+
+    typeAtEnd(shown, 'Bread\n')
+
+    await vi.waitFor(() => expect(file.failure.value).toBe('unreachable'))
+  })
+
+  it('is written when the person keeps the text the quit stopped on', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { file, shown } = await open(disk)
+    failNextWrite(disk, 'readOnly')
+    failNextWrite(disk, 'readOnly')
+    typeAtEnd(shown, 'Bread\n')
+    await vi.waitFor(() => expect(file.failure.value).toBe('readOnly'))
+
+    const failure = getFailure(await catchFlush(file))
+    await failure.unsaved[0]!.keep()
+
+    expect(disk.getText(PATH)).toBe('Milk\nBread\n')
+    expect(file.failure.value).toBeNull()
+  })
+
+  it('shows that the file is not there where the person takes the file of a text that was removed', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { file, shown } = await open(disk)
+    disk.remove(PATH)
+    typeAtEnd(shown, 'Bread\n')
+    await vi.waitFor(() => expect(file.conflict.value).toBe('gone'))
+    const failure = getFailure(await catchFlush(file))
+
+    await failure.unsaved[0]!.take()
+
+    expect(file.failure.value).toBe('notFound')
+    expect(shown.document.getText()).toBe('Milk\nBread\n')
   })
 })
 
@@ -270,6 +335,18 @@ describe('a text file changed on disk while its tab has text that is not written
     expect(shown.document.getText()).toBe('Milk\n')
     expect(disk.files.writeText).toHaveBeenCalledTimes(writes)
     expect(disk.getText(PATH)).toBe('Milk\nTea\n')
+  })
+
+  it('shows the disk version a tab that was closed asked for, so the quit has nothing left to write', async () => {
+    const { disk, file } = await openUnwritten()
+    await file.buffer.release()
+    const writes = disk.files.writeText.mock.calls.length
+    const failure = getFailure(await catchFlush(file))
+
+    await failure.unsaved[0]!.take()
+
+    await expect(file.buffer.flush()).resolves.toBeUndefined()
+    expect(disk.files.writeText).toHaveBeenCalledTimes(writes)
   })
 
   it('shows the disk version it read when the person takes it, and reads nothing more', async () => {

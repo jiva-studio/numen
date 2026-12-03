@@ -3,6 +3,7 @@ export type LineBreak = '\n' | '\r\n'
 
 export function findLineBreak(text: string): LineBreak {
   const at = text.indexOf('\n')
+  // Stryker disable next-line EqualityOperator,ConditionalExpression: a break at the start, or none, has no character before it that could be a carriage return
   return at > 0 && text[at - 1] === '\r' ? '\r\n' : '\n'
 }
 
