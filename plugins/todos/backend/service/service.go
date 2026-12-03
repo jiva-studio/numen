@@ -20,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/edit"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
+	getday "github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/queryfns"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/tasktools"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/todos"
@@ -184,7 +185,9 @@ func Mount(s *server.Server) error {
 	})
 	lock := ports.NewWriteLock()
 	done := complete.New(vault, vault, tasks, lock)
-	vaults := NewVaults(vault.GetVaultID, tasks, tasktools.Scope{Tasks: tasks, Editor: edit.New(vault, vault, tasks, lock), Completer: done})
+	editor := edit.New(vault, vault, tasks, lock)
+	listed := complete.NewSetListedTaskDone(editor, done, getday.New(clock.System{}))
+	vaults := NewVaults(vault.GetVaultID, tasks, tasktools.Scope{Tasks: tasks, Editor: editor, Completer: listed})
 	ctx := getClosedContext(s)
 	if err := mount(ctx, s, tasks, done, log); err != nil {
 		return err
