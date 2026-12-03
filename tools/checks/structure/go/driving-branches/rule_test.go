@@ -39,8 +39,9 @@ func TestBranchScope_ReadsTheDrivingPaths(t *testing.T) {
 	}
 }
 
-var fixtureTree = map[string]string{
-	"domain/vault/vault.go": `package vault
+func getFixtureTree() map[string]string {
+	return map[string]string{
+		"domain/vault/vault.go": `package vault
 
 type Span struct{ Start int }
 
@@ -49,7 +50,7 @@ type Vault struct {
 	Open bool
 }
 `,
-	"usecase/list/list.go": `package list
+		"usecase/list/list.go": `package list
 
 import (
 	"context"
@@ -70,7 +71,7 @@ type Close struct{}
 
 func (Close) Execute(ctx context.Context, v vault.Vault) error { return nil }
 `,
-	"adapter/window/vaults/vaults.go": `package vaults
+		"adapter/window/vaults/vaults.go": `package vaults
 
 import (
 	"context"
@@ -332,7 +333,7 @@ func (h *Handler) Logs(ctx context.Context) error {
 	return err
 }
 `,
-	"adapter/driven/arrange/arrange.go": `package arrange
+		"adapter/driven/arrange/arrange.go": `package arrange
 
 import (
 	"context"
@@ -356,7 +357,7 @@ func (Arranger) Allows(name string) bool { return name != "" }
 
 func (Arranger) Label(v vault.Vault) string { return v.Name }
 `,
-	"gen/wire/wire.go": `package wire
+		"gen/wire/wire.go": `package wire
 
 type Item struct{}
 
@@ -370,7 +371,7 @@ func (*Request) ProtoReflect() {}
 
 func (*Request) GetItems() []*Item { return nil }
 `,
-	"adapter/other/other.go": `package other
+		"adapter/other/other.go": `package other
 
 import (
 	"context"
@@ -396,8 +397,8 @@ func (h *Handler) ClosingLoop(ctx context.Context) error {
 	return nil
 }
 `,
-	"plugins/sample/backend/domain/card/card.go": "package card\n\ntype Card struct{ Done bool }\n",
-	"plugins/sample/backend/service/service.go": `package service
+		"plugins/sample/backend/domain/card/card.go": "package card\n\ntype Card struct{ Done bool }\n",
+		"plugins/sample/backend/service/service.go": `package service
 
 import (
 	"context"
@@ -432,7 +433,7 @@ func convertDone(cards []card.Card) int {
 	return done
 }
 `,
-	"plugins/sample/backend/wire/cardwire/cardwire.go": `package cardwire
+		"plugins/sample/backend/wire/cardwire/cardwire.go": `package cardwire
 
 import (
 	"context"
@@ -467,18 +468,11 @@ func convertDone(cards []card.Card) int {
 	return done
 }
 `,
-}
-
-func copyTree() map[string]string {
-	tree := make(map[string]string, len(fixtureTree))
-	for name, text := range fixtureTree {
-		tree[name] = text
 	}
-	return tree
 }
 
 func TestBranchRule_RejectsABranchOverDomainDataThatActs(t *testing.T) {
-	pkgs := load.LoadFixture(t, load.WriteTreeFixture(t, copyTree()))
+	pkgs := load.LoadFixture(t, load.WriteTreeFixture(t, getFixtureTree()))
 	found, functions := load.ListBranchesOverData(pkgs, newFixtureScope())
 	want := []string{
 		"ClosingLoop if over v.Open",
@@ -502,7 +496,7 @@ func TestBranchRule_RejectsABranchOverDomainDataThatActs(t *testing.T) {
 }
 
 func TestSequenceRule_RejectsAMethodCallingTwoHeldCollaborators(t *testing.T) {
-	pkgs := load.LoadFixture(t, load.WriteTreeFixture(t, copyTree()))
+	pkgs := load.LoadFixture(t, load.WriteTreeFixture(t, getFixtureTree()))
 	found, functions := load.ListSequencedCollaborators(pkgs, newFixtureScope())
 	want := []string{
 		"ClosingLoop sequences close, list",

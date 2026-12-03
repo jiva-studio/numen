@@ -143,8 +143,6 @@ func (r *branchReader) listBranches() []Finding {
 	return found
 }
 
-// isDrop reports whether the statements are one continue: the row is left out of the result, a decision over it.
-// A continue after the row was written to the result only ends the mapping of it.
 func isDrop(statements []ast.Stmt) bool {
 	if len(statements) != 1 {
 		return false
@@ -159,11 +157,12 @@ func isDropElse(statement ast.Stmt) bool {
 }
 
 func hasDropClause(statement *ast.SwitchStmt) bool {
-	return slices.ContainsFunc(statement.Body.List, func(clause ast.Stmt) bool { return isDrop(clause.(*ast.CaseClause).Body) })
+	return slices.ContainsFunc(statement.Body.List, func(clause ast.Stmt) bool {
+		caseClause, ok := clause.(*ast.CaseClause)
+		return ok && isDrop(caseClause.Body)
+	})
 }
 
-// isBracket reports whether the branch only defers: it holds a resource for the rest of the call, as a lease
-// taken when the collaborator grants it, and decides nothing about data.
 func isBracket(statement *ast.IfStmt) bool {
 	if statement.Else != nil || len(statement.Body.List) == 0 {
 		return false
@@ -176,7 +175,11 @@ func (r *branchReader) getSwitchData(statement *ast.SwitchStmt) ast.Expr {
 		return statement.Tag
 	}
 	for _, clause := range statement.Body.List {
-		for _, one := range clause.(*ast.CaseClause).List {
+		caseClause, isCase := clause.(*ast.CaseClause)
+		if !isCase {
+			continue
+		}
+		for _, one := range caseClause.List {
 			if r.isData(one) {
 				return one
 			}
@@ -199,8 +202,6 @@ func getTypeSwitchSubject(assign ast.Stmt) ast.Expr {
 	return nil
 }
 
-// readTaint marks each variable that receives a collaborator's answer, a domain value or a value computed from
-// a marked one. An error is never marked: mapping it to a code is not a decision over data.
 func (r *branchReader) readTaint() {
 	info := r.pkg.TypesInfo
 	for changed := true; changed; {
@@ -248,7 +249,6 @@ func isErrorType(t types.Type) bool {
 	return types.Identical(t, types.Universe.Lookup("error").Type())
 }
 
-// isData reports whether the expression holds a domain value, a marked variable or the answer of a collaborator.
 func (r *branchReader) isData(expr ast.Expr) bool {
 	if expr == nil {
 		return false
@@ -282,8 +282,6 @@ func (r *branchReader) isData(expr ast.Expr) bool {
 	return found
 }
 
-// isActing reports whether the nodes call a collaborator that is no query, start work,
-// or change state that is not a local of the function: a field copied into a result or a local is none of these.
 func (r *branchReader) isActing(nodes ...ast.Node) bool {
 	acting := false
 	for _, root := range nodes {
@@ -308,8 +306,6 @@ func (r *branchReader) isActing(nodes ...ast.Node) bool {
 	return acting
 }
 
-// isAbsenceGuard reports whether the expression compares a value with nil: whether an optional collaborator or
-// result is there says nothing about the data in it.
 func (r *branchReader) isAbsenceGuard(expr *ast.BinaryExpr) bool {
 	if expr.Op != token.EQL && expr.Op != token.NEQ {
 		return false
@@ -318,8 +314,6 @@ func (r *branchReader) isAbsenceGuard(expr *ast.BinaryExpr) bool {
 	return info.Types[expr.X].IsNil() || info.Types[expr.Y].IsNil()
 }
 
-// isLookupOfTransport reports whether the call gives a collaborator nothing but values of the transport: a route
-// found for a request path is dispatch, not a decision over data.
 func (r *branchReader) isLookupOfTransport(call *ast.CallExpr) bool {
 	if _, ok := r.getCollaborator(call); !ok || len(call.Args) == 0 {
 		return false
@@ -327,7 +321,6 @@ func (r *branchReader) isLookupOfTransport(call *ast.CallExpr) bool {
 	return !slices.ContainsFunc(call.Args, func(arg ast.Expr) bool { return !r.isTransport(arg) })
 }
 
-// isTransport reports whether the expression reads from a request, a response writer, a context or a stream.
 func (r *branchReader) isTransport(expr ast.Expr) bool {
 	for {
 		switch one := expr.(type) {
@@ -357,8 +350,6 @@ func (r *branchReader) isTransport(expr ast.Expr) bool {
 	}
 }
 
-// isTransportType reports whether t is a type of net/http or context, or a stream of connect: a request
-// carries the path and the headers, whatever the handler derives from them.
 func isTransportType(t types.Type) bool {
 	named := getNamedType(t)
 	if named == nil || named.Obj().Pkg() == nil {
@@ -369,8 +360,6 @@ func isTransportType(t types.Type) bool {
 		(strings.HasSuffix(path, "connectrpc.com/connect") && strings.HasSuffix(named.Obj().Name(), "Stream"))
 }
 
-// isBoundGuard reports whether the expression only compares values with the bounds of package math: it guards
-// a conversion between sizes of numbers and says nothing of the domain.
 func (r *branchReader) isBoundGuard(expr ast.Expr) bool {
 	binary, ok := ast.Unparen(expr).(*ast.BinaryExpr)
 	if !ok {
@@ -394,8 +383,6 @@ func (r *branchReader) isMathConstant(expr ast.Expr) bool {
 	return ok && constant.Pkg() != nil && constant.Pkg().Path() == "math"
 }
 
-// isQuery reports whether the call answers a value and no error: a lookup that cannot fail changes nothing the
-// caller learns of, so a branch that only runs one acts on nothing.
 func (r *branchReader) isQuery(call *ast.CallExpr) bool {
 	signature, ok := types.Unalias(r.pkg.TypesInfo.TypeOf(call.Fun)).Underlying().(*types.Signature)
 	if !ok || signature.Results().Len() == 0 {
@@ -432,9 +419,6 @@ func (r *branchReader) isOuterState(target ast.Expr) bool {
 	}
 }
 
-// getCollaborator reports whether the call runs a method of a type of the repository that is no domain value
-// and not the receiver's own method, or a function field that takes a context. The field of the receiver that
-// holds it is the second result, nil when the call does not go through one.
 func (r *branchReader) getCollaborator(call *ast.CallExpr) (types.Object, bool) {
 	selector, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
 	if !ok {
@@ -477,8 +461,6 @@ func (r *branchReader) isRepositoryBehavior(t types.Type) bool {
 	return !isDomainData(named) && !isMessage(named)
 }
 
-// isMessage reports whether t is a generated message of the schema: it holds the fields of a call and answers
-// them through getters, and runs nothing.
 func isMessage(t *types.Named) bool {
 	for method := range types.NewMethodSet(types.NewPointer(t)).Methods() {
 		if method.Obj().Name() == "ProtoReflect" {
@@ -519,7 +501,11 @@ func (r *branchReader) getSequenceFinding() (Finding, bool) {
 		if !ok {
 			return true
 		}
-		sources := append(slices.Clone(call.Args), ast.Unparen(call.Fun).(*ast.SelectorExpr).X)
+		selector, isSelector := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+		if !isSelector {
+			return true
+		}
+		sources := append(slices.Clone(call.Args), selector.X)
 		for _, from := range r.getOrigins(sources...) {
 			if from != to {
 				fields = append(fields, from.Name(), to.Name())
@@ -535,8 +521,6 @@ func (r *branchReader) getSequenceFinding() (Finding, bool) {
 	return NewFinding(r.pkg.Fset, r.function.Pos(), r.function.Name.Name+" sequences "+strings.Join(fields, ", ")), true
 }
 
-// getHeldCollaborator returns the field of the receiver that holds the collaborator the call runs a method of.
-// The field has a type declared in another package: a type of the same package is the state of the receiver.
 func (r *branchReader) getHeldCollaborator(call *ast.CallExpr) (types.Object, bool) {
 	field, ok := r.getCollaborator(call)
 	if !ok || field == nil {
@@ -546,8 +530,6 @@ func (r *branchReader) getHeldCollaborator(call *ast.CallExpr) (types.Object, bo
 	return field, named == nil || named.Obj().Pkg() != r.pkg.Types
 }
 
-// readOrigins marks each variable with the collaborators whose answers it holds, directly or through a value
-// computed from a marked one.
 func (r *branchReader) readOrigins() {
 	for changed := true; changed; {
 		changed = false
@@ -584,7 +566,6 @@ func (r *branchReader) readOrigins() {
 	}
 }
 
-// getOrigins returns the collaborators whose answer the expressions hold. A call without arguments is no origin.
 func (r *branchReader) getOrigins(exprs ...ast.Expr) []types.Object {
 	var found []types.Object
 	add := func(field types.Object) {
@@ -614,12 +595,12 @@ func getNamedType(t types.Type) *types.Named {
 	if pointer, ok := types.Unalias(t).(*types.Pointer); ok {
 		t = pointer.Elem()
 	}
-	named, _ := types.Unalias(t).(*types.Named)
-	return named
+	if named, ok := types.Unalias(t).(*types.Named); ok {
+		return named
+	}
+	return nil
 }
 
-// isDomainData reports whether t is, or holds as element, a data type of a domain or use case package: not an
-// interface and not a use case, which has an Execute method.
 func isDomainData(t types.Type) bool {
 	for {
 		switch one := types.Unalias(t).(type) {
