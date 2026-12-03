@@ -379,8 +379,10 @@ func (c *Computer) DeleteDeps() deletions.Deps {
 func (c *Computer) PreviewDeps() preview.Deps {
 	return preview.Deps{
 		Heads: listheads.NewListHeads(listheads.Deps{
-			Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), Journals: c.State, CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud,
-			Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Crypto: c.Account, Identity: c.Account,
+			Keys: catalog.NewListVaultKeys(c.CatalogDeps()),
+			Heads: restore.NewListVaultHeads(restore.HeadDeps{
+				Identity: c.Account, Chain: c.Cloud, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{},
+			}),
 		}),
 		Host: c.Host,
 	}

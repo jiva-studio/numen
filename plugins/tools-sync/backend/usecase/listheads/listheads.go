@@ -6,58 +6,47 @@ import (
 	"encoding/hex"
 	"slices"
 
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
 )
 
 const keySize = 32
 
 // ErrUnknownRemoteVault means the account has no synced vault of the id.
-var ErrUnknownRemoteVault = catalog.ErrUnknownRemoteVault
+var ErrUnknownRemoteVault = vaultlink.ErrUnknownRemoteVault
+
+// KeyLister reads the keys of a synced vault from the verified catalog.
+type KeyLister interface {
+	Execute(ctx context.Context, remoteID []byte) ([]vaultlink.VaultKey, error)
+}
+
+// HeadLister reads the verified heads of the live files of a synced vault.
+type HeadLister interface {
+	Execute(ctx context.Context, vault transfer.Vault) ([]domain.Head, error)
+}
 
 // Deps are what the use case needs.
 type Deps struct {
-	Catalog        ports.CatalogAccess
-	Journals       ports.Journals
-	Chain          ports.Chain
-	Revisions      ports.RevisionReader
-	Crypto         ports.Crypto
-	Identity       ports.Identity
-	CatalogFormat  vaultlink.CatalogFormat
-	RevisionFormat note.RevisionFormat
+	Keys  KeyLister
+	Heads HeadLister
 }
 
 // ListHeads lists the heads of a synced vault.
-type ListHeads struct {
-	keys  *catalog.ListVaultKeys
-	heads *restore.ListVaultHeads
-}
+type ListHeads struct{ deps Deps }
 
 // NewListHeads returns the use case over the dependencies.
-func NewListHeads(deps Deps) *ListHeads {
-	return &ListHeads{
-		keys: catalog.NewListVaultKeys(catalog.Deps{
-			Catalog: deps.Catalog, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity,
-			Host: nil, State: nil, Journals: deps.Journals, Cloud: nil, Challenges: nil, Forget: nil, Health: nil, Random: nil, Locker: nil,
-		}),
-		heads: restore.NewListVaultHeads(restore.HeadDeps{
-			Identity: deps.Identity, Chain: deps.Chain, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat,
-		}),
-	}
-}
+func NewListHeads(deps Deps) *ListHeads { return &ListHeads{deps: deps} }
 
-// Execute reads the keys of the vault from the catalog, then every page of its revisions, and returns the live notes
+// Execute reads the keys of the vault from the catalog, then the heads of its files, and returns the live notes
 // whose revision verified. A revision that does not verify takes its file out of the list.
 func (u *ListHeads) Execute(ctx context.Context, remoteID string) ([]ports.Head, error) {
 	id, err := hex.DecodeString(remoteID)
 	if err != nil {
 		return nil, ErrUnknownRemoteVault
 	}
-	keys, err := u.keys.Execute(ctx, id)
+	keys, err := u.deps.Keys.Execute(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +54,7 @@ func (u *ListHeads) Execute(ctx context.Context, remoteID string) ([]ports.Head,
 	if err != nil {
 		return nil, err
 	}
-	found, err := u.heads.Execute(ctx, vault)
+	found, err := u.deps.Heads.Execute(ctx, vault)
 	if err != nil {
 		return nil, err
 	}

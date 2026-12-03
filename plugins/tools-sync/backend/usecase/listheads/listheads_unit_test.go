@@ -16,6 +16,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
+	usecaserestore "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
 )
 
 type stubIdentity struct {
@@ -72,6 +74,29 @@ func (stubJournals) ReadJournal(context.Context, restore.Kind) (restore.Journal,
 }
 
 func (stubJournals) WriteJournal(context.Context, restore.Journal) error { return nil }
+
+// portDeps are the ports the real use cases of the catalog and of the restore read through.
+type portDeps struct {
+	Catalog        ports.CatalogAccess
+	Journals       ports.Journals
+	Chain          ports.Chain
+	Revisions      ports.RevisionReader
+	Crypto         ports.Crypto
+	Identity       ports.Identity
+	CatalogFormat  vaultlink.CatalogFormat
+	RevisionFormat note.RevisionFormat
+}
+
+func build(deps portDeps) *ListHeads {
+	return NewListHeads(Deps{
+		Keys: catalog.NewListVaultKeys(catalog.Deps{
+			Catalog: deps.Catalog, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Journals: deps.Journals,
+		}),
+		Heads: usecaserestore.NewListVaultHeads(usecaserestore.HeadDeps{
+			Identity: deps.Identity, Chain: deps.Chain, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat,
+		}),
+	})
+}
 
 type pageCall struct {
 	vaultID []byte
@@ -234,7 +259,7 @@ func createLiveStoredRevision(
 	return &note.StoredRevision{Revision: rev, ID: revID[:], Seq: version}
 }
 
-func createBaseDeps(t *testing.T, vaultID []byte, body vaultlink.CatalogBody) (Deps, []byte, []byte, *stubCrypto, *stubRevisions) {
+func createBaseDeps(t *testing.T, vaultID []byte, body vaultlink.CatalogBody) (portDeps, []byte, []byte, *stubCrypto, *stubRevisions) {
 	t.Helper()
 	chainBytes, deviceSignKey := createTestChain(t)
 	validSig := bytes.Repeat([]byte{0x11}, 64)
@@ -252,7 +277,7 @@ func createBaseDeps(t *testing.T, vaultID []byte, body vaultlink.CatalogBody) (D
 		Signature:       validSig,
 		EncryptedBody:   []byte("sealed-body-v1"),
 	}
-	deps := Deps{
+	deps := portDeps{
 		Catalog:        &stubCatalog{entries: []*vaultlink.CatalogEntry{entry}},
 		Journals:       stubJournals{},
 		Chain:          &stubChain{chain: chainBytes},
@@ -268,7 +293,7 @@ func createBaseDeps(t *testing.T, vaultID []byte, body vaultlink.CatalogBody) (D
 func TestListHeads_InvalidHexRemoteIDReturnsUnknownVault(t *testing.T) {
 	t.Parallel()
 	revs := &stubRevisions{}
-	adapter := NewListHeads(Deps{Revisions: revs})
+	adapter := build(portDeps{Revisions: revs})
 
 	got, err := adapter.Execute(t.Context(), "not-hex!")
 
@@ -287,19 +312,19 @@ func TestListHeads_AuthorErrors(t *testing.T) {
 	chainBytes, _ := createTestChain(t)
 
 	idErr := errors.New("identity read failed")
-	if _, err := NewListHeads(Deps{Identity: &stubIdentity{err: idErr}}).Execute(t.Context(), remoteID); !errors.Is(err, idErr) {
+	if _, err := build(portDeps{Identity: &stubIdentity{err: idErr}}).Execute(t.Context(), remoteID); !errors.Is(err, idErr) {
 		t.Errorf("identity error = %v, want %v", err, idErr)
 	}
 
 	chainErr := errors.New("chain read failed")
-	if _, err := NewListHeads(Deps{
+	if _, err := build(portDeps{
 		Identity: &stubIdentity{id: session.Identity{Chain: chainBytes}},
 		Chain:    &stubChain{err: chainErr},
 	}).Execute(t.Context(), remoteID); !errors.Is(err, chainErr) {
 		t.Errorf("chain error = %v, want %v", err, chainErr)
 	}
 
-	if _, err := NewListHeads(Deps{
+	if _, err := build(portDeps{
 		Identity: &stubIdentity{id: session.Identity{Chain: chainBytes}},
 		Chain:    &stubChain{chain: []byte("corrupt-chain")},
 	}).Execute(t.Context(), remoteID); err == nil {
@@ -318,7 +343,7 @@ func TestListHeads_CatalogAndKeyErrors(t *testing.T) {
 		deps, _, _, _, _ := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
 		catErr := errors.New("catalog unavailable")
 		deps.Catalog = &stubCatalog{err: catErr}
-		if _, err := NewListHeads(deps).Execute(t.Context(), remoteID); !errors.Is(err, catErr) {
+		if _, err := build(deps).Execute(t.Context(), remoteID); !errors.Is(err, catErr) {
 			t.Errorf("error = %v, want %v", err, catErr)
 		}
 	})
@@ -326,14 +351,14 @@ func TestListHeads_CatalogAndKeyErrors(t *testing.T) {
 	t.Run("catalog check error", func(t *testing.T) {
 		deps, _, _, _, _ := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
 		deps.CatalogFormat = stubCatalogFormat{checkErr: errors.New("bad entry")}
-		if _, err := NewListHeads(deps).Execute(t.Context(), remoteID); !errors.Is(err, vaultlink.ErrInvalidCatalog) {
+		if _, err := build(deps).Execute(t.Context(), remoteID); !errors.Is(err, vaultlink.ErrInvalidCatalog) {
 			t.Errorf("error = %v, want ErrInvalidCatalog", err)
 		}
 	})
 
 	t.Run("vault not in catalog", func(t *testing.T) {
 		deps, _, _, _, _ := createBaseDeps(t, otherVaultID, vaultlink.CatalogBody{Key: key0[:]})
-		if _, err := NewListHeads(deps).Execute(t.Context(), remoteID); !errors.Is(err, ErrUnknownRemoteVault) {
+		if _, err := build(deps).Execute(t.Context(), remoteID); !errors.Is(err, ErrUnknownRemoteVault) {
 			t.Errorf("error = %v, want ErrUnknownRemoteVault", err)
 		}
 	})
@@ -342,7 +367,7 @@ func TestListHeads_CatalogAndKeyErrors(t *testing.T) {
 		deps, _, _, crypto, _ := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
 		openErr := errors.New("cannot decrypt")
 		crypto.err = openErr
-		_, err := NewListHeads(deps).Execute(t.Context(), remoteID)
+		_, err := build(deps).Execute(t.Context(), remoteID)
 		if !errors.Is(err, openErr) {
 			t.Errorf("error = %v, want wrapped %v", err, openErr)
 		}
@@ -351,7 +376,7 @@ func TestListHeads_CatalogAndKeyErrors(t *testing.T) {
 	t.Run("invalid catalog body JSON", func(t *testing.T) {
 		deps, _, _, crypto, _ := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
 		crypto.plain = []byte("{not-json")
-		if _, err := NewListHeads(deps).Execute(t.Context(), remoteID); err == nil {
+		if _, err := build(deps).Execute(t.Context(), remoteID); err == nil {
 			t.Error("error = nil, want parse error")
 		}
 	})
@@ -360,7 +385,7 @@ func TestListHeads_CatalogAndKeyErrors(t *testing.T) {
 		deps, _, _, _, _ := createBaseDeps(t, vaultID, vaultlink.CatalogBody{
 			Keys: []vaultlink.VaultKey{{Epoch: 0, Key: bytes.Repeat([]byte{0x09}, 31)}},
 		})
-		if _, err := NewListHeads(deps).Execute(t.Context(), remoteID); !errors.Is(err, ErrUnknownRemoteVault) {
+		if _, err := build(deps).Execute(t.Context(), remoteID); !errors.Is(err, ErrUnknownRemoteVault) {
 			t.Errorf("error = %v, want ErrUnknownRemoteVault", err)
 		}
 	})
@@ -443,7 +468,7 @@ func TestListHeads_UsesLastMatchingCatalogEntryAndPaginates(t *testing.T) {
 		},
 	}
 
-	got, err := NewListHeads(deps).Execute(t.Context(), remoteID)
+	got, err := build(deps).Execute(t.Context(), remoteID)
 	if err != nil {
 		t.Fatalf("ListHeads() error = %v", err)
 	}
@@ -486,7 +511,7 @@ func TestListHeads_PageErrorPropagates(t *testing.T) {
 	revs.pages = []note.RevisionPage{{NextSeq: 4, HasMore: true}}
 	revs.errs = []error{nil, pageErr}
 
-	got, err := NewListHeads(deps).Execute(t.Context(), remoteID)
+	got, err := build(deps).Execute(t.Context(), remoteID)
 	if !errors.Is(err, pageErr) || got != nil {
 		t.Errorf("ListHeads() = %v, %v, want nil, %v", got, err, pageErr)
 	}
@@ -510,7 +535,7 @@ func TestListHeads_StuckPageReturnsError(t *testing.T) {
 	deps.RevisionFormat = protocolPageFormat{stubRevisionFormat{validSig: validSig}}
 	revs.pages = []note.RevisionPage{{NextSeq: 0, HasMore: true}, {NextSeq: 0, HasMore: true}}
 
-	got, err := NewListHeads(deps).Execute(t.Context(), remoteID)
+	got, err := build(deps).Execute(t.Context(), remoteID)
 
 	if !errors.Is(err, syncprotocol.ErrPageStuck) || got != nil {
 		t.Errorf("ListHeads() = %v, %v, want nil, ErrPageStuck", got, err)
