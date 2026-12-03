@@ -27,7 +27,7 @@ type VaultOpener struct {
 	scan     Rebuildable
 	Buffered WriteRecorder
 	Refresh  Refresher
-	sweep    VersionSweep
+	sweep    *SweepVersions
 }
 
 // Rebuildable is the walk of a vault, which can be set to rebuild the index instead of trusting it.
@@ -35,15 +35,10 @@ type Rebuildable interface {
 	SetRebuild(rebuild bool) Scan
 }
 
-// VersionSweep deletes the text versions of the paths a vault no longer holds.
-type VersionSweep interface {
-	Execute(ctx context.Context, v domain.Vault) error
-}
-
 // ConfigureVaultOpener constructs a VaultOpener with the given watcher, scan, buffered repository, refresh and
 // sweep.
 func ConfigureVaultOpener(
-	watcher VaultWatcher, scan Rebuildable, buffered WriteRecorder, refresh Refresher, sweep VersionSweep,
+	watcher VaultWatcher, scan Rebuildable, buffered WriteRecorder, refresh Refresher, sweep *SweepVersions,
 ) *VaultOpener {
 	return &VaultOpener{
 		watcher:  watcher,
@@ -87,7 +82,7 @@ type OpenVault struct {
 	buffered       WriteRecorder
 	refresh        Refresher
 	scan           progressScanner
-	sweep          VersionSweep
+	sweep          *SweepVersions
 	vault          domain.Vault
 	errorHandler   window.ErrorHandler
 	watching       runner

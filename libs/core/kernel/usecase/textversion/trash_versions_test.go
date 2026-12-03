@@ -73,7 +73,7 @@ func TestDeleteTrashedKeepsVersionsOfOtherFiles(t *testing.T) {
 	}
 }
 
-func TestDeleteUnderTheRootDeletesTheVersionsOfEveryPathNotKept(t *testing.T) {
+func TestDeletingAtTheRootDeletesTheVersionsOfEveryPathNotRetained(t *testing.T) {
 	s := newScene(t)
 	trashed := s.trashScan(t)
 	version, ok := s.findVersion(t, s.getReaderVersion())

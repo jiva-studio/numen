@@ -128,23 +128,14 @@ func createVaultOpener(c vaultParts, db *vaultIndex) *indexing.VaultOpener {
 func createVaultOpenerWith(c vaultParts,
 	db *vaultIndex, walking vaultport.VaultReaders, watcher indexing.VaultWatcher,
 ) *indexing.VaultOpener {
-	scan := indexing.NewScan(
-		walking,
-		db.Vaults(),
-		db.Notes(),
-		db.NoteQueries(),
-		db.Maintenance(),
-		db.Sources(),
-	)
+	scan := indexing.NewScan(walking, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
 	c.SetNoteCut(&scan)
 	scan.Walks = &db.Walks
 
 	orphans := newOrphanVersions(db, c.Options)
 	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Notes()}
-	sweep := indexing.NewSweepVersions(c.Readers, db.Sources(), orphans, note.TrashDir)
-	return indexing.ConfigureVaultOpener(
-		watcher, indexing.NewScanWithVersions(scan, orphans), buffered, createRefresh(c, db, buffered), sweep,
-	)
+	return indexing.ConfigureVaultOpener(watcher, indexing.NewScanWithVersions(scan, orphans), buffered, createRefresh(c, db, buffered),
+		indexing.NewSweepVersions(c.Readers, db.Sources(), orphans, note.TrashDir))
 }
 
 func createRefresh(c vaultParts, db *vaultIndex, notes noteport.NoteRepository) indexing.Refresh {
@@ -154,7 +145,6 @@ func createRefresh(c vaultParts, db *vaultIndex, notes noteport.NoteRepository) 
 	})
 }
 
-// newOrphanVersions deletes the text versions of the files a pass finds removed, with their files in the plugin folders.
 func newOrphanVersions(db *vaultIndex, options vaultconfig.Options) textversion.TrashVersions {
 	return textversion.NewTrashVersions(db.Versions, derivedfile.TextStores{Options: options})
 }

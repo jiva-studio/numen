@@ -15,7 +15,7 @@ import (
 
 // The text versions recorded for a path the index and the vault no longer hold are removed when the
 // vault opens, with the file the plugin that textVersion each one keeps for it.
-func TestOpeningAVaultRemovesTheTextVersionsOfPathsItNoLongerHolds(t *testing.T) {
+func TestOpeningAVaultRemovesTheTextVersionsOfMissingPaths(t *testing.T) {
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
 	wiring := cfg.buildVaultWiring()
 	db, err := openIndex(wiring, t.Context())

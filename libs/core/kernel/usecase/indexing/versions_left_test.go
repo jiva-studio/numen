@@ -169,7 +169,7 @@ func TestARefreshRemovesTheTextVersionsOfANoteDeletedDuringASession(t *testing.T
 	s.requirePresent(t, lecture)
 }
 
-func TestARefreshRemovesTheTextVersionsOfEveryFileUnderARemovedFolder(t *testing.T) {
+func TestARefreshRemovesTheTextVersionsOfEveryFileInARemovedFolder(t *testing.T) {
 	t.Parallel()
 	s := newVersionScene(t, map[string]string{"Scans/Index.md": "# Scans\n", "Links/Lecture.md": lectureNote})
 	writeFile(t, s.v, "Scans/2026/page.pdf", "%PDF-1.7 scanned page of the lecture notes")
@@ -231,7 +231,7 @@ func TestTextDiscoveryRemovesTheTextVersionsOfAFileDeletedWhileTheAppWasOff(t *t
 	s.requirePresent(t, second)
 }
 
-func TestTheSweepRemovesTheTextVersionsOfPathsTheIndexNoLongerHolds(t *testing.T) {
+func TestTheSweepRemovesTheTextVersionsOfPathsMissingFromTheIndex(t *testing.T) {
 	t.Parallel()
 	s := newVersionScene(t, map[string]string{"Links/Lecture.md": lectureNote})
 	writeFile(t, s.v, "Scans/new.pdf", "%PDF-1.7 a scan no pass has recorded yet")

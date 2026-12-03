@@ -25,7 +25,7 @@ type SweepVersions struct {
 }
 
 // NewSweepVersions returns the sweep over the vault readers, the paths the index holds and the
-// versions it deletes. The versions under the trash folder stay: the file they belong to can come back.
+// versions it deletes. Versions under the trash folder are not deleted: restoring a file from the trash restores them.
 func NewSweepVersions(readers vaultport.VaultReaders, sources IndexedPaths, versions OrphanVersions, trash string) *SweepVersions {
 	return &SweepVersions{readers: readers, sources: sources, versions: versions, trash: trash}
 }
