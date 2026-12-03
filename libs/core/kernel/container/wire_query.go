@@ -60,7 +60,7 @@ func newFindSearchResults(
 func readSearchLimits(settingsDeps settingsParts, errorHandler func(error)) (searchquerydomain.Limits, searchquerydomain.StageLimits) {
 	file, err := createSettingsStore(settingsDeps).ReadCheckedFile()
 	if err != nil {
-		reportSearchFallback(errorHandler, err)
+		reportError(errorHandler, err)
 		return searchquerydomain.DefaultLimits(), searchquerydomain.DefaultStageLimits()
 	}
 	return file.Search.GetLimits()

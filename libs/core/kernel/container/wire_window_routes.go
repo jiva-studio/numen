@@ -3,6 +3,7 @@ package container
 import (
 	"context"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/crashfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	indexnote "github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
@@ -224,15 +225,10 @@ func (c Config) RecordStart(res *Resources, build domainlogs.Build) {
 
 func mountLogs(w *windowRoutes, entries *logsusecase.Entries, install pluginInstall, settingsDeps settingsParts, vaultDeps vaultParts) {
 	record := openRecordLog(vaultDeps.IndexPath, entries, settingsDeps.SettingsFiles.GetLogLevel, vaultDeps.Clock)
-	watch := logsusecase.NewWatch(entries, logfiles.NewBesideIndex(vaultDeps.IndexPath), vaultDeps.Clock)
-	if err := logsusecase.NewReportCrash(logfiles.NewCrashFileBesideIndex(vaultDeps.IndexPath), record).Execute(); err != nil {
-		settingsDeps.HandleError(err)
-	}
+	reportError(settingsDeps.HandleError, logsusecase.NewReportCrash(crashfile.NewBesideIndex(vaultDeps.IndexPath), record).Execute())
 	w.page.Gate.SetCallTrace(vaultDeps.Clock, vaultDeps.RecordLog)
-	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) {
-		l.Logs = record
-	})
-	handler := windowlogs.NewHandler(watch, record, settingsDeps.SettingsFiles.GetLogLevel, writeLogLevel(settingsDeps))
+	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) { l.Logs = record })
+	handler := windowlogs.NewHandler(logsusecase.NewWatch(entries, logfiles.NewBesideIndex(vaultDeps.IndexPath), vaultDeps.Clock), record, settingsDeps.SettingsFiles.GetLogLevel, writeLogLevel(settingsDeps))
 	w.Installation.Mount(editor.NewRoute(windowlogs.NewRoute(handler, w.page.Gate.CountQuestions())))
 }
 

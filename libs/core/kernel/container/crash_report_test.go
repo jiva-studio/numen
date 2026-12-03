@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/crashfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/logfiles"
 	logsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/logs"
@@ -105,7 +106,7 @@ func TestLongCrashTextIsTruncated(t *testing.T) {
 }
 
 func reportCrash(indexPath string, record *logsusecase.Record, handleError func(error)) {
-	if err := logsusecase.NewReportCrash(logfiles.NewCrashFileBesideIndex(indexPath), record).Execute(); err != nil {
+	if err := logsusecase.NewReportCrash(crashfile.NewBesideIndex(indexPath), record).Execute(); err != nil {
 		handleError(err)
 	}
 }

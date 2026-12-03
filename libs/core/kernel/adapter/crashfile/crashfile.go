@@ -1,4 +1,6 @@
-package logfiles
+// Package crashfile keeps the file in the logs folder that receives the Go runtime's report of an unrecovered
+// panic or a fatal error of the process, for the next start to read.
+package crashfile
 
 import (
 	"errors"
@@ -11,26 +13,31 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 )
 
-const crashFileName = "crash.txt"
+const (
+	fileName = "crash.txt"
 
-// CrashFile is the file in the logs folder that receives the runtime's report of an unrecovered panic
+	privateDirMode  fs.FileMode = 0o700
+	privateFileMode fs.FileMode = 0o600
+)
+
+// File is the file in the logs folder that receives the runtime's report of an unrecovered panic
 // or a fatal error. It stays empty while no run crashes.
-type CrashFile struct {
+type File struct {
 	path string
 }
 
-// NewCrashFileBesideIndex returns the crash file in the logs folder beside indexPath, or one that records
+// NewBesideIndex returns the crash file in the logs folder beside indexPath, or one that records
 // and holds nothing when indexPath is empty.
-func NewCrashFileBesideIndex(indexPath string) *CrashFile {
+func NewBesideIndex(indexPath string) *File {
 	if indexPath == "" {
-		return &CrashFile{}
+		return &File{}
 	}
-	return &CrashFile{path: filepath.Join(filepath.Dir(indexPath), "logs", crashFileName)}
+	return &File{path: filepath.Join(filepath.Dir(indexPath), "logs", fileName)}
 }
 
 // SetAsCrashOutput makes the runtime append the report of an unrecovered panic or a fatal error of
 // this process, with the stacks of all goroutines, to the crash file.
-func (c *CrashFile) SetAsCrashOutput() error {
+func (c *File) SetAsCrashOutput() error {
 	if c.path == "" {
 		return nil
 	}
@@ -47,7 +54,7 @@ func (c *CrashFile) SetAsCrashOutput() error {
 
 // ReadCrash returns what earlier runs wrote to the crash file, and false when the file is absent or
 // empty.
-func (c *CrashFile) ReadCrash() (logs.Crash, bool, error) {
+func (c *File) ReadCrash() (logs.Crash, bool, error) {
 	if c.path == "" {
 		return logs.Crash{}, false, nil
 	}
@@ -70,7 +77,7 @@ func (c *CrashFile) ReadCrash() (logs.Crash, bool, error) {
 
 // ClearCrash empties the crash file. It truncates rather than removes the file because this process
 // holds it open as its crash output, and a removed file would take this run's crash with it.
-func (c *CrashFile) ClearCrash() error {
+func (c *File) ClearCrash() error {
 	if err := os.Truncate(c.path, 0); err != nil {
 		return fmt.Errorf("clear crash file %s: %w", c.path, err)
 	}

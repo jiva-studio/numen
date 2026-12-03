@@ -1,4 +1,4 @@
-package logfiles_test
+package crashfile_test
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/logfiles"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/crashfile"
 )
 
 const (
@@ -25,7 +25,7 @@ func TestMain(m *testing.M) {
 }
 
 func runChild(index, end string) {
-	if err := logfiles.NewCrashFileBesideIndex(index).SetAsCrashOutput(); err != nil {
+	if err := crashfile.NewBesideIndex(index).SetAsCrashOutput(); err != nil {
 		os.Exit(3)
 	}
 	if end != "panic" {
@@ -53,7 +53,7 @@ func TestCrashFileRecordsGoroutinePanic(t *testing.T) {
 		t.Fatalf("child = %v, want exit status 2 of a panic", err)
 	}
 
-	crashes := logfiles.NewCrashFileBesideIndex(index)
+	crashes := crashfile.NewBesideIndex(index)
 	crash, found, err := crashes.ReadCrash()
 	if err != nil || !found {
 		t.Fatalf("ReadCrash = %v, %v", found, err)
@@ -79,13 +79,13 @@ func TestCrashFileIsEmptyAfterCleanExit(t *testing.T) {
 	if err != nil || info.Size() != 0 {
 		t.Fatalf("crash file = %v, %v; want an empty file", info, err)
 	}
-	if _, found, err := logfiles.NewCrashFileBesideIndex(index).ReadCrash(); err != nil || found {
+	if _, found, err := crashfile.NewBesideIndex(index).ReadCrash(); err != nil || found {
 		t.Errorf("ReadCrash = %v, %v", found, err)
 	}
 }
 
 func TestCrashFileWithEmptyIndexPathIsDisabled(t *testing.T) {
-	crashes := logfiles.NewCrashFileBesideIndex("")
+	crashes := crashfile.NewBesideIndex("")
 	if err := crashes.SetAsCrashOutput(); err != nil {
 		t.Fatal(err)
 	}

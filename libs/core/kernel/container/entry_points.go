@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/shell"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/connectionlog"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/logfiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/ensureindexed"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
@@ -20,12 +19,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
-
-// RecordCrashes makes an unrecovered panic or a fatal error of this process leave its report, with the stacks
-// of all goroutines, in the crash file of the logs folder beside indexPath, which the next window reports in the log.
-func RecordCrashes(indexPath string) error {
-	return logfiles.NewCrashFileBesideIndex(indexPath).SetAsCrashOutput()
-}
 
 // OpenEditor opens the registry and the cache, builds the editor window over them, opens the vault named, or
 // the one shown last when none is named, and connects the plugins to the vault and the window. frame is the application
