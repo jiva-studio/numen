@@ -35,6 +35,8 @@ type PublishPresence struct {
 
 // presenceQueue holds whether a publication is wanted and whether one is running.
 type presenceQueue struct {
+	publishing sync.Mutex
+
 	mu      sync.Mutex
 	running bool
 	dirty   bool
@@ -47,7 +49,8 @@ func NewPublishPresence(account Presence, sink RequirementSink, refresher Plugin
 
 // Follow publishes the presence now, and again with a refresh of the plugins after each change of the account. A
 // change only schedules the publication, because the account tells it under the lock of a store that IsPresent takes;
-// the publications run one at a time, so the last change is the value the sink keeps.
+// each publication reads the presence and hands it to the sink under one lock, so the publications, the first
+// one included, run one at a time and the last read is the value the sink keeps.
 func (u *PublishPresence) Follow(ctx context.Context) {
 	scheduled := context.WithoutCancel(ctx)
 	u.account.OnChange(func() { u.schedule(scheduled) })
@@ -82,5 +85,7 @@ func (u *PublishPresence) drain(ctx context.Context) {
 }
 
 func (u *PublishPresence) publish(ctx context.Context) {
+	u.queue.publishing.Lock()
+	defer u.queue.publishing.Unlock()
 	u.sink.SetMet(manifest.RequirementIdentity, u.account.IsPresent(ctx))
 }

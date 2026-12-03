@@ -82,8 +82,9 @@ func TestPublishPresence_FollowsARestoreThatBeginsWithNoKeyRecord(t *testing.T) 
 	testsupport.WaitFor(t, func() bool { return sink.isMet(manifest.RequirementIdentity) && refresh.count.Load() > 0 })
 }
 
-// changingPresence changes its answer while it is read, as an identity written between the first publication and the
-// subscription would.
+// changingPresence changes its answer while it is read: the first read tells the listener of the change, and only then
+// returns the stale answer, so the change reaches the queue before the first publication has handed its value to the
+// sink.
 type changingPresence struct {
 	mu       sync.Mutex
 	listener func()
@@ -107,7 +108,7 @@ func (p *changingPresence) OnChange(listener func()) {
 	p.listener = listener
 }
 
-func TestPublishPresence_RefreshesAfterAChangeDuringTheFirstPublication(t *testing.T) {
+func TestPublishPresence_KeepsTheLastReadWhenAChangeComesDuringTheFirstPublication(t *testing.T) {
 	t.Parallel()
 	sink, refresh := &recordedRequirements{met: map[string]bool{}}, &countedRefresh{}
 
