@@ -33,7 +33,8 @@ const openEditor = async (canvasElement: HTMLElement): Promise<HTMLElement> => {
 
 const fillEditor = async (editor: HTMLElement, text: string): Promise<void> => {
   const browser = await import('vitest/browser')
-  await browser.userEvent.fill(editor, text)
+  await browser.userEvent.clear(editor)
+  await browser.userEvent.type(editor, text)
 }
 
 const AFTER_PAUSE = { timeout: QUERY_PAUSE_MS * 3 }
