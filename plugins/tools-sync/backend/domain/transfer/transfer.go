@@ -348,6 +348,10 @@ var ErrUploadReservationsFull = errors.New("too many unfinished uploads")
 // ErrWriteNotAllowed means the sync server refused a write to the account.
 var ErrWriteNotAllowed = errors.New("the sync server does not allow this write")
 
+// ErrInvalidRevision means the sync server refused a batch of revisions as malformed. It does not name the revision,
+// and a file id whose removal it pruned is refused unless the version continues from the pruned one, which no call reads.
+var ErrInvalidRevision = errors.New("the sync server refused a revision as invalid")
+
 // ErrTransferStalled means the server stopped sending a file.
 var ErrTransferStalled = errors.New("the transfer of a blob stalled")
 
