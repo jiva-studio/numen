@@ -24,8 +24,6 @@ const (
 	errand  = "Errands.md"
 )
 
-// rotateVaultKeys moves the account keys of the laptop to a new epoch, publishes the chain and gives the vault a key of that epoch. It
-// returns the epoch of the new vault key.
 func (a *account) rotateVaultKeys(t *testing.T) uint32 {
 	t.Helper()
 	if err := a.laptop.Fake.AdvanceEpoch(); err != nil {
@@ -42,7 +40,6 @@ func (a *account) rotateVaultKeys(t *testing.T) uint32 {
 	return own.KeyEpoch
 }
 
-// revokeAndEndorse revokes the device on the laptop, endorses its heads through the use case and publishes the revoke.
 func (a *account) revokeAndEndorse(t *testing.T, revoked *synctest.Computer) {
 	t.Helper()
 	if _, err := chaincourier.NewAdopt(a.laptop.ChainDeps()).Execute(t.Context()); err != nil {
@@ -57,7 +54,6 @@ func (a *account) revokeAndEndorse(t *testing.T, revoked *synctest.Computer) {
 	a.publishWithoutEndorsing(t)
 }
 
-// writeOnLaptop writes the note on the laptop and syncs it, so the vault holds a revision at the epoch of the newest key of the laptop.
 func (a *account) writeOnLaptop(t *testing.T, path, text string) {
 	t.Helper()
 	a.laptop.WriteNote(laptop, path, text)
@@ -73,7 +69,6 @@ func (a *account) syncPhone(t *testing.T) {
 	}
 }
 
-// joinLate makes a new computer of the account that connects the remote vault after the revoke and syncs it.
 func (a *account) joinLate(t *testing.T, remoteID string) *synctest.Computer {
 	t.Helper()
 	late := synctest.NewSecondComputer(t, a.server, a.clock, string(desk), a.words)

@@ -177,8 +177,6 @@ func (u *Endorse) confirmVault(ctx context.Context, target vault, own []byte, re
 	return nil
 }
 
-// listHeads returns the heads of the revoked devices that can be endorsed. The server refuses every revision of a file in a closed
-// share, so such a head stays as it is.
 func (u *Endorse) listHeads(ctx context.Context, target vault, revoked [][]byte) ([]*note.StoredRevision, error) {
 	isRevoked := func(sign []byte) bool {
 		return slices.ContainsFunc(revoked, func(key []byte) bool { return bytes.Equal(key, sign) })
@@ -206,6 +204,7 @@ func (u *Endorse) listHeads(ctx context.Context, target vault, revoked [][]byte)
 }
 
 func (v vault) isOpen(revision *note.Revision) bool {
+	// The server refuses every revision of a file in a closed share, so its head stays as it is.
 	if len(revision.ShareRootID) == 0 {
 		return true
 	}
@@ -261,10 +260,8 @@ func (u *Endorse) sign(ctx context.Context, target vault, own []byte, head *note
 	return revision, nil
 }
 
-// sealMeta returns the metadata of the head under the newest key of the vault, or under the current key of its share, with the epoch of
-// that key. The server refuses a file outside every share below the highest epoch of the vault, and a share file at another epoch than
-// its share. A removal carries no metadata, so only its epoch moves.
 func (u *Endorse) sealMeta(target vault, old *note.Revision) ([]byte, uint32, error) {
+	// The server refuses a file outside every share below the highest epoch of the vault, and a share file at another epoch than its share.
 	if len(old.ShareRootID) > 0 {
 		return u.sealSharedMeta(target.roots[string(old.ShareRootID)], old)
 	}
