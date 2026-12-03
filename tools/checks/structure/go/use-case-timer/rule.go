@@ -68,18 +68,24 @@ func getTimerUses(pkgs []*packages.Package) (uses []timerUse, scanned int) {
 				visited[position.Filename] = true
 				scanned++
 			}
-			ast.Inspect(file, func(node ast.Node) bool {
-				if ident, ok := node.(*ast.Ident); ok {
-					uses = appendTimerUse(uses, pkg, ident, visited)
-				}
-				return true
-			})
+			uses = append(uses, getFileTimerUses(pkg, file, visited)...)
 		}
 	}
 	slices.SortFunc(uses, func(a, b timerUse) int {
 		return strings.Compare(a.position+" "+a.name, b.position+" "+b.name)
 	})
 	return uses, scanned
+}
+
+func getFileTimerUses(pkg *packages.Package, file *ast.File, visited map[string]bool) []timerUse {
+	var uses []timerUse
+	ast.Inspect(file, func(node ast.Node) bool {
+		if ident, ok := node.(*ast.Ident); ok {
+			uses = appendTimerUse(uses, pkg, ident, visited)
+		}
+		return true
+	})
+	return uses
 }
 
 func appendTimerUse(uses []timerUse, pkg *packages.Package, ident *ast.Ident, visited map[string]bool) []timerUse {
