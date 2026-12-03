@@ -15,12 +15,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 )
 
+const desk domain.VaultID = "Desk vault"
+
 const (
-	desk    domain.VaultID = "Desk vault"
-	food                   = "Food"
-	soup                   = "Food/Soup.md"
-	recipes                = "Recipes.md"
-	errand                 = "Errands.md"
+	food    = "Food"
+	soup    = "Food/Soup.md"
+	recipes = "Recipes.md"
+	errand  = "Errands.md"
 )
 
 // rotateVaultKeys moves the account keys of the laptop to a new epoch, publishes the chain and gives the vault a key of that epoch. It
