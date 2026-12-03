@@ -26,8 +26,7 @@ func newTexts(t *testing.T, files map[string]string, index edit.IndexUpdater) (*
 	v := vaulttest.NewVault(t, files)
 	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
 	write := file.NewWriteFile(writers, index)
-	isIndexOutdated := func(err error) bool { return errors.Is(err, edit.ErrIndexOutdated) }
-	return filewindow.NewTexts(window{vault: v}, file.NewReadText(vaultreader.Readers{}, writers), &write, isIndexOutdated, nil), v
+	return filewindow.NewTexts(window{vault: v}, file.NewReadText(vaultreader.Readers{}, writers), &write, func(bool, error) {}, nil), v
 }
 
 func indexNothing(context.Context, domain.Vault, []string) error { return nil }

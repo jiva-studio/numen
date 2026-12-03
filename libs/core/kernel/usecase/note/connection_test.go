@@ -67,7 +67,7 @@ func TestSavingAConnectionWritesBothSidesWithTheirOwnLabelAndMarker(t *testing.T
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Heat.md": heatNote, "Entropy.md": entropyNote})
 
-	err := c.saveConnection().Execute(t.Context(), c.vault, domain.Connection{
+	_, err := c.saveConnection().Execute(t.Context(), c.vault, domain.Connection{
 		A: "Heat.md", B: "Entropy.md",
 		AB: &domain.Side{Role: domain.RoleParent, Label: "measured by", Marker: domain.MarkerArrow},
 		BA: &domain.Side{Role: domain.RoleChild, Label: "measures"},
@@ -89,7 +89,7 @@ func TestASideWithAnEmptyLabelAndAnArrowIsSaved(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Heat.md": heatNote, "Entropy.md": entropyNote})
 
-	err := c.saveConnection().Execute(t.Context(), c.vault, domain.Connection{
+	_, err := c.saveConnection().Execute(t.Context(), c.vault, domain.Connection{
 		A: "Heat.md", B: "Entropy.md",
 		AB: &domain.Side{Role: domain.RoleJump, Marker: domain.MarkerArrow},
 	})
@@ -116,12 +116,12 @@ func TestSavingAConnectionWithoutASideRemovesThatRecord(t *testing.T) {
 		A: "Heat.md", B: "Entropy.md",
 		AB: &domain.Side{Role: domain.RoleJump}, BA: &domain.Side{Role: domain.RoleJump},
 	}
-	if err := c.saveConnection().Execute(t.Context(), c.vault, both); err != nil {
+	if _, err := c.saveConnection().Execute(t.Context(), c.vault, both); err != nil {
 		t.Fatal(err)
 	}
 
 	both.BA = nil
-	if err := c.saveConnection().Execute(t.Context(), c.vault, both); err != nil {
+	if _, err := c.saveConnection().Execute(t.Context(), c.vault, both); err != nil {
 		t.Fatal(err)
 	}
 
@@ -135,7 +135,7 @@ func TestSavingAConnectionKeepsTheTypeAndTheReasonItIsGiven(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Heat.md": heatNote, "Entropy.md": entropyNote})
 	side := &domain.Side{Role: domain.RoleParent, Type: "requires", Why: "only eigenvectors"}
-	if err := c.saveConnection().Execute(t.Context(), c.vault,
+	if _, err := c.saveConnection().Execute(t.Context(), c.vault,
 		domain.Connection{A: "Heat.md", B: "Entropy.md", AB: side}); err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestSavingAConnectionReplacesTheRecordOfAnotherAddress(t *testing.T) {
 		"Entropy.md": entropyNote,
 	})
 
-	if err := c.saveConnection().Execute(t.Context(), c.vault, domain.Connection{
+	if _, err := c.saveConnection().Execute(t.Context(), c.vault, domain.Connection{
 		A: "Heat.md", B: "Entropy.md", AB: &domain.Side{Role: domain.RoleJump, Label: "new"},
 	}); err != nil {
 		t.Fatal(err)
@@ -175,7 +175,7 @@ func TestSavingAConnectionWritesNothingWhenOneNoteCannotBeEdited(t *testing.T) {
 	inline := "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJRD\nlinks: [Heat]\n---\n# Entropy\n"
 	c := openChangeFixture(t, map[string]string{"Heat.md": heatNote, "Entropy.md": inline})
 
-	err := c.saveConnection().Execute(t.Context(), c.vault, domain.Connection{
+	_, err := c.saveConnection().Execute(t.Context(), c.vault, domain.Connection{
 		A: "Heat.md", B: "Entropy.md",
 		AB: &domain.Side{Role: domain.RoleJump}, BA: &domain.Side{Role: domain.RoleJump},
 	})
@@ -248,7 +248,7 @@ func TestAConnectionThatClosesTheHierarchyIsRefusedAndWritesNothing(t *testing.T
 	before := c.read(t, "A.md")
 
 	// C is below B, which is below A. Making C the parent of A closes the loop.
-	err := c.saveConnection().Execute(t.Context(), c.vault, domain.Connection{
+	_, err := c.saveConnection().Execute(t.Context(), c.vault, domain.Connection{
 		A: "A.md", B: "C.md", AB: &domain.Side{Role: domain.RoleParent},
 	})
 
@@ -268,11 +268,11 @@ func TestReplacingTheEdgeBetweenThePairIsNotACycle(t *testing.T) {
 		"B.md": "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJR2\n---\n# B\n",
 	})
 
-	err := c.join().Execute(t.Context(), c.vault, "A.md", "B.md", domain.Side{Role: domain.RoleParent})
+	_, err := c.join().Execute(t.Context(), c.vault, "A.md", "B.md", domain.Side{Role: domain.RoleParent})
 	if err != nil {
 		t.Fatalf("replacing the edge between the pair is not a cycle: %v", err)
 	}
-	err = c.join().Execute(t.Context(), c.vault, "B.md", "A.md", domain.Side{Role: domain.RoleChild})
+	_, err = c.join().Execute(t.Context(), c.vault, "B.md", "A.md", domain.Side{Role: domain.RoleChild})
 	if err != nil {
 		t.Fatalf("err = %v", err)
 	}
@@ -287,11 +287,11 @@ func TestAParentOfItsOwnAncestorIsRefused(t *testing.T) {
 	})
 
 	// A is above B, B above C. C becoming A's parent is a cycle.
-	err := c.join().Execute(t.Context(), c.vault, "C.md", "A.md", domain.Side{Role: domain.RoleParent})
+	_, err := c.join().Execute(t.Context(), c.vault, "C.md", "A.md", domain.Side{Role: domain.RoleParent})
 	if err != nil {
 		t.Fatalf("C below A is no cycle: %v", err)
 	}
-	err = c.join().Execute(t.Context(), c.vault, "C.md", "A.md", domain.Side{Role: domain.RoleChild})
+	_, err = c.join().Execute(t.Context(), c.vault, "C.md", "A.md", domain.Side{Role: domain.RoleChild})
 	if !errors.Is(err, domain.ErrHierarchyCycle) {
 		t.Fatalf("err = %v, want ErrHierarchyCycle", err)
 	}
@@ -300,12 +300,12 @@ func TestAParentOfItsOwnAncestorIsRefused(t *testing.T) {
 func TestJoinWritesOneSideAndKeepsTheOther(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Heat.md": heatNote, "Entropy.md": entropyNote})
-	if err := c.join().Execute(t.Context(), c.vault, "Entropy.md", "Heat.md",
+	if _, err := c.join().Execute(t.Context(), c.vault, "Entropy.md", "Heat.md",
 		domain.Side{Role: domain.RoleChild, Label: "measures"}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := c.join().Execute(t.Context(), c.vault, "Heat.md", "Entropy.md",
+	if _, err := c.join().Execute(t.Context(), c.vault, "Heat.md", "Entropy.md",
 		domain.Side{Role: domain.RoleParent, Marker: domain.MarkerArrow}); err != nil {
 		t.Fatal(err)
 	}
@@ -322,12 +322,12 @@ func TestJoinWritesOneSideAndKeepsTheOther(t *testing.T) {
 func TestJoinRefusesARoleThatIsNotTheInverseOfTheOtherRecord(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Heat.md": heatNote, "Entropy.md": entropyNote})
-	if err := c.join().Execute(t.Context(), c.vault, "Entropy.md", "Heat.md",
+	if _, err := c.join().Execute(t.Context(), c.vault, "Entropy.md", "Heat.md",
 		domain.Side{Role: domain.RoleChild}); err != nil {
 		t.Fatal(err)
 	}
 
-	err := c.join().Execute(t.Context(), c.vault, "Heat.md", "Entropy.md", domain.Side{Role: domain.RoleJump})
+	_, err := c.join().Execute(t.Context(), c.vault, "Heat.md", "Entropy.md", domain.Side{Role: domain.RoleJump})
 
 	if !errors.Is(err, domain.ErrInvalidConnection) {
 		t.Errorf("err = %v, want ErrInvalidConnection", err)
@@ -337,7 +337,7 @@ func TestJoinRefusesARoleThatIsNotTheInverseOfTheOtherRecord(t *testing.T) {
 func TestRemovingASideDoesNotWriteTheOtherNote(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Heat.md": heatNote, "Entropy.md": entropyNote})
-	if err := c.saveConnection().Execute(t.Context(), c.vault, domain.Connection{
+	if _, err := c.saveConnection().Execute(t.Context(), c.vault, domain.Connection{
 		A: "Heat.md", B: "Entropy.md",
 		AB: &domain.Side{Role: domain.RoleJump}, BA: &domain.Side{Role: domain.RoleJump},
 	}); err != nil {
@@ -345,7 +345,7 @@ func TestRemovingASideDoesNotWriteTheOtherNote(t *testing.T) {
 	}
 	entropy := c.read(t, "Entropy.md")
 
-	if err := c.deleteConnectionSide().Execute(t.Context(), c.vault, "Heat.md", "Entropy.md", ""); err != nil {
+	if _, err := c.deleteConnectionSide().Execute(t.Context(), c.vault, "Heat.md", "Entropy.md", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -366,7 +366,7 @@ func TestRemovingAConnectionRemovesBothSidesButNotOtherTypes(t *testing.T) {
 		"Entropy.md": "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJRD\nlinks:\n  - to: Heat\n    role: jump\n---\n# Entropy\n",
 	})
 
-	if err := c.deleteConnection().Execute(t.Context(), c.vault, "Heat.md", "Entropy.md", ""); err != nil {
+	if _, err := c.deleteConnection().Execute(t.Context(), c.vault, "Heat.md", "Entropy.md", ""); err != nil {
 		t.Fatal(err)
 	}
 
