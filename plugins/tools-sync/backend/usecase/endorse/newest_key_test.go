@@ -2,6 +2,7 @@ package endorse_test
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -108,6 +109,9 @@ func TestEndorse_SealsTheHeadsOfTheRevokedPhoneUnderTheNewestVaultKeyAfterARotat
 	a.syncPhone(t)
 	a.clock.Advance(synctest.RemovalDelay)
 	a.syncPhone(t)
+	if !slices.ContainsFunc(a.heads(t), func(head *syncv1.StoredRevision) bool { return head.GetRevision().GetDeleted() }) {
+		t.Fatalf("no removal on the server, want the removal of %s by the phone", errand)
+	}
 	newest := a.rotateVaultKeys(t)
 	a.writeOnLaptop(t, recipes, "pancakes")
 
