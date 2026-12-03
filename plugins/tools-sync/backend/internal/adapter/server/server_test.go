@@ -30,7 +30,7 @@ func TestARefusedChallengeReadsAsTheSessionErrorAndKeepsTheRequestID(t *testing.
 			}
 		}))
 		t.Cleanup(refusing.Close)
-		sync := server.New(server.Config{Address: refusing.URL, HTTP: &http.Client{}, Now: time.Now})
+		sync := server.New(server.Config{Address: refusing.URL, HTTP: &http.Client{}, Now: getNoon})
 
 		_, err := sync.GetChallenge(t.Context(), make([]byte, 32))
 
@@ -42,3 +42,5 @@ func TestARefusedChallengeReadsAsTheSessionErrorAndKeepsTheRequestID(t *testing.
 		}
 	}
 }
+
+func getNoon() time.Time { return time.Date(2026, time.December, 3, 12, 0, 0, 0, time.UTC) }

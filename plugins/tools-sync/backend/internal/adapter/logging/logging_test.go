@@ -147,6 +147,8 @@ func getCatalogError(t *testing.T, address string) error {
 
 func getChallengeError(t *testing.T, address string) error {
 	t.Helper()
-	_, err := syncclient.NewSignInClient(address, &http.Client{}, time.Now).GetChallenge(t.Context(), make([]byte, 32))
+	_, err := syncclient.NewSignInClient(address, &http.Client{}, getNoon).GetChallenge(t.Context(), make([]byte, 32))
 	return err
 }
+
+func getNoon() time.Time { return time.Date(2026, time.December, 3, 12, 0, 0, 0, time.UTC) }
