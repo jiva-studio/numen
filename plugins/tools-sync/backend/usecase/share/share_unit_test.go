@@ -194,6 +194,23 @@ type stubShareOwner struct {
 	appendCalls   int
 	appended      []*domainshare.LogEntry
 	appendedSeals [][]*domainshare.MemberSeal
+	readerChains  map[string][]byte
+	chainsErr     error
+	askedRoots    [][]byte
+}
+
+func (s *stubShareOwner) GetReaderChains(_ context.Context, _ []byte, roots [][]byte) (map[string][]byte, error) {
+	s.askedRoots = append(s.askedRoots, roots...)
+	if s.chainsErr != nil {
+		return nil, s.chainsErr
+	}
+	found := map[string][]byte{}
+	for _, root := range roots {
+		if chain, isFound := s.readerChains[hex.EncodeToString(root)]; isFound {
+			found[hex.EncodeToString(root)] = chain
+		}
+	}
+	return found, nil
 }
 
 func (s *stubShareOwner) ListOwnedShares(_ context.Context) ([]domainshare.Summary, error) {
