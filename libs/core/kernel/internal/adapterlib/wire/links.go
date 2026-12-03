@@ -5,7 +5,6 @@ import (
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -38,5 +37,5 @@ func ResolveAddresses(
 
 // LinkResolver finds where addresses and the wikilinks of a text written in one note of a vault land.
 type LinkResolver interface {
-	ResolveText(ctx context.Context, vaultID domain.VaultID, from string, addresses []string, text string) (query.ResolvedText, error)
+	ResolveText(ctx context.Context, vaultID domain.VaultID, from string, addresses []string, text string) (domain.ResolvedText, error)
 }
