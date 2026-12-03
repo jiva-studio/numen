@@ -66,6 +66,11 @@ func (r *Record) IsFor(inputHash, recipe string) bool {
 	return r != nil && r.InputHash == inputHash && r.Recipe == recipe
 }
 
+// HasFailed reports whether the last run over the same content failed.
+func (r *Record) HasFailed(inputHash string) bool {
+	return r != nil && r.Failure != "" && r.InputHash == inputHash
+}
+
 // GetTextSegments returns the text segments of the page at index, counted from zero.
 func (r *Record) GetTextSegments(index int) ([]domain.TextSegment, error) {
 	out := make([]domain.TextSegment, 0, len(r.Pages[index]))

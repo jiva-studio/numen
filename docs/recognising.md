@@ -57,6 +57,8 @@ With the setting `recognizeAutomatically`, the plugin recognizes the scans that 
 
 Recognition resumes where it stopped: the record is written after every eight pages, and a run whose record was made from the same bytes with the same recipe continues from the first page that the record does not contain. A record made from other bytes or by other models restarts from the first page. The version is reported once every page is read.
 
+A scan whose recognition failed, or from which nothing could be read, is not recognized automatically again while its bytes are the same: the record keeps the reason, and a person's request removes it and tries again from where the failed run stopped.
+
 A file being recognised is not started again while its run is in progress.
 
 ## Settings
