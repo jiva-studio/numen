@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CONVERSATION, NOTE_EDITOR } from '@numen/plugin-sdk'
+import { NOTE_EDITOR } from '@numen/plugin-sdk'
 import { createMockManifest } from '@numen/core-client/testing'
 import { createPluginParts } from '../context'
 import {
@@ -13,6 +13,8 @@ import type { PermissionTarget } from './permission'
 import { requireMountAccess, requireViewRegistration } from './viewPermissions'
 import { createTestContextHost } from '../../testing/contextHost'
 import { STUB_COMPONENT } from '../../testing/stubComponent'
+
+const CONVERSATION = 'md.numen.views.agent.chat.conversation'
 
 const PERMISSIONS = ['vault:read', 'vault:write']
 

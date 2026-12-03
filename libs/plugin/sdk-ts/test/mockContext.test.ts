@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { createMockHostServices, createMockPluginContext } from '../src/testing/mockContext'
 import type { PluginVault } from '../src/types'
 import type { ConnectionHost } from '../src/connections'
-import { CONVERSATION } from '../src/views'
+
+const CONVERSATION = 'md.numen.views.agent.chat.conversation'
 
 /** Connections that end every call at once, for views that need them to be mounted. */
 const CONNECTIONS: ConnectionHost = {

@@ -59,7 +59,7 @@ func newSession(t *testing.T) *session {
 		Editor:    editor,
 		Completer: complete.NewSetListedTaskDone(editor, complete.New(vault, vault, tasks, lock), today.New(fixedClock{})),
 	}
-	registry, err := tasktools.New(oneVault{scope: scope}, fixedClock{}).BuildRegistry()
+	registry, err := tasktools.New(oneVault{scope: scope}, today.New(fixedClock{})).BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}

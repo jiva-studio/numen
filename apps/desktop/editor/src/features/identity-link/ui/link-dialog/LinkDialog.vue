@@ -2,56 +2,46 @@
 /**
  * The dialog of a device that has the account: it shows its QR code at once for the new device to scan, with three
  * steps and a button that copies the link for a device without a camera. The new device then asks to join, and this
- * dialog shows its name and fingerprint to approve. Escape closes it, and closing it cancels the link.
+ * dialog shows its name and fingerprint to approve. Escape closes it. It draws the state it is given and says what
+ * the person did.
  */
-import { computed, ref } from 'vue'
 import { Dialog } from '@numen/ui'
-import type { LinkCalls } from '../../lib/types'
-import { useCopyText } from '../../model/useCopyText'
-import { useLinkActions } from '../../model/useLinkActions'
-import { useLinkSession } from '../../model/useLinkSession'
+import type { HostState } from '../../model/types'
 import { WORDS as words } from '../../words'
 import LinkActions from './LinkActions.vue'
 import LinkProgress from './LinkProgress.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
-const props = defineProps<{ calls: LinkCalls; stallMs?: number }>()
+defineProps<{ state: HostState }>()
 
-const emit = defineEmits<{ (e: 'close'): void }>()
-
-/* --------------------------------- State ---------------------------------- */
-const session = useLinkSession(() => props.calls, 'host', props.stallMs)
-const actions = useLinkActions(session, 'host', { text: ref('') })
-const { view } = actions
-const { isCopied, copy } = useCopyText(() => session.link.value?.qrText ?? '')
-const extra = computed(() =>
-  view.value === 'qr' || view.value === 'preparing'
-    ? {
-        label: isCopied.value ? words.linkCopied : words.linkCopy,
-        isDisabled: (session.link.value?.qrText ?? '') === '',
-      }
-    : undefined,
-)
+const emit = defineEmits<{
+  (e: 'extra'): void
+  (e: 'submit'): void
+  (e: 'decline'): void
+  (e: 'close'): void
+}>()
 </script>
 
 <template>
-  <Dialog is-form :label="words.linkHostTitle" size="md" :step="view" @submit="actions.submit" @cancel="emit('close')">
-    <LinkProgress
-      :view="view"
-      :link="session.link.value"
-      role="host"
-      :problem="session.problem.value"
-    />
+  <Dialog
+    is-form
+    :label="words.linkHostTitle"
+    size="md"
+    :step="state.view"
+    @submit="emit('submit')"
+    @cancel="emit('close')"
+  >
+    <LinkProgress :view="state.view" :link="state.link" role="host" :problem="state.problem" />
     <template #actions>
       <LinkActions
-        :view="view"
-        :is-busy="session.isBusy.value"
+        :view="state.view"
+        :is-busy="state.isBusy"
         :has-input="false"
         :is-pasting="false"
-        v-bind="extra === undefined ? {} : { extra }"
+        v-bind="state.extra === undefined ? {} : { extra: state.extra }"
         @close="emit('close')"
-        @decline="actions.decline"
-        @extra="copy"
+        @decline="emit('decline')"
+        @extra="emit('extra')"
       />
     </template>
   </Dialog>

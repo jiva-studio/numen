@@ -68,7 +68,7 @@ const everyFieldManifest = `{
 		"slotPoints": [{"slot": "full.row", "title": "A row", "menu": true}],
 		"listeners": [{"name": "mcp", "port": 3333}, {"name": "console", "portSetting": "mode"}],
 		"keybindings": [{"key": "mod+shift+r", "command": "task.run", "values": {"n": "3"}, "when": "window.isVaultOpen"}],
-		"viewCapabilities": ["conversation"],
+		"viewCapabilities": ["note-editor"],
 		"dropHandlers": [{"types": ["text/uri-list"]}],
 		"editor": {"extensions": [{"id": "highlight", "title": "Highlight", "description": "Marks words in the note"}]},
 		"connectionTypes": [{"id": "svc", "title": "Service", "description": "d", "operations": ["llm.complete", "llm.models"], "rowFields": [

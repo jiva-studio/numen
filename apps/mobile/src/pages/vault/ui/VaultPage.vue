@@ -5,13 +5,13 @@
  * The page starts the core and opens the vault's opening note. Closing the note
  * leaves a row naming it, and tapping the row opens it again. A vault the core
  * has no opening note for shows no row. The `note` slot draws the note and receives
- * the core, the path, and the two ways back from it: `close` and `report`. The `tree`
+ * the path, the editor that reads and writes it, and the way back from it: `close`. The `tree`
  * slot draws the files of the vault and receives `open`, which opens the note at a path.
  */
 import { IonContent, IonItem, IonList, IonPage, IonProgressBar, IonToast } from '@ionic/vue'
 import { useVault } from '../model/useVault'
 
-const { core, errorMessage, openingPath, editingPath } = useVault()
+const { core, errorMessage, openingPath, editingPath, editor } = useVault()
 </script>
 
 <template>
@@ -38,12 +38,11 @@ const { core, errorMessage, openingPath, editingPath } = useVault()
        built in, and every wrapper of the framework has one of its own. -->
   <Teleport to="body">
     <slot
-      v-if="core && editingPath"
+      v-if="editingPath && editor"
       name="note"
-      :core="core"
       :path="editingPath"
+      :editor="editor"
       :close="() => (editingPath = null)"
-      :report="(message: string) => (errorMessage = message)"
     />
   </Teleport>
 </template>

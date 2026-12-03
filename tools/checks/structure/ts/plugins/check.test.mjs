@@ -312,7 +312,7 @@ test('a service source imports only the allow list: machine access, state and ot
   )
 })
 
-test('a service source with listed standard packages, SDK packages and its own api, domain, usecase, ports, wire and adapters is accepted', () => {
+test('a service source with listed standard packages, SDK packages and its own api, domain, usecase, ports, wire, assembly and adapters is accepted', () => {
   const own = 'github.com/jiva-studio/numen/plugins/a/backend'
   assert.deepEqual(
     serviceImports('a', [
@@ -329,6 +329,7 @@ test('a service source with listed standard packages, SDK packages and its own a
       `${own}/usecase/links`,
       `${own}/ports`,
       `${own}/wire/cardwire`,
+      `${own}/assembly`,
       `${own}/internal/adapter/hostclient`,
     ]),
     [],
@@ -380,6 +381,7 @@ test('an inner package importing wire, and wire importing service, engine or an 
   assert.deepEqual(
     layerImports('plugins/a/backend/usecase/x/x.go', [
       `${own}/wire/cardwire`,
+      `${own}/assembly`,
       `${own}/service`,
       `${own}/engine`,
     ]),
@@ -419,6 +421,7 @@ test('wire imports the api, domain, use cases, ports and its sibling wire packag
   assert.deepEqual(
     layerImports('plugins/a/backend/service/x.go', [
       `${own}/wire/cardwire`,
+      `${own}/assembly`,
       `${own}/internal/adapter/files`,
     ]),
     [],
@@ -546,6 +549,7 @@ test('an adapter importing the api, wire, service, engine or another technology 
     refusedImports('plugins/a/backend/internal/adapter/rpc/x.go', [
       `${own}/api`,
       `${own}/wire/cardwire`,
+      `${own}/assembly`,
       `${own}/service`,
       `${own}/engine`,
       `${own}/internal/adapter/clock`,

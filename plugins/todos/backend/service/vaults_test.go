@@ -62,7 +62,7 @@ func newTwoVaults(t *testing.T) *twoVaults {
 
 func (w *twoVaults) invoke(t *testing.T, vaultID, name string, args any) (string, bool) {
 	t.Helper()
-	registry, err := tasktools.New(w.vaults, testClock{}).BuildRegistry()
+	registry, err := tasktools.New(w.vaults, getday.New(testClock{})).BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestToolsRefuseAVaultThatIsNotShown(t *testing.T) {
 
 func newFunctionClient(t *testing.T, vaults *Vaults) *searchfunctiontest.Client {
 	t.Helper()
-	registry, err := queryfns.New(vaults, testClock{})
+	registry, err := queryfns.New(vaults, getday.New(testClock{}))
 	if err != nil {
 		t.Fatal(err)
 	}

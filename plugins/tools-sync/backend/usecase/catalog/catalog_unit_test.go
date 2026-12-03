@@ -337,3 +337,22 @@ func TestListRemoteVaults_OpenBodyAndDownstreamErrors(t *testing.T) {
 		}
 	})
 }
+
+func TestListVaultKeys_ReadsTheKeysAndWritesNoJournal(t *testing.T) {
+	f := newListFixture(t)
+	id := bytes.Repeat([]byte{0x11}, 16)
+	key := bytes.Repeat([]byte{0x44}, 32)
+	f.appendEntry(t, id, vaultlink.CatalogBody{LocalID: "v1", Name: "Notes", Key: key})
+
+	keys, err := NewListVaultKeys(f.deps).Execute(t.Context(), id)
+	if err != nil {
+		t.Fatalf("Execute err = %v", err)
+	}
+
+	if len(keys) != 1 || !bytes.Equal(keys[0].Key, key) {
+		t.Errorf("keys = %+v, want the key of the entry", keys)
+	}
+	if f.journals.writeCalls != 0 {
+		t.Errorf("journal writeCalls = %d, want 0", f.journals.writeCalls)
+	}
+}

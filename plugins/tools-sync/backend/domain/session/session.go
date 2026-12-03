@@ -4,6 +4,7 @@ package session
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -28,9 +29,29 @@ var (
 
 // DeviceRevokedError means the server refused the sign-in because the account revoked this device. Chain is the chain the
 // server stores, which says so.
-type DeviceRevokedError struct{ Chain []byte }
+type DeviceRevokedError struct {
+	Chain []byte
+	Cause error
+}
 
 func (DeviceRevokedError) Error() string { return "this device was revoked" }
+
+func (e DeviceRevokedError) Unwrap() error { return e.Cause }
+
+// RateLimitedError means the server refused a call for now to keep its limits and named how long to wait. It reads as
+// ErrRateLimited.
+type RateLimitedError struct {
+	RetryAfter time.Duration
+	Cause      error
+}
+
+func (e RateLimitedError) Error() string {
+	return fmt.Sprintf("the sync server limits the calls for %s", e.RetryAfter)
+}
+
+func (e RateLimitedError) Is(target error) bool { return target == ErrRateLimited }
+
+func (e RateLimitedError) Unwrap() error { return e.Cause }
 
 // Identity is what is public of the identity of this device.
 type Identity struct {

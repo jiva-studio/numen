@@ -4,7 +4,6 @@ import { mount } from '@vue/test-utils'
 import { createCustomTabKind, pickCustomTabParts } from './customTabKind'
 import { createPluginStyles } from '../styles'
 import {
-  CONVERSATION,
   NOTE_EDITOR,
   type NoteEditorContext,
   type VaultNotes,
@@ -13,6 +12,8 @@ import { createMockBackgroundTaskHost } from '@numen/plugin-sdk/testing'
 import { createMockManifest } from '@numen/core-client/testing'
 import { STUB_COMPONENT, STUB_CONNECTIONS } from '../testing/stubComponent'
 import { createTestHostDeps, createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
+
+const CONVERSATION = 'md.numen.views.agent.chat.conversation'
 
 const NO_HOST = createTestHostDeps({
   target: 'desktop.editor',
@@ -514,7 +515,10 @@ describe('createPluginHost', () => {
     const panel = document.createElement('section')
 
     const mounted = host.lifecycle
-      .createContext('org.example.sample')
+      .createContext(
+        'org.example.sample',
+        createMockManifest('org.example.sample', { permissions: ['vault:read', 'vault:write'] }),
+      )
       .host.ui.mountView(CONVERSATION, panel, { connections: STUB_CONNECTIONS, vault: 'samples' })
     expect(panel.textContent).toBe('samples')
 
@@ -537,7 +541,10 @@ describe('createPluginHost', () => {
       .plugin.register.view({ capability: CONVERSATION, component: conversation })
     const panel = document.createElement('section')
     host.lifecycle
-      .createContext('org.example.sample')
+      .createContext(
+        'org.example.sample',
+        createMockManifest('org.example.sample', { permissions: ['vault:read', 'vault:write'] }),
+      )
       .host.ui.mountView(CONVERSATION, panel, { connections: STUB_CONNECTIONS })
 
     host.lifecycle.disposePlugin('md.numen.views.agent.chat')

@@ -29,6 +29,7 @@ import (
 	structsize "github.com/jiva-studio/numen/tools/checks/structure/go/struct-size"
 	structusecases "github.com/jiva-studio/numen/tools/checks/structure/go/struct-use-cases"
 	usecaseports "github.com/jiva-studio/numen/tools/checks/structure/go/use-case-ports"
+	usecasetimer "github.com/jiva-studio/numen/tools/checks/structure/go/use-case-timer"
 	wiringonly "github.com/jiva-studio/numen/tools/checks/structure/go/wiring-only"
 	wiringpackage "github.com/jiva-studio/numen/tools/checks/structure/go/wiring-package"
 )
@@ -63,6 +64,7 @@ func listRules() []rule {
 		{"struct-size", newStart(structsize.Check)},
 		{"struct-use-cases", newStart(structusecases.Check)},
 		{"use-case-ports", newStart(usecaseports.Check)},
+		{"use-case-timer", newStart(usecasetimer.Check)},
 		{"wiring-only", newStart(wiringonly.Check)},
 		{"wiring-package", newStart(wiringpackage.Check)},
 	}

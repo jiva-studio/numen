@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@numen/ui'
 import type { DeviceInfo } from '@/entities/identity'
 import type { DeviceCalls } from '../../model/types'
 import { useDevices } from '../../model/useDevices'
+import { useHostLink } from '../../model/useHostLink'
 import { WORDS as words } from '../../words'
 import { LinkDialog } from '../link-dialog'
 import DeviceRow from './DeviceRow.vue'
@@ -20,12 +21,15 @@ const emit = defineEmits<{ (e: 'update:is-linking', value: boolean): void }>()
 
 /* --------------------------------- State ---------------------------------- */
 const { asked, problem, refresh, confirmRevoke } = useDevices(() => props.calls)
+const host = useHostLink(
+  () => props.calls.link,
+  () => props.isLinking,
+)
 const shown = computed(() => {
   const listed = props.calls.list.value
   if (listed.length > 0 || props.current === undefined) return listed
   return [props.current]
 })
-
 
 /* -------------------------------- Handlers -------------------------------- */
 function onClose(): void {
@@ -47,8 +51,11 @@ function onClose(): void {
     <p v-if="problem !== ''" role="alert" class="devices__problem">{{ problem }}</p>
 
     <LinkDialog
-      v-if="isLinking"
-      :calls="calls.link"
+      v-if="host"
+      :state="host.state.value"
+      @extra="host.copy"
+      @submit="host.submit"
+      @decline="host.decline"
       @close="onClose"
     />
     <ConfirmDialog

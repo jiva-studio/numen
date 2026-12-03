@@ -73,6 +73,9 @@ func classifyDetail(err error) error {
 	if stale, ok := errors.AsType[syncprotocol.ChainStaleError](err); ok {
 		return session.ChainStaleError{Head: stale.Head, Cause: err}
 	}
+	if limited, ok := errors.AsType[syncprotocol.RateLimitedError](err); ok {
+		return session.RateLimitedError{RetryAfter: limited.RetryAfter, Cause: err}
+	}
 	return err
 }
 

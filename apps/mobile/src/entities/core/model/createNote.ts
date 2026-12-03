@@ -1,9 +1,9 @@
 import { ref } from 'vue'
-import type { Core, NoteBaseline } from '@/entities/core'
 import type { Result } from '@numen/result'
+import type { Core, NoteBaseline } from '../lib/core'
 
 /** The note at `path`: the prose being edited, and the version of it the core last gave. */
-export function useNote(core: Core, path: string) {
+export function createNote(core: Core, path: string) {
   const prose = ref('')
   const isReading = ref(true)
   let baseline: NoteBaseline | null = null

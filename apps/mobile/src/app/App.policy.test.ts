@@ -5,9 +5,8 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { NoteSheet } from '@/pages/note-sheet'
 import { startCore } from '@/entities/core'
-import type { Core } from '@/entities/core'
+import App from './App.vue'
 
 vi.mock('@capacitor/core', () => ({
   registerPlugin: () => ({ start: async () => ({ port: 45123, dir: '/data' }) }),
@@ -37,19 +36,23 @@ describe('what the page asks for', () => {
 
 describe('a picture written into a note', () => {
   it('stays plain text on the page', async () => {
-    const core = {
-      readNote: vi.fn().mockResolvedValue({
-        ok: true,
-        value: {
-          prose: 'A note synced from elsewhere.\n\n![](https://evil.example/pixel.png)\n',
-          stamp: null,
-        },
-      }),
-    } as unknown as Core
+    const answers: Record<string, object> = {
+      GetOpeningNote: { note: { path: 'Synced.md' } },
+      ReadNote: { body: 'A note synced from elsewhere.\n\n![](https://evil.example/pixel.png)\n' },
+    }
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const method =
+        String(input instanceof Request ? input.url : input)
+          .split('/')
+          .pop() ?? ''
+      return new Response(JSON.stringify(answers[method] ?? {}), {
+        headers: { 'content-type': 'application/json' },
+      })
+    })
 
-    const sheet = mount(NoteSheet, { props: { core, path: 'Synced.md' }, attachTo: document.body })
+    const sheet = mount(App, { attachTo: document.body })
     await flushPromises()
-    expect(sheet.get('textarea').element.value).toContain('https://evil.example/pixel.png')
+    expect(document.querySelector('textarea')?.value).toContain('https://evil.example/pixel.png')
     expect(document.querySelectorAll('img[src]')).toHaveLength(0)
 
     sheet.unmount()

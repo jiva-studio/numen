@@ -40,3 +40,5 @@ func TestSearchTextPassesPluginQueryToTheTextSearch(t *testing.T) {
 		t.Errorf("the search received %q with %+v, want heron, limit 7, the prefix and the kind", finder.query, p)
 	}
 }
+
+func getVault() domain.Vault { return domain.Vault{ID: "01VAULT"} }

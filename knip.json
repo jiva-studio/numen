@@ -142,7 +142,8 @@
     "apps/mobile": {
       "entry": [
         "src/main.ts!",
-        "src/**/*.test.ts"
+        "src/**/*.test.ts",
+        "src/**/testing/**/*.ts"
       ],
       "project": [
         "src/**/*.{ts,vue}!"

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
@@ -315,6 +316,7 @@ func newFakeRig(refreshMinutes int) *fakeRig {
 		},
 		Tasks: rig.tasks,
 		Log:   rig.log,
+		Timer: clock.System{},
 	}, func() Settings { return rig.settings }, rig.clock)
 	return rig
 }
