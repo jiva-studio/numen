@@ -114,7 +114,7 @@ func (f *Files) writeLineLocked(target, dayKey string, line []byte, at time.Time
 	if statErr != nil || info.Size()+int64(len(line)) <= MaxDailyFileBytes-limitRecordBytes-nearLimitBytes {
 		return appendLine(target, line)
 	}
-	isMarked, err := endsWithLimitRecord(target)
+	isMarked, err := isLimitRecordLast(target)
 	if err != nil {
 		return err
 	}
@@ -139,7 +139,7 @@ func (f *Files) writeLineLocked(target, dayKey string, line []byte, at time.Time
 	return appendLine(target, limit)
 }
 
-func endsWithLimitRecord(target string) (bool, error) {
+func isLimitRecordLast(target string) (bool, error) {
 	tail, err := readTail(target)
 	if err != nil {
 		return false, err
