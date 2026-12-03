@@ -47,11 +47,14 @@ var (
 type QuotaExceededError struct {
 	Used  uint64
 	Limit uint64
+	cause error
 }
 
 func (e QuotaExceededError) Error() string {
 	return fmt.Sprintf("the sync quota is exceeded: %d of %d bytes used", e.Used, e.Limit)
 }
+
+func (e QuotaExceededError) Unwrap() error { return e.cause }
 
 // AccountRestrictedError means the operator restricted the account: it can read and cannot write, whatever its
 // subscription says. ReasonCode is the code of the operator for the cause.
@@ -71,11 +74,14 @@ func (e AccountRestrictedError) Unwrap() error { return e.cause }
 // revision in the batch.
 type BlobNotReadyError struct {
 	Index uint32
+	cause error
 }
 
 func (e BlobNotReadyError) Error() string {
 	return fmt.Sprintf("the blob of revision %d is not uploaded", e.Index)
 }
+
+func (e BlobNotReadyError) Unwrap() error { return e.cause }
 
 // refusalError reads as its sentinel and keeps the Connect error of the server, so connect.CodeOf still answers.
 type refusalError struct {
@@ -107,11 +113,14 @@ func (e BlobMissingError) Unwrap() error { return e.cause }
 type MultipartIncompleteError struct {
 	Missing   []uint32
 	WrongSize []uint32
+	cause     error
 }
 
 func (e MultipartIncompleteError) Error() string {
 	return fmt.Sprintf("the multipart upload is incomplete: %d parts missing, %d of the wrong size", len(e.Missing), len(e.WrongSize))
 }
+
+func (e MultipartIncompleteError) Unwrap() error { return e.cause }
 
 // NewLinkRefusal returns an error that reads as the sentinel and keeps the Connect error of the relay.
 func NewLinkRefusal(sentinel error, cause error) error {
@@ -133,11 +142,14 @@ var (
 // entry that did.
 type ShareEndedError struct {
 	Version uint64
+	cause   error
 }
 
 func (e ShareEndedError) Error() string {
 	return fmt.Sprintf("the share ended at version %d", e.Version)
 }
+
+func (e ShareEndedError) Unwrap() error { return e.cause }
 
 // RateLimitedError means the server refused download URLs of a share, or a license key, for now. RetryAfter is how long to wait.
 type RateLimitedError struct {

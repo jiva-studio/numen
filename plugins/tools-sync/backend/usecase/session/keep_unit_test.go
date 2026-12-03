@@ -141,6 +141,7 @@ type keepHarness struct {
 	health   *fakeHealth
 	clock    *fakeClock
 	chains   *fakeChains
+	reported []error
 	keep     *Keep
 }
 
@@ -150,21 +151,16 @@ func newKeepHarness() *keepHarness {
 	hlth := &fakeHealth{}
 	clk := &fakeClock{now: getFixedNow()}
 	ch := &fakeChains{}
-	k := NewKeep(Deps{
+	h := &keepHarness{identity: id, server: srv, health: hlth, clock: clk, chains: ch}
+	h.keep = NewKeep(Deps{
 		Identity: id,
 		Server:   srv,
 		Health:   hlth,
 		Clock:    clk,
 		Chains:   ch,
+		Report:   func(_ context.Context, err error) { h.reported = append(h.reported, err) },
 	})
-	return &keepHarness{
-		identity: id,
-		server:   srv,
-		health:   hlth,
-		clock:    clk,
-		chains:   ch,
-		keep:     k,
-	}
+	return h
 }
 
 func TestKeepRefreshSignInFlowAndTokenState(t *testing.T) {
@@ -221,6 +217,23 @@ func TestKeepRefreshSignInFlowAndTokenState(t *testing.T) {
 	}
 	if h.keep.GetToken() != "tok-2" {
 		t.Errorf("token = %q, want tok-2", h.keep.GetToken())
+	}
+}
+
+func TestKeepReportsAFailedSignInOnceForEachNewConcern(t *testing.T) {
+	h := newKeepHarness()
+	refusal := fmt.Errorf("sign in: %w", domain.ErrUnauthenticated)
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) { return domain.Session{}, refusal }
+
+	h.keep.signIn(t.Context())
+	h.keep.signIn(t.Context())
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		return domain.Session{}, domain.ErrUnreachable
+	}
+	h.keep.signIn(t.Context())
+
+	if len(h.reported) != 2 || !errors.Is(h.reported[0], refusal) || !errors.Is(h.reported[1], domain.ErrUnreachable) {
+		t.Errorf("reported = %v, want the refusal once, then the unreachable server", h.reported)
 	}
 }
 

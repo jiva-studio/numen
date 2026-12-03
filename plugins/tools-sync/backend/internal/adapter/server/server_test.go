@@ -1,0 +1,42 @@
+package server_test
+
+import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/server"
+)
+
+func TestARefusedChallengeReadsAsTheSessionErrorAndKeepsTheRequestID(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		code   string
+		want   error
+	}{
+		{http.StatusUnauthorized, "unauthenticated", session.ErrUnauthenticated},
+		{http.StatusServiceUnavailable, "unavailable", session.ErrUnreachable},
+	} {
+		refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("X-Request-Id", "41aa0c9e2b7d3f60")
+			w.WriteHeader(tc.status)
+			_, _ = w.Write([]byte(`{"code":"` + tc.code + `","message":"refused"}`))
+		}))
+		t.Cleanup(refusing.Close)
+		sync := server.New(server.Config{Address: refusing.URL, HTTP: &http.Client{}, Now: time.Now})
+
+		_, err := sync.GetChallenge(t.Context(), make([]byte, 32))
+
+		if !errors.Is(err, tc.want) {
+			t.Errorf("%s: GetChallenge = %v, want %v", tc.code, err, tc.want)
+		}
+		if got := syncprotocol.GetRequestID(err); got != "41aa0c9e2b7d3f60" {
+			t.Errorf("%s: request id = %q, want the id of the server", tc.code, got)
+		}
+	}
+}

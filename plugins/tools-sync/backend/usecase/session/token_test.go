@@ -40,6 +40,7 @@ func newTokenKeep(t *testing.T, hasIdentity bool) (*session.Keep, *synctest.Serv
 		Server:   serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: server.NewHTTP(), Now: clock.Now}),
 		Health:   health.NewClient(healthEndpoint),
 		Clock:    clock,
+		Report:   func(context.Context, error) {},
 	})
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)

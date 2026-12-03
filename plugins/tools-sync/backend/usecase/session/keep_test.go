@@ -82,6 +82,7 @@ func newKit(t *testing.T, s setup) *kit {
 		Server:   serveradapter.New(serveradapter.Config{Address: address, HTTP: k.server.NewHTTP(), Now: k.clock.Now}),
 		Health:   health.NewClient(healthEndpoint),
 		Clock:    k.clock,
+		Report:   func(context.Context, error) {},
 	})
 	if s.isDeleted {
 		keep.SetDeleted()

@@ -79,6 +79,9 @@ func readUpdateRequired(err error) error {
 			for _, kept := range failure.Details() {
 				required.AddDetail(kept)
 			}
+			for key, values := range failure.Meta() {
+				required.Meta()[key] = values
+			}
 			return required
 		}
 	}

@@ -57,13 +57,14 @@ type Chains interface {
 	AdoptChain(ctx context.Context, chain []byte) error
 }
 
-// Deps are what Keep signs in with. Chains is optional.
+// Deps are what Keep signs in with. Chains is optional. Report writes a failed sign-in to the log.
 type Deps struct {
 	Identity Identity
 	Server   Server
 	Health   Health
 	Clock    Clock
 	Chains   Chains
+	Report   func(ctx context.Context, err error)
 }
 
 // concern is an item of health the plugin raises, and how long it waits before it tries again.
@@ -259,6 +260,7 @@ func (u *Keep) raise(ctx context.Context, cause error) time.Duration {
 	if u.raised == what.key {
 		return what.retry
 	}
+	u.deps.Report(ctx, cause)
 	if u.clear(ctx); u.raised != "" {
 		return what.retry
 	}

@@ -6,5 +6,8 @@ const Version uint32 = 1
 // HeaderVersion is the header every request carries the protocol version in.
 const HeaderVersion = "Numen-Sync-Protocol"
 
+// HeaderRequestID is the header the sync server names each call in, as its log does.
+const HeaderRequestID = "X-Request-Id"
+
 // SignInPluginID is the plugin id a sign-in message is signed under.
 const SignInPluginID = "md.numen.tools.sync"

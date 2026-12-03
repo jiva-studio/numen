@@ -29,15 +29,28 @@ func ReadError(err error) error {
 	}
 	switch {
 	case errors.Is(err, ErrUpdateRequired):
-		return ErrUpdateRequired
+		return refusalError{sentinel: ErrUpdateRequired, cause: err}
 	case connect.CodeOf(err) == connect.CodeUnauthenticated:
-		return ErrUnauthenticated
+		return refusalError{sentinel: ErrUnauthenticated, cause: err}
 	case connect.CodeOf(err) == connect.CodeUnavailable, connect.CodeOf(err) == connect.CodeDeadlineExceeded:
-		return ErrUnreachable
+		return refusalError{sentinel: ErrUnreachable, cause: err}
 	case isCanceledSocketError(err):
-		return ErrUnreachable
+		return refusalError{sentinel: ErrUnreachable, cause: err}
 	}
 	return err
+}
+
+// GetRequestID returns the id the sync server gave to the call that failed with err, from its X-Request-Id header, or an
+// empty string.
+func GetRequestID(err error) string {
+	if failure, ok := errors.AsType[*connect.Error](err); ok {
+		return failure.Meta().Get(HeaderRequestID)
+	}
+	return ""
+}
+
+func isSessionRefusal(err error) bool {
+	return errors.Is(err, ErrUpdateRequired) || errors.Is(err, ErrUnauthenticated) || errors.Is(err, ErrUnreachable)
 }
 
 func isCanceledSocketError(err error) bool {
@@ -49,6 +62,9 @@ func isCanceledSocketError(err error) bool {
 // AccountRestrictedError (PERMISSION_DENIED with the detail AccountRestricted), ErrNoVault, ErrVaultExists, QuotaExceededError, BlobNotReadyError, BlobMissingError and MultipartIncompleteError, keeping the Connect error where there is one.
 func ReadCallError(err error) error {
 	err = ReadError(err)
+	if isSessionRefusal(err) {
+		return err
+	}
 	var failure *connect.Error
 	if !errors.As(err, &failure) {
 		return err
@@ -79,15 +95,15 @@ func readDetail(failure *connect.Error) error {
 		case *syncv1.UploadReservationsFull:
 			return refusalError{sentinel: ErrUploadReservationsFull, cause: failure}
 		case *syncv1.QuotaExceeded:
-			return QuotaExceededError{Used: refusal.GetUsedBytes(), Limit: refusal.GetLimitBytes()}
+			return QuotaExceededError{Used: refusal.GetUsedBytes(), Limit: refusal.GetLimitBytes(), cause: failure}
 		case *syncv1.AccountRestricted:
 			return AccountRestrictedError{Kind: refusal.GetKind(), ReasonCode: refusal.GetReasonCode(), cause: failure}
 		case *syncv1.BlobNotReady:
-			return BlobNotReadyError{Index: refusal.GetRevisionIndex()}
+			return BlobNotReadyError{Index: refusal.GetRevisionIndex(), cause: failure}
 		case *syncv1.BlobMissing:
 			return BlobMissingError{IDs: refusal.GetBlobIds(), cause: failure}
 		case *syncv1.MultipartIncomplete:
-			return MultipartIncompleteError{Missing: refusal.GetMissing(), WrongSize: refusal.GetWrongSize()}
+			return MultipartIncompleteError{Missing: refusal.GetMissing(), WrongSize: refusal.GetWrongSize(), cause: failure}
 		}
 	}
 	return nil
@@ -169,6 +185,9 @@ func readDeviceRevoked(err error) (error, bool) {
 // to ErrShareExists, and the details ShareEnded and RateLimited to ShareEndedError and RateLimitedError.
 func ReadShareError(err error) error {
 	err = ReadError(err)
+	if isSessionRefusal(err) {
+		return err
+	}
 	failure, ok := errors.AsType[*connect.Error](err)
 	if !ok {
 		return err
@@ -180,7 +199,7 @@ func ReadShareError(err error) error {
 		}
 		switch refusal := value.(type) {
 		case *syncv1.ShareEnded:
-			return ShareEndedError{Version: refusal.GetVersion()}
+			return ShareEndedError{Version: refusal.GetVersion(), cause: failure}
 		case *syncv1.RateLimited:
 			return RateLimitedError{RetryAfter: time.Duration(refusal.GetRetryAfterSeconds()) * time.Second}
 		}

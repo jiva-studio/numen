@@ -57,25 +57,33 @@ func (s *Server) SignIn(ctx context.Context, proof session.Proof) (session.Sessi
 
 func readError(err error) error {
 	if revoked, ok := errors.AsType[syncprotocol.DeviceRevokedError](err); ok {
-		return session.DeviceRevokedError{Chain: revoked.Chain}
+		return session.DeviceRevokedError{Chain: revoked.Chain, Cause: err}
 	}
 	if stale, ok := errors.AsType[syncprotocol.ChainStaleError](err); ok {
 		return session.ChainStaleError{Head: stale.Head, Cause: err}
 	}
-	switch {
-	case errors.Is(err, syncprotocol.ErrUpdateRequired):
-		return session.ErrUpdateRequired
-	case errors.Is(err, syncprotocol.ErrUnauthenticated):
-		return session.ErrUnauthenticated
-	case errors.Is(err, syncprotocol.ErrUnreachable):
-		return session.ErrUnreachable
-	case errors.Is(err, syncprotocol.ErrInsecureAddress):
-		return session.ErrInsecureAddress
-	case errors.Is(err, syncprotocol.ErrRateLimited):
-		return session.ErrRateLimited
+	for _, item := range []struct{ wire, domain error }{
+		{syncprotocol.ErrUpdateRequired, session.ErrUpdateRequired},
+		{syncprotocol.ErrUnauthenticated, session.ErrUnauthenticated},
+		{syncprotocol.ErrUnreachable, session.ErrUnreachable},
+		{syncprotocol.ErrInsecureAddress, session.ErrInsecureAddress},
+		{syncprotocol.ErrRateLimited, session.ErrRateLimited},
+	} {
+		if errors.Is(err, item.wire) {
+			return refusal{error: err, kind: item.domain}
+		}
 	}
 	return err
 }
+
+// refusal reads as its kind and keeps the error of the protocol, which holds the answer of the server.
+type refusal struct {
+	error
+	kind error
+}
+
+func (r refusal) Is(target error) bool { return target == r.kind }
+func (r refusal) Unwrap() error        { return r.error }
 
 // GetChainReadChallenge asks for a challenge of the root key, with the checks of GetChallenge. Its message is the
 // one the recovery key signs to read the chain of its account.

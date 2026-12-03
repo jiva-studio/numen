@@ -26,9 +26,14 @@ var (
 
 // DeviceRevokedError means the server refused the sign-in because the account revoked this device. Chain is the chain the
 // server stores, which says so.
-type DeviceRevokedError struct{ Chain []byte }
+type DeviceRevokedError struct {
+	Chain []byte
+	Cause error
+}
 
 func (DeviceRevokedError) Error() string { return "this device was revoked" }
+
+func (e DeviceRevokedError) Unwrap() error { return e.Cause }
 
 // Identity is what is public of the identity of this device.
 type Identity struct {
