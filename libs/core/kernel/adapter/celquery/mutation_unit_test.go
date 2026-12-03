@@ -201,7 +201,7 @@ func TestCompareHelpersAndParserCases(t *testing.T) {
 		{`property(title) == "x"`, messageProperty},
 		{`hasProperty(title)`, "hasProperty and hasHeading take a string literal"},
 		{`modified == date(title)`, messageDate},
-		{`meaning(title)`, "takes a string literal"},
+		{`meaning(title)`, "takes a text in quotes"},
 		{`kind`, messageKind},
 	}
 	for _, tc := range rejected {
