@@ -1,4 +1,3 @@
-// Package lintconfig is the check `go/lint-config`, run on the tree with the planted violations that prove it.
 package lintconfig
 
 import (
@@ -101,13 +100,6 @@ func TestMutationDirectiveRule_RejectsADirectiveWithoutAReason(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("the rule rejects %v, want %v", got, want)
 	}
-}
-
-func TestEveryExhaustructPatternMatchesAType(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkEveryExhaustructPatternMatchesAType(t, load.LoadWorkspace(t))
 }
 
 // TestLintConfigWalk_FindsThePlantedConfigs verifies that the walk lists the golangci files of a

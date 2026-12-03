@@ -49,7 +49,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     {
       workspace,
       relations,
-      openSettings: createSettingsOpener(plugin, host),
+      openSettings: createSettingsOpener(plugin, host.ui),
     },
     (deps) => {
       if (!hasChangeSignal) reloadAgents()

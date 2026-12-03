@@ -67,10 +67,18 @@ jobs:
           (cd apps/desktop && go build -o "$RUNNER_TEMP/numen-plugin" ./cmd/numen-plugin)
           for dir in $PLUGIN_DIRS; do "$RUNNER_TEMP/numen-plugin" validate "$dir"; done
 
+      # A plugin left out leaves its cache entries untouched, so only a run of every plugin trims.
+      - id: plugins
+        if: ${{ !cancelled() }}
+        run: |
+          every=$(for manifest in plugins/*/manifest.json; do dirname "$manifest"; done | xargs)
+          echo "every=$([[ $PLUGIN_DIRS == "$every" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/save-go-cache
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
+          trim: ${{ job.status == 'success' && steps.plugins.outputs.every == 'true' }}
 
   plugins-test:
     name: Plugins Tests
@@ -105,10 +113,18 @@ jobs:
           make plugins_build SKIP_UI_BUILD=1 PLUGIN_DIRS="$PLUGIN_DIRS"
           make plugins_test SKIP_UI_BUILD=1 PLUGIN_DIRS="$PLUGIN_DIRS"
 
+      # A plugin left out leaves its cache entries untouched, so only a run of every plugin trims.
+      - id: plugins
+        if: ${{ !cancelled() }}
+        run: |
+          every=$(for manifest in plugins/*/manifest.json; do dirname "$manifest"; done | xargs)
+          echo "every=$([[ $PLUGIN_DIRS == "$every" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/save-go-cache
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
+          trim: ${{ job.status == 'success' && steps.plugins.outputs.every == 'true' }}
 
   # The stories of every plugin, drawn in both engines the window is drawn in.
   plugin-stories:

@@ -47,7 +47,7 @@ type vaulted struct {
 	readPreset    presets.Read
 	savePreset    presets.Save
 	getDeckPreset presets.GetForDeck
-	assigning     flashcards.AssignCardIDs
+	assigning     ports.CardIDAssigner
 	schedules     flashcards.Schedules
 	counted       flashcards.CountReviews
 	logs          ports.LogStores
@@ -92,7 +92,7 @@ func openVault(tb testing.TB, notes map[string]string) vaulted {
 		readPreset:    presets.NewRead(presetsConfig),
 		savePreset:    presets.NewSave(presetsConfig),
 		getDeckPreset: presets.NewGetForDeck(presetsConfig),
-		assigning: flashcards.NewAssignCardIDs(env.Queries, cards.NewRead(env.Ports.Readers, env.Queries),
+		assigning: cards.NewAssignCardIDs(env.Queries, cards.NewRead(env.Ports.Readers, env.Queries),
 			cards.NewWrite(env.Ports.Readers, env.Ports.Writers, env.Queries, scanned, vaulttest.NewClock(), machineclock.Entropy{})),
 		schedules: schedules,
 		counted:   counted,
@@ -937,8 +937,8 @@ type named struct {
 
 func (n named) GetName() string { return n.name }
 
-func (s vaulted) newAssignCardIDs(index func(ctx context.Context, v domain.Vault, paths []string) error) flashcards.AssignCardIDs {
-	return flashcards.NewAssignCardIDs(s.env.Queries, cards.NewRead(s.env.Ports.Readers, s.env.Queries),
+func (s vaulted) newAssignCardIDs(index func(ctx context.Context, v domain.Vault, paths []string) error) ports.CardIDAssigner {
+	return cards.NewAssignCardIDs(s.env.Queries, cards.NewRead(s.env.Ports.Readers, s.env.Queries),
 		cards.NewWrite(s.env.Ports.Readers, s.env.Ports.Writers, s.env.Queries, index, vaulttest.NewClock(), machineclock.Entropy{}))
 }
 

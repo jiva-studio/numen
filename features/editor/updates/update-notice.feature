@@ -10,16 +10,18 @@ Feature: Update notice
 
   Rule: The latest release decides the notice
 
-    Scenario: A newer release is announced at the start
+    Scenario: A newer release is announced when the person checks
       Given the environment is set to the following:
         | latest release | 2.0.0 |
-      When the application "editor" starts
+      And the application "editor" starts
+      When the person runs the command "Check for updates"
       Then the title bar has the update "v2.0.0"
 
     Scenario: The notice offers the download
       Given the environment is set to the following:
         | latest release | 2.0.0 |
       And the application "editor" starts
+      And the person runs the command "Check for updates"
       And the title bar has the update "v2.0.0"
       When the person opens the update notice
       Then the update notice has the button "Download"
@@ -35,6 +37,7 @@ Feature: Update notice
       Given the environment is set to the following:
         | latest release | 2.0.0 |
       And the application "editor" starts
+      And the person runs the command "Check for updates"
       And the title bar has the update "v2.0.0"
       When the environment is set to the following:
         | latest release | none |
@@ -44,6 +47,7 @@ Feature: Update notice
       Given the environment is set to the following:
         | latest release | 2.0.0 |
       And the application "editor" starts
+      And the person runs the command "Check for updates"
       And the title bar has the update "v2.0.0"
       When the environment is set to the following:
         | latest release | 0.0.1 |

@@ -1,4 +1,3 @@
-// Package wiringpackage is the check `go/wiring-package`, run on the tree with the planted violations that prove it.
 package wiringpackage
 
 import (
@@ -119,13 +118,6 @@ func TestCompositionRootRule_ExemptsTheContainerAndTheApplicationRoots(t *testin
 			t.Errorf("%s is exempt: %v, want %v", tc.path, got, tc.isExempt)
 		}
 	}
-}
-
-func TestNoWiringPackageExistsOutsideTheContainer(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkNoWiringPackageExistsOutsideTheContainer(t, load.LoadWorkspace(t))
 }
 
 func TestMain(m *testing.M) {

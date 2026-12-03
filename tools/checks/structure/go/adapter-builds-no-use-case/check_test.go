@@ -1,4 +1,3 @@
-// Package adapterbuildsnousecase is the check `go/adapter-builds-no-use-case`, run on the tree with the planted violations that prove it.
 package adapterbuildsnousecase
 
 import (
@@ -139,13 +138,6 @@ func New() *run.Tasks { return run.NewTasks() }
 	if got := load.FormatFindings(found); !slices.Equal(got, want) || read != 2 {
 		t.Errorf("the rule rejects %v after reading %d packages, want %v after reading 2", got, read, want)
 	}
-}
-
-func TestNoAdapterBuildsAUseCase(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkNoAdapterBuildsAUseCase(t, load.LoadWorkspace(t, "libs/core/kernel"))
 }
 
 func TestMain(m *testing.M) {

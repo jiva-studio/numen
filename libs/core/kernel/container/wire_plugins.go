@@ -180,7 +180,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			detection.SetFiles(roles.Storage)
 		},
 		RefreshDependencies: func() {
-			roles.Dependencies.Replace(newDependencyRegistry(roles.Clock, roles.Services.Observe, ""))
+			roles.Dependencies.Replace(newDependencyRegistry(roles.Clock, roles.Services.Observe, "", nil))
 		},
 		Detection: detection,
 	}

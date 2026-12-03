@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/listtags"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/settags"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/tagcache"
 )
@@ -33,6 +34,7 @@ func openHostAt(endpoint hostcall.Endpoint) Open {
 type App struct {
 	cache     *tagcache.Caches
 	setter    *settags.UseCase
+	lister    *listtags.UseCase
 	tools     *tools.Registry
 	functions *searchfunction.Registry
 }
@@ -52,7 +54,7 @@ func NewApp(open Open) (*App, error) {
 		vault := open(id)
 		return settags.Vault{Properties: vault.Properties, Store: vault.Store}
 	})
-	return &App{cache: cache, setter: setter, tools: registry, functions: functions}, nil
+	return &App{cache: cache, setter: setter, lister: listtags.New(cache, setter), tools: registry, functions: functions}, nil
 }
 
 // Run serves the plugin over the host the environment names.
@@ -76,7 +78,7 @@ func Run() {
 func (a *App) Mount(s *server.Server) {
 	a.Tools().Mount(s)
 	a.Functions().Mount(s)
-	mountAPI(s, a.cache, a.setter)
+	mountAPI(s, a.cache, a.setter, a.lister)
 }
 
 // Tools is the registry of the tool tag_list.

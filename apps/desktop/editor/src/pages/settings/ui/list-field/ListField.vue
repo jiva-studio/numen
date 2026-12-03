@@ -3,9 +3,9 @@
  * The items held by a plugin setting of type list, one row each with a remove action, and an input
  * that adds one. Text that is blank or already listed adds nothing; the input keeps it.
  */
-import { computed, ref } from 'vue'
 import { Trash2 } from '@lucide/vue'
 import { Button, Tooltip, useTooltip } from '@numen/ui'
+import { useListEntry } from '../../model/useListEntry'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -27,29 +27,14 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const tip = useTooltip()
-const text = ref('')
-const listedTwice = ref('')
-const item = computed(() => text.value.trim())
+const { text, listedTwice, item, input, add, clear } = useListEntry({
+  getItems: () => props.items,
+  onAdd: (one) => emit('add', one),
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onInput(event: Event): void {
-  text.value = (event.target as HTMLInputElement).value
-  listedTwice.value = ''
-}
-
-function onAdd(): void {
-  if (item.value === '') return
-  if (props.items.includes(item.value)) {
-    listedTwice.value = item.value
-    return
-  }
-  emit('add', item.value)
-  text.value = ''
-}
-
-function onClear(): void {
-  text.value = ''
-  listedTwice.value = ''
+  input((event.target as HTMLInputElement).value)
 }
 </script>
 
@@ -88,10 +73,10 @@ function onClear(): void {
         :aria-labelledby="labelledBy"
         class="settings__list-input"
         @input="onInput"
-        @keydown.enter.prevent="onAdd"
-        @keydown.escape.prevent="onClear"
+        @keydown.enter.prevent="add"
+        @keydown.escape.prevent="clear"
       />
-      <Button variant="outline" size="small" :disabled="item === ''" @click="onAdd">
+      <Button variant="outline" size="small" :disabled="item === ''" @click="add">
         {{ words.listAdd }}
       </Button>
     </span>

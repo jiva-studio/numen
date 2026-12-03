@@ -38,29 +38,20 @@ func (h *Handler) WatchTabLinks(
 		if err := send(convertSnapshotToWire(watch.Initial)); err != nil {
 			return err
 		}
-		return sendTabLinkEvents(ctx, watch, r.Msg.GetWindowId(), send)
+		return sendTabLinkEvents(ctx, watch, send)
 	})
 }
 
 func sendTabLinkEvents(
-	ctx context.Context, watch *tablinks.Watch, windowID string, send func(*v1.WatchTabLinksResponse) error,
+	ctx context.Context, watch *tablinks.Watch, send func(*v1.WatchTabLinksResponse) error,
 ) error {
 	for {
-		select {
-		case <-ctx.Done():
+		event, isOpen := watch.Next(ctx)
+		if !isOpen {
 			return nil
-		case <-watch.Stop:
-			return nil
-		case event, open := <-watch.Events:
-			if !open {
-				return nil
-			}
-			if !event.IsFor(windowID) {
-				continue
-			}
-			if err := send(convertEventToWire(event)); err != nil {
-				return err
-			}
+		}
+		if err := send(convertEventToWire(event)); err != nil {
+			return err
 		}
 	}
 }

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
-import plugin, { DocumentTab } from './index'
+import plugin from './index'
 
 describe('reader-pdf plugin frontend', () => {
   it('activates and updates plugin active state', async () => {
@@ -14,7 +14,7 @@ describe('reader-pdf plugin frontend', () => {
 
     const reader = readers[0]
     expect(reader?.id).toBe('reader-pdf')
-    expect(reader?.component).toBe(DocumentTab)
+    expect(reader?.component).toBeDefined()
     expect(reader?.icon).toBeDefined()
   })
 

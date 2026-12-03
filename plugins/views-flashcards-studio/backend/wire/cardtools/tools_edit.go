@@ -2,16 +2,11 @@ package cardtools
 
 import (
 	"context"
-	"errors"
 	"fmt"
-
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards/deckedit"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/note"
 )
 
 func checkCardSize(vs []FieldValue) error {
@@ -258,32 +253,16 @@ func (t *Tools) writeCardCardModelEdit(ctx context.Context, in cardModelEditInpu
 	if err != nil {
 		return WriteOutcome{}, err
 	}
-	current, err := t.cards.Read.ReadCardModel(ctx, v, in.Path)
+	edited, err := t.editModel.Execute(ctx, v, in.Path, newCardTemplates(in.Templates), in.Fields, fp)
 	if err != nil {
 		return WriteOutcome{}, err
 	}
-	if current.Outcome != note.Ok {
-		// gomutants:disable-next-line BRANCH_IF reason="All non-Ok ReadOutcome values map to an ErrorCode in convertOutcomeToErrorCode."
-		if reason, ok := convertOutcomeToErrorCode(current.Outcome); ok {
-			return WriteOutcome{}, errors.New(describeCode(reason))
-		}
-		return WriteOutcome{}, fmt.Errorf("%s: %s", in.Path, current.Outcome)
-	}
-	if current.Type != format.TypeCardModel {
-		return WriteOutcome{}, errors.New(describeCode(api.ErrorCodeNotACardModel))
-	}
-	body, err := format.BuildCardModelBody(current.Body.Preamble, newCardTemplates(in.Templates), current.Body.Tail)
-	// gomutants:disable-next-line BRANCH_IF reason="CardModelBody on in-memory strings does not fail."
-	if err != nil {
-		return WriteOutcome{}, err
-	}
-	newFp, err := t.cards.Write.WriteCardModel(ctx, v, in.Path, body, in.Fields, fp)
-	if err != nil {
-		return WriteOutcome{}, err
+	if !edited.IsEdited() {
+		return WriteOutcome{}, describeCardModelRead(in.Path, edited.Outcome)
 	}
 	return WriteOutcome{
 		Path:        in.Path,
-		Fingerprint: buildFingerprint(newFp),
+		Fingerprint: buildFingerprint(edited.FileStat),
 		Total:       0,
 		CardID:      "",
 	}, nil

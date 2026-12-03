@@ -55,6 +55,7 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps): PluginServic
     icons: createIconHost({
       getPluginCommandIcon: deps.getPluginCommandIcon,
       findFileIcon: deps.tabOpeners.findFileIcon,
+      findKindIcon: windowTabs.kinds.findKindIcon,
     }),
     messages: createWorkspaceMessages({
       writeMessage,

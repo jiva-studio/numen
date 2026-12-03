@@ -1,4 +1,5 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RemoteVault, Vault, VaultsClient } from '../api/vaults'
 import VaultsView from './VaultsView.vue'
@@ -198,23 +199,63 @@ describe('VaultsView', () => {
       Array.from({ length: count }, (_, index) =>
         createVault({ id: `v${index}`, name: `Vault ${index}`, state: 'connected' }),
       )
-    const first = await render({ vaults: many(3), remote: [] })
-    first.wrapper.unmount()
+    const knownRowCount = ref(1)
+    const first = mount(VaultsView, {
+      props: {
+        client: createClient({ vaults: many(3), remote: [] }),
+        now: () => NOW,
+        knownRowCount,
+      },
+    })
+    await flushPromises()
+    first.unmount()
 
     const second = mount(VaultsView, {
-      props: { client: createClient({ vaults: many(3), remote: [] }), now: () => NOW },
+      props: {
+        client: createClient({ vaults: many(3), remote: [] }),
+        now: () => NOW,
+        knownRowCount,
+      },
     })
     expect(second.findAll('li')).toHaveLength(3)
     await flushPromises()
     expect(second.findAll('li')).toHaveLength(3)
     second.unmount()
 
-    const big = await render({ vaults: many(8), remote: [] })
-    big.wrapper.unmount()
+    const big = mount(VaultsView, {
+      props: {
+        client: createClient({ vaults: many(8), remote: [] }),
+        now: () => NOW,
+        knownRowCount,
+      },
+    })
+    await flushPromises()
+    big.unmount()
     const third = mount(VaultsView, {
-      props: { client: createClient({ vaults: many(8), remote: [] }), now: () => NOW },
+      props: {
+        client: createClient({ vaults: many(8), remote: [] }),
+        now: () => NOW,
+        knownRowCount,
+      },
     })
     expect(third.findAll('li')).toHaveLength(5)
+  })
+
+  it('shows one placeholder row to a view that shares no count with an earlier one', async () => {
+    const first = await render({
+      vaults: [
+        createVault({ id: 'a', state: 'connected' }),
+        createVault({ id: 'b', state: 'connected' }),
+      ],
+      remote: [],
+    })
+    first.wrapper.unmount()
+
+    const second = mount(VaultsView, {
+      props: { client: createClient({ vaults: [], remote: [] }), now: () => NOW },
+    })
+
+    expect(second.findAll('li')).toHaveLength(1)
   })
 
   it('offers the removals that wait for an answer', async () => {

@@ -4,7 +4,8 @@
 import { FileText } from '@lucide/vue'
 import { definePlugin, type PluginContext } from '@numen/plugin-sdk'
 import DocumentTab from './ui/DocumentTab.vue'
-import { bindPDFReaderPreferences } from './model/preferences'
+import { createPDFReaderPreferences } from './model/preferences'
+import { withPreferences } from './ui/withPreferences'
 
 export { DocumentTab }
 export * from './types'
@@ -15,10 +16,10 @@ export { useDocumentTab } from './model/useDocumentTab'
 export { readPDFReaderPreferences, type PDFReaderPreferences } from './model/preferences'
 
 export function activate(plugin: PluginContext): void {
-  bindPDFReaderPreferences(plugin)
+  const preferences = createPDFReaderPreferences(plugin)
   plugin.register.reader({
     id: 'reader-pdf',
-    component: DocumentTab,
+    component: withPreferences(DocumentTab, preferences),
     title: 'PDF Reader',
     icon: FileText,
   })

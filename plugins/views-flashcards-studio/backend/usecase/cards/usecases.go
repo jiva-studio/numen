@@ -32,10 +32,12 @@ type Config struct {
 
 // NewUseCases builds the use cases on the notes of a card. Its rename takes a vault of any size.
 func NewUseCases(cfg Config) UseCases {
+	read := NewRead(cfg.Readers, cfg.Links)
+	write := NewWrite(cfg.Readers, cfg.Writers, cfg.Links, cfg.Index, cfg.Now, cfg.Entropy)
 	return UseCases{
-		Read:        NewRead(cfg.Readers, cfg.Links),
+		Read:        read,
 		List:        NewList(cfg.Readers, cfg.CardModels),
-		Write:       NewWrite(cfg.Readers, cfg.Writers, cfg.Links, cfg.Index, cfg.Now, cfg.Entropy),
+		Write:       write,
 		Create:      NewCreate(cfg.Writers, cfg.Index, cfg.Now, cfg.Entropy),
 		RenameField: NewRenameField(cfg, UnboundedDecks),
 	}
@@ -56,4 +58,10 @@ func (cfg Config) NewDeckWriter(index edit.IndexUpdater) ports.DeckWriter {
 // brings the index up to date after a write.
 func (cfg Config) NewLinkWriter(index edit.IndexUpdater) ports.LinkWriter {
 	return NewWrite(cfg.Readers, cfg.Writers, cfg.Links, index, cfg.Now, cfg.Entropy)
+}
+
+// NewCardIDAssigner returns what gives a card id to the cards of a vault that carry none, over cfg,
+// with index as what brings the index up to date after a write.
+func (cfg Config) NewCardIDAssigner(index edit.IndexUpdater) ports.CardIDAssigner {
+	return NewAssignCardIDs(cfg.Notes, NewRead(cfg.Readers, cfg.Links), cfg.NewDeckWriter(index))
 }

@@ -88,7 +88,7 @@ func InitializePluginRoles(indexPath string, res *Resources, management *PluginM
 	processes.Failures.SetOnFailure(supervision.ReportPluginFailure(record))
 	processes.Failures.SetErrorHandler(windowlogs.ReportError(record, report, "Plugin host failure"))
 	management.ContentTypes.SetContentTypeTable(contenttype.Open())
-	processes.Dependencies.Replace(newDependencyRegistry(processes.Clock, processes.Services.Observe, ""))
+	processes.Dependencies.Replace(newDependencyRegistry(processes.Clock, processes.Services.Observe, "", nil))
 	err := management.Discovery.Discover()
 	windowlogs.RecordError(record, "Plugin discovery failed", err)
 	return err
@@ -129,12 +129,14 @@ func getPluginNames(resolver pluginResolver) func(pluginID string) string {
 	}
 }
 
-func newDependencyRegistry(clock machineport.Clock, observe func(manifest.DependencyRequirement, plugindomain.DependencyStatus), defaultDir string) supervision.Dependencies {
+func newDependencyRegistry(
+	clock machineport.Clock, observe func(manifest.DependencyRequirement, plugindomain.DependencyStatus), defaultDir string, client *provision.HTTPClient,
+) supervision.Dependencies {
 	if provision.IsMockML() {
 		return provision.NewObservedRegistry(observe, provision.NewPlaceholderProvisioner(provision.GetPlaceholderDir()))
 	}
 	return provision.NewObservedRegistry(observe, provision.NewFileProvisioner(provision.Config{
-		Dir: provision.GetModelsDir(defaultDir), Offline: provision.IsOffline(), Clock: clock,
+		Dir: provision.GetModelsDir(defaultDir), Offline: provision.IsOffline(), Clock: clock, Client: client,
 	}))
 }
 

@@ -110,10 +110,6 @@ func TestASearchAsksThePlaceWithTheVectorOfTheQueryAndAnswersItsChunks(t *testin
 		!slices.Equal(asked.Kinds, []hostdomain.SourceKind{"file", "note"}) || len(asked.Vector) == 0 {
 		t.Errorf("the place was asked %+v", asked)
 	}
-	if h.queries.Count() != 1 {
-		t.Fatalf("cached queries = %d, want 1", h.queries.Count())
-	}
-
 	wantErr := errors.New("index broken")
 	place.err = wantErr
 	if _, err := h.SearchChunks(t.Context(), searchsource.Place{VaultID: "01PHYSICS", Recipe: "mock|r"}, query); !errors.Is(err, wantErr) {

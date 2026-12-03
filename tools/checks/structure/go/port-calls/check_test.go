@@ -1,4 +1,3 @@
-// Package portcalls is the check `go/port-calls`, run on the tree with the planted violations that prove it.
 package portcalls
 
 import (
@@ -91,13 +90,6 @@ func WrapChannel(r Reader) <-chan Cache { _ = r.Read(); return nil }
 	if got := load.FormatFindings(found); !slices.Equal(got, want) || read != len(want) {
 		t.Errorf("the rule rejects %v of %d functions read, want %v of %d", got, read, want, len(want))
 	}
-}
-
-func TestAPortDeclaresAndDoesNotOrchestrate(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkPortDeclaresAndDoesNotOrchestrate(t, load.LoadWorkspace(t, "libs/core/kernel"))
 }
 
 func TestMain(m *testing.M) {

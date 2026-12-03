@@ -9,10 +9,12 @@ import {
   type ViewRegistration,
 } from '@numen/plugin-sdk'
 import MarkdownNoteEditor from './MarkdownNoteEditor.vue'
+import type { NoteEditorEnvironment } from '../model/createNoteEditorEnvironment'
 import { useNoteFile } from '../model/useNoteFile'
 
 export function createNoteEditorView(
   notes: Pick<VaultNotes, 'read' | 'writeBody'>,
+  environment: NoteEditorEnvironment,
 ): ViewRegistration {
   return {
     capability: NOTE_EDITOR,
@@ -21,7 +23,7 @@ export function createNoteEditorView(
       props: { context: { type: Object as PropType<NoteEditorContext>, required: true } },
       setup(props) {
         const state = useNoteFile(props.context.path, notes)
-        return () => h(MarkdownNoteEditor, { state })
+        return () => h(MarkdownNoteEditor, { state, environment })
       },
     }),
   }

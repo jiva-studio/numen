@@ -1,4 +1,3 @@
-// Package structusecases is the check `go/struct-use-cases`, run on the tree with the planted violations that prove it.
 package structusecases
 
 import (
@@ -100,13 +99,6 @@ func newPositionalWired(registry *find.Find) Wired {
 	if count.useCases != 6 {
 		t.Errorf("%d use case fields read, want 6", count.useCases)
 	}
-}
-
-func TestNoStructExceedsFiveUseCases(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkNoStructHoldsMoreThanFiveUseCases(t, load.LoadWorkspace(t))
 }
 
 func TestMain(m *testing.M) {

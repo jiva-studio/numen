@@ -88,8 +88,8 @@ func setNow(handler *API, now time.Time) {
 	schedules, deckPresets := flash.Schedules.Schedules, flash.Schedules.OpenPresetReads
 	flash.Reviews.Record = flashcards.NewRecord(pos, machineclock.Entropy{})
 	flash.Counts.CardsDue = flashcards.NewCountCardsDue(schedules.ReviewCards(), schedules, deckPresets, day, pos)
-	flash.Reviews.Session = flashcards.NewSession(
-		flash.Reviews.AssignCardIDs, schedules.ReviewCards(), schedules, deckPresets, day, pos)
+	flash.Reviews.Start = flashcards.NewStartSession(flashcards.NewSession(
+		flash.Reviews.AssignCardIDs, schedules.ReviewCards(), schedules, deckPresets, day, pos), flash.Reviews.Log, handler.runs, pos)
 	counted := flashcards.NewCountReviews(flash.Reviews.Log.Stores, schedules, day, pos)
 	counted.Cache, counted.Report = flash.Counts.Counted.Cache, flash.Counts.Counted.Report
 	flash.Counts.Counted = counted

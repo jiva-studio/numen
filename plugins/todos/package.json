@@ -1,6 +1,6 @@
 {
   "name": "@numen/todos",
-  "version": "2026.11.2",
+  "version": "2026.12.2",
   "private": true,
   "type": "module",
   "description": "Todos plugin frontend for Numen",

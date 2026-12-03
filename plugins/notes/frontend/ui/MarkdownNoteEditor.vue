@@ -6,7 +6,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { Editor } from '../editor'
 import type { Extension } from '@codemirror/state'
 import type { EditorHandle, NoteTabState } from '@numen/plugin-sdk'
-import { editorPreferences } from '../model/preferences'
+import type { NoteEditorEnvironment } from '../model/createNoteEditorEnvironment'
 import { getEditorExtensions, useMarkdownDocument } from '../model/useMarkdownDocument'
 import { Button } from '@numen/ui'
 import { WORDS } from '../words'
@@ -21,6 +21,7 @@ interface Props {
   readonly extensions?: Extension | readonly Extension[] | undefined
   readonly state?: NoteTabState | undefined
   readonly tabSize?: number | undefined
+  readonly environment?: NoteEditorEnvironment | undefined
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -32,6 +33,7 @@ const props = withDefaults(defineProps<Props>(), {
   tabSize: undefined,
   extensions: undefined,
   state: undefined,
+  environment: undefined,
 })
 
 /* --------------------------------- Events --------------------------------- */
@@ -49,9 +51,6 @@ defineExpose({
   get isDirty() {
     return isDirty.value
   },
-  get frontmatter() {
-    return frontmatter.value
-  },
   getContent: () => docContent.value,
   setContent: (value: string) => setContent(value),
 })
@@ -63,7 +62,6 @@ const isDismissed = ref(false)
 const {
   docContent,
   isDirty,
-  frontmatter,
   isLoading,
   displayErrorMessage,
   onUpdateModelValue,
@@ -71,7 +69,10 @@ const {
   setContent,
 } = useMarkdownDocument(props, emit, editorRef)
 
-const editorExtensions = computed(() => getEditorExtensions(props))
+const editorExtensions = computed(() =>
+  getEditorExtensions(props, props.environment?.extensions.list.value ?? []),
+)
+const editorPreferences = computed(() => props.environment?.preferences.value)
 
 const fileConflict = computed(() => props.state?.fileConflict?.value ?? null)
 
