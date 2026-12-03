@@ -19,8 +19,15 @@ import (
 // and of a plugin. Timers of the technology live below adapter folders and are not selected.
 var timeLayerPath = regexp.MustCompile(`/(libs/core/[^/]+|plugins/[^/]+/backend)/(usecase|domain)/`)
 
-// timerFunctions are the functions of package time that start a timer, a ticker or a sleep on the machine's time.
-var timerFunctions = []string{"After", "AfterFunc", "NewTimer", "NewTicker", "Tick", "Sleep"}
+// isTimerFunction reports whether name is a function of package time that starts a timer, a ticker or a sleep on the
+// machine's time.
+func isTimerFunction(name string) bool {
+	switch name {
+	case "After", "AfterFunc", "NewTimer", "NewTicker", "Tick", "Sleep":
+		return true
+	}
+	return false
+}
 
 // timerUse is a use of a function of package time that starts a timer, called or handed on.
 type timerUse struct {
@@ -40,7 +47,7 @@ func getTimerName(object types.Object) string {
 	if signature, isSignature := function.Type().(*types.Signature); !isSignature || signature.Recv() != nil {
 		return ""
 	}
-	if slices.Contains(timerFunctions, function.Name()) {
+	if isTimerFunction(function.Name()) {
 		return "time." + function.Name()
 	}
 	return ""

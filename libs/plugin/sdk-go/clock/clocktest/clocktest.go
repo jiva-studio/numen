@@ -32,7 +32,7 @@ func (f *Fake) Now() time.Time {
 func (f *Fake) Set(t time.Time) {
 	f.mu.Lock()
 	f.now = t
-	due := f.takeDue()
+	due := f.takeDueWaiters()
 	f.mu.Unlock()
 	fireAll(due, t)
 }
@@ -42,7 +42,7 @@ func (f *Fake) Advance(d time.Duration) time.Time {
 	f.mu.Lock()
 	f.now = f.now.Add(d)
 	now := f.now
-	due := f.takeDue()
+	due := f.takeDueWaiters()
 	f.mu.Unlock()
 	fireAll(due, now)
 	return now
@@ -54,7 +54,7 @@ func (f *Fake) StartTimer(d time.Duration) <-chan time.Time {
 	f.mu.Lock()
 	f.waiters = append(f.waiters, &waiter{end: f.now.Add(d), fired: fired, run: nil})
 	now := f.now
-	due := f.takeDue()
+	due := f.takeDueWaiters()
 	f.mu.Unlock()
 	fireAll(due, now)
 	return fired
@@ -82,7 +82,7 @@ func (f *Fake) Schedule(d time.Duration, fn func()) func() bool {
 	}
 }
 
-func (f *Fake) takeDue() []*waiter {
+func (f *Fake) takeDueWaiters() []*waiter {
 	var due []*waiter
 	pending := f.waiters[:0]
 	for _, one := range f.waiters {

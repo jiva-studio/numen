@@ -18,10 +18,10 @@ func TestSystemStartTimerRunsOnceAndStops(t *testing.T) {
 	ran := make(chan struct{})
 	clock.System{}.StartTimer(time.Millisecond, func() { close(ran) })
 	<-ran
-	cancelled := false
-	cancel := clock.System{}.StartTimer(time.Hour, func() { cancelled = true })
+	canceled := false
+	cancel := clock.System{}.StartTimer(time.Hour, func() { canceled = true })
 	cancel()
-	if cancelled {
-		t.Fatal("a cancelled timer ran")
+	if canceled {
+		t.Fatal("a canceled timer ran")
 	}
 }
