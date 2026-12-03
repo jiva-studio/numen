@@ -209,6 +209,7 @@ func TestEndorse_EndorseVaultReadsTheSharesOfTheVault(t *testing.T) {
 	env.shares.roots = []domainshare.Root{{ID: shareID, Epoch: 3}}
 	head := env.buildStoredRevision(env.remote, []byte("soup"), env.revokedKey, 1, false)
 	head.Revision.ShareRootID = shareID
+	head.Revision.Signature = computeTestSig(env.revokedKey, env.format.GetRevisionMessage(head.Revision))
 	env.revs.getPageFn = func(call int, _ []byte, _ uint64, _ uint32) (note.RevisionPage, error) {
 		if call == 1 {
 			return note.RevisionPage{Changes: []*note.StoredRevision{head}, NextSeq: 1}, nil
