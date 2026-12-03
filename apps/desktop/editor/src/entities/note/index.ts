@@ -1,5 +1,5 @@
 /** A note of the vault: its contents, who it is joined to, and the tab it is open in. */
-export { getNoteIcon, registerTabKindIcon } from './model/icons'
+export { getNoteIcon } from './model/noteIcon'
 export type { NoteEdit, NoteResult, WriteResult } from './lib/note'
 export { convertErrorCode, ERROR_MESSAGES, useOpenNotes, flattenOpenNotes } from './model/buffer'
 export type { NoteBufferApi } from './model/buffer'

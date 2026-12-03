@@ -111,6 +111,7 @@ describe('the parts of the tabs of a window', () => {
       'closeTabsOfPlugin',
       'createFileOfKind',
       'findKind',
+      'findKindIcon',
       'hasKind',
       'registerKind',
       'registerKinds',

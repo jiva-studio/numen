@@ -12,9 +12,10 @@ export const getEntryIcon = (
   entry: Entry | null | undefined,
   isOpen: boolean,
   findFileIcon?: (path: string) => Component | undefined,
+  findKindIcon: (tabKind: string) => Component | undefined = () => undefined,
 ): Component => {
   if (!entry) return File
   if (entry.isFolder) return isOpen ? FolderOpen : Folder
-  if (entry.isNote) return getNoteIcon(entry.tabKind)
+  if (entry.isNote) return getNoteIcon(entry.tabKind, findKindIcon)
   return findFileIcon?.(entry.path) ?? File
 }

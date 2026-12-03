@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest'
 
 import { COMMAND, findIcon } from '@/shared/model/command'
 import { getNamedIcon } from '@/shared/ui/icons'
-import { getNoteIcon, registerTabKindIcon } from '@/entities/note'
 import { createAppCommands } from '@/testing/appCommands'
 
 describe('the icon a command is drawn with', () => {
@@ -38,20 +37,5 @@ describe('the icon a command is drawn with', () => {
   it('is nothing for an identity no list carries', () => {
     expect(findIcon('constructor')).toBeNull()
     expect(findIcon('nothing of the sort')).toBeNull()
-  })
-})
-
-describe('the icon of a note', () => {
-  it('is the icon of a note for a tab kind no plugin draws, and for none', () => {
-    expect(getNoteIcon('sample')).toBe(getNoteIcon(undefined))
-  })
-
-  it('is the icon a plugin registers for the tab kind that opens the note, until it unregisters it', () => {
-    const icon = {}
-    const unregister = registerTabKindIcon('sample', icon)
-    expect(getNoteIcon('sample')).toBe(icon)
-
-    unregister()
-    expect(getNoteIcon('sample')).toBe(getNoteIcon(undefined))
   })
 })
