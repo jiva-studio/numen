@@ -40,22 +40,24 @@ def write_cursor_json(mp4: pathlib.Path, tsv: pathlib.Path, t_frame0: int, dur_m
             samples.append({"timeMs": t_hold, "cx": prev["cx"], "cy": prev["cy"], "visible": True, "interactionType": "move", "assetId": default_asset_id})
             t_hold += 33
 
-    # Hide cursor automatically whenever stationary for > 450ms
-    idle_hide_ms = 450
+    # Show cursor only from first movement/click until 400ms after the last one (never blink mid-scene)
     if samples:
-        last_active_ms = samples[0]["timeMs"]
-        last_cx, last_cy = samples[0]["cx"], samples[0]["cy"]
+        first_active = None
+        last_active = None
+        prev_cx, prev_cy = samples[0]["cx"], samples[0]["cy"]
         for idx, s in enumerate(samples):
-            moved = ((s["cx"] - last_cx) ** 2 + (s["cy"] - last_cy) ** 2) ** 0.5 > 0.002
+            moved = idx > 0 and ((s["cx"] - prev_cx) ** 2 + (s["cy"] - prev_cy) ** 2) ** 0.5 > 0.002
             clicked = s["interactionType"] in ("click", "mouseup")
-            if moved or clicked or idx == 0:
-                last_active_ms = s["timeMs"]
-                last_cx, last_cy = s["cx"], s["cy"]
-                s["visible"] = True
-            elif s["timeMs"] - last_active_ms > idle_hide_ms:
-                s["visible"] = False
-            else:
-                s["visible"] = True
+            if moved or clicked:
+                if first_active is None:
+                    first_active = s["timeMs"]
+                last_active = s["timeMs"]
+            prev_cx, prev_cy = s["cx"], s["cy"]
+        for s in samples:
+            s["visible"] = (
+                first_active is not None
+                and first_active <= s["timeMs"] <= last_active + 400
+            )
 
     out = pathlib.Path(str(mp4) + ".cursor.json")
     out.write_text(json.dumps({"version": 2, "provider": "native", "samples": samples, "assets": ref_data["assets"]}))
