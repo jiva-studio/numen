@@ -17,6 +17,7 @@ package-lock.json  linguist-generated=true -diff
 *.ico binary
 *.pdf binary
 *.mp3 binary
+*.mp4 binary
 *.m4a binary
 *.wav binary
 *.gz  binary
