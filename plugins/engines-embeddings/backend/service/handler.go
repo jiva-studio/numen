@@ -25,7 +25,7 @@ type handler struct {
 }
 
 func newHandler(model *serving.Server, places ports.OpenPlace, health *sourcehealth.Reporter) handler {
-	h := handler{model: model, health: health}
+	h := handler{model: model, search: search.Chunks{}, health: health}
 	h.search = search.NewChunks(h.embed, places)
 	return h
 }
