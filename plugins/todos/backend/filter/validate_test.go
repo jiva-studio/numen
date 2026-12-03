@@ -21,7 +21,7 @@ func TestAFilterThatAsksForSomethingKnownIsValid(t *testing.T) {
 	}
 }
 
-func TestAFilterThatAsksForSomethingUnknownSaysWhat(t *testing.T) {
+func TestAFilterThatAsksForSomethingUnknownIsRefusedWithTheReason(t *testing.T) {
 	cases := []struct {
 		name string
 		f    Filter
