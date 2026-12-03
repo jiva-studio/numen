@@ -172,9 +172,9 @@ export function useTextFile(path: string, files: TextFiles) {
       shown = show(read.value.text)
     },
 
-    /** Starts the write of an edit, unless saving is paused. */
+    /** Starts the write of an edit, which writes nothing while saving is paused. */
     edit: (): void => {
-      if (shown && conflict.value === null) save().catch(() => undefined)
+      save().catch(() => undefined)
     },
 
     /** A change of the vault names the file: shows the new text of a clean tab, or pauses saving. */
@@ -197,7 +197,6 @@ export function useTextFile(path: string, files: TextFiles) {
 
       /** Writes what is not written yet, and rejects with what stays unwritten. */
       flush: async (): Promise<void> => {
-        if (!shown) return
         await save()
         if (conflict.value === null && !isDirty()) return
         throw new UnsavedBuffersError([{ name: path, keep: keepMine, take: takeFile }])
