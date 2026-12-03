@@ -92,8 +92,6 @@ func startRecording(t *testing.T) *recorder {
 	return log
 }
 
-// refuseCall answers one call of the catalog and one challenge the way the sync server refuses them: a Connect error
-// in JSON with the id of the call in X-Request-Id.
 func refuseCall(t *testing.T, status int, code, id string) string {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

@@ -57,14 +57,10 @@ func GetRequestID(err error) string {
 	return ""
 }
 
-// isGeneralRefusal reports whether ReadError read err as a refusal that any call can get: a rate limit, a server of another
-// version, a refused session or a server that is away.
 func isGeneralRefusal(err error) bool {
 	return errors.As(err, new(RateLimitedError)) || errors.Is(err, ErrUpdateRequired) || errors.Is(err, ErrUnauthenticated) || errors.Is(err, ErrUnreachable)
 }
 
-// readRateLimited reads a RESOURCE_EXHAUSTED that names a wait, in the detail RateLimited or in the header Retry-After, as
-// RateLimitedError. One that names none, such as a lack of quota, is not a rate limit.
 func readRateLimited(err error) (error, bool) {
 	failure, ok := errors.AsType[*connect.Error](err)
 	if !ok || failure.Code() != connect.CodeResourceExhausted {
@@ -84,7 +80,6 @@ func readRateLimited(err error) (error, bool) {
 	return RateLimitedError{RetryAfter: wait, cause: failure}, true
 }
 
-// readRetryAfter reads a Retry-After in seconds. The sync server never sends an HTTP date.
 func readRetryAfter(value string) (time.Duration, bool) {
 	seconds, err := strconv.ParseUint(strings.TrimSpace(value), 10, 32)
 	return time.Duration(seconds) * time.Second, err == nil

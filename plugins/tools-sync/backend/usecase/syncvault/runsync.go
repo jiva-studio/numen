@@ -160,13 +160,11 @@ func (u *RunSync) reschedule(plan schedule, isFailed bool) schedule {
 	return plan
 }
 
-// getRetryAfter returns the wait a server that limits the calls asked for, up to longestRetryAfter.
 func getRetryAfter(err error) time.Duration {
 	limited, _ := errors.AsType[sessiondomain.RateLimitedError](err)
 	return min(limited.RetryAfter, longestRetryAfter)
 }
 
-// waitRetryAfter waits until the time a server that limits the calls named, reading no change of files and no hint.
 func (u *RunSync) waitRetryAfter(ctx context.Context, retryAt time.Time) error {
 	if wait := retryAt.Sub(u.deps.Clock.Now()); wait > 0 {
 		return u.deps.Clock.Wait(ctx, wait)

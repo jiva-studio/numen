@@ -638,8 +638,6 @@ func TestAPermissionDeniedWithTheRestrictionDetailIsNotWriteNotAllowed(t *testin
 	}
 }
 
-// isRefusal reports whether got is the refusal want, comparing a refusal with fields by its fields, since it keeps the
-// Connect error it was read from.
 func isRefusal(got, want error) bool {
 	if wantQuota, isQuota := errors.AsType[syncprotocol.QuotaExceededError](want); isQuota {
 		quota, ok := errors.AsType[syncprotocol.QuotaExceededError](got)

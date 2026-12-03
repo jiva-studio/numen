@@ -187,12 +187,11 @@ func (u *Keep) Refresh(ctx context.Context, failed string) error {
 	return err
 }
 
-// joinSignIn joins the sign-in that runs, or starts one, and waits for it until ctx ends.
 func (u *Keep) joinSignIn(ctx context.Context) (domain.Session, error) {
 	u.mu.Lock()
 	current := u.running
 	if current == nil {
-		current = &sharedSignIn{done: make(chan struct{}), session: domain.Session{}, err: nil}
+		current = &sharedSignIn{done: make(chan struct{}), session: domain.Session{Token: "", ExpiresAt: time.Time{}, AccountFingerprint: ""}, err: nil}
 		u.running = current
 		go u.runSignIn(context.WithoutCancel(ctx), current)
 	}
@@ -295,8 +294,6 @@ func (u *Keep) signInOnce(ctx context.Context) (domain.Session, error) {
 	return current, nil
 }
 
-// raise reports the concern of a failed sign-in and returns the wait before the next one: the wait of the concern,
-// doubled for each failure in a row, and at least the wait a server that limits the calls asked for, up to longestRetry.
 func (u *Keep) raise(ctx context.Context, cause error) time.Duration {
 	if ctx.Err() != nil {
 		return 0

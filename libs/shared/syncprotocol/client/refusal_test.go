@@ -17,7 +17,6 @@ import (
 
 const requestID = "9c1e44b07a2d5f13"
 
-// startRefusingServer answers every call with the bytes write puts on the wire.
 func startRefusingServer(t *testing.T, write func(w http.ResponseWriter, r *http.Request)) string {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(write))
@@ -25,7 +24,6 @@ func startRefusingServer(t *testing.T, write func(w http.ResponseWriter, r *http
 	return server.URL
 }
 
-// writeRefusal answers as the observe interceptor of the sync server does: the Connect error with the id of the call in its meta.
 func writeRefusal(code connect.Code, detail proto.Message) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		failure := connect.NewError(code, errors.New("refused"))
@@ -113,7 +111,6 @@ func TestReadCallErrorKeepsTheRequestIDOfTheServer(t *testing.T) {
 	}
 }
 
-// writeTooManyRefusedCredentials answers as the failure limit of the sync server does, before the call reaches Connect.
 func writeTooManyRefusedCredentials(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Retry-After", "30")
 	w.Header().Set("Content-Type", "application/json")
@@ -123,7 +120,6 @@ func writeTooManyRefusedCredentials(w http.ResponseWriter, _ *http.Request) {
 	}
 }
 
-// writeWithRetryAfter answers as writeRefusal does, with a Retry-After of 30 seconds in the meta.
 func writeWithRetryAfter(code connect.Code, detail proto.Message) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Retry-After", "30")
