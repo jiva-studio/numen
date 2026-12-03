@@ -137,4 +137,3 @@ func (t transfer) limitBody(body io.Reader, offset, total int64) (io.Reader, err
 	}
 	return &limitReader{body: body, left: limit - offset, limit: limit}, nil
 }
-
