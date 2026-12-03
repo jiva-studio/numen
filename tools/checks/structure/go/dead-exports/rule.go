@@ -321,7 +321,7 @@ func (g consumerGraph) addPart(part usage, l layout) {
 	}
 }
 
-func (g consumerGraph) spreadOnce() bool {
+func (g consumerGraph) addReachedConsumers() bool {
 	changed := false
 	for target, from := range g.users {
 		for user := range from {
@@ -341,7 +341,7 @@ func getConsumers(parts []usage, l layout) map[string]map[string]bool {
 		g.addPart(part, l)
 	}
 	for changed := true; changed; {
-		changed = g.spreadOnce()
+		changed = g.addReachedConsumers()
 	}
 	return g.consumers
 }

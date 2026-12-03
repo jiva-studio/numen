@@ -134,7 +134,7 @@ func (b shapeBuilder) getFields(st *types.Struct, stack []types.Type) map[string
 			continue
 		}
 		if one.Embedded() && name == "" {
-			if inner, ok := types.Unalias(dereference(one.Type())).Underlying().(*types.Struct); ok {
+			if inner, ok := types.Unalias(getPointedType(one.Type())).Underlying().(*types.Struct); ok {
 				embedded = append(embedded, inner)
 				continue
 			}
@@ -173,7 +173,7 @@ func (b shapeBuilder) addEmbeddedFields(fields map[string]field, inner *types.St
 	}
 }
 
-func dereference(t types.Type) types.Type {
+func getPointedType(t types.Type) types.Type {
 	if pointer, ok := types.Unalias(t).(*types.Pointer); ok {
 		return pointer.Elem()
 	}

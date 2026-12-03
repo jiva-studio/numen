@@ -88,7 +88,7 @@ func getSwitchSubject(item *ast.TypeSwitchStmt) ast.Expr {
 	return nil
 }
 
-func internalTypes(file *ast.File) []string {
+func listInternalTypes(file *ast.File) []string {
 	local := map[string]bool{}
 	for _, one := range file.Imports {
 		target, err := strconv.Unquote(one.Path.Value)

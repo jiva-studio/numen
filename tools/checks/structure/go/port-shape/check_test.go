@@ -130,7 +130,7 @@ func findInternalPortTypes(dir string) ([]string, error) {
 		}
 		read++
 		rel := "port/" + item.Path
-		for _, one := range internalTypes(file) {
+		for _, one := range listInternalTypes(file) {
 			wrong = append(wrong, fmt.Sprintf("%s names %s: a port uses the core own types", rel, one))
 		}
 	}
@@ -164,7 +164,7 @@ type Reader interface {
 		t.Fatal(err)
 	}
 	want := []string{"ocrartifact.Block", "hl.Box"}
-	if got := internalTypes(file); !slices.Equal(got, want) {
+	if got := listInternalTypes(file); !slices.Equal(got, want) {
 		t.Errorf("the rule refuses %v, want %v", got, want)
 	}
 }

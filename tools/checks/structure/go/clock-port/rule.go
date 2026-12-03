@@ -120,11 +120,11 @@ func (w *clockWalk) visit(node ast.Node) bool {
 	switch current := node.(type) {
 	case *ast.FuncDecl:
 		if current.Body != nil {
-			w.descend(current.Body, isClockMethod(current, w.pkg.TypesInfo, w.ports))
+			w.walkBody(current.Body, isClockMethod(current, w.pkg.TypesInfo, w.ports))
 		}
 		return false
 	case *ast.FuncLit:
-		w.descend(current.Body, false)
+		w.walkBody(current.Body, false)
 		return false
 	case *ast.Ident:
 		object := w.pkg.TypesInfo.Uses[current]
@@ -145,7 +145,7 @@ func (w *clockWalk) visit(node ast.Node) bool {
 	return true
 }
 
-func (w *clockWalk) descend(body *ast.BlockStmt, isClock bool) {
+func (w *clockWalk) walkBody(body *ast.BlockStmt, isClock bool) {
 	w.enclosing = append(w.enclosing, isClock)
 	ast.Inspect(body, func(inner ast.Node) bool {
 		if inner == nil {

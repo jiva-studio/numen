@@ -30,7 +30,7 @@ func getCalledInterfaceMethod(call *ast.CallExpr, info *types.Info) *types.Func 
 	return method
 }
 
-func returnsPort(function *ast.FuncDecl, info *types.Info, ports []load.PortInterface) bool {
+func isReturningPort(function *ast.FuncDecl, info *types.Info, ports []load.PortInterface) bool {
 	if function.Type.Results == nil {
 		return false
 	}
@@ -69,7 +69,7 @@ func getFileInterfaceCalls(pkg *packages.Package, file *ast.File, isPort bool, p
 	read := 0
 	for _, decl := range file.Decls {
 		function, ok := decl.(*ast.FuncDecl)
-		if !ok || function.Body == nil || !isPort && !returnsPort(function, pkg.TypesInfo, ports) {
+		if !ok || function.Body == nil || !isPort && !isReturningPort(function, pkg.TypesInfo, ports) {
 			continue
 		}
 		read++

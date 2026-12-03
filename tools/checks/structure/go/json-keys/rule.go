@@ -50,7 +50,7 @@ func parseJSONTagName(rawTag string) (name string, hasTag bool) {
 	return head, true
 }
 
-func importsExternalWire(pkg *packages.Package) bool {
+func isImportingExternalWire(pkg *packages.Package) bool {
 	_, hasExec := pkg.Imports["os/exec"]
 	_, hasHTTP := pkg.Imports["net/http"]
 	return hasExec || hasHTTP
@@ -202,7 +202,7 @@ func (w *jsonKeyWalk) inspectStructTree(root ast.Node, info *types.Info, customM
 }
 
 func (w *jsonKeyWalk) inspectFile(pkg *packages.Package, file *ast.File) {
-	externalWire := importsExternalWire(pkg)
+	externalWire := isImportingExternalWire(pkg)
 	for _, decl := range file.Decls {
 		switch current := decl.(type) {
 		case *ast.GenDecl:
