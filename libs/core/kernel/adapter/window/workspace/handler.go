@@ -94,10 +94,8 @@ func (h *Handler) WriteOpenTabs(
 		})
 	}
 	h.window.ReportOpenTabs(open)
-	if v := h.window.GetCurrentVault(); v.Path != "" {
-		if err := h.write.Execute(ctx, v, open); err != nil {
-			return nil, wire.NewInternalError(err)
-		}
+	if err := h.write.Execute(ctx, h.window.GetCurrentVault(), open); err != nil {
+		return nil, wire.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.WriteOpenTabsResponse{}), nil
 }

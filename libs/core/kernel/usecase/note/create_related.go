@@ -28,7 +28,6 @@ type CreateInRelation struct {
 // noteCreator is the creation of a note that CreateInRelation joins to another.
 type noteCreator interface {
 	Execute(ctx context.Context, v domain.Vault, in NewNote) (CreateResult, error)
-	ExecuteUntitled(ctx context.Context, v domain.Vault, in NewNote) (CreateResult, error)
 }
 
 // NewCreateInRelation builds the use case over the creation of a note and the
@@ -54,16 +53,10 @@ func (u CreateInRelation) Execute(ctx context.Context, v domain.Vault, in domain
 	}
 	links := []domain.Link{{Target: target, Role: inverse, Type: in.Type, Marker: in.Marker}}
 
-	if in.Title != "" {
-		return u.create.Execute(ctx, v, NewNote{Title: in.Title, Path: folder, Links: links})
-	}
-	return u.create.ExecuteUntitled(ctx, v, NewNote{Path: folder, Links: links})
+	return u.create.Execute(ctx, v, NewNote{Title: in.Title, Path: folder, Links: links})
 }
 
-// ExecuteUntitled creates a note under the lowest free "Untitled note N". The
-// title of the input is ignored. It fails with domain.ErrNoFreeName when every
-// numbered name is taken.
-func (u Create) ExecuteUntitled(ctx context.Context, v domain.Vault, in NewNote) (CreateResult, error) {
+func (u Create) executeUntitled(ctx context.Context, v domain.Vault, in NewNote) (CreateResult, error) {
 	in, err := u.resolveNamedNote(ctx, v, in)
 	if err != nil {
 		return CreateResult{}, err

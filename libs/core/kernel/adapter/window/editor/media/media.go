@@ -20,23 +20,15 @@ type Vault interface {
 	GetCurrentVault() domain.Vault
 }
 
-// Addresses gives the loopback address a file is loaded from, or nothing while the window has no
-// socket that answers.
-type Addresses interface {
-	GetMediaAddress(v domain.Vault, stat domain.FileStat) string
-	GetPluginFileAddress(v domain.Vault, address file.Address, size int64) string
-}
-
 // Handler serves MediaService.
 type Handler struct {
 	vault          Vault
-	addresses      Addresses
 	resolveAddress *file.ResolveAddress
 }
 
 // NewHandler is the handler of MediaService over the use cases that find a file.
-func NewHandler(window Vault, addresses Addresses, resolve *file.ResolveAddress) *Handler {
-	return &Handler{vault: window, addresses: addresses, resolveAddress: resolve}
+func NewHandler(window Vault, resolve *file.ResolveAddress) *Handler {
+	return &Handler{vault: window, resolveAddress: resolve}
 }
 
 // ResolveAddress returns the loopback address of the bytes of the file at the address and the media
@@ -57,12 +49,8 @@ func (h *Handler) ResolveAddress(
 	case err != nil:
 		return nil, wire.NewListError(err)
 	}
-	src := h.addresses.GetMediaAddress(showing, resolved.Stat)
-	if resolved.Address.IsPluginFile() {
-		src = h.addresses.GetPluginFileAddress(showing, resolved.Address, resolved.Size)
-	}
 	return connect.NewResponse(&v1.ResolveAddressResponse{
-		Src:       src,
+		Src:       resolved.Src,
 		MediaType: resolved.MediaType,
 	}), nil
 }
