@@ -9,6 +9,7 @@ import (
 	"hash"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -40,9 +41,14 @@ type transfer struct {
 	handleProgress func(count, total int64)
 }
 
+// newClient is the client a download uses; downloadTransport says how it reaches an address.
 func newClient() *http.Client {
+	return newClientWithProxy(http.ProxyFromEnvironment)
+}
+
+func newClientWithProxy(proxy func(*http.Request) (*url.URL, error)) *http.Client {
 	return &http.Client{
-		Transport: newTransport(),
+		Transport: newTransport(proxy),
 		CheckRedirect: func(request *http.Request, via []*http.Request) error {
 			if request.URL.Scheme != "https" {
 				return fmt.Errorf("%s redirects to %s", via[len(via)-1].URL, request.URL)
