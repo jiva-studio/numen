@@ -76,8 +76,22 @@ func TestABackendThatRequiresTheIdentityStartsOnceTheDeviceHasOne(t *testing.T) 
 	}
 }
 
+func TestABackendThatRequiresTheIdentityIsNotStartedByARefreshBeforeTheKeeperKeepsAll(t *testing.T) {
+	host := newRequiringHost(t)
+
+	host.setPresent(true)
+
+	time.Sleep(quietPeriod)
+	if host.isRunning(requiringPlugin) || host.launcher.launches.Load() != 0 {
+		t.Fatalf("running = %v, launches = %d, want the backend not started before KeepAll", host.isRunning(requiringPlugin), host.launcher.launches.Load())
+	}
+	host.Management.Keeper.KeepAll(t.Context())
+	host.waitForRunning(t, requiringPlugin)
+}
+
 func TestRequirements_StopsTheBackendOnceTheIdentityIsRemoved(t *testing.T) {
 	host := newRequiringHost(t)
+	host.Management.Keeper.KeepAll(t.Context())
 	host.setPresent(true)
 	host.waitForRunning(t, requiringPlugin)
 
