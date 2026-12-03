@@ -108,7 +108,7 @@ func (p *changingPresence) OnChange(listener func()) {
 	p.listener = listener
 }
 
-func TestPublishPresence_KeepsTheLastReadWhenAChangeComesDuringTheFirstPublication(t *testing.T) {
+func TestPublishPresence_PublishesTheLastReadWhenTheAccountChangesDuringTheFirstPublication(t *testing.T) {
 	t.Parallel()
 	sink, refresh := &recordedRequirements{met: map[string]bool{}}, &countedRefresh{}
 
