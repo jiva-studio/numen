@@ -36,8 +36,9 @@ const (
 )
 
 const (
-	MaxShareSeals   = 1000
-	MaxEncShareBody = 1 << 10
+	MaxShareReaders       = 10_000
+	MaxEncShareBody       = 1 << 10
+	MaxEncMemberOwnerBody = 2 << 10
 )
 
 const (

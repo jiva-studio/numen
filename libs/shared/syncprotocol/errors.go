@@ -133,8 +133,8 @@ var (
 	// ErrShareExists means a share root with this id exists already.
 	ErrShareExists = errors.New("the share exists on the sync server")
 	// ErrReaderRefused means the server refused to add a reader. It gives no reason: the same answer covers a root no
-	// account has, the owner itself, a member already and a share that holds the most readers, so the call does not reveal
-	// whether an account has a root key.
+	// account has, the owner itself and a member already, so the call does not reveal whether an account has a root key.
+	// A full share is ErrShareFull.
 	ErrReaderRefused = errors.New("the sync server refused to add the reader")
 )
 
@@ -150,6 +150,43 @@ func (e ShareEndedError) Error() string {
 }
 
 func (e ShareEndedError) Unwrap() error { return e.cause }
+
+var (
+	// ErrShareFull means a share has the most active readers the server takes.
+	ErrShareFull = errors.New("the share has the most readers")
+	// ErrLogFull means the share logs reached a bound of the server.
+	ErrLogFull = errors.New("the share log is full")
+)
+
+// ShareFullError names the most active readers of one share. It reads as ErrShareFull and unwraps to the Connect
+// error of the refusal.
+type ShareFullError struct {
+	MaxReaders uint32
+	cause      error
+}
+
+func (e ShareFullError) Error() string {
+	return fmt.Sprintf("the share has the most readers (%d)", e.MaxReaders)
+}
+
+func (e ShareFullError) Is(target error) bool { return target == ErrShareFull }
+
+func (e ShareFullError) Unwrap() error { return e.cause }
+
+// LogFullError names the bound of the share logs that is reached: share_entries, share_bytes, account_entries or
+// account_bytes. It reads as ErrLogFull and unwraps to the Connect error of the refusal.
+type LogFullError struct {
+	Bound string
+	cause error
+}
+
+func (e LogFullError) Error() string {
+	return fmt.Sprintf("the share log is full (%s)", e.Bound)
+}
+
+func (e LogFullError) Is(target error) bool { return target == ErrLogFull }
+
+func (e LogFullError) Unwrap() error { return e.cause }
 
 // RateLimitedError means the server refused a call for now to keep its limits. RetryAfter is how long to wait. It unwraps to the
 // Connect error of the refusal.

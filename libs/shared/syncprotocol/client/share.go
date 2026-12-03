@@ -24,10 +24,10 @@ func NewShareClient(address string, httpClient *http.Client, token func() string
 	return &ShareClient{rpc: syncv1connect.NewShareServiceClient(httpClient, address, newClientOptions(address, token))}
 }
 
-// AppendShareLogEntry adds an entry to the member log of a share root. When another device was first, the answer
-// is not committed and carries the entry at the head.
-func (c *ShareClient) AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogEntry) (*syncv1.AppendShareLogEntryResponse, error) {
-	response, err := c.rpc.AppendShareLogEntry(ctx, connect.NewRequest(&syncv1.AppendShareLogEntryRequest{Entry: entry}))
+// AppendShareLogEntry adds an entry to the member log of a share root, with the seals of the key of its epoch for
+// the readers beside it. When another device was first, the answer is not committed and carries the entry at the head.
+func (c *ShareClient) AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogEntry, seals []*syncv1.ShareSeal) (*syncv1.AppendShareLogEntryResponse, error) {
+	response, err := c.rpc.AppendShareLogEntry(ctx, connect.NewRequest(&syncv1.AppendShareLogEntryRequest{Entry: entry, Seals: seals}))
 	if err != nil {
 		return nil, readAppendShareError(entry, err)
 	}
@@ -43,21 +43,24 @@ func (c *ShareClient) ListShares(ctx context.Context) ([]*syncv1.ShareSummary, e
 	return response.Msg.GetShares(), nil
 }
 
-// GetShareLog returns every entry after sinceVersion, in order, reading page after page, and the chain of the owner.
-func (c *ShareClient) GetShareLog(ctx context.Context, shareRootID []byte, sinceVersion uint64) ([]*syncv1.ShareLogEntry, []byte, error) {
+// GetShareLog returns every entry after sinceVersion, in order, reading page after page, with the chain of the owner
+// and the seal of the caller from the last page.
+func (c *ShareClient) GetShareLog(ctx context.Context, shareRootID []byte, sinceVersion uint64) (*syncv1.GetShareLogResponse, error) {
 	var entries []*syncv1.ShareLogEntry
 	for {
 		response, err := c.rpc.GetShareLog(ctx, connect.NewRequest(&syncv1.GetShareLogRequest{ShareRootId: shareRootID, SinceVersion: sinceVersion}))
 		if err != nil {
-			return nil, nil, syncprotocol.ReadShareError(err)
+			return nil, syncprotocol.ReadShareError(err)
 		}
 		page := response.Msg.GetEntries()
 		entries = append(entries, page...)
 		if !response.Msg.GetHasMore() {
-			return entries, response.Msg.GetOwnerChain(), nil
+			return &syncv1.GetShareLogResponse{
+				Entries: entries, HasMore: false, OwnerChain: response.Msg.GetOwnerChain(), ReaderSeal: response.Msg.GetReaderSeal(),
+			}, nil
 		}
 		if len(page) == 0 {
-			return nil, nil, fmt.Errorf("the sync server has more share log entries after version %d and sent none", sinceVersion)
+			return nil, fmt.Errorf("the sync server has more share log entries after version %d and sent none", sinceVersion)
 		}
 		sinceVersion = page[len(page)-1].GetVersion()
 	}
