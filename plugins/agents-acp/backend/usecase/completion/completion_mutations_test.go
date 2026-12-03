@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/acp"
@@ -114,7 +114,7 @@ func TestCompleteTimeoutRetryAfterZeroAndUnknownRole(t *testing.T) {
 	timeoutSettings := new(settings.Settings)
 	timeoutSettings.Apply(map[string]string{"requestTimeout": "0.02"})
 	subject, err := New(Dependencies{
-		Timer:    new(clocktest.Fake),
+		Timer:    clock.System{},
 		Settings: timeoutSettings,
 		Launcher: stubLauncher{hang: true},
 		Listings: fakeListings{},
@@ -150,7 +150,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 
 	t.Run("open error is returned", func(t *testing.T) {
 		subject, err := New(Dependencies{
-			Timer:    new(clocktest.Fake),
+			Timer:    clock.System{},
 			Settings: new(settings.Settings),
 			Launcher: absentLauncher{},
 			Listings: fakeListings{},
@@ -171,7 +171,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			closeErr: errClose,
 		}
 		subject, err := New(Dependencies{
-			Timer:    new(clocktest.Fake),
+			Timer:    clock.System{},
 			Settings: new(settings.Settings),
 			Launcher: scriptedLauncher{proc: proc},
 			Listings: fakeListings{},
@@ -192,7 +192,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			answer: "should-not-run",
 		}
 		subject, err := New(Dependencies{
-			Timer:    new(clocktest.Fake),
+			Timer:    clock.System{},
 			Settings: new(settings.Settings),
 			Launcher: scriptedLauncher{proc: proc},
 			Listings: fakeListings{},
@@ -219,7 +219,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			answer:       "should-not-run",
 		}
 		subject, err := New(Dependencies{
-			Timer:    new(clocktest.Fake),
+			Timer:    clock.System{},
 			Settings: new(settings.Settings),
 			Launcher: scriptedLauncher{proc: proc},
 			Listings: fakeListings{},
@@ -244,7 +244,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			promptErr: "turn failed",
 		}
 		subject, err := New(Dependencies{
-			Timer:    new(clocktest.Fake),
+			Timer:    clock.System{},
 			Settings: new(settings.Settings),
 			Launcher: scriptedLauncher{proc: proc},
 			Listings: fakeListings{},
@@ -267,7 +267,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 				stopReason: string(reason),
 			}
 			subject, err := New(Dependencies{
-				Timer:    new(clocktest.Fake),
+				Timer:    clock.System{},
 				Settings: new(settings.Settings),
 				Launcher: scriptedLauncher{proc: proc},
 				Listings: fakeListings{},
@@ -288,7 +288,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			stopReason: string(acp.StopRefusal),
 		}
 		subject, err := New(Dependencies{
-			Timer:    new(clocktest.Fake),
+			Timer:    clock.System{},
 			Settings: new(settings.Settings),
 			Launcher: scriptedLauncher{proc: proc},
 			Listings: fakeListings{},
@@ -318,7 +318,7 @@ func TestListModelsAndReasoningLevels(t *testing.T) {
 		},
 	}
 	subject, err := New(Dependencies{
-		Timer:    new(clocktest.Fake),
+		Timer:    clock.System{},
 		Settings: new(settings.Settings),
 		Launcher: absentLauncher{},
 		Listings: listings,

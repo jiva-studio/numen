@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
+	sdkclock "github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/acp"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/agents"
 )
@@ -104,16 +104,16 @@ func TestNewRequiresLauncherAndClock(t *testing.T) {
 	launcher := &stubLauncher{}
 	clock := newFakeClock()
 
-	if _, err := New(nil, new(clocktest.Fake), clock, false); err == nil {
+	if _, err := New(nil, sdkclock.System{}, clock, false); err == nil {
 		t.Fatal("New(nil launcher) = nil, want error")
 	}
-	if _, err := New(launcher, new(clocktest.Fake), nil, false); err == nil {
+	if _, err := New(launcher, sdkclock.System{}, nil, false); err == nil {
 		t.Fatal("New(nil clock) = nil, want error")
 	}
-	if _, err := New(nil, new(clocktest.Fake), nil, false); err == nil {
+	if _, err := New(nil, sdkclock.System{}, nil, false); err == nil {
 		t.Fatal("New(nil, nil) = nil, want error")
 	}
-	lister, err := New(launcher, new(clocktest.Fake), clock, false)
+	lister, err := New(launcher, sdkclock.System{}, clock, false)
 	if err != nil {
 		t.Fatalf("New(valid) = %v, want nil", err)
 	}
@@ -149,7 +149,7 @@ func TestGetListingReadsAndCachesModels(t *testing.T) {
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(launcher, new(clocktest.Fake), clock, false)
+	lister, err := New(launcher, sdkclock.System{}, clock, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestGetListingReturnsEmptyOnOpenFailureAndBacksOff(t *testing.T) {
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(launcher, new(clocktest.Fake), clock, false)
+	lister, err := New(launcher, sdkclock.System{}, clock, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestGetListingJoinsCloseError(t *testing.T) {
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(launcher, new(clocktest.Fake), clock, false)
+	lister, err := New(launcher, sdkclock.System{}, clock, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestGetListingAsyncModeReturnsEmptyThenPopulates(t *testing.T) {
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(launcher, new(clocktest.Fake), clock, true)
+	lister, err := New(launcher, sdkclock.System{}, clock, true)
 	if err != nil {
 		t.Fatal(err)
 	}

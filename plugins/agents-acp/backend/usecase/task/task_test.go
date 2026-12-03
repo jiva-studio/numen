@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
@@ -189,7 +189,7 @@ func openStubSession(t *testing.T, proc *stubACPProcess) *acp.Session {
 			return proc, nil
 		},
 	}
-	sess, err := acp.Open(t.Context(), launcher, new(clocktest.Fake), acp.Start{Command: []string{"fake-agent"}})
+	sess, err := acp.Open(t.Context(), launcher, clock.System{}, acp.Start{Command: []string{"fake-agent"}})
 	if err != nil {
 		t.Fatalf("acp.Open = %v", err)
 	}
@@ -215,7 +215,7 @@ func TestNewRequiresDependencies(t *testing.T) {
 			t.Errorf("New(%+v) = nil, want error", deps)
 		}
 	}
-	r, err := New(Dependencies{Timer: new(clocktest.Fake), Launcher: launcher, ToolServer: server, Clock: clk, Settings: cfg})
+	r, err := New(Dependencies{Timer: clock.System{}, Launcher: launcher, ToolServer: server, Clock: clk, Settings: cfg})
 	if err != nil || r == nil {
 		t.Fatalf("New(valid) = (%v, %v)", r, err)
 	}
@@ -223,7 +223,7 @@ func TestNewRequiresDependencies(t *testing.T) {
 
 func TestGetOpenLimit(t *testing.T) {
 	rDefault, err := New(Dependencies{
-		Timer:    new(clocktest.Fake),
+		Timer:    clock.System{},
 		Launcher: &stubLauncher{}, ToolServer: &stubToolServer{}, Clock: newFakeClock(), Settings: stubSettings{timeout: 0},
 	})
 	if err != nil {
@@ -234,7 +234,7 @@ func TestGetOpenLimit(t *testing.T) {
 	}
 
 	rCustom, err := New(Dependencies{
-		Timer:    new(clocktest.Fake),
+		Timer:    clock.System{},
 		Launcher: &stubLauncher{}, ToolServer: &stubToolServer{}, Clock: newFakeClock(), Settings: stubSettings{timeout: 30 * time.Second},
 	})
 	if err != nil {
@@ -273,7 +273,7 @@ func TestReadFailureBranches(t *testing.T) {
 
 func TestRunTaskProgramLookupErrors(t *testing.T) {
 	r, err := New(Dependencies{
-		Timer:      new(clocktest.Fake),
+		Timer:      clock.System{},
 		Launcher:   &stubLauncher{},
 		LookPath:   func(string) (string, error) { return "", errors.New("not found") },
 		ToolServer: &stubToolServer{},
@@ -312,7 +312,7 @@ func TestRunTaskHappyPathToolsScopeAndSessionReuse(t *testing.T) {
 	}
 	clk := newFakeClock()
 	r, err := New(Dependencies{
-		Timer:      new(clocktest.Fake),
+		Timer:      clock.System{},
 		Launcher:   launcher,
 		LookPath:   okLookPath,
 		Tools:      host,
@@ -414,7 +414,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 
 	t.Run("ListTools error returns StopError", func(t *testing.T) {
 		r, err := New(Dependencies{
-			Timer:      new(clocktest.Fake),
+			Timer:      clock.System{},
 			Launcher:   &stubLauncher{},
 			LookPath:   okLookPath,
 			Tools:      &stubToolsHost{listErr: errors.New("list failed")},
@@ -433,7 +433,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 
 	t.Run("ToolServer.Serve error returns StopError", func(t *testing.T) {
 		r, err := New(Dependencies{
-			Timer:      new(clocktest.Fake),
+			Timer:      clock.System{},
 			Launcher:   &stubLauncher{},
 			LookPath:   okLookPath,
 			Tools:      &stubToolsHost{listed: []*tools.ToolInfo{{Name: "t1"}}},
@@ -453,7 +453,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 	t.Run("acp.Open error closes served tools and returns TryNextError", func(t *testing.T) {
 		server := &stubToolServer{}
 		r, err := New(Dependencies{
-			Timer: new(clocktest.Fake),
+			Timer: clock.System{},
 			Launcher: &stubLauncher{fn: func(context.Context, string, []string) (acp.Process, error) {
 				return nil, errors.New("spawn failed")
 			}},
@@ -477,7 +477,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 
 	t.Run("SetModel error breaks session", func(t *testing.T) {
 		r, err := New(Dependencies{
-			Timer: new(clocktest.Fake),
+			Timer: clock.System{},
 			Launcher: &stubLauncher{fn: func(context.Context, string, []string) (acp.Process, error) {
 				p := newStubACPProcess()
 				p.setModelErr = true
@@ -501,7 +501,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 
 	t.Run("SetReasoning error breaks session", func(t *testing.T) {
 		r, err := New(Dependencies{
-			Timer: new(clocktest.Fake),
+			Timer: clock.System{},
 			Launcher: &stubLauncher{fn: func(context.Context, string, []string) (acp.Process, error) {
 				p := newStubACPProcess()
 				p.setReasonErr = true
@@ -525,7 +525,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 
 	t.Run("Prompt error returns StopError", func(t *testing.T) {
 		r, err := New(Dependencies{
-			Timer: new(clocktest.Fake),
+			Timer: clock.System{},
 			Launcher: &stubLauncher{fn: func(context.Context, string, []string) (acp.Process, error) {
 				p := newStubACPProcess()
 				p.promptErr = true
@@ -548,7 +548,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 	t.Run("send error unwraps and returns raw send error", func(t *testing.T) {
 		wantErr := errors.New("client disconnected")
 		r, err := New(Dependencies{
-			Timer: new(clocktest.Fake),
+			Timer: clock.System{},
 			Launcher: &stubLauncher{fn: func(context.Context, string, []string) (acp.Process, error) {
 				return newStubACPProcess(), nil
 			}},
@@ -570,7 +570,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 
 	t.Run("canceled context during prompt returns ctx.Err()", func(t *testing.T) {
 		r, err := New(Dependencies{
-			Timer: new(clocktest.Fake),
+			Timer: clock.System{},
 			Launcher: &stubLauncher{fn: func(context.Context, string, []string) (acp.Process, error) {
 				p := newStubACPProcess()
 				p.hangPrompt = true
