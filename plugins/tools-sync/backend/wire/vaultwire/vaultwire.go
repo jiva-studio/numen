@@ -10,16 +10,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	domaintransfer "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listvaults"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/preview"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/unlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/vaultstatus"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/sharewire"
 )
 
 const (
@@ -36,7 +33,6 @@ type Vaults struct {
 
 // VaultList answers the methods about the state of the vaults of the installation.
 type VaultList struct {
-	listing listvaults.Deps
 	list    *listvaults.ListVaults
 	status  *vaultstatus.GetStatus
 	resolve *deletions.ResolveDeletions
@@ -44,10 +40,9 @@ type VaultList struct {
 
 // Connections answers the methods about connecting a vault to a synced vault.
 type Connections struct {
-	deps    syncvault.Deps
-	catalog catalog.Deps
+	list    *catalog.ListRemoteVaults
 	connect *catalog.ConnectVault
-	heads   preview.Heads
+	preview *preview.PreviewConnect
 }
 
 // Removals answers the methods that end the sync of a vault or delete a synced vault.
@@ -56,46 +51,32 @@ type Removals struct {
 	delete *catalog.DeleteCloudVault
 }
 
-// New returns the methods over the dependencies of a pass and the heads of a synced vault.
-func New(deps syncvault.Deps, heads preview.Heads) *Vaults {
-	catalogDeps := catalog.Deps{
-		Catalog: deps.CatalogAccess, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Host: deps.Host, State: deps.State,
-		Journals: deps.Restore.Mirror, Cloud: deps.Cloud, Challenges: deps.Challenges, Forget: deps.Forget, Health: deps.Health,
-		Random: deps.Random, Locker: deps.Locker,
-	}
-	deleting := catalog.NewDeleteCloudVault(catalogDeps, share.NewCloseShares(sharewire.NewShareDeps(deps)))
-	return &Vaults{
-		VaultList:   newVaultList(deps),
-		Connections: &Connections{deps: deps, catalog: catalogDeps, connect: catalog.NewConnectVault(catalogDeps), heads: heads},
-		Removals: &Removals{
-			stop:   unlink.NewStopSync(unlink.Deps{Links: deps.State, Forget: deps.Forget, Vaults: deps.Vaults, Cloud: deleting, Locker: deps.Locker}),
-			delete: deleting,
-		},
-	}
+// New returns the methods over the three parts.
+func New(vaults *VaultList, connections *Connections, removals *Removals) *Vaults {
+	return &Vaults{VaultList: vaults, Connections: connections, Removals: removals}
 }
 
-func newVaultList(deps syncvault.Deps) *VaultList {
-	listing := listvaults.Deps{
-		Host: deps.Host, Links: deps.State, Records: deps.State, Statuses: deps.Progress, Crypto: deps.Crypto, Locker: deps.Locker, Cloud: deps.Cloud,
-		Pending: nil, Downloads: nil, Uploads: nil,
-	}
-	return &VaultList{
-		listing: listing, list: listvaults.NewListVaults(listing), resolve: nil,
-		status: vaultstatus.NewGetStatus(vaultstatus.Deps{Identity: deps.Identity, Chain: deps.Chain, Host: deps.Host, Statuses: deps.Progress}),
-	}
+// NewVaultList returns the methods about the state of the vaults over the use cases they run. The answer to the pause
+// before many removals comes with SetResolver.
+func NewVaultList(list *listvaults.ListVaults, status *vaultstatus.GetStatus) *VaultList {
+	return &VaultList{list: list, status: status, resolve: nil}
 }
 
-// SetDeletions gives the methods the answer to the pause before many removals.
-func (v *VaultList) SetDeletions(pending ports.PausedStore, resolve *deletions.ResolveDeletions) {
-	v.listing.Pending, v.resolve = pending, resolve
-	v.list = listvaults.NewListVaults(v.listing)
+// NewConnections returns the methods about connecting a vault over the use cases they run.
+func NewConnections(list *catalog.ListRemoteVaults, connect *catalog.ConnectVault, previewing *preview.PreviewConnect) *Connections {
+	return &Connections{list: list, connect: connect, preview: previewing}
 }
 
-// SetTransfers gives the methods the unfinished downloads and uploads of the vaults.
-func (v *VaultList) SetTransfers(downloads ports.DownloadEntries, uploads ports.UploadEntries) {
-	v.listing.Downloads, v.listing.Uploads = downloads, uploads
-	v.list = listvaults.NewListVaults(v.listing)
+// NewRemovals returns the methods that end the sync of a vault or delete a synced vault over the use cases they run.
+func NewRemovals(stop *unlink.StopSync, remove *catalog.DeleteCloudVault) *Removals {
+	return &Removals{stop: stop, delete: remove}
 }
+
+// SetList gives the methods the use case that lists the vaults.
+func (v *VaultList) SetList(list *listvaults.ListVaults) { v.list = list }
+
+// SetResolver gives the methods the answer to the pause before many removals.
+func (v *VaultList) SetResolver(resolve *deletions.ResolveDeletions) { v.resolve = resolve }
 
 // ListVaults lists every vault of the installation with its state.
 func (v *VaultList) ListVaults(ctx context.Context, _ api.ListVaultsRequest) (api.ListVaultsResponse, error) {
@@ -147,7 +128,7 @@ func (v *Removals) DeleteCloudVault(ctx context.Context, request api.DeleteCloud
 
 // ListRemoteVaults lists the synced vaults of the account.
 func (v *Connections) ListRemoteVaults(ctx context.Context, _ api.ListRemoteVaultsRequest) (api.ListRemoteVaultsResponse, error) {
-	remote, err := catalog.NewListRemoteVaults(v.catalog).Execute(ctx)
+	remote, err := v.list.Execute(ctx)
 	if err != nil {
 		return api.ListRemoteVaultsResponse{Vaults: nil}, err
 	}
@@ -178,11 +159,7 @@ func (v *Connections) GetConnectPreview(ctx context.Context, request api.Preview
 	if !vaultlink.IsRemoteID(request.RemoteID) {
 		return api.PreviewConnectResponse{}, catalog.ErrUnknownRemoteVault
 	}
-	use := preview.NewPreviewConnect(preview.Deps{
-		Heads: v.heads,
-		Host:  v.deps.Host,
-	})
-	found, err := use.Execute(ctx, preview.Input{VaultID: domain.VaultID(request.VaultID), RemoteID: request.RemoteID})
+	found, err := v.preview.Execute(ctx, preview.Input{VaultID: domain.VaultID(request.VaultID), RemoteID: request.RemoteID})
 	return api.PreviewConnectResponse{DifferCount: len(found.Differ)}, err
 }
 

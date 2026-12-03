@@ -90,6 +90,7 @@ backend/
 │   ├── mount.go                    # Mount: reads the environment, builds adapters and use cases, registers API, commands, settings
 │   └── <method>.go                 # one handler per JSON method: decode, call a use case, encode
 ├── wire/<name>/                    # converts between domain or use case values and the `api` messages, and binds SDK commands and tools to use cases; imports api, domain, usecase and ports, never a machine
+├── assembly/                       # optional: builds the use cases from their dependencies when the service would pass 600 lines; imports usecase, ports and domain, never wire, service or an adapter
 ├── api/                            # the JSON messages of the plugin's service: structs, method names, state words; no logic
 ├── <domain>/                       # what the plugin knows: entities, value objects, rules (release, format, review)
 ├── <usecase>/                      # one scenario family per package, orchestrating ports (cards, flashcards)

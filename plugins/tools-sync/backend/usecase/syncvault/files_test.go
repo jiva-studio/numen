@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"slices"
 	"strings"
 	"testing"
@@ -19,7 +20,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/syncwire"
 )
 
 const (
@@ -639,7 +639,7 @@ func TestSyncVault_APassThatFailsAfterCommittingARemovalKeepsTheRecordsWithoutTh
 	deps := p.a.WireDeps()
 	deps.Revisions = &failingSecondCommit{RevisionHistory: deps.Revisions}
 
-	if err := syncwire.NewSyncVault(deps).Execute(t.Context(), source); err == nil {
+	if err := assembly.NewSyncVault(deps).Execute(t.Context(), source); err == nil {
 		t.Fatal("the pass succeeded, want the failure of the second commit")
 	}
 
