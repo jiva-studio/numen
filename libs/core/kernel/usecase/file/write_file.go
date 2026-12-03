@@ -31,31 +31,41 @@ func (u WriteFile) WithAdmission(admission vaultport.WriteAdmission) WriteFile {
 	return u
 }
 
+// WriteResult is the file stat a write left, with its hash and the version of the vault. IndexOutdated is true
+// when the file was written and the index did not follow.
+type WriteResult struct {
+	domain.FileStat
+	IndexOutdated bool
+}
+
 // Execute replaces the file if it still matches the baseline and returns the new file stat, with its
-// hash and the version of the vault. A file that was written and not indexed returns that file stat
-// and edit.ErrIndexOutdated.
+// hash and the version of the vault. A file that was written and not indexed is written: the result says so
+// in IndexOutdated, and the error is edit.ErrIndexOutdated, which the plugins see.
 func (u WriteFile) Execute(
 	ctx context.Context, v domain.Vault, path string, content []byte, baseline domain.FileStat,
-) (domain.FileStat, error) {
+) (WriteResult, error) {
 	if err := vaultport.CheckWrite(ctx, v); err != nil {
-		return domain.FileStat{}, err
+		return WriteResult{}, err
 	}
 	release, err := u.admission.Begin()
 	if err != nil {
-		return domain.FileStat{}, err
+		return WriteResult{}, err
 	}
 	defer release()
 	writer, err := u.writers.OpenFileWriter(v)
 	if err != nil {
-		return domain.FileStat{}, err
+		return WriteResult{}, err
 	}
 	written, err := writer.WriteFile(ctx, path, content, baseline)
 	if err != nil {
-		return domain.FileStat{}, err
+		return WriteResult{}, err
 	}
 	stat := written.Stat
 	stat.Version = written.Version
-	return stat, edit.WrapIndexOutdated(u.index(ctx, v, []string{path}), path)
+	if err := edit.WrapIndexOutdated(u.index(ctx, v, []string{path}), path); err != nil {
+		return WriteResult{FileStat: stat, IndexOutdated: true}, err
+	}
+	return WriteResult{FileStat: stat}, nil
 }
 
 // FileCreator creates a new vault file with the supplied bytes.

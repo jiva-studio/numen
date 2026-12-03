@@ -94,7 +94,7 @@ func (f filing) moveOver(w wiring) tree {
 			return nil
 		},
 	})
-	return tree{note.NewMoveFile(notes, w.queries, nil, indexedAlways{})}
+	return tree{note.NewMoveFile(notes, w.queries, nil)}
 }
 
 func (f filing) recordBooks(t *testing.T) {
@@ -418,9 +418,9 @@ func TestAMoveOverAnotherIndexFilesThroughIt(t *testing.T) {
 	}
 }
 
-// A title that could not be written on a rename is reported once the file is
+// A title that could not be indexed on a rename is reported as an index that did not follow once the file is
 // where it was sent.
-func TestATitleThatCouldNotBeSavedOnARenameIsAnError(t *testing.T) {
+func TestMoveFileReportsAnIndexThatDidNotFollowTheRename(t *testing.T) {
 	isolateHome(t)
 	f := openFiling(t, map[string]string{
 		"physics/Entropy.md": "---\ntitle: Entropy\n---\nA measure of disorder.\n",
@@ -429,9 +429,9 @@ func TestATitleThatCouldNotBeSavedOnARenameIsAnError(t *testing.T) {
 	w := f.wiring()
 	w.index = func(context.Context, domain.Vault, []string) error { return cannot }
 
-	moved, err := f.moveOver(w).Execute(t.Context(), f.vault, "physics/Entropy.md", "physics/Thermo.md")
-	if !errors.Is(err, cannot) {
-		t.Fatalf("got %v", err)
+	moved, isOutdated, err := f.moveOver(w).MoveFile.Execute(t.Context(), f.vault, "physics/Entropy.md", "physics/Thermo.md")
+	if err != nil || !isOutdated {
+		t.Fatalf("got outdated %v, %v, want the index reported as not following", isOutdated, err)
 	}
 	if !moved.IsMoved || !f.exists("physics/Thermo.md") {
 		t.Error("the file is not where it was sent")

@@ -90,10 +90,21 @@ func (u Write) replace(
 // frontmatter the file holds when the write begins; a note without an
 // identifier keeps none, and a created note has no frontmatter.
 // Baseline is the state the caller last read: a differing note is left unchanged and port.ErrStale is returned; nil skips the check.
+// A note that is written and not indexed is saved: the result says so in IndexOutdated.
 func (u Write) Save(
 	ctx context.Context, v domain.Vault, path, body string, baseline *edit.Baseline,
-) (domain.FileStat, error) {
-	return writeUnder(ctx, v, u.admission, func() (domain.FileStat, error) { return u.overwrite(ctx, v, path, body, baseline) })
+) (SaveResult, error) {
+	stat, err := writeUnder(ctx, v, u.admission, func() (domain.FileStat, error) { return u.overwrite(ctx, v, path, body, baseline) })
+	if isIndexOutdated(err) {
+		return SaveResult{FileStat: stat, IndexOutdated: true}, nil
+	}
+	return SaveResult{FileStat: stat}, err
+}
+
+// SaveResult is the file a save wrote, and whether the index did not follow it.
+type SaveResult struct {
+	domain.FileStat
+	IndexOutdated bool
 }
 
 func (u Write) overwrite(

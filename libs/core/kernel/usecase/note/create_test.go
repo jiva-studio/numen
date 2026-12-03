@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
-	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 func TestATitleNoFileCanBeNamedAfterMakesNothing(t *testing.T) {
@@ -129,7 +128,7 @@ func TestCreatingInAVaultThatWillNotOpenForWritingMakesNothing(t *testing.T) {
 }
 
 // Once the note is on disk everything after it answers with where it is.
-func TestANoteMadeBeforeTheIndexFailsIsStillReported(t *testing.T) {
+func TestCreateReportsAnIndexThatDidNotFollowAndTheNoteMade(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, nil)
 	create := note.NewCreate(
@@ -140,8 +139,8 @@ func TestANoteMadeBeforeTheIndexFailsIsStillReported(t *testing.T) {
 
 	created, err := create.Execute(t.Context(), c.vault, note.NewNote{Title: "Heat"})
 
-	if !errors.Is(err, edit.ErrIndexOutdated) || !errors.Is(err, errDiskGone) {
-		t.Errorf("want the index failure named as one, got %v", err)
+	if err != nil || !created.IndexOutdated {
+		t.Errorf("want the index reported as not following and no error, got %v and %+v", err, created)
 	}
 	if created.Path != "Heat.md" || created.ID == "" || created.Title != "Heat" {
 		t.Errorf("the note that exists was reported as %+v", created)

@@ -65,7 +65,7 @@ func fileOpsVault(t *testing.T, files map[string]string) (*vault.Access, domain.
 			Index:  scan,
 			Place:  file.NewPlaceStaged(stat, scan, writers),
 			Move:   note.NewMoveChecked(note.MoveFile{}, vaultreader.Readers{}),
-			Remove: note.NewRemoveChecked(note.NewRemoveFile(&remove, nil), vaultreader.Readers{}),
+			Remove: note.NewRemoveChecked(note.NewRemoveFile(&remove), vaultreader.Readers{}),
 			StoreReaders: func(v domain.Vault, pluginID string) (vault.StoreReader, error) {
 				return stores.Open(v, pluginID)
 			},

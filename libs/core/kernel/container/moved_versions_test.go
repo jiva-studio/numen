@@ -162,7 +162,7 @@ func TestMovingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
 		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Sources(), scene: s, t: t}, Now: s.wiring.Clock,
 	})
 
-	if _, _, err := note.NewMoveFile(move, s.db.Sources(), nil, nil).Execute(t.Context(), s.v, entropyTalk, to); err != nil {
+	if _, _, err := note.NewMoveFile(move, s.db.Sources(), nil).Execute(t.Context(), s.v, entropyTalk, to); err != nil {
 		t.Fatal(err)
 	}
 

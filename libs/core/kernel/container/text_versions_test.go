@@ -154,7 +154,7 @@ func TestRenamingAFileKeepsItsTextVersions(t *testing.T) {
 	readIntoIndex(t, s, db, v)
 
 	const renamed = "talks/Heron talk.mp3"
-	move := note.NewMoveFile(note.NewMove(note.MoveDeps{Writers: vaultDeps.Writers, Links: db.NoteQueries(), Sources: db.Sources()}), db.Sources(), nil, noFollow{})
+	move := note.NewMoveFile(note.NewMove(note.MoveDeps{Writers: vaultDeps.Writers, Links: db.NoteQueries(), Sources: db.Sources()}), db.Sources(), nil)
 	if _, _, err := move.Execute(t.Context(), v, talkPath, renamed); err != nil {
 		t.Fatal(err)
 	}
@@ -382,8 +382,3 @@ func TestRenamingAFileWhileTheCoreIsStoppedMovesItsTextVersions(t *testing.T) {
 		t.Fatalf("found %+v, want the talk at its new path", found)
 	}
 }
-
-// noFollow is an index that followed every write.
-type noFollow struct{}
-
-func (noFollow) IsIndexOutdated(error) bool { return false }

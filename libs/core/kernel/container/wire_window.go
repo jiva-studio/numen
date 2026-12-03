@@ -187,7 +187,7 @@ func buildWindow(
 	current := &indexing.CurrentRefresh{CreateFallback: func() indexing.Refresher {
 		return createRefresh(vaultDeps, db, db.Notes())
 	}}
-	notes, pluginNotes := newWindowNotes(vaultDeps, db, state, noteViews{Admission: page.Writes.AdmitWrite, Follow: page.Writes}, current, writeWake)
+	notes, pluginNotes := newWindowNotes(vaultDeps, db, state, noteViews{Admission: page.Writes.AdmitWrite}, current, writeWake)
 	moves := createVaultUseCases(vaultDeps, ports, db)
 
 	diag := windowsession.NewDiagnostics(opening.Out, page.Window)

@@ -138,12 +138,12 @@ func mountFile(w *windowRoutes, vaultDeps vaultParts, db *vaultIndex, plugins wi
 		file.NewListFileKinds(kinds.files, kinds.choice),
 		file.NewCreateFolder(vaultDeps.Writers, w.page.Writes.AdmitWrite),
 	)
-	moveFile := note.NewMoveFile(placing.Move, db.Sources(), w.page.Writes.AdmitWrite, w.page.Writes).WithAbsent(vaultDeps.AbsentFiles)
-	removeFile := note.NewRemoveFile(&placing.Remove, w.page.Writes)
-	changes := filewindow.NewChanges(&w.session.Runtime, w.session.Notices, &moveFile, &removeFile, &placing.EmptyTrash)
+	moveFile := note.NewMoveFile(placing.Move, db.Sources(), w.page.Writes.AdmitWrite).WithAbsent(vaultDeps.AbsentFiles)
+	removeFile := note.NewRemoveFile(&placing.Remove)
+	changes := filewindow.NewChanges(&w.session.Runtime, w.session.Notices, &moveFile, &removeFile, &placing.EmptyTrash, w.page.Writes.ReportIndex)
 	downloads := filewindow.NewDownloads(&w.session.Runtime, file.NewFetchFile(files), file.NewDropDownload(files), file.NewGetDownloadProgress(files))
 	write := file.NewWriteFile(vaultDeps.Writers, writes.index).WithAdmission(w.page.Writes.AdmitWrite)
-	texts := filewindow.NewTexts(&w.session.Runtime, file.NewReadText(readers, vaultDeps.Writers), &write, w.page.Writes.IsIndexOutdated, writes.wake)
+	texts := filewindow.NewTexts(&w.session.Runtime, file.NewReadText(readers, vaultDeps.Writers), &write, w.page.Writes.ReportIndex, writes.wake)
 	handler := filewindow.NewHandler(folders, changes, downloads, texts)
 	path, served := filewindow.NewRoute(handler, w.page.Gate.CountQuestions())
 	w.Installation.Mount(editor.NewRoute(path, served))
@@ -160,7 +160,7 @@ func mountNote(w *windowRoutes, notes *noteUseCases, db *vaultIndex, kinds windo
 	queries := createQueryUseCases(db)
 	writes := w.page.Writes
 	prose := notewindow.NewProse(
-		&w.session.Runtime, &notes.Edit.Read, &notes.Edit.Write, &notes.Edit.Create, &notes.Place.Rename, &notewindow.Writes{IsIndexOutdated: writes.IsIndexOutdated, WriteWake: wake},
+		&w.session.Runtime, &notes.Edit.Read, &notes.Edit.Write, &notes.Edit.Create, &notes.Place.Rename, &notewindow.Writes{ReportIndex: writes.ReportIndex, WriteWake: wake},
 	)
 	outlining := notewindow.NewOutline(
 		&w.session.Runtime,
@@ -168,10 +168,10 @@ func mountNote(w *windowRoutes, notes *noteUseCases, db *vaultIndex, kinds windo
 		query.NewGetRelatedNotesView(db.NoteQueryReads(), db.NoteQueries(), db.NoteQueries(), kinds),
 		query.NewListHeadings(db.NoteQueries()),
 	)
-	links := notewindow.NewLinks(&w.session.Runtime, query.NewResolveLinks(db.NoteQueries()), &notes.Connect.CreateInRelation, &queries.Refer.Backlinks, writes.IsIndexOutdated)
+	links := notewindow.NewLinks(&w.session.Runtime, query.NewResolveLinks(db.NoteQueries()), &notes.Connect.CreateInRelation, &queries.Refer.Backlinks, writes.ReportIndex)
 	connections := notewindow.NewConnections(
 		&w.session.Runtime, &queries.Browse.Connection, &notes.Connect.SaveConnection, &notes.Connect.DeleteConnectionSide, &notes.Connect.DeleteConnection, &notes.Connect.Join,
-	)
+	).ReportIndexTo(writes.ReportIndex)
 	handler := notewindow.NewHandler(w.session.Notices, prose, outlining, links, connections)
 	w.Installation.Mount(editor.NewRoute(notewindow.NewRoute(handler, w.page.Gate.CountQuestions())))
 }

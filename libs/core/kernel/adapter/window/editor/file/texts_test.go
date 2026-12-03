@@ -26,8 +26,7 @@ func newTexts(t *testing.T, files map[string]string, index edit.IndexUpdater) (*
 	v := vaulttest.NewVault(t, files)
 	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
 	write := file.NewWriteFile(writers, index)
-	isIndexOutdated := func(err error) bool { return errors.Is(err, edit.ErrIndexOutdated) }
-	return filewindow.NewTexts(window{vault: v}, file.NewReadText(vaultreader.Readers{}, writers), &write, isIndexOutdated, nil), v
+	return filewindow.NewTexts(window{vault: v}, file.NewReadText(vaultreader.Readers{}, writers), &write, func(bool, error) {}, nil), v
 }
 
 func indexNothing(context.Context, domain.Vault, []string) error { return nil }
@@ -243,7 +242,7 @@ func TestWriteTextFileTheIndexDidNotFollowAnswersTheStatAndIndexOutdated(t *test
 func TestTextFilesOfAWindowShowingNoVaultAreRefused(t *testing.T) {
 	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
 	write := file.NewWriteFile(writers, indexNothing)
-	texts := filewindow.NewTexts(window{}, file.NewReadText(vaultreader.Readers{}, writers), &write, func(error) bool { return false }, nil)
+	texts := filewindow.NewTexts(window{}, file.NewReadText(vaultreader.Readers{}, writers), &write, func(bool, error) {}, nil)
 
 	_, readErr := texts.ReadTextFile(t.Context(), connect.NewRequest(&v1.ReadTextFileRequest{Path: "a.txt"}))
 	_, writeErr := texts.WriteTextFile(t.Context(), connect.NewRequest(&v1.WriteTextFileRequest{Path: "a.txt", Text: "a"}))
