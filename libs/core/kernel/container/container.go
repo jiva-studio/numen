@@ -96,9 +96,15 @@ type sharedVault struct {
 	watches *vaultwatch.Hub
 }
 
-// SetKeys sets the key store of res. The identity record is read from store once and kept until it is
-// written through Resources.Stores.Keys.
-func SetKeys(res *Resources, store pluginport.KeyStore) { res.Stores.Keys = identity.CacheKeys(store) }
+// SetKeys sets the key store of res and tells the listeners of the identity, so that what depends on its presence
+// follows the new store. The identity record is read from store once and kept until it is written through
+// Resources.Stores.Keys.
+func SetKeys(res *Resources, store pluginport.KeyStore) {
+	res.Stores.Keys = identity.CacheKeys(store)
+	if res.progress != nil {
+		res.progress.NotifyChange()
+	}
+}
 
 func NewResources() *Resources {
 	return &Resources{

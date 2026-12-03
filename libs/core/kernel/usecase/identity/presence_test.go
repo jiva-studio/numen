@@ -10,11 +10,12 @@ import (
 )
 
 type presenceKit struct {
-	account *identity.Account
-	create  *identity.SeededCreate
-	delete  *identity.DeleteIdentity
-	start   *identity.StartRestore
-	changes *atomic.Int32
+	account  *identity.Account
+	create   *identity.SeededCreate
+	delete   *identity.DeleteIdentity
+	start    *identity.StartRestore
+	changes  *atomic.Int32
+	progress *identity.Progress
 }
 
 func newPresenceKit() presenceKit {
@@ -26,7 +27,7 @@ func newPresenceKit() presenceKit {
 	account.OnChange(func() { changes.Add(1) })
 	return presenceKit{
 		account: account, create: identity.NewSeededCreate(deps), delete: identity.NewDeleteIdentity(deps),
-		start: identity.NewStartRestore(deps), changes: changes,
+		start: identity.NewStartRestore(deps), changes: changes, progress: progress,
 	}
 }
 
