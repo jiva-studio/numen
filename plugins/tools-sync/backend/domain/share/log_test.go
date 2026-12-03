@@ -22,6 +22,7 @@ func getLogShareID() []byte { return bytes.Repeat([]byte{7}, 16) }
 
 type person struct {
 	keys   identity.AccountKeys
+	root   identity.RecoveryKey
 	device identity.DeviceKey
 	chain  identity.Chain
 }
@@ -52,7 +53,7 @@ func newPerson(t *testing.T) person {
 	if chain, err = chain.AppendDevice(root, device.Public(), "laptop", at); err != nil {
 		t.Fatal(err)
 	}
-	return person{keys: keys, device: device, chain: chain}
+	return person{keys: keys, root: root, device: device, chain: chain}
 }
 
 // world is a share log of one owner with one reader, entry by entry as the owner makes them.
@@ -125,7 +126,7 @@ func (w *world) rules(t *testing.T) share.Rules {
 	open := func(_ context.Context, boxContext, sealed []byte) ([]byte, error) {
 		return w.reader.keys.OpenSealedBox(syncprotocol.SignInPluginID, boxContext, sealed)
 	}
-	return share.Rules{ShareRootID: getLogShareID(), Reader: w.reader.chain.Root().Sign, Authors: authors, Open: open, Format: cloud.ShareFormat{}}
+	return share.Rules{ShareRootID: getLogShareID(), Reader: w.reader.chain.Root().Sign, Authors: authors, Open: open, Format: cloud.ShareFormat{}, LogID: syncprotocol.GetShareLogID(getLogShareID())}
 }
 
 func (w *world) follow(t *testing.T, entries []*share.LogEntry) (share.Position, error) {
