@@ -34,6 +34,7 @@ type shareStub struct {
 	appended *syncv1.AppendShareLogEntryResponse
 	shares   []*syncv1.ShareSummary
 	urls     []*syncv1.BlobDownload
+	asked    [][][]byte
 }
 
 func (s *shareStub) record(header http.Header) error {
@@ -373,5 +374,52 @@ func TestAppendShareLogEntry_MapsCreateNotFoundToNoVaultOnly(t *testing.T) {
 	stub.fail = connect.NewError(connect.CodeAlreadyExists, errors.New("exists"))
 	if _, err := client.AppendShareLogEntry(t.Context(), createEntry, nil); !errors.Is(err, syncprotocol.ErrShareExists) || errors.Is(err, syncprotocol.ErrNoVault) {
 		t.Errorf("create already exists = %v, want ErrShareExists without ErrNoVault", err)
+	}
+}
+
+func (s *shareStub) GetShareReaderChains(_ context.Context, req *connect.Request[syncv1.GetShareReaderChainsRequest]) (*connect.Response[syncv1.GetShareReaderChainsResponse], error) {
+	if err := s.record(req.Header()); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.asked = append(s.asked, req.Msg.GetReaderRootSignKeys())
+	chains := make([]*syncv1.ShareReaderChain, 0, len(req.Msg.GetReaderRootSignKeys()))
+	for _, root := range req.Msg.GetReaderRootSignKeys() {
+		chains = append(chains, &syncv1.ShareReaderChain{ReaderRootSignKey: root, Chain: append([]byte("chain of "), root...)})
+	}
+	return connect.NewResponse(&syncv1.GetShareReaderChainsResponse{Chains: chains}), nil
+}
+
+func TestGetShareReaderChains_AsksForAHundredKeysAtATime(t *testing.T) {
+	t.Parallel()
+	stub, address := serveShareStub(t, syncprotocol.Version)
+	roots := make([][]byte, 250)
+	for i := range roots {
+		roots[i] = bytes.Repeat([]byte{byte(i)}, 32)
+	}
+
+	chains, err := newShareClient(address).GetShareReaderChains(t.Context(), bytes.Repeat([]byte{1}, 16), roots)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stub.asked) != 3 || len(stub.asked[0]) != 100 || len(stub.asked[1]) != 100 || len(stub.asked[2]) != 50 {
+		t.Errorf("%d requests, want 3 of 100, 100 and 50 keys", len(stub.asked))
+	}
+	if len(chains) != 250 || !bytes.Equal(chains[249].GetReaderRootSignKey(), roots[249]) {
+		t.Errorf("%d chains, want one for each of the 250 keys", len(chains))
+	}
+}
+
+func TestGetShareReaderChains_ReadsAShareTheCallerDoesNotOwnAsNoShare(t *testing.T) {
+	t.Parallel()
+	stub, address := serveShareStub(t, syncprotocol.Version)
+	stub.fail = connect.NewError(connect.CodeNotFound, errors.New("no such share"))
+
+	_, err := newShareClient(address).GetShareReaderChains(t.Context(), bytes.Repeat([]byte{1}, 16), [][]byte{bytes.Repeat([]byte{2}, 32)})
+
+	if !errors.Is(err, syncprotocol.ErrNoShare) {
+		t.Errorf("error = %v, want ErrNoShare", err)
 	}
 }

@@ -233,7 +233,8 @@ func (c Chain) AccountBoxKey() [32]byte {
 	return c.entries[0].Genesis.AccountBox
 }
 
-func (c Chain) hasAccountBoxKey(box [32]byte) bool {
+// HasAccountBoxKey reports whether the box is the account box public key of one of the epochs of the chain.
+func (c Chain) HasAccountBoxKey(box [32]byte) bool {
 	if len(c.entries) == 0 || c.entries[0].Genesis == nil {
 		return false
 	}

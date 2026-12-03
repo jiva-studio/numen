@@ -22,6 +22,9 @@ service ShareService {
   rpc GetShareChanges(GetShareChangesRequest) returns (GetShareChangesResponse);
   // GetShareBlobUrls returns presigned GETs for the blobs of the current share heads. Readers only. Rate limited.
   rpc GetShareBlobUrls(GetShareBlobUrlsRequest) returns (GetShareBlobUrlsResponse);
+  // GetShareReaderChains returns the chain the server stores for each active reader of a share that the request names.
+  // The owner account only. It needs no entitlement.
+  rpc GetShareReaderChains(GetShareReaderChainsRequest) returns (GetShareReaderChainsResponse);
 }
 
 enum ShareLogKind {
@@ -162,6 +165,24 @@ message GetShareBlobUrlsRequest {
 
 message GetShareBlobUrlsResponse {
   repeated BlobDownload downloads = 1;
+}
+
+message GetShareReaderChainsRequest {
+  bytes share_root_id = 1;
+  // reader_root_sign_keys holds 1 to 100 distinct keys of 32 bytes.
+  repeated bytes reader_root_sign_keys = 2;
+}
+
+message GetShareReaderChainsResponse {
+  // chains holds one chain for each key of the request that is an active reader with a chain; the other keys are
+  // left out.
+  repeated ShareReaderChain chains = 1;
+}
+
+message ShareReaderChain {
+  bytes reader_root_sign_key = 1;
+  // chain is the longest chain the server stores for the account of the reader.
+  bytes chain = 2;
 }
 
 // ShareEnded is the detail of PERMISSION_DENIED: the version of the entry that removed the caller.
