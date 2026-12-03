@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -94,5 +96,120 @@ func TestALimitReaderPassesWhatFitsAndFailsTheRest(t *testing.T) {
 	_, err = io.ReadAll(&limitReader{body: strings.NewReader("abcde"), left: 4, limit: 4})
 	if !errors.Is(err, ErrTooLarge) {
 		t.Fatalf("error = %v, want %v", err, ErrTooLarge)
+	}
+}
+
+func newFakeProxy(t *testing.T, handle http.HandlerFunc) *url.URL {
+	t.Helper()
+	server := httptest.NewServer(handle)
+	t.Cleanup(server.Close)
+	address, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return address
+}
+
+func proxyForNames(proxy *url.URL, names ...string) func(*http.Request) (*url.URL, error) {
+	return func(request *http.Request) (*url.URL, error) {
+		if slices.Contains(names, request.URL.Hostname()) {
+			return proxy, nil
+		}
+		return nil, nil
+	}
+}
+
+func doGet(t *testing.T, client *http.Client, address string) error {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, address, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer, err := client.Do(request)
+	if err == nil {
+		if closeErr := answer.Body.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	}
+	return err
+}
+
+func TestADownloadGoesThroughTheConfiguredProxy(t *testing.T) {
+	var method, host string
+	proxy := newFakeProxy(t, func(w http.ResponseWriter, r *http.Request) {
+		method, host = r.Method, r.Host
+		w.WriteHeader(http.StatusBadGateway)
+	})
+	client := newClientWithProxy(proxyForNames(proxy, "models.example.test"))
+
+	err := doGet(t, client, "https://models.example.test/m.bin")
+
+	if err == nil || errors.Is(err, ErrPrivateAddress) {
+		t.Fatalf("error = %v, want a proxy failure", err)
+	}
+	if method != http.MethodConnect || host != "models.example.test:443" {
+		t.Errorf("the proxy saw %s %s, want CONNECT models.example.test:443", method, host)
+	}
+}
+
+func TestAProxyOnLoopbackIsReachedButALiteralPrivateTargetIsRefused(t *testing.T) {
+	var seen int
+	proxy := newFakeProxy(t, func(w http.ResponseWriter, _ *http.Request) {
+		seen++
+		w.WriteHeader(http.StatusBadGateway)
+	})
+	client := newClientWithProxy(proxyForNames(proxy, "models.example.test", "10.0.0.5", "localhost"))
+
+	for _, target := range []string{"https://10.0.0.5/m.bin", "https://localhost/m.bin"} {
+		if err := doGet(t, client, target); !errors.Is(err, ErrPrivateAddress) {
+			t.Errorf("%s: error = %v, want %v", target, err, ErrPrivateAddress)
+		}
+	}
+	if seen != 0 {
+		t.Fatalf("the proxy got %d requests for a forbidden host", seen)
+	}
+	if err := doGet(t, client, "https://models.example.test/m.bin"); err == nil || errors.Is(err, ErrPrivateAddress) {
+		t.Errorf("error = %v, want a proxy failure", err)
+	}
+	if seen != 1 {
+		t.Errorf("the proxy got %d requests for the public host, want 1", seen)
+	}
+}
+
+func TestADirectConnectionToALoopbackServerIsStillRefused(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer server.Close()
+	client := newClientWithProxy(func(*http.Request) (*url.URL, error) { return nil, nil })
+
+	if err := doGet(t, client, server.URL); !errors.Is(err, ErrPrivateAddress) {
+		t.Fatalf("error = %v, want %v", err, ErrPrivateAddress)
+	}
+}
+
+func TestARedirectToAPrivateAddressIsRefused(t *testing.T) {
+	proxy := newFakeProxy(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://127.0.0.1:9/m.bin", http.StatusFound)
+	})
+	client := newClientWithProxy(proxyForNames(proxy, "models.example.test"))
+
+	err := doGet(t, client, "http://models.example.test/m.bin")
+
+	if !errors.Is(err, ErrPrivateAddress) {
+		t.Fatalf("error = %v, want %v", err, ErrPrivateAddress)
+	}
+}
+
+func TestARedirectThroughAProxyToALiteralPrivateAddressIsRefused(t *testing.T) {
+	var seen int
+	proxy := newFakeProxy(t, func(w http.ResponseWriter, r *http.Request) {
+		seen++
+		http.Redirect(w, r, "https://192.168.1.1/m.bin", http.StatusFound)
+	})
+	client := newClientWithProxy(proxyForNames(proxy, "models.example.test", "192.168.1.1"))
+
+	err := doGet(t, client, "http://models.example.test/m.bin")
+
+	if !errors.Is(err, ErrPrivateAddress) || seen != 1 {
+		t.Fatalf("error = %v after %d proxy requests, want %v after 1", err, seen, ErrPrivateAddress)
 	}
 }
