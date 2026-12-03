@@ -4,9 +4,10 @@ import (
 	"runtime"
 	"runtime/debug"
 	"testing"
+	"time"
 )
 
-func TestBuildCarriesTheRecordedCommitAndSystem(t *testing.T) {
+func TestGetBuildFromRecordedSettings(t *testing.T) {
 	info := &debug.BuildInfo{Settings: []debug.BuildSetting{
 		{Key: "-tags", Value: "production,numen_debug"},
 		{Key: "vcs.revision", Value: "3f2c1ab9d0e4"},
@@ -14,7 +15,7 @@ func TestBuildCarriesTheRecordedCommitAndSystem(t *testing.T) {
 		{Key: "vcs.modified", Value: "true"},
 	}}
 	got := getBuild(info)
-	if got.Version != version || got.Commit != "3f2c1ab9d0e4" || got.CommitTime != "2026-12-03T10:00:00Z" || !got.IsModified || !got.IsDebug {
+	if got.Version != version || got.Commit != "3f2c1ab9d0e4" || !got.CommittedAt.Equal(time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)) || !got.IsModified || !got.IsDebug {
 		t.Errorf("build = %+v", got)
 	}
 	if got.OS != runtime.GOOS || got.Arch != runtime.GOARCH || got.Go != runtime.Version() {
@@ -22,9 +23,9 @@ func TestBuildCarriesTheRecordedCommitAndSystem(t *testing.T) {
 	}
 }
 
-func TestBuildWithoutRecordedCommitSaysUnknown(t *testing.T) {
+func TestGetBuildWithoutRecordedCommit(t *testing.T) {
 	got := getBuild(&debug.BuildInfo{Settings: []debug.BuildSetting{{Key: "-tags", Value: "production"}, {Key: "vcs.modified", Value: "false"}}})
-	if got.Commit != "unknown" || got.CommitTime != "" || got.IsModified || got.IsDebug {
+	if got.Commit != "unknown" || !got.CommittedAt.IsZero() || got.IsModified || got.IsDebug {
 		t.Errorf("build = %+v", got)
 	}
 	if none := getBuild(nil); none.Commit != "unknown" || none.OS != runtime.GOOS {

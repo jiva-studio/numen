@@ -5,6 +5,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 )
@@ -28,7 +29,9 @@ func getBuild(info *debug.BuildInfo) logs.Build {
 		case "vcs.revision":
 			build.Commit = setting.Value
 		case "vcs.time":
-			build.CommitTime = setting.Value
+			if committed, err := time.Parse(time.RFC3339, setting.Value); err == nil {
+				build.CommittedAt = committed
+			}
 		case "vcs.modified":
 			build.IsModified = setting.Value == "true"
 		case "-tags":
