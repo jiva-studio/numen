@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 )
 
@@ -78,3 +80,9 @@ func (e ConnectionError) Unwrap() error {
 
 // ErrClosed is the error of a batch that meets a closed embedder.
 var ErrClosed = errors.New("the embedder is closed")
+
+// EmbedTexts returns one vector per text, made for the role the texts are used in.
+type EmbedTexts func(ctx context.Context, role model.Role, texts []string) ([][]float32, error)
+
+// OpenPlace returns the search of the core index in the vault of the given identity.
+type OpenPlace func(vaultID string) (host.PlaceSearch, error)

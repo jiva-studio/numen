@@ -65,7 +65,7 @@ func Mount(s *server.Server) error {
 	return mount(s, host.NewInferenceQueue(s.GetHostEndpoint), hostmodel.OpenFromEnvironment, getPlaces(host.NewSearchClientFromEnv), health.NewClientFromEnv)
 }
 
-func getPlaces(connect func() (*host.SearchClient, error)) openPlace {
+func getPlaces(connect func() (*host.SearchClient, error)) ports.OpenPlace {
 	return func(vaultID string) (host.PlaceSearch, error) {
 		client, err := connect()
 		if err != nil {
@@ -75,7 +75,7 @@ func getPlaces(connect func() (*host.SearchClient, error)) openPlace {
 	}
 }
 
-func mount(s *server.Server, queue host.InferenceQueue, open ports.OpenModels, places openPlace, reports sourcehealth.OpenHealth) error {
+func mount(s *server.Server, queue host.InferenceQueue, open ports.OpenModels, places ports.OpenPlace, reports sourcehealth.OpenHealth) error {
 	embedSrv := newServer(open, getModelFetch(s), queue, modelprocess.NewModelSessions(s, console.Report))
 	s.SetUpdateConfig(func(values map[string]string) {
 		embedSrv.Update(values)
