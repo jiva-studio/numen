@@ -40,11 +40,7 @@ function createRequestGuard() {
   }
 }
 
-export function useTranscript(
-  recordings: Recordings,
-  path: string,
-  how: TranscriptOptions = {},
-) {
+export function useTranscript(recordings: Recordings, path: string, how: TranscriptOptions = {}) {
   const audioPlayer = how.audioPlayer ?? player
   const idleMs = how.idleMs ?? WRITE_IDLE_MS
   const plays = how.plays ?? createMediaTypeProbe()
