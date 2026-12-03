@@ -198,7 +198,7 @@ describe('the pane of a declared kind', () => {
     expect(host.textContent).toContain('the graph is gone')
   })
 
-  it('hands the error of the component to the error handler of the window', async () => {
+  it('calls the error handler of the window with the error of the component', async () => {
     const host = document.createElement('div')
     const app = createApp(createDeclaredPane('md.numen.sample', Broken), { state: {} })
     const errorHandler = vi.fn()
