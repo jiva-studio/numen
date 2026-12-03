@@ -35,6 +35,9 @@ func TestAcceptInvitation_AReaderRestoredFromTheWordsOpensTheSealOfItsEarlierBox
 
 func revokePhone(t *testing.T, laptop, phone *synctest.Computer) {
 	t.Helper()
+	if _, err := chaincourier.NewAdopt(laptop.ChainDeps()).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	if err := laptop.Fake.RevokeDevice(phone.GetDeviceSignKey(t)); err != nil {
 		t.Fatal(err)
 	}
