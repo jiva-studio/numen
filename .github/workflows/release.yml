@@ -402,7 +402,7 @@ jobs:
             printf '\tpkgrel = 1\n'
             printf '\turl = https://numen.md\n'
             printf '\tarch = x86_64\n'
-            printf '\tlicense = LicenseRef-proprietary\n'
+            printf '\tlicense = AGPL-3.0-only\n'
             for one in gtk4 webkitgtk-6.0 libsoup3 graphene pango cairo harfbuzz gdk-pixbuf2 libx11 vulkan-icd-loader; do
               printf '\tdepends = %s\n' "$one"
             done
@@ -416,9 +416,7 @@ jobs:
 
           cat "$recipe/PKGBUILD"
 
-      # What a Nix machine reads. The repository is closed, so the flake is
-      # handed out as a file of its own, carrying the address and the hash of
-      # the archive this run is about to put up.
+      # Standalone Nix flake carrying the URL and hash of this release archive.
       - name: Build Nix flake
         env:
           VERSION: ${{ needs.naming.outputs.version }}
@@ -1101,8 +1099,7 @@ jobs:
             echo "  $kept/$name"
           done
 
-          # What the release holds goes up beside it. The repository is closed,
-          # so this is the copy anybody reading the page can reach.
+          # Publish release notes alongside the release artifacts.
           cp "$RUNNER_TEMP/notes.md" "$upload/$SHELF/notes.md"
           cp "$RUNNER_TEMP/notes.md" "$upload/$kept/notes.md"
 

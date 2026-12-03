@@ -10,7 +10,7 @@ description: |
   A knowledge tool: markdown notes linked into a graph, a typed hierarchy with
   several parents, spaced repetition, and a source layer over PDF and audio.
 homepage: https://github.com/jiva-studio/numen
-license: Proprietary
+license: AGPL-3.0-only
 
 contents:
   - src: ./numen

@@ -108,7 +108,7 @@ stdenv.mkDerivation {
     description = "Notes, a hierarchy with several parents, and the sources under them";
     homepage = "https://numen.md";
     downloadPage = "https://numen.md/#get";
-    license = lib.licenses.unfree;
+    license = lib.licenses.agpl3Only;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
     mainProgram = "numen";
     platforms = [ "x86_64-linux" ];

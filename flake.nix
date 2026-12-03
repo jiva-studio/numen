@@ -19,20 +19,7 @@
         "aarch64-darwin"
       ];
 
-      # numen is not free software, and a package set says so before it builds
-      # one. This is the set this flake builds its own package out of; a machine
-      # taking the overlay answers for that on its own.
-      on =
-        f:
-        lib.genAttrs systems (
-          system:
-          f (
-            import nixpkgs {
-              inherit system;
-              config.allowUnfree = true;
-            }
-          )
-        );
+      on = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
       # The desktop entries and the icons come from this tree; only the two
       # binaries are fetched.

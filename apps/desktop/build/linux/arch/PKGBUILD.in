@@ -12,7 +12,7 @@ pkgrel=1
 pkgdesc="Notes, a hierarchy with several parents, and the sources under them"
 arch=('x86_64')
 url="https://numen.md"
-license=('LicenseRef-proprietary')
+license=('AGPL-3.0-only')
 
 # The window draws through the system's own browser.
 depends=(
