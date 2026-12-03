@@ -1,4 +1,4 @@
-package hostsearch
+package search_test
 
 import (
 	"context"
@@ -105,7 +105,7 @@ func (f *failingSizes) GetIndexSizes(context.Context) (index.Sizes, error) {
 }
 
 func TestGetIndexStatsCarriesTheModelAndTheCounts(t *testing.T) {
-	f := newFixture()
+	f := newPluginFixture()
 	f.search.Stats = search.NewStats(&stubStats{
 		counts: index.Counts{
 			Chunks: 12, Vectors: 9, Sources: 3,
@@ -114,12 +114,12 @@ func TestGetIndexStatsCarriesTheModelAndTheCounts(t *testing.T) {
 		sizes: index.Sizes{Database: 4096, Vectors: 2048},
 	}, testsupport.NewClockAt(time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)))
 
-	got, err := f.search.GetIndexStats(t.Context(), getVault())
+	got, err := f.search.GetIndexStats(t.Context(), getPluginVault())
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := plugin.IndexStats{
-		Recipe: getModel().Recipe(), Model: "test-model", Dimensions: 4,
+		Recipe: getSourceModel().Recipe(), Model: "test-model", Dimensions: 4,
 		Chunks: 12, Vectors: 9, Sources: 3,
 		Extensions:    []plugin.ExtensionStats{{Extension: "md", Sources: 2, Chunks: 7}, {Extension: "pdf", Sources: 1, Chunks: 5}},
 		DatabaseBytes: 4096, VectorBytes: 2048,
@@ -130,15 +130,15 @@ func TestGetIndexStatsCarriesTheModelAndTheCounts(t *testing.T) {
 }
 
 func TestGetIndexStatsRefusesNoModelAndFailsWhenIndexFails(t *testing.T) {
-	f := newFixture()
+	f := newPluginFixture()
 	failure := errors.New("index closed")
 	f.search.Stats = search.NewStats(&stubStats{err: failure}, testsupport.NewClockAt(time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)))
-	if _, err := f.search.GetIndexStats(t.Context(), getVault()); !errors.Is(err, failure) {
+	if _, err := f.search.GetIndexStats(t.Context(), getPluginVault()); !errors.Is(err, failure) {
 		t.Errorf("an index that fails gave %v", err)
 	}
 
 	f.search.Source = nil
-	if _, err := f.search.GetIndexStats(t.Context(), getVault()); !errors.Is(err, plugin.ErrNoSearchSource) {
+	if _, err := f.search.GetIndexStats(t.Context(), getPluginVault()); !errors.Is(err, plugin.ErrNoSearchSource) {
 		t.Errorf("an installation with no model gave %v", err)
 	}
 }
