@@ -65,16 +65,11 @@ func (h *reviewHandler) StartSession(ctx context.Context, req *api.StartSessionR
 	if err != nil {
 		return nil, err
 	}
-	flash := h.getFlashReview()
-	session, err := flash.Reviews.Session.Execute(ctx, v, reviewwire.NewScope(req))
+	started, err := h.getFlashReview().Reviews.Start.Execute(ctx, v, reviewwire.NewScope(req))
 	if err != nil {
 		return nil, reviewwire.NewSessionError(err)
 	}
-	run, err := h.runs.Open(ctx, flash.Reviews.Log, v, h.now)
-	if err != nil {
-		return nil, apierror.NewInternal(err)
-	}
-	return reviewwire.NewSessionResponse(run.GetName(), session), nil
+	return reviewwire.NewSessionResponse(started.Run, started.Session), nil
 }
 
 func (h *reviewHandler) RecordReview(ctx context.Context, req *api.RecordReviewRequest) (*api.RecordReviewResponse, error) {

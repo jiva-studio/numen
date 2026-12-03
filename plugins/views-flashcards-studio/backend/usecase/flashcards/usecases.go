@@ -10,13 +10,13 @@ import (
 )
 
 // ReviewUseCases is what a session of review does: lists the cards, gives the ones that carry no
-// card id one, orders the cards to ask, writes an answer and opens the run that keeps the answers.
+// card id one, starts a session and opens the run that keeps its answers, and writes an answer.
 type ReviewUseCases struct {
 	ReviewCards   ListReviewCards
 	AssignCardIDs AssignCardIDs
-	Session       Session
+	Start         StartSession
 	Record        Record
-	Log           Log
+	Log           *Log
 }
 
 // ScheduleUseCases is what decides when a card is asked: where each card stands, the runs of
@@ -56,7 +56,8 @@ type Notes interface {
 // Config is what the use cases that run a vault's cards are built against. Day is where one day of
 // review gives way to the next. Cards reads the decks and the card models, and NewDeckWriter makes
 // the writer of a deck over the index update the use cases pass it. Entropy fills the identifiers
-// of the runs and the answers, and Cores is how many workers parse decks and project curves.
+// of the runs and the answers, Runs keeps the run open on each vault, and Cores is how many workers parse decks and
+// project curves.
 type Config struct {
 	Readers       ports.VaultReaders
 	Notes         Notes
@@ -70,6 +71,7 @@ type Config struct {
 	Day           review.Day
 	Now           ports.Clock
 	Entropy       ports.Entropy
+	Runs          *RunRegistry
 	Cores         int
 	Scheduler     ports.ScheduleAlgorithm
 }
@@ -114,12 +116,13 @@ func NewUseCases[P any](cfg Config, newPresets NewPresets[P]) (ReviewUseCases, S
 		curves.GetScheduler = createScheduler
 	}
 
+	log := &Log{Stores: cfg.Logs, Entropy: cfg.Entropy}
 	return ReviewUseCases{
 			ReviewCards:   reviewCards,
 			AssignCardIDs: assigning,
-			Session:       NewSession(assigning, reviewCards, schedules, deckPresets, cfg.Day, cfg.Now),
+			Start:         NewStartSession(NewSession(assigning, reviewCards, schedules, deckPresets, cfg.Day, cfg.Now), log, cfg.Runs, cfg.Now),
 			Record:        NewRecord(cfg.Now, cfg.Entropy),
-			Log:           Log{Stores: cfg.Logs, Entropy: cfg.Entropy},
+			Log:           log,
 		},
 		ScheduleUseCases[P]{Schedules: schedules, OpenPresetReads: deckPresets, Presets: presets, Curves: curves},
 		CountUseCases{
