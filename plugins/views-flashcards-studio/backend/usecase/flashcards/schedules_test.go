@@ -11,7 +11,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projectionmap"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
@@ -378,12 +377,12 @@ func TestSchedules_ReviewedAndProjectedCardShareDueDay(t *testing.T) {
 
 	// The projection takes the card on from where the first answer left it, and
 	// its one day of review is the day that answer is given in.
-	by := projectionmap.NewScheduler(delta, getToday())
+	by := flashcards.NewProjectionScheduler(delta, getToday())
 	run := projection.Simulation{
 		By: by, Rules: by, Day: getToday(),
-		Cost: projectionmap.ConvertCostToProjection(review.GetDefaultCost()), Days: 21,
+		Cost: flashcards.ConvertCostToProjection(review.GetDefaultCost()), Days: 21,
 	}
-	projected, err := run.Run(t.Context(), when, projectionmap.ConvertPresetToSettings(read.Settings), projectionmap.ConvertSchedulesToCards(first), 0)
+	projected, err := run.Run(t.Context(), when, flashcards.ConvertPresetToSettings(read.Settings), flashcards.ConvertSchedulesToCards(first), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -496,8 +495,8 @@ func (m *mockAlgorithm) CreateScheduler(retention float64) review.Scheduler {
 func TestScheduleAlgorithmPluggable(t *testing.T) {
 	algo := &mockAlgorithm{}
 	flashcards.NewUseCases(flashcards.Config{
-		Scheduler:     algo,
-		NewDeckWriter: func(flashcards.IndexUpdate) ports.DeckWriter { return nil },
+		Scheduler:         algo,
+		NewCardIDAssigner: func(flashcards.IndexUpdate) ports.CardIDAssigner { return nil },
 	}, func(flashcards.IndexUpdate, review.Day) (presets.UseCases, flashcards.OpenPresetReads) {
 		return presets.UseCases{}, presets.OpenReads{}
 	})

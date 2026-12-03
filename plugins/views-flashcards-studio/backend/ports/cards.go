@@ -38,3 +38,13 @@ type LinkEntry struct {
 type LinkWriter interface {
 	UpdateLink(ctx context.Context, v domain.Vault, path string, entry LinkEntry, stat domain.FileStat) (domain.FileStat, error)
 }
+
+// CardIDAssigner gives a card id to every card of a vault that carries none.
+type CardIDAssigner interface {
+	Execute(ctx context.Context, v domain.Vault) (AssignedCardIDs, error)
+}
+
+// AssignedCardIDs is what the assigning of card ids came to: the decks it could not write.
+type AssignedCardIDs struct {
+	Unwritten []string
+}

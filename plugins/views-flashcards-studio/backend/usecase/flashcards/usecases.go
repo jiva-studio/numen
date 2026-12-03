@@ -13,7 +13,7 @@ import (
 // card id one, starts a session and opens the run that keeps its answers, and writes an answer.
 type ReviewUseCases struct {
 	ReviewCards   ListReviewCards
-	AssignCardIDs AssignCardIDs
+	AssignCardIDs ports.CardIDAssigner
 	Start         StartSession
 	Record        Record
 	Log           *Log
@@ -54,26 +54,26 @@ type Notes interface {
 }
 
 // Config is what the use cases that run a vault's cards are built against. Day is where one day of
-// review gives way to the next. Cards reads the decks and the card models, and NewDeckWriter makes
-// the writer of a deck over the index update the use cases pass it. Entropy fills the identifiers
+// review gives way to the next. Cards reads the decks and the card models, and NewCardIDAssigner makes
+// what gives card ids to the cards of a vault over the index update the use cases pass it. Entropy fills the identifiers
 // of the runs and the answers, Runs keeps the run open on each vault, and Cores is how many workers parse decks and
 // project curves.
 type Config struct {
-	Readers       ports.VaultReaders
-	Notes         Notes
-	Cards         ports.CardNoteReader
-	NewDeckWriter func(index IndexUpdate) ports.DeckWriter
-	Index         IndexUpdate
-	Logs          ports.LogStores
-	Schedules     ports.ScheduleStore
-	DayCounts     ports.ScheduleStore
-	Report        func(what string, err error)
-	Day           review.Day
-	Now           ports.Clock
-	Entropy       ports.Entropy
-	Runs          *RunRegistry
-	Cores         int
-	Scheduler     ports.ScheduleAlgorithm
+	Readers           ports.VaultReaders
+	Notes             Notes
+	Cards             ports.CardNoteReader
+	NewCardIDAssigner func(index IndexUpdate) ports.CardIDAssigner
+	Index             IndexUpdate
+	Logs              ports.LogStores
+	Schedules         ports.ScheduleStore
+	DayCounts         ports.ScheduleStore
+	Report            func(what string, err error)
+	Day               review.Day
+	Now               ports.Clock
+	Entropy           ports.Entropy
+	Runs              *RunRegistry
+	Cores             int
+	Scheduler         ports.ScheduleAlgorithm
 }
 
 // NewUseCases builds the use cases that run a vault's cards against this installation, with the
@@ -89,7 +89,7 @@ func NewUseCases[P any](cfg Config, newPresets NewPresets[P]) (ReviewUseCases, S
 		}
 		return cfg.Index(ctx, v, paths)
 	}
-	assigning := NewAssignCardIDs(cfg.Notes, cfg.Cards, cfg.NewDeckWriter(updateIndex))
+	assigning := cfg.NewCardIDAssigner(updateIndex)
 	presets, deckPresets := newPresets(updateIndex, cfg.Day)
 
 	// Each card is scheduled at the retention target of its own preset.

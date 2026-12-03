@@ -59,3 +59,9 @@ func (cfg Config) NewDeckWriter(index edit.IndexUpdater) ports.DeckWriter {
 func (cfg Config) NewLinkWriter(index edit.IndexUpdater) ports.LinkWriter {
 	return NewWrite(cfg.Readers, cfg.Writers, cfg.Links, index, cfg.Now, cfg.Entropy)
 }
+
+// NewCardIDAssigner returns what gives a card id to the cards of a vault that carry none, over cfg,
+// with index as what brings the index up to date after a write.
+func (cfg Config) NewCardIDAssigner(index edit.IndexUpdater) ports.CardIDAssigner {
+	return NewAssignCardIDs(cfg.Notes, NewRead(cfg.Readers, cfg.Links), cfg.NewDeckWriter(index))
+}

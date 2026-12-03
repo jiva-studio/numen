@@ -148,12 +148,12 @@ func getSchedulingFunctions() []string {
 }
 
 // A day is chosen in one function, and a caller wanting one evaluates to it. The
-// walk is over this package and the one that adapts it to the projection, because AssignDueDay is where a day is
+// walk is over this package and the use case that adapts it to the projection, because AssignDueDay is where a day is
 // decided and the deciding is all there.
 func TestTheSessionAndTheProjectionAreWhatScheduleADay(t *testing.T) {
 	var calls []string
 	read, declared := 0, 0
-	for _, dir := range []string{".", "../projectionmap"} {
+	for _, dir := range []string{".", "../../usecase/flashcards"} {
 		target, err := os.ReadDir(dir)
 		if err != nil {
 			t.Fatal(err)

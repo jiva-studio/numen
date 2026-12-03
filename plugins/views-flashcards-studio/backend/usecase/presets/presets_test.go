@@ -14,10 +14,10 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projectionmap"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/note"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
 )
@@ -595,12 +595,12 @@ func TestAPresetSavedBeforeTheRuleCountsByTheDefault(t *testing.T) {
 	}
 
 	// And the counts the window draws off the projection say the same.
-	by := projectionmap.NewScheduler(review.NewFSRSAt(p.Retention), getToday())
+	by := flashcards.NewProjectionScheduler(review.NewFSRSAt(p.Retention), getToday())
 	run := projection.Simulation{
 		By: by, Rules: by, Day: getToday(),
-		Cost: projectionmap.ConvertCostToProjection(review.GetDefaultCost()), Days: 1,
+		Cost: flashcards.ConvertCostToProjection(review.GetDefaultCost()), Days: 1,
 	}
-	ran, err := run.Run(t.Context(), now, projectionmap.ConvertPresetToSettings(p), projectionmap.ConvertSchedulesToCards(pos), 0)
+	ran, err := run.Run(t.Context(), now, flashcards.ConvertPresetToSettings(p), flashcards.ConvertSchedulesToCards(pos), 0)
 	if err != nil {
 		t.Fatal(err)
 	}

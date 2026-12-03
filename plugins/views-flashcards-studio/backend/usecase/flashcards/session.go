@@ -39,7 +39,7 @@ type SessionResult struct {
 
 // Session builds and orders the cards for a review session.
 type Session struct {
-	cardIDs     AssignCardIDs
+	cardIDs     ports.CardIDAssigner
 	reviewCards ListReviewCards
 	schedules   Schedules
 	presets     OpenPresetReads
@@ -48,7 +48,7 @@ type Session struct {
 }
 
 func NewSession(
-	cardIDs AssignCardIDs, reviewCards ListReviewCards, schedules Schedules, presets OpenPresetReads,
+	cardIDs ports.CardIDAssigner, reviewCards ListReviewCards, schedules Schedules, presets OpenPresetReads,
 	day review.Day, now ports.Clock,
 ) Session {
 	return Session{
