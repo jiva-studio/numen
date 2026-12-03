@@ -314,7 +314,7 @@ func TestTheClientsMapServerFailuresToTheErrorsOfThePackage(t *testing.T) {
 				}
 				continue
 			}
-			if !errors.Is(got, one.want) {
+			if !isRefusal(got, one.want) {
 				t.Errorf("%s of %s: error = %v, want %v", method, name, got, one.want)
 			}
 		}
@@ -636,4 +636,18 @@ func TestAPermissionDeniedWithTheRestrictionDetailIsNotWriteNotAllowed(t *testin
 			}
 		}
 	}
+}
+
+// isRefusal reports whether got is the refusal want, comparing a refusal with fields by its fields, since it keeps the
+// Connect error it was read from.
+func isRefusal(got, want error) bool {
+	switch want := want.(type) {
+	case syncprotocol.QuotaExceededError:
+		quota, ok := errors.AsType[syncprotocol.QuotaExceededError](got)
+		return ok && quota.Used == want.Used && quota.Limit == want.Limit
+	case syncprotocol.BlobNotReadyError:
+		blob, ok := errors.AsType[syncprotocol.BlobNotReadyError](got)
+		return ok && blob.Index == want.Index
+	}
+	return errors.Is(got, want)
 }

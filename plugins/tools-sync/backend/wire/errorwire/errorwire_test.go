@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -168,5 +169,28 @@ func TestGetCodeAndGetText_AnswerAStoppedOrCanceledTransferWithAPlainSentence(t 
 		if got := GetText(one.err); got != one.wantText {
 			t.Errorf("%s: text = %q, want %q", name, got, one.wantText)
 		}
+	}
+}
+
+func TestGetText_NamesTheWaitBeforeTheNextPassWhenTheServerLimitsTheCalls(t *testing.T) {
+	for wait, want := range map[time.Duration]string{
+		30 * time.Second:  "The sync server is busy. Numen tries again in 1 minute.",
+		3 * time.Minute:   "The sync server is busy. Numen tries again in 3 minutes.",
+		181 * time.Second: "The sync server is busy. Numen tries again in 4 minutes.",
+	} {
+		err := fmt.Errorf("pull: %w", sessiondomain.RateLimitedError{RetryAfter: wait, Cause: errors.New("resource_exhausted: too many requests")})
+		if got := GetText(err); got != want {
+			t.Errorf("GetText(%v) = %q, want %q", wait, got, want)
+		}
+	}
+}
+
+func TestDescribe_AnswersARateLimitWithAPlainSentence(t *testing.T) {
+	err := sessiondomain.RateLimitedError{RetryAfter: time.Minute, Cause: errors.New("resource_exhausted: too many requests")}
+
+	code, text := NewFailures().Describe(t.Context(), "list-plans", err)
+
+	if code != server.CodeUnavailable || text != "The sync server is busy. Try again in a minute." {
+		t.Errorf("Describe = %q %q, want the busy sentence", code, text)
 	}
 }

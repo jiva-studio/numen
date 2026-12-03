@@ -4,6 +4,7 @@ package session
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 
@@ -97,6 +98,10 @@ func newSignInFailedConcern() concern {
 	return concern{"sign-in-failed", "Could not sign in", retryAfterFailure}
 }
 
+func newRateLimitedConcern() concern {
+	return concern{"rate-limited", "The sync server is busy", retryAfterFailure}
+}
+
 // Keep signs in with the identity of this device, signs in again before the session ends, and tries
 // again where it cannot, waiting twice as long after each failure in a row, up to five minutes.
 type Keep struct {
@@ -122,8 +127,7 @@ func NewKeep(deps Deps) *Keep {
 // Execute runs until ctx ends and returns its error.
 func (u *Keep) Execute(ctx context.Context) error {
 	for {
-		wait, isFailed := u.signIn(ctx)
-		wait = u.backOff(wait, isFailed)
+		wait := u.signIn(ctx)
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -133,20 +137,17 @@ func (u *Keep) Execute(ctx context.Context) error {
 	}
 }
 
-func (u *Keep) signIn(ctx context.Context) (time.Duration, bool) {
+func (u *Keep) signIn(ctx context.Context) time.Duration {
 	current, err := u.open(ctx)
 	if err != nil {
-		return u.raise(ctx, err), true
+		return u.raise(ctx, err)
 	}
+	u.failures = 0
 	u.clearItems(ctx)
-	return max(current.ExpiresAt.Sub(u.deps.Clock.Now())-renewBeforeExpiry, shortestRenewal), false
+	return max(current.ExpiresAt.Sub(u.deps.Clock.Now())-renewBeforeExpiry, shortestRenewal)
 }
 
-func (u *Keep) backOff(wait time.Duration, isFailed bool) time.Duration {
-	if !isFailed {
-		u.failures = 0
-		return wait
-	}
+func (u *Keep) backOff(wait time.Duration) time.Duration {
 	for range u.failures {
 		wait = min(2*wait, longestRetry)
 	}
@@ -233,43 +234,64 @@ func (u *Keep) signInOnce(ctx context.Context) (domain.Session, error) {
 	return current, nil
 }
 
+// raise reports the concern of a failed sign-in and returns the wait before the next one: the wait of the concern,
+// doubled for each failure in a row, and at least the wait a server that limits the calls asked for, up to longestRetry.
 func (u *Keep) raise(ctx context.Context, cause error) time.Duration {
 	if ctx.Err() != nil {
 		return 0
 	}
 	u.reportMu.Lock()
 	defer u.reportMu.Unlock()
-	what := newSignInFailedConcern()
-	revoked, isRevoked := errors.AsType[domain.DeviceRevokedError](cause)
-	isDeleted := u.IsDeleted() && errors.Is(cause, domain.ErrUnauthenticated)
-	switch {
-	case isRevoked:
-		what = newRevokedConcern()
-		if u.adopt(ctx, revoked) != nil {
-			what = newSignInFailedConcern()
-		}
-	case isDeleted:
-		what = newAccountDeletedConcern()
-	case errors.Is(cause, domain.ErrNoIdentity):
-		what = newNoIdentityConcern()
-	case errors.Is(cause, domain.ErrUpdateRequired):
-		what = newUpdateRequiredConcern()
-	case errors.Is(cause, domain.ErrUnreachable):
-		what = newServerUnreachableConcern()
+	what := u.getConcern(ctx, cause)
+	wait := u.backOff(what.retry)
+	if limited, isLimited := errors.AsType[domain.RateLimitedError](cause); isLimited {
+		wait = max(wait, min(limited.RetryAfter, longestRetry))
+		what.text = GetBusyText(wait)
 	}
 	if u.raised == what.key {
-		return what.retry
+		return wait
 	}
 	u.deps.Report(ctx, cause)
 	if u.clear(ctx); u.raised != "" {
-		return what.retry
+		return wait
 	}
 	reportCtx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
 	if u.deps.Health.Report(reportCtx, health.Item{Key: what.key, Severity: health.Warning, Text: what.text}) == nil {
 		u.raised = what.key
 	}
-	return what.retry
+	return wait
+}
+
+func (u *Keep) getConcern(ctx context.Context, cause error) concern {
+	revoked, isRevoked := errors.AsType[domain.DeviceRevokedError](cause)
+	switch {
+	case isRevoked:
+		if u.adopt(ctx, revoked) != nil {
+			return newSignInFailedConcern()
+		}
+		return newRevokedConcern()
+	case u.IsDeleted() && errors.Is(cause, domain.ErrUnauthenticated):
+		return newAccountDeletedConcern()
+	case errors.Is(cause, domain.ErrRateLimited):
+		return newRateLimitedConcern()
+	case errors.Is(cause, domain.ErrNoIdentity):
+		return newNoIdentityConcern()
+	case errors.Is(cause, domain.ErrUpdateRequired):
+		return newUpdateRequiredConcern()
+	case errors.Is(cause, domain.ErrUnreachable):
+		return newServerUnreachableConcern()
+	}
+	return newSignInFailedConcern()
+}
+
+// GetBusyText returns what the person reads while Numen waits before it calls again a server that limits the calls.
+func GetBusyText(wait time.Duration) string {
+	minutes := max(1, int((wait+time.Minute-1)/time.Minute))
+	if minutes == 1 {
+		return "The sync server is busy. Numen tries again in 1 minute."
+	}
+	return fmt.Sprintf("The sync server is busy. Numen tries again in %d minutes.", minutes)
 }
 
 func (u *Keep) clearItems(ctx context.Context) {
@@ -303,7 +325,7 @@ func (u *Keep) clearLeft(ctx context.Context) {
 	}
 	clearCtx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
-	for _, what := range []concern{newNoIdentityConcern(), newServerUnreachableConcern(), newUpdateRequiredConcern(), newRevokedConcern(), newAccountDeletedConcern(), newSignInFailedConcern()} {
+	for _, what := range []concern{newNoIdentityConcern(), newServerUnreachableConcern(), newUpdateRequiredConcern(), newRevokedConcern(), newAccountDeletedConcern(), newSignInFailedConcern(), newRateLimitedConcern()} {
 		if u.deps.Health.Clear(clearCtx, what.key) != nil {
 			return
 		}

@@ -62,6 +62,9 @@ func readError(err error) error {
 	if stale, ok := errors.AsType[syncprotocol.ChainStaleError](err); ok {
 		return session.ChainStaleError{Head: stale.Head, Cause: err}
 	}
+	if limited, ok := errors.AsType[syncprotocol.RateLimitedError](err); ok {
+		return session.RateLimitedError{RetryAfter: limited.RetryAfter, Cause: err}
+	}
 	for _, item := range []struct{ wire, domain error }{
 		{syncprotocol.ErrUpdateRequired, session.ErrUpdateRequired},
 		{syncprotocol.ErrUnauthenticated, session.ErrUnauthenticated},

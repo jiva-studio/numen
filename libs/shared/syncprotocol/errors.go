@@ -151,14 +151,18 @@ func (e ShareEndedError) Error() string {
 
 func (e ShareEndedError) Unwrap() error { return e.cause }
 
-// RateLimitedError means the server refused download URLs of a share, or a license key, for now. RetryAfter is how long to wait.
+// RateLimitedError means the server refused a call for now to keep its limits. RetryAfter is how long to wait. It unwraps to the
+// Connect error of the refusal.
 type RateLimitedError struct {
 	RetryAfter time.Duration
+	cause      error
 }
 
 func (e RateLimitedError) Error() string {
 	return fmt.Sprintf("the sync server limits the calls for %s", e.RetryAfter)
 }
+
+func (e RateLimitedError) Unwrap() error { return e.cause }
 
 // ErrPageStuck means a page the server sent, with more to come, ends at or before the position it was asked from.
 var ErrPageStuck = errors.New("the sync server sent a page that does not move past the position asked")

@@ -3,6 +3,8 @@ package syncprotocol
 import (
 	"context"
 	"errors"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -19,13 +21,16 @@ var (
 )
 
 // ReadError maps the failure of a call to the server to the errors of the protocol: a server of another version,
-// a sign-in or a chain refused with the chain of the server (ChainStaleError), a revoke whose log heads moved (ErrRevokeBoundaryStale), a refused sign-in, a server that is not there. Any other failure is returned as it came.
+// a sign-in or a chain refused with the chain of the server (ChainStaleError), a revoke whose log heads moved (ErrRevokeBoundaryStale), a limit of the server that names a wait (RateLimitedError), a refused sign-in, a server that is not there. Each keeps the Connect error, so GetRequestID and the Retry-After of the server still answer. Any other failure is returned as it came.
 func ReadError(err error) error {
 	if revoked, ok := readDeviceRevoked(err); ok {
 		return revoked
 	}
 	if stale, ok := readStaleRefusal(err); ok {
 		return stale
+	}
+	if limited, ok := readRateLimited(err); ok {
+		return limited
 	}
 	switch {
 	case errors.Is(err, ErrUpdateRequired):
@@ -49,8 +54,32 @@ func GetRequestID(err error) string {
 	return ""
 }
 
-func isSessionRefusal(err error) bool {
-	return errors.Is(err, ErrUpdateRequired) || errors.Is(err, ErrUnauthenticated) || errors.Is(err, ErrUnreachable)
+// isGeneralRefusal reports whether ReadError read err as a refusal that any call can get: a rate limit, a server of another
+// version, a refused session or a server that is away.
+func isGeneralRefusal(err error) bool {
+	_, isLimited := errors.AsType[RateLimitedError](err)
+	return isLimited || errors.Is(err, ErrUpdateRequired) || errors.Is(err, ErrUnauthenticated) || errors.Is(err, ErrUnreachable)
+}
+
+// readRateLimited reads a RESOURCE_EXHAUSTED that names a wait, in the detail RateLimited or in the header Retry-After, as
+// RateLimitedError. One that names none, such as a lack of quota, is not a rate limit.
+func readRateLimited(err error) (error, bool) {
+	failure, ok := errors.AsType[*connect.Error](err)
+	if !ok || failure.Code() != connect.CodeResourceExhausted {
+		return nil, false
+	}
+	for _, detail := range failure.Details() {
+		if value, valueErr := detail.Value(); valueErr == nil {
+			if limited, isLimited := value.(*syncv1.RateLimited); isLimited {
+				return RateLimitedError{RetryAfter: time.Duration(limited.GetRetryAfterSeconds()) * time.Second, cause: failure}, true
+			}
+		}
+	}
+	seconds, parseErr := strconv.ParseUint(strings.TrimSpace(failure.Meta().Get(HeaderRetryAfter)), 10, 32)
+	if parseErr != nil {
+		return nil, false
+	}
+	return RateLimitedError{RetryAfter: time.Duration(seconds) * time.Second, cause: failure}, true
 }
 
 func isCanceledSocketError(err error) bool {
@@ -62,7 +91,7 @@ func isCanceledSocketError(err error) bool {
 // AccountRestrictedError (PERMISSION_DENIED with the detail AccountRestricted), ErrNoVault, ErrVaultExists, QuotaExceededError, BlobNotReadyError, BlobMissingError and MultipartIncompleteError, keeping the Connect error where there is one.
 func ReadCallError(err error) error {
 	err = ReadError(err)
-	if isSessionRefusal(err) {
+	if isGeneralRefusal(err) {
 		return err
 	}
 	var failure *connect.Error
@@ -182,10 +211,10 @@ func readDeviceRevoked(err error) (error, bool) {
 }
 
 // ReadShareError is ReadCallError for the calls of the share service: it maps NOT_FOUND to ErrNoShare, ALREADY_EXISTS
-// to ErrShareExists, and the details ShareEnded and RateLimited to ShareEndedError and RateLimitedError.
+// to ErrShareExists, and the detail ShareEnded to ShareEndedError.
 func ReadShareError(err error) error {
 	err = ReadError(err)
-	if isSessionRefusal(err) {
+	if isGeneralRefusal(err) {
 		return err
 	}
 	failure, ok := errors.AsType[*connect.Error](err)
@@ -193,15 +222,10 @@ func ReadShareError(err error) error {
 		return err
 	}
 	for _, detail := range failure.Details() {
-		value, valueErr := detail.Value()
-		if valueErr != nil {
-			continue
-		}
-		switch refusal := value.(type) {
-		case *syncv1.ShareEnded:
-			return ShareEndedError{Version: refusal.GetVersion(), cause: failure}
-		case *syncv1.RateLimited:
-			return RateLimitedError{RetryAfter: time.Duration(refusal.GetRetryAfterSeconds()) * time.Second}
+		if value, valueErr := detail.Value(); valueErr == nil {
+			if ended, isEnded := value.(*syncv1.ShareEnded); isEnded {
+				return ShareEndedError{Version: ended.GetVersion(), cause: failure}
+			}
 		}
 	}
 	switch failure.Code() {
@@ -215,10 +239,13 @@ func ReadShareError(err error) error {
 
 // ReadLinkError is ReadError for the call of LinkSubscription: a server of another version stays ErrUpdateRequired, and it
 // maps NOT_FOUND to ErrKeyNotFound, ALREADY_EXISTS to ErrKeyUsed, FAILED_PRECONDITION with the detail LinkRefused to
-// ErrAlreadySubscribed or ErrPaymentReversed, RESOURCE_EXHAUSTED to RateLimitedError and a server that sells none to
+// ErrAlreadySubscribed or ErrPaymentReversed and a server that sells none to
 // ErrBillingUnavailable.
 func ReadLinkError(err error) error {
 	err = ReadError(err)
+	if isGeneralRefusal(err) {
+		return err
+	}
 	failure, ok := errors.AsType[*connect.Error](err)
 	if !ok {
 		return err
@@ -231,14 +258,6 @@ func ReadLinkError(err error) error {
 	case connect.CodeFailedPrecondition:
 		if sentinel := readLinkRefusal(failure); sentinel != nil {
 			return refusalError{sentinel: sentinel, cause: failure}
-		}
-	case connect.CodeResourceExhausted:
-		for _, detail := range failure.Details() {
-			if value, valueErr := detail.Value(); valueErr == nil {
-				if limited, isLimited := value.(*syncv1.RateLimited); isLimited {
-					return RateLimitedError{RetryAfter: time.Duration(limited.GetRetryAfterSeconds()) * time.Second}
-				}
-			}
 		}
 	case connect.CodeUnimplemented:
 		return refusalError{sentinel: ErrBillingUnavailable, cause: failure}

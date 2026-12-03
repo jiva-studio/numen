@@ -339,11 +339,7 @@ func TestKeepSignInRenewalDurationBounds(t *testing.T) {
 			h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
 				return domain.Session{Token: "tok", ExpiresAt: getFixedNow().Add(tc.expiresIn)}, nil
 			}
-			wait, isFailed := h.keep.signIn(t.Context())
-			if isFailed {
-				t.Fatalf("isFailed = true, want false")
-			}
-			if wait != tc.wantWait {
+			if wait := h.keep.signIn(t.Context()); wait != tc.wantWait {
 				t.Errorf("wait = %v, want %v", wait, tc.wantWait)
 			}
 		})
@@ -353,6 +349,9 @@ func TestKeepSignInRenewalDurationBounds(t *testing.T) {
 func TestKeepBackOffExponentialCapAndReset(t *testing.T) {
 	t.Run("doubles up to longestRetry and resets on success", func(t *testing.T) {
 		h := newKeepHarness()
+		h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+			return domain.Session{}, domain.ErrUnreachable
+		}
 		want := []time.Duration{
 			30 * time.Second,
 			1 * time.Minute,
@@ -362,18 +361,50 @@ func TestKeepBackOffExponentialCapAndReset(t *testing.T) {
 			5 * time.Minute,
 		}
 		for i, w := range want {
-			got := h.keep.backOff(retryAfterFailure, true)
-			if got != w {
+			if got := h.keep.signIn(t.Context()); got != w {
 				t.Errorf("failure %d: wait = %v, want %v", i, got, w)
 			}
 		}
-		if got := h.keep.backOff(9*time.Minute, false); got != 9*time.Minute {
+		h.server.signInFn = nil
+		if got := h.keep.signIn(t.Context()); got != 9*time.Minute {
 			t.Errorf("success wait = %v, want 9m", got)
 		}
-		if got := h.keep.backOff(retryAfterFailure, true); got != 30*time.Second {
+		h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+			return domain.Session{}, domain.ErrUnreachable
+		}
+		if got := h.keep.signIn(t.Context()); got != 30*time.Second {
 			t.Errorf("after reset wait = %v, want 30s", got)
 		}
 	})
+}
+
+func TestKeepWaitsAtLeastTheRetryAfterOfAServerThatLimitsTheSignInsAndSaysSo(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		retryAfter time.Duration
+		wantWait   time.Duration
+		wantText   string
+	}{
+		{"longer than the backoff", 3 * time.Minute, 3 * time.Minute, "The sync server is busy. Numen tries again in 3 minutes."},
+		{"shorter than the backoff", 10 * time.Second, retryAfterFailure, "The sync server is busy. Numen tries again in 1 minute."},
+		{"longer than the longest retry", time.Hour, longestRetry, "The sync server is busy. Numen tries again in 5 minutes."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newKeepHarness()
+			h.server.challengeFn = func(context.Context, []byte) (domain.Challenge, error) {
+				return domain.Challenge{}, domain.RateLimitedError{RetryAfter: tc.retryAfter, Cause: errors.New("too many requests")}
+			}
+
+			wait := h.keep.signIn(t.Context())
+
+			if wait != tc.wantWait {
+				t.Errorf("wait = %v, want %v", wait, tc.wantWait)
+			}
+			if len(h.health.reported) != 1 || h.health.reported[0].Key != "rate-limited" || h.health.reported[0].Text != tc.wantText {
+				t.Errorf("reported = %+v, want the rate-limited item %q", h.health.reported, tc.wantText)
+			}
+		})
+	}
 }
 
 func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
