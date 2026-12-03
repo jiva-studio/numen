@@ -46,7 +46,7 @@ func newVaultID(t *testing.T) []byte {
 
 func newCloud(c *synctest.Computer, token string, refresh func(context.Context) error) *cloud.Cloud {
 	return cloud.New(cloud.Config{
-		Address: c.Server.URL, HTTP: c.NewHTTP(), Token: func() string { return token }, Refresh: refresh, Roots: c.Roots,
+		Address: c.Server.URL, HTTP: c.NewHTTP(), Token: func() string { return token }, Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Roots: c.Roots,
 		Now: c.Clock.Now, Clock: c.Clock, Jitter: synctest.NewJitter(0),
 	})
 }
@@ -371,5 +371,26 @@ func TestCloud_ReadsTheRestoreEpochAndTheKeyThatSignsIt(t *testing.T) {
 	}
 	if err := syncprotocol.CheckRestoreEpoch(key, epoch); err != nil {
 		t.Errorf("CheckRestoreEpoch = %v, want nil", err)
+	}
+}
+
+func TestCloud_NamesTheRefusedTokenWhenItSignsInAgain(t *testing.T) {
+	c, _ := newWorld(t)
+	var failed []string
+	stale := cloud.New(cloud.Config{
+		Address: c.Server.URL, HTTP: c.NewHTTP(), Token: func() string { return "not a session" }, Roots: c.Roots,
+		Refresh: func(_ context.Context, token string) error {
+			failed = append(failed, token)
+			return nil
+		},
+		Now: c.Clock.Now, Clock: c.Clock, Jitter: synctest.NewJitter(0),
+	})
+
+	if _, err := stale.GetCatalog(t.Context(), 0); !errors.Is(err, syncprotocol.ErrUnauthenticated) {
+		t.Errorf("error = %v, want ErrUnauthenticated", err)
+	}
+
+	if len(failed) != 1 || failed[0] != "not a session" {
+		t.Errorf("sign-ins asked for = %q, want one for the refused token", failed)
 	}
 }

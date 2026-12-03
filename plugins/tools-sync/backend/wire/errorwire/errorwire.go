@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
 )
 
 // GenericText is what the person reads for a failure that has no entry in the tables.
@@ -46,8 +47,12 @@ func (f *Failures) Describe(ctx context.Context, operation string, err error) (s
 	return GetCode(err), text
 }
 
-// GetText returns the plain text of the error: its entry of the tables, or GenericText.
+// GetText returns the plain text of the failure of a pass: the wait before the next pass where the server limits the calls,
+// else its entry of the tables, or GenericText.
 func GetText(err error) string {
+	if limited, isLimited := errors.AsType[sessiondomain.RateLimitedError](err); isLimited {
+		return session.GetBusyText(limited.RetryAfter)
+	}
 	if text, isKnown := findText(err); isKnown {
 		return text
 	}

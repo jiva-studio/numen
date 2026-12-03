@@ -121,7 +121,8 @@ func getSessionOptions(values map[string]string) string {
 func (r *runtime) start(ctx context.Context, address string) (*Backend, map[string]func(context.Context) error) {
 	p := r.parts.withServer(address)
 	serverSide := serveradapter.New(serveradapter.Config{Address: address, HTTP: newHTTPClient(), Now: p.clock.Now})
-	keep := session.NewKeep(session.Deps{Identity: p.identity, Server: serverSide, Health: p.getHealth(), Clock: p.clock, Chains: p.client})
+	keep := session.NewKeep(session.Deps{Identity: p.identity, Server: serverSide, Health: p.getHealth(), Clock: p.clock, Chains: p.client,
+		Jitter: jitter.NewSystem(), Report: logging.ReportSignInFailure})
 	roots, rootsErr := cloud.GetRoots(address, r.epochRoot.Get())
 	r.settings.ReportEpochRoot(ctx, rootsErr)
 	cloudSide := cloud.New(cloud.Config{
@@ -151,7 +152,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: billing, Health: p.getHealth()}),
 		Interval: r.interval.Get, Changed: r.wakes.WatchVaults(), Describe: errorwire.GetText, Report: logging.ReportPassFailure,
 	})
-	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: cloudSide, Host: p.vaults, Links: p.state, Waker: r.hints, Clock: p.clock, Jitter: jitter.NewSystem()})
+	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: cloudSide, SignIns: keep, Host: p.vaults, Links: p.state, Waker: r.hints, Clock: p.clock, Jitter: jitter.NewSystem()})
 	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide}), p.clock)
 	fetch := fetchfile.NewFetchFile(fetchfile.Deps{
 		Stage: wired.Downloads, Revisions: revisions, Format: wired.RevisionFormat, Opener: deps.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: p.identity, Host: p.vaults, State: p.state,

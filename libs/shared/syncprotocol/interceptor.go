@@ -3,6 +3,7 @@ package syncprotocol
 import (
 	"context"
 	"errors"
+	"maps"
 	"strconv"
 
 	"connectrpc.com/connect"
@@ -79,6 +80,7 @@ func readUpdateRequired(err error) error {
 			for _, kept := range failure.Details() {
 				required.AddDetail(kept)
 			}
+			maps.Copy(required.Meta(), failure.Meta())
 			return required
 		}
 	}

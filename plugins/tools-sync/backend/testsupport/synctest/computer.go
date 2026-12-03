@@ -115,6 +115,7 @@ type Computer struct {
 	network        *link
 	healthEndpoint hostcall.Endpoint
 	token          atomic.Value
+	signedIn       atomic.Pointer[chan struct{}]
 	downloadsOnce  sync.Once
 	downloads      *download.DownloadFile
 	retries        *pull.Retries
@@ -207,7 +208,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	c := &Computer{
 		Clock: clock, Server: server, Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
 		Cloud: nil, Roots: server.getRoots(), State: nil,
-		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{},
+		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signedIn: atomic.Pointer[chan struct{}]{},
 		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: pull.NewRetries(), subscriptions: nil,
 		Account:        accountadapter.New(client),
 		Sessions:       serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: web, Now: clock.Now}),
@@ -215,6 +216,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	}
 	c.State = hoststore.New(c.Host).WithServer(server.URL)
 	c.token.Store("")
+	c.signedIn.Store(new(make(chan struct{})))
 	c.Cloud = c.NewCloud(server.URL, c.SignIn)
 	return c
 }
@@ -247,7 +249,12 @@ func (c *Computer) SignIn(ctx context.Context) error {
 		return err
 	}
 	c.token.Store(opened.Token)
+	close(*c.signedIn.Swap(new(make(chan struct{}))))
 	return nil
+}
+
+func (c *Computer) WatchSignIn() <-chan struct{} {
+	return *c.signedIn.Load()
 }
 
 func (c *Computer) AddVault(t *testing.T, name string) {
@@ -401,8 +408,8 @@ func (c *Computer) RestoreDeps() restore.Deps {
 // timeout, both over the network link of this computer, and refresh as the way to sign in again.
 func (c *Computer) NewCloud(address string, refresh func(context.Context) error) *cloud.Cloud {
 	return cloud.New(cloud.Config{
-		Address: address, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network},
-		Token: c.getToken, Refresh: refresh, Roots: c.Roots, Now: c.Clock.Now, Storage: nil, StorageTimeout: 0, Serials: nil, Clock: instantClock{Clock: c.Clock}, Jitter: NewJitter(0),
+		Address: address, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network}, Token: c.getToken, Roots: c.Roots, Now: c.Clock.Now,
+		Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Storage: nil, StorageTimeout: 0, Serials: nil, Clock: instantClock{Clock: c.Clock}, Jitter: NewJitter(0),
 	})
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
@@ -72,6 +73,11 @@ func TestClassifyError_MapsWireSentinelsDetailsAndPassthrough(t *testing.T) {
 	blobWire := syncprotocol.BlobNotReadyError{Index: 3}
 	if b, ok := errors.AsType[transfer.BlobNotReadyError](classifyError(blobWire)); !ok || b.Index != 3 || !errors.Is(b.Cause, blobWire) {
 		t.Errorf("classifyError(BlobNotReady) = (%+v, %v), want Index=3", b, ok)
+	}
+
+	limitedWire := fmt.Errorf("rpc: %w", syncprotocol.RateLimitedError{RetryAfter: 30 * time.Second})
+	if l, ok := errors.AsType[session.RateLimitedError](classifyError(limitedWire)); !ok || l.RetryAfter != 30*time.Second || !errors.Is(l, session.ErrRateLimited) || !errors.Is(l, limitedWire) {
+		t.Errorf("classifyError(RateLimited) = (%+v, %v), want RetryAfter=30s that reads as ErrRateLimited", l, ok)
 	}
 
 	staleWire := syncprotocol.ChainStaleError{Head: []byte{1, 2, 3}}

@@ -24,7 +24,7 @@ type Config struct {
 	Address        string
 	HTTP           *http.Client
 	Token          func() string
-	Refresh        func(ctx context.Context) error
+	Refresh        func(ctx context.Context, failed string) error
 	Stream         *http.Client
 	Storage        *http.Client
 	StorageTimeout time.Duration
@@ -41,7 +41,8 @@ type Cloud struct {
 	storage      *http.Client
 	clock        ports.Clock
 	jitter       ports.Jitter
-	refresh      func(ctx context.Context) error
+	token        func() string
+	refresh      func(ctx context.Context, failed string) error
 	catalog      *syncclient.CatalogClient
 	revisions    *syncclient.RevisionClient
 	blobs        *syncclient.BlobClient
@@ -67,6 +68,7 @@ func New(cfg Config) *Cloud {
 		storage:      cmp.Or(storage, cfg.HTTP),
 		clock:        cfg.Clock,
 		jitter:       cfg.Jitter,
+		token:        cfg.Token,
 		refresh:      cfg.Refresh,
 		catalog:      syncclient.NewCatalogClient(cfg.Address, cfg.HTTP, cfg.Token),
 		revisions:    syncclient.NewRevisionClient(cfg.Address, cfg.HTTP, cfg.Token),
@@ -80,11 +82,12 @@ func New(cfg Config) *Cloud {
 }
 
 func call[T any](ctx context.Context, c *Cloud, do func() (T, error)) (T, error) {
+	used := c.token()
 	result, err := do()
 	if !errors.Is(err, syncprotocol.ErrUnauthenticated) {
 		return result, classifyError(err)
 	}
-	if refreshErr := c.refresh(ctx); refreshErr != nil {
+	if refreshErr := c.refresh(ctx, used); refreshErr != nil {
 		var none T
 		return none, classifyError(refreshErr)
 	}
@@ -208,7 +211,7 @@ func (c *Cloud) GetRestoreEpoch(ctx context.Context) (*syncv1.RestoreEpoch, []by
 
 // SendAccountChain signs in again, which sends the chain of this device, so a server that lost devices of the chain
 // takes the longer one.
-func (c *Cloud) SendAccountChain(ctx context.Context) error { return c.refresh(ctx) }
+func (c *Cloud) SendAccountChain(ctx context.Context) error { return c.refresh(ctx, c.token()) }
 
 // AppendChain presents a longer chain of the account and returns the chain the server stores after the call.
 func (c *Cloud) AppendChain(ctx context.Context, chain []byte) ([]byte, error) {
