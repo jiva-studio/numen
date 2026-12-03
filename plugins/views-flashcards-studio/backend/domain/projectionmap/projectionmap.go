@@ -1,4 +1,5 @@
-package flashcards
+// Package projectionmap turns the types of a review into the types a projection runs on, and back.
+package projectionmap
 
 import (
 	"time"
@@ -7,36 +8,36 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 )
 
-// ProjectionScheduler answers what a projection asks of the review rules.
-type ProjectionScheduler struct {
+// Scheduler answers what a projection asks of the review rules.
+type Scheduler struct {
 	by  review.Scheduler
 	day review.Day
 }
 
-// NewProjectionScheduler places each due day on the day a review session places the card on.
-func NewProjectionScheduler(by review.Scheduler, day review.Day) ProjectionScheduler {
-	return ProjectionScheduler{by: by, day: day}
+// NewScheduler places each due day on the day a review session places the card on.
+func NewScheduler(by review.Scheduler, day review.Day) Scheduler {
+	return Scheduler{by: by, day: day}
 }
 
-func (s ProjectionScheduler) GetEndings(c projection.Card, at time.Time) (recalled, forgotten projection.Card) {
+func (s Scheduler) GetEndings(c projection.Card, at time.Time) (recalled, forgotten projection.Card) {
 	good, again := s.by.ComputeEndings(convertCardToSchedule(c), at)
 	return convertScheduleToCard(good), convertScheduleToCard(again)
 }
 
-func (s ProjectionScheduler) GetRecall(c projection.Card, at time.Time) float64 {
+func (s Scheduler) GetRecall(c projection.Card, at time.Time) float64 {
 	return review.GetModeledRecall(convertCardToSchedule(c), at)
 }
 
-func (s ProjectionScheduler) IsLearned(p projection.Settings, c projection.Card, at time.Time) bool {
+func (s Scheduler) IsLearned(p projection.Settings, c projection.Card, at time.Time) bool {
 	return convertSettingsToPreset(p).IsLearned(convertCardToSchedule(c), at)
 }
 
-func (s ProjectionScheduler) GetAllowance(
+func (s Scheduler) GetAllowance(
 	p projection.Settings, open time.Time, spent projection.Spent, unbegunCards, daysToLearn int,
 ) projection.Allowance {
 	a := convertSettingsToPreset(p).GetAllowance(s.day, open, review.Spent{
 		Answered: spent.Answered, New: spent.New, Reviews: spent.Reviews, Took: spent.Took,
-	}, unbegunCards, convertDaysToLearn(daysToLearn))
+	}, unbegunCards, ConvertDaysToLearn(daysToLearn))
 	return projection.Allowance{
 		New:     a.New,
 		Reviews: a.Reviews,
@@ -51,15 +52,15 @@ func (s ProjectionScheduler) GetAllowance(
 	}
 }
 
-func (s ProjectionScheduler) NewLoad() projection.Load {
+func (s Scheduler) NewLoad() projection.Load {
 	return projectionLoad{table: review.NewDueByDay(s.day)}
 }
 
-func (s ProjectionScheduler) GetShare(p projection.Settings, day time.Weekday) float64 {
+func (s Scheduler) GetShare(p projection.Settings, day time.Weekday) float64 {
 	return convertSettingsToPreset(p).GetShare(day)
 }
 
-func (s ProjectionScheduler) IsNextCardDebt(a projection.Allowance, debt, begun int, isDue, isNew bool) bool {
+func (s Scheduler) IsNextCardDebt(a projection.Allowance, debt, begun int, isDue, isNew bool) bool {
 	var day review.Allowance
 	day.Backlog = a.Backlog
 	return day.IsNextCardDebt(debt, begun, isDue, isNew)
@@ -174,7 +175,7 @@ func convertBudgetName(name review.BudgetName) projection.BudgetName {
 	}
 }
 
-func convertDaysToLearn(days int) int {
+func ConvertDaysToLearn(days int) int {
 	if days == projection.NeverLearns {
 		return review.NeverLearns
 	}

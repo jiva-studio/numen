@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projectionmap"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 )
@@ -134,19 +135,19 @@ func (u ProjectCurve) Execute(
 	// The projection runs with the scheduler this preset requests, which is the one
 	// that schedules its cards, and it starts on the current day with the answers
 	// already given.
-	by := NewProjectionScheduler(u.getScheduler(p.Retention), u.day)
+	by := projectionmap.NewScheduler(u.getScheduler(p.Retention), u.day)
 	run := projection.Simulation{
-		By: by, Rules: by, Day: u.day, Cost: ConvertCostToProjection(cost),
+		By: by, Rules: by, Day: u.day, Cost: projectionmap.ConvertCostToProjection(cost),
 		// gomutants:disable-next-line INTEGER_DECREMENT reason="Non-positive simulation Days defaults to HorizonDays."
 		Days:    0,
 		Retains: nil,
 		Recalls: nil,
-		Spent: ConvertSpentToProjection(review.GetSpentUnder(u.day, u.day.GetName(now), target.Answers, presets,
+		Spent: projectionmap.ConvertSpentToProjection(review.GetSpentUnder(u.day, u.day.GetName(now), target.Answers, presets,
 			map[string]review.BudgetUnit{path: p.Counts})[path]),
 	}
-	cards := ConvertSchedulesToCards(pos)
+	cards := projectionmap.ConvertSchedulesToCards(pos)
 	bounds := review.GetRetentionBounds()
-	drawn, err := run.ComputeCurve(ctx, now, ConvertPresetToSettings(p), projection.CurveInputs{
+	drawn, err := run.ComputeCurve(ctx, now, projectionmap.ConvertPresetToSettings(p), projection.CurveInputs{
 		Cards: cards, UnbegunCount: unbegunCount, GetScheduler: u.getProjectionScheduler, VisitPlaces: u.computePlaces,
 		RetentionBounds: projection.Bounds{Min: bounds.Min, Max: bounds.Max},
 	})
@@ -281,5 +282,5 @@ func (u ProjectCurve) getScheduler(retention float64) review.Scheduler {
 }
 
 func (u ProjectCurve) getProjectionScheduler(retention float64) projection.Scheduler {
-	return NewProjectionScheduler(u.getScheduler(retention), u.day)
+	return projectionmap.NewScheduler(u.getScheduler(retention), u.day)
 }

@@ -1,18 +1,17 @@
-package reviewset
+package flashcards
 
 import (
 	"sync/atomic"
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
 
 // UseCases is everything the plugin does for a session of review, built for one day start.
 type UseCases[P any] struct {
-	Reviews   flashcards.ReviewUseCases
-	Schedules flashcards.ScheduleUseCases[P]
-	Counts    flashcards.CountUseCases
+	Reviews   ReviewUseCases
+	Schedules ScheduleUseCases[P]
+	Counts    CountUseCases
 	Day       review.Day
 }
 
@@ -20,14 +19,14 @@ type UseCases[P any] struct {
 // time while calls run, and the use cases are built again for it; calls already running finish under
 // the use cases they began under.
 type Current[P any] struct {
-	config     flashcards.Config
-	newPresets flashcards.NewPresets[P]
+	config     Config
+	newPresets NewPresets[P]
 	active     atomic.Pointer[UseCases[P]]
 }
 
 // NewCurrent builds the review use cases from the config and the presets newPresets makes, and
 // holds them.
-func NewCurrent[P any](cfg flashcards.Config, newPresets flashcards.NewPresets[P]) *Current[P] {
+func NewCurrent[P any](cfg Config, newPresets NewPresets[P]) *Current[P] {
 	c := &Current[P]{config: cfg, newPresets: newPresets, active: atomic.Pointer[UseCases[P]]{}}
 	c.active.Store(c.createUseCases(cfg))
 	return c
@@ -43,7 +42,7 @@ func (c *Current[P]) SetDayStart(starts time.Duration) {
 	c.active.Store(c.createUseCases(cfg))
 }
 
-func (c *Current[P]) createUseCases(cfg flashcards.Config) *UseCases[P] {
-	reviews, schedules, counts := flashcards.NewUseCases(cfg, c.newPresets)
+func (c *Current[P]) createUseCases(cfg Config) *UseCases[P] {
+	reviews, schedules, counts := NewUseCases(cfg, c.newPresets)
 	return &UseCases[P]{Reviews: reviews, Schedules: schedules, Counts: counts, Day: cfg.Day}
 }
