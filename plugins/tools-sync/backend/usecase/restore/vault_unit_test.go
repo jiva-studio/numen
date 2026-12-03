@@ -1443,8 +1443,6 @@ func TestRecoverVault_ReturnsTheErrorOfTheAbsentList(t *testing.T) {
 	}
 }
 
-// refuseVersionsBelowFloors answers like a server that holds the version of each pruned file id: a batch with a file
-// of such an id at another version than the floor plus one is refused whole, and a file with no id gets a new one.
 func refuseVersionsBelowFloors(floors map[string]uint64, newID []byte) func(in ports.CommitInput) ([]ports.CommitOutcome, error) {
 	return func(in ports.CommitInput) ([]ports.CommitOutcome, error) {
 		for _, file := range in.Files {

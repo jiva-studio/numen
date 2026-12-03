@@ -255,8 +255,6 @@ func (r *recovery) send(ctx context.Context, files []transfer.File) error {
 	return err
 }
 
-// sendApart commits each file of a refused batch alone, as the refusal does not name the file. A recreated file that
-// is refused alone had its removal pruned by the server, and goes again under a new file id.
 func (r *recovery) sendApart(ctx context.Context, files []transfer.File) error {
 	for _, file := range files {
 		_, err := r.commit(ctx, []transfer.File{file})
