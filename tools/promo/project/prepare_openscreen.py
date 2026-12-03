@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Materializes tools/promo/project/numen_promo_full.openscreen with local absolute paths."""
+"""Materializes tools/promo/project/promo.openscreen with local absolute paths."""
 import json
 import pathlib
 import sys
