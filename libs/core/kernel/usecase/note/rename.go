@@ -40,19 +40,31 @@ func NewRename(d MoveDeps, moving Move, admission vaultport.WriteAdmission) Rena
 	return Rename{readers: d.Readers, writers: d.Writers, index: d.Index, now: d.Now, sync: d.Sync, moveNote: moving.Execute, admission: admission}
 }
 
-// RenameResult reports the note's current name and what happened to the file.
+// RenameResult reports the note's current name and what happened to the file. IndexOutdated is true when the
+// files are written and the index did not follow.
 type RenameResult struct {
-	Path  string
-	Title string
-	By    naming.Source
-	Moved *domain.MoveResult
+	Path          string
+	Title         string
+	By            naming.Source
+	Moved         *domain.MoveResult
+	IndexOutdated bool
 }
 
 // errFilenameNamesIt ends the edit without writing. A note its filename names
 // has nothing in it to bring into line, and is moved and not edited.
 var errFilenameNamesIt = errors.New("the filename determines the title")
 
+// Execute renames the note. A rename that is written and not indexed is done: the result says so in IndexOutdated.
 func (u Rename) Execute(ctx context.Context, v domain.Vault, path, title string) (RenameResult, error) {
+	renamed, err := u.renameUnder(ctx, v, path, title)
+	if isIndexOutdated(err) {
+		renamed.IndexOutdated = true
+		return renamed, nil
+	}
+	return renamed, err
+}
+
+func (u Rename) renameUnder(ctx context.Context, v domain.Vault, path, title string) (RenameResult, error) {
 	return writeUnder(ctx, v, u.admission, func() (RenameResult, error) { return u.rename(ctx, v, path, title) })
 }
 

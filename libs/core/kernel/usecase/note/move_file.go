@@ -20,16 +20,15 @@ type MoveFile struct {
 	notes     Move
 	queries   MovedFiles
 	admission vaultport.WriteAdmission
-	follow    IndexFollow
 }
 
 // NewMoveFile is what files anything the vault holds somewhere else: the Move
 // every note that traveled settles through, which also holds the vault the path
 // is moved within, the links that pointed at what traveled and where the index
 // files them, what the index holds about the files under the path, and the
-// admission and the index follow of a write.
-func NewMoveFile(notes Move, queries SourcesUnder, admission vaultport.WriteAdmission, follow IndexFollow) MoveFile {
-	return MoveFile{notes: notes, queries: movedFiles{sources: queries, absent: nil}, admission: admission, follow: follow}
+// admission of a write.
+func NewMoveFile(notes Move, queries SourcesUnder, admission vaultport.WriteAdmission) MoveFile {
+	return MoveFile{notes: notes, queries: movedFiles{sources: queries, absent: nil}, admission: admission}
 }
 
 // Execute moves the file or folder from from to to, repairs what pointed at the
@@ -48,7 +47,7 @@ func (u MoveFile) Execute(ctx context.Context, v domain.Vault, from, to string) 
 	}
 	defer release()
 	moved, err := u.move(ctx, v, from, to)
-	if isIndexOutdated(u.follow, err) {
+	if isIndexOutdated(err) {
 		return moved, true, nil
 	}
 	return moved, false, err
@@ -67,7 +66,7 @@ func (u MoveFile) moveAlias(ctx context.Context, v domain.Vault, from, to, hash 
 	if !moved {
 		return 0, err
 	}
-	if isIndexOutdated(u.follow, err) {
+	if isIndexOutdated(err) {
 		err = nil
 	}
 	return 1, err

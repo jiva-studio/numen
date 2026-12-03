@@ -35,11 +35,9 @@ type connectionEditor struct {
 	links     noteport.LinkQueries
 	names     edit.NameQueries
 	admission vaultport.WriteAdmission
-	follow    IndexFollow
 }
 
-// ConnectionDeps are what the use cases that write connections work over. Where Follow
-// is nil the index is taken to follow every write. Where Names is nil, a link names a note by its basename.
+// ConnectionDeps are what the use cases that write connections work over. Where Names is nil, a link names a note by its basename.
 type ConnectionDeps struct {
 	Readers   vaultport.VaultReaders
 	Writers   NoteWriter
@@ -48,22 +46,23 @@ type ConnectionDeps struct {
 	Links     noteport.LinkQueries
 	Names     edit.NameQueries
 	Admission vaultport.WriteAdmission
-	Follow    IndexFollow
 }
 
 func newConnectionEditor(d ConnectionDeps) connectionEditor {
 	return connectionEditor{
 		readers: d.Readers, writers: d.Writers, index: d.Index, now: d.Now, links: d.Links, names: d.Names,
-		admission: d.Admission, follow: d.Follow,
+		admission: d.Admission,
 	}
 }
 
-func (e connectionEditor) run(ctx context.Context, v domain.Vault, write func(ctx context.Context) error) error {
+// run writes under the admission of the vault and reports whether the index did not follow: that write is done,
+// so it is not an error.
+func (e connectionEditor) run(ctx context.Context, v domain.Vault, write func(ctx context.Context) error) (bool, error) {
 	_, err := writeUnder(ctx, v, e.admission, func() (struct{}, error) { return struct{}{}, write(ctx) })
-	if e.follow != nil && e.follow.IsIndexOutdated(err) {
-		return nil
+	if isIndexOutdated(err) {
+		return true, nil
 	}
-	return err
+	return false, err
 }
 
 func (e connectionEditor) getAddresses(
@@ -254,7 +253,8 @@ func NewSaveConnection(d ConnectionDeps) SaveConnection {
 
 // Execute replaces the records of both notes. A side that is nil is removed from
 // its note. A connection with no side is refused: DeleteConnection removes one.
-func (u SaveConnection) Execute(ctx context.Context, v domain.Vault, c domain.Connection) error {
+// The result is true when the write reached the vault and the index did not follow.
+func (u SaveConnection) Execute(ctx context.Context, v domain.Vault, c domain.Connection) (bool, error) {
 	return u.editor.run(ctx, v, func(ctx context.Context) error {
 		if c.IsEmpty() {
 			return fmt.Errorf("%w: a connection with no record is removed, not saved", domain.ErrInvalidConnection)
@@ -283,7 +283,8 @@ func NewDeleteConnection(d ConnectionDeps) DeleteConnection {
 
 // Execute removes the records of the type from both notes. The empty type names the
 // records that carry none.
-func (u DeleteConnection) Execute(ctx context.Context, v domain.Vault, a, b, kind string) error {
+// The result is true when the write reached the vault and the index did not follow.
+func (u DeleteConnection) Execute(ctx context.Context, v domain.Vault, a, b, kind string) (bool, error) {
 	return u.editor.run(ctx, v, func(ctx context.Context) error {
 		c := domain.Connection{A: a, B: b}
 		if err := c.Validate(); err != nil {
@@ -309,7 +310,8 @@ func NewDeleteConnectionSide(d ConnectionDeps) DeleteConnectionSide {
 }
 
 // Execute removes the records of the type that `from` writes about `to`.
-func (u DeleteConnectionSide) Execute(ctx context.Context, v domain.Vault, from, to, kind string) error {
+// The result is true when the write reached the vault and the index did not follow.
+func (u DeleteConnectionSide) Execute(ctx context.Context, v domain.Vault, from, to, kind string) (bool, error) {
 	return u.editor.run(ctx, v, func(ctx context.Context) error {
 		if err := (domain.Connection{A: from, B: to}).Validate(); err != nil {
 			return err
@@ -335,7 +337,8 @@ func NewJoin(d ConnectionDeps) Join {
 
 // Execute makes `from` write `side` about `to`. The record of `to` about `from` is
 // kept, and must be the inverse of the new one.
-func (u Join) Execute(ctx context.Context, v domain.Vault, from, to string, side domain.Side) error {
+// The result is true when the write reached the vault and the index did not follow.
+func (u Join) Execute(ctx context.Context, v domain.Vault, from, to string, side domain.Side) (bool, error) {
 	return u.editor.run(ctx, v, func(ctx context.Context) error {
 		c := domain.Connection{A: from, B: to, AB: &side}
 		if err := c.Validate(); err != nil {

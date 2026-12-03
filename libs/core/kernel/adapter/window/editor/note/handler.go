@@ -82,21 +82,21 @@ func NewOutline(
 
 // Links writes the links of notes and answers where links land and which notes link to a note.
 type Links struct {
-	vault           Vault
-	resolveLinks    *query.ResolveLinks
-	createRelated   *note.CreateInRelation
-	getBacklinks    *query.ListBacklinks
-	isIndexOutdated func(error) bool
+	vault         Vault
+	resolveLinks  *query.ResolveLinks
+	createRelated *note.CreateInRelation
+	getBacklinks  *query.ListBacklinks
+	reportIndex   func(isOutdated bool, err error)
 }
 
 // NewLinks is the part of NoteService that works the links of notes.
 func NewLinks(
 	window Vault,
 	resolve *query.ResolveLinks, create *note.CreateInRelation, backlinks *query.ListBacklinks,
-	isIndexOutdated func(error) bool,
+	reportIndex func(isOutdated bool, err error),
 ) *Links {
 	return &Links{
-		vault: window, resolveLinks: resolve, createRelated: create, getBacklinks: backlinks, isIndexOutdated: isIndexOutdated,
+		vault: window, resolveLinks: resolve, createRelated: create, getBacklinks: backlinks, reportIndex: reportIndex,
 	}
 }
 
@@ -108,16 +108,17 @@ type Connections struct {
 	deleteConnectionSide *note.DeleteConnectionSide
 	deleteConnection     *note.DeleteConnection
 	join                 *note.Join
+	reportIndex          func(isOutdated bool, err error)
 }
 
 // NewConnections is the part of NoteService that works the connections between notes.
 func NewConnections(
 	window Vault,
 	get *query.GetConnection, save *note.SaveConnection, deleteConnectionSide *note.DeleteConnectionSide,
-	remove *note.DeleteConnection, join *note.Join,
+	remove *note.DeleteConnection, join *note.Join, reportIndex func(isOutdated bool, err error),
 ) *Connections {
 	return &Connections{
 		vault: window, getConnection: get, saveConnection: save, deleteConnectionSide: deleteConnectionSide,
-		deleteConnection: remove, join: join,
+		deleteConnection: remove, join: join, reportIndex: reportIndex,
 	}
 }

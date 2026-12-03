@@ -20,19 +20,19 @@ import (
 
 // Texts reads and writes whole text files of the vault, notes or not.
 type Texts struct {
-	vault           Vault
-	read            *file.ReadText
-	write           *file.WriteFile
-	isIndexOutdated func(error) bool
-	wake            indexing.WriteWake
+	vault       Vault
+	read        *file.ReadText
+	write       *file.WriteFile
+	reportIndex func(isOutdated bool, err error)
+	wake        indexing.WriteWake
 }
 
-// NewTexts is the part of FileService that reads and writes whole text files. isIndexOutdated tells a
-// write the index did not follow; wake is notified of every write that reached the vault, and may be nil.
+// NewTexts is the part of FileService that reads and writes whole text files. reportIndex shows what a write did
+// to the index; wake is notified of every write that reached the vault, and may be nil.
 func NewTexts(
-	window Vault, read *file.ReadText, write *file.WriteFile, isIndexOutdated func(error) bool, wake indexing.WriteWake,
+	window Vault, read *file.ReadText, write *file.WriteFile, reportIndex func(isOutdated bool, err error), wake indexing.WriteWake,
 ) *Texts {
-	return &Texts{vault: window, read: read, write: write, isIndexOutdated: isIndexOutdated, wake: wake}
+	return &Texts{vault: window, read: read, write: write, reportIndex: reportIndex, wake: wake}
 }
 
 // ReadTextFile reads the file at the path as text, with its stat.
@@ -67,15 +67,15 @@ func (h *Texts) WriteTextFile(
 	written, err := h.write.Execute(
 		ctx, showing, r.Msg.GetPath(), []byte(r.Msg.GetText()), convertFileStatFromWire(r.Msg.GetBaseline()),
 	)
+	h.reportIndex(written.IndexOutdated, err)
 	if errors.Is(err, windowdomain.ErrClosing) {
 		return nil, connect.NewError(connect.CodeUnavailable, errClosing)
 	}
-	isIndexOutdated := h.isIndexOutdated(err)
 	h.wake.ReportWrites(showing.ID, err)
 	// A write the index did not follow is on disk, so its stat is what the next write compares.
-	if err == nil || isIndexOutdated {
+	if err == nil {
 		return connect.NewResponse(&v1.WriteTextFileResponse{
-			FileStat: convertFileStatToWire(written), IsIndexOutdated: isIndexOutdated,
+			FileStat: convertFileStatToWire(written.FileStat), IsIndexOutdated: written.IndexOutdated,
 		}), nil
 	}
 	reason, ok := getTextErrorCode(err)
