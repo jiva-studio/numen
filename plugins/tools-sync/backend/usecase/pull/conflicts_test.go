@@ -21,13 +21,13 @@ func getListCopy() string { return synctest.GetConflictCopy("Shopping list", 1) 
 
 // countingResolver counts the calls to the resolver it wraps.
 type countingResolver struct {
-	inner ports.ConflictResolver
+	inner pull.Resolver
 	calls int
 }
 
 func (c *countingResolver) Execute(ctx context.Context, in ports.ConflictInput) (ports.ConflictOutcome, error) {
 	c.calls++
-	return c.inner.Resolve(ctx, in)
+	return c.inner.Execute(ctx, in)
 }
 
 // failingResolver is a resolver that cannot settle a conflict.
