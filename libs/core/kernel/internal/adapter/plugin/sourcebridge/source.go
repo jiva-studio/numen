@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"sync"
-	"sync/atomic"
 
 	"connectrpc.com/connect"
 
@@ -46,7 +45,8 @@ type Source struct {
 	changeMu   sync.Mutex
 	announced  searchsource.Description
 	listeners  []func()
-	reads      atomic.Pointer[readReports]
+	readsMu    sync.Mutex
+	reads      readReports
 	stopWatch  func()
 }
 
@@ -79,7 +79,7 @@ func OpenWatching(
 	if err != nil {
 		return nil, err
 	}
-	b.updateReads(func(reads *readReports) { reads.handle = handleReadError })
+	b.setReadErrorHandler(handleReadError)
 	b.stopWatch = plugins.WatchPluginConfig(b.service.PluginID, b.announceDescriptionChange)
 	b.reportReadError(readErr)
 	return b, nil
@@ -266,27 +266,23 @@ func (b *Source) WatchDescription(fn func()) {
 // failed read the description and the listeners stay as they were, and the next read that succeeds
 // announces the change.
 func (b *Source) SetDescriptionReadErrorHandler(fn func(error)) {
-	b.updateReads(func(reads *readReports) { reads.handle = fn })
+	b.setReadErrorHandler(fn)
 }
 
+func (b *Source) setReadErrorHandler(fn func(error)) {
+	b.readsMu.Lock()
+	defer b.readsMu.Unlock()
+	b.reads.handle = fn
+}
+
+// reportReadError records the outcome of a read and passes it to the handler. The handler runs under the lock that
+// WatchReadError holds for its replay, so the handler sees the outcomes in the order the reads ended.
 func (b *Source) reportReadError(err error) {
-	next := b.updateReads(func(reads *readReports) { reads.last = readOutcome{err: err, isRead: true} })
-	if next.handle != nil {
-		next.handle(err)
-	}
-}
-
-func (b *Source) updateReads(change func(*readReports)) readReports {
-	for {
-		current := b.reads.Load()
-		var next readReports
-		if current != nil {
-			next = *current
-		}
-		change(&next)
-		if b.reads.CompareAndSwap(current, &next) {
-			return next
-		}
+	b.readsMu.Lock()
+	defer b.readsMu.Unlock()
+	b.reads.last = readOutcome{err: err, isRead: true}
+	if b.reads.handle != nil {
+		b.reads.handle(err)
 	}
 }
 
@@ -296,9 +292,11 @@ func (b *Source) PluginID() string { return b.service.PluginID }
 // WatchReadError registers fn as SetDescriptionReadErrorHandler does, and passes it the outcome of the last read
 // at once, so that no outcome is lost between the open of the source and the registration.
 func (b *Source) WatchReadError(fn func(error)) {
-	last := b.updateReads(func(reads *readReports) { reads.handle = fn }).last
-	if last.isRead {
-		fn(last.err)
+	b.readsMu.Lock()
+	defer b.readsMu.Unlock()
+	b.reads.handle = fn
+	if b.reads.last.isRead {
+		fn(b.reads.last.err)
 	}
 }
 
