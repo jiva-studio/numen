@@ -505,17 +505,24 @@ function isPropsSource(node, names) {
 
 /** The names that hold the props or a value read from them (`props`, destructured props, aliases), found in source order. */
 function collectPropNames(source) {
+  return collectPropBindings(source).names;
+}
+
+/** The names that hold the props, as a set of names and as the identifiers that declare them. */
+function collectPropBindings(source) {
   const names = new Set();
-  const collect = (name) => {
-    if (ts.isIdentifier(name)) names.add(name.text);
-    else name.elements.forEach((one) => ts.isBindingElement(one) && collect(one.name));
-  };
+  const nodes = new Set();
   const visit = (node) => {
-    if (ts.isVariableDeclaration(node) && node.initializer && isPropsSource(node.initializer, names)) collect(node.name);
+    if (ts.isVariableDeclaration(node) && node.initializer && isPropsSource(node.initializer, names)) {
+      listBoundIdentifiers(node.name).forEach((one) => {
+        names.add(one.text);
+        nodes.add(one);
+      });
+    }
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return names;
+  return { names, nodes };
 }
 
 /**
@@ -579,23 +586,53 @@ function getValueRoot(node) {
     } else if (ts.isCallExpression(cur) && ts.isPropertyAccessExpression(cur.expression)) {
       cur = cur.expression.expression;
     } else {
-      return ts.isIdentifier(cur) ? cur.text : undefined;
+      return ts.isIdentifier(cur) ? cur : undefined;
     }
   }
 }
 
-/** The names a parameter or a variable binds, from an identifier or a destructuring pattern. */
-function listBoundNames(name) {
-  if (ts.isIdentifier(name)) return [name.text];
-  return name.elements.flatMap((one) => (ts.isBindingElement(one) ? listBoundNames(one.name) : []));
+/** The identifiers a parameter or a variable binds, from an identifier or a destructuring pattern. */
+function listBoundIdentifiers(name) {
+  if (ts.isIdentifier(name)) return [name];
+  return name.elements.flatMap((one) => (ts.isBindingElement(one) ? listBoundIdentifiers(one.name) : []));
 }
 
-/** The functions of a script by the name they are declared or assigned under. */
+/** The identifiers that a scope node declares by name: its parameters, variables, functions and classes. */
+function listScopeDeclarations(scope) {
+  const declared = [];
+  const declareList = (list) => {
+    if (list && ts.isVariableDeclarationList(list)) list.declarations.forEach((one) => declared.push(...listBoundIdentifiers(one.name)));
+  };
+  if (ts.isSourceFile(scope) || ts.isBlock(scope) || ts.isModuleBlock(scope) || ts.isCaseClause(scope) || ts.isDefaultClause(scope)) {
+    for (const statement of scope.statements) {
+      if (ts.isVariableStatement(statement)) declareList(statement.declarationList);
+      else if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) declared.push(statement.name);
+    }
+  } else if (ts.isFunctionLike(scope)) {
+    scope.parameters.forEach((one) => declared.push(...listBoundIdentifiers(one.name)));
+  } else if (ts.isForStatement(scope) || ts.isForInStatement(scope) || ts.isForOfStatement(scope)) {
+    declareList(scope.initializer);
+  } else if (ts.isCatchClause(scope) && scope.variableDeclaration) {
+    declared.push(...listBoundIdentifiers(scope.variableDeclaration.name));
+  }
+  return declared;
+}
+
+/** The identifier that declares the name a use refers to, through the scopes that enclose the use, if the script declares it. */
+function findBinding(use) {
+  for (let scope = use.parent; scope; scope = scope.parent) {
+    const binding = listScopeDeclarations(scope).find((one) => one.text === use.text);
+    if (binding) return binding;
+  }
+  return undefined;
+}
+
+/** The functions of a script by the identifier that declares them or the variable they are assigned to. */
 function mapLocalFunctions(source) {
   const functions = new Map();
   const visit = (node) => {
-    if (ts.isFunctionDeclaration(node) && node.name) functions.set(node.name.text, node);
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && isFunctionNode(node.initializer)) functions.set(node.name.text, node.initializer);
+    if (ts.isFunctionDeclaration(node) && node.name) functions.set(node.name, node);
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && isFunctionNode(node.initializer)) functions.set(node.name, node.initializer);
     ts.forEachChild(node, visit);
   };
   visit(source);
@@ -603,21 +640,23 @@ function mapLocalFunctions(source) {
 }
 
 /**
- * The names that hold a prop or a value derived from one: the prop names, the variables assigned from them, the
- * parameters of a callback given to a method of such a value, and the parameters of a function of the script that is
- * called with such a value. A function imported from elsewhere is not followed.
+ * Whether a value holds a prop or a value derived from one. The names are tracked as the declarations that bind them,
+ * so a name counts only in the scope that binds it to a prop: the prop declarations, the variables assigned from them,
+ * the parameters of a callback given to a method of such a value, and the parameters of a function of the script that
+ * is called with such a value. A function imported from elsewhere is not followed.
  */
 function collectDerivedNames(source) {
-  const names = collectPropNames(source);
+  const derived = new Set(collectPropBindings(source).nodes);
   const functions = mapLocalFunctions(source);
   const add = (name) => {
-    const before = names.size;
-    listBoundNames(name).forEach((one) => names.add(one));
-    return names.size !== before;
+    const before = derived.size;
+    listBoundIdentifiers(name).forEach((one) => derived.add(one));
+    return derived.size !== before;
   };
   const isDerived = (node) => {
     const root = getValueRoot(node);
-    return root !== undefined && names.has(root);
+    const binding = root && findBinding(root);
+    return binding !== undefined && derived.has(binding);
   };
   let changed = true;
   while (changed) {
@@ -630,7 +669,8 @@ function collectDerivedNames(source) {
             if (isFunctionNode(arg)) arg.parameters.forEach((one) => (changed = add(one.name) || changed));
           }
         }
-        const callee = ts.isIdentifier(node.expression) ? functions.get(node.expression.text) : undefined;
+        const binding = ts.isIdentifier(node.expression) ? findBinding(node.expression) : undefined;
+        const callee = binding && functions.get(binding);
         if (callee) {
           node.arguments.forEach((arg, at) => {
             const param = callee.parameters[at];
@@ -642,7 +682,7 @@ function collectDerivedNames(source) {
     };
     visit(source);
   }
-  return names;
+  return isDerived;
 }
 
 const unwrapExpression = (node) => (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) ? unwrapExpression(node.expression) : node);
@@ -672,11 +712,7 @@ export function findStringRulesInUiComponents(files) {
   for (const { file, text } of shipped) {
     const source = ts.createSourceFile(file, readScriptWithLines(file, text), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
     const add = (node, symbol) => findings.push({ file, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, symbol });
-    const derived = collectDerivedNames(source);
-    const isDerived = (node) => {
-      const root = getValueRoot(node);
-      return root !== undefined && derived.has(root);
-    };
+    const isDerived = collectDerivedNames(source);
     const visit = (node) => {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
         const method = node.expression.name.text;
