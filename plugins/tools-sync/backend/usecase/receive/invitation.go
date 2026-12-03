@@ -68,13 +68,14 @@ func (b base) findReceivedLink(ctx context.Context, shareID []byte) (domain.Vaul
 }
 
 func (b base) follow(ctx context.Context, o openedInvitation) (followedLog, error) {
-	entries, chain, err := b.deps.Shares.GetLog(ctx, o.invitation.ShareRootID, 0)
+	page, err := b.deps.Shares.GetLog(ctx, o.invitation.ShareRootID, 0)
 	if errors.Is(err, domainshare.ErrNoShare) {
 		return followedLog{}, domainshare.ErrUnknownShare
 	}
 	if err != nil {
 		return followedLog{}, err
 	}
+	chain := page.OwnerChain
 	if err := refuseShorterChain(o.invitation.OwnerChain, chain); err != nil {
 		return followedLog{}, err
 	}
@@ -82,11 +83,14 @@ func (b base) follow(ctx context.Context, o openedInvitation) (followedLog, erro
 	if err != nil {
 		return followedLog{}, err
 	}
-	rules := domainshare.Rules{ShareRootID: o.invitation.ShareRootID, Reader: o.reader.Root().Sign, Authors: authors, Open: b.deps.Box.OpenBox, Format: b.deps.ShareFormat}
+	rules := domainshare.Rules{
+		ShareRootID: o.invitation.ShareRootID, Reader: o.reader.Root().Sign, Authors: authors, Open: b.deps.Box.OpenBox, Format: b.deps.ShareFormat,
+		LogID: trust.GetShareLogID(o.invitation.ShareRootID),
+	}
 	follower := domainshare.NewFollower(rules, domainshare.Position{
-		VaultID: nil, Version: 0, HeadID: [32]byte{}, Epoch: 0, Keys: nil, Name: "", IsActive: false, IsEnded: false,
+		VaultID: nil, Version: 0, HeadID: [32]byte{}, Epoch: 0, Commitment: nil, Keys: nil, Name: "", IsActive: false, IsEnded: false,
 	})
-	if err := follower.Follow(ctx, entries); err != nil {
+	if err := follower.Follow(ctx, page.Entries, page.Seal); err != nil {
 		return followedLog{}, err
 	}
 	position := follower.GetPosition()
@@ -274,7 +278,7 @@ func (u *AcceptInvitation) buildReceivedRecord(ctx context.Context, o openedInvi
 	return vaultlink.ShareRecord{
 		ShareRootID: hex.EncodeToString(o.invitation.ShareRootID), OwnerRoot: o.ownerChain.Root().Sign, OwnerChain: read.ownerChain,
 		SealedKeys: sealed, ServerVersion: read.position.Version, HeadID: read.position.HeadID[:], VaultID: read.position.VaultID,
-		Epoch: read.position.Epoch, Name: read.position.Name, IsEnded: false, Seen: seen,
+		Epoch: read.position.Epoch, KeyCommitment: read.position.Commitment, Name: read.position.Name, IsEnded: false, Seen: seen,
 	}, nil
 }
 

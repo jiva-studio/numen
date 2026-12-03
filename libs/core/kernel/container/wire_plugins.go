@@ -2,6 +2,7 @@ package container
 
 import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
@@ -99,7 +100,7 @@ type pluginViews struct {
 type PluginExecution struct {
 	Runtime   pluginRuntime
 	Watch     PluginWatch
-	Health    *pluginhealth.Items
+	Health    *plugindomain.HealthList
 	Processes pluginprocess.Processes
 }
 
@@ -206,7 +207,7 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 		Dependencies: hostendpoint.DependencyUseCases{
 			Model: plugindependency.NewFetch(getDependencyProvisioner(processes.Services)), Declared: plugindependency.NewFetchDeclaredModel(management.Registry, getDependencyProvisioner(processes.Services))},
 		Activation: management.Activation,
-		Processes:  hostendpoint.ProcessUseCases{Release: management.Teardown, Providers: processes.RunningProcesses},
+		Processes:  hostendpoint.ProcessUseCases{Release: management.Teardown, Details: processes.RunningProcesses},
 		Files:      management.ContentTypes,
 		Lent:       services, CallCancels: searchcancel.NewSearches(processes.Clock),
 		GetTools: func() hostendpoint.PluginTools { return tools },

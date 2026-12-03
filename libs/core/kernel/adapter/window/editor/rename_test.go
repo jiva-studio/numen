@@ -618,7 +618,7 @@ func TestAMoveThatCameApartAfterTheFileLandedReturnsWhereItWent(t *testing.T) {
 		Sources: stuck{f.index.Sources()}, Now: testsupport.NewClock(),
 	})
 
-	moveFile := note.NewMoveFile(moved, f.index.Sources(), editor.PagesOf(f.installation).Writes.AdmitWrite, editor.PagesOf(f.installation).Writes)
+	moveFile := note.NewMoveFile(moved, f.index.Sources(), editor.PagesOf(f.installation).Writes.AdmitWrite)
 	mountFileEdit(t, f.mux, f.installation, numenv1connect.FileServiceMoveFileProcedure, &moveFile, nil)
 
 	answer, err := f.client.MoveFile(t.Context(), connect.NewRequest(&v1.MoveFileRequest{

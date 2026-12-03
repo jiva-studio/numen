@@ -31,7 +31,7 @@ func RegisterDebugFlags(fs *flag.FlagSet, opts *Options) {
 
 func (d *DebugOptions) apply(refreshDependencies func(), res *container.Resources) error {
 	if d.isServingHTTP() && !platform.ApplyDebugIdentityFiles(d.HTTPAddr, res) {
-		res.Stores.Keys = debugserve.NewKeyStore()
+		container.SetKeys(res, debugserve.NewKeyStore())
 		res.Stores.Chains = debugserve.NewChainStore()
 	}
 	if !d.IsMockML {

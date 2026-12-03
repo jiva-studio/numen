@@ -24,7 +24,7 @@ type Config struct {
 	Address        string
 	HTTP           *http.Client
 	Token          func() string
-	Refresh        func(ctx context.Context) error
+	Refresh        func(ctx context.Context, failed string) error
 	Stream         *http.Client
 	Storage        *http.Client
 	StorageTimeout time.Duration
@@ -41,7 +41,8 @@ type Cloud struct {
 	storage      *http.Client
 	clock        ports.Clock
 	jitter       ports.Jitter
-	refresh      func(ctx context.Context) error
+	token        func() string
+	refresh      func(ctx context.Context, failed string) error
 	catalog      *syncclient.CatalogClient
 	revisions    *syncclient.RevisionClient
 	blobs        *syncclient.BlobClient
@@ -67,6 +68,7 @@ func New(cfg Config) *Cloud {
 		storage:      cmp.Or(storage, cfg.HTTP),
 		clock:        cfg.Clock,
 		jitter:       cfg.Jitter,
+		token:        cfg.Token,
 		refresh:      cfg.Refresh,
 		catalog:      syncclient.NewCatalogClient(cfg.Address, cfg.HTTP, cfg.Token),
 		revisions:    syncclient.NewRevisionClient(cfg.Address, cfg.HTTP, cfg.Token),
@@ -80,11 +82,12 @@ func New(cfg Config) *Cloud {
 }
 
 func call[T any](ctx context.Context, c *Cloud, do func() (T, error)) (T, error) {
+	used := c.token()
 	result, err := do()
 	if !errors.Is(err, syncprotocol.ErrUnauthenticated) {
 		return result, classifyError(err)
 	}
-	if refreshErr := c.refresh(ctx); refreshErr != nil {
+	if refreshErr := c.refresh(ctx, used); refreshErr != nil {
 		var none T
 		return none, classifyError(refreshErr)
 	}
@@ -208,17 +211,19 @@ func (c *Cloud) GetRestoreEpoch(ctx context.Context) (*syncv1.RestoreEpoch, []by
 
 // SendAccountChain signs in again, which sends the chain of this device, so a server that lost devices of the chain
 // takes the longer one.
-func (c *Cloud) SendAccountChain(ctx context.Context) error { return c.refresh(ctx) }
+func (c *Cloud) SendAccountChain(ctx context.Context) error { return c.refresh(ctx, c.token()) }
 
 // AppendChain presents a longer chain of the account and returns the chain the server stores after the call.
 func (c *Cloud) AppendChain(ctx context.Context, chain []byte) ([]byte, error) {
 	return call(ctx, c, func() ([]byte, error) { return c.account.AppendChain(ctx, chain) })
 }
 
-// AppendShareLogEntry adds an entry to the member log of a share. A refused entry is returned uncommitted, with the
-// entry at the head of the log.
-func (c *Cloud) AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogEntry) (*syncv1.AppendShareLogEntryResponse, error) {
-	return call(ctx, c, func() (*syncv1.AppendShareLogEntryResponse, error) { return c.shares.AppendShareLogEntry(ctx, entry) })
+// AppendShareLogEntry adds an entry to the member log of a share, with the seals beside it. A refused entry is
+// returned uncommitted, with the entry at the head of the log.
+func (c *Cloud) AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogEntry, seals []*syncv1.ShareSeal) (*syncv1.AppendShareLogEntryResponse, error) {
+	return call(ctx, c, func() (*syncv1.AppendShareLogEntryResponse, error) {
+		return c.shares.AppendShareLogEntry(ctx, entry, seals)
+	})
 }
 
 // ListShares returns the share roots of the account.
@@ -226,15 +231,11 @@ func (c *Cloud) ListShares(ctx context.Context) ([]*syncv1.ShareSummary, error) 
 	return call(ctx, c, func() ([]*syncv1.ShareSummary, error) { return c.shares.ListShares(ctx) })
 }
 
-// GetShareLog returns the entries of the share log after the version and the chain of the owner.
-func (c *Cloud) GetShareLog(ctx context.Context, shareRootID []byte, sinceVersion uint64) ([]*syncv1.ShareLogEntry, []byte, error) {
-	var chain []byte
-	entries, err := call(ctx, c, func() ([]*syncv1.ShareLogEntry, error) {
-		read, readChain, err := c.shares.GetShareLog(ctx, shareRootID, sinceVersion)
-		chain = readChain
-		return read, err
+// GetShareLog returns the entries of the share log after the version, the chain of the owner and the seal of the caller.
+func (c *Cloud) GetShareLog(ctx context.Context, shareRootID []byte, sinceVersion uint64) (*syncv1.GetShareLogResponse, error) {
+	return call(ctx, c, func() (*syncv1.GetShareLogResponse, error) {
+		return c.shares.GetShareLog(ctx, shareRootID, sinceVersion)
 	})
-	return entries, chain, err
 }
 
 // GetShareChanges returns a page of the changes of a share after the sequence number.

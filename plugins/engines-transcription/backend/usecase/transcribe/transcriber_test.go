@@ -506,53 +506,53 @@ func TestStoreEdgeCasesAndErrorPropagation(t *testing.T) {
 		t.Fatalf("expected (false, errDisk), got (%v, %v)", ok, err)
 	}
 
-	// readReachedPosition when reached does not exist returns (0, Delete error).
-	ms, err := (transcripts{store: s.store}).readReachedPosition(ctx, "none")
+	// readProgress when the state does not exist returns (0, Delete error).
+	ms, err := (transcripts{store: s.store}).readProgress(ctx, "none")
 	if ms != 0 || err != nil {
 		t.Fatalf("expected (0, nil), got (%d, %v)", ms, err)
 	}
 	fsDel := &faultyStore{Folder: s.store, deleteErr: errDisk}
-	if _, err := (transcripts{store: fsDel}).readReachedPosition(ctx, "none"); !errors.Is(err, errDisk) {
+	if _, err := (transcripts{store: fsDel}).readProgress(ctx, "none"); !errors.Is(err, errDisk) {
 		t.Fatalf("expected errDisk from Delete, got %v", err)
 	}
 
-	// readReachedPosition when Read(reached) fails with non-ErrNotExist.
-	if ms, err := (transcripts{store: fs}).readReachedPosition(ctx, "k"); ms != 0 || !errors.Is(err, errDisk) {
-		t.Fatalf("expected (0, errDisk) on Read(reached), got (%d, %v)", ms, err)
+	// readProgress when Read(state) fails with non-ErrNotExist.
+	if ms, err := (transcripts{store: fs}).readProgress(ctx, "k"); ms != 0 || !errors.Is(err, errDisk) {
+		t.Fatalf("expected (0, errDisk) on Read(state), got (%d, %v)", ms, err)
 	}
 
-	// readReachedPosition when reached contains invalid JSON deletes both partial and reached.
-	if err := s.store.Write(ctx, getReachedName("corrupt"), []byte("{bad")); err != nil {
+	// readProgress when the state holds invalid JSON deletes the partial and the state.
+	if err := s.store.Write(ctx, getStateName("corrupt"), []byte("{bad")); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.store.Write(ctx, getPartialName("corrupt"), []byte("partial")); err != nil {
 		t.Fatal(err)
 	}
-	ms, err = (transcripts{store: s.store}).readReachedPosition(ctx, "corrupt")
+	ms, err = (transcripts{store: s.store}).readProgress(ctx, "corrupt")
 	if ms != 0 || err != nil {
-		t.Fatalf("expected (0, nil) on corrupt reached JSON, got (%d, %v)", ms, err)
+		t.Fatalf("expected (0, nil) on corrupt state JSON, got (%d, %v)", ms, err)
 	}
 	if _, err := s.store.Read(ctx, getPartialName("corrupt")); !errors.Is(err, host.ErrNotExist) {
 		t.Fatalf("expected corrupt partial deleted, got %v", err)
 	}
-	if _, err := s.store.Read(ctx, getReachedName("corrupt")); !errors.Is(err, host.ErrNotExist) {
-		t.Fatalf("expected corrupt reached deleted, got %v", err)
+	if _, err := s.store.Read(ctx, getStateName("corrupt")); !errors.Is(err, host.ErrNotExist) {
+		t.Fatalf("expected corrupt state deleted, got %v", err)
 	}
 
-	// readReachedPosition when reached exists but partial is missing deletes reached.
-	if err := s.store.Write(ctx, getReachedName("nopart"), []byte(`{"ms":500,"size":10}`)); err != nil {
+	// readProgress when the state has progress but the partial is missing deletes the state.
+	if err := s.store.Write(ctx, getStateName("nopart"), []byte(`{"ms":500,"size":10}`)); err != nil {
 		t.Fatal(err)
 	}
-	ms, err = (transcripts{store: s.store}).readReachedPosition(ctx, "nopart")
+	ms, err = (transcripts{store: s.store}).readProgress(ctx, "nopart")
 	if ms != 0 || err != nil {
 		t.Fatalf("expected (0, nil) when partial missing, got (%d, %v)", ms, err)
 	}
-	if _, err := s.store.Read(ctx, getReachedName("nopart")); !errors.Is(err, host.ErrNotExist) {
-		t.Fatalf("expected orphaned reached deleted, got %v", err)
+	if _, err := s.store.Read(ctx, getStateName("nopart")); !errors.Is(err, host.ErrNotExist) {
+		t.Fatalf("expected orphaned state deleted, got %v", err)
 	}
 
-	// readReachedPosition when Read(partial) fails with non-ErrNotExist.
-	if err := s.store.Write(ctx, getReachedName("parterr"), []byte(`{"ms":500,"size":2}`)); err != nil {
+	// readProgress when Read(partial) fails with non-ErrNotExist.
+	if err := s.store.Write(ctx, getStateName("parterr"), []byte(`{"ms":500,"size":2}`)); err != nil {
 		t.Fatal(err)
 	}
 	fsPartRead := &faultyStore{Folder: s.store, readErr: func(name string) error {
@@ -561,16 +561,16 @@ func TestStoreEdgeCasesAndErrorPropagation(t *testing.T) {
 		}
 		return nil
 	}}
-	if ms, err := (transcripts{store: fsPartRead}).readReachedPosition(ctx, "parterr"); ms != 0 || !errors.Is(err, errDisk) {
+	if ms, err := (transcripts{store: fsPartRead}).readProgress(ctx, "parterr"); ms != 0 || !errors.Is(err, errDisk) {
 		t.Fatalf("expected (0, errDisk) reading partial, got (%d, %v)", ms, err)
 	}
 
-	// readReachedPosition when truncating oversized partial fails on Write.
+	// readProgress when truncating oversized partial fails on Write.
 	if err := s.store.Write(ctx, getPartialName("parterr"), []byte("12345")); err != nil {
 		t.Fatal(err)
 	}
 	fsPartWrite := &faultyStore{Folder: s.store, writeErr: func(string) error { return errDisk }}
-	if ms, err := (transcripts{store: fsPartWrite}).readReachedPosition(ctx, "parterr"); ms != 0 || !errors.Is(err, errDisk) {
+	if ms, err := (transcripts{store: fsPartWrite}).readProgress(ctx, "parterr"); ms != 0 || !errors.Is(err, errDisk) {
 		t.Fatalf("expected (0, errDisk) truncating partial, got (%d, %v)", ms, err)
 	}
 
@@ -719,7 +719,7 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 		t.Fatalf("expected finish renameErr, got %v", err)
 	}
 
-	// hearSegments errors: readReachedPosition error, GetSegments error, Transcribe error, appendBatch error, putVersion error, yieldTurn error.
+	// hearSegments errors: readProgress error, GetSegments error, Transcribe error, appendBatch error, putVersion error, yieldTurn error.
 	s2 := newScene(t)
 	s2.model.segmentErr = errBoom
 	if _, reached, err := recognizeBatch(ctx, s2.model, heardRecording{model: s2.model}, lecture, 500); !errors.Is(err, errBoom) || reached != 500 {
@@ -738,22 +738,22 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 	}
 	s2.model.transcribeErr = nil
 
-	fsReachedErr := &faultyStore{Folder: s2.store, readErr: func(name string) error {
-		if strings.HasSuffix(name, ".reached") {
+	fsStateErr := &faultyStore{Folder: s2.store, readErr: func(name string) error {
+		if strings.HasSuffix(name, ".state.json") {
 			return errBoom
 		}
 		return nil
 	}}
-	trReachedErr := NewTranscriber(
+	trStateErr := NewTranscriber(
 		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
-		foldersOf(fsReachedErr),
+		foldersOf(fsStateErr),
 		textsOf(s2.texts),
 		s2.queue,
 		func(context.Context) (ports.Recognizer, error) { return s2.model, nil },
 		noReport,
 	)
-	if err := transcribeNow(ctx, trReachedErr, s2.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected readReachedPosition error, got %v", err)
+	if err := transcribeNow(ctx, trStateErr, s2.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
+		t.Fatalf("expected readProgress error, got %v", err)
 	}
 
 	fsAppendErr := &faultyStore{Folder: hosttest.New("Tmp").Store(), appendErr: errBoom}

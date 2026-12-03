@@ -21,6 +21,7 @@ import type {
   PluginUi,
   PluginVault,
   PluginWork,
+  SearchHost,
 } from '@numen/plugin-sdk'
 import type { Failure } from '@numen/result'
 
@@ -32,6 +33,8 @@ export const WRITE = 'vault:write'
 const MANAGE = 'vault:manage'
 /** Consent to open external links; it does not restrict the requests a plugin makes itself, as plugins are trusted code. */
 const LINK_OPEN = 'link:open'
+/** Reading what the search index of the vault holds. */
+const INDEX_READ = 'index:read'
 /** Reading which plugins run; nothing of a vault. */
 const PLUGINS_READ = 'plugins:read'
 /** Reading the structured application logs of the installation. */
@@ -147,6 +150,7 @@ export interface GuardedParts {
   readonly ui: Omit<PluginUi, 'mountView'>
   readonly work: PluginWork
   readonly health: HealthHost
+  readonly search: SearchHost
 }
 
 const EDITOR_LIST = explain(
@@ -363,5 +367,8 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
   health: {
     report: requireNothing('the item is filed under the id of the plugin'),
     clear: requireNothing('it clears an item of the plugin itself'),
+  },
+  search: {
+    getIndexStats: requirePermissionsResult(INDEX_READ),
   },
 }

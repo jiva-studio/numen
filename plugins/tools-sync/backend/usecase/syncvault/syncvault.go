@@ -57,6 +57,7 @@ type Deps struct {
 	ShareFormat         share.LogFormat
 	ShareRevisionFormat note.ShareRevisionFormat
 	ShareStates         ports.ShareStates
+	OwnedShares         ports.OwnedShares
 	Box                 ports.Box
 	Vaults              ports.VaultList
 	Folders             ports.Folders
@@ -72,7 +73,7 @@ type RestoreDeps struct {
 	Address       string
 	Epochs        ports.Epochs
 	Catalog       ports.CatalogReplay
-	CatalogFormat vaultlink.JournalFormat
+	CatalogFormat vaultlink.CatalogFormat
 	BlobLocations ports.BlobLocations
 	Mirror        ports.Mirror
 }

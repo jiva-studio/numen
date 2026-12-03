@@ -6,10 +6,9 @@
 package container
 
 import (
-	"time"
+	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
 
@@ -27,6 +26,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -77,7 +77,7 @@ type Resources struct {
 	KeyFile       keyfileusecase.File
 	Stores        identity.Stores
 	ErrorHandler  window.ErrorHandler
-	Now           identity.Clock
+	Now           TimeSource
 	Chunks        *note.ChunkTokens
 	TextReaders   textport.Readers
 
@@ -96,9 +96,15 @@ type sharedVault struct {
 	watches *vaultwatch.Hub
 }
 
-// SetKeys sets the key store of res. The identity record is read from store once and kept until it is
-// written through Resources.Stores.Keys.
-func SetKeys(res *Resources, store pluginport.KeyStore) { res.Stores.Keys = identity.CacheKeys(store) }
+// SetKeys sets the key store of res and tells the listeners of the identity, so that what depends on its presence
+// follows the new store. The identity record is read from store once and kept until it is written through
+// Resources.Stores.Keys.
+func SetKeys(res *Resources, store pluginport.KeyStore) {
+	res.Stores.Keys = identity.CacheKeys(store)
+	if res.progress != nil {
+		res.progress.NotifyChange()
+	}
+}
 
 func NewResources() *Resources {
 	return &Resources{
@@ -165,7 +171,7 @@ func getRunningExecution(exec *PluginExecution, safeMode bool) *PluginExecution 
 }
 
 // GetClock returns the clock every use case assembled here is handed.
-func GetClock(res *Resources) identity.Clock {
+func GetClock(res *Resources) TimeSource {
 	if res.Now != nil {
 		return res.Now
 	}
@@ -204,9 +210,9 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 	base := openVaultAccess(c.Paths, GetClock(res), res.vault.locks, res.vault.watches, texts)
 	base.Readers, base.AbsentFiles = vaultabsent.Wrap(base.Readers, res.absentFiles), res.absentFiles
 	plan := vaultIndexPlan{
-		ChunkPolicy: noteChunkPolicy{Chunks: res.Chunks, Profiles: exec.Runtime.Resolver},
-		ServiceDir:  c.ServiceDir, ShouldRebuildIndex: c.ShouldRebuildIndex,
-		VaultReaders: base.Readers, TextReaders: getTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
+		ChunkPolicy:        noteChunkPolicy{Chunks: res.Chunks, Profiles: exec.Runtime.Resolver},
+		ShouldRebuildIndex: c.ShouldRebuildIndex,
+		VaultReaders:       base.Readers, Writers: base.Writers, TextReaders: getTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
 	}
 	base.SyncSetting = syncSetting(settings)
 	base = setVaultSearch(base, plan.ChunkPolicy)
@@ -215,8 +221,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 }
 
 func setVaultSearch(v vaultParts, chunks noteChunkPolicy) vaultParts {
-	v.CutNotes = cutNotes(chunks)
-	v.SetNoteCut = func(scan *indexing.Scan) { setNoteCut(chunks, scan) }
+	v.ChunkPolicy = chunks
 	return v
 }
 
@@ -231,14 +236,27 @@ func openVaultTextVersions(v vaultParts, db *vaultIndex, plugins textversion.Tex
 	return setVaultSearch(v, chunks)
 }
 
-func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources) sourcebridge.Binding {
+// sourceOpener opens the search source of the installation and follows it with the chunk size and the health of its plugin; isWatching also reports the failed reads of its description.
+type sourceOpener func(ctx context.Context, isWatching bool) (*sourcebridge.Source, func() error, error)
+
+func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources) sourceOpener {
 	runtime := getRunningExecution(exec, safeMode).Runtime
-	return sourcebridge.Binding{
+	binding := sourcebridge.Binding{
 		Activator:    runtime.Activator,
 		Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
 		Descriptions: getPluginEndpoints(endpoints).SourceDescriptions,
-		ReportRead:   pluginhealth.NewReportSearchSource(exec.Health).Execute,
-		Follow:       res.Chunks.Follow,
+	}
+	return func(ctx context.Context, isWatching bool) (*sourcebridge.Source, func() error, error) {
+		open := binding.Open
+		if isWatching {
+			open = binding.OpenWatching
+		}
+		source, closeSource, err := open(ctx)
+		if source != nil {
+			res.Chunks.Follow(source, source.WatchDescription)
+			pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health)).Execute(source)
+		}
+		return source, closeSource, err
 	}
 }
 
@@ -255,7 +273,8 @@ func newPluginInstall(c Config, prefs *PluginPreferences, endpoints *PluginEndpo
 	}
 }
 
-type timeSource interface {
-	Now() time.Time
-	StartTimer(d time.Duration) <-chan time.Time
+// TimeSource is the clock and the timer of an installation.
+type TimeSource interface {
+	machineport.Clock
+	machineport.Timer
 }

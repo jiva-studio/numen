@@ -121,7 +121,7 @@ enum ErrorCode {
   ERROR_CODE_TYPE_UNAVAILABLE = 35;
 
   // The installation has no search model.
-  ERROR_CODE_NO_MODEL = 36;
+  ERROR_CODE_NO_SEARCH_SOURCE = 36;
 
   // The recipe is not the one of the model in use.
   ERROR_CODE_RECIPE_MISMATCH = 37;
@@ -192,6 +192,10 @@ enum ErrorCode {
 
   // A text that is not the text of a QR code of a link.
   ERROR_CODE_LINK_TEXT_INVALID = 59;
+
+  // A folder is at the path, or a file is where a folder of the path should
+  // be. The path holds no note.
+  ERROR_CODE_IS_FOLDER = 60;
 }
 
 // FileStat is which file this is: where it is filed, how big it is, and when

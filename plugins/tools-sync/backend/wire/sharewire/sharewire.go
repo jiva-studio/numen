@@ -1,5 +1,4 @@
-// Package sharewire builds the use cases of sharing and receiving a folder from the dependencies of a pass, and
-// answers the methods of the settings view that share a folder and receive one.
+// Package sharewire answers the methods of the settings view that share a folder and receive one.
 package sharewire
 
 import (
@@ -9,46 +8,22 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/unlink"
 )
 
-// NewShareDeps returns the dependencies of the use cases of sharing over those of a pass.
-func NewShareDeps(deps syncvault.Deps) share.Deps {
-	return share.Deps{
-		Shares: deps.Shares, ShareFormat: deps.ShareFormat, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity,
-		Links: deps.State, States: deps.ShareStates, Clock: deps.Clock, Random: deps.Random,
-	}
-}
-
-// NewReceiveDeps returns the dependencies of the use cases of receiving over those of a pass.
-func NewReceiveDeps(deps syncvault.Deps) receive.Deps {
-	return receive.Deps{
-		Shares: deps.Shares, ShareFormat: deps.ShareFormat, RevisionFormat: deps.ShareRevisionFormat, Opener: deps.BlobDecoder, Crypto: deps.Crypto, Box: deps.Box, Identity: deps.Identity, Host: deps.Host,
-		Notes: deps.Notes, Links: deps.State, Records: deps.State, Statuses: deps.Progress, Vaults: deps.Vaults, Folders: deps.Folders, Clock: deps.Clock, Locker: deps.Locker,
-	}
-}
-
 // Shares answers the methods of the settings view about the folders this account shares.
 type Shares struct {
-	host   ports.Host
-	read   *share.ReadShares
+	list   *share.ListOpenShares
 	get    *share.GetShare
 	remove *share.RemoveReader
 	stop   *share.StopShare
 }
 
-// New returns the methods over the dependencies of a pass.
-func New(deps syncvault.Deps) *Shares {
-	sharing := NewShareDeps(deps)
-	return &Shares{
-		host: deps.Host, read: share.NewReadShares(sharing),
-		get:    share.NewGetShare(sharing),
-		remove: share.NewRemoveReader(sharing), stop: share.NewStopShare(sharing),
-	}
+// New returns the methods over the use cases they run.
+func New(list *share.ListOpenShares, get *share.GetShare, remove *share.RemoveReader, stop *share.StopShare) *Shares {
+	return &Shares{list: list, get: get, remove: remove, stop: stop}
 }
 
 // ReceivedShares answers the methods of the settings view about the folders other people share with this account.
@@ -57,12 +32,9 @@ type ReceivedShares struct {
 	leave   *unlink.Leave
 }
 
-// NewReceivedShares returns the methods over the dependencies of a pass.
-func NewReceivedShares(deps syncvault.Deps) *ReceivedShares {
-	receiving := NewReceiveDeps(deps)
-	return &ReceivedShares{
-		listing: receive.NewListReceivedShares(receiving), leave: unlink.NewLeave(unlink.Deps{Links: deps.State, Forget: deps.Forget, Vaults: deps.Vaults, Cloud: nil, Locker: deps.Locker}),
-	}
+// NewReceivedShares returns the methods over the use cases they run.
+func NewReceivedShares(listing *receive.ListReceivedShares, leave *unlink.Leave) *ReceivedShares {
+	return &ReceivedShares{listing: listing, leave: leave}
 }
 
 // GetShare returns the sharing of a folder.
@@ -109,23 +81,14 @@ func (s *ReceivedShares) ListReceived(ctx context.Context, _ api.ListReceivedReq
 
 // ListShares returns the open shares of every vault of this account.
 func (s *Shares) ListShares(ctx context.Context, _ api.ListSharesRequest) (api.ListSharesResponse, error) {
-	vaults, err := s.host.GetVaults(ctx)
+	open, err := s.list.Execute(ctx)
 	if err != nil {
 		return api.ListSharesResponse{}, err
 	}
-	shares := []api.SharedFolder{}
-	for _, vault := range vaults {
-		roots, err := s.read.Execute(ctx, vault.ID)
-		if err != nil {
-			return api.ListSharesResponse{}, err
-		}
-		for _, root := range roots {
-			if root.IsClosed {
-				continue
-			}
-			shares = append(shares, api.SharedFolder{
-				VaultID: string(vault.ID), Folder: root.Folder, State: api.ShareState(root.GetState()), Readers: getReaders(root.Readers),
-			})
+	shares := make([]api.SharedFolder, len(open))
+	for i, one := range open {
+		shares[i] = api.SharedFolder{
+			VaultID: string(one.VaultID), Folder: one.Root.Folder, State: api.ShareState(one.Root.GetState()), Readers: getReaders(one.Root.Readers),
 		}
 	}
 	return api.ListSharesResponse{Shares: shares}, nil

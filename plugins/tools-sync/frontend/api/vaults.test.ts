@@ -166,7 +166,7 @@ describe('the fixtures of the vaults service', () => {
     const response: GetStatusResponse = {
       hasIdentity: true,
       isReachable: true,
-      items: [{ key: 'conflicts', text: '1 note changed on two computers' }],
+      items: [{ key: 'conflicts', text: '1 file changed on two computers' }],
     }
 
     expect(read('GetStatus.request')).toStrictEqual({})

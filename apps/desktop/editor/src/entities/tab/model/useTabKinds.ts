@@ -2,7 +2,7 @@
  * The kinds a window can open: how they are registered and found, the tabs of a plugin whose kind
  * goes away, and the files a kind creates.
  */
-import { computed } from 'vue'
+import { computed, type Component } from 'vue'
 import type { Result } from '@numen/result'
 import type { AnyTabKind } from '../lib/kinds'
 import { createPlaceholders } from './tabOperations'
@@ -45,6 +45,9 @@ export function useTabKinds(store: TabStore) {
     }
     return unregister
   }
+  /** The icon a kind draws its tabs with, and nothing for a kind that is not registered or has none. */
+  const findKindIcon = (kind: string): Component | undefined =>
+    byKind.value.get(kind)?.display?.icon
   const hasKind = (kind: string): boolean => byKind.value.has(kind)
   /** The first kind registered that answers yes, and nothing where none does. */
   const findKind = (isWanted: (kind: AnyTabKind) => boolean): AnyTabKind | undefined =>
@@ -61,6 +64,7 @@ export function useTabKinds(store: TabStore) {
     registerKinds,
     registerKind,
     hasKind,
+    findKindIcon,
     findKind,
     closeTabsOfPlugin: placeholders.closeTabsOfPlugin,
     createFileOfKind,

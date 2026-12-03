@@ -308,14 +308,10 @@ func getRelation(role domain.LinkRole) (domain.Relation, bool) {
 }
 
 func getOppositeRole(role domain.LinkRole) domain.LinkRole {
-	switch role {
-	case domain.RoleParent:
-		return domain.RoleChild
-	case domain.RoleChild:
-		return domain.RoleParent
-	default:
-		return role
+	if inverse, ok := domain.GetInverseRole(role); ok {
+		return inverse
 	}
+	return role
 }
 
 // relatedNoteSet collects notes in discovery order: the links this note declares, in

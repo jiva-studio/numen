@@ -78,8 +78,8 @@ func readSearchError(code v1.ErrorCode) error {
 		return nil
 	case v1.ErrorCode_ERROR_CODE_NO_VAULT:
 		return ErrNoVault
-	case v1.ErrorCode_ERROR_CODE_NO_MODEL:
-		return ErrNoModel
+	case v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE:
+		return ErrNoSearchSource
 	case v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH:
 		return ErrRecipeMismatch
 	case v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED:
@@ -126,7 +126,7 @@ func (c *SearchClient) GetEmbeddingState(ctx context.Context) (EmbeddingState, e
 }
 
 func (c *SearchClient) GetIndexStats(ctx context.Context) (IndexStats, error) {
-	res, err := c.rpc.GetIndexStats(ctx, newSearchRequest(c, &v1.GetIndexStatsRequest{}))
+	res, err := c.textSearch.GetIndexStats(ctx, newSearchRequest(c, &v1.GetIndexStatsRequest{}))
 	if err != nil {
 		return IndexStats{}, readSearchCallError(err)
 	}

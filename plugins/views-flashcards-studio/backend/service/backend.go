@@ -57,9 +57,9 @@ func (b *Backend) updateIndex(ctx context.Context, v domain.Vault, paths []strin
 func (b *Backend) getFlashConfig() flashcards.Config {
 	c := b.getCardsConfig()
 	return flashcards.Config{
-		Readers: c.Readers, Notes: b.ports.Notes, Cards: cards.NewRead(c.Readers, c.Links), NewDeckWriter: c.NewDeckWriter,
+		Readers: c.Readers, Notes: b.ports.Notes, Cards: cards.NewRead(c.Readers, c.Links), NewCardIDAssigner: c.NewCardIDAssigner,
 		Index: b.updateIndex, Logs: b.ports.Logs, Schedules: b.ports.GetScheduleStore("schedules"), DayCounts: b.ports.GetScheduleStore("days"),
-		Report: hostclient.ReportError, Day: review.Day{Starts: 0, In: nil}, Now: b.now, Entropy: b.entropy, Cores: b.cfg.Cores,
+		Report: hostclient.ReportError, Day: review.Day{Starts: 0, In: nil}, Now: b.now, Entropy: b.entropy, Runs: b.runs, Cores: b.cfg.Cores,
 		Scheduler: b.cfg.Scheduler,
 	}
 }

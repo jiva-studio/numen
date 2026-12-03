@@ -11,7 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// EvaluateQueryDeps is what EvaluateQuery reads. A nil Source is an installation with no model, and a nil
+// EvaluateQueryDeps is what EvaluateQuery reads. A nil Source is an installation with no search source, and a nil
 // Texts reads the text of notes only.
 type EvaluateQueryDeps struct {
 	Documents    DocumentQueries
@@ -54,12 +54,12 @@ func NewEvaluateQuery(deps EvaluateQueryDeps) *EvaluateQuery {
 }
 
 // Execute returns the results of the query, bounded by the limits, with the dates of its conditions read in the
-// zone. A limit exceeded returns searchquery.ErrLimitExceeded; meaning with no model searchquery.ErrNoModel.
+// zone. A limit exceeded returns searchquery.ErrLimitExceeded; meaning with no source searchquery.ErrNoMeaningSource.
 func (u *EvaluateQuery) Execute(
 	ctx context.Context, v domain.Vault, q searchquery.Query, zone *time.Location, limits searchquery.Limits, generation string,
 ) (searchquery.SearchResults, error) {
 	if hasMeaning(q.Conditions) && !u.hasModel() {
-		return searchquery.SearchResults{}, searchquery.ErrNoModel
+		return searchquery.SearchResults{}, searchquery.ErrNoMeaningSource
 	}
 	req := u.newRequest(ctx, v, q, zone, limits)
 	warns := &warnings{}

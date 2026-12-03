@@ -75,6 +75,9 @@ const (
 	// HostAccountServiceAdoptChainProcedure is the fully-qualified name of the HostAccountService's
 	// AdoptChain RPC.
 	HostAccountServiceAdoptChainProcedure = "/numen.v1.HostAccountService/AdoptChain"
+	// HostAccountServicePutRevokeBoundariesProcedure is the fully-qualified name of the
+	// HostAccountService's PutRevokeBoundaries RPC.
+	HostAccountServicePutRevokeBoundariesProcedure = "/numen.v1.HostAccountService/PutRevokeBoundaries"
 )
 
 // HostAccountServiceClient is a client for the numen.v1.HostAccountService service.
@@ -120,6 +123,10 @@ type HostAccountServiceClient interface {
 	// AdoptChain gives the core a chain the server holds. A chain that does not parse or does not extend the chain
 	// of this device answers INVALID_ARGUMENT with the reason INVALID_CHAIN.
 	AdoptChain(context.Context, *connect.Request[v1.AdoptChainRequest]) (*connect.Response[v1.AdoptChainResponse], error)
+	// PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish, which
+	// the core then waits to have accepted. No pending revoke of the device answers FAILED_PRECONDITION; a boundary that is not a
+	// position of a log answers INVALID_ARGUMENT.
+	PutRevokeBoundaries(context.Context, *connect.Request[v1.PutRevokeBoundariesRequest]) (*connect.Response[v1.PutRevokeBoundariesResponse], error)
 }
 
 // NewHostAccountServiceClient constructs a client for the numen.v1.HostAccountService service. By
@@ -217,25 +224,32 @@ func NewHostAccountServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(hostAccountServiceMethods.ByName("AdoptChain")),
 			connect.WithClientOptions(opts...),
 		),
+		putRevokeBoundaries: connect.NewClient[v1.PutRevokeBoundariesRequest, v1.PutRevokeBoundariesResponse](
+			httpClient,
+			baseURL+HostAccountServicePutRevokeBoundariesProcedure,
+			connect.WithSchema(hostAccountServiceMethods.ByName("PutRevokeBoundaries")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // hostAccountServiceClient implements HostAccountServiceClient.
 type hostAccountServiceClient struct {
-	signAsDevice      *connect.Client[v1.SignAsDeviceRequest, v1.SignAsDeviceResponse]
-	getPublicIdentity *connect.Client[v1.GetPublicIdentityRequest, v1.GetPublicIdentityResponse]
-	sealData          *connect.Client[v1.SealDataRequest, v1.SealDataResponse]
-	openData          *connect.Client[v1.OpenDataRequest, v1.OpenDataResponse]
-	openSealedBox     *connect.Client[v1.OpenSealedBoxRequest, v1.OpenSealedBoxResponse]
-	getPendingRestore *connect.Client[v1.GetPendingRestoreRequest, v1.GetPendingRestoreResponse]
-	signAsRecovery    *connect.Client[v1.SignAsRecoveryRequest, v1.SignAsRecoveryResponse]
-	completeRestore   *connect.Client[v1.CompleteRestoreRequest, v1.CompleteRestoreResponse]
-	getLinkWork       *connect.Client[v1.GetLinkWorkRequest, v1.GetLinkWorkResponse]
-	setLinkChannel    *connect.Client[v1.SetLinkChannelRequest, v1.SetLinkChannelResponse]
-	putLinkInbound    *connect.Client[v1.PutLinkInboundRequest, v1.PutLinkInboundResponse]
-	getChainPublish   *connect.Client[v1.GetChainPublishRequest, v1.GetChainPublishResponse]
-	putChainPublished *connect.Client[v1.PutChainPublishedRequest, v1.PutChainPublishedResponse]
-	adoptChain        *connect.Client[v1.AdoptChainRequest, v1.AdoptChainResponse]
+	signAsDevice        *connect.Client[v1.SignAsDeviceRequest, v1.SignAsDeviceResponse]
+	getPublicIdentity   *connect.Client[v1.GetPublicIdentityRequest, v1.GetPublicIdentityResponse]
+	sealData            *connect.Client[v1.SealDataRequest, v1.SealDataResponse]
+	openData            *connect.Client[v1.OpenDataRequest, v1.OpenDataResponse]
+	openSealedBox       *connect.Client[v1.OpenSealedBoxRequest, v1.OpenSealedBoxResponse]
+	getPendingRestore   *connect.Client[v1.GetPendingRestoreRequest, v1.GetPendingRestoreResponse]
+	signAsRecovery      *connect.Client[v1.SignAsRecoveryRequest, v1.SignAsRecoveryResponse]
+	completeRestore     *connect.Client[v1.CompleteRestoreRequest, v1.CompleteRestoreResponse]
+	getLinkWork         *connect.Client[v1.GetLinkWorkRequest, v1.GetLinkWorkResponse]
+	setLinkChannel      *connect.Client[v1.SetLinkChannelRequest, v1.SetLinkChannelResponse]
+	putLinkInbound      *connect.Client[v1.PutLinkInboundRequest, v1.PutLinkInboundResponse]
+	getChainPublish     *connect.Client[v1.GetChainPublishRequest, v1.GetChainPublishResponse]
+	putChainPublished   *connect.Client[v1.PutChainPublishedRequest, v1.PutChainPublishedResponse]
+	adoptChain          *connect.Client[v1.AdoptChainRequest, v1.AdoptChainResponse]
+	putRevokeBoundaries *connect.Client[v1.PutRevokeBoundariesRequest, v1.PutRevokeBoundariesResponse]
 }
 
 // SignAsDevice calls numen.v1.HostAccountService.SignAsDevice.
@@ -308,6 +322,11 @@ func (c *hostAccountServiceClient) AdoptChain(ctx context.Context, req *connect.
 	return c.adoptChain.CallUnary(ctx, req)
 }
 
+// PutRevokeBoundaries calls numen.v1.HostAccountService.PutRevokeBoundaries.
+func (c *hostAccountServiceClient) PutRevokeBoundaries(ctx context.Context, req *connect.Request[v1.PutRevokeBoundariesRequest]) (*connect.Response[v1.PutRevokeBoundariesResponse], error) {
+	return c.putRevokeBoundaries.CallUnary(ctx, req)
+}
+
 // HostAccountServiceHandler is an implementation of the numen.v1.HostAccountService service.
 type HostAccountServiceHandler interface {
 	// SignAsDevice signs the message with the key of this device. The signed bytes are
@@ -351,6 +370,10 @@ type HostAccountServiceHandler interface {
 	// AdoptChain gives the core a chain the server holds. A chain that does not parse or does not extend the chain
 	// of this device answers INVALID_ARGUMENT with the reason INVALID_CHAIN.
 	AdoptChain(context.Context, *connect.Request[v1.AdoptChainRequest]) (*connect.Response[v1.AdoptChainResponse], error)
+	// PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish, which
+	// the core then waits to have accepted. No pending revoke of the device answers FAILED_PRECONDITION; a boundary that is not a
+	// position of a log answers INVALID_ARGUMENT.
+	PutRevokeBoundaries(context.Context, *connect.Request[v1.PutRevokeBoundariesRequest]) (*connect.Response[v1.PutRevokeBoundariesResponse], error)
 }
 
 // NewHostAccountServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -444,6 +467,12 @@ func NewHostAccountServiceHandler(svc HostAccountServiceHandler, opts ...connect
 		connect.WithSchema(hostAccountServiceMethods.ByName("AdoptChain")),
 		connect.WithHandlerOptions(opts...),
 	)
+	hostAccountServicePutRevokeBoundariesHandler := connect.NewUnaryHandler(
+		HostAccountServicePutRevokeBoundariesProcedure,
+		svc.PutRevokeBoundaries,
+		connect.WithSchema(hostAccountServiceMethods.ByName("PutRevokeBoundaries")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.HostAccountService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HostAccountServiceSignAsDeviceProcedure:
@@ -474,6 +503,8 @@ func NewHostAccountServiceHandler(svc HostAccountServiceHandler, opts ...connect
 			hostAccountServicePutChainPublishedHandler.ServeHTTP(w, r)
 		case HostAccountServiceAdoptChainProcedure:
 			hostAccountServiceAdoptChainHandler.ServeHTTP(w, r)
+		case HostAccountServicePutRevokeBoundariesProcedure:
+			hostAccountServicePutRevokeBoundariesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -537,4 +568,8 @@ func (UnimplementedHostAccountServiceHandler) PutChainPublished(context.Context,
 
 func (UnimplementedHostAccountServiceHandler) AdoptChain(context.Context, *connect.Request[v1.AdoptChainRequest]) (*connect.Response[v1.AdoptChainResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostAccountService.AdoptChain is not implemented"))
+}
+
+func (UnimplementedHostAccountServiceHandler) PutRevokeBoundaries(context.Context, *connect.Request[v1.PutRevokeBoundariesRequest]) (*connect.Response[v1.PutRevokeBoundariesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostAccountService.PutRevokeBoundaries is not implemented"))
 }

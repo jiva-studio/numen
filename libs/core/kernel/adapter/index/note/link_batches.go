@@ -91,7 +91,7 @@ func (r *resolution) resolveLinksOf(ctx context.Context, grouped map[string][]do
 				return nil, err
 			}
 		}
-		if deduped := dedupe(links); len(deduped) > 0 {
+		if deduped := domain.DedupeLinks(links); len(deduped) > 0 {
 			out[path] = deduped
 		}
 	}

@@ -1,7 +1,7 @@
 import { expect, type Page } from 'playwright/test'
 
 /** The address the index stats item asks for its counts at. */
-const STATS_PATH = '/md.numen.tools.index.stats/GetStats'
+const STATS_PATH = '/numen.v1.SearchService/GetIndexStats'
 
 /** How old a count the core answers can be: `countsMaxAge` in libs/core/kernel/usecase/search/stats.go. */
 const COUNTS_MAX_AGE_MS = 1_000
@@ -34,8 +34,8 @@ export const waitForCurrentVectors = async (page: Page): Promise<void> => {
   const statsResponse = await statsRequest.response()
   await label.click()
   await expect(label).toHaveAttribute('aria-expanded', 'false')
-  const { vectors } = ((await statsResponse?.json()) ?? {}) as { vectors?: number }
+  const { vectorCount } = ((await statsResponse?.json()) ?? {}) as { vectorCount?: string }
   await expect
     .poll(async () => Number(((await label.textContent()) ?? '').replace(/\D/g, '')))
-    .toBe(vectors ?? 0)
+    .toBe(Number(vectorCount ?? 0))
 }

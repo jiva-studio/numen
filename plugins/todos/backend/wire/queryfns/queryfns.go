@@ -6,13 +6,12 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchfunction"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
-	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
+	getday "github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
 )
 
 const notReadyWarning = "the task index is still being built, so the answer may be incomplete"
@@ -31,11 +30,11 @@ type Tasks interface {
 // buildFilter returns the filter a call stands for, at today.
 type buildFilter func(call searchfunction.Call, today string) (filter.Filter, error)
 
-// New returns the registry of the query functions over the tasks of the vault each call names and the day of the clock.
-func New(vaults Vaults, clock ports.Clock) (*searchfunction.Registry, error) {
+// New returns the registry of the query functions over the tasks of the vault each call names and the day the use case names.
+func New(vaults Vaults, getToday getday.GetToday) (*searchfunction.Registry, error) {
 	registry := searchfunction.New()
 	for name, build := range createBuilders() {
-		if err := registry.Add(name, newFunction(build, vaults, clock)); err != nil {
+		if err := registry.Add(name, newFunction(build, vaults, getToday)); err != nil {
 			return nil, err
 		}
 	}
@@ -86,13 +85,13 @@ const maxDays = 365 * 1000
 func buildDueBefore(call searchfunction.Call, _ string) (filter.Filter, error) {
 	date, _ := call.Arguments.GetString("date")
 	date = strings.TrimSpace(date)
-	if !todo.IsDate(date) {
-		return filter.Filter{}, newInvalidError("hasTaskDueBefore needs date as YYYY-MM-DD, got %q", date)
-	}
 	var f filter.Filter
 	f.Status = []todo.Status{todo.StatusOpen, todo.StatusDone}
 	f.Due = filter.DueRange
 	f.To = date
+	if date == "" || f.Validate() != nil {
+		return filter.Filter{}, newInvalidError("hasTaskDueBefore needs date as YYYY-MM-DD, got %q", date)
+	}
 	return f, nil
 }
 
@@ -111,8 +110,8 @@ func buildField(function, argument string, set func(*filter.Filter, string)) bui
 
 func buildPriority(call searchfunction.Call, _ string) (filter.Filter, error) {
 	letter, _ := call.Arguments.GetString("letter")
-	normal, isLetter := filter.NormalizePriority(letter)
-	if !isLetter {
+	normal, err := filter.ParsePriority(letter)
+	if err != nil {
 		return filter.Filter{}, newInvalidError("hasTaskPriority needs letter, one letter from A to Z, got %q", strings.TrimSpace(letter))
 	}
 	var f filter.Filter
@@ -134,13 +133,13 @@ func newInvalidError(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", searchfunction.ErrInvalidArguments, fmt.Sprintf(format, args...))
 }
 
-func newFunction(build buildFilter, vaults Vaults, clock ports.Clock) searchfunction.Function {
+func newFunction(build buildFilter, vaults Vaults, getToday getday.GetToday) searchfunction.Function {
 	list := func(ctx context.Context, call searchfunction.Call, query func(tasks Tasks, today string, f filter.Filter) index.PathList) ([]string, string, error) {
 		tasks, err := vaults.GetTasks(ctx, call.VaultID)
 		if err != nil {
 			return nil, "", err
 		}
-		today := clock.Now().Format(time.DateOnly)
+		today := getToday.Execute()
 		f, err := build(call, today)
 		if err != nil {
 			return nil, "", err

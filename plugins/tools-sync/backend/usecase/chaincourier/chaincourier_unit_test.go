@@ -75,7 +75,7 @@ func (f *testChainFixture) addAt(t *testing.T, by identity.Signer, name string, 
 
 func (f *testChainFixture) revokeAt(t *testing.T, by identity.Signer, name string, at time.Time) {
 	t.Helper()
-	next, nextKeys, err := f.chain.RevokeDevice(by, f.keys, f.devices[name].Public().Sign, rand.Reader, at)
+	next, nextKeys, err := f.chain.RevokeDevice(by, f.keys, f.devices[name].Public().Sign, nil, rand.Reader, at)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,6 +163,17 @@ func (f *fakeChain) AppendChain(_ context.Context, chain []byte) ([]byte, error)
 	}
 	f.stored = bytes.Clone(chain)
 	return bytes.Clone(chain), nil
+}
+
+// PutRevokeBoundaries answers with the pending chain, as a core whose revoke records no boundary.
+func (f *fakeChainCore) PutRevokeBoundaries(_ context.Context, _ []byte, _ []account.LogPosition) ([]byte, error) {
+	return bytes.Clone(f.pending.Chain), nil
+}
+
+type fakeBoundaries struct{}
+
+func (fakeBoundaries) Execute(context.Context, []byte) ([]identity.LogPosition, error) {
+	return nil, nil
 }
 
 type fakeEndorser struct {
@@ -279,7 +290,7 @@ func TestPublish_EndorsesRevokedDevicesAndReportsAccepted(t *testing.T) {
 	core := &fakeChainCore{pending: account.ChainPublish{IsPending: true, Chain: pendingBytes}}
 	chain := &fakeChain{stored: storedBytes}
 	endorse := &fakeEndorser{}
-	uc := NewPublish(Deps{Core: core, Chain: chain, Endorse: endorse})
+	uc := NewPublish(Deps{Core: core, Chain: chain, Endorse: endorse, Boundaries: fakeBoundaries{}})
 
 	isPending, err := uc.Execute(ctx)
 	if err != nil || !isPending {

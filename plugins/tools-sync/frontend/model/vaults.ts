@@ -1,5 +1,5 @@
 import { formatErrorMessage } from '@numen/plugin-sdk'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, type Ref } from 'vue'
 import type {
   DeletionsChoice,
   PausedDeletions,
@@ -15,8 +15,6 @@ import { WORDS as words } from '../words'
 
 const REFRESH_MS = 15_000
 const MAX_SKELETON_ROWS = 5
-
-const knownRowCount = ref(1)
 
 type RowTone = 'ok' | 'warning' | 'alarm'
 
@@ -41,6 +39,7 @@ interface UseVaultsOptions {
   readonly client?: VaultsClient | undefined
   readonly now: () => Date
   readonly onConnected?: (() => void) | undefined
+  readonly knownRowCount?: Ref<number> | undefined
 }
 
 export interface PendingStop {
@@ -176,7 +175,7 @@ export const getRow = (
 }
 
 export function useVaults(options: UseVaultsOptions) {
-  const { client = vaultsClient, now, onConnected } = options
+  const { client = vaultsClient, now, onConnected, knownRowCount = ref(1) } = options
   const vaults = shallowRef<readonly Vault[]>([])
   const remote = shallowRef<readonly RemoteVault[]>([])
   const status = ref<VaultsStatus>('loading')

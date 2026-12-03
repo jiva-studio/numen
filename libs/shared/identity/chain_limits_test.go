@@ -33,7 +33,7 @@ func fillChain(tb testing.TB) (fullChain, error) {
 			return fullChain{recovery: a.recovery, chain: chain, keys: keys, device: signer}, err
 		}
 		guest := next.ListDevices()[len(next.ListDevices())-1].Public.Sign
-		revoked, nextKeys, err := next.RevokeDevice(signer, keys, guest, rand.Reader, at)
+		revoked, nextKeys, err := next.RevokeDevice(signer, keys, guest, nil, rand.Reader, at)
 		if err != nil {
 			return fullChain{recovery: a.recovery, chain: chain, keys: keys, device: signer}, err
 		}
@@ -68,7 +68,7 @@ func TestChain_RecoveryKeyRemovesTheDeviceThatFilledTheChain(t *testing.T) {
 		t.Fatalf("error = %v, want ErrChainTooLong", err)
 	}
 	at := epoch().Add(24 * time.Hour)
-	revoked, keys, err := full.chain.RevokeDevice(full.recovery, full.keys, full.device.Public().Sign, rand.Reader, at)
+	revoked, keys, err := full.chain.RevokeDevice(full.recovery, full.keys, full.device.Public().Sign, nil, rand.Reader, at)
 	if err != nil {
 		t.Fatalf("a revoke signed by the recovery key does not fit: %v", err)
 	}

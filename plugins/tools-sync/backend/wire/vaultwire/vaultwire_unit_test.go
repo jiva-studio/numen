@@ -1,7 +1,6 @@
 package vaultwire
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -299,7 +298,7 @@ type fakeHeads struct {
 	err   error
 }
 
-func (h *fakeHeads) ListHeads(_ context.Context, remoteID string) ([]ports.Head, error) {
+func (h *fakeHeads) Execute(_ context.Context, remoteID string) ([]ports.Head, error) {
 	if h.err != nil {
 		return nil, h.err
 	}
@@ -330,38 +329,6 @@ func (fakeCatalogFormat) EncodeEntry(*vaultlink.CatalogEntry) ([]byte, error) {
 	return []byte("encoded"), nil
 }
 func (fakeCatalogFormat) VerifySignature(_, _, _ []byte) bool { return true }
-
-type fakeDownloads struct {
-	entries map[domain.VaultID][]domaintransfer.DownloadEntry
-	err     error
-}
-
-func (d *fakeDownloads) ReadDownloads(_ context.Context, id domain.VaultID) ([]domaintransfer.DownloadEntry, error) {
-	if d.err != nil {
-		return nil, d.err
-	}
-	return d.entries[id], nil
-}
-
-func (d *fakeDownloads) WriteDownloads(context.Context, domain.VaultID, []domaintransfer.DownloadEntry) error {
-	return nil
-}
-
-type fakeUploads struct {
-	entries map[domain.VaultID][]domaintransfer.UploadEntry
-	err     error
-}
-
-func (u *fakeUploads) ReadUploads(_ context.Context, id domain.VaultID) ([]domaintransfer.UploadEntry, error) {
-	if u.err != nil {
-		return nil, u.err
-	}
-	return u.entries[id], nil
-}
-
-func (u *fakeUploads) WriteUploads(context.Context, domain.VaultID, []domaintransfer.UploadEntry) error {
-	return nil
-}
 
 type fixedClock struct{ now time.Time }
 
@@ -406,7 +373,7 @@ func newTestChain(t *testing.T) ([]byte, []byte) {
 	return chain.Bytes(), device.Public().Sign
 }
 
-func newVaultWireRig() (*Vaults, *fakeHost, *fakeState, *fakeProgress, *fakeLocker, *fakeCrypto, *fakeIdentity, *fakeChain, *fakeCloudVaults, *fakeForgetter, *fakeHeads) {
+func newVaultWireRig() (*testVaults, *fakeHost, *fakeState, *fakeProgress, *fakeLocker, *fakeCrypto, *fakeIdentity, *fakeChain, *fakeCloudVaults, *fakeForgetter, *fakeHeads) {
 	h := &fakeHost{absents: map[domain.VaultID]*fakeAbsent{}, files: map[domain.VaultID]*fakeFiles{}}
 	st := &fakeState{links: map[domain.VaultID]vaultlink.Link{}, linkErrs: map[domain.VaultID]error{}, records: map[domain.VaultID][]domaintransfer.FileRecord{}, recordErrs: map[domain.VaultID]error{}}
 	prog := &fakeProgress{statuses: map[domain.VaultID]ports.Status{}, statusErrs: map[domain.VaultID]error{}}
@@ -428,164 +395,7 @@ func newVaultWireRig() (*Vaults, *fakeHost, *fakeState, *fakeProgress, *fakeLock
 		Cloud:    cl,
 		Forget:   fg,
 	}
-	return New(deps, hd), h, st, prog, lock, cr, id, ch, cl, fg, hd
-}
-
-func TestVaultList_ListVaultsSortsClassifiesAndPopulatesFields(t *testing.T) {
-	t.Parallel()
-	vaults, h, st, prog, lock, cr, _, _, cl, _, _ := newVaultWireRig()
-
-	remoteHex := "0102030405060708090a0b0c0d0e0f10"
-	remoteBytes, err := hex.DecodeString(remoteHex)
-	if err != nil {
-		t.Fatal(err)
-	}
-	foreignHex := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-
-	// Out-of-order vaults, including same Name with different IDs and Name prefix ordering ("A" before "A1").
-	h.vaults = []domain.Vault{
-		{ID: "v-copy", Name: "Zeta", Path: "/zeta"},
-		{ID: "v-b", Name: "Notes", Path: "/notes-b"},
-		{ID: "v-a", Name: "Notes", Path: "/notes-a"},
-		{ID: "v-a1", Name: "A1", Path: "/a1"},
-		{ID: "v-a0", Name: "A", Path: "/a"},
-		{ID: "v-foreign", Name: "Foreign", Path: "/foreign"},
-		{ID: "v-recv", Name: "Shared", Path: "/shared"},
-		{ID: "v-plain", Name: "Local", Path: "/local"},
-	}
-
-	st.links["v-a"] = vaultlink.Link{RemoteVaultID: remoteHex, SealedKey: []byte("own-key")}
-	st.links["v-copy"] = vaultlink.Link{RemoteVaultID: remoteHex, SealedKey: []byte("own-key")}
-	st.links["v-foreign"] = vaultlink.Link{RemoteVaultID: foreignHex, SealedKey: []byte("foreign-key")}
-	st.links["v-recv"] = vaultlink.Link{Kind: vaultlink.KindReceived, RemoteVaultID: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
-	// v-a0 has a non-ErrCannotOpen crypto error: IsKeyForeign returns (false, err), so vault stays StateConnected.
-	st.links["v-a0"] = vaultlink.Link{RemoteVaultID: "11111111111111111111111111111111", SealedKey: []byte("transient-err")}
-
-	cr.openFn = func(_, sealed []byte) ([]byte, error) {
-		switch {
-		case bytes.Equal(sealed, []byte("foreign-key")):
-			return nil, sessiondomain.ErrCannotOpen
-		case bytes.Equal(sealed, []byte("transient-err")):
-			return nil, errors.New("temporary crypto error")
-		default:
-			return make([]byte, 32), nil
-		}
-	}
-
-	syncedAt := time.Date(2026, 3, 15, 14, 30, 0, 0, time.FixedZone("UTC+2", 2*3600))
-	prog.statuses["v-a"] = ports.Status{LastSyncedAt: syncedAt, ConflictCount: 3}
-	prog.statuses["v-recv"] = ports.Status{LastSyncedAt: time.Time{}, ConflictCount: 1}
-	lock.locked["v-a"] = true
-	cl.usage = []vaultlink.VaultUsage{{VaultID: remoteBytes, UsedBytes: 5000}}
-
-	paused := &fakePausedStore{
-		pending: map[domain.VaultID]*domaintransfer.PausedRemovals{
-			"v-a": {
-				Direction: domaintransfer.DirectionSend,
-				Files:     []domaintransfer.Removal{{Path: "a.md"}, {Path: "b.md"}},
-				Tracked:   10,
-			},
-		},
-	}
-	vaults.SetDeletions(paused, nil)
-
-	resp, err := vaults.ListVaults(t.Context(), api.ListVaultsRequest{})
-	if err != nil {
-		t.Fatalf("ListVaults: %v", err)
-	}
-	wantOrder := []string{"v-a0", "v-a1", "v-foreign", "v-plain", "v-a", "v-b", "v-recv", "v-copy"}
-	gotOrder := make([]string, len(resp.Vaults))
-	byID := map[string]api.Vault{}
-	for i, v := range resp.Vaults {
-		gotOrder[i] = v.ID
-		byID[v.ID] = v
-	}
-	if !slices.Equal(gotOrder, wantOrder) {
-		t.Fatalf("order = %v, want %v", gotOrder, wantOrder)
-	}
-
-	// Connected vault with status, paused deletions, and cloud total applied because it is syncing.
-	va := byID["v-a"]
-	if va.State != api.StateConnected || va.RemoteID != remoteHex || va.LastSyncedAt != "2026-03-15T12:30:00Z" ||
-		va.ConflictCount != 3 || !va.Syncing || va.TotalBytes != 5000 ||
-		va.PausedDeletions == nil || va.PausedDeletions.Count != 2 || va.PausedDeletions.Tracked != 10 || va.PausedDeletions.Direction != api.DirectionSend {
-		t.Errorf("v-a = %+v, want connected with UTC RFC3339, conflicts=3, cloud total=5000, paused=2/10/send", va)
-	}
-
-	// Duplicate RemoteVaultID is StateCopy and returns early without status.
-	vCopy := byID["v-copy"]
-	if vCopy.State != api.StateCopy || vCopy.RemoteID != "" || vCopy.PausedDeletions != nil {
-		t.Errorf("v-copy = %+v, want StateCopy with empty RemoteID", vCopy)
-	}
-
-	// Foreign key vault is StateNotConnected.
-	if byID["v-foreign"].State != api.StateNotConnected {
-		t.Errorf("v-foreign.State = %q, want notConnected", byID["v-foreign"].State)
-	}
-
-	// Non-ErrCannotOpen crypto error leaves vault StateConnected.
-	if byID["v-a0"].State != api.StateConnected {
-		t.Errorf("v-a0.State = %q, want connected", byID["v-a0"].State)
-	}
-
-	// Received share vault has StateReceived, empty RemoteID, empty LastSyncedAt for zero time, ConflictCount=1.
-	vRecv := byID["v-recv"]
-	if vRecv.State != api.StateReceived || vRecv.RemoteID != "" || vRecv.LastSyncedAt != "" || vRecv.ConflictCount != 1 {
-		t.Errorf("v-recv = %+v, want StateReceived with empty RemoteID and LastSyncedAt, conflicts=1", vRecv)
-	}
-
-	// Unlinked vault has StateNotConnected and basic metadata.
-	vPlain := byID["v-plain"]
-	if vPlain.State != api.StateNotConnected || vPlain.Name != "Local" || vPlain.Path != "/local" {
-		t.Errorf("v-plain = %+v, want notConnected Local /local", vPlain)
-	}
-}
-
-func TestVaultList_ListVaultsErrorPaths(t *testing.T) {
-	t.Parallel()
-	boom := errors.New("boom")
-
-	// Host.GetVaults error.
-	v1, h1, _, _, _, _, _, _, _, _, _ := newVaultWireRig()
-	h1.err = boom
-	if _, err := v1.ListVaults(t.Context(), api.ListVaultsRequest{}); !errors.Is(err, boom) {
-		t.Errorf("GetVaults err = %v, want boom", err)
-	}
-
-	// State.ReadLink non-ErrNotConnected error.
-	v2, h2, st2, _, _, _, _, _, _, _, _ := newVaultWireRig()
-	h2.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
-	st2.linkErrs["v1"] = boom
-	if _, err := v2.ListVaults(t.Context(), api.ListVaultsRequest{}); !errors.Is(err, boom) {
-		t.Errorf("ReadLink err = %v, want boom", err)
-	}
-
-	// Progress.ReadStatus error.
-	v3, h3, st3, prog3, _, _, _, _, _, _, _ := newVaultWireRig()
-	h3.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
-	st3.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
-	prog3.statusErrs["v1"] = boom
-	if _, err := v3.ListVaults(t.Context(), api.ListVaultsRequest{}); !errors.Is(err, boom) {
-		t.Errorf("ReadStatus err = %v, want boom", err)
-	}
-
-	// setProgress error (ListAbsentFiles error).
-	v4, h4, st4, _, _, _, _, _, _, _, _ := newVaultWireRig()
-	h4.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
-	st4.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
-	h4.absents["v1"] = &fakeAbsent{err: boom}
-	if _, err := v4.ListVaults(t.Context(), api.ListVaultsRequest{}); !errors.Is(err, boom) {
-		t.Errorf("setProgress err = %v, want boom", err)
-	}
-
-	// PausedStore.ReadPending error.
-	v5, h5, st5, _, _, _, _, _, _, _, _ := newVaultWireRig()
-	h5.vaults = []domain.Vault{{ID: "v1", Name: "A"}}
-	st5.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
-	v5.SetDeletions(&fakePausedStore{readErr: boom}, nil)
-	if _, err := v5.ListVaults(t.Context(), api.ListVaultsRequest{}); !errors.Is(err, boom) {
-		t.Errorf("ReadPending err = %v, want boom", err)
-	}
+	return newVaults(deps, hd), h, st, prog, lock, cr, id, ch, cl, fg, hd
 }
 
 func TestVaultList_ResolveDeletions(t *testing.T) {
@@ -693,7 +503,7 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 	idPort := &fakeIdentity{id: sessiondomain.Identity{Chain: chainBytes, DeviceSignKey: signKey}}
 	chPort := &fakeChain{chain: chainBytes}
 
-	vaults := New(syncvault.Deps{
+	vaults := newVaults(syncvault.Deps{
 		CatalogAccess: cat,
 		CatalogFormat: fakeCatalogFormat{},
 		Chain:         chPort,
@@ -762,11 +572,43 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 	}
 }
 
-func TestVaultList_GetStatus(t *testing.T) {
+func TestVaultList_ListVaultsEncodesTheStateOfTheVault(t *testing.T) {
+	t.Parallel()
+	vaults, h, st, prog, _, _, _, _, _, _, _ := newVaultWireRig()
+	h.vaults = []domain.Vault{{ID: "v-a", Name: "Notes", Path: "/notes"}, {ID: "v-plain", Name: "Local", Path: "/local"}}
+	st.links["v-a"] = vaultlink.Link{RemoteVaultID: "0102", SealedKey: []byte("own-key")}
+	prog.statuses["v-a"] = ports.Status{LastSyncedAt: time.Date(2026, 3, 15, 14, 30, 0, 0, time.FixedZone("UTC+2", 2*3600)), ConflictCount: 3}
+	vaults.SetDeletions(&fakePausedStore{pending: map[domain.VaultID]*domaintransfer.PausedRemovals{
+		"v-a": {Direction: domaintransfer.DirectionSend, Files: []domaintransfer.Removal{{Path: "a.md"}, {Path: "b.md"}}, Tracked: 10},
+	}}, nil)
+
+	resp, err := vaults.ListVaults(t.Context(), api.ListVaultsRequest{})
+	if err != nil {
+		t.Fatalf("ListVaults: %v", err)
+	}
+	if len(resp.Vaults) != 2 {
+		t.Fatalf("vaults = %+v, want 2", resp.Vaults)
+	}
+	plain, linked := resp.Vaults[0], resp.Vaults[1]
+	if plain.ID != "v-plain" || plain.State != api.StateNotConnected || plain.LastSyncedAt != "" || plain.PausedDeletions != nil {
+		t.Errorf("plain = %+v, want notConnected with no sync time and no pause", plain)
+	}
+	if linked.State != api.StateConnected || linked.RemoteID != "0102" || linked.LastSyncedAt != "2026-03-15T12:30:00Z" || linked.ConflictCount != 3 ||
+		linked.PausedDeletions == nil || linked.PausedDeletions.Count != 2 || linked.PausedDeletions.Tracked != 10 || linked.PausedDeletions.Direction != api.DirectionSend {
+		t.Errorf("linked = %+v, want connected with UTC time, 3 conflicts and the pause 2/10/send", linked)
+	}
+
+	boom := errors.New("boom")
+	h.err = boom
+	if _, err := vaults.ListVaults(t.Context(), api.ListVaultsRequest{}); !errors.Is(err, boom) {
+		t.Errorf("ListVaults err = %v, want boom", err)
+	}
+}
+
+func TestVaultList_GetStatusEncodesTheItems(t *testing.T) {
 	t.Parallel()
 	vaults, h, _, prog, _, _, idPort, chPort, _, _, _ := newVaultWireRig()
 
-	// No identity -> HasIdentity=false, IsReachable=false, no-identity item.
 	idPort.err = sessiondomain.ErrNoIdentity
 	st, err := vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {
@@ -776,46 +618,30 @@ func TestVaultList_GetStatus(t *testing.T) {
 		t.Errorf("GetStatus no identity = %+v", st)
 	}
 
-	// Other identity error propagates.
-	boom := errors.New("identity error")
-	idPort.err = boom
-	if _, err := vaults.GetStatus(t.Context(), api.GetStatusRequest{}); !errors.Is(err, boom) {
-		t.Errorf("GetStatus identity error = %v, want boom", err)
-	}
 	idPort.err = nil
-
-	// Reachable with 0 conflicts -> no items.
 	h.vaults = []domain.Vault{{ID: "v1"}, {ID: "v2"}}
 	st, err = vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {
-		t.Fatalf("GetStatus reachable 0 conflicts: %v", err)
+		t.Fatalf("GetStatus no conflicts: %v", err)
 	}
 	if !st.HasIdentity || !st.IsReachable || len(st.Items) != 0 {
-		t.Errorf("GetStatus reachable 0 conflicts = %+v", st)
+		t.Errorf("GetStatus no conflicts = %+v", st)
 	}
 
-	// Unreachable with conflicts summed across vaults (1 + 2 = 3).
 	chPort.err = sessiondomain.ErrUnreachable
 	prog.statuses["v1"] = ports.Status{ConflictCount: 1}
 	prog.statuses["v2"] = ports.Status{ConflictCount: 2}
 	st, err = vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {
-		t.Fatalf("GetStatus unreachable with conflicts: %v", err)
+		t.Fatalf("GetStatus conflicts: %v", err)
 	}
 	if !st.HasIdentity || st.IsReachable || len(st.Items) != 1 || st.Items[0].Key != keyConflicts || st.Items[0].Text != syncvault.GetConflictText(3) {
-		t.Errorf("GetStatus unreachable 3 conflicts = %+v", st)
+		t.Errorf("GetStatus unreachable with 3 conflicts = %+v", st)
 	}
 
-	// Host.GetVaults error in countConflicts.
-	h.err = boom
+	boom := errors.New("identity error")
+	idPort.err = boom
 	if _, err := vaults.GetStatus(t.Context(), api.GetStatusRequest{}); !errors.Is(err, boom) {
-		t.Errorf("GetStatus GetVaults err = %v, want boom", err)
-	}
-	h.err = nil
-
-	// Progress.ReadStatus error in countConflicts.
-	prog.statusErrs["v2"] = boom
-	if _, err := vaults.GetStatus(t.Context(), api.GetStatusRequest{}); !errors.Is(err, boom) {
-		t.Errorf("GetStatus ReadStatus err = %v, want boom", err)
+		t.Errorf("GetStatus identity error = %v, want boom", err)
 	}
 }

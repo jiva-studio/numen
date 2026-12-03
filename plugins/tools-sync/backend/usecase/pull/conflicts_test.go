@@ -21,23 +21,23 @@ func getListCopy() string { return synctest.GetConflictCopy("Shopping list", 1) 
 
 // countingResolver counts the calls to the resolver it wraps.
 type countingResolver struct {
-	inner ports.ConflictResolver
+	inner pull.Resolver
 	calls int
 }
 
-func (c *countingResolver) Resolve(ctx context.Context, in ports.ConflictInput) (ports.ConflictOutcome, error) {
+func (c *countingResolver) Execute(ctx context.Context, in ports.ConflictInput) (ports.ConflictOutcome, error) {
 	c.calls++
-	return c.inner.Resolve(ctx, in)
+	return c.inner.Execute(ctx, in)
 }
 
 // failingResolver is a resolver that cannot settle a conflict.
 type failingResolver struct{}
 
-func (failingResolver) Resolve(context.Context, ports.ConflictInput) (ports.ConflictOutcome, error) {
+func (failingResolver) Execute(context.Context, ports.ConflictInput) (ports.ConflictOutcome, error) {
 	return ports.ConflictOutcome{Applied: nil, Copy: ""}, errors.New("the resolver cannot settle the conflict")
 }
 
-func (p *pair) pullWith(t *testing.T, resolver ports.ConflictResolver) restore.PullResult {
+func (p *pair) pullWith(t *testing.T, resolver pull.Resolver) restore.PullResult {
 	t.Helper()
 	deps := p.b.PullDeps()
 	deps.Conflicts = resolver

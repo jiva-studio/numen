@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
@@ -45,11 +46,11 @@ func (u ListFileChanges) Execute(ctx context.Context, v domain.Vault, q filechan
 		return filechange.Page{}, err
 	}
 	if len(changes) <= limit {
-		return filechange.Page{Changes: changes, Next: head.Cursor}, nil
+		return filechange.Page{Changes: keepTaken(changes, q.IsTaken), Next: head.Cursor}, nil
 	}
 	changes = changes[:limit]
 	next := filechange.Cursor{FeedID: head.Cursor.FeedID, Seq: changes[limit-1].Seq}
-	return filechange.Page{Changes: changes, Next: next, HasMore: true}, nil
+	return filechange.Page{Changes: keepTaken(changes, q.IsTaken), Next: next, HasMore: true}, nil
 }
 
 func checkFileChangeQuery(q filechange.Query) error {
@@ -65,4 +66,11 @@ func checkFileChangeQuery(q filechange.Query) error {
 		}
 	}
 	return nil
+}
+
+func keepTaken(changes []filechange.Change, isTaken func(filechange.Change) bool) []filechange.Change {
+	if isTaken == nil {
+		return changes
+	}
+	return slices.DeleteFunc(changes, func(one filechange.Change) bool { return !isTaken(one) })
 }

@@ -38,7 +38,6 @@ Two things are not settings and are not in here: which files count as notes, and
 | | | |
 | --- | --- | --- |
 | `profile` | text | how much of the hardware indexing and models may use. One of `eco`, `low`, `balanced`, `high`, `maximum`. |
-| `provider` | text | auto keeps the default of each engine. A model-specific provider or NUMEN_ONNX_PROVIDER takes precedence. An open session keeps its provider until it closes. One of `auto`, `cpu`, `coreml`, `cuda`, `directml`, `rocm`. |
 | `disableDmabufRenderer` | yes or no | on Linux the webview can pass finished frames to the screen through GPU buffers (DMABUF, the fastest way) or through ordinary memory. With this on, ordinary memory is used, which avoids drawing faults some graphics drivers and webview versions show, such as flicker, stale frames and vanishing elements, at the cost of a little more processor time on large repaints. Applies after a restart; has effect on Linux only. |
 
 ### `app.editor`
@@ -52,11 +51,17 @@ Two things are not settings and are not in here: which files count as notes, and
 | `highlightActiveLine` | yes or no | highlight the line containing the caret. |
 | `softWrap` | yes or no | wrap long lines in editors instead of scrolling sideways. |
 
+### `app.compute`
+
+| | | |
+| --- | --- | --- |
+| `device` | text | auto keeps the default of each feature. An open session keeps its hardware until it closes. One of `auto`, `cpu`, `coreml`, `cuda`, `directml`, `rocm`. |
+
 ### `app.search`
 
 | | | |
 | --- | --- | --- |
-| `reranking` | text | services that order the results of a query with a rerank stage by relevance, tried in order until one answers. With an OpenRouter key, add an OpenRouter connection and choose the model mongodb/rerank-3: it ranks best and answers in a few seconds. Without one, the Local reranker, which runs on this machine and takes tens of seconds for each run, is used while no service is chosen here; choosing a service replaces it. |
+| `reranking` | text | services that order the results of a query with a rerank stage by relevance, tried in order until one answers. While none is chosen here, a built-in reranker that runs on this machine is used; choosing a service replaces it. |
 | `rerankWindow` | a number | documents a rerank stage orders when the query names no window. From 1 to 500. |
 | `maxReranked` | a number | most passages one rerank stage sends to the reranking service. From 1 to 2000. |
 | `maxRerankedBytes` | a number | most bytes of one passage sent to the reranking service. From 256 to 32768. |

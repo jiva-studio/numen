@@ -43,6 +43,9 @@ const (
 	// SearchServiceCancelSearchProcedure is the fully-qualified name of the SearchService's
 	// CancelSearch RPC.
 	SearchServiceCancelSearchProcedure = "/numen.v1.SearchService/CancelSearch"
+	// SearchServiceGetIndexStatsProcedure is the fully-qualified name of the SearchService's
+	// GetIndexStats RPC.
+	SearchServiceGetIndexStatsProcedure = "/numen.v1.SearchService/GetIndexStats"
 )
 
 // SearchServiceClient is a client for the numen.v1.SearchService service.
@@ -65,6 +68,12 @@ type SearchServiceClient interface {
 	// arrives before its call is kept for a few seconds and cancels the call if
 	// the call arrives in that time.
 	CancelSearch(context.Context, *connect.Request[v1.CancelSearchRequest]) (*connect.Response[v1.CancelSearchResponse], error)
+	// GetIndexStats is what the index of the vault holds: its vectors, chunks and
+	// sources, the sources and chunks by file extension, and the size on disk of
+	// the index. Counts are read at most once a second, and the sizes at most
+	// once every 30 seconds. With no search source it answers NO_SEARCH_SOURCE, and
+	// with no vault shown NO_VAULT. On the host endpoint it requires index:read.
+	GetIndexStats(context.Context, *connect.Request[v1.GetIndexStatsRequest]) (*connect.Response[v1.GetIndexStatsResponse], error)
 }
 
 // NewSearchServiceClient constructs a client for the numen.v1.SearchService service. By default, it
@@ -96,14 +105,21 @@ func NewSearchServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(searchServiceMethods.ByName("CancelSearch")),
 			connect.WithClientOptions(opts...),
 		),
+		getIndexStats: connect.NewClient[v1.GetIndexStatsRequest, v1.GetIndexStatsResponse](
+			httpClient,
+			baseURL+SearchServiceGetIndexStatsProcedure,
+			connect.WithSchema(searchServiceMethods.ByName("GetIndexStats")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // searchServiceClient implements SearchServiceClient.
 type searchServiceClient struct {
-	searchNames  *connect.Client[v1.SearchNamesRequest, v1.SearchNamesResponse]
-	searchText   *connect.Client[v1.SearchTextRequest, v1.SearchTextResponse]
-	cancelSearch *connect.Client[v1.CancelSearchRequest, v1.CancelSearchResponse]
+	searchNames   *connect.Client[v1.SearchNamesRequest, v1.SearchNamesResponse]
+	searchText    *connect.Client[v1.SearchTextRequest, v1.SearchTextResponse]
+	cancelSearch  *connect.Client[v1.CancelSearchRequest, v1.CancelSearchResponse]
+	getIndexStats *connect.Client[v1.GetIndexStatsRequest, v1.GetIndexStatsResponse]
 }
 
 // SearchNames calls numen.v1.SearchService.SearchNames.
@@ -119,6 +135,11 @@ func (c *searchServiceClient) SearchText(ctx context.Context, req *connect.Reque
 // CancelSearch calls numen.v1.SearchService.CancelSearch.
 func (c *searchServiceClient) CancelSearch(ctx context.Context, req *connect.Request[v1.CancelSearchRequest]) (*connect.Response[v1.CancelSearchResponse], error) {
 	return c.cancelSearch.CallUnary(ctx, req)
+}
+
+// GetIndexStats calls numen.v1.SearchService.GetIndexStats.
+func (c *searchServiceClient) GetIndexStats(ctx context.Context, req *connect.Request[v1.GetIndexStatsRequest]) (*connect.Response[v1.GetIndexStatsResponse], error) {
+	return c.getIndexStats.CallUnary(ctx, req)
 }
 
 // SearchServiceHandler is an implementation of the numen.v1.SearchService service.
@@ -141,6 +162,12 @@ type SearchServiceHandler interface {
 	// arrives before its call is kept for a few seconds and cancels the call if
 	// the call arrives in that time.
 	CancelSearch(context.Context, *connect.Request[v1.CancelSearchRequest]) (*connect.Response[v1.CancelSearchResponse], error)
+	// GetIndexStats is what the index of the vault holds: its vectors, chunks and
+	// sources, the sources and chunks by file extension, and the size on disk of
+	// the index. Counts are read at most once a second, and the sizes at most
+	// once every 30 seconds. With no search source it answers NO_SEARCH_SOURCE, and
+	// with no vault shown NO_VAULT. On the host endpoint it requires index:read.
+	GetIndexStats(context.Context, *connect.Request[v1.GetIndexStatsRequest]) (*connect.Response[v1.GetIndexStatsResponse], error)
 }
 
 // NewSearchServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -168,6 +195,12 @@ func NewSearchServiceHandler(svc SearchServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(searchServiceMethods.ByName("CancelSearch")),
 		connect.WithHandlerOptions(opts...),
 	)
+	searchServiceGetIndexStatsHandler := connect.NewUnaryHandler(
+		SearchServiceGetIndexStatsProcedure,
+		svc.GetIndexStats,
+		connect.WithSchema(searchServiceMethods.ByName("GetIndexStats")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.SearchService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SearchServiceSearchNamesProcedure:
@@ -176,6 +209,8 @@ func NewSearchServiceHandler(svc SearchServiceHandler, opts ...connect.HandlerOp
 			searchServiceSearchTextHandler.ServeHTTP(w, r)
 		case SearchServiceCancelSearchProcedure:
 			searchServiceCancelSearchHandler.ServeHTTP(w, r)
+		case SearchServiceGetIndexStatsProcedure:
+			searchServiceGetIndexStatsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -195,4 +230,8 @@ func (UnimplementedSearchServiceHandler) SearchText(context.Context, *connect.Re
 
 func (UnimplementedSearchServiceHandler) CancelSearch(context.Context, *connect.Request[v1.CancelSearchRequest]) (*connect.Response[v1.CancelSearchResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.SearchService.CancelSearch is not implemented"))
+}
+
+func (UnimplementedSearchServiceHandler) GetIndexStats(context.Context, *connect.Request[v1.GetIndexStatsRequest]) (*connect.Response[v1.GetIndexStatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.SearchService.GetIndexStats is not implemented"))
 }

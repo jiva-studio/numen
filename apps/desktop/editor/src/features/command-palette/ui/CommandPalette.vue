@@ -53,7 +53,7 @@ function onDismiss(): void {
 
 /* -------------------------------- Helpers --------------------------------- */
 function getRowIcon(id: string) {
-  return findRowIcon(id, props.commands, props.search, props.places.findFileIcon)
+  return findRowIcon(id, props.commands, props.search, props.places)
 }
 </script>
 

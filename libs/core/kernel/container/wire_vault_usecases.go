@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
@@ -54,11 +55,10 @@ func watchMoves(ctx context.Context, indexPath string, watcher vaultwatch.Watche
 	return watcher.WatchFile(ctx, path)
 }
 
-// noteViews configures move notifications, write admission and index status for note operations.
+// noteViews configures move notifications and write admission for note operations.
 type noteViews struct {
 	Moves     note.TellMove
 	Admission vaultport.WriteAdmission
-	Follow    note.IndexFollow
 }
 
 func createNoteUseCases(c vaultParts, db *vaultIndex, index edit.IndexUpdater, views noteViews) noteUseCases {
@@ -79,7 +79,7 @@ func createNoteUseCases(c vaultParts, db *vaultIndex, index edit.IndexUpdater, v
 	create := note.NewCreate(c.Writers, names, index, c.Clock, views.Admission)
 	connecting := note.ConnectionDeps{
 		Readers: c.Readers, Writers: c.Writers, Index: index, Now: c.Clock, Links: links, Names: names,
-		Admission: views.Admission, Follow: views.Follow,
+		Admission: views.Admission,
 	}
 
 	return noteUseCases{
@@ -95,7 +95,7 @@ func createNoteUseCases(c vaultParts, db *vaultIndex, index edit.IndexUpdater, v
 			Rename:     note.NewRename(moveDeps, mover, views.Admission),
 			Remove:     remove,
 			RemoveNote: note.NewRemoveNote(remove, c.Readers),
-			EmptyTrash: note.NewEmptyTrash(c.Writers, textversion.NewTrashVersions(db.Versions, derivedfile.TextStores{Options: c.Options}), views.Admission),
+			EmptyTrash: note.NewEmptyTrash(c.Writers, newOrphanVersions(c.Readers, c.Writers, db), views.Admission),
 		},
 		Connect: noteRelationUseCases{
 			SaveConnection:       note.NewSaveConnection(connecting),
@@ -128,26 +128,21 @@ func createVaultOpener(c vaultParts, db *vaultIndex) *indexing.VaultOpener {
 func createVaultOpenerWith(c vaultParts,
 	db *vaultIndex, walking vaultport.VaultReaders, watcher indexing.VaultWatcher,
 ) *indexing.VaultOpener {
-	scan := indexing.NewScan(
-		walking,
-		db.Vaults(),
-		db.Notes(),
-		db.NoteQueries(),
-		db.Maintenance(),
-		db.Sources(),
-	)
-	c.SetNoteCut(&scan)
-	scan.Walks = &db.Walks
-
+	orphans := newOrphanVersions(c.Readers, c.Writers, db)
 	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Notes()}
-	return indexing.ConfigureVaultOpener(watcher, scan, buffered, createRefresh(c, db, buffered))
+	return indexing.ConfigureVaultOpener(watcher, createScan(walking, db, c.ChunkPolicy, orphans), buffered, createRefresh(c, db, buffered),
+		indexing.NewSweepVersions(c.Readers, db.Sources(), orphans, note.TrashDir))
 }
 
 func createRefresh(c vaultParts, db *vaultIndex, notes noteport.NoteRepository) indexing.Refresh {
 	return indexing.NewRefreshFrom(indexing.RefreshDeps{
 		Readers: c.Readers, Vaults: db.Vaults(), Notes: notes, Queries: db.Sources(), Sources: db.Sources(),
-		Now: c.Clock, Cut: c.CutNotes, Ledger: db.Ledger,
+		Versions: newOrphanVersions(c.Readers, c.Writers, db), Now: c.Clock, Cut: cutNotes(c.ChunkPolicy), Ledger: db.Ledger,
 	})
+}
+
+func newOrphanVersions(readers vaultport.VaultReaders, writers vaultwriter.VaultWriters, db *vaultIndex) textversion.TrashVersions {
+	return textversion.NewTrashVersions(db.Versions, derivedfile.TextStores{Options: writers.Options}, readers, writers)
 }
 
 func newTextVersions(options vaultconfig.Options, plugins textversion.TextPlugins, clock machineport.Clock, db *vaultIndex) *textVersions {

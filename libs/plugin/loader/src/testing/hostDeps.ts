@@ -111,6 +111,7 @@ const MEMBERS: GroupMembers = {
     getVaults: true,
     getBuffers: true,
     getTexts: true,
+    getSearch: true,
     resolveLink: true,
   },
   work: {

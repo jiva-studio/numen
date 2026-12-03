@@ -9,7 +9,7 @@ import {
   type IdentityCalls,
   wrapIdentityClient,
 } from '@/testing/identityClient'
-import LinkDialog from './LinkDialog.vue'
+import { HostHarness } from '../../testing/DialogHarness'
 
 let wrapper: VueWrapper | undefined
 afterEach(() => {
@@ -26,7 +26,7 @@ const mountDialog = async (link: LinkInfo, overrides: Partial<IdentityCalls> = {
     ...overrides,
   })
   const store = createIdentityStore(wrapIdentityClient(client), vi.fn())
-  wrapper = mount(LinkDialog, { props: { calls: store.devices.link }, attachTo: document.body })
+  wrapper = mount(HostHarness, { props: { calls: store.devices.link }, attachTo: document.body })
   await flushPromises()
   return wrapper
 }

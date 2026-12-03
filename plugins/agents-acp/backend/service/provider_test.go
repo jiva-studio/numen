@@ -466,7 +466,7 @@ func newTestServer(t *testing.T) *agentServer {
 func newTestServerWith(t *testing.T, host task.Tools, source cache.Clock) *agentServer {
 	t.Helper()
 	svc, err := newAgentServer(machine{
-		lookPath: process.LookPath, launcher: process.Launcher{}, tools: host, clock: source, isAsync: false,
+		lookPath: process.LookPath, launcher: process.Launcher{}, timer: clock.System{}, tools: host, clock: source, isAsync: false,
 	})
 	if err != nil {
 		t.Fatal(err)

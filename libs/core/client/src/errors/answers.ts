@@ -78,7 +78,7 @@ const ERROR_CODE: Record<number, ErrorCode | null> = {
   [ProtoErrorCode.PRODUCT_MISMATCH]: 'unreadable',
   [ProtoErrorCode.KEY_STORE_FAILED]: 'unreadable',
   [ProtoErrorCode.TYPE_UNAVAILABLE]: 'unreachable',
-  [ProtoErrorCode.NO_MODEL]: 'unreachable',
+  [ProtoErrorCode.NO_SEARCH_SOURCE]: 'unreachable',
   [ProtoErrorCode.RECIPE_MISMATCH]: 'unreadable',
   [ProtoErrorCode.LIMIT_EXCEEDED]: 'unreadable',
   [ProtoErrorCode.HASH_MISMATCH]: 'unreadable',
@@ -102,6 +102,7 @@ const ERROR_CODE: Record<number, ErrorCode | null> = {
   [ProtoErrorCode.WRONG_PASSPHRASE]: 'unreadable',
   [ProtoErrorCode.EMPTY_PASSPHRASE]: 'unreadable',
   [ProtoErrorCode.LINK_TEXT_INVALID]: 'unreadable',
+  [ProtoErrorCode.IS_FOLDER]: 'notANote',
 } satisfies Record<ProtoErrorCode, ErrorCode | null>
 
 /** What one answer encountered as an error, and nothing where it succeeded. */

@@ -153,6 +153,30 @@ type ResolvedLink struct {
 	IsAmbiguous bool
 }
 
+// DedupeLinks keeps one link per note, in first-seen order. A mention in prose
+// gives way to a link that carries a role. An unresolved link is keyed by its
+// target.
+func DedupeLinks(links []ResolvedLink) []ResolvedLink {
+	observed := map[string]int{}
+	var out []ResolvedLink
+	for _, l := range links {
+		key := l.To
+		if key == "" {
+			key = "\x00" + l.Target.String()
+		}
+		pos, recognized := observed[key]
+		if !recognized {
+			observed[key] = len(out)
+			out = append(out, l)
+			continue
+		}
+		if out[pos].Role == RoleRef && l.Role != RoleRef {
+			out[pos] = l
+		}
+	}
+	return out
+}
+
 // ResolveVault returns the vault the link resolved into, which is not always the vault it
 // was written in: an identifier names one note in the world, so a link may cross
 // a boundary the user put there on purpose.
@@ -208,4 +232,24 @@ func IsHTTPSOrigin(raw string) bool {
 		return false
 	}
 	return u.User == nil && u.Path == "" && u.RawQuery == "" && u.Fragment == "" && u.Opaque == "" && !u.ForceQuery
+}
+
+// ResolvedAddress is an address as written with the link it resolves to.
+type ResolvedAddress struct {
+	Address string
+	Link    ResolvedLink
+}
+
+// TextLink is a wikilink as written in a text, once for each distinct way of writing it. Raw is the link
+// with its brackets, Address what it points at and Text the words shown for it.
+type TextLink struct {
+	Raw     string
+	Address string
+	Text    string
+}
+
+// ResolvedText is the wikilinks of a text and where the requested addresses and those links land.
+type ResolvedText struct {
+	Links     []TextLink
+	Addresses []ResolvedAddress
 }

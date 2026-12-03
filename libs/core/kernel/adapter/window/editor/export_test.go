@@ -82,7 +82,7 @@ func (s *Services) UseNotes() {
 		s.state.Notices,
 		notewindow.NewProse(s.state, use.Read, use.Write, use.Create, use.Rename, &s.state.writeReport),
 		notewindow.NewOutline(s.state, use.OpeningNote, use.RelatedNotes, use.Headings),
-		notewindow.NewLinks(s.state, use.ResolveLinks, nil, nil, writes.IsIndexOutdated),
+		notewindow.NewLinks(s.state, use.ResolveLinks, nil, nil, writes.ReportIndex),
 		notewindow.NewConnections(s.state, nil, nil, nil, nil, nil),
 	)
 }
@@ -92,16 +92,16 @@ func createServices(state *testWindow) *Services {
 		state: state,
 		File: filewindow.NewHandler(
 			filewindow.NewFolders(state, nil, nil, nil),
-			filewindow.NewChanges(state, state.Notices, nil, nil, nil),
+			filewindow.NewChanges(state, state.Notices, nil, nil, nil, nil),
 			nil, nil,
 		),
 		Command: newEmptyCommandHandler(state),
-		Media:   mediawindow.NewHandler(state, &state.Media, nil),
+		Media:   mediawindow.NewHandler(state, nil),
 		Plugin:  numenv1connect.UnimplementedPluginProcessServiceHandler{},
 		server:  NewFileServer(state, state.Window, nil),
 	}
 	services.Extra = []Route{
-		RouteOf(state, search.NewHandler(state, nil, nil, searchcancel.NewSearches(testsupport.NewClock())), search.NewRoute),
+		RouteOf(state, search.NewHandler(state, nil, nil, searchcancel.NewSearches(testsupport.NewClock()), search.IndexStats{Stats: nil, Source: nil}), search.NewRoute),
 		RouteOf(state, settings.NewHandler(settings.Values{}, settings.NewUnavailablePathChoice()), settings.NewRoute),
 		RouteOf[windowtext.Service](state, windowtext.NewHandler(state, nil), windowtext.NewRoute),
 	}
@@ -160,8 +160,8 @@ func (s *Services) storePlayingLoopback(playing *Loopback) { s.state.Media.playi
 func (s *Services) readFiles(readers vaultport.VaultReaders, openPluginFile *file.OpenPluginFile, mediaTypes *file.GetMediaType) {
 	s.readers, s.pluginFiles, s.mediaTypes = readers, openPluginFile, mediaTypes
 	s.findVaults(nil)
-	s.resolve = file.NewResolveAddress(file.NewStatFile(readers), openPluginFile, mediaTypes)
-	s.Media = mediawindow.NewHandler(s.state, &s.state.Media, s.resolve)
+	s.resolve = file.NewResolveAddress(file.NewStatFile(readers), openPluginFile, mediaTypes, s.state.Media.GetMediaAddress, s.state.Media.GetPluginFileAddress)
+	s.Media = mediawindow.NewHandler(s.state, s.resolve)
 }
 
 func (s *Services) findVaults(find vaultport.VaultLookup) {

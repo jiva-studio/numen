@@ -37,11 +37,11 @@ func (e *processEndpoint) ReleaseProcess(
 }
 
 const (
-	maxModelStages = 16
-	maxStageBytes  = 96
+	maxDetails     = 16
+	maxDetailBytes = 96
 )
 
-func (e *processEndpoint) ReportModelProviders(_ context.Context, req *connect.Request[v1.ReportModelProvidersRequest]) (*connect.Response[v1.ReportModelProvidersResponse], error) {
+func (e *processEndpoint) ReportDetails(_ context.Context, req *connect.Request[v1.ReportDetailsRequest]) (*connect.Response[v1.ReportDetailsResponse], error) {
 	header := req.Header().Get("Authorization")
 	id, err := e.endpoint.Authenticate(header)
 	if err != nil {
@@ -51,29 +51,29 @@ func (e *processEndpoint) ReportModelProviders(_ context.Context, req *connect.R
 	if processes == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errNoProcesses)
 	}
-	providers := req.Msg.GetProviders()
+	details := req.Msg.GetDetails()
 	if req.Msg.GetRevision() == 0 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("missing model provider revision"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("missing details revision"))
 	}
-	if len(providers) > maxModelStages {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("too many model stages"))
+	if len(details) > maxDetails {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("too many details"))
 	}
-	seen := make(map[plugin.ModelProvider]bool, len(providers))
-	rows := make([]plugin.ModelProvider, 0, len(providers))
-	for _, row := range providers {
-		stage, provider := row.GetStage(), row.GetProvider()
-		if stage == "" || provider == "" || len(stage) > maxStageBytes || len(provider) > maxStageBytes {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid model stage or provider"))
+	seen := make(map[plugin.ProcessDetail]bool, len(details))
+	rows := make([]plugin.ProcessDetail, 0, len(details))
+	for _, row := range details {
+		label, value := row.GetLabel(), row.GetValue()
+		if label == "" || value == "" || len(label) > maxDetailBytes || len(value) > maxDetailBytes {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid detail label or value"))
 		}
-		entry := plugin.ModelProvider{Stage: stage, Provider: provider}
+		entry := plugin.ProcessDetail{Label: label, Value: value}
 		if seen[entry] {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("duplicate model stage and provider"))
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("duplicate detail"))
 		}
 		seen[entry] = true
 		rows = append(rows, entry)
 	}
-	if !processes.ReportModelProviders(id, strings.TrimPrefix(header, bearerPrefix), req.Msg.GetRevision(), rows) {
+	if !processes.ReportDetails(id, strings.TrimPrefix(header, bearerPrefix), req.Msg.GetRevision(), rows) {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errUnknownCaller)
 	}
-	return connect.NewResponse(&v1.ReportModelProvidersResponse{}), nil
+	return connect.NewResponse(&v1.ReportDetailsResponse{}), nil
 }

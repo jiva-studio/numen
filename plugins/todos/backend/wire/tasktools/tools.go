@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
@@ -56,7 +55,7 @@ func (t *Tools) addTaskList(registry *tools.Registry) error {
 		if err != nil {
 			return TaskListOutput{}, err
 		}
-		listing := scope.Tasks.List(t.clock.Now().Format(time.DateOnly), f, filter.ClampLimit(in.Limit, defaultLimit, maxLimit))
+		listing := scope.Tasks.List(t.today.Execute(), f, filter.ClampLimit(in.Limit, defaultLimit, maxLimit))
 		out := TaskListOutput{Tasks: make([]TaskOutput, 0, len(listing.Tasks)), Total: listing.Total}
 		for _, task := range listing.Tasks {
 			out.Tasks = append(out.Tasks, encodeTask(task))
@@ -66,42 +65,14 @@ func (t *Tools) addTaskList(registry *tools.Registry) error {
 }
 
 func readFilter(in TaskListInput) (filter.Filter, error) {
-	var f filter.Filter
-	if err := readStatusAndDue(&f, in); err != nil {
-		return f, err
+	status, err := readStatus(in.Status)
+	if err != nil {
+		return filter.Filter{}, err
 	}
-	if err := readFields(&f, in); err != nil {
-		return f, err
+	f := filter.Filter{
+		Status: status, Due: filter.DueFilter(in.Due), From: in.From, To: in.To, Projects: nil, Contexts: nil, Priorities: nil,
+		Path: in.Path, Text: in.Text,
 	}
-	f.Path, f.Text = in.Path, in.Text
-	return f, nil
-}
-
-func readStatusAndDue(f *filter.Filter, in TaskListInput) error {
-	switch in.Status {
-	case "", "open":
-		f.Status = []todo.Status{todo.StatusOpen}
-	case "done":
-		f.Status = []todo.Status{todo.StatusDone}
-	case "all":
-		f.Status = []todo.Status{todo.StatusOpen, todo.StatusDone, todo.StatusOther}
-	default:
-		return fmt.Errorf("status %q is not open, done or all", in.Status)
-	}
-	switch due := filter.DueFilter(in.Due); due {
-	case "", filter.DueAny, filter.DueNone, filter.DueOverdue, filter.DueToday, filter.DueThisWeek, filter.DueRange:
-		f.Due = due
-	default:
-		return fmt.Errorf("due %q is not any, none, overdue, today, thisWeek or range", in.Due)
-	}
-	if err := checkRange(in); err != nil {
-		return err
-	}
-	f.From, f.To = in.From, in.To
-	return nil
-}
-
-func readFields(f *filter.Filter, in TaskListInput) error {
 	if in.Project != "" {
 		f.Projects = []string{strings.TrimPrefix(in.Project, "+")}
 	}
@@ -109,25 +80,25 @@ func readFields(f *filter.Filter, in TaskListInput) error {
 		f.Contexts = []string{strings.TrimPrefix(in.Context, "@")}
 	}
 	if in.Priority != "" {
-		letter, isLetter := filter.NormalizePriority(in.Priority)
-		if !isLetter {
-			return fmt.Errorf("priority %q is not one letter from A to Z", in.Priority)
+		letter, err := filter.ParsePriority(in.Priority)
+		if err != nil {
+			return filter.Filter{}, err
 		}
 		f.Priorities = []string{letter}
 	}
-	return nil
+	return f, f.Validate()
 }
 
-func checkRange(in TaskListInput) error {
-	if in.Due != string(filter.DueRange) && (in.From != "" || in.To != "") {
-		return errors.New("from and to need due range")
+func readStatus(word string) ([]todo.Status, error) {
+	switch word {
+	case "", "open":
+		return []todo.Status{todo.StatusOpen}, nil
+	case "done":
+		return []todo.Status{todo.StatusDone}, nil
+	case "all":
+		return []todo.Status{todo.StatusOpen, todo.StatusDone, todo.StatusOther}, nil
 	}
-	for _, date := range []string{in.From, in.To} {
-		if date != "" && !todo.IsDate(date) {
-			return fmt.Errorf("%q is not a YYYY-MM-DD date", date)
-		}
-	}
-	return nil
+	return nil, fmt.Errorf("status %q is not open, done or all", word)
 }
 
 // TaskAddInput names the note and the task text to append.
@@ -173,20 +144,18 @@ func (t *Tools) addTaskSetDone(registry *tools.Registry) error {
 		if err != nil {
 			return TaskOutput{}, err
 		}
-		found, err := scope.Editor.Find(ctx, in.Path, in.Line, in.ExpectedText)
-		if err != nil {
-			return TaskOutput{}, describe(in.Path, err)
-		}
-		result, err := scope.Completer.Execute(ctx, complete.Request{
-			Path: in.Path, Line: in.Line, IsProseLine: false, Raw: found.Raw, IsDone: in.IsDone, Today: t.clock.Now().Format(time.DateOnly),
+		result, err := scope.Completer.Execute(ctx, complete.ListedRequest{
+			Path: in.Path, Line: in.Line, ExpectedText: in.ExpectedText, IsDone: in.IsDone,
 		})
+		if found, isFindError := errors.AsType[complete.FindError](err); isFindError {
+			return TaskOutput{}, describe(in.Path, found.Err)
+		}
 		if err != nil {
 			return TaskOutput{}, err
 		}
 		if result.Refusal != "" {
 			return TaskOutput{}, newRefusalError(result.Refusal)
 		}
-		result.Task.Path = in.Path
 		return encodeTask(result.Task), nil
 	})
 }

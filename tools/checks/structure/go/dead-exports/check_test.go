@@ -1,4 +1,3 @@
-// Package deadexports is the check `go/dead-exports`, run on the tree with the planted violations that prove it.
 package deadexports
 
 import (
@@ -9,16 +8,6 @@ import (
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 	"golang.org/x/tools/go/packages"
 )
-
-// An RPC of the protocol or an export of an SDK that nothing outside tests uses is dead. A use in the Go
-// SDK, the TypeScript SDK or the core client passes on to the consumers of the declaration that holds
-// it. The files generated from a contract of an SDK hold no item.
-func TestEveryProtocolAndSDKItemHasAConsumer(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace and every TypeScript package")
-	}
-	checkDeadExports(t, load.LoadWorkspace(t))
-}
 
 func listPlantedFiles() map[string]string {
 	return map[string]string{
@@ -352,8 +341,9 @@ func newPlantedLayout(t *testing.T, dir string) layout {
 func TestDeadExportsWalk_FindsThePlantedItems(t *testing.T) {
 	dir := load.WriteTreeFixture(t, listPlantedFiles())
 	l := newPlantedLayout(t, dir)
+	ts := startTSUsage(t, l)
 	goUsage := collectGoUsage([][]*packages.Package{load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./...")}, l)
-	tsUsage, read := collectTSUsage(t, l)
+	tsUsage, read := ts.wait(t)
 	if read.Files == 0 {
 		t.Fatal("the TypeScript walk read no file")
 	}

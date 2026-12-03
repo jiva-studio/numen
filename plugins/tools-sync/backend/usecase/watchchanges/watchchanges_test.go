@@ -10,8 +10,11 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/relaytest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/watchchanges"
 )
@@ -216,7 +219,7 @@ func TestWatchChanges_RaisesNoHealthItemWhileTheStreamFails(t *testing.T) {
 
 func TestWatchChanges_ReopensTheStreamAfterAThreeHeartbeatsOfSilence(t *testing.T) {
 	w := newWorld(t)
-	relay := synctest.NewRelay(t, w.server.URL)
+	relay := relaytest.NewRelay(t, w.server.URL)
 	start(t, w.b, w.b.NewCloud(relay.URL, w.b.SignIn), w.wakes)
 	synctest.WaitUntil(t, "the stream through the relay", func() bool { return relay.CountConns() == 1 })
 	awaitWaitOf(t, w.b.Clock, silenceWait)
@@ -331,6 +334,57 @@ func TestWatchChanges_SpreadsTheWaitOfManyDevicesOverTheRetryWait(t *testing.T) 
 		if got < retryWait/2 || got > retryWait {
 			t.Errorf("wait = %v, want within %v and %v", got, retryWait/2, retryWait)
 		}
+	}
+}
+
+func (w *world) expectNoReopen(t *testing.T) {
+	t.Helper()
+	started := w.b.Clock.Now()
+	// The real server signs challenges by the clock of the machine; a sign-in 40 minutes ahead of it is refused.
+	defer w.b.Clock.Set(started)
+	for range 20 {
+		w.b.Clock.Advance(longestRetryWait)
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := w.countOpenings(); got != 1 {
+		t.Fatalf("opens = %d, want the one refused open and no retry before the next sign-in", got)
+	}
+}
+
+func TestWatchChanges_OpensNoMoreWhileTheServerNeedsAnotherVersionAndOpensAgainAfterTheNextSignIn(t *testing.T) {
+	w := newWorld(t)
+	w.server.SetProtocol(syncprotocol.Version + 1)
+	start(t, w.b, w.b.Cloud, w.wakes)
+	synctest.WaitUntil(t, "the refused open", func() bool { return w.countOpenings() == 1 })
+
+	w.expectNoReopen(t)
+
+	w.server.SetProtocol(syncprotocol.Version)
+	if err := w.b.SignIn(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	w.awaitStream(t)
+}
+
+func TestWatchChanges_OpensNoMoreWhenTheSignInFindsTheDeviceRevokedOrNoIdentity(t *testing.T) {
+	for name, refusal := range map[string]error{
+		"revoked":     sessiondomain.DeviceRevokedError{Chain: []byte("chain")},
+		"no identity": sessiondomain.ErrNoIdentity,
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			hints := w.b.NewCloud(w.server.URL, func(context.Context) error { return refusal })
+			w.server.EndSessions()
+			start(t, w.b, hints, w.wakes)
+			synctest.WaitUntil(t, "the refused open", func() bool { return w.countOpenings() == 1 })
+
+			w.expectNoReopen(t)
+
+			if err := w.b.SignIn(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			w.awaitStream(t)
+		})
 	}
 }
 

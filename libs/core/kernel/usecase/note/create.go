@@ -45,18 +45,34 @@ type NewNote struct {
 	Named []NamedLink
 }
 
-// CreateResult is the note that now exists.
+// CreateResult is the note that now exists. IndexOutdated is true when it is on disk and the index did not
+// follow.
 type CreateResult struct {
-	Path   string
-	ID     string
-	Title  string
-	Shares []string
+	Path          string
+	ID            string
+	Title         string
+	Shares        []string
+	IndexOutdated bool
 }
 
-// Execute creates the note. A note that is on disk is answered with where it is, whether or not the index
-// followed.
+// Execute creates the note. A blank title makes an untitled note under the lowest free "Untitled note N",
+// and fails with domain.ErrNoFreeName when every numbered name is taken.
+// A note that is on disk is answered with where it is, whether or not the index followed: IndexOutdated says
+// it did not, with no error.
 // A link in Named that names no note, or one with no address, is ErrInvalidLink and nothing is created.
 func (u Create) Execute(ctx context.Context, v domain.Vault, in NewNote) (CreateResult, error) {
+	made, err := u.create(ctx, v, in)
+	if isIndexOutdated(err) {
+		made.IndexOutdated = true
+		return made, nil
+	}
+	return made, err
+}
+
+func (u Create) create(ctx context.Context, v domain.Vault, in NewNote) (CreateResult, error) {
+	if strings.TrimSpace(in.Title) == "" {
+		return u.executeUntitled(ctx, v, in)
+	}
 	in, err := u.resolveNamedNote(ctx, v, in)
 	if err != nil {
 		return CreateResult{}, err

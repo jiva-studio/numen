@@ -63,6 +63,9 @@ jobs:
 
       - name: Lint the core libraries
         if: ${{ !cancelled() && inputs.core }}
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/core
+          GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/core
         run: |
           set -euo pipefail
           for module in libs/core/kernel libs/shared/atomicfile libs/shared/identity libs/shared/note libs/plugin/catalog libs/shared/protocol tools/checks/structure/go; do
@@ -82,11 +85,15 @@ jobs:
       # branch that changed nothing.
       - if: ${{ !cancelled() && inputs.core }}
         uses: ./.github/actions/govulncheck
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/core
         with:
           working-directory: libs/core/kernel
 
       - if: ${{ !cancelled() && inputs.core }}
         uses: ./.github/actions/govulncheck
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/core
         with:
           working-directory: libs/shared/protocol
 
@@ -103,6 +110,9 @@ jobs:
       # The base module of the Go plugin SDK and each feature module under it.
       - name: Lint the plugin SDK
         if: ${{ !cancelled() && inputs.sdk_go }}
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/sdk_go
+          GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/sdk_go
         run: |
           unformatted=$(cd libs/plugin/sdk-go && gofmt -l .)
           if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
@@ -111,6 +121,9 @@ jobs:
       # The Go libraries under libs/shared that plugins import, each a module of its own.
       - name: Lint the shared libraries
         if: ${{ !cancelled() && inputs.shared_go }}
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/shared_go
+          GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/shared_go
         run: |
           unformatted=$(cd libs/shared && gofmt -l .)
           if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
@@ -124,6 +137,9 @@ jobs:
       - name: Lint the desktop app
         if: ${{ !cancelled() && inputs.desktop }}
         working-directory: apps/desktop
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/desktop
+          GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/desktop
         run: |
           set -euo pipefail
           unformatted=$(gofmt -l ./cmd ./internal ./build/pgonorm)
@@ -141,12 +157,17 @@ jobs:
 
       - if: ${{ !cancelled() && inputs.desktop }}
         uses: ./.github/actions/govulncheck
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/desktop
         with:
           working-directory: apps/desktop
 
       - name: Lint the mobile app
         if: ${{ !cancelled() && inputs.mobile }}
         working-directory: apps/mobile
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
+          GOLANGCI_LINT_CACHE: ${{ env.GOLANGCI_LINT_CACHE }}/mobile
         run: |
           set -euo pipefail
           unformatted=$(gofmt -l ./bind ./cmd tools.go)
@@ -157,6 +178,8 @@ jobs:
 
       - if: ${{ !cancelled() && inputs.mobile }}
         uses: ./.github/actions/govulncheck
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
         with:
           working-directory: apps/mobile
 
@@ -181,6 +204,8 @@ jobs:
       - name: Lint the protocol schema and verify the generated code
         if: ${{ !cancelled() && inputs.protocol }}
         working-directory: libs/shared/protocol
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/protocol
         run: |
           set -euo pipefail
           go install tool
@@ -196,6 +221,8 @@ jobs:
       - name: Lint the rerank messages and verify the generated code
         if: ${{ !cancelled() && inputs.protocol }}
         working-directory: libs/shared/rerank
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/protocol
         run: |
           set -euo pipefail
           go install tool
@@ -211,6 +238,8 @@ jobs:
       - name: Lint the sync protocol schema and verify the generated code
         if: ${{ !cancelled() && inputs.protocol }}
         working-directory: libs/shared/syncprotocol
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/protocol
         run: |
           set -euo pipefail
           go install tool
@@ -222,10 +251,13 @@ jobs:
             exit 1
           }
 
+      # Each part keeps its build cache in a directory of its own, so a run trims the parts that ran.
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/save-go-cache
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
+          trim: ${{ job.status == 'success' }}
+          parts: ${{ inputs.core && 'core' || '' }} ${{ inputs.protocol && 'protocol' || '' }} ${{ inputs.sdk_go && 'sdk_go' || '' }} ${{ inputs.shared_go && 'shared_go' || '' }} ${{ inputs.desktop && 'desktop' || '' }} ${{ inputs.mobile && 'mobile' || '' }}
 
   core-test:
     name: Core Tests (${{ matrix.name }})
@@ -290,6 +322,7 @@ jobs:
         uses: ./.github/actions/save-go-cache
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
+          trim: ${{ job.status == 'success' }}
 
   # libs/shared/atomicfile replaces files with a different call on Windows, and the platforms of core-test run there only on request.
   atomicfile-windows:
@@ -393,6 +426,7 @@ jobs:
         if: ${{ !cancelled() && inputs.desktop }}
         working-directory: apps/desktop
         env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/desktop
           TMPDIR: /dev/shm
         run: |
           set -euo pipefail
@@ -403,6 +437,8 @@ jobs:
       # The command line binary is built for machines it is not built on.
       - name: Build and test the command line binary
         if: ${{ !cancelled() && inputs.desktop }}
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/desktop
         run: |
           set -euo pipefail
           for target in darwin/arm64 windows/amd64 linux/arm64; do
@@ -415,6 +451,7 @@ jobs:
         if: ${{ !cancelled() && inputs.mobile }}
         working-directory: apps/mobile
         env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
           TMPDIR: /dev/shm
         run: go test -race ./...
 
@@ -424,6 +461,7 @@ jobs:
         if: ${{ !cancelled() && inputs.mobile }}
         working-directory: apps/mobile
         env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/mobile
           TMPDIR: /dev/shm
         run: |
           set -euo pipefail
@@ -432,13 +470,20 @@ jobs:
 
       - name: Test the plugin SDK
         if: ${{ !cancelled() && inputs.sdk_go }}
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/sdk_go
         run: make lib_plugin_sdk_go_test GO_RACE=1
 
       - name: Test the shared libraries
         if: ${{ !cancelled() && inputs.shared_go }}
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/shared_go
         run: make lib_shared_go_test GO_RACE=1
 
+      # Each part keeps its build cache in a directory of its own, so a run trims the parts that ran.
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/save-go-cache
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
+          trim: ${{ job.status == 'success' }}
+          parts: ${{ inputs.desktop && 'desktop' || '' }} ${{ inputs.mobile && 'mobile' || '' }} ${{ inputs.sdk_go && 'sdk_go' || '' }} ${{ inputs.shared_go && 'shared_go' || '' }}

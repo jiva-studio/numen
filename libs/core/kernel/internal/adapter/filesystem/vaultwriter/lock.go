@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"golang.org/x/sync/semaphore"
+
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -23,14 +25,21 @@ type Locks struct {
 // vaultLock is what every writer of one vault shares. hold is the lock a caller takes through
 // VaultWriters.Lock around several steps. A write takes write itself, so a caller that holds hold can
 // still write. version is the number of writes the vault has taken: a write raises it under write, and
-// a read of it takes no lock.
+// a read of it takes no lock. moves is held by every move of files in progress, one unit each, and whole by
+// what must not run while files are on their way.
 type vaultLock struct {
 	hold    chan struct{}
 	write   sync.Mutex
 	version atomic.Uint64
+	moves   *semaphore.Weighted
 }
 
-func newVaultLock() *vaultLock { return &vaultLock{hold: make(chan struct{}, 1)} }
+// maxMoves is more moves than one vault runs at once.
+const maxMoves = 1 << 30
+
+func newVaultLock() *vaultLock {
+	return &vaultLock{hold: make(chan struct{}, 1), moves: semaphore.NewWeighted(maxMoves)}
+}
 
 // NewLocks returns a set of locks that no folder holds yet.
 func NewLocks() *Locks { return &Locks{byRoot: map[string]*vaultLock{}} }
@@ -80,4 +89,26 @@ func getLockKey(root string) string {
 		return abs
 	}
 	return resolved
+}
+
+// LockMove holds the vault for a move of its files, from before the files move until what is filed by their
+// paths has followed them. Moves share it.
+func (w VaultWriters) LockMove(ctx context.Context, v domain.Vault) (func(), error) {
+	return w.acquireMoves(ctx, v, 1)
+}
+
+// ExcludeMoves waits for the moves of the vault in progress and holds back new ones until released.
+func (w VaultWriters) ExcludeMoves(ctx context.Context, v domain.Vault) (func(), error) {
+	return w.acquireMoves(ctx, v, maxMoves)
+}
+
+func (w VaultWriters) acquireMoves(ctx context.Context, v domain.Vault, units int64) (func(), error) {
+	if w.Locks == nil {
+		return nil, ErrNoLocks
+	}
+	moves := w.Locks.getLock(v.Path).moves
+	if err := moves.Acquire(ctx, units); err != nil {
+		return nil, err
+	}
+	return func() { moves.Release(units) }, nil
 }

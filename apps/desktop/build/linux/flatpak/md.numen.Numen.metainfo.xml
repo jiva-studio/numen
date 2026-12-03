@@ -5,7 +5,7 @@
   <summary>Notes linked into a graph, with the sources under them</summary>
 
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-proprietary</project_license>
+  <project_license>AGPL-3.0-only</project_license>
 
   <developer id="md.numen">
     <name>Jiva Studio</name>

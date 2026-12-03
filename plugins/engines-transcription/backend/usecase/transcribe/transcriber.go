@@ -26,6 +26,10 @@ const (
 // persisted and published as the current version.
 const batchSize = 16
 
+// runMark is the mark of one run that the plugin started on its own. A finished run clears the mark only
+// while it is still its own, because a later run of the same recording may have set a new one.
+type runMark struct{ isSet bool }
+
 // Transcriber transcribes the recordings requested by the user, one at a time through the core's queue,
 // and reports each as a task and as a timed text version that grows as the transcript is written.
 type Transcriber struct {
@@ -43,7 +47,7 @@ type Transcriber struct {
 	mu         sync.Mutex
 	isClosed   bool
 	running    map[string]bool
-	background map[string]bool
+	background map[string]*runMark
 }
 
 // NewTranscriber is the transcriber over what the host gives the plugin. report receives the
@@ -55,7 +59,7 @@ func NewTranscriber(
 	return &Transcriber{
 		files: files, getFolder: stores, getTexts: texts, queue: queue, engines: engines, report: report,
 		closing: make(chan struct{}), closeOnce: sync.Once{}, wg: sync.WaitGroup{},
-		mu: sync.Mutex{}, isClosed: false, running: map[string]bool{}, background: map[string]bool{},
+		mu: sync.Mutex{}, isClosed: false, running: map[string]bool{}, background: map[string]*runMark{},
 	}
 }
 
@@ -129,14 +133,14 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 		return false, nil
 	}
 	taskID := getTaskID(claimed, path)
-	t.setBackground(taskID, !isUserStarted)
+	mark := t.markBackground(taskID, !isUserStarted)
 	if err := t.reportStart(ctx, claimed, path); err != nil {
-		t.setBackground(taskID, false)
+		t.clearBackground(taskID, mark)
 		t.clearRunning(key)
 		return false, err
 	}
 	go func() {
-		defer t.setBackground(taskID, false)
+		defer t.clearBackground(taskID, mark)
 		// Run reports a failure as the task's error.
 		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="best-effort stderr diagnostic log does not affect transcription control flow"
 		if err := t.runTranscription(context.WithoutCancel(ctx), key, claimed, path, func(ctx context.Context) ([]byte, error) {
@@ -229,20 +233,30 @@ func (t *Transcriber) clearRunning(key string) {
 	t.wg.Done()
 }
 
-func (t *Transcriber) setBackground(taskID string, isBackground bool) {
+func (t *Transcriber) markBackground(taskID string, isBackground bool) *runMark {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if isBackground {
-		t.background[taskID] = true
-		return
+	if !isBackground {
+		delete(t.background, taskID)
+		return nil
 	}
-	delete(t.background, taskID)
+	mark := &runMark{isSet: true}
+	t.background[taskID] = mark
+	return mark
+}
+
+func (t *Transcriber) clearBackground(taskID string, mark *runMark) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if mark != nil && t.background[taskID] == mark {
+		delete(t.background, taskID)
+	}
 }
 
 func (t *Transcriber) isBackground(taskID string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.background[taskID]
+	return t.background[taskID] != nil
 }
 
 func (t *Transcriber) releaseClaim(key string) {

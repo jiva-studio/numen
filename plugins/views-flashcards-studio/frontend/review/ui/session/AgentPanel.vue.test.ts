@@ -2,7 +2,8 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { nextTick, ref } from 'vue'
-import type { ConnectionHost, ConversationContext } from '@numen/plugin-sdk'
+import type { ConnectionHost } from '@numen/plugin-sdk'
+import { CONVERSATION_VIEW, type ConversationContext } from '../../api/session/conversationView'
 
 import AgentPanel from './AgentPanel.vue'
 import { useAgentPanel } from '../../model/session/panel'
@@ -76,7 +77,7 @@ describe('AgentPanel', () => {
     panel.openPanel()
     await nextTick()
 
-    expect(host.mounts.map((it) => it.capability)).toEqual(['conversation'])
+    expect(host.mounts.map((it) => it.capability)).toEqual([CONVERSATION_VIEW])
     expect(host.mounts[0]?.context.toolContext).toMatchObject({
       'md.numen.views.flashcards.studio/deck': 'decks/Words.md',
     })

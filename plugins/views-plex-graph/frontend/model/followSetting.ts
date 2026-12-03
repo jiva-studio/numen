@@ -1,9 +1,9 @@
 /** One setting of the plugin, parsed and followed while the plugin is active. */
 import { shallowRef, type Ref } from 'vue'
-import type { JsonValue, PluginContext } from '@numen/plugin-sdk'
+import type { JsonValue, PluginSettings } from '@numen/plugin-sdk'
 
 export function followSetting<T>(
-  context: Pick<PluginContext, 'settings'>,
+  context: { readonly settings: PluginSettings },
   key: string,
   parse: (value: JsonValue | undefined) => T,
 ): Ref<T> {

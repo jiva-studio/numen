@@ -28,10 +28,10 @@ type olderLog struct {
 	fork  bool
 }
 
-func (o olderLog) GetLog(ctx context.Context, id []byte, since uint64) ([]*share.LogEntry, []byte, error) {
-	entries, chain, err := o.ShareReader.GetLog(ctx, id, since)
+func (o olderLog) GetLog(ctx context.Context, id []byte, since uint64) (share.LogPage, error) {
+	page, err := o.ShareReader.GetLog(ctx, id, since)
 	var kept []*share.LogEntry
-	for _, entry := range entries {
+	for _, entry := range page.Entries {
 		if entry.Version > o.last {
 			continue
 		}
@@ -41,9 +41,10 @@ func (o olderLog) GetLog(ctx context.Context, id []byte, since uint64) ([]*share
 		kept = append(kept, entry)
 	}
 	if o.chain != nil {
-		chain = o.chain
+		page.OwnerChain = o.chain
 	}
-	return kept, chain, err
+	page.Entries = kept
+	return page, err
 }
 
 // olderChanges is a server that answers every read of the share changes with a page it served before.
@@ -185,10 +186,11 @@ func TestPullShare_RefusesAnOwnerChainOlderThanTheOneStored(t *testing.T) {
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	w.syncOwner(t)
 	received := w.receive(t, reader, w.shareWith(t, reader, "Anna"))
-	_, before, err := reader.ReceiveDeps().Shares.GetLog(t.Context(), w.shareID(t, received.VaultID), 0)
+	page, err := reader.ReceiveDeps().Shares.GetLog(t.Context(), w.shareID(t, received.VaultID), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	before := page.OwnerChain
 	synctest.NewSecondComputer(t, server, clock, "Copy", words)
 	if err := reader.Sync(t.Context(), received.VaultID); err != nil {
 		t.Fatalf("a chain that extends the stored one is accepted: %v", err)
@@ -254,10 +256,11 @@ func TestAcceptInvitation_RefusesAnOwnerChainShorterThanTheOneOfTheInvitation(t 
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	w.syncOwner(t)
 	received := w.receive(t, reader, w.shareWith(t, reader, "Anna"))
-	_, before, err := reader.ReceiveDeps().Shares.GetLog(t.Context(), w.shareID(t, received.VaultID), 0)
+	page, err := reader.ReceiveDeps().Shares.GetLog(t.Context(), w.shareID(t, received.VaultID), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	before := page.OwnerChain
 	synctest.NewSecondComputer(t, server, clock, "Copy", words)
 	if adopted, err := chaincourier.NewAdopt(first.ChainDeps()).Execute(t.Context()); err != nil || !adopted {
 		t.Fatalf("adopted = %v, error = %v, want the chain of the second device adopted", adopted, err)

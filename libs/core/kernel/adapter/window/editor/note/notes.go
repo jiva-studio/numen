@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 
@@ -56,8 +55,8 @@ func (h *Prose) WriteNote(
 	if err != nil {
 		return nil, err
 	}
-	pos, err := h.save.Save(ctx, showing, r.Msg.GetPath(), r.Msg.GetBody(), newBaseline(r.Msg.GetBaseline()))
-	indexOutdated := h.writes.IsIndexOutdated(err)
+	saved, err := h.save.Save(ctx, showing, r.Msg.GetPath(), r.Msg.GetBody(), newBaseline(r.Msg.GetBaseline()))
+	h.writes.ReportIndex(saved.IndexOutdated, err)
 	h.writes.ReportWrites(showing.ID, err)
 	if errors.Is(err, windowdomain.ErrClosing) {
 		return nil, connect.NewError(connect.CodeUnavailable, errClosing)
@@ -66,9 +65,9 @@ func (h *Prose) WriteNote(
 	// file stat the client uses at its next save. The response also sets
 	// IsIndexOutdated when the index did not follow, because the prose is on disk
 	// but search does not include it.
-	if err == nil || indexOutdated {
+	if err == nil {
 		return connect.NewResponse(&v1.WriteNoteResponse{
-			FileStat: convertFileStatToWire(pos), IsIndexOutdated: indexOutdated,
+			FileStat: convertFileStatToWire(saved.FileStat), IsIndexOutdated: saved.IndexOutdated,
 		}), nil
 	}
 	reason, ok := wire.GetErrorCode(err)
@@ -95,8 +94,8 @@ func (h *Prose) CreateNote(
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	creating := note.NewNote{Title: r.Msg.GetTitle(), Path: r.Msg.GetPath(), Named: links}
-	made, err := h.createNote(ctx, showing, creating)
-	indexOutdated := h.writes.IsIndexOutdated(err)
+	made, err := h.create.Execute(ctx, showing, creating)
+	h.writes.ReportIndex(made.IndexOutdated, err)
 	switch {
 	case errors.Is(err, note.ErrInvalidLink):
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
@@ -110,7 +109,7 @@ func (h *Prose) CreateNote(
 		// index catches up after the write, and the watcher repeats that
 		// update.
 		return connect.NewResponse(&v1.CreateNoteResponse{
-			Path: made.Path, IsIndexOutdated: indexOutdated,
+			Path: made.Path, IsIndexOutdated: made.IndexOutdated,
 		}), nil
 	}
 	if err == nil {
@@ -379,7 +378,7 @@ func (h *Prose) RenameNote(
 		return nil, err
 	}
 	renamed, err := h.rename.Execute(ctx, showing, r.Msg.GetPath(), r.Msg.GetTitle())
-	isIndexOutdated := h.writes.IsIndexOutdated(err)
+	h.writes.ReportIndex(renamed.IndexOutdated, err)
 	if errors.Is(err, windowdomain.ErrClosing) {
 		return nil, connect.NewError(connect.CodeUnavailable, errClosing)
 	}
@@ -387,12 +386,12 @@ func (h *Prose) RenameNote(
 		Path:            renamed.Path,
 		Title:           renamed.Title,
 		NameSource:      newWireNameSource(renamed.By),
-		IsIndexOutdated: isIndexOutdated,
+		IsIndexOutdated: renamed.IndexOutdated,
 	}
 	if renamed.Moved != nil {
 		out.MoveResult = newMoveResult(*renamed.Moved)
 	}
-	if err != nil && !isIndexOutdated {
+	if err != nil {
 		reason, ok := wire.GetErrorCode(err)
 		switch {
 		case ok:
@@ -422,11 +421,4 @@ func newMoveResult(moved domain.MoveResult) *v1.MoveResult {
 		From: moved.From, To: moved.To,
 		RepairedNotes: moved.Repaired, DanglingNotes: moved.Dangling,
 	}
-}
-
-func (h *Prose) createNote(ctx context.Context, v domain.Vault, in note.NewNote) (note.CreateResult, error) {
-	if strings.TrimSpace(in.Title) == "" {
-		return h.create.ExecuteUntitled(ctx, v, in)
-	}
-	return h.create.Execute(ctx, v, in)
 }

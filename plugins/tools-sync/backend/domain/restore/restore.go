@@ -89,8 +89,9 @@ var ErrKeyChanged = errors.New("the restore key of the sync server changed")
 // ErrEpochUntrusted means the announcement of the server has no valid certificate of a known root key.
 var ErrEpochUntrusted = errors.New("the restore epoch of the server is not trusted")
 
-// ErrForeignJournal means the copy of a log holds an entry whose author is no device of the account chain.
-var ErrForeignJournal = errors.New("the copy of the log holds an entry of another identity")
+// ErrForeignJournal means the copy of a log holds an entry the account chain does not trust at its position, or ends
+// before the boundary a revoke recorded for it.
+var ErrForeignJournal = errors.New("the copy of the log is not trusted by the account chain")
 
 // ErrDiverged means the log on the server differs from the copy at an entry both hold.
 var ErrDiverged = errors.New("the log on the sync server differs from the copy of this device")
@@ -251,7 +252,7 @@ func planUnknown(head Head, local map[string]string) Action {
 // PullResult is how the log of the server stands to the one this device read and the restore epoch the server sent,
 // the files written, the files whose conflict kept the other text in a copy, the files left as they were because a
 // conflict could not be settled, the number of revisions skipped because their author or their content could not be
-// verified.
+// verified, and the files of a received share this computer could not save.
 type PullResult struct {
 	Verdict    Verdict
 	EpochID    []byte
@@ -259,4 +260,5 @@ type PullResult struct {
 	Conflicts  []string
 	Unverified int
 	Resolved   []string
+	Unsaved    []string
 }

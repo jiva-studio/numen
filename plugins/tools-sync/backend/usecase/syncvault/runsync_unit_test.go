@@ -629,3 +629,146 @@ func TestRunSyncExecuteLoop(t *testing.T) {
 		}
 	})
 }
+
+func TestRunSyncWaitsTheRetryAfterOfAServerThatLimitsTheCallsBeforeItPassesAgain(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		retryAfter time.Duration
+		want       time.Duration
+	}{
+		{"longer than the backoff", 4 * time.Minute, 4 * time.Minute},
+		{"longer than the longest wait the plugin honors", time.Hour, longestRetryAfter},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRunFixture()
+			f.host.vaults = []domain.Vault{{ID: "v1", Name: "Notes"}}
+			f.links.links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+			passes := 0
+			f.pass.fn = func(context.Context, domain.VaultID) error {
+				passes++
+				return sessiondomain.RateLimitedError{RetryAfter: tc.retryAfter, Cause: errors.New("too many requests")}
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			var firstWait time.Duration
+			f.clock.waitFn = func(wctx context.Context, d time.Duration) error {
+				firstWait = d
+				cancel()
+				<-wctx.Done()
+				return wctx.Err()
+			}
+
+			if err := f.uc.Execute(ctx); !errors.Is(err, context.Canceled) {
+				t.Fatalf("Execute() = %v, want context.Canceled", err)
+			}
+
+			if firstWait != tc.want || passes != 1 {
+				t.Errorf("wait = %v after %d passes, want %v after the one pass", firstWait, passes, tc.want)
+			}
+			if len(f.health.reported) != 1 || !strings.Contains(f.health.reported[0].Detail, tc.want.String()) {
+				t.Errorf("reported = %+v, want the wait of %v in the detail", f.health.reported, tc.want)
+			}
+		})
+	}
+}
+
+func TestRunSyncPassesOnAChangeOfFilesOnlyAfterTheRetryAfterOfTheServer(t *testing.T) {
+	f := newRunFixture()
+	ctx, cancel := context.WithCancel(t.Context())
+	f.host.vaults = []domain.Vault{{ID: "v1", Name: "Notes"}}
+	f.links.links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+	start := f.clock.Now()
+	var passedAt []time.Duration
+	f.pass.fn = func(context.Context, domain.VaultID) error {
+		passedAt = append(passedAt, f.clock.Now().Sub(start))
+		if len(passedAt) == 2 {
+			cancel()
+		}
+		return sessiondomain.RateLimitedError{RetryAfter: 4 * time.Minute, Cause: errors.New("too many requests")}
+	}
+	waits := 0
+	f.clock.waitFn = func(wctx context.Context, d time.Duration) error {
+		waits++
+		if waits > 1 {
+			<-wctx.Done()
+			return wctx.Err()
+		}
+		f.changed <- "v1"
+		select {
+		case <-wctx.Done():
+			return wctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+		f.clock.Advance(d)
+		return nil
+	}
+
+	if err := f.uc.Execute(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute() = %v, want context.Canceled", err)
+	}
+
+	if len(passedAt) < 2 || passedAt[1] < 4*time.Minute {
+		t.Errorf("passes at %v, want the pass of the change 4 minutes after the refused one", passedAt)
+	}
+}
+
+func TestRunSyncWaitsTheLongestRetryAfterOfEveryVaultTheServerLimited(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		first error
+	}{
+		{"after a vault that failed otherwise", errors.New("disk full")},
+		{"after a vault with a shorter wait", sessiondomain.RateLimitedError{RetryAfter: time.Minute, Cause: errors.New("too many requests")}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRunFixture()
+			f.host.vaults = []domain.Vault{{ID: "v1", Name: "Notes"}, {ID: "v2", Name: "Journal"}}
+			f.links.links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+			f.links.links["v2"] = vaultlink.Link{RemoteVaultID: "r2"}
+			f.pass.fn = func(_ context.Context, id domain.VaultID) error {
+				if id == "v1" {
+					return tc.first
+				}
+				return sessiondomain.RateLimitedError{RetryAfter: 4 * time.Minute, Cause: errors.New("too many requests")}
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			var firstWait time.Duration
+			f.clock.waitFn = func(wctx context.Context, d time.Duration) error {
+				firstWait = d
+				cancel()
+				<-wctx.Done()
+				return wctx.Err()
+			}
+
+			if err := f.uc.Execute(ctx); !errors.Is(err, context.Canceled) {
+				t.Fatalf("Execute() = %v, want context.Canceled", err)
+			}
+
+			if firstWait != 4*time.Minute {
+				t.Errorf("wait = %v, want the 4 minutes the server named for the second vault", firstWait)
+			}
+		})
+	}
+}
+
+func TestRunSyncWaitsTheRetryAfterOfTheSubscriptionAfterPassesThatSucceeded(t *testing.T) {
+	f := newRunFixture()
+	f.host.vaults = []domain.Vault{{ID: "v1", Name: "Notes"}}
+	f.links.links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
+	f.warn.err = sessiondomain.RateLimitedError{RetryAfter: 4 * time.Minute, Cause: errors.New("too many requests")}
+	ctx, cancel := context.WithCancel(t.Context())
+	var firstWait time.Duration
+	f.clock.waitFn = func(wctx context.Context, d time.Duration) error {
+		firstWait = d
+		cancel()
+		<-wctx.Done()
+		return wctx.Err()
+	}
+
+	if err := f.uc.Execute(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() = %v, want context.Canceled", err)
+	}
+
+	if firstWait != 4*time.Minute {
+		t.Errorf("wait = %v, want the 4 minutes the server named for the subscription", firstWait)
+	}
+}

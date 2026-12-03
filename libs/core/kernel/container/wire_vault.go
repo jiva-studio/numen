@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem"
@@ -15,7 +14,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/trash"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/check"
 	vaultregistry "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
@@ -53,16 +51,15 @@ type vaultParts struct {
 	Readers      vaultport.VaultReaders
 	Writers      vaultwriter.VaultWriters
 	Watcher      vaultwatch.Watcher
-	Clock        timeSource
+	Clock        TimeSource
 	TextVersions *textVersions
 	SyncSetting  naming.SyncSetting
-	CutNotes     chunking.CutNotes
-	SetNoteCut   func(*indexing.Scan)
+	ChunkPolicy  noteChunkPolicy
 	RecordLog    index.QueryLogFunc
 	AbsentFiles  vaultport.AbsentFiles
 }
 
-func openVaultAccess(paths Paths, timer timeSource, locks *vaultwriter.Locks, watches *vaultwatch.Hub, texts *textVersions) vaultParts {
+func openVaultAccess(paths Paths, timer TimeSource, locks *vaultwriter.Locks, watches *vaultwatch.Hub, texts *textVersions) vaultParts {
 	options := vaultconfig.Options{ServiceDir: paths.ServiceDir}
 	return vaultParts{
 		IndexPath:    paths.IndexPath,

@@ -20,7 +20,8 @@ const (
 	previousKeysSize = sealNonceSize + plainSize + 16
 )
 
-// Revoke is the entry that removes a device and moves the account to the next epoch of keys.
+// Revoke is the entry that removes a device and moves the account to the next epoch of keys. The revoke of a device records in
+// Boundaries the head of each log that held an entry of the device when it was signed; a rotation records none.
 type Revoke struct {
 	Device             ed25519.PublicKey
 	Epoch              uint32
@@ -28,6 +29,7 @@ type Revoke struct {
 	WrappedForRecovery WrappedAccountKeys
 	PreviousKeys       []byte
 	Wrapped            []DeviceWrap
+	Boundaries         []LogPosition
 }
 
 // DeviceWrap holds the keys of an epoch wrapped for one device.
@@ -37,8 +39,9 @@ type DeviceWrap struct {
 }
 
 // RevokeDevice returns a chain that revokes the device and the keys of the next epoch; the receiver is not changed.
-// The current keys are sealed under the new key encryption key, so the chain keeps the history of the keys.
-func (c Chain) RevokeDevice(by Signer, current AccountKeys, device ed25519.PublicKey, random io.Reader, at time.Time) (Chain, AccountKeys, error) {
+// The current keys are sealed under the new key encryption key, so the chain keeps the history of the keys. The revoke records a
+// sorted copy of the boundaries.
+func (c Chain) RevokeDevice(by Signer, current AccountKeys, device ed25519.PublicKey, boundaries []LogPosition, random io.Reader, at time.Time) (Chain, AccountKeys, error) {
 	if len(c.entries) == 0 {
 		return Chain{}, AccountKeys{}, fmt.Errorf("%w: the chain has no genesis", ErrMalformed)
 	}
@@ -53,6 +56,7 @@ func (c Chain) RevokeDevice(by Signer, current AccountKeys, device ed25519.Publi
 		return Chain{}, AccountKeys{}, err
 	}
 	revoke.Device = slices.Clone(device)
+	revoke.Boundaries = sortPositions(boundaries)
 	return c.appendKeys(by, KindRevokeDevice, revoke, current, fresh, at)
 }
 

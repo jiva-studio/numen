@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, onUnmounted } from 'vue'
-import { CONVERSATION } from '@numen/plugin-sdk'
 import { createMockManifest } from '@numen/core-client/testing'
 import type { Manifest } from '@numen/core-client'
 import { createPluginStyles } from './styles'
 import { createViewRegistry, type MountAccess } from './views'
+
+const CONVERSATION = 'md.numen.views.agent.chat.conversation'
 
 const NO_ACCESS: MountAccess = { inherits: false, permissions: [], requirePerm: () => undefined }
 

@@ -287,11 +287,13 @@ export function createTimerSelectors() {
 
 /**
  * The selectors every non-test source file obeys: the clocks, randomness and measuring the window.
+ * `measureFunction` names the one function declaration that measures an element.
  *
- * @param {{ clockFunction?: string, monotonicFunction?: string }} options The sanctioned clock functions
+ * @param {{ clockFunction?: string, monotonicFunction?: string, measureFunction?: string }} options The sanctioned functions
  * @returns {Array<{ selector: string, message: string }>}
  */
-export function createDeterminismSelectors({ clockFunction, monotonicFunction } = {}) {
+export function createDeterminismSelectors({ clockFunction, monotonicFunction, measureFunction } = {}) {
+  const inside = (name) => (name ? `:not(FunctionDeclaration[id.name="${name}"] *)` : '')
   return [
     ...createClockSelectors(clockFunction, monotonicFunction),
     {
@@ -299,7 +301,7 @@ export function createDeterminismSelectors({ clockFunction, monotonicFunction } 
       message: 'the same input gives the same numbers on any machine on any day',
     },
     {
-      selector: 'MemberExpression[property.name="getBoundingClientRect"]',
+      selector: `MemberExpression[property.name="getBoundingClientRect"]${inside(measureFunction)}`,
       message: 'what the window measures is a port — take it as a value',
     },
     {
@@ -327,21 +329,26 @@ export function createPureSegmentConfig(options = {}) {
 }
 
 /**
- * The block that bans, in the sources of `files`, the calls that read the clock, randomness or the
- * window. It sets no `no-restricted-globals`: the base configuration bans the globals, and a list
- * set here would replace the one of the base.
+ * The blocks that ban, in the sources of `files`, the calls that read the clock, randomness or the
+ * window, and the pure segments' own block after them. A block replaces the `no-restricted-syntax`
+ * of an earlier one instead of merging with it, so the port block alone would drop the timers the
+ * base bans in `lib/` and `domain/`. It sets no `no-restricted-globals`: the base configuration bans
+ * the globals, and a list set here would replace the one of the base.
  *
- * @param {{ files: string[], ignores?: string[], clockFunction?: string, monotonicFunction?: string }} options
- * @returns {object}
+ * @param {{ files: string[], ignores?: string[], clockFunction?: string, monotonicFunction?: string, measureFunction?: string }} options
+ * @returns {Array<object>}
  */
 export function createPortConfig({ files, ignores = [], ...clockFunctions }) {
-  return {
-    files,
-    ignores,
-    rules: {
-      'no-restricted-syntax': ['error', ...createDeterminismSelectors(clockFunctions)],
+  return [
+    {
+      files,
+      ignores,
+      rules: {
+        'no-restricted-syntax': ['error', ...createDeterminismSelectors(clockFunctions)],
+      },
     },
-  }
+    createPureSegmentConfig(clockFunctions),
+  ]
 }
 
 /**
@@ -400,7 +407,7 @@ export const maxComposableReturnProperties = numenPlugin.rules['max-composable-r
  * Returns the unified base ESLint flat configuration array for Vue 3 + TypeScript projects.
  *
  * @param {string} dirname The import.meta.dirname of the package
- * @param {object} options Optional overrides; `clockFunction` and `monotonicFunction` name the one function allowed to read each clock; `defaultProject` replaces the files linted outside tsconfig.json
+ * @param {object} options Optional overrides; `clockFunction` and `monotonicFunction` name the one function allowed to read each clock, `measureFunction` the one allowed to measure an element; `defaultProject` replaces the files linted outside tsconfig.json
  * @returns {Array}
  */
 export function createBaseConfig(dirname, options = {}) {

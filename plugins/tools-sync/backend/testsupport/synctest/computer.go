@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -22,10 +23,8 @@ import (
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/conflict"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/digest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/folders"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/heads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	serveradapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/server"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/vaultnames"
@@ -39,18 +38,20 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/join"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/linkcourier"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listheads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/localchanges"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/preview"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/upload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/errorwire"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/syncwire"
 )
 
 // Host is the host of a computer for the plugin: the vaults of the installation and the files and the store
@@ -115,6 +116,7 @@ type Computer struct {
 	network        *link
 	healthEndpoint hostcall.Endpoint
 	token          atomic.Value
+	signedIn       atomic.Pointer[chan struct{}]
 	downloadsOnce  sync.Once
 	downloads      *download.DownloadFile
 	retries        *pull.Retries
@@ -207,7 +209,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	c := &Computer{
 		Clock: clock, Server: server, Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
 		Cloud: nil, Roots: server.getRoots(), State: nil,
-		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{},
+		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signedIn: atomic.Pointer[chan struct{}]{},
 		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: pull.NewRetries(), subscriptions: nil,
 		Account:        accountadapter.New(client),
 		Sessions:       serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: web, Now: clock.Now}),
@@ -215,6 +217,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	}
 	c.State = hoststore.New(c.Host).WithServer(server.URL)
 	c.token.Store("")
+	c.signedIn.Store(new(make(chan struct{})))
 	c.Cloud = c.NewCloud(server.URL, c.SignIn)
 	return c
 }
@@ -247,7 +250,12 @@ func (c *Computer) SignIn(ctx context.Context) error {
 		return err
 	}
 	c.token.Store(opened.Token)
+	close(*c.signedIn.Swap(new(make(chan struct{}))))
 	return nil
+}
+
+func (c *Computer) WatchSignIn() <-chan struct{} {
+	return *c.signedIn.Load()
 }
 
 func (c *Computer) AddVault(t *testing.T, name string) {
@@ -273,16 +281,16 @@ func (c *Computer) LocalChangesDeps() localchanges.Deps {
 	return localchanges.Deps{Host: c.Host, State: c.State, Clock: c.Clock}
 }
 
-func (c *Computer) WireDeps() syncwire.Deps {
+func (c *Computer) WireDeps() assembly.PassDeps {
 	uploader := cloud.NewUploader(c.Cloud, c.Clock.Now)
-	wired := syncwire.Deps{
+	wired := assembly.PassDeps{
 		Deps: c.SyncDeps(), BlobUploader: c.Cloud,
 		BlobEncoder: blobseal.Cipher{}, Uploads: uploader, UploadEntries: c.State, DownloadBlobs: cloud.NewBlobs(c.Cloud), DownloadEntries: c.State,
 		Pending: c.State, Approvals: c.State, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Digests: digest.Sha256{},
-		Conflicts: conflict.New(conflict.Deps{Host: c.Host}), LazyHeavy: c.LazyHeavy,
+		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}), LazyHeavy: c.LazyHeavy,
 		Downloads: nil, Retries: c.retries,
 	}
-	c.downloadsOnce.Do(func() { c.downloads = syncwire.NewDownloads(wired) })
+	c.downloadsOnce.Do(func() { c.downloads = assembly.NewDownloads(wired) })
 	wired.Downloads = c.downloads
 	return wired
 }
@@ -302,8 +310,8 @@ func (c *Computer) PullDeps() pull.Deps {
 	wired := c.WireDeps()
 	return pull.Deps{
 		Revisions: wired.Revisions, Format: wired.RevisionFormat, Opener: wired.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: c.Account, Host: c.Host, State: c.State, Downloads: wired.Downloads,
-		Guard: syncwire.NewGuard(wired), Health: c.NewHealth(),
-		Conflicts: conflict.New(conflict.Deps{Host: c.Host}), Clock: c.Clock, LazyHeavy: c.LazyHeavy, Retries: c.retries,
+		Guard: assembly.NewGuard(wired), Health: c.NewHealth(),
+		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}), Clock: c.Clock, LazyHeavy: c.LazyHeavy, Retries: c.retries,
 	}
 }
 
@@ -321,17 +329,17 @@ func (c *Computer) SyncDeps() syncvault.Deps {
 			Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide,
 			CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud),
 		},
-		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, ShareRevisionFormat: cloud.RevisionFormat{}, ShareStates: c.State,
+		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, ShareRevisionFormat: cloud.RevisionFormat{}, ShareStates: c.State, OwnedShares: c.State,
 		Box: c.Account, Vaults: c.Vaults, Folders: c.Folders, Forget: c.State, Cloud: catalogSide, Challenges: c.Sessions, Locker: c.State,
 	}
 }
 
 func (c *Computer) NewSyncVault() *syncvault.SyncVault {
-	return syncwire.NewSyncVault(c.WireDeps())
+	return assembly.NewSyncVault(c.WireDeps())
 }
 
 func (c *Computer) NewSyncVaultReading(shares syncvault.SharesReader) *syncvault.SyncVault {
-	return syncwire.NewSyncVaultReading(c.WireDeps(), shares)
+	return assembly.NewSyncVaultReading(c.WireDeps(), shares)
 }
 
 func (c *Computer) Sync(ctx context.Context, id domain.VaultID) error {
@@ -378,9 +386,11 @@ func (c *Computer) DeleteDeps() deletions.Deps {
 
 func (c *Computer) PreviewDeps() preview.Deps {
 	return preview.Deps{
-		Heads: heads.New(heads.Deps{
-			Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud,
-			Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Crypto: c.Account, Identity: c.Account,
+		Heads: listheads.NewListHeads(listheads.Deps{
+			Keys: catalog.NewListVaultKeys(c.CatalogDeps()),
+			Heads: restore.NewListVaultHeads(restore.HeadDeps{
+				Identity: c.Account, Chain: c.Cloud, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{},
+			}),
 		}),
 		Host: c.Host,
 	}
@@ -399,8 +409,8 @@ func (c *Computer) RestoreDeps() restore.Deps {
 // timeout, both over the network link of this computer, and refresh as the way to sign in again.
 func (c *Computer) NewCloud(address string, refresh func(context.Context) error) *cloud.Cloud {
 	return cloud.New(cloud.Config{
-		Address: address, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network},
-		Token: c.getToken, Refresh: refresh, Roots: c.Roots, Now: c.Clock.Now, Storage: nil, StorageTimeout: 0, Serials: nil, Clock: instantClock{Clock: c.Clock}, Jitter: NewJitter(0),
+		Address: address, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network}, Token: c.getToken, Roots: c.Roots, Now: c.Clock.Now,
+		Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Storage: nil, StorageTimeout: 0, Serials: nil, Clock: instantClock{Clock: c.Clock}, Jitter: NewJitter(0),
 	})
 }
 
@@ -413,11 +423,15 @@ func (c *Computer) RotateDeps() rotatevaultkeys.Deps {
 func (c *Computer) ChainDeps() chaincourier.Deps {
 	return chaincourier.Deps{
 		Identity: c.Account, Core: c.Client, Chain: c.Cloud, Health: c.NewHealth(), Clock: c.Clock, Sightings: c.State, Endorse: endorse.NewEndorse(c.EndorseDeps()),
+		Boundaries: revokebounds.NewReadBoundaries(c.BoundaryDeps()),
 	}
 }
 
 func (c *Computer) EndorseDeps() endorse.Deps {
-	return endorse.Deps{Identity: c.Account, Host: c.Host, State: c.State, Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}}
+	return endorse.Deps{
+		Identity: c.Account, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud, Crypto: c.Account,
+		Shares: share.NewReadShares(c.ShareDeps()), Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Random: rand.Reader,
+	}
 }
 
 func (c *Computer) LinkDeps() linkcourier.Deps {
@@ -429,7 +443,7 @@ func (c *Computer) LinkDeps() linkcourier.Deps {
 func (c *Computer) ShareDeps() share.Deps {
 	return share.Deps{
 		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{},
-		Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Links: c.State, States: c.State,
+		Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Links: c.State, States: c.State, OwnedShares: c.State,
 		Clock: c.Clock, Random: rand.Reader,
 	}
 }

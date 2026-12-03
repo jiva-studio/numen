@@ -4,7 +4,6 @@ package todos
 import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/api"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
-	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
@@ -46,13 +45,13 @@ func EncodeResult(result complete.Result) api.SetTaskDoneResponse {
 	return response
 }
 
-// DecodeFilter returns the filter a message asks for.
-func DecodeFilter(message api.Filter) filter.Filter {
+// DecodeFilter returns the filter a message asks for, or the reason the filter cannot be answered.
+func DecodeFilter(message api.Filter) (filter.Filter, error) {
 	statuses := make([]todo.Status, 0, len(message.Status))
 	for _, status := range message.Status {
 		statuses = append(statuses, todo.Status(status))
 	}
-	return filter.Filter{
+	f := filter.Filter{
 		Status:     statuses,
 		Due:        filter.DueFilter(message.Due),
 		From:       message.From,
@@ -63,6 +62,7 @@ func DecodeFilter(message api.Filter) filter.Filter {
 		Path:       message.Path,
 		Text:       message.Text,
 	}
+	return f, f.Validate()
 }
 
 // EncodeFields returns the message of the projects, the contexts and the tags. Its lists are never nil.
@@ -83,8 +83,7 @@ func ClampLimit(asked, defaultLimit, maxLimit int) int {
 	return filter.ClampLimit(asked, defaultLimit, maxLimit)
 }
 
-// NewIndex returns an empty index of the notes the reader and the lister show, read with todo.ParseNote
-// and kept as the persistence describes.
-func NewIndex(files ports.FileReader, notes ports.NoteLister, front ports.Frontmatter, p index.Persistence) *index.Index {
-	return index.NewPersistent(files, notes, front, todo.ParseNote, p)
+// ParseNote returns the tasks of a note in the order of its lines.
+func ParseNote(raw []byte) ([]todo.Task, error) {
+	return todo.ParseNote(raw)
 }

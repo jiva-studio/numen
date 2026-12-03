@@ -16,3 +16,15 @@ type System struct{}
 func (System) Now() time.Time {
 	return time.Now()
 }
+
+// StartTimer returns a channel that receives the time once d has passed. A plugin takes this timer or
+// declares its own port for it.
+func (System) StartTimer(d time.Duration) <-chan time.Time {
+	return time.After(d)
+}
+
+// Schedule runs fn in its own goroutine once d has passed. The returned stop prevents the run and reports
+// whether it did; it reports false where fn has been started already.
+func (System) Schedule(d time.Duration, fn func()) func() bool {
+	return time.AfterFunc(d, fn).Stop
+}

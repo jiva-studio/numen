@@ -105,7 +105,7 @@ const (
 	// No installed and enabled plugin provides this connection type.
 	ErrorCode_ERROR_CODE_TYPE_UNAVAILABLE ErrorCode = 35
 	// The installation has no search model.
-	ErrorCode_ERROR_CODE_NO_MODEL ErrorCode = 36
+	ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE ErrorCode = 36
 	// The recipe is not the one of the model in use.
 	ErrorCode_ERROR_CODE_RECIPE_MISMATCH ErrorCode = 37
 	// The call exceeds the allowed count or size limit.
@@ -153,6 +153,9 @@ const (
 	ErrorCode_ERROR_CODE_EMPTY_PASSPHRASE ErrorCode = 58
 	// A text that is not the text of a QR code of a link.
 	ErrorCode_ERROR_CODE_LINK_TEXT_INVALID ErrorCode = 59
+	// A folder is at the path, or a file is where a folder of the path should
+	// be. The path holds no note.
+	ErrorCode_ERROR_CODE_IS_FOLDER ErrorCode = 60
 )
 
 // Enum value maps for ErrorCode.
@@ -194,7 +197,7 @@ var (
 		33: "ERROR_CODE_PRODUCT_MISMATCH",
 		34: "ERROR_CODE_KEY_STORE_FAILED",
 		35: "ERROR_CODE_TYPE_UNAVAILABLE",
-		36: "ERROR_CODE_NO_MODEL",
+		36: "ERROR_CODE_NO_SEARCH_SOURCE",
 		37: "ERROR_CODE_RECIPE_MISMATCH",
 		38: "ERROR_CODE_LIMIT_EXCEEDED",
 		39: "ERROR_CODE_HASH_MISMATCH",
@@ -218,6 +221,7 @@ var (
 		57: "ERROR_CODE_WRONG_PASSPHRASE",
 		58: "ERROR_CODE_EMPTY_PASSPHRASE",
 		59: "ERROR_CODE_LINK_TEXT_INVALID",
+		60: "ERROR_CODE_IS_FOLDER",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":              0,
@@ -256,7 +260,7 @@ var (
 		"ERROR_CODE_PRODUCT_MISMATCH":         33,
 		"ERROR_CODE_KEY_STORE_FAILED":         34,
 		"ERROR_CODE_TYPE_UNAVAILABLE":         35,
-		"ERROR_CODE_NO_MODEL":                 36,
+		"ERROR_CODE_NO_SEARCH_SOURCE":         36,
 		"ERROR_CODE_RECIPE_MISMATCH":          37,
 		"ERROR_CODE_LIMIT_EXCEEDED":           38,
 		"ERROR_CODE_HASH_MISMATCH":            39,
@@ -280,6 +284,7 @@ var (
 		"ERROR_CODE_WRONG_PASSPHRASE":         57,
 		"ERROR_CODE_EMPTY_PASSPHRASE":         58,
 		"ERROR_CODE_LINK_TEXT_INVALID":        59,
+		"ERROR_CODE_IS_FOLDER":                60,
 	}
 )
 
@@ -611,7 +616,7 @@ const file_numen_v1_shared_proto_rawDesc = "" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
 	"\x05group\x18\x03 \x01(\tR\x05group\x12\x16\n" +
 	"\x06detail\x18\x04 \x01(\tR\x06detail\x12\x12\n" +
-	"\x04when\x18\x05 \x01(\tR\x04when*\xbe\r\n" +
+	"\x04when\x18\x05 \x01(\tR\x04when*\xe0\r\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14ERROR_CODE_NOT_FOUND\x10\x01\x12\x19\n" +
@@ -649,8 +654,8 @@ const file_numen_v1_shared_proto_rawDesc = "" +
 	"\x13ERROR_CODE_DISABLED\x10 \x12\x1f\n" +
 	"\x1bERROR_CODE_PRODUCT_MISMATCH\x10!\x12\x1f\n" +
 	"\x1bERROR_CODE_KEY_STORE_FAILED\x10\"\x12\x1f\n" +
-	"\x1bERROR_CODE_TYPE_UNAVAILABLE\x10#\x12\x17\n" +
-	"\x13ERROR_CODE_NO_MODEL\x10$\x12\x1e\n" +
+	"\x1bERROR_CODE_TYPE_UNAVAILABLE\x10#\x12\x1f\n" +
+	"\x1bERROR_CODE_NO_SEARCH_SOURCE\x10$\x12\x1e\n" +
 	"\x1aERROR_CODE_RECIPE_MISMATCH\x10%\x12\x1d\n" +
 	"\x19ERROR_CODE_LIMIT_EXCEEDED\x10&\x12\x1c\n" +
 	"\x18ERROR_CODE_HASH_MISMATCH\x10'\x12\x1c\n" +
@@ -673,7 +678,8 @@ const file_numen_v1_shared_proto_rawDesc = "" +
 	"\x19ERROR_CODE_CHAIN_OUTDATED\x108\x12\x1f\n" +
 	"\x1bERROR_CODE_WRONG_PASSPHRASE\x109\x12\x1f\n" +
 	"\x1bERROR_CODE_EMPTY_PASSPHRASE\x10:\x12 \n" +
-	"\x1cERROR_CODE_LINK_TEXT_INVALID\x10;BHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\x1cERROR_CODE_LINK_TEXT_INVALID\x10;\x12\x18\n" +
+	"\x14ERROR_CODE_IS_FOLDER\x10<BHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_shared_proto_rawDescOnce sync.Once

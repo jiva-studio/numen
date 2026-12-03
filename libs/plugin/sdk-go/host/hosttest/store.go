@@ -139,10 +139,13 @@ func (d disk) stat(filePath string) (domain.FileStat, error) {
 	}
 	info, err := os.Stat(target)
 	if errors.Is(err, syscall.ENOTDIR) {
-		return domain.FileStat{}, host.ErrNotANote
+		return domain.FileStat{}, host.ErrIsFolder
 	}
 	if err != nil {
 		return domain.FileStat{}, err
+	}
+	if info.IsDir() {
+		return domain.FileStat{}, host.ErrIsFolder
 	}
 	if !info.Mode().IsRegular() {
 		return domain.FileStat{}, host.ErrNotANote

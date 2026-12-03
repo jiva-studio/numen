@@ -7,35 +7,23 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchprogress"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listdownloads"
 )
-
-// Deps are what the methods need.
-type Deps struct {
-	Fetch            fetchfile.Deps
-	Entries          ports.DownloadEntries
-	GetReceivedBytes func(header []byte, nextChunk uint64) int64
-}
 
 // Downloads answers the methods of the downloads.
 type Downloads struct {
-	fetch            *fetchfile.FetchFile
-	drop             *dropdownload.DropDownload
-	entries          ports.DownloadEntries
-	host             ports.Host
-	getReceivedBytes func(header []byte, nextChunk uint64) int64
+	fetch    *fetchfile.FetchFile
+	drop     *dropdownload.DropDownload
+	list     *listdownloads.ListDownloads
+	progress *fetchprogress.GetFetchProgress
 }
 
-// New returns the methods over the dependencies.
-func New(deps Deps) *Downloads {
-	return &Downloads{
-		fetch:   fetchfile.NewFetchFile(deps.Fetch),
-		drop:    dropdownload.NewDropDownload(dropdownload.Deps{Host: deps.Fetch.Host, State: deps.Fetch.State}),
-		entries: deps.Entries,
-		host:    deps.Fetch.Host, getReceivedBytes: deps.GetReceivedBytes,
-	}
+// New returns the methods over the use cases.
+func New(fetch *fetchfile.FetchFile, drop *dropdownload.DropDownload, list *listdownloads.ListDownloads, progress *fetchprogress.GetFetchProgress) *Downloads {
+	return &Downloads{fetch: fetch, drop: drop, list: list, progress: progress}
 }
 
 // Close stops the downloads that run and refuses new ones, so that the next session builds its own over the same parts.
@@ -54,68 +42,20 @@ func (d *Downloads) DropDownload(ctx context.Context, request api.DropDownloadRe
 // GetDownloads lists the downloads that were started and not finished, with the bytes that came and the size of
 // each file.
 func (d *Downloads) GetDownloads(ctx context.Context, _ api.GetDownloadsRequest) (api.GetDownloadsResponse, error) {
-	vaults, err := d.host.GetVaults(ctx)
+	downloads, err := d.list.Execute(ctx)
 	if err != nil {
 		return api.GetDownloadsResponse{Downloads: nil}, err
 	}
-	listed := []api.Download{}
-	for _, vault := range vaults {
-		kept, err := d.getVaultDownloads(ctx, vault.ID)
-		if err != nil {
-			return api.GetDownloadsResponse{Downloads: nil}, err
-		}
-		listed = append(listed, kept...)
+	listed := make([]api.Download, 0, len(downloads))
+	for _, one := range downloads {
+		listed = append(listed, api.Download{VaultID: string(one.Vault), Path: one.Path, Bytes: one.Bytes, Total: one.Total})
 	}
 	return api.GetDownloadsResponse{Downloads: listed}, nil
-}
-
-func (d *Downloads) getVaultDownloads(ctx context.Context, id domain.VaultID) ([]api.Download, error) {
-	entries, err := d.entries.ReadDownloads(ctx, id)
-	if err != nil || len(entries) == 0 {
-		return nil, err
-	}
-	absent, err := d.host.GetAbsent(id).ListAbsentFiles(ctx)
-	if err != nil {
-		return nil, err
-	}
-	sizes := map[string]int64{}
-	for _, file := range absent {
-		sizes[file.Path] = file.Size
-	}
-	listed := make([]api.Download, 0, len(entries))
-	for _, entry := range entries {
-		listed = append(listed, api.Download{VaultID: string(id), Path: entry.Path, Bytes: d.getReceivedBytes(entry.Header, entry.NextChunk), Total: sizes[entry.Path]})
-	}
-	return listed, nil
 }
 
 // GetFetchProgress says how many bytes of the running download of the file at the path of the vault have come. No download
 // of the path running is not known.
 func (d *Downloads) GetFetchProgress(ctx context.Context, request api.GetFetchProgressRequest) (api.GetFetchProgressResponse, error) {
-	progress, isRunning := d.fetch.GetProgress(domain.VaultID(request.VaultID), request.Path)
-	if !isRunning {
-		return api.GetFetchProgressResponse{IsKnown: false, BytesDone: 0, BytesTotal: 0}, nil
-	}
-	done := progress.Bytes
-	if progress.IsStaged {
-		staged, err := d.getStagedBytes(ctx, progress.Vault, request.Path)
-		if err != nil {
-			return api.GetFetchProgressResponse{IsKnown: false, BytesDone: 0, BytesTotal: 0}, err
-		}
-		done = min(staged, progress.Total)
-	}
-	return api.GetFetchProgressResponse{IsKnown: true, BytesDone: done, BytesTotal: progress.Total}, nil
-}
-
-func (d *Downloads) getStagedBytes(ctx context.Context, id domain.VaultID, path string) (int64, error) {
-	entries, err := d.entries.ReadDownloads(ctx, id)
-	if err != nil {
-		return 0, err
-	}
-	for _, entry := range entries {
-		if entry.Path == path {
-			return d.getReceivedBytes(entry.Header, entry.NextChunk), nil
-		}
-	}
-	return 0, nil
+	progress, err := d.progress.Execute(ctx, domain.VaultID(request.VaultID), request.Path)
+	return api.GetFetchProgressResponse{IsKnown: progress.IsKnown, BytesDone: progress.BytesDone, BytesTotal: progress.BytesTotal}, err
 }

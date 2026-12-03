@@ -238,8 +238,8 @@ func TestSyncVault_CountsTheNotesChangedOnTwoComputers(t *testing.T) {
 
 	sync(t, p.b, target)
 
-	if !p.b.HasItem("2 notes changed on two computers") {
-		t.Errorf("health items = %+v, want 2 notes changed on two computers", p.b.Health.List())
+	if !p.b.HasItem("2 files changed on two computers") {
+		t.Errorf("health items = %+v, want 2 files changed on two computers", p.b.Health.List())
 	}
 }
 

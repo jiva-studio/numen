@@ -133,7 +133,7 @@ export const ChangedOnTwoDevices: Story = {
   args: { client: createClient({ vaults: [{ ...work, conflictCount: 3 }] }), now: () => NOW },
   play: async ({ canvasElement }) => {
     await expect(
-      await within(canvasElement).findByText('3 notes changed on two devices'),
+      await within(canvasElement).findByText('3 files changed on two devices'),
     ).toBeVisible()
   },
 }

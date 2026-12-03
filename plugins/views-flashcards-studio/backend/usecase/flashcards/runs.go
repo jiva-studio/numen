@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 )
 
 // ErrNoRun is an answer named against a run this backend did not open. A run is one session at one
@@ -27,11 +28,11 @@ func NewRunRegistry() *RunRegistry {
 	return &RunRegistry{mu: sync.Mutex{}, run: make(map[domain.VaultID]*LogWriter)}
 }
 
-// Open opens a new run on v at now and makes it the active run for v.
+// Open opens a new run on v at the time now gives and makes it the active run for v.
 func (r *RunRegistry) Open(
-	ctx context.Context, log Log, v domain.Vault, now time.Time,
+	ctx context.Context, log Log, v domain.Vault, now ports.Clock,
 ) (*LogWriter, error) {
-	run, err := log.Open(ctx, v, now)
+	run, err := log.Open(ctx, v, now.Now())
 	if err != nil {
 		return nil, err
 	}

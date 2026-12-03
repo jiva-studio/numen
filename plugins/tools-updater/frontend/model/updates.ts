@@ -2,6 +2,8 @@
  * The checks for a newer build: when they run, what the last one found, and what the person did
  * with the announcement.
  *
+ * The first check waits a few minutes after the start, or runs at once on request.
+ *
  * A check that reaches no answer is not shown. It is repeated after a short wait, and then at the
  * interval the setting names.
  */
@@ -16,7 +18,7 @@ import type {
 } from '@numen/plugin-sdk'
 import type { UpdateApi } from '../api/wire'
 import type { Status, Update } from '../api/updater'
-import { RETRY_DELAYS_MS, SETTLE_DELAY_MS, getIntervalMs } from './waits'
+import { FIRST_CHECK_DELAY_MS, RETRY_DELAYS_MS, SETTLE_DELAY_MS, getIntervalMs } from './waits'
 
 /** Starts and stops the waits between checks. */
 export interface Timer {
@@ -36,7 +38,7 @@ export interface Updates {
   readonly status: Readonly<Ref<Status>>
   readonly announced: ComputedRef<Update | null>
   readonly schedule: {
-    /** Checks now and keeps checking at the interval of the setting. */
+    /** Checks after the first delay and keeps checking at the interval of the setting. */
     start(): void
     /** Ends the waits between checks. */
     stop(): void
@@ -44,6 +46,8 @@ export interface Updates {
     reschedule(): void
     /** Checks after a short wait, for a change of the feed. */
     checkSoon(): void
+    /** Checks now, for the command. */
+    checkNow(): void
   }
   readonly announcement: {
     dismiss(): void
@@ -111,7 +115,7 @@ export function createUpdates(deps: UpdateDeps): Updates {
       start: () => {
         isStopped = false
         failureCount = 0
-        runCheck()
+        wait(FIRST_CHECK_DELAY_MS)
       },
       stop: () => {
         isStopped = true
@@ -122,6 +126,12 @@ export function createUpdates(deps: UpdateDeps): Updates {
         failureCount = 0
         status.value = { state: 'unchecked' }
         wait(SETTLE_DELAY_MS)
+      },
+      checkNow: () => {
+        if (isStopped) return
+        failureCount = 0
+        clearWait()
+        runCheck()
       },
     },
     announcement: {

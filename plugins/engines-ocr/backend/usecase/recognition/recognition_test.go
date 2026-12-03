@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/wasm"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/document"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
@@ -126,6 +127,7 @@ type scene struct {
 	texts      *hosttest.Texts
 	queue      *hosttest.Queue
 	recognizer *pages
+	documents  *document.Reader
 	run        *recognition.Recognition
 
 	mu       sync.Mutex
@@ -179,26 +181,31 @@ func newScene(t *testing.T) *scene {
 		s.vault.WriteFile(path, raw)
 		s.texts.WriteFile(path, []byte(raw))
 	}
-	documents := document.NewReader()
-	run, err := recognition.New(
-		recognition.Host{
-			GetVault: func(id domain.VaultID) recognition.Files { return s.vault.With(id) }, Store: foldersOf(s.store),
-			GetTexts: s.textsOf, Queue: s.queue, Documents: documents, Report: s.keepFailure,
-		},
-		func(context.Context) (ports.Recognizer, error) { return s.recognizer, nil },
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
+	s.documents = document.NewReader()
 	compilation := wasm.NewCompilationCache(os.Getenv(cacheEnv))
 	t.Cleanup(func() {
 		if err := compilation.Close(context.WithoutCancel(t.Context())); err != nil {
 			t.Error(err)
 		}
 	})
-	documents.SetCompilationCache(compilation)
-	s.run = run
+	s.documents.SetCompilationCache(compilation)
+	s.restart(t)
 	return s
+}
+
+func (s *scene) restart(t *testing.T) {
+	t.Helper()
+	run, err := recognition.New(
+		recognition.Host{
+			GetVault: func(id domain.VaultID) recognition.Files { return s.vault.With(id) }, Store: foldersOf(s.store),
+			GetTexts: s.textsOf, Queue: s.queue, Documents: s.documents, Report: s.keepFailure,
+		},
+		func(context.Context) (ports.Recognizer, error) { return s.recognizer, nil },
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.run = run
 }
 
 func (s *scene) readLiveText(t *testing.T, path string) domain.VersionText {
@@ -336,7 +343,7 @@ func TestRecognizeResumesFromTheProgressRecord(t *testing.T) {
 	}
 }
 
-func TestRecognizeEmptyScanKeepsNothing(t *testing.T) {
+func TestRecognizeEmptyScanKeepsItsFailure(t *testing.T) {
 	s := newScene(t)
 	s.recognizer.says = ""
 
@@ -350,16 +357,104 @@ func TestRecognizeEmptyScanKeepsNothing(t *testing.T) {
 	if len(listing.Versions) != 0 {
 		t.Errorf("a scan that says nothing has versions %+v", listing.Versions)
 	}
-	files, err := s.store.List(t.Context())
+	const reason = "books/scan.pdf says nothing that could be read, and nothing was kept"
+	if rec := s.readRecord(t, "books/scan.pdf"); rec.Failure != reason || len(rec.Pages) != 0 {
+		t.Errorf("a scan that says nothing keeps %+v, want only its failure", rec)
+	}
+	tasks := s.queue.ListTasks()
+	if len(tasks) != 1 || tasks[0].FailureReason != reason {
+		t.Errorf("tasks %+v, want the task failed with what was read", tasks)
+	}
+	s.restart(t)
+
+	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: false}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := s.recognizer.getPageCount(); got != 2 {
+		t.Errorf("%d pages were read, want the unchanged scan that says nothing not read again", got)
+	}
+}
+
+func (s *scene) readRecord(t *testing.T, path string) *progress.Record {
+	t.Helper()
+	raw, err := s.store.Read(t.Context(), progress.GetRecordName(path))
+	if err != nil {
+		t.Fatalf("read the record of %s: %v", path, err)
+	}
+	rec, err := progress.ParseRecord(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 0 {
-		t.Errorf("a scan that says nothing keeps %+v", files)
+	return rec
+}
+
+func (s *scene) failInBackground(t *testing.T) {
+	t.Helper()
+	s.recognizer.err = errors.New("the model ran out of memory")
+	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: false}); err == nil {
+		t.Fatal("a recognizer that failed recognized the file")
 	}
-	tasks := s.queue.ListTasks()
-	if len(tasks) != 1 || tasks[0].FailureReason != "books/scan.pdf says nothing that could be read, and nothing was kept" {
-		t.Errorf("tasks %+v, want the task failed with what was read", tasks)
+	s.recognizer.err = nil
+	s.restart(t)
+}
+
+func TestRecognizeKeepsTheFailureOfAFile(t *testing.T) {
+	s := newScene(t)
+
+	s.failInBackground(t)
+
+	if rec := s.readRecord(t, "books/scan.pdf"); !strings.Contains(rec.Failure, "out of memory") {
+		t.Errorf("the record %+v keeps no reason of the failure", rec)
+	}
+}
+
+func TestRecognizeDoesNotRetryAnUnchangedFailedFileInBackground(t *testing.T) {
+	s := newScene(t)
+	s.failInBackground(t)
+
+	err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: false})
+
+	if err != nil || s.recognizer.getPageCount() != 1 {
+		t.Fatalf("recognized (%v) after %d pages, want the unchanged failed file not read again", err, s.recognizer.getPageCount())
+	}
+	if listing, err := s.texts.ListVersions(t.Context(), "books/scan.pdf"); err != nil || len(listing.Versions) != 0 {
+		t.Errorf("the skipped file has versions %+v (%v)", listing.Versions, err)
+	}
+	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
+		t.Errorf("tasks %+v after the skipped run", tasks)
+	}
+}
+
+func TestRecognizeRetriesAFailedFileThatChanged(t *testing.T) {
+	s := newScene(t)
+	s.failInBackground(t)
+	changed := readFixture(t, "scan.pdf") + "\n% scanned again\n"
+	s.vault.WriteFile("books/scan.pdf", changed)
+	s.texts.WriteFile("books/scan.pdf", []byte(changed))
+
+	err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: false})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := s.readLiveText(t, "books/scan.pdf"); !strings.Contains(text.Text, "page one") {
+		t.Errorf("the changed file reads %q, want it recognized", text.Text)
+	}
+}
+
+func TestRecognizeRetriesAFailedFileTheUserAsksFor(t *testing.T) {
+	s := newScene(t)
+	s.failInBackground(t)
+
+	err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := s.readLiveText(t, "books/scan.pdf")
+	if names := s.getStoreNames(t); len(names) != 1 || names[0] != text.Version().File {
+		t.Errorf("the folder holds %v, want only the version file %s", names, text.Version().File)
 	}
 }
 

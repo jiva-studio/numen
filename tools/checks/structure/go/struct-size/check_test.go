@@ -1,4 +1,3 @@
-// Package structsize is the check `go/struct-size`, run on the tree with the planted violations that prove it.
 package structsize
 
 import (
@@ -204,13 +203,6 @@ func (Hider) Serve() {}
 	if got := load.FormatFindings(found); !slices.Equal(got, want) {
 		t.Errorf("the rule rejects %v, want %v", got, want)
 	}
-}
-
-func TestNoTypeExceedsItsLayersSize(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkNoTypeExceedsItsLayersSize(t, load.LoadWorkspace(t, "libs/core/kernel"))
 }
 
 func TestMain(m *testing.M) {

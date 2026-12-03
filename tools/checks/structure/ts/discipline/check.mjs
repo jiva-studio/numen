@@ -229,23 +229,75 @@ function getComments(file, text) {
   return [];
 }
 
-/** The string literals of a script that sit in a configuration array of file names: `ignores` and `files`. */
+/**
+ * The string literals that sit in a configuration entry of file names (`ignores` and `files`), whether the entry holds
+ * them, names a constant that holds them, or spreads one. A constant is followed to the literals of its value, resolved through the lexical scope of its use.
+ */
 function findFileEntriesInConfig(file, text) {
   const ts = require("typescript");
   const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const found = [];
-  const visit = (node) => {
-    if (ts.isPropertyAssignment(node) && ts.isArrayLiteralExpression(node.initializer) && ["ignores", "files"].includes(node.name.getText(sourceFile))) {
-      for (const element of node.initializer.elements) {
-        if (ts.isStringLiteralLike(element) && SOURCE_FILE_NAME.test(path.posix.basename(element.text))) {
-          found.push({ file, line: sourceFile.getLineAndCharacterOfPosition(element.getStart(sourceFile)).line + 1, symbol: `file entry ${JSON.stringify(element.text)}` });
-        }
+  const scopes = new WeakMap();
+  const getDeclarations = (scope) => {
+    if (scopes.has(scope)) return scopes.get(scope);
+    const declared = new Map();
+    const declare = (name, initializer) => {
+      if (ts.isIdentifier(name)) declared.set(name.text, initializer);
+      else name.forEachChild((element) => ts.isBindingElement(element) && declare(element.name, undefined));
+    };
+    const declareList = (list) => {
+      if (!list || !ts.isVariableDeclarationList(list)) return;
+      const isConst = Boolean(list.flags & ts.NodeFlags.Const);
+      list.declarations.forEach((one) => declare(one.name, isConst ? one.initializer : undefined));
+    };
+    if (ts.isSourceFile(scope) || ts.isBlock(scope) || ts.isModuleBlock(scope) || ts.isCaseClause(scope) || ts.isDefaultClause(scope)) {
+      scope.statements.forEach((statement) => {
+        if (ts.isVariableStatement(statement)) declareList(statement.declarationList);
+        else if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) declared.set(statement.name.text, undefined);
+      });
+    } else if (ts.isFunctionLike(scope)) {
+      scope.parameters.forEach((one) => declare(one.name, undefined));
+    } else if (ts.isForStatement(scope) || ts.isForInStatement(scope) || ts.isForOfStatement(scope)) {
+      declareList(scope.initializer);
+    } else if (ts.isCatchClause(scope) && scope.variableDeclaration) {
+      declare(scope.variableDeclaration.name, undefined);
+    }
+    scopes.set(scope, declared);
+    return declared;
+  };
+  /** The initializer of the constant that a use of the name resolves to through the enclosing scopes, if it is one. */
+  const resolve = (use) => {
+    for (let scope = use.parent; scope; scope = scope.parent) {
+      const declared = getDeclarations(scope);
+      if (declared.has(use.text)) return declared.get(use.text);
+    }
+    return undefined;
+  };
+  const found = new Map();
+  const collect = (node, followed) => {
+    if (ts.isStringLiteralLike(node)) {
+      if (SOURCE_FILE_NAME.test(path.posix.basename(node.text)) && !found.has(node.pos)) {
+        found.set(node.pos, { file, line: sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1, symbol: `file entry ${JSON.stringify(node.text)}` });
       }
+    } else if (ts.isIdentifier(node)) {
+      const value = resolve(node);
+      if (value && !followed.has(value)) collect(value, new Set(followed).add(value));
+    } else if (ts.isArrayLiteralExpression(node)) {
+      node.elements.forEach((element) => collect(element, followed));
+    } else if (ts.isSpreadElement(node) || ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)) {
+      collect(node.expression, followed);
+    } else if (ts.isConditionalExpression(node)) {
+      collect(node.whenTrue, followed);
+      collect(node.whenFalse, followed);
+    }
+  };
+  const visit = (node) => {
+    if ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) && ["ignores", "files"].includes(node.name.getText(sourceFile))) {
+      collect(ts.isPropertyAssignment(node) ? node.initializer : node.name, new Set());
     }
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
-  return found;
+  return [...found.values()].sort((a, b) => a.line - b.line);
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { PluginContext, PluginSettings } from '@numen/plugin-sdk'
+import type { PluginIdentity, PluginSettings } from '@numen/plugin-sdk'
 import type { AccountClient } from '../api/account'
 import type { SubscriptionClient } from '../api/subscription'
 import type { SaveFile } from '../api/saveFile'
@@ -12,7 +12,7 @@ export interface UseSubscriptionOptions {
   readonly client?: SubscriptionClient | undefined
   readonly accountClient?: AccountClient | undefined
   readonly saveFile?: SaveFile | undefined
-  readonly openExternal: PluginContext['identity']['openExternal']
+  readonly openExternal: PluginIdentity['openExternal']
   readonly isPurchaseBlocked?: boolean | undefined
   readonly now?: (() => Date) | undefined
   readonly pollEveryMs?: number | undefined

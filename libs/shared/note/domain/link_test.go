@@ -3,6 +3,7 @@ package domain_test
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -134,5 +135,44 @@ func TestANameContainingALineBreakOrNothingIsNotReachable(t *testing.T) {
 		if domain.IsNameable(name) {
 			t.Errorf("%q is said to be reachable", name)
 		}
+	}
+}
+
+func TestDedupeLinksKeepsTheLinkWithARoleOverAMention(t *testing.T) {
+	mention := domain.ResolvedLink{Link: domain.Link{Role: domain.RoleRef}, To: "b.md"}
+	parent := domain.ResolvedLink{Link: domain.Link{Role: domain.RoleParent}, To: "b.md"}
+
+	got := domain.DedupeLinks([]domain.ResolvedLink{mention, parent, mention})
+
+	if len(got) != 1 || got[0].Role != domain.RoleParent {
+		t.Fatalf("got %+v, want the parent link only", got)
+	}
+}
+
+func TestDedupeLinksKeysAnUnresolvedLinkByItsTarget(t *testing.T) {
+	a := domain.ResolvedLink{Link: domain.Link{Target: domain.Address{Scheme: domain.SchemeName, Value: "a"}}}
+	b := domain.ResolvedLink{Link: domain.Link{Target: domain.Address{Scheme: domain.SchemeName, Value: "b"}}}
+
+	got := domain.DedupeLinks([]domain.ResolvedLink{a, b, a})
+
+	if len(got) != 2 || got[0].Target.Value != "a" || got[1].Target.Value != "b" {
+		t.Fatalf("got %+v, want a then b", got)
+	}
+}
+
+func TestDedupeLinksOrdersByFirstOccurrence(t *testing.T) {
+	var in []domain.ResolvedLink
+	for _, to := range []string{"c.md", "a.md", "b.md", "a.md"} {
+		in = append(in, domain.ResolvedLink{To: to})
+	}
+
+	got := domain.DedupeLinks(in)
+
+	var order []string
+	for _, l := range got {
+		order = append(order, l.To)
+	}
+	if want := "c.md a.md b.md"; strings.Join(order, " ") != want {
+		t.Fatalf("got %v, want %s", order, want)
 	}
 }

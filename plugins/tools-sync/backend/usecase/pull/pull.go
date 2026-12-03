@@ -53,11 +53,16 @@ type Deps struct {
 	State     State
 	Downloads Downloader
 	Guard     Guard
-	Conflicts ports.ConflictResolver
+	Conflicts Resolver
 	Clock     ports.Clock
 	Health    ports.Health
 	LazyHeavy bool
 	Retries   *Retries
+}
+
+// Resolver settles a file both computers changed.
+type Resolver interface {
+	Execute(ctx context.Context, in ports.ConflictInput) (ports.ConflictOutcome, error)
 }
 
 // PullChanges reads the changes after the position of the vault and applies them.
@@ -98,7 +103,7 @@ func (u *PullChanges) Execute(ctx context.Context, in ports.PullInput) (restore.
 	r := &run{
 		deps: u.deps, in: in, files: u.deps.Host.GetFiles(in.VaultID), moves: u.deps.Host.GetTransfers(in.VaultID), remote: remote,
 		keys: keys, link: link, records: records,
-		result:  restore.PullResult{Verdict: restore.Same, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil},
+		result:  restore.PullResult{Verdict: restore.Same, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil, Unsaved: nil},
 		holdSeq: 0, isHeld: false, next: 0,
 		listed: nil, removals: nil, removalSeq: 0, isListing: false, rolledBack: nil, jumped: nil, failures: nil, unsaved: nil, retries: u.retries,
 	}

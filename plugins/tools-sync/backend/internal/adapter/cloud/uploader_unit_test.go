@@ -184,7 +184,7 @@ func newUploaderTestRig(t *testing.T, stub *blobStub, refresh func(context.Conte
 		HTTP:    srv.Client(),
 		Storage: srv.Client(),
 		Token:   func() string { return "session-token" },
-		Refresh: refresh,
+		Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) },
 		Clock:   clock,
 		Jitter:  unitJitter{},
 		Now:     clock.Now,

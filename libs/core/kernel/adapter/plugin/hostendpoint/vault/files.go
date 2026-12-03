@@ -63,6 +63,7 @@ func getErrorEntries() []errorEntry {
 		{vaultdomain.ErrAlreadyExists, v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS},
 		{vaultdomain.ErrLockedByAnother, v1.ErrorCode_ERROR_CODE_LOCKED},
 		{vaultdomain.ErrReadOnly, v1.ErrorCode_ERROR_CODE_READ_ONLY},
+		{edit.ErrIsFolder, v1.ErrorCode_ERROR_CODE_IS_FOLDER},
 		{edit.ErrNotANote, v1.ErrorCode_ERROR_CODE_NOT_A_NOTE},
 		{fs.ErrNotExist, v1.ErrorCode_ERROR_CODE_NOT_FOUND},
 		{plugin.ErrNotText, v1.ErrorCode_ERROR_CODE_NOT_TEXT},

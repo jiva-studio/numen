@@ -38,6 +38,9 @@ type operation struct {
 	detected   connectionport.DetectedConnections
 	lists      OptionLists
 	gate       *sync.Mutex
+
+	configuration PluginConfiguration
+	report        func(error)
 }
 
 // OptionLists asks again for the option lists kept for a connection after it changed, and forgets them
@@ -80,6 +83,7 @@ func NewDeps(
 	return Deps{base: operation{
 		repository: repository, types: types, keys: keys, uses: uses,
 		detected: detected, lists: noOptionLists{}, gate: &sync.Mutex{},
+		configuration: noPluginConfiguration{}, report: func(error) {},
 	}}
 }
 
@@ -95,13 +99,23 @@ func (d Deps) AddOptionLists(lists OptionLists) Deps {
 	return d
 }
 
+// AddPluginConfiguration returns the shared parts with the configuration an update of a connection sends
+// again to the plugins that use it, and the report of a plugin that cannot be configured.
+func (d Deps) AddPluginConfiguration(configuration PluginConfiguration, report func(error)) Deps {
+	d.base.configuration = configuration
+	d.base.report = report
+	return d
+}
+
 // NewCreate returns the use case that adds a connection. newID makes the id of a new connection.
 func NewCreate(deps Deps, newID func() (string, error)) *Create {
 	return &Create{operation: deps.base, newID: newID}
 }
 
 // NewUpdate returns the use case that changes a connection.
-func NewUpdate(deps Deps) *Update { return &Update{operation: deps.base} }
+func NewUpdate(deps Deps) *Update {
+	return &Update{operation: deps.base, refresh: NewRefreshPlugins(deps)}
+}
 
 // NewDelete returns the use case that removes a connection.
 func NewDelete(deps Deps) *Delete { return &Delete{operation: deps.base} }

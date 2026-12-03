@@ -39,7 +39,7 @@ type FeedEvents struct {
 // Start begins the watch of the vault and returns the loop that sends its events until ctx ends, or nil
 // where a part is missing.
 func (f FeedEvents) Start(ctx context.Context, v domain.Vault) func() {
-	if f.WatchWrites == nil || f.ReadHead == nil || f.ListFiles == nil || f.GetContentType == nil || f.Emit == nil {
+	if f.WatchWrites == nil || f.ReadHead == nil || f.ListFiles == nil || f.GetContentType == nil || f.Emit == nil || f.CreateTimer == nil {
 		return nil
 	}
 	var initial filechange.Cursor
@@ -156,8 +156,5 @@ func (l *feedLoop) waitForChange(ctx context.Context) (isForced, ok bool) {
 }
 
 func (l *feedLoop) getQuiet() <-chan time.Time {
-	if l.events.CreateTimer != nil {
-		return l.events.CreateTimer(l.events.Quiet)
-	}
-	return time.After(l.events.Quiet)
+	return l.events.CreateTimer(l.events.Quiet)
 }

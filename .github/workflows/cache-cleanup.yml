@@ -39,7 +39,7 @@ jobs:
       actions: write
       pull-requests: read
     steps:
-      # The Go keys end in the go.sum hash and the commit; only the newest of a job is restored.
+      # The Go keys end in the go.sum hash, the commit and the run id; only the newest of a job is restored.
       - name: Delete all but the newest main Go cache of each job
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,7 +47,7 @@ jobs:
         run: |
           gh api --paginate "repos/$GH_REPO/actions/caches?ref=refs/heads/main&key=go-&per_page=100" \
             -q '.actions_caches[] | [.id, .created_at, .key] | @tsv' |
-            sed -E 's/(-[0-9a-f]{40,64})+$//' |
+            sed -E 's/(-[0-9a-f]{40,64})+-[0-9]+$//' |
             sort -t $'\t' -k3,3 -k2,2r |
             awk -F'\t' 'seen[$3]++ { print $1 }' |
             while read -r id; do

@@ -70,7 +70,7 @@ func (f filing) newMove(preserved naming.SyncTitleAndFilename) tree {
 			return nil
 		},
 	})
-	return tree{note.NewMoveFile(notes, f.db.Sources(), nil, indexedAlways{})}
+	return tree{note.NewMoveFile(notes, f.db.Sources(), nil)}
 }
 
 func (f filing) resolves(t *testing.T, in string) string {

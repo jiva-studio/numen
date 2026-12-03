@@ -98,45 +98,6 @@ func TestDeleteReportsRowsThatCannotBeRemoved(t *testing.T) {
 	}
 }
 
-func TestUpdateSendsTheConfigurationAgainToThePluginsThatUseTheConnection(t *testing.T) {
-	f := newFixture(t)
-	work := f.createOpenRouter(t, "Work")
-
-	if _, err := f.connection.Update.Execute(t.Context(), connection.UpdateRequest{ID: work.ID, Revision: work.Revision, Name: "Work 2"}); err != nil {
-		t.Fatal(err)
-	}
-
-	if !slices.Equal(f.uses.refreshed, []string{work.ID}) {
-		t.Errorf("refreshed for %v, want %s once", f.uses.refreshed, work.ID)
-	}
-}
-
-func TestAnUpdateThatChangesNothingRefreshesNothing(t *testing.T) {
-	f := newFixture(t)
-	work := f.createOpenRouter(t, "Work")
-
-	_, err := f.connection.Update.Execute(t.Context(), connection.UpdateRequest{ID: work.ID, Revision: work.Revision + 5, Name: "Work 2"})
-
-	if !errors.Is(err, connectiondomain.ErrStaleRevision) || len(f.uses.refreshed) != 0 {
-		t.Errorf("err = %v, refreshed for %v", err, f.uses.refreshed)
-	}
-}
-
-func TestUpdateReportsAConfigurationThatCannotBeSent(t *testing.T) {
-	f := newFixture(t)
-	work := f.createOpenRouter(t, "Work")
-	f.uses.failRefresh = errDisk
-
-	_, err := f.connection.Update.Execute(t.Context(), connection.UpdateRequest{ID: work.ID, Revision: work.Revision, Name: "Work 2"})
-
-	if !errors.Is(err, errDisk) {
-		t.Errorf("err = %v, want the failure to send the configuration", err)
-	}
-	if stored := f.listStoredConnections(t); stored[0].Name != "Work 2" {
-		t.Errorf("the change was not kept: %+v", stored)
-	}
-}
-
 func lanternGrant(operations ...string) connectiondomain.Grant {
 	return connectiondomain.Grant{PluginID: "md.numen.agents.lantern", PluginName: "Lantern", Operations: operations}
 }

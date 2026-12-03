@@ -20,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/edit"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
+	getday "github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/queryfns"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/tasktools"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/todos"
@@ -48,7 +49,11 @@ func getSummary(tasks *index.Index) func(context.Context, api.GetSummaryRequest)
 
 func listTasks(tasks *index.Index) func(context.Context, api.ListTasksRequest) (api.ListTasksResponse, error) {
 	return func(_ context.Context, req api.ListTasksRequest) (api.ListTasksResponse, error) {
-		listing := tasks.List(req.Today, todos.DecodeFilter(req.Filter), todos.ClampLimit(req.Limit, defaultLimit, maxLimit))
+		f, err := todos.DecodeFilter(req.Filter)
+		if err != nil {
+			return api.ListTasksResponse{}, server.NewAPIError(server.CodeInvalidArgument, err.Error())
+		}
+		listing := tasks.List(req.Today, f, todos.ClampLimit(req.Limit, defaultLimit, maxLimit))
 		encoded := make([]api.Task, 0, len(listing.Tasks))
 		for _, task := range listing.Tasks {
 			encoded = append(encoded, todos.EncodeTask(task))
@@ -118,12 +123,12 @@ func setTaskDone(done *complete.SetTaskDone) func(context.Context, api.SetTaskDo
 	}
 }
 
-func mountAgentSurface(s *server.Server, vaults *Vaults, today ports.Clock) error {
-	functions, err := queryfns.New(vaults, today)
+func mountAgentSurface(s *server.Server, vaults *Vaults, getToday getday.GetToday) error {
+	functions, err := queryfns.New(vaults, getToday)
 	if err != nil {
 		return err
 	}
-	registry, err := tasktools.New(vaults, today).BuildRegistry()
+	registry, err := tasktools.New(vaults, getToday).BuildRegistry()
 	if err != nil {
 		return err
 	}
@@ -175,17 +180,20 @@ func Mount(s *server.Server) error {
 		return err
 	}
 	log := logadapter.Slog{}
-	tasks := todos.NewIndex(vault, vault, vault, index.Persistence{
-		Snapshots: snapshot.New(""), Feed: vault, After: index.StartSystemTimer, Cursors: snapshot.NewCursorStore, Log: log,
+	tasks := index.NewPersistent(vault, vault, vault, todos.ParseNote, index.Persistence{
+		Snapshots: snapshot.New(""), Feed: vault, After: clock.System{}.StartTimer, Cursors: snapshot.NewCursorStore, Log: log,
 	})
 	lock := ports.NewWriteLock()
 	done := complete.New(vault, vault, tasks, lock)
-	vaults := NewVaults(vault.GetVaultID, tasks, tasktools.Scope{Tasks: tasks, Editor: edit.New(vault, vault, tasks, lock), Completer: done})
+	editor := edit.New(vault, vault, tasks, lock)
+	getToday := getday.New(clock.System{})
+	listed := complete.NewSetListedTaskDone(editor, done, getToday)
+	vaults := NewVaults(vault.GetVaultID, tasks, tasktools.Scope{Tasks: tasks, Editor: editor, Completer: listed})
 	ctx := getClosedContext(s)
 	if err := mount(ctx, s, tasks, done, log); err != nil {
 		return err
 	}
-	if err := mountAgentSurface(s, vaults, clock.System{}); err != nil {
+	if err := mountAgentSurface(s, vaults, getToday); err != nil {
 		return err
 	}
 	s.AddCloser(func() error {

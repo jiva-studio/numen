@@ -3,6 +3,8 @@ package syncprotocol
 import (
 	"context"
 	"errors"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -19,25 +21,68 @@ var (
 )
 
 // ReadError maps the failure of a call to the server to the errors of the protocol: a server of another version,
-// a sign-in or a chain refused with the chain of the server (ChainStaleError), a refused sign-in, a server that is not there. Any other failure is returned as it came.
+// a sign-in or a chain refused with the chain of the server (ChainStaleError), a revoke whose log heads moved
+// (ErrRevokeBoundaryStale), a limit of the server that names a wait (RateLimitedError), a refused sign-in, a server that
+// is not there. Each keeps the Connect error, so GetRequestID and the Retry-After of the server still answer. Any other
+// failure is returned as it came.
 func ReadError(err error) error {
 	if revoked, ok := readDeviceRevoked(err); ok {
 		return revoked
 	}
-	if stale, ok := readChainStale(err); ok {
+	if stale, ok := readStaleRefusal(err); ok {
 		return stale
+	}
+	if limited, ok := readRateLimited(err); ok {
+		return limited
 	}
 	switch {
 	case errors.Is(err, ErrUpdateRequired):
-		return ErrUpdateRequired
+		return refusalError{sentinel: ErrUpdateRequired, cause: err}
 	case connect.CodeOf(err) == connect.CodeUnauthenticated:
-		return ErrUnauthenticated
+		return refusalError{sentinel: ErrUnauthenticated, cause: err}
 	case connect.CodeOf(err) == connect.CodeUnavailable, connect.CodeOf(err) == connect.CodeDeadlineExceeded:
-		return ErrUnreachable
+		return refusalError{sentinel: ErrUnreachable, cause: err}
 	case isCanceledSocketError(err):
-		return ErrUnreachable
+		return refusalError{sentinel: ErrUnreachable, cause: err}
 	}
 	return err
+}
+
+// GetRequestID returns the id the sync server gave to the call that failed with err, from its X-Request-Id header, or an
+// empty string.
+func GetRequestID(err error) string {
+	if failure, ok := errors.AsType[*connect.Error](err); ok {
+		return failure.Meta().Get(HeaderRequestID)
+	}
+	return ""
+}
+
+func isGeneralRefusal(err error) bool {
+	return errors.As(err, new(RateLimitedError)) || errors.Is(err, ErrUpdateRequired) || errors.Is(err, ErrUnauthenticated) || errors.Is(err, ErrUnreachable)
+}
+
+func readRateLimited(err error) (error, bool) {
+	failure, ok := errors.AsType[*connect.Error](err)
+	if !ok || failure.Code() != connect.CodeResourceExhausted {
+		return nil, false
+	}
+	for _, detail := range failure.Details() {
+		if value, valueErr := detail.Value(); valueErr == nil {
+			if limited, isLimited := value.(*syncv1.RateLimited); isLimited {
+				return RateLimitedError{RetryAfter: time.Duration(limited.GetRetryAfterSeconds()) * time.Second, cause: failure}, true
+			}
+		}
+	}
+	wait, isNamed := readRetryAfter(failure.Meta().Get(HeaderRetryAfter))
+	if !isNamed {
+		return nil, false
+	}
+	return RateLimitedError{RetryAfter: wait, cause: failure}, true
+}
+
+func readRetryAfter(value string) (time.Duration, bool) {
+	seconds, err := strconv.ParseUint(strings.TrimSpace(value), 10, 32)
+	return time.Duration(seconds) * time.Second, err == nil
 }
 
 func isCanceledSocketError(err error) bool {
@@ -49,6 +94,9 @@ func isCanceledSocketError(err error) bool {
 // AccountRestrictedError (PERMISSION_DENIED with the detail AccountRestricted), ErrNoVault, ErrVaultExists, QuotaExceededError, BlobNotReadyError, BlobMissingError and MultipartIncompleteError, keeping the Connect error where there is one.
 func ReadCallError(err error) error {
 	err = ReadError(err)
+	if isGeneralRefusal(err) {
+		return err
+	}
 	var failure *connect.Error
 	if !errors.As(err, &failure) {
 		return err
@@ -79,15 +127,15 @@ func readDetail(failure *connect.Error) error {
 		case *syncv1.UploadReservationsFull:
 			return refusalError{sentinel: ErrUploadReservationsFull, cause: failure}
 		case *syncv1.QuotaExceeded:
-			return QuotaExceededError{Used: refusal.GetUsedBytes(), Limit: refusal.GetLimitBytes()}
+			return QuotaExceededError{Used: refusal.GetUsedBytes(), Limit: refusal.GetLimitBytes(), cause: failure}
 		case *syncv1.AccountRestricted:
 			return AccountRestrictedError{Kind: refusal.GetKind(), ReasonCode: refusal.GetReasonCode(), cause: failure}
 		case *syncv1.BlobNotReady:
-			return BlobNotReadyError{Index: refusal.GetRevisionIndex()}
+			return BlobNotReadyError{Index: refusal.GetRevisionIndex(), cause: failure}
 		case *syncv1.BlobMissing:
 			return BlobMissingError{IDs: refusal.GetBlobIds(), cause: failure}
 		case *syncv1.MultipartIncomplete:
-			return MultipartIncompleteError{Missing: refusal.GetMissing(), WrongSize: refusal.GetWrongSize()}
+			return MultipartIncompleteError{Missing: refusal.GetMissing(), WrongSize: refusal.GetWrongSize(), cause: failure}
 		}
 	}
 	return nil
@@ -130,16 +178,21 @@ func ReadChangePlanError(err error) error {
 	return ReadError(err)
 }
 
-func readChainStale(err error) (error, bool) {
+func readStaleRefusal(err error) (error, bool) {
 	failure, ok := errors.AsType[*connect.Error](err)
 	if !ok {
 		return nil, false
 	}
 	for _, detail := range failure.Details() {
-		if value, valueErr := detail.Value(); valueErr == nil {
-			if stale, isStale := value.(*syncv1.ChainStale); isStale {
-				return refusalError{sentinel: ChainStaleError{Head: stale.GetChain()}, cause: failure}, true
-			}
+		value, valueErr := detail.Value()
+		if valueErr != nil {
+			continue
+		}
+		switch stale := value.(type) {
+		case *syncv1.ChainStale:
+			return refusalError{sentinel: ChainStaleError{Head: stale.GetChain()}, cause: failure}, true
+		case *syncv1.RevokeBoundaryStale:
+			return refusalError{sentinel: ErrRevokeBoundaryStale, cause: failure}, true
 		}
 	}
 	return nil, false
@@ -161,24 +214,21 @@ func readDeviceRevoked(err error) (error, bool) {
 }
 
 // ReadShareError is ReadCallError for the calls of the share service: it maps NOT_FOUND to ErrNoShare, ALREADY_EXISTS
-// to ErrShareExists, and the details ShareEnded and RateLimited to ShareEndedError and RateLimitedError.
+// to ErrShareExists, and the details ShareEnded to ShareEndedError, ShareFull to ShareFullError and LogFull to
+// LogFullError.
 func ReadShareError(err error) error {
+	if failure, ok := errors.AsType[*connect.Error](err); ok {
+		if detailed := readShareDetail(failure); detailed != nil {
+			return detailed
+		}
+	}
 	err = ReadError(err)
+	if isGeneralRefusal(err) {
+		return err
+	}
 	failure, ok := errors.AsType[*connect.Error](err)
 	if !ok {
 		return err
-	}
-	for _, detail := range failure.Details() {
-		value, valueErr := detail.Value()
-		if valueErr != nil {
-			continue
-		}
-		switch refusal := value.(type) {
-		case *syncv1.ShareEnded:
-			return ShareEndedError{Version: refusal.GetVersion()}
-		case *syncv1.RateLimited:
-			return RateLimitedError{RetryAfter: time.Duration(refusal.GetRetryAfterSeconds()) * time.Second}
-		}
 	}
 	switch failure.Code() {
 	case connect.CodeNotFound:
@@ -189,12 +239,33 @@ func ReadShareError(err error) error {
 	return ReadCallError(err)
 }
 
+func readShareDetail(failure *connect.Error) error {
+	for _, detail := range failure.Details() {
+		value, valueErr := detail.Value()
+		if valueErr != nil {
+			continue
+		}
+		switch refusal := value.(type) {
+		case *syncv1.ShareEnded:
+			return ShareEndedError{Version: refusal.GetVersion(), cause: failure}
+		case *syncv1.ShareFull:
+			return ShareFullError{MaxReaders: refusal.GetMaxReaders(), cause: failure}
+		case *syncv1.LogFull:
+			return LogFullError{Bound: refusal.GetBound(), cause: failure}
+		}
+	}
+	return nil
+}
+
 // ReadLinkError is ReadError for the call of LinkSubscription: a server of another version stays ErrUpdateRequired, and it
 // maps NOT_FOUND to ErrKeyNotFound, ALREADY_EXISTS to ErrKeyUsed, FAILED_PRECONDITION with the detail LinkRefused to
-// ErrAlreadySubscribed or ErrPaymentReversed, RESOURCE_EXHAUSTED to RateLimitedError and a server that sells none to
+// ErrAlreadySubscribed or ErrPaymentReversed and a server that sells none to
 // ErrBillingUnavailable.
 func ReadLinkError(err error) error {
 	err = ReadError(err)
+	if isGeneralRefusal(err) {
+		return err
+	}
 	failure, ok := errors.AsType[*connect.Error](err)
 	if !ok {
 		return err
@@ -207,14 +278,6 @@ func ReadLinkError(err error) error {
 	case connect.CodeFailedPrecondition:
 		if sentinel := readLinkRefusal(failure); sentinel != nil {
 			return refusalError{sentinel: sentinel, cause: failure}
-		}
-	case connect.CodeResourceExhausted:
-		for _, detail := range failure.Details() {
-			if value, valueErr := detail.Value(); valueErr == nil {
-				if limited, isLimited := value.(*syncv1.RateLimited); isLimited {
-					return RateLimitedError{RetryAfter: time.Duration(limited.GetRetryAfterSeconds()) * time.Second}
-				}
-			}
 		}
 	case connect.CodeUnimplemented:
 		return refusalError{sentinel: ErrBillingUnavailable, cause: failure}

@@ -11,7 +11,6 @@ import storybook from 'eslint-plugin-storybook'
 import {
   createBaseConfig,
   createPortConfig,
-  createPureSegmentConfig,
   createStoryConfig,
 } from '../../../tools/lint-layers/base-eslint.mjs'
 import {
@@ -26,10 +25,10 @@ const clockFunction = 'getNow'
 /** The one function declaration that reads the monotonic clock. */
 const monotonicFunction = 'getMonotonicNow'
 
-/** The port itself, which alone calls the browser's measurements and clock. */
-const portFile = 'src/shared/api/dom.ts'
+/** The one function declaration that measures an element. */
+const measureFunction = 'measureElementRect'
 
-const clockFunctions = { clockFunction, monotonicFunction }
+const clockFunctions = { clockFunction, monotonicFunction, measureFunction }
 
 /** The tests that read the wire's fixtures from `libs/shared/protocol/testdata` by relative path. */
 const testdataReaders = []
@@ -50,7 +49,6 @@ const domainImports = createDomainImports({
 export default tseslint.config(
   ...createBaseConfig(import.meta.dirname, {
     ...clockFunctions,
-    portIgnores: [portFile],
     defaultProject: ['eslint.config.js'],
   }),
 
@@ -74,13 +72,11 @@ export default tseslint.config(
   // Anything with a lifetime a test must hold still is a port. The
   // pure core computes what is drawn from its props alone, so it may not ask
   // the machine what time it is, what the window measures, or what comes next.
-  createPortConfig({
+  ...createPortConfig({
     files: ['src/**/*.ts'],
-    ignores: ['src/**/*.test.ts', 'src/**/*.stories.ts', 'src/**/fixtures/**', portFile],
+    ignores: ['src/**/*.test.ts', 'src/**/*.stories.ts', 'src/**/fixtures/**'],
     ...clockFunctions,
   }),
-
-  createPureSegmentConfig(clockFunctions),
 
   ...createStoryConfig(storybook),
 )

@@ -138,7 +138,7 @@ func previewUnhashedFiles(t *testing.T, local map[string]string, remote remoteHe
 
 type remoteHeads []ports.Head
 
-func (h remoteHeads) ListHeads(context.Context, string) ([]ports.Head, error) { return h, nil }
+func (h remoteHeads) Execute(context.Context, string) ([]ports.Head, error) { return h, nil }
 
 type previewHost struct {
 	ports.Host

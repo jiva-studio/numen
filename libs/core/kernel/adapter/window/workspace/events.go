@@ -10,7 +10,8 @@ import (
 // maxPendingEvents is the queue size of one watch.
 const maxPendingEvents = 1024
 
-func newLinkEvents() *broadcast.Broadcaster[tablinks.Event] {
+// NewLinkEvents is the broadcast of the tab link events of one window.
+func NewLinkEvents() *broadcast.Broadcaster[tablinks.Event] {
 	return &broadcast.Broadcaster[tablinks.Event]{
 		IsLatest:  true,
 		IsOrdered: true,
@@ -20,6 +21,9 @@ func newLinkEvents() *broadcast.Broadcaster[tablinks.Event] {
 		Capacity: maxPendingEvents,
 	}
 }
+
+// ScheduleAfter runs f once after d and returns the function that cancels it, which reports whether f had not yet started.
+func ScheduleAfter(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }
 
 func getEventTopic(e tablinks.Event) string {
 	switch {
@@ -33,5 +37,3 @@ func getEventTopic(e tablinks.Event) string {
 		return "snapshot"
 	}
 }
-
-func scheduleAfter(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }

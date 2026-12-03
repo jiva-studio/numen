@@ -3,14 +3,16 @@
  * top of the board of the plex.
  */
 import { defineComponent, h, onScopeDispose, ref, watch, type PropType } from 'vue'
-import {
-  definePlugin,
-  type HostServices,
-  type PlexBoardViewProps,
-  type PluginContext,
-} from '@numen/plugin-sdk'
+import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
 import { createBoardHistories, type BoardHistories } from './model/history'
 import PlexNavigation from './ui/PlexNavigation.vue'
+
+/** The props the plex graph gives each view of `plexGraph.boardTop`: the board key, the path in front of it and `go`, which moves the board to a note. */
+interface PlexBoardViewProps {
+  readonly board: string
+  readonly path: string
+  readonly go: (path: string) => void
+}
 
 /** The id the manifest declares the view under. */
 const NAVIGATION_VIEW = 'navigation'

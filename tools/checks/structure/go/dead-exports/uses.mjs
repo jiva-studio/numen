@@ -21,18 +21,34 @@ const [rootArg, protocolDir, sdkDir, ...libraryDirs] = process.argv.slice(2);
 const ROOT = fs.realpathSync(rootArg);
 const SKIPPED_DIRS = new Set(["node_modules", "dist", "build", ".git"]);
 const VIRTUAL_SUFFIX = ".vue.ts";
+// The programs share a parsed file when the settings that parse and bind it match, as the language service does.
+const DOCUMENT_REGISTRY = ts.createDocumentRegistry();
+const parsedFiles = new Map();
+const realFiles = new Map();
+const relativeFiles = new Map();
 
 const toRelative = (file) => path.relative(ROOT, file).split(path.sep).join("/");
 const isWithin = (rel, dir) => rel === dir || rel.startsWith(dir + "/");
 
 /** The real path of a file of a program; a Vue script read as `<file>.vue.ts` is its `.vue` file. */
 function getRealFile(fileName) {
+  if (!realFiles.has(fileName)) realFiles.set(fileName, readRealFile(fileName));
+  return realFiles.get(fileName);
+}
+
+function readRealFile(fileName) {
   const name = fileName.endsWith(VIRTUAL_SUFFIX) ? fileName.slice(0, -3) : fileName;
   try {
     return fs.realpathSync(name);
   } catch {
     return path.resolve(name);
   }
+}
+
+/** The real path of the file of a program, relative to the root. */
+function getRelativeFile(fileName) {
+  if (!relativeFiles.has(fileName)) relativeFiles.set(fileName, toRelative(getRealFile(fileName)));
+  return relativeFiles.get(fileName);
 }
 
 /** The directories under apps, libs and plugins that hold a tsconfig.json and a package.json. */
@@ -88,8 +104,16 @@ function createPackageProgram(dir) {
   const getSourceFile = host.getSourceFile.bind(host);
   const fileExists = host.fileExists.bind(host);
   const readFile = host.readFile.bind(host);
-  host.getSourceFile = (name, language, onError, create) =>
-    virtual.has(name) ? ts.createSourceFile(name, virtual.get(name), language, true, ts.ScriptKind.TS) : getSourceFile(name, language, onError, create);
+  const settingsKey = DOCUMENT_REGISTRY.getKeyForCompilationSettings(options);
+  host.getSourceFile = (name, language, onError, create) => {
+    if (virtual.has(name)) return ts.createSourceFile(name, virtual.get(name), language, true, ts.ScriptKind.TS);
+    const parse = typeof language === "object" ? language : { languageVersion: language };
+    const key = JSON.stringify([name, settingsKey, parse.languageVersion, parse.impliedNodeFormat, parse.jsDocParsingMode]);
+    if (!create && parsedFiles.has(key)) return parsedFiles.get(key);
+    const file = getSourceFile(name, language, onError, create);
+    if (file) parsedFiles.set(key, file);
+    return file;
+  };
   host.fileExists = (name) => virtual.has(name) || fileExists(name);
   host.readFile = (name) => (virtual.has(name) ? virtual.get(name) : readFile(name));
   const rootNames = [...new Set([...fileNames, ...configs, ...virtual.keys()])];
@@ -171,7 +195,7 @@ function isLibraryFile(rel) {
 
 /** The node a declaration stands for: an RPC of the protocol or a declaration of a library. */
 function getDeclarationTarget(declaration) {
-  const rel = toRelative(getRealFile(declaration.getSourceFile().fileName));
+  const rel = getRelativeFile(declaration.getSourceFile().fileName);
   if (isProtocolSchemaFile(rel)) return getRpcKey(declaration);
   if (isLibraryFile(rel)) return getDeclarationKey(declaration, rel);
   return null;
@@ -181,7 +205,7 @@ function getDeclarationTarget(declaration) {
 function findServiceTable(type, depth = 0) {
   if (!type || depth > 2) return null;
   for (const declaration of type.getSymbol()?.declarations ?? []) {
-    if (ts.isTypeLiteralNode(declaration) && isProtocolSchemaFile(toRelative(getRealFile(declaration.getSourceFile().fileName))) && getServiceName(declaration)) return declaration;
+    if (ts.isTypeLiteralNode(declaration) && isProtocolSchemaFile(getRelativeFile(declaration.getSourceFile().fileName)) && getServiceName(declaration)) return declaration;
   }
   for (const argument of type.aliasTypeArguments ?? []) {
     const found = findServiceTable(argument, depth + 1);
@@ -344,7 +368,7 @@ function readSdkItems(program, dir) {
       const resolved = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
       const declaration = resolved.declarations?.[0];
       if (!declaration) continue;
-      const rel = toRelative(getRealFile(declaration.getSourceFile().fileName));
+      const rel = getRelativeFile(declaration.getSourceFile().fileName);
       if (!isWithin(rel, sdkDir)) continue;
       const key = getDeclarationKey(declaration, rel);
       if (!key || items.has(key)) continue;
@@ -354,6 +378,14 @@ function readSdkItems(program, dir) {
     }
   }
   return [...items.values()];
+}
+
+/** Whether the program holds a file a target can be declared in; without one, its files use nothing. */
+function hasTargetFile(program) {
+  return program.getSourceFiles().some((source) => {
+    const rel = getRelativeFile(source.fileName);
+    return isProtocolSchemaFile(rel) || isLibraryFile(rel);
+  });
 }
 
 function main() {
@@ -366,6 +398,7 @@ function main() {
     const program = createPackageProgram(dir);
     const others = dirs.filter((one) => one !== dir && one.startsWith(dir + path.sep));
     if (toRelative(dir) === sdkDir) items = readSdkItems(program, dir);
+    if (!hasTargetFile(program)) continue;
     for (const source of program.getSourceFiles()) {
       if (source.isDeclarationFile) continue;
       const real = getRealFile(source.fileName);

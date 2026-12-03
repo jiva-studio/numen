@@ -10,6 +10,7 @@ import (
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 var errEpochMoved = errors.New("the sync server announced another restore while its notes were read")
@@ -21,8 +22,20 @@ type heads struct {
 	epochID []byte
 }
 
+// headReader reads the heads of the files of a vault from the pages of the server.
+type headReader struct {
+	identity  ports.Identity
+	chain     ports.Chain
+	revisions ports.RevisionReader
+	format    note.RevisionFormat
+}
+
 func (u *RecoverVault) readHeads(ctx context.Context, vault transfer.Vault) (heads, error) {
-	authors, err := u.getAuthors(ctx)
+	return headReader{identity: u.deps.Identity, chain: u.deps.Chain, revisions: u.deps.Revisions, format: u.deps.RevisionFormat}.read(ctx, vault)
+}
+
+func (r headReader) read(ctx context.Context, vault transfer.Vault) (heads, error) {
+	authors, err := getAuthors(ctx, r.identity, r.chain)
 	if err != nil {
 		return heads{}, err
 	}
@@ -30,7 +43,7 @@ func (u *RecoverVault) readHeads(ctx context.Context, vault transfer.Vault) (hea
 	found := heads{byFile: map[string]domain.Head{}, blobs: map[string][]byte{}, epochID: nil}
 	var since uint64
 	for pages, isFirst := 1, true; ; pages, isFirst = pages+1, false {
-		page, err := u.deps.Revisions.GetPage(ctx, remote, since, 0)
+		page, err := r.revisions.GetPage(ctx, remote, since, 0)
 		if err != nil {
 			return heads{}, err
 		}
@@ -39,8 +52,8 @@ func (u *RecoverVault) readHeads(ctx context.Context, vault transfer.Vault) (hea
 		} else if !bytes.Equal(found.epochID, page.RestoreEpochID) {
 			return heads{}, errEpochMoved
 		}
-		found.add(vault, authors, page.Changes, u.deps.RevisionFormat)
-		if err := u.deps.RevisionFormat.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
+		found.add(vault, authors, page.Changes, r.format)
+		if err := r.format.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
 			return heads{}, err
 		}
 		since = page.NextSeq
@@ -63,7 +76,7 @@ func (h heads) add(vault transfer.Vault, authors trust.Authors, changes []*note.
 			IsDeleted: rev.IsDeleted, IsBlobMissing: false,
 		}
 		if key, isKnown := vault.GetKey(rev.Epoch); isKnown && !rev.IsDeleted {
-			if meta, err := note.OpenMeta(key, vault.ID, rev.FileID, rev.EncryptedMeta); err == nil {
+			if meta, err := note.OpenStoredRevision(key, stored, vault.ID, authors.IsTrusted, format); err == nil {
 				head.Hash, head.Path = meta.Hash, meta.Path
 			}
 		}
@@ -74,12 +87,12 @@ func (h heads) add(vault transfer.Vault, authors trust.Authors, changes []*note.
 	}
 }
 
-func (u *RecoverVault) getAuthors(ctx context.Context) (trust.Authors, error) {
-	own, err := u.deps.Identity.GetPublicIdentity(ctx)
+func getAuthors(ctx context.Context, device ports.Identity, chain ports.Chain) (trust.Authors, error) {
+	own, err := device.GetPublicIdentity(ctx)
 	if err != nil {
 		return trust.Authors{}, err
 	}
-	stored, err := u.deps.Chain.GetAccountChain(ctx)
+	stored, err := chain.GetAccountChain(ctx)
 	if err != nil {
 		return trust.Authors{}, err
 	}

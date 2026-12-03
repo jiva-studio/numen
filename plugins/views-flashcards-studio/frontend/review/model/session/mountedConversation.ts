@@ -3,7 +3,8 @@
  * panel has a card's context, and given the keyboard when the panel opens.
  */
 import { nextTick, onScopeDispose, watch, type Ref } from 'vue'
-import { CONVERSATION, type ConversationContext, type MountedView } from '@numen/plugin-sdk'
+import type { MountedView } from '@numen/plugin-sdk'
+import { CONVERSATION_VIEW, type ConversationContext } from '../../api/session/conversationView'
 import type { MountView } from '../views'
 
 export interface MountedConversationDeps {
@@ -25,7 +26,7 @@ export function useMountedConversation(deps: MountedConversationDeps): void {
     [deps.element, deps.getContext],
     ([element, context]) => {
       unmount()
-      if (element && context) view = deps.mountView(CONVERSATION, element, context)
+      if (element && context) view = deps.mountView(CONVERSATION_VIEW, element, context)
     },
     { immediate: true, flush: 'post' },
   )

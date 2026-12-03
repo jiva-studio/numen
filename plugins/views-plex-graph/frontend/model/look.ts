@@ -3,7 +3,7 @@
  * focus, the lines, the movement and the room around a note.
  */
 import type { Ref } from 'vue'
-import type { PluginContext } from '@numen/plugin-sdk'
+import type { PluginSettings } from '@numen/plugin-sdk'
 import { followSetting } from './followSetting'
 import type { PlexLook, ReferenceMode } from '../types'
 
@@ -69,7 +69,7 @@ const parseNumber = (value: unknown, range: NumberRange): number =>
     : range.fallback
 
 /** The look read from the context, and followed while the plugin is active. */
-export function readLook(context: Pick<PluginContext, 'settings'>): PlexLook {
+export function readLook(context: { readonly settings: PluginSettings }): PlexLook {
   const numbers = Object.fromEntries(
     LOOK_NUMBERS.map(([key, range]) => [
       key,

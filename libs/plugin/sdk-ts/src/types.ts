@@ -17,6 +17,7 @@ import type { VaultFlagsHost } from './vaultFlags'
 import type { VaultsHost, WindowHost } from './window'
 import type { Selector, VaultTexts } from './texts'
 import type { ConnectionHost } from './connections'
+import type { SearchHost } from './search'
 import type { MountedView, ViewCapability, ViewContexts, ViewRegistration } from './views'
 import type { NoteType, VaultFiles, VaultNotes, VaultRelations, WorkspaceHost } from './workspace'
 
@@ -324,10 +325,11 @@ export interface PluginUi {
   readonly drops?: DropHost
   // Draws the view a plugin declares for `capability` into `element`, passed `context`. While no
   // plugin declares one the element stays empty, and the view is drawn once one does.
-  mountView<C extends ViewCapability>(
+  // A kind named after the plugin that draws it takes any object the two plugins agree on.
+  mountView<C extends string>(
     capability: C,
     element: HTMLElement,
-    context: ViewContexts[C],
+    context: C extends ViewCapability ? ViewContexts[C] : object,
   ): MountedView
 }
 
@@ -351,7 +353,8 @@ export interface PluginContext {
 }
 
 // HostServices is what the host lends an activated plugin: the vault, the tabs, the window, the
-// background work and the events.
+// background work, the events and the search index. The search index is left out where the window
+// offers none.
 export interface HostServices {
   readonly vault: PluginVault
   readonly tabs: PluginTabs
@@ -359,6 +362,7 @@ export interface HostServices {
   readonly work: PluginWork
   readonly events: PluginEvents
   readonly editor?: EditorExtensionHost
+  readonly search?: SearchHost
 }
 
 // JsonValue is a value that survives JSON.stringify and JSON.parse unchanged: the shape of a setting,

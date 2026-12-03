@@ -92,9 +92,9 @@ func (w Writer) WriteFile(
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	stat, err := w.Write.Execute(ctx, v, path, content, baseline)
+	written, err := w.Write.Execute(ctx, v, path, content, baseline)
 	w.session.ReportWrites(v.ID, err)
-	return stat, err
+	return written.FileStat, err
 }
 
 func (w Writer) CreateFile(ctx context.Context, path string, content []byte) error {

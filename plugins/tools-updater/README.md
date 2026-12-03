@@ -13,8 +13,9 @@ Shows a notice when a newer build of Numen is published, with a link to its down
 
 - **See that an update exists**: A version badge appears in the title bar, after its title, while a newer build is published. Click it for the release date, the way to install on your system and a link to the release notes.
 - **Dismiss an announcement**: **Dismiss** hides the badge for that version until you restart the window. A newer version shows it again.
+- **Check now**: The command **Check for updates** requests the feed at once.
 
-The plugin checks without showing messages. A machine without a network connection, or a feed that does not respond, shows nothing, and the feed is requested again later.
+The first check runs five minutes after the window opens. The plugin checks without showing messages. A machine without a network connection, or a feed that does not respond, shows nothing, and the feed is requested again later.
 
 ## Settings
 
@@ -24,4 +25,4 @@ The plugin checks without showing messages. A machine without a network connecti
 
 ## How It Works
 
-The plugin's backend requests the release feed and compares its build number with the running build; where the running build has no number, versions are compared. The window shows the result in the title bar. Its service `md.numen.tools.updater` has the methods `Check` and `GetStatus`; a check runs only after the application has configured the plugin with its settings.
+The plugin's backend requests the release feed and compares its build number with the running build; where the running build has no number, versions are compared. The window shows the result in the title bar. Its service `md.numen.tools.updater` has the methods `Check` and `GetStatus`; a check runs only after the application has configured the plugin with its settings. The backend starts with the first check, not with the window.

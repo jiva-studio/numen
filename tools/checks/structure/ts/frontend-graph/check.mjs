@@ -505,17 +505,24 @@ function isPropsSource(node, names) {
 
 /** The names that hold the props or a value read from them (`props`, destructured props, aliases), found in source order. */
 function collectPropNames(source) {
+  return collectPropBindings(source).names;
+}
+
+/** The names that hold the props, as a set of names and as the identifiers that declare them. */
+function collectPropBindings(source) {
   const names = new Set();
-  const collect = (name) => {
-    if (ts.isIdentifier(name)) names.add(name.text);
-    else name.elements.forEach((one) => ts.isBindingElement(one) && collect(one.name));
-  };
+  const nodes = new Set();
   const visit = (node) => {
-    if (ts.isVariableDeclaration(node) && node.initializer && isPropsSource(node.initializer, names)) collect(node.name);
+    if (ts.isVariableDeclaration(node) && node.initializer && isPropsSource(node.initializer, names)) {
+      listBoundIdentifiers(node.name).forEach((one) => {
+        names.add(one.text);
+        nodes.add(one);
+      });
+    }
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return names;
+  return { names, nodes };
 }
 
 /**
@@ -565,6 +572,171 @@ export function verifyUiComponentsAreHumble() {
   const { findings, read } = findUiComponentSideEffects(files);
   requireMatches("Components below ui folders", read);
   failOnFindings("A component below a ui folder holds async code, a try, a listener, a timer or a call on a prop outside an event handler", findings);
+}
+
+/** The methods that classify a string by its shape and return a verdict or the pieces that match. */
+const STRING_CLASSIFIERS = new Set(["startsWith", "endsWith", "match", "matchAll"]);
+
+/** The identifier a value starts at, through property and element accesses, assertions and calls of methods on it. */
+function getValueRoot(node) {
+  let cur = node;
+  for (;;) {
+    if (ts.isPropertyAccessExpression(cur) || ts.isElementAccessExpression(cur) || ts.isNonNullExpression(cur) || ts.isParenthesizedExpression(cur) || ts.isAsExpression(cur)) {
+      cur = cur.expression;
+    } else if (ts.isCallExpression(cur) && ts.isPropertyAccessExpression(cur.expression)) {
+      cur = cur.expression.expression;
+    } else {
+      return ts.isIdentifier(cur) ? cur : undefined;
+    }
+  }
+}
+
+/** The identifiers a parameter or a variable binds, from an identifier or a destructuring pattern. */
+function listBoundIdentifiers(name) {
+  if (ts.isIdentifier(name)) return [name];
+  return name.elements.flatMap((one) => (ts.isBindingElement(one) ? listBoundIdentifiers(one.name) : []));
+}
+
+/** The identifiers that a scope node declares by name: its parameters, variables, functions and classes. */
+function listScopeDeclarations(scope) {
+  const declared = [];
+  const declareList = (list) => {
+    if (list && ts.isVariableDeclarationList(list)) list.declarations.forEach((one) => declared.push(...listBoundIdentifiers(one.name)));
+  };
+  if (ts.isSourceFile(scope) || ts.isBlock(scope) || ts.isModuleBlock(scope) || ts.isCaseClause(scope) || ts.isDefaultClause(scope)) {
+    for (const statement of scope.statements) {
+      if (ts.isVariableStatement(statement)) declareList(statement.declarationList);
+      else if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) declared.push(statement.name);
+    }
+  } else if (ts.isFunctionLike(scope)) {
+    scope.parameters.forEach((one) => declared.push(...listBoundIdentifiers(one.name)));
+  } else if (ts.isForStatement(scope) || ts.isForInStatement(scope) || ts.isForOfStatement(scope)) {
+    declareList(scope.initializer);
+  } else if (ts.isCatchClause(scope) && scope.variableDeclaration) {
+    declared.push(...listBoundIdentifiers(scope.variableDeclaration.name));
+  }
+  return declared;
+}
+
+/** The identifier that declares the name a use refers to, through the scopes that enclose the use, if the script declares it. */
+function findBinding(use) {
+  for (let scope = use.parent; scope; scope = scope.parent) {
+    const binding = listScopeDeclarations(scope).find((one) => one.text === use.text);
+    if (binding) return binding;
+  }
+  return undefined;
+}
+
+/** The functions of a script by the identifier that declares them or the variable they are assigned to. */
+function mapLocalFunctions(source) {
+  const functions = new Map();
+  const visit = (node) => {
+    if (ts.isFunctionDeclaration(node) && node.name) functions.set(node.name, node);
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && isFunctionNode(node.initializer)) functions.set(node.name, node.initializer);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return functions;
+}
+
+/**
+ * Whether a value holds a prop or a value derived from one. The names are tracked as the declarations that bind them,
+ * so a name counts only in the scope that binds it to a prop: the prop declarations, the variables assigned from them,
+ * the parameters of a callback given to a method of such a value, and the parameters of a function of the script that
+ * is called with such a value. A function imported from elsewhere is not followed.
+ */
+function collectDerivedNames(source) {
+  const derived = new Set(collectPropBindings(source).nodes);
+  const functions = mapLocalFunctions(source);
+  const add = (name) => {
+    const before = derived.size;
+    listBoundIdentifiers(name).forEach((one) => derived.add(one));
+    return derived.size !== before;
+  };
+  const isDerived = (node) => {
+    const root = getValueRoot(node);
+    const binding = root && findBinding(root);
+    return binding !== undefined && derived.has(binding);
+  };
+  let changed = true;
+  while (changed) {
+    changed = false;
+    const visit = (node) => {
+      if (ts.isVariableDeclaration(node) && node.initializer && isDerived(node.initializer)) changed = add(node.name) || changed;
+      if (ts.isCallExpression(node)) {
+        if (ts.isPropertyAccessExpression(node.expression) && isDerived(node.expression.expression)) {
+          for (const arg of node.arguments) {
+            if (isFunctionNode(arg)) arg.parameters.forEach((one) => (changed = add(one.name) || changed));
+          }
+        }
+        const binding = ts.isIdentifier(node.expression) ? findBinding(node.expression) : undefined;
+        const callee = binding && functions.get(binding);
+        if (callee) {
+          node.arguments.forEach((arg, at) => {
+            const param = callee.parameters[at];
+            if (param && isDerived(arg)) changed = add(param.name) || changed;
+          });
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return isDerived;
+}
+
+const unwrapExpression = (node) => (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) ? unwrapExpression(node.expression) : node);
+
+/** Whether the pieces of a `split` are picked one by one: an index, a destructuring or `at`, instead of kept whole. */
+function isSplitPicked(call) {
+  const parent = call.parent;
+  if (ts.isElementAccessExpression(parent) && parent.expression === call) return true;
+  if (ts.isVariableDeclaration(parent) && parent.initializer === call && ts.isArrayBindingPattern(parent.name)) return true;
+  return ts.isPropertyAccessExpression(parent) && parent.expression === call && parent.name.text === "at";
+}
+
+/**
+ * The rules over strings that a component below a `ui` folder holds in its script: `startsWith`, `endsWith`,
+ * `match`, `matchAll` or `RegExp.test` on a prop or a value derived from one, a `split` of such a value whose pieces
+ * are picked by index or by destructuring, and `.includes` over an array literal of two or more strings. A value is
+ * derived when it is assigned from a prop, is the parameter of a callback given to a method of one, or is the
+ * parameter of a function of the script that is called with one. A text that is only formatted for display (a split
+ * whose pieces are kept whole, mapped, sliced or joined) is no rule, and a function imported from `lib` is not read.
+ *
+ * @param {Array<{ file: string, text: string }>} files The files to read, with their text
+ * @returns {{ findings: Array<{ file: string, line: number, symbol: string }>, read: number }}
+ */
+export function findStringRulesInUiComponents(files) {
+  const findings = [];
+  const shipped = files.filter((one) => isUiComponent(one.file));
+  for (const { file, text } of shipped) {
+    const source = ts.createSourceFile(file, readScriptWithLines(file, text), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    const add = (node, symbol) => findings.push({ file, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, symbol });
+    const isDerived = collectDerivedNames(source);
+    const visit = (node) => {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+        const method = node.expression.name.text;
+        const receiver = unwrapExpression(node.expression.expression);
+        if (STRING_CLASSIFIERS.has(method) && isDerived(receiver)) add(node, `calls ${method} on a prop or a value derived from one`);
+        if (method === "split" && isDerived(receiver) && isSplitPicked(node)) add(node, "picks a piece of a split of a prop or a value derived from one");
+        const isRegExp = ts.isRegularExpressionLiteral(receiver) || (ts.isNewExpression(receiver) && ts.isIdentifier(receiver.expression) && receiver.expression.text === "RegExp");
+        if (method === "test" && isRegExp && node.arguments[0] && isDerived(node.arguments[0])) add(node, "tests a prop or a value derived from one with a RegExp");
+        if (method === "includes" && ts.isArrayLiteralExpression(receiver) && receiver.elements.filter(ts.isStringLiteralLike).length >= 2) add(node, "calls includes over a list of strings");
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return { findings, read: shipped.length };
+}
+
+export function verifyUiComponentsHoldNoStringRules() {
+  const files = listTrackedFiles()
+    .filter((file) => /^(apps|libs|plugins)\//.test(file) && isUiComponent(file))
+    .map((file) => ({ file, text: fs.readFileSync(path.join(REPO_ROOT, file), "utf8") }));
+  const { findings, read } = findStringRulesInUiComponents(files);
+  requireMatches("Components below ui folders", read);
+  failOnFindings("A component below a ui folder classifies a prop by the shape of its text or asks a list of strings about a value", findings);
 }
 
 export function verifyPagesAreComposedNotConsumed() {
@@ -686,5 +858,12 @@ export const FRONTEND_GRAPH_VERIFIERS = [
     module: "boundary",
     name: "A Component Below a ui Folder of a Window, Library or Plugin Holds No Async Code, Try, Listener, Timer or Call on a Prop Outside an Event Handler",
     run: verifyUiComponentsAreHumble,
+  },
+  {
+    id: "ui-components-hold-no-string-rules",
+    scope: "apps",
+    module: "boundary",
+    name: "A Component Below a ui Folder Classifies No Prop by the Shape of Its Text and Asks No List of Strings About a Value",
+    run: verifyUiComponentsHoldNoStringRules,
   },
 ];

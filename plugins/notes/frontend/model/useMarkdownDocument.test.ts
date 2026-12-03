@@ -10,7 +10,6 @@ import {
   type DocumentEmit,
   type DocumentOptions,
 } from './useMarkdownDocument'
-import { pluginExtensionEntries } from './pluginExtensions'
 
 type MutableDocumentOptions = { -readonly [K in keyof DocumentOptions]: DocumentOptions[K] }
 
@@ -48,7 +47,6 @@ function mountDocument(
 }
 
 afterEach(() => {
-  pluginExtensionEntries.value = []
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -56,16 +54,14 @@ afterEach(() => {
 describe('getEditorExtensions', () => {
   it('returns own extension directly when no plugin extensions are registered', () => {
     const custom: Extension = EditorView.editorAttributes.of({ 'data-own': '1' })
-    expect(getEditorExtensions({})).toBeUndefined()
-    expect(getEditorExtensions({ extensions: custom })).toBe(custom)
+    expect(getEditorExtensions({}, [])).toBeUndefined()
+    expect(getEditorExtensions({ extensions: custom }, [])).toBe(custom)
   })
 
   it('combines own extension, editorNotePath, and plugin extensions when registered', () => {
     const own: Extension = EditorView.editorAttributes.of({ 'data-own': '1' })
     const pluginExt: Extension = EditorView.editorAttributes.of({ 'data-plugin': '1' })
-    pluginExtensionEntries.value = [{ pluginId: 'p', id: 'ext', extension: pluginExt }]
-
-    const combined = getEditorExtensions({ filePath: 'notes/a.md', extensions: own })
+    const combined = getEditorExtensions({ filePath: 'notes/a.md', extensions: own }, [pluginExt])
     expect(Array.isArray(combined)).toBe(true)
     const combinedState = EditorState.create({ extensions: combined! })
     expect(combinedState.facet(editorNotePath)).toBe('notes/a.md')
@@ -74,7 +70,7 @@ describe('getEditorExtensions', () => {
       { 'data-plugin': '1' },
     ])
 
-    const withoutOwn = getEditorExtensions({})
+    const withoutOwn = getEditorExtensions({}, [pluginExt])
     expect(withoutOwn).toBeDefined()
     const emptyPathState = EditorState.create({ extensions: withoutOwn! })
     expect(emptyPathState.facet(editorNotePath)).toBe('')
@@ -82,14 +78,10 @@ describe('getEditorExtensions', () => {
 })
 
 describe('useMarkdownDocument', () => {
-  it('parses frontmatter and tracks dirty state across edits and saves', () => {
+  it('tracks dirty state across edits and saves', () => {
     const state = createNoteState({ body: ref('---\ntitle: Demo\n---\nBody') })
     const { wrapper, doc, emitted } = mountDocument({ filePath: 'demo.md', state })
 
-    expect(doc.frontmatter.value).toStrictEqual({
-      data: { title: 'Demo' },
-      content: 'Body',
-    })
     expect(doc.isDirty.value).toBe(false)
 
     doc.onUpdateModelValue('---\ntitle: Demo\n---\nEdited')
@@ -125,18 +117,15 @@ describe('useMarkdownDocument', () => {
     wrapper.unmount()
   })
 
-  it('trims whitespace-only error messages before falling back to state or frontmatter error', () => {
+  it('trims whitespace-only error messages before falling back to the error of the state', () => {
     const state = createNoteState({ errorMessage: ref('state failure') })
     const first = mountDocument({ errorMessage: '   ', state })
     expect(first.doc.displayErrorMessage.value).toBe('state failure')
     first.wrapper.unmount()
 
-    const stateBlank = createNoteState({
-      body: ref('---\ntitle: [broken\n---\nBody'),
-      errorMessage: ref('   '),
-    })
+    const stateBlank = createNoteState({ errorMessage: ref('   ') })
     const second = mountDocument({ state: stateBlank })
-    expect(second.doc.displayErrorMessage.value).toBe('frontmatter unreadable')
+    expect(second.doc.displayErrorMessage.value).toBe('')
     second.wrapper.unmount()
   })
 

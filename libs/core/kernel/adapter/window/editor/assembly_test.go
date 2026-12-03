@@ -182,7 +182,15 @@ func (w readingParts) OpenVaultWith(
 	w.setNoteCut(&scan)
 	scan.Walks = db.Walks()
 	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Stores.Notes}
-	return indexing.ConfigureVaultOpener(watcher, scan, buffered, w.makeRefresh(db, buffered))
+	return indexing.ConfigureVaultOpener(watcher, scan, buffered, w.makeRefresh(db, buffered),
+		indexing.NewSweepVersions(w.GetVaultReaders(), db.Source.SourceRecords, retainedVersions{}, ".trash"))
+}
+
+// retainedVersions deletes no text versions.
+type retainedVersions struct{}
+
+func (retainedVersions) DeleteUnder(context.Context, domain.Vault, string, []string) error {
+	return nil
 }
 
 // ReadWholeVault reads the notes, cuts the file texts and makes the vectors of a vault.
@@ -252,20 +260,10 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 	list := settingsusecase.NewListSettingValues(
 		settingsadapter.JSONCodec{}, store, settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, none.PluginInfos{},
 	)
-	feed := settingevents.Feed{
-		Events:  settingevents.New(),
-		GetPath: getPath,
-		Read:    list.Execute,
-		GetInitial: func() settingsdomain.Values {
-			values, err := list.ListDefaults()
-			if err != nil {
-				return settingsdomain.Values{}
-			}
-			return values
-		},
-		Report: func(error) {},
-		Hub:    hub.GetShared(),
-	}
+	feed := settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
+		Broker: settingevents.New(), Watcher: settingevents.FileWatcher{Hub: hub.GetShared()}, GetPath: getPath,
+		AddDetected: func(settingsdomain.Values) {}, Report: func(error) {},
+	})
 	check := settingsusecase.NewCheckSettings(
 		settingsadapter.JSONCodec{}, declarations, registries, none.PluginSettings{},
 	)

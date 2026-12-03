@@ -1,8 +1,8 @@
-import { CONVERSATION, NOTE_EDITOR, VAULT_SUMMARY } from '@numen/plugin-sdk'
+import { NOTE_EDITOR, VAULT_SUMMARY } from '@numen/plugin-sdk'
 import type { MountAccess } from '../../views'
 import { checkPermission, type PermissionTarget } from './permission'
 
-type ViewKind = typeof CONVERSATION | typeof NOTE_EDITOR | typeof VAULT_SUMMARY
+type ViewKind = typeof NOTE_EDITOR | typeof VAULT_SUMMARY
 
 /** What a view kind needs of the plugin that mounts it and of the plugin that draws it. */
 interface ViewRule {
@@ -12,7 +12,6 @@ interface ViewRule {
 
 /** Each built-in view has one provider and separate permission requirements for registration and mounting. */
 const VIEW_RULES = new Map<string, ViewRule>([
-  [CONVERSATION, { mounter: [], registrant: [] }],
   [
     NOTE_EDITOR,
     {

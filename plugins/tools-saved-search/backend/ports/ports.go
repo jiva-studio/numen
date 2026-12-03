@@ -55,6 +55,13 @@ type Clock interface {
 	Now() time.Time
 }
 
+// Timer runs a function once a delay has passed, on the time of the plugin.
+type Timer interface {
+	// Schedule runs fn in its own goroutine once d has passed. The returned stop prevents the run and
+	// reports whether it did; it reports false where fn has been started already.
+	Schedule(d time.Duration, fn func()) (stop func() bool)
+}
+
 // Log records what a use case does in the background where no caller sees its error.
 type Log interface {
 	Debug(msg string, args ...any)

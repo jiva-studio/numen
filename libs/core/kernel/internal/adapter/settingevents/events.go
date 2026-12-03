@@ -6,25 +6,14 @@ import (
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
 )
 
-// Source is where the events come from.
-type Source struct {
-	Read       func() (settings.Values, error)
-	GetInitial func() settings.Values
-	Report     func(error)
-	Hub        *watchhub.Hub
-	Path       string
-}
-
-// Events delivers the settings that change to the readers subscribed. The file is watched while
-// somebody is subscribed.
+// Events delivers the settings that change to the readers that joined. Nil events have no reader, and they deliver nothing. It keeps the values the readers were
+// last told, and it holds the stop function of the watch of the file while a reader is joined.
 type Events struct {
 	mu          sync.Mutex
 	subscribers map[*subscriber]struct{}
 	values      settings.Values
-	source      Source
 	stop        func()
 }
 
@@ -33,14 +22,18 @@ func New() *Events {
 	return &Events{subscribers: map[*subscriber]struct{}{}}
 }
 
-// Subscribe starts delivering to a new reader. The first reader starts the watch of the file. The
-// returned function stops the delivery and closes the channel.
-func (e *Events) Subscribe(source Source) (<-chan []settings.Setting, func()) {
+// Join adds a reader. isFirst is true when no reader was joined before, and then the caller starts the watch
+// of the file and passes the values and the stop function of the watch to Start. The returned function stops
+// the delivery and closes the channel; the last reader to leave stops the watch.
+func (e *Events) Join() (changes <-chan []settings.Setting, leave func(), isFirst bool) {
+	if e == nil {
+		closed := make(chan []settings.Setting)
+		close(closed)
+		return closed, func() {}, false
+	}
 	one := newSubscriber()
 	e.mu.Lock()
-	if len(e.subscribers) == 0 {
-		e.begin(source)
-	}
+	isFirst = len(e.subscribers) == 0
 	e.subscribers[one] = struct{}{}
 	e.mu.Unlock()
 	go one.deliver()
@@ -55,47 +48,49 @@ func (e *Events) Subscribe(source Source) (<-chan []settings.Setting, func()) {
 				e.end()
 			}
 		})
-	}
+	}, isFirst
 }
 
-func (e *Events) begin(source Source) {
-	e.source = source
-	e.stop = watchFile(source.Hub, source.Path, source.Report, e.refreshAfterSave)
-	values, err := source.Read()
-	if err != nil {
-		source.Report(err)
-		values = source.GetInitial()
+// Start sets the values that a change is measured against, and the function that stops the watch of the
+// file after the last reader is removed.
+func (e *Events) Start(values settings.Values, stop func()) {
+	if e == nil {
+		return
 	}
-	e.values = values
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if len(e.subscribers) == 0 {
+		stop()
+		return
+	}
+	e.values, e.stop = values, stop
+}
+
+// IsActive reports whether a reader waits for changes.
+func (e *Events) IsActive() bool {
+	if e == nil {
+		return false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.values != nil
 }
 
 func (e *Events) end() {
 	if e.stop != nil {
 		e.stop()
 	}
-	e.stop, e.source, e.values = nil, Source{}, nil
+	e.stop, e.values = nil, nil
 }
 
-func (e *Events) refreshAfterSave() {
-	e.mu.Lock()
-	read := e.source.Read
-	e.mu.Unlock()
-	if read != nil {
-		e.Refresh(read)
+// Publish delivers every setting of now that differs from what the readers were last told, as one batch.
+func (e *Events) Publish(now settings.Values) {
+	if e == nil {
+		return
 	}
-}
-
-// Refresh reads the values in force and delivers every setting that differs from what the readers
-// were last told, as one batch. A file that cannot be read changes nothing.
-func (e *Events) Refresh(read func() (settings.Values, error)) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.values == nil {
-		return
-	}
-	now, err := read()
-	if err != nil {
-		e.source.Report(err)
 		return
 	}
 	var batch []settings.Setting
@@ -120,7 +115,7 @@ func (e *Events) Refresh(read func() (settings.Values, error)) {
 const removed = "null"
 
 func merge(first, second settings.Values) map[string]struct{} {
-	keys := make(map[string]struct{}, len(first)+len(second))
+	keys := make(map[string]struct{}, len(first))
 	for key := range first {
 		keys[key] = struct{}{}
 	}

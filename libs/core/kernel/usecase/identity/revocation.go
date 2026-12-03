@@ -11,7 +11,8 @@ import (
 
 const maxRevokeAttempts = 3
 
-// revocation makes the chain that revokes a device and goes on with it when the server answers.
+// revocation makes the chain that revokes a device and goes on with it when the server answers. A revoke rebuilt on a newer chain
+// carries no boundaries: the plugin sends fresh ones before the next publish.
 type revocation struct {
 	records records
 	clock   Clock
@@ -23,13 +24,14 @@ func (r revocation) makeChain(state identitylib.State, device []byte) (identityl
 	if err != nil {
 		return identitylib.Chain{}, err
 	}
-	chain, _, err := state.Chain.RevokeDevice(state.Record.Device, keys, device, r.random, r.clock.Now())
-	return chain, err
+	return r.revokeWith(state, keys, device, nil)
 }
 
-func (r revocation) revokeWith(state identitylib.State, keys identitylib.AccountKeys, device []byte) (identitylib.Chain, bool) {
-	chain, _, err := state.Chain.RevokeDevice(state.Record.Device, keys, device, r.random, r.clock.Now())
-	return chain, err == nil
+func (r revocation) revokeWith(
+	state identitylib.State, keys identitylib.AccountKeys, device []byte, boundaries []identitylib.LogPosition,
+) (identitylib.Chain, error) {
+	chain, _, err := state.Chain.RevokeDevice(state.Record.Device, keys, device, boundaries, r.random, r.clock.Now())
+	return chain, err
 }
 
 func (r revocation) answerLocked(ctx context.Context, store *linkStore, accepted bool, latest []byte) error {
@@ -65,7 +67,7 @@ func (r revocation) rebuildLocked(store *linkStore, state identitylib.State, pen
 	if err != nil {
 		return err
 	}
-	chain, isRevoked := r.revokeWith(state, keys, pending.device)
+	chain, isRevoked := r.revokeAgain(state, keys, pending.device)
 	if !isRevoked {
 		store.revoke = nil
 		return nil
@@ -74,4 +76,9 @@ func (r revocation) rebuildLocked(store *linkStore, state identitylib.State, pen
 	pending.attempts++
 	store.bumpLocked()
 	return nil
+}
+
+func (r revocation) revokeAgain(state identitylib.State, keys identitylib.AccountKeys, device []byte) (identitylib.Chain, bool) {
+	chain, err := r.revokeWith(state, keys, device, nil)
+	return chain, err == nil
 }

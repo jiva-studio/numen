@@ -8,7 +8,7 @@ const BANS = new Set(["no-restricted-globals", "no-restricted-properties"]);
 // The order of the editor: the base, then the port block over every source file.
 const config = [
   ...createBaseConfig(import.meta.dirname, { useProjectService: false }),
-  createPortConfig({ files: ["src/**/*.ts"], ignores: ["src/**/*.test.ts"] }),
+  ...createPortConfig({ files: ["src/**/*.ts"], ignores: ["src/**/*.test.ts"] }),
 ];
 
 /** The lines the global bans report in the source of the file. */

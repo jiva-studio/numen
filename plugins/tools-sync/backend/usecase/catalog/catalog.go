@@ -20,7 +20,7 @@ var (
 	// ErrInvalidCatalog means the catalog of the server is not a signed, unbroken log of the devices of the account.
 	ErrInvalidCatalog = vaultlink.ErrInvalidCatalog
 	// ErrUnknownRemoteVault means the account has no synced vault of the id.
-	ErrUnknownRemoteVault = errors.New("the account has no such synced vault")
+	ErrUnknownRemoteVault = vaultlink.ErrUnknownRemoteVault
 	// ErrCopyOfConnectedVault means a vault is a copy of a folder that is connected already.
 	ErrCopyOfConnectedVault = errors.New("a copy of a connected vault")
 	// errAlreadyConnected means the vault is connected.
@@ -58,6 +58,14 @@ type remote struct {
 type reader struct{ deps Deps }
 
 func (r reader) read(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
+	entries, err := r.readCatalog(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return entries, r.keep(ctx, entries)
+}
+
+func (r reader) readCatalog(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
 	own, err := r.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return nil, err
@@ -74,10 +82,10 @@ func (r reader) read(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := vaultlink.CheckCatalog(entries, authors, r.deps.Format); err != nil {
+	if err := vaultlink.CheckCatalog(entries, authors, r.deps.Format, trust.GetCatalogLogID()); err != nil {
 		return nil, err
 	}
-	return entries, r.keep(ctx, entries)
+	return entries, nil
 }
 
 func (r reader) mergeEntries(ctx context.Context, entries []*vaultlink.CatalogEntry) ([]remote, error) {

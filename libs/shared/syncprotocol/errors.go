@@ -47,11 +47,14 @@ var (
 type QuotaExceededError struct {
 	Used  uint64
 	Limit uint64
+	cause error
 }
 
 func (e QuotaExceededError) Error() string {
 	return fmt.Sprintf("the sync quota is exceeded: %d of %d bytes used", e.Used, e.Limit)
 }
+
+func (e QuotaExceededError) Unwrap() error { return e.cause }
 
 // AccountRestrictedError means the operator restricted the account: it can read and cannot write, whatever its
 // subscription says. ReasonCode is the code of the operator for the cause.
@@ -71,11 +74,14 @@ func (e AccountRestrictedError) Unwrap() error { return e.cause }
 // revision in the batch.
 type BlobNotReadyError struct {
 	Index uint32
+	cause error
 }
 
 func (e BlobNotReadyError) Error() string {
 	return fmt.Sprintf("the blob of revision %d is not uploaded", e.Index)
 }
+
+func (e BlobNotReadyError) Unwrap() error { return e.cause }
 
 // refusalError reads as its sentinel and keeps the Connect error of the server, so connect.CodeOf still answers.
 type refusalError struct {
@@ -107,11 +113,14 @@ func (e BlobMissingError) Unwrap() error { return e.cause }
 type MultipartIncompleteError struct {
 	Missing   []uint32
 	WrongSize []uint32
+	cause     error
 }
 
 func (e MultipartIncompleteError) Error() string {
 	return fmt.Sprintf("the multipart upload is incomplete: %d parts missing, %d of the wrong size", len(e.Missing), len(e.WrongSize))
 }
+
+func (e MultipartIncompleteError) Unwrap() error { return e.cause }
 
 // NewLinkRefusal returns an error that reads as the sentinel and keeps the Connect error of the relay.
 func NewLinkRefusal(sentinel error, cause error) error {
@@ -124,8 +133,8 @@ var (
 	// ErrShareExists means a share root with this id exists already.
 	ErrShareExists = errors.New("the share exists on the sync server")
 	// ErrReaderRefused means the server refused to add a reader. It gives no reason: the same answer covers a root no
-	// account has, the owner itself, a member already and a share that holds the most readers, so the call does not reveal
-	// whether an account has a root key.
+	// account has, the owner itself and a member already, so the call does not reveal whether an account has a root key.
+	// A full share is ErrShareFull.
 	ErrReaderRefused = errors.New("the sync server refused to add the reader")
 )
 
@@ -133,20 +142,64 @@ var (
 // entry that did.
 type ShareEndedError struct {
 	Version uint64
+	cause   error
 }
 
 func (e ShareEndedError) Error() string {
 	return fmt.Sprintf("the share ended at version %d", e.Version)
 }
 
-// RateLimitedError means the server refused download URLs of a share, or a license key, for now. RetryAfter is how long to wait.
+func (e ShareEndedError) Unwrap() error { return e.cause }
+
+var (
+	// ErrShareFull means a share has the most active readers the server takes.
+	ErrShareFull = errors.New("the share has the most readers")
+	// ErrLogFull means the share logs reached a bound of the server.
+	ErrLogFull = errors.New("the share log is full")
+)
+
+// ShareFullError names the most active readers of one share. It reads as ErrShareFull and unwraps to the Connect
+// error of the refusal.
+type ShareFullError struct {
+	MaxReaders uint32
+	cause      error
+}
+
+func (e ShareFullError) Error() string {
+	return fmt.Sprintf("the share has the most readers (%d)", e.MaxReaders)
+}
+
+func (e ShareFullError) Is(target error) bool { return target == ErrShareFull }
+
+func (e ShareFullError) Unwrap() error { return e.cause }
+
+// LogFullError names the bound of the share logs that is reached: share_entries, share_bytes, account_entries or
+// account_bytes. It reads as ErrLogFull and unwraps to the Connect error of the refusal.
+type LogFullError struct {
+	Bound string
+	cause error
+}
+
+func (e LogFullError) Error() string {
+	return fmt.Sprintf("the share log is full (%s)", e.Bound)
+}
+
+func (e LogFullError) Is(target error) bool { return target == ErrLogFull }
+
+func (e LogFullError) Unwrap() error { return e.cause }
+
+// RateLimitedError means the server refused a call for now to keep its limits. RetryAfter is how long to wait. It unwraps to the
+// Connect error of the refusal.
 type RateLimitedError struct {
 	RetryAfter time.Duration
+	cause      error
 }
 
 func (e RateLimitedError) Error() string {
 	return fmt.Sprintf("the sync server limits the calls for %s", e.RetryAfter)
 }
+
+func (e RateLimitedError) Unwrap() error { return e.cause }
 
 // ErrPageStuck means a page the server sent, with more to come, ends at or before the position it was asked from.
 var ErrPageStuck = errors.New("the sync server sent a page that does not move past the position asked")

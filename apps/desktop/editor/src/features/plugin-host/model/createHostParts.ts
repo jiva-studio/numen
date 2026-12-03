@@ -15,7 +15,6 @@ import {
   type ProcessHost,
 } from '@numen/plugin-loader'
 import type { NoticeQueue } from '@numen/workbench'
-import { registerTabKindIcon } from '@/entities/note'
 import type { HealthApi, PluginHostApi } from '@/entities/plugin'
 import type { SettingsStore } from '@/entities/settings'
 import type { createFileOpeners, WindowTabs } from '@/entities/tab'
@@ -49,15 +48,7 @@ export function createTabKindParts(deps: {
 }): TabKindParts {
   const { windowTabs, tabOpeners } = deps
   return {
-    registerKind: (kind) => {
-      const unregisterKind = windowTabs.kinds.registerKind(kind)
-      const icon = kind.display?.icon
-      const unregisterIcon = icon ? registerTabKindIcon(kind.kind, icon) : () => undefined
-      return () => {
-        unregisterKind()
-        unregisterIcon()
-      }
-    },
+    registerKind: windowTabs.kinds.registerKind,
     registerExtensionReader: tabOpeners.registerExtensionReader,
     registerEditor: tabOpeners.registerEditor,
     /** The tabs of a plugin that stops, kept as placeholders that hold their saved state. */
@@ -80,13 +71,13 @@ export function createTabActionParts(deps: {
   }
 }
 
-/** The notes, files, buffers, vaults and texts, and the workspace, commands and frame the window gives a plugin. */
+/** The notes, files, buffers, vaults, texts and search index, and the workspace, commands and frame the window gives a plugin. */
 export function createVaultServiceParts(deps: {
   readonly services: Pick<
     PluginServices,
     'workspace' | 'notes' | 'relations' | 'files' | 'buffers' | 'commands' | 'vaults' | 'window'
   >
-  readonly api: Pick<PluginHostApi, 'getPluginTexts'>
+  readonly api: Pick<PluginHostApi, 'getPluginTexts' | 'getPluginSearch'>
 }): HostParts {
   const { services } = deps
   return {
@@ -102,6 +93,7 @@ export function createVaultServiceParts(deps: {
       getBuffers: () => services.buffers,
       getVaults: () => services.vaults,
       getTexts: (pluginId) => deps.api.getPluginTexts(pluginId),
+      getSearch: () => deps.api.getPluginSearch(),
     },
   }
 }

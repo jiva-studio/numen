@@ -38,17 +38,24 @@ type Joins struct {
 	status *shareinvite.GetStatus
 }
 
-// New returns the methods over the dependencies.
-func New(deps shareinvite.Deps) *Invites {
-	return &Invites{
-		Links: &Links{
-			start: shareinvite.NewStart(deps), list: shareinvite.NewListInvitations(deps), revoke: shareinvite.NewRevoke(deps),
-		},
-		Requests: &Requests{
-			list: shareinvite.NewListRequests(deps), approve: shareinvite.NewApprove(deps), decline: shareinvite.NewDecline(deps),
-		},
-		Joins: &Joins{read: shareinvite.NewReadLink(deps), join: shareinvite.NewJoin(deps), status: shareinvite.NewGetStatus(deps)},
-	}
+// New returns the methods over the three parts.
+func New(links *Links, requests *Requests, joins *Joins) *Invites {
+	return &Invites{Links: links, Requests: requests, Joins: joins}
+}
+
+// NewLinks returns the methods about the links this computer made.
+func NewLinks(start *shareinvite.Start, list *shareinvite.ListInvitations, revoke *shareinvite.Revoke) *Links {
+	return &Links{start: start, list: list, revoke: revoke}
+}
+
+// NewRequests returns the methods about the people who wait for the sharer to answer.
+func NewRequests(list *shareinvite.ListRequests, approve *shareinvite.Approve, decline *shareinvite.Decline) *Requests {
+	return &Requests{list: list, approve: approve, decline: decline}
+}
+
+// NewJoins returns the methods about the links this computer pasted.
+func NewJoins(read *shareinvite.ReadLink, join *shareinvite.Join, status *shareinvite.GetStatus) *Joins {
+	return &Joins{read: read, join: join, status: status}
 }
 
 func formatTime(at time.Time) string { return at.UTC().Format(time.RFC3339) }

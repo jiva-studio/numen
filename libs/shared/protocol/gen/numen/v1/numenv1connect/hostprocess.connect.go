@@ -36,9 +36,9 @@ const (
 	// HostProcessServiceReleaseProcessProcedure is the fully-qualified name of the HostProcessService's
 	// ReleaseProcess RPC.
 	HostProcessServiceReleaseProcessProcedure = "/numen.v1.HostProcessService/ReleaseProcess"
-	// HostProcessServiceReportModelProvidersProcedure is the fully-qualified name of the
-	// HostProcessService's ReportModelProviders RPC.
-	HostProcessServiceReportModelProvidersProcedure = "/numen.v1.HostProcessService/ReportModelProviders"
+	// HostProcessServiceReportDetailsProcedure is the fully-qualified name of the HostProcessService's
+	// ReportDetails RPC.
+	HostProcessServiceReportDetailsProcedure = "/numen.v1.HostProcessService/ReportDetails"
 )
 
 // HostProcessServiceClient is a client for the numen.v1.HostProcessService service.
@@ -48,8 +48,9 @@ type HostProcessServiceClient interface {
 	// that holds a lease as soon as it returns the last. A lease taken after
 	// the call cancels it. A plugin with no process answers success.
 	ReleaseProcess(context.Context, *connect.Request[v1.ReleaseProcessRequest]) (*connect.Response[v1.ReleaseProcessResponse], error)
-	// ReportModelProviders reports the providers of the process's currently open model stages.
-	ReportModelProviders(context.Context, *connect.Request[v1.ReportModelProvidersRequest]) (*connect.Response[v1.ReportModelProvidersResponse], error)
+	// ReportDetails reports the details of the process: finished lines of text the plugin
+	// names and the core shows without reading them. Each call replaces the whole list.
+	ReportDetails(context.Context, *connect.Request[v1.ReportDetailsRequest]) (*connect.Response[v1.ReportDetailsResponse], error)
 }
 
 // NewHostProcessServiceClient constructs a client for the numen.v1.HostProcessService service. By
@@ -69,10 +70,10 @@ func NewHostProcessServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(hostProcessServiceMethods.ByName("ReleaseProcess")),
 			connect.WithClientOptions(opts...),
 		),
-		reportModelProviders: connect.NewClient[v1.ReportModelProvidersRequest, v1.ReportModelProvidersResponse](
+		reportDetails: connect.NewClient[v1.ReportDetailsRequest, v1.ReportDetailsResponse](
 			httpClient,
-			baseURL+HostProcessServiceReportModelProvidersProcedure,
-			connect.WithSchema(hostProcessServiceMethods.ByName("ReportModelProviders")),
+			baseURL+HostProcessServiceReportDetailsProcedure,
+			connect.WithSchema(hostProcessServiceMethods.ByName("ReportDetails")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -80,8 +81,8 @@ func NewHostProcessServiceClient(httpClient connect.HTTPClient, baseURL string, 
 
 // hostProcessServiceClient implements HostProcessServiceClient.
 type hostProcessServiceClient struct {
-	releaseProcess       *connect.Client[v1.ReleaseProcessRequest, v1.ReleaseProcessResponse]
-	reportModelProviders *connect.Client[v1.ReportModelProvidersRequest, v1.ReportModelProvidersResponse]
+	releaseProcess *connect.Client[v1.ReleaseProcessRequest, v1.ReleaseProcessResponse]
+	reportDetails  *connect.Client[v1.ReportDetailsRequest, v1.ReportDetailsResponse]
 }
 
 // ReleaseProcess calls numen.v1.HostProcessService.ReleaseProcess.
@@ -89,9 +90,9 @@ func (c *hostProcessServiceClient) ReleaseProcess(ctx context.Context, req *conn
 	return c.releaseProcess.CallUnary(ctx, req)
 }
 
-// ReportModelProviders calls numen.v1.HostProcessService.ReportModelProviders.
-func (c *hostProcessServiceClient) ReportModelProviders(ctx context.Context, req *connect.Request[v1.ReportModelProvidersRequest]) (*connect.Response[v1.ReportModelProvidersResponse], error) {
-	return c.reportModelProviders.CallUnary(ctx, req)
+// ReportDetails calls numen.v1.HostProcessService.ReportDetails.
+func (c *hostProcessServiceClient) ReportDetails(ctx context.Context, req *connect.Request[v1.ReportDetailsRequest]) (*connect.Response[v1.ReportDetailsResponse], error) {
+	return c.reportDetails.CallUnary(ctx, req)
 }
 
 // HostProcessServiceHandler is an implementation of the numen.v1.HostProcessService service.
@@ -101,8 +102,9 @@ type HostProcessServiceHandler interface {
 	// that holds a lease as soon as it returns the last. A lease taken after
 	// the call cancels it. A plugin with no process answers success.
 	ReleaseProcess(context.Context, *connect.Request[v1.ReleaseProcessRequest]) (*connect.Response[v1.ReleaseProcessResponse], error)
-	// ReportModelProviders reports the providers of the process's currently open model stages.
-	ReportModelProviders(context.Context, *connect.Request[v1.ReportModelProvidersRequest]) (*connect.Response[v1.ReportModelProvidersResponse], error)
+	// ReportDetails reports the details of the process: finished lines of text the plugin
+	// names and the core shows without reading them. Each call replaces the whole list.
+	ReportDetails(context.Context, *connect.Request[v1.ReportDetailsRequest]) (*connect.Response[v1.ReportDetailsResponse], error)
 }
 
 // NewHostProcessServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -118,18 +120,18 @@ func NewHostProcessServiceHandler(svc HostProcessServiceHandler, opts ...connect
 		connect.WithSchema(hostProcessServiceMethods.ByName("ReleaseProcess")),
 		connect.WithHandlerOptions(opts...),
 	)
-	hostProcessServiceReportModelProvidersHandler := connect.NewUnaryHandler(
-		HostProcessServiceReportModelProvidersProcedure,
-		svc.ReportModelProviders,
-		connect.WithSchema(hostProcessServiceMethods.ByName("ReportModelProviders")),
+	hostProcessServiceReportDetailsHandler := connect.NewUnaryHandler(
+		HostProcessServiceReportDetailsProcedure,
+		svc.ReportDetails,
+		connect.WithSchema(hostProcessServiceMethods.ByName("ReportDetails")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/numen.v1.HostProcessService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HostProcessServiceReleaseProcessProcedure:
 			hostProcessServiceReleaseProcessHandler.ServeHTTP(w, r)
-		case HostProcessServiceReportModelProvidersProcedure:
-			hostProcessServiceReportModelProvidersHandler.ServeHTTP(w, r)
+		case HostProcessServiceReportDetailsProcedure:
+			hostProcessServiceReportDetailsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -143,6 +145,6 @@ func (UnimplementedHostProcessServiceHandler) ReleaseProcess(context.Context, *c
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostProcessService.ReleaseProcess is not implemented"))
 }
 
-func (UnimplementedHostProcessServiceHandler) ReportModelProviders(context.Context, *connect.Request[v1.ReportModelProvidersRequest]) (*connect.Response[v1.ReportModelProvidersResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostProcessService.ReportModelProviders is not implemented"))
+func (UnimplementedHostProcessServiceHandler) ReportDetails(context.Context, *connect.Request[v1.ReportDetailsRequest]) (*connect.Response[v1.ReportDetailsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostProcessService.ReportDetails is not implemented"))
 }

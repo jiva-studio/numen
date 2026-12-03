@@ -41,11 +41,7 @@ type PluginServices interface {
 	CanServe(urlPath string) bool
 }
 
-// NewWindow is the window named, over the list a build keeps of what it is doing. A nil list is
-// replaced by an empty one.
+// NewWindow is the window named, over the list a build keeps of what it is doing.
 func NewWindow(name string, tasks *run.Tasks) *wire.Window {
-	if tasks == nil {
-		tasks = run.NewTasks()
-	}
 	return &wire.Window{Name: name, Tasks: tasks}
 }

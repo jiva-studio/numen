@@ -38,9 +38,10 @@ type pluginVaultHooks struct {
 	Notes        *hostvault.NoteChanges
 }
 
-func getNoteChanges(notes noteUseCases) hostvault.NoteChanges {
+func getNoteChanges(notes noteUseCases, report note.WriteReporter) hostvault.NoteChanges {
 	return hostvault.NoteChanges{
-		Rename: notes.Place.Rename, Move: notes.Place.Move, Remove: notes.Place.RemoveNote, Links: notes.Edit.Linking,
+		Rename: note.NewReportedRename(notes.Place.Rename, report), Move: note.NewReportedMove(notes.Place.Move, report),
+		Remove: note.NewReportedRemoveNote(notes.Place.RemoveNote, report), Links: notes.Edit.Linking,
 		AddLinks: note.NewAddLinks(notes.Edit.Linking),
 	}
 }
@@ -97,15 +98,15 @@ func openPluginVault(install pluginInstall, vaultDeps vaultParts,
 			Write:        file.NewWriteFile(vaultDeps.Writers, index),
 			Create:       file.NewCreateFile(vaultDeps.Writers, index),
 			Index:        scan,
-			Locks:        hold.NewLocks(vaultDeps.Writers, hold.LockHold),
-			Move:         note.NewMoveChecked(note.NewMoveFile(useCases.Place.Move, db.Sources(), nil, nil).WithAbsent(vaultDeps.AbsentFiles), vaultDeps.Readers),
-			Remove:       note.NewRemoveChecked(note.NewRemoveFile(&useCases.Place.Remove, nil), vaultDeps.Readers),
+			Locks:        hold.NewLocks(vaultDeps.Writers, vaultDeps.Clock, hold.LockHold),
+			Move:         note.NewMoveChecked(note.NewMoveFile(useCases.Place.Move, db.Sources(), nil).WithAbsent(vaultDeps.AbsentFiles), vaultDeps.Readers),
+			Remove:       note.NewRemoveChecked(note.NewRemoveFile(&useCases.Place.Remove), vaultDeps.Readers),
 			Place:        file.NewPlaceStaged(stat, scan, vaultDeps.Writers),
 			StoreReaders: storeReaders, StoreWriters: storeWriters,
-			Absent: hostvault.NewAbsent(file.NewAbsent(vaultDeps.Readers, vaultDeps.AbsentFiles, vaultDeps.Writers, index, hooks.ReportListed), storeReaders),
+			Absent: hostvault.NewAbsent(file.NewAbsent(vaultDeps.Readers, vaultDeps.AbsentFiles, vaultDeps.Writers, index, hooks.ReportListed, storeReaders)),
 		},
 		getPluginLookups(db),
-		newArranger(useCases, db, hooks.Notes, current),
+		newArranger(useCases, db, hooks.Notes, current, hooks.WriteWake),
 		hostvault.Stores{
 			StoreReaders: storeReaders,
 			StoreWriters: storeWriters,
@@ -115,10 +116,10 @@ func openPluginVault(install pluginInstall, vaultDeps vaultParts,
 }
 
 func newArranger(
-	useCases noteUseCases, db *vaultIndex, window *hostvault.NoteChanges, current func() (domain.Vault, bool),
+	useCases noteUseCases, db *vaultIndex, window *hostvault.NoteChanges, current func() (domain.Vault, bool), wake indexing.WriteWake,
 ) hostvault.Arranger {
 	arranger := hostvault.Arranger{
-		Notes:       getNoteChanges(useCases),
+		Notes:       getNoteChanges(useCases, wake.ReportWrites),
 		Frontmatter: useCases.Properties.Frontmatter,
 		RunChecks:   getProblemChecks(getProblems(db.NoteProblems())),
 		Problems:    vault.NewListParseProblems(db.NoteProblems()),

@@ -199,6 +199,9 @@ func appendRevoke(out []byte, kind EntryKind, revoke *Revoke) []byte {
 		out = binary.AppendUvarint(out, uint64(len(wrap.Wrapped.sealed)))
 		out = append(out, wrap.Wrapped.sealed...)
 	}
+	if kind == KindRevokeDevice {
+		out = appendBoundaries(out, revoke.Boundaries)
+	}
 	return out
 }
 
@@ -224,6 +227,9 @@ func readRevoke(r *reader, kind EntryKind) *Revoke {
 		wrap := DeviceWrap{Device: ed25519.PublicKey(r.take(ed25519.PublicKeySize))}
 		wrap.Wrapped.sealed = r.sized()
 		revoke.Wrapped = append(revoke.Wrapped, wrap)
+	}
+	if kind == KindRevokeDevice {
+		revoke.Boundaries = readBoundaries(r)
 	}
 	return revoke
 }

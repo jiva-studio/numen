@@ -1,0 +1,78 @@
+package hoststore
+
+import (
+	"context"
+
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+)
+
+const ownedSharesFile = "owned-shares.json"
+
+type ownedSharesDocument struct {
+	Shares []share.OwnedShare `json:"shares"`
+}
+
+// ReadOwnedShares returns the cached state of each share of the account: of the copies in the vaults, the row of the
+// highest version.
+func (s *State) ReadOwnedShares(ctx context.Context) ([]share.OwnedShare, error) {
+	ids, err := s.listVaults(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []share.OwnedShare
+	for _, id := range ids {
+		var document ownedSharesDocument
+		if _, err := s.read(ctx, id, ownedSharesFile, &document); err != nil {
+			return nil, err
+		}
+		rows = mergeOwnedShares(rows, document.Shares)
+	}
+	return rows, nil
+}
+
+// WriteOwnedShares writes the rows into the copy in every vault. A row of a share no row names stays, and a row is not
+// replaced by one of a lower version, so two passes that write at once both keep what they followed.
+func (s *State) WriteOwnedShares(ctx context.Context, rows []share.OwnedShare) error {
+	s.owned.Lock()
+	defer s.owned.Unlock()
+	stored, err := s.ReadOwnedShares(ctx)
+	if err != nil {
+		return err
+	}
+	ids, err := s.listVaults(ctx)
+	if err != nil {
+		return err
+	}
+	document := ownedSharesDocument{Shares: mergeOwnedShares(stored, rows)}
+	kept := 0
+	for _, id := range ids {
+		isKept, err := s.writeCopy(ctx, id, ownedSharesFile, document)
+		if err != nil {
+			return err
+		}
+		if isKept {
+			kept++
+		}
+	}
+	return checkAnyKept(kept)
+}
+
+func mergeOwnedShares(rows, newer []share.OwnedShare) []share.OwnedShare {
+	merged := append([]share.OwnedShare(nil), rows...)
+	for _, row := range newer {
+		found := false
+		for i := range merged {
+			if merged[i].ShareRootID != row.ShareRootID {
+				continue
+			}
+			found = true
+			if row.Version >= merged[i].Version {
+				merged[i] = row
+			}
+		}
+		if !found {
+			merged = append(merged, row)
+		}
+	}
+	return merged
+}

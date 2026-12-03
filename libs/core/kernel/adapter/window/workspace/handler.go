@@ -65,11 +65,6 @@ func NewHandler(
 	return &Handler{window: current, focus: focus, tabWindows: tabWindows, write: write, read: read, links: links}
 }
 
-// NewLinks is the registry of the tab links of one window.
-func NewLinks() *tablinks.Tabs {
-	return tablinks.New(LinkGrace, scheduleAfter, newLinkEvents())
-}
-
 // NewRoute is where the workspace service answers: its path and the handler of its calls. Each call
 // goes through counted.
 func NewRoute(handler *Handler, counted connect.HandlerOption) (string, http.Handler) {
@@ -99,10 +94,8 @@ func (h *Handler) WriteOpenTabs(
 		})
 	}
 	h.window.ReportOpenTabs(open)
-	if v := h.window.GetCurrentVault(); v.Path != "" {
-		if err := h.write.Execute(ctx, v, open); err != nil {
-			return nil, wire.NewInternalError(err)
-		}
+	if err := h.write.Execute(ctx, h.window.GetCurrentVault(), open); err != nil {
+		return nil, wire.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.WriteOpenTabsResponse{}), nil
 }

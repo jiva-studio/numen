@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/unsaved"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -387,8 +388,8 @@ func wantUnsaved(t *testing.T, c *synctest.Computer, named, notNamed []string) {
 		t.Errorf("health items = %+v, want the unsaved warning of %v", c.Health.List(), named)
 		return
 	}
-	if item.Text != pull.GetUnsavedText(len(named)) {
-		t.Errorf("text = %q, want %q", item.Text, pull.GetUnsavedText(len(named)))
+	if item.Text != unsaved.GetText(len(named)) {
+		t.Errorf("text = %q, want %q", item.Text, unsaved.GetText(len(named)))
 	}
 	for _, path := range named {
 		if !strings.Contains(item.Detail, path) {

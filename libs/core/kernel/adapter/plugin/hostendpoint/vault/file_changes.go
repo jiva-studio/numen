@@ -23,9 +23,10 @@ func (e *lookupsCalls) ListFileChanges(
 	}
 	since := req.Msg.GetSince()
 	page, err := vault.FileChanges.ListFileChanges(ctx, filechange.Query{
-		Since:  filechange.Cursor{FeedID: since.GetFeedId(), Seq: since.GetSeq()},
-		Events: req.Msg.GetEvents(),
-		Limit:  int(req.Msg.GetLimit()),
+		Since:   filechange.Cursor{FeedID: since.GetFeedId(), Seq: since.GetSeq()},
+		Events:  req.Msg.GetEvents(),
+		Limit:   int(req.Msg.GetLimit()),
+		IsTaken: func(one filechange.Change) bool { return e.auth.IsTakingFile(pluginID, one.Path, one.NoteTypes) },
 	})
 	if errors.Is(err, filechange.ErrInvalidQuery) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
@@ -36,9 +37,6 @@ func (e *lookupsCalls) ListFileChanges(
 	}
 	changes := make([]*v1.FileChange, 0, len(page.Changes))
 	for _, one := range page.Changes {
-		if !e.auth.IsTakingFile(pluginID, one.Path, one.NoteTypes) {
-			continue
-		}
 		changes = append(changes, &v1.FileChange{SourceId: int64(one.SourceID), Path: one.Path, Event: one.Event, Seq: one.Seq,
 			Hash: one.Hash, Size: one.Size, Mtime: one.ModifiedAt,
 		})

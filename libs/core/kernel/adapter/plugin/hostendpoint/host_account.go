@@ -22,6 +22,7 @@ const (
 	invalidChainReason     = "INVALID_CHAIN"
 	identityExistsReason   = "IDENTITY_EXISTS"
 	noLinkReason           = "NO_LINK"
+	noPendingRevokeReason  = "NO_PENDING_REVOKE"
 )
 
 var (
@@ -106,6 +107,7 @@ func getAccountRefusals() []accountRefusal {
 		{identitydomain.ErrInvalidChain, connect.CodeInvalidArgument, invalidChainReason},
 		{identitydomain.ErrIdentityExists, connect.CodeFailedPrecondition, identityExistsReason},
 		{identitydomain.ErrNoLink, connect.CodeFailedPrecondition, noLinkReason},
+		{identitydomain.ErrNoPendingRevoke, connect.CodeFailedPrecondition, noPendingRevokeReason},
 	}
 }
 

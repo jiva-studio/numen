@@ -14,6 +14,7 @@ const PERMISSION_MEANINGS: Readonly<Record<string, string>> = {
   'window:focus': 'Bring a note or a file into view, and list the open tabs.',
   'plugins:read': 'List the running plugins and their health.',
   'logs:read': 'Read the application log.',
+  'dependency:fetch': 'Download files from addresses it names into the shared folder of downloaded models.',
   identity: 'Use the identity of this device to sign in to Numen services.',
   'identity:link': 'Carry the link of a new device, the removal of a device and the restore of an identity between this device and the sync server.',
 }

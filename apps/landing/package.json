@@ -18,7 +18,7 @@
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.10",
     "@fontsource-variable/nunito-sans": "^5.3.0",
-    "@lucide/vue": "^1.79.0",
+    "@lucide/vue": "^1.80.0",
     "@numen/ui": "*",
     "astro": "^7.4.13",
     "rehype-sanitize": "^6.0.0",

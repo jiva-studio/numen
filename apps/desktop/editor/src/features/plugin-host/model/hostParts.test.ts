@@ -230,7 +230,7 @@ describe('the search menu, host parts, host port and row change subscriber', () 
         vaults: {} as never,
         window: {} as never,
       },
-      api: { getPluginTexts: vi.fn() },
+      api: { getPluginTexts: vi.fn(), getPluginSearch: vi.fn() },
     })
     const taskParts = createTaskServiceParts({
       services: { taskList: ref([]), backgroundTasks: {} as never },

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Linter } from "eslint";
-import { createClockSelectors, createPureSegmentConfig } from "./base-eslint.mjs";
+import { createBaseConfig, createClockSelectors, createDeterminismSelectors, createPortConfig, createPureSegmentConfig } from "./base-eslint.mjs";
 
 /** Lines of the clock violations that the selectors report in the source. */
 function findClockLines(source, clockFunction, monotonicFunction) {
@@ -71,5 +71,52 @@ describe("the pure segment config", () => {
   it("applies to nothing outside lib/ and domain/ and to no test", () => {
     assert.deepEqual(findPureLines("setTimeout(run, 1)", "src/features/tree/model/debounce.ts"), []);
     assert.deepEqual(findPureLines("setTimeout(run, 1)", "src/shared/lib/wait.test.ts"), []);
+  });
+});
+
+describe("the measuring selector", () => {
+  const config = [{ rules: { "no-restricted-syntax": ["error", ...createDeterminismSelectors({ measureFunction: "getRect" })] } }];
+
+  /** Lines of the measuring violations that the selector reports in the source. */
+  function findMeasureLines(source) {
+    return new Linter().verify(source, config).map((message) => message.line);
+  }
+
+  it("passes the declaration of the sanctioned measuring function", () => {
+    assert.deepEqual(findMeasureLines("export function getRect(el) { return el.getBoundingClientRect() }"), []);
+  });
+
+  it("fails a measurement outside it, in an arrow or another function", () => {
+    const source = [
+      "export function getRect(el) { return el.getBoundingClientRect() }",
+      "const other = (el) => el.getBoundingClientRect()",
+      "function measure(el) { return el.getBoundingClientRect() }",
+    ].join("\n");
+    assert.deepEqual(findMeasureLines(source), [2, 3]);
+  });
+});
+
+describe("the port block after the base", () => {
+  const config = [
+    ...createBaseConfig(import.meta.dirname, { useProjectService: false }),
+    ...createPortConfig({ files: ["src/**/*.ts"], ignores: ["src/**/*.test.ts"] }),
+  ];
+
+  /** Lines of the `no-restricted-syntax` violations in the source, linted as the file. */
+  function findSyntaxLines(source, filename) {
+    return new Linter().verify(source, config, { filename }).filter((message) => message.ruleId === "no-restricted-syntax").map((message) => message.line);
+  }
+
+  it("keeps the timers banned in lib/ and domain/", () => {
+    assert.deepEqual(findSyntaxLines("setTimeout(run, 1)\nsetInterval(run, 1)", "src/shared/lib/wait.ts"), [1, 2]);
+    assert.deepEqual(findSyntaxLines("win.setTimeout(run, 1)", "src/domain/wait.ts"), [1]);
+  });
+
+  it("keeps the determinism selectors banned in every source", () => {
+    assert.deepEqual(findSyntaxLines("Date.now()\nMath.random()", "src/features/tree/model/stamp.ts"), [1, 2]);
+  });
+
+  it("lets a model schedule through its own timer", () => {
+    assert.deepEqual(findSyntaxLines("setTimeout(run, 1)", "src/features/tree/model/debounce.ts"), []);
   });
 });

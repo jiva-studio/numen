@@ -5,8 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
-import { AppWindow, File } from '@lucide/vue'
-import { getNoteIcon } from '@/entities/note'
+import { AppWindow, File, FileText } from '@lucide/vue'
 import { type Command } from '@/entities/command'
 import { findIcon, COMMAND, type CommandTarget } from '@/shared/model/command'
 import { WORDS as windowWords } from '@/shared/ui/words'
@@ -278,6 +277,9 @@ describe('a command that gives no words for its confirmation', () => {
 
 describe('findRowIcon', () => {
   const customIcon = defineComponent({ name: 'CustomIcon', render: () => null })
+  const sampleIcon = defineComponent({ name: 'SampleIcon', render: () => null })
+  const sheetIcon = defineComponent({ name: 'SheetIcon', render: () => null })
+  const findSheetIcon = (kind: string) => (kind === 'sheet' ? sheetIcon : undefined)
 
   it('resolves command and note icons when commands palette is open', () => {
     const commands = {
@@ -292,7 +294,7 @@ describe('findRowIcon', () => {
       reads: { findTabKind: () => 'form', findHitFile: () => 'doc.pdf' },
     } as unknown as SearchState
 
-    expect(findRowIcon('n1', commands, search)).toBe(getNoteIcon('sample'))
+    expect(findRowIcon('n1', commands, search, { findKindIcon: () => sampleIcon })).toBe(sampleIcon)
     expect(findRowIcon('custom-cmd', commands, search)).toBe(customIcon)
     expect(findRowIcon('app:note.create', commands, search)).toBe(findIcon('app:note.create'))
   })
@@ -313,9 +315,14 @@ describe('findRowIcon', () => {
       },
     } as unknown as SearchState
 
-    expect(findRowIcon('hit-note', commands, search)).toBe(getNoteIcon('sheet'))
-    expect(findRowIcon('hit-file', commands, search, () => customIcon)).toBe(customIcon)
-    expect(findRowIcon('hit-file', commands, search, () => undefined)).toBe(File)
+    expect(findRowIcon('hit-note', commands, search, { findKindIcon: findSheetIcon })).toBe(
+      sheetIcon,
+    )
+    expect(findRowIcon('hit-note', commands, search)).toBe(FileText)
+    expect(findRowIcon('hit-file', commands, search, { findFileIcon: () => customIcon })).toBe(
+      customIcon,
+    )
+    expect(findRowIcon('hit-file', commands, search, { findFileIcon: () => undefined })).toBe(File)
     expect(findRowIcon('hit-file', commands, search)).toBe(File)
     expect(findRowIcon('unknown', commands, search)).toBeNull()
   })

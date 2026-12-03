@@ -111,6 +111,7 @@ func TestEachCodeOfTheHostIsItsOwnError(t *testing.T) {
 		v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS: host.ErrAlreadyExists,
 		v1.ErrorCode_ERROR_CODE_LOCKED:         host.ErrLockedByAnother,
 		v1.ErrorCode_ERROR_CODE_NOT_A_NOTE:     host.ErrNotANote,
+		v1.ErrorCode_ERROR_CODE_IS_FOLDER:      host.ErrIsFolder,
 	}
 	for code, want := range cases {
 		_, err := clientTo(t, &answering{code: code}).StatFile(t.Context(), "n.md")

@@ -11,6 +11,7 @@ import {
   findWorkspaceGaps,
   isGenerated,
   parseWorkspaceUses,
+  verifyNoSuppressions,
 } from "./check.mjs";
 describe("plugin isolation over the captured plugin", () => {
   const packages = new Map([["alpha", "@example/alpha"], ["beta", "@example/beta"]]);
@@ -110,6 +111,30 @@ describe("the suppressions", () => {
     assert.equal(found("eslint.config.js", "export default [{ ignores: ['**/clock.ts', 'dist/**'] }]").length, 1);
     assert.equal(found("eslint.config.js", "export default [{ files: ['src/app/thing.ts'] }]").length, 1);
     assert.equal(found("eslint.config.js", "export default [{ files: ['**/*.ts'], ignores: ['dist/**'] }]").length, 0);
+  });
+  it("finds a file named in an eslint entry through a constant, a spread or a shorthand", () => {
+    const entries = (text) => found("eslint.config.js", text);
+    assert.deepEqual(entries("const port = 'src/api/dom.ts'\nexport default [{ ignores: [port] }]"), ['file entry "src/api/dom.ts"']);
+    assert.equal(entries("const port = 'src/api/dom.ts'\nconst skipped = ['dist/**', port]\nexport default [{ ignores: [...skipped] }]").length, 1);
+    assert.equal(entries("const skipped = ['src/api/dom.ts']\nconst ignores = skipped\nexport default [{ ignores }]").length, 1);
+    assert.equal(entries("const a = 'src/api/dom.ts'\nexport default [{ files: [...[a]] }]").length, 1);
+    assert.equal(entries("const a = 'src/api/dom.ts'\nexport default [{ ignores: [a, a] }]").length, 1);
+  });
+  it("does not follow a constant that is not an entry of ignores or files", () => {
+    assert.equal(found("eslint.config.js", "const note = 'src/api/dom.ts'\nexport default [{ rules: { x: [note] }, ignores: ['dist/**'] }]").length, 0);
+    assert.equal(found("eslint.config.js", "const globs = ['**/*.ts', 'dist/**']\nexport default [{ ignores: globs }]").length, 0);
+    assert.equal(found("eslint.config.js", "const a = b\nconst b = a\nexport default [{ ignores: [a] }]").length, 0);
+  });
+  it("resolves a constant of an eslint config through the scope of its use", () => {
+    const entries = (text) => found("eslint.config.js", text);
+    assert.equal(entries("const g = 'src/api/dom.ts'\nfunction helper() { const g = 'dist/**'; return g }\nexport default [{ ignores: [g] }]").length, 1);
+    assert.equal(entries("const g = 'dist/**'\nfunction helper() { const g = 'src/api/dom.ts'; return g }\nexport default [{ ignores: [g] }]").length, 0);
+    assert.equal(entries("const g = 'src/api/dom.ts'\nexport default [{ ignores: (() => { const g = 'dist/**'; return [g] })() }]").length, 0);
+    assert.equal(entries("const g = 'src/api/dom.ts'\nexport default [{ ignores: ((g) => [g])('dist/**') }]").length, 0);
+    assert.equal(entries("const g = 'dist/**'\nconst make = () => { const g = 'src/api/dom.ts'; return { ignores: [g] } }\nexport default [make()]").length, 1);
+  });
+  it("passes on the repository", () => {
+    verifyNoSuppressions();
   });
   it("finds a list of repository files in a check, in a constant or inline", () => {
     assert.equal(found("tools/checks/structure/ts/x/check.mjs", 'const EXEMPT = ["apps/desktop/a.ts", "libs/x/b.go"]').length, 1);

@@ -2,6 +2,7 @@ package share
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"testing"
@@ -16,27 +17,61 @@ func addActiveShareFixture(
 	env *shareEnv,
 	shareID []byte,
 	folder string,
-	epoch uint32,
-	keys domainshare.Keys,
+	key [32]byte,
 	readers []domainshare.Reader,
 	phase domainshare.Phase,
-) *domainshare.LogEntry {
+) {
 	t.Helper()
-	entry := env.makeSignedLogEntry(t, shareID, 1, epoch, domainshare.LogCreate, folder, keys, readers)
-	env.shares.summaries = append(env.shares.summaries, domainshare.Summary{
-		ShareRootID: shareID,
-		VaultID:     env.remote,
-		HeadVersion: 1,
-		IsClosed:    false,
-	})
-	env.shares.logs[hex.EncodeToString(shareID)] = []*domainshare.LogEntry{entry}
+	var removed []domainshare.Reader
+	for _, reader := range readers {
+		if !reader.IsActive() {
+			removed = append(removed, reader)
+		}
+	}
+	keys := make([][32]byte, 0, len(removed)+1)
+	for i := range removed {
+		keys = append(keys, [32]byte(bytes.Repeat([]byte{byte(0xa0 + i)}, 32)))
+	}
+	keys = append(keys, key)
+	l := &ownerLog{env: env, shareID: shareID, keys: keys[:1], readers: map[string]logReader{}, at: env.deps.Clock.Now().Add(-time.Hour)}
+	env.shares.summaries = append(env.shares.summaries, domainshare.Summary{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 0})
+	l.append(t, domainshare.LogCreate, nil, nil, domainshare.OwnerBody{Folder: folder, Key: keys[0][:]})
+	for _, reader := range readers {
+		added := reader
+		added.AddedAt, added.RemovedAt = time.Time{}, time.Time{}
+		l.at = reader.AddedAt
+		l.append(t, domainshare.LogAddReader, reader.Root, nil, domainshare.OwnerBody{Reader: &added})
+	}
+	for _, reader := range removed {
+		epoch := uint32(len(l.keys))
+		previous, err := domainshare.SealPreviousKey(rand.Reader, keys[epoch], keys[epoch-1], shareID, epoch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		l.keys = keys[:epoch+1]
+		l.at = reader.RemovedAt
+		l.append(t, domainshare.LogRemoveReader, reader.Root, previous, domainshare.OwnerBody{Key: keys[epoch][:]})
+	}
 	if phase != "" {
 		env.states.states = append(env.states.states, domainshare.Progress{
 			ShareRootID: hex.EncodeToString(shareID),
 			Phase:       phase,
 		})
 	}
-	return entry
+}
+
+func readShares(t *testing.T, env *shareEnv) {
+	t.Helper()
+	if _, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func newLogReader(chain identity.Chain, label string, addedAt time.Time) domainshare.Reader {
+	box := chain.AccountBoxKey()
+	return domainshare.Reader{
+		Root: chain.Root().Sign, Box: box[:], Label: label, Fingerprint: chain.Root().Fingerprint().String(), AddedAt: addedAt,
+	}
 }
 
 func openAppendedOwnerBody(t *testing.T, env *shareEnv, entry *domainshare.LogEntry) domainshare.OwnerBody {
@@ -50,6 +85,32 @@ func openAppendedOwnerBody(t *testing.T, env *shareEnv, entry *domainshare.LogEn
 		t.Fatalf("parse owner body: %v", err)
 	}
 	return body
+}
+
+func readFoodRoot(t *testing.T, env *shareEnv) domainshare.Root {
+	t.Helper()
+	roots, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	if err != nil {
+		t.Fatalf("read the shares: %v", err)
+	}
+	for _, root := range roots {
+		if root.Folder == "Food" {
+			return root
+		}
+	}
+	t.Fatalf("roots = %+v, want the share of Food", roots)
+	return domainshare.Root{}
+}
+
+func findReader(t *testing.T, readers []domainshare.Reader, root []byte) domainshare.Reader {
+	t.Helper()
+	for _, reader := range readers {
+		if bytes.Equal(reader.Root, root) {
+			return reader
+		}
+	}
+	t.Fatalf("readers = %+v, want the reader %x", readers, root)
+	return domainshare.Reader{}
 }
 
 func makeReaderAccount(t *testing.T) (identity.Chain, string) {
@@ -142,8 +203,7 @@ func TestAddReader_CreatedPhaseReturnsNotReady(t *testing.T) {
 	env := newShareEnv(t)
 	_, code := makeReaderAccount(t)
 	shareID := bytes.Repeat([]byte{0x21}, 16)
-	keys := domainshare.Keys{}.Add(0, [32]byte(bytes.Repeat([]byte{0x41}, 32)))
-	addActiveShareFixture(t, env, shareID, "Food", 0, keys, nil, domainshare.PhaseCreated)
+	addActiveShareFixture(t, env, shareID, "Food", [32]byte(bytes.Repeat([]byte{0x41}, 32)), nil, domainshare.PhaseCreated)
 
 	_, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{
 		VaultID: unitShareVault,
@@ -161,15 +221,8 @@ func TestAddReader_CheckReaderErrorsAndConfirm(t *testing.T) {
 	reader1, code1 := makeReaderAccount(t)
 	reader2, code2 := makeReaderAccount(t)
 	shareID := bytes.Repeat([]byte{0x22}, 16)
-	keys := domainshare.Keys{}.Add(0, [32]byte(bytes.Repeat([]byte{0x42}, 32)))
-	existing := []domainshare.Reader{{
-		Root:        reader1.Root().Sign,
-		Chain:       reader1.Bytes(),
-		Label:       "Anna",
-		Fingerprint: reader1.Root().Fingerprint().String(),
-		AddedAt:     time.Date(2026, 6, 15, 11, 0, 0, 0, time.UTC),
-	}}
-	addActiveShareFixture(t, env, shareID, "Food", 0, keys, existing, domainshare.PhaseActive)
+	existing := []domainshare.Reader{newLogReader(reader1, "Anna", time.Date(2026, 6, 15, 11, 0, 0, 0, time.UTC))}
+	addActiveShareFixture(t, env, shareID, "Food", [32]byte(bytes.Repeat([]byte{0x42}, 32)), existing, domainshare.PhaseActive)
 
 	_, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{
 		VaultID: unitShareVault,
@@ -207,11 +260,30 @@ func TestAddReader_CheckReaderErrorsAndConfirm(t *testing.T) {
 	}
 }
 
-func TestAddReader_MissingEpochKeyReturnsErrNoKey(t *testing.T) {
+func TestAddReader_PrepareAddRefusesARootWithoutTheKeyOfItsEpoch(t *testing.T) {
+	env := newShareEnv(t)
+	chain, _ := makeReaderAccount(t)
+	root := domainshare.Root{
+		ID: bytes.Repeat([]byte{0x23}, 16), Folder: "Food", Epoch: 1, Keys: domainshare.Keys{}.Add(0, [32]byte{1}),
+		Phase: domainshare.PhaseRewrapped,
+	}
+
+	_, err := NewAddReader(env.deps).prepareAdd(root, chain, AddReaderInput{VaultID: unitShareVault, Folder: "Food", Label: "Anna"})
+	if !errors.Is(err, errNoKey) {
+		t.Fatalf("err = %v, want errNoKey", err)
+	}
+}
+
+func TestAddReader_RefusesALogWhoseCreateHasNoKey(t *testing.T) {
 	env := newShareEnv(t)
 	_, code := makeReaderAccount(t)
 	shareID := bytes.Repeat([]byte{0x23}, 16)
-	addActiveShareFixture(t, env, shareID, "Food", 0, nil, nil, domainshare.PhaseRewrapped)
+	l := &ownerLog{
+		env: env, shareID: shareID, keys: [][32]byte{[32]byte(bytes.Repeat([]byte{0x43}, 32))}, readers: map[string]logReader{},
+		at: env.deps.Clock.Now(),
+	}
+	env.shares.summaries = append(env.shares.summaries, domainshare.Summary{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 0})
+	l.append(t, domainshare.LogCreate, nil, nil, domainshare.OwnerBody{Folder: "Food"})
 
 	_, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{
 		VaultID: unitShareVault,
@@ -219,8 +291,8 @@ func TestAddReader_MissingEpochKeyReturnsErrNoKey(t *testing.T) {
 		Code:    code,
 		Label:   "Anna",
 	})
-	if !errors.Is(err, errNoKey) {
-		t.Fatalf("err = %v, want errNoKey", err)
+	if !errors.Is(err, domainshare.ErrDamagedLog) || len(env.shares.appended) != 0 {
+		t.Fatalf("err = %v with %d appends, want ErrDamagedLog and none", err, len(env.shares.appended))
 	}
 }
 
@@ -228,9 +300,9 @@ func TestAddReader_SealRandomError(t *testing.T) {
 	env := newShareEnv(t)
 	_, code := makeReaderAccount(t)
 	shareID := bytes.Repeat([]byte{0x24}, 16)
-	keys := domainshare.Keys{}.Add(0, [32]byte(bytes.Repeat([]byte{0x44}, 32)))
-	addActiveShareFixture(t, env, shareID, "Food", 0, keys, nil, domainshare.PhaseRewrapped)
+	addActiveShareFixture(t, env, shareID, "Food", [32]byte(bytes.Repeat([]byte{0x44}, 32)), nil, domainshare.PhaseRewrapped)
 	randErr := errors.New("random source failed")
+	readShares(t, env)
 	env.deps.Random = &limitRandom{remaining: 0, err: randErr}
 
 	_, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{
@@ -248,8 +320,7 @@ func TestAddReader_SetPhaseError(t *testing.T) {
 	env := newShareEnv(t)
 	_, code := makeReaderAccount(t)
 	shareID := bytes.Repeat([]byte{0x25}, 16)
-	keys := domainshare.Keys{}.Add(0, [32]byte(bytes.Repeat([]byte{0x45}, 32)))
-	addActiveShareFixture(t, env, shareID, "Food", 0, keys, nil, domainshare.PhaseRewrapped)
+	addActiveShareFixture(t, env, shareID, "Food", [32]byte(bytes.Repeat([]byte{0x45}, 32)), nil, domainshare.PhaseRewrapped)
 	writeErr := errors.New("state write failed")
 	env.states.writeErr = writeErr
 
@@ -268,9 +339,7 @@ func TestAddReader_SuccessBuildsEntryAndInvitation(t *testing.T) {
 	env := newShareEnv(t)
 	readerChain, code := makeReaderAccount(t)
 	shareID := bytes.Repeat([]byte{0x26}, 16)
-	shareKey := [32]byte(bytes.Repeat([]byte{0x46}, 32))
-	keys := domainshare.Keys{}.Add(0, shareKey)
-	addActiveShareFixture(t, env, shareID, "Food", 0, keys, nil, domainshare.PhaseRewrapped)
+	addActiveShareFixture(t, env, shareID, "Food", [32]byte(bytes.Repeat([]byte{0x46}, 32)), nil, domainshare.PhaseRewrapped)
 
 	inv, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{
 		VaultID: unitShareVault,
@@ -315,29 +384,32 @@ func TestAddReader_SuccessBuildsEntryAndInvitation(t *testing.T) {
 	if entry.Epoch != 0 || entry.Version != 2 {
 		t.Errorf("Epoch=%d Version=%d, want 0 and 2", entry.Epoch, entry.Version)
 	}
-	if entry.PrevKeySeal != nil {
-		t.Errorf("PrevKeySeal = %x, want nil", entry.PrevKeySeal)
+	if entry.PrevKeySeal != nil || entry.KeyCommitment != nil {
+		t.Errorf("PrevKeySeal = %x, KeyCommitment = %x, want neither on an add", entry.PrevKeySeal, entry.KeyCommitment)
 	}
-	if len(entry.Seals) != 1 || !bytes.Equal(entry.Seals[0].ReaderKey, readerChain.Root().Sign) || len(entry.Seals[0].Sealed) == 0 {
-		t.Fatalf("unexpected seals: %+v", entry.Seals)
+	seals := env.shares.appendedSeals[0]
+	if len(seals) != 1 || !bytes.Equal(seals[0].ReaderKey, readerChain.Root().Sign) || len(seals[0].Sealed) == 0 {
+		t.Fatalf("unexpected seals: %+v", seals)
 	}
 
 	body := openAppendedOwnerBody(t, env, entry)
-	if body.Folder != "Food" {
-		t.Errorf("Folder = %q, want Food", body.Folder)
+	if body.Folder != "" || body.Key != nil || body.Reader == nil {
+		t.Fatalf("body = %+v, want the reader alone", body)
 	}
-	if len(body.Readers) != 1 {
-		t.Fatalf("Readers len = %d, want 1", len(body.Readers))
+	box := readerChain.AccountBoxKey()
+	if !bytes.Equal(body.Reader.Root, readerChain.Root().Sign) || !bytes.Equal(body.Reader.Box, box[:]) {
+		t.Errorf("reader root or account box key mismatch")
 	}
-	r := body.Readers[0]
-	if !bytes.Equal(r.Root, readerChain.Root().Sign) || !bytes.Equal(r.Chain, readerChain.Bytes()) {
-		t.Errorf("reader root or chain mismatch")
+	if body.Reader.Label != "Anna" || body.Reader.Fingerprint != wantFP.String() {
+		t.Errorf("reader label=%q fp=%q", body.Reader.Label, body.Reader.Fingerprint)
 	}
-	if r.Label != "Anna" || r.Fingerprint != wantFP.String() {
-		t.Errorf("reader label=%q fp=%q", r.Label, r.Fingerprint)
+	if !body.At.Equal(env.deps.Clock.Now().UTC()) {
+		t.Errorf("At = %v, want %v", body.At, env.deps.Clock.Now().UTC())
 	}
-	if !r.AddedAt.Equal(env.deps.Clock.Now().UTC()) || !r.RemovedAt.IsZero() {
-		t.Errorf("AddedAt=%v RemovedAt=%v", r.AddedAt, r.RemovedAt)
+
+	added := findReader(t, readFoodRoot(t, env).Readers, readerChain.Root().Sign)
+	if !added.AddedAt.Equal(env.deps.Clock.Now().UTC()) || !added.RemovedAt.IsZero() {
+		t.Errorf("AddedAt=%v RemovedAt=%v", added.AddedAt, added.RemovedAt)
 	}
 
 	if len(env.states.states) != 1 || env.states.states[0].Phase != domainshare.PhaseActive {
@@ -356,8 +428,7 @@ func TestRemoveReader_MissingShareReturnsNotShared(t *testing.T) {
 func TestRemoveReader_UnknownFingerprintReturnsErrUnknownReader(t *testing.T) {
 	env := newShareEnv(t)
 	shareID := bytes.Repeat([]byte{0x31}, 16)
-	keys := domainshare.Keys{}.Add(0, [32]byte(bytes.Repeat([]byte{0x51}, 32)))
-	addActiveShareFixture(t, env, shareID, "Food", 0, keys, nil, domainshare.PhaseActive)
+	addActiveShareFixture(t, env, shareID, "Food", [32]byte(bytes.Repeat([]byte{0x51}, 32)), nil, domainshare.PhaseActive)
 
 	err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", "000000111111")
 	if !errors.Is(err, domainshare.ErrUnknownReader) {
@@ -374,25 +445,21 @@ func TestRemoveReader_RotationErrors(t *testing.T) {
 
 	t.Run("missing epoch key", func(t *testing.T) {
 		env := newShareEnv(t)
-		readers := []domainshare.Reader{{
-			Root: reader1.Root().Sign, Chain: reader1.Bytes(), Label: "A",
-			Fingerprint: reader1.Root().Fingerprint().String(), AddedAt: addedAt,
-		}}
-		addActiveShareFixture(t, env, shareID, "Food", 0, nil, readers, domainshare.PhaseActive)
-		err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", reader1.Root().Fingerprint().String())
-		if !errors.Is(err, errNoKey) {
+		root := domainshare.Root{
+			ID: shareID, Folder: "Food", Epoch: 1, Keys: domainshare.Keys{}.Add(0, shareKey),
+			Readers: []domainshare.Reader{newLogReader(reader1, "A", addedAt)},
+		}
+		if _, err := (base{deps: env.deps}).newRotation(root, reader1.Root().Sign); !errors.Is(err, errNoKey) {
 			t.Fatalf("err = %v, want errNoKey", err)
 		}
 	})
 
 	t.Run("new key random error", func(t *testing.T) {
 		env := newShareEnv(t)
-		readers := []domainshare.Reader{{
-			Root: reader1.Root().Sign, Chain: reader1.Bytes(), Label: "A",
-			Fingerprint: reader1.Root().Fingerprint().String(), AddedAt: addedAt,
-		}}
-		addActiveShareFixture(t, env, shareID, "Food", 0, domainshare.Keys{}.Add(0, shareKey), readers, domainshare.PhaseActive)
+		readers := []domainshare.Reader{newLogReader(reader1, "A", addedAt)}
+		addActiveShareFixture(t, env, shareID, "Food", shareKey, readers, domainshare.PhaseActive)
 		randErr := errors.New("fresh key rand failed")
+		readShares(t, env)
 		env.deps.Random = &limitRandom{remaining: 0, err: randErr}
 
 		err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", reader1.Root().Fingerprint().String())
@@ -403,12 +470,10 @@ func TestRemoveReader_RotationErrors(t *testing.T) {
 
 	t.Run("seal previous key random error", func(t *testing.T) {
 		env := newShareEnv(t)
-		readers := []domainshare.Reader{{
-			Root: reader1.Root().Sign, Chain: reader1.Bytes(), Label: "A",
-			Fingerprint: reader1.Root().Fingerprint().String(), AddedAt: addedAt,
-		}}
-		addActiveShareFixture(t, env, shareID, "Food", 0, domainshare.Keys{}.Add(0, shareKey), readers, domainshare.PhaseActive)
+		readers := []domainshare.Reader{newLogReader(reader1, "A", addedAt)}
+		addActiveShareFixture(t, env, shareID, "Food", shareKey, readers, domainshare.PhaseActive)
 		randErr := errors.New("prev key nonce failed")
+		readShares(t, env)
 		env.deps.Random = &limitRandom{remaining: 32, err: randErr}
 
 		err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", reader1.Root().Fingerprint().String())
@@ -417,28 +482,25 @@ func TestRemoveReader_RotationErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("remaining reader corrupt chain", func(t *testing.T) {
+	t.Run("remaining reader without an account box key", func(t *testing.T) {
 		env := newShareEnv(t)
-		readers := []domainshare.Reader{
-			{Root: reader1.Root().Sign, Chain: reader1.Bytes(), Label: "A", Fingerprint: reader1.Root().Fingerprint().String(), AddedAt: addedAt},
-			{Root: reader2.Root().Sign, Chain: []byte("bad-chain"), Label: "B", Fingerprint: reader2.Root().Fingerprint().String(), AddedAt: addedAt},
-		}
-		addActiveShareFixture(t, env, shareID, "Food", 0, domainshare.Keys{}.Add(0, shareKey), readers, domainshare.PhaseActive)
+		broken := newLogReader(reader2, "B", addedAt)
+		broken.Box = []byte("bad-box")
+		readers := []domainshare.Reader{newLogReader(reader1, "A", addedAt), broken}
+		addActiveShareFixture(t, env, shareID, "Food", shareKey, readers, domainshare.PhaseActive)
 
 		err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", reader1.Root().Fingerprint().String())
-		if err == nil {
-			t.Fatal("expected error for corrupt remaining reader chain")
+		if err == nil || len(env.shares.appended) != 0 {
+			t.Fatalf("err = %v with %d appends, want an error and none", err, len(env.shares.appended))
 		}
 	})
 
 	t.Run("seal to remaining reader random error", func(t *testing.T) {
 		env := newShareEnv(t)
-		readers := []domainshare.Reader{
-			{Root: reader1.Root().Sign, Chain: reader1.Bytes(), Label: "A", Fingerprint: reader1.Root().Fingerprint().String(), AddedAt: addedAt},
-			{Root: reader2.Root().Sign, Chain: reader2.Bytes(), Label: "B", Fingerprint: reader2.Root().Fingerprint().String(), AddedAt: addedAt},
-		}
-		addActiveShareFixture(t, env, shareID, "Food", 0, domainshare.Keys{}.Add(0, shareKey), readers, domainshare.PhaseActive)
+		readers := []domainshare.Reader{newLogReader(reader1, "A", addedAt), newLogReader(reader2, "B", addedAt)}
+		addActiveShareFixture(t, env, shareID, "Food", shareKey, readers, domainshare.PhaseActive)
 		randErr := errors.New("seal to reader failed")
+		readShares(t, env)
 		env.deps.Random = &limitRandom{remaining: 32 + 24, err: randErr}
 
 		err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", reader1.Root().Fingerprint().String())
@@ -457,12 +519,10 @@ func TestRemoveReader_SuccessRotatesEpochAndSealsRemainingOnly(t *testing.T) {
 	oldKey := [32]byte(bytes.Repeat([]byte{0x53}, 32))
 	addedAt := time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)
 	earlierRemoved := time.Date(2026, 6, 15, 11, 0, 0, 0, time.UTC)
-	readers := []domainshare.Reader{
-		{Root: reader1.Root().Sign, Chain: reader1.Bytes(), Label: "Anna", Fingerprint: reader1.Root().Fingerprint().String(), AddedAt: addedAt},
-		{Root: reader2.Root().Sign, Chain: reader2.Bytes(), Label: "Boris", Fingerprint: reader2.Root().Fingerprint().String(), AddedAt: addedAt},
-		{Root: reader3.Root().Sign, Chain: reader3.Bytes(), Label: "Clara", Fingerprint: reader3.Root().Fingerprint().String(), AddedAt: addedAt, RemovedAt: earlierRemoved},
-	}
-	addActiveShareFixture(t, env, shareID, "Food", 0, domainshare.Keys{}.Add(0, oldKey), readers, domainshare.PhaseActive)
+	removedEarlier := newLogReader(reader3, "Clara", addedAt)
+	removedEarlier.RemovedAt = earlierRemoved
+	readers := []domainshare.Reader{newLogReader(reader1, "Anna", addedAt), newLogReader(reader2, "Boris", addedAt), removedEarlier}
+	addActiveShareFixture(t, env, shareID, "Food", oldKey, readers, domainshare.PhaseActive)
 
 	if err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", reader1.Root().Fingerprint().String()); err != nil {
 		t.Fatalf("Execute err = %v", err)
@@ -480,39 +540,45 @@ func TestRemoveReader_SuccessRotatesEpochAndSealsRemainingOnly(t *testing.T) {
 	if entry.VaultID != nil {
 		t.Errorf("VaultID = %x, want nil", entry.VaultID)
 	}
-	if entry.Epoch != 1 {
-		t.Errorf("Epoch = %d, want 1", entry.Epoch)
+	if entry.Epoch != 2 {
+		t.Errorf("Epoch = %d, want 2", entry.Epoch)
 	}
-	if len(entry.Seals) != 1 || !bytes.Equal(entry.Seals[0].ReaderKey, reader2.Root().Sign) {
-		t.Fatalf("Seals = %+v, want single seal for reader2", entry.Seals)
+	seals := env.shares.appendedSeals[0]
+	if len(seals) != 1 || !bytes.Equal(seals[0].ReaderKey, reader2.Root().Sign) {
+		t.Fatalf("seals = %+v, want a single seal for reader2", seals)
 	}
 
 	body := openAppendedOwnerBody(t, env, entry)
-	freshKey, ok := body.Keys.Get(1)
-	if !ok {
-		t.Fatal("missing epoch 1 key in owner body")
+	if len(body.Key) != 32 || body.Reader != nil || body.Folder != "" {
+		t.Fatalf("body = %+v, want the new key alone", body)
 	}
+	freshKey := [32]byte(body.Key)
 	if freshKey == oldKey {
-		t.Fatal("epoch 1 key must differ from epoch 0 key")
+		t.Fatal("epoch 2 key must differ from epoch 1 key")
 	}
-	openedPrev, err := domainshare.OpenPreviousKey(freshKey, shareID, 1, entry.PrevKeySeal)
+	if !domainshare.IsCommittedKey(freshKey, shareID, 2, entry.KeyCommitment) {
+		t.Errorf("KeyCommitment = %x, want the commitment to the new key", entry.KeyCommitment)
+	}
+	openedPrev, err := domainshare.OpenPreviousKey(freshKey, shareID, 2, entry.PrevKeySeal)
 	if err != nil {
 		t.Fatalf("OpenPreviousKey err = %v", err)
 	}
 	if openedPrev != oldKey {
 		t.Fatalf("opened previous key mismatch")
 	}
-	if len(body.Readers) != 3 {
-		t.Fatalf("Readers len = %d, want 3", len(body.Readers))
+
+	root := readFoodRoot(t, env)
+	if len(root.Readers) != 3 {
+		t.Fatalf("Readers len = %d, want 3", len(root.Readers))
 	}
-	if body.Readers[0].IsActive() || !body.Readers[0].RemovedAt.Equal(env.deps.Clock.Now().UTC()) {
-		t.Errorf("reader1 RemovedAt = %v, want %v", body.Readers[0].RemovedAt, env.deps.Clock.Now().UTC())
+	if removed := findReader(t, root.Readers, reader1.Root().Sign); removed.IsActive() || !removed.RemovedAt.Equal(env.deps.Clock.Now().UTC()) {
+		t.Errorf("reader1 RemovedAt = %v, want %v", removed.RemovedAt, env.deps.Clock.Now().UTC())
 	}
-	if !body.Readers[1].IsActive() {
+	if !findReader(t, root.Readers, reader2.Root().Sign).IsActive() {
 		t.Errorf("reader2 should remain active")
 	}
-	if !body.Readers[2].RemovedAt.Equal(earlierRemoved) {
-		t.Errorf("reader3 RemovedAt = %v, want %v", body.Readers[2].RemovedAt, earlierRemoved)
+	if removed := findReader(t, root.Readers, reader3.Root().Sign); !removed.RemovedAt.Equal(earlierRemoved) {
+		t.Errorf("reader3 RemovedAt = %v, want %v", removed.RemovedAt, earlierRemoved)
 	}
 }
 
@@ -527,7 +593,7 @@ func TestBaseNewRotation_EmptySubjectUsesLogRotate(t *testing.T) {
 		Keys:   domainshare.Keys{}.Add(2, oldKey),
 	}
 
-	d, err := (base{deps: env.deps}).newRotation(root, nil, nil)
+	d, err := (base{deps: env.deps}).newRotation(root, nil)
 	if err != nil {
 		t.Fatalf("newRotation err = %v", err)
 	}
@@ -558,11 +624,10 @@ func TestStopShare_AppendsCloseAndMarksAllRemoved(t *testing.T) {
 	oldKey := [32]byte(bytes.Repeat([]byte{0x55}, 32))
 	addedAt := time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)
 	earlierRemoved := time.Date(2026, 6, 15, 11, 0, 0, 0, time.UTC)
-	readers := []domainshare.Reader{
-		{Root: reader1.Root().Sign, Chain: reader1.Bytes(), Label: "Anna", Fingerprint: reader1.Root().Fingerprint().String(), AddedAt: addedAt},
-		{Root: reader2.Root().Sign, Chain: reader2.Bytes(), Label: "Boris", Fingerprint: reader2.Root().Fingerprint().String(), AddedAt: addedAt, RemovedAt: earlierRemoved},
-	}
-	addActiveShareFixture(t, env, shareID, "Food", 1, domainshare.Keys{}.Add(1, oldKey), readers, domainshare.PhaseActive)
+	removedEarlier := newLogReader(reader2, "Boris", addedAt)
+	removedEarlier.RemovedAt = earlierRemoved
+	readers := []domainshare.Reader{newLogReader(reader1, "Anna", addedAt), removedEarlier}
+	addActiveShareFixture(t, env, shareID, "Food", oldKey, readers, domainshare.PhaseActive)
 
 	if err := NewStopShare(env.deps).Execute(t.Context(), unitShareVault, "Food"); err != nil {
 		t.Fatalf("Execute err = %v", err)
@@ -574,24 +639,28 @@ func TestStopShare_AppendsCloseAndMarksAllRemoved(t *testing.T) {
 	if entry.Kind != domainshare.LogClose {
 		t.Errorf("Kind = %v, want LogClose", entry.Kind)
 	}
-	if entry.SubjectKey != nil || entry.VaultID != nil || entry.Seals != nil || entry.PrevKeySeal != nil {
-		t.Errorf("unexpected fields on close entry: %+v", entry)
+	if entry.SubjectKey != nil || entry.VaultID != nil || entry.PrevKeySeal != nil || entry.KeyCommitment != nil || env.shares.appendedSeals[0] != nil {
+		t.Errorf("unexpected fields on close entry: %+v, seals %+v", entry, env.shares.appendedSeals[0])
 	}
 	if entry.Epoch != 1 {
 		t.Errorf("Epoch = %d, want 1", entry.Epoch)
 	}
 	body := openAppendedOwnerBody(t, env, entry)
-	if body.Folder != "Food" {
-		t.Errorf("Folder = %q, want Food", body.Folder)
+	if body.Folder != "" || body.Key != nil || body.Reader != nil || !body.At.Equal(env.deps.Clock.Now().UTC()) {
+		t.Errorf("body = %+v, want the time alone", body)
 	}
-	if _, ok := body.Keys.Get(1); !ok {
+	root := readFoodRoot(t, env)
+	if !root.IsClosed {
+		t.Errorf("the share is open after the close")
+	}
+	if key, ok := root.Keys.Get(1); !ok || key != oldKey {
 		t.Errorf("keys should be preserved on close")
 	}
-	if body.Readers[0].IsActive() || !body.Readers[0].RemovedAt.Equal(env.deps.Clock.Now().UTC()) {
-		t.Errorf("reader1 RemovedAt = %v, want %v", body.Readers[0].RemovedAt, env.deps.Clock.Now().UTC())
+	if removed := findReader(t, root.Readers, reader1.Root().Sign); removed.IsActive() || !removed.RemovedAt.Equal(env.deps.Clock.Now().UTC()) {
+		t.Errorf("reader1 RemovedAt = %v, want %v", removed.RemovedAt, env.deps.Clock.Now().UTC())
 	}
-	if !body.Readers[1].RemovedAt.Equal(earlierRemoved) {
-		t.Errorf("reader2 RemovedAt = %v, want %v", body.Readers[1].RemovedAt, earlierRemoved)
+	if removed := findReader(t, root.Readers, reader2.Root().Sign); !removed.RemovedAt.Equal(earlierRemoved) {
+		t.Errorf("reader2 RemovedAt = %v, want %v", removed.RemovedAt, earlierRemoved)
 	}
 }
 
@@ -677,8 +746,7 @@ func TestShareFolder_SkipsCreateWhenAlreadyShared(t *testing.T) {
 	env := newShareEnv(t)
 	readerChain, code := makeReaderAccount(t)
 	shareID := bytes.Repeat([]byte{0x36}, 16)
-	keys := domainshare.Keys{}.Add(0, [32]byte(bytes.Repeat([]byte{0x56}, 32)))
-	addActiveShareFixture(t, env, shareID, "Food", 0, keys, nil, domainshare.PhaseRewrapped)
+	addActiveShareFixture(t, env, shareID, "Food", [32]byte(bytes.Repeat([]byte{0x56}, 32)), nil, domainshare.PhaseRewrapped)
 
 	inv, err := NewShareFolder(env.deps).Execute(t.Context(), AddReaderInput{
 		VaultID: unitShareVault,

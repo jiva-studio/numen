@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { JsonValue } from '@numen/plugin-sdk'
-import { bindPDFReaderPreferences, readPDFReaderPreferences } from './preferences'
+import { createPDFReaderPreferences, readPDFReaderPreferences } from './preferences'
 
 describe('the keys of the PDF reader settings', () => {
   it('reads the default zoom from the camelCase key', () => {
@@ -17,7 +17,7 @@ describe('the keys of the PDF reader settings', () => {
 
   it('follows a change of the camelCase key and listens to no snake_case key', () => {
     const watchedKeys: string[] = []
-    bindPDFReaderPreferences({
+    createPDFReaderPreferences({
       settings: {
         get: <T>() => undefined as T,
         getEditor: () => undefined,

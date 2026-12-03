@@ -84,7 +84,12 @@ func TestACallWithoutTheManifestPermissionIsRefusedByTheCore(t *testing.T) {
 	}
 }
 
-func createRawSearchClient(t *testing.T, host *pluginhost.Host, token string) numenv1connect.HostSearchServiceClient {
+type rawSearchClients struct {
+	host   numenv1connect.HostSearchServiceClient
+	search numenv1connect.SearchServiceClient
+}
+
+func createRawSearchClient(t *testing.T, host *pluginhost.Host, token string) rawSearchClients {
 	t.Helper()
 	endpoint, err := hostendpoint.Open(t.Context(), hostendpoint.Address, lentCallers(host), hostendpoint.AccountCalls{})
 	if err != nil {
@@ -95,11 +100,13 @@ func createRawSearchClient(t *testing.T, host *pluginhost.Host, token string) nu
 			t.Error(err)
 		}
 	})
-	return numenv1connect.NewHostSearchServiceClient(
-		&http.Client{Timeout: 5 * time.Second},
-		"http://127.0.0.1:"+strconv.Itoa(endpoint.GetPort()),
-		connect.WithInterceptors(transport.CreateAuthInterceptor(token)),
-	)
+	httpClient := &http.Client{Timeout: 5 * time.Second}
+	address := "http://127.0.0.1:" + strconv.Itoa(endpoint.GetPort())
+	auth := connect.WithInterceptors(transport.CreateAuthInterceptor(token))
+	return rawSearchClients{
+		host:   numenv1connect.NewHostSearchServiceClient(httpClient, address, auth),
+		search: numenv1connect.NewSearchServiceClient(httpClient, address, auth),
+	}
 }
 
 // The index reads need index:read and the floor needs search:policy, whatever client the plugin calls with.
@@ -112,7 +119,7 @@ func TestASearchCallWithoutTheManifestPermissionIsRefusedByTheCore(t *testing.T)
 	for _, one := range []struct {
 		token string
 		name  string
-		call  func(ctx context.Context, client numenv1connect.HostSearchServiceClient) error
+		call  func(ctx context.Context, clients rawSearchClients) error
 		deny  bool
 	}{
 		{"token-vault", "state", callGetEmbeddingState, true},
@@ -138,23 +145,23 @@ func TestASearchCallWithoutTheManifestPermissionIsRefusedByTheCore(t *testing.T)
 	}
 }
 
-func callGetEmbeddingState(ctx context.Context, client numenv1connect.HostSearchServiceClient) error {
-	_, err := client.GetEmbeddingState(ctx, connect.NewRequest(&v1.GetEmbeddingStateRequest{}))
+func callGetEmbeddingState(ctx context.Context, clients rawSearchClients) error {
+	_, err := clients.host.GetEmbeddingState(ctx, connect.NewRequest(&v1.GetEmbeddingStateRequest{}))
 	return err
 }
 
-func callSampleSimilarities(ctx context.Context, client numenv1connect.HostSearchServiceClient) error {
-	_, err := client.SampleSimilarities(ctx, connect.NewRequest(&v1.SampleSimilaritiesRequest{Recipe: "r"}))
+func callSampleSimilarities(ctx context.Context, clients rawSearchClients) error {
+	_, err := clients.host.SampleSimilarities(ctx, connect.NewRequest(&v1.SampleSimilaritiesRequest{Recipe: "r"}))
 	return err
 }
 
-func callGetSearchFloor(ctx context.Context, client numenv1connect.HostSearchServiceClient) error {
-	_, err := client.GetSearchFloor(ctx, connect.NewRequest(&v1.GetSearchFloorRequest{Recipe: "r"}))
+func callGetSearchFloor(ctx context.Context, clients rawSearchClients) error {
+	_, err := clients.host.GetSearchFloor(ctx, connect.NewRequest(&v1.GetSearchFloorRequest{Recipe: "r"}))
 	return err
 }
 
-func callSetSearchFloor(ctx context.Context, client numenv1connect.HostSearchServiceClient) error {
-	_, err := client.SetSearchFloor(ctx, connect.NewRequest(&v1.SetSearchFloorRequest{Recipe: "r", Floor: 0.5}))
+func callSetSearchFloor(ctx context.Context, clients rawSearchClients) error {
+	_, err := clients.host.SetSearchFloor(ctx, connect.NewRequest(&v1.SetSearchFloorRequest{Recipe: "r", Floor: 0.5}))
 	return err
 }
 
@@ -170,7 +177,7 @@ func TestACallWithAnUnknownTokenIsRefusedByTheCore(t *testing.T) {
 	}
 }
 
-func callGetIndexStats(ctx context.Context, client numenv1connect.HostSearchServiceClient) error {
-	_, err := client.GetIndexStats(ctx, connect.NewRequest(&v1.GetIndexStatsRequest{}))
+func callGetIndexStats(ctx context.Context, clients rawSearchClients) error {
+	_, err := clients.search.GetIndexStats(ctx, connect.NewRequest(&v1.GetIndexStatsRequest{}))
 	return err
 }

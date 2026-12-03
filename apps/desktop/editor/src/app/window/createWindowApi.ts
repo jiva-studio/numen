@@ -50,6 +50,7 @@ import {
   type WindowTransports,
 } from '@/shared/api/clients'
 import { createTextSaver } from '@/features/plugin-host'
+import { createMessageRecorder } from '@/shared/api/messageRecorder'
 
 export function createWindowApi(transports: WindowTransports) {
   const { transport } = transports
@@ -78,7 +79,7 @@ export function createWindowApi(transports: WindowTransports) {
     },
     window: {
       saveText: createTextSaver(vaultClients.folderDialog),
-      logs: createWindowLogClient(workspaceClients.logService),
+      recordMessage: createMessageRecorder(createWindowLogClient(workspaceClients.logService)),
       focus: createFocusApi(workspaceClients.workspace),
       quit: createQuitApi(workspaceClients.windowService),
       shownVault: windowVaultApi,
@@ -98,6 +99,7 @@ export function createWindowApi(transports: WindowTransports) {
       ),
       pluginHost: createPluginHostApi({
         texts: vaultClients.texts,
+        search: vaultClients.search,
         connectionCalls: pluginClients.connectionCalls,
       }),
       health: createHealthApi(pluginClients.pluginHealth),

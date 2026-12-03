@@ -35,7 +35,7 @@ func newTabLinksClient(t *testing.T, state *editor.Session) numenv1connect.Works
 
 func newHandler(t *testing.T, state *editor.Session, schedule func(time.Duration, func()) func() bool) (*Handler, *tablinks.Tabs) {
 	t.Helper()
-	links := tablinks.New(LinkGrace, schedule, newLinkEvents())
+	links := tablinks.New(LinkGrace, schedule, NewLinkEvents())
 	store := memoryTabs{}
 	return NewHandler(state, state.Notices, state, vault.NewWriteOpenTabs(store), vault.NewReadOpenTabs(store), links), links
 }

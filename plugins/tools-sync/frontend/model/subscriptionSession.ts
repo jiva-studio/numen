@@ -3,7 +3,7 @@ import {
   asFailure,
   asValue,
   type Failure,
-  type PluginContext,
+  type PluginIdentity,
   type PluginSettings,
   type Result,
 } from '@numen/plugin-sdk'
@@ -34,7 +34,7 @@ const normalizeKey = (typed: string): string => typed.replace(/[\s-]/g, '').toUp
 /** refreshMs is the wait before the next read by the last status; settings hold the server address the card reads and follows. */
 export interface SubscriptionSessionOptions {
   readonly client?: SubscriptionClient | undefined
-  readonly openExternal: PluginContext['identity']['openExternal']
+  readonly openExternal: PluginIdentity['openExternal']
   readonly refreshMs?: Readonly<Record<'noIdentity' | 'ready' | 'unreachable', number>> | undefined
   readonly settings?: Pick<PluginSettings, 'get' | 'onChange'> | undefined
   readonly isPaused?: (() => boolean) | undefined

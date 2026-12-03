@@ -4,6 +4,7 @@ import { createMockHostServices, createMockPluginContext } from '@numen/plugin-s
 import type { Status } from './api/updater'
 import { activate, UPDATE_VIEW } from './index'
 import type { Timer } from './model/updates'
+import { FIRST_CHECK_DELAY_MS } from './model/waits'
 
 const AVAILABLE: Status = {
   state: 'available',
@@ -41,7 +42,12 @@ const setup = (answer: Status) => {
   })
   const host = createMockHostServices()
   activate(context, host, { api: { check }, timer })
-  return { context, check, waits }
+  const runFirstWait = async () => {
+    const first = waits.shift()
+    first?.run()
+    await flush()
+  }
+  return { context, check, waits, runFirstWait }
 }
 
 describe('the updater frontend', () => {
@@ -52,9 +58,17 @@ describe('the updater frontend', () => {
     expect(context.getRegisteredSlotViews().map((one) => one.id)).toEqual(['update'])
   })
 
-  it('checks the running build as the context describes it', async () => {
-    const { check } = setup(AVAILABLE)
+  it('makes no check when it activates and waits the first delay', async () => {
+    const { check, waits } = setup(AVAILABLE)
     await flush()
+
+    expect(check).not.toHaveBeenCalled()
+    expect(waits.map((one) => one.delayMs)).toEqual([FIRST_CHECK_DELAY_MS])
+  })
+
+  it('checks the running build as the context describes it after the first delay', async () => {
+    const { check, runFirstWait } = setup(AVAILABLE)
+    await runFirstWait()
 
     expect(check).toHaveBeenCalledWith({
       name: 'numen',
@@ -64,9 +78,19 @@ describe('the updater frontend', () => {
     })
   })
 
-  it('draws the indicator for the update found, and the popover opens the download', async () => {
-    const { context } = setup(AVAILABLE)
+  it('checks at once when the command runs, before the first delay ends', async () => {
+    const { context, check, waits } = setup(AVAILABLE)
+
+    await context.triggerCommand('updates.check')
     await flush()
+
+    expect(check).toHaveBeenCalledTimes(1)
+    expect(waits.map((one) => one.delayMs)).toEqual([2 * 60 * 60 * 1000])
+  })
+
+  it('draws the indicator for the update found, and the popover opens the download', async () => {
+    const { context, runFirstWait } = setup(AVAILABLE)
+    await runFirstWait()
     const component = context.getRegisteredSlotViews()[0]?.component as never
 
     const wrapper = mount(component)
@@ -81,8 +105,8 @@ describe('the updater frontend', () => {
   })
 
   it('closes the popover on Escape and keeps the title and the version apart', async () => {
-    const { context } = setup(AVAILABLE)
-    await flush()
+    const { context, runFirstWait } = setup(AVAILABLE)
+    await runFirstWait()
     const wrapper = mount(context.getRegisteredSlotViews()[0]?.component as never, {
       attachTo: document.body,
     })
@@ -99,8 +123,8 @@ describe('the updater frontend', () => {
   })
 
   it('draws nothing for a build that is current', async () => {
-    const { context } = setup({ state: 'current' })
-    await flush()
+    const { context, runFirstWait } = setup({ state: 'current' })
+    await runFirstWait()
 
     const wrapper = mount(context.getRegisteredSlotViews()[0]?.component as never)
 
@@ -116,8 +140,8 @@ describe('the updater frontend', () => {
   })
 
   it('says so in its tooltip when an update is available', async () => {
-    const { context } = setup(AVAILABLE)
-    await flush()
+    const { context, runFirstWait } = setup(AVAILABLE)
+    await runFirstWait()
 
     const wrapper = mount(context.getRegisteredSlotViews()[0]?.component as never, {
       attachTo: document.body,
@@ -134,8 +158,8 @@ describe('the updater frontend', () => {
   })
 
   it('draws nothing again once the update is dismissed', async () => {
-    const { context } = setup(AVAILABLE)
-    await flush()
+    const { context, runFirstWait } = setup(AVAILABLE)
+    await runFirstWait()
     const wrapper = mount(context.getRegisteredSlotViews()[0]?.component as never)
     await wrapper.find('.update-indicator__trigger').trigger('click')
 
@@ -148,8 +172,8 @@ describe('the updater frontend', () => {
   })
 
   it('waits the interval of the setting between checks and stops with the plugin', async () => {
-    const { context, waits } = setup(AVAILABLE)
-    await flush()
+    const { context, waits, runFirstWait } = setup(AVAILABLE)
+    await runFirstWait()
 
     expect(waits.map((one) => one.delayMs)).toEqual([2 * 60 * 60 * 1000])
     context.dispose()

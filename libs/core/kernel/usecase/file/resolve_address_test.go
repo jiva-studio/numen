@@ -3,6 +3,7 @@ package file_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"strings"
@@ -41,11 +42,22 @@ func (s clipStore) Open(_ context.Context, name string) (io.ReadSeekCloser, int6
 	return clipBody{strings.NewReader(content)}, int64(len(content)), nil
 }
 
+// locator names where each kind of file is loaded from, so a test sees which one the use case chose.
+type locator struct{}
+
+func (locator) GetMediaAddress(_ domain.Vault, stat domain.FileStat) string {
+	return "vault:" + stat.Path
+}
+
+func (locator) GetPluginFileAddress(_ domain.Vault, address file.Address, size int64) string {
+	return fmt.Sprintf("plugin:%s/%s:%d", address.PluginID, address.Path, size)
+}
+
 func newResolveAddress(t *testing.T) (*file.ResolveAddress, domain.Vault) {
 	t.Helper()
 	v := vaulttest.NewVault(t, map[string]string{"talks/river.mp3": "sound"})
 	stores := clipStores{"org.example.links": {"river.mp4": "a clip"}}
-	return file.NewResolveAddress(file.NewStatFile(vaultreader.Readers{}), file.NewOpenPluginFile(stores), nil), v
+	return file.NewResolveAddress(file.NewStatFile(vaultreader.Readers{}), file.NewOpenPluginFile(stores), nil, locator{}.GetMediaAddress, locator{}.GetPluginFileAddress), v
 }
 
 func TestResolveAddressFindsAFileOfTheVault(t *testing.T) {
@@ -53,7 +65,7 @@ func TestResolveAddressFindsAFileOfTheVault(t *testing.T) {
 
 	got, err := resolve.Execute(t.Context(), v, "talks/river.mp3")
 
-	if err != nil || got.Address.IsPluginFile() || got.Stat.Path != "talks/river.mp3" || got.Size != 5 {
+	if err != nil || got.Src != "vault:talks/river.mp3" {
 		t.Errorf("got %+v, %v", got, err)
 	}
 }
@@ -63,7 +75,7 @@ func TestResolveAddressFindsAFileOfAPluginStore(t *testing.T) {
 
 	got, err := resolve.Execute(t.Context(), v, "plugin://org.example.links/river.mp4")
 
-	if err != nil || got.Address != (file.Address{PluginID: "org.example.links", Path: "river.mp4"}) || got.Size != 6 {
+	if err != nil || got.Src != "plugin:org.example.links/river.mp4:6" {
 		t.Errorf("got %+v, %v", got, err)
 	}
 }

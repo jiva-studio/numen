@@ -1,0 +1,836 @@
+[
+  {
+    "name": "a plain task",
+    "line": "- [ ] write the report",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "every field",
+    "line": "- [ ] (A) call mum due:2026-11-20 +home @phone rec:1w pri:B done:2026-11-01",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "A",
+      "due": "2026-11-20",
+      "doneOn": "2026-11-01",
+      "recurrence": "rec:1w",
+      "projects": [
+        "home"
+      ],
+      "contexts": [
+        "phone"
+      ]
+    }
+  },
+  {
+    "name": "a priority field",
+    "line": "- [ ] call pri:B",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "B",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "the leading priority wins over the field",
+    "line": "- [ ] (C) call pri:B",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "C",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a lowercase priority field",
+    "line": "- [ ] call pri:b",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a priority field of two letters",
+    "line": "- [ ] call pri:AB",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a priority field with no letter",
+    "line": "- [ ] call pri:",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a priority in brackets that is not first",
+    "line": "- [ ] call (A)",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a lowercase priority in brackets",
+    "line": "- [ ] (a) call",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a due date",
+    "line": "- [ ] pay due:2026-11-20",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "2026-11-20",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a due date that is not on the calendar",
+    "line": "- [ ] pay due:2026-02-30",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a due date in a month that does not exist",
+    "line": "- [ ] pay due:2026-13-01",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a leap day",
+    "line": "- [ ] leap due:2028-02-29",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "2028-02-29",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a leap day of a year that has none",
+    "line": "- [ ] leap due:2027-02-29",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a due date with a short month",
+    "line": "- [ ] pay due:2026-1-05",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a due field with no date",
+    "line": "- [ ] pay due:",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a done date",
+    "line": "- [x] pay done:2026-04-30",
+    "isTask": true,
+    "status": "done",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "2026-04-30",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a done date that is not on the calendar",
+    "line": "- [x] pay done:2026-04-31",
+    "isTask": true,
+    "status": "done",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "the first due field only",
+    "line": "- [ ] x due:2026-11-20 due:2026-11-25",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "2026-11-20",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a due field after an invalid first one",
+    "line": "- [ ] x due:2026-02-30 due:2026-03-01",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a recurrence",
+    "line": "- [ ] water rec:2w",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "rec:2w",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a strict recurrence",
+    "line": "- [ ] water rec:!1w",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "rec:!1w",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "the largest recurrence",
+    "line": "- [ ] water rec:999d",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "rec:999d",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a recurrence of an unknown unit",
+    "line": "- [ ] pay rec:2x",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a recurrence of none",
+    "line": "- [ ] pay rec:0d",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a recurrence of too many",
+    "line": "- [ ] pay rec:1000d",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a recurrence with no count",
+    "line": "- [ ] pay rec:!w",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a project and a context named twice",
+    "line": "- [ ] a +home +home @x @x +work",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [
+        "home",
+        "work"
+      ],
+      "contexts": [
+        "x"
+      ]
+    }
+  },
+  {
+    "name": "a lone plus, at sign and hash",
+    "line": "- [ ] a + @ #",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "an email address",
+    "line": "- [ ] mail me@example.com",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a tag the backend does not read",
+    "line": "- [ ] a #tag",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a field in a code span",
+    "line": "- [ ] see `due:2026-11-20` for the date",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a field in a code span of two backticks",
+    "line": "- [ ] run `` ` +home `` now",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a field after a code span that is never closed",
+    "line": "- [ ] a ` b due:2026-11-20",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "2026-11-20",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a field after a code span of another length",
+    "line": "- [ ] a `` b ` c `` d @x",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": [
+        "x"
+      ]
+    }
+  },
+  {
+    "name": "a field in a wikilink",
+    "line": "- [ ] see [[note due:2026-11-20]] for the date",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a field after a wikilink that is never closed",
+    "line": "- [ ] see [[note due:2026-11-20",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "2026-11-20",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a field in the target of a link",
+    "line": "- [ ] see [the page](https://a.example/p?due:2026-11-20) for the date",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a field in the text of a link",
+    "line": "- [ ] see [due:2026-11-20](https://a.example/p) for the date",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a field after a bracket that is no link",
+    "line": "- [ ] a [b] due:2026-11-20",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "2026-11-20",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a field after a link that is never closed",
+    "line": "- [ ] a [b](c due:2026-11-20",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "2026-11-20",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a done task",
+    "line": "- [x] done",
+    "isTask": true,
+    "status": "done",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a done task of a capital",
+    "line": "- [X] done",
+    "isTask": true,
+    "status": "done",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a task of another mark",
+    "line": "- [-] skipped",
+    "isTask": true,
+    "status": "other",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a star marker",
+    "line": "* [ ] write",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a plus marker",
+    "line": "+ [ ] write",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a numbered marker",
+    "line": "1. [ ] write",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a numbered marker with a parenthesis",
+    "line": "2) [ ] write",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a number of nine digits",
+    "line": "123456789. [ ] write",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a quoted task",
+    "line": "> - [ ] pay due:2026-11-20",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "2026-11-20",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a task quoted twice",
+    "line": "> > - [ ] pay due:2026-11-20",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "2026-11-20",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "an indented task",
+    "line": "  - [ ] write",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "a tab after the checkbox",
+    "line": "- [ ]\twrite due:2026-11-20",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "2026-11-20",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": []
+    }
+  },
+  {
+    "name": "fields apart by a tab",
+    "line": "- [ ] a\tdue:2026-11-20\t@x",
+    "isTask": true,
+    "status": "open",
+    "values": {
+      "priority": "",
+      "due": "2026-11-20",
+      "doneOn": "",
+      "recurrence": "",
+      "projects": [],
+      "contexts": [
+        "x"
+      ]
+    }
+  },
+  {
+    "name": "a number of ten digits",
+    "line": "1234567890. [ ] write",
+    "isTask": false
+  },
+  {
+    "name": "a line with no checkbox",
+    "line": "- plain",
+    "isTask": false
+  },
+  {
+    "name": "a checkbox glued to the marker",
+    "line": "-[ ] glued",
+    "isTask": false
+  },
+  {
+    "name": "an empty checkbox",
+    "line": "- [] empty",
+    "isTask": false
+  },
+  {
+    "name": "a checkbox that closes at once",
+    "line": "- []] text",
+    "isTask": false
+  },
+  {
+    "name": "a checkbox with no text",
+    "line": "- [ ]",
+    "isTask": false
+  },
+  {
+    "name": "a checkbox with blank text",
+    "line": "- [ ]   \t  ",
+    "isTask": false
+  },
+  {
+    "name": "text glued to the checkbox",
+    "line": "- [ ]x",
+    "isTask": false
+  },
+  {
+    "name": "a checkbox in the middle of a line",
+    "line": "text - [ ] a",
+    "isTask": false
+  },
+  {
+    "name": "a marker with no space",
+    "line": "-[ ] a",
+    "isTask": false
+  },
+  {
+    "name": "a tab after the marker",
+    "line": "-\t[ ] a",
+    "isTask": false
+  },
+  {
+    "name": "a number with no marker",
+    "line": "1 [ ] a",
+    "isTask": false
+  },
+  {
+    "name": "an empty line",
+    "line": "",
+    "isTask": false
+  }
+]

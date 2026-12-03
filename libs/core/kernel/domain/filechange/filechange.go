@@ -71,11 +71,13 @@ type File struct {
 	NoteType domain.NoteType
 }
 
-// Query names the changes a read returns: those after Since of the Events, at most Limit.
+// Query names the changes a read returns: those after Since of the Events, at most Limit. A read with
+// IsTaken returns the changes of the page for which it answers true; the cursor still moves past the others.
 type Query struct {
-	Since  Cursor
-	Events []string
-	Limit  int
+	Since   Cursor
+	Events  []string
+	Limit   int
+	IsTaken func(Change) bool
 }
 
 // Page is one page of a read: its changes, the cursor the next read starts from, whether the reader

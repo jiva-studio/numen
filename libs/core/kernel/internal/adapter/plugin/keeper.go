@@ -39,6 +39,7 @@ type Keeper struct {
 	starting     map[string]bool
 	refreshing   bool
 	refreshAgain bool
+	isKeepingAll bool
 }
 
 // KeeperDeps are what a Keeper reads the plugins from and starts them with.
@@ -64,6 +65,9 @@ func NewKeeper(d KeeperDeps) *Keeper {
 
 // KeepAll keeps every enabled plugin that stays running. It returns at once; the starts run on their own.
 func (k *Keeper) KeepAll(ctx context.Context) {
+	k.mu.Lock()
+	k.isKeepingAll = true
+	k.mu.Unlock()
 	v, release := k.set.getView()
 	var ids []string
 	for _, p := range v.enabled() {
@@ -79,7 +83,7 @@ func (k *Keeper) KeepAll(ctx context.Context) {
 
 // Keep keeps the plugin if it stays running and is enabled, and starts its process. It returns at once.
 func (k *Keeper) Keep(ctx context.Context, pluginID string) {
-	if k.mode.IsClosed() || k.mode.IsSafeMode() || !k.isKeepable(ctx, pluginID) {
+	if k.mode.IsClosed() || k.mode.IsSafeMode() || !k.isKeepable(pluginID) {
 		return
 	}
 	k.mu.Lock()
@@ -95,11 +99,11 @@ func (k *Keeper) Drop(_ context.Context, pluginID string) {
 	k.mu.Unlock()
 }
 
-func (k *Keeper) isKeepable(ctx context.Context, pluginID string) bool {
+func (k *Keeper) isKeepable(pluginID string) bool {
 	v, release := k.set.getView()
 	defer release()
 	p, ok := v.get(pluginID)
-	return ok && p.Manifest.Backend.IsPersistent() && v.isEnabled(pluginID) && k.requires.GetUnmet(ctx, p.Manifest.Backend) == ""
+	return ok && p.Manifest.Backend.IsPersistent() && v.isEnabled(pluginID) && k.requires.GetUnmet(p.Manifest.Backend) == ""
 }
 
 func (k *Keeper) isKept(pluginID string) bool {
@@ -124,7 +128,7 @@ func (k *Keeper) start(ctx context.Context, pluginID string) {
 		return
 	}
 	defer k.endStart(ctx, pluginID)
-	if !k.isKeepable(ctx, pluginID) {
+	if !k.isKeepable(pluginID) {
 		k.Drop(ctx, pluginID)
 		return
 	}
@@ -137,7 +141,7 @@ func (k *Keeper) start(ctx context.Context, pluginID string) {
 		// until the next exit, use or enabling.
 		return
 	}
-	if !k.isKeepable(ctx, pluginID) {
+	if !k.isKeepable(pluginID) {
 		k.Drop(ctx, pluginID)
 		k.stop(ctx, pluginID)
 	}
@@ -178,7 +182,8 @@ func (k *Keeper) isHolding(pluginID string) bool {
 
 // Refresh matches the processes of the plugins that require a condition of the host to it: a plugin whose
 // requirements hold is kept where it stays running, and one whose requirements do not hold is not kept and its process
-// is stopped. It returns at once; calls that come while a refresh runs make it run once more.
+// is stopped. Before KeepAll it starts no plugin: the host is not yet bound to the vault, and KeepAll keeps the plugin
+// if its requirements hold then. It returns at once; calls that come while a refresh runs make it run once more.
 func (k *Keeper) Refresh(ctx context.Context) {
 	k.mu.Lock()
 	if k.refreshing {
@@ -215,13 +220,21 @@ func (k *Keeper) refreshOnce(ctx context.Context) {
 	}
 	release()
 	for _, p := range demanding {
-		if k.requires.GetUnmet(ctx, p.Manifest.Backend) == "" {
-			k.Keep(ctx, p.Manifest.ID)
+		if k.requires.GetUnmet(p.Manifest.Backend) == "" {
+			if k.isKeepingAllPlugins() {
+				k.Keep(ctx, p.Manifest.ID)
+			}
 			continue
 		}
 		k.Drop(ctx, p.Manifest.ID)
 		k.stop(ctx, p.Manifest.ID)
 	}
+}
+
+func (k *Keeper) isKeepingAllPlugins() bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.isKeepingAll
 }
 
 func (k *Keeper) stop(ctx context.Context, pluginID string) {

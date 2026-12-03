@@ -27,6 +27,7 @@ const (
 	noPendingRestoreReason = "NO_PENDING_RESTORE"
 	invalidChainReason     = "INVALID_CHAIN"
 	noLinkReason           = "NO_LINK"
+	noPendingRevokeReason  = "NO_PENDING_REVOKE"
 )
 
 var (
@@ -39,7 +40,10 @@ var (
 	// ErrInvalidChain means the chain does not verify or does not belong to the recovery words.
 	ErrInvalidChain = errors.New("the account chain is not valid for the recovery words")
 	// ErrNoLink means no link is in progress on this device.
-	ErrNoLink      = errors.New("no link is in progress on this device")
+	ErrNoLink = errors.New("no link is in progress on this device")
+	// ErrNoPendingRevoke means no revoke of the device waits for the server.
+	ErrNoPendingRevoke = errors.New("no revoke of the device is pending")
+
 	errMessageSize = errors.New("the message to sign has 1 to 4096 bytes")
 	errDataSize    = errors.New("the data to seal has at most 32 KiB")
 	errBoxSize     = errors.New("the box to open has at most 1 KiB")
@@ -203,6 +207,8 @@ func readError(err error) error {
 		return ErrInvalidChain
 	case noLinkReason:
 		return ErrNoLink
+	case noPendingRevokeReason:
+		return ErrNoPendingRevoke
 	}
 	return err
 }

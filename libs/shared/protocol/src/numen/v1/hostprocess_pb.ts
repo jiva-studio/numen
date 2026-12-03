@@ -4,7 +4,7 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { ModelProvider } from "./plugin_pb.js";
+import type { ProcessDetail } from "./plugin_pb.js";
 import { file_numen_v1_plugin } from "./plugin_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/hostprocess.proto.
  */
 export const file_numen_v1_hostprocess: GenFile = /*@__PURE__*/
-  fileDesc("ChpudW1lbi92MS9ob3N0cHJvY2Vzcy5wcm90bxIIbnVtZW4udjEiFwoVUmVsZWFzZVByb2Nlc3NSZXF1ZXN0IhgKFlJlbGVhc2VQcm9jZXNzUmVzcG9uc2UiWwobUmVwb3J0TW9kZWxQcm92aWRlcnNSZXF1ZXN0EioKCXByb3ZpZGVycxgBIAMoCzIXLm51bWVuLnYxLk1vZGVsUHJvdmlkZXISEAoIcmV2aXNpb24YAiABKAQiHgocUmVwb3J0TW9kZWxQcm92aWRlcnNSZXNwb25zZTLQAQoSSG9zdFByb2Nlc3NTZXJ2aWNlElMKDlJlbGVhc2VQcm9jZXNzEh8ubnVtZW4udjEuUmVsZWFzZVByb2Nlc3NSZXF1ZXN0GiAubnVtZW4udjEuUmVsZWFzZVByb2Nlc3NSZXNwb25zZRJlChRSZXBvcnRNb2RlbFByb3ZpZGVycxIlLm51bWVuLnYxLlJlcG9ydE1vZGVsUHJvdmlkZXJzUmVxdWVzdBomLm51bWVuLnYxLlJlcG9ydE1vZGVsUHJvdmlkZXJzUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_plugin]);
+  fileDesc("ChpudW1lbi92MS9ob3N0cHJvY2Vzcy5wcm90bxIIbnVtZW4udjEiFwoVUmVsZWFzZVByb2Nlc3NSZXF1ZXN0IhgKFlJlbGVhc2VQcm9jZXNzUmVzcG9uc2UiUgoUUmVwb3J0RGV0YWlsc1JlcXVlc3QSKAoHZGV0YWlscxgBIAMoCzIXLm51bWVuLnYxLlByb2Nlc3NEZXRhaWwSEAoIcmV2aXNpb24YAiABKAQiFwoVUmVwb3J0RGV0YWlsc1Jlc3BvbnNlMrsBChJIb3N0UHJvY2Vzc1NlcnZpY2USUwoOUmVsZWFzZVByb2Nlc3MSHy5udW1lbi52MS5SZWxlYXNlUHJvY2Vzc1JlcXVlc3QaIC5udW1lbi52MS5SZWxlYXNlUHJvY2Vzc1Jlc3BvbnNlElAKDVJlcG9ydERldGFpbHMSHi5udW1lbi52MS5SZXBvcnREZXRhaWxzUmVxdWVzdBofLm51bWVuLnYxLlJlcG9ydERldGFpbHNSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_plugin]);
 
 /**
  * @generated from message numen.v1.ReleaseProcessRequest
@@ -41,16 +41,16 @@ export const ReleaseProcessResponseSchema: GenMessage<ReleaseProcessResponse> = 
   messageDesc(file_numen_v1_hostprocess, 1);
 
 /**
- * @generated from message numen.v1.ReportModelProvidersRequest
+ * @generated from message numen.v1.ReportDetailsRequest
  */
-export type ReportModelProvidersRequest = Message<"numen.v1.ReportModelProvidersRequest"> & {
+export type ReportDetailsRequest = Message<"numen.v1.ReportDetailsRequest"> & {
   /**
-   * @generated from field: repeated numen.v1.ModelProvider providers = 1;
+   * @generated from field: repeated numen.v1.ProcessDetail details = 1;
    */
-  providers: ModelProvider[];
+  details: ProcessDetail[];
 
   /**
-   * Increases with each change to the open stages for this process.
+   * Increases with each change to the details of this process.
    *
    * @generated from field: uint64 revision = 2;
    */
@@ -58,23 +58,23 @@ export type ReportModelProvidersRequest = Message<"numen.v1.ReportModelProviders
 };
 
 /**
- * Describes the message numen.v1.ReportModelProvidersRequest.
- * Use `create(ReportModelProvidersRequestSchema)` to create a new message.
+ * Describes the message numen.v1.ReportDetailsRequest.
+ * Use `create(ReportDetailsRequestSchema)` to create a new message.
  */
-export const ReportModelProvidersRequestSchema: GenMessage<ReportModelProvidersRequest> = /*@__PURE__*/
+export const ReportDetailsRequestSchema: GenMessage<ReportDetailsRequest> = /*@__PURE__*/
   messageDesc(file_numen_v1_hostprocess, 2);
 
 /**
- * @generated from message numen.v1.ReportModelProvidersResponse
+ * @generated from message numen.v1.ReportDetailsResponse
  */
-export type ReportModelProvidersResponse = Message<"numen.v1.ReportModelProvidersResponse"> & {
+export type ReportDetailsResponse = Message<"numen.v1.ReportDetailsResponse"> & {
 };
 
 /**
- * Describes the message numen.v1.ReportModelProvidersResponse.
- * Use `create(ReportModelProvidersResponseSchema)` to create a new message.
+ * Describes the message numen.v1.ReportDetailsResponse.
+ * Use `create(ReportDetailsResponseSchema)` to create a new message.
  */
-export const ReportModelProvidersResponseSchema: GenMessage<ReportModelProvidersResponse> = /*@__PURE__*/
+export const ReportDetailsResponseSchema: GenMessage<ReportDetailsResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_hostprocess, 3);
 
 /**
@@ -98,14 +98,15 @@ export const HostProcessService: GenService<{
     output: typeof ReleaseProcessResponseSchema;
   },
   /**
-   * ReportModelProviders reports the providers of the process's currently open model stages.
+   * ReportDetails reports the details of the process: finished lines of text the plugin
+   * names and the core shows without reading them. Each call replaces the whole list.
    *
-   * @generated from rpc numen.v1.HostProcessService.ReportModelProviders
+   * @generated from rpc numen.v1.HostProcessService.ReportDetails
    */
-  reportModelProviders: {
+  reportDetails: {
     methodKind: "unary";
-    input: typeof ReportModelProvidersRequestSchema;
-    output: typeof ReportModelProvidersResponseSchema;
+    input: typeof ReportDetailsRequestSchema;
+    output: typeof ReportDetailsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_hostprocess, 0);

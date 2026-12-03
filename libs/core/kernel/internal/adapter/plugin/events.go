@@ -126,7 +126,7 @@ func (e *Events) closeBus(ctx context.Context) error {
 	return e.bus.Close(ctx)
 }
 
-func (e *Events) listActivatedBy(ctx context.Context, event string) []string {
+func (e *Events) listActivatedBy(event string) []string {
 	types, isFiltered := e.takeFileTypes(event)
 	if _, isFilesChanged := protocol.ReadFilesChangedEvent(event); isFilesChanged && !isFiltered {
 		return nil
@@ -135,7 +135,7 @@ func (e *Events) listActivatedBy(ctx context.Context, event string) []string {
 	readConfig := sync.OnceValue(e.readWhenConfig)
 	candidates := make([]string, 0)
 	for _, p := range e.listDeclaringPlugins(event, types, isFiltered) {
-		if e.isAnyConditionTrue(p.Manifest.ListActivationEvents(event, types, isFiltered), readConfig) && e.requires.GetUnmet(ctx, p.Manifest.Backend) == "" {
+		if e.isAnyConditionTrue(p.Manifest.ListActivationEvents(event, types, isFiltered), readConfig) && e.requires.GetUnmet(p.Manifest.Backend) == "" {
 			candidates = append(candidates, p.Manifest.ID)
 		}
 	}
@@ -170,7 +170,7 @@ func (e *Events) TriggerEvent(ctx context.Context, event string) ([]string, erro
 	if e.mode.IsSafeMode() {
 		return nil, nil
 	}
-	candidates := e.listActivatedBy(ctx, event)
+	candidates := e.listActivatedBy(event)
 
 	activated := make([]string, 0, len(candidates))
 	var errs []error

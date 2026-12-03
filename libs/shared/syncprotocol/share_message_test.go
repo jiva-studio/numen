@@ -22,8 +22,8 @@ func newShareLogEntry() *syncv1.ShareLogEntry {
 		SubjectRootSignKey:  bytes.Repeat([]byte{4}, 32),
 		EncOwnerBody:        []byte("owner body"),
 		EncShareBody:        []byte("share body"),
-		Seals:               []*syncv1.ShareSeal{{ReaderRootSignKey: bytes.Repeat([]byte{4}, 32), Sealed: []byte("sealed to the reader")}},
 		PrevKeySeal:         []byte("previous key"),
+		KeyCommitment:       bytes.Repeat([]byte{12}, 32),
 		AuthorDeviceSignKey: bytes.Repeat([]byte{5}, 32),
 		Signature:           bytes.Repeat([]byte{6}, 64),
 	}
@@ -34,7 +34,7 @@ func appendUvarintField(message, field []byte) []byte {
 }
 
 func wantShareLogEntryMessage(entry *syncv1.ShareLogEntry) []byte {
-	message := append([]byte("numen-sync/share-log/v1"), 0)
+	message := append([]byte("numen-sync/share-log/v2"), 0)
 	for _, field := range [][]byte{
 		entry.GetShareRootId(), entry.GetVaultId(), entry.GetPrevHash(), entry.GetSubjectRootSignKey(), entry.GetAuthorDeviceSignKey(),
 	} {
@@ -47,13 +47,7 @@ func wantShareLogEntryMessage(entry *syncv1.ShareLogEntry) []byte {
 		sum := sha256.Sum256(body)
 		message = appendUvarintField(message, sum[:])
 	}
-	message = binary.BigEndian.AppendUint32(message, uint32(len(entry.GetSeals())))
-	for _, seal := range entry.GetSeals() {
-		sum := sha256.Sum256(seal.GetSealed())
-		message = appendUvarintField(message, seal.GetReaderRootSignKey())
-		message = appendUvarintField(message, sum[:])
-	}
-	return message
+	return appendUvarintField(message, entry.GetKeyCommitment())
 }
 
 func TestGetShareLogEntryMessage_ProducesTheFrozenLayout(t *testing.T) {
@@ -61,19 +55,13 @@ func TestGetShareLogEntryMessage_ProducesTheFrozenLayout(t *testing.T) {
 	entry := newShareLogEntry()
 	entry.Kind = syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE
 	entry.VaultId, entry.SubjectRootSignKey = nil, nil
-	entry.Seals = []*syncv1.ShareSeal{
-		{ReaderRootSignKey: bytes.Repeat([]byte{8}, 32), Sealed: []byte("two")},
-		{ReaderRootSignKey: bytes.Repeat([]byte{7}, 32), Sealed: []byte("one")},
-	}
 	want := readHex(t,
-		"6e756d656e2d73796e632f73686172652d6c6f672f76310010010101010101010101010101010101010020020202"+
+		"6e756d656e2d73796e632f73686172652d6c6f672f76320010010101010101010101010101010101010020020202"+
 			"02020202020202020202020202020202020202020202020202020202020020050505050505050505050505050505"+
 			"05050505050505050505050505050505050000000000000003000000020420c09e34fb3a1ae9d0deda8af4cc7d88"+
 			"352eff848e8c61e884f112f1c7fb8600b6207e24b666ca3cb7f00150e8d74dc42958df54f0ae8c834a41244281fb"+
-			"01caa340206cd6465450478b08e9822c6fff4653c0d5b21c8aae379f5f021f57e9ec51b479000000022008080808"+
-			"08080808080808080808080808080808080808080808080808080808203fc4ccfe745870e2c0d99f71f30ff0656c"+
-			"8dedd41cc1d7d3d376b0dbe685e2f320070707070707070707070707070707070707070707070707070707070707"+
-			"0707207692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed")
+			"01caa340206cd6465450478b08e9822c6fff4653c0d5b21c8aae379f5f021f57e9ec51b479200c0c0c0c0c0c0c0c"+
+			"0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c")
 
 	got := syncprotocol.GetShareLogEntryMessage(entry)
 
@@ -81,23 +69,23 @@ func TestGetShareLogEntryMessage_ProducesTheFrozenLayout(t *testing.T) {
 		t.Errorf("message = %x\nwant      %x", got, want)
 	}
 	id := syncprotocol.GetShareLogEntryID(entry)
-	if wantID := "dee0301fc809ba2a0c651dc9514a44a298359ecc302a691e291ed5ba12674054"; hex.EncodeToString(id[:]) != wantID {
+	if wantID := "b3105b5d02eec5e59b6bed8253c01825e121425f15d5657c83b85e4a9c126728"; hex.EncodeToString(id[:]) != wantID {
 		t.Errorf("id = %x, want %s", id, wantID)
 	}
 }
 
-func TestGetShareLogEntryMessage_OfAnEntryWithoutSealsEndsWithAZeroCount(t *testing.T) {
+func TestGetShareLogEntryMessage_OfAnEntryWithoutAKeyCommitmentEndsWithAnEmptyField(t *testing.T) {
 	t.Parallel()
 	entry := newShareLogEntry()
-	entry.Kind, entry.Seals, entry.SubjectRootSignKey, entry.PrevKeySeal = syncv1.ShareLogKind_SHARE_LOG_KIND_UPDATE, nil, nil, nil
+	entry.Kind, entry.SubjectRootSignKey, entry.PrevKeySeal, entry.KeyCommitment = syncv1.ShareLogKind_SHARE_LOG_KIND_UPDATE, nil, nil, nil
 
 	got := syncprotocol.GetShareLogEntryMessage(entry)
 
 	if want := wantShareLogEntryMessage(entry); !bytes.Equal(got, want) {
 		t.Errorf("message = %x\nwant      %x", got, want)
 	}
-	if !bytes.HasSuffix(got, []byte{0, 0, 0, 0}) {
-		t.Errorf("message ends with %x, want a zero count of seals", got[len(got)-4:])
+	if !bytes.HasSuffix(got, []byte{0}) {
+		t.Errorf("message ends with %x, want the zero length of an empty key commitment", got[len(got)-1:])
 	}
 }
 
@@ -106,22 +94,19 @@ func TestGetShareLogEntryMessage_ChangesWithEveryFieldItCovers(t *testing.T) {
 	base := syncprotocol.GetShareLogEntryMessage(newShareLogEntry())
 
 	for name, change := range map[string]func(*syncv1.ShareLogEntry){
-		"share root":    func(e *syncv1.ShareLogEntry) { e.GetShareRootId()[0] ^= 1 },
-		"version":       func(e *syncv1.ShareLogEntry) { e.Version++ },
-		"previous hash": func(e *syncv1.ShareLogEntry) { e.GetPrevHash()[0] ^= 1 },
-		"kind":          func(e *syncv1.ShareLogEntry) { e.Kind = syncv1.ShareLogKind_SHARE_LOG_KIND_REMOVE_READER },
-		"vault":         func(e *syncv1.ShareLogEntry) { e.GetVaultId()[0] ^= 1 },
-		"epoch":         func(e *syncv1.ShareLogEntry) { e.Epoch++ },
-		"subject":       func(e *syncv1.ShareLogEntry) { e.GetSubjectRootSignKey()[0] ^= 1 },
-		"owner body":    func(e *syncv1.ShareLogEntry) { e.EncOwnerBody = []byte("owner bodz") },
-		"share body":    func(e *syncv1.ShareLogEntry) { e.EncShareBody = []byte("share bodz") },
-		"previous key":  func(e *syncv1.ShareLogEntry) { e.PrevKeySeal = []byte("previous kez") },
-		"author":        func(e *syncv1.ShareLogEntry) { e.GetAuthorDeviceSignKey()[0] ^= 1 },
-		"seal reader":   func(e *syncv1.ShareLogEntry) { e.GetSeals()[0].ReaderRootSignKey[0] ^= 1 },
-		"seal bytes":    func(e *syncv1.ShareLogEntry) { e.GetSeals()[0].Sealed = []byte("sealed to the readeq") },
-		"extra seal": func(e *syncv1.ShareLogEntry) {
-			e.Seals = append(e.Seals, &syncv1.ShareSeal{ReaderRootSignKey: bytes.Repeat([]byte{9}, 32), Sealed: []byte("x")})
-		},
+		"share root":     func(e *syncv1.ShareLogEntry) { e.GetShareRootId()[0] ^= 1 },
+		"version":        func(e *syncv1.ShareLogEntry) { e.Version++ },
+		"previous hash":  func(e *syncv1.ShareLogEntry) { e.GetPrevHash()[0] ^= 1 },
+		"kind":           func(e *syncv1.ShareLogEntry) { e.Kind = syncv1.ShareLogKind_SHARE_LOG_KIND_REMOVE_READER },
+		"vault":          func(e *syncv1.ShareLogEntry) { e.GetVaultId()[0] ^= 1 },
+		"epoch":          func(e *syncv1.ShareLogEntry) { e.Epoch++ },
+		"subject":        func(e *syncv1.ShareLogEntry) { e.GetSubjectRootSignKey()[0] ^= 1 },
+		"owner body":     func(e *syncv1.ShareLogEntry) { e.EncOwnerBody = []byte("owner bodz") },
+		"share body":     func(e *syncv1.ShareLogEntry) { e.EncShareBody = []byte("share bodz") },
+		"previous key":   func(e *syncv1.ShareLogEntry) { e.PrevKeySeal = []byte("previous kez") },
+		"author":         func(e *syncv1.ShareLogEntry) { e.GetAuthorDeviceSignKey()[0] ^= 1 },
+		"key commitment": func(e *syncv1.ShareLogEntry) { e.GetKeyCommitment()[0] ^= 1 },
+		"no commitment":  func(e *syncv1.ShareLogEntry) { e.KeyCommitment = nil },
 	} {
 		changed := newShareLogEntry()
 		change(changed)
@@ -141,37 +126,33 @@ func TestGetShareLogEntryMessage_IgnoresTheSignature(t *testing.T) {
 	}
 }
 
-func TestGetShareLogEntryMessage_KeepsTheOrderOfTheSeals(t *testing.T) {
+func TestGetShareLogEntryMessage_IsTheSameWhateverSealsTheRequestCarries(t *testing.T) {
 	t.Parallel()
-	first := &syncv1.ShareSeal{ReaderRootSignKey: bytes.Repeat([]byte{7}, 32), Sealed: []byte("one")}
-	second := &syncv1.ShareSeal{ReaderRootSignKey: bytes.Repeat([]byte{8}, 32), Sealed: []byte("two")}
-	forward, backward := newShareLogEntry(), newShareLogEntry()
-	forward.Seals = []*syncv1.ShareSeal{first, second}
-	backward.Seals = []*syncv1.ShareSeal{second, first}
+	one := &syncv1.AppendShareLogEntryRequest{Entry: newShareLogEntry(), Seals: []*syncv1.ShareSeal{newSeal(7)}}
+	other := &syncv1.AppendShareLogEntryRequest{Entry: newShareLogEntry(), Seals: []*syncv1.ShareSeal{newSeal(8), newSeal(9)}}
 
-	if bytes.Equal(syncprotocol.GetShareLogEntryMessage(forward), syncprotocol.GetShareLogEntryMessage(backward)) {
-		t.Error("two orders of the seals have one message")
+	if !bytes.Equal(syncprotocol.GetShareLogEntryMessage(one.GetEntry()), syncprotocol.GetShareLogEntryMessage(other.GetEntry())) {
+		t.Error("the seals beside an entry change its signed bytes")
 	}
 }
 
 func TestGetShareLogEntryMessage_ProducesTheFrozenLayoutForAnAddReader(t *testing.T) {
 	t.Parallel()
 	entry := newShareLogEntry()
+	entry.VaultId, entry.PrevKeySeal, entry.KeyCommitment = nil, nil, nil
 	want := readHex(t,
-		"6e756d656e2d73796e632f73686172652d6c6f672f76310010010101010101010101010101010101011003030303"+
-			"03030303030303030303030320020202020202020202020202020202020202020202020202020202020202020220"+
-			"04040404040404040404040404040404040404040404040404040404040404042005050505050505050505050505"+
-			"050505050505050505050505050505050505050000000000000003000000020220c09e34fb3a1ae9d0deda8af4cc"+
-			"7d88352eff848e8c61e884f112f1c7fb8600b6207e24b666ca3cb7f00150e8d74dc42958df54f0ae8c834a412442"+
-			"81fb01caa340206cd6465450478b08e9822c6fff4653c0d5b21c8aae379f5f021f57e9ec51b47900000001200404"+
-			"0404040404040404040404040404040404040404040404040404040404042032d8542e1cfe183be6459d2fd0eeb3"+
-			"e36d38209908a6b218393b31d015247cf4")
+		"6e756d656e2d73796e632f73686172652d6c6f672f76320010010101010101010101010101010101010020020202"+
+			"02020202020202020202020202020202020202020202020202020202022004040404040404040404040404040404"+
+			"04040404040404040404040404040404200505050505050505050505050505050505050505050505050505050505"+
+			"0505050000000000000003000000020220c09e34fb3a1ae9d0deda8af4cc7d88352eff848e8c61e884f112f1c7fb"+
+			"8600b6207e24b666ca3cb7f00150e8d74dc42958df54f0ae8c834a41244281fb01caa34020e3b0c44298fc1c149a"+
+			"fbf4c8996fb92427ae41e4649b934ca495991b7852b85500")
 
 	if got := syncprotocol.GetShareLogEntryMessage(entry); !bytes.Equal(got, want) {
 		t.Errorf("message = %x\nwant      %x", got, want)
 	}
 	id := syncprotocol.GetShareLogEntryID(entry)
-	if wantID := "e82de1311c32d1807d9d46cfea9b3426e7f37457dff350130b5ada6c9849f15b"; hex.EncodeToString(id[:]) != wantID {
+	if wantID := "fdc9e2e17bfba09ef1b29f02c38391f7fd40c8ec15d466145cfba765a2401e54"; hex.EncodeToString(id[:]) != wantID {
 		t.Errorf("id = %x, want %s", id, wantID)
 	}
 }

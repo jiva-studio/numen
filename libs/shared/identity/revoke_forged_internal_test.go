@@ -39,7 +39,7 @@ func newForgery(tb testing.TB) forgery {
 			tb.Fatal(err)
 		}
 	}
-	revoked, _, err := chain.RevokeDevice(devices[0], keys, devices[2].Public().Sign, rand.Reader, time.Unix(1_700_000_100, 0))
+	revoked, _, err := chain.RevokeDevice(devices[0], keys, devices[2].Public().Sign, nil, rand.Reader, time.Unix(1_700_000_100, 0))
 	if err != nil {
 		tb.Fatalf("RevokeDevice() = %v", err)
 	}

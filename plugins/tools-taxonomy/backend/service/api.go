@@ -10,15 +10,15 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/api"
-	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/domain/tags"
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/listtags"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/settags"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/tagcache"
 )
 
-func mountAPI(s *server.Server, cache *tagcache.Caches, setter *settags.UseCase) {
+func mountAPI(s *server.Server, cache *tagcache.Caches, setter *settags.UseCase, lister *listtags.UseCase) {
 	a := s.NewAPI(api.Service)
 	server.Handle(a, api.MethodGetTags, func(ctx context.Context, _ api.GetTagsRequest) (api.TagList, error) {
-		return getTags(ctx, cache, setter)
+		return getTags(ctx, lister)
 	})
 	server.Handle(a, api.MethodSetTags, func(ctx context.Context, request api.SetTagsRequest) (api.SetTagsResult, error) {
 		return setTags(ctx, setter, request)
@@ -58,30 +58,18 @@ func getTagMap(ctx context.Context, cache *tagcache.Caches) (api.TagMap, error) 
 	return api.TagMap{Tags: found}, nil
 }
 
-func getTags(ctx context.Context, cache *tagcache.Caches, setter *settags.UseCase) (api.TagList, error) {
+func getTags(ctx context.Context, lister *listtags.UseCase) (api.TagList, error) {
 	id, err := getRequestVault(ctx)
 	if err != nil {
 		return api.TagList{}, err
 	}
-	found, err := cache.GetMap(ctx, id)
+	listing, err := lister.Execute(ctx, id)
 	if err != nil {
-		return api.TagList{}, convertError(fmt.Errorf("get the tags: %w", err))
+		return api.TagList{}, convertError(err)
 	}
-	recent, err := setter.ListRecent(ctx, id)
-	if err != nil {
-		return api.TagList{}, convertError(fmt.Errorf("get the recent tags: %w", err))
-	}
-	counts := tags.GetCounts(found)
-	list := api.TagList{Tags: make([]api.TagCount, 0, len(counts)), Recent: []string{}}
-	spelled := make(map[string]string, len(counts))
-	for _, one := range counts {
-		list.Tags = append(list.Tags, api.TagCount{Tag: one.Tag, Count: one.Count})
-		spelled[tags.GetKey(one.Tag)] = one.Tag
-	}
-	for _, tag := range recent {
-		if kept, ok := spelled[tags.GetKey(tag)]; ok {
-			list.Recent = append(list.Recent, kept)
-		}
+	list := api.TagList{Tags: make([]api.TagCount, len(listing.Tags)), Recent: listing.Recent}
+	for i, one := range listing.Tags {
+		list.Tags[i] = api.TagCount{Tag: one.Tag, Count: one.Count}
 	}
 	return list, nil
 }

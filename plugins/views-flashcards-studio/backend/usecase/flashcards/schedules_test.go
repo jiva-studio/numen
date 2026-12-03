@@ -495,8 +495,8 @@ func (m *mockAlgorithm) CreateScheduler(retention float64) review.Scheduler {
 func TestScheduleAlgorithmPluggable(t *testing.T) {
 	algo := &mockAlgorithm{}
 	flashcards.NewUseCases(flashcards.Config{
-		Scheduler:     algo,
-		NewDeckWriter: func(flashcards.IndexUpdate) ports.DeckWriter { return nil },
+		Scheduler:         algo,
+		NewCardIDAssigner: func(flashcards.IndexUpdate) ports.CardIDAssigner { return nil },
 	}, func(flashcards.IndexUpdate, review.Day) (presets.UseCases, flashcards.OpenPresetReads) {
 		return presets.UseCases{}, presets.OpenReads{}
 	})

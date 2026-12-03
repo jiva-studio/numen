@@ -6,7 +6,7 @@
  * are rendered.
  */
 import { shallowRef, type Ref } from 'vue'
-import type { WindowLogClient } from '@/shared/api/clients'
+import type { MessageRecorder } from '@/shared/api/messageRecorder'
 import type { Severity } from '@numen/plugin-loader'
 
 /** The command a message is about; it is named in the application log and never shown. */
@@ -72,7 +72,7 @@ export function createMessageLog(): MessageLog {
 /** Records warning and error messages from the window in the application log. */
 export function createRecordedMessageLog(
   messages: MessageLog,
-  logs: Pick<WindowLogClient, 'writeLog'>,
+  record: MessageRecorder,
 ): MessageLog {
   return {
     messages: messages.messages,
@@ -83,18 +83,15 @@ export function createRecordedMessageLog(
         const previous = messages.messages.value
         write(text, severity)
         if (messages.messages.value === previous || text === '' || severity === 'info') return
-        logs
-          .writeLog({
-            level: severity,
-            source: 'window',
-            message:
-              context === undefined
-                ? `Window message from ${name}`
-                : `Window message from command ${context.command}`,
-            properties:
-              context === undefined ? { component: name } : { component: name, ...context },
-          })
-          .catch(() => undefined)
+        record({
+          level: severity,
+          source: 'window',
+          message:
+            context === undefined
+              ? `Window message from ${name}`
+              : `Window message from command ${context.command}`,
+          properties: context === undefined ? { component: name } : { component: name, ...context },
+        })
       }
     },
   }

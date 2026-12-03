@@ -22,10 +22,11 @@ const sourcesPerQuery = 100
 // The first records every file of the vault, without opening it. The second reads the live text of every
 // file that has text and needs it, and cuts it into chunks, one write per file.
 type Index struct {
-	readers vaultport.VaultReaders
-	sources sourceport.SourceRepository
-	queries sourceQueries
-	texts   textport.Readers
+	readers  vaultport.VaultReaders
+	sources  sourceport.SourceRepository
+	versions OrphanVersions
+	queries  sourceQueries
+	texts    textport.Readers
 
 	sizes              chunking.Sizes
 	legibility         chunking.Legibility
@@ -38,14 +39,15 @@ type Index struct {
 // IndexDeps is what NewIndex takes: the vault readers, the source repository that stores sources and chunks,
 // the queries that report which sources the index records, which still need text and the text kept for the
 // ones that left, the text readers, the sizes and the legibility of a cut, and whether the index is rebuilt.
-// Nil Texts means no file has text.
+// Nil Texts means no file has text. Versions deletes the text versions of the files that left the vault; nil deletes none.
 type IndexDeps struct {
-	Readers vaultport.VaultReaders
-	Sources sourceport.SourceRepository
-	Records SourceRecords
-	Backlog SourceBacklog
-	Lookup  RemovalLookup
-	Texts   textport.Readers
+	Readers  vaultport.VaultReaders
+	Sources  sourceport.SourceRepository
+	Versions OrphanVersions
+	Records  SourceRecords
+	Backlog  SourceBacklog
+	Lookup   RemovalLookup
+	Texts    textport.Readers
 
 	Sizes              chunking.Sizes
 	Legibility         chunking.Legibility
@@ -55,8 +57,12 @@ type IndexDeps struct {
 // NewIndex creates an Index. The result ignores the errors a pass reports and reads no note again before it
 // is cut; NewHandlingIndex adds both.
 func NewIndex(d IndexDeps) Index {
+	versions := d.Versions
+	if versions == nil {
+		versions = noOrphanVersions{}
+	}
 	return Index{
-		readers: d.Readers, sources: d.Sources, texts: d.Texts,
+		readers: d.Readers, sources: d.Sources, versions: versions, texts: d.Texts,
 		sizes: d.Sizes, legibility: d.Legibility, shouldRebuildIndex: d.ShouldRebuildIndex,
 		queries: sourceQueries{records: d.Records, backlog: d.Backlog, lookup: d.Lookup},
 	}

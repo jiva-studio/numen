@@ -27,6 +27,7 @@ import type { NoticeHost } from '../notices'
 import type { DialogHost } from '../dialogs'
 import type { PickerHost } from '../picker'
 import type { VaultTexts } from '../texts'
+import type { SearchHost } from '../search'
 import type { VaultFiles, VaultNotes, VaultRelations, WorkspaceHost } from '../workspace'
 import { asFailure, asValue, type Failure, type Result } from '@numen/result'
 import { isWebAddress } from '../webAddress'
@@ -55,9 +56,9 @@ import {
 
 // MockMountedView records one mountView call of a plugin under test, and whether its view was disposed.
 export interface MockMountedView {
-  readonly capability: ViewCapability
+  readonly capability: string
   readonly element: HTMLElement
-  readonly context: ViewContexts[ViewCapability]
+  readonly context: object
   isDisposed: boolean
   focusCount: number
 }
@@ -102,6 +103,7 @@ export interface MockHostServicesInit {
   readonly files?: VaultFiles
   readonly buffers?: BufferHost
   readonly texts?: VaultTexts
+  readonly search?: SearchHost
   readonly notices?: NoticeHost
   readonly picker?: PickerHost
   readonly dialogs?: DialogHost
@@ -379,10 +381,10 @@ export function createMockPluginContext(initialValues?: MockPluginContextInit): 
 }
 
 function createMockMountView(mounted: MockMountedView[]): PluginUi['mountView'] {
-  return <C extends ViewCapability>(
+  return <C extends string>(
     capability: C,
     element: HTMLElement,
-    viewContext: ViewContexts[C],
+    viewContext: C extends ViewCapability ? ViewContexts[C] : object,
   ): MountedView => {
     const view: MockMountedView = {
       capability,
@@ -468,6 +470,7 @@ export function createMockHostServices(initialValues?: MockHostServicesInit): Mo
       logs: createMockLogHost(),
     },
     events,
+    ...(init.search === undefined ? {} : { search: init.search }),
 
     getMountedViews(): MockMountedView[] {
       return [...mounted]

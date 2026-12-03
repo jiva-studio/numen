@@ -8,10 +8,10 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
-	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
+	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
 )
 
 const (
@@ -34,7 +34,7 @@ type Editor interface {
 
 // Completer ticks and unticks a task line.
 type Completer interface {
-	Execute(ctx context.Context, req complete.Request) (complete.Result, error)
+	Execute(ctx context.Context, req complete.ListedRequest) (complete.Result, error)
 }
 
 // Scope is what the tools use of one vault: its tasks, its editor and the tick of its checkboxes.
@@ -52,12 +52,12 @@ type Vaults interface {
 // Tools provides the task tools over the vault each call names.
 type Tools struct {
 	vaults Vaults
-	clock  ports.Clock
+	today  today.GetToday
 }
 
-// New returns the tools; the clock gives the day the due filters compare with.
-func New(vaults Vaults, clock ports.Clock) *Tools {
-	return &Tools{vaults: vaults, clock: clock}
+// New returns the tools; getToday gives the day the due filters compare with.
+func New(vaults Vaults, getToday today.GetToday) *Tools {
+	return &Tools{vaults: vaults, today: getToday}
 }
 
 func (t *Tools) getScope(ctx context.Context) (Scope, error) {

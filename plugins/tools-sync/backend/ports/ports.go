@@ -179,11 +179,6 @@ type Head struct {
 	Hash string
 }
 
-// Heads lists the verified heads of the live notes of a synced vault of the account.
-type Heads interface {
-	ListHeads(ctx context.Context, remoteID string) ([]Head, error)
-}
-
 // Epochs is the restore epoch of the server.
 type Epochs interface {
 	GetRestoreID(ctx context.Context) ([]byte, error)
@@ -248,11 +243,6 @@ type ConflictOutcome struct {
 	Copy    string
 }
 
-// ConflictResolver settles a file both computers changed.
-type ConflictResolver interface {
-	Resolve(ctx context.Context, in ConflictInput) (ConflictOutcome, error)
-}
-
 // HintEvent is a message of the stream: a hint of a synced vault, or a heartbeat.
 type HintEvent struct {
 	RemoteVaultID string
@@ -274,6 +264,12 @@ type Hints interface {
 	Watch(ctx context.Context) (Watch, error)
 }
 
+// SignIns tells when this device signs in to the sync server.
+type SignIns interface {
+	// WatchSignIn returns a channel that closes at the next sign-in that succeeds.
+	WatchSignIn() <-chan struct{}
+}
+
 // Waker asks the sync loop to pass over a vault now.
 type Waker interface {
 	Wake(vault domain.VaultID)
@@ -289,11 +285,15 @@ type LinkCore interface {
 	PutLinkInbound(ctx context.Context, blob []byte) error
 }
 
+// LogPosition is the head of a log that a revoke records.
+type LogPosition = account.LogPosition
+
 // ChainCore is the chain of this device that the core keeps and the courier publishes.
 type ChainCore interface {
 	GetChainPublish(ctx context.Context) (account.ChainPublish, error)
 	PutChainPublished(ctx context.Context, accepted bool, latest []byte) error
 	AdoptChain(ctx context.Context, chain []byte) error
+	PutRevokeBoundaries(ctx context.Context, device []byte, boundaries []LogPosition) ([]byte, error)
 }
 
 // Relay is the link relay of the sync server.

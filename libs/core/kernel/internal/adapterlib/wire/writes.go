@@ -1,8 +1,6 @@
 package wire
 
 import (
-	"errors"
-
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -41,16 +39,13 @@ func (w *Writes) Seal() <-chan struct{} { return w.writing.seal() }
 // Open accepts writes again.
 func (w *Writes) Open() { w.writing.in.Open() }
 
-// IsIndexOutdated reports whether err says the write reached the vault and the index did not
-// follow, and shows the task that tells the user so.
-func (w *Writes) IsIndexOutdated(err error) bool {
-	if err == nil {
+// ReportIndex shows the task that tells the user the index did not follow a write when isOutdated, and takes it
+// away after a write that succeeded. A write that failed leaves it as it is.
+func (w *Writes) ReportIndex(isOutdated bool, err error) {
+	switch {
+	case isOutdated:
+		w.window.AddTask(work.Task{ID: updatingIndex, Title: "Update index", Error: edit.ErrIndexOutdated.Error()})
+	case err == nil:
 		w.window.RemoveTask(updatingIndex)
-		return false
 	}
-	if !errors.Is(err, edit.ErrIndexOutdated) {
-		return false
-	}
-	w.window.AddTask(work.Task{ID: updatingIndex, Title: "Update index", Error: err.Error()})
-	return true
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import type { Stats } from '../api/stats'
+import type { Stats } from '../types'
 import StatsIndicator from './StatsIndicator.vue'
 
 const STATS: Stats = {
@@ -15,8 +15,6 @@ const STATS: Stats = {
   model: 'bge-m3',
   recipe: 'local|bge-m3|1024|512|mean|int8@0.4',
   dimensions: 1024,
-  profile: 'balanced',
-  threads: 4,
   speed: 18.5,
   databaseBytes: 73400320,
   vectorBytes: 52428800,

@@ -101,3 +101,29 @@ func (c *Client) AdoptChain(ctx context.Context, chain []byte) error {
 	}
 	return nil
 }
+
+// LogPosition is an entry of a log a plugin keeps outside the chain.
+//
+//numen:api
+type LogPosition struct {
+	// Log is the id of the log, 1 to 32 bytes.
+	Log []byte
+	// Version is the version of the entry, 1 or more.
+	Version uint64
+	// Hash is the hash of the entry.
+	Hash [32]byte
+}
+
+// PutRevokeBoundaries signs the pending revoke of the device again with the boundaries, the head of each log that holds an entry of
+// the device, and returns the chain to publish. It returns ErrNoPendingRevoke where no revoke of the device is pending.
+func (c *Client) PutRevokeBoundaries(ctx context.Context, device []byte, boundaries []LogPosition) ([]byte, error) {
+	positions := make([]*v1.LogPosition, 0, len(boundaries))
+	for _, boundary := range boundaries {
+		positions = append(positions, &v1.LogPosition{Log: boundary.Log, Version: boundary.Version, Hash: boundary.Hash[:]})
+	}
+	response, err := c.rpc.PutRevokeBoundaries(ctx, connect.NewRequest(&v1.PutRevokeBoundariesRequest{DeviceSignKey: device, Boundaries: positions}))
+	if err != nil {
+		return nil, readError(err)
+	}
+	return response.Msg.GetChain(), nil
+}

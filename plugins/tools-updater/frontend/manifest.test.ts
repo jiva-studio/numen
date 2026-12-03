@@ -1,6 +1,6 @@
 /**
  * The settings the manifest declares for the release feed: the address is asked for under the
- * Custom channel alone.
+ * Custom channel alone. The command that checks now.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -13,9 +13,14 @@ interface Setting {
   readonly when?: { readonly setting: string; readonly is: readonly string[] }
 }
 
-const { settings } = JSON.parse(
+interface Command {
+  readonly id: string
+  readonly title: string
+}
+
+const { settings, contributes } = JSON.parse(
   readFileSync(resolve(import.meta.dirname, '../manifest.json'), 'utf8'),
-) as { settings: readonly Setting[] }
+) as { settings: readonly Setting[]; contributes: { commands?: readonly Command[] } }
 
 const findSetting = (key: string): Setting => {
   const found = settings.find((one) => one.key === key)
@@ -34,5 +39,13 @@ describe('the release feed address setting', () => {
 
   it('is empty until one is typed', () => {
     expect(findSetting('endpoint').default).toBe('')
+  })
+})
+
+describe('the command to check for updates', () => {
+  it('is declared under the id the frontend registers', () => {
+    expect(contributes.commands?.map(({ id, title }) => ({ id, title }))).toStrictEqual([
+      { id: 'updates.check', title: 'Check for updates' },
+    ])
   })
 })

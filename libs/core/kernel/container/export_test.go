@@ -11,7 +11,6 @@ import (
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
@@ -47,14 +46,14 @@ func (c TestInstallation) Themes(say func(string)) (*theme.Service, error) {
 func (c TestInstallation) CutNotes() chunking.CutNotes { return cutNotes(indexPlanOf(c).ChunkPolicy) }
 
 func (c TestInstallation) Embedder(ctx context.Context) (searchsourceport.Source, func() error, error) {
-	source, closeSource, err := sourceOf(c).Open(ctx)
+	source, closeSource, err := sourceOf(c)(ctx, false)
 	return getSourceAccess(source).searchSource, closeSource, err
 }
 
-func (c TestInstallation) EmbedderReady() bool { return embedderReady(sourceOf(c)) }
+func (c TestInstallation) EmbedderReady() bool { return embedderReady(c) }
 
 func (c TestInstallation) Embedders(ctx context.Context) (indexing, asking searchsourceport.Source, closer func() error, why error) {
-	source, closer, err := sourceOf(c).OpenWatching(ctx)
+	source, closer, err := sourceOf(c)(ctx, true)
 	access := getSourceAccess(source)
 	return access.searchSource, access.searchSource, closer, err
 }
@@ -96,14 +95,16 @@ func NotesShowingMoves(
 	return createNoteUseCases(c.buildVaultWiring(), db, index, noteViews{Moves: note.NewTellMoveInShownVault(showing, view)})
 }
 
-func GetNoteChanges(notes NoteUseCases) hostvault.NoteChanges { return getNoteChanges(notes) }
+func GetNoteChanges(notes NoteUseCases, report note.WriteReporter) hostvault.NoteChanges {
+	return getNoteChanges(notes, report)
+}
 
-func sourceOf(c TestInstallation) sourcebridge.Binding {
+func sourceOf(c TestInstallation) sourceOpener {
 	return newSourceBinding(c.Execution, c.SafeMode, c.Endpoints, c.Resources)
 }
 
-func embedderReady(c sourcebridge.Binding) bool {
-	_, err := c.Plugins.ResolveCapability(bridge.CapabilitySearchSource)
+func embedderReady(c TestInstallation) bool {
+	_, err := getRunningExecution(c.Execution, c.SafeMode).Runtime.Resolver.ResolveCapability(bridge.CapabilitySearchSource)
 	return err == nil
 }
 

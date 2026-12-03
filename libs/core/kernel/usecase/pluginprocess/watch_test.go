@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginprocess"
 )
 
@@ -64,13 +65,9 @@ func (p plugins) GetPlugin(id string) (manifest.DiscoveredPlugin, bool) {
 
 func getNames() plugins { return plugins{atlasID: "Atlas", mapsID: "Maps"} }
 
-type clock struct{}
-
-func (clock) Now() time.Time { return getStartTime().Add(10 * time.Minute) }
-
 func startWatch(t *testing.T, p *processes, h *health) <-chan plugin.ProcessList {
 	t.Helper()
-	watch := pluginprocess.NewWatchProcesses(p, h, getNames(), nil, clock{})
+	watch := pluginprocess.NewWatchProcesses(p, h, getNames(), nil, getClock())
 	watch.Interval = 0
 	return watch.Execute(t.Context())
 }
@@ -148,7 +145,7 @@ func TestAnUnchangedListIsNotSentAgain(t *testing.T) {
 
 func TestTheListIsClosedWhenTheWatchEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	watch := pluginprocess.NewWatchProcesses(newProcesses(), newHealth(), getNames(), nil, clock{})
+	watch := pluginprocess.NewWatchProcesses(newProcesses(), newHealth(), getNames(), nil, getClock())
 	watch.Interval = 0
 	lists := watch.Execute(ctx)
 	receive(t, lists)
@@ -176,4 +173,8 @@ func TestEachListCarriesTheTimeItWasTaken(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("no list arrived")
 	}
+}
+
+func getClock() *testsupport.ManualClock {
+	return testsupport.NewClockAt(getStartTime().Add(10 * time.Minute))
 }

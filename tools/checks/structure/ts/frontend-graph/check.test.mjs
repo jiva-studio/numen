@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { APP_MAX_LINES, findAppLogic, findAppOverreach, findComponentsBelowUi, findCoreClientOutsideApi, findDeepSliceImports, findLateBindings, findPageImports, findSharedServingOneSlice, findUiComponentSideEffects, getSegment, getSliceOf } from "./check.mjs";
+import { APP_MAX_LINES, findAppLogic, findAppOverreach, findComponentsBelowUi, findCoreClientOutsideApi, findDeepSliceImports, findLateBindings, findPageImports, findSharedServingOneSlice, findStringRulesInUiComponents, findUiComponentSideEffects, getSegment, getSliceOf, verifyUiComponentsHoldNoStringRules } from "./check.mjs";
 
 /** A module of the resolved graph with local imports `{ specifier: resolvedPath }`. */
 function moduleOf(source, imports = {}) {
@@ -413,5 +413,156 @@ describe("the humble ui component rule", () => {
     assert.equal(found("plugins/views-cards/frontend/ui/Cards.vue").findings.length, 1);
     assert.equal(found("plugins/views-cards/frontend/model/Cards.vue").read, 0);
     assert.equal(found("libs/ui/components/src/shared/ui/button/Button.stories.ts").read, 0);
+  });
+});
+
+describe("the string rules of a ui component", () => {
+  const symbols = (script, file = `${WINDOW}/pages/settings/ui/SystemDetail.vue`) =>
+    findStringRulesInUiComponents([{ file, text: `<script setup lang="ts">\n${script}\n</script>` }]).findings.map(
+      (one) => `${one.line} ${one.symbol}`,
+    );
+
+  it("fails a function that sorts keys with startsWith when a prop reaches it through a callback", () => {
+    assert.deepEqual(
+      symbols(
+        [
+          "const props = defineProps<{ settings: Settings; section: string }>();",
+          "const getSectionOf = (key: string) => (key.startsWith('appearance.') ? 'appearance' : key.endsWith('.editor') ? 'editor' : 'system');",
+          "const owner = computed(() => props.settings.app.value.filter((one) => getSectionOf(one.key) === props.section));",
+        ].join("\n"),
+      ),
+      ["3 calls startsWith on a prop or a value derived from one", "3 calls endsWith on a prop or a value derived from one"],
+    );
+  });
+
+  it("fails startsWith, match and RegExp.test on a prop, a destructured prop and an alias", () => {
+    assert.deepEqual(
+      symbols(
+        [
+          "const props = defineProps<{ name: string; kind: string }>();",
+          "const { kind } = props;",
+          "const alias = props.name;",
+          "const a = props.name.startsWith('x');",
+          "const b = kind.match(/a/);",
+          "const c = /^a/.test(alias);",
+          "const d = new RegExp('a').test(props.name);",
+        ].join("\n"),
+      ),
+      [
+        "5 calls startsWith on a prop or a value derived from one",
+        "6 calls match on a prop or a value derived from one",
+        "7 tests a prop or a value derived from one with a RegExp",
+        "8 tests a prop or a value derived from one with a RegExp",
+      ],
+    );
+  });
+
+  it("fails the plugin id taken from a key with split and an index, a destructuring or at", () => {
+    assert.deepEqual(
+      symbols(
+        [
+          "const props = defineProps<{ entry: { key: string } }>();",
+          "const pluginId = props.entry.key.split('/')[0] ?? '';",
+          "const [head] = props.entry.key.split('/');",
+          "const last = props.entry.key.split('/').at(-1);",
+        ].join("\n"),
+      ),
+      [
+        "3 picks a piece of a split of a prop or a value derived from one",
+        "4 picks a piece of a split of a prop or a value derived from one",
+        "5 picks a piece of a split of a prop or a value derived from one",
+      ],
+    );
+  });
+
+  it("fails includes over a list of two or more strings, whatever is asked", () => {
+    assert.deepEqual(
+      symbols(
+        [
+          "const props = defineProps<{ view: string }>();",
+          "const a = computed(() => props.role === 'host' && ['qr', 'preparing'].includes(props.view));",
+          "const b = ['waiting', 'account'].includes(props.view);",
+          "const c = (['a', 'b'] as const).includes(other);",
+        ].join("\n"),
+      ),
+      ["3 calls includes over a list of strings", "4 calls includes over a list of strings", "5 calls includes over a list of strings"],
+    );
+  });
+
+  it("passes a text formatted for display: pieces kept whole, mapped, sliced and joined", () => {
+    assert.deepEqual(
+      symbols(
+        [
+          "const props = defineProps<{ path: string }>();",
+          "const paths = computed(() => parsePaths(props.path));",
+          "const label = computed(() => formatPathLabel(props.path));",
+          "function parsePaths(rawPaths: string): string[] {",
+          String.raw`  return rawPaths.split('\n').map((one) => one.trim()).filter((one) => one !== '');`,
+          "}",
+          "function formatPathLabel(rawPath: string): string {",
+          String.raw`  const parts = rawPath.split(/[\\/]/).filter((one) => one !== '');`,
+          "  return parts.length > 2 ? parts.slice(-2).join('/') : rawPath;",
+          "}",
+        ].join("\n"),
+        `${WINDOW}/pages/settings/ui/path-field/PathField.vue`,
+      ),
+      [],
+    );
+  });
+
+  it("passes a string method on a value no prop reaches, a list of one string, a list of numbers and a call of a function from lib", () => {
+    assert.deepEqual(
+      symbols(
+        [
+          "import { getSectionOf } from '../lib/sections';",
+          "const props = defineProps<{ key: string; view: string }>();",
+          "const local = 'a.b'.startsWith('a');",
+          "const section = getSectionOf(props.key);",
+          "const one = ['qr'].includes(props.view);",
+          "const numbers = [1, 2].includes(props.count);",
+          "const unrelated = (name: string) => name.startsWith('x');",
+        ].join("\n"),
+      ),
+      [],
+    );
+  });
+
+  it("tracks a derived name in the scope that binds it to a prop", () => {
+    assert.deepEqual(
+      symbols(
+        [
+          "const props = defineProps<{ items: string[] }>();",
+          "const labels = props.items.map((item) => item.length);",
+          "const isKnown = (item: string) => item.startsWith('x');",
+        ].join("\n"),
+      ),
+      [],
+    );
+    assert.deepEqual(
+      symbols(
+        [
+          "const props = defineProps<{ items: string[] }>();",
+          "const isKnown = (item: string) => item.startsWith('x');",
+          "const flagged = props.items.filter((item) => item.startsWith('y'));",
+        ].join("\n"),
+      ),
+      ["4 calls startsWith on a prop or a value derived from one"],
+    );
+    assert.deepEqual(
+      symbols(["const props = defineProps<{ key: string }>();", "const read = (props: string) => props.startsWith('x');"].join("\n")),
+      [],
+    );
+  });
+
+  it("passes on the repository", () => {
+    verifyUiComponentsHoldNoStringRules();
+  });
+
+  it("reads a component below a ui folder and no other file", () => {
+    const text = "<script setup lang=\"ts\">\nconst a = ['x', 'y'].includes(b);\n</script>";
+    const found = (file) => findStringRulesInUiComponents([{ file, text }]);
+    assert.equal(found("plugins/views-cards/frontend/ui/Cards.vue").findings.length, 1);
+    assert.equal(found("plugins/views-cards/frontend/model/Cards.vue").read, 0);
+    assert.equal(found("plugins/views-cards/frontend/ui/Cards.stories.ts").read, 0);
   });
 });

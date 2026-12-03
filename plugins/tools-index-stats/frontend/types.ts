@@ -1,12 +1,10 @@
 /**
- * What the frontend reads of the backend: the messages of the index stats service. Keys and meaning
- * match the Go messages in backend/api.
+ * What the view shows of the search index: the counts the host reads, split by kind, with the speed
+ * of embedding and the time of the last change the plugin measures.
  */
 
 /** The sort of source the file type of a source tells. */
 export type Kind = 'notes' | 'pdf' | 'epub' | 'media' | 'other'
-
-export type GetStatsRequest = Record<string, never>
 
 /** The sources of one kind and the chunks that can carry a vector among those they hold. */
 export interface KindCount {
@@ -15,7 +13,7 @@ export interface KindCount {
   readonly chunks: number
 }
 
-/** What the index holds, and the model, profile and speed that fill it. */
+/** What the index holds, the model that fills it and the speed it fills at. */
 export interface Stats {
   readonly vectors: number
   readonly chunks: number
@@ -25,10 +23,8 @@ export interface Stats {
   readonly model: string
   readonly recipe: string
   readonly dimensions: number
-  readonly profile: string
-  readonly threads: number
-  readonly speed?: number
-  readonly changedAt?: string
+  readonly speed?: number | undefined
+  readonly changedAt?: string | undefined
   readonly databaseBytes: number
   readonly vectorBytes: number
 }

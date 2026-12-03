@@ -36,7 +36,7 @@ func openWindowUseCases(assembly windowVaults) (container.PluginVaultHooks, *win
 		_, err := refresh.Execute(ctx, v, paths)
 		return err
 	})
-	changes := container.GetNoteChanges(useCases)
+	changes := container.GetNoteChanges(useCases, nil)
 	return container.PluginVaultHooks{Notes: &changes}, index
 }
 

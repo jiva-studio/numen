@@ -106,7 +106,8 @@ func (u *PullShare) prepare(ctx context.Context, id domain.VaultID, link vaultli
 	}
 	return &pullRun{
 		deps: u.deps, id: id, files: u.deps.Host.GetFiles(id), shareID: shareID, reader: chain.Root().Sign, link: link, keys: keys,
-		authors: trust.Authors{}, records: records, result: restore.PullResult{Verdict: restore.Same, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil}, holdSeq: 0, isHeld: false,
+		authors: trust.Authors{}, records: records, holdSeq: 0, isHeld: false,
+		result: restore.PullResult{Verdict: restore.Same, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil, Unsaved: nil},
 	}, nil
 }
 
@@ -156,11 +157,13 @@ func (r *pullRun) followLog(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	entries, chain, err := r.deps.Shares.GetLog(ctx, r.shareID, received.ServerVersion-1)
+	page, err := r.deps.Shares.GetLog(ctx, r.shareID, received.ServerVersion-1)
 	if err != nil {
 		return err
 	}
-	if entries, err = domainshare.ListEntriesAfter(entries, received.ServerVersion, headID, r.deps.ShareFormat); err != nil {
+	chain := page.OwnerChain
+	entries, err := domainshare.ListEntriesAfter(page.Entries, received.ServerVersion, headID, r.deps.ShareFormat)
+	if err != nil {
 		return err
 	}
 	if err := refuseShorterChain(received.OwnerChain, chain); err != nil {
@@ -169,12 +172,15 @@ func (r *pullRun) followLog(ctx context.Context) error {
 	if r.authors, err = trust.NewAuthors(received.OwnerChain, chain); err != nil {
 		return err
 	}
-	rules := domainshare.Rules{ShareRootID: r.shareID, Reader: r.reader, Authors: r.authors, Open: r.deps.Box.OpenBox, Format: r.deps.ShareFormat}
+	rules := domainshare.Rules{
+		ShareRootID: r.shareID, Reader: r.reader, Authors: r.authors, Open: r.deps.Box.OpenBox, Format: r.deps.ShareFormat,
+		LogID: trust.GetShareLogID(r.shareID),
+	}
 	follower := domainshare.NewFollower(rules, domainshare.Position{
-		VaultID: received.VaultID, Version: received.ServerVersion, HeadID: headID, Epoch: received.Epoch, Keys: r.keys, Name: received.Name,
-		IsActive: true, IsEnded: false,
+		VaultID: received.VaultID, Version: received.ServerVersion, HeadID: headID, Epoch: received.Epoch, Commitment: received.KeyCommitment,
+		Keys: r.keys, Name: received.Name, IsActive: true, IsEnded: false,
 	})
-	if err := follower.Follow(ctx, entries); err != nil {
+	if err := follower.Follow(ctx, entries, page.Seal); err != nil {
 		return err
 	}
 	position := follower.GetPosition()
@@ -185,6 +191,7 @@ func (r *pullRun) followLog(ctx context.Context) error {
 	}
 	r.keys = position.Keys
 	received.ServerVersion, received.HeadID, received.Epoch, received.Name = position.Version, position.HeadID[:], position.Epoch, position.Name
+	received.KeyCommitment = position.Commitment
 	received.OwnerChain, received.IsEnded = chain, position.IsEnded
 	if err := r.writeLink(ctx); err != nil {
 		return err
@@ -238,6 +245,13 @@ func (r *pullRun) hold(seq uint64) {
 	if !r.isHeld || seq-1 < r.holdSeq {
 		r.holdSeq, r.isHeld = seq-1, true
 	}
+}
+
+func (r *pullRun) keepUnsaved(path string, seq uint64) {
+	if !slices.Contains(r.result.Unsaved, path) {
+		r.result.Unsaved = append(r.result.Unsaved, path)
+	}
+	r.hold(seq)
 }
 
 func (r *pullRun) addConflict(path string, seq uint64) {
@@ -339,6 +353,10 @@ func (r *pullRun) place(ctx context.Context, stored *note.StoredRevision) error 
 		return nil
 	}
 	local, stat, err := r.readLocal(ctx, meta.Path)
+	if errors.Is(err, host.ErrNotANote) {
+		r.keepUnsaved(meta.Path, stored.Seq)
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -360,6 +378,9 @@ func (r *pullRun) retire(ctx context.Context, previous transfer.FileRecord, isKn
 		return nil
 	}
 	local, _, err := r.readLocal(ctx, previous.Path)
+	if errors.Is(err, host.ErrNotANote) {
+		return nil
+	}
 	if err != nil || local == "" {
 		return err
 	}
@@ -376,6 +397,10 @@ func (r *pullRun) remove(ctx context.Context, fileID []byte, seq uint64) error {
 		return nil
 	}
 	local, _, err := r.readLocal(ctx, record.Path)
+	if errors.Is(err, host.ErrNotANote) {
+		r.removeRecord(fileID)
+		return nil
+	}
 	if err != nil {
 		return err
 	}

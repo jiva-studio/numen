@@ -22,6 +22,7 @@ func getLogShareID() []byte { return bytes.Repeat([]byte{7}, 16) }
 
 type person struct {
 	keys   identity.AccountKeys
+	root   identity.RecoveryKey
 	device identity.DeviceKey
 	chain  identity.Chain
 }
@@ -52,7 +53,7 @@ func newPerson(t *testing.T) person {
 	if chain, err = chain.AppendDevice(root, device.Public(), "laptop", at); err != nil {
 		t.Fatal(err)
 	}
-	return person{keys: keys, device: device, chain: chain}
+	return person{keys: keys, root: root, device: device, chain: chain}
 }
 
 // world is a share log of one owner with one reader, entry by entry as the owner makes them.
@@ -68,18 +69,13 @@ func newWorld(t *testing.T) *world {
 	w := &world{owner: newPerson(t), reader: newPerson(t)}
 	w.keys = append(w.keys, newKey(1))
 	w.append(t, &share.LogEntry{Kind: share.LogCreate, VaultID: bytes.Repeat([]byte{5}, 16)})
-	w.append(t, &share.LogEntry{
-		Kind: share.LogAddReader, SubjectKey: w.reader.chain.Root().Sign,
-		Seals: []*share.ReaderSeal{w.seal(t, 0)},
-	})
+	w.append(t, &share.LogEntry{Kind: share.LogAddReader, SubjectKey: w.reader.chain.Root().Sign})
 	w.keys = append(w.keys, newKey(2))
 	previous, err := share.SealPreviousKey(rand.Reader, w.keys[1], w.keys[0], getLogShareID(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.append(t, &share.LogEntry{
-		Kind: share.LogRotate, Epoch: 1, PrevKeySeal: previous, Seals: []*share.ReaderSeal{w.seal(t, 1)},
-	})
+	w.append(t, &share.LogEntry{Kind: share.LogRotate, Epoch: 1, PrevKeySeal: previous})
 	return w
 }
 
@@ -90,7 +86,7 @@ func (w *world) seal(t *testing.T, epoch uint32) *share.ReaderSeal {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &share.ReaderSeal{ReaderKey: root, Sealed: sealed}
+	return &share.ReaderSeal{Epoch: epoch, Sealed: sealed}
 }
 
 func (w *world) append(t *testing.T, entry *share.LogEntry) {
@@ -101,6 +97,10 @@ func (w *world) append(t *testing.T, entry *share.LogEntry) {
 		entry.PrevHash = id[:]
 	}
 	key := w.keys[entry.Epoch]
+	if entry.Kind == share.LogCreate || entry.Kind == share.LogRemoveReader || entry.Kind == share.LogRotate {
+		commitment := share.GetKeyCommitment(key, getLogShareID(), entry.Epoch)
+		entry.KeyCommitment = commitment[:]
+	}
 	body, err := share.SealBody(rand.Reader, key, getLogShareID(), entry.Epoch, share.Body{Name: "Food"})
 	if err != nil {
 		t.Fatal(err)
@@ -125,13 +125,21 @@ func (w *world) rules(t *testing.T) share.Rules {
 	open := func(_ context.Context, boxContext, sealed []byte) ([]byte, error) {
 		return w.reader.keys.OpenSealedBox(syncprotocol.SignInPluginID, boxContext, sealed)
 	}
-	return share.Rules{ShareRootID: getLogShareID(), Reader: w.reader.chain.Root().Sign, Authors: authors, Open: open, Format: cloud.ShareFormat{}}
+	return share.Rules{ShareRootID: getLogShareID(), Reader: w.reader.chain.Root().Sign, Authors: authors, Open: open, Format: cloud.ShareFormat{}, LogID: syncprotocol.GetShareLogID(getLogShareID())}
+}
+
+func (w *world) getServedSeal(t *testing.T, entries []*share.LogEntry) *share.ReaderSeal {
+	t.Helper()
+	if len(entries) == 0 || int(entries[len(entries)-1].Epoch) >= len(w.keys) {
+		return nil
+	}
+	return w.seal(t, entries[len(entries)-1].Epoch)
 }
 
 func (w *world) follow(t *testing.T, entries []*share.LogEntry) (share.Position, error) {
 	t.Helper()
 	follower := share.NewFollower(w.rules(t), share.Position{})
-	err := follower.Follow(t.Context(), entries)
+	err := follower.Follow(t.Context(), entries, w.getServedSeal(t, entries))
 	return follower.GetPosition(), err
 }
 
@@ -173,10 +181,7 @@ func newLateWorld(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	w.append(t, &share.LogEntry{Kind: share.LogRotate, Epoch: 1, PrevKeySeal: previous})
-	w.append(t, &share.LogEntry{
-		Kind: share.LogAddReader, Epoch: 1, SubjectKey: w.reader.chain.Root().Sign,
-		Seals: []*share.ReaderSeal{w.seal(t, 1)},
-	})
+	w.append(t, &share.LogEntry{Kind: share.LogAddReader, Epoch: 1, SubjectKey: w.reader.chain.Root().Sign})
 	return w
 }
 
@@ -258,18 +263,18 @@ func TestFollower_RefusesALogTheOwnerDidNotSignAsItIs(t *testing.T) {
 			w.sign(down, w.owner.device)
 			return append(entries, down)
 		},
-		"a seal for another reader": func(w *world, entries []*share.LogEntry) []*share.LogEntry {
-			entries[2].Seals = []*share.ReaderSeal{{ReaderKey: stranger.chain.Root().Sign, Sealed: entries[2].Seals[0].Sealed}}
-			w.sign(entries[2], w.owner.device)
+		"a key commitment the owner did not sign": func(w *world, entries []*share.LogEntry) []*share.LogEntry {
+			entries[2].KeyCommitment = bytes.Repeat([]byte{9}, 32)
 			return entries
 		},
-		"a seal of another epoch": func(w *world, entries []*share.LogEntry) []*share.LogEntry {
-			entries[2].Seals = []*share.ReaderSeal{w.seal(t, 0)}
+		"a key commitment of another key": func(w *world, entries []*share.LogEntry) []*share.LogEntry {
+			commitment := share.GetKeyCommitment(newKey(99), getLogShareID(), 1)
+			entries[2].KeyCommitment = commitment[:]
 			w.sign(entries[2], w.owner.device)
 			return entries
 		},
 		"a creation after the first entry": func(w *world, entries []*share.LogEntry) []*share.LogEntry {
-			entries[1].Kind, entries[1].SubjectKey, entries[1].Seals = share.LogCreate, nil, nil
+			entries[1].Kind, entries[1].SubjectKey = share.LogCreate, nil
 			w.sign(entries[1], w.owner.device)
 			return entries
 		},
@@ -281,6 +286,21 @@ func TestFollower_RefusesALogTheOwnerDidNotSignAsItIs(t *testing.T) {
 		if !errors.Is(err, share.ErrDamagedLog) {
 			t.Errorf("%s: error = %v, want ErrDamagedLog", name, err)
 		}
+	}
+}
+
+func TestFollower_RefusesASealToAnotherReader(t *testing.T) {
+	w := newWorld(t)
+	stranger := newPerson(t)
+	sealed, err := share.SealToReader(rand.Reader, stranger.chain.AccountBoxKey(), getLogShareID(), stranger.chain.Root().Sign, 1, w.keys[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = share.NewFollower(w.rules(t), share.Position{}).Follow(t.Context(), w.entries, &share.ReaderSeal{Epoch: 1, Sealed: sealed})
+
+	if !errors.Is(err, share.ErrDamagedLog) {
+		t.Errorf("error = %v, want ErrDamagedLog", err)
 	}
 }
 
@@ -298,12 +318,12 @@ func TestFollower_RefusesAnOwnerChainOfAnotherRootBeforeAnyEntry(t *testing.T) {
 func TestFollower_ContinuesFromTheEntryItVerifiedLast(t *testing.T) {
 	w := newWorld(t)
 	first := share.NewFollower(w.rules(t), share.Position{})
-	if err := first.Follow(t.Context(), w.entries[:2]); err != nil {
+	if err := first.Follow(t.Context(), w.entries[:2], w.seal(t, 0)); err != nil {
 		t.Fatal(err)
 	}
 
 	next := share.NewFollower(w.rules(t), first.GetPosition())
-	err := next.Follow(t.Context(), w.entries[2:])
+	err := next.Follow(t.Context(), w.entries[2:], w.seal(t, 1))
 
 	if err != nil {
 		t.Fatal(err)
@@ -346,7 +366,7 @@ func TestFollower_IsolatedChecksAndErrorWrapping(t *testing.T) {
 		w := newWorld(t)
 		rules := w.rules(t)
 		rules.Format = stubFormat{LogFormat: cloud.ShareFormat{}, checkErr: checkBoom}
-		err := share.NewFollower(rules, share.Position{}).Follow(t.Context(), w.entries[:1])
+		err := share.NewFollower(rules, share.Position{}).Follow(t.Context(), w.entries[:1], nil)
 		if !errors.Is(err, share.ErrDamagedLog) || !errors.Is(err, checkBoom) {
 			t.Errorf("err = %v, want ErrDamagedLog wrapping checkBoom", err)
 		}
@@ -370,7 +390,7 @@ func TestFollower_IsolatedChecksAndErrorWrapping(t *testing.T) {
 		first := clone(w.entries[:1])[0]
 		first.Kind = share.LogUpdate
 		w.sign(first, w.owner.device)
-		if err := share.NewFollower(rules, share.Position{}).Follow(t.Context(), []*share.LogEntry{first}); !errors.Is(err, share.ErrDamagedLog) {
+		if err := share.NewFollower(rules, share.Position{}).Follow(t.Context(), []*share.LogEntry{first}, nil); !errors.Is(err, share.ErrDamagedLog) {
 			t.Errorf("err = %v, want ErrDamagedLog", err)
 		}
 	})
@@ -380,9 +400,9 @@ func TestFollower_IsolatedChecksAndErrorWrapping(t *testing.T) {
 		rules := w.rules(t)
 		rules.Format = stubFormat{LogFormat: cloud.ShareFormat{}, skipCheck: true}
 		entries := clone(w.entries[:2])
-		entries[1].Kind, entries[1].VaultID, entries[1].SubjectKey, entries[1].Seals = share.LogCreate, bytes.Repeat([]byte{5}, 16), nil, nil
+		entries[1].Kind, entries[1].VaultID, entries[1].SubjectKey = share.LogCreate, bytes.Repeat([]byte{5}, 16), nil
 		w.sign(entries[1], w.owner.device)
-		if err := share.NewFollower(rules, share.Position{}).Follow(t.Context(), entries); !errors.Is(err, share.ErrDamagedLog) {
+		if err := share.NewFollower(rules, share.Position{}).Follow(t.Context(), entries, nil); !errors.Is(err, share.ErrDamagedLog) {
 			t.Errorf("err = %v, want ErrDamagedLog", err)
 		}
 	})
@@ -412,7 +432,7 @@ func TestFollower_IsolatedChecksAndErrorWrapping(t *testing.T) {
 		rules.Format = stubFormat{LogFormat: cloud.ShareFormat{}, skipCheck: true, verifyOK: true}
 		entries := clone(w.entries[:1])
 		entries[0].Signature = []byte{1, 2, 3}
-		err := share.NewFollower(rules, share.Position{}).Follow(t.Context(), entries)
+		err := share.NewFollower(rules, share.Position{}).Follow(t.Context(), entries, nil)
 		if !errors.Is(err, share.ErrDamagedLog) {
 			t.Errorf("err = %v, want ErrDamagedLog", err)
 		}
@@ -423,14 +443,14 @@ func TestFollower_IsolatedChecksAndErrorWrapping(t *testing.T) {
 		openBoom := errors.New("box failed")
 		rules := w.rules(t)
 		rules.Open = func(context.Context, []byte, []byte) ([]byte, error) { return nil, openBoom }
-		err := share.NewFollower(rules, share.Position{}).Follow(t.Context(), w.entries[:2])
+		err := share.NewFollower(rules, share.Position{}).Follow(t.Context(), w.entries[:2], w.seal(t, 0))
 		if !errors.Is(err, share.ErrDamagedLog) || !errors.Is(err, openBoom) {
 			t.Errorf("err = %v, want ErrDamagedLog wrapping openBoom", err)
 		}
 	})
 }
 
-func TestFollower_HandlesOtherReaderRemovalCloseAndMultipleSeals(t *testing.T) {
+func TestFollower_HandlesTheRemovalOfAnotherReaderAndTheClose(t *testing.T) {
 	stranger := newPerson(t)
 	w := newWorld(t)
 	w.keys = append(w.keys, newKey(3))
@@ -438,16 +458,7 @@ func TestFollower_HandlesOtherReaderRemovalCloseAndMultipleSeals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.append(t, &share.LogEntry{
-		Kind:        share.LogRemoveReader,
-		Epoch:       2,
-		SubjectKey:  stranger.chain.Root().Sign,
-		PrevKeySeal: prev2,
-		Seals: []*share.ReaderSeal{
-			{ReaderKey: stranger.chain.Root().Sign, Sealed: []byte("other")},
-			w.seal(t, 2),
-		},
-	})
+	w.append(t, &share.LogEntry{Kind: share.LogRemoveReader, Epoch: 2, SubjectKey: stranger.chain.Root().Sign, PrevKeySeal: prev2})
 	w.append(t, &share.LogEntry{Kind: share.LogClose, Epoch: 2})
 
 	position, err := w.follow(t, w.entries[:4])
@@ -484,7 +495,7 @@ func TestFollower_CloseBeforeJoinDoesNotMarkEnded(t *testing.T) {
 	}
 }
 
-func TestFollower_ReadNameIgnoresInactiveOrUnknownEpoch(t *testing.T) {
+func TestFollower_ReadNameIgnoresInactiveOrUnopenedBodies(t *testing.T) {
 	t.Run("inactive reader keeps previous name", func(t *testing.T) {
 		w := newWorld(t)
 		w.append(t, &share.LogEntry{Kind: share.LogClose, Epoch: 1})
@@ -503,20 +514,31 @@ func TestFollower_ReadNameIgnoresInactiveOrUnknownEpoch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if position.Name != "Food" {
-			t.Errorf("name = %q, want Food (unchanged after removal)", position.Name)
+		if position.Name != "" {
+			t.Errorf("name = %q, want none: the reader ended before it held a key", position.Name)
+		}
+		active, err := w.follow(t, w.entries[:3])
+		if err != nil {
+			t.Fatal(err)
+		}
+		next := share.NewFollower(w.rules(t), active)
+		if err := next.Follow(t.Context(), w.entries[3:], nil); err != nil {
+			t.Fatal(err)
+		}
+		if got := next.GetPosition().Name; got != "Food" {
+			t.Errorf("name = %q, want Food (unchanged after removal)", got)
 		}
 	})
 
-	t.Run("active reader ignores body sealed under zero key for unknown epoch", func(t *testing.T) {
+	t.Run("active reader keeps the name of the last body that opens", func(t *testing.T) {
 		w := newWorld(t)
-		zeroBody, err := share.SealBody(rand.Reader, [32]byte{}, getLogShareID(), 2, share.Body{Name: "Zero"})
+		zeroBody, err := share.SealBody(rand.Reader, [32]byte{}, getLogShareID(), 1, share.Body{Name: "Zero"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		update := &share.LogEntry{
 			ShareRootID: getLogShareID(), Version: 4, PrevHash: mustPrev(w.entries[2]),
-			Kind: share.LogUpdate, Epoch: 2, OwnerBody: []byte("owner body"), ShareBody: zeroBody,
+			Kind: share.LogUpdate, Epoch: 1, OwnerBody: []byte("owner body"), ShareBody: zeroBody,
 		}
 		w.sign(update, w.owner.device)
 		w.entries = append(w.entries, update)
@@ -531,30 +553,41 @@ func TestFollower_ReadNameIgnoresInactiveOrUnknownEpoch(t *testing.T) {
 	})
 }
 
-func TestFollower_WalkBackHandlesSkipsMissingAndCorruptSeals(t *testing.T) {
-	t.Run("skips unknown higher epoch and still walks back lower epochs", func(t *testing.T) {
-		w := &world{owner: newPerson(t), reader: newPerson(t)}
-		w.keys = [][32]byte{newKey(1), newKey(2), newKey(3), newKey(4)}
-		w.append(t, &share.LogEntry{Kind: share.LogCreate, VaultID: bytes.Repeat([]byte{5}, 16)})
-		prev1, err := share.SealPreviousKey(rand.Reader, w.keys[1], w.keys[0], getLogShareID(), 1)
+func (w *world) startEpoch(t *testing.T, kind share.LogKind, subject, previous []byte) {
+	t.Helper()
+	epoch := uint32(len(w.keys))
+	w.keys = append(w.keys, newKey(byte(epoch+1)))
+	if previous == nil {
+		sealed, err := share.SealPreviousKey(rand.Reader, w.keys[epoch], w.keys[epoch-1], getLogShareID(), epoch)
 		if err != nil {
 			t.Fatal(err)
 		}
-		w.append(t, &share.LogEntry{Kind: share.LogRotate, Epoch: 1, PrevKeySeal: prev1})
-		prev2, err := share.SealPreviousKey(rand.Reader, w.keys[2], w.keys[1], getLogShareID(), 2)
-		if err != nil {
-			t.Fatal(err)
-		}
-		w.append(t, &share.LogEntry{Kind: share.LogRotate, Epoch: 2, PrevKeySeal: prev2})
-		w.append(t, &share.LogEntry{
-			Kind: share.LogAddReader, Epoch: 2, SubjectKey: w.reader.chain.Root().Sign,
-			Seals: []*share.ReaderSeal{w.seal(t, 2)},
-		})
-		w.append(t, &share.LogEntry{
-			Kind: share.LogRemoveReader, Epoch: 3, SubjectKey: w.reader.chain.Root().Sign, PrevKeySeal: []byte("bad-epoch-3"),
-		})
+		previous = sealed
+	}
+	w.append(t, &share.LogEntry{Kind: kind, Epoch: epoch, SubjectKey: subject, PrevKeySeal: previous})
+}
 
-		position, err := w.follow(t, w.entries)
+func (w *world) followOn(t *testing.T, from share.Position, entries []*share.LogEntry) (share.Position, error) {
+	t.Helper()
+	follower := share.NewFollower(w.rules(t), from)
+	err := follower.Follow(t.Context(), entries, w.getServedSeal(t, entries))
+	return follower.GetPosition(), err
+}
+
+func TestFollower_WalkBackHandlesSkipsMissingAndCorruptSeals(t *testing.T) {
+	t.Run("a removal with a previous key seal that does not open keeps the keys held", func(t *testing.T) {
+		w := &world{owner: newPerson(t), reader: newPerson(t), keys: [][32]byte{newKey(1)}}
+		w.append(t, &share.LogEntry{Kind: share.LogCreate, VaultID: bytes.Repeat([]byte{5}, 16)})
+		w.startEpoch(t, share.LogRotate, nil, nil)
+		w.startEpoch(t, share.LogRotate, nil, nil)
+		w.append(t, &share.LogEntry{Kind: share.LogAddReader, Epoch: 2, SubjectKey: w.reader.chain.Root().Sign})
+		member, err := w.follow(t, w.entries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.startEpoch(t, share.LogRemoveReader, w.reader.chain.Root().Sign, []byte("bad-epoch-3"))
+
+		position, err := w.followOn(t, member, w.entries[4:])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -566,33 +599,31 @@ func TestFollower_WalkBackHandlesSkipsMissingAndCorruptSeals(t *testing.T) {
 	})
 
 	t.Run("skips walkback when older key is already known", func(t *testing.T) {
-		w := &world{owner: newPerson(t), reader: newPerson(t)}
-		w.keys = [][32]byte{newKey(1), newKey(2)}
+		w := &world{owner: newPerson(t), reader: newPerson(t), keys: [][32]byte{newKey(1)}}
 		w.append(t, &share.LogEntry{Kind: share.LogCreate, VaultID: bytes.Repeat([]byte{5}, 16)})
-		w.append(t, &share.LogEntry{
-			Kind: share.LogAddReader, Epoch: 0, SubjectKey: w.reader.chain.Root().Sign,
-			Seals: []*share.ReaderSeal{w.seal(t, 0)},
-		})
-		w.append(t, &share.LogEntry{
-			Kind: share.LogRotate, Epoch: 1, PrevKeySeal: []byte("corrupt-but-unused"),
-			Seals: []*share.ReaderSeal{w.seal(t, 1)},
-		})
+		w.append(t, &share.LogEntry{Kind: share.LogAddReader, Epoch: 0, SubjectKey: w.reader.chain.Root().Sign})
+		member, err := w.follow(t, w.entries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.startEpoch(t, share.LogRotate, nil, []byte("corrupt-but-unused"))
 
-		if _, err := w.follow(t, w.entries); err != nil {
+		if _, err := w.followOn(t, member, w.entries[2:]); err != nil {
 			t.Fatalf("unexpected error when older key is already known: %v", err)
 		}
 	})
 
-	t.Run("skips missing previous key seal without error", func(t *testing.T) {
-		w := &world{owner: newPerson(t), reader: newPerson(t)}
-		w.keys = [][32]byte{newKey(1), newKey(2)}
+	t.Run("skips a previous key seal of an entry followed before", func(t *testing.T) {
+		w := &world{owner: newPerson(t), reader: newPerson(t), keys: [][32]byte{newKey(1)}}
 		w.append(t, &share.LogEntry{Kind: share.LogCreate, VaultID: bytes.Repeat([]byte{5}, 16)})
-		w.append(t, &share.LogEntry{
-			Kind: share.LogAddReader, Epoch: 1, SubjectKey: w.reader.chain.Root().Sign,
-			Seals: []*share.ReaderSeal{w.seal(t, 1)},
-		})
+		w.startEpoch(t, share.LogRotate, nil, nil)
+		before, err := w.follow(t, w.entries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.append(t, &share.LogEntry{Kind: share.LogAddReader, Epoch: 1, SubjectKey: w.reader.chain.Root().Sign})
 
-		position, err := w.follow(t, w.entries)
+		position, err := w.followOn(t, before, w.entries[2:])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -602,14 +633,10 @@ func TestFollower_WalkBackHandlesSkipsMissingAndCorruptSeals(t *testing.T) {
 	})
 
 	t.Run("fails when one-byte previous key seal cannot open", func(t *testing.T) {
-		w := &world{owner: newPerson(t), reader: newPerson(t)}
-		w.keys = [][32]byte{newKey(1), newKey(2)}
+		w := &world{owner: newPerson(t), reader: newPerson(t), keys: [][32]byte{newKey(1)}}
 		w.append(t, &share.LogEntry{Kind: share.LogCreate, VaultID: bytes.Repeat([]byte{5}, 16)})
-		w.append(t, &share.LogEntry{Kind: share.LogRotate, Epoch: 1, PrevKeySeal: []byte{0x01}})
-		w.append(t, &share.LogEntry{
-			Kind: share.LogAddReader, Epoch: 1, SubjectKey: w.reader.chain.Root().Sign,
-			Seals: []*share.ReaderSeal{w.seal(t, 1)},
-		})
+		w.startEpoch(t, share.LogRotate, nil, []byte{0x01})
+		w.append(t, &share.LogEntry{Kind: share.LogAddReader, Epoch: 1, SubjectKey: w.reader.chain.Root().Sign})
 
 		_, err := w.follow(t, w.entries)
 		if !errors.Is(err, share.ErrDamagedLog) || !errors.Is(err, share.ErrCannotOpen) || !strings.Contains(err.Error(), "the key of epoch 0") {
@@ -618,50 +645,38 @@ func TestFollower_WalkBackHandlesSkipsMissingAndCorruptSeals(t *testing.T) {
 	})
 
 	t.Run("skips walkback when both newer and older keys are unknown", func(t *testing.T) {
-		w := &world{owner: newPerson(t), reader: newPerson(t)}
-		w.keys = [][32]byte{newKey(1), newKey(2), newKey(3)}
+		w := &world{owner: newPerson(t), reader: newPerson(t), keys: [][32]byte{newKey(1)}}
 		w.append(t, &share.LogEntry{Kind: share.LogCreate, VaultID: bytes.Repeat([]byte{5}, 16)})
-		w.append(t, &share.LogEntry{
-			Kind: share.LogAddReader, Epoch: 0, SubjectKey: w.reader.chain.Root().Sign,
-			Seals: []*share.ReaderSeal{w.seal(t, 0)},
-		})
-		w.append(t, &share.LogEntry{
-			Kind: share.LogRemoveReader, Epoch: 1, SubjectKey: w.reader.chain.Root().Sign, PrevKeySeal: []byte("sealed-1"),
-		})
-		w.append(t, &share.LogEntry{Kind: share.LogRotate, Epoch: 2, PrevKeySeal: []byte("sealed-2")})
+		w.append(t, &share.LogEntry{Kind: share.LogAddReader, Epoch: 0, SubjectKey: w.reader.chain.Root().Sign})
+		w.startEpoch(t, share.LogRemoveReader, w.reader.chain.Root().Sign, []byte("sealed-1"))
+		w.startEpoch(t, share.LogRotate, nil, []byte("sealed-2"))
 
 		if _, err := w.follow(t, w.entries); err != nil {
 			t.Fatalf("unexpected error when both epoch 2 and epoch 1 keys are unknown: %v", err)
 		}
 	})
 
-	t.Run("continues walkback to lower epoch after missing seal at higher epoch", func(t *testing.T) {
-		w := &world{owner: newPerson(t), reader: newPerson(t)}
-		w.keys = [][32]byte{newKey(1), newKey(2), newKey(3), newKey(4)}
+	t.Run("keeps the keys of an earlier membership and walks back from a new one", func(t *testing.T) {
+		w := &world{owner: newPerson(t), reader: newPerson(t), keys: [][32]byte{newKey(1)}}
 		w.append(t, &share.LogEntry{Kind: share.LogCreate, VaultID: bytes.Repeat([]byte{5}, 16)})
-		prev1, err := share.SealPreviousKey(rand.Reader, w.keys[1], w.keys[0], getLogShareID(), 1)
+		w.startEpoch(t, share.LogRotate, nil, nil)
+		w.append(t, &share.LogEntry{Kind: share.LogAddReader, Epoch: 1, SubjectKey: w.reader.chain.Root().Sign})
+		first, err := w.follow(t, w.entries)
 		if err != nil {
 			t.Fatal(err)
 		}
-		w.append(t, &share.LogEntry{Kind: share.LogRotate, Epoch: 1, PrevKeySeal: prev1})
-		w.append(t, &share.LogEntry{
-			Kind: share.LogAddReader, Epoch: 1, SubjectKey: w.reader.chain.Root().Sign,
-			Seals: []*share.ReaderSeal{w.seal(t, 1)},
-		})
-		w.append(t, &share.LogEntry{
-			Kind: share.LogRemoveReader, Epoch: 2, SubjectKey: w.reader.chain.Root().Sign, PrevKeySeal: []byte("unused-2"),
-		})
-		w.append(t, &share.LogEntry{
-			Kind: share.LogAddReader, Epoch: 3, SubjectKey: w.reader.chain.Root().Sign,
-			Seals: []*share.ReaderSeal{w.seal(t, 3)},
-		})
+		w.startEpoch(t, share.LogRemoveReader, w.reader.chain.Root().Sign, nil)
+		w.startEpoch(t, share.LogRotate, nil, nil)
+		w.append(t, &share.LogEntry{Kind: share.LogAddReader, Epoch: 3, SubjectKey: w.reader.chain.Root().Sign})
 
-		position, err := w.follow(t, w.entries)
+		position, err := w.followOn(t, first, w.entries[3:])
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, ok := position.Keys.Get(0); !ok || got != w.keys[0] {
-			t.Errorf("epoch 0 key = %x (%v), want %x recovered despite missing epoch 3 prev seal", got, ok, w.keys[0])
+		for epoch, want := range w.keys {
+			if got, ok := position.Keys.Get(uint32(epoch)); !ok || got != want {
+				t.Errorf("epoch %d key = %x (%v), want %x", epoch, got, ok, want)
+			}
 		}
 	})
 }

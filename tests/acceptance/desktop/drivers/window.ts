@@ -149,6 +149,11 @@ export class WindowDriver {
     await this.question.answer(button, text.replace(/\s+/g, ' ').trim())
   }
 
+  /** No dialog is open. */
+  async expectNoDialog(): Promise<void> {
+    await expect(this.scenario.page.getByRole('dialog')).toHaveCount(0)
+  }
+
   /** The open dialog has the text neither in what it reads nor in a field. */
   async expectDialogWithout(text: string): Promise<void> {
     const dialog = this.scenario.page.getByRole('dialog')

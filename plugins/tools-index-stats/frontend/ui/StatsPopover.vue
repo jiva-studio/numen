@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
- * The details of the search index: the counts, the model, the profile, the speed and the sizes.
+ * The details of the search index: the counts, the model, the speed and the sizes.
  */
 import { computed } from 'vue'
 import { Tooltip, useTooltip } from '@numen/ui'
-import type { Stats } from '../api/stats'
+import type { Stats } from '../types'
 import { getRows } from '../lib/rows'
 import { WORDS as words } from '../words'
 

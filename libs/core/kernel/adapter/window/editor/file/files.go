@@ -123,6 +123,7 @@ func (h *Changes) MoveFile(
 		return nil, err
 	}
 	moved, isIndexOutdated, err := h.move.Execute(ctx, showing, r.Msg.GetFrom(), r.Msg.GetTo())
+	h.reportIndex(isIndexOutdated, err)
 	if errors.Is(err, windowdomain.ErrClosing) {
 		return nil, connect.NewError(connect.CodeUnavailable, errClosing)
 	}
@@ -160,6 +161,7 @@ func (h *Changes) RemoveFile(
 		return nil, err
 	}
 	removed, indexOutdated, err := h.remove.Execute(ctx, showing, r.Msg.GetPath())
+	h.reportIndex(indexOutdated, err)
 	if errors.Is(err, windowdomain.ErrClosing) {
 		return nil, connect.NewError(connect.CodeUnavailable, errClosing)
 	}

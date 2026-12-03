@@ -22,7 +22,7 @@
  */
 import { computed, nextTick, useTemplateRef } from 'vue'
 import { Button, CardActions, ConfirmDialog, IslandCard, Switch, runInBackground } from '@numen/ui'
-import { getRowKey, readRows, type StoredRow } from '@/entities/connection'
+import type { StoredRow } from '@/entities/connection'
 import type { PluginSettingInfo } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
 import type { InstallationConnections } from '../../../types'
@@ -30,7 +30,7 @@ import { WORDS as words } from '../../../words'
 import ConnectionRowEditor from './ConnectionRowEditor.vue'
 import SettingRow from '../../setting-row/SettingRow.vue'
 import { useConnectionEntries } from '../../../model/useConnectionEntries'
-import { INDEXING_OPERATION, useIndexQuestion } from '../../../model/useIndexQuestion'
+import { useIndexQuestion } from '../../../model/useIndexQuestion'
 import { useRowDrafts } from '../../../model/useRowDrafts'
 import { useRowOrder } from '../../../model/useRowOrder'
 import { getAddActions } from '../../../model/getAddActions'
@@ -56,16 +56,19 @@ const list = useTemplateRef<HTMLElement>('list')
 const { drafts, write, revert, add, remove, update, move } = useRowDrafts({
   getValue: () => props.value,
   getRowFields: (connectionId) => getRowFields(connectionId),
-  onChange: (rows) => onRowsChange(rows),
+  onChange: (rows) => submit(rows),
 })
-const { question, ask, confirm, cancel } = useIndexQuestion({
+const { question, submit, confirm, cancel } = useIndexQuestion({
   getConnections: () => props.connections,
+  getOperations: () => operations.value,
+  getDraftCount: () => drafts.value.length,
+  getValue: () => props.value,
   getText: (rows, count) =>
     words.connectionRowsIndexQuestion(
       count,
       stored.value.find((one) => one.id === rows[0]?.connection)?.name ?? '',
     ),
-  onConfirm: (rows) => emit('change', rows),
+  onChange: (rows) => emit('change', rows),
   onCancel: revert,
 })
 const { heldKey, announcement, drag, onGripPress, onGripKey } = useRowOrder({
@@ -108,25 +111,10 @@ function onAdd(): void {
   )
 }
 
-function onRowsChange(rows: readonly StoredRow[]): void {
-  if (!operations.value.includes(INDEXING_OPERATION)) {
-    emit('change', rows)
-    return
-  }
-  if (drafts.value.length !== rows.length) return
-  if (isIndexChange(rows)) ask(rows)
-  else emit('change', rows)
-}
-
 /* -------------------------------- Helpers --------------------------------- */
 function getRowReason(connection: string): string {
   if (connection === '' && isSingle.value) return words.connectionRowsChoose
   return getReason(connection)
-}
-
-function isIndexChange(rows: readonly StoredRow[]): boolean {
-  const written = readRows(props.value).map(getRowKey)
-  return rows.length > 0 && rows.map(getRowKey).join('\n') !== written.join('\n')
 }
 </script>
 

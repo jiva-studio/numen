@@ -6,7 +6,7 @@ import { describe, it, after } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { getPathPattern, isMatching, listChangedFiles, readBaseFile } from "./lib/changed.mjs";
 import { listTrackedFiles, plantTree } from "./lib/plant.mjs";
-import { getOwnPaths, isTagged, readRegistry, selectChecks } from "./run.mjs";
+import { getOwnPaths, getWorkspaceRunPattern, isTagged, readRegistry, readWorkspaceResults, selectChecks } from "./run.mjs";
 
 const CHECKS_DIR = import.meta.dirname;
 const REPO_ROOT = path.resolve(CHECKS_DIR, "../..");
@@ -60,7 +60,7 @@ describe("the registry", () => {
     const listed = new Set(registry.checks.flatMap((e) => [e.runner === "go" ? `structure/go/${e.target}` : null, e.module ? path.dirname(e.module) : null, e.runner === "command" ? path.dirname(e.selftest) : null]).filter(Boolean));
     const folders = [];
     const goDir = path.join(CHECKS_DIR, "structure/go");
-    for (const one of fs.readdirSync(goDir, { withFileTypes: true })) if (one.isDirectory() && one.name !== "load") folders.push(`structure/go/${one.name}`);
+    for (const one of fs.readdirSync(goDir, { withFileTypes: true })) if (one.isDirectory() && one.name !== "load" && one.name !== "workspace") folders.push(`structure/go/${one.name}`);
     for (const area of ["structure/ts", "docs", "style"]) {
       for (const one of fs.readdirSync(path.join(CHECKS_DIR, area), { withFileTypes: true })) {
         if (one.isDirectory() && fs.existsSync(path.join(CHECKS_DIR, area, one.name, "check.mjs"))) folders.push(`${area}/${one.name}`);
@@ -138,6 +138,70 @@ describe("the selection of changed checks", () => {
   it("selects every check when no changed-file list is given", () => {
     const all = selectChecks(registry, { ...options, changed: false }, null);
     assert.ok(all.every((one) => one.run));
+  });
+});
+
+describe("the Go checks that share one load of the workspace", () => {
+  it("are Go checks", () => {
+    const marked = registry.checks.filter((entry) => entry.workspace);
+    assert.ok(marked.length > 0);
+    for (const entry of marked) assert.equal(entry.runner, "go", entry.name);
+  });
+
+  it("selects the rules by their whole names", () => {
+    assert.equal(getWorkspaceRunPattern(["port-calls", "clock-port"]), "^TestWorkspaceRules$/^(port-calls|clock-port)$");
+  });
+
+  it("selects the shared checks when the shared test changed", () => {
+    const options = { tags: "", exclude: "", only: "", changed: true, list: false, selftest: false, withoutLint: false, withoutGoTests: false };
+    const selection = selectChecks(registry, options, ["tools/checks/structure/go/workspace/check_test.go"]);
+    for (const one of selection.filter((s) => s.entry.workspace)) assert.match(one.reason, /^changed tools\/checks\/structure\/go\/workspace\//, one.entry.name);
+  });
+
+  const event = (Action, Test, more = {}) => JSON.stringify({ Action, Package: "github.com/jiva-studio/numen/tools/checks/structure/go/workspace", ...(Test ? { Test } : {}), ...more });
+
+  it("reads the result, the time and the output of each rule", () => {
+    const text = [
+      event("run", "TestWorkspaceRules"),
+      event("run", "TestWorkspaceRules/clock-port"),
+      event("run", "TestWorkspaceRules/scan-complete"),
+      event("output", "TestWorkspaceRules/scan-complete/HelperPackages", { Output: "    rule.go:12: internal/text imports port\n" }),
+      event("fail", "TestWorkspaceRules/scan-complete/HelperPackages", { Elapsed: 1.5 }),
+      event("fail", "TestWorkspaceRules/scan-complete", { Elapsed: 2.5 }),
+      event("output", "TestWorkspaceRules/clock-port", { Output: "--- PASS: TestWorkspaceRules/clock-port (4.00s)\n" }),
+      event("pass", "TestWorkspaceRules/clock-port", { Elapsed: 4 }),
+      event("fail", "TestWorkspaceRules", { Elapsed: 30 }),
+      event("fail", null, { Elapsed: 31 }),
+    ].join("\n");
+    const results = readWorkspaceResults(text, ["clock-port", "scan-complete"], 1);
+    assert.equal(results.get("clock-port").ok, true);
+    assert.equal(results.get("clock-port").ms, 4000);
+    assert.equal(results.get("scan-complete").ok, false);
+    assert.equal(results.get("scan-complete").ms, 2500);
+    assert.match(results.get("scan-complete").output, /internal\/text imports port/);
+    assert.doesNotMatch(results.get("clock-port").output, /internal\/text/);
+  });
+
+  it("fails each rule with the reason when the workspace does not load", () => {
+    const text = [
+      event("run", "TestWorkspaceRules"),
+      event("output", "TestWorkspaceRules", { Output: "    workspace.go:66: go: cannot find main module\n" }),
+      event("output", "TestWorkspaceRules/json-keys", { Output: "    check_test.go:80: the workspace did not load\n" }),
+      event("fail", "TestWorkspaceRules/json-keys", { Elapsed: 0 }),
+      event("fail", "TestWorkspaceRules", { Elapsed: 1 }),
+    ].join("\n");
+    const one = readWorkspaceResults(text, ["json-keys"], 1).get("json-keys");
+    assert.equal(one.ok, false);
+    assert.match(one.output, /cannot find main module/);
+  });
+
+  it("fails every selected rule with the whole output when the test does not build", () => {
+    const text = "# github.com/jiva-studio/numen/tools/checks/structure/go/clock-port\nclock-port/rule.go:3:2: undefined: x\n" + event("fail", null, { Elapsed: 0 });
+    const results = readWorkspaceResults(text, ["clock-port", "json-keys"], 1);
+    for (const target of ["clock-port", "json-keys"]) {
+      assert.equal(results.get(target).ok, false);
+      assert.match(results.get(target).output, /undefined: x/);
+    }
   });
 });
 

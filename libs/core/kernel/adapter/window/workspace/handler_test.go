@@ -38,7 +38,7 @@ func (s showing) GetCurrentVault() domain.Vault { return s.vault }
 
 func newHandlerOver(t *testing.T, window showing, store memoryTabs) *Handler {
 	t.Helper()
-	links := tablinks.New(LinkGrace, scheduleNothing, newLinkEvents())
+	links := tablinks.New(LinkGrace, scheduleNothing, NewLinkEvents())
 	return NewHandler(window, window.Notices, window, vault.NewWriteOpenTabs(store), vault.NewReadOpenTabs(store), links)
 }
 

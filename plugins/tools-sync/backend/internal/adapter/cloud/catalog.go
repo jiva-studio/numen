@@ -130,7 +130,8 @@ func (c *Catalog) ReplayEntry(ctx context.Context, stored []byte) (bool, uint64,
 	return answer.GetCommitted(), entry.GetVersion(), err
 }
 
-func (CatalogFormat) DecodeEntry(stored []byte) (*vaultlink.CatalogEntry, error) {
+// DecodeEntry reads back an entry in its stored format.
+func (*Catalog) DecodeEntry(stored []byte) (*vaultlink.CatalogEntry, error) {
 	entry, err := syncprotocol.DecodeCatalogEntry(stored)
 	if err != nil {
 		return nil, err

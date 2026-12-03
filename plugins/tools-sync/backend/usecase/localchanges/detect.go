@@ -114,8 +114,12 @@ func (u *DetectMoves) isGone(ctx context.Context, in transfer.ScanInput, record 
 	if errors.Is(err, host.ErrFileAbsent) {
 		return false, nil
 	}
-	if errors.Is(err, host.ErrNotExist) {
+	if errors.Is(err, host.ErrNotExist) || errors.Is(err, host.ErrIsFolder) {
 		return true, nil
+	}
+	// A file the vault ignores is still on disk; its removal is never sent.
+	if errors.Is(err, host.ErrNotANote) {
+		return false, nil
 	}
 	return false, err
 }

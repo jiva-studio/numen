@@ -89,7 +89,7 @@ func (f *Floors) open(vault domain.VaultID) scope {
 func (f *Floors) Get(ctx context.Context, vault domain.VaultID) (State, error) {
 	s := f.open(vault)
 	state, err := s.search.Index.GetEmbeddingState(ctx)
-	if errors.Is(err, host.ErrNoModel) {
+	if errors.Is(err, host.ErrNoSearchSource) {
 		return State{
 			Floor: defaultFloor, Source: SourceDefault, Model: "", AutomaticFloor: defaultFloor,
 			IsManual: false, ManualFloor: 0, Calibration: nil,
@@ -275,7 +275,7 @@ func (f *Floors) Ensure(ctx context.Context, vault domain.VaultID) error {
 	defer f.mu.Unlock()
 	s := f.open(vault)
 	embedding, err := s.search.Index.GetEmbeddingState(ctx)
-	if errors.Is(err, host.ErrNoModel) {
+	if errors.Is(err, host.ErrNoSearchSource) {
 		return nil
 	}
 	if err != nil {

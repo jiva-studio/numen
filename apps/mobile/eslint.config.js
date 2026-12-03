@@ -50,5 +50,5 @@ export default tseslint.config(
   },
 
   // Anything with a lifetime a test must hold still is a port.
-  createPortConfig({ files: ['src/**/*.ts'], ignores: ['src/**/*.test.ts'] }),
+  ...createPortConfig({ files: ['src/**/*.ts'], ignores: ['src/**/*.test.ts'] }),
 )

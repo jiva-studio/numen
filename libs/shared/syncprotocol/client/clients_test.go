@@ -220,8 +220,8 @@ func TestEveryClientSendsTheVersionAndTheBearerOfTheTokenInEachRequest(t *testin
 		if got := header.Get("Authorization"); got != "Bearer token-of-the-session" {
 			t.Errorf("request %d: Authorization = %q, want the bearer of the token", i, got)
 		}
-		if got := header.Get(syncprotocol.HeaderVersion); got != "1" {
-			t.Errorf("request %d: %s = %q, want 1", i, syncprotocol.HeaderVersion, got)
+		if got := header.Get(syncprotocol.HeaderVersion); got != "2" {
+			t.Errorf("request %d: %s = %q, want 2", i, syncprotocol.HeaderVersion, got)
 		}
 	}
 }
@@ -314,7 +314,7 @@ func TestTheClientsMapServerFailuresToTheErrorsOfThePackage(t *testing.T) {
 				}
 				continue
 			}
-			if !errors.Is(got, one.want) {
+			if !isRefusal(got, one.want) {
 				t.Errorf("%s of %s: error = %v, want %v", method, name, got, one.want)
 			}
 		}
@@ -636,4 +636,16 @@ func TestAPermissionDeniedWithTheRestrictionDetailIsNotWriteNotAllowed(t *testin
 			}
 		}
 	}
+}
+
+func isRefusal(got, want error) bool {
+	if wantQuota, isQuota := errors.AsType[syncprotocol.QuotaExceededError](want); isQuota {
+		quota, ok := errors.AsType[syncprotocol.QuotaExceededError](got)
+		return ok && quota.Used == wantQuota.Used && quota.Limit == wantQuota.Limit
+	}
+	if wantBlob, isBlob := errors.AsType[syncprotocol.BlobNotReadyError](want); isBlob {
+		blob, ok := errors.AsType[syncprotocol.BlobNotReadyError](got)
+		return ok && blob.Index == wantBlob.Index
+	}
+	return errors.Is(got, want)
 }

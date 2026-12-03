@@ -1,6 +1,6 @@
 /** How many names a note shows and whether an arrow leads each, as the plugin's own settings hold them. */
 import { shallowRef, type Ref } from 'vue'
-import type { JsonValue, PluginContext } from '@numen/plugin-sdk'
+import type { JsonValue, PluginSettings } from '@numen/plugin-sdk'
 const SHOW_RELATION_ARROWS = true
 const NAMES_PER_NOTE = 6
 const NAMES_PER_NOTE_MIN = 1
@@ -21,7 +21,7 @@ const parseShowRelationArrows = (value: unknown): boolean =>
   typeof value === 'boolean' ? value : SHOW_RELATION_ARROWS
 
 function follow<T>(
-  context: Pick<PluginContext, 'settings'>,
+  context: { readonly settings: PluginSettings },
   key: string,
   parse: (value: JsonValue | undefined) => T,
 ): Ref<T> {
@@ -33,7 +33,7 @@ function follow<T>(
 }
 
 /** The settings read from the context, and followed while the plugin is active. */
-export function readSettings(context: Pick<PluginContext, 'settings'>): NamesSettings {
+export function readSettings(context: { readonly settings: PluginSettings }): NamesSettings {
   return {
     namesPerNote: follow(context, 'namesPerNote', parseNamesPerNote),
     showRelationArrows: follow(context, 'showRelationArrows', parseShowRelationArrows),

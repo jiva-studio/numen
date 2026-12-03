@@ -93,7 +93,8 @@ func New(h Host, open func(ctx context.Context) (ports.Recognizer, error)) (*Rec
 }
 
 // Request is one file to recognize. Vault is the vault that contains it, and is
-// empty for the vault the host currently shows.
+// empty for the vault the host currently shows. A background request ends without reading a file
+// whose last recognition of the same bytes failed; a user-started one reads it again.
 type Request struct {
 	Vault         domain.VaultID
 	Path          string
@@ -238,7 +239,7 @@ func (r *Recognition) runRecognition(ctx context.Context, req Request, release f
 		return res, err
 	}
 	if err == nil && res.IsEmpty {
-		task.FailureReason = fmt.Sprintf("%s says nothing that could be read, and nothing was kept", req.Path)
+		task.FailureReason = getEmptyReason(req.Path)
 		return res, r.host.Queue.ReportTask(context.WithoutCancel(ctx), task)
 	}
 	if finishErr := r.host.Queue.FinishTask(context.WithoutCancel(ctx), task.ID); err == nil {
@@ -278,6 +279,12 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 	if err != nil {
 		return Result{}, err
 	}
+	if rec.HasFailed(inputHash) {
+		if !req.IsUserStarted {
+			return Result{}, nil
+		}
+		rec.Failure = ""
+	}
 	r.host.Documents.Prepare(func(err error) { r.reportError("prepare the documents", err) })
 	turn, err := host.InferenceQueue(r.host.Queue.EnqueueWork).Acquire(ctx, host.Work{IsUserStarted: req.IsUserStarted, NotifyWaiting: func() {
 		queuedTask := *task
@@ -295,7 +302,7 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 	defer func() { err = errors.Join(err, turn.Release()) }()
 	doc, err := r.host.Documents.Open(req.Path, raw)
 	if err != nil {
-		return Result{}, err
+		return Result{}, keepFailure(ctx, on.store, getFailedRecord(rec, req.Path, inputHash), err)
 	}
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="Document implementations opened by Reader return nil on Close."
 	defer func() { err = errors.Join(err, doc.Close()) }()
@@ -307,7 +314,7 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 	rec = keepOrRestart(rec, req.Path, inputHash, model, doc.GetPageCount())
 
 	if err := r.readPages(ctx, pageReader{doc: doc, recognizer: recognizer, dpi: model.DPI, store: on.store, task: task}, rec); err != nil {
-		return Result{}, err
+		return Result{}, keepFailure(ctx, on.store, rec, err)
 	}
 	return putVersion(ctx, on, rec)
 }
@@ -317,7 +324,26 @@ func keepOrRestart(rec *progress.Record, path, inputHash string, model scan.Mode
 	if rec.IsFor(inputHash, recipe) {
 		return rec
 	}
-	return &progress.Record{Path: path, InputHash: inputHash, Recipe: recipe, PageCount: pageCount, Pages: nil}
+	return &progress.Record{Path: path, InputHash: inputHash, Recipe: recipe, PageCount: pageCount, Pages: nil, Failure: ""}
+}
+
+func getFailedRecord(rec *progress.Record, path, inputHash string) *progress.Record {
+	if rec != nil && rec.InputHash == inputHash {
+		return rec
+	}
+	return &progress.Record{Path: path, InputHash: inputHash, Recipe: "", PageCount: 0, Pages: nil, Failure: ""}
+}
+
+func keepFailure(ctx context.Context, store Folder, rec *progress.Record, err error) error {
+	if ctx.Err() != nil {
+		return err
+	}
+	rec.Failure = err.Error()
+	return errors.Join(err, writeRecord(ctx, store, rec))
+}
+
+func getEmptyReason(path string) string {
+	return fmt.Sprintf("%s says nothing that could be read, and nothing was kept", path)
 }
 
 // pageReader is what the pages of one file are read with.
@@ -364,7 +390,11 @@ func putVersion(ctx context.Context, on reach, rec *progress.Record) (Result, er
 		return Result{}, err
 	}
 	if strings.TrimSpace(text.Text) == "" {
-		if err := store.Delete(ctx, progress.GetRecordName(rec.Path)); err != nil {
+		empty := &progress.Record{
+			Path: rec.Path, InputHash: rec.InputHash, Recipe: rec.Recipe, PageCount: rec.PageCount, Pages: nil,
+			Failure: getEmptyReason(rec.Path),
+		}
+		if err := writeRecord(ctx, store, empty); err != nil {
 			return Result{}, err
 		}
 		return Result{Pages: rec.PageCount, IsEmpty: true}, nil

@@ -5,9 +5,13 @@ inputs:
     description: "The cache-key output of setup-go"
     required: true
   trim:
-    description: "Whether to save only the build and golangci-lint cache entries this job used; for a job that runs all of its work on main"
+    description: "Whether to save only the build and golangci-lint cache entries this job used; for a job that runs all of its work on main, or that keeps each part in a directory of its own"
     required: false
     default: "false"
+  parts:
+    description: "The parts that ran, separated by spaces, for a job whose steps set GOCACHE to $GO_BUILD_CACHE/<part> and GOLANGCI_LINT_CACHE to $GOLANGCI_LINT_CACHE/<part>; the trim leaves the directory of every other part as it is"
+    required: false
+    default: ""
 runs:
   using: "composite"
   steps:
@@ -19,16 +23,36 @@ runs:
         echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
 
     # go touches a cache file it uses when the file is older than an hour, so every entry this job used
-    # is newer than an hour and a minute before the restore.
-    - if: inputs.cache-key != '' && inputs.trim == 'true'
+    # is newer than an hour and a minute before the restore. go keeps its own entries in the directories
+    # 00 to ff, so any other directory is the cache of a part.
+    # The trim has not run on Windows, whose GOCACHE is a C:\ path; its caches there are small.
+    - if: inputs.cache-key != '' && inputs.trim == 'true' && runner.os != 'Windows'
       shell: bash
       env:
         BUILD: ${{ steps.paths.outputs.build }}
+        PARTS: ${{ inputs.parts }}
       run: |
-        touch -d "@$((GO_CACHE_RESTORED_AT - 3660))" "$RUNNER_TEMP/go-cache-used-after"
+        used_after=$((GO_CACHE_RESTORED_AT - 3660))
+        stamp=$(date -u -d "@$used_after" +%Y%m%d%H%M.%S 2>/dev/null || date -u -r "$used_after" +%Y%m%d%H%M.%S)
+        TZ=UTC touch -t "$stamp" "$RUNNER_TEMP/go-cache-used-after"
+        shopt -s nullglob
+        part_dirs=()
+        skipped=()
+        for dir in "$BUILD"/*/ "$GOLANGCI_LINT_CACHE"/*/; do
+          dir=${dir%/}
+          name=${dir##*/}
+          if [[ ! $name =~ ^[0-9a-f]{2}$ ]]; then
+            part_dirs+=("$dir")
+            if [[ " $PARTS " != *" $name "* ]]; then
+              skipped+=(! -path "$dir/*")
+            fi
+          fi
+        done
         du -sh "$BUILD" "$GOLANGCI_LINT_CACHE"
-        find "$BUILD" "$GOLANGCI_LINT_CACHE" -type f ! -newer "$RUNNER_TEMP/go-cache-used-after" -delete
+        for dir in "${part_dirs[@]}"; do du -sh "$dir"; done
+        find "$BUILD" "$GOLANGCI_LINT_CACHE" -type f "${skipped[@]}" ! -newer "$RUNNER_TEMP/go-cache-used-after" -delete
         du -sh "$BUILD" "$GOLANGCI_LINT_CACHE"
+        for dir in "${part_dirs[@]}"; do du -sh "$dir"; done
 
     - if: inputs.cache-key != ''
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

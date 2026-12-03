@@ -80,8 +80,3 @@ func (t tree) Execute(ctx context.Context, v domain.Vault, from, to string) (dom
 	moved, _, err := t.MoveFile.Execute(ctx, v, from, to)
 	return moved, err
 }
-
-// indexedAlways is an index that followed every write.
-type indexedAlways struct{}
-
-func (indexedAlways) IsIndexOutdated(error) bool { return false }
