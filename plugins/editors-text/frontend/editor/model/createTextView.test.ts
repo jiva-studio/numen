@@ -91,7 +91,7 @@ describe('the text in a text editor', () => {
     expect(content?.getAttribute('aria-label')).toBe('Text')
   })
 
-  it('tells of each edit of the text, and of nothing else', () => {
+  it('reports each edit of the text, and nothing else', () => {
     const { textView, onEdit } = create('Milk\nBread\n')
 
     textView.view.dispatch({ selection: { anchor: 3 } })

@@ -50,7 +50,6 @@ const catchFlush = (file: Awaited<ReturnType<typeof open>>['file']) =>
     (error: unknown) => error,
   )
 
-/** The next write the file refuses with `failure`. */
 const failNextWrite = (disk: Disk, failure: FileFailure) =>
   disk.files.writeText.mockResolvedValueOnce(asFailure<FileFailure>(failure))
 
@@ -153,7 +152,7 @@ describe('a text file that is written', () => {
     expect(shown.document.getText()).toBe('ab')
   })
 
-  it('checks the vault once for each change that came while a write went on', async () => {
+  it('checks the vault once for each change that arrived while a write went on', async () => {
     const disk = createDisk({ [PATH]: 'a' })
     const write = disk.files.writeText.getMockImplementation()!
     let finish!: () => void
@@ -275,7 +274,7 @@ describe('a text file whose write fails', () => {
 })
 
 describe('a text file changed on disk while its tab has text that is not written', () => {
-  const openUnwritten = async () => {
+  const openAfterFailedWrite = async () => {
     const disk = createDisk({ [PATH]: 'Milk\n' })
     const opened = await open(disk)
     failNextWrite(disk, 'readOnly')
@@ -286,15 +285,15 @@ describe('a text file changed on disk while its tab has text that is not written
     return { disk, ...opened }
   }
 
-  it('pauses saving and keeps the text of the tab when the vault tells of the change', async () => {
-    const { file, shown } = await openUnwritten()
+  it('pauses saving and keeps the text of the tab when the vault reports the change', async () => {
+    const { file, shown } = await openAfterFailedWrite()
 
     expect(file.conflict.value).toBe('stale')
     expect(shown.document.getText()).toBe('Milk\nBread\n')
   })
 
   it('reads the file no more while saving is paused', async () => {
-    const { disk, file } = await openUnwritten()
+    const { disk, file } = await openAfterFailedWrite()
     const reads = disk.files.readText.mock.calls.length
 
     await file.checkDisk()
@@ -303,7 +302,7 @@ describe('a text file changed on disk while its tab has text that is not written
   })
 
   it('writes nothing when the window quits, until the person keeps the text', async () => {
-    const { disk, file } = await openUnwritten()
+    const { disk, file } = await openAfterFailedWrite()
     const writes = disk.files.writeText.mock.calls.length
 
     const failure = getFailure(await catchFlush(file))
@@ -313,7 +312,7 @@ describe('a text file changed on disk while its tab has text that is not written
   })
 
   it('writes nothing when the tab closes, and keeps the text for the quit', async () => {
-    const { disk, file } = await openUnwritten()
+    const { disk, file } = await openAfterFailedWrite()
     const writes = disk.files.writeText.mock.calls.length
 
     await expect(file.buffer.release()).resolves.toBe(false)
@@ -322,7 +321,7 @@ describe('a text file changed on disk while its tab has text that is not written
   })
 
   it('writes nothing when the person keeps a text that is the text the tab read', async () => {
-    const { disk, file, shown } = await openUnwritten()
+    const { disk, file, shown } = await openAfterFailedWrite()
     undo(shown.view)
     const writes = disk.files.writeText.mock.calls.length
 
@@ -333,8 +332,8 @@ describe('a text file changed on disk while its tab has text that is not written
     expect(disk.getText(PATH)).toBe('Milk\nTea\n')
   })
 
-  it('shows the disk version a tab that was closed asked for, so the quit has nothing left to write', async () => {
-    const { disk, file } = await openUnwritten()
+  it('takes the disk version for a closed tab, so the quit has nothing left to write', async () => {
+    const { disk, file } = await openAfterFailedWrite()
     await file.buffer.release()
     const writes = disk.files.writeText.mock.calls.length
     const failure = getFailure(await catchFlush(file))
@@ -346,7 +345,7 @@ describe('a text file changed on disk while its tab has text that is not written
   })
 
   it('shows the disk version it read when the person takes it, and reads nothing more', async () => {
-    const { disk, file, shown } = await openUnwritten()
+    const { disk, file, shown } = await openAfterFailedWrite()
     disk.change(PATH, 'Milk\nCoffee\n')
     const reads = disk.files.readText.mock.calls.length
 
@@ -357,7 +356,7 @@ describe('a text file changed on disk while its tab has text that is not written
   })
 
   it('does not overwrite a newer disk version when the person keeps the text', async () => {
-    const { disk, file } = await openUnwritten()
+    const { disk, file } = await openAfterFailedWrite()
     disk.change(PATH, 'Milk\nCoffee\n')
 
     await file.keepMine()

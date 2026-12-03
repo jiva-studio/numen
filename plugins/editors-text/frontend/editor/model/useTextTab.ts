@@ -28,7 +28,6 @@ export function useTextTab(
   const subscriptions: Disposable[] = []
 
   const showText = (text: string): TextDocument | null => {
-    // Stryker disable next-line LogicalOperator,ConditionalExpression: the element is gone once the tab is unmounted, which is the other half of the condition
     if (!host.value || isUnmounted) return null
     textView = createTextView(host.value, text, deps.settings.value, file.edit)
     return textView.document
@@ -53,7 +52,6 @@ export function useTextTab(
   }
 
   onBeforeUnmount(() => {
-    // Stryker disable next-line BooleanLiteral: the element is gone once the tab is unmounted, so `showText` stops at the first half of its condition
     isUnmounted = true
     const released = file.buffer.release()
     textView?.destroy()
