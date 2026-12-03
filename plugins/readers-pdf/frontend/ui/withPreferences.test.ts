@@ -9,7 +9,8 @@ const Probe = defineComponent({
     path: { type: String, default: '' },
     preferences: { type: Object, default: undefined },
   },
-  setup: (props) => () => h('p', { 'data-path': props.path }, String(props.preferences?.defaultZoom)),
+  setup: (props) => () =>
+    h('p', { 'data-path': props.path }, String(props.preferences?.defaultZoom)),
 })
 
 describe('withPreferences', () => {
