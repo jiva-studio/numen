@@ -19,12 +19,12 @@ var (
 )
 
 // ReadError maps the failure of a call to the server to the errors of the protocol: a server of another version,
-// a sign-in or a chain refused with the chain of the server (ChainStaleError), a refused sign-in, a server that is not there. Any other failure is returned as it came.
+// a sign-in or a chain refused with the chain of the server (ChainStaleError), a revoke whose log heads moved (ErrRevokeBoundaryStale), a refused sign-in, a server that is not there. Any other failure is returned as it came.
 func ReadError(err error) error {
 	if revoked, ok := readDeviceRevoked(err); ok {
 		return revoked
 	}
-	if stale, ok := readChainStale(err); ok {
+	if stale, ok := readStaleRefusal(err); ok {
 		return stale
 	}
 	switch {
@@ -130,16 +130,21 @@ func ReadChangePlanError(err error) error {
 	return ReadError(err)
 }
 
-func readChainStale(err error) (error, bool) {
+func readStaleRefusal(err error) (error, bool) {
 	failure, ok := errors.AsType[*connect.Error](err)
 	if !ok {
 		return nil, false
 	}
 	for _, detail := range failure.Details() {
-		if value, valueErr := detail.Value(); valueErr == nil {
-			if stale, isStale := value.(*syncv1.ChainStale); isStale {
-				return refusalError{sentinel: ChainStaleError{Head: stale.GetChain()}, cause: failure}, true
-			}
+		value, valueErr := detail.Value()
+		if valueErr != nil {
+			continue
+		}
+		switch stale := value.(type) {
+		case *syncv1.ChainStale:
+			return refusalError{sentinel: ChainStaleError{Head: stale.GetChain()}, cause: failure}, true
+		case *syncv1.RevokeBoundaryStale:
+			return refusalError{sentinel: ErrRevokeBoundaryStale, cause: failure}, true
 		}
 	}
 	return nil, false

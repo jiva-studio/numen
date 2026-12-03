@@ -45,3 +45,7 @@ A body above `MaxBlobSize` goes in parts: `ReserveMultipartBlob` (checked by `Ch
 `epochtrust` is the trust in a restore announcement: the client builds in public root keys (`epochroots.go`), a root key signs a `Cert` over the epoch key of the server (`GetCertMessage`, label `numen-sync/epoch-cert/v1`, serial from 1, not-before, not-after), and the epoch key signs the announcement. `client.RestoreClient` runs `VerifyCert` then `VerifyAnnouncement` and returns `epochtrust.ErrUntrusted` otherwise; the response fields `epoch_serial`, `epoch_not_before`, `epoch_not_after` and `root_signature` carry the certificate. A root key from a plugin setting counts only for a server that is not `DefaultServer`, and the embedded root counts only for `DefaultServer`. The operator tool is `tools/epochkey`.
 
 The embedded root is a first key generated on a development machine and must be replaced by a key generated offline before release: replace the constant `EmbeddedRootHex` (one line) and re-sign the certificate of the server with `epochkey sign-cert`. The operator signs the epoch certificate of the sync server with the matching private root key.
+
+## Revoke boundaries
+
+A revoke in the chain records the head of each log of the account that holds an entry of the revoked device (`identity.LogPosition`). The log id of the catalog is `0x01`; the id of a share log is `0x02` followed by the share root id. `AppendChain` refuses a revoke whose boundaries are not the stored heads with `FAILED_PRECONDITION` and a `RevokeBoundaryStale` detail, read as `ErrRevokeBoundaryStale`.

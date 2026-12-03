@@ -38,7 +38,7 @@ func newNoteMoverFailingToIndex(db *index.DB) note.Move {
 func mountNoteEdit(t *testing.T, mux *http.ServeMux, installation *editor.Installation, procedure string, write *note.Write, create *note.Create, rename *note.Rename) {
 	t.Helper()
 	state := editor.SessionOf(t, installation)
-	prose := notewindow.NewProse(state, nil, write, create, rename, &notewindow.Writes{IsIndexOutdated: editor.PagesOf(installation).Writes.IsIndexOutdated})
+	prose := notewindow.NewProse(state, nil, write, create, rename, &notewindow.Writes{ReportIndex: editor.PagesOf(installation).Writes.ReportIndex})
 	_, handler := numenv1connect.NewNoteServiceHandler(notewindow.NewHandler(state.Notices, prose, nil, nil, nil))
 	mux.Handle(procedure, handler)
 }
@@ -46,7 +46,7 @@ func mountNoteEdit(t *testing.T, mux *http.ServeMux, installation *editor.Instal
 func mountFileEdit(t *testing.T, mux *http.ServeMux, installation *editor.Installation, procedure string, move *note.MoveFile, remove *note.RemoveFile) {
 	t.Helper()
 	state := editor.SessionOf(t, installation)
-	changes := filewindow.NewChanges(state, state.Notices, move, remove, nil)
+	changes := filewindow.NewChanges(state, state.Notices, move, remove, nil, editor.PagesOf(installation).Writes.ReportIndex)
 	_, handler := numenv1connect.NewFileServiceHandler(filewindow.NewHandler(nil, changes, nil, nil))
 	mux.Handle(procedure, handler)
 }

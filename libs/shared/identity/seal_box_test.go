@@ -233,5 +233,5 @@ func TestOpenSealedBox_RefusesABoxOfAnUnrelatedAccountAfterARevoke(t *testing.T)
 }
 
 func revokeForSeal(m team) (identity.Chain, identity.AccountKeys, error) {
-	return m.chain.RevokeDevice(m.first, m.firstKeys, m.second.Public().Sign, rand.Reader, epoch().Add(time.Hour))
+	return m.chain.RevokeDevice(m.first, m.firstKeys, m.second.Public().Sign, nil, rand.Reader, epoch().Add(time.Hour))
 }

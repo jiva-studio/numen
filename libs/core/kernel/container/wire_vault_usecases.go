@@ -55,11 +55,10 @@ func watchMoves(ctx context.Context, indexPath string, watcher vaultwatch.Watche
 	return watcher.WatchFile(ctx, path)
 }
 
-// noteViews configures move notifications, write admission and index status for note operations.
+// noteViews configures move notifications and write admission for note operations.
 type noteViews struct {
 	Moves     note.TellMove
 	Admission vaultport.WriteAdmission
-	Follow    note.IndexFollow
 }
 
 func createNoteUseCases(c vaultParts, db *vaultIndex, index edit.IndexUpdater, views noteViews) noteUseCases {
@@ -80,7 +79,7 @@ func createNoteUseCases(c vaultParts, db *vaultIndex, index edit.IndexUpdater, v
 	create := note.NewCreate(c.Writers, names, index, c.Clock, views.Admission)
 	connecting := note.ConnectionDeps{
 		Readers: c.Readers, Writers: c.Writers, Index: index, Now: c.Clock, Links: links, Names: names,
-		Admission: views.Admission, Follow: views.Follow,
+		Admission: views.Admission,
 	}
 
 	return noteUseCases{

@@ -31,6 +31,6 @@ func parseInstant(nanos int64) time.Time {
 // Writes tells what a write of the window did: whether the index followed it, and the embedder that a note
 // holds new prose.
 type Writes struct {
-	IsIndexOutdated func(error) bool
+	ReportIndex func(isOutdated bool, err error)
 	indexing.WriteWake
 }

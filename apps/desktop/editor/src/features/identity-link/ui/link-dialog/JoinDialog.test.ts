@@ -18,7 +18,7 @@ import {
   type IdentityCalls,
   wrapIdentityClient,
 } from '@/testing/identityClient'
-import JoinDialog from './JoinDialog.vue'
+import { JoinHarness } from '../../testing/DialogHarness'
 
 let wrapper: VueWrapper | undefined
 afterEach(() => {
@@ -42,7 +42,7 @@ const mountDialog = async (
     ...overrides,
   })
   const store = createIdentityStore(wrapIdentityClient(client), vi.fn())
-  wrapper = mount(JoinDialog, {
+  wrapper = mount(JoinHarness, {
     props: { calls: store.devices.link, findCamera: () => Promise.resolve(hasCamera), camera },
     attachTo: document.body,
   })
@@ -90,7 +90,7 @@ describe('the dialog that joins an identity', () => {
   it('says that the camera is checked while the check runs', async () => {
     const client = createIdentityClient({})
     const store = createIdentityStore(wrapIdentityClient(client), vi.fn())
-    wrapper = mount(JoinDialog, {
+    wrapper = mount(JoinHarness, {
       props: { calls: store.devices.link, findCamera: () => new Promise<boolean>(() => undefined) },
       attachTo: document.body,
     })
@@ -104,7 +104,7 @@ describe('the dialog that joins an identity', () => {
     try {
       const client = createIdentityClient({})
       const store = createIdentityStore(wrapIdentityClient(client), vi.fn())
-      wrapper = mount(JoinDialog, {
+      wrapper = mount(JoinHarness, {
         props: {
           calls: store.devices.link,
           findCamera: () => new Promise<boolean>(() => undefined),
@@ -128,7 +128,7 @@ describe('the dialog that joins an identity', () => {
       .mockResolvedValue(await ok(createLinkInfo({ phase: 'waitingForAccept', mode: 'scan' })))
     const client = createIdentityClient({ startLink })
     const store = createIdentityStore(wrapIdentityClient(client), vi.fn())
-    wrapper = mount(JoinDialog, {
+    wrapper = mount(JoinHarness, {
       props: {
         calls: store.devices.link,
         findCamera: () => Promise.resolve(true),

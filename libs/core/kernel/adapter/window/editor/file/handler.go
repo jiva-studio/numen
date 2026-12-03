@@ -62,17 +62,18 @@ func NewFolders(
 
 // Changes moves and removes the files of the vault.
 type Changes struct {
-	vault      Vault
-	tree       Tree
-	move       *note.MoveFile
-	remove     *note.RemoveFile
-	emptyTrash *note.EmptyTrash
+	vault       Vault
+	tree        Tree
+	move        *note.MoveFile
+	remove      *note.RemoveFile
+	emptyTrash  *note.EmptyTrash
+	reportIndex func(isOutdated bool, err error)
 }
 
 // NewChanges is the part of FileService that moves and removes files.
 func NewChanges(
 	window Vault, tree Tree,
-	move *note.MoveFile, remove *note.RemoveFile, emptyTrash *note.EmptyTrash,
+	move *note.MoveFile, remove *note.RemoveFile, emptyTrash *note.EmptyTrash, reportIndex func(isOutdated bool, err error),
 ) *Changes {
-	return &Changes{vault: window, tree: tree, move: move, remove: remove, emptyTrash: emptyTrash}
+	return &Changes{vault: window, tree: tree, move: move, remove: remove, emptyTrash: emptyTrash, reportIndex: reportIndex}
 }

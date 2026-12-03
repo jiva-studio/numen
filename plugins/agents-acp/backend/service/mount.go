@@ -25,7 +25,7 @@ func Mount(s *server.Server) error {
 		host = tools.NewClient(endpoint)
 	}
 	return mountMachine(s, machine{
-		lookPath: process.LookPath, launcher: process.Launcher{}, tools: host, clock: clock.System{}, isAsync: true,
+		lookPath: process.LookPath, launcher: process.Launcher{}, timer: clock.System{}, tools: host, clock: clock.System{}, isAsync: true,
 	})
 }
 

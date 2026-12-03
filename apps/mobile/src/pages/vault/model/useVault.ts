@@ -1,5 +1,5 @@
-import { onMounted, ref } from 'vue'
-import { startCore, type Core } from '@/entities/core'
+import { onMounted, ref, shallowRef, watch } from 'vue'
+import { createNoteEditor, startCore, type Core, type NoteEditor } from '@/entities/core'
 import { formatError } from '@/shared/api/errors'
 
 /**
@@ -16,6 +16,30 @@ export function useVault() {
   /** The note being written, and nothing while none is. */
   const editingPath = ref<string | null>(null)
 
+  /** The reading and the writing of the note being written. */
+  const editor = shallowRef<NoteEditor | undefined>(undefined)
+
+  watch(editingPath, (path) => {
+    const started = core.value
+    if (started === null || path === null) {
+      editor.value = undefined
+      return
+    }
+    const isCurrent = (): boolean => editor.value === noteEditor
+    const noteEditor: NoteEditor = createNoteEditor({
+      core: started,
+      path,
+      onError: (message) => {
+        if (isCurrent()) errorMessage.value = message
+      },
+      onClose: () => {
+        if (isCurrent()) editingPath.value = null
+      },
+    })
+    editor.value = noteEditor
+    noteEditor.open()
+  })
+
   onMounted(async () => {
     try {
       const started = await startCore()
@@ -27,5 +51,5 @@ export function useVault() {
     }
   })
 
-  return { core, errorMessage, openingPath, editingPath }
+  return { core, errorMessage, openingPath, editingPath, editor }
 }

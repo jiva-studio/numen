@@ -228,7 +228,7 @@ func TestASaveFollowsASaveWithNoReadBetween(t *testing.T) {
 	}
 
 	if _, err := saving.Save(t.Context(), c.vault, "Entropy.md", "# Entropy\n\nTwo.\n",
-		&edit.Baseline{Prose: baseline.Prose, FileStat: pos}); err != nil {
+		&edit.Baseline{Prose: baseline.Prose, FileStat: pos.FileStat}); err != nil {
 		t.Fatalf("the save after a save was stopped: %v", err)
 	}
 	if body := c.read(t, "Entropy.md"); !strings.Contains(body, "Two.") {
@@ -262,7 +262,7 @@ func TestALinkAnAgentAddsBetweenTwoSavesIsNotAChange(t *testing.T) {
 	}
 
 	if _, err := saving.Save(t.Context(), c.vault, "Heat.md", "# Heat\n\nMine, and more.\n",
-		&edit.Baseline{Prose: mine, FileStat: pos}); err != nil {
+		&edit.Baseline{Prose: mine, FileStat: pos.FileStat}); err != nil {
 		t.Fatalf("a link written into the frontmatter stopped a save: %v", err)
 	}
 
@@ -718,5 +718,20 @@ func TestSaveRejectsInvalidFileName(t *testing.T) {
 				t.Errorf("%q was written", path)
 			}
 		})
+	}
+}
+
+func TestSaveReportsAnIndexThatDidNotFollow(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
+	writing := note.NewWrite(
+		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
+		func(context.Context, domain.Vault, []string) error { return errDiskGone }, testsupport.NewClock(), nil,
+	)
+
+	saved, err := writing.Save(t.Context(), c.vault, "Entropy.md", "# Entropy\n\nMine.\n", nil)
+
+	if err != nil || !saved.IndexOutdated || saved.Path != "Entropy.md" {
+		t.Errorf("saved %+v, %v, want the file stat of the note and the index reported as not following", saved, err)
 	}
 }

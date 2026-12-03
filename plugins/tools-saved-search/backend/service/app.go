@@ -32,6 +32,7 @@ type App struct {
 	open     func() (Hosts, error)
 	settings *settings.Store
 	clock    ports.Clock
+	timer    ports.Timer
 	parts    *parts
 }
 
@@ -45,7 +46,7 @@ type parts struct {
 // NewApp returns the backend that connects to the host the process was launched for when it is mounted;
 // the server mounts it before it serves a call or an event.
 func NewApp() *App {
-	return &App{open: openFromEnv, settings: settings.NewStore(), clock: clock.System{}, parts: nil}
+	return &App{open: openFromEnv, settings: settings.NewStore(), clock: clock.System{}, timer: clock.System{}, parts: nil}
 }
 
 // Mount registers the tools, the settings and the service of the tab on the server.
@@ -122,7 +123,7 @@ func (a *App) getParts() (*parts, error) {
 }
 
 func (a *App) newParts(hosts Hosts) *parts {
-	runner := refresh.New(refresh.Dependencies{Open: hosts.Open, Tasks: hosts.Tasks, Log: logging.Log{}}, a.settings.GetSettings, a.clock)
+	runner := refresh.New(refresh.Dependencies{Open: hosts.Open, Tasks: hosts.Tasks, Log: logging.Log{}, Timer: a.timer}, a.settings.GetSettings, a.clock)
 	notes := savedsearch.New(savedsearch.Dependencies{
 		Open:        func(id domain.VaultID) ports.Notes { return hosts.Open(id).Notes },
 		Runner:      runner,

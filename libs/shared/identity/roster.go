@@ -106,12 +106,15 @@ func (r *roster) verifyRevoke(entry Entry, i int) error {
 	if index < 0 {
 		return fmt.Errorf("%w: entry %d", ErrUnknownDevice, i)
 	}
+	if err := checkBoundaries(revoke.Boundaries, i); err != nil {
+		return err
+	}
 	return r.verifyKeys(revoke, slices.Delete(slices.Clone(r.active), index, index+1), i)
 }
 
 func (r *roster) verifyRotate(entry Entry, i int) error {
 	revoke := entry.Revoke
-	if revoke == nil || len(revoke.Device) != 0 {
+	if revoke == nil || len(revoke.Device) != 0 || len(revoke.Boundaries) != 0 {
 		return fmt.Errorf("%w: entry %d is not a rotation", ErrMalformed, i)
 	}
 	if !bytes.Equal(entry.Signer, r.root) {

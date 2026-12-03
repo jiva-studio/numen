@@ -43,5 +43,5 @@ type testWindow struct {
 func newTestWindow(tasks *run.Tasks, frame Frame, emit func(string)) *testWindow {
 	session := NewSession(frame)
 	pages := NewPageAccess(tasks, session)
-	return &testWindow{Session: session, PageAccess: pages, Events: &Events{Emit: emit}, writeReport: note.Writes{IsIndexOutdated: pages.Writes.IsIndexOutdated}}
+	return &testWindow{Session: session, PageAccess: pages, Events: &Events{Emit: emit}, writeReport: note.Writes{ReportIndex: pages.Writes.ReportIndex}}
 }

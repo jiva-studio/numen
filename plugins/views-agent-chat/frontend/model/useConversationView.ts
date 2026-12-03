@@ -1,11 +1,11 @@
 /**
- * The conversation another plugin mounts by the `conversation` capability: one conversation on the
+ * The conversation another plugin mounts by its conversation capability: one conversation on the
  * connections it passed, answered by the agent and the model the person chooses among them, with the tool context and the vault it passed, stopped when the view is
  * taken away.
  */
 import { onScopeDispose, ref } from 'vue'
 import type { Paint } from '@numen/ui'
-import type { ConversationContext } from '@numen/plugin-sdk'
+import type { ConversationContext } from '../types'
 import { useConversation } from '../thread'
 import { createAgentList, useAgentChoice } from './agents'
 import { WORDS } from '../words'

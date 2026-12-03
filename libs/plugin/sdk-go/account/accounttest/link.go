@@ -186,7 +186,7 @@ func (f *Fake) RevokeDeviceAt(deviceSignKey []byte, at time.Time) error {
 }
 
 func (f *Fake) revokeLocked(deviceSignKey []byte, now time.Time) error {
-	revoked, keys, err := f.record.Chain.RevokeDevice(f.record.Device, f.record.keys, deviceSignKey, rand.Reader, now)
+	revoked, keys, err := f.record.Chain.RevokeDevice(f.record.Device, f.record.keys, deviceSignKey, nil, rand.Reader, now)
 	if err != nil {
 		return err
 	}

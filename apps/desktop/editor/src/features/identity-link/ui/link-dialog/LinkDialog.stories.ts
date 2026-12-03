@@ -5,7 +5,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import type { LinkCalls } from '../../lib/types'
-import LinkDialog from './LinkDialog.vue'
+import { HostHarness } from '../../testing/DialogHarness'
 import { createCalls, createInfo, createRefusal, WindowFrame } from '../../testing/linkStory'
 
 interface Knobs {
@@ -16,15 +16,15 @@ interface Knobs {
 
 const meta: Meta<Knobs> = {
   title: 'Window/Identity/Link dialog',
-  component: LinkDialog,
+  component: HostHarness,
   parameters: { layout: 'fullscreen' },
   args: { calls: createCalls(createInfo()), stallMs: 15_000, onClose: fn() },
   render: (args) => ({
-    components: { LinkDialog, WindowFrame },
+    components: { HostHarness, WindowFrame },
     setup: () => ({ args }),
     template: `
       <WindowFrame>
-        <LinkDialog
+        <HostHarness
           :calls="args.calls"
           :stall-ms="args.stallMs"
           @close="args.onClose"

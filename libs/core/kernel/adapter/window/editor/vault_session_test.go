@@ -700,7 +700,7 @@ func TestRemoveFile_IndexFailureStillSucceeds(t *testing.T) {
 	})
 	waitForScan(t, f)
 	remove := noteusecase.NewRemove(newVaultWriters(), f.index.NoteQueries(), f.index.Sources(), f.index.Sources(), refuseToUpdate, nil)
-	removeFile := noteusecase.NewRemoveFile(&remove, editor.PagesOf(f.installation).Writes)
+	removeFile := noteusecase.NewRemoveFile(&remove)
 	mountFileEdit(t, f.mux, f.installation, numenv1connect.FileServiceRemoveFileProcedure, nil, &removeFile)
 
 	answer, err := f.client.RemoveFile(t.Context(), connect.NewRequest(&v1.RemoveFileRequest{

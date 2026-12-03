@@ -43,6 +43,7 @@ type LookPath func(program string) (string, error)
 type Dependencies struct {
 	Settings *settings.Settings
 	Launcher acp.Launcher
+	Timer    acp.Timer
 	Listings Listings
 	LookPath LookPath
 }
@@ -54,7 +55,7 @@ type Completion struct {
 
 // New creates a Completion, and refuses dependencies that are missing.
 func New(deps Dependencies) (*Completion, error) {
-	if deps.Settings == nil || deps.Launcher == nil || deps.Listings == nil {
+	if deps.Settings == nil || deps.Launcher == nil || deps.Timer == nil || deps.Listings == nil {
 		return nil, errors.New("completion: every dependency is required")
 	}
 	return &Completion{deps: deps}, nil
@@ -93,7 +94,7 @@ func (c *Completion) Complete(
 }
 
 func (c *Completion) answer(ctx context.Context, agent agents.Agent, call connection.Call, texts []string) (text string, err error) {
-	session, err := acp.Open(ctx, c.deps.Launcher, acp.Start{Command: agent.Command, Servers: nil})
+	session, err := acp.Open(ctx, c.deps.Launcher, c.deps.Timer, acp.Start{Command: agent.Command, Servers: nil})
 	if err != nil {
 		return "", err
 	}

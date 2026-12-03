@@ -107,3 +107,23 @@ func TestWriteFileAcceptsTheStatOfAReadTextFile(t *testing.T) {
 		t.Errorf("indexed paths %v, want [lists/todo.txt]", indexed)
 	}
 }
+
+func TestWriteFileReportsAnIndexThatDidNotFollow(t *testing.T) {
+	v := vaulttest.NewVault(t, map[string]string{"lists/todo.txt": "Milk\n"})
+	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
+	broken := errors.New("the index is closed")
+	read, err := file.NewReadText(vaultreader.Readers{}, writers).Execute(t.Context(), v, "lists/todo.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	written, err := file.NewWriteFile(writers, func(context.Context, domain.Vault, []string) error { return broken }).
+		Execute(t.Context(), v, "lists/todo.txt", []byte("Milk\nBread\n"), read.Stat)
+
+	if !errors.Is(err, edit.ErrIndexOutdated) || !errors.Is(err, broken) || !written.IndexOutdated {
+		t.Errorf("got %+v and %v, want the stat, the flag and an error that wraps ErrIndexOutdated", written, err)
+	}
+	if written.Hash != domain.HashContent([]byte("Milk\nBread\n")) {
+		t.Errorf("the write answered %+v, want the hash of the bytes written", written)
+	}
+}

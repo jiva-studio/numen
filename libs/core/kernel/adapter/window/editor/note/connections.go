@@ -67,7 +67,9 @@ func (h *Connections) SaveConnection(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	failure, err := getFailure(h.saveConnection.Execute(ctx, showing, saving))
+	isOutdated, err := h.saveConnection.Execute(ctx, showing, saving)
+	h.reportIndex(isOutdated, err)
+	failure, err := getFailure(err)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +86,9 @@ func (h *Connections) DeleteConnectionSide(
 	if err != nil {
 		return nil, err
 	}
-	failure, err := getFailure(h.deleteConnectionSide.Execute(ctx, showing, r.Msg.GetPath(), r.Msg.GetTo(), r.Msg.GetType()))
+	isOutdated, err := h.deleteConnectionSide.Execute(ctx, showing, r.Msg.GetPath(), r.Msg.GetTo(), r.Msg.GetType())
+	h.reportIndex(isOutdated, err)
+	failure, err := getFailure(err)
 	if err != nil {
 		return nil, err
 	}
@@ -102,8 +106,9 @@ func (h *Connections) DeleteConnection(
 	if err != nil {
 		return nil, err
 	}
-	failure, err := getFailure(
-		h.deleteConnection.Execute(ctx, showing, r.Msg.GetFirst(), r.Msg.GetSecond(), r.Msg.GetType()))
+	isOutdated, err := h.deleteConnection.Execute(ctx, showing, r.Msg.GetFirst(), r.Msg.GetSecond(), r.Msg.GetType())
+	h.reportIndex(isOutdated, err)
+	failure, err := getFailure(err)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +130,9 @@ func (h *Connections) CreateConnectionSide(
 	if err != nil || side == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.Join(errNoSide, err))
 	}
-	failure, err := getFailure(h.join.Execute(ctx, showing, r.Msg.GetFrom(), r.Msg.GetTo(), *side))
+	isOutdated, err := h.join.Execute(ctx, showing, r.Msg.GetFrom(), r.Msg.GetTo(), *side)
+	h.reportIndex(isOutdated, err)
+	failure, err := getFailure(err)
 	if err != nil {
 		return nil, err
 	}
@@ -155,12 +162,12 @@ func (h *Links) CreateRelatedNote(
 	made, err := h.createRelated.Execute(ctx, showing, domain.NewRelatedNote{
 		From: r.Msg.GetFrom(), Role: role, Title: r.Msg.GetTitle(), Type: r.Msg.GetType(), Marker: marker,
 	})
-	indexOutdated := h.isIndexOutdated(err)
+	h.reportIndex(made.IndexOutdated, err)
 	switch {
 	case errors.Is(err, windowdomain.ErrClosing):
 		return nil, connect.NewError(connect.CodeUnavailable, errClosing)
 	case made.Path != "":
-		return connect.NewResponse(&v1.CreateRelatedNoteResponse{Path: made.Path, IsIndexOutdated: indexOutdated}), nil
+		return connect.NewResponse(&v1.CreateRelatedNoteResponse{Path: made.Path, IsIndexOutdated: made.IndexOutdated}), nil
 	case errors.Is(err, domain.ErrNoFreeName):
 		return connect.NewResponse(&v1.CreateRelatedNoteResponse{IsNameExhausted: true}), nil
 	case errors.Is(err, domain.ErrNotCreatable):

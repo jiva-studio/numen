@@ -181,7 +181,7 @@ func Mount(s *server.Server) error {
 	}
 	log := logadapter.Slog{}
 	tasks := index.NewPersistent(vault, vault, vault, todos.ParseNote, index.Persistence{
-		Snapshots: snapshot.New(""), Feed: vault, After: index.StartSystemTimer, Cursors: snapshot.NewCursorStore, Log: log,
+		Snapshots: snapshot.New(""), Feed: vault, After: clock.System{}.StartTimer, Cursors: snapshot.NewCursorStore, Log: log,
 	})
 	lock := ports.NewWriteLock()
 	done := complete.New(vault, vault, tasks, lock)

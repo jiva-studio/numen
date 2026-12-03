@@ -1,46 +1,51 @@
 <script setup lang="ts">
 /**
- * One note on the phone, as plain text until the note editor view is mounted here.
+ * One note on the phone, as plain text until the note editor view is mounted here. It draws the prose it is
+ * given, takes the focus once the note is read, and says what the person did.
  */
-import { onMounted, useTemplateRef } from 'vue'
-import type { Core } from '@/entities/core'
-import { useNoteSheet } from '../../model/useNoteSheet'
+import { useTemplateRef, watch } from 'vue'
 import NoteBar from '../NoteBar/NoteBar.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ core: Core; path: string }>()
+const props = defineProps<{ path: string; prose: string; isReading: boolean }>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
+  (event: 'change', prose: string): void
+  (event: 'keep'): void
   (event: 'close'): void
-  (event: 'error', message: string): void
 }>()
 
 /* --------------------------------- State ---------------------------------- */
 const editor = useTemplateRef<HTMLTextAreaElement>('editor')
-const { prose, isReading, open, save } = useNoteSheet({
-  core: props.core,
-  path: props.path,
-  focusEditor: () => editor.value?.focus(),
-  emitError: (message) => emit('error', message),
-  emitClose: () => emit('close'),
-})
 
 /* --------------------------------- Hooks ---------------------------------- */
-onMounted(open)
+watch(
+  () => props.isReading,
+  (isReading) => {
+    if (!isReading) editor.value?.focus()
+  },
+  { flush: 'post' },
+)
+
+/* -------------------------------- Handlers -------------------------------- */
+function onInput(event: Event): void {
+  if (event.target instanceof HTMLTextAreaElement) emit('change', event.target.value)
+}
 </script>
 
 <template>
   <div class="note">
-    <NoteBar :path="path" :is-reading="isReading" @close="emit('close')" @keep="save" />
+    <NoteBar :path="path" :is-reading="isReading" @close="emit('close')" @keep="emit('keep')" />
     <div class="note__prose">
       <textarea
         ref="editor"
-        v-model="prose"
+        :value="prose"
         class="note__text"
         aria-label="Note"
         :readonly="isReading"
         data-testid="editor"
+        @input="onInput"
       />
     </div>
   </div>
