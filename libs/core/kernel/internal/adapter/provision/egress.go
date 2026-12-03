@@ -47,6 +47,7 @@ func isPrivateAddress(ip netip.Addr) bool {
 }
 
 func refuseLiteralHost(host string) error {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
 		return fmt.Errorf("%w: %s", ErrPrivateAddress, host)
 	}

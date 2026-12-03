@@ -176,6 +176,39 @@ func TestAProxyOnLoopbackIsReachedButALiteralPrivateTargetIsRefused(t *testing.T
 	}
 }
 
+func TestRefuseLiteralHost(t *testing.T) {
+	tests := []struct {
+		target  string
+		refused bool
+	}{
+		{"https://localhost/", true},
+		{"https://LOCALHOST/", true},
+		{"https://localhost./", true},
+		{"https://LocalHost./", true},
+		{"https://foo.localhost/", true},
+		{"https://foo.LOCALHOST./", true},
+		{"https://127.0.0.1/", true},
+		{"https://[::1]/", true},
+		{"https://[fe80::1%25eth0]/", true},
+		{"https://[::ffff:10.0.0.5]/", true},
+		{"https://10.0.0.5/", true},
+		{"https://example.test/", false},
+		{"https://notlocalhost/", false},
+		{"https://localhost.example.test/", false},
+		{"https://[2001:4860:4860::8888]/", false},
+	}
+	for _, test := range tests {
+		u, err := url.Parse(test.target)
+		if err != nil {
+			t.Fatalf("%s: %v", test.target, err)
+		}
+		err = refuseLiteralHost(u.Hostname())
+		if test.refused != errors.Is(err, ErrPrivateAddress) {
+			t.Errorf("%s: error = %v, refused want %v", test.target, err, test.refused)
+		}
+	}
+}
+
 func TestADirectConnectionToALoopbackServerIsStillRefused(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	defer server.Close()
