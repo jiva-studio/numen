@@ -81,7 +81,7 @@ describe('useIndexQuestion', () => {
   })
 
   it('asks nothing for no rows', async () => {
-    const { submit, onChange, question } = create({ value: [] })
+    const { submit, onChange, question } = create({ value: [], drafts: 0 })
     submit([])
     await flush()
     expect(onChange).toHaveBeenCalledWith([])
