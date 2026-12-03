@@ -245,15 +245,15 @@ func (u *ReadShares) readCachedPosition(ctx context.Context, cache *ownedCache, 
 }
 
 func (u *ReadShares) writeCachedPosition(ctx context.Context, cache *ownedCache, id []byte, position domainshare.OwnerPosition) error {
-	var key [keySize]byte
-	if _, err := io.ReadFull(u.deps.Random, key[:]); err != nil {
+	var stateKey [keySize]byte
+	if _, err := io.ReadFull(u.deps.Random, stateKey[:]); err != nil {
 		return fmt.Errorf("read the key of the state of the share: %w", err)
 	}
-	sealedKey, err := u.deps.Crypto.SealData(ctx, domainshare.GetOwnerStateContext(id), key[:])
+	sealedKey, err := u.deps.Crypto.SealData(ctx, domainshare.GetOwnerStateContext(id), stateKey[:])
 	if err != nil {
 		return fmt.Errorf("seal the key of the state of the share: %w", err)
 	}
-	sealed, err := domainshare.SealOwnerPosition(u.deps.Random, key, id, position)
+	sealed, err := domainshare.SealOwnerPosition(u.deps.Random, stateKey, id, position)
 	if err != nil {
 		return fmt.Errorf("seal the state of the share: %w", err)
 	}
