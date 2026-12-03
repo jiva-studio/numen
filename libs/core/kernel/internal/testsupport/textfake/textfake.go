@@ -57,7 +57,7 @@ func (r repo) GetVersionsUnder(_ context.Context, path string) ([]domain.TextVer
 	defer r.store.mu.Unlock()
 	var out []domain.TextVersion
 	for _, one := range r.store.versions {
-		if one.Path == path || strings.HasPrefix(one.Path, path+"/") {
+		if path == "" || one.Path == path || strings.HasPrefix(one.Path, path+"/") {
 			out = append(out, one)
 		}
 	}

@@ -62,6 +62,8 @@ func (w trashWriters) OpenFileMover(domain.Vault) (vaultport.FileMover, error) {
 	return w.writer, w.openErr
 }
 
+func (trashWriters) LockMove(context.Context, domain.Vault) (func(), error) { return func() {}, nil }
+
 // trashScene is one removal with every vault call faked.
 type trashScene struct {
 	sources   trashSources
