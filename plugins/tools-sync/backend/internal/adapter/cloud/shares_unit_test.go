@@ -93,7 +93,6 @@ func TestShares_AppendLogEntry(t *testing.T) {
 
 	entry := &share.LogEntry{
 		ShareRootID:   bytes.Repeat([]byte{0x01}, 16),
-		VaultID:       bytes.Repeat([]byte{0x02}, 16),
 		PrevHash:      bytes.Repeat([]byte{0x03}, 32),
 		SubjectKey:    bytes.Repeat([]byte{0x04}, 32),
 		AuthorKey:     bytes.Repeat([]byte{0x05}, 32),
@@ -131,6 +130,13 @@ func TestShares_AppendLogEntry(t *testing.T) {
 	committed, err = shares.AppendLogEntry(t.Context(), entry, seals)
 	if committed || !errors.Is(err, share.ErrReaderNotAdded) {
 		t.Errorf("AppendLogEntry(ErrReaderRefused) = %v, %v, want false, ErrReaderNotAdded", committed, err)
+	}
+
+	client.appendedEntry = nil
+	entry.Kind, entry.PrevKeySeal, entry.KeyCommitment = share.LogAddReader, nil, nil
+	committed, err = shares.AppendLogEntry(t.Context(), entry, append(seals, seals[0]))
+	if committed || !errors.Is(err, syncprotocol.ErrInvalidShareLogEntry) || client.appendedEntry != nil {
+		t.Errorf("AppendLogEntry(an add with two seals) = %v, %v, want false, ErrInvalidShareLogEntry and no call", committed, err)
 	}
 }
 

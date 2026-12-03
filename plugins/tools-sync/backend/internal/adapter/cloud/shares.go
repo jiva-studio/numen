@@ -34,13 +34,18 @@ func NewShares(client shareClient, blobs shareBlobReader) *Shares {
 	return &Shares{client: client, blobs: blobs}
 }
 
-// AppendLogEntry appends the entry with the seals of the key of its epoch beside it.
+// AppendLogEntry appends the entry with the seals of the key of its epoch beside it. An entry or seals the protocol
+// does not allow are refused before the call.
 func (s *Shares) AppendLogEntry(ctx context.Context, entry *share.LogEntry, seals []*share.MemberSeal) (bool, error) {
 	wire := make([]*syncv1.ShareSeal, 0, len(seals))
 	for _, seal := range seals {
 		wire = append(wire, &syncv1.ShareSeal{ReaderRootSignKey: seal.ReaderKey, Sealed: seal.Sealed})
 	}
-	result, err := s.client.AppendShareLogEntry(ctx, convertWireLogEntry(entry), wire)
+	request := &syncv1.AppendShareLogEntryRequest{Entry: convertWireLogEntry(entry), Seals: wire}
+	if err := syncprotocol.CheckShareLogAppend(request); err != nil {
+		return false, err
+	}
+	result, err := s.client.AppendShareLogEntry(ctx, request.GetEntry(), request.GetSeals())
 	return result.GetCommitted(), classifyShareError(err)
 }
 
