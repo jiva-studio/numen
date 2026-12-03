@@ -24,7 +24,7 @@ func (u *ResolveLinks) Execute(
 	return u.links.ResolveLinks(ctx, vaultID, from, targets)
 }
 
-// ResolvedAddress is an address as written and where it lands.
+// ResolvedAddress is an address as written with the link it resolves to.
 type ResolvedAddress struct {
 	Address string
 	Link    domain.ResolvedLink

@@ -25,7 +25,7 @@ func NewBranchScope(kernelRoot, pluginsPrefix, repo string) BranchScope {
 	return BranchScope{kernelRoot: kernelRoot, pluginsPrefix: pluginsPrefix, repo: repo}
 }
 
-func (s BranchScope) ContainsPackage(path string) bool {
+func (s BranchScope) HasPackage(path string) bool {
 	if IsInLayer(path, s.kernelRoot, "adapter/window") || IsInLayer(path, s.kernelRoot, "internal/adapterlib/wire") {
 		return true
 	}
@@ -46,7 +46,7 @@ func (s BranchScope) ContainsPackage(path string) bool {
 // The count is the functions read.
 func ListBranchesOverData(pkgs []*packages.Package, scope BranchScope) (found []Finding, functions int) {
 	for _, pkg := range pkgs {
-		if !scope.ContainsPackage(pkg.PkgPath) {
+		if !scope.HasPackage(pkg.PkgPath) {
 			continue
 		}
 		for _, function := range listBodies(pkg) {
@@ -64,7 +64,7 @@ func ListBranchesOverData(pkgs []*packages.Package, scope BranchScope) (found []
 // methods read.
 func ListSequencedCollaborators(pkgs []*packages.Package, scope BranchScope) (found []Finding, functions int) {
 	for _, pkg := range pkgs {
-		if !scope.ContainsPackage(pkg.PkgPath) {
+		if !scope.HasPackage(pkg.PkgPath) {
 			continue
 		}
 		for _, function := range listBodies(pkg) {

@@ -33,7 +33,7 @@ func TestBranchScope_ReadsTheDrivingPaths(t *testing.T) {
 		"fixture/plugins/sample/frontend/service":            false,
 		"other/adapter/window/editor":                        false,
 	} {
-		if got := scope.ContainsPackage(path); got != want {
+		if got := scope.HasPackage(path); got != want {
 			t.Errorf("%s: in the scope is %v, want %v", path, got, want)
 		}
 	}
@@ -305,7 +305,7 @@ func narrow(spans []vault.Span) []int32 {
 	return out
 }
 
-func (h *Handler) Names(vaults []vault.Vault) []string {
+func (h *Handler) ListNames(vaults []vault.Vault) []string {
 	var out []string
 	for _, v := range vaults {
 		out = append(out, h.arrange.Label(v))
