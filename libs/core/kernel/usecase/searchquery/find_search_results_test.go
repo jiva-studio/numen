@@ -150,11 +150,11 @@ func TestAKindAloneReturnsOneWholeFilePerDocumentByPath(t *testing.T) {
 	}
 }
 
-func TestAMeaningWithoutAModelReturnsErrNoModelAndReadsNothing(t *testing.T) {
+func TestAMeaningWithoutASourceReturnsErrNoMeaningSourceAndReadsNothing(t *testing.T) {
 	find := searchquerytest.New(searchquerytest.Deps{Parser: celquery.NewParser(searchquerydomain.DefaultLimits()), Clock: newClock()})
 	_, err := find.Execute(t.Context(), newWorld(t, nil).v, searchquerydomain.Request{Text: `meaning("a")`})
-	if !errors.Is(err, searchquerydomain.ErrNoModel) {
-		t.Errorf("returned %v, want ErrNoModel", err)
+	if !errors.Is(err, searchquerydomain.ErrNoMeaningSource) {
+		t.Errorf("returned %v, want ErrNoMeaningSource", err)
 	}
 }
 

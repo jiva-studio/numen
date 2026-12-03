@@ -174,7 +174,7 @@ func TestAHostWithoutSearchesAnswersNoModel(t *testing.T) {
 	fakeCallers := newSearchCallers(&recordingSearch{})
 	client := newSearchClient(t, fakeCallers, "token-a")
 	got, err := client.StartSearch(t.Context(), connect.NewRequest(&v1.StartSearchRequest{Query: `words("tide")`}))
-	if err != nil || got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_MODEL {
-		t.Fatalf("start %v (%v), want NO_MODEL", got.Msg, err)
+	if err != nil || got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
+		t.Fatalf("start %v (%v), want NO_SEARCH_SOURCE", got.Msg, err)
 	}
 }

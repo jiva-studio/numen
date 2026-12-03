@@ -260,7 +260,7 @@ type TextVersions interface {
 
 // SearchIndex is the search index of the vaults, as the plugins that call the host read it. Each
 // call works the vault it is given. A call that names a recipe other than the one of the model in use
-// returns plugin.ErrRecipeMismatch, and one on an installation with no model returns plugin.ErrNoModel.
+// returns plugin.ErrRecipeMismatch, and one on an installation with no model returns plugin.ErrNoSearchSource.
 type SearchIndex interface {
 	// GetEmbeddingState is the model in use and how far the vault is embedded under it.
 	GetEmbeddingState(ctx context.Context, v domain.Vault) (plugin.EmbeddingState, error)
