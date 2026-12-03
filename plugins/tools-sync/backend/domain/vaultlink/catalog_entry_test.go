@@ -163,3 +163,55 @@ func TestCheckCatalog_RefusesTheEntriesOfARevokedDeviceWithoutACatalogBoundary(t
 		})
 	}
 }
+
+func TestCheckCatalog_RefusesACatalogThatEndsBeforeTheBoundaryOfARevokedDevice(t *testing.T) {
+	t.Parallel()
+	for name, serve := range map[string]func(a *account) []*vaultlink.CatalogEntry{
+		"another first entry the revoked phone signed": func(a *account) []*vaultlink.CatalogEntry {
+			return []*vaultlink.CatalogEntry{a.newEntry(nil, a.phone, "Forged")}
+		},
+		"the first entry of the catalog": func(a *account) []*vaultlink.CatalogEntry { return a.entries[:1] },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAccount(t)
+			a.append(a.phone, "Notes")
+			a.append(a.phone, "Journal")
+			head := a.append(a.phone, "Diary")
+			authors := a.revokePhone(t, []identity.LogPosition{getPosition(syncprotocol.GetCatalogLogID(), head)})
+
+			err := vaultlink.CheckCatalog(serve(a), authors, cloud.CatalogFormat{}, syncprotocol.GetCatalogLogID())
+
+			if !errors.Is(err, vaultlink.ErrInvalidCatalog) {
+				t.Errorf("error = %v, want ErrInvalidCatalog for entries of the revoked phone in a catalog short of its boundary", err)
+			}
+		})
+	}
+}
+
+func TestCheckCatalog_AcceptsAnEntryOfARevokedDeviceInACatalogThatReachesTheBoundary(t *testing.T) {
+	t.Parallel()
+	a := newAccount(t)
+	a.append(a.phone, "Notes")
+	head := a.append(a.laptop, "Journal")
+	authors := a.revokePhone(t, []identity.LogPosition{getPosition(syncprotocol.GetCatalogLogID(), head)})
+
+	if err := vaultlink.CheckCatalog(a.entries, authors, cloud.CatalogFormat{}, syncprotocol.GetCatalogLogID()); err != nil {
+		t.Errorf("error = %v, want the entry of the phone below the boundary the laptop wrote accepted", err)
+	}
+}
+
+func TestCheckCatalog_RefusesAnotherEntryOfAnActiveDeviceAtTheBoundaryOfARevokedDevice(t *testing.T) {
+	t.Parallel()
+	a := newAccount(t)
+	first := a.append(a.phone, "Notes")
+	head := a.append(a.laptop, "Journal")
+	authors := a.revokePhone(t, []identity.LogPosition{getPosition(syncprotocol.GetCatalogLogID(), head)})
+	forked := []*vaultlink.CatalogEntry{first, a.newEntry(first, a.laptop, "Diary")}
+
+	err := vaultlink.CheckCatalog(forked, authors, cloud.CatalogFormat{}, syncprotocol.GetCatalogLogID())
+
+	if !errors.Is(err, vaultlink.ErrInvalidCatalog) {
+		t.Errorf("error = %v, want ErrInvalidCatalog for a catalog whose entry at the boundary version is not the recorded one", err)
+	}
+}

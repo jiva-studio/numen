@@ -29,6 +29,11 @@ type revokeWorld struct {
 
 func newRevokeWorld(t *testing.T) *revokeWorld {
 	t.Helper()
+	return newRevokeWorldAt(t, 0)
+}
+
+func newRevokeWorldAt(t *testing.T, boundaryAhead uint64) *revokeWorld {
+	t.Helper()
 	clock := synctest.NewClock(synctest.GetStart())
 	server := synctest.NewServer(t, clock)
 	words := synctest.NewWords(t)
@@ -43,7 +48,7 @@ func newRevokeWorld(t *testing.T) *revokeWorld {
 	if err != nil || len(roots) != 1 {
 		t.Fatalf("shares = %+v, error = %v, want the share of the first computer", roots, err)
 	}
-	head := identity.LogPosition{Log: syncprotocol.GetShareLogID(roots[0].ID), Version: roots[0].Version, Hash: roots[0].HeadID}
+	head := identity.LogPosition{Log: syncprotocol.GetShareLogID(roots[0].ID), Version: roots[0].Version + boundaryAhead, Hash: roots[0].HeadID}
 	boundarytest.RevokeWithBoundaries(t, words, first, []identity.LogPosition{boundarytest.GetCatalogBoundary(t, second), head}, second)
 	return &revokeWorld{server: server, clock: clock, first: first, second: second}
 }
@@ -92,6 +97,16 @@ func TestGetShare_ReadsAShareWhoseHeadAComputerRevokedAtItsBoundaryWrote(t *test
 
 	if err != nil || state.State != "active" {
 		t.Errorf("share = %+v, error = %v, want the active share of the revoked computer", state, err)
+	}
+}
+
+func TestGetShare_RefusesAHeadOfTheRevokedComputerBelowItsBoundary(t *testing.T) {
+	w := newRevokeWorldAt(t, 1)
+
+	_, err := w.second.GetShare(t.Context(), copied, folder)
+
+	if err == nil {
+		t.Error("the share whose head the revoked computer wrote below its boundary is read, want it refused")
 	}
 }
 

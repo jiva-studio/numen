@@ -173,12 +173,19 @@ func (u *ReadShares) readRoot(ctx context.Context, summary domainshare.Summary, 
 }
 
 func (u *ReadShares) checkHead(entry *domainshare.LogEntry, id []byte, authors trust.Authors) error {
+	log := trust.GetShareLogID(id)
 	if u.deps.ShareFormat.CheckEntry(entry) != nil || !bytes.Equal(entry.ShareRootID, id) || len(entry.Signature) != 64 ||
-		!authors.IsTrustedAt(entry.AuthorKey, trust.GetShareLogID(id), entry.Version, u.deps.ShareFormat.GetEntryID(entry)) ||
+		!authors.IsTrustedAt(entry.AuthorKey, log, entry.Version, u.deps.ShareFormat.GetEntryID(entry)) ||
+		!u.isHeadPinned(entry, log, authors) ||
 		!u.deps.ShareFormat.VerifySignature(entry.AuthorKey, entry.Signature, u.deps.ShareFormat.GetEntryMessage(entry)) {
 		return errBadHead
 	}
 	return nil
+}
+
+func (u *ReadShares) isHeadPinned(entry *domainshare.LogEntry, log []byte, authors trust.Authors) bool {
+	pins := authors.NewBoundaryPins(log)
+	return pins.Pin(entry.AuthorKey, entry.Version, u.deps.ShareFormat.GetEntryID(entry)) == nil && pins.CheckReached(entry.Version) == nil
 }
 
 func (b base) getRoot(ctx context.Context, at ref) (domainshare.Root, error) {
