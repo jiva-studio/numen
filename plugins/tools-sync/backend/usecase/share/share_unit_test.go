@@ -197,11 +197,11 @@ type stubShareOwner struct {
 	appendedSeals [][]*domainshare.MemberSeal
 	readerChains  map[string][]byte
 	chainsErr     error
-	askedRoots    [][]byte
+	chainRoots    [][]byte
 }
 
 func (s *stubShareOwner) GetReaderChains(_ context.Context, _ []byte, roots [][]byte) (map[string][]byte, error) {
-	s.askedRoots = append(s.askedRoots, roots...)
+	s.chainRoots = append(s.chainRoots, roots...)
 	if s.chainsErr != nil {
 		return nil, s.chainsErr
 	}

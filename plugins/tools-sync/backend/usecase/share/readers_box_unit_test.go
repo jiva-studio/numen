@@ -164,9 +164,9 @@ func TestRemoveReader_ReadsTheChainsOfTheRemainingReadersOnly(t *testing.T) {
 
 	l.removeAs(t, "Bo")
 
-	asked := env.shares.askedRoots
-	if len(asked) != 1 || !bytes.Equal(asked[0], anna.root) {
-		t.Errorf("the chains of %x were read, want only Anna %x, not Bo %x nor the removed Cy %x", asked, anna.root, bo.root, cy.root)
+	roots := env.shares.chainRoots
+	if len(roots) != 1 || !bytes.Equal(roots[0], anna.root) {
+		t.Errorf("the chains of %x were read, want only Anna %x, not Bo %x nor the removed Cy %x", roots, anna.root, bo.root, cy.root)
 	}
 }
 
