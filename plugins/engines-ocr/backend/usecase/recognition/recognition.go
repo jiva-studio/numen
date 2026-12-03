@@ -93,7 +93,7 @@ func New(h Host, open func(ctx context.Context) (ports.Recognizer, error)) (*Rec
 }
 
 // Request is one file to recognize. Vault is the vault that contains it, and is
-// empty for the vault the host currently shows. A request nobody started ends without reading a file
+// empty for the vault the host currently shows. A background request ends without reading a file
 // whose last recognition of the same bytes failed; a user-started one reads it again.
 type Request struct {
 	Vault         domain.VaultID

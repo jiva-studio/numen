@@ -193,8 +193,6 @@ func newScene(t *testing.T) *scene {
 	return s
 }
 
-// restart replaces the plugin over the vault with a new one, as a new start of the app does; the
-// vault, its store and its texts stay.
 func (s *scene) restart(t *testing.T) {
 	t.Helper()
 	run, err := recognition.New(
@@ -391,7 +389,6 @@ func (s *scene) readRecord(t *testing.T, path string) *progress.Record {
 	return rec
 }
 
-// failInBackground fails an automatic recognition of books/scan.pdf and starts the plugin again.
 func (s *scene) failInBackground(t *testing.T) {
 	t.Helper()
 	s.recognizer.err = errors.New("the model ran out of memory")
