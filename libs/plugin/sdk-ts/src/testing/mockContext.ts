@@ -56,9 +56,9 @@ import {
 
 // MockMountedView records one mountView call of a plugin under test, and whether its view was disposed.
 export interface MockMountedView {
-  readonly capability: ViewCapability
+  readonly capability: string
   readonly element: HTMLElement
-  readonly context: ViewContexts[ViewCapability]
+  readonly context: object
   isDisposed: boolean
   focusCount: number
 }
