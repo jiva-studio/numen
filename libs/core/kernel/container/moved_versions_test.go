@@ -1,0 +1,168 @@
+package container
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+)
+
+const entropyTalk = "Talks/Entropy.md"
+
+// movedVersionsScene is a vault with one note whose transcript is recorded, and a refresh of the
+// note's path that runs while the app moves the note, after the file moved and before its text versions did.
+type movedVersionsScene struct {
+	wiring  vaultParts
+	db      *vaultIndex
+	v       domain.Vault
+	files   textport.TextFiles
+	version domain.TextVersion
+	refresh indexing.Refresh
+	done    chan struct{}
+}
+
+func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
+	t.Helper()
+	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
+	wiring := cfg.buildVaultWiring()
+	db, err := openIndex(wiring, t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	testsupport.CloseAfter(t, db)
+	v := vaulttest.NewVault(t, map[string]string{entropyTalk: "---\ntitle: Entropy\n---\n\n# Talk on entropy\n"})
+	files, err := derivedfile.TextStores{Options: wiring.Options}.Open(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &movedVersionsScene{wiring: wiring, db: db, v: v, files: files, done: make(chan struct{})}
+	s.version = domain.TextVersion{
+		Path: entropyTalk, PluginID: "md.example.transcriber", Key: "transcript", Kind: "transcript", File: "transcript.jsonl",
+		InputHash: "input", TextHash: "text", CreateTime: time.Date(2026, 4, 2, 10, 0, 0, 0, time.UTC),
+	}
+	if _, err := files.WriteTextFile(t.Context(), s.version.PluginID, s.version.File, []domain.TextSegment{{Text: "Heat flows downhill."}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.TextVersions().SaveVersion(t.Context(), v.ID, s.version); err != nil {
+		t.Fatal(err)
+	}
+	s.refresh = indexing.NewRefreshFrom(indexing.RefreshDeps{
+		Readers: wiring.Readers, Vaults: db.Vaults(), Notes: db.Notes(), Queries: db.Sources(), Sources: db.Sources(),
+		Versions: newOrphanVersions(db, wiring.Options), Now: wiring.Clock, Ledger: db.Ledger,
+	})
+	if _, err := s.refresh.Execute(t.Context(), v, []string{entropyTalk}); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// refreshDuringMove starts the refresh of the old path and returns once it has finished or is held back.
+func (s *movedVersionsScene) refreshDuringMove(t *testing.T, from string) {
+	go func() {
+		defer close(s.done)
+		if _, err := s.refresh.Execute(context.WithoutCancel(t.Context()), s.v, []string{from}); err != nil {
+			t.Errorf("the refresh of %s failed: %v", from, err)
+		}
+	}()
+	<-s.done
+}
+
+func (s *movedVersionsScene) requireVersionAt(t *testing.T, path string) {
+	t.Helper()
+	<-s.done
+	found, err := s.db.TextVersions().GetVersions(t.Context(), s.v.ID, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 1 || found[0].GetID() != s.version.GetID() {
+		t.Errorf("%s has the text versions %+v, want the transcript of %s", path, found, entropyTalk)
+	}
+	if _, err := s.files.ReadTextFile(t.Context(), s.version.PluginID, s.version.File); errors.Is(err, textdomain.ErrNoText) {
+		t.Errorf("the folder of %s lost the transcript of %s", s.version.PluginID, entropyTalk)
+	}
+}
+
+// versionsMovedDuringRefresh files the text versions of a moved path once the refresh of that path has run.
+type versionsMovedDuringRefresh struct {
+	note.VersionMover
+	scene *movedVersionsScene
+	t     *testing.T
+}
+
+func (m versionsMovedDuringRefresh) MoveVersions(ctx context.Context, vaultID domain.VaultID, from, to string) error {
+	m.scene.refreshDuringMove(m.t, from)
+	return m.VersionMover.MoveVersions(ctx, vaultID, from, to)
+}
+
+// sourcesMovedDuringRefresh files the sources and the text versions of a moved path once the refresh of
+// that path has run.
+type sourcesMovedDuringRefresh struct {
+	sourceport.SourceRepository
+	scene *movedVersionsScene
+	t     *testing.T
+}
+
+func (m sourcesMovedDuringRefresh) MoveSources(ctx context.Context, vaultID domain.VaultID, from, to string) error {
+	m.scene.refreshDuringMove(m.t, from)
+	return m.SourceRepository.MoveSources(ctx, vaultID, from, to)
+}
+
+// A note put in the trash keeps its transcript in the trash when the watcher's refresh of its old path
+// runs between the move of the file and the move of its text versions.
+func TestTrashingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
+	s := newMovedVersionsScene(t)
+	filer := versionsMovedDuringRefresh{VersionMover: s.db.Sources(), scene: s, t: t}
+	remove := note.NewRemove(s.wiring.Writers, s.db.NoteQueries(), s.db.Sources(), filer, nil, nil)
+
+	res, err := remove.Execute(t.Context(), s.v, entropyTalk)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	s.requireVersionAt(t, res.Trashed)
+}
+
+// A note moved to another folder under another name keeps its transcript when the watcher's refresh of
+// its old path runs between the move of the file and the move of its text versions.
+func TestMovingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
+	s := newMovedVersionsScene(t)
+	const to = "Lectures/Heat.md"
+	move := note.NewMove(note.MoveDeps{
+		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.db.NoteQueries(), Names: s.db.NoteQueries(),
+		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Sources(), scene: s, t: t}, Now: s.wiring.Clock,
+	})
+
+	if _, _, err := note.NewMoveFile(move, s.db.Sources(), nil, nil).Execute(t.Context(), s.v, entropyTalk, to); err != nil {
+		t.Fatal(err)
+	}
+
+	s.requireVersionAt(t, to)
+}
+
+// A note renamed in its folder keeps its transcript when the watcher's refresh of its old path runs
+// between the move of the file and the move of its text versions.
+func TestRenamingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
+	s := newMovedVersionsScene(t)
+	const to = "Talks/Heat.md"
+	move := note.NewMove(note.MoveDeps{
+		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.db.NoteQueries(), Names: s.db.NoteQueries(),
+		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Sources(), scene: s, t: t}, Now: s.wiring.Clock,
+	})
+
+	if _, err := move.Execute(t.Context(), s.v, entropyTalk, to); err != nil {
+		t.Fatal(err)
+	}
+
+	s.requireVersionAt(t, to)
+}
