@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { NoteSheet } from '@/pages/note-sheet'
+import { NoteHarness } from '@/pages/note-sheet/testing/NoteHarness'
 import { startCore } from '@/entities/core'
 import type { Core } from '@/entities/core'
 
@@ -47,7 +47,7 @@ describe('a picture written into a note', () => {
       }),
     } as unknown as Core
 
-    const sheet = mount(NoteSheet, { props: { core, path: 'Synced.md' }, attachTo: document.body })
+    const sheet = mount(NoteHarness, { props: { core, path: 'Synced.md' }, attachTo: document.body })
     await flushPromises()
     expect(sheet.get('textarea').element.value).toContain('https://evil.example/pixel.png')
     expect(document.querySelectorAll('img[src]')).toHaveLength(0)

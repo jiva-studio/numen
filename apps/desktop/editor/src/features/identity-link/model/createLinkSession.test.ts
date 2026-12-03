@@ -1,7 +1,5 @@
 /** The session of a link reads the link the core holds and passes the answers of the person on, against the real store. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
-import { mount } from '@vue/test-utils'
 import { runInBackground } from '@numen/ui'
 import { createIdentityStore, type LinkRole } from '@/entities/identity'
 import {
@@ -10,36 +8,29 @@ import {
   type IdentityCalls,
   wrapIdentityClient,
 } from '@/testing/identityClient'
-import { useLinkSession } from './useLinkSession'
+import { createLinkSession } from './createLinkSession'
 
-const mountSession = (overrides: Partial<IdentityCalls>, role: LinkRole = 'joiner') => {
+const openSession = (overrides: Partial<IdentityCalls>, role: LinkRole = 'joiner') => {
   const store = createIdentityStore(wrapIdentityClient(createIdentityClient(overrides)), vi.fn())
-  let session!: ReturnType<typeof useLinkSession>
-  const wrapper = mount(
-    defineComponent({
-      setup() {
-        session = useLinkSession(() => store.devices.link, role)
-        return () => h('div')
-      },
-    }),
-  )
-  return { session, answers: session.answers, wrapper }
+  const session = createLinkSession(() => store.devices.link, role)
+  session.open()
+  return { session, answers: session.answers }
 }
 
 const ok = <T>(value: T) => Promise.resolve({ ok: true as const, value })
 
-describe('useLinkSession', () => {
+describe('createLinkSession', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
   it('has no link before a mode is chosen', () => {
-    const { session } = mountSession({})
+    const { session } = openSession({})
     expect(session.link.value).toBeUndefined()
   })
 
   it('starts to show the QR code of a host when it opens', async () => {
     const startLink = vi.fn(() => ok(createLinkInfo()))
-    mountSession({ startLink }, 'host')
+    openSession({ startLink }, 'host')
     await vi.advanceTimersByTimeAsync(0)
     expect(startLink).toHaveBeenCalledWith('host', 'show', '')
   })
@@ -47,7 +38,7 @@ describe('useLinkSession', () => {
   it('reports a link that waits 15 seconds for its channel as stalled and cancels it', async () => {
     const waiting = createLinkInfo({ phase: 'waitingForChannel', qrText: '' })
     const cancelLink = vi.fn(() => ok(undefined))
-    const { session } = mountSession({
+    const { session } = openSession({
       startLink: () => ok(waiting),
       getLink: () => ok(waiting),
       cancelLink,
@@ -62,7 +53,7 @@ describe('useLinkSession', () => {
 
   it('starts the same link again on retry', async () => {
     const startLink = vi.fn(() => ok(createLinkInfo()))
-    const { session } = mountSession({ startLink, getLink: () => ok(createLinkInfo()) })
+    const { session } = openSession({ startLink, getLink: () => ok(createLinkInfo()) })
     await session.start('scan', 'numen://x')
     await session.retry()
     expect(startLink).toHaveBeenLastCalledWith('joiner', 'scan', 'numen://x')
@@ -70,7 +61,7 @@ describe('useLinkSession', () => {
 
   it('starts a link and reads it again every half second until it ends', async () => {
     const getLink = vi.fn(() => ok(createLinkInfo()))
-    const { session } = mountSession({ startLink: () => ok(createLinkInfo()), getLink })
+    const { session } = openSession({ startLink: () => ok(createLinkInfo()), getLink })
     await session.start('show')
     await vi.advanceTimersByTimeAsync(1500)
     expect(getLink).toHaveBeenCalledTimes(3)
@@ -80,14 +71,14 @@ describe('useLinkSession', () => {
   it('stops reading once the link failed', async () => {
     const failed = createLinkInfo({ phase: 'failed', reason: 'declined' })
     const getLink = vi.fn(() => ok(failed))
-    const { session } = mountSession({ startLink: () => ok(createLinkInfo()), getLink })
+    const { session } = openSession({ startLink: () => ok(createLinkInfo()), getLink })
     await session.start('show')
     await vi.advanceTimersByTimeAsync(2000)
     expect(getLink).toHaveBeenCalledTimes(1)
   })
 
   it('shows the refusal of a start and holds no link', async () => {
-    const { session } = mountSession({
+    const { session } = openSession({
       startLink: () =>
         Promise.resolve({ ok: false, error: { error: 'linkTextInvalid', message: 'x' } }),
     })
@@ -97,13 +88,13 @@ describe('useLinkSession', () => {
 
   it('cancels an active link when the dialog closes', async () => {
     const cancelLink = vi.fn(() => ok(undefined))
-    const { session, wrapper } = mountSession({
+    const { session } = openSession({
       startLink: () => ok(createLinkInfo()),
       getLink: () => ok(createLinkInfo()),
       cancelLink,
     })
     await session.start('show')
-    wrapper.unmount()
+    session.dispose()
     await vi.advanceTimersByTimeAsync(0)
     expect(cancelLink).toHaveBeenCalledOnce()
   })
@@ -111,7 +102,7 @@ describe('useLinkSession', () => {
   it('passes the answer of the person on and reads the link again', async () => {
     const decideLink = vi.fn(() => ok(undefined))
     const getLink = vi.fn(() => ok(createLinkInfo({ phase: 'confirmPeer' })))
-    const { session, answers } = mountSession({
+    const { session, answers } = openSession({
       startLink: () => ok(createLinkInfo()),
       getLink,
       decideLink,
@@ -125,7 +116,7 @@ describe('useLinkSession', () => {
     let finish: (value: ReturnType<typeof createLinkInfo>) => void = () => undefined
     const cancelLink = vi.fn(() => ok(undefined))
     const getLink = vi.fn(() => ok(createLinkInfo()))
-    const { session, wrapper } = mountSession({
+    const { session } = openSession({
       startLink: () =>
         new Promise((resolve) => (finish = (value) => resolve({ ok: true as const, value }))),
       getLink,
@@ -133,7 +124,7 @@ describe('useLinkSession', () => {
     })
     const starting = session.start('show')
     await vi.advanceTimersByTimeAsync(0)
-    wrapper.unmount()
+    session.dispose()
     finish(createLinkInfo())
     await starting
     await vi.advanceTimersByTimeAsync(2000)
@@ -144,7 +135,7 @@ describe('useLinkSession', () => {
   it('reads nothing after the dialog closes while an answer is pending', async () => {
     let finish: () => void = () => undefined
     const getLink = vi.fn(() => ok(createLinkInfo()))
-    const { session, answers, wrapper } = mountSession({
+    const { session, answers } = openSession({
       startLink: () => ok(createLinkInfo()),
       getLink,
       decideLink: () =>
@@ -153,14 +144,14 @@ describe('useLinkSession', () => {
     await session.start('show')
     getLink.mockClear()
     const asking = answers.decide(true)
-    wrapper.unmount()
+    session.dispose()
     finish()
     await asking
     expect(getLink).not.toHaveBeenCalled()
   })
 
   it('does not stay busy when a call throws', async () => {
-    const { session } = mountSession({
+    const { session } = openSession({
       startLink: () => Promise.reject(new Error('down')),
     })
     await session.start('show').catch(() => undefined)
@@ -168,7 +159,7 @@ describe('useLinkSession', () => {
   })
 
   it('does not stay busy when an answer throws', async () => {
-    const { session, answers } = mountSession({
+    const { session, answers } = openSession({
       startLink: () => ok(createLinkInfo()),
       getLink: () => ok(createLinkInfo()),
       decideLink: () => Promise.reject(new Error('down')),
@@ -180,7 +171,7 @@ describe('useLinkSession', () => {
 
   it('keeps one timer when it starts twice', async () => {
     const getLink = vi.fn(() => ok(createLinkInfo()))
-    const { session } = mountSession({ startLink: () => ok(createLinkInfo()), getLink })
+    const { session } = openSession({ startLink: () => ok(createLinkInfo()), getLink })
     await Promise.all([session.start('show'), session.start('show')])
     await vi.advanceTimersByTimeAsync(1000)
     expect(getLink).toHaveBeenCalledTimes(2)
@@ -194,7 +185,7 @@ describe('useLinkSession', () => {
           resolvers.push((value) => resolve({ ok: true as const, value })),
         ),
     )
-    const { session } = mountSession({ startLink: () => ok(createLinkInfo()), getLink })
+    const { session } = openSession({ startLink: () => ok(createLinkInfo()), getLink })
     await session.start('show')
     await vi.advanceTimersByTimeAsync(500)
     runInBackground(session.answers.decide(true), () => undefined)
@@ -209,7 +200,7 @@ describe('useLinkSession', () => {
 
   it('reports the link as stalled and stops reading after the reads keep failing', async () => {
     const getLink = vi.fn(() => Promise.reject<never>(new Error('down')))
-    const { session } = mountSession({ startLink: () => ok(createLinkInfo()), getLink })
+    const { session } = openSession({ startLink: () => ok(createLinkInfo()), getLink })
     await session.start('show')
     await vi.advanceTimersByTimeAsync(10_000)
     expect(session.isStalled.value).toBe(true)

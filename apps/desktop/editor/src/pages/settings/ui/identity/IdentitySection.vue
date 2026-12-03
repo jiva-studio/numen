@@ -4,11 +4,12 @@
  * otherwise the way to make one (a dialog of two steps: write down twelve words, check three of them)
  * or to restore one in a dialog from its words or from two sheets of a kit.
  */
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { Keyboard, KeyRound, Plus, QrCode, RotateCcw, ScanQrCode } from '@lucide/vue'
 import { CardActions, IslandCard, Toast, runInBackground, type CardActionItem } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
 import type { InstallationIdentity } from '../../types'
+import { useIdentityJoin } from '../../model/useIdentityJoin'
 import { useIdentitySection } from '../../model/useIdentitySection'
 import { useRecoveryKit } from '../../model/useRecoveryKit'
 import { WORDS as words } from '../../words'
@@ -31,7 +32,11 @@ const section = useIdentitySection(() => props.identity, kit.actions.hold)
 const { identity: current, step, setup, call, confirmation, restore, deletion, actions } = section
 const { words: restoring, typed: typing, scanning } = restore
 const { stage, recoveryWords } = setup
-const isJoining = ref(false)
+const { join, open: openJoin, close: closeJoin } = useIdentityJoin({
+  getCalls: () => props.identity.devices.link,
+  canJoin: () => current.value === undefined && step.value === 'idle',
+  onLinked: onLoadLinkedIdentity,
+})
 
 const noneActions = computed<readonly CardActionItem[]>(() => {
   const isDisabled = call.isBusy.value
@@ -69,7 +74,7 @@ const noneActions = computed<readonly CardActionItem[]>(() => {
 
 function onChooseNone(id: string): void {
   if (id === 'restore-words' || id === 'restore-sheets' || id === 'restore-typed') actions.startRestore(id)
-  else if (id === 'join') isJoining.value = true
+  else if (id === 'join') openJoin()
   else runInBackground(actions.startSetup(), (caught) => (call.problem.value = formatError(caught)))
 }
 
@@ -126,10 +131,15 @@ function onLoadLinkedIdentity(): void {
       <p class="identity-section__detail">{{ words.identityNoneWords }}</p>
 
       <JoinDialog
-        v-if="isJoining && step === 'idle'"
-        :calls="identity.devices.link"
-        @close="isJoining = false"
-        @linked="onLoadLinkedIdentity"
+        v-if="join"
+        :state="join.state.value"
+        @change="join.setText"
+        @scanned="join.scan"
+        @unavailable="join.setUnavailable"
+        @extra="join.pressExtra"
+        @submit="join.submit"
+        @decline="join.decline"
+        @close="closeJoin"
       />
 
       <p
