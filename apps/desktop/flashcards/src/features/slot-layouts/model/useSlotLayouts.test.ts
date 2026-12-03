@@ -3,6 +3,7 @@ import { defineComponent, h } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createCoreHandlerTransport } from '@numen/core-client/testing'
 import { createWindowClients } from '@/shared/api/clients'
+import { createSlotLayoutSource } from '../api/settings'
 import { useSlotLayouts } from './useSlotLayouts'
 
 const BAR = 'org.example.bar'
@@ -26,7 +27,9 @@ function mountLayouts(
   const wrapper = mount(
     defineComponent({
       setup() {
-        layouts = useSlotLayouts(clients.settingsService, () => new Promise<void>(() => undefined))
+        layouts = useSlotLayouts(
+          createSlotLayoutSource(clients.settingsService, () => new Promise<void>(() => undefined)),
+        )
         return () => h('div')
       },
     }),

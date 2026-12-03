@@ -28,7 +28,7 @@ import {
 } from '@/entities/vault'
 import { createThemes, useAppearance } from '@/features/appearance'
 import { useAppStart } from '@/features/app-start'
-import { useSlotLayouts } from '@/features/slot-layouts'
+import { createSlotLayoutSource, useSlotLayouts } from '@/features/slot-layouts'
 import { useWindowKeys } from '@/features/window-keys'
 import { createTaskApi, useWindowTasks } from '@/features/window-tasks'
 import { createWindowClients, type Transport } from '@/shared/api/clients'
@@ -50,7 +50,9 @@ export function createWindow(transport: Transport, deps: WindowDeps = {}) {
     noticeQueue.show(WINDOW_SOURCE, text, 'error'),
   )
   const backgroundTasks = useWindowTasks(createTaskApi(clients.windowService), noticeQueue)
-  const { getSlotLayout } = useSlotLayouts(clients.settingsService)
+  const { getSlotLayout } = useSlotLayouts(
+    createSlotLayoutSource(clients.settingsService),
+  )
   const { host, styles, mountView, titleBarView } = createShellHost({
     openExternal: (href) => openExternalUrl(href, frameRuntime),
     relations: createWindowRelations(clients.notes),

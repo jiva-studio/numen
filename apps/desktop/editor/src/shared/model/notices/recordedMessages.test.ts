@@ -3,8 +3,8 @@ import { createMessageLog, createRecordedMessageLog } from './messages'
 
 describe('window message recording', () => {
   it('records changed warnings and errors without their text', () => {
-    const writeLog = vi.fn(async () => undefined)
-    const messages = createRecordedMessageLog(createMessageLog(), { writeLog })
+    const writeLog = vi.fn()
+    const messages = createRecordedMessageLog(createMessageLog(), writeLog)
     const write = messages.getWriter('source')
 
     write('private text', 'warning')
@@ -30,8 +30,8 @@ describe('window message recording', () => {
   })
 
   it('names the command a message is about', () => {
-    const writeLog = vi.fn(async () => undefined)
-    const messages = createRecordedMessageLog(createMessageLog(), { writeLog })
+    const writeLog = vi.fn()
+    const messages = createRecordedMessageLog(createMessageLog(), writeLog)
 
     messages.getWriter('command')('private text', 'error', { command: 'app:note.create' })
 
