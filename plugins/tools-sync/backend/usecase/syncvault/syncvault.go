@@ -72,7 +72,7 @@ type RestoreDeps struct {
 	Address       string
 	Epochs        ports.Epochs
 	Catalog       ports.CatalogReplay
-	CatalogFormat vaultlink.JournalFormat
+	CatalogFormat vaultlink.CatalogFormat
 	BlobLocations ports.BlobLocations
 	Mirror        ports.Mirror
 }

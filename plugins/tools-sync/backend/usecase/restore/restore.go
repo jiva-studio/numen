@@ -41,7 +41,7 @@ type Deps struct {
 	Epochs         ports.Epochs
 	Mirror         ports.Mirror
 	Catalog        ports.CatalogReplay
-	CatalogFormat  vaultlink.JournalFormat
+	CatalogFormat  vaultlink.CatalogFormat
 	Chain          ports.Chain
 	Identity       ports.Identity
 	Revisions      ports.RevisionReader
@@ -133,7 +133,7 @@ func (u *RecoverAccount) replayCatalog(ctx context.Context) error {
 func (u *RecoverAccount) checkAuthors(ctx context.Context, cache domain.Journal) error {
 	entries := make([]*vaultlink.CatalogEntry, len(cache.Entries))
 	for i, encoded := range cache.Entries {
-		entry, err := u.deps.CatalogFormat.DecodeEntry(encoded)
+		entry, err := u.deps.Catalog.DecodeEntry(encoded)
 		if err != nil {
 			return err
 		}

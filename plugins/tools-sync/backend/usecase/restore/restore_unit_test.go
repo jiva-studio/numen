@@ -72,6 +72,11 @@ type fakeAccountCatalog struct {
 	getFn    func(call int) ([]*vaultlink.CatalogEntry, error)
 	replayFn func(call int, stored []byte) (bool, uint64, error)
 	replayed [][]byte
+	format   *fakeJournalFormat
+}
+
+func (c *fakeAccountCatalog) DecodeEntry(stored []byte) (*vaultlink.CatalogEntry, error) {
+	return c.format.DecodeEntry(stored)
 }
 
 func (c *fakeAccountCatalog) GetEntries(context.Context) ([]*vaultlink.CatalogEntry, error) {
@@ -177,11 +182,12 @@ type recoverFixture struct {
 func newRecoverFixture(t *testing.T) *recoverFixture {
 	t.Helper()
 	chainBytes, deviceKey := newTestRestoreChain(t)
+	format := &fakeJournalFormat{}
 	f := &recoverFixture{
 		epochs:    &fakeEpochs{id: []byte("epoch-0001")},
 		mirror:    &fakeAccountMirror{},
-		catalog:   &fakeAccountCatalog{},
-		format:    &fakeJournalFormat{},
+		format:    format,
+		catalog:   &fakeAccountCatalog{format: format},
 		chain:     &fakeAccountChain{raw: chainBytes},
 		deviceKey: deviceKey,
 	}

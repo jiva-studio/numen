@@ -165,7 +165,6 @@ func (a *account) readShareLog(t *testing.T, root []byte) []*syncv1.ShareLogEntr
 	return entries
 }
 
-// newClose returns the entry after head that closes the share, signed by the computer.
 func newClose(t *testing.T, by *synctest.Computer, head *syncv1.ShareLogEntry) *syncv1.ShareLogEntry {
 	t.Helper()
 	id := syncprotocol.GetShareLogEntryID(head)

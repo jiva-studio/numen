@@ -277,7 +277,7 @@ func TestCatalogFormat_Methods(t *testing.T) {
 	}
 
 	// DecodeEntry round-trips fields and preserves StoredBytes.
-	decoded, err := format.DecodeEntry(encoded)
+	decoded, err := NewCatalog(nil, nil).DecodeEntry(encoded)
 	if err != nil {
 		t.Fatalf("DecodeEntry() error = %v", err)
 	}
@@ -288,7 +288,7 @@ func TestCatalogFormat_Methods(t *testing.T) {
 	}
 
 	// DecodeEntry rejects invalid bytes.
-	if _, err := format.DecodeEntry([]byte{0xff, 0xff}); !errors.Is(err, syncprotocol.ErrInvalidCatalogEntry) {
+	if _, err := NewCatalog(nil, nil).DecodeEntry([]byte{0xff, 0xff}); !errors.Is(err, syncprotocol.ErrInvalidCatalogEntry) {
 		t.Errorf("DecodeEntry(invalid) = %v, want ErrInvalidCatalogEntry", err)
 	}
 
