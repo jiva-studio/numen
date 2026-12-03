@@ -4,7 +4,6 @@ package search
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"connectrpc.com/connect"
 
