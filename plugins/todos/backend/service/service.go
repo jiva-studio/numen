@@ -48,7 +48,11 @@ func getSummary(tasks *index.Index) func(context.Context, api.GetSummaryRequest)
 
 func listTasks(tasks *index.Index) func(context.Context, api.ListTasksRequest) (api.ListTasksResponse, error) {
 	return func(_ context.Context, req api.ListTasksRequest) (api.ListTasksResponse, error) {
-		listing := tasks.List(req.Today, todos.DecodeFilter(req.Filter), todos.ClampLimit(req.Limit, defaultLimit, maxLimit))
+		f, err := todos.DecodeFilter(req.Filter)
+		if err != nil {
+			return api.ListTasksResponse{}, server.NewAPIError(server.CodeInvalidArgument, err.Error())
+		}
+		listing := tasks.List(req.Today, f, todos.ClampLimit(req.Limit, defaultLimit, maxLimit))
 		encoded := make([]api.Task, 0, len(listing.Tasks))
 		for _, task := range listing.Tasks {
 			encoded = append(encoded, todos.EncodeTask(task))

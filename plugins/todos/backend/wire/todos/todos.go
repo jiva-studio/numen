@@ -46,13 +46,13 @@ func EncodeResult(result complete.Result) api.SetTaskDoneResponse {
 	return response
 }
 
-// DecodeFilter returns the filter a message asks for.
-func DecodeFilter(message api.Filter) filter.Filter {
+// DecodeFilter returns the filter a message asks for, or the reason the filter cannot be answered.
+func DecodeFilter(message api.Filter) (filter.Filter, error) {
 	statuses := make([]todo.Status, 0, len(message.Status))
 	for _, status := range message.Status {
 		statuses = append(statuses, todo.Status(status))
 	}
-	return filter.Filter{
+	f := filter.Filter{
 		Status:     statuses,
 		Due:        filter.DueFilter(message.Due),
 		From:       message.From,
@@ -63,6 +63,7 @@ func DecodeFilter(message api.Filter) filter.Filter {
 		Path:       message.Path,
 		Text:       message.Text,
 	}
+	return f, f.Validate()
 }
 
 // EncodeFields returns the message of the projects, the contexts and the tags. Its lists are never nil.

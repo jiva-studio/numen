@@ -86,13 +86,13 @@ const maxDays = 365 * 1000
 func buildDueBefore(call searchfunction.Call, _ string) (filter.Filter, error) {
 	date, _ := call.Arguments.GetString("date")
 	date = strings.TrimSpace(date)
-	if !todo.IsDate(date) {
-		return filter.Filter{}, newInvalidError("hasTaskDueBefore needs date as YYYY-MM-DD, got %q", date)
-	}
 	var f filter.Filter
 	f.Status = []todo.Status{todo.StatusOpen, todo.StatusDone}
 	f.Due = filter.DueRange
 	f.To = date
+	if date == "" || f.Validate() != nil {
+		return filter.Filter{}, newInvalidError("hasTaskDueBefore needs date as YYYY-MM-DD, got %q", date)
+	}
 	return f, nil
 }
 
@@ -111,8 +111,8 @@ func buildField(function, argument string, set func(*filter.Filter, string)) bui
 
 func buildPriority(call searchfunction.Call, _ string) (filter.Filter, error) {
 	letter, _ := call.Arguments.GetString("letter")
-	normal, isLetter := filter.NormalizePriority(letter)
-	if !isLetter {
+	normal, err := filter.ParsePriority(letter)
+	if err != nil {
 		return filter.Filter{}, newInvalidError("hasTaskPriority needs letter, one letter from A to Z, got %q", strings.TrimSpace(letter))
 	}
 	var f filter.Filter
