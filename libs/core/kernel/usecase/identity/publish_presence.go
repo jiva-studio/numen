@@ -32,13 +32,10 @@ func NewPublishPresence(account *Account, sink RequirementSink, refresher Plugin
 // Follow publishes the presence now, and again with a refresh of the plugins each time the account changes.
 func (u *PublishPresence) Follow(ctx context.Context) {
 	u.publish(ctx)
-	u.account.OnChange(func() { u.Execute(context.WithoutCancel(ctx)) })
-}
-
-// Execute publishes the presence and refreshes the plugins that require it.
-func (u *PublishPresence) Execute(ctx context.Context) {
-	u.publish(ctx)
-	u.refresher.Refresh(ctx)
+	u.account.OnChange(func() {
+		u.publish(ctx)
+		u.refresher.Refresh(context.WithoutCancel(ctx))
+	})
 }
 
 func (u *PublishPresence) publish(ctx context.Context) {
