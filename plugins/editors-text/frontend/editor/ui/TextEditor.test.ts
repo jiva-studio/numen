@@ -9,10 +9,8 @@ import type { Component } from 'vue'
 import { EditorView } from '@codemirror/view'
 import {
   asFailure,
-  asValue,
   isUnsavedBuffersError,
   type FileFailure,
-  type FileText,
   type ReaderTabState,
   type VaultFiles,
 } from '@numen/plugin-sdk'
@@ -22,49 +20,9 @@ import {
   createMockPluginContext,
 } from '@numen/plugin-sdk/testing'
 import { activate } from '../../index'
+import { createDisk, holdNextRead, type Disk } from '../../testing/disk'
 
 const PATH = 'lists/todo.txt'
-
-const createDisk = (files: Record<string, string>) => {
-  const held = new Map<string, FileText>()
-  let writes = 0
-  const stamp = () => `at-${++writes}`
-  for (const [path, text] of Object.entries(files)) held.set(path, { text, at: stamp() })
-  const readText = vi.fn(async (path: string) => {
-    const one = held.get(path)
-    return one ? asValue({ ...one }) : asFailure<FileFailure>('notFound')
-  })
-  const writeText = vi.fn(async (path: string, text: string, baseline: string | null) => {
-    const one = held.get(path)
-    if (baseline !== null && one?.at !== baseline) return asFailure<FileFailure>('changed')
-    const at = stamp()
-    held.set(path, { text, at })
-    return asValue(at)
-  })
-  return {
-    files: { readText, writeText },
-    getText: (path: string) => held.get(path)?.text,
-    getAt: (path: string) => held.get(path)?.at,
-    /** Another program writes the file. */
-    change: (path: string, text: string) => held.set(path, { text, at: stamp() }),
-    /** Another program removes the file. */
-    remove: (path: string) => held.delete(path),
-  }
-}
-
-type Disk = ReturnType<typeof createDisk>
-
-const holdNextRead = (disk: Disk) => {
-  const read = disk.files.readText.getMockImplementation()!
-  let answer!: () => void
-  disk.files.readText.mockImplementationOnce((path) => {
-    const held = read(path)
-    return new Promise((resolve) => {
-      answer = () => resolve(held)
-    })
-  })
-  return () => answer()
-}
 
 const createTabState = (path: string): ReaderTabState => ({
   path,
@@ -82,14 +40,14 @@ afterEach(() => {
   wrapper = null
 })
 
-const open = async (disk: Disk, path = PATH) => {
+const open = async (disk: Disk, path = PATH, hasBuffers = true) => {
   const context = createMockPluginContext({
     initialEditorSettings: { lineNumbers: false, softWrap: true },
   })
   const buffers = createMockBufferHost()
   const host = createMockHostServices({
     files: disk.files as unknown as VaultFiles,
-    buffers,
+    buffers: hasBuffers ? buffers : undefined,
   })
   activate(context, host)
   const reader = context.getRegisteredReaders().find((one) => one.id === 'text')
@@ -104,8 +62,8 @@ const open = async (disk: Disk, path = PATH) => {
   return { editor, host, buffers }
 }
 
-const openEditor = async (disk: Disk, path = PATH) => {
-  const opened = await open(disk, path)
+const openEditor = async (disk: Disk, path = PATH, hasBuffers = true) => {
+  const opened = await open(disk, path, hasBuffers)
   if (!opened.editor) throw new Error('no editor drawn')
   return { ...opened, editor: opened.editor }
 }
@@ -402,6 +360,18 @@ describe('a change of the vault naming the file of a tab', () => {
 
     expect(editor.state.doc.toString()).toBe('Milk\n')
   })
+
+  it('leaves the tab as it is when a change of the vault names no file', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { editor, host } = await openEditor(disk)
+    disk.change(PATH, 'Tea\n')
+
+    host.events.emitVaultChange({})
+    await flushPromises()
+
+    expect(editor.state.doc.toString()).toBe('Milk\n')
+    expect(disk.files.readText).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('a text file when the window quits', () => {
@@ -446,6 +416,18 @@ describe('a text file when the window quits', () => {
     await failure.unsaved[0]!.keep()
 
     expect(disk.getText(PATH)).toBe('Milk\nBread\n')
+  })
+})
+
+describe('a text file opened in a window that keeps no buffers', () => {
+  it('shows the text of the file and saves what is typed into it', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+
+    const { editor, buffers } = await openEditor(disk, PATH, false)
+    typeAtEnd(editor, 'Bread\n')
+
+    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('Milk\nBread\n'))
+    expect(buffers.getTracked()).toStrictEqual([])
   })
 })
 
