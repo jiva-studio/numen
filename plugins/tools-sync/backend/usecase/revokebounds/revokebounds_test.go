@@ -99,7 +99,7 @@ func TestExecute_ReadsTheHeadsOfTheCatalogAndOfTheShareLogTheRevokedComputerWrot
 	wantBoundaries(t, got, w.second.GetCatalogBoundary(t), w.second.GetShareBoundary(t, roots[0]))
 }
 
-func TestExecute_LeavesOutTheShareLogTheRevokedComputerDidNotWrite(t *testing.T) {
+func TestExecute_OmitsTheShareLogTheRevokedComputerDidNotWrite(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	w.second.WriteNote(copied, garden+"/Rose.md", "red")

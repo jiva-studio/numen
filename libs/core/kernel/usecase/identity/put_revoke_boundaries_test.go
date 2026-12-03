@@ -22,7 +22,7 @@ func getCatalogBoundary() identitylib.LogPosition {
 	return identitylib.LogPosition{Log: []byte{0x01}, Version: 9, Hash: [32]byte{9}}
 }
 
-func TestPutRevokeBoundaries_SignsThePendingRevokeAgainWithTheBoundariesInLogOrder(t *testing.T) {
+func TestRevokeBoundaries_SignsThePendingRevokeAgainWithTheBoundariesInLogOrder(t *testing.T) {
 	t.Parallel()
 	l := newLinkPair(t)
 	target := l.joiner.readRecord(t).Device.SignerKey()
@@ -52,7 +52,7 @@ func TestPutRevokeBoundaries_SignsThePendingRevokeAgainWithTheBoundariesInLogOrd
 	}
 }
 
-func TestPutRevokeBoundaries_StoresTheChainWithTheBoundariesOnceTheServerAcceptsIt(t *testing.T) {
+func TestRevokeBoundaries_StoresTheChainWithTheBoundariesOnceTheServerAcceptsIt(t *testing.T) {
 	t.Parallel()
 	l := newLinkPair(t)
 	target := l.joiner.readRecord(t).Device.SignerKey()
@@ -73,7 +73,7 @@ func TestPutRevokeBoundaries_StoresTheChainWithTheBoundariesOnceTheServerAccepts
 	}
 }
 
-func TestPutRevokeBoundaries_RefusesWhenNoRevokeOfTheDeviceIsPending(t *testing.T) {
+func TestRevokeBoundaries_RefusesWhenNoRevokeOfTheDeviceIsPending(t *testing.T) {
 	t.Parallel()
 	l := newLinkPair(t)
 	phone := l.joiner.readRecord(t).Device.SignerKey()
@@ -99,7 +99,7 @@ func TestPutRevokeBoundaries_RefusesWhenNoRevokeOfTheDeviceIsPending(t *testing.
 	}
 }
 
-func TestPutRevokeBoundaries_RefusesABoundaryThatIsNotALog(t *testing.T) {
+func TestRevokeBoundaries_RefusesABoundaryThatIsNotALog(t *testing.T) {
 	t.Parallel()
 	l := newLinkPair(t)
 	target := l.joiner.readRecord(t).Device.SignerKey()

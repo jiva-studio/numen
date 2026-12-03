@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -176,6 +177,10 @@ func TestPublish_TheRemainingComputersListRenameAndRotateTheVaultTheRevokedCompu
 func TestPublish_TheRemainingComputersSyncTheNotesAndTheHeadsOfTheRevokedComputer(t *testing.T) {
 	t.Parallel()
 	a := newAccount(t)
+	a.laptop.WriteNote(laptopVault, "Pie.md", "apples")
+	if err := a.laptop.Sync(t.Context(), laptopVault); err != nil {
+		t.Fatalf("pass of the laptop: %v", err)
+	}
 	a.revokeLaptop(t)
 
 	a.desktop.WriteNote(desktopVault, "Tea.md", "green")
@@ -186,14 +191,18 @@ func TestPublish_TheRemainingComputersSyncTheNotesAndTheHeadsOfTheRevokedCompute
 		t.Fatalf("pass of the tablet: %v", err)
 	}
 
-	for path, text := range map[string]string{kitchen + "/Soup.md": "carrots", "Tea.md": "green"} {
+	for path, text := range map[string]string{kitchen + "/Soup.md": "carrots", "Pie.md": "apples", "Tea.md": "green"} {
 		if got, ok := a.tablet.ReadNote(tabletVault, path); !ok || got != text {
 			t.Errorf("%s on the tablet = %q (%v), want %q", path, got, ok, text)
 		}
 	}
 	heads, err := a.tablet.PreviewDeps().Heads.Execute(t.Context(), a.laptop.Link(t, laptopVault).RemoteVaultID)
-	if err != nil || len(heads) != 2 {
-		t.Errorf("heads = %+v, error = %v, want the heads of Soup.md and Tea.md", heads, err)
+	paths := make([]string, 0, len(heads))
+	for _, head := range heads {
+		paths = append(paths, head.Path)
+	}
+	if err != nil || !slices.Contains(paths, "Pie.md") || !slices.Contains(paths, "Tea.md") {
+		t.Errorf("heads = %v, error = %v, want the heads of Pie.md, which the revoked laptop wrote, and Tea.md", paths, err)
 	}
 }
 

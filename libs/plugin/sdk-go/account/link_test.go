@@ -118,7 +118,7 @@ func newRevokingFake(t *testing.T) (*accounttest.Fake, *account.Client, identity
 	return fake, client, phone.Public()
 }
 
-func TestPutRevokeBoundaries_ReturnsThePendingRevokeSignedWithTheBoundaries(t *testing.T) {
+func TestRevokeBoundaries_ReturnsThePendingRevokeSignedWithTheBoundaries(t *testing.T) {
 	_, client, phone := newRevokingFake(t)
 	share := account.LogPosition{Log: append([]byte{0x02}, bytes.Repeat([]byte{5}, 16)...), Version: 2, Hash: [32]byte{2}}
 	catalog := account.LogPosition{Log: []byte{0x01}, Version: 7, Hash: [32]byte{7}}
@@ -142,7 +142,7 @@ func TestPutRevokeBoundaries_ReturnsThePendingRevokeSignedWithTheBoundaries(t *t
 	}
 }
 
-func TestPutRevokeBoundaries_RefusesADeviceWhoseRevokeIsNotPending(t *testing.T) {
+func TestRevokeBoundaries_RefusesADeviceWhoseRevokeIsNotPending(t *testing.T) {
 	fake, client, _ := newRevokingFake(t)
 	catalog := account.LogPosition{Log: []byte{0x01}, Version: 7, Hash: [32]byte{7}}
 
