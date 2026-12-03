@@ -222,7 +222,7 @@ func (s *Search) openVaultLocked(permission string) (*searchVault, error) {
 
 func (s *Search) checkRecipeLocked(recipe string) error {
 	if s.all.model == nil {
-		return host.ErrNoModel
+		return host.ErrNoSearchSource
 	}
 	if s.all.model.Recipe != recipe {
 		return host.ErrRecipeMismatch
@@ -238,7 +238,7 @@ func (s *Search) GetEmbeddingState(_ context.Context) (host.EmbeddingState, erro
 		return host.EmbeddingState{}, err
 	}
 	if s.all.model == nil {
-		return host.EmbeddingState{}, host.ErrNoModel
+		return host.EmbeddingState{}, host.ErrNoSearchSource
 	}
 	return host.EmbeddingState{
 		Recipe:        s.all.model.Recipe,
@@ -258,7 +258,7 @@ func (s *Search) GetIndexStats(_ context.Context) (host.IndexStats, error) {
 		return host.IndexStats{}, err
 	}
 	if s.all.model == nil {
-		return host.IndexStats{}, host.ErrNoModel
+		return host.IndexStats{}, host.ErrNoSearchSource
 	}
 	stats := one.stats
 	stats.Extensions = slices.Clone(stats.Extensions)
@@ -274,7 +274,7 @@ func (s *Search) EmbedTexts(_ context.Context, texts []string) (host.EmbeddedTex
 		return host.EmbeddedTexts{}, fmt.Errorf("%w: %s", host.ErrPermissionDenied, host.PermissionIndexRead)
 	}
 	if s.all.model == nil {
-		return host.EmbeddedTexts{}, host.ErrNoModel
+		return host.EmbeddedTexts{}, host.ErrNoSearchSource
 	}
 	if len(texts) > host.MaxEmbeddedTexts {
 		return host.EmbeddedTexts{}, host.ErrLimitExceeded

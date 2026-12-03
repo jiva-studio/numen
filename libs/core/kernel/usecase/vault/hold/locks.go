@@ -39,11 +39,16 @@ func NewLocks(locks vaultport.VaultLocks, timer machineport.Timer, holdFor time.
 }
 
 // Execute waits while another holder has the writers of the vault, holds them, and returns the id of
-// the hold.
+// the hold. A caller whose context ends as the lock is granted gets the error and holds nothing. A
+// caller that goes after Execute returns never learns the id, so its hold lasts until the hold ends.
 func (u *Locks) Execute(ctx context.Context, v domain.Vault) (string, error) {
 	release, err := u.locks.Lock(ctx, v)
 	if err != nil {
 		return "", err
+	}
+	if ctx.Err() != nil {
+		release()
+		return "", ctx.Err()
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()

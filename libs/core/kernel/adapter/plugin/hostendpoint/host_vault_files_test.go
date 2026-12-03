@@ -273,11 +273,19 @@ func TestLockVaultRefusesASecondLockUntilUnlockVault(t *testing.T) {
 		t.Fatalf("the lock was answered %v (%v)", locked.Msg, err)
 	}
 
-	waiting, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
-	defer cancel()
-	_, heldBack := client.LockVault(waiting, connect.NewRequest(&v1.LockVaultRequest{}))
-	if heldBack == nil {
+	type answer struct {
+		res *connect.Response[v1.LockVaultResponse]
+		err error
+	}
+	second := make(chan answer, 1)
+	go func() {
+		res, err := client.LockVault(t.Context(), connect.NewRequest(&v1.LockVaultRequest{}))
+		second <- answer{res: res, err: err}
+	}()
+	select {
+	case <-second:
 		t.Fatal("a second lock was granted while the first was held")
+	case <-time.After(50 * time.Millisecond):
 	}
 	for range 2 {
 		if _, err := client.UnlockVault(t.Context(), connect.NewRequest(&v1.UnlockVaultRequest{Lock: locked.Msg.GetLock()})); err != nil {
@@ -285,9 +293,9 @@ func TestLockVaultRefusesASecondLockUntilUnlockVault(t *testing.T) {
 		}
 	}
 
-	again, err := client.LockVault(t.Context(), connect.NewRequest(&v1.LockVaultRequest{}))
-	if err != nil || again.Msg.GetLock() == "" {
-		t.Errorf("a lock after the release was answered %v (%v)", again.Msg, err)
+	again := <-second
+	if again.err != nil || again.res.Msg.GetLock() == "" || again.res.Msg.GetLock() == locked.Msg.GetLock() {
+		t.Errorf("the second lock after the release was answered %v (%v)", again.res, again.err)
 	}
 }
 

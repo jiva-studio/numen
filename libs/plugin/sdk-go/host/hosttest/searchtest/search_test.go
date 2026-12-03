@@ -178,13 +178,13 @@ func TestTheSearchRefusesARecipeOfAnotherModelAndAHostWithNoModel(t *testing.T) 
 	}
 
 	search.RemoveModel()
-	if _, err := search.GetEmbeddingState(ctx); !errors.Is(err, host.ErrNoModel) {
+	if _, err := search.GetEmbeddingState(ctx); !errors.Is(err, host.ErrNoSearchSource) {
 		t.Errorf("state gave %v", err)
 	}
-	if _, err := search.EmbedTexts(ctx, []string{"a"}); !errors.Is(err, host.ErrNoModel) {
+	if _, err := search.EmbedTexts(ctx, []string{"a"}); !errors.Is(err, host.ErrNoSearchSource) {
 		t.Errorf("embedding gave %v", err)
 	}
-	if err := search.SetSearchFloor(ctx, searchRecipe, 0.5); !errors.Is(err, host.ErrNoModel) {
+	if err := search.SetSearchFloor(ctx, searchRecipe, 0.5); !errors.Is(err, host.ErrNoSearchSource) {
 		t.Errorf("floor set gave %v", err)
 	}
 }
@@ -325,7 +325,7 @@ func TestTheSearchReportsTheIndexStatisticsOfTheVaultForTheModelInUse(t *testing
 	}
 	search.RemoveModel()
 	search = searchtest.NewSearch("physics")
-	if _, err := search.GetIndexStats(ctx); !errors.Is(err, host.ErrNoModel) {
+	if _, err := search.GetIndexStats(ctx); !errors.Is(err, host.ErrNoSearchSource) {
 		t.Errorf("a host with no model gave %v", err)
 	}
 }

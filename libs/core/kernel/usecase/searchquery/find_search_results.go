@@ -58,7 +58,7 @@ func NewFindSearchResults(deps FindSearchResultsDeps) *FindSearchResults {
 
 // Execute returns the results of the query. A query that is not valid returns *searchquery.ParseError, an
 // FTS5 expression the index rejects included; a limit exceeded searchquery.ErrLimitExceeded; meaning with no
-// model searchquery.ErrNoModel; a rerank stage with no row searchquery.ErrNoReranker and with every row
+// model searchquery.ErrNoMeaningSource; a rerank stage with no row searchquery.ErrNoReranker and with every row
 // failing *searchquery.RerankError; cancellation ctx.Err().
 func (u *FindSearchResults) Execute(ctx context.Context, v domain.Vault, r searchquery.Request) (searchquery.SearchResults, error) {
 	if err := ctx.Err(); err != nil {

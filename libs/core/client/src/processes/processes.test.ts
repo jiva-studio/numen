@@ -24,7 +24,7 @@ describe('the plugins that run', () => {
               {
                 pluginId: 'org.example.atlas',
                 pluginName: 'Atlas',
-                modelProviders: [{ stage: 'Embeddings', provider: 'cpu' }],
+                details: [{ label: 'Embeddings', value: 'CPU' }],
                 startTimeUnixMs: 1_700_000_000_000n,
                 lastUseTimeUnixMs: 1_700_000_060_000n,
                 leaseCount: 0,
@@ -64,7 +64,7 @@ describe('the plugins that run', () => {
       {
         pluginId: 'org.example.atlas',
         pluginName: 'Atlas',
-        modelProviders: [{ stage: 'Embeddings', provider: 'cpu' }],
+        details: [{ label: 'Embeddings', value: 'CPU' }],
         startTime: 1_700_000_000_000,
         lastUseTime: 1_700_000_060_000,
         leaseCount: 0,
@@ -78,7 +78,7 @@ describe('the plugins that run', () => {
       {
         pluginId: 'org.example.maps',
         pluginName: 'Maps',
-        modelProviders: [],
+        details: [],
         startTime: 1_700_000_000_000,
         lastUseTime: 1_700_000_000_000,
         leaseCount: 2,

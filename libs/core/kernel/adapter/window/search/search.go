@@ -158,7 +158,7 @@ func (h *Handler) CancelSearch(
 }
 
 // GetIndexStats answers what the index of the shown vault holds, with the model in use. A window with no
-// search source answers NO_MODEL, and one showing no vault NO_VAULT.
+// search source answers NO_SEARCH_SOURCE, and one showing no vault NO_VAULT.
 func (h *Handler) GetIndexStats(
 	ctx context.Context, _ *connect.Request[v1.GetIndexStatsRequest],
 ) (*connect.Response[v1.GetIndexStatsResponse], error) {
@@ -167,7 +167,7 @@ func (h *Handler) GetIndexStats(
 		model = h.stats.Source.Describe()
 	}
 	if !model.IsDescribed() {
-		return connect.NewResponse(&v1.GetIndexStatsResponse{Error: v1.ErrorCode_ERROR_CODE_NO_MODEL}), nil
+		return connect.NewResponse(&v1.GetIndexStatsResponse{Error: v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE}), nil
 	}
 	showing := h.vaults.GetCurrentVault()
 	if showing.ID == "" {

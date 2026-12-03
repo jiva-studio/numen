@@ -92,7 +92,7 @@ func TestGetIndexStatsAnswersNoModelWithoutASearchSource(t *testing.T) {
 
 			answer, err := handler.GetIndexStats(t.Context(), connect.NewRequest(&v1.GetIndexStatsRequest{}))
 
-			if err != nil || answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_MODEL || len(rows.asked) != 0 {
+			if err != nil || answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE || len(rows.asked) != 0 {
 				t.Errorf("answered %v (%v) after asking the index %v", answer.Msg, err, rows.asked)
 			}
 		})

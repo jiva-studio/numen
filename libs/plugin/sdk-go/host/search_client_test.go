@@ -208,12 +208,12 @@ func TestASearchOfAnotherVaultNamesItOnEveryCall(t *testing.T) {
 
 func TestEachCodeOfTheSearchIsItsOwnError(t *testing.T) {
 	cases := map[v1.ErrorCode]error{
-		v1.ErrorCode_ERROR_CODE_NO_VAULT:        host.ErrNoVault,
-		v1.ErrorCode_ERROR_CODE_NO_MODEL:        host.ErrNoModel,
-		v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH: host.ErrRecipeMismatch,
-		v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED:  host.ErrLimitExceeded,
-		v1.ErrorCode_ERROR_CODE_UNAVAILABLE:     host.ErrEmbeddingFailed,
-		v1.ErrorCode_ERROR_CODE_INVALID:         host.ErrInvalidQuery,
+		v1.ErrorCode_ERROR_CODE_NO_VAULT:         host.ErrNoVault,
+		v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE: host.ErrNoSearchSource,
+		v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH:  host.ErrRecipeMismatch,
+		v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED:   host.ErrLimitExceeded,
+		v1.ErrorCode_ERROR_CODE_UNAVAILABLE:      host.ErrEmbeddingFailed,
+		v1.ErrorCode_ERROR_CODE_INVALID:          host.ErrInvalidQuery,
 	}
 	for code, want := range cases {
 		ctx := t.Context()
@@ -317,7 +317,7 @@ func TestASearchClientReadsTheIndexStatistics(t *testing.T) {
 		t.Errorf("the call named the vaults %q", h.vaults)
 	}
 
-	if _, err := dialSearch(t, &searchHost{code: v1.ErrorCode_ERROR_CODE_NO_MODEL}).GetIndexStats(ctx); !errors.Is(err, host.ErrNoModel) {
+	if _, err := dialSearch(t, &searchHost{code: v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE}).GetIndexStats(ctx); !errors.Is(err, host.ErrNoSearchSource) {
 		t.Errorf("a host with no model gave %v", err)
 	}
 	denied := dialSearch(t, &searchHost{status: connect.NewError(connect.CodePermissionDenied, errors.New("denied"))})

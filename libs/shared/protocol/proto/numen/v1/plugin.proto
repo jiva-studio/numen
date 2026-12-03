@@ -301,13 +301,15 @@ message PluginProcess {
 
   // The holders of the leases open now, oldest first.
   repeated PluginLeaseHolder holders = 11;
-  repeated ModelProvider model_providers = 12;
+  // Lines of text the plugin reports about its process, in the order it gave them.
+  repeated ProcessDetail details = 12;
 }
 
-// ModelProvider identifies the execution provider an open model stage uses.
-message ModelProvider {
-  string stage = 1;
-  string provider = 2;
+// ProcessDetail is one line a plugin reports about its process: a label and its value, both
+// finished text.
+message ProcessDetail {
+  string label = 1;
+  string value = 2;
 }
 
 // PluginLeaseHolder is who holds a lease on a plugin process and why.

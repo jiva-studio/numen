@@ -1613,10 +1613,11 @@ type PluginProcess struct {
 	// The holder whose lease started the process.
 	StartedBy *PluginLeaseHolder `protobuf:"bytes,10,opt,name=started_by,json=startedBy,proto3" json:"started_by,omitempty"`
 	// The holders of the leases open now, oldest first.
-	Holders        []*PluginLeaseHolder `protobuf:"bytes,11,rep,name=holders,proto3" json:"holders,omitempty"`
-	ModelProviders []*ModelProvider     `protobuf:"bytes,12,rep,name=model_providers,json=modelProviders,proto3" json:"model_providers,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	Holders []*PluginLeaseHolder `protobuf:"bytes,11,rep,name=holders,proto3" json:"holders,omitempty"`
+	// Lines of text the plugin reports about its process, in the order it gave them.
+	Details       []*ProcessDetail `protobuf:"bytes,12,rep,name=details,proto3" json:"details,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PluginProcess) Reset() {
@@ -1726,36 +1727,37 @@ func (x *PluginProcess) GetHolders() []*PluginLeaseHolder {
 	return nil
 }
 
-func (x *PluginProcess) GetModelProviders() []*ModelProvider {
+func (x *PluginProcess) GetDetails() []*ProcessDetail {
 	if x != nil {
-		return x.ModelProviders
+		return x.Details
 	}
 	return nil
 }
 
-// ModelProvider identifies the execution provider an open model stage uses.
-type ModelProvider struct {
+// ProcessDetail is one line a plugin reports about its process: a label and its value, both
+// finished text.
+type ProcessDetail struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Stage         string                 `protobuf:"bytes,1,opt,name=stage,proto3" json:"stage,omitempty"`
-	Provider      string                 `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
+	Label         string                 `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
+	Value         string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ModelProvider) Reset() {
-	*x = ModelProvider{}
+func (x *ProcessDetail) Reset() {
+	*x = ProcessDetail{}
 	mi := &file_numen_v1_plugin_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ModelProvider) String() string {
+func (x *ProcessDetail) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ModelProvider) ProtoMessage() {}
+func (*ProcessDetail) ProtoMessage() {}
 
-func (x *ModelProvider) ProtoReflect() protoreflect.Message {
+func (x *ProcessDetail) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_plugin_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1767,21 +1769,21 @@ func (x *ModelProvider) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ModelProvider.ProtoReflect.Descriptor instead.
-func (*ModelProvider) Descriptor() ([]byte, []int) {
+// Deprecated: Use ProcessDetail.ProtoReflect.Descriptor instead.
+func (*ProcessDetail) Descriptor() ([]byte, []int) {
 	return file_numen_v1_plugin_proto_rawDescGZIP(), []int{24}
 }
 
-func (x *ModelProvider) GetStage() string {
+func (x *ProcessDetail) GetLabel() string {
 	if x != nil {
-		return x.Stage
+		return x.Label
 	}
 	return ""
 }
 
-func (x *ModelProvider) GetProvider() string {
+func (x *ProcessDetail) GetValue() string {
 	if x != nil {
-		return x.Provider
+		return x.Value
 	}
 	return ""
 }
@@ -2057,7 +2059,7 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"\x1cWatchPluginProcessesResponse\x125\n" +
 	"\tprocesses\x18\x01 \x03(\v2\x17.numen.v1.PluginProcessR\tprocesses\x12 \n" +
 	"\ftime_unix_ms\x18\x02 \x01(\x03R\n" +
-	"timeUnixMs\"\xad\x04\n" +
+	"timeUnixMs\"\x9e\x04\n" +
 	"\rPluginProcess\x12\x1b\n" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12\x1f\n" +
 	"\vplugin_name\x18\x02 \x01(\tR\n" +
@@ -2074,11 +2076,11 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"\n" +
 	"started_by\x18\n" +
 	" \x01(\v2\x1b.numen.v1.PluginLeaseHolderR\tstartedBy\x125\n" +
-	"\aholders\x18\v \x03(\v2\x1b.numen.v1.PluginLeaseHolderR\aholders\x12@\n" +
-	"\x0fmodel_providers\x18\f \x03(\v2\x17.numen.v1.ModelProviderR\x0emodelProviders\"A\n" +
-	"\rModelProvider\x12\x14\n" +
-	"\x05stage\x18\x01 \x01(\tR\x05stage\x12\x1a\n" +
-	"\bprovider\x18\x02 \x01(\tR\bprovider\"I\n" +
+	"\aholders\x18\v \x03(\v2\x1b.numen.v1.PluginLeaseHolderR\aholders\x121\n" +
+	"\adetails\x18\f \x03(\v2\x17.numen.v1.ProcessDetailR\adetails\";\n" +
+	"\rProcessDetail\x12\x14\n" +
+	"\x05label\x18\x01 \x01(\tR\x05label\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\"I\n" +
 	"\x11PluginLeaseHolder\x12\x1c\n" +
 	"\trequester\x18\x01 \x01(\tR\trequester\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\"+\n" +
@@ -2167,7 +2169,7 @@ var file_numen_v1_plugin_proto_goTypes = []any{
 	(*RetryPluginResponse)(nil),          // 22: numen.v1.RetryPluginResponse
 	(*WatchPluginProcessesResponse)(nil), // 23: numen.v1.WatchPluginProcessesResponse
 	(*PluginProcess)(nil),                // 24: numen.v1.PluginProcess
-	(*ModelProvider)(nil),                // 25: numen.v1.ModelProvider
+	(*ProcessDetail)(nil),                // 25: numen.v1.ProcessDetail
 	(*PluginLeaseHolder)(nil),            // 26: numen.v1.PluginLeaseHolder
 	(*DeliverEventRequest)(nil),          // 27: numen.v1.DeliverEventRequest
 	(*DeliverEventResponse)(nil),         // 28: numen.v1.DeliverEventResponse
@@ -2201,7 +2203,7 @@ var file_numen_v1_plugin_proto_depIdxs = []int32{
 	34, // 19: numen.v1.PluginProcess.health:type_name -> numen.v1.HealthSeverity
 	26, // 20: numen.v1.PluginProcess.started_by:type_name -> numen.v1.PluginLeaseHolder
 	26, // 21: numen.v1.PluginProcess.holders:type_name -> numen.v1.PluginLeaseHolder
-	25, // 22: numen.v1.PluginProcess.model_providers:type_name -> numen.v1.ModelProvider
+	25, // 22: numen.v1.PluginProcess.details:type_name -> numen.v1.ProcessDetail
 	33, // 23: numen.v1.DeliverEventResponse.error:type_name -> numen.v1.ErrorCode
 	8,  // 24: numen.v1.PluginSettingOptionsBy.OptionsEntry.value:type_name -> numen.v1.PluginSettingOptions
 	1,  // 25: numen.v1.PluginLifecycleService.Ping:input_type -> numen.v1.PingRequest

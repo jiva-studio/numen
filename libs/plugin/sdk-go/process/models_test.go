@@ -24,16 +24,16 @@ type modelReports struct {
 	failNext atomic.Bool
 }
 
-func (m *modelReports) ReportModelProviders(_ context.Context, req *connect.Request[v1.ReportModelProvidersRequest]) (*connect.Response[v1.ReportModelProvidersResponse], error) {
+func (m *modelReports) ReportDetails(_ context.Context, req *connect.Request[v1.ReportDetailsRequest]) (*connect.Response[v1.ReportDetailsResponse], error) {
 	if m.failNext.Swap(false) {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("temporarily unavailable"))
 	}
-	rows := make([]string, 0, len(req.Msg.GetProviders()))
-	for _, row := range req.Msg.GetProviders() {
-		rows = append(rows, row.GetStage()+"="+row.GetProvider())
+	rows := make([]string, 0, len(req.Msg.GetDetails()))
+	for _, row := range req.Msg.GetDetails() {
+		rows = append(rows, row.GetLabel()+"="+row.GetValue())
 	}
 	m.updates <- rows
-	return connect.NewResponse(&v1.ReportModelProvidersResponse{}), nil
+	return connect.NewResponse(&v1.ReportDetailsResponse{}), nil
 }
 
 func openTestModels(t *testing.T, service *modelReports) (*process.ModelSessions, *server.Server) {
@@ -72,14 +72,14 @@ func TestModelSessionsRetainEveryLiveProviderUntilItsLastSessionCloses(t *testin
 	}
 	cpu := map[string]string{"Embeddings": "cpu"}
 	closeFirst := runtime.Track(t.Context(), cpu)
-	check("Embeddings=cpu")
+	check("Embeddings=CPU")
 	closeSecond := runtime.Track(t.Context(), cpu)
 	closeGPU := runtime.Track(t.Context(), map[string]string{"Embeddings": "cuda"})
-	check("Embeddings=cpu", "Embeddings=cuda")
+	check("Embeddings=CPU", "Embeddings=CUDA")
 	closeFirst()
 	closeFirst()
 	closeSecond()
-	check("Embeddings=cuda")
+	check("Embeddings=CUDA")
 	closeGPU()
 	check()
 }
@@ -91,7 +91,7 @@ func TestModelReportsRetryTheCurrentSnapshotAndStopOnShutdown(t *testing.T) {
 	closeCPU := models.Track(t.Context(), map[string]string{"Layout": "cpu"})
 	select {
 	case got := <-service.updates:
-		if !slices.Equal(got, []string{"Layout=cpu"}) {
+		if !slices.Equal(got, []string{"Layout=CPU"}) {
 			t.Fatalf("retried snapshot = %v", got)
 		}
 	case <-time.After(4 * time.Second):

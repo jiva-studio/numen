@@ -38,7 +38,7 @@ func (r *RunningProcesses) ListProcesses() []plugindomain.Process {
 			StartedBy: usage.StartedBy, Holders: usage.Holders,
 		}
 		if run := s.runs[id]; run != nil {
-			process.ModelProviders = slices.Clone(run.modelProviders)
+			process.Details = slices.Clone(run.details)
 		}
 		switch {
 		case usage.IsIdle && usage.IsUsed:
@@ -69,8 +69,8 @@ func (r *RunningProcesses) WatchProcesses(ctx context.Context) <-chan struct{} {
 	return watcher
 }
 
-// A delayed report from a previous process or an older model selection cannot replace the current snapshot.
-func (r *RunningProcesses) SetModelProviders(pluginID, token string, revision uint64, rows []plugindomain.ModelProvider) bool {
+// A delayed report from a previous process or an older report cannot replace the current snapshot.
+func (r *RunningProcesses) SetDetails(pluginID, token string, revision uint64, rows []plugindomain.ProcessDetail) bool {
 	s := r.sups
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -78,12 +78,12 @@ func (r *RunningProcesses) SetModelProviders(pluginID, token string, revision ui
 	if run == nil || !localendpoint.IsTokenEqual(run.endpoint.Token, token) {
 		return false
 	}
-	if revision <= run.modelRevision {
+	if revision <= run.detailRevision {
 		return true
 	}
-	run.modelRevision = revision
-	if !slices.Equal(run.modelProviders, rows) {
-		run.modelProviders = slices.Clone(rows)
+	run.detailRevision = revision
+	if !slices.Equal(run.details, rows) {
+		run.details = slices.Clone(rows)
 		notifyLocked(s)
 	}
 	return true
