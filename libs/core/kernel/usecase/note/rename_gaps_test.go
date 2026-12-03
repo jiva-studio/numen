@@ -1,11 +1,13 @@
 package note_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
@@ -93,5 +95,18 @@ func TestARenameIsBuiltOverTheMoveItWasGiven(t *testing.T) {
 	}
 	if body := c.read(t, "Entropy.md"); body != "# Old\n" {
 		t.Errorf("the note did not move:\n%s", body)
+	}
+}
+
+func TestARenameTheIndexDidNotFollowIsDoneAndSaysSo(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Old.md": "# Old\n"})
+	deps := c.moveDeps()
+	deps.Index = func(context.Context, domain.Vault, []string) error { return errDiskGone }
+
+	got, err := note.NewRename(deps, note.NewMove(deps), nil).Execute(t.Context(), c.vault, "Old.md", "Entropy")
+
+	if err != nil || !got.IndexOutdated || got.Path != "Entropy.md" {
+		t.Errorf("renamed %+v, %v, want the new path and the index reported as not following", got, err)
 	}
 }

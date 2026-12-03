@@ -73,7 +73,7 @@ func (h *Texts) WriteTextFile(
 	}
 	h.wake.ReportWrites(showing.ID, err)
 	// A write the index did not follow is on disk, so its stat is what the next write compares.
-	if err == nil {
+	if err == nil || written.IndexOutdated {
 		return connect.NewResponse(&v1.WriteTextFileResponse{
 			FileStat: convertFileStatToWire(written.FileStat), IsIndexOutdated: written.IndexOutdated,
 		}), nil

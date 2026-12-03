@@ -720,3 +720,18 @@ func TestSaveRejectsInvalidFileName(t *testing.T) {
 		})
 	}
 }
+
+func TestASaveTheIndexDidNotFollowIsSavedAndSaysSo(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
+	writing := note.NewWrite(
+		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
+		func(context.Context, domain.Vault, []string) error { return errDiskGone }, testsupport.NewClock(), nil,
+	)
+
+	saved, err := writing.Save(t.Context(), c.vault, "Entropy.md", "# Entropy\n\nMine.\n", nil)
+
+	if err != nil || !saved.IndexOutdated || saved.Path != "Entropy.md" {
+		t.Errorf("saved %+v, %v, want the file stat of the note and the index reported as not following", saved, err)
+	}
+}

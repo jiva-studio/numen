@@ -40,7 +40,7 @@ type WriteResult struct {
 
 // Execute replaces the file if it still matches the baseline and returns the new file stat, with its
 // hash and the version of the vault. A file that was written and not indexed is written: the result says so
-// in IndexOutdated, with no error.
+// in IndexOutdated, and the error is edit.ErrIndexOutdated, which the plugins see.
 func (u WriteFile) Execute(
 	ctx context.Context, v domain.Vault, path string, content []byte, baseline domain.FileStat,
 ) (WriteResult, error) {
@@ -62,9 +62,8 @@ func (u WriteFile) Execute(
 	}
 	stat := written.Stat
 	stat.Version = written.Version
-	if err := u.index(ctx, v, []string{path}); err != nil {
-		// The file is written, so a failed index update is not a failed write.
-		return WriteResult{FileStat: stat, IndexOutdated: true}, nil
+	if err := edit.WrapIndexOutdated(u.index(ctx, v, []string{path}), path); err != nil {
+		return WriteResult{FileStat: stat, IndexOutdated: true}, err
 	}
 	return WriteResult{FileStat: stat}, nil
 }

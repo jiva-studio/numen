@@ -541,3 +541,21 @@ func TestRelatedNotesCarryTheMarkerOfEachRecord(t *testing.T) {
 		t.Errorf("line = %+v %+v %+v", c, c.AB, c.BA)
 	}
 }
+
+func TestAConnectionTheIndexDidNotFollowIsSavedAndSaysSo(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Heat.md": heatNote, "Entropy.md": entropyNote})
+	deps := c.connectionDeps(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()})
+	deps.Index = func(context.Context, domain.Vault, []string) error { return errDiskGone }
+
+	isOutdated, err := note.NewSaveConnection(deps).Execute(t.Context(), c.vault, domain.Connection{
+		A: "Heat.md", B: "Entropy.md", AB: &domain.Side{Role: domain.RoleJump},
+	})
+
+	if err != nil || !isOutdated {
+		t.Errorf("got outdated %v and %v, want the index reported as not following and no error", isOutdated, err)
+	}
+	if got := c.read(t, "Heat.md"); !strings.Contains(got, "links:") {
+		t.Errorf("the connection was not written:\n%s", got)
+	}
+}
