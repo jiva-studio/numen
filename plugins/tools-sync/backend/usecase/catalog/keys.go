@@ -15,7 +15,7 @@ func NewListVaultKeys(deps Deps) *ListVaultKeys { return &ListVaultKeys{reader: 
 // Execute returns the keys of the vault in its last catalog entry, or ErrUnknownRemoteVault when the catalog has none.
 // It writes no catalog journal: a preview of a connection reads the keys and must leave the folder as it was.
 func (u *ListVaultKeys) Execute(ctx context.Context, remoteID []byte) ([]vaultlink.VaultKey, error) {
-	entries, err := u.reader.readVerified(ctx)
+	entries, err := u.reader.readCatalog(ctx)
 	if err != nil {
 		return nil, err
 	}

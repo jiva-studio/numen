@@ -58,14 +58,14 @@ type remote struct {
 type reader struct{ deps Deps }
 
 func (r reader) read(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
-	entries, err := r.readVerified(ctx)
+	entries, err := r.readCatalog(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return entries, r.keep(ctx, entries)
 }
 
-func (r reader) readVerified(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
+func (r reader) readCatalog(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
 	own, err := r.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return nil, err
