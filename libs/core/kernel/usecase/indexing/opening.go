@@ -2,7 +2,6 @@ package indexing
 
 import (
 	"context"
-	"sync/atomic"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
@@ -79,15 +78,14 @@ func (o *VaultOpener) Begin(
 }
 
 type OpenVault struct {
-	buffered       WriteRecorder
-	refresh        Refresher
-	scan           progressScanner
-	sweep          *SweepVersions
-	vault          domain.Vault
-	errorHandler   window.ErrorHandler
-	watching       runner
-	unwatched      error
-	isSweepStarted atomic.Bool
+	buffered     WriteRecorder
+	refresh      Refresher
+	scan         progressScanner
+	sweep        *SweepVersions
+	vault        domain.Vault
+	errorHandler window.ErrorHandler
+	watching     runner
+	unwatched    error
 }
 
 // progressScanner reads a whole vault into the index and reports its progress.
@@ -105,8 +103,8 @@ type runner interface {
 // GetUnwatchedReason is why the vault is not being followed, and nothing while it is.
 func (o *OpenVault) GetUnwatchedReason() error { return o.unwatched }
 
-// Read traverses the vault into the index and returns what the walk did. The first read of an open vault also
-// sweeps the text versions of the paths it no longer holds.
+// Read traverses the vault into the index and returns what the walk did. It then deletes the text versions of the
+// paths the index and the vault no longer hold.
 func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanResult, error) {
 	o.buffered.StartRecording()
 
@@ -123,10 +121,8 @@ func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanR
 	if _, err := o.refresh.Execute(ctx, o.vault, recSession); err != nil {
 		o.handleError(err)
 	}
-	if o.isSweepStarted.CompareAndSwap(false, true) {
-		if err := o.sweep.Execute(ctx, o.vault); err != nil {
-			o.handleError(err)
-		}
+	if err := o.sweep.Execute(ctx, o.vault); err != nil {
+		o.handleError(err)
 	}
 	return res, nil
 }

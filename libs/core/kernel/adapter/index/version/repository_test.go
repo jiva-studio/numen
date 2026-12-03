@@ -145,7 +145,7 @@ func TestGetVersionsByPrefixReturnsAFileAndAFolder(t *testing.T) {
 	}
 }
 
-func TestGetVersionsUnderTheRootReturnsEveryVersionOfTheVault(t *testing.T) {
+func TestGetVersionsAtTheRootReturnsEveryVersionOfTheVault(t *testing.T) {
 	repo := openRepository(t)
 	save(t, repo,
 		newVersion("talks/a.mp3", "p.one", "k"),
