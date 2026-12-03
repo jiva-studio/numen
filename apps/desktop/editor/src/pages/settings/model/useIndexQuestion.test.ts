@@ -21,7 +21,8 @@ const create = (
   const onChange = vi.fn()
   const onCancel = vi.fn()
   const question = useIndexQuestion({
-    getConnections: () => ({ countNotes: () => Promise.resolve(3) }) as unknown as InstallationConnections,
+    getConnections: () =>
+      ({ countNotes: () => Promise.resolve(3) }) as unknown as InstallationConnections,
     getText: (_rows, count) => `${count} notes`,
     getOperations: () => options.operations ?? [INDEXING_OPERATION],
     getDraftCount: () => options.drafts ?? 1,
