@@ -4,7 +4,6 @@ import { createWindowApp } from './createWindowApp'
 
 describe('an error the window does not handle', () => {
   it('is written to the application log', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const writeLog = vi.fn(() => ({}))
     const transport = createCoreHandlerTransport({ writeLog })
     createWindowApp(transport, window)

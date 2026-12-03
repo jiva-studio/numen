@@ -9,23 +9,26 @@ const getComponentName = (instance: ComponentPublicInstance | null): string =>
 
 /**
  * Records in the application log every error the window does not handle: one a component raises,
- * one an event listener throws, and a rejection no one awaits. The console still shows each one.
- * A recorder that fails is shown on the console only, so its failure is not recorded in turn.
+ * one an event listener throws, and a rejection no one awaits. An error of a component is reported
+ * to `target` as uncaught, so the console shows it as before. A record that fails is dropped,
+ * as the log is where it would be reported.
  */
 export function recordUncaughtErrors(app: App, target: Window, record: ErrorRecorder): void {
   const write = (error: unknown, place?: ErrorPlace): void => {
-    try {
-      Promise.resolve(record(createErrorRecord(error, place))).catch(console.error)
-    } catch (failure) {
-      console.error(failure)
-    }
+    Promise.resolve()
+      .then(() => record(createErrorRecord(error, place)))
+      .catch(() => undefined)
   }
+  const places = new Map<unknown, ErrorPlace>()
   app.config.errorHandler = (error, instance, info) => {
-    console.error(error)
-    write(error, { info, component: getComponentName(instance) })
+    places.set(error, { info, component: getComponentName(instance) })
+    target.reportError(error)
   }
   target.addEventListener('error', (event) => {
-    write(event.error ?? event.message)
+    const error: unknown = event.error ?? event.message
+    const place = places.get(error)
+    places.delete(error)
+    write(error, place)
   })
   target.addEventListener('unhandledrejection', (event) => {
     write(event.reason)

@@ -4,7 +4,7 @@ import { recordUncaughtErrors } from './recordUncaughtErrors'
 
 const NoteList = defineComponent({
   name: 'NoteList',
-  render() {
+  setup: () => () => {
     throw new Error('The note list could not be drawn')
   },
 })
@@ -18,6 +18,8 @@ const SaveButton = defineComponent({
       },
     }),
 })
+
+const Blank = defineComponent({ setup: () => () => h('div') })
 
 const errorOf = (message: string, place: Record<string, string> = {}) => ({
   level: 'error',
@@ -33,21 +35,28 @@ const rejectUnawaited = (reason: unknown): void => {
   window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise, reason }))
 }
 
+/** Lets the records queued by the errors so far be written. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
 describe('recordUncaughtErrors', () => {
   let app: App
   let host: HTMLElement
-  const consoleError = vi.spyOn(console, 'error')
+  const uncaught: unknown[] = []
+  const onUncaught = (event: ErrorEvent): void => {
+    uncaught.push(event.error)
+  }
 
   beforeEach(() => {
-    consoleError.mockImplementation(() => undefined)
     host = document.createElement('div')
     document.body.append(host)
+    window.addEventListener('error', onUncaught)
   })
 
   afterEach(() => {
     app.unmount()
     host.remove()
-    consoleError.mockReset()
+    window.removeEventListener('error', onUncaught)
+    uncaught.length = 0
   })
 
   const startWindow = (
@@ -59,9 +68,10 @@ describe('recordUncaughtErrors', () => {
     app.mount(host)
   }
 
-  it('records an error a component throws while it renders, and shows it on the console', () => {
+  it('records an error a component throws while it renders, and reports it as uncaught', async () => {
     const record = vi.fn()
     startWindow(NoteList, record)
+    await settle()
 
     expect(record.mock.calls).toEqual([
       [
@@ -71,14 +81,15 @@ describe('recordUncaughtErrors', () => {
         }),
       ],
     ])
-    expect(consoleError).toHaveBeenCalledWith(new Error('The note list could not be drawn'))
+    expect(uncaught).toEqual([new Error('The note list could not be drawn')])
   })
 
-  it('records an error a handler of a component throws on a click', () => {
+  it('records an error a handler of a component throws on a click', async () => {
     const record = vi.fn()
     startWindow(SaveButton, record)
 
     host.querySelector('button')?.click()
+    await settle()
 
     expect(record.mock.calls).toEqual([
       [
@@ -90,25 +101,27 @@ describe('recordUncaughtErrors', () => {
     ])
   })
 
-  it('records an error an event listener of the page throws', () => {
+  it('records an error an event listener of the page throws', async () => {
     const record = vi.fn()
-    startWindow(defineComponent({ render: () => h('div') }), record)
+    startWindow(Blank, record)
     const link = document.createElement('a')
     link.addEventListener('click', () => {
       throw new Error('The link has no address')
     })
 
     link.click()
+    await settle()
 
     expect(record.mock.calls).toEqual([[errorOf('The link has no address')]])
   })
 
-  it('records a rejection no one awaits', () => {
+  it('records a rejection no one awaits', async () => {
     const record = vi.fn()
-    startWindow(defineComponent({ render: () => h('div') }), record)
+    startWindow(Blank, record)
 
     rejectUnawaited(new Error('The vault list did not load'))
     rejectUnawaited('The vault is locked')
+    await settle()
 
     expect(record.mock.calls).toEqual([
       [errorOf('The vault list did not load')],
@@ -116,25 +129,23 @@ describe('recordUncaughtErrors', () => {
     ])
   })
 
-  it('records an error once when the recorder throws, and shows the failure on the console', () => {
-    const failure = new Error('The log is closed')
+  it('records an error once when the recorder throws', async () => {
     const record = vi.fn(() => {
-      throw failure
+      throw new Error('The log is closed')
     })
     startWindow(NoteList, record)
+    await settle()
 
     expect(record).toHaveBeenCalledTimes(1)
-    expect(consoleError).toHaveBeenCalledWith(failure)
+    expect(uncaught).toEqual([new Error('The note list could not be drawn')])
   })
 
-  it('records an error once when the recorder rejects, and shows the failure on the console', async () => {
-    const failure = new Error('The log is closed')
-    const record = vi.fn(() => Promise.reject(failure))
+  it('records an error once when the recorder rejects', async () => {
+    const record = vi.fn(() => Promise.reject(new Error('The log is closed')))
     startWindow(NoteList, record)
+    await settle()
 
-    await vi.waitFor(() => {
-      expect(consoleError).toHaveBeenCalledWith(failure)
-    })
     expect(record).toHaveBeenCalledTimes(1)
+    expect(uncaught).toEqual([new Error('The note list could not be drawn')])
   })
 })
