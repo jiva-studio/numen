@@ -76,7 +76,7 @@ func (h heads) add(vault transfer.Vault, authors trust.Authors, changes []*note.
 			IsDeleted: rev.IsDeleted, IsBlobMissing: false,
 		}
 		if key, isKnown := vault.GetKey(rev.Epoch); isKnown && !rev.IsDeleted {
-			if meta, err := note.OpenMeta(key, vault.ID, rev.FileID, rev.EncryptedMeta); err == nil {
+			if meta, err := note.OpenStoredRevision(key, stored, vault.ID, authors.IsTrusted, format); err == nil {
 				head.Hash, head.Path = meta.Hash, meta.Path
 			}
 		}

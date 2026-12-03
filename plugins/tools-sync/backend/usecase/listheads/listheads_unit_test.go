@@ -544,3 +544,36 @@ func TestListHeads_StuckPageReturnsError(t *testing.T) {
 		t.Errorf("GetPage calls = %d, want 1", len(revs.calls))
 	}
 }
+
+func TestListHeads_OmitsHeadWhoseMetadataAPullRejects(t *testing.T) {
+	t.Parallel()
+	vaultID := bytes.Repeat([]byte{0x0d}, 16)
+	var key0 [32]byte
+	copy(key0[:], bytes.Repeat([]byte{0x21}, 32))
+	body := vaultlink.CatalogBody{Name: "Notes", Keys: []vaultlink.VaultKey{{Epoch: 0, Key: key0[:]}}}
+	deps, deviceSignKey, validSig, _, revs := createBaseDeps(t, vaultID, body)
+
+	valid := createLiveStoredRevision(t, vaultID, bytes.Repeat([]byte{0x01}, 16), deviceSignKey, validSig, key0, 0, 1, "ok.md", "hash-ok")
+	shortKey := createLiveStoredRevision(t, vaultID, bytes.Repeat([]byte{0x02}, 16), deviceSignKey, validSig, key0, 0, 2, "short-key.md", "hash-short")
+	sealed, err := note.SealMeta(rand.Reader, key0, vaultID, shortKey.Revision.FileID, note.Meta{
+		Path: "short-key.md", Size: 12, Hash: "hash-short", Key: bytes.Repeat([]byte{0x42}, 31), Kind: note.KindMarkdown,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shortKey.Revision.EncryptedMeta = sealed
+	id := stubRevisionFormat{validSig: validSig}.GetRevisionID(shortKey.Revision)
+	shortKey.ID = id[:]
+	badPath := createLiveStoredRevision(t, vaultID, bytes.Repeat([]byte{0x03}, 16), deviceSignKey, validSig, key0, 0, 3, "../escape.md", "hash-path")
+	revs.pages = []note.RevisionPage{{Changes: []*note.StoredRevision{valid, shortKey, badPath}, NextSeq: 3}}
+
+	got, err := build(deps).Execute(t.Context(), hex.EncodeToString(vaultID))
+	if err != nil {
+		t.Fatalf("ListHeads() error = %v", err)
+	}
+
+	want := []ports.Head{{Path: "ok.md", Hash: "hash-ok"}}
+	if len(got) != 1 || got[0] != want[0] {
+		t.Errorf("ListHeads() = %+v, want %+v", got, want)
+	}
+}
