@@ -111,3 +111,89 @@ func TestFollower_RefusesAnEntryOfARevokedDeviceOutsideItsBoundary(t *testing.T)
 		})
 	}
 }
+
+func (w *world) forgeFirstEntries(device identity.DeviceKey) []*share.LogEntry {
+	forged := clone(w.entries[:2])
+	forged[0].VaultID = bytes.Repeat([]byte{6}, 16)
+	w.sign(forged[0], device)
+	forged[1].PrevHash = mustPrev(forged[0])
+	w.sign(forged[1], device)
+	return forged
+}
+
+func TestFollower_RefusesALogThatEndsBeforeTheBoundaryOfARevokedDevice(t *testing.T) {
+	for name, serve := range map[string]func(w *world) []*share.LogEntry{
+		"entries the revoked device signed anew": func(w *world) []*share.LogEntry { return w.forgeFirstEntries(w.owner.device) },
+		"the first entries of the log":           func(w *world) []*share.LogEntry { return w.entries[:2] },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			_, rules := w.revokeLaptop(t, []identity.LogPosition{w.getBoundary(3)})
+
+			_, err := followWith(t.Context(), rules, serve(w))
+
+			if !errors.Is(err, share.ErrDamagedLog) {
+				t.Errorf("error = %v, want ErrDamagedLog for entries of the revoked device in a log short of its boundary", err)
+			}
+		})
+	}
+}
+
+func TestFollower_RefusesAnotherEntryOfAnActiveDeviceAtTheBoundaryOfARevokedDevice(t *testing.T) {
+	w := newWorld(t)
+	desktop, rules := w.revokeLaptop(t, []identity.LogPosition{w.getBoundary(3)})
+	w.sign(w.entries[2], desktop)
+
+	_, err := followWith(t.Context(), rules, w.entries)
+
+	if !errors.Is(err, share.ErrDamagedLog) {
+		t.Errorf("error = %v, want ErrDamagedLog for a log whose entry at the boundary version is not the recorded one", err)
+	}
+}
+
+func TestFollower_ContinuesToTheBoundaryFromAPositionVerifiedBeforeTheRevoke(t *testing.T) {
+	for name, test := range map[string]struct {
+		served  func(w *world) []*share.LogEntry
+		isValid bool
+	}{
+		"entries that reach the boundary":      {served: func(w *world) []*share.LogEntry { return w.entries[1:] }, isValid: true},
+		"entries that end before the boundary": {served: func(w *world) []*share.LogEntry { return w.entries[1:2] }, isValid: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			before := share.NewFollower(w.rules(t), share.Position{})
+			if err := before.Follow(t.Context(), w.entries[:1]); err != nil {
+				t.Fatal(err)
+			}
+			_, rules := w.revokeLaptop(t, []identity.LogPosition{w.getBoundary(3)})
+
+			err := share.NewFollower(rules, before.GetPosition()).Follow(t.Context(), test.served(w))
+
+			if test.isValid && err != nil {
+				t.Errorf("error = %v, want the entries of the revoked device up to its boundary followed", err)
+			}
+			if !test.isValid && !errors.Is(err, share.ErrDamagedLog) {
+				t.Errorf("error = %v, want ErrDamagedLog for entries of the revoked device short of its boundary", err)
+			}
+		})
+	}
+}
+
+func TestFollower_ContinuesFromAPositionVerifiedPastTheBoundary(t *testing.T) {
+	w := newWorld(t)
+	desktop, rules := w.revokeLaptop(t, []identity.LogPosition{w.getBoundary(2)})
+	w.sign(w.entries[2], desktop)
+	first := share.NewFollower(rules, share.Position{})
+	if err := first.Follow(t.Context(), w.entries); err != nil {
+		t.Fatal(err)
+	}
+	w.append(t, &share.LogEntry{Kind: share.LogClose, Epoch: 1})
+	w.sign(w.entries[3], desktop)
+
+	next := share.NewFollower(rules, first.GetPosition())
+	err := next.Follow(t.Context(), w.entries[3:])
+
+	if err != nil || next.GetPosition().Version != 4 {
+		t.Errorf("position = %+v, error = %v, want the entry of the desktop followed to version 4", next.GetPosition(), err)
+	}
+}
