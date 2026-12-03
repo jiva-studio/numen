@@ -11,7 +11,7 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
 
-func TestAppendShareLogEntry_SendsTheSealsBesideTheEntry(t *testing.T) {
+func TestAppendShareLogEntry_SendsTheSealsNextToTheEntry(t *testing.T) {
 	t.Parallel()
 	stub, address := serveShareStub(t, syncprotocol.Version)
 	stub.appended = &syncv1.AppendShareLogEntryResponse{Committed: true}
@@ -60,7 +60,7 @@ func TestGetShareLog_ReturnsTheSealOfTheReaderFromTheLastPage(t *testing.T) {
 	}
 }
 
-func TestGetShareLog_TakesNoSealFromAPageWithMoreAfterIt(t *testing.T) {
+func TestGetShareLog_ReadsNoSealFromAPageWithMoreAfterIt(t *testing.T) {
 	t.Parallel()
 	stub, address := serveShareStub(t, syncprotocol.Version)
 	stub.pages = [][]*syncv1.ShareLogEntry{{newLogEntry(1)}, {newLogEntry(2)}}

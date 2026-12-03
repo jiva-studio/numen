@@ -135,7 +135,7 @@ type stubShareFormat struct {
 func (f *stubShareFormat) CheckEntry(_ *domainshare.LogEntry) error { return f.checkErr }
 
 func (f *stubShareFormat) GetEntryID(entry *domainshare.LogEntry) [32]byte {
-	return sha256.Sum256(fmt.Appendf(nil, "%x:%d:%d:%x", entry.ShareRootID, entry.Version, entry.Kind, entry.PrevHash))
+	return sha256.Sum256(fmt.Appendf(nil, "%x:%d:%d:%x:%x:%x", entry.ShareRootID, entry.Version, entry.Kind, entry.PrevHash, entry.OwnerBody, entry.Signature))
 }
 
 func (f *stubShareFormat) GetEntryMessage(entry *domainshare.LogEntry) []byte {
@@ -418,30 +418,38 @@ func newShareEnv(t *testing.T) *shareEnv {
 	}
 }
 
-func (e *shareEnv) makeSignedLogEntry(
-	t *testing.T, shareID []byte, version uint64, epoch uint32,
-	kind domainshare.LogKind, folder string, keys domainshare.Keys, readers []domainshare.Reader,
-) *domainshare.LogEntry {
+func (e *shareEnv) makeCreateEntry(t *testing.T, shareID []byte, folder string, key [32]byte) *domainshare.LogEntry {
 	t.Helper()
-	rawBody, err := (domainshare.OwnerBody{Folder: folder, Keys: keys, Readers: readers}).Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	sealedOwner, err := e.crypto.SealData(t.Context(), domainshare.GetOwnerBodyContext(shareID, version), rawBody)
-	if err != nil {
-		t.Fatal(err)
-	}
+	commitment := domainshare.GetKeyCommitment(key, shareID, 0)
 	entry := &domainshare.LogEntry{
-		ShareRootID: shareID,
-		VaultID:     e.remote,
-		Version:     version,
-		Epoch:       epoch,
-		Kind:        kind,
-		OwnerBody:   sealedOwner,
-		AuthorKey:   e.acc.deviceKey,
+		ShareRootID: shareID, VaultID: e.remote, Version: 1, Epoch: 0, Kind: domainshare.LogCreate, AuthorKey: e.acc.deviceKey,
+		KeyCommitment: commitment[:],
+	}
+	e.signEntry(t, entry, domainshare.OwnerBody{Folder: folder, Key: key[:]})
+	return entry
+}
+
+func (e *shareEnv) makeNextEntry(t *testing.T, prev *domainshare.LogEntry, kind domainshare.LogKind, subject []byte, body domainshare.OwnerBody) *domainshare.LogEntry {
+	t.Helper()
+	prevID := e.shareFmt.GetEntryID(prev)
+	entry := &domainshare.LogEntry{
+		ShareRootID: prev.ShareRootID, Version: prev.Version + 1, PrevHash: prevID[:], Epoch: prev.Epoch, Kind: kind, SubjectKey: subject,
+		AuthorKey: e.acc.deviceKey,
+	}
+	e.signEntry(t, entry, body)
+	return entry
+}
+
+func (e *shareEnv) signEntry(t *testing.T, entry *domainshare.LogEntry, body domainshare.OwnerBody) {
+	t.Helper()
+	rawBody, err := body.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry.OwnerBody, err = e.crypto.SealData(t.Context(), domainshare.GetOwnerBodyContext(entry.ShareRootID, entry.Version), rawBody); err != nil {
+		t.Fatal(err)
 	}
 	entry.Signature = computeTestSig(e.acc.deviceKey, e.shareFmt.GetEntryMessage(entry))
-	return entry
 }
 
 func (e *shareEnv) makeStoredRevision(t *testing.T, fileID []byte, path string, fileVersion uint64, epoch uint32, vaultKey [32]byte) *note.StoredRevision {
@@ -595,11 +603,9 @@ func TestReadShares_ExecuteAndReadRoot(t *testing.T) {
 		otherVault := []byte{9, 9, 9, 9}
 		var k0 [32]byte
 		k0[0] = 7
-		keys := domainshare.Keys{}.Add(0, k0)
-
-		entryA1 := env.makeSignedLogEntry(t, shareA, 1, 0, domainshare.LogCreate, "/Docs/", keys, nil)
-		entryA2 := env.makeSignedLogEntry(t, shareA, 2, 0, domainshare.LogClose, "/Docs/", keys, nil)
-		entryB1 := env.makeSignedLogEntry(t, shareB, 1, 0, domainshare.LogCreate, "Notes", keys, nil)
+		entryA1 := env.makeCreateEntry(t, shareA, "/Docs/", k0)
+		entryA2 := env.makeNextEntry(t, entryA1, domainshare.LogClose, nil, domainshare.OwnerBody{})
+		entryB1 := env.makeCreateEntry(t, shareB, "Notes", k0)
 
 		env.shares.summaries = []domainshare.Summary{
 			{ShareRootID: []byte("ignored"), VaultID: otherVault, HeadVersion: 1},
@@ -623,26 +629,30 @@ func TestReadShares_ExecuteAndReadRoot(t *testing.T) {
 		if roots[1].Folder != "Notes" || roots[1].Version != 1 || !roots[1].IsClosed || roots[1].Phase != domainshare.PhaseActive {
 			t.Errorf("roots[1] = %+v", roots[1])
 		}
-		// HeadVersion 1 for shareB requested since=0.
 		if env.shares.lastSince != 0 {
-			t.Errorf("lastSince for HeadVersion=1 was %d, want 0", env.shares.lastSince)
+			t.Errorf("lastSince of a share with no cached state was %d, want 0", env.shares.lastSince)
 		}
 	})
 
-	t.Run("readRoot passes since = HeadVersion-1 when HeadVersion > 1 and rejects invalid heads", func(t *testing.T) {
+	t.Run("readRoot follows the whole log of an uncached share and refuses a damaged one", func(t *testing.T) {
 		t.Parallel()
 		shareID := []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
 		var k0 [32]byte
-		keys := domainshare.Keys{}.Add(0, k0)
+		summary := domainshare.Summary{ShareRootID: shareID, VaultID: nil, HeadVersion: 1}
+		readRoot := func(env *shareEnv, summary domainshare.Summary) (domainshare.Root, error) {
+			return NewReadShares(env.deps).readRoot(t.Context(), summary, env.acc.chain, &ownedCache{rows: nil, isChanged: false})
+		}
 
-		t.Run("since for HeadVersion 5 is 4", func(t *testing.T) {
+		t.Run("an uncached share at version 3 is read from version 0", func(t *testing.T) {
 			t.Parallel()
 			env := newShareEnv(t)
-			entry := env.makeSignedLogEntry(t, shareID, 5, 0, domainshare.LogCreate, "A", keys, nil)
-			env.shares.logs[hex.EncodeToString(shareID)] = []*domainshare.LogEntry{entry}
-			root, err := NewReadShares(env.deps).readRoot(t.Context(), domainshare.Summary{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 5}, env.acc.chain)
-			if err != nil || root.Version != 5 || env.shares.lastSince != 4 {
-				t.Fatalf("got (v=%d, since=%d, err=%v), want (5, 4, nil)", root.Version, env.shares.lastSince, err)
+			created := env.makeCreateEntry(t, shareID, "A", k0)
+			renamed := env.makeNextEntry(t, created, domainshare.LogUpdate, nil, domainshare.OwnerBody{Folder: "B"})
+			again := env.makeNextEntry(t, renamed, domainshare.LogUpdate, nil, domainshare.OwnerBody{Folder: "C"})
+			env.shares.logs[hex.EncodeToString(shareID)] = []*domainshare.LogEntry{created, renamed, again}
+			root, err := readRoot(env, domainshare.Summary{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 3})
+			if err != nil || root.Version != 3 || root.Folder != "C" || env.shares.lastSince != 0 {
+				t.Fatalf("got (v=%d, folder=%q, since=%d, err=%v), want (3, C, 0, nil)", root.Version, root.Folder, env.shares.lastSince, err)
 			}
 		})
 
@@ -650,12 +660,12 @@ func TestReadShares_ExecuteAndReadRoot(t *testing.T) {
 			t.Parallel()
 			env := newShareEnv(t)
 			env.shares.getLogErr = sentinel
-			if _, err := NewReadShares(env.deps).readRoot(t.Context(), domainshare.Summary{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 1}, env.acc.chain); !errors.Is(err, sentinel) {
+			if _, err := readRoot(env, summary); !errors.Is(err, sentinel) {
 				t.Fatalf("GetLog err = %v, want %v", err, sentinel)
 			}
 
 			env.shares.getLogErr = nil
-			if _, err := NewReadShares(env.deps).readRoot(t.Context(), domainshare.Summary{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 1}, env.acc.chain); !errors.Is(err, errNoHead) {
+			if _, err := readRoot(env, summary); !errors.Is(err, errNoHead) {
 				t.Fatalf("empty log err = %v, want errNoHead", err)
 			}
 		})
@@ -663,15 +673,15 @@ func TestReadShares_ExecuteAndReadRoot(t *testing.T) {
 		t.Run("bad server chain", func(t *testing.T) {
 			t.Parallel()
 			env := newShareEnv(t)
-			entry := env.makeSignedLogEntry(t, shareID, 1, 0, domainshare.LogCreate, "A", keys, nil)
+			entry := env.makeCreateEntry(t, shareID, "A", k0)
 			env.shares.logs[hex.EncodeToString(shareID)] = []*domainshare.LogEntry{entry}
 			env.shares.logChain = []byte("corrupt")
-			if _, err := NewReadShares(env.deps).readRoot(t.Context(), domainshare.Summary{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 1}, env.acc.chain); err == nil {
+			if _, err := readRoot(env, summary); err == nil {
 				t.Fatalf("expected bad chain error")
 			}
 		})
 
-		t.Run("checkHead rejects each failure condition", func(t *testing.T) {
+		t.Run("an entry that does not verify damages the log", func(t *testing.T) {
 			t.Parallel()
 			cases := []struct {
 				name  string
@@ -682,14 +692,19 @@ func TestReadShares_ExecuteAndReadRoot(t *testing.T) {
 				{"short signature", func(_ *shareEnv, entry *domainshare.LogEntry) { entry.Signature = make([]byte, 63) }},
 				{"untrusted author", func(_ *shareEnv, entry *domainshare.LogEntry) { entry.AuthorKey = make([]byte, 32) }},
 				{"invalid signature", func(env *shareEnv, _ *domainshare.LogEntry) { env.shareFmt.forceBadSig = true }},
+				{"key commitment of another key", func(env *shareEnv, entry *domainshare.LogEntry) {
+					other := domainshare.GetKeyCommitment([32]byte{1}, shareID, 0)
+					entry.KeyCommitment = other[:]
+					entry.Signature = computeTestSig(env.acc.deviceKey, env.shareFmt.GetEntryMessage(entry))
+				}},
 			}
 			for _, tc := range cases {
 				env := newShareEnv(t)
-				entry := env.makeSignedLogEntry(t, shareID, 1, 0, domainshare.LogCreate, "A", keys, nil)
+				entry := env.makeCreateEntry(t, shareID, "A", k0)
 				tc.setup(env, entry)
 				env.shares.logs[hex.EncodeToString(shareID)] = []*domainshare.LogEntry{entry}
-				if _, err := NewReadShares(env.deps).readRoot(t.Context(), domainshare.Summary{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 1}, env.acc.chain); !errors.Is(err, errBadHead) {
-					t.Errorf("%s: err = %v, want errBadHead", tc.name, err)
+				if _, err := readRoot(env, summary); !errors.Is(err, domainshare.ErrDamagedLog) {
+					t.Errorf("%s: err = %v, want ErrDamagedLog", tc.name, err)
 				}
 			}
 		})
@@ -697,10 +712,10 @@ func TestReadShares_ExecuteAndReadRoot(t *testing.T) {
 		t.Run("OpenData error and invalid owner body JSON", func(t *testing.T) {
 			t.Parallel()
 			env := newShareEnv(t)
-			entry := env.makeSignedLogEntry(t, shareID, 1, 0, domainshare.LogCreate, "A", keys, nil)
+			entry := env.makeCreateEntry(t, shareID, "A", k0)
 			env.shares.logs[hex.EncodeToString(shareID)] = []*domainshare.LogEntry{entry}
 			env.crypto.openErr = sentinel
-			if _, err := NewReadShares(env.deps).readRoot(t.Context(), domainshare.Summary{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 1}, env.acc.chain); !errors.Is(err, sentinel) {
+			if _, err := readRoot(env, summary); !errors.Is(err, sentinel) {
 				t.Fatalf("OpenData err = %v, want %v", err, sentinel)
 			}
 
@@ -711,7 +726,7 @@ func TestReadShares_ExecuteAndReadRoot(t *testing.T) {
 			}
 			entry.OwnerBody = badSealed
 			entry.Signature = computeTestSig(env.acc.deviceKey, env.shareFmt.GetEntryMessage(entry))
-			if _, err := NewReadShares(env.deps).readRoot(t.Context(), domainshare.Summary{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 1}, env.acc.chain); err == nil {
+			if _, err := readRoot(env, summary); err == nil {
 				t.Fatalf("expected ParseOwnerBody error")
 			}
 		})
@@ -724,7 +739,6 @@ func TestBase_SignAppendChangePhaseAndGetShare(t *testing.T) {
 	shareID := []byte{3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3}
 	var key0 [32]byte
 	key0[0] = 0x99
-	keys := domainshare.Keys{}.Add(0, key0)
 
 	t.Run("sign handles folder name, vault root catalog name, PrevHash, and errors", func(t *testing.T) {
 		t.Parallel()
@@ -733,22 +747,19 @@ func TestBase_SignAppendChangePhaseAndGetShare(t *testing.T) {
 		var prev [32]byte
 		prev[0] = 0xab
 
-		// Missing key for epoch -> errNoKey.
-		if _, err := b.sign(t.Context(), unitShareVault, shareID, 1, prev, draft{
-			kind: domainshare.LogCreate, vaultID: env.remote, epoch: 1, body: domainshare.OwnerBody{Folder: "A", Keys: keys},
-		}); !errors.Is(err, errNoKey) {
-			t.Fatalf("missing key err = %v, want errNoKey", err)
-		}
-
 		// Version 1 with subfolder: PrevHash nil, ShareBody has folder basename, Links not read.
 		e1, err := b.sign(t.Context(), unitShareVault, shareID, 1, prev, draft{
-			kind: domainshare.LogCreate, vaultID: env.remote, epoch: 0, body: domainshare.OwnerBody{Folder: "Work/Specs", Keys: keys},
+			kind: domainshare.LogCreate, vaultID: env.remote, epoch: 0, key: key0, folder: "Work/Specs",
+			body: domainshare.OwnerBody{Folder: "Work/Specs", Key: key0[:]},
 		})
 		if err != nil {
 			t.Fatalf("sign v1 err = %v", err)
 		}
 		if e1.PrevHash != nil || env.links.readCalls != 0 {
 			t.Errorf("v1 PrevHash=%x linkReads=%d, want nil and 0", e1.PrevHash, env.links.readCalls)
+		}
+		if !domainshare.IsCommittedKey(key0, shareID, 0, e1.KeyCommitment) {
+			t.Errorf("v1 KeyCommitment = %x, want the commitment to the key", e1.KeyCommitment)
 		}
 		body1, err := domainshare.OpenBody(key0, shareID, 0, e1.ShareBody)
 		if err != nil || body1.Name != "Specs" {
@@ -757,13 +768,16 @@ func TestBase_SignAppendChangePhaseAndGetShare(t *testing.T) {
 
 		// Version 2 with root folder "": PrevHash set, ShareBody uses link.CatalogName.
 		e2, err := b.sign(t.Context(), unitShareVault, shareID, 2, prev, draft{
-			kind: domainshare.LogUpdate, vaultID: env.remote, epoch: 0, body: domainshare.OwnerBody{Folder: "", Keys: keys},
+			kind: domainshare.LogUpdate, vaultID: env.remote, epoch: 0, key: key0, folder: "", body: domainshare.OwnerBody{Folder: ""},
 		})
 		if err != nil {
 			t.Fatalf("sign v2 err = %v", err)
 		}
 		if !bytes.Equal(e2.PrevHash, prev[:]) || env.links.readCalls != 1 {
 			t.Errorf("v2 PrevHash=%x linkReads=%d, want prev and 1", e2.PrevHash, env.links.readCalls)
+		}
+		if e2.KeyCommitment != nil {
+			t.Errorf("v2 KeyCommitment = %x, want none on an update", e2.KeyCommitment)
 		}
 		body2, err := domainshare.OpenBody(key0, shareID, 0, e2.ShareBody)
 		if err != nil || body2.Name != "My Vault" {
@@ -772,33 +786,33 @@ func TestBase_SignAppendChangePhaseAndGetShare(t *testing.T) {
 
 		// Error paths in sign: SealData, ReadLink for root, SealBody random, GetPublicIdentity, SignAsDevice.
 		env.crypto.sealErr = sentinel
-		if _, err := b.sign(t.Context(), unitShareVault, shareID, 1, prev, draft{epoch: 0, body: domainshare.OwnerBody{Folder: "A", Keys: keys}}); !errors.Is(err, sentinel) {
+		if _, err := b.sign(t.Context(), unitShareVault, shareID, 1, prev, draft{epoch: 0, key: key0, folder: "A", body: domainshare.OwnerBody{Folder: "A"}}); !errors.Is(err, sentinel) {
 			t.Fatalf("SealData err = %v, want %v", err, sentinel)
 		}
 		env.crypto.sealErr = nil
 
 		env.links.readErr = sentinel
-		if _, err := b.sign(t.Context(), unitShareVault, shareID, 1, prev, draft{epoch: 0, body: domainshare.OwnerBody{Folder: "", Keys: keys}}); !errors.Is(err, sentinel) {
+		if _, err := b.sign(t.Context(), unitShareVault, shareID, 1, prev, draft{epoch: 0, key: key0, folder: "", body: domainshare.OwnerBody{Folder: ""}}); !errors.Is(err, sentinel) {
 			t.Fatalf("getShareName ReadLink err = %v, want %v", err, sentinel)
 		}
 		env.links.readErr = nil
 
 		env.deps.Random = &limitRandom{remaining: 0, err: sentinel}
 		b.deps = env.deps
-		if _, err := b.sign(t.Context(), unitShareVault, shareID, 1, prev, draft{epoch: 0, body: domainshare.OwnerBody{Folder: "A", Keys: keys}}); !errors.Is(err, sentinel) {
+		if _, err := b.sign(t.Context(), unitShareVault, shareID, 1, prev, draft{epoch: 0, key: key0, folder: "A", body: domainshare.OwnerBody{Folder: "A"}}); !errors.Is(err, sentinel) {
 			t.Fatalf("SealBody random err = %v, want %v", err, sentinel)
 		}
 		env.deps.Random = rand.Reader
 		b.deps = env.deps
 
 		env.id.idErr = sentinel
-		if _, err := b.sign(t.Context(), unitShareVault, shareID, 1, prev, draft{epoch: 0, body: domainshare.OwnerBody{Folder: "A", Keys: keys}}); !errors.Is(err, sentinel) {
+		if _, err := b.sign(t.Context(), unitShareVault, shareID, 1, prev, draft{epoch: 0, key: key0, folder: "A", body: domainshare.OwnerBody{Folder: "A"}}); !errors.Is(err, sentinel) {
 			t.Fatalf("GetPublicIdentity err = %v, want %v", err, sentinel)
 		}
 		env.id.idErr = nil
 
 		env.id.signErr = sentinel
-		if _, err := b.sign(t.Context(), unitShareVault, shareID, 1, prev, draft{epoch: 0, body: domainshare.OwnerBody{Folder: "A", Keys: keys}}); !errors.Is(err, sentinel) {
+		if _, err := b.sign(t.Context(), unitShareVault, shareID, 1, prev, draft{epoch: 0, key: key0, folder: "A", body: domainshare.OwnerBody{Folder: "A"}}); !errors.Is(err, sentinel) {
 			t.Fatalf("SignAsDevice err = %v, want %v", err, sentinel)
 		}
 	})
@@ -812,22 +826,22 @@ func TestBase_SignAppendChangePhaseAndGetShare(t *testing.T) {
 		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) {
 			return false, fmt.Errorf("wrapped: %w", domainshare.ErrReaderNotAdded)
 		}
-		if err := b.appendEntry(t.Context(), entry); !errors.Is(err, domainshare.ErrReaderNotAdded) {
+		if err := b.appendEntry(t.Context(), entry, nil); !errors.Is(err, domainshare.ErrReaderNotAdded) {
 			t.Fatalf("err = %v, want ErrReaderNotAdded", err)
 		}
 
 		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) { return false, sentinel }
-		if err := b.appendEntry(t.Context(), entry); !errors.Is(err, sentinel) {
+		if err := b.appendEntry(t.Context(), entry, nil); !errors.Is(err, sentinel) {
 			t.Fatalf("err = %v, want %v", err, sentinel)
 		}
 
 		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) { return false, nil }
-		if err := b.appendEntry(t.Context(), entry); !errors.Is(err, errMoved) {
+		if err := b.appendEntry(t.Context(), entry, nil); !errors.Is(err, errMoved) {
 			t.Fatalf("err = %v, want errMoved", err)
 		}
 
 		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) { return true, nil }
-		if err := b.appendEntry(t.Context(), entry); err != nil {
+		if err := b.appendEntry(t.Context(), entry, nil); err != nil {
 			t.Fatalf("err = %v, want nil", err)
 		}
 	})
@@ -835,13 +849,14 @@ func TestBase_SignAppendChangePhaseAndGetShare(t *testing.T) {
 	t.Run("change retries on errMoved, returns ErrLogBusy after maxTries, and stops on other errors", func(t *testing.T) {
 		t.Parallel()
 		env := newShareEnv(t)
-		entry := env.makeSignedLogEntry(t, shareID, 1, 0, domainshare.LogCreate, "Docs", keys, nil)
+		entry := env.makeCreateEntry(t, shareID, "Docs", key0)
 		env.shares.summaries = []domainshare.Summary{{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 1}}
 		env.shares.logs[hex.EncodeToString(shareID)] = []*domainshare.LogEntry{entry}
 		b := base{deps: env.deps}
 		at := ref{vault: unitShareVault, folder: "Docs", missing: domainshare.ErrNotShared}
 		validBuild := func(root domainshare.Root) (draft, error) {
-			return draft{kind: domainshare.LogUpdate, vaultID: root.VaultID, epoch: root.Epoch, body: domainshare.OwnerBody{Folder: root.Folder, Keys: root.Keys}}, nil
+			key, _ := root.GetKey()
+			return draft{kind: domainshare.LogUpdate, vaultID: nil, epoch: root.Epoch, key: key, folder: root.Folder, body: domainshare.OwnerBody{Folder: root.Folder}}, nil
 		}
 
 		// Succeeds on 3rd attempt.
@@ -884,11 +899,12 @@ func TestBase_SignAppendChangePhaseAndGetShare(t *testing.T) {
 		}
 
 		// sign error stops immediately.
-		if _, err := b.change(t.Context(), at, func(root domainshare.Root) (draft, error) {
-			return draft{kind: domainshare.LogUpdate, vaultID: root.VaultID, epoch: 99, body: domainshare.OwnerBody{Folder: root.Folder, Keys: root.Keys}}, nil
-		}); !errors.Is(err, errNoKey) {
-			t.Fatalf("sign err = %v, want errNoKey", err)
+		env.shares.appendCalls = 0
+		env.id.signErr = sentinel
+		if _, err := b.change(t.Context(), at, validBuild); !errors.Is(err, sentinel) || env.shares.appendCalls != 0 {
+			t.Fatalf("sign err = %v with %d appends, want %v and none", err, env.shares.appendCalls, sentinel)
 		}
+		env.id.signErr = nil
 
 		// getRoot missing error stops immediately.
 		if _, err := b.change(t.Context(), ref{vault: unitShareVault, folder: "Other", missing: domainshare.ErrNotShared}, validBuild); !errors.Is(err, domainshare.ErrNotShared) {
@@ -937,10 +953,12 @@ func TestBase_SignAppendChangePhaseAndGetShare(t *testing.T) {
 			t.Fatalf("unshared got (%+v, %v)", overview, err)
 		}
 
-		reader := domainshare.Reader{Label: "Alice", Fingerprint: "fp-1"}
-		entry := env.makeSignedLogEntry(t, shareID, 1, 0, domainshare.LogCreate, "Docs", keys, []domainshare.Reader{reader})
-		env.shares.summaries = []domainshare.Summary{{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 1}}
-		env.shares.logs[hex.EncodeToString(shareID)] = []*domainshare.LogEntry{entry}
+		readerRoot := bytes.Repeat([]byte{0x61}, 32)
+		reader := domainshare.Reader{Root: readerRoot, Box: bytes.Repeat([]byte{0x62}, 32), Label: "Alice", Fingerprint: "fp-1"}
+		created := env.makeCreateEntry(t, shareID, "Docs", key0)
+		added := env.makeNextEntry(t, created, domainshare.LogAddReader, readerRoot, domainshare.OwnerBody{Reader: &reader})
+		env.shares.summaries = []domainshare.Summary{{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 2}}
+		env.shares.logs[hex.EncodeToString(shareID)] = []*domainshare.LogEntry{created, added}
 		env.states.states = []domainshare.Progress{{ShareRootID: hex.EncodeToString(shareID), Phase: domainshare.PhaseCreated}}
 
 		overview, err = NewGetShare(env.deps).Execute(t.Context(), unitShareVault, "Docs")
@@ -1008,8 +1026,7 @@ func TestCreateShare_ExecuteAndCreateErrors(t *testing.T) {
 
 		env.shares.listErr = nil
 		shareID := []byte{4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4}
-		keys := domainshare.Keys{}.Add(0, [32]byte{1})
-		entry := env.makeSignedLogEntry(t, shareID, 1, 0, domainshare.LogCreate, "Docs", keys, nil)
+		entry := env.makeCreateEntry(t, shareID, "Docs", [32]byte{1})
 		env.shares.summaries = []domainshare.Summary{{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 1}}
 		env.shares.logs[hex.EncodeToString(shareID)] = []*domainshare.LogEntry{entry}
 

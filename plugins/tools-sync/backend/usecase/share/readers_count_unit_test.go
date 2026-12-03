@@ -69,7 +69,7 @@ func (l *ownerLog) append(t *testing.T, kind domainshare.LogKind, subject, previ
 	if err != nil {
 		t.Fatal(err)
 	}
-	if entry.OwnerBody, err = l.env.crypto.SealData(t.Context(), domainshare.GetOwnerBodyContext(l.shareID, entry.Version), raw); err != nil {
+	if entry.OwnerBody, err = l.env.deps.Crypto.SealData(t.Context(), domainshare.GetOwnerBodyContext(l.shareID, entry.Version), raw); err != nil {
 		t.Fatal(err)
 	}
 	if entry.ShareBody, err = domainshare.SealBody(rand.Reader, key, l.shareID, entry.Epoch, domainshare.Body{Name: "Food"}); err != nil {
@@ -249,7 +249,7 @@ func TestAddReader_RefusesANameOver200BytesBeforeItAppends(t *testing.T) {
 	}
 }
 
-func TestAddReader_SealsTheKeyBesideTheEntryAndRecordsTheAccountBoxKey(t *testing.T) {
+func TestAddReader_SealsTheKeyNextToTheEntryAndRecordsTheAccountBoxKey(t *testing.T) {
 	env := newShareEnv(t)
 	l := newOwnerLog(t, env)
 	chain, code := makeReaderAccount(t)

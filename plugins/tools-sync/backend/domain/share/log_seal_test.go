@@ -88,7 +88,7 @@ func (l *sealedLog) follow(t *testing.T, from share.Position, entries []*share.L
 	return follower.GetPosition(), err
 }
 
-func TestFollower_TakesTheKeyOfTheLastEpochFromTheSealAndWalksBackToEveryOlderKey(t *testing.T) {
+func TestFollower_ReadsTheKeyOfTheLastEpochFromTheSealAndWalksBackToEveryOlderKey(t *testing.T) {
 	l := newSealedLog(t)
 
 	position, err := l.follow(t, share.Position{}, l.entries, l.seal(t, 2, l.keys[2]))
@@ -127,7 +127,7 @@ func TestFollower_RefusesASealOfAnotherEpochThanTheLastEntry(t *testing.T) {
 		"the seal of epoch 1":                 func(l *sealedLog) *share.ReaderSeal { return l.seal(t, 1, l.keys[1]) },
 		"the key of epoch 1 named as epoch 2": func(l *sealedLog) *share.ReaderSeal { s := l.seal(t, 1, l.keys[1]); s.Epoch = 2; return s },
 		"the key of epoch 2 named as epoch 1": func(l *sealedLog) *share.ReaderSeal { s := l.seal(t, 2, l.keys[2]); s.Epoch = 1; return s },
-		"a seal with a box that does not open": func(l *sealedLog) *share.ReaderSeal {
+		"a seal with a box that does not open": func(_ *sealedLog) *share.ReaderSeal {
 			return &share.ReaderSeal{Epoch: 2, Sealed: bytes.Repeat([]byte{1}, 84)}
 		},
 	} {
@@ -168,7 +168,7 @@ func TestFollower_NeedsNoSealWhenTheKeyOfTheEpochIsKnown(t *testing.T) {
 	}
 }
 
-func TestFollower_TakesTheSealOfANewEpochFromAPositionItFollowedBefore(t *testing.T) {
+func TestFollower_OpensTheSealOfANewEpochFromAStoredPosition(t *testing.T) {
 	l := newSealedLog(t)
 	first, err := l.follow(t, share.Position{}, l.entries[:4], l.seal(t, 1, l.keys[1]))
 	if err != nil {
@@ -210,7 +210,7 @@ func TestFollower_ChecksASealServedWithNoNewEntryAgainstTheStoredCommitment(t *t
 	}
 }
 
-func TestFollower_TakesNoSealOfTheEpochThatRemovedTheReader(t *testing.T) {
+func TestFollower_IgnoresTheSealOfTheEpochThatRemovedTheReader(t *testing.T) {
 	l := newSealedLog(t)
 	l.startEpoch(t, share.LogRemoveReader, l.reader.chain.Root().Sign)
 
@@ -227,7 +227,7 @@ func TestFollower_TakesNoSealOfTheEpochThatRemovedTheReader(t *testing.T) {
 	}
 }
 
-func TestFollower_TakesTheSealOfAReaderThatJoinedAfterManyEpochs(t *testing.T) {
+func TestFollower_OpensTheSealOfAReaderThatJoinedAfterManyEpochs(t *testing.T) {
 	l := &sealedLog{owner: newPerson(t), reader: newPerson(t), other: newPerson(t), keys: [][32]byte{newKey(1)}}
 	l.append(t, &share.LogEntry{Kind: share.LogCreate, VaultID: bytes.Repeat([]byte{5}, 16)})
 	for range 30 {

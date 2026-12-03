@@ -37,6 +37,7 @@ var (
 type invShareReader struct {
 	logEntries    []*domainshare.LogEntry
 	logChain      []byte
+	logSeal       *domainshare.ReaderSeal
 	logErr        error
 	logSinceCalls []uint64
 	logShareIDs   [][]byte
@@ -47,14 +48,14 @@ type invShareReader struct {
 	pageCalls  int
 }
 
-func (f *invShareReader) GetLog(_ context.Context, shareID []byte, sinceVersion uint64) ([]*domainshare.LogEntry, []byte, error) {
+func (f *invShareReader) GetLog(_ context.Context, shareID []byte, sinceVersion uint64) (domainshare.LogPage, error) {
 	f.logShareIDs = append(f.logShareIDs, bytes.Clone(shareID))
 	f.logSinceCalls = append(f.logSinceCalls, sinceVersion)
 	if f.logErr != nil {
-		return nil, nil, f.logErr
+		return domainshare.LogPage{}, f.logErr
 	}
 	if sinceVersion == 0 {
-		return slices.Clone(f.logEntries), bytes.Clone(f.logChain), nil
+		return domainshare.LogPage{Entries: slices.Clone(f.logEntries), OwnerChain: bytes.Clone(f.logChain), Seal: f.logSeal}, nil
 	}
 	var out []*domainshare.LogEntry
 	for _, entry := range f.logEntries {
@@ -62,7 +63,7 @@ func (f *invShareReader) GetLog(_ context.Context, shareID []byte, sinceVersion 
 			out = append(out, entry)
 		}
 	}
-	return out, bytes.Clone(f.logChain), nil
+	return domainshare.LogPage{Entries: out, OwnerChain: bytes.Clone(f.logChain), Seal: f.logSeal}, nil
 }
 
 func (f *invShareReader) GetSharePage(_ context.Context, _ []byte, sinceSeq uint64, _ uint32) (note.SharePage, error) {
@@ -281,7 +282,7 @@ func newInvitationHarness(t *testing.T, shareName string) *invitationHarness {
 	logFmt := &fakeLogFormat{}
 	revFmt := &fakeShareRevFormat{}
 
-	createEntry := makeInvCreateEntry(logFmt, shareID, vaultID, owner.device.Public().Sign)
+	createEntry := makeInvCreateEntry(logFmt, shareID, vaultID, epochKey0, owner.device.Public().Sign)
 	addEntry := makeInvAddReaderEntry(t, logFmt, createEntry, 0, epochKey0, reader.chain.Root().Sign, owner.device.Public().Sign, shareName)
 
 	files := &fakeFiles{
@@ -295,6 +296,7 @@ func newInvitationHarness(t *testing.T, shareName string) *invitationHarness {
 	shares := &invShareReader{
 		logEntries: []*domainshare.LogEntry{createEntry, addEntry},
 		logChain:   owner.chain.Bytes(),
+		logSeal:    newInvSeal(0, epochKey0),
 	}
 	crypto := &fakeCrypto{}
 	box := &fakeBox{}
@@ -361,14 +363,20 @@ func (h *invitationHarness) invitationText() string {
 	})
 }
 
-func makeInvCreateEntry(logFmt *fakeLogFormat, shareID, vaultID, authorKey []byte) *domainshare.LogEntry {
+func newInvSeal(epoch uint32, key [32]byte) *domainshare.ReaderSeal {
+	return &domainshare.ReaderSeal{Epoch: epoch, Sealed: append(binary.BigEndian.AppendUint32(nil, epoch), key[:]...)}
+}
+
+func makeInvCreateEntry(logFmt *fakeLogFormat, shareID, vaultID []byte, epochKey [32]byte, authorKey []byte) *domainshare.LogEntry {
+	commitment := domainshare.GetKeyCommitment(epochKey, shareID, 0)
 	entry := &domainshare.LogEntry{
-		ShareRootID: shareID,
-		VaultID:     vaultID,
-		Version:     1,
-		Epoch:       0,
-		Kind:        domainshare.LogCreate,
-		AuthorKey:   authorKey,
+		ShareRootID:   shareID,
+		VaultID:       vaultID,
+		Version:       1,
+		Epoch:         0,
+		Kind:          domainshare.LogCreate,
+		AuthorKey:     authorKey,
+		KeyCommitment: commitment[:],
 	}
 	entry.Signature = fakePullSign(entry.AuthorKey, logFmt.GetEntryMessage(entry))
 	return entry
@@ -377,7 +385,6 @@ func makeInvCreateEntry(logFmt *fakeLogFormat, shareID, vaultID, authorKey []byt
 func makeInvAddReaderEntry(t *testing.T, logFmt *fakeLogFormat, prev *domainshare.LogEntry, epoch uint32, epochKey [32]byte, readerRoot, authorKey []byte, name string) *domainshare.LogEntry {
 	t.Helper()
 	prevID := logFmt.GetEntryID(prev)
-	sealedKey := append(binary.BigEndian.AppendUint32(nil, epoch), epochKey[:]...)
 	var shareBody []byte
 	if name != "" {
 		var err error
@@ -396,23 +403,24 @@ func makeInvAddReaderEntry(t *testing.T, logFmt *fakeLogFormat, prev *domainshar
 		Epoch:       epoch,
 		Kind:        domainshare.LogAddReader,
 		ShareBody:   shareBody,
-		Seals:       []*domainshare.ReaderSeal{{ReaderKey: readerRoot, Sealed: sealedKey}},
 	}
 	entry.Signature = fakePullSign(entry.AuthorKey, logFmt.GetEntryMessage(entry))
 	return entry
 }
 
-func makeInvRemoveReaderEntry(logFmt *fakeLogFormat, prev *domainshare.LogEntry, epoch uint32, subjectKey, authorKey []byte) *domainshare.LogEntry {
+func makeInvRemoveReaderEntry(logFmt *fakeLogFormat, prev *domainshare.LogEntry, epoch uint32, epochKey [32]byte, subjectKey, authorKey []byte) *domainshare.LogEntry {
 	prevID := logFmt.GetEntryID(prev)
+	commitment := domainshare.GetKeyCommitment(epochKey, prev.ShareRootID, epoch)
 	entry := &domainshare.LogEntry{
-		ShareRootID: prev.ShareRootID,
-		VaultID:     prev.VaultID,
-		PrevHash:    prevID[:],
-		SubjectKey:  subjectKey,
-		AuthorKey:   authorKey,
-		Version:     prev.Version + 1,
-		Epoch:       epoch,
-		Kind:        domainshare.LogRemoveReader,
+		ShareRootID:   prev.ShareRootID,
+		VaultID:       prev.VaultID,
+		PrevHash:      prevID[:],
+		SubjectKey:    subjectKey,
+		AuthorKey:     authorKey,
+		Version:       prev.Version + 1,
+		Epoch:         epoch,
+		Kind:          domainshare.LogRemoveReader,
+		KeyCommitment: commitment[:],
 	}
 	entry.Signature = fakePullSign(entry.AuthorKey, logFmt.GetEntryMessage(entry))
 	return entry
@@ -581,7 +589,7 @@ func TestReadInvitation_HandlesFindReceivedLinkAndFollowErrors(t *testing.T) {
 
 	t.Run("unreceived ended share returns ErrEnded", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
-		removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, h.reader.chain.Root().Sign, h.owner.device.Public().Sign)
+		removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, [32]byte{}, h.reader.chain.Root().Sign, h.owner.device.Public().Sign)
 		h.shares.logEntries = append(h.shares.logEntries, removeEntry)
 		_, err := NewReadInvitation(h.deps).Execute(ctx, h.invitationText())
 		if !errors.Is(err, domainshare.ErrEnded) {
@@ -656,7 +664,7 @@ func TestReadInvitation_PreviewsNewExistingAndEndedShares(t *testing.T) {
 
 	t.Run("received ended share with ended log falls back to stored link name", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
-		removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, h.reader.chain.Root().Sign, h.owner.device.Public().Sign)
+		removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, [32]byte{}, h.reader.chain.Root().Sign, h.owner.device.Public().Sign)
 		h.shares.logEntries = append(h.shares.logEntries, removeEntry)
 
 		h.host.vaults = []domain.Vault{{ID: "v1", Name: "Recipes"}}
@@ -681,7 +689,7 @@ func TestReadInvitation_PreviewsNewExistingAndEndedShares(t *testing.T) {
 
 	t.Run("received active share with ended log keeps IsReceived true and uses fallback name", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
-		removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, h.reader.chain.Root().Sign, h.owner.device.Public().Sign)
+		removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, [32]byte{}, h.reader.chain.Root().Sign, h.owner.device.Public().Sign)
 		h.shares.logEntries = append(h.shares.logEntries, removeEntry)
 
 		h.host.vaults = []domain.Vault{{ID: "v1", Name: "Recipes"}}
@@ -978,13 +986,14 @@ func TestAcceptInvitation_RejoinsEndedSharePreservingHistoryAndResettingServerSe
 
 	h := newInvitationHarness(t, "Rejoined/Docs")
 	// Log: create (1) -> add reader (2) -> remove reader (3) -> re-add reader at epoch 1 (4).
-	removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, h.reader.chain.Root().Sign, h.owner.device.Public().Sign)
 	var epochKey1 [32]byte
 	for i := range epochKey1 {
 		epochKey1[i] = byte(i + 50)
 	}
+	removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, epochKey1, h.reader.chain.Root().Sign, h.owner.device.Public().Sign)
 	reAddEntry := makeInvAddReaderEntry(t, h.logFormat, removeEntry, 1, epochKey1, h.reader.chain.Root().Sign, h.owner.device.Public().Sign, "Rejoined/Docs")
 	h.shares.logEntries = append(h.shares.logEntries, removeEntry, reAddEntry)
+	h.shares.logSeal = newInvSeal(1, epochKey1)
 
 	priorSeen := map[string]vaultlink.SeenRevision{
 		"file-1": {RevID: []byte("rev-1"), Version: 7},

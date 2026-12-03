@@ -20,7 +20,7 @@ func TestShares_ReadsAShareWithTheMostReadersAsAFullFolder(t *testing.T) {
 	if committed || !errors.Is(err, share.ErrShareFull) || errors.Is(err, share.ErrReaderNotAdded) || !errors.Is(err, refusal) {
 		t.Errorf("AppendLogEntry() = %v, %v, want ErrShareFull over the refusal and not ErrReaderNotAdded", committed, err)
 	}
-	if got, want := share.ErrShareFull.Error(), "the folder has the most readers (10000)"; got != want {
+	if got, want := share.ErrShareFull.Error(), "the folder has the most readers (10,000)"; got != want {
 		t.Errorf("text = %q, want %q", got, want)
 	}
 }

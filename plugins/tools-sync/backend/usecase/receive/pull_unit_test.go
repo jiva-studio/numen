@@ -174,6 +174,7 @@ func (f *fakeShareRevFormat) VerifySignature(key, signature, message []byte) boo
 type fakeShareReader struct {
 	logEntries    []*domainshare.LogEntry
 	logChain      []byte
+	logSeal       *domainshare.ReaderSeal
 	logErr        error
 	logSinceCalls []uint64
 
@@ -189,12 +190,12 @@ type fakeShareReader struct {
 	blobCalls int
 }
 
-func (f *fakeShareReader) GetLog(ctx context.Context, _ []byte, sinceVersion uint64) ([]*domainshare.LogEntry, []byte, error) {
+func (f *fakeShareReader) GetLog(ctx context.Context, _ []byte, sinceVersion uint64) (domainshare.LogPage, error) {
 	f.logSinceCalls = append(f.logSinceCalls, sinceVersion)
 	if f.logErr != nil {
-		return nil, nil, f.logErr
+		return domainshare.LogPage{}, f.logErr
 	}
-	return f.logEntries, f.logChain, nil
+	return domainshare.LogPage{Entries: f.logEntries, OwnerChain: f.logChain, Seal: f.logSeal}, nil
 }
 
 func (f *fakeShareReader) GetSharePage(ctx context.Context, _ []byte, sinceSeq uint64, _ uint32) (note.SharePage, error) {
@@ -629,7 +630,7 @@ func (h *pullHarness) makeRemovalChange(seq uint64, fileID []byte, version uint6
 	}
 }
 
-func (h *pullHarness) makeLogEntry(prev *domainshare.LogEntry, kind domainshare.LogKind, epoch uint32, subjectKey []byte, seals []*domainshare.ReaderSeal, shareBody []byte) *domainshare.LogEntry {
+func (h *pullHarness) makeLogEntry(prev *domainshare.LogEntry, kind domainshare.LogKind, epoch uint32, subjectKey []byte, key *[32]byte, shareBody []byte) *domainshare.LogEntry {
 	prevID := h.logFormat.GetEntryID(prev)
 	entry := &domainshare.LogEntry{
 		ShareRootID: h.shareID,
@@ -641,7 +642,10 @@ func (h *pullHarness) makeLogEntry(prev *domainshare.LogEntry, kind domainshare.
 		Epoch:       epoch,
 		Kind:        kind,
 		ShareBody:   shareBody,
-		Seals:       seals,
+	}
+	if key != nil {
+		commitment := domainshare.GetKeyCommitment(*key, h.shareID, epoch)
+		entry.KeyCommitment = commitment[:]
 	}
 	entry.Signature = fakePullSign(entry.AuthorKey, h.logFormat.GetEntryMessage(entry))
 	return entry
@@ -885,10 +889,11 @@ func TestPullShare_FollowLogBranches(t *testing.T) {
 			domainshare.LogRotate,
 			1,
 			nil,
-			[]*domainshare.ReaderSeal{{ReaderKey: h.reader.chain.Root().Sign, Sealed: sealPlain}},
+			&epochKey1,
 			body,
 		)
 		h.shares.logEntries = []*domainshare.LogEntry{h.headEntry, rotate}
+		h.shares.logSeal = &domainshare.ReaderSeal{Epoch: 1, Sealed: sealPlain}
 
 		_, err = h.uc.Execute(t.Context(), testPullVault)
 		if err != nil {
@@ -919,10 +924,11 @@ func TestPullShare_FollowLogBranches(t *testing.T) {
 			domainshare.LogRotate,
 			1,
 			nil,
-			[]*domainshare.ReaderSeal{{ReaderKey: h.reader.chain.Root().Sign, Sealed: sealPlain}},
+			&epochKey1,
 			nil,
 		)
 		h.shares.logEntries = []*domainshare.LogEntry{h.headEntry, rotate}
+		h.shares.logSeal = &domainshare.ReaderSeal{Epoch: 1, Sealed: sealPlain}
 		h.crypto.sealErr = errFakePullBoom
 
 		_, err := h.uc.Execute(t.Context(), testPullVault)
@@ -1276,10 +1282,14 @@ func TestPullShare_OpenMetaRejections(t *testing.T) {
 	}
 
 	h := newPullHarness(t)
-	h.links.link.Received.Epoch = 2
+	held, err := domainshare.Keys{}.Add(0, h.epochKey0).Add(2, [32]byte{0x77}).Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.links.link.Received.SealedKeys, h.links.link.Received.Epoch = held, 2
 
-	// 1. Unknown epoch key (epoch 2 not in keys).
-	cUnknownEpoch := makeCustomMetaChange(t, h, 1, bytes.Repeat([]byte{1}, 16), []byte("sealed"), 2)
+	// 1. Unknown epoch key (epoch 1 not in keys).
+	cUnknownEpoch := makeCustomMetaChange(t, h, 1, bytes.Repeat([]byte{1}, 16), []byte("sealed"), 1)
 
 	// 2. Corrupt encrypted meta under known epoch 0.
 	cCorruptMeta := makeCustomMetaChange(t, h, 2, bytes.Repeat([]byte{2}, 16), []byte("not-valid-aead"), 0)

@@ -11,7 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 )
 
-func TestGetKeyCommitment_IsTheHMACOfTheShareAndTheEpochUnderTheKey(t *testing.T) {
+func TestGetKeyCommitment_IsTheHMACOfTheShareAndTheEpochWithTheKey(t *testing.T) {
 	var key [32]byte
 	for i := range key {
 		key[i] = byte(i + 1)
@@ -64,7 +64,7 @@ func TestOwnerBody_ReadsBackTheChangeOfEachKind(t *testing.T) {
 	}
 }
 
-func TestOwnerBody_OfAnAddWithTheLongestNameStaysUnder1KiB(t *testing.T) {
+func TestOwnerBody_OfAnAddWithTheLongestNameIsAtMost1KiB(t *testing.T) {
 	body := share.OwnerBody{
 		Reader: &share.Reader{
 			Root: bytes.Repeat([]byte{1}, 32), Box: bytes.Repeat([]byte{2}, 32), Label: strings.Repeat("é", 100),
@@ -104,7 +104,7 @@ func TestCheckReader_RefusesANameOver200Bytes(t *testing.T) {
 
 func TestShareErrors_NameTheMostReadersAndTheFullLog(t *testing.T) {
 	for err, want := range map[error]string{
-		share.ErrShareFull:    "the folder has the most readers (10000)",
+		share.ErrShareFull:    "the folder has the most readers (10,000)",
 		share.ErrShareLogFull: "this folder has had too many sharing changes; stop sharing it and share it again",
 	} {
 		if got := err.Error(); got != want {

@@ -13,7 +13,7 @@ func TestGetCodeAndGetText_NameTheCapOfAFolderAndTheNameTooLong(t *testing.T) {
 		err      error
 		wantText string
 	}{
-		"the most readers":      {err: fmt.Errorf("add: %w", share.ErrShareFull), wantText: "The folder has the most readers (10000)"},
+		"the most readers":      {err: fmt.Errorf("add: %w", share.ErrShareFull), wantText: "The folder has the most readers (10,000)"},
 		"a full log":            {err: fmt.Errorf("rotate: %w", share.ErrShareLogFull), wantText: "This folder has had too many sharing changes; stop sharing it and share it again"},
 		"a name over 200 bytes": {err: fmt.Errorf("add: %w", share.ErrLabelTooLong), wantText: "The name is too long"},
 	} {

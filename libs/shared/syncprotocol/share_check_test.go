@@ -190,7 +190,7 @@ func TestCheckShareLogEntry_RefusesAShapeThatIsNotTheProtocol(t *testing.T) {
 	}
 }
 
-func TestCheckShareLogEntry_TakesAKeyCommitmentOfOnlyTheEntriesThatSetAKey(t *testing.T) {
+func TestCheckShareLogEntry_AcceptsAKeyCommitmentOnlyOnTheEntriesThatSetAKey(t *testing.T) {
 	t.Parallel()
 	for name, change := range map[string]func() *syncv1.ShareLogEntry{
 		"create without commitment": func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindCreate); e.KeyCommitment = nil; return e },
