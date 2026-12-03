@@ -67,15 +67,15 @@ func refuseLiteralHost(host string) error {
 // localhost or a literal forbidden IP address is refused before anything is sent, for
 // every request and redirect.
 type downloadTransport struct {
-	proxy   func(*http.Request) (*url.URL, error)
-	direct  *http.Transport
-	proxied *http.Transport
+	getProxy func(*http.Request) (*url.URL, error)
+	direct   *http.Transport
+	proxied  *http.Transport
 }
 
-func newTransport(proxy func(*http.Request) (*url.URL, error)) *downloadTransport {
-	build := func(dialer *net.Dialer, proxy func(*http.Request) (*url.URL, error)) *http.Transport {
+func newTransport(getProxy func(*http.Request) (*url.URL, error)) *downloadTransport {
+	build := func(dialer *net.Dialer, getProxy func(*http.Request) (*url.URL, error)) *http.Transport {
 		return &http.Transport{
-			Proxy:                 proxy,
+			Proxy:                 getProxy,
 			DialContext:           dialer.DialContext,
 			TLSHandshakeTimeout:   tlsHandshakeTimeout,
 			ResponseHeaderTimeout: headerTimeout,
@@ -83,14 +83,14 @@ func newTransport(proxy func(*http.Request) (*url.URL, error)) *downloadTranspor
 		}
 	}
 	return &downloadTransport{
-		proxy:   proxy,
-		direct:  build(&net.Dialer{Timeout: dialTimeout, Control: refusePrivateAddress}, nil),
-		proxied: build(&net.Dialer{Timeout: dialTimeout}, proxy),
+		getProxy: getProxy,
+		direct:   build(&net.Dialer{Timeout: dialTimeout, Control: refusePrivateAddress}, nil),
+		proxied:  build(&net.Dialer{Timeout: dialTimeout}, getProxy),
 	}
 }
 
 func (t *downloadTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	proxyURL, err := t.proxy(request)
+	proxyURL, err := t.getProxy(request)
 	if err != nil {
 		return nil, err
 	}
