@@ -37,11 +37,14 @@ type fakeLink struct {
 	server       string
 }
 
-// fakeRevoke is the revoke the host waits to publish, with the chain and the keys before it, so the plugin can have it signed again.
+// fakeRevoke is the revoke the host waits to publish: the identity before it, so the plugin can have it signed again with boundaries, and
+// the identity after it, which the host takes once the server accepted the revoke or at once when the revoke is applied.
 type fakeRevoke struct {
-	before fakeIdentity
-	device []byte
-	at     time.Time
+	before    fakeIdentity
+	after     fakeIdentity
+	isApplied bool
+	device    []byte
+	at        time.Time
 }
 
 func newFakeLink() *fakeLink {
@@ -158,7 +161,7 @@ func (f *Fake) CloseLink() error {
 }
 
 // AdvanceEpoch makes the host revoke a device that never signed in: the chain of the host grows by that
-// device and its revoke, and the account keys of the host are the new ones. The server is not notified of it
+// device and its revoke, and the account keys of the host are the new ones at once. The server is not notified of it
 // until the plugin publishes the chain.
 func (f *Fake) AdvanceEpoch() error {
 	stranger, err := identity.NewDeviceKey(rand.Reader)
@@ -176,11 +179,12 @@ func (f *Fake) AdvanceEpoch() error {
 		return err
 	}
 	f.record.Chain = added
-	return f.revokeLocked(stranger.Public().Sign, now)
+	return f.revokeLocked(stranger.Public().Sign, now, true)
 }
 
 // RevokeDevice makes the host revoke the device with the signing key, which its chain lists since the plugin adopted the chain of
-// the server. The account keys of the host are the new ones, and the server is not notified of it until the plugin publishes the chain.
+// the server. As in the core, the revoke waits for the plugin to publish it: the chain and the keys of the host change once the
+// plugin reports the server accepted it.
 func (f *Fake) RevokeDevice(deviceSignKey []byte) error {
 	return f.RevokeDeviceAt(deviceSignKey, f.now())
 }
@@ -191,29 +195,46 @@ func (f *Fake) RevokeDeviceAt(deviceSignKey []byte, at time.Time) error {
 	if f.record == nil {
 		return errors.New("the host has no identity")
 	}
-	return f.revokeLocked(deviceSignKey, at)
+	return f.revokeLocked(deviceSignKey, at, false)
 }
 
-func (f *Fake) revokeLocked(deviceSignKey []byte, now time.Time) error {
-	before := *f.record
-	revoked, keys, err := f.record.Chain.RevokeDevice(f.record.Device, f.record.keys, deviceSignKey, nil, rand.Reader, now)
-	if err != nil {
+func (f *Fake) revokeLocked(deviceSignKey []byte, now time.Time, isApplied bool) error {
+	pending := &fakeRevoke{before: *f.record, after: fakeIdentity{}, device: append([]byte(nil), deviceSignKey...), at: now, isApplied: isApplied}
+	if err := pending.sign(nil); err != nil {
 		return err
 	}
-	wrapped, ok := revoked.GetWrappedFor(f.record.Device.SignerKey())
-	if !ok {
-		return errors.New("the revoke holds no keys for the host")
-	}
-	f.record.Wrapped, f.record.Chain, f.record.keys = wrapped, revoked, keys
 	if f.link == nil {
 		f.setLink(newFakeLink())
 		f.link.wantsChannel = false
 		f.link.isClosed = true
 	}
-	f.link.pending = &revoked
-	f.link.revoke = &fakeRevoke{before: before, device: append([]byte(nil), deviceSignKey...), at: now}
-	f.link.bump()
+	f.link.revoke = pending
+	f.putRevokeLocked()
 	return nil
+}
+
+func (r *fakeRevoke) sign(boundaries []identity.LogPosition) error {
+	before := r.before
+	revoked, keys, err := before.Chain.RevokeDevice(before.Device, before.keys, r.device, boundaries, rand.Reader, r.at)
+	if err != nil {
+		return err
+	}
+	wrapped, ok := revoked.GetWrappedFor(before.Device.SignerKey())
+	if !ok {
+		return errors.New("the revoke holds no keys for the host")
+	}
+	r.after = before
+	r.after.Wrapped, r.after.Chain, r.after.keys = wrapped, revoked, keys
+	return nil
+}
+
+func (f *Fake) putRevokeLocked() {
+	pending := f.link.revoke
+	if pending.isApplied {
+		*f.record = pending.after
+	}
+	f.link.pending = &pending.after.Chain
+	f.link.bump()
 }
 
 func (s *service) GetLinkWork(ctx context.Context, req *connect.Request[v1.GetLinkWorkRequest]) (*connect.Response[v1.GetLinkWorkResponse], error) {
@@ -300,12 +321,15 @@ func (s *service) GetChainPublish(context.Context, *connect.Request[v1.GetChainP
 	return connect.NewResponse(&v1.GetChainPublishResponse{IsPending: true, Chain: f.link.pending.Bytes()}), nil
 }
 
-func (s *service) PutChainPublished(_ context.Context, _ *connect.Request[v1.PutChainPublishedRequest]) (*connect.Response[v1.PutChainPublishedResponse], error) {
+func (s *service) PutChainPublished(_ context.Context, req *connect.Request[v1.PutChainPublishedRequest]) (*connect.Response[v1.PutChainPublishedResponse], error) {
 	f := s.fake
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.link == nil || f.link.pending == nil {
 		return nil, refuse(connect.CodeFailedPrecondition, "NO_LINK")
+	}
+	if pending := f.link.revoke; pending != nil && !pending.isApplied && req.Msg.GetAccepted() {
+		*f.record = pending.after
 	}
 	f.link.pending = nil
 	f.link.revoke = nil
@@ -370,18 +394,9 @@ func (s *service) PutRevokeBoundaries(
 		}
 		boundaries = append(boundaries, identity.LogPosition{Log: position.GetLog(), Version: position.GetVersion(), Hash: [32]byte(position.GetHash())})
 	}
-	pending := f.link.revoke
-	before := pending.before
-	revoked, keys, err := before.Chain.RevokeDevice(before.Device, before.keys, pending.device, boundaries, rand.Reader, pending.at)
-	if err != nil {
+	if err := f.link.revoke.sign(boundaries); err != nil {
 		return nil, refuse(connect.CodeInvalidArgument, "INVALID_BOUNDARY")
 	}
-	wrapped, ok := revoked.GetWrappedFor(before.Device.SignerKey())
-	if !ok {
-		return nil, errors.New("the revoke holds no keys for the host")
-	}
-	f.record.Wrapped, f.record.Chain, f.record.keys = wrapped, revoked, keys
-	f.link.pending = &revoked
-	f.link.bump()
-	return connect.NewResponse(&v1.PutRevokeBoundariesResponse{Chain: revoked.Bytes()}), nil
+	f.putRevokeLocked()
+	return connect.NewResponse(&v1.PutRevokeBoundariesResponse{Chain: f.link.pending.Bytes()}), nil
 }

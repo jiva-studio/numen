@@ -67,7 +67,7 @@ func (u *ReadBoundaries) readAuthors(ctx context.Context) (trust.Authors, error)
 	if err != nil {
 		return trust.Authors{}, err
 	}
-	return trust.NewStoredAuthors(own.Chain, stored)
+	return trust.NewAuthors(own.Chain, stored)
 }
 
 func (u *ReadBoundaries) readCatalog(ctx context.Context, authors trust.Authors, device []byte) ([]identity.LogPosition, error) {
