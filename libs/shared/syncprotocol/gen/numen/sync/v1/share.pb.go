@@ -302,7 +302,11 @@ type AppendShareLogEntryRequest struct {
 	Entry *ShareLogEntry         `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
 	// seals hold the key of the epoch of entry for its readers, outside the signed entry: one for the subject of
 	// ADD_READER, one for each remaining reader of REMOVE_READER and ROTATE (at most 10000), none for the other kinds.
-	Seals         []*ShareSeal `protobuf:"bytes,2,rep,name=seals,proto3" json:"seals,omitempty"`
+	Seals []*ShareSeal `protobuf:"bytes,2,rep,name=seals,proto3" json:"seals,omitempty"`
+	// reader_revokes is, for REMOVE_READER and ROTATE, the reader_revokes of the GetShareReaderChains answer the seals were made
+	// from, and 0 when none was read. While it is below the count of the server, a revoke came after that read, so the server keeps the
+	// share marked for a rotation above the new epoch.
+	ReaderRevokes uint64 `protobuf:"varint,3,opt,name=reader_revokes,json=readerRevokes,proto3" json:"reader_revokes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -349,6 +353,13 @@ func (x *AppendShareLogEntryRequest) GetSeals() []*ShareSeal {
 		return x.Seals
 	}
 	return nil
+}
+
+func (x *AppendShareLogEntryRequest) GetReaderRevokes() uint64 {
+	if x != nil {
+		return x.ReaderRevokes
+	}
+	return 0
 }
 
 type AppendShareLogEntryResponse struct {
@@ -1095,7 +1106,9 @@ type GetShareReaderChainsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// chains holds one chain for each key of the request that is an active reader with a chain; the other keys are
 	// left out.
-	Chains        []*ShareReaderChain `protobuf:"bytes,1,rep,name=chains,proto3" json:"chains,omitempty"`
+	Chains []*ShareReaderChain `protobuf:"bytes,1,rep,name=chains,proto3" json:"chains,omitempty"`
+	// reader_revokes counts the device revokes of readers of the share that the server has recorded, read with the chains.
+	ReaderRevokes uint64 `protobuf:"varint,2,opt,name=reader_revokes,json=readerRevokes,proto3" json:"reader_revokes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1135,6 +1148,13 @@ func (x *GetShareReaderChainsResponse) GetChains() []*ShareReaderChain {
 		return x.Chains
 	}
 	return nil
+}
+
+func (x *GetShareReaderChainsResponse) GetReaderRevokes() uint64 {
+	if x != nil {
+		return x.ReaderRevokes
+	}
+	return 0
 }
 
 type ShareReaderChain struct {
@@ -1393,10 +1413,11 @@ const file_numen_sync_v1_share_proto_rawDesc = "" +
 	"\x10\vR\x05seals\"T\n" +
 	"\tShareSeal\x12/\n" +
 	"\x14reader_root_sign_key\x18\x01 \x01(\fR\x11readerRootSignKey\x12\x16\n" +
-	"\x06sealed\x18\x02 \x01(\fR\x06sealed\"\x80\x01\n" +
+	"\x06sealed\x18\x02 \x01(\fR\x06sealed\"\xa7\x01\n" +
 	"\x1aAppendShareLogEntryRequest\x122\n" +
 	"\x05entry\x18\x01 \x01(\v2\x1c.numen.sync.v1.ShareLogEntryR\x05entry\x12.\n" +
-	"\x05seals\x18\x02 \x03(\v2\x18.numen.sync.v1.ShareSealR\x05seals\"m\n" +
+	"\x05seals\x18\x02 \x03(\v2\x18.numen.sync.v1.ShareSealR\x05seals\x12%\n" +
+	"\x0ereader_revokes\x18\x03 \x01(\x04R\rreaderRevokes\"m\n" +
 	"\x1bAppendShareLogEntryResponse\x12\x1c\n" +
 	"\tcommitted\x18\x01 \x01(\bR\tcommitted\x120\n" +
 	"\x04head\x18\x02 \x01(\v2\x1c.numen.sync.v1.ShareLogEntryR\x04head\"\x13\n" +
@@ -1445,9 +1466,10 @@ const file_numen_sync_v1_share_proto_rawDesc = "" +
 	"\tdownloads\x18\x01 \x03(\v2\x1b.numen.sync.v1.BlobDownloadR\tdownloads\"t\n" +
 	"\x1bGetShareReaderChainsRequest\x12\"\n" +
 	"\rshare_root_id\x18\x01 \x01(\fR\vshareRootId\x121\n" +
-	"\x15reader_root_sign_keys\x18\x02 \x03(\fR\x12readerRootSignKeys\"W\n" +
+	"\x15reader_root_sign_keys\x18\x02 \x03(\fR\x12readerRootSignKeys\"~\n" +
 	"\x1cGetShareReaderChainsResponse\x127\n" +
-	"\x06chains\x18\x01 \x03(\v2\x1f.numen.sync.v1.ShareReaderChainR\x06chains\"Y\n" +
+	"\x06chains\x18\x01 \x03(\v2\x1f.numen.sync.v1.ShareReaderChainR\x06chains\x12%\n" +
+	"\x0ereader_revokes\x18\x02 \x01(\x04R\rreaderRevokes\"Y\n" +
 	"\x10ShareReaderChain\x12/\n" +
 	"\x14reader_root_sign_key\x18\x01 \x01(\fR\x11readerRootSignKey\x12\x14\n" +
 	"\x05chain\x18\x02 \x01(\fR\x05chain\"&\n" +
