@@ -27,16 +27,18 @@ func (w WorkspacePackages) ListModule(t *testing.T, dir string) []*packages.Pack
 // root, or every module when none is named.
 func LoadWorkspace(t *testing.T, modules ...string) WorkspacePackages {
 	t.Helper()
-	return loadWorkspace(t, nil, modules)
+	return loadWorkspace(t, nil, true, modules)
 }
 
-// LoadWorkspaceFor loads and type-checks the modules as Workspace does, built for platform.
+// LoadWorkspaceFor loads and type-checks the production packages of the modules, built for platform. A rule that
+// loads the modules once per platform reads no test, and type-checking the tests again for each platform made
+// the check outgrow its time limit.
 func LoadWorkspaceFor(t *testing.T, platform Platform, modules ...string) WorkspacePackages {
 	t.Helper()
-	return loadWorkspace(t, platform.GetEnv(), modules)
+	return loadWorkspace(t, platform.GetEnv(), false, modules)
 }
 
-func loadWorkspace(t *testing.T, env []string, modules []string) WorkspacePackages {
+func loadWorkspace(t *testing.T, env []string, withTests bool, modules []string) WorkspacePackages {
 	t.Helper()
 	dirs := ListWorkspaceModules(t)
 	if len(modules) > 0 {
@@ -56,7 +58,9 @@ func loadWorkspace(t *testing.T, env []string, modules []string) WorkspacePackag
 		group.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			pkgs, err := packages.Load(NewTypedConfig(dir, env), "./...")
+			config := NewTypedConfig(dir, env)
+			config.Tests = withTests
+			pkgs, err := packages.Load(config, "./...")
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil && failure == nil {
