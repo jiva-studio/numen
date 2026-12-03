@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createFenceTracker, readTaskLine } from './taskLine'
+import lines from '../../../testdata/grammar/line-fields.json?raw'
 
 const kinds = (line: string) =>
   readTaskLine(line)?.fields.map((one) => [one.kind, line.slice(one.from, one.to)])
@@ -97,5 +98,65 @@ describe('createFenceTracker', () => {
       true,
       false,
     ])
+  })
+})
+
+interface GrammarValues {
+  priority: string
+  due: string
+  doneOn: string
+  recurrence: string
+  projects: string[]
+  contexts: string[]
+}
+
+interface GrammarCase {
+  name: string
+  line: string
+  isTask: boolean
+  status?: 'open' | 'done' | 'other'
+  values?: GrammarValues
+}
+
+const grammar: GrammarCase[] = JSON.parse(lines)
+
+function readValues(
+  line: string,
+  task: NonNullable<ReturnType<typeof readTaskLine>>,
+): GrammarValues {
+  const values: GrammarValues = {
+    priority: '',
+    due: '',
+    doneOn: '',
+    recurrence: '',
+    projects: [],
+    contexts: [],
+  }
+  for (const field of task.fields) {
+    const text = line.slice(field.from, field.to)
+    if (field.kind === 'priority' && values.priority === '')
+      values.priority = text.at(-1) === ')' ? (text[1] ?? '') : text.slice(4)
+    if (field.kind === 'due') values.due = text.slice(4)
+    if (field.kind === 'done') values.doneOn = text.slice(5)
+    if (field.kind === 'recurrence') values.recurrence = text
+    if (field.kind === 'project' && !values.projects.includes(text.slice(1)))
+      values.projects.push(text.slice(1))
+    if (field.kind === 'context' && !values.contexts.includes(text.slice(1)))
+      values.contexts.push(text.slice(1))
+  }
+  return values
+}
+
+describe('readTaskLine over the lines the backend is tested with', () => {
+  it.each(grammar)('reads $name as the backend does', (one) => {
+    const task = readTaskLine(one.line)
+    if (!one.isTask) {
+      expect(task).toBeNull()
+      return
+    }
+    expect(task).not.toBeNull()
+    if (!task) return
+    expect(task.isDone).toBe(one.status === 'done')
+    expect(readValues(one.line, task)).toStrictEqual(one.values)
   })
 })
