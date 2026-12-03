@@ -12,6 +12,7 @@ import (
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 )
 
 // readerRevokeWorld is a folder shared with Anna, who reads it on a laptop and a phone, and with Bo.
@@ -203,24 +204,31 @@ func (unreachableChains) GetReaderChains(context.Context, []byte, [][]byte) (dom
 	return domainshare.ReaderChains{}, errors.New("the server is unreachable")
 }
 
-func TestSyncVault_SendsNoNoteOfTheOwnerWhileTheChainsOfTheReadersCannotBeRead(t *testing.T) {
+func TestSyncVault_SendsNoNoteOfTheOwnerWhileTheChainsOfTheReadersCannotBeReadAndSaysWhy(t *testing.T) {
 	w := newReaderRevokeWorld(t)
 	revokePhone(t, w.laptop, w.phone)
 	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
 	deps := w.owner.WireDeps()
 	deps.ReaderChains = unreachableChains{}
 	before := len(w.heads(t))
+	warning := syncvault.GetRotationPendingText([]string{folder})
 
 	err := assembly.NewSyncVault(deps).Execute(t.Context(), owned)
 
-	if !errors.Is(err, domainshare.ErrRotationPending) {
-		t.Errorf("pass = %v, want ErrRotationPending", err)
+	if err != nil {
+		t.Errorf("pass = %v, want the warning alone", err)
 	}
 	if got := len(w.heads(t)); got != before {
 		t.Errorf("%d files on the server, want %d: Bread.md waits for the rotation", got, before)
 	}
+	if !w.owner.HasItem(warning) {
+		t.Errorf("health = %+v, want %q", w.owner.Health.List(), warning)
+	}
 	w.syncOwner(t)
 	if got := countRotations(w.readKinds(t)); got != 1 {
 		t.Errorf("%d rotations once the chains are read, want 1", got)
+	}
+	if w.owner.HasItem(warning) {
+		t.Errorf("the warning %q stays after the rotation", warning)
 	}
 }
