@@ -468,6 +468,9 @@ func (p *pass) pushAgain(ctx context.Context) (bool, error) {
 	if p.shares, err = p.use.steps.Shares.Execute(ctx, p.id); err != nil {
 		return false, err
 	}
+	if err := p.rotateDueKeys(ctx); err != nil {
+		return false, err
+	}
 	again, err := p.push(ctx)
 	p.isSent = true
 	return isRetry || again, err
