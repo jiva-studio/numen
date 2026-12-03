@@ -13,7 +13,7 @@ type fixedDay string
 
 func (d fixedDay) Execute() string { return string(d) }
 
-func newListed(t *testing.T, note string) (*SetListedTaskDone, func() string) {
+func newTicker(t *testing.T, note string) (*SetListedTaskDone, func() string) {
 	t.Helper()
 	vault, w, set := setup(t, "Home.md", note)
 	lock := ports.NewWriteLock()
@@ -21,8 +21,8 @@ func newListed(t *testing.T, note string) (*SetListedTaskDone, func() string) {
 	return NewSetListedTaskDone(finder, set, fixedDay(today)), func() string { return content(t, vault, "Home.md") }
 }
 
-func TestTickingAListedTaskMarksItDoneOnTheDayOfTheClock(t *testing.T) {
-	u, read := newListed(t, "- [ ] water plants\n")
+func TestTickingAListedTaskCompletesItOnTheDayOfTheClock(t *testing.T) {
+	u, read := newTicker(t, "- [ ] water plants\n")
 
 	result, err := u.Execute(t.Context(), ListedRequest{Path: "Home.md", Line: 1, ExpectedText: "water plants", IsDone: true})
 	if err != nil {
@@ -38,7 +38,7 @@ func TestTickingAListedTaskMarksItDoneOnTheDayOfTheClock(t *testing.T) {
 }
 
 func TestATaskWhoseTextChangedIsNotFound(t *testing.T) {
-	u, read := newListed(t, "- [ ] water plants\n")
+	u, read := newTicker(t, "- [ ] water plants\n")
 
 	_, err := u.Execute(t.Context(), ListedRequest{Path: "Home.md", Line: 1, ExpectedText: "feed cat", IsDone: true})
 
@@ -52,7 +52,7 @@ func TestATaskWhoseTextChangedIsNotFound(t *testing.T) {
 }
 
 func TestAListedTaskNeedsItsExpectedText(t *testing.T) {
-	u, _ := newListed(t, "- [ ] water plants\n")
+	u, _ := newTicker(t, "- [ ] water plants\n")
 
 	_, err := u.Execute(t.Context(), ListedRequest{Path: "Home.md", Line: 1, IsDone: true})
 
@@ -62,7 +62,7 @@ func TestAListedTaskNeedsItsExpectedText(t *testing.T) {
 }
 
 func TestUntickingAnOpenListedTaskIsRefused(t *testing.T) {
-	u, _ := newListed(t, "- [ ] water plants\n")
+	u, _ := newTicker(t, "- [ ] water plants\n")
 
 	result, err := u.Execute(t.Context(), ListedRequest{Path: "Home.md", Line: 1, ExpectedText: "water plants", IsDone: false})
 	if err != nil {
