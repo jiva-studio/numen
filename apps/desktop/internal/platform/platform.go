@@ -60,6 +60,7 @@ func NewPluginServices(target string) Installation {
 	res.Stores.Chains = getChainStore()
 	execution, preferences, endpoints, discoverErr := container.NewPluginHost(GetConfig().IndexPath, res, reportPluginHost, target, dirs...)
 	reportPluginFailure("discover plugins", discoverErr)
+	container.NewErrorLog(GetConfig(), res, "Numen could not discover its plugins")(discoverErr)
 	cacheRoot, dataRoot := getStorageRoots(runtime.GOOS, os.Getenv, os.UserCacheDir, os.UserHomeDir)
 	preferences.SetStorage(cacheRoot, dataRoot)
 	res.PluginCatalog = getCatalogConfig(target, dirs, execution.Runtime.Listing.IsPluginEnabled)
