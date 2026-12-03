@@ -7,6 +7,8 @@ import {
   createCallerTransport,
   createConnectionCallClient,
   createConnectionCallRpc,
+  createLogClient,
+  createLogRpc,
   createNoteRpc,
   createPluginRpc,
   createSettingsRpc,
@@ -21,6 +23,7 @@ export type { Transport }
 export const createWindowClients = (transport: Transport) => ({
   notes: createNoteRpc(transport),
   connectionCalls: createConnectionCallClient(createConnectionCallRpc(transport)),
+  logs: createLogClient(createLogRpc(transport)),
   pluginService: createPluginRpc(createCallerTransport('plugins', transport)),
   settingsService: createSettingsRpc(createCallerTransport('settings', transport)),
   theme: createThemeRpc(transport),

@@ -3,10 +3,12 @@ package share
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 )
 
@@ -115,6 +117,25 @@ func (r Reader) GetState() string {
 		return StateActive
 	}
 	return StateRemoved
+}
+
+// ErrForeignChain means a chain served for a reader is not a chain of the account the owner added.
+var ErrForeignChain = errors.New("the chain is not the chain of the reader")
+
+// GetCurrentBox returns the account box key of the latest epoch of a chain of the reader. The chain must verify, have the
+// root of the reader and hold the box the owner recorded, so a server can hold back a newer box but cannot give another.
+func (r Reader) GetCurrentBox(raw []byte) ([32]byte, error) {
+	chain, err := identity.ParseChain(raw)
+	if err != nil {
+		return [32]byte{}, fmt.Errorf("%w: %w", ErrForeignChain, err)
+	}
+	if !bytes.Equal(chain.Root().Sign, r.Root) {
+		return [32]byte{}, fmt.Errorf("%w: it has another root", ErrForeignChain)
+	}
+	if len(r.Box) != keySize || !chain.HasAccountBoxKey([32]byte(r.Box)) {
+		return [32]byte{}, fmt.Errorf("%w: it does not hold the box of the reader", ErrForeignChain)
+	}
+	return chain.AccountBoxKey(), nil
 }
 
 // OwnerBody is what the owner seals into a log entry for its own devices: the change of that entry only. CREATE holds

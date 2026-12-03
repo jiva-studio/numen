@@ -249,6 +249,13 @@ func (c *Cloud) GetShareBlobUrls(ctx context.Context, shareRootID []byte, blobID
 	return call(ctx, c, func() ([]*syncv1.BlobDownload, error) { return c.shares.GetShareBlobUrls(ctx, shareRootID, blobIDs) })
 }
 
+// GetShareReaderChains returns the chains the server stores for the active readers of the share among the roots.
+func (c *Cloud) GetShareReaderChains(ctx context.Context, shareRootID []byte, roots [][]byte) ([]*syncv1.ShareReaderChain, error) {
+	return call(ctx, c, func() ([]*syncv1.ShareReaderChain, error) {
+		return c.shares.GetShareReaderChains(ctx, shareRootID, roots)
+	})
+}
+
 // DeleteAccount asks the server to delete the account; nothing restores it.
 func (c *Cloud) DeleteAccount(ctx context.Context, challengeID, signature []byte) error {
 	_, err := call(ctx, c, func() (struct{}, error) { return struct{}{}, c.account.DeleteAccount(ctx, challengeID, signature) })

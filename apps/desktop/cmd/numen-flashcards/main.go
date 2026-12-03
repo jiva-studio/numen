@@ -86,11 +86,11 @@ func run(cfg container.Config, services platform.Installation, debug debugOption
 
 	target := shutdown.NewSequence(
 		stop,
-		shutdown.Report(appName, os.Stderr, "plugins", func() error {
+		shutdown.Report(func() error {
 			return container.StopPlugins(services.Execution.Watch, context.Background())
-		}),
+		}, shutdown.Print(os.Stderr, appName, "plugins")),
 		started.CloseVaults,
-		shutdown.Report(appName, os.Stderr, "", started.CloseIndex),
+		shutdown.Report(started.CloseIndex, shutdown.Print(os.Stderr, appName, "")),
 	)
 	defer target.Run()
 	themes.Report(started.Themes, os.Stderr)

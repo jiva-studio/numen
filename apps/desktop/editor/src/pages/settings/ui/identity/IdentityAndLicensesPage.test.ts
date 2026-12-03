@@ -386,6 +386,21 @@ describe('the page "Identity and licenses"', () => {
     expect(findButton(tab, 'Create identity')).toBeDefined()
   })
 
+  it('copies the twelve words in the form the restore field reads', async () => {
+    const writeText = vi.fn((_text: string) => Promise.resolve())
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const { tab, restore } = await createPage()
+    await press(tab, 'Create identity')
+    await press(tab, 'Copy')
+    expect(writeText).toHaveBeenCalledOnce()
+    expect(findButton(tab, 'Copied')).toBeDefined()
+    await press(tab, 'Cancel')
+    await pressRestore(tab, 'Type the 12 words')
+    await enterProof(tab, writeText.mock.calls[0]?.[0] ?? '')
+    await submitRestore(tab)
+    expect(restore).toHaveBeenCalledExactlyOnceWith(RECOVERY_WORDS)
+  })
+
   it('asks for new words each time a setup starts', async () => {
     const { tab, generateWords } = await createPage()
     await press(tab, 'Create identity')

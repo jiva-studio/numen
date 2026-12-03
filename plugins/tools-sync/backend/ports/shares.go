@@ -37,3 +37,8 @@ type Shares interface {
 	ShareOwner
 	ShareReader
 }
+
+// ReaderChains reads the chains the server stores for the active readers of a share of the account, by the hex of the root.
+type ReaderChains interface {
+	GetReaderChains(ctx context.Context, shareID []byte, roots [][]byte) (map[string][]byte, error)
+}

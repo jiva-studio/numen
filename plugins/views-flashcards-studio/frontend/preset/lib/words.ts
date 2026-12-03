@@ -35,10 +35,23 @@ export const WORDS = {
   budgetUnitName: (unit: BudgetUnit) => BUDGET_UNITS[unit],
   ruleName: (rule: Rule) => RULES[rule],
   /** Axis titles of the curve, one per axis. */
-  axisY: (goal: Goal) => (goal === 'minutes' ? 'Cards in a session' : 'Minutes per day'),
+  axisY: (goal: Goal) => {
+    // Stryker restore next-line StringLiteral
+    if (goal === 'minutes') {
+      return 'Cards in a session'
+    }
+    return 'Minutes per day'
+  },
   axisX: (goal: Goal) => {
-    if (goal === 'retention') return 'Retention'
-    return goal === 'date' ? 'Days from today' : 'Minutes per day'
+    // Stryker restore next-line StringLiteral
+    if (goal === 'retention') {
+      return 'Retention'
+    }
+    // Stryker restore next-line StringLiteral
+    if (goal === 'date') {
+      return 'Days from today'
+    }
+    return 'Minutes per day'
   },
   /** Axis titles of the backlog chart. */
   backlogY: 'Cards overdue',
@@ -57,12 +70,24 @@ export const WORDS = {
   buys: (goal: Goal, input: BuyInput): readonly string[] =>
     getBuyFacts(goal, input).map(formatBuyFact),
   /** Formats one vertical-axis value of the curve in the unit of the goal. */
-  formatGoalCost: (goal: Goal, value: number) =>
-    goal === 'minutes' ? formatCount(value, 'card') : `${count(value)} min`,
+  formatGoalCost: (goal: Goal, value: number) => {
+    // Stryker restore next-line StringLiteral
+    if (goal === 'minutes') {
+      return formatCount(value, 'card')
+    }
+    return `${count(value)} min`
+  },
   /** Formats one horizontal-axis value of the curve in the units of the goal's grid. */
   formatGoalValue: (goal: Goal, value: number) => {
-    if (goal === 'retention') return formatPercent(value)
-    return goal === 'date' ? `${count(value)} d` : `${count(value)} min`
+    // Stryker restore next-line StringLiteral
+    if (goal === 'retention') {
+      return formatPercent(value)
+    }
+    // Stryker restore next-line StringLiteral
+    if (goal === 'date') {
+      return `${count(value)} d`
+    }
+    return `${count(value)} min`
   },
   /**
    * Lines describing what the control acts on: the decks that point at the preset
@@ -92,12 +117,25 @@ export const WORDS = {
    * is where the clock stops being the limit.
    */
   markName: (goal: Goal) => {
-    if (goal === 'retention') return 'best retention'
-    return goal === 'date' ? 'earliest date' : 'enough time'
+    // Stryker restore next-line StringLiteral
+    if (goal === 'retention') {
+      return 'best retention'
+    }
+    // Stryker restore next-line StringLiteral
+    if (goal === 'date') {
+      return 'earliest date'
+    }
+    return 'enough time'
   },
   value: (goal: Goal, value: number, day: string) => {
-    if (goal === 'retention') return `${formatPercent(value)} remembered`
-    if (goal === 'date') return `${formatCount(value, 'day')} to ${day}`
+    // Stryker restore next-line StringLiteral
+    if (goal === 'retention') {
+      return `${formatPercent(value)} remembered`
+    }
+    // Stryker restore next-line StringLiteral
+    if (goal === 'date') {
+      return `${formatCount(value, 'day')} to ${day}`
+    }
     return `${formatCount(value, 'minute')} a day`
   },
   /** No deck points here, so the goal has nothing to work on. */

@@ -366,3 +366,40 @@ func TestCheckShareRevision_RefusesWhatCheckRevisionRefusesAndAMissingHash(t *te
 		}
 	}
 }
+
+func newReaderChainsRequest(count int) *syncv1.GetShareReaderChainsRequest {
+	keys := make([][]byte, count)
+	for i := range keys {
+		keys[i] = newSealOfReader(i).GetReaderRootSignKey()
+	}
+	return &syncv1.GetShareReaderChainsRequest{ShareRootId: bytes.Repeat([]byte{1}, 16), ReaderRootSignKeys: keys}
+}
+
+func TestCheckShareReaderChainsRequest_AcceptsOneToAHundredKeys(t *testing.T) {
+	for _, count := range []int{1, syncprotocol.MaxShareReaderChains} {
+		if err := syncprotocol.CheckShareReaderChainsRequest(newReaderChainsRequest(count)); err != nil {
+			t.Errorf("%d keys: %v, want accepted", count, err)
+		}
+	}
+}
+
+func TestCheckShareReaderChainsRequest_RefusesAShapeThatIsNotTheProtocol(t *testing.T) {
+	cases := map[string]func(*syncv1.GetShareReaderChainsRequest){
+		"no keys": func(r *syncv1.GetShareReaderChainsRequest) { r.ReaderRootSignKeys = nil },
+		"101 keys": func(r *syncv1.GetShareReaderChainsRequest) {
+			r.ReaderRootSignKeys = newReaderChainsRequest(syncprotocol.MaxShareReaderChains + 1).GetReaderRootSignKeys()
+		},
+		"a short key": func(r *syncv1.GetShareReaderChainsRequest) {
+			r.ReaderRootSignKeys[0] = r.GetReaderRootSignKeys()[0][:31]
+		},
+		"a key twice":      func(r *syncv1.GetShareReaderChainsRequest) { r.ReaderRootSignKeys[1] = r.GetReaderRootSignKeys()[0] },
+		"a short share id": func(r *syncv1.GetShareReaderChainsRequest) { r.ShareRootId = r.GetShareRootId()[:15] },
+	}
+	for name, change := range cases {
+		request := newReaderChainsRequest(2)
+		change(request)
+		if err := syncprotocol.CheckShareReaderChainsRequest(request); !errors.Is(err, syncprotocol.ErrInvalidReaderChainsRequest) {
+			t.Errorf("%s: %v, want ErrInvalidReaderChainsRequest", name, err)
+		}
+	}
+}

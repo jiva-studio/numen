@@ -3,9 +3,12 @@ package share
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"fmt"
+	"slices"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
@@ -101,7 +104,9 @@ type RemoveReader struct{ base }
 func NewRemoveReader(deps Deps) *RemoveReader { return &RemoveReader{base: base{deps: deps}} }
 
 // Execute appends the entry that removes the reader with the account fingerprint and starts the next epoch: a new
-// key, sealed to each reader that remains.
+// key, sealed to the current account box key of each reader that remains, read from the chain the server stores. A
+// reader whose chain cannot be read or does not hold the box of the log gets the box of the log, so a removal never
+// waits on the server; a health warning says so until a removal checks every chain.
 func (u *RemoveReader) Execute(ctx context.Context, id domain.VaultID, folder, fingerprint string) error {
 	at := ref{vault: id, folder: folder, missing: domainshare.ErrNotShared}
 	_, err := u.change(ctx, at, func(root domainshare.Root) (draft, error) {
@@ -109,12 +114,12 @@ func (u *RemoveReader) Execute(ctx context.Context, id domain.VaultID, folder, f
 		if !isFound {
 			return draft{}, domainshare.ErrUnknownReader
 		}
-		return u.newRotation(root, reader.Root)
+		return u.newRotation(ctx, root, reader.Root)
 	})
 	return err
 }
 
-func (b base) newRotation(root domainshare.Root, subject []byte) (draft, error) {
+func (b base) newRotation(ctx context.Context, root domainshare.Root, subject []byte) (draft, error) {
 	current, isKnown := root.GetKey()
 	if !isKnown {
 		return draft{}, errNoKey
@@ -129,11 +134,12 @@ func (b base) newRotation(root domainshare.Root, subject []byte) (draft, error) 
 	if err != nil {
 		return draft{}, err
 	}
+	targets, err := b.refreshBoxes(ctx, root.ID, selectSealTargets(root.Readers, subject))
+	if err != nil {
+		return draft{}, err
+	}
 	var seals []*domainshare.MemberSeal
-	for _, reader := range root.Readers {
-		if !reader.IsActive() || bytes.Equal(reader.Root, subject) {
-			continue
-		}
+	for _, reader := range targets {
 		seal, err := b.sealTo(reader, root.ID, next, fresh)
 		if err != nil {
 			return draft{}, err
@@ -148,6 +154,65 @@ func (b base) newRotation(root domainshare.Root, subject []byte) (draft, error) 
 		kind: kind, subject: subject, vaultID: nil, epoch: next, key: fresh, folder: root.Folder,
 		body: domainshare.OwnerBody{Folder: "", Key: fresh[:], Reader: nil, At: time.Time{}}, seals: seals, previous: previous,
 	}, nil
+}
+
+func selectSealTargets(readers []domainshare.Reader, subject []byte) []domainshare.Reader {
+	var targets []domainshare.Reader
+	for _, reader := range readers {
+		if reader.IsActive() && !bytes.Equal(reader.Root, subject) {
+			targets = append(targets, reader)
+		}
+	}
+	return targets
+}
+
+func (b base) refreshBoxes(ctx context.Context, shareID []byte, readers []domainshare.Reader) ([]domainshare.Reader, error) {
+	if len(readers) == 0 {
+		return readers, nil
+	}
+	roots := make([][]byte, len(readers))
+	for i, reader := range readers {
+		roots[i] = reader.Root
+	}
+	chains, err := b.deps.ReaderChains.GetReaderChains(ctx, shareID, roots)
+	if err != nil {
+		return readers, b.reportOldBoxes(ctx, err)
+	}
+	refreshed, failure := applyCurrentBoxes(readers, chains)
+	if failure != nil {
+		return refreshed, b.reportOldBoxes(ctx, failure)
+	}
+	return refreshed, b.deps.Health.Clear(ctx, oldBoxesKey)
+}
+
+func applyCurrentBoxes(readers []domainshare.Reader, chains map[string][]byte) ([]domainshare.Reader, error) {
+	refreshed := slices.Clone(readers)
+	var failures []error
+	for i, reader := range readers {
+		chain, isServed := chains[hex.EncodeToString(reader.Root)]
+		if !isServed {
+			continue
+		}
+		box, err := reader.GetCurrentBox(chain)
+		if err != nil {
+			failures = append(failures, fmt.Errorf("reader %s: %w", reader.Fingerprint, err))
+			continue
+		}
+		refreshed[i].Box = box[:]
+	}
+	if len(failures) > 0 {
+		return refreshed, fmt.Errorf("%d of %d readers, first %w", len(failures), len(readers), failures[0])
+	}
+	return refreshed, nil
+}
+
+const (
+	oldBoxesKey  = "share-reader-keys"
+	oldBoxesText = "Could not check the current keys of the readers of a shared folder"
+)
+
+func (b base) reportOldBoxes(ctx context.Context, cause error) error {
+	return b.deps.Health.Report(ctx, health.Item{Key: oldBoxesKey, Severity: health.Warning, Text: oldBoxesText, Detail: cause.Error(), Action: nil})
 }
 
 func (b base) sealTo(reader domainshare.Reader, shareID []byte, epoch uint32, key [32]byte) (*domainshare.MemberSeal, error) {

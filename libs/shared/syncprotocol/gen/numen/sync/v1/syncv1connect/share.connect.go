@@ -47,6 +47,9 @@ const (
 	// ShareServiceGetShareBlobUrlsProcedure is the fully-qualified name of the ShareService's
 	// GetShareBlobUrls RPC.
 	ShareServiceGetShareBlobUrlsProcedure = "/numen.sync.v1.ShareService/GetShareBlobUrls"
+	// ShareServiceGetShareReaderChainsProcedure is the fully-qualified name of the ShareService's
+	// GetShareReaderChains RPC.
+	ShareServiceGetShareReaderChainsProcedure = "/numen.sync.v1.ShareService/GetShareReaderChains"
 )
 
 // ShareServiceClient is a client for the numen.sync.v1.ShareService service.
@@ -64,6 +67,9 @@ type ShareServiceClient interface {
 	GetShareChanges(context.Context, *connect.Request[v1.GetShareChangesRequest]) (*connect.Response[v1.GetShareChangesResponse], error)
 	// GetShareBlobUrls returns presigned GETs for the blobs of the current share heads. Readers only. Rate limited.
 	GetShareBlobUrls(context.Context, *connect.Request[v1.GetShareBlobUrlsRequest]) (*connect.Response[v1.GetShareBlobUrlsResponse], error)
+	// GetShareReaderChains returns the chain the server stores for each active reader of a share that the request names.
+	// The owner account only. It needs no entitlement.
+	GetShareReaderChains(context.Context, *connect.Request[v1.GetShareReaderChainsRequest]) (*connect.Response[v1.GetShareReaderChainsResponse], error)
 }
 
 // NewShareServiceClient constructs a client for the numen.sync.v1.ShareService service. By default,
@@ -107,16 +113,23 @@ func NewShareServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(shareServiceMethods.ByName("GetShareBlobUrls")),
 			connect.WithClientOptions(opts...),
 		),
+		getShareReaderChains: connect.NewClient[v1.GetShareReaderChainsRequest, v1.GetShareReaderChainsResponse](
+			httpClient,
+			baseURL+ShareServiceGetShareReaderChainsProcedure,
+			connect.WithSchema(shareServiceMethods.ByName("GetShareReaderChains")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // shareServiceClient implements ShareServiceClient.
 type shareServiceClient struct {
-	appendShareLogEntry *connect.Client[v1.AppendShareLogEntryRequest, v1.AppendShareLogEntryResponse]
-	listShares          *connect.Client[v1.ListSharesRequest, v1.ListSharesResponse]
-	getShareLog         *connect.Client[v1.GetShareLogRequest, v1.GetShareLogResponse]
-	getShareChanges     *connect.Client[v1.GetShareChangesRequest, v1.GetShareChangesResponse]
-	getShareBlobUrls    *connect.Client[v1.GetShareBlobUrlsRequest, v1.GetShareBlobUrlsResponse]
+	appendShareLogEntry  *connect.Client[v1.AppendShareLogEntryRequest, v1.AppendShareLogEntryResponse]
+	listShares           *connect.Client[v1.ListSharesRequest, v1.ListSharesResponse]
+	getShareLog          *connect.Client[v1.GetShareLogRequest, v1.GetShareLogResponse]
+	getShareChanges      *connect.Client[v1.GetShareChangesRequest, v1.GetShareChangesResponse]
+	getShareBlobUrls     *connect.Client[v1.GetShareBlobUrlsRequest, v1.GetShareBlobUrlsResponse]
+	getShareReaderChains *connect.Client[v1.GetShareReaderChainsRequest, v1.GetShareReaderChainsResponse]
 }
 
 // AppendShareLogEntry calls numen.sync.v1.ShareService.AppendShareLogEntry.
@@ -144,6 +157,11 @@ func (c *shareServiceClient) GetShareBlobUrls(ctx context.Context, req *connect.
 	return c.getShareBlobUrls.CallUnary(ctx, req)
 }
 
+// GetShareReaderChains calls numen.sync.v1.ShareService.GetShareReaderChains.
+func (c *shareServiceClient) GetShareReaderChains(ctx context.Context, req *connect.Request[v1.GetShareReaderChainsRequest]) (*connect.Response[v1.GetShareReaderChainsResponse], error) {
+	return c.getShareReaderChains.CallUnary(ctx, req)
+}
+
 // ShareServiceHandler is an implementation of the numen.sync.v1.ShareService service.
 type ShareServiceHandler interface {
 	// AppendShareLogEntry adds an entry to the signed, append-only member log of a share root. The owner account only,
@@ -159,6 +177,9 @@ type ShareServiceHandler interface {
 	GetShareChanges(context.Context, *connect.Request[v1.GetShareChangesRequest]) (*connect.Response[v1.GetShareChangesResponse], error)
 	// GetShareBlobUrls returns presigned GETs for the blobs of the current share heads. Readers only. Rate limited.
 	GetShareBlobUrls(context.Context, *connect.Request[v1.GetShareBlobUrlsRequest]) (*connect.Response[v1.GetShareBlobUrlsResponse], error)
+	// GetShareReaderChains returns the chain the server stores for each active reader of a share that the request names.
+	// The owner account only. It needs no entitlement.
+	GetShareReaderChains(context.Context, *connect.Request[v1.GetShareReaderChainsRequest]) (*connect.Response[v1.GetShareReaderChainsResponse], error)
 }
 
 // NewShareServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -198,6 +219,12 @@ func NewShareServiceHandler(svc ShareServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(shareServiceMethods.ByName("GetShareBlobUrls")),
 		connect.WithHandlerOptions(opts...),
 	)
+	shareServiceGetShareReaderChainsHandler := connect.NewUnaryHandler(
+		ShareServiceGetShareReaderChainsProcedure,
+		svc.GetShareReaderChains,
+		connect.WithSchema(shareServiceMethods.ByName("GetShareReaderChains")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.sync.v1.ShareService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ShareServiceAppendShareLogEntryProcedure:
@@ -210,6 +237,8 @@ func NewShareServiceHandler(svc ShareServiceHandler, opts ...connect.HandlerOpti
 			shareServiceGetShareChangesHandler.ServeHTTP(w, r)
 		case ShareServiceGetShareBlobUrlsProcedure:
 			shareServiceGetShareBlobUrlsHandler.ServeHTTP(w, r)
+		case ShareServiceGetShareReaderChainsProcedure:
+			shareServiceGetShareReaderChainsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -237,4 +266,8 @@ func (UnimplementedShareServiceHandler) GetShareChanges(context.Context, *connec
 
 func (UnimplementedShareServiceHandler) GetShareBlobUrls(context.Context, *connect.Request[v1.GetShareBlobUrlsRequest]) (*connect.Response[v1.GetShareBlobUrlsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.sync.v1.ShareService.GetShareBlobUrls is not implemented"))
+}
+
+func (UnimplementedShareServiceHandler) GetShareReaderChains(context.Context, *connect.Request[v1.GetShareReaderChainsRequest]) (*connect.Response[v1.GetShareReaderChainsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.sync.v1.ShareService.GetShareReaderChains is not implemented"))
 }

@@ -449,7 +449,7 @@ func TestRemoveReader_RotationErrors(t *testing.T) {
 			ID: shareID, Folder: "Food", Epoch: 1, Keys: domainshare.Keys{}.Add(0, shareKey),
 			Readers: []domainshare.Reader{newLogReader(reader1, "A", addedAt)},
 		}
-		if _, err := (base{deps: env.deps}).newRotation(root, reader1.Root().Sign); !errors.Is(err, errNoKey) {
+		if _, err := (base{deps: env.deps}).newRotation(t.Context(), root, reader1.Root().Sign); !errors.Is(err, errNoKey) {
 			t.Fatalf("err = %v, want errNoKey", err)
 		}
 	})
@@ -593,7 +593,7 @@ func TestBaseNewRotation_EmptySubjectUsesLogRotate(t *testing.T) {
 		Keys:   domainshare.Keys{}.Add(2, oldKey),
 	}
 
-	d, err := (base{deps: env.deps}).newRotation(root, nil)
+	d, err := (base{deps: env.deps}).newRotation(t.Context(), root, nil)
 	if err != nil {
 		t.Fatalf("newRotation err = %v", err)
 	}

@@ -1028,6 +1028,158 @@ func (x *GetShareBlobUrlsResponse) GetDownloads() []*BlobDownload {
 	return nil
 }
 
+type GetShareReaderChainsRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ShareRootId []byte                 `protobuf:"bytes,1,opt,name=share_root_id,json=shareRootId,proto3" json:"share_root_id,omitempty"`
+	// reader_root_sign_keys holds 1 to 100 distinct keys of 32 bytes.
+	ReaderRootSignKeys [][]byte `protobuf:"bytes,2,rep,name=reader_root_sign_keys,json=readerRootSignKeys,proto3" json:"reader_root_sign_keys,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *GetShareReaderChainsRequest) Reset() {
+	*x = GetShareReaderChainsRequest{}
+	mi := &file_numen_sync_v1_share_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetShareReaderChainsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetShareReaderChainsRequest) ProtoMessage() {}
+
+func (x *GetShareReaderChainsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_sync_v1_share_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetShareReaderChainsRequest.ProtoReflect.Descriptor instead.
+func (*GetShareReaderChainsRequest) Descriptor() ([]byte, []int) {
+	return file_numen_sync_v1_share_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *GetShareReaderChainsRequest) GetShareRootId() []byte {
+	if x != nil {
+		return x.ShareRootId
+	}
+	return nil
+}
+
+func (x *GetShareReaderChainsRequest) GetReaderRootSignKeys() [][]byte {
+	if x != nil {
+		return x.ReaderRootSignKeys
+	}
+	return nil
+}
+
+type GetShareReaderChainsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// chains holds one chain for each key of the request that is an active reader with a chain; the other keys are
+	// left out.
+	Chains        []*ShareReaderChain `protobuf:"bytes,1,rep,name=chains,proto3" json:"chains,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetShareReaderChainsResponse) Reset() {
+	*x = GetShareReaderChainsResponse{}
+	mi := &file_numen_sync_v1_share_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetShareReaderChainsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetShareReaderChainsResponse) ProtoMessage() {}
+
+func (x *GetShareReaderChainsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_sync_v1_share_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetShareReaderChainsResponse.ProtoReflect.Descriptor instead.
+func (*GetShareReaderChainsResponse) Descriptor() ([]byte, []int) {
+	return file_numen_sync_v1_share_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetShareReaderChainsResponse) GetChains() []*ShareReaderChain {
+	if x != nil {
+		return x.Chains
+	}
+	return nil
+}
+
+type ShareReaderChain struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	ReaderRootSignKey []byte                 `protobuf:"bytes,1,opt,name=reader_root_sign_key,json=readerRootSignKey,proto3" json:"reader_root_sign_key,omitempty"`
+	// chain is the longest chain the server stores for the account of the reader.
+	Chain         []byte `protobuf:"bytes,2,opt,name=chain,proto3" json:"chain,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShareReaderChain) Reset() {
+	*x = ShareReaderChain{}
+	mi := &file_numen_sync_v1_share_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShareReaderChain) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShareReaderChain) ProtoMessage() {}
+
+func (x *ShareReaderChain) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_sync_v1_share_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShareReaderChain.ProtoReflect.Descriptor instead.
+func (*ShareReaderChain) Descriptor() ([]byte, []int) {
+	return file_numen_sync_v1_share_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ShareReaderChain) GetReaderRootSignKey() []byte {
+	if x != nil {
+		return x.ReaderRootSignKey
+	}
+	return nil
+}
+
+func (x *ShareReaderChain) GetChain() []byte {
+	if x != nil {
+		return x.Chain
+	}
+	return nil
+}
+
 // ShareEnded is the detail of PERMISSION_DENIED: the version of the entry that removed the caller.
 type ShareEnded struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1038,7 +1190,7 @@ type ShareEnded struct {
 
 func (x *ShareEnded) Reset() {
 	*x = ShareEnded{}
-	mi := &file_numen_sync_v1_share_proto_msgTypes[15]
+	mi := &file_numen_sync_v1_share_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1050,7 +1202,7 @@ func (x *ShareEnded) String() string {
 func (*ShareEnded) ProtoMessage() {}
 
 func (x *ShareEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_sync_v1_share_proto_msgTypes[15]
+	mi := &file_numen_sync_v1_share_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1063,7 +1215,7 @@ func (x *ShareEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShareEnded.ProtoReflect.Descriptor instead.
 func (*ShareEnded) Descriptor() ([]byte, []int) {
-	return file_numen_sync_v1_share_proto_rawDescGZIP(), []int{15}
+	return file_numen_sync_v1_share_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ShareEnded) GetVersion() uint64 {
@@ -1083,7 +1235,7 @@ type ShareFull struct {
 
 func (x *ShareFull) Reset() {
 	*x = ShareFull{}
-	mi := &file_numen_sync_v1_share_proto_msgTypes[16]
+	mi := &file_numen_sync_v1_share_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1095,7 +1247,7 @@ func (x *ShareFull) String() string {
 func (*ShareFull) ProtoMessage() {}
 
 func (x *ShareFull) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_sync_v1_share_proto_msgTypes[16]
+	mi := &file_numen_sync_v1_share_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1108,7 +1260,7 @@ func (x *ShareFull) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShareFull.ProtoReflect.Descriptor instead.
 func (*ShareFull) Descriptor() ([]byte, []int) {
-	return file_numen_sync_v1_share_proto_rawDescGZIP(), []int{16}
+	return file_numen_sync_v1_share_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ShareFull) GetMaxReaders() uint32 {
@@ -1129,7 +1281,7 @@ type LogFull struct {
 
 func (x *LogFull) Reset() {
 	*x = LogFull{}
-	mi := &file_numen_sync_v1_share_proto_msgTypes[17]
+	mi := &file_numen_sync_v1_share_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1141,7 +1293,7 @@ func (x *LogFull) String() string {
 func (*LogFull) ProtoMessage() {}
 
 func (x *LogFull) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_sync_v1_share_proto_msgTypes[17]
+	mi := &file_numen_sync_v1_share_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1154,7 +1306,7 @@ func (x *LogFull) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogFull.ProtoReflect.Descriptor instead.
 func (*LogFull) Descriptor() ([]byte, []int) {
-	return file_numen_sync_v1_share_proto_rawDescGZIP(), []int{17}
+	return file_numen_sync_v1_share_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *LogFull) GetBound() string {
@@ -1174,7 +1326,7 @@ type RateLimited struct {
 
 func (x *RateLimited) Reset() {
 	*x = RateLimited{}
-	mi := &file_numen_sync_v1_share_proto_msgTypes[18]
+	mi := &file_numen_sync_v1_share_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1186,7 +1338,7 @@ func (x *RateLimited) String() string {
 func (*RateLimited) ProtoMessage() {}
 
 func (x *RateLimited) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_sync_v1_share_proto_msgTypes[18]
+	mi := &file_numen_sync_v1_share_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1199,7 +1351,7 @@ func (x *RateLimited) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RateLimited.ProtoReflect.Descriptor instead.
 func (*RateLimited) Descriptor() ([]byte, []int) {
-	return file_numen_sync_v1_share_proto_rawDescGZIP(), []int{18}
+	return file_numen_sync_v1_share_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RateLimited) GetRetryAfterSeconds() uint32 {
@@ -1278,7 +1430,15 @@ const file_numen_sync_v1_share_proto_rawDesc = "" +
 	"\rshare_root_id\x18\x01 \x01(\fR\vshareRootId\x12\x19\n" +
 	"\bblob_ids\x18\x02 \x03(\fR\ablobIds\"U\n" +
 	"\x18GetShareBlobUrlsResponse\x129\n" +
-	"\tdownloads\x18\x01 \x03(\v2\x1b.numen.sync.v1.BlobDownloadR\tdownloads\"&\n" +
+	"\tdownloads\x18\x01 \x03(\v2\x1b.numen.sync.v1.BlobDownloadR\tdownloads\"t\n" +
+	"\x1bGetShareReaderChainsRequest\x12\"\n" +
+	"\rshare_root_id\x18\x01 \x01(\fR\vshareRootId\x121\n" +
+	"\x15reader_root_sign_keys\x18\x02 \x03(\fR\x12readerRootSignKeys\"W\n" +
+	"\x1cGetShareReaderChainsResponse\x127\n" +
+	"\x06chains\x18\x01 \x03(\v2\x1f.numen.sync.v1.ShareReaderChainR\x06chains\"Y\n" +
+	"\x10ShareReaderChain\x12/\n" +
+	"\x14reader_root_sign_key\x18\x01 \x01(\fR\x11readerRootSignKey\x12\x14\n" +
+	"\x05chain\x18\x02 \x01(\fR\x05chain\"&\n" +
 	"\n" +
 	"ShareEnded\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x04R\aversion\",\n" +
@@ -1296,14 +1456,15 @@ const file_numen_sync_v1_share_proto_rawDesc = "" +
 	"\x1cSHARE_LOG_KIND_REMOVE_READER\x10\x03\x12\x19\n" +
 	"\x15SHARE_LOG_KIND_ROTATE\x10\x04\x12\x19\n" +
 	"\x15SHARE_LOG_KIND_UPDATE\x10\x05\x12\x18\n" +
-	"\x14SHARE_LOG_KIND_CLOSE\x10\x062\xec\x03\n" +
+	"\x14SHARE_LOG_KIND_CLOSE\x10\x062\xdd\x04\n" +
 	"\fShareService\x12l\n" +
 	"\x13AppendShareLogEntry\x12).numen.sync.v1.AppendShareLogEntryRequest\x1a*.numen.sync.v1.AppendShareLogEntryResponse\x12Q\n" +
 	"\n" +
 	"ListShares\x12 .numen.sync.v1.ListSharesRequest\x1a!.numen.sync.v1.ListSharesResponse\x12T\n" +
 	"\vGetShareLog\x12!.numen.sync.v1.GetShareLogRequest\x1a\".numen.sync.v1.GetShareLogResponse\x12`\n" +
 	"\x0fGetShareChanges\x12%.numen.sync.v1.GetShareChangesRequest\x1a&.numen.sync.v1.GetShareChangesResponse\x12c\n" +
-	"\x10GetShareBlobUrls\x12&.numen.sync.v1.GetShareBlobUrlsRequest\x1a'.numen.sync.v1.GetShareBlobUrlsResponseBPZNgithub.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1;syncv1b\x06proto3"
+	"\x10GetShareBlobUrls\x12&.numen.sync.v1.GetShareBlobUrlsRequest\x1a'.numen.sync.v1.GetShareBlobUrlsResponse\x12o\n" +
+	"\x14GetShareReaderChains\x12*.numen.sync.v1.GetShareReaderChainsRequest\x1a+.numen.sync.v1.GetShareReaderChainsResponseBPZNgithub.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1;syncv1b\x06proto3"
 
 var (
 	file_numen_sync_v1_share_proto_rawDescOnce sync.Once
@@ -1318,30 +1479,33 @@ func file_numen_sync_v1_share_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_sync_v1_share_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_sync_v1_share_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_numen_sync_v1_share_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_numen_sync_v1_share_proto_goTypes = []any{
-	(ShareLogKind)(0),                   // 0: numen.sync.v1.ShareLogKind
-	(*ShareLogEntry)(nil),               // 1: numen.sync.v1.ShareLogEntry
-	(*ShareSeal)(nil),                   // 2: numen.sync.v1.ShareSeal
-	(*AppendShareLogEntryRequest)(nil),  // 3: numen.sync.v1.AppendShareLogEntryRequest
-	(*AppendShareLogEntryResponse)(nil), // 4: numen.sync.v1.AppendShareLogEntryResponse
-	(*ListSharesRequest)(nil),           // 5: numen.sync.v1.ListSharesRequest
-	(*ListSharesResponse)(nil),          // 6: numen.sync.v1.ListSharesResponse
-	(*ShareSummary)(nil),                // 7: numen.sync.v1.ShareSummary
-	(*GetShareLogRequest)(nil),          // 8: numen.sync.v1.GetShareLogRequest
-	(*GetShareLogResponse)(nil),         // 9: numen.sync.v1.GetShareLogResponse
-	(*ReaderSeal)(nil),                  // 10: numen.sync.v1.ReaderSeal
-	(*GetShareChangesRequest)(nil),      // 11: numen.sync.v1.GetShareChangesRequest
-	(*GetShareChangesResponse)(nil),     // 12: numen.sync.v1.GetShareChangesResponse
-	(*ShareChange)(nil),                 // 13: numen.sync.v1.ShareChange
-	(*GetShareBlobUrlsRequest)(nil),     // 14: numen.sync.v1.GetShareBlobUrlsRequest
-	(*GetShareBlobUrlsResponse)(nil),    // 15: numen.sync.v1.GetShareBlobUrlsResponse
-	(*ShareEnded)(nil),                  // 16: numen.sync.v1.ShareEnded
-	(*ShareFull)(nil),                   // 17: numen.sync.v1.ShareFull
-	(*LogFull)(nil),                     // 18: numen.sync.v1.LogFull
-	(*RateLimited)(nil),                 // 19: numen.sync.v1.RateLimited
-	(*StoredRevision)(nil),              // 20: numen.sync.v1.StoredRevision
-	(*BlobDownload)(nil),                // 21: numen.sync.v1.BlobDownload
+	(ShareLogKind)(0),                    // 0: numen.sync.v1.ShareLogKind
+	(*ShareLogEntry)(nil),                // 1: numen.sync.v1.ShareLogEntry
+	(*ShareSeal)(nil),                    // 2: numen.sync.v1.ShareSeal
+	(*AppendShareLogEntryRequest)(nil),   // 3: numen.sync.v1.AppendShareLogEntryRequest
+	(*AppendShareLogEntryResponse)(nil),  // 4: numen.sync.v1.AppendShareLogEntryResponse
+	(*ListSharesRequest)(nil),            // 5: numen.sync.v1.ListSharesRequest
+	(*ListSharesResponse)(nil),           // 6: numen.sync.v1.ListSharesResponse
+	(*ShareSummary)(nil),                 // 7: numen.sync.v1.ShareSummary
+	(*GetShareLogRequest)(nil),           // 8: numen.sync.v1.GetShareLogRequest
+	(*GetShareLogResponse)(nil),          // 9: numen.sync.v1.GetShareLogResponse
+	(*ReaderSeal)(nil),                   // 10: numen.sync.v1.ReaderSeal
+	(*GetShareChangesRequest)(nil),       // 11: numen.sync.v1.GetShareChangesRequest
+	(*GetShareChangesResponse)(nil),      // 12: numen.sync.v1.GetShareChangesResponse
+	(*ShareChange)(nil),                  // 13: numen.sync.v1.ShareChange
+	(*GetShareBlobUrlsRequest)(nil),      // 14: numen.sync.v1.GetShareBlobUrlsRequest
+	(*GetShareBlobUrlsResponse)(nil),     // 15: numen.sync.v1.GetShareBlobUrlsResponse
+	(*GetShareReaderChainsRequest)(nil),  // 16: numen.sync.v1.GetShareReaderChainsRequest
+	(*GetShareReaderChainsResponse)(nil), // 17: numen.sync.v1.GetShareReaderChainsResponse
+	(*ShareReaderChain)(nil),             // 18: numen.sync.v1.ShareReaderChain
+	(*ShareEnded)(nil),                   // 19: numen.sync.v1.ShareEnded
+	(*ShareFull)(nil),                    // 20: numen.sync.v1.ShareFull
+	(*LogFull)(nil),                      // 21: numen.sync.v1.LogFull
+	(*RateLimited)(nil),                  // 22: numen.sync.v1.RateLimited
+	(*StoredRevision)(nil),               // 23: numen.sync.v1.StoredRevision
+	(*BlobDownload)(nil),                 // 24: numen.sync.v1.BlobDownload
 }
 var file_numen_sync_v1_share_proto_depIdxs = []int32{
 	0,  // 0: numen.sync.v1.ShareLogEntry.kind:type_name -> numen.sync.v1.ShareLogKind
@@ -1352,23 +1516,26 @@ var file_numen_sync_v1_share_proto_depIdxs = []int32{
 	1,  // 5: numen.sync.v1.GetShareLogResponse.entries:type_name -> numen.sync.v1.ShareLogEntry
 	10, // 6: numen.sync.v1.GetShareLogResponse.reader_seal:type_name -> numen.sync.v1.ReaderSeal
 	13, // 7: numen.sync.v1.GetShareChangesResponse.changes:type_name -> numen.sync.v1.ShareChange
-	20, // 8: numen.sync.v1.ShareChange.change:type_name -> numen.sync.v1.StoredRevision
-	21, // 9: numen.sync.v1.GetShareBlobUrlsResponse.downloads:type_name -> numen.sync.v1.BlobDownload
-	3,  // 10: numen.sync.v1.ShareService.AppendShareLogEntry:input_type -> numen.sync.v1.AppendShareLogEntryRequest
-	5,  // 11: numen.sync.v1.ShareService.ListShares:input_type -> numen.sync.v1.ListSharesRequest
-	8,  // 12: numen.sync.v1.ShareService.GetShareLog:input_type -> numen.sync.v1.GetShareLogRequest
-	11, // 13: numen.sync.v1.ShareService.GetShareChanges:input_type -> numen.sync.v1.GetShareChangesRequest
-	14, // 14: numen.sync.v1.ShareService.GetShareBlobUrls:input_type -> numen.sync.v1.GetShareBlobUrlsRequest
-	4,  // 15: numen.sync.v1.ShareService.AppendShareLogEntry:output_type -> numen.sync.v1.AppendShareLogEntryResponse
-	6,  // 16: numen.sync.v1.ShareService.ListShares:output_type -> numen.sync.v1.ListSharesResponse
-	9,  // 17: numen.sync.v1.ShareService.GetShareLog:output_type -> numen.sync.v1.GetShareLogResponse
-	12, // 18: numen.sync.v1.ShareService.GetShareChanges:output_type -> numen.sync.v1.GetShareChangesResponse
-	15, // 19: numen.sync.v1.ShareService.GetShareBlobUrls:output_type -> numen.sync.v1.GetShareBlobUrlsResponse
-	15, // [15:20] is the sub-list for method output_type
-	10, // [10:15] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	23, // 8: numen.sync.v1.ShareChange.change:type_name -> numen.sync.v1.StoredRevision
+	24, // 9: numen.sync.v1.GetShareBlobUrlsResponse.downloads:type_name -> numen.sync.v1.BlobDownload
+	18, // 10: numen.sync.v1.GetShareReaderChainsResponse.chains:type_name -> numen.sync.v1.ShareReaderChain
+	3,  // 11: numen.sync.v1.ShareService.AppendShareLogEntry:input_type -> numen.sync.v1.AppendShareLogEntryRequest
+	5,  // 12: numen.sync.v1.ShareService.ListShares:input_type -> numen.sync.v1.ListSharesRequest
+	8,  // 13: numen.sync.v1.ShareService.GetShareLog:input_type -> numen.sync.v1.GetShareLogRequest
+	11, // 14: numen.sync.v1.ShareService.GetShareChanges:input_type -> numen.sync.v1.GetShareChangesRequest
+	14, // 15: numen.sync.v1.ShareService.GetShareBlobUrls:input_type -> numen.sync.v1.GetShareBlobUrlsRequest
+	16, // 16: numen.sync.v1.ShareService.GetShareReaderChains:input_type -> numen.sync.v1.GetShareReaderChainsRequest
+	4,  // 17: numen.sync.v1.ShareService.AppendShareLogEntry:output_type -> numen.sync.v1.AppendShareLogEntryResponse
+	6,  // 18: numen.sync.v1.ShareService.ListShares:output_type -> numen.sync.v1.ListSharesResponse
+	9,  // 19: numen.sync.v1.ShareService.GetShareLog:output_type -> numen.sync.v1.GetShareLogResponse
+	12, // 20: numen.sync.v1.ShareService.GetShareChanges:output_type -> numen.sync.v1.GetShareChangesResponse
+	15, // 21: numen.sync.v1.ShareService.GetShareBlobUrls:output_type -> numen.sync.v1.GetShareBlobUrlsResponse
+	17, // 22: numen.sync.v1.ShareService.GetShareReaderChains:output_type -> numen.sync.v1.GetShareReaderChainsResponse
+	17, // [17:23] is the sub-list for method output_type
+	11, // [11:17] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_numen_sync_v1_share_proto_init() }
@@ -1384,7 +1551,7 @@ func file_numen_sync_v1_share_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_sync_v1_share_proto_rawDesc), len(file_numen_sync_v1_share_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   19,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
