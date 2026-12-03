@@ -109,7 +109,7 @@ describe('the extensions other plugins add to the editor', () => {
     })
     const host = createHost([entry('broken', broken)])
 
-    createPluginExtensions(host.extensions).getExtensions()
+    void createPluginExtensions(host.extensions).list.value
     expect(host.fail).not.toHaveBeenCalled()
 
     await Promise.resolve()

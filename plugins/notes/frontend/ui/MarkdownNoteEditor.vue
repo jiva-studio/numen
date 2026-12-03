@@ -70,7 +70,7 @@ const {
 } = useMarkdownDocument(props, emit, editorRef)
 
 const editorExtensions = computed(() =>
-  getEditorExtensions(props, props.environment?.extensions.getExtensions() ?? []),
+  getEditorExtensions(props, props.environment?.extensions.list.value ?? []),
 )
 const editorPreferences = computed(() => props.environment?.preferences.value)
 

@@ -1,13 +1,13 @@
 /**
  * The CodeMirror extensions other plugins add to the editor, as the host lists them.
  */
-import { shallowRef } from 'vue'
+import { computed, shallowRef, type ComputedRef } from 'vue'
 import { EditorState, type Extension } from '@codemirror/state'
 import type { EditorExtensionEntry, EditorExtensionHost } from '@numen/plugin-sdk'
 
 /** The extensions of the other plugins, which an editor of a note reads as they change. */
 export interface PluginExtensions {
-  getExtensions(): Extension[]
+  readonly list: ComputedRef<Extension[]>
 }
 
 /**
@@ -36,6 +36,6 @@ export function createPluginExtensions(host: EditorExtensionHost | undefined): P
   }
 
   return {
-    getExtensions: () => entries.value.filter(canBuild).map((entry) => entry.extension),
+    list: computed(() => entries.value.filter(canBuild).map((entry) => entry.extension)),
   }
 }

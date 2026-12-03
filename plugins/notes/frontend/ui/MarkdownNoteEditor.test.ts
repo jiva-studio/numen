@@ -12,7 +12,7 @@ const environment = createNoteEditorEnvironment(
 )
 
 const mountEditor = (options: { props?: Record<string, unknown>; attachTo?: HTMLElement } = {}) =>
-  mountEditor({ ...options, props: { ...options.props, environment } })
+  mount(MarkdownNoteEditor, { ...options, props: { ...options.props, environment } })
 
 const createState = (overrides: Partial<NoteTabState> = {}): NoteTabState => ({
   path: 'test.md',

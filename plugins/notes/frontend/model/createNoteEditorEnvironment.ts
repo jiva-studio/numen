@@ -4,7 +4,6 @@ import { createPluginExtensions, type PluginExtensions } from './pluginExtension
 
 /** What an editor of a note reads of the window: its editor settings and the extensions of the other plugins. */
 export interface NoteEditorEnvironment {
-  /** The editor settings of the application, undefined until the window has loaded them. */
   readonly preferences: Readonly<Ref<EditorSettings | undefined>>
   readonly extensions: PluginExtensions
 }
