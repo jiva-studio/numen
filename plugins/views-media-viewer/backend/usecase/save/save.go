@@ -46,7 +46,6 @@ type UseCase struct {
 	open func(id domain.VaultID) Files
 }
 
-// New returns the use case over the files of the vaults open returns.
 func New(open func(id domain.VaultID) Files) UseCase {
 	return UseCase{open: open}
 }
