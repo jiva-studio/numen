@@ -15,7 +15,6 @@ type EditCardModel struct {
 	write Write
 }
 
-// NewEditCardModel builds the scenario over the read and the write of a card model.
 func NewEditCardModel(read Read, write Write) EditCardModel {
 	return EditCardModel{read: read, write: write}
 }

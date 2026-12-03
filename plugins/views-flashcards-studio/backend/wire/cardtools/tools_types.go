@@ -164,8 +164,6 @@ func convertOutcomeToErrorCode(o edit.ReadOutcome) (api.ErrorCode, bool) {
 	return api.ErrorCodeUnspecified, false
 }
 
-// describeCardModelRead is the error of a read that did not return a card model: the file at path
-// cannot be read, or is another kind of note.
 func describeCardModelRead(path string, outcome edit.ReadOutcome) error {
 	if outcome == edit.Ok {
 		return errors.New(describeCode(api.ErrorCodeNotACardModel))
