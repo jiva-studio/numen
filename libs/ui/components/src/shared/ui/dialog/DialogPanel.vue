@@ -4,7 +4,8 @@ import { onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue'
 import { doc } from '@/shared/api/dom'
 import type { DialogEvents, DialogPanelProps } from './Dialog.types'
 import { getTabbables } from './focusables'
-import { isInert, makeOutsideInert } from './inertOutside'
+import { makeOutsideInert } from './inertOutside'
+import { usePageEscape } from './pageEscape'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<DialogPanelProps>(), {
@@ -26,29 +27,21 @@ const backdrop = useTemplateRef<HTMLElement>('backdrop')
 const panel = useTemplateRef<HTMLElement>('panel')
 const active = doc.activeElement
 const opener = active instanceof HTMLElement ? active : null
+usePageEscape(backdrop, () => emit('cancel'))
 
 /* ---------------------------------- Hooks --------------------------------- */
 let restorePage: (() => void) | undefined
 onMounted(() => {
   if (backdrop.value) restorePage = makeOutsideInert(backdrop.value)
-  doc.addEventListener('keydown', onPageEscape)
   focusFirst()
 })
 watch(() => props.step, focusFirst, { flush: 'post' })
 onBeforeUnmount(() => {
-  doc.removeEventListener('keydown', onPageEscape)
   restorePage?.()
   if (opener?.isConnected) opener.focus()
 })
 
 /* -------------------------------- Handlers -------------------------------- */
-// A focused button that turns disabled drops the focus to the body, outside the backdrop. The dialog that is not inert is the top one.
-function onPageEscape(event: KeyboardEvent): void {
-  const isOnPage = event.target === doc.body || event.target === doc.documentElement
-  if (event.key !== 'Escape' || !isOnPage || !backdrop.value || isInert(backdrop.value)) return
-  emit('cancel')
-}
-
 function onKeepFocus(event: KeyboardEvent): void {
   const items = getControls()
   const first = items[0]
