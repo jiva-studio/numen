@@ -48,7 +48,7 @@ it('shows the details of the selected running plugin until its process stops', a
   ])
   report([{ ...model, details: [] }], 11)
   await nextTick()
-  expect(view.text()).toContain('Nothing to report')
+  expect(view.text()).toContain('No details')
   report([{ ...model, pluginId: 'org.example.other' }], 12)
   await nextTick()
   expect(view.text()).toContain('Plugin is stopped')

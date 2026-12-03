@@ -6,7 +6,7 @@ export const WORDS = {
   ...PLUGIN_WORDS,
   processDetails: 'Details',
   pluginStopped: 'Plugin is stopped',
-  noDetails: 'Nothing to report',
+  noDetails: 'No details',
   /** Shown in place of the settings file path until the path is known. */
   file: 'numen.json in the configuration folder',
   /** Accessible name of the search field in a long model list. */
