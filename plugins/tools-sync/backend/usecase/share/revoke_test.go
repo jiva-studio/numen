@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/boundarytest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
@@ -43,7 +44,7 @@ func newRevokeWorld(t *testing.T) *revokeWorld {
 		t.Fatalf("shares = %+v, error = %v, want the share of the first computer", roots, err)
 	}
 	head := identity.LogPosition{Log: syncprotocol.GetShareLogID(roots[0].ID), Version: roots[0].Version, Hash: roots[0].HeadID}
-	synctest.RevokeWithBoundaries(t, words, first, []identity.LogPosition{second.GetCatalogBoundary(t), head}, second)
+	boundarytest.RevokeWithBoundaries(t, words, first, []identity.LogPosition{boundarytest.GetCatalogBoundary(t, second), head}, second)
 	return &revokeWorld{server: server, clock: clock, first: first, second: second}
 }
 

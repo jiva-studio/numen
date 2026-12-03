@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/boundarytest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
@@ -65,7 +66,7 @@ func newAccount(t *testing.T) *account {
 
 func (a *account) getShareRoot(t *testing.T) []byte {
 	t.Helper()
-	roots := a.desktop.ListShareRootIDs(t)
+	roots := boundarytest.ListShareRootIDs(t, a.desktop)
 	if len(roots) != 1 {
 		t.Fatalf("the account has %d shares, want the one of the laptop", len(roots))
 	}
@@ -134,8 +135,8 @@ func wantBoundary(t *testing.T, boundaries []identity.LogPosition, want identity
 func TestPublish_RecordsInTheRevokeTheHeadsOfTheCatalogAndOfTheShareLogTheRevokedComputerWrote(t *testing.T) {
 	t.Parallel()
 	a := newAccount(t)
-	catalogHead := a.desktop.GetCatalogBoundary(t)
-	shareHead := a.desktop.GetShareBoundary(t, a.getShareRoot(t))
+	catalogHead := boundarytest.GetCatalogBoundary(t, a.desktop)
+	shareHead := boundarytest.GetShareBoundary(t, a.desktop, a.getShareRoot(t))
 
 	a.revokeLaptop(t)
 
@@ -306,9 +307,9 @@ func TestPublish_AReaderThatWasOfflineDuringTheRevokeCatchesUp(t *testing.T) {
 	}
 }
 
-// The server of the stand stores the boundaries but does not check them yet (numen-cloud enforcement, #3015 PR 4), so these
-// tests answer AppendChain for it, as it answers a revoke whose recorded heads moved.
 func refuseStale(hook func()) func(http.ResponseWriter, *http.Request) error {
+	// The server of the stand stores the boundaries but does not check them yet (numen-cloud enforcement, #3015 PR 4), so these
+	// tests answer AppendChain for it, as it answers a revoke whose recorded heads moved.
 	return func(w http.ResponseWriter, r *http.Request) error {
 		if hook != nil {
 			hook()
@@ -339,7 +340,7 @@ func TestPublish_ReadsTheHeadsAgainAndPublishesWhenTheServerFindsTheBoundariesSt
 	if calls := a.server.CountCalls(syncv1connect.AccountServiceAppendChainProcedure); calls != 2 {
 		t.Errorf("AppendChain was called %d times, want 2", calls)
 	}
-	wantBoundary(t, a.readStoredBoundaries(t), a.desktop.GetCatalogBoundary(t))
+	wantBoundary(t, a.readStoredBoundaries(t), boundarytest.GetCatalogBoundary(t, a.desktop))
 }
 
 func TestPublish_StopsAfterThreeStaleAnswersWithTheRevokeStillPending(t *testing.T) {
@@ -370,7 +371,7 @@ func TestPublish_DoesNotPublishARevokeWhenAShareLogDoesNotVerify(t *testing.T) {
 	a := newAccount(t)
 	a.startRevoke(t)
 	bounds := a.desktop.BoundaryDeps()
-	bounds.Shares = cloud.NewShares(synctest.ForgedShareLog{Cloud: a.desktop.Cloud}, a.desktop.Cloud)
+	bounds.Shares = cloud.NewShares(boundarytest.ForgedShareLog{Cloud: a.desktop.Cloud}, a.desktop.Cloud)
 	deps := a.desktop.ChainDeps()
 	deps.Boundaries = revokebounds.NewReadBoundaries(bounds)
 
@@ -391,7 +392,7 @@ func TestListRemoteVaults_RefusesACatalogEntryTheRevokedComputerSignedAfterThePu
 	entries := a.desktop.ReadCatalog(t)
 	forged := a.laptop.NewCatalogEntry(t, entries[len(entries)-1], entries[0].GetVaultId(), false, entries[0].GetEncBody())
 	deps := a.desktop.CatalogDeps()
-	deps.Catalog = cloud.NewCatalog(synctest.ExtendedCatalog{Cloud: a.desktop.Cloud, Extra: []*syncv1.CatalogEntry{forged}}, a.desktop.Cloud)
+	deps.Catalog = cloud.NewCatalog(boundarytest.ExtendedCatalog{Cloud: a.desktop.Cloud, Extra: []*syncv1.CatalogEntry{forged}}, a.desktop.Cloud)
 
 	_, err := catalog.NewListRemoteVaults(deps).Execute(t.Context())
 

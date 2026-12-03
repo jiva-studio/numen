@@ -279,12 +279,15 @@ type LinkCore interface {
 	PutLinkInbound(ctx context.Context, blob []byte) error
 }
 
+// LogPosition is the head of a log that a revoke records.
+type LogPosition = account.LogPosition
+
 // ChainCore is the chain of this device that the core keeps and the courier publishes.
 type ChainCore interface {
 	GetChainPublish(ctx context.Context) (account.ChainPublish, error)
 	PutChainPublished(ctx context.Context, accepted bool, latest []byte) error
 	AdoptChain(ctx context.Context, chain []byte) error
-	PutRevokeBoundaries(ctx context.Context, device []byte, boundaries []account.LogPosition) ([]byte, error)
+	PutRevokeBoundaries(ctx context.Context, device []byte, boundaries []LogPosition) ([]byte, error)
 }
 
 // Relay is the link relay of the sync server.

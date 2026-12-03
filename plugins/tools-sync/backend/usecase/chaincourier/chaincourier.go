@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
@@ -63,9 +62,9 @@ type Publish struct{ deps Deps }
 func NewPublish(deps Deps) *Publish { return &Publish{deps: deps} }
 
 // Execute publishes the pending chain of the core: an accepted chain is reported as accepted; where another device appended
-// first, the core gets the chain the server holds. A revoke is signed again with the heads of the logs the revoked devices
-// wrote, and read again when the server finds a head moved, at most 3 times (ErrRevokeBusy). It returns whether a chain was
-// pending.
+// first, the core gets the chain the server holds. The heads the revoked devices wrote are endorsed first, while this device is
+// still trusted to, and the revoke is signed again with the heads of the logs the revoked devices wrote, and read again when the
+// server finds a head moved, at most 3 times (ErrRevokeBusy). It returns whether a chain was pending.
 func (u *Publish) Execute(ctx context.Context) (bool, error) {
 	pending, err := u.deps.Core.GetChainPublish(ctx)
 	if err != nil || !pending.IsPending {
@@ -95,8 +94,6 @@ func (u *Publish) report(ctx context.Context, appended error) (bool, error) {
 	return true, u.deps.Core.PutChainPublished(ctx, true, nil)
 }
 
-// prepare endorses the heads of the devices the pending chain revokes, while this device is still trusted to, and has the revoke
-// signed again with the boundaries read after that. It returns the chain to append.
 func (u *Publish) prepare(ctx context.Context, pending []byte) ([]byte, error) {
 	chain, err := identity.ParseChain(pending)
 	if err != nil {
@@ -131,9 +128,9 @@ func (u *Publish) signBoundaries(ctx context.Context, device []byte) ([]byte, er
 	if err != nil {
 		return nil, err
 	}
-	positions := make([]account.LogPosition, 0, len(boundaries))
+	positions := make([]ports.LogPosition, 0, len(boundaries))
 	for _, boundary := range boundaries {
-		positions = append(positions, account.LogPosition{Log: boundary.Log, Version: boundary.Version, Hash: boundary.Hash})
+		positions = append(positions, ports.LogPosition{Log: boundary.Log, Version: boundary.Version, Hash: boundary.Hash})
 	}
 	return u.deps.Core.PutRevokeBoundaries(ctx, device, positions)
 }

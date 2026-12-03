@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/boundarytest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 )
@@ -18,7 +19,7 @@ func TestExecute_RotatesTheKeyOfAVaultThatAComputerRevokedWithTheCatalogBoundary
 	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
 	second.ConnectExisting(t, "Copy", first.Link(t, vault).RemoteVaultID)
 	before := len(second.ReadCatalog(t))
-	synctest.RevokeWithBoundaries(t, words, first, []identity.LogPosition{second.GetCatalogBoundary(t)}, second)
+	boundarytest.RevokeWithBoundaries(t, words, first, []identity.LogPosition{boundarytest.GetCatalogBoundary(t, second)}, second)
 
 	rotated, err := rotatevaultkeys.NewRotateVaultKeys(second.RotateDeps()).Execute(t.Context())
 

@@ -11,7 +11,8 @@ import (
 
 const maxRevokeAttempts = 3
 
-// revocation makes the chain that revokes a device and goes on with it when the server answers.
+// revocation makes the chain that revokes a device and goes on with it when the server answers. A revoke rebuilt on a newer chain
+// carries no boundaries: the plugin sends fresh ones before the next publish.
 type revocation struct {
 	records records
 	clock   Clock
@@ -77,8 +78,6 @@ func (r revocation) rebuildLocked(store *linkStore, state identitylib.State, pen
 	return nil
 }
 
-// revokeAgain builds the revoke on a newer chain, without boundaries: the plugin sends fresh ones before the next publish. It is
-// false when the device can no longer be revoked on that chain.
 func (r revocation) revokeAgain(state identitylib.State, keys identitylib.AccountKeys, device []byte) (identitylib.Chain, bool) {
 	chain, err := r.revokeWith(state, keys, device, nil)
 	return chain, err == nil

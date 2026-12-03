@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/boundarytest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
@@ -86,7 +87,7 @@ func TestExecute_ReadsTheHeadsOfTheCatalogAndOfTheShareLogTheRevokedComputerWrot
 		t.Fatal(err)
 	}
 	w.renameOnSecond(t, "Work")
-	roots := w.second.ListShareRootIDs(t)
+	roots := boundarytest.ListShareRootIDs(t, w.second)
 	if len(roots) != 1 {
 		t.Fatalf("the account has %d shares, want the one of the first computer", len(roots))
 	}
@@ -96,7 +97,7 @@ func TestExecute_ReadsTheHeadsOfTheCatalogAndOfTheShareLogTheRevokedComputerWrot
 	if err != nil {
 		t.Fatalf("Execute() = %v", err)
 	}
-	wantBoundaries(t, got, w.second.GetCatalogBoundary(t), w.second.GetShareBoundary(t, roots[0]))
+	wantBoundaries(t, got, boundarytest.GetCatalogBoundary(t, w.second), boundarytest.GetShareBoundary(t, w.second, roots[0]))
 }
 
 func TestExecute_OmitsTheShareLogTheRevokedComputerDidNotWrite(t *testing.T) {
@@ -115,7 +116,7 @@ func TestExecute_OmitsTheShareLogTheRevokedComputerDidNotWrite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Execute() = %v", err)
 	}
-	wantBoundaries(t, got, w.second.GetCatalogBoundary(t))
+	wantBoundaries(t, got, boundarytest.GetCatalogBoundary(t, w.second))
 }
 
 func TestExecute_ReturnsNoBoundaryForAComputerThatWroteNoLog(t *testing.T) {
@@ -142,7 +143,7 @@ func TestExecute_RecordsTheHeadOfAClosedShareLogTheRevokedComputerWrote(t *testi
 	if err := w.first.StopShare(t.Context(), owned, folder); err != nil {
 		t.Fatal(err)
 	}
-	roots := w.second.ListShareRootIDs(t)
+	roots := boundarytest.ListShareRootIDs(t, w.second)
 	if len(roots) != 1 {
 		t.Fatalf("the account has %d shares, want the closed one", len(roots))
 	}
@@ -152,7 +153,7 @@ func TestExecute_RecordsTheHeadOfAClosedShareLogTheRevokedComputerWrote(t *testi
 	if err != nil {
 		t.Fatalf("Execute() = %v", err)
 	}
-	wantBoundaries(t, got, w.second.GetCatalogBoundary(t), w.second.GetShareBoundary(t, roots[0]))
+	wantBoundaries(t, got, boundarytest.GetCatalogBoundary(t, w.second), boundarytest.GetShareBoundary(t, w.second, roots[0]))
 }
 
 func TestExecute_RecordsTheHeadOfAShareLogTheRevokedComputerWroteBeforeAnotherComputer(t *testing.T) {
@@ -169,7 +170,7 @@ func TestExecute_RecordsTheHeadOfAShareLogTheRevokedComputerWroteBeforeAnotherCo
 	if _, err := w.second.AddReader(t.Context(), copied, folder, code.Code, "Anna", false); err != nil {
 		t.Fatal(err)
 	}
-	roots := w.second.ListShareRootIDs(t)
+	roots := boundarytest.ListShareRootIDs(t, w.second)
 	if len(roots) != 1 {
 		t.Fatalf("the account has %d shares, want 1", len(roots))
 	}
@@ -179,11 +180,11 @@ func TestExecute_RecordsTheHeadOfAShareLogTheRevokedComputerWroteBeforeAnotherCo
 	if err != nil {
 		t.Fatalf("Execute() = %v", err)
 	}
-	head := w.second.GetShareBoundary(t, roots[0])
+	head := boundarytest.GetShareBoundary(t, w.second, roots[0])
 	if head.Version != 2 {
 		t.Fatalf("the share log head is version %d, want 2: the share of the first computer and the reader the second added", head.Version)
 	}
-	wantBoundaries(t, got, w.second.GetCatalogBoundary(t), head)
+	wantBoundaries(t, got, boundarytest.GetCatalogBoundary(t, w.second), head)
 }
 
 func TestExecute_StopsAtAShareLogThatDoesNotVerify(t *testing.T) {
@@ -193,7 +194,7 @@ func TestExecute_StopsAtAShareLogThatDoesNotVerify(t *testing.T) {
 		t.Fatal(err)
 	}
 	deps := w.second.BoundaryDeps()
-	deps.Shares = cloud.NewShares(synctest.ForgedShareLog{Cloud: w.second.Cloud}, w.second.Cloud)
+	deps.Shares = cloud.NewShares(boundarytest.ForgedShareLog{Cloud: w.second.Cloud}, w.second.Cloud)
 
 	got, err := revokebounds.NewReadBoundaries(deps).Execute(t.Context(), w.first.GetDeviceSignKey(t))
 
@@ -209,7 +210,7 @@ func TestExecute_StopsAtACatalogThatDoesNotVerify(t *testing.T) {
 	forged := w.first.NewCatalogEntry(t, entries[len(entries)-1], entries[0].GetVaultId(), false, entries[0].GetEncBody())
 	forged.GetSignature()[0] ^= 0xff
 	deps := w.second.BoundaryDeps()
-	deps.Catalog = cloud.NewCatalog(synctest.ExtendedCatalog{Cloud: w.second.Cloud, Extra: []*syncv1.CatalogEntry{forged}}, w.second.Cloud)
+	deps.Catalog = cloud.NewCatalog(boundarytest.ExtendedCatalog{Cloud: w.second.Cloud, Extra: []*syncv1.CatalogEntry{forged}}, w.second.Cloud)
 
 	got, err := revokebounds.NewReadBoundaries(deps).Execute(t.Context(), w.first.GetDeviceSignKey(t))
 
