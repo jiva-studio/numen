@@ -224,8 +224,8 @@ const (
 	KindReceived = "received"
 )
 
-// ShareRecord is what a received vault knows of its share: the share, the pinned root of the owner, the sealed keys and
-// the last entry of the share log it verified.
+// ShareRecord is what a received vault knows of its share: the share, the pinned root of the owner, the sealed keys,
+// the last entry of the share log it verified and the commitment of the key of its epoch.
 type ShareRecord struct {
 	ShareRootID   string                  `json:"shareRootId"`
 	OwnerRoot     []byte                  `json:"ownerRoot"`
@@ -235,6 +235,7 @@ type ShareRecord struct {
 	HeadID        []byte                  `json:"headId"`
 	VaultID       []byte                  `json:"vaultId"`
 	Epoch         uint32                  `json:"epoch"`
+	KeyCommitment []byte                  `json:"keyCommitment"`
 	Name          string                  `json:"name"`
 	IsEnded       bool                    `json:"isEnded"`
 	Seen          map[string]SeenRevision `json:"seen,omitempty"`

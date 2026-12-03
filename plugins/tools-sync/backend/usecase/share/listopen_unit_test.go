@@ -22,16 +22,15 @@ func TestListOpenShares_Execute(t *testing.T) {
 	sentinel := errors.New("boom")
 	var key [32]byte
 	key[0] = 7
-	keys := domainshare.Keys{}.Add(0, key)
 	open := []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
 	closed := []byte{2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
 
 	t.Run("lists the open shares and leaves the closed ones", func(t *testing.T) {
 		t.Parallel()
 		env := newShareEnv(t)
-		addActiveShareFixture(t, env, open, "Docs", 0, keys, nil, domainshare.PhaseActive)
-		created := env.makeSignedLogEntry(t, closed, 1, 0, domainshare.LogCreate, "Notes", keys, nil)
-		ended := env.makeSignedLogEntry(t, closed, 2, 0, domainshare.LogClose, "Notes", keys, nil)
+		addActiveShareFixture(t, env, open, "Docs", key, nil, domainshare.PhaseActive)
+		created := env.makeCreateEntry(t, closed, "Notes", key)
+		ended := env.makeNextEntry(t, created, domainshare.LogClose, nil, domainshare.OwnerBody{})
 		env.shares.summaries = append(env.shares.summaries, domainshare.Summary{ShareRootID: closed, VaultID: env.remote, HeadVersion: 2})
 		env.shares.logs[hex.EncodeToString(closed)] = []*domainshare.LogEntry{created, ended}
 

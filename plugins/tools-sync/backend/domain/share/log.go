@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 )
@@ -24,7 +25,8 @@ type Authors interface {
 	NewBoundaryPins(log []byte) identity.BoundaryPins
 }
 
-// Rules are what a reader checks a share log against.
+// Rules are what a reader or the owner checks a share log against. Reader is the root key of the reader, nil for the
+// owner.
 type Rules struct {
 	ShareRootID []byte
 	Reader      []byte
@@ -34,17 +36,18 @@ type Rules struct {
 	LogID       []byte
 }
 
-// Position is what a reader knows of a share log it has verified: its last entry, the keys it holds and whether the
-// share still reads.
+// Position is what a reader knows of a share log it has verified: its last entry, the commitment of the key of its
+// epoch, the keys it holds and whether the share still reads.
 type Position struct {
-	VaultID  []byte
-	Version  uint64
-	HeadID   [32]byte
-	Epoch    uint32
-	Keys     Keys
-	Name     string
-	IsActive bool
-	IsEnded  bool
+	VaultID    []byte
+	Version    uint64
+	HeadID     [32]byte
+	Epoch      uint32
+	Commitment []byte
+	Keys       Keys
+	Name       string
+	IsActive   bool
+	IsEnded    bool
 }
 
 // Follower verifies the entries of a share log one after the other and keeps the position they lead to.
@@ -52,34 +55,44 @@ type Follower struct {
 	rules    Rules
 	position Position
 	previous map[uint32][]byte
+	named    []*LogEntry
 }
 
 // NewFollower returns a follower that continues from the position.
 func NewFollower(rules Rules, position Position) *Follower {
-	return &Follower{rules: rules, position: position, previous: map[uint32][]byte{}}
+	return &Follower{rules: rules, position: position, previous: map[uint32][]byte{}, named: nil}
 }
 
 // GetPosition returns the position after the entries followed so far.
 func (f *Follower) GetPosition() Position { return f.position }
 
-// Follow verifies the entries, which must continue the position, and takes the seals addressed to the reader. The
-// entry that removes the reader ends its share; a later entry that adds the same reader again starts it anew, and the
-// keys of the epochs before stay with the reader. Entries of a revoked device below its boundary count only when the
-// entries reach the boundary with the recorded hash.
-func (f *Follower) Follow(ctx context.Context, entries []*LogEntry) error {
+// Follow verifies the entries, which must continue the position, then takes the key of the last epoch from the seal
+// the server keeps for the reader and walks back to the keys of the epochs before. The seal counts only for an active
+// reader that lacks the key, only for the epoch of the last entry and only when it opens to the key that entry
+// commits to. The entry that removes the reader ends its share; a later entry that adds the same reader again starts
+// it anew, and the keys of the epochs before stay with the reader. Entries of a revoked device below its boundary
+// count only when the entries reach the boundary with the recorded hash.
+func (f *Follower) Follow(ctx context.Context, entries []*LogEntry, seal *ReaderSeal) error {
 	pins := f.rules.Authors.NewBoundaryPins(f.rules.LogID)
 	for _, entry := range entries {
-		if err := f.apply(ctx, entry, pins); err != nil {
+		if err := f.apply(entry, pins); err != nil {
 			return err
 		}
 	}
 	if err := pins.CheckReached(f.position.Version); err != nil {
 		return fmt.Errorf("%w: %w", ErrDamagedLog, err)
 	}
-	return f.walkBack()
+	if err := f.takeSeal(ctx, seal); err != nil {
+		return fmt.Errorf("%w: the key of epoch %d: %w", ErrDamagedLog, f.position.Epoch, err)
+	}
+	if err := f.walkBack(); err != nil {
+		return err
+	}
+	f.readName()
+	return nil
 }
 
-func (f *Follower) apply(ctx context.Context, entry *LogEntry, pins identity.BoundaryPins) error {
+func (f *Follower) apply(entry *LogEntry, pins identity.BoundaryPins) error {
 	if err := f.check(entry); err != nil {
 		return fmt.Errorf("%w: entry %d: %w", ErrDamagedLog, entry.getVersion(), err)
 	}
@@ -90,17 +103,20 @@ func (f *Follower) apply(ctx context.Context, entry *LogEntry, pins identity.Bou
 	f.position.Version = entry.getVersion()
 	f.position.HeadID = id
 	f.position.Epoch = entry.Epoch
+	if len(entry.KeyCommitment) > 0 {
+		f.position.Commitment = entry.KeyCommitment
+	}
 	if len(entry.PrevKeySeal) > 0 {
 		f.previous[entry.Epoch] = entry.PrevKeySeal
 	}
-	if err := f.take(ctx, entry); err != nil {
-		return fmt.Errorf("%w: entry %d: %w", ErrDamagedLog, entry.getVersion(), err)
+	f.take(entry)
+	if f.position.IsActive {
+		f.named = append(f.named, entry)
 	}
-	f.readName(entry)
 	return nil
 }
 
-func (f *Follower) take(ctx context.Context, entry *LogEntry) error {
+func (f *Follower) take(entry *LogEntry) {
 	isMe := bytes.Equal(entry.SubjectKey, f.rules.Reader)
 	switch entry.Kind {
 	case LogCreate:
@@ -108,23 +124,17 @@ func (f *Follower) take(ctx context.Context, entry *LogEntry) error {
 	case LogAddReader:
 		if isMe {
 			f.position.IsActive, f.position.IsEnded = true, false
-			return f.takeSeal(ctx, entry)
 		}
 	case LogRemoveReader:
 		if isMe {
 			f.end()
-			return nil
 		}
-		return f.takeIfActive(ctx, entry)
-	case LogRotate:
-		return f.takeIfActive(ctx, entry)
 	case LogClose:
 		if f.position.IsActive {
 			f.end()
 		}
 	default:
 	}
-	return nil
 }
 
 func (f *Follower) end() {
@@ -132,26 +142,25 @@ func (f *Follower) end() {
 	f.position.IsEnded = true
 }
 
-func (f *Follower) takeIfActive(ctx context.Context, entry *LogEntry) error {
+func (f *Follower) takeSeal(ctx context.Context, seal *ReaderSeal) error {
 	if !f.position.IsActive {
 		return nil
 	}
-	return f.takeSeal(ctx, entry)
-}
-
-func (f *Follower) takeSeal(ctx context.Context, entry *LogEntry) error {
-	for _, one := range entry.Seals {
-		if !bytes.Equal(one.ReaderKey, f.rules.Reader) {
-			continue
-		}
-		key, err := OpenSeal(ctx, f.rules.Open, f.rules.ShareRootID, f.rules.Reader, entry.Epoch, one.Sealed)
-		if err != nil {
-			return err
-		}
-		f.position.Keys = f.position.Keys.Add(entry.Epoch, key)
+	if _, isKnown := f.position.Keys.Get(f.position.Epoch); isKnown {
 		return nil
 	}
-	return errNoSeal
+	if seal == nil || seal.Epoch != f.position.Epoch {
+		return errNoSeal
+	}
+	key, err := OpenSeal(ctx, f.rules.Open, f.rules.ShareRootID, f.rules.Reader, seal.Epoch, seal.Sealed)
+	if err != nil {
+		return err
+	}
+	if !IsCommittedKey(key, f.rules.ShareRootID, seal.Epoch, f.position.Commitment) {
+		return errWrongCommitment
+	}
+	f.position.Keys = f.position.Keys.Add(seal.Epoch, key)
+	return nil
 }
 
 func (f *Follower) check(entry *LogEntry) error {
@@ -233,13 +242,16 @@ func checkAuthor(entry *LogEntry, rules Rules) error {
 	return nil
 }
 
-func (f *Follower) readName(entry *LogEntry) {
-	key, isKnown := f.position.Keys.Get(entry.Epoch)
-	if !f.position.IsActive || !isKnown {
-		return
-	}
-	if body, err := OpenBody(key, f.rules.ShareRootID, entry.Epoch, entry.ShareBody); err == nil {
-		f.position.Name = body.Name
+func (f *Follower) readName() {
+	for _, entry := range slices.Backward(f.named) {
+		key, isKnown := f.position.Keys.Get(entry.Epoch)
+		if !isKnown {
+			continue
+		}
+		if body, err := OpenBody(key, f.rules.ShareRootID, entry.Epoch, entry.ShareBody); err == nil {
+			f.position.Name = body.Name
+			return
+		}
 	}
 }
 

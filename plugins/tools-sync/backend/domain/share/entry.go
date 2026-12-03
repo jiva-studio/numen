@@ -15,27 +15,41 @@ const (
 	LogClose        LogKind = 6
 )
 
-// ReaderSeal carries a share key encrypted for a reader.
-type ReaderSeal struct {
+// MemberSeal carries the key of the epoch of an entry, sealed to one reader, beside the entry the owner appends.
+type MemberSeal struct {
 	ReaderKey []byte
 	Sealed    []byte
 }
 
+// ReaderSeal is the seal the server keeps for a reader: the key of the epoch of the last entry, sealed to it.
+type ReaderSeal struct {
+	Epoch  uint32
+	Sealed []byte
+}
+
+// LogPage is what a read of a share log returns: the entries after a version, the chain of the owner and, for an
+// active reader, its seal.
+type LogPage struct {
+	Entries    []*LogEntry
+	OwnerChain []byte
+	Seal       *ReaderSeal
+}
+
 // LogEntry records a signed change to a share.
 type LogEntry struct {
-	ShareRootID []byte
-	VaultID     []byte
-	PrevHash    []byte
-	SubjectKey  []byte
-	AuthorKey   []byte
-	Version     uint64
-	Epoch       uint32
-	Kind        LogKind
-	OwnerBody   []byte
-	ShareBody   []byte
-	PrevKeySeal []byte
-	Seals       []*ReaderSeal
-	Signature   []byte
+	ShareRootID   []byte
+	VaultID       []byte
+	PrevHash      []byte
+	SubjectKey    []byte
+	AuthorKey     []byte
+	Version       uint64
+	Epoch         uint32
+	Kind          LogKind
+	OwnerBody     []byte
+	ShareBody     []byte
+	PrevKeySeal   []byte
+	KeyCommitment []byte
+	Signature     []byte
 }
 
 func (e *LogEntry) getVersion() uint64 {

@@ -222,7 +222,20 @@ func closeBody(t *testing.T, body io.Closer) {
 
 func TestBlobClient_EndsAnUploadThatKeepsMovingPastTheDeadlineOfItsSize(t *testing.T) {
 	t.Parallel()
-	address, _ := serveByStep(t, -1, nil)
+	// The server takes the whole body and does not answer until the client gives up: http.Transport returns a response
+	// that arrives while it cancels the request.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := io.Copy(io.Discard, r.Body); err != nil {
+			return
+		}
+		select {
+		case <-r.Context().Done():
+		case <-time.After(10 * time.Second):
+			w.WriteHeader(http.StatusOK)
+		}
+	}))
+	t.Cleanup(server.Close)
+	address := server.URL
 	timers := &fakeTimers{}
 	client := syncclient.NewBlobHTTPClientWithTimers(address, time.Hour, timers)
 	slow := &trickle{left: steps, timers: timers, pause: 20 * time.Second}

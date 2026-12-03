@@ -22,6 +22,12 @@ func newSeal(b byte) *syncv1.ShareSeal {
 	return &syncv1.ShareSeal{ReaderRootSignKey: bytes.Repeat([]byte{b}, 32), Sealed: bytes.Repeat([]byte{b}, 84)}
 }
 
+func newSealOfReader(i int) *syncv1.ShareSeal {
+	seal := newSeal(1)
+	seal.ReaderRootSignKey = append([]byte{byte(i), byte(i >> 8)}, seal.GetReaderRootSignKey()[2:]...)
+	return seal
+}
+
 func newEntryOfKind(kind syncv1.ShareLogKind) *syncv1.ShareLogEntry {
 	entry := &syncv1.ShareLogEntry{
 		ShareRootId:         bytes.Repeat([]byte{1}, 16),
@@ -33,19 +39,42 @@ func newEntryOfKind(kind syncv1.ShareLogKind) *syncv1.ShareLogEntry {
 		AuthorDeviceSignKey: bytes.Repeat([]byte{5}, 32),
 		Signature:           bytes.Repeat([]byte{6}, 64),
 	}
+	commitment := bytes.Repeat([]byte{12}, 32)
 	switch kind {
 	case kindCreate:
-		entry.Version, entry.PrevHash, entry.VaultId = 1, nil, bytes.Repeat([]byte{3}, 16)
+		entry.Version, entry.PrevHash, entry.VaultId, entry.KeyCommitment = 1, nil, bytes.Repeat([]byte{3}, 16), commitment
 	case kindAdd:
-		entry.SubjectRootSignKey, entry.Seals = bytes.Repeat([]byte{7}, 32), []*syncv1.ShareSeal{newSeal(7)}
+		entry.SubjectRootSignKey = bytes.Repeat([]byte{7}, 32)
 	case kindRemove:
 		entry.Epoch, entry.SubjectRootSignKey, entry.PrevKeySeal = 1, bytes.Repeat([]byte{7}, 32), []byte("previous key")
-		entry.Seals = []*syncv1.ShareSeal{newSeal(8)}
+		entry.KeyCommitment = commitment
 	case kindRotate:
-		entry.Epoch, entry.PrevKeySeal, entry.Seals = 1, []byte("previous key"), []*syncv1.ShareSeal{newSeal(8)}
+		entry.Epoch, entry.PrevKeySeal, entry.KeyCommitment = 1, []byte("previous key"), commitment
 	case kindUpdate, kindClose:
 	}
 	return entry
+}
+
+func newAppendOfKind(kind syncv1.ShareLogKind) *syncv1.AppendShareLogEntryRequest {
+	request := &syncv1.AppendShareLogEntryRequest{Entry: newEntryOfKind(kind)}
+	switch kind {
+	case kindAdd:
+		request.Seals = []*syncv1.ShareSeal{newSeal(7)}
+	case kindRemove, kindRotate:
+		request.Seals = []*syncv1.ShareSeal{newSeal(8), newSeal(9)}
+	case kindCreate, kindUpdate, kindClose:
+	}
+	return request
+}
+
+func TestShareLimits_TakeTenThousandReadersAndAnOwnerBodyOf2KiBForAMemberChange(t *testing.T) {
+	t.Parallel()
+	if syncprotocol.MaxShareReaders != 10_000 {
+		t.Errorf("MaxShareReaders = %d, want 10000", syncprotocol.MaxShareReaders)
+	}
+	if syncprotocol.MaxEncMemberOwnerBody != 2<<10 {
+		t.Errorf("MaxEncMemberOwnerBody = %d, want 2 KiB", syncprotocol.MaxEncMemberOwnerBody)
+	}
 }
 
 func TestCheckShareLogEntry_AcceptsAWellFormedEntryOfEveryKind(t *testing.T) {
@@ -59,28 +88,38 @@ func TestCheckShareLogEntry_AcceptsAWellFormedEntryOfEveryKind(t *testing.T) {
 
 func TestCheckShareLogEntry_AcceptsTheLimits(t *testing.T) {
 	t.Parallel()
-	rotate := newEntryOfKind(kindRotate)
-	rotate.Seals = nil
-	for i := range syncprotocol.MaxShareSeals {
-		seal := newSeal(1)
-		seal.ReaderRootSignKey = append([]byte{byte(i), byte(i >> 8)}, seal.GetReaderRootSignKey()[2:]...)
-		rotate.Seals = append(rotate.Seals, seal)
-	}
-	rotate.EncOwnerBody = make([]byte, syncprotocol.MaxEncSize)
-	rotate.EncShareBody = make([]byte, syncprotocol.MaxEncShareBody)
-	rotate.Seals[0].Sealed = make([]byte, 256)
+	for kind, size := range map[syncv1.ShareLogKind]int{
+		kindCreate: syncprotocol.MaxEncSize,
+		kindUpdate: syncprotocol.MaxEncSize,
+		kindAdd:    syncprotocol.MaxEncMemberOwnerBody,
+		kindRemove: syncprotocol.MaxEncMemberOwnerBody,
+		kindRotate: syncprotocol.MaxEncMemberOwnerBody,
+		kindClose:  syncprotocol.MaxEncMemberOwnerBody,
+	} {
+		entry := newEntryOfKind(kind)
+		entry.EncOwnerBody = make([]byte, size)
+		entry.EncShareBody = make([]byte, syncprotocol.MaxEncShareBody)
 
-	if err := syncprotocol.CheckShareLogEntry(rotate); err != nil {
-		t.Errorf("error = %v", err)
+		if err := syncprotocol.CheckShareLogEntry(entry); err != nil {
+			t.Errorf("%v with an owner body of %d bytes: error = %v", kind, size, err)
+		}
+	}
+}
+
+func TestCheckShareLogEntry_RefusesAnOwnerBodyOfAMemberChangeOver2KiB(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []syncv1.ShareLogKind{kindAdd, kindRemove, kindRotate, kindClose} {
+		entry := newEntryOfKind(kind)
+		entry.EncOwnerBody = make([]byte, 2<<10+1)
+
+		if err := syncprotocol.CheckShareLogEntry(entry); !errors.Is(err, syncprotocol.ErrInvalidShareLogEntry) {
+			t.Errorf("%v with an owner body of 2 KiB + 1: error = %v, want ErrInvalidShareLogEntry", kind, err)
+		}
 	}
 }
 
 func TestCheckShareLogEntry_RefusesAShapeThatIsNotTheProtocol(t *testing.T) {
 	t.Parallel()
-	tooManySeals := newEntryOfKind(kindRotate)
-	for range syncprotocol.MaxShareSeals + 1 {
-		tooManySeals.Seals = append(tooManySeals.Seals, newSeal(1))
-	}
 	for name, change := range map[string]func() *syncv1.ShareLogEntry{
 		"nil entry":        func() *syncv1.ShareLogEntry { return nil },
 		"unspecified kind": func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindUpdate); e.Kind = 0; return e },
@@ -107,25 +146,9 @@ func TestCheckShareLogEntry_RefusesAShapeThatIsNotTheProtocol(t *testing.T) {
 			e.PrevHash = bytes.Repeat([]byte{2}, 32)
 			return e
 		},
-		"create at epoch one": func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindCreate); e.Epoch = 1; return e },
-		"create with a seal": func() *syncv1.ShareLogEntry {
-			e := newEntryOfKind(kindCreate)
-			e.Seals = []*syncv1.ShareSeal{newSeal(7)}
-			return e
-		},
-		"later entry no prev": func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindUpdate); e.PrevHash = nil; return e },
-		"add without subject": func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindAdd); e.SubjectRootSignKey = nil; return e },
-		"add without seal":    func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindAdd); e.Seals = nil; return e },
-		"add with two seals": func() *syncv1.ShareLogEntry {
-			e := newEntryOfKind(kindAdd)
-			e.Seals = append(e.Seals, newSeal(8))
-			return e
-		},
-		"add seal of another": func() *syncv1.ShareLogEntry {
-			e := newEntryOfKind(kindAdd)
-			e.Seals = []*syncv1.ShareSeal{newSeal(8)}
-			return e
-		},
+		"create at epoch one":     func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindCreate); e.Epoch = 1; return e },
+		"later entry no prev":     func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindUpdate); e.PrevHash = nil; return e },
+		"add without subject":     func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindAdd); e.SubjectRootSignKey = nil; return e },
 		"remove without subject":  func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindRemove); e.SubjectRootSignKey = nil; return e },
 		"remove without prev key": func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindRemove); e.PrevKeySeal = nil; return e },
 		"remove at epoch zero":    func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindRemove); e.Epoch = 0; return e },
@@ -140,23 +163,17 @@ func TestCheckShareLogEntry_RefusesAShapeThatIsNotTheProtocol(t *testing.T) {
 			e.SubjectRootSignKey = bytes.Repeat([]byte{7}, 32)
 			return e
 		},
-		"update with a seal": func() *syncv1.ShareLogEntry {
-			e := newEntryOfKind(kindUpdate)
-			e.Seals = []*syncv1.ShareSeal{newSeal(7)}
-			return e
-		},
-		"close with a seal": func() *syncv1.ShareLogEntry {
-			e := newEntryOfKind(kindClose)
-			e.Seals = []*syncv1.ShareSeal{newSeal(7)}
-			return e
-		},
 		"close with subject": func() *syncv1.ShareLogEntry {
 			e := newEntryOfKind(kindClose)
 			e.SubjectRootSignKey = bytes.Repeat([]byte{7}, 32)
 			return e
 		},
-		"too many seals": func() *syncv1.ShareLogEntry { return tooManySeals },
-		"long owner body": func() *syncv1.ShareLogEntry {
+		"create over 16 KiB": func() *syncv1.ShareLogEntry {
+			e := newEntryOfKind(kindCreate)
+			e.EncOwnerBody = make([]byte, syncprotocol.MaxEncSize+1)
+			return e
+		},
+		"update over 16 KiB": func() *syncv1.ShareLogEntry {
 			e := newEntryOfKind(kindUpdate)
 			e.EncOwnerBody = make([]byte, syncprotocol.MaxEncSize+1)
 			return e
@@ -166,18 +183,142 @@ func TestCheckShareLogEntry_RefusesAShapeThatIsNotTheProtocol(t *testing.T) {
 			e.EncShareBody = make([]byte, syncprotocol.MaxEncShareBody+1)
 			return e
 		},
-		"long sealed": func() *syncv1.ShareLogEntry {
+	} {
+		if err := syncprotocol.CheckShareLogEntry(change()); !errors.Is(err, syncprotocol.ErrInvalidShareLogEntry) {
+			t.Errorf("%s: error = %v, want ErrInvalidShareLogEntry", name, err)
+		}
+	}
+}
+
+func TestCheckShareLogEntry_AcceptsAKeyCommitmentOnlyOnTheEntriesThatSetAKey(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func() *syncv1.ShareLogEntry{
+		"create without commitment": func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindCreate); e.KeyCommitment = nil; return e },
+		"remove without commitment": func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindRemove); e.KeyCommitment = nil; return e },
+		"rotate without commitment": func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindRotate); e.KeyCommitment = nil; return e },
+		"rotate with a short commitment": func() *syncv1.ShareLogEntry {
 			e := newEntryOfKind(kindRotate)
-			e.Seals[0].Sealed = make([]byte, 257)
+			e.KeyCommitment = e.GetKeyCommitment()[:31]
 			return e
 		},
-		"short seal key": func() *syncv1.ShareLogEntry {
-			e := newEntryOfKind(kindRotate)
-			e.Seals[0].ReaderRootSignKey = make([]byte, 31)
+		"create with a long commitment": func() *syncv1.ShareLogEntry {
+			e := newEntryOfKind(kindCreate)
+			e.KeyCommitment = append(e.GetKeyCommitment(), 0)
+			return e
+		},
+		"add with commitment": func() *syncv1.ShareLogEntry {
+			e := newEntryOfKind(kindAdd)
+			e.KeyCommitment = bytes.Repeat([]byte{12}, 32)
+			return e
+		},
+		"update with commitment": func() *syncv1.ShareLogEntry {
+			e := newEntryOfKind(kindUpdate)
+			e.KeyCommitment = bytes.Repeat([]byte{12}, 32)
+			return e
+		},
+		"close with commitment": func() *syncv1.ShareLogEntry {
+			e := newEntryOfKind(kindClose)
+			e.KeyCommitment = bytes.Repeat([]byte{12}, 32)
 			return e
 		},
 	} {
 		if err := syncprotocol.CheckShareLogEntry(change()); !errors.Is(err, syncprotocol.ErrInvalidShareLogEntry) {
+			t.Errorf("%s: error = %v, want ErrInvalidShareLogEntry", name, err)
+		}
+	}
+}
+
+func TestCheckShareLogAppend_AcceptsTheSealsOfEveryKind(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []syncv1.ShareLogKind{kindCreate, kindAdd, kindRemove, kindRotate, kindUpdate, kindClose} {
+		if err := syncprotocol.CheckShareLogAppend(newAppendOfKind(kind)); err != nil {
+			t.Errorf("%v: error = %v", kind, err)
+		}
+	}
+	lastReader := newAppendOfKind(kindRemove)
+	lastReader.Seals = nil
+	if err := syncprotocol.CheckShareLogAppend(lastReader); err != nil {
+		t.Errorf("the removal of the last reader, with no seal: error = %v", err)
+	}
+}
+
+func TestCheckShareLogAppend_AcceptsASealForEachOfTheMostReaders(t *testing.T) {
+	t.Parallel()
+	rotate := newAppendOfKind(kindRotate)
+	rotate.Seals = nil
+	for i := range syncprotocol.MaxShareReaders {
+		rotate.Seals = append(rotate.Seals, newSealOfReader(i))
+	}
+	rotate.Seals[0].Sealed = make([]byte, 256)
+
+	if err := syncprotocol.CheckShareLogAppend(rotate); err != nil {
+		t.Errorf("a rotation with %d seals: error = %v", len(rotate.GetSeals()), err)
+	}
+}
+
+func TestCheckShareLogAppend_RefusesSealsThatAreNotTheProtocol(t *testing.T) {
+	t.Parallel()
+	tooMany := newAppendOfKind(kindRotate)
+	tooMany.Seals = nil
+	for i := range syncprotocol.MaxShareReaders + 1 {
+		tooMany.Seals = append(tooMany.Seals, newSealOfReader(i))
+	}
+	for name, change := range map[string]func() *syncv1.AppendShareLogEntryRequest{
+		"nil request": func() *syncv1.AppendShareLogEntryRequest { return nil },
+		"no entry":    func() *syncv1.AppendShareLogEntryRequest { return &syncv1.AppendShareLogEntryRequest{} },
+		"invalid entry": func() *syncv1.AppendShareLogEntryRequest {
+			r := newAppendOfKind(kindUpdate)
+			r.Entry.Version = 0
+			return r
+		},
+		"add without seal": func() *syncv1.AppendShareLogEntryRequest {
+			r := newAppendOfKind(kindAdd)
+			r.Seals = nil
+			return r
+		},
+		"add with two seals": func() *syncv1.AppendShareLogEntryRequest {
+			r := newAppendOfKind(kindAdd)
+			r.Seals = append(r.Seals, newSeal(8))
+			return r
+		},
+		"add seal of another": func() *syncv1.AppendShareLogEntryRequest {
+			r := newAppendOfKind(kindAdd)
+			r.Seals = []*syncv1.ShareSeal{newSeal(8)}
+			return r
+		},
+		"create with a seal": func() *syncv1.AppendShareLogEntryRequest {
+			r := newAppendOfKind(kindCreate)
+			r.Seals = []*syncv1.ShareSeal{newSeal(7)}
+			return r
+		},
+		"update with a seal": func() *syncv1.AppendShareLogEntryRequest {
+			r := newAppendOfKind(kindUpdate)
+			r.Seals = []*syncv1.ShareSeal{newSeal(7)}
+			return r
+		},
+		"close with a seal": func() *syncv1.AppendShareLogEntryRequest {
+			r := newAppendOfKind(kindClose)
+			r.Seals = []*syncv1.ShareSeal{newSeal(7)}
+			return r
+		},
+		"more seals than the most readers": func() *syncv1.AppendShareLogEntryRequest { return tooMany },
+		"empty sealed": func() *syncv1.AppendShareLogEntryRequest {
+			r := newAppendOfKind(kindRotate)
+			r.Seals[0].Sealed = nil
+			return r
+		},
+		"long sealed": func() *syncv1.AppendShareLogEntryRequest {
+			r := newAppendOfKind(kindRotate)
+			r.Seals[0].Sealed = make([]byte, 257)
+			return r
+		},
+		"short seal key": func() *syncv1.AppendShareLogEntryRequest {
+			r := newAppendOfKind(kindRemove)
+			r.Seals[0].ReaderRootSignKey = make([]byte, 31)
+			return r
+		},
+	} {
+		if err := syncprotocol.CheckShareLogAppend(change()); !errors.Is(err, syncprotocol.ErrInvalidShareLogEntry) {
 			t.Errorf("%s: error = %v, want ErrInvalidShareLogEntry", name, err)
 		}
 	}

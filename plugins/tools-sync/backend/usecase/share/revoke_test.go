@@ -74,9 +74,10 @@ type servedChain struct {
 	chain []byte
 }
 
-func (s servedChain) GetLog(ctx context.Context, shareID []byte, sinceVersion uint64) ([]*share.LogEntry, []byte, error) {
-	entries, _, err := s.ShareReader.GetLog(ctx, shareID, sinceVersion)
-	return entries, s.chain, err
+func (s servedChain) GetLog(ctx context.Context, shareID []byte, sinceVersion uint64) (share.LogPage, error) {
+	page, err := s.ShareReader.GetLog(ctx, shareID, sinceVersion)
+	page.OwnerChain = s.chain
+	return page, err
 }
 
 func (w *revokeWorld) accept(t *testing.T, reader *synctest.Computer, text string) (receive.AcceptedShare, error) {

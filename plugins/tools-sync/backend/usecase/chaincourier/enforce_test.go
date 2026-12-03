@@ -146,7 +146,7 @@ func TestAppendShareLogEntry_TheServerRefusesAnEntryTheRevokedComputerSignedAfte
 	entries := a.readShareLog(t, root)
 	forged := newClose(t, a.laptop, entries[len(entries)-1])
 
-	_, err := a.desktop.Cloud.AppendShareLogEntry(t.Context(), forged)
+	_, err := a.desktop.Cloud.AppendShareLogEntry(t.Context(), forged, nil)
 
 	if !errors.Is(err, transfer.ErrWriteNotAllowed) {
 		t.Errorf("error = %v, want the entry of the revoked laptop refused", err)
@@ -158,7 +158,8 @@ func TestAppendShareLogEntry_TheServerRefusesAnEntryTheRevokedComputerSignedAfte
 
 func (a *account) readShareLog(t *testing.T, root []byte) []*syncv1.ShareLogEntry {
 	t.Helper()
-	entries, _, err := a.desktop.Cloud.GetShareLog(t.Context(), root, 0)
+	read, err := a.desktop.Cloud.GetShareLog(t.Context(), root, 0)
+	entries := read.GetEntries()
 	if err != nil || len(entries) == 0 {
 		t.Fatalf("share log = %d entries, error = %v, want the log of the share", len(entries), err)
 	}

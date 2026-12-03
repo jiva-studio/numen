@@ -136,7 +136,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Chain: cloudSide, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, BlobDecoder: blobseal.Cipher{}, Crypto: p.identity, Identity: p.identity,
 		Host: p.vaults, Notes: p.vaults, State: p.state, Progress: p.state, Health: p.getHealth(), Clock: p.clock, Random: loops.NewRandom(), Subscriptions: billing, Shop: cloudSide, Pauses: p.state,
 		Shares: cloud.NewShares(cloudSide, cloudSide), ShareFormat: cloud.ShareFormat{}, ShareRevisionFormat: cloud.RevisionFormat{}, ShareStates: p.state, Box: p.identity, Vaults: p.vaults,
-		Folders: folders.NewReceivedFolders(r.received.Get), Forget: p.state, Cloud: catalogSide, Challenges: serverSide, Locker: p.state,
+		Folders: folders.NewReceivedFolders(r.received.Get), Forget: p.state, Cloud: catalogSide, Challenges: serverSide, Locker: p.state, OwnedShares: p.state,
 		Restore: syncvault.RestoreDeps{Address: address, Epochs: cloudSide, Mirror: p.state, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(cloudSide)},
 	}
 	wired := assembly.PassDeps{

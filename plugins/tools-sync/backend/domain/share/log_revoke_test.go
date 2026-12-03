@@ -2,7 +2,6 @@ package share_test
 
 import (
 	"bytes"
-	"context"
 	"crypto/rand"
 	"errors"
 	"testing"
@@ -45,9 +44,10 @@ func (w *world) getBoundary(version uint64) identity.LogPosition {
 	}
 }
 
-func followWith(ctx context.Context, rules share.Rules, entries []*share.LogEntry) (share.Position, error) {
+func followWith(t *testing.T, w *world, rules share.Rules, entries []*share.LogEntry) (share.Position, error) {
+	t.Helper()
 	follower := share.NewFollower(rules, share.Position{})
-	err := follower.Follow(ctx, entries)
+	err := follower.Follow(t.Context(), entries, w.getServedSeal(t, entries))
 	return follower.GetPosition(), err
 }
 
@@ -55,7 +55,7 @@ func TestFollower_FollowsALogWhoseHeadARevokedDeviceWroteAtItsBoundary(t *testin
 	w := newWorld(t)
 	_, rules := w.revokeLaptop(t, []identity.LogPosition{w.getBoundary(3)})
 
-	position, err := followWith(t.Context(), rules, w.entries)
+	position, err := followWith(t, w, rules, w.entries)
 
 	if err != nil || position.Version != 3 || !position.IsActive {
 		t.Fatalf("position = %+v, error = %v, want version 3 and an active share", position, err)
@@ -72,7 +72,7 @@ func TestFollower_FollowsTheEntriesOfAnActiveDeviceAfterTheBoundary(t *testing.T
 	desktop, rules := w.revokeLaptop(t, []identity.LogPosition{w.getBoundary(2)})
 	w.sign(w.entries[2], desktop)
 
-	position, err := followWith(t.Context(), rules, w.entries)
+	position, err := followWith(t, w, rules, w.entries)
 
 	if err != nil || position.Version != 3 {
 		t.Errorf("position = %+v, error = %v, want the entry of the desktop after the boundary followed to version 3", position, err)
@@ -103,7 +103,7 @@ func TestFollower_RefusesAnEntryOfARevokedDeviceOutsideItsBoundary(t *testing.T)
 			w := newWorld(t)
 			_, rules := w.revokeLaptop(t, boundaries(w))
 
-			_, err := followWith(t.Context(), rules, w.entries)
+			_, err := followWith(t, w, rules, w.entries)
 
 			if !errors.Is(err, share.ErrDamagedLog) {
 				t.Errorf("error = %v, want ErrDamagedLog", err)
@@ -163,7 +163,7 @@ func TestFollower_RefusesALogThatEndsBeforeTheBoundaryOfARevokedDevice(t *testin
 			w := newWorld(t)
 			_, rules := w.revokeLaptop(t, []identity.LogPosition{w.getBoundary(3)})
 
-			_, err := followWith(t.Context(), rules, serve(w))
+			_, err := followWith(t, w, rules, serve(w))
 
 			if !errors.Is(err, share.ErrDamagedLog) {
 				t.Errorf("error = %v, want ErrDamagedLog for entries of the revoked device in a log short of its boundary", err)
@@ -177,7 +177,7 @@ func TestFollower_RefusesAnotherEntryOfAnActiveDeviceAtTheBoundaryOfARevokedDevi
 	desktop, rules := w.revokeLaptop(t, []identity.LogPosition{w.getBoundary(3)})
 	w.sign(w.entries[2], desktop)
 
-	_, err := followWith(t.Context(), rules, w.entries)
+	_, err := followWith(t, w, rules, w.entries)
 
 	if !errors.Is(err, share.ErrDamagedLog) {
 		t.Errorf("error = %v, want ErrDamagedLog for a log whose entry at the boundary version is not the recorded one", err)
@@ -195,12 +195,13 @@ func TestFollower_ContinuesToTheBoundaryFromAPositionVerifiedBeforeTheRevoke(t *
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
 			before := share.NewFollower(w.rules(t), share.Position{})
-			if err := before.Follow(t.Context(), w.entries[:1]); err != nil {
+			if err := before.Follow(t.Context(), w.entries[:1], nil); err != nil {
 				t.Fatal(err)
 			}
 			_, rules := w.revokeLaptop(t, []identity.LogPosition{w.getBoundary(3)})
 
-			err := share.NewFollower(rules, before.GetPosition()).Follow(t.Context(), test.served(w))
+			served := test.served(w)
+			err := share.NewFollower(rules, before.GetPosition()).Follow(t.Context(), served, w.getServedSeal(t, served))
 
 			if test.isValid && err != nil {
 				t.Errorf("error = %v, want the entries of the revoked device up to its boundary followed", err)
@@ -217,14 +218,14 @@ func TestFollower_ContinuesFromAPositionVerifiedPastTheBoundary(t *testing.T) {
 	desktop, rules := w.revokeLaptop(t, []identity.LogPosition{w.getBoundary(2)})
 	w.sign(w.entries[2], desktop)
 	first := share.NewFollower(rules, share.Position{})
-	if err := first.Follow(t.Context(), w.entries); err != nil {
+	if err := first.Follow(t.Context(), w.entries, w.getServedSeal(t, w.entries)); err != nil {
 		t.Fatal(err)
 	}
 	w.append(t, &share.LogEntry{Kind: share.LogClose, Epoch: 1})
 	w.sign(w.entries[3], desktop)
 
 	next := share.NewFollower(rules, first.GetPosition())
-	err := next.Follow(t.Context(), w.entries[3:])
+	err := next.Follow(t.Context(), w.entries[3:], nil)
 
 	if err != nil || next.GetPosition().Version != 4 {
 		t.Errorf("position = %+v, error = %v, want the entry of the desktop followed to version 4", next.GetPosition(), err)

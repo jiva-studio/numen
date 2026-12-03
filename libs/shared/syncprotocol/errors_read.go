@@ -214,8 +214,14 @@ func readDeviceRevoked(err error) (error, bool) {
 }
 
 // ReadShareError is ReadCallError for the calls of the share service: it maps NOT_FOUND to ErrNoShare, ALREADY_EXISTS
-// to ErrShareExists, and the detail ShareEnded to ShareEndedError.
+// to ErrShareExists, and the details ShareEnded to ShareEndedError, ShareFull to ShareFullError and LogFull to
+// LogFullError.
 func ReadShareError(err error) error {
+	if failure, ok := errors.AsType[*connect.Error](err); ok {
+		if detailed := readShareDetail(failure); detailed != nil {
+			return detailed
+		}
+	}
 	err = ReadError(err)
 	if isGeneralRefusal(err) {
 		return err
@@ -224,13 +230,6 @@ func ReadShareError(err error) error {
 	if !ok {
 		return err
 	}
-	for _, detail := range failure.Details() {
-		if value, valueErr := detail.Value(); valueErr == nil {
-			if ended, isEnded := value.(*syncv1.ShareEnded); isEnded {
-				return ShareEndedError{Version: ended.GetVersion(), cause: failure}
-			}
-		}
-	}
 	switch failure.Code() {
 	case connect.CodeNotFound:
 		return refusalError{sentinel: ErrNoShare, cause: failure}
@@ -238,6 +237,24 @@ func ReadShareError(err error) error {
 		return refusalError{sentinel: ErrShareExists, cause: failure}
 	}
 	return ReadCallError(err)
+}
+
+func readShareDetail(failure *connect.Error) error {
+	for _, detail := range failure.Details() {
+		value, valueErr := detail.Value()
+		if valueErr != nil {
+			continue
+		}
+		switch refusal := value.(type) {
+		case *syncv1.ShareEnded:
+			return ShareEndedError{Version: refusal.GetVersion(), cause: failure}
+		case *syncv1.ShareFull:
+			return ShareFullError{MaxReaders: refusal.GetMaxReaders(), cause: failure}
+		case *syncv1.LogFull:
+			return LogFullError{Bound: refusal.GetBound(), cause: failure}
+		}
+	}
+	return nil
 }
 
 // ReadLinkError is ReadError for the call of LinkSubscription: a server of another version stays ErrUpdateRequired, and it

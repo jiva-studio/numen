@@ -26,13 +26,16 @@ service ShareService {
 
 enum ShareLogKind {
   SHARE_LOG_KIND_UNSPECIFIED = 0;
-  // SHARE_LOG_KIND_CREATE is version 1: the share root exists, in vault_id, epoch 0, no reader.
+  // SHARE_LOG_KIND_CREATE is version 1: the share root exists, in vault_id, epoch 0, no reader; key_commitment.
   SHARE_LOG_KIND_CREATE = 1;
-  // SHARE_LOG_KIND_ADD_READER makes subject_root_sign_key a reader; epoch unchanged; one seal, for the subject.
+  // SHARE_LOG_KIND_ADD_READER makes subject_root_sign_key a reader; epoch unchanged; the request carries one seal, for
+  // the subject.
   SHARE_LOG_KIND_ADD_READER = 2;
-  // SHARE_LOG_KIND_REMOVE_READER removes the subject; epoch + 1; one seal for each remaining reader; prev_key_seal.
+  // SHARE_LOG_KIND_REMOVE_READER removes the subject; epoch + 1; prev_key_seal; key_commitment; the request carries one
+  // seal for each remaining reader.
   SHARE_LOG_KIND_REMOVE_READER = 3;
-  // SHARE_LOG_KIND_ROTATE changes no member; epoch + 1; one seal for each reader; prev_key_seal.
+  // SHARE_LOG_KIND_ROTATE changes no member; epoch + 1; prev_key_seal; key_commitment; the request carries one seal
+  // for each reader.
   SHARE_LOG_KIND_ROTATE = 4;
   // SHARE_LOG_KIND_UPDATE changes enc_owner_body or enc_share_body; epoch unchanged; no seal.
   SHARE_LOG_KIND_UPDATE = 5;
@@ -54,18 +57,20 @@ message ShareLogEntry {
   uint32 epoch = 6;
   // subject_root_sign_key is 32 bytes, ADD_READER and REMOVE_READER only.
   bytes subject_root_sign_key = 7;
-  // enc_owner_body is SealData of the owner account, at most 16 KiB.
+  // enc_owner_body is SealData of the owner account, at most 16 KiB for CREATE and UPDATE, 2 KiB for the other kinds.
   bytes enc_owner_body = 8;
   // enc_share_body is XChaCha20-Poly1305 under the share key of epoch, at most 1 KiB.
   bytes enc_share_body = 9;
-  // seals holds at most 1000 seals.
-  repeated ShareSeal seals = 10;
+  reserved 10;
+  reserved "seals";
   // prev_key_seal is the key of epoch - 1 sealed under the key of epoch (REMOVE_READER, ROTATE); else empty.
   bytes prev_key_seal = 11;
   // author_device_sign_key is 32 bytes, a device of the chain of the owner account.
   bytes author_device_sign_key = 12;
   // signature is 64 bytes over syncprotocol.GetShareLogEntryMessage, under the plugin domain.
   bytes signature = 13;
+  // key_commitment is HMAC-SHA256 under the key of epoch, 32 bytes on CREATE, REMOVE_READER and ROTATE; else empty.
+  bytes key_commitment = 14;
 }
 
 message ShareSeal {
@@ -77,6 +82,9 @@ message ShareSeal {
 
 message AppendShareLogEntryRequest {
   ShareLogEntry entry = 1;
+  // seals hold the key of the epoch of entry for its readers, outside the signed entry: one for the subject of
+  // ADD_READER, one for each remaining reader of REMOVE_READER and ROTATE (at most 10000), none for the other kinds.
+  repeated ShareSeal seals = 2;
 }
 
 message AppendShareLogEntryResponse {
@@ -111,6 +119,15 @@ message GetShareLogResponse {
   bool has_more = 2;
   // owner_chain is the longest chain the server stores for the owner account.
   bytes owner_chain = 3;
+  // reader_seal is the seal of the caller, only for an active reader and only on the last page; its epoch is the epoch
+  // of the last entry served.
+  ReaderSeal reader_seal = 4;
+}
+
+message ReaderSeal {
+  uint32 epoch = 1;
+  // sealed is a box to the account box key of the reader, at most 256 bytes.
+  bytes sealed = 2;
 }
 
 message GetShareChangesRequest {
@@ -150,6 +167,17 @@ message GetShareBlobUrlsResponse {
 // ShareEnded is the detail of PERMISSION_DENIED: the version of the entry that removed the caller.
 message ShareEnded {
   uint64 version = 1;
+}
+
+// ShareFull is the detail of RESOURCE_EXHAUSTED: the share has max_readers active readers.
+message ShareFull {
+  uint32 max_readers = 1;
+}
+
+// LogFull is the detail of RESOURCE_EXHAUSTED: a bound of the share logs is reached. bound is share_entries,
+// share_bytes, account_entries or account_bytes.
+message LogFull {
+  string bound = 1;
 }
 
 // RateLimited is the detail of RESOURCE_EXHAUSTED.

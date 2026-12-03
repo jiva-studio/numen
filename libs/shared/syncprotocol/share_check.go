@@ -8,9 +8,13 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
 
-const maxSealedSize = 256
+const (
+	maxSealedSize     = 256
+	keyCommitmentSize = 32
+)
 
-// ErrInvalidShareLogEntry means a share log entry has a shape or a size the protocol does not allow.
+// ErrInvalidShareLogEntry means a share log entry, or the seals beside it, have a shape or a size the protocol does
+// not allow.
 var ErrInvalidShareLogEntry = errors.New("the share log entry is invalid")
 
 // CheckShareLogEntry checks the shape, the kind rules and the sizes of a share log entry, not its signature or its
@@ -25,10 +29,55 @@ func CheckShareLogEntry(entry *syncv1.ShareLogEntry) error {
 	if err := checkShareLogSizes(entry); err != nil {
 		return err
 	}
-	if err := checkShareSeals(entry); err != nil {
+	return checkShareLogKind(entry)
+}
+
+// CheckShareLogAppend is CheckShareLogEntry for the entry of an append and checks the seals beside it: one for the
+// subject of ADD_READER, at most MaxShareReaders for REMOVE_READER and ROTATE, none for the other kinds.
+func CheckShareLogAppend(request *syncv1.AppendShareLogEntryRequest) error {
+	if err := CheckShareLogEntry(request.GetEntry()); err != nil {
 		return err
 	}
-	return checkShareLogKind(entry)
+	if err := checkShareSeals(request.GetSeals()); err != nil {
+		return err
+	}
+	if problem := getShareSealProblem(request.GetEntry(), request.GetSeals()); problem != "" {
+		return fmt.Errorf("%w: %s", ErrInvalidShareLogEntry, problem)
+	}
+	return nil
+}
+
+func checkShareSeals(seals []*syncv1.ShareSeal) error {
+	for _, seal := range seals {
+		if len(seal.GetReaderRootSignKey()) != signKeySize {
+			return fmt.Errorf("%w: reader_root_sign_key has %d bytes", ErrInvalidShareLogEntry, len(seal.GetReaderRootSignKey()))
+		}
+		if len(seal.GetSealed()) == 0 || len(seal.GetSealed()) > maxSealedSize {
+			return fmt.Errorf("%w: sealed has %d bytes", ErrInvalidShareLogEntry, len(seal.GetSealed()))
+		}
+	}
+	return nil
+}
+
+func getShareSealProblem(entry *syncv1.ShareLogEntry, seals []*syncv1.ShareSeal) string {
+	switch entry.GetKind() {
+	case syncv1.ShareLogKind_SHARE_LOG_KIND_ADD_READER:
+		if len(seals) != 1 {
+			return "an add entry has one seal"
+		}
+		if !bytes.Equal(seals[0].GetReaderRootSignKey(), entry.GetSubjectRootSignKey()) {
+			return "the seal of an add entry is for another reader"
+		}
+	case syncv1.ShareLogKind_SHARE_LOG_KIND_REMOVE_READER, syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE:
+		if len(seals) > MaxShareReaders {
+			return fmt.Sprintf("%d seals, at most %d", len(seals), MaxShareReaders)
+		}
+	default:
+		if len(seals) != 0 {
+			return "this entry has no seal"
+		}
+	}
+	return ""
 }
 
 func checkShareLogSizes(entry *syncv1.ShareLogEntry) error {
@@ -36,8 +85,8 @@ func checkShareLogSizes(entry *syncv1.ShareLogEntry) error {
 	if entry.GetVersion() == 1 {
 		previous = []int{0}
 	}
-	if len(entry.GetEncOwnerBody()) > MaxEncSize {
-		return fmt.Errorf("%w: enc_owner_body has %d bytes", ErrInvalidShareLogEntry, len(entry.GetEncOwnerBody()))
+	if limit := getMaxEncOwnerBody(entry.GetKind()); len(entry.GetEncOwnerBody()) > limit {
+		return fmt.Errorf("%w: enc_owner_body has %d bytes, at most %d", ErrInvalidShareLogEntry, len(entry.GetEncOwnerBody()), limit)
 	}
 	if len(entry.GetEncShareBody()) > MaxEncShareBody {
 		return fmt.Errorf("%w: enc_share_body has %d bytes", ErrInvalidShareLogEntry, len(entry.GetEncShareBody()))
@@ -47,24 +96,17 @@ func checkShareLogSizes(entry *syncv1.ShareLogEntry) error {
 		{"prev_hash", entry.GetPrevHash(), previous},
 		{"vault_id", entry.GetVaultId(), []int{0, idSize}},
 		{"subject_root_sign_key", entry.GetSubjectRootSignKey(), []int{0, signKeySize}},
+		{"key_commitment", entry.GetKeyCommitment(), []int{0, keyCommitmentSize}},
 		{"author_device_sign_key", entry.GetAuthorDeviceSignKey(), []int{signKeySize}},
 		{"signature", entry.GetSignature(), []int{signatureSize}},
 	})
 }
 
-func checkShareSeals(entry *syncv1.ShareLogEntry) error {
-	if len(entry.GetSeals()) > MaxShareSeals {
-		return fmt.Errorf("%w: %d seals", ErrInvalidShareLogEntry, len(entry.GetSeals()))
+func getMaxEncOwnerBody(kind syncv1.ShareLogKind) int {
+	if kind == syncv1.ShareLogKind_SHARE_LOG_KIND_CREATE || kind == syncv1.ShareLogKind_SHARE_LOG_KIND_UPDATE {
+		return MaxEncSize
 	}
-	for _, seal := range entry.GetSeals() {
-		if len(seal.GetReaderRootSignKey()) != signKeySize {
-			return fmt.Errorf("%w: reader_root_sign_key has %d bytes", ErrInvalidShareLogEntry, len(seal.GetReaderRootSignKey()))
-		}
-		if len(seal.GetSealed()) == 0 || len(seal.GetSealed()) > maxSealedSize {
-			return fmt.Errorf("%w: sealed has %d bytes", ErrInvalidShareLogEntry, len(seal.GetSealed()))
-		}
-	}
-	return nil
+	return MaxEncMemberOwnerBody
 }
 
 func checkShareLogKind(entry *syncv1.ShareLogEntry) error {
@@ -86,27 +128,15 @@ func checkShareLogKind(entry *syncv1.ShareLogEntry) error {
 		problem = "only an add or remove entry has a subject"
 	case startsEpoch != (len(entry.GetPrevKeySeal()) != 0):
 		problem = "only an entry that starts an epoch has prev_key_seal"
+	case (isCreate || startsEpoch) != (len(entry.GetKeyCommitment()) != 0):
+		problem = "only an entry that sets a key has key_commitment"
 	case (isCreate && entry.GetEpoch() != 0) || (startsEpoch && entry.GetEpoch() < 1):
 		problem = "epoch does not fit the kind"
-	default:
-		problem = getShareSealProblem(entry, isAdd, startsEpoch)
 	}
 	if problem != "" {
 		return fmt.Errorf("%w: %s", ErrInvalidShareLogEntry, problem)
 	}
 	return nil
-}
-
-func getShareSealProblem(entry *syncv1.ShareLogEntry, isAdd, startsEpoch bool) string {
-	switch {
-	case isAdd && len(entry.GetSeals()) != 1:
-		return "an add entry has one seal"
-	case isAdd && !bytes.Equal(entry.GetSeals()[0].GetReaderRootSignKey(), entry.GetSubjectRootSignKey()):
-		return "the seal of an add entry is for another reader"
-	case !isAdd && !startsEpoch && len(entry.GetSeals()) != 0:
-		return "this entry has no seal"
-	}
-	return ""
 }
 
 // CheckShareRevision is CheckRevision for a change served to a reader: enc_meta may be empty when the file left, and

@@ -27,34 +27,6 @@ func TestKeys_HoldOneKeyForEachEpochAndReplaceTheKeyOfAnEpoch(t *testing.T) {
 	}
 }
 
-func TestOwnerBody_ReadsBackWhatItWroteAndKeepsRemovedReaders(t *testing.T) {
-	removed := time.Date(2026, time.November, 24, 9, 0, 0, 0, time.UTC)
-	body := share.OwnerBody{
-		Folder: "Life/Food", Keys: share.Keys{}.Add(0, newKey(1)),
-		Readers: []share.Reader{
-			{Root: bytes.Repeat([]byte{1}, 32), Chain: []byte{9}, Label: "Anna", Fingerprint: "0F3A", AddedAt: removed.Add(-time.Hour)},
-			{Root: bytes.Repeat([]byte{2}, 32), Chain: []byte{8}, Label: "Bo", Fingerprint: "A1B2", AddedAt: removed.Add(-time.Hour), RemovedAt: removed},
-		},
-	}
-
-	raw, err := body.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	read, err := share.ParseOwnerBody(raw)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if read.Folder != "Life/Food" || len(read.Readers) != 2 || !read.Readers[0].IsActive() || read.Readers[1].IsActive() ||
-		!read.Readers[1].RemovedAt.Equal(removed) || read.Readers[1].GetState() != share.StateRemoved {
-		t.Errorf("body = %+v, want the folder and both readers, the second removed", read)
-	}
-	if key, ok := read.Keys.Get(0); !ok || key != newKey(1) {
-		t.Errorf("key of epoch 0 = %x (%v), want the key that was sealed", key, ok)
-	}
-}
-
 func TestCheckReader_RefusesAnActiveReaderAndALabelOfAnotherPersonUnlessConfirmed(t *testing.T) {
 	anna, bo := bytes.Repeat([]byte{1}, 32), bytes.Repeat([]byte{2}, 32)
 	readers := []share.Reader{

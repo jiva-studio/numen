@@ -65,10 +65,11 @@ func GetCatalogBoundary(t *testing.T, c *synctest.Computer) identity.LogPosition
 // GetShareBoundary returns the position of the head of the log of the share with the root id, as the server stores it.
 func GetShareBoundary(t *testing.T, c *synctest.Computer, shareRootID []byte) identity.LogPosition {
 	t.Helper()
-	entries, _, err := c.Cloud.GetShareLog(t.Context(), shareRootID, 0)
+	read, err := c.Cloud.GetShareLog(t.Context(), shareRootID, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	entries := read.GetEntries()
 	if len(entries) == 0 {
 		t.Fatal("the share log has no entry")
 	}
@@ -95,15 +96,15 @@ type ForgedShareLog struct {
 	*cloud.Cloud
 }
 
-func (f ForgedShareLog) GetShareLog(ctx context.Context, shareRootID []byte, sinceVersion uint64) ([]*syncv1.ShareLogEntry, []byte, error) {
-	entries, chain, err := f.Cloud.GetShareLog(ctx, shareRootID, sinceVersion)
-	if err != nil || len(entries) == 0 {
-		return entries, chain, err
+func (f ForgedShareLog) GetShareLog(ctx context.Context, shareRootID []byte, sinceVersion uint64) (*syncv1.GetShareLogResponse, error) {
+	read, err := f.Cloud.GetShareLog(ctx, shareRootID, sinceVersion)
+	if err != nil || len(read.GetEntries()) == 0 {
+		return read, err
 	}
-	if signature := entries[len(entries)-1].GetSignature(); len(signature) > 0 {
+	if signature := read.GetEntries()[len(read.GetEntries())-1].GetSignature(); len(signature) > 0 {
 		signature[0] ^= 0xff
 	}
-	return entries, chain, nil
+	return read, nil
 }
 
 // ExtendedCatalog serves the catalog of the server with the entries after it, as a server that took them would.
