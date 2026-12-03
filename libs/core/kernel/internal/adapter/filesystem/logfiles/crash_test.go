@@ -46,7 +46,7 @@ func runChildProcess(t *testing.T, index, end string) error {
 	return cmd.Run()
 }
 
-func TestGoroutinePanicIsWrittenToCrashFile(t *testing.T) {
+func TestCrashFileRecordsGoroutinePanic(t *testing.T) {
 	index := filepath.Join(t.TempDir(), "index.db")
 	err := runChildProcess(t, index, "panic")
 	if exitErr, ok := errors.AsType[*exec.ExitError](err); !ok || exitErr.ExitCode() != 2 {
