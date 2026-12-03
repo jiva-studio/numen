@@ -59,14 +59,6 @@ jobs:
           go-version-file: libs/core/kernel/go.mod
           cache-key: lint
 
-      - name: DEBUG restored mtimes
-        run: |
-          for d in "$GO_BUILD_CACHE" "$GOLANGCI_LINT_CACHE"; do
-            echo "== $d, hours before restore: files, MB"
-            find "$d" -type f -printf '%T@ %s\n' | awk -v r="$GO_CACHE_RESTORED_AT" '{h=int((r-          cache-key: lint
-)/3600); if (h<0) h=-1; n[h]++; b[h]+=lint} END {for (h in n) printf "%4d %7d %8.1f\n", h, n[h], b[h]/1048576}' | sort -n
-          done
-
       - uses: ./.github/actions/install-golangci-lint
 
       - name: Lint the core libraries
@@ -259,16 +251,6 @@ jobs:
             exit 1
           }
 
-      - name: DEBUG part sizes
-        if: ${{ !cancelled() }}
-        run: |
-          du -sh "$GO_BUILD_CACHE" "$GOLANGCI_LINT_CACHE"
-          for d in "$GO_BUILD_CACHE"/*/ "$GOLANGCI_LINT_CACHE"/*/; do n=${d%/}; n=${n##*/}; [[ $n =~ ^[0-9a-f]{2}$ ]] || du -sh "$d"; done
-          for root in "$GO_BUILD_CACHE" "$GOLANGCI_LINT_CACHE"; do
-            echo "== $root parts: sum of sizes vs size of distinct entries (MB)"
-            find "$root" -mindepth 3 -type f ! -path "$root/[0-9a-f][0-9a-f]/*" -printf '%f %s\n' | awk '{sum+=$2; if (!seen[      # Each part keeps its build cache]++) uniq+=$2; else dup[      # Each part keeps its build cache]++} END {printf "sum %.1f distinct %.1f entries-in-several-parts %d\n", sum/1048576, uniq/1048576, length(dup)}'
-          done
-
       # Each part keeps its build cache in a directory of its own, so a run trims the parts that ran.
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/save-go-cache
@@ -435,14 +417,6 @@ jobs:
           go-version-file: apps/desktop/go.mod
           cache-key: test
 
-      - name: DEBUG restored mtimes
-        run: |
-          for d in "$GO_BUILD_CACHE" "$GOLANGCI_LINT_CACHE"; do
-            echo "== $d, hours before restore: files, MB"
-            find "$d" -type f -printf '%T@ %s\n' | awk -v r="$GO_CACHE_RESTORED_AT" '{h=int((r-          cache-key: test
-)/3600); if (h<0) h=-1; n[h]++; b[h]+=test} END {for (h in n) printf "%4d %7d %8.1f\n", h, n[h], b[h]/1048576}' | sort -n
-          done
-
       - if: ${{ !cancelled() && inputs.desktop }}
         uses: ./.github/actions/setup-webkit
 
@@ -505,16 +479,6 @@ jobs:
         env:
           GOCACHE: ${{ env.GO_BUILD_CACHE }}/shared_go
         run: make lib_shared_go_test GO_RACE=1
-
-      - name: DEBUG part sizes
-        if: ${{ !cancelled() }}
-        run: |
-          du -sh "$GO_BUILD_CACHE" "$GOLANGCI_LINT_CACHE"
-          for d in "$GO_BUILD_CACHE"/*/ "$GOLANGCI_LINT_CACHE"/*/; do n=${d%/}; n=${n##*/}; [[ $n =~ ^[0-9a-f]{2}$ ]] || du -sh "$d"; done
-          for root in "$GO_BUILD_CACHE" "$GOLANGCI_LINT_CACHE"; do
-            echo "== $root parts: sum of sizes vs size of distinct entries (MB)"
-            find "$root" -mindepth 3 -type f ! -path "$root/[0-9a-f][0-9a-f]/*" -printf '%f %s\n' | awk '{sum+=$2; if (!seen[      # Each part keeps its build cache]++) uniq+=$2; else dup[      # Each part keeps its build cache]++} END {printf "sum %.1f distinct %.1f entries-in-several-parts %d\n", sum/1048576, uniq/1048576, length(dup)}'
-          done
 
       # Each part keeps its build cache in a directory of its own, so a run trims the parts that ran.
       - if: ${{ !cancelled() }}
