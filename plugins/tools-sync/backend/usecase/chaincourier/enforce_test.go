@@ -144,8 +144,7 @@ func TestAppendShareLogEntry_TheServerRefusesAnEntryTheRevokedComputerSignedAfte
 	a.revokeLaptop(t)
 	root := a.getShareRoot(t)
 	entries := a.readShareLog(t, root)
-	forged := a.readShareLog(t, root)[len(entries)-1]
-	signNext(t, a.laptop, entries[len(entries)-1], forged)
+	forged := newClose(t, a.laptop, entries[len(entries)-1])
 
 	_, err := a.desktop.Cloud.AppendShareLogEntry(t.Context(), forged)
 
@@ -166,14 +165,18 @@ func (a *account) readShareLog(t *testing.T, root []byte) []*syncv1.ShareLogEntr
 	return entries
 }
 
-// signNext turns next, a copy of head, into the entry after head, signed by the computer.
-func signNext(t *testing.T, by *synctest.Computer, head, next *syncv1.ShareLogEntry) {
+// newClose returns the entry after head that closes the share, signed by the computer.
+func newClose(t *testing.T, by *synctest.Computer, head *syncv1.ShareLogEntry) *syncv1.ShareLogEntry {
 	t.Helper()
 	id := syncprotocol.GetShareLogEntryID(head)
-	next.Version, next.PrevHash, next.AuthorDeviceSignKey = head.GetVersion()+1, id[:], by.GetDeviceSignKey(t)
-	signature, err := by.Account.SignAsDevice(t.Context(), syncprotocol.GetShareLogEntryMessage(next))
+	entry := &syncv1.ShareLogEntry{
+		ShareRootId: head.GetShareRootId(), Version: head.GetVersion() + 1, PrevHash: id[:], Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_CLOSE,
+		Epoch: head.GetEpoch(), AuthorDeviceSignKey: by.GetDeviceSignKey(t),
+	}
+	signature, err := by.Account.SignAsDevice(t.Context(), syncprotocol.GetShareLogEntryMessage(entry))
 	if err != nil {
 		t.Fatal(err)
 	}
-	next.Signature = signature
+	entry.Signature = signature
+	return entry
 }
