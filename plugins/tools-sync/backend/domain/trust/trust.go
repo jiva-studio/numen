@@ -59,3 +59,9 @@ func GetCatalogLogID() []byte { return syncprotocol.GetCatalogLogID() }
 
 // GetShareLogID names the log of the share in the boundaries a revoke records, the way the server names it.
 func GetShareLogID(shareRootID []byte) []byte { return syncprotocol.GetShareLogID(shareRootID) }
+
+// NewBoundaryPins returns the pins that make a walk of the log from its first entry reach the boundary of each revoked
+// device whose entry it accepts below that boundary.
+func (a Authors) NewBoundaryPins(log []byte) identity.BoundaryPins {
+	return a.chain.NewBoundaryPins(log)
+}
