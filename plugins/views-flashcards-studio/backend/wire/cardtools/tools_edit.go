@@ -253,7 +253,7 @@ func (t *Tools) writeCardCardModelEdit(ctx context.Context, in cardModelEditInpu
 	if err != nil {
 		return WriteOutcome{}, err
 	}
-	edited, err := t.cards.EditCardModel.Execute(ctx, v, in.Path, newCardTemplates(in.Templates), in.Fields, fp)
+	edited, err := t.editModel.Execute(ctx, v, in.Path, newCardTemplates(in.Templates), in.Fields, fp)
 	if err != nil {
 		return WriteOutcome{}, err
 	}

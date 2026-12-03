@@ -27,6 +27,7 @@ const (
 type Tools struct {
 	getVault     func(domain.VaultID) host.VaultSelector
 	cards        cards.UseCases
+	editModel    cards.EditCardModel
 	bounded      cards.RenameField
 	deckCards    deckedit.CardUseCases
 	deckSections deckedit.SectionUseCases
@@ -34,10 +35,10 @@ type Tools struct {
 
 // New creates a Tools instance. The rename an agent runs is bounded; the one in cards is not.
 func New(
-	getVault func(domain.VaultID) host.VaultSelector, cards cards.UseCases, bounded cards.RenameField,
+	getVault func(domain.VaultID) host.VaultSelector, cards cards.UseCases, editModel cards.EditCardModel, bounded cards.RenameField,
 	deckCards deckedit.CardUseCases, deckSections deckedit.SectionUseCases,
 ) *Tools {
-	return &Tools{getVault: getVault, cards: cards, bounded: bounded, deckCards: deckCards, deckSections: deckSections}
+	return &Tools{getVault: getVault, cards: cards, editModel: editModel, bounded: bounded, deckCards: deckCards, deckSections: deckSections}
 }
 
 func (t *Tools) BuildRegistry() (*tools.Registry, error) {

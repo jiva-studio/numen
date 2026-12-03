@@ -9,12 +9,11 @@ import (
 // calls use the same set, so both reject the same inputs; an agent's rename is bounded and is
 // built apart.
 type UseCases struct {
-	Read          Read
-	List          List
-	Write         Write
-	EditCardModel EditCardModel
-	Create        Create
-	RenameField   RenameField
+	Read        Read
+	List        List
+	Write       Write
+	Create      Create
+	RenameField RenameField
 }
 
 // Config is what the scenarios on the notes of a card are built over. Index brings the notes a
@@ -36,12 +35,11 @@ func NewUseCases(cfg Config) UseCases {
 	read := NewRead(cfg.Readers, cfg.Links)
 	write := NewWrite(cfg.Readers, cfg.Writers, cfg.Links, cfg.Index, cfg.Now, cfg.Entropy)
 	return UseCases{
-		Read:          read,
-		List:          NewList(cfg.Readers, cfg.CardModels),
-		Write:         write,
-		EditCardModel: NewEditCardModel(read, write),
-		Create:        NewCreate(cfg.Writers, cfg.Index, cfg.Now, cfg.Entropy),
-		RenameField:   NewRenameField(cfg, UnboundedDecks),
+		Read:        read,
+		List:        NewList(cfg.Readers, cfg.CardModels),
+		Write:       write,
+		Create:      NewCreate(cfg.Writers, cfg.Index, cfg.Now, cfg.Entropy),
+		RenameField: NewRenameField(cfg, UnboundedDecks),
 	}
 }
 

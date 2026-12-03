@@ -74,7 +74,7 @@ func (b *Backend) BuildTools() (*tools.Registry, error) {
 	cfg := b.getCardsConfig()
 	set := cards.NewUseCases(cfg)
 	return cardtools.New(
-		selector, set, cards.NewAgentRename(cfg),
+		selector, set, cards.NewEditCardModel(set.Read, set.Write), cards.NewAgentRename(cfg),
 		deckedit.NewCardUseCases(set.Read, set.Write), deckedit.NewSectionUseCases(set.Read, set.Write),
 	).BuildRegistry()
 }
