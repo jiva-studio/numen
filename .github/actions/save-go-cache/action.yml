@@ -20,7 +20,8 @@ runs:
 
     # go touches a cache file it uses when the file is older than an hour, so every entry this job used
     # is newer than an hour and a minute before the restore.
-    - if: inputs.cache-key != '' && inputs.trim == 'true'
+    # The trim has not run on Windows, whose GOCACHE is a C:\ path; its caches there are small.
+    - if: inputs.cache-key != '' && inputs.trim == 'true' && runner.os != 'Windows'
       shell: bash
       env:
         BUILD: ${{ steps.paths.outputs.build }}
