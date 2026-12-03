@@ -114,7 +114,7 @@ func listRuleNames() []string {
 
 func listMarkedChecks(t *testing.T) []string {
 	t.Helper()
-	raw, err := os.ReadFile("../../../rules.json")
+	raw, err := os.ReadFile("../../../../tools/checks/rules.json")
 	if err != nil {
 		t.Fatal(err)
 	}
