@@ -106,7 +106,7 @@ export function createMountView(
   guard: RegistrationGuard,
 ): PluginUi['mountView'] {
   const { target, add } = guard
-  return (capability, element, context) => {
+  return (capability: string, element: HTMLElement, context: object) => {
     const access = requireMountAccess(capability, target)
     const view = host.views.mountView(capability, element, context, access)
     return { focus: () => view.focus(), ...add(view) }
