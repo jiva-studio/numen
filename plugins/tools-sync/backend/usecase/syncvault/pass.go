@@ -480,27 +480,3 @@ func (p *pass) wrapKeysForShares(ctx context.Context) error {
 	}
 	return nil
 }
-
-// rotateDueKeys rotates the key of every share one of whose readers revoked a device, and reads the shares again, so the push seals no
-// file under a key the revoked device holds.
-func (p *pass) rotateDueKeys(ctx context.Context) error {
-	isDue := false
-	for _, root := range p.shares {
-		if !root.IsRotationDue() {
-			continue
-		}
-		isDue = true
-		if _, err := p.use.steps.Rotate.Execute(ctx, p.id, root); err != nil {
-			return err
-		}
-	}
-	if !isDue {
-		return nil
-	}
-	shares, err := p.use.steps.Shares.Execute(ctx, p.id)
-	if err != nil {
-		return err
-	}
-	p.shares = shares
-	return nil
-}

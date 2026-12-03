@@ -361,9 +361,6 @@ func (b base) appendEntry(ctx context.Context, entry *domainshare.LogEntry, seal
 	return nil
 }
 
-// change appends the entry that build makes from the share as its log stands, reading the log again when another device appended first.
-// A share whose reader revoked a device gets a rotation first, unless the entry is one itself or ends the share (the rule of MLS, RFC 9420:
-// nothing is written under a key a revoked device holds).
 func (b base) change(ctx context.Context, at ref, build func(root domainshare.Root) (draft, error)) (domainshare.Root, error) {
 	for range maxTries {
 		root, isDone, err := b.changeOnce(ctx, at, build)
@@ -377,7 +374,6 @@ func (b base) change(ctx context.Context, at ref, build func(root domainshare.Ro
 	return domainshare.Root{}, domainshare.ErrLogBusy
 }
 
-// changeOnce appends one entry: the one build makes, or a rotation before it. It reports whether the entry of build was committed.
 func (b base) changeOnce(ctx context.Context, at ref, build func(root domainshare.Root) (draft, error)) (domainshare.Root, bool, error) {
 	root, err := b.getRoot(ctx, at)
 	if err != nil {
