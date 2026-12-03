@@ -38,10 +38,10 @@ export interface HostState {
 }
 
 /** The extra button of a link dialog: the camera step offers to paste, the QR step to copy. */
-export interface LinkExtra {
+interface LinkExtra {
   readonly label: string
   readonly isDisabled: boolean
 }
 
 /** What the scan form of the dialog of a new device shows. */
-export type ScanPhase = 'checking' | 'camera' | 'paste'
+type ScanPhase = 'checking' | 'camera' | 'paste'
