@@ -5,7 +5,8 @@ import { createRecorderTab } from './api/saveRecording'
 import MediaTab from './ui/MediaTab.vue'
 import RecordingTab from './ui/RecordingTab.vue'
 import MediaRecordingTab from './ui/MediaRecordingTab.vue'
-import { bindCommands, bindNotes, bindTexts, refreshRecordings, setTaskHost } from './api/wire'
+import { createRecordings } from './api/wire'
+import { withRecordings } from './ui/withRecordings'
 
 export { RecordingTab, MediaRecordingTab }
 
@@ -21,14 +22,16 @@ interface MediaTabState {
 }
 
 export function activate(plugin: PluginContext, host: HostServices): void {
-  setTaskHost(host.work.tasks)
-  bindTexts(host.vault.texts)
-  bindNotes(host.vault.notes)
-  bindCommands(host.ui.commands)
-  host.events.onVaultChange?.((event) => refreshRecordings(event.paths ?? []))
+  const { recordings, refresh } = createRecordings({
+    tasks: host.work.tasks,
+    texts: host.vault.texts,
+    notes: host.vault.notes,
+    commands: host.ui.commands,
+  })
+  host.events.onVaultChange?.((event) => refresh(event.paths ?? []))
   plugin.register.reader({
     id: 'media-viewer',
-    component: RecordingTab,
+    component: withRecordings(RecordingTab, recordings),
     title: 'Audio Player',
     icon: AudioLines,
     capabilities: ['recording', 'media', 'audio'],
@@ -43,7 +46,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
 
   plugin.register.tabKind<MediaTabState>({
     kind: MEDIA,
-    component: MediaTab,
+    component: withRecordings(MediaTab, recordings),
     open: (path) => shallowReactive({ path }),
     navigate: (state, path) => {
       if (path) state.path = path
