@@ -28,7 +28,6 @@ type joinedReader struct {
 	fingerprint string
 }
 
-// joinReaders adds count readers, each on a computer of its own, to the shared folder and has each accept its invitation.
 func (w *world) joinReaders(t *testing.T, count int) []joinedReader {
 	t.Helper()
 	readers := make([]joinedReader, 0, count)
@@ -73,8 +72,6 @@ func checkNotes(t *testing.T, who string, reader joinedReader, notes map[string]
 	}
 }
 
-// getSpread returns how many entries are of the kind, and the difference between the largest and the smallest of
-// their owner bodies and of their counted sizes.
 func getSpread(sizes []ownstacktest.ShareEntrySize, kind share.LogKind) (count, ownerBody, counted int) {
 	var bodies, totals []int
 	for _, size := range sizes {
