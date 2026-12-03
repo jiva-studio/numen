@@ -24,6 +24,11 @@ type PublishPresence struct {
 	sink      RequirementSink
 	refresher PluginRefresher
 
+	queue *presenceQueue
+}
+
+// presenceQueue holds whether a publication is wanted and whether one is running.
+type presenceQueue struct {
 	mu      sync.Mutex
 	running bool
 	dirty   bool
@@ -31,7 +36,7 @@ type PublishPresence struct {
 
 // NewPublishPresence returns the use case over the account.
 func NewPublishPresence(account *Account, sink RequirementSink, refresher PluginRefresher) *PublishPresence {
-	return &PublishPresence{account: account, sink: sink, refresher: refresher}
+	return &PublishPresence{account: account, sink: sink, refresher: refresher, queue: &presenceQueue{}}
 }
 
 // Follow publishes the presence now, and again with a refresh of the plugins after each change of the account. A
@@ -44,27 +49,27 @@ func (u *PublishPresence) Follow(ctx context.Context) {
 }
 
 func (u *PublishPresence) schedule(ctx context.Context) {
-	u.mu.Lock()
-	u.dirty = true
-	if u.running {
-		u.mu.Unlock()
+	u.queue.mu.Lock()
+	u.queue.dirty = true
+	if u.queue.running {
+		u.queue.mu.Unlock()
 		return
 	}
-	u.running = true
-	u.mu.Unlock()
+	u.queue.running = true
+	u.queue.mu.Unlock()
 	go u.drain(ctx)
 }
 
 func (u *PublishPresence) drain(ctx context.Context) {
 	for {
-		u.mu.Lock()
-		if !u.dirty {
-			u.running = false
-			u.mu.Unlock()
+		u.queue.mu.Lock()
+		if !u.queue.dirty {
+			u.queue.running = false
+			u.queue.mu.Unlock()
 			return
 		}
-		u.dirty = false
-		u.mu.Unlock()
+		u.queue.dirty = false
+		u.queue.mu.Unlock()
 		u.publish(ctx)
 		u.refresher.Refresh(ctx)
 	}
