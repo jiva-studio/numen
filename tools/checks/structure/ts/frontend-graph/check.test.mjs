@@ -546,7 +546,7 @@ describe("the string rules of a ui component", () => {
           "const flagged = props.items.filter((item) => item.startsWith('y'));",
         ].join("\n"),
       ),
-      ["3 calls startsWith on a prop or a value derived from one"],
+      ["4 calls startsWith on a prop or a value derived from one"],
     );
     assert.deepEqual(
       symbols(["const props = defineProps<{ key: string }>();", "const read = (props: string) => props.startsWith('x');"].join("\n")),
