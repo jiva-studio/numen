@@ -101,11 +101,24 @@ func (u *ReadShares) Execute(ctx context.Context, id domain.VaultID) ([]domainsh
 	if err != nil {
 		return nil, err
 	}
-	summaries, err := u.deps.Shares.ListOwnedShares(ctx)
+	roots, err := u.ReadRemote(ctx, remote)
 	if err != nil {
 		return nil, err
 	}
 	states, err := u.deps.States.ReadShareStates(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	for i := range roots {
+		roots[i].Phase = getPhase(states, roots[i].ID)
+	}
+	return roots, nil
+}
+
+// ReadRemote returns every share of the synced vault with the remote id, closed ones too, whose keys still open what was shared. Each is
+// in the active phase: the phase is kept by the computer that connects the vault.
+func (u *ReadShares) ReadRemote(ctx context.Context, remote []byte) ([]domainshare.Root, error) {
+	summaries, err := u.deps.Shares.ListOwnedShares(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +135,6 @@ func (u *ReadShares) Execute(ctx context.Context, id domain.VaultID) ([]domainsh
 		if err != nil {
 			return nil, err
 		}
-		root.Phase = getPhase(states, root.ID)
 		roots = append(roots, root)
 	}
 	return roots, nil

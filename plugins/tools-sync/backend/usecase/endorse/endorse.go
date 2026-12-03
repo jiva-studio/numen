@@ -6,17 +6,22 @@ package endorse
 import (
 	"bytes"
 	"context"
-	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-const maxRounds = 3
+const (
+	maxRounds = 3
+	keySize   = 32
+)
 
 // ErrNotEndorsed means heads of the revoked devices were still there after the last round, because other devices wrote to the same files
 // again and again.
@@ -26,13 +31,24 @@ var errNoConflict = errors.New("the server refused the endorsements and named no
 
 var errUnknownConflict = errors.New("the server refused the endorsements and named none of the files it was sent")
 
+var errNoKey = errors.New("the vault has no key for the epoch of a head")
+
+// Shares reads the shares of a synced vault.
+type Shares interface {
+	ReadRemote(ctx context.Context, remote []byte) ([]domainshare.Root, error)
+}
+
 // Deps are what the use case needs.
 type Deps struct {
-	Identity  ports.Identity
-	Host      ports.Host
-	State     ports.Links
-	Revisions ports.RevisionHistory
-	Format    note.RevisionFormat
+	Identity      ports.Identity
+	Catalog       ports.CatalogAccess
+	CatalogFormat vaultlink.CatalogFormat
+	Chain         ports.Chain
+	Crypto        ports.Crypto
+	Shares        Shares
+	Revisions     ports.RevisionHistory
+	Format        note.RevisionFormat
+	Random        io.Reader
 }
 
 // Endorse signs the heads of the revoked devices.
@@ -41,8 +57,16 @@ type Endorse struct{ deps Deps }
 // NewEndorse returns the use case over the dependencies.
 func NewEndorse(deps Deps) *Endorse { return &Endorse{deps: deps} }
 
-// Execute signs, in every synced vault of this device, a revision over each head whose valid author is one of the revoked devices. A head
-// that does not verify, a note of a folder received from another account and a head of another author are left as they are.
+// vault is a synced vault of the catalog with its keys by epoch and its shares by id.
+type vault struct {
+	remote []byte
+	keys   []vaultlink.VaultKey
+	roots  map[string]domainshare.Root
+}
+
+// Execute signs, in every vault of the catalog, a revision over each head whose valid author is one of the revoked devices. The revision
+// carries the metadata under the newest key of the vault, or under the current key of the share of the file. A head that does not
+// verify, a head of another author and a file of a closed share are left as they are, and so is a vault the server no longer has.
 func (u *Endorse) Execute(ctx context.Context, revoked [][]byte) error {
 	if len(revoked) == 0 {
 		return nil
@@ -51,42 +75,99 @@ func (u *Endorse) Execute(ctx context.Context, revoked [][]byte) error {
 	if err != nil {
 		return err
 	}
-	vaults, err := u.deps.Host.GetVaults(ctx)
+	vaults, err := u.readVaults(ctx, own.Chain)
 	if err != nil {
 		return err
 	}
-	for _, vault := range vaults {
-		link, err := u.deps.State.ReadLink(ctx, vault.ID)
-		if errors.Is(err, vaultlink.ErrNotConnected) || (err == nil && link.Kind == vaultlink.KindReceived) {
+	for _, one := range vaults {
+		err := u.endorseVault(ctx, one, own.DeviceSignKey, revoked)
+		if errors.Is(err, vaultlink.ErrNoVault) {
 			continue
 		}
 		if err != nil {
-			return err
-		}
-		remote, err := decodeRemote(link)
-		if err != nil {
-			return err
-		}
-		if err := u.confirmVault(ctx, remote, own.DeviceSignKey, revoked); err != nil {
-			return fmt.Errorf("endorse the vault %s: %w", vault.ID, err)
+			return fmt.Errorf("endorse the vault %x: %w", one.remote, err)
 		}
 	}
 	return nil
 }
 
-func (u *Endorse) confirmVault(ctx context.Context, remote, own []byte, revoked [][]byte) error {
+func (u *Endorse) readVaults(ctx context.Context, ownChain []byte) ([]vault, error) {
+	stored, err := u.deps.Chain.GetAccountChain(ctx)
+	if err != nil {
+		return nil, err
+	}
+	authors, err := trust.NewAuthors(ownChain, stored)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := u.deps.Catalog.GetEntries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := vaultlink.CheckCatalog(entries, authors, u.deps.CatalogFormat, trust.GetCatalogLogID()); err != nil {
+		return nil, err
+	}
+	var vaults []vault
+	for _, last := range getLastEntries(entries) {
+		body, err := u.openBody(ctx, last)
+		if err != nil {
+			return nil, err
+		}
+		if !body.Removed {
+			vaults = append(vaults, vault{remote: last.VaultID, keys: body.GetKeys(), roots: nil})
+		}
+	}
+	return vaults, nil
+}
+
+func getLastEntries(entries []*vaultlink.CatalogEntry) []*vaultlink.CatalogEntry {
+	var last []*vaultlink.CatalogEntry
+	positions := map[string]int{}
+	for _, entry := range entries {
+		at, isKnown := positions[string(entry.VaultID)]
+		if !isKnown {
+			positions[string(entry.VaultID)] = len(last)
+			last = append(last, entry)
+			continue
+		}
+		last[at] = entry
+	}
+	return last
+}
+
+func (u *Endorse) openBody(ctx context.Context, entry *vaultlink.CatalogEntry) (vaultlink.CatalogBody, error) {
+	plain, err := u.deps.Crypto.OpenData(ctx, vaultlink.GetCatalogContext(entry.VaultID, entry.Version), entry.EncryptedBody)
+	if err != nil {
+		return vaultlink.CatalogBody{}, fmt.Errorf("open the body of catalog entry %d: %w", entry.Version, err)
+	}
+	return vaultlink.ParseCatalogBody(plain)
+}
+
+func (u *Endorse) endorseVault(ctx context.Context, target vault, own []byte, revoked [][]byte) error {
+	roots, err := u.deps.Shares.ReadRemote(ctx, target.remote)
+	if err != nil {
+		return err
+	}
+	target.roots = map[string]domainshare.Root{}
+	for _, root := range roots {
+		target.roots[string(root.ID)] = root
+	}
+	return u.confirmVault(ctx, target, own, revoked)
+}
+
+func (u *Endorse) confirmVault(ctx context.Context, target vault, own []byte, revoked [][]byte) error {
 	for range maxRounds {
-		stored, err := u.listHeads(ctx, remote, revoked)
+		stored, err := u.listHeads(ctx, target, revoked)
 		if err != nil || len(stored) == 0 {
 			return err
 		}
 		for start := 0; start < len(stored); start += note.BatchFiles {
-			if err := u.commit(ctx, remote, own, stored[start:min(start+note.BatchFiles, len(stored))]); err != nil {
+			if err := u.commit(ctx, target, own, stored[start:min(start+note.BatchFiles, len(stored))]); err != nil {
 				return err
 			}
 		}
 	}
-	left, err := u.listHeads(ctx, remote, revoked)
+	left, err := u.listHeads(ctx, target, revoked)
 	if err != nil {
 		return err
 	}
@@ -96,19 +177,21 @@ func (u *Endorse) confirmVault(ctx context.Context, remote, own []byte, revoked 
 	return nil
 }
 
-func (u *Endorse) listHeads(ctx context.Context, remote []byte, revoked [][]byte) ([]*note.StoredRevision, error) {
+// listHeads returns the heads of the revoked devices that can be endorsed. The server refuses every revision of a file in a closed
+// share, so such a head stays as it is.
+func (u *Endorse) listHeads(ctx context.Context, target vault, revoked [][]byte) ([]*note.StoredRevision, error) {
 	isRevoked := func(sign []byte) bool {
 		return slices.ContainsFunc(revoked, func(key []byte) bool { return bytes.Equal(key, sign) })
 	}
 	var found []*note.StoredRevision
 	var since uint64
 	for pages := 1; ; pages++ {
-		page, err := u.deps.Revisions.GetPage(ctx, remote, since, 0)
+		page, err := u.deps.Revisions.GetPage(ctx, target.remote, since, 0)
 		if err != nil {
 			return nil, err
 		}
 		for _, stored := range page.Changes {
-			if note.CheckStoredRevision(stored, remote, isRevoked, u.deps.Format) == nil {
+			if note.CheckStoredRevision(stored, target.remote, isRevoked, u.deps.Format) == nil && target.isOpen(stored.Revision) {
 				found = append(found, stored)
 			}
 		}
@@ -122,17 +205,25 @@ func (u *Endorse) listHeads(ctx context.Context, remote []byte, revoked [][]byte
 	}
 }
 
-func (u *Endorse) commit(ctx context.Context, remote, own []byte, heads []*note.StoredRevision) error {
+func (v vault) isOpen(revision *note.Revision) bool {
+	if len(revision.ShareRootID) == 0 {
+		return true
+	}
+	root, isKnown := v.roots[string(revision.ShareRootID)]
+	return isKnown && !root.IsClosed
+}
+
+func (u *Endorse) commit(ctx context.Context, target vault, own []byte, heads []*note.StoredRevision) error {
 	revisions := make([]*note.Revision, 0, len(heads))
 	for _, head := range heads {
-		revision, err := u.sign(ctx, own, head)
+		revision, err := u.sign(ctx, target, own, head)
 		if err != nil {
 			return err
 		}
 		revisions = append(revisions, revision)
 	}
 	for len(revisions) > 0 {
-		response, err := u.deps.Revisions.Commit(ctx, remote, revisions)
+		response, err := u.deps.Revisions.Commit(ctx, target.remote, revisions)
 		if err != nil {
 			return err
 		}
@@ -151,12 +242,16 @@ func (u *Endorse) commit(ctx context.Context, remote, own []byte, heads []*note.
 	return nil
 }
 
-func (u *Endorse) sign(ctx context.Context, own []byte, head *note.StoredRevision) (*note.Revision, error) {
+func (u *Endorse) sign(ctx context.Context, target vault, own []byte, head *note.StoredRevision) (*note.Revision, error) {
 	old := head.Revision
+	meta, epoch, err := u.reseal(target, old)
+	if err != nil {
+		return nil, err
+	}
 	revision := &note.Revision{
 		VaultID: old.VaultID, FileID: old.FileID, ParentID: head.ID, BlobID: old.BlobID, BlobHash: old.BlobHash,
-		BlobSize: old.BlobSize, EncryptedMeta: old.EncryptedMeta, PathHash: old.PathHash, ShareRootID: old.ShareRootID,
-		IsDeleted: old.IsDeleted, Epoch: old.Epoch, AuthorKey: own, FileVersion: old.FileVersion + 1, Signature: nil,
+		BlobSize: old.BlobSize, EncryptedMeta: meta, PathHash: old.PathHash, ShareRootID: old.ShareRootID,
+		IsDeleted: old.IsDeleted, Epoch: epoch, AuthorKey: own, FileVersion: old.FileVersion + 1, Signature: nil,
 	}
 	signature, err := u.deps.Identity.SignAsDevice(ctx, u.deps.Format.GetRevisionMessage(revision))
 	if err != nil {
@@ -164,6 +259,67 @@ func (u *Endorse) sign(ctx context.Context, own []byte, head *note.StoredRevisio
 	}
 	revision.Signature = signature
 	return revision, nil
+}
+
+// reseal returns the metadata of the head under the newest key of the vault, or under the current key of its share, with the epoch of
+// that key. The server refuses a file outside every share below the highest epoch of the vault, and a share file at another epoch than
+// its share. A removal carries no metadata, so only its epoch moves.
+func (u *Endorse) reseal(target vault, old *note.Revision) ([]byte, uint32, error) {
+	if len(old.ShareRootID) > 0 {
+		return u.resealShared(target.roots[string(old.ShareRootID)], old)
+	}
+	newest := vaultlink.GetNewestEpoch(target.keys)
+	if old.Epoch >= newest {
+		return old.EncryptedMeta, old.Epoch, nil
+	}
+	if len(old.EncryptedMeta) == 0 {
+		return nil, newest, nil
+	}
+	key, isKnown := getVaultKey(target.keys, old.Epoch)
+	newestKey, isNewestKnown := getVaultKey(target.keys, newest)
+	if !isKnown || !isNewestKnown {
+		return nil, 0, fmt.Errorf("%w: epoch %d or %d", errNoKey, old.Epoch, newest)
+	}
+	meta, err := note.OpenMeta(key, old.VaultID, old.FileID, old.EncryptedMeta)
+	if err != nil {
+		return nil, 0, fmt.Errorf("open the metadata of a head: %w", err)
+	}
+	sealed, err := note.SealMeta(u.deps.Random, newestKey, old.VaultID, old.FileID, meta)
+	if err != nil {
+		return nil, 0, err
+	}
+	return sealed, newest, nil
+}
+
+func (u *Endorse) resealShared(root domainshare.Root, old *note.Revision) ([]byte, uint32, error) {
+	if old.Epoch == root.Epoch {
+		return old.EncryptedMeta, old.Epoch, nil
+	}
+	if len(old.EncryptedMeta) == 0 {
+		return nil, root.Epoch, nil
+	}
+	key, isKnown := root.Keys.Get(old.Epoch)
+	current, isCurrentKnown := root.GetKey()
+	if !isKnown || !isCurrentKnown {
+		return nil, 0, fmt.Errorf("%w: epoch %d or %d of a share", errNoKey, old.Epoch, root.Epoch)
+	}
+	meta, err := domainshare.OpenMeta[note.Meta](key, root.ID, old.FileID, old.Epoch, old.EncryptedMeta)
+	if err != nil {
+		return nil, 0, fmt.Errorf("open the metadata of a head of a share: %w", err)
+	}
+	sealed, err := domainshare.SealMeta(u.deps.Random, current, root.ID, old.FileID, root.Epoch, meta)
+	if err != nil {
+		return nil, 0, err
+	}
+	return sealed, root.Epoch, nil
+}
+
+func getVaultKey(keys []vaultlink.VaultKey, epoch uint32) ([32]byte, bool) {
+	at := slices.IndexFunc(keys, func(one vaultlink.VaultKey) bool { return one.Epoch == epoch && len(one.Key) == keySize })
+	if at < 0 {
+		return [32]byte{}, false
+	}
+	return [32]byte(keys[at].Key), true
 }
 
 func withoutConflicts(revisions []*note.Revision, conflicts []note.RevisionConflict) []*note.Revision {
@@ -178,12 +334,4 @@ func withoutConflicts(revisions []*note.Revision, conflicts []note.RevisionConfl
 		}
 	}
 	return rest
-}
-
-func decodeRemote(link vaultlink.Link) ([]byte, error) {
-	remote, err := hex.DecodeString(link.RemoteVaultID)
-	if err != nil {
-		return nil, fmt.Errorf("read the remote id of the link: %w", err)
-	}
-	return remote, nil
 }

@@ -419,7 +419,10 @@ func (c *Computer) ChainDeps() chaincourier.Deps {
 }
 
 func (c *Computer) EndorseDeps() endorse.Deps {
-	return endorse.Deps{Identity: c.Account, Host: c.Host, State: c.State, Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}}
+	return endorse.Deps{
+		Identity: c.Account, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud, Crypto: c.Account,
+		Shares: share.NewReadShares(c.ShareDeps()), Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Random: rand.Reader,
+	}
 }
 
 func (c *Computer) LinkDeps() linkcourier.Deps {

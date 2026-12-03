@@ -184,7 +184,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		"link": p.newLinkCourier(address).Execute,
 		"chain": chaincourier.NewLoop(chaincourier.Deps{
 			Identity: p.identity, Core: p.client, Chain: cloudSide, Health: p.getHealth(), Clock: p.clock, Sightings: p.state,
-			Endorse: endorse.NewEndorse(endorse.Deps{Identity: p.identity, Host: p.vaults, State: p.state, Revisions: revisions, Format: wired.RevisionFormat}),
+			Endorse: endorse.NewEndorse(endorseDeps(deps)),
 		}, p.clock).Execute,
 		"share-invite": shareinvite.NewCourier(hub).Execute,
 		"downloads":    func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },
@@ -201,6 +201,13 @@ func (p parts) newLinkCourier(address string) *linkcourier.Courier {
 		Core: p.client, Relay: cloud.NewRelay(address, newHTTPClient()),
 		Health: p.getHealth(), Clock: p.clock, Server: address, IsSameAddress: cloud.IsSameAddress,
 	})
+}
+
+func endorseDeps(deps syncvault.Deps) endorse.Deps {
+	return endorse.Deps{
+		Identity: deps.Identity, Catalog: deps.CatalogAccess, CatalogFormat: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto,
+		Shares: share.NewReadShares(sharewire.NewShareDeps(deps)), Revisions: deps.Revisions, Format: deps.RevisionFormat, Random: deps.Random,
+	}
 }
 
 func rotateDeps(deps syncvault.Deps) rotatevaultkeys.Deps {
