@@ -182,7 +182,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		"link": p.newLinkCourier(address).Execute,
 		"chain": chaincourier.NewLoop(chaincourier.Deps{
 			Identity: p.identity, Core: p.client, Chain: cloudSide, Health: p.getHealth(), Clock: p.clock, Sightings: p.state,
-			Endorse: endorse.NewEndorse(endorse.Deps{Identity: p.identity, Host: p.vaults, State: p.state, Revisions: revisions, Format: wired.RevisionFormat}),
+			Endorse: endorse.NewEndorse(assembly.NewEndorseDeps(deps)),
 		}, p.clock).Execute,
 		"share-invite": shareinvite.NewCourier(hub).Execute,
 		"downloads":    func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },
