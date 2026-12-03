@@ -233,3 +233,9 @@ func IsHTTPSOrigin(raw string) bool {
 	}
 	return u.User == nil && u.Path == "" && u.RawQuery == "" && u.Fragment == "" && u.Opaque == "" && !u.ForceQuery
 }
+
+// ResolvedAddress is an address as written with the link it resolves to.
+type ResolvedAddress struct {
+	Address string
+	Link    ResolvedLink
+}

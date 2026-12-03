@@ -19,28 +19,20 @@ func ResolveAddresses(
 ) (*v1.ResolveAddressesResponse, error) {
 	inText, addresses := getTextLinks(r.GetText())
 	requested := append(slices.Clone(r.GetAddresses()), addresses...)
-	found, err := resolve.Execute(ctx, vault, r.GetFrom(), requested)
+	found, err := resolve.ListResolved(ctx, vault, r.GetFrom(), requested)
 	if err != nil {
 		return nil, err
 	}
 
-	// Results are in request order, and an address requested twice yields one
-	// result.
 	out := &v1.ResolveAddressesResponse{Links: inText}
-	observed := make(map[string]bool, len(found))
-	for _, content := range requested {
-		one, reached := found[content]
-		if !reached || observed[content] {
-			continue
-		}
-		observed[content] = true
-		resolvedVault, crossed := one.ResolveVault(vault)
+	for _, one := range found {
+		resolvedVault, crossed := one.Link.ResolveVault(vault)
 		out.ResolvedAddresses = append(out.ResolvedAddresses, &v1.ResolvedAddress{
-			Address:     content,
-			Path:        one.To,
+			Address:     one.Address,
+			Path:        one.Link.To,
 			VaultId:     string(resolvedVault),
 			IsCrossed:   crossed,
-			IsAmbiguous: one.IsAmbiguous,
+			IsAmbiguous: one.Link.IsAmbiguous,
 		})
 	}
 	return out, nil
@@ -80,5 +72,5 @@ func getWikilinkText(inside string) string {
 
 // LinkResolver finds where addresses written in one note of a vault land.
 type LinkResolver interface {
-	Execute(ctx context.Context, vaultID domain.VaultID, from string, targets []string) (map[string]domain.ResolvedLink, error)
+	ListResolved(ctx context.Context, vaultID domain.VaultID, from string, targets []string) ([]domain.ResolvedAddress, error)
 }
