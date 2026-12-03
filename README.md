@@ -4,7 +4,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-header-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-header-light.svg">
-  <img alt="numen — The Second Brain" src="docs/assets/readme-header-light.svg" width="232">
+  <img alt="numen — Thinking Workspace" src="docs/assets/readme-header-light.svg" width="232">
 </picture>
 </p>
 

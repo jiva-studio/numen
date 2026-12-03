@@ -23,7 +23,7 @@ export const PRODUCTS: readonly Product[] = [
   {
     id: 'numen',
     name: 'Numen',
-    sub: 'The Second Brain',
+    sub: 'Thinking Workspace',
     href: '/',
     icon: '/favicon.svg',
     key: 'product_numen',
@@ -63,7 +63,7 @@ export const ANNOUNCED_PRODUCTS: readonly AnnouncedProduct[] = [
     glyph:
       '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5Z"/>',
     key: 'product_books',
-    text: 'Read books and keep them in your second brain.',
+    text: 'Read books and link them straight into your notes.',
   },
 ]
 
