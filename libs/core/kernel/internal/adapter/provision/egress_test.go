@@ -34,7 +34,16 @@ func TestTheClientDoesNotConnectToALoopbackServer(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := newClient().Get(server.URL)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer, err := newClient().Do(request)
+	if err == nil {
+		if closeErr := answer.Body.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	}
 
 	if !errors.Is(err, ErrPrivateAddress) {
 		t.Fatalf("error = %v, want %v", err, ErrPrivateAddress)
@@ -54,7 +63,9 @@ func TestADownloadAboveTheLimitIsRefused(t *testing.T) {
 				if _, err := w.Write(chunk); err != nil {
 					t.Error(err)
 				}
-				w.(http.Flusher).Flush()
+				if err := http.NewResponseController(w).Flush(); err != nil {
+					t.Error(err)
+				}
 			}
 		},
 	} {

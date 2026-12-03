@@ -63,10 +63,11 @@ type limitReader struct {
 func (r *limitReader) Read(p []byte) (int, error) {
 	if r.left <= 0 {
 		var one [1]byte
-		if n, _ := r.body.Read(one[:]); n > 0 {
+		n, err := r.body.Read(one[:])
+		if n > 0 {
 			return 0, fmt.Errorf("%w of %d bytes", ErrTooLarge, r.limit)
 		}
-		return 0, io.EOF
+		return 0, err
 	}
 	if int64(len(p)) > r.left {
 		p = p[:r.left]
