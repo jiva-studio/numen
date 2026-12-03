@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"connectrpc.com/connect"
 
@@ -38,8 +39,7 @@ type description struct {
 type Source struct {
 	service bridge.Service[numenv1connect.SearchSourceServiceClient]
 	kept    *Descriptions
-	mu      sync.Mutex
-	current description
+	current atomic.Pointer[description]
 
 	announceMu sync.Mutex
 	changeMu   sync.Mutex
@@ -98,7 +98,8 @@ func open(
 		kept:    kept,
 	}
 	if read, isKept := kept.get(pluginID); isKept {
-		b.current, b.announced = read, read.source
+		b.current.Store(&read)
+		b.announced = read.source
 		return b, nil, nil
 	}
 
@@ -115,7 +116,8 @@ func open(
 		return b, errors.Join(readFailure(pluginID, err), call.Close()), nil
 	}
 	kept.put(pluginID, read)
-	b.current, b.announced = read, read.source
+	b.current.Store(&read)
+	b.announced = read.source
 	return b, call.Close(), nil
 }
 
@@ -157,16 +159,19 @@ func readFailure(pluginID string, err error) error {
 // Describe returns the description of the search source as last read: on open, or kept from a read under the
 // same configuration, and after each change of the configuration of the plugin, which is when it changes.
 func (b *Source) Describe() searchsource.Description {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.current.source
+	return b.getCurrent().source
+}
+
+func (b *Source) getCurrent() description {
+	if read := b.current.Load(); read != nil {
+		return *read
+	}
+	return description{}
 }
 
 // GetFloorHint returns the starting floor the plugin reported on the last read, and zero where it reported none.
 func (b *Source) GetFloorHint(_ context.Context) float64 {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.current.floorHint
+	return b.getCurrent().floorHint
 }
 
 // IndexTexts hands the texts to the plugin and decodes the vectors it answers.
@@ -339,9 +344,7 @@ func (b *Source) readDescriptionChange() []func() {
 		return nil
 	}
 	b.kept.put(b.service.PluginID, read)
-	b.mu.Lock()
-	b.current = read
-	b.mu.Unlock()
+	b.current.Store(&read)
 	b.reportReadError(nil)
 	if read.source == b.announced {
 		return nil
