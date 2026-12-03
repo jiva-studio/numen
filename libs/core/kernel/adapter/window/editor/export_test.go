@@ -83,7 +83,7 @@ func (s *Services) UseNotes() {
 		notewindow.NewProse(s.state, use.Read, use.Write, use.Create, use.Rename, &s.state.writeReport),
 		notewindow.NewOutline(s.state, use.OpeningNote, use.RelatedNotes, use.Headings),
 		notewindow.NewLinks(s.state, use.ResolveLinks, nil, nil, writes.ReportIndex),
-		notewindow.NewConnections(s.state, nil, nil, nil, nil, nil, nil),
+		notewindow.NewConnections(s.state, nil, nil, nil, nil, nil),
 	)
 }
 

@@ -55,8 +55,6 @@ func newConnectionEditor(d ConnectionDeps) connectionEditor {
 	}
 }
 
-// run writes under the admission of the vault and reports whether the index did not follow: that write is done,
-// so it is not an error.
 func (e connectionEditor) run(ctx context.Context, v domain.Vault, write func(ctx context.Context) error) (bool, error) {
 	_, err := writeUnder(ctx, v, e.admission, func() (struct{}, error) { return struct{}{}, write(ctx) })
 	if isIndexOutdated(err) {

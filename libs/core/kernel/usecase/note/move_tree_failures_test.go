@@ -420,7 +420,7 @@ func TestAMoveOverAnotherIndexFilesThroughIt(t *testing.T) {
 
 // A title that could not be indexed on a rename is reported as an index that did not follow once the file is
 // where it was sent.
-func TestATitleThatCouldNotBeSavedOnARenameLeavesTheIndexOutdated(t *testing.T) {
+func TestMoveFileReportsAnIndexThatDidNotFollowTheRename(t *testing.T) {
 	isolateHome(t)
 	f := openFiling(t, map[string]string{
 		"physics/Entropy.md": "---\ntitle: Entropy\n---\nA measure of disorder.\n",

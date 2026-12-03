@@ -128,7 +128,7 @@ func TestCreatingInAVaultThatWillNotOpenForWritingMakesNothing(t *testing.T) {
 }
 
 // Once the note is on disk everything after it answers with where it is.
-func TestANoteMadeBeforeTheIndexFailsIsStillReported(t *testing.T) {
+func TestCreateReportsAnIndexThatDidNotFollowAndTheNoteMade(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, nil)
 	create := note.NewCreate(

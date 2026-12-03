@@ -170,8 +170,8 @@ func mountNote(w *windowRoutes, notes *noteUseCases, db *vaultIndex, kinds windo
 	)
 	links := notewindow.NewLinks(&w.session.Runtime, query.NewResolveLinks(db.NoteQueries()), &notes.Connect.CreateInRelation, &queries.Refer.Backlinks, writes.ReportIndex)
 	connections := notewindow.NewConnections(
-		&w.session.Runtime, &queries.Browse.Connection, &notes.Connect.SaveConnection, &notes.Connect.DeleteConnectionSide, &notes.Connect.DeleteConnection, &notes.Connect.Join, writes.ReportIndex,
-	)
+		&w.session.Runtime, &queries.Browse.Connection, &notes.Connect.SaveConnection, &notes.Connect.DeleteConnectionSide, &notes.Connect.DeleteConnection, &notes.Connect.Join,
+	).ReportIndexTo(writes.ReportIndex)
 	handler := notewindow.NewHandler(w.session.Notices, prose, outlining, links, connections)
 	w.Installation.Mount(editor.NewRoute(notewindow.NewRoute(handler, w.page.Gate.CountQuestions())))
 }

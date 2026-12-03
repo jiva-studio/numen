@@ -108,7 +108,7 @@ func TestWriteFileAcceptsTheStatOfAReadTextFile(t *testing.T) {
 	}
 }
 
-func TestAFileWrittenAndNotIndexedIsWrittenAndSaysSo(t *testing.T) {
+func TestWriteFileReportsAnIndexThatDidNotFollow(t *testing.T) {
 	v := vaulttest.NewVault(t, map[string]string{"lists/todo.txt": "Milk\n"})
 	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
 	broken := errors.New("the index is closed")

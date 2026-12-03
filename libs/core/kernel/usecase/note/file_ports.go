@@ -29,7 +29,6 @@ type FileMovers interface {
 	LockMove(ctx context.Context, v domain.Vault) (release func(), err error)
 }
 
-// isIndexOutdated reports whether err says the write reached the vault and the index did not follow.
 func isIndexOutdated(err error) bool {
 	return errors.Is(err, edit.ErrIndexOutdated)
 }

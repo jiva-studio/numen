@@ -115,10 +115,16 @@ type Connections struct {
 func NewConnections(
 	window Vault,
 	get *query.GetConnection, save *note.SaveConnection, deleteConnectionSide *note.DeleteConnectionSide,
-	remove *note.DeleteConnection, join *note.Join, reportIndex func(isOutdated bool, err error),
+	remove *note.DeleteConnection, join *note.Join,
 ) *Connections {
 	return &Connections{
 		vault: window, getConnection: get, saveConnection: save, deleteConnectionSide: deleteConnectionSide,
-		deleteConnection: remove, join: join, reportIndex: reportIndex,
+		deleteConnection: remove, join: join, reportIndex: func(bool, error) {},
 	}
+}
+
+// ReportIndexTo returns the connections that tell report whether the index followed each write.
+func (h *Connections) ReportIndexTo(report func(isOutdated bool, err error)) *Connections {
+	h.reportIndex = report
+	return h
 }

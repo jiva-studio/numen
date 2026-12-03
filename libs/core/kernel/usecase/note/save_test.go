@@ -721,7 +721,7 @@ func TestSaveRejectsInvalidFileName(t *testing.T) {
 	}
 }
 
-func TestASaveTheIndexDidNotFollowIsSavedAndSaysSo(t *testing.T) {
+func TestSaveReportsAnIndexThatDidNotFollow(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
 	writing := note.NewWrite(

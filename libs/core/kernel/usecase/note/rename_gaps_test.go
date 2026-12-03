@@ -98,7 +98,7 @@ func TestARenameIsBuiltOverTheMoveItWasGiven(t *testing.T) {
 	}
 }
 
-func TestARenameTheIndexDidNotFollowIsDoneAndSaysSo(t *testing.T) {
+func TestRenameReportsAnIndexThatDidNotFollow(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Old.md": "# Old\n"})
 	deps := c.moveDeps()

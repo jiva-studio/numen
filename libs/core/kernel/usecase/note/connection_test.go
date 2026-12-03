@@ -542,7 +542,7 @@ func TestRelatedNotesCarryTheMarkerOfEachRecord(t *testing.T) {
 	}
 }
 
-func TestAConnectionTheIndexDidNotFollowIsSavedAndSaysSo(t *testing.T) {
+func TestSaveConnectionReportsAnIndexThatDidNotFollow(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Heat.md": heatNote, "Entropy.md": entropyNote})
 	deps := c.connectionDeps(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()})
