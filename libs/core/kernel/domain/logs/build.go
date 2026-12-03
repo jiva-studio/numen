@@ -23,16 +23,16 @@ type Build struct {
 // CreateStartEntry returns the info entry that names the build at the start of the application.
 func CreateStartEntry(build Build) Entry {
 	properties := map[string]string{
-		"version":     strconv.Quote(build.Version),
-		"commit":      strconv.Quote(build.Commit),
-		"modified":    strconv.FormatBool(build.IsModified),
-		"os":          strconv.Quote(build.OS),
-		"arch":        strconv.Quote(build.Arch),
-		"go":          strconv.Quote(build.Go),
-		"debug_build": strconv.FormatBool(build.IsDebug),
+		"version":    strconv.Quote(build.Version),
+		"commit":     strconv.Quote(build.Commit),
+		"modified":   strconv.FormatBool(build.IsModified),
+		"os":         strconv.Quote(build.OS),
+		"arch":       strconv.Quote(build.Arch),
+		"go":         strconv.Quote(build.Go),
+		"debugBuild": strconv.FormatBool(build.IsDebug),
 	}
 	if !build.CommittedAt.IsZero() {
-		properties["commit_time"] = strconv.Quote(build.CommittedAt.UTC().Format(time.RFC3339))
+		properties["commitTime"] = strconv.Quote(build.CommittedAt.UTC().Format(time.RFC3339))
 	}
 	return Entry{Level: LevelInfo, Source: SourceCore, Message: startMessage, Properties: properties}
 }

@@ -26,8 +26,8 @@ func TestStartWritesOneRecordNamingTheBuild(t *testing.T) {
 		t.Errorf("entry = %+v", got)
 	}
 	want := map[string]string{
-		"version": `"2026.12.3 (build 412, commit 3f2c1ab)"`, "commit": `"3f2c1ab9d0e4"`, "commit_time": `"2026-12-03T10:00:00Z"`,
-		"modified": "false", "os": `"darwin"`, "arch": `"arm64"`, "go": `"go1.26.11"`, "debug_build": "false",
+		"version": `"2026.12.3 (build 412, commit 3f2c1ab)"`, "commit": `"3f2c1ab9d0e4"`, "commitTime": `"2026-12-03T10:00:00Z"`,
+		"modified": "false", "os": `"darwin"`, "arch": `"arm64"`, "go": `"go1.26.11"`, "debugBuild": "false",
 	}
 	for key, value := range want {
 		if got.Properties[key] != value {

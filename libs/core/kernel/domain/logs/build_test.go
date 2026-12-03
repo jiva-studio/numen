@@ -16,8 +16,8 @@ func TestStartEntryNamesTheBuild(t *testing.T) {
 		t.Errorf("entry = %+v", entry)
 	}
 	want := map[string]string{
-		"version": `"1.0.0"`, "commit": `"3f2c1ab9d0e4"`, "commit_time": `"2026-12-03T10:00:00Z"`, "modified": "true",
-		"os": `"windows"`, "arch": `"amd64"`, "go": `"go1.26.11"`, "debug_build": "true",
+		"version": `"1.0.0"`, "commit": `"3f2c1ab9d0e4"`, "commitTime": `"2026-12-03T10:00:00Z"`, "modified": "true",
+		"os": `"windows"`, "arch": `"amd64"`, "go": `"go1.26.11"`, "debugBuild": "true",
 	}
 	if len(entry.Properties) != len(want) {
 		t.Errorf("properties = %v", entry.Properties)
@@ -31,7 +31,7 @@ func TestStartEntryNamesTheBuild(t *testing.T) {
 
 func TestStartEntryWithoutCommitTimeOmitsIt(t *testing.T) {
 	entry := logs.CreateStartEntry(logs.Build{Version: "1.0.0", Commit: "unknown"})
-	if _, ok := entry.Properties["commit_time"]; ok {
+	if _, ok := entry.Properties["commitTime"]; ok {
 		t.Errorf("properties = %v", entry.Properties)
 	}
 }
