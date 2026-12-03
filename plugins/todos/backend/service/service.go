@@ -123,12 +123,12 @@ func setTaskDone(done *complete.SetTaskDone) func(context.Context, api.SetTaskDo
 	}
 }
 
-func mountAgentSurface(s *server.Server, vaults *Vaults, today ports.Clock) error {
-	functions, err := queryfns.New(vaults, today)
+func mountAgentSurface(s *server.Server, vaults *Vaults, getToday getday.GetToday) error {
+	functions, err := queryfns.New(vaults, getToday)
 	if err != nil {
 		return err
 	}
-	registry, err := tasktools.New(vaults, today).BuildRegistry()
+	registry, err := tasktools.New(vaults, getToday).BuildRegistry()
 	if err != nil {
 		return err
 	}
@@ -180,19 +180,20 @@ func Mount(s *server.Server) error {
 		return err
 	}
 	log := logadapter.Slog{}
-	tasks := todos.NewIndex(vault, vault, vault, index.Persistence{
+	tasks := index.NewPersistent(vault, vault, vault, todos.ParseNote, index.Persistence{
 		Snapshots: snapshot.New(""), Feed: vault, After: clock.System{}.StartTimer, Cursors: snapshot.NewCursorStore, Log: log,
 	})
 	lock := ports.NewWriteLock()
 	done := complete.New(vault, vault, tasks, lock)
 	editor := edit.New(vault, vault, tasks, lock)
-	listed := complete.NewSetListedTaskDone(editor, done, getday.New(clock.System{}))
+	getToday := getday.New(clock.System{})
+	listed := complete.NewSetListedTaskDone(editor, done, getToday)
 	vaults := NewVaults(vault.GetVaultID, tasks, tasktools.Scope{Tasks: tasks, Editor: editor, Completer: listed})
 	ctx := getClosedContext(s)
 	if err := mount(ctx, s, tasks, done, log); err != nil {
 		return err
 	}
-	if err := mountAgentSurface(s, vaults, clock.System{}); err != nil {
+	if err := mountAgentSurface(s, vaults, getToday); err != nil {
 		return err
 	}
 	s.AddCloser(func() error {
