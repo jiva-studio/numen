@@ -138,6 +138,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	if err != nil {
 		return err
 	}
+	cfg.RecordStart(services.Resources, version.GetBuild())
 	applyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.LookupEnv)
 
 	frame := &windowFrame{}
