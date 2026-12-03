@@ -129,8 +129,6 @@ type Keep struct {
 	deletions uint64
 	signedIn  chan struct{}
 	running   *sharedSignIn
-
-	runBeforeDecision func()
 }
 
 // sharedSignIn is a sign-in that the callers of the same moment share. done closes when session and err are set.
@@ -142,10 +140,7 @@ type sharedSignIn struct {
 
 // NewKeep returns the use case over the dependencies.
 func NewKeep(deps Deps) *Keep {
-	return &Keep{
-		deps: deps, reportMu: sync.Mutex{}, raised: "", isClean: false, failures: 0, mu: sync.Mutex{}, token: "", isDeleted: false,
-		deletions: 0, signedIn: make(chan struct{}), running: nil, runBeforeDecision: func() {},
-	}
+	return &Keep{deps: deps, reportMu: sync.Mutex{}, raised: "", isClean: false, failures: 0, mu: sync.Mutex{}, token: "", isDeleted: false, deletions: 0, signedIn: make(chan struct{}), running: nil}
 }
 
 // Execute runs until ctx ends and returns its error.
@@ -182,7 +177,6 @@ func (u *Keep) backOff(wait time.Duration) time.Duration {
 // Refresh signs in again after a call refused the session token failed, and returns why it could not. It returns at once
 // when the session changed since. Callers of the same moment share one sign-in, which a caller that ends does not end.
 func (u *Keep) Refresh(ctx context.Context, failed string) error {
-	u.runBeforeDecision()
 	u.mu.Lock()
 	if u.token != "" && u.token != failed {
 		u.mu.Unlock()
