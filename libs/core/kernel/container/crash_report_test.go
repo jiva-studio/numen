@@ -103,3 +103,9 @@ func TestLongCrashTextIsTruncated(t *testing.T) {
 		t.Errorf("message length = %d", got)
 	}
 }
+
+func reportCrash(indexPath string, record *logsusecase.Record, handleError func(error)) {
+	if err := logsusecase.NewReportCrash(logfiles.NewCrashFileBesideIndex(indexPath), record).Execute(); err != nil {
+		handleError(err)
+	}
+}

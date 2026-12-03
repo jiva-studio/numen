@@ -23,7 +23,9 @@ import (
 
 // RecordCrashes makes an unrecovered panic or a fatal error of this process leave its report, with the stacks
 // of all goroutines, in the crash file of the logs folder beside indexPath, which the next window reports in the log.
-func RecordCrashes(indexPath string) error { return logfiles.NewCrashFileBesideIndex(indexPath).SetAsCrashOutput() }
+func RecordCrashes(indexPath string) error {
+	return logfiles.NewCrashFileBesideIndex(indexPath).SetAsCrashOutput()
+}
 
 // OpenEditor opens the registry and the cache, builds the editor window over them, opens the vault named, or
 // the one shown last when none is named, and connects the plugins to the vault and the window. frame is the application
