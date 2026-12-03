@@ -30,9 +30,7 @@ func LoadWorkspace(t *testing.T, modules ...string) WorkspacePackages {
 	return loadWorkspace(t, nil, true, modules)
 }
 
-// LoadWorkspaceFor loads and type-checks the production packages of the modules, built for platform. A rule that
-// loads the modules once per platform reads no test, and type-checking the tests again for each platform made
-// the check outgrow its time limit.
+// LoadWorkspaceFor loads and type-checks the production packages of the modules, built for platform. No test is read.
 func LoadWorkspaceFor(t *testing.T, platform Platform, modules ...string) WorkspacePackages {
 	t.Helper()
 	return loadWorkspace(t, platform.GetEnv(), false, modules)
