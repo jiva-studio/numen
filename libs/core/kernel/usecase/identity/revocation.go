@@ -23,12 +23,12 @@ func (r revocation) makeChain(state identitylib.State, device []byte) (identityl
 	if err != nil {
 		return identitylib.Chain{}, err
 	}
-	chain, _, err := state.Chain.RevokeDevice(state.Record.Device, keys, device, r.random, r.clock.Now())
+	chain, _, err := state.Chain.RevokeDevice(state.Record.Device, keys, device, nil, r.random, r.clock.Now())
 	return chain, err
 }
 
 func (r revocation) revokeWith(state identitylib.State, keys identitylib.AccountKeys, device []byte) (identitylib.Chain, bool) {
-	chain, _, err := state.Chain.RevokeDevice(state.Record.Device, keys, device, r.random, r.clock.Now())
+	chain, _, err := state.Chain.RevokeDevice(state.Record.Device, keys, device, nil, r.random, r.clock.Now())
 	return chain, err == nil
 }
 

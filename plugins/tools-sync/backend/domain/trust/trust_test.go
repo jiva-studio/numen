@@ -42,7 +42,7 @@ func TestNewAuthors_TrustsOnlyTheDevicesThatRemainAfterARevoke(t *testing.T) {
 		t.Fatal(err)
 	}
 	own := chain
-	revoked, _, err := chain.RevokeDevice(laptop, keys, phone.Public().Sign, rand.Reader, time.Unix(1_700_000_300, 0))
+	revoked, _, err := chain.RevokeDevice(laptop, keys, phone.Public().Sign, nil, rand.Reader, time.Unix(1_700_000_300, 0))
 	if err != nil {
 		t.Fatal(err)
 	}

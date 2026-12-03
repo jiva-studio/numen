@@ -28,6 +28,8 @@ type Revoke struct {
 	WrappedForRecovery WrappedAccountKeys
 	PreviousKeys       []byte
 	Wrapped            []DeviceWrap
+	// Boundaries is set on the revoke of a device only: the head of each log that holds an entry of Device when the revoke was signed.
+	Boundaries []LogPosition
 }
 
 // DeviceWrap holds the keys of an epoch wrapped for one device.
@@ -37,8 +39,9 @@ type DeviceWrap struct {
 }
 
 // RevokeDevice returns a chain that revokes the device and the keys of the next epoch; the receiver is not changed.
-// The current keys are sealed under the new key encryption key, so the chain keeps the history of the keys.
-func (c Chain) RevokeDevice(by Signer, current AccountKeys, device ed25519.PublicKey, random io.Reader, at time.Time) (Chain, AccountKeys, error) {
+// The current keys are sealed under the new key encryption key, so the chain keeps the history of the keys. The revoke records a
+// sorted copy of the boundaries.
+func (c Chain) RevokeDevice(by Signer, current AccountKeys, device ed25519.PublicKey, boundaries []LogPosition, random io.Reader, at time.Time) (Chain, AccountKeys, error) {
 	if len(c.entries) == 0 {
 		return Chain{}, AccountKeys{}, fmt.Errorf("%w: the chain has no genesis", ErrMalformed)
 	}
@@ -53,6 +56,7 @@ func (c Chain) RevokeDevice(by Signer, current AccountKeys, device ed25519.Publi
 		return Chain{}, AccountKeys{}, err
 	}
 	revoke.Device = slices.Clone(device)
+	revoke.Boundaries = sortPositions(boundaries)
 	return c.appendKeys(by, KindRevokeDevice, revoke, current, fresh, at)
 }
 

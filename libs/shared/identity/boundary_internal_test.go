@@ -1,8 +1,11 @@
 package identity
 
 import (
+	"crypto/rand"
 	"errors"
+	"slices"
 	"testing"
+	"time"
 )
 
 func TestVerify_RefusesSignedBoundariesThatAreNotStrictlyAscendingByLog(t *testing.T) {
@@ -32,5 +35,36 @@ func TestVerify_AcceptsSignedBoundariesInAscendingOrder(t *testing.T) {
 	chain := f.resign(func(e *Entry) { e.Revoke.Boundaries = boundaries })
 	if err := chain.Verify(); err != nil {
 		t.Errorf("Verify() = %v", err)
+	}
+}
+
+func TestVerify_RefusesARotationThatCarriesBoundaries(t *testing.T) {
+	t.Parallel()
+	recovery, err := newRecoveryKey([32]byte{1}, [32]byte{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err := NewAccountKeys(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain, err := NewChain(recovery, keys, time.Unix(1_700_000_000, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotated, _, err := chain.RotateKeys(recovery, keys, rand.Reader, time.Unix(1_700_000_100, 0))
+	if err != nil {
+		t.Fatalf("RotateKeys() = %v", err)
+	}
+	entries := slices.Clone(rotated.entries)
+	last := entries[len(entries)-1]
+	rotation := *last.Revoke
+	rotation.Boundaries = []LogPosition{{Log: []byte{0x01}, Version: 5, Hash: [32]byte{0xa7}}}
+	last.Revoke = &rotation
+	sign(&last, recovery)
+	entries[len(entries)-1] = last
+
+	if err := (Chain{entries: entries}).Verify(); !errors.Is(err, ErrMalformed) {
+		t.Errorf("Verify() = %v, want ErrMalformed", err)
 	}
 }
