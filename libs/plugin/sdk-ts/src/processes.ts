@@ -6,8 +6,11 @@ import type { Disposable } from './types'
 // holds a lease. `health` is the severity of the worst health item of the plugin, `ok` where it has
 // none, and `healthText` the text of that item. `startedBy` is the holder whose lease started the
 // plugin, and `holders` the holders of the leases open now, oldest first.
+// `details` are the lines of text the plugin reports about its process: a label and a value, both
+// finished text.
 export interface PluginProcess {
-  readonly modelProviders: readonly { readonly stage: string; readonly provider: string }[]
+  readonly details: readonly { readonly label: string; readonly value: string }[]
+
   readonly pluginId: string
   readonly pluginName: string
   readonly startTime: number

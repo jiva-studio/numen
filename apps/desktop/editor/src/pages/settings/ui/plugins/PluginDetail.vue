@@ -16,7 +16,7 @@ import type {
   MarkedSetting,
 } from '../../types'
 import PluginConnectionSections from './PluginConnectionSections.vue'
-import PluginModelProviders from './PluginModelProviders.vue'
+import PluginProcessDetails from './PluginProcessDetails.vue'
 import PluginSettings from './PluginSettings.vue'
 import PluginSlots from './PluginSlots.vue'
 import SettingsViews from './SettingsViews.vue'
@@ -54,11 +54,6 @@ const {
   deleteData,
 } = usePluginDetail(detailDeps)
 const { isEnabled, isPending, setEnabled, retry } = usePluginSwitch(detailDeps)
-const providerOptions = computed(
-  () =>
-    props.settings.app.value.find((setting) => setting.key === 'performance.provider')?.options ??
-    [],
-)
 const slotsKey = computed(() => props.plugin.settings.find((one) => one.type === 'slots')?.key)
 const slotsLayout = computed<JsonValue | undefined>((held) =>
   keepEqual(held, slotsKey.value === undefined ? undefined : fields.getValue(slotsKey.value)),
@@ -116,11 +111,10 @@ function onRunAction(key: string): void {
     @run-action="onRunAction"
   >
     <template #settings>
-      <PluginModelProviders
+      <PluginProcessDetails
         v-if="props.plugin.compute"
         :plugin-id="props.plugin.id"
         :processes="props.manager.processes"
-        :options="providerOptions"
       />
       <PluginSettings
         v-if="hasSettings"

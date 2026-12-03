@@ -22,7 +22,7 @@ const PLUGINS: readonly PluginProcess[] = [
   {
     pluginId: 'org.example.atlas',
     pluginName: 'Atlas',
-    modelProviders: [],
+    details: [],
     startTime: NOW - 42 * MINUTE,
     lastUseTime: NOW - 2_000,
     leaseCount: 2,
@@ -37,7 +37,7 @@ const PLUGINS: readonly PluginProcess[] = [
   {
     pluginId: 'org.example.gazette',
     pluginName: 'Gazette',
-    modelProviders: [],
+    details: [],
     startTime: NOW - 5 * MINUTE,
     lastUseTime: NOW - 57_000,
     leaseCount: 0,
@@ -50,7 +50,7 @@ const PLUGINS: readonly PluginProcess[] = [
   {
     pluginId: 'org.example.ledger',
     pluginName: 'Ledger',
-    modelProviders: [],
+    details: [],
     startTime: NOW - 3 * 60 * MINUTE,
     lastUseTime: NOW - 3 * MINUTE - 10_000,
     leaseCount: 0,
@@ -63,7 +63,7 @@ const PLUGINS: readonly PluginProcess[] = [
   {
     pluginId: 'org.example.maps',
     pluginName: 'Maps',
-    modelProviders: [],
+    details: [],
     startTime: NOW - 20 * MINUTE,
     lastUseTime: NOW - 4_000,
     leaseCount: 1,
@@ -76,7 +76,7 @@ const PLUGINS: readonly PluginProcess[] = [
   {
     pluginId: 'org.example.words',
     pluginName: 'Words',
-    modelProviders: [],
+    details: [],
     startTime: NOW - 3 * 60 * MINUTE,
     lastUseTime: NOW - 3 * 60 * MINUTE,
     leaseCount: 1,

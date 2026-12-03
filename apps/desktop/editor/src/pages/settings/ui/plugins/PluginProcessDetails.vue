@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import type { PluginSettingOption } from '@/entities/settings'
 import type { ProcessHost } from '@numen/plugin-loader'
-import { useModelProviders } from '../../model/useModelProviders'
+import { useProcessDetails } from '../../model/useProcessDetails'
 import { WORDS as words } from '../../words'
 import SettingRow from '../setting-row/SettingRow.vue'
 
@@ -9,28 +8,24 @@ import SettingRow from '../setting-row/SettingRow.vue'
 const props = defineProps<{
   pluginId: string
   processes: ProcessHost
-  options: readonly Pick<PluginSettingOption, 'value' | 'title'>[]
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { status, providers } = useModelProviders(
+const { status, details } = useProcessDetails(
   () => props.pluginId,
   () => props.processes,
-  () => props.options,
 )
 </script>
 
 <template>
   <SettingRow
-    v-if="providers.length || status"
-    at="model-providers"
-    :name="words.executionProvider"
+    v-if="details.length || status"
+    at="process-details"
+    :name="words.processDetails"
     detail=""
   >
-    <ul v-if="providers.length">
-      <li v-for="entry in providers" :key="entry.key">
-        {{ entry.stage }} · {{ entry.provider }}
-      </li>
+    <ul v-if="details.length">
+      <li v-for="entry in details" :key="entry.key">{{ entry.label }} · {{ entry.value }}</li>
     </ul>
     <span v-else>{{ status }}</span>
   </SettingRow>

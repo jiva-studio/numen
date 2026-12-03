@@ -71,40 +71,40 @@ func TestAnUnknownTokenReleasesNothing(t *testing.T) {
 	}
 }
 
-type modelProviderReportFunc func(id, token string, revision uint64, rows []plugin.ModelProvider) bool
+type detailReportFunc func(id, token string, revision uint64, rows []plugin.ProcessDetail) bool
 
-func (f modelProviderReportFunc) SetModelProviders(id, token string, revision uint64, rows []plugin.ModelProvider) bool {
+func (f detailReportFunc) SetDetails(id, token string, revision uint64, rows []plugin.ProcessDetail) bool {
 	return f(id, token, revision, rows)
 }
 
-func TestInvalidProviderReportsPreserveTheRunningStages(t *testing.T) {
+func TestInvalidDetailReportsPreserveTheRunningDetails(t *testing.T) {
 	callers := newCallers().asCallers()
-	var stages []plugin.ModelProvider
-	callers.Processes = ProcessUseCases{Providers: modelProviderReportFunc(func(id, token string, _ uint64, rows []plugin.ModelProvider) bool {
+	var details []plugin.ProcessDetail
+	callers.Processes = ProcessUseCases{Details: detailReportFunc(func(id, token string, _ uint64, rows []plugin.ProcessDetail) bool {
 		if id != "md.numen.a" || token != "token-a" {
 			return false
 		}
-		stages = slices.Clone(rows)
+		details = slices.Clone(rows)
 		return true
 	})}
 	endpoint := processEndpoint{endpoint: &Endpoint{callers: callers}}
-	report := func(rows ...*v1.ModelProvider) error {
-		req := connect.NewRequest(&v1.ReportModelProvidersRequest{Providers: rows, Revision: 1})
+	report := func(rows ...*v1.ProcessDetail) error {
+		req := connect.NewRequest(&v1.ReportDetailsRequest{Details: rows, Revision: 1})
 		req.Header().Set("Authorization", "Bearer token-a")
-		_, err := endpoint.ReportModelProviders(t.Context(), req)
+		_, err := endpoint.ReportDetails(t.Context(), req)
 		return err
 	}
-	row := &v1.ModelProvider{Stage: "Layout", Provider: "cpu"}
+	row := &v1.ProcessDetail{Label: "Layout", Value: "CPU"}
 	if err := report(row); err != nil {
 		t.Fatal(err)
 	}
 	if err := report(row, row); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("duplicate model stage: %v", err)
+		t.Fatalf("duplicate detail: %v", err)
 	}
-	if want := []plugin.ModelProvider{{Stage: "Layout", Provider: "cpu"}}; !slices.Equal(stages, want) {
-		t.Fatalf("stages = %v", stages)
+	if want := []plugin.ProcessDetail{{Label: "Layout", Value: "CPU"}}; !slices.Equal(details, want) {
+		t.Fatalf("details = %v", details)
 	}
-	if err := report(); err != nil || len(stages) != 0 {
-		t.Fatalf("close: %v, stages %v", err, stages)
+	if err := report(); err != nil || len(details) != 0 {
+		t.Fatalf("close: %v, details %v", err, details)
 	}
 }

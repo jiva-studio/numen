@@ -87,3 +87,22 @@ func readNice(value string) int {
 	}
 	return nice
 }
+
+// GetProviderTitle returns the text that names a hardware provider in the details of a process: "CPU"
+// for "cpu", "Core ML" for "coreml". A provider it does not know is returned as it is.
+func GetProviderTitle(provider string) string {
+	switch provider {
+	case "cpu":
+		return "CPU"
+	case "coreml":
+		return "Core ML"
+	case "cuda":
+		return "CUDA"
+	case "directml":
+		return "DirectML"
+	case "rocm":
+		return "ROCm"
+	default:
+		return provider
+	}
+}

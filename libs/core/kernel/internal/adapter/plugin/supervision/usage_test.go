@@ -177,13 +177,13 @@ func TestListProcessesReturnsTheStarterAndTheHoldersOfEachPlugin(t *testing.T) {
 	}
 }
 
-func TestModelProvidersFollowTheRunningProcess(t *testing.T) {
+func TestDetailsFollowTheRunningProcess(t *testing.T) {
 	sups := NewSupervisors(func(error) {}, func(string) {})
 	startInProcess(t, sups, mapsID)
 	processes := NewRunningProcesses(sups)
 	watch := processes.WatchProcesses(t.Context())
-	current := []plugindomain.ModelProvider{{Stage: "Layout", Provider: "cuda"}}
-	if !processes.SetModelProviders(mapsID, mapsID, 2, current) {
+	current := []plugindomain.ProcessDetail{{Label: "Layout", Value: "CUDA"}}
+	if !processes.SetDetails(mapsID, mapsID, 2, current) {
 		t.Fatal("running process could not report models")
 	}
 	select {
@@ -191,21 +191,21 @@ func TestModelProvidersFollowTheRunningProcess(t *testing.T) {
 	default:
 		t.Fatal("watch missed the provider change")
 	}
-	if processes.SetModelProviders(mapsID, "earlier-token", 3, nil) {
+	if processes.SetDetails(mapsID, "earlier-token", 3, nil) {
 		t.Fatal("old process changed current provider")
 	}
-	if !processes.SetModelProviders(mapsID, mapsID, 1, nil) {
+	if !processes.SetDetails(mapsID, mapsID, 1, nil) {
 		t.Fatal("live process token rejected")
 	}
-	if got := processes.ListProcesses()[0].ModelProviders; !slices.Equal(got, current) {
+	if got := processes.ListProcesses()[0].Details; !slices.Equal(got, current) {
 		t.Fatalf("providers = %v", got)
 	}
 	sups.Drop(mapsID)
-	if processes.SetModelProviders(mapsID, mapsID, 2, current) {
+	if processes.SetDetails(mapsID, mapsID, 2, current) {
 		t.Fatal("stopped process updated model providers")
 	}
 	for _, p := range processes.ListProcesses() {
-		if len(p.ModelProviders) != 0 {
+		if len(p.Details) != 0 {
 			t.Fatal("stopped process kept model providers")
 		}
 	}
