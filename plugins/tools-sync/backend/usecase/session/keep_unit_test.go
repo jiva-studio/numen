@@ -816,7 +816,7 @@ func TestKeepRefreshSignsInNotAgainWhenTheSharedSignInEndsBeforeTheCallerJoins(t
 	go func() { first <- h.keep.Refresh(t.Context(), failed) }()
 	<-entered
 	firstErr := make(chan error, 1)
-	h.keep.beforeDecide = func() {
+	h.keep.runBeforeDecision = func() {
 		close(release)
 		firstErr <- <-first
 	}
