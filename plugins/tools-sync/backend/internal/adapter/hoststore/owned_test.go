@@ -17,15 +17,18 @@ import (
 
 func sealOwnedShare(t *testing.T, keys identity.AccountKeys, shareID []byte, position share.OwnerPosition) share.OwnedShare {
 	t.Helper()
-	raw, err := position.Encode()
+	key := [32]byte(bytes.Repeat([]byte{0x6b}, 32))
+	sealedKey, err := identity.SealToAccountBox(rand.Reader, keys.BoxPublicKey(), share.PluginID, share.GetOwnerStateContext(shareID), key[:])
 	if err != nil {
 		t.Fatal(err)
 	}
-	sealed, err := identity.SealToAccountBox(rand.Reader, keys.BoxPublicKey(), share.PluginID, share.GetOwnerStateContext(shareID), raw)
+	sealed, err := share.SealOwnerPosition(rand.Reader, key, shareID, position)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return share.OwnedShare{ShareRootID: hex.EncodeToString(shareID), Version: position.Version, HeadID: position.HeadID[:], Sealed: sealed}
+	return share.OwnedShare{
+		ShareRootID: hex.EncodeToString(shareID), Version: position.Version, HeadID: position.HeadID[:], Key: sealedKey, Sealed: sealed,
+	}
 }
 
 func TestWriteOwnedShares_KeepsASealedStateThatAnotherStateOpens(t *testing.T) {
@@ -52,11 +55,11 @@ func TestWriteOwnedShares_KeepsASealedStateThatAnotherStateOpens(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].Version != 4 || rows[0].ShareRootID != hex.EncodeToString(shareID) {
 		t.Fatalf("rows = %+v, error = %v, want the row of the share at version 4", rows, err)
 	}
-	plain, err := keys.OpenSealedBox(syncprotocol.SignInPluginID, share.GetOwnerStateContext(shareID), rows[0].Sealed)
-	if err != nil {
-		t.Fatal(err)
+	key, err := keys.OpenSealedBox(syncprotocol.SignInPluginID, share.GetOwnerStateContext(shareID), rows[0].Key)
+	if err != nil || len(key) != 32 {
+		t.Fatalf("key = %x, error = %v, want the 32-byte key of the state", key, err)
 	}
-	read, err := share.ParseOwnerPosition(plain)
+	read, err := share.OpenOwnerPosition([32]byte(key), shareID, rows[0].Sealed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,8 +67,8 @@ func TestWriteOwnedShares_KeepsASealedStateThatAnotherStateOpens(t *testing.T) {
 		len(read.Readers) != 1 || !bytes.Equal(read.Readers[0].Box, position.Readers[0].Box) {
 		t.Errorf("position = %+v, want %+v", read, position)
 	}
-	if _, err := keys.OpenSealedBox(syncprotocol.SignInPluginID, share.GetOwnerStateContext(bytes.Repeat([]byte{8}, 16)), rows[0].Sealed); err == nil {
-		t.Error("the state of a share opened under the context of another share")
+	if _, err := keys.OpenSealedBox(syncprotocol.SignInPluginID, share.GetOwnerStateContext(bytes.Repeat([]byte{8}, 16)), rows[0].Key); err == nil {
+		t.Error("the key of the state of a share opened under the context of another share")
 	}
 }
 

@@ -60,6 +60,13 @@ func addActiveShareFixture(
 	}
 }
 
+func readShares(t *testing.T, env *shareEnv) {
+	t.Helper()
+	if _, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func newLogReader(chain identity.Chain, label string, addedAt time.Time) domainshare.Reader {
 	box := chain.AccountBoxKey()
 	return domainshare.Reader{
@@ -295,6 +302,7 @@ func TestAddReader_SealRandomError(t *testing.T) {
 	shareID := bytes.Repeat([]byte{0x24}, 16)
 	addActiveShareFixture(t, env, shareID, "Food", [32]byte(bytes.Repeat([]byte{0x44}, 32)), nil, domainshare.PhaseRewrapped)
 	randErr := errors.New("random source failed")
+	readShares(t, env)
 	env.deps.Random = &limitRandom{remaining: 0, err: randErr}
 
 	_, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{
@@ -451,6 +459,7 @@ func TestRemoveReader_RotationErrors(t *testing.T) {
 		readers := []domainshare.Reader{newLogReader(reader1, "A", addedAt)}
 		addActiveShareFixture(t, env, shareID, "Food", shareKey, readers, domainshare.PhaseActive)
 		randErr := errors.New("fresh key rand failed")
+		readShares(t, env)
 		env.deps.Random = &limitRandom{remaining: 0, err: randErr}
 
 		err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", reader1.Root().Fingerprint().String())
@@ -464,6 +473,7 @@ func TestRemoveReader_RotationErrors(t *testing.T) {
 		readers := []domainshare.Reader{newLogReader(reader1, "A", addedAt)}
 		addActiveShareFixture(t, env, shareID, "Food", shareKey, readers, domainshare.PhaseActive)
 		randErr := errors.New("prev key nonce failed")
+		readShares(t, env)
 		env.deps.Random = &limitRandom{remaining: 32, err: randErr}
 
 		err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", reader1.Root().Fingerprint().String())
@@ -490,6 +500,7 @@ func TestRemoveReader_RotationErrors(t *testing.T) {
 		readers := []domainshare.Reader{newLogReader(reader1, "A", addedAt), newLogReader(reader2, "B", addedAt)}
 		addActiveShareFixture(t, env, shareID, "Food", shareKey, readers, domainshare.PhaseActive)
 		randErr := errors.New("seal to reader failed")
+		readShares(t, env)
 		env.deps.Random = &limitRandom{remaining: 32 + 24, err: randErr}
 
 		err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", reader1.Root().Fingerprint().String())

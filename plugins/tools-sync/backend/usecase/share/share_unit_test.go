@@ -36,6 +36,11 @@ func (s *stubChain) GetAccountChain(_ context.Context) ([]byte, error) {
 	return slices.Clone(s.chain), nil
 }
 
+// hostSealLimit is the most plaintext the host seals in one SealData call (hostendpoint maxSealPlain).
+const hostSealLimit = 32 << 10
+
+var errOverHostSealLimit = errors.New("the data to seal has at most 32 KiB")
+
 type stubCrypto struct {
 	sealErr error
 	openErr error
@@ -44,6 +49,9 @@ type stubCrypto struct {
 func (s *stubCrypto) SealData(_ context.Context, dataContext, plain []byte) ([]byte, error) {
 	if s.sealErr != nil {
 		return nil, s.sealErr
+	}
+	if len(plain) > hostSealLimit {
+		return nil, errOverHostSealLimit
 	}
 	return slices.Concat([]byte("S:"), dataContext, []byte("|"), plain), nil
 }

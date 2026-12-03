@@ -231,11 +231,11 @@ func (u *ReadShares) readCachedPosition(ctx context.Context, cache *ownedCache, 
 		if row.ShareRootID != key {
 			continue
 		}
-		plain, err := u.deps.Crypto.OpenData(ctx, domainshare.GetOwnerStateContext(id), row.Sealed)
-		if err != nil {
+		key, err := u.deps.Crypto.OpenData(ctx, domainshare.GetOwnerStateContext(id), row.Key)
+		if err != nil || len(key) != keySize {
 			return domainshare.OwnerPosition{}, false
 		}
-		position, err := domainshare.ParseOwnerPosition(plain)
+		position, err := domainshare.OpenOwnerPosition([keySize]byte(key), id, row.Sealed)
 		if err != nil || position.Version == 0 || position.Version != row.Version || !bytes.Equal(position.HeadID[:], row.HeadID) {
 			return domainshare.OwnerPosition{}, false
 		}
@@ -245,11 +245,15 @@ func (u *ReadShares) readCachedPosition(ctx context.Context, cache *ownedCache, 
 }
 
 func (u *ReadShares) writeCachedPosition(ctx context.Context, cache *ownedCache, id []byte, position domainshare.OwnerPosition) error {
-	raw, err := position.Encode()
-	if err != nil {
-		return err
+	var key [keySize]byte
+	if _, err := io.ReadFull(u.deps.Random, key[:]); err != nil {
+		return fmt.Errorf("read the key of the state of the share: %w", err)
 	}
-	sealed, err := u.deps.Crypto.SealData(ctx, domainshare.GetOwnerStateContext(id), raw)
+	sealedKey, err := u.deps.Crypto.SealData(ctx, domainshare.GetOwnerStateContext(id), key[:])
+	if err != nil {
+		return fmt.Errorf("seal the key of the state of the share: %w", err)
+	}
+	sealed, err := domainshare.SealOwnerPosition(u.deps.Random, key, id, position)
 	if err != nil {
 		return fmt.Errorf("seal the state of the share: %w", err)
 	}
@@ -260,7 +264,7 @@ func (u *ReadShares) writeCachedPosition(ctx context.Context, cache *ownedCache,
 			rows = append(rows, row)
 		}
 	}
-	rows = append(rows, domainshare.OwnedShare{ShareRootID: key, Version: position.Version, HeadID: position.HeadID[:], Sealed: sealed})
+	rows = append(rows, domainshare.OwnedShare{ShareRootID: key, Version: position.Version, HeadID: position.HeadID[:], Key: sealedKey, Sealed: sealed})
 	cache.rows = rows
 	cache.isChanged = true
 	return nil

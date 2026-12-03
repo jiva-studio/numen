@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
@@ -48,12 +49,32 @@ func GetOwnerStateContext(shareID []byte) []byte {
 }
 
 // OwnedShare is a row of owned-shares.json: the state of a share of the account as a device of the owner followed it
-// last, sealed to the account.
+// last. Sealed is the state under a random key and Key is that key sealed to the account: the host seals at most
+// 32 KiB, and the state of a share with many readers or epochs is larger.
 type OwnedShare struct {
 	ShareRootID string `json:"shareRootId"`
 	Version     uint64 `json:"version"`
 	HeadID      []byte `json:"headId"`
+	Key         []byte `json:"key"`
 	Sealed      []byte `json:"sealed"`
+}
+
+// SealOwnerPosition returns the JSON of the position sealed with the key under XChaCha20-Poly1305, bound to the share.
+func SealOwnerPosition(random io.Reader, key [32]byte, shareID []byte, position OwnerPosition) ([]byte, error) {
+	raw, err := position.Encode()
+	if err != nil {
+		return nil, err
+	}
+	return seal(random, key, GetOwnerStateContext(shareID), raw)
+}
+
+// OpenOwnerPosition opens a position that SealOwnerPosition sealed with the key for the share.
+func OpenOwnerPosition(key [32]byte, shareID, sealed []byte) (OwnerPosition, error) {
+	raw, err := open(key, GetOwnerStateContext(shareID), sealed)
+	if err != nil {
+		return OwnerPosition{}, err
+	}
+	return ParseOwnerPosition(raw)
 }
 
 // OwnerPosition is what the owner knows of a share log it has verified: its last entry, the folder, the key of every

@@ -359,3 +359,24 @@ func TestOwnerFollower_FollowsTheEntriesOfAnActiveDeviceAfterTheBoundary(t *test
 		t.Errorf("position = %+v, error = %v, want the update of the desktop followed to version 8", position, err)
 	}
 }
+
+func TestOpenOwnerPosition_OpensThePositionOnlyWithItsKeyForItsShare(t *testing.T) {
+	shareID, key := bytes.Repeat([]byte{0x31}, 16), newKey(5)
+	position := share.OwnerPosition{Version: 3, HeadID: [32]byte{9}, Folder: "Food", Keys: share.Keys{}.Add(0, newKey(1))}
+	sealed, err := share.SealOwnerPosition(rand.Reader, key, shareID, position)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	opened, err := share.OpenOwnerPosition(key, shareID, sealed)
+
+	if err != nil || opened.Version != 3 || opened.HeadID != position.HeadID || opened.Folder != "Food" || len(opened.Keys) != 1 {
+		t.Fatalf("position = %+v, error = %v, want %+v", opened, err, position)
+	}
+	if _, err := share.OpenOwnerPosition(newKey(6), shareID, sealed); !errors.Is(err, share.ErrCannotOpen) {
+		t.Errorf("open with another key: error = %v, want ErrCannotOpen", err)
+	}
+	if _, err := share.OpenOwnerPosition(key, bytes.Repeat([]byte{0x32}, 16), sealed); !errors.Is(err, share.ErrCannotOpen) {
+		t.Errorf("open for another share: error = %v, want ErrCannotOpen", err)
+	}
+}

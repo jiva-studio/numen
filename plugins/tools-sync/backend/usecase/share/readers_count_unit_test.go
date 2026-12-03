@@ -315,6 +315,44 @@ func TestRemoveReader_SealsTheNewKeyToEachActiveReaderAndToNoOther(t *testing.T)
 	}
 }
 
+func TestReadShares_CachesAShareOfTenThousandReadersAndManyEpochsPastTheHostSealLimit(t *testing.T) {
+	env := newShareEnv(t)
+	l := newOwnerLog(t, env)
+	for i := range 10_000 {
+		l.add(t, fmt.Sprintf("Reader %05d", i))
+	}
+	for i := range 200 {
+		l.remove(t, fmt.Sprintf("Reader %05d", i))
+	}
+	readShares(t, env)
+	calls := env.shares.getLogCalls
+
+	err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", l.readers["Reader 09999"].fingerprint)
+
+	if err != nil {
+		t.Fatalf("the removal of a reader of a share with 10 000 readers and 201 epochs: %v", err)
+	}
+	if env.shares.getLogCalls != calls {
+		t.Errorf("%d reads of the log with the head cached, want none", env.shares.getLogCalls-calls)
+	}
+	roots, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	if err != nil || len(roots) != 1 || len(roots[0].Readers) != 10_000 || roots[0].Epoch != 201 {
+		t.Fatalf("error = %v, want one share with 10 000 readers at epoch 201", err)
+	}
+	active := 0
+	for _, reader := range roots[0].Readers {
+		if reader.IsActive() {
+			active++
+		}
+	}
+	if active != 9_799 {
+		t.Errorf("%d active readers, want 9 799", active)
+	}
+	if env.shares.lastSince != uint64(len(l.getEntries()))-2 {
+		t.Errorf("read the log after version %d, want only from the cached head on", env.shares.lastSince)
+	}
+}
+
 func TestShareLogEntries_KeepOneSizeWhateverTheNumberOfReadersAndEpochs(t *testing.T) {
 	env := newShareEnv(t)
 	newOwnerLog(t, env)
