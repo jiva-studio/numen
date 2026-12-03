@@ -80,7 +80,7 @@ func (u *Endorse) Execute(ctx context.Context, revoked [][]byte) error {
 		return err
 	}
 	for _, one := range vaults {
-		err := u.endorseVault(ctx, one, own.DeviceSignKey, revoked)
+		err := u.signVault(ctx, one, own.DeviceSignKey, revoked)
 		if errors.Is(err, vaultlink.ErrNoVault) {
 			continue
 		}
@@ -143,7 +143,7 @@ func (u *Endorse) openBody(ctx context.Context, entry *vaultlink.CatalogEntry) (
 	return vaultlink.ParseCatalogBody(plain)
 }
 
-func (u *Endorse) endorseVault(ctx context.Context, target vault, own []byte, revoked [][]byte) error {
+func (u *Endorse) signVault(ctx context.Context, target vault, own []byte, revoked [][]byte) error {
 	roots, err := u.deps.Shares.ReadRemote(ctx, target.remote)
 	if err != nil {
 		return err
@@ -244,7 +244,7 @@ func (u *Endorse) commit(ctx context.Context, target vault, own []byte, heads []
 
 func (u *Endorse) sign(ctx context.Context, target vault, own []byte, head *note.StoredRevision) (*note.Revision, error) {
 	old := head.Revision
-	meta, epoch, err := u.reseal(target, old)
+	meta, epoch, err := u.sealMeta(target, old)
 	if err != nil {
 		return nil, err
 	}
@@ -261,12 +261,12 @@ func (u *Endorse) sign(ctx context.Context, target vault, own []byte, head *note
 	return revision, nil
 }
 
-// reseal returns the metadata of the head under the newest key of the vault, or under the current key of its share, with the epoch of
+// sealMeta returns the metadata of the head under the newest key of the vault, or under the current key of its share, with the epoch of
 // that key. The server refuses a file outside every share below the highest epoch of the vault, and a share file at another epoch than
 // its share. A removal carries no metadata, so only its epoch moves.
-func (u *Endorse) reseal(target vault, old *note.Revision) ([]byte, uint32, error) {
+func (u *Endorse) sealMeta(target vault, old *note.Revision) ([]byte, uint32, error) {
 	if len(old.ShareRootID) > 0 {
-		return u.resealShared(target.roots[string(old.ShareRootID)], old)
+		return u.sealSharedMeta(target.roots[string(old.ShareRootID)], old)
 	}
 	newest := vaultlink.GetNewestEpoch(target.keys)
 	if old.Epoch >= newest {
@@ -291,7 +291,7 @@ func (u *Endorse) reseal(target vault, old *note.Revision) ([]byte, uint32, erro
 	return sealed, newest, nil
 }
 
-func (u *Endorse) resealShared(root domainshare.Root, old *note.Revision) ([]byte, uint32, error) {
+func (u *Endorse) sealSharedMeta(root domainshare.Root, old *note.Revision) ([]byte, uint32, error) {
 	if old.Epoch == root.Epoch {
 		return old.EncryptedMeta, old.Epoch, nil
 	}

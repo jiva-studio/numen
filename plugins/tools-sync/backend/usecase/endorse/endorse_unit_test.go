@@ -202,7 +202,7 @@ func TestEndorse_ExecuteReturnsTheErrorOfTheIdentity(t *testing.T) {
 	}
 }
 
-func TestEndorse_EndorseVaultReadsTheSharesOfTheVault(t *testing.T) {
+func TestEndorse_SignVaultReadsTheSharesOfTheVault(t *testing.T) {
 	t.Parallel()
 	env := newEndorseEnv()
 	shareID := bytes.Repeat([]byte{0x5a}, 16)
@@ -217,8 +217,8 @@ func TestEndorse_EndorseVaultReadsTheSharesOfTheVault(t *testing.T) {
 		return note.RevisionPage{}, nil
 	}
 
-	if err := NewEndorse(env.deps).endorseVault(t.Context(), env.target, env.ownKey, [][]byte{env.revokedKey}); err != nil {
-		t.Fatalf("endorseVault = %v, want nil", err)
+	if err := NewEndorse(env.deps).signVault(t.Context(), env.target, env.ownKey, [][]byte{env.revokedKey}); err != nil {
+		t.Fatalf("signVault = %v, want nil", err)
 	}
 	if len(env.shares.calls) != 1 || !bytes.Equal(env.shares.calls[0], env.remote) {
 		t.Fatalf("ReadRemote calls = %x, want one for %x", env.shares.calls, env.remote)
@@ -228,13 +228,13 @@ func TestEndorse_EndorseVaultReadsTheSharesOfTheVault(t *testing.T) {
 	}
 }
 
-func TestEndorse_EndorseVaultReturnsTheErrorOfTheShares(t *testing.T) {
+func TestEndorse_SignVaultReturnsTheErrorOfTheShares(t *testing.T) {
 	t.Parallel()
 	env := newEndorseEnv()
 	sentinel := errors.New("share log")
 	env.shares.err = sentinel
-	if err := NewEndorse(env.deps).endorseVault(t.Context(), env.target, env.ownKey, [][]byte{env.revokedKey}); !errors.Is(err, sentinel) {
-		t.Fatalf("endorseVault = %v, want %v", err, sentinel)
+	if err := NewEndorse(env.deps).signVault(t.Context(), env.target, env.ownKey, [][]byte{env.revokedKey}); !errors.Is(err, sentinel) {
+		t.Fatalf("signVault = %v, want %v", err, sentinel)
 	}
 	if len(env.revs.pageCalls) != 0 {
 		t.Fatalf("page calls = %d, want none after the shares failed", len(env.revs.pageCalls))
@@ -253,7 +253,7 @@ func TestGetLastEntries(t *testing.T) {
 	}
 }
 
-func TestEndorse_ListHeadsLeavesTheFilesOfAClosedOrUnknownShare(t *testing.T) {
+func TestEndorse_ListHeadsSkipsTheFilesOfAClosedOrUnknownShare(t *testing.T) {
 	t.Parallel()
 	env := newEndorseEnv()
 	open, closed, unknown := bytes.Repeat([]byte{0x01}, 16), bytes.Repeat([]byte{0x02}, 16), bytes.Repeat([]byte{0x03}, 16)
@@ -287,7 +287,7 @@ func newMeta(path string) note.Meta {
 	return note.Meta{Path: path, Size: 7, MTime: 1, Hash: "hash", Key: bytes.Repeat([]byte{0x07}, 32), Kind: note.KindMarkdown}
 }
 
-func TestEndorse_ResealSealsAVaultFileUnderTheNewestKey(t *testing.T) {
+func TestEndorse_SealMetaUsesTheNewestKeyForAVaultFile(t *testing.T) {
 	t.Parallel()
 	env := newEndorseEnv()
 	older, newer := [32]byte(bytes.Repeat([]byte{0x01}, 32)), [32]byte(bytes.Repeat([]byte{0x02}, 32))
@@ -298,9 +298,9 @@ func TestEndorse_ResealSealsAVaultFileUnderTheNewestKey(t *testing.T) {
 	}
 	old := &note.Revision{VaultID: env.remote, FileID: []byte("list"), EncryptedMeta: sealed, Epoch: 0}
 
-	meta, epoch, err := NewEndorse(env.deps).reseal(env.target, old)
+	meta, epoch, err := NewEndorse(env.deps).sealMeta(env.target, old)
 	if err != nil || epoch != 4 {
-		t.Fatalf("reseal = epoch %d, %v, want epoch 4", epoch, err)
+		t.Fatalf("sealMeta = epoch %d, %v, want epoch 4", epoch, err)
 	}
 	opened, err := note.OpenMeta(newer, env.remote, []byte("list"), meta)
 	if err != nil || opened.Path != "Shopping list.md" {
@@ -308,40 +308,40 @@ func TestEndorse_ResealSealsAVaultFileUnderTheNewestKey(t *testing.T) {
 	}
 }
 
-func TestEndorse_ResealKeepsTheMetadataOfAVaultFileAtTheNewestEpoch(t *testing.T) {
+func TestEndorse_SealMetaKeepsTheMetadataOfAVaultFileAtTheNewestEpoch(t *testing.T) {
 	t.Parallel()
 	env := newEndorseEnv()
 	old := &note.Revision{VaultID: env.remote, FileID: []byte("list"), EncryptedMeta: []byte("sealed"), Epoch: 3}
-	meta, epoch, err := NewEndorse(env.deps).reseal(env.target, old)
+	meta, epoch, err := NewEndorse(env.deps).sealMeta(env.target, old)
 	if err != nil || epoch != 3 || !bytes.Equal(meta, old.EncryptedMeta) {
-		t.Fatalf("reseal = %q at %d, %v, want the same bytes at epoch 3", meta, epoch, err)
+		t.Fatalf("sealMeta = %q at %d, %v, want the same bytes at epoch 3", meta, epoch, err)
 	}
 }
 
-func TestEndorse_ResealMovesARemovalToTheNewestEpoch(t *testing.T) {
+func TestEndorse_SealMetaMovesARemovalToTheNewestEpoch(t *testing.T) {
 	t.Parallel()
 	env := newEndorseEnv()
 	old := &note.Revision{VaultID: env.remote, FileID: []byte("errands"), IsDeleted: true, Epoch: 1}
-	meta, epoch, err := NewEndorse(env.deps).reseal(env.target, old)
+	meta, epoch, err := NewEndorse(env.deps).sealMeta(env.target, old)
 	if err != nil || epoch != 3 || len(meta) != 0 {
-		t.Fatalf("reseal = %q at %d, %v, want no metadata at epoch 3", meta, epoch, err)
+		t.Fatalf("sealMeta = %q at %d, %v, want no metadata at epoch 3", meta, epoch, err)
 	}
 }
 
-func TestEndorse_ResealRefusesAVaultFileWhoseKeyIsUnknownOrWhoseMetadataDoesNotOpen(t *testing.T) {
+func TestEndorse_SealMetaRefusesAVaultFileWhoseKeyIsUnknownOrWhoseMetadataDoesNotOpen(t *testing.T) {
 	t.Parallel()
 	env := newEndorseEnv()
 	unknown := &note.Revision{VaultID: env.remote, FileID: []byte("list"), EncryptedMeta: []byte("sealed"), Epoch: 1}
-	if _, _, err := NewEndorse(env.deps).reseal(env.target, unknown); !errors.Is(err, errNoKey) {
-		t.Fatalf("reseal of an unknown epoch = %v, want %v", err, errNoKey)
+	if _, _, err := NewEndorse(env.deps).sealMeta(env.target, unknown); !errors.Is(err, errNoKey) {
+		t.Fatalf("sealMeta of an unknown epoch = %v, want %v", err, errNoKey)
 	}
 	env.target.keys = append(env.target.keys, vaultlink.VaultKey{Epoch: 1, Key: bytes.Repeat([]byte{0x01}, 32)})
-	if _, _, err := NewEndorse(env.deps).reseal(env.target, unknown); err == nil {
-		t.Fatal("reseal of metadata that does not open = nil, want an error")
+	if _, _, err := NewEndorse(env.deps).sealMeta(env.target, unknown); err == nil {
+		t.Fatal("sealMeta of metadata that does not open = nil, want an error")
 	}
 }
 
-func TestEndorse_ResealSealsAShareFileUnderTheCurrentShareKey(t *testing.T) {
+func TestEndorse_SealMetaUsesTheCurrentShareKeyForAShareFile(t *testing.T) {
 	t.Parallel()
 	env := newEndorseEnv()
 	shareID := bytes.Repeat([]byte{0x5a}, 16)
@@ -354,9 +354,9 @@ func TestEndorse_ResealSealsAShareFileUnderTheCurrentShareKey(t *testing.T) {
 	}
 	old := &note.Revision{VaultID: env.remote, FileID: []byte("soup"), EncryptedMeta: sealed, ShareRootID: shareID, Epoch: 1}
 
-	meta, epoch, err := NewEndorse(env.deps).reseal(env.target, old)
+	meta, epoch, err := NewEndorse(env.deps).sealMeta(env.target, old)
 	if err != nil || epoch != 2 {
-		t.Fatalf("reseal = epoch %d, %v, want epoch 2", epoch, err)
+		t.Fatalf("sealMeta = epoch %d, %v, want epoch 2", epoch, err)
 	}
 	opened, err := domainshare.OpenMeta[note.Meta](current, shareID, []byte("soup"), 2, meta)
 	if err != nil || opened.Path != "Soup.md" {
@@ -364,16 +364,16 @@ func TestEndorse_ResealSealsAShareFileUnderTheCurrentShareKey(t *testing.T) {
 	}
 
 	removal := &note.Revision{VaultID: env.remote, FileID: []byte("salad"), ShareRootID: shareID, IsDeleted: true, Epoch: 1}
-	if meta, epoch, err := NewEndorse(env.deps).reseal(env.target, removal); err != nil || epoch != 2 || len(meta) != 0 {
-		t.Fatalf("reseal of a removal = %q at %d, %v, want no metadata at epoch 2", meta, epoch, err)
+	if meta, epoch, err := NewEndorse(env.deps).sealMeta(env.target, removal); err != nil || epoch != 2 || len(meta) != 0 {
+		t.Fatalf("sealMeta of a removal = %q at %d, %v, want no metadata at epoch 2", meta, epoch, err)
 	}
 	current2 := &note.Revision{VaultID: env.remote, FileID: []byte("bread"), EncryptedMeta: []byte("sealed"), ShareRootID: shareID, Epoch: 2}
-	if meta, epoch, err := NewEndorse(env.deps).reseal(env.target, current2); err != nil || epoch != 2 || !bytes.Equal(meta, current2.EncryptedMeta) {
-		t.Fatalf("reseal at the share epoch = %q at %d, %v, want the same bytes", meta, epoch, err)
+	if meta, epoch, err := NewEndorse(env.deps).sealMeta(env.target, current2); err != nil || epoch != 2 || !bytes.Equal(meta, current2.EncryptedMeta) {
+		t.Fatalf("sealMeta at the share epoch = %q at %d, %v, want the same bytes", meta, epoch, err)
 	}
 	gone := &note.Revision{VaultID: env.remote, FileID: []byte("jam"), EncryptedMeta: []byte("sealed"), ShareRootID: shareID, Epoch: 0}
-	if _, _, err := NewEndorse(env.deps).reseal(env.target, gone); !errors.Is(err, errNoKey) {
-		t.Fatalf("reseal of an unknown share epoch = %v, want %v", err, errNoKey)
+	if _, _, err := NewEndorse(env.deps).sealMeta(env.target, gone); !errors.Is(err, errNoKey) {
+		t.Fatalf("sealMeta of an unknown share epoch = %v, want %v", err, errNoKey)
 	}
 }
 

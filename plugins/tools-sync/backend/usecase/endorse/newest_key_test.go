@@ -102,7 +102,7 @@ func (a *account) readHeads(t *testing.T, remote []byte) map[string]*syncv1.Revi
 	return heads
 }
 
-func TestEndorse_SealsTheHeadsOfTheRevokedPhoneUnderTheNewestVaultKeyAfterARotation(t *testing.T) {
+func TestEndorse_SealsTheHeadsOfTheRevokedPhoneWithTheNewestVaultKeyAfterARotation(t *testing.T) {
 	a := newAccount(t)
 	a.phone.WriteNote(phone, errand, "post office")
 	a.syncPhone(t)
@@ -191,7 +191,7 @@ func TestEndorse_AVaultOfTheCatalogThatTheLaptopDoesNotConnectKeepsTheFilesOfThe
 	}
 }
 
-func TestEndorse_SealsAShareFileOfTheRevokedPhoneUnderTheCurrentShareKeyAfterTheShareRotated(t *testing.T) {
+func TestEndorse_SealsAShareFileOfTheRevokedPhoneWithTheCurrentShareKeyAfterTheShareRotated(t *testing.T) {
 	a := newAccount(t)
 	if err := a.laptop.CreateShare(t.Context(), laptop, food); err != nil {
 		t.Fatal(err)
