@@ -7,15 +7,17 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 )
 
 const (
-	uploadsFile   = "uploads.json"
-	downloadsFile = "downloads.json"
-	pendingFile   = "pending-deletions.json"
-	answerFile    = "answer-deletions.json"
-	absencesFile  = "absences.json"
+	uploadsFile    = "uploads.json"
+	downloadsFile  = "downloads.json"
+	pendingFile    = "pending-deletions.json"
+	answerFile     = "answer-deletions.json"
+	absencesFile   = "absences.json"
+	unrestoredFile = "unrestored.json"
 )
 
 type uploadsDocument struct {
@@ -24,6 +26,10 @@ type uploadsDocument struct {
 
 type downloadsDocument struct {
 	Downloads []transfer.DownloadEntry `json:"downloads"`
+}
+
+type unrestoredDocument struct {
+	Files []restore.UnrestoredFile `json:"files"`
 }
 
 type absencesDocument struct {
@@ -107,6 +113,18 @@ func (s *State) ReadAbsences(ctx context.Context, id domain.VaultID) (map[string
 // WriteAbsences replaces when each synced file that is gone from the vault was first missed.
 func (s *State) WriteAbsences(ctx context.Context, id domain.VaultID, absent map[string]int64) error {
 	return s.write(ctx, id, absencesFile, absencesDocument{Absent: absent})
+}
+
+// ReadUnrestored returns the files of the vault a recovery could not bring back.
+func (s *State) ReadUnrestored(ctx context.Context, id domain.VaultID) ([]restore.UnrestoredFile, error) {
+	var document unrestoredDocument
+	_, err := s.read(ctx, id, unrestoredFile, &document)
+	return document.Files, err
+}
+
+// WriteUnrestored replaces the files of the vault a recovery could not bring back.
+func (s *State) WriteUnrestored(ctx context.Context, id domain.VaultID, files []restore.UnrestoredFile) error {
+	return s.write(ctx, id, unrestoredFile, unrestoredDocument{Files: files})
 }
 
 func (s *State) delete(ctx context.Context, id domain.VaultID, name string) error {

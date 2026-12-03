@@ -37,6 +37,7 @@ type recovery struct {
 	absent  map[string]bool
 	listed  map[string]string
 	removed []vaultlink.RemovedFile
+	lost    []domainrestore.UnrestoredFile
 }
 
 // Execute runs the recovery of the vault, continuing what an earlier run left in the link. The content of this
@@ -72,7 +73,7 @@ func (u *RecoverVault) Execute(ctx context.Context, id domain.VaultID) error {
 	if err := u.markMissingBlobs(ctx, remote, found, records); err != nil {
 		return err
 	}
-	run := &recovery{deps: u.deps, id: id, vault: vault, link: link, records: records, hashes: nil, absent: map[string]bool{}, listed: nil, removed: nil}
+	run := &recovery{deps: u.deps, id: id, vault: vault, link: link, records: records, hashes: nil, absent: map[string]bool{}, listed: nil, removed: nil, lost: nil}
 	if run.hashes, err = run.readHashes(ctx, found); err != nil {
 		return err
 	}
@@ -173,6 +174,9 @@ func (r *recovery) finish(ctx context.Context, batch []domainrestore.Action) err
 	if err := r.deps.State.WriteRecords(ctx, r.id, r.records); err != nil {
 		return err
 	}
+	if err := r.writeLost(ctx); err != nil {
+		return err
+	}
 	isDone := func(id []byte) bool {
 		return slices.ContainsFunc(batch, func(action domainrestore.Action) bool { return bytes.Equal(action.FileID, id) })
 	}
@@ -199,6 +203,7 @@ func (r *recovery) executeBatch(ctx context.Context, batch []domainrestore.Actio
 			r.setRecord(r.getAdoptedRecord(action))
 		case domainrestore.Send, domainrestore.Recreate:
 			if r.absent[action.Path] {
+				r.addLost(action)
 				continue
 			}
 			file, isThere, err := r.readFile(ctx, action)
@@ -217,6 +222,27 @@ func (r *recovery) executeBatch(ctx context.Context, batch []domainrestore.Actio
 		return err
 	}
 	return r.remove(ctx, removals)
+}
+
+func (r *recovery) addLost(action domainrestore.Action) {
+	lost := domainrestore.UnrestoredFile{FileID: action.FileID, Path: action.Path, HeadRev: r.getRecord(action.FileID).HeadRev, RecordedAt: r.deps.Clock.Now().Unix()}
+	r.lost = append(r.lost, lost)
+}
+
+func (r *recovery) writeLost(ctx context.Context) error {
+	if len(r.lost) == 0 {
+		return nil
+	}
+	files, err := r.deps.Unrestored.ReadUnrestored(ctx, r.id)
+	if err != nil {
+		return err
+	}
+	for _, lost := range r.lost {
+		files = slices.DeleteFunc(files, func(one domainrestore.UnrestoredFile) bool { return bytes.Equal(one.FileID, lost.FileID) })
+		files = append(files, lost)
+	}
+	r.lost = nil
+	return r.deps.Unrestored.WriteUnrestored(ctx, r.id, files)
 }
 
 func (r *recovery) readFile(ctx context.Context, action domainrestore.Action) (transfer.File, bool, error) {

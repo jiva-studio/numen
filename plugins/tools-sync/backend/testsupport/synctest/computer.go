@@ -327,7 +327,7 @@ func (c *Computer) SyncDeps() syncvault.Deps {
 		Host: c.Host, Notes: c.Notes, State: c.State, Progress: c.State, Health: c.NewHealth(), Clock: c.Clock, Random: rand.Reader, Subscriptions: c.getSubscriptions(), Shop: c.Cloud,
 		Pauses: c.State, Restore: syncvault.RestoreDeps{
 			Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide,
-			CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud),
+			CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud), Unrestored: c.State,
 		},
 		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, ShareRevisionFormat: cloud.RevisionFormat{}, ShareStates: c.State, OwnedShares: c.State,
 		Box: c.Account, Vaults: c.Vaults, Folders: c.Folders, Forget: c.State, Cloud: catalogSide, Challenges: c.Sessions, Locker: c.State,
@@ -401,7 +401,7 @@ func (c *Computer) RestoreDeps() restore.Deps {
 		Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{},
 		Chain: c.Cloud, Identity: c.Account, Revisions: cloud.NewRevisions(c.Cloud),
 		RevisionFormat: cloud.RevisionFormat{}, Blobs: cloud.NewBlobs(c.Cloud), Crypto: c.Account, Host: c.Host, State: c.State, Commit: commit.NewCommitRevisions(c.CommitDeps()),
-		Remove: commit.NewCommitRemovals(c.CommitDeps()), Clock: c.Clock,
+		Remove: commit.NewCommitRemovals(c.CommitDeps()), Clock: c.Clock, Unrestored: c.State,
 	}
 }
 

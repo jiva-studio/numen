@@ -429,6 +429,7 @@ type restoreFixture struct {
 	commit    *fakeCommitter
 	remove    *fakeRemover
 	clock     *fakeClock
+	lost      *fakeUnrestored
 	remoteID  []byte
 	key0      [32]byte
 	signKey   []byte
@@ -470,6 +471,7 @@ func newRestoreFixture(t *testing.T) *restoreFixture {
 		commit:   &fakeCommitter{},
 		remove:   &fakeRemover{},
 		clock:    &fakeClock{now: now},
+		lost:     &fakeUnrestored{},
 		remoteID: remoteID,
 		key0:     key0,
 		signKey:  signKey,
@@ -491,6 +493,7 @@ func (f *restoreFixture) deps() Deps {
 		Commit:         f.commit,
 		Remove:         f.remove,
 		Clock:          f.clock,
+		Unrestored:     f.lost,
 	}
 }
 

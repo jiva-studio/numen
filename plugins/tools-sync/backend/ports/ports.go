@@ -209,6 +209,12 @@ type Journals interface {
 	WriteJournal(ctx context.Context, journal restore.Journal) error
 }
 
+// Unrestored keeps the files of a vault a recovery could not bring back.
+type Unrestored interface {
+	ReadUnrestored(ctx context.Context, id domain.VaultID) ([]restore.UnrestoredFile, error)
+	WriteUnrestored(ctx context.Context, id domain.VaultID, files []restore.UnrestoredFile) error
+}
+
 // Pauses reports whether the removals of a vault wait for an answer.
 type Pauses interface {
 	HasPending(ctx context.Context, id domain.VaultID) (bool, error)

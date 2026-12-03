@@ -84,6 +84,7 @@ func NewSyncVaultReading(deps PassDeps, shares syncvault.SharesReader) *syncvaul
 		Catalog: deps.Restore.Catalog, CatalogFormat: deps.Restore.CatalogFormat, Chain: deps.Chain, Identity: deps.Identity,
 		Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Blobs: deps.Restore.BlobLocations, Crypto: deps.Crypto, Host: deps.Host,
 		State: deps.State, Commit: commit.NewCommitRevisions(commitDeps), Remove: commit.NewCommitRemovals(commitDeps), Clock: deps.Clock,
+		Unrestored: deps.Restore.Unrestored,
 	}
 	recoverAccount := restore.NewRecoverAccount(recovery)
 	sharing := NewShareDeps(deps.Deps)

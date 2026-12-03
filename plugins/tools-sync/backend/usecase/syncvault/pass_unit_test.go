@@ -453,6 +453,7 @@ type passFixture struct {
 	files      *fakeHostFiles
 	transfers  *fakeHostTransfers
 	epochs     *fakeEpochs
+	lost       *fakeUnrestored
 }
 
 func newPassFixture(t *testing.T) *passFixture {
@@ -490,6 +491,7 @@ func newPassFixture(t *testing.T) *passFixture {
 		files:     &fakeHostFiles{stats: map[string]domain.FileStat{}, statErr: map[string]error{}},
 		transfers: &fakeHostTransfers{ranges: map[string]host.ByteRange{}, readErr: map[string]error{}},
 		epochs:    &fakeEpochs{},
+		lost:      &fakeUnrestored{},
 	}
 
 	use := NewSyncVault(
@@ -501,7 +503,7 @@ func newPassFixture(t *testing.T) *passFixture {
 			Health:   f.health,
 			Clock:    f.clock,
 			Pauses:   f.pauses,
-			Restore:  RestoreDeps{Epochs: f.epochs},
+			Restore:  RestoreDeps{Epochs: f.epochs, Unrestored: f.lost},
 		},
 		Steps{
 			Sweep:          f.sweep,

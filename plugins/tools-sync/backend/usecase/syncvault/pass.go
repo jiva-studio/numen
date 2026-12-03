@@ -70,7 +70,11 @@ func (p *pass) prepare(ctx context.Context) (bool, error) {
 	if isPaused, err := p.use.deps.Pauses.HasPending(ctx, p.id); isPaused || err != nil {
 		return false, err
 	}
-	return p.pullOrRecover(ctx)
+	isReady, err := p.pullOrRecover(ctx)
+	if err != nil || !isReady {
+		return false, err
+	}
+	return true, p.checkUnrestored(ctx)
 }
 
 func (p *pass) readChanges(ctx context.Context) ([]transfer.FileRecord, []transfer.Change, transfer.Scan, error) {
