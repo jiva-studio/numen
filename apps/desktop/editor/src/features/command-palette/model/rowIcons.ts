@@ -15,9 +15,18 @@ export interface RowIconLookups {
   findKindIcon?(this: void, tabKind: string): Component | undefined
 }
 
+type KindIconLookup = (tabKind: string) => Component | undefined
+
 const findMarkIcon = (id: string): Component | undefined => {
   if (id.endsWith(KEEP_SUFFIX)) return Undo2
   return findCloudRemoteId(id) ? Cloud : undefined
+}
+
+function findPaletteIcon(id: string, commands: Commands, findKindIcon: KindIconLookup) {
+  const picked = commands.view.findTabKind(id)
+  return picked === null
+    ? (commands.view.findCommandIcon(id) ?? findIcon(id) ?? commands.view.findItemIcon())
+    : getNoteIcon(picked, findKindIcon)
 }
 
 export function findRowIcon(
@@ -26,15 +35,10 @@ export function findRowIcon(
   search: SearchState,
   lookups: RowIconLookups = {},
 ) {
-  const findKindIcon = (tabKind: string) => lookups.findKindIcon?.(tabKind)
+  const findKindIcon: KindIconLookup = (tabKind) => lookups.findKindIcon?.(tabKind)
   const mark = findMarkIcon(id)
   if (mark) return mark
-  if (commands.palette.open.value) {
-    const picked = commands.view.findTabKind(id)
-    return picked === null
-      ? (commands.view.findCommandIcon(id) ?? findIcon(id) ?? commands.view.findItemIcon())
-      : getNoteIcon(picked, findKindIcon)
-  }
+  if (commands.palette.open.value) return findPaletteIcon(id, commands, findKindIcon)
   const tabKind = search.reads.findTabKind(id)
   if (tabKind !== null) return getNoteIcon(tabKind, findKindIcon)
   const file = search.reads.findHitFile(id)
