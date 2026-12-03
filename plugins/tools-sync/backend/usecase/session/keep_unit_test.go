@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -135,12 +136,24 @@ func (f *fakeChains) AdoptChain(ctx context.Context, chain []byte) error {
 	return nil
 }
 
+type fakeJitter struct {
+	pick func(limit time.Duration) time.Duration
+}
+
+func (f *fakeJitter) Pick(limit time.Duration) time.Duration {
+	if f.pick != nil {
+		return f.pick(limit)
+	}
+	return limit
+}
+
 type keepHarness struct {
 	identity *fakeIdentity
 	server   *fakeServer
 	health   *fakeHealth
 	clock    *fakeClock
 	chains   *fakeChains
+	jitter   *fakeJitter
 	reported []error
 	keep     *Keep
 }
@@ -151,13 +164,14 @@ func newKeepHarness() *keepHarness {
 	hlth := &fakeHealth{}
 	clk := &fakeClock{now: getFixedNow()}
 	ch := &fakeChains{}
-	h := &keepHarness{identity: id, server: srv, health: hlth, clock: clk, chains: ch}
+	h := &keepHarness{identity: id, server: srv, health: hlth, clock: clk, chains: ch, jitter: &fakeJitter{}}
 	h.keep = NewKeep(Deps{
 		Identity: id,
 		Server:   srv,
 		Health:   hlth,
 		Clock:    clk,
 		Chains:   ch,
+		Jitter:   h.jitter,
 		Report:   func(_ context.Context, err error) { h.reported = append(h.reported, err) },
 	})
 	return h
@@ -172,7 +186,7 @@ func TestKeepRefreshSignInFlowAndTokenState(t *testing.T) {
 		t.Fatalf("initial IsDeleted = true, want false")
 	}
 
-	if err := h.keep.Refresh(t.Context()); err != nil {
+	if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); err != nil {
 		t.Fatalf("Refresh returned error: %v", err)
 	}
 	if h.keep.GetToken() != "tok-1" {
@@ -209,7 +223,7 @@ func TestKeepRefreshSignInFlowAndTokenState(t *testing.T) {
 	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
 		return domain.Session{Token: "tok-2", ExpiresAt: getFixedNow().Add(5 * time.Minute)}, nil
 	}
-	if err := h.keep.Refresh(t.Context()); err != nil {
+	if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); err != nil {
 		t.Fatalf("second Refresh returned error: %v", err)
 	}
 	if h.keep.IsDeleted() {
@@ -243,7 +257,7 @@ func TestKeepClosesTheSignInChannelAtASignInThatSucceedsOnly(t *testing.T) {
 	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
 		return domain.Session{}, domain.ErrUnauthenticated
 	}
-	if err := h.keep.Refresh(t.Context()); !errors.Is(err, domain.ErrUnauthenticated) {
+	if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); !errors.Is(err, domain.ErrUnauthenticated) {
 		t.Fatalf("Refresh = %v, want the refusal", err)
 	}
 	select {
@@ -253,7 +267,7 @@ func TestKeepClosesTheSignInChannelAtASignInThatSucceedsOnly(t *testing.T) {
 	}
 
 	h.server.signInFn = nil
-	if err := h.keep.Refresh(t.Context()); err != nil {
+	if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -274,7 +288,7 @@ func TestKeepOpenErrorPathsPreserveState(t *testing.T) {
 		h := newKeepHarness()
 		boom := errors.New("id error")
 		h.identity.getFn = func(context.Context) (domain.Identity, error) { return domain.Identity{}, boom }
-		if err := h.keep.Refresh(t.Context()); !errors.Is(err, boom) {
+		if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); !errors.Is(err, boom) {
 			t.Fatalf("err = %v, want %v", err, boom)
 		}
 		if len(h.server.challengeKeys) != 0 {
@@ -286,7 +300,7 @@ func TestKeepOpenErrorPathsPreserveState(t *testing.T) {
 		h := newKeepHarness()
 		boom := errors.New("challenge error")
 		h.server.challengeFn = func(context.Context, []byte) (domain.Challenge, error) { return domain.Challenge{}, boom }
-		if err := h.keep.Refresh(t.Context()); !errors.Is(err, boom) {
+		if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); !errors.Is(err, boom) {
 			t.Fatalf("err = %v, want %v", err, boom)
 		}
 		if h.identity.signCalls != 0 {
@@ -298,7 +312,7 @@ func TestKeepOpenErrorPathsPreserveState(t *testing.T) {
 		h := newKeepHarness()
 		boom := errors.New("sign error")
 		h.identity.signFn = func(context.Context, []byte) ([]byte, error) { return nil, boom }
-		if err := h.keep.Refresh(t.Context()); !errors.Is(err, boom) {
+		if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); !errors.Is(err, boom) {
 			t.Fatalf("err = %v, want %v", err, boom)
 		}
 		if len(h.server.proofs) != 0 {
@@ -308,12 +322,12 @@ func TestKeepOpenErrorPathsPreserveState(t *testing.T) {
 
 	t.Run("SignIn error preserves previous token", func(t *testing.T) {
 		h := newKeepHarness()
-		if err := h.keep.Refresh(t.Context()); err != nil {
+		if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); err != nil {
 			t.Fatalf("initial Refresh: %v", err)
 		}
 		boom := errors.New("signin error")
 		h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) { return domain.Session{}, boom }
-		if err := h.keep.Refresh(t.Context()); !errors.Is(err, boom) {
+		if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); !errors.Is(err, boom) {
 			t.Fatalf("err = %v, want %v", err, boom)
 		}
 		if h.keep.GetToken() != "tok-1" {
@@ -691,7 +705,7 @@ func TestKeepRefreshAdoptsTheChainOfAServerThatRefusedTheFirstSignInAndSignsInAg
 		return nil
 	}
 
-	if err := h.keep.Refresh(t.Context()); err != nil {
+	if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); err != nil {
 		t.Fatalf("Refresh = %v, want a sign-in with the adopted chain", err)
 	}
 
@@ -714,7 +728,7 @@ func TestKeepRefreshReturnsTheAdoptionErrorAndSignsInOnce(t *testing.T) {
 	refused := errors.New("the chain voids this device")
 	h.chains.adoptFn = func(context.Context, []byte) error { return refused }
 
-	err := h.keep.Refresh(t.Context())
+	err := h.keep.Refresh(t.Context(), h.keep.GetToken())
 
 	if !errors.Is(err, refused) || len(h.server.proofs) != 1 {
 		t.Errorf("Refresh = %v after %d sign-ins, want the refusal after one", err, len(h.server.proofs))
@@ -727,9 +741,127 @@ func TestKeepRefreshSignsInAgainOnceWhenTheServerStaysStale(t *testing.T) {
 		return domain.Session{}, domain.ChainStaleError{Head: []byte("winner-chain")}
 	}
 
-	err := h.keep.Refresh(t.Context())
+	err := h.keep.Refresh(t.Context(), h.keep.GetToken())
 
 	if stale, isStale := errors.AsType[domain.ChainStaleError](err); !isStale || string(stale.Head) != "winner-chain" || len(h.server.proofs) != 2 {
 		t.Errorf("Refresh = %v after %d sign-ins, want the stale refusal after two", err, len(h.server.proofs))
+	}
+}
+
+func TestKeepRefreshSignsInOnceForCallsAtTheSameTimeWithTheSameEndedSession(t *testing.T) {
+	h := newKeepHarness()
+	if err := h.keep.Refresh(t.Context(), ""); err != nil {
+		t.Fatal(err)
+	}
+	ended := h.keep.GetToken()
+	release := make(chan struct{})
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		<-release
+		return domain.Session{Token: "tok-2", ExpiresAt: getFixedNow().Add(time.Hour)}, nil
+	}
+
+	var callers sync.WaitGroup
+	failures := make(chan error, 20)
+	for range 20 {
+		callers.Go(func() { failures <- h.keep.Refresh(t.Context(), ended) })
+	}
+	time.Sleep(20 * time.Millisecond)
+	close(release)
+	callers.Wait()
+	close(failures)
+
+	for err := range failures {
+		if err != nil {
+			t.Errorf("Refresh = %v, want the shared sign-in", err)
+		}
+	}
+	if len(h.server.challengeKeys) != 2 || len(h.server.proofs) != 2 || h.keep.GetToken() != "tok-2" {
+		t.Errorf("challenges = %d, sign-ins = %d, token = %q, want one more of each and the new session", len(h.server.challengeKeys), len(h.server.proofs), h.keep.GetToken())
+	}
+}
+
+func TestKeepRefreshSignsInNotAgainWhenTheSessionChangedSinceTheCallFailed(t *testing.T) {
+	h := newKeepHarness()
+	if err := h.keep.Refresh(t.Context(), ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := h.keep.Refresh(t.Context(), "an older session"); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(h.server.proofs) != 1 {
+		t.Errorf("sign-ins = %d, want only the first", len(h.server.proofs))
+	}
+}
+
+func TestKeepRefreshEndsTheSharedSignInNotWithTheCallerThatStartedIt(t *testing.T) {
+	h := newKeepHarness()
+	entered, release := make(chan struct{}), make(chan struct{})
+	h.server.signInFn = func(ctx context.Context, _ domain.Proof) (domain.Session, error) {
+		close(entered)
+		<-release
+		if err := ctx.Err(); err != nil {
+			return domain.Session{}, err
+		}
+		return domain.Session{Token: "tok-1", ExpiresAt: getFixedNow().Add(time.Hour)}, nil
+	}
+	first, cancel := context.WithCancel(t.Context())
+	started := make(chan error, 1)
+	go func() { started <- h.keep.Refresh(first, "") }()
+	<-entered
+	joined := make(chan error, 1)
+	go func() { joined <- h.keep.Refresh(t.Context(), "") }()
+
+	cancel()
+	if err := <-started; !errors.Is(err, context.Canceled) {
+		t.Errorf("Refresh of the canceled caller = %v, want context.Canceled", err)
+	}
+	close(release)
+
+	if err := <-joined; err != nil || h.keep.GetToken() != "tok-1" {
+		t.Errorf("Refresh of the other caller = %v with token %q, want the session", err, h.keep.GetToken())
+	}
+}
+
+func TestKeepKeepsTheDeletionThatCameDuringASignIn(t *testing.T) {
+	h := newKeepHarness()
+	entered, release := make(chan struct{}), make(chan struct{})
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		close(entered)
+		<-release
+		return domain.Session{Token: "tok-1", ExpiresAt: getFixedNow().Add(time.Hour)}, nil
+	}
+	done := make(chan error, 1)
+	go func() { done <- h.keep.Refresh(t.Context(), "") }()
+	<-entered
+
+	h.keep.SetDeleted()
+	close(release)
+	err := <-done
+
+	if !h.keep.IsDeleted() || h.keep.GetToken() != "" {
+		t.Errorf("deleted = %v, token = %q, want the deletion kept and no session", h.keep.IsDeleted(), h.keep.GetToken())
+	}
+	if !errors.Is(err, domain.ErrUnauthenticated) {
+		t.Errorf("Refresh = %v, want a refused session", err)
+	}
+}
+
+func TestKeepPicksTheWaitAfterAFailureFromTheUpperHalfOfTheBackoff(t *testing.T) {
+	h := newKeepHarness()
+	var limits []time.Duration
+	h.jitter.pick = func(limit time.Duration) time.Duration {
+		limits = append(limits, limit)
+		return 0
+	}
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		return domain.Session{}, domain.ErrUnreachable
+	}
+
+	first, second := h.keep.signIn(t.Context()), h.keep.signIn(t.Context())
+
+	if first != retryAfterFailure/2 || second != retryAfterFailure || !slices.Equal(limits, []time.Duration{retryAfterFailure / 2, retryAfterFailure}) {
+		t.Errorf("waits = %v, %v with jitter limits %v, want half of 30s and of 1m", first, second, limits)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
 )
@@ -18,7 +19,7 @@ import (
 func newAccountBackend(t *testing.T) (*service.Backend, *world) {
 	t.Helper()
 	w := newWorld(t)
-	keep := session.NewKeep(session.Deps{Identity: w.c.Account, Server: w.c.Sessions, Health: w.c.NewHealth(), Clock: w.c.Clock, Report: func(context.Context, error) {}})
+	keep := session.NewKeep(session.Deps{Identity: w.c.Account, Server: w.c.Sessions, Health: w.c.NewHealth(), Clock: w.c.Clock, Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {}})
 	deps := accountdata.Deps{Identity: w.c.Account, Challenges: w.c.Sessions, Account: w.c.Cloud, Deletion: keep}
 	return service.NewBackend(w.c.SyncDeps()).WithAccountData(deps), w
 }

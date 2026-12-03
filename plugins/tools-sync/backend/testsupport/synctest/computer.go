@@ -415,7 +415,7 @@ func (c *Computer) RestoreDeps() restore.Deps {
 func (c *Computer) NewCloud(address string, refresh func(context.Context) error) *cloud.Cloud {
 	return cloud.New(cloud.Config{
 		Address: address, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network},
-		Token: c.getToken, Refresh: refresh, Roots: c.Roots, Now: c.Clock.Now, Storage: nil, StorageTimeout: 0, Serials: nil, Clock: instantClock{Clock: c.Clock}, Jitter: NewJitter(0),
+		Token: c.getToken, Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Roots: c.Roots, Now: c.Clock.Now, Storage: nil, StorageTimeout: 0, Serials: nil, Clock: instantClock{Clock: c.Clock}, Jitter: NewJitter(0),
 	})
 }
 

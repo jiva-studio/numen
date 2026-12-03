@@ -19,6 +19,7 @@ const (
 	shortestRenewal      = 5 * time.Second
 	longestRetry         = 5 * time.Minute
 	hostCallTimeout      = 30 * time.Second
+	signInTimeout        = 2 * time.Minute
 )
 
 // Identity is the identity of this device, which the host keeps.
@@ -45,6 +46,12 @@ type Health interface {
 	Clear(ctx context.Context, key string) error
 }
 
+// Jitter picks random durations.
+type Jitter interface {
+	// Pick returns a duration from 0 to limit, both included.
+	Pick(limit time.Duration) time.Duration
+}
+
 // Clock reads the time and waits.
 type Clock interface {
 	Now() time.Time
@@ -58,13 +65,15 @@ type Chains interface {
 	AdoptChain(ctx context.Context, chain []byte) error
 }
 
-// Deps are what Keep signs in with. Chains is optional. Report writes a failed sign-in to the log.
+// Deps are what Keep signs in with. Chains is optional. Jitter picks the random part of the wait after a failure, and
+// Report writes a failed sign-in to the log.
 type Deps struct {
 	Identity Identity
 	Server   Server
 	Health   Health
 	Clock    Clock
 	Chains   Chains
+	Jitter   Jitter
 	Report   func(ctx context.Context, err error)
 }
 
@@ -103,7 +112,8 @@ func newRateLimitedConcern() concern {
 }
 
 // Keep signs in with the identity of this device, signs in again before the session ends, and tries
-// again where it cannot, waiting twice as long after each failure in a row, up to five minutes.
+// again where it cannot after a wait picked from the upper half of a backoff that doubles after each failure in a row,
+// up to five minutes, and at least the wait a server that limits the calls names.
 type Keep struct {
 	deps Deps
 
@@ -116,12 +126,21 @@ type Keep struct {
 	mu        sync.Mutex
 	token     string
 	isDeleted bool
+	deletions uint64
 	signedIn  chan struct{}
+	running   *sharedSignIn
+}
+
+// sharedSignIn is a sign-in that the callers of the same moment share. done closes when session and err are set.
+type sharedSignIn struct {
+	done    chan struct{}
+	session domain.Session
+	err     error
 }
 
 // NewKeep returns the use case over the dependencies.
 func NewKeep(deps Deps) *Keep {
-	return &Keep{deps: deps, reportMu: sync.Mutex{}, raised: "", isClean: false, failures: 0, mu: sync.Mutex{}, token: "", isDeleted: false, signedIn: make(chan struct{})}
+	return &Keep{deps: deps, reportMu: sync.Mutex{}, raised: "", isClean: false, failures: 0, mu: sync.Mutex{}, token: "", isDeleted: false, deletions: 0, signedIn: make(chan struct{}), running: nil}
 }
 
 // Execute runs until ctx ends and returns its error.
@@ -138,7 +157,7 @@ func (u *Keep) Execute(ctx context.Context) error {
 }
 
 func (u *Keep) signIn(ctx context.Context) time.Duration {
-	current, err := u.open(ctx)
+	current, err := u.joinSignIn(ctx)
 	if err != nil {
 		return u.raise(ctx, err)
 	}
@@ -152,13 +171,48 @@ func (u *Keep) backOff(wait time.Duration) time.Duration {
 		wait = min(2*wait, longestRetry)
 	}
 	u.failures++
-	return wait
+	return wait/2 + u.deps.Jitter.Pick(wait-wait/2)
 }
 
-// Refresh signs in once more and returns why it could not.
-func (u *Keep) Refresh(ctx context.Context) error {
-	_, err := u.open(ctx)
+// Refresh signs in again after a call refused the session token failed, and returns why it could not. It returns at once
+// when the session changed since. Callers of the same moment share one sign-in, which a caller that ends does not end.
+func (u *Keep) Refresh(ctx context.Context, failed string) error {
+	u.mu.Lock()
+	isChanged := u.token != "" && u.token != failed
+	u.mu.Unlock()
+	if isChanged {
+		return nil
+	}
+	_, err := u.joinSignIn(ctx)
 	return err
+}
+
+// joinSignIn joins the sign-in that runs, or starts one, and waits for it until ctx ends.
+func (u *Keep) joinSignIn(ctx context.Context) (domain.Session, error) {
+	u.mu.Lock()
+	current := u.running
+	if current == nil {
+		current = &sharedSignIn{done: make(chan struct{}), session: domain.Session{}, err: nil}
+		u.running = current
+		go u.runSignIn(context.WithoutCancel(ctx), current)
+	}
+	u.mu.Unlock()
+	select {
+	case <-current.done:
+		return current.session, current.err
+	case <-ctx.Done():
+		return domain.Session{}, ctx.Err()
+	}
+}
+
+func (u *Keep) runSignIn(ctx context.Context, current *sharedSignIn) {
+	ctx, cancel := context.WithTimeout(ctx, signInTimeout)
+	defer cancel()
+	current.session, current.err = u.open(ctx)
+	u.mu.Lock()
+	u.running = nil
+	u.mu.Unlock()
+	close(current.done)
 }
 
 // IsDeleted reports whether this device deleted the cloud data of the account since the last sign-in that succeeded.
@@ -174,6 +228,7 @@ func (u *Keep) SetDeleted() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.isDeleted, u.token = true, ""
+	u.deletions++
 }
 
 // WatchSignIn returns a channel that closes at the next sign-in that succeeds.
@@ -203,6 +258,9 @@ func (u *Keep) open(ctx context.Context) (domain.Session, error) {
 }
 
 func (u *Keep) signInOnce(ctx context.Context) (domain.Session, error) {
+	u.mu.Lock()
+	deletions := u.deletions
+	u.mu.Unlock()
 	identityCtx, cancelIdentity := context.WithTimeout(ctx, hostCallTimeout)
 	public, err := u.deps.Identity.GetPublicIdentity(identityCtx)
 	cancelIdentity()
@@ -222,10 +280,13 @@ func (u *Keep) signInOnce(ctx context.Context) (domain.Session, error) {
 	current, err := u.deps.Server.SignIn(ctx, domain.Proof{
 		ChallengeID: challenge.ID, DeviceSignKey: public.DeviceSignKey, Signature: signature, Chain: public.Chain,
 	})
-	u.mu.Lock()
-	defer u.mu.Unlock()
 	if err != nil {
 		return domain.Session{}, err
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.deletions != deletions {
+		return domain.Session{}, fmt.Errorf("the cloud data was deleted during the sign-in: %w", domain.ErrUnauthenticated)
 	}
 	u.isDeleted = false
 	u.token = current.Token

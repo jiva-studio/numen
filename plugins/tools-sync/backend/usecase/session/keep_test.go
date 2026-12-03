@@ -82,6 +82,7 @@ func newKit(t *testing.T, s setup) *kit {
 		Server:   serveradapter.New(serveradapter.Config{Address: address, HTTP: k.server.NewHTTP(), Now: k.clock.Now}),
 		Health:   health.NewClient(healthEndpoint),
 		Clock:    k.clock,
+		Jitter:   synctest.NewJitter(1),
 		Report:   func(context.Context, error) {},
 	})
 	if s.isDeleted {
@@ -282,7 +283,7 @@ func TestKeep_SignsInAgainWhenTheServerEndedTheSession(t *testing.T) {
 	ended := k.keep.GetToken()
 	k.server.EndSessions()
 
-	if err := k.keep.Refresh(t.Context()); err != nil {
+	if err := k.keep.Refresh(t.Context(), ended); err != nil {
 		t.Fatal(err)
 	}
 

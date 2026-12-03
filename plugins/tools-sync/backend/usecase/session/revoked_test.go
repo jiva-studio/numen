@@ -53,7 +53,7 @@ func TestAServerEndsTheSessionOfARevokedDeviceAndRefusesItsSignIn(t *testing.T) 
 func TestKeep_RevokedDeviceRaisesItemAndPassesServerChainToCore(t *testing.T) {
 	p := newRevokedPair(t)
 	keep := session.NewKeep(session.Deps{
-		Identity: p.second.Account, Server: p.second.Sessions, Health: p.second.NewHealth(), Clock: p.second.Clock, Chains: p.second.Client, Report: func(context.Context, error) {},
+		Identity: p.second.Account, Server: p.second.Sessions, Health: p.second.NewHealth(), Clock: p.second.Clock, Chains: p.second.Client, Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
 	})
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
