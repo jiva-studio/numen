@@ -20,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/edit"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
+	getday "github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/queryfns"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/tasktools"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/todos"
@@ -48,7 +49,11 @@ func getSummary(tasks *index.Index) func(context.Context, api.GetSummaryRequest)
 
 func listTasks(tasks *index.Index) func(context.Context, api.ListTasksRequest) (api.ListTasksResponse, error) {
 	return func(_ context.Context, req api.ListTasksRequest) (api.ListTasksResponse, error) {
-		listing := tasks.List(req.Today, todos.DecodeFilter(req.Filter), todos.ClampLimit(req.Limit, defaultLimit, maxLimit))
+		f, err := todos.DecodeFilter(req.Filter)
+		if err != nil {
+			return api.ListTasksResponse{}, server.NewAPIError(server.CodeInvalidArgument, err.Error())
+		}
+		listing := tasks.List(req.Today, f, todos.ClampLimit(req.Limit, defaultLimit, maxLimit))
 		encoded := make([]api.Task, 0, len(listing.Tasks))
 		for _, task := range listing.Tasks {
 			encoded = append(encoded, todos.EncodeTask(task))
@@ -180,7 +185,9 @@ func Mount(s *server.Server) error {
 	})
 	lock := ports.NewWriteLock()
 	done := complete.New(vault, vault, tasks, lock)
-	vaults := NewVaults(vault.GetVaultID, tasks, tasktools.Scope{Tasks: tasks, Editor: edit.New(vault, vault, tasks, lock), Completer: done})
+	editor := edit.New(vault, vault, tasks, lock)
+	listed := complete.NewSetListedTaskDone(editor, done, getday.New(clock.System{}))
+	vaults := NewVaults(vault.GetVaultID, tasks, tasktools.Scope{Tasks: tasks, Editor: editor, Completer: listed})
 	ctx := getClosedContext(s)
 	if err := mount(ctx, s, tasks, done, log); err != nil {
 		return err

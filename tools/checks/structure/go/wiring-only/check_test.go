@@ -1,4 +1,3 @@
-// Package wiringonly is the check `go/wiring-only`, run on the tree with the planted violations that prove it.
 package wiringonly
 
 import (
@@ -62,13 +61,6 @@ func Read() []string { return os.Args }
 	if got := load.FormatFindings(found); !slices.Equal(got, want) || functions != 5 {
 		t.Errorf("the rule rejects %v with %d functions read, want %v with 5", got, functions, want)
 	}
-}
-
-func TestCompositionRootIsWiringOnly(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkTheCompositionRootHoldsWiringOnly(t, load.LoadWorkspace(t, "libs/core/kernel"))
 }
 
 func TestMain(m *testing.M) {

@@ -33,6 +33,7 @@ type Config struct {
 	Backoff   backoff
 	Clock     machineport.Clock
 	GetEnv    func(string) string
+	MaxBytes  int64
 }
 
 // FileProvisioner provisions a dependency that is one downloadable file with a
@@ -161,7 +162,7 @@ func (p *FileProvisioner) fetch(
 	for _, address := range source.GetURLs() {
 		err = transfer{
 			handleDigest: func(sum string) { actual = sum },
-			client:       p.cfg.Client, address: address, dest: primary, sum: source.ChecksumSHA256, backoff: p.cfg.Backoff, clock: p.cfg.Clock,
+			client:       p.cfg.Client, maxBytes: p.cfg.MaxBytes, address: address, dest: primary, sum: source.ChecksumSHA256, backoff: p.cfg.Backoff, clock: p.cfg.Clock,
 			handleProgress: func(done, total int64) {
 				if total <= 0 {
 					total = req.SizeBytes

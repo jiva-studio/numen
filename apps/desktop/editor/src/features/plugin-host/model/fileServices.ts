@@ -68,12 +68,13 @@ export function createVaultFiles(deps: VaultFilesDeps): VaultFiles {
 export interface IconHostDeps {
   readonly getPluginCommandIcon?: (id: string) => Component | undefined
   readonly findFileIcon?: ((path: string) => Component | undefined) | undefined
+  readonly findKindIcon?: ((tabKind: string) => Component | undefined) | undefined
 }
 
 /** The icons the window draws commands and the entries of the vault with. */
 export function createIconHost(deps: IconHostDeps): WorkspaceIcons {
   return {
     getCommand: (id) => deps.getPluginCommandIcon?.(id) ?? findIcon(id) ?? null,
-    getEntry: (entry, isOpen) => getEntryIcon(entry, isOpen, deps.findFileIcon),
+    getEntry: (entry, isOpen) => getEntryIcon(entry, isOpen, deps.findFileIcon, deps.findKindIcon),
   }
 }

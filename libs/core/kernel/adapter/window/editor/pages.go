@@ -233,22 +233,16 @@ const CallerHeader = "Numen-Caller"
 
 func getWindowCallerName(tag string) (string, bool) {
 	switch tag {
-	case "chat":
-		return "Chat", true
 	case "commands":
 		return "Commands", true
 	case "editor":
 		return "Editor", true
-	case "graph":
-		return "Graph", true
 	case "plugins":
 		return "Plugins", true
 	case "search":
 		return "Search", true
 	case "settings":
 		return "Settings", true
-	case "tasks":
-		return "Tasks", true
 	default:
 		return "", false
 	}

@@ -5,13 +5,14 @@
  * runs on the note the window holds. Results are checked on the rendered window,
  * since the palette is where the user invokes commands.
  */
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { Component } from 'vue'
 import { CATALOG_STATE } from '@numen/core-client'
 import { createMockCatalogEntry } from '@numen/core-client/testing'
 import { parseSavedTabs } from '@/entities/tab'
 import { answerTabKinds } from '@/testing/tabCatalog'
 import { Layers, LayoutTemplate } from '@lucide/vue'
-import { registerTabKindIcon } from '@/entities/note'
+import type { AnyTabKind } from '@/entities/tab'
 // The mocked modules stand before the plugins that reach them are imported.
 import {
   requests,
@@ -72,13 +73,13 @@ describe('the palette', () => {
     )
 
   it('draws every kind of note a name turned up as what it is', async () => {
-    drawPluginTypes()
     vaultState.names = [
       createNameAnswer('Ants.md', 'Ants'),
       createNameAnswer('Animals.md', 'Animals', 'sample'),
       createNameAnswer('Animal.md', 'Animal', 'form'),
     ]
     const window = await mountWindowWithPalette()
+    drawPluginTypes(window)
 
     await runSearch(window)
 
@@ -86,13 +87,13 @@ describe('the palette', () => {
   })
 
   it('draws a passage as the note it was read out of', async () => {
-    drawPluginTypes()
     vaultState.names = []
     vaultState.searchResults = [
       searchResultAnswer('Animals.md', 'Animals', 'sample'),
       searchResultAnswer('Ants.md', 'Ants'),
     ]
     const window = await mountWindowWithPalette()
+    drawPluginTypes(window)
 
     await runSearch(window)
 
@@ -313,14 +314,18 @@ describe('a command requested for while the vault is being read', () => {
 
 /** The window as rendered, driven like a user with nothing stubbed. */
 
-function drawPluginTypes(): void {
-  const unregister = [
-    registerTabKindIcon('sample', Layers),
-    registerTabKindIcon('form', LayoutTemplate),
-  ]
-  onTestFinished(() => {
-    for (const one of unregister) one()
+function drawPluginTypes(window: Awaited<ReturnType<typeof mountWindowWithPalette>>): void {
+  const createKind = (kind: string, icon: Component): AnyTabKind => ({
+    kind,
+    open: (targetPath: string) => ({ targetPath, title: targetPath }),
+    pane: {},
+    getTitle: () => kind,
+    display: { icon },
   })
+  getWindowParts(window).tabs.windowTabs.kinds.registerKinds([
+    createKind('sample', Layers),
+    createKind('form', LayoutTemplate),
+  ])
 }
 
 describe('the request to open the settings', () => {

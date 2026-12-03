@@ -14,6 +14,7 @@ import { Button, Select, Tooltip, runInBackground, useTooltip } from '@numen/ui'
 import type { ConnectionInfo, StoredRow } from '@/entities/connection'
 import { WORDS as words } from '../../../words'
 import type { ConnectionRowEditorProps } from './ConnectionRowEditor.types'
+import { getFieldPatch } from '../../../model/getFieldPatch'
 import { openSelect } from '../../../model/openSelect'
 import { useRowChoices } from '../../../model/useRowChoices'
 import type { SelectChoice } from '../../../types'
@@ -73,14 +74,8 @@ function onConnectionSaved(saved: ConnectionInfo): void {
 }
 
 function onFieldChoose(index: number, value: string): void {
-  const field = props.rowFields[index]
-  if (!field || value === (props.row.options[field.key] ?? '')) return
-  const kept = props.rowFields
-    .slice(0, index)
-    .map((one) => [one.key, props.row.options[one.key] ?? ''])
-  emit('update', {
-    options: Object.fromEntries([...kept, [field.key, value]].filter(([, one]) => one !== '')),
-  })
+  const patch = getFieldPatch(props.row, props.rowFields, index, value)
+  if (patch) emit('update', patch)
 }
 </script>
 

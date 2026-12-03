@@ -30,6 +30,7 @@ const (
 // transfer is one file fetched from an address.
 type transfer struct {
 	client         *http.Client
+	maxBytes       int64
 	address        string
 	dest           string
 	sum            string
@@ -41,6 +42,7 @@ type transfer struct {
 
 func newClient() *http.Client {
 	return &http.Client{
+		Transport: newTransport(),
 		CheckRedirect: func(request *http.Request, via []*http.Request) error {
 			if request.URL.Scheme != "https" {
 				return fmt.Errorf("%s redirects to %s", via[len(via)-1].URL, request.URL)
@@ -61,7 +63,7 @@ func (t transfer) fetch(ctx context.Context) error {
 	}
 	err = retry(ctx, t.backoff, isTransient, func() error { return t.append(ctx, part) })
 	if err != nil {
-		if errors.Is(err, ErrChecksum) {
+		if errors.Is(err, ErrChecksum) || errors.Is(err, ErrTooLarge) {
 			return errors.Join(err, os.Remove(part))
 		}
 		return err
@@ -108,21 +110,19 @@ func (t transfer) append(ctx context.Context, part string) (err error) {
 	}
 	defer closeAndJoin(&err, answer.Body)
 
-	switch {
-	case answer.StatusCode == http.StatusRequestedRangeNotSatisfiable && offset > 0:
-		return t.finish(hasher, offset)
-	case answer.StatusCode == http.StatusPartialContent && offset > 0:
-	case answer.StatusCode == http.StatusOK:
-		offset = 0
-		hasher.Reset()
-	default:
-		return &statusError{address: t.address, status: answer.Status, code: answer.StatusCode}
+	offset, isComplete, err := t.getStart(answer, hasher, offset)
+	if err != nil || isComplete {
+		return err
 	}
 	total := answer.ContentLength
 	if total >= 0 {
 		total += offset
 	}
-	byteCount, err := t.store(part, answer.Body, hasher, offset, total)
+	body, err := t.limitBody(answer.Body, offset, total)
+	if err != nil {
+		return err
+	}
+	byteCount, err := t.store(part, body, hasher, offset, total)
 	if err != nil {
 		return fmt.Errorf("fetching %s: %w", t.address, err)
 	}
@@ -229,7 +229,7 @@ type statusError struct {
 func (e *statusError) Error() string { return fmt.Sprintf("fetching %s: %s", e.address, e.status) }
 
 func isTransient(err error) bool {
-	if errors.Is(err, ErrChecksum) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(err, ErrChecksum) || errors.Is(err, ErrTooLarge) || errors.Is(err, ErrPrivateAddress) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return false
 	}
 	if status, ok := errors.AsType[*statusError](err); ok {
@@ -237,4 +237,18 @@ func isTransient(err error) bool {
 	}
 
 	return !isAccessDenied(err)
+}
+
+func (t transfer) getStart(answer *http.Response, hasher hash.Hash, offset int64) (int64, bool, error) {
+	switch {
+	case answer.StatusCode == http.StatusRequestedRangeNotSatisfiable && offset > 0:
+		return offset, true, t.finish(hasher, offset)
+	case answer.StatusCode == http.StatusPartialContent && offset > 0:
+		return offset, false, nil
+	case answer.StatusCode == http.StatusOK:
+		hasher.Reset()
+		return 0, false, nil
+	default:
+		return 0, false, &statusError{address: t.address, status: answer.Status, code: answer.StatusCode}
+	}
 }

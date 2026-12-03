@@ -81,6 +81,10 @@ When('the person answers {string} to the question:', async ({ person }, button: 
   await person.window.answerWholeQuestion(button, question)
 })
 
+Then('no question is asked', async ({ person }) => {
+  await person.window.expectNoDialog()
+})
+
 Then('the dialog does not show {string}', async ({ person }, text: string) => {
   await person.window.expectDialogWithout(text)
 })

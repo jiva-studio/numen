@@ -55,7 +55,7 @@ func TestProvision_MockModelsReturnPlaceholders(t *testing.T) {
 	t.Setenv(provision.EnvMockML, "true")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
-	registry := newDependencyRegistry(GetClock(NewResources()), nil, "")
+	registry := newDependencyRegistry(GetClock(NewResources()), nil, "", nil)
 
 	model := manifest.DependencyRequirement{
 		ID: "pp-ocr-det", Kind: manifest.DependencyKindModel,
@@ -88,7 +88,7 @@ func TestAModelIsFetchedIntoTheFolderTheHostShares(t *testing.T) {
 	t.Setenv(provision.EnvMockML, "")
 	t.Setenv("NUMEN_MODELS_DIR", "")
 	body := []byte("model weights")
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if _, err := w.Write(body); err != nil {
 			t.Error(err)
 		}
@@ -101,7 +101,7 @@ func TestAModelIsFetchedIntoTheFolderTheHostShares(t *testing.T) {
 		SourceURL: server.URL + "/model.onnx", ChecksumSHA256: hex.EncodeToString(sum[:]),
 	}
 
-	resolved, err := newDependencyRegistry(GetClock(NewResources()), nil, models).Provision(t.Context(), req, nil)
+	resolved, err := newDependencyRegistry(GetClock(NewResources()), nil, models, server.Client()).Provision(t.Context(), req, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

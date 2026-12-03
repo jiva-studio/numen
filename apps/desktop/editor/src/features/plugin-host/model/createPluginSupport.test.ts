@@ -14,7 +14,6 @@ import type { Manifest } from '@numen/core-client'
 import { createMockManifest } from '@numen/core-client/testing'
 import { createTestPluginSupport, type TestPluginSupportDeps } from '@/testing/pluginSupport'
 import { createAnsweredApi } from '@/testing/coreAnswers'
-import { getNoteIcon } from '@/entities/note'
 import { createSettingsCoreApi } from '@/testing/settingsWire'
 import type { PluginSettingInfo } from '@/entities/settings'
 
@@ -533,7 +532,7 @@ describe('the plugins the window loads', () => {
       title: 'Sample',
       icon,
     })
-    expect(getNoteIcon('sample')).toBe(icon)
+    expect(windowTabs.kinds.findKindIcon('sample')).toBe(icon)
     const tabId = await windowTabs.tabs.openTabOfKind('sample', 'a.md')
     expect(windowTabs.tabs.getTab(tabId ?? '')).toBeDefined()
 
@@ -560,6 +559,6 @@ describe('the plugins the window loads', () => {
     expect(ctx.host.vault.texts).toBeDefined()
 
     pluginHost.lifecycle.disposePlugin('md.numen.a')
-    expect(getNoteIcon('sample')).not.toBe(icon)
+    expect(windowTabs.kinds.findKindIcon('sample')).toBeUndefined()
   })
 })

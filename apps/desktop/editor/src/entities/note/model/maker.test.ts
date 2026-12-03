@@ -11,7 +11,6 @@ import { createLostConnection, type CoreAnswers } from '@numen/core-client/testi
 import { getRelationErrorWords } from '@numen/plugin-loader'
 
 import { createNoteWriter, type NoteMakingApi } from './maker'
-import { getNoteIcon, registerTabKindIcon } from './icons'
 import { createAnsweredApi } from '@/testing/coreAnswers'
 import { createWriter } from '@/testing/writer'
 
@@ -142,21 +141,5 @@ describe('making a note under a name a person gave it', () => {
     ).toBeNull()
     expect(last()).toContain('Numen is not responding')
     expect(messages.at(-1)?.kind).toBe('error')
-  })
-})
-
-describe('registerTabKindIcon', () => {
-  it('keeps the newer icon when an older disposer runs late', () => {
-    const fallback = getNoteIcon(undefined)
-    const first = { name: 'FirstIcon' }
-    const second = { name: 'SecondIcon' }
-    const disposeFirst = registerTabKindIcon('sample', first)
-    const disposeSecond = registerTabKindIcon('sample', second)
-
-    disposeFirst()
-    expect(getNoteIcon('sample')).toBe(second)
-
-    disposeSecond()
-    expect(getNoteIcon('sample')).toBe(fallback)
   })
 })

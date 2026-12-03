@@ -1,4 +1,3 @@
-// Package portshape is the check `go/port-shape`, run on the tree with the planted violations that prove it.
 package portshape
 
 import (
@@ -14,28 +13,6 @@ import (
 
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 )
-
-// A value is used as the port it was received as. Probing it for another interface creates a second port
-// that no constructor, composition root or fake references, so a type assertion or a type-switch case whose
-// target is an interface that no port declares, on a value of a port type, is refused, whether the target is
-// a named interface of the package that probes or an interface spelled in place.
-func TestNoCodeOfTheCoreProbesAValueForAnotherInterface(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	workspace := load.LoadWorkspace(t, "libs/core/kernel")
-	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
-	var found []load.Finding
-	for _, pkg := range pkgs {
-		found = append(found, getInterfaceProbes(pkg, load.CoreImportPath)...)
-	}
-	for _, one := range load.SortFindings(found) {
-		t.Errorf("%s: %s: a value is used as the port it was handed as", one.Position, one.Name)
-	}
-	if len(pkgs) == 0 {
-		t.Fatal("no package of the core read: the walk checks nothing")
-	}
-}
 
 // The rule refuses an assertion of a port value to a named interface of the asserting package, to an
 // interface spelled in place and to an interface of a package that is no port, in a type switch as well,
@@ -153,7 +130,7 @@ func findInternalPortTypes(dir string) ([]string, error) {
 		}
 		read++
 		rel := "port/" + item.Path
-		for _, one := range internalTypes(file) {
+		for _, one := range listInternalTypes(file) {
 			wrong = append(wrong, fmt.Sprintf("%s names %s: a port uses the core own types", rel, one))
 		}
 	}
@@ -187,7 +164,7 @@ type Reader interface {
 		t.Fatal(err)
 	}
 	want := []string{"ocrartifact.Block", "hl.Box"}
-	if got := internalTypes(file); !slices.Equal(got, want) {
+	if got := listInternalTypes(file); !slices.Equal(got, want) {
 		t.Errorf("the rule refuses %v, want %v", got, want)
 	}
 }

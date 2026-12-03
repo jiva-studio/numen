@@ -170,6 +170,14 @@ A comment describes the active behavior or invariant. It does not argue, justify
 
 ---
 
+## 11. State of a plugin frontend
+
+A plugin frontend keeps no mutable state at module scope: no `let`, and no `ref`, `reactive`, `shallowRef` or `Map` created at the top level of a module that a model or a component reads. A window loads one instance of a plugin, but two windows, two activations and every test share a module, so what a module holds is shared with them. `apps/desktop` has the same rule in its `AGENTS.md`.
+
+- **State is created in `activate`**, or in a factory it calls, and returned from it: `createRecordings(hosts)`, `createPDFReaderPreferences(context)`. A host service the plugin holds reaches the model as an argument of that factory, never through a setter.
+- **A component receives what it reads as a prop.** `activate` registers the component through a small wrapper that adds the prop to what the host passes (`withRecordings`, `withPreferences`); a model reads nothing from a module that is not a constant.
+- **Constants stay**: a literal, a frozen table, a regular expression, and a client that holds no state.
+
 ## 12. Verification
 
 ```bash

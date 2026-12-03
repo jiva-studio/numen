@@ -4,7 +4,6 @@
 import { describe, expect, it } from 'vitest'
 import { AudioLines, File, FileText, Folder, FolderOpen, Layers } from '@lucide/vue'
 import type { Entry } from '@/entities/file'
-import { registerTabKindIcon } from '@/entities/note'
 import { getEntryIcon } from './entryIcon'
 
 const entry = (overrides: Partial<Entry> = {}): Entry => ({
@@ -38,16 +37,16 @@ describe('the icon of an entry', () => {
     expect(getEntryIcon(entry({ type: 'note' }), false)).toBe(FileText)
     expect(getEntryIcon(entry({ type: 'link', tabKind: 'recording' }), false)).toBe(FileText)
 
-    const unregister = registerTabKindIcon('recording', AudioLines)
-    expect(getEntryIcon(entry({ type: 'link', tabKind: 'recording' }), false)).toBe(AudioLines)
-    unregister()
+    const findKindIcon = (kind: string) => (kind === 'recording' ? AudioLines : undefined)
+    expect(
+      getEntryIcon(entry({ type: 'link', tabKind: 'recording' }), false, undefined, findKindIcon),
+    ).toBe(AudioLines)
   })
 
   it('is not drawn by a tab kind whose name is the type of the note', () => {
-    const unregister = registerTabKindIcon('deck', Layers)
+    const findKindIcon = (kind: string) => (kind === 'deck' ? Layers : undefined)
 
-    expect(getEntryIcon(entry({ type: 'deck' }), false)).toBe(FileText)
-    unregister()
+    expect(getEntryIcon(entry({ type: 'deck' }), false, undefined, findKindIcon)).toBe(FileText)
   })
 
   it('is the icon of the reader that opens a file that is no note', () => {

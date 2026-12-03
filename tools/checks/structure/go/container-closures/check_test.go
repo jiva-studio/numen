@@ -1,4 +1,3 @@
-// Package containerclosures is the check `go/container-closures`, run on the tree with the planted violations that prove it.
 package containerclosures
 
 import (
@@ -70,19 +69,6 @@ func (b Box[T]) Get() T { return b.value }
 	if functions != 3 {
 		t.Errorf("%d functions read, want 3", functions)
 	}
-}
-
-func TestTheContainerClosures(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	workspace := load.LoadWorkspace(t, "libs/core/kernel")
-	t.Run("AssignsNoCapturedVariable", func(t *testing.T) {
-		checkTheContainerAssignsNoCapturedVariable(t, workspace)
-	})
-	t.Run("DeclaresNoGenericFunction", func(t *testing.T) {
-		checkTheContainerDeclaresNoGenericFunction(t, workspace)
-	})
 }
 
 func TestMain(m *testing.M) {

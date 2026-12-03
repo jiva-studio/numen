@@ -14,7 +14,7 @@ import type { WindowApi } from './createWindowApi'
 
 export function createWindowFoundation(api: WindowApi) {
   const { configuration } = api
-  const log = createRecordedMessageLog(createMessageLog(), api.window.logs)
+  const log = createRecordedMessageLog(createMessageLog(), api.window.recordMessage)
   const rest = createSettingsStore(
     configuration.settings,
     SETTINGS_WORDS,

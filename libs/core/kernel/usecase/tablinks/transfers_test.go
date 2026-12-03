@@ -601,3 +601,30 @@ func TestMoveEndsWithCanceledWhenTheTabOwnerChanges(t *testing.T) {
 		t.Error("window-t accepted plex:2 after window-c took it")
 	}
 }
+
+func TestNextWaitsForTheNextEventOfTheWindow(t *testing.T) {
+	r, _ := newTestRegistry(t)
+	mine, other := r.Watch("window-a"), r.Watch("window-b")
+	defer mine.Close()
+	defer other.Close()
+
+	r.Highlight("window-b", true)
+	r.Highlight("window-a", true)
+
+	event, isOpen := mine.Next(t.Context())
+	if !isOpen || event.Highlight == nil || event.Highlight.WindowID != "window-a" {
+		t.Errorf("window-a was given %+v, %v, want the highlight of window-a", event, isOpen)
+	}
+}
+
+func TestNextEndsWhenTheWatchIsCanceled(t *testing.T) {
+	r, _ := newTestRegistry(t)
+	watch := r.Watch("window-a")
+	defer watch.Close()
+
+	r.Cancel("window-a")
+
+	if _, isOpen := watch.Next(t.Context()); isOpen {
+		t.Error("a canceled watch was given an event")
+	}
+}

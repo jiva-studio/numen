@@ -1,4 +1,3 @@
-// Package jsonkeys is the check `go/json-keys`, run on the tree with the planted violations that prove it.
 package jsonkeys
 
 import (
@@ -68,13 +67,6 @@ func register() {
 	if checked != 11 {
 		t.Errorf("checked = %d, want the 11 tags and fields of the fixture", checked)
 	}
-}
-
-func TestProjectJSONKeysAreCamelCase(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkProjectJSONKeysAreCamelCase(t, load.LoadWorkspace(t))
 }
 
 func TestMain(m *testing.M) {

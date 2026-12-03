@@ -1,10 +1,7 @@
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { editorNotePath, type EditorHandle, type NoteTabState } from '@numen/plugin-sdk'
-import { parseFrontmatter, type FrontmatterResult } from '../lib/frontmatter'
-import { getFrontmatterError } from '../lib/frontmatterError'
 import { createWikilinkExtension } from '../lib/wikilinks'
 import type { Extension } from '@codemirror/state'
-import { getPluginExtensions, pluginExtensionEntries } from './pluginExtensions'
 
 export interface DocumentOptions {
   readonly modelValue?: string
@@ -31,6 +28,7 @@ function getDocumentPath(props: DocumentOptions): string {
 /** The extensions the caller passes, else the wikilink completion over the notes the host offers, then those other plugins add. */
 export function getEditorExtensions(
   props: DocumentOptions & { readonly extensions?: Extension | readonly Extension[] | undefined },
+  added: readonly Extension[],
 ): Extension | undefined {
   const links = props.state?.wikilinks
   const own = props.extensions
@@ -38,7 +36,6 @@ export function getEditorExtensions(
     : links
       ? createWikilinkExtension(links)
       : undefined
-  const added = getPluginExtensions(pluginExtensionEntries.value)
   if (added.length === 0) return own
   const withPath = [editorNotePath.of(getDocumentPath(props)), ...added]
   return own ? [own, ...withPath] : withPath
@@ -60,16 +57,11 @@ export function useMarkdownDocument(
   const initialContent = ref(getInitialBody())
 
   const isDirty = computed(() => docContent.value !== initialContent.value)
-  const frontmatter = computed<FrontmatterResult>(() => parseFrontmatter(docContent.value))
-  const frontmatterError = computed(() => getFrontmatterError(docContent.value))
 
   const isLoading = computed(() => getNoteState(props)?.isLoading.value === true)
 
   const displayErrorMessage = computed<string>(
-    () =>
-      props.errorMessage?.trim() ||
-      getNoteState(props)?.errorMessage.value.trim() ||
-      frontmatterError.value,
+    () => props.errorMessage?.trim() || getNoteState(props)?.errorMessage.value.trim() || '',
   )
 
   watch(getInitialBody, (next) => {
@@ -114,7 +106,6 @@ export function useMarkdownDocument(
   return {
     docContent,
     isDirty,
-    frontmatter,
     isLoading,
     displayErrorMessage,
     onUpdateModelValue,

@@ -3,11 +3,13 @@
 package service
 
 import (
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/heads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listheads"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/accountwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
@@ -31,13 +33,17 @@ type Backend struct {
 
 // NewBackend returns the backend over the dependencies of a pass.
 func NewBackend(deps syncvault.Deps) *Backend {
-	headsDeps := heads.Deps{
-		Catalog: deps.CatalogAccess, CatalogFormat: deps.CatalogFormat, Chain: deps.Chain,
-		Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Crypto: deps.Crypto, Identity: deps.Identity,
-	}
+	listing := listheads.NewListHeads(listheads.Deps{
+		Keys: catalog.NewListVaultKeys(catalog.Deps{
+			Catalog: deps.CatalogAccess, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Host: deps.Host, State: deps.State,
+			Journals: deps.Restore.Mirror, Cloud: deps.Cloud, Challenges: deps.Challenges, Forget: deps.Forget, Health: deps.Health,
+			Random: deps.Random, Locker: deps.Locker,
+		}),
+		Heads: restore.NewListVaultHeads(restore.HeadDeps{Identity: deps.Identity, Chain: deps.Chain, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat}),
+	})
 	return &Backend{
 		life: nil, Downloads: nil, Invites: nil,
-		Vaults:         vaultwire.New(deps, heads.New(headsDeps)),
+		Vaults:         vaultwire.New(deps, listing),
 		Shares:         sharewire.New(deps),
 		ReceivedShares: sharewire.NewReceivedShares(deps),
 		Subscription:   subscriptionwire.New(deps),

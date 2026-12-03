@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/edit"
+	getday "github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/queryfns"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/tasktools"
 )
@@ -50,7 +51,11 @@ func newTwoVaults(t *testing.T) *twoVaults {
 		t.Fatal(err)
 	}
 	lock := ports.NewWriteLock()
-	scope := tasktools.Scope{Tasks: tasks, Editor: edit.New(w.a, w.a, tasks, lock), Completer: complete.New(w.a, w.a, tasks, lock)}
+	editor := edit.New(w.a, w.a, tasks, lock)
+	scope := tasktools.Scope{
+		Tasks: tasks, Editor: editor,
+		Completer: complete.NewSetListedTaskDone(editor, complete.New(w.a, w.a, tasks, lock), getday.New(testClock{})),
+	}
 	w.vaults = NewVaults(func(context.Context) (domain.VaultID, error) { return "a", nil }, tasks, scope)
 	return w
 }

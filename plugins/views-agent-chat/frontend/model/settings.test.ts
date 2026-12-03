@@ -6,10 +6,9 @@ import { createSettingsOpener } from './settings'
 describe('createSettingsOpener', () => {
   it('does not throw when host has no commands', () => {
     const host = createMockHostServices()
-    const { commands: _commands, ...uiWithoutCommands } = host.ui
     const showSpy = vi.spyOn(host.ui.notices, 'show')
     const plugin = createMockPluginContext({ pluginId: 'md.numen.views.agent.chat' })
-    const open = createSettingsOpener(plugin, { ui: uiWithoutCommands })
+    const open = createSettingsOpener(plugin, { notices: host.ui.notices })
 
     expect(() => open()).not.toThrow()
     expect(showSpy).not.toHaveBeenCalled()
@@ -22,17 +21,7 @@ describe('createSettingsOpener', () => {
       throw new Error('cannot open settings')
     })
     const plugin = createMockPluginContext({ pluginId: 'md.numen.views.agent.chat' })
-    const open = createSettingsOpener(plugin, {
-      ui: {
-        ...host.ui,
-        commands: {
-          getIds: () => [],
-          watch: () => ({ dispose: () => undefined }),
-          listItems: async () => [],
-          run,
-        },
-      },
-    })
+    const open = createSettingsOpener(plugin, { notices: host.ui.notices, commands: { run } })
 
     open()
     await Promise.resolve()

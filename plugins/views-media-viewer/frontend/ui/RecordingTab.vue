@@ -20,7 +20,7 @@ const props = defineProps<{
   readonly path?: string
   readonly file?: string
   readonly state?: Partial<ReaderTabState>
-  readonly recordings?: Recordings
+  readonly recordings: Recordings
   readonly how?: TranscriptOptions
 }>()
 

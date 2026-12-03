@@ -17,8 +17,8 @@ type WriteRecorder interface {
 }
 
 // VaultOpener opens a vault for this installation: the walk that brings the
-// index up to date with it, the watch that keeps it up to date while open, and
-// the reconciliation a write requests.
+// index up to date with it, the watch that keeps it up to date while open,
+// the reconciliation a write requests, and the sweep of the text versions of the paths it no longer holds.
 type VaultOpener struct {
 	ShouldRebuild bool
 
@@ -26,6 +26,7 @@ type VaultOpener struct {
 	scan     Rebuildable
 	Buffered WriteRecorder
 	Refresh  Refresher
+	sweep    *SweepVersions
 }
 
 // Rebuildable is the walk of a vault, which can be set to rebuild the index instead of trusting it.
@@ -33,13 +34,17 @@ type Rebuildable interface {
 	SetRebuild(rebuild bool) Scan
 }
 
-// ConfigureVaultOpener constructs a VaultOpener with the given watcher, scan, buffered repository, and refresh.
-func ConfigureVaultOpener(watcher VaultWatcher, scan Rebuildable, buffered WriteRecorder, refresh Refresher) *VaultOpener {
+// ConfigureVaultOpener constructs a VaultOpener with the given watcher, scan, buffered repository, refresh and
+// sweep.
+func ConfigureVaultOpener(
+	watcher VaultWatcher, scan Rebuildable, buffered WriteRecorder, refresh Refresher, sweep *SweepVersions,
+) *VaultOpener {
 	return &VaultOpener{
 		watcher:  watcher,
 		scan:     scan,
 		Buffered: buffered,
 		Refresh:  refresh,
+		sweep:    sweep,
 	}
 }
 
@@ -60,6 +65,7 @@ func (o *VaultOpener) Begin(
 		buffered:     o.Buffered,
 		refresh:      o.Refresh,
 		scan:         scan,
+		sweep:        o.sweep,
 		vault:        v,
 		errorHandler: errorHandler,
 	}
@@ -75,6 +81,7 @@ type OpenVault struct {
 	buffered     WriteRecorder
 	refresh      Refresher
 	scan         progressScanner
+	sweep        *SweepVersions
 	vault        domain.Vault
 	errorHandler window.ErrorHandler
 	watching     runner
@@ -96,7 +103,8 @@ type runner interface {
 // GetUnwatchedReason is why the vault is not being followed, and nothing while it is.
 func (o *OpenVault) GetUnwatchedReason() error { return o.unwatched }
 
-// Read traverses the vault into the index and returns what the walk did.
+// Read traverses the vault into the index and returns what the walk did. It then deletes the text versions of the
+// paths the index and the vault no longer hold.
 func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanResult, error) {
 	o.buffered.StartRecording()
 
@@ -111,6 +119,9 @@ func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanR
 		return res, err
 	}
 	if _, err := o.refresh.Execute(ctx, o.vault, recSession); err != nil {
+		o.handleError(err)
+	}
+	if err := o.sweep.Execute(ctx, o.vault); err != nil {
 		o.handleError(err)
 	}
 	return res, nil

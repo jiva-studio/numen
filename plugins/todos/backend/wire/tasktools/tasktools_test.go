@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/edit"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
+	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/tasktools"
 )
 
@@ -52,10 +53,11 @@ func newSession(t *testing.T) *session {
 		t.Fatal(err)
 	}
 	lock := ports.NewWriteLock()
+	editor := edit.New(vault, vault, tasks, lock)
 	scope := tasktools.Scope{
 		Tasks:     tasks,
-		Editor:    edit.New(vault, vault, tasks, lock),
-		Completer: complete.New(vault, vault, tasks, lock),
+		Editor:    editor,
+		Completer: complete.NewSetListedTaskDone(editor, complete.New(vault, vault, tasks, lock), today.New(fixedClock{})),
 	}
 	registry, err := tasktools.New(oneVault{scope: scope}, fixedClock{}).BuildRegistry()
 	if err != nil {

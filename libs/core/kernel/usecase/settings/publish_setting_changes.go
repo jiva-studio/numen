@@ -1,6 +1,10 @@
 package settings
 
-import settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+import (
+	"sync"
+
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+)
 
 // ChangeBroker keeps the readers of the setting changes and the values they were last told.
 type ChangeBroker interface {
@@ -23,6 +27,7 @@ type FileWatcher interface {
 // PublishSettingChanges tells the readers of the settings which settings changed. A nil broker delivers
 // nothing, and neither does a settings file whose path cannot be found: the error goes to report.
 type PublishSettingChanges struct {
+	mu          sync.Mutex
 	broker      ChangeBroker
 	watcher     FileWatcher
 	list        *ListSettingValues
@@ -48,7 +53,8 @@ func NewPublishSettingChanges(list *ListSettingValues, deps PublishDeps) *Publis
 	}
 }
 
-// Subscribe starts delivering to a new reader. The first reader starts the watch of the file. The returned
+// Subscribe starts delivering to a new reader. The first reader starts the watch of the file, and a refresh that
+// the watch triggers waits until the broker holds the values the first reader read. The returned
 // function stops the delivery and closes the channel.
 func (u *PublishSettingChanges) Subscribe() (<-chan []settingsdomain.Setting, func()) {
 	if u.broker == nil {
@@ -59,6 +65,8 @@ func (u *PublishSettingChanges) Subscribe() (<-chan []settingsdomain.Setting, fu
 		u.report(err)
 		return createClosedChanges()
 	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
 	changes, leave, isFirst := u.broker.Join()
 	if isFirst {
 		stop := u.watcher.WatchFile(path, u.report, u.Refresh)
@@ -72,9 +80,15 @@ func (u *PublishSettingChanges) Subscribe() (<-chan []settingsdomain.Setting, fu
 	return changes, leave
 }
 
-// Refresh delivers every setting that differs from what the readers were last told.
+// Refresh delivers every setting that differs from what the readers were last told. Reading the settings and
+// telling the broker are one step: refreshes do not overlap, so the readers get the values in the order they were read.
 func (u *PublishSettingChanges) Refresh() {
-	if u.broker == nil || !u.broker.IsActive() {
+	if u.broker == nil {
+		return
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if !u.broker.IsActive() {
 		return
 	}
 	now, err := u.read()
