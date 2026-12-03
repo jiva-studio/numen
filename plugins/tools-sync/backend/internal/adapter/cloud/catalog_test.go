@@ -30,13 +30,13 @@ func TestReplayEntry_PreservesUnknownCatalogFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	codec := cloud.CatalogFormat{}
-	decoded, err := codec.DecodeEntry(stored)
+	recorder := &catalogRecorder{}
+	catalog := cloud.NewCatalog(recorder, nil)
+	decoded, err := catalog.DecodeEntry(stored)
 	if err != nil {
 		t.Fatal(err)
 	}
-	recorder := &catalogRecorder{}
-	isCommitted, version, err := cloud.NewCatalog(recorder, nil).ReplayEntry(t.Context(), decoded.StoredBytes)
+	isCommitted, version, err := catalog.ReplayEntry(t.Context(), decoded.StoredBytes)
 	if err != nil || !isCommitted || version != entry.GetVersion() {
 		t.Fatalf("ReplayEntry = %t, %d, %v", isCommitted, version, err)
 	}

@@ -3,12 +3,15 @@ package restore
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
 	domainrestore "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
 
@@ -69,6 +72,11 @@ type fakeAccountCatalog struct {
 	getFn    func(call int) ([]*vaultlink.CatalogEntry, error)
 	replayFn func(call int, stored []byte) (bool, uint64, error)
 	replayed [][]byte
+	format   *fakeJournalFormat
+}
+
+func (c *fakeAccountCatalog) DecodeEntry(stored []byte) (*vaultlink.CatalogEntry, error) {
+	return c.format.DecodeEntry(stored)
 }
 
 func (c *fakeAccountCatalog) GetEntries(context.Context) ([]*vaultlink.CatalogEntry, error) {
@@ -143,6 +151,24 @@ func (f *fakeJournalFormat) DecodeEntry(stored []byte) (*vaultlink.CatalogEntry,
 	}, nil
 }
 
+func (*fakeJournalFormat) CheckEntry(*vaultlink.CatalogEntry) error { return nil }
+
+func (*fakeJournalFormat) GetEntryID(entry *vaultlink.CatalogEntry) [32]byte {
+	return sha256.Sum256(fmt.Appendf(nil, "entry:%x:%x", getTestEntryMessage(entry), entry.Signature))
+}
+
+func (*fakeJournalFormat) GetEntryMessage(entry *vaultlink.CatalogEntry) []byte {
+	return getTestEntryMessage(entry)
+}
+
+func (*fakeJournalFormat) VerifySignature(key, signature, message []byte) bool {
+	return bytes.Equal(signature, signTestRevision(key, message))
+}
+
+func getTestEntryMessage(entry *vaultlink.CatalogEntry) []byte {
+	return fmt.Appendf(nil, "message:%d:%x:%x:%t:%x:%x", entry.Version, entry.PrevHash, entry.VaultID, entry.IsCreatingVault, entry.AuthorKey, entry.EncryptedBody)
+}
+
 type recoverFixture struct {
 	epochs    *fakeEpochs
 	mirror    *fakeAccountMirror
@@ -156,11 +182,12 @@ type recoverFixture struct {
 func newRecoverFixture(t *testing.T) *recoverFixture {
 	t.Helper()
 	chainBytes, deviceKey := newTestRestoreChain(t)
+	format := &fakeJournalFormat{}
 	f := &recoverFixture{
 		epochs:    &fakeEpochs{id: []byte("epoch-0001")},
 		mirror:    &fakeAccountMirror{},
-		catalog:   &fakeAccountCatalog{},
-		format:    &fakeJournalFormat{},
+		format:    format,
+		catalog:   &fakeAccountCatalog{format: format},
 		chain:     &fakeAccountChain{raw: chainBytes},
 		deviceKey: deviceKey,
 	}
@@ -170,17 +197,28 @@ func newRecoverFixture(t *testing.T) *recoverFixture {
 		Catalog:       f.catalog,
 		CatalogFormat: f.format,
 		Chain:         f.chain,
+		Identity:      &fakeIdentity{id: session.Identity{DeviceSignKey: deviceKey, Chain: chainBytes}},
 	})
 	return f
 }
 
-func encodeTestCatalogEntry(t *testing.T, f *fakeJournalFormat, version uint64, authorKey []byte) (*vaultlink.CatalogEntry, []byte) {
-	t.Helper()
+func newTestCatalogEntry(f *fakeJournalFormat, version uint64, authorKey []byte) *vaultlink.CatalogEntry {
 	entry := &vaultlink.CatalogEntry{
 		Version:   version,
 		VaultID:   makeTestID(byte(version)),
 		AuthorKey: authorKey,
 	}
+	if version > 1 {
+		previous := f.GetEntryID(newTestCatalogEntry(f, version-1, authorKey))
+		entry.PrevHash = previous[:]
+	}
+	entry.Signature = signTestRevision(authorKey, f.GetEntryMessage(entry))
+	return entry
+}
+
+func encodeTestCatalogEntry(t *testing.T, f *fakeJournalFormat, version uint64, authorKey []byte) (*vaultlink.CatalogEntry, []byte) {
+	t.Helper()
+	entry := newTestCatalogEntry(f, version, authorKey)
 	raw, err := f.EncodeEntry(entry)
 	if err != nil {
 		t.Fatal(err)
@@ -311,7 +349,7 @@ func TestRecoverAccount_CheckAuthorsAndDropForeign(t *testing.T) {
 		f.chain.raw = []byte("corrupt-chain")
 
 		err := f.uc.Execute(t.Context())
-		if err == nil || !strings.Contains(err.Error(), "read the chain of the account") {
+		if err == nil || !strings.Contains(err.Error(), "read the chain of the server") {
 			t.Fatalf("err = %v, want chain parse error", err)
 		}
 		if f.mirror.writeCalls != 0 {

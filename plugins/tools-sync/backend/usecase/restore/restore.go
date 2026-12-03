@@ -8,10 +8,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -22,7 +22,7 @@ var ErrEpochUntrusted = domain.ErrEpochUntrusted
 // ErrDiverged is domain.ErrDiverged: a log on the server differs from the copy of this device, so nothing is replayed.
 var ErrDiverged = domain.ErrDiverged
 
-// ErrForeignJournal is domain.ErrForeignJournal: the copy of the catalog on this device holds an entry of another identity; it was dropped and nothing is replayed.
+// ErrForeignJournal is domain.ErrForeignJournal: the copy of the catalog on this device is not a catalog the account chain trusts; it was dropped and nothing is replayed.
 var ErrForeignJournal = domain.ErrForeignJournal
 
 // Committer commits notes to the server.
@@ -41,7 +41,7 @@ type Deps struct {
 	Epochs         ports.Epochs
 	Mirror         ports.Mirror
 	Catalog        ports.CatalogReplay
-	CatalogFormat  vaultlink.JournalFormat
+	CatalogFormat  vaultlink.CatalogFormat
 	Chain          ports.Chain
 	Identity       ports.Identity
 	Revisions      ports.RevisionReader
@@ -131,22 +131,20 @@ func (u *RecoverAccount) replayCatalog(ctx context.Context) error {
 }
 
 func (u *RecoverAccount) checkAuthors(ctx context.Context, cache domain.Journal) error {
-	raw, err := u.deps.Chain.GetAccountChain(ctx)
-	if err != nil {
-		return err
-	}
-	chain, err := identity.ParseChain(raw)
-	if err != nil {
-		return fmt.Errorf("read the chain of the account: %w", err)
-	}
-	for _, encoded := range cache.Entries {
-		entry, err := u.deps.CatalogFormat.DecodeEntry(encoded)
+	entries := make([]*vaultlink.CatalogEntry, len(cache.Entries))
+	for i, encoded := range cache.Entries {
+		entry, err := u.deps.Catalog.DecodeEntry(encoded)
 		if err != nil {
 			return err
 		}
-		if !chain.IsActiveDevice(entry.AuthorKey) {
-			return domain.ErrForeignJournal
-		}
+		entries[i] = entry
+	}
+	authors, err := getAuthors(ctx, u.deps.Identity, u.deps.Chain)
+	if err != nil {
+		return err
+	}
+	if err := vaultlink.CheckCatalog(entries, authors, u.deps.CatalogFormat, trust.GetCatalogLogID()); err != nil {
+		return fmt.Errorf("%w: %w", domain.ErrForeignJournal, err)
 	}
 	return nil
 }

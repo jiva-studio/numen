@@ -35,7 +35,7 @@ func (u *RecoverVault) readHeads(ctx context.Context, vault transfer.Vault) (hea
 }
 
 func (r headReader) read(ctx context.Context, vault transfer.Vault) (heads, error) {
-	authors, err := r.getAuthors(ctx)
+	authors, err := getAuthors(ctx, r.identity, r.chain)
 	if err != nil {
 		return heads{}, err
 	}
@@ -87,12 +87,12 @@ func (h heads) add(vault transfer.Vault, authors trust.Authors, changes []*note.
 	}
 }
 
-func (r headReader) getAuthors(ctx context.Context) (trust.Authors, error) {
-	own, err := r.identity.GetPublicIdentity(ctx)
+func getAuthors(ctx context.Context, device ports.Identity, chain ports.Chain) (trust.Authors, error) {
+	own, err := device.GetPublicIdentity(ctx)
 	if err != nil {
 		return trust.Authors{}, err
 	}
-	stored, err := r.chain.GetAccountChain(ctx)
+	stored, err := chain.GetAccountChain(ctx)
 	if err != nil {
 		return trust.Authors{}, err
 	}
