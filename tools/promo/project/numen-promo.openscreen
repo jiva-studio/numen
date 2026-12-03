@@ -11,8 +11,8 @@
     {
       "id": "asset_ac5f9616-75ef-408e-8e6b-5967bc33156e",
       "kind": "video",
-      "label": "card1_151610.mp4",
-      "originalPath": "assets/card1_151610.mp4",
+      "label": "01-write-your-notes.mp4",
+      "originalPath": "assets/cards/01-write-your-notes.mp4",
       "durationSec": 1.4,
       "sizeBytes": 150151,
       "video": {
@@ -26,8 +26,8 @@
     {
       "id": "asset_78e39a54-4fb3-4fa5-93f1-bcf65fe21c25",
       "kind": "video",
-      "label": "m_s1_154044.mp4",
-      "originalPath": "assets/m_s1_154044.mp4",
+      "label": "01-write-your-notes.mp4",
+      "originalPath": "assets/scenes/01-write-your-notes.mp4",
       "durationSec": 4.85,
       "sizeBytes": 2912678,
       "video": {
@@ -41,8 +41,8 @@
     {
       "id": "asset_94f77abf-e039-433c-8989-b6560a61c3d3",
       "kind": "video",
-      "label": "card2_151610.mp4",
-      "originalPath": "assets/card2_151610.mp4",
+      "label": "02-navigate-by-meaning.mp4",
+      "originalPath": "assets/cards/02-navigate-by-meaning.mp4",
       "durationSec": 1.2,
       "sizeBytes": 167604,
       "video": {
@@ -56,8 +56,8 @@
     {
       "id": "asset_d27abce9-c749-4f04-b3df-ce7aac551547",
       "kind": "video",
-      "label": "m_s2_154044.mp4",
-      "originalPath": "assets/m_s2_154044.mp4",
+      "label": "02-navigate-by-meaning.mp4",
+      "originalPath": "assets/scenes/02-navigate-by-meaning.mp4",
       "durationSec": 6.65,
       "sizeBytes": 5574034,
       "video": {
@@ -71,8 +71,8 @@
     {
       "id": "asset_208d300c-0a53-4fc1-b5a0-db209ee6cfb4",
       "kind": "video",
-      "label": "card3_151610.mp4",
-      "originalPath": "assets/card3_151610.mp4",
+      "label": "03-ask-your-vault.mp4",
+      "originalPath": "assets/cards/03-ask-your-vault.mp4",
       "durationSec": 1.2,
       "sizeBytes": 107806,
       "video": {
@@ -86,8 +86,8 @@
     {
       "id": "asset_d8d7caa2-8b38-4f4a-900a-160eda44b2b0",
       "kind": "video",
-      "label": "m_s3_154044.mp4",
-      "originalPath": "assets/m_s3_154044.mp4",
+      "label": "03-ask-your-vault.mp4",
+      "originalPath": "assets/scenes/03-ask-your-vault.mp4",
       "durationSec": 6.133333,
       "sizeBytes": 4963811,
       "video": {
@@ -101,8 +101,8 @@
     {
       "id": "asset_61e7ee5e-d8d0-477e-89cc-dc46f7996bad",
       "kind": "video",
-      "label": "card_control_151610.mp4",
-      "originalPath": "assets/card_control_151610.mp4",
+      "label": "04-control-your-vault.mp4",
+      "originalPath": "assets/cards/04-control-your-vault.mp4",
       "durationSec": 1.2,
       "sizeBytes": 127857,
       "video": {
@@ -116,8 +116,8 @@
     {
       "id": "asset_f3d7cf88-c363-4218-9929-f14030f87cbb",
       "kind": "video",
-      "label": "m_s4_154044.mp4",
-      "originalPath": "assets/m_s4_154044.mp4",
+      "label": "04-control-your-vault.mp4",
+      "originalPath": "assets/scenes/04-control-your-vault.mp4",
       "durationSec": 10.183333,
       "sizeBytes": 4480549,
       "video": {
@@ -131,8 +131,8 @@
     {
       "id": "asset_dbbd97b8-5b90-4dac-a3a9-5c9b548c1934",
       "kind": "video",
-      "label": "card_transcribe_151610.mp4",
-      "originalPath": "assets/card_transcribe_151610.mp4",
+      "label": "05-listen-and-transcribe.mp4",
+      "originalPath": "assets/cards/05-listen-and-transcribe.mp4",
       "durationSec": 1.2,
       "sizeBytes": 146060,
       "video": {
@@ -146,8 +146,8 @@
     {
       "id": "asset_3ed5c2b4-92bf-405e-9c81-1aa682e1a1f1",
       "kind": "video",
-      "label": "m_s5_rich_161648.mp4",
-      "originalPath": "assets/m_s5_rich_161648.mp4",
+      "label": "05-listen-and-transcribe.mp4",
+      "originalPath": "assets/scenes/05-listen-and-transcribe.mp4",
       "durationSec": 4.116667,
       "sizeBytes": 1744231,
       "video": {
@@ -161,8 +161,8 @@
     {
       "id": "asset_1384f753-3121-4903-8733-b66526c57c3d",
       "kind": "video",
-      "label": "card_yours_151610.mp4",
-      "originalPath": "assets/card_yours_151610.mp4",
+      "label": "06-make-it-yours.mp4",
+      "originalPath": "assets/cards/06-make-it-yours.mp4",
       "durationSec": 1.2,
       "sizeBytes": 105560,
       "video": {
@@ -176,8 +176,8 @@
     {
       "id": "asset_46e70953-a7a8-40e5-9c5f-c2ca0198001e",
       "kind": "video",
-      "label": "m_s6_settings_162431.mp4",
-      "originalPath": "assets/m_s6_settings_162431.mp4",
+      "label": "06-make-it-yours.mp4",
+      "originalPath": "assets/scenes/06-make-it-yours.mp4",
       "durationSec": 7.166667,
       "sizeBytes": 3919977,
       "video": {
@@ -191,9 +191,9 @@
     {
       "id": "asset_b993f661-6095-4e4b-8e9e-9c8a7d951e5a",
       "kind": "video",
-      "label": "card4_tik50_175116.mp4",
-      "originalPath": "assets/card4_tik50_175116.mp4",
-      "durationSec": 5.0,
+      "label": "07-outro-numen.mp4",
+      "originalPath": "assets/cards/07-outro-numen.mp4",
+      "durationSec": 5,
       "sizeBytes": 351101,
       "video": {
         "codec": "h264",
@@ -206,8 +206,8 @@
     {
       "id": "asset_a02ca9c7-60b5-48f4-b457-2c48c29bf4f9",
       "kind": "audio",
-      "label": "numen_vo_v4_halit_515_175116.mp3",
-      "originalPath": "assets/numen_vo_v4_halit_515_175116.mp3",
+      "label": "voiceover.mp3",
+      "originalPath": "assets/audio/voiceover.mp3",
       "durationSec": 51.5,
       "sizeBytes": 1237293,
       "audio": {
@@ -220,8 +220,8 @@
     {
       "id": "asset_3d23fee4-0cfb-4dc2-853f-1c50ded42095",
       "kind": "audio",
-      "label": "numen_bgm_1167_515_175116.mp3",
-      "originalPath": "assets/numen_bgm_1167_515_175116.mp3",
+      "label": "music.mp3",
+      "originalPath": "assets/audio/music.mp3",
       "durationSec": 51.5,
       "sizeBytes": 1236717,
       "audio": {
@@ -241,7 +241,7 @@
         "assetId": "asset_ac5f9616-75ef-408e-8e6b-5967bc33156e",
         "sourceStartSec": 0,
         "sourceEndSec": 1.4,
-        "timelineStartSec": 0.0,
+        "timelineStartSec": 0,
         "timelineEndSec": 1.4,
         "wordRefs": [],
         "origin": "user",
@@ -372,7 +372,7 @@
         "id": "clip_931a1e84-3e7c-4539-80ea-227439ca579c",
         "assetId": "asset_b993f661-6095-4e4b-8e9e-9c8a7d951e5a",
         "sourceStartSec": 0,
-        "sourceEndSec": 5.0,
+        "sourceEndSec": 5,
         "timelineStartSec": 46.5,
         "timelineEndSec": 51.5,
         "wordRefs": [],
@@ -404,7 +404,7 @@
       "fadeInMs": 100,
       "fadeOutMs": 300,
       "muted": false,
-      "label": "numen_vo_v4_halit_515_175116.mp3",
+      "label": "voiceover.mp3",
       "origin": "user"
     },
     {
@@ -421,7 +421,7 @@
       "fadeInMs": 800,
       "fadeOutMs": 2400,
       "muted": false,
-      "label": "numen_bgm_1167_515_175116.mp3",
+      "label": "music.mp3",
       "origin": "user"
     }
   ],
