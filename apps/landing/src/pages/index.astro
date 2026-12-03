@@ -5,7 +5,9 @@
 import Page from '../layouts/Page.astro'
 import SiteHeader from '../components/page/SiteHeader.astro'
 import HeroSection from '../components/page/HeroSection.astro'
+import PromoVideoTrigger from '../components/page/PromoVideoTrigger.astro'
 import WindowShot from '../components/page/WindowShot.astro'
+import { PROMO_VIDEO } from '../components/page/site'
 import PrivacyBand from '../components/page/PrivacyBand.astro'
 import FeatureRows from '../components/page/FeatureRows.astro'
 import PluginsBand from '../components/page/PluginsBand.astro'
@@ -16,7 +18,7 @@ import type { Feature } from '../components/page/features'
 import demoWindowLight from '../assets/window-demo-light.webp'
 import demoWindowDark from '../assets/window-demo-dark.webp'
 
-const title = 'numen — a privacy-first, local-first second brain that actually remembers'
+const title = 'numen — turn information into knowledge'
 const description =
   'A privacy-first, local-first notebook and spaced repetition suite: linked notes as plain Markdown files, directional concept map, PDF & EPUB reader with local OCR, offline audio transcription with on-device AI models, and an AI assistant. No account, no email, no telemetry, no vendor lock-in.'
 
@@ -140,7 +142,7 @@ const FAQ = [
 
   <main>
     <HeroSection
-      eyebrow={{ key: 'hero_eyebrow', text: 'Your second brain that actually remembers' }}
+      eyebrow={{ key: 'hero_eyebrow', text: 'Turn information into knowledge.' }}
       title={{ key: 'hero_title', html: 'Your notes, joined <em>the way you think.</em>' }}
       lede={{
         key: 'hero_lead',
@@ -148,15 +150,17 @@ const FAQ = [
       }}
       facts={FACTS}
     >
-      <WindowShot
-        app="numen"
-        title="~/Vault/Physics"
-        light={demoWindowLight}
-        dark={demoWindowDark}
-        alt="Numen workspace"
-        hasTitleBar={false}
-        eager
-      />
+      <PromoVideoTrigger src={PROMO_VIDEO} label="Watch demo">
+        <WindowShot
+          app="numen"
+          title="~/Vault/Physics"
+          light={demoWindowLight}
+          dark={demoWindowDark}
+          alt="Numen workspace"
+          hasTitleBar={false}
+          eager
+        />
+      </PromoVideoTrigger>
     </HeroSection>
     <PrivacyBand />
     <FeatureRows id="map" tone="paper" rows={FEATURES} />
@@ -177,8 +181,10 @@ const FAQ = [
   <script>
     import { initSiteControls } from '../scripts/site-controls'
     import { initReleaseLinks } from '../scripts/release-links'
+    import { initPromoLightbox } from '../scripts/promo-lightbox'
 
     initSiteControls()
+    initPromoLightbox()
     await initReleaseLinks()
   </script>
 </Page>

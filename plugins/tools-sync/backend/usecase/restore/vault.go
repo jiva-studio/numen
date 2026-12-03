@@ -37,6 +37,7 @@ type recovery struct {
 	absent  map[string]bool
 	listed  map[string]string
 	removed []vaultlink.RemovedFile
+	lost    []domainrestore.UnrestoredFile
 }
 
 // Execute runs the recovery of the vault, continuing what an earlier run left in the link. The content of this
@@ -72,7 +73,7 @@ func (u *RecoverVault) Execute(ctx context.Context, id domain.VaultID) error {
 	if err := u.markMissingBlobs(ctx, remote, found, records); err != nil {
 		return err
 	}
-	run := &recovery{deps: u.deps, id: id, vault: vault, link: link, records: records, hashes: nil, absent: map[string]bool{}, listed: nil, removed: nil}
+	run := &recovery{deps: u.deps, id: id, vault: vault, link: link, records: records, hashes: nil, absent: map[string]bool{}, listed: nil, removed: nil, lost: nil}
 	if run.hashes, err = run.readHashes(ctx, found); err != nil {
 		return err
 	}
@@ -173,6 +174,9 @@ func (r *recovery) finish(ctx context.Context, batch []domainrestore.Action) err
 	if err := r.deps.State.WriteRecords(ctx, r.id, r.records); err != nil {
 		return err
 	}
+	if err := r.writeLost(ctx); err != nil {
+		return err
+	}
 	isDone := func(id []byte) bool {
 		return slices.ContainsFunc(batch, func(action domainrestore.Action) bool { return bytes.Equal(action.FileID, id) })
 	}
@@ -199,6 +203,7 @@ func (r *recovery) executeBatch(ctx context.Context, batch []domainrestore.Actio
 			r.setRecord(r.getAdoptedRecord(action))
 		case domainrestore.Send, domainrestore.Recreate:
 			if r.absent[action.Path] {
+				r.addLost(action)
 				continue
 			}
 			file, isThere, err := r.readFile(ctx, action)
@@ -217,6 +222,27 @@ func (r *recovery) executeBatch(ctx context.Context, batch []domainrestore.Actio
 		return err
 	}
 	return r.remove(ctx, removals)
+}
+
+func (r *recovery) addLost(action domainrestore.Action) {
+	lost := domainrestore.UnrestoredFile{FileID: action.FileID, Path: action.Path, HeadRev: r.getRecord(action.FileID).HeadRev, RecordedAt: r.deps.Clock.Now().Unix()}
+	r.lost = append(r.lost, lost)
+}
+
+func (r *recovery) writeLost(ctx context.Context) error {
+	if len(r.lost) == 0 {
+		return nil
+	}
+	files, err := r.deps.Unrestored.ReadUnrestoredFiles(ctx, r.id)
+	if err != nil {
+		return err
+	}
+	for _, lost := range r.lost {
+		files = slices.DeleteFunc(files, func(one domainrestore.UnrestoredFile) bool { return bytes.Equal(one.FileID, lost.FileID) })
+		files = append(files, lost)
+	}
+	r.lost = nil
+	return r.deps.Unrestored.WriteUnrestoredFiles(ctx, r.id, files)
 }
 
 func (r *recovery) readFile(ctx context.Context, action domainrestore.Action) (transfer.File, bool, error) {
@@ -248,16 +274,52 @@ func (r *recovery) send(ctx context.Context, files []transfer.File) error {
 	if len(files) == 0 {
 		return nil
 	}
+	_, err := r.commit(ctx, files)
+	if errors.Is(err, transfer.ErrInvalidRevision) && slices.ContainsFunc(files, isRecreated) {
+		return r.sendApart(ctx, files)
+	}
+	return err
+}
+
+func (r *recovery) sendApart(ctx context.Context, files []transfer.File) error {
+	for _, file := range files {
+		_, err := r.commit(ctx, []transfer.File{file})
+		if errors.Is(err, transfer.ErrInvalidRevision) && isRecreated(file) {
+			err = r.sendAsNew(ctx, file)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *recovery) sendAsNew(ctx context.Context, file transfer.File) error {
+	old := file.FileID
+	file.FileID = nil
+	outcomes, err := r.commit(ctx, []transfer.File{file})
+	if err != nil || len(outcomes) != 1 || outcomes[0].Status != transfer.Committed {
+		return err
+	}
+	r.records = slices.DeleteFunc(r.records, func(one transfer.FileRecord) bool { return bytes.Equal(one.FileID, old) })
+	return r.deps.State.WriteRecords(ctx, r.id, r.records)
+}
+
+func (r *recovery) commit(ctx context.Context, files []transfer.File) ([]ports.CommitOutcome, error) {
 	outcomes, err := r.deps.Commit.Execute(ctx, ports.CommitInput{VaultID: r.id, Vault: r.vault, Files: files, Shares: nil})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, outcome := range outcomes {
 		if outcome.Status == transfer.Committed {
 			r.setRecord(outcome.Record)
 		}
 	}
-	return nil
+	return outcomes, nil
+}
+
+func isRecreated(file transfer.File) bool {
+	return len(file.FileID) > 0 && len(file.ParentRev) == 0
 }
 
 func (r *recovery) remove(ctx context.Context, removals []transfer.FileRecord) error {

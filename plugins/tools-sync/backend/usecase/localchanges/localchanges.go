@@ -35,7 +35,7 @@ type ScanLocalChanges struct{ deps Deps }
 func NewScanLocalChanges(deps Deps) *ScanLocalChanges { return &ScanLocalChanges{deps: deps} }
 
 // Execute returns the changed notes in the order of their paths. A note listed once is listed again until its base
-// is its hash; a note written less than ten seconds ago is listed once it is older.
+// is its hash; a note written less than ten seconds ago is listed once it is older, or at once when the input asks for it.
 func (u *ScanLocalChanges) Execute(ctx context.Context, in transfer.ScanInput) ([]transfer.Change, error) {
 	seen, err := u.deps.State.ReadSightings(ctx, in.VaultID)
 	if err != nil {
@@ -46,7 +46,7 @@ func (u *ScanLocalChanges) Execute(ctx context.Context, in transfer.ScanInput) (
 	if seen, err = u.follow(ctx, in.VaultID, files, seen); err != nil {
 		return nil, err
 	}
-	found, err := u.list(ctx, files, seen, in.Bases)
+	found, err := u.list(ctx, files, seen, in)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func readAddedFiles(ctx context.Context, files ports.Files, seen map[string]note
 	}
 }
 
-func (u *ScanLocalChanges) list(ctx context.Context, files ports.Files, seen map[string]note.FileSnapshot, bases map[string]string) ([]transfer.Change, error) {
+func (u *ScanLocalChanges) list(ctx context.Context, files ports.Files, seen map[string]note.FileSnapshot, in transfer.ScanInput) ([]transfer.Change, error) {
 	paths := make([]string, 0, len(seen))
 	for path := range seen {
 		paths = append(paths, path)
@@ -104,7 +104,7 @@ func (u *ScanLocalChanges) list(ctx context.Context, files ports.Files, seen map
 	slices.Sort(paths)
 	var found []transfer.Change
 	for _, path := range paths {
-		change, err := u.scanFile(ctx, files, path, seen, bases)
+		change, err := u.scanFile(ctx, files, path, seen, in)
 		if errors.Is(err, errUnreadable) {
 			continue
 		}
@@ -118,8 +118,8 @@ func (u *ScanLocalChanges) list(ctx context.Context, files ports.Files, seen map
 	return found, nil
 }
 
-func (u *ScanLocalChanges) scanFile(ctx context.Context, files ports.Files, path string, seen map[string]note.FileSnapshot, bases map[string]string) (*transfer.Change, error) {
-	if seen[path].Hash != "" && seen[path].Hash == bases[path] {
+func (u *ScanLocalChanges) scanFile(ctx context.Context, files ports.Files, path string, seen map[string]note.FileSnapshot, in transfer.ScanInput) (*transfer.Change, error) {
+	if seen[path].Hash != "" && seen[path].Hash == in.Bases[path] {
 		return nil, nil
 	}
 	stat, err := files.StatFile(ctx, path)
@@ -138,7 +138,7 @@ func (u *ScanLocalChanges) scanFile(ctx context.Context, files ports.Files, path
 	}
 	now := u.deps.Clock.Now()
 	seen[path] = updateSnapshot(seen[path], stat, now)
-	if stat.Hash == bases[path] || !seen[path].IsSettled(now, settleTime) {
+	if stat.Hash == in.Bases[path] || (!in.IsSettlingListed && !seen[path].IsSettled(now, settleTime)) {
 		return nil, nil
 	}
 	return &transfer.Change{Path: path, Hash: stat.Hash, Size: stat.Size, ModifiedAt: stat.ModTime.UnixNano()}, nil

@@ -17,6 +17,20 @@ export function getShelfBase(configured: string | undefined, shelf: Shelf = 'lat
 
 export const SHELF = getShelfBase(import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE)
 
+function getPromoVideoUrl(
+  override: string | undefined,
+  downloadsBase: string | undefined,
+): string {
+  if (override?.trim()) return override.trim()
+  const base = downloadsBase?.replace(/\/+$/, '').replace(/\/(latest|nightly)$/, '')
+  return `${base || 'https://dl.numen.md'}/promo/numen-promo.mp4`
+}
+
+export const PROMO_VIDEO = getPromoVideoUrl(
+  import.meta.env.PUBLIC_NUMEN_PROMO_VIDEO,
+  import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE,
+)
+
 export const BUILDS = [
   {
     id: 'macos',

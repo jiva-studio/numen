@@ -31,13 +31,19 @@ export function useTabKinds(store: TabStore) {
   const registerKind = (kind: AnyTabKind): (() => void) => {
     requireFree(byKind.value, kind)
     byKind.value = new Map(byKind.value).set(kind.kind, kind)
-    placeholders.reopenTabsOf(kind)
-    return () => {
+    const unregister = () => {
       if (byKind.value.get(kind.kind) !== kind) return
       const registered = new Map(byKind.value)
       registered.delete(kind.kind)
       byKind.value = registered
     }
+    try {
+      placeholders.reopenTabsOf(kind)
+    } catch (error) {
+      unregister()
+      throw error
+    }
+    return unregister
   }
   /** The icon a kind draws its tabs with, and nothing for a kind that is not registered or has none. */
   const findKindIcon = (kind: string): Component | undefined =>

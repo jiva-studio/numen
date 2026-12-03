@@ -1,3 +1,4 @@
+import type { LogPropertyValue } from '@numen/core-client'
 import type { WindowLogClient } from './clients'
 
 /** A warning or an error of the window as the application log keeps it. */
@@ -5,7 +6,7 @@ interface MessageRecord {
   readonly level: 'warning' | 'error'
   readonly source: 'window'
   readonly message: string
-  readonly properties: Readonly<Record<string, string>>
+  readonly properties: Readonly<Record<string, LogPropertyValue>>
 }
 
 /** Writes a message of the window to the application log. */

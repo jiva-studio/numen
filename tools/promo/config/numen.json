@@ -1,0 +1,58 @@
+{
+  "v": 1,
+  "app": {
+    "appearance": {
+      "interfaceScale": 1,
+      "textScale": 1,
+      "mode": "system",
+      "theme": "preset:numen"
+    },
+    "naming": {
+      "syncTitleAndFilename": true
+    },
+    "editor": {
+      "fontFamily": "",
+      "fontSize": 14,
+      "highlightActiveLine": false,
+      "lineHeight": 1.6,
+      "lineNumbers": false,
+      "softWrap": true
+    },
+    "performance": {
+      "profile": "balanced"
+    },
+    "search": {
+      "rerankWindow": 60,
+      "maxReranked": 300,
+      "maxRerankedBytes": 4096,
+      "defaultLimit": 20,
+      "maxLimit": 100,
+      "candidatesPerCondition": 300,
+      "maxCandidates": 1000,
+      "maxPathPrefixes": 8,
+      "mergeGapBytes": 200,
+      "maxQueryBytes": 16384
+    },
+    "logging": {
+      "level": "info"
+    }
+  },
+  "md.numen.agents.mcp.server": {
+    "enabled": false
+  },
+  "md.numen.tools.taxonomy": {
+    "enabled": true
+  },
+  "md.numen.tools.sync": {
+    "enabled": false
+  },
+  "md.numen.tools.index.stats": {
+    "enabled": false
+  },
+  "md.numen.views.tasks": {
+    "enabled": false
+  },
+  "md.numen.views.plex.graph": {
+    "focusSize": 1.48
+  }
+}
