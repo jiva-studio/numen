@@ -17,14 +17,14 @@ const status = {
 
 describe('the log of a note that opens in the reader of its extension', () => {
   it('records the extension and the reason, and the plugins of a tab kind with no editor', () => {
-    const writeLog = vi.fn(async () => undefined)
-    const report = createReaderFallbackLog({ logs: { writeLog }, status })
+    const recordMessage = vi.fn()
+    const report = createReaderFallbackLog({ recordMessage, status })
 
     report('Lectures/Gita.md', { reason: 'no-editor', tabKind: 'note' })
     report('Lectures/Gita.md', { reason: 'no-tab-kind' })
     report('Lectures/Bhagavatam.MD', { reason: 'no-file-kind' })
 
-    expect(writeLog.mock.calls).toStrictEqual([
+    expect(recordMessage.mock.calls).toStrictEqual([
       [
         {
           level: 'warning',

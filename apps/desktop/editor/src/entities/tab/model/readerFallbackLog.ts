@@ -1,10 +1,10 @@
 import type { PluginStatus } from '@numen/plugin-loader'
-import type { WindowLogClient } from '@/shared/api/clients'
+import type { MessageRecorder } from '@/shared/api/messageRecorder'
 import { getExtension, type ReaderFallback } from './openers'
 
 /** The log the entries go to and the plugin status that names the plugins of a tab kind. */
 export interface ReaderFallbackLogDeps {
-  readonly logs: Pick<WindowLogClient, 'writeLog'>
+  readonly recordMessage: MessageRecorder
   readonly status: Pick<PluginStatus, 'findPluginsOf' | 'getPluginFailure'>
 }
 
@@ -26,21 +26,19 @@ export function createReaderFallbackLog(
 
   return (path, fallback) => {
     const extension = getExtension(path)
-    deps.logs
-      .writeLog({
-        level: 'warning',
-        source: 'window',
-        message: 'Note opened in the reader of its extension',
-        properties:
-          fallback.reason === 'no-editor'
-            ? {
-                extension,
-                reason: fallback.reason,
-                tabKind: fallback.tabKind,
-                plugins: describePlugins(fallback.tabKind),
-              }
-            : { extension, reason: fallback.reason },
-      })
-      .catch(() => undefined)
+    deps.recordMessage({
+      level: 'warning',
+      source: 'window',
+      message: 'Note opened in the reader of its extension',
+      properties:
+        fallback.reason === 'no-editor'
+          ? {
+              extension,
+              reason: fallback.reason,
+              tabKind: fallback.tabKind,
+              plugins: describePlugins(fallback.tabKind),
+            }
+          : { extension, reason: fallback.reason },
+    })
   }
 }
