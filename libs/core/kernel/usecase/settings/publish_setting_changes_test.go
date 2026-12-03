@@ -150,7 +150,7 @@ func waitForTheme(t *testing.T, changes <-chan []settingsdomain.Setting, want st
 // Two refreshes that overlap read and publish one after the other, so a reader is never told an older value after
 // a newer one.
 func TestRefreshesDoNotOverlap(t *testing.T) {
-	file := &themeFile{memoryFile: &memoryFile{}, theme: `"a"`}
+	file := &themeFile{memoryFile: &memoryFile{}, theme: "a"}
 	broker, watcher := newChangeBroker(), &countingWatcher{}
 	feed := newThemeFeed(file, broker, watcher)
 	changes, leave := feed.Subscribe()
@@ -167,7 +167,7 @@ func TestRefreshesDoNotOverlap(t *testing.T) {
 		<-release
 		reading.Add(-1)
 	}
-	file.setTheme(`"b"`)
+	file.setTheme("b")
 	var done sync.WaitGroup
 	for range 2 {
 		done.Add(1)
@@ -190,7 +190,7 @@ func TestRefreshesDoNotOverlap(t *testing.T) {
 // A save that happens after the first reader read the file and before the broker started is delivered once the
 // broker holds the values that were read.
 func TestASaveBetweenTheFirstReadAndTheStartIsDelivered(t *testing.T) {
-	file := &themeFile{memoryFile: &memoryFile{}, theme: `"a"`}
+	file := &themeFile{memoryFile: &memoryFile{}, theme: "a"}
 	broker, watcher := newChangeBroker(), &countingWatcher{}
 	feed := newThemeFeed(file, broker, watcher)
 	read, release := make(chan struct{}), make(chan struct{})
@@ -206,7 +206,7 @@ func TestASaveBetweenTheFirstReadAndTheStartIsDelivered(t *testing.T) {
 	}()
 
 	<-read
-	file.setTheme(`"b"`)
+	file.setTheme("b")
 	file.onRead = nil
 	saved := make(chan struct{})
 	go func() { watcher.save(); close(saved) }()
@@ -222,7 +222,7 @@ func TestASaveBetweenTheFirstReadAndTheStartIsDelivered(t *testing.T) {
 // Readers that join and leave at the same time start one watch while any reader waits, and stop every watch they
 // started.
 func TestReadersJoiningAndLeavingTogetherLeaveNoWatchRunning(t *testing.T) {
-	file := &themeFile{memoryFile: &memoryFile{}, theme: `"a"`}
+	file := &themeFile{memoryFile: &memoryFile{}, theme: "a"}
 	broker, watcher := newChangeBroker(), &countingWatcher{}
 	feed := newThemeFeed(file, broker, watcher)
 
