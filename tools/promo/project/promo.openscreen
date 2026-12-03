@@ -434,6 +434,14 @@
     "frame": "none",
     "shadowIntensity": 0.6,
     "padding": 25,
-    "borderRadius": 18
+    "borderRadius": 18,
+    "cursorAutoHide": true,
+    "cursor": {
+      "size": 2.2,
+      "smoothing": 0.3,
+      "motionBlur": 0.35,
+      "clickBounce": 1,
+      "autoHide": true
+    }
   }
 }
