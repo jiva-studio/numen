@@ -129,7 +129,9 @@ func getPluginNames(resolver pluginResolver) func(pluginID string) string {
 	}
 }
 
-func newDependencyRegistry(clock machineport.Clock, observe func(manifest.DependencyRequirement, plugindomain.DependencyStatus), defaultDir string, client *provision.HTTPClient) supervision.Dependencies {
+func newDependencyRegistry(
+	clock machineport.Clock, observe func(manifest.DependencyRequirement, plugindomain.DependencyStatus), defaultDir string, client *provision.HTTPClient,
+) supervision.Dependencies {
 	if provision.IsMockML() {
 		return provision.NewObservedRegistry(observe, provision.NewPlaceholderProvisioner(provision.GetPlaceholderDir()))
 	}
