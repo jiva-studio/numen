@@ -19,8 +19,6 @@ import (
 // and of a plugin. Timers of the technology live below adapter folders and are not selected.
 var timeLayerPath = regexp.MustCompile(`/(libs/core/[^/]+|plugins/[^/]+/backend)/(usecase|domain)/`)
 
-// isTimerFunction reports whether name is a function of package time that starts a timer, a ticker or a sleep on the
-// machine's time.
 func isTimerFunction(name string) bool {
 	switch name {
 	case "After", "AfterFunc", "NewTimer", "NewTicker", "Tick", "Sleep":
