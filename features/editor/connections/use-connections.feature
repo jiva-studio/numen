@@ -45,6 +45,12 @@ Feature: Use connections
         | connection | model    |
         | Main       | embedder |
 
+    Scenario: A row that is not complete changes nothing
+      When the person sets the setting "Connection" of the plugin "Vector Embeddings" to the following rows:
+        | connection |
+        | Main       |
+      Then no question is asked
+
   Rule: Proofreading tries the rows in order
 
     Background:
