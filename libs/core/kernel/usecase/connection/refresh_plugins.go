@@ -20,10 +20,16 @@ type noPluginConfiguration struct{}
 func (noPluginConfiguration) Refresh(context.Context, ...string) error { return nil }
 
 // RefreshPlugins sends the configuration again to each plugin whose rows in force name a connection.
-type RefreshPlugins struct{ operation }
+type RefreshPlugins struct {
+	uses          Uses
+	configuration PluginConfiguration
+	report        func(error)
+}
 
 // NewRefreshPlugins returns the use case that configures the plugins that use a connection again.
-func NewRefreshPlugins(deps Deps) *RefreshPlugins { return &RefreshPlugins{operation: deps.base} }
+func NewRefreshPlugins(deps Deps) *RefreshPlugins {
+	return &RefreshPlugins{uses: deps.base.uses, configuration: deps.base.configuration, report: deps.base.report}
+}
 
 // Execute sends the configuration again to each plugin whose rows in force name the connection, once for
 // each plugin. The application is not a plugin. A plugin that cannot be configured is reported and the
