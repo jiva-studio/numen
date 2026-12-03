@@ -16,7 +16,7 @@ export function initPromoLightbox(): void {
     }
     dialog.showModal()
     dialog.querySelector<HTMLElement>('[data-promo-close]')?.focus()
-    void video.play().catch(() => undefined)
+    video.play().catch(() => undefined)
   })
 
   dialog.querySelector('[data-promo-close]')?.addEventListener('click', () => dialog.close())

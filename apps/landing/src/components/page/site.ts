@@ -18,7 +18,7 @@ export function getShelfBase(configured: string | undefined, shelf: Shelf = 'lat
 export const SHELF = getShelfBase(import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE)
 
 /** The address of the hero promo video, from override or the downloads CDN. */
-export function getPromoVideoUrl(
+function getPromoVideoUrl(
   override: string | undefined,
   downloadsBase: string | undefined,
 ): string {
