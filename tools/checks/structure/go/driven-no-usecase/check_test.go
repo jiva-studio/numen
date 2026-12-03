@@ -11,7 +11,7 @@ import (
 )
 
 // A driven adapter owns one technology. It runs no use case, neither by calling one nor through a function
-// the container fills with a use case call. The role is the one `go/adapter-role` reads.
+// the container fills with a use case call, nor by holding a value of a use case type. The role is the one `go/adapter-role` reads.
 func TestNoDrivenAdapterRunsAUseCase(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks libs/core/kernel and apps/desktop")
@@ -33,8 +33,9 @@ func TestNoDrivenAdapterRunsAUseCase(t *testing.T) {
 
 // The shape of ConnectionRowsSource.Refresh is found: a function field of a driven adapter that the
 // container fills with a use case method, with a closure that calls one, or that a call passes a use case
-// method for, or a value of a use case type that a field or a parameter of a driven adapter takes; a call of a use case and a use case function in a driven package is found, a use case type
-// named in its interface passes, and a driving adapter and a function the container writes itself pass.
+// method for, or a value of a use case type that a field or a parameter of a driven adapter takes; a call
+// of a use case and a use case function in a driven package is found, a use case type named in its
+// interface passes, and a driving adapter and a function the container writes itself pass.
 func TestDrivenRule_FindsTheUseCaseRunByADrivenAdapter(t *testing.T) {
 	pkgs := load.LoadFixture(t, load.WriteTreeFixture(t, getFixture()))
 	var adapters []*packages.Package
