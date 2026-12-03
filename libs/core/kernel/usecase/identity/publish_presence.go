@@ -17,10 +17,16 @@ type PluginRefresher interface {
 	Refresh(ctx context.Context)
 }
 
+// Presence reports whether this device has an identity and tells when that may have changed.
+type Presence interface {
+	IsPresent(ctx context.Context) bool
+	OnChange(listener func())
+}
+
 // PublishPresence tells the plugin runtime whether this device has an identity, now and at each change of it, so
 // that a backend which requires the identity starts and stops with it.
 type PublishPresence struct {
-	account   *Account
+	account   Presence
 	sink      RequirementSink
 	refresher PluginRefresher
 
@@ -35,7 +41,7 @@ type presenceQueue struct {
 }
 
 // NewPublishPresence returns the use case over the account.
-func NewPublishPresence(account *Account, sink RequirementSink, refresher PluginRefresher) *PublishPresence {
+func NewPublishPresence(account Presence, sink RequirementSink, refresher PluginRefresher) *PublishPresence {
 	return &PublishPresence{account: account, sink: sink, refresher: refresher, queue: &presenceQueue{}}
 }
 
