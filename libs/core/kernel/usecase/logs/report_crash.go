@@ -21,7 +21,7 @@ type CrashRecords interface {
 	ClearCrash() error
 }
 
-// EntryRecorder records one log entry.
+// EntryRecorder applies the active log level and writes the entry to the log stream and the log file.
 type EntryRecorder interface {
 	Execute(entry logs.Entry) error
 }

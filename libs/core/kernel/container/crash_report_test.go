@@ -89,7 +89,7 @@ func TestUnreadableCrashFileIsReported(t *testing.T) {
 	}
 }
 
-func TestLongCrashIsCutToItsHead(t *testing.T) {
+func TestLongCrashTextIsTruncated(t *testing.T) {
 	long := earlierCrash + strings.Repeat("created by main.watch in goroutine 1\n", logsusecase.MaxCrashTextBytes/16)
 	index, now, reported := startWithCrashFile(t, long)
 	if len(reported) != 0 {

@@ -46,7 +46,7 @@ func runChildProcess(t *testing.T, index, end string) error {
 	return cmd.Run()
 }
 
-func TestPanicInAGoroutineLeavesItsReportInTheCrashFile(t *testing.T) {
+func TestGoroutinePanicIsWrittenToCrashFile(t *testing.T) {
 	index := filepath.Join(t.TempDir(), "index.db")
 	err := runChildProcess(t, index, "panic")
 	if exitErr, ok := errors.AsType[*exec.ExitError](err); !ok || exitErr.ExitCode() != 2 {
@@ -70,7 +70,7 @@ func TestPanicInAGoroutineLeavesItsReportInTheCrashFile(t *testing.T) {
 	}
 }
 
-func TestRunWithoutACrashLeavesTheCrashFileEmpty(t *testing.T) {
+func TestCrashFileIsEmptyAfterCleanExit(t *testing.T) {
 	index := filepath.Join(t.TempDir(), "index.db")
 	if err := runChildProcess(t, index, "exit"); err != nil {
 		t.Fatalf("child = %v", err)
@@ -84,7 +84,7 @@ func TestRunWithoutACrashLeavesTheCrashFileEmpty(t *testing.T) {
 	}
 }
 
-func TestCrashFileWithoutAnIndexPathHoldsNothing(t *testing.T) {
+func TestCrashFileWithEmptyIndexPathIsDisabled(t *testing.T) {
 	crashes := logfiles.NewCrashFileBesideIndex("")
 	if err := crashes.SetAsCrashOutput(); err != nil {
 		t.Fatal(err)
