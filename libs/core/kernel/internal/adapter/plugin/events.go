@@ -135,7 +135,7 @@ func (e *Events) listActivatedBy(ctx context.Context, event string) []string {
 	readConfig := sync.OnceValue(e.readWhenConfig)
 	candidates := make([]string, 0)
 	for _, p := range e.listDeclaringPlugins(event, types, isFiltered) {
-		if e.isAnyConditionTrue(p.Manifest.ListActivationEvents(event, types, isFiltered), readConfig) && e.requires.GetUnmet(ctx, p.Manifest.Backend) == "" {
+		if e.isAnyConditionTrue(p.Manifest.ListActivationEvents(event, types, isFiltered), readConfig) && e.requires.GetUnmet(p.Manifest.Backend) == "" {
 			candidates = append(candidates, p.Manifest.ID)
 		}
 	}

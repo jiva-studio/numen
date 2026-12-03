@@ -1,36 +1,35 @@
-package plugin
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for _, requirement := range backend.Requires {
+		if !r.met[requirement] {	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for _, requirement := range backend.Requires {
+		if !r.met[requirement] {package plugin
 
 import (
-	"context"
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-// RequirementSource reports which conditions of the host that a manifest names hold.
-type RequirementSource interface {
-	// IsRequirementMet reports whether the condition holds now.
-	IsRequirementMet(ctx context.Context, requirement string) bool
-}
-
-// Requirements returns the first condition a backend requires that does not hold. Until a source is set none holds.
+// Requirements returns the first condition a backend requires that does not hold. A condition holds once it is set met.
 type Requirements struct {
-	mu     sync.RWMutex
-	source RequirementSource
+	mu  sync.RWMutex
+	met map[string]bool
 }
 
-// NewRequirements creates the requirements with no source.
-func NewRequirements() *Requirements { return &Requirements{} }
+// NewRequirements creates the requirements with no condition met.
+func NewRequirements() *Requirements { return &Requirements{met: map[string]bool{}} }
 
-// SetSource sets the source that reports the conditions. It replaces the source set before.
-func (r *Requirements) SetSource(source RequirementSource) {
+// SetMet sets whether the condition holds.
+func (r *Requirements) SetMet(requirement string, met bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.source = source
+	r.met[requirement] = met
 }
 
 // GetUnmet returns the first condition the backend requires that does not hold, and "" where all hold or it requires none.
-func (r *Requirements) GetUnmet(ctx context.Context, backend manifest.Backend) string {
+func (r *Requirements) GetUnmet(backend manifest.Backend) string {
 	if len(backend.Requires) == 0 {
 		return ""
 	}
@@ -46,17 +45,4 @@ func (r *Requirements) GetUnmet(ctx context.Context, backend manifest.Backend) s
 		}
 	}
 	return ""
-}
-
-// Presence reports whether this device has an identity or is on the way to one.
-type Presence interface {
-	IsPresent(ctx context.Context) bool
-}
-
-// IdentityRequirement meets the identity requirement while the device is present.
-type IdentityRequirement struct{ Presence Presence }
-
-// IsRequirementMet reports whether the requirement is the identity and the device is present.
-func (r IdentityRequirement) IsRequirementMet(ctx context.Context, requirement string) bool {
-	return requirement == manifest.RequirementIdentity && r.Presence.IsPresent(ctx)
 }

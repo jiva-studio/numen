@@ -99,7 +99,7 @@ func (k *Keeper) isKeepable(ctx context.Context, pluginID string) bool {
 	v, release := k.set.getView()
 	defer release()
 	p, ok := v.get(pluginID)
-	return ok && p.Manifest.Backend.IsPersistent() && v.isEnabled(pluginID) && k.requires.GetUnmet(ctx, p.Manifest.Backend) == ""
+	return ok && p.Manifest.Backend.IsPersistent() && v.isEnabled(pluginID) && k.requires.GetUnmet(p.Manifest.Backend) == ""
 }
 
 func (k *Keeper) isKept(pluginID string) bool {
@@ -215,7 +215,7 @@ func (k *Keeper) refreshOnce(ctx context.Context) {
 	}
 	release()
 	for _, p := range demanding {
-		if k.requires.GetUnmet(ctx, p.Manifest.Backend) == "" {
+		if k.requires.GetUnmet(p.Manifest.Backend) == "" {
 			k.Keep(ctx, p.Manifest.ID)
 			continue
 		}

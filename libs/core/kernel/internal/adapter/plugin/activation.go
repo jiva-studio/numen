@@ -213,7 +213,7 @@ func (a *Activation) prepareSupervisor(ctx context.Context, pluginID string) (ma
 	if !hasBackend {
 		return manifest.DiscoveredPlugin{}, nil, &plugindomain.UnavailableError{PluginID: pluginID, Reason: plugindomain.WithoutBackend}
 	}
-	if unmet := a.requires.GetUnmet(ctx, p.Manifest.Backend); unmet != "" {
+	if unmet := a.requires.GetUnmet(p.Manifest.Backend); unmet != "" {
 		return manifest.DiscoveredPlugin{}, nil, &plugindomain.UnavailableError{
 			PluginID: pluginID, Reason: plugindomain.RequirementUnmet, Err: fmt.Errorf("it requires %s", unmet),
 		}
