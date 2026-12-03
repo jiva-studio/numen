@@ -1,4 +1,4 @@
-package syncpass
+package assembly
 
 import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"

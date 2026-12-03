@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/syncpass"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -273,16 +273,16 @@ func (c *Computer) LocalChangesDeps() localchanges.Deps {
 	return localchanges.Deps{Host: c.Host, State: c.State, Clock: c.Clock}
 }
 
-func (c *Computer) WireDeps() syncpass.PassDeps {
+func (c *Computer) WireDeps() assembly.PassDeps {
 	uploader := cloud.NewUploader(c.Cloud, c.Clock.Now)
-	wired := syncpass.PassDeps{
+	wired := assembly.PassDeps{
 		Deps: c.SyncDeps(), BlobUploader: c.Cloud,
 		BlobEncoder: blobseal.Cipher{}, Uploads: uploader, UploadEntries: c.State, DownloadBlobs: cloud.NewBlobs(c.Cloud), DownloadEntries: c.State,
 		Pending: c.State, Approvals: c.State, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Digests: digest.Sha256{},
 		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}), LazyHeavy: c.LazyHeavy,
 		Downloads: nil, Retries: c.retries,
 	}
-	c.downloadsOnce.Do(func() { c.downloads = syncpass.NewDownloads(wired) })
+	c.downloadsOnce.Do(func() { c.downloads = assembly.NewDownloads(wired) })
 	wired.Downloads = c.downloads
 	return wired
 }
@@ -302,7 +302,7 @@ func (c *Computer) PullDeps() pull.Deps {
 	wired := c.WireDeps()
 	return pull.Deps{
 		Revisions: wired.Revisions, Format: wired.RevisionFormat, Opener: wired.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: c.Account, Host: c.Host, State: c.State, Downloads: wired.Downloads,
-		Guard: syncpass.NewGuard(wired), Health: c.NewHealth(),
+		Guard: assembly.NewGuard(wired), Health: c.NewHealth(),
 		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}), Clock: c.Clock, LazyHeavy: c.LazyHeavy, Retries: c.retries,
 	}
 }
@@ -327,11 +327,11 @@ func (c *Computer) SyncDeps() syncvault.Deps {
 }
 
 func (c *Computer) NewSyncVault() *syncvault.SyncVault {
-	return syncpass.NewSyncVault(c.WireDeps())
+	return assembly.NewSyncVault(c.WireDeps())
 }
 
 func (c *Computer) NewSyncVaultReading(shares syncvault.SharesReader) *syncvault.SyncVault {
-	return syncpass.NewSyncVaultReading(c.WireDeps(), shares)
+	return assembly.NewSyncVaultReading(c.WireDeps(), shares)
 }
 
 func (c *Computer) Sync(ctx context.Context, id domain.VaultID) error {

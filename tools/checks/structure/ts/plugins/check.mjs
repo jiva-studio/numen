@@ -462,8 +462,8 @@ const SDK_GO_MODULE = `${GO_MODULE_ROOT}${SDK_GO_DIR}`
 /** The shared Go libraries a plugin depends on as it depends on the SDK (architecture §11 (b)); the service builds them as adapters. */
 const SHARED_GO_LIBRARIES = `${GO_MODULE_ROOT}libs/shared/`
 
-/** The packages of the plugin's own backend a service may import: its API, domain, use cases, ports and wire. */
-export const SERVICE_OWN_PACKAGES = ['api', 'domain', 'usecase', 'ports', 'wire']
+/** The packages of the plugin's own backend a service may import: its API, domain, use cases, ports, wire and the assembly that builds the use cases from their dependencies. */
+export const SERVICE_OWN_PACKAGES = ['api', 'domain', 'usecase', 'ports', 'wire', 'assembly']
 
 /** The folder of the plugin's own adapters: the service is the composition root and builds them. */
 const SERVICE_OWN_ADAPTERS = 'internal/adapter/'

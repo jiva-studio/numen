@@ -2,7 +2,7 @@ package synctest
 
 import (
 	"context"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/syncpass"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
@@ -26,5 +26,5 @@ func (e EpochClaim) GetChanges(ctx context.Context, vaultID []byte, sinceSeq uin
 func (c *Computer) NewSyncVaultOver(revisions Revisions) *syncvault.SyncVault {
 	wired := c.WireDeps()
 	wired.Revisions = cloud.NewRevisions(revisions)
-	return syncpass.NewSyncVault(wired)
+	return assembly.NewSyncVault(wired)
 }

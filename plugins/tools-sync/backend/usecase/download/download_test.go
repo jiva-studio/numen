@@ -6,7 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/syncpass"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"slices"
 	"testing"
 	"time"
@@ -38,7 +38,7 @@ type world struct {
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	p := synctest.NewPair(t)
-	return &world{p: p, vault: p.GetVault(t), use: syncpass.NewDownloads(p.B.WireDeps())}
+	return &world{p: p, vault: p.GetVault(t), use: assembly.NewDownloads(p.B.WireDeps())}
 }
 
 func (w *world) publish(t *testing.T, file transfer.File) (*syncv1.StoredRevision, synctest.Meta) {
@@ -384,7 +384,7 @@ func TestDownloadFile_KeepsThePositionOfEveryWholeChunkItTook(t *testing.T) {
 	wired := w.p.B.WireDeps()
 	recorded := &recordedEntries{DownloadEntries: wired.DownloadEntries}
 	wired.DownloadEntries = recorded
-	w.use = syncpass.NewDownloads(wired)
+	w.use = assembly.NewDownloads(wired)
 	stored, meta, _ := w.publishBig(t, "Videos/Trip.bin", 3)
 	w.p.Server.StopAfterDownloadBytes(t, 5<<20+1000)
 

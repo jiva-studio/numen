@@ -1,5 +1,5 @@
-// Package syncpass builds the pass over a synced vault and the dependencies of its use cases from the dependencies of a pass.
-package syncpass
+// Package assembly builds the use cases of the backend and the pass over a synced vault from the dependencies of a pass.
+package assembly
 
 import (
 	"context"

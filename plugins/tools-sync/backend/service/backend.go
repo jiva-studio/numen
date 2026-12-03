@@ -3,8 +3,8 @@
 package service
 
 import (
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/syncpass"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
@@ -38,28 +38,28 @@ type Backend struct {
 // NewBackend returns the backend over the dependencies of a pass.
 func NewBackend(deps syncvault.Deps) *Backend {
 	heads := listheads.NewListHeads(listheads.Deps{
-		Keys:  catalog.NewListVaultKeys(syncpass.NewCatalogDeps(deps)),
+		Keys:  catalog.NewListVaultKeys(assembly.NewCatalogDeps(deps)),
 		Heads: restore.NewListVaultHeads(restore.HeadDeps{Identity: deps.Identity, Chain: deps.Chain, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat}),
 	})
-	listing := syncpass.NewListing(deps)
+	listing := assembly.NewListing(deps)
 	return &Backend{
 		life: nil, Downloads: nil, Invites: nil, listing: listing,
 		Vaults: vaultwire.New(
-			vaultwire.NewVaultList(syncpass.NewVaultListUses(deps, listing)),
-			vaultwire.NewConnections(syncpass.NewConnectionUses(deps, heads)),
-			vaultwire.NewRemovals(syncpass.NewRemovalUses(deps)),
+			vaultwire.NewVaultList(assembly.NewVaultListUses(deps, listing)),
+			vaultwire.NewConnections(assembly.NewConnectionUses(deps, heads)),
+			vaultwire.NewRemovals(assembly.NewRemovalUses(deps)),
 		),
-		Shares:         sharewire.New(syncpass.NewShareUses(deps)),
-		ReceivedShares: sharewire.NewReceivedShares(syncpass.NewReceivedUses(deps)),
-		Subscription:   subscriptionwire.New(syncpass.NewSubscriptionUses(deps)),
-		Payments:       subscriptionwire.NewPayments(syncpass.NewPaymentUses(deps)),
+		Shares:         sharewire.New(assembly.NewShareUses(deps)),
+		ReceivedShares: sharewire.NewReceivedShares(assembly.NewReceivedUses(deps)),
+		Subscription:   subscriptionwire.New(assembly.NewSubscriptionUses(deps)),
+		Payments:       subscriptionwire.NewPayments(assembly.NewPaymentUses(deps)),
 		Account:        accountwire.New(),
 	}
 }
 
 // WithAccountData gives the backend the deletion, the restore and the export of the account.
 func (b *Backend) WithAccountData(deps accountdata.Deps) *Backend {
-	b.Use(syncpass.NewAccountUses(deps))
+	b.Use(assembly.NewAccountUses(deps))
 	return b
 }
 

@@ -3,7 +3,7 @@ package syncvault_test
 import (
 	"context"
 	"fmt"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/syncpass"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"slices"
 	gosync "sync"
 	"testing"
@@ -132,7 +132,7 @@ func TestSyncVault_ThePushReadsOnlyTheNotesOfOneBatchBeforeItCommitsThem(t *test
 		}
 	}}
 
-	if err := syncpass.NewSyncVault(deps).Execute(t.Context(), source); err != nil {
+	if err := assembly.NewSyncVault(deps).Execute(t.Context(), source); err != nil {
 		t.Fatal(err)
 	}
 
