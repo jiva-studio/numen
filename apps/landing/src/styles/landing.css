@@ -131,7 +131,7 @@ body {
   flex-direction: column;
   justify-content: center;
   gap: 0.2rem;
-  transform: translateY(0.05rem);
+  transform: translateY(-0.03rem);
 }
 
 .brand-name {
