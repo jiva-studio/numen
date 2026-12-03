@@ -155,3 +155,33 @@ func TestWriteEntryDropsShortRecordsAfterALongOneReachedTheLimit(t *testing.T) {
 		t.Errorf("last record = %+v, want the limit record", recent)
 	}
 }
+
+func TestWriteEntryOfASecondStoreAfterALongRecordReachedTheLimitAppendsNothing(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "numen-2026-11-20.jsonl")
+	writeBlankLines(t, path, logfiles.MaxDailyFileBytes-3000)
+	long := logs.Entry{
+		Time:       getLimitDay(),
+		Level:      logs.LevelInfo,
+		Source:     logs.SourceCore,
+		Message:    "note indexed",
+		Properties: map[string]string{"text": strconv.Quote(strings.Repeat("a", 4000))},
+	}
+	if err := logfiles.NewFiles(dir).WriteEntry(long); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writeRecords(t, logfiles.NewFiles(dir), 5)
+
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Errorf("the second store appended %d bytes after the limit record", len(after)-len(before))
+	}
+}

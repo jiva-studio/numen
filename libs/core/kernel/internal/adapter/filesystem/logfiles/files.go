@@ -36,7 +36,12 @@ const (
 	// limitRecordBytes is the room kept at the end of a day's file for the limit record.
 	limitRecordBytes = 1 << 10
 
-	tailBytes = 4 << 10
+	// nearLimitBytes is how far below the limit a write first checks that the file does not already end with
+	// the limit record, which another store or an earlier run may have written. It exceeds the longest line
+	// ReadRecent reads.
+	nearLimitBytes = 2 << 20
+
+	tailBytes = 512
 
 	privateDirMode  fs.FileMode = 0o700
 	privateFileMode fs.FileMode = 0o600
@@ -101,20 +106,27 @@ func (f *Files) WriteEntry(entry logs.Entry) error {
 	if f.full == dayKey {
 		return nil
 	}
-	target := filepath.Join(f.dir, filePrefix+dayKey+fileSuffix)
-	if info, statErr := os.Stat(target); statErr == nil && info.Size()+int64(len(line)) > MaxDailyFileBytes-limitRecordBytes {
-		return f.writeLimitRecordLocked(target, dayKey, entry.Time)
-	}
-	return appendLine(target, line)
+	return f.writeLineLocked(filepath.Join(f.dir, filePrefix+dayKey+fileSuffix), dayKey, line, entry.Time)
 }
 
-func (f *Files) writeLimitRecordLocked(target, dayKey string, at time.Time) error {
-	f.full = dayKey
-	isMarked, err := hasLimitRecord(target)
-	if err != nil || isMarked {
+func (f *Files) writeLineLocked(target, dayKey string, line []byte, at time.Time) error {
+	info, statErr := os.Stat(target)
+	if statErr != nil || info.Size()+int64(len(line)) <= MaxDailyFileBytes-limitRecordBytes-nearLimitBytes {
+		return appendLine(target, line)
+	}
+	isMarked, err := endsWithLimitRecord(target)
+	if err != nil {
 		return err
 	}
-	line, err := encodeLine(logs.Entry{
+	if isMarked {
+		f.full = dayKey
+		return nil
+	}
+	if info.Size()+int64(len(line)) <= MaxDailyFileBytes-limitRecordBytes {
+		return appendLine(target, line)
+	}
+	f.full = dayKey
+	limit, err := encodeLine(logs.Entry{
 		Time:       at,
 		Level:      logs.LevelWarning,
 		Source:     logs.SourceCore,
@@ -124,21 +136,20 @@ func (f *Files) writeLimitRecordLocked(target, dayKey string, at time.Time) erro
 	if err != nil {
 		return err
 	}
-	return appendLine(target, line)
+	return appendLine(target, limit)
 }
 
-func hasLimitRecord(target string) (bool, error) {
+func endsWithLimitRecord(target string) (bool, error) {
 	tail, err := readTail(target)
 	if err != nil {
 		return false, err
 	}
-	for line := range bytes.Lines(tail) {
-		var rec recordLine
-		if json.Unmarshal(line, &rec) == nil && rec.Message == LimitReachedMessage {
-			return true, nil
-		}
+	tail = bytes.TrimRight(tail, "\n")
+	var rec recordLine
+	if json.Unmarshal(tail[bytes.LastIndexByte(tail, '\n')+1:], &rec) != nil {
+		return false, nil
 	}
-	return false, nil
+	return rec.Message == LimitReachedMessage, nil
 }
 
 func readTail(target string) ([]byte, error) {
