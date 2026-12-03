@@ -214,10 +214,8 @@ func (r *branchReader) isBoundGuard(expr ast.Expr) bool {
 	if binary.Op == token.LOR || binary.Op == token.LAND {
 		return r.isBoundGuard(binary.X) && r.isBoundGuard(binary.Y)
 	}
-	return slices.Contains(comparisons, binary.Op) && (r.isMathConstant(binary.X) || r.isMathConstant(binary.Y))
+	return slices.Contains([]token.Token{token.LSS, token.LEQ, token.GTR, token.GEQ, token.EQL, token.NEQ}, binary.Op) && (r.isMathConstant(binary.X) || r.isMathConstant(binary.Y))
 }
-
-var comparisons = []token.Token{token.LSS, token.LEQ, token.GTR, token.GEQ, token.EQL, token.NEQ}
 
 func (r *branchReader) isMathConstant(expr ast.Expr) bool {
 	selector, ok := ast.Unparen(expr).(*ast.SelectorExpr)
