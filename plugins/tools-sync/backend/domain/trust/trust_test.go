@@ -173,3 +173,27 @@ func TestAuthors_IsTrusted_RefusesTheRevisionsOfADeviceRevokedWithBoundaries(t *
 		t.Errorf("phone trusted = %v, laptop trusted = %v, want the laptop only", authors.IsTrusted(h.phone.Public().Sign), authors.IsTrusted(h.laptop.Public().Sign))
 	}
 }
+
+func TestNewStoredAuthors_TrustsTheDeviceThatTheOwnChainRevokesAndTheServerChainKeeps(t *testing.T) {
+	t.Parallel()
+	h := newHousehold(t)
+	revoked, _, err := h.chain.RevokeDevice(h.laptop, h.keys, h.phone.Public().Sign, nil, rand.Reader, time.Unix(1_700_000_300, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	authors, err := trust.NewStoredAuthors(revoked.Bytes(), h.chain.Bytes())
+
+	if err != nil || !authors.IsTrusted(h.phone.Public().Sign) || !authors.IsTrusted(h.laptop.Public().Sign) {
+		t.Errorf("phone trusted = %v, laptop trusted = %v, error = %v, want both", authors.IsTrusted(h.phone.Public().Sign), authors.IsTrusted(h.laptop.Public().Sign), err)
+	}
+}
+
+func TestNewStoredAuthors_RefusesTheChainOfAnotherAccount(t *testing.T) {
+	t.Parallel()
+	own, other := newHousehold(t), newHousehold(t)
+
+	if _, err := trust.NewStoredAuthors(own.chain.Bytes(), other.chain.Bytes()); err == nil {
+		t.Error("the chain of another account is trusted, want it refused")
+	}
+}

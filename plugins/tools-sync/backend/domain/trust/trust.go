@@ -43,6 +43,20 @@ func NewAuthors(own, stored []byte) (Authors, error) {
 	return Authors{chain: chain}, nil
 }
 
+// NewStoredAuthors returns the devices of the chain of the server, which must verify, have the root of the own chain and extend it or
+// be a prefix of it. A revoke this device publishes is checked against the chain the server holds and extends it, so the device to
+// revoke is still trusted there even when the own chain already holds the revoke.
+func NewStoredAuthors(own, stored []byte) (Authors, error) {
+	if _, err := NewAuthors(own, stored); err != nil {
+		return Authors{chain: identity.Chain{}}, err
+	}
+	chain, err := identity.ParseChain(stored)
+	if err != nil {
+		return Authors{chain: identity.Chain{}}, fmt.Errorf("read the chain of the server: %w", err)
+	}
+	return Authors{chain: chain}, nil
+}
+
 // IsTrusted reports whether the key is the signing key of an active device of the account.
 func (a Authors) IsTrusted(signKey []byte) bool {
 	return a.chain.IsActiveDevice(signKey)
