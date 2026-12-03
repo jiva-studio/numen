@@ -11,8 +11,8 @@ import (
 var (
 	// ErrPermissionDenied is what a search call gets from a plugin whose manifest does not declare the permission the call needs.
 	ErrPermissionDenied = errors.New("host: the plugin does not hold the permission")
-	// ErrNoModel is what a search call gets while the installation has no embedding model.
-	ErrNoModel = errors.New("host: the installation has no embedding model")
+	// ErrNoSearchSource is what a search call gets while the installation has no search source.
+	ErrNoSearchSource = errors.New("host: the installation has no search source")
 	// ErrRecipeMismatch is what a call gets that names a recipe other than the one of the model in use.
 	ErrRecipeMismatch = errors.New("host: the recipe is not the one of the model in use")
 	// ErrInvalidFloor is what a floor gets that is not above zero and at most one.
@@ -155,7 +155,7 @@ type SearchFloor struct {
 
 // SearchIndex reads the search index of a vault. It needs the index:read permission. A call naming a
 // recipe other than the one of the model in use returns ErrRecipeMismatch, a call with no model
-// installed returns ErrNoModel, and a call while the host shows no vault returns ErrNoVault.
+// installed returns ErrNoSearchSource, and a call while the host shows no vault returns ErrNoVault.
 type SearchIndex interface {
 	// GetEmbeddingState is the model in use and how far the vault is embedded under it. It is read
 	// from the index at each call, so a plugin that starts after the vectors exist reads the same

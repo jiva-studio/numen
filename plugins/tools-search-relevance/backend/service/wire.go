@@ -21,7 +21,7 @@ func convertError(err error) error {
 		return server.NewAPIError(server.CodeInvalidArgument, err.Error())
 	case errors.Is(err, relevance.ErrRecipeChanged), errors.Is(err, host.ErrRecipeMismatch), errors.Is(err, host.ErrNoVault):
 		return server.NewAPIError(server.CodeFailedPrecondition, err.Error())
-	case errors.Is(err, host.ErrNoModel), errors.Is(err, host.ErrEmbeddingFailed), errors.Is(err, context.Canceled):
+	case errors.Is(err, host.ErrNoSearchSource), errors.Is(err, host.ErrEmbeddingFailed), errors.Is(err, context.Canceled):
 		return server.NewAPIError(server.CodeUnavailable, err.Error())
 	case errors.Is(err, host.ErrPermissionDenied):
 		return server.NewAPIError(server.CodePermissionDenied, err.Error())

@@ -52,7 +52,7 @@ describe('the search index a plugin reads', () => {
       createClient({ error: WIRE_ERROR_CODE.NO_VAULT }),
     ).getIndexStats()
     const noModel = await createPluginSearch(
-      createClient({ error: WIRE_ERROR_CODE.NO_MODEL }),
+      createClient({ error: WIRE_ERROR_CODE.NO_SEARCH_SOURCE }),
     ).getIndexStats()
 
     expect(noVault.ok ? undefined : noVault.error.error).toBe('noVault')

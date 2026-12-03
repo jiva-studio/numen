@@ -63,7 +63,7 @@ func (e *searchEndpoint) begin(header http.Header, needsVault bool) (searchCall,
 func (c searchCall) getRefusal(needsVault bool) v1.ErrorCode {
 	switch {
 	case c.search == nil:
-		return v1.ErrorCode_ERROR_CODE_NO_MODEL
+		return v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE
 	case needsVault && !c.hasVault:
 		return v1.ErrorCode_ERROR_CODE_NO_VAULT
 	}
@@ -78,8 +78,8 @@ func answerSearch(ctx context.Context, err error) (v1.ErrorCode, error) {
 		return 0, connect.NewError(connect.CodeCanceled, ctxErr)
 	}
 	switch {
-	case errors.Is(err, plugin.ErrNoModel):
-		return v1.ErrorCode_ERROR_CODE_NO_MODEL, nil
+	case errors.Is(err, plugin.ErrNoSearchSource):
+		return v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE, nil
 	case errors.Is(err, plugin.ErrRecipeMismatch):
 		return v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH, nil
 	case errors.Is(err, plugin.ErrInvalidFloor):

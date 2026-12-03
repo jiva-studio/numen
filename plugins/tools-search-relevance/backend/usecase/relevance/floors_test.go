@@ -191,8 +191,8 @@ func TestSetOfAutomaticWithoutAMeasurementFallsBackToTheHint(t *testing.T) {
 func TestSetNeedsAModel(t *testing.T) {
 	floors, search, _ := newFloors(t, 0.4)
 	search.RemoveModel()
-	if _, err := floors.Set(t.Context(), "", true, 0.5); !errors.Is(err, host.ErrNoModel) {
-		t.Errorf("got %v, want ErrNoModel", err)
+	if _, err := floors.Set(t.Context(), "", true, 0.5); !errors.Is(err, host.ErrNoSearchSource) {
+		t.Errorf("got %v, want ErrNoSearchSource", err)
 	}
 }
 
@@ -318,7 +318,7 @@ func TestProbeReportsTheFailuresOfTheHost(t *testing.T) {
 		t.Errorf("a model that fails gave %v", err)
 	}
 	search.RemoveModel()
-	if _, err := floors.Probe(t.Context(), "", "q"); !errors.Is(err, host.ErrNoModel) {
+	if _, err := floors.Probe(t.Context(), "", "q"); !errors.Is(err, host.ErrNoSearchSource) {
 		t.Errorf("no model gave %v", err)
 	}
 }

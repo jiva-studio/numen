@@ -78,8 +78,8 @@ func readSearchError(code v1.ErrorCode) error {
 		return nil
 	case v1.ErrorCode_ERROR_CODE_NO_VAULT:
 		return ErrNoVault
-	case v1.ErrorCode_ERROR_CODE_NO_MODEL:
-		return ErrNoModel
+	case v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE:
+		return ErrNoSearchSource
 	case v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH:
 		return ErrRecipeMismatch
 	case v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED:

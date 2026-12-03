@@ -230,7 +230,7 @@ func TestHostSearchAnswersACodeForWhatItCannotServe(t *testing.T) {
 	noSearch := newCallers()
 	noSearch.vault = vaultOf(newMemoryVault(nil))
 	embedded, err := newSearchClient(t, noSearch, "token-a").EmbedTexts(ctx, connect.NewRequest(&v1.EmbedTextsRequest{Texts: []string{"a"}}))
-	if err != nil || embedded.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_MODEL {
+	if err != nil || embedded.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
 		t.Errorf("a host with no search answered %v (%v)", embedded.Msg, err)
 	}
 
@@ -239,7 +239,7 @@ func TestHostSearchAnswersACodeForWhatItCannotServe(t *testing.T) {
 		err  error
 		want v1.ErrorCode
 	}{
-		{"no model", plugin.ErrNoModel, v1.ErrorCode_ERROR_CODE_NO_MODEL},
+		{"no search source", plugin.ErrNoSearchSource, v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE},
 		{"a recipe mismatch", plugin.ErrRecipeMismatch, v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH},
 		{"an invalid floor", plugin.ErrInvalidFloor, v1.ErrorCode_ERROR_CODE_INVALID},
 		{"a limit exceeded", plugin.ErrLimitExceeded, v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED},
@@ -293,9 +293,9 @@ func TestHostSearchAnswersTheIndexStatistics(t *testing.T) {
 		t.Errorf("the call worked the vaults %v, want the shown v1", search.vaults)
 	}
 
-	failing := newTextSearchClient(t, newSearchCallers(&recordingSearch{err: plugin.ErrNoModel}), "token-a")
+	failing := newTextSearchClient(t, newSearchCallers(&recordingSearch{err: plugin.ErrNoSearchSource}), "token-a")
 	noModel, err := failing.GetIndexStats(ctx, connect.NewRequest(&v1.GetIndexStatsRequest{}))
-	if err != nil || noModel.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_MODEL || noModel.Msg.GetChunkCount() != 0 {
+	if err != nil || noModel.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE || noModel.Msg.GetChunkCount() != 0 {
 		t.Errorf("an installation with no model answered %v (%v)", noModel.Msg, err)
 	}
 }

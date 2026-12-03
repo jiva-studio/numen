@@ -105,7 +105,7 @@ func TestHostSearchWithoutIndexReportsNoIndex(t *testing.T) {
 	fakeCallers := newSearchCallers(nil)
 	client := newTextSearchClient(t, fakeCallers, "token-a")
 	got, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{Query: "heron"}))
-	if err != nil || got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_MODEL {
+	if err != nil || got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
 		t.Errorf("returned %v (%v), want the no-index error", got.Msg, err)
 	}
 }
