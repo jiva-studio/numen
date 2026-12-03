@@ -56,7 +56,10 @@ func (s *Shares) ListOwnedShares(ctx context.Context) ([]share.Summary, error) {
 	}
 	summaries := make([]share.Summary, len(items))
 	for i, item := range items {
-		summaries[i] = share.Summary{ShareRootID: item.GetShareRootId(), VaultID: item.GetVaultId(), HeadVersion: item.GetHeadVersion(), Epoch: item.GetEpoch(), IsClosed: item.GetIsClosed()}
+		summaries[i] = share.Summary{
+			ShareRootID: item.GetShareRootId(), VaultID: item.GetVaultId(), HeadVersion: item.GetHeadVersion(), Epoch: item.GetEpoch(), IsClosed: item.GetIsClosed(),
+			Rotation: share.RotationMark{Epoch: item.GetRotateAboveEpoch(), IsSet: item.RotateAboveEpoch != nil},
+		}
 	}
 	return summaries, nil
 }

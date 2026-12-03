@@ -1,0 +1,100 @@
+package share
+
+import (
+	"bytes"
+	"slices"
+	"testing"
+	"time"
+
+	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+)
+
+func addMarkedShareFixture(t *testing.T, env *shareEnv, mark uint32, readers ...domainshare.Reader) []byte {
+	t.Helper()
+	shareID := bytes.Repeat([]byte{0x61}, 16)
+	addActiveShareFixture(t, env, shareID, "Food", [32]byte(bytes.Repeat([]byte{0x62}, 32)), readers, domainshare.PhaseActive)
+	env.shares.summaries[len(env.shares.summaries)-1].Rotation = domainshare.RotationMark{Epoch: mark, IsSet: true}
+	return shareID
+}
+
+func listAppendedKinds(env *shareEnv) []domainshare.LogKind {
+	kinds := make([]domainshare.LogKind, len(env.shares.appended))
+	for i, entry := range env.shares.appended {
+		kinds[i] = entry.Kind
+	}
+	return kinds
+}
+
+func TestAddReader_AppendsARotationFirstToAShareMarkedForOne(t *testing.T) {
+	env := newShareEnv(t)
+	anna, _ := makeReaderAccount(t)
+	_, code := makeReaderAccount(t)
+	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
+
+	if _, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{VaultID: unitShareVault, Folder: "Food", Code: code, Label: "Bo"}); err != nil {
+		t.Fatal(err)
+	}
+
+	want := []domainshare.LogKind{domainshare.LogRotate, domainshare.LogAddReader}
+	if got := listAppendedKinds(env); !slices.Equal(got, want) {
+		t.Fatalf("appended kinds = %v, want %v", got, want)
+	}
+	if epoch := env.shares.appended[1].Epoch; epoch != 1 {
+		t.Errorf("the reader is added at epoch %d, want 1", epoch)
+	}
+}
+
+func TestRemoveReaderAndStopShare_AppendNoRotationFirst(t *testing.T) {
+	annaChain, _ := makeReaderAccount(t)
+	boChain, _ := makeReaderAccount(t)
+	addedAt := time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)
+	anna, bo := newLogReader(annaChain, "Anna", addedAt), newLogReader(boChain, "Bo", addedAt)
+	cases := map[string]struct {
+		run  func(env *shareEnv) error
+		want domainshare.LogKind
+	}{
+		"remove a reader": {
+			run: func(env *shareEnv) error {
+				return NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", bo.Fingerprint)
+			},
+			want: domainshare.LogRemoveReader,
+		},
+		"stop sharing": {
+			run:  func(env *shareEnv) error { return NewStopShare(env.deps).Execute(t.Context(), unitShareVault, "Food") },
+			want: domainshare.LogClose,
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			env := newShareEnv(t)
+			addMarkedShareFixture(t, env, 0, anna, bo)
+
+			if err := c.run(env); err != nil {
+				t.Fatal(err)
+			}
+
+			if got := listAppendedKinds(env); !slices.Equal(got, []domainshare.LogKind{c.want}) {
+				t.Errorf("appended kinds = %v, want only %v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestAddReader_AppendsNoRotationToAShareThatPassedTheMark(t *testing.T) {
+	env := newShareEnv(t)
+	annaChain, _ := makeReaderAccount(t)
+	boChain, _ := makeReaderAccount(t)
+	_, code := makeReaderAccount(t)
+	addedAt := time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)
+	removed := newLogReader(boChain, "Bo", addedAt)
+	removed.RemovedAt = addedAt.Add(time.Hour)
+	addMarkedShareFixture(t, env, 0, newLogReader(annaChain, "Anna", addedAt), removed)
+
+	if _, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{VaultID: unitShareVault, Folder: "Food", Code: code, Label: "Chandra"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := listAppendedKinds(env); !slices.Equal(got, []domainshare.LogKind{domainshare.LogAddReader}) {
+		t.Errorf("appended kinds = %v, want only ADD_READER: the removal of Bo moved the key past the mark", got)
+	}
+}

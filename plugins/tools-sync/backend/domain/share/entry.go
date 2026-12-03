@@ -59,13 +59,14 @@ func (e *LogEntry) getVersion() uint64 {
 	return e.Version
 }
 
-// Summary identifies the current head of an owned share.
+// Summary identifies the current head of an owned share and its rotation mark.
 type Summary struct {
 	ShareRootID []byte
 	VaultID     []byte
 	HeadVersion uint64
 	Epoch       uint32
 	IsClosed    bool
+	Rotation    RotationMark
 }
 
 // LogFormat describes the signed representation of a share log entry.

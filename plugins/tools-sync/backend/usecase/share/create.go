@@ -70,7 +70,7 @@ func (u *CreateShare) create(ctx context.Context, id domain.VaultID, remote []by
 	}
 	return domainshare.Root{
 		ID: shareID, VaultID: remote, Folder: folder, Epoch: 0, Keys: keys, Readers: nil, Version: 1,
-		HeadID: u.deps.ShareFormat.GetEntryID(entry), IsClosed: false, Phase: domainshare.PhaseCreated,
+		HeadID: u.deps.ShareFormat.GetEntryID(entry), IsClosed: false, Phase: domainshare.PhaseCreated, Rotation: domainshare.RotationMark{Epoch: 0, IsSet: false},
 	}, nil
 }
 
@@ -99,6 +99,7 @@ type rewrap struct {
 func newRewrap(b base) *rewrap {
 	empty := domainshare.Root{
 		ID: nil, VaultID: nil, Folder: "", Epoch: 0, Keys: nil, Readers: nil, Version: 0, HeadID: [32]byte{}, IsClosed: false, Phase: "",
+		Rotation: domainshare.RotationMark{Epoch: 0, IsSet: false},
 	}
 	return &rewrap{base: b, remote: nil, vaultKeys: nil, shareKey: [32]byte{}, root: empty, authors: trust.Authors{}, author: nil}
 }

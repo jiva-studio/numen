@@ -166,7 +166,7 @@ func ParseOwnerBody(raw []byte) (OwnerBody, error) {
 	return body, nil
 }
 
-// Root is a share as the owner knows it from its log.
+// Root is a share as the owner knows it from its log, with the rotation mark the server keeps for it.
 type Root struct {
 	ID       []byte
 	VaultID  []byte
@@ -178,6 +178,19 @@ type Root struct {
 	HeadID   [32]byte
 	IsClosed bool
 	Phase    Phase
+	Rotation RotationMark
+}
+
+// RotationMark is the epoch of a share at which one of its readers revoked a device. The revoked device holds the key of that epoch,
+// so the owner rotates the key above it before it appends any other entry. IsSet false means no reader revoked a device since.
+type RotationMark struct {
+	Epoch uint32
+	IsSet bool
+}
+
+// IsRotationDue reports whether the key of the open share must be rotated: a reader revoked a device at the current epoch or later.
+func (r Root) IsRotationDue() bool {
+	return r.Rotation.IsSet && !r.IsClosed && r.Epoch <= r.Rotation.Epoch
 }
 
 // GetKey returns the key of the current epoch.
