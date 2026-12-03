@@ -15,15 +15,17 @@ import (
 const TextKind domain.TextKind = "recognition"
 
 // Record is the progress of a recognition that has not ended, kept in the plugin's folder of the
-// vault's store between batches: the content it reads, what reads it, and the text of each page read
-// so far. A recognition stopped part way takes it up again where it stopped. The record is deleted
-// once the version is put, so the folder holds only the version file of a recognized path.
+// vault's store between batches: the content it reads, what reads it, the text of each page read
+// so far, and the reason the last run over that content failed. A recognition stopped part way takes
+// it up again where it stopped. The record is deleted once the version is put, so the folder holds
+// only the version file of a recognized path.
 type Record struct {
 	Path      string   `json:"path"`
 	InputHash string   `json:"inputHash"`
 	Recipe    string   `json:"recipe"`
 	PageCount int      `json:"pageCount"`
 	Pages     [][]Part `json:"pages"`
+	Failure   string   `json:"failure,omitempty"`
 }
 
 // Part is one run of a page's text and the rectangles it was read from, in fractions of the page.

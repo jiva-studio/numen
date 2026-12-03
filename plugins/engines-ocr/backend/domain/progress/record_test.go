@@ -44,7 +44,7 @@ func TestRecordGetTextPropagatesSelectorError(t *testing.T) {
 
 func TestRecordSurvivesEncoding(t *testing.T) {
 	want := &Record{
-		Path: "books/scan.pdf", InputHash: "h1", Recipe: "r1", PageCount: 2,
+		Path: "books/scan.pdf", InputHash: "h1", Recipe: "r1", PageCount: 2, Failure: "page 2 cannot be drawn",
 		Pages: [][]Part{
 			{{Text: "first\n\n", Rects: [][4]float32{{0, 0.25, 1, 0.5}}, Section: "One"}},
 			{{Text: "second\n\n", Rects: [][4]float32{{0.1, 0.2, 0.8, 0.9}}, Section: "Two"}},
@@ -58,7 +58,7 @@ func TestRecordSurvivesEncoding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Path != want.Path || got.PageCount != 2 || got.Pages[0][0].Section != "One" || got.Pages[0][0].Rects[0] != want.Pages[0][0].Rects[0] {
+	if got.Path != want.Path || got.Failure != want.Failure || got.PageCount != 2 || got.Pages[0][0].Section != "One" || got.Pages[0][0].Rects[0] != want.Pages[0][0].Rects[0] {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 	segs0, err := got.GetTextSegments(0)
@@ -96,5 +96,22 @@ func TestRecordAndVersionNamesHashThePath(t *testing.T) {
 	}
 	if GetVersionName("books/other.pdf") == verName {
 		t.Fatal("different paths produced the same version name")
+	}
+}
+
+func TestRecordHasFailedForTheSameContentOnly(t *testing.T) {
+	var nilRec *Record
+	if nilRec.HasFailed("h1") {
+		t.Fatal("nil record failed")
+	}
+	if (&Record{InputHash: "h1"}).HasFailed("h1") {
+		t.Fatal("a record without a failure failed")
+	}
+	rec := &Record{InputHash: "h1", Failure: "page 1 cannot be drawn"}
+	if !rec.HasFailed("h1") {
+		t.Fatal("a failed record of the same content did not fail")
+	}
+	if rec.HasFailed("h2") {
+		t.Fatal("a failed record of other content failed")
 	}
 }
