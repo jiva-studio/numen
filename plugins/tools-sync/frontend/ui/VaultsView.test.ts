@@ -201,13 +201,21 @@ describe('VaultsView', () => {
       )
     const knownRowCount = ref(1)
     const first = mount(VaultsView, {
-      props: { client: createClient({ vaults: many(3), remote: [] }), now: () => NOW, knownRowCount },
+      props: {
+        client: createClient({ vaults: many(3), remote: [] }),
+        now: () => NOW,
+        knownRowCount,
+      },
     })
     await flushPromises()
     first.unmount()
 
     const second = mount(VaultsView, {
-      props: { client: createClient({ vaults: many(3), remote: [] }), now: () => NOW, knownRowCount },
+      props: {
+        client: createClient({ vaults: many(3), remote: [] }),
+        now: () => NOW,
+        knownRowCount,
+      },
     })
     expect(second.findAll('li')).toHaveLength(3)
     await flushPromises()
@@ -215,19 +223,30 @@ describe('VaultsView', () => {
     second.unmount()
 
     const big = mount(VaultsView, {
-      props: { client: createClient({ vaults: many(8), remote: [] }), now: () => NOW, knownRowCount },
+      props: {
+        client: createClient({ vaults: many(8), remote: [] }),
+        now: () => NOW,
+        knownRowCount,
+      },
     })
     await flushPromises()
     big.unmount()
     const third = mount(VaultsView, {
-      props: { client: createClient({ vaults: many(8), remote: [] }), now: () => NOW, knownRowCount },
+      props: {
+        client: createClient({ vaults: many(8), remote: [] }),
+        now: () => NOW,
+        knownRowCount,
+      },
     })
     expect(third.findAll('li')).toHaveLength(5)
   })
 
   it('shows one placeholder row to a view that shares no count with an earlier one', async () => {
     const first = await render({
-      vaults: [createVault({ id: 'a', state: 'connected' }), createVault({ id: 'b', state: 'connected' })],
+      vaults: [
+        createVault({ id: 'a', state: 'connected' }),
+        createVault({ id: 'b', state: 'connected' }),
+      ],
       remote: [],
     })
     first.wrapper.unmount()

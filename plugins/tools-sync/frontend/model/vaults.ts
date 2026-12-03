@@ -39,7 +39,6 @@ interface UseVaultsOptions {
   readonly client?: VaultsClient | undefined
   readonly now: () => Date
   readonly onConnected?: (() => void) | undefined
-  /** The number of rows the last load found, which the skeleton shows while the next one runs. */
   readonly knownRowCount?: Ref<number> | undefined
 }
 
