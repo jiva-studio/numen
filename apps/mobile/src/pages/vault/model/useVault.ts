@@ -21,16 +21,23 @@ export function useVault() {
 
   watch(editingPath, (path) => {
     const started = core.value
-    editor.value =
-      started === null || path === null
-        ? undefined
-        : createNoteEditor({
-            core: started,
-            path,
-            onError: (message) => (errorMessage.value = message),
-            onClose: () => (editingPath.value = null),
-          })
-    editor.value?.open()
+    if (started === null || path === null) {
+      editor.value = undefined
+      return
+    }
+    const isCurrent = (): boolean => editor.value === created
+    const created: NoteEditor = createNoteEditor({
+      core: started,
+      path,
+      onError: (message) => {
+        if (isCurrent()) errorMessage.value = message
+      },
+      onClose: () => {
+        if (isCurrent()) editingPath.value = null
+      },
+    })
+    editor.value = created
+    created.open()
   })
 
   onMounted(async () => {
