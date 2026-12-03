@@ -57,8 +57,7 @@ func GetRequestID(err error) string {
 // isGeneralRefusal reports whether ReadError read err as a refusal that any call can get: a rate limit, a server of another
 // version, a refused session or a server that is away.
 func isGeneralRefusal(err error) bool {
-	_, isLimited := errors.AsType[RateLimitedError](err)
-	return isLimited || errors.Is(err, ErrUpdateRequired) || errors.Is(err, ErrUnauthenticated) || errors.Is(err, ErrUnreachable)
+	return errors.As(err, new(RateLimitedError)) || errors.Is(err, ErrUpdateRequired) || errors.Is(err, ErrUnauthenticated) || errors.Is(err, ErrUnreachable)
 }
 
 // readRateLimited reads a RESOURCE_EXHAUSTED that names a wait, in the detail RateLimited or in the header Retry-After, as
@@ -75,11 +74,17 @@ func readRateLimited(err error) (error, bool) {
 			}
 		}
 	}
-	seconds, parseErr := strconv.ParseUint(strings.TrimSpace(failure.Meta().Get(HeaderRetryAfter)), 10, 32)
-	if parseErr != nil {
+	wait, isNamed := readRetryAfter(failure.Meta().Get(HeaderRetryAfter))
+	if !isNamed {
 		return nil, false
 	}
-	return RateLimitedError{RetryAfter: time.Duration(seconds) * time.Second, cause: failure}, true
+	return RateLimitedError{RetryAfter: wait, cause: failure}, true
+}
+
+// readRetryAfter reads a Retry-After in seconds. The sync server never sends an HTTP date.
+func readRetryAfter(value string) (time.Duration, bool) {
+	seconds, err := strconv.ParseUint(strings.TrimSpace(value), 10, 32)
+	return time.Duration(seconds) * time.Second, err == nil
 }
 
 func isCanceledSocketError(err error) bool {

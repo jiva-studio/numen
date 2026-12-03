@@ -392,7 +392,7 @@ func TestKeepBackOffExponentialCapAndReset(t *testing.T) {
 	})
 }
 
-func TestKeepWaitsAtLeastTheRetryAfterOfAServerThatLimitsTheSignInsAndSaysSo(t *testing.T) {
+func TestKeepWaitsAtLeastTheRetryAfterOfARateLimitedSignIn(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		retryAfter time.Duration

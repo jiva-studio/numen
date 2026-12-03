@@ -386,7 +386,8 @@ func (u *Keep) clearLeft(ctx context.Context) {
 	}
 	clearCtx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
-	for _, what := range []concern{newNoIdentityConcern(), newServerUnreachableConcern(), newUpdateRequiredConcern(), newRevokedConcern(), newAccountDeletedConcern(), newSignInFailedConcern(), newRateLimitedConcern()} {
+	for _, what := range []concern{newNoIdentityConcern(), newServerUnreachableConcern(), newUpdateRequiredConcern(),
+		newRevokedConcern(), newAccountDeletedConcern(), newSignInFailedConcern(), newRateLimitedConcern()} {
 		if u.deps.Health.Clear(clearCtx, what.key) != nil {
 			return
 		}

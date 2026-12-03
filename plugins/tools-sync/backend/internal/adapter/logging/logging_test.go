@@ -98,9 +98,11 @@ func refuseCall(t *testing.T, status int, code, id string) string {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Request-Id", id)
+		w.Header().Set("X-Request-ID", id)
 		w.WriteHeader(status)
-		_, _ = w.Write([]byte(`{"code":"` + code + `","message":"refused"}`))
+		if _, err := w.Write([]byte(`{"code":"` + code + `","message":"refused"}`)); err != nil {
+			t.Error(err)
+		}
 	}))
 	t.Cleanup(server.Close)
 	return server.URL

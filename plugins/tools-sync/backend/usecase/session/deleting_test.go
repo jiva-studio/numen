@@ -23,7 +23,10 @@ func newDeletingPair(t *testing.T) *deletingPair {
 	words := synctest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, "Test", words)
 	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
-	keep := session.NewKeep(session.Deps{Identity: first.Account, Server: first.Sessions, Health: first.NewHealth(), Clock: first.Clock, Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {}})
+	keep := session.NewKeep(session.Deps{
+		Identity: first.Account, Server: first.Sessions, Health: first.NewHealth(), Clock: first.Clock,
+		Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
+	})
 	if err := keep.Refresh(t.Context(), keep.GetToken()); err != nil {
 		t.Fatal(err)
 	}

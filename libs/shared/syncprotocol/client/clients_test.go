@@ -641,13 +641,13 @@ func TestAPermissionDeniedWithTheRestrictionDetailIsNotWriteNotAllowed(t *testin
 // isRefusal reports whether got is the refusal want, comparing a refusal with fields by its fields, since it keeps the
 // Connect error it was read from.
 func isRefusal(got, want error) bool {
-	switch want := want.(type) {
-	case syncprotocol.QuotaExceededError:
+	if wantQuota, isQuota := errors.AsType[syncprotocol.QuotaExceededError](want); isQuota {
 		quota, ok := errors.AsType[syncprotocol.QuotaExceededError](got)
-		return ok && quota.Used == want.Used && quota.Limit == want.Limit
-	case syncprotocol.BlobNotReadyError:
+		return ok && quota.Used == wantQuota.Used && quota.Limit == wantQuota.Limit
+	}
+	if wantBlob, isBlob := errors.AsType[syncprotocol.BlobNotReadyError](want); isBlob {
 		blob, ok := errors.AsType[syncprotocol.BlobNotReadyError](got)
-		return ok && blob.Index == want.Index
+		return ok && blob.Index == wantBlob.Index
 	}
 	return errors.Is(got, want)
 }

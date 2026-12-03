@@ -7,7 +7,7 @@ const Version uint32 = 1
 const HeaderVersion = "Numen-Sync-Protocol"
 
 // HeaderRequestID is the header the sync server names each call in, as its log does.
-const HeaderRequestID = "X-Request-Id"
+const HeaderRequestID = "X-Request-ID"
 
 // HeaderRetryAfter is the header in which the sync server names, in seconds, how long to wait before the next call.
 const HeaderRetryAfter = "Retry-After"

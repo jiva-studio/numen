@@ -34,8 +34,10 @@ func writeRefusal(code connect.Code, detail proto.Message) func(w http.ResponseW
 				failure.AddDetail(value)
 			}
 		}
-		failure.Meta().Set("X-Request-Id", requestID)
-		_ = connect.NewErrorWriter().Write(w, r, failure)
+		failure.Meta().Set("X-Request-ID", requestID)
+		if err := connect.NewErrorWriter().Write(w, r, failure); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 	}
 }
 
@@ -51,7 +53,7 @@ func callSignIn(t *testing.T, address string) error {
 	return err
 }
 
-func TestARefusalKeepsTheRequestIDOfTheServer(t *testing.T) {
+func TestReadErrorKeepsTheRequestIDOfARefusal(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		code   connect.Code
@@ -81,7 +83,7 @@ func TestARefusalKeepsTheRequestIDOfTheServer(t *testing.T) {
 	}
 }
 
-func TestARefusalOfASessionCallKeepsTheRequestIDOfTheServer(t *testing.T) {
+func TestReadCallErrorKeepsTheRequestIDOfARefusal(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		code   connect.Code
@@ -116,7 +118,9 @@ func writeTooManyRefusedCredentials(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Retry-After", "30")
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusTooManyRequests)
-	_, _ = w.Write([]byte(`{"code":"resource_exhausted","message":"too many refused credentials, try again later"}`))
+	if _, err := w.Write([]byte(`{"code":"resource_exhausted","message":"too many refused credentials, try again later"}`)); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }
 
 // writeWithRetryAfter answers as writeRefusal does, with a Retry-After of 30 seconds in the meta.
@@ -157,7 +161,7 @@ func TestAnUnavailableServerWithRetryAfterReadsAsUnreachableAndKeepsTheWait(t *t
 		if failure, ok := errors.AsType[*connect.Error](err); !ok || failure.Meta().Get("Retry-After") != "30" {
 			t.Errorf("%s = %v, want the Retry-After of the server kept", call, err)
 		}
-		if _, ok := errors.AsType[syncprotocol.RateLimitedError](err); ok {
+		if errors.As(err, new(syncprotocol.RateLimitedError)) {
 			t.Errorf("%s = %v, want no RateLimitedError for a server that is away", call, err)
 		}
 	}
@@ -169,7 +173,7 @@ func TestALackOfQuotaIsNoRateLimit(t *testing.T) {
 	if quota, ok := errors.AsType[syncprotocol.QuotaExceededError](err); !ok || quota.Used != 9 || quota.Limit != 10 {
 		t.Errorf("GetCatalog = %v, want QuotaExceededError", err)
 	}
-	if _, ok := errors.AsType[syncprotocol.RateLimitedError](err); ok {
+	if errors.As(err, new(syncprotocol.RateLimitedError)) {
 		t.Errorf("GetCatalog = %v, want no RateLimitedError", err)
 	}
 }
@@ -178,7 +182,7 @@ func TestAResourceExhaustedWithoutAWaitStaysTheConnectError(t *testing.T) {
 	address := startRefusingServer(t, writeRefusal(connect.CodeResourceExhausted, nil))
 
 	for call, err := range map[string]error{"GetCatalog": callCatalog(t, address), "GetChallenge": callSignIn(t, address)} {
-		if _, ok := errors.AsType[syncprotocol.RateLimitedError](err); ok || connect.CodeOf(err) != connect.CodeResourceExhausted {
+		if errors.As(err, new(syncprotocol.RateLimitedError)) || connect.CodeOf(err) != connect.CodeResourceExhausted {
 			t.Errorf("%s = %v, want the Connect error ResourceExhausted", call, err)
 		}
 	}

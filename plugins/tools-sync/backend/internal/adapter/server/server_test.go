@@ -23,9 +23,11 @@ func TestARefusedChallengeReadsAsTheSessionErrorAndKeepsTheRequestID(t *testing.
 	} {
 		refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("X-Request-Id", "41aa0c9e2b7d3f60")
+			w.Header().Set("X-Request-ID", "41aa0c9e2b7d3f60")
 			w.WriteHeader(tc.status)
-			_, _ = w.Write([]byte(`{"code":"` + tc.code + `","message":"refused"}`))
+			if _, err := w.Write([]byte(`{"code":"` + tc.code + `","message":"refused"}`)); err != nil {
+				t.Error(err)
+			}
 		}))
 		t.Cleanup(refusing.Close)
 		sync := server.New(server.Config{Address: refusing.URL, HTTP: &http.Client{}, Now: time.Now})

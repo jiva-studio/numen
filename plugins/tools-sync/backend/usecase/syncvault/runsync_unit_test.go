@@ -637,7 +637,7 @@ func TestRunSyncWaitsTheRetryAfterOfAServerThatLimitsTheCallsBeforeItPassesAgain
 		want       time.Duration
 	}{
 		{"longer than the backoff", 4 * time.Minute, 4 * time.Minute},
-		{"longer than the longest wait the plugin honours", time.Hour, longestRetryAfter},
+		{"longer than the longest wait the plugin honors", time.Hour, longestRetryAfter},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newRunFixture()
@@ -702,7 +702,9 @@ func TestRunSyncPassesOnAChangeOfFilesOnlyAfterTheRetryAfterOfTheServer(t *testi
 		return nil
 	}
 
-	_ = f.uc.Execute(ctx)
+	if err := f.uc.Execute(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute() = %v, want context.Canceled", err)
+	}
 
 	if len(passedAt) < 2 || passedAt[1] < 4*time.Minute {
 		t.Errorf("passes at %v, want the pass of the change 4 minutes after the refused one", passedAt)

@@ -386,7 +386,9 @@ func TestCloud_NamesTheRefusedTokenWhenItSignsInAgain(t *testing.T) {
 		Now: c.Clock.Now, Clock: c.Clock, Jitter: synctest.NewJitter(0),
 	})
 
-	_, _ = stale.GetCatalog(t.Context(), 0)
+	if _, err := stale.GetCatalog(t.Context(), 0); !errors.Is(err, syncprotocol.ErrUnauthenticated) {
+		t.Errorf("error = %v, want ErrUnauthenticated", err)
+	}
 
 	if len(failed) != 1 || failed[0] != "not a session" {
 		t.Errorf("sign-ins asked for = %q, want one for the refused token", failed)

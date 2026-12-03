@@ -52,7 +52,7 @@ type RunDeps struct {
 // MaxBackoff is the longest wait after failed passes.
 const MaxBackoff = 30 * time.Minute
 
-// longestRetryAfter is the longest Retry-After of a server that limits the calls the loop honours.
+// longestRetryAfter is the longest Retry-After of a server that limits the calls the loop honors.
 const longestRetryAfter = 5 * time.Minute
 
 // RunSync passes over every connected vault at an interval, and at once over a vault whose files changed or that the
@@ -327,7 +327,7 @@ func (u *RunSync) finish(ctx context.Context, failed *failure, isConnected bool)
 	if isUnreachable(failed.err) {
 		return true, u.raise(ctx, health.Item{Key: keyUnreachable, Text: "Could not reach the sync server", Detail: "", Action: nil, Severity: health.Warning})
 	}
-	if _, isLimited := errors.AsType[sessiondomain.RateLimitedError](failed.err); isLimited {
+	if errors.As(failed.err, new(sessiondomain.RateLimitedError)) {
 		u.round.limited = failed
 		return true, nil
 	}
