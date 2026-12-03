@@ -62,8 +62,8 @@ func TestAClientSendsTheProtocolVersionOfItsPackageInTheHeaderOfEveryRequest(t *
 		t.Fatal(err)
 	}
 
-	if got := service.calls(); len(got) != 1 || got[0] != "1" {
-		t.Errorf("headers the service saw = %q, want [1]", got)
+	if got := service.calls(); len(got) != 1 || got[0] != "2" {
+		t.Errorf("headers the service saw = %q, want [2]", got)
 	}
 }
 
@@ -204,8 +204,8 @@ func TestVersionInterceptor_StreamingClientSetsHeaderAndMapsErrors(t *testing.T)
 		return stub
 	})
 	conn := wrapped(t.Context(), connect.Spec{})
-	if got := stub.header.Get(syncprotocol.HeaderVersion); got != "1" {
-		t.Errorf("stream header = %q, want 1", got)
+	if got := stub.header.Get(syncprotocol.HeaderVersion); got != "2" {
+		t.Errorf("stream header = %q, want 2", got)
 	}
 	if err := conn.Receive(nil); !errors.Is(err, syncprotocol.ErrUpdateRequired) {
 		t.Errorf("Receive error = %v, want ErrUpdateRequired", err)

@@ -14,7 +14,7 @@ The module requires `connectrpc.com/connect`, `google.golang.org/protobuf`, `gol
 
 `Version` is the one protocol version this code implements. Every request carries it in `Numen-Sync-Protocol`, set by `NewVersionInterceptor` on the client and checked by `NewVersionHandlerInterceptor` on the server, so a service added later gets it with no code. A mismatch is `FAILED_PRECONDITION` with an `UpdateRequired` detail and `ErrUpdateRequired` on the client. A change to a message that an older client reads wrongly raises `Version`; nothing negotiates and nothing converts.
 
-Version 1 is the first supported wire contract. It requires a root-signed certificate for the restore epoch key. The client refuses the pre-release restore format without that certificate.
+Version 1 was the first supported wire contract. It requires a root-signed certificate for the restore epoch key. The client refuses the pre-release restore format without that certificate. Version 2 is share log v2: the reader seals travel beside the signed share log entry, which commits to the key of its epoch.
 
 ## What is signed
 
