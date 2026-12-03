@@ -15,7 +15,6 @@ import {
   type ProcessHost,
 } from '@numen/plugin-loader'
 import type { NoticeQueue } from '@numen/workbench'
-import { registerTabKindIcon } from '@/entities/note'
 import type { HealthApi, PluginHostApi } from '@/entities/plugin'
 import type { SettingsStore } from '@/entities/settings'
 import type { createFileOpeners, WindowTabs } from '@/entities/tab'
@@ -49,15 +48,7 @@ export function createTabKindParts(deps: {
 }): TabKindParts {
   const { windowTabs, tabOpeners } = deps
   return {
-    registerKind: (kind) => {
-      const unregisterKind = windowTabs.kinds.registerKind(kind)
-      const icon = kind.display?.icon
-      const unregisterIcon = icon ? registerTabKindIcon(kind.kind, icon) : () => undefined
-      return () => {
-        unregisterKind()
-        unregisterIcon()
-      }
-    },
+    registerKind: windowTabs.kinds.registerKind,
     registerExtensionReader: tabOpeners.registerExtensionReader,
     registerEditor: tabOpeners.registerEditor,
     /** The tabs of a plugin that stops, kept as placeholders that hold their saved state. */

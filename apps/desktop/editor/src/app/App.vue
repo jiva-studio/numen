@@ -77,7 +77,10 @@ provideDialogHost(content)
       :search="search"
       :doing="commandDeps"
       :get-target="getTarget"
-      :places="{ findFileIcon: tabOpeners.findFileIcon }"
+      :places="{
+        findFileIcon: tabOpeners.findFileIcon,
+        findKindIcon: tabs.windowTabs.kinds.findKindIcon,
+      }"
       :run-choice="runChoice"
       :picker="picker"
     />

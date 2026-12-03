@@ -7,10 +7,12 @@ import { KEEP_SUFFIX } from './view/stepGroups'
 import type { Commands } from './palette/palette'
 import type { SearchState } from './search/search'
 
-/** What the window knows of the files a search turns up. */
-export interface FileIcons {
+/** What the window knows of the icons of the rows: of the files a search turns up and of the notes. */
+export interface RowIconLookups {
   /** The icon of the reader that opens a non-note file, or undefined when none does. */
   findFileIcon?(this: void, path: string): Component | undefined
+  /** The icon of the tab kind that opens a note, or undefined when it has none. */
+  findKindIcon?(this: void, tabKind: string): Component | undefined
 }
 
 const findMarkIcon = (id: string): Component | undefined => {
@@ -22,18 +24,19 @@ export function findRowIcon(
   id: string,
   commands: Commands,
   search: SearchState,
-  findFileIcon?: (path: string) => Component | undefined,
+  lookups: RowIconLookups = {},
 ) {
+  const findKindIcon = (tabKind: string) => lookups.findKindIcon?.(tabKind)
   const mark = findMarkIcon(id)
   if (mark) return mark
   if (commands.palette.open.value) {
     const picked = commands.view.findTabKind(id)
     return picked === null
       ? (commands.view.findCommandIcon(id) ?? findIcon(id) ?? commands.view.findItemIcon())
-      : getNoteIcon(picked)
+      : getNoteIcon(picked, findKindIcon)
   }
   const tabKind = search.reads.findTabKind(id)
-  if (tabKind !== null) return getNoteIcon(tabKind)
+  if (tabKind !== null) return getNoteIcon(tabKind, findKindIcon)
   const file = search.reads.findHitFile(id)
-  return file ? (findFileIcon?.(file) ?? File) : null
+  return file ? (lookups.findFileIcon?.(file) ?? File) : null
 }
