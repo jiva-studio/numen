@@ -82,3 +82,8 @@ func encodeCounts(counts []index.FieldCount) []api.FieldCount {
 func ClampLimit(asked, defaultLimit, maxLimit int) int {
 	return filter.ClampLimit(asked, defaultLimit, maxLimit)
 }
+
+// ParseNote returns the tasks of a note in the order of its lines.
+func ParseNote(raw []byte) ([]todo.Task, error) {
+	return todo.ParseNote(raw)
+}

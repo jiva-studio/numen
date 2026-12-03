@@ -17,7 +17,6 @@ import (
 	logadapter "github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/log"
 	"github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/snapshot"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
-	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/edit"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
@@ -181,7 +180,7 @@ func Mount(s *server.Server) error {
 		return err
 	}
 	log := logadapter.Slog{}
-	tasks := index.NewPersistent(vault, vault, vault, todo.ParseNote, index.Persistence{
+	tasks := index.NewPersistent(vault, vault, vault, todos.ParseNote, index.Persistence{
 		Snapshots: snapshot.New(""), Feed: vault, After: index.StartSystemTimer, Cursors: snapshot.NewCursorStore, Log: log,
 	})
 	lock := ports.NewWriteLock()
