@@ -154,6 +154,7 @@ jobs:
         uses: ./.github/actions/save-go-cache
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
+          trim: ${{ job.status == 'success' }}
 
   quality:
     name: Quality

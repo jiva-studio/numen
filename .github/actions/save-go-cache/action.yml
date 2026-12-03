@@ -25,7 +25,9 @@ runs:
       env:
         BUILD: ${{ steps.paths.outputs.build }}
       run: |
-        touch -d "@$((GO_CACHE_RESTORED_AT - 3660))" "$RUNNER_TEMP/go-cache-used-after"
+        used_after=$((GO_CACHE_RESTORED_AT - 3660))
+        stamp=$(date -u -d "@$used_after" +%Y%m%d%H%M.%S 2>/dev/null || date -u -r "$used_after" +%Y%m%d%H%M.%S)
+        TZ=UTC touch -t "$stamp" "$RUNNER_TEMP/go-cache-used-after"
         du -sh "$BUILD" "$GOLANGCI_LINT_CACHE"
         find "$BUILD" "$GOLANGCI_LINT_CACHE" -type f ! -newer "$RUNNER_TEMP/go-cache-used-after" -delete
         du -sh "$BUILD" "$GOLANGCI_LINT_CACHE"
