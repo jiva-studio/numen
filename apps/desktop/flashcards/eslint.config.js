@@ -39,5 +39,5 @@ export default tseslint.config(
   // Anything with a lifetime a test must hold still is a port. The pure core
   // computes what is drawn from what it is given, so it may not ask the machine
   // what time it is, what the window measures, or what comes next.
-  createPortConfig({ files: ['src/**/*.ts'], ignores: ['src/**/*.test.ts'] }),
+  ...createPortConfig({ files: ['src/**/*.ts'], ignores: ['src/**/*.test.ts'] }),
 )
