@@ -69,7 +69,8 @@ func TestARecordingThatCannotMakeAPathIsInvalid(t *testing.T) {
 
 			got, err := save.New(openStub(stubFiles{})).Execute(t.Context(), rec)
 
-			if _, ok := errors.AsType[save.InvalidError](err); !ok || got != "" {
+			var invalid save.InvalidError
+			if !errors.As(err, &invalid) || got != "" {
 				t.Fatalf("save = %q, %v, want an InvalidError and no path", got, err)
 			}
 		})

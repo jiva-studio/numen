@@ -30,7 +30,7 @@ func (e InvalidError) Error() string { return e.Err.Error() }
 // Unwrap returns the reason.
 func (e InvalidError) Unwrap() error { return e.Err }
 
-var errIncomplete = errors.New("A recording needs a vault and captured audio")
+var errIncomplete = errors.New("a recording needs a vault and captured audio")
 
 // Recording is the audio captured in a vault, with where and when it was captured.
 type Recording struct {
