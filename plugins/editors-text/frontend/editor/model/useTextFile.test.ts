@@ -5,11 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { undo } from '@codemirror/commands'
-import {
-  asFailure,
-  isUnsavedBuffersError,
-  type FileFailure,
-} from '@numen/plugin-sdk'
+import { asFailure, isUnsavedBuffersError, type FileFailure } from '@numen/plugin-sdk'
 import { createDisk, holdNextRead, type Disk } from '../../testing/disk'
 import { createTextView, type TextView } from './createTextView'
 import { useTextFile } from './useTextFile'

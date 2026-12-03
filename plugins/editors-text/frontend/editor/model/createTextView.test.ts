@@ -6,7 +6,11 @@ import { createTextView, type TextView } from './createTextView'
 let parent: HTMLElement
 let created: TextView[] = []
 
-const create = (text: string, settings?: Parameters<typeof createTextView>[2], onEdit = vi.fn()) => {
+const create = (
+  text: string,
+  settings?: Parameters<typeof createTextView>[2],
+  onEdit = vi.fn(),
+) => {
   parent = document.createElement('div')
   document.body.append(parent)
   const textView = createTextView(parent, text, settings, onEdit)

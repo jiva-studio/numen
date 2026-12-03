@@ -5,11 +5,12 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import type { Component } from 'vue'
+import { ref, type Component } from 'vue'
 import { EditorView } from '@codemirror/view'
 import {
   asFailure,
   isUnsavedBuffersError,
+  type EditorSettings,
   type FileFailure,
   type ReaderTabState,
   type VaultFiles,
@@ -20,6 +21,7 @@ import {
   createMockPluginContext,
 } from '@numen/plugin-sdk/testing'
 import { activate } from '../../index'
+import TextEditor from './TextEditor.vue'
 import { createDisk, holdNextRead, type Disk } from '../../testing/disk'
 
 const PATH = 'lists/todo.txt'
@@ -47,7 +49,7 @@ const open = async (disk: Disk, path = PATH, hasBuffers = true) => {
   const buffers = createMockBufferHost()
   const host = createMockHostServices({
     files: disk.files as unknown as VaultFiles,
-    buffers: hasBuffers ? buffers : undefined,
+    ...(hasBuffers ? { buffers } : {}),
   })
   activate(context, host)
   const reader = context.getRegisteredReaders().find((one) => one.id === 'text')
@@ -129,6 +131,54 @@ describe('the settings of the editor changed while a text file is open', () => {
 
     expect(wrapper!.find('.cm-lineNumbers').exists()).toBe(true)
     expect(wrapper!.find('.cm-content.cm-lineWrapping').exists()).toBe(false)
+  })
+})
+
+describe('the settings of an editor that the window gives or takes back', () => {
+  const mountEditor = (disk: Disk, settings: EditorSettings | undefined) => {
+    const given = ref<EditorSettings | undefined>(settings)
+    const failures: unknown[] = []
+    wrapper = mount(TextEditor, {
+      props: {
+        state: createTabState(PATH),
+        deps: {
+          files: disk.files,
+          buffers: undefined,
+          events: { onVaultChange: () => ({ dispose: () => undefined }) },
+          settings: given,
+        },
+      },
+      attachTo: document.body,
+      global: { config: { errorHandler: (error: unknown) => failures.push(error) } },
+    })
+    return { given, failures }
+  }
+
+  it('reach the editor that is drawn when the text of the file is read after the change', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const answerRead = holdNextRead(disk)
+    const { given, failures } = mountEditor(disk, { lineNumbers: false, softWrap: true })
+
+    given.value = { lineNumbers: true, softWrap: false }
+    await flushPromises()
+    answerRead()
+    await flushPromises()
+
+    expect(wrapper!.find('.cm-lineNumbers').exists()).toBe(true)
+    expect(wrapper!.find('.cm-content.cm-lineWrapping').exists()).toBe(false)
+    expect(failures).toStrictEqual([])
+  })
+
+  it('leave the editor as it is when the window gives none', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { given, failures } = mountEditor(disk, { lineNumbers: true, softWrap: false })
+    await flushPromises()
+
+    given.value = undefined
+    await flushPromises()
+
+    expect(wrapper!.find('.cm-lineNumbers').exists()).toBe(true)
+    expect(failures).toStrictEqual([])
   })
 })
 
