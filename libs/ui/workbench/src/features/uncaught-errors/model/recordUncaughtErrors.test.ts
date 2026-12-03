@@ -28,15 +28,13 @@ const errorOf = (message: string, place: Record<string, string> = {}) => ({
   properties: { name: 'Error', stack: expect.stringContaining(message), ...place },
 })
 
-/** The browser's notice of a rejection no one awaited. */
 const rejectUnawaited = (reason: unknown): void => {
   const promise = Promise.reject(reason)
   promise.catch(() => undefined)
   window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise, reason }))
 }
 
-/** Lets the records queued by the errors so far be written. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+const waitForRecords = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('recordUncaughtErrors', () => {
   let app: App
@@ -71,7 +69,7 @@ describe('recordUncaughtErrors', () => {
   it('records an error a component throws while it renders, and reports it as uncaught', async () => {
     const record = vi.fn()
     startWindow(NoteList, record)
-    await settle()
+    await waitForRecords()
 
     expect(record.mock.calls).toEqual([
       [
@@ -89,7 +87,7 @@ describe('recordUncaughtErrors', () => {
     startWindow(SaveButton, record)
 
     host.querySelector('button')?.click()
-    await settle()
+    await waitForRecords()
 
     expect(record.mock.calls).toEqual([
       [
@@ -110,7 +108,7 @@ describe('recordUncaughtErrors', () => {
     })
 
     link.click()
-    await settle()
+    await waitForRecords()
 
     expect(record.mock.calls).toEqual([[errorOf('The link has no address')]])
   })
@@ -121,7 +119,7 @@ describe('recordUncaughtErrors', () => {
 
     rejectUnawaited(new Error('The vault list did not load'))
     rejectUnawaited('The vault is locked')
-    await settle()
+    await waitForRecords()
 
     expect(record.mock.calls).toEqual([
       [errorOf('The vault list did not load')],
@@ -134,7 +132,7 @@ describe('recordUncaughtErrors', () => {
       throw new Error('The log is closed')
     })
     startWindow(NoteList, record)
-    await settle()
+    await waitForRecords()
 
     expect(record).toHaveBeenCalledTimes(1)
     expect(uncaught).toEqual([new Error('The note list could not be drawn')])
@@ -143,7 +141,7 @@ describe('recordUncaughtErrors', () => {
   it('records an error once when the recorder rejects', async () => {
     const record = vi.fn(() => Promise.reject(new Error('The log is closed')))
     startWindow(NoteList, record)
-    await settle()
+    await waitForRecords()
 
     expect(record).toHaveBeenCalledTimes(1)
     expect(uncaught).toEqual([new Error('The note list could not be drawn')])
