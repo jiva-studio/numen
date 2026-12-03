@@ -50,6 +50,12 @@ var (
 	ErrLogBusy = errors.New("the share log changed on another device again and again")
 	// ErrNotShared means the folder has no share to change.
 	ErrNotShared = errors.New("the folder is not shared")
+	// ErrShareFull means the folder has the most active readers a share takes.
+	ErrShareFull = errors.New("the folder has the most readers (10,000)")
+	// ErrShareLogFull means the sync server keeps no more changes of the sharing of the folder.
+	ErrShareLogFull = errors.New("this folder has had too many sharing changes; stop sharing it and share it again")
+	// ErrLabelTooLong means the name the owner gives a reader is over 200 bytes.
+	ErrLabelTooLong = errors.New("the name is too long")
 )
 
 var (

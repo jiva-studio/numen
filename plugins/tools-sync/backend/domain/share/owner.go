@@ -6,9 +6,17 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 )
 
-const keySize = 32
+const (
+	keySize      = 32
+	maxLabelSize = 200
+)
+
+// MaxReaders is the most active readers of one share; removed readers do not count.
+const MaxReaders = syncprotocol.MaxShareReaders
 
 // Phase is how far the owner got with a share.
 type Phase string
@@ -87,13 +95,14 @@ func ParseKeys(raw []byte) (Keys, error) {
 	return Keys(keys), nil
 }
 
-// Reader is a person the owner shares a folder with, as the owner body lists it.
+// Reader is a person the owner shares a folder with: its root key, the account box key the owner seals keys to, the
+// label the owner gave it and the times it was added and removed.
 type Reader struct {
 	Root        []byte    `json:"root"`
-	Chain       []byte    `json:"chain"`
+	Box         []byte    `json:"box"`
 	Label       string    `json:"label"`
 	Fingerprint string    `json:"fingerprint"`
-	AddedAt     time.Time `json:"addedAt"`
+	AddedAt     time.Time `json:"addedAt,omitzero"`
 	RemovedAt   time.Time `json:"removedAt,omitzero"`
 }
 
@@ -108,12 +117,14 @@ func (r Reader) GetState() string {
 	return StateRemoved
 }
 
-// OwnerBody is what the owner seals into every log entry for its own devices: the folder, the keys of every epoch
-// and the readers.
+// OwnerBody is what the owner seals into a log entry for its own devices: the change of that entry only. CREATE holds
+// the folder and the key of epoch 0, ADD_READER the reader, REMOVE_READER and ROTATE the key of the new epoch, UPDATE
+// the folder, CLOSE only the time. Its size depends on no count of readers or epochs.
 type OwnerBody struct {
-	Folder  string   `json:"folder"`
-	Keys    Keys     `json:"keys"`
-	Readers []Reader `json:"readers"`
+	Folder string    `json:"folder,omitempty"`
+	Key    []byte    `json:"key,omitempty"`
+	Reader *Reader   `json:"reader,omitempty"`
+	At     time.Time `json:"at"`
 }
 
 // Encode returns the JSON of the body.
@@ -134,7 +145,7 @@ func ParseOwnerBody(raw []byte) (OwnerBody, error) {
 	return body, nil
 }
 
-// Root is a share as the owner knows it: the last entry of its log, opened.
+// Root is a share as the owner knows it from its log.
 type Root struct {
 	ID       []byte
 	VaultID  []byte
@@ -149,6 +160,17 @@ type Root struct {
 }
 
 // GetKey returns the key of the current epoch.
+// CountActiveReaders returns how many readers read the folder now.
+func (r Root) CountActiveReaders() int {
+	count := 0
+	for _, one := range r.Readers {
+		if one.IsActive() {
+			count++
+		}
+	}
+	return count
+}
+
 func (r Root) GetKey() ([32]byte, bool) { return r.Keys.Get(r.Epoch) }
 
 // FindReaderByFingerprint returns the active reader with the account fingerprint.
@@ -212,9 +234,12 @@ func ListFolders(roots []Root) []string {
 	return folders
 }
 
-// CheckReader refuses a reader the folder has already, and a label that another person used before unless the owner
+// CheckReader refuses a label over 200 bytes, a reader the folder has already, and a label that another person used before unless the owner
 // confirmed the change. root is the root key of the person the code names.
 func CheckReader(readers []Reader, root []byte, label string, isConfirmed bool) error {
+	if len(label) > maxLabelSize {
+		return ErrLabelTooLong
+	}
 	for _, one := range readers {
 		if bytes.Equal(one.Root, root) && one.IsActive() {
 			return ErrAlreadyReader
