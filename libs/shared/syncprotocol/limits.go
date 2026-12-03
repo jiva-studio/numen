@@ -41,6 +41,6 @@ const (
 )
 
 const (
-	MaxCatalogEntries = 100_000
+	MaxCatalogEntries = 10_000
 	MaxPullPages      = 10_000
 )
