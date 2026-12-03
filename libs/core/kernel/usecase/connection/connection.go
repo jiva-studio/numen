@@ -38,6 +38,9 @@ type operation struct {
 	detected   connectionport.DetectedConnections
 	lists      OptionLists
 	gate       *sync.Mutex
+
+	configuration PluginConfiguration
+	report        func(error)
 }
 
 // OptionLists asks again for the option lists kept for a connection after it changed, and forgets them
@@ -80,6 +83,7 @@ func NewDeps(
 	return Deps{base: operation{
 		repository: repository, types: types, keys: keys, uses: uses,
 		detected: detected, lists: noOptionLists{}, gate: &sync.Mutex{},
+		configuration: noPluginConfiguration{}, report: func(error) {},
 	}}
 }
 
@@ -92,6 +96,14 @@ func (noOptionLists) DropConnection(string, string) {}
 // deletion drops.
 func (d Deps) AddOptionLists(lists OptionLists) Deps {
 	d.base.lists = lists
+	return d
+}
+
+// AddPluginConfiguration returns the shared parts with the configuration an update of a connection sends
+// again to the plugins that use it, and the report of a plugin that cannot be configured.
+func (d Deps) AddPluginConfiguration(configuration PluginConfiguration, report func(error)) Deps {
+	d.base.configuration = configuration
+	d.base.report = report
 	return d
 }
 

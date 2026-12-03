@@ -62,9 +62,6 @@ type rowsWorld struct {
 	stored    settings.File
 	writes    []settingsdomain.Setting
 	failWrite error
-	refreshed [][]string
-	failSend  error
-	reported  []error
 }
 
 func (w *rowsWorld) rows() *settings.ConnectionRows {
@@ -78,11 +75,6 @@ func (w *rowsWorld) rows() *settings.ConnectionRows {
 			w.writes = append(w.writes, entries...)
 			return w.failWrite
 		},
-		Refresh: func(_ context.Context, forced ...string) error {
-			w.refreshed = append(w.refreshed, forced)
-			return w.failSend
-		},
-		Report: func(err error) { w.reported = append(w.reported, err) },
 	})
 }
 
@@ -295,56 +287,6 @@ func TestRemoveRowsReportsAWriteThatFails(t *testing.T) {
 
 	if !errors.Is(err, world.failWrite) {
 		t.Errorf("err = %v, want the failure to write", err)
-	}
-}
-
-func TestRefreshSendsTheConfigurationAgainToThePluginsWhoseRowsNameTheConnection(t *testing.T) {
-	world := newRowsWorld()
-
-	if err := world.rows().Refresh(t.Context(), homeID); err != nil {
-		t.Fatal(err)
-	}
-
-	if len(world.refreshed) != 1 || !slices.Equal(world.refreshed[0], []string{rowsPluginID}) {
-		t.Errorf("refreshed = %v, want proofreading only", world.refreshed)
-	}
-}
-
-func TestRefreshSendsNothingWhenNoPluginNamesTheConnection(t *testing.T) {
-	world := newRowsWorld()
-
-	if err := world.rows().Refresh(t.Context(), "c00000000"); err != nil {
-		t.Fatal(err)
-	}
-
-	if len(world.refreshed) != 0 {
-		t.Errorf("refreshed = %v", world.refreshed)
-	}
-}
-
-func TestRefreshReportsAPluginThatCannotBeConfiguredAndGoesOn(t *testing.T) {
-	world := newRowsWorld()
-	world.failSend = errors.New("embeddings did not answer")
-
-	err := world.rows().Refresh(t.Context(), workID)
-
-	if err != nil {
-		t.Errorf("err = %v, want none: the plugin is configured on its next start", err)
-	}
-	if len(world.reported) != 1 || !strings.Contains(world.reported[0].Error(), "embeddings did not answer") {
-		t.Errorf("reported = %v", world.reported)
-	}
-}
-
-func TestRefreshStopsWhenTheContextEnds(t *testing.T) {
-	world := newRowsWorld()
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-
-	err := world.rows().Refresh(ctx, workID)
-
-	if !errors.Is(err, context.Canceled) || len(world.refreshed) != 0 {
-		t.Errorf("err = %v, refreshed = %v", err, world.refreshed)
 	}
 }
 

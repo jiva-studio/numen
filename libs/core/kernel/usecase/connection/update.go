@@ -89,7 +89,7 @@ func (u *Update) describe(ctx context.Context, updated connection.Connection) (E
 	if err != nil {
 		return Entry{}, err
 	}
-	return entry, u.uses.Refresh(ctx, updated.ID)
+	return entry, (&RefreshPlugins{operation: u.operation}).Execute(ctx, updated.ID)
 }
 
 func findCurrent(list []connection.Connection, request UpdateRequest) (connection.Connection, error) {

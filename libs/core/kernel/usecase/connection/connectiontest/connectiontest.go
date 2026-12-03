@@ -37,11 +37,18 @@ type Parts struct {
 	Uses       connection.Uses
 	Detected   connectionport.DetectedConnections
 	Titles     connection.OperationTitles
+	// Configuration and Report are what an update of a connection configures its plugins with, and report their
+	// failures to. Left out, no plugin is configured.
+	Configuration connection.PluginConfiguration
+	Report        func(error)
 }
 
 // New returns the use cases over the parts. newID makes the id of a new connection.
 func New(parts Parts, newID func() (string, error)) *Connections {
 	deps := connection.NewDeps(parts.Repository, parts.Types, parts.Keys, parts.Uses, parts.Detected)
+	if parts.Configuration != nil {
+		deps = deps.AddPluginConfiguration(parts.Configuration, parts.Report)
+	}
 	return &Connections{
 		Manage: Manage{
 			Create: connection.NewCreate(deps, newID), Update: connection.NewUpdate(deps), Delete: connection.NewDelete(deps),

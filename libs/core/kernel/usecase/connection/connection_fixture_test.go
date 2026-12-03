@@ -141,17 +141,19 @@ type fixture struct {
 	repository *memoryRepository
 	keys       *memoryKeys
 	uses       *memoryUses
+	configured *memoryConfiguration
 	types      fixedTypes
 	connection *connectiontest.Connections
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	f := &fixture{repository: &memoryRepository{}, keys: &memoryKeys{values: map[string]string{}}, uses: &memoryUses{}, types: newTypes()}
+	f := &fixture{repository: &memoryRepository{}, keys: &memoryKeys{values: map[string]string{}}, uses: &memoryUses{}, configured: &memoryConfiguration{}, types: newTypes()}
 	next := 0
 	f.connection = connectiontest.New(connectiontest.Parts{
 		Repository: f.repository, Types: f.types, Keys: f.keys, Uses: f.uses,
 		Detected: testsupport.NoDetection{}, Titles: none.OperationTitles{},
+		Configuration: f.configured, Report: f.configured.report,
 	}, func() (string, error) {
 		next++
 		return fmt.Sprintf("c%08x", next), nil
@@ -210,16 +212,31 @@ func (f *fixture) listEntries(t *testing.T) []connection.Entry {
 	return entries
 }
 
+// memoryConfiguration records the plugins the configuration was sent to again, and the failures reported.
+type memoryConfiguration struct {
+	mu        sync.Mutex
+	refreshed [][]string
+	fail      error
+	reported  []error
+}
+
+func (c *memoryConfiguration) Refresh(_ context.Context, pluginIDs ...string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.refreshed = append(c.refreshed, pluginIDs)
+	return c.fail
+}
+
+func (c *memoryConfiguration) report(err error) { c.reported = append(c.reported, err) }
+
 // memoryUses stands for the settings of rows of the plugins: uses lists them by connection, and the
 // calls the use cases make are recorded.
 type memoryUses struct {
-	mu          sync.Mutex
-	uses        map[string][]connectiondomain.Use
-	removed     []string
-	refreshed   []string
-	failRemove  error
-	failRefresh error
-	grants      []connectiondomain.Grant
+	mu         sync.Mutex
+	uses       map[string][]connectiondomain.Use
+	removed    []string
+	failRemove error
+	grants     []connectiondomain.Grant
 }
 
 func (u *memoryUses) ListUses(connectionID string) ([]connectiondomain.Use, error) {
@@ -237,13 +254,6 @@ func (u *memoryUses) RemoveRows(connectionID string) error {
 	u.removed = append(u.removed, connectionID)
 	delete(u.uses, connectionID)
 	return nil
-}
-
-func (u *memoryUses) Refresh(_ context.Context, connectionID string) error {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	u.refreshed = append(u.refreshed, connectionID)
-	return u.failRefresh
 }
 
 func (u *memoryUses) use(connectionID string, uses ...connectiondomain.Use) {
