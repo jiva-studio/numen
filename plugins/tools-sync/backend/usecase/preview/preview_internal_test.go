@@ -17,7 +17,7 @@ type stubHeads struct {
 	err   error
 }
 
-func (s stubHeads) ListHeads(context.Context, string) ([]ports.Head, error) {
+func (s stubHeads) Execute(context.Context, string) ([]ports.Head, error) {
 	return s.heads, s.err
 }
 

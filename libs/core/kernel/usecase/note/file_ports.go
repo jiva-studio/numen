@@ -27,9 +27,12 @@ type SourcesUnder interface {
 	GetSourcesUnder(ctx context.Context, vaultID domain.VaultID, path string) ([]domain.FileStat, error)
 }
 
-// FileMovers opens a vault for moving and removing its files.
+// FileMovers opens a vault for moving and removing its files, and holds it for a move.
 type FileMovers interface {
 	OpenFileMover(v domain.Vault) (vaultport.FileMover, error)
+	// LockMove holds the vault from before files move until what is filed by their paths has followed them,
+	// so that nothing deletes it as left behind meanwhile. Moves share it.
+	LockMove(ctx context.Context, v domain.Vault) (release func(), err error)
 }
 
 func isIndexOutdated(follow IndexFollow, err error) bool {

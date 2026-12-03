@@ -63,22 +63,34 @@ func (u MoveFile) moveAlias(ctx context.Context, v domain.Vault, from, to, hash 
 		return 0, err
 	}
 	defer release()
-	mover, err := u.notes.writers.OpenFileMover(v)
-	if err != nil {
+	moved, err := u.moveAliasFile(ctx, v, from, to, hash)
+	if !moved {
 		return 0, err
 	}
-	if err := mover.MoveFileWithHash(ctx, from, to, hash, true); err != nil {
-		return 0, err
-	}
-	target := pathpkg.Join(pathpkg.Dir(from), pathpkg.Base(to))
-	if target == from {
-		return 1, nil
-	}
-	err = u.notes.sources.MoveSources(ctx, v.ID, from, target)
 	if isIndexOutdated(u.follow, err) {
 		err = nil
 	}
 	return 1, err
+}
+
+func (u MoveFile) moveAliasFile(ctx context.Context, v domain.Vault, from, to, hash string) (bool, error) {
+	release, err := u.notes.writers.LockMove(ctx, v)
+	if err != nil {
+		return false, err
+	}
+	defer release()
+	mover, err := u.notes.writers.OpenFileMover(v)
+	if err != nil {
+		return false, err
+	}
+	if err := mover.MoveFileWithHash(ctx, from, to, hash, true); err != nil {
+		return false, err
+	}
+	target := pathpkg.Join(pathpkg.Dir(from), pathpkg.Base(to))
+	if target == from {
+		return true, nil
+	}
+	return true, u.notes.sources.MoveSources(ctx, v.ID, from, target)
 }
 
 func (u MoveFile) move(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, error) {
@@ -98,14 +110,7 @@ func (u MoveFile) move(ctx context.Context, v domain.Vault, from, to string) (do
 		return res, err
 	}
 
-	if err := u.moveFiles(ctx, v, from, to); err != nil {
-		return res, err
-	}
-	res.IsMoved = true
-
-	// Notes and books are filed under their new paths in one write, and what was
-	// derived from each of them moves with it.
-	if err := u.notes.sources.MoveSources(ctx, v.ID, from, to); err != nil {
+	if err := u.moveFilesAndSources(ctx, v, &res); err != nil {
 		return res, err
 	}
 
@@ -123,6 +128,21 @@ func (u MoveFile) move(ctx context.Context, v domain.Vault, from, to string) (do
 		return res, err
 	}
 	return res, called
+}
+
+func (u MoveFile) moveFilesAndSources(ctx context.Context, v domain.Vault, res *domain.MoveResult) error {
+	release, err := u.notes.writers.LockMove(ctx, v)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if err := u.moveFiles(ctx, v, res.From, res.To); err != nil {
+		return err
+	}
+	res.IsMoved = true
+	// Notes and books are filed under their new paths in one write, and what was
+	// derived from each of them moves with it.
+	return u.notes.sources.MoveSources(ctx, v.ID, res.From, res.To)
 }
 
 func (u MoveFile) moveFiles(ctx context.Context, v domain.Vault, from, to string) error {

@@ -47,7 +47,7 @@ type Connections struct {
 	deps    syncvault.Deps
 	catalog catalog.Deps
 	connect *catalog.ConnectVault
-	heads   ports.Heads
+	heads   preview.Heads
 }
 
 // Removals answers the methods that end the sync of a vault or delete a synced vault.
@@ -57,7 +57,7 @@ type Removals struct {
 }
 
 // New returns the methods over the dependencies of a pass and the heads of a synced vault.
-func New(deps syncvault.Deps, heads ports.Heads) *Vaults {
+func New(deps syncvault.Deps, heads preview.Heads) *Vaults {
 	catalogDeps := catalog.Deps{
 		Catalog: deps.CatalogAccess, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Host: deps.Host, State: deps.State,
 		Journals: deps.Restore.Mirror, Cloud: deps.Cloud, Challenges: deps.Challenges, Forget: deps.Forget, Health: deps.Health,

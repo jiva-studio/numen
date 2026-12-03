@@ -17,6 +17,9 @@ var ErrNoVault = errors.New("the sync server has no such vault")
 // ErrInvalidCatalog means the catalog of the server is not a signed, unbroken log of the devices of the account.
 var ErrInvalidCatalog = errors.New("the catalog of the account is not valid")
 
+// ErrUnknownRemoteVault means the account has no synced vault of the id.
+var ErrUnknownRemoteVault = errors.New("the account has no such synced vault")
+
 var (
 	errWrongVersion  = errors.New("the version does not follow the one before")
 	errWrongPrevious = errors.New("the previous hash is not the id of the entry before")

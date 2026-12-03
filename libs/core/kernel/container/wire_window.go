@@ -185,9 +185,7 @@ func buildWindow(
 	// A note saved by the user is refreshed in the index before the save returns,
 	// so the vault reflects its content without waiting for the watcher.
 	current := &indexing.CurrentRefresh{CreateFallback: func() indexing.Refresher {
-		v := vaultDeps
-		v.CutNotes = cutNotes(searchDeps.ChunkPolicy)
-		return createRefresh(v, db, db.Notes())
+		return createRefresh(vaultDeps, db, db.Notes())
 	}}
 	notes, pluginNotes := newWindowNotes(vaultDeps, db, state, noteViews{Admission: page.Writes.AdmitWrite, Follow: page.Writes}, current, writeWake)
 	moves := createVaultUseCases(vaultDeps, ports, db)
