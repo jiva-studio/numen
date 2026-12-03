@@ -2291,7 +2291,7 @@ body > footer a:hover {
 }
 
 .hero-video__trigger:hover {
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  background: color-mix(in srgb, var(--deep) 14%, transparent);
 }
 
 .hero-video__trigger:focus-visible {
@@ -2304,14 +2304,14 @@ body > footer a:hover {
   align-items: center;
   gap: 0.5rem;
   padding: 0.6rem 1.05rem;
-  border: 1px solid color-mix(in srgb, var(--paper) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--on-accent) 18%, transparent);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 86%, transparent);
-  color: var(--paper);
+  background: color-mix(in srgb, var(--deep) 88%, transparent);
+  color: var(--on-accent);
   font-size: 0.9rem;
   font-weight: 700;
   letter-spacing: -0.01em;
-  box-shadow: var(--offset-shadow);
+  box-shadow: var(--lightbox-shadow);
   backdrop-filter: blur(10px);
   transition:
     transform 180ms ease,
@@ -2321,7 +2321,7 @@ body > footer a:hover {
 
 .hero-video__trigger:hover .hero-video__pill {
   transform: translateY(-1px) scale(1.04);
-  background: var(--ink);
+  background: var(--deep);
 }
 
 .hero-video__icon {
@@ -2345,7 +2345,7 @@ body > footer a:hover {
 }
 
 .promo-lightbox::backdrop {
-  background: color-mix(in srgb, var(--ink) 84%, transparent);
+  background: color-mix(in srgb, var(--deep) 86%, transparent);
   backdrop-filter: blur(10px);
 }
 
@@ -2364,8 +2364,8 @@ body > footer a:hover {
   border: 1px solid var(--border-strong);
   border-radius: 1rem;
   overflow: hidden;
-  background: var(--ink);
-  box-shadow: var(--offset-shadow);
+  background: var(--deep);
+  box-shadow: var(--lightbox-shadow);
 }
 
 .promo-lightbox__video {
