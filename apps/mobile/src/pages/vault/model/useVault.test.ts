@@ -13,15 +13,17 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const respond = (body: object): Response =>
+const createResponse = (body: object): Response =>
   new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
 
 describe('the note being written', () => {
   it('stays open when the read of a note the person left fails', async () => {
     const reads: Array<(answer: Response) => void> = []
     vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
-      const method = String(input instanceof Request ? input.url : input).split('/').pop()
-      if (method !== 'ReadNote') return Promise.resolve(respond({}))
+      const method = String(input instanceof Request ? input.url : input)
+        .split('/')
+        .pop()
+      if (method !== 'ReadNote') return Promise.resolve(createResponse({}))
       return new Promise<Response>((resolve) => reads.push(resolve))
     })
     let vault!: ReturnType<typeof useVault>
@@ -41,7 +43,7 @@ describe('the note being written', () => {
     await flushPromises()
     vault.editingPath.value = 'B.md'
     await flushPromises()
-    reads[0]?.(respond({ error: NOTE_ERROR_CODE.NOT_FOUND }))
+    reads[0]?.(createResponse({ error: NOTE_ERROR_CODE.NOT_FOUND }))
     await flushPromises()
 
     expect(vault.editingPath.value).toBe('B.md')
