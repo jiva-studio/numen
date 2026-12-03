@@ -228,7 +228,7 @@ func TestASaveFollowsASaveWithNoReadBetween(t *testing.T) {
 	}
 
 	if _, err := saving.Save(t.Context(), c.vault, "Entropy.md", "# Entropy\n\nTwo.\n",
-		&edit.Baseline{Prose: baseline.Prose, FileStat: pos}); err != nil {
+		&edit.Baseline{Prose: baseline.Prose, FileStat: pos.FileStat}); err != nil {
 		t.Fatalf("the save after a save was stopped: %v", err)
 	}
 	if body := c.read(t, "Entropy.md"); !strings.Contains(body, "Two.") {
@@ -262,7 +262,7 @@ func TestALinkAnAgentAddsBetweenTwoSavesIsNotAChange(t *testing.T) {
 	}
 
 	if _, err := saving.Save(t.Context(), c.vault, "Heat.md", "# Heat\n\nMine, and more.\n",
-		&edit.Baseline{Prose: mine, FileStat: pos}); err != nil {
+		&edit.Baseline{Prose: mine, FileStat: pos.FileStat}); err != nil {
 		t.Fatalf("a link written into the frontmatter stopped a save: %v", err)
 	}
 
