@@ -151,7 +151,7 @@ describe('a plugin that registers a view for other plugins', () => {
         connections: STUB_CONNECTIONS,
         path: 'Notes/Secret.md',
         vault: 'roots',
-      })
+      } as never)
 
       expect(() =>
         registrant.plugin.register.view({

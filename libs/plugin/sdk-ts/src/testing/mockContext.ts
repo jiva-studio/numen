@@ -381,10 +381,10 @@ export function createMockPluginContext(initialValues?: MockPluginContextInit): 
 }
 
 function createMockMountView(mounted: MockMountedView[]): PluginUi['mountView'] {
-  return <C extends ViewCapability>(
+  return <C extends string>(
     capability: C,
     element: HTMLElement,
-    viewContext: ViewContexts[C],
+    viewContext: C extends ViewCapability ? ViewContexts[C] : object,
   ): MountedView => {
     const view: MockMountedView = {
       capability,
