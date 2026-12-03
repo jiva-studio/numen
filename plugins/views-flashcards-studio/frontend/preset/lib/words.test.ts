@@ -45,6 +45,14 @@ describe('WORDS.buys', () => {
 })
 
 describe('WORDS axis units', () => {
+  it('names both axes for each goal', () => {
+    expect(WORDS.axisY('minutes')).toBe('Cards in a session')
+    expect(WORDS.axisY('retention')).toBe('Minutes per day')
+    expect(WORDS.axisX('retention')).toBe('Retention')
+    expect(WORDS.axisX('date')).toBe('Days from today')
+    expect(WORDS.axisX('minutes')).toBe('Minutes per day')
+  })
+
   it('reads a height in cards under minutes and in minutes under the other goals', () => {
     expect(WORDS.formatGoalCost('minutes', 5)).toBe(formatCount(5, 'card'))
     expect(WORDS.formatGoalCost('date', 5)).toBe('5 min')
