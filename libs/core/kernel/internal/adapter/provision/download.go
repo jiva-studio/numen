@@ -110,15 +110,9 @@ func (t transfer) append(ctx context.Context, part string) (err error) {
 	}
 	defer closeAndJoin(&err, answer.Body)
 
-	switch {
-	case answer.StatusCode == http.StatusRequestedRangeNotSatisfiable && offset > 0:
-		return t.finish(hasher, offset)
-	case answer.StatusCode == http.StatusPartialContent && offset > 0:
-	case answer.StatusCode == http.StatusOK:
-		offset = 0
-		hasher.Reset()
-	default:
-		return &statusError{address: t.address, status: answer.Status, code: answer.StatusCode}
+	offset, isComplete, err := t.getStart(answer, hasher, offset)
+	if err != nil || isComplete {
+		return err
 	}
 	total := answer.ContentLength
 	if total >= 0 {
@@ -243,4 +237,18 @@ func isTransient(err error) bool {
 	}
 
 	return !isAccessDenied(err)
+}
+
+func (t transfer) getStart(answer *http.Response, hasher hash.Hash, offset int64) (int64, bool, error) {
+	switch {
+	case answer.StatusCode == http.StatusRequestedRangeNotSatisfiable && offset > 0:
+		return offset, true, t.finish(hasher, offset)
+	case answer.StatusCode == http.StatusPartialContent && offset > 0:
+		return offset, false, nil
+	case answer.StatusCode == http.StatusOK:
+		hasher.Reset()
+		return 0, false, nil
+	default:
+		return 0, false, &statusError{address: t.address, status: answer.Status, code: answer.StatusCode}
+	}
 }

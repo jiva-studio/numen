@@ -3,7 +3,6 @@ package container
 import (
 	"context"
 	"errors"
-	"net/http"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
@@ -130,7 +129,7 @@ func getPluginNames(resolver pluginResolver) func(pluginID string) string {
 	}
 }
 
-func newDependencyRegistry(clock machineport.Clock, observe func(manifest.DependencyRequirement, plugindomain.DependencyStatus), defaultDir string, client *http.Client) supervision.Dependencies {
+func newDependencyRegistry(clock machineport.Clock, observe func(manifest.DependencyRequirement, plugindomain.DependencyStatus), defaultDir string, client *provision.HTTPClient) supervision.Dependencies {
 	if provision.IsMockML() {
 		return provision.NewObservedRegistry(observe, provision.NewPlaceholderProvisioner(provision.GetPlaceholderDir()))
 	}
