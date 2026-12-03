@@ -39,12 +39,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/watchchanges"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/errorwire"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/invitewire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/settingswire"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/sharewire"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/syncwire"
 )
 
 const (
@@ -138,14 +134,14 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Folders: folders.NewReceivedFolders(r.received.Get), Forget: p.state, Cloud: catalogSide, Challenges: serverSide, Locker: p.state,
 		Restore: syncvault.RestoreDeps{Address: address, Epochs: cloudSide, Mirror: p.state, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(cloudSide)},
 	}
-	wired := syncwire.Deps{
+	wired := PassDeps{
 		Deps: deps, BlobUploader: cloudSide,
 		BlobEncoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(cloudSide, p.clock.Now), UploadEntries: p.state, DownloadBlobs: cloud.NewBlobs(cloudSide),
 		DownloadEntries: p.state, Pending: p.state, Approvals: p.state, Absences: p.state, RemovalDelay: r.removal.Get,
 		Digests: digest.Sha256{}, Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: p.vaults}), LazyHeavy: r.isOnDemand.IsOn(), Downloads: nil, Retries: nil,
 	}
-	wired.Downloads = syncwire.NewDownloads(wired)
-	pass := syncwire.NewSyncVault(wired)
+	wired.Downloads = NewDownloads(wired)
+	pass := NewSyncVault(wired)
 	loop := syncvault.NewRunSync(syncvault.RunDeps{
 		Pass: pass, Host: p.vaults, State: p.state, Health: p.getHealth(), Clock: p.clock, Jitter: jitter.NewSystem(), Hinted: r.hints.WatchVaults(),
 		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: billing, Health: p.getHealth()}),
@@ -153,25 +149,22 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	})
 	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: cloudSide, Host: p.vaults, Links: p.state, Waker: r.hints, Clock: p.clock, Jitter: jitter.NewSystem()})
 	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide}), p.clock)
-	fetching := downloadwire.Deps{
-		Fetch: fetchfile.Deps{
-			Stage: wired.Downloads, Revisions: revisions, Format: wired.RevisionFormat,
-			Opener: deps.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: p.identity, Host: p.vaults, State: p.state,
-			Shares: share.NewReadShares(sharewire.NewShareDeps(deps)), Identity: p.identity, Chain: cloudSide,
-		},
-		Entries: p.state, GetReceivedBytes: blobseal.GetReceivedBytes,
-	}
-	downloads := downloadwire.New(fetching)
+	fetch := fetchfile.NewFetchFile(fetchfile.Deps{
+		Stage: wired.Downloads, Revisions: revisions, Format: wired.RevisionFormat,
+		Opener: deps.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: p.identity, Host: p.vaults, State: p.state,
+		Shares: share.NewReadShares(newShareDeps(deps)), Identity: p.identity, Chain: cloudSide,
+	})
+	downloads := newDownloads(fetch, p.vaults, p.state)
 	hub := shareinvite.NewHub()
 	invites := shareinvite.Deps{
 		Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Identity: p.identity, Device: device.Host{},
-		Sharing:   sharewire.NewFolderSharer(sharewire.NewShareDeps(deps)),
-		Receiving: sharewire.NewInvitationReceiver(sharewire.NewReceiveDeps(deps)),
+		Sharing:   newFolderSharer(deps),
+		Receiving: newInvitationReceiver(deps),
 		Random:    deps.Random, Server: address, IsSameAddress: cloud.IsSameAddress, Hub: hub,
 	}
 	backend := NewBackend(deps).
-		WithInvites(invitewire.New(invites)).
-		WithDeletions(p.state, syncwire.NewResolveDeletions(wired)).
+		WithInvites(newInvites(invites)).
+		WithDeletions(p.state, NewResolveDeletions(wired)).
 		WithTransfers(p.state, p.state).
 		WithDownloads(downloads).
 		WithAccountData(accountdata.Deps{Identity: p.identity, Challenges: serverSide, Account: cloudSide, Deletion: keep})

@@ -11,7 +11,7 @@ import (
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
+	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/subscriptionwire"
 )
 
@@ -46,7 +46,11 @@ func (s *subscriptions) LinkSubscription(_ context.Context, key string) (subscri
 }
 
 func newMethods(id identity, source *subscriptions) *subscriptionwire.Subscription {
-	return subscriptionwire.New(syncvault.Deps{Identity: id, Subscriptions: source})
+	deps := usecase.Deps{Subscriptions: source}
+	return subscriptionwire.New(
+		id, usecase.NewReadSubscription(deps), usecase.NewListPlans(deps), usecase.NewChangePlan(deps),
+		usecase.NewLinkSubscription(deps), usecase.NewUnlinkSubscription(deps),
+	)
 }
 
 func TestLinkSubscription_ReturnsTheSubscriptionAfterTheLink(t *testing.T) {

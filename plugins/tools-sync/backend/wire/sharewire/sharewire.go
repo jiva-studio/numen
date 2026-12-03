@@ -1,5 +1,4 @@
-// Package sharewire builds the use cases of sharing and receiving a folder from the dependencies of a pass, and
-// answers the methods of the settings view that share a folder and receive one.
+// Package sharewire answers the methods of the settings view that share a folder and receive one.
 package sharewire
 
 import (
@@ -11,25 +10,8 @@ import (
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/unlink"
 )
-
-// NewShareDeps returns the dependencies of the use cases of sharing over those of a pass.
-func NewShareDeps(deps syncvault.Deps) share.Deps {
-	return share.Deps{
-		Shares: deps.Shares, ShareFormat: deps.ShareFormat, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity,
-		Links: deps.State, States: deps.ShareStates, Clock: deps.Clock, Random: deps.Random,
-	}
-}
-
-// NewReceiveDeps returns the dependencies of the use cases of receiving over those of a pass.
-func NewReceiveDeps(deps syncvault.Deps) receive.Deps {
-	return receive.Deps{
-		Shares: deps.Shares, ShareFormat: deps.ShareFormat, RevisionFormat: deps.ShareRevisionFormat, Opener: deps.BlobDecoder, Crypto: deps.Crypto, Box: deps.Box, Identity: deps.Identity, Host: deps.Host,
-		Notes: deps.Notes, Links: deps.State, Records: deps.State, Statuses: deps.Progress, Vaults: deps.Vaults, Folders: deps.Folders, Clock: deps.Clock, Locker: deps.Locker,
-	}
-}
 
 // Shares answers the methods of the settings view about the folders this account shares.
 type Shares struct {
@@ -39,14 +21,9 @@ type Shares struct {
 	stop   *share.StopShare
 }
 
-// New returns the methods over the dependencies of a pass.
-func New(deps syncvault.Deps) *Shares {
-	sharing := NewShareDeps(deps)
-	return &Shares{
-		list:   share.NewListOpenShares(sharing, deps.Host),
-		get:    share.NewGetShare(sharing),
-		remove: share.NewRemoveReader(sharing), stop: share.NewStopShare(sharing),
-	}
+// New returns the methods over the use cases they run.
+func New(list *share.ListOpenShares, get *share.GetShare, remove *share.RemoveReader, stop *share.StopShare) *Shares {
+	return &Shares{list: list, get: get, remove: remove, stop: stop}
 }
 
 // ReceivedShares answers the methods of the settings view about the folders other people share with this account.
@@ -55,12 +32,9 @@ type ReceivedShares struct {
 	leave   *unlink.Leave
 }
 
-// NewReceivedShares returns the methods over the dependencies of a pass.
-func NewReceivedShares(deps syncvault.Deps) *ReceivedShares {
-	receiving := NewReceiveDeps(deps)
-	return &ReceivedShares{
-		listing: receive.NewListReceivedShares(receiving), leave: unlink.NewLeave(unlink.Deps{Links: deps.State, Forget: deps.Forget, Vaults: deps.Vaults, Cloud: nil, Locker: deps.Locker}),
-	}
+// NewReceivedShares returns the methods over the use cases they run.
+func NewReceivedShares(listing *receive.ListReceivedShares, leave *unlink.Leave) *ReceivedShares {
+	return &ReceivedShares{listing: listing, leave: leave}
 }
 
 // GetShare returns the sharing of a folder.

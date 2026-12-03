@@ -1,5 +1,4 @@
-// Package syncwire builds the pass over a synced vault from the use cases it runs.
-package syncwire
+package service
 
 import (
 	"context"
@@ -19,11 +18,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/upload"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/sharewire"
 )
 
-// Deps configure a sync pass and its file transfers. Downloads can share staging with fetch on demand.
-type Deps struct {
+// PassDeps configure a sync pass and its file transfers. Downloads can share staging with fetch on demand.
+type PassDeps struct {
 	syncvault.Deps
 	BlobUploader    ports.BlobUploader
 	BlobEncoder     ports.BlobEncoder
@@ -43,31 +41,31 @@ type Deps struct {
 }
 
 // NewResolveDeletions returns the use case that takes the answer of the person to a pause.
-func NewResolveDeletions(deps Deps) *deletions.ResolveDeletions {
+func NewResolveDeletions(deps PassDeps) *deletions.ResolveDeletions {
 	return deletions.NewResolveDeletions(newDeletionsDeps(deps))
 }
 
 // NewGuard returns the guard of removals the steps of a pass ask.
-func NewGuard(deps Deps) *deletions.GuardDeletions {
+func NewGuard(deps PassDeps) *deletions.GuardDeletions {
 	return deletions.NewGuardDeletions(newDeletionsDeps(deps))
 }
 
 // NewDownloads returns the use case that stages the files the pull brings down.
-func NewDownloads(deps Deps) *download.DownloadFile {
+func NewDownloads(deps PassDeps) *download.DownloadFile {
 	return download.NewDownloadFile(download.Deps{Blobs: deps.DownloadBlobs, Cipher: deps.BlobDecoder, Entries: deps.DownloadEntries, Records: deps.State, Host: deps.Host, Digests: deps.Digests})
 }
 
-func newDeletionsDeps(deps Deps) deletions.Deps {
+func newDeletionsDeps(deps PassDeps) deletions.Deps {
 	return deletions.Deps{Pending: deps.Pending, Approvals: deps.Approvals, Health: deps.Health, Clock: deps.Clock}
 }
 
 // NewSyncVault returns the pass over one vault with the use cases of its steps over the dependencies.
-func NewSyncVault(deps Deps) *syncvault.SyncVault {
-	return NewSyncVaultReading(deps, share.NewReadShares(sharewire.NewShareDeps(deps.Deps)))
+func NewSyncVault(deps PassDeps) *syncvault.SyncVault {
+	return NewSyncVaultReading(deps, share.NewReadShares(newShareDeps(deps.Deps)))
 }
 
 // NewSyncVaultReading is NewSyncVault with shares as the way to read the shares of a vault at the start of a pass.
-func NewSyncVaultReading(deps Deps, shares syncvault.SharesReader) *syncvault.SyncVault {
+func NewSyncVaultReading(deps PassDeps, shares syncvault.SharesReader) *syncvault.SyncVault {
 	downloads := deps.Downloads
 	if downloads == nil {
 		downloads = NewDownloads(deps)
@@ -87,17 +85,11 @@ func NewSyncVaultReading(deps Deps, shares syncvault.SharesReader) *syncvault.Sy
 		State: deps.State, Commit: commit.NewCommitRevisions(commitDeps), Remove: commit.NewCommitRemovals(commitDeps), Clock: deps.Clock,
 	}
 	recoverAccount := restore.NewRecoverAccount(recovery)
-	sharing := sharewire.NewShareDeps(deps.Deps)
+	sharing := newShareDeps(deps.Deps)
 	return syncvault.NewSyncVault(deps.Deps, syncvault.Steps{
-		Register: registerAgain{connect: catalog.NewConnectVault(catalog.Deps{
-			Catalog: deps.CatalogAccess, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Host: deps.Host, State: deps.State,
-			Journals: deps.Restore.Mirror, Cloud: deps.Cloud, Challenges: deps.Challenges, Forget: deps.Forget, Health: deps.Health, Random: deps.Random, Locker: deps.Locker,
-		})},
-		Rename: catalog.NewRenameRemoteVault(catalog.Deps{
-			Catalog: deps.CatalogAccess, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Host: deps.Host, State: deps.State,
-			Journals: deps.Restore.Mirror, Cloud: deps.Cloud, Challenges: deps.Challenges, Forget: deps.Forget, Health: deps.Health, Random: deps.Random, Locker: deps.Locker,
-		}),
-		Sweep: downloads,
+		Register: registerAgain{connect: catalog.NewConnectVault(newCatalogDeps(deps.Deps))},
+		Rename:   catalog.NewRenameRemoteVault(newCatalogDeps(deps.Deps)),
+		Sweep:    downloads,
 		Pull: pull.NewPullChanges(pull.Deps{
 			Revisions: deps.Revisions, Format: deps.RevisionFormat, Opener: deps.BlobDecoder, Blobs: deps.DownloadBlobs, Crypto: deps.Crypto, Host: deps.Host, State: deps.State,
 			Downloads: downloads, Guard: guard, Health: deps.Health,
@@ -114,7 +106,7 @@ func NewSyncVaultReading(deps Deps, shares syncvault.SharesReader) *syncvault.Sy
 		RecoverVault:   restore.NewRecoverVault(recovery),
 		Shares:         shares,
 		Rewrap:         share.NewRewrapFolder(sharing),
-		Receive:        receive.NewPullShare(sharewire.NewReceiveDeps(deps.Deps)),
+		Receive:        receive.NewPullShare(newReceiveDeps(deps.Deps)),
 	})
 }
 

@@ -125,11 +125,21 @@ func getCallConstructions(pkg *packages.Package, call *ast.CallExpr, layout scop
 func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	core := load.GetModulePackages(t, workspace, "libs/core/kernel")
-	found, read := getUseCaseConstructions(core, newCoreScope(load.CoreImportPath))
+	reportConstructions(t, "the core", core, newCoreScope(load.CoreImportPath))
+	var plugins []*packages.Package
+	for _, dir := range load.ListPluginModules(t) {
+		plugins = append(plugins, load.GetModulePackages(t, workspace, filepath.Join("plugins", filepath.Base(dir)))...)
+	}
+	reportConstructions(t, "the plugins", plugins, newPluginScope(load.PluginsPrefix))
+}
+
+func reportConstructions(t *testing.T, name string, pkgs []*packages.Package, layout scope) {
+	t.Helper()
+	found, read := getUseCaseConstructions(pkgs, layout)
 	for _, one := range found {
 		t.Errorf("%s: %s; an adapter takes the use case it needs and the composition root builds it", one.Position, one.Name)
 	}
 	if read == 0 {
-		t.Fatal("no adapter package of the core was read: the rule is checked against nothing")
+		t.Errorf("no adapter package of %s was read: the rule is checked against nothing", name)
 	}
 }
