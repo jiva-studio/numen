@@ -1335,7 +1335,7 @@ func TestSearchText_BlankQueryReturnsNothing(t *testing.T) {
 	client, _ := openVault(t, map[string]string{"a.md": "# Entropy\n"})
 
 	for _, query := range []string{"", "   "} {
-		answer, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{Query: query}))
+		answer, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{Query: query, Mode: v1.SearchMode_SEARCH_MODE_WORDS}))
 		if err != nil {
 			t.Fatalf("%q: %v", query, err)
 		}

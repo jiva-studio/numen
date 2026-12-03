@@ -2,6 +2,7 @@ package search
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
@@ -80,7 +81,11 @@ func NewFindText(finds Search, notes noteport.NoteRefs, types noteport.NoteTypes
 }
 
 // Execute searches the way `mode` names while the query is being typed, and returns at most `limit` search results.
+// A blank query returns nothing.
 func (u *FindText) Execute(ctx context.Context, v domain.Vault, query string, mode Mode, limit int) (FindTextOutput, error) {
+	if strings.TrimSpace(query) == "" {
+		return FindTextOutput{}, nil
+	}
 	found, err := u.finds.Execute(ctx, v, query, GetTypingParameters(mode, clampWindowLimit(limit)))
 	if err != nil {
 		return FindTextOutput{}, err
