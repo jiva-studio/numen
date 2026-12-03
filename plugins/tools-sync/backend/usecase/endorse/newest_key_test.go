@@ -55,6 +55,15 @@ func (a *account) revokeAndEndorse(t *testing.T, revoked *synctest.Computer) {
 	a.publishWithoutEndorsing(t)
 }
 
+// writeOnLaptop writes the note on the laptop and syncs it, so the vault holds a revision at the epoch of the newest key of the laptop.
+func (a *account) writeOnLaptop(t *testing.T, path, text string) {
+	t.Helper()
+	a.laptop.WriteNote(laptop, path, text)
+	if err := a.laptop.Sync(t.Context(), laptop); err != nil {
+		t.Fatalf("pass of the laptop: %v", err)
+	}
+}
+
 func (a *account) syncPhone(t *testing.T) {
 	t.Helper()
 	if err := a.phone.Sync(t.Context(), phone); err != nil {
@@ -97,26 +106,30 @@ func TestEndorse_SealsTheHeadsOfTheRevokedPhoneUnderTheNewestVaultKeyAfterARotat
 	a.syncPhone(t)
 	a.phone.Vaults.With(phone).Remove(errand)
 	a.syncPhone(t)
-	newest := a.rotateVaultKeys(t)
-	if _, err := chaincourier.NewAdopt(a.phone.ChainDeps()).Execute(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	a.phone.WriteNote(phone, recipes, "pancakes")
+	a.clock.Advance(synctest.RemovalDelay)
 	a.syncPhone(t)
+	newest := a.rotateVaultKeys(t)
+	a.writeOnLaptop(t, recipes, "pancakes")
 
 	a.revokeAndEndorse(t, a.phone)
 
 	laptopKey := a.laptop.Fake.Public().DeviceSignKey
 	heads := a.laptop.ReadChanges(t, a.laptop.GetRemoteID(t, laptop))
-	if len(heads) != 3 {
-		t.Fatalf("%d heads, want the list, the recipes and the removed errands", len(heads))
-	}
+	deleted := 0
 	for _, head := range heads {
 		revision := head.GetRevision()
-		if !bytes.Equal(revision.GetAuthorDeviceSignKey(), laptopKey) || revision.GetEpoch() != newest {
-			t.Errorf("a head (deleted %v) is by %x at epoch %d, want the laptop at the newest epoch %d",
-				revision.GetDeleted(), revision.GetAuthorDeviceSignKey(), revision.GetEpoch(), newest)
+		if !bytes.Equal(revision.GetAuthorDeviceSignKey(), laptopKey) {
+			t.Errorf("a head (deleted %v) is by %x, want the laptop", revision.GetDeleted(), revision.GetAuthorDeviceSignKey())
 		}
+		if revision.GetEpoch() != newest {
+			t.Errorf("a head (deleted %v) is at epoch %d, want the newest epoch %d", revision.GetDeleted(), revision.GetEpoch(), newest)
+		}
+		if revision.GetDeleted() {
+			deleted++
+		}
+	}
+	if len(heads) != 3 || deleted != 1 {
+		t.Errorf("%d heads with %d removed, want the list, the recipes and the removed errands", len(heads), deleted)
 	}
 	late := a.joinLate(t, a.laptop.Link(t, laptop).RemoteVaultID)
 	for path, want := range map[string]string{list: "milk", recipes: "pancakes"} {
@@ -136,6 +149,7 @@ func TestEndorse_ASecondRevokeAfterTheVaultKeysRotatedCompletes(t *testing.T) {
 	if rotated, err := rotatevaultkeys.NewRotateVaultKeys(a.laptop.RotateDeps()).Execute(t.Context()); err != nil || rotated != 1 {
 		t.Fatalf("rotated = %d, error = %v, want the vault rotated after the first revoke", rotated, err)
 	}
+	a.writeOnLaptop(t, recipes, "pancakes")
 
 	a.revokeAndEndorse(t, a.phone)
 
