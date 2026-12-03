@@ -40,6 +40,7 @@ func findErrorKind(err error) (error, bool) {
 		{syncprotocol.ErrNoVault, vaultlink.ErrNoVault},
 		{syncprotocol.ErrUploadReservationsFull, transfer.ErrUploadReservationsFull},
 		{syncprotocol.ErrWriteNotAllowed, transfer.ErrWriteNotAllowed},
+		{syncprotocol.ErrInvalidRevision, transfer.ErrInvalidRevision},
 		{syncclient.ErrTransferStalled, transfer.ErrTransferStalled},
 		{syncprotocol.ErrAlreadySubscribed, subscription.ErrAlreadySubscribed},
 		{syncprotocol.ErrBillingUnavailable, subscription.ErrBillingUnavailable},

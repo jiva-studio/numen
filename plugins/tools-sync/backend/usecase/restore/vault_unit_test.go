@@ -1442,3 +1442,88 @@ func TestRecoverVault_ReturnsTheErrorOfTheAbsentList(t *testing.T) {
 		t.Errorf("commits %d removals %d, want none", len(f.commit.inputs), len(f.remove.inputs))
 	}
 }
+
+func refuseVersionsBelowFloors(floors map[string]uint64, newID []byte) func(in ports.CommitInput) ([]ports.CommitOutcome, error) {
+	return func(in ports.CommitInput) ([]ports.CommitOutcome, error) {
+		for _, file := range in.Files {
+			if floor, isPruned := floors[string(file.FileID)]; isPruned && file.ParentVersion+1 != floor+1 {
+				return nil, fmt.Errorf("commit: %w", transfer.ErrInvalidRevision)
+			}
+		}
+		outcomes := make([]ports.CommitOutcome, len(in.Files))
+		for i, file := range in.Files {
+			fileID := file.FileID
+			if len(fileID) == 0 {
+				fileID = newID
+			}
+			revID := makeTestID(byte(0xC0 + i))
+			outcomes[i] = ports.CommitOutcome{
+				Path: file.Path, Status: transfer.Committed, FileID: fileID, RevID: revID,
+				Record: transfer.FileRecord{FileID: fileID, Path: file.Path, BaseHash: note.Hash(file.Content), HeadRev: revID, Version: file.ParentVersion + 1},
+			}
+		}
+		return outcomes, nil
+	}
+}
+
+func TestRecoverVault_SendsANoteWhoseFileIDTheServerPrunedAsANewFileAndTheOthersWithTheirIDs(t *testing.T) {
+	t.Parallel()
+	f := newRestoreFixture(t)
+	pruned, lost, older, fresh := makeTestID(0x01), makeTestID(0x02), makeTestID(0x03), makeTestID(0x0E)
+	f.addLocalFile("Shopping list.md", []byte("milk"), 4)
+	f.addLocalFile("Plan.md", []byte("tea"), 3)
+	f.addLocalFile("Recipes.md", []byte("bread"), 5)
+	f.state.records = []transfer.FileRecord{
+		{FileID: pruned, Path: "Shopping list.md", BaseHash: note.Hash([]byte("milk")), HeadRev: makeTestID(0x91), Version: 2},
+		{FileID: lost, Path: "Plan.md", BaseHash: note.Hash([]byte("tea")), HeadRev: makeTestID(0x92), Version: 4},
+		{FileID: older, Path: "Recipes.md", BaseHash: note.Hash([]byte("bread")), HeadRev: makeTestID(0x93), Version: 3},
+	}
+	f.revisions.pages = []note.RevisionPage{{Changes: []*note.StoredRevision{
+		f.newSignedRevision(t, f.key0, 0, older, nil, makeTestID(0xB3), 2, "Recipes.md", "flour", false),
+	}}}
+	f.commit.fn = refuseVersionsBelowFloors(map[string]uint64{string(pruned): 3}, fresh)
+
+	if err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1"); err != nil {
+		t.Fatal(err)
+	}
+
+	byPath := map[string][]byte{}
+	for _, record := range f.state.records {
+		if _, isTwice := byPath[record.Path]; isTwice {
+			t.Errorf("records hold %s twice, want one record for each note", record.Path)
+		}
+		byPath[record.Path] = record.FileID
+	}
+	if !bytes.Equal(byPath["Shopping list.md"], fresh) {
+		t.Errorf("file id of Shopping list.md = %x, want the new one %x", byPath["Shopping list.md"], fresh)
+	}
+	if !bytes.Equal(byPath["Plan.md"], lost) || !bytes.Equal(byPath["Recipes.md"], older) {
+		t.Errorf("file ids of Plan.md and Recipes.md = %x and %x, want their own %x and %x", byPath["Plan.md"], byPath["Recipes.md"], lost, older)
+	}
+	if f.state.link.Recovery != nil {
+		t.Errorf("recovery of the link = %+v, want it finished", f.state.link.Recovery)
+	}
+}
+
+func TestRecoverVault_ReturnsTheErrorWhenTheServerRejectsANoteThatHasAHead(t *testing.T) {
+	t.Parallel()
+	f := newRestoreFixture(t)
+	older := makeTestID(0x03)
+	f.addLocalFile("Recipes.md", []byte("bread"), 5)
+	f.state.records = []transfer.FileRecord{{FileID: older, Path: "Recipes.md", BaseHash: note.Hash([]byte("bread")), HeadRev: makeTestID(0x93), Version: 3}}
+	f.revisions.pages = []note.RevisionPage{{Changes: []*note.StoredRevision{
+		f.newSignedRevision(t, f.key0, 0, older, nil, makeTestID(0xB3), 2, "Recipes.md", "flour", false),
+	}}}
+	f.commit.fn = refuseVersionsBelowFloors(map[string]uint64{string(older): 7}, makeTestID(0x0E))
+
+	err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1")
+
+	if !errors.Is(err, transfer.ErrInvalidRevision) {
+		t.Fatalf("Execute = %v, want ErrInvalidRevision", err)
+	}
+	for _, in := range f.commit.inputs {
+		if slices.ContainsFunc(in.Files, func(file transfer.File) bool { return len(file.FileID) == 0 }) {
+			t.Error("the note was sent under a new file id, want its own id: the server holds a head of it")
+		}
+	}
+}

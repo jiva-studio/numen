@@ -248,16 +248,52 @@ func (r *recovery) send(ctx context.Context, files []transfer.File) error {
 	if len(files) == 0 {
 		return nil
 	}
+	_, err := r.commit(ctx, files)
+	if errors.Is(err, transfer.ErrInvalidRevision) && slices.ContainsFunc(files, isRecreated) {
+		return r.sendApart(ctx, files)
+	}
+	return err
+}
+
+func (r *recovery) sendApart(ctx context.Context, files []transfer.File) error {
+	for _, file := range files {
+		_, err := r.commit(ctx, []transfer.File{file})
+		if errors.Is(err, transfer.ErrInvalidRevision) && isRecreated(file) {
+			err = r.sendAsNew(ctx, file)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *recovery) sendAsNew(ctx context.Context, file transfer.File) error {
+	old := file.FileID
+	file.FileID = nil
+	outcomes, err := r.commit(ctx, []transfer.File{file})
+	if err != nil || len(outcomes) != 1 || outcomes[0].Status != transfer.Committed {
+		return err
+	}
+	r.records = slices.DeleteFunc(r.records, func(one transfer.FileRecord) bool { return bytes.Equal(one.FileID, old) })
+	return r.deps.State.WriteRecords(ctx, r.id, r.records)
+}
+
+func (r *recovery) commit(ctx context.Context, files []transfer.File) ([]ports.CommitOutcome, error) {
 	outcomes, err := r.deps.Commit.Execute(ctx, ports.CommitInput{VaultID: r.id, Vault: r.vault, Files: files, Shares: nil})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, outcome := range outcomes {
 		if outcome.Status == transfer.Committed {
 			r.setRecord(outcome.Record)
 		}
 	}
-	return nil
+	return outcomes, nil
+}
+
+func isRecreated(file transfer.File) bool {
+	return len(file.FileID) > 0 && len(file.ParentRev) == 0
 }
 
 func (r *recovery) remove(ctx context.Context, removals []transfer.FileRecord) error {
