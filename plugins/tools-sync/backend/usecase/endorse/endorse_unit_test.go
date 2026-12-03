@@ -3,19 +3,17 @@ package endorse
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 func computeTestSig(key, message []byte) []byte {
@@ -49,47 +47,15 @@ func (s *stubIdentity) SignAsDevice(_ context.Context, message []byte) ([]byte, 
 	return computeTestSig(s.id.DeviceSignKey, message), nil
 }
 
-type stubHost struct {
-	vaults    []domain.Vault
-	vaultsErr error
-	calls     int
+type stubShares struct {
+	roots []domainshare.Root
+	err   error
+	calls [][]byte
 }
 
-func (s *stubHost) GetVaults(_ context.Context) ([]domain.Vault, error) {
-	s.calls++
-	if s.vaultsErr != nil {
-		return nil, s.vaultsErr
-	}
-	return slices.Clone(s.vaults), nil
-}
-
-func (s *stubHost) GetFiles(_ domain.VaultID) ports.Files         { return nil }
-func (s *stubHost) GetAbsent(_ domain.VaultID) ports.Absent       { return nil }
-func (s *stubHost) GetTransfers(_ domain.VaultID) ports.Transfers { return nil }
-func (s *stubHost) Store(_ domain.VaultID) ports.Store            { return nil }
-
-type stubLinks struct {
-	links   map[domain.VaultID]vaultlink.Link
-	readErr map[domain.VaultID]error
-}
-
-func (s *stubLinks) ReadLink(_ context.Context, id domain.VaultID) (vaultlink.Link, error) {
-	if err, ok := s.readErr[id]; ok {
-		return vaultlink.Link{}, err
-	}
-	link, ok := s.links[id]
-	if !ok {
-		return vaultlink.Link{}, vaultlink.ErrNotConnected
-	}
-	return link, nil
-}
-
-func (s *stubLinks) WriteLink(_ context.Context, _ domain.VaultID, _ vaultlink.Link) error {
-	return nil
-}
-
-func (s *stubLinks) UpdateLink(_ context.Context, _ domain.VaultID, _ func(*vaultlink.Link) error) error {
-	return nil
+func (s *stubShares) ReadRemote(_ context.Context, remote []byte) ([]domainshare.Root, error) {
+	s.calls = append(s.calls, bytes.Clone(remote))
+	return s.roots, s.err
 }
 
 type pageCall struct {
@@ -168,9 +134,9 @@ type endorseEnv struct {
 	revokedKey []byte
 	otherKey   []byte
 	remote     []byte
+	target     vault
 	id         *stubIdentity
-	host       *stubHost
-	links      *stubLinks
+	shares     *stubShares
 	revs       *stubRevisions
 	format     *stubFormat
 	deps       Deps
@@ -183,20 +149,15 @@ func newEndorseEnv() *endorseEnv {
 	remote := []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10}
 
 	id := &stubIdentity{id: session.Identity{DeviceSignKey: ownKey}}
-	host := &stubHost{vaults: []domain.Vault{{ID: "vault-1", Name: "Primary"}}}
-	links := &stubLinks{
-		links: map[domain.VaultID]vaultlink.Link{
-			"vault-1": {RemoteVaultID: hex.EncodeToString(remote), Kind: vaultlink.KindOwn},
-		},
-		readErr: map[domain.VaultID]error{},
-	}
+	shares := &stubShares{}
 	revs := &stubRevisions{}
 	format := &stubFormat{}
-	deps := Deps{Identity: id, Host: host, State: links, Revisions: revs, Format: format}
+	deps := Deps{Identity: id, Shares: shares, Revisions: revs, Format: format, Random: rand.Reader}
+	target := vault{remote: remote, keys: []vaultlink.VaultKey{{Epoch: 3, Key: bytes.Repeat([]byte{0x03}, 32)}}, roots: nil}
 
 	return &endorseEnv{
-		ownKey: ownKey, revokedKey: revokedKey, otherKey: otherKey, remote: remote,
-		id: id, host: host, links: links, revs: revs, format: format, deps: deps,
+		ownKey: ownKey, revokedKey: revokedKey, otherKey: otherKey, remote: remote, target: target,
+		id: id, shares: shares, revs: revs, format: format, deps: deps,
 	}
 }
 
@@ -210,7 +171,6 @@ func (e *endorseEnv) buildStoredRevision(vaultID, fileID, authorKey []byte, vers
 		BlobSize:      128 + version,
 		EncryptedMeta: []byte("meta-" + string(fileID)),
 		PathHash:      []byte("path-" + string(fileID)),
-		ShareRootID:   []byte("share-" + string(fileID)),
 		IsDeleted:     isDeleted,
 		Epoch:         3,
 		AuthorKey:     authorKey,
@@ -221,107 +181,200 @@ func (e *endorseEnv) buildStoredRevision(vaultID, fileID, authorKey []byte, vers
 	return &note.StoredRevision{Revision: rev, ID: id[:], Seq: version}
 }
 
-func TestEndorse_ExecuteEarlyExitsAndVaultFiltering(t *testing.T) {
+func TestEndorse_ExecuteWithNoRevokedDeviceCallsNoPort(t *testing.T) {
 	t.Parallel()
-	sentinel := errors.New("port failure")
+	env := newEndorseEnv()
+	if err := NewEndorse(env.deps).Execute(t.Context(), nil); err != nil {
+		t.Fatalf("Execute(nil) = %v, want nil", err)
+	}
+	if env.id.idCalls != 0 {
+		t.Fatalf("identity calls = %d, want 0", env.id.idCalls)
+	}
+}
 
-	t.Run("empty revoked list returns nil without calling ports", func(t *testing.T) {
-		t.Parallel()
-		env := newEndorseEnv()
-		if err := NewEndorse(env.deps).Execute(t.Context(), nil); err != nil {
-			t.Fatalf("Execute(nil) = %v, want nil", err)
-		}
-		if env.id.idCalls != 0 || env.host.calls != 0 {
-			t.Fatalf("port calls = (id:%d, host:%d), want (0, 0)", env.id.idCalls, env.host.calls)
-		}
-	})
+func TestEndorse_ExecuteReturnsTheErrorOfTheIdentity(t *testing.T) {
+	t.Parallel()
+	env := newEndorseEnv()
+	sentinel := errors.New("no identity")
+	env.id.idErr = sentinel
+	if err := NewEndorse(env.deps).Execute(t.Context(), [][]byte{env.revokedKey}); !errors.Is(err, sentinel) {
+		t.Fatalf("Execute = %v, want %v", err, sentinel)
+	}
+}
 
-	t.Run("propagates identity and host errors", func(t *testing.T) {
-		t.Parallel()
-		env := newEndorseEnv()
-		env.id.idErr = sentinel
-		if err := NewEndorse(env.deps).Execute(t.Context(), [][]byte{env.revokedKey}); !errors.Is(err, sentinel) {
-			t.Fatalf("identity err = %v, want %v", err, sentinel)
+func TestEndorse_SignVaultReadsTheSharesOfTheVault(t *testing.T) {
+	t.Parallel()
+	env := newEndorseEnv()
+	shareID := bytes.Repeat([]byte{0x5a}, 16)
+	env.shares.roots = []domainshare.Root{{ID: shareID, Epoch: 3}}
+	head := env.buildStoredRevision(env.remote, []byte("soup"), env.revokedKey, 1, false)
+	head.Revision.ShareRootID = shareID
+	head.Revision.Signature = computeTestSig(env.revokedKey, env.format.GetRevisionMessage(head.Revision))
+	env.revs.getPageFn = func(call int, _ []byte, _ uint64, _ uint32) (note.RevisionPage, error) {
+		if call == 1 {
+			return note.RevisionPage{Changes: []*note.StoredRevision{head}, NextSeq: 1}, nil
 		}
-		if env.host.calls != 0 {
-			t.Fatalf("host calls = %d, want 0", env.host.calls)
-		}
+		return note.RevisionPage{}, nil
+	}
 
-		env.id.idErr = nil
-		env.host.vaultsErr = sentinel
-		if err := NewEndorse(env.deps).Execute(t.Context(), [][]byte{env.revokedKey}); !errors.Is(err, sentinel) {
-			t.Fatalf("host err = %v, want %v", err, sentinel)
-		}
-	})
+	if err := NewEndorse(env.deps).signVault(t.Context(), env.target, env.ownKey, [][]byte{env.revokedKey}); err != nil {
+		t.Fatalf("signVault = %v, want nil", err)
+	}
+	if len(env.shares.calls) != 1 || !bytes.Equal(env.shares.calls[0], env.remote) {
+		t.Fatalf("ReadRemote calls = %x, want one for %x", env.shares.calls, env.remote)
+	}
+	if len(env.revs.commitCalls) != 1 || !bytes.Equal(env.revs.commitCalls[0].revisions[0].ShareRootID, shareID) {
+		t.Fatalf("commits = %+v, want the share file endorsed", env.revs.commitCalls)
+	}
+}
 
-	t.Run("skips unconnected and received vaults, propagates read and hex errors, endorses own vaults", func(t *testing.T) {
-		t.Parallel()
-		env := newEndorseEnv()
-		remote2 := bytes.Repeat([]byte{0xaa}, 16)
-		env.host.vaults = []domain.Vault{
-			{ID: "unconnected", Name: "Local"},
-			{ID: "received", Name: "Shared"},
-			{ID: "vault-1", Name: "Own 1"},
-			{ID: "vault-2", Name: "Own 2"},
-		}
-		env.links.links["received"] = vaultlink.Link{RemoteVaultID: hex.EncodeToString(remote2), Kind: vaultlink.KindReceived}
-		env.links.links["vault-2"] = vaultlink.Link{RemoteVaultID: hex.EncodeToString(remote2), Kind: vaultlink.KindOwn}
+func TestEndorse_SignVaultReturnsTheErrorOfTheShares(t *testing.T) {
+	t.Parallel()
+	env := newEndorseEnv()
+	sentinel := errors.New("share log")
+	env.shares.err = sentinel
+	if err := NewEndorse(env.deps).signVault(t.Context(), env.target, env.ownKey, [][]byte{env.revokedKey}); !errors.Is(err, sentinel) {
+		t.Fatalf("signVault = %v, want %v", err, sentinel)
+	}
+	if len(env.revs.pageCalls) != 0 {
+		t.Fatalf("page calls = %d, want none after the shares failed", len(env.revs.pageCalls))
+	}
+}
 
-		head1 := env.buildStoredRevision(env.remote, []byte("file-1"), env.revokedKey, 2, false)
-		head2 := env.buildStoredRevision(remote2, []byte("file-2"), env.revokedKey, 4, true)
-		endorsed := map[string]bool{}
-		env.revs.getPageFn = func(_ int, vaultID []byte, _ uint64, _ uint32) (note.RevisionPage, error) {
-			key := hex.EncodeToString(vaultID)
-			if endorsed[key] {
-				return note.RevisionPage{}, nil
-			}
-			if bytes.Equal(vaultID, env.remote) {
-				return note.RevisionPage{Changes: []*note.StoredRevision{head1}, NextSeq: 1}, nil
-			}
-			if bytes.Equal(vaultID, remote2) {
-				return note.RevisionPage{Changes: []*note.StoredRevision{head2}, NextSeq: 1}, nil
-			}
-			return note.RevisionPage{}, nil
-		}
-		env.revs.commitFn = func(_ int, vaultID []byte, _ []*note.Revision) (note.CommitResult, error) {
-			endorsed[hex.EncodeToString(vaultID)] = true
-			return note.CommitResult{IsCommitted: true}, nil
-		}
+func TestGetLastEntries(t *testing.T) {
+	t.Parallel()
+	first := &vaultlink.CatalogEntry{Version: 1, VaultID: []byte("a")}
+	second := &vaultlink.CatalogEntry{Version: 2, VaultID: []byte("b")}
+	third := &vaultlink.CatalogEntry{Version: 3, VaultID: []byte("a")}
 
-		if err := NewEndorse(env.deps).Execute(t.Context(), [][]byte{env.revokedKey}); err != nil {
-			t.Fatalf("Execute = %v, want nil", err)
-		}
-		if len(env.revs.commitCalls) != 2 {
-			t.Fatalf("commit calls = %d, want 2", len(env.revs.commitCalls))
-		}
-		if !bytes.Equal(env.revs.commitCalls[0].vaultID, env.remote) || !bytes.Equal(env.revs.commitCalls[1].vaultID, remote2) {
-			t.Fatalf("committed vaults = (%x, %x), want (%x, %x)", env.revs.commitCalls[0].vaultID, env.revs.commitCalls[1].vaultID, env.remote, remote2)
-		}
-	})
+	last := getLastEntries([]*vaultlink.CatalogEntry{first, second, third})
+	if len(last) != 2 || last[0] != third || last[1] != second {
+		t.Fatalf("getLastEntries = %+v, want [a at 3, b at 2]", last)
+	}
+}
 
-	t.Run("ReadLink error, bad remote hex, and wrapped confirmVault error", func(t *testing.T) {
-		t.Parallel()
-		env := newEndorseEnv()
-		env.links.readErr["vault-1"] = sentinel
-		if err := NewEndorse(env.deps).Execute(t.Context(), [][]byte{env.revokedKey}); !errors.Is(err, sentinel) {
-			t.Fatalf("ReadLink err = %v, want %v", err, sentinel)
-		}
+func TestEndorse_ListHeadsSkipsTheFilesOfAClosedOrUnknownShare(t *testing.T) {
+	t.Parallel()
+	env := newEndorseEnv()
+	open, closed, unknown := bytes.Repeat([]byte{0x01}, 16), bytes.Repeat([]byte{0x02}, 16), bytes.Repeat([]byte{0x03}, 16)
+	env.target.roots = map[string]domainshare.Root{
+		string(open): {ID: open, IsClosed: false}, string(closed): {ID: closed, IsClosed: true},
+	}
+	var heads []*note.StoredRevision
+	for _, one := range []struct {
+		file  string
+		share []byte
+	}{{"vault", nil}, {"open", open}, {"closed", closed}, {"unknown", unknown}} {
+		head := env.buildStoredRevision(env.remote, []byte(one.file), env.revokedKey, 1, false)
+		head.Revision.ShareRootID = one.share
+		head.Revision.Signature = computeTestSig(env.revokedKey, env.format.GetRevisionMessage(head.Revision))
+		heads = append(heads, head)
+	}
+	env.revs.getPageFn = func(_ int, _ []byte, _ uint64, _ uint32) (note.RevisionPage, error) {
+		return note.RevisionPage{Changes: heads, NextSeq: 4}, nil
+	}
 
-		delete(env.links.readErr, "vault-1")
-		env.links.links["vault-1"] = vaultlink.Link{RemoteVaultID: "not-hex!", Kind: vaultlink.KindOwn}
-		if err := NewEndorse(env.deps).Execute(t.Context(), [][]byte{env.revokedKey}); err == nil {
-			t.Fatal("expected hex decode error")
-		}
+	found, err := NewEndorse(env.deps).listHeads(t.Context(), env.target, [][]byte{env.revokedKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 2 || string(found[0].Revision.FileID) != "vault" || string(found[1].Revision.FileID) != "open" {
+		t.Fatalf("heads = %+v, want the vault file and the file of the open share", found)
+	}
+}
 
-		env.links.links["vault-1"] = vaultlink.Link{RemoteVaultID: hex.EncodeToString(env.remote), Kind: vaultlink.KindOwn}
-		env.revs.getPageFn = func(_ int, _ []byte, _ uint64, _ uint32) (note.RevisionPage, error) {
-			return note.RevisionPage{}, sentinel
-		}
-		err := NewEndorse(env.deps).Execute(t.Context(), [][]byte{env.revokedKey})
-		if !errors.Is(err, sentinel) || !strings.Contains(err.Error(), "vault-1") {
-			t.Fatalf("confirmVault err = %v, want wrapped %v naming vault-1", err, sentinel)
-		}
-	})
+func newMeta(path string) note.Meta {
+	return note.Meta{Path: path, Size: 7, MTime: 1, Hash: "hash", Key: bytes.Repeat([]byte{0x07}, 32), Kind: note.KindMarkdown}
+}
+
+func TestEndorse_SealMetaUsesTheNewestKeyForAVaultFile(t *testing.T) {
+	t.Parallel()
+	env := newEndorseEnv()
+	older, newer := [32]byte(bytes.Repeat([]byte{0x01}, 32)), [32]byte(bytes.Repeat([]byte{0x02}, 32))
+	env.target.keys = []vaultlink.VaultKey{{Epoch: 0, Key: older[:]}, {Epoch: 4, Key: newer[:]}}
+	sealed, err := note.SealMeta(rand.Reader, older, env.remote, []byte("list"), newMeta("Shopping list.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := &note.Revision{VaultID: env.remote, FileID: []byte("list"), EncryptedMeta: sealed, Epoch: 0}
+
+	meta, epoch, err := NewEndorse(env.deps).sealMeta(env.target, old)
+	if err != nil || epoch != 4 {
+		t.Fatalf("sealMeta = epoch %d, %v, want epoch 4", epoch, err)
+	}
+	opened, err := note.OpenMeta(newer, env.remote, []byte("list"), meta)
+	if err != nil || opened.Path != "Shopping list.md" {
+		t.Fatalf("the new metadata opens to %+v, %v, want the metadata of the head", opened, err)
+	}
+}
+
+func TestEndorse_SealMetaKeepsTheMetadataOfAVaultFileAtTheNewestEpoch(t *testing.T) {
+	t.Parallel()
+	env := newEndorseEnv()
+	old := &note.Revision{VaultID: env.remote, FileID: []byte("list"), EncryptedMeta: []byte("sealed"), Epoch: 3}
+	meta, epoch, err := NewEndorse(env.deps).sealMeta(env.target, old)
+	if err != nil || epoch != 3 || !bytes.Equal(meta, old.EncryptedMeta) {
+		t.Fatalf("sealMeta = %q at %d, %v, want the same bytes at epoch 3", meta, epoch, err)
+	}
+}
+
+func TestEndorse_SealMetaMovesARemovalToTheNewestEpoch(t *testing.T) {
+	t.Parallel()
+	env := newEndorseEnv()
+	old := &note.Revision{VaultID: env.remote, FileID: []byte("errands"), IsDeleted: true, Epoch: 1}
+	meta, epoch, err := NewEndorse(env.deps).sealMeta(env.target, old)
+	if err != nil || epoch != 3 || len(meta) != 0 {
+		t.Fatalf("sealMeta = %q at %d, %v, want no metadata at epoch 3", meta, epoch, err)
+	}
+}
+
+func TestEndorse_SealMetaRefusesAVaultFileWhoseKeyIsUnknownOrWhoseMetadataDoesNotOpen(t *testing.T) {
+	t.Parallel()
+	env := newEndorseEnv()
+	unknown := &note.Revision{VaultID: env.remote, FileID: []byte("list"), EncryptedMeta: []byte("sealed"), Epoch: 1}
+	if _, _, err := NewEndorse(env.deps).sealMeta(env.target, unknown); !errors.Is(err, errNoKey) {
+		t.Fatalf("sealMeta of an unknown epoch = %v, want %v", err, errNoKey)
+	}
+	env.target.keys = append(env.target.keys, vaultlink.VaultKey{Epoch: 1, Key: bytes.Repeat([]byte{0x01}, 32)})
+	if _, _, err := NewEndorse(env.deps).sealMeta(env.target, unknown); err == nil {
+		t.Fatal("sealMeta of metadata that does not open = nil, want an error")
+	}
+}
+
+func TestEndorse_SealMetaUsesTheCurrentShareKeyForAShareFile(t *testing.T) {
+	t.Parallel()
+	env := newEndorseEnv()
+	shareID := bytes.Repeat([]byte{0x5a}, 16)
+	older, current := [32]byte(bytes.Repeat([]byte{0x01}, 32)), [32]byte(bytes.Repeat([]byte{0x02}, 32))
+	root := domainshare.Root{ID: shareID, Epoch: 2, Keys: domainshare.Keys{{Epoch: 1, Key: older[:]}, {Epoch: 2, Key: current[:]}}}
+	env.target.roots = map[string]domainshare.Root{string(shareID): root}
+	sealed, err := domainshare.SealMeta(rand.Reader, older, shareID, []byte("soup"), 1, newMeta("Soup.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := &note.Revision{VaultID: env.remote, FileID: []byte("soup"), EncryptedMeta: sealed, ShareRootID: shareID, Epoch: 1}
+
+	meta, epoch, err := NewEndorse(env.deps).sealMeta(env.target, old)
+	if err != nil || epoch != 2 {
+		t.Fatalf("sealMeta = epoch %d, %v, want epoch 2", epoch, err)
+	}
+	opened, err := domainshare.OpenMeta[note.Meta](current, shareID, []byte("soup"), 2, meta)
+	if err != nil || opened.Path != "Soup.md" {
+		t.Fatalf("the new metadata opens to %+v, %v, want the metadata of the head", opened, err)
+	}
+
+	removal := &note.Revision{VaultID: env.remote, FileID: []byte("salad"), ShareRootID: shareID, IsDeleted: true, Epoch: 1}
+	if meta, epoch, err := NewEndorse(env.deps).sealMeta(env.target, removal); err != nil || epoch != 2 || len(meta) != 0 {
+		t.Fatalf("sealMeta of a removal = %q at %d, %v, want no metadata at epoch 2", meta, epoch, err)
+	}
+	current2 := &note.Revision{VaultID: env.remote, FileID: []byte("bread"), EncryptedMeta: []byte("sealed"), ShareRootID: shareID, Epoch: 2}
+	if meta, epoch, err := NewEndorse(env.deps).sealMeta(env.target, current2); err != nil || epoch != 2 || !bytes.Equal(meta, current2.EncryptedMeta) {
+		t.Fatalf("sealMeta at the share epoch = %q at %d, %v, want the same bytes", meta, epoch, err)
+	}
+	gone := &note.Revision{VaultID: env.remote, FileID: []byte("jam"), EncryptedMeta: []byte("sealed"), ShareRootID: shareID, Epoch: 0}
+	if _, _, err := NewEndorse(env.deps).sealMeta(env.target, gone); !errors.Is(err, errNoKey) {
+		t.Fatalf("sealMeta of an unknown share epoch = %v, want %v", err, errNoKey)
+	}
 }
 
 func TestEndorse_ListHeadsPaginationAndVerification(t *testing.T) {
@@ -354,7 +407,7 @@ func TestEndorse_ListHeadsPaginationAndVerification(t *testing.T) {
 			}, nil
 		}
 
-		heads, err := NewEndorse(env.deps).listHeads(t.Context(), env.remote, [][]byte{env.revokedKey, revoked2})
+		heads, err := NewEndorse(env.deps).listHeads(t.Context(), env.target, [][]byte{env.revokedKey, revoked2})
 		if err != nil {
 			t.Fatalf("listHeads = %v, want nil", err)
 		}
@@ -378,7 +431,7 @@ func TestEndorse_ListHeadsPaginationAndVerification(t *testing.T) {
 		env.revs.getPageFn = func(_ int, _ []byte, _ uint64, _ uint32) (note.RevisionPage, error) {
 			return note.RevisionPage{}, sentinel
 		}
-		if _, err := NewEndorse(env.deps).listHeads(t.Context(), env.remote, [][]byte{env.revokedKey}); !errors.Is(err, sentinel) {
+		if _, err := NewEndorse(env.deps).listHeads(t.Context(), env.target, [][]byte{env.revokedKey}); !errors.Is(err, sentinel) {
 			t.Fatalf("GetPage err = %v, want %v", err, sentinel)
 		}
 
@@ -386,7 +439,7 @@ func TestEndorse_ListHeadsPaginationAndVerification(t *testing.T) {
 			return note.RevisionPage{NextSeq: 5, HasMore: true}, nil
 		}
 		env.format.checkPageFn = func(_ int, _, _ uint64, _ bool) error { return sentinel }
-		if _, err := NewEndorse(env.deps).listHeads(t.Context(), env.remote, [][]byte{env.revokedKey}); !errors.Is(err, sentinel) {
+		if _, err := NewEndorse(env.deps).listHeads(t.Context(), env.target, [][]byte{env.revokedKey}); !errors.Is(err, sentinel) {
 			t.Fatalf("CheckPage err = %v, want %v", err, sentinel)
 		}
 	})
@@ -402,7 +455,7 @@ func TestEndorse_SignAndCommitFieldsAndConflicts(t *testing.T) {
 		headLive := env.buildStoredRevision(env.remote, []byte("live"), env.revokedKey, 7, false)
 		headDel := env.buildStoredRevision(env.remote, []byte("del"), env.revokedKey, 3, true)
 
-		if err := NewEndorse(env.deps).commit(t.Context(), env.remote, env.ownKey, []*note.StoredRevision{headLive, headDel}); err != nil {
+		if err := NewEndorse(env.deps).commit(t.Context(), env.target, env.ownKey, []*note.StoredRevision{headLive, headDel}); err != nil {
 			t.Fatalf("commit = %v, want nil", err)
 		}
 		if len(env.revs.commitCalls) != 1 || len(env.revs.commitCalls[0].revisions) != 2 {
@@ -449,7 +502,7 @@ func TestEndorse_SignAndCommitFieldsAndConflicts(t *testing.T) {
 		h2 := env.buildStoredRevision(env.remote, []byte("f2"), env.revokedKey, 1, false)
 
 		env.id.signErr = sentinel
-		if err := NewEndorse(env.deps).commit(t.Context(), env.remote, env.ownKey, []*note.StoredRevision{h1}); !errors.Is(err, sentinel) {
+		if err := NewEndorse(env.deps).commit(t.Context(), env.target, env.ownKey, []*note.StoredRevision{h1}); !errors.Is(err, sentinel) {
 			t.Fatalf("sign err = %v, want %v", err, sentinel)
 		}
 		if len(env.revs.commitCalls) != 0 {
@@ -460,21 +513,21 @@ func TestEndorse_SignAndCommitFieldsAndConflicts(t *testing.T) {
 		env.revs.commitFn = func(_ int, _ []byte, _ []*note.Revision) (note.CommitResult, error) {
 			return note.CommitResult{}, sentinel
 		}
-		if err := NewEndorse(env.deps).commit(t.Context(), env.remote, env.ownKey, []*note.StoredRevision{h1}); !errors.Is(err, sentinel) {
+		if err := NewEndorse(env.deps).commit(t.Context(), env.target, env.ownKey, []*note.StoredRevision{h1}); !errors.Is(err, sentinel) {
 			t.Fatalf("commit err = %v, want %v", err, sentinel)
 		}
 
 		env.revs.commitFn = func(_ int, _ []byte, _ []*note.Revision) (note.CommitResult, error) {
 			return note.CommitResult{IsCommitted: false, Conflicts: nil}, nil
 		}
-		if err := NewEndorse(env.deps).commit(t.Context(), env.remote, env.ownKey, []*note.StoredRevision{h1}); !errors.Is(err, errNoConflict) {
+		if err := NewEndorse(env.deps).commit(t.Context(), env.target, env.ownKey, []*note.StoredRevision{h1}); !errors.Is(err, errNoConflict) {
 			t.Fatalf("no conflict err = %v, want %v", err, errNoConflict)
 		}
 
 		env.revs.commitFn = func(_ int, _ []byte, _ []*note.Revision) (note.CommitResult, error) {
 			return note.CommitResult{IsCommitted: false, Conflicts: []note.RevisionConflict{{FileID: []byte("stranger")}}}, nil
 		}
-		if err := NewEndorse(env.deps).commit(t.Context(), env.remote, env.ownKey, []*note.StoredRevision{h1}); !errors.Is(err, errUnknownConflict) {
+		if err := NewEndorse(env.deps).commit(t.Context(), env.target, env.ownKey, []*note.StoredRevision{h1}); !errors.Is(err, errUnknownConflict) {
 			t.Fatalf("unknown conflict err = %v, want %v", err, errUnknownConflict)
 		}
 
@@ -486,7 +539,7 @@ func TestEndorse_SignAndCommitFieldsAndConflicts(t *testing.T) {
 			}
 			return note.CommitResult{IsCommitted: true}, nil
 		}
-		if err := NewEndorse(env.deps).commit(t.Context(), env.remote, env.ownKey, []*note.StoredRevision{h1, h2}); err != nil {
+		if err := NewEndorse(env.deps).commit(t.Context(), env.target, env.ownKey, []*note.StoredRevision{h1, h2}); err != nil {
 			t.Fatalf("partial conflict err = %v, want nil", err)
 		}
 		if len(env.revs.commitCalls) != 2 || len(env.revs.commitCalls[1].revisions) != 1 || !bytes.Equal(env.revs.commitCalls[1].revisions[0].FileID, []byte("f2")) {
@@ -501,7 +554,7 @@ func TestEndorse_SignAndCommitFieldsAndConflicts(t *testing.T) {
 				Conflicts:   []note.RevisionConflict{{FileID: []byte("f1")}, {FileID: []byte("f2")}},
 			}, nil
 		}
-		if err := NewEndorse(env.deps).commit(t.Context(), env.remote, env.ownKey, []*note.StoredRevision{h1, h2}); err != nil {
+		if err := NewEndorse(env.deps).commit(t.Context(), env.target, env.ownKey, []*note.StoredRevision{h1, h2}); err != nil {
 			t.Fatalf("all conflicting err = %v, want nil", err)
 		}
 		if len(env.revs.commitCalls) != 1 {
@@ -529,7 +582,7 @@ func TestEndorse_ConfirmVaultBatchingAndRounds(t *testing.T) {
 			return note.RevisionPage{}, nil
 		}
 
-		if err := NewEndorse(env.deps).confirmVault(t.Context(), env.remote, env.ownKey, [][]byte{env.revokedKey}); err != nil {
+		if err := NewEndorse(env.deps).confirmVault(t.Context(), env.target, env.ownKey, [][]byte{env.revokedKey}); err != nil {
 			t.Fatalf("confirmVault = %v, want nil", err)
 		}
 		if len(env.revs.commitCalls) != 2 {
@@ -552,7 +605,7 @@ func TestEndorse_ConfirmVaultBatchingAndRounds(t *testing.T) {
 			}
 			return note.RevisionPage{}, nil
 		}
-		if err := NewEndorse(envOK.deps).confirmVault(t.Context(), envOK.remote, envOK.ownKey, [][]byte{envOK.revokedKey}); err != nil {
+		if err := NewEndorse(envOK.deps).confirmVault(t.Context(), envOK.target, envOK.ownKey, [][]byte{envOK.revokedKey}); err != nil {
 			t.Fatalf("cleared after maxRounds = %v, want nil", err)
 		}
 		if len(envOK.revs.commitCalls) != maxRounds || len(envOK.revs.pageCalls) != maxRounds+1 {
@@ -564,7 +617,7 @@ func TestEndorse_ConfirmVaultBatchingAndRounds(t *testing.T) {
 		envBusy.revs.getPageFn = func(call int, _ []byte, _ uint64, _ uint32) (note.RevisionPage, error) {
 			return note.RevisionPage{Changes: []*note.StoredRevision{head}, NextSeq: uint64(call)}, nil
 		}
-		if err := NewEndorse(envBusy.deps).confirmVault(t.Context(), envBusy.remote, envBusy.ownKey, [][]byte{envBusy.revokedKey}); !errors.Is(err, ErrNotEndorsed) {
+		if err := NewEndorse(envBusy.deps).confirmVault(t.Context(), envBusy.target, envBusy.ownKey, [][]byte{envBusy.revokedKey}); !errors.Is(err, ErrNotEndorsed) {
 			t.Fatalf("still present = %v, want ErrNotEndorsed", err)
 		}
 		if len(envBusy.revs.commitCalls) != maxRounds || len(envBusy.revs.pageCalls) != maxRounds+1 {
@@ -579,7 +632,7 @@ func TestEndorse_ConfirmVaultBatchingAndRounds(t *testing.T) {
 			}
 			return note.RevisionPage{}, sentinel
 		}
-		if err := NewEndorse(envErr.deps).confirmVault(t.Context(), envErr.remote, envErr.ownKey, [][]byte{envErr.revokedKey}); !errors.Is(err, sentinel) {
+		if err := NewEndorse(envErr.deps).confirmVault(t.Context(), envErr.target, envErr.ownKey, [][]byte{envErr.revokedKey}); !errors.Is(err, sentinel) {
 			t.Fatalf("final check err = %v, want %v", err, sentinel)
 		}
 	})
@@ -594,7 +647,7 @@ func TestEndorse_ConfirmVaultBatchingAndRounds(t *testing.T) {
 		env.revs.commitFn = func(_ int, _ []byte, _ []*note.Revision) (note.CommitResult, error) {
 			return note.CommitResult{}, sentinel
 		}
-		if err := NewEndorse(env.deps).confirmVault(t.Context(), env.remote, env.ownKey, [][]byte{env.revokedKey}); !errors.Is(err, sentinel) {
+		if err := NewEndorse(env.deps).confirmVault(t.Context(), env.target, env.ownKey, [][]byte{env.revokedKey}); !errors.Is(err, sentinel) {
 			t.Fatalf("commit err = %v, want %v", err, sentinel)
 		}
 		if len(env.revs.pageCalls) != 1 {

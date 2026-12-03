@@ -41,16 +41,19 @@ test('the run result includes the optional manual macOS jobs', () => {
 })
 
 test('real acceptance jobs download the build and publish separate reports on failure', () => {
-  for (const [workflow, job] of [['live', 'live'], ['stand', 'stand']]) {
+  for (const [workflow, job, name] of [
+    ['live', 'live', 'acceptance-blobs-live-linux'],
+    ['stand', 'acceptance', 'acceptance-blobs-stand-linux-${{ matrix.shard }}'],
+  ]) {
     const { jobs } = readWorkflow(workflow)
     const steps = jobs[job].steps
     assert.ok(steps.some((step) => step.uses === './.github/actions/fetch-e2e-build'))
-    const blob = steps.find((step) => step.with?.name === 'acceptance-blobs-' + workflow + '-linux')
+    const blob = steps.find((step) => step.with?.name === name)
     assert.match(blob?.if ?? '', /!cancelled\(\)/u)
   }
 })
 
-test('live acceptance runs without a stand and stand acceptance keeps both Go suites', () => {
+test('live acceptance runs without a stand and stand keeps both Go suites in a job of their own', () => {
   const { jobs: live } = readWorkflow('live')
   const { jobs: stand } = readWorkflow('stand')
   const { on } = readWorkflow('reports')
@@ -60,15 +63,13 @@ test('live acceptance runs without a stand and stand acceptance keeps both Go su
   assert.match(JSON.stringify(live.live.steps), /NUMEN_ACCEPTANCE_TESTS_OPENROUTER_KEY/u)
   assert.equal(on.pull_request, undefined)
 
-  const steps = stand.stand.steps
+  assert.deepEqual(stand.go.needs, ['plan'])
+  const steps = stand.go.steps
   const shared = steps.find((step) => step.run?.includes('" ./...'))
   const isolated = steps.find((step) => step.env?.NUMEN_SYNC_OWN_STACK_REQUIRED === '1')
-  assert.equal(shared?.['continue-on-error'], true)
-  assert.match(shared.run, /env -u NUMEN_SYNC_OWN_STACK/u)
-  assert.equal(isolated?.['continue-on-error'], true)
-  const gate = steps.find((step) => step.name === 'Check the Go test result')
-  assert.ok(gate?.if.includes('steps.' + shared.id + ".outcome == 'failure'"))
-  assert.ok(gate?.if.includes('steps.' + isolated.id + ".outcome == 'failure'"))
+  assert.match(shared?.run ?? '', /env -u NUMEN_SYNC_OWN_STACK/u)
+  assert.match(isolated?.if ?? '', /!cancelled\(\)/u)
+  assert.doesNotMatch(JSON.stringify(stand.acceptance.steps), /live-go-tests/u)
 })
 
 test('the live runner works without stand settings', (context) => {
@@ -104,25 +105,110 @@ test('offline acceptance runs in shards and merges their blobs into one failure 
   assert.ok(jobs.report.steps.some((step) => step.with?.name === 'playwright-report-acceptance'))
 })
 
-test('stand pins the server images before the first stack comes up', () => {
+test('stand acceptance runs in shards, each on a stack of its own', () => {
   const { jobs } = readWorkflow('stand')
-  const steps = jobs.stand.steps
-  const pin = steps.findIndex((step) => step.run?.includes('stack.sh resolve'))
-  const first = steps.findIndex((step) => step.run?.includes('stack.sh fresh'))
-  assert.ok(pin >= 0 && first > pin)
-  assert.match(steps[pin].run, /GITHUB_ENV/u)
-  assert.match(steps[pin].run, /GITHUB_STEP_SUMMARY/u)
+  assert.deepEqual(jobs.acceptance.needs, ['plan'])
+  assert.equal(jobs.acceptance.strategy['fail-fast'], false)
+  assert.equal(jobs.acceptance.strategy.matrix, '${{ fromJSON(needs.plan.outputs.matrix) }}')
+  const steps = jobs.acceptance.steps
+  const stack = steps.findIndex((step) => step.run?.includes('stack.sh fresh'))
+  const run = steps.findIndex((step) => step.run?.includes('run-real-acceptance.sh acceptance:stand'))
+  assert.ok(stack >= 0 && run > stack)
+  assert.match(steps[run].run, /--shard="\$SHARD"/u)
+  assert.match(steps[run].env.SHARD, /matrix\.shard.*matrix\.shards/u)
+  assert.match(steps[run].env.PLAYWRIGHT_BLOB_OUTPUT_NAME, /matrix\.shard/u)
+  assert.match(steps[run].env.PLAYWRIGHT_JSON_OUTPUT_NAME, /matrix\.shard/u)
+  assert.ok(steps.some((step) => step.run?.includes('stack.sh down') && step.if === 'always()'))
 })
 
-test('stand saves the Go server diagnostics before resetting the stack', () => {
+test('stand acceptance keeps one worker on each stack', () => {
+  const { scripts } = JSON.parse(readFileSync(new URL('../../tests/acceptance/desktop/package.json', import.meta.url), 'utf8'))
+  assert.match(scripts['acceptance:stand'], /--workers=1(\s|$)/u)
+})
+
+test('stand pins the server images once for every stack of the run', () => {
   const { jobs } = readWorkflow('stand')
-  const steps = jobs.stand.steps
-  const reset = steps.findIndex((step) => step.name === 'Reset the stand for acceptance')
+  const pin = jobs.plan.steps.find((step) => step.run?.includes('stack.sh resolve'))
+  assert.match(pin?.run ?? '', /GITHUB_OUTPUT/u)
+  assert.match(pin.run, /GITHUB_STEP_SUMMARY/u)
+  assert.doesNotMatch(JSON.stringify(jobs.plan.steps), /stack\.sh (fresh|up)/u)
+  for (const job of ['go', 'acceptance']) {
+    assert.equal(jobs[job].env.NUMEN_SYNC_IMAGE, '${{ needs.plan.outputs.server-image }}')
+    assert.equal(jobs[job].env.NUMEN_SYNC_DEVTOOLS_IMAGE, '${{ needs.plan.outputs.devtools-image }}')
+    assert.doesNotMatch(JSON.stringify(jobs[job].steps), /stack\.sh resolve/u)
+  }
+})
+
+test('stand plans one shard for named features', () => {
+  const { jobs } = readWorkflow('stand')
+  const step = jobs.plan.steps.find((one) => one.id === 'matrix')
+  const plan = (features) => {
+    const directory = mkdtempSync(join(tmpdir(), 'numen-stand-plan-'))
+    try {
+      const output = join(directory, 'output')
+      const run = spawnSync('bash', ['-eo', 'pipefail', '-c', step.run], {
+        encoding: 'utf8',
+        env: { ...process.env, FEATURES: features, GITHUB_OUTPUT: output },
+      })
+      assert.equal(run.status, 0, run.stderr)
+      return JSON.parse(readFileSync(output, 'utf8').replace(/^matrix=/u, '')).include
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  }
+  const all = plan('')
+  assert.ok(all.length > 1)
+  assert.deepEqual(all.map((one) => one.shard), all.map((_, index) => index + 1))
+  assert.ok(all.every((one) => one.shards === all.length))
+  assert.deepEqual(plan('features/editor/sync/sign-in.feature'), [{ shard: 1, shards: 1 }])
+})
+
+test('stand saves the Go server diagnostics before the next suite resets the stack', () => {
+  const { jobs } = readWorkflow('stand')
+  const steps = jobs.go.steps
+  const stop = steps.findIndex((step) => step.run?.includes('stack.sh down'))
   for (const [suite, next] of [['go-tests-shared', 'go-tests-own'], ['go-tests-own', undefined]]) {
     const start = steps.findIndex((step) => step.id === suite)
-    const end = next === undefined ? reset : steps.findIndex((step) => step.id === next)
+    const end = next === undefined ? stop : steps.findIndex((step) => step.id === next)
     assert.ok(start >= 0 && end > start)
     const log = steps.slice(start + 1, end).find((step) => step.run?.includes('print-sync-rpc-log.sh'))
     assert.ok(log?.if.includes('steps.' + suite + ".outcome == 'failure'"))
   }
+})
+
+test('the real acceptance runner passes extra arguments and names the failed scenarios', (context) => {
+  const directory = mkdtempSync(join(tmpdir(), 'numen-stand-runner-'))
+  context.after(() => rmSync(directory, { recursive: true, force: true }))
+  const result = join(directory, 'result.json')
+  const summary = join(directory, 'summary')
+  writeFileSync(result, JSON.stringify({
+    stats: { expected: 1, unexpected: 1, flaky: 0, skipped: 0 },
+    suites: [{
+      title: 'features/editor/sync/sign-in.feature',
+      specs: [],
+      suites: [{
+        title: 'Sign in',
+        specs: [
+          { title: 'Sign in with a new key', file: 'features/editor/sync/sign-in.feature', ok: true },
+          { title: 'Sign in after the server was restored', file: 'features/editor/sync/sign-in.feature', ok: false },
+        ],
+      }],
+    }],
+  }))
+  writeFileSync(join(directory, 'npm'), '#!/usr/bin/env bash\nprintf "%s\\n" "$@"\nexit 1\n', { mode: 0o700 })
+  const script = fileURLToPath(new URL('run-real-acceptance.sh', import.meta.url))
+  const run = spawnSync('bash', [script, 'acceptance:stand', '--shard=2/6'], {
+    encoding: 'utf8',
+    env: {
+      PATH: directory + ':' + process.env.PATH,
+      FEATURES: '',
+      GITHUB_STEP_SUMMARY: summary,
+      PLAYWRIGHT_JSON_OUTPUT_NAME: result,
+    },
+  })
+  assert.equal(run.status, 1)
+  assert.match(run.stdout, /^--shard=2\/6$/mu)
+  const text = readFileSync(summary, 'utf8')
+  assert.match(text, /features\/editor\/sync\/sign-in\.feature: Sign in after the server was restored/u)
+  assert.doesNotMatch(text, /Sign in with a new key/u)
 })
