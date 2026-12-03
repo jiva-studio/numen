@@ -150,12 +150,12 @@ func newPluginFixture() *pluginFixture {
 		floors:   pluginFloors{},
 	}
 	f.search = search.PluginSearch{
-		Source:   f.embedder,
-		Queries:  embedqueries.New(f.embedder),
-		Samples:  f.samples,
-		Nearest:  f.nearest,
-		Progress: stubProgress{total: 10, embedded: 10},
-		Policy:   search.NewFloorPolicy(f.floors, func(ctx context.Context) float64 { return f.embedder.GetFloorHint(ctx) }, nil),
+		Source:       f.embedder,
+		EmbedQueries: embedqueries.New(f.embedder).EmbedTexts,
+		Samples:      f.samples,
+		Nearest:      f.nearest,
+		Progress:     stubProgress{total: 10, embedded: 10},
+		Policy:       search.NewFloorPolicy(f.floors, func(ctx context.Context) float64 { return f.embedder.GetFloorHint(ctx) }, nil),
 	}
 	return f
 }

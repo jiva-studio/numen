@@ -11,6 +11,9 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
+// EmbedTexts embeds texts as queries of the search source described by describe.
+type EmbedTexts func(ctx context.Context, describe func() searchsource.Description, texts []string) (plugin.EmbeddedTexts, error)
+
 // ModelSource is the search source that fills the index.
 type ModelSource interface {
 	// Describe is the description every vector this source returns belongs to.
@@ -22,11 +25,6 @@ type BestSimilarityReader interface {
 	// Execute returns the cosine similarity of the chunk of the vault nearest the query vector
 	// under the recipe, and zero where there is none.
 	Execute(ctx context.Context, vaultID domain.VaultID, recipe string, query []float32) (float64, error)
-}
-
-// TextEmbedder embeds texts as queries of the search source.
-type TextEmbedder interface {
-	EmbedTexts(ctx context.Context, describe func() searchsource.Description, texts []string) (plugin.EmbeddedTexts, error)
 }
 
 // NearestFinder finds the small chunks of a vault nearest a vector.
@@ -52,14 +50,14 @@ type SearchFloors interface {
 // plugin.ErrNoSearchSource where there is none, and a call that names a recipe other than the one of the source
 // fails with plugin.ErrRecipeMismatch.
 type PluginSearch struct {
-	Source   ModelSource
-	Queries  TextEmbedder
-	Samples  Samples
-	Nearest  BestSimilarityReader
-	Places   NearestFinder
-	Progress Progress
-	Stats    IndexStatsReader
-	Policy   SearchFloors
+	Source       ModelSource
+	EmbedQueries EmbedTexts
+	Samples      Samples
+	Nearest      BestSimilarityReader
+	Places       NearestFinder
+	Progress     Progress
+	Stats        IndexStatsReader
+	Policy       SearchFloors
 }
 
 func (s PluginSearch) describe() (searchsource.Description, error) {
@@ -113,10 +111,10 @@ func (s PluginSearch) GetIndexStats(ctx context.Context, v domain.Vault) (plugin
 // EmbedTexts embeds the texts as queries of the search source in use. More than MaxEmbeddedTexts texts, or
 // a text longer than MaxEmbeddedBytes, returns ErrLimitExceeded.
 func (s PluginSearch) EmbedTexts(ctx context.Context, texts []string) (plugin.EmbeddedTexts, error) {
-	if _, err := s.describe(); err != nil || s.Queries == nil {
+	if _, err := s.describe(); err != nil || s.EmbedQueries == nil {
 		return plugin.EmbeddedTexts{}, plugin.ErrNoSearchSource
 	}
-	return s.Queries.EmbedTexts(ctx, s.Source.Describe, texts)
+	return s.EmbedQueries(ctx, s.Source.Describe, texts)
 }
 
 // SampleSimilarities compares each query with the sampled small chunks of the vault. At most
