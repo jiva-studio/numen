@@ -3,8 +3,8 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { Core, NoteBaseline } from '@/entities/core'
-import NoteSheet from './NoteSheet.vue'
+import type { Core } from '@/entities/core'
+import { NoteHarness } from '../../testing/NoteHarness'
 
 const createCore = (calls: Partial<Pick<Core, 'readNote' | 'writeNote'>>) => calls as Core
 
@@ -16,7 +16,7 @@ describe('a note the core rejected', () => {
     const core = createCore({
       readNote: vi.fn().mockResolvedValue({ ok: false, error: READ_FAILED }),
     })
-    const sheet = mount(NoteSheet, { props: { core, path: 'Gone.md' }, attachTo: document.body })
+    const sheet = mount(NoteHarness, { props: { core, path: 'Gone.md' }, attachTo: document.body })
     await flushPromises()
 
     expect(sheet.emitted('error')).toStrictEqual([[READ_FAILED]])
@@ -32,7 +32,7 @@ describe('a note the core rejected', () => {
         .mockResolvedValue({ ok: true, value: { prose: 'One line.\n', stamp: null } }),
       writeNote: vi.fn().mockResolvedValue({ ok: false, error: WRITE_FAILED }),
     })
-    const sheet = mount(NoteSheet, { props: { core, path: 'Kept.md' }, attachTo: document.body })
+    const sheet = mount(NoteHarness, { props: { core, path: 'Kept.md' }, attachTo: document.body })
     await flushPromises()
 
     await sheet.get('[data-testid="keep"]').trigger('click')
@@ -47,13 +47,13 @@ describe('a note the core rejected', () => {
 
 describe('a note typed in on the phone', () => {
   it('writes the typed text against the version it read', async () => {
-    const stamp: NoteBaseline['stamp'] = { path: 'Kept.md', size: 10n, mtime: 1n }
+    const stamp = { path: 'Kept.md', size: 10n, mtime: 1n }
     const writeNote = vi.fn().mockResolvedValue({ ok: true, value: null })
     const core = createCore({
       readNote: vi.fn().mockResolvedValue({ ok: true, value: { prose: 'One line.\n', stamp } }),
       writeNote,
     })
-    const sheet = mount(NoteSheet, { props: { core, path: 'Kept.md' }, attachTo: document.body })
+    const sheet = mount(NoteHarness, { props: { core, path: 'Kept.md' }, attachTo: document.body })
 
     expect(sheet.get('textarea').element.value).toBe('')
     expect(sheet.get('textarea').element.readOnly).toBe(true)

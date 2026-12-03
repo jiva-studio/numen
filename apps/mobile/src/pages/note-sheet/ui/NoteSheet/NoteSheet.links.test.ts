@@ -9,7 +9,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { Core } from '@/entities/core'
-import NoteSheet from './NoteSheet.vue'
+import { NoteHarness } from '../../testing/NoteHarness'
 
 /** Every way a note writes an address, in one note. */
 const WRITTEN = [
@@ -28,7 +28,7 @@ const createCore = (body: string) =>
 
 describe('a note read on the phone', () => {
   it('puts no address in the page for the window to be sent to', async () => {
-    const sheet = mount(NoteSheet, {
+    const sheet = mount(NoteHarness, {
       props: { core: createCore(WRITTEN), path: 'Synced.md' },
       attachTo: document.body,
     })

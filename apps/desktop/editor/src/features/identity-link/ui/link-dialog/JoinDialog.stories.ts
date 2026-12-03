@@ -6,7 +6,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import type { ScannerCamera } from '@numen/ui'
 import type { LinkCalls } from '../../lib/types'
-import JoinDialog from './JoinDialog.vue'
+import { JoinHarness } from '../../testing/DialogHarness'
 import {
   createCalls,
   createInfo,
@@ -26,7 +26,7 @@ interface Knobs {
 
 const meta: Meta<Knobs> = {
   title: 'Window/Identity/Join dialog',
-  component: JoinDialog,
+  component: JoinHarness,
   parameters: { layout: 'fullscreen' },
   args: {
     calls: createCalls(createInfo({ role: 'joiner', phase: 'waitingForAccept', mode: 'scan' })),
@@ -36,11 +36,11 @@ const meta: Meta<Knobs> = {
     onClose: fn(),
   },
   render: (args) => ({
-    components: { JoinDialog, WindowFrame },
+    components: { JoinHarness, WindowFrame },
     setup: () => ({ args }),
     template: `
       <WindowFrame>
-        <JoinDialog
+        <JoinHarness
           :calls="args.calls"
           :find-camera="args.findCamera"
           :stall-ms="args.stallMs"

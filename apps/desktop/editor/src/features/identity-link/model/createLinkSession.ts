@@ -1,11 +1,11 @@
 /**
  * The state of the dialog that links a device: the link the core holds, read every half second while the dialog is
  * open (a timer of the window), and the refusal the person last saw. A host starts to show its QR code when the dialog
- * opens. A link that waits for its channel for 15 seconds is cancelled and reported as stalled, because the channel
+ * opens (`open`), and `dispose` ends the link when it closes. A link that waits for its channel for 15 seconds is cancelled and reported as stalled, because the channel
  * comes from the Numen Sync server and the core waits for it as long as the link lives. The dialog holds no key and
  * no secret: the text of the QR code come from the core and are dropped with the dialog.
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { runInBackground } from '@numen/ui'
 import type { Result } from '@numen/result'
 import type { LinkInfo, LinkMode, LinkRole } from '@/entities/identity'
@@ -14,7 +14,7 @@ import type { LinkCalls } from '../lib/types'
 
 const STALL_MS = 15_000
 
-export function useLinkSession(getCalls: () => LinkCalls, role: LinkRole, stallMs = STALL_MS) {
+export function createLinkSession(getCalls: () => LinkCalls, role: LinkRole, stallMs = STALL_MS) {
   const link = ref<LinkInfo | undefined>(undefined)
   const problem = ref('')
   const isBusy = ref(false)
@@ -71,14 +71,14 @@ export function useLinkSession(getCalls: () => LinkCalls, role: LinkRole, stallM
     await poll.readOnce()
   }
 
-  onMounted(() => {
+  const open = (): void => {
     if (role === 'host') runInBackground(start('show'), () => undefined)
-  })
-  onBeforeUnmount(() => {
+  }
+  const dispose = (): void => {
     isDisposed = true
     poll.dispose()
     runInBackground(cancel(), () => undefined)
-  })
+  }
 
   const answers = {
     decide: (isApproved: boolean) => ask(() => getCalls().decide(isApproved)),
@@ -90,6 +90,7 @@ export function useLinkSession(getCalls: () => LinkCalls, role: LinkRole, stallM
     problem,
     isBusy,
     isStalled: computed(() => isStalled.value),
+    lifetime: { open, dispose },
     start,
     retry: () => start(lastMode, lastText),
     answers,
