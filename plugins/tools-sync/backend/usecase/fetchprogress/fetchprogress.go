@@ -28,7 +28,7 @@ type Progress struct {
 	BytesTotal int64
 }
 
-// GetFetchProgress reads the progress of a download.
+// GetFetchProgress counts a staged download by the entries of its vault, so its bytes are not those the run holds.
 type GetFetchProgress struct{ deps Deps }
 
 // NewGetFetchProgress returns the use case over the dependencies.
