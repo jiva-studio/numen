@@ -57,7 +57,7 @@ func (w *revokedLaptop) writeCache(t *testing.T, entries ...*syncv1.CatalogEntry
 	}
 }
 
-func (w *revokedLaptop) checkDropped(t *testing.T, err error) {
+func (w *revokedLaptop) checkCacheDrop(t *testing.T, err error) {
 	t.Helper()
 	if !errors.Is(err, usecase.ErrForeignJournal) {
 		t.Errorf("Execute = %v, want ErrForeignJournal", err)
@@ -108,7 +108,7 @@ func TestRecoverAccount_DropsACachedEntryTheRevokedComputerSignedPastItsBoundary
 
 	err := usecase.NewRecoverAccount(w.desktop.RestoreDeps()).Execute(t.Context())
 
-	w.checkDropped(t, err)
+	w.checkCacheDrop(t, err)
 }
 
 func TestRecoverAccount_DropsACachedCatalogThatEndsBeforeTheBoundaryOfTheRevokedComputer(t *testing.T) {
@@ -129,5 +129,5 @@ func TestRecoverAccount_DropsACachedCatalogThatEndsBeforeTheBoundaryOfTheRevoked
 
 	err := usecase.NewRecoverAccount(w.desktop.RestoreDeps()).Execute(t.Context())
 
-	w.checkDropped(t, err)
+	w.checkCacheDrop(t, err)
 }
