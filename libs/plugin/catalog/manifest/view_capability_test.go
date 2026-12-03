@@ -16,15 +16,15 @@ func TestReadManifest_ViewCapabilities(t *testing.T) {
 		capabilities string
 		want         error
 	}{
-		"a kind the application defines":             {`["conversation"]}}`, nil},
-		"all three kinds of the application":         {`["conversation","note-editor","vault-summary"]}}`, nil},
+		"a kind the application defines":             {`["note-editor"]}}`, nil},
+		"both kinds of the application":              {`["note-editor","vault-summary"]}}`, nil},
 		"a kind named after the plugin":              {`["md.example.chat.thread"]}}`, nil},
 		"a kind of no list":                          {`["graph"]}}`, manifest.ErrInvalidContribution},
 		"a kind named after another plugin":          {`["md.example.other.thread"]}}`, manifest.ErrInvalidContribution},
 		"the id of the plugin alone":                 {`["md.example.chat."]}}`, manifest.ErrInvalidContribution},
 		"a kind that is not a plain name":            {`["md.example.chat.Thread Pane"]}}`, manifest.ErrInvalidContribution},
-		"the same kind twice":                        {`["conversation","conversation"]}}`, manifest.ErrInvalidContribution},
-		"a kind the application defines in capitals": {`["Conversation"]}}`, manifest.ErrInvalidContribution},
+		"the same kind twice":                        {`["note-editor","note-editor"]}}`, manifest.ErrInvalidContribution},
+		"a kind the application defines in capitals": {`["Note-editor"]}}`, manifest.ErrInvalidContribution},
 	}
 	for name, one := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -38,7 +38,7 @@ func TestReadManifest_ViewCapabilities(t *testing.T) {
 }
 
 func TestReadManifest_ViewCapabilitiesNeedAFrontend(t *testing.T) {
-	_, err := manifestjson.Read(strings.NewReader(`{"id":"md.example.chat","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"contributes":{"viewCapabilities":["conversation"]}}`))
+	_, err := manifestjson.Read(strings.NewReader(`{"id":"md.example.chat","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"contributes":{"viewCapabilities":["note-editor"]}}`))
 
 	if !errors.Is(err, manifest.ErrInvalidContribution) {
 		t.Errorf("error = %v, want %v", err, manifest.ErrInvalidContribution)

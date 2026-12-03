@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, type Component } from 'vue'
-import { CONVERSATION, NOTE_EDITOR, VAULT_SUMMARY, type ViewCapability } from '@numen/plugin-sdk'
+import { NOTE_EDITOR, VAULT_SUMMARY, type ViewCapability } from '@numen/plugin-sdk'
 import { createMockManifest } from '@numen/core-client/testing'
 import { STUB_CONNECTIONS } from '../testing/stubComponent'
 import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
+
+const CONVERSATION = 'md.numen.views.agent.chat.conversation'
 
 const READ_WRITE = ['vault:read', 'vault:write']
 
@@ -149,7 +151,7 @@ describe('a plugin that registers a view for other plugins', () => {
         connections: STUB_CONNECTIONS,
         path: 'Notes/Secret.md',
         vault: 'roots',
-      })
+      } as never)
 
       expect(() =>
         registrant.plugin.register.view({

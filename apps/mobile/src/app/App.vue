@@ -12,8 +12,15 @@ import { VaultPage } from '@/pages/vault'
       <template #tree="{ open }">
         <FileTreePage @open="open" />
       </template>
-      <template #note="{ core, path, close, report }">
-        <NoteSheet :core="core" :path="path" @close="close" @error="report" />
+      <template #note="{ path, editor, close }">
+        <NoteSheet
+          :path="path"
+          :prose="editor.prose.value"
+          :is-reading="editor.isReading.value"
+          @change="editor.setProse"
+          @keep="editor.save"
+          @close="close"
+        />
       </template>
     </VaultPage>
   </IonApp>

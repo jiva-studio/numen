@@ -31,12 +31,13 @@ type Vault struct {
 	Store  ports.Store
 }
 
-// Dependencies are the vaults the runner opens, the task list of the host and the log of the runs in the
-// background.
+// Dependencies are the vaults the runner opens, the task list of the host, the log of the runs in the
+// background and the timer that wakes the runner when a cooldown ends.
 type Dependencies struct {
 	Open  func(id domain.VaultID) Vault
 	Tasks ports.Tasks
 	Log   ports.Log
+	Timer ports.Timer
 }
 
 // Runner runs the saved searches of the vaults of one process. The runs of one vault go one after
@@ -62,7 +63,7 @@ type Runner struct {
 func New(dependencies Dependencies, settings func() Settings, clock ports.Clock) *Runner {
 	return &Runner{
 		open: dependencies.Open, tasks: dependencies.Tasks, log: dependencies.Log, getSettings: settings, clock: clock,
-		vaults: newVaultLocks(), records: &sync.Mutex{}, watchers: newWatchers(), timers: newTimers(), edits: newEdits(),
+		vaults: newVaultLocks(), records: &sync.Mutex{}, watchers: newWatchers(), timers: newTimers(dependencies.Timer), edits: newEdits(),
 		started: &sync.WaitGroup{},
 	}
 }

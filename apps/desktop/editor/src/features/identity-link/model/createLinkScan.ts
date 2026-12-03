@@ -1,4 +1,5 @@
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
+import { runInBackground } from '@numen/ui'
 
 /** How long the check of the camera may take before the dialog shows the field to paste the link into. */
 const CAMERA_CHECK_MS = 2000
@@ -26,7 +27,7 @@ function findCameraInTime(findCamera: () => Promise<boolean>): CameraCheck {
  * Whether the scan form reads the camera, or, without a working camera, the field to paste the link into.
  * A restart opens the camera again: the scanner stops after the first code it reads.
  */
-export function useLinkScan(findCamera: () => Promise<boolean>) {
+export function createLinkScan(findCamera: () => Promise<boolean>) {
   const phase = ref<'checking' | 'camera' | 'paste'>('checking')
   const attempt = ref(0)
   let isDisposed = false
@@ -38,6 +39,10 @@ export function useLinkScan(findCamera: () => Promise<boolean>) {
     const isFound = await check.found
     if (isDisposed) return
     phase.value = isFound ? 'camera' : 'paste'
+  }
+
+  function open(): void {
+    runInBackground(detect(), () => undefined)
   }
 
   function restart(): void {
@@ -52,11 +57,10 @@ export function useLinkScan(findCamera: () => Promise<boolean>) {
     phase.value = 'paste'
   }
 
-  onMounted(detect)
-  onBeforeUnmount(() => {
+  function dispose(): void {
     isDisposed = true
     cancelCheck()
-  })
+  }
 
-  return { phase, attempt, restart, showPaste, setUnavailable }
+  return { phase, attempt, open, dispose, restart, showPaste, setUnavailable }
 }

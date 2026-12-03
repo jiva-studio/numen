@@ -9,7 +9,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchfunction"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
-	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
 	getday "github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
@@ -31,11 +30,11 @@ type Tasks interface {
 // buildFilter returns the filter a call stands for, at today.
 type buildFilter func(call searchfunction.Call, today string) (filter.Filter, error)
 
-// New returns the registry of the query functions over the tasks of the vault each call names and the day of the clock.
-func New(vaults Vaults, clock ports.Clock) (*searchfunction.Registry, error) {
+// New returns the registry of the query functions over the tasks of the vault each call names and the day the use case names.
+func New(vaults Vaults, getToday getday.GetToday) (*searchfunction.Registry, error) {
 	registry := searchfunction.New()
 	for name, build := range createBuilders() {
-		if err := registry.Add(name, newFunction(build, vaults, clock)); err != nil {
+		if err := registry.Add(name, newFunction(build, vaults, getToday)); err != nil {
 			return nil, err
 		}
 	}
@@ -134,8 +133,7 @@ func newInvalidError(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", searchfunction.ErrInvalidArguments, fmt.Sprintf(format, args...))
 }
 
-func newFunction(build buildFilter, vaults Vaults, clock ports.Clock) searchfunction.Function {
-	getToday := getday.New(clock)
+func newFunction(build buildFilter, vaults Vaults, getToday getday.GetToday) searchfunction.Function {
 	list := func(ctx context.Context, call searchfunction.Call, query func(tasks Tasks, today string, f filter.Filter) index.PathList) ([]string, string, error) {
 		tasks, err := vaults.GetTasks(ctx, call.VaultID)
 		if err != nil {

@@ -1082,6 +1082,28 @@
       "workspace": true
     },
     {
+      "name": "go/use-case-timer",
+      "paths": [
+        "libs/core/*/usecase/**",
+        "libs/core/*/domain/**",
+        "plugins/*/backend/usecase/**",
+        "plugins/*/backend/domain/**",
+        "**/go.mod",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "plugin",
+        "slow"
+      ],
+      "selftest": "structure/go/use-case-timer/check_test.go",
+      "runner": "go",
+      "target": "use-case-timer",
+      "workspace": true
+    },
+    {
       "name": "go/usecase-edges",
       "paths": [
         "libs/core/kernel/**",

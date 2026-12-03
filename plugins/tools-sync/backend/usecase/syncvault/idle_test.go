@@ -3,6 +3,7 @@ package syncvault_test
 import (
 	"context"
 	"fmt"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"slices"
 	gosync "sync"
 	"testing"
@@ -13,7 +14,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/syncwire"
 )
 
 type writeLog struct {
@@ -132,7 +132,7 @@ func TestSyncVault_ThePushReadsOnlyTheNotesOfOneBatchBeforeItCommitsThem(t *test
 		}
 	}}
 
-	if err := syncwire.NewSyncVault(deps).Execute(t.Context(), source); err != nil {
+	if err := assembly.NewSyncVault(deps).Execute(t.Context(), source); err != nil {
 		t.Fatal(err)
 	}
 

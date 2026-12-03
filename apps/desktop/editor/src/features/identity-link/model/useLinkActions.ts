@@ -2,7 +2,7 @@ import { computed, type Ref } from 'vue'
 import { runInBackground } from '@numen/ui'
 import type { LinkRole } from '@/entities/identity'
 import { getLinkView } from '../lib/phases'
-import type { useLinkSession } from './useLinkSession'
+import type { createLinkSession } from './createLinkSession'
 
 /** What the person typed into the dialog and which way it links. */
 export interface LinkDraft {
@@ -16,7 +16,7 @@ const ignore = (): void => undefined
  * link; a host shows its own QR code at once.
  */
 export function useLinkActions(
-  session: ReturnType<typeof useLinkSession>,
+  session: ReturnType<typeof createLinkSession>,
   role: LinkRole,
   draft: LinkDraft,
 ) {

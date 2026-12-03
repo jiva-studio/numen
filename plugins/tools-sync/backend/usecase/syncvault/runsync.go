@@ -52,9 +52,13 @@ type RunDeps struct {
 // MaxBackoff is the longest wait after failed passes.
 const MaxBackoff = 30 * time.Minute
 
+// longestRetryAfter is the longest Retry-After of a server that limits the calls the loop honors.
+const longestRetryAfter = 5 * time.Minute
+
 // RunSync passes over every connected vault at an interval, and at once over a vault whose files changed or that the
 // server has changes of. After a failed pass the wait doubles from the interval up to MaxBackoff, picked at random
 // from its upper half; a pass that succeeds or a change of files ends that, and a hint of the server waits for it.
+// A server that limits the calls is not called before the wait it named, up to five minutes, a change of files included.
 // While the server refuses the writes of the account, the loop keeps the interval, and the passes send again after the
 // same backoff and only pull before it.
 type RunSync struct {
@@ -64,7 +68,7 @@ type RunSync struct {
 
 // NewRunSync returns the use case over the dependencies.
 func NewRunSync(deps RunDeps) *RunSync {
-	return &RunSync{deps: deps, round: round{isSending: true, isRefused: false}}
+	return &RunSync{deps: deps, round: round{isSending: true, isRefused: false, limited: nil}}
 }
 
 // Execute runs until ctx ends and returns its error. A server that is away raises a warning and the loop waits longer
@@ -77,28 +81,34 @@ func (u *RunSync) Execute(ctx context.Context) error {
 	return err
 }
 
-// schedule is when the loop passes over every vault next, how many passes in a row failed, and how many rounds in a row
-// had their writes refused and when the passes send again.
+// schedule is when the loop passes over every vault next, how many passes in a row failed, how many rounds in a row
+// had their writes refused and when the passes send again, and until when a server that limits the calls asked for no pass.
 type schedule struct {
 	next     time.Time
 	failures int
 	refusals int
 	sendAt   time.Time
+	retryAt  time.Time
 }
 
-// round is what the passes of one round of the loop may do and what they found: whether they send, and whether the
-// server refused the writes of one of them.
+// round is what the passes of one round of the loop may do and what they found: whether they send, whether the
+// server refused the writes of one of them, and the failed pass the server refused to keep its limits, reported once
+// the wait before the next pass is known.
 type round struct {
 	isSending bool
 	isRefused bool
+	limited   *failure
 }
 
 func (u *RunSync) runLoop(ctx context.Context) error {
-	plan := schedule{next: time.Time{}, failures: 0, refusals: 0, sendAt: time.Time{}}
+	plan := schedule{next: time.Time{}, failures: 0, refusals: 0, sendAt: time.Time{}, retryAt: time.Time{}}
 	id, kind := domain.VaultID(""), wakeTimer
 	for {
 		var err error
 		if plan, err = u.runRound(ctx, plan, id, kind); err != nil {
+			return err
+		}
+		if err := u.waitRetryAfter(ctx, plan.retryAt); err != nil {
 			return err
 		}
 		if id, kind, err = u.wait(ctx, plan.next, plan.failures > 0); err != nil {
@@ -108,7 +118,7 @@ func (u *RunSync) runLoop(ctx context.Context) error {
 }
 
 func (u *RunSync) runRound(ctx context.Context, plan schedule, id domain.VaultID, kind wakeKind) (schedule, error) {
-	u.round = round{isSending: plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt), isRefused: false}
+	u.round = round{isSending: plan.refusals == 0 || !u.deps.Clock.Now().Before(plan.sendAt), isRefused: false, limited: nil}
 	var isFailed bool
 	var err error
 	if kind == wakeTimer {
@@ -125,6 +135,12 @@ func (u *RunSync) runRound(ctx context.Context, plan schedule, id domain.VaultID
 	if kind == wakeTimer || isFailed {
 		plan = u.reschedule(plan, isFailed)
 	}
+	if limited := u.round.limited; limited != nil {
+		wait := plan.next.Sub(u.deps.Clock.Now())
+		if err := u.raiseFailed(ctx, limited.vault, sessiondomain.RateLimitedError{RetryAfter: wait, Cause: limited.err}); err != nil {
+			return plan, err
+		}
+	}
 	return u.countRefusals(plan, kind == wakeTimer && !isFailed), nil
 }
 
@@ -135,8 +151,25 @@ func (u *RunSync) reschedule(plan schedule, isFailed bool) schedule {
 		return plan
 	}
 	plan.failures++
-	plan.next = now.Add(u.getBackoff(plan.failures))
+	wait := u.getBackoff(plan.failures)
+	if limited := u.round.limited; limited != nil {
+		retryAfter := getRetryAfter(limited.err)
+		wait, plan.retryAt = max(wait, retryAfter), now.Add(retryAfter)
+	}
+	plan.next = now.Add(wait)
 	return plan
+}
+
+func getRetryAfter(err error) time.Duration {
+	limited, _ := errors.AsType[sessiondomain.RateLimitedError](err)
+	return min(limited.RetryAfter, longestRetryAfter)
+}
+
+func (u *RunSync) waitRetryAfter(ctx context.Context, retryAt time.Time) error {
+	if wait := retryAt.Sub(u.deps.Clock.Now()); wait > 0 {
+		return u.deps.Clock.Wait(ctx, wait)
+	}
+	return nil
 }
 
 func (u *RunSync) countRefusals(plan schedule, isWhole bool) schedule {
@@ -292,11 +325,19 @@ func (u *RunSync) finish(ctx context.Context, failed *failure, isConnected bool)
 	if isUnreachable(failed.err) {
 		return true, u.raise(ctx, health.Item{Key: keyUnreachable, Text: "Could not reach the sync server", Detail: "", Action: nil, Severity: health.Warning})
 	}
+	if errors.As(failed.err, new(sessiondomain.RateLimitedError)) {
+		u.round.limited = failed
+		return true, nil
+	}
+	return true, u.raiseFailed(ctx, failed.vault, failed.err)
+}
+
+func (u *RunSync) raiseFailed(ctx context.Context, vault domain.Vault, err error) error {
 	text := textFailed
-	if name := failed.vault.Name; name != "" {
+	if name := vault.Name; name != "" {
 		text = "Could not sync the vault «" + truncate(name, maxName) + "»"
 	}
-	return true, u.raise(ctx, health.Item{Key: keyFailed, Text: text, Detail: truncate(u.deps.Describe(failed.err), maxDetail), Action: nil, Severity: health.Warning})
+	return u.raise(ctx, health.Item{Key: keyFailed, Text: text, Detail: truncate(u.deps.Describe(err), maxDetail), Action: nil, Severity: health.Warning})
 }
 
 func truncate(text string, limit int) string {

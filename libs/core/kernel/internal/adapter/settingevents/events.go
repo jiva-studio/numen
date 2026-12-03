@@ -115,7 +115,7 @@ func (e *Events) Publish(now settings.Values) {
 const removed = "null"
 
 func merge(first, second settings.Values) map[string]struct{} {
-	keys := make(map[string]struct{}, len(first)+len(second))
+	keys := make(map[string]struct{}, len(first))
 	for key := range first {
 		keys[key] = struct{}{}
 	}

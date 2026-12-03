@@ -1,7 +1,8 @@
 import { computed, shallowRef } from 'vue'
-import type { ConnectionHost, ConversationContext } from '@numen/plugin-sdk'
+import type { ConnectionHost } from '@numen/plugin-sdk'
 
 import { WORDS as words } from '../../lib/session/agentWords'
+import type { ConversationContext } from '../../api/session/conversationView'
 import { getCardToolContext } from '../../api/session/agent'
 import type { ReviewCard } from '../../lib/card/cards'
 

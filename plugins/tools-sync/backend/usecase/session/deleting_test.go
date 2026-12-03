@@ -1,6 +1,7 @@
 package session_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -22,8 +23,11 @@ func newDeletingPair(t *testing.T) *deletingPair {
 	words := synctest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, "Test", words)
 	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
-	keep := session.NewKeep(session.Deps{Identity: first.Account, Server: first.Sessions, Health: first.NewHealth(), Clock: first.Clock})
-	if err := keep.Refresh(t.Context()); err != nil {
+	keep := session.NewKeep(session.Deps{
+		Identity: first.Account, Server: first.Sessions, Health: first.NewHealth(), Clock: first.Clock,
+		Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
+	})
+	if err := keep.Refresh(t.Context(), keep.GetToken()); err != nil {
 		t.Fatal(err)
 	}
 	deps := accountdata.Deps{Identity: first.Account, Challenges: first.Sessions, Account: first.Cloud, Deletion: keep}

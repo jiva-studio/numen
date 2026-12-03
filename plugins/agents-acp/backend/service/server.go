@@ -18,6 +18,7 @@ import (
 type machine struct {
 	lookPath func(string) (string, error)
 	launcher acp.Launcher
+	timer    acp.Timer
 	tools    task.Tools
 	clock    cache.Clock
 	isAsync  bool
@@ -32,10 +33,10 @@ type agentServer struct {
 
 func newAgentServer(on machine) (*agentServer, error) {
 	values := new(settings.Settings)
-	lister, listErr := listing.New(on.launcher, on.clock, on.isAsync)
-	answers, compErr := completion.New(completion.Dependencies{Settings: values, Launcher: on.launcher, Listings: lister, LookPath: on.lookPath})
+	lister, listErr := listing.New(on.launcher, on.timer, on.clock, on.isAsync)
+	answers, compErr := completion.New(completion.Dependencies{Settings: values, Launcher: on.launcher, Timer: on.timer, Listings: lister, LookPath: on.lookPath})
 	tasks, taskErr := task.New(task.Dependencies{
-		Launcher: on.launcher, LookPath: on.lookPath, Tools: on.tools, ToolServer: mcpendpoint.Server{},
+		Launcher: on.launcher, Timer: on.timer, LookPath: on.lookPath, Tools: on.tools, ToolServer: mcpendpoint.Server{},
 		Clock: on.clock, Settings: values,
 	})
 	if err := errors.Join(listErr, compErr, taskErr); err != nil {

@@ -6,13 +6,23 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchprogress"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listdownloads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
 )
 
 const guidePath = "Books/Guide.pdf"
 
 func newDownloads(w *synctest.PhoneWorld) *downloadwire.Downloads {
-	return downloadwire.New(downloadwire.Deps{Fetch: w.Phone.FetchDeps(), Entries: w.Phone.State, GetReceivedBytes: blobseal.GetReceivedBytes})
+	fetch := fetchfile.NewFetchFile(w.Phone.FetchDeps())
+	return downloadwire.New(
+		fetch,
+		dropdownload.NewDropDownload(dropdownload.Deps{Host: w.Phone.Host, State: w.Phone.State}),
+		listdownloads.NewListDownloads(listdownloads.Deps{Host: w.Phone.Host, Entries: w.Phone.State, GetReceivedBytes: blobseal.GetReceivedBytes}),
+		fetchprogress.NewGetFetchProgress(fetchprogress.Deps{Runs: fetch, Entries: w.Phone.State, GetReceivedBytes: blobseal.GetReceivedBytes}),
+	)
 }
 
 func TestFetchFile_PlacesTheFileThatTheRequestNames(t *testing.T) {

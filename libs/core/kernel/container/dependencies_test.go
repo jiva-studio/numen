@@ -55,7 +55,7 @@ func TestProvision_MockModelsReturnPlaceholders(t *testing.T) {
 	t.Setenv(provision.EnvMockML, "true")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
-	registry := newDependencyRegistry(GetClock(NewResources()), nil, "", nil)
+	registry := newDependencyRegistry(GetClock(NewResources()), nil, "")
 
 	model := manifest.DependencyRequirement{
 		ID: "pp-ocr-det", Kind: manifest.DependencyKindModel,
@@ -101,7 +101,7 @@ func TestAModelIsFetchedIntoTheFolderTheHostShares(t *testing.T) {
 		SourceURL: server.URL + "/model.onnx", ChecksumSHA256: hex.EncodeToString(sum[:]),
 	}
 
-	resolved, err := newDependencyRegistry(GetClock(NewResources()), nil, models, server.Client()).Provision(t.Context(), req, nil)
+	resolved, err := newModelsRegistry(models, server.Client()).Provision(t.Context(), req, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,4 +169,10 @@ func TestStoppingThePluginsStopsTheDownloadsInProgress(t *testing.T) {
 	if err := <-answer; !errors.Is(err, context.Canceled) {
 		t.Errorf("the caller received %v, want the cancellation", err)
 	}
+}
+
+func newModelsRegistry(defaultDir string, client *http.Client) *provision.Registry {
+	cfg := getModelsConfig(GetClock(NewResources()), defaultDir)
+	cfg.Client = client
+	return provision.NewObservedRegistry(nil, provision.NewFileProvisioner(cfg))
 }
