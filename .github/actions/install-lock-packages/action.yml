@@ -14,6 +14,10 @@ runs:
       working-directory: ${{ github.workspace }}
       env:
         PACKAGES: ${{ inputs.packages }}
+        NPM_CONFIG_FETCH_RETRIES: "5"
+        NPM_CONFIG_FETCH_RETRY_MINTIMEOUT: "5000"
+        NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT: "60000"
+        NPM_CONFIG_FETCH_TIMEOUT: "60000"
       run: |
         set -euo pipefail
         for name in $PACKAGES; do
@@ -21,9 +25,19 @@ runs:
             const entry = require("./package-lock.json").packages[`node_modules/${process.argv[1]}`]
             console.log(entry.version, entry.integrity)' "$name")
           # The JSON lists every file of the package, too long for an argument with large packages.
-          read -r file got < <(npm pack "$name@$version" --pack-destination "$RUNNER_TEMP" --json | node -e '
-            const [entry] = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
-            console.log(entry.filename, entry.integrity)')
+          # The output is read after npm exits: a failed npm inside a pipe left the reader to fail on empty input.
+          json="$RUNNER_TEMP/pack-$name.json"
+          for attempt in 1 2 3; do
+            if npm pack "$name@$version" --pack-destination "$RUNNER_TEMP" --json > "$json"; then break; fi
+            if [ "$attempt" = 3 ]; then
+              echo "::error::npm pack $name@$version failed after $attempt attempts"
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
+          read -r file got < <(node -e '
+            const [entry] = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))
+            console.log(entry.filename, entry.integrity)' "$json")
           if [ "$got" != "$integrity" ]; then
             echo "::error::$name $version has integrity $got, package-lock.json pins $integrity"
             exit 1
