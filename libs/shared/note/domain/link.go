@@ -239,3 +239,17 @@ type ResolvedAddress struct {
 	Address string
 	Link    ResolvedLink
 }
+
+// TextLink is a wikilink as written in a text, once for each distinct way of writing it. Raw is the link
+// with its brackets, Address what it points at and Text the words shown for it.
+type TextLink struct {
+	Raw     string
+	Address string
+	Text    string
+}
+
+// ResolvedText is the wikilinks of a text and where the requested addresses and those links land.
+type ResolvedText struct {
+	Links     []TextLink
+	Addresses []ResolvedAddress
+}
