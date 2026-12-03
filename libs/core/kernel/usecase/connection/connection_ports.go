@@ -15,8 +15,6 @@ type Uses interface {
 	ListUses(connectionID string) ([]connection.Use, error)
 	// RemoveRows writes the settings of rows without the rows that name the connection.
 	RemoveRows(connectionID string) error
-	// Refresh sends the configuration again to each running plugin whose rows name the connection.
-	Refresh(ctx context.Context, connectionID string) error
 	// ListPlugins returns the plugins in force, in the order of the plugin ids.
 	ListPlugins() []plugin.Info
 }

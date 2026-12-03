@@ -66,16 +66,6 @@ func TestTheShellIsAUseOfItsRerankingConnectionAndDeletingTheConnectionRemovesIt
 	if len(world.writes) == 0 || !reflect.DeepEqual(world.writes[0], settingsdomain.Setting{Path: []string{"app", "search", "reranking"}, JSON: "[]"}) {
 		t.Errorf("writes %+v, want the rows of the shell without the connection", world.writes)
 	}
-	if err := world.rows().Refresh(t.Context(), workID); err != nil {
-		t.Fatal(err)
-	}
-	for _, refreshed := range world.refreshed {
-		for _, id := range refreshed {
-			if id == settingsdomain.AppOwner {
-				t.Error("the shell was sent a configuration as a plugin")
-			}
-		}
-	}
 }
 
 func TestAWindowOutOfItsBoundsIsRefusedAndTheDefaultApplies(t *testing.T) {
