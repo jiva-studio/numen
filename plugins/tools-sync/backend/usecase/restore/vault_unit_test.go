@@ -1468,7 +1468,7 @@ func refuseVersionsBelowFloors(floors map[string]uint64, newID []byte) func(in p
 	}
 }
 
-func TestRecoverVault_SendsANoteWhoseFileIDTheServerPrunedAsANewFileAndTheOthersUnderTheirIDs(t *testing.T) {
+func TestRecoverVault_SendsANoteWhoseFileIDTheServerPrunedAsANewFileAndTheOthersWithTheirIDs(t *testing.T) {
 	t.Parallel()
 	f := newRestoreFixture(t)
 	pruned, lost, older, fresh := makeTestID(0x01), makeTestID(0x02), makeTestID(0x03), makeTestID(0x0E)
@@ -1507,7 +1507,7 @@ func TestRecoverVault_SendsANoteWhoseFileIDTheServerPrunedAsANewFileAndTheOthers
 	}
 }
 
-func TestRecoverVault_ReturnsARefusalOfANoteTheServerHoldsAHeadOf(t *testing.T) {
+func TestRecoverVault_ReturnsTheErrorWhenTheServerRejectsANoteThatHasAHead(t *testing.T) {
 	t.Parallel()
 	f := newRestoreFixture(t)
 	older := makeTestID(0x03)
