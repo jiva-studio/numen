@@ -43,7 +43,7 @@ func (u *ResolveVaultLinks) Execute(
 // ListResolved resolves each address like Execute and lists them as ResolveLinks.ListResolved does.
 func (u *ResolveVaultLinks) ListResolved(
 	ctx context.Context, vaultID domain.VaultID, from string, targets []string,
-) ([]ResolvedAddress, error) {
+) ([]domain.ResolvedAddress, error) {
 	found, err := u.Execute(ctx, vaultID, from, targets)
 	if err != nil {
 		return nil, err

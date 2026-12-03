@@ -24,17 +24,11 @@ func (u *ResolveLinks) Execute(
 	return u.links.ResolveLinks(ctx, vaultID, from, targets)
 }
 
-// ResolvedAddress is an address as written with the link it resolves to.
-type ResolvedAddress struct {
-	Address string
-	Link    domain.ResolvedLink
-}
-
 // ListResolved resolves the addresses like Execute and lists them in the order asked, once each: an address
 // asked twice is listed once, and one that resolves to nothing is not listed.
 func (u *ResolveLinks) ListResolved(
 	ctx context.Context, vaultID domain.VaultID, from string, targets []string,
-) ([]ResolvedAddress, error) {
+) ([]domain.ResolvedAddress, error) {
 	found, err := u.Execute(ctx, vaultID, from, targets)
 	if err != nil {
 		return nil, err
@@ -42,8 +36,8 @@ func (u *ResolveLinks) ListResolved(
 	return listResolvedInOrder(targets, found), nil
 }
 
-func listResolvedInOrder(targets []string, found map[string]domain.ResolvedLink) []ResolvedAddress {
-	listed := make([]ResolvedAddress, 0, len(found))
+func listResolvedInOrder(targets []string, found map[string]domain.ResolvedLink) []domain.ResolvedAddress {
+	listed := make([]domain.ResolvedAddress, 0, len(found))
 	seen := make(map[string]bool, len(found))
 	for _, address := range targets {
 		link, isFound := found[address]
@@ -51,7 +45,7 @@ func listResolvedInOrder(targets []string, found map[string]domain.ResolvedLink)
 			continue
 		}
 		seen[address] = true
-		listed = append(listed, ResolvedAddress{Address: address, Link: link})
+		listed = append(listed, domain.ResolvedAddress{Address: address, Link: link})
 	}
 	return listed
 }
