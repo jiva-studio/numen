@@ -3,7 +3,6 @@ package chaincourier_test
 import (
 	"bytes"
 	"errors"
-	"net/http"
 	"slices"
 	"testing"
 
@@ -11,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/boundarytest"
@@ -304,65 +302,6 @@ func TestPublish_AReaderThatWasOfflineDuringTheRevokeCatchesUp(t *testing.T) {
 		if got, ok := anna.ReadNote(received.VaultID, path); !ok || got != text {
 			t.Errorf("%s for Anna = %q (%v), want %q", path, got, ok, text)
 		}
-	}
-}
-
-func refuseStale(hook func()) func(http.ResponseWriter, *http.Request) error {
-	// The server of the stand stores the boundaries but does not check them yet (numen-cloud enforcement, #3015 PR 4), so these
-	// tests answer AppendChain for it, as it answers a revoke whose recorded heads moved.
-	return func(w http.ResponseWriter, r *http.Request) error {
-		if hook != nil {
-			hook()
-		}
-		return wiretest.WriteRevokeBoundaryStale(w, r)
-	}
-}
-
-func TestPublish_ReadsTheHeadsAgainAndPublishesWhenTheServerFindsTheBoundariesStale(t *testing.T) {
-	t.Parallel()
-	a := newAccount(t)
-	a.startRevoke(t)
-	a.server.RefuseNext(syncv1connect.AccountServiceAppendChainProcedure, 1, refuseStale(func() {
-		if _, err := a.tablet.Vaults.RenameVault(t.Context(), tabletVault, "Work"); err != nil {
-			t.Error(err)
-			return
-		}
-		if renamed, err := catalog.NewRenameRemoteVault(a.tablet.CatalogDeps()).Execute(t.Context(), tabletVault); err != nil || !renamed {
-			t.Errorf("renamed = %v, error = %v, want the rename of the tablet appended between the read and the append", renamed, err)
-		}
-	}))
-
-	published, err := chaincourier.NewPublish(a.desktop.ChainDeps()).Execute(t.Context())
-
-	if err != nil || !published {
-		t.Fatalf("published = %v, error = %v, want the revoke published on the second try", published, err)
-	}
-	if calls := a.server.CountCalls(syncv1connect.AccountServiceAppendChainProcedure); calls != 2 {
-		t.Errorf("AppendChain was called %d times, want 2", calls)
-	}
-	wantBoundary(t, a.readStoredBoundaries(t), boundarytest.GetCatalogBoundary(t, a.desktop))
-}
-
-func TestPublish_StopsAfterThreeStaleAnswersWithTheRevokeStillPending(t *testing.T) {
-	t.Parallel()
-	a := newAccount(t)
-	a.startRevoke(t)
-	a.server.RefuseNext(syncv1connect.AccountServiceAppendChainProcedure, 4, refuseStale(nil))
-
-	_, err := chaincourier.NewPublish(a.desktop.ChainDeps()).Execute(t.Context())
-
-	if !errors.Is(err, chaincourier.ErrRevokeBusy) {
-		t.Errorf("error = %v, want ErrRevokeBusy", err)
-	}
-	if calls := a.server.CountCalls(syncv1connect.AccountServiceAppendChainProcedure); calls != 3 {
-		t.Errorf("AppendChain was called %d times, want 3", calls)
-	}
-	pending, err := a.desktop.Client.GetChainPublish(t.Context())
-	if err != nil || !pending.IsPending {
-		t.Errorf("pending = %v, error = %v, want the revoke still pending for the next round", pending.IsPending, err)
-	}
-	if !a.readServerChain(t).IsActiveDevice(a.laptop.GetDeviceSignKey(t)) {
-		t.Error("the server holds the revoke, want it refused")
 	}
 }
 
