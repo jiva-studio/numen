@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { writeRows, type StoredRow } from '@/entities/connection'
 import type { JsonValue } from '@/shared/api/json'
 import type { InstallationConnections } from '../types'
-import { INDEXING_OPERATION, useIndexQuestion } from './useIndexQuestion'
+import { useIndexQuestion } from './useIndexQuestion'
 
 const rowOf = (connection: string, model: string): StoredRow => ({
   connection,
@@ -24,7 +24,7 @@ const create = (
     getConnections: () =>
       ({ countNotes: () => Promise.resolve(3) }) as unknown as InstallationConnections,
     getText: (_rows, count) => `${count} notes`,
-    getOperations: () => options.operations ?? [INDEXING_OPERATION],
+    getOperations: () => options.operations ?? ['llm.embed'],
     getDraftCount: () => options.drafts ?? 1,
     getValue: () => options.value,
     onChange,
