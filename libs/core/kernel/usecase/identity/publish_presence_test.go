@@ -81,3 +81,49 @@ func TestPublishPresence_FollowsARestoreThatBeginsWithNoKeyRecord(t *testing.T) 
 
 	testsupport.WaitFor(t, func() bool { return sink.isMet(manifest.RequirementIdentity) && refresh.count.Load() > 0 })
 }
+
+// changingPresence changes its answer while it is read, as an identity written between the first publication and the
+// subscription would.
+type changingPresence struct {
+	mu       sync.Mutex
+	listener func()
+	reads    int
+}
+
+func (p *changingPresence) IsPresent(context.Context) bool {
+	p.mu.Lock()
+	p.reads++
+	first, listener := p.reads == 1, p.listener
+	p.mu.Unlock()
+	if first && listener != nil {
+		listener()
+	}
+	return !first
+}
+
+func (p *changingPresence) OnChange(listener func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.listener = listener
+}
+
+func TestPublishPresence_KeepsAChangeThatComesDuringTheFirstPublication(t *testing.T) {
+	t.Parallel()
+	sink, refresh := &recordedRequirements{met: map[string]bool{}}, &countedRefresh{}
+
+	identity.NewPublishPresence(&changingPresence{}, sink, refresh).Follow(t.Context())
+
+	testsupport.WaitFor(t, func() bool { return sink.isMet(manifest.RequirementIdentity) && refresh.count.Load() > 0 })
+}
+
+func TestProgress_NotifyChangeTellsTheListenersOfTheAccount(t *testing.T) {
+	t.Parallel()
+	k := newPresenceKit()
+	before := k.changes.Load()
+
+	k.progress.NotifyChange()
+
+	if k.changes.Load() != before+1 {
+		t.Errorf("changes told = %d, want %d", k.changes.Load(), before+1)
+	}
+}

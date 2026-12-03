@@ -49,9 +49,9 @@ func NewPublishPresence(account Presence, sink RequirementSink, refresher Plugin
 // change only schedules the publication, because the account tells it under the lock of a store that IsPresent takes;
 // the publications run one at a time, so the last change is the value the sink keeps.
 func (u *PublishPresence) Follow(ctx context.Context) {
+	scheduled := context.WithoutCancel(ctx)
+	u.account.OnChange(func() { u.schedule(scheduled) })
 	u.publish(ctx)
-	ctx = context.WithoutCancel(ctx)
-	u.account.OnChange(func() { u.schedule(ctx) })
 }
 
 func (u *PublishPresence) schedule(ctx context.Context) {

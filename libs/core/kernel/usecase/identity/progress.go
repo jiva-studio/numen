@@ -22,6 +22,9 @@ func NewProgress() *Progress {
 // GetCreateGate returns the gate that serializes the check for an absent identity and the write of one over every use case of this progress.
 func (p *Progress) GetCreateGate() CreateGate { return p.gate }
 
+// NotifyChange tells the listeners that the identity may have changed without a use case, as when the key store is replaced.
+func (p *Progress) NotifyChange() { p.changes.notify() }
+
 // OnChange sets a function that is called when the record of the identity is written or deleted, or the restore or the
 // link in progress changes. It is called while a lock is held, so it returns at once and calls no identity use case.
 func (p *Progress) OnChange(listener func()) { p.changes.subscribe(listener) }
