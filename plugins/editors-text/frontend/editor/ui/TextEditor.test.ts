@@ -561,3 +561,21 @@ describe('a text file whose tab closes', () => {
     expect(disk.getText(PATH)).toBe('Milk\nBread\n')
   })
 })
+
+describe('a text file whose tab closes before its text is read', () => {
+  it('draws no editor for the text that is read after the tab is gone', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const answerRead = holdNextRead(disk)
+    const drawn = vi.spyOn(EditorView.prototype, 'requestMeasure')
+    const { buffers } = await open(disk)
+
+    wrapper!.unmount()
+    wrapper = null
+    answerRead()
+    await flushPromises()
+
+    expect(drawn).not.toHaveBeenCalled()
+    expect(buffers.getTracked()).toStrictEqual([])
+    drawn.mockRestore()
+  })
+})

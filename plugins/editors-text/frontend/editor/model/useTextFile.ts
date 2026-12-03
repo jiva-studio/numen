@@ -25,9 +25,9 @@ export function useTextFile(path: string, files: TextFiles) {
   const failure = ref<FileFailure | null>(null)
 
   let shown: TextDocument | null = null
-  let lineBreak: LineBreak = '\n'
+  let lineBreak: LineBreak
   let baseline: string | null = null
-  let saved = ''
+  let saved: string
   let onDisk: FileText | null = null
   let running: Promise<void> | null = null
   let isCheckWaiting = false
