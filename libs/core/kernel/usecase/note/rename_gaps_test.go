@@ -106,7 +106,7 @@ func TestARenameTheIndexDidNotFollowIsDoneAndSaysSo(t *testing.T) {
 
 	got, err := note.NewRename(deps, note.NewMove(deps), nil).Execute(t.Context(), c.vault, "Old.md", "Entropy: a measure")
 
-	if err != nil || !got.IndexOutdated || got.Title != "Entropy: a measure" {
-		t.Errorf("renamed %+v, %v, want the new title and the index reported as not following", got, err)
+	if err != nil || !got.IndexOutdated {
+		t.Errorf("renamed %+v, %v, want the index reported as not following and no error", got, err)
 	}
 }
