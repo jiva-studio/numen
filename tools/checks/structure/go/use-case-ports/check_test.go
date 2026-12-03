@@ -1,4 +1,3 @@
-// Package usecaseports is the check `go/use-case-ports`, run on the tree with the planted violations that prove it.
 package usecaseports
 
 import (
@@ -123,19 +122,6 @@ func Wire() window.Start {
 	if values != 5 {
 		t.Errorf("%d method values read, want 5", values)
 	}
-}
-
-func TestUseCasesAreCalledDirectly(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the kernel")
-	}
-	workspace := load.LoadWorkspace(t, "libs/core/kernel")
-	t.Run("NoUseCaseImplementsAnInterfaceOfAnotherPackage", func(t *testing.T) {
-		checkNoUseCaseIsBehindAnInterface(t, workspace)
-	})
-	t.Run("NoUseCaseIsPassedAsAFunction", func(t *testing.T) {
-		checkNoUseCaseIsPassedAsAFunction(t, workspace)
-	})
 }
 
 func TestMain(m *testing.M) {

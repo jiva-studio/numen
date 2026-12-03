@@ -1,4 +1,3 @@
-// Package apitypes is the check `go/api-types`, run on the tree with the planted violations that prove it.
 package apitypes
 
 import (
@@ -282,13 +281,6 @@ func TestAPITypesRule_RejectsDifferencesBetweenGoAndTypeScript(t *testing.T) {
 	if count.methods != 4 || count.calls != 4 {
 		t.Errorf("%d served methods and %d frontend calls read, want the 4 methods and the 4 calls of the fixture", count.methods, count.calls)
 	}
-}
-
-func TestPluginAPITypesMatch(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the plugin modules and every plugin frontend")
-	}
-	checkPluginAPITypes(t)
 }
 
 func TestMain(m *testing.M) {

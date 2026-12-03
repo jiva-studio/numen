@@ -1,3 +1,4 @@
+// Package deadexports is the check `go/dead-exports`.
 package deadexports
 
 import (
@@ -746,11 +747,22 @@ func findDeadExports(parts []usage, l layout) []finding {
 	return found
 }
 
-func checkDeadExports(t *testing.T) {
+// Start starts reading the TypeScript and Vue consumers and returns the check, which reads the Go side of the
+// workspace and then waits for them. An RPC of the protocol or an export of an SDK that nothing outside tests uses
+// is dead. A use in the Go SDK, the TypeScript SDK or the core client passes on to the consumers of the declaration
+// that holds it. The files generated from a contract of an SDK hold no item.
+func Start(t *testing.T) func(*testing.T, load.WorkspacePackages) {
 	t.Helper()
 	l := newRepositoryLayout(t)
 	ts := startTSUsage(t, l)
-	workspace := load.LoadWorkspace(t)
+	return func(t *testing.T, workspace load.WorkspacePackages) {
+		t.Helper()
+		checkDeadExports(t, l, ts, workspace)
+	}
+}
+
+func checkDeadExports(t *testing.T, l layout, ts *tsRun, workspace load.WorkspacePackages) {
+	t.Helper()
 	var modules [][]*packages.Package
 	for _, dir := range load.ListWorkspaceModules(t) {
 		modules = append(modules, workspace.ListModule(t, dir))

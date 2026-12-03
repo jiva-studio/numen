@@ -1,4 +1,3 @@
-// Package handlerclock is the check `go/handler-clock`, run on the tree with the planted violations that prove it.
 package handlerclock
 
 import (
@@ -9,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
-	"golang.org/x/tools/go/packages"
 )
 
 // The rule rejects a clock port call and a machine clock read in a handler and accepts a clock given to a use case.
@@ -141,18 +139,6 @@ func generated() time.Time { return time.Now() }
 	}
 }
 
-func TestHandlersReadNoClock(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	workspace := load.LoadWorkspace(t)
-	var all [][]*packages.Package
-	for _, dir := range load.ListWorkspaceModules(t) {
-		all = append(all, workspace.ListModule(t, dir))
-	}
-	checkHandlersReadNoClock(t, all)
-}
-
 func relativize(root, position string) string {
 	cut := strings.LastIndex(position, ":")
 	file, line := position[:cut], position[cut:]
@@ -170,4 +156,20 @@ func relativize(root, position string) string {
 
 func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
+}
+
+func writeFixture(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	files["go.mod"] = "module fixture\n\ngo 1.26\n"
+	for name, text := range files {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
 }

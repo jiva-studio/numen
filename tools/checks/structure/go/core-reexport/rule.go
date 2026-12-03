@@ -1,3 +1,4 @@
+// Package corereexport is the check `go/core-reexport`.
 package corereexport
 
 import (
@@ -148,7 +149,7 @@ func isRepoPath(path string) bool {
 	return strings.HasPrefix(path, load.NumenRoot)
 }
 
-func checkNoCoreTypeIsReexported(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
 	found, read := getReexports(pkgs, isRepoPath)

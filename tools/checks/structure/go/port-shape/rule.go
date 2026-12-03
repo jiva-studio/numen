@@ -1,3 +1,4 @@
+// Package portshape is the check `go/port-shape`.
 package portshape
 
 import (
@@ -6,6 +7,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"testing"
 
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 	"golang.org/x/tools/go/packages"
@@ -107,4 +109,23 @@ func internalTypes(file *ast.File) []string {
 		return true
 	})
 	return found
+}
+
+// A value is used as the port it was received as. Probing it for another interface creates a second port
+// that no constructor, composition root or fake references, so a type assertion or a type-switch case whose
+// target is an interface that no port declares, on a value of a port type, is refused, whether the target is
+// a named interface of the package that probes or an interface spelled in place.
+func Check(t *testing.T, workspace load.WorkspacePackages) {
+	t.Helper()
+	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
+	var found []load.Finding
+	for _, pkg := range pkgs {
+		found = append(found, getInterfaceProbes(pkg, load.CoreImportPath)...)
+	}
+	for _, one := range load.SortFindings(found) {
+		t.Errorf("%s: %s: a value is used as the port it was handed as", one.Position, one.Name)
+	}
+	if len(pkgs) == 0 {
+		t.Fatal("no package of the core read: the walk checks nothing")
+	}
 }

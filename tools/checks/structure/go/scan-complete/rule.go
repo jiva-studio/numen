@@ -1,3 +1,4 @@
+// Package scancomplete is the check `go/scan-complete`.
 package scancomplete
 
 import (
@@ -119,5 +120,32 @@ func checkUseCasesImportOnlyDomainAndPorts(t *testing.T, workspace load.Workspac
 	}
 	if read == 0 {
 		t.Fatal("no use case package read: the rule is checked against nothing")
+	}
+}
+
+// A pure helper package is a leaf: it imports no port, no use case and no technology package, and exports no type
+// whose methods change its state. A helper that does is an adapter or a use case under a helper's name.
+// A package of internal/testsupport may hold state and import ports, since its fakes implement them; it imports
+// no use case and reaches no technology. A package of internal/adapterlib is the technology code several adapters
+// share: it may hold state and reach technology, and imports no port, no use case and no adapter.
+func Check(t *testing.T, workspace load.WorkspacePackages) {
+	t.Helper()
+	t.Run("UseCasesImportOnlyDomainAndPorts", func(t *testing.T) {
+		checkUseCasesImportOnlyDomainAndPorts(t, workspace)
+	})
+	t.Run("HelperPackagesImportNothingAndKeepNoState", func(t *testing.T) {
+		checkHelperPackagesImportNothingAndKeepNoState(t, workspace)
+	})
+}
+
+func checkHelperPackagesImportNothingAndKeepNoState(t *testing.T, workspace load.WorkspacePackages) {
+	t.Helper()
+	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
+	found, read := getHelperFindings(pkgs, load.CoreImportPath)
+	for _, one := range found {
+		t.Error(one)
+	}
+	if read == 0 {
+		t.Fatal("no helper package read: the rule is checked against nothing")
 	}
 }

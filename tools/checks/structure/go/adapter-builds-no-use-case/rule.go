@@ -1,3 +1,4 @@
+// Package adapterbuildsnousecase is the check `go/adapter-builds-no-use-case`.
 package adapterbuildsnousecase
 
 import (
@@ -117,7 +118,7 @@ func getUseCaseConstructions(pkgs []*packages.Package, layout scope) ([]load.Fin
 	return load.SortFindings(found), read
 }
 
-func checkNoAdapterBuildsAUseCase(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	core := load.GetModulePackages(t, workspace, "libs/core/kernel")
 	found, read := getUseCaseConstructions(core, newCoreScope(load.CoreImportPath))

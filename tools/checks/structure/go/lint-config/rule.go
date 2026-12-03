@@ -1,3 +1,4 @@
+// Package lintconfig is the check `go/lint-config`.
 package lintconfig
 
 import (
@@ -92,7 +93,7 @@ func getDeadPatterns(patterns, names []string) ([]string, error) {
 	return dead, nil
 }
 
-func checkEveryExhaustructPatternMatchesAType(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	var names []string
 	for _, pkgs := range workspace {

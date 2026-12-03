@@ -1,9 +1,9 @@
+// Package clockport is the check `go/clock-port`.
 package clockport
 
 import (
 	"go/ast"
 	"go/types"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -174,7 +174,7 @@ func getMachineClockReads(pkgs []*packages.Package) []clockRead {
 	return reads
 }
 
-func checkMachineClockIsReadOnlyByAClockPortImplementation(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	var reads []clockRead
 	loaded := 0
@@ -202,16 +202,4 @@ func checkMachineClockIsReadOnlyByAClockPortImplementation(t *testing.T, workspa
 	if loaded < 100 || sanctioned < 2 {
 		t.Fatalf("%d packages loaded and %d clock implementations found: the rule is checked against nothing", loaded, sanctioned)
 	}
-}
-
-func writeFixture(t *testing.T, files map[string]string) string {
-	t.Helper()
-	dir := t.TempDir()
-	files["go.mod"] = "module fixture\n\ngo 1.26\n"
-	for name, text := range files {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return dir
 }

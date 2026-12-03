@@ -1,9 +1,9 @@
+// Package handlerclock is the check `go/handler-clock`.
 package handlerclock
 
 import (
 	"go/ast"
 	"go/types"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -120,18 +121,11 @@ func checkHandlersReadNoClock(t *testing.T, workspacePkgs [][]*packages.Package)
 	}
 }
 
-func writeFixture(t *testing.T, files map[string]string) string {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
-	dir := t.TempDir()
-	files["go.mod"] = "module fixture\n\ngo 1.26\n"
-	for name, text := range files {
-		path := filepath.Join(dir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
+	var all [][]*packages.Package
+	for _, dir := range load.ListWorkspaceModules(t) {
+		all = append(all, workspace.ListModule(t, dir))
 	}
-	return dir
+	checkHandlersReadNoClock(t, all)
 }

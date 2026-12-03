@@ -1,4 +1,3 @@
-// Package scancomplete is the check `go/scan-complete`, run on the tree with the planted violations that prove it.
 package scancomplete
 
 import (
@@ -90,36 +89,6 @@ func TestUseCaseImportRule_RejectsASharedPackageOutsideDomainPortAndHelpers(t *t
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the rule rejects %v, want %v", got, want)
-	}
-}
-
-// A pure helper package is a leaf: it imports no port, no use case and no technology package, and exports no type
-// whose methods change its state. A helper that does is an adapter or a use case under a helper's name.
-// A package of internal/testsupport may hold state and import ports, since its fakes implement them; it imports
-// no use case and reaches no technology. A package of internal/adapterlib is the technology code several adapters
-// share: it may hold state and reach technology, and imports no port, no use case and no adapter.
-func TestKernelImports(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	workspace := load.LoadWorkspace(t, "libs/core/kernel")
-	t.Run("UseCasesImportOnlyDomainAndPorts", func(t *testing.T) {
-		checkUseCasesImportOnlyDomainAndPorts(t, workspace)
-	})
-	t.Run("HelperPackagesImportNothingAndKeepNoState", func(t *testing.T) {
-		checkHelperPackagesImportNothingAndKeepNoState(t, workspace)
-	})
-}
-
-func checkHelperPackagesImportNothingAndKeepNoState(t *testing.T, workspace load.WorkspacePackages) {
-	t.Helper()
-	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
-	found, read := getHelperFindings(pkgs, load.CoreImportPath)
-	for _, one := range found {
-		t.Error(one)
-	}
-	if read == 0 {
-		t.Fatal("no helper package read: the rule is checked against nothing")
 	}
 }
 

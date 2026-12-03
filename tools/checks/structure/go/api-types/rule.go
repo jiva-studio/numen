@@ -1,3 +1,4 @@
+// Package apitypes is the check `go/api-types`.
 package apitypes
 
 import (
@@ -580,7 +581,7 @@ func runAPITypes(t *testing.T, pkgs []*packages.Package, l layout) ([]finding, c
 	return findings, count
 }
 
-func checkPluginAPITypes(t *testing.T) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	l := newRepositoryLayout(t)
 	root, err := filepath.Abs(load.RepoRootDir)
@@ -597,7 +598,6 @@ func checkPluginAPITypes(t *testing.T) {
 			modules = append(modules, rel)
 		}
 	}
-	workspace := load.LoadWorkspace(t, modules...)
 	var pkgs []*packages.Package
 	for _, rel := range modules {
 		pkgs = append(pkgs, load.GetModulePackages(t, workspace, rel)...)

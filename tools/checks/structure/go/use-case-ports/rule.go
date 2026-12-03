@@ -1,3 +1,4 @@
+// Package usecaseports is the check `go/use-case-ports`.
 package usecaseports
 
 import (
@@ -231,4 +232,14 @@ func checkNoUseCaseIsPassedAsAFunction(t *testing.T, workspace load.WorkspacePac
 	if values == 0 {
 		t.Fatal("no method value of a use case read: the rule is checked against nothing")
 	}
+}
+
+func Check(t *testing.T, workspace load.WorkspacePackages) {
+	t.Helper()
+	t.Run("NoUseCaseImplementsAnInterfaceOfAnotherPackage", func(t *testing.T) {
+		checkNoUseCaseIsBehindAnInterface(t, workspace)
+	})
+	t.Run("NoUseCaseIsPassedAsAFunction", func(t *testing.T) {
+		checkNoUseCaseIsPassedAsAFunction(t, workspace)
+	})
 }

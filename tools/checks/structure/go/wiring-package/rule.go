@@ -1,3 +1,4 @@
+// Package wiringpackage is the check `go/wiring-package`.
 package wiringpackage
 
 import (
@@ -48,7 +49,7 @@ func isCompositionRoot(path string) bool {
 	return load.IsWithin(path, load.CoreImportPath+"/container") || compositionRoot.MatchString(path)
 }
 
-func checkNoWiringPackageExistsOutsideTheContainer(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	var pkgs []*packages.Package
 	for _, rel := range []string{"libs/core/kernel", "apps/desktop", "apps/mobile"} {

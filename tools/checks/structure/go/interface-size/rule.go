@@ -1,3 +1,4 @@
+// Package interfacesize is the check `go/interface-size`.
 package interfacesize
 
 import (
@@ -109,7 +110,7 @@ func isInterfaceSizeScope(rel string) bool {
 	})
 }
 
-func checkInterfaceSizeCountsTheWholeMethodSet(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	root, err := filepath.Abs(load.RepoRootDir)
 	if err != nil {

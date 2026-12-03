@@ -64,6 +64,7 @@ function parseArgs(argv) {
 export function getOwnPaths(entry) {
   const own = [`${CHECKS_REL}/lib/**`];
   if (entry.runner === "go") own.push(`${CHECKS_REL}/structure/go/${entry.target}/**`, `${CHECKS_REL}/structure/go/load/**`, `${CHECKS_REL}/structure/go/go.mod`);
+  if (entry.workspace) own.push(`${CHECKS_REL}/structure/go/workspace/**`);
   if (entry.runner === "verifiers") own.push(`${CHECKS_REL}/${path.dirname(entry.module)}/**`);
   if (entry.runner === "command") {
     own.push(`${path.posix.join(CHECKS_REL, path.posix.dirname(entry.selftest))}/**`);
@@ -107,34 +108,88 @@ export function selectChecks(registry, options, changed) {
   });
 }
 
-function runGo(entries) {
+/** The `-run` pattern of the shared workspace test that selects the rules of these check folders. */
+export function getWorkspaceRunPattern(targets) {
+  return `^TestWorkspaceRules$/^(${targets.join("|")})$`;
+}
+
+/** The result of each rule of the shared workspace test, by check folder, read from `go test -json`. */
+export function readWorkspaceResults(text, targets, code) {
+  const events = [];
+  const plain = [];
+  for (const line of text.split("\n")) {
+    if (!line.startsWith("{")) {
+      plain.push(line);
+      continue;
+    }
+    try {
+      events.push(JSON.parse(line));
+    } catch {
+      plain.push(line);
+    }
+  }
+  const parent = "TestWorkspaceRules";
+  const parentOutput = events.filter((e) => e.Action === "output" && e.Test === parent).map((e) => e.Output).join("");
+  const results = new Map();
+  for (const target of targets) {
+    const name = `${parent}/${target}`;
+    const output = events.filter((e) => e.Action === "output" && (e.Test === name || e.Test?.startsWith(name + "/"))).map((e) => e.Output).join("");
+    const end = events.find((e) => e.Test === name && ["pass", "fail", "skip"].includes(e.Action));
+    if (end) {
+      const ok = end.Action !== "fail";
+      results.set(target, { ok, ms: Math.round((end.Elapsed ?? 0) * 1000), output: ok ? output : [parentOutput, output].filter(Boolean).join("") });
+    } else {
+      const whole = [plain.join("\n").trim(), events.map((e) => e.Output ?? "").join("")].filter(Boolean).join("\n");
+      results.set(target, { ok: code === 0, ms: null, output: code === 0 ? "" : whole });
+    }
+  }
+  return results;
+}
+
+function runGoCommand(args) {
   return new Promise((resolve) => {
-    const packages = entries.map((e) => `./${e.target}`);
-    const child = spawn("go", ["test", "-p", "3", "-count=1", ...packages], { cwd: GO_DIR, env: process.env });
+    const child = spawn("go", args, { cwd: GO_DIR, env: process.env });
     let text = "";
     child.stdout.on("data", (d) => (text += d));
     child.stderr.on("data", (d) => (text += d));
     const started = Date.now();
-    child.on("close", (code) => {
-      const results = new Map();
-      let buffer = [];
-      for (const line of text.split("\n")) {
-        const status = /^(ok|FAIL|\?)\s+\S+\/structure\/go\/(\S+)\s+(?:(\d+(?:\.\d+)?)s)?/.exec(line);
-        if (status) {
-          const ms = status[3] === undefined ? null : Math.round(Number(status[3]) * 1000);
-          results.set(status[2], { ok: status[1] !== "FAIL", ms, output: buffer.join("\n") });
-          buffer = [];
-        } else buffer.push(line);
-      }
-      resolve(
-        entries.map((e) => {
-          const one = results.get(e.target);
-          if (one) return { name: e.name, status: one.ok ? "pass" : "fail", ms: one.ms ?? Date.now() - started, output: one.output };
-          return { name: e.name, status: code === 0 ? "pass" : "fail", ms: Date.now() - started, output: code === 0 ? "" : text };
-        }),
-      );
-    });
-    child.on("error", (err) => resolve(entries.map((e) => ({ name: e.name, status: "fail", ms: 0, output: String(err) }))));
+    child.on("close", (code) => resolve({ code, text, ms: Date.now() - started }));
+    child.on("error", (err) => resolve({ code: 1, text: String(err), ms: Date.now() - started }));
+  });
+}
+
+function readPackageResults(text) {
+  const results = new Map();
+  let buffer = [];
+  for (const line of text.split("\n")) {
+    const status = /^(ok|FAIL|\?)\s+\S+\/structure\/go\/(\S+)\s+(?:(\d+(?:\.\d+)?)s)?/.exec(line);
+    if (status) {
+      const ms = status[3] === undefined ? null : Math.round(Number(status[3]) * 1000);
+      results.set(status[2], { ok: status[1] !== "FAIL", ms, output: buffer.join("\n") });
+      buffer = [];
+    } else buffer.push(line);
+  }
+  return results;
+}
+
+/**
+ * Runs the packages of the Go checks, and the rules of the checks that read the workspace as subtests of
+ * structure/go/workspace on one load of it, side by side.
+ */
+async function runGo(entries) {
+  const targets = entries.filter((e) => e.workspace).map((e) => e.target);
+  const [run, shared] = await Promise.all([
+    runGoCommand(["test", "-p", "3", "-count=1", ...entries.map((e) => `./${e.target}`)]),
+    targets.length > 0 ? runGoCommand(["test", "-count=1", "-json", "-run", getWorkspaceRunPattern(targets), "./workspace"]) : null,
+  ]);
+  const results = readPackageResults(run.text);
+  const rules = shared ? readWorkspaceResults(shared.text, targets, shared.code) : new Map();
+  return entries.map((e) => {
+    const own = results.get(e.target) ?? { ok: run.code === 0, ms: run.ms, output: run.code === 0 ? "" : run.text };
+    const rule = rules.get(e.target);
+    const ok = own.ok && (rule?.ok ?? true);
+    const ms = (own.ms ?? run.ms) + (rule ? (rule.ms ?? shared.ms) : 0);
+    return { name: e.name, status: ok ? "pass" : "fail", ms, output: [own.output, rule?.output].filter(Boolean).join("\n") };
   });
 }
 

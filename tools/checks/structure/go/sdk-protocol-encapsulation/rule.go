@@ -1,8 +1,8 @@
+// Package sdkprotocolencapsulation is the check `go/sdk-protocol-encapsulation`.
 package sdkprotocolencapsulation
 
 import (
 	"go/types"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -151,26 +151,7 @@ func getProtocolLeaks(pkgs []*packages.Package, protocolRoots []string, familyPr
 	return leaks, examined
 }
 
-func loadAPIPackages(t *testing.T, dir string, env []string) []*packages.Package {
-	t.Helper()
-	config := &packages.Config{
-		Dir:  dir,
-		Env:  append(os.Environ(), env...),
-		Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedImports | packages.NeedDeps | packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo,
-	}
-	loaded, err := packages.Load(config, "./...")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, pkg := range loaded {
-		for _, one := range pkg.Errors {
-			t.Errorf("%s does not load: %v", pkg.ID, one)
-		}
-	}
-	return loaded
-}
-
-func checkSDKNamesNoProtocolType(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	var pkgs []*packages.Package
 	modules := 0

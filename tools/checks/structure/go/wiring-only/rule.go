@@ -1,3 +1,4 @@
+// Package wiringonly is the check `go/wiring-only`.
 package wiringonly
 
 import (
@@ -87,7 +88,7 @@ func getWiringFindings(pkgs []*packages.Package, path string) (found []load.Find
 	return load.SortFindings(found), functions
 }
 
-func checkTheCompositionRootHoldsWiringOnly(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	found, functions := getWiringFindings(load.GetModulePackages(t, workspace, "libs/core/kernel"), load.CoreImportPath+"/container")
 	for _, one := range found {

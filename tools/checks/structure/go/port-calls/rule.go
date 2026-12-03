@@ -1,3 +1,4 @@
+// Package portcalls is the check `go/port-calls`.
 package portcalls
 
 import (
@@ -78,7 +79,7 @@ func getPortInterfaceCalls(pkgs []*packages.Package, root string) ([]load.Findin
 	return load.SortFindings(found), read
 }
 
-func checkPortDeclaresAndDoesNotOrchestrate(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
 	found, _ := getPortInterfaceCalls(pkgs, load.CoreImportPath)

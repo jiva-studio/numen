@@ -1,9 +1,11 @@
+// Package mutableusecase is the check `go/mutable-use-case`.
 package mutableusecase
 
 import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -190,4 +192,46 @@ func checkNoFunctionFieldIsAssignedAfterConstruction(t *testing.T, workspace loa
 	if fields == 0 {
 		t.Fatal("no exported function field of a use case or adapter read: the rule is checked against nothing")
 	}
+}
+
+func Check(t *testing.T, workspace load.WorkspacePackages) {
+	t.Helper()
+	t.Run("ConstructorsReportCounts", func(t *testing.T) {
+		reportConstructorCounts(t, workspace)
+	})
+	t.Run("NoUseCaseHasAMutatingWithMethod", func(t *testing.T) {
+		checkNoUseCaseHasAMutatingWithMethod(t, workspace)
+	})
+	t.Run("NoFunctionFieldIsAssignedAfterConstruction", func(t *testing.T) {
+		checkNoFunctionFieldIsAssignedAfterConstruction(t, workspace)
+	})
+}
+
+func reportConstructorCounts(t *testing.T, workspace load.WorkspacePackages) {
+	t.Helper()
+	kernelDir, err := filepath.Abs(filepath.Join(load.RepoRootDir, "libs/core/kernel"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	withError, withoutError := 0, 0
+	for _, pkg := range load.ListProductionPackages(workspace.ListModule(t, kernelDir)) {
+		if !isUseCaseOrAdapterPath(pkg.PkgPath) {
+			continue
+		}
+		for _, file := range pkg.Syntax {
+			for _, declaration := range file.Decls {
+				function, ok := declaration.(*ast.FuncDecl)
+				if !ok || function.Recv != nil || !strings.HasPrefix(function.Name.Name, "New") {
+					continue
+				}
+				results := function.Type.Results
+				if results != nil && len(results.List) > 1 && types.Identical(pkg.TypesInfo.TypeOf(results.List[len(results.List)-1].Type), types.Universe.Lookup("error").Type()) {
+					withError++
+				} else {
+					withoutError++
+				}
+			}
+		}
+	}
+	t.Logf("constructors of use cases and adapters that return an error: %d, that do not: %d", withError, withoutError)
 }

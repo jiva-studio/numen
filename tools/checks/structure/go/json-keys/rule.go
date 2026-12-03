@@ -1,3 +1,4 @@
+// Package jsonkeys is the check `go/json-keys`.
 package jsonkeys
 
 import (
@@ -288,7 +289,7 @@ func getJSONKeyViolations(pkgs []*packages.Package) ([]jsonKeyViolation, int) {
 	return violations, checked
 }
 
-func checkProjectJSONKeysAreCamelCase(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	var pkgs []*packages.Package
 	for _, dir := range load.ListWorkspaceModules(t) {

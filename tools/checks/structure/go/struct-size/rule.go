@@ -1,3 +1,4 @@
+// Package structsize is the check `go/struct-size`.
 package structsize
 
 import (
@@ -117,7 +118,7 @@ func getExportedMethodCount(pkgs []*packages.Package, pkgPath, name string) (int
 	return 0, false
 }
 
-func checkNoTypeExceedsItsLayersSize(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
 	found, read := getOversizedTypes(pkgs, func(path string) (structLimit, bool) {

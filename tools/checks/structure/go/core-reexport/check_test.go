@@ -1,4 +1,3 @@
-// Package corereexport is the check `go/core-reexport`, run on the tree with the planted violations that prove it.
 package corereexport
 
 import (
@@ -82,13 +81,6 @@ func Wrap(name string) any { return port.Open(name) }
 	if read != 8 {
 		t.Errorf("%d type names read, want 8", read)
 	}
-}
-
-func TestNoCoreTypeIsReexported(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkNoCoreTypeIsReexported(t, load.LoadWorkspace(t, "libs/core/kernel"))
 }
 
 func TestMain(m *testing.M) {

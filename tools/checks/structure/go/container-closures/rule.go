@@ -1,3 +1,4 @@
+// Package containerclosures is the check `go/container-closures`.
 package containerclosures
 
 import (
@@ -109,4 +110,14 @@ func checkTheContainerDeclaresNoGenericFunction(t *testing.T, workspace load.Wor
 	if functions == 0 {
 		t.Fatal("no function of the container read: the rule is checked against nothing")
 	}
+}
+
+func Check(t *testing.T, workspace load.WorkspacePackages) {
+	t.Helper()
+	t.Run("AssignsNoCapturedVariable", func(t *testing.T) {
+		checkTheContainerAssignsNoCapturedVariable(t, workspace)
+	})
+	t.Run("DeclaresNoGenericFunction", func(t *testing.T) {
+		checkTheContainerDeclaresNoGenericFunction(t, workspace)
+	})
 }

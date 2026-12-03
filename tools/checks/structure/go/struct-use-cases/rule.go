@@ -1,3 +1,4 @@
+// Package structusecases is the check `go/struct-use-cases`.
 package structusecases
 
 import (
@@ -75,7 +76,7 @@ func getCrowdedStructs(pkgs []*packages.Package, limit int) ([]load.Finding, str
 	return load.SortFindings(found), count
 }
 
-func checkNoStructHoldsMoreThanFiveUseCases(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	var total structUseCaseCount
 	for _, dir := range load.ListWorkspaceModules(t) {

@@ -1,4 +1,3 @@
-// Package sdkprotocolencapsulation is the check `go/sdk-protocol-encapsulation`, run on the tree with the planted violations that prove it.
 package sdkprotocolencapsulation
 
 import (
@@ -8,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
+	"golang.org/x/tools/go/packages"
 )
 
 // The rule reports a protocol type in every position of an exported identifier and accepts the
@@ -251,13 +251,25 @@ func keep(client transport.HTTPClient) {}
 	}
 }
 
-func TestTheSDKNamesNoProtocolType(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkSDKNamesNoProtocolType(t, load.LoadWorkspace(t))
-}
-
 func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
+}
+
+func loadAPIPackages(t *testing.T, dir string, env []string) []*packages.Package {
+	t.Helper()
+	config := &packages.Config{
+		Dir:  dir,
+		Env:  append(os.Environ(), env...),
+		Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedImports | packages.NeedDeps | packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo,
+	}
+	loaded, err := packages.Load(config, "./...")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pkg := range loaded {
+		for _, one := range pkg.Errors {
+			t.Errorf("%s does not load: %v", pkg.ID, one)
+		}
+	}
+	return loaded
 }

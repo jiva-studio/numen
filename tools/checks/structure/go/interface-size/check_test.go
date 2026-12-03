@@ -1,4 +1,3 @@
-// Package interfacesize is the check `go/interface-size`, run on the tree with the planted violations that prove it.
 package interfacesize
 
 import (
@@ -111,13 +110,6 @@ func TestInterfaceSizeRule_ReadsTheMaximumFromTheConfig(t *testing.T) {
 	if limit, isEnabled, err := readInterfaceMax(filepath.Join(load.RepoRootDir, structureConfigName)); err != nil || !isEnabled || limit < 1 {
 		t.Errorf("the repository configuration reads %d, %v, %v", limit, isEnabled, err)
 	}
-}
-
-func TestInterfaceSizeCountsTheWholeMethodSet(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkInterfaceSizeCountsTheWholeMethodSet(t, load.LoadWorkspace(t))
 }
 
 func TestMain(m *testing.M) {
