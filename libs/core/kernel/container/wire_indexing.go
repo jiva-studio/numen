@@ -56,11 +56,10 @@ func setNoteCut(c noteChunkPolicy, scan *indexing.Scan) {
 }
 
 func searchScan(c vaultIndexPlan, db *vaultIndex) indexing.Scan {
-	setCut := func(scan *indexing.Scan) { setNoteCut(c.ChunkPolicy, scan) }
-	return createScan(c.VaultReaders, db, setCut, newOrphanVersions(c.VaultReaders, c.Writers, db)).SetRebuild(c.ShouldRebuildIndex)
+	return createScan(c.VaultReaders, db, c.ChunkPolicy, newOrphanVersions(c.VaultReaders, c.Writers, db)).SetRebuild(c.ShouldRebuildIndex)
 }
 
-func createScan(walking vaultport.VaultReaders, db *vaultIndex, setCut func(*indexing.Scan), orphans indexing.OrphanVersions) indexing.Scan {
+func createScan(walking vaultport.VaultReaders, db *vaultIndex, chunks noteChunkPolicy, orphans indexing.OrphanVersions) indexing.Scan {
 	scan := indexing.NewScan(
 		walking,
 		db.Vaults(),
@@ -69,7 +68,7 @@ func createScan(walking vaultport.VaultReaders, db *vaultIndex, setCut func(*ind
 		db.Maintenance(),
 		db.Sources(),
 	)
-	setCut(&scan)
+	setNoteCut(chunks, &scan)
 	scan.Walks = &db.Walks
 	return indexing.NewScanWithVersions(scan, orphans)
 }

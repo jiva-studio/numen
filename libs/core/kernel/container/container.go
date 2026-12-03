@@ -9,7 +9,6 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
 
@@ -216,8 +215,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 }
 
 func setVaultSearch(v vaultParts, chunks noteChunkPolicy) vaultParts {
-	v.CutNotes = cutNotes(chunks)
-	v.SetNoteCut = func(scan *indexing.Scan) { setNoteCut(chunks, scan) }
+	v.ChunkPolicy = chunks
 	return v
 }
 
