@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { JsonValue } from '@numen/plugin-sdk'
-import {
-  bindPDFReaderPreferences,
-  readPDFReaderPreferences,
-  readerPreferences,
-} from './preferences'
+import { createPDFReaderPreferences, readPDFReaderPreferences } from './preferences'
 
 describe('the PDF reader settings', () => {
   it('reads the default zoom the settings name', () => {
@@ -20,7 +16,7 @@ describe('the PDF reader settings', () => {
 
   it('follows a change of the default zoom', () => {
     const handlers = new Map<string, (value: unknown) => void>()
-    bindPDFReaderPreferences({
+    const preferences = createPDFReaderPreferences({
       settings: {
         get: <T>() => '100%' as T,
         getEditor: () => undefined,
@@ -31,12 +27,12 @@ describe('the PDF reader settings', () => {
         },
       },
     })
-    expect(readerPreferences.defaultZoom).toBe('100%')
+    expect(preferences.defaultZoom).toBe('100%')
 
     handlers.get('defaultZoom')?.('width')
-    expect(readerPreferences.defaultZoom).toBe('width')
+    expect(preferences.defaultZoom).toBe('width')
 
     handlers.get('defaultZoom')?.(null)
-    expect(readerPreferences.defaultZoom).toBe('page')
+    expect(preferences.defaultZoom).toBe('page')
   })
 })
