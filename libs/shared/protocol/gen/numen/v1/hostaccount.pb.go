@@ -1372,6 +1372,165 @@ func (*AdoptChainResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostaccount_proto_rawDescGZIP(), []int{27}
 }
 
+// LogPosition is an entry of a log a plugin keeps outside the chain: the id of the log (1 to 32 bytes), the version of the entry
+// (1 or more) and its hash (32 bytes).
+type LogPosition struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Log           []byte                 `protobuf:"bytes,1,opt,name=log,proto3" json:"log,omitempty"`
+	Version       uint64                 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	Hash          []byte                 `protobuf:"bytes,3,opt,name=hash,proto3" json:"hash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogPosition) Reset() {
+	*x = LogPosition{}
+	mi := &file_numen_v1_hostaccount_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogPosition) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogPosition) ProtoMessage() {}
+
+func (x *LogPosition) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_hostaccount_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogPosition.ProtoReflect.Descriptor instead.
+func (*LogPosition) Descriptor() ([]byte, []int) {
+	return file_numen_v1_hostaccount_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *LogPosition) GetLog() []byte {
+	if x != nil {
+		return x.Log
+	}
+	return nil
+}
+
+func (x *LogPosition) GetVersion() uint64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *LogPosition) GetHash() []byte {
+	if x != nil {
+		return x.Hash
+	}
+	return nil
+}
+
+type PutRevokeBoundariesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeviceSignKey []byte                 `protobuf:"bytes,1,opt,name=device_sign_key,json=deviceSignKey,proto3" json:"device_sign_key,omitempty"`
+	// boundaries is the head of each log that holds an entry of the device; their order does not matter.
+	Boundaries    []*LogPosition `protobuf:"bytes,2,rep,name=boundaries,proto3" json:"boundaries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutRevokeBoundariesRequest) Reset() {
+	*x = PutRevokeBoundariesRequest{}
+	mi := &file_numen_v1_hostaccount_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutRevokeBoundariesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutRevokeBoundariesRequest) ProtoMessage() {}
+
+func (x *PutRevokeBoundariesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_hostaccount_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutRevokeBoundariesRequest.ProtoReflect.Descriptor instead.
+func (*PutRevokeBoundariesRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_hostaccount_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *PutRevokeBoundariesRequest) GetDeviceSignKey() []byte {
+	if x != nil {
+		return x.DeviceSignKey
+	}
+	return nil
+}
+
+func (x *PutRevokeBoundariesRequest) GetBoundaries() []*LogPosition {
+	if x != nil {
+		return x.Boundaries
+	}
+	return nil
+}
+
+type PutRevokeBoundariesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Chain         []byte                 `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutRevokeBoundariesResponse) Reset() {
+	*x = PutRevokeBoundariesResponse{}
+	mi := &file_numen_v1_hostaccount_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutRevokeBoundariesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutRevokeBoundariesResponse) ProtoMessage() {}
+
+func (x *PutRevokeBoundariesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_hostaccount_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutRevokeBoundariesResponse.ProtoReflect.Descriptor instead.
+func (*PutRevokeBoundariesResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_hostaccount_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *PutRevokeBoundariesResponse) GetChain() []byte {
+	if x != nil {
+		return x.Chain
+	}
+	return nil
+}
+
 var File_numen_v1_hostaccount_proto protoreflect.FileDescriptor
 
 const file_numen_v1_hostaccount_proto_rawDesc = "" +
@@ -1449,7 +1608,18 @@ const file_numen_v1_hostaccount_proto_rawDesc = "" +
 	"\x19PutChainPublishedResponse\")\n" +
 	"\x11AdoptChainRequest\x12\x14\n" +
 	"\x05chain\x18\x01 \x01(\fR\x05chain\"\x14\n" +
-	"\x12AdoptChainResponse2\x99\t\n" +
+	"\x12AdoptChainResponse\"M\n" +
+	"\vLogPosition\x12\x10\n" +
+	"\x03log\x18\x01 \x01(\fR\x03log\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\x04R\aversion\x12\x12\n" +
+	"\x04hash\x18\x03 \x01(\fR\x04hash\"{\n" +
+	"\x1aPutRevokeBoundariesRequest\x12&\n" +
+	"\x0fdevice_sign_key\x18\x01 \x01(\fR\rdeviceSignKey\x125\n" +
+	"\n" +
+	"boundaries\x18\x02 \x03(\v2\x15.numen.v1.LogPositionR\n" +
+	"boundaries\"3\n" +
+	"\x1bPutRevokeBoundariesResponse\x12\x14\n" +
+	"\x05chain\x18\x01 \x01(\fR\x05chain2\xfd\t\n" +
 	"\x12HostAccountService\x12M\n" +
 	"\fSignAsDevice\x12\x1d.numen.v1.SignAsDeviceRequest\x1a\x1e.numen.v1.SignAsDeviceResponse\x12\\\n" +
 	"\x11GetPublicIdentity\x12\".numen.v1.GetPublicIdentityRequest\x1a#.numen.v1.GetPublicIdentityResponse\x12A\n" +
@@ -1465,7 +1635,8 @@ const file_numen_v1_hostaccount_proto_rawDesc = "" +
 	"\x0fGetChainPublish\x12 .numen.v1.GetChainPublishRequest\x1a!.numen.v1.GetChainPublishResponse\x12\\\n" +
 	"\x11PutChainPublished\x12\".numen.v1.PutChainPublishedRequest\x1a#.numen.v1.PutChainPublishedResponse\x12G\n" +
 	"\n" +
-	"AdoptChain\x12\x1b.numen.v1.AdoptChainRequest\x1a\x1c.numen.v1.AdoptChainResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"AdoptChain\x12\x1b.numen.v1.AdoptChainRequest\x1a\x1c.numen.v1.AdoptChainResponse\x12b\n" +
+	"\x13PutRevokeBoundaries\x12$.numen.v1.PutRevokeBoundariesRequest\x1a%.numen.v1.PutRevokeBoundariesResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_hostaccount_proto_rawDescOnce sync.Once
@@ -1479,71 +1650,77 @@ func file_numen_v1_hostaccount_proto_rawDescGZIP() []byte {
 	return file_numen_v1_hostaccount_proto_rawDescData
 }
 
-var file_numen_v1_hostaccount_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_numen_v1_hostaccount_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_numen_v1_hostaccount_proto_goTypes = []any{
-	(*SignAsDeviceRequest)(nil),       // 0: numen.v1.SignAsDeviceRequest
-	(*SignAsDeviceResponse)(nil),      // 1: numen.v1.SignAsDeviceResponse
-	(*GetPublicIdentityRequest)(nil),  // 2: numen.v1.GetPublicIdentityRequest
-	(*GetPublicIdentityResponse)(nil), // 3: numen.v1.GetPublicIdentityResponse
-	(*SealDataRequest)(nil),           // 4: numen.v1.SealDataRequest
-	(*SealDataResponse)(nil),          // 5: numen.v1.SealDataResponse
-	(*OpenDataRequest)(nil),           // 6: numen.v1.OpenDataRequest
-	(*OpenDataResponse)(nil),          // 7: numen.v1.OpenDataResponse
-	(*OpenSealedBoxRequest)(nil),      // 8: numen.v1.OpenSealedBoxRequest
-	(*OpenSealedBoxResponse)(nil),     // 9: numen.v1.OpenSealedBoxResponse
-	(*GetPendingRestoreRequest)(nil),  // 10: numen.v1.GetPendingRestoreRequest
-	(*GetPendingRestoreResponse)(nil), // 11: numen.v1.GetPendingRestoreResponse
-	(*SignAsRecoveryRequest)(nil),     // 12: numen.v1.SignAsRecoveryRequest
-	(*SignAsRecoveryResponse)(nil),    // 13: numen.v1.SignAsRecoveryResponse
-	(*CompleteRestoreRequest)(nil),    // 14: numen.v1.CompleteRestoreRequest
-	(*CompleteRestoreResponse)(nil),   // 15: numen.v1.CompleteRestoreResponse
-	(*GetLinkWorkRequest)(nil),        // 16: numen.v1.GetLinkWorkRequest
-	(*GetLinkWorkResponse)(nil),       // 17: numen.v1.GetLinkWorkResponse
-	(*SetLinkChannelRequest)(nil),     // 18: numen.v1.SetLinkChannelRequest
-	(*SetLinkChannelResponse)(nil),    // 19: numen.v1.SetLinkChannelResponse
-	(*PutLinkInboundRequest)(nil),     // 20: numen.v1.PutLinkInboundRequest
-	(*PutLinkInboundResponse)(nil),    // 21: numen.v1.PutLinkInboundResponse
-	(*GetChainPublishRequest)(nil),    // 22: numen.v1.GetChainPublishRequest
-	(*GetChainPublishResponse)(nil),   // 23: numen.v1.GetChainPublishResponse
-	(*PutChainPublishedRequest)(nil),  // 24: numen.v1.PutChainPublishedRequest
-	(*PutChainPublishedResponse)(nil), // 25: numen.v1.PutChainPublishedResponse
-	(*AdoptChainRequest)(nil),         // 26: numen.v1.AdoptChainRequest
-	(*AdoptChainResponse)(nil),        // 27: numen.v1.AdoptChainResponse
+	(*SignAsDeviceRequest)(nil),         // 0: numen.v1.SignAsDeviceRequest
+	(*SignAsDeviceResponse)(nil),        // 1: numen.v1.SignAsDeviceResponse
+	(*GetPublicIdentityRequest)(nil),    // 2: numen.v1.GetPublicIdentityRequest
+	(*GetPublicIdentityResponse)(nil),   // 3: numen.v1.GetPublicIdentityResponse
+	(*SealDataRequest)(nil),             // 4: numen.v1.SealDataRequest
+	(*SealDataResponse)(nil),            // 5: numen.v1.SealDataResponse
+	(*OpenDataRequest)(nil),             // 6: numen.v1.OpenDataRequest
+	(*OpenDataResponse)(nil),            // 7: numen.v1.OpenDataResponse
+	(*OpenSealedBoxRequest)(nil),        // 8: numen.v1.OpenSealedBoxRequest
+	(*OpenSealedBoxResponse)(nil),       // 9: numen.v1.OpenSealedBoxResponse
+	(*GetPendingRestoreRequest)(nil),    // 10: numen.v1.GetPendingRestoreRequest
+	(*GetPendingRestoreResponse)(nil),   // 11: numen.v1.GetPendingRestoreResponse
+	(*SignAsRecoveryRequest)(nil),       // 12: numen.v1.SignAsRecoveryRequest
+	(*SignAsRecoveryResponse)(nil),      // 13: numen.v1.SignAsRecoveryResponse
+	(*CompleteRestoreRequest)(nil),      // 14: numen.v1.CompleteRestoreRequest
+	(*CompleteRestoreResponse)(nil),     // 15: numen.v1.CompleteRestoreResponse
+	(*GetLinkWorkRequest)(nil),          // 16: numen.v1.GetLinkWorkRequest
+	(*GetLinkWorkResponse)(nil),         // 17: numen.v1.GetLinkWorkResponse
+	(*SetLinkChannelRequest)(nil),       // 18: numen.v1.SetLinkChannelRequest
+	(*SetLinkChannelResponse)(nil),      // 19: numen.v1.SetLinkChannelResponse
+	(*PutLinkInboundRequest)(nil),       // 20: numen.v1.PutLinkInboundRequest
+	(*PutLinkInboundResponse)(nil),      // 21: numen.v1.PutLinkInboundResponse
+	(*GetChainPublishRequest)(nil),      // 22: numen.v1.GetChainPublishRequest
+	(*GetChainPublishResponse)(nil),     // 23: numen.v1.GetChainPublishResponse
+	(*PutChainPublishedRequest)(nil),    // 24: numen.v1.PutChainPublishedRequest
+	(*PutChainPublishedResponse)(nil),   // 25: numen.v1.PutChainPublishedResponse
+	(*AdoptChainRequest)(nil),           // 26: numen.v1.AdoptChainRequest
+	(*AdoptChainResponse)(nil),          // 27: numen.v1.AdoptChainResponse
+	(*LogPosition)(nil),                 // 28: numen.v1.LogPosition
+	(*PutRevokeBoundariesRequest)(nil),  // 29: numen.v1.PutRevokeBoundariesRequest
+	(*PutRevokeBoundariesResponse)(nil), // 30: numen.v1.PutRevokeBoundariesResponse
 }
 var file_numen_v1_hostaccount_proto_depIdxs = []int32{
-	0,  // 0: numen.v1.HostAccountService.SignAsDevice:input_type -> numen.v1.SignAsDeviceRequest
-	2,  // 1: numen.v1.HostAccountService.GetPublicIdentity:input_type -> numen.v1.GetPublicIdentityRequest
-	4,  // 2: numen.v1.HostAccountService.SealData:input_type -> numen.v1.SealDataRequest
-	6,  // 3: numen.v1.HostAccountService.OpenData:input_type -> numen.v1.OpenDataRequest
-	8,  // 4: numen.v1.HostAccountService.OpenSealedBox:input_type -> numen.v1.OpenSealedBoxRequest
-	10, // 5: numen.v1.HostAccountService.GetPendingRestore:input_type -> numen.v1.GetPendingRestoreRequest
-	12, // 6: numen.v1.HostAccountService.SignAsRecovery:input_type -> numen.v1.SignAsRecoveryRequest
-	14, // 7: numen.v1.HostAccountService.CompleteRestore:input_type -> numen.v1.CompleteRestoreRequest
-	16, // 8: numen.v1.HostAccountService.GetLinkWork:input_type -> numen.v1.GetLinkWorkRequest
-	18, // 9: numen.v1.HostAccountService.SetLinkChannel:input_type -> numen.v1.SetLinkChannelRequest
-	20, // 10: numen.v1.HostAccountService.PutLinkInbound:input_type -> numen.v1.PutLinkInboundRequest
-	22, // 11: numen.v1.HostAccountService.GetChainPublish:input_type -> numen.v1.GetChainPublishRequest
-	24, // 12: numen.v1.HostAccountService.PutChainPublished:input_type -> numen.v1.PutChainPublishedRequest
-	26, // 13: numen.v1.HostAccountService.AdoptChain:input_type -> numen.v1.AdoptChainRequest
-	1,  // 14: numen.v1.HostAccountService.SignAsDevice:output_type -> numen.v1.SignAsDeviceResponse
-	3,  // 15: numen.v1.HostAccountService.GetPublicIdentity:output_type -> numen.v1.GetPublicIdentityResponse
-	5,  // 16: numen.v1.HostAccountService.SealData:output_type -> numen.v1.SealDataResponse
-	7,  // 17: numen.v1.HostAccountService.OpenData:output_type -> numen.v1.OpenDataResponse
-	9,  // 18: numen.v1.HostAccountService.OpenSealedBox:output_type -> numen.v1.OpenSealedBoxResponse
-	11, // 19: numen.v1.HostAccountService.GetPendingRestore:output_type -> numen.v1.GetPendingRestoreResponse
-	13, // 20: numen.v1.HostAccountService.SignAsRecovery:output_type -> numen.v1.SignAsRecoveryResponse
-	15, // 21: numen.v1.HostAccountService.CompleteRestore:output_type -> numen.v1.CompleteRestoreResponse
-	17, // 22: numen.v1.HostAccountService.GetLinkWork:output_type -> numen.v1.GetLinkWorkResponse
-	19, // 23: numen.v1.HostAccountService.SetLinkChannel:output_type -> numen.v1.SetLinkChannelResponse
-	21, // 24: numen.v1.HostAccountService.PutLinkInbound:output_type -> numen.v1.PutLinkInboundResponse
-	23, // 25: numen.v1.HostAccountService.GetChainPublish:output_type -> numen.v1.GetChainPublishResponse
-	25, // 26: numen.v1.HostAccountService.PutChainPublished:output_type -> numen.v1.PutChainPublishedResponse
-	27, // 27: numen.v1.HostAccountService.AdoptChain:output_type -> numen.v1.AdoptChainResponse
-	14, // [14:28] is the sub-list for method output_type
-	0,  // [0:14] is the sub-list for method input_type
-	0,  // [0:0] is the sub-list for extension type_name
-	0,  // [0:0] is the sub-list for extension extendee
-	0,  // [0:0] is the sub-list for field type_name
+	28, // 0: numen.v1.PutRevokeBoundariesRequest.boundaries:type_name -> numen.v1.LogPosition
+	0,  // 1: numen.v1.HostAccountService.SignAsDevice:input_type -> numen.v1.SignAsDeviceRequest
+	2,  // 2: numen.v1.HostAccountService.GetPublicIdentity:input_type -> numen.v1.GetPublicIdentityRequest
+	4,  // 3: numen.v1.HostAccountService.SealData:input_type -> numen.v1.SealDataRequest
+	6,  // 4: numen.v1.HostAccountService.OpenData:input_type -> numen.v1.OpenDataRequest
+	8,  // 5: numen.v1.HostAccountService.OpenSealedBox:input_type -> numen.v1.OpenSealedBoxRequest
+	10, // 6: numen.v1.HostAccountService.GetPendingRestore:input_type -> numen.v1.GetPendingRestoreRequest
+	12, // 7: numen.v1.HostAccountService.SignAsRecovery:input_type -> numen.v1.SignAsRecoveryRequest
+	14, // 8: numen.v1.HostAccountService.CompleteRestore:input_type -> numen.v1.CompleteRestoreRequest
+	16, // 9: numen.v1.HostAccountService.GetLinkWork:input_type -> numen.v1.GetLinkWorkRequest
+	18, // 10: numen.v1.HostAccountService.SetLinkChannel:input_type -> numen.v1.SetLinkChannelRequest
+	20, // 11: numen.v1.HostAccountService.PutLinkInbound:input_type -> numen.v1.PutLinkInboundRequest
+	22, // 12: numen.v1.HostAccountService.GetChainPublish:input_type -> numen.v1.GetChainPublishRequest
+	24, // 13: numen.v1.HostAccountService.PutChainPublished:input_type -> numen.v1.PutChainPublishedRequest
+	26, // 14: numen.v1.HostAccountService.AdoptChain:input_type -> numen.v1.AdoptChainRequest
+	29, // 15: numen.v1.HostAccountService.PutRevokeBoundaries:input_type -> numen.v1.PutRevokeBoundariesRequest
+	1,  // 16: numen.v1.HostAccountService.SignAsDevice:output_type -> numen.v1.SignAsDeviceResponse
+	3,  // 17: numen.v1.HostAccountService.GetPublicIdentity:output_type -> numen.v1.GetPublicIdentityResponse
+	5,  // 18: numen.v1.HostAccountService.SealData:output_type -> numen.v1.SealDataResponse
+	7,  // 19: numen.v1.HostAccountService.OpenData:output_type -> numen.v1.OpenDataResponse
+	9,  // 20: numen.v1.HostAccountService.OpenSealedBox:output_type -> numen.v1.OpenSealedBoxResponse
+	11, // 21: numen.v1.HostAccountService.GetPendingRestore:output_type -> numen.v1.GetPendingRestoreResponse
+	13, // 22: numen.v1.HostAccountService.SignAsRecovery:output_type -> numen.v1.SignAsRecoveryResponse
+	15, // 23: numen.v1.HostAccountService.CompleteRestore:output_type -> numen.v1.CompleteRestoreResponse
+	17, // 24: numen.v1.HostAccountService.GetLinkWork:output_type -> numen.v1.GetLinkWorkResponse
+	19, // 25: numen.v1.HostAccountService.SetLinkChannel:output_type -> numen.v1.SetLinkChannelResponse
+	21, // 26: numen.v1.HostAccountService.PutLinkInbound:output_type -> numen.v1.PutLinkInboundResponse
+	23, // 27: numen.v1.HostAccountService.GetChainPublish:output_type -> numen.v1.GetChainPublishResponse
+	25, // 28: numen.v1.HostAccountService.PutChainPublished:output_type -> numen.v1.PutChainPublishedResponse
+	27, // 29: numen.v1.HostAccountService.AdoptChain:output_type -> numen.v1.AdoptChainResponse
+	30, // 30: numen.v1.HostAccountService.PutRevokeBoundaries:output_type -> numen.v1.PutRevokeBoundariesResponse
+	16, // [16:31] is the sub-list for method output_type
+	1,  // [1:16] is the sub-list for method input_type
+	1,  // [1:1] is the sub-list for extension type_name
+	1,  // [1:1] is the sub-list for extension extendee
+	0,  // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_hostaccount_proto_init() }
@@ -1557,7 +1734,7 @@ func file_numen_v1_hostaccount_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_hostaccount_proto_rawDesc), len(file_numen_v1_hostaccount_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   28,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
