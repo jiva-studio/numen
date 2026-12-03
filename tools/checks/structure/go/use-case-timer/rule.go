@@ -69,7 +69,9 @@ func getTimerUses(pkgs []*packages.Package) (uses []timerUse, scanned int) {
 			})
 		}
 	}
-	slices.SortFunc(uses, func(a, b timerUse) int { return strings.Compare(a.position, b.position) })
+	slices.SortFunc(uses, func(a, b timerUse) int {
+		return strings.Compare(a.position+" "+a.name, b.position+" "+b.name)
+	})
 	return uses, scanned
 }
 

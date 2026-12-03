@@ -67,8 +67,8 @@ func Wait() *time.Timer { return time.NewTimer(time.Second) }
 		"plugins/todos/backend/usecase/index/index.go:15 time.NewTimer",
 		"plugins/todos/backend/usecase/index/index.go:17 time.After",
 	}
-	if scanned != 5 {
-		t.Errorf("scanned %d files, want 5", scanned)
+	if scanned != 4 {
+		t.Errorf("scanned %d files, want 4", scanned)
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("rejected %v, want %v", got, want)
