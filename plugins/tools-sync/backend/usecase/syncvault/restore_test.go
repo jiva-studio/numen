@@ -651,8 +651,12 @@ func TestSyncVault_FinishesTheRecoveryOfAComputerThatWasAwayWhenTheServerPrunedT
 		t.Fatalf("live files on the server = %d, want the note under a new file id, as the server holds the version of the pruned one", len(live))
 	}
 	wantServerNote(t, p, "Shopping list.md", "milk")
-	if row, isThere := p.b.GetFileRow(t, target, "Shopping list.md"); !isThere || !bytes.Equal(row.FileID, live[0].GetRevision().GetFileId()) {
-		t.Errorf("record of the second computer = %+v (there: %v), want the one of the new file id", row, isThere)
+	records, err := p.b.State.ReadRecords(t.Context(), target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 1 || !bytes.Equal(records[0].FileID, live[0].GetRevision().GetFileId()) {
+		t.Errorf("records of the second computer = %d, want the one of the new file id only", len(records))
 	}
 	sync(t, p.a, source)
 	wantNote(t, p.a, source, "Shopping list.md", "milk")
