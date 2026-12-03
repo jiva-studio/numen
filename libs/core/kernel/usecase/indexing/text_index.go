@@ -24,7 +24,7 @@ const sourcesPerQuery = 100
 type Index struct {
 	readers  vaultport.VaultReaders
 	sources  sourceport.SourceRepository
-	versions GoneVersions
+	versions OrphanVersions
 	queries  sourceQueries
 	texts    textport.Readers
 
@@ -43,7 +43,7 @@ type Index struct {
 type IndexDeps struct {
 	Readers  vaultport.VaultReaders
 	Sources  sourceport.SourceRepository
-	Versions GoneVersions
+	Versions OrphanVersions
 	Records  SourceRecords
 	Backlog  SourceBacklog
 	Lookup   RemovalLookup
@@ -59,7 +59,7 @@ type IndexDeps struct {
 func NewIndex(d IndexDeps) Index {
 	versions := d.Versions
 	if versions == nil {
-		versions = noGoneVersions{}
+		versions = noOrphanVersions{}
 	}
 	return Index{
 		readers: d.Readers, sources: d.Sources, versions: versions, texts: d.Texts,

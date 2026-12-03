@@ -14,7 +14,7 @@ import (
 )
 
 // The text versions recorded for a path the index and the vault no longer hold are removed when the
-// vault opens, with the file the plugin that made each one keeps for it.
+// vault opens, with the file the plugin that textVersion each one keeps for it.
 func TestOpeningAVaultRemovesTheTextVersionsOfPathsItNoLongerHolds(t *testing.T) {
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
 	wiring := cfg.buildVaultWiring()
@@ -29,20 +29,20 @@ func TestOpeningAVaultRemovesTheTextVersionsOfPathsItNoLongerHolds(t *testing.T)
 		t.Fatal(err)
 	}
 	put := func(path, key string) domain.TextVersion {
-		made := domain.TextVersion{
+		textVersion := domain.TextVersion{
 			Path: path, PluginID: "md.example.importer", Key: key, Kind: "transcript", File: key + ".jsonl",
 			InputHash: "input", TextHash: "text", CreateTime: time.Date(2026, 4, 2, 10, 0, 0, 0, time.UTC),
 		}
-		if _, err := files.WriteTextFile(t.Context(), made.PluginID, made.File, []domain.TextSegment{{Text: "Warm air rises."}}); err != nil {
+		if _, err := files.WriteTextFile(t.Context(), textVersion.PluginID, textVersion.File, []domain.TextSegment{{Text: "Warm air rises."}}); err != nil {
 			t.Fatal(err)
 		}
-		if err := db.TextVersions().SaveVersion(t.Context(), v.ID, made); err != nil {
+		if err := db.TextVersions().SaveVersion(t.Context(), v.ID, textVersion); err != nil {
 			t.Fatal(err)
 		}
-		return made
+		return textVersion
 	}
 	orphan := put("Links/Talk.md", "talk")
-	kept := put("Links/Lecture.md", "lecture")
+	lecture := put("Links/Lecture.md", "lecture")
 
 	open := createVaultOpener(wiring, db).Begin(t.Context(), v, nil, func(err error) { t.Errorf("the opening reported %v", err) })
 	if _, err := open.Read(t.Context(), nil); err != nil {
@@ -50,19 +50,19 @@ func TestOpeningAVaultRemovesTheTextVersionsOfPathsItNoLongerHolds(t *testing.T)
 	}
 
 	for _, one := range []struct {
-		made   domain.TextVersion
-		isKept bool
-	}{{orphan, false}, {kept, true}} {
-		found, err := db.TextVersions().GetVersions(t.Context(), v.ID, one.made.Path)
+		textVersion domain.TextVersion
+		isPresent   bool
+	}{{orphan, false}, {lecture, true}} {
+		found, err := db.TextVersions().GetVersions(t.Context(), v.ID, one.textVersion.Path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := len(found) == 1; got != one.isKept {
-			t.Errorf("%s has the text versions %+v, kept %v", one.made.Path, found, one.isKept)
+		if got := len(found) == 1; got != one.isPresent {
+			t.Errorf("%s has the text versions %+v, present %v", one.textVersion.Path, found, one.isPresent)
 		}
-		_, err = files.ReadTextFile(t.Context(), one.made.PluginID, one.made.File)
-		if hasFile := !errors.Is(err, textdomain.ErrNoText); hasFile != one.isKept {
-			t.Errorf("the file %s of %s is kept %v, want %v (%v)", one.made.File, one.made.Path, hasFile, one.isKept, err)
+		_, err = files.ReadTextFile(t.Context(), one.textVersion.PluginID, one.textVersion.File)
+		if hasFile := !errors.Is(err, textdomain.ErrNoText); hasFile != one.isPresent {
+			t.Errorf("the file %s of %s is present %v, want %v (%v)", one.textVersion.File, one.textVersion.Path, hasFile, one.isPresent, err)
 		}
 	}
 }

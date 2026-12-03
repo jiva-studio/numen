@@ -21,7 +21,8 @@ func NewTrashVersions(stores VersionStores, files TextFileStores) TrashVersions 
 
 // DeleteUnder deletes the records and the files of the versions of everything
 // under a folder, except those of the paths in kept and of what lies under them.
-// A version that cannot be deleted does not stop the others; the failures are joined.
+// The folder "" is the whole vault. A version that cannot be deleted does not
+// stop the others; the failures are joined.
 func (u TrashVersions) DeleteUnder(ctx context.Context, v domain.Vault, folder string, kept []string) error {
 	reader, err := u.stores.OpenVersionReader(v)
 	if err != nil {
@@ -39,9 +40,13 @@ func (u TrashVersions) DeleteUnder(ctx context.Context, v domain.Vault, folder s
 	if err != nil {
 		return err
 	}
+	retained := make(map[string]bool, len(kept))
+	for _, path := range kept {
+		retained[path] = true
+	}
 	var failed []error
 	for _, one := range versions {
-		if isKept(one.Path, kept) {
+		if isRetained(one.Path, retained) {
 			continue
 		}
 		if err := writer.RemoveVersion(ctx, one.Path, one.GetID()); err != nil {
@@ -55,11 +60,15 @@ func (u TrashVersions) DeleteUnder(ctx context.Context, v domain.Vault, folder s
 	return errors.Join(failed...)
 }
 
-func isKept(path string, kept []string) bool {
-	for _, k := range kept {
-		if path == k || strings.HasPrefix(path, k+"/") {
+func isRetained(path string, retained map[string]bool) bool {
+	for {
+		if retained[path] {
 			return true
 		}
+		end := strings.LastIndexByte(path, '/')
+		if end < 0 {
+			return false
+		}
+		path = path[:end]
 	}
-	return false
 }

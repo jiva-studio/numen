@@ -66,8 +66,8 @@ func searchScan(c vaultIndexPlan, db *vaultIndex) indexing.Scan {
 	)
 	setNoteCut(c.ChunkPolicy, &scan)
 	scan.Walks = &db.Walks
-	gone := newGoneVersions(db, vaultconfig.Options{ServiceDir: c.ServiceDir})
-	return indexing.NewScanWithVersions(scan, gone).SetRebuild(c.ShouldRebuildIndex)
+	orphans := newOrphanVersions(db, vaultconfig.Options{ServiceDir: c.ServiceDir})
+	return indexing.NewScanWithVersions(scan, orphans).SetRebuild(c.ShouldRebuildIndex)
 }
 
 func readWholeVault(c vaultIndexPlan,
@@ -117,10 +117,10 @@ func indexTexts(
 		return indexing.Index{}, err
 	}
 	cutter := cutNotes(c.ChunkPolicy)
-	gone := newGoneVersions(db, vaultconfig.Options{ServiceDir: c.ServiceDir})
+	orphans := newOrphanVersions(db, vaultconfig.Options{ServiceDir: c.ServiceDir})
 	index := indexing.NewIndex(indexing.IndexDeps{
 		Readers: c.VaultReaders, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
-		Texts: c.TextReaders, Versions: gone, Sizes: cutter.Sizes, Legibility: cutter.Legibility,
+		Texts: c.TextReaders, Versions: orphans, Sizes: cutter.Sizes, Legibility: cutter.Legibility,
 		ShouldRebuildIndex: c.ShouldRebuildIndex,
 	})
 	return indexing.NewHandlingIndex(index, c.HandleError, readNote), nil

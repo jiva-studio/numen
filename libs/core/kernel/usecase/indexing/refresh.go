@@ -33,7 +33,7 @@ type Refresh struct {
 	notes    noteport.NoteRepository
 	queries  RemovalLookup
 	sources  sourceport.SourceRepository
-	versions GoneVersions
+	versions OrphanVersions
 	now      machineport.Clock
 
 	Cut chunking.CutNotes
@@ -133,7 +133,7 @@ type RefreshDeps struct {
 	Notes    noteport.NoteRepository
 	Queries  RemovalLookup
 	Sources  sourceport.SourceRepository
-	Versions GoneVersions
+	Versions OrphanVersions
 	Now      machineport.Clock
 	Cut      chunking.CutNotes
 	Ledger   *Ledger
@@ -143,7 +143,7 @@ type RefreshDeps struct {
 func NewRefreshFrom(deps RefreshDeps) Refresh {
 	versions := deps.Versions
 	if versions == nil {
-		versions = noGoneVersions{}
+		versions = noOrphanVersions{}
 	}
 	return Refresh{
 		readers: deps.Readers, vaults: deps.Vaults, notes: deps.Notes, queries: deps.Queries, sources: deps.Sources,
@@ -227,7 +227,7 @@ func (u Refresh) removeGone(ctx context.Context, v domain.Vault, res RefreshResu
 		return fmt.Errorf("the sources of the removed notes of %s cannot be removed from the index: %w", v.Name, err)
 	}
 	// Only a path with nothing at it has left the vault.
-	if err := deleteGoneVersions(ctx, u.versions, v, res.Removed); err != nil {
+	if err := deleteOrphanVersions(ctx, u.versions, v, res.Removed); err != nil {
 		return fmt.Errorf("the text versions of the removed files of %s cannot be removed: %w", v.Name, err)
 	}
 	return nil

@@ -84,15 +84,15 @@ func (o *VaultOpener) Begin(
 }
 
 type OpenVault struct {
-	buffered     WriteRecorder
-	refresh      Refresher
-	scan         progressScanner
-	sweep        VersionSweep
-	vault        domain.Vault
-	errorHandler window.ErrorHandler
-	watching     runner
-	unwatched    error
-	isSwept      atomic.Bool
+	buffered       WriteRecorder
+	refresh        Refresher
+	scan           progressScanner
+	sweep          VersionSweep
+	vault          domain.Vault
+	errorHandler   window.ErrorHandler
+	watching       runner
+	unwatched      error
+	isSweepStarted atomic.Bool
 }
 
 // progressScanner reads a whole vault into the index and reports its progress.
@@ -128,7 +128,7 @@ func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanR
 	if _, err := o.refresh.Execute(ctx, o.vault, recSession); err != nil {
 		o.handleError(err)
 	}
-	if o.isSwept.CompareAndSwap(false, true) {
+	if o.isSweepStarted.CompareAndSwap(false, true) {
 		if err := o.sweep.Execute(ctx, o.vault); err != nil {
 			o.handleError(err)
 		}

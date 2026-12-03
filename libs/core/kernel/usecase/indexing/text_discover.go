@@ -21,7 +21,7 @@ type sourceQueries struct {
 // and moves or removes the sources of the files that went, with the text versions of those removed.
 type discoverer struct {
 	sources       sourceport.SourceRepository
-	versions      GoneVersions
+	versions      OrphanVersions
 	records       SourceRecords
 	lookup        RemovalLookup
 	shouldRebuild bool
@@ -197,7 +197,7 @@ func (u discoverer) removeGoneFiles(
 	if err := u.sources.RemoveSources(ctx, v.ID, domain.KindFile, paths); err != nil {
 		return fmt.Errorf("remove: %w", err)
 	}
-	if err := deleteGoneVersions(ctx, u.versions, v, paths); err != nil {
+	if err := deleteOrphanVersions(ctx, u.versions, v, paths); err != nil {
 		return fmt.Errorf("remove the text versions: %w", err)
 	}
 	res.Removed += len(paths)
