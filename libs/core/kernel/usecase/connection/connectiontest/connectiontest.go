@@ -29,7 +29,9 @@ type Connections struct {
 }
 
 // Parts are what the use cases are built over: the list, the registry of types, the key store, the rows that
-// name a connection, the connections detected, listed after the stored ones, and the titles of the operations.
+// name a connection, the connections detected, listed after the stored ones, and the titles of the operations. Configuration and Report
+// are what an update of a connection configures its plugins with and reports their failures to; left out, no
+// plugin is configured.
 type Parts struct {
 	Repository connectionport.Repository
 	Types      connectionport.Types
@@ -37,8 +39,6 @@ type Parts struct {
 	Uses       connection.Uses
 	Detected   connectionport.DetectedConnections
 	Titles     connection.OperationTitles
-	// Configuration and Report are what an update of a connection configures its plugins with, and report their
-	// failures to. Left out, no plugin is configured.
 	Configuration connection.PluginConfiguration
 	Report        func(error)
 }

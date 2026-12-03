@@ -23,7 +23,10 @@ type UpdateRequest struct {
 
 // Update changes the name, the fields and the secrets of a stored connection, adds 1 to its revision and
 // refreshes the option lists kept for it. A detected connection is not found.
-type Update struct{ operation }
+type Update struct {
+	operation
+	refresh *RefreshPlugins
+}
 
 // Execute applies the request to the connection that has the revision the request carries. A change
 // of the address clears every secret field before the secrets of the request are stored. Fields the
@@ -89,7 +92,7 @@ func (u *Update) describe(ctx context.Context, updated connection.Connection) (E
 	if err != nil {
 		return Entry{}, err
 	}
-	return entry, (&RefreshPlugins{operation: u.operation}).Execute(ctx, updated.ID)
+	return entry, u.refresh.Execute(ctx, updated.ID)
 }
 
 func findCurrent(list []connection.Connection, request UpdateRequest) (connection.Connection, error) {

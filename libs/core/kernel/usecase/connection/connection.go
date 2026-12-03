@@ -113,7 +113,9 @@ func NewCreate(deps Deps, newID func() (string, error)) *Create {
 }
 
 // NewUpdate returns the use case that changes a connection.
-func NewUpdate(deps Deps) *Update { return &Update{operation: deps.base} }
+func NewUpdate(deps Deps) *Update {
+	return &Update{operation: deps.base, refresh: NewRefreshPlugins(deps)}
+}
 
 // NewDelete returns the use case that removes a connection.
 func NewDelete(deps Deps) *Delete { return &Delete{operation: deps.base} }
