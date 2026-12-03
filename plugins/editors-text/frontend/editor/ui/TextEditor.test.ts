@@ -563,7 +563,7 @@ describe('a text file whose tab closes', () => {
 })
 
 describe('a text file whose tab closes before its text is read', () => {
-  it('draws no editor for the text that is read after the tab is gone', async () => {
+  it('creates no editor for the text that is read after the tab is closed', async () => {
     const disk = createDisk({ [PATH]: 'Milk\n' })
     const answerRead = holdNextRead(disk)
     const drawn = vi.spyOn(EditorView.prototype, 'requestMeasure')
