@@ -20,6 +20,7 @@ const emit = defineEmits<{
   (e: 'back'): void
   (e: 'keep'): void
   (e: 'cancel'): void
+  (e: 'copy'): void
 }>()
 
 /* --------------------------------- State ---------------------------------- */
@@ -66,7 +67,9 @@ function onSubmit(): void {
         :stage="stage"
         :is-busy="isBusy"
         :is-complete="isComplete"
+        :is-copied="isCopied"
         @cancel="emit('cancel')"
+        @copy="emit('copy')"
         @back="emit('back')"
       />
     </template>

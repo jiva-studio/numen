@@ -115,6 +115,8 @@ export const WORDS = {
   identityNobodyRecovers:
     'Neither Numen nor support can recover these words. If you lose the words and all your devices, you lose access to your cloud vaults.',
   identityWordsWritten: 'I wrote the words down',
+  identityCopyWords: 'Copy',
+  identityWordsCopied: 'Copied',
   identityRecoveryWords: 'Recovery words',
   identityCheckTitle: 'Check the words',
   identityConfirmHint: (positions: readonly number[]) =>

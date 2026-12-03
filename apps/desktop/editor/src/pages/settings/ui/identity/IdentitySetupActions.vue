@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The buttons at the foot of the identity setup dialog: cancel and the confirmation that the words
- * are written down in the first step, back and continue in the check. The last button submits the
+ * The buttons at the foot of the identity setup dialog: cancel, copy of the words and the confirmation that
+ * the words are written down in the first step, back and continue in the check. The last button submits the
  * form the buttons are in.
  */
 import { Button } from '@numen/ui'
@@ -12,11 +12,13 @@ defineProps<{
   stage: 'words' | 'check'
   isBusy: boolean
   isComplete: boolean
+  isCopied: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'cancel'): void
   (e: 'back'): void
+  (e: 'copy'): void
 }>()
 </script>
 
@@ -24,6 +26,9 @@ const emit = defineEmits<{
   <template v-if="stage === 'words'">
     <Button type="button" variant="ghost" @click="emit('cancel')">
       {{ words.identityCancel }}
+    </Button>
+    <Button type="button" variant="ghost" @click="emit('copy')">
+      {{ isCopied ? words.identityWordsCopied : words.identityCopyWords }}
     </Button>
     <Button type="submit" variant="solid">{{ words.identityWordsWritten }}</Button>
   </template>
