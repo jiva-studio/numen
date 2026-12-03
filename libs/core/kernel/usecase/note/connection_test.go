@@ -222,7 +222,7 @@ func TestAWriteThatFailsAfterTheFirstNoteLandedRestoresTheFirstNote(t *testing.T
 	c := openChangeFixture(t, map[string]string{"Heat.md": heatNote, "Entropy.md": entropyNote})
 	writers := pathFailingWriters{VaultWriters: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, path: "Entropy.md"}
 
-	err := c.saveConnectionWith(writers).Execute(t.Context(), c.vault, domain.Connection{
+	_, err := c.saveConnectionWith(writers).Execute(t.Context(), c.vault, domain.Connection{
 		A: "Heat.md", B: "Entropy.md",
 		AB: &domain.Side{Role: domain.RoleJump}, BA: &domain.Side{Role: domain.RoleJump},
 	})
