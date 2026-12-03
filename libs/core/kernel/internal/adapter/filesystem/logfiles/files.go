@@ -108,8 +108,6 @@ func (f *Files) WriteEntry(entry logs.Entry) error {
 	return appendLine(target, line)
 }
 
-// writeLimitRecordLocked writes the limit record once per day; a file that already holds the limit
-// record near its end, written before a restart, gets no second one.
 func (f *Files) writeLimitRecordLocked(target, dayKey string, at time.Time) error {
 	f.full = dayKey
 	isMarked, err := hasLimitRecord(target)

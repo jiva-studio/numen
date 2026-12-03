@@ -13,7 +13,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/logfiles"
 )
 
-var limitDay = time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
+func getLimitDay() time.Time {
+	return time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
+}
 
 func writeBlankLines(t *testing.T, path string, size int) {
 	t.Helper()
@@ -26,7 +28,7 @@ func writeRecords(t *testing.T, store *logfiles.Files, count int) {
 	t.Helper()
 	for i := range count {
 		entry := logs.Entry{
-			Time:    limitDay.Add(time.Duration(i) * time.Second),
+			Time:    getLimitDay().Add(time.Duration(i) * time.Second),
 			Level:   logs.LevelInfo,
 			Source:  logs.SourceCore,
 			Message: "note saved " + strconv.Itoa(i),
@@ -39,7 +41,7 @@ func writeRecords(t *testing.T, store *logfiles.Files, count int) {
 
 func getLimitRecords(t *testing.T, store *logfiles.Files) []logs.Entry {
 	t.Helper()
-	recent, err := store.ReadRecent(limitDay, 1000)
+	recent, err := store.ReadRecent(getLimitDay(), 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +69,7 @@ func TestWriteEntryWritesOneLimitRecordAndDropsLaterRecordsOfTheDay(t *testing.T
 	if marks[0].Level != logs.LevelWarning || marks[0].Properties["limitBytes"] != strconv.Itoa(logfiles.MaxDailyFileBytes) {
 		t.Errorf("limit record = %+v, want a warning with limitBytes %d", marks[0], logfiles.MaxDailyFileBytes)
 	}
-	recent, err := store.ReadRecent(limitDay, 1)
+	recent, err := store.ReadRecent(getLimitDay(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +116,7 @@ func TestWriteEntryStartsANewDayWithoutTheLimit(t *testing.T) {
 	store := logfiles.NewFiles(dir)
 	writeRecords(t, store, 200)
 
-	next := limitDay.AddDate(0, 0, 1)
+	next := getLimitDay().AddDate(0, 0, 1)
 	if err := store.WriteEntry(logs.Entry{Time: next, Level: logs.LevelInfo, Source: logs.SourceCore, Message: "vault opened"}); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +135,7 @@ func TestWriteEntryDropsShortRecordsAfterALongOneReachedTheLimit(t *testing.T) {
 	writeBlankLines(t, filepath.Join(dir, "numen-2026-11-20.jsonl"), logfiles.MaxDailyFileBytes-3000)
 	store := logfiles.NewFiles(dir)
 	long := logs.Entry{
-		Time:       limitDay,
+		Time:       getLimitDay(),
 		Level:      logs.LevelInfo,
 		Source:     logs.SourceCore,
 		Message:    "note indexed",
@@ -145,7 +147,7 @@ func TestWriteEntryDropsShortRecordsAfterALongOneReachedTheLimit(t *testing.T) {
 
 	writeRecords(t, store, 5)
 
-	recent, err := store.ReadRecent(limitDay, 1)
+	recent, err := store.ReadRecent(getLimitDay(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}

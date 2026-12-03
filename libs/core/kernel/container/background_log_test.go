@@ -63,7 +63,7 @@ func TestBackgroundLogWriteFailureIsReportedWithoutRecursion(t *testing.T) {
 	}
 }
 
-func TestErrorLogRecordsTheStartFailureBesideTheIndex(t *testing.T) {
+func TestNewErrorLogWritesTheStartFailureToTheLogFile(t *testing.T) {
 	index := filepath.Join(t.TempDir(), "index.db")
 	res := NewResources()
 	NewErrorLog(Config{Paths: Paths{IndexPath: index}}, res, "Numen could not start")(errors.New("the settings file is not valid JSON"))
