@@ -1,0 +1,41 @@
+# Numen Promo Video Toolkit
+
+Reproducible macOS pipeline for recording 2560×1440 @ 60 FPS Retina promo scenes of `Numen.app` with Apple Vision OCR targeting, synced vector cursor telemetry (`.mp4.cursor.json`), CoreGraphics title cards, ElevenLabs v4 voiceover, and an editable **Openscreen** multi-clip project.
+
+## Layout
+
+- `driver/demo_driver.swift` — CoreGraphics + Apple Vision OCR automation driver with cursor telemetry logging (`CURSOR_LOG`).
+- `cards/make_card.swift` — 2560×1440 title-card renderer in Numen's palette (`#F4F1E8`, `#2B2622`, `#9A5220`).
+- `scripts/reset_scene.sh` — resets the isolated Physics seed vault and injects the exact pane layout into `index.db`.
+- `scripts/build_promo.py` — piecewise `ffmpeg` speed-ramping with cursor timestamp remapping and Openscreen v9 project assembly.
+- `scripts/record_scenes_1_to_4.command`, `record_scene_5.command`, `record_scene_6.command` — macOS `Terminal.app` capture scripts.
+- `scripts/generate_audio.py` — ElevenLabs `eleven_v4` voiceover generator (reads `ELEVENLABS_API_KEY` from env) + Mixkit BGM processor.
+- `config/numen.json` — clean promo settings (`md.numen.tools.taxonomy` enabled; title-bar status plugins disabled).
+- `vault/` — deterministic `Physics` seed vault (18 linked markdown notes + 47s `Lectures/Lecture 4.mp3`).
+- `project/` — portable `promo.openscreen` project, `prepare_openscreen.py`, and organized assets under `project/assets/{cards,scenes,audio}/`.
+
+## Open the included Openscreen project
+
+On macOS with [Openscreen](https://github.com/siddharthvaddem/openscreen) installed:
+
+```bash
+python3 tools/promo/project/prepare_openscreen.py
+```
+
+This writes `~/Desktop/promo.openscreen` with local absolute paths to `tools/promo/project/assets/`. Open Openscreen and choose **File → Load Project…**.
+
+## Regenerate voiceover & music
+
+```bash
+ELEVENLABS_API_KEY=... python3 tools/promo/scripts/generate_audio.py
+```
+
+## Re-record scenes on macOS
+
+1. Grant Accessibility permission to `Terminal.app` and Screen Recording permission to `ffmpeg` / `Terminal.app`.
+2. Compile the Swift helpers:
+   ```bash
+   swiftc -O tools/promo/driver/demo_driver.swift -o /tmp/numen-demo/demo_driver
+   swiftc -O tools/promo/cards/make_card.swift -o /tmp/numen-promo/make_card
+   ```
+3. Copy `vault/` to `/tmp/numen-promo/template/Physics` and `config/numen.json` to `/tmp/numen-promo/numen.json`, then launch the `.command` scripts via `open -a Terminal`.
