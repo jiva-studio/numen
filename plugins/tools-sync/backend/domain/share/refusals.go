@@ -48,6 +48,8 @@ var (
 	ErrUnknownShare = errors.New("this share does not exist or is not meant for you")
 	// ErrLogBusy means other devices of the owner changed the share log first, every time.
 	ErrLogBusy = errors.New("the share log changed on another device again and again")
+	// ErrRotationPending means a shared folder needs a new key, because a reader revoked a device, and the key could not be changed yet.
+	ErrRotationPending = errors.New("a shared folder waits for a new key after a reader removed a device")
 	// ErrNotShared means the folder has no share to change.
 	ErrNotShared = errors.New("the folder is not shared")
 	// ErrShareFull means the folder has the most active readers a share takes.

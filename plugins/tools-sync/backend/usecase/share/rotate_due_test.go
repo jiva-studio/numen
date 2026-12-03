@@ -2,11 +2,13 @@ package share_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
@@ -191,5 +193,34 @@ func TestSyncVault_AShareWhoseKeyChangedSinceTheRevokeIsNotRotatedAgain(t *testi
 	kinds := w.readKinds(t)
 	if got := countRotations(kinds); got != 0 || kinds[len(kinds)-1] != syncv1.ShareLogKind_SHARE_LOG_KIND_REMOVE_READER {
 		t.Errorf("log kinds = %v, want the removal at the head and no rotation", kinds)
+	}
+}
+
+// unreachableChains is a server that answers no read of the chains of the readers.
+type unreachableChains struct{}
+
+func (unreachableChains) GetReaderChains(context.Context, []byte, [][]byte) (domainshare.ReaderChains, error) {
+	return domainshare.ReaderChains{}, errors.New("the server is unreachable")
+}
+
+func TestSyncVault_HoldsTheNotesOfTheOwnerWhileTheChainsOfTheReadersCannotBeRead(t *testing.T) {
+	w := newReaderRevokeWorld(t)
+	revokePhone(t, w.laptop, w.phone)
+	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
+	deps := w.owner.WireDeps()
+	deps.ReaderChains = unreachableChains{}
+	before := len(w.heads(t))
+
+	err := assembly.NewSyncVault(deps).Execute(t.Context(), owned)
+
+	if !errors.Is(err, domainshare.ErrRotationPending) {
+		t.Errorf("pass = %v, want ErrRotationPending", err)
+	}
+	if got := len(w.heads(t)); got != before {
+		t.Errorf("%d files on the server, want %d: Bread.md waits for the rotation", got, before)
+	}
+	w.syncOwner(t)
+	if got := countRotations(w.readKinds(t)); got != 1 {
+		t.Errorf("%d rotations once the chains are read, want 1", got)
 	}
 }
