@@ -215,6 +215,13 @@ func openOptionalRecordLog(indexPath string, res *Resources) func(domainlogs.Ent
 	return windowlogs.NewRecordFunc(record, res.ErrorHandler)
 }
 
+// RecordStart writes the entry that names the build into the log beside the index.
+func (c Config) RecordStart(res *Resources, build domainlogs.Build) {
+	if record := openOptionalRecordLog(c.IndexPath, res); record != nil {
+		record(domainlogs.CreateStartEntry(build))
+	}
+}
+
 func mountLogs(w *windowRoutes, entries *logsusecase.Entries, install pluginInstall, settingsDeps settingsParts, vaultDeps vaultParts) {
 	record := openRecordLog(vaultDeps.IndexPath, entries, settingsDeps.SettingsFiles.GetLogLevel, vaultDeps.Clock)
 	watch := logsusecase.NewWatch(entries, logfiles.NewBesideIndex(vaultDeps.IndexPath), vaultDeps.Clock)
