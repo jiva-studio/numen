@@ -598,7 +598,7 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 		}
 	})
 
-	t.Run("clearLeft clears all six keys once and retries after partial failure", func(t *testing.T) {
+	t.Run("clearLeft clears all seven keys once and retries after partial failure", func(t *testing.T) {
 		h := newKeepHarness()
 		failOn := "update-required"
 		h.health.clearFn = func(_ context.Context, key string) error {
@@ -622,6 +622,7 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 			"device-revoked",
 			"account-deleted",
 			"sign-in-failed",
+			"rate-limited",
 		}
 		if !slices.Equal(h.health.cleared, wantKeys) {
 			t.Errorf("cleared = %v, want %v", h.health.cleared, wantKeys)
