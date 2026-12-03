@@ -12,19 +12,34 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 )
 
 // Subscription answers the methods of the settings view about the subscription of the account.
 type Subscription struct {
-	identity      ports.Identity
-	subscriptions ports.Subscriptions
-	shop          ports.Shop
+	identity ports.Identity
+	read     *usecase.ReadSubscription
+	list     *usecase.ListPlans
+	change   *usecase.ChangePlan
+	link     *usecase.LinkSubscription
+	unlink   *usecase.UnlinkSubscription
 }
 
-// New returns the methods over the dependencies of a pass.
-func New(deps syncvault.Deps) *Subscription {
-	return &Subscription{identity: deps.Identity, subscriptions: deps.Subscriptions, shop: deps.Shop}
+// New returns the methods over the identity that tells whether the device has one and the use cases they run.
+func New(identity ports.Identity, read *usecase.ReadSubscription, list *usecase.ListPlans, change *usecase.ChangePlan, link *usecase.LinkSubscription, unlink *usecase.UnlinkSubscription) *Subscription {
+	return &Subscription{identity: identity, read: read, list: list, change: change, link: link, unlink: unlink}
+}
+
+// Payments answers the methods of the settings view that open a page of the server where the person pays or manages
+// the subscription.
+type Payments struct {
+	identity ports.Identity
+	checkout *usecase.CreateCheckout
+	portal   *usecase.CreatePortalSession
+}
+
+// NewPayments returns the methods over the identity and the use cases they run.
+func NewPayments(identity ports.Identity, checkout *usecase.CreateCheckout, portal *usecase.CreatePortalSession) *Payments {
+	return &Payments{identity: identity, checkout: checkout, portal: portal}
 }
 
 // GetSubscription returns the subscription of the account. A device with no identity gets an empty answer and
@@ -38,7 +53,7 @@ func (s *Subscription) GetSubscription(ctx context.Context, _ api.GetSubscriptio
 	if err != nil {
 		return none, err
 	}
-	state, err := usecase.NewReadSubscription(usecase.Deps{Subscriptions: s.subscriptions}).Execute(ctx)
+	state, err := s.read.Execute(ctx)
 	if err != nil {
 		return none, err
 	}
@@ -90,7 +105,7 @@ func (s *Subscription) ListPlans(ctx context.Context, _ api.ListPlansRequest) (a
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
 		return api.ListPlansResponse{Plans: nil}, err
 	}
-	plans, err := usecase.NewListPlans(usecase.Deps{Subscriptions: s.subscriptions}).Execute(ctx)
+	plans, err := s.list.Execute(ctx)
 	if err != nil {
 		return api.ListPlansResponse{Plans: nil}, err
 	}
@@ -113,11 +128,11 @@ func getPeriod(period subscription.Period) api.Period {
 
 // CreateCheckout returns the address of a payment page for the plan. A device with no identity gets ErrNoIdentity
 // and the server is not asked.
-func (s *Subscription) CreateCheckout(ctx context.Context, request api.CreateCheckoutRequest) (api.CreateCheckoutResponse, error) {
+func (s *Payments) CreateCheckout(ctx context.Context, request api.CreateCheckoutRequest) (api.CreateCheckoutResponse, error) {
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
 		return api.CreateCheckoutResponse{CheckoutURL: ""}, err
 	}
-	address, err := usecase.NewCreateCheckout(usecase.ShopDeps{Shop: s.shop}).Execute(ctx, request.Plan)
+	address, err := s.checkout.Execute(ctx, request.Plan)
 	return api.CreateCheckoutResponse{CheckoutURL: address}, err
 }
 
@@ -128,7 +143,7 @@ func (s *Subscription) ChangePlan(ctx context.Context, request api.ChangePlanReq
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
 		return none, err
 	}
-	state, err := usecase.NewChangePlan(usecase.Deps{Subscriptions: s.subscriptions}).Execute(ctx, request.Plan)
+	state, err := s.change.Execute(ctx, request.Plan)
 	if err != nil {
 		return none, err
 	}
@@ -159,11 +174,11 @@ func formatTime(at time.Time) string {
 
 // CreatePortalSession returns the address of the page where the person manages the subscription. A device with no
 // identity gets ErrNoIdentity and the server is not asked.
-func (s *Subscription) CreatePortalSession(ctx context.Context, _ api.CreatePortalSessionRequest) (api.CreatePortalSessionResponse, error) {
+func (s *Payments) CreatePortalSession(ctx context.Context, _ api.CreatePortalSessionRequest) (api.CreatePortalSessionResponse, error) {
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
 		return api.CreatePortalSessionResponse{PortalURL: ""}, err
 	}
-	address, err := usecase.NewCreatePortalSession(usecase.ShopDeps{Shop: s.shop}).Execute(ctx)
+	address, err := s.portal.Execute(ctx)
 	return api.CreatePortalSessionResponse{PortalURL: address}, err
 }
 
@@ -175,7 +190,7 @@ func (s *Subscription) LinkSubscription(ctx context.Context, request api.LinkSub
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
 		return none, err
 	}
-	state, err := usecase.NewLinkSubscription(usecase.Deps{Subscriptions: s.subscriptions}).Execute(ctx, request.LicenseKey)
+	state, err := s.link.Execute(ctx, request.LicenseKey)
 	if err != nil {
 		return getLinkRefusal(err)
 	}
@@ -189,7 +204,7 @@ func (s *Subscription) UnlinkSubscription(ctx context.Context, _ api.UnlinkSubsc
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
 		return none, err
 	}
-	state, err := usecase.NewUnlinkSubscription(usecase.Deps{Subscriptions: s.subscriptions}).Execute(ctx)
+	state, err := s.unlink.Execute(ctx)
 	if err != nil {
 		return none, err
 	}
