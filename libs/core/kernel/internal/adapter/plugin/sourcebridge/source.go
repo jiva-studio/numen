@@ -39,14 +39,14 @@ type description struct {
 type Source struct {
 	service bridge.Service[numenv1connect.SearchSourceServiceClient]
 	kept    *Descriptions
-	mu      sync.Mutex
-	current description
+	current atomic.Pointer[description]
 
 	announceMu sync.Mutex
 	changeMu   sync.Mutex
 	announced  searchsource.Description
 	listeners  []func()
-	reads      atomic.Pointer[readReports]
+	readsMu    sync.Mutex
+	reads      readReports
 	stopWatch  func()
 }
 
@@ -79,7 +79,7 @@ func OpenWatching(
 	if err != nil {
 		return nil, err
 	}
-	b.updateReads(func(reads *readReports) { reads.handle = handleReadError })
+	b.setReadErrorHandler(handleReadError)
 	b.stopWatch = plugins.WatchPluginConfig(b.service.PluginID, b.announceDescriptionChange)
 	b.reportReadError(readErr)
 	return b, nil
@@ -98,7 +98,8 @@ func open(
 		kept:    kept,
 	}
 	if read, isKept := kept.get(pluginID); isKept {
-		b.current, b.announced = read, read.source
+		b.current.Store(&read)
+		b.announced = read.source
 		return b, nil, nil
 	}
 
@@ -115,7 +116,8 @@ func open(
 		return b, errors.Join(readFailure(pluginID, err), call.Close()), nil
 	}
 	kept.put(pluginID, read)
-	b.current, b.announced = read, read.source
+	b.current.Store(&read)
+	b.announced = read.source
 	return b, call.Close(), nil
 }
 
@@ -157,16 +159,19 @@ func readFailure(pluginID string, err error) error {
 // Describe returns the description of the search source as last read: on open, or kept from a read under the
 // same configuration, and after each change of the configuration of the plugin, which is when it changes.
 func (b *Source) Describe() searchsource.Description {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.current.source
+	return b.getCurrent().source
+}
+
+func (b *Source) getCurrent() description {
+	if read := b.current.Load(); read != nil {
+		return *read
+	}
+	return description{}
 }
 
 // GetFloorHint returns the starting floor the plugin reported on the last read, and zero where it reported none.
 func (b *Source) GetFloorHint(_ context.Context) float64 {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.current.floorHint
+	return b.getCurrent().floorHint
 }
 
 // IndexTexts hands the texts to the plugin and decodes the vectors it answers.
@@ -266,27 +271,21 @@ func (b *Source) WatchDescription(fn func()) {
 // failed read the description and the listeners stay as they were, and the next read that succeeds
 // announces the change.
 func (b *Source) SetDescriptionReadErrorHandler(fn func(error)) {
-	b.updateReads(func(reads *readReports) { reads.handle = fn })
+	b.setReadErrorHandler(fn)
+}
+
+func (b *Source) setReadErrorHandler(fn func(error)) {
+	b.readsMu.Lock()
+	defer b.readsMu.Unlock()
+	b.reads.handle = fn
 }
 
 func (b *Source) reportReadError(err error) {
-	next := b.updateReads(func(reads *readReports) { reads.last = readOutcome{err: err, isRead: true} })
-	if next.handle != nil {
-		next.handle(err)
-	}
-}
-
-func (b *Source) updateReads(change func(*readReports)) readReports {
-	for {
-		current := b.reads.Load()
-		var next readReports
-		if current != nil {
-			next = *current
-		}
-		change(&next)
-		if b.reads.CompareAndSwap(current, &next) {
-			return next
-		}
+	b.readsMu.Lock()
+	defer b.readsMu.Unlock()
+	b.reads.last = readOutcome{err: err, isRead: true}
+	if b.reads.handle != nil {
+		b.reads.handle(err)
 	}
 }
 
@@ -296,9 +295,11 @@ func (b *Source) PluginID() string { return b.service.PluginID }
 // WatchReadError registers fn as SetDescriptionReadErrorHandler does, and passes it the outcome of the last read
 // at once, so that no outcome is lost between the open of the source and the registration.
 func (b *Source) WatchReadError(fn func(error)) {
-	last := b.updateReads(func(reads *readReports) { reads.handle = fn }).last
-	if last.isRead {
-		fn(last.err)
+	b.readsMu.Lock()
+	defer b.readsMu.Unlock()
+	b.reads.handle = fn
+	if b.reads.last.isRead {
+		fn(b.reads.last.err)
 	}
 }
 
@@ -343,9 +344,7 @@ func (b *Source) readDescriptionChange() []func() {
 		return nil
 	}
 	b.kept.put(b.service.PluginID, read)
-	b.mu.Lock()
-	b.current = read
-	b.mu.Unlock()
+	b.current.Store(&read)
 	b.reportReadError(nil)
 	if read.source == b.announced {
 		return nil
