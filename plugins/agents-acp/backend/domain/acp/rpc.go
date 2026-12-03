@@ -8,7 +8,6 @@ import (
 	"io"
 	"strconv"
 	"strings"
-	"time"
 )
 
 // rpcRequest is a JSON-RPC 2.0 request, notification or response the client sends.
