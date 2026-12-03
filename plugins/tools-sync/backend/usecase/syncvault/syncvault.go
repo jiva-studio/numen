@@ -76,7 +76,7 @@ type RestoreDeps struct {
 	CatalogFormat vaultlink.CatalogFormat
 	BlobLocations ports.BlobLocations
 	Mirror        ports.Mirror
-	Unrestored    ports.Unrestored
+	Unrestored    ports.UnrestoredFiles
 }
 
 // Renamer gives the synced vault the name of its local vault, and reports whether it did.

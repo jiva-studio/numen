@@ -209,8 +209,8 @@ type Journals interface {
 	WriteJournal(ctx context.Context, journal restore.Journal) error
 }
 
-// Unrestored keeps the files of a vault a recovery could not bring back.
-type Unrestored interface {
+// UnrestoredFiles keeps the files of a vault a recovery could not bring back.
+type UnrestoredFiles interface {
 	ReadUnrestoredFiles(ctx context.Context, id domain.VaultID) ([]restore.UnrestoredFile, error)
 	WriteUnrestoredFiles(ctx context.Context, id domain.VaultID, files []restore.UnrestoredFile) error
 }

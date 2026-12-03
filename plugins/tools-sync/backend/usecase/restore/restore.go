@@ -53,7 +53,7 @@ type Deps struct {
 	Commit         Committer
 	Remove         Remover
 	Clock          ports.Clock
-	Unrestored     ports.Unrestored
+	Unrestored     ports.UnrestoredFiles
 }
 
 // State is the link and the records of a vault.
