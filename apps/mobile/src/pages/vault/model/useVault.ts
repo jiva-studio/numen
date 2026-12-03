@@ -25,8 +25,8 @@ export function useVault() {
       editor.value = undefined
       return
     }
-    const isCurrent = (): boolean => editor.value === created
-    const created: NoteEditor = createNoteEditor({
+    const isCurrent = (): boolean => editor.value === noteEditor
+    const noteEditor: NoteEditor = createNoteEditor({
       core: started,
       path,
       onError: (message) => {
@@ -36,8 +36,8 @@ export function useVault() {
         if (isCurrent()) editingPath.value = null
       },
     })
-    editor.value = created
-    created.open()
+    editor.value = noteEditor
+    noteEditor.open()
   })
 
   onMounted(async () => {
