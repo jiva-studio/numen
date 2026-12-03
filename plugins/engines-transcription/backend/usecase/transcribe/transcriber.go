@@ -26,7 +26,8 @@ const (
 // persisted and published as the current version.
 const batchSize = 16
 
-// runMark is the mark of one run that the plugin started on its own.
+// runMark is the mark of one run that the plugin started on its own. A finished run clears the mark only
+// while it is still its own, because a later run of the same recording may have set a new one.
 type runMark struct{ isSet bool }
 
 // Transcriber transcribes the recordings requested by the user, one at a time through the core's queue,
@@ -244,7 +245,6 @@ func (t *Transcriber) markBackground(taskID string, isBackground bool) *runMark 
 	return mark
 }
 
-// clearBackground clears the mark a run set, unless a later run of the recording has set its own.
 func (t *Transcriber) clearBackground(taskID string, mark *runMark) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
