@@ -10,7 +10,6 @@ import {
   type DocumentEmit,
   type DocumentOptions,
 } from './useMarkdownDocument'
-import { pluginExtensionEntries } from './pluginExtensions'
 
 type MutableDocumentOptions = { -readonly [K in keyof DocumentOptions]: DocumentOptions[K] }
 
@@ -48,7 +47,6 @@ function mountDocument(
 }
 
 afterEach(() => {
-  pluginExtensionEntries.value = []
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -56,16 +54,14 @@ afterEach(() => {
 describe('getEditorExtensions', () => {
   it('returns own extension directly when no plugin extensions are registered', () => {
     const custom: Extension = EditorView.editorAttributes.of({ 'data-own': '1' })
-    expect(getEditorExtensions({})).toBeUndefined()
-    expect(getEditorExtensions({ extensions: custom })).toBe(custom)
+    expect(getEditorExtensions({}, [])).toBeUndefined()
+    expect(getEditorExtensions({ extensions: custom }, [])).toBe(custom)
   })
 
   it('combines own extension, editorNotePath, and plugin extensions when registered', () => {
     const own: Extension = EditorView.editorAttributes.of({ 'data-own': '1' })
     const pluginExt: Extension = EditorView.editorAttributes.of({ 'data-plugin': '1' })
-    pluginExtensionEntries.value = [{ pluginId: 'p', id: 'ext', extension: pluginExt }]
-
-    const combined = getEditorExtensions({ filePath: 'notes/a.md', extensions: own })
+    const combined = getEditorExtensions({ filePath: 'notes/a.md', extensions: own }, [pluginExt])
     expect(Array.isArray(combined)).toBe(true)
     const combinedState = EditorState.create({ extensions: combined! })
     expect(combinedState.facet(editorNotePath)).toBe('notes/a.md')
@@ -74,7 +70,7 @@ describe('getEditorExtensions', () => {
       { 'data-plugin': '1' },
     ])
 
-    const withoutOwn = getEditorExtensions({})
+    const withoutOwn = getEditorExtensions({}, [pluginExt])
     expect(withoutOwn).toBeDefined()
     const emptyPathState = EditorState.create({ extensions: withoutOwn! })
     expect(emptyPathState.facet(editorNotePath)).toBe('')

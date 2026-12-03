@@ -71,7 +71,7 @@ type SearchServiceClient interface {
 	// GetIndexStats is what the index of the vault holds: its vectors, chunks and
 	// sources, the sources and chunks by file extension, and the size on disk of
 	// the index. Counts are read at most once a second, and the sizes at most
-	// once every 30 seconds. With no model installed it answers NO_MODEL, and
+	// once every 30 seconds. With no search source it answers NO_SEARCH_SOURCE, and
 	// with no vault shown NO_VAULT. On the host endpoint it requires index:read.
 	GetIndexStats(context.Context, *connect.Request[v1.GetIndexStatsRequest]) (*connect.Response[v1.GetIndexStatsResponse], error)
 }
@@ -165,7 +165,7 @@ type SearchServiceHandler interface {
 	// GetIndexStats is what the index of the vault holds: its vectors, chunks and
 	// sources, the sources and chunks by file extension, and the size on disk of
 	// the index. Counts are read at most once a second, and the sizes at most
-	// once every 30 seconds. With no model installed it answers NO_MODEL, and
+	// once every 30 seconds. With no search source it answers NO_SEARCH_SOURCE, and
 	// with no vault shown NO_VAULT. On the host endpoint it requires index:read.
 	GetIndexStats(context.Context, *connect.Request[v1.GetIndexStatsRequest]) (*connect.Response[v1.GetIndexStatsResponse], error)
 }

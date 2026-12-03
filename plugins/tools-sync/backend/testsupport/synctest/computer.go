@@ -22,10 +22,8 @@ import (
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/conflict"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/digest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/folders"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/heads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	serveradapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/server"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/vaultnames"
@@ -39,10 +37,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/join"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/linkcourier"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listheads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/localchanges"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/preview"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
@@ -279,7 +279,7 @@ func (c *Computer) WireDeps() syncwire.Deps {
 		Deps: c.SyncDeps(), BlobUploader: c.Cloud,
 		BlobEncoder: blobseal.Cipher{}, Uploads: uploader, UploadEntries: c.State, DownloadBlobs: cloud.NewBlobs(c.Cloud), DownloadEntries: c.State,
 		Pending: c.State, Approvals: c.State, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Digests: digest.Sha256{},
-		Conflicts: conflict.New(conflict.Deps{Host: c.Host}), LazyHeavy: c.LazyHeavy,
+		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}), LazyHeavy: c.LazyHeavy,
 		Downloads: nil, Retries: c.retries,
 	}
 	c.downloadsOnce.Do(func() { c.downloads = syncwire.NewDownloads(wired) })
@@ -303,7 +303,7 @@ func (c *Computer) PullDeps() pull.Deps {
 	return pull.Deps{
 		Revisions: wired.Revisions, Format: wired.RevisionFormat, Opener: wired.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: c.Account, Host: c.Host, State: c.State, Downloads: wired.Downloads,
 		Guard: syncwire.NewGuard(wired), Health: c.NewHealth(),
-		Conflicts: conflict.New(conflict.Deps{Host: c.Host}), Clock: c.Clock, LazyHeavy: c.LazyHeavy, Retries: c.retries,
+		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}), Clock: c.Clock, LazyHeavy: c.LazyHeavy, Retries: c.retries,
 	}
 }
 
@@ -378,9 +378,11 @@ func (c *Computer) DeleteDeps() deletions.Deps {
 
 func (c *Computer) PreviewDeps() preview.Deps {
 	return preview.Deps{
-		Heads: heads.New(heads.Deps{
-			Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud,
-			Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Crypto: c.Account, Identity: c.Account,
+		Heads: listheads.NewListHeads(listheads.Deps{
+			Keys: catalog.NewListVaultKeys(c.CatalogDeps()),
+			Heads: restore.NewListVaultHeads(restore.HeadDeps{
+				Identity: c.Account, Chain: c.Cloud, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{},
+			}),
 		}),
 		Host: c.Host,
 	}

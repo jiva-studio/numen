@@ -1,7 +1,7 @@
 {
   "id": "md.numen.connections.llm",
   "name": "Language model services",
-  "version": "2026.11.8",
+  "version": "2026.12.1",
   "protocol": 1,
   "description": "Connects Numen to OpenRouter, OpenAI and OpenAI-compatible servers for completions, chat, embeddings and reranking",
   "targets": ["desktop.editor", "desktop.flashcards"],
@@ -20,7 +20,7 @@
       {
         "id": "openrouter",
         "title": "OpenRouter",
-        "description": "One key for many models.",
+        "description": "One key for many models. For reranking, the model mongodb/rerank-3 ranks best and answers in a few seconds.",
         "operations": [
           "llm.complete",
           "llm.chat",

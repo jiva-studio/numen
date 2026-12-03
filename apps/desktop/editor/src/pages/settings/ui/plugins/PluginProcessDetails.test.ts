@@ -2,11 +2,11 @@ import type { ProcessHost } from '@numen/plugin-loader'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { expect, it, vi } from 'vitest'
-import PluginModelProviders from './PluginModelProviders.vue'
+import PluginProcessDetails from './PluginProcessDetails.vue'
 
 type ProcessUpdate = Parameters<ProcessHost['watch']>[0]
 
-it('shows the stages of the selected running plugin until its model or process stops', async () => {
+it('shows the details of the selected running plugin until its process stops', async () => {
   let report: ProcessUpdate = () => undefined
   const dispose = vi.fn()
   const processes: ProcessHost = {
@@ -26,20 +26,16 @@ it('shows the stages of the selected running plugin until its model or process s
     healthText: '',
     startedBy: { requester: 'Indexing', reason: 'Read page' },
     holders: [],
-    modelProviders: [
-      { stage: 'Layout', provider: 'coreml' },
-      { stage: 'Layout', provider: 'cuda' },
-      { stage: 'Recognition', provider: 'cpu' },
+    details: [
+      { label: 'Layout', value: 'Core ML' },
+      { label: 'Layout', value: 'cuda' },
+      { label: 'Recognition', value: 'CPU' },
     ],
   }
-  const view = mount(PluginModelProviders, {
+  const view = mount(PluginProcessDetails, {
     props: {
       pluginId: model.pluginId,
       processes,
-      options: [
-        { value: 'coreml', title: 'Core ML' },
-        { value: 'cpu', title: 'CPU' },
-      ],
     },
   })
   expect(view.text()).toBe('')
@@ -50,9 +46,9 @@ it('shows the stages of the selected running plugin until its model or process s
     'Layout · cuda',
     'Recognition · CPU',
   ])
-  report([{ ...model, modelProviders: [] }], 11)
+  report([{ ...model, details: [] }], 11)
   await nextTick()
-  expect(view.text()).toContain('No model loaded')
+  expect(view.text()).toContain('No details')
   report([{ ...model, pluginId: 'org.example.other' }], 12)
   await nextTick()
   expect(view.text()).toContain('Plugin is stopped')

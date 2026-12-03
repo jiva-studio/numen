@@ -16,7 +16,7 @@ func (r *run) resolve(ctx context.Context, stored *note.StoredRevision, meta not
 	if err != nil {
 		return r.settleFailure(ctx, stored, meta, err)
 	}
-	outcome, err := r.deps.Conflicts.Resolve(ctx, ports.ConflictInput{
+	outcome, err := r.deps.Conflicts.Execute(ctx, ports.ConflictInput{
 		Vault: r.in.VaultID, Path: meta.Path, Local: ports.FileSide{Hash: local, Stat: stat},
 		Head: ports.HeadSide{
 			Hash: meta.Hash, Size: meta.Size,

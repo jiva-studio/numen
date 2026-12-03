@@ -228,8 +228,8 @@ func TestRenamingAFileOnDiskMovesItsTextVersions(t *testing.T) {
 	}
 }
 
-func TestDeletingAFileOnDiskKeepsItsTextVersions(t *testing.T) {
-	s, vaultDeps, db, v, version := newTalkIndex(t)
+func TestDeletingAFileOnDiskRemovesItsTextVersions(t *testing.T) {
+	s, vaultDeps, db, v, _ := newTalkIndex(t)
 	raw, err := os.ReadFile(filepath.Join(v.Path, talkPath))
 	if err != nil {
 		t.Fatal(err)
@@ -244,8 +244,8 @@ func TestDeletingAFileOnDiskKeepsItsTextVersions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listing.Versions) != 1 || listing.Versions[0].GetID() != version.GetID() {
-		t.Fatalf("after the delete the talk's path has %+v, want its transcript to stay", listing)
+	if len(listing.Versions) != 0 {
+		t.Fatalf("after the delete the talk's path has %+v, want no versions", listing)
 	}
 	found, err := newSearch(newTextSearch(s, 0), db, nil, nil, nil).Execute(t.Context(), v, "heron", search.Parameters{})
 	if err != nil {

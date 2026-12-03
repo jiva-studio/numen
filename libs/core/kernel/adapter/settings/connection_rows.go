@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -17,8 +16,7 @@ import (
 // ConnectionRowsSource is what the rows of the plugins are read from and written to. Detected gives the
 // connections the providers detected, which a row names as it names a stored one. Plugins lists
 // the plugins with the value in force of each setting. ReadStored reads the settings file as it is
-// stored. Write is the path every write of a setting takes. Report receives the failures of a
-// plugin that cannot be configured.
+// stored. Write is the path every write of a setting takes.
 type ConnectionRowsSource struct {
 	Connections connectionport.Repository
 	Detected    connectionport.DetectedConnections
@@ -26,8 +24,6 @@ type ConnectionRowsSource struct {
 	Declared    settingsdomain.Declarations
 	ReadStored  func() (File, error)
 	Write       func(entries []settingsdomain.Setting) error
-	Refresh     func(ctx context.Context, forced ...string) error
-	Report      func(err error)
 }
 
 // ConnectionRows reads and changes the settings of type connections of the plugins. A stored row holds the
@@ -174,34 +170,6 @@ func removeRowsOf(stored File, owner, key, connectionID string) (settingsdomain.
 		return settingsdomain.Setting{}, false, fmt.Errorf("encode the rows of %s.%s: %w", owner, key, err)
 	}
 	return settingsdomain.Setting{Path: []string{owner, key}, JSON: string(encoded)}, true, nil
-}
-
-// Refresh sends the configuration again to each running plugin whose rows in force name the
-// connection. A plugin that cannot be configured is reported and the others are sent theirs.
-func (r *ConnectionRows) Refresh(ctx context.Context, connectionID string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	uses, err := r.ListUses(connectionID)
-	if err != nil {
-		return err
-	}
-	var pluginIDs []string
-	for _, one := range uses {
-		if one.PluginID != settingsdomain.AppOwner && !slices.Contains(pluginIDs, one.PluginID) {
-			pluginIDs = append(pluginIDs, one.PluginID)
-		}
-	}
-	if len(pluginIDs) == 0 {
-		return nil
-	}
-	if err := r.source.Refresh(ctx, pluginIDs...); err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
-		}
-		r.source.Report(fmt.Errorf("send the configuration after connection %s changed: %w", connectionID, err))
-	}
-	return nil
 }
 
 func (r *ConnectionRows) listEntriesWithout(stored File, connectionID string) ([]settingsdomain.Setting, error) {

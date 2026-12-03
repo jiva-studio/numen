@@ -73,11 +73,11 @@ func (s Search) SearchText(ctx context.Context, v domain.Vault, q plugin.SearchR
 
 func (s Search) describe() (searchsource.Description, error) {
 	if s.Source == nil {
-		return searchsource.Description{}, plugin.ErrNoModel
+		return searchsource.Description{}, plugin.ErrNoSearchSource
 	}
 	described := s.Source.Describe()
 	if !described.IsDescribed() {
-		return searchsource.Description{}, plugin.ErrNoModel
+		return searchsource.Description{}, plugin.ErrNoSearchSource
 	}
 	return described, nil
 }
@@ -123,7 +123,7 @@ func (s Search) GetIndexStats(ctx context.Context, v domain.Vault) (plugin.Index
 // a text longer than MaxEmbeddedBytes, returns ErrLimitExceeded.
 func (s Search) EmbedTexts(ctx context.Context, texts []string) (plugin.EmbeddedTexts, error) {
 	if _, err := s.describe(); err != nil || s.Queries == nil {
-		return plugin.EmbeddedTexts{}, plugin.ErrNoModel
+		return plugin.EmbeddedTexts{}, plugin.ErrNoSearchSource
 	}
 	return s.Queries.EmbedTexts(ctx, s.Source.Describe, texts)
 }

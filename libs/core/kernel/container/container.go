@@ -9,7 +9,6 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
 
@@ -205,9 +204,9 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 	base := openVaultAccess(c.Paths, GetClock(res), res.vault.locks, res.vault.watches, texts)
 	base.Readers, base.AbsentFiles = vaultabsent.Wrap(base.Readers, res.absentFiles), res.absentFiles
 	plan := vaultIndexPlan{
-		ChunkPolicy: noteChunkPolicy{Chunks: res.Chunks, Profiles: exec.Runtime.Resolver},
-		ServiceDir:  c.ServiceDir, ShouldRebuildIndex: c.ShouldRebuildIndex,
-		VaultReaders: base.Readers, TextReaders: getTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
+		ChunkPolicy:        noteChunkPolicy{Chunks: res.Chunks, Profiles: exec.Runtime.Resolver},
+		ShouldRebuildIndex: c.ShouldRebuildIndex,
+		VaultReaders:       base.Readers, Writers: base.Writers, TextReaders: getTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
 	}
 	base.SyncSetting = syncSetting(settings)
 	base = setVaultSearch(base, plan.ChunkPolicy)
@@ -216,8 +215,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 }
 
 func setVaultSearch(v vaultParts, chunks noteChunkPolicy) vaultParts {
-	v.CutNotes = cutNotes(chunks)
-	v.SetNoteCut = func(scan *indexing.Scan) { setNoteCut(chunks, scan) }
+	v.ChunkPolicy = chunks
 	return v
 }
 

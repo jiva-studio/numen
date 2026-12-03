@@ -32,8 +32,6 @@ func openConnectionRows(install pluginInstall, exec *PluginExecution, settingsDe
 		Declared:    getDeclarations(s),
 		ReadStored:  createSettingsStore(s).ReadUncheckedFile,
 		Write:       getSettingsWriter(s),
-		Refresh:     install.Configuration.Refresh,
-		Report:      s.HandleError,
 	})
 }
 
@@ -43,6 +41,7 @@ func openConnectionDeps(install pluginInstall, exec *PluginExecution, settingsDe
 	}
 	deps := connection.NewDeps(openConnectionRepository(settingsDeps), settingsDeps.ConnectionTypes, install.Keys.Store,
 		openConnectionRows(install, exec, settingsDeps, vaultDeps), openDetection(install, exec, settingsDeps, vaultDeps))
+	deps = deps.AddPluginConfiguration(install.Configuration, settingsDeps.HandleError)
 	if options := openRowOptions(install, exec, deps); options != nil {
 		deps = deps.AddOptionLists(options)
 	}

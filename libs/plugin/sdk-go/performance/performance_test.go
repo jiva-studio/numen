@@ -34,3 +34,12 @@ func TestReadReplacesValuesItCannotUse(t *testing.T) {
 		t.Errorf("threads = %d, want 1", got)
 	}
 }
+
+func TestGetProviderTitleNamesEveryKnownProvider(t *testing.T) {
+	cases := map[string]string{"cpu": "CPU", "coreml": "Core ML", "cuda": "CUDA", "directml": "DirectML", "rocm": "ROCm", "tpu": "tpu"}
+	for provider, want := range cases {
+		if got := GetProviderTitle(provider); got != want {
+			t.Errorf("GetProviderTitle(%q) = %q, want %q", provider, got, want)
+		}
+	}
+}

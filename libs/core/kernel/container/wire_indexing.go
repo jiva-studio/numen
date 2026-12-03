@@ -11,7 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -31,9 +31,9 @@ type noteChunkPolicy struct {
 
 type vaultIndexPlan struct {
 	ChunkPolicy        noteChunkPolicy
-	ServiceDir         string
 	ShouldRebuildIndex bool
 	VaultReaders       vaultport.VaultReaders
+	Writers            vaultwriter.VaultWriters
 	TextReaders        textport.Readers
 	HandleError        func(error)
 }
@@ -56,17 +56,21 @@ func setNoteCut(c noteChunkPolicy, scan *indexing.Scan) {
 }
 
 func searchScan(c vaultIndexPlan, db *vaultIndex) indexing.Scan {
+	return createScan(c.VaultReaders, db, c.ChunkPolicy, newOrphanVersions(c.VaultReaders, c.Writers, db)).SetRebuild(c.ShouldRebuildIndex)
+}
+
+func createScan(walking vaultport.VaultReaders, db *vaultIndex, chunks noteChunkPolicy, orphans indexing.OrphanVersions) indexing.Scan {
 	scan := indexing.NewScan(
-		c.VaultReaders,
+		walking,
 		db.Vaults(),
 		db.Notes(),
 		db.NoteQueries(),
 		db.Maintenance(),
 		db.Sources(),
 	)
-	setNoteCut(c.ChunkPolicy, &scan)
+	setNoteCut(chunks, &scan)
 	scan.Walks = &db.Walks
-	return scan.SetRebuild(c.ShouldRebuildIndex)
+	return indexing.NewScanWithVersions(scan, orphans)
 }
 
 func readWholeVault(c vaultIndexPlan,
@@ -102,7 +106,7 @@ func createUnreadableFinder(refresh indexing.Refresh) func(ctx context.Context, 
 }
 
 func searchEmbed(c vaultIndexPlan, db *vaultIndex, source searchsourceport.Source, v domain.Vault) (embedchunks.Embed, error) {
-	store, err := derivedfile.OpenDerived(v.Path, vaultconfig.Options{ServiceDir: c.ServiceDir}, coreFolder)
+	store, err := derivedfile.OpenDerived(v.Path, c.Writers.Options, coreFolder)
 	if err != nil {
 		return embedchunks.Embed{}, err
 	}
@@ -119,6 +123,7 @@ func indexTexts(
 	index := indexing.NewIndex(indexing.IndexDeps{
 		Readers: c.VaultReaders, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
 		Texts: c.TextReaders, Sizes: cutter.Sizes, Legibility: cutter.Legibility, ShouldRebuildIndex: c.ShouldRebuildIndex,
+		Versions: newOrphanVersions(c.VaultReaders, c.Writers, db),
 	})
 	return indexing.NewHandlingIndex(index, c.HandleError, readNote), nil
 }

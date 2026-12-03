@@ -16,7 +16,7 @@ import (
 
 func (c searchCall) getRunErrorCode(needsVault bool) v1.ErrorCode {
 	if c.search == nil || c.search.Runs == nil {
-		return v1.ErrorCode_ERROR_CODE_NO_MODEL
+		return v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE
 	}
 	return c.getRefusal(needsVault)
 }

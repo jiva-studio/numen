@@ -40,8 +40,8 @@ type Supervisors struct {
 type processRun struct {
 	endpoint       transport.Endpoint
 	listenerPorts  map[string]int
-	modelProviders []plugin.ModelProvider
-	modelRevision  uint64
+	details        []plugin.ProcessDetail
+	detailRevision uint64
 	startTime      time.Time
 	isReleased     bool
 }

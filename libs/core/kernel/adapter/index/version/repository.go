@@ -37,7 +37,11 @@ func (r *Repository) GetVersions(ctx context.Context, vaultID domain.VaultID, pa
 }
 
 // GetVersionsUnder is the versions of a file, or of everything under a folder, in the order they were first recorded.
+// The folder "" is the whole vault.
 func (r *Repository) GetVersionsUnder(ctx context.Context, vaultID domain.VaultID, path string) ([]domain.TextVersion, error) {
+	if path == "" {
+		return r.ListVersions(ctx, vaultID)
+	}
 	first, past := getRangeUnder(path)
 	return r.query(ctx, listUnderSQL, string(vaultID), path, first, past)
 }

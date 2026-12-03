@@ -307,7 +307,7 @@ func (r memoryRepo) GetVersionsUnder(_ context.Context, path string) ([]domain.T
 	defer r.store.mu.Unlock()
 	var out []domain.TextVersion
 	for _, one := range r.store.versions[r.vault] {
-		if one.Path == path || strings.HasPrefix(one.Path, path+"/") {
+		if path == "" || one.Path == path || strings.HasPrefix(one.Path, path+"/") {
 			out = append(out, one)
 		}
 	}

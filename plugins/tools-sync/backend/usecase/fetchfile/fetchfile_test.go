@@ -353,7 +353,7 @@ func TestFetchFile_GetProgress_RunningDownload_ReturnsTheBytesOfTheRangesThatCam
 	if err := <-finished; err != nil {
 		t.Fatal(err)
 	}
-	want := fetchfile.Progress{Vault: synctest.PhoneVault, Bytes: 2 * fetchfile.RangeSize, Total: 5 << 20, IsStaged: false}
+	want := ports.FetchProgress{Vault: synctest.PhoneVault, Bytes: 2 * fetchfile.RangeSize, Total: 5 << 20, IsStaged: false}
 	if !isRunning || got != want {
 		t.Errorf("progress = %+v (running: %v), want %+v", got, isRunning, want)
 	}

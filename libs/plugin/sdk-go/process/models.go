@@ -122,20 +122,20 @@ func (m *ModelSessions) publish(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	rows := make([]*v1.ModelProvider, 0, len(m.counts))
+	rows := make([]*v1.ProcessDetail, 0, len(m.counts))
 	for row := range m.counts {
-		rows = append(rows, &v1.ModelProvider{Stage: row.stage, Provider: row.provider})
+		rows = append(rows, &v1.ProcessDetail{Label: row.stage, Value: performance.GetProviderTitle(row.provider)})
 	}
-	slices.SortFunc(rows, func(a, b *v1.ModelProvider) int {
-		if a.GetStage() != b.GetStage() {
-			return cmp.Compare(a.GetStage(), b.GetStage())
+	slices.SortFunc(rows, func(a, b *v1.ProcessDetail) int {
+		if a.GetLabel() != b.GetLabel() {
+			return cmp.Compare(a.GetLabel(), b.GetLabel())
 		}
-		return cmp.Compare(a.GetProvider(), b.GetProvider())
+		return cmp.Compare(a.GetValue(), b.GetValue())
 	})
 	rpc := numenv1connect.NewHostProcessServiceClient(transport.GetHTTPClient(), endpoint.BaseURL, transport.BuildOptions(endpoint)...)
 	ctx, cancel := context.WithTimeout(ctx, reportTimeout)
 	defer cancel()
-	_, err = rpc.ReportModelProviders(ctx, connect.NewRequest(&v1.ReportModelProvidersRequest{Providers: rows, Revision: m.revision}))
+	_, err = rpc.ReportDetails(ctx, connect.NewRequest(&v1.ReportDetailsRequest{Details: rows, Revision: m.revision}))
 	return err
 }
 
