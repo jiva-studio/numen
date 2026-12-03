@@ -178,3 +178,10 @@ func truncatePropertyValue(val string) string {
 	}
 	return strconv.Quote(prefix + "... [truncated]")
 }
+
+// Crash is what the Go runtime wrote when an earlier run of the process ended in an unrecovered panic
+// or a fatal error, and when the file holding it was last written.
+type Crash struct {
+	Text      string
+	WrittenAt time.Time
+}

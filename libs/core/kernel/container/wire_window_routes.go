@@ -218,6 +218,7 @@ func openOptionalRecordLog(indexPath string, res *Resources) func(domainlogs.Ent
 func mountLogs(w *windowRoutes, entries *logsusecase.Entries, install pluginInstall, settingsDeps settingsParts, vaultDeps vaultParts) {
 	record := openRecordLog(vaultDeps.IndexPath, entries, settingsDeps.SettingsFiles.GetLogLevel, vaultDeps.Clock)
 	watch := logsusecase.NewWatch(entries, logfiles.NewBesideIndex(vaultDeps.IndexPath), vaultDeps.Clock)
+	reportCrash(vaultDeps.IndexPath, record, settingsDeps.HandleError)
 	w.page.Gate.SetCallTrace(vaultDeps.Clock, vaultDeps.RecordLog)
 	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) {
 		l.Logs = record
@@ -375,4 +376,10 @@ func mountRemoteVaults(w *windowRoutes, ports registry.Ports, add vault.Add, plu
 		vault.NewSuggestVaultPath(plugins.newVaultsFolder, user, folders, folders),
 		vault.NewOpenRemoteVault(ports.Vaults, ports.Remover, vault.RemoteVaultPlaces{Paths: folders, Folders: folders, User: user}, add, plugins.remoteVaults, now),
 	), w.page.Gate.CountQuestions())))
+}
+
+func reportCrash(indexPath string, record *logsusecase.Record, handleError func(error)) {
+	if err := logsusecase.NewReportCrash(logfiles.NewCrashFileBesideIndex(indexPath), record).Execute(); err != nil {
+		handleError(err)
+	}
 }

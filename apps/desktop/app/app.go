@@ -61,6 +61,7 @@ func Run(opt *Options) error {
 	if opt.RegistryPath != "" {
 		cfg.RegistryPath = opt.RegistryPath
 	}
+	recordCrashes(cfg.IndexPath, os.Stderr)
 	cfg.ShouldRebuildIndex = opt.RebuildIndex
 	cfg.SafeMode = opt.SafeMode
 	applyWebviewEnvironment(cfg)
@@ -85,6 +86,15 @@ func Run(opt *Options) error {
 		return errors.Join(err, dialogErr)
 	}
 	return err
+}
+
+func recordCrashes(indexPath string, out io.Writer) {
+	if err := container.RecordCrashes(indexPath); err != nil {
+		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
+		if _, writeErr := fmt.Fprintln(out, "numen:", err); writeErr != nil {
+			return
+		}
+	}
 }
 
 func makeServices(out io.Writer) platform.Installation {
