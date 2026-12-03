@@ -4,8 +4,11 @@
  */
 import {
   defineAsyncComponent,
+  getCurrentInstance,
   h,
   isRef,
+  onErrorCaptured,
+  ref,
   Teleport,
   type Component,
   type Ref,
@@ -97,6 +100,21 @@ export function attachPluginRoot(el: HTMLElement | null): ShadowRoot | null {
     }
   }
   return null
+}
+
+/**
+ * The error the component of a plugin raised, kept so the pane draws it in place of the component.
+ * The error is handed to the error handler of the window too, which records it in the application log.
+ */
+export function useCapturedError(): Ref<Error | null> {
+  const error = ref<Error | null>(null)
+  const config = getCurrentInstance()?.appContext.config
+  onErrorCaptured((err, instance, info) => {
+    error.value = err instanceof Error ? err : new Error(String(err))
+    config?.errorHandler?.(err, instance, info)
+    return false
+  })
+  return error
 }
 
 export function renderFallback(pluginId: string, error: Error) {

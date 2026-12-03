@@ -1,10 +1,9 @@
-import { createApp } from 'vue'
 import { createKeepaliveTransport, createOriginTransport } from '@numen/core-client'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createFrameRuntimeLoader, openExternalUrl } from '@numen/plugin-loader'
 import { interceptExternalLinks } from './features/external-links'
 import { refuseBrowserMenu } from './features/browser-menu'
-import { createRoot } from './app/createRoot'
+import { createWindowApp } from './app/createWindowApp'
 
 refuseBrowserMenu()
 
@@ -17,6 +16,7 @@ interceptExternalLinks((href) => {
   runInBackground(openExternalUrl(href, loadFrameRuntime), reportFailure)
 })
 
-createApp(
-  createRoot({ transport: createOriginTransport(), keepalive: createKeepaliveTransport() }),
+createWindowApp(
+  { transport: createOriginTransport(), keepalive: createKeepaliveTransport() },
+  window,
 ).mount('#app')

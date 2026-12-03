@@ -194,6 +194,24 @@ describe('the pane of a declared kind', () => {
     expect(view.text()).toContain('the graph is gone')
   })
 
+  it('hands the error of the component to the error handler of the window', async () => {
+    const failure = new Error('the graph is gone')
+    const Broken = defineComponent({
+      setup: () => () => {
+        throw failure
+      },
+    })
+    const errorHandler = vi.fn()
+    const view = mount(createDeclaredPane('md.numen.sample', Broken), {
+      props: { state: {} },
+      global: { config: { errorHandler } },
+    })
+    await view.vm.$nextTick()
+
+    expect(errorHandler.mock.calls).toEqual([[failure, expect.anything(), expect.any(String)]])
+    expect(view.text()).toContain('the graph is gone')
+  })
+
   it('draws nothing where the plugin gives no component', () => {
     const view = mount(createDeclaredPane('p', null), { props: { state: {} } })
 

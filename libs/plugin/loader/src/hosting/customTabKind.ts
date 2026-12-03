@@ -5,7 +5,6 @@ import {
   computed,
   defineComponent,
   onBeforeUnmount,
-  onErrorCaptured,
   onMounted,
   reactive,
   ref,
@@ -42,6 +41,7 @@ import {
   renderPaneContent,
   renderWrapper,
   stripMarkdownExtension,
+  useCapturedError,
   type PluginComponentSource,
 } from './pane/pluginView'
 import { createLineReveal } from './customTabReveal'
@@ -75,16 +75,11 @@ function createPluginPaneWrapper(
     // Stryker disable next-line ObjectLiteral,BooleanLiteral: Vue prop descriptor
     props: { state: { type: null, required: true } },
     setup(props) {
-      const error = ref<Error | null>(null)
+      const error = useCapturedError()
       const hostEl = shallowRef<HTMLElement | null>(null)
       const shadowRoot = shallowRef<ShadowRoot | null>(null)
       const isReady = ref(false)
       let releaseStyle: (() => void) | undefined
-
-      onErrorCaptured((err) => {
-        error.value = err instanceof Error ? err : new Error(String(err))
-        return false
-      })
 
       onMounted(() => {
         shadowRoot.value = attachPluginRoot(hostEl.value)
