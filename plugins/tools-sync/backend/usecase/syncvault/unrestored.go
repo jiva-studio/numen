@@ -10,8 +10,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 )
 
-// reportUnrestoredFiles drops the files a recovery could not bring back whose record has another head now or is gone, and
-// warns of the rest once they waited restore.UnrestoredWait.
 func (p *pass) reportUnrestoredFiles(ctx context.Context) error {
 	store := p.use.deps.Restore.Unrestored
 	files, err := store.ReadUnrestoredFiles(ctx, p.id)
