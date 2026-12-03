@@ -36,7 +36,7 @@ type Deps struct {
 	Absences        localchanges.DetectState
 	RemovalDelay    func() time.Duration
 	Digests         ports.Digests
-	Conflicts       ports.ConflictResolver
+	Conflicts       pull.Resolver
 	LazyHeavy       bool
 	Downloads       *download.DownloadFile
 	Retries         *pull.Retries

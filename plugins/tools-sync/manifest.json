@@ -1,7 +1,7 @@
 {
   "id": "md.numen.tools.sync",
   "name": "Numen Sync",
-  "version": "2026.12.5",
+  "version": "2026.12.6",
   "protocol": 1,
   "description": "Synchronizes your vaults across devices",
   "targets": ["desktop.editor", "mobile.app"],

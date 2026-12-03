@@ -1,4 +1,4 @@
-package conflict_test
+package resolveconflict_test
 
 import (
 	"context"
@@ -12,9 +12,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/conflict"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
 )
 
 const (
@@ -28,7 +28,7 @@ const (
 type setup struct {
 	root *hosttest.Vault
 	host ports.Host
-	res  *conflict.Resolver
+	res  *resolveconflict.ResolveConflict
 }
 
 func newSetup(t *testing.T) *setup {
@@ -37,7 +37,7 @@ func newSetup(t *testing.T) *setup {
 	h := synctest.Host{Root: root}
 	return &setup{
 		root: root, host: h,
-		res: conflict.New(conflict.Deps{Host: h}),
+		res: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: h}),
 	}
 }
 
@@ -68,7 +68,7 @@ func TestResolve_WritesTheHeadOverTheNoteAndKeepsTheLocalTextInACopy(t *testing.
 	s.root.WriteFile(list, "eggs")
 	var replaced int
 
-	outcome, err := s.res.Resolve(t.Context(), s.input(t, list, "bread", &replaced))
+	outcome, err := s.res.Execute(t.Context(), s.input(t, list, "bread", &replaced))
 
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestResolve_KeepsTheLocalTextInAnotherCopyWhenTheNoteHasTheNameOfTheCopy(t 
 	s.root.WriteFile(named, "eggs")
 	var replaced int
 
-	outcome, err := s.res.Resolve(t.Context(), s.input(t, named, "bread", &replaced))
+	outcome, err := s.res.Execute(t.Context(), s.input(t, named, "bread", &replaced))
 
 	if err != nil {
 		t.Fatal(err)
@@ -117,7 +117,7 @@ func TestResolve_WritesTheCopyBeforeTheHeadReplacesTheNote(t *testing.T) {
 		return replace(ctx, baseline)
 	}
 
-	if _, err := s.res.Resolve(t.Context(), in); err != nil {
+	if _, err := s.res.Execute(t.Context(), in); err != nil {
 		t.Fatal(err)
 	}
 
@@ -137,7 +137,7 @@ func TestResolve_ReplacesTheNoteWithTheBaselineOfTheLocalStat(t *testing.T) {
 		return replace(ctx, got)
 	}
 
-	if _, err := s.res.Resolve(t.Context(), in); err != nil {
+	if _, err := s.res.Execute(t.Context(), in); err != nil {
 		t.Fatal(err)
 	}
 
@@ -152,7 +152,7 @@ func TestResolve_FailsWhenTheCopyCannotBeCreated(t *testing.T) {
 	s.root.RefuseWriting(listCopy, host.ErrStale)
 	var replaced int
 
-	_, err := s.res.Resolve(t.Context(), s.input(t, list, "bread", &replaced))
+	_, err := s.res.Execute(t.Context(), s.input(t, list, "bread", &replaced))
 
 	if err == nil {
 		t.Fatal("Resolve = nil, want the error of the copy")
@@ -167,7 +167,7 @@ func TestResolve_NumbersTheCopyWhenTheNameIsTakenByOtherText(t *testing.T) {
 	s.root.WriteFile(list, "eggs")
 	s.root.WriteFile(listCopy, "milk")
 
-	outcome, err := s.res.Resolve(t.Context(), s.input(t, list, "bread", new(int)))
+	outcome, err := s.res.Execute(t.Context(), s.input(t, list, "bread", new(int)))
 
 	if err != nil {
 		t.Fatal(err)
@@ -185,7 +185,7 @@ func TestResolve_ReusesACopyOfTheSameTextAfterACrash(t *testing.T) {
 	s.root.WriteFile(list, "eggs")
 	s.root.WriteFile(listCopy, "eggs")
 
-	outcome, err := s.res.Resolve(t.Context(), s.input(t, list, "bread", new(int)))
+	outcome, err := s.res.Execute(t.Context(), s.input(t, list, "bread", new(int)))
 
 	if err != nil {
 		t.Fatal(err)
@@ -213,7 +213,7 @@ func TestResolve_WritesTheHeadOverAFileThatIsNotANoteAndKeepsTheLocalBytesInACop
 			s := newSetup(t)
 			s.root.WriteFile(file.path, "edited here \x89\x00\xff")
 
-			outcome, err := s.res.Resolve(t.Context(), s.input(t, file.path, "edited there", new(int)))
+			outcome, err := s.res.Execute(t.Context(), s.input(t, file.path, "edited there", new(int)))
 
 			if err != nil {
 				t.Fatal(err)
@@ -236,12 +236,12 @@ func TestResolve_NumbersTheCopyOfAFileThatIsNotANoteOnASecondConflictTheSameDay(
 		t.Run(file.path, func(t *testing.T) {
 			s := newSetup(t)
 			s.root.WriteFile(file.path, "first local")
-			if _, err := s.res.Resolve(t.Context(), s.input(t, file.path, "first head", new(int))); err != nil {
+			if _, err := s.res.Execute(t.Context(), s.input(t, file.path, "first head", new(int))); err != nil {
 				t.Fatal(err)
 			}
 			s.root.WriteFile(file.path, "second local")
 
-			outcome, err := s.res.Resolve(t.Context(), s.input(t, file.path, "second head", new(int)))
+			outcome, err := s.res.Execute(t.Context(), s.input(t, file.path, "second head", new(int)))
 
 			if err != nil {
 				t.Fatal(err)
@@ -261,7 +261,7 @@ func TestResolve_ReusesTheCopyOfAFileWithTheSameBytes(t *testing.T) {
 	s.root.WriteFile(pdf, "edited here")
 	s.root.WriteFile("Papers/Report (conflict 2026-11-23).pdf", "edited here")
 
-	outcome, err := s.res.Resolve(t.Context(), s.input(t, pdf, "edited there", new(int)))
+	outcome, err := s.res.Execute(t.Context(), s.input(t, pdf, "edited there", new(int)))
 
 	if err != nil {
 		t.Fatal(err)
@@ -284,7 +284,7 @@ func TestResolve_ReplacesAFileWithTheBaselineOfTheLocalStat(t *testing.T) {
 		return nil
 	}
 
-	if _, err := s.res.Resolve(t.Context(), in); err != nil {
+	if _, err := s.res.Execute(t.Context(), in); err != nil {
 		t.Fatal(err)
 	}
 
@@ -300,7 +300,7 @@ func TestResolve_ReturnsTheErrorOfTheHeadAndKeepsTheLocalFileOfAnotherKind(t *te
 	refused := errors.New("the host refuses the file")
 	in.Head.Replace = func(context.Context, domain.FileStat) error { return refused }
 
-	_, err := s.res.Resolve(t.Context(), in)
+	_, err := s.res.Execute(t.Context(), in)
 
 	if !errors.Is(err, refused) {
 		t.Errorf("error = %v, want the error of the head", err)
@@ -314,7 +314,7 @@ func TestResolve_NamesTheCopyOfANoteInAFolderInItsFolder(t *testing.T) {
 	s := newSetup(t)
 	s.root.WriteFile("Daily/Monday.md", "tea")
 
-	outcome, err := s.res.Resolve(t.Context(), s.input(t, "Daily/Monday.md", "rice", new(int)))
+	outcome, err := s.res.Execute(t.Context(), s.input(t, "Daily/Monday.md", "rice", new(int)))
 
 	if err != nil {
 		t.Fatal(err)
@@ -330,7 +330,7 @@ func TestResolve_UsesTheDayOfTheInput(t *testing.T) {
 	in := s.input(t, list, "bread", new(int))
 	in.Day = time.Date(2027, time.January, 5, 8, 0, 0, 0, time.UTC)
 
-	outcome, err := s.res.Resolve(t.Context(), in)
+	outcome, err := s.res.Execute(t.Context(), in)
 
 	if err != nil {
 		t.Fatal(err)
