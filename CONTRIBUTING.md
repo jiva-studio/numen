@@ -1,5 +1,11 @@
 # Contributing
 
+## Contributor License Agreement
+
+Numen is licensed under the GNU AGPL v3.0. Because app stores such as the Apple App Store impose terms that conflict with the AGPL v3.0, all contributors must sign the [Contributor License Agreement](CLA.md) before a pull request can be merged.
+
+You keep the copyright to your code and it stays AGPL v3.0 — the agreement only grants permission to distribute official Numen builds through app stores and link them with required platform SDKs. When you open your first pull request, CLA Assistant posts a link to sign it with your GitHub account.
+
 ## Layout
 
 The repository root is organized into top-level directories:
