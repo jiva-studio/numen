@@ -75,7 +75,7 @@ export function createJoinLink(options: JoinLinkOptions) {
   function dispose(): void {
     stopWatching()
     scan.dispose()
-    session.dispose()
+    session.lifetime.dispose()
   }
 
   scan.open()

@@ -36,14 +36,14 @@ export function createHostLink(options: HostLinkOptions) {
         : undefined,
   }))
 
-  session.open()
+  session.lifetime.open()
 
   return {
     state,
     submit: actions.submit,
     decline: actions.decline,
     copy,
-    dispose: session.dispose,
+    dispose: session.lifetime.dispose,
   }
 }
 

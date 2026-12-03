@@ -13,7 +13,7 @@ import { createLinkSession } from './createLinkSession'
 const openSession = (overrides: Partial<IdentityCalls>, role: LinkRole = 'joiner') => {
   const store = createIdentityStore(wrapIdentityClient(createIdentityClient(overrides)), vi.fn())
   const session = createLinkSession(() => store.devices.link, role)
-  session.open()
+  session.lifetime.open()
   return { session, answers: session.answers }
 }
 
@@ -94,7 +94,7 @@ describe('createLinkSession', () => {
       cancelLink,
     })
     await session.start('show')
-    session.dispose()
+    session.lifetime.dispose()
     await vi.advanceTimersByTimeAsync(0)
     expect(cancelLink).toHaveBeenCalledOnce()
   })
@@ -124,7 +124,7 @@ describe('createLinkSession', () => {
     })
     const starting = session.start('show')
     await vi.advanceTimersByTimeAsync(0)
-    session.dispose()
+    session.lifetime.dispose()
     finish(createLinkInfo())
     await starting
     await vi.advanceTimersByTimeAsync(2000)
@@ -144,7 +144,7 @@ describe('createLinkSession', () => {
     await session.start('show')
     getLink.mockClear()
     const asking = answers.decide(true)
-    session.dispose()
+    session.lifetime.dispose()
     finish()
     await asking
     expect(getLink).not.toHaveBeenCalled()
