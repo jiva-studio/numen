@@ -3,7 +3,7 @@
  * The view of the `conversation` capability, drawn into a panel of the plugin that mounts it.
  */
 import { useTemplateRef } from 'vue'
-import type { ConversationContext } from '@numen/plugin-sdk'
+import type { ConversationContext } from '../types'
 import Agent from './Agent.vue'
 import { WORDS as words } from '../words'
 import { useConversationView } from '../model/useConversationView'

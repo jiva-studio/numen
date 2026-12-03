@@ -26,7 +26,6 @@ export { createPluginTexts } from './pluginTexts'
 export { APP_COMMAND_OWNER, formatCommandId, getCommandOwner } from './commandId'
 export {
   APP_KEYBINDINGS,
-  CONVERSATION,
   SHARED_COMMANDS,
   SLOT,
   VAULT_SUMMARY,

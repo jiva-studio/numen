@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, effectScope, h, onScopeDispose } from 'vue'
-import { CONVERSATION, VAULT_SUMMARY, openExternalUrl } from '@numen/plugin-loader'
+import { VAULT_SUMMARY, openExternalUrl } from '@numen/plugin-loader'
 import { createCoreTransport, createMockManifest } from '@numen/core-client/testing'
 import type {
   BackgroundTaskHost,
@@ -15,6 +15,8 @@ import { createWindowTabs } from '@/entities/tab'
 import { createWindowRelations } from '@/entities/vault'
 import { createWindowClients } from '@/shared/api/clients'
 import { createShellHost as createHost } from './host'
+
+const CONVERSATION = 'md.numen.views.agent.chat.conversation'
 
 /** Connections that end every call at once, for a conversation view that needs them. */
 const CONNECTIONS: ConnectionHost = {

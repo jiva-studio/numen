@@ -56,9 +56,9 @@ import {
 
 // MockMountedView records one mountView call of a plugin under test, and whether its view was disposed.
 export interface MockMountedView {
-  readonly capability: ViewCapability
+  readonly capability: string
   readonly element: HTMLElement
-  readonly context: ViewContexts[ViewCapability]
+  readonly context: object
   isDisposed: boolean
   focusCount: number
 }
@@ -381,10 +381,10 @@ export function createMockPluginContext(initialValues?: MockPluginContextInit): 
 }
 
 function createMockMountView(mounted: MockMountedView[]): PluginUi['mountView'] {
-  return <C extends ViewCapability>(
+  return <C extends string>(
     capability: C,
     element: HTMLElement,
-    viewContext: ViewContexts[C],
+    viewContext: C extends ViewCapability ? ViewContexts[C] : object,
   ): MountedView => {
     const view: MockMountedView = {
       capability,

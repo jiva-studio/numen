@@ -207,7 +207,7 @@ func listTextKindIssues(kinds []TextKind) []error {
 // GetApplicationViewCapabilities returns the kinds of view the application defines. A plugin draws one for
 // others to mount only when its manifest lists the kind under contributes.viewCapabilities.
 func GetApplicationViewCapabilities() []string {
-	return []string{"conversation", "note-editor", "vault-summary"}
+	return []string{"note-editor", "vault-summary"}
 }
 
 func (m Manifest) listViewCapabilityIssues() []error {

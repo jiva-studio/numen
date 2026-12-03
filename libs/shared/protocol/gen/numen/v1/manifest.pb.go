@@ -397,7 +397,7 @@ type ManifestContributes struct {
 	// application.
 	Keybindings []*ManifestKeybinding `protobuf:"bytes,19,rep,name=keybindings,proto3" json:"keybindings,omitempty"`
 	// view_capabilities are the kinds of view the plugin's frontend draws for other plugins to mount: a
-	// kind the application defines (conversation, note-editor, vault-summary) or a kind named after the
+	// kind the application defines (note-editor, vault-summary) or a kind named after the
 	// plugin id. The frontend registers a view only for a kind listed here.
 	ViewCapabilities []string `protobuf:"bytes,20,rep,name=view_capabilities,json=viewCapabilities,proto3" json:"view_capabilities,omitempty"`
 	// drop_handlers are the kinds of dropped data the plugin's frontend takes. The frontend registers a
