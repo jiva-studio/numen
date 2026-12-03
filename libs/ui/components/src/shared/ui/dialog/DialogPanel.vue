@@ -5,6 +5,7 @@ import { doc } from '@/shared/api/dom'
 import type { DialogEvents, DialogPanelProps } from './Dialog.types'
 import { getTabbables } from './focusables'
 import { makeOutsideInert } from './inertOutside'
+import { usePageEscape } from './pageEscape'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<DialogPanelProps>(), {
@@ -26,6 +27,7 @@ const backdrop = useTemplateRef<HTMLElement>('backdrop')
 const panel = useTemplateRef<HTMLElement>('panel')
 const active = doc.activeElement
 const opener = active instanceof HTMLElement ? active : null
+usePageEscape(backdrop, () => emit('cancel'))
 
 /* ---------------------------------- Hooks --------------------------------- */
 let restorePage: (() => void) | undefined

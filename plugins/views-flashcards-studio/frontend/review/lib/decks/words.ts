@@ -65,14 +65,17 @@ export const getStoppedWords = (
  */
 export const getGoalWords = (settings: Settings, today: string): string => {
   switch (settings.goal) {
+    // Stryker restore next-line StringLiteral
     case 'retention':
       return `${formatPercent(settings.retention)} remembered`
+    // Stryker restore next-line StringLiteral
     case 'date': {
       if (!settings.byDate) return formatStopReasonMessage(StopReason.NO_DAY)
       const daysLeft = countDays(today, settings.byDate)
       if (daysLeft <= 0) return `by ${getDayWords(settings.byDate)}`
       return `${formatCount(daysLeft, 'day')} to ${getDayWords(settings.byDate)}`
     }
+    // Stryker restore next-line StringLiteral
     case 'minutes':
       if (settings.minutesADay === 0) return formatStopReasonMessage(StopReason.NO_MINUTES)
       return `${formatCount(settings.minutesADay, 'minute')} a day`
