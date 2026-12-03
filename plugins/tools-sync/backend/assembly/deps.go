@@ -2,6 +2,7 @@ package assembly
 
 import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listvaults"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
@@ -38,5 +39,13 @@ func NewReceiveDeps(deps syncvault.Deps) receive.Deps {
 	return receive.Deps{
 		Shares: deps.Shares, ShareFormat: deps.ShareFormat, RevisionFormat: deps.ShareRevisionFormat, Opener: deps.BlobDecoder, Crypto: deps.Crypto, Box: deps.Box, Identity: deps.Identity, Host: deps.Host,
 		Notes: deps.Notes, Links: deps.State, Records: deps.State, Statuses: deps.Progress, Vaults: deps.Vaults, Folders: deps.Folders, Clock: deps.Clock, Locker: deps.Locker,
+	}
+}
+
+// NewEndorseDeps returns the dependencies of the endorsement of the vaults under the newest key over those of a pass.
+func NewEndorseDeps(deps syncvault.Deps) endorse.Deps {
+	return endorse.Deps{
+		Identity: deps.Identity, Catalog: deps.CatalogAccess, CatalogFormat: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto,
+		Shares: share.NewReadShares(NewShareDeps(deps)), Revisions: deps.Revisions, Format: deps.RevisionFormat, Random: deps.Random,
 	}
 }
