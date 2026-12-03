@@ -328,6 +328,7 @@ func (u *RunSync) finish(ctx context.Context, failed *failure, isConnected bool)
 	}
 	if errors.As(failed.err, new(sessiondomain.RateLimitedError)) {
 		u.round.limited = failed
+		u.round.retryAfter = max(u.round.retryAfter, getRetryAfter(failed.err))
 		return true, nil
 	}
 	return true, u.raiseFailed(ctx, failed.vault, failed.err)
