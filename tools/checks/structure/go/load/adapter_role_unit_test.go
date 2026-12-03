@@ -175,7 +175,7 @@ var _ *save.Service
 	if len(refs) != 3 {
 		t.Errorf("ListReferences = %+v, want exactly 3 non-test port references", refs)
 	}
-	nilRefs := ListReferences(dbPkg, func(obj types.Object) bool {
+	nilRefs := ListReferences(dbPkg, func(types.Object) bool {
 		return true
 	}, func(types.Object) types.Object { return nil })
 	if len(nilRefs) != 0 {
