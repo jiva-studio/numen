@@ -48,4 +48,4 @@ The embedded root is a first key generated on a development machine and must be 
 
 ## Revoke boundaries
 
-A revoke in the chain records the head of each log of the account that holds an entry of the revoked device (`identity.LogPosition`). The log id of the catalog is `GetCatalogLogID` (`0x01`); the id of a share log is `GetShareLogID` (`0x02` and the share root id). `AppendChain` refuses a revoke whose boundaries are not the stored heads with `FAILED_PRECONDITION` and a `RevokeBoundaryStale` detail, read as `ErrRevokeBoundaryStale`.
+A revoke in the chain records the head of each log of the account that holds an entry of the revoked device (`identity.LogPosition`). The log id of the catalog is `0x01`; the id of a share log is `0x02` followed by the share root id. `AppendChain` refuses a revoke whose boundaries are not the stored heads with `FAILED_PRECONDITION` and a `RevokeBoundaryStale` detail, read as `ErrRevokeBoundaryStale`.
