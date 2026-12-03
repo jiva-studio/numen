@@ -7,9 +7,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { Component } from 'vue'
 import { EditorView } from '@codemirror/view'
-import { NOTE_EDITOR, type HostServices, type ViewRegistration } from '@numen/plugin-sdk'
-import { activate, MarkdownNoteEditor } from './index'
-import { createEditorSettingsContext } from './testing/editorSettings'
+import {
+  NOTE_EDITOR,
+  type HostServices,
+  type PluginContext,
+  type ViewRegistration,
+} from '@numen/plugin-sdk'
+import { activate } from './index'
+import { createEditorSettingsContext, getNoteTab } from './testing/editorSettings'
 
 let wrapper: VueWrapper | null = null
 
@@ -37,8 +42,8 @@ const getEditor = (): EditorView => {
 const isWrapped = (view: EditorView) => view.contentDOM.classList.contains('cm-lineWrapping')
 const hasNumbers = (view: EditorView) => view.dom.querySelector('.cm-lineNumbers') !== null
 
-const openTab = async () => {
-  wrapper = mount(MarkdownNoteEditor, {
+const openTab = async (context: PluginContext) => {
+  wrapper = mount(getNoteTab(context), {
     props: { modelValue: 'hello', filePath: 'test.md' },
     attachTo: document.body,
   })
@@ -50,7 +55,7 @@ describe('the editor of a note tab', () => {
     const { context } = createEditorSettingsContext(undefined)
     activate(context, { vault: {}, ui: {} } as unknown as HostServices)
 
-    await openTab()
+    await openTab(context)
 
     expect(findEditor()).toBeNull()
   })
@@ -58,7 +63,7 @@ describe('the editor of a note tab', () => {
   it('is created once the editor settings arrive', async () => {
     const { context, set } = createEditorSettingsContext(undefined)
     activate(context, { vault: {}, ui: {} } as unknown as HostServices)
-    await openTab()
+    await openTab(context)
 
     set({ lineNumbers: false, softWrap: true })
     await flushPromises()
@@ -71,7 +76,7 @@ describe('the editor of a note tab', () => {
     const { context } = createEditorSettingsContext({ lineNumbers: false, softWrap: true })
     activate(context, { vault: {}, ui: {} } as unknown as HostServices)
 
-    await openTab()
+    await openTab(context)
 
     expect(findEditor()).not.toBeNull()
   })
@@ -80,7 +85,7 @@ describe('the editor of a note tab', () => {
     const { context } = createEditorSettingsContext({ lineNumbers: false, softWrap: true })
     activate(context, { vault: {}, ui: {} } as unknown as HostServices)
 
-    await openTab()
+    await openTab(context)
 
     expect(isWrapped(getEditor())).toBe(true)
     expect(hasNumbers(getEditor())).toBe(false)
@@ -90,7 +95,7 @@ describe('the editor of a note tab', () => {
     const { context } = createEditorSettingsContext({ lineNumbers: true, softWrap: false })
     activate(context, { vault: {}, ui: {} } as unknown as HostServices)
 
-    await openTab()
+    await openTab(context)
 
     expect(isWrapped(getEditor())).toBe(false)
     expect(hasNumbers(getEditor())).toBe(true)
@@ -99,7 +104,7 @@ describe('the editor of a note tab', () => {
   it('switches the wrap and the numbers of the open editor when the settings change, and keeps its text', async () => {
     const { context, set } = createEditorSettingsContext({ lineNumbers: true, softWrap: false })
     activate(context, { vault: {}, ui: {} } as unknown as HostServices)
-    await openTab()
+    await openTab(context)
     const view = getEditor()
     expect([isWrapped(view), hasNumbers(view)]).toStrictEqual([false, true])
 
@@ -114,7 +119,7 @@ describe('the editor of a note tab', () => {
   it('switches the wrap alone and leaves the numbers as they were', async () => {
     const { context, set } = createEditorSettingsContext({ lineNumbers: true, softWrap: true })
     activate(context, { vault: {}, ui: {} } as unknown as HostServices)
-    await openTab()
+    await openTab(context)
 
     set({ lineNumbers: true, softWrap: false })
     await flushPromises()
@@ -128,7 +133,7 @@ describe('the editor of a note tab', () => {
     const second = createEditorSettingsContext(undefined)
     activate(second.context, { vault: {}, ui: {} } as unknown as HostServices)
 
-    await openTab()
+    await openTab(second.context)
 
     expect(findEditor()).toBeNull()
   })
@@ -149,7 +154,7 @@ describe('the editor of a note tab', () => {
     })
     activate(context, { vault: {}, ui: {} } as unknown as HostServices)
 
-    await openTab()
+    await openTab(context)
 
     const view = getEditor()
     expect([isWrapped(view), hasNumbers(view)]).toStrictEqual([true, false])

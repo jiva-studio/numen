@@ -1,21 +1,18 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { Component } from 'vue'
 import { EditorView } from '@codemirror/view'
-import { NOTE_EDITOR, type HostServices } from '@numen/plugin-sdk'
+import { NOTE_EDITOR } from '@numen/plugin-sdk'
 import { createNoteEditorView } from './noteEditorView'
-import { activate } from '../index'
+import { createNoteEditorEnvironment } from '../model/createNoteEditorEnvironment'
 import { createEditorSettingsContext } from '../testing/editorSettings'
 
 const reported = (text: string): Error => Object.assign(new Error(text), { name: 'ReportedError' })
 
-const loadEditorSettings = () =>
-  activate(createEditorSettingsContext({ lineNumbers: false, softWrap: true }).context, {
-    vault: {},
-    ui: {},
-  } as unknown as HostServices)
-
-beforeEach(loadEditorSettings)
+const environment = createNoteEditorEnvironment(
+  createEditorSettingsContext({ lineNumbers: false, softWrap: true }).context.settings,
+  undefined,
+)
 
 let wrapper: VueWrapper | null = null
 
@@ -32,7 +29,7 @@ const createNotes = (body = 'A bell over the door.\n') => ({
 })
 
 const open = async (notes: ReturnType<typeof createNotes>, path = 'Shed.md') => {
-  const view = createNoteEditorView(notes)
+  const view = createNoteEditorView(notes, environment)
   wrapper = mount(view.component as Component, {
     props: { context: { path } },
     attachTo: document.body,
@@ -45,7 +42,7 @@ const open = async (notes: ReturnType<typeof createNotes>, path = 'Shed.md') => 
 
 describe('createNoteEditorView', () => {
   it('declares the note-editor capability', () => {
-    expect(createNoteEditorView(createNotes()).capability).toBe(NOTE_EDITOR)
+    expect(createNoteEditorView(createNotes(), environment).capability).toBe(NOTE_EDITOR)
   })
 
   it('shows the note at the path of its context', async () => {
