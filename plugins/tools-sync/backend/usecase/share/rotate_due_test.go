@@ -205,7 +205,7 @@ func (unreachableChains) GetReaderChains(context.Context, []byte, [][]byte) (dom
 	return domainshare.ReaderChains{}, errors.New("the server is unreachable")
 }
 
-func TestSyncVault_SendsNoNoteAndWarnsWhileTheChainsOfTheReadersCannotBeRead(t *testing.T) {
+func TestSyncVault_SendsNoNoteAndReportsAWarningWhileTheChainsOfTheReadersCannotBeRead(t *testing.T) {
 	w := newReaderRevokeWorld(t)
 	revokePhone(t, w.laptop, w.phone)
 	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
