@@ -17,9 +17,11 @@ const sealedKeySize = 4 + keySize
 // Opener opens a box sealed to the account of this device for the sync plugin.
 type Opener func(ctx context.Context, boxContext, sealed []byte) ([]byte, error)
 
-// Authors tells which signing keys of the owner may be the author of an entry at its position in a log.
+// Authors tells which signing keys of the owner may be the author of an entry at its position in a log, and the boundary
+// a log must reach for an entry of a revoked device to count.
 type Authors interface {
 	IsTrustedAt(signKey, log []byte, version uint64, entryID [32]byte) bool
+	NewBoundaryPins(log []byte) identity.BoundaryPins
 }
 
 // Rules are what a reader checks a share log against.
@@ -62,22 +64,31 @@ func (f *Follower) GetPosition() Position { return f.position }
 
 // Follow verifies the entries, which must continue the position, and takes the seals addressed to the reader. The
 // entry that removes the reader ends its share; a later entry that adds the same reader again starts it anew, and the
-// keys of the epochs before stay with the reader.
+// keys of the epochs before stay with the reader. Entries of a revoked device below its boundary count only when the
+// entries reach the boundary with the recorded hash.
 func (f *Follower) Follow(ctx context.Context, entries []*LogEntry) error {
+	pins := f.rules.Authors.NewBoundaryPins(f.rules.LogID)
 	for _, entry := range entries {
-		if err := f.apply(ctx, entry); err != nil {
+		if err := f.apply(ctx, entry, pins); err != nil {
 			return err
 		}
+	}
+	if err := pins.CheckReached(f.position.Version); err != nil {
+		return fmt.Errorf("%w: %w", ErrDamagedLog, err)
 	}
 	return f.walkBack()
 }
 
-func (f *Follower) apply(ctx context.Context, entry *LogEntry) error {
+func (f *Follower) apply(ctx context.Context, entry *LogEntry, pins identity.BoundaryPins) error {
 	if err := f.check(entry); err != nil {
 		return fmt.Errorf("%w: entry %d: %w", ErrDamagedLog, entry.getVersion(), err)
 	}
+	id := f.rules.Format.GetEntryID(entry)
+	if err := pins.Pin(entry.AuthorKey, entry.getVersion(), id); err != nil {
+		return fmt.Errorf("%w: entry %d: %w", ErrDamagedLog, entry.getVersion(), err)
+	}
 	f.position.Version = entry.getVersion()
-	f.position.HeadID = f.rules.Format.GetEntryID(entry)
+	f.position.HeadID = id
 	f.position.Epoch = entry.Epoch
 	if len(entry.PrevKeySeal) > 0 {
 		f.previous[entry.Epoch] = entry.PrevKeySeal

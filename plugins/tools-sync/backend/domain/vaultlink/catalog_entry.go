@@ -4,11 +4,15 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+
+	"github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-// Authors tells which signing keys may be the author of an entry at its position in a log of the account.
+// Authors tells which signing keys may be the author of an entry at its position in a log of the account, and the
+// boundary a log must reach for an entry of a revoked device to count.
 type Authors interface {
 	IsTrustedAt(signKey, log []byte, version uint64, entryID [32]byte) bool
+	NewBoundaryPins(log []byte) identity.BoundaryPins
 }
 
 // ErrNoVault means there is no remote vault with the requested id.
@@ -49,26 +53,37 @@ type CatalogFormat interface {
 }
 
 // CheckCatalog checks the version, predecessor, signature and author of each entry. The author must be trusted at the
-// position of the entry in the log of the id.
+// position of the entry in the log of the id, and a catalog with an entry of a revoked device below its boundary must
+// reach that boundary with the recorded hash.
 func CheckCatalog(entries []*CatalogEntry, authors Authors, format CatalogFormat, logID []byte) error {
 	var previous [32]byte
+	pins := authors.NewBoundaryPins(logID)
 	for i, entry := range entries {
-		err := format.CheckEntry(entry)
-		var id [32]byte
+		id, err := checkCatalogEntry(entry, uint64(i)+1, previous, authors, format, logID)
 		if err == nil {
-			id = format.GetEntryID(entry)
-			proof := entryProof{
-				version: entry.Version, previous: entry.PrevHash, author: entry.AuthorKey,
-				signature: entry.Signature, message: format.GetEntryMessage(entry), log: logID, id: id,
-			}
-			err = checkEntryProof(proof, uint64(i)+1, previous, authors, format.VerifySignature)
+			err = pins.Pin(entry.AuthorKey, entry.Version, id)
 		}
 		if err != nil {
 			return fmt.Errorf("%w: entry %d: %w", ErrInvalidCatalog, i+1, err)
 		}
 		previous = id
 	}
+	if err := pins.CheckReached(uint64(len(entries))); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidCatalog, err)
+	}
 	return nil
+}
+
+func checkCatalogEntry(entry *CatalogEntry, version uint64, previous [32]byte, authors Authors, format CatalogFormat, logID []byte) ([32]byte, error) {
+	if err := format.CheckEntry(entry); err != nil {
+		return [32]byte{}, err
+	}
+	id := format.GetEntryID(entry)
+	proof := entryProof{
+		version: entry.Version, previous: entry.PrevHash, author: entry.AuthorKey,
+		signature: entry.Signature, message: format.GetEntryMessage(entry), log: logID, id: id,
+	}
+	return id, checkEntryProof(proof, version, previous, authors, format.VerifySignature)
 }
 
 type entryProof struct {
