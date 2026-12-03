@@ -46,35 +46,44 @@ func listNamedTypes(pkg *packages.Package) []*types.Named {
 	return found
 }
 
-func listUseCasesBehindInterfaces(pkgs []*packages.Package) (found []load.Finding, interfaces, useCases int) {
-	var useCaseTypes []*types.Named
-	type declared struct {
-		named *types.Named
-		shape *types.Interface
-		pkg   *packages.Package
-	}
-	var ports []declared
+type declaredPort struct {
+	named *types.Named
+	shape *types.Interface
+	pkg   *packages.Package
+}
+
+func listPortsAndUseCases(pkgs []*packages.Package) (ports []declaredPort, useCaseTypes []*types.Named) {
 	for _, pkg := range pkgs {
 		for _, named := range listNamedTypes(pkg) {
-			if shape, isInterface := named.Underlying().(*types.Interface); isInterface {
-				if (isUseCasePath(pkg.PkgPath) || isPortPath(pkg.PkgPath)) && shape.NumMethods() > 0 {
-					ports = append(ports, declared{named, shape, pkg})
-				}
-				continue
-			}
-			if isUseCasePath(pkg.PkgPath) && isUseCaseType(named) {
+			shape, isInterface := named.Underlying().(*types.Interface)
+			switch {
+			case isInterface && (isUseCasePath(pkg.PkgPath) || isPortPath(pkg.PkgPath)) && shape.NumMethods() > 0:
+				ports = append(ports, declaredPort{named, shape, pkg})
+			case !isInterface && isUseCasePath(pkg.PkgPath) && isUseCaseType(named):
 				useCaseTypes = append(useCaseTypes, named)
 			}
 		}
 	}
-	for _, port := range ports {
-		for _, useCase := range useCaseTypes {
-			if useCase.Obj().Pkg() == port.pkg.Types || !types.Implements(types.NewPointer(useCase), port.shape) {
-				continue
-			}
-			found = append(found, load.NewFinding(port.pkg.Fset, port.named.Obj().Pos(), port.named.Obj().Name()+" is implemented by the use case "+useCase.Obj().Pkg().Name()+"."+useCase.Obj().Name()))
-			break
+	return ports, useCaseTypes
+}
+
+func getImplementingUseCase(port declaredPort, useCaseTypes []*types.Named) *types.Named {
+	for _, useCase := range useCaseTypes {
+		if useCase.Obj().Pkg() != port.pkg.Types && types.Implements(types.NewPointer(useCase), port.shape) {
+			return useCase
 		}
+	}
+	return nil
+}
+
+func listUseCasesBehindInterfaces(pkgs []*packages.Package) (found []load.Finding, interfaces, useCases int) {
+	ports, useCaseTypes := listPortsAndUseCases(pkgs)
+	for _, port := range ports {
+		useCase := getImplementingUseCase(port, useCaseTypes)
+		if useCase == nil {
+			continue
+		}
+		found = append(found, load.NewFinding(port.pkg.Fset, port.named.Obj().Pos(), port.named.Obj().Name()+" is implemented by the use case "+useCase.Obj().Pkg().Name()+"."+useCase.Obj().Name()))
 	}
 	return load.SortFindings(found), len(ports), len(useCaseTypes)
 }
@@ -95,89 +104,135 @@ func getUseCaseMethodValue(info *types.Info, expr ast.Expr) *types.Func {
 	return method
 }
 
+// seamWalk reads one file for method values of use cases handed to another use case package.
+type seamWalk struct {
+	pkg   *packages.Package
+	seen  map[*types.Var]*types.Func
+	found []load.Finding
+}
+
+func (w *seamWalk) getValue(expr ast.Expr) *types.Func {
+	if method := getUseCaseMethodValue(w.pkg.TypesInfo, expr); method != nil {
+		return method
+	}
+	if ident, isIdent := ast.Unparen(expr).(*ast.Ident); isIdent {
+		if variable, isVar := w.pkg.TypesInfo.Uses[ident].(*types.Var); isVar {
+			return w.seen[variable]
+		}
+	}
+	return nil
+}
+
+func (w *seamWalk) report(expr ast.Expr, destination *types.Package, what string) {
+	method := w.getValue(expr)
+	if method == nil || destination == nil || !isUseCasePath(destination.Path()) || destination == method.Pkg() {
+		return
+	}
+	w.found = append(w.found, load.NewFinding(w.pkg.Fset, expr.Pos(), method.Pkg().Name()+"."+method.Name()+" is passed as a function to "+what+" of the use case package "+destination.Name()))
+}
+
+func (w *seamWalk) visit(node ast.Node) bool {
+	switch node := node.(type) {
+	case *ast.AssignStmt:
+		w.visitAssign(node)
+	case *ast.CompositeLit:
+		w.visitLiteral(node)
+	case *ast.CallExpr:
+		w.visitCall(node)
+	}
+	return true
+}
+
+func (w *seamWalk) visitAssign(node *ast.AssignStmt) {
+	if len(node.Lhs) != len(node.Rhs) {
+		return
+	}
+	for i, target := range node.Lhs {
+		w.recordValue(target, node.Rhs[i])
+		if selector, isSelector := target.(*ast.SelectorExpr); isSelector {
+			if selection, isSelected := w.pkg.TypesInfo.Selections[selector]; isSelected && selection.Kind() == types.FieldVal {
+				w.report(node.Rhs[i], selection.Obj().Pkg(), "the field "+selection.Obj().Name())
+			}
+		}
+	}
+}
+
+func (w *seamWalk) recordValue(target, value ast.Expr) {
+	method := getUseCaseMethodValue(w.pkg.TypesInfo, value)
+	if method == nil {
+		return
+	}
+	ident, isIdent := target.(*ast.Ident)
+	if !isIdent {
+		return
+	}
+	if variable, isVar := w.pkg.TypesInfo.ObjectOf(ident).(*types.Var); isVar {
+		w.seen[variable] = method
+	}
+}
+
+func (w *seamWalk) visitLiteral(node *ast.CompositeLit) {
+	shape, isStruct := types.Unalias(w.pkg.TypesInfo.TypeOf(node)).Underlying().(*types.Struct)
+	if !isStruct {
+		return
+	}
+	for i, element := range node.Elts {
+		pair, isPair := element.(*ast.KeyValueExpr)
+		switch {
+		case isPair:
+			w.reportKeyedField(pair)
+		case i < shape.NumFields():
+			w.report(element, shape.Field(i).Pkg(), "the field "+shape.Field(i).Name())
+		}
+	}
+}
+
+func (w *seamWalk) reportKeyedField(pair *ast.KeyValueExpr) {
+	key, isIdent := pair.Key.(*ast.Ident)
+	if !isIdent {
+		return
+	}
+	if field, isVar := w.pkg.TypesInfo.Uses[key].(*types.Var); isVar {
+		w.report(pair.Value, field.Pkg(), "the field "+field.Name())
+	}
+}
+
+func (w *seamWalk) visitCall(node *ast.CallExpr) {
+	var callee types.Object
+	switch function := ast.Unparen(node.Fun).(type) {
+	case *ast.Ident:
+		callee = w.pkg.TypesInfo.Uses[function]
+	case *ast.SelectorExpr:
+		callee = w.pkg.TypesInfo.Uses[function.Sel]
+	}
+	if function, isFunc := callee.(*types.Func); isFunc {
+		for _, arg := range node.Args {
+			w.report(arg, function.Pkg(), "the function "+function.Name())
+		}
+	}
+}
+
+func countUseCaseMethodValues(pkg *packages.Package, file *ast.File) int {
+	values := 0
+	ast.Inspect(file, func(node ast.Node) bool {
+		if expr, isExpr := node.(ast.Expr); isExpr && getUseCaseMethodValue(pkg.TypesInfo, expr) != nil {
+			values++
+		}
+		return true
+	})
+	return values
+}
+
 func listFunctionSeams(pkgs []*packages.Package) (found []load.Finding, values int) {
 	for _, pkg := range pkgs {
 		for _, file := range pkg.Syntax {
 			if ast.IsGenerated(file) {
 				continue
 			}
-			seen := map[*types.Var]*types.Func{}
-			getValue := func(expr ast.Expr) *types.Func {
-				if method := getUseCaseMethodValue(pkg.TypesInfo, expr); method != nil {
-					return method
-				}
-				if ident, isIdent := ast.Unparen(expr).(*ast.Ident); isIdent {
-					if variable, isVar := pkg.TypesInfo.Uses[ident].(*types.Var); isVar {
-						return seen[variable]
-					}
-				}
-				return nil
-			}
-			report := func(expr ast.Expr, destination *types.Package, what string) {
-				method := getValue(expr)
-				if method == nil || destination == nil || !isUseCasePath(destination.Path()) || destination == method.Pkg() {
-					return
-				}
-				found = append(found, load.NewFinding(pkg.Fset, expr.Pos(), method.Pkg().Name()+"."+method.Name()+" is passed as a function to "+what+" of the use case package "+destination.Name()))
-			}
-			ast.Inspect(file, func(node ast.Node) bool {
-				switch node := node.(type) {
-				case *ast.AssignStmt:
-					for i, target := range node.Lhs {
-						if len(node.Lhs) != len(node.Rhs) {
-							break
-						}
-						if method := getUseCaseMethodValue(pkg.TypesInfo, node.Rhs[i]); method != nil {
-							if ident, isIdent := target.(*ast.Ident); isIdent {
-								if variable, isVar := pkg.TypesInfo.ObjectOf(ident).(*types.Var); isVar {
-									seen[variable] = method
-								}
-							}
-						}
-						if selector, isSelector := target.(*ast.SelectorExpr); isSelector {
-							if selection, isSelected := pkg.TypesInfo.Selections[selector]; isSelected && selection.Kind() == types.FieldVal {
-								report(node.Rhs[i], selection.Obj().Pkg(), "the field "+selection.Obj().Name())
-							}
-						}
-					}
-				case *ast.CompositeLit:
-					shape, isStruct := types.Unalias(pkg.TypesInfo.TypeOf(node)).Underlying().(*types.Struct)
-					if !isStruct {
-						return true
-					}
-					for i, element := range node.Elts {
-						if pair, isPair := element.(*ast.KeyValueExpr); isPair {
-							if key, isIdent := pair.Key.(*ast.Ident); isIdent {
-								if field, isVar := pkg.TypesInfo.Uses[key].(*types.Var); isVar {
-									report(pair.Value, field.Pkg(), "the field "+field.Name())
-								}
-							}
-						} else if i < shape.NumFields() {
-							report(element, shape.Field(i).Pkg(), "the field "+shape.Field(i).Name())
-						}
-					}
-				case *ast.CallExpr:
-					var callee types.Object
-					switch function := ast.Unparen(node.Fun).(type) {
-					case *ast.Ident:
-						callee = pkg.TypesInfo.Uses[function]
-					case *ast.SelectorExpr:
-						callee = pkg.TypesInfo.Uses[function.Sel]
-					}
-					if function, isFunc := callee.(*types.Func); isFunc {
-						for _, arg := range node.Args {
-							report(arg, function.Pkg(), "the function "+function.Name())
-						}
-					}
-				}
-				return true
-			})
-			ast.Inspect(file, func(node ast.Node) bool {
-				if expr, isExpr := node.(ast.Expr); isExpr && getUseCaseMethodValue(pkg.TypesInfo, expr) != nil {
-					values++
-				}
-				return true
-			})
+			walk := &seamWalk{pkg: pkg, seen: map[*types.Var]*types.Func{}, found: found}
+			ast.Inspect(file, walk.visit)
+			found = walk.found
+			values += countUseCaseMethodValues(pkg, file)
 		}
 	}
 	return load.SortFindings(found), values

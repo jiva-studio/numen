@@ -56,27 +56,42 @@ func getPortInterfaceCalls(pkgs []*packages.Package, root string) ([]load.Findin
 			if ast.IsGenerated(file) {
 				continue
 			}
-			for _, decl := range file.Decls {
-				function, ok := decl.(*ast.FuncDecl)
-				if !ok || function.Body == nil || !isPort && !returnsPort(function, pkg.TypesInfo, ports) {
-					continue
-				}
-				read++
-				ast.Inspect(function.Body, func(node ast.Node) bool {
-					call, ok := node.(*ast.CallExpr)
-					if !ok {
-						return true
-					}
-					if method := getCalledInterfaceMethod(call, pkg.TypesInfo); method != nil {
-						found = append(found, load.NewFinding(pkg.Fset, call.Pos(),
-							pkg.Types.Name()+"."+function.Name.Name+" calls "+types.TypeString(method.Signature().Recv().Type(), nil)+"."+method.Name()))
-					}
-					return true
-				})
-			}
+			fileFound, fileRead := getFileInterfaceCalls(pkg, file, isPort, ports)
+			found = append(found, fileFound...)
+			read += fileRead
 		}
 	}
 	return load.SortFindings(found), read
+}
+
+func getFileInterfaceCalls(pkg *packages.Package, file *ast.File, isPort bool, ports []load.PortInterface) ([]load.Finding, int) {
+	var found []load.Finding
+	read := 0
+	for _, decl := range file.Decls {
+		function, ok := decl.(*ast.FuncDecl)
+		if !ok || function.Body == nil || !isPort && !returnsPort(function, pkg.TypesInfo, ports) {
+			continue
+		}
+		read++
+		found = append(found, getFunctionInterfaceCalls(pkg, function)...)
+	}
+	return found, read
+}
+
+func getFunctionInterfaceCalls(pkg *packages.Package, function *ast.FuncDecl) []load.Finding {
+	var found []load.Finding
+	ast.Inspect(function.Body, func(node ast.Node) bool {
+		call, ok := node.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		if method := getCalledInterfaceMethod(call, pkg.TypesInfo); method != nil {
+			found = append(found, load.NewFinding(pkg.Fset, call.Pos(),
+				pkg.Types.Name()+"."+function.Name.Name+" calls "+types.TypeString(method.Signature().Recv().Type(), nil)+"."+method.Name()))
+		}
+		return true
+	})
+	return found
 }
 
 func Check(t *testing.T, workspace load.WorkspacePackages) {

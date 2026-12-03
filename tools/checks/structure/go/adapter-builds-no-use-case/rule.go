@@ -93,29 +93,33 @@ func getUseCaseConstructions(pkgs []*packages.Package, layout scope) ([]load.Fin
 				continue
 			}
 			ast.Inspect(file, func(node ast.Node) bool {
-				call, ok := node.(*ast.CallExpr)
-				if !ok {
-					return true
-				}
-				name := getCalleeName(call.Fun)
-				if name == nil || !isConstructorName(name.Name) {
-					return true
-				}
-				switch pkg.TypesInfo.Uses[name].(type) {
-				case *types.Func, *types.Var:
-				default:
-					return true
-				}
-				for _, result := range listResultTypes(pkg.TypesInfo.TypeOf(call)) {
-					if built := getUseCaseType(result, layout.useCases); built != nil {
-						found = append(found, load.NewFinding(pkg.Fset, call.Pos(), name.Name+" builds "+built.Obj().Pkg().Name()+"."+built.Obj().Name()))
-					}
+				if call, ok := node.(*ast.CallExpr); ok {
+					found = append(found, getCallConstructions(pkg, call, layout)...)
 				}
 				return true
 			})
 		}
 	}
 	return load.SortFindings(found), read
+}
+
+func getCallConstructions(pkg *packages.Package, call *ast.CallExpr, layout scope) []load.Finding {
+	name := getCalleeName(call.Fun)
+	if name == nil || !isConstructorName(name.Name) {
+		return nil
+	}
+	switch pkg.TypesInfo.Uses[name].(type) {
+	case *types.Func, *types.Var:
+	default:
+		return nil
+	}
+	var found []load.Finding
+	for _, result := range listResultTypes(pkg.TypesInfo.TypeOf(call)) {
+		if built := getUseCaseType(result, layout.useCases); built != nil {
+			found = append(found, load.NewFinding(pkg.Fset, call.Pos(), name.Name+" builds "+built.Obj().Pkg().Name()+"."+built.Obj().Name()))
+		}
+	}
+	return found
 }
 
 func Check(t *testing.T, workspace load.WorkspacePackages) {

@@ -77,25 +77,8 @@ func getBloatedInterfaces(pkgs []*packages.Package, limit int) ([]load.Finding, 
 				continue
 			}
 			ast.Inspect(file, func(node ast.Node) bool {
-				spec, ok := node.(*ast.TypeSpec)
-				if !ok {
-					return true
-				}
-				object, ok := pkg.TypesInfo.Defs[spec.Name].(*types.TypeName)
-				if !ok || object.IsAlias() {
-					return true
-				}
-				iface, ok := object.Type().Underlying().(*types.Interface)
-				if !ok {
-					return true
-				}
-				count.interfaces++
-				if iface.NumEmbeddeds() > 0 {
-					count.composed++
-				}
-				if iface.NumMethods() > limit {
-					found = append(found, load.NewFinding(pkg.Fset, spec.Name.Pos(),
-						pkg.Types.Name()+"."+object.Name()+" has "+strconv.Itoa(iface.NumMethods())+" methods"))
+				if spec, ok := node.(*ast.TypeSpec); ok {
+					found = append(found, count.addSpec(pkg, spec, limit)...)
 				}
 				return true
 			})
@@ -104,10 +87,53 @@ func getBloatedInterfaces(pkgs []*packages.Package, limit int) ([]load.Finding, 
 	return load.SortFindings(found), count
 }
 
+func (c *interfaceCount) addSpec(pkg *packages.Package, spec *ast.TypeSpec, limit int) []load.Finding {
+	object, ok := pkg.TypesInfo.Defs[spec.Name].(*types.TypeName)
+	if !ok || object.IsAlias() {
+		return nil
+	}
+	iface, ok := object.Type().Underlying().(*types.Interface)
+	if !ok {
+		return nil
+	}
+	c.interfaces++
+	if iface.NumEmbeddeds() > 0 {
+		c.composed++
+	}
+	if iface.NumMethods() <= limit {
+		return nil
+	}
+	return []load.Finding{load.NewFinding(pkg.Fset, spec.Name.Pos(),
+		pkg.Types.Name()+"."+object.Name()+" has "+strconv.Itoa(iface.NumMethods())+" methods")}
+}
+
 func isInterfaceSizeScope(rel string) bool {
 	return slices.ContainsFunc([]string{"libs/core/kernel", "libs/shared/note", "libs/plugin/sdk-go", "apps", "plugins"}, func(root string) bool {
 		return load.IsWithin(filepath.ToSlash(rel), root)
 	})
+}
+
+func getModuleLimit(t *testing.T, dir, root string) (config string, limit int, isEnabled bool) {
+	t.Helper()
+	rel, err := filepath.Rel(root, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !isInterfaceSizeScope(rel) {
+		return "", 0, false
+	}
+	config, err = findStructureConfig(dir, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config == "" {
+		return "", 0, false
+	}
+	limit, isEnabled, err = readInterfaceMax(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return config, limit, isEnabled
 }
 
 func Check(t *testing.T, workspace load.WorkspacePackages) {
@@ -119,24 +145,7 @@ func Check(t *testing.T, workspace load.WorkspacePackages) {
 	var total interfaceCount
 	covered := 0
 	for _, dir := range load.ListWorkspaceModules(t) {
-		rel, err := filepath.Rel(root, dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !isInterfaceSizeScope(rel) {
-			continue
-		}
-		config, err := findStructureConfig(dir, root)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if config == "" {
-			continue
-		}
-		limit, isEnabled, err := readInterfaceMax(config)
-		if err != nil {
-			t.Fatal(err)
-		}
+		config, limit, isEnabled := getModuleLimit(t, dir, root)
 		if !isEnabled {
 			continue
 		}

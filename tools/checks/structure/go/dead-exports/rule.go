@@ -4,9 +4,6 @@ package deadexports
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
-	"go/ast"
-	"go/token"
 	"go/types"
 	"os"
 	"os/exec"
@@ -126,393 +123,6 @@ func isMethod(fn *types.Func) bool {
 
 func isExportedName(name string) bool {
 	return name != "" && unicode.IsUpper([]rune(name)[0])
-}
-
-func (l layout) getGoTargetKey(obj types.Object) string {
-	if obj == nil || obj.Pkg() == nil {
-		return ""
-	}
-	pkgPath := obj.Pkg().Path()
-	fn, isFunc := obj.(*types.Func)
-	if isFunc {
-		fn = fn.Origin()
-	}
-	if pkgPath == l.connectPath {
-		if !isFunc {
-			return ""
-		}
-		recv := getReceiverName(fn)
-		if !isExportedName(recv) || !strings.HasSuffix(recv, "ServiceClient") {
-			return ""
-		}
-		return "rpc:" + strings.TrimSuffix(recv, "Client") + "." + fn.Name()
-	}
-	if !load.IsWithin(pkgPath, l.sdkGoPath) {
-		return ""
-	}
-	if isFunc && isMethod(fn) {
-		recv := getReceiverName(fn)
-		if recv == "" {
-			return ""
-		}
-		return getGoKey(pkgPath, recv+"."+fn.Name())
-	}
-	if obj.Parent() != obj.Pkg().Scope() {
-		return ""
-	}
-	switch obj.(type) {
-	case *types.Func, *types.TypeName, *types.Var, *types.Const:
-		return getGoKey(pkgPath, obj.Name())
-	}
-	return ""
-}
-
-func (l layout) getRelative(file string) string {
-	if resolved, err := filepath.EvalSymlinks(file); err == nil {
-		file = resolved
-	}
-	rel, err := filepath.Rel(l.root, file)
-	if err != nil {
-		return ""
-	}
-	return filepath.ToSlash(rel)
-}
-
-func (l layout) getShortName(pkgPath string) string {
-	return strings.TrimPrefix(pkgPath, l.modulePath)
-}
-
-func collectGoUsage(modules [][]*packages.Package, l layout) usage {
-	var found usage
-	seenItems := map[string]bool{}
-	seenUses := map[use]bool{}
-	seenPairs := map[string]bool{}
-	for _, pkgs := range modules {
-		l.collectModuleUsage(pkgs, &found, seenItems, seenUses, seenPairs)
-	}
-	return found
-}
-
-func (l layout) collectModuleUsage(pkgs []*packages.Package, found *usage, seenItems map[string]bool, seenUses map[use]bool, seenPairs map[string]bool) {
-	var tests []*packages.Package
-	var production []*packages.Package
-	for _, pkg := range pkgs {
-		if load.IsTestVariant(pkg) {
-			tests = append(tests, pkg)
-		} else {
-			production = append(production, pkg)
-		}
-	}
-	for _, pkg := range tests {
-		l.collectTestUses(pkg, found, seenUses)
-	}
-	pkgs = production
-	var roots []*types.Package
-	for _, pkg := range pkgs {
-		if pkg.Types != nil {
-			roots = append(roots, pkg.Types)
-		}
-	}
-	sdkTypes := l.listSDKTypes(roots)
-	for _, pkg := range pkgs {
-		if pkg.Types == nil || pkg.TypesInfo == nil || pkg.Fset == nil {
-			continue
-		}
-		for _, one := range l.listGoItems(pkg) {
-			if !seenItems[one.Key] {
-				seenItems[one.Key] = true
-				found.items = append(found.items, one)
-			}
-		}
-		for _, file := range pkg.Syntax {
-			rel := l.getRelative(pkg.Fset.Position(file.Pos()).Filename)
-			for _, one := range l.listGoUses(pkg, file, rel) {
-				if !seenUses[one] {
-					seenUses[one] = true
-					found.uses = append(found.uses, one)
-				}
-			}
-		}
-		if load.IsWithin(pkg.PkgPath, l.sdkGoPath) {
-			found.edges = append(found.edges, l.listDispatchEdges(pkg, seenPairs)...)
-		} else if pkg.PkgPath != l.connectPath {
-			found.edges = append(found.edges, l.listOwnInterfaceEdges(pkg, sdkTypes)...)
-		}
-	}
-}
-
-func (l layout) collectTestUses(pkg *packages.Package, found *usage, seenUses map[use]bool) {
-	if pkg.Types == nil || pkg.TypesInfo == nil || pkg.Fset == nil {
-		return
-	}
-	for _, file := range pkg.Syntax {
-		name := pkg.Fset.Position(file.Pos()).Filename
-		if !strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		for _, one := range l.listGoUses(pkg, file, l.getRelative(name)) {
-			if l.isSupportKey(one.target) && !seenUses[one] {
-				seenUses[one] = true
-				found.testUses = append(found.testUses, one)
-			}
-		}
-	}
-}
-
-func (l layout) listGoItems(pkg *packages.Package) []item {
-	scope := pkg.Types.Scope()
-	var found []item
-	if pkg.PkgPath == l.connectPath {
-		for _, name := range scope.Names() {
-			object, ok := scope.Lookup(name).(*types.TypeName)
-			if !ok || !object.Exported() || !strings.HasSuffix(name, "ServiceClient") {
-				continue
-			}
-			iface, ok := object.Type().Underlying().(*types.Interface)
-			if !ok {
-				continue
-			}
-			for method := range iface.Methods() {
-				key := l.getGoTargetKey(method)
-				if key == "" {
-					continue
-				}
-				found = append(found, item{Key: key, Name: strings.TrimPrefix(key, "rpc:"), Position: l.getPosition(pkg.Fset, method.Pos())})
-			}
-		}
-		return found
-	}
-	if !load.IsWithin(pkg.PkgPath, l.sdkGoPath) || slices.Contains(strings.Split(pkg.PkgPath, "/"), "internal") {
-		return nil
-	}
-	for _, name := range scope.Names() {
-		object := scope.Lookup(name)
-		if !object.Exported() {
-			continue
-		}
-		switch object.(type) {
-		case *types.Func, *types.TypeName:
-			found = append(found, item{
-				Key:      getGoKey(pkg.PkgPath, name),
-				Name:     l.getShortName(pkg.PkgPath) + "." + name,
-				Position: l.getPosition(pkg.Fset, object.Pos()),
-			})
-		}
-	}
-	return found
-}
-
-func (l layout) getPosition(fset *token.FileSet, pos token.Pos) string {
-	position := fset.Position(pos)
-	return fmt.Sprintf("%s:%d", l.getRelative(position.Filename), position.Line)
-}
-
-func getGoDeclKey(pkg *packages.Package, name *ast.Ident) string {
-	if name == nil || name.Name == "_" {
-		return ""
-	}
-	object := pkg.TypesInfo.Defs[name]
-	if fn, ok := object.(*types.Func); ok && isMethod(fn) {
-		recv := getReceiverName(fn)
-		if recv == "" {
-			return ""
-		}
-		return getGoKey(pkg.PkgPath, recv+"."+name.Name)
-	}
-	return getGoKey(pkg.PkgPath, name.Name)
-}
-
-func (l layout) listGoUses(pkg *packages.Package, file *ast.File, rel string) []use {
-	var found []use
-	inspect := func(node ast.Node, user string) {
-		ast.Inspect(node, func(n ast.Node) bool {
-			ident, ok := n.(*ast.Ident)
-			if !ok {
-				return true
-			}
-			object := pkg.TypesInfo.Uses[ident]
-			target := l.getGoTargetKey(object)
-			if target == "" {
-				target = l.getOwnInterfaceMethodKey(object)
-			}
-			if target != "" {
-				found = append(found, use{target: target, file: rel, user: user})
-			}
-			return true
-		})
-	}
-	for _, decl := range file.Decls {
-		switch current := decl.(type) {
-		case *ast.FuncDecl:
-			inspect(current, getGoDeclKey(pkg, current.Name))
-		case *ast.GenDecl:
-			if current.Tok == token.IMPORT {
-				continue
-			}
-			for _, spec := range current.Specs {
-				switch one := spec.(type) {
-				case *ast.TypeSpec:
-					inspect(one, getGoDeclKey(pkg, one.Name))
-				case *ast.ValueSpec:
-					user := ""
-					for _, name := range one.Names {
-						if user = getGoDeclKey(pkg, name); user != "" {
-							break
-						}
-					}
-					inspect(one, user)
-				}
-			}
-		}
-	}
-	return found
-}
-
-func (l layout) listDispatchEdges(pkg *packages.Package, seenPairs map[string]bool) [][2]string {
-	var named []*types.Named
-	addScope := func(scope *types.Scope) {
-		for _, name := range scope.Names() {
-			object, ok := scope.Lookup(name).(*types.TypeName)
-			if !ok || object.IsAlias() {
-				continue
-			}
-			if one, ok := object.Type().(*types.Named); ok && one.TypeParams().Len() == 0 {
-				named = append(named, one)
-			}
-		}
-	}
-	addScope(pkg.Types.Scope())
-	for _, imported := range pkg.Types.Imports() {
-		if load.IsWithin(imported.Path(), l.sdkGoPath) {
-			addScope(imported.Scope())
-		}
-	}
-	var edges [][2]string
-	for _, ifaceType := range named {
-		iface, ok := ifaceType.Underlying().(*types.Interface)
-		if !ok || iface.NumMethods() == 0 {
-			continue
-		}
-		for _, concrete := range named {
-			if types.IsInterface(concrete) {
-				continue
-			}
-			pair := concrete.Obj().Pkg().Path() + "." + concrete.Obj().Name() + "|" + ifaceType.Obj().Pkg().Path() + "." + ifaceType.Obj().Name()
-			if seenPairs[pair] {
-				continue
-			}
-			seenPairs[pair] = true
-			pointer := types.NewPointer(concrete)
-			if !types.Implements(concrete, iface) && !types.Implements(pointer, iface) {
-				continue
-			}
-			for method := range iface.Methods() {
-				user := l.getGoTargetKey(method)
-				answer, _, _ := types.LookupFieldOrMethod(pointer, true, method.Pkg(), method.Name())
-				fn, ok := answer.(*types.Func)
-				if !ok || user == "" {
-					continue
-				}
-				if target := l.getGoTargetKey(fn); target != "" && target != user {
-					edges = append(edges, [2]string{target, user})
-				}
-			}
-		}
-	}
-	return edges
-}
-
-func (l layout) getOwnInterfaceMethodKey(obj types.Object) string {
-	fn, ok := obj.(*types.Func)
-	if !ok || fn.Pkg() == nil || !isMethod(fn) {
-		return ""
-	}
-	pkgPath := fn.Pkg().Path()
-	if !strings.HasPrefix(pkgPath, l.modulePath) || pkgPath == l.connectPath || load.IsWithin(pkgPath, l.sdkGoPath) {
-		return ""
-	}
-	sig, ok := fn.Type().(*types.Signature)
-	if !ok || !types.IsInterface(sig.Recv().Type()) {
-		return ""
-	}
-	name := getReceiverName(fn)
-	if name == "" {
-		return ""
-	}
-	return getGoKey(pkgPath, name+"."+fn.Name())
-}
-
-func (l layout) listSDKTypes(roots []*types.Package) []*types.Named {
-	var named []*types.Named
-	seen := map[string]bool{}
-	var walk func(one *types.Package)
-	walk = func(one *types.Package) {
-		if seen[one.Path()] {
-			return
-		}
-		seen[one.Path()] = true
-		if load.IsWithin(one.Path(), l.sdkGoPath) {
-			scope := one.Scope()
-			for _, name := range scope.Names() {
-				object, ok := scope.Lookup(name).(*types.TypeName)
-				if !ok || object.IsAlias() {
-					continue
-				}
-				if typ, ok := object.Type().(*types.Named); ok && typ.TypeParams().Len() == 0 && !types.IsInterface(typ) {
-					named = append(named, typ)
-				}
-			}
-		}
-		for _, imported := range one.Imports() {
-			walk(imported)
-		}
-	}
-	for _, root := range roots {
-		walk(root)
-	}
-	return named
-}
-
-func (l layout) listOwnInterfaceEdges(pkg *packages.Package, sdkTypes []*types.Named) [][2]string {
-	var interfaces []*types.Interface
-	scope := pkg.Types.Scope()
-	for _, name := range scope.Names() {
-		object, ok := scope.Lookup(name).(*types.TypeName)
-		if !ok || object.IsAlias() {
-			continue
-		}
-		typ, ok := object.Type().(*types.Named)
-		if !ok || typ.TypeParams().Len() > 0 {
-			continue
-		}
-		if iface, ok := typ.Underlying().(*types.Interface); ok && iface.NumMethods() > 0 {
-			interfaces = append(interfaces, iface)
-		}
-	}
-	if len(interfaces) == 0 {
-		return nil
-	}
-	var edges [][2]string
-	for _, iface := range interfaces {
-		for _, concrete := range sdkTypes {
-			pointer := types.NewPointer(concrete)
-			if !types.Implements(concrete, iface) && !types.Implements(pointer, iface) {
-				continue
-			}
-			for method := range iface.Methods() {
-				user := l.getOwnInterfaceMethodKey(method)
-				answer, _, _ := types.LookupFieldOrMethod(pointer, true, method.Pkg(), method.Name())
-				fn, ok := answer.(*types.Func)
-				if !ok || user == "" {
-					continue
-				}
-				if target := l.getGoTargetKey(fn); target != "" {
-					edges = append(edges, [2]string{target, user})
-				}
-			}
-		}
-	}
-	return edges
 }
 
 // tsOutput is what uses.mjs prints.
@@ -656,68 +266,84 @@ func (f finding) String() string {
 	return f.position + ": " + f.name + ": used by nothing outside tests: dead"
 }
 
-func getConsumers(parts []usage, l layout) map[string]map[string]bool {
-	consumers := map[string]map[string]bool{}
-	users := map[string]map[string]bool{}
-	addEdge := func(target, user string) {
-		if target == "" || user == "" || target == user {
-			return
-		}
-		if users[target] == nil {
-			users[target] = map[string]bool{}
-		}
-		users[target][user] = true
+// consumerGraph holds the consumers of each key and the keys whose consumers pass on to each key.
+type consumerGraph struct {
+	consumers map[string]map[string]bool
+	users     map[string]map[string]bool
+}
+
+func (g consumerGraph) addEdge(target, user string) {
+	if target == "" || user == "" || target == user {
+		return
 	}
-	addContainer := func(key string) {
-		if container := getContainerKey(key); container != "" {
-			addEdge(container, key)
+	if g.users[target] == nil {
+		g.users[target] = map[string]bool{}
+	}
+	g.users[target][user] = true
+}
+
+func (g consumerGraph) addContainer(key string) {
+	if container := getContainerKey(key); container != "" {
+		g.addEdge(container, key)
+	}
+}
+
+func (g consumerGraph) addConsumer(target, consumer string) bool {
+	if g.consumers[target][consumer] {
+		return false
+	}
+	if g.consumers[target] == nil {
+		g.consumers[target] = map[string]bool{}
+	}
+	g.consumers[target][consumer] = true
+	return true
+}
+
+func (g consumerGraph) addPart(part usage, l layout) {
+	for _, one := range part.uses {
+		g.addContainer(one.target)
+		g.addContainer(one.user)
+		switch kind, consumer := l.classify(one.file); kind {
+		case placeLibrary, placeSupport:
+			g.addEdge(one.target, one.user)
+		case placeConsumer:
+			g.addConsumer(one.target, consumer)
+		case placeNone:
 		}
 	}
-	for _, part := range parts {
-		for _, one := range part.uses {
-			addContainer(one.target)
-			addContainer(one.user)
-			switch kind, consumer := l.classify(one.file); kind {
-			case placeLibrary, placeSupport:
-				addEdge(one.target, one.user)
-			case placeConsumer:
-				if consumers[one.target] == nil {
-					consumers[one.target] = map[string]bool{}
-				}
-				consumers[one.target][consumer] = true
-			case placeNone:
-			}
-		}
-		for _, one := range part.testUses {
-			if consumers[one.target] == nil {
-				consumers[one.target] = map[string]bool{}
-			}
-			consumers[one.target]["test"] = true
-		}
-		for _, edge := range part.edges {
-			addContainer(edge[0])
-			addContainer(edge[1])
-			addEdge(edge[0], edge[1])
-		}
+	for _, one := range part.testUses {
+		g.addConsumer(one.target, "test")
 	}
-	for changed := true; changed; {
-		changed = false
-		for target, from := range users {
-			for user := range from {
-				for consumer := range consumers[user] {
-					if consumers[target][consumer] {
-						continue
-					}
-					if consumers[target] == nil {
-						consumers[target] = map[string]bool{}
-					}
-					consumers[target][consumer] = true
+	for _, edge := range part.edges {
+		g.addContainer(edge[0])
+		g.addContainer(edge[1])
+		g.addEdge(edge[0], edge[1])
+	}
+}
+
+func (g consumerGraph) spreadOnce() bool {
+	changed := false
+	for target, from := range g.users {
+		for user := range from {
+			for consumer := range g.consumers[user] {
+				if g.addConsumer(target, consumer) {
 					changed = true
 				}
 			}
 		}
 	}
-	return consumers
+	return changed
+}
+
+func getConsumers(parts []usage, l layout) map[string]map[string]bool {
+	g := consumerGraph{consumers: map[string]map[string]bool{}, users: map[string]map[string]bool{}}
+	for _, part := range parts {
+		g.addPart(part, l)
+	}
+	for changed := true; changed; {
+		changed = g.spreadOnce()
+	}
+	return g.consumers
 }
 
 func isGeneratedContract(rel string) bool {

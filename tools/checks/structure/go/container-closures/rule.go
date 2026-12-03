@@ -22,25 +22,30 @@ func listCapturedAssignments(pkg *packages.Package) []load.Finding {
 			if !ok {
 				return true
 			}
-			ast.Inspect(literal.Body, func(inner ast.Node) bool {
-				if assign, isAssign := inner.(*ast.AssignStmt); isAssign && assign.Tok == token.DEFINE {
-					for _, target := range assign.Lhs {
-						if ident, isIdent := target.(*ast.Ident); isIdent && pkg.TypesInfo.Defs[ident] != nil {
-							continue
-						}
-						found = appendCaptured(found, pkg, literal, target)
-					}
-					return true
-				}
-				for _, target := range load.GetAssignedTargets(inner) {
-					found = appendCaptured(found, pkg, literal, target)
-				}
-				return true
-			})
+			found = appendLiteralCaptures(found, pkg, literal)
 			return true
 		})
 	}
 	return load.SortFindings(found)
+}
+
+func appendLiteralCaptures(found []load.Finding, pkg *packages.Package, literal *ast.FuncLit) []load.Finding {
+	ast.Inspect(literal.Body, func(inner ast.Node) bool {
+		if assign, isAssign := inner.(*ast.AssignStmt); isAssign && assign.Tok == token.DEFINE {
+			for _, target := range assign.Lhs {
+				if ident, isIdent := target.(*ast.Ident); isIdent && pkg.TypesInfo.Defs[ident] != nil {
+					continue
+				}
+				found = appendCaptured(found, pkg, literal, target)
+			}
+			return true
+		}
+		for _, target := range load.GetAssignedTargets(inner) {
+			found = appendCaptured(found, pkg, literal, target)
+		}
+		return true
+	})
+	return found
 }
 
 func appendCaptured(found []load.Finding, pkg *packages.Package, literal *ast.FuncLit, target ast.Expr) []load.Finding {

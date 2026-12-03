@@ -51,50 +51,63 @@ func getStructLimit(rel string) (structLimit, bool) {
 // the application reaches, so the number stays near what one application names.
 const maxConfigMethods = 20
 
+// sizeWalk reads the named types of one package against the limit of its layer.
+type sizeWalk struct {
+	pkg   *packages.Package
+	limit structLimit
+	found []load.Finding
+	read  int
+}
+
+func (w *sizeWalk) visit(node ast.Node) bool {
+	spec, ok := node.(*ast.TypeSpec)
+	if !ok {
+		return true
+	}
+	object, ok := w.pkg.TypesInfo.Defs[spec.Name].(*types.TypeName)
+	if !ok || object.IsAlias() || types.IsInterface(object.Type()) {
+		return true
+	}
+	named, ok := object.Type().(*types.Named)
+	if !ok {
+		return true
+	}
+	w.read++
+	w.checkSize(spec, object, named)
+	return true
+}
+
+func (w *sizeWalk) checkSize(spec *ast.TypeSpec, object *types.TypeName, named *types.Named) {
+	methods := types.NewMethodSet(types.NewPointer(named)).Len()
+	fields := 0
+	if st, ok := named.Underlying().(*types.Struct); ok {
+		fields = countStructFields(st, w.pkg.Types, map[*types.Struct]bool{})
+	}
+	if methods > w.limit.methods {
+		w.found = append(w.found, load.NewFinding(w.pkg.Fset, spec.Name.Pos(),
+			w.pkg.Types.Name()+"."+object.Name()+" has "+strconv.Itoa(methods)+" methods, more than "+strconv.Itoa(w.limit.methods)))
+	}
+	if fields > w.limit.fields {
+		w.found = append(w.found, load.NewFinding(w.pkg.Fset, spec.Name.Pos(),
+			w.pkg.Types.Name()+"."+object.Name()+" has "+strconv.Itoa(fields)+" fields, more than "+strconv.Itoa(w.limit.fields)))
+	}
+}
+
 func getOversizedTypes(pkgs []*packages.Package, getLimit func(path string) (structLimit, bool)) ([]load.Finding, int) {
-	var found []load.Finding
-	read := 0
+	walk := &sizeWalk{}
 	for _, pkg := range pkgs {
 		limit, ok := getLimit(pkg.PkgPath)
 		if !ok {
 			continue
 		}
+		walk.pkg, walk.limit = pkg, limit
 		for _, file := range pkg.Syntax {
-			if ast.IsGenerated(file) {
-				continue
+			if !ast.IsGenerated(file) {
+				ast.Inspect(file, walk.visit)
 			}
-			ast.Inspect(file, func(node ast.Node) bool {
-				spec, ok := node.(*ast.TypeSpec)
-				if !ok {
-					return true
-				}
-				object, ok := pkg.TypesInfo.Defs[spec.Name].(*types.TypeName)
-				if !ok || object.IsAlias() || types.IsInterface(object.Type()) {
-					return true
-				}
-				named, ok := object.Type().(*types.Named)
-				if !ok {
-					return true
-				}
-				read++
-				methods := types.NewMethodSet(types.NewPointer(named)).Len()
-				fields := 0
-				if st, ok := named.Underlying().(*types.Struct); ok {
-					fields = countStructFields(st, pkg.Types, map[*types.Struct]bool{})
-				}
-				if methods > limit.methods {
-					found = append(found, load.NewFinding(pkg.Fset, spec.Name.Pos(),
-						pkg.Types.Name()+"."+object.Name()+" has "+strconv.Itoa(methods)+" methods, more than "+strconv.Itoa(limit.methods)))
-				}
-				if fields > limit.fields {
-					found = append(found, load.NewFinding(pkg.Fset, spec.Name.Pos(),
-						pkg.Types.Name()+"."+object.Name()+" has "+strconv.Itoa(fields)+" fields, more than "+strconv.Itoa(limit.fields)))
-				}
-				return true
-			})
 		}
 	}
-	return load.SortFindings(found), read
+	return load.SortFindings(walk.found), walk.read
 }
 
 func getExportedMethodCount(pkgs []*packages.Package, pkgPath, name string) (int, bool) {

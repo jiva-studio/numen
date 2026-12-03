@@ -253,6 +253,21 @@ func (w *jsonKeyWalk) inspectBoundaryCalls(pkg *packages.Package, file *ast.File
 	})
 }
 
+func walkPackage(pkg *packages.Package) *jsonKeyWalk {
+	walk := &jsonKeyWalk{
+		fset:         pkg.Fset,
+		visitedTypes: map[types.Type]bool{},
+		found:        map[jsonKeyViolation]bool{},
+	}
+	for _, file := range pkg.Syntax {
+		if ast.IsGenerated(file) {
+			continue
+		}
+		walk.inspectFile(pkg, file)
+	}
+	return walk
+}
+
 func getJSONKeyViolations(pkgs []*packages.Package) ([]jsonKeyViolation, int) {
 	var violations []jsonKeyViolation
 	visited := map[jsonKeyViolation]bool{}
@@ -261,17 +276,7 @@ func getJSONKeyViolations(pkgs []*packages.Package) ([]jsonKeyViolation, int) {
 		if pkg.TypesInfo == nil || strings.HasPrefix(pkg.PkgPath, load.Wire) {
 			continue
 		}
-		walk := &jsonKeyWalk{
-			fset:         pkg.Fset,
-			visitedTypes: map[types.Type]bool{},
-			found:        map[jsonKeyViolation]bool{},
-		}
-		for _, file := range pkg.Syntax {
-			if ast.IsGenerated(file) {
-				continue
-			}
-			walk.inspectFile(pkg, file)
-		}
+		walk := walkPackage(pkg)
 		checked += walk.checkedTags
 		for one := range walk.found {
 			if !visited[one] {

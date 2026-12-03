@@ -48,24 +48,28 @@ func getInterfaceProbes(pkg *packages.Package, root string) []load.Finding {
 					probe(item, item.X, item.Type)
 				}
 			case *ast.TypeSwitchStmt:
-				subject := getSwitchSubject(item)
-				if subject == nil {
-					return true
-				}
-				for _, statement := range item.Body.List {
-					clause, ok := statement.(*ast.CaseClause)
-					if !ok {
-						continue
-					}
-					for _, one := range clause.List {
-						probe(one, subject, one)
-					}
-				}
+				probeSwitch(item, probe)
 			}
 			return true
 		})
 	}
 	return found
+}
+
+func probeSwitch(item *ast.TypeSwitchStmt, probe func(pos ast.Node, subject, target ast.Expr)) {
+	subject := getSwitchSubject(item)
+	if subject == nil {
+		return
+	}
+	for _, statement := range item.Body.List {
+		clause, ok := statement.(*ast.CaseClause)
+		if !ok {
+			continue
+		}
+		for _, one := range clause.List {
+			probe(one, subject, one)
+		}
+	}
 }
 
 func getSwitchSubject(item *ast.TypeSwitchStmt) ast.Expr {

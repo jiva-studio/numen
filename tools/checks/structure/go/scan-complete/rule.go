@@ -2,11 +2,7 @@
 package scancomplete
 
 import (
-	"fmt"
-	"io/fs"
-	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -33,48 +29,6 @@ func getLayerGroup(rel string) (group string, ok bool) {
 		return strings.Join(found, "+"), false
 	}
 	return found[0], true
-}
-
-func listProductionDirs(root string) ([]string, error) {
-	withSource := map[string]bool{}
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			if entry.Name() == "testdata" || entry.Name() == "node_modules" {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") {
-			rel, relErr := filepath.Rel(root, filepath.Dir(path))
-			if relErr != nil {
-				return relErr
-			}
-			withSource[filepath.ToSlash(rel)] = true
-		}
-		return nil
-	})
-	if err == nil && len(withSource) == 0 {
-		err = fmt.Errorf("no Go package under %s: the walk checks nothing", root)
-	}
-	dirs := make([]string, 0, len(withSource))
-	for dir := range withSource {
-		dirs = append(dirs, dir)
-	}
-	slices.Sort(dirs)
-	return dirs, err
-}
-
-func getUnplacedPackages(dirs []string) []string {
-	var found []string
-	for _, dir := range dirs {
-		if group, ok := getLayerGroup(dir); !ok {
-			found = append(found, dir+" is in "+strconv.Quote(group)+" groups, want exactly one")
-		}
-	}
-	return found
 }
 
 func getUseCaseImports(pkgs []*packages.Package, corePath string) (imports map[string][]string, read int) {

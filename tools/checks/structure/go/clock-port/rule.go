@@ -14,8 +14,10 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
+const nowName = "Now"
+
 func listClockReaders() []string {
-	return []string{"Now", "Since", "Until"}
+	return []string{nowName, "Since", "Until"}
 }
 
 // clockRead is a reference to a machine clock reader found in the source.
@@ -51,23 +53,29 @@ func getClockPorts(pkgs []*packages.Package) []*types.Interface {
 			if strings.HasSuffix(position.Filename, "_test.go") || visited[position.String()] {
 				continue
 			}
-			iface, ok := object.Type().Underlying().(*types.Interface)
-			if !ok || iface.NumMethods() != 1 || iface.NumEmbeddeds() != 0 || iface.Method(0).Name() != "Now" {
-				continue
+			if iface := getClockPort(object); iface != nil {
+				visited[position.String()] = true
+				ports = append(ports, iface)
 			}
-			sig, ok := iface.Method(0).Type().(*types.Signature)
-			if !ok || !isClockSignature(sig) {
-				continue
-			}
-			visited[position.String()] = true
-			ports = append(ports, iface)
 		}
 	}
 	return ports
 }
 
+func getClockPort(object *types.TypeName) *types.Interface {
+	iface, ok := object.Type().Underlying().(*types.Interface)
+	if !ok || iface.NumMethods() != 1 || iface.NumEmbeddeds() != 0 || iface.Method(0).Name() != nowName {
+		return nil
+	}
+	sig, ok := iface.Method(0).Type().(*types.Signature)
+	if !ok || !isClockSignature(sig) {
+		return nil
+	}
+	return iface
+}
+
 func isClockMethod(decl *ast.FuncDecl, info *types.Info, ports []*types.Interface) bool {
-	if decl.Recv == nil || decl.Name.Name != "Now" || decl.Body == nil {
+	if decl.Recv == nil || decl.Name.Name != nowName || decl.Body == nil {
 		return false
 	}
 	function, ok := info.Defs[decl.Name].(*types.Func)

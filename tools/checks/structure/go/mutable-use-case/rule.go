@@ -55,48 +55,69 @@ func isAssigningThroughReceiver(function *ast.FuncDecl, info *types.Info, receiv
 	return isAssigned
 }
 
+func listFunctions(pkg *packages.Package) []*ast.FuncDecl {
+	var functions []*ast.FuncDecl
+	for _, file := range pkg.Syntax {
+		if ast.IsGenerated(file) {
+			continue
+		}
+		for _, declaration := range file.Decls {
+			if function, ok := declaration.(*ast.FuncDecl); ok {
+				functions = append(functions, function)
+			}
+		}
+	}
+	return functions
+}
+
+func getUseCaseReceiver(pkg *packages.Package, function *ast.FuncDecl) (named *types.Named, isPointer, ok bool) {
+	object, ok := pkg.TypesInfo.Defs[function.Name].(*types.Func)
+	if !ok {
+		return nil, false, false
+	}
+	signature, ok := object.Type().(*types.Signature)
+	if !ok {
+		return nil, false, false
+	}
+	receiverType := signature.Recv().Type()
+	pointer, isPointer := receiverType.(*types.Pointer)
+	if isPointer {
+		receiverType = pointer.Elem()
+	}
+	named, ok = receiverType.(*types.Named)
+	if !ok || !isUseCaseMethodSet(named) {
+		return nil, false, false
+	}
+	return named, isPointer, true
+}
+
+func listPackageMutatingWithMethods(pkg *packages.Package) (found []load.Finding, useCases int) {
+	for _, function := range listFunctions(pkg) {
+		if function.Recv == nil || function.Body == nil {
+			continue
+		}
+		named, isPointer, ok := getUseCaseReceiver(pkg, function)
+		if !ok {
+			continue
+		}
+		if function.Name.Name == "Execute" {
+			useCases++
+		}
+		if strings.HasPrefix(function.Name.Name, "With") && isPointer && isAssigningThroughReceiver(function, pkg.TypesInfo, getReceiverIdent(function)) {
+			found = append(found, load.NewFinding(pkg.Fset, function.Pos(), named.Obj().Name()+"."+function.Name.Name+" changes the use case after construction"))
+		}
+	}
+	return found, useCases
+}
+
 func listMutatingWithMethods(pkgs []*packages.Package) (found []load.Finding, useCases int) {
 	for _, pkg := range pkgs {
 		if !strings.Contains(pkg.PkgPath+"/", "/usecase/") || load.IsUseCaseTestSupport(pkg.PkgPath) {
 			continue
 		}
-		for _, file := range pkg.Syntax {
-			if ast.IsGenerated(file) {
-				continue
-			}
-			for _, declaration := range file.Decls {
-				function, ok := declaration.(*ast.FuncDecl)
-				if !ok || function.Recv == nil || function.Body == nil {
-					continue
-				}
-				object, ok := pkg.TypesInfo.Defs[function.Name].(*types.Func)
-				if !ok {
-					continue
-				}
-				signature, ok := object.Type().(*types.Signature)
-				if !ok {
-					continue
-				}
-				receiverType := signature.Recv().Type()
-				pointer, isPointer := receiverType.(*types.Pointer)
-				if isPointer {
-					receiverType = pointer.Elem()
-				}
-				named, ok := receiverType.(*types.Named)
-				if !ok || !isUseCaseMethodSet(named) {
-					continue
-				}
-				if function.Name.Name == "Execute" {
-					useCases++
-				}
-				if !strings.HasPrefix(function.Name.Name, "With") {
-					continue
-				}
-				if isPointer && isAssigningThroughReceiver(function, pkg.TypesInfo, getReceiverIdent(function)) {
-					found = append(found, load.NewFinding(pkg.Fset, function.Pos(), named.Obj().Name()+"."+function.Name.Name+" changes the use case after construction"))
-				}
-			}
-		}
+		one, count := listPackageMutatingWithMethods(pkg)
+		found = append(found, one...)
+		useCases += count
 	}
 	return load.SortFindings(found), useCases
 }
@@ -110,54 +131,70 @@ func isFunctionField(field *types.Var) bool {
 	return field.IsField() && field.Exported() && isSignature
 }
 
+func countFunctionFields(pkg *packages.Package) int {
+	fields := 0
+	for _, name := range pkg.Types.Scope().Names() {
+		object, ok := pkg.Types.Scope().Lookup(name).(*types.TypeName)
+		if !ok || object.IsAlias() {
+			continue
+		}
+		shape, isStruct := object.Type().Underlying().(*types.Struct)
+		if !isStruct {
+			continue
+		}
+		for field := range shape.Fields() {
+			if isFunctionField(field) {
+				fields++
+			}
+		}
+	}
+	return fields
+}
+
+func getAssignedField(info *types.Info, target ast.Expr) *types.Var {
+	selector, isSelector := target.(*ast.SelectorExpr)
+	if !isSelector {
+		return nil
+	}
+	selection, isSelected := info.Selections[selector]
+	if !isSelected || selection.Kind() != types.FieldVal {
+		return nil
+	}
+	field, isVar := selection.Obj().(*types.Var)
+	if !isVar {
+		return nil
+	}
+	return field
+}
+
+func listLateAssignments(pkg *packages.Package, node ast.Node) []load.Finding {
+	assign, isAssign := node.(*ast.AssignStmt)
+	if !isAssign || assign.Tok != token.ASSIGN {
+		return nil
+	}
+	var found []load.Finding
+	for _, target := range assign.Lhs {
+		field := getAssignedField(pkg.TypesInfo, target)
+		if field != nil && isFunctionField(field) && field.Pkg() != nil && isUseCaseOrAdapterPath(field.Pkg().Path()) {
+			found = append(found, load.NewFinding(pkg.Fset, target.Pos(), "assigns the function field "+field.Name()+" after construction"))
+		}
+	}
+	return found
+}
+
 func listLateFunctionFields(pkgs []*packages.Package) (found []load.Finding, fields int) {
 	for _, pkg := range pkgs {
 		if isUseCaseOrAdapterPath(pkg.PkgPath) {
-			for _, name := range pkg.Types.Scope().Names() {
-				object, ok := pkg.Types.Scope().Lookup(name).(*types.TypeName)
-				if !ok || object.IsAlias() {
-					continue
-				}
-				if shape, isStruct := object.Type().Underlying().(*types.Struct); isStruct {
-					for field := range shape.Fields() {
-						if isFunctionField(field) {
-							fields++
-						}
-					}
-				}
-			}
+			fields += countFunctionFields(pkg)
 		}
-		for _, file := range pkg.Syntax {
-			if ast.IsGenerated(file) {
+		for _, function := range listFunctions(pkg) {
+			if function.Body == nil || function.Recv == nil && isConstructorName(function.Name.Name) {
 				continue
 			}
-			for _, declaration := range file.Decls {
-				function, ok := declaration.(*ast.FuncDecl)
-				if !ok || function.Body == nil || function.Recv == nil && isConstructorName(function.Name.Name) {
-					continue
-				}
-				ast.Inspect(function.Body, func(node ast.Node) bool {
-					assign, isAssign := node.(*ast.AssignStmt)
-					if !isAssign || assign.Tok != token.ASSIGN {
-						return true
-					}
-					for _, target := range assign.Lhs {
-						selector, isSelector := target.(*ast.SelectorExpr)
-						if !isSelector {
-							continue
-						}
-						selection, isSelected := pkg.TypesInfo.Selections[selector]
-						if !isSelected || selection.Kind() != types.FieldVal {
-							continue
-						}
-						field, isVar := selection.Obj().(*types.Var)
-						if isVar && isFunctionField(field) && field.Pkg() != nil && isUseCaseOrAdapterPath(field.Pkg().Path()) {
-							found = append(found, load.NewFinding(pkg.Fset, target.Pos(), "assigns the function field "+field.Name()+" after construction"))
-						}
-					}
-					return true
-				})
-			}
+			ast.Inspect(function.Body, func(node ast.Node) bool {
+				found = append(found, listLateAssignments(pkg, node)...)
+				return true
+			})
 		}
 	}
 	return load.SortFindings(found), fields
@@ -207,6 +244,28 @@ func Check(t *testing.T, workspace load.WorkspacePackages) {
 	})
 }
 
+func isReturningError(pkg *packages.Package, function *ast.FuncDecl) bool {
+	results := function.Type.Results
+	return results != nil && len(results.List) > 1 && types.Identical(pkg.TypesInfo.TypeOf(results.List[len(results.List)-1].Type), types.Universe.Lookup("error").Type())
+}
+
+func countConstructors(pkg *packages.Package) (withError, withoutError int) {
+	for _, file := range pkg.Syntax {
+		for _, declaration := range file.Decls {
+			function, ok := declaration.(*ast.FuncDecl)
+			if !ok || function.Recv != nil || !strings.HasPrefix(function.Name.Name, "New") {
+				continue
+			}
+			if isReturningError(pkg, function) {
+				withError++
+			} else {
+				withoutError++
+			}
+		}
+	}
+	return withError, withoutError
+}
+
 func reportConstructorCounts(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	kernelDir, err := filepath.Abs(filepath.Join(load.RepoRootDir, "libs/core/kernel"))
@@ -218,20 +277,9 @@ func reportConstructorCounts(t *testing.T, workspace load.WorkspacePackages) {
 		if !isUseCaseOrAdapterPath(pkg.PkgPath) {
 			continue
 		}
-		for _, file := range pkg.Syntax {
-			for _, declaration := range file.Decls {
-				function, ok := declaration.(*ast.FuncDecl)
-				if !ok || function.Recv != nil || !strings.HasPrefix(function.Name.Name, "New") {
-					continue
-				}
-				results := function.Type.Results
-				if results != nil && len(results.List) > 1 && types.Identical(pkg.TypesInfo.TypeOf(results.List[len(results.List)-1].Type), types.Universe.Lookup("error").Type()) {
-					withError++
-				} else {
-					withoutError++
-				}
-			}
-		}
+		with, without := countConstructors(pkg)
+		withError += with
+		withoutError += without
 	}
 	t.Logf("constructors of use cases and adapters that return an error: %d, that do not: %d", withError, withoutError)
 }

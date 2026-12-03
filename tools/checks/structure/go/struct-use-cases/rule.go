@@ -35,45 +35,59 @@ type structUseCaseCount struct {
 	useCases int
 }
 
-func getCrowdedStructs(pkgs []*packages.Package, limit int) ([]load.Finding, structUseCaseCount) {
-	var found []load.Finding
-	var count structUseCaseCount
-	holders := getUseCaseMethodHolders(pkgs)
-	for _, pkg := range pkgs {
-		for _, file := range pkg.Syntax {
-			if ast.IsGenerated(file) {
-				continue
-			}
-			ast.Inspect(file, func(node ast.Node) bool {
-				spec, ok := node.(*ast.TypeSpec)
-				if !ok {
-					return true
-				}
-				object, ok := pkg.TypesInfo.Defs[spec.Name].(*types.TypeName)
-				if !ok || object.IsAlias() {
-					return true
-				}
-				shape, ok := object.Type().Underlying().(*types.Struct)
-				if !ok {
-					return true
-				}
-				count.structs++
-				inStruct := 0
-				for field := range shape.Fields() {
-					if isUseCaseType(field.Type()) || holders[field] {
-						inStruct++
-					}
-				}
-				count.useCases += inStruct
-				if inStruct > limit {
-					found = append(found, load.NewFinding(pkg.Fset, spec.Name.Pos(),
-						pkg.Types.Name()+"."+object.Name()+" holds "+strconv.Itoa(inStruct)+" use cases"))
-				}
-				return true
-			})
+// crowdWalk reads the structs of one package for the use cases they hold.
+type crowdWalk struct {
+	pkg     *packages.Package
+	holders map[*types.Var]bool
+	limit   int
+	found   []load.Finding
+	count   structUseCaseCount
+}
+
+func (w *crowdWalk) visit(node ast.Node) bool {
+	spec, ok := node.(*ast.TypeSpec)
+	if !ok {
+		return true
+	}
+	object, ok := w.pkg.TypesInfo.Defs[spec.Name].(*types.TypeName)
+	if !ok || object.IsAlias() {
+		return true
+	}
+	shape, ok := object.Type().Underlying().(*types.Struct)
+	if !ok {
+		return true
+	}
+	w.count.structs++
+	inStruct := w.countUseCaseFields(shape)
+	w.count.useCases += inStruct
+	if inStruct > w.limit {
+		w.found = append(w.found, load.NewFinding(w.pkg.Fset, spec.Name.Pos(),
+			w.pkg.Types.Name()+"."+object.Name()+" holds "+strconv.Itoa(inStruct)+" use cases"))
+	}
+	return true
+}
+
+func (w *crowdWalk) countUseCaseFields(shape *types.Struct) int {
+	inStruct := 0
+	for field := range shape.Fields() {
+		if isUseCaseType(field.Type()) || w.holders[field] {
+			inStruct++
 		}
 	}
-	return load.SortFindings(found), count
+	return inStruct
+}
+
+func getCrowdedStructs(pkgs []*packages.Package, limit int) ([]load.Finding, structUseCaseCount) {
+	walk := &crowdWalk{holders: getUseCaseMethodHolders(pkgs), limit: limit}
+	for _, pkg := range pkgs {
+		walk.pkg = pkg
+		for _, file := range pkg.Syntax {
+			if !ast.IsGenerated(file) {
+				ast.Inspect(file, walk.visit)
+			}
+		}
+	}
+	return load.SortFindings(walk.found), walk.count
 }
 
 func Check(t *testing.T, workspace load.WorkspacePackages) {
@@ -124,40 +138,67 @@ func getStructField(info *types.Info, literal *ast.CompositeLit, index int, elem
 	return nil
 }
 
+func getSelectedField(info *types.Info, selector *ast.SelectorExpr) *types.Var {
+	selection, ok := info.Selections[selector]
+	if !ok || selection.Kind() != types.FieldVal {
+		return nil
+	}
+	field, isVar := selection.Obj().(*types.Var)
+	if !isVar {
+		return nil
+	}
+	return field
+}
+
+// holderWalk reads one package for the struct fields that receive a method value of a use case.
+type holderWalk struct {
+	info    *types.Info
+	holders map[*types.Var]bool
+}
+
+func (w *holderWalk) visit(node ast.Node) bool {
+	switch one := node.(type) {
+	case *ast.CompositeLit:
+		w.addLiteralHolders(one)
+	case *ast.AssignStmt:
+		w.addAssignedHolders(one)
+	}
+	return true
+}
+
+func (w *holderWalk) addLiteralHolders(literal *ast.CompositeLit) {
+	if w.info.TypeOf(literal) == nil {
+		return
+	}
+	for index, element := range literal.Elts {
+		value := element
+		if keyed, ok := element.(*ast.KeyValueExpr); ok {
+			value = keyed.Value
+		}
+		if field := getStructField(w.info, literal, index, element); field != nil && isUseCaseMethodValue(w.info, value) {
+			w.holders[field] = true
+		}
+	}
+}
+
+func (w *holderWalk) addAssignedHolders(assign *ast.AssignStmt) {
+	for index, target := range assign.Lhs {
+		selector, ok := target.(*ast.SelectorExpr)
+		if !ok || index >= len(assign.Rhs) || !isUseCaseMethodValue(w.info, assign.Rhs[index]) {
+			continue
+		}
+		if field := getSelectedField(w.info, selector); field != nil {
+			w.holders[field] = true
+		}
+	}
+}
+
 func getUseCaseMethodHolders(pkgs []*packages.Package) map[*types.Var]bool {
 	holders := map[*types.Var]bool{}
 	for _, pkg := range pkgs {
+		walk := &holderWalk{info: pkg.TypesInfo, holders: holders}
 		for _, file := range pkg.Syntax {
-			ast.Inspect(file, func(node ast.Node) bool {
-				switch one := node.(type) {
-				case *ast.CompositeLit:
-					if pkg.TypesInfo.TypeOf(one) == nil {
-						return true
-					}
-					for index, element := range one.Elts {
-						value := element
-						if keyed, ok := element.(*ast.KeyValueExpr); ok {
-							value = keyed.Value
-						}
-						if field := getStructField(pkg.TypesInfo, one, index, element); field != nil && isUseCaseMethodValue(pkg.TypesInfo, value) {
-							holders[field] = true
-						}
-					}
-				case *ast.AssignStmt:
-					for index, target := range one.Lhs {
-						selector, ok := target.(*ast.SelectorExpr)
-						if !ok || index >= len(one.Rhs) || !isUseCaseMethodValue(pkg.TypesInfo, one.Rhs[index]) {
-							continue
-						}
-						if selection, ok := pkg.TypesInfo.Selections[selector]; ok && selection.Kind() == types.FieldVal {
-							if field, ok := selection.Obj().(*types.Var); ok {
-								holders[field] = true
-							}
-						}
-					}
-				}
-				return true
-			})
+			ast.Inspect(file, walk.visit)
 		}
 	}
 	return holders
