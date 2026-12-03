@@ -62,3 +62,16 @@ func TestBackgroundLogWriteFailureIsReportedWithoutRecursion(t *testing.T) {
 		t.Errorf("reported = %v", reported)
 	}
 }
+
+func TestErrorLogRecordsTheStartFailureBesideTheIndex(t *testing.T) {
+	index := filepath.Join(t.TempDir(), "index.db")
+	res := NewResources()
+	NewErrorLog(Config{Paths: Paths{IndexPath: index}}, res, "Numen could not start")(errors.New("the settings file is not valid JSON"))
+	entries, err := logfiles.NewBesideIndex(index).ReadRecent(GetClock(res).Now(), 10)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("read logs: %v, entries: %v", err, entries)
+	}
+	if entries[0].Level != logs.LevelError || entries[0].Message != "Numen could not start" || entries[0].Properties["error"] != `"the settings file is not valid JSON"` {
+		t.Errorf("entry = %+v", entries[0])
+	}
+}

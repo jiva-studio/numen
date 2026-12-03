@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +29,14 @@ const (
 
 	// MaxDailyFileBytes bounds one daily log file so a runaway loop cannot exhaust disk space.
 	MaxDailyFileBytes = 50 << 20
+
+	// LimitReachedMessage is the message of the record written once when a day's file reaches MaxDailyFileBytes.
+	LimitReachedMessage = "The log reached its daily limit; later records of this day are dropped"
+
+	// limitRecordBytes is the room kept at the end of a day's file for the limit record.
+	limitRecordBytes = 1 << 10
+
+	tailBytes = 4 << 10
 
 	privateDirMode  fs.FileMode = 0o700
 	privateFileMode fs.FileMode = 0o600
@@ -48,6 +57,7 @@ type Files struct {
 	dir    string
 	mu     sync.Mutex
 	pruned string
+	full   string
 }
 
 // NewFiles returns the log file store for dir.
@@ -88,10 +98,77 @@ func (f *Files) WriteEntry(entry logs.Entry) error {
 		f.pruned = dayKey
 	}
 
-	target := filepath.Join(f.dir, filePrefix+dayKey+fileSuffix)
-	if info, statErr := os.Stat(target); statErr == nil && info.Size()+int64(len(line)) > MaxDailyFileBytes {
+	if f.full == dayKey {
 		return nil
 	}
+	target := filepath.Join(f.dir, filePrefix+dayKey+fileSuffix)
+	if info, statErr := os.Stat(target); statErr == nil && info.Size()+int64(len(line)) > MaxDailyFileBytes-limitRecordBytes {
+		return f.writeLimitRecordLocked(target, dayKey, entry.Time)
+	}
+	return appendLine(target, line)
+}
+
+// writeLimitRecordLocked writes the limit record once per day; a file that already holds the limit
+// record near its end, written before a restart, gets no second one.
+func (f *Files) writeLimitRecordLocked(target, dayKey string, at time.Time) error {
+	f.full = dayKey
+	isMarked, err := hasLimitRecord(target)
+	if err != nil || isMarked {
+		return err
+	}
+	line, err := encodeLine(logs.Entry{
+		Time:       at,
+		Level:      logs.LevelWarning,
+		Source:     logs.SourceCore,
+		Message:    LimitReachedMessage,
+		Properties: map[string]string{"limitBytes": strconv.Itoa(MaxDailyFileBytes)},
+	})
+	if err != nil {
+		return err
+	}
+	return appendLine(target, line)
+}
+
+func hasLimitRecord(target string) (bool, error) {
+	tail, err := readTail(target)
+	if err != nil {
+		return false, err
+	}
+	for line := range bytes.Lines(tail) {
+		var rec recordLine
+		if json.Unmarshal(line, &rec) == nil && rec.Message == LimitReachedMessage {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func readTail(target string) ([]byte, error) {
+	file, err := os.Open(target)
+	if err != nil {
+		return nil, fmt.Errorf("open log file %s: %w", target, err)
+	}
+	tail, readErr := readLast(file, tailBytes)
+	if readErr != nil {
+		readErr = fmt.Errorf("read log file %s: %w", target, readErr)
+	}
+	return tail, errors.Join(readErr, file.Close())
+}
+
+func readLast(file *os.File, n int64) ([]byte, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	start := max(info.Size()-n, 0)
+	tail := make([]byte, info.Size()-start)
+	if _, err := file.ReadAt(tail, start); err != nil {
+		return nil, err
+	}
+	return tail, nil
+}
+
+func appendLine(target string, line []byte) error {
 	file, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_APPEND, privateFileMode)
 	if err != nil {
 		return fmt.Errorf("open log file %s: %w", target, err)

@@ -178,6 +178,12 @@ func GetClock(res *Resources) TimeSource {
 	return clock.System{}
 }
 
+// NewErrorLog returns the function that writes an error to the log beside the index as an error record with
+// message. A failure to write it goes to the ErrorHandler of res.
+func NewErrorLog(c Config, res *Resources, message string) func(error) {
+	return windowlogs.ReportError(openOptionalRecordLog(c.IndexPath, res), nil, message)
+}
+
 func getErrorHandler(indexPath string, res *Resources) window.ErrorHandler {
 	return windowlogs.ReportError(openOptionalRecordLog(indexPath, res), res.ErrorHandler, "Background operation failed")
 }

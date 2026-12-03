@@ -103,17 +103,27 @@ func (failingWriter) Write([]byte) (int, error) {
 }
 
 func TestReport(t *testing.T) {
-	t.Run("nil error writes nothing", func(t *testing.T) {
-		var buf bytes.Buffer
-		Report("numen", &buf, "plugins", func() error { return nil })()
-		if buf.Len() != 0 {
-			t.Errorf("got %q, want empty output", buf.String())
+	t.Run("nil error reports nothing", func(t *testing.T) {
+		var reported []error
+		Report(func() error { return nil }, func(err error) { reported = append(reported, err) })()
+		if len(reported) != 0 {
+			t.Errorf("reported = %v, want nothing", reported)
 		}
 	})
 
+	t.Run("error is reported", func(t *testing.T) {
+		var reported []error
+		Report(func() error { return errors.New("boom") }, func(err error) { reported = append(reported, err) })()
+		if len(reported) != 1 || reported[0].Error() != "boom" {
+			t.Errorf("reported = %v, want boom", reported)
+		}
+	})
+}
+
+func TestPrint(t *testing.T) {
 	t.Run("error without label", func(t *testing.T) {
 		var buf bytes.Buffer
-		Report("numen", &buf, "", func() error { return errors.New("boom") })()
+		Print(&buf, "numen", "")(errors.New("boom"))
 		if got, want := buf.String(), "numen: boom\n"; got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
@@ -121,13 +131,13 @@ func TestReport(t *testing.T) {
 
 	t.Run("error with label", func(t *testing.T) {
 		var buf bytes.Buffer
-		Report("numen", &buf, "plugins", func() error { return errors.New("boom") })()
+		Print(&buf, "numen", "plugins")(errors.New("boom"))
 		if got, want := buf.String(), "numen: plugins: boom\n"; got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
 	})
 
 	t.Run("writer failure is ignored", func(t *testing.T) {
-		Report("numen", failingWriter{}, "plugins", func() error { return errors.New("boom") })()
+		Print(failingWriter{}, "numen", "plugins")(errors.New("boom"))
 	})
 }

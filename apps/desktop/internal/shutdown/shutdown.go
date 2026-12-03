@@ -32,14 +32,19 @@ func (s *Sequence) Run() {
 	})
 }
 
-// Report is a step that runs fn and writes its fault to out as "name: fault",
-// or "name: label: fault" when label is set.
-func Report(name string, out io.Writer, label string, fn func() error) func() {
+// Report is a step that runs fn and hands its fault to report.
+func Report(fn func() error, report func(error)) func() {
 	return func() {
-		err := fn()
-		if err == nil {
-			return
+		if err := fn(); err != nil {
+			report(err)
 		}
+	}
+}
+
+// Print returns the report that writes a fault to out as "name: fault", or
+// "name: label: fault" when label is set.
+func Print(out io.Writer, name, label string) func(error) {
+	return func(err error) {
 		message := fmt.Sprintf("%s: %v", name, err)
 		if label != "" {
 			message = fmt.Sprintf("%s: %s: %v", name, label, err)

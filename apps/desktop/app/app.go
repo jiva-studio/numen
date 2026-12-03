@@ -78,6 +78,7 @@ func Run(opt *Options) error {
 	if err == nil {
 		return nil
 	}
+	container.NewErrorLog(cfg, services.Resources, "Numen could not start")(err)
 	if opt.Debug.isServingHTTP() {
 		return err
 	}
@@ -96,6 +97,14 @@ func makeServices(out io.Writer) platform.Installation {
 		}
 	}
 	return services
+}
+
+func reportShutdown(out io.Writer, cfg container.Config, res *container.Resources, label, message string) func(error) {
+	write, record := shutdown.Print(out, appName, label), container.NewErrorLog(cfg, res, message)
+	return func(err error) {
+		write(err)
+		record(err)
+	}
 }
 
 type scaleSettings struct{ interfaceScale, textScale float64 }
@@ -119,9 +128,9 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	if err := debugOpts.ensureVault(cfg, services.Resources, vault); err != nil {
 		return err
 	}
-	pluginsStop := shutdown.NewSequence(shutdown.Report(appName, os.Stderr, "plugins", func() error {
+	pluginsStop := shutdown.NewSequence(shutdown.Report(func() error {
 		return container.StopPlugins(services.Execution.Watch, context.Background())
-	}))
+	}, reportShutdown(os.Stderr, cfg, services.Resources, "plugins", "Numen could not stop its plugins")))
 	defer pluginsStop.Run()
 	if err := scaleFlags.validate(); err != nil {
 		return err
@@ -151,7 +160,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 
 	going := &vaultFlush{flush: installation.FlushPending}
 	shutdownSeq := shutdown.NewSequence(
-		shutdown.Report(appName, os.Stderr, "", installation.Close),
+		shutdown.Report(installation.Close, reportShutdown(os.Stderr, cfg, services.Resources, "", "Numen could not close the vault")),
 		pluginsStop.Run,
 		stop,
 	)
