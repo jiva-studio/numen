@@ -97,26 +97,17 @@ type download struct {
 	staged  atomic.Bool
 }
 
-// Progress is how far a running download has come. A staged download is a large file that the stager brings
-// down chunk by chunk, so its bytes are in the entries of the vault and not in Bytes.
-type Progress struct {
-	Vault    domain.VaultID
-	Bytes    int64
-	Total    int64
-	IsStaged bool
-}
-
 // GetProgress returns how far the running download of the file at path of the vault has come, and false when none runs.
-func (u *FetchFile) GetProgress(vault domain.VaultID, path string) (Progress, bool) {
+func (u *FetchFile) GetProgress(vault domain.VaultID, path string) (ports.FetchProgress, bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	for _, own := range u.running {
 		if own.vault == vault && own.path == path {
 			total := own.total.Load()
-			return Progress{Vault: own.vault, Bytes: min(own.bytes.Load(), total), Total: total, IsStaged: own.staged.Load()}, true
+			return ports.FetchProgress{Vault: own.vault, Bytes: min(own.bytes.Load(), total), Total: total, IsStaged: own.staged.Load()}, true
 		}
 	}
-	return Progress{Vault: "", Bytes: 0, Total: 0, IsStaged: false}, false
+	return ports.FetchProgress{Vault: "", Bytes: 0, Total: 0, IsStaged: false}, false
 }
 
 // NewFetchFile returns the use case over the dependencies.
