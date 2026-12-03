@@ -89,10 +89,11 @@ func (u *ReadBoundaries) readCatalog(ctx context.Context, authors trust.Authors,
 }
 
 func (u *ReadBoundaries) readShareLog(ctx context.Context, authors trust.Authors, shareRootID, device []byte) (identity.LogPosition, bool, error) {
-	entries, _, err := u.deps.Shares.GetLog(ctx, shareRootID, 0)
+	page, err := u.deps.Shares.GetLog(ctx, shareRootID, 0)
 	if err != nil {
 		return identity.LogPosition{}, false, err
 	}
+	entries := page.Entries
 	log := trust.GetShareLogID(shareRootID)
 	rules := domainshare.Rules{ShareRootID: shareRootID, Reader: nil, Authors: authors, Open: nil, Format: u.deps.ShareFormat, LogID: log}
 	head, err := domainshare.CheckLog(entries, rules)

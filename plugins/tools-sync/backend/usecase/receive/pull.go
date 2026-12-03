@@ -157,11 +157,13 @@ func (r *pullRun) followLog(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	entries, chain, err := r.deps.Shares.GetLog(ctx, r.shareID, received.ServerVersion-1)
+	page, err := r.deps.Shares.GetLog(ctx, r.shareID, received.ServerVersion-1)
 	if err != nil {
 		return err
 	}
-	if entries, err = domainshare.ListEntriesAfter(entries, received.ServerVersion, headID, r.deps.ShareFormat); err != nil {
+	chain := page.OwnerChain
+	entries, err := domainshare.ListEntriesAfter(page.Entries, received.ServerVersion, headID, r.deps.ShareFormat)
+	if err != nil {
 		return err
 	}
 	if err := refuseShorterChain(received.OwnerChain, chain); err != nil {
@@ -175,10 +177,10 @@ func (r *pullRun) followLog(ctx context.Context) error {
 		LogID: trust.GetShareLogID(r.shareID),
 	}
 	follower := domainshare.NewFollower(rules, domainshare.Position{
-		VaultID: received.VaultID, Version: received.ServerVersion, HeadID: headID, Epoch: received.Epoch, Keys: r.keys, Name: received.Name,
-		IsActive: true, IsEnded: false,
+		VaultID: received.VaultID, Version: received.ServerVersion, HeadID: headID, Epoch: received.Epoch, Commitment: received.KeyCommitment,
+		Keys: r.keys, Name: received.Name, IsActive: true, IsEnded: false,
 	})
-	if err := follower.Follow(ctx, entries); err != nil {
+	if err := follower.Follow(ctx, entries, page.Seal); err != nil {
 		return err
 	}
 	position := follower.GetPosition()
@@ -189,6 +191,7 @@ func (r *pullRun) followLog(ctx context.Context) error {
 	}
 	r.keys = position.Keys
 	received.ServerVersion, received.HeadID, received.Epoch, received.Name = position.Version, position.HeadID[:], position.Epoch, position.Name
+	received.KeyCommitment = position.Commitment
 	received.OwnerChain, received.IsEnded = chain, position.IsEnded
 	if err := r.writeLink(ctx); err != nil {
 		return err

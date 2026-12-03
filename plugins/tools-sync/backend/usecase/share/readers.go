@@ -3,6 +3,7 @@ package share
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -34,7 +35,7 @@ func NewAddReader(deps Deps) *AddReader { return &AddReader{base: base{deps: dep
 
 // Execute seals the key of the share to the account of the reader and appends the entry that makes it a reader. It
 // waits for a share whose files are not all rewrapped (ErrNotReady), and refuses the owner itself, a reader the
-// folder has and a label of another person that is not confirmed.
+// folder has and a label of another person that is not confirmed, a label over 200 bytes and a folder with the most readers.
 func (u *AddReader) Execute(ctx context.Context, in AddReaderInput) (ReaderInvitation, error) {
 	chain, err := domainshare.ParseReaderCode(in.Code)
 	if err != nil {
@@ -72,22 +73,25 @@ func (u *AddReader) prepareAdd(root domainshare.Root, chain identity.Chain, in A
 	if err := domainshare.CheckReader(root.Readers, readerRoot, in.Label, in.IsConfirmed); err != nil {
 		return draft{}, err
 	}
+	if root.CountActiveReaders() >= domainshare.MaxReaders {
+		return draft{}, domainshare.ErrShareFull
+	}
 	key, isKnown := root.GetKey()
 	if !isKnown {
 		return draft{}, errNoKey
 	}
-	sealed, err := domainshare.SealToReader(u.deps.Random, chain.AccountBoxKey(), root.ID, readerRoot, root.Epoch, key)
+	box := chain.AccountBoxKey()
+	sealed, err := domainshare.SealToReader(u.deps.Random, box, root.ID, readerRoot, root.Epoch, key)
 	if err != nil {
 		return draft{}, err
 	}
-	reader := domainshare.Reader{
-		Root: readerRoot, Chain: chain.Bytes(), Label: in.Label, Fingerprint: chain.Root().Fingerprint().String(),
-		AddedAt: u.deps.Clock.Now().UTC(), RemovedAt: time.Time{},
+	reader := &domainshare.Reader{
+		Root: readerRoot, Box: box[:], Label: in.Label, Fingerprint: chain.Root().Fingerprint().String(), AddedAt: time.Time{}, RemovedAt: time.Time{},
 	}
-	body := domainshare.OwnerBody{Folder: root.Folder, Keys: root.Keys, Readers: domainshare.SetReader(root.Readers, reader)}
 	return draft{
-		kind: domainshare.LogAddReader, subject: readerRoot, vaultID: nil, epoch: root.Epoch, body: body,
-		seals: []*domainshare.ReaderSeal{{ReaderKey: readerRoot, Sealed: sealed}}, previous: nil,
+		kind: domainshare.LogAddReader, subject: readerRoot, vaultID: nil, epoch: root.Epoch, key: key, folder: root.Folder,
+		body:  domainshare.OwnerBody{Folder: "", Key: nil, Reader: reader, At: time.Time{}},
+		seals: []*domainshare.MemberSeal{{ReaderKey: readerRoot, Sealed: sealed}}, previous: nil,
 	}, nil
 }
 
@@ -105,13 +109,12 @@ func (u *RemoveReader) Execute(ctx context.Context, id domain.VaultID, folder, f
 		if !isFound {
 			return draft{}, domainshare.ErrUnknownReader
 		}
-		readers := domainshare.MarkReaderRemoved(root.Readers, reader.Root, u.deps.Clock.Now().UTC())
-		return u.newRotation(root, reader.Root, readers)
+		return u.newRotation(root, reader.Root)
 	})
 	return err
 }
 
-func (b base) newRotation(root domainshare.Root, subject []byte, readers []domainshare.Reader) (draft, error) {
+func (b base) newRotation(root domainshare.Root, subject []byte) (draft, error) {
 	current, isKnown := root.GetKey()
 	if !isKnown {
 		return draft{}, errNoKey
@@ -126,9 +129,9 @@ func (b base) newRotation(root domainshare.Root, subject []byte, readers []domai
 	if err != nil {
 		return draft{}, err
 	}
-	var seals []*domainshare.ReaderSeal
-	for _, reader := range readers {
-		if !reader.IsActive() {
+	var seals []*domainshare.MemberSeal
+	for _, reader := range root.Readers {
+		if !reader.IsActive() || bytes.Equal(reader.Root, subject) {
 			continue
 		}
 		seal, err := b.sealTo(reader, root.ID, next, fresh)
@@ -141,20 +144,21 @@ func (b base) newRotation(root domainshare.Root, subject []byte, readers []domai
 	if len(subject) > 0 {
 		kind = domainshare.LogRemoveReader
 	}
-	body := domainshare.OwnerBody{Folder: root.Folder, Keys: root.Keys.Add(next, fresh), Readers: readers}
-	return draft{kind: kind, subject: subject, vaultID: nil, epoch: next, body: body, seals: seals, previous: previous}, nil
+	return draft{
+		kind: kind, subject: subject, vaultID: nil, epoch: next, key: fresh, folder: root.Folder,
+		body: domainshare.OwnerBody{Folder: "", Key: fresh[:], Reader: nil, At: time.Time{}}, seals: seals, previous: previous,
+	}, nil
 }
 
-func (b base) sealTo(reader domainshare.Reader, shareID []byte, epoch uint32, key [32]byte) (*domainshare.ReaderSeal, error) {
-	chain, err := identity.ParseChain(reader.Chain)
+func (b base) sealTo(reader domainshare.Reader, shareID []byte, epoch uint32, key [32]byte) (*domainshare.MemberSeal, error) {
+	if len(reader.Box) != keySize {
+		return nil, fmt.Errorf("the reader %s has no account box key", reader.Fingerprint)
+	}
+	sealed, err := domainshare.SealToReader(b.deps.Random, [32]byte(reader.Box), shareID, reader.Root, epoch, key)
 	if err != nil {
 		return nil, err
 	}
-	sealed, err := domainshare.SealToReader(b.deps.Random, chain.AccountBoxKey(), shareID, reader.Root, epoch, key)
-	if err != nil {
-		return nil, err
-	}
-	return &domainshare.ReaderSeal{ReaderKey: reader.Root, Sealed: sealed}, nil
+	return &domainshare.MemberSeal{ReaderKey: reader.Root, Sealed: sealed}, nil
 }
 
 // StopShare stops sharing a folder.
@@ -168,10 +172,14 @@ func NewStopShare(deps Deps) *StopShare { return &StopShare{base: base{deps: dep
 func (u *StopShare) Execute(ctx context.Context, id domain.VaultID, folder string) error {
 	at := ref{vault: id, folder: folder, missing: domainshare.ErrNotShared}
 	_, err := u.change(ctx, at, func(root domainshare.Root) (draft, error) {
-		body := domainshare.OwnerBody{
-			Folder: root.Folder, Keys: root.Keys, Readers: domainshare.MarkAllRemoved(root.Readers, u.deps.Clock.Now().UTC()),
+		key, isKnown := root.GetKey()
+		if !isKnown {
+			return draft{}, errNoKey
 		}
-		return draft{kind: domainshare.LogClose, subject: nil, vaultID: nil, epoch: root.Epoch, body: body, seals: nil, previous: nil}, nil
+		return draft{
+			kind: domainshare.LogClose, subject: nil, vaultID: nil, epoch: root.Epoch, key: key, folder: root.Folder,
+			body: domainshare.OwnerBody{Folder: "", Key: nil, Reader: nil, At: time.Time{}}, seals: nil, previous: nil,
+		}, nil
 	})
 	return err
 }

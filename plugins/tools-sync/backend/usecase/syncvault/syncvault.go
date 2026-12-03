@@ -57,6 +57,7 @@ type Deps struct {
 	ShareFormat         share.LogFormat
 	ShareRevisionFormat note.ShareRevisionFormat
 	ShareStates         ports.ShareStates
+	OwnedShares         ports.OwnedShares
 	Box                 ports.Box
 	Vaults              ports.VaultList
 	Folders             ports.Folders

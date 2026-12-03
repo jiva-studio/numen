@@ -7,16 +7,22 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 )
 
-// ShareLog reads the entries of a share and the chain of its owner.
+// ShareLog reads the entries of a share, the chain of its owner and the seal the server keeps for the caller.
 type ShareLog interface {
-	GetLog(ctx context.Context, shareID []byte, sinceVersion uint64) ([]*share.LogEntry, []byte, error)
+	GetLog(ctx context.Context, shareID []byte, sinceVersion uint64) (share.LogPage, error)
 }
 
 // ShareOwner reads and updates the member logs of an account's shares.
 type ShareOwner interface {
 	ShareLog
 	ListOwnedShares(ctx context.Context) ([]share.Summary, error)
-	AppendLogEntry(ctx context.Context, entry *share.LogEntry) (bool, error)
+	AppendLogEntry(ctx context.Context, entry *share.LogEntry, seals []*share.MemberSeal) (bool, error)
+}
+
+// OwnedShares keeps the state of the shares of the account as a device of the owner followed their logs last.
+type OwnedShares interface {
+	ReadOwnedShares(ctx context.Context) ([]share.OwnedShare, error)
+	WriteOwnedShares(ctx context.Context, rows []share.OwnedShare) error
 }
 
 // ShareReader reads the log and file changes of a received share.
