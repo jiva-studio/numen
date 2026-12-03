@@ -10,12 +10,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 )
+
 const phoneVault domain.VaultID = "Phone"
 
 const (
 	textLostFile     = "1 file could not be restored: it was not downloaded on this device and the sync server lost it"
 	textLostTwoFiles = "2 files could not be restored: they were not downloaded on this device and the sync server lost them"
-)
 )
 
 type restoredPhone struct {
