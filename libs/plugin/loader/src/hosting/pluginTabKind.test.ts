@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, type PropType } from 'vue'
+import { createApp, defineComponent, h, nextTick, type PropType } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { PluginUi, PluginVault, TabKindRegistration } from '@numen/plugin-sdk'
 import { createMockManifest } from '@numen/core-client/testing'
@@ -37,6 +37,14 @@ const declare = (overrides: Partial<TabKindRegistration<Held>> = {}): DeclaredTa
     open: (folderPath: string, id: string): Held => ({ at: folderPath, id, title: '' }),
     ...overrides,
   }) as DeclaredTabKindRegistration
+
+const graphGone = new Error('the graph is gone')
+
+const Broken = defineComponent({
+  setup: () => () => {
+    throw graphGone
+  },
+})
 
 const createDeclaredPane = (pluginId: string, component: unknown) =>
   createDeclaredTabKind(pluginId, declare({ component: component as never }), styles).pane
@@ -182,34 +190,24 @@ describe('the pane of a declared kind', () => {
   })
 
   it('says the plugin failed where the component throws', async () => {
-    const Broken = defineComponent({
-      setup: () => () => {
-        throw new Error('the graph is gone')
-      },
-    })
-    const view = mount(createDeclaredPane('md.numen.sample', Broken), { props: { state: {} } })
-    await view.vm.$nextTick()
+    const host = document.createElement('div')
+    createApp(createDeclaredPane('md.numen.sample', Broken), { state: {} }).mount(host)
+    await nextTick()
 
-    expect(view.text()).toContain('Plugin "md.numen.sample" crashed')
-    expect(view.text()).toContain('the graph is gone')
+    expect(host.textContent).toContain('Plugin "md.numen.sample" crashed')
+    expect(host.textContent).toContain('the graph is gone')
   })
 
   it('hands the error of the component to the error handler of the window', async () => {
-    const failure = new Error('the graph is gone')
-    const Broken = defineComponent({
-      setup: () => () => {
-        throw failure
-      },
-    })
+    const host = document.createElement('div')
+    const app = createApp(createDeclaredPane('md.numen.sample', Broken), { state: {} })
     const errorHandler = vi.fn()
-    const view = mount(createDeclaredPane('md.numen.sample', Broken), {
-      props: { state: {} },
-      global: { config: { errorHandler } },
-    })
-    await view.vm.$nextTick()
+    app.config.errorHandler = errorHandler
+    app.mount(host)
+    await nextTick()
 
-    expect(errorHandler.mock.calls).toEqual([[failure, expect.anything(), expect.any(String)]])
-    expect(view.text()).toContain('the graph is gone')
+    expect(errorHandler.mock.calls).toEqual([[graphGone, expect.anything(), expect.any(String)]])
+    expect(host.textContent).toContain('the graph is gone')
   })
 
   it('draws nothing where the plugin gives no component', () => {
