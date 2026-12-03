@@ -1,4 +1,3 @@
-// Package clockport is the check `go/clock-port`, run on the tree with the planted violations that prove it.
 package clockport
 
 import (
@@ -108,13 +107,18 @@ func (Lone) Now() time.Time { return time.Now() }
 	}
 }
 
-func TestTheMachineClockIsReadOnlyByAClockPortImplementation(t *testing.T) {
-	if testing.Short() {
-		t.Skip("loads and type-checks the modules of the workspace")
-	}
-	checkMachineClockIsReadOnlyByAClockPortImplementation(t, load.LoadWorkspace(t))
-}
-
 func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
+}
+
+func writeFixture(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	files["go.mod"] = "module fixture\n\ngo 1.26\n"
+	for name, text := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
 }

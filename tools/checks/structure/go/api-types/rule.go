@@ -1,3 +1,4 @@
+// Package apitypes is the check `go/api-types`.
 package apitypes
 
 import (
@@ -9,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -169,27 +169,37 @@ func newGoIndex(pkgs []*packages.Package) goIndex {
 			ast.Inspect(file, func(node ast.Node) bool {
 				switch one := node.(type) {
 				case *ast.FuncDecl:
-					if fn, ok := pkg.TypesInfo.Defs[one.Name].(*types.Func); ok {
-						params := fn.Signature().Params()
-						for i := range params.Len() {
-							index.parameters[params.At(i)] = goParameter{fn: fn, index: i}
-						}
-					}
+					index.addParameters(pkg, one)
 				case *ast.CallExpr:
-					ident := getCalleeIdent(one.Fun)
-					if ident == nil {
-						return true
-					}
-					if fn, ok := pkg.TypesInfo.Uses[ident].(*types.Func); ok {
-						origin := fn.Origin()
-						index.callers[origin] = append(index.callers[origin], goSite{pkg: pkg, call: one, ident: ident})
-					}
+					index.addCall(pkg, one)
 				}
 				return true
 			})
 		}
 	}
 	return index
+}
+
+func (x goIndex) addParameters(pkg *packages.Package, decl *ast.FuncDecl) {
+	fn, ok := pkg.TypesInfo.Defs[decl.Name].(*types.Func)
+	if !ok {
+		return
+	}
+	params := fn.Signature().Params()
+	for i := range params.Len() {
+		x.parameters[params.At(i)] = goParameter{fn: fn, index: i}
+	}
+}
+
+func (x goIndex) addCall(pkg *packages.Package, call *ast.CallExpr) {
+	ident := getCalleeIdent(call.Fun)
+	if ident == nil {
+		return
+	}
+	if fn, ok := pkg.TypesInfo.Uses[ident].(*types.Func); ok {
+		origin := fn.Origin()
+		x.callers[origin] = append(x.callers[origin], goSite{pkg: pkg, call: call, ident: ident})
+	}
 }
 
 func getPosition(pkg *packages.Package, node ast.Node, root string) string {
@@ -242,179 +252,35 @@ func listServedMethods(pkgs []*packages.Package, l layout) (map[string][]servedM
 			continue
 		}
 		for _, site := range sites {
-			plugin := l.getPluginName(site.pkg.PkgPath)
-			instance := site.pkg.TypesInfo.Instances[site.ident]
-			if plugin == "" || len(site.call.Args) < 2 || instance.TypeArgs == nil || instance.TypeArgs.Len() != 2 {
-				continue
-			}
-			for _, method := range index.getMethods(site, site.call.Args[1], nil, 0, l.root) {
-				if method.reason != "" {
-					findings = append(findings, finding{place: method.position, text: "the backend serves a method the check cannot name: " + method.reason})
-					continue
-				}
-				builder := shapeBuilder{bindings: method.bindings}
-				served[plugin] = append(served[plugin], servedMethod{
-					name:     method.name,
-					request:  builder.getShape(instance.TypeArgs.At(0), nil),
-					response: builder.getShape(instance.TypeArgs.At(1), nil),
-				})
+			plugin, methods, unnamed := index.readSite(site, l)
+			findings = append(findings, unnamed...)
+			if len(methods) > 0 {
+				served[plugin] = append(served[plugin], methods...)
 			}
 		}
 	}
 	return served, findings
 }
 
-// shapeBuilder describes Go types as encoding/json writes and reads them.
-type shapeBuilder struct {
-	bindings map[*types.TypeParam]types.Type
-}
-
-func hasMethod(t types.Type, name string) bool {
-	object, _, _ := types.LookupFieldOrMethod(types.NewPointer(t), true, nil, name)
-	_, ok := object.(*types.Func)
-	return ok
-}
-
-func listEnumValues(named *types.Named) []string {
-	pkg := named.Obj().Pkg()
-	if pkg == nil {
-		return nil
+func (x goIndex) readSite(site goSite, l layout) (plugin string, methods []servedMethod, findings []finding) {
+	plugin = l.getPluginName(site.pkg.PkgPath)
+	instance := site.pkg.TypesInfo.Instances[site.ident]
+	if plugin == "" || len(site.call.Args) < 2 || instance.TypeArgs == nil || instance.TypeArgs.Len() != 2 {
+		return "", nil, nil
 	}
-	var values []string
-	for _, name := range pkg.Scope().Names() {
-		value, ok := pkg.Scope().Lookup(name).(*types.Const)
-		if !ok || !types.Identical(value.Type(), named) || value.Val().Kind() != constant.String {
+	for _, method := range x.getMethods(site, site.call.Args[1], nil, 0, l.root) {
+		if method.reason != "" {
+			findings = append(findings, finding{place: method.position, text: "the backend serves a method the check cannot name: " + method.reason})
 			continue
 		}
-		if text := constant.StringVal(value.Val()); text != "" {
-			values = append(values, text)
-		}
+		builder := shapeBuilder{bindings: method.bindings}
+		methods = append(methods, servedMethod{
+			name:     method.name,
+			request:  builder.getShape(instance.TypeArgs.At(0), nil),
+			response: builder.getShape(instance.TypeArgs.At(1), nil),
+		})
 	}
-	slices.Sort(values)
-	return slices.Compact(values)
-}
-
-func (b shapeBuilder) getShape(t types.Type, stack []types.Type) shape {
-	t = types.Unalias(t)
-	switch one := t.(type) {
-	case *types.TypeParam:
-		bound, ok := b.bindings[one]
-		if !ok || len(stack) > 64 {
-			return shape{Kind: kindOther, Text: one.String()}
-		}
-		return b.getShape(bound, append(stack, one))
-	case *types.Pointer:
-		return b.getShape(one.Elem(), stack)
-	case *types.Named:
-		if slices.ContainsFunc(stack, func(seen types.Type) bool { return types.Identical(seen, one) }) || hasMethod(one, "MarshalJSON") {
-			return shape{Kind: kindAny}
-		}
-		if hasMethod(one, "MarshalText") {
-			return shape{Kind: kindString}
-		}
-		if basic, ok := one.Underlying().(*types.Basic); ok && basic.Info()&types.IsString != 0 {
-			return shape{Kind: kindString, Values: listEnumValues(one)}
-		}
-		stack = append(stack, one)
-	}
-	switch one := t.Underlying().(type) {
-	case *types.Basic:
-		return getBasicShape(one)
-	case *types.Slice:
-		return b.getListShape(one.Elem(), stack)
-	case *types.Array:
-		return b.getListShape(one.Elem(), stack)
-	case *types.Map:
-		element := b.getShape(one.Elem(), stack)
-		return shape{Kind: kindRecord, Element: &element}
-	case *types.Interface:
-		return shape{Kind: kindAny}
-	case *types.Struct:
-		return shape{Kind: kindObject, Fields: b.getFields(one, stack)}
-	}
-	return shape{Kind: kindOther, Text: t.String()}
-}
-
-func getBasicShape(basic *types.Basic) shape {
-	info := basic.Info()
-	switch {
-	case info&types.IsString != 0:
-		return shape{Kind: kindString}
-	case info&types.IsBoolean != 0:
-		return shape{Kind: kindBoolean}
-	case info&types.IsNumeric != 0 && info&types.IsComplex == 0:
-		return shape{Kind: kindNumber}
-	}
-	return shape{Kind: kindOther, Text: basic.String()}
-}
-
-func (b shapeBuilder) getListShape(element types.Type, stack []types.Type) shape {
-	if basic, ok := types.Unalias(element).(*types.Basic); ok && basic.Kind() == types.Byte {
-		// encoding/json sends []byte as base64 text.
-		return shape{Kind: kindString}
-	}
-	inner := b.getShape(element, stack)
-	return shape{Kind: kindArray, Element: &inner}
-}
-
-func readJSONTag(tag string) (name string, options []string, isSkipped bool) {
-	value, ok := reflect.StructTag(tag).Lookup("json")
-	if !ok {
-		return "", nil, false
-	}
-	if value == "-" {
-		return "", nil, true
-	}
-	name, rest, _ := strings.Cut(value, ",")
-	return name, strings.Split(rest, ","), false
-}
-
-func (b shapeBuilder) getFields(st *types.Struct, stack []types.Type) map[string]field {
-	fields := map[string]field{}
-	var embedded []*types.Struct
-	for i := range st.NumFields() {
-		one := st.Field(i)
-		name, options, isSkipped := readJSONTag(st.Tag(i))
-		if isSkipped {
-			continue
-		}
-		if one.Embedded() && name == "" {
-			if inner, ok := types.Unalias(dereference(one.Type())).Underlying().(*types.Struct); ok {
-				embedded = append(embedded, inner)
-				continue
-			}
-		}
-		if !one.Exported() {
-			continue
-		}
-		if name == "" {
-			name = one.Name()
-		}
-		_, isPointer := types.Unalias(one.Type()).(*types.Pointer)
-		value := b.getShape(one.Type(), stack)
-		if slices.Contains(options, "string") && (value.Kind == kindNumber || value.Kind == kindBoolean) {
-			value = shape{Kind: kindString}
-		}
-		fields[name] = field{
-			IsOptional: isPointer || slices.Contains(options, "omitempty") || slices.Contains(options, "omitzero"),
-			Shape:      value,
-		}
-	}
-	for _, inner := range embedded {
-		for name, one := range b.getFields(inner, stack) {
-			if _, ok := fields[name]; !ok {
-				fields[name] = one
-			}
-		}
-	}
-	return fields
-}
-
-func dereference(t types.Type) types.Type {
-	if pointer, ok := types.Unalias(t).(*types.Pointer); ok {
-		return pointer.Elem()
-	}
-	return t
+	return plugin, methods, findings
 }
 
 func describeKind(s shape) string {
@@ -439,23 +305,27 @@ func compareShapes(findings *[]string, at string, goShape, tsShape shape, isRequ
 	}
 	switch goShape.Kind {
 	case kindString:
-		declared := slices.Clone(tsShape.Values)
-		slices.Sort(declared)
-		declared = slices.DeleteFunc(slices.Compact(declared), func(value string) bool { return value == "" })
-		switch {
-		case len(goShape.Values) > 0 && len(declared) > 0:
-			addDifferences(findings, at, "value", goShape.Values, declared)
-		case len(goShape.Values) > 0:
-			*findings = append(*findings, at+": Go has an enumeration ("+strings.Join(goShape.Values, ", ")+"), TypeScript has a plain string")
-		case len(declared) > 0:
-			*findings = append(*findings, at+": TypeScript has an enumeration ("+strings.Join(declared, ", ")+"), Go has a plain string")
-		}
+		compareStrings(findings, at, goShape, tsShape)
 	case kindArray, kindRecord:
 		if goShape.Element != nil && tsShape.Element != nil {
 			compareShapes(findings, at+"[]", *goShape.Element, *tsShape.Element, isRequest)
 		}
 	case kindObject:
 		compareFields(findings, at, goShape.Fields, tsShape.Fields, isRequest)
+	}
+}
+
+func compareStrings(findings *[]string, at string, goShape, tsShape shape) {
+	declared := slices.Clone(tsShape.Values)
+	slices.Sort(declared)
+	declared = slices.DeleteFunc(slices.Compact(declared), func(value string) bool { return value == "" })
+	switch {
+	case len(goShape.Values) > 0 && len(declared) > 0:
+		addDifferences(findings, at, "value", goShape.Values, declared)
+	case len(goShape.Values) > 0:
+		*findings = append(*findings, at+": Go has an enumeration ("+strings.Join(goShape.Values, ", ")+"), TypeScript has a plain string")
+	case len(declared) > 0:
+		*findings = append(*findings, at+": TypeScript has an enumeration ("+strings.Join(declared, ", ")+"), Go has a plain string")
 	}
 }
 
@@ -519,22 +389,27 @@ func compareAPIs(served map[string][]servedMethod, frontends map[string]frontend
 		}
 		for _, call := range side.Calls {
 			count.calls++
-			matching := slices.DeleteFunc(slices.Clone(methods), func(one servedMethod) bool { return one.name != call.Method })
-			if len(matching) == 0 {
-				findings = append(findings, finding{place: dir + "/" + call.Place, text: "the frontend calls " + call.Method + ", which the backend does not serve"})
-				continue
-			}
-			for _, method := range matching {
-				var differences []string
-				compareShapes(&differences, call.Method+" request", method.request, call.Request, true)
-				compareShapes(&differences, call.Method+" response", method.response, call.Response, false)
-				for _, text := range differences {
-					findings = append(findings, finding{place: dir + "/" + call.Place, text: text})
-				}
-			}
+			findings = append(findings, compareCall(dir, call, methods)...)
 		}
 	}
 	return findings, count
+}
+
+func compareCall(dir string, call tsCall, methods []servedMethod) []finding {
+	matching := slices.DeleteFunc(slices.Clone(methods), func(one servedMethod) bool { return one.name != call.Method })
+	if len(matching) == 0 {
+		return []finding{{place: dir + "/" + call.Place, text: "the frontend calls " + call.Method + ", which the backend does not serve"}}
+	}
+	var findings []finding
+	for _, method := range matching {
+		var differences []string
+		compareShapes(&differences, call.Method+" request", method.request, call.Request, true)
+		compareShapes(&differences, call.Method+" response", method.response, call.Response, false)
+		for _, text := range differences {
+			findings = append(findings, finding{place: dir + "/" + call.Place, text: text})
+		}
+	}
+	return findings
 }
 
 func readFrontends(t *testing.T, root string, dirs map[string]string) map[string]frontend {
@@ -580,7 +455,7 @@ func runAPITypes(t *testing.T, pkgs []*packages.Package, l layout) ([]finding, c
 	return findings, count
 }
 
-func checkPluginAPITypes(t *testing.T) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	l := newRepositoryLayout(t)
 	root, err := filepath.Abs(load.RepoRootDir)
@@ -597,7 +472,6 @@ func checkPluginAPITypes(t *testing.T) {
 			modules = append(modules, rel)
 		}
 	}
-	workspace := load.LoadWorkspace(t, modules...)
 	var pkgs []*packages.Package
 	for _, rel := range modules {
 		pkgs = append(pkgs, load.GetModulePackages(t, workspace, rel)...)

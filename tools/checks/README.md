@@ -12,7 +12,8 @@ tools/checks/
   lib/                  changed.mjs (files a branch changes, path patterns), report.mjs, plant.mjs (a tree reduced
                         to some paths), graph.mjs (the repository, the Go and TypeScript readers), golangci.mjs
   structure/go/         one Go module in go.work: load/ (the type-checked workspace, findings, the layout of the
-                        kernel) and one folder per check with check.go, check_test.go
+                        kernel), workspace/ (one load of the workspace for the checks that read it) and one folder
+                        per check with rule.go, check_test.go
   structure/ts/<name>/  check.mjs (the verifiers), check.test.mjs (planted violations)
   style/comments/       comments the name and type already state (Go command and TypeScript reader)
   style/names/          narrative identifiers, function names that start with no verb, test names, comments, documents and strings (known violations in `baseline.txt`)
@@ -21,6 +22,8 @@ tools/checks/
 ```
 
 The Go check `spelling` is a style check; it is in `structure/go/spelling` because it shares `load/`. A Go check runs from the container of the kernel (`libs/core/kernel/container`), where the checks lived before: importing `load` changes the working directory to it, and the relative paths of the checks are written against it.
+
+A Go check that reads the type-checked workspace exports `Check(t, workspace)` from its `rule.go` and carries `"workspace": true` in `rules.json`; its own package keeps the planted-violation tests. `structure/go/workspace` loads the workspace once and runs each such check as a subtest named after its folder, and `run.mjs` selects them with `-run '^TestWorkspaceRules$/^(a|b)$'` beside the packages of the checks, so a check passes when both its package and its subtest pass.
 
 ## The registry
 

@@ -1,8 +1,8 @@
+// Package sdkprotocolencapsulation is the check `go/sdk-protocol-encapsulation`.
 package sdkprotocolencapsulation
 
 import (
 	"go/types"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -70,26 +70,33 @@ func (w *leakWalk) walk(t types.Type) {
 	switch current := types.Unalias(t).(type) {
 	case *types.Named:
 		w.walkNamedType(current)
-	case *types.Pointer:
-		w.walk(current.Elem())
-	case *types.Slice:
-		w.walk(current.Elem())
-	case *types.Array:
-		w.walk(current.Elem())
-	case *types.Chan:
-		w.walk(current.Elem())
 	case *types.Map:
 		w.walk(current.Key())
 		w.walk(current.Elem())
+	case interface{ Elem() types.Type }:
+		w.walk(current.Elem())
+	case *types.Tuple:
+		for v := range current.Variables() {
+			w.walk(v.Type())
+		}
+	case *types.Union:
+		for term := range current.Terms() {
+			w.walk(term.Type())
+		}
+	case *types.TypeParam:
+		w.walk(current.Constraint())
+	default:
+		w.walkMembers(current)
+	}
+}
+
+func (w *leakWalk) walkMembers(t types.Type) {
+	switch current := t.(type) {
 	case *types.Struct:
 		for field := range current.Fields() {
 			if field.Exported() {
 				w.walk(field.Type())
 			}
-		}
-	case *types.Tuple:
-		for v := range current.Variables() {
-			w.walk(v.Type())
 		}
 	case *types.Signature:
 		w.walk(current.Params())
@@ -106,12 +113,6 @@ func (w *leakWalk) walk(t types.Type) {
 		for etyp := range current.EmbeddedTypes() {
 			w.walk(etyp)
 		}
-	case *types.Union:
-		for term := range current.Terms() {
-			w.walk(term.Type())
-		}
-	case *types.TypeParam:
-		w.walk(current.Constraint())
 	}
 }
 
@@ -151,29 +152,8 @@ func getProtocolLeaks(pkgs []*packages.Package, protocolRoots []string, familyPr
 	return leaks, examined
 }
 
-func loadAPIPackages(t *testing.T, dir string, env []string) []*packages.Package {
+func listSDKPackages(t *testing.T, workspace load.WorkspacePackages) (pkgs []*packages.Package, modules int) {
 	t.Helper()
-	config := &packages.Config{
-		Dir:  dir,
-		Env:  append(os.Environ(), env...),
-		Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedImports | packages.NeedDeps | packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo,
-	}
-	loaded, err := packages.Load(config, "./...")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, pkg := range loaded {
-		for _, one := range pkg.Errors {
-			t.Errorf("%s does not load: %v", pkg.ID, one)
-		}
-	}
-	return loaded
-}
-
-func checkSDKNamesNoProtocolType(t *testing.T, workspace load.WorkspacePackages) {
-	t.Helper()
-	var pkgs []*packages.Package
-	modules := 0
 	root, err := filepath.Abs(filepath.Join(load.RepoRootDir, "libs", "plugin", "sdk-go"))
 	if err != nil {
 		t.Fatal(err)
@@ -197,13 +177,10 @@ func checkSDKNamesNoProtocolType(t *testing.T, workspace load.WorkspacePackages)
 			pkgs = append(pkgs, pkg)
 		}
 	}
-	leaks, examined := getProtocolLeaks(pkgs, []string{load.Wire, connectModule}, load.SdkModule)
-	for _, one := range leaks {
-		t.Errorf("%s mentions the protocol type %s", one.subject, one.protocolType)
-	}
+	return pkgs, modules
+}
 
-	// A load that finds few modules, packages or identifiers, or an SDK that never imports the
-	// protocol, checks nothing.
+func countProtocolImporters(pkgs []*packages.Package) int {
 	importsProtocol := 0
 	for _, pkg := range pkgs {
 		for path := range pkg.Imports {
@@ -213,6 +190,20 @@ func checkSDKNamesNoProtocolType(t *testing.T, workspace load.WorkspacePackages)
 			}
 		}
 	}
+	return importsProtocol
+}
+
+func Check(t *testing.T, workspace load.WorkspacePackages) {
+	t.Helper()
+	pkgs, modules := listSDKPackages(t, workspace)
+	leaks, examined := getProtocolLeaks(pkgs, []string{load.Wire, connectModule}, load.SdkModule)
+	for _, one := range leaks {
+		t.Errorf("%s mentions the protocol type %s", one.subject, one.protocolType)
+	}
+
+	// A load that finds few modules, packages or identifiers, or an SDK that never imports the
+	// protocol, checks nothing.
+	importsProtocol := countProtocolImporters(pkgs)
 	if modules == 0 || len(pkgs) == 0 || examined == 0 || importsProtocol == 0 {
 		t.Fatalf("%d modules, %d packages, %d exported identifiers and %d packages importing the protocol: the rule is checked against nothing", modules, len(pkgs), examined, importsProtocol)
 	}

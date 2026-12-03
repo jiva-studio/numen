@@ -1,3 +1,4 @@
+// Package exhaustructinclude is the check `go/exhaustruct-include`.
 package exhaustructinclude
 
 import (
@@ -47,7 +48,7 @@ func getUnmatchedPatterns(patterns, names []string) []string {
 	return unmatched
 }
 
-func checkExhaustructIncludesMatchTypes(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	text, err := os.ReadFile(filepath.Join(load.RepoRootDir, ".golangci-structure.yml"))
 	if err != nil {

@@ -1,3 +1,4 @@
+// Package wiringpackage is the check `go/wiring-package`.
 package wiringpackage
 
 import (
@@ -12,7 +13,7 @@ import (
 // apps/<name>/app, and what lies below them.
 var compositionRoot = regexp.MustCompile(`^` + regexp.QuoteMeta(load.NumenRoot) + `apps/[^/]+/(cmd|app)(/|$)`)
 
-func getWiringPackages(pkgs []*packages.Package, root string, isExempt func(path string) bool) ([]load.Finding, int) {
+func listDrivenAdapters(pkgs []*packages.Package, root string) map[string]bool {
 	ports := load.ListPortInterfaces(pkgs, root)
 	driven := map[string]bool{}
 	for _, pkg := range pkgs {
@@ -21,18 +22,24 @@ func getWiringPackages(pkgs []*packages.Package, root string, isExempt func(path
 			driven[pkg.PkgPath] = true
 		}
 	}
+	return driven
+}
+
+func isWiring(pkg *packages.Package, root string, driven map[string]bool) bool {
+	hasUseCase, hasDriven := false, false
+	for path := range pkg.Imports {
+		hasUseCase = hasUseCase || load.IsInLayer(path, root, "usecase")
+		hasDriven = hasDriven || driven[path]
+	}
+	return hasUseCase && hasDriven
+}
+
+func getWiringPackages(pkgs []*packages.Package, root string, isExempt func(path string) bool) ([]load.Finding, int) {
+	driven := listDrivenAdapters(pkgs, root)
 	var found []load.Finding
 	exempted := 0
 	for _, pkg := range pkgs {
-		if len(pkg.Syntax) == 0 {
-			continue
-		}
-		hasUseCase, hasDriven := false, false
-		for path := range pkg.Imports {
-			hasUseCase = hasUseCase || load.IsInLayer(path, root, "usecase")
-			hasDriven = hasDriven || driven[path]
-		}
-		if !hasUseCase || !hasDriven {
+		if len(pkg.Syntax) == 0 || !isWiring(pkg, root, driven) {
 			continue
 		}
 		if isExempt(pkg.PkgPath) {
@@ -48,7 +55,7 @@ func isCompositionRoot(path string) bool {
 	return load.IsWithin(path, load.CoreImportPath+"/container") || compositionRoot.MatchString(path)
 }
 
-func checkNoWiringPackageExistsOutsideTheContainer(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	var pkgs []*packages.Package
 	for _, rel := range []string{"libs/core/kernel", "apps/desktop", "apps/mobile"} {

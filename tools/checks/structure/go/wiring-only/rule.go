@@ -1,3 +1,4 @@
+// Package wiringonly is the check `go/wiring-only`.
 package wiringonly
 
 import (
@@ -50,44 +51,63 @@ func getComplexity(fn *ast.FuncDecl) int {
 	return complexity
 }
 
+func getImportFindings(pkg *packages.Package, file *ast.File) []load.Finding {
+	var found []load.Finding
+	for _, spec := range file.Imports {
+		imported, err := strconv.Unquote(spec.Path.Value)
+		if err == nil && (load.IsTechnologyImport(imported) || isRandomImport(imported)) {
+			found = append(found, load.NewFinding(pkg.Fset, spec.Pos(), "imports "+imported))
+		}
+	}
+	return found
+}
+
+func getPrintFindings(pkg *packages.Package, file *ast.File) []load.Finding {
+	var found []load.Finding
+	ast.Inspect(file, func(node ast.Node) bool {
+		call, isCall := node.(*ast.CallExpr)
+		if !isCall {
+			return true
+		}
+		if fn, isFunc := typeutil.Callee(pkg.TypesInfo, call).(*types.Func); isFunc && isPrintCall(fn) {
+			found = append(found, load.NewFinding(pkg.Fset, call.Pos(), "calls fmt."+fn.Name()))
+		}
+		return true
+	})
+	return found
+}
+
+func getComplexityFindings(pkg *packages.Package, file *ast.File) (found []load.Finding, functions int) {
+	for _, decl := range file.Decls {
+		fn, isFn := decl.(*ast.FuncDecl)
+		if !isFn || fn.Body == nil {
+			continue
+		}
+		functions++
+		if complexity := getComplexity(fn); complexity > maxWiringComplexity {
+			found = append(found, load.NewFinding(pkg.Fset, fn.Pos(), fn.Name.Name+" has complexity "+strconv.Itoa(complexity)))
+		}
+	}
+	return found, functions
+}
+
 func getWiringFindings(pkgs []*packages.Package, path string) (found []load.Finding, functions int) {
 	for _, pkg := range pkgs {
 		if pkg.PkgPath != path {
 			continue
 		}
 		for _, file := range pkg.Syntax {
-			for _, spec := range file.Imports {
-				imported, err := strconv.Unquote(spec.Path.Value)
-				if err == nil && (load.IsTechnologyImport(imported) || isRandomImport(imported)) {
-					found = append(found, load.NewFinding(pkg.Fset, spec.Pos(), "imports "+imported))
-				}
-			}
-			ast.Inspect(file, func(node ast.Node) bool {
-				call, isCall := node.(*ast.CallExpr)
-				if !isCall {
-					return true
-				}
-				if fn, isFunc := typeutil.Callee(pkg.TypesInfo, call).(*types.Func); isFunc && isPrintCall(fn) {
-					found = append(found, load.NewFinding(pkg.Fset, call.Pos(), "calls fmt."+fn.Name()))
-				}
-				return true
-			})
-			for _, decl := range file.Decls {
-				fn, isFn := decl.(*ast.FuncDecl)
-				if !isFn || fn.Body == nil {
-					continue
-				}
-				functions++
-				if complexity := getComplexity(fn); complexity > maxWiringComplexity {
-					found = append(found, load.NewFinding(pkg.Fset, fn.Pos(), fn.Name.Name+" has complexity "+strconv.Itoa(complexity)))
-				}
-			}
+			found = append(found, getImportFindings(pkg, file)...)
+			found = append(found, getPrintFindings(pkg, file)...)
+			complexFound, read := getComplexityFindings(pkg, file)
+			found = append(found, complexFound...)
+			functions += read
 		}
 	}
 	return load.SortFindings(found), functions
 }
 
-func checkTheCompositionRootHoldsWiringOnly(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	found, functions := getWiringFindings(load.GetModulePackages(t, workspace, "libs/core/kernel"), load.CoreImportPath+"/container")
 	for _, one := range found {

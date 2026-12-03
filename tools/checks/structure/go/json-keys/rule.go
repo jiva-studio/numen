@@ -1,3 +1,4 @@
+// Package jsonkeys is the check `go/json-keys`.
 package jsonkeys
 
 import (
@@ -49,7 +50,7 @@ func parseJSONTagName(rawTag string) (name string, hasTag bool) {
 	return head, true
 }
 
-func importsExternalWire(pkg *packages.Package) bool {
+func isImportingExternalWire(pkg *packages.Package) bool {
 	_, hasExec := pkg.Imports["os/exec"]
 	_, hasHTTP := pkg.Imports["net/http"]
 	return hasExec || hasHTTP
@@ -201,7 +202,7 @@ func (w *jsonKeyWalk) inspectStructTree(root ast.Node, info *types.Info, customM
 }
 
 func (w *jsonKeyWalk) inspectFile(pkg *packages.Package, file *ast.File) {
-	externalWire := importsExternalWire(pkg)
+	externalWire := isImportingExternalWire(pkg)
 	for _, decl := range file.Decls {
 		switch current := decl.(type) {
 		case *ast.GenDecl:
@@ -252,6 +253,21 @@ func (w *jsonKeyWalk) inspectBoundaryCalls(pkg *packages.Package, file *ast.File
 	})
 }
 
+func walkPackage(pkg *packages.Package) *jsonKeyWalk {
+	walk := &jsonKeyWalk{
+		fset:         pkg.Fset,
+		visitedTypes: map[types.Type]bool{},
+		found:        map[jsonKeyViolation]bool{},
+	}
+	for _, file := range pkg.Syntax {
+		if ast.IsGenerated(file) {
+			continue
+		}
+		walk.inspectFile(pkg, file)
+	}
+	return walk
+}
+
 func getJSONKeyViolations(pkgs []*packages.Package) ([]jsonKeyViolation, int) {
 	var violations []jsonKeyViolation
 	visited := map[jsonKeyViolation]bool{}
@@ -260,17 +276,7 @@ func getJSONKeyViolations(pkgs []*packages.Package) ([]jsonKeyViolation, int) {
 		if pkg.TypesInfo == nil || strings.HasPrefix(pkg.PkgPath, load.Wire) {
 			continue
 		}
-		walk := &jsonKeyWalk{
-			fset:         pkg.Fset,
-			visitedTypes: map[types.Type]bool{},
-			found:        map[jsonKeyViolation]bool{},
-		}
-		for _, file := range pkg.Syntax {
-			if ast.IsGenerated(file) {
-				continue
-			}
-			walk.inspectFile(pkg, file)
-		}
+		walk := walkPackage(pkg)
 		checked += walk.checkedTags
 		for one := range walk.found {
 			if !visited[one] {
@@ -288,7 +294,7 @@ func getJSONKeyViolations(pkgs []*packages.Package) ([]jsonKeyViolation, int) {
 	return violations, checked
 }
 
-func checkProjectJSONKeysAreCamelCase(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	var pkgs []*packages.Package
 	for _, dir := range load.ListWorkspaceModules(t) {

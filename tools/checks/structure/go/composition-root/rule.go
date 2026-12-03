@@ -1,3 +1,4 @@
+// Package compositionroot is the check `go/composition-root`.
 package compositionroot
 
 import (
@@ -29,7 +30,7 @@ func getRootSubpackages(pkgs []*packages.Package, rootPath string) ([]load.Findi
 	return load.SortFindings(found), isRootRead
 }
 
-func checkCompositionRootIsOnePackage(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	found, isRootRead := getRootSubpackages(load.GetModulePackages(t, workspace, "libs/core/kernel"), load.CoreImportPath+"/container")
 	for _, one := range found {

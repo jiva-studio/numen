@@ -1,9 +1,9 @@
+// Package handlerclock is the check `go/handler-clock`.
 package handlerclock
 
 import (
 	"go/ast"
 	"go/types"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -25,6 +26,8 @@ type handlerClockRead struct {
 func isHandlerFile(filename string) bool {
 	return handlerPath.MatchString(filepath.ToSlash(filename)) && !strings.HasSuffix(filename, "_test.go")
 }
+
+const nowName = "Now"
 
 func isTimeTime(t types.Type) bool {
 	named, ok := t.(*types.Named)
@@ -41,13 +44,13 @@ func getClockReadName(object types.Object) string {
 		return ""
 	}
 	if sig.Recv() == nil {
-		if function.Pkg() != nil && function.Pkg().Path() == "time" && slices.Contains([]string{"Now", "Since", "Until"}, function.Name()) {
+		if function.Pkg() != nil && function.Pkg().Path() == "time" && slices.Contains([]string{nowName, "Since", "Until"}, function.Name()) {
 			return "time." + function.Name()
 		}
 		return ""
 	}
-	if function.Name() == "Now" && sig.Params().Len() == 0 && sig.Results().Len() == 1 && isTimeTime(sig.Results().At(0).Type()) {
-		return "Now"
+	if function.Name() == nowName && sig.Params().Len() == 0 && sig.Results().Len() == 1 && isTimeTime(sig.Results().At(0).Type()) {
+		return nowName
 	}
 	return ""
 }
@@ -73,36 +76,43 @@ func getHandlerClockReads(pkgs []*packages.Package) (reads []handlerClockRead, s
 			if !isHandlerFile(position.Filename) || ast.IsGenerated(file) {
 				continue
 			}
-			if !visited[position.Filename] {
-				visited[position.Filename] = true
-				scanned++
-			}
+			scanned += countFirstVisit(visited, position.Filename)
 			ast.Inspect(file, func(node ast.Node) bool {
-				call, ok := node.(*ast.CallExpr)
-				if !ok {
-					return true
+				if call, ok := node.(*ast.CallExpr); ok {
+					reads = appendClockRead(reads, pkg, call, visited)
 				}
-				ident := getCalledIdent(call)
-				if ident == nil {
-					return true
-				}
-				name := getClockReadName(pkg.TypesInfo.Uses[ident])
-				if name == "" {
-					return true
-				}
-				at := pkg.Fset.Position(ident.Pos())
-				key := at.String()
-				if visited[key] {
-					return true
-				}
-				visited[key] = true
-				reads = append(reads, handlerClockRead{position: filepath.ToSlash(at.Filename) + ":" + strconv.Itoa(at.Line), name: name})
 				return true
 			})
 		}
 	}
 	slices.SortFunc(reads, func(a, b handlerClockRead) int { return strings.Compare(a.position, b.position) })
 	return reads, scanned
+}
+
+func countFirstVisit(visited map[string]bool, key string) int {
+	if visited[key] {
+		return 0
+	}
+	visited[key] = true
+	return 1
+}
+
+func appendClockRead(reads []handlerClockRead, pkg *packages.Package, call *ast.CallExpr, visited map[string]bool) []handlerClockRead {
+	ident := getCalledIdent(call)
+	if ident == nil {
+		return reads
+	}
+	name := getClockReadName(pkg.TypesInfo.Uses[ident])
+	if name == "" {
+		return reads
+	}
+	at := pkg.Fset.Position(ident.Pos())
+	key := at.String()
+	if visited[key] {
+		return reads
+	}
+	visited[key] = true
+	return append(reads, handlerClockRead{position: filepath.ToSlash(at.Filename) + ":" + strconv.Itoa(at.Line), name: name})
 }
 
 func checkHandlersReadNoClock(t *testing.T, workspacePkgs [][]*packages.Package) {
@@ -120,18 +130,11 @@ func checkHandlersReadNoClock(t *testing.T, workspacePkgs [][]*packages.Package)
 	}
 }
 
-func writeFixture(t *testing.T, files map[string]string) string {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
-	dir := t.TempDir()
-	files["go.mod"] = "module fixture\n\ngo 1.26\n"
-	for name, text := range files {
-		path := filepath.Join(dir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
+	var all [][]*packages.Package
+	for _, dir := range load.ListWorkspaceModules(t) {
+		all = append(all, workspace.ListModule(t, dir))
 	}
-	return dir
+	checkHandlersReadNoClock(t, all)
 }

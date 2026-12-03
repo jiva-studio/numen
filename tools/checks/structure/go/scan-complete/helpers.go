@@ -81,43 +81,49 @@ func isMutating(info *types.Info, body *ast.BlockStmt, receiver types.Object) bo
 	if receiver == nil {
 		return false
 	}
-	isRooted := func(expr ast.Expr) bool {
-		for {
-			switch node := ast.Unparen(expr).(type) {
-			case *ast.SelectorExpr:
-				expr = node.X
-			case *ast.IndexExpr:
-				expr = node.X
-			case *ast.StarExpr:
-				expr = node.X
-			case *ast.Ident:
-				return info.Uses[node] == receiver
-			default:
-				return false
-			}
-		}
-	}
 	isWritten := func(expr ast.Expr) bool {
 		if _, isIdent := ast.Unparen(expr).(*ast.Ident); isIdent {
 			return false
 		}
-		return isRooted(expr)
+		return isRootedAt(info, expr, receiver)
 	}
 	found := false
 	ast.Inspect(body, func(node ast.Node) bool {
-		switch item := node.(type) {
-		case *ast.AssignStmt:
-			found = found || slices.ContainsFunc(item.Lhs, isWritten)
-		case *ast.IncDecStmt:
-			found = found || isWritten(item.X)
-		case *ast.CallExpr:
-			if name, ok := item.Fun.(*ast.Ident); ok && (name.Name == "delete" || name.Name == "clear") && len(item.Args) > 0 {
-				found = found || isWritten(item.Args[0])
-			}
-		}
+		found = found || isWritingNode(node, isWritten)
 		return !found
 	})
 	return found
+}
+
+func isWritingNode(node ast.Node, isWritten func(ast.Expr) bool) bool {
+	switch item := node.(type) {
+	case *ast.AssignStmt:
+		return slices.ContainsFunc(item.Lhs, isWritten)
+	case *ast.IncDecStmt:
+		return isWritten(item.X)
+	case *ast.CallExpr:
+		if name, ok := item.Fun.(*ast.Ident); ok && (name.Name == "delete" || name.Name == "clear") && len(item.Args) > 0 {
+			return isWritten(item.Args[0])
+		}
+	}
+	return false
+}
+
+func isRootedAt(info *types.Info, expr ast.Expr, receiver types.Object) bool {
+	for {
+		switch node := ast.Unparen(expr).(type) {
+		case *ast.SelectorExpr:
+			expr = node.X
+		case *ast.IndexExpr:
+			expr = node.X
+		case *ast.StarExpr:
+			expr = node.X
+		case *ast.Ident:
+			return info.Uses[node] == receiver
+		default:
+			return false
+		}
+	}
 }
 
 func getHelperFindings(pkgs []*packages.Package, root string) (found []string, read int) {

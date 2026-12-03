@@ -1,3 +1,4 @@
+// Package corereexport is the check `go/core-reexport`.
 package corereexport
 
 import (
@@ -23,27 +24,34 @@ func getReexports(pkgs []*packages.Package, isRepo func(path string) bool) ([]lo
 				continue
 			}
 			read++
-			if !object.IsAlias() {
-				continue
-			}
-			switch target := types.Unalias(object.Type()).(type) {
-			case *types.Named:
-				if target.Obj().Pkg() == nil {
-					continue
-				}
-				path := target.Obj().Pkg().Path()
-				if path != pkg.PkgPath && isRepo(path) {
-					found = append(found, load.NewFinding(pkg.Fset, object.Pos(),
-						pkg.Types.Name()+"."+object.Name()+" = "+path+"."+target.Obj().Name()))
-				}
-			case *types.Interface:
-				found = append(found, load.NewFinding(pkg.Fset, object.Pos(),
-					pkg.Types.Name()+"."+object.Name()+" is an alias of an unnamed interface"))
+			if one, isReexport := getAliasFinding(pkg, object, isRepo); isReexport {
+				found = append(found, one)
 			}
 		}
 		found = append(found, getForwarders(pkg, isRepo)...)
 	}
 	return load.SortFindings(found), read
+}
+
+func getAliasFinding(pkg *packages.Package, object *types.TypeName, isRepo func(path string) bool) (load.Finding, bool) {
+	if !object.IsAlias() {
+		return load.Finding{}, false
+	}
+	switch target := types.Unalias(object.Type()).(type) {
+	case *types.Named:
+		if target.Obj().Pkg() == nil {
+			return load.Finding{}, false
+		}
+		path := target.Obj().Pkg().Path()
+		if path != pkg.PkgPath && isRepo(path) {
+			return load.NewFinding(pkg.Fset, object.Pos(),
+				pkg.Types.Name()+"."+object.Name()+" = "+path+"."+target.Obj().Name()), true
+		}
+	case *types.Interface:
+		return load.NewFinding(pkg.Fset, object.Pos(),
+			pkg.Types.Name()+"."+object.Name()+" is an alias of an unnamed interface"), true
+	}
+	return load.Finding{}, false
 }
 
 func getForwardedPackage(pkg *packages.Package, expr ast.Expr, isRepo func(string) bool) (string, bool) {
@@ -68,21 +76,7 @@ func getForwarders(pkg *packages.Package, isRepo func(string) bool) []load.Findi
 		for _, decl := range file.Decls {
 			switch decl := decl.(type) {
 			case *ast.GenDecl:
-				if decl.Tok != token.VAR && decl.Tok != token.CONST {
-					continue
-				}
-				for _, spec := range decl.Specs {
-					value, ok := spec.(*ast.ValueSpec)
-					if !ok {
-						continue
-					}
-					for i, expr := range value.Values {
-						if target, ok := getForwardedPackage(pkg, expr, isRepo); ok && i < len(value.Names) && value.Names[i].IsExported() {
-							found = append(found, load.NewFinding(pkg.Fset, value.Names[i].Pos(),
-								pkg.Types.Name()+"."+value.Names[i].Name+" = "+target))
-						}
-					}
-				}
+				found = append(found, getValueForwarders(pkg, decl, isRepo)...)
 			case *ast.FuncDecl:
 				if target, ok := getForwardedCall(pkg, decl, isRepo); ok {
 					found = append(found, load.NewFinding(pkg.Fset, decl.Name.Pos(),
@@ -94,23 +88,31 @@ func getForwarders(pkg *packages.Package, isRepo func(string) bool) []load.Findi
 	return found
 }
 
+func getValueForwarders(pkg *packages.Package, decl *ast.GenDecl, isRepo func(string) bool) []load.Finding {
+	if decl.Tok != token.VAR && decl.Tok != token.CONST {
+		return nil
+	}
+	var found []load.Finding
+	for _, spec := range decl.Specs {
+		value, ok := spec.(*ast.ValueSpec)
+		if !ok {
+			continue
+		}
+		for i, expr := range value.Values {
+			if target, ok := getForwardedPackage(pkg, expr, isRepo); ok && i < len(value.Names) && value.Names[i].IsExported() {
+				found = append(found, load.NewFinding(pkg.Fset, value.Names[i].Pos(),
+					pkg.Types.Name()+"."+value.Names[i].Name+" = "+target))
+			}
+		}
+	}
+	return found
+}
+
 func getForwardedCall(pkg *packages.Package, decl *ast.FuncDecl, isRepo func(string) bool) (string, bool) {
 	if decl.Body == nil || len(decl.Body.List) != 1 || decl.Recv != nil || !decl.Name.IsExported() {
 		return "", false
 	}
-	var call ast.Expr
-	switch stmt := decl.Body.List[0].(type) {
-	case *ast.ReturnStmt:
-		if len(stmt.Results) != 1 {
-			return "", false
-		}
-		call = stmt.Results[0]
-	case *ast.ExprStmt:
-		call = stmt.X
-	default:
-		return "", false
-	}
-	invoked, ok := call.(*ast.CallExpr)
+	invoked, ok := getOnlyExpr(decl.Body.List[0]).(*ast.CallExpr)
 	if !ok {
 		return "", false
 	}
@@ -124,6 +126,26 @@ func getForwardedCall(pkg *packages.Package, decl *ast.FuncDecl, isRepo func(str
 	if !ok || !isFunc || !isOwn || !types.Identical(own.Type(), callee.Type()) {
 		return "", false
 	}
+	if !isPassingParams(decl, invoked) {
+		return "", false
+	}
+	return target, true
+}
+
+func getOnlyExpr(stmt ast.Stmt) ast.Expr {
+	switch stmt := stmt.(type) {
+	case *ast.ReturnStmt:
+		if len(stmt.Results) != 1 {
+			return nil
+		}
+		return stmt.Results[0]
+	case *ast.ExprStmt:
+		return stmt.X
+	}
+	return nil
+}
+
+func isPassingParams(decl *ast.FuncDecl, invoked *ast.CallExpr) bool {
 	var params []string
 	for _, field := range decl.Type.Params.List {
 		for _, name := range field.Names {
@@ -134,21 +156,18 @@ func getForwardedCall(pkg *packages.Package, decl *ast.FuncDecl, isRepo func(str
 	for _, arg := range invoked.Args {
 		ident, ok := arg.(*ast.Ident)
 		if !ok {
-			return "", false
+			return false
 		}
 		args = append(args, ident.Name)
 	}
-	if !slices.Equal(params, args) {
-		return "", false
-	}
-	return target, true
+	return slices.Equal(params, args)
 }
 
 func isRepoPath(path string) bool {
 	return strings.HasPrefix(path, load.NumenRoot)
 }
 
-func checkNoCoreTypeIsReexported(t *testing.T, workspace load.WorkspacePackages) {
+func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
 	found, read := getReexports(pkgs, isRepoPath)

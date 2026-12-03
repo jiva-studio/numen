@@ -32,7 +32,8 @@
       ],
       "selftest": "structure/go/adapter-builds-no-use-case/check_test.go",
       "runner": "go",
-      "target": "adapter-builds-no-use-case"
+      "target": "adapter-builds-no-use-case",
+      "workspace": true
     },
     {
       "name": "go/adapter-role",
@@ -101,7 +102,8 @@
       ],
       "selftest": "structure/go/api-types/check_test.go",
       "runner": "go",
-      "target": "api-types"
+      "target": "api-types",
+      "workspace": true
     },
     {
       "name": "go/apps-layers",
@@ -134,7 +136,8 @@
       ],
       "selftest": "structure/go/clock-port/check_test.go",
       "runner": "go",
-      "target": "clock-port"
+      "target": "clock-port",
+      "workspace": true
     },
     {
       "name": "go/composition-root",
@@ -150,7 +153,8 @@
       ],
       "selftest": "structure/go/composition-root/check_test.go",
       "runner": "go",
-      "target": "composition-root"
+      "target": "composition-root",
+      "workspace": true
     },
     {
       "name": "go/constructors-return-no-error",
@@ -183,7 +187,8 @@
       ],
       "selftest": "structure/go/container-closures/check_test.go",
       "runner": "go",
-      "target": "container-closures"
+      "target": "container-closures",
+      "workspace": true
     },
     {
       "name": "go/container-downcast",
@@ -215,7 +220,8 @@
       ],
       "selftest": "structure/go/core-reexport/check_test.go",
       "runner": "go",
-      "target": "core-reexport"
+      "target": "core-reexport",
+      "workspace": true
     },
     {
       "name": "go/core-tests-use-external-packages",
@@ -259,7 +265,8 @@
       ],
       "selftest": "structure/go/dead-exports/check_test.go",
       "runner": "go",
-      "target": "dead-exports"
+      "target": "dead-exports",
+      "workspace": true
     },
     {
       "name": "go/deadcode",
@@ -367,7 +374,8 @@
       ],
       "selftest": "structure/go/driving-one-use-case/check_test.go",
       "runner": "go",
-      "target": "driving-one-use-case"
+      "target": "driving-one-use-case",
+      "workspace": true
     },
     {
       "name": "go/driving-branches",
@@ -404,7 +412,8 @@
       ],
       "selftest": "structure/go/exhaustruct-include/check_test.go",
       "runner": "go",
-      "target": "exhaustruct-include"
+      "target": "exhaustruct-include",
+      "workspace": true
     },
     {
       "name": "go/extractable-requirements",
@@ -442,7 +451,8 @@
       ],
       "selftest": "structure/go/handler-clock/check_test.go",
       "runner": "go",
-      "target": "handler-clock"
+      "target": "handler-clock",
+      "workspace": true
     },
     {
       "name": "go/identities",
@@ -514,7 +524,8 @@
       ],
       "selftest": "structure/go/interface-size/check_test.go",
       "runner": "go",
-      "target": "interface-size"
+      "target": "interface-size",
+      "workspace": true
     },
     {
       "name": "go/json-keys",
@@ -532,7 +543,8 @@
       ],
       "selftest": "structure/go/json-keys/check_test.go",
       "runner": "go",
-      "target": "json-keys"
+      "target": "json-keys",
+      "workspace": true
     },
     {
       "name": "go/layers",
@@ -569,7 +581,8 @@
       ],
       "selftest": "structure/go/lint-config/check_test.go",
       "runner": "go",
-      "target": "lint-config"
+      "target": "lint-config",
+      "workspace": true
     },
     {
       "name": "go/loggers",
@@ -634,7 +647,8 @@
       ],
       "selftest": "structure/go/mutable-use-case/check_test.go",
       "runner": "go",
-      "target": "mutable-use-case"
+      "target": "mutable-use-case",
+      "workspace": true
     },
     {
       "name": "go/note-library",
@@ -795,7 +809,8 @@
       ],
       "selftest": "structure/go/port-calls/check_test.go",
       "runner": "go",
-      "target": "port-calls"
+      "target": "port-calls",
+      "workspace": true
     },
     {
       "name": "go/port-shape",
@@ -811,7 +826,8 @@
       ],
       "selftest": "structure/go/port-shape/check_test.go",
       "runner": "go",
-      "target": "port-shape"
+      "target": "port-shape",
+      "workspace": true
     },
     {
       "name": "go/ports",
@@ -859,7 +875,8 @@
       ],
       "selftest": "structure/go/scan-complete/check_test.go",
       "runner": "go",
-      "target": "scan-complete"
+      "target": "scan-complete",
+      "workspace": true
     },
     {
       "name": "go/shared-leaf",
@@ -896,7 +913,8 @@
       ],
       "selftest": "structure/go/sdk-protocol-encapsulation/check_test.go",
       "runner": "go",
-      "target": "sdk-protocol-encapsulation"
+      "target": "sdk-protocol-encapsulation",
+      "workspace": true
     },
     {
       "name": "go/serialization",
@@ -990,7 +1008,8 @@
       ],
       "selftest": "structure/go/struct-size/check_test.go",
       "runner": "go",
-      "target": "struct-size"
+      "target": "struct-size",
+      "workspace": true
     },
     {
       "name": "go/struct-use-cases",
@@ -1007,7 +1026,8 @@
       ],
       "selftest": "structure/go/struct-use-cases/check_test.go",
       "runner": "go",
-      "target": "struct-use-cases"
+      "target": "struct-use-cases",
+      "workspace": true
     },
     {
       "name": "go/transports",
@@ -1058,7 +1078,8 @@
       ],
       "selftest": "structure/go/use-case-ports/check_test.go",
       "runner": "go",
-      "target": "use-case-ports"
+      "target": "use-case-ports",
+      "workspace": true
     },
     {
       "name": "go/usecase-edges",
@@ -1122,7 +1143,8 @@
       ],
       "selftest": "structure/go/wiring-only/check_test.go",
       "runner": "go",
-      "target": "wiring-only"
+      "target": "wiring-only",
+      "workspace": true
     },
     {
       "name": "go/wiring-package",
@@ -1139,7 +1161,8 @@
       ],
       "selftest": "structure/go/wiring-package/check_test.go",
       "runner": "go",
-      "target": "wiring-package"
+      "target": "wiring-package",
+      "workspace": true
     },
     {
       "name": "ts/app-logic",
