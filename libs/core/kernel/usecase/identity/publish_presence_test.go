@@ -107,7 +107,7 @@ func (p *changingPresence) OnChange(listener func()) {
 	p.listener = listener
 }
 
-func TestPublishPresence_KeepsAChangeThatComesDuringTheFirstPublication(t *testing.T) {
+func TestPublishPresence_RefreshesAfterAChangeDuringTheFirstPublication(t *testing.T) {
 	t.Parallel()
 	sink, refresh := &recordedRequirements{met: map[string]bool{}}, &countedRefresh{}
 
