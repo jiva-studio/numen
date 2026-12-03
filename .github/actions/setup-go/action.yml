@@ -9,7 +9,7 @@ inputs:
     required: true
 outputs:
   cache-key:
-    description: "The key save-go-cache saves under; empty outside main and when the exact key was restored"
+    description: "The key save-go-cache saves under; empty outside main and when the exact key was restored, which only a rerun of the same run does"
     # A pull request's cache is visible only to that pull request; main's to all.
     value: ${{ github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true' && steps.key.outputs.key || '' }}
 runs:
@@ -31,7 +31,7 @@ runs:
         echo "GO_CACHE_RESTORED_AT=$(date +%s)" >> "$GITHUB_ENV"
         {
           echo "prefix=$PREFIX-"
-          echo "key=$PREFIX-$GITHUB_SHA"
+          echo "key=$PREFIX-$GITHUB_SHA-$GITHUB_RUN_ID"
           echo "build=$(go env GOCACHE)"
           echo "modules=$(go env GOMODCACHE)"
         } >> "$GITHUB_OUTPUT"

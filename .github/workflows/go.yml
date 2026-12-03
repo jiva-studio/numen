@@ -222,10 +222,12 @@ jobs:
             exit 1
           }
 
+      # A skipped part leaves its cache entries untouched, so only a run of every part trims.
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/save-go-cache
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
+          trim: ${{ job.status == 'success' && inputs.core && inputs.protocol && inputs.sdk_go && inputs.shared_go && inputs.desktop && inputs.mobile }}
 
   core-test:
     name: Core Tests (${{ matrix.name }})
@@ -290,6 +292,7 @@ jobs:
         uses: ./.github/actions/save-go-cache
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
+          trim: ${{ job.status == 'success' }}
 
   # libs/shared/atomicfile replaces files with a different call on Windows, and the platforms of core-test run there only on request.
   atomicfile-windows:
@@ -438,7 +441,9 @@ jobs:
         if: ${{ !cancelled() && inputs.shared_go }}
         run: make lib_shared_go_test GO_RACE=1
 
+      # A skipped part leaves its cache entries untouched, so only a run of every part trims.
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/save-go-cache
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
+          trim: ${{ job.status == 'success' && inputs.desktop && inputs.mobile && inputs.sdk_go && inputs.shared_go }}
