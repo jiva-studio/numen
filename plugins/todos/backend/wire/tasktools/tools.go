@@ -69,7 +69,10 @@ func readFilter(in TaskListInput) (filter.Filter, error) {
 	if err != nil {
 		return filter.Filter{}, err
 	}
-	f := filter.Filter{Status: status, Due: filter.DueFilter(in.Due), From: in.From, To: in.To, Path: in.Path, Text: in.Text}
+	f := filter.Filter{
+		Status: status, Due: filter.DueFilter(in.Due), From: in.From, To: in.To, Projects: nil, Contexts: nil, Priorities: nil,
+		Path: in.Path, Text: in.Text,
+	}
 	if in.Project != "" {
 		f.Projects = []string{strings.TrimPrefix(in.Project, "+")}
 	}

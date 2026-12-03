@@ -26,6 +26,18 @@ func (f Filter) Validate() error {
 			return fmt.Errorf("status %q is not open, done or other", string(status))
 		}
 	}
+	if err := f.validateDue(); err != nil {
+		return err
+	}
+	for _, letter := range f.Priorities {
+		if normal, err := ParsePriority(letter); err != nil || normal != letter {
+			return fmt.Errorf("priority %q is not one letter from A to Z", letter)
+		}
+	}
+	return nil
+}
+
+func (f Filter) validateDue() error {
 	switch f.Due {
 	case "", DueAny, DueNone, DueOverdue, DueToday, DueThisWeek, DueNextSevenDays, DueRange:
 	default:
@@ -37,11 +49,6 @@ func (f Filter) Validate() error {
 	for _, date := range []string{f.From, f.To} {
 		if date != "" && !todo.IsDate(date) {
 			return fmt.Errorf("%q is not a YYYY-MM-DD date", date)
-		}
-	}
-	for _, letter := range f.Priorities {
-		if normal, err := ParsePriority(letter); err != nil || normal != letter {
-			return fmt.Errorf("priority %q is not one letter from A to Z", letter)
 		}
 	}
 	return nil
