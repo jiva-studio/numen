@@ -17,7 +17,9 @@ description: |
   graph, a typed hierarchy with several parents, spaced repetition, and a
   source layer over PDF and audio.
 
+license: AGPL-3.0-only
 website: https://numen.md
+source-code: https://github.com/jiva-studio/numen
 contact: https://forum.numen.md
 issues: https://forum.numen.md
 
