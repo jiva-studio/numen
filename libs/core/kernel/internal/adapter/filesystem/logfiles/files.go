@@ -146,10 +146,8 @@ func endsWithLimitRecord(target string) (bool, error) {
 	}
 	tail = bytes.TrimRight(tail, "\n")
 	var rec recordLine
-	if json.Unmarshal(tail[bytes.LastIndexByte(tail, '\n')+1:], &rec) != nil {
-		return false, nil
-	}
-	return rec.Message == LimitReachedMessage, nil
+	isRecord := json.Unmarshal(tail[bytes.LastIndexByte(tail, '\n')+1:], &rec) == nil
+	return isRecord && rec.Message == LimitReachedMessage, nil
 }
 
 func readTail(target string) ([]byte, error) {
