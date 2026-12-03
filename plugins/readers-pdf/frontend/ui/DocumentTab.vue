@@ -12,13 +12,14 @@ import type { Documents } from '../types'
 import { useOpenDocument } from '../model/useOpenDocument'
 import { useReaderAttachment } from '../model/useReaderAttachment'
 import { useReaderTabSync } from '../model/useReaderTabSync'
-import { readerPreferences } from '../model/preferences'
+import type { PDFReaderPreferences } from '../model/preferences'
 import { isPageHandle } from '../model/useDocumentTab'
 
 /* --------------------------------- Props ---------------------------------- */
 interface Props {
   readonly state: ReaderTabState
   readonly documents?: Documents
+  readonly preferences?: PDFReaderPreferences
 }
 
 const props = defineProps<Props>()
@@ -71,7 +72,7 @@ function onSetPageHandle(reader: Element | ComponentPublicInstance | null) {
       :highlights="activeState.document.highlights.getHighlightsOn"
       :other-highlights="activeState.document.highlights.getOtherHighlightsOn"
       :words="words"
-      :fit="readerPreferences.defaultZoom"
+      :fit="preferences?.defaultZoom ?? 'page'"
       @go="onGoToPage"
       @measure="onWiden"
     >

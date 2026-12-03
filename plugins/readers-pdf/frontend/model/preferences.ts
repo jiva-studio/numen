@@ -21,17 +21,14 @@ export function readPDFReaderPreferences(
   return { defaultZoom: isFit(defaultZoom) ? defaultZoom : 'page' }
 }
 
-/** The settings every document tab of the plugin reads. */
-export const readerPreferences = reactive<PDFReaderPreferences>({ defaultZoom: 'page' })
-
-/** Reads the settings into `readerPreferences`, and again whenever one of them changes. */
-export function bindPDFReaderPreferences(context: {
+/** The settings every document tab of the plugin reads: read now, and again whenever one of them changes. */
+export function createPDFReaderPreferences(context: {
   readonly settings?: PluginSettings | undefined
 }): PDFReaderPreferences {
   const getSetting = context.settings?.get.bind(context.settings)
-  readerPreferences.defaultZoom = readPDFReaderPreferences(getSetting).defaultZoom
+  const preferences = reactive(readPDFReaderPreferences(getSetting))
   context.settings?.onChange(DEFAULT_ZOOM, (value) => {
-    readerPreferences.defaultZoom = isFit(value) ? value : 'page'
+    preferences.defaultZoom = isFit(value) ? value : 'page'
   })
-  return readerPreferences
+  return preferences
 }
