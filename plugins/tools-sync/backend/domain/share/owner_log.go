@@ -68,7 +68,7 @@ func SealOwnerPosition(random io.Reader, key [32]byte, shareID []byte, position 
 	return seal(random, key, GetOwnerStateContext(shareID), raw)
 }
 
-// OpenOwnerPosition opens a position that SealOwnerPosition sealed with the key for the share.
+// OpenOwnerPosition answers ErrCannotOpen for a position sealed with another key or bound to another share.
 func OpenOwnerPosition(key [32]byte, shareID, sealed []byte) (OwnerPosition, error) {
 	raw, err := open(key, GetOwnerStateContext(shareID), sealed)
 	if err != nil {
