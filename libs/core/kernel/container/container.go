@@ -9,7 +9,6 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
 
