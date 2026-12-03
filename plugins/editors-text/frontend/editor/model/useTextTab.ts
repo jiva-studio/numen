@@ -24,11 +24,10 @@ export function useTextTab(
 ) {
   const file = useTextFile(path, deps.files)
   let textView: TextView | null = null
-  let isUnmounted = false
   const subscriptions: Disposable[] = []
 
   const showText = (text: string): TextDocument | null => {
-    if (!host.value || isUnmounted) return null
+    if (!host.value) return null
     textView = createTextView(host.value, text, deps.settings.value, file.edit)
     return textView.document
   }
@@ -52,7 +51,6 @@ export function useTextTab(
   }
 
   onBeforeUnmount(() => {
-    isUnmounted = true
     const released = file.buffer.release()
     textView?.destroy()
     textView = null

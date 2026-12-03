@@ -23,7 +23,6 @@ export interface TextDocument {
 export function useTextFile(path: string, files: TextFiles) {
   const conflict = ref<FileConflict>(null)
   const failure = ref<FileFailure | null>(null)
-  let isOpen = false
 
   let shown: TextDocument | null = null
   let lineBreak: LineBreak = '\n'
@@ -119,7 +118,7 @@ export function useTextFile(path: string, files: TextFiles) {
       isCheckWaiting = true
       return
     }
-    if (conflict.value !== null || !isOpen) return
+    if (conflict.value !== null || !shown) return
     // A read that answers after a later read or write has started holds an older state of the file.
     const generation = ++diskGeneration
     const read = await files.readText(path)
@@ -171,12 +170,11 @@ export function useTextFile(path: string, files: TextFiles) {
       baseline = read.value.at
       saved = toDocumentText(read.value.text)
       shown = show(read.value.text)
-      isOpen = shown !== null
     },
 
     /** Starts the write of an edit, unless saving is paused. */
     edit: (): void => {
-      if (isOpen && conflict.value === null) save().catch(() => undefined)
+      if (shown && conflict.value === null) save().catch(() => undefined)
     },
 
     /** A change of the vault names the file: shows the new text of a clean tab, or pauses saving. */
@@ -191,7 +189,7 @@ export function useTextFile(path: string, files: TextFiles) {
        * unwritten. Text that stays unwritten is kept for the flush of the window to ask about.
        */
       release: async (): Promise<boolean> => {
-        if (!isOpen || !shown) return true
+        if (!shown) return true
         shown = holdText(shown.getText())
         await save()
         return conflict.value === null && !isDirty()
@@ -199,7 +197,7 @@ export function useTextFile(path: string, files: TextFiles) {
 
       /** Writes what is not written yet, and rejects with what stays unwritten. */
       flush: async (): Promise<void> => {
-        if (!isOpen) return
+        if (!shown) return
         await save()
         if (conflict.value === null && !isDirty()) return
         throw new UnsavedBuffersError([{ name: path, keep: keepMine, take: takeFile }])

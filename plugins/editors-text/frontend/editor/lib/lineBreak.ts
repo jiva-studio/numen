@@ -3,7 +3,7 @@ export type LineBreak = '\n' | '\r\n'
 
 export function findLineBreak(text: string): LineBreak {
   const at = text.indexOf('\n')
-  return at > 0 && text[at - 1] === '\r' ? '\r\n' : '\n'
+  return text[at - 1] === '\r' ? '\r\n' : '\n'
 }
 
 /** The lines of a document as one text, each break written as `lineBreak`. */
