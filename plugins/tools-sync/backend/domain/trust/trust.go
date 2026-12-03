@@ -57,5 +57,5 @@ func (a Authors) IsTrustedAt(signKey, log []byte, version uint64, entryID [32]by
 // GetCatalogLogID returns the id of the catalog of the account in a revoke boundary.
 func GetCatalogLogID() []byte { return syncprotocol.GetCatalogLogID() }
 
-// GetShareLogID returns the id of the log of the share root in a revoke boundary.
+// GetShareLogID names the log of the share in the boundaries a revoke records, the way the server names it.
 func GetShareLogID(shareRootID []byte) []byte { return syncprotocol.GetShareLogID(shareRootID) }

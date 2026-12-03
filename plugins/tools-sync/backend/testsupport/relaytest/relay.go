@@ -1,4 +1,5 @@
-package synctest
+// Package relaytest relays the TCP connections of a test to a server and can stall the open ones.
+package relaytest
 
 import (
 	"context"

@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/relaytest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/watchchanges"
 )
@@ -216,7 +217,7 @@ func TestWatchChanges_RaisesNoHealthItemWhileTheStreamFails(t *testing.T) {
 
 func TestWatchChanges_ReopensTheStreamAfterAThreeHeartbeatsOfSilence(t *testing.T) {
 	w := newWorld(t)
-	relay := synctest.NewRelay(t, w.server.URL)
+	relay := relaytest.NewRelay(t, w.server.URL)
 	start(t, w.b, w.b.NewCloud(relay.URL, w.b.SignIn), w.wakes)
 	synctest.WaitUntil(t, "the stream through the relay", func() bool { return relay.CountConns() == 1 })
 	awaitWaitOf(t, w.b.Clock, silenceWait)
