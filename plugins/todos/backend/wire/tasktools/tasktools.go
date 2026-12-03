@@ -35,7 +35,7 @@ type Editor interface {
 
 // Completer ticks and unticks a task line.
 type Completer interface {
-	Execute(ctx context.Context, req complete.Request) (complete.Result, error)
+	Execute(ctx context.Context, req complete.ListedRequest) (complete.Result, error)
 }
 
 // Scope is what the tools use of one vault: its tasks, its editor and the tick of its checkboxes.

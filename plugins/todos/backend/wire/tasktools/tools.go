@@ -144,20 +144,18 @@ func (t *Tools) addTaskSetDone(registry *tools.Registry) error {
 		if err != nil {
 			return TaskOutput{}, err
 		}
-		found, err := scope.Editor.Find(ctx, in.Path, in.Line, in.ExpectedText)
-		if err != nil {
-			return TaskOutput{}, describe(in.Path, err)
-		}
-		result, err := scope.Completer.Execute(ctx, complete.Request{
-			Path: in.Path, Line: in.Line, IsProseLine: false, Raw: found.Raw, IsDone: in.IsDone, Today: t.today.Execute(),
+		result, err := scope.Completer.Execute(ctx, complete.ListedRequest{
+			Path: in.Path, Line: in.Line, ExpectedText: in.ExpectedText, IsDone: in.IsDone,
 		})
+		if found, isFindError := errors.AsType[complete.FindError](err); isFindError {
+			return TaskOutput{}, describe(in.Path, found.Err)
+		}
 		if err != nil {
 			return TaskOutput{}, err
 		}
 		if result.Refusal != "" {
 			return TaskOutput{}, newRefusalError(result.Refusal)
 		}
-		result.Task.Path = in.Path
 		return encodeTask(result.Task), nil
 	})
 }
