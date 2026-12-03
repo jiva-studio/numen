@@ -58,6 +58,14 @@ type remote struct {
 type reader struct{ deps Deps }
 
 func (r reader) read(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
+	entries, err := r.readCatalog(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return entries, r.keep(ctx, entries)
+}
+
+func (r reader) readCatalog(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
 	own, err := r.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return nil, err
@@ -77,7 +85,7 @@ func (r reader) read(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
 	if err := vaultlink.CheckCatalog(entries, authors, r.deps.Format); err != nil {
 		return nil, err
 	}
-	return entries, r.keep(ctx, entries)
+	return entries, nil
 }
 
 func (r reader) mergeEntries(ctx context.Context, entries []*vaultlink.CatalogEntry) ([]remote, error) {
