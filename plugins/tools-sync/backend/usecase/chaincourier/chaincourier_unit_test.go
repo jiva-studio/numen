@@ -75,7 +75,7 @@ func (f *testChainFixture) addAt(t *testing.T, by identity.Signer, name string, 
 
 func (f *testChainFixture) revokeAt(t *testing.T, by identity.Signer, name string, at time.Time) {
 	t.Helper()
-	next, nextKeys, err := f.chain.RevokeDevice(by, f.keys, f.devices[name].Public().Sign, rand.Reader, at)
+	next, nextKeys, err := f.chain.RevokeDevice(by, f.keys, f.devices[name].Public().Sign, nil, rand.Reader, at)
 	if err != nil {
 		t.Fatal(err)
 	}

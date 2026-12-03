@@ -61,7 +61,9 @@ type AccountServiceClient interface {
 	// chain must extend the stored one, list the device of the session as active, and every entry after the stored
 	// head must be signed by that device or by the root key. A chain equal to the stored one is accepted again. When it
 	// does not extend the stored one the answer is FAILED_PRECONDITION with a ChainStale detail. A revoke ends the
-	// sessions of the revoked device in the same step. It needs the session bearer.
+	// sessions of the revoked device in the same step. A revoke must record, for each log of the account that holds an
+	// entry of the revoked device, the stored head of that log (RevokeBoundaryStale otherwise). It needs the session
+	// bearer.
 	AppendChain(context.Context, *connect.Request[v1.AppendChainRequest]) (*connect.Response[v1.AppendChainResponse], error)
 	// DeleteAccount deletes the account of the session. The device of the session proves it holds its key by signing a
 	// challenge asked with that key as device_sign_key, under syncprotocol.GetAccountDeleteMessage; the bearer alone does
@@ -165,7 +167,9 @@ type AccountServiceHandler interface {
 	// chain must extend the stored one, list the device of the session as active, and every entry after the stored
 	// head must be signed by that device or by the root key. A chain equal to the stored one is accepted again. When it
 	// does not extend the stored one the answer is FAILED_PRECONDITION with a ChainStale detail. A revoke ends the
-	// sessions of the revoked device in the same step. It needs the session bearer.
+	// sessions of the revoked device in the same step. A revoke must record, for each log of the account that holds an
+	// entry of the revoked device, the stored head of that log (RevokeBoundaryStale otherwise). It needs the session
+	// bearer.
 	AppendChain(context.Context, *connect.Request[v1.AppendChainRequest]) (*connect.Response[v1.AppendChainResponse], error)
 	// DeleteAccount deletes the account of the session. The device of the session proves it holds its key by signing a
 	// challenge asked with that key as device_sign_key, under syncprotocol.GetAccountDeleteMessage; the bearer alone does

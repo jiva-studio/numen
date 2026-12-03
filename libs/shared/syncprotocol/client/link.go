@@ -123,7 +123,8 @@ func readLinkError(err error) error {
 }
 
 // AppendChain presents a longer chain and returns the chain the server stores after the call. A chain that does not extend
-// the stored one is ChainStaleError with the stored head; a device that is not active in it is ErrWriteNotAllowed.
+// the stored one is ChainStaleError with the stored head; a revoke whose recorded log heads are not the stored ones is
+// ErrRevokeBoundaryStale; a device that is not active in it is ErrWriteNotAllowed.
 func (c *AccountClient) AppendChain(ctx context.Context, chain []byte) ([]byte, error) {
 	response, err := c.rpc.AppendChain(ctx, connect.NewRequest(&syncv1.AppendChainRequest{Chain: chain}))
 	if err != nil {

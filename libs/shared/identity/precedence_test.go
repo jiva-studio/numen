@@ -25,11 +25,11 @@ func newTakeover(t *testing.T) takeover {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stolen, _, err := chain.RevokeDevice(m.first, m.firstKeys, m.second.Public().Sign, rand.Reader, epoch().Add(2*time.Hour))
+	stolen, _, err := chain.RevokeDevice(m.first, m.firstKeys, m.second.Public().Sign, nil, rand.Reader, epoch().Add(2*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
-	recovery, fresh, err := m.chain.RevokeDevice(m.recovery, m.keys, m.first.Public().Sign, rand.Reader, epoch().Add(3*time.Hour))
+	recovery, fresh, err := m.chain.RevokeDevice(m.recovery, m.keys, m.first.Public().Sign, nil, rand.Reader, epoch().Add(3*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -47,3 +47,34 @@ func TestReadCallErrorKeepsTheChainOfTheServerOfAChainStaleDetail(t *testing.T) 
 		t.Errorf("ReadCallError = %v, want ChainStaleError with the chain of the server", err)
 	}
 }
+
+func newRevokeBoundaryStaleFailure(t *testing.T) *connect.Error {
+	t.Helper()
+	failure := connect.NewError(connect.CodeFailedPrecondition, errors.New("a log moved past the boundary"))
+	detail, err := connect.NewErrorDetail(&syncv1.RevokeBoundaryStale{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failure.AddDetail(detail)
+	return failure
+}
+
+func TestReadErrorMapsARevokeBoundaryStaleDetail(t *testing.T) {
+	err := ReadError(newRevokeBoundaryStaleFailure(t))
+
+	if !errors.Is(err, ErrRevokeBoundaryStale) {
+		t.Errorf("ReadError = %v, want ErrRevokeBoundaryStale", err)
+	}
+	if stale, isStale := errors.AsType[ChainStaleError](err); isStale {
+		t.Errorf("ReadError = %v, want no ChainStaleError", stale)
+	}
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("code = %v, want FailedPrecondition", connect.CodeOf(err))
+	}
+}
+
+func TestReadCallErrorMapsARevokeBoundaryStaleDetail(t *testing.T) {
+	if err := ReadCallError(newRevokeBoundaryStaleFailure(t)); !errors.Is(err, ErrRevokeBoundaryStale) {
+		t.Errorf("ReadCallError = %v, want ErrRevokeBoundaryStale", err)
+	}
+}

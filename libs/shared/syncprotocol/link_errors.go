@@ -20,3 +20,7 @@ func (ChainStaleError) Error() string { return "the sync server holds a newer ch
 type DeviceRevokedError struct{ Chain []byte }
 
 func (DeviceRevokedError) Error() string { return "this device was revoked" }
+
+// ErrRevokeBoundaryStale means a revoke in the presented chain leaves out a log that holds an entry of the revoked device, or names a
+// position the stored log has passed or holds with another hash. The caller reads the heads again.
+var ErrRevokeBoundaryStale = errors.New("the logs of the account moved past the revoke")

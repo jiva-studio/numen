@@ -410,6 +410,45 @@ func (x *ChainStale) GetChain() []byte {
 	return nil
 }
 
+// RevokeBoundaryStale is the detail of FAILED_PRECONDITION when a revoke in the presented chain leaves out a log that
+// holds an entry of the revoked device, or names a position the stored log has passed or holds with another hash. The
+// caller reads the heads again.
+type RevokeBoundaryStale struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeBoundaryStale) Reset() {
+	*x = RevokeBoundaryStale{}
+	mi := &file_numen_sync_v1_account_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeBoundaryStale) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeBoundaryStale) ProtoMessage() {}
+
+func (x *RevokeBoundaryStale) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_sync_v1_account_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeBoundaryStale.ProtoReflect.Descriptor instead.
+func (*RevokeBoundaryStale) Descriptor() ([]byte, []int) {
+	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{7}
+}
+
 // DeviceRevoked is the detail of the UNAUTHENTICATED answer to a sign-in of a device that proved its key but is not
 // active in the stored chain of its account.
 type DeviceRevoked struct {
@@ -422,7 +461,7 @@ type DeviceRevoked struct {
 
 func (x *DeviceRevoked) Reset() {
 	*x = DeviceRevoked{}
-	mi := &file_numen_sync_v1_account_proto_msgTypes[7]
+	mi := &file_numen_sync_v1_account_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -434,7 +473,7 @@ func (x *DeviceRevoked) String() string {
 func (*DeviceRevoked) ProtoMessage() {}
 
 func (x *DeviceRevoked) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_sync_v1_account_proto_msgTypes[7]
+	mi := &file_numen_sync_v1_account_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -447,7 +486,7 @@ func (x *DeviceRevoked) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeviceRevoked.ProtoReflect.Descriptor instead.
 func (*DeviceRevoked) Descriptor() ([]byte, []int) {
-	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{7}
+	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DeviceRevoked) GetChain() []byte {
@@ -469,7 +508,7 @@ type DeleteAccountRequest struct {
 
 func (x *DeleteAccountRequest) Reset() {
 	*x = DeleteAccountRequest{}
-	mi := &file_numen_sync_v1_account_proto_msgTypes[8]
+	mi := &file_numen_sync_v1_account_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -481,7 +520,7 @@ func (x *DeleteAccountRequest) String() string {
 func (*DeleteAccountRequest) ProtoMessage() {}
 
 func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_sync_v1_account_proto_msgTypes[8]
+	mi := &file_numen_sync_v1_account_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -494,7 +533,7 @@ func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAccountRequest) Descriptor() ([]byte, []int) {
-	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{8}
+	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DeleteAccountRequest) GetChallengeId() []byte {
@@ -521,7 +560,7 @@ type DeleteAccountResponse struct {
 
 func (x *DeleteAccountResponse) Reset() {
 	*x = DeleteAccountResponse{}
-	mi := &file_numen_sync_v1_account_proto_msgTypes[9]
+	mi := &file_numen_sync_v1_account_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -533,7 +572,7 @@ func (x *DeleteAccountResponse) String() string {
 func (*DeleteAccountResponse) ProtoMessage() {}
 
 func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_sync_v1_account_proto_msgTypes[9]
+	mi := &file_numen_sync_v1_account_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -546,7 +585,7 @@ func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAccountResponse) Descriptor() ([]byte, []int) {
-	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{9}
+	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeleteAccountResponse) GetDeleteAt() int64 {
@@ -564,7 +603,7 @@ type ExportAccountRequest struct {
 
 func (x *ExportAccountRequest) Reset() {
 	*x = ExportAccountRequest{}
-	mi := &file_numen_sync_v1_account_proto_msgTypes[10]
+	mi := &file_numen_sync_v1_account_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -576,7 +615,7 @@ func (x *ExportAccountRequest) String() string {
 func (*ExportAccountRequest) ProtoMessage() {}
 
 func (x *ExportAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_sync_v1_account_proto_msgTypes[10]
+	mi := &file_numen_sync_v1_account_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -589,7 +628,7 @@ func (x *ExportAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportAccountRequest.ProtoReflect.Descriptor instead.
 func (*ExportAccountRequest) Descriptor() ([]byte, []int) {
-	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{10}
+	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{11}
 }
 
 type ExportAccountResponse struct {
@@ -604,7 +643,7 @@ type ExportAccountResponse struct {
 
 func (x *ExportAccountResponse) Reset() {
 	*x = ExportAccountResponse{}
-	mi := &file_numen_sync_v1_account_proto_msgTypes[11]
+	mi := &file_numen_sync_v1_account_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -616,7 +655,7 @@ func (x *ExportAccountResponse) String() string {
 func (*ExportAccountResponse) ProtoMessage() {}
 
 func (x *ExportAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_sync_v1_account_proto_msgTypes[11]
+	mi := &file_numen_sync_v1_account_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -629,7 +668,7 @@ func (x *ExportAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportAccountResponse.ProtoReflect.Descriptor instead.
 func (*ExportAccountResponse) Descriptor() ([]byte, []int) {
-	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{11}
+	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ExportAccountResponse) GetData() []byte {
@@ -652,7 +691,7 @@ type AccountRestricted struct {
 
 func (x *AccountRestricted) Reset() {
 	*x = AccountRestricted{}
-	mi := &file_numen_sync_v1_account_proto_msgTypes[12]
+	mi := &file_numen_sync_v1_account_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -664,7 +703,7 @@ func (x *AccountRestricted) String() string {
 func (*AccountRestricted) ProtoMessage() {}
 
 func (x *AccountRestricted) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_sync_v1_account_proto_msgTypes[12]
+	mi := &file_numen_sync_v1_account_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -677,7 +716,7 @@ func (x *AccountRestricted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountRestricted.ProtoReflect.Descriptor instead.
 func (*AccountRestricted) Descriptor() ([]byte, []int) {
-	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{12}
+	return file_numen_sync_v1_account_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *AccountRestricted) GetKind() AccountRestrictionKind {
@@ -716,7 +755,8 @@ const file_numen_sync_v1_account_proto_rawDesc = "" +
 	"\x05chain\x18\x02 \x01(\fR\x05chain\"\"\n" +
 	"\n" +
 	"ChainStale\x12\x14\n" +
-	"\x05chain\x18\x01 \x01(\fR\x05chain\"%\n" +
+	"\x05chain\x18\x01 \x01(\fR\x05chain\"\x15\n" +
+	"\x13RevokeBoundaryStale\"%\n" +
 	"\rDeviceRevoked\x12\x14\n" +
 	"\x05chain\x18\x01 \x01(\fR\x05chain\"W\n" +
 	"\x14DeleteAccountRequest\x12!\n" +
@@ -754,7 +794,7 @@ func file_numen_sync_v1_account_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_sync_v1_account_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_sync_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_numen_sync_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_numen_sync_v1_account_proto_goTypes = []any{
 	(AccountRestrictionKind)(0),           // 0: numen.sync.v1.AccountRestrictionKind
 	(*GetAccountChainRequest)(nil),        // 1: numen.sync.v1.GetAccountChainRequest
@@ -764,25 +804,26 @@ var file_numen_sync_v1_account_proto_goTypes = []any{
 	(*AppendChainRequest)(nil),            // 5: numen.sync.v1.AppendChainRequest
 	(*AppendChainResponse)(nil),           // 6: numen.sync.v1.AppendChainResponse
 	(*ChainStale)(nil),                    // 7: numen.sync.v1.ChainStale
-	(*DeviceRevoked)(nil),                 // 8: numen.sync.v1.DeviceRevoked
-	(*DeleteAccountRequest)(nil),          // 9: numen.sync.v1.DeleteAccountRequest
-	(*DeleteAccountResponse)(nil),         // 10: numen.sync.v1.DeleteAccountResponse
-	(*ExportAccountRequest)(nil),          // 11: numen.sync.v1.ExportAccountRequest
-	(*ExportAccountResponse)(nil),         // 12: numen.sync.v1.ExportAccountResponse
-	(*AccountRestricted)(nil),             // 13: numen.sync.v1.AccountRestricted
+	(*RevokeBoundaryStale)(nil),           // 8: numen.sync.v1.RevokeBoundaryStale
+	(*DeviceRevoked)(nil),                 // 9: numen.sync.v1.DeviceRevoked
+	(*DeleteAccountRequest)(nil),          // 10: numen.sync.v1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),         // 11: numen.sync.v1.DeleteAccountResponse
+	(*ExportAccountRequest)(nil),          // 12: numen.sync.v1.ExportAccountRequest
+	(*ExportAccountResponse)(nil),         // 13: numen.sync.v1.ExportAccountResponse
+	(*AccountRestricted)(nil),             // 14: numen.sync.v1.AccountRestricted
 }
 var file_numen_sync_v1_account_proto_depIdxs = []int32{
 	0,  // 0: numen.sync.v1.AccountRestricted.kind:type_name -> numen.sync.v1.AccountRestrictionKind
 	1,  // 1: numen.sync.v1.AccountService.GetAccountChain:input_type -> numen.sync.v1.GetAccountChainRequest
 	3,  // 2: numen.sync.v1.AccountService.GetAccountChainByRoot:input_type -> numen.sync.v1.GetAccountChainByRootRequest
 	5,  // 3: numen.sync.v1.AccountService.AppendChain:input_type -> numen.sync.v1.AppendChainRequest
-	9,  // 4: numen.sync.v1.AccountService.DeleteAccount:input_type -> numen.sync.v1.DeleteAccountRequest
-	11, // 5: numen.sync.v1.AccountService.ExportAccount:input_type -> numen.sync.v1.ExportAccountRequest
+	10, // 4: numen.sync.v1.AccountService.DeleteAccount:input_type -> numen.sync.v1.DeleteAccountRequest
+	12, // 5: numen.sync.v1.AccountService.ExportAccount:input_type -> numen.sync.v1.ExportAccountRequest
 	2,  // 6: numen.sync.v1.AccountService.GetAccountChain:output_type -> numen.sync.v1.GetAccountChainResponse
 	4,  // 7: numen.sync.v1.AccountService.GetAccountChainByRoot:output_type -> numen.sync.v1.GetAccountChainByRootResponse
 	6,  // 8: numen.sync.v1.AccountService.AppendChain:output_type -> numen.sync.v1.AppendChainResponse
-	10, // 9: numen.sync.v1.AccountService.DeleteAccount:output_type -> numen.sync.v1.DeleteAccountResponse
-	12, // 10: numen.sync.v1.AccountService.ExportAccount:output_type -> numen.sync.v1.ExportAccountResponse
+	11, // 9: numen.sync.v1.AccountService.DeleteAccount:output_type -> numen.sync.v1.DeleteAccountResponse
+	13, // 10: numen.sync.v1.AccountService.ExportAccount:output_type -> numen.sync.v1.ExportAccountResponse
 	6,  // [6:11] is the sub-list for method output_type
 	1,  // [1:6] is the sub-list for method input_type
 	1,  // [1:1] is the sub-list for extension type_name
@@ -801,7 +842,7 @@ func file_numen_sync_v1_account_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_sync_v1_account_proto_rawDesc), len(file_numen_sync_v1_account_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   13,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
