@@ -622,3 +622,42 @@ func TestSyncVault_RecoversWhenTheEpochChangesOnTheSecondPageOfAListing(t *testi
 	wantServerNote(t, p, "Shopping list.md", "milk")
 	wantServerNote(t, p, "n204.md", "note 204")
 }
+
+func TestSyncVault_FinishesTheRecoveryOfAComputerThatWasAwayWhenTheServerPrunedTheRemovalOfItsNote(t *testing.T) {
+	p := newOwnPair(t)
+	p.a.WriteNote(source, "Shopping list.md", "milk")
+	sync(t, p.a, source)
+	sync(t, p.b, target)
+	pruned := p.heads(t)[0].GetRevision().GetFileId()
+	p.a.Vaults.With(source).Remove("Shopping list.md")
+	sync(t, p.a, source)
+	p.afterDelay()
+	sync(t, p.a, source)
+	if live := p.getLiveHeads(t); len(live) != 0 {
+		t.Fatalf("live files on the server = %d, want the note removed", len(live))
+	}
+	p.own.ForgetRemovals(t)
+	restoreServer(t, p, backup(t, p))
+	id := announce(t, p)
+
+	sync(t, p.b, target)
+
+	link := p.b.Link(t, target)
+	if !bytes.Equal(link.RestoreEpochID, id) || link.Recovery != nil {
+		t.Fatalf("link = epoch %x recovery %+v, want the new epoch id and no recovery left", link.RestoreEpochID, link.Recovery)
+	}
+	live := p.getLiveHeads(t)
+	if len(live) != 1 || bytes.Equal(live[0].GetRevision().GetFileId(), pruned) {
+		t.Fatalf("live files on the server = %d, want the note under a new file id, as the server holds the version of the pruned one", len(live))
+	}
+	wantServerNote(t, p, "Shopping list.md", "milk")
+	if row, isThere := p.b.GetFileRow(t, target, "Shopping list.md"); !isThere || !bytes.Equal(row.FileID, live[0].GetRevision().GetFileId()) {
+		t.Errorf("record of the second computer = %+v (there: %v), want the one of the new file id", row, isThere)
+	}
+	sync(t, p.a, source)
+	wantNote(t, p.a, source, "Shopping list.md", "milk")
+	p.b.WriteNote(target, "Plan.md", "tea")
+	sync(t, p.b, target)
+	sync(t, p.a, source)
+	wantNote(t, p.a, source, "Plan.md", "tea")
+}
