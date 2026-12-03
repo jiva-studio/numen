@@ -58,6 +58,32 @@ func TestRecoverVault_ReplacesTheEarlierEntryOfALostFileAndKeepsTheOthers(t *tes
 	f.checkRecoveryFinished(t)
 }
 
+func TestRecoverVault_RecordsAnAbsentFileWhoseBodyTheServerLost(t *testing.T) {
+	t.Parallel()
+	f := newRestoreFixture(t)
+	record := f.addLostFile(t)
+	blobID := makeTestID(0x20)
+	head := f.newSignedRevision(t, f.key0, 0, record.FileID, nil, blobID, 3, "Books/Guide.pdf", "guide-hash", false)
+	f.state.records[0].HeadRev = head.ID
+	f.revisions.pages = []note.RevisionPage{{Changes: []*note.StoredRevision{head}}}
+	f.blobs.fn = func(_ []byte, ids [][]byte) ([]transfer.BlobLocation, error) {
+		out := make([]transfer.BlobLocation, len(ids))
+		for i, id := range ids {
+			out[i] = transfer.BlobLocation{BlobID: id, IsFound: false}
+		}
+		return out, nil
+	}
+
+	if err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1"); err != nil {
+		t.Fatal(err)
+	}
+
+	want := []domainrestore.UnrestoredFile{{FileID: record.FileID, Path: "Books/Guide.pdf", HeadRev: head.ID, RecordedAt: f.now.Unix()}}
+	if !slices.EqualFunc(f.lost.files, want, isSameUnrestored) {
+		t.Errorf("unrestored files = %+v, want %+v", f.lost.files, want)
+	}
+}
+
 func TestRecoverVault_WritesNoUnrestoredFilesWhenEveryFileIsSent(t *testing.T) {
 	t.Parallel()
 	f := newRestoreFixture(t)

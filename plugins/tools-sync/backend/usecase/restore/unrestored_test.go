@@ -61,25 +61,6 @@ func TestRecoverVault_RecordsTheFilesThatAreNotDownloadedAndThatTheServerLost(t 
 	p.wantUnrestored(t, phone, receipt, manual)
 }
 
-func TestRecoverVault_RecordsAFileThatIsNotDownloadedWhoseBodyTheServerLost(t *testing.T) {
-	t.Parallel()
-	p := newFirst(t)
-	p.a.Connect(t, source)
-	phone := p.addPhone(t)
-	row := p.writeAbsentFile(t, phone, "Books/Guide.pdf", 5<<20)
-	head, isThere := readHead(t, p.a, source, readFileID(t, row))
-	if !isThere {
-		t.Fatal("server holds no head of Books/Guide.pdf")
-	}
-	p.a.DropBlob(t, p.a.GetRemoteID(t, source), head.GetRevision().GetBlobId())
-
-	if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
-		t.Fatal(err)
-	}
-
-	p.wantUnrestored(t, phone, row)
-}
-
 func TestRecoverVault_RecordsNothingWhenTheServerHasTheHeadsOfTheFilesThatAreNotDownloaded(t *testing.T) {
 	t.Parallel()
 	p := newFirst(t)

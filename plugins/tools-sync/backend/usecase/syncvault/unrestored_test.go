@@ -18,9 +18,9 @@ const (
 )
 
 type restoredPhone struct {
-	clock *synctest.Clock
-	a     *synctest.Computer
-	phone *synctest.Computer
+	phoneClock *synctest.Clock
+	a          *synctest.Computer
+	phone      *synctest.Computer
 }
 
 func newRestoredPhone(t *testing.T, paths ...string) *restoredPhone {
@@ -28,10 +28,11 @@ func newRestoredPhone(t *testing.T, paths ...string) *restoredPhone {
 	own := ownstacktest.Get(t)
 	clock := synctest.NewClock(synctest.GetStart())
 	server := synctest.NewServer(t, clock)
+	phoneClock := synctest.NewClock(synctest.GetNow())
 	words := synctest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	a.Connect(t, source)
-	phone := synctest.NewPhone(t, server, clock, string(phoneVault), words)
+	phone := synctest.NewPhone(t, server, phoneClock, string(phoneVault), words)
 	phone.ConnectExisting(t, phoneVault, a.Link(t, source).RemoteVaultID)
 	kept := own.CreateSnapshot(t)
 	for _, path := range paths {
@@ -47,7 +48,7 @@ func newRestoredPhone(t *testing.T, paths ...string) *restoredPhone {
 	}
 	own.RollBack(t, kept)
 	own.CreateRestoreEpoch(t)
-	return &restoredPhone{clock: clock, a: a, phone: phone}
+	return &restoredPhone{phoneClock: phoneClock, a: a, phone: phone}
 }
 
 func (r *restoredPhone) getWarning() (health.Item, bool) {
@@ -81,7 +82,7 @@ func (r *restoredPhone) wantNoWarning(t *testing.T) {
 func (r *restoredPhone) recoverAndWarn(t *testing.T) {
 	t.Helper()
 	sync(t, r.phone, phoneVault)
-	r.clock.Advance(time.Hour)
+	r.phoneClock.Advance(time.Hour)
 	sync(t, r.phone, phoneVault)
 	r.wantWarning(t, textLostFile, "Books/Guide.pdf")
 }
@@ -91,10 +92,10 @@ func TestSyncVault_WarnsOfAFileTheRestoreCouldNotBringBackOnlyAfterAnHourWithout
 
 	sync(t, r.phone, phoneVault)
 	r.wantNoWarning(t)
-	r.clock.Advance(time.Hour - time.Minute)
+	r.phoneClock.Advance(time.Hour - time.Minute)
 	sync(t, r.phone, phoneVault)
 	r.wantNoWarning(t)
-	r.clock.Advance(time.Minute)
+	r.phoneClock.Advance(time.Minute)
 	sync(t, r.phone, phoneVault)
 
 	r.wantWarning(t, textLostFile, "Books/Guide.pdf")
@@ -103,7 +104,7 @@ func TestSyncVault_WarnsOfAFileTheRestoreCouldNotBringBackOnlyAfterAnHourWithout
 func TestSyncVault_NamesEveryFileTheRestoreCouldNotBringBack(t *testing.T) {
 	r := newRestoredPhone(t, "Books/Guide.pdf", "Books/Receipt.pdf")
 	sync(t, r.phone, phoneVault)
-	r.clock.Advance(time.Hour)
+	r.phoneClock.Advance(time.Hour)
 
 	sync(t, r.phone, phoneVault)
 
@@ -115,7 +116,7 @@ func TestSyncVault_ClearsTheWarningOfALostFileWhenAnotherComputerSendsItsNewHead
 	r.recoverAndWarn(t)
 	sync(t, r.a, source)
 	r.a.WriteFileOfSize(source, "Books/Guide.pdf", 6<<20)
-	r.clock.Advance(time.Minute)
+	r.a.Clock.Advance(time.Minute)
 	sync(t, r.a, source)
 
 	sync(t, r.phone, phoneVault)
@@ -132,7 +133,7 @@ func TestSyncVault_ClearsTheWarningOfALostFileWhenAnotherComputerRemovesIt(t *te
 	sync(t, r.a, source)
 	r.a.Vaults.With(source).Remove("Books/Guide.pdf")
 	sync(t, r.a, source)
-	r.clock.Advance(synctest.RemovalDelay)
+	r.a.Clock.Advance(synctest.RemovalDelay)
 	sync(t, r.a, source)
 
 	sync(t, r.phone, phoneVault)
