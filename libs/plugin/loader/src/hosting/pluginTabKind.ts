@@ -2,11 +2,16 @@
  * A tab kind that a plugin declares in full: the content of its tabs, and every
  * hook the window calls on a kind.
  */
-import { defineComponent, h, onBeforeUnmount, onErrorCaptured, ref, type Component } from 'vue'
+import { defineComponent, h, onBeforeUnmount, type Component } from 'vue'
 import type { TabKindRegistration } from '@numen/plugin-sdk'
 import type { AnyTabKind, TabKindAddress, TabKindDisplay, TabKindEvents } from './tabKinds'
 import type { PluginStyles } from '../styles'
-import { parsePluginComponent, renderFallback, type PluginComponentSource } from './pane/pluginView'
+import {
+  parsePluginComponent,
+  renderFallback,
+  useCapturedError,
+  type PluginComponentSource,
+} from './pane/pluginView'
 
 /** A registration that declares the content of its tabs. */
 export type DeclaredTabKindRegistration = TabKindRegistration & {
@@ -84,11 +89,7 @@ function createDeclaredPane(
         // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: JSDOM always defines document
         typeof document === 'undefined' ? undefined : styles.adopt(pluginId, document)
       onBeforeUnmount(() => release?.())
-      const error = ref<Error | null>(null)
-      onErrorCaptured((err) => {
-        error.value = err instanceof Error ? err : new Error(String(err))
-        return false
-      })
+      const error = useCapturedError()
       return () => {
         if (error.value) return renderFallback(pluginId, error.value)
         // Stryker disable next-line ConditionalExpression: h(null) also renders an empty comment vnode in Vue
