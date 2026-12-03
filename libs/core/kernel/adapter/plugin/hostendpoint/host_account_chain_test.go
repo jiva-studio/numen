@@ -1,6 +1,7 @@
 package hostendpoint
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"net/http"
@@ -263,5 +264,53 @@ func TestAnAnswerWithNoRevokeWaitingIsAFailedPrecondition(t *testing.T) {
 
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("error = %v, want failed precondition", err)
+	}
+}
+
+func (s *revokeSetup) putBoundaries(t *testing.T, device []byte, boundaries ...*v1.LogPosition) (*v1.PutRevokeBoundariesResponse, error) {
+	t.Helper()
+	answer, err := s.client.PutRevokeBoundaries(t.Context(), connect.NewRequest(&v1.PutRevokeBoundariesRequest{DeviceSignKey: device, Boundaries: boundaries}))
+	if err != nil {
+		return nil, err
+	}
+	return answer.Msg, nil
+}
+
+func TestAPluginSendsTheBoundariesOfARevokeAndTheCorePublishesTheRevokeSignedWithThem(t *testing.T) {
+	s := newRevokeSetup(t)
+	catalog := &v1.LogPosition{Log: []byte{0x01}, Version: 3, Hash: bytes.Repeat([]byte{3}, 32)}
+
+	answer, err := s.putBoundaries(t, s.phone.Public().Sign, catalog)
+
+	if err != nil {
+		t.Fatalf("PutRevokeBoundaries() = %v", err)
+	}
+	boundaries, revoked := s.readChain(t, answer.GetChain()).GetBoundaries(s.phone.Public().Sign)
+	if !revoked || len(boundaries) != 1 || boundaries[0].Version != 3 || boundaries[0].Hash != [32]byte(bytes.Repeat([]byte{3}, 32)) {
+		t.Errorf("boundaries = %+v (revoked %v), want the catalog at version 3", boundaries, revoked)
+	}
+	if pending := s.getPendingChain(t); !bytes.Equal(pending.GetChain(), answer.GetChain()) {
+		t.Error("the chain to publish is not the one signed with the boundaries")
+	}
+}
+
+func TestBoundariesForADeviceWithNoPendingRevokeAreAFailedPrecondition(t *testing.T) {
+	s := newRevokeSetup(t)
+	catalog := &v1.LogPosition{Log: []byte{0x01}, Version: 3, Hash: bytes.Repeat([]byte{3}, 32)}
+
+	_, err := s.putBoundaries(t, s.root.SignerKey(), catalog)
+
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("error = %v, want failed precondition", err)
+	}
+}
+
+func TestABoundaryWithAHashThatIsNotThirtyTwoBytesIsAnInvalidArgument(t *testing.T) {
+	s := newRevokeSetup(t)
+
+	_, err := s.putBoundaries(t, s.phone.Public().Sign, &v1.LogPosition{Log: []byte{0x01}, Version: 3, Hash: []byte{3}})
+
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("error = %v, want invalid argument", err)
 	}
 }
