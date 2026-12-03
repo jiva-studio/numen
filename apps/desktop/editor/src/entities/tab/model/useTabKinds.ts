@@ -40,7 +40,8 @@ export function useTabKinds(store: TabStore) {
     }
   }
   /** The icon a kind draws its tabs with, and nothing for a kind that is not registered or has none. */
-  const findKindIcon = (kind: string): Component | undefined => byKind.value.get(kind)?.display?.icon
+  const findKindIcon = (kind: string): Component | undefined =>
+    byKind.value.get(kind)?.display?.icon
   const hasKind = (kind: string): boolean => byKind.value.has(kind)
   /** The first kind registered that answers yes, and nothing where none does. */
   const findKind = (isWanted: (kind: AnyTabKind) => boolean): AnyTabKind | undefined =>
