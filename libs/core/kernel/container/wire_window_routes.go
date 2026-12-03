@@ -228,7 +228,8 @@ func mountLogs(w *windowRoutes, entries *logsusecase.Entries, install pluginInst
 	reportError(settingsDeps.HandleError, logsusecase.NewReportCrash(crashfile.NewBesideIndex(vaultDeps.IndexPath), record).Execute())
 	w.page.Gate.SetCallTrace(vaultDeps.Clock, vaultDeps.RecordLog)
 	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) { l.Logs = record })
-	handler := windowlogs.NewHandler(logsusecase.NewWatch(entries, logfiles.NewBesideIndex(vaultDeps.IndexPath), vaultDeps.Clock), record, settingsDeps.SettingsFiles.GetLogLevel, writeLogLevel(settingsDeps))
+	watch := logsusecase.NewWatch(entries, logfiles.NewBesideIndex(vaultDeps.IndexPath), vaultDeps.Clock)
+	handler := windowlogs.NewHandler(watch, record, settingsDeps.SettingsFiles.GetLogLevel, writeLogLevel(settingsDeps))
 	w.Installation.Mount(editor.NewRoute(windowlogs.NewRoute(handler, w.page.Gate.CountQuestions())))
 }
 
