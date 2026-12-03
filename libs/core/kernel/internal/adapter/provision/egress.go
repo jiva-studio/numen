@@ -11,22 +11,19 @@ import (
 	"time"
 )
 
-// ErrPrivateAddress is a download from a host on a loopback, private, link-local or otherwise non-public network.
+// ErrPrivateAddress is a download from a host on a loopback, private, link-local or otherwise non-public network. The check runs on the resolved address of every connection, redirects included, and the client reads no proxy variable.
 var ErrPrivateAddress = errors.New("the address is not on a public network")
 
 // ErrTooLarge is a download above the size limit.
 var ErrTooLarge = errors.New("the download exceeds the size limit")
 
 const (
-	// defaultMaxBytes bounds one downloaded file when Config.MaxBytes is zero.
 	defaultMaxBytes     = int64(16) << 30
 	dialTimeout         = 30 * time.Second
 	headerTimeout       = 60 * time.Second
 	tlsHandshakeTimeout = 30 * time.Second
 )
 
-// refusePrivateAddress is a net.Dialer control: it fails the connection to an address that is not public. It
-// runs on the resolved address of every connection, so a redirect or a rebinding name cannot reach past it.
 func refusePrivateAddress(_, address string, _ syscall.RawConn) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {
@@ -57,7 +54,6 @@ func newTransport() *http.Transport {
 	}
 }
 
-// limitReader fails a read that takes the download past the limit instead of ending quietly like io.LimitReader.
 type limitReader struct {
 	body  io.Reader
 	left  int64
