@@ -27,9 +27,14 @@ func NewShareClient(address string, httpClient *http.Client, token func() string
 // AppendShareLogEntry adds an entry to the member log of a share root, with the seals of the key of its epoch for
 // the readers beside it. When another device was first, the answer is not committed and carries the entry at the head.
 func (c *ShareClient) AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogEntry, seals []*syncv1.ShareSeal) (*syncv1.AppendShareLogEntryResponse, error) {
-	response, err := c.rpc.AppendShareLogEntry(ctx, connect.NewRequest(&syncv1.AppendShareLogEntryRequest{Entry: entry, Seals: seals}))
+	return c.AppendShareLog(ctx, &syncv1.AppendShareLogEntryRequest{Entry: entry, Seals: seals})
+}
+
+// AppendShareLog is AppendShareLogEntry with every field of the request, the count of reader revokes of a rotation too.
+func (c *ShareClient) AppendShareLog(ctx context.Context, request *syncv1.AppendShareLogEntryRequest) (*syncv1.AppendShareLogEntryResponse, error) {
+	response, err := c.rpc.AppendShareLogEntry(ctx, connect.NewRequest(request))
 	if err != nil {
-		return nil, readAppendShareError(entry, err)
+		return nil, readAppendShareError(request.GetEntry(), err)
 	}
 	return response.Msg, nil
 }
@@ -84,9 +89,10 @@ func (c *ShareClient) GetShareBlobUrls(ctx context.Context, shareRootID []byte, 
 }
 
 // GetShareReaderChains returns the chains the server stores for the readers with the root keys, asking for at most
-// MaxShareReaderChains keys at a time. A key that is not an active reader with a chain has none.
-func (c *ShareClient) GetShareReaderChains(ctx context.Context, shareRootID []byte, roots [][]byte) ([]*syncv1.ShareReaderChain, error) {
-	var chains []*syncv1.ShareReaderChain
+// MaxShareReaderChains keys at a time. A key that is not an active reader with a chain has none. The count of reader revokes is
+// the lowest of the answers, so a revoke between two of them counts as one after the read.
+func (c *ShareClient) GetShareReaderChains(ctx context.Context, shareRootID []byte, roots [][]byte) (*syncv1.GetShareReaderChainsResponse, error) {
+	var served *syncv1.GetShareReaderChainsResponse
 	for start := 0; start < len(roots); start += syncprotocol.MaxShareReaderChains {
 		request := &syncv1.GetShareReaderChainsRequest{
 			ShareRootId: shareRootID, ReaderRootSignKeys: roots[start:min(start+syncprotocol.MaxShareReaderChains, len(roots))],
@@ -98,9 +104,16 @@ func (c *ShareClient) GetShareReaderChains(ctx context.Context, shareRootID []by
 		if err != nil {
 			return nil, syncprotocol.ReadShareError(err)
 		}
-		chains = append(chains, response.Msg.GetChains()...)
+		if served == nil {
+			served = &syncv1.GetShareReaderChainsResponse{ReaderRevokes: response.Msg.GetReaderRevokes()}
+		}
+		served.Chains = append(served.Chains, response.Msg.GetChains()...)
+		served.ReaderRevokes = min(served.ReaderRevokes, response.Msg.GetReaderRevokes())
 	}
-	return chains, nil
+	if served == nil {
+		return &syncv1.GetShareReaderChainsResponse{}, nil
+	}
+	return served, nil
 }
 
 func readAppendShareError(entry *syncv1.ShareLogEntry, err error) error {

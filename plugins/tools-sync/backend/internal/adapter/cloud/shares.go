@@ -18,7 +18,7 @@ type Shares struct {
 }
 
 type shareClient interface {
-	AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogEntry, seals []*syncv1.ShareSeal) (*syncv1.AppendShareLogEntryResponse, error)
+	AppendShareLog(ctx context.Context, request *syncv1.AppendShareLogEntryRequest) (*syncv1.AppendShareLogEntryResponse, error)
 	ListShares(ctx context.Context) ([]*syncv1.ShareSummary, error)
 	GetShareLog(ctx context.Context, id []byte, sinceVersion uint64) (*syncv1.GetShareLogResponse, error)
 	GetShareChanges(ctx context.Context, id []byte, sinceSeq uint64, limit uint32) (*syncv1.GetShareChangesResponse, error)
@@ -34,18 +34,18 @@ func NewShares(client shareClient, blobs shareBlobReader) *Shares {
 	return &Shares{client: client, blobs: blobs}
 }
 
-// AppendLogEntry appends the entry with the seals of the key of its epoch beside it. An entry or seals the protocol
-// does not allow are refused before the call.
-func (s *Shares) AppendLogEntry(ctx context.Context, entry *share.LogEntry, seals []*share.MemberSeal) (bool, error) {
+// AppendLogEntry appends the entry with the seals of the key of its epoch beside it, and the count of reader revokes the seals were
+// made after. An entry or seals the protocol does not allow are refused before the call.
+func (s *Shares) AppendLogEntry(ctx context.Context, entry *share.LogEntry, seals []*share.MemberSeal, readerRevokes uint64) (bool, error) {
 	wire := make([]*syncv1.ShareSeal, 0, len(seals))
 	for _, seal := range seals {
 		wire = append(wire, &syncv1.ShareSeal{ReaderRootSignKey: seal.ReaderKey, Sealed: seal.Sealed})
 	}
-	request := &syncv1.AppendShareLogEntryRequest{Entry: convertWireLogEntry(entry), Seals: wire}
+	request := &syncv1.AppendShareLogEntryRequest{Entry: convertWireLogEntry(entry), Seals: wire, ReaderRevokes: readerRevokes}
 	if err := syncprotocol.CheckShareLogAppend(request); err != nil {
 		return false, err
 	}
-	result, err := s.client.AppendShareLogEntry(ctx, request.GetEntry(), request.GetSeals())
+	result, err := s.client.AppendShareLog(ctx, request)
 	return result.GetCommitted(), classifyShareError(err)
 }
 

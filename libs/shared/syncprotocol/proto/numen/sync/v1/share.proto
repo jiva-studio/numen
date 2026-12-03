@@ -88,6 +88,10 @@ message AppendShareLogEntryRequest {
   // seals hold the key of the epoch of entry for its readers, outside the signed entry: one for the subject of
   // ADD_READER, one for each remaining reader of REMOVE_READER and ROTATE (at most 10000), none for the other kinds.
   repeated ShareSeal seals = 2;
+  // reader_revokes is, for REMOVE_READER and ROTATE, the reader_revokes of the GetShareReaderChains answer the seals were made
+  // from, and 0 when none was read. While it is below the count of the server, a revoke came after that read, so the server keeps the
+  // share marked for a rotation above the new epoch.
+  uint64 reader_revokes = 3;
 }
 
 message AppendShareLogEntryResponse {
@@ -180,6 +184,8 @@ message GetShareReaderChainsResponse {
   // chains holds one chain for each key of the request that is an active reader with a chain; the other keys are
   // left out.
   repeated ShareReaderChain chains = 1;
+  // reader_revokes counts the device revokes of readers of the share that the server has recorded, read with the chains.
+  uint64 reader_revokes = 2;
 }
 
 message ShareReaderChain {

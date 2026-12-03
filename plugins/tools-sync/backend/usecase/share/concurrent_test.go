@@ -18,12 +18,12 @@ type racingShares struct {
 	isDone bool
 }
 
-func (r *racingShares) AppendLogEntry(ctx context.Context, entry *share.LogEntry, seals []*share.MemberSeal) (bool, error) {
+func (r *racingShares) AppendLogEntry(ctx context.Context, entry *share.LogEntry, seals []*share.MemberSeal, readerRevokes uint64) (bool, error) {
 	if !r.isDone {
 		r.isDone = true
 		r.rival()
 	}
-	return r.ShareOwner.AppendLogEntry(ctx, entry, seals)
+	return r.ShareOwner.AppendLogEntry(ctx, entry, seals, readerRevokes)
 }
 
 func TestRemoveReader_LosingDeviceAdoptsWinnerKeyAndSealsNewKey(t *testing.T) {

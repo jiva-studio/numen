@@ -18,14 +18,19 @@ func NewRotateDueKey(deps Deps) *RotateDueKey { return &RotateDueKey{base: base{
 
 // Execute appends a ROTATE entry to the open share of the folder of root when the share still needs one once its log is read again, and
 // reports whether it did. The new key is sealed to the current box key of each reader. A share that another owner device rotated first,
-// or whose reader was removed since, needs none.
+// or whose reader was removed since, needs none. Nor does it rotate while the chain of a reader cannot be read or checked:
+// the new key would go to a box the revoked device may hold, and the health warning of the boxes says so.
 func (u *RotateDueKey) Execute(ctx context.Context, id domain.VaultID, root domainshare.Root) (bool, error) {
 	at := ref{vault: id, folder: root.Folder, missing: domainshare.ErrNotShared}
 	_, err := u.change(ctx, at, func(current domainshare.Root) (draft, error) {
 		if !current.IsRotationDue() {
 			return draft{}, errNotDue
 		}
-		return u.newRotation(ctx, current, nil)
+		d, err := u.newRotation(ctx, current, nil)
+		if err == nil && !d.hasCurrentBoxes {
+			return draft{}, errNotDue
+		}
+		return d, err
 	})
 	if errors.Is(err, errNotDue) {
 		return false, nil

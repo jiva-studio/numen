@@ -18,10 +18,11 @@ import (
 )
 
 type stubShareClient struct {
-	appendResp    *syncv1.AppendShareLogEntryResponse
-	appendErr     error
-	appendedEntry *syncv1.ShareLogEntry
-	appendedSeals []*syncv1.ShareSeal
+	appendResp      *syncv1.AppendShareLogEntryResponse
+	appendErr       error
+	appendedEntry   *syncv1.ShareLogEntry
+	appendedSeals   []*syncv1.ShareSeal
+	appendedRevokes uint64
 
 	summaries []*syncv1.ShareSummary
 	listErr   error
@@ -46,10 +47,8 @@ type stubShareClient struct {
 	readerChainsErr error
 }
 
-func (s *stubShareClient) AppendShareLogEntry(
-	_ context.Context, entry *syncv1.ShareLogEntry, seals []*syncv1.ShareSeal,
-) (*syncv1.AppendShareLogEntryResponse, error) {
-	s.appendedEntry, s.appendedSeals = entry, seals
+func (s *stubShareClient) AppendShareLog(_ context.Context, request *syncv1.AppendShareLogEntryRequest) (*syncv1.AppendShareLogEntryResponse, error) {
+	s.appendedEntry, s.appendedSeals, s.appendedRevokes = request.GetEntry(), request.GetSeals(), request.GetReaderRevokes()
 	return s.appendResp, s.appendErr
 }
 
@@ -110,7 +109,7 @@ func TestShares_AppendLogEntry(t *testing.T) {
 	}
 	seals := []*share.MemberSeal{{ReaderKey: bytes.Repeat([]byte{0x06}, 32), Sealed: []byte("sealed-key")}}
 
-	committed, err := shares.AppendLogEntry(t.Context(), entry, seals)
+	committed, err := shares.AppendLogEntry(t.Context(), entry, seals, 7)
 	if err != nil || !committed {
 		t.Fatalf("AppendLogEntry() = %v, %v, want true, nil", committed, err)
 	}
@@ -127,17 +126,20 @@ func TestShares_AppendLogEntry(t *testing.T) {
 		!bytes.Equal(client.appendedSeals[0].GetSealed(), seals[0].Sealed) {
 		t.Errorf("seals = %+v, want the one seal beside the entry", client.appendedSeals)
 	}
+	if client.appendedRevokes != 7 {
+		t.Errorf("reader revokes = %d, want 7", client.appendedRevokes)
+	}
 
 	client.appendResp = nil
 	client.appendErr = syncprotocol.ErrReaderRefused
-	committed, err = shares.AppendLogEntry(t.Context(), entry, seals)
+	committed, err = shares.AppendLogEntry(t.Context(), entry, seals, 0)
 	if committed || !errors.Is(err, share.ErrReaderNotAdded) {
 		t.Errorf("AppendLogEntry(ErrReaderRefused) = %v, %v, want false, ErrReaderNotAdded", committed, err)
 	}
 
 	client.appendedEntry = nil
 	entry.Kind, entry.PrevKeySeal, entry.KeyCommitment = share.LogAddReader, nil, nil
-	committed, err = shares.AppendLogEntry(t.Context(), entry, append(seals, seals[0]))
+	committed, err = shares.AppendLogEntry(t.Context(), entry, append(seals, seals[0]), 0)
 	if committed || !errors.Is(err, syncprotocol.ErrInvalidShareLogEntry) || client.appendedEntry != nil {
 		t.Errorf("AppendLogEntry(an add with two seals) = %v, %v, want false, ErrInvalidShareLogEntry and no call", committed, err)
 	}
@@ -491,8 +493,8 @@ func TestShareFormat_AndRevisionFormatShareMethods(t *testing.T) {
 	}
 }
 
-func (s *stubShareClient) GetShareReaderChains(context.Context, []byte, [][]byte) ([]*syncv1.ShareReaderChain, error) {
-	return s.readerChains, s.readerChainsErr
+func (s *stubShareClient) GetShareReaderChains(context.Context, []byte, [][]byte) (*syncv1.GetShareReaderChainsResponse, error) {
+	return &syncv1.GetShareReaderChainsResponse{Chains: s.readerChains, ReaderRevokes: 3}, s.readerChainsErr
 }
 
 func TestReaderChains_GetReaderChains_ReturnsTheChainsByTheHexOfTheRootAndMapsNoShare(t *testing.T) {
@@ -501,8 +503,8 @@ func TestReaderChains_GetReaderChains_ReturnsTheChainsByTheHexOfTheRootAndMapsNo
 
 	chains, err := NewReaderChains(client).GetReaderChains(t.Context(), bytes.Repeat([]byte{1}, 16), [][]byte{root})
 
-	if err != nil || len(chains) != 1 || string(chains[fmt.Sprintf("%x", root)]) != "chain" {
-		t.Errorf("chains = %q, error = %v, want the chain of the root", chains, err)
+	if err != nil || len(chains.Chains) != 1 || string(chains.Chains[fmt.Sprintf("%x", root)]) != "chain" || chains.ReaderRevokes != 3 {
+		t.Errorf("chains = %+v, error = %v, want the chain of the root and 3 reader revokes", chains, err)
 	}
 	client.readerChainsErr = syncprotocol.ErrNoShare
 	if _, err := NewReaderChains(client).GetReaderChains(t.Context(), bytes.Repeat([]byte{1}, 16), [][]byte{root}); !errors.Is(err, share.ErrNoShare) {

@@ -2,6 +2,7 @@ package share
 
 import (
 	"bytes"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -140,5 +141,33 @@ func TestRotateDueKey_AppendsNothingWhenAnotherComputerOfTheOwnerRotatedFirst(t 
 	}
 	if env.shares.appendCalls != 1 {
 		t.Errorf("%d appends, want the one the other computer won", env.shares.appendCalls)
+	}
+}
+
+func TestRotateDueKey_SendsTheReaderRevokesReadWithTheChains(t *testing.T) {
+	env := newShareEnv(t)
+	anna, _ := makeReaderAccount(t)
+	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
+	env.shares.readerRevokes = 5
+
+	if _, err := NewRotateDueKey(env.deps).Execute(t.Context(), unitShareVault, readMarkedRoot(t, env)); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(env.shares.sentRevokes, []uint64{5}) {
+		t.Errorf("reader revokes sent = %v, want [5]", env.shares.sentRevokes)
+	}
+}
+
+func TestRotateDueKey_AppendsNothingWhileTheChainsOfTheReadersCannotBeRead(t *testing.T) {
+	env := newShareEnv(t)
+	anna, _ := makeReaderAccount(t)
+	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
+	env.shares.chainsErr = errors.New("the server is unreachable")
+
+	isRotated, err := NewRotateDueKey(env.deps).Execute(t.Context(), unitShareVault, readMarkedRoot(t, env))
+
+	if err != nil || isRotated || env.shares.appendCalls != 0 {
+		t.Errorf("rotated = %v, error = %v, %d appends, want none", isRotated, err, env.shares.appendCalls)
 	}
 }

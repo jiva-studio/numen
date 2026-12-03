@@ -29,7 +29,7 @@ func TestShares_ReadsAShareWithTheMostReadersAsAFullFolder(t *testing.T) {
 	client := &stubShareClient{appendErr: refusal}
 	entry, seals := newWellFormedEntry(share.LogAddReader)
 
-	committed, err := NewShares(client, &stubShareBlobReader{}).AppendLogEntry(t.Context(), entry, seals)
+	committed, err := NewShares(client, &stubShareBlobReader{}).AppendLogEntry(t.Context(), entry, seals, 0)
 
 	if committed || !errors.Is(err, share.ErrShareFull) || errors.Is(err, share.ErrReaderNotAdded) || !errors.Is(err, refusal) {
 		t.Errorf("AppendLogEntry() = %v, %v, want ErrShareFull over the refusal and not ErrReaderNotAdded", committed, err)
@@ -46,7 +46,7 @@ func TestShares_ReadsAFullShareLogAsTooManySharingChanges(t *testing.T) {
 		client := &stubShareClient{appendErr: refusal}
 		entry, seals := newWellFormedEntry(share.LogRotate)
 
-		committed, err := NewShares(client, &stubShareBlobReader{}).AppendLogEntry(t.Context(), entry, seals)
+		committed, err := NewShares(client, &stubShareBlobReader{}).AppendLogEntry(t.Context(), entry, seals, 0)
 
 		if committed || !errors.Is(err, share.ErrShareLogFull) || !errors.Is(err, refusal) {
 			t.Errorf("%s: AppendLogEntry() = %v, %v, want ErrShareLogFull over the refusal", bound, committed, err)

@@ -58,6 +58,7 @@ func (u *CreateShare) create(ctx context.Context, id domain.VaultID, remote []by
 	body := domainshare.OwnerBody{Folder: folder, Key: key, Reader: nil, At: time.Time{}}
 	entry, err := u.sign(ctx, id, shareID, 1, [32]byte{}, draft{
 		kind: domainshare.LogCreate, subject: nil, vaultID: remote, epoch: 0, key: [32]byte(key), folder: folder, body: body, seals: nil, previous: nil,
+		readerRevokes: 0, hasCurrentBoxes: true,
 	})
 	if err != nil {
 		return domainshare.Root{}, err
@@ -65,7 +66,7 @@ func (u *CreateShare) create(ctx context.Context, id domain.VaultID, remote []by
 	if err := u.setPhase(ctx, id, shareID, domainshare.PhaseCreated); err != nil {
 		return domainshare.Root{}, err
 	}
-	if err := u.appendEntry(ctx, entry, nil); err != nil {
+	if err := u.appendEntry(ctx, entry, nil, 0); err != nil {
 		return domainshare.Root{}, errors.Join(err, u.dropPhase(ctx, id, shareID))
 	}
 	return domainshare.Root{

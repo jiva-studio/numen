@@ -198,12 +198,14 @@ type stubShareOwner struct {
 	readerChains  map[string][]byte
 	chainsErr     error
 	chainRoots    [][]byte
+	readerRevokes uint64
+	sentRevokes   []uint64
 }
 
-func (s *stubShareOwner) GetReaderChains(_ context.Context, _ []byte, roots [][]byte) (map[string][]byte, error) {
+func (s *stubShareOwner) GetReaderChains(_ context.Context, _ []byte, roots [][]byte) (domainshare.ReaderChains, error) {
 	s.chainRoots = append(s.chainRoots, roots...)
 	if s.chainsErr != nil {
-		return nil, s.chainsErr
+		return domainshare.ReaderChains{}, s.chainsErr
 	}
 	found := map[string][]byte{}
 	for _, root := range roots {
@@ -211,7 +213,7 @@ func (s *stubShareOwner) GetReaderChains(_ context.Context, _ []byte, roots [][]
 			found[hex.EncodeToString(root)] = chain
 		}
 	}
-	return found, nil
+	return domainshare.ReaderChains{Chains: found, ReaderRevokes: s.readerRevokes}, nil
 }
 
 func (s *stubShareOwner) ListOwnedShares(_ context.Context) ([]domainshare.Summary, error) {
@@ -236,8 +238,9 @@ func (s *stubShareOwner) GetLog(_ context.Context, shareID []byte, sinceVersion 
 	return domainshare.LogPage{Entries: entries, OwnerChain: slices.Clone(s.logChain), Seal: nil}, nil
 }
 
-func (s *stubShareOwner) AppendLogEntry(_ context.Context, entry *domainshare.LogEntry, seals []*domainshare.MemberSeal) (bool, error) {
+func (s *stubShareOwner) AppendLogEntry(_ context.Context, entry *domainshare.LogEntry, seals []*domainshare.MemberSeal, readerRevokes uint64) (bool, error) {
 	s.appendCalls++
+	s.sentRevokes = append(s.sentRevokes, readerRevokes)
 	s.appended = append(s.appended, entry)
 	s.appendedSeals = append(s.appendedSeals, seals)
 	if s.appendFn != nil {
@@ -856,22 +859,22 @@ func TestBase_SignAppendChangePhaseAndGetShare(t *testing.T) {
 		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) {
 			return false, fmt.Errorf("wrapped: %w", domainshare.ErrReaderNotAdded)
 		}
-		if err := b.appendEntry(t.Context(), entry, nil); !errors.Is(err, domainshare.ErrReaderNotAdded) {
+		if err := b.appendEntry(t.Context(), entry, nil, 0); !errors.Is(err, domainshare.ErrReaderNotAdded) {
 			t.Fatalf("err = %v, want ErrReaderNotAdded", err)
 		}
 
 		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) { return false, sentinel }
-		if err := b.appendEntry(t.Context(), entry, nil); !errors.Is(err, sentinel) {
+		if err := b.appendEntry(t.Context(), entry, nil, 0); !errors.Is(err, sentinel) {
 			t.Fatalf("err = %v, want %v", err, sentinel)
 		}
 
 		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) { return false, nil }
-		if err := b.appendEntry(t.Context(), entry, nil); !errors.Is(err, errMoved) {
+		if err := b.appendEntry(t.Context(), entry, nil, 0); !errors.Is(err, errMoved) {
 			t.Fatalf("err = %v, want errMoved", err)
 		}
 
 		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) { return true, nil }
-		if err := b.appendEntry(t.Context(), entry, nil); err != nil {
+		if err := b.appendEntry(t.Context(), entry, nil, 0); err != nil {
 			t.Fatalf("err = %v, want nil", err)
 		}
 	})

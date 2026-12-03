@@ -226,6 +226,11 @@ func (c *Cloud) AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogE
 	})
 }
 
+// AppendShareLog is AppendShareLogEntry with every field of the request.
+func (c *Cloud) AppendShareLog(ctx context.Context, request *syncv1.AppendShareLogEntryRequest) (*syncv1.AppendShareLogEntryResponse, error) {
+	return call(ctx, c, func() (*syncv1.AppendShareLogEntryResponse, error) { return c.shares.AppendShareLog(ctx, request) })
+}
+
 // ListShares returns the share roots of the account.
 func (c *Cloud) ListShares(ctx context.Context) ([]*syncv1.ShareSummary, error) {
 	return call(ctx, c, func() ([]*syncv1.ShareSummary, error) { return c.shares.ListShares(ctx) })
@@ -250,8 +255,8 @@ func (c *Cloud) GetShareBlobUrls(ctx context.Context, shareRootID []byte, blobID
 }
 
 // GetShareReaderChains returns the chains the server stores for the active readers of the share among the roots.
-func (c *Cloud) GetShareReaderChains(ctx context.Context, shareRootID []byte, roots [][]byte) ([]*syncv1.ShareReaderChain, error) {
-	return call(ctx, c, func() ([]*syncv1.ShareReaderChain, error) {
+func (c *Cloud) GetShareReaderChains(ctx context.Context, shareRootID []byte, roots [][]byte) (*syncv1.GetShareReaderChainsResponse, error) {
+	return call(ctx, c, func() (*syncv1.GetShareReaderChainsResponse, error) {
 		return c.shares.GetShareReaderChains(ctx, shareRootID, roots)
 	})
 }

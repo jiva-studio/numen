@@ -294,17 +294,20 @@ func (b base) getRoot(ctx context.Context, at ref) (domainshare.Root, error) {
 }
 
 // draft is an entry of the share log before its place in the log, its bodies and its signature are set: the key of
-// its epoch, the folder it names the share by, the change its owner body records and the seals that go beside it.
+// its epoch, the folder it names the share by, the change its owner body records and the seals that go beside it. A rotation
+// carries the count of reader revokes its seals were made after, and whether every reader got its current box.
 type draft struct {
-	kind     domainshare.LogKind
-	subject  []byte
-	vaultID  []byte
-	epoch    uint32
-	key      [32]byte
-	folder   string
-	body     domainshare.OwnerBody
-	seals    []*domainshare.MemberSeal
-	previous []byte
+	kind            domainshare.LogKind
+	subject         []byte
+	vaultID         []byte
+	epoch           uint32
+	key             [32]byte
+	folder          string
+	body            domainshare.OwnerBody
+	seals           []*domainshare.MemberSeal
+	previous        []byte
+	readerRevokes   uint64
+	hasCurrentBoxes bool
 }
 
 func (b base) sign(ctx context.Context, vault domain.VaultID, id []byte, version uint64, prev [32]byte, d draft) (*domainshare.LogEntry, error) {
@@ -347,8 +350,8 @@ func (b base) sign(ctx context.Context, vault domain.VaultID, id []byte, version
 	return entry, nil
 }
 
-func (b base) appendEntry(ctx context.Context, entry *domainshare.LogEntry, seals []*domainshare.MemberSeal) error {
-	isCommitted, err := b.deps.Shares.AppendLogEntry(ctx, entry, seals)
+func (b base) appendEntry(ctx context.Context, entry *domainshare.LogEntry, seals []*domainshare.MemberSeal, readerRevokes uint64) error {
+	isCommitted, err := b.deps.Shares.AppendLogEntry(ctx, entry, seals, readerRevokes)
 	if errors.Is(err, domainshare.ErrReaderNotAdded) {
 		return domainshare.ErrReaderNotAdded
 	}
@@ -362,38 +365,49 @@ func (b base) appendEntry(ctx context.Context, entry *domainshare.LogEntry, seal
 }
 
 func (b base) change(ctx context.Context, at ref, build func(root domainshare.Root) (draft, error)) (domainshare.Root, error) {
+	hasRotated := false
 	for range maxTries {
-		root, isDone, err := b.changeOnce(ctx, at, build)
+		tried, err := b.changeOnce(ctx, at, build, !hasRotated)
 		if err != nil {
 			return domainshare.Root{}, err
 		}
-		if isDone {
-			return root, nil
+		if tried.isDone {
+			return tried.root, nil
 		}
+		hasRotated = hasRotated || tried.isRotated
 	}
 	return domainshare.Root{}, domainshare.ErrLogBusy
 }
 
-func (b base) changeOnce(ctx context.Context, at ref, build func(root domainshare.Root) (draft, error)) (domainshare.Root, bool, error) {
+// attempt is one try of change: isRotated says it appended a rotation before the entry, isDone that it appended the entry.
+type attempt struct {
+	root      domainshare.Root
+	isDone    bool
+	isRotated bool
+}
+
+// changeOnce rotates first at most once a change: a rotation whose seals went to an old box leaves the share marked, and the entry
+// waits for no second one.
+func (b base) changeOnce(ctx context.Context, at ref, build func(root domainshare.Root) (draft, error), mayRotate bool) (attempt, error) {
 	root, err := b.getRoot(ctx, at)
 	if err != nil {
-		return domainshare.Root{}, false, err
+		return attempt{}, err
 	}
 	d, err := build(root)
 	if err != nil {
-		return domainshare.Root{}, false, err
+		return attempt{}, err
 	}
-	isRotatingFirst := root.IsRotationDue() && !isRekeyOrClose(d.kind)
+	isRotatingFirst := mayRotate && root.IsRotationDue() && !isRekeyOrClose(d.kind)
 	if isRotatingFirst {
 		if d, err = b.newRotation(ctx, root, nil); err != nil {
-			return domainshare.Root{}, false, err
+			return attempt{}, err
 		}
 	}
 	err = b.commit(ctx, at.vault, root, d)
 	if errors.Is(err, errMoved) {
-		return root, false, nil
+		return attempt{root: root, isDone: false, isRotated: false}, nil
 	}
-	return root, err == nil && !isRotatingFirst, err
+	return attempt{root: root, isDone: err == nil && !isRotatingFirst, isRotated: err == nil && isRotatingFirst}, err
 }
 
 func (b base) commit(ctx context.Context, vault domain.VaultID, root domainshare.Root, d draft) error {
@@ -401,7 +415,7 @@ func (b base) commit(ctx context.Context, vault domain.VaultID, root domainshare
 	if err != nil {
 		return err
 	}
-	return b.appendEntry(ctx, entry, d.seals)
+	return b.appendEntry(ctx, entry, d.seals, d.readerRevokes)
 }
 
 func isRekeyOrClose(kind domainshare.LogKind) bool {
