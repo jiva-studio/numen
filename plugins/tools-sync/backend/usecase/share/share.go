@@ -386,8 +386,6 @@ type attempt struct {
 	isRotated bool
 }
 
-// changeOnce rotates first at most once a change: a rotation whose seals went to an old box leaves the share marked, and the entry
-// waits for no second one.
 func (b base) changeOnce(ctx context.Context, at ref, build func(root domainshare.Root) (draft, error), mayRotate bool) (attempt, error) {
 	root, err := b.getRoot(ctx, at)
 	if err != nil {
@@ -397,6 +395,7 @@ func (b base) changeOnce(ctx context.Context, at ref, build func(root domainshar
 	if err != nil {
 		return attempt{}, err
 	}
+	// A change rotates first at most once: a rotation sealed to an old box leaves the share marked, and the entry waits for no second one.
 	isRotatingFirst := mayRotate && root.IsRotationDue() && !isRekeyOrClose(d.kind)
 	if isRotatingFirst {
 		if d, err = b.newRotation(ctx, root, nil); err != nil {

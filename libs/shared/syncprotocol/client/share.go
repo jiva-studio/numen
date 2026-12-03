@@ -108,7 +108,7 @@ func (c *ShareClient) GetShareReaderChains(ctx context.Context, shareRootID []by
 			served = &syncv1.GetShareReaderChainsResponse{ReaderRevokes: response.Msg.GetReaderRevokes()}
 		}
 		served.Chains = append(served.Chains, response.Msg.GetChains()...)
-		served.ReaderRevokes = min(served.ReaderRevokes, response.Msg.GetReaderRevokes())
+		served.ReaderRevokes = min(served.GetReaderRevokes(), response.Msg.GetReaderRevokes())
 	}
 	if served == nil {
 		return &syncv1.GetShareReaderChainsResponse{}, nil

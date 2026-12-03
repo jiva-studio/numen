@@ -226,7 +226,7 @@ func (c *Cloud) AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogE
 	})
 }
 
-// AppendShareLog is AppendShareLogEntry with every field of the request.
+// AppendShareLog carries reader_revokes beside the entry and its seals; a refused entry comes back uncommitted with the head.
 func (c *Cloud) AppendShareLog(ctx context.Context, request *syncv1.AppendShareLogEntryRequest) (*syncv1.AppendShareLogEntryResponse, error) {
 	return call(ctx, c, func() (*syncv1.AppendShareLogEntryResponse, error) { return c.shares.AppendShareLog(ctx, request) })
 }
