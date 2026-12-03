@@ -2269,3 +2269,137 @@ body > footer a:hover {
   text-underline-offset: 0.15em;
 }
 
+
+/* ---------------------------- Hero Promo Video ---------------------------- */
+.hero-video {
+  position: relative;
+}
+
+.hero-video__trigger {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 180ms ease;
+}
+
+.hero-video__trigger:hover {
+  background: rgb(20 16 12 / 14%);
+}
+
+.hero-video__trigger:focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: 4px;
+}
+
+.hero-video__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.72rem 1.25rem;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 999px;
+  background: rgb(28 24 20 / 82%);
+  color: #f8f5ee;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 28%);
+  backdrop-filter: blur(10px);
+  transition:
+    transform 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.hero-video__trigger:hover .hero-video__pill {
+  transform: scale(1.05);
+  background: rgb(28 24 20 / 92%);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 34%);
+}
+
+.hero-video__icon {
+  flex: none;
+  color: #e89b65;
+}
+
+.hero-video__duration {
+  padding-left: 0.45rem;
+  border-left: 1px solid rgb(255 255 255 / 22%);
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+:root:has(.promo-lightbox[open]) {
+  overflow: hidden;
+}
+
+.promo-lightbox {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 1.5rem;
+  border: 0;
+  background: transparent;
+}
+
+.promo-lightbox::backdrop {
+  background: rgb(14 12 10 / 82%);
+  backdrop-filter: blur(8px);
+}
+
+.promo-lightbox__stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.promo-lightbox__frame {
+  position: relative;
+  width: min(1120px, 100%);
+  aspect-ratio: 16 / 9;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: #000;
+  box-shadow: 0 28px 80px rgb(0 0 0 / 55%);
+}
+
+.promo-lightbox__video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.promo-lightbox__close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  background: rgb(20 18 16 / 72%);
+  color: #f8f5ee;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background-color 150ms ease;
+}
+
+.promo-lightbox__close:hover {
+  background: rgb(20 18 16 / 92%);
+}

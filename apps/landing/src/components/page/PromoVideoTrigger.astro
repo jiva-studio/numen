@@ -1,0 +1,48 @@
+---
+/** Wraps a hero screenshot with a play button and a modal video lightbox. */
+interface Props {
+  src: string
+  duration?: string
+  label?: string
+}
+
+const { src, duration = '0:51', label = 'Watch demo' } = Astro.props
+---
+
+<div class="hero-video">
+  <slot />
+  <button
+    type="button"
+    class="hero-video__trigger"
+    data-promo-open
+    aria-label={`${label} (${duration})`}
+  >
+    <span class="hero-video__pill">
+      <svg class="hero-video__icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.02-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z" />
+      </svg>
+      <span class="hero-video__label">{label}</span>
+      <span class="hero-video__duration">{duration}</span>
+    </span>
+  </button>
+</div>
+
+<dialog class="promo-lightbox" data-promo-lightbox aria-label={label}>
+  <div class="promo-lightbox__stage" data-promo-outside>
+    <div class="promo-lightbox__frame">
+      <button type="button" class="promo-lightbox__close" data-promo-close aria-label="Close video">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+      <video
+        class="promo-lightbox__video"
+        data-promo-video
+        data-src={src}
+        controls
+        playsinline
+        preload="none"
+      ></video>
+    </div>
+  </div>
+</dialog>
