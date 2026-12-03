@@ -30,6 +30,7 @@ const (
 // transfer is one file fetched from an address.
 type transfer struct {
 	client         *http.Client
+	maxBytes       int64
 	address        string
 	dest           string
 	sum            string
@@ -41,6 +42,7 @@ type transfer struct {
 
 func newClient() *http.Client {
 	return &http.Client{
+		Transport: newTransport(),
 		CheckRedirect: func(request *http.Request, via []*http.Request) error {
 			if request.URL.Scheme != "https" {
 				return fmt.Errorf("%s redirects to %s", via[len(via)-1].URL, request.URL)
@@ -61,7 +63,7 @@ func (t transfer) fetch(ctx context.Context) error {
 	}
 	err = retry(ctx, t.backoff, isTransient, func() error { return t.append(ctx, part) })
 	if err != nil {
-		if errors.Is(err, ErrChecksum) {
+		if errors.Is(err, ErrChecksum) || errors.Is(err, ErrTooLarge) {
 			return errors.Join(err, os.Remove(part))
 		}
 		return err
@@ -122,7 +124,15 @@ func (t transfer) append(ctx context.Context, part string) (err error) {
 	if total >= 0 {
 		total += offset
 	}
-	byteCount, err := t.store(part, answer.Body, hasher, offset, total)
+	limit := t.maxBytes
+	if limit <= 0 {
+		limit = defaultMaxBytes
+	}
+	if total > limit {
+		return fmt.Errorf("fetching %s: %w of %d bytes", t.address, ErrTooLarge, limit)
+	}
+	body := &limitReader{body: answer.Body, left: limit - offset, limit: limit}
+	byteCount, err := t.store(part, body, hasher, offset, total)
 	if err != nil {
 		return fmt.Errorf("fetching %s: %w", t.address, err)
 	}
@@ -229,7 +239,7 @@ type statusError struct {
 func (e *statusError) Error() string { return fmt.Sprintf("fetching %s: %s", e.address, e.status) }
 
 func isTransient(err error) bool {
-	if errors.Is(err, ErrChecksum) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(err, ErrChecksum) || errors.Is(err, ErrTooLarge) || errors.Is(err, ErrPrivateAddress) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return false
 	}
 	if status, ok := errors.AsType[*statusError](err); ok {
