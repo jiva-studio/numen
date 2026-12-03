@@ -44,6 +44,7 @@ type stores struct {
 	host ports.Host
 
 	pins   sync.Mutex
+	owned  sync.Mutex
 	mu     sync.Mutex
 	vaults map[domain.VaultID]*vaultFiles
 }
@@ -57,7 +58,7 @@ type vaultFiles struct {
 // New returns the state kept through the host, for no sync server.
 func New(vaults ports.Host) *State {
 	return &State{
-		stores: &stores{host: vaults, pins: sync.Mutex{}, mu: sync.Mutex{}, vaults: map[domain.VaultID]*vaultFiles{}},
+		stores: &stores{host: vaults, pins: sync.Mutex{}, owned: sync.Mutex{}, mu: sync.Mutex{}, vaults: map[domain.VaultID]*vaultFiles{}},
 		server: "",
 	}
 }

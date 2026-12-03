@@ -18,9 +18,9 @@ type Shares struct {
 }
 
 type shareClient interface {
-	AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogEntry) (*syncv1.AppendShareLogEntryResponse, error)
+	AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogEntry, seals []*syncv1.ShareSeal) (*syncv1.AppendShareLogEntryResponse, error)
 	ListShares(ctx context.Context) ([]*syncv1.ShareSummary, error)
-	GetShareLog(ctx context.Context, id []byte, sinceVersion uint64) ([]*syncv1.ShareLogEntry, []byte, error)
+	GetShareLog(ctx context.Context, id []byte, sinceVersion uint64) (*syncv1.GetShareLogResponse, error)
 	GetShareChanges(ctx context.Context, id []byte, sinceSeq uint64, limit uint32) (*syncv1.GetShareChangesResponse, error)
 	GetShareBlobUrls(ctx context.Context, id []byte, blobIDs [][]byte) ([]*syncv1.BlobDownload, error)
 }
@@ -34,8 +34,13 @@ func NewShares(client shareClient, blobs shareBlobReader) *Shares {
 	return &Shares{client: client, blobs: blobs}
 }
 
-func (s *Shares) AppendLogEntry(ctx context.Context, entry *share.LogEntry) (bool, error) {
-	result, err := s.client.AppendShareLogEntry(ctx, convertWireLogEntry(entry))
+// AppendLogEntry appends the entry with the seals of the key of its epoch beside it.
+func (s *Shares) AppendLogEntry(ctx context.Context, entry *share.LogEntry, seals []*share.MemberSeal) (bool, error) {
+	wire := make([]*syncv1.ShareSeal, 0, len(seals))
+	for _, seal := range seals {
+		wire = append(wire, &syncv1.ShareSeal{ReaderRootSignKey: seal.ReaderKey, Sealed: seal.Sealed})
+	}
+	result, err := s.client.AppendShareLogEntry(ctx, convertWireLogEntry(entry), wire)
 	return result.GetCommitted(), classifyShareError(err)
 }
 
@@ -51,16 +56,21 @@ func (s *Shares) ListOwnedShares(ctx context.Context) ([]share.Summary, error) {
 	return summaries, nil
 }
 
-func (s *Shares) GetLog(ctx context.Context, id []byte, sinceVersion uint64) ([]*share.LogEntry, []byte, error) {
-	entries, chain, err := s.client.GetShareLog(ctx, id, sinceVersion)
+// GetLog reads every entry after the version, the chain of the owner and the seal the server keeps for the caller.
+func (s *Shares) GetLog(ctx context.Context, id []byte, sinceVersion uint64) (share.LogPage, error) {
+	read, err := s.client.GetShareLog(ctx, id, sinceVersion)
 	if err != nil {
-		return nil, nil, classifyShareError(err)
+		return share.LogPage{}, classifyShareError(err)
 	}
-	listed := make([]*share.LogEntry, len(entries))
-	for i, entry := range entries {
+	listed := make([]*share.LogEntry, len(read.GetEntries()))
+	for i, entry := range read.GetEntries() {
 		listed[i] = convertLogEntry(entry)
 	}
-	return listed, chain, nil
+	var seal *share.ReaderSeal
+	if served := read.GetReaderSeal(); served != nil {
+		seal = &share.ReaderSeal{Epoch: served.GetEpoch(), Sealed: served.GetSealed()}
+	}
+	return share.LogPage{Entries: listed, OwnerChain: read.GetOwnerChain(), Seal: seal}, nil
 }
 
 func (s *Shares) GetSharePage(ctx context.Context, id []byte, sinceSeq uint64, limit uint32) (note.SharePage, error) {
@@ -98,6 +108,10 @@ func classifyShareError(err error) error {
 	switch {
 	case errors.Is(err, syncprotocol.ErrNoShare):
 		return classifiedError{error: err, kind: share.ErrNoShare}
+	case errors.Is(err, syncprotocol.ErrShareFull):
+		return classifiedError{error: err, kind: share.ErrShareFull}
+	case errors.Is(err, syncprotocol.ErrLogFull):
+		return classifiedError{error: err, kind: share.ErrShareLogFull}
 	case errors.Is(err, syncprotocol.ErrReaderRefused):
 		return classifiedError{error: err, kind: share.ErrReaderNotAdded}
 	default:
@@ -109,16 +123,10 @@ func convertLogEntry(entry *syncv1.ShareLogEntry) *share.LogEntry {
 	if entry == nil {
 		return nil
 	}
-	seals := make([]*share.ReaderSeal, len(entry.GetSeals()))
-	for i, seal := range entry.GetSeals() {
-		if seal != nil {
-			seals[i] = &share.ReaderSeal{ReaderKey: seal.GetReaderRootSignKey(), Sealed: seal.GetSealed()}
-		}
-	}
 	return &share.LogEntry{
 		ShareRootID: entry.GetShareRootId(), VaultID: entry.GetVaultId(), PrevHash: entry.GetPrevHash(), SubjectKey: entry.GetSubjectRootSignKey(),
 		AuthorKey: entry.GetAuthorDeviceSignKey(), Version: entry.GetVersion(), Epoch: entry.GetEpoch(), Kind: share.LogKind(entry.GetKind()),
-		OwnerBody: entry.GetEncOwnerBody(), ShareBody: entry.GetEncShareBody(), PrevKeySeal: entry.GetPrevKeySeal(), Seals: seals, Signature: entry.GetSignature(),
+		OwnerBody: entry.GetEncOwnerBody(), ShareBody: entry.GetEncShareBody(), PrevKeySeal: entry.GetPrevKeySeal(), KeyCommitment: entry.GetKeyCommitment(), Signature: entry.GetSignature(),
 	}
 }
 
@@ -126,20 +134,14 @@ func convertWireLogEntry(entry *share.LogEntry) *syncv1.ShareLogEntry {
 	if entry == nil {
 		return nil
 	}
-	seals := make([]*syncv1.ShareSeal, len(entry.Seals))
-	for i, seal := range entry.Seals {
-		if seal != nil {
-			seals[i] = &syncv1.ShareSeal{ReaderRootSignKey: seal.ReaderKey, Sealed: seal.Sealed}
-		}
-	}
 	return &syncv1.ShareLogEntry{
 		ShareRootId: entry.ShareRootID, VaultId: entry.VaultID, PrevHash: entry.PrevHash, SubjectRootSignKey: entry.SubjectKey,
 		AuthorDeviceSignKey: entry.AuthorKey, Version: entry.Version, Epoch: entry.Epoch, Kind: syncv1.ShareLogKind(entry.Kind),
-		EncOwnerBody: entry.OwnerBody, EncShareBody: entry.ShareBody, PrevKeySeal: entry.PrevKeySeal, Seals: seals, Signature: entry.Signature,
+		EncOwnerBody: entry.OwnerBody, EncShareBody: entry.ShareBody, PrevKeySeal: entry.PrevKeySeal, KeyCommitment: entry.KeyCommitment, Signature: entry.Signature,
 	}
 }
 
-// ShareFormat supplies the v1 signed representation of a share log entry.
+// ShareFormat supplies the v2 signed representation of a share log entry.
 type ShareFormat struct{}
 
 func (ShareFormat) CheckEntry(entry *share.LogEntry) error {

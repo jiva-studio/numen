@@ -218,10 +218,12 @@ func (c *Cloud) AppendChain(ctx context.Context, chain []byte) ([]byte, error) {
 	return call(ctx, c, func() ([]byte, error) { return c.account.AppendChain(ctx, chain) })
 }
 
-// AppendShareLogEntry adds an entry to the member log of a share. A refused entry is returned uncommitted, with the
-// entry at the head of the log.
-func (c *Cloud) AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogEntry) (*syncv1.AppendShareLogEntryResponse, error) {
-	return call(ctx, c, func() (*syncv1.AppendShareLogEntryResponse, error) { return c.shares.AppendShareLogEntry(ctx, entry) })
+// AppendShareLogEntry adds an entry to the member log of a share, with the seals beside it. A refused entry is
+// returned uncommitted, with the entry at the head of the log.
+func (c *Cloud) AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogEntry, seals []*syncv1.ShareSeal) (*syncv1.AppendShareLogEntryResponse, error) {
+	return call(ctx, c, func() (*syncv1.AppendShareLogEntryResponse, error) {
+		return c.shares.AppendShareLogEntry(ctx, entry, seals)
+	})
 }
 
 // ListShares returns the share roots of the account.
@@ -229,15 +231,11 @@ func (c *Cloud) ListShares(ctx context.Context) ([]*syncv1.ShareSummary, error) 
 	return call(ctx, c, func() ([]*syncv1.ShareSummary, error) { return c.shares.ListShares(ctx) })
 }
 
-// GetShareLog returns the entries of the share log after the version and the chain of the owner.
-func (c *Cloud) GetShareLog(ctx context.Context, shareRootID []byte, sinceVersion uint64) ([]*syncv1.ShareLogEntry, []byte, error) {
-	var chain []byte
-	entries, err := call(ctx, c, func() ([]*syncv1.ShareLogEntry, error) {
-		read, readChain, err := c.shares.GetShareLog(ctx, shareRootID, sinceVersion)
-		chain = readChain
-		return read, err
+// GetShareLog returns the entries of the share log after the version, the chain of the owner and the seal of the caller.
+func (c *Cloud) GetShareLog(ctx context.Context, shareRootID []byte, sinceVersion uint64) (*syncv1.GetShareLogResponse, error) {
+	return call(ctx, c, func() (*syncv1.GetShareLogResponse, error) {
+		return c.shares.GetShareLog(ctx, shareRootID, sinceVersion)
 	})
-	return entries, chain, err
 }
 
 // GetShareChanges returns a page of the changes of a share after the sequence number.
