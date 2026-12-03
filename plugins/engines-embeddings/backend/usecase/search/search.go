@@ -22,7 +22,6 @@ type Chunks struct {
 	queries *querycache.Cache
 }
 
-// NewChunks builds the search over what embeds the queries and what opens the index of a place.
 func NewChunks(embed ports.EmbedTexts, places ports.OpenPlace) Chunks {
 	return Chunks{embed: embed, places: places, queries: querycache.New(querycache.DefaultCapacity)}
 }
