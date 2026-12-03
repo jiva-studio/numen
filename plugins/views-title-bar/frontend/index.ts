@@ -48,7 +48,12 @@ export function createTitleBarView(
   return defineComponent({
     name: 'TitleBarView',
     setup: () => {
-      const hosts = useTitleBarHosts(host)
+      const hosts = useTitleBarHosts({
+        slots: host.ui.slots,
+        commands: host.ui.commands,
+        vaults: host.vault.vaults,
+        window: host.ui.window,
+      })
       return () =>
         !isBarShown(hideInFullscreen.value, hosts.window.value.isFullscreen)
           ? null
