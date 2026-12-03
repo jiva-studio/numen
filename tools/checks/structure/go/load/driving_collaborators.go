@@ -151,11 +151,11 @@ func (r *branchReader) getHeldCollaborator(call *ast.CallExpr) (types.Object, bo
 }
 
 func (r *branchReader) readOrigins() {
-	for r.spreadOrigins() {
+	for r.propagateOrigins() {
 	}
 }
 
-func (r *branchReader) spreadOrigins() bool {
+func (r *branchReader) propagateOrigins() bool {
 	changed := false
 	ast.Inspect(r.function.Body, func(node ast.Node) bool {
 		if r.copyOrigins(node) {

@@ -9,11 +9,11 @@ import (
 )
 
 func (r *branchReader) readTaint() {
-	for r.spreadTaint() {
+	for r.propagateTaint() {
 	}
 }
 
-func (r *branchReader) spreadTaint() bool {
+func (r *branchReader) propagateTaint() bool {
 	changed := false
 	ast.Inspect(r.function.Body, func(node ast.Node) bool {
 		if r.markFrom(node) {
@@ -160,7 +160,7 @@ func (r *branchReader) isLookupOfTransport(call *ast.CallExpr) bool {
 
 func (r *branchReader) isTransport(expr ast.Expr) bool {
 	for {
-		inner, isWrapper := getWrapped(expr)
+		inner, isWrapper := unwrapExpr(expr)
 		if isWrapper {
 			expr = inner
 			continue
@@ -182,7 +182,7 @@ func (r *branchReader) isTransport(expr ast.Expr) bool {
 	}
 }
 
-func getWrapped(expr ast.Expr) (ast.Expr, bool) {
+func unwrapExpr(expr ast.Expr) (ast.Expr, bool) {
 	switch one := expr.(type) {
 	case *ast.ParenExpr:
 		return one.X, true
@@ -241,7 +241,7 @@ func (r *branchReader) isQuery(call *ast.CallExpr) bool {
 
 func (r *branchReader) isOuterState(target ast.Expr) bool {
 	for {
-		inner, isWrapper := getWrapped(target)
+		inner, isWrapper := unwrapExpr(target)
 		if isWrapper {
 			target = inner
 			continue
